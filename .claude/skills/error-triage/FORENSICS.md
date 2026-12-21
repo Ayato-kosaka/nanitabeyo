@@ -5,6 +5,11 @@ close / skip を決める前に、必ず生ログまで降りる。
 
 前提として `.codex/bigquery/safety-policy.md` に従う。読み取り専用、時間窓を必ず付ける、`SELECT *` を使わない。
 
+**クエリを流す経路は `.codex/bigquery/access.md` が正。** セッションに BigQuery の MCP ツールが無い
+（あるいはサインインを要求される）ときは、`.github/workflows/bq-query.yml` を dispatch する。
+本番ログの READER を持つ SA を CI 側が持っているので、**セッションに資格情報は要らない**。
+上限の 2 段ガードは `scripts/error-triage/bq.js` のものがそのまま効く。
+
 ## 0. まず Issue 本文から拾うもの
 
 | 項目 | 使い道 |
