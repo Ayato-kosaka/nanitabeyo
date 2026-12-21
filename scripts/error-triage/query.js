@@ -86,8 +86,14 @@ const FORBIDDEN_KEYWORDS = [
 ];
 
 const assertReadOnlySql = (sql) => {
+	// ⚠️ **検査は «骨» で行い、返すのは原文である。**
+	//    stripNoise() は文字列リテラルを `''` へ潰すので、潰したほうを BigQuery へ渡すと
+	//    `TIMESTAMP ''` や `log_type = ''` になる。実際にそれをやって
+	//    「Invalid TIMESTAMP literal」と**窓が効かず 1.39 GiB のフルスキャン見積り**を踏んだ
+	//    （2026-12-21 / run 50866151299・50868130515）。
+	const original = String(sql).trim().replace(/;\s*$/, "");
 	const bare = stripNoise(sql).trim();
-	if (!bare) throw new Error("SQL が空です");
+	if (!original || !bare) throw new Error("SQL が空です");
 
 	// 複文を許さない（末尾の `;` 1 個だけは許す）
 	const withoutTrailing = bare.replace(/;\s*$/, "");
@@ -101,7 +107,7 @@ const assertReadOnlySql = (sql) => {
 	if (hit) {
 		throw new Error(`書き込み・DDL の疑いがあるキーワード \`${hit}\` が含まれています`);
 	}
-	return withoutTrailing;
+	return original;
 };
 
 /**
