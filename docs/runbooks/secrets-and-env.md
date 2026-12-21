@@ -151,11 +151,11 @@ CI 自身の資格情報である。**ここへ API の鍵を足しても、API 
 | `EXPO_TOKEN` | claude-worker.yml, e2e-mobile-test.yml, e2e-web-test.yml, eas-build-develop.yml, eas-build-preview-prod.yml, eas-build-submit-prod.yml, eas-update.yml, firebase-hosting-deploy.yml, verify-share-link-seo.yml |
 | `FIREBASE_PROJECT_ID_PROD` | firebase-hosting-deploy.yml |
 | `GCP_FEATURE_CORRECTION_SERVICE_ACCOUNT` | db-script-run.yml |
-| `GCP_PROJECT_ID` | api-deploy.yml, error-triage.yml |
+| `GCP_PROJECT_ID` | api-deploy.yml, bq-query.yml, error-triage.yml |
 | `GCP_SA_KEY` | db-script-run.yml, evidence-collect.yml, firebase-hosting-deploy.yml, pg-table-export.yml, pg-table-import.yml |
 | `GCP_SERVICE_ACCOUNT` | api-deploy.yml |
-| `GCP_TRIAGE_SERVICE_ACCOUNT` | error-triage.yml |
-| `GCP_WIF_PROVIDER` | api-deploy.yml, db-script-run.yml, error-triage.yml |
+| `GCP_TRIAGE_SERVICE_ACCOUNT` | bq-query.yml, error-triage.yml |
+| `GCP_WIF_PROVIDER` | api-deploy.yml, bq-query.yml, db-script-run.yml, error-triage.yml |
 | `GCS_BUCKET_NAME_PROD` | pg-table-export.yml, pg-table-import.yml |
 | `PLACES_TEXT_SEARCH_API_KEY` | db-script-run.yml |
 | `POSTGRES_DATABASE_URL` | db-instance-snapshot.yml, db-migrate.yml, db-script-run.yml, pg-table-export.yml, pg-table-import.yml, restaurant-reports-file.yml, verify-share-link-seo.yml |

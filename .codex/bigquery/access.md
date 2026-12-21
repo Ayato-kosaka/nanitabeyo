@@ -2,15 +2,51 @@
 
 ## How to reach BigQuery
 
-Two routes. **Check for the MCP tools first** — where a session has them, there is nothing to install
-and nothing to authenticate:
+Three routes. **Check for the MCP tools first** — where a session has them, there is nothing to
+install and nothing to authenticate. When they are missing or refuse to sign in, go to the GitHub
+Actions route below; it needs no credentials in the session at all.
+
+### Route 1 — MCP tools (preferred where present)
 
 - `mcp__Google_Cloud_BigQuery__execute_sql_readonly` — read-only queries (use this by default)
 - `mcp__Google_Cloud_BigQuery__list_dataset_ids` / `list_table_ids` / `get_table_info` — shape discovery
 
-Fall back to the `bq` CLI only when the MCP tools are absent. The CLI is **not** installed in every
-environment, and the paths below are specific to the Codex sandbox — verify them before relying on
-them rather than assuming they exist:
+### Route 2 — `bq-query.yml` on GitHub Actions (no credentials needed in the session)
+
+`.github/workflows/bq-query.yml` runs one read-only query as the SA that actually holds READER on
+`nanitabeyo_logs_prod` (`secrets.GCP_TRIAGE_SERVICE_ACCOUNT`, the same one `error-triage.yml` uses).
+Dispatch it and read the result from the run's Artifact / Job Summary:
+
+```bash
+gh api -X POST repos/Ayato-kosaka/nanitabeyo/actions/workflows/bq-query.yml/dispatches \
+  -H "Content-Type: application/json" \
+  --input - <<'JSON'
+{"ref":"main","inputs":{"sql":"SELECT COUNT(*) AS n FROM `food-scroll.nanitabeyo_logs_prod.run_googleapis_com_stdout` WHERE timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)"}}
+JSON
+```
+
+It takes `sql` (inline) **or** `sql_file` (a path in the repo — prefer this for anything you will run
+more than once, so the SQL is reviewable in git), plus `max_rows` and `dry_run`.
+
+The cost rules below are **enforced in code**, not by convention: `scripts/error-triage/query.js`
+calls `scripts/error-triage/bq.js`, so the same non-bypassable `maximumBytesBilled` and the same
+dry-run-then-refuse guard that the triage pipeline uses apply here too. A query that dry-runs at or
+above the limit **is never sent**, and the run exits 2 with the estimate. Writes are impossible
+twice over: the SA has no write permission, and `query.js` rejects anything that is not a single
+`SELECT` / `WITH` statement (pinned by `query.test.js`).
+
+⚠️ Do **not** add a bytes-limit input to that workflow. A limit that the caller can set is not a
+limit. Narrow the time window instead.
+
+⚠️ `db-script-run.yml` cannot be used for this. Its SA (`feature-correction-writer@`) holds only
+`bigquery.jobUser` plus `wikidata_food_graph`, and returns 403 on `nanitabeyo_logs_prod`
+(measured 2026-10-04). **Do not propose widening that SA** — a working route already exists.
+
+### Route 3 — the `bq` CLI
+
+Fall back to the `bq` CLI only when neither of the above is available. The CLI is **not** installed in
+every environment, and the paths below are specific to the Codex sandbox — verify them before relying
+on them rather than assuming they exist:
 
 ```bash
 export PATH=/home/ubuntu/.local/google-cloud-sdk/bin:$PATH

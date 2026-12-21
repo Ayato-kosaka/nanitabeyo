@@ -47,12 +47,16 @@ https://github.com/Ayato-kosaka/nanitabeyo/issues/1781#issuecomment-5980631769
 > Access Denied: Table food-scroll:nanitabeyo_logs_prod.run_googleapis_com_stdout:
 > User does not have permission to query table
 
-本番ログの READER を持つのは `error-triage.yml` の SA（`secrets.GCP_TRIAGE_SERVICE_ACCOUNT`）だけで、
-そちらは任意のスクリプトを流せない。**SA の権限を広げる提案はしない**（読める経路は既にある）。
+本番ログの READER を持つのは `error-triage.yml` の SA（`secrets.GCP_TRIAGE_SERVICE_ACCOUNT`）だけである。
+**SA の権限を広げる提案はしない**（読める経路は既にある）。
+
+**2026-12-21 追記**: その SA で任意の読み取り SQL を流す入口を
+`.github/workflows/bq-query.yml` に用意した。`--print-sql` の出力をそのまま
+`sql` input へ渡せば、セッションに資格情報が無くても流せる（`.codex/bigquery/access.md` の Route 2）。
 
 ## 使い方
 
-1. **SQL だけ出して、本番ログを読める経路で流す**（Claude のセッションはこれができる）
+1. **SQL だけ出して、本番ログを読める経路で流す**（`bq-query.yml` か、セッションの MCP）
 
        python3 scripts/ops-checks/measure_google_fallback_rate.py \
            --since 2026-09-11 --until 2026-10-04 --print-sql

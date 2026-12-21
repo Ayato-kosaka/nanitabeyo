@@ -276,7 +276,7 @@ const estimateQuery = async ({ projectId, accessToken, sql, location = BQ_LOCATI
  * ページングも同じ経路で処理する（上限 MAX_RESULT_PAGES）。
  *
  * @param {{projectId:string, accessToken:string, sql:string, location?:string, fetchImpl?:Function}} params
- * @returns {Promise<{rows:Array<Record<string, any>>, totalRows:number, totalBytesProcessed:number, cacheHit:boolean}>}
+ * @returns {Promise<{rows:Array<Record<string, any>>, schema:Record<string, any>|null, totalRows:number, totalBytesProcessed:number, cacheHit:boolean}>}
  */
 const runQuery = async ({ projectId, accessToken, sql, location = BQ_LOCATION, fetchImpl }) => {
 	let response = await callBigQuery({
@@ -292,6 +292,10 @@ const runQuery = async ({ projectId, accessToken, sql, location = BQ_LOCATION, f
 	const jobLocation = jobReference.location || location;
 	const totalBytesProcessed = toInt64Number(response.totalBytesProcessed);
 	const cacheHit = Boolean(response.cacheHit);
+	// 1ページ目のスキーマを掴んでおく。列名が無いと `{f:[{v}]}` の行は読めず、
+	// 汎用のクエリ実行（`query.js`）が «何列目が何か» を推測することになる。
+	// ページングの後の response からも取れることが多いが、保証は無いので最初を覚える。
+	const schema = response.schema || null;
 
 	const rows = [];
 	let pages = 0;
@@ -319,6 +323,7 @@ const runQuery = async ({ projectId, accessToken, sql, location = BQ_LOCATION, f
 
 	return {
 		rows,
+		schema,
 		totalRows: toInt64Number(response.totalRows),
 		totalBytesProcessed,
 		cacheHit,
