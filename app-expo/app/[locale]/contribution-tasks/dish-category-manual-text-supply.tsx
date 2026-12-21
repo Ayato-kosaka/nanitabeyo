@@ -37,6 +37,7 @@ import { useLogger } from "@/hooks/useLogger";
 import { useAPICall } from "@/hooks/useAPICall";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { Env } from "@/constants/Env";
+import { dailyCacheBuster } from "@/lib/cdnCacheBuster";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -70,8 +71,8 @@ const TARGET_TYPE = "dish_categories";
 // #1976 【設計】配信元は **自社ドメインの CDN（`Env.CDN_PUBLIC_HOST`）** に統一する。
 // 理由は `dish-ranking-summary.tsx` の同じ箇所と同一。
 const CDN_JSON_PATH = "tickets/749/dish_category_manual_text_supply_v1.latest.json";
-// キャッシュ回避のためにクエリパラメータでタイムスタンプを付与
-const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/${CDN_JSON_PATH}?t=${Date.now()}`;
+// キャッシュは «1 日 1 回» だけ貫通する（理由は lib/cdnCacheBuster.ts）
+const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/${CDN_JSON_PATH}?v=${dailyCacheBuster()}`;
 
 const TUTORIAL_STORAGE_KEY = "dish_manual_text_supply_tutorial_shown";
 const DISMISSED_IDS_STORAGE_KEY = "dish_manual_text_supply_v1_dismissed";
