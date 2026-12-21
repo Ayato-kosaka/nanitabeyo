@@ -84,6 +84,36 @@ describe("読み取り専用ガード", () => {
 	});
 });
 
+describe("BigQuery へ渡すのは «原文» であること", () => {
+	// ⚠️ ここが抜けていたせいで、検査用に文字列リテラルを潰した SQL をそのまま投げ、
+	//    `TIMESTAMP ''` / `log_type = ''` になって **窓が効かず 1.39 GiB のフルスキャン見積り**を踏んだ
+	//    （2026-12-21 / run 50866151299・50868130515）。検査の «骨» と送る SQL を混同しない。
+	test.each([
+		["SELECT 'drop' AS kind FROM t"],
+		["SELECT * FROM t WHERE ts >= TIMESTAMP '2026-12-19 00:00:00+00'"],
+		["SELECT * FROM t WHERE a = \"x\" -- コメント付き"],
+	])("文字列リテラルとコメントを潰さずに返す: %s", (sql) => {
+		expect(assertReadOnlySql(sql)).toBe(sql.trim());
+	});
+
+	test("本クエリのリクエストボディにも原文がそのまま載る", async () => {
+		const saved = { ...process.env };
+		Object.assign(process.env, { GCP_PROJECT_ID: "p", BQ_ACCESS_TOKEN: "t" });
+		const sql = "SELECT 1 FROM t WHERE ts >= TIMESTAMP '2026-12-19 00:00:00+00'";
+		const fetchImpl = makeFetch([
+			{ body: { totalBytesProcessed: "100" } },
+			{ body: { jobComplete: true, totalRows: "0", schema: { fields: [] }, rows: [] } },
+		]);
+		try {
+			await main(["--sql", sql], { fetchImpl });
+		} finally {
+			process.env = saved;
+		}
+		expect(fetchImpl.calls[0].body.query).toBe(sql);
+		expect(fetchImpl.calls[1].body.query).toBe(sql);
+	});
+});
+
 describe("引数", () => {
 	test("--sql と --sql-file の同時指定は弾く", () => {
 		expect(() => parseArgs(["--sql", "SELECT 1", "--sql-file", "a.sql"])).toThrow();

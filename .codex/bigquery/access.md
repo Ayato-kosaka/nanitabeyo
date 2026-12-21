@@ -21,12 +21,19 @@ Dispatch it and read the result from the run's Artifact / Job Summary:
 gh api -X POST repos/Ayato-kosaka/nanitabeyo/actions/workflows/bq-query.yml/dispatches \
   -H "Content-Type: application/json" \
   --input - <<'JSON'
-{"ref":"main","inputs":{"sql":"SELECT COUNT(*) AS n FROM `food-scroll.nanitabeyo_logs_prod.run_googleapis_com_stdout` WHERE timestamp >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)"}}
+{"ref":"main","inputs":{"sql":"SELECT COUNT(*) AS n FROM `food-scroll.nanitabeyo_logs_prod.run_googleapis_com_stdout` WHERE timestamp >= TIMESTAMP '2026-12-20 00:00:00+00' AND timestamp < TIMESTAMP '2026-12-21 00:00:00+00'"}}
 JSON
 ```
 
 It takes `sql` (inline) **or** `sql_file` (a path in the repo — prefer this for anything you will run
 more than once, so the SQL is reviewable in git), plus `max_rows` and `dry_run`.
+
+⚠️ **Write the time window as a literal — `TIMESTAMP '2026-12-20 00:00:00+00'`.** `CURRENT_TIMESTAMP()`,
+`TIMESTAMP_SUB(...)`, the `TIMESTAMP('…')` function form and query parameters all stop the partition
+filter from pruning, and the estimate jumps to a full-table scan (measured 2026-12-21: the same
+1.39 GiB for a 3-day window as for an 8-day one, which the guard then refused). This is the same
+reason `scripts/error-triage/bq.js` embeds literals via `toSqlTimestampLiteral()` instead of binding
+parameters. When an estimate does not shrink as you narrow the window, the window is not pruning.
 
 The cost rules below are **enforced in code**, not by convention: `scripts/error-triage/query.js`
 calls `scripts/error-triage/bq.js`, so the same non-bypassable `maximumBytesBilled` and the same
