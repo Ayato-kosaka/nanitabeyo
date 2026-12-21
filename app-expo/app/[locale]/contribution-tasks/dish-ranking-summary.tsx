@@ -33,6 +33,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { Env } from "@/constants/Env";
+import { dailyCacheBuster } from "@/lib/cdnCacheBuster";
 
 /* -------------------------------------------------------------------------- */
 /*                                    型定義                                   */
@@ -79,8 +80,9 @@ type SubmitPayload = SubmitSummaryPayload | SubmitDishPayload;
 // `contribution-tasks/dish-category-manual-image-supply.tsx` が通っている配信経路から
 // この画面だけが外れる（実測: contribution-tasks の 3 画面だけが直書きだった）。
 const CDN_JSON_PATH = "tickets/730/dish-ranking-summary.json";
-// キャッシュ回避のためにクエリパラメータでタイムスタンプを付与
-const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/${CDN_JSON_PATH}?t=${Date.now()}`;
+// キャッシュは «1 日 1 回» だけ貫通する（`Date.now()` だと全アクセスが原本へ行き、
+// 実測で 429 が 58 件 / 58 人。理由は lib/cdnCacheBuster.ts）
+const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/${CDN_JSON_PATH}?v=${dailyCacheBuster()}`;
 
 // submissionType ごとのプレースホルダー（例示）
 const PLACEHOLDER_SUMMARY = `例:
