@@ -106,9 +106,12 @@ type SubmitPayload = {
 /*                                定数・文言                                   */
 /* -------------------------------------------------------------------------- */
 
-// CDNベースURL（環境変数から取得、フォールバック付き）
-const CDN_BASE_URL = Env.CDN_PUBLIC_HOST || "https://storage.googleapis.com/nanitabeyo-static";
-const CDN_JSON_URL = `https://${CDN_BASE_URL}/tickets/559/dish-copy-survey-data.json`;
+// #1976 【設計】`Env.CDN_PUBLIC_HOST` は **スキーム無しのホスト名**である
+// （`lib/remoteConfig.ts` / api の `storage.service.ts` と同じ扱い）。
+// ⚠️ ここのフォールバックは `https://` を含む完全 URL だったので、環境変数が無い環境では
+// `https://https://…` という壊れた URL になっていた。しかも向き先の `nanitabeyo-static`
+// バケットは存在しない（NoSuchBucket を実測）ので、フォールバックごと消す。
+const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/tickets/559/dish-copy-survey-data.json`;
 
 // 【仕様】多言語対応は不要（日本語固定文言でOK）- issue要件より
 const APPETITE_LABELS: Record<AppetiteLevel, string> = {

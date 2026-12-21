@@ -67,10 +67,11 @@ type CandidateJson = CandidateItem[];
 const TASK_KEY = "dish_category_manual_text_supply_v1";
 const TYPE = "text_feedback";
 const TARGET_TYPE = "dish_categories";
-const CDN_BASE_URL = "https://storage.googleapis.com/nanitabeyo-public";
+// #1976 【設計】配信元は **自社ドメインの CDN（`Env.CDN_PUBLIC_HOST`）** に統一する。
+// 理由は `dish-ranking-summary.tsx` の同じ箇所と同一。
 const CDN_JSON_PATH = "tickets/749/dish_category_manual_text_supply_v1.latest.json";
 // キャッシュ回避のためにクエリパラメータでタイムスタンプを付与
-const CDN_JSON_URL = `${CDN_BASE_URL}/${CDN_JSON_PATH}?t=${Date.now()}`;
+const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/${CDN_JSON_PATH}?t=${Date.now()}`;
 
 const TUTORIAL_STORAGE_KEY = "dish_manual_text_supply_tutorial_shown";
 const DISMISSED_IDS_STORAGE_KEY = "dish_manual_text_supply_v1_dismissed";
