@@ -485,7 +485,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out-targets", type=Path, default=None,
                         help="«需要があって供給が無い (セル, カテゴリ)» の全件を CSV へ書く")
     parser.add_argument("--radius-sweep", default="",
-                        help="カンマ区切りの半径（m）。指定すると «その半径だったら何 % 返せたか» を"
+                        help="カンマ区切りの半径（m）。指定すると «その半径だったら何 %% 返せたか» を"
                              " 並べて出す（例: 500,1000,2000,5000）。"
                              " アプリの既定は 500m で、ユーザーは画面のスライダで変えられるので、"
                              " «既定を広げる / 0 件なら自動で広げる» が効くかどうかがここで分かる")

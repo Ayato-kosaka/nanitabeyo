@@ -32,6 +32,7 @@ import { useLogger } from "@/hooks/useLogger";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { Env } from "@/constants/Env";
 
 /* -------------------------------------------------------------------------- */
 /*                                    型定義                                   */
@@ -73,10 +74,13 @@ type SubmitPayload = SubmitSummaryPayload | SubmitDishPayload;
 /*                              定数・固定値                                   */
 /* -------------------------------------------------------------------------- */
 
-const CDN_BASE_URL = "https://storage.googleapis.com/nanitabeyo-public";
+// #1976 【設計】配信元は **自社ドメインの CDN（`Env.CDN_PUBLIC_HOST`）** に統一する。
+// GCS のバケットを直書きすると、`lib/remoteConfig.ts` や
+// `contribution-tasks/dish-category-manual-image-supply.tsx` が通っている配信経路から
+// この画面だけが外れる（実測: contribution-tasks の 3 画面だけが直書きだった）。
 const CDN_JSON_PATH = "tickets/730/dish-ranking-summary.json";
 // キャッシュ回避のためにクエリパラメータでタイムスタンプを付与
-const CDN_JSON_URL = `${CDN_BASE_URL}/${CDN_JSON_PATH}?t=${Date.now()}`;
+const CDN_JSON_URL = `https://${Env.CDN_PUBLIC_HOST}/${CDN_JSON_PATH}?t=${Date.now()}`;
 
 // submissionType ごとのプレースホルダー（例示）
 const PLACEHOLDER_SUMMARY = `例:

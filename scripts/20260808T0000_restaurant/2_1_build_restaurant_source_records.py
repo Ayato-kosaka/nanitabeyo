@@ -39,7 +39,7 @@ def parse_args() -> argparse.Namespace:
         "--skip-invalid-existing",
         action="store_true",
         help="名称・座標が不正な既存PG行を、IDを記録したうえで除外して続行する。"
-        "既定は停止（現行データ100%保全）。devスキーマのテスト行を想定した逃げ道で、"
+        "既定は停止（現行データ100%%保全）。devスキーマのテスト行を想定した逃げ道で、"
         "public の実行では付けないこと",
     )
     return parser.parse_args()

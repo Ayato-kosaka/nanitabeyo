@@ -198,6 +198,12 @@ jobs:
       - name: 需要の重みづけ fallback 率（#843）のユニットテスト
         run: python3 -m unittest scripts/db-checks/test_measure_google_fallback_avoidable.py
 
+      # argparse の help に素の `%` が入ると、Python 3.14 以降は add_argument() の時点で
+      # ValueError で落ちる。3.13 までは --help を描画したときにしか展開しないので、
+      # **ローカルでは再現せず runner の Python が上がった日に赤くなる**（2026-12-21 に発生）。
+      - name: argparse の help 文字列の回帰テスト
+        run: python3 -m unittest scripts/ops-checks/test_argparse_help_strings.py
+
       # #1933 «1 報告 = 1 Issue» の起票が、public な Issue へユーザーの自由入力
       # （proposed_value）や報告者の uid を出さないこと。取ってこない形で守っている
       - name: 店舗情報の報告の起票の回帰テスト
