@@ -11,13 +11,13 @@ BigQuery Dataset は `food-scroll.restaurant_recommendation` です。
 混在させません。一方、dev/prod、raw/catalogごとにDatasetを増やさず、1 Dataset内の
 table suffixで役割を示します。
 
-| suffix | 役割 | 更新方針 |
-|---|---|---|
-| `*_raw` | 外部原票・既存DB snapshot | snapshot/run単位のappend-only。同run再実行だけ置換 |
-| `restaurant_source_records` | ソース固有形式を揃えた行 | source 1 record = 1 row。まだ店舗統合しない |
-| `restaurant_seed_catalog` | ソース横断の実店舗候補 | current snapshotとして全置換 |
-| `*_attempts`, `*_logs` | API判定・実行監査 | append-only |
-| `*_catalog` | PostgreSQLへ公開可能な現在値 | 品質ゲート付きで全置換 |
+| suffix                      | 役割                         | 更新方針                                           |
+| --------------------------- | ---------------------------- | -------------------------------------------------- |
+| `*_raw`                     | 外部原票・既存DB snapshot    | snapshot/run単位のappend-only。同run再実行だけ置換 |
+| `restaurant_source_records` | ソース固有形式を揃えた行     | source 1 record = 1 row。まだ店舗統合しない        |
+| `restaurant_seed_catalog`   | ソース横断の実店舗候補       | current snapshotとして全置換                       |
+| `*_attempts`, `*_logs`      | API判定・実行監査            | append-only                                        |
+| `*_catalog`                 | PostgreSQLへ公開可能な現在値 | 品質ゲート付きで全置換                             |
 
 dev/prodの違いは最後のPostgreSQL `--schema dev|public`だけです。同じBigQuery catalogを
 dry-runし、同じrun_idを段階的に昇格させます。Cloud Schedulerはこの実装に含めず、
@@ -194,6 +194,9 @@ export GCP_PROJECT=food-scroll
 export BQ_DATASET=restaurant_recommendation
 export BQ_REGION=asia-northeast1
 export RESTAURANT_PIPELINE_RUN_ID=restaurant-2026-08-12
+# 1 本の問い合わせが読んでよい量（バイト）。既定は 1 GiB。超えるときは実行せずに止まり、
+# 見積もりを出すので、必要な量だと確かめてから上げる
+# export BQ_MAX_BYTES_BILLED=10737418240
 
 .venv/bin/python 1_1_create_tables.py
 ```
@@ -206,7 +209,7 @@ infra/supabase/migrations/20260823T0000_add_restaurant_recommendation_sync_metad
 
 既存tablesには同期metadataだけを追加し、SNS固有列は
 `dish_media_external_embeddings` 子tableへ隔離します。
-APIは検索時にこの子tableを参照するため、deploy順は **migration → API/対応client → 9_*同期**
+APIは検索時にこの子tableを参照するため、deploy順は **migration → API/対応client → 9\_\*同期**
 です。特に外部媒体を公開する`9_2`は、対応clientの展開後に実行します。
 
 ## 今回の納品範囲（#843 レストラン先行分）
@@ -360,11 +363,11 @@ API keyはheaderで送り、query文字列・ID配列・HTTP status・採否だ�
 > 0 件だったので «どのブランチにも履歴にも無い / 消えたブランチから流した» と結論しました。
 > 実際には **同じ工程が別の名前で実装されていた**だけです。
 >
-> | 計画上の名前（実在しない） | 実際に在るもの（`claude/instagram-seed-data-poc-te51my`） |
-> | --- | --- |
-> | `4_1_load_social_media.py` | `4_1_discover_sns_accounts.py` |
+> | 計画上の名前（実在しない）        | 実際に在るもの（`claude/instagram-seed-data-poc-te51my`）              |
+> | --------------------------------- | ---------------------------------------------------------------------- |
+> | `4_1_load_social_media.py`        | `4_1_discover_sns_accounts.py`                                         |
 > | `4_2_build_dish_media_catalog.py` | `4_2_collect_account_posts.py` / `9_1_build_sns_dish_media_catalog.py` |
-> | `9_2_sync_dishes_and_media.py` | **`9_2_sync_sns_dish_media.py`** |
+> | `9_2_sync_dishes_and_media.py`    | **`9_2_sync_sns_dish_media.py`**                                       |
 >
 > **dev の料理データを書いたのは `9_2_sync_sns_dish_media.py` です。** その docstring が
 > 書き込み先を `dishes` → `dish_media`（`render_type='external_embed'` の器）→
@@ -408,13 +411,13 @@ API keyはheaderで送り、query文字列・ID配列・HTTP status・採否だ�
 
 ```bash
 # OSM の opening_hours を restaurant_opening_hours へ入れる
-.venv/bin/python 6_1_load_osm_opening_hours.py --schema dev --execute
+.venv/bin/python 6_1_load_osm_opening_hours.py --schema dev --apply
 
 # 公式サイトから «機械で構造化できる割合» を測る（**書き込まない**）
 .venv/bin/python 6_2_measure_official_site_hours.py --schema dev --limit 400
 
 # 測ったうえで実際に取り込む
-.venv/bin/python 6_3_crawl_official_site_hours.py --schema dev --limit 3000 --execute
+.venv/bin/python 6_3_crawl_official_site_hours.py --schema dev --limit 3000
 ```
 
 ⚠️ **相手のサイトへ出る処理です。** robots.txt を見て禁止なら取りに行かず、UA を名乗り、
@@ -434,6 +437,26 @@ dev の実績（2026-09-09 時点）: OSM **13,065 店 / 100,309 行**、
 公式サイト **434 店 / 3,750 行**。日本語ページのうち構造化できたのは **25.4%**
 （[実測](https://github.com/Ayato-kosaka/nanitabeyo/issues/1666#issuecomment-5604319228)）。
 
+#### 開発で確かめた営業時間を本番へ写す（`6_6`）
+
+`6_1` と `6_3` は本番へ書きません。写す入口は `6_6_copy_opening_hours.py` だけです。
+BigQuery・公式サイト・Google のどれも呼びません。
+
+```bash
+# 1. 書き出す（読むだけ）
+.venv/bin/python 6_6_copy_opening_hours.py export --schema dev --file gs://<バケット>/<パス>/hours.csv
+# 2. 何店に当たるかを見る（読むだけ）
+.venv/bin/python 6_6_copy_opening_hours.py import --schema public --allow-public --file gs://<同じ場所>
+# 3. 写す先の控えを取ってから書く
+.venv/bin/python 6_6_copy_opening_hours.py export --schema public --file gs://<控えの場所>
+.venv/bin/python 6_6_copy_opening_hours.py import --schema public --allow-public --file gs://<同じ場所> --apply
+```
+
+店と利用者が入れた行には触らず、何度流しても同じ結果になります。元へ戻すときは、控えを
+`import … --apply --overwrite-newer` で入れ直します（新しく入った店の分は残ります）。
+決まりの全部はスクリプトの冒頭にあります。`tests/test_6_6_copy_opening_hours.sh` が、
+写す元と先を別の DB にして確かめます。
+
 ### 8. 品質ゲート
 
 ```bash
@@ -442,7 +465,7 @@ dev の実績（2026-09-09 時点）: OSM **13,065 店 / 100,309 行**、
 
 重複、参照切れ、既存PG欠損、座標/JSON不正、coverage直積欠損はERRORです。
 媒体の未充足率は初期投入を観測できるようWARNINGですが、最終充足判定では
-`--fail-on-warning`を付けます。9_* は最新ERRORが全件PASSしていなければ起動しません。
+`--fail-on-warning`を付けます。9\_\* は最新ERRORが全件PASSしていなければ起動しません。
 
 ### 9. PostgreSQL同期
 
