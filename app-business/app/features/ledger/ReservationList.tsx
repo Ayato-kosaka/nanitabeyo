@@ -230,7 +230,7 @@ const Row = memo(function Row({
 	const action = useT(actionMessages);
 	const name = useGuestLabel()(row);
 	const isGone = status === "cancelled" || status === "no_show";
-	const facts = [courses, ...row.tags, row.occasion].filter(Boolean).join("・");
+	const facts = [...new Set([courses, ...row.tags, row.occasion])].filter(Boolean).join("・");
 	return (
 		<li
 			data-row={row.id}
