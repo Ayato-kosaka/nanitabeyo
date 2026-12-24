@@ -304,10 +304,6 @@ export class InvitationsService {
         organizationId,
         storeId: roles.find((row) => row.storeId !== null)?.storeId ?? null,
       };
-      // 返事が届かずにもう一度押した
-      if (invitation?.accepted_by === user.userId) return result;
-      assertUsable(invitation);
-
       const member = await tx.members.findUnique({
         where: {
           organization_id_user_id: {
@@ -318,6 +314,14 @@ export class InvitationsService {
         select: { id: true, status: true, display_name: true },
       });
       if (member?.status === 'suspended') throw conflict('MEMBER_SUSPENDED');
+      // 応答が届かずに、もう一度送られた。外れた人には、受けたときの答えを返さない
+      if (
+        invitation?.accepted_by === user.userId &&
+        member?.status === 'active'
+      ) {
+        return result;
+      }
+      assertUsable(invitation);
       const name =
         member?.status === 'active'
           ? member.display_name

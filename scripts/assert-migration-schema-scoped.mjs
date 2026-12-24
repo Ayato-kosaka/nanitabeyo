@@ -108,6 +108,16 @@ export function stripSqlNoise(sql) {
 }
 
 /**
+ * SECURITY DEFINER の関数に付ける `SET search_path = ''` を、検査の対象から外す。
+ *
+ * 関数の属性なので、接続の search_path は変わらない。空にすると、スキーマを付けていない名前は
+ * 1 つも引けなくなる。修飾した名前は上の «明示的に修飾している» の検査が見る。
+ * **空でない値と、関数の外の SET は、従来どおり止める**
+ */
+const withoutLockedFunctions = (sql) =>
+	sql.replace(/(\bSECURITY\s+DEFINER\s+)SET\s+search_path\s*(?:=|TO)\s*''(?=\s+AS\s+\$)/gi, "$1");
+
+/**
  * 1 ファイルを検査する。
  *
  * @param {string} filePath
@@ -115,7 +125,12 @@ export function stripSqlNoise(sql) {
  * @returns {string[]} 違反の説明（空配列なら問題なし）
  */
 export function findSchemaEscapes(filePath, targetSchema = "dev") {
-	const stripped = stripSqlNoise(readFileSync(filePath, "utf8"));
+	return schemaEscapesOf(readFileSync(filePath, "utf8"), filePath, targetSchema);
+}
+
+/** @param {string} sql */
+export function schemaEscapesOf(sql, filePath, targetSchema = "dev") {
+	const stripped = stripSqlNoise(withoutLockedFunctions(sql));
 	const violations = [];
 
 	// 対象外のアプリケーションスキーマによる明示修飾。

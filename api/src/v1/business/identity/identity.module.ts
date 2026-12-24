@@ -9,6 +9,8 @@ import { LoginSessionsService } from './login-sessions.service';
 import { MeController } from './me.controller';
 import { MeService } from './me.service';
 import { MembersService } from './members.service';
+import { OwnerTransfersController } from './owner-transfers.controller';
+import { OwnerTransfersService } from './owner-transfers.service';
 import { OrganizationsController } from './organizations.controller';
 import { OrganizationsService } from './organizations.service';
 import {
@@ -34,6 +36,7 @@ import { StoresTodayService } from './stores-today.service';
     InvitationsController,
     CompanyController,
     DevicesController,
+    OwnerTransfersController,
   ],
   providers: [
     MeService,
@@ -49,6 +52,8 @@ import { StoresTodayService } from './stores-today.service';
     SecurityService,
     DevicesService,
     StaffService,
+    OwnerTransfersService,
   ],
+  exports: [MembersService, OwnerTransfersService],
 })
 export class IdentityModule {}

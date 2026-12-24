@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { LedgerCoreModule } from '../../../core/ledger';
 import { SafeFetchModule } from '../../../core/safe-fetch/safe-fetch.module';
+import { AlertsModule } from '../alerts/alerts.module';
 import { SetupController } from '../setup/setup.controller';
 import { SetupService } from '../setup/setup.service';
 import { CalendarService } from './calendar.service';
@@ -25,7 +26,7 @@ import { VerificationService } from './verification.service';
 
 /** #2194 店の登録・本人確認・店ページ・営業時間・受け方・卓。運営の審査（v1/admin）も同じ部品を使う */
 @Module({
-  imports: [LedgerCoreModule, SafeFetchModule],
+  imports: [LedgerCoreModule, SafeFetchModule, AlertsModule],
   controllers: [
     StoreCandidatesController,
     StoreVerificationController,
@@ -51,8 +52,10 @@ import { VerificationService } from './verification.service';
   ],
   exports: [
     DocumentFiles,
+    HoursService,
     OwnershipService,
     PageService,
+    ReceptionService,
     StorePublisher,
     VerificationService,
   ],

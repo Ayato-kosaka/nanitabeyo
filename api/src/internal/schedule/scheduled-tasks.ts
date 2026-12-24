@@ -1,9 +1,11 @@
 import type { Type } from '@nestjs/common';
 import { VoiceSweepController } from '../../v1/business/voice/voice-sweep.controller';
 import { InternalMenusController } from '../../v1/business/menus/internal-menus.controller';
+import { InternalAlertsController } from '../alerts/internal-alerts.controller';
 import { InternalAnalyticsController } from '../analytics/internal-analytics.controller';
 import { InternalBookingController } from '../booking/internal-booking.controller';
 import { InternalLeadsController } from '../leads/internal-leads.controller';
+import { InternalOrganizationsController } from '../organizations/internal-organizations.controller';
 import { InternalPaymentsController } from '../payments/internal-payments.controller';
 import { InternalStaticMasterController } from '../static-master/internal-static-master.controller';
 import { InternalStoresController } from '../stores/internal-stores.controller';
@@ -54,6 +56,11 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     run: async (find) => (await find(InternalMenusController)).publishDue(),
   },
   {
+    path: 'alerts/run',
+    everyMinutes: 1,
+    run: async (find) => (await find(InternalAlertsController)).run(),
+  },
+  {
     path: 'payments/tick',
     everyMinutes: 5,
     run: async (find) => (await find(InternalPaymentsController)).tick(),
@@ -70,6 +77,17 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     run: async (find) => (await find(VoiceSweepController)).sweep(),
   },
   {
+    path: 'alerts/daily-lists',
+    everyMinutes: 10,
+    run: async (find) => (await find(InternalAlertsController)).dailyLists(),
+  },
+  {
+    path: 'organizations/owner-transfers',
+    everyMinutes: 10,
+    run: async (find) =>
+      (await find(InternalOrganizationsController)).settleOwnerTransfers(),
+  },
+  {
     path: 'static-master/publish-config',
     everyMinutes: 10,
     run: async (find) =>
@@ -80,6 +98,18 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     everyMinutes: HOUR,
     offsetMinutes: 7,
     run: async (find) => (await find(InternalPaymentsController)).hourly(),
+  },
+  {
+    path: 'payments/billing',
+    everyMinutes: DAY,
+    offsetMinutes: 3 * HOUR + 10,
+    run: async (find) => (await find(InternalPaymentsController)).billing(),
+  },
+  {
+    path: 'booking/visit-followups',
+    everyMinutes: HOUR,
+    offsetMinutes: 23,
+    run: async (find) => (await find(InternalBookingController)).sweepVisits(),
   },
   {
     path: 'analytics/rollup',
@@ -99,6 +129,18 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     everyMinutes: DAY,
     offsetMinutes: 5 * HOUR + 50,
     run: async (find) => (await find(InternalLeadsController)).purge(),
+  },
+  {
+    path: 'alerts/purge',
+    everyMinutes: DAY,
+    offsetMinutes: 5 * HOUR + 50,
+    run: async (find) => (await find(InternalAlertsController)).purge(),
+  },
+  {
+    path: 'organizations/purge',
+    everyMinutes: DAY,
+    offsetMinutes: 5 * HOUR + 55,
+    run: async (find) => (await find(InternalOrganizationsController)).purge(),
   },
 ];
 

@@ -164,6 +164,8 @@ export type MemberSummary = {
 	roles: readonly RoleAssignment[];
 	isMe: boolean;
 	hasSecondFactor: boolean;
+	/** この人が作成し、現在も使用できる外部システムの接続キーの数。退職のときに、作り直すかを決めてもらう */
+	connectionKeyCount: number;
 	/** 見ている人が、この人の役割・停止・削除を変えられるか（自分より強い人・自分は変えられない） */
 	canEdit: boolean;
 };

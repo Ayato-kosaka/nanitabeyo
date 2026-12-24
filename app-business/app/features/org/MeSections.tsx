@@ -20,7 +20,7 @@ import {
 	SkeletonRows,
 } from "../../ui";
 import { usePeopleQuery, useSend } from "./api";
-import { deviceLabel } from "./deviceLabel";
+import { deviceLabel } from "@shared/domain/deviceLabel";
 import { meMessages } from "./meMessages";
 import { useWhen } from "./when";
 

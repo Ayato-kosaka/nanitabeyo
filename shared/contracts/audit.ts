@@ -120,6 +120,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"billing.adjusted": "なに食べよ運営が、次回の請求額を調整しました",
 	"billing.visit_approved": "なに食べよ運営が、保留中の来店を還元の対象にしました",
 	"billing.visit_declined": "なに食べよ運営が、保留中の来店を還元の対象外にしました",
+	"billing.payment_failed": "利用料のお支払いを完了できませんでした",
+	"billing.overdue": "利用料のお支払い期限を過ぎました",
 	"billing.card_changed": "利用料のお支払いに使うカードを変更しました",
 	"billing.contact_changed": "請求書の宛名を変更しました",
 	"payment.refund_requested": "お客様への返金を受け付けました",
