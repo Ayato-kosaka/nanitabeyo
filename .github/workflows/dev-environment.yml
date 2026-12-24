@@ -30,6 +30,11 @@ on:
         required: false
         default: ""
         type: string
+      max_stores:
+        description: "copy: 複製する店舗数の上限。容量の上限を超える見込みで停止した場合に減らす"
+        required: false
+        default: "40000"
+        type: string
 
 concurrency:
   group: dev-environment-data
@@ -51,12 +56,16 @@ jobs:
       - name: リポジトリを取得
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
+      - name: psql を用意する
+        run: command -v psql || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+
       - name: 一般向けのデータを複製する
         if: startsWith(inputs.operation, 'copy')
         env:
           SOURCE_DATABASE_URL: ${{ secrets.OLD_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
           TARGET_DATABASE_URL: ${{ secrets.NEW_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
           OPERATION: ${{ inputs.operation }}
+          MAX_STORES: ${{ inputs.max_stores }}
         run: |
           if [ "$OPERATION" = copy-check ]; then set -- --check; else set --; fi
           bash scripts/dev-environment/copy-consumer-data.sh "$@"
