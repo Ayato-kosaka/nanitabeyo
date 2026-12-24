@@ -14,20 +14,24 @@ export default function MySettingsScreen() {
 	const locale = useLocale();
 	const theme = useThemeChoice();
 	const session = useSession();
+	// 共用端末には本人のアカウントが無い。店の外の画面から開かれたときは、端末の設定だけを出す
+	const isPerson = session.status === "signed_in" && session.via !== "device";
 	return (
 		<AccountFrame>
 			<Page title={t("account")} width="form">
 				<LineDown />
-				<Section title={me("login")}>
-					<Facts
-						items={[{ label: me("email"), value: (session.status === "signed_in" && session.email) || me("noEmail") }]}
-					/>
-					<div>
-						<LinkButton to="/account/password">{me("password")}</LinkButton>
-					</div>
-				</Section>
-				<SecondFactorSection />
-				<SessionsSection />
+				{isPerson && (
+					<>
+						<Section title={me("login")}>
+							<Facts items={[{ label: me("email"), value: session.email || me("noEmail") }]} />
+							<div>
+								<LinkButton to="/account/password">{me("password")}</LinkButton>
+							</div>
+						</Section>
+						<SecondFactorSection />
+						<SessionsSection />
+					</>
+				)}
 				<Section
 					title={t("theme")}
 					description="暗い店内では「暗い」にすると見やすくなります。この端末だけの設定です。">
@@ -53,7 +57,7 @@ export default function MySettingsScreen() {
 						]}
 					/>
 				</Section>
-				<CompaniesSection />
+				{isPerson && <CompaniesSection />}
 			</Page>
 		</AccountFrame>
 	);

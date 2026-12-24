@@ -80,7 +80,7 @@ export const navMessages = defineMessages(
 		skipToContent: "本文へ移動",
 		switchStore: "店を切り替える",
 		allStores: "すべての店",
-		addStore: "店を足す",
+		addStore: "店を追加する",
 		account: "自分の設定",
 		signOut: "ログアウト",
 		theme: "画面の明るさ",

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { INVITE_TOKEN, openOrg, ORG_ID, type OrgKind } from "../support/org";
-import { STORE_ID } from "../support/store";
+import { openStore, STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
 /** 会社の画面と 「スタッフと端末」。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
@@ -85,7 +85,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	},
 	{ name: "store-log", path: `${store}/settings/staff?tab=log`, see: { many: "権限がなく、実行されませんでした" } },
 	{ name: "choose-store", path: "/app?all=1", see: { many: "灯り 梅田", empty: "登録されている店はありません" } },
-	{ name: "my-settings", path: "/app/me/settings", see: { many: "不明な端末", error: "表示できませんでした" } },
+	{ name: "my-settings", path: "/app/me", see: { many: "不明な端末", error: "表示できませんでした" } },
 	{ name: "invite", path: `/invite/${INVITE_TOKEN}`, see: { many: "灯り商店に招待されています" } },
 ];
 const isShooting = !!process.env.SHOTS;
@@ -140,7 +140,7 @@ test("メンバーを招待する → リンクを渡す", async ({ page }, info
 	await inspect(page, info.project.name, "org-members/invite");
 	await press(page, "招待リンクを作成する");
 	await expect(page.getByText("メールは送信されません")).toBeVisible();
-	await expect(page.getByLabel("招待リンク")).toHaveValue(new RegExp(`/invite/${INVITE_TOKEN}$`));
+	await expect(page.getByLabel("招待リンク", { exact: true })).toHaveValue(new RegExp(`/invite/${INVITE_TOKEN}$`));
 	await inspect(page, info.project.name, "org-members/invited");
 	expect(sent).toHaveLength(1);
 	expect(sent[0]).toMatchObject({
@@ -199,7 +199,7 @@ test("端末を登録する → コードを発行する → 登録完了が表�
 	await expect(page.getByText("K7QM-4XPT")).toBeVisible();
 	await inspect(page, info.project.name, "store-devices/code");
 	await expect(page.getByText("ホールの iPadを登録しました")).toBeVisible();
-	await press(page, "閉じる");
+	await page.getByRole("button", { name: "閉じる", exact: true }).last().click();
 	await page.getByRole("button", { name: /^ホールの iPad/ }).click();
 	await press(page, "登録を解除する");
 	const asking = page.getByRole("alertdialog");
@@ -252,4 +252,17 @@ test("店舗グループと、暗証番号の設定", async ({ page }, info) => 
 	await page.getByRole("button", { name: "戻る" }).click();
 	await page.getByRole("button", { name: /^灯り 梅田/ }).click();
 	await inspect(page, info.project.name, "org-security/pin");
+});
+
+test("共用端末は、本人のアカウントが必要な API を呼ばない", async ({ page }) => {
+	const asked: string[] = [];
+	page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+	await openStore(page, { isSharedDevice: true });
+	await page.goto("/app");
+	await expect(page).toHaveURL(new RegExp(`${STORE_ID}/ledger`));
+	await page.goto("/app/me");
+	await expect(page.getByRole("radio", { name: "暗い" })).toBeVisible();
+	await expect(page.getByText("ログインの期限が切れました")).toHaveCount(0);
+	expect(asked).toContain("/v1/business/me");
+	expect(asked.filter((path) => path.startsWith("/v1/business/me/"))).toEqual([]);
 });

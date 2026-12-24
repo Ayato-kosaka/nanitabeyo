@@ -42,10 +42,13 @@ export default function ChooseStoreScreen() {
 	const [text, setText] = useState("");
 	const [params] = useSearchParams();
 	const stores = me.data?.stores ?? [];
-	const today = useStoresToday(stores.length > 0);
 	// 行き先が 1 つに決まる人には選ばせない。「すべての店」から来たとき（?all=1）だけは一覧を見せる
 	const last = stores.find((store) => store.id === readLastStore()) ?? (stores.length === 1 ? stores[0] : undefined);
-	if (last && !params.has("all")) return <Navigate to={`/app/${last.id}/ledger`} replace />;
+	const isChoosing = !last || params.has("all");
+	const isDevice = session.status === "signed_in" && session.via === "device";
+	// 共用端末の認証では使えない API。呼ぶと 401 になり、登録したばかりの端末に「ログインの期限切れ」が出る
+	const today = useStoresToday(isChoosing && !isDevice && stores.length > 0);
+	if (!isChoosing) return <Navigate to={`/app/${last!.id}/ledger`} replace />;
 	const shown = stores.filter((store) => store.name.includes(text.trim()));
 	return (
 		<AccountFrame>
@@ -73,9 +76,7 @@ export default function ChooseStoreScreen() {
 					<div className="flex flex-col gap-4">
 						<div className="flex items-center justify-between gap-3">
 							<h1 className="text-title font-bold">{t("title")}</h1>
-							{session.status === "signed_in" && session.via !== "device" && (
-								<LinkButton to="/app/start">{nav("addStore")}</LinkButton>
-							)}
+							{!isDevice && <LinkButton to="/app/start">{nav("addStore")}</LinkButton>}
 						</div>
 						<LineDown />
 						{stores.length > 8 && <SearchField label={t("filter")} value={text} onChange={setText} />}
