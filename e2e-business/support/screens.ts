@@ -112,7 +112,7 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "floor",
 		path: "/ledger/floor",
-		see: { no_tables: /卓がまだありません/, empty: /^空き$/, many: /^あと\d+分$/, error: ERROR, forbidden: FORBIDDEN },
+		see: { no_tables: /卓がまだありません/, empty: /^空き$/, many: /^残り\d+分$/, error: ERROR, forbidden: FORBIDDEN },
 	},
 	{
 		name: "calendar",
