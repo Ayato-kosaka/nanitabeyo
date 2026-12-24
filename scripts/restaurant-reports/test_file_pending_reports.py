@@ -6,7 +6,10 @@
    （そもそも SELECT していないことを SQL の形で確かめる）
 2. **二重起票しない**（マーカーによる索引。DB の NULL だけを根拠にしない）
 3. **`--limit` を省略できない**（溜まった報告を一度に全部起票しない）
-4. **`--schema public` を選べない**（本番へはオーナーの明示があるときだけ）
+4. **うっかり本番へ起票しない**（環境は省略できず、本番は `--confirm-production` も要る）
+5. **DB のエラーの中身をログへ出さない**（ログも public）
+
+実際の DB と偽の GitHub に対して流す確認は `check_against_database.py`。
 """
 
 from __future__ import annotations
@@ -32,24 +35,25 @@ REPORT = {
 
 class IssueBodyTest(unittest.TestCase):
     def test_body_has_the_machine_readable_marker(self) -> None:
-        body = mod.issue_body(REPORT, web_base_url="https://example.com")
+        body = mod.issue_body(REPORT, web_base_url="https://example.com", schema="dev")
         found = mod.MARKER_RE.search(body)
         self.assertIsNotNone(found)
         self.assertEqual(found.group(1), REPORT["id"])
 
     def test_body_links_to_the_restaurant_screen(self) -> None:
-        body = mod.issue_body(REPORT, web_base_url="https://example.com")
+        body = mod.issue_body(REPORT, web_base_url="https://example.com", schema="dev")
         self.assertIn("https://example.com/ja-JP/restaurant/" + REPORT["restaurant_id"], body)
 
     def test_body_mentions_the_owner(self) -> None:
         """受け入れ条件 7: 起票は bot が行い、本文で @Ayato-kosaka にメンションする。"""
-        self.assertIn("@Ayato-kosaka", mod.issue_body(REPORT, web_base_url="https://example.com"))
+        self.assertIn("@Ayato-kosaka", mod.issue_body(REPORT, web_base_url="https://example.com", schema="dev"))
 
     def test_body_cannot_contain_the_user_free_text(self) -> None:
         """⚠️ `proposed_value` を渡しても本文に出ない（そもそも読んでいない）。"""
         body = mod.issue_body(
             {**REPORT, "proposed_value": "田中太郎 090-0000-0000", "reporter_user_id": "u-1"},
             web_base_url="https://example.com",
+            schema="dev",
         )
         self.assertNotIn("田中太郎", body)
         self.assertNotIn("090-0000-0000", body)
@@ -80,14 +84,53 @@ class PendingSqlTest(unittest.TestCase):
 class ArgsTest(unittest.TestCase):
     def test_limit_is_required(self) -> None:
         with self.assertRaises(SystemExit):
-            mod.parse_args(["--schema", "dev"])
+            mod.parse_args(["--target", "development"])
 
-    def test_public_schema_is_not_selectable(self) -> None:
+    def test_target_is_required(self) -> None:
         with self.assertRaises(SystemExit):
-            mod.parse_args(["--schema", "public", "--limit", "1"])
+            mod.parse_args(["--limit", "1"])
+
+    def test_production_needs_an_explicit_confirmation(self) -> None:
+        production = ["--target", "production", "--limit", "1"]
+        with self.assertRaises(SystemExit):
+            mod.parse_args(production)
+        # 見るだけなら要らない。書くときだけ要る
+        self.assertTrue(mod.parse_args([*production, "--dry-run"]).dry_run)
+        self.assertEqual(mod.parse_args([*production, "--confirm-production"]).schema, "public")
+
+    def test_production_cannot_point_at_the_dev_schema(self) -> None:
+        with self.assertRaises(SystemExit):
+            mod.parse_args(["--target", "production", "--schema", "dev", "--limit", "1", "--dry-run"])
+
+    def test_target_decides_schema_link_and_title(self) -> None:
+        dev = mod.parse_args(["--target", "development", "--limit", "1"])
+        prod = mod.parse_args(["--target", "production", "--limit", "1", "--dry-run"])
+        self.assertEqual((dev.schema, prod.schema), ("dev", "public"))
+        self.assertNotEqual(dev.web_base_url, prod.web_base_url)
+        self.assertIn("開発", mod.issue_title(REPORT, prefix=dev.title_prefix))
+        self.assertNotIn("開発", mod.issue_title(REPORT, prefix=prod.title_prefix))
+
+    def test_split_development_database_uses_public(self) -> None:
+        args = mod.parse_args(["--target", "development", "--schema", "public", "--limit", "1"])
+        self.assertIn("public.restaurant_reports", mod.issue_body(REPORT, web_base_url="x", schema=args.schema))
 
     def test_dry_run_defaults_to_off(self) -> None:
-        self.assertFalse(mod.parse_args(["--limit", "1"]).dry_run)
+        self.assertFalse(mod.parse_args(["--target", "development", "--limit", "1"]).dry_run)
+
+
+class DbErrorTest(unittest.TestCase):
+    def test_detail_is_never_logged(self) -> None:
+        class Diag:
+            message_primary = "new row violates check constraint"
+
+        class Error(Exception):
+            pgcode = "23514"
+            diag = Diag()
+
+        text = mod.describe_db_error(Error("... DETAIL:  Failing row contains (田中太郎, u-1)"))
+        self.assertNotIn("田中太郎", text)
+        self.assertIn("23514", text)
+        self.assertNotIn("password", mod.describe_db_error(Exception("password=xxx")))
 
 
 class WriteGuardTest(unittest.TestCase):
@@ -109,7 +152,7 @@ class WriteGuardTest(unittest.TestCase):
 
     def test_dry_run_pins_the_transaction_read_only(self) -> None:
         source = MODULE_PATH.read_text(encoding="utf-8")
-        self.assertIn("SET default_transaction_read_only = on", source)
+        self.assertIn('cur.execute("SET TRANSACTION READ ONLY")', source)
 
     def test_commits_one_report_at_a_time(self) -> None:
         """まとめて commit すると «Issue は立っているのに DB は NULL» が大量に残る。"""

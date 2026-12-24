@@ -9,7 +9,7 @@ on:
         type: choice
         options: [development, production]
       allow_schema_behind:
-        description: "本番 DB に未適用の migration があってもデプロイする（緊急時のみ。#1946 参照）"
+        description: "デプロイ先の DB に足りない表・列があってもデプロイする（緊急時のみ。#1946 参照）"
         required: false
         default: false
         type: boolean
@@ -142,34 +142,19 @@ jobs:
       # ブランチ結合が起きる）である。ここは **前提条件を確かめるだけ**で、
       # schema.prisma も Client も一切書き換えない。ビルドはブランチ自己完結のままである。
       #
-      # 見るのは «足りない» 方向だけ。DB がコードより先に進んでいる（余分な列がある）のは
-      # additive な migration では正常なので、CREATE TABLE / ADD COLUMN だけを不足とみなす。
+      # ⚠️ 何を «足りない» とみなすかは scripts/assert-db-ready-for-api.mjs が唯一の正である。
+      # この検査は 2026-09 に入れた日から一度も働いていなかった（Prisma 7 で廃止された引数の失敗を
+      # `|| true` で捨て、空の結果を «満たしている» と読んでいた）。
+      # **この step に `|| true` や continue-on-error を足さないこと。**
+      # 空の DB で必ず失敗することと、この step の書き方は scripts/test-db-guards.sh が検査する。
+      #
+      # migration 用の接続文字列で見る。API 用のロールでは、権限の無い表・列が «無い» と見えるため。
       # ==========================================================================
       - name: デプロイ先 DB に、コードが要求するテーブル・列が揃っているか検算する
-        run: |
-          set -euo pipefail
-          set -a; source ./api/.env; set +a
-
-          # 「DB → コード」方向の差分 = DB をコードへ追いつかせるために要る SQL
-          pnpm -C api exec prisma migrate diff \
-            --from-url "$DATABASE_URL" \
-            --to-schema-datamodel prisma/schema.prisma \
-            --script > /tmp/schema-behind.sql || true
-
-          MISSING=$(grep -E '^(CREATE TABLE|ALTER TABLE .* ADD COLUMN)' /tmp/schema-behind.sql || true)
-
-          if [ -z "$MISSING" ]; then
-            echo "デプロイ先 DB は、コードが要求するテーブル・列を満たしています。"
-            exit 0
-          fi
-
-          echo "$MISSING"
-          if [ "${{ github.event.inputs.allow_schema_behind }}" = "true" ]; then
-            echo "::warning::未適用の migration がありますが allow_schema_behind=true のため続行します（#1946）"
-            exit 0
-          fi
-          echo "::error::デプロイ先 DB に、コードが要求するテーブル・列がありません（上を参照）。db-migrate.yml で migration を先に当ててください。緊急時は allow_schema_behind=true。"
-          exit 1
+        env:
+          DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+          ALLOW_BEHIND: ${{ github.event.inputs.allow_schema_behind == 'true' && '--allow-behind' || '' }}
+        run: node scripts/assert-db-ready-for-api.mjs $ALLOW_BEHIND
 
       # ---------- Google Cloud へ OIDC でログイン ----------
       - name: Auth to Google Cloud (WIF)
