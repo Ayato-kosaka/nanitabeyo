@@ -36,6 +36,11 @@ export const ledgerMessages = defineMessages(
 		swap: "入れ替える",
 		swapped: "{a}と{b}を入れ替えました",
 		overrideReason: "店の判断",
+		restoreShort: "元に戻す",
+		unsentNew: "仮受付",
+		unsentChanged: "未送信",
+		movedFrom: "{table} から移動",
+		madeRoom: "{name}を {from} から {to} へ移して入れました",
 		// 詳細
 		time: "時刻",
 		partyLabel: "人数",

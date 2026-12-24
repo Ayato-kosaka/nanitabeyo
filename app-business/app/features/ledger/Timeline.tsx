@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { formatMinute } from "../../lib/time";
-import { useLedger, useReasonText } from "../../offline";
+import { useLedger, useReasonText, useSeatMoves, useUnsent } from "../../offline";
 import { ListRow, List, Dialog } from "../../ui";
 import {
 	axisWidth,
@@ -42,6 +42,7 @@ import { ReservationCard } from "./ReservationCard";
 import { visualStatusOf } from "./statusStyle";
 import { canPlace, tableNames, tableSetFor } from "./tableSet";
 import { useCardDrag, type DropTarget } from "./useCardDrag";
+import { useMoveMotion, type CardPosition } from "./useMoveMotion";
 
 /** 見えている所の上下に余分に描く段の数。速く送っても白い帯が出ないように */
 const OVERSCAN = 4;
@@ -78,6 +79,23 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 	const [isMoreOpen, setIsMoreOpen] = useState(false);
 
 	const visible = useVisibleLanes(scrollRef, tops, HEAD_HEIGHT + bandHeight);
+	const unsent = useUnsent();
+	const moves = useSeatMoves();
+	const movedFrom = useMemo(
+		() =>
+			new Map(
+				moves
+					.filter((move) => move.serviceDate === state.serviceDate)
+					.map((move) => [move.reservationId, tableNames(state, move.from) || t("unassigned")]),
+			),
+		[moves, state, t],
+	);
+	const positions = useMemo(
+		() => cardPositions(axis, lanes, tops, bandHeight, unassigned.cards),
+		[axis, lanes, tops, bandHeight, unassigned.cards],
+	);
+	const droppedRef = useRef<string | null>(null);
+	useMoveMotion(scrollRef, positions, `${state.serviceDate}:${slotWidth}:${axis.startMinute}`, droppedRef);
 	useStartPosition(scrollRef, axis, nowMs);
 
 	const commandFor = useCallback(
@@ -119,6 +137,7 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 			const command = commandFor(reservation, target);
 			if (!command) return false;
 			const isAccepted = ledger.preview(command, state.serviceDate).ok;
+			if (isAccepted) droppedRef.current = reservation.id;
 			onMove?.(
 				command,
 				reservation,
@@ -194,9 +213,11 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 			width: Math.max(xOf(axis, item.endMs) - xOf(axis, item.startMs) - 2, 44),
 			isSelected: item.reservation.id === selectedId,
 			isLifted: item.reservation.id === liftedId,
+			movedFrom: movedFrom.get(item.reservation.id),
+			unsent: unsent.get(item.reservation.id),
 			onOpen,
 		}),
-		[axis, liftedId, nowMs, onOpen, selectedId, state, timeOf],
+		[axis, liftedId, movedFrom, nowMs, onOpen, selectedId, state, timeOf, unsent],
 	);
 	const hours = Array.from(
 		{ length: (axis.endMinute - axis.startMinute) / 60 },
@@ -335,6 +356,29 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 			</Dialog>
 		</section>
 	);
+}
+
+/** 台帳の中での札の位置。描いていない段の札も数える（見える段へ入ってきた札を、元の段から動かすため） */
+function cardPositions(
+	axis: Axis,
+	lanes: readonly Lane[],
+	tops: readonly number[],
+	bandHeight: number,
+	unassigned: readonly CardItem[],
+): CardPosition[] {
+	const at = (item: CardItem, top: number): CardPosition => ({
+		id: item.reservation.id,
+		left: xOf(axis, item.startMs),
+		top: top + item.row * (CARD_HEIGHT + 4),
+	});
+	const found = new Map<string, CardPosition>();
+	const add = (position: CardPosition) => {
+		// つなげた卓は 1 件が 2 段に出る。最初の段だけを見る
+		if (!found.has(position.id)) found.set(position.id, position);
+	};
+	for (const item of unassigned) add(at(item, 0));
+	for (const [index, lane] of lanes.entries()) for (const item of lane.cards) add(at(item, bandHeight + tops[index]!));
+	return [...found.values()];
 }
 
 const LaneRow = memo(function LaneRow({

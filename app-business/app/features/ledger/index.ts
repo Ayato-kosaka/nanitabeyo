@@ -1,8 +1,19 @@
 /** 台帳の部品。リスト・フロア・組み込み（embed）・予約の画面もここから使う */
 export { bookedOf } from "./booked";
+export { floorAt, type FloorTable } from "./floor";
+export { FloorMap, floorMessages } from "./FloorMap";
 export { ReservationCard } from "./ReservationCard";
 export { ReservationForm } from "./ReservationForm";
 export { ReservationPanel } from "./ReservationPanel";
+export {
+	countByFilter,
+	LIST_FILTERS,
+	listMessages,
+	ReservationList,
+	searchReservations,
+	StatusTag,
+	type ListFilter,
+} from "./ReservationList";
 export { TablePicker } from "./TablePicker";
 export { Timeline, type TimelineProps } from "./Timeline";
 export { COMMON_ALLERGENS, ledgerMessages, sourceMessages } from "./messages";

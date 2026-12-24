@@ -1,9 +1,12 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import type { LedgerState, SeatAssignment } from "@shared/domain/ledger/types";
 import { useCallback } from "react";
 import { useT } from "../../lib/i18n";
 import { useLedger, useReasonText, useSubmit } from "../../offline";
 import { showToast } from "../../ui";
 import { ledgerMessages } from "./messages";
+import { tableNames } from "./tableSet";
+import { useGuestLabel } from "./useGuestLabel";
 
 type Words = {
 	/** 終わったときの 1 文。省くと何も出さない（画面が変わったことで分かるとき） */
@@ -38,6 +41,30 @@ export function useLedgerActions(serviceDate: string) {
 	const submit = useSubmit();
 	const reasonText = useReasonText();
 	const t = useT(ledgerMessages);
+	const guestLabel = useGuestLabel();
+
+	/** 席を空けるために動いた予約。«だれがどこへ» を言わないと、勝手に動いたように見える */
+	const madeRoomText = useCallback(
+		(mutationId: string, state: LedgerState | null): string =>
+			ledger
+				.eventsOf(mutationId)
+				.filter((event) => event.kind === "table_moved" && event.actor.kind === "auto_assign")
+				.slice(0, 2)
+				.map((event) => {
+					const row = state?.reservations[event.entityId];
+					const change = event.changes.seats as { from: SeatAssignment[]; to: SeatAssignment[] } | undefined;
+					if (!state || !row || !change) return "";
+					const names = (seats: SeatAssignment[]) =>
+						tableNames(
+							state,
+							seats.map((seat) => seat.tableId),
+						) || t("unassigned");
+					return t("madeRoom", { name: guestLabel(row), from: names(change.from), to: names(change.to) });
+				})
+				.filter(Boolean)
+				.join("。"),
+		[ledger, t, guestLabel],
+	);
 
 	const undo = useCallback(
 		async (batchId: string) => {
@@ -59,7 +86,9 @@ export function useLedgerActions(serviceDate: string) {
 			const { state } = ledger.read(serviceDate);
 			if (result.ok) {
 				const warning = result.warnings[0];
-				const message = [words.done, warning && reasonText(warning, state)].filter(Boolean).join("。");
+				const message = [words.done, madeRoomText(result.mutationId, state), warning && reasonText(warning, state)]
+					.filter(Boolean)
+					.join("。");
 				if (message) {
 					showToast({ message, action: { label: t("undo"), onPress: () => void undo(result.mutationId) } });
 				}
@@ -72,7 +101,7 @@ export function useLedgerActions(serviceDate: string) {
 			showToast({ message: reasonText(result.reason, state), tone: "failed", action });
 			return false;
 		},
-		[submit, serviceDate, ledger, reasonText, t, undo],
+		[submit, serviceDate, ledger, reasonText, madeRoomText, t, undo],
 	);
 	return { run, undo };
 }

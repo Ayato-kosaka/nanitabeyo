@@ -3,6 +3,7 @@ import { Lock } from "lucide-react";
 import { memo, type CSSProperties } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
+import type { UnsentKind } from "../../offline";
 import { ledgerMessages } from "./messages";
 import { cardClass, nameClass, statusMessages, type VisualStatus } from "./statusStyle";
 
@@ -21,6 +22,8 @@ export const ReservationCard = memo(function ReservationCard({
 	width,
 	isSelected,
 	isLifted,
+	movedFrom,
+	unsent,
 	onOpen,
 }: {
 	reservation: Reservation;
@@ -35,6 +38,10 @@ export const ReservationCard = memo(function ReservationCard({
 	isSelected?: boolean;
 	/** 指で持ち上げている間、元の場所に薄く残す */
 	isLifted?: boolean;
+	/** ほかの予約に席を譲って動いた札。前にいた卓の名前 */
+	movedFrom?: string;
+	/** 切れている間の、まだ送っていない札 */
+	unsent?: UnsentKind;
 	onOpen?: (id: string) => void;
 }) {
 	const t = useT(ledgerMessages);
@@ -43,6 +50,8 @@ export const ReservationCard = memo(function ReservationCard({
 	const statusText =
 		status === "confirmed" && reservation.lateMinutes ? t("lateNotice", { n: reservation.lateMinutes }) : statusName;
 	const name = reservation.guestName || t("noName");
+	const mark = unsent && t(unsent === "new" ? "unsentNew" : "unsentChanged");
+	const moved = movedFrom && t("movedFrom", { table: movedFrom });
 	const style: CSSProperties = { left, top, width };
 	return (
 		<button
@@ -55,14 +64,14 @@ export const ReservationCard = memo(function ReservationCard({
 				time: timeLabel,
 				status: statusText,
 				table: tableLabel || t("unassigned"),
-			})}${reservation.allergies.length > 0 ? ` ${t("allergyLabel", { items: reservation.allergies.join("、") })}` : ""}`}
+			})}${mark ? ` ${mark}` : ""}${moved ? ` ${moved}` : ""}${reservation.allergies.length > 0 ? ` ${t("allergyLabel", { items: reservation.allergies.join("、") })}` : ""}`}
 			aria-pressed={isSelected}
 			onClick={onOpen && (() => onOpen(reservation.id))}
 			style={style}
 			className={cx(
 				"absolute z-2 h-11 touch-manipulation overflow-hidden rounded-s border-[1.5px] px-1.5 text-left whitespace-nowrap select-none [-webkit-touch-callout:none]",
 				cardClass[status],
-				isSelected && "outline-2 -outline-offset-1 outline-ink",
+				(isSelected || moved) && "outline-2 -outline-offset-1 outline-ink",
 				isLifted && "opacity-35",
 			)}>
 			<span className="flex items-center gap-1 leading-tight">
@@ -78,8 +87,9 @@ export const ReservationCard = memo(function ReservationCard({
 				)}
 			</span>
 			<span className="block truncate text-sub leading-tight">
+				{mark && <span className="mr-1.5 rounded-[3px] border border-current px-1 text-badge font-bold">{mark}</span>}
 				{timeLabel}
-				<span className="ml-2 font-semibold">{statusText}</span>
+				<span className="ml-2 font-semibold">{moved ?? statusText}</span>
 				{tableLabel.includes("+") && <span className="ml-2">{tableLabel}</span>}
 			</span>
 		</button>
