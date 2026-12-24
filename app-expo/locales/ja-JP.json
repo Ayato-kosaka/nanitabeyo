@@ -1563,7 +1563,6 @@
 		"partyChildren": "{{n}}名（うちお子さま {{c}}名）",
 		"code": "予約の番号",
 		"calendar": "カレンダーに足す",
-		"calendarTitle": "{{store}}（{{n}}名）",
 		"calendarNote": "予約の番号: {{code}}",
 		"map": "地図を見る",
 		"changeTime": "日時・人数を変える",

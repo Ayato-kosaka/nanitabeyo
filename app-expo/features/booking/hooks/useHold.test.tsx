@@ -1,9 +1,24 @@
-import { act, renderHook } from "@testing-library/react-native";
+import { act } from "react";
+import TestRenderer from "react-test-renderer";
 import { useHold, type HoldChoice } from "@/features/booking/hooks/useHold";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 
 let mockCount = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `hold-${++mockCount}` }));
+
+/** フックを 1 つだけ描き、いまの返り値を読めるようにする */
+function renderHook<T>(use: () => T) {
+	const result = {} as { current: T };
+	const Probe = () => {
+		result.current = use();
+		return null;
+	};
+	let tree!: TestRenderer.ReactTestRenderer;
+	act(() => {
+		tree = TestRenderer.create(<Probe />);
+	});
+	return { result, unmount: () => act(() => tree.unmount()) };
+}
 
 const CHOICE: HoldChoice = {
 	startMs: 1,
@@ -18,6 +33,10 @@ const refusal = (errorCode: string, status: number) => Object.assign(new Error(e
 const heldFor = (minutes: number, token = "t") => ({ token, expiresMs: Date.now() + minutes * 60_000 });
 const apiOf = (over: object) =>
 	({ hold: jest.fn(), changeHold: jest.fn(), ...over }) as unknown as jest.Mocked<BookingApi>;
+
+beforeAll(() => {
+	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
 
 describe("仮押さえ", () => {
 	it("選び直しても、同じ押さえを動かす。画面を開き直しても続きから", async () => {

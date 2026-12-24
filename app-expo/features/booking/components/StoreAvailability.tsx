@@ -8,6 +8,7 @@ import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { DayStrip } from "@/features/booking/components/DayStrip";
 import { Chip } from "@/features/booking/components/parts";
 import { Stepper } from "@/features/booking/components/Stepper";
+import { isOpenSlot, slotNote } from "@/features/booking/components/TimeGrid";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
@@ -38,7 +39,7 @@ export function StoreAvailability({
 		api.slots(store.key, { partySize, childCount: 0 }, date, null, signal),
 	);
 	const isPending = slots.isLoading || slots.isStale;
-	const open = isPending ? [] : (slots.data?.slots ?? []).filter((slot) => slot.isAvailable);
+	const open = isPending ? [] : (slots.data?.slots ?? []).filter(isOpenSlot);
 	const people = format.people(partySize);
 	return (
 		<View style={styles.block} testID="restaurant-detail-availability">
@@ -80,8 +81,16 @@ export function StoreAvailability({
 						<Chip
 							key={slot.startMs}
 							label={format.clock(slot.minute)}
-							note={slot.isFew ? i18n.t("Booking.slotFew") : null}
-							accessibilityLabel={`${format.date(date)} ${format.clock(slot.minute)} ${people} ${i18n.t("Booking.bookTitle")}`}
+							note={slotNote(slot)}
+							accessibilityLabel={[
+								format.date(date),
+								format.clock(slot.minute),
+								slotNote(slot),
+								people,
+								i18n.t("Booking.bookTitle"),
+							]
+								.filter(Boolean)
+								.join(" ")}
 							onPress={() => onReserve({ date, minute: slot.minute, partySize })}
 							style={styles.time}
 							testID={`availability-slot-${slot.minute}`}

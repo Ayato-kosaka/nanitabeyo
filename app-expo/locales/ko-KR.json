@@ -1563,7 +1563,6 @@
 		"partyChildren": "{{n}}명 (아이 {{c}}명 포함)",
 		"code": "예약 번호",
 		"calendar": "캘린더에 추가",
-		"calendarTitle": "{{store}} ({{n}}명)",
 		"calendarNote": "예약 번호: {{code}}",
 		"map": "지도 보기",
 		"changeTime": "날짜·시간·인원 변경",

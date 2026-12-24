@@ -62,6 +62,7 @@ export function ReserveFlow({
 	api,
 	page,
 	link,
+	isTimePicked,
 	onLeave,
 	onBooked,
 	onWaiting,
@@ -70,6 +71,8 @@ export function ReserveFlow({
 	api: BookingApi;
 	page: GuestBookingPage;
 	link: ReturnType<typeof readBookingLink>;
+	/** 店のページで時刻を押してきたか。URL を開いただけの人の席は押さえない */
+	isTimePicked: boolean;
 	onLeave: () => void;
 	onBooked: (result: GuestCreateResult) => void;
 	onWaiting: () => void;
@@ -109,6 +112,8 @@ export function ReserveFlow({
 	const [isBusy, setIsBusy] = useState(false);
 	const [problem, setProblem] = useState<unknown>(null);
 	const [round, setRound] = useState(0);
+	const [isTaking, setIsTaking] = useState(isTimePicked && !resumed);
+	const hasTaken = useRef(false);
 	const focusRef = useRef<Focus | null>(null);
 
 	useEffect(() => {
@@ -171,11 +176,11 @@ export function ReserveFlow({
 			isShortStay,
 		};
 	};
-	const pickTime = (startMs: number, isShortStay: boolean) => {
+	const pickTime = (startMs: number, isShortStay: boolean): Promise<void> => {
 		const picked = format.split(startMs, page.timeZone);
 		setDate(picked.date);
 		setWanted(picked.minute);
-		void run(async () => {
+		return run(async () => {
 			try {
 				await take(choiceOf(startMs, isShortStay));
 			} catch (error) {
@@ -184,6 +189,12 @@ export function ReserveFlow({
 			}
 			go(steps[1] ?? "contact");
 		});
+	};
+	const takeWanted = (pick: { startMs: number; isShortStay: boolean } | null) => {
+		if (hasTaken.current) return;
+		hasTaken.current = true;
+		if (pick) void pickTime(pick.startMs, pick.isShortStay).then(() => setIsTaking(false));
+		else setIsTaking(false);
 	};
 	const backToTime = (error: unknown) => {
 		drop();
@@ -407,7 +418,9 @@ export function ReserveFlow({
 								isBusy={isBusy}
 								problem={notice}
 								round={round}
-								onPick={pickTime}
+								isTaking={isTaking}
+								onTakeWanted={takeWanted}
+								onPick={(startMs, isShortStay) => void pickTime(startMs, isShortStay)}
 								onPickSeat={setSeatTypeId}
 								onPickStore={(store) => onOtherStore(store, date!, party.partySize)}
 								onWait={() => go("wait")}

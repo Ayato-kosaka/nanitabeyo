@@ -1,5 +1,6 @@
 import type { GetRestaurantProfileResponse } from "@shared/api/v1/res";
-import { act, renderHook, waitFor } from "@testing-library/react-native";
+import { act } from "react";
+import TestRenderer from "react-test-renderer";
 import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
 
 const mockCallBackend = jest.fn();
@@ -10,6 +11,21 @@ jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: je
 jest.mock("@/hooks/useHaptics", () => ({ useHaptics: () => ({ lightImpact: jest.fn() }) }));
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
 jest.mock("@/contexts/ThemeProvider", () => ({ useThemedStyles: () => ({}), useAppTheme: () => ({ colors: {} }) }));
+
+/** フックを 1 つだけ描き、いまの返り値を読めるようにする */
+function renderHook<T>(use: () => T) {
+	const result = {} as { current: T };
+	const Probe = () => {
+		result.current = use();
+		return null;
+	};
+	let tree!: TestRenderer.ReactTestRenderer;
+	act(() => {
+		tree = TestRenderer.create(<Probe />);
+	});
+	return { result, unmount: () => act(() => tree.unmount()) };
+}
+const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 0))));
 
 const profileOf = (isManagedByStore: boolean | undefined) =>
 	({ isManagedByStore }) as unknown as GetRestaurantProfileResponse;
@@ -32,6 +48,10 @@ const answer = (state: string) => (endpoint: string) => {
 	return Promise.resolve([]);
 };
 
+beforeAll(() => {
+	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+
 describe("店のページの差し込み口", () => {
 	beforeEach(() => jest.clearAllMocks());
 
@@ -50,8 +70,8 @@ describe("店のページの差し込み口", () => {
 		mockCallBackend.mockImplementation(answer("open"));
 		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
 		expect(result.current.isSettled).toBe(false);
-		await waitFor(() => expect(result.current.isSettled).toBe(true));
-		await waitFor(() => expect(result.current.slots.reservation).toBeTruthy());
+		await settle();
+		expect(result.current.isSettled).toBe(true);
 		act(() => result.current.slots.reservation?.onPress());
 		expect(mockPush).toHaveBeenCalledWith(
 			expect.objectContaining({ pathname: "/[locale]/restaurant/[restaurantId]/reserve" }),
@@ -61,14 +81,16 @@ describe("店のページの差し込み口", () => {
 	it.each(["off", "paused"])("予約を受けていない・止めている店（%s）では、予約のボタンを出さない", async (state) => {
 		mockCallBackend.mockImplementation(answer(state));
 		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
-		await waitFor(() => expect(result.current.isSettled).toBe(true));
+		await settle();
+		expect(result.current.isSettled).toBe(true);
 		expect(result.current.slots.reservation).toBeFalsy();
 	});
 
 	it("予約の口が落ちていても、店のページはこれまでどおり使える", async () => {
 		mockCallBackend.mockRejectedValue(new Error("down"));
 		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
-		await waitFor(() => expect(result.current.isSettled).toBe(true));
+		await settle();
+		expect(result.current.isSettled).toBe(true);
 		expect(result.current.slots.reservation).toBeFalsy();
 		expect(result.current.slots.photos).toEqual([]);
 	});

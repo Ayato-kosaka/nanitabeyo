@@ -169,7 +169,7 @@ export function BookingDetail({
 									void addToCalendar(
 										{
 											uid: `${booking.id}@nanitabeyo`,
-											title: i18n.t("Booking.calendarTitle", { store: booking.storeName, n: booking.partySize }),
+											title: `${booking.storeName} (${format.people(booking.partySize)})`,
 											startMs: booking.startMs,
 											endMs: booking.endMs,
 											location: [booking.storeName, booking.storeAddress].filter(Boolean).join(" "),
@@ -240,5 +240,5 @@ const createStyles = (c: Palette) =>
 		title: { fontSize: 22, lineHeight: 31, fontWeight: "700", color: c.textPrimaryAlt },
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
 		actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-		action: { flexGrow: 1, flexBasis: 140 },
+		action: { flexGrow: 1 },
 	});

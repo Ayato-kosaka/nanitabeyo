@@ -11,8 +11,15 @@ import i18n from "@/lib/i18n";
 
 type Pick = { startMs: number; isShortStay: boolean };
 /** その時刻に押せるもの。短い時間なら入れる時刻も、断らずに «◯分まで» と添えて出す */
-const openOf = (slot: GuestSlot) => slot.isAvailable || slot.shortStay !== null;
-export const hasOpenSlot = (slots: readonly GuestSlot[]): boolean => slots.some(openOf);
+export const isOpenSlot = (slot: GuestSlot): boolean => slot.isAvailable || slot.shortStay !== null;
+export const hasOpenSlot = (slots: readonly GuestSlot[]): boolean => slots.some(isOpenSlot);
+/** 時刻に添える 1 語。滞在の長さが変わることは、押す前に伝える */
+export const slotNote = (slot: GuestSlot): string | null =>
+	!slot.isAvailable && slot.shortStay
+		? i18n.t("Booking.slotShort", { n: slot.shortStay.durationMinutes })
+		: slot.isFew
+			? i18n.t("Booking.slotFew")
+			: null;
 
 /** 選べる時刻だけを並べる。埋まった時刻を灰で並べても、押せないものが増えるだけ */
 export function TimeGrid({
@@ -29,7 +36,12 @@ export function TimeGrid({
 	const styles = useThemedStyles(createStyles);
 	const { clock } = useBookingFormat();
 	const meals = openSlotsByMeal(
-		slots.map((slot) => ({ ...slot, isAvailable: openOf(slot), isFull: !slot.isAvailable })),
+		slots.map((slot) => ({
+			...slot,
+			isAvailable: isOpenSlot(slot),
+			isShortStay: !slot.isAvailable,
+			note: slotNote(slot),
+		})),
 	);
 	return (
 		<View style={styles.meals}>
@@ -41,16 +53,10 @@ export function TimeGrid({
 							<Chip
 								key={slot.startMs}
 								label={clock(slot.minute)}
-								note={
-									slot.isFull && slot.shortStay
-										? i18n.t("Booking.slotShort", { n: slot.shortStay.durationMinutes })
-										: slot.isFew
-											? i18n.t("Booking.slotFew")
-											: null
-								}
+								note={slot.note}
 								isSelected={slot.startMs === chosenMs}
 								isDisabled={isBusy}
-								onPress={() => onPick({ startMs: slot.startMs, isShortStay: slot.isFull })}
+								onPress={() => onPick({ startMs: slot.startMs, isShortStay: slot.isShortStay })}
 								style={styles.slot}
 								testID={`booking-slot-${slot.minute}`}
 							/>

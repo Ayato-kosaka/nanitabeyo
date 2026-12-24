@@ -52,7 +52,13 @@ export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfil
 			log(from === "time" ? "reserve_time" : "reserve");
 			router.push({
 				pathname: "/[locale]/restaurant/[restaurantId]/reserve",
-				params: { ...params, date, time: minute?.toString(), party: partySize?.toString() },
+				params: {
+					...params,
+					date,
+					time: minute?.toString(),
+					party: partySize?.toString(),
+					pick: minute === undefined ? undefined : "1",
+				},
 			});
 		};
 		const openPhotos = (index: number) => {

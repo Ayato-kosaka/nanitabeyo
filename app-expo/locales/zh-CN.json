@@ -1563,7 +1563,6 @@
 		"partyChildren": "{{n}} 位（含儿童 {{c}} 位）",
 		"code": "预订编号",
 		"calendar": "添加到日历",
-		"calendarTitle": "{{store}}（{{n}} 位）",
 		"calendarNote": "预订编号：{{code}}",
 		"map": "查看地图",
 		"changeTime": "更改日期时间或人数",

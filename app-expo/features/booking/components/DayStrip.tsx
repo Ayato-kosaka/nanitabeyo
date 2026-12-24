@@ -97,7 +97,8 @@ export function DayStrip({
 	}, [api, dates, partyKey, states, storeKey, wanted]);
 
 	useEffect(() => {
-		if (chosen > 0) list.current?.scrollToIndex({ index: chosen, viewPosition: 0.3, animated: false });
+		// 選んだ日を左へ寄せ、前の日の端を少し残す（まだ前があると分かるように）
+		if (chosen > 0) list.current?.scrollToOffset({ offset: (CELL + GAP) * chosen - CELL / 2, animated: false });
 	}, [chosen]);
 
 	return (

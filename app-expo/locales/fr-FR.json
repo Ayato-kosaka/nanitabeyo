@@ -1563,7 +1563,6 @@
 		"partyChildren": "{{n}} personnes (dont enfants : {{c}})",
 		"code": "N° de réservation",
 		"calendar": "Ajouter au calendrier",
-		"calendarTitle": "{{store}} ({{n}} personnes)",
 		"calendarNote": "N° de réservation : {{code}}",
 		"map": "Voir la carte",
 		"changeTime": "Modifier la date, l’heure ou le nombre",

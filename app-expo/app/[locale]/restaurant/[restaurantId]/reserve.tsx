@@ -20,6 +20,7 @@ import i18n from "@/lib/i18n";
  * #2194 アプリの中の予約。
  *
  * 店のページの «予約する» と空き時刻から入る（`?date=&time=&party=`。ブラウザの予約ページと同じ名前）。
+ * `pick=1` は «時刻を押して来た» 印。その時刻をすぐ押さえて、次の画面から始める。
  * 中身は features/booking。ここは店の情報を取り、前後の画面へつなぐだけ。
  */
 export default function ReserveScreen() {
@@ -54,6 +55,7 @@ export default function ReserveScreen() {
 			api={api}
 			page={page}
 			link={link}
+			isTimePicked={params.pick === "1"}
 			onLeave={leave}
 			// 予約が済んだら、この画面へは戻さない（戻ると、もう一度予約する画面が出る）
 			onBooked={({ id }) =>
@@ -68,6 +70,7 @@ export default function ReserveScreen() {
 						restaurantId: store.key,
 						date,
 						time: String(store.minute),
+						pick: "1",
 						party: String(partySize),
 						from: page.storeId,
 					},

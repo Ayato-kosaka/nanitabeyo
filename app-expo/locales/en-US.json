@@ -1563,7 +1563,6 @@
 		"partyChildren": "{{n}} people (children: {{c}})",
 		"code": "Booking number",
 		"calendar": "Add to calendar",
-		"calendarTitle": "{{store}} ({{n}} people)",
 		"calendarNote": "Booking number: {{code}}",
 		"map": "Open map",
 		"changeTime": "Change date, time or party",

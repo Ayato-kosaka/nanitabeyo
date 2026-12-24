@@ -10,7 +10,7 @@ import { CallStore } from "@/features/booking/components/CallStore";
 import { DayStrip } from "@/features/booking/components/DayStrip";
 import { Block, Notice, SecondaryButton } from "@/features/booking/components/parts";
 import { PartyPicker } from "@/features/booking/components/PartyPicker";
-import { hasOpenSlot, TimeGrid, TimeGridSkeleton } from "@/features/booking/components/TimeGrid";
+import { hasOpenSlot, isOpenSlot, TimeGrid, TimeGridSkeleton } from "@/features/booking/components/TimeGrid";
 import type { BookingApi, PartyChoice } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
@@ -37,6 +37,8 @@ export function TimeStep({
 	isBusy,
 	problem,
 	round,
+	isTaking,
+	onTakeWanted,
 	onPick,
 	onPickSeat,
 	onPickStore,
@@ -55,6 +57,10 @@ export function TimeStep({
 	problem: ReactNode;
 	/** 押さえに失敗したら増える。時刻の一覧を読み直す */
 	round: number;
+	/** 店のページで時刻を押してきた人。同じ時刻をもう一度押させず、`wanted` をそのまま押さえる */
+	isTaking: boolean;
+	/** `wanted` の時刻が開いていなければ null */
+	onTakeWanted: (pick: { startMs: number; isShortStay: boolean } | null) => void;
 	onPick: (startMs: number, isShortStay: boolean) => void;
 	onPickSeat: (seatTypeId: string) => void;
 	onPickStore: (store: GuestAlternatives["stores"][number]) => void;
@@ -79,9 +85,14 @@ export function TimeStep({
 		api.slots(page.key, party, date!, wanted, signal),
 	);
 	const day = slots.isStale ? null : slots.data;
+	useEffect(() => {
+		if (!isTaking || !day) return;
+		const slot = day.slots.find(({ minute }) => minute === wanted);
+		onTakeWanted(slot && isOpenSlot(slot) ? { startMs: slot.startMs, isShortStay: !slot.isAvailable } : null);
+	}, [day, isTaking, onTakeWanted, wanted]);
 	const isEmpty = day !== null && !hasOpenSlot(day.slots);
 	const isWantedTaken =
-		day !== null && wanted !== null && !day.slots.some((slot) => slot.minute === wanted && slot.isAvailable);
+		day !== null && wanted !== null && !day.slots.some((slot) => slot.minute === wanted && isOpenSlot(slot));
 	// 希望の時刻を聞いていない満席の日は、夕食の頃に近い案を出す
 	const near = useLoad(isEmpty && wanted === null ? `${page.key}|${partyKey}|${date}` : null, (signal) =>
 		api.slots(page.key, party, date!, USUAL_MINUTE, signal),
@@ -112,7 +123,7 @@ export function TimeStep({
 						<Text style={styles.problem}>{bookingProblem(slots.error)}</Text>
 						<SecondaryButton label={i18n.t("Common.retry")} onPress={slots.reload} testID="booking-slots-retry" />
 					</Notice>
-				) : day === null || date === null ? (
+				) : day === null || date === null || isTaking ? (
 					<TimeGridSkeleton />
 				) : (
 					<View style={styles.times}>

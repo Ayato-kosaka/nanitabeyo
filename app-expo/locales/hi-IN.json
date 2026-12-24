@@ -1563,7 +1563,6 @@
 		"partyChildren": "{{n}} लोग (बच्चे: {{c}})",
 		"code": "बुकिंग नंबर",
 		"calendar": "कैलेंडर में जोड़ें",
-		"calendarTitle": "{{store}} ({{n}} लोग)",
 		"calendarNote": "बुकिंग नंबर: {{code}}",
 		"map": "नक्शा देखें",
 		"changeTime": "तारीख, समय या लोग बदलें",
