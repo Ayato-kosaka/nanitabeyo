@@ -7,6 +7,7 @@ import { IdentityModule } from './identity/identity.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { MediaModule } from './media/media.module';
 import { ChannelsModule } from './channels/channels.module';
+import { InboxModule } from './inbox/inbox.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { MenusModule } from './menus/menus.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -21,6 +22,7 @@ import { StoresModule } from './stores/stores.module';
     LedgerModule,
     GuestsModule,
     MessagingModule,
+    InboxModule,
     ChannelsModule,
     MediaModule,
     MenusModule,

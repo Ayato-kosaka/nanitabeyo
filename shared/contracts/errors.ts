@@ -128,6 +128,8 @@ export const API_ERROR_STATUS = {
 	GUEST_NAME_MISMATCH: 422,
 	/** 差し込みの抜け・使えない差し込み。details.problems に全部入る */
 	MESSAGE_TEXT_INVALID: 422,
+	/** 1 件にまとめられない予約（もう来店した・お金が動いている） */
+	RESERVATION_NOT_MERGEABLE: 409,
 	/** この予約の状態では送る知らせが無い（着席した・もう過ぎた） */
 	MESSAGE_NOT_SENDABLE: 422,
 	MESSAGE_NO_CONTACT: 422,
