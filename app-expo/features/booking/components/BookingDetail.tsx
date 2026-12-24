@@ -19,6 +19,7 @@ import { useBookingFormat } from "@/features/booking/lib/format";
 import { canSayLate, headingOf, isUpcoming } from "@/features/booking/lib/status";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLogger } from "@/hooks/useLogger";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 
@@ -127,7 +128,7 @@ export function BookingDetail({
 				<>
 					{isStale ? <Notice>{i18n.t("Booking.listStale")}</Notice> : null}
 					<View style={styles.heading}>
-						<Text style={styles.store}>{booking.storeName}</Text>
+						<Text {...localeTextProps(i18n.locale, styles.store)}>{booking.storeName}</Text>
 						<Text style={styles.title} accessibilityRole="header" testID="booking-status">
 							{i18n.t(`Booking.${heading.title}`)}
 						</Text>

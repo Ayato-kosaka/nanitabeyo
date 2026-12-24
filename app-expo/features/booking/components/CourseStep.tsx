@@ -7,6 +7,7 @@ import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Block, Chip } from "@/features/booking/components/parts";
 import { useBookingFormat } from "@/features/booking/lib/format";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
 
@@ -124,9 +125,9 @@ function Row({
 				{isSelected ? <View style={styles.dot} /> : null}
 			</View>
 			<View style={styles.text}>
-				<Text style={styles.name}>{name}</Text>
-				{note ? <Text style={styles.note}>{note}</Text> : null}
-				{description ? <Text style={styles.note}>{description}</Text> : null}
+				<Text {...localeTextProps(i18n.locale, styles.name)}>{name}</Text>
+				{note ? <Text {...localeTextProps(i18n.locale, styles.note)}>{note}</Text> : null}
+				{description ? <Text {...localeTextProps(i18n.locale, styles.note)}>{description}</Text> : null}
 			</View>
 			{imageUrl ? <Image source={{ uri: imageUrl }} style={styles.image} contentFit="cover" /> : null}
 		</Pressable>

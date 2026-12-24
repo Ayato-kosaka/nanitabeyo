@@ -41,6 +41,7 @@ import { bookingProblem, errorCodeOf, isNotFound } from "@/features/booking/lib/
 import { waitRange } from "@/features/booking/lib/waitRange";
 import { loadLastContact, saveLastContact } from "@/features/booking/stores/lastContact";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
@@ -389,7 +390,9 @@ export function ReserveFlow({
 				focusRef.current = focus;
 				return (
 					<>
-						{step === "time" || step === "wait" ? <Text style={styles.store}>{page.storeName}</Text> : null}
+						{step === "time" || step === "wait" ? (
+							<Text {...localeTextProps(i18n.locale, styles.store)}>{page.storeName}</Text>
+						) : null}
 						{page.isPractice ? <Notice>{i18n.t("Booking.practice")}</Notice> : null}
 						{isHolding && isOver ? (
 							<Notice testID="booking-hold-over">
