@@ -2,7 +2,7 @@
 
     DATABASE_URL=... python3 scripts/restaurant-reports/check_against_database.py
 
-報告の «自由入力 / 報告者 / 処理のメモ» に目印の値を入れておき、**起票の内容にも、ログにも、
+報告の «自由入力 / 報告者 / 処理のメモ» にテスト用の値を入れておき、**起票の内容にも、ログにも、
 どの経路（下見・起票・失敗）でも 1 度も出てこない**ことを見る。形だけを縛る単体テストでは、
 DB のエラー文に行の中身が混ざる経路を見つけられない。
 
@@ -26,8 +26,8 @@ import psycopg2
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "file_pending_reports.py"
 SECRETS = {
-    "proposed_value": "目印の自由入力 090-0000-0000",
-    "resolution_note": "目印の処理メモ",
+    "proposed_value": "テスト用の自由入力 090-0000-0000",
+    "resolution_note": "テスト用の処理メモ",
     "reporter_user_id": "99999999-9999-4999-8999-999999999999",
 }
 DATABASE_URL = os.environ["DATABASE_URL"]
@@ -106,7 +106,7 @@ class EndToEndTest(unittest.TestCase):
                 "no_proxy": "127.0.0.1",
             },
         )
-        # どの経路でも、ログと起票の内容の両方に目印が出ないこと
+        # どの経路でも、ログと起票の内容の両方にテスト用の値が出ないこと
         everything = result.stdout + result.stderr + json.dumps(FakeGitHub.issues, ensure_ascii=False)
         for column, value in SECRETS.items():
             self.assertNotIn(value, everything, f"{column} が外へ出ています")

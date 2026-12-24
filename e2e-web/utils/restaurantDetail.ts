@@ -237,7 +237,7 @@ export async function mockRestaurantDetail(
 			body: JSON.stringify({ success: true, data: null }),
 		});
 	});
-	// #2194 投稿を押すとフィードが開き、架空のメディア ID の表示ログが実 API へ飛んで 400 になる
+	// #1386 投稿を選ぶとフィードが開き、架空のメディア ID の表示ログが実際の API へ送られて 400 になる
 	await stubDishMediaTracking(page);
 	await page.route(DETAIL_URL_PATTERN, async (route) => {
 		await route.fulfill({

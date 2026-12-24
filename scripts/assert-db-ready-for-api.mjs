@@ -1,7 +1,7 @@
 // #1946 【設計】デプロイする API が要る表・列・既定値が、デプロイ先の DB に揃っているかを確かめる。
 //
 // 使い方: DATABASE_URL=... node scripts/assert-db-ready-for-api.mjs [--allow-behind]
-//   事前に api/prisma/schema.prisma を適用先のスキーマ名へ向けておくこと（retarget-prisma-schema.mjs）
+//   事前に api/prisma/schema.prisma のスキーマ名をデプロイ先のものへ書き換えておくこと（retarget-prisma-schema.mjs）
 //
 // ## 前の検査が一度も働いていなかった理由
 //

@@ -147,7 +147,7 @@ ALTER TABLE ... DROP COLUMN ...;
 
 直接書き換えるときに必ずやること: `apply-migration.sh` は from_file 以降を毎回全部
 流すので、`CREATE TABLE IF NOT EXISTS` は既にテーブルがある環境ではスキップされる。
-つまり CREATE TABLE を直しただけでは、既に当てた環境（多くは dev）に反映されない。ファイル末尾の
+つまり CREATE TABLE を直しただけでは、既に適用した環境（多くは dev）に反映されない。ファイル末尾の
 「既存テーブルを現行仕様へ揃え直す」ブロックへも `ADD COLUMN IF NOT EXISTS` /
 `DROP CONSTRAINT IF EXISTS` → `ADD CONSTRAINT` の形で同じ変更を書き、
 **何度流しても同じ結果になる（冪等）**ようにすること。

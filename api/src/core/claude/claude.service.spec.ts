@@ -1,8 +1,8 @@
 import { ClaudeService } from './claude.service';
 
 /**
- * #2194 海外の地点の提案が、提供の終わった型番と受け付けない設定で 0 件になっていた。
- * いまの型番が 400 で断る項目（temperature など）を送り直さないことを固定する。
+ * 海外の地点の提案が、提供の終わったモデルを呼んで 0 件になっていた。
+ * いまのモデルが 400 で断る項目（temperature など）を送らないことも確かめる。
  */
 const item = (n: number) => ({
   category: `料理${n}`,
@@ -43,7 +43,7 @@ const toolUse = {
 };
 
 describe('ClaudeService', () => {
-  it('いまの型番が断る項目を送らない', async () => {
+  it('いまのモデルが断る項目を送らない', async () => {
     const { service, callClaudeAPI, createPromptUsage } = setup([toolUse]);
     await service.generateDishCategoryRecommendations({
       address: 'Paris',
@@ -54,7 +54,7 @@ describe('ClaudeService', () => {
     expect(payload.model).toBe('claude-haiku-5-5');
     for (const key of ['temperature', 'top_p', 'top_k', 'thinking'])
       expect(payload).not.toHaveProperty(key);
-    // 最後が assistant の文だと 400 になる
+    // 最後が assistant のメッセージだと 400 になる
     expect(payload.messages.at(-1).role).toBe('user');
     expect(createPromptUsage.mock.calls[0][0].llm_model).toBe(payload.model);
   });
