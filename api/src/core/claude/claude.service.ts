@@ -27,6 +27,12 @@ import {
 // 期待する料理カテゴリ推奨の数
 const EXPECTED_RECOMMENDATIONS_COUNT = 10;
 
+/**
+ * #2194 【設計】提供が終わった型番のままだと 404 になり、海外の地点の提案が 0 件になる。
+ * この型番は temperature などを受け付けない（既定値以外は 400）。出方の幅は指示文で決める。
+ */
+const CLAUDE_MODEL = 'claude-haiku-5-5';
+
 @Injectable()
 export class ClaudeService {
   constructor(
@@ -91,9 +97,9 @@ ${params.restrictions ? `Restrictions: ${params.restrictions}` : ''}`;
 
     // Claude API request with tool calling
     const requestPayload: ClaudeMessageRequest = {
-      model: 'claude-3-haiku-20240307',
-      max_tokens: 4096,
-      temperature: 0.7,
+      model: CLAUDE_MODEL,
+      // 同じ文でも前の型番より数えるトークンが 3 割ほど多い。途中で切れないよう余裕を取る
+      max_tokens: 8192,
       system: systemPrompt,
       messages: [
         {
@@ -213,8 +219,7 @@ ${params.restrictions ? `Restrictions: ${params.restrictions}` : ''}`;
         generated_text: JSON.stringify(extractedItems), // Store structured data instead of raw text
         used_prompt_text: fullPrompt,
         input_data: params,
-        llm_model: 'claude-3-haiku-20240307',
-        temperature: 0.7,
+        llm_model: CLAUDE_MODEL,
         generated_user: this.cls.get<string>(CLS_KEY_USER_ID),
         metadata: {
           response_length: extractedItems.length,
