@@ -1546,6 +1546,7 @@
 		"reasonGone": "Esta reserva ya no se puede cambiar. Hemos actualizado la página.",
 		"reasonOther": "No hemos podido aceptarlo. Inténtalo de nuevo o llama al restaurante.",
 		"reasonConsent": "Este cambio exige aceptar otras condiciones de cancelación. Llama al restaurante.",
+		"reasonLimit": "Has llegado al límite de reservas en línea de este restaurante. Para reservar más, llama al restaurante.",
 		"confirmedNew": "Tu reserva está confirmada",
 		"confirmed": "Tu reserva",
 		"requested": "Esperando al restaurante",

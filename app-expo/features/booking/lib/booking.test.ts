@@ -1,4 +1,5 @@
 import { bookingFormat } from "@/features/booking/lib/format";
+import { bookingProblem } from "@/features/booking/lib/problem";
 import { canSayLate, headingOf, isUpcoming, noteKeyOf } from "@/features/booking/lib/status";
 import { waitRange } from "@/features/booking/lib/waitRange";
 import type { MyBooking } from "@/features/booking/stores/useBookingsStore";
@@ -65,5 +66,18 @@ describe("キャンセル待ちの幅", () => {
 	it("店の時刻からはみ出さず、最後が最初より前にならない", () => {
 		expect(waitRange([1020, 1320], 1020, null)).toMatchObject({ from: 1020, to: 1080 });
 		expect(waitRange([1020, 1320], 1140, { from: 1260, to: 1080 })).toMatchObject({ from: 1260, to: 1260 });
+	});
+});
+
+describe("bookingProblem", () => {
+	const refused = (errorCode: string) => Object.assign(new Error(errorCode), { errorCode, status: 409 });
+	it("件数の上限で断られた人に、もう一度押すよう勧めない", () => {
+		expect(bookingProblem(refused("GUEST_LIMIT_REACHED"))).toBe(i18n.t("Booking.reasonLimit"));
+	});
+	it("つながらない・混んでいる・こちらの不具合を、別の文で伝える", () => {
+		const of = (over: object) => bookingProblem(Object.assign(new Error("x"), over));
+		expect(of({ code: "network_error" })).toBe(i18n.t("Booking.errorOffline"));
+		expect(of({ status: 429 })).toBe(i18n.t("Booking.errorBusy"));
+		expect(of({ status: 503 })).toBe(i18n.t("Booking.errorServer"));
 	});
 });

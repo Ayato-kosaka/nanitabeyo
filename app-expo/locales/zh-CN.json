@@ -1546,6 +1546,7 @@
 		"reasonGone": "这笔预订已无法更改，页面已重新加载。",
 		"reasonOther": "无法受理，请再试一次或致电餐厅。",
 		"reasonConsent": "此更改需要您重新同意取消规定，请致电餐厅。",
+		"reasonLimit": "您已达到在线预订的数量上限。如需再预订，请致电餐厅。",
 		"confirmedNew": "预订成功",
 		"confirmed": "您的预订",
 		"requested": "正在等待餐厅回复",

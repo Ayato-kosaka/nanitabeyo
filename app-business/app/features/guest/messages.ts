@@ -132,6 +132,7 @@ export const guestMessages = defineMessages(
 		reasonGone: "この予約は変更できない状態です。最新の内容を表示しました。",
 		reasonOther: "受け付けできませんでした。もう一度お試しいただくか、お店へお電話ください。",
 		reasonConsent: "この変更には、キャンセルポリシーへの同意が再度必要です。お店へお電話ください。",
+		reasonLimit: "ネットで受け付けられる件数の上限に達しています。続けてのご予約は、お店へお電話ください。",
 	},
 	{
 		language: "Language",
@@ -260,6 +261,7 @@ export const guestMessages = defineMessages(
 		reasonGone: "This booking can no longer be changed. We've refreshed the page.",
 		reasonOther: "We couldn't accept this. Please try again or call the restaurant.",
 		reasonConsent: "This change needs you to agree to new cancellation terms. Please call the restaurant.",
+		reasonLimit: "You have reached the limit for online bookings here. To book more, please call the restaurant.",
 	},
 	{
 		"zh-Hant": {
@@ -389,6 +391,7 @@ export const guestMessages = defineMessages(
 			reasonGone: "這筆訂位已無法變更，頁面已重新載入。",
 			reasonOther: "無法受理，請再試一次或致電餐廳。",
 			reasonConsent: "此變更需要您重新同意取消規定，請致電餐廳。",
+			reasonLimit: "您已達到線上訂位的數量上限。如需再訂位，請致電餐廳。",
 		},
 		"zh-Hans": {
 			language: "语言",
@@ -517,6 +520,7 @@ export const guestMessages = defineMessages(
 			reasonGone: "这笔预订已无法更改，页面已重新加载。",
 			reasonOther: "无法受理，请再试一次或致电餐厅。",
 			reasonConsent: "此更改需要您重新同意取消规定，请致电餐厅。",
+			reasonLimit: "您已达到在线预订的数量上限。如需再预订，请致电餐厅。",
 		},
 		ko: {
 			language: "언어",
@@ -645,6 +649,7 @@ export const guestMessages = defineMessages(
 			reasonGone: "이 예약은 더 이상 바꿀 수 없습니다. 화면을 새로 불러왔습니다.",
 			reasonOther: "접수하지 못했습니다. 다시 시도하거나 매장에 전화해 주세요.",
 			reasonConsent: "이 변경에는 취소 규정에 다시 동의가 필요합니다. 매장에 전화해 주세요.",
+			reasonLimit: "온라인으로 받을 수 있는 예약 수를 넘었습니다. 추가 예약은 매장에 전화해 주세요.",
 		},
 	},
 );

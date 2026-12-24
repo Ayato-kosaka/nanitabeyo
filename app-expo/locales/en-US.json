@@ -1546,6 +1546,7 @@
 		"reasonGone": "This booking can no longer be changed. We've refreshed the page.",
 		"reasonOther": "We couldn't accept this. Please try again or call the restaurant.",
 		"reasonConsent": "This change needs you to agree to new cancellation terms. Please call the restaurant.",
+		"reasonLimit": "You have reached the limit for online bookings here. To book more, please call the restaurant.",
 		"confirmedNew": "You're booked",
 		"confirmed": "Your booking",
 		"requested": "Waiting for the restaurant",

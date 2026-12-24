@@ -157,6 +157,7 @@ export type GuestProblem =
 	| "Deadline"
 	| "Gone"
 	| "Consent"
+	| "Limit"
 	| "Other";
 const PROBLEM_OF: Record<GuestReason, GuestProblem> = {
 	full: "Full",
@@ -174,9 +175,15 @@ const PROBLEM_OF: Record<GuestReason, GuestProblem> = {
 	invalid_transition: "Gone",
 	unavailable: "Other",
 };
+/** 空きではなく、予約のしかたで断るもの */
+const REFUSAL_OF: Record<string, GuestProblem> = {
+	NEW_CONSENT_REQUIRED: "Consent",
+	/** 同じ人の仮押さえ・これからの予約・待ちの件数が上限。もう一度押しても通らない */
+	GUEST_LIMIT_REACHED: "Limit",
+};
 /** API の断りの言葉から。通信やサーバーの失敗など、予約の理由でないものは null */
 export const guestProblemOf = (code: string | null | undefined): GuestProblem | null =>
-	code === "NEW_CONSENT_REQUIRED" ? "Consent" : (PROBLEM_OF[code as GuestReason] ?? null);
+	PROBLEM_OF[code as GuestReason] ?? REFUSAL_OF[code ?? ""] ?? null;
 
 // ==== 連絡先 ====
 
