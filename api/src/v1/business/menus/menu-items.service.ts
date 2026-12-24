@@ -5,7 +5,12 @@ import {
   type ItemsResult,
   type updateItemsInput,
 } from '@shared/contracts/menus';
-import { stockColumns, type StockState } from '@shared/domain/menu';
+import {
+  stockColumns,
+  type StockState,
+  type Translations,
+  withoutStaleDrafts,
+} from '@shared/domain/menu';
 import type { z } from 'zod';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -20,7 +25,7 @@ import {
 import { assertOwnImage } from '../media/image-intake';
 import { linkedRestaurant } from '../media/photos.service';
 import { categoryName, MenuReader } from './menu-reader';
-import { MenusService, touch } from './menus.service';
+import { isRenamed, MenusService, touch } from './menus.service';
 
 /** 1 メニューの品の数 */
 const MAX_ITEMS = 1000;
@@ -143,6 +148,18 @@ export class MenuItemsService {
               data: { dish_category_id: guess },
               select: { id: true },
             });
+          const before = rows.get(id);
+          if (before && isRenamed(before, set))
+            await tx.restaurant_menu_items.update({
+              where: { id },
+              data: {
+                translations: withoutStaleDrafts(
+                  before.translations,
+                  set.translations,
+                ),
+              },
+              select: { id: true },
+            });
         }
         const withOptions = changes.flatMap(({ id, set }) =>
           set.options ? [{ id, options: set.options }] : [],
@@ -243,9 +260,13 @@ export class MenuItemsService {
         menu_id: string;
         lock_no: number;
         dish_category_id: string | null;
+        name: string;
+        description: string | null;
+        translations: Translations;
       }[]
     >`
-      SELECT item.id, item.menu_id, item.lock_no, item.dish_category_id
+      SELECT item.id, item.menu_id, item.lock_no, item.dish_category_id,
+        item.name, item.description, item.translations
       FROM restaurant_menu_items item
       JOIN restaurant_menus menu ON menu.id = item.menu_id
         AND menu.owner_store_id = ${storeId}::uuid AND menu.deleted_at IS NULL

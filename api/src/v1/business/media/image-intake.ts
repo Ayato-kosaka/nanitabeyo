@@ -27,6 +27,9 @@ const DARK_BELOW = 35;
 /** 店のページのいちばん上（スマホの幅いっぱい）で粗く見え始める大きさ */
 const SMALL_BELOW = 800;
 
+/** 文字を読み取るときの長い辺。これより大きくても、読み取りの側で縮められる */
+const READING_EDGE = 2560;
+
 export type TakenImage = {
   path: string;
   width: number;
@@ -62,6 +65,25 @@ export class ImageIntake {
       await this.files.save(storeImageFile(directory, size), resized);
     }
     return { path: storeImagePath(directory), width, height, warnings };
+  }
+
+  /** 届いた画像を、どこにも置かずに渡す（メニュー表の読み取り）。向きをそろえた JPEG にする */
+  async prepareForReading(
+    request: Request,
+  ): Promise<{ jpeg: Buffer; warnings: ImageWarning[] }> {
+    const original = await readImage(request);
+    const { warnings } = await inspect(original);
+    const jpeg = await open(original)
+      .rotate()
+      .resize({
+        width: READING_EDGE,
+        height: READING_EDGE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: 88 })
+      .toBuffer();
+    return { jpeg, warnings };
   }
 }
 

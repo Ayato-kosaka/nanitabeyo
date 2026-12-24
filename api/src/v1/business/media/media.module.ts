@@ -11,5 +11,6 @@ import { StoreMediaController } from './store-media.controller';
   imports: [BusinessCoreModule],
   controllers: [PhotosController, StoreMediaController],
   providers: [PhotosService, ImageIntake, StoreImageFiles],
+  exports: [ImageIntake],
 })
 export class MediaModule {}

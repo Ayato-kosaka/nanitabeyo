@@ -8,7 +8,7 @@ import {
   type updateCourseInput,
 } from '@shared/contracts/courses';
 import type { PolicyKind } from '@shared/domain/cancellationFee';
-import type { Translations } from '@shared/domain/menu';
+import { type Translations, withoutStaleDrafts } from '@shared/domain/menu';
 import { conditionsFromJson } from '@shared/domain/paymentPolicy';
 import type { StoreImage } from '@shared/domain/storeImage';
 import type { z } from 'zod';
@@ -26,6 +26,7 @@ import {
 import { LedgerWriter } from '../../../core/ledger';
 import { assertOwnImage } from '../media/image-intake';
 import { toStoreImage } from '../media/store-image-files';
+import { isRenamed } from './menus.service';
 
 const MAX_COURSES = 200;
 type Row = Prisma.coursesGetPayload<object>;
@@ -171,7 +172,17 @@ export class CoursesService {
       await tx.courses.update({
         where: { id: courseId },
         data: {
-          ...toColumns(input),
+          ...toColumns(
+            isRenamed(current, input)
+              ? {
+                  ...input,
+                  translations: withoutStaleDrafts(
+                    current.translations,
+                    input.translations,
+                  ),
+                }
+              : input,
+          ),
           updated_at: new Date(),
           lock_no: { increment: 1 },
         },
