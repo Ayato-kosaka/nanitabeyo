@@ -52,10 +52,10 @@ test("店長の操作は、店長の番号で 1 回だけ通る。押してい�
 	const id = (await target.getAttribute("data-card"))!;
 	await target.click();
 	await ledger.panel.getByRole("button", { name: "そのほか" }).click();
-	await page.getByRole("menuitem", { name: "間違えて入れた予約を消す" }).click();
+	await page.getByRole("menuitem", { name: "誤登録として削除する" }).click();
 	const approval = page.getByRole("dialog", { name: "店長の承認が必要です" });
 	// 店長は途中から来る。何を許すのかが、窓だけで分かること
-	await expect(approval).toContainText("消す");
+	await expect(approval).toContainText("誤登録として削除する");
 	await typePin(approval, "000000");
 	await expect(approval.getByRole("alert")).toContainText("あと 2 回");
 	await typePin(approval, pinOf(manager!));
@@ -79,7 +79,7 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	const code = factor.getByLabel("6 桁のコード");
 	await code.fill("000000");
 	await factor.getByRole("button", { name: "確認する" }).click();
-	await expect(factor).toContainText("数字が違います");
+	await expect(factor).toContainText("コードが違います");
 	await code.fill(SECOND_FACTOR_CODE);
 	await factor.getByRole("button", { name: "確認する" }).click();
 	await expect(factor).toBeHidden();

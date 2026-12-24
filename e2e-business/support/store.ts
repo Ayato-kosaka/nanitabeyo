@@ -10,8 +10,10 @@ import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerEvent, LedgerState, PatchOp } from "@shared/domain/ledger/types";
 import { permissionFor } from "@shared/domain/ledger/commands";
 import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from "@shared/domain/permissions";
+import { insightsData } from "./insights";
 import { shopData } from "./shop";
 import { TODAY } from "./test";
+import { voiceData } from "./voice";
 
 /**
  * «本物の店» を、API の口だけ差し替えて開く。お試しの店では作れない状態（まだ 1 件も無い・サーバーが落ちた・
@@ -53,6 +55,8 @@ type Options = {
 	/** 店に置く共用の端末で開く。押す人は番号で切り替わる */
 	isSharedDevice?: boolean;
 	theme?: "light" | "dark";
+	/** 許可した利用者にだけ開く機能 */
+	features?: readonly string[];
 };
 export const ROSTER: readonly StaffMember[] = DEMO_STAFF.map((member, index) =>
 	index === 0
@@ -61,6 +65,9 @@ export const ROSTER: readonly StaffMember[] = DEMO_STAFF.map((member, index) =>
 );
 export const SECOND_FACTOR_CODE = "246813";
 export const pinOf = (member: StaffMember) => "7".repeat(member.pinLength);
+
+const readData = (kind: string, path: string) =>
+	shopData(kind, path) ?? voiceData(kind, path) ?? insightsData(kind, path);
 
 export class FakeStore {
 	readonly root = `/app/${STORE_ID}`;
@@ -187,7 +194,7 @@ export class FakeStore {
 			status: "active",
 			role: permissions.length === BUSINESS_PERMISSIONS.length ? "owner" : "viewer",
 			permissions,
-			features: [],
+			features: this.options.features ?? [],
 			timeZone: "Asia/Tokyo",
 			dayEndHour: 29,
 			openInboxCount: 0,
@@ -307,7 +314,7 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 					return detail ? ok(detail) : fail(404, "NOT_FOUND");
 				}
 				const kind = typeof options.ledger === "string" ? options.ledger : "many";
-				const shop = request.method() === "GET" ? shopData(kind, url.pathname.slice(base.length)) : undefined;
+				const shop = request.method() === "GET" ? readData(kind, url.pathname.slice(base.length)) : undefined;
 				if (shop !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(shop);
 				// まだ口を差し替えていない画面。担当者がここに 1 行足す
 				return fail(404, "NOT_FAKED");

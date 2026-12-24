@@ -7,7 +7,7 @@ import { expect, NETWORK_NOISE, test } from "../support/test";
 /** 店の登録と設定・運営の審査。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
 type State = SetupKind | "error" | "offline" | "forbidden";
 const store = `/app/${STORE_ID}`;
-const ERROR = "システム側の問題です";
+const ERROR = "システムの障害です";
 const OFFLINE = "インターネットに接続されていません";
 const FORBIDDEN = /権限|この画面を利用できません/;
 const REST = { error: ERROR, offline: OFFLINE, forbidden: FORBIDDEN };
@@ -77,9 +77,14 @@ for (const screen of SCREENS) {
 				await page.goto(screen.path);
 				if (state === "offline") {
 					await expect(seen(page, screen.see.full!)).toBeVisible();
-					await context.setOffline(true);
 					// 代用の API は切断後も応答し、画面が接続中と判断してしまう。応答も止める
 					await page.route("**/v1/**", (route) => route.abort("internetdisconnected"));
+					// 切断の直前に送った要求の応答が後から届くことがあるため、表示されるまで切断し直す
+					await expect(async () => {
+						await context.setOffline(false);
+						await context.setOffline(true);
+						await expect(seen(page, text)).toBeVisible({ timeout: 8_000 });
+					}).toPass({ timeout: 30_000 });
 				}
 				await expect(seen(page, text)).toBeVisible({ timeout: 20_000 });
 				await inspect(page, info.project.name, `${screen.name}/${state}${theme === "dark" ? "-dark" : ""}`);

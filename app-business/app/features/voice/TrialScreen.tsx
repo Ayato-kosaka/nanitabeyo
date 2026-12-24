@@ -34,7 +34,7 @@ import { useShowCard } from "./useShowCard";
 /** 使われていない番号帯。お試しの既定にして、実在の番号を入れさせない */
 const SAMPLE_PHONE = "+819000001234";
 
-/** 電話の受け答えを試す。左で話し、右の台帳に予約が入るところまでを 1 画面で確かめる */
+/** 電話応対のテスト。左で話し、右の台帳に予約が入るところまでを 1 画面で確かめる */
 export function TrialScreen() {
 	const t = useT(voiceMessages);
 	const { store } = useStore();

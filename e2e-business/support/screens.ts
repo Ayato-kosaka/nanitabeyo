@@ -1,5 +1,7 @@
 import { MENU_ID } from "./shop";
+import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { ledgerOf, type LedgerKind } from "./store";
+import { CALL_ID } from "./voice";
 
 /**
  * 画面ごとの 6 つの状態。画面を作ったら、ここに 1 つ足す。足すと次が全部付いてくる:
@@ -14,6 +16,10 @@ export type Screen = {
 	/** /app/:storeId から先 */
 	path: string;
 	see: Partial<Record<ScreenState, RegExp>>;
+	/** 無い物を開いたときの 404 など、画面が受け止めている失敗。ブラウザ自身が記録に出すので、ここに書いた物だけ許す */
+	allows?: RegExp;
+	/** 許可した利用者にだけ開く機能の画面 */
+	features?: readonly string[];
 };
 
 const ERROR = /システム側の問題です/;
@@ -41,8 +47,8 @@ export const SCREENS: readonly Screen[] = [
 		name: "menus",
 		path: "/menus",
 		see: {
-			empty: /まだメニューがありません/,
-			one: /お客さんに出しています/,
+			empty: /メニューはまだありません/,
+			one: /公開中/,
 			many: /売り切れ 1/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -53,7 +59,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "menu",
 		path: `/menus/${MENU_ID}`,
 		see: {
-			empty: /まだ品がありません/,
+			empty: /品目はまだありません/,
 			one: /1品/,
 			many: /10品/,
 			error: ERROR,
@@ -65,9 +71,9 @@ export const SCREENS: readonly Screen[] = [
 		name: "courses",
 		path: "/courses",
 		see: {
-			empty: /まだコースがありません/,
-			one: /受け付けています/,
-			many: /止めています/,
+			empty: /コースはまだありません/,
+			one: /受付中/,
+			many: /受付停止中/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -77,8 +83,8 @@ export const SCREENS: readonly Screen[] = [
 		name: "photos",
 		path: "/photos",
 		see: {
-			empty: /まだ写真がありません/,
-			one: /いちばん上の 1 枚/,
+			empty: /写真はまだありません/,
+			one: /メイン写真/,
 			many: /すべて 40/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -91,8 +97,8 @@ export const SCREENS: readonly Screen[] = [
 		see: {
 			no_tables: /卓を登録すると、予約を受けられます/,
 			empty: /この日の予約はまだありません/,
-			one: /これから来る組/,
-			many: /気をつけるお客様/,
+			one: /来店予定/,
+			many: /注意が必要なご予約/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -106,7 +112,7 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "floor",
 		path: "/ledger/floor",
-		see: { no_tables: /卓がまだありません/, empty: /空き/, many: /使用中/, error: ERROR, forbidden: FORBIDDEN },
+		see: { no_tables: /卓がまだありません/, empty: /^空き$/, many: /^あと\d+分$/, error: ERROR, forbidden: FORBIDDEN },
 	},
 	{
 		name: "calendar",
@@ -117,7 +123,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "reservation-new",
 		path: "/reservations/new",
 		see: {
-			no_tables: /予約を入れる/,
+			no_tables: /卓がまだありません/,
 			empty: /に入ります/,
 			many: /に入ります|満席|空き/,
 			forbidden: FORBIDDEN,
@@ -127,9 +133,10 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "reservation",
 		path: `/reservations/${DETAILED.id}`,
+		allows: /404 \(Not Found\)/,
 		see: {
 			empty: /この予約はもうありません/,
-			many: /変更の記録/,
+			many: /変更履歴/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -140,11 +147,115 @@ export const SCREENS: readonly Screen[] = [
 		path: "/seating",
 		see: {
 			empty: /この日の予約はまだありません/,
-			one: /まだ 1 度も確かめていません/,
-			many: /変わった所/,
+			one: /まだ一度も確認していません/,
+			many: /変更点/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: /つながっていない間は締められません/,
+		},
+	},
+	{
+		name: "calls",
+		path: "/calls",
+		features: [VOICE_FEATURE],
+		see: {
+			empty: /まだ通話がありません/,
+			one: /予約を登録/,
+			many: /営業の電話/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "call",
+		path: `/calls/${CALL_ID}`,
+		features: [VOICE_FEATURE],
+		allows: /404 \(Not Found\)/,
+		see: { empty: /この通話は見つかりません/, many: /予約を登録しました/, error: ERROR, forbidden: FORBIDDEN },
+	},
+	{
+		name: "calls-try",
+		path: "/calls/try",
+		features: [VOICE_FEATURE],
+		see: {
+			empty: /予約は登録されません/,
+			many: /この店舗の台帳に実際に登録されます/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "settings-voice",
+		path: "/settings/voice",
+		features: [VOICE_FEATURE],
+		see: {
+			empty: /店舗ページに登録がありません/,
+			many: /駐車場/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "analytics-week",
+		path: "/analytics",
+		see: {
+			empty: /来店の記録はまだありません/,
+			one: /来店人数は 2名でした/,
+			many: /前の週より 14名増えました/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "analytics-discovery",
+		path: "/analytics/discovery",
+		see: {
+			empty: /店舗ページと連携していません/,
+			one: /この期間の実績/,
+			many: /5 人未満/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "analytics-reservations",
+		path: "/analytics/reservations",
+		see: {
+			empty: /この期間の予約はありません/,
+			one: /1組/,
+			many: /612組/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "coupons",
+		path: "/coupons",
+		see: {
+			empty: /クーポンはまだありません/,
+			one: /クーポンは来店客に表示されていません/,
+			many: /利用済み 1,310組/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "coupon-uses",
+		path: "/coupons?tab=uses",
+		see: {
+			empty: /クーポンの利用はまだありません/,
+			one: /利用済み/,
+			many: /会計額の条件を満たしたか確認してください/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
 		},
 	},
 ];

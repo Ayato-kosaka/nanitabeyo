@@ -18,18 +18,29 @@ for (const screen of SCREENS) {
 				guard,
 			}, info) => {
 				if (state === "error" || state === "offline") guard.allow(NETWORK_NOISE);
+				if (screen.allows) guard.allow(screen.allows);
 				const store: FakeStore = await openStore(page, {
 					ledger: LEDGERS.includes(state) ? (state as LedgerKind) : "many",
 					permissions: state === "forbidden" ? [] : undefined,
 					isBroken: state === "error",
 					theme,
+					features: screen.features,
 				});
+				const ledgerArrival = state === "offline" ? page.waitForResponse(/\/snapshot\?/) : null;
 				await page.goto(store.root + screen.path);
 				if (state === "offline") {
-					await expect(page.getByText(screen.see.many ?? /./).first()).toBeVisible();
+					await expect(
+						page
+							.getByText(screen.see.many ?? /./)
+							.filter({ visible: true })
+							.first(),
+					).toBeVisible();
+					// 代用の店は切ったあとでも答えるので、台帳が後から届くと画面は «つながった» と読む。届いてから切る
+					await (await ledgerArrival)?.finished();
 					await context.setOffline(true);
 				}
-				await expect(page.getByText(text).first()).toBeVisible({ timeout: 20_000 });
+				// 一覧の部品は表とカードの両方を持ち、幅で片方を隠す。見えている方を確かめる
+				await expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
 				await page.evaluate(() => document.fonts.ready);
 				if (isShooting) {
 					await page.screenshot({
