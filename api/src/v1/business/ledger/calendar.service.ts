@@ -7,6 +7,7 @@ import type {
 import { japaneseHolidayName } from '@shared/domain/holidays';
 import {
   calendarDay,
+  type CalendarDay,
   type CalendarSource,
 } from '@shared/domain/ledger/calendar';
 import {
@@ -96,7 +97,7 @@ export class CalendarService {
         : [block.tableId]
       ).map((tableId) => ({ ...block, tableId, partySize: null })),
     );
-    const days = [];
+    const days: CalendarDay[] = [];
     for (let date = from; date <= to; date = addDays(date, 1)) {
       const near = [addDays(date, -1), date, addDays(date, 1)];
       days.push(

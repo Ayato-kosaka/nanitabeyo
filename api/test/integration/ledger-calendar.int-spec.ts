@@ -44,17 +44,21 @@ describe('カレンダー', () => {
       store.newReservation({ startMs: store.at(20, 0, next) }),
       next,
     );
-    await send(store.staff.call, {
+    const seated = Object.values((await store.readLedger()).seats).flat();
+    const used = seated.filter((seat) => seat.isBlocking).map((s) => s.tableId);
+    const blocked = await send(store.staff.call, {
       type: 'block.add',
       blocks: [
         {
           id: randomUUID(),
-          tableId: store.tableIds[1],
+          // どの卓に入るかは決まっていない。予約の無い 4 名卓を塞ぐ
+          tableId: store.tableIds.slice(0, 2).find((id) => !used.includes(id))!,
           startMs: store.at(17),
           endMs: store.at(23),
         },
       ],
     });
+    expect(blocked.outcome).toBe('applied');
     await api.db.calendar_overrides.create({
       data: {
         store_id: store.storeId,
@@ -110,13 +114,13 @@ describe('締め', () => {
     expect(reviewed.outcome).toBe('applied');
     const state = await store.readLedger();
     expect(state.day?.state).toBe('frozen');
-    expect(Object.keys(state.day!.reviewedSnapshot)).toHaveLength(1);
+    expect(Object.keys(state.day!.reviewedSnapshot!)).toHaveLength(1);
     await send(store.manager.call, {
       type: 'batch.undo',
       batchId: reviewed.mutationId,
     });
     expect(
-      Object.keys((await store.readLedger()).day!.reviewedSnapshot),
+      Object.keys((await store.readLedger()).day!.reviewedSnapshot!),
     ).toHaveLength(0);
   });
 
