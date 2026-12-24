@@ -1,0 +1,75 @@
+import type { GetRestaurantProfileResponse } from "@shared/api/v1/res";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
+import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
+
+const mockCallBackend = jest.fn();
+const mockPush = jest.fn();
+jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockCallBackend }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
+jest.mock("@/hooks/useHaptics", () => ({ useHaptics: () => ({ lightImpact: jest.fn() }) }));
+jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
+jest.mock("@/contexts/ThemeProvider", () => ({ useThemedStyles: () => ({}), useAppTheme: () => ({ colors: {} }) }));
+
+const profileOf = (isManagedByStore: boolean | undefined) =>
+	({ isManagedByStore }) as unknown as GetRestaurantProfileResponse;
+const RESTAURANT = "00000000-0000-4000-8000-000000000020";
+const STORE = {
+	key: RESTAURANT,
+	timeZone: "Asia/Tokyo",
+	pausedUntilMs: null,
+	minParty: 1,
+	maxParty: 8,
+	firstDate: "2026-12-25",
+	lastDate: "2027-01-25",
+	next: null,
+};
+/** 口ごとの返事。予約のほかは、どれも «まだ何も載せていない店» */
+const answer = (state: string) => (endpoint: string) => {
+	if (endpoint.endsWith("/booking")) return Promise.resolve(state === "off" ? { state } : { ...STORE, state });
+	if (endpoint.endsWith("/menus")) return Promise.resolve({ menus: [], updatedMs: null });
+	if (endpoint.endsWith("/photos")) return Promise.resolve({ cover: null, photos: [] });
+	return Promise.resolve([]);
+};
+
+describe("店のページの差し込み口", () => {
+	beforeEach(() => jest.clearAllMocks());
+
+	it.each([undefined, false])("店が使っていない店（%s）では、1 つも問い合わせず、何も差し込まない", (isManaged) => {
+		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(isManaged)));
+		expect(mockCallBackend).not.toHaveBeenCalled();
+		expect(result.current).toEqual({ slots: {}, isSettled: true });
+	});
+
+	it("店の情報を読んでいる間も、待たせない（読み終わるまで主ボタンを決めないのは店の情報の側）", () => {
+		expect(renderHook(() => useStoreSlots(RESTAURANT, null)).result.current.isSettled).toBe(true);
+		expect(mockCallBackend).not.toHaveBeenCalled();
+	});
+
+	it("予約を受けている店では、主ボタンが予約になり、押すと予約へ進む", async () => {
+		mockCallBackend.mockImplementation(answer("open"));
+		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
+		expect(result.current.isSettled).toBe(false);
+		await waitFor(() => expect(result.current.isSettled).toBe(true));
+		await waitFor(() => expect(result.current.slots.reservation).toBeTruthy());
+		act(() => result.current.slots.reservation?.onPress());
+		expect(mockPush).toHaveBeenCalledWith(
+			expect.objectContaining({ pathname: "/[locale]/restaurant/[restaurantId]/reserve" }),
+		);
+	});
+
+	it.each(["off", "paused"])("予約を受けていない・止めている店（%s）では、予約のボタンを出さない", async (state) => {
+		mockCallBackend.mockImplementation(answer(state));
+		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
+		await waitFor(() => expect(result.current.isSettled).toBe(true));
+		expect(result.current.slots.reservation).toBeFalsy();
+	});
+
+	it("予約の口が落ちていても、店のページはこれまでどおり使える", async () => {
+		mockCallBackend.mockRejectedValue(new Error("down"));
+		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
+		await waitFor(() => expect(result.current.isSettled).toBe(true));
+		expect(result.current.slots.reservation).toBeFalsy();
+		expect(result.current.slots.photos).toEqual([]);
+	});
+});

@@ -34,20 +34,13 @@
    遷移先が portal の下に潜って触れなくなる（#1359 で地図が踏んだ）。
 */
 import React, { useCallback, useRef, useState } from "react";
-import {
-	View,
-	Text,
-	TouchableOpacity,
-	StyleSheet,
-	ScrollView,
-	Platform,
-	Linking,
-} from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, Linking } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
 import { Card } from "@/components/Card";
+import { useHasBookings } from "@/features/booking/hooks/useBookingsEntry";
 import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuItem";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -69,7 +62,6 @@ import { isGuestUser } from "@/lib/authGuest";
 import type { LegalDocumentType } from "@/lib/legalRoute";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 import type { DeleteMeResponse } from "@shared/api/v1/res";
-
 
 export default function ProfileScreen() {
 	// #1509 テーマ切替はこの画面から行う。切替の結果がその場のこの画面に出るよう、画面自体もテーマ対応する
@@ -106,6 +98,14 @@ export default function ProfileScreen() {
 	const isGuest = !isAuthResolved || isGuestUser(user);
 
 	// ── いいね / 保存した料理カテゴリ（旧: グリッドタブ）─────────────────────────
+
+	// #2194 店の予約。予約のある人にだけ行を出す
+	const hasBookings = useHasBookings();
+	const handleNavigateToBookings = useCallback(() => {
+		lightImpact();
+		logFrontendEvent({ event_name: "profile_bookings_pressed", error_level: "log", payload: {} });
+		router.push({ pathname: "/[locale]/bookings", params: { locale } });
+	}, [lightImpact, logFrontendEvent, router, locale]);
 
 	// #1402 【設計】旧「いいね」タブのグリッドを単独ルートとして開く
 	const handleNavigateToLiked = useCallback(() => {
@@ -243,7 +243,6 @@ export default function ProfileScreen() {
 		});
 	}, [lightImpact, logFrontendEvent, router, locale]);
 
-
 	/*
 	#1368 【設計】Legal ドキュメントは BlurModal をやめて `/[locale]/legal/[doc]` へ遷移する。
 	この画面に開いている BlurModal は 1 つも無いので «閉じてから push» は要らない
@@ -283,6 +282,22 @@ export default function ProfileScreen() {
 							<LoadingIndicator size="large" />
 						</View>
 					)}
+
+					{/*
+					  #2194 【設計】予約は «印を付けたもの» の棚ではなく «これから行く約束» なので、下の 2 つの
+					  ブロック（並びはオーナー指示）へ混ぜず、別のカードで上に置く。予約の無い人には何も出ない。
+					*/}
+					{hasBookings ? (
+						<Card style={styles.card}>
+							<SettingsMenuItem
+								label={i18n.t("Booking.listTitle")}
+								onPress={handleNavigateToBookings}
+								isLast
+								testID="profile-bookings"
+								accessibilityRole="link"
+							/>
+						</Card>
+					) : null}
 
 					{/*
 					  #1629 【仕様】1 ブロック目の並びはオーナー指示。
@@ -377,7 +392,6 @@ export default function ProfileScreen() {
 							/>
 						)}
 					</Card>
-
 				</ScrollView>
 			</SafeAreaView>
 		</LinearGradient>

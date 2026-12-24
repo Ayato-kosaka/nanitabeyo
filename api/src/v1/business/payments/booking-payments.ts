@@ -18,10 +18,12 @@ import {
   type PolicyText,
 } from '@shared/domain/paymentPolicy';
 import type { ReservationPolicy } from '@shared/contracts/payments';
+import { env } from '../../../core/config/env';
 import { BusinessTransaction, conflict, type Tx } from '../../../core/business';
 import { payLinkToken } from '../../../core/business/secrets';
 import { LedgerRepository, LedgerWriter } from '../../../core/ledger';
 import { PaymentAccounts } from './payment-accounts';
+import { payUrl } from './payment-notices';
 import {
   type ChosenPolicy,
   PaymentPolicies,
@@ -191,6 +193,7 @@ export class BookingPayments {
         amountMinor: dueNowMinor(terms),
         currency: terms.currency,
         payToken: payLinkToken(id),
+        url: payUrlOf(id),
         expiresMs: holdExpiresMs,
       };
     });
@@ -329,9 +332,14 @@ function stepOf(money: ReservationMoney): GuestPaymentStep | null {
     amountMinor: main.amountMinor,
     currency: main.currency,
     payToken: payLinkToken(main.id),
+    url: payUrlOf(main.id),
     expiresMs: main.linkExpiresMs!,
   };
 }
+
+/** アプリから開くための URL。画面の置き場が決まっていない環境では付けない */
+const payUrlOf = (paymentId: string) =>
+  env.BUSINESS_WEB_BASE_URL ? payUrl(paymentId) : undefined;
 
 const isSameTerms = (a: CancellationTerms | null, b: CancellationTerms) =>
   a !== null &&

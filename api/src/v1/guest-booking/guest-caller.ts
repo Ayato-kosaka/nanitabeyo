@@ -12,6 +12,7 @@ import type { RequestUser } from '../../core/auth/auth.types';
 import type { ActorContext } from '../../core/business';
 import { hashVisitor } from '../../core/business/secrets';
 import { clientIp } from '../../core/business/throttle';
+import { APP_LANGUAGE_HEADER } from '../../core/request-id/request-id.constants';
 import { languageOf } from './translate';
 
 /** 予約をしようとしている相手。客の画面・AI・電話の違いは、ここにだけ出る */
@@ -48,7 +49,11 @@ export const Caller = createParamDecorator(
       channel: 'web',
       actor: { kind: 'guest', userId: isTrusted ? user.id : null },
       visitor: hashVisitor(clientIp(request)),
-      language: languageOf(request.headers['accept-language']),
+      // アプリは画面の言語を x-app-language で送る（端末の言語と違うことがある）
+      language: languageOf(
+        request.header(APP_LANGUAGE_HEADER) ??
+          request.headers['accept-language'],
+      ),
     };
   },
 );
