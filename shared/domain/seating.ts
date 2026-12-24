@@ -20,6 +20,8 @@ export type SeatingTable = {
 	priority: number;
 	/** カウンターのように、席数の範囲で複数の組が座る */
 	isShared: boolean;
+	/** 早い時期はこの人数以上にだけ売る（availability.ts が使う。配席の計算は見ない） */
+	earlyMinParty?: number | null;
 };
 
 export type SeatingTableGroup = {
@@ -40,6 +42,11 @@ export type SeatingBooking = {
 	seatTypeId: string | null;
 	/** 着席済み・店員が固定・締めの後などで、動かしてはいけない */
 	isFixed: boolean;
+	/**
+	 * できれば動かさない（提携サイトから来た予約）。卓を変えると、サイト側では取消に見える作りがある。
+	 * ほかを動かしても入らないときだけ動かす
+	 */
+	isReluctant?: boolean;
 };
 
 export type SeatingBlock = { tableId: string | null; startMs: number; endMs: number };
@@ -121,13 +128,18 @@ type Item = {
 	endMs: number;
 	seatTypeId: string | null;
 	isFixed: boolean;
+	isReluctant?: boolean;
 	allowedTableIds?: ReadonlySet<string>;
 };
+
+/** 探索の残り手数と、«できれば動かさない» 予約まで動かしてよいか */
+type Budget = { steps: number; movesReluctant: boolean };
 
 const overlaps = (a: { startMs: number; endMs: number }, b: { startMs: number; endMs: number }) =>
 	a.startMs < b.endMs && b.startMs < a.endMs;
 
 const REQUEST_ID = "\u0000request";
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * ある日の卓の状態。1 件ずつ入れて、次の判定に使える。
@@ -139,6 +151,7 @@ export class SeatingPlan {
 	private readonly occupants = new Map<string, Set<Item>>();
 	private readonly placed = new Map<string, { item: Item; tableIds: readonly string[] }>();
 	private readonly optionsByNeed = new Map<string, readonly SeatOption[]>();
+	private readonly optionsByAllowed = new WeakMap<ReadonlySet<string>, Map<string, readonly SeatOption[]>>();
 
 	constructor(input: {
 		tables: readonly SeatingTable[];
@@ -159,26 +172,66 @@ export class SeatingPlan {
 		return this.placed.get(bookingId)?.tableIds;
 	}
 
+	/** 条件に合う卓の ID。席の種類や早い時期の最低人数で «売ってよい卓» を絞るときに使う */
+	tableIdsWhere(predicate: (table: SeatingTable) => boolean): string[] {
+		return [...this.tables.values()].filter(predicate).map((table) => table.id);
+	}
+
+	/** その時間にその卓を使っている予約（席数で数える席は、席が足りなくなるときだけ） */
+	occupantsAt(
+		tableIds: readonly string[],
+		range: { startMs: number; endMs: number },
+		partySize = 0,
+		exceptId?: string,
+	): string[] {
+		const found = new Set<string>();
+		for (const tableId of tableIds) {
+			const occupants = [...(this.occupants.get(tableId) ?? [])].filter(
+				(other) => other.id !== exceptId && overlaps(other, range),
+			);
+			const table = this.tables.get(tableId);
+			if (table?.isShared && peakSeats(occupants, range) + partySize <= table.maxParty) continue;
+			for (const occupant of occupants) found.add(occupant.id);
+		}
+		return [...found];
+	}
+
+	/** 誰も動かさずにそのまま使える卓の数。«残りわずか» の表示と、店のための取り置きの判定に使う */
+	countOpen(request: SeatingRequest): number {
+		const item: Item = { id: REQUEST_ID, isFixed: false, ...request };
+		const budget: Budget = { steps: 0, movesReluctant: false };
+		return this.eligible(item).filter(
+			(option) => option.tableIds.length === 1 && this.conflicts(item, option, 0, NONE, budget) !== null,
+		).length;
+	}
+
 	/** 状態は変えずに、入るかどうかと、入れるために動かすものを返す */
 	tryPlace(request: SeatingRequest, limits: SeatingLimits = DEFAULT_SEATING_LIMITS): PlacementResult {
 		const item: Item = { id: REQUEST_ID, isFixed: false, ...request };
 		if (this.eligible(item).length === 0) return { ok: false, reason: "no_table_for_party" };
-		const budget = { steps: limits.maxSteps };
-		// 動かす数が少ない案から順に試す
-		for (let allowed = 0; allowed <= limits.maxMoves; allowed++) {
-			const before = new Map<string, readonly string[]>();
-			const found = this.search([item], allowed, new Set([item.id]), before, budget);
-			if (found) {
-				const tableIds = this.placed.get(item.id)!.tableIds;
-				const moves: SeatingMove[] = [];
-				for (const [bookingId, from] of before) {
-					const to = this.placed.get(bookingId)!.tableIds;
-					if (!sameTables(from, to)) moves.push({ bookingId, from, to });
+		const budget: Budget = { steps: limits.maxSteps, movesReluctant: false };
+		let hasReluctant = false;
+		for (const { item: other } of this.placed.values()) {
+			if (other.isReluctant && !other.isFixed) hasReluctant = true;
+		}
+		for (const movesReluctant of hasReluctant ? [false, true] : [false]) {
+			budget.movesReluctant = movesReluctant;
+			// 動かす数が少ない案から順に試す
+			for (let allowed = movesReluctant ? 1 : 0; allowed <= limits.maxMoves; allowed++) {
+				const before = new Map<string, readonly string[]>();
+				const found = this.search([item], allowed, new Set([item.id]), before, budget);
+				if (found) {
+					const tableIds = this.placed.get(item.id)!.tableIds;
+					const moves: SeatingMove[] = [];
+					for (const [bookingId, from] of before) {
+						const to = this.placed.get(bookingId)!.tableIds;
+						if (!sameTables(from, to)) moves.push({ bookingId, from, to });
+					}
+					this.restore(item.id, before);
+					return { ok: true, tableIds, moves };
 				}
-				this.restore(item.id, before);
-				return { ok: true, tableIds, moves };
+				if (budget.steps <= 0) return { ok: false, reason: "search_limit" };
 			}
-			if (budget.steps <= 0) return { ok: false, reason: "search_limit" };
 		}
 		return { ok: false, reason: "full" };
 	}
@@ -204,13 +257,13 @@ export class SeatingPlan {
 		movesLeft: number,
 		settled: Set<string>,
 		before: Map<string, readonly string[]>,
-		budget: { steps: number },
+		budget: Budget,
 	): boolean {
 		if (pending.length === 0) return true;
 		const [item, ...rest] = pending;
 		for (const option of this.eligible(item)) {
 			if (budget.steps-- <= 0) return false;
-			const conflicts = this.conflicts(item, option, movesLeft, settled);
+			const conflicts = this.conflicts(item, option, movesLeft, settled, budget);
 			if (!conflicts) continue;
 			const removed = conflicts.map((conflict) => {
 				const tableIds = this.take(conflict.id);
@@ -232,7 +285,13 @@ export class SeatingPlan {
 	}
 
 	/** この席に入れるために退いてもらう予約。退かせないものがあれば null */
-	private conflicts(item: Item, option: SeatOption, movesLeft: number, settled: ReadonlySet<string>): Item[] | null {
+	private conflicts(
+		item: Item,
+		option: SeatOption,
+		movesLeft: number,
+		settled: ReadonlySet<string>,
+		budget: Budget,
+	): Item[] | null {
 		for (const block of this.blocks) {
 			if (!overlaps(block, item)) continue;
 			if (block.tableId === null || option.tableIds.includes(block.tableId)) return null;
@@ -249,6 +308,7 @@ export class SeatingPlan {
 			}
 			for (const occupant of occupants) {
 				if (occupant.isFixed || settled.has(occupant.id)) return null;
+				if (occupant.isReluctant && !budget.movesReluctant) return null;
 				if (!found.includes(occupant)) found.push(occupant);
 				if (found.length > movesLeft) return null;
 			}
@@ -259,8 +319,14 @@ export class SeatingPlan {
 
 	/** 座れる席を «無駄が少ない順» に並べたもの */
 	private eligible(item: Item): readonly SeatOption[] {
-		const key = item.allowedTableIds ? null : `${item.partySize}|${item.seatTypeId ?? ""}`;
-		const cached = key === null ? undefined : this.optionsByNeed.get(key);
+		let cache = this.optionsByNeed;
+		if (item.allowedTableIds) {
+			const found = this.optionsByAllowed.get(item.allowedTableIds);
+			cache = found ?? new Map();
+			if (!found) this.optionsByAllowed.set(item.allowedTableIds, cache as Map<string, readonly SeatOption[]>);
+		}
+		const key = `${item.partySize}|${item.seatTypeId ?? ""}`;
+		const cached = cache.get(key);
 		if (cached) return cached;
 		const result = this.options
 			.filter(
@@ -277,7 +343,7 @@ export class SeatingPlan {
 					a.priority - b.priority ||
 					compare(a.key, b.key),
 			);
-		if (key !== null) this.optionsByNeed.set(key, result);
+		cache.set(key, result);
 		return result;
 	}
 
