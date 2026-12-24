@@ -2,13 +2,19 @@ import { randomUUID } from 'node:crypto';
 import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
 import { defaultText } from '@shared/domain/messaging';
 import { addDays } from '@shared/domain/serviceDate';
-import { guestLinkToken, hashSecret } from '../../src/core/business/secrets';
+import {
+  guestLinkToken,
+  hashSecret,
+  payLinkToken,
+} from '../../src/core/business/secrets';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import {
   MessageSender,
   type PracticeSender,
 } from '../../src/v1/business/messaging/message-sender';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
+import { PaymentNotices } from '../../src/v1/business/payments/payment-notices';
+import type { PaymentRecord } from '../../src/v1/business/payments/payments.store';
 import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
@@ -229,6 +235,83 @@ describe('予約の動きを客に知らせる', () => {
         }),
       }),
     );
+  });
+});
+
+describe('支払いのお願いとキャンセル料', () => {
+  const pay = async (
+    reservationId: string,
+    status: string,
+    capturedMinor = 0,
+  ) => {
+    const { id } = await api.db.payments.create({
+      data: {
+        store_id: store.storeId,
+        purpose: 'cancellation_fee',
+        ref_id: reservationId,
+        provider: 'mock',
+        status,
+        amount_minor: 3000,
+        captured_minor: capturedMinor,
+        currency: 'JPY',
+        idempotency_key: randomUUID(),
+      },
+    });
+    return id;
+  };
+  const target = (reservationId: string) => ({
+    storeId: store.storeId,
+    reservationId,
+  });
+
+  it('支払いのリンクは 1 回だけ届き、記録に鍵を残さない', async () => {
+    const { id } = await book();
+    await settle();
+    const paymentId = await pay(id, 'requires_action');
+    const notices = api.get(PaymentNotices);
+    await notices.askToPay(target(id), paymentId);
+    await settle();
+    await notices.askToPay(target(id), paymentId);
+    await settle();
+    expect(mails()).toHaveLength(2);
+    const token = payLinkToken(paymentId);
+    const asked = mails().find(({ body }) => body.includes(`/pay/${token}`));
+    expect(asked?.subject).toContain('お支払いのお手続き');
+    expect(await kinds()).toEqual(['confirmed', 'payment_request']);
+    expect(JSON.stringify(await history())).not.toContain(token);
+  });
+
+  it('送る前に手続きが済んだら送らない。受け取った額は通貨つきで知らせる', async () => {
+    const { id } = await book();
+    await settle();
+    const paid = await pay(id, 'succeeded', 1500);
+    const notices = api.get(PaymentNotices);
+    await notices.askToPay(target(id), paid);
+    await notices.feeCharged({
+      ...target(id),
+      id: paid,
+    } as PaymentRecord);
+    await settle();
+    const items = await history();
+    expect(items.find(({ kind }) => kind === 'payment_request')).toMatchObject({
+      status: 'skipped',
+      error: 'too_late',
+    });
+    expect(mails().some(({ body }) => body.includes('1,500円'))).toBe(true);
+    expect(mails()).toHaveLength(2);
+  });
+
+  it('連絡先が無ければ、店の人に電話を頼む', async () => {
+    const { id } = await book({ details: { guestName: '名前だけ' } });
+    const paymentId = await pay(id, 'requires_action');
+    await api.get(PaymentNotices).askForCard(target(id), paymentId);
+    await settle();
+    const items = await api.db.inbox_items.findMany({
+      where: { store_id: store.storeId, kind: 'delivery_failed' },
+    });
+    expect(items.map(({ payload }) => payload)).toMatchObject([
+      { messageKind: 'payment_request', reason: 'no_contact' },
+    ]);
   });
 });
 

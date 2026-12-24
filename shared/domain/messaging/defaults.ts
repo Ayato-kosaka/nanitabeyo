@@ -73,9 +73,9 @@ const JA: Phrases = {
 			sms: "【{店名}】申し訳ございません。臨時休業のため、{日時}のご予約をお受けできなくなりました。お問い合わせ: {店の電話}",
 		},
 		payment_request: {
-			subject: "【{店名}】お支払いのお願い（{日時}のご予約）",
-			lead: "ご予約の確定に、お支払いの手続きが必要です。こちらからお手続きください。\n{確認ページ}",
-			sms: "【{店名}】{日時}のご予約の確定に、お支払いの手続きが必要です: {確認ページ}",
+			subject: "【{店名}】お支払いのお手続きのお願い（{日時}のご予約）",
+			lead: "ご予約について、お支払いのお手続きをお願いします。内容と金額は、こちらのページでご確認ください。\n{確認ページ}",
+			sms: "【{店名}】{日時}のご予約について、お支払いのお手続きをお願いします。内容と金額はこちら: {確認ページ}",
 		},
 		fee_charged: {
 			subject: "【{店名}】キャンセル料のお知らせ",
@@ -142,8 +142,8 @@ const EN: Phrases = {
 		},
 		payment_request: {
 			subject: "Payment needed for your booking at {店名} ({日時})",
-			lead: "Your booking needs a payment step before it is confirmed. Please complete it here.\n{確認ページ}",
-			sms: "{店名}: please complete the payment step for {日時}: {確認ページ}",
+			lead: "There is a payment step to complete for your booking. See the details and the amount here.\n{確認ページ}",
+			sms: "{店名}: there is a payment step to complete for your booking on {日時}. Details and amount: {確認ページ}",
 		},
 		fee_charged: {
 			subject: "Cancellation fee from {店名}",
@@ -210,8 +210,8 @@ const ZH_HANT: Phrases = {
 		},
 		payment_request: {
 			subject: "【{店名}】請完成付款手續（{日時} 的訂位）",
-			lead: "確認訂位前需要完成付款手續，請由此辦理。\n{確認ページ}",
-			sms: "【{店名}】{日時} 的訂位需要完成付款手續：{確認ページ}",
+			lead: "您的訂位尚有付款手續需要完成。內容與金額請見此頁。\n{確認ページ}",
+			sms: "【{店名}】{日時} 的訂位尚有付款手續需要完成。內容與金額：{確認ページ}",
 		},
 		fee_charged: {
 			subject: "【{店名}】取消費用通知",
@@ -278,8 +278,8 @@ const ZH_HANS: Phrases = {
 		},
 		payment_request: {
 			subject: "【{店名}】请完成付款手续（{日時} 的预订）",
-			lead: "确认预订前需要完成付款手续，请由此办理。\n{確認ページ}",
-			sms: "【{店名}】{日時} 的预订需要完成付款手续：{確認ページ}",
+			lead: "您的预订尚有付款手续需要完成。内容与金额请见此页。\n{確認ページ}",
+			sms: "【{店名}】{日時} 的预订尚有付款手续需要完成。内容与金额：{確認ページ}",
 		},
 		fee_charged: {
 			subject: "【{店名}】取消费用通知",
@@ -346,8 +346,8 @@ const KO: Phrases = {
 		},
 		payment_request: {
 			subject: "[{店名}] 결제 절차를 완료해 주세요 ({日時} 예약)",
-			lead: "예약을 확정하려면 결제 절차가 필요합니다. 여기에서 완료해 주세요.\n{確認ページ}",
-			sms: "[{店名}] {日時} 예약 확정에 결제 절차가 필요합니다: {確認ページ}",
+			lead: "예약과 관련하여 완료하실 결제 절차가 있습니다. 내용과 금액은 여기에서 확인해 주세요.\n{確認ページ}",
+			sms: "[{店名}] {日時} 예약과 관련하여 완료하실 결제 절차가 있습니다. 내용과 금액: {確認ページ}",
 		},
 		fee_charged: {
 			subject: "[{店名}] 취소 수수료 안내",

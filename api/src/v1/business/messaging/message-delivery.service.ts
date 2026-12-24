@@ -37,6 +37,9 @@ import { MessageRefused, MessageSender } from './message-sender';
 const SYNC = 'message.sync';
 const WAITING = 'message.waiting';
 const SEND = 'message.send';
+/** 支払いの担当が積む */
+const PAYMENT_KINDS = ['payment_request', 'fee_charged'] as const;
+type PaymentKind = (typeof PAYMENT_KINDS)[number];
 /** 店の人の操作は、この時間だけ待ってから送る。«元に戻す» と続けての直しを、客に見せない */
 export const STAFF_DELAY_MS = 60_000;
 /** 30 秒から倍々で 6 回 = 約 15 分。それより遅い «予約が変わりました» は、店が電話したほうが早い */
@@ -47,6 +50,7 @@ const MUST_REACH: readonly MessageKind[] = [
   'request_declined',
   'changed',
   'waitlist_open',
+  'payment_request',
 ];
 
 export type QueuedMessage = {
@@ -54,6 +58,8 @@ export type QueuedMessage = {
   kind: MessageKind;
   reservationId?: string;
   waitlistId?: string;
+  /** 支払いのお願い・キャンセル料のときの、支払いの行 */
+  paymentId?: string;
   contact: Contact;
   language: string | null;
   /** 同じ鍵では 1 通だけ */
@@ -89,6 +95,11 @@ export class MessageDeliveryService implements OnModuleInit {
     this.outbox.handle(WAITING, ({ payload }) =>
       this.notifyWaiting(String(payload.waitlistId), Number(payload.offerMs)),
     );
+    for (const kind of PAYMENT_KINDS) {
+      this.outbox.handle(`message.${kind}`, ({ payload }) =>
+        this.tellPayment(kind, String(payload.paymentId)),
+      );
+    }
     this.outbox.handle(SEND, (message) => this.send(message));
   }
 
@@ -118,7 +129,13 @@ export class MessageDeliveryService implements OnModuleInit {
     if (count === 0) return null;
     if (target) {
       await enqueueOutbox(tx, input.storeId, [
-        { topic: SEND, payload: { messageId: id } },
+        {
+          topic: SEND,
+          payload: {
+            messageId: id,
+            ...(input.paymentId ? { paymentId: input.paymentId } : {}),
+          },
+        },
       ]);
     }
     return id;
@@ -183,13 +200,49 @@ export class MessageDeliveryService implements OnModuleInit {
     }
   }
 
+  private async tellPayment(
+    kind: PaymentKind,
+    paymentId: string,
+  ): Promise<void> {
+    const queued = await this.transaction.run(async (tx) => {
+      const payment = await tx.payments.findUnique({
+        where: { id: paymentId },
+        select: { ref_id: true },
+      });
+      const row = payment && (await readContents(tx, payment.ref_id));
+      if (!row) return null;
+      const contact = {
+        email: row.guest_email,
+        phoneE164: row.guest_phone_e164,
+      };
+      const id = await this.queue(tx, {
+        storeId: row.store_id,
+        kind,
+        reservationId: row.id,
+        paymentId,
+        contact,
+        language: row.guest_language,
+        dedupeKey: `payment:${paymentId}:${kind}`,
+      });
+      return id && { id, storeId: row.store_id, contact };
+    });
+    if (!queued) return;
+    if (chooseChannel(queued.contact)) this.dispatcher.kick();
+    else if (kind === 'payment_request') {
+      await this.askToCall(queued.storeId, queued.id, 'no_contact');
+    }
+  }
+
   private async send({ payload, attempt }: OutboxMessage): Promise<void> {
     const row = await this.transaction.db.messages.findUnique({
       where: { id: String(payload.messageId) },
     });
     if (row?.status !== 'queued') return;
     try {
-      await this.deliver(row);
+      await this.deliver(
+        row,
+        payload.paymentId ? String(payload.paymentId) : null,
+      );
     } catch (error) {
       const isRefused = error instanceof MessageRefused;
       if (!isRefused && attempt < MAX_ATTEMPTS) throw error;
@@ -201,11 +254,16 @@ export class MessageDeliveryService implements OnModuleInit {
     }
   }
 
-  private async deliver(row: messages): Promise<void> {
-    const subject = await this.read(row);
+  private async deliver(
+    row: messages,
+    paymentId: string | null,
+  ): Promise<void> {
+    const subject = await this.read(row, paymentId);
     const target = subject && chooseChannel(subject.contact);
-    if (!subject || !target || isTooLate(row, subject)) {
-      return this.finish(row, 'skipped', target ? 'too_late' : 'no_contact');
+    if (!subject || !target || (!paymentId && isTooLate(row, subject))) {
+      // 中身が無い = 送る前に手続きが済んだ・予約が無くなった
+      const reason = subject && !target ? 'no_contact' : 'too_late';
+      return this.finish(row, 'skipped', reason);
     }
     const text = await this.composer.render(
       subject,
@@ -239,7 +297,13 @@ export class MessageDeliveryService implements OnModuleInit {
     });
   }
 
-  private read(row: messages): Promise<MessageSubject | null> {
+  private read(
+    row: messages,
+    paymentId: string | null,
+  ): Promise<MessageSubject | null> {
+    if (paymentId) {
+      return this.composer.ofPayment(paymentId, row.kind as PaymentKind);
+    }
     if (row.reservation_id) {
       return this.composer.ofReservation(row.reservation_id);
     }

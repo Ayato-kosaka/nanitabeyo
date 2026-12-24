@@ -9,14 +9,20 @@ import {
   messageVars,
   renderMessage,
 } from '@shared/domain/messaging';
+import { formatMoney } from '@shared/domain/paymentPolicy';
 import {
   BusinessTransaction,
   type Tx,
   unavailable,
 } from '../../../core/business';
-import { guestLinkToken, hashSecret } from '../../../core/business/secrets';
+import {
+  guestLinkToken,
+  hashSecret,
+  payLinkToken,
+} from '../../../core/business/secrets';
 import { env } from '../../../core/config/env';
 import { buildRestaurantProfile } from '../../restaurants/restaurant-profile';
+import { payUrl } from '../payments/payment-notices';
 
 export type MessageStore = {
   storeId: string;
@@ -123,6 +129,40 @@ export class MessageComposer {
     };
   }
 
+  /** 支払いのお願いとキャンセル料。もう手続きの要らない行には null */
+  async ofPayment(
+    paymentId: string,
+    kind: 'payment_request' | 'fee_charged',
+  ): Promise<MessageSubject | null> {
+    const payment = await this.transaction.db.payments.findUnique({
+      where: { id: paymentId },
+      select: {
+        ref_id: true,
+        status: true,
+        amount_minor: true,
+        captured_minor: true,
+        currency: true,
+      },
+    });
+    const isAsking = kind === 'payment_request';
+    if (!payment) return null;
+    if (isAsking && !AWAITING_GUEST.includes(payment.status)) return null;
+    const subject = await this.ofReservation(payment.ref_id);
+    if (!subject) return null;
+    const amount = formatMoney(
+      Number(isAsking ? payment.amount_minor : payment.captured_minor),
+      payment.currency,
+      subject.language,
+    );
+    return isAsking
+      ? {
+          ...subject,
+          token: payLinkToken(paymentId),
+          facts: { ...subject.facts, amount, url: payUrl(paymentId) },
+        }
+      : { ...subject, facts: { ...subject.facts, amount } };
+  }
+
   async ofWaiting(waitlistId: string): Promise<MessageSubject | null> {
     const { db } = this.transaction;
     const row = await db.waitlist.findUnique({ where: { id: waitlistId } });
@@ -199,6 +239,9 @@ export class MessageComposer {
     return token;
   }
 }
+
+/** お客様の手続きを待っている支払い */
+const AWAITING_GUEST: readonly string[] = ['pending', 'requires_action'];
 
 /** 行き先が決まっていない環境では送らない。«こちらから変更できます» の下が空のメールを届けない */
 export function linkOf(token: string): string {
