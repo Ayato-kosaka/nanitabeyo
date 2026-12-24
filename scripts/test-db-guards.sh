@@ -80,6 +80,11 @@ check "コードは空を許すのに、DB では必須" ng "列 dev.restaurants
   with_change 'ALTER TABLE dev.restaurants ALTER COLUMN image_path SET NOT NULL'
 check "コードが当てにしている既定値が無い" ng "既定値が無い" \
   with_change 'ALTER TABLE dev.restaurants ALTER COLUMN created_at DROP DEFAULT'
+ignored="$(sed -n '/^model restaurants {/,/^}/ s/^ *\([a-z_]*\) .* @ignore\b.*/\1/p' "$SCHEMA_FILE" | sed -n 1p)"
+if [ -n "$ignored" ]; then
+  check "型に出していない列（@ignore: $ignored）は、無くても通る" ok "満たしています" \
+    with_change "ALTER TABLE dev.restaurants DROP COLUMN $ignored"
+fi
 check "型の値が足りない" ng "に値 'refunded' が無い" with_change "
   CREATE TYPE dev.tmp_status AS ENUM ('pending', 'paid');
   ALTER TABLE dev.payouts ALTER COLUMN status DROP DEFAULT;
@@ -173,8 +178,8 @@ pull() { # pull <DB の URL> … db-migrate.yml の再生成と同じ手順を�
     DATABASE_URL="$1" pnpm -C api exec prisma format --schema "$WORK/pulled.prisma" --config ../prisma.config.ts &&
     DATABASE_URL="$1" pnpm -C api exec prisma validate --schema "$WORK/pulled.prisma" --config ../prisma.config.ts
 }
-# location の型は、手元の代用の postgis では違って見えるので比べない
-fields() { grep -vE '^\s*location\s|^\s*//' "$1" | tr -s ' ' | sort; }
+# location の型は、手元の代用の postgis では違って見えるので比べない。@ignore の位置は format が動かす
+fields() { grep -vE '^\s*location\s|^\s*//' "$1" | tr -s ' ' | sed -E 's/(.*) @ignore(.*)/\1\2 @ignore/' | sort; }
 "$DBTOOL" clone "$READY_DB"
 run_sql "$READY_DB" 'DROP SCHEMA ads, booking, business, payments, voice CASCADE'
 check "取り直して、残して、検証まで通る" ok "コミット済みの定義から残しました" pull "$READY"

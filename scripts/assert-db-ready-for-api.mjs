@@ -25,8 +25,13 @@
 // ⚠️ #2194 業務スキーマ（business / booking …）が **スキーマごと** 無いのは、店向けの機能をまだ出して
 // いない環境である。そこで止めると一般向けの API の修正まで出せなくなるので、警告だけにする。
 // 1 度でも作られたら、その中の表・列はほかと同じ厳しさで見る。
+//
+// `@ignore` の付いた欄は、コードから見えない（= 無くても動く）ので «コードが使う列» に数えない。
 
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -149,6 +154,11 @@ export function findProblems(toCode, toDb) {
 	return problems;
 }
 
+/** 型に出していない欄を除いた schema.prisma */
+export function withoutIgnored(prisma) {
+	return prisma.replace(/^\s+\w+\s+\S.*\s@ignore\b.*\n/gm, "");
+}
+
 function prismaDiff(...direction) {
 	const result = spawnSync(
 		"pnpm",
@@ -177,9 +187,12 @@ function main() {
 	};
 
 	let problems;
+	const work = mkdtempSync(join(tmpdir(), "db-ready-"));
 	try {
-		const toCode = prismaDiff("--from-config-datasource", "--to-schema", "prisma/schema.prisma");
-		problems = findProblems(toCode, prismaDiff("--from-schema", "prisma/schema.prisma", "--to-config-datasource"));
+		const used = join(work, "schema.prisma");
+		writeFileSync(used, withoutIgnored(readFileSync(join(ROOT, "api/prisma/schema.prisma"), "utf8")));
+		const toCode = prismaDiff("--from-config-datasource", "--to-schema", used);
+		problems = findProblems(toCode, prismaDiff("--from-schema", used, "--to-config-datasource"));
 		const absent = schemasNotCreated(toCode);
 		if (absent.length > 0) {
 			console.log(
@@ -189,6 +202,8 @@ function main() {
 	} catch (error) {
 		console.error(error.message);
 		return stop("DB とコードを比べられませんでした。足りているかは分かっていません（上のログを参照）。");
+	} finally {
+		rmSync(work, { recursive: true, force: true });
 	}
 	if (problems.length === 0) {
 		console.log("✅ デプロイ先の DB は、コードが使う表・列・既定値を満たしています");

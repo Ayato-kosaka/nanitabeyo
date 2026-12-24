@@ -6,6 +6,9 @@
 // 業務スキーマ（business / booking …）を入れる前の DB から取ると、その model が全部消えた
 // schema.prisma が main へ入り、店向けのコードが丸ごと型エラーになる。
 // 残すのは «スキーマごと無い» ものだけ。1 度でも作られたスキーマは DB の姿が正である。
+//
+// 人が付けた `@ignore`（DB にはあるが、まだ型に出さない列）も引き継ぐ。introspect はこれを知らないので、
+// 落とすと一般向けの API が «その列が当たった DB» でしか動かない版へ黙って変わる。
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,6 +26,7 @@ function blocks(text) {
 }
 
 const isField = (line) => line.trim() !== "" && !/^\s*(@@|\/\/)/.test(line);
+const isIgnored = (line) => isField(line) && /\s@ignore\b/.test(line);
 const fieldName = (line) => line.trim().split(/\s+/)[0];
 const typeName = (line) =>
 	line
@@ -47,7 +51,6 @@ export function keepUnapplied(committedText, pulledText) {
 	const pulled = blocks(pulledText);
 	const inDb = new Set(pulled.map((block) => block.schema));
 	const carried = committed.filter((block) => block.schema && !inDb.has(block.schema));
-	if (carried.length === 0) return { text: pulledText, schemas: [], count: 0 };
 	const carriedNames = new Set(carried.map((block) => block.name));
 
 	const committedByKey = new Map(committed.map((block) => [block.key, block]));
@@ -55,7 +58,10 @@ export function keepUnapplied(committedText, pulledText) {
 		const old = committedByKey.get(block.key);
 		if (!old) return block;
 		// 残す model への関係の欄は、相手側（一般向けの表）にも 1 行ずつある
-		const lines = block.text.split("\n");
+		const ignored = new Set(old.text.split("\n").filter(isIgnored).map(fieldName));
+		const lines = block.text
+			.split("\n")
+			.map((line) => (isField(line) && ignored.has(fieldName(line)) && !isIgnored(line) ? `${line} @ignore` : line));
 		const first = lines.findIndex((line) => line.endsWith("{")) + 1;
 		const last = lines.findLastIndex(isField);
 		const fields = insertAfterPrevious(
