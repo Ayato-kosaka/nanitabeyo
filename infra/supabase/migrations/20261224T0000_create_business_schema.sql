@@ -16,6 +16,15 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS "btree_gist" WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS "citext" WITH SCHEMA extensions;
 
+-- API が使う権限のまとまり（ログイン不可）。実際に接続するロールは DCL でここへ入れる。
+-- 端末（anon / authenticated）にはどの業務スキーマも見せない
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_api_rw') THEN
+    CREATE ROLE app_api_rw NOLOGIN;
+  END IF;
+END $$;
+
 CREATE SCHEMA IF NOT EXISTS business;
 
 -- ------------------------------------------------------------------------------
@@ -32,6 +41,8 @@ CREATE TABLE IF NOT EXISTS business.organizations (
   status           text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'closed')),
   -- 全員に二段階認証を求めるか（本部の方針）
   require_mfa      boolean NOT NULL DEFAULT false,
+  -- 最後の来店からこの月数が過ぎた客は、氏名と連絡先を消す（件数などの集計は残す）。NULL は消さない
+  guest_retention_months integer NULL DEFAULT 36 CHECK (guest_retention_months IS NULL OR guest_retention_months BETWEEN 1 AND 120),
   created_by       uuid NOT NULL,
   created_at       timestamptz NOT NULL DEFAULT now(),
   updated_at       timestamptz NOT NULL DEFAULT now(),
@@ -54,6 +65,8 @@ CREATE TABLE IF NOT EXISTS business.stores (
   -- 予約ページの URL の末尾（/r/<slug>）。未設定なら restaurant_id で開く
   slug                extensions.citext NULL CHECK (slug IS NULL OR slug ~ '^[a-z0-9][a-z0-9-]{2,49}$'),
   status              text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'closed')),
+  -- 練習用の店。客へのメール・SMS・決済・外部連携を実際には動かさない
+  is_demo             boolean NOT NULL DEFAULT false,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   lock_no             integer NOT NULL DEFAULT 0
@@ -65,6 +78,24 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_business_stores_slug ON business.stores (sl
 CREATE UNIQUE INDEX IF NOT EXISTS uq_business_stores_verified_restaurant
   ON business.stores (restaurant_id) WHERE verification_status = 'verified';
 CREATE INDEX IF NOT EXISTS idx_business_stores_restaurant ON business.stores (restaurant_id);
+
+-- 店のまとまり（地域・ブランド）。1 店が複数に入れる。権限と «系列店の空き» の単位になる
+CREATE TABLE IF NOT EXISTS business.store_groups (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES business.organizations(id) ON DELETE CASCADE,
+  name            text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+  -- 満席のとき、この中の他の店の空きを客と店員に案内してよいか
+  shares_availability boolean NOT NULL DEFAULT false,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_business_store_groups_org ON business.store_groups (organization_id);
+CREATE TABLE IF NOT EXISTS business.store_group_members (
+  group_id  uuid NOT NULL REFERENCES business.store_groups(id) ON DELETE CASCADE,
+  store_id  uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  PRIMARY KEY (group_id, store_id)
+);
+CREATE INDEX IF NOT EXISTS idx_business_store_group_members_store ON business.store_group_members (store_id);
 
 -- ------------------------------------------------------------------------------
 -- 店舗認証（この店の人であることの確認）
@@ -108,19 +139,21 @@ CREATE TABLE IF NOT EXISTS business.members (
 );
 CREATE INDEX IF NOT EXISTS idx_business_members_user ON business.members (user_id) WHERE status = 'active';
 
--- 役割の割り当て。store_id が NULL なら «その事業者の全店»（本部）。
+-- 役割の割り当て。範囲は 店 / 店のまとまり / 事業者の全店（どちらも NULL。本部）の 3 つ。
 -- 役割ごとに何ができるかは shared の権限表（コード）が正で、店ごとの差分だけを下の表に持つ
 CREATE TABLE IF NOT EXISTS business.member_roles (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   member_id   uuid NOT NULL REFERENCES business.members(id) ON DELETE CASCADE,
   store_id    uuid NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  group_id    uuid NULL REFERENCES business.store_groups(id) ON DELETE CASCADE,
   role        text NOT NULL CHECK (role IN ('owner', 'admin', 'manager', 'staff', 'viewer')),
   created_at  timestamptz NOT NULL DEFAULT now(),
-  -- owner / admin は事業者全体の役割。店単位では付けない
-  CONSTRAINT business_member_roles_scope_check CHECK (role NOT IN ('owner', 'admin') OR store_id IS NULL)
+  -- owner / admin は事業者全体の役割。店やまとまりの単位では付けない
+  CONSTRAINT business_member_roles_scope_check CHECK (role NOT IN ('owner', 'admin') OR (store_id IS NULL AND group_id IS NULL)),
+  CONSTRAINT business_member_roles_target_check CHECK (store_id IS NULL OR group_id IS NULL)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_business_member_roles_scope
-  ON business.member_roles (member_id, COALESCE(store_id, '00000000-0000-0000-0000-000000000000'::uuid));
+  ON business.member_roles (member_id, COALESCE(store_id, group_id, '00000000-0000-0000-0000-000000000000'::uuid));
 CREATE INDEX IF NOT EXISTS idx_business_member_roles_store ON business.member_roles (store_id);
 
 CREATE TABLE IF NOT EXISTS business.role_permission_overrides (
@@ -183,6 +216,22 @@ CREATE TABLE IF NOT EXISTS business.devices (
 );
 CREATE INDEX IF NOT EXISTS idx_business_devices_store ON business.devices (store_id) WHERE revoked_at IS NULL;
 
+-- 画面を閉じていても届く知らせの宛先（Web Push）。端末か、ログインした人のどちらかに付く
+CREATE TABLE IF NOT EXISTS business.push_subscriptions (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  device_id   uuid NULL REFERENCES business.devices(id) ON DELETE CASCADE,
+  member_id   uuid NULL REFERENCES business.members(id) ON DELETE CASCADE,
+  endpoint    text NOT NULL UNIQUE,
+  keys        jsonb NOT NULL,
+  -- 受け取る知らせの種類。空ならすべて
+  kinds       text[] NOT NULL DEFAULT '{}',
+  failed_at   timestamptz NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT business_push_subscriptions_owner_check CHECK (device_id IS NOT NULL OR member_id IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_business_push_subscriptions_store ON business.push_subscriptions (store_id) WHERE failed_at IS NULL;
+
 -- ------------------------------------------------------------------------------
 -- 外部のシステム（POS・店の AI など）がつなぐための鍵
 -- ------------------------------------------------------------------------------
@@ -221,6 +270,19 @@ CREATE TABLE IF NOT EXISTS business.audit_logs (
 CREATE INDEX IF NOT EXISTS idx_business_audit_logs_org ON business.audit_logs (organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_business_audit_logs_store ON business.audit_logs (store_id, created_at DESC);
 
+-- 客の情報を外へ書き出した記録。理由を必ず残し、店長以上へ知らせる
+CREATE TABLE IF NOT EXISTS business.export_logs (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  organization_id uuid NOT NULL REFERENCES business.organizations(id) ON DELETE CASCADE,
+  store_id        uuid NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  member_id       uuid NULL REFERENCES business.members(id) ON DELETE SET NULL,
+  kind            text NOT NULL CHECK (kind IN ('guests', 'reservations', 'analytics', 'billing', 'audit')),
+  reason          text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 500),
+  row_count       integer NOT NULL CHECK (row_count >= 0),
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_business_export_logs_org ON business.export_logs (organization_id, created_at DESC);
+
 -- ------------------------------------------------------------------------------
 -- 運営（当社）側の管理者。店舗認証の審査・問い合わせ対応に使う
 -- ------------------------------------------------------------------------------
@@ -248,7 +310,7 @@ COMMENT ON SCHEMA business IS '店舗向け: 事業者・店舗・所属・権�
 COMMENT ON TABLE business.stores IS '業務で使う店の単位。店名・住所・位置は restaurants を正とし、ここへ複製しない';
 COMMENT ON COLUMN business.stores.verification_status IS '店舗認証。verified の行は 1 店につき 1 つだけ（部分一意索引）';
 COMMENT ON COLUMN business.members.user_id IS '一般向けと共通の auth uid。匿名ユーザーは API 側で拒否する';
-COMMENT ON COLUMN business.member_roles.store_id IS 'NULL は «その事業者の全店»';
+COMMENT ON COLUMN business.member_roles.store_id IS 'store_id と group_id がどちらも NULL なら «その事業者の全店»';
 
 DO $$
 DECLARE t record;
@@ -258,3 +320,9 @@ BEGIN
   END LOOP;
 END $$;
 REVOKE ALL ON SCHEMA business FROM PUBLIC;
+GRANT USAGE ON SCHEMA business TO app_api_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA business TO app_api_rw;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA business TO app_api_rw;
+-- 追記だけの表。直すときは打ち消しの行を足す
+REVOKE UPDATE, DELETE ON business.audit_logs FROM app_api_rw;
+REVOKE UPDATE, DELETE ON business.export_logs FROM app_api_rw;

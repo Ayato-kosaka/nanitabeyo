@@ -1,0 +1,146 @@
+-- ==============================================================================
+-- #2194 電話の受け答え（店の設定・番号・通話・会話・復唱）
+--
+-- 【設計】
+-- - 予約の下書き・復唱の文・確定の可否はサーバーが持つ。音声モデルは «聞いて話す» だけ。
+-- - 復唱へのはっきりした «はい» が無い確定は通さない。その証拠を readbacks に残す。
+-- - 受付時間・人数・コースは booking の設定を読む。ここに写しを持たない。
+-- - ⚠️ turns.text と tool_calls.args / result には客の個人情報が入る。ログ・Realtime・集計へ出さない。
+-- - RLS は有効・ポリシー無し（API からだけ触る）。
+-- ==============================================================================
+CREATE SCHEMA IF NOT EXISTS voice;
+
+CREATE TABLE IF NOT EXISTS voice.store_settings (
+  store_id            uuid PRIMARY KEY REFERENCES business.stores(id) ON DELETE CASCADE,
+  is_enabled          boolean NOT NULL DEFAULT false,
+  paused_until        timestamptz NULL,
+  -- test: 予約を作らない / request: 店が承認する / auto: そのまま確定
+  confirm_mode        text NOT NULL DEFAULT 'test' CHECK (confirm_mode IN ('test', 'request', 'auto')),
+  greeting_name       text NULL CHECK (greeting_name IS NULL OR char_length(greeting_name) <= 60),
+  greeting_extra      text NULL CHECK (greeting_extra IS NULL OR char_length(greeting_extra) <= 80),
+  max_party           integer NULL CHECK (max_party IS NULL OR max_party >= 1),
+  -- 聞くこと {"allergies": "ask", "course": "skip", "seat": "skip"}
+  ask                 jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- 人へつなぐ先。店の公開番号を入れると転送が輪になるので、API で拒否する
+  transfer_phone_e164 text NULL CHECK (transfer_phone_e164 IS NULL OR transfer_phone_e164 ~ '^\+[1-9][0-9]{6,14}$'),
+  transfer_hours      jsonb NOT NULL DEFAULT '[]'::jsonb,
+  -- 駐車場・支払い・持ち込みなど、答えてよい店の事実。無いことは «店の者から» と言う
+  facts               jsonb NOT NULL DEFAULT '[]'::jsonb,
+  allow_change        boolean NOT NULL DEFAULT true,
+  allow_cancel        boolean NOT NULL DEFAULT true,
+  record_audio        boolean NOT NULL DEFAULT false,
+  audio_days          integer NOT NULL DEFAULT 30 CHECK (audio_days BETWEEN 1 AND 365),
+  transcript_days     integer NOT NULL DEFAULT 90 CHECK (transcript_days BETWEEN 1 AND 365),
+  voice_name          text NULL,
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  lock_no             integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS voice.phone_numbers (
+  id                     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id               uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  phone_e164             text NOT NULL UNIQUE,
+  provider               text NOT NULL,
+  status                 text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'released')),
+  forwarding_verified_at timestamptz NULL,
+  created_at             timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS voice.calls (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id         uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  channel          text NOT NULL CHECK (channel IN ('browser', 'phone')),
+  -- rule: 規則だけ / llm: 聞き取りを言語モデルが補う / live: 音声モデル
+  mode             text NOT NULL CHECK (mode IN ('rule', 'llm', 'live')),
+  ledger           text NOT NULL DEFAULT 'mock' CHECK (ledger IN ('mock', 'real')),
+  provider         text NULL,
+  model            text NULL,
+  provider_call_id text NULL UNIQUE,
+  caller_e164      text NULL,
+  language         text NOT NULL DEFAULT 'ja',
+  outcome          text NULL CHECK (outcome IS NULL OR outcome IN (
+                     'booked', 'requested', 'changed', 'cancelled', 'waitlisted', 'message',
+                     'transferred', 'info', 'sales', 'abandoned', 'error')),
+  ended_reason     text NULL,
+  reservation_id   uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
+  usage            jsonb NOT NULL DEFAULT '{}'::jsonb,
+  latency          jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- 試したあとの感想（良かった / おかしかった）
+  rating           text NULL CHECK (rating IS NULL OR rating IN ('good', 'bad')),
+  rating_note      text NULL CHECK (rating_note IS NULL OR char_length(rating_note) <= 1000),
+  started_by       uuid NULL,
+  audio_path       text NULL,
+  started_at       timestamptz NOT NULL DEFAULT now(),
+  ended_at         timestamptz NULL,
+  -- この時刻を過ぎたら会話の中身を消す（結果の区分と時間は残す）
+  purge_after      timestamptz NULL,
+  purged_at        timestamptz NULL
+);
+CREATE INDEX IF NOT EXISTS idx_voice_calls_store ON voice.calls (store_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_voice_calls_purge ON voice.calls (purge_after) WHERE purged_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS voice.turns (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  call_id         uuid NOT NULL REFERENCES voice.calls(id) ON DELETE CASCADE,
+  seq             integer NOT NULL,
+  speaker         text NOT NULL CHECK (speaker IN ('caller', 'ai', 'system')),
+  text            text NOT NULL,
+  is_interrupted  boolean NOT NULL DEFAULT false,
+  started_ms      integer NULL,
+  ended_ms        integer NULL,
+  CONSTRAINT uq_voice_turns UNIQUE (call_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS voice.tool_calls (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  call_id     uuid NOT NULL REFERENCES voice.calls(id) ON DELETE CASCADE,
+  seq         integer NOT NULL,
+  name        text NOT NULL,
+  args        jsonb NOT NULL DEFAULT '{}'::jsonb,
+  result      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  is_ok       boolean NOT NULL,
+  code        text NULL,
+  latency_ms  integer NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_voice_tool_calls UNIQUE (call_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS voice.readbacks (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  call_id           uuid NOT NULL REFERENCES voice.calls(id) ON DELETE CASCADE,
+  kind              text NOT NULL CHECK (kind IN ('create', 'change', 'cancel')),
+  -- 読み上げた予約の中身。確定のとき、下書きと 1 つでも違えば拒否する
+  snapshot          jsonb NOT NULL,
+  text              text NOT NULL,
+  status            text NOT NULL DEFAULT 'spoken' CHECK (status IN ('spoken', 'interrupted', 'mismatch', 'accepted', 'rejected', 'stale')),
+  accepted_turn_id  uuid NULL REFERENCES voice.turns(id) ON DELETE SET NULL,
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_voice_readbacks_call ON voice.readbacks (call_id, created_at DESC);
+
+-- 音声モデル・回線の単価。費用の見積もりはここから計算する（コードに書かない）
+CREATE TABLE IF NOT EXISTS voice.provider_rates (
+  provider        text NOT NULL,
+  model           text NOT NULL,
+  meter           text NOT NULL,
+  unit            text NOT NULL,
+  amount          numeric NOT NULL CHECK (amount >= 0),
+  currency        char(3) NOT NULL,
+  effective_from  date NOT NULL,
+  PRIMARY KEY (provider, model, meter, effective_from)
+);
+
+COMMENT ON SCHEMA voice IS '電話の受け答え。会話には客の個人情報が含まれる。期限が来たら中身を消す';
+COMMENT ON TABLE voice.readbacks IS '復唱と、それへの返事。accepted の行が無い確定は API が拒否する';
+
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'voice' LOOP
+    EXECUTE format('ALTER TABLE voice.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+  END LOOP;
+END $$;
+REVOKE ALL ON SCHEMA voice FROM PUBLIC;
+GRANT USAGE ON SCHEMA voice TO app_api_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA voice TO app_api_rw;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA voice TO app_api_rw;
