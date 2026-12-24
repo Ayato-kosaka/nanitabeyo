@@ -100,7 +100,7 @@ export type StartVoiceCallInput = z.output<typeof startVoiceCallInput>;
 
 export const voiceTurnInput = z
 	.object({
-		/** 送り直しを見分ける鍵 */
+		/** 送り直しを見分ける ID */
 		requestId: idSchema,
 		/** 端末が見ている最後の発言の番号。ほかの端末が先に進めていれば VOICE_CALL_MOVED_ON */
 		afterSeq: z.number().int().min(0),

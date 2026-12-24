@@ -113,7 +113,7 @@ describe("声の会話", () => {
 });
 
 describe("文字の会話", () => {
-	it("届かなかった発話は、同じ鍵で送り直す", async () => {
+	it("届かなかった発話は、同じ ID で送り直す", async () => {
 		const { conversation, api, said, reach } = setUp();
 		await conversation.start("+819000001234", false);
 		api.say.mockImplementationOnce(async (_id, input) => {

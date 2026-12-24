@@ -36,11 +36,12 @@ export function useCouponUses(state: CouponUseState | null) {
 /** 予約 1 件に付いているクーポン。台帳の予約が変わるたびに読み直す（来店・会計で状態が変わる） */
 export function useReservationCoupon(reservationId: string, version: string, isEnabled: boolean) {
 	const { store } = useStore();
-	return useQuery({
+	return useQuery<ReservationCoupon>({
 		...always,
 		queryKey: [KEY, store.id, "reservation", reservationId, version],
 		enabled: isEnabled,
-		placeholderData: (previous) => previous,
+		// 同じ予約の読み直しの間だけ前の値を残す。別の予約を開いたときに、前の人のクーポンを見せない
+		placeholderData: (previous, query) => (query?.queryKey[3] === reservationId ? previous : undefined),
 		queryFn: ({ signal }) =>
 			apiFetch<ReservationCoupon>(storePath(store.id, `/reservations/${reservationId}/coupon`), { signal }),
 	});

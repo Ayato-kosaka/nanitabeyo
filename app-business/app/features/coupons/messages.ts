@@ -103,7 +103,7 @@ export const couponMessages = defineMessages(
 		check: "確認が必要",
 		used: "利用済み",
 		not_used: "利用なし",
-		released: "取り消し",
+		released: "予約のキャンセル",
 		not_visited: "来店がなかったため",
 		not_paid: "会計がなかったため",
 		bill_unknown: "会計額が未入力のため",

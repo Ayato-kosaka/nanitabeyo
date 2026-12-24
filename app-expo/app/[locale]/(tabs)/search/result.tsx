@@ -17,6 +17,7 @@ import {
 import { shallow } from "zustand/shallow";
 import { RestaurantLoading } from "@/features/dishMedia/components/RestaurantLoading";
 import { DishSelectionExpandLoading } from "@/features/dishMedia/components/DishSelectionExpandLoading";
+import { useCouponRestaurants } from "@/features/dishMedia/hooks/useCouponRestaurants";
 import { useDishMediaActions } from "@/features/dishMedia/hooks/useDishMediaActions";
 import i18n from "@/lib/i18n";
 import { useLocale } from "@/hooks/useLocale";
@@ -85,6 +86,11 @@ export default function ResultScreen() {
 	// **取得が失敗して 0 件になったのか、本当に 0 件だったのかが区別できていなかった**
 	// （selector は最初から `error` を返していた）。区別は下の退避導線のログに乗せる。
 	const { ids, isLoading, error } = useDishMediaEntriesStore(selector, shallow);
+	const restaurantIds = useMemo(() => {
+		const state = useDishMediaEntriesStore.getState();
+		return ids.flatMap((id) => selectEntryByMediaId(id)(state)?.restaurant.id ?? []);
+	}, [ids]);
+	const couponTitles = useCouponRestaurants(restaurantIds);
 	const initialLocation = useMemo(() => {
 		if (typeof location === "string") {
 			try {
@@ -235,6 +241,7 @@ export default function ResultScreen() {
 				initialLocation={initialLocation}
 				entriesKey={entriesKey || ""} // #633 【設計】entriesKey を使用（防御的に空文字列を渡す）
 				idType={idType}
+				couponTitles={couponTitles}
 			/>
 
 			{/* #420 【仕様】店舗5件のローディング画面 - 必要データ（リスト＋サムネイル最低1枚）事前読み込み未完了の場合のみ表示 */}

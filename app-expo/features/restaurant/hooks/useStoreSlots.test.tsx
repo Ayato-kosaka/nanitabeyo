@@ -80,6 +80,15 @@ describe("店のページの追加区画", () => {
 		);
 	});
 
+	it("どの投稿を見て来たかを、予約へ引き継ぐ", async () => {
+		mockCallBackend.mockImplementation(answer("open"));
+		const post = "00000000-0000-4000-8000-0000000000aa";
+		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true), post));
+		await settle();
+		act(() => result.current.slots.reservation?.onPress());
+		expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ post }) }));
+	});
+
 	it.each(["off", "paused"])(
 		"予約を受けていない・止めている店（%s）では、予約のボタンも、予約で使うクーポンも出さない",
 		async (state) => {

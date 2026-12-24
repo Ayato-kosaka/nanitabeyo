@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { PublicCoupon } from "@shared/contracts/coupons";
 import type {
 	GuestBookingPage,
 	GuestCalendar,
@@ -7,6 +8,7 @@ import type {
 	GuestSlots,
 	GuestWait,
 } from "@shared/contracts/guestBooking";
+import { ALLERGENS, OCCASIONS } from "@shared/domain/guestBooking";
 import { TODAY } from "./test";
 
 /** 客の予約ページ（/r/:key）と確認ページ（/m/:token）の相手。日付と時刻は、試験の «いま» から決まる */
@@ -117,8 +119,8 @@ const BOOKED: GuestReservation = {
 	courses: [{ courseId: id(11), name: PAGE.courses[0]!.name, quantity: 2, unitAmount: 6000, currency: "JPY" }],
 	guestName: "Maximiliana von Habsburg-Lothringen",
 	request: "ベビーカーで伺います。入口に近い席だと助かります。",
-	allergies: ["shrimp", "キウイ"],
-	occasion: "birthday",
+	allergies: [ALLERGENS.shrimp, "キウイ"],
+	occasion: OCCASIONS.birthday,
 	lateMinutes: null,
 	isGuestConfirmed: false,
 	cancelledBy: null,
@@ -144,6 +146,29 @@ const WAIT: GuestWait = {
 	offer: null,
 	reservationToken: null,
 };
+
+const coupon = (n: number, extra: Partial<PublicCoupon>): PublicCoupon => ({
+	id: id(700 + n),
+	title: "平日のお会計割引",
+	benefitKind: "amount_off",
+	benefitMinor: 1000,
+	percentBp: null,
+	currency: "JPY",
+	minSpendMinor: 8000,
+	perPartyLimit: 1,
+	audience: "all",
+	reuseDays: 30,
+	validFrom: TODAY,
+	validUntil: dayAfter(30),
+	...extra,
+});
+export const FIRST_VISIT = "初めての方へ、旬の食材を使った本日の小鉢をサービスする特別なクーポン";
+export const LATER = "来月のクーポン";
+export const COUPONS: readonly PublicCoupon[] = [
+	coupon(1, {}),
+	coupon(2, { title: FIRST_VISIT, benefitKind: "item", benefitMinor: 400, perPartyLimit: 4, audience: "first_visit" }),
+	coupon(3, { title: LATER, validFrom: dayAfter(31), validUntil: dayAfter(60) }),
+];
 
 /** 画面の状態の名前 → API の返事 */
 export const BOOKING_PAGES = {
@@ -192,11 +217,14 @@ type Options = {
 	/** キャンセルのときに請求する額 */
 	feeMinor?: number;
 	hasPolicy?: boolean;
+	/** クーポンを出している店舗。初回限定の 1 枚は、確定のときに断られる */
+	hasCoupons?: boolean;
 };
 export async function openGuestPages(page: Page, options: Options = {}): Promise<{ sent: Sent[] }> {
-	const { booking = "open", feeMinor = 0, hasPolicy = false } = options;
+	const { booking = "open", feeMinor = 0, hasPolicy = false, hasCoupons = false } = options;
 	const sent: Sent[] = [];
 	let reservation: GuestReservation = { ...BOOKED, ...RESERVATIONS[options.reservation ?? "confirmed"] };
+	let attached: PublicCoupon | null = null;
 	let wait: GuestWait = { ...WAIT, ...WAITS[options.wait ?? "waiting"] };
 	const calendar: GuestCalendar = {
 		days: Array.from({ length: 61 }, (_, n) => ({
@@ -227,14 +255,14 @@ export async function openGuestPages(page: Page, options: Options = {}): Promise
 	if (booking === "offline") {
 		await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
 	}
-	await page.route(/\/v1\/(restaurants\/[^/]+\/booking|booking)(\/|\?|$)/, async (route) => {
+	await page.route(/\/v1\/(restaurants\/[^/]+\/(booking|coupons)|booking)(\/|\?|$)/, async (route) => {
 		const request = route.request();
 		const { pathname: path, searchParams } = new URL(request.url());
 		const method = request.method();
 		const body = method === "GET" ? null : request.postDataJSON();
 		const ok = (data: unknown) => route.fulfill({ json: { success: true, data } });
-		const fail = (status: number, code: string) =>
-			route.fulfill({ status, json: { success: false, data: null, code, errorCode: code } });
+		const fail = (status: number, code: string, details?: object) =>
+			route.fulfill({ status, json: { success: false, data: null, code, errorCode: code, details } });
 		if (booking === "offline") return route.abort("internetdisconnected");
 		if (booking === "missing") return fail(404, "NOT_FOUND");
 		if (booking === "error") return fail(500, "INTERNAL");
@@ -247,7 +275,15 @@ export async function openGuestPages(page: Page, options: Options = {}): Promise
 		}
 		if (path.endsWith("/holds")) return ok(holdOf(body.startMs, body.partySize));
 		if (path.endsWith("/hold")) return ok(holdOf(body.startMs ?? BOOKED.startMs, body.partySize ?? 2));
+		if (path.endsWith("/coupons")) return ok({ items: hasCoupons ? COUPONS : [] });
+		if (path.endsWith("/coupon")) {
+			return ok({ coupon: attached && { ...attached, state: "reserved", reason: null, useId: id(801) } });
+		}
 		if (path.endsWith("/confirm")) {
+			attached = COUPONS.find((item) => item.id === body.couponId) ?? null;
+			if (attached?.audience === "first_visit") {
+				return fail(409, "COUPON_NOT_USABLE", { reason: "first_visit_only" });
+			}
 			return ok({ id: BOOKED.id, code: BOOKED.code, status: "confirmed", token: TOKEN, payment: null });
 		}
 		if (path.endsWith("/cancel-preview")) {

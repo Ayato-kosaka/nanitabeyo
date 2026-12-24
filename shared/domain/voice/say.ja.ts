@@ -305,7 +305,8 @@ export const JA = {
 		closed: readonly number[],
 	): Spoken => {
 		const open = days.map(
-			({ weekdays, periods }) => say`${joinSpoken(weekdays.map(weekdayWords), "、")}は${periodWords(periods)}`,
+			({ weekdays, periods }) =>
+				say`${weekdays.length === 7 ? "毎日、" : say`${daysWords(weekdays)}は`}${periodWords(periods)}`,
 		);
 		const rest = closed.length === 0 ? EMPTY : say`定休日は${joinSpoken(closed.map(weekdayWords), "、")}です。`;
 		return say`受付は、${joinSpoken(open, "。")}です。${rest}`;
@@ -372,6 +373,20 @@ export function itemQuestion(
 		case "allergies":
 			return JA.askAllergies;
 	}
+}
+
+/** 月曜から順に並んだ曜日。3 日以上続くところは «火曜日から金曜日»。電話で 7 つ並べて聞かせない */
+function daysWords(weekdays: readonly number[]): Spoken {
+	const runs: number[][] = [];
+	for (const weekday of weekdays) {
+		const run = runs.at(-1);
+		if (run && (run.at(-1)! + 1) % 7 === weekday) run.push(weekday);
+		else runs.push([weekday]);
+	}
+	const words = runs.flatMap((run) =>
+		run.length < 3 ? run.map(weekdayWords) : [say`${weekdayWords(run[0]!)}から${weekdayWords(run.at(-1)!)}`],
+	);
+	return joinSpoken(words, "、");
 }
 
 /** 曜日ごとの受付時間と定休日。同じ時間の曜日はまとめる */

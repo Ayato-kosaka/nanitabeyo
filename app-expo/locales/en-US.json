@@ -1641,6 +1641,7 @@
 		},
 		"coupon": {
 			"title": "Coupon",
+			"available": "Coupon available",
 			"lead": "You can choose one coupon to use.",
 			"none": "Don't use a coupon",
 			"how": "You can choose it while booking.",

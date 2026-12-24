@@ -154,6 +154,21 @@ jobs:
           printf '%s' "$GCP_SA_KEY" > "${RUNNER_TEMP}/firebase-sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=${RUNNER_TEMP}/firebase-sa.json" >> "$GITHUB_ENV"
 
+      # 開発用のサイトに限り、未作成であればここで作成する。本番のサイトは名称の決定を伴うため、
+      # 自動では作成しない（docs/runbooks/release-store-features.md）
+      - name: 開発用のサイトが未作成であれば作成する
+        if: ${{ inputs.target == 'development' }}
+        env:
+          SITE: ${{ steps.site.outputs.site }}
+          FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID_PROD }}
+        run: |
+          set -euo pipefail
+          if pnpm exec firebase hosting:sites:get "$SITE" --project "$FIREBASE_PROJECT" --non-interactive > /dev/null 2>&1; then
+            echo "作成済み: ${SITE}"
+          else
+            pnpm exec firebase hosting:sites:create "$SITE" --project "$FIREBASE_PROJECT" --non-interactive
+          fi
+
       # latest を取りに行かず、lockfile で固定した firebase-tools を使う（出す道具が日によって変わらない）
       - name: Firebase Hosting へ出す
         env:
