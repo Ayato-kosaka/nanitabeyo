@@ -45,8 +45,9 @@ export function readDbError(error: unknown): DbError | null {
   };
 }
 
+type ConflictCode = Parameters<typeof conflict>[0];
 /** 制約の名前 → 画面が出し分ける code。無いものは汎用の CONFLICT */
-const CONSTRAINT_CODES: Readonly<Record<string, string>> = {
+const CONSTRAINT_CODES: Readonly<Record<string, ConflictCode>> = {
   ex_booking_reservation_tables_overlap: 'TABLE_OVERLAP',
   uq_business_stores_slug: 'SLUG_TAKEN',
   uq_business_stores_verified_restaurant: 'STORE_ALREADY_VERIFIED',

@@ -20,6 +20,7 @@ import {
   FEATURE_KEY,
 } from './access.rule';
 import {
+  apiError,
   conflict,
   forbidden,
   notFound,
@@ -55,7 +56,7 @@ type User = Login & { email: string | null };
  * 5. 開けている機能か    → 404 NOT_FOUND
  * 6. 権限             → 403 PERMISSION_DENIED
  *    共用端末では、人が未選択なら 401 STAFF_PIN_REQUIRED、店長の許しが要るなら 403 STEP_UP_REQUIRED
- * 7. 二段階の新しさ     → 403 SECOND_FACTOR_REQUIRED / SECOND_FACTOR_SETUP_REQUIRED
+ * 7. 二段階の新しさ     → 403 SECOND_FACTOR_REQUIRED / 409 SECOND_FACTOR_SETUP_REQUIRED
  * 8. 店の状態          → 409 STORE_CLOSED / STORE_NOT_VERIFIED
  */
 @Injectable()
@@ -448,5 +449,5 @@ function assertSecondFactor(
   isRequiredForAll: boolean,
 ): void {
   const code = findMissingSecondFactor(login, { permission, isRequiredForAll });
-  if (code) throw forbidden(code, 'second factor is required', { permission });
+  if (code) throw apiError(code, 'second factor is required', { permission });
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { MutationCode } from '@shared/contracts/errors';
 import type { BookingChannel } from '@shared/domain/availability';
 import {
   type LedgerCommand,
@@ -53,7 +54,7 @@ export type LedgerWriteInput = {
 export type LedgerWriteResult = {
   outcome: Reconciled['outcome'];
   /** ok / unassigned / id_reused など。断ったときは理由の code */
-  code: string;
+  code: MutationCode;
   reason: LedgerReason | null;
   warnings: readonly LedgerWarning[];
   /** 取り込んだ後の番号。断ったときは null */

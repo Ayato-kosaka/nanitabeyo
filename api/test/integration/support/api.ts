@@ -8,15 +8,9 @@ import { PrismaService } from '../../../src/prisma/prisma.service';
 import type { PrismaClient } from '../../../../shared/prisma/client';
 import { runDb } from './db';
 import { databaseName } from './env';
+import { isVerbose, onlyLevels } from './quiet';
 
-/** SQL と全部の記録を見たいときは `NB_LOG=1` を付ける。ふだんは «error» の記録だけを出す */
-const isVerbose = process.env.NB_LOG === '1';
-if (!isVerbose) {
-  const print = console.log;
-  console.log = (...args: unknown[]) => {
-    if (String(args[0]).includes('"error_level":"error"')) print(...args);
-  };
-}
+onlyLevels('error');
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 export type Reply<T = any> = {

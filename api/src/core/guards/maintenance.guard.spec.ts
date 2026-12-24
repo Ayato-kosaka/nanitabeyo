@@ -155,6 +155,43 @@ describe('MaintenanceGuard', () => {
       );
     });
 
+    // #2194 一般向けのアプリを止めている間も、店は営業している（その逆も同じ）
+    it.each([
+      ['/v1/business/me', 'is_business_maintenance'],
+      ['/v1/booking/stores/sample', 'is_business_maintenance'],
+      ['/internal/booking/outbox/drain', 'is_business_maintenance'],
+      ['/v1/restaurants/abc/booking/slots', 'is_maintenance'],
+      ['/v1/businesses', 'is_maintenance'],
+    ])('%s は %s だけで止まる', async (url, key) => {
+      const context = createMockContext(createMockRequest(url));
+      const turnOn = (on: string) =>
+        remoteConfigService.getRemoteConfigValue.mockImplementation(
+          async (name) => (name === on ? 'true' : 'false'),
+        );
+
+      turnOn(key);
+      await expect(guard.canActivate(context)).rejects.toMatchObject({
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+      });
+      turnOn(
+        key === 'is_maintenance' ? 'is_business_maintenance' : 'is_maintenance',
+      );
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    });
+
+    it('店向けの口には、一般向けアプリの最低版を当てない', async () => {
+      remoteConfigService.getRemoteConfigValue.mockImplementation(
+        async (name) =>
+          name === 'minimum_supported_version' ? '9.0.0' : 'false',
+      );
+      const request = createMockRequest('/v1/business/me', {
+        'x-app-version': '0.1.0',
+      });
+      await expect(guard.canActivate(createMockContext(request))).resolves.toBe(
+        true,
+      );
+    });
+
     it('should allow access when config service fails (graceful fallback)', async () => {
       remoteConfigService.getRemoteConfigValue.mockRejectedValue(
         new Error('GCS connection failed'),

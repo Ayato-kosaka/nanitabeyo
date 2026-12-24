@@ -1,0 +1,159 @@
+import { randomUUID } from 'node:crypto';
+import {
+  enqueueOutbox,
+  LedgerWriter,
+  OutboxDispatcher,
+  OutboxPermanentError,
+  OutboxRegistry,
+  type OutboxMessage,
+} from '../../src/core/ledger';
+import { BusinessTransaction } from '../../src/core/business';
+import { startTestApi, type TestApi } from './support/api';
+import { createTestStore, type TestStore } from './support/store';
+
+let api: TestApi;
+let store: TestStore;
+const sent: OutboxMessage[] = [];
+/** topic ごとに «次の送信で投げるもの» */
+let failWith: Error | null = null;
+
+beforeAll(async () => {
+  api = await startTestApi();
+  const registry = api.get(OutboxRegistry);
+  registry.plan(({ command, storeId }) =>
+    command.type === 'reservation.create' && storeId === store.storeId
+      ? [{ topic: 'test.confirm', payload: { id: command.id } }]
+      : [],
+  );
+  for (const topic of ['test.confirm', 'test.stock']) {
+    registry.handle(topic, async (message) => {
+      if (failWith) throw failWith;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      sent.push(message);
+    });
+  }
+});
+afterAll(() => api?.close());
+beforeEach(async () => {
+  store = await createTestStore(api);
+  sent.length = 0;
+  failWith = null;
+});
+
+const enqueue = (
+  topic: string,
+  payload: { n: number },
+  coalesceKey: string | null = null,
+) =>
+  api
+    .get(BusinessTransaction)
+    .run((tx) =>
+      enqueueOutbox(tx, store.storeId, [{ topic, payload, coalesceKey }]),
+    );
+const drain = () => api.get(OutboxDispatcher).drain();
+const rows = () =>
+  api.db.outbox.findMany({
+    where: { store_id: store.storeId },
+    orderBy: { id: 'asc' },
+  });
+
+describe('外へ送るもの', () => {
+  it('予約が入ると送られる。同じ操作の送り直しでは増えない', async () => {
+    const mutation = store.mutation(store.newReservation());
+    for (let i = 0; i < 3; i += 1) {
+      await store.staff.call('post', store.path('/mutations'), mutation);
+    }
+    await drain();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      storeId: store.storeId,
+      topic: 'test.confirm',
+      attempt: 1,
+    });
+    expect((await rows()).map((row) => row.status)).toEqual(['sent']);
+  });
+
+  it('台帳の書き込みが断られたら、何も積まない', async () => {
+    await api.get(LedgerWriter).write({
+      storeId: store.storeId,
+      mutationId: randomUUID(),
+      serviceDate: '2020-01-01',
+      channel: 'staff',
+      actor: { kind: 'system', job: 'test' },
+      command: { type: 'reservation.action', id: randomUUID(), action: 'seat' },
+    });
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it('同じ対象の古い送信は、最新の中身に置き換わる', async () => {
+    await enqueue('test.stock', { n: 1 }, 'day-1');
+    await enqueue('test.stock', { n: 2 }, 'day-1');
+    await enqueue('test.stock', { n: 9 }, 'day-2');
+    await drain();
+    expect(sent.map((message) => message.payload.n)).toEqual([2, 9]);
+  });
+
+  it('失敗したら間を空けてやり直す。その間に新しいものが積まれたら、古いほうは送らない', async () => {
+    failWith = new Error('相手の返事: 山田 花子');
+    await enqueue('test.stock', { n: 1 }, 'day-1');
+    await drain();
+    const [failed] = await rows();
+    expect(failed).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      last_error: 'Error',
+    });
+    expect(failed.next_attempt_at.getTime()).toBeGreaterThan(
+      Date.now() + 20_000,
+    );
+    failWith = null;
+    await drain();
+    expect(sent).toHaveLength(0);
+    await api.db.outbox.updateMany({
+      where: { store_id: store.storeId },
+      data: { next_attempt_at: new Date(0) },
+    });
+    await drain();
+    expect(sent.map((message) => message.attempt)).toEqual([2]);
+  });
+
+  it('直しても通らない失敗は、やり直さずに止める。送る先の無いものも同じ', async () => {
+    failWith = new OutboxPermanentError('ADDRESS_NOT_FOUND', 404);
+    await enqueue('test.stock', { n: 1 });
+    await enqueue('test.unknown', { n: 1 });
+    await drain();
+    expect(await rows()).toEqual([
+      expect.objectContaining({
+        status: 'failed',
+        last_error: 'ADDRESS_NOT_FOUND',
+        last_status_code: 404,
+      }),
+      expect.objectContaining({ status: 'failed', last_error: 'NO_HANDLER' }),
+    ]);
+  });
+
+  it('何台で同時に送っても、1 件は 1 回', async () => {
+    for (let n = 0; n < 45; n += 1) await enqueue('test.stock', { n });
+    const { db } = api.get(BusinessTransaction);
+    // 1 台の中では 1 つしか走らないので、«別の台» を 3 台ぶん作る
+    const others = Array.from(
+      { length: 3 },
+      () =>
+        Object.assign(Object.create(api.get(OutboxDispatcher)) as object, {
+          running: null,
+          isRequestedAgain: false,
+        }) as unknown as OutboxDispatcher,
+    );
+    await Promise.all(others.map((dispatcher) => dispatcher.drain()));
+    expect(sent.map((message) => message.payload.n).sort(byNumber)).toEqual(
+      Array.from({ length: 45 }, (_, n) => n),
+    );
+    expect(
+      await db.outbox.count({
+        where: { store_id: store.storeId, status: 'sent' },
+      }),
+    ).toBe(45);
+  });
+});
+
+const byNumber = (a: unknown, b: unknown) => Number(a) - Number(b);

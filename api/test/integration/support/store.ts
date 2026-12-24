@@ -209,7 +209,7 @@ export async function createTestStore(
       manager: people[0],
       /** PIN を通して、その人として呼べるようにする */
       signIn: async (
-        person: (typeof people)[number],
+        person: { id: string; pin: string },
         headers: Record<string, string> = {},
       ): Promise<Caller> => {
         const reply = await api.caller(deviceHeaders)<{ token: string }>(
@@ -272,4 +272,16 @@ export async function createTestStore(
       return reply.data.state;
     },
   };
+}
+
+/** 店舗マスターの店（`restaurants`）。ID を返す */
+export async function createTestRestaurant(
+  api: TestApi,
+  name: string,
+): Promise<string> {
+  const id = randomUUID();
+  await api.db.$executeRaw`
+    INSERT INTO restaurants (id, google_place_id, name, name_language_code, latitude, longitude, address)
+    VALUES (${id}::uuid, ${id}, ${name}, 'ja', 35.7, 139.8, '東京都')`;
+  return id;
 }

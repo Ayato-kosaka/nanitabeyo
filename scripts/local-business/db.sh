@@ -4,6 +4,7 @@
 #   scripts/local-business/db.sh template        雛形の DB を作り、名前を出す（migration が同じなら何もしない）
 #   scripts/local-business/db.sh clone <DB 名>   雛形を複製する（同名があれば作り直す）
 #   scripts/local-business/db.sh drop <DB 名>    消す
+#   scripts/local-business/db.sh origin <DB 名>  どの雛形から作ったか（無ければ空）
 #   scripts/local-business/db.sh url <DB 名>     API に渡す DATABASE_URL を出す
 #   scripts/local-business/db.sh clean           いまの migration のもの以外の雛形を消す
 #
@@ -92,6 +93,11 @@ case "${1:-}" in
     tpl="$(template)"
     sql -d postgres -c "DROP DATABASE IF EXISTS \"$2\" WITH (FORCE)"
     createdb -T "$tpl" "$2"
+    sql -d postgres -c "COMMENT ON DATABASE \"$2\" IS '$tpl'"
+    ;;
+  origin)
+    guard_name "${2:-}"
+    sql -d postgres -Atc "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = '$2'"
     ;;
   drop)
     guard_name "${2:-}"
@@ -115,7 +121,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

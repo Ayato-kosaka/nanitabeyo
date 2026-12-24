@@ -24,7 +24,9 @@ const FIXED: Readonly<Record<string, string>> = {
   SUPABASE_URL: '',
   SUPABASE_JWT_ISSUER: '',
   BUSINESS_TOKEN_SECRET: 'local-business-token-secret-not-a-real-key',
-  BUSINESS_CORS_ORIGIN: 'http://localhost:5280,http://127.0.0.1:5280',
+  BUSINESS_CORS_ORIGIN:
+    process.env.BUSINESS_CORS_ORIGIN ??
+    'http://localhost:5280,http://127.0.0.1:5280',
   BOOKING_OUTBOX_DISPATCH: 'inline',
   STATIC_MASTER_LOCAL_DIR: writeStaticMaster(),
   CORS_ORIGIN: 'http://localhost:8081',

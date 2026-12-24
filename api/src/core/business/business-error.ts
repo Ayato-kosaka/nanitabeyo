@@ -1,10 +1,12 @@
 import { HttpException } from '@nestjs/common';
+import { API_ERROR_STATUS, type ApiErrorCode } from '@shared/contracts/errors';
 
 /**
  * #2194 店向け・予約の口が返すエラー。
  *
  * 【設計】画面は `code` で文を選ぶ。`message` は開発者向けで、画面には出さない。
  * どちらにも客の氏名・連絡先・メモを入れない（ログに残る）。
+ * code を足すときは shared/contracts/errors.ts に 1 行足す。
  */
 export class BusinessException extends HttpException {
   constructor(
@@ -18,9 +20,22 @@ export class BusinessException extends HttpException {
 }
 
 type Details = Record<string, unknown>;
+
+/** 一覧（shared/contracts/errors.ts）にある code だけを、そこに書かれた番号で返す */
+export const apiError = (
+  code: ApiErrorCode,
+  message?: string,
+  details?: Details,
+) => new BusinessException(API_ERROR_STATUS[code], code, message, details);
+
+type CodeOf<S extends number> = {
+  [K in ApiErrorCode]: (typeof API_ERROR_STATUS)[K] extends S ? K : never;
+}[ApiErrorCode];
+/** 番号と code の組み合わせが一覧と違えば、型検査で落ちる */
 const at =
-  (status: number) => (code: string, message?: string, details?: Details) =>
-    new BusinessException(status, code, message ?? code, details);
+  <S extends number>(_status: S) =>
+  (code: CodeOf<S>, message?: string, details?: Details) =>
+    apiError(code, message, details);
 
 /** 400 入力の形の誤り */
 export const badRequest = at(400);

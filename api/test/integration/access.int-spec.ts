@@ -265,7 +265,7 @@ describe('店と権限', () => {
     const path = store.path('/gate/erase');
     expect(await get(store.manager.call, path)).toBe('403 PERMISSION_DENIED');
     expect(await get(store.owner.call, path)).toBe(
-      '403 SECOND_FACTOR_SETUP_REQUIRED',
+      '409 SECOND_FACTOR_SETUP_REQUIRED',
     );
     await passSecondFactor(
       api,
@@ -307,7 +307,7 @@ describe('店と権限', () => {
       data: { user_id: store.owner.userId, role: 'support' },
     });
     expect(await get(store.owner.call, ops)).toBe(
-      '403 SECOND_FACTOR_SETUP_REQUIRED',
+      '409 SECOND_FACTOR_SETUP_REQUIRED',
     );
     await passSecondFactor(api, store.owner);
     expect(await get(store.owner.call, ops)).toBe('200');
