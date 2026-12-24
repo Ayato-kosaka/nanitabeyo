@@ -17,7 +17,8 @@ export const meMessages = defineMessages({
 	codesTitle: "新しい復旧コード",
 	// 入っている端末
 	sessions: "ログイン中の端末",
-	sessionsHint: "心当たりのない端末があれば、ログアウトさせてパスワードも変更してください。",
+	sessionsHint:
+		"心当たりのない端末があれば、ログアウトさせてパスワードも変更してください。その端末に保存済みの台帳は、画面に残ることがあります。",
 	thisDevice: "使用中の端末",
 	lastSeen: "最終利用 {time}",
 	started: "{date} にログイン",
