@@ -16,7 +16,7 @@ UPDATE に当たった**ためである。列の意味を直すたびに «全�
 1. `execute_in_key_ranges` で流されていること（`cursor.execute` で直に流さない）
 2. その SQL に `%(lo)s` / `%(hi)s` の範囲条件があること
 
-⚠️ **`extract_links_sql.py` は psql へ渡すために範囲条件を落としている。**
+⚠️ **`sync_sql.py` は psql へ渡すために範囲条件を落としている。**
 落とすだけだと «付け忘れても緑» になるので、付いていることはここで確かめる。
 
 DB もネットワークも要らない。ソースを読むだけである。
@@ -77,11 +77,11 @@ def main() -> int:
     if len(value_update_calls) != 1:
         failures.append(f"値 UPDATE が一意に見つかりません（{len(value_update_calls)} 件）")
     for payload in value_update_calls:
-        if "{_set_clause()}" not in payload:
+        if "{_set_clause(has_locks)}" not in payload:
             failures.append(
                 "値 UPDATE の SET が列を直書きしています（SYNCED_COLUMNS から組み立てること）"
             )
-        if "{_changed_predicate()}" not in payload:
+        if "{_changed_predicate(has_locks)}" not in payload:
             failures.append(
                 "値 UPDATE に «中身が同じ行を書き直さない» 条件がありません"
                 "（_changed_predicate から組み立てること）"

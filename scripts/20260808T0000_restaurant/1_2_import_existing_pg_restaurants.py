@@ -15,6 +15,7 @@ from typing import Any
 
 import psycopg2
 
+from pg_sync_common import table_columns
 from pipeline_common import (
     BigQueryPipeline,
     configure_logging,
@@ -40,6 +41,14 @@ def parse_args() -> argparse.Namespace:
 
 
 def iter_restaurants(connection: Any, schema: str, run_id: str, snapshot_date: date):
+    # #1779 Google 由来の 3 列は dev では落とした（migration 20260924T0100）。無い DB では NULL を
+    # 運ぶ。3_4 と 8_1 は、この 3 列の NULL を «既存の値なし» として扱う
+    with connection.cursor() as cursor:
+        existing = table_columns(cursor, f"{schema}.restaurants")
+    image_url, address_components, plus_code = (
+        f"{column}::text" if column in existing else "NULL"
+        for column in ("image_url", "address_components", "plus_code")
+    )
     # named cursorにより、将来100万件を超えても全件をPython listへ載せない。
     with connection.cursor(name="restaurant_bq_snapshot") as cursor:
         cursor.itersize = 5_000
@@ -52,10 +61,10 @@ def iter_restaurants(connection: Any, schema: str, run_id: str, snapshot_date: d
               name_language_code,
               latitude,
               longitude,
-              image_url,
+              {image_url},
               image_path,
-              address_components::text,
-              plus_code::text,
+              {address_components},
+              {plus_code},
               created_at
             FROM {schema}.restaurants
             ORDER BY id

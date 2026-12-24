@@ -20,6 +20,7 @@ from pg_sync_common import (
     connect_postgres,
     fetch_sync_windows,
     new_sync_id,
+    table_columns,
     write_sync_log,
 )
 from pipeline_common import BigQueryPipeline, configure_logging, require_run_id, utc_now
@@ -357,7 +358,7 @@ def execute_in_key_ranges(
 # catalog 側も同じものを入れていた（Google の写真・住所はオープンデータには無い）。
 # 更新をやめても行の中身は 1 つも変わらない。
 #
-# ⚠️ **`_changed_predicate()` の対象も同時に狭まる**（この一覧から組み立てているため）。
+# ⚠️ **`_changed_predicate` の対象も同時に狭まる**（この一覧から組み立てているため）。
 # 狭まる方向なので «書かなくてよい行を書く» ことは増えない。
 SYNCED_COLUMNS: list[tuple[str, str]] = [
     ("name", "s.name"),
@@ -370,22 +371,88 @@ SYNCED_COLUMNS: list[tuple[str, str]] = [
 ]
 
 
-def _set_clause() -> str:
-    return ",\n              ".join(f"{column} = {expr}" for column, expr in SYNCED_COLUMNS)
+def _is_locked_sql(column: str) -> str:
+    """#2194 店か運営が決めた列か。`locked_columns` がある DB でだけ使える"""
+    return f"'{column}' = ANY(r.locked_columns)"
 
 
-def _changed_predicate() -> str:
+def _synced_value(column: str, expr: str, has_locks: bool) -> str:
+    """#2194 店か運営が決めた列は、いまの値を «書き戻す値» にする（SET も比較も同じ式を使う）"""
+    if not has_locks:
+        return expr
+    return f"CASE WHEN {_is_locked_sql(column)} THEN r.{column} ELSE {expr} END"
+
+
+def _fill_value(column: str, has_locks: bool) -> str:
+    """空欄を埋める値。#2194 «空欄のままにする» と決められた列は、埋める値が無い扱いにする"""
+    value = f"NULLIF(s.{column}, '')"
+    if not has_locks:
+        return value
+    return f"CASE WHEN {_is_locked_sql(column)} THEN NULL ELSE {value} END"
+
+
+def _set_clause(has_locks: bool) -> str:
+    return ",\n              ".join(
+        f"{column} = {_synced_value(column, expr, has_locks)}"
+        for column, expr in SYNCED_COLUMNS
+    )
+
+
+def _changed_predicate(has_locks: bool) -> str:
     """値が実際に違う行だけに絞る述語。
 
     ⚠️ **`IS DISTINCT FROM` を行コンストラクタで使う。** `<>` だと NULL が絡んだ
        ときに UNKNOWN になり、「片方が NULL の変化」を取りこぼす。
     """
     left = ", ".join(f"r.{column}" for column, _ in SYNCED_COLUMNS)
-    right = ", ".join(expr for _, expr in SYNCED_COLUMNS)
+    right = ", ".join(
+        _synced_value(column, expr, has_locks) for column, expr in SYNCED_COLUMNS
+    )
     return f"({left})\n                  IS DISTINCT FROM ({right})"
+
+
+def _bare_url_sql(value: str) -> str:
+    """#2194 `http` と `https`、`www.` の有無、末尾の `/` の違いだけなら同じ URL とみなす"""
+    return f"regexp_replace(lower({value}), '^https?://(www[.])?|/+$', '', 'g')"
+
 
 def apply_sync(connection: Any) -> None:
     with connection.cursor() as cursor:
+        # #2194 【設計】**店か運営が決めた値は、取り込みより強い。**
+        #
+        # - `restaurants.locked_columns` にある列は書かない
+        # - `restaurant_links.hidden_at` が入った行は消さない（消すと、次に同じ値が
+        #   来たとき «初めて見たリンク» として出てしまう）。同じ URL も足さない
+        #
+        # 印の列がまだ無い DB には守る対象も無い。条件を足さず、これまでと同じ文を流す。
+        #
+        # ⚠️ 鍵を外す側は `source_row_hash` も NULL に戻すこと。ハッシュは鍵の掛かった列を
+        #    書かなかった行にも刻むので、そのままだと catalog が次に変わるまで
+        #    取り込みの値へ戻らない。
+        restaurant_columns = table_columns(cursor, "restaurants")
+        has_locks = "locked_columns" in restaurant_columns
+        has_hidden_links = "hidden_at" in table_columns(cursor, "restaurant_links")
+        unless_place_id_locked = (
+            f"\n              AND NOT ({_is_locked_sql('google_place_id')})" if has_locks else ""
+        )
+        unless_hidden = "\n              AND l.hidden_at IS NULL" if has_hidden_links else ""
+        unless_same_url_hidden = (
+            f"""
+            WHERE NOT EXISTS (
+              SELECT 1 FROM restaurant_links h
+              WHERE h.restaurant_id = r.id
+                AND h.hidden_at IS NOT NULL
+                AND {_bare_url_sql("h.value")} = {_bare_url_sql("v.value")}
+            )"""
+            if has_hidden_links
+            else ""
+        )
+        # #1779 `address_components` は dev では落とした（migration 20260924T0100）。まだ残る DB では
+        # NOT NULL で、既定値を足す 20260924T0000 が当たる前だと書かない INSERT が落ちる
+        has_components = "address_components" in restaurant_columns
+        components_column = " address_components," if has_components else ""
+        components_value = " s.address_components_json::jsonb," if has_components else ""
+
         # #1881 staging を全件なめる 4 文は、この範囲ごとに流す（→ staging_key_ranges）
         key_ranges = staging_key_ranges(cursor)
         LOGGER.info(
@@ -397,13 +464,13 @@ def apply_sync(connection: Any) -> None:
         execute_in_key_ranges(
             cursor,
             "place id 付け替え",
-            """
+            f"""
             UPDATE restaurants r
             SET google_place_id = s.google_place_id
             FROM restaurant_sync_staging s
             WHERE r.source_seed_id = s.seed_id
               AND r.google_place_id <> s.google_place_id
-              AND s.match_method = 'manual_override'
+              AND s.match_method = 'manual_override'{unless_place_id_locked}
               AND s.google_place_id > %(lo)s
               AND s.google_place_id <= %(hi)s
             """,
@@ -440,18 +507,12 @@ def apply_sync(connection: Any) -> None:
         execute_in_key_ranges(
             cursor,
             "不足行 INSERT",
-            """
+            f"""
             -- #1779 落とす列のうち image_url（DEFAULT ''）と plus_code（NULL 可）は
             -- **もう列挙しない**。DB 側の既定値で通るので、消したあともこの文は動く。
-            --
-            -- ⚠️ `address_components` だけはまだ列挙している。
-            --    `JSONB NOT NULL` で **既定値が無い**ため、外すと INSERT が落ちる。
-            --    `image_url` に DEFAULT '' を足した migration（20260909 の A）と同じ形の
-            --    expand が 1 本必要で、それはオーナー承認が要る。承認が下りたら
-            --    この 2 行を消す。
             INSERT INTO restaurants (
               id, google_place_id, name, name_language_code, latitude, longitude,
-              image_path, address_components,
+              image_path,{components_column}
               address, country_code,
               source_seed_id, source_names, source_row_hash, synced_at,
               created_by_source
@@ -459,7 +520,7 @@ def apply_sync(connection: Any) -> None:
             SELECT
               gen_random_uuid(),
               s.google_place_id, s.name, s.name_language_code, s.latitude, s.longitude,
-              s.image_path, s.address_components_json::jsonb,
+              s.image_path,{components_value}
               s.address, s.country_code,
               s.seed_id,
               ARRAY(SELECT jsonb_array_elements_text(s.source_names_json::jsonb)),
@@ -499,7 +560,7 @@ def apply_sync(connection: Any) -> None:
             f"""
             UPDATE restaurants r
             SET
-              {_set_clause()}
+              {_set_clause(has_locks)}
             FROM restaurant_sync_staging s
             WHERE r.google_place_id = s.google_place_id
               AND r.created_by_source = 'pipeline'
@@ -510,7 +571,7 @@ def apply_sync(connection: Any) -> None:
               -- 全部書き直していた（dev で 621,966 行全部が該当し、5 万行あたり
               -- 約 25 分。全体で 6 時間を超えてジョブの上限に当たる）。
               -- ハッシュは «見に行くべきか» の粗い篩で、«書くべきか» ではない。
-              AND {_changed_predicate()}
+              AND {_changed_predicate(has_locks)}
               AND s.google_place_id > %(lo)s
               AND s.google_place_id <= %(hi)s
             """,
@@ -558,12 +619,12 @@ def apply_sync(connection: Any) -> None:
         execute_in_key_ranges(
             cursor,
             "アプリ製の行の空欄 UPDATE",
-            """
+            f"""
             UPDATE restaurants r
             SET
-              address = COALESCE(NULLIF(r.address, ''), NULLIF(s.address, ''), r.address),
+              address = COALESCE(NULLIF(r.address, ''), {_fill_value("address", has_locks)}, r.address),
               country_code = COALESCE(
-                NULLIF(r.country_code, ''), NULLIF(s.country_code, ''), r.country_code
+                NULLIF(r.country_code, ''), {_fill_value("country_code", has_locks)}, r.country_code
               )
             FROM restaurant_sync_staging s
             WHERE r.google_place_id = s.google_place_id
@@ -572,10 +633,10 @@ def apply_sync(connection: Any) -> None:
               -- ⚠️ これが無いと全アプリ行を毎回書き直す（#1881 で 62 万行を書き直して
               --    6 時間コースに当てたのと同じ形）。
               AND (
-                (NULLIF(r.address, '') IS NULL AND NULLIF(s.address, '') IS NOT NULL)
+                (NULLIF(r.address, '') IS NULL AND {_fill_value("address", has_locks)} IS NOT NULL)
                 OR (
                   NULLIF(r.country_code, '') IS NULL
-                  AND NULLIF(s.country_code, '') IS NOT NULL
+                  AND {_fill_value("country_code", has_locks)} IS NOT NULL
                 )
               )
               AND s.google_place_id > %(lo)s
@@ -603,7 +664,7 @@ def apply_sync(connection: Any) -> None:
         execute_in_key_ranges(
             cursor,
             "links DELETE",
-            """
+            f"""
             DELETE FROM restaurant_links l
             USING restaurants r, restaurant_sync_staging s
             WHERE l.restaurant_id = r.id
@@ -624,7 +685,7 @@ def apply_sync(connection: Any) -> None:
               -- ⚠️ アプリ製の行は `source_row_hash` が NULL なので
               -- `IS DISTINCT FROM` は真になり、**ちゃんと対象に残る**。
               AND r.source_row_hash IS DISTINCT FROM s.row_hash
-              AND l.source = 'open_data'
+              AND l.source = 'open_data'{unless_hidden}
               AND NOT EXISTS (
                 SELECT 1
                 FROM (
@@ -651,7 +712,7 @@ def apply_sync(connection: Any) -> None:
         execute_in_key_ranges(
             cursor,
             "links INSERT",
-            """
+            f"""
             INSERT INTO restaurant_links (restaurant_id, kind, value, source, fetched_at)
             SELECT r.id, v.kind, v.value, 'open_data', CURRENT_TIMESTAMP
             FROM restaurant_sync_staging s
@@ -693,7 +754,7 @@ def apply_sync(connection: Any) -> None:
                 u.value
               FROM jsonb_array_elements_text(s.social_urls_json::jsonb) AS u(value)
               WHERE NULLIF(btrim(u.value), '') IS NOT NULL
-            ) AS v
+            ) AS v{unless_same_url_hidden}
             ON CONFLICT (restaurant_id, kind, value) DO NOTHING
             """,
             key_ranges,

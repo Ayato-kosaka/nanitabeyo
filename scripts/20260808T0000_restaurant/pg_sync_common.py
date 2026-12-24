@@ -103,6 +103,22 @@ def connect_postgres(schema: str, *, allow_public: bool) -> PgConnection:
     return connection
 
 
+def table_columns(cursor: Any, table: str) -> frozenset[str]:
+    """いまの `search_path` で見える `table` の列名。表が無ければ空。
+
+    `information_schema` は接続したロールに権限のある列しか返さず、«列が無い» と
+    «読めない» を見分けられないので使わない。
+    """
+    cursor.execute(
+        """
+        SELECT attname FROM pg_attribute
+        WHERE attrelid = to_regclass(%s) AND attnum > 0 AND NOT attisdropped
+        """,
+        (table,),
+    )
+    return frozenset(row[0] for row in cursor.fetchall())
+
+
 def assert_quality_gate_passed(
     pipeline: BigQueryPipeline,
     run_id: str,

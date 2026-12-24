@@ -506,18 +506,26 @@ BigQueryに無いPostgreSQL行は削除しません。`--skip-backup` は復旧�
 #### 上書きガードの検証（#843）
 
 9_1 の「表示値を上書きする UPDATE」は、**アプリが作った行を絶対に触らない**ことが要件です
-（2026-08-24 に 7 行が壊れた事故があり、その再発防止）。この性質は SQL を読んでも
+（2026-08-24 に 7 行が壊れた事故があり、その再発防止）。店か運営が決めた値
+（`restaurants.locked_columns` にある列と、`restaurant_links.hidden_at` の入ったリンク）も
+同じです。この 2 列がまだ無い DB では、条件を足さずに従来どおり動きます。この性質は SQL を読んでも
 「たまたま条件に当たっていないだけ」と区別できないので、実物の PostgreSQL で確かめます。
 
 ```bash
 bash tests/test_9_1_overwrite_guard.sh   # 上書きガード本体（8項目）
 bash tests/test_9_9_backfill.sh          # backfill の行選択（5項目）
+
+# 店か運営が決めた値。migration から作った DB に、スクリプトの実物を当てる（psycopg2 が要る）
+../local-business/db.sh clone my_sync
+DATABASE_URL="dbname=my_sync host=/tmp port=55440 user=postgres" \
+  python3 tests/check_owner_values_against_database.py
+../local-business/db.sh drop my_sync
 ```
 
-その場にクラスタを立てて壊し、終わったら消すので、外部の DB は要りません
+上の 2 つはその場にクラスタを立てて壊し、終わったら消すので、外部の DB は要りません
 （`initdb` / `pg_ctl` / `psql` が要ります。既定は PostgreSQL 16）。
 
-どちらのテストも **「直っていない状態で落ちること」を先に確かめる**構成にしています。
+この 2 つは **「直っていない状態で落ちること」を先に確かめる**構成にしています。
 `test_9_1_overwrite_guard.sh` は旧ガードで事故を再現してから新ガードを試し、
 `test_9_9_backfill.sh` は `source_seed_id` だけで絞ると余計な行を掴むことを示します。
 新しい条件を足すときは、**その条件が無いと落ちるケース**も一緒に足してください。

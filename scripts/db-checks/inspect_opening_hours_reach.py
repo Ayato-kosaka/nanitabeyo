@@ -175,6 +175,7 @@ WEBSITE_EXISTS = """
         AND l.kind = 'website'
         AND NULLIF(btrim(l.value), '') IS NOT NULL
         AND l.value ~* '^https?://'
+        AND to_jsonb(l) ->> 'hidden_at' IS NULL
     )
 """
 
