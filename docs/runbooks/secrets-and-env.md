@@ -169,7 +169,7 @@ CI 自身の資格情報である。**ここへ API の鍵を足しても、API 
 | `PLACES_TEXT_SEARCH_API_KEY` | db-script-run.yml |
 | `POSTGRES_DATABASE_URL` | api-deploy.yml, db-instance-snapshot.yml, db-migrate.yml, db-script-run.yml, dev-environment.yml, pg-table-export.yml, pg-table-import.yml, restaurant-reports-file.yml, verify-share-link-seo.yml |
 | `PRISMA_DATABASE_URL` | api-deploy.yml |
-| `TEST_USER_EMAIL` | claude-worker.yml, e2e-mobile-test.yml, e2e-web-test.yml |
-| `TEST_USER_PASSWORD` | claude-worker.yml, e2e-mobile-test.yml, e2e-web-test.yml |
+| `TEST_USER_EMAIL` | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml |
+| `TEST_USER_PASSWORD` | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml |
 
 <!-- END generated: assert-env-store-map -->
