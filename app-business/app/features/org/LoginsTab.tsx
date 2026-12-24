@@ -36,7 +36,8 @@ export function LoginsTab() {
 		?.permissions.includes("member:write");
 	return (
 		<>
-			<Section description={t("loginsBody")}>
+			<Section>
+				<p className="text-note text-ink-3">{t("loginsBody")}</p>
 				<div className="flex flex-wrap gap-2">
 					{can("member:invite") && (
 						<Button variant="primary" onClick={() => setIsInviting(true)}>
