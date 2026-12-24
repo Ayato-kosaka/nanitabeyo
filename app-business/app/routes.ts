@@ -5,9 +5,10 @@ import { index, layout, prefix, route, type RouteConfig } from "@react-router/de
  * 権限・メニューの並びは app/nav/screens.ts。
  */
 export default [
-	// 紹介（事前に HTML にする。JS は載せない）
+	// 紹介（事前に HTML にする。JS は、見本の台帳の demo だけに載せる）
 	index("routes/lp/home.tsx"),
 	route("features", "routes/lp/features.tsx"),
+	route("demo", "routes/lp/demo.tsx"),
 	route("pricing", "routes/lp/pricing.tsx"),
 	route("flow", "routes/lp/flow.tsx"),
 	route("terms", "routes/lp/terms.tsx"),
@@ -53,6 +54,7 @@ export default [
 			route("availability", "routes/console/ledger/availability.tsx"),
 			route("waitlist", "routes/console/ledger/waitlist.tsx"),
 			route("notes", "routes/console/ledger/notes.tsx"),
+			route("print", "routes/console/ledger/print.tsx"),
 			route("inbox", "routes/console/inbox.tsx"),
 			route("calls", "routes/console/calls.tsx"),
 			route("calls/try", "routes/console/calls-try.tsx"),
@@ -94,6 +96,7 @@ export default [
 				route("staff", "routes/console/settings/staff.tsx"),
 				route("payments", "routes/console/settings/payments.tsx"),
 				route("integrations", "routes/console/settings/integrations.tsx"),
+				route("pos", "routes/console/settings/pos.tsx"),
 				route("voice", "routes/console/settings/voice.tsx"),
 				route("import", "routes/console/settings/import.tsx"),
 			]),
@@ -120,6 +123,8 @@ export default [
 	route("ops", "routes/ops/layout.tsx", [
 		index("routes/ops/verifications.tsx"),
 		route("reviews", "routes/ops/reviews.tsx"),
+		route("leads", "routes/ops/leads.tsx"),
+		route("billing", "routes/ops/billing.tsx"),
 		route("support", "routes/ops/support.tsx"),
 		route("announcements", "routes/ops/announcements.tsx"),
 	]),

@@ -23,7 +23,7 @@ import {
   type reservation_events,
 } from '../../../../shared/prisma/client';
 import type { Tx } from '../business/business-transaction';
-import { isEveryDeviceSilent, isWatchedTime } from './store-offline';
+import { type DeviceWatch, isGuarded, isWatchedTime } from './store-offline';
 import {
   type Cell,
   COLUMNS,
@@ -40,6 +40,8 @@ const table = (name: string) => Prisma.raw(`booking.${name}`);
 const list = (cells: Json[]) => Prisma.join(cells, ', ');
 
 export type StoreHead = { timeZone: string; settings: LedgerSettings };
+const isHoliday = ({ timeZone }: StoreHead, serviceDate: string) =>
+  timeZone === 'Asia/Tokyo' && japaneseHolidayName(serviceDate) !== null;
 /** 台帳の判定が出す変更と、台帳の外で直した物（卓・コース・申し送り） */
 export type LoggedChange = Omit<ChangeLogEntry, 'entity'> & {
   entity: ChangeLogEntry['entity'] | 'table' | 'course' | 'note';
@@ -220,26 +222,69 @@ export class LedgerRepository {
         serviceDate,
         seq,
         ...head,
-        isHoliday:
-          head.timeZone === 'Asia/Tokyo' &&
-          japaneseHolidayName(serviceDate) !== null,
+        isHoliday: isHoliday(head, serviceDate),
       });
     });
   }
 
-  /** 店の端末がすべて切れているか。ネットの受付を控えるかどうかに使う */
+  /** その日の営業時間だけ。予約を読まずに «開いている時間か» を見る */
+  async readHours(
+    tx: Tx,
+    storeId: string,
+    serviceDate: string,
+  ): Promise<Parameters<typeof isWatchedTime>[0]> {
+    const head = await this.readHead(tx, storeId);
+    const store = Prisma.sql`${storeId}::uuid`;
+    const [rows] = await tx.$queryRaw<
+      Pick<LedgerState, 'periods' | 'overrides'>[]
+    >`
+      SELECT
+        ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.periods, 'p')} FROM booking.service_periods p WHERE p.store_id = ${store} AND p.is_active`)} AS periods,
+        ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.overrides, 'o')} FROM booking.calendar_overrides o
+          WHERE o.store_id = ${store} AND o.service_date = ${serviceDate}::text::date`)} AS overrides`;
+    return {
+      ...head,
+      ...rows,
+      serviceDate,
+      isHoliday: isHoliday(head, serviceDate),
+    };
+  }
+
+  /** 店の端末の通信の様子。判定は store-offline.ts */
+  async readDeviceWatch(
+    tx: Tx,
+    storeId: string,
+    nowMs: number,
+  ): Promise<DeviceWatch> {
+    const [row] = await tx.$queryRaw<
+      {
+        last_seen_at: Date | null;
+        has_pending: boolean;
+        notice: { id: string; backMs: number | null } | null;
+      }[]
+    >`
+      SELECT max(v.last_seen_at) AS last_seen_at,
+        COALESCE(bool_or(v.pending_count > 0 AND v.last_seen_at > ${new Date(nowMs)}::timestamptz - interval '5 minutes'), false) AS has_pending,
+        (SELECT json_build_object('id', i.id, 'backMs', i.payload -> 'backMs') FROM booking.inbox_items i
+          WHERE i.store_id = ${storeId}::uuid AND i.status = 'open' AND i.kind = 'web_guard'
+          ORDER BY i.created_at DESC LIMIT 1) AS notice
+      FROM business.devices v WHERE v.store_id = ${storeId}::uuid AND v.revoked_at IS NULL`;
+    return {
+      lastSeenMs: row.last_seen_at?.getTime() ?? null,
+      hasPending: row.has_pending,
+      notice: row.notice,
+    };
+  }
+
+  /** 店の端末がすべて切れていて、ネットの受付を控えるか */
   async isStoreOffline(
     tx: Tx,
     state: LedgerState,
     nowMs: number,
   ): Promise<boolean> {
     if (!isWatchedTime(state, nowMs)) return false;
-    const seen = await tx.devices.aggregate({
-      where: { store_id: state.storeId, revoked_at: null },
-      _max: { last_seen_at: true },
-    });
-    return isEveryDeviceSilent(
-      seen._max.last_seen_at?.getTime() ?? null,
+    return isGuarded(
+      await this.readDeviceWatch(tx, state.storeId, nowMs),
       nowMs,
     );
   }

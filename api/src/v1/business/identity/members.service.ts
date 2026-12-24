@@ -9,10 +9,12 @@ import { hasActiveOwner } from '@shared/domain/permissions';
 import type { z } from 'zod';
 import {
   AuditService,
+  BusinessException,
   BusinessTransaction,
   conflict,
   forbidden,
   notFound,
+  readDbError,
   type Tx,
 } from '../../../core/business';
 import { Prisma } from '../../../../../shared/prisma/client';
@@ -83,12 +85,20 @@ export class MembersService {
     });
     const userIds = members.map((member) => member.user_id);
     const activity = await db.$queryRaw<
-      { user_id: string; last_seen_at: Date | null; has_factor: boolean }[]
+      {
+        user_id: string;
+        last_seen_at: Date | null;
+        has_factor: boolean;
+        key_count: number;
+      }[]
     >`
       SELECT p.user_id,
         (SELECT max(ms.last_seen_at) FROM business.member_sessions ms WHERE ms.user_id = p.user_id) AS last_seen_at,
         EXISTS (SELECT 1 FROM business.second_factors sf
-          WHERE sf.user_id = p.user_id AND sf.verified_at IS NOT NULL) AS has_factor
+          WHERE sf.user_id = p.user_id AND sf.verified_at IS NOT NULL) AS has_factor,
+        (SELECT count(*)::int FROM business.api_keys k JOIN business.stores s ON s.id = k.store_id
+          WHERE k.created_by = p.user_id AND s.organization_id = ${actor.organizationId}::uuid
+            AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())) AS key_count
       FROM unnest(${userIds}::uuid[]) AS p(user_id)`;
     const activityOf = new Map(activity.map((row) => [row.user_id, row]));
     return members.map((member) => {
@@ -104,6 +114,7 @@ export class MembersService {
         roles,
         isMe,
         hasSecondFactor: seen?.has_factor ?? false,
+        connectionKeyCount: seen?.key_count ?? 0,
         canEdit: !isMe && access.covers(roles),
       };
     });
@@ -223,6 +234,79 @@ export class MembersService {
     });
   }
 
+  /** オーナーの移譲から。会社全体の役割 1 つに置き換える */
+  async replaceRoles(
+    tx: Tx,
+    memberId: string,
+    role: 'owner' | 'admin',
+  ): Promise<void> {
+    await tx.member_roles.deleteMany({ where: { member_id: memberId } });
+    await tx.member_roles.create({
+      data: { member_id: memberId, role },
+      select: { id: true },
+    });
+    await tx.members.update({
+      where: { id: memberId },
+      data: touched(),
+      select: { id: true },
+    });
+  }
+
+  /** 移譲したあと、会社から外れることを選んだ人 */
+  async endAfterTransfer(
+    tx: Tx,
+    organizationId: string,
+    memberId: string,
+  ): Promise<void> {
+    const target = await this.findTarget(tx, organizationId, { id: memberId });
+    if (!target) return;
+    const actor = { organizationId, userId: target.userId };
+    await this.end(tx, actor, target, 'member.removed', {
+      reason: 'owner_transfer',
+    });
+  }
+
+  /**
+   * 一般向けアプリの退会の前に、店舗向けの所属を片付ける。会社の唯一のオーナーなら断る。
+   *
+   * 【設計】ログインは一般向けと共通なので、そのまま消すと、だれも入れない会社が残る。
+   * 店舗向けの表がまだ無い環境では、所属が無いのと同じに扱う（退会を止めない）。
+   */
+  async withdraw(userId: string): Promise<void> {
+    let organizationIds: string[];
+    try {
+      const rows = await this.transaction.db.members.findMany({
+        where: { user_id: userId, status: { not: 'removed' } },
+        select: { organization_id: true },
+        orderBy: { created_at: 'asc' },
+      });
+      organizationIds = rows.map((row) => row.organization_id);
+    } catch (error) {
+      if (isMissingTable(error)) return;
+      throw error;
+    }
+    if (organizationIds.length === 0) return;
+    // 1 つでも断るなら、どの会社からも外さない
+    await this.transaction.run(async (tx) => {
+      for (const organizationId of organizationIds.sort()) {
+        await lockPeople(tx, organizationId);
+        const target = await this.findTarget(tx, organizationId, {
+          user_id: userId,
+          status: { not: 'removed' },
+        });
+        if (!target) continue;
+        const actor = { organizationId, userId };
+        try {
+          await this.end(tx, actor, target, 'organization.left', {}, target);
+        } catch (error) {
+          if (error instanceof BusinessException && error.code === 'LAST_OWNER')
+            throw conflict('BUSINESS_OWNER_TRANSFER_REQUIRED');
+          throw error;
+        }
+      }
+    });
+  }
+
   /**
    * 認証アプリも復旧コードもなくした人の二段階を外す。次に入ったとき、設定し直す。
    *
@@ -305,6 +389,11 @@ export class MembersService {
     memberId: string,
     rolesAfter: readonly RoleAssignment[],
   ): Promise<void> {
+    // 解約した会社には、オーナーが残らなくてよい（退会を止めない）
+    const isClosed = await tx.organizations.count({
+      where: { id: organizationId, status: 'closed' },
+    });
+    if (isClosed > 0) return;
     const owners = await tx.members.findMany({
       where: {
         organization_id: organizationId,
@@ -424,6 +513,16 @@ const isSameRoles = (
 ) =>
   before.length === after.length &&
   after.every((row) => before.some((old) => keyOf(old) === keyOf(row)));
+
+/** 店舗向けの表をまだ作っていない環境 */
+const isMissingTable = (error: unknown) => {
+  const state = readDbError(error)?.sqlState;
+  return (
+    state === '42P01' ||
+    state === '3F000' ||
+    (error as { code?: unknown } | null)?.code === 'P2021'
+  );
+};
 
 async function revokeLogins(
   tx: Tx,

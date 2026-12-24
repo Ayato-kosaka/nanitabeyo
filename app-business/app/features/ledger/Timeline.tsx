@@ -6,6 +6,7 @@ import {
 	useCallback,
 	useDeferredValue,
 	useEffect,
+	useId,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -24,6 +25,7 @@ import {
 	buildAxis,
 	buildLanes,
 	CARD_HEIGHT,
+	coversByHour,
 	HEAD_HEIGHT,
 	LABEL_WIDTH,
 	laneAt,
@@ -42,6 +44,7 @@ import { ReservationCard } from "./ReservationCard";
 import { visualStatusOf } from "./statusStyle";
 import { canPlace, tableNames, tableSetFor } from "./tableSet";
 import { useCardDrag, type DropTarget } from "./useCardDrag";
+import { useCardKeys } from "./useCardKeys";
 import { useMoveMotion, type CardPosition } from "./useMoveMotion";
 
 /** 見えている所の上下に余分に描く段の数。速く送っても白い帯が出ないように */
@@ -97,6 +100,13 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 	const droppedRef = useRef<string | null>(null);
 	useMoveMotion(scrollRef, positions, `${state.serviceDate}:${slotWidth}:${axis.startMinute}`, droppedRef);
 	useStartPosition(scrollRef, axis, nowMs);
+	const onKeyDown = useCardKeys(scrollRef, positions, selectedId, {
+		labelWidth: LABEL_WIDTH,
+		headHeight: HEAD_HEIGHT,
+		bandHeight,
+		cardHeight: CARD_HEIGHT,
+	});
+	const helpId = useId();
 
 	const commandFor = useCallback(
 		(reservation: Reservation, target: DropTarget): LedgerCommand | null => {
@@ -199,10 +209,12 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 		const minute = minuteOfX(axis, x - axis.slotWidth / 2, state.settings.slotMinutes);
 		onCreate({ tableId: lane.table.id, minute: Math.max(axis.startMinute, minute) });
 	};
+	// 時計をそのまま渡すと、15 秒ごとに見えている段をすべて描き直す。状態が変わるのは分の単位
+	const minuteMs = Math.floor((nowMs ?? 0) / 60_000) * 60_000;
 	const cardProps = useCallback(
 		(item: CardItem): ComponentProps<typeof ReservationCard> => ({
 			reservation: item.reservation,
-			...visualStatusOf(item.reservation, nowMs ?? 0, state.settings),
+			...visualStatusOf(item.reservation, minuteMs, state.settings),
 			timeLabel: timeOf(item.reservation.startMs),
 			tableLabel: tableNames(
 				state,
@@ -217,8 +229,9 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 			unsent: unsent.get(item.reservation.id),
 			onOpen,
 		}),
-		[axis, liftedId, movedFrom, nowMs, onOpen, selectedId, state, timeOf, unsent],
+		[axis, liftedId, movedFrom, minuteMs, onOpen, selectedId, state, timeOf, unsent],
 	);
+	const covers = useMemo(() => coversByHour(state, axis), [state, axis]);
 	const hours = Array.from(
 		{ length: (axis.endMinute - axis.startMinute) / 60 },
 		(_, index) => axis.startMinute + index * 60,
@@ -228,11 +241,16 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 		<section
 			ref={scrollRef}
 			aria-label={t("board")}
+			aria-describedby={helpId}
 			// 予約が 1 件も無い日も、矢印キーで送れるように
 			tabIndex={0}
+			onKeyDown={onKeyDown}
 			data-testid="timeline"
 			className="relative h-full overflow-auto overscroll-contain bg-canvas"
 			{...handlers}>
+			<p id={helpId} hidden>
+				{t("boardHelp")}
+			</p>
 			<div
 				className="relative bg-surface"
 				style={{ width: LABEL_WIDTH + width, height: HEAD_HEIGHT + bandHeight + lanesHeight }}>
@@ -247,7 +265,12 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 								left: LABEL_WIDTH + xOfMinute(axis, minute),
 								width: xOfMinute(axis, Math.min(minute + 60, axis.endMinute)) - xOfMinute(axis, minute),
 							}}>
-							<span className="sticky left-24 inline-block pl-1">{formatMinute(minute)}</span>
+							<span className="sticky left-24 inline-block pl-1 whitespace-nowrap">
+								{formatMinute(minute)}
+								{covers.has(minute) && (
+									<span className="ml-1.5 font-normal">{t("party", { n: covers.get(minute)! })}</span>
+								)}
+							</span>
 						</div>
 					))}
 					<NowMark axis={axis} nowMs={nowMs} />

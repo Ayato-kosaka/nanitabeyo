@@ -227,6 +227,12 @@ function playbackUpdate(playback: EmbedPlaybackVerdict):
   };
 }
 
+/** URL から読んだ投稿と、再生できるかの判定 */
+export type ReadPost = {
+  response: ResolveDishMediaImportResponse;
+  playback: EmbedPlaybackVerdict;
+};
+
 @Injectable()
 export class DishMediaImportsService {
   constructor(
@@ -396,10 +402,20 @@ export class DishMediaImportsService {
     dto: CreateDishMediaImportDto,
     userId: string,
   ): Promise<CreateDishMediaImportResponse> {
-    const { response: resolved, playback } = await this.resolveInternal({
-      url: dto.url,
-    });
+    return this.createFrom(await this.read(dto.url), dto, userId);
+  }
 
+  /** #2197 `createFrom` に渡す投稿を読む。店舗向けは、保存の前に投稿したアカウントを確かめる */
+  read(url: string): Promise<ReadPost> {
+    return this.resolveInternal({ url });
+  }
+
+  /** `userId` が null のとき（店舗が自分の店のページに載せるとき）は «食べたい» に入れない */
+  async createFrom(
+    { response: resolved, playback }: ReadPost,
+    dto: CreateDishMediaImportDto,
+    userId: string | null,
+  ): Promise<CreateDishMediaImportResponse> {
     if (resolved.status === 'unsupported') {
       throw new BadRequestException(`IMPORT_UNSUPPORTED:${resolved.reason}`);
     }
@@ -452,7 +468,7 @@ export class DishMediaImportsService {
   /** `create()` の本体。P2002 リトライのために切り出してある */
   private async runCreateTransaction(
     dto: CreateDishMediaImportDto,
-    userId: string,
+    userId: string | null,
     resolved: ResolveDishMediaImportResponse,
     playback: EmbedPlaybackVerdict,
     appVersion: string,
@@ -628,17 +644,15 @@ export class DishMediaImportsService {
         // «今回このユーザーのために新しく保存したか» になる（1 = 新規 / 0 = 既存）。
         // findUnique + create の 2 クエリが 1 クエリに減る副産物もある。
         const savedNow = await tx.reactions.createMany({
-          data: [
-            {
-              user_id: userId,
-              target_type: 'dish_media',
-              target_id: dishMediaId,
-              action_type: 'save',
-              created_at: new Date(),
-              created_version: appVersion,
-              lock_no: 0,
-            },
-          ],
+          data: (userId === null ? [] : [userId]).map((user_id) => ({
+            user_id,
+            target_type: 'dish_media',
+            target_id: dishMediaId,
+            action_type: 'save',
+            created_at: new Date(),
+            created_version: appVersion,
+            lock_no: 0,
+          })),
           skipDuplicates: true,
         });
 
@@ -795,10 +809,9 @@ export class DishMediaImportsService {
    * 判定材料は**キャプション取得のために既に引いた応答**（Instagram の埋め込み SSR /
    * YouTube の oEmbed のステータス）だけで、ここから外部へ増える通信は無い。
    */
-  private async resolveInternal(dto: ResolveDishMediaImportDto): Promise<{
-    response: ResolveDishMediaImportResponse;
-    playback: EmbedPlaybackVerdict;
-  }> {
+  private async resolveInternal(
+    dto: ResolveDishMediaImportDto,
+  ): Promise<ReadPost> {
     const limit = dto.limit ?? DEFAULT_CANDIDATE_LIMIT;
     // メタデータを取る前に失敗した経路は «判定できなかった»。弾かない側の既定値で返す
     let playback: EmbedPlaybackVerdict = PLAYBACK_UNKNOWN;
@@ -1343,7 +1356,9 @@ export class DishMediaImportsService {
     // ⚠️ texts の text は正規化前の生キャプション（buildExtractedTexts が metadata.title /
     //    description をそのまま入れる）なので、ここで改行連結してよい。normalize 済みを渡すと
     //    改行が潰れて 📍 行の切り出しが効かなくなる。
-    const nameHints = extractPinNames(texts.map((text) => text.text).join('\n'));
+    const nameHints = extractPinNames(
+      texts.map((text) => text.text).join('\n'),
+    );
     const pinNameQueries = nameHints
       .map((hint) => this.buildNameSearchQuery(hint))
       .filter((q): q is string => q !== null)

@@ -4,10 +4,10 @@ export default function AdsScreen() {
 	return (
 		<ScreenOutline
 			title="投稿の募集"
-			lead="店を紹介してくれる人を募り、来店につながった分だけ払います。"
+			lead="店舗を紹介する投稿者を募集し、来店につながった成果に応じて報酬を支払います。"
 			parts={[
-				{ label: "いまの募集", body: "使った予算と、つながった予約" },
-				{ label: "お知らせの表示", body: "«PR» の表示は必ず付きます" },
+				{ label: "募集中", body: "使用した予算と、投稿経由の予約" },
+				{ label: "広告表記", body: "投稿には「PR」の表記が必ず付きます" },
 			]}
 		/>
 	);

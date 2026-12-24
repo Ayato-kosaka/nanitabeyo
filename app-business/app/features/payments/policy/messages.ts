@@ -2,13 +2,13 @@ import { defineMessages } from "../../../lib/i18n";
 
 export const policyMessages = defineMessages(
 	{
-		lead: "カードの登録を求める条件と、キャンセル料を設定します。変更は、公開したあとに受ける予約から適用されます。",
+		lead: "カードの登録を求める条件と、キャンセル料を設定します。変更は、公開後に受け付けた予約から適用されます。",
 		tabs: "表示の切り替え",
 		tabRules: "規則",
 		tabMoney: "お客様の決済",
 		add: "規則を追加",
 		orderHint:
-			"上から順に確認し、最初に条件が合った規則だけを適用します。どの規則にも当てはまらない予約は、カードなしで受け付けます。",
+			"上から順に確認し、最初に条件に一致した規則のみを適用します。どの規則にも当てはまらない予約は、カードなしで受け付けます。",
 		emptyTitle: "決済・キャンセル規定はまだありません",
 		emptyBody: "現在は、すべての予約をカードなしで受け付けています。よく使われる 2 つのひな形から作成できます。",
 		fromCourse: "コース予約の規則を作成",
@@ -17,7 +17,7 @@ export const policyMessages = defineMessages(
 		nameSeat: "席のみの予約",
 		mockNote: "お試しの決済です。実際のカードは使わず、請求も発生しません。",
 		accountTitle: "受取口座の準備が終わるまで、カードの登録は求めません",
-		accountBody: "予約はカードなしで受け付けます。口座が使えるようになると、下の規則が自動で適用されます。",
+		accountBody: "予約はカードなしで受け付けます。口座を利用できるようになると、下記の規則が自動で適用されます。",
 		accountOpen: "受取口座を開設",
 		accountAsk: "オーナーに「受取口座と入金」の手続きを依頼してください。",
 		moveUp: "「{name}」を上へ",
@@ -43,10 +43,10 @@ export const policyMessages = defineMessages(
 		party: "1 組 {amount}",
 
 		sheetNew: "規則を追加",
-		sheetNote: "公開したあとに受ける予約から適用されます。受付済みの予約には、予約時の規則が適用されます。",
+		sheetNote: "公開後に受け付けた予約から適用されます。受付済みの予約には、予約時の規則が適用されます。",
 		publish: "公開する",
 		published: "規則を公開しました",
-		conflict: "ほかの人が先にこの規則を変更しました。この画面を閉じて、最新の内容を開き直してください。",
+		conflict: "ほかの方が先にこの規則を変更しました。この画面を閉じて、最新の内容を表示してください。",
 		stop: "この規則を停止",
 		stopTitle: "「{name}」を停止しますか？",
 		stopBody: "今後の予約には適用されません。受付済みの予約の条件と、登録済みのカードは変わりません。",
@@ -73,7 +73,7 @@ export const policyMessages = defineMessages(
 		days: "曜日",
 		daysHint: "選択しない場合は、すべての曜日が対象です。",
 		kind: "決済の方法",
-		hint_card_guarantee: "予約時には請求しません。キャンセル料が発生したときだけ請求します。",
+		hint_card_guarantee: "予約時には請求しません。キャンセル料が発生した場合に限り請求します。",
 		hint_deposit: "予約時に一定額を決済し、当日の会計から差し引きます。",
 		hint_prepay: "予約時に代金の全額を決済します。",
 		hint_none: "対象の予約では、カードの登録を求めません。",
@@ -106,10 +106,10 @@ export const policyMessages = defineMessages(
 		basisHint: "お客様の画面にも表示されます。平均的な損害額を超えるキャンセル料は、超えた分が法律上無効になります。",
 		basisExample: "例: 前日までに仕入れる食材費と、空席になった場合の平均的な売上をもとに算出",
 		auto: "無断キャンセル時の請求",
-		autoOff: "店の担当者が確認してから請求",
+		autoOff: "店舗の担当者が確認してから請求",
 		autoOffHint: "操作するまで請求しません。対応が残っている場合は、翌日に受信箱へ通知します。",
 		autoOn: "一定時間後に自動で請求",
-		autoOnHint: "それまでに「請求しない」を選ぶと、請求されません。",
+		autoOnHint: "それまでに「請求しない」を選択すると、請求されません。",
 		autoAfter: "来店予定時刻から",
 		autoHours: "{n}時間後",
 		preview: "お客様への表示",
@@ -123,7 +123,7 @@ export const policyMessages = defineMessages(
 		problem_average_required: "平均客単価を入力してください。未入力のままでは、請求額が 0円になります。",
 		problem_rate_out_of_range: "割合は 0〜100% で入力してください。",
 		problem_before_out_of_range: "適用開始は 365 日前までです。",
-		problem_minute_out_of_range: "時刻を選び直してください。",
+		problem_minute_out_of_range: "時刻を再度選択してください。",
 		problem_duplicate_tier: "同じ時期の区分が 2 つあります。どちらかを削除してください。",
 		problem_rate_goes_down: "来店日に近い区分ほど、割合を高くしてください。",
 		problem_no_show_lower_than_tier: "無断キャンセルの割合は、ほかの区分以上にしてください。",
@@ -131,7 +131,7 @@ export const policyMessages = defineMessages(
 		caution_contacted_full_rate:
 			"事前に連絡のあったキャンセルで 100% を請求すると、トラブルになりやすくなります。空いた席に別の予約が入る場合があるためです。",
 		caution_seat_rate_high:
-			"席のみの予約で 70% を超えると、使っていない食材費まで請求しているとみなされやすくなります。",
+			"席のみの予約で 70% を超えると、使用していない食材費まで請求しているとみなされやすくなります。",
 	},
 	{
 		lead: "Set when a card is needed and what a cancellation costs. Changes apply to new reservations.",

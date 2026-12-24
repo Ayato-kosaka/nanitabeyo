@@ -4,7 +4,7 @@ import { GUEST_ID, LONG_NAME, openGuests, type GuestKind } from "../support/gues
 import { STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
-/** 顧客・受付箱・お客様への文面・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
+/** 顧客・受付箱・お客様への通知文・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
 const isShooting = !!process.env.SHOTS;
 const root = `/app/${STORE_ID}`;
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();
@@ -28,7 +28,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		name: "inbox",
 		path: "/inbox",
 		see: {
-			many: "返事待ちの予約",
+			many: "承認待ちの予約",
 			one: "新着",
 			empty: "未対応のものはありません",
 			error: ERROR,
@@ -216,10 +216,10 @@ test("送信履歴: 未達だけに絞り、1 件を開いて再送する", asyn
 	await expect.poll(() => sent.at(-1)?.path).toBe("/messages/send");
 });
 
-test("お試しのグルメサイト: 予約を入れると、内容がそのまま届く", async ({ page }, info) => {
+test("お試しのグルメサイト: 予約を登録すると、内容がそのまま届く", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "one" });
 	await page.goto(`${root}/settings/integrations`);
-	await press(page, "予約を入れる");
+	await press(page, "予約を登録する");
 	await inspect(page, info.project.name, "integrations-book");
 	await press(page, "予約する");
 	await expect
@@ -231,10 +231,10 @@ test("お試しのグルメサイト: 予約を入れると、内容がそのま
 	await expect(page.getByText("グルメサイトから予約が届きました")).toBeVisible();
 });
 
-test("受付箱: 返事待ちには答えるボタンが出て、新着はまとめて確認済みにできる", async ({ page }, info) => {
+test("受付箱: 承認待ちには答えるボタンが出て、新着はまとめて確認済みにできる", async ({ page }, info) => {
 	const { store } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/inbox`);
-	await expect(page.getByRole("button", { name: "受ける" })).toHaveCount(1);
+	await expect(page.getByRole("button", { name: "承認する" })).toHaveCount(1);
 	await page.getByRole("button", { name: "その他" }).first().click();
 	await inspect(page, info.project.name, "inbox-menu");
 	await page.keyboard.press("Escape");

@@ -7,7 +7,7 @@ import { newReservationCode } from "../features/ledger/booking/newReservationCod
 import { ApiError } from "../lib/api";
 import { DemoServer, setDemoCut } from "./demo/localTransport";
 import { findMovable, findRoom } from "./demo/testing";
-import { LedgerDisk, removeOtherDisks } from "./disk";
+import { LedgerDisk, removeAllDisks, removeLostDisks, removeOtherDisks } from "./disk";
 import { LedgerStore, type LedgerStoreOptions, type SyncNotice } from "./ledgerStore";
 import type { LedgerTransport } from "./types";
 
@@ -380,6 +380,28 @@ describe("端末に残すもの", () => {
 		expect(await disk.savedDates()).toEqual([]);
 		expect(await disk.readQueue()).toHaveLength(1);
 		disk.close();
+	});
+
+	it("担当から外れた店の台帳は、未送信の操作も含めて消す。ほかの店と、ほかの人の台帳は残す", async () => {
+		const open = async (ownerId: string, id: string) => {
+			const store = openStore({ ownerId, storeId: id });
+			await store.load(server.today());
+			setDemoCut(true);
+			store.submit(create(), server.today());
+			await store.settled();
+			setDemoCut(false);
+			store.close();
+			return `nb-ledger:${ownerId}:${id}`;
+		};
+		const lost = await open("owner-a", "store-lost");
+		const kept = await open("owner-a", "store-kept");
+		const others = await open("owner-b", "store-lost");
+		await removeLostDisks("owner-a", ["store-kept"]);
+		const names = await Dexie.getDatabaseNames();
+		expect(names).not.toContain(lost);
+		expect(names).toEqual(expect.arrayContaining([kept, others]));
+		await removeAllDisks();
+		expect((await Dexie.getDatabaseNames()).filter((name) => name.startsWith("nb-ledger:"))).toEqual([]);
 	});
 });
 

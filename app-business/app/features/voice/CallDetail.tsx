@@ -26,7 +26,7 @@ export function CallDetail({ callId }: { callId: string }) {
 				<EmptyState
 					title={t("notFound")}
 					body={t("notFoundBody")}
-					action={<LinkButton to={list}>{t("backToCalls")}</LinkButton>}
+					action={<LinkButton to={list}>{t("openCalls")}</LinkButton>}
 				/>
 			) : call.isError ? (
 				<ErrorState error={call.error} onRetry={() => void call.refetch()} />

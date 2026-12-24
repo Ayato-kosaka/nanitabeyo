@@ -547,3 +547,30 @@ test("短い滞在でよいと言った客は、いつもの長さで入らな�
 	refuse(held, move("18:45"), "full", guest());
 	assert.equal(run(held, move("18:45", true), guest()).state.reservations.b.endMs, hm("19:45"));
 });
+
+test("席の種類を限ったコースの予約は、ほかの組を入れるために別の種類の席へ動かさない", () => {
+	const shop = store({
+		state: {
+			tables: { R1: table("R1", 1, 4, { seatTypeId: "room" }), T1: table("T1", 1, 4), T2: table("T2", 1, 4) },
+			courses: { K: course("K", { seatTypeIds: ["room"] }), F: course("F") },
+		},
+	});
+	const order = (id: string, courseId: string, partySize = 2) =>
+		phone(id, "19:00", partySize, { courses: [{ courseId, quantity: partySize }] });
+	const { state } = run(shop, order("a", "K"));
+	assert.deepEqual(tablesOf(state, "a"), ["R1"]);
+	refuse(state, order("b", "K"), "full");
+	// 席を選ばない組は、残りの席に入る
+	const { state: both } = run(state, order("c", "F"));
+	assert.deepEqual([tablesOf(both, "a"), tablesOf(both, "c")], [["R1"], ["T1"]]);
+
+	// 途中で個室のコースに変えたら、個室へ移る。空いていなければ断る
+	const change = {
+		type: "reservation.update" as const,
+		id: "c",
+		changes: { courses: [{ courseId: "K", quantity: 2 }] },
+	};
+	refuse(both, change, "full");
+	const { state: free } = run(shop, order("c", "F"));
+	assert.deepEqual(tablesOf(run(free, change).state, "c"), ["R1"]);
+});

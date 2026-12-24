@@ -1,7 +1,8 @@
-export { ApiError, isApiError, type ApiErrorKind } from "./errors";
+export { ApiError, isApiError, isRevokedCode, type ApiErrorKind } from "./errors";
 export {
 	apiFetch,
 	connectAuth,
+	setStoreApiBase,
 	storePath,
 	type ApiRequest,
 	type AuthHeaders,

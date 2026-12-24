@@ -43,7 +43,47 @@ export type MenuLabel = (typeof MENU_LABELS)[number];
 /** 言語ごとの文の欄。日本語は列が正なので、ここには無い */
 export const MENU_LANGUAGES = ["en", "zh", "ko", "es", "fr", "hi", "ar"] as const;
 export type MenuLanguage = (typeof MENU_LANGUAGES)[number];
-export type Translations = Partial<Record<MenuLanguage, { name?: string; description?: string }>>;
+/** isDraft: 自動翻訳のまま、店舗が変更していない言語。日本語が変わったら作り直してよい */
+export type Translation = { name?: string; description?: string; isDraft?: boolean };
+export type Translations = Partial<Record<MenuLanguage, Translation>>;
+
+type Translatable = { name: string; description?: string | null; translations: Translations };
+/** 自動翻訳を入れてよい言語。店舗が 1 文字でも入れた言語は含めない */
+export const languagesToDraft = (
+	{ description, translations }: Pick<Translatable, "description" | "translations">,
+	languages: readonly MenuLanguage[],
+): MenuLanguage[] =>
+	languages.filter((language) => {
+		const known = translations[language];
+		if (!known?.name && !known?.description) return true;
+		return known.isDraft === true && (!known.name || (!!description && !known.description));
+	});
+/** 自動翻訳を、入れてよい言語にだけ入れる */
+export function fillDrafts(source: Translatable, drafts: Translations): Translations {
+	const filled: Translations = { ...source.translations };
+	for (const language of languagesToDraft(source, MENU_LANGUAGES)) {
+		const { name, description } = drafts[language] ?? {};
+		if (!name) continue;
+		filled[language] = { name, ...(source.description && description ? { description } : {}), isDraft: true };
+	}
+	return filled;
+}
+/**
+ * 日本語の名前か説明が変わったときの翻訳。古い意味のままの自動翻訳を、客に見せ続けない。
+ * `next` は一緒に送られてきた翻訳（無ければ `before` のまま）。作り直した自動翻訳は残す。
+ */
+export const withoutStaleDrafts = <T extends { name?: string; title?: string; isDraft?: boolean }>(
+	before: Partial<Record<MenuLanguage, T>>,
+	next: Partial<Record<MenuLanguage, T>> = before,
+): Partial<Record<MenuLanguage, T>> => {
+	const kept: Partial<Record<MenuLanguage, T>> = {};
+	const text = (value: T | undefined) => JSON.stringify(Object.entries(value ?? {}).sort());
+	for (const language of MENU_LANGUAGES) {
+		const value = next[language];
+		if (value && !(value.isDraft && text(value) === text(before[language]))) kept[language] = value;
+	}
+	return kept;
+};
 
 export const ALLERGEN_STATUSES = ["unchecked", "none", "listed"] as const;
 export type AllergenStatus = (typeof ALLERGEN_STATUSES)[number];
@@ -167,6 +207,8 @@ export type PublicMenuItem = {
 		checkedMs: number | null;
 	};
 	options: readonly MenuOption[];
+	/** この品の動画（dish_media の ID）。店舗が関連付けた順。再生できないものは入らない */
+	videoIds: readonly string[];
 };
 export type PublicMenu = {
 	id: string;
@@ -189,7 +231,12 @@ const localized = (
 	};
 };
 
-export function toPublicItem(item: MenuItem, tax: TaxToday, language = "ja"): PublicMenuItem {
+export function toPublicItem(
+	item: MenuItem,
+	tax: TaxToday,
+	language = "ja",
+	videoIds: readonly string[] = [],
+): PublicMenuItem {
 	return {
 		id: item.id,
 		...localized(item, language),
@@ -218,6 +265,7 @@ export function toPublicItem(item: MenuItem, tax: TaxToday, language = "ja"): Pu
 					? -(guestPrice(-option.priceDelta, item, "store", tax) ?? 0)
 					: (guestPrice(option.priceDelta, item, "store", tax) ?? 0),
 		})),
+		videoIds,
 	};
 }
 
@@ -249,6 +297,7 @@ export function toPublicMenu(
 	items: readonly MenuItem[],
 	tax: TaxToday,
 	language = "ja",
+	videosOf: ReadonlyMap<string, readonly string[]> = new Map(),
 ): PublicMenu {
 	const shown = items.filter((item) => !item.isHidden);
 	return {
@@ -261,7 +310,7 @@ export function toPublicMenu(
 			.map((group) => ({
 				id: group.section?.id ?? null,
 				name: group.section ? localized(group.section, language).name : null,
-				items: group.items.map((item) => toPublicItem(item, tax, language)),
+				items: group.items.map((item) => toPublicItem(item, tax, language, videosOf.get(item.id))),
 			})),
 	};
 }

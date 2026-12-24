@@ -15,7 +15,7 @@ describe("設定を探す", () => {
 		expect(titles("臨時休業")).toEqual(["臨時休業"]);
 	});
 	it("語を足すと絞れる。空なら何も出さない", () => {
-		expect(titles("卓 連結")).toEqual(["つなげて使う卓の組み合わせ"]);
+		expect(titles("卓 連結")).toEqual(["連結する卓の組み合わせ"]);
 		expect(titles("  ")).toEqual([]);
 	});
 	it("いまの役割で開けない画面は出さない", () => {

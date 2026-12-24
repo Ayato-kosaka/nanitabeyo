@@ -16,5 +16,6 @@ import { AuthModule } from '../../core/auth/auth.module';
   imports: [PrismaModule, LoggerModule, AuthModule],
   controllers: [ContentReportsController, MeContentReportsController],
   providers: [ContentReportsService, ContentReportsRepository],
+  exports: [ContentReportsService],
 })
 export class ContentReportsModule {}

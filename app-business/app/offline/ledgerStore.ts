@@ -6,7 +6,7 @@ import type { BusinessPermission } from "@shared/domain/permissions";
 import { ApiError, isApiError, probe } from "../lib/api";
 import { createExternalStore } from "../lib/externalStore";
 import { log } from "../lib/log";
-import { LedgerDisk, redactState } from "./disk";
+import { LedgerDisk, redactState, type Disk } from "./disk";
 import { applyChange, borrowReservations, decideCommand, reservationIdsOf } from "./engine";
 import type {
 	ConnectionStatus,
@@ -78,6 +78,10 @@ export type LedgerStoreOptions = {
 	can: (permission: BusinessPermission) => boolean;
 	/** 端末の時計（試験で差し替える） */
 	clock?: () => number;
+	/** サーバーがこの店の台帳を断った（担当から外れた・権限が変わった）。店の一覧を取り直す */
+	onRefused?: () => void;
+	/** 省くと端末に残す */
+	disk?: Disk;
 };
 
 /**
@@ -101,12 +105,15 @@ export class LedgerStore {
 	readonly moves = createExternalStore<readonly SeatMove[]>([]);
 	readonly returned = createExternalStore<readonly ReturnedChange[]>([]);
 
-	private readonly disk: LedgerDisk;
+	private readonly disk: Disk;
 	private readonly entries = new Map<string, DayEntry>();
 	private readonly views = new Map<string, DayView>();
 	private readonly overlays = new Map<string, Overlay>();
 	private readonly listeners = new Set<() => void>();
 	private readonly noticeListeners = new Set<(notice: SyncNotice) => void>();
+	private readonly sideListeners = new Set<() => void>();
+	/** 台帳の列とは別に送る物（申し送り）の、まだ送っていない件数 */
+	private sidePending = 0;
 	private queue: readonly QueueItem[] = [];
 	private readonly fetching = new Map<string, Promise<void>>();
 	/** まとめて元に戻すための、この端末で押した操作の記録 */
@@ -126,7 +133,7 @@ export class LedgerStore {
 	private isClosed = false;
 
 	constructor(private readonly options: LedgerStoreOptions) {
-		this.disk = new LedgerDisk(options.ownerId, options.storeId);
+		this.disk = options.disk ?? new LedgerDisk(options.ownerId, options.storeId);
 		this.channel =
 			typeof BroadcastChannel === "undefined"
 				? null
@@ -161,6 +168,17 @@ export class LedgerStore {
 		this.noticeListeners.add(listener);
 		return () => this.noticeListeners.delete(listener);
 	};
+
+	/** 台帳の行のほかの物（申し送り）が変わった。番号だけが進むので、中身は聞いた側が取りに行く */
+	onSideChange = (listener: () => void) => {
+		this.sideListeners.add(listener);
+		return () => this.sideListeners.delete(listener);
+	};
+	setSidePending(count: number): void {
+		this.sidePending = count;
+		this.patchStatus({ pendingCount: this.queuedCount() });
+	}
+	private queuedCount = () => this.queue.filter((item) => item.status === "queued").length + this.sidePending;
 
 	/** 同じ内容なら同じ物を返す（useSyncExternalStore で使う） */
 	read = (serviceDate: string): DayView => this.views.get(serviceDate) ?? EMPTY_DAY;
@@ -467,6 +485,9 @@ export class LedgerStore {
 				}
 				this.learnClock(page.serverTimeMs);
 				this.applyPage(page.changes, page.seq);
+				if (page.seq > since && page.changes.every(({ patch }) => patch.length === 0)) {
+					for (const listener of [...this.sideListeners]) listener();
+				}
 				if (!page.hasMore) break;
 				since = page.seq;
 			}
@@ -571,7 +592,7 @@ export class LedgerStore {
 			return current.size === next.size && [...next].every(([id, kind]) => current.get(id) === kind) ? current : next;
 		});
 		this.patchStatus({
-			pendingCount: this.queue.filter((item) => item.status === "queued").length,
+			pendingCount: this.queuedCount(),
 			rejectedCount: rejected.length,
 		});
 		this.rebuildViews();
@@ -681,6 +702,7 @@ export class LedgerStore {
 			log("ledger_sync_failed", { kind: "unknown" }, "error");
 			return;
 		}
+		if (error.kind === "forbidden" || error.kind === "not_found") this.options.onRefused?.();
 		if (error.kind === "offline") this.setConnection("line_down");
 		// 店の回線か、こちらの障害かで、店の人がすることが違う。見分けてから出す
 		else if (error.kind === "timeout" || error.kind === "server") this.setConnection(await probe());

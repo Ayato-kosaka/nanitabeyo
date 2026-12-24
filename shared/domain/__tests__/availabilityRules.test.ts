@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
 	findSlots,
 	judgeStart,
+	periodsFor,
 	type AvailabilityCourse,
 	type AvailabilityDay,
 	type AvailabilityQuery,
@@ -173,8 +174,29 @@ test("祝日を日曜として扱う・休む。その日のために入れた�
 	// 日曜の枠が無い店なので、日曜として扱うと休みになる
 	assert.equal(ask("as_sunday").dayReason, "closed_day");
 	assert.equal(ask("closed").dayReason, "closed_day");
-	const special = { overrides: [{ kind: "special_hours" as const, startMinute: 840, endMinute: 900 }] };
+	const special = { overrides: [{ kind: "special_hours" as const, startMinute: 840, endMinute: 1020 }] };
 	assert.deepEqual(open(ask("closed", special).slots), ["14:00", "14:30", "15:00"]);
+});
+
+test("特別営業: 時間帯の近い枠の条件で、閉店までの長さを空けて受ける", () => {
+	const [base] = rules.periods;
+	const lunch = { ...base!, id: "lunch", startMinute: 690, lastEntryMinute: 840, endMinute: 900 };
+	const dinner = { ...base!, id: "dinner", startMinute: 1020, lastEntryMinute: 1260, endMinute: 1380 };
+	const hours = (startMinute: number, endMinute: number) => ({
+		kind: "special_hours" as const,
+		startMinute,
+		endMinute,
+	});
+	const found = periodsFor([lunch, dinner], query.serviceDate, [hours(660, 840), hours(960, 1200), hours(720, 750)]);
+	assert.deepEqual(
+		found.map((period) => [period.id, period.startMinute, period.lastEntryMinute, period.endMinute]),
+		// 短すぎて長さを空けられない日は、開店の時刻だけ受ける
+		[
+			["lunch", 660, 780, 840],
+			["dinner", 960, 1080, 1200],
+			["lunch", 720, 720, 750],
+		],
+	);
 });
 
 test("貸切の時間にはほかの予約が入らない。貸切は、予約のある時間に入らない", () => {

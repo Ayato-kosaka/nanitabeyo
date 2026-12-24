@@ -85,6 +85,7 @@ const member = (n: number, input: Partial<MemberSummary> & Pick<MemberSummary, "
 	lastActiveAt: ago(n % 6, n * 7),
 	isMe: false,
 	hasSecondFactor: n % 3 !== 0,
+	connectionKeyCount: n === 5 ? 2 : 0,
 	canEdit: true,
 	...input,
 });

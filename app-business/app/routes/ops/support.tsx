@@ -4,8 +4,8 @@ export default function OpsSupportScreen() {
 	return (
 		<ScreenOutline
 			title="問い合わせ"
-			lead="店からの問い合わせに答えます。"
-			parts={[{ label: "待っているもの", body: "店・内容・約束した返事の時刻" }]}
+			lead="店舗からのお問い合わせに対応します。"
+			parts={[{ label: "未対応", body: "店舗・内容・回答予定の日時" }]}
 		/>
 	);
 }

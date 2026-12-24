@@ -7,7 +7,7 @@
  */
 import { SeatingPlan } from "../seating";
 import type { SeatingApplyPlan } from "./commands";
-import { buildPlan, judgePlacement, occupiedRange, reservationsOfDay, seatTypeWish, tableIdsOf } from "./select";
+import { buildPlan, judgePlacement, occupiedRange, reservationsOfDay, seatNeedOf, tableIdsOf } from "./select";
 import type { RejectReason } from "../availability";
 import type { LedgerState, Reservation } from "./types";
 
@@ -58,7 +58,7 @@ function itemOf(state: LedgerState, r: Reservation) {
 		partySize: r.partySize,
 		startMs: range.startMs,
 		endMs: range.endMs + state.settings.turnoverMinutes * 60_000,
-		seatTypeId: seatTypeWish(state, r),
+		...seatNeedOf(state, r),
 		isFixed: false,
 	};
 }

@@ -1,7 +1,8 @@
 import type { AuthError, Session } from "@supabase/supabase-js";
-import { ApiError, connectAuth } from "../api";
+import { ApiError, connectAuth, isRevokedCode } from "../api";
 import { hasSupabase } from "../env";
 import { createExternalStore, useExternalStore } from "../externalStore";
+import { logException } from "../log";
 import { decodeClaims, isExpired, readDevToken, writeDevToken } from "./devToken";
 import {
 	claimDevice,
@@ -24,7 +25,8 @@ import { supabase } from "./supabase";
  */
 export type SessionState =
 	| { status: "loading" }
-	| { status: "signed_out" }
+	/** wasRevoked: 管理者（または本人がほかの端末から）が、この端末のログインを止めた */
+	| { status: "signed_out"; wasRevoked?: boolean }
 	| {
 			status: "signed_in";
 			userId: string;
@@ -50,7 +52,8 @@ const networkError = () => new ApiError({ kind: navigator.onLine ? "server" : "o
 function applySession(session: Session | null): void {
 	const claims = session ? decodeClaims(session.access_token) : null;
 	if (!session || session.user.is_anonymous || claims?.is_anonymous) {
-		store.set({ status: "signed_out" });
+		// ログアウトの知らせは signOut より後にも届く。止められたことを上書きしない
+		store.set((prev) => (prev.status === "signed_out" ? prev : { status: "signed_out" }));
 		return;
 	}
 	store.set({
@@ -126,8 +129,8 @@ export function startSession(): void {
 				staffPinNeeded.set(true);
 				return;
 			}
-			if (code === "DEVICE_REVOKED") {
-				void signOut();
+			if (isRevokedCode(code)) {
+				void signOut({ isRevoked: true });
 				return;
 			}
 			store.set((prev) => (prev.status === "signed_in" ? { ...prev, needsReauth: true } : prev));
@@ -297,7 +300,8 @@ export function signInWithDevToken(token: string): SignInResult {
 	return { ok: true };
 }
 
-type SignOutHook = () => Promise<void> | void;
+/** isRevoked: 止められたログイン。もう送れないので、未送信の操作も残さない */
+type SignOutHook = (options: { isRevoked: boolean }) => Promise<void> | void;
 const signOutHooks = new Set<SignOutHook>();
 /** ログアウトの前に片付けるもの（端末の中の控え）を登録する */
 export function onBeforeSignOut(hook: SignOutHook): () => void {
@@ -305,8 +309,23 @@ export function onBeforeSignOut(hook: SignOutHook): () => void {
 	return () => signOutHooks.delete(hook);
 }
 
-export async function signOut(): Promise<void> {
-	for (const hook of signOutHooks) await hook();
+let leaving: Promise<void> | null = null;
+/** 止められたときは、送信中の要求がそろって 401 になる。片付けは 1 回だけ流す */
+export function signOut({ isRevoked = false } = {}): Promise<void> {
+	leaving ??= leave(isRevoked).finally(() => {
+		leaving = null;
+	});
+	return leaving;
+}
+async function leave(isRevoked: boolean): Promise<void> {
+	// あとから開いたものを先に閉じる。1 つ片付けられなくても、ログアウトは止めない
+	for (const hook of [...signOutHooks].reverse()) {
+		try {
+			await hook({ isRevoked });
+		} catch (error) {
+			logException(error, "sign_out");
+		}
+	}
 	devToken = null;
 	setStaffSession(null);
 	if (device) {
@@ -319,5 +338,5 @@ export async function signOut(): Promise<void> {
 	} else {
 		writeDevToken(null);
 	}
-	store.set({ status: "signed_out" });
+	store.set({ status: "signed_out", wasRevoked: isRevoked });
 }

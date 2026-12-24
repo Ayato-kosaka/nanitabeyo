@@ -1,6 +1,6 @@
 import type { BusinessPermission } from "@shared/domain/permissions";
 import { env } from "../env";
-import { ApiError, kindFromStatus } from "./errors";
+import { ApiError, isRevokedCode, kindFromStatus } from "./errors";
 
 /**
  * #2197 API を呼ぶ唯一の口。
@@ -25,7 +25,7 @@ export type AuthHooks = {
 	getHeaders: () => Promise<AuthHeaders | null>;
 	/** 新しい鍵に替えたヘッダ。ログインし直しが要るなら null。通信できないだけなら例外を投げる */
 	refreshHeaders: () => Promise<AuthHeaders | null>;
-	/** 401 で断られた。code は BUSINESS_SESSION_EXPIRED / DEVICE_REVOKED / STAFF_PIN_REQUIRED など */
+	/** 401 で断られた。code は BUSINESS_SESSION_EXPIRED / BUSINESS_SESSION_REVOKED / DEVICE_REVOKED / STAFF_PIN_REQUIRED など */
 	onUnauthorized: (code: string | null) => void;
 	/** 6 桁を聞く窓を出す。通ったら true */
 	onSecondFactor: (step: "verify" | "setup") => Promise<boolean>;
@@ -163,7 +163,8 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 					message: error instanceof Error ? error.name : undefined,
 				});
 			}
-			if (response.status === 401 && attempt === 0 && !request.isPublic) {
+			const isRevoked = response.status === 401 && isRevokedCode((await toApiError(response.clone())).code);
+			if (response.status === 401 && attempt === 0 && !request.isPublic && !isRevoked) {
 				// 通信できずに更新が失敗したときは «ログイン切れ» ではない。例外のまま上へ渡す
 				const refreshed = await auth.refreshHeaders();
 				if (refreshed) {
@@ -221,4 +222,7 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 }
 
 /** 店向けの口。`/v1/business/stores/:storeId` までを補う */
-export const storePath = (storeId: string, rest = "") => `/v1/business/stores/${encodeURIComponent(storeId)}${rest}`;
+export const storePath = (storeId: string, rest = "") => `${storeApiBase}/${encodeURIComponent(storeId)}${rest}`;
+let storeApiBase = "/v1/business/stores";
+/** POS の画面の中（/embed）では、同じ部品が POS 連携用の API を呼ぶ */
+export const setStoreApiBase = (base: string): void => void (storeApiBase = base);

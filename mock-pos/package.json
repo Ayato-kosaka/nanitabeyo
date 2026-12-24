@@ -1,0 +1,11 @@
+{
+	"name": "mock-pos",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "node server.mjs",
+		"connect": "node scripts/connect-local.mjs",
+		"check": "node scripts/check.mjs",
+		"test": "node --test \"test/*.test.mjs\""
+	}
+}

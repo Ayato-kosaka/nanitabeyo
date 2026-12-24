@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="robots" content="noindex" />
+		<title>見本レジ（試験用）</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="/style.css" />
+	</head>
+	<body>
+		<header class="top">
+			<p class="brand">見本レジ<span class="trial">試験用・架空のデータ</span></p>
+			<nav class="tabs" aria-label="画面の切り替え" id="tabs"></nav>
+			<div class="status" id="status"></div>
+		</header>
+		<div class="alerts" id="alerts" role="status"></div>
+		<main id="main"></main>
+		<section id="ledger" class="ledger" hidden aria-label="予約台帳"></section>
+		<div id="overlay"></div>
+		<div id="toasts" class="toasts" role="status"></div>
+		<noscript>JavaScript を有効にしてください</noscript>
+		<script type="module" src="/app.js"></script>
+	</body>
+</html>

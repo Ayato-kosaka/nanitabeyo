@@ -28,6 +28,10 @@ import {
   type NotificationKind,
 } from '@shared/v1/constants/notificationCategories';
 import {
+  RESERVATION_NOTICE,
+  WAITLIST_NOTICE,
+} from '@shared/domain/guestNotice';
+import {
   convertPrismaToSupabase_Notifications,
   PrismaNotifications,
 } from '../../../../shared/converters/convert_notifications';
@@ -140,6 +144,16 @@ export class NotificationsService {
       groupVoteSessions.map((session) => [session.id, session]),
     );
 
+    // #2194 予約・空席待ちの通知に、店名と日時を添える
+    const targetIdsOf = (table: string) =>
+      items
+        .filter((item) => item.notifications.target_table === table)
+        .map((item) => item.notifications.target_id);
+    const bookingMap = await this.repo.findBookingTargets(userId, {
+      reservations: targetIdsOf(RESERVATION_NOTICE),
+      waitlist: targetIdsOf(WAITLIST_NOTICE),
+    });
+
     // #通知機能 【設計】NotificationItem 形式に変換（actors と notification を含む）
     const notificationItems = items.map((item) => ({
       notification: convertPrismaToSupabase_Notifications(
@@ -169,6 +183,7 @@ export class NotificationsService {
                 : undefined;
             })()
           : undefined,
+      booking: bookingMap.get(item.notifications.target_id),
     }));
 
     return {

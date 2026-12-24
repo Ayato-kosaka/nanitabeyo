@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { LedgerCoreModule } from '../../../core/ledger';
 import { GuestBookingModule } from '../../guest-booking/guest-booking.module';
 import { GuestsModule } from '../guests/guests.module';
+import { AttendanceService } from './attendance.service';
 import { HandoverNotesController } from './handover-notes.controller';
 import { HandoverNotesService } from './handover-notes.service';
 import { ReservationsController } from './reservations.controller';
@@ -13,9 +14,11 @@ import { StoreAvailabilityService } from './store-availability.service';
   imports: [LedgerCoreModule, GuestBookingModule, GuestsModule],
   controllers: [ReservationsController, HandoverNotesController],
   providers: [
+    AttendanceService,
     ReservationsService,
     StoreAvailabilityService,
     HandoverNotesService,
   ],
+  exports: [ReservationsService],
 })
 export class BookingModule {}

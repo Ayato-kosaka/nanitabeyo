@@ -73,6 +73,10 @@ class PendingSqlTest(unittest.TestCase):
         self.assertIn("status = 'pending'", sql)
         self.assertIn("github_issue_number IS NULL", sql)
 
+    def test_leaves_out_reports_passed_to_a_store(self) -> None:
+        sql = " ".join(mod.PENDING_SQL.split())
+        self.assertIn("to_jsonb(restaurant_reports) ->> 'store_id' IS NULL", sql)
+
     def test_oldest_first(self) -> None:
         sql = " ".join(mod.PENDING_SQL.split())
         self.assertIn("ORDER BY created_at, id", sql)

@@ -63,6 +63,16 @@ describe("つながっていない と ログインが切れた を取り違え�
 		expect((await failure(apiFetch("/v1/x"))).kind).toBe("offline");
 		expect(hooks.onUnauthorized).not.toHaveBeenCalled();
 	});
+	it("止められた鍵は、認証の相手に届かなくても、更新を試さずにすぐ知らせる", async () => {
+		const { ApiError } = await import("./errors");
+		hooks.refreshHeaders.mockRejectedValue(new ApiError({ kind: "offline", code: "AUTH_NETWORK" }));
+		for (const code of ["BUSINESS_SESSION_REVOKED", "DEVICE_REVOKED"]) {
+			fetchMock.mockResolvedValue(refused(401, code));
+			expect((await failure(apiFetch("/v1/x"))).code).toBe(code);
+			expect(hooks.onUnauthorized).toHaveBeenLastCalledWith(code);
+		}
+		expect(hooks.refreshHeaders).not.toHaveBeenCalled();
+	});
 	it("更新できない 401 だけがログイン切れになり、code を渡す", async () => {
 		fetchMock.mockResolvedValue(refused(401, "STAFF_PIN_REQUIRED"));
 		expect((await failure(apiFetch("/v1/x"))).kind).toBe("session_expired");

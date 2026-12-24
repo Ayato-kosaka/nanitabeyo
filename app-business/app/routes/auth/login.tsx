@@ -21,7 +21,7 @@ import { Button, Field, Input, LinkButton, Notice, Textarea } from "../../ui";
 import { AuthFrame } from "./frame";
 import { authMessages, failureMessages } from "./messages";
 
-export const meta = () => [{ title: "ログイン | なに食べよ お店の画面" }, { name: "robots", content: "noindex" }];
+export const meta = () => [{ title: "ログイン | なに食べよ 店舗管理画面" }, { name: "robots", content: "noindex" }];
 
 type Step = "password" | "code" | "enter_code" | "reset_sent" | "sso" | "device";
 const textLink = "inline-flex min-h-tap items-center text-left text-body font-semibold underline underline-offset-4";
@@ -109,6 +109,12 @@ export default function LoginScreen() {
 	const formError = errors.form && (
 		<div role="alert">
 			<Notice tone="danger">{errors.form}</Notice>
+		</div>
+	);
+
+	const revokedNotice = isMounted && session.status === "signed_out" && session.wasRevoked && (
+		<div role="status">
+			<Notice tone="danger">{t("revoked")}</Notice>
 		</div>
 	);
 
@@ -251,6 +257,7 @@ export default function LoginScreen() {
 		<AuthFrame
 			title={isMounted && isSignUp ? t("signUpTitle") : t("signInTitle")}
 			lead={isMounted && isSignUp ? t("signUpLead") : undefined}>
+			{revokedNotice}
 			{body}
 			{env.isDevToolsEnabled && !hasSupabase && <DevTokenForm />}
 			<div className="flex flex-col items-start border-t border-line pt-3">

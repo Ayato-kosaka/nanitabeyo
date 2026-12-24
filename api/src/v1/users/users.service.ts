@@ -5,6 +5,7 @@
 // ❸ "副作用" は出来るだけ Service で完結させ、Controller は薄く保つ
 //
 
+import { MembersService } from '../business/identity/members.service';
 import {
   Injectable,
   NotFoundException,
@@ -82,6 +83,7 @@ export class UsersService {
     private readonly prismaService: PrismaService,
     private readonly storage: StorageService,
     private readonly supabaseAdmin: SupabaseAdminService,
+    private readonly businessMembers: MembersService,
   ) {}
 
   async getUserByIds(userId: string[]) {
@@ -763,6 +765,9 @@ export class UsersService {
     // ⚠️ `getUserById` ではなく削除済みも引ける方を使う。再実行で「居ない」と誤判定させない
     const user = await this.repo.getUserByIdIncludingDeleted(userId);
     if (!user) throw new NotFoundException('User not found');
+
+    // ── 0. 店舗向けの所属を片付ける。会社の唯一のオーナーなら、ここで断る（何も変えない） ──
+    await this.businessMembers.withdraw(userId);
 
     const avatarPath = user.avatar_path;
     const dishMedias = await this.repo.findDishMediaPathsByUser(userId);

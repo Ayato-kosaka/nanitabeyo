@@ -6,8 +6,8 @@ export default function MyNotificationsScreen() {
 		<AccountFrame>
 			<ScreenOutline
 				title="知らせ"
-				lead="あなたに届いた知らせです。"
-				parts={[{ label: "新しいもの", body: "予約・契約・お知らせ" }]}
+				lead="ご自身宛ての通知です。"
+				parts={[{ label: "新着", body: "予約・契約・運営からのお知らせ" }]}
 			/>
 		</AccountFrame>
 	);

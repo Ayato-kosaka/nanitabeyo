@@ -102,7 +102,7 @@ test("無断キャンセルを請求する: 金額を確かめてから請求し
 	const { sent } = await openPayments(page);
 	await page.goto(`${rulesPath}?tab=money`);
 	await press(page, /鳴海 遥斗/);
-	await expect(page.getByText("キャンセル料を請求するかどうかを決めてください")).toBeVisible();
+	await expect(page.getByText("キャンセル料の請求の要否を判断してください")).toBeVisible();
 	await inspect(page, info.project.name, "money-decide");
 	await press(page, /12,000.*を請求する/);
 	await expect(page.getByText(/請求しますか/)).toBeVisible();
@@ -214,7 +214,7 @@ test("受取口座を開き、入金のタイミングと利用する店を変�
 	await page.getByRole("checkbox", { name: "灯り 梅田" }).click();
 	await inspect(page, info.project.name, "account-stores");
 	await press(page, "保存する");
-	await expect(page.getByText("利用する店を変更しました")).toBeVisible();
+	await expect(page.getByText("利用する店舗を変更しました")).toBeVisible();
 	expect(sent.map(({ method }) => method)).toEqual(["POST", "POST", "PATCH", "PUT"]);
 	expect(sent.at(-1)!.body).toEqual({ storeIds: [STORE_ID] });
 });
@@ -306,12 +306,12 @@ test("客 / リンクが違う・サーバーの不調・通信の切断", async
 	// 端末は接続中なのに届かない。決済会社の不調とは案内しない
 	await expect(page.getByText(/通信状況を確認して/)).toBeVisible();
 	await context.setOffline(true);
-	await press(page, "もう一度確認する");
+	await press(page, "再度確認する");
 	await expect(page.getByText(/インターネットに接続されていません/)).toBeVisible();
 	await inspect(page, info.project.name, "guest-offline");
 	await context.setOffline(false);
 	pay.isCut = false;
-	await press(page, "もう一度確認する");
+	await press(page, "再度確認する");
 	await expect(page.getByRole("radio", { name: "承認されるカード", exact: true })).toBeVisible();
 });
 test("客 / 決済会社から戻ったら、URL の値を消して聞き直す", async ({ page }) => {

@@ -3,9 +3,9 @@ import { ScreenOutline } from "../console/outline";
 export default function OpsAnnouncementsScreen() {
 	return (
 		<ScreenOutline
-			title="店へのお知らせ"
-			lead="全店か、選んだ店に知らせを出します。"
-			parts={[{ label: "出すもの", body: "文面・出す期間・対象の店" }]}
+			title="店舗へのお知らせ"
+			lead="全店舗または選択した店舗へ、お知らせを配信します。"
+			parts={[{ label: "配信する内容", body: "文面・掲載期間・対象店舗" }]}
 		/>
 	);
 }

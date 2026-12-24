@@ -92,6 +92,66 @@ export const SCREENS: readonly Screen[] = [
 		},
 	},
 	{
+		name: "menu-import",
+		path: "/menus/import",
+		see: {
+			empty: /メニュー表の写真を選択/,
+			one: /メニュー表の写真を選択/,
+			many: /メニュー表の写真を選択/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "videos",
+		path: "/videos",
+		see: {
+			empty: /掲載している投稿はありません/,
+			one: /先頭に固定/,
+			many: /再生できません/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "news",
+		path: "/news",
+		see: {
+			empty: /お知らせはありません/,
+			one: /掲載中/,
+			many: /掲載終了/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "voices",
+		path: "/voices",
+		see: {
+			empty: /口コミと投稿はありません/,
+			one: /店舗からの返信/,
+			many: /通報済み/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "voice-reports",
+		path: "/voices?tab=reports",
+		see: {
+			empty: /修正依頼はありません/,
+			one: /営業時間の誤り/,
+			many: /回答済み/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
 		name: "home",
 		path: "",
 		see: {
@@ -107,12 +167,12 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "ledger-list",
 		path: "/ledger/list",
-		see: { empty: /まだ/, one: /1組/, many: /これから・来店中/, error: ERROR, forbidden: FORBIDDEN, offline: OFFLINE },
+		see: { empty: /まだ/, one: /1組/, many: /来店前・来店中/, error: ERROR, forbidden: FORBIDDEN, offline: OFFLINE },
 	},
 	{
 		name: "floor",
 		path: "/ledger/floor",
-		see: { no_tables: /卓がまだありません/, empty: /^空き$/, many: /^あと\d+分$/, error: ERROR, forbidden: FORBIDDEN },
+		see: { no_tables: /卓がまだありません/, empty: /^空き$/, many: /^残り\d+分$/, error: ERROR, forbidden: FORBIDDEN },
 	},
 	{
 		name: "calendar",
@@ -135,7 +195,7 @@ export const SCREENS: readonly Screen[] = [
 		path: `/reservations/${DETAILED.id}`,
 		allows: /404 \(Not Found\)/,
 		see: {
-			empty: /この予約はもうありません/,
+			empty: /この予約は見つかりません/,
 			many: /変更履歴/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -147,11 +207,62 @@ export const SCREENS: readonly Screen[] = [
 		path: "/seating",
 		see: {
 			empty: /この日の予約はまだありません/,
-			one: /まだ一度も確認していません/,
+			one: /まだ確認していません/,
 			many: /変更点/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
-			offline: /つながっていない間は締められません/,
+			offline: /オフラインの間は締められません/,
+		},
+	},
+	{
+		name: "waitlist",
+		path: "/waitlist?tab=walk_in",
+		see: {
+			empty: /店頭でお待ちのお客様はいません/,
+			many: /店頭でお待ちのお客様はいません|番/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "waitlist-cancellation",
+		path: "/waitlist?tab=cancellation",
+		see: { empty: /キャンセル待ちのお客様はいません/, many: /希望の時間帯|に空席があります/ },
+	},
+	{
+		name: "notes",
+		path: "/notes",
+		see: {
+			empty: /この日の申し送りはありません/,
+			one: /確認済み 1名/,
+			many: /12\/27（日） まで表示/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "availability",
+		path: "/availability",
+		see: {
+			no_tables: /対象の卓なし/,
+			empty: /停止する時間帯は設定されていません/,
+			many: /席の移動で可|満席/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "print",
+		path: "/print",
+		see: {
+			empty: /追記欄（印刷後に受け付けた/,
+			many: /予約一覧（受付用）/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
 		},
 	},
 	{

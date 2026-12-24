@@ -70,12 +70,15 @@ python3 scripts/static-master/import_static_master.py --schema dev --source-url 
 | 本番 | `GCS_STATIC_MASTER_DIR_PATH` と同じ値（配布済みのアプリが読む） | 変えない                                                 |
 | 開発 | `system/static-master/development`                              | `system/static-master/development/`（末尾の `/` が要る） |
 
+書き出しは、定期処理の一覧（`api/src/internal/schedule/scheduled-tasks.ts`、10 分ごと）に含まれている。Cloud Scheduler のジョブは
+環境ごとに 1 件で、すべての定期処理を 1 分ごとの呼び出しから実行する。開発環境は `dev-environment-settings.yml` の `schedule` で登録する。
+本番は次のコマンドで登録する。
+
 ```bash
-gcloud scheduler jobs create http static-master-publish-config \
-  --location="$TASKS_LOCATION" --schedule="*/10 * * * *" --http-method=POST \
-  --uri="$CLOUD_RUN_URL/internal/static-master/publish-config" \
+gcloud scheduler jobs create http production-schedule \
+  --location="$TASKS_LOCATION" --schedule="* * * * *" --http-method=POST \
+  --uri="$CLOUD_RUN_URL/internal/schedule/run" --attempt-deadline=60s \
   --oidc-service-account-email="$TASKS_INVOKER_SA" --oidc-token-audience="$CLOUD_RUN_URL"
-gcloud scheduler jobs run static-master-publish-config --location="$TASKS_LOCATION"   # すぐ 1 回
 ```
 
 API の実行ロールには、公開用のバケットの読み取りと上書きの権限が要る（上書きには `storage.objects.delete` も要る）。

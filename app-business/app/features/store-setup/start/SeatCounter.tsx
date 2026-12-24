@@ -17,7 +17,7 @@ const messages = defineMessages(
 		roomUnit: "室",
 		people: "名",
 		preview: "作成される配置",
-		result: "{tables}卓・{seats}席。隣り合う卓は、つなげて使える組み合わせにします。",
+		result: "{tables}卓・{seats}席。隣り合う卓は、連結できる組み合わせとして登録します。",
 		none: "席数を入力してください",
 		create: "この席数で作成する",
 		later: "概数で構いません。卓の名前・配置・人数は、後で1つずつ変更できます。",

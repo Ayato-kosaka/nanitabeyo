@@ -86,6 +86,8 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
 	const canResend = entry.kind === "delivery_failed" && isResendable(entry.payload.messageKind) && canWrite;
 	const canMerge = entry.kind === "duplicate" && entry.others.length > 0 && canPress("reservation:cancel");
+	// 「店舗情報の修正依頼」も同じ種別で届く。グルメサイトとの食い違いとは、開く画面が違う
+	const isStoreReport = entry.payload.code === "store_report";
 	const link =
 		entry.kind === "waitlist"
 			? { to: `${root}/waitlist`, label: t("waitlist") }
@@ -95,9 +97,16 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					? { to: `${root}/seating?date=${String(entry.payload.serviceDate ?? today)}`, label: t("seating") }
 					: reservation
 						? { to: `${root}/reservations/${reservation.id}?date=${reservation.serviceDate}`, label: t("open1") }
-						: entry.kind === "correction" && can("integration:write")
-							? { to: `${root}/settings/integrations`, label: t("channels") }
-							: null;
+						: isStoreReport
+							? can("store_profile:write")
+								? { to: `${root}/voices?tab=reports`, label: t("openReport") }
+								: null
+							: entry.kind === "correction" && can("integration:write")
+								? {
+										to: `${root}/settings/${entry.payload.code === "pos_webhook_failed" ? "pos" : "integrations"}`,
+										label: t("channels"),
+									}
+								: null;
 	const phone = reservation?.guestPhoneE164;
 	const isCalling = entry.kind === "delivery_failed" && phone;
 
@@ -129,7 +138,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 		<li className="flex flex-col gap-3 py-4 lg:flex-row lg:items-start lg:gap-6">
 			<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-ink-3">
-					<Badge tone={TONE[entry.kind]}>{kind(entry.kind)}</Badge>
+					<Badge tone={TONE[entry.kind]}>{isStoreReport ? t("storeReport") : kind(entry.kind)}</Badge>
 					<Received ms={entry.createdMs} nowMs={nowMs} />
 					{reservation && <SourceName reservation={reservation} />}
 					{entry.assignee && (

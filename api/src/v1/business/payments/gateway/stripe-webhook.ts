@@ -86,5 +86,8 @@ function aboutOf(
     return intentId ? { kind: 'payment', id: intentId } : { kind: 'other' };
   }
   if (type.startsWith('payment_method.')) return { kind: 'card', id };
+  if (type.startsWith('invoice.') && id.startsWith('in_')) {
+    return { kind: 'invoice', id };
+  }
   return { kind: 'other' };
 }

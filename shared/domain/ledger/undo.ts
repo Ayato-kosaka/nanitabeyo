@@ -125,7 +125,15 @@ function undoInsert(draft: Draft, event: LedgerEvent): string[] {
 			if (state.inbox[id]?.status === "open") draft.closeInbox(id);
 			return [];
 		case "service_day":
-			draft.update("service_days", id, { state: "open", frozenMs: null, frozenBy: null, closedMs: null, report: null });
+			// 解除と同じく «人が開けた時刻» を残す（day.ts の unfreezeDay）
+			draft.update("service_days", id, {
+				state: "open",
+				frozenMs: null,
+				frozenBy: null,
+				reviewedMs: draft.occurredMs,
+				closedMs: null,
+				report: null,
+			});
 			return [];
 		default:
 			return [];

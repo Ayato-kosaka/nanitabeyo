@@ -10,6 +10,7 @@ import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerEvent, LedgerState, PatchOp } from "@shared/domain/ledger/types";
 import { permissionFor } from "@shared/domain/ledger/commands";
 import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from "@shared/domain/permissions";
+import { DailyData } from "./daily";
 import { insightsData } from "./insights";
 import { shopData } from "./shop";
 import { TODAY } from "./test";
@@ -81,15 +82,21 @@ export class FakeStore {
 	before: ((mutation: Mutation) => void) | null = null;
 	/** 店の回線が切れた。台帳の口がどれも届かなくなる */
 	isCut = false;
+	/** 会社の管理者がこの人のログインを止めた */
+	isRevoked = false;
+	/** この店の担当から外れた。ログインは残り、店の一覧から消える */
+	isLost = false;
 	/** true の間、書き込みは 6 桁を通すまで断る */
 	needsSecondFactor = false;
 	/** 店長が許した要求。鍵 → 許した中身 */
 	private readonly approvals = new Map<string, string>();
 	readonly options: Options;
+	readonly daily: DailyData;
 
 	constructor(options: Options) {
 		this.options = options;
 		const { ledger = "many" } = options;
+		this.daily = new DailyData(typeof ledger === "string" ? ledger : "many", this.nowMs);
 		this.state = { ...(typeof ledger === "string" ? ledgerOf(ledger) : ledger), storeId: STORE_ID, seq: this.seq };
 	}
 	/** 店の時計。19:10 から、本物と同じ速さで進む。端末の時計（18:00）とはわざとずらしてある */
@@ -134,6 +141,8 @@ export class FakeStore {
 			channel: "staff",
 			batchId: mutationId,
 			newId: () => crypto.randomUUID(),
+			batchEvents:
+				command.type === "batch.undo" ? this.events.filter((event) => event.batchId === command.batchId) : undefined,
 			// 本物の API と同じ: 30 秒より前に押された操作は «後から届いた» として扱う
 			isReplay: nowMs - occurredMs > 30_000,
 		});
@@ -145,8 +154,24 @@ export class FakeStore {
 		return { mutationId, outcome, code, reason: null, warnings: decision.warnings, seq };
 	}
 	changesSince(since: number): ChangesPage {
+		// 営業時間や受付の停止は行の変更として届かない。本物の API と同じく、はじめから取り直させる
+		if (since < this.resetSeq) return { reset: true };
 		const changes = this.log.filter((row) => row.seq > since);
 		return { reset: false, seq: this.seq, hasMore: false, changes, serverTimeMs: this.nowMs() };
+	}
+	private resetSeq = 0;
+	/** 申し送り・受付の停止。書いたら台帳の番号が進む */
+	answerDaily(method: string, path: string, query: URLSearchParams, body: unknown): unknown {
+		const answer = this.daily.answer(method, path, query, body);
+		if (answer !== undefined && method !== "GET") {
+			const seq = ++this.seq;
+			this.log.push({ seq, patch: [] });
+			if (path.startsWith("/special-days")) {
+				this.resetSeq = seq;
+				this.state = { ...this.state, overrides: this.daily.overrides() };
+			}
+		}
+		return answer;
 	}
 	snapshot(serviceDate: string): Snapshot {
 		const state = serviceDate === TODAY ? this.state : { ...emptyDemoStore({ serviceDate }), storeId: STORE_ID };
@@ -203,7 +228,7 @@ export class FakeStore {
 			user: { id: USER_ID, email: "owner@example.com", name: "宇佐美 千歳" },
 			secondFactor: { isEnrolled: false, isRequired: false, verifiedAt: null },
 			organizations: [{ id: store.organizationId, name: store.organizationName, permissions }],
-			stores: [store],
+			stores: this.isLost ? [] : [store],
 			isOperator: false,
 		};
 	}
@@ -254,6 +279,8 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 		] as const,
 	);
 	const base = `/v1/business/stores/${STORE_ID}`;
+	// 変更の合図は届かないものとして扱う。画面は一定の間隔で取りに行く
+	await page.routeWebSocket(/\/realtime\//, () => {});
 	await page.route("**/v1/**", async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
@@ -261,6 +288,8 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 		const fail = (status: number, code: string, details: object = {}) =>
 			route.fulfill({ status, json: { success: false, data: null, code, errorCode: code, details } });
 		if (store.isCut) return route.abort("internetdisconnected");
+		if (store.isRevoked) return fail(401, "BUSINESS_SESSION_REVOKED");
+		if (store.isLost && url.pathname.startsWith(base)) return fail(404, "STORE_NOT_FOUND");
 		switch (`${request.method()} ${url.pathname}`) {
 			case "GET /v1/business/me":
 				return ok(store.me());
@@ -312,6 +341,11 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 					if (events) return ok(store.history(id));
 					const detail = store.detail(id);
 					return detail ? ok(detail) : fail(404, "NOT_FOUND");
+				}
+				if (url.pathname.startsWith(base)) {
+					const body: unknown = request.postData() ? request.postDataJSON() : null;
+					const daily = store.answerDaily(request.method(), url.pathname.slice(base.length), url.searchParams, body);
+					if (daily !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(daily);
 				}
 				const kind = typeof options.ledger === "string" ? options.ledger : "many";
 				const shop = request.method() === "GET" ? readData(kind, url.pathname.slice(base.length)) : undefined;

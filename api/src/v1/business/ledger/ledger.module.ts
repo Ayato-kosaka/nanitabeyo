@@ -9,5 +9,7 @@ import { LedgerService } from './ledger.service';
   imports: [LedgerCoreModule],
   controllers: [LedgerController],
   providers: [CalendarService, LedgerService],
+  // POS の画面の中で開く台帳（v1/partner）が、同じ読み書きを使う
+  exports: [CalendarService, LedgerService],
 })
 export class LedgerModule {}

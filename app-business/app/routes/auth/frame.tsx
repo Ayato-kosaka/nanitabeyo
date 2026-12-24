@@ -6,11 +6,11 @@ import { PageTitle } from "../../ui";
 export function AuthFrame({ title, lead, children }: { title: string; lead?: ReactNode; children: ReactNode }) {
 	return (
 		<div className="flex min-h-dvh flex-col bg-surface">
-			<PageTitle>{`${title} | なに食べよ お店の画面`}</PageTitle>
+			<PageTitle>{`${title} | なに食べよ 店舗管理画面`}</PageTitle>
 			<header className="px-gutter py-3">
 				<Link to="/" reloadDocument className="inline-flex min-h-tap items-center gap-2 font-bold">
 					<img src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-s" />
-					なに食べよ <span className="font-normal text-ink-3">お店の画面</span>
+					なに食べよ <span className="font-normal text-ink-3">店舗管理画面</span>
 				</Link>
 			</header>
 			<main

@@ -1,10 +1,9 @@
-import type { PaySession } from "@shared/contracts/payments";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe, type Appearance, type StripeElementLocale } from "@stripe/stripe-js";
 import { useState, type FormEvent } from "react";
 import { useLocale, type Locale } from "../../../lib/i18n";
 import { Button, Skeleton } from "../../../ui";
-import { payProblemOf, type Pay, type PayText } from "./usePay";
+import { type CardEntry, type CardSession, payProblemOf, type PayText } from "./usePay";
 
 const LOCALES: Record<Locale, StripeElementLocale> = {
 	ja: "ja",
@@ -14,8 +13,8 @@ const LOCALES: Record<Locale, StripeElementLocale> = {
 	ko: "ko",
 };
 type Props = {
-	pay: Pay;
-	session: PaySession;
+	pay: Pick<CardEntry, "sync">;
+	session: CardSession;
 	submitText: string;
 	onProblem: (problem: PayText | null) => void;
 };
@@ -44,7 +43,7 @@ export default function CardForm({ session, ...rest }: Props) {
 	const locale = useLocale();
 	const [stripe] = useState(() =>
 		// 店の口座の上で直接払う。口座を渡さないと «その支払いは無い» と断られる
-		loadStripe(session.publishableKey ?? "", { stripeAccount: session.accountId }),
+		loadStripe(session.publishableKey ?? "", session.accountId ? { stripeAccount: session.accountId } : undefined),
 	);
 	const [appearance] = useState(appearanceNow);
 	return (

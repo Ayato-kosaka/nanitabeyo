@@ -43,7 +43,7 @@ export function GuestPreview({ page, hours }: { page: StorePage; hours: StoreHou
 							) : (
 								<ul className="flex flex-col gap-1">
 									{weekSummary(hours.week).map(({ days, slots }) => (
-										<li key={days} className="flex gap-3">
+										<li key={days} className="flex flex-wrap gap-x-3">
 											<span className="shrink-0">{days}</span>
 											<span className="flex flex-wrap gap-x-3">
 												{slots.length === 0 && t("closed")}

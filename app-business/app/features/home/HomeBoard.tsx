@@ -20,6 +20,7 @@ import {
 	useStatusText,
 	visualStatusOf,
 } from "../ledger";
+import { NotesSection } from "../ledger/notes/NotesStrip";
 import { homeMessages } from "./messages";
 import { careOf, coursesOf, isLargeParty, loadsOf, todosOf, upcomingOf, type Todo } from "./today";
 
@@ -45,6 +46,7 @@ export function HomeBoard({ state, nowMs, isToday }: { state: LedgerState; nowMs
 		<div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
 			<div>
 				<TodoSection state={state} todos={todos} isToday={isToday} next={upcoming[0] ?? null} />
+				<NotesSection state={state} />
 				{isEmpty && hasTables ? (
 					<EmptyState
 						title={t("none")}
@@ -375,6 +377,7 @@ function CareSection({ state }: { state: LedgerState }) {
 function LoadSection({ state, isToday }: { state: LedgerState; isToday: boolean }) {
 	const t = useT(homeMessages);
 	const shared = useT(ledgerMessages);
+	const { store } = useStore();
 	const { timeZone, settings } = state;
 	const loads = useMemo(
 		() => loadsOf(state, (ms) => Math.floor(toServiceTime(new Date(ms), timeZone, settings.dayEndHour).minute / 60)),
@@ -382,7 +385,13 @@ function LoadSection({ state, isToday }: { state: LedgerState; isToday: boolean 
 	);
 	const courses = useMemo(() => coursesOf(state), [state]);
 	return (
-		<Section title={t("load")}>
+		<Section
+			title={t("load")}
+			aside={
+				<LinkButton variant="quiet" to={`/app/${store.id}/print?date=${state.serviceDate}`}>
+					{t("printOpen")}
+				</LinkButton>
+			}>
 			<dl className="flex flex-col divide-y divide-line border-y border-line">
 				{loads.map((period) => (
 					<div key={period.id} className="flex flex-col gap-1.5 py-3">

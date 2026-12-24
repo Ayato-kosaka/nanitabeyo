@@ -10,12 +10,18 @@ import { isSubstringIndexable } from './restaurant-name-match-mode';
 import { isColumnLocked, isShownLink } from './store-overrides';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { PrismaRestaurants } from '../../../../shared/converters/convert_restaurants';
-import { Prisma } from '../../../../shared/prisma/client';
+import {
+  Prisma,
+  type restaurant_hours_exceptions,
+} from '../../../../shared/prisma/client';
 import { QueryRestaurantsDto, QuerySavedRestaurantsDto } from '@shared/v1/dto';
 import { RESTAURANT_PROFILE_LINK_KINDS } from '@shared/v1/res';
 import { DishMediaEntryEntity } from '../dish-media/dish-media.repository';
 import { USABLE_DISH_MEDIA_CONDITIONS } from '../dish-media/usable-dish-media-filter';
 import { roundToOneDecimal } from '../../core/utils/backend-utils';
+
+/** 日付だけを渡す。時刻つきで渡すと、DB の接続の時間帯によって前後の日になる */
+const isoDate = (at: Date): string => at.toISOString().slice(0, 10);
 
 /**
  * #1779 検索・保存一覧が読む店の形。
@@ -1091,26 +1097,28 @@ export class RestaurantsRepository {
     });
   }
 
-  /** 臨時休業・特別営業。`slot_no` はまだ無い DB があるので読まない（並びは時刻で決まる） */
+  /**
+   * 臨時休業・特別営業。
+   *
+   * 【設計】`slot_no` はまだ無い DB がある。主キーの一部なので、Prisma の `findMany` は `select` に
+   * 書かなくても内部で読み、その DB では失敗する。使う列だけを SQL で読む（並びは時刻で決まる）。
+   */
   async findUpcomingHoursExceptions(
     tx: Prisma.TransactionClient,
     restaurantId: string,
     from: Date,
     to: Date,
   ) {
-    return tx.restaurant_hours_exceptions.findMany({
-      where: {
-        restaurant_id: restaurantId,
-        exception_date: { gte: from, lte: to },
-      },
-      select: {
-        source: true,
-        exception_date: true,
-        is_closed: true,
-        opens_at: true,
-        closes_at: true,
-      },
-    });
+    return tx.$queryRaw<
+      Pick<
+        restaurant_hours_exceptions,
+        'source' | 'exception_date' | 'is_closed' | 'opens_at' | 'closes_at'
+      >[]
+    >`
+      SELECT source, exception_date, is_closed, opens_at, closes_at
+      FROM restaurant_hours_exceptions
+      WHERE restaurant_id = ${restaurantId}::uuid
+        AND exception_date BETWEEN ${isoDate(from)}::date AND ${isoDate(to)}::date`;
   }
 
   /* ------------------------------------------------------------------ */

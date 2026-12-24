@@ -214,7 +214,16 @@ export function awaitDayConfirm(draft: Draft): void {
 	draft.notify("freeze_confirm", null, { code: "ready_to_freeze", serviceDate: draft.state.serviceDate });
 }
 export function unfreezeDay(draft: Draft): void {
-	changeDay(draft, "unfreeze", "open", "unfrozen", { frozenMs: null, frozenBy: null });
+	// 解除した時刻を残す。残さないと、締めの時刻を過ぎた日は 1 分後に自動でまた締まる（clock.ts の plannedDue）
+	changeDay(draft, "unfreeze", "open", "unfrozen", {
+		frozenMs: null,
+		frozenBy: null,
+		reviewedMs: draft.occurredMs,
+		reviewedBy: draft.ctx.actor.id,
+	});
+	for (const item of Object.values(draft.state.inbox)) {
+		if (item.status === "open" && item.kind === "freeze_confirm") draft.closeInbox(item.id);
+	}
 }
 export function reopenDay(draft: Draft): void {
 	changeDay(draft, "reopen", "frozen", "reopened", { closedMs: null, report: null });

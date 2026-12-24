@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { LedgerCommand, ReservationChanges } from "../commands";
 import { decide, type LedgerContext } from "../decide";
-import { mergeField, reconcile } from "../merge";
+import { mergeField, reconcile, reconcileAll } from "../merge";
 import { applyPatch } from "../patch";
 import type { LedgerEvent, LedgerState } from "../types";
 import {
@@ -346,4 +346,23 @@ test("別の端末がもう済ませた操作は、送れなかったことに�
 		"merged:already_done",
 	);
 	assert.equal(merge(base, act("none", "seat"), replay("18:58")).line, "rejected:not_found");
+});
+
+test("続きの操作を 1 回で当てる: 両方が残る。後ろが断られたら、前も残らない", () => {
+	const held = play(store(), phone("h", "19:00", 2, { hold: true }));
+	const contact: LedgerCommand = { type: "reservation.update", id: "h", changes: { guestName: "佐藤" } };
+	const ctx = guest({ nowMs: held.reservations.h.createdMs + 1000 });
+	const both = reconcileAll(held, [contact, act("h", "confirm")], ctx);
+	assert.ok(both.decision.ok);
+	const { patch, events, state } = both.decision;
+	assert.deepEqual([both.outcome, both.code], ["applied", "ok"]);
+	assert.deepEqual(
+		events.filter((event) => event.entity === "reservation").map((event) => event.kind),
+		["changed", "confirmed"],
+	);
+	assert.deepEqual([state.reservations.h.status, state.reservations.h.guestName], ["confirmed", "佐藤"]);
+	assert.deepEqual(applyPatch(held, patch), state);
+	assertConsistent(state);
+	const refused = reconcileAll(held, [contact, { ...contact, id: "none" }], ctx);
+	assert.deepEqual([refused.outcome, refused.code, refused.decision.ok], ["rejected", "not_found", false]);
 });

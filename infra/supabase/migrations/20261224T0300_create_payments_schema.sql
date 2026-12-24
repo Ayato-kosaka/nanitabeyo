@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS payments.payments (
   terms_snapshot      jsonb NOT NULL DEFAULT '{}'::jsonb,
   agreed_at           timestamptz NULL,
   failure_code        text NULL,
-  -- 自動で取れなかったとき、客が自分で払うページ（/pay/<合言葉>）。合言葉はハッシュだけを持つ
+  -- 自動で取れなかったとき、客が自分で払うページ（/pay/<トークン>）。トークンはハッシュだけを持つ
   link_token_hash     text NULL UNIQUE,
   link_expires_at     timestamptz NULL,
   idempotency_key     text NOT NULL,

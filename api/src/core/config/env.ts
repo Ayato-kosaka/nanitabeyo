@@ -213,8 +213,20 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET_PLATFORM: z.string().optional(),
   STRIPE_WEBHOOK_SECRET_CONNECT: z.string().optional(),
   STRIPE_WEBHOOK_SECRET_ACCOUNTS: z.string().optional(),
+  /**
+   * #2197 利用料の請求書に載せる発行者。登録番号は、適格請求書発行事業者の登録が済んでから入れる
+   * （空の間は «登録番号なし» の請求書になり、画面にもそう表示する）。
+   */
+  BILLING_ISSUER_NAME: z.string().max(100).optional(),
+  BILLING_ISSUER_ADDRESS: z.string().max(300).optional(),
+  BILLING_REGISTRATION_NUMBER: z
+    .string()
+    .regex(/^T\d{13}$/)
+    .optional(),
   /** #2194 店向けの画面と客の予約の画面の URL の前半。客へ送るリンクに使う。未設定ならリンクを作れない */
   BUSINESS_WEB_BASE_URL: z.string().url().optional(),
+  /** #2194 POS への通知を localhost にも送る（手元の模擬の POS と試験で使う）。本番では効かない */
+  PARTNER_WEBHOOK_ALLOW_LOCAL: z.enum(['true', 'false']).optional(),
 });
 
 /**

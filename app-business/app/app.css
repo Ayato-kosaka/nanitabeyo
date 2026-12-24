@@ -220,4 +220,24 @@
 	.no-print {
 		display: none !important;
 	}
+	/* 画面の枠（店舗・会社のどちらでも）の高さとスクロールの制限を解除する。解除しないと、紙が 1 枚目で切れる */
+	body :has([data-paper]) {
+		display: block;
+		height: auto;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		overflow: visible;
+	}
+	body:has([data-paper]) header:not([data-paper] *) {
+		display: none;
+	}
+	[data-paper] {
+		width: auto !important;
+		zoom: 1 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		box-shadow: none !important;
+	}
 }

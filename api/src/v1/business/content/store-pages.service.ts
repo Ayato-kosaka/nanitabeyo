@@ -4,20 +4,22 @@ import type {
   PublicNews,
   PublicPhoto,
   PublicPhotos,
+  PublicReply,
   PublicVideo,
 } from '@shared/contracts/menus';
+import type { NewsTranslations } from '@shared/contracts/storeNews';
 import type { PhotoKind } from '@shared/contracts/storeMedia';
 import {
   isInPeriod,
   type MenuLanguage,
   toPublicMenu,
-  type Translations,
 } from '@shared/domain/menu';
 import { BusinessTransaction } from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
 import { toStoreImage } from '../media/store-image-files';
 import { MenuPublisher } from '../menus/menu-publisher';
 import { MenuReader, type StoreClock } from '../menus/menu-reader';
+import { VoicesService } from './voices.service';
 
 const MAX_NEWS = 20;
 const MAX_VIDEOS = 60;
@@ -36,6 +38,7 @@ export class StorePagesService {
     private readonly transaction: BusinessTransaction,
     private readonly reader: MenuReader,
     private readonly publisher: MenuPublisher,
+    private readonly voices: VoicesService,
   ) {}
 
   async menus(restaurantId: string, language: string): Promise<PublicMenus> {
@@ -52,13 +55,18 @@ export class StorePagesService {
       (menu) => menu.status === 'published' && isInPeriod(menu, serviceDate),
     );
     if (shown.length === 0) return { menus: [], updatedMs: null };
-    const [{ sections, items }, tax] = await Promise.all([
+    const [{ sections, items }, tax, videos] = await Promise.all([
       this.reader.contents(
         shown.map((menu) => menu.id),
         serviceDate,
       ),
       this.reader.tax(serviceDate),
+      this.videos(restaurantId),
     ]);
+    const videosOf = new Map<string, string[]>();
+    for (const { dishMediaId, menuItemIds } of videos)
+      for (const itemId of menuItemIds)
+        videosOf.set(itemId, [...(videosOf.get(itemId) ?? []), dishMediaId]);
     return {
       menus: shown
         .map((menu) =>
@@ -68,6 +76,7 @@ export class StorePagesService {
             items.filter((item) => item.menuId === menu.id),
             tax,
             language,
+            videosOf,
           ),
         )
         .filter((menu) => menu.sections.length > 0),
@@ -134,16 +143,36 @@ export class StorePagesService {
         image: toStoreImage(row.image_path),
         startsMs: row.starts_at.getTime(),
         endsMs: row.ends_at.getTime(),
+        showsOnBooking: row.shows_on_booking,
       };
     });
   }
 
-  /** 店が並べた投稿。上に固定したもの → 新しく足したもの の順。中身は投稿の口（/v1/dish-media）が返す */
+  /**
+   * 店が並べた投稿。上に固定したもの → 新しく足したもの の順。中身は投稿の口（/v1/dish-media）が返す。
+   * 削除されたものと、SNS の側で再生できないと分かったものは出さない。
+   */
   async videos(restaurantId: string): Promise<PublicVideo[]> {
     const store = await this.findStore(restaurantId);
     if (!store) return [];
     const rows = await this.transaction.db.restaurant_featured_media.findMany({
-      where: { owner_store_id: store.storeId, is_published: true },
+      where: {
+        owner_store_id: store.storeId,
+        is_published: true,
+        dish_media: {
+          is: {
+            deleted_at: null,
+            OR: [
+              { dish_media_external_embeddings: { is: null } },
+              {
+                dish_media_external_embeddings: {
+                  is: { playback_status: { not: 'not_playable' } },
+                },
+              },
+            ],
+          },
+        },
+      },
       orderBy: [
         { pinned_order: { sort: 'asc', nulls: 'last' } },
         { created_at: 'desc' },
@@ -153,13 +182,43 @@ export class StorePagesService {
         dish_media_id: true,
         pinned_order: true,
         social_account_id: true,
+        dish_media: {
+          select: {
+            restaurant_menu_item_media: {
+              where: {
+                restaurant_menu_items: {
+                  is: {
+                    deleted_at: null,
+                    is_hidden: false,
+                    restaurant_menus: {
+                      is: {
+                        owner_store_id: store.storeId,
+                        is_published: true,
+                        deleted_at: null,
+                      },
+                    },
+                  },
+                },
+              },
+              select: { menu_item_id: true },
+            },
+          },
+        },
       },
     });
     return rows.map((row) => ({
       dishMediaId: row.dish_media_id,
       isPinned: row.pinned_order !== null,
       isOfficial: row.social_account_id !== null,
+      menuItemIds: row.dish_media.restaurant_menu_item_media.map(
+        (link) => link.menu_item_id,
+      ),
     }));
+  }
+
+  async replies(restaurantId: string): Promise<PublicReply[]> {
+    const store = await this.findStore(restaurantId);
+    return store ? this.voices.published(store.storeId) : [];
   }
 
   /** その店のページを持っている店。店そのものが無ければ 404 */
@@ -182,7 +241,3 @@ export class StorePagesService {
     return store && { storeId: store.id, timezone: store.timezone };
   }
 }
-
-type NewsTranslations = Partial<
-  Record<keyof Translations, { title?: string; body?: string }>
->;

@@ -14,7 +14,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		see: {
 			many: "312組 1,048名",
 			one: "28組 84名",
-			empty: "登録されている店はありません",
+			empty: "登録されている店舗はありません",
 			error: "表示できませんでした",
 			offline: "インターネットに接続されていません",
 			forbidden: /権限/,
@@ -76,7 +76,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "store-devices",
 		path: `${store}/settings/staff?tab=devices`,
-		see: { many: "未送信の操作 4件", one: "レジ横の iPad", empty: "店の端末はまだ登録されていません" },
+		see: { many: "未送信の操作 4件", one: "レジ横の iPad", empty: "店舗の端末はまだ登録されていません" },
 	},
 	{
 		name: "store-logins",
@@ -84,7 +84,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		see: { many: "朝倉 すみれ", one: "宇佐美 千歳" },
 	},
 	{ name: "store-log", path: `${store}/settings/staff?tab=log`, see: { many: "権限がなく、実行されませんでした" } },
-	{ name: "choose-store", path: "/app?all=1", see: { many: "灯り 梅田", empty: "登録されている店はありません" } },
+	{ name: "choose-store", path: "/app?all=1", see: { many: "灯り 梅田", empty: "登録されている店舗はありません" } },
 	{ name: "my-settings", path: "/app/me", see: { many: "不明な端末", error: "表示できませんでした" } },
 	{ name: "invite", path: `/invite/${INVITE_TOKEN}`, see: { many: "灯り商店に招待されています" } },
 ];
@@ -139,7 +139,7 @@ test("メンバーを招待する → リンクを渡す", async ({ page }, info
 	await expect(sheet.getByLabel("メールアドレス", { exact: true })).toHaveAttribute("aria-invalid", "true");
 	await sheet.getByLabel("名前").fill("朝倉 すみれ");
 	await sheet.getByLabel("メールアドレス", { exact: true }).fill("sumire@example.com");
-	await sheet.getByRole("combobox", { name: "担当する店" }).selectOption({ label: "灯り 梅田" });
+	await sheet.getByRole("combobox", { name: "担当する店舗" }).selectOption({ label: "灯り 梅田" });
 	await inspect(page, info.project.name, "org-members/invite");
 	await sheet.getByRole("button", { name: "招待リンクを作成する" }).click();
 	await expect(page.getByText("メールは送信されません")).toBeVisible();
@@ -155,9 +155,9 @@ test("メンバーを招待する → リンクを渡す", async ({ page }, info
 test("メンバーの役割を変える・理由を選んで利用を停止する", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/members");
-	await press(page, /早乙女 京香さんの詳細を開く/);
+	await press(page, /早乙女 京香さんの詳細を表示する/);
 	await page.getByRole("combobox", { name: "役割" }).selectOption({ label: "本部" });
-	await expect(page.getByRole("combobox", { name: "担当する店" })).toHaveCount(0);
+	await expect(page.getByRole("combobox", { name: "担当する店舗" })).toHaveCount(0);
 	await inspect(page, info.project.name, "org-members/edit");
 	await press(page, "保存する");
 	await expect
@@ -166,7 +166,7 @@ test("メンバーの役割を変える・理由を選んで利用を停止す�
 			method: "PATCH",
 			body: { roles: [{ role: "admin", storeId: null, groupId: null }] },
 		});
-	await press(page, /鳴海 遥斗さんの詳細を開く/);
+	await press(page, /鳴海 遥斗さんの詳細を表示する/);
 	await press(page, "利用を停止する");
 	const asking = page.getByRole("alertdialog");
 	await asking.getByRole("combobox", { name: "理由" }).selectOption({ label: "退職" });
@@ -192,7 +192,7 @@ test("役割でできることを変えると、対象の人を見せてから�
 	if (isShooting)
 		await page.screenshot({ path: `shots/org-roles/${info.project.name}-savebar.png`, animations: "disabled" });
 	await press(page, "保存する");
-	await expect(page.getByText("スタッフ: メンバー 28人・店の端末 24人")).toBeVisible();
+	await expect(page.getByText("スタッフ: メンバー 28人・店舗の端末 24人")).toBeVisible();
 	await inspect(page, info.project.name, "org-roles/confirm");
 	await press(page, "変更する");
 	await expect.poll(() => sent.map((row) => row.path)).toEqual([`/v1/business/organizations/${ORG_ID}/roles/staff`]);

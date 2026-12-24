@@ -13,21 +13,21 @@ test("電話を受けながら、1 枚の画面で入れて、直して、直し
 	if ((await result.getAttribute("data-placed")) !== "true") await way.click();
 	await expect(result).toHaveAttribute("data-placed", "true");
 	await page.getByLabel("お名前").fill("久遠寺 透子");
-	await page.getByRole("main").getByRole("button", { name: "予約を入れる" }).click();
+	await page.getByRole("main").getByRole("button", { name: "予約を登録する" }).click();
 
 	// 入れたら、台帳でその予約が開いている
 	await expect(page).toHaveURL(/\/ledger\?date=2026-12-26&r=/);
 	await page.getByRole("link", { name: "内容の変更・履歴" }).click();
 	await expect(page.getByRole("heading", { name: "久遠寺 透子 様" })).toBeVisible();
 
-	await page.getByRole("button", { name: "変える", exact: true }).click();
+	await page.getByRole("button", { name: "変更する", exact: true }).click();
 	await page.getByRole("button", { name: "2名", exact: true }).click();
 	await page.getByLabel("申し送り").fill("窓ぎわを希望");
 	await page.getByRole("button", { name: "この内容にする" }).click();
 	const history = page.getByTestId("history");
 	await expect(history).toContainText("人数 3 → 2");
 	await expect(history).toContainText("申し送り 窓ぎわを希望");
-	await expect(history).toContainText("予約を入れた");
+	await expect(history).toContainText("予約を登録した");
 
 	await history.getByRole("button", { name: "この変更を戻す" }).first().click();
 	await expect(history).toContainText("元に戻した");
@@ -53,7 +53,7 @@ test("日の分からないリンクからでも、予約の画面が開く", as
 	await page.goto(`${store.root}/reservations/${row.id}`);
 	await expect(page.getByRole("heading", { name: "清水 由美 様" })).toBeVisible();
 	await page.goto(`${store.root}/reservations/00000000-0000-4000-8000-000000000000`);
-	await expect(page.getByText("この予約はもうありません")).toBeVisible();
+	await expect(page.getByText("この予約は見つかりません")).toBeVisible();
 });
 
 test("切れている間は、電話でどう答えるかを出して、仮で受ける", async ({ page, context, guard }, { project }) => {
@@ -65,11 +65,11 @@ test("切れている間は、電話でどう答えるかを出して、仮で�
 	store.isCut = true;
 	await context.setOffline(true);
 	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 15_000 });
-	await page.getByRole("button", { name: "予約を入れる" }).click();
-	const form = page.getByRole("dialog", { name: "予約を入れる" });
+	await page.getByRole("button", { name: "予約を登録する" }).click();
+	const form = page.getByRole("dialog", { name: "予約を登録する" });
 	await expect(form.getByTestId("seat-result")).toContainText("仮で受けられます");
 	await form.getByLabel("お名前").fill("久遠寺 透子");
-	await form.getByRole("button", { name: "仮で受ける" }).click();
+	await form.getByRole("button", { name: "仮受付で登録する" }).click();
 	await expect(page.locator("[data-card]", { hasText: "久遠寺 透子" })).toContainText("仮受付");
 
 	store.isCut = false;

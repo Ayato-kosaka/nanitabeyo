@@ -7,7 +7,7 @@ import { AccountFrame } from "../../shell/AccountFrame";
 import { SecondFactorGate } from "../../shell/SecondFactorGate";
 import { EmptyState, ErrorState, LinkTabs, SkeletonRows } from "../../ui";
 
-/** 運営の画面。店の権限とは別で、運営に登録された人だけが開ける（API も同じ判定をする） */
+/** 運営管理画面。店の権限とは別で、運営に登録された人だけが開ける（API も同じ判定をする） */
 export default function OpsLayout() {
 	const session = useSession();
 	const { pathname } = useLocation();
@@ -27,7 +27,7 @@ function OperatorOnly() {
 	const me = useMe();
 	if (me.isPending) return <SkeletonRows />;
 	if (!me.data) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
-	// 運営の画面があることも、関係の無い人には教えない
+	// 運営管理画面があることも、関係の無い人には教えない
 	if (!me.data.isOperator) return <EmptyState title="ページが見つかりません" />;
 	return (
 		<>
@@ -35,11 +35,14 @@ function OperatorOnly() {
 				<LineDown />
 			</div>
 			<LinkTabs
-				label="運営の画面"
+				label="運営管理画面"
 				className="sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
 				items={[
 					{ to: "/ops", label: "本人確認" },
 					{ to: "/ops/reviews", label: "店舗の申請" },
+					{ to: "/ops/leads", label: "導入の申込み" },
+					{ to: "/ops/support", label: "お問い合わせ" },
+					{ to: "/ops/billing", label: "利用料" },
 				]}
 			/>
 			<Outlet />

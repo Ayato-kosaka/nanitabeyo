@@ -8,9 +8,9 @@ import { defineMessages, useT } from "../lib/i18n";
 /** 予約に対して押すボタンの名前。詳細・一覧・フロア・知らせで同じ言葉を使う */
 export const actionMessages = defineMessages<ReservationAction>(
 	{
-		submit: "返事待ちにする",
-		confirm: "受ける",
-		decline: "断る",
+		submit: "承認待ちにする",
+		confirm: "承認する",
+		decline: "お断りする",
 		seat: "お通しする",
 		pay: "会計済み",
 		leave: "退店",
@@ -36,18 +36,18 @@ export const actionMessages = defineMessages<ReservationAction>(
 
 const messages = defineMessages(
 	{
-		create: "{name} {party}名の予約を入れる",
-		walkIn: "飛び込み {party}名をお通しする",
+		create: "{name} {party}名の予約を登録する",
+		walkIn: "予約なしのお客様 {party}名をお通しする",
 		update: "{name} の内容を変更する",
-		move: "{name} の卓を変える",
-		unassign: "{name} の卓を外す",
-		extend: "{name} の時間を変える",
-		moveMany: "{count}組の予約をまとめて動かす",
-		block: "卓を使えない時間にする",
-		unblock: "使えない時間を戻す",
+		move: "{name} の卓を変更する",
+		unassign: "{name} の卓を未定にする",
+		extend: "{name} の滞在時間を変更する",
+		moveMany: "{count}組の予約を一括で移動する",
+		block: "卓の利用を停止する",
+		unblock: "卓の利用を再開する",
 		waitlist: "キャンセル待ちを変更する",
-		day: "この日の締めを変える",
-		pause: "ネット受付を止める・戻す",
+		day: "この日の締めの状態を変更する",
+		pause: "ネット受付の停止・再開",
 		inbox: "受付箱を確認済みにする",
 		undo: "直前の操作を元に戻す",
 		action: "{name}: {action}",

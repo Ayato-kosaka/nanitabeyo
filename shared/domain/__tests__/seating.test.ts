@@ -164,3 +164,57 @@ test("ばらばらな 60 日ぶんで、重なり・固定の移動・定員超�
 		}
 	}
 });
+
+test("数えて «満席» と言い切る近道は、全部を試した答えと必ず同じ", () => {
+	class Exhaustive extends SeatingPlan {
+		override isPackedFor(): boolean {
+			return false;
+		}
+	}
+	let seed = 7;
+	const random = (n: number) => {
+		seed = (seed * 48271) % 2147483647;
+		return seed % n;
+	};
+	const pick = <T>(items: readonly T[]): T => items[random(items.length)];
+	const counts = { ok: 0, shortcut: 0, full: 0 };
+	for (let round = 0; round < 3000; round++) {
+		const tables = Array.from({ length: 2 + random(5) }, (_, i) =>
+			table(`T${i}`, pick([2, 2, 4, 6]), { isShared: random(6) === 0, seatTypeId: pick(["table", "room"]) }),
+		);
+		const groups: SeatingTableGroup[] = random(2)
+			? [
+					{
+						id: "G",
+						tableIds: ["T0", "T1"],
+						minParty: 1,
+						maxParty: tables[0].maxParty + tables[1].maxParty,
+						priority: 100,
+					},
+				]
+			: [];
+		const blocks = random(4) ? [] : [{ tableId: pick(tables).id, startMs: 18 * HOUR, endMs: 19 * HOUR }];
+		// 店の人が重ねた組・小さい卓に無理に入れた組も混ぜる
+		const bookings = Array.from({ length: 1 + random(9) }, (_, i) => {
+			const from = 17 + random(8) / 2;
+			const on = random(5) || groups.length === 0 ? [pick(tables).id] : ["T0", "T1"];
+			return booking(`b${i}`, 1 + random(6), from, from + pick([1, 1.5, 2]), on, {
+				isFixed: random(4) === 0,
+				isReluctant: random(4) === 0,
+				seatTypeId: random(5) ? null : pick(["table", "room"]),
+			});
+		});
+		const from = 17 + random(8) / 2;
+		const request = ask(1 + random(6), from, from + pick([1, 1.5, 2]), random(4) ? null : "table");
+		const input = { tables, groups, blocks, bookings };
+		const plan = new SeatingPlan(input);
+		const limits = { maxMoves: 3, maxSteps: 1_000_000 };
+		const answer = plan.tryPlace(request, limits);
+		assert.deepEqual(answer, new Exhaustive(input).tryPlace(request, limits), JSON.stringify({ input, request }));
+		if (answer.ok) counts.ok += 1;
+		else if (plan.isPackedFor(request)) counts.shortcut += 1;
+		else counts.full += 1;
+	}
+	// どの答えも十分な数だけ出ている（片寄った例だけで «同じ» と言わない）
+	assert.ok(counts.ok > 300 && counts.shortcut > 300, JSON.stringify(counts));
+});

@@ -160,3 +160,70 @@ REVOKE ALL ON SCHEMA voice FROM PUBLIC;
 GRANT USAGE ON SCHEMA voice TO app_api_rw;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA voice TO app_api_rw;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA voice TO app_api_rw;
+
+-- ==============================================================================
+-- 台帳の更新の通知（Realtime）。店の画面に «台帳が変わった» とだけ通知し、画面は GET /changes を呼ぶ
+-- ==============================================================================
+-- 【設計】
+-- - 流すのは番号だけ。予約の中身を載せると、API の権限の判定・伏せ字と別に、もう 1 つ同じ判定が要る。
+-- - Supabase の realtime スキーマは、手元の Postgres と試験の DB には無い。無ければ何もしない
+--   （画面は合図が無くても 10 秒ごとに取りに行くので、遅くなるだけで同じに動く）。
+-- - 送るのは DB の関数。API に service_role の鍵を持たせずに済む。
+-- - 聞く先（topic）は 2 種類。どちらも private チャンネルで、下の規則が通した相手だけが入れる。
+--     ledger:<店>          … ログインした人。所属と担当の店を見る
+--     ledger:<店>:<端末>   … 共用端末。Supabase のログインを持たないので、登録済みの端末の ID を鍵にする
+--   画面から流し込む規則は作らない（合図を送れるのは DB だけ）。
+CREATE OR REPLACE FUNCTION booking.signal_ledger(p_store_id uuid, p_seq bigint) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE topic text;
+BEGIN
+  IF to_regprocedure('realtime.send(jsonb, text, text, boolean)') IS NULL THEN RETURN false; END IF;
+  FOR topic IN
+    SELECT 'ledger:' || p_store_id
+    UNION ALL
+    SELECT 'ledger:' || p_store_id || ':' || v.id FROM business.devices v
+    WHERE v.store_id = p_store_id AND v.revoked_at IS NULL AND v.last_seen_at > now() - interval '1 day'
+  LOOP
+    EXECUTE 'SELECT realtime.send($1, $2, $3, true)' USING jsonb_build_object('seq', p_seq), 'changed', topic;
+  END LOOP;
+  RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION booking.signal_ledger(uuid, bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION booking.signal_ledger(uuid, bigint) TO app_api_rw;
+
+CREATE OR REPLACE FUNCTION booking.can_hear_ledger(p_topic text) RETURNS boolean
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE part text[] := regexp_match(p_topic, '^ledger:([0-9a-f-]{36})(?::([0-9a-f-]{36}))?$');
+BEGIN
+  IF part IS NULL THEN RETURN false; END IF;
+  IF part[2] IS NOT NULL THEN
+    RETURN EXISTS (SELECT 1 FROM business.devices v
+      WHERE v.id = part[2]::uuid AND v.store_id = part[1]::uuid AND v.revoked_at IS NULL);
+  END IF;
+  -- 役割の範囲は 事業者の全店 / 店のまとまり / 店（20261224T0000 の business.member_roles）
+  RETURN EXISTS (
+    SELECT 1 FROM business.stores s
+      JOIN business.members m ON m.organization_id = s.organization_id
+      JOIN business.member_roles r ON r.member_id = m.id
+    WHERE s.id = part[1]::uuid AND m.user_id = (SELECT auth.uid()) AND m.status = 'active'
+      AND (r.store_id = s.id
+        OR (r.store_id IS NULL AND r.group_id IS NULL)
+        OR r.group_id IN (SELECT g.group_id FROM business.store_group_members g WHERE g.store_id = s.id)));
+EXCEPTION WHEN invalid_text_representation THEN
+  RETURN false;
+END $$;
+REVOKE ALL ON FUNCTION booking.can_hear_ledger(text) FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF to_regclass('realtime.messages') IS NULL OR to_regprocedure('realtime.topic()') IS NULL THEN
+    RAISE NOTICE 'realtime が無いので、台帳の合図の規則は作りません';
+    RETURN;
+  END IF;
+  GRANT EXECUTE ON FUNCTION booking.can_hear_ledger(text) TO anon, authenticated;
+  EXECUTE 'DROP POLICY IF EXISTS nb_ledger_signal_read ON realtime.messages';
+  EXECUTE $policy$
+    CREATE POLICY nb_ledger_signal_read ON realtime.messages FOR SELECT TO anon, authenticated
+    USING (extension = 'broadcast' AND booking.can_hear_ledger((SELECT realtime.topic())))
+  $policy$;
+END $$;

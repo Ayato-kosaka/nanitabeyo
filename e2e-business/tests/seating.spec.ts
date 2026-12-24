@@ -22,22 +22,22 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 	await expect(result).toBeVisible();
 	if ((await result.getAttribute("data-placed")) !== "true") await result.getByRole("button").first().click();
 	await page.getByLabel("お名前").fill("久遠寺 透子");
-	await page.getByRole("main").getByRole("button", { name: "予約を入れる" }).click();
+	await page.getByRole("main").getByRole("button", { name: "予約を登録する" }).click();
 	await expect(page).toHaveURL(/\/ledger/);
 	await page.goto("/app/demo/seating");
 	await expect(changes).toHaveCount(1);
 	await expect(changes).toContainText("久遠寺 透子");
-	await page.getByRole("button", { name: "1件をまとめて確認済みにする" }).click();
+	await page.getByRole("button", { name: "1件を一括で確認済みにする" }).click();
 	await expect(changes).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "締めを解除する" })).toBeVisible();
 });
 
 test("自動配席の案は、押すまで当てない。押すと卓未定が無くなる", async ({ page }) => {
 	await page.goto("/app/demo/seating?date=2026-12-25");
-	const apply = page.getByRole("button", { name: /この案で \d+件の卓を決める/ });
+	const apply = page.getByRole("button", { name: /この案で \d+件の卓を確定する/ });
 	await expect(apply).toBeVisible({ timeout: 20_000 });
 	await apply.click();
-	await expect(page.getByTestId("toast").filter({ hasText: "件の卓を決めました" })).toBeVisible();
+	await expect(page.getByTestId("toast").filter({ hasText: "件の卓を確定しました" })).toBeVisible();
 	await expect(apply).toBeHidden();
 });
 
@@ -48,13 +48,13 @@ test("切れている間は締められず、理由が見える", async ({ page,
 	await expect(page.getByRole("button", { name: "この席割りで締める" })).toBeEnabled({ timeout: 20_000 });
 	store.isCut = true;
 	await context.setOffline(true);
-	await expect(page.getByText("つながっていない間は締められません").first()).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText("オフラインの間は締められません").first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("ホームで «まだ来ていない» 組をお通しすると、対応が必要な項目から消える", async ({ page }) => {
 	await page.goto("/app/demo");
 	const todos = page.getByTestId("todos");
-	const late = todos.getByRole("listitem").filter({ hasText: "がまだ来ていません" });
+	const late = todos.getByRole("listitem").filter({ hasText: "が未到着です" });
 	await expect(late.first()).toBeVisible({ timeout: 20_000 });
 	const before = await late.count();
 	await late.first().getByRole("button", { name: "お通しする" }).click();

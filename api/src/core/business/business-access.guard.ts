@@ -51,7 +51,7 @@ type User = Login & { email: string | null };
  *
  * 1. 鍵そのもの        → 401 UNAUTHENTICATED
  * 2. 匿名の利用者      → 403 BUSINESS_ANONYMOUS_NOT_ALLOWED
- * 3. 切れたログイン     → 401 BUSINESS_SESSION_EXPIRED / DEVICE_REVOKED
+ * 3. 切れたログイン     → 401 BUSINESS_SESSION_EXPIRED。止めたログイン → BUSINESS_SESSION_REVOKED / DEVICE_REVOKED
  * 4. その店の人か       → 404 STORE_NOT_FOUND（あることも教えない）
  * 5. 開けている機能か    → 404 NOT_FOUND
  * 6. 権限             → 403 PERMISSION_DENIED
@@ -240,6 +240,15 @@ export class BusinessAccessGuard implements CanActivate {
       rule.permission,
       found.requiresSecondFactor,
     );
+    if (rule.permission === 'payout_account:write') {
+      // 乗っ取った人が、オーナーになった直後に売上の受取先を変えられないように（どの口から来ても同じ）
+      const until = await this.access.findPayoutLock(organizationId);
+      if (until) {
+        throw conflict('PAYOUT_LOCKED', undefined, {
+          until: until.toISOString(),
+        });
+      }
+    }
     this.enter(request, {
       actor: found.actor,
       organization: found.organization,
@@ -432,6 +441,7 @@ const permissionDenied = (permission: BusinessPermission) =>
   forbidden('PERMISSION_DENIED', 'permission is missing', { permission });
 
 function assertAlive(login: LoginState): void {
+  if (login.isRevoked) throw unauthenticated('BUSINESS_SESSION_REVOKED');
   if (login.isEnded) throw unauthenticated('BUSINESS_SESSION_EXPIRED');
 }
 function assertFeature(

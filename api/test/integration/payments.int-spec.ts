@@ -10,6 +10,7 @@ import type {
   TestCard,
 } from '@shared/contracts/payments';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import type { ReservationPaymentStatus } from '@shared/domain/ledger/types';
 import { ANY_BOOKING } from '@shared/domain/paymentPolicy';
 import type { ReservationAction } from '@shared/domain/reservationStatus';
 import type { ActorContext } from '../../src/core/business/actor';
@@ -241,7 +242,7 @@ describe('カードを預かる → 決まる', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop();
-  });
+  }, 120_000);
 
   it('決まりを見せ、同意と文の控えを残し、カードが通ると予約が決まる', async () => {
     const terms = await api.get(BookingPayments).termsFor({
@@ -424,7 +425,7 @@ describe('キャンセル料', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop();
-  });
+  }, 120_000);
 
   it('来なかった予約は、人が押すまで請求しない。2 度押しでも 1 回だけ', async () => {
     const booking = await book(shop);
@@ -765,7 +766,7 @@ describe('前払い（与信 → 確定 → 返金）', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop({ name: '前払い', kind: 'prepay' });
-  });
+  }, 120_000);
 
   it('席が決まってから確定し、早い取り消しは全額を 1 回だけ返す', async () => {
     const booking = await hold(shop);
@@ -795,6 +796,68 @@ describe('前払い（与信 → 確定 → 返金）', () => {
     expect(await reservation(booking.id)).toMatchObject({
       payment_status: 'refunded',
     });
+  });
+
+  it('店の残高が足りない返金は «手続き中»。後から断られたら店に伝え、間をおいて 1 回だけ頼み直す', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    const booking = await book(own);
+    const main = await mainOf(booking.id);
+    const { fake } = api.get(PaymentGateways);
+    const ref = {
+      accountId: own.accountId,
+      kind: 'payment' as const,
+      id: main.provider_payment_id!,
+    };
+    const rows = () =>
+      api.db.refunds.findMany({
+        where: { payment_id: main.id },
+        orderBy: { created_at: 'asc' },
+        select: { status: true },
+      });
+    const failLater = async () => {
+      await fake.finishRefunds(ref, 'failed');
+      const event = eventOf(own, 'refund.failed', {
+        id: 're_1',
+        payment_intent: ref.id,
+      });
+      await notify('connect', event);
+    };
+    await fake.setBalanceShort(own.accountId, true);
+    await act(own, booking.id, 'cancel', { cancelledBy: 'store' });
+    await drain();
+    expect(await rows()).toEqual([{ status: 'pending' }]);
+    const waiting = await own.manager.call<ReservationPaymentDetail>(
+      'get',
+      own.path(`/reservations/${booking.id}/payment`),
+    );
+    expect(waiting.data).toMatchObject({
+      paymentStatus: 'refunded',
+      refunds: [{ status: 'pending', amountMinor: 2000 }],
+    });
+
+    await failLater();
+    expect(await rows()).toEqual([{ status: 'failed' }]);
+    expect(await openInbox(booking.id)).toEqual(['refund_failed']);
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'captured',
+    });
+    // 通知が重なっても・見回りが来ても、すぐには頼み直さない
+    await run(() => api.get(Settlement).sync(main.id));
+    expect(await rows()).toEqual([{ status: 'failed' }]);
+
+    await fake.setBalanceShort(own.accountId, false);
+    travelTo(Date.now() + 7 * 3_600_000);
+    await run(() => api.get(Settlement).sync(main.id));
+    await run(() => api.get(Settlement).sync(main.id));
+    jest.restoreAllMocks();
+    expect(await rows()).toEqual([
+      { status: 'failed' },
+      { status: 'succeeded' },
+    ]);
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'refunded',
+    });
+    expect(await openInbox(booking.id)).toEqual([]);
   });
 
   it('当日の取り消しは、決まりの分だけ残して返す。店が残りも返せる', async () => {
@@ -933,7 +996,7 @@ describe('決済会社からの通知', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop();
-  });
+  }, 120_000);
 
   it('署名が無い・違う・古い通知は 400。控えも残さない', async () => {
     const event = eventOf(shop, 'setup_intent.succeeded', { id: 'seti_x' });
@@ -1316,5 +1379,277 @@ describe('決まりと口座', () => {
       status: 'confirmed',
       payment_status: 'card_saved',
     });
+  });
+});
+
+/** 予約の状態 × 決済の状態。1 行を «預かり» と «前払い» の両方で、口から順に動かす */
+describe('予約の動きと決済の状態の表', () => {
+  type Move = {
+    /** 来店日の時刻。無ければ «いま»（無料で取り消せる間） */
+    hour?: number;
+    action: ReservationAction;
+    by?: 'guest' | 'store';
+  };
+  type Outcome = ReservationPaymentStatus | 'payment_open';
+  type Row = {
+    name: string;
+    /** 返事をする店 */
+    isRequest?: boolean;
+    /** カードの入力の前で止める */
+    isUnpaid?: boolean;
+    moves?: Move[];
+    status: string;
+    card: Outcome;
+    prepay: Outcome;
+  };
+  const seat: Move = { hour: 18, action: 'seat' };
+  const pay: Move = { hour: 20, action: 'pay' };
+  const leave: Move = { hour: 20, action: 'leave' };
+  const noShow: Move = { hour: 18.7, action: 'no_show' };
+  const early: Move = { action: 'cancel', by: 'guest' };
+  const TABLE: Row[] = [
+    {
+      name: '仮押さえ',
+      isUnpaid: true,
+      status: 'hold',
+      card: 'pending',
+      prepay: 'pending',
+    },
+    {
+      name: '仮押さえ → 確定',
+      status: 'confirmed',
+      card: 'card_saved',
+      prepay: 'captured',
+    },
+    {
+      name: '仮押さえ → 返事待ち',
+      isRequest: true,
+      status: 'requested',
+      card: 'card_saved',
+      prepay: 'authorized',
+    },
+    {
+      name: '返事待ち → 確定',
+      isRequest: true,
+      moves: [{ action: 'confirm' }],
+      status: 'confirmed',
+      card: 'card_saved',
+      prepay: 'captured',
+    },
+    {
+      name: '返事待ち → 却下',
+      isRequest: true,
+      moves: [{ action: 'decline' }],
+      status: 'cancelled',
+      card: 'released',
+      prepay: 'released',
+    },
+    {
+      name: '仮押さえの期限切れ',
+      isUnpaid: true,
+      moves: [{ action: 'cancel', by: 'store' }],
+      status: 'cancelled',
+      card: 'failed',
+      prepay: 'failed',
+    },
+    {
+      name: '無料の間の取消（客）',
+      moves: [early],
+      status: 'cancelled',
+      card: 'released',
+      prepay: 'refunded',
+    },
+    {
+      name: '期限後の取消（客）',
+      moves: [{ hour: 12, action: 'cancel', by: 'guest' }],
+      status: 'cancelled',
+      card: 'fee_pending',
+      prepay: 'partially_refunded',
+    },
+    {
+      name: '期限後の取消（店舗の都合）',
+      moves: [{ hour: 12, action: 'cancel', by: 'store' }],
+      status: 'cancelled',
+      card: 'released',
+      prepay: 'refunded',
+    },
+    {
+      name: '着席',
+      moves: [seat],
+      status: 'seated',
+      card: 'card_saved',
+      prepay: 'captured',
+    },
+    {
+      name: '会計',
+      moves: [seat, pay],
+      status: 'paid',
+      card: 'card_saved',
+      prepay: 'captured',
+    },
+    {
+      name: '退店の直後',
+      moves: [seat, pay, leave],
+      status: 'left',
+      card: 'card_saved',
+      prepay: 'captured',
+    },
+    {
+      name: '無断キャンセル',
+      moves: [noShow],
+      status: 'no_show',
+      card: 'fee_pending',
+      prepay: 'captured',
+    },
+    {
+      name: '無断キャンセルの取り消し',
+      moves: [noShow, { hour: 18.8, action: 'undo_no_show' }],
+      status: 'confirmed',
+      card: 'card_saved',
+      prepay: 'captured',
+    },
+    {
+      name: '取消を戻す（カードは登録し直し）',
+      moves: [early, { action: 'restore' }],
+      status: 'confirmed',
+      card: 'pending',
+      prepay: 'pending',
+    },
+    {
+      name: '誤登録の削除',
+      moves: [{ action: 'delete' }],
+      status: 'deleted',
+      card: 'released',
+      // お金を受け取っている予約は消せない
+      prepay: 'payment_open',
+    },
+  ];
+  const KINDS = ['card', 'prepay'] as const;
+  const shops = new Map<string, Shop>();
+  beforeAll(async () => {
+    for (const kind of KINDS) {
+      for (const mode of ['direct', 'request']) {
+        const shop = await openShop(
+          kind === 'card' ? {} : { name: '前払い', kind: 'prepay' },
+          20,
+        );
+        if (mode === 'request') {
+          await api.db.store_settings.update({
+            where: { store_id: shop.storeId },
+            data: { web_confirm_mode: 'request' },
+          });
+        }
+        shops.set(`${kind}:${mode}`, shop);
+      }
+    }
+  }, 60_000);
+
+  const cells = TABLE.flatMap((row) =>
+    KINDS.map((kind) => [row.name, kind, row] as const),
+  );
+  it.each(cells)('%s（%s）', async (_name, kind, row) => {
+    const shop = shops.get(`${kind}:${row.isRequest ? 'request' : 'direct'}`)!;
+    const booking = row.isUnpaid ? await hold(shop) : await book(shop);
+    if (row.isUnpaid) {
+      await booking.call('post', payPath(booking.token, '/session'), {
+        isAgreed: true,
+      });
+    }
+    await drain();
+    const expected = row[kind];
+    const before = await reservation(booking.id);
+    for (const { hour, action, by } of row.moves ?? []) {
+      if (hour !== undefined) {
+        travelTo(shop.at(Math.floor(hour), Math.round((hour % 1) * 60)));
+      }
+      const command = {
+        type: 'reservation.action' as const,
+        id: booking.id,
+        action,
+        ...(by ? { cancelledBy: by } : {}),
+      };
+      if (expected === 'payment_open') {
+        const refused = await api.get(LedgerWriter).write({
+          storeId: shop.storeId,
+          serviceDate: DATE,
+          mutationId: randomUUID(),
+          command,
+          channel: 'staff',
+          actor: { kind: 'guest', userId: null },
+        });
+        expect(refused).toMatchObject({ code: 'payment_open' });
+        expect(await reservation(booking.id)).toMatchObject({
+          status: before.status,
+          payment_status: before.payment_status,
+        });
+        return;
+      }
+      await write(shop, command);
+      await drain();
+    }
+    expect(await reservation(booking.id)).toMatchObject({
+      status: row.status,
+      payment_status: expected,
+    });
+    // 表のどの行でも、受け取った額より多く返さない・人が決めるまで請求しない
+    const payments = await rows(booking.id);
+    for (const payment of payments) {
+      expect(Number(payment.refunded_minor)).toBeLessThanOrEqual(
+        Number(payment.captured_minor),
+      );
+    }
+    expect(await feeOf(booking.id)).toBeUndefined();
+    // もう一度合わせても、何も変わらない
+    await run(() => api.get(Settlement).settle(booking.id));
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: expected,
+    });
+    expect(await rows(booking.id)).toHaveLength(payments.length);
+  });
+
+  it('請求が済んだキャンセル料は、全額を返してからでないと無断キャンセルを取り消せない', async () => {
+    const shop = shops.get('card:direct')!;
+    const booking = await book(shop);
+    travelTo(shop.at(18, 40));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+    const charged = await shop.manager.call('post', feePath(shop, booking.id), {
+      action: 'charge',
+      amountMinor: 2000,
+    });
+    expect(charged.status).toBe(200);
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'fee_paid',
+    });
+    travelTo(shop.at(18, 50));
+    const undo = () =>
+      api.get(LedgerWriter).write({
+        storeId: shop.storeId,
+        serviceDate: DATE,
+        mutationId: randomUUID(),
+        command: {
+          type: 'reservation.action',
+          id: booking.id,
+          action: 'undo_no_show',
+        },
+        channel: 'staff',
+        actor: { kind: 'guest', userId: null },
+      });
+    expect(await undo()).toMatchObject({ code: 'payment_settled' });
+    jest.restoreAllMocks();
+    const fee = await feeOf(booking.id);
+    const refunded = await shop.manager.call(
+      'post',
+      shop.path(`/payments/${fee.id}/refunds`),
+      {
+        id: randomUUID(),
+        amountMinor: Number(fee.captured_minor),
+        reason: 'adjustment',
+      },
+    );
+    expect(refunded.status).toBe(200);
+    travelTo(shop.at(18, 55));
+    expect(await undo()).toMatchObject({ code: 'ok' });
   });
 });

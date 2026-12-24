@@ -5,6 +5,7 @@
 #   scripts/local-business/db.sh clone <DB 名>   雛形を複製する（同名があれば作り直す）
 #   scripts/local-business/db.sh drop <DB 名>    消す
 #   scripts/local-business/db.sh origin <DB 名>  どの雛形から作ったか（無ければ空）
+#   scripts/local-business/db.sh analyze <DB 名> 表の件数を数え直す（大量に足したあと。API の役割には権限が無い）
 #   scripts/local-business/db.sh url <DB 名>     API に渡す DATABASE_URL を出す
 #   scripts/local-business/db.sh clean           いまの migration のもの以外の雛形を消す
 #
@@ -103,6 +104,10 @@ case "${1:-}" in
     guard_name "${2:-}"
     sql -d postgres -c "DROP DATABASE IF EXISTS \"$2\" WITH (FORCE)"
     ;;
+  analyze)
+    guard_name "${2:-}"
+    sql -d "$2" -c "ANALYZE"
+    ;;
   clean)
     current="$(template_name)"
     for old in $(sql -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'nb\_tpl\_%' AND datname <> '$current'"); do
@@ -121,7 +126,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

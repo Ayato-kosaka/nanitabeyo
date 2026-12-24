@@ -3,11 +3,11 @@ import { ScreenOutline } from "../outline";
 export default function AdNewScreen() {
 	return (
 		<ScreenOutline
-			title="募集を作る"
-			lead="何を・いつまで・いくらまで、を決めます。"
+			title="投稿の募集を作成する"
+			lead="依頼内容・募集期間・予算の上限を設定します。"
 			parts={[
-				{ label: "お願いすること", body: "料理・期間・撮ってほしいもの" },
-				{ label: "予算", body: "上限を超えると自動で止まります" },
+				{ label: "依頼内容", body: "料理・募集期間・撮影内容" },
+				{ label: "予算", body: "上限額に達すると、募集を自動で停止します" },
 			]}
 		/>
 	);

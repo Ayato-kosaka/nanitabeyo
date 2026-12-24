@@ -78,10 +78,10 @@ export function Checkbox({
 				disabled={disabled}
 				onCheckedChange={(next) => onChange(next === true)}
 				aria-describedby={description ? `${id}-d` : undefined}
-				// 見た目は 24、指で押せる範囲は 44
+				// 見た目は 24、指で押せる範囲は 44（inset は枠線の内側の 22 から数える）
 				className={cx(
 					"relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-s border border-line-input bg-surface",
-					"after:absolute after:-inset-2.5 after:content-['']",
+					"after:absolute after:-inset-[11px] after:content-['']",
 					"data-[state=checked]:border-cta data-[state=checked]:bg-cta disabled:bg-surface-3",
 				)}>
 				<RadixCheckbox.Indicator>
@@ -134,7 +134,7 @@ export function Switch({
 				aria-describedby={note ? `${id}-d` : undefined}
 				className={cx(
 					"relative h-7 w-12 shrink-0 rounded-full border border-line-input bg-surface-3 transition-colors duration-(--t-fast)",
-					"after:absolute after:-inset-2 after:content-['']",
+					"after:absolute after:-inset-[9px] after:content-['']",
 					"data-[state=checked]:border-cta data-[state=checked]:bg-cta disabled:opacity-50",
 				)}>
 				<RadixSwitch.Thumb className="block size-5 translate-x-[3px] rounded-full bg-surface shadow-e1 transition-transform duration-(--t-fast) data-[state=checked]:translate-x-[23px]" />

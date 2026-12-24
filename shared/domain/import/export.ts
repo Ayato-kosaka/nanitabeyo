@@ -186,7 +186,7 @@ export type ReservationExportRow = {
 /** 書き出しの言葉。status.ts がそのまま読める言い方にする */
 export const STATUS_LABELS: Readonly<Record<ReservationStatus, string>> = {
 	hold: "仮押さえ",
-	requested: "返事待ち",
+	requested: "承認待ち",
 	confirmed: "確定",
 	seated: "来店中",
 	paid: "会計済み",

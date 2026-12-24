@@ -973,7 +973,15 @@
 				"title": "Votes de groupe",
 				"description": "Quand il se passe quelque chose dans un vote de groupe que vous avez rejoint"
 			},
-			"navigationLabel": "Notifications"
+			"navigationLabel": "Notifications",
+			"bookings": {
+				"title": "Réservations",
+				"description": "Confirmations, modifications et rappels de vos réservations"
+			},
+			"visit_followups": {
+				"title": "Après votre visite",
+				"description": "Quand vous pouvez publier des photos ou un avis sur le restaurant visité"
+			}
 		},
 		"language": {
 			"navigationLabel": "Langue",
@@ -1658,6 +1666,13 @@
 			"attachedNote": "Montrez cet écran au personnel au moment de payer.",
 			"used": "Coupon utilisé",
 			"outOfPeriod": "La nouvelle date de votre visite est en dehors de la période du coupon : il n’est plus utilisable."
-		}
+		},
+		"visitTitle": "Venez-vous toujours ?",
+		"visitBody": "Si rien n'a changé, choisissez « Je viens » et nous préviendrons le restaurant.",
+		"visitSubmit": "Je viens",
+		"visitSent": "Le restaurant sait que vous venez.",
+		"replyCancel": "Annuler la réservation",
+		"review": "Publier des photos ou un avis",
+		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis."
 	}
 }

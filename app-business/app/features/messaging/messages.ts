@@ -6,7 +6,7 @@ import { defineMessages } from "../../lib/i18n";
 export const messageKindMessages = defineMessages<MessageKind>(
 	{
 		confirmed: "予約の確定",
-		requested: "仮予約の受付（返事待ち）",
+		requested: "仮予約の受付（承認待ち）",
 		request_declined: "予約のお断り",
 		changed: "予約の変更",
 		cancelled: "予約の取消",
@@ -63,7 +63,7 @@ export const languageMessages = defineMessages<MessageLanguage>(
 
 export const messagingMessages = defineMessages(
 	{
-		title: "お客様への文面",
+		title: "お客様への通知文",
 		lead: "予約の確定・変更・取消のときに、お客様へ自動で送る文面を設定します。",
 		tabs: "表示",
 		texts: "文面",
@@ -83,7 +83,7 @@ export const messagingMessages = defineMessages(
 		subject: "件名",
 		body: "本文",
 		insert: "差し込み項目",
-		insertHint: "押すと本文に入ります。送信時に、お客様ごとの内容に置き換わります。",
+		insertHint: "選択すると本文に挿入されます。送信時に、お客様ごとの内容に置き換わります。",
 		preview: "プレビュー",
 		smsSize: "{n}字（SMS {segments}通分）",
 		reset: "初期の文面に戻す",
@@ -101,7 +101,7 @@ export const messagingMessages = defineMessages(
 		emptyBody: "本文を入力してください",
 		tooLong: "{max}文字以内で入力してください",
 		missing: "「{name}」は必須です。差し込み項目から追加してください",
-		unknown: "「{name}」は使えません。差し込み項目から選んでください",
+		unknown: "「{name}」は利用できません。差し込み項目から選択してください",
 		// 配信の設定
 		remind: "来店前の確認を送信する",
 		remindHint: "来店前に予約の内容をお知らせし、無断キャンセルを防ぎます。",
@@ -121,7 +121,7 @@ export const messagingMessages = defineMessages(
 		emptyLog: "送信履歴はありません",
 		emptyLogBody: "お客様に送信した内容が、ここに残ります。",
 		noneFailed: "未達・未送信のものはありません",
-		more: "もっと見る",
+		more: "さらに表示する",
 		to: "宛先",
 		noRecipient: "宛先なし",
 		hiddenBody: "送信した文面を閲覧する権限がありません",
@@ -149,11 +149,11 @@ export const messagingMessages = defineMessages(
 /** いつ送られるか。種類の名前だけだと «変更» が誰の変更か分からない */
 export const whenMessages = defineMessages<Extract<MessageKind, (typeof EDITABLE_KINDS)[number]>>({
 	confirmed: "予約が確定したときに送信します。",
-	requested: "店の返事が必要な予約が入ったときに送信します。",
-	request_declined: "店が予約を断ったとき、または期限までに返事をしなかったときに送信します。",
-	changed: "日時・人数・コースを変更したときに送信します。続けて変更した場合は、まとめて 1 通だけ送信します。",
+	requested: "店舗の承認が必要な予約を受け付けたときに送信します。",
+	request_declined: "店舗が予約をお断りしたとき、または期限までに承認しなかったときに送信します。",
+	changed: "日時・人数・コースを変更したときに送信します。続けて変更した場合は、1 通にまとめて送信します。",
 	cancelled: "予約を取り消したときに送信します。すぐに元に戻した場合は送信しません。",
 	reminder: "「配信の設定」で決めた時期に送信します。",
-	waitlist_open: "空き待ちのお客様に、席が空いたことを連絡するときに送信します。",
+	waitlist_open: "キャンセル待ちのお客様に、席が空いたことを連絡するときに送信します。",
 	walk_in_ready: "順番待ちのお客様に、順番が来たことを連絡するときに送信します。",
 });

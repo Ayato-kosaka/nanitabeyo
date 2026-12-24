@@ -528,8 +528,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: 店向けの web の配信の設定 / 本番と main の差の測り方
-        run: node --test scripts/test-business-hosting-config.mjs scripts/test-release-drift.mjs
+      - name: 店向けの web の配信の設定 / 本番と main の差の測り方 / migration の適用先の検査
+        run: node --test scripts/test-business-hosting-config.mjs scripts/test-release-drift.mjs scripts/test-assert-migration-schema-scoped.mjs
 
   business-web:
     name: 店向けの web
@@ -597,10 +597,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # 通しは 1,000 件を超え、1 台では制限時間に近い。画面の大きさ（playwright.config.ts の projects）ごとに分ける。
+  # 通しは 1,000 件を超える。画面の大きさ（playwright.config.ts の projects）ごとに分け、さらに 3 台ずつで分担する。
+  # 画面の大きさだけで分けていた間は、画面が増えて 1 台の制限時間（20 分）を超えた。
   # 1 台が不合格でも残りは止めない（1 回の実行で、不合格をすべて出す）
   business-e2e:
-    name: 店向けの web の通し（${{ matrix.project }}）
+    name: 店向けの web の通し（${{ matrix.project }} ${{ matrix.shard }}/3）
     needs: business-web
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -608,6 +609,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [ipad, phone, pc]
+        shard: [1, 2, 3]
     steps:
       - name: リポジトリを取得
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -643,16 +645,17 @@ jobs:
           set -euo pipefail
           node scripts/check-business-hosting.mjs --config app-business/build/firebase.json --serve 5290 &
           curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:5290/
-          pnpm --filter e2e-business exec playwright test --project "$PROJECT"
+          pnpm --filter e2e-business exec playwright test --project "$PROJECT" --shard "$SHARD/3"
         env:
           PROJECT: ${{ matrix.project }}
+          SHARD: ${{ matrix.shard }}
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:5290
 
       - name: 通しの結果を残す
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: business-web-report-${{ matrix.project }}
+          name: business-web-report-${{ matrix.project }}-${{ matrix.shard }}
           path: |
             e2e-business/playwright-report/
             e2e-business/test-results/

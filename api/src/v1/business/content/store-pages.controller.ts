@@ -10,6 +10,7 @@ import {
   type PublicMenus,
   type PublicNews,
   type PublicPhotos,
+  type PublicReply,
   type PublicVideo,
 } from '@shared/contracts/menus';
 import { AuthAnonGuard } from '../../../core/auth/auth.guard';
@@ -43,6 +44,11 @@ export class StorePagesController {
   @Get('videos')
   videos(@Param('id', ParseUUIDPipe) id: string): Promise<PublicVideo[]> {
     return this.pages.videos(id);
+  }
+
+  @Get('replies')
+  replies(@Param('id', ParseUUIDPipe) id: string): Promise<PublicReply[]> {
+    return this.pages.replies(id);
   }
 
   @Get('news')

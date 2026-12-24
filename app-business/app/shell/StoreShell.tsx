@@ -43,7 +43,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
 					<TopBar>
 						<StatusStrip />
 						<SyncNotices />
-						<main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto pb-nav outline-none md:pb-0">
+						<main
+							id="main"
+							tabIndex={-1}
+							className="relative min-h-0 flex-1 overflow-y-auto pb-nav outline-none md:pb-0">
 							<ScreenGuard>{children}</ScreenGuard>
 						</main>
 					</TopBar>

@@ -192,11 +192,12 @@ type Parsed = z.output<typeof ledgerCommandSchema>;
 const matchesDomain: [Parsed, LedgerCommand["type"]] extends [LedgerCommand, Parsed["type"]] ? true : never = true;
 void matchesDomain;
 
+const MUTATION_VERSION = 1;
 export const mutationSchema = z.object({
 	/** 1 回だけ効かせるための鍵。まとめて元に戻すときの batchId も同じ */
 	mutationId: id,
 	deviceSeq: z.number().int().min(0),
-	v: z.literal(1),
+	v: z.literal(MUTATION_VERSION),
 	serviceDate: serviceDateSchema,
 	command: ledgerCommandSchema,
 	/** 押した時刻（サーバーの時計に直した値） */
@@ -204,9 +205,41 @@ export const mutationSchema = z.object({
 	/** 端末が覚えている «押した人»。共用端末で、切れている間に交代した人を履歴に残すためだけに使う */
 	actor: z.object({ kind: z.enum(ACTOR_KINDS), id: z.string().max(100).nullable(), name: optionalText(200) }),
 });
-/** `POST .../mutations`。送った順に 1 件ずつ取り込む */
-export const mutationsInput = z.object({ mutations: z.array(mutationSchema).min(1).max(50) });
 export type Mutation = z.output<typeof mutationSchema>;
+/** 読み取れなかった 1 件。version は端末のほうが新しい（サーバーを前の版へ戻した）とき */
+export type UnreadableMutation = {
+	mutationId: string;
+	unreadable: "unsupported_version" | "invalid_input";
+	/** 記録に残す «どこが違ったか»。値は入れない */
+	paths: readonly string[];
+};
+/**
+ * `POST .../mutations`。送った順に 1 件ずつ取り込む。
+ *
+ * 【設計】形の合わない 1 件があっても、束ごと断らない。端末は先頭から順に送るので、束を 400 で返すと、
+ * 後ろに並んだ電話予約が永久に届かない。その 1 件だけを «送れなかった操作» として返す。
+ * 操作の形を変えるときは v を上げ、古い v をここで新しい形へ直してから渡す（古い版も 30 日は受ける）。
+ */
+export const mutationsInput = z.object({
+	mutations: z
+		.array(
+			z
+				.object({ mutationId: id })
+				.passthrough()
+				.transform((raw): Mutation | UnreadableMutation => {
+					const parsed = mutationSchema.safeParse(raw);
+					if (parsed.success) return parsed.data;
+					const isNewer = typeof raw.v === "number" && raw.v > MUTATION_VERSION;
+					return {
+						mutationId: raw.mutationId,
+						unreadable: isNewer ? "unsupported_version" : "invalid_input",
+						paths: parsed.error.issues.slice(0, 5).map((issue) => issue.path.join(".")),
+					};
+				}),
+		)
+		.min(1)
+		.max(50),
+});
 
 /**
  * - applied: そのまま入った
@@ -217,7 +250,7 @@ export type Mutation = z.output<typeof mutationSchema>;
 export type MutationOutcome = {
 	mutationId: string;
 	outcome: "applied" | "merged" | "conflict" | "rejected";
-	/** ok / unassigned / fields_merged / forbidden / id_reused、または台帳の断る理由 */
+	/** ok / unassigned / fields_merged / forbidden / id_reused / unsupported_version、または台帳の断る理由 */
 	code: string;
 	reason: LedgerReason | null;
 	warnings: readonly LedgerWarning[];
@@ -236,6 +269,14 @@ export type LedgerChange = { seq: number; patch: readonly PatchOp[] };
 export type ChangesPage =
 	| { reset: true }
 	| { reset: false; seq: number; hasMore: boolean; changes: readonly LedgerChange[]; serverTimeMs: number };
+
+/**
+ * «台帳が変わった» の合図を聞く先（Supabase Realtime の private チャンネル。event は changed、中身は { seq } だけ）。
+ * 入ってよいかは DB の booking.can_hear_ledger が見る（20261224T0500）。端末の ID は共用端末のときだけ付ける
+ */
+export const LEDGER_SIGNAL_EVENT = "changed";
+export const ledgerSignalTopic = (storeId: string, deviceId: string | null): string =>
+	deviceId ? `ledger:${storeId}:${deviceId}` : `ledger:${storeId}`;
 
 /** `GET .../calendar?from=&to=`。日ごとの組数と空き。月をまたいで見ても 1 回で済む長さまで */
 export const CALENDAR_MAX_DAYS = 62;

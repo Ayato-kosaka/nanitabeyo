@@ -11,6 +11,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { installCrashReporting, setCrashReportingPathName } from "@/lib/crashReporting";
 import { CenteredAppShell } from "@/components/CenteredAppShell";
 import { HealthCheckInitializer } from "@/components/HealthCheckInitializer";
+import { BookingNoticeTap } from "@/components/BookingNoticeTap";
 import { PushTokenRegistration } from "@/components/PushTokenRegistration";
 import { MetaAppEventsInitializer } from "@/components/MetaAppEventsInitializer";
 import { OtaUpdateApplier } from "@/components/OtaUpdateApplier";
@@ -194,6 +195,7 @@ function LocaleLayout() {
 							    （`maps-embed`）へ変えたことで不要になった。Portal.Host は元の位置（ここ）へ戻す。 */}
 							<AppShellProviders>
 								<PushTokenRegistration />
+								<BookingNoticeTap />
 								<MetaAppEventsInitializer />
 								{/* #1641 OTA を «次の起動» まで待たせない（UI 無し）。
 							    既定のままだと利用者が触る JS は常に 1 つ前になる */}
@@ -229,17 +231,11 @@ function LocaleLayout() {
 														{/* #1375 実機確認（2 巡目）: ＋ からの取り込みは iOS ネイティブのシート
 													    （背後の画面が縮む pageSheet）で出す。下スワイプで閉じるのは
 													    ネイティブのジェスチャに任せる（自前 PanResponder は web の保険） */}
-														<Stack.Screen
-															name="sns-import"
-															options={{ presentation: "modal", header: () => null }}
-														/>
+														<Stack.Screen name="sns-import" options={{ presentation: "modal", header: () => null }} />
 														{/* #843 / #1810 Google Places の呼び出し上限フォールバックのアプリ内地図。
 													    地図のような全画面表示は Portal ではなくルートで持つ
 													    （assert-legacy-blur-modal-boundary.mjs 参照） */}
-														<Stack.Screen
-															name="maps-embed"
-															options={{ presentation: "modal", header: () => null }}
-														/>
+														<Stack.Screen name="maps-embed" options={{ presentation: "modal", header: () => null }} />
 														<Stack.Screen name="+not-found" />
 													</Stack>
 												</ErrorBoundary>

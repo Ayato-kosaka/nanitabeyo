@@ -973,7 +973,15 @@
 				"title": "Votaciones de grupo",
 				"description": "Cuando hay actividad en una votación de grupo a la que te uniste"
 			},
-			"navigationLabel": "Notificaciones"
+			"navigationLabel": "Notificaciones",
+			"bookings": {
+				"title": "Reservas",
+				"description": "Confirmaciones, cambios y recordatorios de tus reservas"
+			},
+			"visit_followups": {
+				"title": "Después de tu visita",
+				"description": "Cuando puedes publicar fotos o una reseña del restaurante que visitaste"
+			}
 		},
 		"language": {
 			"navigationLabel": "Idioma",
@@ -1658,6 +1666,13 @@
 			"attachedNote": "Enseña esta pantalla al personal al pagar.",
 			"used": "Cupón usado",
 			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar."
-		}
+		},
+		"visitTitle": "¿Sigue en pie tu visita?",
+		"visitBody": "Si tus planes no han cambiado, elige «Voy a ir» y avisaremos al restaurante.",
+		"visitSubmit": "Voy a ir",
+		"visitSent": "Hemos avisado al restaurante de que vas a ir.",
+		"replyCancel": "Cancelar la reserva",
+		"review": "Publicar fotos o una reseña",
+		"reviewBody": "Puedes publicar fotos de los platos o una reseña."
 	}
 }

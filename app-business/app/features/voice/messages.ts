@@ -5,7 +5,7 @@ import { defineMessages } from "../../lib/i18n";
 export const voiceMessages = defineMessages({
 	// 一覧
 	calls: "通話",
-	callsLead: "電話の AI が受けた通話の記録です。",
+	callsLead: "電話 AI が受けた通話の記録です。",
 	tryCall: "電話応対のテスト",
 	emptyTitle: "まだ通話がありません",
 	emptyBody: "電話応対のテストを行うと、会話の記録がここに表示されます。",
@@ -57,23 +57,23 @@ export const voiceMessages = defineMessages({
 	// 試す
 	practiceTitle: "練習用の店舗でテストしています",
 	practiceBody: "話した内容は、この店舗の台帳に実際に登録されます。",
-	practiceTestBody: "設定が「お試し」のため、予約は登録されません。確定方法は「電話の AI」の設定で変更できます。",
+	practiceTestBody: "設定が「お試し」のため、予約は登録されません。確定方法は「電話 AI」の設定で変更できます。",
 	trialTitle: "お試しです。予約は登録されません",
 	trialBody: "空席は実際の台帳から答えます。予約の登録・変更・取消は、練習用の店舗でテストできます。",
-	receptionStopped: "ネット予約の受付を停止しているため、電話の AI も予約を受けません。",
+	receptionStopped: "ネット予約の受付を停止しているため、電話 AI も予約を受け付けません。",
 	callerNumber: "発信者の番号",
 	withNumber: "番号を通知する",
 	withoutNumber: "非通知",
 	numberLabel: "通知する電話番号",
 	numberHint: "この番号の予約として扱います。実際のお客様の番号は入力しないでください。",
 	numberError: "電話番号を、市外局番から入力してください。",
-	talkBy: "話し方",
-	byVoice: "声で話す",
+	talkBy: "会話の方法",
+	byVoice: "音声で会話する",
 	byText: "文字で入力する",
 	voiceUnavailable: "Chrome で使えます",
 	voiceNote:
 		"声の文字起こしには、ブラウザの音声認識を使います。音声はブラウザの提供元に送信されるため、実際のお客様の情報は話さないでください。",
-	examples: "話し方の例",
+	examples: "会話の例",
 	exampleBook: "明日の19時に2人で予約したいです",
 	exampleHours: "営業時間を教えてください",
 	exampleChange: "予約の変更をお願いします",
@@ -88,13 +88,13 @@ export const voiceMessages = defineMessages({
 	cutIn: "話をさえぎる",
 	hangUp: "電話を切る",
 	switchToText: "文字で入力する",
-	switchToVoice: "声で話す",
+	switchToVoice: "音声で会話する",
 	inputLabel: "お客様の言葉",
 	inputPlaceholder: "例: 明日の19時に2人で",
 	send: "送信",
 	retry: "再送信",
 	callAgain: "再度かける",
-	seeRecord: "通話の記録を見る",
+	seeRecord: "通話の記録を表示",
 	conversation: "会話",
 	ledger: "台帳",
 	ai: "AI",
@@ -157,7 +157,7 @@ export const purposeMessages = defineMessages({
 } satisfies Record<VoicePurpose, string>);
 
 export const messageKindMessages = defineMessages({
-	callback: "折り返しの希望",
+	callback: "折り返し連絡の希望",
 	late: "遅刻の連絡",
 	lost_item: "忘れ物",
 	sales: "営業の電話",
@@ -171,7 +171,7 @@ export const messageKindMessages = defineMessages({
 } satisfies Record<MessageKind, string>);
 
 export const settingsMessages = defineMessages({
-	title: "電話の AI",
+	title: "電話 AI",
 	lead: "電話応対の内容と範囲を設定します。",
 	notConnected: "電話番号はまだ接続されていません",
 	notConnectedBody: "現在は、画面でのテストにのみ使用します。お客様からの電話には応答しません。",
@@ -198,7 +198,7 @@ export const settingsMessages = defineMessages({
 	voiceName: "声",
 	voiceDefault: "端末の標準の声",
 	voiceMissing: "{name}（この端末にはありません）",
-	rate: "話す速さ",
+	rate: "話す速度",
 	slow: "ゆっくり",
 	normal: "標準",
 	fast: "速め",
@@ -242,7 +242,7 @@ export const settingsMessages = defineMessages({
 	hoursError: "曜日を選び、終了は開始より後の時刻にしてください。",
 	// よくある質問
 	factsTitle: "よくある質問への回答",
-	factsBody: "登録のない質問には「店の者から折り返します」と回答し、伝言を残します。",
+	factsBody: "登録のない質問には、店舗から折り返し連絡する旨を回答し、伝言を残します。",
 	pageFacts: "店舗ページから回答する内容",
 	pageFactsEmpty: "店舗ページに登録がありません。駐車場や支払い方法を登録すると、電話でも回答できます。",
 	openPage: "店舗ページの情報を開く",
@@ -267,7 +267,7 @@ export const settingsMessages = defineMessages({
 
 export const settingsFailures: Partial<Record<ApiErrorCode, string>> = {
 	EDITED_BY_OTHERS: "ほかのスタッフが先に設定を変更しました。最新の内容を読み込んでから、再度変更してください。",
-	VOICE_TRANSFER_LOOP: "店舗の番号や、電話の AI の番号には転送できません。携帯電話など、別の番号を入力してください。",
+	VOICE_TRANSFER_LOOP: "店舗の番号や、電話 AI の番号には転送できません。携帯電話など、別の番号を入力してください。",
 	PERMISSION_DENIED: "この設定を変更する権限がありません。",
 	VALIDATION_ERROR: "入力内容を確認してください。",
 };

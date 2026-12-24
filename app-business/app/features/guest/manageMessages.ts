@@ -15,7 +15,7 @@ export const manageMessages = defineMessages(
 		cancelledByGuest: "予約をキャンセルしました",
 		cancelledByStore: "お店の都合により、予約をお受けできませんでした",
 		noShow: "ご来店を確認できませんでした",
-		again: "もう一度予約する",
+		again: "再度予約する",
 
 		when: "日時",
 		party: "人数",
@@ -42,16 +42,21 @@ export const manageMessages = defineMessages(
 		selfUntil: "{deadline}まで、変更・キャンセルできます。",
 		deadlinePassed: "変更・キャンセルの受付期限を過ぎました。お店へお電話ください。",
 
+		visitTitle: "ご来店の予定",
+		visitBody: "予定に変更がなければ、「来店する」を選択してください。お店に連絡します。",
+		visitSubmit: "来店する",
+		visitSent: "来店の予定をお店に連絡しました。",
+
 		late: "遅れる場合",
 		lateMinutes: "{n}分",
 		lateSent: "{n}分ほど遅れると、お店に連絡しました。",
-		lateChoose: "遅れる時間を選ぶと、お店に連絡します。",
+		lateChoose: "遅れる時間を選択すると、お店に連絡します。",
 
 		changeTitle: "日時・人数の変更",
 		changeNow: "現在の予約",
 		changeTo: "変更後",
 		changeSubmit: "この日時に変更する",
-		changePick: "新しい時刻を選んでください",
+		changePick: "新しい時刻を選択してください",
 		changed: "予約を変更しました",
 		changeRequested: "お店が確認し、変更の結果をお知らせします。",
 		changeBack: "変更せずに戻る",
@@ -61,7 +66,7 @@ export const manageMessages = defineMessages(
 		cancelFee: "現在のキャンセル料は {fee} です。",
 		cancelNext: "{time}を過ぎると {fee} になります。",
 		cancelRefund: "お支払い済みの金額から {amount} を返金します。",
-		cancelFeeChanged: "キャンセル料が変わりました。もう一度ご確認ください。",
+		cancelFeeChanged: "キャンセル料が変わりました。再度ご確認ください。",
 		cancelReason: "キャンセルの理由",
 		cancelConfirm: "キャンセルする",
 		cancelKeep: "予約を残す",
@@ -120,6 +125,11 @@ export const manageMessages = defineMessages(
 		cancel: "Cancel booking",
 		selfUntil: "You can change or cancel here until {deadline}.",
 		deadlinePassed: "The deadline for changes has passed. Please call the restaurant.",
+
+		visitTitle: "Are you still coming?",
+		visitBody: "If your plans haven't changed, choose \"I'm coming\" and we'll tell the restaurant.",
+		visitSubmit: "I'm coming",
+		visitSent: "We've told the restaurant you're coming.",
 
 		late: "Running late?",
 		lateMinutes: "{n} min",
@@ -201,6 +211,11 @@ export const manageMessages = defineMessages(
 			selfUntil: "{deadline} 前可在此變更或取消。",
 			deadlinePassed: "已超過變更與取消的期限，請致電餐廳。",
 
+			visitTitle: "確認到店",
+			visitBody: "如果行程沒有變化，請選擇「我會到店」，我們會通知餐廳。",
+			visitSubmit: "我會到店",
+			visitSent: "已通知餐廳您會依約前往。",
+
 			late: "可能會遲到嗎？",
 			lateMinutes: "{n} 分鐘",
 			lateSent: "已告知餐廳您約晚 {n} 分鐘到。",
@@ -280,6 +295,11 @@ export const manageMessages = defineMessages(
 			selfUntil: "{deadline} 前可在此更改或取消。",
 			deadlinePassed: "已超过更改与取消的期限，请致电餐厅。",
 
+			visitTitle: "确认到店",
+			visitBody: "如果行程没有变化，请选择“我会到店”，我们会通知餐厅。",
+			visitSubmit: "我会到店",
+			visitSent: "已通知餐厅您会如约前往。",
+
 			late: "可能会迟到吗？",
 			lateMinutes: "{n} 分钟",
 			lateSent: "已告知餐厅您约晚 {n} 分钟到。",
@@ -358,6 +378,11 @@ export const manageMessages = defineMessages(
 			cancel: "예약 취소",
 			selfUntil: "{deadline}까지 여기서 변경하거나 취소할 수 있습니다.",
 			deadlinePassed: "변경과 취소 마감이 지났습니다. 매장에 전화해 주세요.",
+
+			visitTitle: "방문 예정 확인",
+			visitBody: "일정에 변경이 없으면 '방문할게요'를 선택해 주세요. 매장에 알려 드립니다.",
+			visitSubmit: "방문할게요",
+			visitSent: "방문 예정임을 매장에 알렸습니다.",
 
 			late: "늦을 것 같나요?",
 			lateMinutes: "{n}분",

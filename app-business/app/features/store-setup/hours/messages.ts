@@ -4,7 +4,7 @@ import { defineMessages } from "../../../lib/i18n";
 
 export const hoursMessages = defineMessages(
 	{
-		lead: "店舗の営業時間です。店舗ページの表示と、ネット予約を受ける時間に使います。",
+		lead: "店舗の営業時間です。店舗ページの表示と、ネット予約の受付時間に使います。",
 		week: "曜日ごとの時間",
 		closed: "休業",
 		open: "営業する",
@@ -32,7 +32,7 @@ export const hoursMessages = defineMessages(
 		asWeekdayHint: "祝日でも、通常の曜日と同じ時間に営業します。",
 		asSunday: "日曜と同じ",
 		holidayClosed: "休業",
-		reception: "ネット予約を受ける時間",
+		reception: "ネット予約の受付時間",
 		isSame: "営業時間と同じにする",
 		isSameHint: "営業時間を変更すると、受付時間も自動で変わります。",
 		lastEntry: "最終入店",
@@ -48,7 +48,7 @@ export const hoursMessages = defineMessages(
 		removePeriod: "{name} を削除",
 		newPeriod: "夜",
 		source: "現在の時間は「{source}」の値です。違う場合は変更してください。保存すると、店舗が登録した値になります。",
-		noHours: "営業時間が登録されていません。近いものを選ぶと、下の表に入力されます。",
+		noHours: "営業時間が登録されていません。近いものを選択すると、下の表に入力されます。",
 		notPublic: "本人確認が完了するまで、お客様には表示されません。",
 		startFrom: "近い営業の形から入力する",
 		closedDays: "定休日",
@@ -57,7 +57,7 @@ export const hoursMessages = defineMessages(
 		nothing: "休業",
 		needPeriod: "受付の時間帯を1つ以上入力してください",
 		needName: "名称を入力してください",
-		needDays: "曜日を選んでください",
+		needDays: "曜日を選択してください",
 		badOrder: "受付開始・最終入店・終了の順になるように入力してください",
 	},
 	{

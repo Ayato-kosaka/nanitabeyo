@@ -430,11 +430,17 @@ describe('続きを取る', () => {
 
 describe('台帳の型と DB の列', () => {
   it('お試しの混んだ 1 日を丸ごと書いて読むと、同じものが返る', async () => {
-    const reply = await store.owner.call<{ id: string }>(
-      'post',
-      `/v1/business/organizations/${store.organizationId}/stores`,
-      { displayName: '練習', isDemo: true },
-    );
+    // 入力途中の予約は «2 分前» に作られる。サーバーと同じ時刻で作らないと、営業時間中だけ一致しない
+    const nowMs = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+    const reply = await store.owner
+      .call<{
+        id: string;
+      }>('post', `/v1/business/organizations/${store.organizationId}/stores`, {
+        displayName: '練習',
+        isDemo: true,
+      })
+      .finally(() => clock.mockRestore());
     expect(reply.status).toBe(201);
     const snapshot = async (date: string) =>
       (
@@ -443,11 +449,9 @@ describe('台帳の型と DB の列', () => {
           `/v1/business/stores/${reply.data.id}/snapshot?date=${date}`,
         )
       ).data.state;
-    const today = new Date(Date.now() + 4 * 3600_000)
-      .toISOString()
-      .slice(0, 10);
+    const today = new Date(nowMs + 4 * 3600_000).toISOString().slice(0, 10);
     const state = await snapshot(today);
-    const demo = createDemoLedger({ serviceDate: today, nowMs: Date.now() });
+    const demo = createDemoLedger({ serviceDate: today, nowMs });
     const count = (value: object) => Object.keys(value).length;
     expect(count(state.tables)).toBe(count(demo.tables));
     expect(count(state.reservations)).toBeGreaterThan(20);

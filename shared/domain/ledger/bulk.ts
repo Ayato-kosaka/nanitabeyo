@@ -12,7 +12,7 @@ import type { Draft } from "./draft";
 import { placeOn } from "./placement";
 import { reject, type LedgerReasonCode } from "./reasons";
 import { checkDay, checkDayOpen, checkOwnDay, ordersOf } from "./reservation";
-import { buildPlan, conflictsAt, isFromMedia, judgePlacement, seatTypeWish, tableIdsOf } from "./select";
+import { buildPlan, conflictsAt, isFromMedia, judgePlacement, seatNeedOf, tableIdsOf } from "./select";
 import type { LedgerState, Reservation } from "./types";
 
 const MINUTE = 60_000;
@@ -101,7 +101,7 @@ export function planMoveMany(state: LedgerState, input: MoveManyInput, nowMs: nu
 			partySize: r.partySize,
 			startMs: r.startMs,
 			endMs: r.endMs + state.settings.turnoverMinutes * MINUTE,
-			seatTypeId: seatTypeWish(state, r),
+			...seatNeedOf(state, r),
 			isFixed: true,
 		};
 		const placed = r.isPrivateHire ? null : plan.tryPlace(item);

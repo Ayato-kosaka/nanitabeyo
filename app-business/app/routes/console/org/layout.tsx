@@ -35,7 +35,7 @@ export default function OrgLayout() {
 			{tabs.length > 1 && (
 				<LinkTabs
 					label={t("sectionNav")}
-					className="sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
+					className="no-print sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
 					items={tabs.map((tab) => ({ to: screenPath(tab, ""), label: t(tab.label), isActive: tab === screen }))}
 				/>
 			)}

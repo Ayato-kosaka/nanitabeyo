@@ -9,6 +9,7 @@ import { Prisma } from '../../../../shared/prisma/client';
 import type { ActorContext } from '../business/actor';
 import { BusinessContextService } from '../business/business-context';
 import { BusinessTransaction, type Tx } from '../business/business-transaction';
+import { readDbError } from '../business/db-error';
 import { CloudTasksService } from '../cloud-tasks/cloud-tasks.service';
 import { env } from '../config/env';
 import { AppLoggerService } from '../logger/logger.service';
@@ -53,6 +54,17 @@ export type OutboxHandler = (message: OutboxMessage) => Promise<void>;
 export class OutboxPermanentError extends Error {
   constructor(
     code: string,
+    readonly statusCode?: number,
+  ) {
+    super(code);
+  }
+}
+
+/** やり直せば通るかもしれない失敗。相手と約束した間隔で送り直すとき・相手の返事の番号を残すときに投げる */
+export class OutboxRetryError extends Error {
+  constructor(
+    code: string,
+    readonly retryAfterSeconds: number,
     readonly statusCode?: number,
   ) {
     super(code);
@@ -248,7 +260,9 @@ export class OutboxDispatcher implements OnModuleDestroy {
       error instanceof OutboxPermanentError || message.attempt >= MAX_ATTEMPTS;
     // 相手の返事には客の情報が入りうる。残すのは例外の種類と、こちらで付けた code だけ
     const code =
-      error instanceof OutboxPermanentError ? error.message : error.name;
+      error instanceof OutboxPermanentError || error instanceof OutboxRetryError
+        ? error.message
+        : error.name;
     this.logger.warn('OutboxDeliveryFailed', 'OutboxDispatcher', {
       id: message.id,
       topic: message.topic,
@@ -256,9 +270,12 @@ export class OutboxDispatcher implements OnModuleDestroy {
       isFinal,
       code,
     });
-    const delaySeconds = 30 * 2 ** (message.attempt - 1);
+    const delaySeconds =
+      error instanceof OutboxRetryError
+        ? error.retryAfterSeconds
+        : 30 * 2 ** (message.attempt - 1);
     // 待っている間に新しい送信が積まれていれば、古いほうは要らない（戻すと一意の制約にも当たる）
-    await this.transaction.db.$executeRaw`
+    const requeue = () => this.transaction.db.$executeRaw`
       UPDATE booking.outbox o SET
         status = CASE WHEN ${isFinal} THEN 'failed'
           WHEN EXISTS (SELECT 1 FROM booking.outbox n WHERE n.store_id = o.store_id AND n.topic = o.topic
@@ -267,6 +284,14 @@ export class OutboxDispatcher implements OnModuleDestroy {
         last_error = ${code}, next_attempt_at = now() + make_interval(secs => ${delaySeconds}),
         last_status_code = ${(error as OutboxPermanentError).statusCode ?? null}::int
       WHERE o.id = ${BigInt(message.id)}`;
+    try {
+      await requeue();
+    } catch (conflicted) {
+      if (readDbError(conflicted)?.sqlState !== '23505') throw conflicted;
+      // 確かめた直後に新しい送信が確定した。もう見えるので、2 回目は superseded になる。
+      // ここで投げると、一緒に取り出した残りの送信も 2 分止まる
+      await requeue();
+    }
   }
 }
 

@@ -1,21 +1,29 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { type DueCommand, dueCommands } from '@shared/domain/ledger/clock';
+import {
+  type DueCommand,
+  dueCommands,
+  judgedKey,
+} from '@shared/domain/ledger/clock';
 import { BusinessTransaction } from '../business/business-transaction';
+import { uuidFrom } from '../business/content-hash';
 import { readDbError } from '../business/db-error';
 import { AppLoggerService } from '../logger/logger.service';
+import { DeviceWatcher } from './device-watcher';
 import { LedgerRepository } from './ledger.repository';
 import { LedgerWriter } from './ledger-writer';
 
 type StoreDay = { storeId: string; serviceDate: string };
+/** 断られた操作は、同じ版のままでもこの間隔でもう一度試す */
+const RETRY_MS = 10 * 60_000;
 
 /**
  * #2194 時刻が来たら台帳にすること（仮押さえの期限・返事の期限・延長・自動の退店・毎日の締め）。
  *
  * 【設計】何をするかは shared/domain/ledger/clock.ts が決める。ここは «いま見るべき店と日» を探して、
- * 出てきた操作を LedgerWriter に渡すだけ。1 分ごとに呼ばれ、同時に 2 つ走っても、
- * 当て終わった操作はもう出てこないか、台帳が断る。
+ * 出てきた操作を LedgerWriter に渡すだけ。1 分ごとに呼ばれる。操作の鍵は «見た版と操作» から決まるので、
+ * 同時に 2 つ走っても・途中で落ちてやり直しても、履歴・受信箱・外への送信は 1 回ぶんになる。
  */
+
 @Injectable()
 export class LedgerClock implements OnModuleDestroy {
   private isStopping = false;
@@ -24,6 +32,7 @@ export class LedgerClock implements OnModuleDestroy {
     private readonly transaction: BusinessTransaction,
     private readonly ledger: LedgerRepository,
     private readonly writer: LedgerWriter,
+    private readonly devices: DeviceWatcher,
     private readonly logger: AppLoggerService,
   ) {}
 
@@ -34,6 +43,7 @@ export class LedgerClock implements OnModuleDestroy {
   /** 全部の店の、時刻が来たぶん。1 つの店でつまずいても、ほかの店は進める */
   async runAll(nowMs = Date.now()): Promise<{ applied: number }> {
     let applied = 0;
+    await this.devices.runAll(nowMs);
     for (const day of await this.findDays(nowMs)) {
       if (this.isStopping) break;
       try {
@@ -67,13 +77,17 @@ export class LedgerClock implements OnModuleDestroy {
       const result = await this.writer.write({
         storeId,
         serviceDate,
-        mutationId: randomUUID(),
+        mutationId: uuidFrom(
+          'clock',
+          ...judgedKey(state, due.command),
+          Math.floor(nowMs / RETRY_MS),
+        ),
         command: due.command,
         channel: 'staff',
         actor: { kind: 'system', job: 'clock' },
         occurredMs: due.dueMs,
       });
-      if (result.outcome !== 'rejected') applied += 1;
+      if (result.outcome !== 'rejected' && !result.isRepeat) applied += 1;
     }
     return applied;
   }

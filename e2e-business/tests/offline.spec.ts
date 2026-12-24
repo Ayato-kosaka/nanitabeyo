@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { openGuests } from "../support/guests";
 import { Ledger } from "../support/ledger";
 import { openStore } from "../support/store";
@@ -92,6 +93,66 @@ test("切れている間に卓が埋まっていたら、送れなかった操�
 	await expect.poll(() => ledger.tableOf(GUEST.name)).not.toBe(table);
 });
 
+test("切断中の来店・ウォークイン・電話予約が復帰後にすべて届き、重なった 1 組のみを卓の選択で解決する", async ({
+	page,
+	guard,
+}, { project }) => {
+	test.skip(project.name === "phone", "内容は同じため、幅の広い画面で確認する");
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "one" });
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	const guestOf = (name: string) => Object.values(store.state.reservations).find((row) => row.guestName === name);
+	const [booked] = Object.values(store.state.reservations);
+
+	store.isCut = true;
+	// 予約のお客様が来店した
+	await ledger.press(booked!.guestName!, "お通しする");
+	await ledger.closePanel();
+	// ウォークインのお客様を案内した
+	await page.getByRole("button", { name: "その他の操作" }).click();
+	await page.getByRole("menuitem", { name: "ウォークインを登録する" }).click();
+	const sheet = page.getByRole("dialog", { name: "ウォークインを登録する" });
+	await sheet.getByLabel("お名前").fill("見本 三郎");
+	await sheet.getByRole("button", { name: /に案内する$/ }).click();
+	await expect(sheet).toBeHidden();
+	const walkInTable = await ledger.tableOf("見本 三郎");
+	// 電話で予約を受けた
+	await ledger.create(GUEST);
+	const phoneTable = await ledger.tableOf(GUEST.name);
+	await expect(ledger.pending).toHaveText("未送信 3 件");
+
+	// 同じ時刻に、別の端末が電話予約と同じ卓を使用不可にした
+	const tableId = Object.values(store.state.tables).find((item) => item.name === phoneTable)!.id;
+	const startMs = Math.floor(store.nowMs() / 60_000) * 60_000;
+	expect(
+		store.apply({
+			type: "block.add",
+			blocks: [{ id: crypto.randomUUID(), tableId, startMs: startMs + 60_000, endMs: startMs + 4 * 3_600_000 }],
+		}).outcome,
+	).toBe("applied");
+
+	store.isCut = false;
+	await page.getByRole("button", { name: "接続を確認する" }).click();
+	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
+	expect(store.received.map(({ command }) => command.type)).toEqual([
+		"reservation.action",
+		"walk_in.seat",
+		"reservation.create",
+	]);
+	// 目の前にいるお客様は、操作したときの卓のまま届く
+	expect(guestOf(booked!.guestName!)?.status).toBe("seated");
+	expect(await ledger.tableOf("見本 三郎")).toBe(walkInTable);
+	// 電話の予約は失われず、別の卓に割り当てたことを知らせる
+	await page.getByTestId("returned-strip").getByRole("button", { name: "確認する" }).click();
+	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
+	await expect(list).toContainText(GUEST.name);
+	await list.getByRole("button", { name: "すべて確認しました" }).click();
+	await expect(page.getByTestId("returned-strip")).toBeHidden();
+	await expect.poll(() => ledger.tableOf(GUEST.name)).not.toBe(phoneTable);
+	expect(guestOf(GUEST.name)?.status).toBe("confirmed");
+});
+
 test.describe("画面のファイルを端末に置いているとき", () => {
 	test.use({ serviceWorkers: "allow" });
 	test("切れたまま開き直しても台帳が出る @smoke", async ({ page, context, guard }) => {
@@ -110,6 +171,34 @@ test.describe("画面のファイルを端末に置いているとき", () => {
 		await ledger.create(GUEST);
 		await context.setOffline(false);
 	});
+});
+
+const savedLedgers = (page: Page) =>
+	page.evaluate(async () =>
+		(await indexedDB.databases()).map(({ name }) => name).filter((name) => name?.startsWith("nb-ledger:")),
+	);
+test("管理者がログインを止めると、端末に保存した台帳を消してログイン画面へ戻る", async ({ page, guard }) => {
+	guard.allow(/401 \(Unauthorized\)/);
+	// ログアウトは、ログインの提供元にも通知する
+	guard.allow(/よそへの通信: https:\/\/pr-check\.supabase\.co/);
+	const store = await openStore(page);
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await expect.poll(() => savedLedgers(page)).toHaveLength(1);
+	store.isRevoked = true;
+	await expect(page.getByText("この端末のログインは停止されました")).toBeVisible({ timeout: 20_000 });
+	await expect.poll(() => savedLedgers(page)).toEqual([]);
+});
+
+test("店の担当から外れると、ログインしたまま、その店の台帳だけが端末から消える", async ({ page, guard }) => {
+	guard.allow(/404 \(Not Found\)/);
+	const store = await openStore(page);
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await expect.poll(() => savedLedgers(page)).toHaveLength(1);
+	store.isLost = true;
+	await expect(page.getByText("ページが見つかりません")).toBeVisible({ timeout: 20_000 });
+	await expect.poll(() => savedLedgers(page)).toEqual([]);
 });
 
 test("通信が切れて画面を使えない間も、入力途中の内容は残り、つながると続きから入力できる", async ({

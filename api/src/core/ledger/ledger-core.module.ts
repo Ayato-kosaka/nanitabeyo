@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BusinessCoreModule } from '../business/business-core.module';
 import { CloudTasksModule } from '../cloud-tasks/cloud-tasks.module';
 import { LoggerModule } from '../logger/logger.module';
+import { DeviceWatcher } from './device-watcher';
 import { LedgerClock } from './ledger-clock';
 import { LedgerReader } from './ledger-reader';
 import { LedgerSignal } from './ledger-signal';
@@ -18,6 +19,7 @@ import { PracticeStore } from './practice-store';
     LedgerReader,
     LedgerWriter,
     LedgerClock,
+    DeviceWatcher,
     LedgerSignal,
     OutboxRegistry,
     OutboxDispatcher,

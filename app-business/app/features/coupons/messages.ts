@@ -66,13 +66,13 @@ export const couponMessages = defineMessages(
 		yen: "円",
 		percentUnit: "%",
 		countUnit: "つ",
-		lockedTitle: "変更できるのは、終了日の延長だけです",
+		lockedTitle: "変更できるのは、終了日の延長のみです",
 		lockedBody:
 			"このクーポンは予約に設定されているため、来店客に約束した条件は変更できません。条件を変える場合は、公開を停止し、複製して作成してください。",
 		// 保存できない理由
 		title_length: "クーポン名を 60 文字以内で入力してください",
 		benefit_required: "金額を入力してください",
-		benefit_not_allowed: "特典の種類を選び直してください",
+		benefit_not_allowed: "特典の種類を選択し直してください",
 		percent_out_of_range: "割引率を 1〜100 で入力してください",
 		min_spend_invalid: "最低会計額を入力してください",
 		party_limit_out_of_range: "1 組に提供する数を 1〜20 で入力してください",
@@ -116,13 +116,13 @@ export const couponMessages = defineMessages(
 		openReservation: "{name}の予約を開く",
 		showMore: "さらに表示",
 		// 失敗
-		offline: "インターネットに接続されていません。接続を確認して、もう一度お試しください。",
-		server: "システムの問題で処理できませんでした。しばらくしてから、もう一度お試しください。",
+		offline: "インターネットに接続されていません。接続を確認して、再度お試しください。",
+		server: "システムの問題で処理できませんでした。しばらくしてから、再度お試しください。",
 		denied: "この操作を行う権限がありません。店長またはオーナーに依頼してください。",
 		edited: "ほかのスタッフが先に変更しました。最新の内容を表示しています。",
-		inUse: "このクーポンは、先ほど予約に設定されました。変更できるのは終了日の延長だけです。",
+		inUse: "このクーポンは、先ほど予約に設定されました。変更できるのは終了日の延長のみです。",
 		invalid: "入力内容を確認してください。",
-		unknown: "処理できませんでした。もう一度お試しください。",
+		unknown: "処理できませんでした。再度お試しください。",
 	},
 	{
 		title: "Coupons",

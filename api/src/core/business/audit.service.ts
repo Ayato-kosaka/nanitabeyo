@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { type ActorContext, toAuditActor } from './actor';
+import { publishAuditAlert } from './alert-publisher';
 import { BusinessContextService, type RequestOrigin } from './business-context';
 import { contentHash } from './content-hash';
 
@@ -39,9 +40,10 @@ export class AuditService {
     entry: AuditEntry,
     actor: ActorContext = this.context.currentActor(),
   ): Promise<void> {
-    await tx.audit_logs.create({
+    const columns = actorColumns(actor);
+    const { id } = await tx.audit_logs.create({
       data: {
-        ...actorColumns(actor),
+        ...columns,
         ...originColumns(this.context.origin()),
         approval_id: this.context.approvalId() ?? null,
         organization_id: entry.organizationId,
@@ -52,6 +54,12 @@ export class AuditService {
         detail: entry.detail ?? {},
       },
       select: { id: true },
+    });
+    await publishAuditAlert(tx, {
+      ...entry,
+      auditId: id,
+      actorId: columns.actor_id,
+      actorName: columns.actor_name,
     });
   }
 

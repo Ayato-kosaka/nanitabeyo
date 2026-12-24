@@ -5,6 +5,7 @@
  * - «いま何をすべきか» を操作（command）の一覧で返すだけで、台帳は変えない。サーバーの定時の処理と、
  *   端末の中だけで動くお試しが、同じ一覧を decide に当てる。
  * - 同じ時刻に 2 回呼んでも困らない（当てたあとの台帳では、同じ操作はもう出てこない）。
+ *   2 つの処理が «当てる前の台帳» を同時に読んだときは、同じ judgedKey になるので、鍵で 1 回にする。
  */
 import { startMinutesOf, periodsFor } from "../availability";
 import { isOccupying } from "../reservationStatus";
@@ -64,9 +65,12 @@ function plannedDue(state: LedgerState): DueCommand[] {
 		});
 	}
 	const opening = openingMs(state);
-	if (opening !== null && (state.day?.state ?? "open") === "open") {
+	const freezeMs = opening === null ? null : opening - settings.freezeMinutesBeforeOpen * MINUTE;
+	// 締めの時刻を過ぎてから人が解除した日は、もう自動では締めない
+	const isOpenedByHand = (state.day?.reviewedMs ?? -Infinity) >= (freezeMs ?? Infinity);
+	if (freezeMs !== null && (state.day?.state ?? "open") === "open" && !isOpenedByHand) {
 		due.push({
-			dueMs: opening - settings.freezeMinutesBeforeOpen * MINUTE,
+			dueMs: freezeMs,
 			command:
 				settings.freezeMode === "auto" ? { type: "day.freeze", override: "auto" } : { type: "day.await_confirm" },
 		});
@@ -103,6 +107,16 @@ export function dueCommands(state: LedgerState, nowMs: number): DueCommand[] {
 	);
 	const extending = overruns(state, nowMs).filter(({ command }) => !("id" in command && leaving.has(command.id)));
 	return [...due, ...extending].sort((a, b) => a.dueMs - b.dueMs);
+}
+
+/**
+ * «どの版を見て、何をすると決めたか»。同じ版を見て決めた同じ操作は同じ値になる。
+ * 操作の鍵（mutationId）をこれから作ると、同時に走った 2 つ目は 1 つ目の結果を受け取るだけになる
+ */
+export function judgedKey(state: LedgerState, command: LedgerCommand): readonly unknown[] {
+	const id = "id" in command ? command.id : null;
+	const seen = id ? (state.reservations[id]?.lockNo ?? state.waitlist[id]?.offerExpiresMs) : state.day;
+	return [state.storeId, state.serviceDate, command, seen ?? null];
 }
 
 /** 次に dueCommands を呼ぶべき時刻。無ければ null */

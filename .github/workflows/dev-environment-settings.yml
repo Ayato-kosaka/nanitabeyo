@@ -10,6 +10,7 @@ name: Dev Environment Settings
 # | api | Cloud Run `api-development` の環境変数を登録する。通信の切り替えは api-deploy.yml で行う |
 # | app | EAS の環境 `preview` と `development` の環境変数を登録する。反映は次回の Web 公開・OTA から |
 # | test-user | 自動テスト用のログインを、開発用の Supabase へ作成する |
+# | schedule | 定期処理（1 分ごと）を Cloud Scheduler へ登録する。API の公開後に実行する |
 #
 # 【設計】対象は開発環境に固定する。本番の設定を変更する処理は、このファイルに追加しない。
 # ==============================================================================
@@ -21,7 +22,7 @@ on:
         description: "処理の種類"
         required: true
         type: choice
-        options: [inspect, api, app, test-user]
+        options: [inspect, api, app, test-user, schedule]
 
 concurrency:
   group: dev-environment-settings
@@ -47,13 +48,13 @@ jobs:
           persist-credentials: false
 
       - name: Google Cloud へログイン（WIF）
-        if: contains(fromJSON('["inspect","api"]'), inputs.operation)
+        if: contains(fromJSON('["inspect","api","schedule"]'), inputs.operation)
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
-        if: contains(fromJSON('["inspect","api"]'), inputs.operation)
+        if: contains(fromJSON('["inspect","api","schedule"]'), inputs.operation)
         with:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
 

@@ -20,10 +20,14 @@ export const API_ERROR_STATUS = {
 	// 鍵が無い・切れた・止められた
 	UNAUTHENTICATED: 401,
 	BUSINESS_SESSION_EXPIRED: 401,
+	/** 本人か管理者が止めたログイン。画面は、端末に保存した台帳も消す */
+	BUSINESS_SESSION_REVOKED: 401,
 	DEVICE_REVOKED: 401,
 	STAFF_PIN_REQUIRED: 401,
 	// 誰かは分かったが、してはいけない
 	PERMISSION_DENIED: 403,
+	/** 台帳の埋め込みを許していないサイトの中で開かれた */
+	EMBED_SITE_NOT_ALLOWED: 403,
 	BUSINESS_ANONYMOUS_NOT_ALLOWED: 403,
 	ORGANIZATION_SUSPENDED: 403,
 	/** 自分に無い権限は、人に渡せない */
@@ -47,8 +51,13 @@ export const API_ERROR_STATUS = {
 	GUEST_NOT_FOUND: 404,
 	CHANNEL_NOT_CONNECTED: 404,
 	TIME_ZONE_NOT_FOUND: 404,
+	OWNER_TRANSFER_NOT_FOUND: 404,
+	SUPPORT_THREAD_NOT_FOUND: 404,
+	ALERT_RECIPIENT_NOT_FOUND: 404,
 	// 今の状態では受けられない
 	ALREADY_EXISTS: 409,
+	/** 接続キーは、入れ替え用も含めて 2 つまで */
+	API_KEY_LIMIT: 409,
 	TRY_AGAIN: 409,
 	TIME_OVERLAP: 409,
 	TABLE_OVERLAP: 409,
@@ -81,6 +90,16 @@ export const API_ERROR_STATUS = {
 	LAST_OWNER: 409,
 	/** 自分の役割・停止は自分では変えられない */
 	CANNOT_CHANGE_SELF: 409,
+	/** オーナーの移譲が 1 件進んでいる。先に取り消すか、成立を待つ */
+	OWNER_TRANSFER_PENDING: 409,
+	/** 移譲の相手が、いま利用できるメンバーではない */
+	OWNER_TRANSFER_TARGET: 409,
+	/** 当社の手続きは、申請した運営とは別の運営が確認する */
+	OTHER_OPERATOR_REQUIRED: 409,
+	/** 一般向けアプリの退会。会社の唯一のオーナーなので、先に移譲か解約が要る */
+	BUSINESS_OWNER_TRANSFER_REQUIRED: 409,
+	/** オーナーが代わったばかりの間は、受取口座を変更できない。details.until に解除の日時 */
+	PAYOUT_LOCKED: 409,
 	MEMBER_ALREADY_EXISTS: 409,
 	MEMBER_SUSPENDED: 409,
 	/** ほかの会社にも入っている人の二段階は、1 つの会社の判断では外せない */
@@ -129,9 +148,24 @@ export const API_ERROR_STATUS = {
 	/** 画像として読めない（壊れている・画像ではない） */
 	IMAGE_UNREADABLE: 422,
 	IMAGE_TOO_LARGE: 422,
+	/** SNS のアカウント名・URL として読めない */
+	SOCIAL_ACCOUNT_INVALID: 422,
+	/** 投稿に確認用コードが無いか、投稿したアカウントが違う。details.reason に理由 */
+	SOCIAL_ACCOUNT_NOT_CONFIRMED: 422,
+	/** 取り込めない投稿。details.reason に理由 */
+	VIDEO_NOT_SUPPORTED: 422,
+	/** 投稿が削除されているか、非公開になっている */
+	VIDEO_UNAVAILABLE: 422,
+	/** 品目も料理の種類も選んでいない投稿。どの料理の動画として出すかが決まらない */
+	DISH_CATEGORY_REQUIRED: 422,
 	/** 店からの質問への答えが足りない・違う。details.problems に全部入る */
 	ANSWERS_INVALID: 422,
 	GUEST_NAME_MISMATCH: 422,
+	ORGANIZATION_NAME_MISMATCH: 422,
+	/** 必ず送る通知の、受け取る宛先が無くなる。details.events に種類 */
+	ALERT_UNREACHABLE: 422,
+	/** 必ず送る通知は停止できない */
+	ALERT_FIXED: 422,
 	/** 差し込みの抜け・使えない差し込み。details.problems に全部入る */
 	MESSAGE_TEXT_INVALID: 422,
 	/** 1 件にまとめられない予約（もう来店した・お金が動いている） */
@@ -161,6 +195,8 @@ export const API_ERROR_STATUS = {
 	DATE_IN_PAST: 422,
 	/** カードの決まりの書き間違い。details.problems に全部入る */
 	PAYMENT_POLICY_INVALID: 422,
+	/** 利用料の契約の日付・料金の版・通貨・選択した項目が合わない */
+	BILLING_CONTRACT_INVALID: 422,
 	/** 請求・返金できる額を外れている。details.minMinor・maxMinor */
 	AMOUNT_OUT_OF_RANGE: 422,
 	/** 来店の予定日から日がたちすぎて、もう請求できない */
@@ -181,8 +217,10 @@ export const API_ERROR_STATUS = {
 } as const satisfies Record<string, number>;
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS;
 
-/** `mutations` の結果の code。台帳の断る理由と、合わせ方の結果に、送る列そのものの 2 つを足したもの */
-export const MUTATION_CODES = [...new Set([...LEDGER_REASON_CODES, ...MERGE_CODES, "forbidden", "id_reused"] as const)];
+/** `mutations` の結果の code。台帳の断る理由と、合わせ方の結果に、送る列そのものの 3 つを足したもの */
+export const MUTATION_CODES = [
+	...new Set([...LEDGER_REASON_CODES, ...MERGE_CODES, "forbidden", "id_reused", "unsupported_version"] as const),
+];
 export type MutationCode = (typeof MUTATION_CODES)[number];
 
 export type ErrorCode = ApiErrorCode | LedgerReasonCode;

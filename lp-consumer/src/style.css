@@ -1,0 +1,483 @@
+/* 色・文字の大きさ・余白の値は app-business/app/tokens.css を共有する（build.mjs がこのファイルの前に結合する） */
+[data-face="lp-b"] {
+	--fs-hero: 36px;
+	--section: 72px;
+}
+@media (min-width: 1024px) {
+	[data-face="lp-b"] {
+		--fs-hero: 60px;
+		--section: 120px;
+	}
+}
+* {
+	box-sizing: border-box;
+}
+html {
+	font-family: var(--font);
+	-webkit-text-size-adjust: 100%;
+	scroll-behavior: smooth;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	word-break: auto-phrase;
+	overflow-wrap: anywhere;
+}
+img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+	margin: 0;
+	padding: 0;
+}
+ol,
+ul {
+	list-style: none;
+}
+p {
+	text-wrap: pretty;
+}
+a {
+	color: inherit;
+	text-underline-offset: 4px;
+}
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+h1,
+h2 {
+	font-weight: 800;
+	line-height: 1.35;
+	letter-spacing: 0.01em;
+	text-wrap: balance;
+}
+/* 見出しは、語のまとまりごとに折り返す */
+h1 span,
+h2 span {
+	display: inline-block;
+}
+h1 {
+	font-size: var(--fs-hero);
+	line-height: 1.25;
+}
+h1 span {
+	display: block;
+}
+h2 {
+	font-size: var(--fs-h2);
+}
+h3 {
+	font-size: var(--fs-h3);
+	line-height: 1.5;
+}
+section > .wrap {
+	padding-block: var(--section);
+}
+.wrap {
+	max-width: calc(var(--wrap) + var(--gutter) * 2);
+	margin-inline: auto;
+	padding-inline: var(--gutter);
+}
+.alt {
+	background: var(--surface-2);
+}
+.read > * {
+	max-width: var(--read);
+}
+h2 + p,
+h2 + ul,
+p + p {
+	margin-top: 16px;
+}
+.photo {
+	width: 100%;
+	border-radius: var(--r-l);
+}
+.skip {
+	position: absolute;
+	left: 16px;
+	top: -100px;
+	z-index: 1;
+	padding: 12px 16px;
+	background: var(--surface);
+}
+.skip:focus {
+	top: 8px;
+}
+
+/* 上の帯 */
+.bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	min-height: 64px;
+}
+.bar nav {
+	display: flex;
+	gap: 20px;
+	font-size: 14px;
+}
+.bar a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: var(--tap);
+	min-height: var(--tap);
+	text-decoration: none;
+}
+.bar nav a:hover {
+	text-decoration: underline;
+}
+.logo {
+	gap: 8px;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+/* 最初の画面 */
+section > .wrap.hero,
+section.hero {
+	display: grid;
+	gap: 40px;
+	padding-block: 24px var(--section);
+}
+.lead {
+	margin-top: 16px;
+	font-size: 17px;
+	color: var(--ink-2);
+}
+.note {
+	margin-top: 16px;
+	font-size: 14px;
+	color: var(--ink-3);
+}
+.phone {
+	width: min(280px, 100%);
+	margin-inline: auto;
+	overflow: hidden;
+	border: 6px solid var(--ink);
+	border-radius: 36px;
+	background: var(--ink);
+}
+.phone img {
+	width: 100%;
+	border-radius: 30px;
+}
+
+/* 入手の方法。data-primary で主と副を入れ替える */
+.get {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 12px;
+	margin-top: 28px;
+}
+.stores {
+	display: flex;
+	flex-wrap: wrap;
+	/* 公式のバッジは、高さの 4 分の 1 以上の余白を空ける */
+	gap: 12px;
+}
+.store,
+.store img {
+	display: block;
+	height: 48px;
+	max-width: none;
+}
+/* 端末が分かるときは、その端末で使えるストアだけを表示する（main.js） */
+[data-device="ios"] .store[data-os="android"],
+[data-device="android"] .store[data-os="ios"] {
+	display: none;
+}
+.web {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--tap);
+	font-weight: 700;
+}
+.get[data-primary="web"] .web {
+	order: -1;
+	min-height: 52px;
+	padding-inline: 24px;
+	border-radius: var(--r-m);
+	background: var(--cta);
+	color: var(--on-cta);
+	font-size: 18px;
+	text-decoration: none;
+}
+.get[data-primary="web"] .web:hover {
+	background: var(--cta-press);
+}
+.qr {
+	display: none;
+}
+
+/* 使い方 */
+.steps {
+	display: grid;
+	gap: 48px;
+	margin-top: 32px;
+	counter-reset: step;
+}
+.steps li {
+	counter-increment: step;
+}
+.steps img {
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: var(--r-l);
+	background: var(--surface);
+}
+.steps h3 {
+	display: flex;
+	gap: 12px;
+	margin-top: 20px;
+}
+.steps h3::before {
+	content: counter(step);
+	font-variant-numeric: tabular-nums;
+	color: var(--brand-strong);
+}
+.steps p {
+	margin-top: 4px;
+	color: var(--ink-2);
+}
+
+/* 文章と画面 */
+.split {
+	display: grid;
+	gap: 40px;
+}
+.split p {
+	max-width: var(--read);
+}
+.split p + .photo {
+	margin-top: 32px;
+}
+.scenes {
+	margin-block: 24px;
+	border-top: 1px solid var(--line-strong);
+}
+.scenes li {
+	padding-block: 10px;
+	border-bottom: 1px solid var(--line-strong);
+	font-weight: 700;
+}
+.pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+.pair .phone {
+	border-width: 4px;
+	border-radius: 24px;
+}
+.pair .phone img {
+	border-radius: 20px;
+}
+
+/* 言語 */
+.languages {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	column-gap: 24px;
+	margin-top: 24px;
+}
+.languages a {
+	display: flex;
+	align-items: center;
+	min-height: 52px;
+	border-bottom: 1px solid var(--line-strong);
+	font-weight: 700;
+	text-decoration: none;
+}
+.languages [dir="rtl"] {
+	justify-content: flex-end;
+}
+.languages a:hover {
+	text-decoration: underline;
+}
+
+/* よくある質問 */
+details {
+	border-bottom: 1px solid var(--line-strong);
+}
+h2 + details {
+	margin-top: 24px;
+	border-top: 1px solid var(--line-strong);
+}
+summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	min-height: 60px;
+	padding-block: 12px;
+	font-weight: 700;
+	cursor: pointer;
+	list-style: none;
+}
+summary::-webkit-details-marker {
+	display: none;
+}
+summary::after {
+	content: "";
+	flex: none;
+	width: 9px;
+	height: 9px;
+	margin-inline-end: 4px;
+	border: solid var(--ink-3);
+	border-width: 0 2px 2px 0;
+	transform: translateY(-2px) rotate(45deg);
+}
+details[open] summary::after {
+	transform: translateY(2px) rotate(225deg);
+}
+details p {
+	padding-bottom: 20px;
+	color: var(--ink-2);
+}
+
+/* 最後の案内 */
+.last > img {
+	width: 100%;
+	height: 240px;
+	object-fit: cover;
+	object-position: 50% 70%;
+}
+.last h2 {
+	font-size: var(--fs-hero);
+}
+footer {
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+	line-height: 1.7;
+	color: var(--ink-3);
+}
+footer .wrap {
+	padding-block: 32px 48px;
+}
+footer nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 24px;
+	margin-bottom: 12px;
+}
+footer a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--tap);
+}
+footer p {
+	max-width: 760px;
+}
+footer p + p {
+	margin-top: 8px;
+}
+
+/* 狭い画面では、同じページの中の移動を省いて「飲食店の方へ」を残す */
+@media (max-width: 479px) {
+	.bar nav:has(:nth-child(3)) a:first-child {
+		display: none;
+	}
+}
+@media (min-width: 768px) {
+	.steps {
+		grid-template-columns: repeat(3, 1fr);
+		gap: 32px;
+		margin-top: 48px;
+	}
+	.languages {
+		grid-template-columns: repeat(4, 1fr);
+	}
+	.split:has(> .phone) {
+		grid-template-columns: 1fr 300px;
+		align-items: center;
+	}
+	.scenes {
+		max-width: var(--read);
+	}
+}
+@media (min-width: 1024px) {
+	.bar {
+		min-height: 80px;
+	}
+	.bar nav {
+		gap: 32px;
+	}
+	section.hero {
+		grid-template-columns: 1fr 332px;
+		align-items: center;
+		gap: 64px;
+		padding-block: 40px 104px;
+	}
+	.lead {
+		margin-top: 24px;
+		font-size: 20px;
+	}
+	.phone {
+		width: 332px;
+		margin-inline: 0;
+	}
+	.hero .get {
+		margin-top: 40px;
+	}
+	.split {
+		grid-template-columns: 1fr 480px;
+		align-items: center;
+		gap: 80px;
+	}
+	.split:has(> .phone) {
+		grid-template-columns: 1fr 332px;
+	}
+	.split:has(> .pair) {
+		grid-template-columns: 1fr 520px;
+	}
+	.split p + .photo {
+		margin-top: 40px;
+	}
+	.pair {
+		gap: 24px;
+	}
+	.pair .phone {
+		width: 100%;
+		border-width: 6px;
+		border-radius: 32px;
+	}
+	.pair .phone img {
+		border-radius: 26px;
+	}
+	.last > img {
+		height: 440px;
+	}
+	/* パソコンでは、スマートフォンで読み取る QR コードを添える */
+	.qr {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin-top: 12px;
+	}
+	.qr p {
+		max-width: 15em;
+		font-size: 14px;
+		line-height: 1.6;
+		color: var(--ink-2);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}

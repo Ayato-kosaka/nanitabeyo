@@ -371,7 +371,8 @@ function LedgerSide({ state: { call, phase } }: { state: ConversationState }) {
 					{facts.length > 0 ? <Facts items={facts} /> : <p className="text-body text-ink-3">{t("draftEmpty")}</p>}
 					{heldUntilMs && (
 						<p className="text-note text-ink-3">
-							{t("heldUntil", { time: formatTime(heldUntilMs, store.timeZone, store.dayEndHour) })}
+							{/* 数分後の期限なので、営業日の «28:29» ではなく時計の時刻で出す */}
+							{t("heldUntil", { time: formatTime(heldUntilMs, store.timeZone, 24) })}
 						</p>
 					)}
 				</Section>

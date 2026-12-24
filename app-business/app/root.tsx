@@ -14,7 +14,7 @@ import "./app.css";
 import { env } from "./lib/env";
 import { restoreLocale, useLocale, useT } from "./lib/i18n";
 import { logException, watchExceptions } from "./lib/log";
-import { startSession } from "./lib/session";
+import { onBeforeSignOut, startSession } from "./lib/session";
 import { restoreTheme, THEME_BOOT_SCRIPT } from "./lib/theme";
 import { navMessages } from "./nav/messages";
 import { SpaShellContext } from "./spaShell";
@@ -70,9 +70,15 @@ export default function Root() {
 	useEffect(() => restoreLocale(isGuest ? "guest" : "store"), [isGuest]);
 	useEffect(() => {
 		startSession();
+		// 台帳を開いていない画面（会社の設定など）でログアウトしても、端末に台帳を残さない
+		const stopForgetting = onBeforeSignOut(async ({ isRevoked }) => {
+			const { removeAllDisks, removeOtherDisks } = await import("./offline/disk");
+			await (isRevoked ? removeAllDisks() : removeOtherDisks(null, null));
+		});
 		const stopTheme = restoreTheme();
 		const stopWatching = watchExceptions();
 		return () => {
+			stopForgetting();
 			stopTheme();
 			stopWatching();
 		};

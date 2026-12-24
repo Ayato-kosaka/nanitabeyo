@@ -33,6 +33,7 @@ export default function MenusScreen() {
 	const menus = useMenus();
 	const [isCreating, setIsCreating] = useState(false);
 	const list = menus.data;
+	const photosTo = `/app/${store.id}/menus/import`;
 	return (
 		<Page
 			title={t("title")}
@@ -42,9 +43,14 @@ export default function MenusScreen() {
 				canEdit &&
 				list?.isLinked &&
 				list.menus.length > 0 && (
-					<Button variant="primary" onClick={() => setIsCreating(true)}>
-						{t("create")}
-					</Button>
+					<>
+						<LinkButton to={photosTo} className="max-sm:hidden">
+							{t("fromPhoto")}
+						</LinkButton>
+						<Button variant="primary" onClick={() => setIsCreating(true)}>
+							{t("create")}
+						</Button>
+					</>
 				)
 			}>
 			{menus.error && !list ? (
@@ -70,14 +76,25 @@ export default function MenusScreen() {
 							body={t("emptyBody")}
 							action={
 								canEdit && (
-									<Button variant="primary" onClick={() => setIsCreating(true)}>
-										{t("create")}
-									</Button>
+									<div className="flex flex-wrap justify-center gap-2">
+										<Button variant="primary" onClick={() => setIsCreating(true)}>
+											{t("create")}
+										</Button>
+										<LinkButton to={photosTo}>{t("fromPhoto")}</LinkButton>
+									</div>
 								)
 							}
 						/>
 					) : (
-						<Groups list={list} canEdit={canEdit} />
+						<>
+							{/* スマートフォンの題の横には、主ボタン 1 つしか入らない */}
+							{canEdit && (
+								<LinkButton to={photosTo} className="w-fit sm:hidden">
+									{t("fromPhoto")}
+								</LinkButton>
+							)}
+							<Groups list={list} canEdit={canEdit} />
+						</>
 					)}
 				</div>
 			)}

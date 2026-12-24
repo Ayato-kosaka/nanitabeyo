@@ -973,7 +973,15 @@
 				"title": "群组投票",
 				"description": "你参与的群组投票有新动态时"
 			},
-			"navigationLabel": "通知设置"
+			"navigationLabel": "通知设置",
+			"bookings": {
+				"title": "预订",
+				"description": "预订的确认、变更、到店前提醒等通知"
+			},
+			"visit_followups": {
+				"title": "到店后的提醒",
+				"description": "到店用餐后，可以发布照片或评价时"
+			}
 		},
 		"language": {
 			"navigationLabel": "语言",
@@ -1658,6 +1666,13 @@
 			"attachedNote": "结账时请向店员出示此页面。",
 			"used": "已使用的优惠券",
 			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。"
-		}
+		},
+		"visitTitle": "确认到店",
+		"visitBody": "如果行程没有变化，请选择“我会到店”，我们会通知餐厅。",
+		"visitSubmit": "我会到店",
+		"visitSent": "已通知餐厅您会到店。",
+		"replyCancel": "取消预订",
+		"review": "发布照片或评价",
+		"reviewBody": "您可以发布菜品照片或评价。"
 	}
 }

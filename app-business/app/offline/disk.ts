@@ -4,6 +4,8 @@ import { createKey, open, seal, type Sealed } from "./crypto";
 import type { MutationOutcome, Mutation, QueueItem, QueueStatus } from "./types";
 
 const PREFIX = "nb-ledger:";
+/** 送っていない申し送り（offline/notes.ts） */
+export const UNSENT_NOTES = "notes:queue";
 const databaseName = (ownerId: string, storeId: string) => `${PREFIX}${ownerId}:${storeId}`;
 
 type DayRow = { serviceDate: string; seq: number; savedMs: number; body: Sealed };
@@ -124,20 +126,51 @@ export class LedgerDisk {
 		return ((await this.database.meta.get(key))?.value as T | undefined) ?? null;
 	}
 	writeMeta = (key: string, value: unknown) => this.database.meta.put({ key, value });
+	/** お客様のことが書かれうる控え（申し送り）。台帳と同じ鍵で暗号化する */
+	async readSecret<T>(key: string): Promise<T | null> {
+		const body = await this.readMeta<Sealed>(key);
+		// 鍵が替わったものは読めない。取り直せるので捨てる
+		return body ? open<T>(await this.dataKey(), body).catch(() => null) : null;
+	}
+	/** null なら消す */
+	async writeSecret(key: string, value: unknown): Promise<void> {
+		if (value === null) await this.database.meta.delete(key);
+		else await this.writeMeta(key, await seal(await this.dataKey(), value));
+	}
 
 	/** 名前と電話を落として鍵を替える。長くつながっていない端末で使う */
 	async redactAll(): Promise<void> {
 		const dates = await this.savedDates();
 		const states = await Promise.all(dates.map((date) => this.readDay(date)));
 		const queue = await this.readQueue();
+		const unsentNotes = await this.readSecret<unknown[]>(UNSENT_NOTES);
 		this.key = await createKey();
 		await this.database.keys.put({ id: "data", key: this.key });
 		for (const day of states) if (day) await this.writeDay(redactState(day.state), day.savedMs);
 		// 送っていない操作は消さない。鍵だけ替える
 		for (const item of queue) await this.writeQueueItem(item);
+		if (unsentNotes) await this.writeSecret(UNSENT_NOTES, unsentNotes);
 	}
 	close = () => this.database.close();
 	destroy = () => this.database.delete();
+}
+
+/** 台帳が使う保存先。POS の画面の中では、端末に残さないものへ差し替える */
+export type Disk = Pick<LedgerDisk, keyof LedgerDisk>;
+
+const savedNames = async () => (await Dexie.getDatabaseNames()).filter((name) => name.startsWith(PREFIX));
+
+/** 未送信の操作も含めて、この端末の台帳を全部消す。管理者がログインを止めた端末で使う */
+export async function removeAllDisks(): Promise<void> {
+	for (const name of await savedNames()) await Dexie.delete(name);
+}
+
+/** 担当から外れた店の台帳を消す。サーバーはもう受け取らないので、未送信の操作も残さない */
+export async function removeLostDisks(ownerId: string, storeIds: readonly string[]): Promise<void> {
+	const kept = new Set(storeIds.map((storeId) => databaseName(ownerId, storeId)));
+	for (const name of await savedNames()) {
+		if (name.startsWith(databaseName(ownerId, "")) && !kept.has(name)) await Dexie.delete(name);
+	}
 }
 
 /**
@@ -146,12 +179,12 @@ export class LedgerDisk {
  */
 export async function removeOtherDisks(ownerId: string | null, storeId: string | null): Promise<void> {
 	const current = ownerId && storeId ? databaseName(ownerId, storeId) : null;
-	const names = (await Dexie.getDatabaseNames()).filter((name) => name.startsWith(PREFIX) && name !== current);
-	for (const name of names) {
+	for (const name of await savedNames()) {
+		if (name === current) continue;
 		const database = new LedgerDatabase(name);
 		try {
 			const unsent = await database.queue.filter((row) => row.status !== "acked").count();
-			if (unsent > 0) {
+			if (unsent > 0 || (await database.meta.get(UNSENT_NOTES))) {
 				await database.days.clear();
 				database.close();
 				continue;

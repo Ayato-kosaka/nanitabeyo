@@ -29,7 +29,7 @@ BEGIN;
 -- 閉店。行は消さない（投稿と予約の履歴が指しているため）
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS closed_at timestamptz NULL;
 -- 店か運営が決めた列の名前。取り込みはここにある列を上書きしない。
--- 印が無いと、審査を通した店名・住所が次の取り込みで古い値へ戻る
+-- この記録が無いと、審査を通した店名・住所が次の取り込みで古い値へ戻る
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS locked_columns text[] NOT NULL DEFAULT '{}';
 COMMENT ON COLUMN restaurants.closed_at IS '閉店した日時。NULL は営業中か不明。閉じた店は検索・予約に出さない';
 COMMENT ON COLUMN restaurants.locked_columns IS '店か運営が決めた列の名前（name / address / latitude / longitude など）。取り込みは上書きしない';
@@ -42,7 +42,7 @@ ALTER TABLE restaurant_links
   ADD CONSTRAINT restaurant_links_kind_check
   CHECK (kind IN ('phone', 'website', 'instagram', 'x', 'tiktok', 'facebook', 'youtube', 'line', 'other')) NOT VALID;
 ALTER TABLE restaurant_links VALIDATE CONSTRAINT restaurant_links_kind_check;
--- 店が «うちの店のものではない» と消した印。行ごと消すと、次の取り込みで同じ値が戻ってくる
+-- 店が «うちの店のものではない» として非表示にした記録。行ごと消すと、次の取り込みで同じ値が戻ってくる
 ALTER TABLE restaurant_links ADD COLUMN IF NOT EXISTS hidden_at timestamptz NULL;
 -- 公式サイトが生きているか。失効した住所が無関係な業者へ渡ることがあるので、確かめるまで見せない
 ALTER TABLE restaurant_links ADD COLUMN IF NOT EXISTS checked_at timestamptz NULL;
@@ -53,6 +53,8 @@ ALTER TABLE restaurant_links
   CHECK ((check_result IS NULL) = (checked_at IS NULL)
     AND (check_result IS NULL OR check_result IN ('alive', 'dead', 'repurposed', 'unreachable'))) NOT VALID;
 ALTER TABLE restaurant_links VALIDATE CONSTRAINT restaurant_links_check_result_check;
+-- 電話番号から店舗を検索する（店舗の登録時の候補）
+CREATE INDEX IF NOT EXISTS idx_restaurant_links_phone ON restaurant_links (value) WHERE kind = 'phone';
 COMMENT ON COLUMN restaurant_links.hidden_at IS '店か運営が «出さない» と決めた時刻。NULL の行だけを見せる。取り込みで戻さないため行は残す';
 COMMENT ON COLUMN restaurant_links.check_result IS 'alive（店のサイトと確かめた）/ dead（無い）/ repurposed（別の持ち主になった）/ unreachable（確かめられなかった）。NULL は未確認';
 

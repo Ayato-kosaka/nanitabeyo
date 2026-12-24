@@ -25,11 +25,11 @@ test("見るだけなら聞かず、押したときに «だれ？» を聞い�
 
 	await expected(ledger).click();
 	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
-	const who = page.getByRole("dialog", { name: "操作する方を選んでください" });
+	const who = page.getByRole("dialog", { name: "操作する方を選択してください" });
 	await who.getByRole("button", { name: hall!.name }).click();
 	const pad = page.getByRole("dialog", { name: `${hall!.name}さんの暗証番号` });
 	await typePin(pad, "0000");
-	await expect(pad.getByRole("alert")).toHaveText("暗証番号が違います");
+	await expect(pad.getByRole("alert")).toHaveText("暗証番号が正しくありません");
 	await typePin(pad, pinOf(hall!));
 	await expect(pad).toBeHidden();
 

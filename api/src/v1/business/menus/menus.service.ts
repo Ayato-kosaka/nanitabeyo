@@ -17,6 +17,8 @@ import {
   isOnePerKind,
   type MenuKind,
   type MenuSection,
+  type Translations,
+  withoutStaleDrafts,
 } from '@shared/domain/menu';
 import type { z } from 'zod';
 import {
@@ -183,7 +185,12 @@ export class MenusService {
           description: input.description,
           valid_from: toDate(input.validFrom),
           valid_until: toDate(input.validUntil),
-          translations: input.translations,
+          translations: isRenamed(menu, input)
+            ? withoutStaleDrafts(
+                menu.translations as Translations,
+                input.translations,
+              )
+            : input.translations,
           updated_at: new Date(),
           lock_no: { increment: 1 },
         },
@@ -344,10 +351,15 @@ export class MenusService {
   ): Promise<MenuSection> {
     return this.transaction.run(async (tx) => {
       await this.find(tx, store.storeId, menuId);
-      await this.findSection(tx, menuId, sectionId);
+      const before = await this.findSection(tx, menuId, sectionId);
       const row = await tx.restaurant_menu_sections.update({
         where: { id: sectionId },
-        data: { name: input.name, translations: input.translations },
+        data: {
+          name: input.name,
+          translations: isRenamed(before, input)
+            ? withoutStaleDrafts(before.translations, input.translations)
+            : input.translations,
+        },
       });
       await touch(tx, menuId);
       return toSection(row);
@@ -485,6 +497,15 @@ export const touch = (tx: Tx, menuId: string) =>
     where: { id: menuId },
     data: { updated_at: new Date() },
   });
+
+/** 翻訳の元になる日本語が変わるか */
+export const isRenamed = (
+  before: { name: string; description?: string | null },
+  input: { name?: string; description?: string | null },
+): boolean =>
+  (input.name !== undefined && input.name !== before.name) ||
+  (input.description !== undefined &&
+    input.description !== (before.description ?? null));
 
 const iso = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 /** undefined は «直さない»、null は «空にする» */

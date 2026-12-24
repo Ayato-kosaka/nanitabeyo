@@ -4,7 +4,7 @@ export const receptionMessages = defineMessages(
 	{
 		lead: "お客様がネットで予約するときの条件です。電話で受けた予約は、この条件に関わらず台帳に登録できます。",
 		web: "ネット受付",
-		webEnabled: "ネットで予約を受ける",
+		webEnabled: "ネット予約を受け付ける",
 		webOnHint: "予約ページと、「なに食べよ」の店舗ページから予約できます。",
 		webOffHint: "現在は停止しています。予約ページには「ネット予約は受け付けていません」と表示されます。",
 		paused: "{time} まで、ネット受付を停止しています。再開は「空席と受付」の画面で行います。",
@@ -46,7 +46,7 @@ export const receptionMessages = defineMessages(
 		removeRow: "{min}〜{max}名 を削除",
 		badRows: "人数の範囲が重複しているか、前後が逆になっています",
 		turnover: "片付けの時間",
-		turnoverHint: "前の予約が終わってから、次の予約を受けるまでの時間です。",
+		turnoverHint: "前の予約が終わってから、次の予約を受け付けるまでの時間です。",
 		none: "なし",
 		minutes: "{n}分",
 		limits: "受け入れの上限",

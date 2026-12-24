@@ -1,5 +1,6 @@
 import { permissionFor, type LedgerCommand } from "@shared/domain/ledger/commands";
 import { toServiceTime } from "@shared/domain/serviceDate";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	useCallback,
@@ -14,27 +15,50 @@ import {
 import { useExternalStore } from "../lib/externalStore";
 import { onBeforeSignOut, requestStepUp } from "../lib/session";
 import { useStore } from "../lib/store";
+import { defineMessages, useT } from "../lib/i18n";
+import { showToast } from "../ui";
 import { useCommandText } from "./commandText";
 import { demoServer } from "./demo/localTransport";
-import { removeOtherDisks } from "./disk";
+import { LedgerDisk, removeOtherDisks, type Disk } from "./disk";
 import { httpTransport, mutationsPath } from "./httpTransport";
 import { LedgerStore, type DayView, type ReturnedChange, type SeatMove, type UnsentKind } from "./ledgerStore";
+import { httpNotes, NotesStore, type NotesView } from "./notes";
 import { httpReads, type LedgerReads } from "./reads";
+import { httpWebStops, type WebStopsPort } from "./webStops";
 import type { SubmitResult, SyncStatus } from "./types";
+
+const messages = defineMessages(
+	{ noteRefused: "申し送りを保存できませんでした。内容を確認して、再度登録してください" },
+	{ noteRefused: "The note couldn't be saved" },
+);
 
 const Context = createContext<LedgerStore | null>(null);
 const ReadsContext = createContext<LedgerReads | null>(null);
+const NotesContext = createContext<NotesStore | null>(null);
 
 /** 店の枠（/app/:storeId）に 1 つ。店や人が替わると作り直し、前の控えを消す */
-export function LedgerProvider({ ownerId, children }: { ownerId: string; children: ReactNode }) {
+export function LedgerProvider({
+	ownerId,
+	createDisk,
+	children,
+}: {
+	ownerId: string;
+	/** 端末に残さない画面（/embed）で渡す。画面の外で定義した関数にする */
+	createDisk?: () => Disk;
+	children: ReactNode;
+}) {
 	const access = useStore();
 	const { store, isDemo } = access;
 	const latest = useRef(access);
 	latest.current = access;
+	const noteText = useRef(useT(messages));
+	const queries = useQueryClient();
 	const [ledger, setLedger] = useState<LedgerStore | null>(null);
+	const [notes, setNotes] = useState<NotesStore | null>(null);
 
 	useEffect(() => {
 		const server = isDemo ? demoServer(store.id) : null;
+		const disk = createDisk?.() ?? new LedgerDisk(ownerId, store.id);
 		const created = new LedgerStore({
 			storeId: store.id,
 			ownerId,
@@ -43,22 +67,46 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 			clock: server ? server.nowMs : undefined,
 			actor: () => latest.current.actor,
 			can: (permission) => latest.current.canPress(permission),
+			disk,
+			onRefused: () => void queries.invalidateQueries({ queryKey: ["me"] }),
 		});
+		const notesStore = new NotesStore({
+			port: server?.notes ?? httpNotes(store.id),
+			disk,
+			nowMs: created.nowMs,
+			onFailed: () => showToast({ message: noteText.current("noteRefused"), tone: "failed" }),
+		});
+		let wasOnline = true;
+		const stopNotes = [
+			created.onSideChange(() => void notesStore.sync()),
+			created.status.subscribe(() => {
+				const isOnline = created.status.get().connection === "online";
+				if (isOnline && !wasOnline) void notesStore.sync();
+				wasOnline = isOnline;
+			}),
+			notesStore.pendingCount.subscribe(() => created.setSidePending(notesStore.pendingCount.get())),
+		];
 		setLedger(created);
-		if (!isDemo) void removeOtherDisks(ownerId, store.id);
+		setNotes(notesStore);
+		if (!isDemo && !createDisk) void removeOtherDisks(ownerId, store.id);
 		const stopWatching = onBeforeSignOut(() => created.wipe());
 		return () => {
 			stopWatching();
+			for (const stop of stopNotes) stop();
+			notesStore.close();
 			created.close();
 			setLedger(null);
+			setNotes(null);
 		};
-	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo]);
+	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo, createDisk, queries]);
 
 	const reads = useMemo(() => (isDemo ? demoServer(store.id).reads : httpReads(store.id)), [isDemo, store.id]);
 
-	return ledger ? (
+	return ledger && notes ? (
 		<Context value={ledger}>
-			<ReadsContext value={reads}>{children}</ReadsContext>
+			<NotesContext value={notes}>
+				<ReadsContext value={reads}>{children}</ReadsContext>
+			</NotesContext>
 		</Context>
 	) : null;
 }
@@ -68,6 +116,22 @@ export function useLedgerReads(): LedgerReads {
 	const reads = useContext(ReadsContext);
 	if (!reads) throw new Error("useLedgerReads は /app/:storeId の中でだけ使えます");
 	return reads;
+}
+export function useNotes(): NotesStore {
+	const notes = useContext(NotesContext);
+	if (!notes) throw new Error("useNotes は /app/:storeId の中でだけ使えます");
+	return notes;
+}
+/** その日のネット受付の停止を書き込む先 */
+export function useWebStops(): WebStopsPort {
+	const { store, isDemo } = useStore();
+	return useMemo(() => (isDemo ? demoServer(store.id).webStops : httpWebStops(store.id)), [store.id, isDemo]);
+}
+/** その日の申し送り。開いた時点で読み込みが始まる */
+export function useNotesOfDay(serviceDate: string): NotesView {
+	const notes = useNotes();
+	useEffect(() => void notes.load(serviceDate), [notes, serviceDate]);
+	return useSyncExternalStore(notes.subscribe, () => notes.read(serviceDate));
 }
 const NOTHING_UNSENT: ReadonlyMap<string, UnsentKind> = new Map();
 /** 切れている間の、まだ送っていない予約。つながっている間はすぐ送れるので、印を付けない */

@@ -10,6 +10,7 @@ import {
   type guestHoldInput,
   type GuestTerms,
 } from '@shared/contracts/guestBooking';
+import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import type { ReservationSource } from '@shared/domain/ledger/types';
 import { toServiceTime } from '@shared/domain/serviceDate';
 import type { z } from 'zod';
@@ -78,7 +79,7 @@ export class GuestBookingService {
   ): Promise<GuestHold> {
     const store = await this.stores.get(key);
     const settings = await this.requireOpen(store, caller, input);
-    await this.checkVisitor(store, caller);
+    await this.checkVisitor(this.transaction.db, store, caller);
     const { courses, seatTypeId } = input;
     const [origin] = await Promise.all([
       this.originOf(store, input),
@@ -107,6 +108,8 @@ export class GuestBookingService {
           ...origin,
         },
         alongside: async (tx) => {
+          // 同時に送られた分も数える（店の行を押さえてあるので、ここで見た数は動かない）
+          await this.checkVisitor(tx, store, caller);
           await tx.reservations.update({
             where: { id: input.id },
             data: {
@@ -214,7 +217,7 @@ export class GuestBookingService {
       row.store_id,
     );
     try {
-      await this.checkContact(store, input, caller);
+      await this.checkContact(store, input, caller, row.id);
     } catch (error) {
       // 書き直せば通るのは、質問への答えだけ。ほかは待っても通らないので席を返す
       if ((error as BusinessException).code !== 'ANSWERS_INVALID') {
@@ -261,48 +264,63 @@ export class GuestBookingService {
     if (terms && needsAgreement(terms, input.agreedPolicyId)) {
       throw conflict('TERMS_CHANGED', undefined, { terms });
     }
-    await this.ledger.write({
-      ...target,
-      command: {
-        type: 'reservation.update',
-        id: row.id,
-        changes: {
-          guestName: input.name,
-          guestPhoneE164: input.phoneE164 ?? null,
-          guestEmail: input.email ?? null,
-          guestLanguage: input.language,
-          guestRequest: input.request ?? null,
-          allergies: input.allergies,
-          occasion: input.occasion ?? null,
-          answers: input.answers,
-        },
+    const contact: LedgerCommand = {
+      type: 'reservation.update',
+      id: row.id,
+      changes: {
+        guestName: input.name,
+        guestPhoneE164: input.phoneE164 ?? null,
+        guestEmail: input.email ?? null,
+        guestLanguage: input.language,
+        guestRequest: input.request ?? null,
+        allergies: input.allergies,
+        occasion: input.occasion ?? null,
+        answers: input.answers,
       },
-      // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
-      alongside: (tx) =>
-        this.coupons.claim(tx, {
-          store,
-          reservationId: row.id,
-          serviceDate: target.serviceDate,
-          couponId: input.couponId ?? null,
-          userId: 'userId' in caller.actor ? caller.actor.userId : null,
-          phoneE164: input.phoneE164 ?? null,
-          email: input.email ?? null,
-        }),
-    });
+    };
+    const claim = async (tx: Tx) => {
+      // 同じ人が何件も同時に送った分も数える
+      await this.checkUpcoming(tx, store, input, row.id);
+      await this.coupons.claim(tx, {
+        store,
+        reservationId: row.id,
+        serviceDate: target.serviceDate,
+        couponId: input.couponId ?? null,
+        userId: 'userId' in caller.actor ? caller.actor.userId : null,
+        phoneE164: input.phoneE164 ?? null,
+        email: input.email ?? null,
+      });
+    };
+    const settings = await this.availability.settingsOf(store);
+    const settle: LedgerCommand = {
+      type: 'reservation.action',
+      id: row.id,
+      action: settings.webConfirmMode === 'request' ? 'submit' : 'confirm',
+    };
+    // カードを預からないと客に見せてあるときは、連絡先と確定を 1 回で書く（店の行を押さえる回数を減らす）
+    if (!terms || terms.kind === 'none') {
+      await this.ledger.write({
+        ...target,
+        first: contact,
+        command: settle,
+        alongside: async (tx) => {
+          await claim(tx);
+          await this.noteConsents(tx, store, row.id, input, caller);
+        },
+      });
+      return this.resultOf(await openById(this.transaction.db, row.id), null);
+    }
+    // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
+    await this.ledger.write({ ...target, command: contact, alongside: claim });
     const payment = await this.payments.begin({
       storeId: store.storeId,
       reservationId: row.id,
       agreedPolicyId: input.agreedPolicyId ?? null,
     });
     if (!payment) {
-      const settings = await this.availability.settingsOf(store);
       await this.ledger.write({
         ...target,
-        command: {
-          type: 'reservation.action',
-          id: row.id,
-          action: settings.webConfirmMode === 'request' ? 'submit' : 'confirm',
-        },
+        command: settle,
         alongside: (tx) => this.noteConsents(tx, store, row.id, input, caller),
       });
     }
@@ -372,10 +390,11 @@ export class GuestBookingService {
   }
 
   private async checkVisitor(
+    db: Tx,
     store: GuestStore,
     caller: GuestCaller,
   ): Promise<void> {
-    const holds = await this.transaction.db.reservations.count({
+    const holds = await db.reservations.count({
       where: {
         store_id: store.storeId,
         status: 'hold',
@@ -413,37 +432,20 @@ export class GuestBookingService {
     store: GuestStore,
     input: ContactInput,
     caller: GuestCaller,
+    reservationId?: string,
   ): Promise<void> {
     const { db } = this.transaction;
-    const contacts = [
-      ...(input.phoneE164 ? [{ phone: input.phoneE164 }] : []),
-      ...(input.email ? [{ email: input.email }] : []),
-    ];
-    const [questions, blocked, upcoming] = await Promise.all([
+    const [questions, blocked] = await Promise.all([
       this.availability.questions(store.storeId, caller.language),
       db.guests.count({
         where: {
           organization_id: store.organizationId,
           is_blocked: true,
           anonymized_at: null,
-          OR: contacts.map((contact) =>
-            'phone' in contact
-              ? { phone_e164: contact.phone }
-              : { email: contact.email },
-          ),
-        },
-      }),
-      db.reservations.count({
-        where: {
-          store_id: store.storeId,
-          status: { in: ['requested', 'confirmed'] },
-          start_at: { gt: new Date() },
-          created_by_kind: { in: ['guest', 'guest_ai', 'voice_ai'] },
-          OR: contacts.map((contact) =>
-            'phone' in contact
-              ? { guest_phone_e164: contact.phone }
-              : { guest_email: contact.email },
-          ),
+          OR: [
+            ...(input.phoneE164 ? [{ phone_e164: input.phoneE164 }] : []),
+            ...(input.email ? [{ email: input.email }] : []),
+          ],
         },
       }),
     ]);
@@ -453,6 +455,39 @@ export class GuestBookingService {
     }
     // 断っている理由は言わない。画面は «お電話でお問い合わせください» を出す
     if (blocked > 0) throw new GuestRefusal('not_found');
+    await this.checkUpcoming(db, store, input, reservationId);
+  }
+
+  /** 同じ電話番号・メールで入れておける «これからの予約» の数。確定の手続き中のものも数える */
+  private async checkUpcoming(
+    db: Tx,
+    store: GuestStore,
+    { phoneE164, email }: ContactInput,
+    exceptId?: string,
+  ): Promise<void> {
+    const now = new Date();
+    const upcoming = await db.reservations.count({
+      where: {
+        store_id: store.storeId,
+        id: { not: exceptId },
+        start_at: { gt: now },
+        created_by_kind: { in: ['guest', 'guest_ai', 'voice_ai'] },
+        AND: [
+          {
+            OR: [
+              { status: { in: ['requested', 'confirmed'] } },
+              { status: 'hold', hold_expires_at: { gt: now } },
+            ],
+          },
+          {
+            OR: [
+              ...(phoneE164 ? [{ guest_phone_e164: phoneE164 }] : []),
+              ...(email ? [{ guest_email: email }] : []),
+            ],
+          },
+        ],
+      },
+    });
     if (upcoming >= MAX_UPCOMING_PER_CONTACT) {
       throw conflict('GUEST_LIMIT_REACHED');
     }
