@@ -24,7 +24,7 @@ export function LockedTranscript({ callId }: { callId: string }) {
 			setTurns((await voiceApi(store.id).transcript(callId)).turns);
 		} catch (error) {
 			// 本人確認の画面を自分で閉じたときは、失敗ではない
-			const isLeft = isApiError(error) && (error.kind === "aborted" || error.code.startsWith("SECOND_FACTOR"));
+			const isLeft = isApiError(error) && (error.kind === "aborted" || !!error.code?.startsWith("SECOND_FACTOR"));
 			setHasFailed(!isLeft);
 		} finally {
 			setIsBusy(false);

@@ -15,7 +15,7 @@ export default function VoiceSettingsScreen() {
 			title={t("title")}
 			lead={t("lead")}
 			width="form"
-			isDemo
+			isDemo={settings.data?.phone === null}
 			actions={<LinkButton to={`/app/${store.id}/calls/try`}>{t("try")}</LinkButton>}>
 			<Loaded query={settings}>{(data) => <VoiceSettingsForm saved={data} />}</Loaded>
 		</Page>

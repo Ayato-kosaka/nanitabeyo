@@ -193,7 +193,11 @@ export function Corrections({ call: { corrections } }: { call: VoiceCall }) {
 							<span className="text-body">{t("correctionHidden")}</span>
 						) : (
 							<span className="flex flex-wrap items-center gap-x-2 text-body wrap-anywhere">
-								<s className="text-ink-3">{show(correction, from)}</s>
+								{from === null ? (
+									<span className="text-ink-3">{show(correction, from)}</span>
+								) : (
+									<s className="text-ink-3">{show(correction, from)}</s>
+								)}
 								<ArrowRight aria-hidden className="size-4 text-ink-3" />
 								<span className="font-semibold">{show(correction, to)}</span>
 							</span>
