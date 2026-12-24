@@ -197,6 +197,7 @@ export const RESERVATIONS = {
 			expiresMs: NOW + 25 * MINUTE,
 		},
 	},
+	soon: { startMs: NOW + 20 * HOUR, endMs: NOW + 22 * HOUR, changeDeadlineMs: NOW + 4 * HOUR },
 	late: { changeDeadlineMs: NOW - HOUR, canChange: false, canCancel: false },
 	refused: { status: "cancelled", cancelledBy: "store", canChange: false, canCancel: false },
 } as const satisfies Record<string, Partial<GuestReservation>>;
@@ -292,6 +293,10 @@ export async function openGuestPages(page: Page, options: Options = {}): Promise
 		}
 		if (path.endsWith("/cancel")) {
 			reservation = { ...reservation, status: "cancelled", cancelledBy: "guest", canChange: false, canCancel: false };
+			return ok(reservation);
+		}
+		if (path.endsWith("/reconfirm")) {
+			reservation = { ...reservation, isGuestConfirmed: true };
 			return ok(reservation);
 		}
 		if (path.endsWith("/leave")) wait = { ...wait, status: "closed" };

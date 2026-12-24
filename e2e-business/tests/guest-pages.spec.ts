@@ -58,6 +58,7 @@ const RESERVATION_SEES: Record<keyof typeof RESERVATIONS, string | RegExp> = {
 	confirmed: "ご予約内容",
 	requested: "お店の確認を待っています",
 	unpaid: "お手続きが完了していません",
+	soon: "ご来店の予定",
 	late: /受付期限を過ぎました/,
 	refused: /お受けできませんでした/,
 };
@@ -150,6 +151,15 @@ test("クーポン: 来店日に使えるものだけを選べる。断られて
 	expect(sent.at(-1)).toMatchObject({ body: { couponId: COUPONS[0]!.id } });
 	await shown(page, COUPONS[0]!.title);
 	await inspect(page, info.project.name, "coupon-attached");
+});
+
+test("来店の前日: 予定に変更がないことを、1 回の操作でお店に連絡する", async ({ page }) => {
+	const { sent } = await openGuestPages(page, { reservation: "soon" });
+	await page.goto(managePath);
+	await button(page, "来店する").click();
+	await shown(page, "来店の予定をお店に連絡しました");
+	expect(sent).toEqual([expect.objectContaining({ method: "POST", path: expect.stringMatching(/\/reconfirm$/) })]);
+	await expect(page.getByRole("button", { name: "来店する" })).toHaveCount(0);
 });
 
 test("キャンセルする: 請求する額を見せてから、その額で送る", async ({ page }, info) => {
