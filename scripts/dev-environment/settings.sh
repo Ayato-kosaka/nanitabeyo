@@ -5,6 +5,7 @@
 #   scripts/dev-environment/settings.sh api       Cloud Run `api-development` の環境変数を登録する
 #   scripts/dev-environment/settings.sh app       EAS の環境 `preview` と `development` の環境変数を登録する
 #   scripts/dev-environment/settings.sh test-user  自動テスト用のログインを Supabase へ作成する
+#   scripts/dev-environment/settings.sh schedule   定期処理（1 分ごと）を Cloud Scheduler へ登録する
 #
 # 【設計】
 # - 対象は開発環境に固定し、引数では受け取らない。本番の値は変更しない（共有されている変数は、先に本番を切り離す）。
@@ -144,7 +145,26 @@ test-user() {
   echo "自動テスト用のログインは作成済みのため、パスワードを合わせました"
 }
 
+# 定期処理は `/internal/schedule/run` の 1 件だけを登録する。中身の一覧は api/src/internal/schedule/scheduled-tasks.ts。
+# 呼び出し元の照合（OIDC）に使う URL とサービスアカウントは、API が使っている値をそのまま使う
+schedule() {
+  local job=dev-schedule location env url account verb=create
+  env="$(container_env)"
+  url="$(jq -r '.[] | select(.name == "CLOUD_RUN_URL") | .value // ""' <<< "$env")"
+  account="$(jq -r '.[] | select(.name == "TASKS_INVOKER_SA") | .value // ""' <<< "$env")"
+  location="$(jq -r '.[] | select(.name == "TASKS_LOCATION") | .value // ""' <<< "$env")"
+  [ -n "$url" ] && [ -n "$account" ] ||
+    { echo "::error::API の CLOUD_RUN_URL と TASKS_INVOKER_SA を確認できません" >&2; exit 1; }
+  location="${location:-$REGION}"
+  if gcloud scheduler jobs describe "$job" --location "$location" >/dev/null 2>&1; then verb=update; fi
+  gcloud scheduler jobs "$verb" http "$job" --location "$location" --quiet \
+    --schedule "* * * * *" --time-zone Asia/Tokyo --attempt-deadline 60s \
+    --http-method POST --uri "$url/internal/schedule/run" \
+    --oidc-service-account-email "$account" --oidc-token-audience "$url" >/dev/null
+  gcloud scheduler jobs describe "$job" --location "$location" --format='value(state,schedule)'
+}
+
 case "${1:-}" in
-  inspect | api | app | test-user) "$1" ;;
-  *) sed -n '4,7p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+  inspect | api | app | test-user | schedule) "$1" ;;
+  *) sed -n '4,8p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
 esac
