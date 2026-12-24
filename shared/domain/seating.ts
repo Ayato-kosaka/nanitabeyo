@@ -76,7 +76,12 @@ export type SeatingLimits = {
 	maxSteps: number;
 };
 
-export const DEFAULT_SEATING_LIMITS: SeatingLimits = { maxMoves: 4, maxSteps: 20_000 };
+/**
+ * 動かす数を 2 までにした根拠（同じ申込みの列で実測）: 30 卓 3 通りの受け入れは 267 / 258 / 253 名で、
+ * 数理最適化ソルバー（1 件 2 秒まで）の 266 / 257 / 254 名と並ぶ。4 や 6 に増やしても受け入れは
+ * 増えず、1 件あたり 5〜10ms が 25〜140ms になり、店が見る差分だけが増えた。
+ */
+export const DEFAULT_SEATING_LIMITS: SeatingLimits = { maxMoves: 2, maxSteps: 20_000 };
 
 export function buildSeatOptions(
 	tables: readonly SeatingTable[],
