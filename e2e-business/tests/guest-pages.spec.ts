@@ -1,0 +1,151 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible, expectTidy } from "../support/checks";
+import {
+	BOOKING_PAGES,
+	DAY,
+	KEY,
+	openGuestPages,
+	POLICY_ID,
+	RESERVATIONS,
+	TOKEN,
+	WAIT_TOKEN,
+	WAITS,
+} from "../support/guestPages";
+import { expect, NETWORK_NOISE, test } from "../support/test";
+
+/** 客がアプリなしで使う予約ページと確認ページ。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
+const bookPath = `/r/${KEY}?date=${DAY}&party=2`;
+const managePath = `/m/${TOKEN}`;
+const waitPath = `/m/${WAIT_TOKEN}`;
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first();
+const shown = (page: Page, text: string | RegExp) =>
+	expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
+async function inspect(page: Page, project: string, shot: string) {
+	await page.evaluate(() => document.fonts.ready);
+	if (process.env.SHOTS) {
+		await page.screenshot({ path: `shots/guest-${shot}/${project}.png`, animations: "disabled", fullPage: true });
+	}
+	await expectTidy(page);
+	await expectAccessible(page);
+}
+
+const BOOKING_SEES: Record<keyof typeof BOOKING_PAGES, string | RegExp> = {
+	open: "19:00",
+	full: /は満席です/,
+	request: /お店の確認後に確定する予約です/,
+	paused: /現在、ネット予約を停止しています/,
+	off: "ネット予約は受け付けていません",
+	practice: /練習用/,
+	missing: /リンクが正しくない可能性があります/,
+	error: /システムに問題が発生しています/,
+	offline: /インターネットに接続されていません/,
+};
+for (const [key, text] of Object.entries(BOOKING_SEES)) {
+	const booking = key as keyof typeof BOOKING_PAGES;
+	test(`予約ページ / ${booking}`, async ({ page, guard }, info) => {
+		if (["missing", "error", "offline"].includes(booking)) guard.allow(NETWORK_NOISE);
+		await openGuestPages(page, { booking });
+		await page.goto(bookPath);
+		await shown(page, text);
+		await inspect(page, info.project.name, `book-${booking}`);
+	});
+}
+
+const RESERVATION_SEES: Record<keyof typeof RESERVATIONS, string | RegExp> = {
+	confirmed: "ご予約内容",
+	requested: "お店の確認を待っています",
+	unpaid: "お手続きが完了していません",
+	late: /受付期限を過ぎました/,
+	refused: /お受けできませんでした/,
+};
+for (const [key, text] of Object.entries(RESERVATION_SEES)) {
+	const reservation = key as keyof typeof RESERVATIONS;
+	test(`確認ページ / ${reservation}`, async ({ page }, info) => {
+		await openGuestPages(page, { reservation });
+		await page.goto(managePath);
+		await shown(page, text);
+		await inspect(page, info.project.name, `manage-${reservation}`);
+	});
+}
+
+const WAIT_SEES: Record<keyof typeof WAITS, string | RegExp> = {
+	waiting: "キャンセル待ちに登録しました",
+	notified: "お席が空きました",
+	closed: "キャンセル待ちは終了しました",
+};
+for (const [key, text] of Object.entries(WAIT_SEES)) {
+	const wait = key as keyof typeof WAITS;
+	test(`キャンセル待ちの確認 / ${wait}`, async ({ page }, info) => {
+		await openGuestPages(page, { wait });
+		await page.goto(waitPath);
+		await shown(page, text);
+		await inspect(page, info.project.name, `wait-${wait}`);
+	});
+}
+
+test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜けを知らせてから確定する", async ({ page }, info) => {
+	const { sent } = await openGuestPages(page, { hasPolicy: true });
+	await page.goto(bookPath);
+	await button(page, /^19:00/).click();
+	await shown(page, /お席を確保しています/);
+	expect(sent[0]).toMatchObject({
+		method: "POST",
+		body: { partySize: 2, startMs: Date.parse(`${DAY}T19:00:00+09:00`) },
+	});
+	await inspect(page, info.project.name, "flow-course");
+	await button(page, "次へ").click();
+	await button(page, "この内容で予約する").click();
+	for (const problem of [
+		"お名前を入力してください",
+		/電話番号かメールアドレスを入力/,
+		"回答を入力してください",
+		/同意にチェック/,
+	]) {
+		await shown(page, problem);
+	}
+	expect(
+		sent.some(({ path }) => path.endsWith("/confirm")),
+		"抜けがある間は送らない",
+	).toBe(false);
+	await inspect(page, info.project.name, "flow-contact-problem");
+	await page.getByLabel(/^お名前/).fill("見本 花子");
+	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
+	await page.getByText("いいえ", { exact: true }).click();
+	await page.getByText("キャンセルポリシーに同意します").click();
+	await button(page, "この内容で予約する").click();
+	await expect(page).toHaveURL(new RegExp(`/m/${TOKEN}`));
+	await shown(page, "予約が確定しました");
+	expect(sent.at(-1)).toMatchObject({
+		body: { name: "見本 花子", phoneE164: "+819012345678", agreedPolicyId: POLICY_ID, language: "ja" },
+	});
+	await inspect(page, info.project.name, "flow-done");
+});
+
+test("キャンセルする: 請求する額を見せてから、その額で送る", async ({ page }, info) => {
+	const { sent } = await openGuestPages(page, { feeMinor: 6000 });
+	await page.goto(managePath);
+	await button(page, "予約をキャンセルする").click();
+	await shown(page, /6,000/);
+	await inspect(page, info.project.name, "cancel-fee");
+	await page.getByRole("button", { name: "キャンセルする", exact: true }).click();
+	await shown(page, "予約をキャンセルしました");
+	expect(sent.at(-1)).toMatchObject({ body: { shownFeeMinor: 6000 } });
+});
+
+for (const [lang, htmlLang] of [
+	["en", "en"],
+	["zh-Hant", "zh-Hant"],
+	["zh-Hans", "zh-Hans"],
+	["ko", "ko"],
+] as const) {
+	test(`${lang} で予約の入力まで進む`, async ({ page }, info) => {
+		await openGuestPages(page, { hasPolicy: true });
+		await page.goto(`${bookPath}&lang=${lang}`);
+		await button(page, /^19:00/).click();
+		await expect(page.locator("html")).toHaveAttribute("lang", htmlLang);
+		await expect(page.getByRole("radio").first()).toBeAttached();
+		await page.locator("main button").last().click();
+		await expect(page.locator("input[autocomplete=name]")).toBeVisible();
+		await inspect(page, info.project.name, `contact-${lang}`);
+	});
+}
