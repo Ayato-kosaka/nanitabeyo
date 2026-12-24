@@ -54,6 +54,7 @@ export function Toaster() {
 			className={cx(
 				"no-print pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4",
 				"bottom-[calc(20px+env(safe-area-inset-bottom))] max-md:bottom-[calc(68px+env(safe-area-inset-bottom))]",
+				"toast-clear-of-actions",
 			)}>
 			{toast && (
 				<div

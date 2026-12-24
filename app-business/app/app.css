@@ -215,6 +215,16 @@
 	padding-right: env(safe-area-inset-right);
 }
 
+/* 操作の結果の通知が、詳細や登録画面の下に固定したボタンに重ならないようにする */
+@utility toast-clear-of-actions {
+	:root:has([role="dialog"] footer) & {
+		bottom: calc(92px + env(safe-area-inset-bottom));
+	}
+	:root:has(aside[data-side-panel]) & {
+		right: var(--spacing-panel);
+	}
+}
+
 @media print {
 	@page {
 		margin: 12mm;

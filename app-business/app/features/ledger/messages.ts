@@ -31,7 +31,6 @@ export const ledgerMessages = defineMessages(
 		toUnassigned: "卓を未定にする",
 		moved: "{name}を {to} へ移動しました",
 		unassignedDone: "{name}の卓を未定にしました",
-		created: "{name}を登録しました（{to}）",
 		undo: "元に戻す",
 		undone: "元に戻しました",
 		forceAnyway: "それでも置く",

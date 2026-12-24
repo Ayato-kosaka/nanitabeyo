@@ -157,7 +157,7 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	project,
 }) => {
 	guard.allow(NETWORK_NOISE);
-	const store = await openStore(page, { ledger: "one" });
+	const store = await openStore(page, { ledger: "empty" });
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
 	const rowOf = () => Object.values(store.state.reservations).find((row) => row.guestName === GUEST.name);
