@@ -111,8 +111,8 @@ export function convertGuests(
 		};
 
 		const born = readDateField(reader, "birthday", "誕生日", birthday, remarks);
-		const first = readDateField(reader, "first_visit_on", "初めての来店", firstVisit, remarks);
-		const last = readDateField(reader, "last_visit_on", "最後の来店", lastVisit, remarks);
+		const first = readDateField(reader, "first_visit_on", "初回来店日", firstVisit, remarks);
+		const last = readDateField(reader, "last_visit_on", "最終来店日", lastVisit, remarks);
 		const visits = count("visit_count", `${PREVIOUS_LEDGER}来店回数`);
 		for (const [field, label] of [
 			["no_show_count", `${PREVIOUS_LEDGER}無断キャンセル`],
@@ -182,7 +182,7 @@ function readBlocked(reader: RowReader, remarks: string[]): boolean {
 	if (text === "ng") return true;
 	const isLifted = /解除|(?:では|じゃ|して)(?:い)?ない|問題(?:な|無)し/.test(text);
 	reader.note("check", "is_blocked", isLifted ? "blocked_lifted" : "blocked_assumed", raw, isLifted ? "false" : "true");
-	remarks.push(`お断りの印: ${raw}`);
+	remarks.push(`予約のお断り: ${raw}`);
 	return !isLifted;
 }
 

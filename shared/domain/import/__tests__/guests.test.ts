@@ -112,7 +112,7 @@ test("汚い顧客の表を、直した所と見るべき所に分けて読む�
 	assert.equal(second.record?.lastVisitOn, "2026-11-03");
 	assert.equal(second.record?.marketingOptIn, false, "«○» だけでは同意にしない");
 	assert.deepEqual(second.record?.allergies, []);
-	assert.match(second.record?.note ?? "", /名前の書き添え: 常連\n電話2: 0300000002/);
+	assert.match(second.record?.note ?? "", /名前の補足: 常連\n電話2: 0300000002/);
 
 	assert.deepEqual([third.record?.name, third.record?.company], ["山田 一郎", "株式会社見本商事"]);
 	assert.equal(third.record?.phoneE164, "+81300000003");
@@ -446,7 +446,7 @@ test("同意: 台帳で断っている客を、断る前の «同意した日» 
 test("お断りの印: 読めない言葉を «いいえ» にせず、メモに残す", () => {
 	const read = (cell: string) => {
 		const [row] = guests(`氏名,電話,出入禁止\n見本 花子,09000000001,${cell}\n`).rows;
-		return [row.record?.isBlocked, codes(row, "check")[0] ?? null, /お断りの印/.test(row.record?.note ?? "")];
+		return [row.record?.isBlocked, codes(row, "check")[0] ?? null, /予約のお断り/.test(row.record?.note ?? "")];
 	};
 	assert.deepEqual(read("○"), [true, null, false]);
 	assert.deepEqual(read("NG"), [true, null, false]);
