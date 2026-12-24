@@ -1,244 +1,337 @@
-/** 一般向けサイトの 1 ページ。本文は JavaScript 無しで読める */
+/** 一般向けサイトの 1 ページ。本文は JavaScript 無しで読める。文は messages/、色と余白は style.css */
+import { FALLBACK_LOCALE } from "./locales.mjs";
+
 const escape = (text) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 const image = ({ src, widths, sizes, width, height, alt, isFirst, className }) =>
-	`<img${className ? ` class="${className}"` : ""} src="/img/${src}-${widths.at(-1)}.webp" srcset="${widths
-		.map((size) => `/img/${src}-${size}.webp ${size}w`)
-		.join(", ")}" sizes="${sizes}" width="${width}" height="${height}" alt="${escape(alt)}" ${
+	`<img${className ? ` class="${className}"` : ""} src="/img/${src}-${widths.at(-1)}.webp"${
+		widths.length > 1
+			? ` srcset="${widths.map((size) => `/img/${src}-${size}.webp ${size}w`).join(", ")}" sizes="${sizes}"`
+			: ""
+	} width="${width}" height="${height}" alt="${escape(alt)}" ${
 		isFirst ? 'fetchpriority="high"' : 'loading="lazy"'
 	} decoding="async" />`;
 
-const phone = (name, alt, isFirst) =>
-	`<div class="phone">${image({ src: `screen-${name}`, widths: [390, 640], sizes: "(min-width: 1024px) 320px, 280px", width: 390, height: 780, alt, isFirst })}</div>`;
+/** 先頭で選べる料理。順番は scripts/shoot.mjs の料理の候補と同じ */
+export const DISHES = ["nabe", "yakitori", "pasta", "sashimi", "steak-frites"];
 
-export function renderPage(config) {
-	const { businessUrl, siteUrl } = config;
-	const title = "なに食べよ | 料理の写真を1枚選ぶと、近くのお店が見つかるアプリ";
-	const description =
-		"食べたい料理の写真を1枚選ぶと、近くのお店が表示されます。だれと行くかに合わせて料理を提案し、友達との投票でも決められます。無料、日本国内のお店に対応。";
-	const web = config.webApp("ja-JP");
+export function renderPage(page, pages, config) {
+	const { messages: t, locale } = page;
+	const { siteUrl, businessUrl, eventsUrl } = config;
+	const web = config.webApp(locale);
+	/** 見出し。語のまとまりごとに折り返す。日本語・中国語は、まとまりの間に空白を入れない */
+	const lines = (parts) => parts.map((part) => `<span>${part}</span>`).join(/^(ja|zh)/.test(page.lang) ? "" : " ");
+	const others = pages.filter((other) => other !== page);
 
-	const get = (id) => `
+	const screen = (name, alt, isFirst) =>
+		image({
+			src: `${locale}/screen-${name}`,
+			widths: [390, 640],
+			sizes: "(min-width: 1024px) 320px, 268px",
+			width: 390,
+			height: 780,
+			alt,
+			isFirst,
+		});
+	const get = (place) => `
 		<div class="get" data-primary="${config.primaryCta}">
 			<div class="stores">
-				<a class="store" data-os="ios" href="${config.appStore}"><img src="/badge-app-store-ja.svg" width="131" height="48" alt="App Store からダウンロード" /></a>
-				<a class="store" data-os="android" href="${config.googlePlay}"><img src="/badge-google-play-ja.webp" width="162" height="48" alt="Google Play で手に入れよう" /></a>
+				<a class="store" data-os="ios" href="${config.appStore(locale)}" data-lp="store_click" data-lp-id="ios-${place}"><img src="/badge-app-store-${locale}.svg" width="${t.get.appStoreSize[0]}" height="${t.get.appStoreSize[1]}" alt="${escape(t.get.appStore)}" /></a>
+				<a class="store" data-os="android" href="${config.googlePlay(page.lang)}" data-lp="store_click" data-lp-id="android-${place}"><img src="/badge-google-play-${locale}.webp" width="161" height="48" alt="${escape(t.get.googlePlay)}" /></a>
 			</div>
-			<a class="web" href="${web}">アプリを入れずにブラウザで探す</a>
+			<a class="web" href="${web}" data-lp="web_click" data-lp-id="${place}">${t.get.web}</a>
 			<div class="qr">
 				<img src="/qr-store.svg" width="112" height="112" alt="" loading="lazy" />
-				<p id="${id}">スマートフォンのカメラで読み取ると、ストアが開きます。</p>
+				<p>${t.get.qr}</p>
 			</div>
 		</div>`;
-
-	const step = (name, heading, body, alt) => `
+	const steps = ["search", "choose", "result"].map(
+		(name, index) => `
 				<li>
-					${image({ src: `step-${name}`, widths: [390, 760], sizes: "(min-width: 768px) 350px, 100vw", width: 390, height: 340, alt })}
-					<h3>${heading}</h3>
-					<p>${body}</p>
-				</li>`;
-
+					${image({ src: `${locale}/step-${name}`, widths: [390, 760], sizes: "(min-width: 768px) 360px, 100vw", width: 390, height: 340, alt: t.how.steps[index].alt })}
+					<h3>${t.how.steps[index].title}</h3>
+					<p>${t.how.steps[index].body}</p>
+				</li>`,
+	);
+	const businessLink = (text) =>
+		`<a href="${businessUrl}" data-lp="other_site_click" data-lp-id="business">${text}</a>`;
 	const faq = [
-		["無料で使えますか", "アプリもブラウザ版も、無料で使えます。"],
-		[
-			"会員登録は必要ですか",
-			"料理とお店を探すだけなら、登録は必要ありません。食べたい料理の一覧を見返すときは、ログインが必要です。",
-		],
-		["どの地域のお店を探せますか", "日本国内のお店を探せます。海外のお店には対応していません。"],
-		[
-			"お店の情報が間違っていたら、どうすればよいですか",
-			"お店のページにある「この情報が違う」から報告してください。内容を確認して修正します。",
-		],
-		...(businessUrl
-			? [
-					[
-						"飲食店を経営しています。お店を載せられますか",
-						`<a href="${businessUrl}">飲食店の方へ</a>のページから申し込んでください。`,
-					],
-				]
-			: []),
+		...t.faq.items,
+		...(businessUrl ? [["business-listing", t.faq.business, t.faq.businessAnswer(businessLink)]] : []),
 	];
 
 	return `<!doctype html>
-<html lang="ja" prefix="og: https://ogp.me/ns#">
+<html lang="${page.lang}"${page.dir ? ` dir="${page.dir}"` : ""}>
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-	<title>${title}</title>
-	<meta name="description" content="${description}" />
+	<title>${escape(t.title)}</title>
+	<meta name="description" content="${escape(t.description)}" />
 	<meta name="theme-color" content="#ffffff" />
-	${
-		siteUrl
-			? `<link rel="canonical" href="${siteUrl}/" />
-	<meta property="og:url" content="${siteUrl}/" />`
-			: `<meta name="robots" content="noindex" />`
-	}
+	${siteUrl ? search(page, pages, config) : `<meta name="robots" content="noindex" />`}
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="なに食べよ" />
-	<meta property="og:title" content="${title}" />
-	<meta property="og:description" content="${description}" />
-	<meta property="og:locale" content="ja_JP" />
-	<meta property="og:image" content="${config.appUrl}/og/ja-JP.jpg" />
+	<meta property="og:site_name" content="${t.appName}" />
+	<meta property="og:title" content="${escape(t.title)}" />
+	<meta property="og:description" content="${escape(t.description)}" />
+	<meta property="og:locale" content="${locale.replace("-", "_")}" />
 	<meta name="twitter:card" content="summary_large_image" />
 	<link rel="icon" href="/icon.webp" type="image/webp" />
 	<link rel="stylesheet" href="/style.css" />
-	<script src="/main.js" defer></script>
+	<script src="/main.js" type="module"></script>
 </head>
 <body data-face="lp-b">
-	<a class="skip" href="#main">本文へ移動する</a>
-	<header class="wrap bar">
-		<a class="logo" href="/"><img src="/icon.webp" width="32" height="32" alt="" />なに食べよ</a>
-		<nav aria-label="ページ内の移動">
-			<a href="#how">使い方</a>
-			<a href="#faq">よくある質問</a>
-			${businessUrl ? `<a href="${businessUrl}">飲食店の方へ</a>` : ""}
-		</nav>
+	<a class="skip" href="#main">${t.skip}</a>
+	<header>
+		<div class="wrap bar">
+			<a class="logo" href="${page.path}"><img src="/icon.webp" width="32" height="32" alt="" />${t.appName}</a>
+			<nav aria-label="${escape(t.nav.label)}">
+				<a href="#how">${t.nav.how}</a>
+				<a href="#faq">${t.nav.faq}</a>
+				${businessUrl ? businessLink(t.nav.business) : ""}
+			</nav>
+			${others.length > 0 ? languageMenu(page, pages) : ""}
+			<a class="cta" href="${config.storeRedirect}" data-lp="cta_click" data-lp-id="header">${t.get.header}</a>
+		</div>
 	</header>
 	<main id="main">
-		<section class="wrap hero">
+		<section id="top" class="wrap hero">
 			<div>
-				<h1><span>比べる前に、</span><span>今日の店が決まる。</span></h1>
-				<p class="lead">食べたい料理の写真を1枚選ぶと、近くのお店が出てきます。</p>
-				${get("qr-top")}
-				<p class="note">無料。日本国内のお店に対応しています。</p>
+				<h1>${lines(t.hero.title)}</h1>
+				<p class="lead">${t.hero.lead}</p>
+				${get("top")}
+				<p class="note">${t.hero.note}</p>
 			</div>
-			${phone("choose", "「あなたにおすすめの料理」の画面。鍋の写真のカードと「この料理にする！」のボタンが表示されている", true)}
+			<div class="pick">
+				<fieldset>
+					<legend>${t.hero.pick}</legend>
+					${DISHES.map(
+						(dish, index) => `<label>
+						<input type="radio" name="dish" value="${dish}"${index === 0 ? " checked" : ""} />
+						${image({ src: `dish-${dish}`, widths: [240], width: 120, height: 120, alt: "", isFirst: true }).replace(' fetchpriority="high"', "")}
+						<span>${t.dishes[dish]}</span>
+					</label>`,
+					).join("\n\t\t\t\t\t")}
+				</fieldset>
+				<div class="phone">
+					${DISHES.map((dish, index) => screen(`choose-${dish}`, t.hero.screen(t.dishes[dish]), index === 0)).join("\n\t\t\t\t\t")}
+				</div>
+			</div>
 		</section>
 
 		<section id="how" class="alt">
 			<div class="wrap">
-				<h2>選ぶだけで、店まで。</h2>
-				<ol class="steps">${step(
-					"search",
-					"場所と、だれと行くかを選ぶ",
-					"現在地か駅の名前を入れ、朝食・ランチ・夜ごはん・夜食から時間帯を選びます。",
-					"検索の画面。場所に「現在地」、時間帯に「夜ごはん」を選んでいる",
-				)}${step(
-					"choose",
-					"食べたい料理を1枚選ぶ",
-					"条件に合う料理の写真が並びます。左右に送って、食べたいものを選びます。",
-					"料理のカード。「寒い夜に、ふたりで囲む鍋」という紹介文と「この料理にする！」のボタンがある",
-				)}${step(
-					"result",
-					"お店を見て、地図で行く",
-					"近くのお店が、料理の写真で並びます。気に入ったら、地図を開いて向かいます。",
-					"近くのお店の画面。店名と料理の写真が表示されている",
-				)}
+				<h2>${lines(t.how.title)}</h2>
+				<ol class="steps">${steps.join("")}
 				</ol>
 			</div>
 		</section>
 
-		<section>
-			<div class="wrap split">
-				<div>
-					<h2><span>「なんでもいい」と</span><span>言われた夜に。</span></h2>
-					<p>だれと行くかを選ぶと、その場面に合う料理を提案します。ひとりで軽く済ませたい日も、家族で囲みたい日も、選ぶところから始められます。</p>
-					<ul class="scenes">
-						<li>おひとり様</li>
-						<li>デート</li>
-						<li>友達と</li>
-						<li>家族と</li>
-						<li>飲み会・宴会</li>
-					</ul>
-					<p>予算や、食べたい系統でも絞り込めます。</p>
-				</div>
-				${image({ src: "photo-choose", widths: [560, 1120], sizes: "(min-width: 1024px) 480px, 100vw", width: 560, height: 700, alt: "夕方の通りで、1人がスマートフォンを持ち、もう1人が画面の料理を指さしている", className: "photo" })}
+		<section id="scene" class="half">
+			${image({ src: `${locale}/photo-choose`, widths: [560, 1120], sizes: "(min-width: 1024px) 50vw, 100vw", width: 560, height: 700, alt: t.scene.alt })}
+			<div>
+				<h2>${lines(t.scene.title)}</h2>
+				<p>${t.scene.body}</p>
+				<ul class="scenes">
+					${t.scene.list.map((name) => `<li>${name}</li>`).join("\n\t\t\t\t\t")}
+				</ul>
+				<p>${t.scene.more}</p>
 			</div>
 		</section>
 
-		<section class="alt">
+		<section id="vote" class="dark">
 			<div class="wrap split">
 				<div>
-					<h2><span>決まらない時は、</span><span>みんなで決める。</span></h2>
-					<p>料理の候補をリンクで送ると、友達が「好き」か「違う」を選びます。友達はアプリを入れていなくても、ブラウザで投票できます。</p>
-					<p>結果は「好き」が多い順に並び、そのまま近くのお店を探せます。</p>
-					${image({ src: "photo-table", widths: [768, 1536], sizes: "(min-width: 1024px) 480px, 100vw", width: 768, height: 512, alt: "木の卓に並んだ鉢と小皿へ、向かい合う2人の箸が伸びているところを真上から見た写真", className: "photo" })}
+					<h2>${lines(t.vote.title)}</h2>
+					${t.vote.body.map((text) => `<p>${text}</p>`).join("\n\t\t\t\t\t")}
 				</div>
 				<div class="pair">
-					${phone("vote", "投票の画面。鶏の水炊きの写真と、「違う」「好き」のボタンが表示されている")}
-					${phone("vote-result", "投票の結果の画面。鶏の水炊きが1位、焼き鳥が2位に並んでいる")}
+					<div class="phone">${screen("vote", t.vote.alt)}</div>
+					<div class="phone">${screen("vote-result", t.vote.resultAlt)}</div>
 				</div>
 			</div>
 		</section>
 
-		<section>
+		<section id="saved">
 			<div class="wrap split">
 				<div>
-					<h2><span>食べたいを、</span><span>ためておく。</span></h2>
-					<p>気になった料理を保存できます。SNSで見た動画のリンクからも、お店と料理を保存できます。</p>
-					<p>たまった料理は、一覧・地図・カレンダーで見返せます。食べたら「食べた」に変えて、記録として残せます。</p>
+					<h2>${lines(t.saved.title)}</h2>
+					${t.saved.body.map((text) => `<p>${text}</p>`).join("\n\t\t\t\t\t")}
 				</div>
-				${phone("saved", "保存した料理の一覧。「食べたい」と「食べた」の料理の写真が3列に並んでいる")}
+				<div class="phone">${screen("saved", t.saved.alt)}</div>
 			</div>
 		</section>
 
-		<section class="alt">
-			<div class="wrap read">
-				<h2>並び順は、お金で変わりません。</h2>
-				<p>お店からお金を受け取って、検索結果の順番を上げることはしません。お店までの距離、営業しているかどうか、料理への評価と反応で並べます。</p>
+		<section id="order" class="alt">
+			<div class="wrap aside">
+				<h2>${lines(t.order.title)}</h2>
+				<p>${t.order.body}</p>
 			</div>
 		</section>
 
-		<section>
-			<div class="wrap read">
-				<h2>8つの言語で使えます。</h2>
-				<p>海外から来た友達とも、それぞれの言語で同じ料理を選べます。探せるのは、日本国内のお店です。</p>
-				<ul class="languages">
-					${config.languages
-						.map(
-							([locale, name]) =>
-								`<li><a href="${config.webApp(locale)}" lang="${locale}" hreflang="${locale}"${locale === "ar-SA" ? ' dir="rtl"' : ""}>${name}</a></li>`,
-						)
-						.join("\n\t\t\t\t\t")}
-				</ul>
+		<section id="languages">
+			<div class="wrap split">
+				<div>
+					<h2>${lines(t.languages.title)}</h2>
+					<p>${t.languages.body}</p>
+					<ul class="languages">
+						${config.locales
+							.map(
+								(item) =>
+									`<li><a href="${config.webApp(item.locale)}" lang="${item.lang}" hreflang="${item.lang}"${item.dir ? ` dir="${item.dir}"` : ""} data-lp="web_click" data-lp-id="${item.locale}">${item.name}</a></li>`,
+							)
+							.join("\n\t\t\t\t\t\t")}
+					</ul>
+				</div>
+				${image({ src: "photo-table", widths: [768, 1536], sizes: "(min-width: 1024px) 560px, 100vw", width: 768, height: 512, alt: t.languages.alt, className: "photo" })}
 			</div>
 		</section>
 
 		<section id="faq" class="alt">
-			<div class="wrap read">
-				<h2>よくある質問</h2>
-				${faq
-					.map(
-						([question, answer], index) => `<details${index === 0 ? " open" : ""}>
-					<summary>${question}</summary>
-					<p>${answer}</p>
-				</details>`,
-					)
-					.join("\n\t\t\t\t")}
+			<div class="wrap aside">
+				<h2>${t.faq.title}</h2>
+				<div>
+					${faq
+						.map(
+							([id, question, answer], index) => `<details id="${id}"${index === 0 ? " open" : ""}>
+						<summary>${question}</summary>
+						<p>${answer}</p>
+					</details>`,
+						)
+						.join("\n\t\t\t\t\t")}
+				</div>
 			</div>
 		</section>
 ${
 	businessUrl
 		? `
-		<section>
-			<div class="wrap read">
-				<h2>飲食店の方へ</h2>
-				<p>メニューと写真を載せて、ネット予約を受け付けられます。</p>
-				<p><a href="${businessUrl}">店舗向けの案内を見る</a></p>
+		<section id="business">
+			<div class="wrap aside">
+				<h2>${t.business.title}</h2>
+				<div>
+					<p>${t.business.body}</p>
+					<p class="more">${businessLink(t.business.link)}</p>
+				</div>
 			</div>
 		</section>
 `
 		: ""
 }
-		<section class="last">
-			${image({ src: "photo-street", widths: [800, 1600], sizes: "100vw", width: 1600, height: 900, alt: "雨上がりの夕暮れ、提灯と暖簾が灯る飲食店の細い通り" })}
-			<div class="wrap">
-				<h2>今日、なに食べよ。</h2>
-				${get("qr-bottom")}
+		<section id="get" class="half dark last">
+			${image({ src: "photo-street", widths: [800, 1600], sizes: "(min-width: 1024px) 50vw, 100vw", width: 1600, height: 900, alt: t.last.alt })}
+			<div>
+				<h2>${t.last.title}</h2>
+				${get("last")}
 			</div>
 		</section>
 	</main>
 	<footer>
 		<div class="wrap">
-			<nav aria-label="規約">
-				<a href="${config.appUrl}/ja-JP/legal/terms">利用規約</a>
-				<a href="${config.appUrl}/ja-JP/legal/privacy">プライバシーポリシー</a>
+			<nav aria-label="${escape(t.footer.label)}">
+				<a href="${config.appUrl}/${locale}/legal/terms">${t.footer.terms}</a>
+				<a href="${config.appUrl}/${locale}/legal/privacy">${t.footer.privacy}</a>
+				${businessUrl ? businessLink(t.nav.business) : ""}
 			</nav>
-			<p>写真はイメージです。アプリの画面に表示している店名と料理は見本です。</p>
-			<p>Apple、Apple のロゴは、米国および他の国々で登録された Apple Inc. の商標です。App Store は Apple Inc. のサービスマークです。Google Play および Google Play ロゴは、Google LLC の商標です。</p>
+			<p>${t.footer.sample}</p>
+			<p>${t.footer.trademarks}</p>
 		</div>
 	</footer>
+	<script type="module" src="/lp-measure.js" data-site="consumer"${eventsUrl ? ` data-endpoint="${eventsUrl}"` : ""}></script>
 </body>
 </html>
 `;
 }
+
+/** 言語の切り替え。JavaScript が無くても開閉できる */
+const languageMenu = (page, pages) => `<details class="menu">
+				<summary aria-label="${escape(page.messages.nav.language)}: ${page.name}"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg><span>${page.name}</span></summary>
+				<ul>
+					${pages
+						.map(
+							(item) =>
+								`<li><a href="${item.path}" lang="${item.lang}" hreflang="${item.lang}"${item === page ? ' aria-current="page"' : ""} data-lp="language_click" data-lp-id="${item.locale}">${item.name}</a></li>`,
+						)
+						.join("\n\t\t\t\t\t")}
+				</ul>
+			</details>`;
+
+/** 公開する URL が決まってから入れる、検索と共有のための情報 */
+function search(page, pages, { siteUrl, appStore, googlePlay }) {
+	const { messages: t, locale } = page;
+	const url = (path) => `${siteUrl}${path}`;
+	const organization = { "@id": url("/#organization") };
+	const data = {
+		"@context": "https://schema.org",
+		"@graph": [
+			{ "@type": "Organization", ...organization, name: t.appName, url: url("/"), logo: url("/icon.webp") },
+			{ "@type": "WebSite", name: t.appName, url: url(page.path), inLanguage: page.lang, publisher: organization },
+			// 評価の点数と件数は載せない。存在しない評価を、検索結果に表示させない
+			{
+				"@type": "MobileApplication",
+				name: t.appName,
+				description: t.description,
+				applicationCategory: "LifestyleApplication",
+				operatingSystem: "iOS, Android",
+				offers: { "@type": "Offer", price: "0", priceCurrency: "JPY" },
+				installUrl: [appStore(locale), googlePlay(page.lang)],
+				publisher: organization,
+			},
+		],
+	};
+	return [
+		`<link rel="canonical" href="${url(page.path)}" />`,
+		...pages.map((item) => `<link rel="alternate" hreflang="${item.lang}" href="${url(item.path)}" />`),
+		`<link rel="alternate" hreflang="x-default" href="${url(fallback(pages).path)}" />`,
+		`<meta property="og:url" content="${url(page.path)}" />`,
+		`<meta property="og:image" content="${url(`/og/${locale}.jpg`)}" />`,
+		`<meta property="og:image:width" content="1200" />`,
+		`<meta property="og:image:height" content="630" />`,
+		`<meta property="og:image:alt" content="${escape(t.ogImageAlt)}" />`,
+		`<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`,
+	].join("\n\t");
+}
+const fallback = (pages) => pages.find(({ locale }) => locale === FALLBACK_LOCALE) ?? pages[0];
+
+export const renderSitemap = (pages, siteUrl) => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${pages
+	.map(
+		(page) => `	<url>
+		<loc>${siteUrl}${page.path}</loc>
+${pages.map((item) => `		<xhtml:link rel="alternate" hreflang="${item.lang}" href="${siteUrl}${item.path}" />`).join("\n")}
+		<xhtml:link rel="alternate" hreflang="x-default" href="${siteUrl}${fallback(pages).path}" />
+	</url>`,
+	)
+	.join("\n")}
+</urlset>
+`;
+
+/** 公開前は、検索の対象にしない（noindex を読ませるため、クロール自体は許可する） */
+export const renderRobots = (siteUrl) =>
+	`User-agent: *\nAllow: /\n${siteUrl ? `Sitemap: ${siteUrl}/sitemap.xml\n` : ""}`;
+
+/** 見つからない URL。どの言語の人が開くか分からないため、ページのある言語をすべて並べる */
+export const renderNotFound = (pages) => `<!doctype html>
+<html lang="${pages[0].lang}">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>${pages[0].messages.notFound.title}</title>
+	<meta name="robots" content="noindex" />
+	<link rel="icon" href="/icon.webp" type="image/webp" />
+	<link rel="stylesheet" href="/style.css" />
+</head>
+<body data-face="lp-b">
+	<main class="wrap not-found">
+		${pages
+			.map(
+				({ lang, dir, path, messages: { notFound } }, index) => `<div lang="${lang}"${dir ? ` dir="${dir}"` : ""}>
+			<h${index + 1}>${notFound.title}</h${index + 1}>
+			<p>${notFound.body}</p>
+			<p><a href="${path}">${notFound.link}</a></p>
+		</div>`,
+			)
+			.join("\n\t\t")}
+	</main>
+</body>
+</html>
+`;
