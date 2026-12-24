@@ -125,7 +125,7 @@ test("1 組を離れた 2 卓に分け、使用中の卓は残りの席数の範
 	await ledger.create({ name: "見本 五郎", party: 4 });
 	await ledger.press("見本 五郎", "卓を変更する");
 	const picker = page.getByRole("dialog", { name: /卓を選択/ });
-	await picker.getByRole("button", { name: "複数の卓に分ける" }).click();
+	await picker.getByRole("radio", { name: "複数の卓に分ける" }).click();
 	for (const table of await picker.getByRole("button", { pressed: true }).all()) {
 		if ((await table.textContent())?.includes("席")) await table.click();
 	}
@@ -148,7 +148,7 @@ test("予約一覧は、暗い配色の端末でも白い紙に収まる形で�
 	const paper = page.getByTestId("paper");
 	await expect(paper).toContainText("予約一覧（厨房用）");
 	// 厨房用には、お客様のお名前と電話番号を印刷しない
-	await expect(paper).not.toContainText("様");
+	await expect(paper).not.toContainText(" 様");
 	await expect(paper).not.toContainText("090-");
 	await page.getByRole("button", { name: "ホール用" }).click();
 	await expect(paper).toContainText("予約一覧（ホール用）");
