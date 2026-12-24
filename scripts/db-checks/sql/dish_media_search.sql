@@ -269,6 +269,8 @@ WITH
             ORDER BY p.base_score DESC, p.dish_media_id
           ) AS rn_rest
         FROM pre_top_each p
+        -- #2194 閉店した店舗の投稿を提案に出さない
+        WHERE EXISTS (SELECT 1 FROM restaurants r WHERE r.id = p.restaurant_id AND to_jsonb(r) ->> 'closed_at' IS NULL)
       ) z
       WHERE z.rn_rest = 1
     ),
