@@ -4,7 +4,9 @@ import { Link, useLocation } from "react-router";
 import { cx } from "../lib/cx";
 
 /** 文字 + 2px の下線。塗りの丸い形にしない（主ボタンと取り違える） */
-const tab = "inline-flex min-h-tap shrink-0 items-center gap-1.5 border-b-2 px-3.5 text-body whitespace-nowrap";
+const tab =
+	// 帯が横に流れるので、フォーカスの枠は内側に描く（外側だと上下が切れる）
+	"focus-visible:-outline-offset-2 inline-flex min-h-tap shrink-0 items-center gap-1.5 border-b-2 px-3.5 text-body whitespace-nowrap";
 const on = "border-ink font-bold text-ink";
 const off = "border-transparent font-semibold text-ink-3 hover-fine:text-ink";
 

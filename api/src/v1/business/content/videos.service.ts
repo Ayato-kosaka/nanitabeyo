@@ -139,7 +139,10 @@ export class VideosService {
       thumbnailUrl,
       playback: post.playback.status,
       isOfficial: officialAccount(accounts, provider, authorUrl) !== null,
-      isConfirmed: post.response.status === 'ok' && externalContentId !== null,
+      // 投稿先が答えなくても status は ok で返る。1 つも読めていなければ «確認できた» と言わない
+      isConfirmed:
+        externalContentId !== null &&
+        (post.playback.status !== 'unknown' || Boolean(title ?? authorName)),
       dishCategory: prefilled
         ? {
             id: prefilled.dishCategoryId,

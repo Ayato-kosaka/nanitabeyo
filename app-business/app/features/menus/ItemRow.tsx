@@ -106,8 +106,11 @@ export const ItemRow = memo(function ItemRow({
 					variant="secondary"
 					aria-label={t(isSoldOut ? "putBackLabel" : "markSoldOutLabel", { name: item.name })}
 					onClick={() => onStock(item)}
-					// 行ぜんぶが «直す» なので、その上に重ねる
-					className={cx("relative z-1 w-[92px] shrink-0 !px-2", !isSoldOut && "border-line font-normal text-ink-2")}>
+					// 行全体が編集のリンクなので、その上に重ねる
+					className={cx(
+						"relative z-1 min-w-[132px] shrink-0 !px-2",
+						!isSoldOut && "border-line font-normal text-ink-2",
+					)}>
 					{t(isSoldOut ? "putBack" : "markSoldOut")}
 				</Button>
 			)}

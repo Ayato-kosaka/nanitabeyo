@@ -137,15 +137,18 @@ export function parseSocialAccount(platform: SocialPlatform, input: string): { h
 	};
 	const text = input.trim();
 	if (!/[/]/.test(text)) return make(text.replace(/^[@＠]/, ""));
-	let url: URL;
+	let host: string;
+	let path: string[];
 	try {
-		url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+		const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+		host = url.hostname.toLowerCase().replace(/^(www|m|mobile)\./, "");
+		// 途中で切れた %xx は例外になる
+		path = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
 	} catch {
 		return null;
 	}
-	const host = url.hostname.toLowerCase().replace(/^(www|m|mobile)\./, "");
 	if (!profile.hosts.includes(host)) return null;
-	const [first = "", second = ""] = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+	const [first = "", second = ""] = path;
 	if (first === "channel" && CHANNEL.test(second)) return make(second);
 	return NOT_A_PROFILE.has(first) ? null : make(first.replace(/^@/, ""));
 }
