@@ -8,6 +8,7 @@ import { SelectedRestaurantDetails } from "@/features/restaurant/components/Sele
 import { useRestaurantMapUrl } from "@/features/restaurant/hooks/useRestaurantMapUrl";
 import { useRestaurantOpeningHours } from "@/features/restaurant/hooks/useRestaurantOpeningHours";
 import { useRestaurantProfile } from "@/features/restaurant/hooks/useRestaurantProfile";
+import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
 import { useRestaurantStore, type RestaurantEntry } from "@/stores/useRestaurantStore";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -49,6 +50,8 @@ export default function RestaurantDetailScreen() {
 	// #2194 電話・SNS と、常に見えている地図
 	const profile = useRestaurantProfile(restaurantId);
 	const mapUrl = useRestaurantMapUrl(restaurant?.restaurant.google_place_id);
+	// #2194 予約・メニュー・写真集。店が使い始めていない店では何も取りに行かず、空が返る
+	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile);
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま
@@ -208,8 +211,10 @@ export default function RestaurantDetailScreen() {
 				<SelectedRestaurantDetails
 					restaurantEntry={restaurant}
 					openingHours={openingHours}
-					profile={profile}
+					// 予約を受けているかが決まるまで、下の主ボタンを出さない（押した瞬間に別のボタンになる）
+					profile={isSettled ? profile : { ...profile, isSettled: false }}
 					mapUrl={mapUrl}
+					slots={slots}
 				/>
 			) : null}
 		</View>

@@ -4,7 +4,7 @@
 #2194 【設計】上から «見て決める → 行けるか確かめる → 行く» の順に並べる。
 
   写真・動画 → 店名・評価 →（空席）→ 営業時間 → 住所と地図 → 電話・SNS
-  →（クーポン）→（メニュー）→ みんなの投稿 →（紹介）→ この情報が違う
+  →（お知らせ）→（クーポン）→（メニュー）→（お店の動画）→ みんなの投稿 →（紹介）→ この情報が違う
   下に固定: 予約する / 電話する / 経路を見る のどれか 1 つ
 
 （ ）は差し込み口（`features/restaurant/slots.ts`）。データを持たない区画は見出しごと出さない。
@@ -274,8 +274,10 @@ export function SelectedRestaurantDetails({
 				onCall={handleCall}
 				onOpenLink={handleOpenSocial}
 			/>
+			{slots.news}
 			{slots.coupons}
 			{slots.menu}
+			{slots.videos}
 
 			<Text style={styles.postsTitle} accessibilityRole="header">
 				{i18n.t("Restaurant.everybodyPostsTitle")}

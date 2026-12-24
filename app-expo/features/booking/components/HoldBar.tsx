@@ -1,0 +1,82 @@
+import { remainingUntil } from "@shared/domain/guestBooking";
+import React, { useEffect } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from "react-native";
+import type { Palette } from "@/constants/Palette";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { useNow } from "@/features/booking/hooks/useNow";
+import { useBookingFormat } from "@/features/booking/lib/format";
+import i18n from "@/lib/i18n";
+
+/**
+ * 選んだ日時と人数、押さえの残り。入力の間ずっと上に出ている。
+ * 残りは毎秒読み上げない。読み上げるのは «残りわずか» と «切れた» のときだけ。
+ */
+export function HoldBar({
+	summary,
+	expiresMs,
+	onChange,
+	onExtend,
+	isExtending,
+}: {
+	summary: string;
+	expiresMs: number;
+	onChange: () => void;
+	onExtend: () => void;
+	isExtending: boolean;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const { left } = useBookingFormat();
+	const now = useNow(true);
+	const { isShort, isOver } = remainingUntil(expiresMs, now);
+	useEffect(() => {
+		if (isOver) AccessibilityInfo.announceForAccessibility(i18n.t("Booking.holdOverTitle"));
+		else if (isShort) AccessibilityInfo.announceForAccessibility(i18n.t("Booking.holdLeft", { left: "2:00" }));
+	}, [isShort, isOver]);
+	return (
+		<View style={styles.bar}>
+			<View style={styles.row}>
+				<Text style={styles.summary} testID="booking-hold-summary">
+					{summary}
+				</Text>
+				<Pressable onPress={onChange} accessibilityRole="button" style={styles.link} testID="booking-hold-change">
+					<Text style={styles.linkText}>{i18n.t("Booking.change")}</Text>
+				</Pressable>
+			</View>
+			{!isOver ? (
+				<View style={styles.row}>
+					<Text style={[styles.left, isShort && styles.leftShort]} testID="booking-hold-left">
+						{i18n.t("Booking.holdLeft", { left: left(expiresMs, now) })}
+					</Text>
+					{isShort ? (
+						<Pressable
+							onPress={onExtend}
+							disabled={isExtending}
+							accessibilityRole="button"
+							accessibilityState={{ disabled: isExtending }}
+							style={styles.link}
+							testID="booking-hold-extend">
+							<Text style={styles.linkText}>{i18n.t("Booking.holdExtend")}</Text>
+						</Pressable>
+					) : null}
+				</View>
+			) : null}
+		</View>
+	);
+}
+
+const createStyles = (c: Palette) =>
+	StyleSheet.create({
+		bar: {
+			paddingHorizontal: 16,
+			paddingVertical: 6,
+			borderBottomWidth: 1,
+			borderBottomColor: c.divider,
+			backgroundColor: c.surface,
+		},
+		row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+		summary: { flex: 1, fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
+		left: { flexShrink: 1, minHeight: 24, fontSize: 13, lineHeight: 20, color: c.textSecondary },
+		leftShort: { fontWeight: "700", color: c.warningText },
+		link: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+		linkText: { fontSize: 14, fontWeight: "600", color: c.textPrimaryAlt, textDecorationLine: "underline" },
+	});

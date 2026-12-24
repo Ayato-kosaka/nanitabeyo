@@ -26,10 +26,14 @@ export type RestaurantDetailSlots = {
 	photos?: readonly RestaurantHeroMedia[];
 	/** 店名・評価のすぐ下。今日の空席など、いま行けるかを 1〜2 行で */
 	availability?: ReactNode;
-	/** 住所・連絡先の後ろ。使えるクーポンが 1 枚以上ある店だけ */
+	/** 住所・連絡先の後ろ。いま出しているお知らせがある店だけ */
+	news?: ReactNode;
+	/** お知らせの後ろ。使えるクーポンが 1 枚以上ある店だけ */
 	coupons?: ReactNode;
 	/** クーポンの後ろ、みんなの投稿の前。公開済みの品が 1 つ以上ある店だけ */
 	menu?: ReactNode;
+	/** メニューの後ろ。店が選んで並べた動画（店の公式の投稿・客の投稿） */
+	videos?: ReactNode;
 	/** みんなの投稿の後ろ。紹介文・設備・支払方法 */
 	about?: ReactNode;
 };

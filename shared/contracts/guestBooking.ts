@@ -265,6 +265,8 @@ export type GuestPaymentStep = {
 	amountMinor: number;
 	currency: string;
 	payToken: string;
+	/** 支払いの画面の URL。アプリのように、別のアドレスから開くときに使う */
+	url?: string;
 	/** この時刻までに済まないと、席の押さえが外れる */
 	expiresMs: number;
 };
