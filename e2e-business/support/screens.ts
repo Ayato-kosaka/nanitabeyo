@@ -22,7 +22,7 @@ export type Screen = {
 	features?: readonly string[];
 };
 
-const ERROR = /システム側の問題です/;
+const ERROR = /システムの障害です/;
 const FORBIDDEN = /現在の役割では、この画面を利用できません/;
 const OFFLINE = /インターネットに接続されていません/;
 

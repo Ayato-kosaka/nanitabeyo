@@ -404,7 +404,7 @@ export async function commitReadback(
 		s.outcome = "error";
 		const isNoted = await leaveMessage(s, env, {
 			kind: "unconfirmed",
-			body: `${KIND_NAMES[kind]}の結果を確かめられていません。台帳を見て、お客さまへご連絡ください。${describe(booking)}${allergies}`,
+			body: `${KIND_NAMES[kind]}の結果を確かめられていません。台帳を見て、お客様へご連絡ください。${describe(booking)}${allergies}`,
 			isUrgent: true,
 		});
 		return { status: "unknown", isNoted };
@@ -434,7 +434,7 @@ export async function commitReadback(
 		// «対応できるかを店の者からご連絡します» と言ってあるので、連絡する仕事を店に渡す
 		await leaveMessage(s, env, {
 			kind: "allergy",
-			body: `アレルギー「${added.join("、")}」に対応できるか、お客さまへご連絡ください。${describe(booking)}`,
+			body: `アレルギー「${added.join("、")}」に対応できるか、お客様へご連絡ください。${describe(booking)}`,
 			isUrgent: false,
 			reservationId: answer.reservationId,
 		});
