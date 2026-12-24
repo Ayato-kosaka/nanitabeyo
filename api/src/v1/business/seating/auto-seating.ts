@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { ledgerError } from '@shared/contracts/errors';
 import type {
   SeatingDay,
   SeatingRun,
@@ -21,8 +22,8 @@ import type {
 } from '../../../../../shared/prisma/client';
 import {
   type ActorContext,
+  BusinessException,
   BusinessTransaction,
-  conflict,
   type Tx,
 } from '../../../core/business';
 import {
@@ -169,7 +170,13 @@ export class AutoSeating {
       });
       if (result.outcome !== 'rejected') return saved[saved.length - 1];
       if (result.reason?.code !== 'plan_stale') {
-        throw conflict(result.reason!.code);
+        const { status, body } = ledgerError(result.reason!);
+        throw new BusinessException(
+          status,
+          body.code,
+          body.message,
+          body.details,
+        );
       }
     }
     return this.save(this.transaction.db, {
