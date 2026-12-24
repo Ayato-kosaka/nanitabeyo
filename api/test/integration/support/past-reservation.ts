@@ -17,6 +17,7 @@ export type PastReservation = {
   lead?: number;
   confirmed?: boolean;
   cancelledDaysBefore?: number;
+  timeZone?: string;
 };
 
 /** 過ぎた日の予約を、台帳の行として直接入れる（台帳の操作では、過去の日に予約を作れない） */
@@ -27,7 +28,8 @@ export async function addPastReservation(
   extra: PastReservation = {},
 ): Promise<string> {
   const { status = 'left', hour = 18, lead = 2 } = extra;
-  const start = toInstant(serviceDate, hour * 60, 'Asia/Tokyo');
+  const { timeZone = 'Asia/Tokyo' } = extra;
+  const start = toInstant(serviceDate, hour * 60, timeZone);
   const end = new Date(start.getTime() + 120 * 60_000);
   const booked = new Date(start.getTime() - lead * 86_400_000);
   const isVisited = ['seated', 'paid', 'left'].includes(status);
