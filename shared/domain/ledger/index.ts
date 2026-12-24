@@ -1,4 +1,5 @@
 /** #2194 予約台帳の規則。画面・API・お試し・AI の口は、ここから import する */
+export { MAX_MOVE_MANY, planMoveMany, type MoveManyInput, type MoveManyPlan, type PlannedMove } from "./bulk";
 export * from "./calendar";
 export * from "./clock";
 export * from "./commands";

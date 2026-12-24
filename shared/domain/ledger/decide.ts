@@ -27,6 +27,7 @@ import {
 	resolveInboxItem,
 	unfreezeDay,
 } from "./day";
+import { moveMany } from "./bulk";
 import { Draft, type LedgerContext } from "./draft";
 import {
 	addBlocks,
@@ -77,6 +78,8 @@ function run(draft: Draft, command: LedgerCommand): void {
 			return markReservation(draft, command);
 		case "reservation.extend":
 			return extendReservation(draft, command);
+		case "reservation.move_many":
+			return moveMany(draft, command);
 		case "seating.assign":
 			return assignTables(draft, command);
 		case "seating.swap":

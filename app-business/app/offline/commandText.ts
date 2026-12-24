@@ -42,6 +42,7 @@ const messages = defineMessages(
 		move: "{name} の卓を変える",
 		unassign: "{name} の卓を外す",
 		extend: "{name} の時間を変える",
+		moveMany: "{count}組の予約をまとめて動かす",
 		block: "卓を使えない時間にする",
 		unblock: "使えない時間を戻す",
 		waitlist: "待ちを直す",
@@ -75,6 +76,8 @@ export function useCommandText(): (command: LedgerCommand, state: LedgerState | 
 					return t("update", { name });
 				case "reservation.extend":
 					return t("extend", { name });
+				case "reservation.move_many":
+					return t("moveMany", { count: command.moves.length });
 				case "seating.assign":
 				case "seating.swap":
 				case "seating.lock":

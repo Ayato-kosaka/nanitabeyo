@@ -86,6 +86,7 @@ const reservation = z.object({
 	override,
 });
 
+const place = z.object({ startMs: ms, tableIds });
 const command = <T extends LedgerCommand["type"], S extends z.ZodRawShape>(type: T, shape: S) =>
 	z.object({ type: z.literal(type), ...shape });
 
@@ -104,6 +105,13 @@ export const ledgerCommandSchema = z.discriminatedUnion("type", [
 	}),
 	command("reservation.mark", { id, mark: z.enum(["arrived", "guest_confirmed"]), isOn: z.boolean(), base }),
 	command("reservation.extend", { id, endMs: ms, onConflict, base }),
+	command("reservation.move_many", {
+		moves: z
+			.array(z.object({ id, from: place, to: place }))
+			.min(1)
+			.max(200),
+		override,
+	}),
 	command("seating.assign", {
 		reservationId: id,
 		tableIds,

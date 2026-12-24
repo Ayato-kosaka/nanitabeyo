@@ -135,6 +135,18 @@ export type ReservationExtend = {
 	base?: CommandBase;
 };
 
+/** 何件もの予約をまとめて動かす。中身は planMoveMany（bulk.ts）が作り、店の人が見てから送る */
+export type ReservationMoveMany = {
+	type: "reservation.move_many";
+	/** from が今と違えば «見せた一覧が古い» として、全部断る */
+	moves: readonly {
+		id: string;
+		from: { startMs: number; tableIds: readonly string[] };
+		to: { startMs: number; tableIds: readonly string[] };
+	}[];
+	override?: string | null;
+};
+
 export type SeatingAssign = {
 	type: "seating.assign";
 	reservationId: string;
@@ -259,6 +271,7 @@ export type LedgerCommand =
 	| ReservationStatusCommand
 	| ReservationMark
 	| ReservationExtend
+	| ReservationMoveMany
 	| SeatingAssign
 	| SeatingSwap
 	| SeatingUnassign
@@ -293,6 +306,7 @@ const PERMISSION_BY_TYPE: Readonly<Record<LedgerCommandType, BusinessPermission>
 	"reservation.action": "reservation:write",
 	"reservation.mark": "reservation:write",
 	"reservation.extend": "seating:write",
+	"reservation.move_many": "seating:write",
 	"seating.assign": "seating:write",
 	"seating.swap": "seating:write",
 	"seating.unassign": "seating:write",

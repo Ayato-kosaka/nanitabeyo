@@ -121,7 +121,7 @@ export function checkOwnDay(draft: Draft, r: Reservation): void {
 	}
 }
 /** 1 日を閉じたあとの席の変更は、分かったうえでだけ */
-function checkDayOpen(draft: Draft, override: string | null): void {
+export function checkDayOpen(draft: Draft, override: string | null): void {
 	if (draft.state.day?.state !== "closed" || draft.isBinding) return;
 	if (!draft.isStaff || !override) reject("day_state", { state: "closed" }, draft.isStaff);
 	draft.warn("day_state", { state: "closed" });
@@ -151,7 +151,7 @@ function courseLinesOf(
 		};
 	});
 }
-const ordersOf = (lines: readonly CourseLine[]): CourseOrder[] =>
+export const ordersOf = (lines: readonly CourseLine[]): CourseOrder[] =>
 	lines.flatMap((line) =>
 		line.courseId ? [{ courseId: line.courseId, quantity: line.quantity, note: line.note }] : [],
 	);

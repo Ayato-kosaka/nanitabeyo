@@ -434,7 +434,9 @@ export function diffSinceReview(state: LedgerState): SeatingChange[] {
 		else if (from.partySize !== to.partySize) changes.push({ reservationId: id, kind: "resized", from, to });
 	}
 	for (const [id, from] of Object.entries(reviewed)) {
-		if (!current[id]) changes.push({ reservationId: id, kind: "removed", from, to: null });
+		// 食べ終えて帰った組は «変わった» ではない。数えると、営業中は確かめる物が増え続ける
+		if (!current[id] && state.reservations[id]?.status !== "left")
+			changes.push({ reservationId: id, kind: "removed", from, to: null });
 	}
 	return changes.sort((a, b) => (a.to ?? a.from!).startMs - (b.to ?? b.from!).startMs);
 }
