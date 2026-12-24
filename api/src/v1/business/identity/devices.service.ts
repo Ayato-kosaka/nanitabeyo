@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   claimDeviceInput,
@@ -247,28 +248,30 @@ export class DevicesService {
     store: StoreContext,
     input: z.output<typeof createStaffInput>,
   ): Promise<{ id: string }> {
+    const id = input.id ?? randomUUID();
     return this.transaction.run(async (tx) => {
-      if (input.id) {
-        const existing = await tx.staff.findFirst({
-          where: { id: input.id, store_id: store.storeId },
-          select: { id: true },
-        });
-        if (existing) return existing;
-      }
-      const staff = await tx.staff.create({
+      const { count } = await tx.staff.createMany({
         data: {
-          id: input.id,
+          id,
           store_id: store.storeId,
           name: input.name,
           role: input.role,
         },
-        select: { id: true },
+        skipDuplicates: true,
       });
-      await this.record(tx, store, 'staff.created', 'staff', staff.id, {
+      if (count === 0) {
+        // 同じ ID の送り直しなら 1 回目の結果。別の店の人の ID なら断る
+        const mine = await tx.staff.count({
+          where: { id, store_id: store.storeId },
+        });
+        if (mine === 0) throw conflict('ALREADY_EXISTS');
+        return { id };
+      }
+      await this.record(tx, store, 'staff.created', 'staff', id, {
         role: input.role,
       });
-      if (input.pin) await this.writePin(tx, store, staff.id, input.pin);
-      return staff;
+      if (input.pin) await this.writePin(tx, store, id, input.pin);
+      return { id };
     });
   }
 

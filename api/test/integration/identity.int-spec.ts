@@ -129,6 +129,39 @@ describe('事業者と店を作る', () => {
     );
   });
 
+  it('店とスタッフも、同じ ID なら同時に 5 回作っても 1 つ。ほかの店の ID は使えない', async () => {
+    const store = await createTestStore(api);
+    const rival = await createTestStore(api);
+    const five = (send: () => Promise<{ status: number }>) =>
+      Promise.all(Array.from({ length: 5 }, send)).then((replies) =>
+        replies.map((reply) => reply.status),
+      );
+    const newStore = { id: randomUUID(), displayName: '2 号店', isDemo: true };
+    const stores = `${ORGANIZATIONS}/${store.organizationId}/stores`;
+    expect(
+      await five(() => store.owner.call('post', stores, newStore)),
+    ).toEqual(Array(5).fill(201));
+    expect(
+      await api.db.audit_logs.count({
+        where: { store_id: newStore.id, action: 'store.created' },
+      }),
+    ).toBe(1);
+
+    const person = { id: randomUUID(), name: '新人' };
+    const add = (from: typeof store) =>
+      from.manager.call('post', from.path('/staff'), person);
+    expect(await five(() => add(store))).toEqual(Array(5).fill(201));
+    expect(await api.db.staff.count({ where: { id: person.id } })).toBe(1);
+
+    expect((await add(rival)).code).toBe('ALREADY_EXISTS');
+    const taken = await rival.owner.call(
+      'post',
+      `${ORGANIZATIONS}/${rival.organizationId}/stores`,
+      newStore,
+    );
+    expect([taken.status, taken.code]).toEqual([409, 'ALREADY_EXISTS']);
+  });
+
   it('まちがった入力は 400 で、どの項目かが分かる。送った値は返さない', async () => {
     const reply = await login().call('post', ORGANIZATIONS, {
       name: '',

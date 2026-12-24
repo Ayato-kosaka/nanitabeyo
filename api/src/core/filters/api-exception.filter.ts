@@ -216,8 +216,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
         ? thrownCode
         : (FALLBACK_CODES[status] ?? ErrorCode.INTERNAL_ERROR);
 
-    // 断った操作は日常なので warn。error にすると、満席のたびに自動起票される
-    this.logger[status >= 500 ? 'error' : 'warn'](
+    // 断った操作は日常なので warn。error にすると、満席のたび・計画した停止のたびに自動起票される
+    const isFailure = status >= 500 && code !== ErrorCode.SERVICE_MAINTENANCE;
+    this.logger[isFailure ? 'error' : 'warn'](
       'BusinessRequestFailed',
       'ApiExceptionFilter',
       {
@@ -225,7 +226,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
         url: payloadForLog(req?.url, null).url,
         statusCode: status,
         code,
-        ...(status >= 500 ? { error: describeErrorForLog(exception) } : {}),
+        ...(isFailure ? { error: describeErrorForLog(exception) } : {}),
       },
     );
 

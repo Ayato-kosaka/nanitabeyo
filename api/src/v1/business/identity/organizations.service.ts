@@ -121,14 +121,6 @@ export class OrganizationsService {
     await this.transaction.run(async (tx) => {
       // 同じ店を 2 回登録しないよう、事業者の行で順番に並べる
       await tx.$queryRaw`SELECT 1 FROM business.organizations WHERE id = ${organizationId}::uuid FOR UPDATE`;
-      const existing = await tx.stores.findUnique({
-        where: { id },
-        select: { organization_id: true },
-      });
-      if (existing) {
-        if (existing.organization_id === organizationId) return;
-        throw conflict('ALREADY_EXISTS');
-      }
       if (input.restaurantId) {
         const restaurant = await tx.restaurants.findUnique({
           where: { id: input.restaurantId },
@@ -136,6 +128,7 @@ export class OrganizationsService {
             id: true,
             stores: {
               where: {
+                id: { not: id },
                 organization_id: organizationId,
                 status: { not: 'closed' },
               },
@@ -150,7 +143,7 @@ export class OrganizationsService {
           });
         }
       }
-      await tx.stores.create({
+      const { count } = await tx.stores.createMany({
         data: {
           id,
           organization_id: organizationId,
@@ -160,11 +153,25 @@ export class OrganizationsService {
           draft_links: input.phone ? { phone: input.phone } : undefined,
           timezone: input.timeZone,
           is_demo: input.isDemo,
-          // 台帳の口は «必ず 1 行ある» を前提にする
-          store_settings: { create: {} },
-          store_sync: { create: {} },
         },
-        select: { id: true },
+        skipDuplicates: true,
+      });
+      if (count === 0) {
+        // 同じ ID の送り直しなら 1 回目のまま。別の事業者の店の ID なら断る
+        const mine = await tx.stores.count({
+          where: { id, organization_id: organizationId },
+        });
+        if (mine === 0) throw conflict('ALREADY_EXISTS');
+        return;
+      }
+      // 台帳の口は «必ず 1 行ある» を前提にする
+      await tx.store_settings.create({
+        data: { store_id: id },
+        select: { store_id: true },
+      });
+      await tx.store_sync.create({
+        data: { store_id: id },
+        select: { store_id: true },
       });
       if (input.isDemo) await this.practiceStore.fill(tx, id);
       await this.audit.record(tx, {

@@ -28,7 +28,7 @@ const makeHttpError = (status: number, message: string, type: string) =>
     type,
   });
 
-const runFilter = (exception: unknown) => {
+const runFilter = (exception: unknown, url = '/v1/logs/frontend/batch') => {
   const json = jest.fn();
   const res = {
     setHeader: jest.fn(),
@@ -39,14 +39,14 @@ const runFilter = (exception: unknown) => {
     switchToHttp: () => ({
       getRequest: () => ({
         method: 'POST',
-        url: '/v1/logs/frontend/batch',
+        url,
         body: {},
       }),
       getResponse: () => res,
     }),
   } as any;
 
-  const logger = { error: jest.fn() } as any;
+  const logger = { error: jest.fn(), warn: jest.fn() } as any;
   const cls = { get: jest.fn().mockReturnValue('req-1') } as any;
 
   new ApiExceptionFilter(cls, logger).catch(exception, host);
@@ -107,5 +107,36 @@ describe('#1194 ApiExceptionFilter が http-errors を素通しする', () => {
 
     expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
     expect(body.message).toBe('Internal server error');
+  });
+});
+
+// #2194 error は自動で起票される。店の日常と、計画した停止で鳴らさない
+describe('店向けの口の記録の重さ', () => {
+  const record = (exception: unknown) => {
+    const { logger, body } = runFilter(exception, '/v1/business/me');
+    const [call] = [...logger.error.mock.calls, ...logger.warn.mock.calls];
+    return {
+      level: logger.error.mock.calls.length > 0 ? 'error' : 'warn',
+      record: call[2],
+      body,
+    };
+  };
+
+  it.each([
+    [409, 'TABLE_OVERLAP', 'warn'],
+    [503, ErrorCode.SERVICE_MAINTENANCE, 'warn'],
+    [503, 'NOT_CONFIGURED', 'error'],
+  ])('%i %s は %s', (status, code, level) => {
+    const result = record(new HttpException({ code, message: code }, status));
+    expect(result.level).toBe(level);
+    expect(result.body.code).toBe(code);
+  });
+
+  it('予期しない例外は error。文面の中の値は、記録にも返事にも出さない', () => {
+    const result = record(new Error('no row for "山田 太郎" 09012345678'));
+    expect(result.level).toBe('error');
+    expect(
+      JSON.stringify([result.record.error.message, result.body]),
+    ).not.toMatch(/山田|09012345678/);
   });
 });

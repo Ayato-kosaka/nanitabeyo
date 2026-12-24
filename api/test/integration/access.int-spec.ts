@@ -171,11 +171,13 @@ describe('店と権限', () => {
   });
 
   it('役割に無い権限は 403 で、断ったことが監査に残る。台帳の操作は 1 件ずつ見る', async () => {
-    for (let i = 0; i < 3; i += 1) {
-      expect(await get(store.viewer.call, store.path('/staff'))).toBe(
-        '403 PERMISSION_DENIED',
-      );
-    }
+    // 続けて押しても、同時に押しても、監査に残るのは 1 分に 1 行
+    const press = () => get(store.viewer.call, store.path('/staff'));
+    const refused = [
+      await press(),
+      ...(await Promise.all(Array.from({ length: 8 }, press))),
+    ];
+    expect(new Set(refused)).toEqual(new Set(['403 PERMISSION_DENIED']));
     const denied = await api.db.audit_logs.findMany({
       where: { store_id: store.storeId, result: 'denied' },
     });

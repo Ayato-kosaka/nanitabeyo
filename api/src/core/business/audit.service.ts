@@ -3,6 +3,7 @@ import type { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { type ActorContext, toAuditActor } from './actor';
 import { BusinessContextService, type RequestOrigin } from './business-context';
+import { contentHash } from './content-hash';
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -68,32 +69,32 @@ export class AuditService {
     origin: RequestOrigin,
   ): Promise<void> {
     const actor = actorColumns(entry.actor);
-    const db = this.prisma.prisma;
-    const recent = await db.audit_logs.findFirst({
-      where: {
-        organization_id: entry.organizationId,
-        store_id: entry.storeId ?? null,
-        actor_id: actor.actor_id,
-        device_id: actor.device_id,
-        result: 'denied',
-        target_id: entry.permission,
-        created_at: { gt: new Date(Date.now() - 60_000) },
-      },
-      select: { id: true },
-    });
-    if (recent) return;
-    await db.audit_logs.create({
-      data: {
-        ...actor,
-        ...originColumns(origin),
-        organization_id: entry.organizationId,
-        store_id: entry.storeId ?? null,
-        action: 'permission.denied',
-        target_type: 'permission',
-        target_id: entry.permission,
-        result: 'denied',
-      },
-      select: { id: true },
+    const same = {
+      organization_id: entry.organizationId,
+      store_id: entry.storeId ?? null,
+      actor_id: actor.actor_id,
+      device_id: actor.device_id,
+      result: 'denied',
+      target_id: entry.permission,
+    };
+    await this.prisma.prisma.$transaction(async (tx) => {
+      // 同時に断られたぶんは、先に鍵を取った 1 本だけが書く（この表に «同じ» を表す一意キーは無い）
+      const [lock] = await tx.$queryRaw<{ is_mine: boolean }[]>`
+        SELECT pg_try_advisory_xact_lock(hashtextextended(${contentHash(same)}, 0)) AS is_mine`;
+      if (!lock.is_mine) return;
+      const recent = await tx.audit_logs.count({
+        where: { ...same, created_at: { gt: new Date(Date.now() - 60_000) } },
+      });
+      if (recent > 0) return;
+      await tx.audit_logs.createMany({
+        data: {
+          ...actor,
+          ...originColumns(origin),
+          ...same,
+          action: 'permission.denied',
+          target_type: 'permission',
+        },
+      });
     });
   }
 }

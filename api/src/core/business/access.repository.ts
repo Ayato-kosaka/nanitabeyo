@@ -266,19 +266,19 @@ export class BusinessAccessRepository {
       })[]
     >`
       SELECT ${STORE_COLUMNS}, ${featuresFor(null)}, s.pin_scope,
-        d.id AS device_id, d.name AS device_name, d.max_role,
-        d.revoked_at IS NOT NULL OR COALESCE(d.last_seen_at, d.created_at) < now() - interval '90 days' AS is_revoked,
-        d.token_hash <> ${hash} AND d.previous_valid_until <= now() AS is_stale_key,
+        dev.id AS device_id, dev.name AS device_name, dev.max_role,
+        dev.revoked_at IS NOT NULL OR COALESCE(dev.last_seen_at, dev.created_at) < now() - interval '90 days' AS is_revoked,
+        dev.token_hash <> ${hash} AND dev.previous_valid_until <= now() AS is_stale_key,
         f.id AS staff_id, f.name AS staff_name, f.role AS staff_role
-      FROM business.devices d
-      JOIN business.stores s ON s.id = d.store_id
+      FROM business.devices dev
+      JOIN business.stores s ON s.id = dev.store_id
       JOIN business.organizations o ON o.id = s.organization_id
       LEFT JOIN business.staff_sessions ss
-        ON ss.token_hash = ${staffSession ? hashSecret(staffSession) : null} AND ss.device_id = d.id
+        ON ss.token_hash = ${staffSession ? hashSecret(staffSession) : null} AND ss.device_id = dev.id
         AND ss.ended_at IS NULL AND ss.expires_at > now()
         AND ss.last_seen_at > now() - make_interval(mins => s.pin_idle_minutes)
-      LEFT JOIN business.staff f ON f.id = ss.staff_id AND f.store_id = d.store_id AND f.is_active
-      WHERE d.token_hash = ${hash} OR d.previous_token_hash = ${hash}`;
+      LEFT JOIN business.staff f ON f.id = ss.staff_id AND f.store_id = dev.store_id AND f.is_active
+      WHERE dev.token_hash = ${hash} OR dev.previous_token_hash = ${hash}`;
     if (!row) return null;
     if (row.is_stale_key && !row.is_revoked) {
       // 入れ替えたはずの旧い鍵が後から来た = 鍵の複製がある。どちらが本物か分からないので両方止める
@@ -337,19 +337,19 @@ export class BusinessAccessRepository {
         overrides: RolePermissionOverride[];
       }[]
     >`
-      SELECT d.name AS device_name, d.max_role, f.id AS staff_id, f.name AS staff_name,
+      SELECT dev.name AS device_name, dev.max_role, f.id AS staff_id, f.name AS staff_name,
         f.role AS staff_role, f.is_active,
         EXISTS (SELECT 1 FROM business.staff_sessions ss
-          WHERE ss.device_id = d.id AND ss.staff_id = f.id
+          WHERE ss.device_id = dev.id AND ss.staff_id = f.id
             AND ss.started_at <= ${at} AND COALESCE(ss.ended_at, ss.expires_at) >= ${at}) AS is_known,
         COALESCE((
           SELECT json_agg(json_build_object('role', p.role, 'permission', p.permission, 'allowed', p.allowed))
           FROM business.role_permission_overrides p WHERE p.organization_id = s.organization_id
         ), '[]'::json) AS overrides
-      FROM business.devices d
-      JOIN business.stores s ON s.id = d.store_id
-      JOIN business.staff f ON f.store_id = d.store_id AND f.id::text = ${claimedStaffId}
-      WHERE d.id = ${deviceId}::uuid`;
+      FROM business.devices dev
+      JOIN business.stores s ON s.id = dev.store_id
+      JOIN business.staff f ON f.store_id = dev.store_id AND f.id::text = ${claimedStaffId}
+      WHERE dev.id = ${deviceId}::uuid`;
     if (!row || (!row.is_known && !row.is_active)) return null;
     const role = row.is_known ? row.staff_role : 'staff';
     return {
