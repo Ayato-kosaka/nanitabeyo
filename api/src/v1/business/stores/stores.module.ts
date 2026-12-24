@@ -13,6 +13,7 @@ import { HoursService } from './hours.service';
 import { LinksService } from './links.service';
 import { OwnershipService } from './ownership.service';
 import { PageService } from './page.service';
+import { PracticeService } from './practice.service';
 import { PublishChecks } from './publish-checks';
 import { ReceptionService } from './reception.service';
 import { StorePublisher } from './store-publisher';
@@ -44,6 +45,7 @@ import { VerificationService } from './verification.service';
     LinksService,
     OwnershipService,
     PageService,
+    PracticeService,
     PublishChecks,
     ReceptionService,
     SetupService,
@@ -55,6 +57,7 @@ import { VerificationService } from './verification.service';
     HoursService,
     OwnershipService,
     PageService,
+    PracticeService,
     ReceptionService,
     StorePublisher,
     VerificationService,
