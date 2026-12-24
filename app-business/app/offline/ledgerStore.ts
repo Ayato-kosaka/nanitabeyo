@@ -78,6 +78,8 @@ export type LedgerStoreOptions = {
 	can: (permission: BusinessPermission) => boolean;
 	/** 端末の時計（試験で差し替える） */
 	clock?: () => number;
+	/** サーバーがこの店の台帳を断った（担当から外れた・権限が変わった）。店の一覧を取り直す */
+	onRefused?: () => void;
 };
 
 /**
@@ -681,6 +683,7 @@ export class LedgerStore {
 			log("ledger_sync_failed", { kind: "unknown" }, "error");
 			return;
 		}
+		if (error.kind === "forbidden" || error.kind === "not_found") this.options.onRefused?.();
 		if (error.kind === "offline") this.setConnection("line_down");
 		// 店の回線か、こちらの障害かで、店の人がすることが違う。見分けてから出す
 		else if (error.kind === "timeout" || error.kind === "server") this.setConnection(await probe());

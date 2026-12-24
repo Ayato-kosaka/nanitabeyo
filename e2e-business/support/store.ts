@@ -81,6 +81,10 @@ export class FakeStore {
 	before: ((mutation: Mutation) => void) | null = null;
 	/** 店の回線が切れた。台帳の口がどれも届かなくなる */
 	isCut = false;
+	/** 会社の管理者がこの人のログインを止めた */
+	isRevoked = false;
+	/** この店の担当から外れた。ログインは残り、店の一覧から消える */
+	isLost = false;
 	/** true の間、書き込みは 6 桁を通すまで断る */
 	needsSecondFactor = false;
 	/** 店長が許した要求。鍵 → 許した中身 */
@@ -203,7 +207,7 @@ export class FakeStore {
 			user: { id: USER_ID, email: "owner@example.com", name: "宇佐美 千歳" },
 			secondFactor: { isEnrolled: false, isRequired: false, verifiedAt: null },
 			organizations: [{ id: store.organizationId, name: store.organizationName, permissions }],
-			stores: [store],
+			stores: this.isLost ? [] : [store],
 			isOperator: false,
 		};
 	}
@@ -261,6 +265,8 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 		const fail = (status: number, code: string, details: object = {}) =>
 			route.fulfill({ status, json: { success: false, data: null, code, errorCode: code, details } });
 		if (store.isCut) return route.abort("internetdisconnected");
+		if (store.isRevoked) return fail(401, "BUSINESS_SESSION_REVOKED");
+		if (store.isLost && url.pathname.startsWith(base)) return fail(404, "STORE_NOT_FOUND");
 		switch (`${request.method()} ${url.pathname}`) {
 			case "GET /v1/business/me":
 				return ok(store.me());

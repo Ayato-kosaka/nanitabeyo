@@ -25,7 +25,7 @@ export type AuthHooks = {
 	getHeaders: () => Promise<AuthHeaders | null>;
 	/** 新しい鍵に替えたヘッダ。ログインし直しが要るなら null。通信できないだけなら例外を投げる */
 	refreshHeaders: () => Promise<AuthHeaders | null>;
-	/** 401 で断られた。code は BUSINESS_SESSION_EXPIRED / DEVICE_REVOKED / STAFF_PIN_REQUIRED など */
+	/** 401 で断られた。code は BUSINESS_SESSION_EXPIRED / BUSINESS_SESSION_REVOKED / DEVICE_REVOKED / STAFF_PIN_REQUIRED など */
 	onUnauthorized: (code: string | null) => void;
 	/** 6 桁を聞く窓を出す。通ったら true */
 	onSecondFactor: (step: "verify" | "setup") => Promise<boolean>;

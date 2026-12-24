@@ -119,7 +119,16 @@ describe('鍵', () => {
     expect(await get(store.owner.call, path)).toBe('200');
     const ended = await store.owner.call('delete', '/v1/business/me/sessions');
     expect(ended.status).toBe(204);
+    // 止められたログインと、使わずに切れたログインを分ける（止められた端末は、保存した台帳を消す）
     expect(await get(store.owner.call, path)).toBe(
+      '401 BUSINESS_SESSION_REVOKED',
+    );
+    expect(await get(store.manager.call, path)).toBe('200');
+    await api.db.member_sessions.updateMany({
+      where: { user_id: store.manager.userId },
+      data: { last_seen_at: new Date(Date.now() - 15 * 86_400_000) },
+    });
+    expect(await get(store.manager.call, path)).toBe(
       '401 BUSINESS_SESSION_EXPIRED',
     );
   });

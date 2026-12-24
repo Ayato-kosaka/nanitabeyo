@@ -48,6 +48,8 @@ export type Login = { userId: string; sessionId: string };
 export type LoginState = SecondFactorState & {
   /** 期限切れ・全端末ログアウト・退職で、このログインはもう使えない */
   isEnded: boolean;
+  /** 本人か管理者が止めた。期限切れと違い、画面は端末に残した台帳まで消す */
+  isRevoked: boolean;
 };
 
 /** 自分の PC・スマホのログインが続く長さ。最後の操作から 14 日、最長 30 日 */
@@ -56,6 +58,7 @@ const LOGIN_MAX = Prisma.sql`interval '30 days'`;
 
 type LoginRow = {
   is_ended: boolean | null;
+  is_revoked: boolean | null;
   second_factor_at: Date | null;
   is_enrolled: boolean;
 };
@@ -64,12 +67,15 @@ const loginColumns = (login: Login) => Prisma.sql`
   (SELECT ms.revoked_at IS NOT NULL OR ms.expires_at <= now()
        OR ms.last_seen_at < now() - ${LOGIN_IDLE} OR ms.user_id <> ${login.userId}::uuid
      FROM business.member_sessions ms WHERE ms.auth_session_id = ${login.sessionId}::uuid) AS is_ended,
+  (SELECT ms.revoked_at IS NOT NULL FROM business.member_sessions ms
+     WHERE ms.auth_session_id = ${login.sessionId}::uuid AND ms.user_id = ${login.userId}::uuid) AS is_revoked,
   (SELECT ms.second_factor_at FROM business.member_sessions ms
      WHERE ms.auth_session_id = ${login.sessionId}::uuid) AS second_factor_at,
   EXISTS (SELECT 1 FROM business.second_factors sf
      WHERE sf.user_id = ${login.userId}::uuid AND sf.verified_at IS NOT NULL) AS is_enrolled`;
 const toLoginState = (row: LoginRow): LoginState => ({
   isEnded: row.is_ended ?? false,
+  isRevoked: row.is_revoked ?? false,
   isEnrolled: row.is_enrolled,
   verifiedAt: row.second_factor_at?.getTime() ?? null,
 });

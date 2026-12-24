@@ -4,6 +4,7 @@ import { registerServiceWorker } from "../../lib/appUpdate";
 import { ApiProvider } from "../../lib/query";
 import { useSession } from "../../lib/session";
 import { isDemoStoreId } from "../../offline/demo/account";
+import { ForgetLostStores } from "../../shell/ForgetLostStores";
 import { SecondFactorGate } from "../../shell/SecondFactorGate";
 
 /** ログインの内側。お試しの店だけは、ログイン無しで開く */
@@ -23,6 +24,7 @@ export default function SessionLayout() {
 		<ApiProvider>
 			<Outlet />
 			<SecondFactorGate />
+			{!isDemo && <ForgetLostStores />}
 		</ApiProvider>
 	);
 }

@@ -20,10 +20,14 @@ export const API_ERROR_STATUS = {
 	// 鍵が無い・切れた・止められた
 	UNAUTHENTICATED: 401,
 	BUSINESS_SESSION_EXPIRED: 401,
+	/** 本人か管理者が止めたログイン。画面は、端末に保存した台帳も消す */
+	BUSINESS_SESSION_REVOKED: 401,
 	DEVICE_REVOKED: 401,
 	STAFF_PIN_REQUIRED: 401,
 	// 誰かは分かったが、してはいけない
 	PERMISSION_DENIED: 403,
+	/** 台帳の埋め込みを許していないサイトの中で開かれた */
+	EMBED_SITE_NOT_ALLOWED: 403,
 	BUSINESS_ANONYMOUS_NOT_ALLOWED: 403,
 	ORGANIZATION_SUSPENDED: 403,
 	/** 自分に無い権限は、人に渡せない */
@@ -49,6 +53,8 @@ export const API_ERROR_STATUS = {
 	TIME_ZONE_NOT_FOUND: 404,
 	// 今の状態では受けられない
 	ALREADY_EXISTS: 409,
+	/** 接続キーは、入れ替え用も含めて 2 つまで */
+	API_KEY_LIMIT: 409,
 	TRY_AGAIN: 409,
 	TIME_OVERLAP: 409,
 	TABLE_OVERLAP: 409,

@@ -140,14 +140,29 @@ export class LedgerDisk {
 	destroy = () => this.database.delete();
 }
 
+const savedNames = async () => (await Dexie.getDatabaseNames()).filter((name) => name.startsWith(PREFIX));
+
+/** 未送信の操作も含めて、この端末の台帳を全部消す。管理者がログインを止めた端末で使う */
+export async function removeAllDisks(): Promise<void> {
+	for (const name of await savedNames()) await Dexie.delete(name);
+}
+
+/** 担当から外れた店の台帳を消す。サーバーはもう受け取らないので、未送信の操作も残さない */
+export async function removeLostDisks(ownerId: string, storeIds: readonly string[]): Promise<void> {
+	const kept = new Set(storeIds.map((storeId) => databaseName(ownerId, storeId)));
+	for (const name of await savedNames()) {
+		if (name.startsWith(databaseName(ownerId, "")) && !kept.has(name)) await Dexie.delete(name);
+	}
+}
+
 /**
  * 今の店・今の人以外の控えを消す。送っていない操作が残っているものだけは消さない
  * （消すと、受けた予約が無かったことになる。その人がその店を開き直したときに送られる）。
  */
 export async function removeOtherDisks(ownerId: string | null, storeId: string | null): Promise<void> {
 	const current = ownerId && storeId ? databaseName(ownerId, storeId) : null;
-	const names = (await Dexie.getDatabaseNames()).filter((name) => name.startsWith(PREFIX) && name !== current);
-	for (const name of names) {
+	for (const name of await savedNames()) {
+		if (name === current) continue;
 		const database = new LedgerDatabase(name);
 		try {
 			const unsent = await database.queue.filter((row) => row.status !== "acked").count();

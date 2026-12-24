@@ -112,6 +112,12 @@ export default function LoginScreen() {
 		</div>
 	);
 
+	const revokedNotice = isMounted && session.status === "signed_out" && session.wasRevoked && (
+		<div role="status">
+			<Notice tone="danger">{t("revoked")}</Notice>
+		</div>
+	);
+
 	if (step === "device") return <DeviceForm onBack={() => goTo("password")} onDone={() => void navigate("/app")} />;
 
 	let body: ReactNode;
@@ -251,6 +257,7 @@ export default function LoginScreen() {
 		<AuthFrame
 			title={isMounted && isSignUp ? t("signUpTitle") : t("signInTitle")}
 			lead={isMounted && isSignUp ? t("signUpLead") : undefined}>
+			{revokedNotice}
 			{body}
 			{env.isDevToolsEnabled && !hasSupabase && <DevTokenForm />}
 			<div className="flex flex-col items-start border-t border-line pt-3">

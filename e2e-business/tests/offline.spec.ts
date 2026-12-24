@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { openGuests } from "../support/guests";
 import { Ledger } from "../support/ledger";
 import { openStore } from "../support/store";
@@ -110,6 +111,32 @@ test.describe("画面のファイルを端末に置いているとき", () => {
 		await ledger.create(GUEST);
 		await context.setOffline(false);
 	});
+});
+
+const savedLedgers = (page: Page) =>
+	page.evaluate(async () =>
+		(await indexedDB.databases()).map(({ name }) => name).filter((name) => name?.startsWith("nb-ledger:")),
+	);
+test("管理者がログインを止めると、端末に保存した台帳を消してログイン画面へ戻る", async ({ page, guard }) => {
+	guard.allow(/401 \(Unauthorized\)/);
+	const store = await openStore(page);
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await expect.poll(() => savedLedgers(page)).toHaveLength(1);
+	store.isRevoked = true;
+	await expect(page.getByText("この端末のログインは停止されました")).toBeVisible({ timeout: 20_000 });
+	await expect.poll(() => savedLedgers(page)).toEqual([]);
+});
+
+test("店の担当から外れると、ログインしたまま、その店の台帳だけが端末から消える", async ({ page, guard }) => {
+	guard.allow(/404 \(Not Found\)/);
+	const store = await openStore(page);
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await expect.poll(() => savedLedgers(page)).toHaveLength(1);
+	store.isLost = true;
+	await expect(page.getByText("ページが見つかりません")).toBeVisible({ timeout: 20_000 });
+	await expect.poll(() => savedLedgers(page)).toEqual([]);
 });
 
 test("通信が切れて画面を使えない間も、入力途中の内容は残り、つながると続きから入力できる", async ({

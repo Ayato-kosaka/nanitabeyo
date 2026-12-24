@@ -1,5 +1,6 @@
 import { permissionFor, type LedgerCommand } from "@shared/domain/ledger/commands";
 import { toServiceTime } from "@shared/domain/serviceDate";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	useCallback,
@@ -31,6 +32,7 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 	const { store, isDemo } = access;
 	const latest = useRef(access);
 	latest.current = access;
+	const queries = useQueryClient();
 	const [ledger, setLedger] = useState<LedgerStore | null>(null);
 
 	useEffect(() => {
@@ -43,6 +45,7 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 			clock: server ? server.nowMs : undefined,
 			actor: () => latest.current.actor,
 			can: (permission) => latest.current.canPress(permission),
+			onRefused: () => void queries.invalidateQueries({ queryKey: ["me"] }),
 		});
 		setLedger(created);
 		if (!isDemo) void removeOtherDisks(ownerId, store.id);
@@ -52,7 +55,7 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 			created.close();
 			setLedger(null);
 		};
-	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo]);
+	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo, queries]);
 
 	const reads = useMemo(() => (isDemo ? demoServer(store.id).reads : httpReads(store.id)), [isDemo, store.id]);
 
