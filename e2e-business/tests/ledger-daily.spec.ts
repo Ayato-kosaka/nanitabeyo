@@ -159,7 +159,7 @@ test("予約一覧は、暗い配色の端末でも白い紙に収まる形で�
 	// 厨房用には、お客様のお名前と電話番号を印刷しない
 	await expect(paper).not.toContainText(/(?<!お子|お客)様/);
 	await expect(paper).not.toContainText("090-");
-	await page.getByRole("button", { name: "ホール用" }).click();
+	await page.getByRole("radio", { name: "ホール用" }).click();
 	await expect(paper).toContainText("予約一覧（ホール用）");
 	await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
 	await page.emulateMedia({ media: "print" });
