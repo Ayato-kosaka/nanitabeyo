@@ -20,5 +20,8 @@
 		"ts-node": "^10.9.2",
 		"typescript": "^5.8.3",
 		"zod": "^3.25.76"
+	},
+	"dependencies": {
+		"libphonenumber-js": "^1.13.19"
 	}
 }

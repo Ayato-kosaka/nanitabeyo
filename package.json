@@ -8,6 +8,8 @@
 		"shared",
 		"e2e-web",
 		"e2e-mobile",
+		"app-business",
+		"e2e-business",
 		"scripts/error-triage"
 	],
 	"scripts": {

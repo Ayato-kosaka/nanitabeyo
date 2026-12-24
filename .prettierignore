@@ -53,3 +53,7 @@ supabase/.env
 # --- UI カタログ（生成物）---
 e2e-web/screenshots/
 e2e-mobile/screenshots/
+
+# --- 第三者の資料（原文のまま置く。整形すると «変更なし» の表示が嘘になる）---
+.claude/skills/*/third-party/
+.react-router/
