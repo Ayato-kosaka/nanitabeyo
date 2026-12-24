@@ -5,6 +5,7 @@ import {
 	useCallback,
 	useContext,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -17,10 +18,12 @@ import { useCommandText } from "./commandText";
 import { demoServer } from "./demo/localTransport";
 import { removeOtherDisks } from "./disk";
 import { httpTransport, mutationsPath } from "./httpTransport";
-import { LedgerStore, type DayView } from "./ledgerStore";
+import { LedgerStore, type DayView, type ReturnedChange, type SeatMove, type UnsentKind } from "./ledgerStore";
+import { httpReads, type LedgerReads } from "./reads";
 import type { SubmitResult, SyncStatus } from "./types";
 
 const Context = createContext<LedgerStore | null>(null);
+const ReadsContext = createContext<LedgerReads | null>(null);
 
 /** 店の枠（/app/:storeId）に 1 つ。店や人が替わると作り直し、前の控えを消す */
 export function LedgerProvider({ ownerId, children }: { ownerId: string; children: ReactNode }) {
@@ -51,8 +54,33 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 		};
 	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo]);
 
-	return ledger ? <Context value={ledger}>{children}</Context> : null;
+	const reads = useMemo(() => (isDemo ? demoServer(store.id).reads : httpReads(store.id)), [isDemo, store.id]);
+
+	return ledger ? (
+		<Context value={ledger}>
+			<ReadsContext value={reads}>{children}</ReadsContext>
+		</Context>
+	) : null;
 }
+
+/** 何十日ぶんの入り・変更の記録・客の名簿。TanStack Query と組で使う */
+export function useLedgerReads(): LedgerReads {
+	const reads = useContext(ReadsContext);
+	if (!reads) throw new Error("useLedgerReads は /app/:storeId の中でだけ使えます");
+	return reads;
+}
+const NOTHING_UNSENT: ReadonlyMap<string, UnsentKind> = new Map();
+/** 切れている間の、まだ送っていない予約。つながっている間はすぐ送れるので、印を付けない */
+export function useUnsent(): ReadonlyMap<string, UnsentKind> {
+	const ledger = useLedger();
+	const unsent = useExternalStore(ledger.unsent);
+	const { connection } = useExternalStore(ledger.status);
+	return connection === "online" ? NOTHING_UNSENT : unsent;
+}
+/** 押した予約のほかに動いた札（8 秒で消える） */
+export const useSeatMoves = (): readonly SeatMove[] => useExternalStore(useLedger().moves);
+/** 切れている間に押した結果が、つながったら変わっていたもの */
+export const useReturnedChanges = (): readonly ReturnedChange[] => useExternalStore(useLedger().returned);
 
 export function useLedger(): LedgerStore {
 	const ledger = useContext(Context);

@@ -2,11 +2,15 @@ import Dexie, { type EntityTable } from "dexie";
 import { dueCommands } from "@shared/domain/ledger/clock";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import type { LedgerActor, LedgerEvent, LedgerState } from "@shared/domain/ledger/types";
-import { toInstant, toServiceTime } from "@shared/domain/serviceDate";
+import { DEMO_STAFF } from "@shared/domain/ledger/demo";
+import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
 import { ApiError } from "../../lib/api";
 import { createExternalStore, useExternalStore } from "../../lib/externalStore";
-import { applyChange, decideOnServer, toFullRows } from "../engine";
+import { calendarDayOf, type CalendarDay } from "@shared/domain/ledger/calendar";
+import { applyChange, borrowReservations, decideOnServer, reservationIdsOf, toFullRows } from "../engine";
+import type { LedgerReads } from "../reads";
 import type { LedgerChange, LedgerTransport, Mutation, MutationOutcome } from "../types";
+import { demoGuest, demoGuests } from "./guests";
 import { DEMO_DAY_END_HOUR, DEMO_START_MINUTE, DEMO_TIME_ZONE, demoLedger, type DemoSize } from "./seed";
 
 /**
@@ -108,15 +112,19 @@ export class DemoServer {
 	): Promise<MutationOutcome> {
 		const known = await this.database.outcomes.get(meta.mutationId);
 		if (known) return known.outcome;
-		const state = await this.day(serviceDate);
 		const batchId = command.type === "batch.undo" ? command.batchId : null;
 		const undone = batchId ? await this.database.outcomes.get(batchId) : null;
+		const history = new Map(undone ? [[undone.mutationId, undone.events]] : []);
+		const others = (await this.database.days.toArray()).map((row) => row.state);
+		const state = borrowReservations(await this.day(serviceDate), reservationIdsOf(command, history), (id) =>
+			others.find((other) => other.reservations[id]),
+		);
 		const { decision, outcome: result } = decideOnServer(state, command, {
 			nowMs: meta.occurredMs,
 			serverNowMs: this.nowMs(),
 			actor: meta.actor,
 			mutationId: meta.mutationId,
-			history: new Map(undone ? [[undone.mutationId, undone.events]] : []),
+			history,
 		});
 		let seq: number | null = null;
 		if (decision.ok) {
@@ -205,6 +213,77 @@ export class DemoServer {
 			return () => this.listeners.delete(listener);
 		},
 	};
+
+	/** 開いていない日の入り。同じ日は何度作っても同じ中身なので、数えた結果だけを覚えておく */
+	private readonly calendarDays = new Map<string, CalendarDay>();
+	readonly reads: LedgerReads = {
+		calendar: async (from, to) => {
+			await this.arrive();
+			const opened = new Map((await this.database.days.toArray()).map((row) => [row.serviceDate, row.state]));
+			const days: CalendarDay[] = [];
+			for (let date = from; date <= to; date = addDays(date, 1)) {
+				const state = opened.get(date);
+				let day = state ? calendarDayOf(state) : this.calendarDays.get(date);
+				if (!day) {
+					day = calendarDayOf(demoLedger(this.size, { serviceDate: date, nowMs: this.nowMs() }));
+					this.calendarDays.set(date, day);
+					// 1 日ずつ作るので、続けて作ると画面が固まる
+					await new Promise((resolve) => setTimeout(resolve));
+				}
+				days.push(day);
+			}
+			return days;
+		},
+		history: async (reservationId) => {
+			await this.arrive();
+			const outcomes = await this.database.outcomes.toArray();
+			const events: LedgerEvent[] = outcomes
+				.sort((a, b) => (b.outcome.seq ?? 0) - (a.outcome.seq ?? 0))
+				.flatMap((row) =>
+					row.events.filter((event) => event.entity === "reservation" && event.entityId === reservationId),
+				);
+			const row = await this.findReservation(reservationId);
+			if (row && !events.some((event) => event.kind === "created")) {
+				events.push({
+					batchId: `${reservationId}-created`,
+					entity: "reservation",
+					entityId: reservationId,
+					kind: "created",
+					changes: {},
+					actor: {
+						kind: row.createdByKind,
+						id: row.createdById,
+						name: DEMO_STAFF.find((staff) => staff.id === row.createdById)?.name ?? null,
+					},
+					occurredMs: row.createdMs,
+				});
+			}
+			return {
+				items: events
+					.sort((a, b) => b.occurredMs - a.occurredMs)
+					.map((event, index) => ({
+						...event,
+						id: `${event.batchId}:${index}`,
+						deviceName: null,
+						recordedMs: event.occurredMs,
+					})),
+				nextCursor: null,
+			};
+		},
+		findGuests: async (query) => {
+			await this.arrive();
+			return demoGuests(await this.openedDays(), query);
+		},
+		guestOf: async (reservationId) => {
+			await this.arrive();
+			const row = await this.findReservation(reservationId);
+			return row ? demoGuest(await this.openedDays(), row) : null;
+		},
+	};
+	private openedDays = async () => (await this.database.days.toArray()).map((row) => row.state);
+	private async findReservation(id: string) {
+		return (await this.openedDays()).find((state) => state.reservations[id])?.reservations[id];
+	}
 
 	private async arrive(): Promise<void> {
 		await this.ready;

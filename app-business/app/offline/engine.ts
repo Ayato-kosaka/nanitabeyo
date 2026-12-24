@@ -40,6 +40,39 @@ const contextOf = (command: LedgerCommand, meta: DecideMeta) => ({
 export const decideCommand = (state: LedgerState, command: LedgerCommand, meta: DecideMeta): Decision =>
 	decide(state, command, contextOf(command, meta));
 
+/**
+ * この日の写しに無い予約の行を、別の日の写しから借りる。日にちを変える操作は «動く先の日» に送るので、
+ * 動く先の写しには、まだその予約が無い。
+ */
+export function borrowReservations(
+	state: LedgerState,
+	ids: readonly string[],
+	find: (id: string) => LedgerState | undefined,
+): LedgerState {
+	let next = state;
+	for (const id of ids) {
+		if (next.reservations[id]) continue;
+		const source = find(id);
+		const row = source?.reservations[id];
+		if (!source || !row) continue;
+		next = {
+			...next,
+			reservations: { ...next.reservations, [id]: row },
+			seats: { ...next.seats, [id]: source.seats[id] ?? [] },
+			courseLines: { ...next.courseLines, [id]: source.courseLines[id] ?? [] },
+		};
+	}
+	return next;
+}
+/** 操作が触る予約。元に戻すときは、戻す操作が触った予約 */
+export function reservationIdsOf(command: LedgerCommand, history: DecideMeta["history"]): string[] {
+	if (command.type === "batch.undo") {
+		const events = history.get(command.batchId) ?? [];
+		return [...new Set(events.filter((event) => event.entity === "reservation").map((event) => event.entityId))];
+	}
+	return command.type === "reservation.update" ? [command.id] : [];
+}
+
 /** この時間より前に押された操作は «後から届いた» とみなす */
 const REPLAY_AFTER_MS = 30_000;
 type ServerDecision = { decision: Decision; outcome: Omit<MutationOutcome, "mutationId" | "seq"> };

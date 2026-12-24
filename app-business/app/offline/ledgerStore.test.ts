@@ -1,5 +1,6 @@
 import Dexie from "dexie";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newReservationCode } from "../features/ledger/newReservation";
@@ -379,5 +380,111 @@ describe("端末に残すもの", () => {
 		expect(await disk.savedDates()).toEqual([]);
 		expect(await disk.readQueue()).toHaveLength(1);
 		disk.close();
+	});
+});
+
+describe("動いた所を見せる", () => {
+	it("別の日へ動かした予約は、送る前から元の日に無く、動く先の日にだけ出る。戻すと帰る", async () => {
+		const store = openStore();
+		const [today, tomorrow] = [server.today(), addDays(server.today(), 1)];
+		await store.load(today);
+		await store.load(tomorrow);
+		const command = create(null);
+		store.submit(command, today);
+		await store.settled();
+
+		setDemoCut(true);
+		const startMs = findRoom(store.read(tomorrow).state!, server.nowMs() + 86_400_000 - 3_600_000).startMs;
+		const moved = store.submit({ type: "reservation.update", id: command.id, changes: { startMs } }, tomorrow);
+		if (!moved.ok) throw new Error(moved.reason.code);
+		const days = () => [today, tomorrow].map((date) => store.read(date).state?.reservations[command.id]?.startMs);
+		expect(days()).toEqual([undefined, startMs]);
+		await online(store);
+		expect(days()).toEqual([undefined, startMs]);
+
+		expect(store.submit({ type: "batch.undo", batchId: moved.mutationId }, today).ok).toBe(true);
+		await store.settled();
+		expect(days()).toEqual([command.startMs, undefined]);
+	});
+
+	it("切れている間だけ、まだ送っていない予約に印が付く。新しく入れた物は «新» のまま", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		setDemoCut(true);
+		const command = create();
+		store.submit(command, server.today());
+		store.submit({ type: "reservation.update", id: command.id, changes: { staffNote: "窓側" } }, server.today());
+		expect(store.unsent.get().get(command.id)).toBe("new");
+		await online(store);
+		expect(store.unsent.get().size).toBe(0);
+	});
+
+	it("ほかの端末が動かした札だけを «動いた» と数え、自分が動かした札は数えない", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		const { row, free } = findMovable(store.read(server.today()).state!, server.nowMs());
+		const from = tablesOf(store.read(server.today()).state, row.id);
+		store.submit(assign(row, free), server.today());
+		await store.settled();
+		expect(store.moves.get()).toEqual([]);
+		const now = store.read(server.today()).state!.reservations[row.id]!;
+		await server.actAsOther(assign(now, from[0]!), server.today());
+		await store.requestSync();
+		// 直前に自分が押した札は «自分が動かした» とみなす。別の札を動かしてから確かめる
+		store.submit(create(null), server.today());
+		await store.settled();
+		await server.actAsOther(assign(store.read(server.today()).state!.reservations[row.id]!, free), server.today());
+		await store.requestSync();
+		await store.settled();
+		expect(store.moves.get()).toMatchObject([{ reservationId: row.id, from, to: [free], because: null }]);
+	});
+
+	it("切れている間に決めた卓が、つながったら埋まっていたら «どこからどこへ» を残す", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		setDemoCut(true);
+		const mine = create();
+		store.submit(mine, server.today());
+		await store.settled();
+		const theirs = { ...create(room.tableIds[0], "先に取った人") };
+		await server.actAsOther(theirs, server.today());
+		vi.setSystemTime(Date.now() + 60_000);
+		await online(store);
+		const [change] = store.returned.get();
+		expect(change).toMatchObject({ reservationId: mine.id, from: [room.tableIds[0]] });
+		expect(change!.to).toEqual(tablesOf(store.read(server.today()).state, mine.id));
+		store.dismissReturned(change!.mutationId);
+		expect(store.returned.get()).toEqual([]);
+	});
+});
+
+describe("写しに入っていない物を読む", () => {
+	it("カレンダーは、開いている日の変更も数え、範囲の日をすべて返す", async () => {
+		const store = openStore();
+		const today = server.today();
+		await store.load(today);
+		const count = async () => (await server.reads.calendar(today, addDays(today, 3))).map((day) => day.groups);
+		const before = await count();
+		expect(before).toHaveLength(4);
+		store.submit(create(), today);
+		await store.settled();
+		expect(await count()).toEqual([before[0]! + 1, ...before.slice(1)]);
+	});
+
+	it("予約の記録に、だれが何を変えたかが新しい順に残り、電話の一部で客が引ける", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		const command = create();
+		store.submit(command, server.today());
+		store.submit({ type: "seating.lock", reservationId: command.id, lock: "none" }, server.today());
+		await store.settled();
+		const { items } = await server.reads.history(command.id, null);
+		expect(items.map((item) => [item.kind, item.actor.name])).toEqual([
+			["unlocked", "ホール"],
+			["created", "ホール"],
+		]);
+		const phone = command.details!.guestPhoneE164!;
+		const found = await server.reads.findGuests(`0${phone.slice(3)}`);
+		expect(found).toMatchObject([{ name: "弓削 沙織", phoneE164: phone, allergies: ["そば"] }]);
 	});
 });

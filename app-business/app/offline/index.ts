@@ -1,5 +1,18 @@
 /** 台帳の読み書き。画面はここだけから import する（Dexie や送信の仕組みを直接触らない） */
-export { LedgerProvider, useLedger, useLedgerDay, useNow, useSubmit, useSyncStatus, useToday } from "./LedgerProvider";
+export {
+	LedgerProvider,
+	useLedger,
+	useLedgerDay,
+	useLedgerReads,
+	useNow,
+	useReturnedChanges,
+	useSeatMoves,
+	useSubmit,
+	useSyncStatus,
+	useToday,
+	useUnsent,
+} from "./LedgerProvider";
 export { useReasonText } from "./reasonText";
-export type { DayView, SyncNotice } from "./ledgerStore";
+export type { DayView, ReturnedChange, SeatMove, SyncNotice, UnsentKind } from "./ledgerStore";
+export { GUEST_LIMIT, type GuestMatch, type LedgerReads } from "./reads";
 export type { ConnectionStatus, MutationOutcome, QueueItem, SubmitResult, SyncStatus } from "./types";

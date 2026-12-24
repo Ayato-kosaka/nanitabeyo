@@ -1,12 +1,13 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import { permissionFor } from "@shared/domain/ledger/commands";
+import { permissionFor, targetReservationId } from "@shared/domain/ledger/commands";
+import { serviceDateOf, tableIdsOf } from "@shared/domain/ledger/select";
 import type { LedgerActor, LedgerEvent, LedgerState } from "@shared/domain/ledger/types";
 import type { BusinessPermission } from "@shared/domain/permissions";
 import { ApiError, isApiError, probe } from "../lib/api";
 import { createExternalStore } from "../lib/externalStore";
 import { log } from "../lib/log";
 import { LedgerDisk, redactState } from "./disk";
-import { applyChange, decideCommand } from "./engine";
+import { applyChange, borrowReservations, decideCommand, reservationIdsOf } from "./engine";
 import type {
 	ConnectionStatus,
 	LedgerTransport,
@@ -41,6 +42,26 @@ const EMPTY_DAY: DayView = { state: null, isLoading: true, error: null, savedMs:
 type DayEntry = { base: LedgerState | null; savedMs: number | null; isLoading: boolean; error: ApiError | null };
 /** 重ね終わった所までの控え。長く切れていて操作が溜まっても、1 回押すたびに全部を重ね直さない */
 type Overlay = { base: LedgerState; ids: string[]; state: LedgerState };
+/** 押した予約ではない札が動いた。どれがどこへ動いたかを、しばらくだけ画面で示す */
+export type SeatMove = {
+	reservationId: string;
+	serviceDate: string;
+	from: readonly string[];
+	to: readonly string[];
+	/** この予約を入れる・動かすために動いた。ほかの端末の変更なら null */
+	because: string | null;
+};
+const MOVES_SHOWN_MS = 8_000;
+/** 切れている間に押した結果が、つながったら変わっていたもの。人が見て «わかりました» を押すまで残す */
+export type ReturnedChange = {
+	mutationId: string;
+	reservationId: string;
+	serviceDate: string;
+	from: readonly string[];
+	to: readonly string[];
+	kind: "moved" | "unassigned";
+};
+export type UnsentKind = "new" | "changed";
 export type SyncNotice =
 	| { kind: "sent"; count: number }
 	| { kind: "conflict"; outcomes: readonly MutationOutcome[] }
@@ -74,6 +95,10 @@ export class LedgerStore {
 		isDiskFailing: false,
 	});
 	readonly rejected = createExternalStore<readonly QueueItem[]>([]);
+	/** まだ送っていない操作がある予約 */
+	readonly unsent = createExternalStore<ReadonlyMap<string, UnsentKind>>(new Map());
+	readonly moves = createExternalStore<readonly SeatMove[]>([]);
+	readonly returned = createExternalStore<readonly ReturnedChange[]>([]);
 
 	private readonly disk: LedgerDisk;
 	private readonly entries = new Map<string, DayEntry>();
@@ -92,6 +117,9 @@ export class LedgerStore {
 	private clockOffsetMs = 0;
 	private failures = 0;
 	private timer: ReturnType<typeof setTimeout> | undefined;
+	private movesTimer: ReturnType<typeof setTimeout> | undefined;
+	/** いま重ね直しているのが、どの予約を押したためか */
+	private pressing: string | null = null;
 	private running: Promise<void> | null = null;
 	private isRunAgainRequested = false;
 	private isClosed = false;
@@ -198,7 +226,8 @@ export class LedgerStore {
 		if (!this.options.can(permissionFor(command))) {
 			return { ok: false, reason: { code: "permission_denied", details: {}, canOverride: false } } as const;
 		}
-		const state = this.read(serviceDate).state;
+		const day = this.read(serviceDate).state;
+		const state = day && this.withBorrowed(day, command);
 		if (!state) return { ok: false, reason: { code: "not_loaded", details: {}, canOverride: false } } as const;
 		return decideCommand(state, command, {
 			nowMs,
@@ -253,9 +282,21 @@ export class LedgerStore {
 		const decided = this.decide(item.command, item.serviceDate, item.mutationId, item.occurredMs);
 		if (!decided.ok) return { ok: false, reason: decided.reason };
 		this.history.set(item.mutationId, decided.events);
+		this.pressing = targetOf(item.command) ?? "";
 		this.setQueue([...this.queue, item]);
+		this.pressing = null;
 		this.track(this.persistNew(item));
 		return { ok: true, mutationId: item.mutationId, warnings: decided.warnings };
+	}
+
+	/** 押した操作で何が起きたか（席を譲って動いた予約を言うのに使う） */
+	eventsOf = (mutationId: string): readonly LedgerEvent[] => this.history.get(mutationId) ?? [];
+	/** ほかの人がした操作も、記録を読んだあとなら元に戻せる */
+	rememberBatch(batchId: string, events: readonly LedgerEvent[]): void {
+		if (!this.history.has(batchId)) this.history.set(batchId, events);
+	}
+	dismissReturned(mutationId: string): void {
+		this.returned.set((items) => items.filter((item) => item.mutationId !== mutationId));
 	}
 
 	private lastDeviceSeq = () =>
@@ -321,6 +362,13 @@ export class LedgerStore {
 		while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
 		if (this.isClosed) return;
 		this.patchStatus({ isSending: this.pending().length > 0 });
+		const wasCut = this.status.get().connection !== "online";
+		const expected = this.pending().flatMap((item) => {
+			const id = targetOf(item.command);
+			const state = this.read(item.serviceDate).state;
+			return id && state?.reservations[id] ? [{ item, id, tableIds: tableIdsOf(state, id) }] : [];
+		});
+		const conflicted = new Set<string>();
 		let sent = 0;
 		const conflicts: MutationOutcome[] = [];
 		let rejected = 0;
@@ -336,7 +384,10 @@ export class LedgerStore {
 					if (!outcome) continue;
 					if (outcome.outcome === "rejected") rejected++;
 					else sent++;
-					if (outcome.outcome === "conflict") conflicts.push(outcome);
+					if (outcome.outcome === "conflict") {
+						conflicts.push(outcome);
+						conflicted.add(item.mutationId);
+					}
 					next.push({ ...item, status: outcome.outcome === "rejected" ? "rejected" : "acked", outcome });
 				}
 				// 1 件も答えが無いのに続けると、同じ束を送り続ける
@@ -355,6 +406,7 @@ export class LedgerStore {
 			this.setQueue(this.queue.filter((item) => item.status !== "acked"));
 			await this.disk.deleteQueueItems(done).catch(() => {});
 		}
+		this.noteReturned(expected, conflicted, wasCut);
 		const wasDown = this.status.get().connection !== "online";
 		this.failures = 0;
 		this.setConnection("online");
@@ -363,6 +415,34 @@ export class LedgerStore {
 		if (wasDown && sent > 0) this.notify({ kind: "sent", count: sent });
 		if (conflicts.length > 0) this.notify({ kind: "conflict", outcomes: conflicts });
 		if (rejected > 0) this.notify({ kind: "rejected", count: rejected });
+	}
+
+	/** 切れている間に決めた席が、つながったら違っていた予約を控える。同じ予約は最後の 1 件だけ */
+	private noteReturned(
+		expected: readonly { item: QueueItem; id: string; tableIds: readonly string[] }[],
+		conflicted: ReadonlySet<string>,
+		wasCut: boolean,
+	): void {
+		const changes = new Map<string, ReturnedChange>();
+		for (const { item, id, tableIds } of expected) {
+			if (!wasCut && !conflicted.has(item.mutationId)) continue;
+			const state = this.entries.get(item.serviceDate)?.base;
+			const row = state?.reservations[id];
+			if (!state || !row) continue;
+			const to = tableIdsOf(state, id);
+			if (sameTables(tableIds, to)) continue;
+			changes.set(id, {
+				mutationId: item.mutationId,
+				reservationId: id,
+				serviceDate: item.serviceDate,
+				from: tableIds,
+				to,
+				kind: row.isUnassigned ? "unassigned" : "moved",
+			});
+		}
+		if (changes.size > 0) {
+			this.returned.set((items) => [...items.filter((item) => !changes.has(item.reservationId)), ...changes.values()]);
+		}
 	}
 
 	private markSynced(): void {
@@ -471,12 +551,24 @@ export class LedgerStore {
 		this.rebuildView(date);
 		this.emit();
 	}
+	/** 動く先の日の写しに無い予約を、いま載っている日の写しから借りる */
+	private withBorrowed(state: LedgerState, command: LedgerCommand): LedgerState {
+		return borrowReservations(
+			state,
+			reservationIdsOf(command, this.history),
+			(id) => [...this.entries.values()].map((entry) => entry.base).find((base) => base?.reservations[id]) ?? undefined,
+		);
+	}
 	private setQueue(queue: readonly QueueItem[]): void {
 		this.queue = [...queue].sort((a, b) => a.deviceSeq - b.deviceSeq || a.enqueuedMs - b.enqueuedMs);
 		const rejected = this.queue.filter((item) => item.status === "rejected");
 		if (rejected.length !== this.rejected.get().length || rejected.some((item, i) => item !== this.rejected.get()[i])) {
 			this.rejected.set(rejected);
 		}
+		this.unsent.set((current) => {
+			const next = unsentOf(this.queue);
+			return current.size === next.size && [...next].every(([id, kind]) => current.get(id) === kind) ? current : next;
+		});
 		this.patchStatus({
 			pendingCount: this.queue.filter((item) => item.status === "queued").length,
 			rejectedCount: rejected.length,
@@ -491,8 +583,36 @@ export class LedgerStore {
 		const entry = this.entries.get(date);
 		if (!entry) return;
 		const state = entry.base ? this.overlay(date, entry.base) : null;
+		this.noteMoves(this.views.get(date)?.state ?? null, state);
 		this.views.set(date, { state, isLoading: entry.isLoading, error: entry.error, savedMs: entry.savedMs });
 	}
+	/** 押した人が思っていない札が動いたら、どこからどこへかを少しの間だけ示す */
+	private noteMoves(before: LedgerState | null, after: LedgerState | null): void {
+		if (!before || !after || before.seats === after.seats) return;
+		const own = this.pressing ?? this.lastPressed;
+		const found: SeatMove[] = [];
+		for (const [id, seats] of Object.entries(after.seats)) {
+			if (before.seats[id] === seats || id === own || !before.reservations[id]) continue;
+			const [from, to] = [tableIdsOf(before, id), tableIdsOf(after, id)];
+			if (sameTables(from, to)) continue;
+			found.push({
+				reservationId: id,
+				serviceDate: after.serviceDate,
+				from,
+				to,
+				because: this.pressing || null,
+			});
+		}
+		if (this.pressing !== null) this.lastPressed = this.pressing;
+		if (found.length === 0) return;
+		const ids = new Set(found.map((move) => move.reservationId));
+		this.moves.set((moves) => [...moves.filter((move) => !ids.has(move.reservationId)), ...found]);
+		clearTimeout(this.movesTimer);
+		this.movesTimer = setTimeout(() => this.moves.set([]), MOVES_SHOWN_MS);
+	}
+	/** 最後に押した予約。送り終えて重ね直したときに «ほかの人が動かした» と見せない */
+	private lastPressed: string | null = null;
+
 	private overlay(date: string, base: LedgerState): LedgerState {
 		const items = this.queue.filter((item) => item.serviceDate === date && item.status !== "rejected");
 		const cached = this.overlays.get(date);
@@ -502,7 +622,7 @@ export class LedgerStore {
 			cached.ids.every((id, i) => items[i]?.mutationId === id);
 		let state = isPrefix ? cached.state : base;
 		for (const item of items.slice(isPrefix ? cached.ids.length : 0)) {
-			const decided = decideCommand(state, item.command, {
+			const decided = decideCommand(this.withBorrowed(state, item.command), item.command, {
 				nowMs: item.occurredMs,
 				actor: item.actor,
 				mutationId: item.mutationId,
@@ -512,7 +632,24 @@ export class LedgerStore {
 			if (decided.ok) state = decided.state;
 		}
 		this.overlays.set(date, { base, ids: items.map((item) => item.mutationId), state });
-		return state;
+		return this.withoutMovedAway(date, state);
+	}
+	/** ほかの日へ動かしたが、まだ送れていない予約。元の日に残すと、同じ予約が 2 日に見える */
+	private withoutMovedAway(date: string, state: LedgerState): LedgerState {
+		const ids = this.queue.flatMap(({ command, status, serviceDate }) =>
+			serviceDate !== date &&
+			status !== "rejected" &&
+			command.type === "reservation.update" &&
+			command.changes.startMs !== undefined &&
+			state.reservations[command.id] &&
+			serviceDateOf(state, command.changes.startMs) !== date
+				? [command.id]
+				: [],
+		);
+		if (ids.length === 0) return state;
+		const omit = <T>(rows: Readonly<Record<string, T>>) =>
+			Object.fromEntries(Object.entries(rows).filter(([id]) => !ids.includes(id)));
+		return { ...state, reservations: omit(state.reservations), seats: omit(state.seats) };
 	}
 	private emit(): void {
 		for (const listener of [...this.listeners]) listener();
@@ -570,6 +707,7 @@ export class LedgerStore {
 	close(): void {
 		this.isClosed = true;
 		clearTimeout(this.timer);
+		clearTimeout(this.movesTimer);
 		this.channel?.close();
 		for (const dispose of this.disposers) dispose();
 		void Promise.allSettled([...this.writes]).then(() => this.disk.close());
@@ -587,6 +725,22 @@ function nextBatch(pending: readonly QueueItem[]): readonly QueueItem[] {
 	if (pending[0]?.approval) return pending.slice(0, 1);
 	const approvedAt = pending.findIndex((item) => item.approval);
 	return pending.slice(0, Math.min(BATCH_SIZE, approvedAt === -1 ? BATCH_SIZE : approvedAt));
+}
+
+/** 操作の相手の予約。新しく入れた予約も含む */
+const targetOf = (command: LedgerCommand): string | null =>
+	command.type === "reservation.create" || command.type === "walk_in.seat" ? command.id : targetReservationId(command);
+
+const sameTables = (a: readonly string[], b: readonly string[]) =>
+	a.length === b.length && a.every((id) => b.includes(id));
+
+function unsentOf(queue: readonly QueueItem[]): Map<string, UnsentKind> {
+	const unsent = new Map<string, UnsentKind>();
+	for (const { command, status } of queue) {
+		const id = status === "queued" ? targetOf(command) : null;
+		if (id) unsent.set(id, command.type === "reservation.create" || unsent.get(id) === "new" ? "new" : "changed");
+	}
+	return unsent;
 }
 
 function toMutation({
