@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { guestReasonOf } from '@shared/contracts/errors';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import { reconcileAll } from '@shared/domain/ledger/merge';
 import type { LedgerReasonCode } from '@shared/domain/ledger/reasons';
 import { type Tx, conflict } from '../../core/business';
 import { BusinessException } from '../../core/business/business-error';
@@ -44,6 +45,8 @@ export class GuestLedger {
     store: Pick<GuestStore, 'storeId'>;
     serviceDate: string;
     command: LedgerCommand;
+    /** `command` の前に当てる操作。1 回の書き込みで両方を当て、片方だけが残ることは無い */
+    first?: LedgerCommand;
     caller: Pick<GuestCaller, 'channel' | 'actor'>;
     /** 作るときだけ渡す。省くと毎回新しい操作になる（台帳の側が «もう済んでいる» を見分ける） */
     mutationId?: string;
@@ -55,11 +58,22 @@ export class GuestLedger {
     if (input.takesSeat) {
       await this.clock.releaseHolds(storeId, input.serviceDate);
     }
+    const { command, first } = input;
     const result = await this.writer.write({
       storeId,
       mutationId: input.mutationId ?? randomUUID(),
       serviceDate: input.serviceDate,
-      command: input.command,
+      command,
+      judge:
+        first &&
+        (async (_tx, state, ctx) => {
+          const result = reconcileAll(state, [first, command], ctx);
+          // 押さえが切れた直後。連絡先もクーポンも書かずに、選び直してもらう
+          if (NOT_APPLIED.has(result.code)) {
+            throw new GuestRefusal('invalid_transition');
+          }
+          return result;
+        }),
       channel: input.caller.channel,
       actor: input.caller.actor,
       alongside: input.alongside,

@@ -44,7 +44,7 @@ export function Breakdown({
 						<th scope="col" className="py-1.5 text-left font-semibold">
 							{t("item")}
 						</th>
-						<th scope="col" className="py-1.5 text-right font-semibold">
+						<th scope="col" className="py-1.5 text-right font-semibold whitespace-nowrap">
 							{t("amount")}
 						</th>
 					</tr>

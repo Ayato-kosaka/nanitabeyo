@@ -10,6 +10,7 @@ import {
   type guestHoldInput,
   type GuestTerms,
 } from '@shared/contracts/guestBooking';
+import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import type { ReservationSource } from '@shared/domain/ledger/types';
 import { toServiceTime } from '@shared/domain/serviceDate';
 import type { z } from 'zod';
@@ -263,51 +264,63 @@ export class GuestBookingService {
     if (terms && needsAgreement(terms, input.agreedPolicyId)) {
       throw conflict('TERMS_CHANGED', undefined, { terms });
     }
-    await this.ledger.write({
-      ...target,
-      command: {
-        type: 'reservation.update',
-        id: row.id,
-        changes: {
-          guestName: input.name,
-          guestPhoneE164: input.phoneE164 ?? null,
-          guestEmail: input.email ?? null,
-          guestLanguage: input.language,
-          guestRequest: input.request ?? null,
-          allergies: input.allergies,
-          occasion: input.occasion ?? null,
-          answers: input.answers,
+    const contact: LedgerCommand = {
+      type: 'reservation.update',
+      id: row.id,
+      changes: {
+        guestName: input.name,
+        guestPhoneE164: input.phoneE164 ?? null,
+        guestEmail: input.email ?? null,
+        guestLanguage: input.language,
+        guestRequest: input.request ?? null,
+        allergies: input.allergies,
+        occasion: input.occasion ?? null,
+        answers: input.answers,
+      },
+    };
+    const claim = async (tx: Tx) => {
+      // 同じ人が何件も同時に送った分も数える
+      await this.checkUpcoming(tx, store, input, row.id);
+      await this.coupons.claim(tx, {
+        store,
+        reservationId: row.id,
+        serviceDate: target.serviceDate,
+        couponId: input.couponId ?? null,
+        userId: 'userId' in caller.actor ? caller.actor.userId : null,
+        phoneE164: input.phoneE164 ?? null,
+        email: input.email ?? null,
+      });
+    };
+    const settings = await this.availability.settingsOf(store);
+    const settle: LedgerCommand = {
+      type: 'reservation.action',
+      id: row.id,
+      action: settings.webConfirmMode === 'request' ? 'submit' : 'confirm',
+    };
+    // カードを預からないと客に見せてあるときは、連絡先と確定を 1 回で書く（店の行を押さえる回数を減らす）
+    if (!terms || terms.kind === 'none') {
+      await this.ledger.write({
+        ...target,
+        first: contact,
+        command: settle,
+        alongside: async (tx) => {
+          await claim(tx);
+          await this.noteConsents(tx, store, row.id, input, caller);
         },
-      },
-      // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
-      alongside: async (tx) => {
-        // 同じ人が何件も同時に送った分も数える
-        await this.checkUpcoming(tx, store, input, row.id);
-        await this.coupons.claim(tx, {
-          store,
-          reservationId: row.id,
-          serviceDate: target.serviceDate,
-          couponId: input.couponId ?? null,
-          userId: 'userId' in caller.actor ? caller.actor.userId : null,
-          phoneE164: input.phoneE164 ?? null,
-          email: input.email ?? null,
-        });
-      },
-    });
+      });
+      return this.resultOf(await openById(this.transaction.db, row.id), null);
+    }
+    // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
+    await this.ledger.write({ ...target, command: contact, alongside: claim });
     const payment = await this.payments.begin({
       storeId: store.storeId,
       reservationId: row.id,
       agreedPolicyId: input.agreedPolicyId ?? null,
     });
     if (!payment) {
-      const settings = await this.availability.settingsOf(store);
       await this.ledger.write({
         ...target,
-        command: {
-          type: 'reservation.action',
-          id: row.id,
-          action: settings.webConfirmMode === 'request' ? 'submit' : 'confirm',
-        },
+        command: settle,
         alongside: (tx) => this.noteConsents(tx, store, row.id, input, caller),
       });
     }

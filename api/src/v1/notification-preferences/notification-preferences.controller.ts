@@ -73,7 +73,8 @@ export class NotificationPreferencesController {
   })
   @ApiParam({
     name: 'category',
-    description: '通知カテゴリ key（likes / saves / group_votes）',
+    description:
+      '通知カテゴリ key（likes / saves / group_votes / bookings / visit_followups）',
   })
   @ApiResponse({ status: 200, description: '更新成功' })
   @ApiResponse({ status: 400, description: '未知のカテゴリ / 不正なボディ' })

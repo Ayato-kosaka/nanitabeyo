@@ -214,9 +214,63 @@ export class SeatingPlan {
 					return { ok: true, tableIds, moves };
 				}
 				if (budget.steps <= 0) return { ok: false, reason: "search_limit" };
+				if (allowed === 0 && !movesReluctant && this.isPackedFor(request)) return { ok: false, reason: "full" };
 			}
 		}
 		return { ok: false, reason: "full" };
+	}
+
+	/**
+	 * 誰をどう動かしても入らないと、数えるだけで言い切れるか。
+	 *
+	 * 満席の時刻は、動かし方を全部試すと 1 つ 5ms かかり、混む日の空きの一覧だけで 0.1 秒を超える。
+	 * ある瞬間に «s 名以上の組» を座らせられる席の数と、いま座っている s 名以上の組の数を比べる。
+	 * 言い切れないときは false（ふつうに探す）。店の人が重ねて入れた組は、別の席が要るとは限らないので数えない。
+	 */
+	isPackedFor(request: Pick<SeatingRequest, "partySize" | "startMs" | "endMs">): boolean {
+		const { partySize, startMs, endMs } = request;
+		const tables = [...this.tables.values()];
+		const near = [...this.placed.values()].filter(({ item }) => overlaps(item, request));
+		const moments = new Set([
+			startMs,
+			...near.map(({ item }) => item.startMs).filter((ms) => ms > startMs && ms < endMs),
+		]);
+		const sizes = new Set([1, partySize, ...tables.map((t) => t.maxParty + 1).filter((size) => size <= partySize)]);
+		for (const size of sizes) {
+			// 小さい卓だけをつないで作る席。同時に全部は使えないこともあるが、多めに数えておく
+			const joined = this.options.filter(
+				(option) =>
+					option.tableIds.length > 1 &&
+					option.maxParty >= size &&
+					option.tableIds.every((id) => this.tables.get(id)!.maxParty < size),
+			).length;
+			const rooms = new Map(
+				tables.flatMap(({ id, maxParty, isShared }) =>
+					maxParty < size ? [] : [[id, isShared ? Math.floor(maxParty / size) : 1] as const],
+				),
+			);
+			const parties = near.flatMap(({ item, tableIds }) => {
+				const seats = tableIds.filter((id) => rooms.has(id));
+				return item.partySize < size || seats.length === 0 ? [] : [{ item, seats }];
+			});
+			for (const at of moments) {
+				const left = new Map(rooms);
+				for (const block of this.blocks) {
+					if (at < block.startMs || block.endMs <= at) continue;
+					if (block.tableId === null) return true;
+					left.delete(block.tableId);
+				}
+				let room = joined;
+				for (const count of left.values()) room += count;
+				for (const { item, seats } of parties) {
+					if (at < item.startMs || item.endMs <= at || !seats.every((id) => left.get(id))) continue;
+					for (const id of seats) left.set(id, left.get(id)! - 1);
+					room -= 1;
+				}
+				if (room < 1) return true;
+			}
+		}
+		return false;
 	}
 
 	/** tryPlace の結果を反映する */

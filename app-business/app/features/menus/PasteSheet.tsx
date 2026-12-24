@@ -76,8 +76,7 @@ export function PasteSheet({
 			<FormStack>
 				<Field label={t("pasteLabel")} hint={t("pasteHint")}>
 					<Textarea
-						rows={8}
-						className="max-h-[40dvh] overflow-y-auto"
+						className="max-h-[40dvh] min-h-40 overflow-y-auto"
 						placeholder={t("pastePlaceholder")}
 						value={text}
 						onChange={(event) => setText(event.target.value)}

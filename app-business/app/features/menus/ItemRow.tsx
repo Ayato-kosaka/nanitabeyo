@@ -76,11 +76,11 @@ export const ItemRow = memo(function ItemRow({
 						type="button"
 						aria-label={t("openItem", { name: item.name })}
 						onClick={() => onOpen(item.id)}
-						className="line-clamp-2 text-left text-body font-semibold after:absolute after:inset-0 after:content-['']">
+						className="line-clamp-2 text-left text-body font-semibold text-balance after:absolute after:inset-0 after:content-['']">
 						{item.name}
 					</button>
 				) : (
-					<span className="line-clamp-2 text-body font-semibold">{item.name}</span>
+					<span className="line-clamp-2 text-body font-semibold text-balance">{item.name}</span>
 				)}
 				{/* スマホは値段を名前の下へ。横に並べると、名前が 5 文字ごとに折れる */}
 				<span className="truncate text-note text-ink-3">
@@ -108,7 +108,7 @@ export const ItemRow = memo(function ItemRow({
 					onClick={() => onStock(item)}
 					// 行全体が編集のリンクなので、その上に重ねる
 					className={cx(
-						"relative z-1 min-w-[132px] shrink-0 !px-2",
+						"relative z-1 min-w-[112px] shrink-0 !px-1.5 !text-note sm:min-w-[136px] sm:!text-body",
 						!isSoldOut && "border-line font-normal text-ink-2",
 					)}>
 					{t(isSoldOut ? "putBack" : "markSoldOut")}

@@ -31,7 +31,7 @@ export const seatingMessages = defineMessages(
 		shortStay: "{n}分までなら入ります",
 		choose: "卓を選ぶ",
 		applyAll: "この案で {n}件の卓を確定する",
-		applyDone: "{n}件の卓を決めました",
+		applyDone: "{n}件の卓を確定しました",
 		makeRoom: "席を確保するために移動する予約",
 		// 変わった所
 		changes: "変更点",

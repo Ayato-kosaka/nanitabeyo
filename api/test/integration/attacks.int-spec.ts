@@ -4,6 +4,7 @@ import type {
   InvitationSent,
   InvitationSummary,
   Me,
+  MemberSummary,
 } from '@shared/contracts/identity';
 import { RouteAccessCheck } from '../../src/core/business/route-access.check';
 import {
@@ -299,6 +300,38 @@ describe('6・7: 外れた人の、古い権限が残っていないか', () => 
     await expect(store.device.signIn(store.device.staff)).rejects.toThrow();
   });
 
+  it('削除する前に、その人が作成した有効な接続キーの数が分かる', async () => {
+    const store = await ready();
+    const key = (name: string, createdBy: string, ended: object = {}) => ({
+      store_id: store.storeId,
+      name,
+      key_prefix: 'nb_test_',
+      key_hash: hashSecret(randomUUID()),
+      created_by: createdBy,
+      ...ended,
+    });
+    const past = new Date(Date.now() - 60_000);
+    const { userId } = store.manager;
+    const rival = await ready();
+    await api.db.api_keys.createMany({
+      data: [
+        key('有効', userId),
+        key('失効済み', userId, { revoked_at: past }),
+        key('期限切れ', userId, { expires_at: past }),
+        key('別の人', store.owner.userId),
+        { ...key('別の会社', userId), store_id: rival.storeId },
+      ],
+    });
+    const list = await store.owner.call<MemberSummary[]>(
+      'get',
+      org(store, '/members'),
+    );
+    const countOf = (id: string) =>
+      list.data.find((member) => member.id === id)?.connectionKeyCount;
+    expect(countOf(store.manager.memberId)).toBe(1);
+    expect(countOf(store.staff.memberId)).toBe(0);
+  });
+
   it('外した人が作った招待は、受ける前なら使えなくなる', async () => {
     const store = await ready();
     const admin = await addTestMember(api, store.organizationId, 'admin');
@@ -310,9 +343,7 @@ describe('6・7: 外れた人の、古い権限が残っていないか', () => 
     );
     expect(sent.status).toBe(201);
     await removeMember(store, admin.memberId);
-    const friend = createTestUser({
-      claims: { email: sent.data.email },
-    });
+    const friend = createTestUser();
     const accepted = await bearer(friend)(
       'post',
       `/v1/business/invitations/${sent.data.token}/accept`,

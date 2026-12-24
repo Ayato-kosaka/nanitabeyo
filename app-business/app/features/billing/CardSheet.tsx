@@ -71,8 +71,9 @@ export function CardSheet({ organizationId, onClose }: { organizationId: string;
 		accountId: null,
 	};
 	return (
-		<Sheet isOpen onClose={onClose} title={t("cardTitle")} description={t("cardBody")}>
+		<Sheet isOpen onClose={onClose} title={t("cardTitle")}>
 			<div className="flex flex-col gap-4">
+				<p className="text-body text-ink-2">{t("cardBody")}</p>
 				{problem && (
 					<div role="alert">
 						<Notice tone="danger">
@@ -88,7 +89,9 @@ export function CardSheet({ organizationId, onClose }: { organizationId: string;
 				{error === null && !session && <Skeleton className="h-52" />}
 				{session?.isMock && (
 					<>
-						<DemoBadge />
+						<div>
+							<DemoBadge />
+						</div>
 						<TestCardForm pay={entry} submitText={t("cardSubmit")} onProblem={setProblem} />
 					</>
 				)}

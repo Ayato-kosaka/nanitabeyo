@@ -376,3 +376,25 @@ describe('会社とログインの通知', () => {
     expect(await count()).toBe(1);
   });
 });
+
+it('180 日を過ぎた通知の記録だけを削除する', async () => {
+  const store = await createTestStore(api);
+  const row = (key: string, days: number) => ({
+    organization_id: store.organizationId,
+    event: 'member.changed',
+    channel: 'screen',
+    member_id: store.owner.memberId,
+    dedupe_key: `${store.storeId}:${key}`,
+    status: 'sent',
+    created_at: later(-days * 24 * 60),
+  });
+  await api.db.alert_deliveries.createMany({
+    data: [row('old', 181), row('new', 179)],
+  });
+  await api.get(AlertDeliveryService).purge();
+  const left = await api.db.alert_deliveries.findMany({
+    where: { organization_id: store.organizationId },
+    select: { dedupe_key: true },
+  });
+  expect(left).toEqual([{ dedupe_key: `${store.storeId}:new` }]);
+});

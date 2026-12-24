@@ -31,6 +31,8 @@ export function AddPostSheet({
 	const [category, setCategory] = useState<DishCategoryChoice | null>(null);
 	const [isCategoryMissing, setIsCategoryMissing] = useState(false);
 	const { send, isBusy } = videos;
+	// 投稿は料理の種類ごとに保存する。選択した品目に種類が設定されていれば、それを使う
+	const isCategoryKnown = items.some((item) => itemIds.includes(item.id) && item.dishCategoryId !== null);
 	const refusal = (cause: unknown) => {
 		const code = isApiError(cause) ? cause.code : null;
 		const reason = isApiError(cause) ? (cause.details as { reason?: string } | null)?.reason : null;
@@ -55,7 +57,7 @@ export function AddPostSheet({
 		setCategory(result.data.dishCategory);
 	};
 	const publish = async () => {
-		if (itemIds.length === 0 && !category) return setIsCategoryMissing(true);
+		if (!isCategoryKnown && !category) return setIsCategoryMissing(true);
 		const result = await send<StoreVideo>("POST", "/videos", {
 			url: url.trim(),
 			menuItemIds: itemIds,
@@ -145,7 +147,7 @@ export function AddPostSheet({
 								setIsCategoryMissing(false);
 							}}
 						/>
-						{itemIds.length === 0 && (
+						{!isCategoryKnown && (
 							<div>
 								<CategoryField
 									value={category}

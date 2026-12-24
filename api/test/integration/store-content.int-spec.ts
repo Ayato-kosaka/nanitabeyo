@@ -557,6 +557,10 @@ describe('口コミ・投稿への返信', () => {
     await createReview(restaurantId, user, 2, media);
     const post = await createPost(restaurantId, user);
     await createReview(restaurantId, null, 5);
+    // 店舗が掲載した SNS の投稿は、お客様の投稿ではない
+    expect(
+      (await addVideo(store, { url: newUrl(), dishCategoryId: 'Q1' })).status,
+    ).toBe(201);
     const list = async (query = '') =>
       (
         await store.manager.call<VoicePage>(

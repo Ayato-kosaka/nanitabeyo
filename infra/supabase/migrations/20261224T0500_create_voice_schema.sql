@@ -162,7 +162,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA voice TO app_api_rw
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA voice TO app_api_rw;
 
 -- ==============================================================================
--- 台帳の合図（Realtime）。店の画面に «台帳が変わった» とだけ知らせ、画面は GET /changes を呼ぶ
+-- 台帳の更新の通知（Realtime）。店の画面に «台帳が変わった» とだけ通知し、画面は GET /changes を呼ぶ
 -- ==============================================================================
 -- 【設計】
 -- - 流すのは番号だけ。予約の中身を載せると、API の権限の判定・伏せ字と別に、もう 1 つ同じ判定が要る。

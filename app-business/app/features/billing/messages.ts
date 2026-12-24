@@ -10,7 +10,7 @@ export const billingMessages = defineMessages(
 
 		dueTitle: "お支払いが完了していません",
 		dueBody: "{month}の利用料 {amount} を、{date}までにお支払いください。",
-		overdueBody: "{month}の利用料 {amount} のお支払い期限（{date}）を過ぎています。",
+		overdueBody: "{month}の利用料 {amount} は、お支払い期限の{date}を過ぎています。",
 		dueSafe: "予約台帳の閲覧と受付済みの予約には影響しません。",
 		problem_declined: "登録されたカードは、カード会社に承認されませんでした。別のカードを登録してください。",
 		problem_insufficient_funds:
@@ -28,7 +28,8 @@ export const billingMessages = defineMessages(
 
 		nextTitle: "次回の請求（見込み）",
 		nextBody: "{month}分の請求です。{date}に確定し、登録されたカードから引き落とします。",
-		nextFree: "現時点の見込みは 0 円です。0 円の月は請求しません。",
+		nextNoCard: "{month}分の請求です。{date}に確定します。お支払いにはカードの登録が必要です。",
+		nextFree: "現時点の見込みは 0円です。0円の月は請求しません。",
 		nextPending: "確定前の来店による還元を含む見込みです。来店の取り消しなどで変わる場合があります。",
 		onHold: "請求の内容を運営で確認しています。確認が終わるまで、請求は確定しません。",
 		breakdown: "内訳",
@@ -175,6 +176,7 @@ export const billingMessages = defineMessages(
 
 		nextTitle: "Next bill (estimate)",
 		nextBody: "This is the bill for {month}. It's finalized on {date} and charged to your saved card.",
+		nextNoCard: "This is the bill for {month}. It's finalized on {date}. Add a card to pay it.",
 		nextFree: "The estimate is currently zero. Months with a zero total aren't billed.",
 		nextPending: "Includes visit credits that aren't final yet. They may change if a visit is cancelled.",
 		onHold: "Our team is checking this bill. It won't be finalized until that's done.",
