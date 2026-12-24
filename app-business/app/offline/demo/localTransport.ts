@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from "dexie";
 import { dueCommands } from "@shared/domain/ledger/clock";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import type { HandoverNote } from "@shared/contracts/booking";
 import type { LedgerActor, LedgerEvent, LedgerState } from "@shared/domain/ledger/types";
 import { DEMO_STAFF } from "@shared/domain/ledger/demo";
 import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
@@ -8,7 +9,9 @@ import { ApiError } from "../../lib/api";
 import { createExternalStore, useExternalStore } from "../../lib/externalStore";
 import { calendarDayOf, type CalendarDay } from "@shared/domain/ledger/calendar";
 import { applyChange, borrowReservations, decideOnServer, reservationIdsOf, toFullRows } from "../engine";
+import { isShownOn, sortNotes, type NotesPort } from "../notes";
 import type { LedgerReads } from "../reads";
+import type { WebStopsPort } from "../webStops";
 import type { LedgerChange, LedgerTransport, Mutation, MutationOutcome } from "../types";
 import { demoGuest, demoGuests } from "./guests";
 import { DEMO_DAY_END_HOUR, DEMO_START_MINUTE, DEMO_TIME_ZONE, demoLedger, type DemoSize } from "./seed";
@@ -196,7 +199,7 @@ export class DemoServer {
 				const rows = await this.database.log.where("seq").above(since).sortBy("seq");
 				const seq = await this.lastSeq();
 				// «はじめからやり直す» を別のタブで押した。番号が戻っているので取り直させる
-				if (seq < since) return { reset: true };
+				if (seq < since || since < (await this.resetSeq())) return { reset: true };
 				return { reset: false, seq, hasMore: false, changes: rows, serverTimeMs: this.nowMs() };
 			});
 		},
@@ -282,6 +285,97 @@ export class DemoServer {
 			return { serviceDate: row.serviceDate, guest };
 		},
 	};
+	/** 申し送り。書き換えるたびに台帳の番号を進めるのは、本物と同じ（ほかのタブにも変わったことが伝わる） */
+	private async noteRows(): Promise<HandoverNote[]> {
+		const saved = (await this.database.meta.get("notes"))?.value as HandoverNote[] | undefined;
+		return saved ?? demoNotes(this.today(), this.nowMs());
+	}
+	private changeNotes<T>(work: (rows: HandoverNote[]) => { rows: HandoverNote[]; result: T }): Promise<T> {
+		return this.inOrder(async () => {
+			await this.arrive();
+			const { rows, result } = work(await this.noteRows());
+			const seq = (await this.lastSeq()) + 1;
+			await this.database.transaction("rw", this.database.log, this.database.meta, async () => {
+				await this.database.meta.put({ key: "notes", value: rows });
+				await this.database.log.put({ seq, patch: [] });
+				await this.database.meta.put({ key: "seq", value: seq });
+			});
+			this.signal();
+			return result;
+		});
+	}
+	/** この番号より前の写しは、変更の列では追い付けない（営業時間や受付の停止は、行の変更として届かない） */
+	private async resetSeq(): Promise<number> {
+		return ((await this.database.meta.get("resetSeq"))?.value as number | undefined) ?? 0;
+	}
+	readonly webStops: WebStopsPort = {
+		save: (date, seatTypeId, windows) =>
+			this.inOrder(async () => {
+				await this.arrive();
+				const state = await this.day(date);
+				const seq = (await this.lastSeq()) + 1;
+				const overrides = [
+					...state.overrides.filter((one) => one.kind !== "web_stop" || (one.seatTypeId ?? null) !== seatTypeId),
+					...windows.map((window) => ({ kind: "web_stop" as const, seatTypeId, ...window })),
+				];
+				await this.database.transaction("rw", this.database.days, this.database.log, this.database.meta, async () => {
+					await this.database.days.put({ serviceDate: date, state: { ...state, overrides, seq } });
+					await this.database.log.put({ seq, patch: [] });
+					await this.database.meta.bulkPut([
+						{ key: "seq", value: seq },
+						{ key: "resetSeq", value: seq },
+					]);
+				});
+				this.signal();
+			}),
+	};
+	private changeNote(id: string, change: (note: HandoverNote) => HandoverNote): Promise<HandoverNote> {
+		return this.changeNotes((rows) => {
+			const found = rows.find((note) => note.id === id);
+			if (!found) throw new ApiError({ kind: "not_found", code: "NOT_FOUND" });
+			const result = change(found);
+			return { rows: rows.map((note) => (note.id === id ? result : note)), result };
+		});
+	}
+	readonly notes: NotesPort = {
+		list: async (date) => {
+			await this.arrive();
+			return sortNotes((await this.noteRows()).filter((note) => isShownOn(note, date)));
+		},
+		create: (input) =>
+			this.changeNotes((rows) => {
+				const known = rows.find((note) => note.id === input.id);
+				if (known) return { rows, result: known };
+				const nowMs = this.nowMs();
+				const result: HandoverNote = {
+					...input,
+					authorName: DEMO_STAFF[0]!.name,
+					createdMs: nowMs,
+					updatedMs: nowMs,
+					isReadByMe: false,
+					readBy: [],
+				};
+				return { rows: [...rows, result], result };
+			}),
+		update: (id, input) =>
+			this.changeNote(id, (note) => ({
+				...note,
+				...input,
+				updatedMs: this.nowMs(),
+				...(input.body !== undefined && input.body !== note.body ? { readBy: [], isReadByMe: false } : {}),
+			})),
+		remove: (id) => this.changeNotes((rows) => ({ rows: rows.filter((note) => note.id !== id), result: undefined })),
+		markRead: (id) =>
+			this.changeNote(id, (note) =>
+				note.isReadByMe
+					? note
+					: {
+							...note,
+							isReadByMe: true,
+							readBy: [...note.readBy, { name: DEMO_STAFF[0]!.name, readMs: this.nowMs() }],
+						},
+			),
+	};
 	private openedDays = async () => (await this.database.days.toArray()).map((row) => row.state);
 	private async findReservation(id: string) {
 		return (await this.openedDays()).find((state) => state.reservations[id])?.reservations[id];
@@ -291,6 +385,38 @@ export class DemoServer {
 		await this.ready;
 		if (cut.get() || !navigator.onLine) throw new ApiError({ kind: "offline", code: "DEMO_CUT" });
 	}
+}
+
+/** 前の日の店長からの申し送りと、今日のもの */
+function demoNotes(today: string, nowMs: number): HandoverNote[] {
+	const hour = 60 * 60_000;
+	const base = { servicePeriodId: null, isReadByMe: false };
+	return [
+		{
+			...base,
+			id: "demo-note-1",
+			serviceDate: today,
+			showUntil: null,
+			body: "19:00 の団体のお客様に、えびアレルギーの方がいます。前菜は別皿で提供してください。",
+			isPinned: true,
+			authorName: DEMO_STAFF[0]!.name,
+			createdMs: nowMs - 6 * hour,
+			updatedMs: nowMs - 6 * hour,
+			readBy: DEMO_STAFF.slice(1, 3).map((staff) => ({ name: staff.name, readMs: nowMs - 4 * hour })),
+		},
+		{
+			...base,
+			id: "demo-note-2",
+			serviceDate: addDays(today, -1),
+			showUntil: addDays(today, 2),
+			body: "T4 の椅子 1 脚が修理中です。4 名でご案内する場合は、倉庫の予備の椅子を使用してください。",
+			isPinned: false,
+			authorName: DEMO_STAFF[1]!.name,
+			createdMs: nowMs - 22 * hour,
+			updatedMs: nowMs - 22 * hour,
+			readBy: [],
+		},
+	];
 }
 
 const servers = new Map<string, DemoServer>();

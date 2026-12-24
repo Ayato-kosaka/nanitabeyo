@@ -95,7 +95,7 @@ export class Ledger {
 	}
 	async changeTable(name: string, table: string): Promise<void> {
 		await this.press(name, "卓を変更する");
-		const picker = this.page.getByRole("dialog", { name: /卓を選ぶ/ });
+		const picker = this.page.getByRole("dialog", { name: /卓を選択/ });
 		await picker.getByRole("button", { name: new RegExp(`^${table}\\s`) }).click();
 		await expect(picker).toBeHidden();
 	}

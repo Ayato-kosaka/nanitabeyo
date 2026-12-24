@@ -1,0 +1,82 @@
+import type { LedgerState } from "@shared/domain/ledger/types";
+import { Link } from "react-router";
+import { useStore } from "../../../lib/store";
+import { useT } from "../../../lib/i18n";
+import { useNotesOfDay, type NoteItem } from "../../../offline";
+import { Badge, LinkButton, Section } from "../../../ui";
+import { notesMessages } from "./messages";
+import { NoteFacts, ReadButton } from "./NoteList";
+
+/** まだ確認していないもの。重要なものが先に並んでいる */
+const unreadOf = (items: readonly NoteItem[] | null) => (items ?? []).filter((note) => !note.isReadByMe && note.body);
+
+/** 台帳の上に出す 1 行。重要で、まだ確認していない申し送りだけ */
+export function NotesStrip({ date }: { date: string }) {
+	const t = useT(notesMessages);
+	const { store } = useStore();
+	const { items } = useNotesOfDay(date);
+	const notes = unreadOf(items).filter((note) => note.isPinned);
+	const note = notes[0];
+	if (!note) return null;
+	return (
+		<div
+			data-testid="notes-strip"
+			role="status"
+			className="no-print flex min-h-12 items-center gap-x-3 border-b border-line bg-warn-tint px-4 py-1">
+			<p className="shrink-0 text-note font-bold text-warn max-md:sr-only">{t("title")}</p>
+			<Link
+				to={`/app/${store.id}/notes?date=${date}`}
+				className="flex min-h-tap min-w-0 flex-1 items-center text-note font-semibold hover-fine:underline">
+				<span className="line-clamp-2">{note.body}</span>
+			</Link>
+			{notes.length > 1 && (
+				<span className="shrink-0 text-note whitespace-nowrap max-md:hidden">
+					{t("stripMore", { n: notes.length - 1 })}
+				</span>
+			)}
+			<ReadButton note={note} />
+		</div>
+	);
+}
+
+const SHOWN = 3;
+
+/** ホームに出す申し送り。無い日は見出しごと出さない */
+export function NotesSection({ state }: { state: LedgerState }) {
+	const t = useT(notesMessages);
+	const { store } = useStore();
+	const { items } = useNotesOfDay(state.serviceDate);
+	const notes = items ?? [];
+	if (notes.length === 0) return null;
+	const shop = { timeZone: state.timeZone, dayEndHour: state.settings.dayEndHour };
+	return (
+		<Section
+			title={t("title")}
+			aside={
+				<LinkButton variant="quiet" to={`/app/${store.id}/notes?date=${state.serviceDate}`}>
+					{notes.length > SHOWN ? t("stripMore", { n: notes.length - SHOWN }) : t("openAll")}
+				</LinkButton>
+			}>
+			<ul aria-label={t("title")} data-testid="home-notes" className="divide-y divide-line border-y border-line">
+				{notes.slice(0, SHOWN).map((note) => (
+					<li key={note.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+						<div className="min-w-[min(100%,15rem)] flex-1">
+							<p className="line-clamp-3 [overflow-wrap:anywhere]">
+								{note.isPinned && (
+									<span className="mr-2 inline-block align-text-bottom">
+										<Badge tone="warn">{t("pinned")}</Badge>
+									</span>
+								)}
+								{note.body ?? t("hidden")}
+							</p>
+							<p className="text-note text-ink-3">
+								<NoteFacts note={note} date={state.serviceDate} shop={shop} periods={state.periods} />
+							</p>
+						</div>
+						{!note.isReadByMe && <ReadButton note={note} />}
+					</li>
+				))}
+			</ul>
+		</Section>
+	);
+}

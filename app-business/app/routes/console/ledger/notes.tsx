@@ -1,14 +1,71 @@
-import { ScreenOutline } from "../outline";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { useSearchParams } from "react-router";
+import { useLedgerDate } from "../../../features/ledger";
+import { notesMessages } from "../../../features/ledger/notes/messages";
+import { NoteForm } from "../../../features/ledger/notes/NoteForm";
+import { NoteList } from "../../../features/ledger/notes/NoteList";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { navMessages } from "../../../nav/messages";
+import { useLedgerDay, useNotes, useNotesOfDay } from "../../../offline";
+import { Button, DateField, EmptyState, ErrorState, Notice, Page, SkeletonRows } from "../../../ui";
 
 export default function NotesScreen() {
+	const t = useT(notesMessages);
+	const nav = useT(navMessages);
+	const { store, can } = useStore();
+	const [params, setParams] = useSearchParams();
+	const { date, today, setDate } = useLedgerDate();
+	const notes = useNotes();
+	const { items, error } = useNotesOfDay(date);
+	const { state } = useLedgerDay(date);
+	const [isAdding, setIsAdding] = useState(params.has("add"));
+	const canWrite = can("reservation:write");
+	const shop = { timeZone: store.timeZone, dayEndHour: state?.settings.dayEndHour ?? 29 };
+	const periods = state?.periods ?? [];
+	const close = () => {
+		setIsAdding(false);
+		if (!params.has("add")) return;
+		params.delete("add");
+		setParams(params, { replace: true });
+	};
 	return (
-		<ScreenOutline
-			title="申し送り"
-			lead="次の担当者への連絡事項を記録します。"
-			parts={[
-				{ label: "今日", body: "固定した申し送りは先頭に表示されます" },
-				{ label: "過去", body: "過去の日付の申し送りを確認できます" },
-			]}
-		/>
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			width="form"
+			backTo={{ to: `/app/${store.id}/ledger?date=${date}`, label: nav("ledger") }}
+			actions={
+				canWrite && (
+					<Button
+						variant="primary"
+						onClick={() => setIsAdding(true)}
+						icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
+						{t("add")}
+					</Button>
+				)
+			}
+			toolbar={
+				<div className="-ml-2.5 pb-2">
+					<DateField value={date} today={today} onChange={setDate} />
+				</div>
+			}>
+			{items && error && (
+				<div className="pb-4">
+					<Notice>{t("stale")}</Notice>
+				</div>
+			)}
+			{!items && error ? (
+				<ErrorState error={error} onRetry={() => void notes.load(date)} />
+			) : !items ? (
+				<SkeletonRows count={4} />
+			) : items.length === 0 ? (
+				<EmptyState title={t("none")} body={t("noneBody")} />
+			) : (
+				<NoteList items={items} date={date} shop={shop} periods={periods} />
+			)}
+			{isAdding && <NoteForm date={date} periods={periods} onClose={close} />}
+		</Page>
 	);
 }

@@ -26,7 +26,7 @@ for (const theme of ["light", "dark"] as const) {
 		await look("menu");
 		await page.keyboard.press("Escape");
 		await ledger.panel.getByRole("button", { name: "卓を変更する" }).click();
-		await page.getByRole("dialog", { name: /卓を選ぶ/ }).waitFor();
+		await page.getByRole("dialog", { name: /卓を選択/ }).waitFor();
 		await look("picker");
 		await page.keyboard.press("Escape");
 

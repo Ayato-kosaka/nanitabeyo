@@ -215,6 +215,57 @@ export const SCREENS: readonly Screen[] = [
 		},
 	},
 	{
+		name: "waitlist",
+		path: "/waitlist?tab=walk_in",
+		see: {
+			empty: /店頭でお待ちのお客様はいません/,
+			many: /店頭でお待ちのお客様はいません|番/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "waitlist-cancellation",
+		path: "/waitlist?tab=cancellation",
+		see: { empty: /キャンセル待ちのお客様はいません/, many: /希望の時間帯|に空席があります/ },
+	},
+	{
+		name: "notes",
+		path: "/notes",
+		see: {
+			empty: /この日の申し送りはありません/,
+			one: /確認済み 1名/,
+			many: /12\/27（日） まで表示/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "availability",
+		path: "/availability",
+		see: {
+			no_tables: /対象の卓なし/,
+			empty: /停止する時間帯は設定されていません/,
+			many: /席の移動で可|満席/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "print",
+		path: "/print",
+		see: {
+			empty: /追記欄（印刷後に受け付けた/,
+			many: /予約一覧（受付用）/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
 		name: "calls",
 		path: "/calls",
 		features: [VOICE_FEATURE],

@@ -5,6 +5,9 @@ export {
 	useLedger,
 	useLedgerDay,
 	useLedgerReads,
+	useNotes,
+	useNotesOfDay,
+	useWebStops,
 	useNow,
 	useReturnedChanges,
 	useSeatMoves,
@@ -15,5 +18,7 @@ export {
 } from "./LedgerProvider";
 export { useReasonText } from "./reasonText";
 export type { DayView, ReturnedChange, SeatMove, SyncNotice, UnsentKind } from "./ledgerStore";
+export { MAX_STOPS, mergeWindows, type StopWindow } from "./webStops";
+export { isShownOn, type NoteItem, type NotesView } from "./notes";
 export { GUEST_LIMIT, type GuestMatch, type LedgerReads, type ReservationLookup } from "./reads";
 export type { ConnectionStatus, MutationOutcome, PreviewResult, QueueItem, SubmitResult, SyncStatus } from "./types";

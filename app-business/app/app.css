@@ -220,4 +220,24 @@
 	.no-print {
 		display: none !important;
 	}
+	/* 1 画面に収めるための高さと «中だけ動く» を外す。外さないと、紙が 1 枚目で切れる */
+	.app-viewport:has([data-paper]),
+	.app-viewport :has([data-paper]) {
+		display: block;
+		height: auto;
+		max-width: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		overflow: visible;
+	}
+	.app-viewport:has([data-paper]) header:not([data-paper] *) {
+		display: none;
+	}
+	[data-paper] {
+		width: auto !important;
+		padding: 0 !important;
+		border: 0 !important;
+		box-shadow: none !important;
+	}
 }

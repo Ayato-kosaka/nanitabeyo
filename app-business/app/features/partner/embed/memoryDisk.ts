@@ -38,6 +38,8 @@ export function memoryDisk(): Disk {
 			meta.set(key, value);
 			return Promise.resolve(key) as ReturnType<Disk["writeMeta"]>;
 		},
+		readSecret: async <T>(key: string) => (meta.get(key) as T | undefined) ?? null,
+		writeSecret: async (key, value) => void meta.set(key, value),
 		redactAll: async () => clear(),
 		close: clear,
 		destroy: () => {

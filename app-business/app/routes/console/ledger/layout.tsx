@@ -1,6 +1,6 @@
-import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Outlet, useLocation, useSearchParams } from "react-router";
+import { CalendarOff, Ellipsis, Footprints, ListOrdered, MoveRight, NotebookPen, Plus, Printer } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
 	bookedOf,
 	ledgerMessages,
@@ -12,14 +12,30 @@ import {
 	useSelectedReservation,
 } from "../../../features/ledger";
 import { LedgerToolsProvider } from "../../../features/ledger/LedgerTools";
+import { bulkMessages } from "../../../features/ledger/bulk/messages";
+import { MoveManySheet } from "../../../features/ledger/bulk/MoveManySheet";
+import { NotesStrip } from "../../../features/ledger/notes/NotesStrip";
 import { ReturnedChanges } from "../../../features/ledger/ReturnedChanges";
+import { queueOf } from "../../../features/ledger/waitlist/estimate";
+import { seatNowMessages } from "../../../features/ledger/walkin/messages";
+import { SeatNowSheet } from "../../../features/ledger/walkin/SeatNowSheet";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { navMessages } from "../../../nav/messages";
 import { useLedger, useLedgerDay, useNow } from "../../../offline";
 import { TopBarSlot } from "../../../shell/TopBar";
-import { Button, DateField, ErrorState, LinkButton, LinkTabs, SkeletonRows } from "../../../ui";
+import {
+	Button,
+	DateField,
+	ErrorState,
+	IconButton,
+	LinkButton,
+	LinkTabs,
+	Menu,
+	SkeletonRows,
+	type MenuItem,
+} from "../../../ui";
 
 const VIEWS = [
 	["ledgerList", "/list"],
@@ -51,6 +67,64 @@ export default function LedgerLayout() {
 	const seating = useMemo(() => (state && can("seating:write") ? seatingTodo(state) : null), [state, can]);
 	const seatingCount = seating ? seating.loose + seating.changed : 0;
 	const seatingLink = `/app/${store.id}/seating?date=${date}`;
+	const walkIn = useT(seatNowMessages);
+	const bulk = useT(bulkMessages);
+	const navigate = useNavigate();
+	const [sheet, setSheet] = useState<"walk_in" | "move_many" | null>(null);
+	const isToday = date === today;
+	const waiting = useMemo(() => (state && isToday ? queueOf(state).length : 0), [state, isToday]);
+	const screen = (key: string, label: string, icon: ReactNode, description?: string): MenuItem => ({
+		key,
+		label,
+		icon,
+		description,
+		onSelect: () => void navigate(`/app/${store.id}/${key}?date=${date}`),
+	});
+	const icon = { "aria-hidden": true, className: "size-5" } as const;
+	const canWalkIn = canWrite && isToday && state !== null && state !== undefined;
+	const more: { items: MenuItem[] }[] = [
+		{
+			items: [
+				...(canWalkIn
+					? [
+							{
+								key: "walk_in",
+								label: walkIn("entry"),
+								icon: <Footprints {...icon} />,
+								onSelect: () => setSheet("walk_in"),
+							},
+						]
+					: []),
+				...(canWrite
+					? [
+							screen(
+								"waitlist",
+								nav("waitlist"),
+								<ListOrdered {...icon} />,
+								waiting > 0 ? t("waitingCount", { n: waiting }) : undefined,
+							),
+						]
+					: []),
+				...(can("seating:write") && canWrite && state
+					? [
+							{
+								key: "move_many",
+								label: bulk("title"),
+								icon: <MoveRight {...icon} />,
+								onSelect: () => setSheet("move_many"),
+							},
+						]
+					: []),
+			],
+		},
+		{
+			items: [
+				screen("notes", nav("notes"), <NotebookPen {...icon} />),
+				screen("availability", nav("availability"), <CalendarOff {...icon} />),
+				screen("print", nav("print"), <Printer {...icon} />),
+			],
+		},
+	].filter((group) => group.items.length > 0);
 	return (
 		<div className="flex h-full min-h-0 flex-col">
 			<TopBarSlot>
@@ -71,7 +145,7 @@ export default function LedgerLayout() {
 			<div className="no-print flex h-tool shrink-0 items-center gap-2 border-b border-line bg-surface pr-2 pl-1">
 				<LinkTabs
 					label={nav("sectionNav")}
-					className="h-full min-w-0 self-stretch"
+					className="h-full min-w-0 self-stretch max-md:[&_a]:px-2"
 					items={VIEWS.map(([label, path]) => ({
 						to: `${root}${path}${query}`,
 						label: nav(label),
@@ -89,6 +163,16 @@ export default function LedgerLayout() {
 						)}
 					</LinkButton>
 				)}
+				{canWalkIn && !isCalendar && (
+					<Button variant="secondary" className="px-3 max-[1100px]:hidden" onClick={() => setSheet("walk_in")}>
+						{walkIn("entryShort")}
+						{waiting > 0 && (
+							<span className="rounded-full bg-surface-3 px-2 text-note font-bold">
+								{t("waitingShort", { n: waiting })}
+							</span>
+						)}
+					</Button>
+				)}
 				{canWrite && (
 					<Button
 						variant="primary"
@@ -98,8 +182,19 @@ export default function LedgerLayout() {
 						{t("newTitle")}
 					</Button>
 				)}
+				<Menu
+					label={t("moreTools")}
+					align="end"
+					trigger={
+						<IconButton label={t("moreTools")}>
+							<Ellipsis aria-hidden className="size-5" />
+						</IconButton>
+					}
+					groups={more}
+				/>
 			</div>
 			<ReturnedChanges />
+			{isToday && <NotesStrip date={date} />}
 			{seating && !isCalendar && (seating.isWaiting || seatingCount > 0) && (
 				<div
 					data-testid="seating-strip"
@@ -138,6 +233,15 @@ export default function LedgerLayout() {
 					/>
 				)}
 			</div>
+			{sheet === "walk_in" && canWalkIn && (
+				<SeatNowSheet
+					state={state}
+					nowMs={nowMs}
+					onClose={() => setSheet(null)}
+					onQueue={(partySize) => void navigate(`/app/${store.id}/waitlist?date=${date}&tab=walk_in&add=${partySize}`)}
+				/>
+			)}
+			{sheet === "move_many" && state && <MoveManySheet state={state} nowMs={nowMs} onClose={() => setSheet(null)} />}
 			{draft && canWrite && (
 				<ReservationForm
 					date={date}
