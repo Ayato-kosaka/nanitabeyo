@@ -3,7 +3,7 @@
 # DB を変える前・API を出す前に止める検査の自己テスト。
 # **本物の Postgres に当てて、止めるべきときに実際に止まることを見る。**
 #
-#   対象: assert-db-ready-for-api / list-migrations / apply-migration /
+#   対象: assert-db-ready-for-api / assert-db-target / retarget-prisma-schema / list-migrations / apply-migration /
 #         restaurant-reports/check_against_database.py（報告の自由入力が外へ出ないこと）
 #
 # 使い方: bash scripts/test-db-guards.sh
@@ -25,6 +25,7 @@ TEMPLATE_DB="nb_guard_tpl_$$"
 READY_DB="nb_guard_ready_$$"
 EMPTY_DB="nb_guard_empty_$$"
 WORK="$(mktemp -d)"
+SCHEMA_FILE="api/prisma/schema.prisma"
 drop() { psql -X -q -d postgres -c "DROP DATABASE IF EXISTS \"$1\" WITH (FORCE)" >/dev/null; }
 cleanup() {
   for db in "$READY_DB" "$EMPTY_DB" "$TEMPLATE_DB"; do drop "$db"; done
@@ -168,6 +169,37 @@ check "　（3 本目は流れていない）" ok "" test "$(tables)" = "t1 t2"
 echo "SELECT 壊れた SQL;" >"$WORK/m/20260104T0000_broken.sql"
 check "SQL が失敗したら終了コードも失敗" ng "20260104T0000_broken.sql" apply 20260104T0000_broken.sql
 
+echo "── assert-db-target: 接続先は思っている DB か ──"
+OLD=aaaaaaaaaaaaaaaaaaaa NEW=bbbbbbbbbbbbbbbbbbbb
+pooler() { echo "postgresql://postgres.$1:p%40ss@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true"; }
+target() { # target <URL> <この環境の ref> <本番の ref> <引数...>
+  DATABASE_URL="$1" SUPABASE_PROJECT_REF="$2" SUPABASE_PROJECT_REF_PRODUCTION="$3" bash scripts/assert-db-target.sh "${@:4}"
+}
+check "変数が未設定なら、警告だけで今までどおり通す" ok "::warning::" target "$(pooler $OLD)" "" "" --environment development --schema dev
+check "一致すれば通る（プーラー）" ok "期待どおり" target "$(pooler $OLD)" $OLD "" --environment production --schema public
+check "一致すれば通る（直結）" ok "期待どおり" target "postgresql://postgres:x@db.$OLD.supabase.co:5432/postgres" $OLD "" --environment production --schema public
+check "専用のロール名でも読める" ok "期待どおり" target "postgresql://app_rw.$OLD:x@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres" $OLD ""
+check "違うプロジェクトなら止まる" ng "接続先が違います" target "$(pooler $OLD)" $NEW "" --environment development --schema public
+check "読み取れない接続先は、期待があるなら止まる" ng "接続先が違います" target "postgresql://postgres@localhost:5432/x" $OLD ""
+check "開発なのに public、変数が未設定なら止まる" ng "登録が要ります" target "$(pooler $OLD)" "" "" --environment development --schema public
+check "開発なのに本番のプロジェクトを指していたら止まる" ng "本番のプロジェクト" target "$(pooler $OLD)" $OLD $OLD --environment development --schema public
+check "分けたあとの開発（public）は通る" ok "期待どおり" target "$(pooler $NEW)" $NEW $OLD --environment development --schema public
+check "本番なのに public 以外なら止まる" ng "public だけ" target "$(pooler $OLD)" $OLD $OLD --environment production --schema dev
+check "調査用の環境は、登録が済むまで使えない" ng "読み取り専用のロール" target "$(pooler $OLD)" "" "" --environment production-readonly
+check "調査用の環境が、書けるロールで登録されていたら止まる" ng "postgres ロール" target "$(pooler $OLD)" $OLD "" --environment production-readonly
+check "調査用の環境（読み取り専用のロール）は通る" ok "期待どおり" target "postgresql://readonly.$OLD:x@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres" $OLD "" --environment production-readonly
+check "接続文字列が空なら止まる" ng "空です" target "" "" ""
+target "$(pooler $OLD)" $NEW "" >"$WORK/leak" 2>&1
+check "パスワードを出さない" ng "" grep -qE 'p%40ss|p@ss|pooler' "$WORK/leak"
+
+echo "── retarget-prisma-schema: スキーマ名の差し替え ──"
+retarget() { cp "$SCHEMA_FILE" "$WORK/s.prisma"; [ -z "${2:-}" ] || sed -i "$2" "$WORK/s.prisma"; node scripts/retarget-prisma-schema.mjs "$1" --file "$WORK/s.prisma"; }
+check "本番向けに書き換わる" ok "" retarget public
+check "　（dev が 1 つも残らない）" ng "" grep -nE '"dev"' "$WORK/s.prisma"
+check "　（Prisma が読める形のまま）" ok "is valid" env DATABASE_URL="$READY" pnpm -C api exec prisma validate --schema "$WORK/s.prisma" --config ../prisma.config.ts
+check "既定値の式に前のスキーマ名が残っていたら止まる" ng "残っています" retarget public 's/gen_random_uuid()/dev.gen_id()/'
+check "知らない向き先は止まる" ng "どちらか" retarget test
+
 echo "── 店舗情報の報告の起票: 自由入力・報告者が Issue にもログにも出ない ──"
 clone
 check "起票・予行・DB のエラーのどれでも出ない" ok "OK" \
@@ -177,7 +209,11 @@ echo "── workflow が検査を正しい順で呼んでいるか ──"
 line() { grep -nF -- "$2" ".github/workflows/$1" | sed -n 1p | cut -d: -f1; }
 before() { local a b; a="$(line "$1" "$2")"; b="$(line "$1" "$3")"; echo "$2=$a / $3=$b"; [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; }
 check "api-deploy: DB の検査は、イメージを作るより前" ok "" before api-deploy.yml "run: node scripts/assert-db-ready-for-api.mjs" "gcloud builds submit"
-check "api-deploy: 検査の失敗を捨てていない" ng "" grep -nE 'assert-db-ready.*\|\|' .github/workflows/api-deploy.yml
+check "api-deploy: スキーマ名の差し替えは、その検査より前" ok "" before api-deploy.yml "node scripts/retarget-prisma-schema.mjs" "run: node scripts/assert-db-ready-for-api.mjs"
+check "api-deploy: 接続先の照合は、その検査より前" ok "" before api-deploy.yml "bash scripts/assert-db-target.sh" "run: node scripts/assert-db-ready-for-api.mjs"
+check "api-deploy: 検査の失敗を捨てていない" ng "" grep -nE 'assert-db-(ready|target).*\|\|' .github/workflows/api-deploy.yml
+check "db-migrate: 接続先の照合は、適用より前" ok "" before db-migrate.yml "bash scripts/assert-db-target.sh" "bash scripts/apply-migration.sh"
+check "db-migrate: 同居の検査は、適用より前" ok "" before db-migrate.yml "node scripts/assert-shared-schema-safe.mjs" "bash scripts/apply-migration.sh"
 check "db-migrate: 画面に出す一覧も list-migrations.sh から作る" ok "" before db-migrate.yml "bash scripts/list-migrations.sh" "bash scripts/apply-migration.sh"
 
 echo

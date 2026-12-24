@@ -1,7 +1,7 @@
 // #1946 【設計】デプロイする API が要る表・列・既定値が、デプロイ先の DB に揃っているかを確かめる。
 //
 // 使い方: DATABASE_URL=... node scripts/assert-db-ready-for-api.mjs [--allow-behind]
-//   事前に api/prisma/schema.prisma のスキーマ名をデプロイ先のものへ書き換えておくこと（api-deploy.yml の手順）
+//   事前に api/prisma/schema.prisma のスキーマ名をデプロイ先のものへ書き換えておくこと（retarget-prisma-schema.mjs）
 //
 // ## 前の検査が一度も働いていなかった理由
 //
@@ -21,6 +21,10 @@
 // 新しい行を 1 件も足せない API が本番へ出る（restaurants.address_components で起きる形）。
 //
 // ⚠️ DB に «余分な列» があるだけなら通す。migration を先に当てる運用では、それが正常である。
+//
+// ⚠️ #2194 業務スキーマ（business / booking …）が **スキーマごと** 無いのは、店向けの機能をまだ出して
+// いない環境である。そこで止めると一般向けの API の修正まで出せなくなるので、警告だけにする。
+// 1 度でも作られたら、その中の表・列はほかと同じ厳しさで見る。
 //
 // `@ignore` の付いた欄は、コードから見えない（= 無くても動く）ので «コードが使う列» に数えない。
 
@@ -85,17 +89,29 @@ function recreatedEnums(sql) {
 	return found;
 }
 
+/** 一般向けの表が入るスキーマ。これが無い DB へは、どんなときも出さない */
+const APP_SCHEMAS = ["dev", "public"];
+
+/** スキーマごと無い業務スキーマ */
+export function schemasNotCreated(toCode) {
+	return statements(toCode)
+		.map((statement) => /^CREATE SCHEMA(?: IF NOT EXISTS)? "([^"]+)"/.exec(statement)?.[1])
+		.filter((name) => name && !APP_SCHEMAS.includes(name));
+}
+
 /**
  * @param {string} toCode DB をコードへ合わせるための SQL
  * @param {string} toDb コードを DB へ合わせるための SQL
  * @returns {string[]} デプロイを止める理由（空なら揃っている）
  */
 export function findProblems(toCode, toDb) {
+	const skipped = schemasNotCreated(toCode);
+	const isSkipped = (name) => skipped.includes(name.split(".")[0]);
 	const problems = [];
 
 	for (const statement of statements(toCode)) {
 		const create = new RegExp(`^CREATE (TABLE|TYPE|SCHEMA)(?: IF NOT EXISTS)? ${NAME}`).exec(statement);
-		if (create && !create[2].endsWith('_new"')) {
+		if (create && !create[2].endsWith('_new"') && !isSkipped(plain(create[2]))) {
 			const kind = { TABLE: "表", TYPE: "型", SCHEMA: "スキーマ" }[create[1]];
 			problems.push(`${kind} ${plain(create[2])} が無い`);
 		}
@@ -175,10 +191,14 @@ function main() {
 	try {
 		const used = join(work, "schema.prisma");
 		writeFileSync(used, withoutIgnored(readFileSync(join(ROOT, "api/prisma/schema.prisma"), "utf8")));
-		problems = findProblems(
-			prismaDiff("--from-config-datasource", "--to-schema", used),
-			prismaDiff("--from-schema", used, "--to-config-datasource"),
-		);
+		const toCode = prismaDiff("--from-config-datasource", "--to-schema", used);
+		problems = findProblems(toCode, prismaDiff("--from-schema", used, "--to-config-datasource"));
+		const absent = schemasNotCreated(toCode);
+		if (absent.length > 0) {
+			console.log(
+				`::warning::業務スキーマ ${absent.join(", ")} がこの DB にまだありません。店向けの API（とそこを読む画面）は動きません。`,
+			);
+		}
 	} catch (error) {
 		console.error(error.message);
 		return stop("DB とコードを比べられませんでした。足りているかは分かっていません（上のログを参照）。");
