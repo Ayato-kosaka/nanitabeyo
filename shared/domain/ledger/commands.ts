@@ -10,7 +10,7 @@
  */
 import type { BusinessPermission } from "../permissions";
 import type { ReservationAction } from "../reservationStatus";
-import type { CancelledBy, LockKind, ReservationSource, WaitlistEntry } from "./types";
+import type { CancelledBy, LedgerSettings, LockKind, ReservationSource, WaitlistEntry } from "./types";
 
 /** 予約の «客に聞く・店が書く» 項目 */
 export type ReservationDetails = {
@@ -215,6 +215,10 @@ export type DayClose = {
 	markNoShow?: boolean;
 };
 export type DayReopen = { type: "day.reopen" };
+/** 固めたあとに変わった所を «確かめた» にする。固めたままで、前回の控えだけを新しくする */
+export type DayReview = { type: "day.review" };
+/** 自動で固めるか、店長が確かめてから固めるか。店の設定なので、ほかの日にも効く */
+export type DayFreezeMode = { type: "day.freeze_mode"; mode: LedgerSettings["freezeMode"] };
 
 export type SectionSet = {
 	type: "section.set";
@@ -257,6 +261,8 @@ export type LedgerCommand =
 	| DayUnfreeze
 	| DayClose
 	| DayReopen
+	| DayReview
+	| DayFreezeMode
 	| SectionSet
 	| ReceptionPause
 	| InboxResolve
@@ -286,6 +292,8 @@ const PERMISSION_BY_TYPE: Readonly<Record<LedgerCommandType, BusinessPermission>
 	"day.unfreeze": "seating:freeze",
 	"day.close": "seating:freeze",
 	"day.reopen": "seating:freeze",
+	"day.review": "seating:freeze",
+	"day.freeze_mode": "seating:freeze",
 	"section.set": "seating:write",
 	"reception.pause": "reception:pause",
 	"inbox.resolve": "reservation:write",

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LedgerCoreModule } from '../../../core/ledger';
+import { CalendarService } from './calendar.service';
 import { LedgerController } from './ledger.controller';
 import { LedgerService } from './ledger.service';
 
@@ -7,6 +8,6 @@ import { LedgerService } from './ledger.service';
 @Module({
   imports: [LedgerCoreModule],
   controllers: [LedgerController],
-  providers: [LedgerService],
+  providers: [CalendarService, LedgerService],
 })
 export class LedgerModule {}

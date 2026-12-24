@@ -4,6 +4,7 @@
 import type {
 	DayClose,
 	DayFreeze,
+	DayFreezeMode,
 	InboxResolve,
 	ReceptionPause,
 	WaitlistAdd,
@@ -79,13 +80,15 @@ export function closeWaitlist(draft: Draft, command: WaitlistClose): void {
 	draft.update("waitlist", entry.id, { status: command.status });
 }
 
-const DAY_MOVES: Record<"freeze" | "await_confirm" | "unfreeze" | "close" | "reopen", readonly DayState[]> = {
-	freeze: ["open", "awaiting_confirm"],
-	await_confirm: ["open"],
-	unfreeze: ["awaiting_confirm", "frozen"],
-	close: ["open", "awaiting_confirm", "frozen"],
-	reopen: ["closed"],
-};
+const DAY_MOVES: Record<"freeze" | "await_confirm" | "unfreeze" | "close" | "reopen" | "review", readonly DayState[]> =
+	{
+		freeze: ["open", "awaiting_confirm"],
+		await_confirm: ["open"],
+		unfreeze: ["awaiting_confirm", "frozen"],
+		close: ["open", "awaiting_confirm", "frozen"],
+		reopen: ["closed"],
+		review: ["frozen"],
+	};
 
 function changeDay(
 	draft: Draft,
@@ -138,6 +141,14 @@ export function freezeDay(draft: Draft, command: DayFreeze): void {
 	for (const item of Object.values(draft.state.inbox)) {
 		if (item.status === "open" && item.kind === "freeze_confirm") draft.closeInbox(item.id);
 	}
+}
+/** 固めたあとに入った予約・変わった席を «確かめた» にする */
+export function reviewDay(draft: Draft): void {
+	changeDay(draft, "review", "frozen", "changed", reviewed(draft));
+}
+export function setFreezeMode(draft: Draft, command: DayFreezeMode): void {
+	draft.mark("settings", draft.state.storeId, "changed");
+	draft.setSettings({ freezeMode: command.mode });
 }
 export function awaitDayConfirm(draft: Draft): void {
 	changeDay(draft, "await_confirm", "awaiting_confirm", "awaiting_confirm");

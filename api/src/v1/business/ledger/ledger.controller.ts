@@ -1,7 +1,9 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
+  calendarInput,
   type ChangesPage,
   changesInput,
+  type LedgerCalendar,
   mutationsInput,
   type MutationsResult,
   type Snapshot,
@@ -16,6 +18,7 @@ import {
   ZodQuery,
 } from '../../../core/business';
 import { LedgerReader } from '../../../core/ledger';
+import { CalendarService } from './calendar.service';
 import { LedgerService } from './ledger.service';
 
 @Controller('v1/business/stores/:storeId')
@@ -23,6 +26,7 @@ export class LedgerController {
   constructor(
     private readonly reader: LedgerReader,
     private readonly ledger: LedgerService,
+    private readonly calendars: CalendarService,
   ) {}
 
   @Get('snapshot')
@@ -41,6 +45,15 @@ export class LedgerController {
     @ZodQuery(changesInput) { since }: z.output<typeof changesInput>,
   ): Promise<ChangesPage> {
     return this.reader.changes(store.storeId, since, store.permissions);
+  }
+
+  @Get('calendar')
+  @RequireBusinessPermission('reservation:read')
+  calendar(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(calendarInput) { from, to }: z.output<typeof calendarInput>,
+  ): Promise<LedgerCalendar> {
+    return this.calendars.read(store.storeId, from, to);
   }
 
   /** いろいろな操作が 1 つの口に来る。権限は LedgerService が操作ごとに見る */

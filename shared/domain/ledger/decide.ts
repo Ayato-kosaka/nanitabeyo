@@ -19,6 +19,8 @@ import {
 	notifyWaitlist,
 	pauseReception,
 	reopenDay,
+	reviewDay,
+	setFreezeMode,
 	resolveInboxItem,
 	unfreezeDay,
 } from "./day";
@@ -106,6 +108,10 @@ function run(draft: Draft, command: LedgerCommand): void {
 			return closeDay(draft, command);
 		case "day.reopen":
 			return reopenDay(draft);
+		case "day.review":
+			return reviewDay(draft);
+		case "day.freeze_mode":
+			return setFreezeMode(draft, command);
 		case "section.set":
 			return setSection(draft, command);
 		case "reception.pause":

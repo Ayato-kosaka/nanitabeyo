@@ -172,6 +172,24 @@ test("前に確かめてから変わった所だけを並べる", () => {
 		],
 	);
 	assert.deepEqual(diffSinceReview(base), []);
+	// 締めたあとの変更を «確かめた» にすると、固めたまま差が 0 に戻る。元に戻すと、また出る
+	const { state: reviewed, events } = run(now, { type: "day.review" });
+	assert.equal(reviewed.day?.state, "frozen");
+	assert.deepEqual(diffSinceReview(reviewed), []);
+	const undone = run(
+		reviewed,
+		{ type: "batch.undo", batchId: events[0].batchId },
+		staff({ batchEvents: events }),
+	).state;
+	assert.equal(diffSinceReview(undone).length, 4);
+	refuse(store(), { type: "day.review" }, "day_state");
+});
+
+test("自動で固めるか、店長が確かめてから固めるかを切り替えられる", () => {
+	const { state, events } = run(store(), { type: "day.freeze_mode", mode: "manual_confirm" });
+	assert.equal(state.settings.freezeMode, "manual_confirm");
+	const back = run(state, { type: "batch.undo", batchId: events[0].batchId }, staff({ batchEvents: events })).state;
+	assert.equal(back.settings.freezeMode, store().settings.freezeMode);
 });
 
 test("1 日を閉じる: 残っている組を聞き、集計を残す。閉じたあとの追加には理由が要る", () => {

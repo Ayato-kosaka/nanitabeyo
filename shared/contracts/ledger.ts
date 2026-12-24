@@ -5,10 +5,12 @@
  * 上限の値は DB の CHECK に合わせる（越えると 500 ではなく 400 で返したい）。
  */
 import { z } from "zod";
+import type { CalendarDay } from "../domain/ledger/calendar";
 import { ACTOR_KINDS, LOCK_KINDS, RESERVATION_SOURCES, type LedgerState, type PatchOp } from "../domain/ledger/types";
 import { ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
 import type { LedgerReason, LedgerWarning } from "../domain/ledger/reasons";
 import { RESERVATION_ACTIONS } from "../domain/reservationStatus";
+import { addDays } from "../domain/serviceDate";
 
 const id = z.string().uuid();
 const ms = z.number().int().min(0).max(4_102_444_800_000);
@@ -163,6 +165,8 @@ export const ledgerCommandSchema = z.discriminatedUnion("type", [
 	command("day.unfreeze", {}),
 	command("day.close", { leaveSeated: z.boolean().optional(), markNoShow: z.boolean().optional() }),
 	command("day.reopen", {}),
+	command("day.review", {}),
+	command("day.freeze_mode", { mode: z.enum(["auto", "manual_confirm"]) }),
 	command("section.set", { id, staffId: id, servicePeriodId: id.nullable(), tableIds: z.array(id).max(500) }),
 	command("reception.pause", { untilMs: ms.nullable() }),
 	command("inbox.resolve", { id }),
@@ -217,3 +221,13 @@ export type LedgerChange = { seq: number; patch: readonly PatchOp[] };
 export type ChangesPage =
 	| { reset: true }
 	| { reset: false; seq: number; hasMore: boolean; changes: readonly LedgerChange[]; serverTimeMs: number };
+
+/** `GET .../calendar?from=&to=`。日ごとの組数と空き。月をまたいで見ても 1 回で済む長さまで */
+export const CALENDAR_MAX_DAYS = 62;
+export const calendarInput = z
+	.object({ from: serviceDateSchema, to: serviceDateSchema })
+	.refine(({ from, to }) => from <= to && to < addDays(from, CALENDAR_MAX_DAYS), {
+		message: "date_range",
+		path: ["to"],
+	});
+export type LedgerCalendar = { days: readonly CalendarDay[] };

@@ -1,4 +1,5 @@
 /** #2194 予約台帳の規則。画面・API・お試し・AI の口は、ここから import する */
+export * from "./calendar";
 export * from "./clock";
 export * from "./commands";
 export { decide, type Accepted, type Decision, type LedgerContext } from "./decide";
