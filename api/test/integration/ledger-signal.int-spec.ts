@@ -43,9 +43,11 @@ const migration = readFileSync(
   ),
   'utf8',
 );
-const SIGNAL_PART = migration.slice(
-  migration.indexOf('-- 台帳の合図（Realtime）'),
+const signalStart = migration.indexOf(
+  'CREATE OR REPLACE FUNCTION booking.signal_ledger',
 );
+if (signalStart < 0) throw new Error('migration に台帳の通知の部分が無い');
+const SIGNAL_PART = migration.slice(signalStart);
 
 const book = async (store: TestStore) => {
   const reply = await store.staff.call(
