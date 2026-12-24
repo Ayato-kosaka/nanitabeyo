@@ -193,7 +193,7 @@ const dayEn = (before: number) =>
 
 const JA: Phrases = {
 	free: "無料",
-	contacted: "ご連絡のあるお取り消し",
+	contacted: "ご連絡のあるキャンセル",
 	noShow: "ご連絡なくお越しにならない場合",
 	from: {
 		day: (before, date) => {
@@ -231,9 +231,9 @@ const JA: Phrases = {
 	},
 	notes: ({ storeName, basis, hasParty }) => [
 		`この予約の契約は、お客様と${storeName}の間で成立します。`,
-		`予約の時刻を${NO_SHOW_AFTER_MINUTES}分過ぎてもご連絡がないときは、ご連絡のないお取り消しとして扱います。`,
+		`予約の時刻を${NO_SHOW_AFTER_MINUTES}分過ぎてもご連絡がないときは、ご連絡のないキャンセルとして扱います。`,
 		...(hasParty ? ["人数が減ったときは、減った人数分に上記の割合を適用します。"] : []),
-		"お店の都合による取り消しと、災害や交通機関の運休でお越しになれない場合は、キャンセル料は発生しません。",
+		"お店の都合によるキャンセルと、災害や交通機関の運休でお越しになれない場合は、キャンセル料は発生しません。",
 		...(basis ? [`キャンセル料の根拠: ${basis}`] : []),
 	],
 	consent: {

@@ -59,6 +59,8 @@ for (const screen of STORE_SCREENS) {
 				await page.goto(screen.path);
 				if (state === "offline") {
 					await expect(page.getByText(screen.see.many!).filter({ visible: true }).first()).toBeVisible();
+					// 差し替えた返事は切断中でも届いてしまうので、通信そのものも失敗させる
+					await page.route("**/v1/**", (route) => route.abort("internetdisconnected"));
 					await context.setOffline(true);
 				}
 				// 表は、狭い画面では隠れて、同じ内容が 1 件ずつの並びで出る
@@ -111,7 +113,7 @@ test("無断キャンセルを請求する: 金額を確かめてから請求し
 		.getByRole("button", { name: /請求する/ })
 		.last()
 		.click();
-	await expect(page.getByText(/キャンセル料 .*12,000.* を受領しました/)).toBeVisible();
+	await expect(page.getByText(/キャンセル料 .*12,000.*を受領しました/)).toBeVisible();
 	expect(sent.at(-1)!.body).toMatchObject({ action: "charge", amountMinor: 12_000 });
 	await inspect(page, info.project.name, "money-charged");
 });
@@ -239,7 +241,7 @@ test("客: 同意してからカードを登録し、予約の確認へ進む", 
 	await expect(page.getByText("このカードはご利用いただけませんでした")).toBeVisible();
 	await inspect(page, info.project.name, "guest-declined");
 
-	await page.getByText("いつも本人確認が要るカード").click();
+	await page.getByText("毎回本人確認が必要なカード").click();
 	await press(page, /予約を確定する/);
 	await expect(page.getByRole("dialog", { name: "本人確認（お試し）" })).toBeVisible();
 	await inspect(page, info.project.name, "guest-identity");
