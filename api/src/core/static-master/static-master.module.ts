@@ -3,6 +3,7 @@ import { Storage, StorageOptions } from '@google-cloud/storage';
 import { env } from '../config/env';
 import { STATIC_MASTER_CLIENT } from './static-master.constants';
 import { StaticMasterService } from './static-master.service';
+import { ConfigPublisherService } from './config-publisher.service';
 import { createLocalStorageClient } from './local-storage-client';
 
 @Global()
@@ -32,7 +33,8 @@ import { createLocalStorageClient } from './local-storage-client';
       },
     },
     StaticMasterService,
+    ConfigPublisherService,
   ],
-  exports: [StaticMasterService],
+  exports: [StaticMasterService, ConfigPublisherService],
 })
 export class StaticMasterModule {}

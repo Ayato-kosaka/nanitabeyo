@@ -179,6 +179,16 @@ const envSchema = z.object({
    */
   STATIC_MASTER_LOCAL_DIR: z.string().optional(),
   /**
+   * #2194 設定値・権限・プロンプトをどこから読むか。`database` = DB の表 / `gcs` = 公開の JSON（移行前の形）。
+   * 既定が `gcs` なのは、表へ取り込む前の環境で空の表を読みに行かないため。困ったときも `gcs` に戻すだけでよい。
+   */
+  STATIC_MASTER_SOURCE: z.enum(['database', 'gcs']).default('gcs'),
+  /**
+   * #2194 DB の config を書き出す先（公開用バケットの中のフォルダ）。配布済みのアプリが CDN から読む。
+   * 未設定なら書き出さない。環境ごとに別のフォルダにする。
+   */
+  STATIC_MASTER_PUBLISH_DIR_PATH: z.string().optional(),
+  /**
    * #2194 店が上げた画像を、公開用のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
    * 本番では効かない。`BUSINESS_MEDIA_BASE_URL` は画像の URL の前半（未設定なら公開用の CDN）。
    */

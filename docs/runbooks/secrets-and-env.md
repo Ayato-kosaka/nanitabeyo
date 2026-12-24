@@ -104,7 +104,7 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 
 > 🤖 この節は `node ./scripts/assert-env-store-map.mjs --write` が生成する。**手で編集しない**（CI が落ちる）。
 
-## ① API が起動時に読む 52 個（`api/src/core/config/env.ts`）
+## ① API が起動時に読む 63 個（`api/src/core/config/env.ts`）
 
 GitHub 側に登録しても、下の «置き場» が Cloud Run のものは **届かない**。
 `api-deploy.yml` が橋渡ししているのは 2 個だけである。
@@ -162,7 +162,18 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `BOOKING_OUTBOX_DISPATCH`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `TRUSTED_PROXY_HOPS`             | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `STATIC_MASTER_LOCAL_DIR`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_SOURCE`           | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_PUBLISH_DIR_PATH` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_MEDIA_LOCAL_DIR`       | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_MEDIA_BASE_URL`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `GOOGLE_API_ORIGIN`              | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PAYMENTS_PROVIDER`              | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_SECRET_KEY`              | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_PUBLISHABLE_KEY`         | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_PLATFORM` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_CONNECT`  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_WEB_BASE_URL`          | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 
 ## ② GitHub Actions だけが使う 16 個（API は読まない）
 

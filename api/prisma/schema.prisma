@@ -34,6 +34,8 @@ model config {
   key         String  @id
   value       String
   description String?
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_by  String   @default(dbgenerated("CURRENT_USER"))
 
   @@schema("dev")
 }
@@ -526,6 +528,8 @@ model permissions {
   id               String             @id @db.Uuid
   name             String             @unique(map: "permissions_name_unique")
   description      String
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_by       String             @default(dbgenerated("CURRENT_USER"))
   role_permissions role_permissions[]
 
   @@index([name], map: "idx_permissions_name")
@@ -540,6 +544,8 @@ model prompt_families {
   description     String
   purpose         prompt_families_purpose
   weight          Int
+  updated_at      DateTime                @default(now()) @db.Timestamptz(6)
+  updated_by      String                  @default(dbgenerated("CURRENT_USER"))
   prompt_variants prompt_variants[]
 
   @@index([weight], map: "idx_prompt_families_weight")
@@ -581,6 +587,8 @@ model prompt_variants {
   improvement_note String?
   created_by       String
   metadata         Json?
+  updated_at       DateTime        @default(now()) @db.Timestamptz(6)
+  updated_by       String          @default(dbgenerated("CURRENT_USER"))
   prompt_families  prompt_families @relation(fields: [family_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([family_id, variant_number])
@@ -777,6 +785,8 @@ model restaurants {
 model role_permissions {
   role_id       String      @db.Uuid
   permission_id String      @db.Uuid
+  updated_at    DateTime    @default(now()) @db.Timestamptz(6)
+  updated_by    String      @default(dbgenerated("CURRENT_USER"))
   permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade)
   roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade)
 
@@ -792,6 +802,8 @@ model roles {
   id               String             @id @db.Uuid
   name             String             @unique(map: "roles_name_unique")
   description      String
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_by       String             @default(dbgenerated("CURRENT_USER"))
   role_permissions role_permissions[]
   user_roles       user_roles[]
 
@@ -862,6 +874,8 @@ model user_notification_preferences {
 model user_roles {
   user_id String @db.Uuid
   role_id String @db.Uuid
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String   @default(dbgenerated("CURRENT_USER"))
   roles   roles  @relation(fields: [role_id], references: [id], onDelete: Cascade)
 
   @@id([user_id, role_id])
@@ -3954,6 +3968,22 @@ model leads {
   @@schema("business")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model static_master_changes {
+  id         BigInt   @id @default(autoincrement())
+  table_name String
+  operation  String
+  before     Json?
+  after      Json?
+  changed_by String
+  changed_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([table_name, changed_at(sort: Desc)], map: "idx_static_master_changes_table")
+  @@schema("dev")
+}
+
 enum backend_event_logs_error_level {
   verbose
   debug
@@ -3984,6 +4014,7 @@ enum payout_status {
 
 enum prompt_families_purpose {
   spot_guide_manuscript
+  dish_category_recommendations
 
   @@schema("dev")
 }

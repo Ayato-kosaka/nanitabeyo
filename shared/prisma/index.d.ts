@@ -1098,6 +1098,13 @@ export type restaurant_social_accounts = $Result.DefaultSelection<Prisma.$restau
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
  */
 export type leads = $Result.DefaultSelection<Prisma.$leadsPayload>
+/**
+ * Model static_master_changes
+ * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+ * This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+ * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ */
+export type static_master_changes = $Result.DefaultSelection<Prisma.$static_master_changesPayload>
 
 /**
  * Enums
@@ -1135,7 +1142,8 @@ export type payout_status = (typeof payout_status)[keyof typeof payout_status]
 
 
 export const prompt_families_purpose: {
-  spot_guide_manuscript: 'spot_guide_manuscript'
+  spot_guide_manuscript: 'spot_guide_manuscript',
+  dish_category_recommendations: 'dish_category_recommendations'
 };
 
 export type prompt_families_purpose = (typeof prompt_families_purpose)[keyof typeof prompt_families_purpose]
@@ -3057,6 +3065,16 @@ export class PrismaClient<
     * ```
     */
   get leads(): Prisma.leadsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.static_master_changes`: Exposes CRUD operations for the **static_master_changes** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more Static_master_changes
+    * const static_master_changes = await prisma.static_master_changes.findMany()
+    * ```
+    */
+  get static_master_changes(): Prisma.static_master_changesDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -3667,7 +3685,8 @@ export namespace Prisma {
     restaurant_news: 'restaurant_news',
     restaurant_replies: 'restaurant_replies',
     restaurant_social_accounts: 'restaurant_social_accounts',
-    leads: 'leads'
+    leads: 'leads',
+    static_master_changes: 'static_master_changes'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -3683,7 +3702,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads"
+      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -16785,6 +16804,80 @@ export namespace Prisma {
           }
         }
       }
+      static_master_changes: {
+        payload: Prisma.$static_master_changesPayload<ExtArgs>
+        fields: Prisma.static_master_changesFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.static_master_changesFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.static_master_changesFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>
+          }
+          findFirst: {
+            args: Prisma.static_master_changesFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.static_master_changesFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>
+          }
+          findMany: {
+            args: Prisma.static_master_changesFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>[]
+          }
+          create: {
+            args: Prisma.static_master_changesCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>
+          }
+          createMany: {
+            args: Prisma.static_master_changesCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.static_master_changesCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>[]
+          }
+          delete: {
+            args: Prisma.static_master_changesDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>
+          }
+          update: {
+            args: Prisma.static_master_changesUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>
+          }
+          deleteMany: {
+            args: Prisma.static_master_changesDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.static_master_changesUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.static_master_changesUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>[]
+          }
+          upsert: {
+            args: Prisma.static_master_changesUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$static_master_changesPayload>
+          }
+          aggregate: {
+            args: Prisma.Static_master_changesAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateStatic_master_changes>
+          }
+          groupBy: {
+            args: Prisma.static_master_changesGroupByArgs<ExtArgs>
+            result: $Utils.Optional<Static_master_changesGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.static_master_changesCountArgs<ExtArgs>
+            result: $Utils.Optional<Static_master_changesCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -17054,6 +17147,7 @@ export namespace Prisma {
     restaurant_replies?: restaurant_repliesOmit
     restaurant_social_accounts?: restaurant_social_accountsOmit
     leads?: leadsOmit
+    static_master_changes?: static_master_changesOmit
   }
 
   /* Types for Logging */
@@ -21680,18 +21774,24 @@ export namespace Prisma {
     key: string | null
     value: string | null
     description: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type ConfigMaxAggregateOutputType = {
     key: string | null
     value: string | null
     description: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type ConfigCountAggregateOutputType = {
     key: number
     value: number
     description: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -21700,18 +21800,24 @@ export namespace Prisma {
     key?: true
     value?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type ConfigMaxAggregateInputType = {
     key?: true
     value?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type ConfigCountAggregateInputType = {
     key?: true
     value?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -21791,6 +21897,8 @@ export namespace Prisma {
     key: string
     value: string
     description: string | null
+    updated_at: Date
+    updated_by: string
     _count: ConfigCountAggregateOutputType | null
     _min: ConfigMinAggregateOutputType | null
     _max: ConfigMaxAggregateOutputType | null
@@ -21814,27 +21922,35 @@ export namespace Prisma {
     key?: boolean
     value?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["config"]>
 
   export type configSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     key?: boolean
     value?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["config"]>
 
   export type configSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     key?: boolean
     value?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["config"]>
 
   export type configSelectScalar = {
     key?: boolean
     value?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type configOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"key" | "value" | "description", ExtArgs["result"]["config"]>
+  export type configOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"key" | "value" | "description" | "updated_at" | "updated_by", ExtArgs["result"]["config"]>
 
   export type $configPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "config"
@@ -21843,6 +21959,8 @@ export namespace Prisma {
       key: string
       value: string
       description: string | null
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["config"]>
     composites: {}
   }
@@ -22269,6 +22387,8 @@ export namespace Prisma {
     readonly key: FieldRef<"config", 'String'>
     readonly value: FieldRef<"config", 'String'>
     readonly description: FieldRef<"config", 'String'>
+    readonly updated_at: FieldRef<"config", 'DateTime'>
+    readonly updated_by: FieldRef<"config", 'String'>
   }
     
 
@@ -49107,18 +49227,24 @@ export namespace Prisma {
     id: string | null
     name: string | null
     description: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type PermissionsMaxAggregateOutputType = {
     id: string | null
     name: string | null
     description: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type PermissionsCountAggregateOutputType = {
     id: number
     name: number
     description: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -49127,18 +49253,24 @@ export namespace Prisma {
     id?: true
     name?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type PermissionsMaxAggregateInputType = {
     id?: true
     name?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type PermissionsCountAggregateInputType = {
     id?: true
     name?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -49218,6 +49350,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at: Date
+    updated_by: string
     _count: PermissionsCountAggregateOutputType | null
     _min: PermissionsMinAggregateOutputType | null
     _max: PermissionsMaxAggregateOutputType | null
@@ -49241,6 +49375,8 @@ export namespace Prisma {
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     role_permissions?: boolean | permissions$role_permissionsArgs<ExtArgs>
     _count?: boolean | PermissionsCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["permissions"]>
@@ -49249,21 +49385,27 @@ export namespace Prisma {
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["permissions"]>
 
   export type permissionsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["permissions"]>
 
   export type permissionsSelectScalar = {
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type permissionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description", ExtArgs["result"]["permissions"]>
+  export type permissionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description" | "updated_at" | "updated_by", ExtArgs["result"]["permissions"]>
   export type permissionsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     role_permissions?: boolean | permissions$role_permissionsArgs<ExtArgs>
     _count?: boolean | PermissionsCountOutputTypeDefaultArgs<ExtArgs>
@@ -49280,6 +49422,8 @@ export namespace Prisma {
       id: string
       name: string
       description: string
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["permissions"]>
     composites: {}
   }
@@ -49707,6 +49851,8 @@ export namespace Prisma {
     readonly id: FieldRef<"permissions", 'String'>
     readonly name: FieldRef<"permissions", 'String'>
     readonly description: FieldRef<"permissions", 'String'>
+    readonly updated_at: FieldRef<"permissions", 'DateTime'>
+    readonly updated_by: FieldRef<"permissions", 'String'>
   }
     
 
@@ -50163,6 +50309,8 @@ export namespace Prisma {
     description: string | null
     purpose: $Enums.prompt_families_purpose | null
     weight: number | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type Prompt_familiesMaxAggregateOutputType = {
@@ -50171,6 +50319,8 @@ export namespace Prisma {
     description: string | null
     purpose: $Enums.prompt_families_purpose | null
     weight: number | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type Prompt_familiesCountAggregateOutputType = {
@@ -50179,6 +50329,8 @@ export namespace Prisma {
     description: number
     purpose: number
     weight: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -50197,6 +50349,8 @@ export namespace Prisma {
     description?: true
     purpose?: true
     weight?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type Prompt_familiesMaxAggregateInputType = {
@@ -50205,6 +50359,8 @@ export namespace Prisma {
     description?: true
     purpose?: true
     weight?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type Prompt_familiesCountAggregateInputType = {
@@ -50213,6 +50369,8 @@ export namespace Prisma {
     description?: true
     purpose?: true
     weight?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -50308,6 +50466,8 @@ export namespace Prisma {
     description: string
     purpose: $Enums.prompt_families_purpose
     weight: number
+    updated_at: Date
+    updated_by: string
     _count: Prompt_familiesCountAggregateOutputType | null
     _avg: Prompt_familiesAvgAggregateOutputType | null
     _sum: Prompt_familiesSumAggregateOutputType | null
@@ -50335,6 +50495,8 @@ export namespace Prisma {
     description?: boolean
     purpose?: boolean
     weight?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     prompt_variants?: boolean | prompt_families$prompt_variantsArgs<ExtArgs>
     _count?: boolean | Prompt_familiesCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["prompt_families"]>
@@ -50345,6 +50507,8 @@ export namespace Prisma {
     description?: boolean
     purpose?: boolean
     weight?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["prompt_families"]>
 
   export type prompt_familiesSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -50353,6 +50517,8 @@ export namespace Prisma {
     description?: boolean
     purpose?: boolean
     weight?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["prompt_families"]>
 
   export type prompt_familiesSelectScalar = {
@@ -50361,9 +50527,11 @@ export namespace Prisma {
     description?: boolean
     purpose?: boolean
     weight?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type prompt_familiesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description" | "purpose" | "weight", ExtArgs["result"]["prompt_families"]>
+  export type prompt_familiesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description" | "purpose" | "weight" | "updated_at" | "updated_by", ExtArgs["result"]["prompt_families"]>
   export type prompt_familiesInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     prompt_variants?: boolean | prompt_families$prompt_variantsArgs<ExtArgs>
     _count?: boolean | Prompt_familiesCountOutputTypeDefaultArgs<ExtArgs>
@@ -50382,6 +50550,8 @@ export namespace Prisma {
       description: string
       purpose: $Enums.prompt_families_purpose
       weight: number
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["prompt_families"]>
     composites: {}
   }
@@ -50811,6 +50981,8 @@ export namespace Prisma {
     readonly description: FieldRef<"prompt_families", 'String'>
     readonly purpose: FieldRef<"prompt_families", 'prompt_families_purpose'>
     readonly weight: FieldRef<"prompt_families", 'Int'>
+    readonly updated_at: FieldRef<"prompt_families", 'DateTime'>
+    readonly updated_by: FieldRef<"prompt_families", 'String'>
   }
     
 
@@ -52406,6 +52578,8 @@ export namespace Prisma {
     prompt_text: string | null
     improvement_note: string | null
     created_by: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type Prompt_variantsMaxAggregateOutputType = {
@@ -52415,6 +52589,8 @@ export namespace Prisma {
     prompt_text: string | null
     improvement_note: string | null
     created_by: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type Prompt_variantsCountAggregateOutputType = {
@@ -52425,6 +52601,8 @@ export namespace Prisma {
     improvement_note: number
     created_by: number
     metadata: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -52444,6 +52622,8 @@ export namespace Prisma {
     prompt_text?: true
     improvement_note?: true
     created_by?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type Prompt_variantsMaxAggregateInputType = {
@@ -52453,6 +52633,8 @@ export namespace Prisma {
     prompt_text?: true
     improvement_note?: true
     created_by?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type Prompt_variantsCountAggregateInputType = {
@@ -52463,6 +52645,8 @@ export namespace Prisma {
     improvement_note?: true
     created_by?: true
     metadata?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -52560,6 +52744,8 @@ export namespace Prisma {
     improvement_note: string | null
     created_by: string
     metadata: JsonValue | null
+    updated_at: Date
+    updated_by: string
     _count: Prompt_variantsCountAggregateOutputType | null
     _avg: Prompt_variantsAvgAggregateOutputType | null
     _sum: Prompt_variantsSumAggregateOutputType | null
@@ -52589,6 +52775,8 @@ export namespace Prisma {
     improvement_note?: boolean
     created_by?: boolean
     metadata?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     prompt_families?: boolean | prompt_familiesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["prompt_variants"]>
 
@@ -52600,6 +52788,8 @@ export namespace Prisma {
     improvement_note?: boolean
     created_by?: boolean
     metadata?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     prompt_families?: boolean | prompt_familiesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["prompt_variants"]>
 
@@ -52611,6 +52801,8 @@ export namespace Prisma {
     improvement_note?: boolean
     created_by?: boolean
     metadata?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     prompt_families?: boolean | prompt_familiesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["prompt_variants"]>
 
@@ -52622,9 +52814,11 @@ export namespace Prisma {
     improvement_note?: boolean
     created_by?: boolean
     metadata?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type prompt_variantsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "family_id" | "variant_number" | "prompt_text" | "improvement_note" | "created_by" | "metadata", ExtArgs["result"]["prompt_variants"]>
+  export type prompt_variantsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "family_id" | "variant_number" | "prompt_text" | "improvement_note" | "created_by" | "metadata" | "updated_at" | "updated_by", ExtArgs["result"]["prompt_variants"]>
   export type prompt_variantsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     prompt_families?: boolean | prompt_familiesDefaultArgs<ExtArgs>
   }
@@ -52648,6 +52842,8 @@ export namespace Prisma {
       improvement_note: string | null
       created_by: string
       metadata: Prisma.JsonValue | null
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["prompt_variants"]>
     composites: {}
   }
@@ -53079,6 +53275,8 @@ export namespace Prisma {
     readonly improvement_note: FieldRef<"prompt_variants", 'String'>
     readonly created_by: FieldRef<"prompt_variants", 'String'>
     readonly metadata: FieldRef<"prompt_variants", 'Json'>
+    readonly updated_at: FieldRef<"prompt_variants", 'DateTime'>
+    readonly updated_by: FieldRef<"prompt_variants", 'String'>
   }
     
 
@@ -62224,16 +62422,22 @@ export namespace Prisma {
   export type Role_permissionsMinAggregateOutputType = {
     role_id: string | null
     permission_id: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type Role_permissionsMaxAggregateOutputType = {
     role_id: string | null
     permission_id: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type Role_permissionsCountAggregateOutputType = {
     role_id: number
     permission_id: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -62241,16 +62445,22 @@ export namespace Prisma {
   export type Role_permissionsMinAggregateInputType = {
     role_id?: true
     permission_id?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type Role_permissionsMaxAggregateInputType = {
     role_id?: true
     permission_id?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type Role_permissionsCountAggregateInputType = {
     role_id?: true
     permission_id?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -62329,6 +62539,8 @@ export namespace Prisma {
   export type Role_permissionsGroupByOutputType = {
     role_id: string
     permission_id: string
+    updated_at: Date
+    updated_by: string
     _count: Role_permissionsCountAggregateOutputType | null
     _min: Role_permissionsMinAggregateOutputType | null
     _max: Role_permissionsMaxAggregateOutputType | null
@@ -62351,6 +62563,8 @@ export namespace Prisma {
   export type role_permissionsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     role_id?: boolean
     permission_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     permissions?: boolean | permissionsDefaultArgs<ExtArgs>
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["role_permissions"]>
@@ -62358,6 +62572,8 @@ export namespace Prisma {
   export type role_permissionsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     role_id?: boolean
     permission_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     permissions?: boolean | permissionsDefaultArgs<ExtArgs>
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["role_permissions"]>
@@ -62365,6 +62581,8 @@ export namespace Prisma {
   export type role_permissionsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     role_id?: boolean
     permission_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     permissions?: boolean | permissionsDefaultArgs<ExtArgs>
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["role_permissions"]>
@@ -62372,9 +62590,11 @@ export namespace Prisma {
   export type role_permissionsSelectScalar = {
     role_id?: boolean
     permission_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type role_permissionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"role_id" | "permission_id", ExtArgs["result"]["role_permissions"]>
+  export type role_permissionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"role_id" | "permission_id" | "updated_at" | "updated_by", ExtArgs["result"]["role_permissions"]>
   export type role_permissionsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     permissions?: boolean | permissionsDefaultArgs<ExtArgs>
     roles?: boolean | rolesDefaultArgs<ExtArgs>
@@ -62397,6 +62617,8 @@ export namespace Prisma {
     scalars: $Extensions.GetPayloadResult<{
       role_id: string
       permission_id: string
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["role_permissions"]>
     composites: {}
   }
@@ -62824,6 +63046,8 @@ export namespace Prisma {
   interface role_permissionsFieldRefs {
     readonly role_id: FieldRef<"role_permissions", 'String'>
     readonly permission_id: FieldRef<"role_permissions", 'String'>
+    readonly updated_at: FieldRef<"role_permissions", 'DateTime'>
+    readonly updated_by: FieldRef<"role_permissions", 'String'>
   }
     
 
@@ -63252,18 +63476,24 @@ export namespace Prisma {
     id: string | null
     name: string | null
     description: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type RolesMaxAggregateOutputType = {
     id: string | null
     name: string | null
     description: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type RolesCountAggregateOutputType = {
     id: number
     name: number
     description: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -63272,18 +63502,24 @@ export namespace Prisma {
     id?: true
     name?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type RolesMaxAggregateInputType = {
     id?: true
     name?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type RolesCountAggregateInputType = {
     id?: true
     name?: true
     description?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -63363,6 +63599,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at: Date
+    updated_by: string
     _count: RolesCountAggregateOutputType | null
     _min: RolesMinAggregateOutputType | null
     _max: RolesMaxAggregateOutputType | null
@@ -63386,6 +63624,8 @@ export namespace Prisma {
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     role_permissions?: boolean | roles$role_permissionsArgs<ExtArgs>
     user_roles?: boolean | roles$user_rolesArgs<ExtArgs>
     _count?: boolean | RolesCountOutputTypeDefaultArgs<ExtArgs>
@@ -63395,21 +63635,27 @@ export namespace Prisma {
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["roles"]>
 
   export type rolesSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }, ExtArgs["result"]["roles"]>
 
   export type rolesSelectScalar = {
     id?: boolean
     name?: boolean
     description?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type rolesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description", ExtArgs["result"]["roles"]>
+  export type rolesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description" | "updated_at" | "updated_by", ExtArgs["result"]["roles"]>
   export type rolesInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     role_permissions?: boolean | roles$role_permissionsArgs<ExtArgs>
     user_roles?: boolean | roles$user_rolesArgs<ExtArgs>
@@ -63428,6 +63674,8 @@ export namespace Prisma {
       id: string
       name: string
       description: string
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["roles"]>
     composites: {}
   }
@@ -63856,6 +64104,8 @@ export namespace Prisma {
     readonly id: FieldRef<"roles", 'String'>
     readonly name: FieldRef<"roles", 'String'>
     readonly description: FieldRef<"roles", 'String'>
+    readonly updated_at: FieldRef<"roles", 'DateTime'>
+    readonly updated_by: FieldRef<"roles", 'String'>
   }
     
 
@@ -68398,16 +68648,22 @@ export namespace Prisma {
   export type User_rolesMinAggregateOutputType = {
     user_id: string | null
     role_id: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type User_rolesMaxAggregateOutputType = {
     user_id: string | null
     role_id: string | null
+    updated_at: Date | null
+    updated_by: string | null
   }
 
   export type User_rolesCountAggregateOutputType = {
     user_id: number
     role_id: number
+    updated_at: number
+    updated_by: number
     _all: number
   }
 
@@ -68415,16 +68671,22 @@ export namespace Prisma {
   export type User_rolesMinAggregateInputType = {
     user_id?: true
     role_id?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type User_rolesMaxAggregateInputType = {
     user_id?: true
     role_id?: true
+    updated_at?: true
+    updated_by?: true
   }
 
   export type User_rolesCountAggregateInputType = {
     user_id?: true
     role_id?: true
+    updated_at?: true
+    updated_by?: true
     _all?: true
   }
 
@@ -68503,6 +68765,8 @@ export namespace Prisma {
   export type User_rolesGroupByOutputType = {
     user_id: string
     role_id: string
+    updated_at: Date
+    updated_by: string
     _count: User_rolesCountAggregateOutputType | null
     _min: User_rolesMinAggregateOutputType | null
     _max: User_rolesMaxAggregateOutputType | null
@@ -68525,27 +68789,35 @@ export namespace Prisma {
   export type user_rolesSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     user_id?: boolean
     role_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["user_roles"]>
 
   export type user_rolesSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     user_id?: boolean
     role_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["user_roles"]>
 
   export type user_rolesSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     user_id?: boolean
     role_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["user_roles"]>
 
   export type user_rolesSelectScalar = {
     user_id?: boolean
     role_id?: boolean
+    updated_at?: boolean
+    updated_by?: boolean
   }
 
-  export type user_rolesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"user_id" | "role_id", ExtArgs["result"]["user_roles"]>
+  export type user_rolesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"user_id" | "role_id" | "updated_at" | "updated_by", ExtArgs["result"]["user_roles"]>
   export type user_rolesInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     roles?: boolean | rolesDefaultArgs<ExtArgs>
   }
@@ -68564,6 +68836,8 @@ export namespace Prisma {
     scalars: $Extensions.GetPayloadResult<{
       user_id: string
       role_id: string
+      updated_at: Date
+      updated_by: string
     }, ExtArgs["result"]["user_roles"]>
     composites: {}
   }
@@ -68990,6 +69264,8 @@ export namespace Prisma {
   interface user_rolesFieldRefs {
     readonly user_id: FieldRef<"user_roles", 'String'>
     readonly role_id: FieldRef<"user_roles", 'String'>
+    readonly updated_at: FieldRef<"user_roles", 'DateTime'>
+    readonly updated_by: FieldRef<"user_roles", 'String'>
   }
     
 
@@ -233334,6 +233610,1053 @@ export namespace Prisma {
 
 
   /**
+   * Model static_master_changes
+   */
+
+  export type AggregateStatic_master_changes = {
+    _count: Static_master_changesCountAggregateOutputType | null
+    _avg: Static_master_changesAvgAggregateOutputType | null
+    _sum: Static_master_changesSumAggregateOutputType | null
+    _min: Static_master_changesMinAggregateOutputType | null
+    _max: Static_master_changesMaxAggregateOutputType | null
+  }
+
+  export type Static_master_changesAvgAggregateOutputType = {
+    id: number | null
+  }
+
+  export type Static_master_changesSumAggregateOutputType = {
+    id: bigint | null
+  }
+
+  export type Static_master_changesMinAggregateOutputType = {
+    id: bigint | null
+    table_name: string | null
+    operation: string | null
+    changed_by: string | null
+    changed_at: Date | null
+  }
+
+  export type Static_master_changesMaxAggregateOutputType = {
+    id: bigint | null
+    table_name: string | null
+    operation: string | null
+    changed_by: string | null
+    changed_at: Date | null
+  }
+
+  export type Static_master_changesCountAggregateOutputType = {
+    id: number
+    table_name: number
+    operation: number
+    before: number
+    after: number
+    changed_by: number
+    changed_at: number
+    _all: number
+  }
+
+
+  export type Static_master_changesAvgAggregateInputType = {
+    id?: true
+  }
+
+  export type Static_master_changesSumAggregateInputType = {
+    id?: true
+  }
+
+  export type Static_master_changesMinAggregateInputType = {
+    id?: true
+    table_name?: true
+    operation?: true
+    changed_by?: true
+    changed_at?: true
+  }
+
+  export type Static_master_changesMaxAggregateInputType = {
+    id?: true
+    table_name?: true
+    operation?: true
+    changed_by?: true
+    changed_at?: true
+  }
+
+  export type Static_master_changesCountAggregateInputType = {
+    id?: true
+    table_name?: true
+    operation?: true
+    before?: true
+    after?: true
+    changed_by?: true
+    changed_at?: true
+    _all?: true
+  }
+
+  export type Static_master_changesAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which static_master_changes to aggregate.
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of static_master_changes to fetch.
+     */
+    orderBy?: static_master_changesOrderByWithRelationInput | static_master_changesOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: static_master_changesWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` static_master_changes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` static_master_changes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned static_master_changes
+    **/
+    _count?: true | Static_master_changesCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: Static_master_changesAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: Static_master_changesSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: Static_master_changesMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: Static_master_changesMaxAggregateInputType
+  }
+
+  export type GetStatic_master_changesAggregateType<T extends Static_master_changesAggregateArgs> = {
+        [P in keyof T & keyof AggregateStatic_master_changes]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateStatic_master_changes[P]>
+      : GetScalarType<T[P], AggregateStatic_master_changes[P]>
+  }
+
+
+
+
+  export type static_master_changesGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: static_master_changesWhereInput
+    orderBy?: static_master_changesOrderByWithAggregationInput | static_master_changesOrderByWithAggregationInput[]
+    by: Static_master_changesScalarFieldEnum[] | Static_master_changesScalarFieldEnum
+    having?: static_master_changesScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: Static_master_changesCountAggregateInputType | true
+    _avg?: Static_master_changesAvgAggregateInputType
+    _sum?: Static_master_changesSumAggregateInputType
+    _min?: Static_master_changesMinAggregateInputType
+    _max?: Static_master_changesMaxAggregateInputType
+  }
+
+  export type Static_master_changesGroupByOutputType = {
+    id: bigint
+    table_name: string
+    operation: string
+    before: JsonValue | null
+    after: JsonValue | null
+    changed_by: string
+    changed_at: Date
+    _count: Static_master_changesCountAggregateOutputType | null
+    _avg: Static_master_changesAvgAggregateOutputType | null
+    _sum: Static_master_changesSumAggregateOutputType | null
+    _min: Static_master_changesMinAggregateOutputType | null
+    _max: Static_master_changesMaxAggregateOutputType | null
+  }
+
+  type GetStatic_master_changesGroupByPayload<T extends static_master_changesGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<Static_master_changesGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof Static_master_changesGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], Static_master_changesGroupByOutputType[P]>
+            : GetScalarType<T[P], Static_master_changesGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type static_master_changesSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    table_name?: boolean
+    operation?: boolean
+    before?: boolean
+    after?: boolean
+    changed_by?: boolean
+    changed_at?: boolean
+  }, ExtArgs["result"]["static_master_changes"]>
+
+  export type static_master_changesSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    table_name?: boolean
+    operation?: boolean
+    before?: boolean
+    after?: boolean
+    changed_by?: boolean
+    changed_at?: boolean
+  }, ExtArgs["result"]["static_master_changes"]>
+
+  export type static_master_changesSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    table_name?: boolean
+    operation?: boolean
+    before?: boolean
+    after?: boolean
+    changed_by?: boolean
+    changed_at?: boolean
+  }, ExtArgs["result"]["static_master_changes"]>
+
+  export type static_master_changesSelectScalar = {
+    id?: boolean
+    table_name?: boolean
+    operation?: boolean
+    before?: boolean
+    after?: boolean
+    changed_by?: boolean
+    changed_at?: boolean
+  }
+
+  export type static_master_changesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "table_name" | "operation" | "before" | "after" | "changed_by" | "changed_at", ExtArgs["result"]["static_master_changes"]>
+
+  export type $static_master_changesPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "static_master_changes"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: bigint
+      table_name: string
+      operation: string
+      before: Prisma.JsonValue | null
+      after: Prisma.JsonValue | null
+      changed_by: string
+      changed_at: Date
+    }, ExtArgs["result"]["static_master_changes"]>
+    composites: {}
+  }
+
+  type static_master_changesGetPayload<S extends boolean | null | undefined | static_master_changesDefaultArgs> = $Result.GetResult<Prisma.$static_master_changesPayload, S>
+
+  type static_master_changesCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<static_master_changesFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: Static_master_changesCountAggregateInputType | true
+    }
+
+  export interface static_master_changesDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['static_master_changes'], meta: { name: 'static_master_changes' } }
+    /**
+     * Find zero or one Static_master_changes that matches the filter.
+     * @param {static_master_changesFindUniqueArgs} args - Arguments to find a Static_master_changes
+     * @example
+     * // Get one Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends static_master_changesFindUniqueArgs>(args: SelectSubset<T, static_master_changesFindUniqueArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one Static_master_changes that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {static_master_changesFindUniqueOrThrowArgs} args - Arguments to find a Static_master_changes
+     * @example
+     * // Get one Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends static_master_changesFindUniqueOrThrowArgs>(args: SelectSubset<T, static_master_changesFindUniqueOrThrowArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Static_master_changes that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {static_master_changesFindFirstArgs} args - Arguments to find a Static_master_changes
+     * @example
+     * // Get one Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends static_master_changesFindFirstArgs>(args?: SelectSubset<T, static_master_changesFindFirstArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Static_master_changes that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {static_master_changesFindFirstOrThrowArgs} args - Arguments to find a Static_master_changes
+     * @example
+     * // Get one Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends static_master_changesFindFirstOrThrowArgs>(args?: SelectSubset<T, static_master_changesFindFirstOrThrowArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more Static_master_changes that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {static_master_changesFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.findMany()
+     * 
+     * // Get first 10 Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const static_master_changesWithIdOnly = await prisma.static_master_changes.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends static_master_changesFindManyArgs>(args?: SelectSubset<T, static_master_changesFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a Static_master_changes.
+     * @param {static_master_changesCreateArgs} args - Arguments to create a Static_master_changes.
+     * @example
+     * // Create one Static_master_changes
+     * const Static_master_changes = await prisma.static_master_changes.create({
+     *   data: {
+     *     // ... data to create a Static_master_changes
+     *   }
+     * })
+     * 
+     */
+    create<T extends static_master_changesCreateArgs>(args: SelectSubset<T, static_master_changesCreateArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many Static_master_changes.
+     * @param {static_master_changesCreateManyArgs} args - Arguments to create many Static_master_changes.
+     * @example
+     * // Create many Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends static_master_changesCreateManyArgs>(args?: SelectSubset<T, static_master_changesCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many Static_master_changes and returns the data saved in the database.
+     * @param {static_master_changesCreateManyAndReturnArgs} args - Arguments to create many Static_master_changes.
+     * @example
+     * // Create many Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many Static_master_changes and only return the `id`
+     * const static_master_changesWithIdOnly = await prisma.static_master_changes.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends static_master_changesCreateManyAndReturnArgs>(args?: SelectSubset<T, static_master_changesCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a Static_master_changes.
+     * @param {static_master_changesDeleteArgs} args - Arguments to delete one Static_master_changes.
+     * @example
+     * // Delete one Static_master_changes
+     * const Static_master_changes = await prisma.static_master_changes.delete({
+     *   where: {
+     *     // ... filter to delete one Static_master_changes
+     *   }
+     * })
+     * 
+     */
+    delete<T extends static_master_changesDeleteArgs>(args: SelectSubset<T, static_master_changesDeleteArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one Static_master_changes.
+     * @param {static_master_changesUpdateArgs} args - Arguments to update one Static_master_changes.
+     * @example
+     * // Update one Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends static_master_changesUpdateArgs>(args: SelectSubset<T, static_master_changesUpdateArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more Static_master_changes.
+     * @param {static_master_changesDeleteManyArgs} args - Arguments to filter Static_master_changes to delete.
+     * @example
+     * // Delete a few Static_master_changes
+     * const { count } = await prisma.static_master_changes.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends static_master_changesDeleteManyArgs>(args?: SelectSubset<T, static_master_changesDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Static_master_changes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {static_master_changesUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends static_master_changesUpdateManyArgs>(args: SelectSubset<T, static_master_changesUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Static_master_changes and returns the data updated in the database.
+     * @param {static_master_changesUpdateManyAndReturnArgs} args - Arguments to update many Static_master_changes.
+     * @example
+     * // Update many Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more Static_master_changes and only return the `id`
+     * const static_master_changesWithIdOnly = await prisma.static_master_changes.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends static_master_changesUpdateManyAndReturnArgs>(args: SelectSubset<T, static_master_changesUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one Static_master_changes.
+     * @param {static_master_changesUpsertArgs} args - Arguments to update or create a Static_master_changes.
+     * @example
+     * // Update or create a Static_master_changes
+     * const static_master_changes = await prisma.static_master_changes.upsert({
+     *   create: {
+     *     // ... data to create a Static_master_changes
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the Static_master_changes we want to update
+     *   }
+     * })
+     */
+    upsert<T extends static_master_changesUpsertArgs>(args: SelectSubset<T, static_master_changesUpsertArgs<ExtArgs>>): Prisma__static_master_changesClient<$Result.GetResult<Prisma.$static_master_changesPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of Static_master_changes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {static_master_changesCountArgs} args - Arguments to filter Static_master_changes to count.
+     * @example
+     * // Count the number of Static_master_changes
+     * const count = await prisma.static_master_changes.count({
+     *   where: {
+     *     // ... the filter for the Static_master_changes we want to count
+     *   }
+     * })
+    **/
+    count<T extends static_master_changesCountArgs>(
+      args?: Subset<T, static_master_changesCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], Static_master_changesCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a Static_master_changes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {Static_master_changesAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends Static_master_changesAggregateArgs>(args: Subset<T, Static_master_changesAggregateArgs>): Prisma.PrismaPromise<GetStatic_master_changesAggregateType<T>>
+
+    /**
+     * Group by Static_master_changes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {static_master_changesGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends static_master_changesGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: static_master_changesGroupByArgs['orderBy'] }
+        : { orderBy?: static_master_changesGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, static_master_changesGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetStatic_master_changesGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the static_master_changes model
+   */
+  readonly fields: static_master_changesFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for static_master_changes.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__static_master_changesClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the static_master_changes model
+   */
+  interface static_master_changesFieldRefs {
+    readonly id: FieldRef<"static_master_changes", 'BigInt'>
+    readonly table_name: FieldRef<"static_master_changes", 'String'>
+    readonly operation: FieldRef<"static_master_changes", 'String'>
+    readonly before: FieldRef<"static_master_changes", 'Json'>
+    readonly after: FieldRef<"static_master_changes", 'Json'>
+    readonly changed_by: FieldRef<"static_master_changes", 'String'>
+    readonly changed_at: FieldRef<"static_master_changes", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * static_master_changes findUnique
+   */
+  export type static_master_changesFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * Filter, which static_master_changes to fetch.
+     */
+    where: static_master_changesWhereUniqueInput
+  }
+
+  /**
+   * static_master_changes findUniqueOrThrow
+   */
+  export type static_master_changesFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * Filter, which static_master_changes to fetch.
+     */
+    where: static_master_changesWhereUniqueInput
+  }
+
+  /**
+   * static_master_changes findFirst
+   */
+  export type static_master_changesFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * Filter, which static_master_changes to fetch.
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of static_master_changes to fetch.
+     */
+    orderBy?: static_master_changesOrderByWithRelationInput | static_master_changesOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for static_master_changes.
+     */
+    cursor?: static_master_changesWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` static_master_changes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` static_master_changes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of static_master_changes.
+     */
+    distinct?: Static_master_changesScalarFieldEnum | Static_master_changesScalarFieldEnum[]
+  }
+
+  /**
+   * static_master_changes findFirstOrThrow
+   */
+  export type static_master_changesFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * Filter, which static_master_changes to fetch.
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of static_master_changes to fetch.
+     */
+    orderBy?: static_master_changesOrderByWithRelationInput | static_master_changesOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for static_master_changes.
+     */
+    cursor?: static_master_changesWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` static_master_changes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` static_master_changes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of static_master_changes.
+     */
+    distinct?: Static_master_changesScalarFieldEnum | Static_master_changesScalarFieldEnum[]
+  }
+
+  /**
+   * static_master_changes findMany
+   */
+  export type static_master_changesFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * Filter, which static_master_changes to fetch.
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of static_master_changes to fetch.
+     */
+    orderBy?: static_master_changesOrderByWithRelationInput | static_master_changesOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing static_master_changes.
+     */
+    cursor?: static_master_changesWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` static_master_changes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` static_master_changes.
+     */
+    skip?: number
+    distinct?: Static_master_changesScalarFieldEnum | Static_master_changesScalarFieldEnum[]
+  }
+
+  /**
+   * static_master_changes create
+   */
+  export type static_master_changesCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * The data needed to create a static_master_changes.
+     */
+    data: XOR<static_master_changesCreateInput, static_master_changesUncheckedCreateInput>
+  }
+
+  /**
+   * static_master_changes createMany
+   */
+  export type static_master_changesCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many static_master_changes.
+     */
+    data: static_master_changesCreateManyInput | static_master_changesCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * static_master_changes createManyAndReturn
+   */
+  export type static_master_changesCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * The data used to create many static_master_changes.
+     */
+    data: static_master_changesCreateManyInput | static_master_changesCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * static_master_changes update
+   */
+  export type static_master_changesUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * The data needed to update a static_master_changes.
+     */
+    data: XOR<static_master_changesUpdateInput, static_master_changesUncheckedUpdateInput>
+    /**
+     * Choose, which static_master_changes to update.
+     */
+    where: static_master_changesWhereUniqueInput
+  }
+
+  /**
+   * static_master_changes updateMany
+   */
+  export type static_master_changesUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update static_master_changes.
+     */
+    data: XOR<static_master_changesUpdateManyMutationInput, static_master_changesUncheckedUpdateManyInput>
+    /**
+     * Filter which static_master_changes to update
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * Limit how many static_master_changes to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * static_master_changes updateManyAndReturn
+   */
+  export type static_master_changesUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * The data used to update static_master_changes.
+     */
+    data: XOR<static_master_changesUpdateManyMutationInput, static_master_changesUncheckedUpdateManyInput>
+    /**
+     * Filter which static_master_changes to update
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * Limit how many static_master_changes to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * static_master_changes upsert
+   */
+  export type static_master_changesUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * The filter to search for the static_master_changes to update in case it exists.
+     */
+    where: static_master_changesWhereUniqueInput
+    /**
+     * In case the static_master_changes found by the `where` argument doesn't exist, create a new static_master_changes with this data.
+     */
+    create: XOR<static_master_changesCreateInput, static_master_changesUncheckedCreateInput>
+    /**
+     * In case the static_master_changes was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<static_master_changesUpdateInput, static_master_changesUncheckedUpdateInput>
+  }
+
+  /**
+   * static_master_changes delete
+   */
+  export type static_master_changesDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+    /**
+     * Filter which static_master_changes to delete.
+     */
+    where: static_master_changesWhereUniqueInput
+  }
+
+  /**
+   * static_master_changes deleteMany
+   */
+  export type static_master_changesDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which static_master_changes to delete
+     */
+    where?: static_master_changesWhereInput
+    /**
+     * Limit how many static_master_changes to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * static_master_changes without action
+   */
+  export type static_master_changesDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the static_master_changes
+     */
+    select?: static_master_changesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the static_master_changes
+     */
+    omit?: static_master_changesOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -233365,7 +234688,9 @@ export namespace Prisma {
   export const ConfigScalarFieldEnum: {
     key: 'key',
     value: 'value',
-    description: 'description'
+    description: 'description',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type ConfigScalarFieldEnum = (typeof ConfigScalarFieldEnum)[keyof typeof ConfigScalarFieldEnum]
@@ -233712,7 +235037,9 @@ export namespace Prisma {
   export const PermissionsScalarFieldEnum: {
     id: 'id',
     name: 'name',
-    description: 'description'
+    description: 'description',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type PermissionsScalarFieldEnum = (typeof PermissionsScalarFieldEnum)[keyof typeof PermissionsScalarFieldEnum]
@@ -233723,7 +235050,9 @@ export namespace Prisma {
     name: 'name',
     description: 'description',
     purpose: 'purpose',
-    weight: 'weight'
+    weight: 'weight',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type Prompt_familiesScalarFieldEnum = (typeof Prompt_familiesScalarFieldEnum)[keyof typeof Prompt_familiesScalarFieldEnum]
@@ -233756,7 +235085,9 @@ export namespace Prisma {
     prompt_text: 'prompt_text',
     improvement_note: 'improvement_note',
     created_by: 'created_by',
-    metadata: 'metadata'
+    metadata: 'metadata',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type Prompt_variantsScalarFieldEnum = (typeof Prompt_variantsScalarFieldEnum)[keyof typeof Prompt_variantsScalarFieldEnum]
@@ -233886,7 +235217,9 @@ export namespace Prisma {
 
   export const Role_permissionsScalarFieldEnum: {
     role_id: 'role_id',
-    permission_id: 'permission_id'
+    permission_id: 'permission_id',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type Role_permissionsScalarFieldEnum = (typeof Role_permissionsScalarFieldEnum)[keyof typeof Role_permissionsScalarFieldEnum]
@@ -233895,7 +235228,9 @@ export namespace Prisma {
   export const RolesScalarFieldEnum: {
     id: 'id',
     name: 'name',
-    description: 'description'
+    description: 'description',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type RolesScalarFieldEnum = (typeof RolesScalarFieldEnum)[keyof typeof RolesScalarFieldEnum]
@@ -233952,7 +235287,9 @@ export namespace Prisma {
 
   export const User_rolesScalarFieldEnum: {
     user_id: 'user_id',
-    role_id: 'role_id'
+    role_id: 'role_id',
+    updated_at: 'updated_at',
+    updated_by: 'updated_by'
   };
 
   export type User_rolesScalarFieldEnum = (typeof User_rolesScalarFieldEnum)[keyof typeof User_rolesScalarFieldEnum]
@@ -236367,6 +237704,19 @@ export namespace Prisma {
   export type LeadsScalarFieldEnum = (typeof LeadsScalarFieldEnum)[keyof typeof LeadsScalarFieldEnum]
 
 
+  export const Static_master_changesScalarFieldEnum: {
+    id: 'id',
+    table_name: 'table_name',
+    operation: 'operation',
+    before: 'before',
+    after: 'after',
+    changed_by: 'changed_by',
+    changed_at: 'changed_at'
+  };
+
+  export type Static_master_changesScalarFieldEnum = (typeof Static_master_changesScalarFieldEnum)[keyof typeof Static_master_changesScalarFieldEnum]
+
+
   export const SortOrder: {
     asc: 'asc',
     desc: 'desc'
@@ -236691,12 +238041,16 @@ export namespace Prisma {
     key?: StringFilter<"config"> | string
     value?: StringFilter<"config"> | string
     description?: StringNullableFilter<"config"> | string | null
+    updated_at?: DateTimeFilter<"config"> | Date | string
+    updated_by?: StringFilter<"config"> | string
   }
 
   export type configOrderByWithRelationInput = {
     key?: SortOrder
     value?: SortOrder
     description?: SortOrderInput | SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type configWhereUniqueInput = Prisma.AtLeast<{
@@ -236706,12 +238060,16 @@ export namespace Prisma {
     NOT?: configWhereInput | configWhereInput[]
     value?: StringFilter<"config"> | string
     description?: StringNullableFilter<"config"> | string | null
+    updated_at?: DateTimeFilter<"config"> | Date | string
+    updated_by?: StringFilter<"config"> | string
   }, "key">
 
   export type configOrderByWithAggregationInput = {
     key?: SortOrder
     value?: SortOrder
     description?: SortOrderInput | SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: configCountOrderByAggregateInput
     _max?: configMaxOrderByAggregateInput
     _min?: configMinOrderByAggregateInput
@@ -236724,6 +238082,8 @@ export namespace Prisma {
     key?: StringWithAggregatesFilter<"config"> | string
     value?: StringWithAggregatesFilter<"config"> | string
     description?: StringNullableWithAggregatesFilter<"config"> | string | null
+    updated_at?: DateTimeWithAggregatesFilter<"config"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"config"> | string
   }
 
   export type content_reportsWhereInput = {
@@ -238552,6 +239912,8 @@ export namespace Prisma {
     id?: UuidFilter<"permissions"> | string
     name?: StringFilter<"permissions"> | string
     description?: StringFilter<"permissions"> | string
+    updated_at?: DateTimeFilter<"permissions"> | Date | string
+    updated_by?: StringFilter<"permissions"> | string
     role_permissions?: Role_permissionsListRelationFilter
   }
 
@@ -238559,6 +239921,8 @@ export namespace Prisma {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     role_permissions?: role_permissionsOrderByRelationAggregateInput
   }
 
@@ -238569,6 +239933,8 @@ export namespace Prisma {
     OR?: permissionsWhereInput[]
     NOT?: permissionsWhereInput | permissionsWhereInput[]
     description?: StringFilter<"permissions"> | string
+    updated_at?: DateTimeFilter<"permissions"> | Date | string
+    updated_by?: StringFilter<"permissions"> | string
     role_permissions?: Role_permissionsListRelationFilter
   }, "id" | "name">
 
@@ -238576,6 +239942,8 @@ export namespace Prisma {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: permissionsCountOrderByAggregateInput
     _max?: permissionsMaxOrderByAggregateInput
     _min?: permissionsMinOrderByAggregateInput
@@ -238588,6 +239956,8 @@ export namespace Prisma {
     id?: UuidWithAggregatesFilter<"permissions"> | string
     name?: StringWithAggregatesFilter<"permissions"> | string
     description?: StringWithAggregatesFilter<"permissions"> | string
+    updated_at?: DateTimeWithAggregatesFilter<"permissions"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"permissions"> | string
   }
 
   export type prompt_familiesWhereInput = {
@@ -238599,6 +239969,8 @@ export namespace Prisma {
     description?: StringFilter<"prompt_families"> | string
     purpose?: Enumprompt_families_purposeFilter<"prompt_families"> | $Enums.prompt_families_purpose
     weight?: IntFilter<"prompt_families"> | number
+    updated_at?: DateTimeFilter<"prompt_families"> | Date | string
+    updated_by?: StringFilter<"prompt_families"> | string
     prompt_variants?: Prompt_variantsListRelationFilter
   }
 
@@ -238608,6 +239980,8 @@ export namespace Prisma {
     description?: SortOrder
     purpose?: SortOrder
     weight?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     prompt_variants?: prompt_variantsOrderByRelationAggregateInput
   }
 
@@ -238620,6 +239994,8 @@ export namespace Prisma {
     description?: StringFilter<"prompt_families"> | string
     purpose?: Enumprompt_families_purposeFilter<"prompt_families"> | $Enums.prompt_families_purpose
     weight?: IntFilter<"prompt_families"> | number
+    updated_at?: DateTimeFilter<"prompt_families"> | Date | string
+    updated_by?: StringFilter<"prompt_families"> | string
     prompt_variants?: Prompt_variantsListRelationFilter
   }, "id">
 
@@ -238629,6 +240005,8 @@ export namespace Prisma {
     description?: SortOrder
     purpose?: SortOrder
     weight?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: prompt_familiesCountOrderByAggregateInput
     _avg?: prompt_familiesAvgOrderByAggregateInput
     _max?: prompt_familiesMaxOrderByAggregateInput
@@ -238645,6 +240023,8 @@ export namespace Prisma {
     description?: StringWithAggregatesFilter<"prompt_families"> | string
     purpose?: Enumprompt_families_purposeWithAggregatesFilter<"prompt_families"> | $Enums.prompt_families_purpose
     weight?: IntWithAggregatesFilter<"prompt_families"> | number
+    updated_at?: DateTimeWithAggregatesFilter<"prompt_families"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"prompt_families"> | string
   }
 
   export type prompt_usagesWhereInput = {
@@ -238757,6 +240137,8 @@ export namespace Prisma {
     improvement_note?: StringNullableFilter<"prompt_variants"> | string | null
     created_by?: StringFilter<"prompt_variants"> | string
     metadata?: JsonNullableFilter<"prompt_variants">
+    updated_at?: DateTimeFilter<"prompt_variants"> | Date | string
+    updated_by?: StringFilter<"prompt_variants"> | string
     prompt_families?: XOR<Prompt_familiesScalarRelationFilter, prompt_familiesWhereInput>
   }
 
@@ -238768,6 +240150,8 @@ export namespace Prisma {
     improvement_note?: SortOrderInput | SortOrder
     created_by?: SortOrder
     metadata?: SortOrderInput | SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     prompt_families?: prompt_familiesOrderByWithRelationInput
   }
 
@@ -238783,6 +240167,8 @@ export namespace Prisma {
     improvement_note?: StringNullableFilter<"prompt_variants"> | string | null
     created_by?: StringFilter<"prompt_variants"> | string
     metadata?: JsonNullableFilter<"prompt_variants">
+    updated_at?: DateTimeFilter<"prompt_variants"> | Date | string
+    updated_by?: StringFilter<"prompt_variants"> | string
     prompt_families?: XOR<Prompt_familiesScalarRelationFilter, prompt_familiesWhereInput>
   }, "id" | "family_id_variant_number">
 
@@ -238794,6 +240180,8 @@ export namespace Prisma {
     improvement_note?: SortOrderInput | SortOrder
     created_by?: SortOrder
     metadata?: SortOrderInput | SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: prompt_variantsCountOrderByAggregateInput
     _avg?: prompt_variantsAvgOrderByAggregateInput
     _max?: prompt_variantsMaxOrderByAggregateInput
@@ -238812,6 +240200,8 @@ export namespace Prisma {
     improvement_note?: StringNullableWithAggregatesFilter<"prompt_variants"> | string | null
     created_by?: StringWithAggregatesFilter<"prompt_variants"> | string
     metadata?: JsonNullableWithAggregatesFilter<"prompt_variants">
+    updated_at?: DateTimeWithAggregatesFilter<"prompt_variants"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"prompt_variants"> | string
   }
 
   export type reactionsWhereInput = {
@@ -239507,6 +240897,8 @@ export namespace Prisma {
     NOT?: role_permissionsWhereInput | role_permissionsWhereInput[]
     role_id?: UuidFilter<"role_permissions"> | string
     permission_id?: UuidFilter<"role_permissions"> | string
+    updated_at?: DateTimeFilter<"role_permissions"> | Date | string
+    updated_by?: StringFilter<"role_permissions"> | string
     permissions?: XOR<PermissionsScalarRelationFilter, permissionsWhereInput>
     roles?: XOR<RolesScalarRelationFilter, rolesWhereInput>
   }
@@ -239514,6 +240906,8 @@ export namespace Prisma {
   export type role_permissionsOrderByWithRelationInput = {
     role_id?: SortOrder
     permission_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     permissions?: permissionsOrderByWithRelationInput
     roles?: rolesOrderByWithRelationInput
   }
@@ -239525,6 +240919,8 @@ export namespace Prisma {
     NOT?: role_permissionsWhereInput | role_permissionsWhereInput[]
     role_id?: UuidFilter<"role_permissions"> | string
     permission_id?: UuidFilter<"role_permissions"> | string
+    updated_at?: DateTimeFilter<"role_permissions"> | Date | string
+    updated_by?: StringFilter<"role_permissions"> | string
     permissions?: XOR<PermissionsScalarRelationFilter, permissionsWhereInput>
     roles?: XOR<RolesScalarRelationFilter, rolesWhereInput>
   }, "role_id_permission_id">
@@ -239532,6 +240928,8 @@ export namespace Prisma {
   export type role_permissionsOrderByWithAggregationInput = {
     role_id?: SortOrder
     permission_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: role_permissionsCountOrderByAggregateInput
     _max?: role_permissionsMaxOrderByAggregateInput
     _min?: role_permissionsMinOrderByAggregateInput
@@ -239543,6 +240941,8 @@ export namespace Prisma {
     NOT?: role_permissionsScalarWhereWithAggregatesInput | role_permissionsScalarWhereWithAggregatesInput[]
     role_id?: UuidWithAggregatesFilter<"role_permissions"> | string
     permission_id?: UuidWithAggregatesFilter<"role_permissions"> | string
+    updated_at?: DateTimeWithAggregatesFilter<"role_permissions"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"role_permissions"> | string
   }
 
   export type rolesWhereInput = {
@@ -239552,6 +240952,8 @@ export namespace Prisma {
     id?: UuidFilter<"roles"> | string
     name?: StringFilter<"roles"> | string
     description?: StringFilter<"roles"> | string
+    updated_at?: DateTimeFilter<"roles"> | Date | string
+    updated_by?: StringFilter<"roles"> | string
     role_permissions?: Role_permissionsListRelationFilter
     user_roles?: User_rolesListRelationFilter
   }
@@ -239560,6 +240962,8 @@ export namespace Prisma {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     role_permissions?: role_permissionsOrderByRelationAggregateInput
     user_roles?: user_rolesOrderByRelationAggregateInput
   }
@@ -239571,6 +240975,8 @@ export namespace Prisma {
     OR?: rolesWhereInput[]
     NOT?: rolesWhereInput | rolesWhereInput[]
     description?: StringFilter<"roles"> | string
+    updated_at?: DateTimeFilter<"roles"> | Date | string
+    updated_by?: StringFilter<"roles"> | string
     role_permissions?: Role_permissionsListRelationFilter
     user_roles?: User_rolesListRelationFilter
   }, "id" | "name">
@@ -239579,6 +240985,8 @@ export namespace Prisma {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: rolesCountOrderByAggregateInput
     _max?: rolesMaxOrderByAggregateInput
     _min?: rolesMinOrderByAggregateInput
@@ -239591,6 +240999,8 @@ export namespace Prisma {
     id?: UuidWithAggregatesFilter<"roles"> | string
     name?: StringWithAggregatesFilter<"roles"> | string
     description?: StringWithAggregatesFilter<"roles"> | string
+    updated_at?: DateTimeWithAggregatesFilter<"roles"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"roles"> | string
   }
 
   export type share_linksWhereInput = {
@@ -239836,12 +241246,16 @@ export namespace Prisma {
     NOT?: user_rolesWhereInput | user_rolesWhereInput[]
     user_id?: UuidFilter<"user_roles"> | string
     role_id?: UuidFilter<"user_roles"> | string
+    updated_at?: DateTimeFilter<"user_roles"> | Date | string
+    updated_by?: StringFilter<"user_roles"> | string
     roles?: XOR<RolesScalarRelationFilter, rolesWhereInput>
   }
 
   export type user_rolesOrderByWithRelationInput = {
     user_id?: SortOrder
     role_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     roles?: rolesOrderByWithRelationInput
   }
 
@@ -239852,12 +241266,16 @@ export namespace Prisma {
     NOT?: user_rolesWhereInput | user_rolesWhereInput[]
     user_id?: UuidFilter<"user_roles"> | string
     role_id?: UuidFilter<"user_roles"> | string
+    updated_at?: DateTimeFilter<"user_roles"> | Date | string
+    updated_by?: StringFilter<"user_roles"> | string
     roles?: XOR<RolesScalarRelationFilter, rolesWhereInput>
   }, "user_id_role_id">
 
   export type user_rolesOrderByWithAggregationInput = {
     user_id?: SortOrder
     role_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
     _count?: user_rolesCountOrderByAggregateInput
     _max?: user_rolesMaxOrderByAggregateInput
     _min?: user_rolesMinOrderByAggregateInput
@@ -239869,6 +241287,8 @@ export namespace Prisma {
     NOT?: user_rolesScalarWhereWithAggregatesInput | user_rolesScalarWhereWithAggregatesInput[]
     user_id?: UuidWithAggregatesFilter<"user_roles"> | string
     role_id?: UuidWithAggregatesFilter<"user_roles"> | string
+    updated_at?: DateTimeWithAggregatesFilter<"user_roles"> | Date | string
+    updated_by?: StringWithAggregatesFilter<"user_roles"> | string
   }
 
   export type usersWhereInput = {
@@ -252975,6 +254395,70 @@ export namespace Prisma {
     purged_at?: DateTimeNullableWithAggregatesFilter<"leads"> | Date | string | null
   }
 
+  export type static_master_changesWhereInput = {
+    AND?: static_master_changesWhereInput | static_master_changesWhereInput[]
+    OR?: static_master_changesWhereInput[]
+    NOT?: static_master_changesWhereInput | static_master_changesWhereInput[]
+    id?: BigIntFilter<"static_master_changes"> | bigint | number
+    table_name?: StringFilter<"static_master_changes"> | string
+    operation?: StringFilter<"static_master_changes"> | string
+    before?: JsonNullableFilter<"static_master_changes">
+    after?: JsonNullableFilter<"static_master_changes">
+    changed_by?: StringFilter<"static_master_changes"> | string
+    changed_at?: DateTimeFilter<"static_master_changes"> | Date | string
+  }
+
+  export type static_master_changesOrderByWithRelationInput = {
+    id?: SortOrder
+    table_name?: SortOrder
+    operation?: SortOrder
+    before?: SortOrderInput | SortOrder
+    after?: SortOrderInput | SortOrder
+    changed_by?: SortOrder
+    changed_at?: SortOrder
+  }
+
+  export type static_master_changesWhereUniqueInput = Prisma.AtLeast<{
+    id?: bigint | number
+    AND?: static_master_changesWhereInput | static_master_changesWhereInput[]
+    OR?: static_master_changesWhereInput[]
+    NOT?: static_master_changesWhereInput | static_master_changesWhereInput[]
+    table_name?: StringFilter<"static_master_changes"> | string
+    operation?: StringFilter<"static_master_changes"> | string
+    before?: JsonNullableFilter<"static_master_changes">
+    after?: JsonNullableFilter<"static_master_changes">
+    changed_by?: StringFilter<"static_master_changes"> | string
+    changed_at?: DateTimeFilter<"static_master_changes"> | Date | string
+  }, "id">
+
+  export type static_master_changesOrderByWithAggregationInput = {
+    id?: SortOrder
+    table_name?: SortOrder
+    operation?: SortOrder
+    before?: SortOrderInput | SortOrder
+    after?: SortOrderInput | SortOrder
+    changed_by?: SortOrder
+    changed_at?: SortOrder
+    _count?: static_master_changesCountOrderByAggregateInput
+    _avg?: static_master_changesAvgOrderByAggregateInput
+    _max?: static_master_changesMaxOrderByAggregateInput
+    _min?: static_master_changesMinOrderByAggregateInput
+    _sum?: static_master_changesSumOrderByAggregateInput
+  }
+
+  export type static_master_changesScalarWhereWithAggregatesInput = {
+    AND?: static_master_changesScalarWhereWithAggregatesInput | static_master_changesScalarWhereWithAggregatesInput[]
+    OR?: static_master_changesScalarWhereWithAggregatesInput[]
+    NOT?: static_master_changesScalarWhereWithAggregatesInput | static_master_changesScalarWhereWithAggregatesInput[]
+    id?: BigIntWithAggregatesFilter<"static_master_changes"> | bigint | number
+    table_name?: StringWithAggregatesFilter<"static_master_changes"> | string
+    operation?: StringWithAggregatesFilter<"static_master_changes"> | string
+    before?: JsonNullableWithAggregatesFilter<"static_master_changes">
+    after?: JsonNullableWithAggregatesFilter<"static_master_changes">
+    changed_by?: StringWithAggregatesFilter<"static_master_changes"> | string
+    changed_at?: DateTimeWithAggregatesFilter<"static_master_changes"> | Date | string
+  }
+
   export type backend_event_logsCreateInput = {
     id: string
     event_name?: string | null
@@ -253063,42 +254547,56 @@ export namespace Prisma {
     key: string
     value: string
     description?: string | null
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type configUncheckedCreateInput = {
     key: string
     value: string
     description?: string | null
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type configUpdateInput = {
     key?: StringFieldUpdateOperationsInput | string
     value?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type configUncheckedUpdateInput = {
     key?: StringFieldUpdateOperationsInput | string
     value?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type configCreateManyInput = {
     key: string
     value: string
     description?: string | null
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type configUpdateManyMutationInput = {
     key?: StringFieldUpdateOperationsInput | string
     value?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type configUncheckedUpdateManyInput = {
     key?: StringFieldUpdateOperationsInput | string
     value?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type content_reportsCreateInput = {
@@ -255081,6 +256579,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     role_permissions?: role_permissionsCreateNestedManyWithoutPermissionsInput
   }
 
@@ -255088,6 +256588,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     role_permissions?: role_permissionsUncheckedCreateNestedManyWithoutPermissionsInput
   }
 
@@ -255095,6 +256597,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     role_permissions?: role_permissionsUpdateManyWithoutPermissionsNestedInput
   }
 
@@ -255102,6 +256606,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     role_permissions?: role_permissionsUncheckedUpdateManyWithoutPermissionsNestedInput
   }
 
@@ -255109,18 +256615,24 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type permissionsUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type permissionsUncheckedUpdateManyInput = {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_familiesCreateInput = {
@@ -255129,6 +256641,8 @@ export namespace Prisma {
     description: string
     purpose: $Enums.prompt_families_purpose
     weight: number
+    updated_at?: Date | string
+    updated_by?: string
     prompt_variants?: prompt_variantsCreateNestedManyWithoutPrompt_familiesInput
   }
 
@@ -255138,6 +256652,8 @@ export namespace Prisma {
     description: string
     purpose: $Enums.prompt_families_purpose
     weight: number
+    updated_at?: Date | string
+    updated_by?: string
     prompt_variants?: prompt_variantsUncheckedCreateNestedManyWithoutPrompt_familiesInput
   }
 
@@ -255147,6 +256663,8 @@ export namespace Prisma {
     description?: StringFieldUpdateOperationsInput | string
     purpose?: Enumprompt_families_purposeFieldUpdateOperationsInput | $Enums.prompt_families_purpose
     weight?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     prompt_variants?: prompt_variantsUpdateManyWithoutPrompt_familiesNestedInput
   }
 
@@ -255156,6 +256674,8 @@ export namespace Prisma {
     description?: StringFieldUpdateOperationsInput | string
     purpose?: Enumprompt_families_purposeFieldUpdateOperationsInput | $Enums.prompt_families_purpose
     weight?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     prompt_variants?: prompt_variantsUncheckedUpdateManyWithoutPrompt_familiesNestedInput
   }
 
@@ -255165,6 +256685,8 @@ export namespace Prisma {
     description: string
     purpose: $Enums.prompt_families_purpose
     weight: number
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_familiesUpdateManyMutationInput = {
@@ -255173,6 +256695,8 @@ export namespace Prisma {
     description?: StringFieldUpdateOperationsInput | string
     purpose?: Enumprompt_families_purposeFieldUpdateOperationsInput | $Enums.prompt_families_purpose
     weight?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_familiesUncheckedUpdateManyInput = {
@@ -255181,6 +256705,8 @@ export namespace Prisma {
     description?: StringFieldUpdateOperationsInput | string
     purpose?: Enumprompt_families_purposeFieldUpdateOperationsInput | $Enums.prompt_families_purpose
     weight?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_usagesCreateInput = {
@@ -255309,6 +256835,8 @@ export namespace Prisma {
     improvement_note?: string | null
     created_by: string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: Date | string
+    updated_by?: string
     prompt_families: prompt_familiesCreateNestedOneWithoutPrompt_variantsInput
   }
 
@@ -255320,6 +256848,8 @@ export namespace Prisma {
     improvement_note?: string | null
     created_by: string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_variantsUpdateInput = {
@@ -255329,6 +256859,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     prompt_families?: prompt_familiesUpdateOneRequiredWithoutPrompt_variantsNestedInput
   }
 
@@ -255340,6 +256872,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_variantsCreateManyInput = {
@@ -255350,6 +256884,8 @@ export namespace Prisma {
     improvement_note?: string | null
     created_by: string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_variantsUpdateManyMutationInput = {
@@ -255359,6 +256895,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_variantsUncheckedUpdateManyInput = {
@@ -255369,6 +256907,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type reactionsCreateInput = {
@@ -256157,6 +257697,8 @@ export namespace Prisma {
   }
 
   export type role_permissionsCreateInput = {
+    updated_at?: Date | string
+    updated_by?: string
     permissions: permissionsCreateNestedOneWithoutRole_permissionsInput
     roles: rolesCreateNestedOneWithoutRole_permissionsInput
   }
@@ -256164,9 +257706,13 @@ export namespace Prisma {
   export type role_permissionsUncheckedCreateInput = {
     role_id: string
     permission_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type role_permissionsUpdateInput = {
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     permissions?: permissionsUpdateOneRequiredWithoutRole_permissionsNestedInput
     roles?: rolesUpdateOneRequiredWithoutRole_permissionsNestedInput
   }
@@ -256174,26 +257720,35 @@ export namespace Prisma {
   export type role_permissionsUncheckedUpdateInput = {
     role_id?: StringFieldUpdateOperationsInput | string
     permission_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type role_permissionsCreateManyInput = {
     role_id: string
     permission_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type role_permissionsUpdateManyMutationInput = {
-
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type role_permissionsUncheckedUpdateManyInput = {
     role_id?: StringFieldUpdateOperationsInput | string
     permission_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type rolesCreateInput = {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     role_permissions?: role_permissionsCreateNestedManyWithoutRolesInput
     user_roles?: user_rolesCreateNestedManyWithoutRolesInput
   }
@@ -256202,6 +257757,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     role_permissions?: role_permissionsUncheckedCreateNestedManyWithoutRolesInput
     user_roles?: user_rolesUncheckedCreateNestedManyWithoutRolesInput
   }
@@ -256210,6 +257767,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     role_permissions?: role_permissionsUpdateManyWithoutRolesNestedInput
     user_roles?: user_rolesUpdateManyWithoutRolesNestedInput
   }
@@ -256218,6 +257777,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     role_permissions?: role_permissionsUncheckedUpdateManyWithoutRolesNestedInput
     user_roles?: user_rolesUncheckedUpdateManyWithoutRolesNestedInput
   }
@@ -256226,18 +257787,24 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type rolesUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type rolesUncheckedUpdateManyInput = {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type share_linksCreateInput = {
@@ -256501,36 +258068,50 @@ export namespace Prisma {
 
   export type user_rolesCreateInput = {
     user_id: string
+    updated_at?: Date | string
+    updated_by?: string
     roles: rolesCreateNestedOneWithoutUser_rolesInput
   }
 
   export type user_rolesUncheckedCreateInput = {
     user_id: string
     role_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type user_rolesUpdateInput = {
     user_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     roles?: rolesUpdateOneRequiredWithoutUser_rolesNestedInput
   }
 
   export type user_rolesUncheckedUpdateInput = {
     user_id?: StringFieldUpdateOperationsInput | string
     role_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type user_rolesCreateManyInput = {
     user_id: string
     role_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type user_rolesUpdateManyMutationInput = {
     user_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type user_rolesUncheckedUpdateManyInput = {
     user_id?: StringFieldUpdateOperationsInput | string
     role_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type usersCreateInput = {
@@ -271168,6 +272749,76 @@ export namespace Prisma {
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
+  export type static_master_changesCreateInput = {
+    id?: bigint | number
+    table_name: string
+    operation: string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by: string
+    changed_at?: Date | string
+  }
+
+  export type static_master_changesUncheckedCreateInput = {
+    id?: bigint | number
+    table_name: string
+    operation: string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by: string
+    changed_at?: Date | string
+  }
+
+  export type static_master_changesUpdateInput = {
+    id?: BigIntFieldUpdateOperationsInput | bigint | number
+    table_name?: StringFieldUpdateOperationsInput | string
+    operation?: StringFieldUpdateOperationsInput | string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by?: StringFieldUpdateOperationsInput | string
+    changed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type static_master_changesUncheckedUpdateInput = {
+    id?: BigIntFieldUpdateOperationsInput | bigint | number
+    table_name?: StringFieldUpdateOperationsInput | string
+    operation?: StringFieldUpdateOperationsInput | string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by?: StringFieldUpdateOperationsInput | string
+    changed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type static_master_changesCreateManyInput = {
+    id?: bigint | number
+    table_name: string
+    operation: string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by: string
+    changed_at?: Date | string
+  }
+
+  export type static_master_changesUpdateManyMutationInput = {
+    id?: BigIntFieldUpdateOperationsInput | bigint | number
+    table_name?: StringFieldUpdateOperationsInput | string
+    operation?: StringFieldUpdateOperationsInput | string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by?: StringFieldUpdateOperationsInput | string
+    changed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type static_master_changesUncheckedUpdateManyInput = {
+    id?: BigIntFieldUpdateOperationsInput | bigint | number
+    table_name?: StringFieldUpdateOperationsInput | string
+    operation?: StringFieldUpdateOperationsInput | string
+    before?: NullableJsonNullValueInput | InputJsonValue
+    after?: NullableJsonNullValueInput | InputJsonValue
+    changed_by?: StringFieldUpdateOperationsInput | string
+    changed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -271395,18 +273046,24 @@ export namespace Prisma {
     key?: SortOrder
     value?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type configMaxOrderByAggregateInput = {
     key?: SortOrder
     value?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type configMinOrderByAggregateInput = {
     key?: SortOrder
     value?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type UuidFilter<$PrismaModel = never> = {
@@ -272975,18 +274632,24 @@ export namespace Prisma {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type permissionsMaxOrderByAggregateInput = {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type permissionsMinOrderByAggregateInput = {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type Enumprompt_families_purposeFilter<$PrismaModel = never> = {
@@ -273012,6 +274675,8 @@ export namespace Prisma {
     description?: SortOrder
     purpose?: SortOrder
     weight?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type prompt_familiesAvgOrderByAggregateInput = {
@@ -273024,6 +274689,8 @@ export namespace Prisma {
     description?: SortOrder
     purpose?: SortOrder
     weight?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type prompt_familiesMinOrderByAggregateInput = {
@@ -273032,6 +274699,8 @@ export namespace Prisma {
     description?: SortOrder
     purpose?: SortOrder
     weight?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type prompt_familiesSumOrderByAggregateInput = {
@@ -273148,6 +274817,8 @@ export namespace Prisma {
     improvement_note?: SortOrder
     created_by?: SortOrder
     metadata?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type prompt_variantsAvgOrderByAggregateInput = {
@@ -273161,6 +274832,8 @@ export namespace Prisma {
     prompt_text?: SortOrder
     improvement_note?: SortOrder
     created_by?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type prompt_variantsMinOrderByAggregateInput = {
@@ -273170,6 +274843,8 @@ export namespace Prisma {
     prompt_text?: SortOrder
     improvement_note?: SortOrder
     created_by?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type prompt_variantsSumOrderByAggregateInput = {
@@ -273727,16 +275402,22 @@ export namespace Prisma {
   export type role_permissionsCountOrderByAggregateInput = {
     role_id?: SortOrder
     permission_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type role_permissionsMaxOrderByAggregateInput = {
     role_id?: SortOrder
     permission_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type role_permissionsMinOrderByAggregateInput = {
     role_id?: SortOrder
     permission_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type User_rolesListRelationFilter = {
@@ -273753,18 +275434,24 @@ export namespace Prisma {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type rolesMaxOrderByAggregateInput = {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type rolesMinOrderByAggregateInput = {
     id?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type BytesFilter<$PrismaModel = never> = {
@@ -273919,16 +275606,22 @@ export namespace Prisma {
   export type user_rolesCountOrderByAggregateInput = {
     user_id?: SortOrder
     role_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type user_rolesMaxOrderByAggregateInput = {
     user_id?: SortOrder
     role_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type user_rolesMinOrderByAggregateInput = {
     user_id?: SortOrder
     role_id?: SortOrder
+    updated_at?: SortOrder
+    updated_by?: SortOrder
   }
 
   export type usersCountOrderByAggregateInput = {
@@ -282253,6 +283946,40 @@ export namespace Prisma {
     updated_at?: SortOrder
     purge_after?: SortOrder
     purged_at?: SortOrder
+  }
+
+  export type static_master_changesCountOrderByAggregateInput = {
+    id?: SortOrder
+    table_name?: SortOrder
+    operation?: SortOrder
+    before?: SortOrder
+    after?: SortOrder
+    changed_by?: SortOrder
+    changed_at?: SortOrder
+  }
+
+  export type static_master_changesAvgOrderByAggregateInput = {
+    id?: SortOrder
+  }
+
+  export type static_master_changesMaxOrderByAggregateInput = {
+    id?: SortOrder
+    table_name?: SortOrder
+    operation?: SortOrder
+    changed_by?: SortOrder
+    changed_at?: SortOrder
+  }
+
+  export type static_master_changesMinOrderByAggregateInput = {
+    id?: SortOrder
+    table_name?: SortOrder
+    operation?: SortOrder
+    changed_by?: SortOrder
+    changed_at?: SortOrder
+  }
+
+  export type static_master_changesSumOrderByAggregateInput = {
+    id?: SortOrder
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -301927,11 +303654,15 @@ export namespace Prisma {
   }
 
   export type role_permissionsCreateWithoutPermissionsInput = {
+    updated_at?: Date | string
+    updated_by?: string
     roles: rolesCreateNestedOneWithoutRole_permissionsInput
   }
 
   export type role_permissionsUncheckedCreateWithoutPermissionsInput = {
     role_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type role_permissionsCreateOrConnectWithoutPermissionsInput = {
@@ -301966,6 +303697,8 @@ export namespace Prisma {
     NOT?: role_permissionsScalarWhereInput | role_permissionsScalarWhereInput[]
     role_id?: UuidFilter<"role_permissions"> | string
     permission_id?: UuidFilter<"role_permissions"> | string
+    updated_at?: DateTimeFilter<"role_permissions"> | Date | string
+    updated_by?: StringFilter<"role_permissions"> | string
   }
 
   export type prompt_variantsCreateWithoutPrompt_familiesInput = {
@@ -301975,6 +303708,8 @@ export namespace Prisma {
     improvement_note?: string | null
     created_by: string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_variantsUncheckedCreateWithoutPrompt_familiesInput = {
@@ -301984,6 +303719,8 @@ export namespace Prisma {
     improvement_note?: string | null
     created_by: string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_variantsCreateOrConnectWithoutPrompt_familiesInput = {
@@ -302023,6 +303760,8 @@ export namespace Prisma {
     improvement_note?: StringNullableFilter<"prompt_variants"> | string | null
     created_by?: StringFilter<"prompt_variants"> | string
     metadata?: JsonNullableFilter<"prompt_variants">
+    updated_at?: DateTimeFilter<"prompt_variants"> | Date | string
+    updated_by?: StringFilter<"prompt_variants"> | string
   }
 
   export type prompt_familiesCreateWithoutPrompt_variantsInput = {
@@ -302031,6 +303770,8 @@ export namespace Prisma {
     description: string
     purpose: $Enums.prompt_families_purpose
     weight: number
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_familiesUncheckedCreateWithoutPrompt_variantsInput = {
@@ -302039,6 +303780,8 @@ export namespace Prisma {
     description: string
     purpose: $Enums.prompt_families_purpose
     weight: number
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_familiesCreateOrConnectWithoutPrompt_variantsInput = {
@@ -302063,6 +303806,8 @@ export namespace Prisma {
     description?: StringFieldUpdateOperationsInput | string
     purpose?: Enumprompt_families_purposeFieldUpdateOperationsInput | $Enums.prompt_families_purpose
     weight?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_familiesUncheckedUpdateWithoutPrompt_variantsInput = {
@@ -302071,6 +303816,8 @@ export namespace Prisma {
     description?: StringFieldUpdateOperationsInput | string
     purpose?: Enumprompt_families_purposeFieldUpdateOperationsInput | $Enums.prompt_families_purpose
     weight?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type payoutsCreateWithoutRestaurant_bidsInput = {
@@ -304638,12 +306385,16 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type permissionsUncheckedCreateWithoutRole_permissionsInput = {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type permissionsCreateOrConnectWithoutRole_permissionsInput = {
@@ -304655,6 +306406,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     user_roles?: user_rolesCreateNestedManyWithoutRolesInput
   }
 
@@ -304662,6 +306415,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     user_roles?: user_rolesUncheckedCreateNestedManyWithoutRolesInput
   }
 
@@ -304685,12 +306440,16 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type permissionsUncheckedUpdateWithoutRole_permissionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type rolesUpsertWithoutRole_permissionsInput = {
@@ -304708,6 +306467,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     user_roles?: user_rolesUpdateManyWithoutRolesNestedInput
   }
 
@@ -304715,15 +306476,21 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     user_roles?: user_rolesUncheckedUpdateManyWithoutRolesNestedInput
   }
 
   export type role_permissionsCreateWithoutRolesInput = {
+    updated_at?: Date | string
+    updated_by?: string
     permissions: permissionsCreateNestedOneWithoutRole_permissionsInput
   }
 
   export type role_permissionsUncheckedCreateWithoutRolesInput = {
     permission_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type role_permissionsCreateOrConnectWithoutRolesInput = {
@@ -304738,10 +306505,14 @@ export namespace Prisma {
 
   export type user_rolesCreateWithoutRolesInput = {
     user_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type user_rolesUncheckedCreateWithoutRolesInput = {
     user_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type user_rolesCreateOrConnectWithoutRolesInput = {
@@ -304792,12 +306563,16 @@ export namespace Prisma {
     NOT?: user_rolesScalarWhereInput | user_rolesScalarWhereInput[]
     user_id?: UuidFilter<"user_roles"> | string
     role_id?: UuidFilter<"user_roles"> | string
+    updated_at?: DateTimeFilter<"user_roles"> | Date | string
+    updated_by?: StringFilter<"user_roles"> | string
   }
 
   export type rolesCreateWithoutUser_rolesInput = {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     role_permissions?: role_permissionsCreateNestedManyWithoutRolesInput
   }
 
@@ -304805,6 +306580,8 @@ export namespace Prisma {
     id: string
     name: string
     description: string
+    updated_at?: Date | string
+    updated_by?: string
     role_permissions?: role_permissionsUncheckedCreateNestedManyWithoutRolesInput
   }
 
@@ -304828,6 +306605,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     role_permissions?: role_permissionsUpdateManyWithoutRolesNestedInput
   }
 
@@ -304835,6 +306614,8 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     role_permissions?: role_permissionsUncheckedUpdateManyWithoutRolesNestedInput
   }
 
@@ -370686,18 +372467,26 @@ export namespace Prisma {
 
   export type role_permissionsCreateManyPermissionsInput = {
     role_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type role_permissionsUpdateWithoutPermissionsInput = {
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     roles?: rolesUpdateOneRequiredWithoutRole_permissionsNestedInput
   }
 
   export type role_permissionsUncheckedUpdateWithoutPermissionsInput = {
     role_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type role_permissionsUncheckedUpdateManyWithoutPermissionsInput = {
     role_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_variantsCreateManyPrompt_familiesInput = {
@@ -370707,6 +372496,8 @@ export namespace Prisma {
     improvement_note?: string | null
     created_by: string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type prompt_variantsUpdateWithoutPrompt_familiesInput = {
@@ -370716,6 +372507,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_variantsUncheckedUpdateWithoutPrompt_familiesInput = {
@@ -370725,6 +372518,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type prompt_variantsUncheckedUpdateManyWithoutPrompt_familiesInput = {
@@ -370734,6 +372529,8 @@ export namespace Prisma {
     improvement_note?: NullableStringFieldUpdateOperationsInput | string | null
     created_by?: StringFieldUpdateOperationsInput | string
     metadata?: NullableJsonNullValueInput | InputJsonValue
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type payoutsCreateManyRestaurant_bidsInput = {
@@ -372218,34 +374015,50 @@ export namespace Prisma {
 
   export type role_permissionsCreateManyRolesInput = {
     permission_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type user_rolesCreateManyRolesInput = {
     user_id: string
+    updated_at?: Date | string
+    updated_by?: string
   }
 
   export type role_permissionsUpdateWithoutRolesInput = {
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
     permissions?: permissionsUpdateOneRequiredWithoutRole_permissionsNestedInput
   }
 
   export type role_permissionsUncheckedUpdateWithoutRolesInput = {
     permission_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type role_permissionsUncheckedUpdateManyWithoutRolesInput = {
     permission_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type user_rolesUpdateWithoutRolesInput = {
     user_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type user_rolesUncheckedUpdateWithoutRolesInput = {
     user_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type user_rolesUncheckedUpdateManyWithoutRolesInput = {
     user_id?: StringFieldUpdateOperationsInput | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_by?: StringFieldUpdateOperationsInput | string
   }
 
   export type dish_mediaCreateManyUsersInput = {

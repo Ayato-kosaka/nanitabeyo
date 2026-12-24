@@ -1,0 +1,86 @@
+# 設定値・権限・プロンプトの変え方と、スプレッドシートからの移行
+
+読者は、アプリの設定値（`config`）・管理用の権限・プロンプトを変える人と、移行を進める担当者。
+正は Supabase の表（本番 = `public` / 開発 = `dev`）で、対象は `config` / `roles` / `permissions` /
+`role_permissions` / `user_roles` / `prompt_families` / `prompt_variants` の 7 つ。
+**移行が済むまでの正はスプレッドシート**で、済んだかは Cloud Run の `STATIC_MASTER_SOURCE` で分かる（`database` なら済み）。
+
+```text
+Supabase の表 ──(5 分以内)──────────────▶ API
+  │ 変更は自動で履歴に残る
+  └─▶ API が 10 分ごとに config だけを書き出す ──▶ 公開の config.json ──(CDN 最長 1 時間)──▶ 配布済みのアプリ
+```
+
+## 値を変える
+
+Supabase の Table Editor で、行をそのまま直す。`updated_at` と `updated_by` は自動で入るので触らない。
+
+- 形の違う値（`TRUE`、前後の空白、数字でないもの）は保存できない。赤いエラーに `config_value_check` と出る
+- `config` の `key` と `value` は誰でも読める場所に出る。秘密の値を入れない
+- プロンプトは `prompt_variants` に、`variant_number` を 1 つ増やした行を足す。一番大きい番号が使われる
+- 急いで止めたいときも同じ。すぐ効かせるなら、保存のあとに Cloud Run のリビジョンを入れ替える
+
+だれが・いつ・何を変えたかを見る。戻すときは `before` の値を書き直す。
+
+```sql
+SELECT changed_at, changed_by, table_name, operation, before, after
+FROM static_master_changes ORDER BY id DESC LIMIT 50;
+```
+
+書き出しが止まっていないかは、API のログの `ConfigPublished` / `ConfigNotPublishable` / `ConfigPublishRefused`
+と、DB を読めていないことを知らせる `StaticMasterUnavailable` で分かる。
+
+## 移行する
+
+開発で最後まで通してから、本番で同じことをする。**承認** は、その 1 回ごとにオーナーの承認が要る。
+
+| #   | 印       | やること                                                                                                                                       | 戻し方                                       |
+| --- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| 1   | **承認** | `20261224T0600_make_static_masters_editable.sql` を流す（[流し方](../../infra/supabase/migrations/README.md)）                                 | ファイルの冒頭のロールバック                 |
+| 2   |          | API をデプロイする。既定では今までどおり JSON を読む                                                                                           | 前のリビジョンへ                             |
+| 3   |          | スプレッドシートの編集を止める。以後に直した値は移らない                                                                                       | 編集を再開する                               |
+| 4   | **承認** | 値を取り込む。先に下見で差分を読む（下のコマンド）                                                                                             | 履歴の `before` へ書き直す                   |
+| 5   |          | Cloud Run に `STATIC_MASTER_SOURCE=database` を入れる。`StaticMasterUnavailable` が出ないことを見る                                            | `gcs` に戻す（書き出しも止まる）             |
+| 6   |          | Cloud Run に `STATIC_MASTER_PUBLISH_DIR_PATH` を入れ、定期の呼び出しを作る（下のコマンド）。`config.json` の `meta.environment` が変われば成功 | 定期の呼び出しを止める。前の JSON を置き直す |
+| 7   | **承認** | 公開の場所から、config 以外の JSON を消す（下の「終わったら消すもの」）                                                                        | スプレッドシートから書き出し直す             |
+
+4 の取り込み。接続文字列は、本番なら持っている人の手元で入れる（CI には本番へ書く鍵を置いていない）。
+開発は `db-script-run.yml` でも流せる（`requirements_path` は `scripts/static-master/requirements.txt`）。
+
+```bash
+pip install -r scripts/static-master/requirements.txt
+read -rs DATABASE_URL && export DATABASE_URL
+SOURCE=https://<CDN_PUBLIC_HOST>/<GCS_STATIC_MASTER_DIR_PATH>
+python3 scripts/static-master/import_static_master.py --schema dev --source-url "$SOURCE"          # 下見
+python3 scripts/static-master/import_static_master.py --schema dev --source-url "$SOURCE" --apply
+# 本番は --schema public --allow-public
+```
+
+6 の書き出し先。本番と開発は同じ 1 つの JSON を読んできたので、**開発は必ず別のフォルダにする**。
+取り違えると API が断る（`ConfigPublishRefused`）。
+
+|      | `STATIC_MASTER_PUBLISH_DIR_PATH`                                | アプリの `EXPO_PUBLIC_GCS_STATIC_MASTER_DIR_PATH`        |
+| ---- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| 本番 | `GCS_STATIC_MASTER_DIR_PATH` と同じ値（配布済みのアプリが読む） | 変えない                                                 |
+| 開発 | `system/static-master/development`                              | `system/static-master/development/`（末尾の `/` が要る） |
+
+```bash
+gcloud scheduler jobs create http static-master-publish-config \
+  --location="$TASKS_LOCATION" --schedule="*/10 * * * *" --http-method=POST \
+  --uri="$CLOUD_RUN_URL/internal/static-master/publish-config" \
+  --oidc-service-account-email="$TASKS_INVOKER_SA" --oidc-token-audience="$CLOUD_RUN_URL"
+gcloud scheduler jobs run static-master-publish-config --location="$TASKS_LOCATION"   # すぐ 1 回
+```
+
+API の実行ロールには、公開用のバケットの読み取りと上書きの権限が要る（上書きには `storage.objects.delete` も要る）。
+足りなければ書き出しが 403 で失敗し、公開中の JSON は変わらない。
+
+## 終わったら消すもの
+
+いまは `user_roles.json`（個人の ID）を含む 7 つの JSON が、誰でも読める場所にある。**5 が本番で済んだら最初に消す。**
+消したあとに `STATIC_MASTER_SOURCE=gcs` へ戻すと、管理用の権限とプロンプトが使えなくなる。
+
+- 公開用のバケットの `GCS_STATIC_MASTER_DIR_PATH` の下の、`config.json` 以外の 6 つ
+- 移行前のバケット（Firebase Storage）の `system/dbro/spreadsheets/` の全部と、`infra/firebase/storage.rules` の該当の規則
+- スプレッドシートの書き出しのスクリプト、そのサービスアカウント（`infra/gcp/create_gas_dbro_writer.sh`）と鍵
+- `scripts/static-master/`（一度きりの取り込み）と、この「移行する」「終わったら消すもの」の節

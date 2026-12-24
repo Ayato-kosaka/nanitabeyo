@@ -16,6 +16,8 @@ export function convertSupabaseToPrisma_Roles(supabase: SupabaseRoles): PrismaRo
     id: supabase.id,
     name: supabase.name,
     description: supabase.description,
+    updated_at: new Date(supabase.updated_at),
+    updated_by: supabase.updated_by,
   };
 }
 
@@ -29,5 +31,7 @@ export function convertPrismaToSupabase_Roles(prisma: PrismaRoles): SupabaseRole
     id: prisma.id,
     name: prisma.name,
     description: prisma.description,
+    updated_at: prisma.updated_at.toISOString(),
+    updated_by: prisma.updated_by,
   };
 }

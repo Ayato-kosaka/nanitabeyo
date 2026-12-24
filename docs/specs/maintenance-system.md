@@ -6,7 +6,7 @@ Remote Config で全 API を止める / 古いアプリを弾く仕組みの**�
 
 ## 運用者が触る値
 
-Remote Config（スキーマの正は `shared/remoteConfig/remoteConfig.schema.ts`）。
+Remote Config（スキーマの正は `shared/remoteConfig/remoteConfig.schema.ts`、値の変え方は [static-master.md](../runbooks/static-master.md)）。
 
 | キー                        | 値                   | 効果                                          |
 | --------------------------- | -------------------- | --------------------------------------------- |

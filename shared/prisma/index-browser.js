@@ -135,7 +135,9 @@ exports.Prisma.Backend_event_logsScalarFieldEnum = {
 exports.Prisma.ConfigScalarFieldEnum = {
   key: 'key',
   value: 'value',
-  description: 'description'
+  description: 'description',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.Content_reportsScalarFieldEnum = {
@@ -410,7 +412,9 @@ exports.Prisma.PayoutsScalarFieldEnum = {
 exports.Prisma.PermissionsScalarFieldEnum = {
   id: 'id',
   name: 'name',
-  description: 'description'
+  description: 'description',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.Prompt_familiesScalarFieldEnum = {
@@ -418,7 +422,9 @@ exports.Prisma.Prompt_familiesScalarFieldEnum = {
   name: 'name',
   description: 'description',
   purpose: 'purpose',
-  weight: 'weight'
+  weight: 'weight',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.Prompt_usagesScalarFieldEnum = {
@@ -445,7 +451,9 @@ exports.Prisma.Prompt_variantsScalarFieldEnum = {
   prompt_text: 'prompt_text',
   improvement_note: 'improvement_note',
   created_by: 'created_by',
-  metadata: 'metadata'
+  metadata: 'metadata',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.ReactionsScalarFieldEnum = {
@@ -551,13 +559,17 @@ exports.Prisma.RestaurantsScalarFieldEnum = {
 
 exports.Prisma.Role_permissionsScalarFieldEnum = {
   role_id: 'role_id',
-  permission_id: 'permission_id'
+  permission_id: 'permission_id',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.RolesScalarFieldEnum = {
   id: 'id',
   name: 'name',
-  description: 'description'
+  description: 'description',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.Share_linksScalarFieldEnum = {
@@ -599,7 +611,9 @@ exports.Prisma.User_notification_preferencesScalarFieldEnum = {
 
 exports.Prisma.User_rolesScalarFieldEnum = {
   user_id: 'user_id',
-  role_id: 'role_id'
+  role_id: 'role_id',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
 };
 
 exports.Prisma.UsersScalarFieldEnum = {
@@ -2609,6 +2623,16 @@ exports.Prisma.LeadsScalarFieldEnum = {
   purged_at: 'purged_at'
 };
 
+exports.Prisma.Static_master_changesScalarFieldEnum = {
+  id: 'id',
+  table_name: 'table_name',
+  operation: 'operation',
+  before: 'before',
+  after: 'after',
+  changed_by: 'changed_by',
+  changed_at: 'changed_at'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2661,7 +2685,8 @@ exports.payout_status = exports.$Enums.payout_status = {
 };
 
 exports.prompt_families_purpose = exports.$Enums.prompt_families_purpose = {
-  spot_guide_manuscript: 'spot_guide_manuscript'
+  spot_guide_manuscript: 'spot_guide_manuscript',
+  dish_category_recommendations: 'dish_category_recommendations'
 };
 
 exports.restaurant_bid_status = exports.$Enums.restaurant_bid_status = {
@@ -2847,7 +2872,8 @@ exports.Prisma.ModelName = {
   restaurant_news: 'restaurant_news',
   restaurant_replies: 'restaurant_replies',
   restaurant_social_accounts: 'restaurant_social_accounts',
-  leads: 'leads'
+  leads: 'leads',
+  static_master_changes: 'static_master_changes'
 };
 
 /**

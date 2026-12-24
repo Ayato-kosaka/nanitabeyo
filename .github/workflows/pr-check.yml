@@ -495,7 +495,7 @@ jobs:
           }
           common='^(shared/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/pr-check\.yml$)'
           web='^(app-business/|e2e-business/|firebase\.json$|scripts/[^/]*business-hosting|\.github/workflows/business-web-deploy\.yml$)'
-          database='^(api/|infra/supabase/|scripts/local-business/|scripts/restaurant-reports/|scripts/20260808T0000_restaurant/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate)\.yml$)'
+          database='^(api/|infra/supabase/|scripts/local-business/|scripts/restaurant-reports/|scripts/static-master/|scripts/20260808T0000_restaurant/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate)\.yml$)'
           for name in business-web database; do
             [ "$name" = database ] && pattern="$database" || pattern="$web"
             if touches "$common" || touches "$pattern"; then value=true; else value=false; fi
@@ -662,6 +662,13 @@ jobs:
           scripts/local-business/db.sh clone nb_reports
           DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_reports" \
             python3 scripts/restaurant-reports/check_against_database.py
+
+      - name: 設定値・権限の表の制約と、取り込みを確かめる
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_static_master
+          DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_static_master" \
+            python3 scripts/static-master/check_against_database.py
 
       - name: 店か運営が決めた値を、店舗マスターの同期が戻さないことを確かめる
         run: |
