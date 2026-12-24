@@ -388,9 +388,9 @@ function GroupHeader({
 	const name = section?.name ?? t("noSection");
 	return (
 		<div className="flex min-h-tap items-center gap-1 pb-1">
-			<h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-section font-bold">
-				{name}
-				<span className="shrink-0 text-note font-normal text-ink-3">{t("nItems", { n: count })}</span>
+			<h2 className="min-w-0 flex-1 text-section font-bold">
+				{name}{" "}
+				<span className="ml-1 whitespace-nowrap text-note font-normal text-ink-3">{t("nItems", { n: count })}</span>
 			</h2>
 			{isSelecting && count > 0 && (
 				<Button variant="quiet" aria-label={`${name} ${t("selectSection")}`} onClick={onSelect}>
