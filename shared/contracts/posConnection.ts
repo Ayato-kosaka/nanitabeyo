@@ -76,7 +76,8 @@ const httpsUrl = z
 	.url()
 	.refine((value) => {
 		const url = new URL(value);
-		return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost");
+		// 手元で動かす模擬の POS だけ、http を許す
+		return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
 	}, "https_required");
 /** `https://pos.example.com` の形。パスは持たない */
 const origin = httpsUrl.refine((value) => new URL(value).origin === value, "origin_only");
