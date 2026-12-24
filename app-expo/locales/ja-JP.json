@@ -776,12 +776,12 @@
 				"title": "営業時間",
 				"closed": "定休",
 				"nextDay": "翌{{time}}",
-				"provenance": "{{sources}} より取得（{{date}}）",
+				"provenance": "出典：{{sources}}（{{date}}）",
 				"sources": {
 					"osm": "OpenStreetMap",
-					"official_site": "店の公式サイト",
-					"user": "利用者の報告",
-					"owner": "店からの登録"
+					"official_site": "お店の公式サイト",
+					"user": "利用者からの報告",
+					"owner": "お店の登録情報"
 				},
 				"showAll": "すべての曜日",
 				"hideAll": "閉じる"
