@@ -263,6 +263,8 @@ export type GuestPayPage = {
 		partySize: number;
 		courses: readonly { name: string; quantity: number }[];
 	};
+	/** 店が返事をしてから決まる。前払いも、返事までは枠を押さえるだけで請求しない */
+	isRequest: boolean;
 	/** いま払う額。カードの登録だけなら 0 */
 	dueNowMinor: number;
 	maxFeeMinor: number;

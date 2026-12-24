@@ -1,14 +1,27 @@
+import { useParams } from "react-router";
+import { GuestPageError, GuestPageSkeleton } from "../../features/guest/GuestStates";
+import { payMessages } from "../../features/payments/guest/messages";
+import { PayFlow } from "../../features/payments/guest/PayFlow";
+import { usePay } from "../../features/payments/guest/usePay";
+import { useT } from "../../lib/i18n";
+import { PageTitle } from "../../ui";
+
+/** カードの登録・前払い・キャンセル料の支払い。届いたリンクだけで開ける */
 export default function GuestPayScreen() {
+	const { token = "" } = useParams();
+	const t = useT(payMessages);
 	return (
-		<div className="flex flex-col gap-4 pt-8">
-			<h1 className="text-title font-bold">お支払い</h1>
-			<p>店から届いた請求の内容を確かめて支払います。</p>
-			<ul className="divide-y divide-line border-y border-line">
-				<li className="py-3">
-					<p className="font-bold">内容</p>
-					<p className="text-note text-ink-3">何の費用か・いくらか・店の名前</p>
-				</li>
-			</ul>
-		</div>
+		<>
+			<PageTitle>{t("titleCardPay")}</PageTitle>
+			<Pay key={token} token={token} />
+		</>
 	);
+}
+
+function Pay({ token }: { token: string }) {
+	const pay = usePay(token);
+	const { page } = pay;
+	if (page.data) return <PayFlow pay={pay} data={page.data} />;
+	if (page.isError) return <GuestPageError error={page.error} onRetry={() => void page.refetch()} notFound="link" />;
+	return <GuestPageSkeleton kind="facts" />;
 }

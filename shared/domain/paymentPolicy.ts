@@ -192,7 +192,7 @@ const dayEn = (before: number) =>
 const JA: Phrases = {
 	free: "無料",
 	contacted: "ご連絡のあるお取り消し",
-	noShow: "ご連絡なくお越しにならないとき",
+	noShow: "ご連絡なくお越しにならない場合",
 	from: {
 		day: (before, date) => {
 			const label = before === 0 ? "当日（ご連絡あり）" : dayJa(before);
@@ -207,14 +207,14 @@ const JA: Phrases = {
 		hours: (count) => `ご来店の${count}時間前まで`,
 	},
 	withRate: (fee, rate) => `${fee}（${rate}）`,
-	base: { course: "コース料金", average: "お一人の平均のご利用額", amount: "お預かりする額" },
+	base: { course: "コース料金", average: "平均のご利用額（お一人）", amount: "お支払いの額" },
 	rate: (base, rate) => `${base}の${rate}`,
 	summary: {
-		none: () => "カードの登録はいりません。",
+		none: () => "カードの登録は不要です。",
 		card_guarantee: (_amount, max) =>
 			max
-				? `今は請求されません。下のキャンセル料がかかるときだけ、最大 ${max} を請求します。`
-				: "今は請求されません。下のキャンセル料がかかるときだけ請求します。",
+				? `今は請求されません。下記のキャンセル料が発生した場合のみ、最大 ${max} を請求します。`
+				: "今は請求されません。下記のキャンセル料が発生した場合のみ請求します。",
 		deposit: (amount) =>
 			amount
 				? `ご予約のときに ${amount} をお支払いいただき、当日のお会計から差し引きます。`
@@ -225,17 +225,17 @@ const JA: Phrases = {
 	notes: ({ storeName, basis, hasParty }) => [
 		`この予約の契約は、お客様と${storeName}の間で成立します。`,
 		`予約の時刻を${NO_SHOW_AFTER_MINUTES}分過ぎてもご連絡がないときは、ご連絡のないお取り消しとして扱います。`,
-		...(hasParty ? ["人数が減ったときは、減った人数分に上の割合を当てはめます。"] : []),
-		"お店の都合による取り消しと、災害や交通機関の運休でお越しになれないときは、いただきません。",
-		...(basis ? [`キャンセル料の考え方: ${basis}`] : []),
+		...(hasParty ? ["人数が減ったときは、減った人数分に上記の割合を適用します。"] : []),
+		"お店の都合による取り消しと、災害や交通機関の運休でお越しになれない場合は、キャンセル料は発生しません。",
+		...(basis ? [`キャンセル料の根拠: ${basis}`] : []),
 	],
 	consent: {
 		card_guarantee: (storeName, _amount, max) =>
-			`カード情報を${storeName}のために保存し、上のキャンセル料がかかったときに限り、最大 ${max} を、ご来店の予定日から${FEE_CLAIM_DAYS}日以内に 1 回、このカードへ請求することに同意します。今は請求されません。ご来店のあと、カード情報は削除されます。`,
-		deposit: (storeName, amount) => `${storeName}へ ${amount} を支払うことと、上のキャンセル料の決まりに同意します。`,
-		prepay: (storeName, amount) => `${storeName}へ ${amount} を支払うことと、上のキャンセル料の決まりに同意します。`,
+			`カード情報を${storeName}のために保存し、上記のキャンセル料が発生した場合に限り、最大 ${max} を、ご来店の予定日から${FEE_CLAIM_DAYS}日以内に 1 回、このカードへ請求することに同意します。今は請求されません。ご来店のあと、カード情報は削除されます。`,
+		deposit: (storeName, amount) => `${storeName}へ ${amount} を支払うことと、上記のキャンセルポリシーに同意します。`,
+		prepay: (storeName, amount) => `${storeName}へ ${amount} を支払うことと、上記のキャンセルポリシーに同意します。`,
 	},
-	theAmount: "下の額",
+	theAmount: "下記の金額",
 	date: (date) => {
 		const [month, day] = monthDay(date);
 		return `${month}月${day}日`;

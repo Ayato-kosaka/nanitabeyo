@@ -1,14 +1,14 @@
-import { ScreenOutline } from "../outline";
+import { OrgPage } from "../../../features/org/OrgPage";
+import { accountMessages } from "../../../features/payments/account/messages";
+import { PayoutAccount } from "../../../features/payments/account/PayoutAccount";
+import { useT } from "../../../lib/i18n";
 
+/** 受取口座（会社に 1 つ）と、入金の受け取り方 */
 export default function PayoutsScreen() {
+	const t = useT(accountMessages);
 	return (
-		<ScreenOutline
-			title="受取口座と入金"
-			lead="お客様から預かったお金が、いつ・いくら入るかを見ます。"
-			parts={[
-				{ label: "次の入金", body: "日付と金額" },
-				{ label: "受取口座", body: "変えるときは、もう一度本人確認をします" },
-			]}
-		/>
+		<OrgPage title={t("title")} lead={t("lead")} permission="payout:read" width="form">
+			{(organization) => <PayoutAccount organization={organization} />}
+		</OrgPage>
 	);
 }
