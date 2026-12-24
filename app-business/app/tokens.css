@@ -165,6 +165,9 @@
 	--st-nosh-bg: #ffffff;
 	--st-nosh-line: #b91c1c;
 	--st-nosh-ink: #b91c1c;
+	/* グラフ。主の値と、比べる相手（前の期間） */
+	--chart: #2f6db5;
+	--chart-past: #c4c9d1;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -230,4 +233,6 @@
 	--st-nosh-bg: #1d2024;
 	--st-nosh-line: #ff8a80;
 	--st-nosh-ink: #ff8a80;
+	--chart: #5b91d0;
+	--chart-past: #454b54;
 }

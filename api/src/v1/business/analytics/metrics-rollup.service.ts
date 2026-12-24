@@ -177,6 +177,15 @@ export class MetricsRollup {
       ${count('site_open')}, ${count('reservation')}, ${count('visit')}`;
     const columns = sql`impressions, viewers, completes, saves, page_views, map_opens, phone_calls, site_opens, reservations, visits`;
 
+    // 日 × 24 時間を副問い合わせで引くと、初回の 400 日ぶんで 1 万回の走査になる
+    const hourly = sql`ARRAY[${Prisma.join(
+      Array.from(
+        { length: 24 },
+        (_, hour) =>
+          sql`(count(*) FILTER (WHERE kind = 'impression' AND hour = ${hour}))::int`,
+      ),
+    )}]`;
+
     await tx.$executeRaw`DELETE FROM ads.daily_metrics WHERE restaurant_id = ${store} AND date >= ${first}`;
     await tx.$executeRaw`DELETE FROM ads.daily_store_metrics WHERE restaurant_id = ${store} AND date >= ${first}`;
     await tx.$executeRaw`
@@ -186,13 +195,9 @@ export class MetricsRollup {
       WHERE post_id IS NOT NULL AND day BETWEEN ${first} AND ${last}
       GROUP BY post_id, day`;
     await tx.$executeRaw`
-      WITH ${events}, hourly AS (
-        SELECT day, hour, count(*)::int AS shown FROM dated WHERE kind = 'impression' GROUP BY day, hour
-      )
+      WITH ${events}
       INSERT INTO ads.daily_store_metrics (restaurant_id, date, ${columns}, hourly_impressions)
-      SELECT ${store}, cal.day::date, ${counts},
-        ARRAY(SELECT COALESCE((SELECT hou.shown FROM hourly hou WHERE hou.day = cal.day::date AND hou.hour = slot), 0)
-          FROM generate_series(0, 23) AS slot ORDER BY slot)
+      SELECT ${store}, cal.day::date, ${counts}, ${hourly}
       FROM generate_series(${first}, ${last}, interval '1 day') AS cal(day)
       LEFT JOIN dated ON dated.day = cal.day::date
       GROUP BY cal.day`;

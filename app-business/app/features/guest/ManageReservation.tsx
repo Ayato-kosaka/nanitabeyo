@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocation } from "react-router";
 import { useT } from "../../lib/i18n";
 import { Button, Facts, LinkButton, Notice, showToast } from "../../ui";
+import { AttachedCoupon } from "../coupons/GuestCoupons";
 import { Block } from "./Block";
 import { CalendarMenu } from "./CalendarMenu";
 import { wishMessages, wishText } from "./contactMessages";
@@ -132,6 +133,8 @@ export function ManageReservation({
 					{ label: t("code"), value: <span className="tracking-[0.08em]">{booking.code}</span> },
 				]}
 			/>
+
+			<AttachedCoupon token={token} version={`${booking.status}:${booking.startMs}`} />
 
 			{isBeforeVisit && (
 				<div className="flex flex-col gap-3">

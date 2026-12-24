@@ -22,6 +22,7 @@ import {
 	Section,
 	SkeletonRows,
 } from "../../../ui";
+import { ReservationCoupon } from "../../coupons/ReservationCoupon";
 import { GuestFields, useGuestFacts } from "../booking/GuestFields";
 import { bookingMessages } from "../booking/messages";
 import { DetailFields } from "../booking/MoreFields";
@@ -107,6 +108,7 @@ export function ReservationDetail({
 				<div>
 					<SeatSection state={state} row={row} />
 					<GuestSection state={state} row={row} />
+					<ReservationCoupon row={row} />
 					<HistoryList state={state} reservationId={row.id} lockNo={row.lockNo} />
 				</div>
 			</div>

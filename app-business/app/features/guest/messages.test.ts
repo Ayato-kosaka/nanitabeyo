@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GUEST_LOCALES, toGuestLocale, type Messages } from "../../lib/i18n";
+import { couponTextMessages } from "../coupons/guestMessages";
 import { wishMessages } from "./contactMessages";
 import { manageMessages } from "./manageMessages";
 import { guestMessages } from "./messages";
@@ -11,6 +12,7 @@ describe("客のページの文言", () => {
 		["予約", guestMessages],
 		["確認・取消", manageMessages],
 		["品目と目的", wishMessages],
+		["クーポン", couponTextMessages],
 	];
 	it.each(all)("%s: 5 言語にそろっていて、差し込む所も同じ", (_, messages) => {
 		for (const locale of GUEST_LOCALES) {
