@@ -66,8 +66,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export default function Root() {
 	const locale = useLocale();
+	const isGuest = useMatches().some((match) => (match.handle as RouteHandle | undefined)?.face === "guest");
+	useEffect(() => restoreLocale(isGuest ? "guest" : "store"), [isGuest]);
 	useEffect(() => {
-		restoreLocale();
 		startSession();
 		const stopTheme = restoreTheme();
 		const stopWatching = watchExceptions();

@@ -10,38 +10,67 @@
  * const t = useT(messages);
  * t("party", { n: 4 });
  * ```
+ *
+ * 客が開くページ（face: "guest"）だけは、観光客も読むので 5 言語ある。足りない言語は英語、それも無ければ日本語。
  */
 import { useCallback } from "react";
 import { createExternalStore, useExternalStore } from "./externalStore";
 
+/** 店の人の画面で選べる言語 */
 export const LOCALES = ["ja", "en"] as const;
-export type Locale = (typeof LOCALES)[number];
+/** 客が開くページで選べる言語 */
+export const GUEST_LOCALES = ["ja", "en", "zh-Hant", "zh-Hans", "ko"] as const;
+export type Locale = (typeof GUEST_LOCALES)[number];
+type GuestOnlyLocale = Exclude<Locale, (typeof LOCALES)[number]>;
 export type MessageVars = Readonly<Record<string, string | number>>;
 export type Messages<K extends string> = {
 	readonly ja: Readonly<Record<K, string>>;
 	readonly en: Readonly<Partial<Record<K, string>>>;
+	readonly guest: Readonly<Partial<Record<GuestOnlyLocale, Readonly<Partial<Record<K, string>>>>>>;
 };
 export type Translate<K extends string> = (key: K, vars?: MessageVars) => string;
 
 const STORAGE_KEY = "nb-business-locale";
+/** 分けて覚える。店の人が自分の店の予約ページを英語で開いても、管理画面は日本語のまま */
+const GUEST_STORAGE_KEY = "nb-guest-locale";
+export type LocaleScope = "store" | "guest";
 
-function readLocale(): Locale {
+function read(key: string): string | null {
 	try {
-		const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
-		return saved === "en" ? "en" : "ja";
+		return globalThis.localStorage?.getItem(key) ?? null;
 	} catch {
-		return "ja";
+		return null;
 	}
+}
+const guestLocaleOf = (value: string | null): Locale | null => GUEST_LOCALES.find((locale) => locale === value) ?? null;
+
+/** 端末の言語（"zh-TW" など）を、客のページの言語へ */
+export function toGuestLocale(tag: string): Locale | null {
+	const lower = tag.toLowerCase();
+	if (/^zh-(hant|tw|hk|mo)/.test(lower)) return "zh-Hant";
+	if (lower.startsWith("zh")) return "zh-Hans";
+	return (["ja", "ko", "en"] as const).find((locale) => lower.startsWith(locale)) ?? null;
+}
+/** リンクの ?lang= → 前に選んだ言語 → 端末の言語 → 英語（日本語でも中国語でも韓国語でもない人） */
+function readGuestLocale(): Locale {
+	const asked = new URLSearchParams(globalThis.location?.search).get("lang");
+	const chosen = guestLocaleOf(asked) ?? guestLocaleOf(read(GUEST_STORAGE_KEY));
+	if (chosen) return chosen;
+	for (const tag of globalThis.navigator?.languages ?? []) {
+		const found = toGuestLocale(tag);
+		if (found) return found;
+	}
+	return "en";
 }
 
 const localeStore = createExternalStore<Locale>("ja");
 /** 事前に作った HTML と食い違わせないため、読み込みは画面が動き出してから行う */
-export function restoreLocale(): void {
-	localeStore.set(readLocale());
+export function restoreLocale(scope: LocaleScope = "store"): void {
+	localeStore.set(scope === "guest" ? readGuestLocale() : read(STORAGE_KEY) === "en" ? "en" : "ja");
 }
-export function setLocale(locale: Locale): void {
+export function setLocale(locale: Locale, scope: LocaleScope = "store"): void {
 	try {
-		localStorage.setItem(STORAGE_KEY, locale);
+		localStorage.setItem(scope === "guest" ? GUEST_STORAGE_KEY : STORAGE_KEY, locale);
 	} catch {
 		// 保存できない端末でも、この場の表示は切り替える
 	}
@@ -53,8 +82,9 @@ export const useLocale = () => useExternalStore(localeStore);
 export function defineMessages<K extends string>(
 	ja: Readonly<Record<K, string>>,
 	en?: Readonly<Partial<Record<NoInfer<K>, string>>>,
+	guest: Readonly<Partial<Record<GuestOnlyLocale, Readonly<Partial<Record<NoInfer<K>, string>>>>>> = {},
 ): Messages<K> {
-	return { ja, en: en ?? ({} as Partial<Record<K, string>>) };
+	return { ja, en: en ?? ({} as Partial<Record<K, string>>), guest };
 }
 
 export function format<K extends string>(
@@ -63,7 +93,8 @@ export function format<K extends string>(
 	key: K,
 	vars: MessageVars = {},
 ): string {
-	const template = (locale === "en" ? messages.en[key] : undefined) ?? messages.ja[key];
+	const own = locale === "ja" || locale === "en" ? undefined : messages.guest[locale]?.[key];
+	const template = own ?? (locale === "ja" ? undefined : messages.en[key]) ?? messages.ja[key];
 	return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
 }
 

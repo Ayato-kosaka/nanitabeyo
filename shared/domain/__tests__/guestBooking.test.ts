@@ -1,14 +1,21 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
+	bookingLinkPath,
 	bookingSteps,
 	clampParty,
 	coursesForParty,
 	googleCalendarUrl,
+	guestClock,
+	isEmailLike,
 	nearestOpenSlots,
 	openSlotsByMeal,
+	readBookingLink,
 	remainingUntil,
+	splitPhone,
+	toAllergyList,
 	toIcs,
+	toPhoneE164,
 	type CalendarEntry,
 } from "../guestBooking";
 
@@ -91,4 +98,66 @@ test("Google カレンダーの URL に、日時と場所が入る", () => {
 	assert.equal(url.searchParams.get("dates"), "20261225T100000Z/20261225T120000Z");
 	assert.equal(url.searchParams.get("location"), entry.location);
 	assert.equal(new URL(googleCalendarUrl({ ...entry, location: null })).searchParams.has("location"), false);
+});
+
+test("電話は国番号を付けて保存し、欄に戻すと打ったとおりになる", () => {
+	assert.equal(toPhoneE164("JP", "０９０-0000-0000"), "+819000000000");
+	assert.equal(toPhoneE164("JP", "03 0000 1234"), "+81300001234");
+	assert.equal(toPhoneE164("TW", "0912 000 000"), "+886912000000");
+	// 選択肢に無い国は + から
+	assert.equal(toPhoneE164("JP", "+39 06 0000 0000"), "+390600000000");
+	for (const wrong of ["", "090-0000-000", "090-0000-00000", "+0123", "電話なし"]) {
+		assert.equal(toPhoneE164("JP", wrong), null, wrong);
+	}
+	assert.deepEqual(splitPhone("+819000000000"), { region: "JP", local: "09000000000" });
+	// 86（中国）と 886（台湾）・81 と 852 を取り違えない
+	assert.deepEqual(splitPhone("+886912000000"), { region: "TW", local: "912000000" });
+	assert.equal(splitPhone("+390600000000"), null);
+});
+
+test("メールは書き間違いだけを止める", () => {
+	assert.deepEqual(["a@example.com", " a.b+c@example.co.jp ", "a@example", "a example.com", ""].map(isEmailLike), [
+		true,
+		true,
+		false,
+		false,
+		false,
+	]);
+});
+
+test("深夜の時刻は «翌» と 24 時までの時刻に分ける", () => {
+	assert.deepEqual(guestClock(19 * 60), { clock: "19:00", isNextDay: false });
+	assert.deepEqual(guestClock(25 * 60 + 30), { clock: "1:30", isNextDay: true });
+	assert.deepEqual(guestClock(24 * 60), { clock: "0:00", isNextDay: true });
+});
+
+test("予約ページの URL は、作った条件をそのまま読み戻せる。壊れた値は無かったことにする", () => {
+	const id = "11111111-1111-4111-8111-111111111111";
+	const link = {
+		entryCode: "ab12cd",
+		dishMediaId: id,
+		fromStoreId: id,
+		isFromStoreSite: true,
+		date: "2026-12-25",
+		minute: 1140,
+		partySize: 3,
+	};
+	const path = bookingLinkPath("shokudo-1", { ...link, language: "en" });
+	assert.ok(path.startsWith("/r/shokudo-1?") && path.endsWith("lang=en"));
+	assert.deepEqual(readBookingLink(path.split("?")[1]), link);
+	assert.equal(bookingLinkPath("shokudo-1"), "/r/shokudo-1");
+	assert.deepEqual(readBookingLink("e=A&post=x&date=12/25&time=9999&party=0"), {
+		entryCode: null,
+		dishMediaId: null,
+		fromStoreId: null,
+		isFromStoreSite: false,
+		date: null,
+		minute: null,
+		partySize: null,
+	});
+});
+
+test("アレルギーは台帳の日本語で残し、書き足した品と重ねない", () => {
+	assert.deepEqual(toAllergyList(["shrimp", "egg"], "えび、キウイ, "), ["えび", "卵", "キウイ"]);
+	assert.deepEqual(toAllergyList([], "  "), []);
 });

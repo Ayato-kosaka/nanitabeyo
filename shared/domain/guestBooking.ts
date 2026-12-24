@@ -141,3 +141,163 @@ export function googleCalendarUrl(entry: CalendarEntry): string {
 	if (entry.location) query.set("location", entry.location);
 	return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
+
+// ==== 連絡先 ====
+
+/** 国番号の選択肢。並びは来日の多い順。ここに無い国の人は、+ から打てば通る */
+export const DIAL_CODES = [
+	{ region: "JP", code: "81" },
+	{ region: "KR", code: "82" },
+	{ region: "TW", code: "886" },
+	{ region: "CN", code: "86" },
+	{ region: "HK", code: "852" },
+	{ region: "US", code: "1" },
+	{ region: "TH", code: "66" },
+	{ region: "AU", code: "61" },
+	{ region: "SG", code: "65" },
+	{ region: "PH", code: "63" },
+	{ region: "VN", code: "84" },
+	{ region: "ID", code: "62" },
+	{ region: "MY", code: "60" },
+	{ region: "GB", code: "44" },
+	{ region: "FR", code: "33" },
+	{ region: "DE", code: "49" },
+	{ region: "IN", code: "91" },
+	{ region: "ES", code: "34" },
+	{ region: "AE", code: "971" },
+	{ region: "SA", code: "966" },
+] as const;
+export type DialRegion = (typeof DIAL_CODES)[number]["region"];
+
+/** 打たれた番号を E.164 に。国内の «0 から» は、国番号を付けるときに 0 を落とす */
+export function toPhoneE164(region: DialRegion, input: string): string | null {
+	const text = input.normalize("NFKC").replace(/[^\d+]/g, "");
+	if (text.startsWith("+")) return /^\+[1-9]\d{7,14}$/.test(text) ? text : null;
+	const local = text.replace(/^0/, "");
+	// 日本は携帯・IP 電話が 11 桁、固定電話が 10 桁。1 桁足りない番号へ確認の連絡を送らないように、ここで止める
+	if (region === "JP" ? !/^(?:[5789]0\d{8}|(?![5789]0)[1-9]\d{8})$/.test(local) : !/^\d{6,12}$/.test(local))
+		return null;
+	const { code } = DIAL_CODES.find((item) => item.region === region)!;
+	return /^\+[1-9]\d{7,14}$/.test(`+${code}${local}`) ? `+${code}${local}` : null;
+}
+/** 保存した番号を、選択肢と欄に戻す */
+export function splitPhone(e164: string): { region: DialRegion; local: string } | null {
+	const found = [...DIAL_CODES]
+		.sort((a, b) => b.code.length - a.code.length)
+		.find(({ code }) => e164.startsWith(`+${code}`));
+	if (!found) return null;
+	const rest = e164.slice(found.code.length + 1);
+	return { region: found.region, local: found.region === "JP" ? `0${rest}` : rest };
+}
+
+/** 書き間違いを止めるだけの検査。届くかどうかは、送ってみないと分からない */
+export const isEmailLike = (text: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text.trim());
+
+/**
+ * 表示が義務の 8 品目。店の台帳には日本語で残すので、客の言語が何でも値はこの日本語にする。
+ * ここに無いものは、客の書いたまま足す。
+ */
+export const ALLERGENS = {
+	shrimp: "えび",
+	crab: "かに",
+	walnut: "くるみ",
+	wheat: "小麦",
+	buckwheat: "そば",
+	egg: "卵",
+	milk: "乳",
+	peanut: "落花生",
+} as const;
+export type Allergen = keyof typeof ALLERGENS;
+export const ALLERGEN_KEYS = Object.keys(ALLERGENS) as Allergen[];
+/** 選んだ品と、書き足した品を 1 本にする。同じものを 2 回書かない */
+export const toAllergyList = (chosen: readonly Allergen[], others: string): string[] => [
+	...new Set([
+		...chosen.map((key) => ALLERGENS[key]),
+		...others
+			.split(/[、,，\n]/)
+			.map((item) => item.trim().slice(0, 100))
+			.filter(Boolean),
+	]),
+];
+
+/** 利用の目的。店が用意を変えるもの（皿の字・席の場所）だけを聞く。値は台帳に出る日本語 */
+export const OCCASIONS = {
+	birthday: "誕生日",
+	anniversary: "記念日",
+	business: "会食・接待",
+	family: "家族の集まり",
+} as const;
+export type Occasion = keyof typeof OCCASIONS;
+export const OCCASION_KEYS = Object.keys(OCCASIONS) as Occasion[];
+
+// ==== 時刻の見せ方 ====
+
+/** 25:30 は店の中の数え方。客には «翌 1:30» と伝えるので、日をまたいだかと 24 時までの時刻に分ける */
+export function guestClock(minute: number): { clock: string; isNextDay: boolean } {
+	const rest = minute % 1440;
+	return {
+		clock: `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, "0")}`,
+		isNextDay: minute >= 1440,
+	};
+}
+
+// ==== 予約ページの URL ====
+
+/**
+ * `/r/:key` に付ける条件。作る側（店のリンクと QR・一般向けアプリ・系列店の案内）と読む側が、必ずここを通す。
+ * 短い名前にするのは、QR の目を粗くして紙に刷っても読めるようにするため。
+ */
+export type BookingLink = {
+	/** 店が作った入口の目印（`booking.entry_links.code`） */
+	entryCode?: string | null;
+	/** 予約のもとになった投稿 */
+	dishMediaId?: string | null;
+	/** 満席の案内で回ってきた元の店 */
+	fromStoreId?: string | null;
+	/** 店のサイトに置いた «予約する» から来た */
+	isFromStoreSite?: boolean;
+	date?: string | null;
+	/** 0 時からの分 */
+	minute?: number | null;
+	partySize?: number | null;
+	/** ja / en / zh-Hant / zh-Hans / ko。省くと端末の言語 */
+	language?: string | null;
+};
+export function bookingLinkPath(key: string, link: BookingLink = {}): string {
+	const query = new URLSearchParams();
+	const set = (name: string, value: string | number | null | undefined) => {
+		if (value !== null && value !== undefined && value !== "") query.set(name, String(value));
+	};
+	set("e", link.entryCode);
+	set("post", link.dishMediaId);
+	set("from", link.fromStoreId);
+	set("site", link.isFromStoreSite ? 1 : null);
+	set("date", link.date);
+	set("time", link.minute);
+	set("party", link.partySize);
+	set("lang", link.language);
+	const text = query.toString();
+	return `/r/${encodeURIComponent(key)}${text ? `?${text}` : ""}`;
+}
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** 手で書き換えた・途中で切れた値は «無かった» ことにする。リンクが壊れていても、店の予約はできるように */
+export function readBookingLink(search: string): Required<Omit<BookingLink, "language">> {
+	const query = new URLSearchParams(search);
+	const text = (name: string, pattern: RegExp) => {
+		const value = query.get(name);
+		return value !== null && pattern.test(value) ? value : null;
+	};
+	const number = (name: string, max: number) => {
+		const value = text(name, /^\d{1,4}$/);
+		return value !== null && Number(value) <= max ? Number(value) : null;
+	};
+	return {
+		entryCode: text("e", /^[a-z0-9]{4,20}$/),
+		dishMediaId: text("post", UUID),
+		fromStoreId: text("from", UUID),
+		isFromStoreSite: query.get("site") === "1",
+		date: text("date", /^\d{4}-\d{2}-\d{2}$/),
+		minute: number("time", 2160),
+		partySize: number("party", 1000) || null,
+	};
+}

@@ -8,6 +8,9 @@ import type { Locale } from "./i18n";
 const WEEKDAYS: Record<Locale, readonly string[]> = {
 	ja: ["日", "月", "火", "水", "木", "金", "土"],
 	en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+	"zh-Hant": ["日", "一", "二", "三", "四", "五", "六"],
+	"zh-Hans": ["日", "一", "二", "三", "四", "五", "六"],
+	ko: ["일", "월", "화", "수", "목", "금", "토"],
 };
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -20,16 +23,28 @@ const parts = (date: string) => {
 export function formatDate(date: string, locale: Locale = "ja"): string {
 	const { month, day } = parts(date);
 	const weekday = WEEKDAYS[locale][dayOfWeek(date)];
-	return locale === "en" ? `${weekday}, ${MONTHS_EN[month - 1]} ${day}` : `${month}月${day}日（${weekday}）`;
+	switch (locale) {
+		case "en":
+			return `${weekday}, ${MONTHS_EN[month - 1]} ${day}`;
+		case "ko":
+			return `${month}월 ${day}일 (${weekday})`;
+		case "zh-Hant":
+			return `${month}月${day}日（週${weekday}）`;
+		case "zh-Hans":
+			return `${month}月${day}日（周${weekday}）`;
+		case "ja":
+			return `${month}月${day}日（${weekday}）`;
+	}
 }
 /** 12/24（木） */
 export function formatDateShort(date: string, locale: Locale = "ja"): string {
 	const { month, day } = parts(date);
-	return locale === "en" ? `${MONTHS_EN[month - 1]} ${day}` : `${month}/${day}（${WEEKDAYS.ja[dayOfWeek(date)]}）`;
+	return locale === "en" ? `${MONTHS_EN[month - 1]} ${day}` : `${month}/${day}（${WEEKDAYS[locale][dayOfWeek(date)]}）`;
 }
 export function formatMonth(date: string, locale: Locale = "ja"): string {
 	const { year, month } = parts(date);
-	return locale === "en" ? `${MONTHS_EN[month - 1]} ${year}` : `${year}年${month}月`;
+	if (locale === "en") return `${MONTHS_EN[month - 1]} ${year}`;
+	return locale === "ko" ? `${year}년 ${month}월` : `${year}年${month}月`;
 }
 export const weekdayNames = (locale: Locale = "ja") => WEEKDAYS[locale];
 
