@@ -33,6 +33,7 @@ import {
 } from "../../ui";
 import { useSend } from "./api";
 import { actorMessages, auditMessages, categoryMessages, resultMessages } from "./auditMessages";
+import { saveFile } from "./saveFile";
 import { clockOf, dateOf } from "./when";
 
 type Filter = {
@@ -253,7 +254,7 @@ function ExportDialog({
 			reason: reason.trim(),
 		});
 		if (!result.ok) return setError(result.error);
-		save(result.data);
+		saveFile(result.data.csv, "text/csv;charset=utf-8", result.data.fileName);
 		showToast({ message: t("exportDone", { n: result.data.rowCount }) });
 		onClose();
 	};
@@ -308,11 +309,4 @@ function DateBox({
 			{error && <p className="text-note font-semibold text-danger">{error}</p>}
 		</div>
 	);
-}
-
-function save({ csv, fileName }: AuditExport) {
-	const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-	const link = Object.assign(document.createElement("a"), { href: url, download: fileName });
-	link.click();
-	URL.revokeObjectURL(url);
 }

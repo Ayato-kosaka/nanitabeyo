@@ -5,6 +5,8 @@ import { setLocale, useLocale, useT } from "../../../lib/i18n";
 import { useSession } from "../../../lib/session";
 import { setTheme, useThemeChoice, type ThemeChoice } from "../../../lib/theme";
 import { navMessages } from "../../../nav/messages";
+import { TransferAnswers } from "../../../features/org/OwnershipSection";
+import { useWhen } from "../../../features/org/when";
 import { AccountFrame } from "../../../shell/AccountFrame";
 import { ChipGroup, Facts, LinkButton, Page, Section } from "../../../ui";
 
@@ -14,6 +16,7 @@ export default function MySettingsScreen() {
 	const locale = useLocale();
 	const theme = useThemeChoice();
 	const session = useSession();
+	const when = useWhen("Asia/Tokyo");
 	// 共用端末には本人のアカウントが無い。店の外の画面から開かれたときは、端末の設定だけを出す
 	const isPerson = session.status === "signed_in" && session.via !== "device";
 	return (
@@ -22,6 +25,7 @@ export default function MySettingsScreen() {
 				<LineDown />
 				{isPerson && (
 					<>
+						<TransferAnswers when={when} />
 						<Section title={me("login")}>
 							<Facts items={[{ label: me("email"), value: session.email || me("noEmail") }]} />
 							<div>
