@@ -15,7 +15,7 @@ export type ScheduledTask = {
   everyMinutes: number;
   /** 1 日に 1 回の処理を、毎日の締めと重ならない時刻へずらす */
   offsetMinutes?: number;
-  run: (find: <T>(type: Type<T>) => T) => Promise<unknown>;
+  run: (find: <T>(type: Type<T>) => Promise<T>) => Promise<unknown>;
 };
 
 const HOUR = 60;
@@ -35,66 +35,70 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
   {
     path: 'booking/clock/run',
     everyMinutes: 1,
-    run: (find) => find(InternalBookingController).runClock(),
+    run: async (find) => (await find(InternalBookingController)).runClock(),
   },
   {
     path: 'booking/outbox/drain',
     everyMinutes: 1,
-    run: (find) => find(InternalBookingController).drainOutbox(),
+    run: async (find) => (await find(InternalBookingController)).drainOutbox(),
   },
   {
     path: 'booking/channels/sweep',
     everyMinutes: 1,
-    run: (find) => find(InternalBookingController).sweepChannels(),
+    run: async (find) =>
+      (await find(InternalBookingController)).sweepChannels(),
   },
   {
     path: 'menus/publish-due',
     everyMinutes: 1,
-    run: (find) => find(InternalMenusController).publishDue(),
+    run: async (find) => (await find(InternalMenusController)).publishDue(),
   },
   {
     path: 'payments/tick',
     everyMinutes: 5,
-    run: (find) => find(InternalPaymentsController).tick(),
+    run: async (find) => (await find(InternalPaymentsController)).tick(),
   },
   {
     path: 'booking/reminders',
     everyMinutes: 10,
-    run: (find) => find(InternalBookingController).sweepReminders(),
+    run: async (find) =>
+      (await find(InternalBookingController)).sweepReminders(),
   },
   {
     path: 'voice/sweep',
     everyMinutes: 10,
-    run: (find) => find(VoiceSweepController).sweep(),
+    run: async (find) => (await find(VoiceSweepController)).sweep(),
   },
   {
     path: 'static-master/publish-config',
     everyMinutes: 10,
-    run: (find) => find(InternalStaticMasterController).publishConfig(),
+    run: async (find) =>
+      (await find(InternalStaticMasterController)).publishConfig(),
   },
   {
     path: 'payments/hourly',
     everyMinutes: HOUR,
     offsetMinutes: 7,
-    run: (find) => find(InternalPaymentsController).hourly(),
+    run: async (find) => (await find(InternalPaymentsController)).hourly(),
   },
   {
     path: 'analytics/rollup',
     everyMinutes: DAY,
     offsetMinutes: 5 * HOUR + 20,
-    run: (find) => find(InternalAnalyticsController).rollup(),
+    run: async (find) => (await find(InternalAnalyticsController)).rollup(),
   },
   {
     path: 'stores/documents/purge',
     everyMinutes: DAY,
     offsetMinutes: 5 * HOUR + 40,
-    run: (find) => find(InternalStoresController).purgeDocuments(),
+    run: async (find) =>
+      (await find(InternalStoresController)).purgeDocuments(),
   },
   {
     path: 'leads/purge',
     everyMinutes: DAY,
     offsetMinutes: 5 * HOUR + 50,
-    run: (find) => find(InternalLeadsController).purge(),
+    run: async (find) => (await find(InternalLeadsController)).purge(),
   },
 ];
 

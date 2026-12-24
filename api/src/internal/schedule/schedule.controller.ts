@@ -30,7 +30,9 @@ export class ScheduleController {
     const failed: string[] = [];
     for (const task of tasks) {
       try {
-        await task.run((type) => this.modules.get(type, { strict: false }));
+        await task.run((type) =>
+          this.modules.resolve(type, undefined, { strict: false }),
+        );
       } catch (error) {
         failed.push(task.path);
         this.logger.error('ScheduledTaskFailed', 'ScheduleController', {

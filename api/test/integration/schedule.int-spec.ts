@@ -1,3 +1,5 @@
+import { ModuleRef } from '@nestjs/core';
+import { AppLoggerService } from '../../src/core/logger/logger.service';
 import { ScheduleController } from '../../src/internal/schedule/schedule.controller';
 import { SCHEDULED_TASKS } from '../../src/internal/schedule/scheduled-tasks';
 import { startTestApi, type TestApi } from './support/api';
@@ -12,9 +14,10 @@ afterAll(() => api?.close());
 describe('定期処理', () => {
   it('どの処理も、店舗がある DB で最後まで動く', async () => {
     await createTestStore(api);
-    const { ran } = await api
-      .get(ScheduleController, { strict: false })
-      .runTasks(SCHEDULED_TASKS);
+    const { ran } = await new ScheduleController(
+      api.get(ModuleRef),
+      api.get(AppLoggerService, { strict: false }),
+    ).runTasks(SCHEDULED_TASKS);
     expect(ran).toEqual(SCHEDULED_TASKS.map((task) => task.path));
   });
 
