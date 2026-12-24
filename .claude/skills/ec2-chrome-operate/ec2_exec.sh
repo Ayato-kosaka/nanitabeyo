@@ -21,19 +21,52 @@ PARAMS_FILE="${EC2_CHROME_PARAMS:-/tmp/ec2_exec_params.json}"
 : > "$LOG"
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$LOG"; }
 
+STARTED_BY_ME=0 # 止まっていた機械を、この実行が起こしたときだけ 1
 STOP_DONE=0
+
+# この機械は、別のセッションの作業と «札»（/usr/local/sbin/ec2-queue）で分け合っている。
+# 2026-12-24、札を見ずに必ず止める作りのせいで、使用中のほかの作業ごと落としかけた。
+# 止めてよいのは次のどちらか。
+#   - 札の係が MARKED と答えた（だれも使っていない）
+#   - 札の係に聞けず、かつ、この実行が起こした機械である
+# どちらでもなければ離れる。だれも使わなくなれば、機械の側の idle-stop が 30 分で止める。
+may_stop() {
+  local id out="" i
+  id=$(timeout 30 $AWSP ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
+    --timeout-seconds 60 --parameters 'commands=["/usr/local/sbin/ec2-queue stop-mark --by ec2_exec 2>&1"]' \
+    --query 'Command.CommandId' --output text 2>>"$LOG")
+  if [ -n "$id" ] && [ "$id" != "None" ]; then
+    for i in $(seq 1 15); do
+      sleep 2
+      out=$(timeout 20 $AWSP ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE_ID" \
+        --query 'StandardOutputContent' --output text 2>/dev/null)
+      case "$out" in *MARKED* | *BUSY*) break ;; esac
+    done
+  fi
+  log "ec2-queue stop-mark: ${out:-（答えなし）}"
+  case "$out" in
+    *BUSY*) return 1 ;;
+    *MARKED*) return 0 ;;
+    *) [ "$STARTED_BY_ME" -eq 1 ] ;;
+  esac
+}
+
 cleanup() {
   local exit_code=$?
   if [ "$STOP_DONE" -eq 0 ]; then
     STOP_DONE=1
-    log "cleanup: stopping $INSTANCE_ID (trigger: exit code $exit_code)"
-    timeout 60 $AWSP ec2 stop-instances --instance-ids "$INSTANCE_ID" >>"$LOG" 2>&1
-    timeout 300 $AWSP ec2 wait instance-stopped --instance-ids "$INSTANCE_ID" >>"$LOG" 2>&1
-    final_state=$(timeout 30 $AWSP ec2 describe-instances --instance-ids "$INSTANCE_ID" \
-      --query 'Reservations[0].Instances[0].State.Name' --output text 2>>"$LOG")
-    log "final state: $final_state"
-    if [ "$final_state" != "stopped" ]; then
-      log "*** WARNING: 停止確認に失敗。AWSコンソールで手動確認・停止すること: $INSTANCE_ID ***"
+    if may_stop; then
+      log "cleanup: stopping $INSTANCE_ID (trigger: exit code $exit_code)"
+      timeout 60 $AWSP ec2 stop-instances --instance-ids "$INSTANCE_ID" >>"$LOG" 2>&1
+      timeout 300 $AWSP ec2 wait instance-stopped --instance-ids "$INSTANCE_ID" >>"$LOG" 2>&1
+      final_state=$(timeout 30 $AWSP ec2 describe-instances --instance-ids "$INSTANCE_ID" \
+        --query 'Reservations[0].Instances[0].State.Name' --output text 2>>"$LOG")
+      log "final state: $final_state"
+      if [ "$final_state" != "stopped" ]; then
+        log "*** WARNING: 停止確認に失敗。AWSコンソールで手動確認・停止すること: $INSTANCE_ID ***"
+      fi
+    else
+      log "final state: left running（ほかの作業が使用中か、起こしたのがこの実行ではない。idle-stop に任せる）"
     fi
   fi
   log "=== RUN FINISHED (exit $exit_code) ==="
@@ -56,6 +89,7 @@ done
 log "pre-flight state: $CUR"
 
 log "=== start-instances ==="
+[ "$CUR" = "stopped" ] && STARTED_BY_ME=1
 timeout 60 $AWSP ec2 start-instances --instance-ids "$INSTANCE_ID" >>"$LOG" 2>&1 || { log "start failed"; exit 1; }
 timeout 300 $AWSP ec2 wait instance-running --instance-ids "$INSTANCE_ID" >>"$LOG" 2>&1 || { log "never running"; exit 1; }
 
