@@ -10,7 +10,7 @@ import {
 
 const link = (overrides: Partial<RestaurantLinkRow>): RestaurantLinkRow => ({
   kind: 'phone',
-  value: '+81368251234',
+  value: '+81300001234',
   source: 'open_data',
   fetched_at: new Date('2026-09-01T00:00:00Z'),
   ...overrides,
@@ -43,8 +43,8 @@ describe('buildRestaurantProfile (#2194)', () => {
 
   it('電話は表示用に区切って返す', () => {
     expect(build([link({})]).phone).toEqual({
-      e164: '+81368251234',
-      display: '03-6825-1234',
+      e164: '+81300001234',
+      display: '03-0000-1234',
     });
   });
 
@@ -52,13 +52,13 @@ describe('buildRestaurantProfile (#2194)', () => {
     // 新しさは出所の強さに勝てない（取り込みのたびに店の値が負けないように）
     const rows = [
       link({
-        value: '+81368250004',
+        value: '+81300000004',
         source: 'open_data',
         fetched_at: new Date('2026-12-01T00:00:00Z'),
       }),
-      link({ value: '+81368250003', source: 'user' }),
-      link({ value: '+81368250002', source: 'official_site' }),
-      link({ value: '+81368250001', source: 'owner' }),
+      link({ value: '+81300000003', source: 'user' }),
+      link({ value: '+81300000002', source: 'official_site' }),
+      link({ value: '+81300000001', source: 'owner' }),
     ];
     const chosen = [3, 2, 1, 0].map((count) =>
       build(rows.slice(0, count + 1)).phone?.e164.slice(-1),
@@ -68,20 +68,20 @@ describe('buildRestaurantProfile (#2194)', () => {
 
   it('同じ出所なら新しい方を選ぶ（電話が変わった店で古い番号を出さない）', () => {
     const rows = [
-      link({ value: '+81368250001', fetched_at: new Date('2026-08-01') }),
-      link({ value: '+81368250002', fetched_at: new Date('2026-11-01') }),
+      link({ value: '+81300000001', fetched_at: new Date('2026-08-01') }),
+      link({ value: '+81300000002', fetched_at: new Date('2026-11-01') }),
     ];
-    expect(build(rows).phone?.e164).toBe('+81368250002');
-    expect(build([...rows].reverse()).phone?.e164).toBe('+81368250002');
+    expect(build(rows).phone?.e164).toBe('+81300000002');
+    expect(build([...rows].reverse()).phone?.e164).toBe('+81300000002');
   });
 
   it('強い出所の値が出せないものなら、次に強い値を出す', () => {
     expect(
       build([
         link({ value: 'お問い合わせください', source: 'owner' }),
-        link({ value: '+81368250002' }),
+        link({ value: '+81300000002' }),
       ]).phone?.e164,
-    ).toBe('+81368250002');
+    ).toBe('+81300000002');
   });
 
   it('SNS は種類ごとに 1 つ、決まった順で返す。公式サイトは返さない', () => {

@@ -14,7 +14,7 @@ const FULL: RestaurantPageParams = {
   countryCode: 'JP',
   profile: {
     address: '東京都渋谷区道玄坂1-2-3',
-    phone: { e164: '+81368251234', display: '03-6825-1234' },
+    phone: { e164: '+81300001234', display: '03-0000-1234' },
     links: [{ kind: 'instagram', url: 'https://www.instagram.com/shop' }],
     mapCenter: { lat: 35.6581, lng: 139.6975 },
   },
@@ -73,7 +73,7 @@ describe('#2194 店ページの HTML', () => {
     expect(data).toMatchObject({
       '@type': 'Restaurant',
       name: '麺屋 はる',
-      telephone: '+81368251234',
+      telephone: '+81300001234',
       address: {
         streetAddress: '東京都渋谷区道玄坂1-2-3',
         addressCountry: 'JP',
@@ -100,7 +100,7 @@ describe('#2194 店ページの HTML', () => {
     for (const shown of [
       '麺屋 はる',
       '東京都渋谷区道玄坂1-2-3',
-      '03-6825-1234',
+      '03-0000-1234',
       '11:00–14:00',
       '18:00–翌 02:00',
       '定休',

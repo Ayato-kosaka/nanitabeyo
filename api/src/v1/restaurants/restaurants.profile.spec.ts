@@ -61,7 +61,7 @@ describe('RestaurantsService.getRestaurantProfile (#2194)', () => {
       restaurant_links: [
         {
           kind: 'phone',
-          value: '+81368251234',
+          value: '+81300001234',
           source: 'open_data',
           fetched_at: new Date('2026-09-01T00:00:00Z'),
         },
@@ -70,7 +70,7 @@ describe('RestaurantsService.getRestaurantProfile (#2194)', () => {
 
     await expect(service.getRestaurantProfile(RESTAURANT_ID)).resolves.toEqual({
       address: '東京都渋谷区道玄坂1-2-3',
-      phone: { e164: '+81368251234', display: '03-6825-1234' },
+      phone: { e164: '+81300001234', display: '03-0000-1234' },
       links: [],
       mapCenter: { lat: 35.6581, lng: 139.6975 },
     });

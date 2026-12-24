@@ -90,7 +90,7 @@ const buildEntry = (restaurant: Record<string, unknown> = {}) =>
 
 const PROFILE: GetRestaurantProfileResponse = {
 	address: "東京都渋谷区道玄坂1-2-3",
-	phone: { e164: "+81368251234", display: "03-6825-1234" },
+	phone: { e164: "+81300001234", display: "03-0000-1234" },
 	links: [{ kind: "instagram", url: "https://www.instagram.com/shop" }],
 	mapCenter: { lat: 35.6581, lng: 139.6975 },
 };
@@ -148,7 +148,7 @@ describe("#2194 店のページの主ボタン", () => {
 		expect(byId("restaurant-detail-directions-button")).toHaveLength(1);
 
 		await press("restaurant-detail-call-button");
-		expect(mockOpenUrl).toHaveBeenCalledWith("tel:+81368251234");
+		expect(mockOpenUrl).toHaveBeenCalledWith("tel:+81300001234");
 	});
 
 	it("電話が無い店は «経路を見る»。同じ操作を住所の下に重ねて出さない", async () => {
@@ -183,7 +183,7 @@ describe("#2194 店のページの主ボタン", () => {
 		await render();
 		await press("restaurant-detail-call-button");
 
-		expect(mockSetString).toHaveBeenCalledWith("03-6825-1234");
+		expect(mockSetString).toHaveBeenCalledWith("03-0000-1234");
 		expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
 	});
 });
@@ -191,7 +191,7 @@ describe("#2194 店のページの主ボタン", () => {
 describe("#2194 店の情報", () => {
 	it("住所をコピーでき、電話番号と SNS が出る", async () => {
 		await render();
-		expect(allText()).toContain("03-6825-1234");
+		expect(allText()).toContain("03-0000-1234");
 
 		await press("restaurant-detail-copy-address-button");
 		expect(mockSetString).toHaveBeenCalledWith("東京都渋谷区道玄坂1-2-3");
@@ -299,7 +299,7 @@ describe("#2194 差し込み口", () => {
 			},
 		});
 		const text = allText();
-		const order = ["麺屋 はる", "今日の空席", "東京都渋谷区", "03-6825-1234", "クーポン", "メニュー", "お店について"];
+		const order = ["麺屋 はる", "今日の空席", "東京都渋谷区", "03-0000-1234", "クーポン", "メニュー", "お店について"];
 		const positions = order.map((label) => text.indexOf(label));
 		expect(positions.every((position) => position >= 0)).toBe(true);
 		expect([...positions].sort((a, b) => a - b)).toEqual(positions);

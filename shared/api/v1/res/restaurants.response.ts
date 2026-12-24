@@ -144,7 +144,7 @@ export type RestaurantProfileLinkKind = (typeof RESTAURANT_PROFILE_LINK_KINDS)[n
 export type GetRestaurantProfileResponse = {
 	/** 表示用の 1 行住所 */
 	address: string | null;
-	/** `e164` は発信用、`display` は画面に出す書き方（日本の番号は `03-6825-1234`） */
+	/** `e164` は発信用、`display` は画面に出す書き方（日本の番号は `03-0000-1234`） */
 	phone: { e164: string; display: string } | null;
 	/** 店の公式 SNS。種類ごとに高々 1 つ。URL は種類のドメインと一致することを確かめてある */
 	links: { kind: RestaurantProfileLinkKind; url: string }[];
