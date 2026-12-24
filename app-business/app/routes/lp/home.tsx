@@ -320,8 +320,8 @@ export default function LpHome() {
 
 			<Section id="faq" title="よくある質問">
 				<div className="mt-6 max-w-[800px] border-t border-line-strong">
-					{QUESTIONS.map(([question, answer]) => (
-						<details key={question} className="group border-b border-line-strong">
+					{QUESTIONS.map(([question, answer], index) => (
+						<details key={question} open={index === 0} className="group border-b border-line-strong">
 							<summary className="flex min-h-14 list-none items-center justify-between gap-4 py-3 font-bold [&::-webkit-details-marker]:hidden">
 								{question}
 								<svg

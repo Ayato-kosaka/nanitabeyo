@@ -14,7 +14,7 @@ export const leadMessages = defineMessages({
 	noneSpam: "迷惑と判定した申込みはありません",
 	more: "続きを表示する",
 	contact: "お名前",
-	email: "メールアドレス",
+	email: "メール",
 	phone: "電話番号",
 	message: "ご相談の内容",
 	receivedAt: "受付日時",

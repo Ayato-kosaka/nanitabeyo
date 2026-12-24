@@ -41,7 +41,7 @@ function LeadField({
 				</p>
 			)}
 			{children({ id, name, "aria-describedby": hint ? `${id}-hint ${id}-error` : `${id}-error` })}
-			<p id={`${id}-error`} hidden className="mt-1 text-note font-bold text-danger" />
+			<p id={`${id}-error`} hidden className="mt-1 whitespace-pre-line text-note font-bold text-danger" />
 		</div>
 	);
 }
@@ -98,7 +98,7 @@ export function ApplyForm() {
 							inputMode: "email",
 							autoComplete: "email",
 							"data-required": "メールアドレスを入力してください。",
-							"data-invalid": "メールアドレスの形式を確認してください。例: name@example.com",
+							"data-invalid": "メールアドレスの形式を確認してください。\n例: name@example.com",
 						})
 					}
 				</LeadField>
@@ -110,7 +110,7 @@ export function ApplyForm() {
 							maxLength: 30,
 							inputMode: "tel",
 							autoComplete: "tel",
-							"data-invalid": "電話番号を、市外局番から入力してください。例: 03-1234-5678",
+							"data-invalid": "電話番号を、市外局番から入力してください。\n例: 03-1234-5678",
 						})
 					}
 				</LeadField>
