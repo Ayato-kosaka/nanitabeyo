@@ -67,6 +67,24 @@ export function estimateWaits(
 	return found;
 }
 
+/** 店頭の順番待ち全体の見込み */
+export const waitsOf = (state: LedgerState, nowMs: number): Map<string, WaitEstimate> =>
+	estimateWaits(state, queueOf(state), nowMs);
+
+/** まだ案内していないキャンセル待ちの組ごとの、確保できる時刻 */
+export const offersOf = (state: LedgerState, nowMs: number): Map<string, Slot[]> =>
+	new Map(
+		cancellationsOf(state)
+			.filter((entry) => entry.status === "waiting")
+			.map((entry) => [entry.id, openSlots(state, entry, nowMs)]),
+	);
+
+/** 1 組分の、確保できる時刻 */
+export const offerOf = (state: LedgerState, id: string, nowMs: number): Slot[] => {
+	const entry = state.waitlist[id];
+	return entry ? openSlots(state, entry, nowMs) : [];
+};
+
 /** この組が入れる時刻。キャンセル待ちは、希望の時間帯の中だけ */
 export function openSlots(state: LedgerState, entry: WaitlistEntry, nowMs: number): Slot[] {
 	return slotsOf(state, {

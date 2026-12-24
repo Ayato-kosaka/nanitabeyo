@@ -17,6 +17,7 @@ export const waitlistMessages = defineMessages(
 		now: "すぐに案内できます",
 		at: "{time} ごろ案内できる見込みです",
 		none: "本日中の空席の見込みがありません",
+		checking: "案内できる時刻を確認しています",
 		later: "前の組の案内後に見込みを表示します",
 		called: "{time} に呼び出し済み（{n}分経過）",
 		autoClose: "{time} を過ぎると、自動的に終了します",

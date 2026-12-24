@@ -1,6 +1,6 @@
 import { periodsFor } from "@shared/domain/availability";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import { slotsOf } from "@shared/domain/ledger/select";
+import type { Slot } from "@shared/domain/availability";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { toInstant } from "@shared/domain/serviceDate";
 import { useMemo, useState } from "react";
@@ -11,9 +11,11 @@ import { useLedger } from "../../../offline";
 import { Button, Field, Input, Select, Sheet, TimeField } from "../../../ui";
 import { uiMessages } from "../../../ui/messages";
 import { PartyPicker } from "../booking/PartyPicker";
+import { emptyDraft } from "../booking/draft";
+import { queryOf } from "../booking/placement";
+import { useComputed } from "../compute/useComputed";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
-import { estimateWaits, queueOf } from "./estimate";
 import { waitlistMessages } from "./messages";
 
 const ANY = "any";
@@ -47,10 +49,16 @@ export function WaitlistForm({
 	const [phone, setPhone] = useState("");
 	const [seatTypeId, setSeatTypeId] = useState<string>(ANY);
 	const hours = useMemo(() => hoursOf(state), [state]);
-	const [range, setRange] = useState(() => defaultRange(state, hours, nowMs));
 	const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
 	const [isBusy, setIsBusy] = useState(false);
 	const isWalkIn = kind === "walk_in";
+	// 希望の時間帯の初期値は、開いたときの空席から 1 回だけ決める
+	const [firstArgs] = useState((): [ReturnType<typeof queryOf>] => [
+		queryOf(emptyDraft({ partySize: 2, minute: 0, tableId: null }), nowMs),
+	]);
+	const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+	const first = useComputed("slots", isWalkIn || range ? null : state, firstArgs);
+	if (!range && first.answer) setRange(defaultRange(first.answer.result.slots, hours, nowMs));
 	const instant = (minute: number) => toInstant(state.serviceDate, minute, state.timeZone).getTime();
 	const commandOf = (guestName: string, guestPhoneE164: string | null): LedgerCommand => ({
 		type: "waitlist.add",
@@ -61,10 +69,12 @@ export function WaitlistForm({
 			guestName,
 			guestPhoneE164,
 			seatTypeId: seatTypeId === ANY ? null : seatTypeId,
-			...(isWalkIn ? {} : { desiredFromMs: instant(range.from), desiredToMs: instant(range.to) }),
+			...(isWalkIn || !range ? {} : { desiredFromMs: instant(range.from), desiredToMs: instant(range.to) }),
 		},
 	});
+	const isReady = isWalkIn || range !== null;
 	const save = async () => {
+		if (!isReady) return;
 		const guestName = name.trim();
 		const e164 = phone.trim() ? toE164(phone) : null;
 		const found = {
@@ -90,7 +100,7 @@ export function WaitlistForm({
 	};
 	// 待ち時間は、列の最後に並んだものとして出す
 	const minute = Math.floor(nowMs / 60_000) * 60_000;
-	const estimate = useMemo(() => {
+	const added = useMemo(() => {
 		if (!isWalkIn) return null;
 		const preview = ledger.preview(
 			{
@@ -99,9 +109,10 @@ export function WaitlistForm({
 			},
 			state.serviceDate,
 		);
-		if (!preview.ok) return null;
-		return estimateWaits(preview.after, queueOf(preview.after), minute).get(id) ?? null;
-	}, [isWalkIn, ledger, id, kind, partySize, seatTypeId, state.serviceDate, minute]);
+		return preview.ok ? preview.after : null;
+	}, [isWalkIn, ledger, id, kind, partySize, seatTypeId, state.serviceDate]);
+	const args = useMemo((): [number] => [minute], [minute]);
+	const estimate = useComputed("waits", added, args).answer?.result.get(id) ?? null;
 	const seatTypes = [...state.seatTypes].sort((a, b) => a.sortOrder - b.sortOrder);
 	return (
 		<Sheet
@@ -113,7 +124,7 @@ export function WaitlistForm({
 					<Button size="l" onClick={onClose}>
 						{ui("back")}
 					</Button>
-					<Button size="l" variant="primary" className="flex-1" isBusy={isBusy} onClick={() => void save()}>
+					<Button size="l" variant="primary" className="flex-1" isBusy={isBusy || !isReady} onClick={() => void save()}>
 						{t("submit")}
 					</Button>
 				</>
@@ -144,7 +155,8 @@ export function WaitlistForm({
 						{estimate.kind === "now" && onSeatNow && <Button onClick={onSeatNow}>{t("seatNow")}</Button>}
 					</div>
 				)}
-				{!isWalkIn && (
+				{!isWalkIn && !range && <div className="h-[72px]" />}
+				{!isWalkIn && range && (
 					<div className="grid grid-cols-2 gap-3">
 						<Field label={t("from")}>
 							<TimeField
@@ -152,7 +164,7 @@ export function WaitlistForm({
 								from={hours.from}
 								to={hours.to}
 								step={state.settings.slotMinutes}
-								onChange={(from) => setRange((current) => ({ from, to: Math.max(from, current.to) }))}
+								onChange={(from) => setRange({ from, to: Math.max(from, range.to) })}
 							/>
 						</Field>
 						<Field label={t("to")}>
@@ -161,7 +173,7 @@ export function WaitlistForm({
 								from={range.from}
 								to={hours.to}
 								step={state.settings.slotMinutes}
-								onChange={(to) => setRange((current) => ({ ...current, to }))}
+								onChange={(to) => setRange({ ...range, to })}
 							/>
 						</Field>
 					</div>
@@ -226,8 +238,7 @@ function hoursOf(state: LedgerState): { from: number; to: number } {
 	};
 }
 /** 満席の時間が続く所を最初から選んでおく。無ければ、これからの 2 時間 */
-function defaultRange(state: LedgerState, hours: { from: number; to: number }, nowMs: number) {
-	const { slots } = slotsOf(state, { nowMs, channel: "staff", partySize: 2 });
+function defaultRange(slots: readonly Slot[], hours: { from: number; to: number }, nowMs: number) {
 	const coming = slots.filter((slot) => slot.startMs >= nowMs);
 	const from = Math.min(hours.to, (coming.find((slot) => !slot.isAvailable) ?? coming[0])?.minute ?? hours.from);
 	return { from, to: Math.min(hours.to, from + 120) };
