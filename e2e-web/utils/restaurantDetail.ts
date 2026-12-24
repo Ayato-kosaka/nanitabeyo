@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
+import type { CreateRestaurantReportDto } from "@shared/api/v1/dto";
 import type {
+	CreateRestaurantReportResponse,
+	DishMediaEntry,
 	GetRestaurantByIdResponse,
 	GetRestaurantOpeningHoursResponse,
+	GetRestaurantProfileResponse,
 	QueryRestaurantDishMediaResponse,
 } from "@shared/api/v1/res";
 
@@ -53,6 +57,17 @@ const DISH_MEDIA_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/dish-media(\?.*)?$/;
  */
 const OPENING_HOURS_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/opening-hours(\?.*)?$/;
 
+/** `GET /v1/restaurants/:id/profile`（#2194 電話・SNS。無ければ主ボタンが «経路を見る» になる） */
+const PROFILE_URL_PATTERN = /\/v1\/restaurants\/[^/?]+\/profile(\?.*)?$/;
+
+/** `POST /v1/maps/embed-token`（#2194 店舗詳細が地図を常に出すので、開くたびに呼ばれる） */
+const MAPS_EMBED_TOKEN_URL_PATTERN = /\/v1\/maps\/embed-token(\?.*)?$/;
+/** `GET /v1/maps/embed?token=...`（地図の中身。Google へは出さない） */
+const MAPS_EMBED_URL_PATTERN = /\/v1\/maps\/embed\?/;
+
+/** `POST /v1/restaurant-reports` */
+const REPORT_URL_PATTERN = /\/v1\/restaurant-reports(\?.*)?$/;
+
 /**
  * `MOCK_RESTAURANT_ID` 配下の **まだ個別に固定していない** サブリソースを受け止める網。
  *
@@ -103,11 +118,32 @@ function buildRestaurantDetail(): GetRestaurantByIdResponse {
 /**
  * 固定の営業時間。**既定は «1 件も無い»**（`days` が空なら画面は欄ごと出さない）。
  *
- * ルーティングの検証に営業時間は要らないので、ここでは «出さない» を固定する。
- * 中身を検証したくなったら `buildRestaurantDetail` と同じくオプションで分岐させること。
+ * ルーティングの検証に営業時間は要らないので «出さない» を既定にする。`withItem` は画面の撮影用で、
+ * 昼夜 2 コマ・日またぎ・定休を 1 つずつ含む。
  */
-function buildOpeningHours(): GetRestaurantOpeningHoursResponse {
-	return { days: [], sources: [], fetchedAt: null };
+function buildOpeningHours(withItem: boolean): GetRestaurantOpeningHoursResponse {
+	if (!withItem) return { days: [], sources: [], fetchedAt: null };
+	const lunch = { opensAt: "11:30", closesAt: "14:00", crossesMidnight: false };
+	const dinner = { opensAt: "17:30", closesAt: "23:00", crossesMidnight: false };
+	const late = { opensAt: "17:30", closesAt: "02:00", crossesMidnight: true };
+	const spansOf = (day: number) => (day === 1 ? [] : day >= 5 ? [lunch, late] : [lunch, dinner]);
+	return {
+		days: Array.from({ length: 7 }, (_, dayOfWeek) => ({ dayOfWeek, spans: spansOf(dayOfWeek) })),
+		sources: ["official_site"],
+		fetchedAt: "2026-10-04T00:00:00.000Z",
+	};
+}
+
+/** 電話番号。画面に出る形（`display`）はアサーションからも参照する */
+export const MOCK_PHONE = { e164: "+81300000000", display: "03-0000-0000" };
+
+function buildProfile(withPhone: boolean): GetRestaurantProfileResponse {
+	return {
+		address: "東京都千代田区丸の内1-1-1",
+		phone: withPhone ? MOCK_PHONE : null,
+		links: [],
+		mapCenter: { lat: 35.681236, lng: 139.767125 },
+	};
 }
 
 /** グリッドに 1 件だけ出すときの dish_media id。押下先（feed）のアサーションから参照する */
@@ -120,30 +156,52 @@ export const MOCK_DISH_MEDIA_ID = "e2e-1386-dish-media";
  * **投稿グリッド → feed の 1 本だけ**になったため（写真・動画の投稿ボタンを外し、
  * Google マップは外部アプリを開くので push しない）。ブラウザバックの検証に要る。
  *
- * ⚠️ 型は shared の DishMediaEntry 由来で、画面が読まないカラムまで必須になっている。
- *    店舗詳細（`buildRestaurantDetail`）と同じく «画面が読む分だけ» 埋めてキャストで通す。
- *    グリッドが読むのは `dish_media.id` と `dish_media.thumbnailImageUrl` だけである
- *    （`features/map/components/tabs/RestaurantReviewsTab.tsx`）。
+ * 中身は `buildMockDishMediaEntry`（検索結果の画面と同じ 1 件）。
  */
 function buildDishMedia(withItem: boolean): QueryRestaurantDishMediaResponse {
-	if (!withItem) return { data: [], nextCursor: null };
+	return { data: withItem ? [buildMockDishMediaEntry()] : [], nextCursor: null };
+}
+
+/** 外へ取りに行かずに «絵が出ている» 状態を作る。web は `data:` の SVG をそのまま描ける */
+const MOCK_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect width="300" height="400" fill="#c96f3b"/><circle cx="150" cy="200" r="100" fill="#f3e3c3"/><circle cx="150" cy="200" r="70" fill="#a2492a"/></svg>',
+)}`;
+
+/**
+ * 検索結果・店舗詳細・投稿のフィードのどれにも渡せる 1 件。
+ *
+ * ⚠️ 型は shared の DishMediaEntry 由来で、画面が読まないカラムまで必須になっている。
+ *    «画面が読む分だけ» 埋めてキャストで通す（アプリ側の型を緩めないため）。
+ */
+export function buildMockDishMediaEntry(): DishMediaEntry {
 	return {
-		data: [
-			{
-				dish_media: {
-					id: MOCK_DISH_MEDIA_ID,
-					// 空文字なら expo-image は何も描かないが、タイル（押せる器）は出る
-					thumbnailImageUrl: "",
-					mediaUrl: "",
-					render_type: "stored",
-				},
-				dish: { id: "e2e-1386-dish", name: "E2E ラーメン" },
-				restaurant: { id: MOCK_RESTAURANT_ID, name: MOCK_RESTAURANT_NAME },
-				reviews: [],
-			} as unknown as QueryRestaurantDishMediaResponse["data"][number],
-		],
-		nextCursor: null,
-	};
+		restaurant: buildRestaurantDetail().restaurant,
+		dish: {
+			id: "e2e-1386-dish",
+			restaurant_id: MOCK_RESTAURANT_ID,
+			category_id: "Q1",
+			name: "E2E ラーメン",
+			reviewCount: 0,
+			averageRating: 0,
+			priceBand: null,
+		},
+		dish_media: {
+			id: MOCK_DISH_MEDIA_ID,
+			dish_id: "e2e-1386-dish",
+			media_type: "image",
+			render_type: "stored",
+			mediaUrl: MOCK_IMAGE,
+			thumbnailImageUrl: MOCK_IMAGE,
+			media_processing_status: "completed",
+			thumbnail_processing_status: "completed",
+			isSaved: false,
+			isLiked: false,
+			isEaten: false,
+			isMine: false,
+			likeCount: 0,
+		},
+		dish_reviews: [],
+	} as unknown as DishMediaEntry;
 }
 
 /**
@@ -155,7 +213,10 @@ function buildDishMedia(withItem: boolean): QueryRestaurantDishMediaResponse {
  * 先頭の網（`MOCK_RESTAURANT_ANY_SUBRESOURCE_PATTERN`）は最初に登録するので、
  * あとから登録した個別パターンが必ず勝つ。
  */
-export async function mockRestaurantDetail(page: Page, options: { withDishMedia?: boolean } = {}): Promise<void> {
+export async function mockRestaurantDetail(
+	page: Page,
+	options: { withDishMedia?: boolean; withPhone?: boolean; withOpeningHours?: boolean } = {},
+): Promise<void> {
 	/*
 	いちばん広い網を «最初に» 登録する（= いちばん弱い）。個別に固定していないサブリソースが
 	実 API へ漏れて 400 / 404 になり、console error ゲートで «無関係な理由の赤» を作るのを防ぐ。
@@ -192,7 +253,43 @@ export async function mockRestaurantDetail(page: Page, options: { withDishMedia?
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
-			body: JSON.stringify({ success: true, data: buildOpeningHours() }),
+			body: JSON.stringify({ success: true, data: buildOpeningHours(options.withOpeningHours === true) }),
 		});
 	});
+	await page.route(PROFILE_URL_PATTERN, async (route) => {
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ success: true, data: buildProfile(options.withPhone === true) }),
+		});
+	});
+	await page.route(MAPS_EMBED_TOKEN_URL_PATTERN, async (route) => {
+		await route.fulfill({
+			status: 201,
+			contentType: "application/json",
+			body: JSON.stringify({ success: true, data: { token: "e2e-maps-embed-token" } }),
+		});
+	});
+	await page.route(MAPS_EMBED_URL_PATTERN, async (route) => {
+		await route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>stubbed map</body></html>" });
+	});
+}
+
+/**
+ * «この情報が違う» の送信を受け止め、**送られた中身** を返す。
+ *
+ * 書き込みを差し替えるので dev DB は汚れない。DB に入る所までは `api` のテストが見ている。
+ */
+export async function mockRestaurantReport(page: Page): Promise<{ received: () => CreateRestaurantReportDto[] }> {
+	const received: CreateRestaurantReportDto[] = [];
+	await page.route(REPORT_URL_PATTERN, async (route) => {
+		received.push(route.request().postDataJSON() as CreateRestaurantReportDto);
+		const data: CreateRestaurantReportResponse = { reportId: "e2e-report", status: "pending", alreadyReported: false };
+		await route.fulfill({
+			status: 201,
+			contentType: "application/json",
+			body: JSON.stringify({ success: true, data }),
+		});
+	});
+	return { received: () => received };
 }

@@ -591,6 +591,20 @@ await context.route("**/localhost:9999/**", (r) => {
 			sources: ["official_site", "osm"],
 			fetchedAt: "2026-09-06T13:25:55.000Z",
 		});
+	// #2194 店舗詳細の «住所・電話・SNS»。`r-empty` は «何も分からない店» を撮るための口
+	if (/\/v1\/restaurants\/r-empty\/profile$/.test(p))
+		return env({ address: null, phone: null, links: [], mapCenter: { lat: 35.6595, lng: 139.7005 } });
+	if (/\/v1\/restaurants\/[^/]+\/profile$/.test(p))
+		return env({
+			address: "東京都渋谷区神南1-2-3",
+			phone: { e164: "+81300000000", display: "03-0000-0000" },
+			links: [{ kind: "instagram", url: "https://www.instagram.com/example/" }],
+			mapCenter: { lat: 35.6595, lng: 139.7005 },
+		});
+	// #2194 店舗詳細が常に出す地図。中身は Google の埋め込みなので、ここでは場所だけ取る
+	if (p.endsWith("/v1/maps/embed-token")) return env({ token: "preview" });
+	if (p.endsWith("/v1/maps/embed"))
+		return r.fulfill({ contentType: "text/html", body: '<body style="margin:0;background:#dfe7ea"></body>' });
 	// #1671 新規店舗の確認ページの下読み（保存しない）
 	if (p.endsWith("/v1/restaurants/draft"))
 		return env({

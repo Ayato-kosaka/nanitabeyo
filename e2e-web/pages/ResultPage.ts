@@ -17,6 +17,8 @@ export class ResultPage {
 	readonly likeButton: Locator;
 	/** 保存ボタン(表示中の料理メディアカードに対する操作) */
 	readonly saveButton: Locator;
+	/** 店舗詳細へ行くボタン（いま前面の 1 件のもの） */
+	readonly restaurantButton: Locator;
 	/** #1629 «…» メニュー。シェアと報告はこの中にある */
 	readonly moreButton: Locator;
 	/** 通報ボタン(#1514 SAF-01。**«…» メニューの中**。#1629 でレールから移動した) */
@@ -46,6 +48,7 @@ export class ResultPage {
 		*/
 		this.likeButton = page.getByTestId("dish-action-like-active");
 		this.saveButton = page.getByTestId("dish-action-save-active");
+		this.restaurantButton = page.getByTestId("dish-action-restaurant-active");
 		this.moreButton = page.getByTestId("dish-action-more");
 		this.reportButton = page.getByTestId("dish-action-report");
 		this.reportSheet = page.getByTestId("report-sheet");
