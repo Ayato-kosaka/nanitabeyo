@@ -46,6 +46,11 @@ before(async () => {
 	commit("app-expo/c", "まだ web に出ていない @someone #1", 10);
 	const api = commit("api/a", "API に出ている", 5);
 	commit("api/b", "まだ API に出ていない", 2);
+	// 書いたのは 30 日前だが、main に入ったのは今日の PR
+	git("checkout", "-q", "-b", "slow");
+	commit("app-business/a", "寝かせていた変更", 30);
+	git("checkout", "-q", "main");
+	git("merge", "-q", "--no-ff", "-m", "寝かせていた PR を入れた", "slow");
 	git("update-ref", "refs/remotes/origin/main", "HEAD");
 	shas = { first, web, api };
 
@@ -166,27 +171,18 @@ test("本番へ出た版だけを見る（開発へ出した回・出す step �
 	);
 	assert.match(out, /\| API \| .* \| 1 件 \| 2 日前 \| 目安の内 \|/);
 	assert.match(out, /\| アプリ \| まだ出していない/);
+	assert.match(out, /\| 店向けの web \| まだ出していない/);
 	assert.ok(!out.includes("どの面にも関係ない変更"));
 	assert.deepEqual(hub.writes, []);
 });
 
 test("古さは、書いた日ではなく main に入った日から数える", async () => {
-	// 書いたのは 30 日前だが、main に入ったのは今日の PR
-	const main = git("rev-parse", "HEAD");
-	hub.runs["api-deploy.yml"] = [run(4, main, "Deploy (production)", "🚦 Promote candidate")];
-	git("checkout", "-q", "-b", "slow");
-	commit("api/c", "寝かせていた変更", 30);
-	git("checkout", "-q", "main");
-	git("merge", "-q", "--no-ff", "-m", "寝かせていた PR を入れた", "slow");
-	git("update-ref", "refs/remotes/origin/main", "HEAD");
-	try {
-		const { out } = await drift("--dry-run");
-		assert.match(out, /\| API \| .* \| 1 件 \| 0 日前 \| 目安の内 \|/);
-		assert.match(out, /寝かせていた PR を入れた/);
-	} finally {
-		git("reset", "-q", "--hard", main);
-		git("update-ref", "refs/remotes/origin/main", main);
-	}
+	hub.runs["business-web-deploy.yml"] = [
+		run(5, shas.api, "Business Web Deploy (production)", "Firebase Hosting へ出す"),
+	];
+	const { out } = await drift("--dry-run");
+	assert.match(out, /\| 店向けの web \| .* \| 1 件 \| 0 日前 \| 目安の内 \|/);
+	assert.match(out, /寝かせていた PR を入れた/);
 });
 
 test("人が始めるまでは何も書かない。偽物の Issue も書き換えない", async () => {

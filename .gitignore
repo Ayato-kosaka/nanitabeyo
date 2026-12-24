@@ -49,6 +49,12 @@ e2e-mobile/screenshots/
 e2e-web/.auth/
 e2e-web/.env
 
+# --- app-business / e2e-business ---
+.react-router/
+e2e-business/playwright-report/
+e2e-business/test-results/
+e2e-business/screenshots/
+
 # --- Scripts ---
 !scripts/migration/20251109T1900_deploy_api_for_transfer_gcs/.env.*
 .venv/

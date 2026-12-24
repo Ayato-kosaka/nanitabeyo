@@ -1,41 +1,46 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { View, StyleSheet, Text } from "react-native";
+import { View, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { Share2 } from "lucide-react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { SelectedRestaurantDetails } from "@/features/restaurant/components/SelectedRestaurantDetails";
-// #1666 営業時間はこの画面が取ってきて渡す（表示コンポーネントは取りに行かない）
+// #1666 営業時間・電話・地図はこの画面が取ってきて渡す（表示コンポーネントは取りに行かない）
+import { useRestaurantMapUrl } from "@/features/restaurant/hooks/useRestaurantMapUrl";
 import { useRestaurantOpeningHours } from "@/features/restaurant/hooks/useRestaurantOpeningHours";
+import { useRestaurantProfile } from "@/features/restaurant/hooks/useRestaurantProfile";
+import { useStoreActionLog } from "@/features/restaurant/hooks/useStoreActionLog";
+import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
 import { useRestaurantStore, type RestaurantEntry } from "@/stores/useRestaurantStore";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useLogger } from "@/hooks/useLogger";
 import type { GetRestaurantByIdResponse } from "@shared/api/v1/res";
+import type { StoreAction } from "@shared/contracts/analytics";
+import { buildRestaurantSharePath } from "@shared/api/v1/constants/shareLinks";
+import { readBookingLink } from "@shared/domain/guestBooking";
 import i18n from "@/lib/i18n";
+import { generateShareUrl, handleShare } from "@/lib/share";
+import { resolvePublicLocale } from "@/constants/seoLocales";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useLocale } from "@/hooks/useLocale";
 import { type Palette } from "@/constants/Palette";
-import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 /*
- * 店舗詳細画面（アプリ唯一の店舗詳細）
- * - レストランの詳細情報を表示
- * - 「写真・動画を投稿」ボタンでメディア選択モードでレビュー投稿画面へ遷移
- * - 「入札する」で入札画面へ遷移
- * - レストランのレビュー（料理メディア）押下でフィード画面へ遷移
+ * 店舗詳細画面（アプリ唯一の店舗詳細）。取得・戻る・共有を持ち、描くのは
+ * `features/restaurant/components/SelectedRestaurantDetails.tsx`。
  *
- * #1386 【設計】この画面は «レビュー投稿導線の一部» から «店舗詳細そのもの» になった。
- * 以前は地図タブ（#1419 で削除）が `RestaurantBlurModal` の中に
- * 別実装の店舗詳細（353 行）を持っており、同じ画面が 2 つあった。統合の詳細は
- * `features/restaurant/components/SelectedRestaurantDetails.tsx` の冒頭コメントを参照。
- *
- * 到達経路は 3 つ: 店舗選択（レビュー投稿）/ 地図のマーカー・POI・場所検索 / URL 直リンク。
+ * 到達経路は 店舗選択 / 地図・検索結果 / URL 直リンク / 共有リンク（`/s/restaurants/:id`）。
  * どれも `restaurantId` だけで成立する（実体はストアのキャッシュ優先で、無ければ API を引く）。
  */
 export default function RestaurantDetailScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { restaurantId } = useLocalSearchParams<{ restaurantId: string }>();
+	const { colors } = useAppTheme();
+	const { restaurantId, post } = useLocalSearchParams<{ restaurantId: string; post?: string }>();
+	// #2194 どの投稿を見て来たか。予約の画面と同じ読み方で、形の違う値は無かったことにする
+	const { dishMediaId: fromPostId } = readBookingLink(new URLSearchParams({ post: post ?? "" }).toString());
 	const { lightImpact } = useHaptics();
 	const { callBackend } = useAPICall();
 	const { showSnackbar } = useSnackbar();
@@ -47,6 +52,11 @@ export default function RestaurantDetailScreen() {
 	const [restaurant, setRestaurant] = useState<RestaurantEntry | undefined>(undefined);
 	// #1666 営業時間。取れていない・持っていない店では null で、表示側が欄ごと出さない
 	const openingHours = useRestaurantOpeningHours(restaurantId);
+	// #2194 電話・SNS と、常に見えている地図
+	const profile = useRestaurantProfile(restaurantId);
+	const mapUrl = useRestaurantMapUrl(restaurant?.restaurant.google_place_id);
+	// #2194 予約・メニュー・写真集。店が使い始めていない店では何も取りに行かず、空が返る
+	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile, fromPostId);
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま
@@ -64,6 +74,19 @@ export default function RestaurantDetailScreen() {
 		}
 		router.replace({ pathname: "/[locale]/(tabs)/my-dishes", params: { locale } });
 	}, [lightImpact, locale]);
+
+	/** #2194 店は 1 つの固定 URL を持つので、共有リンクの発行（通信）を待たずに共有できる */
+	const restaurantName = restaurant?.restaurant.name;
+	const handleShareRestaurant = useCallback(async () => {
+		lightImpact();
+		logFrontendEvent({
+			event_name: "restaurant_detail_action",
+			error_level: "log",
+			payload: { restaurant_id: restaurantId, action: "share" },
+		});
+		const url = generateShareUrl(buildRestaurantSharePath(restaurantId, resolvePublicLocale(locale)));
+		await handleShare(url, restaurantName, undefined, undefined, showSnackbar);
+	}, [lightImpact, locale, logFrontendEvent, restaurantId, restaurantName, showSnackbar]);
 
 	// #1961 システムの戻る（Android）も、この画面の戻る導線へ倒す。
 	// 繋がないと、共有リンクで着地したときスタックが 1 枚なので OS がアプリを終了する。
@@ -88,6 +111,16 @@ export default function RestaurantDetailScreen() {
 			payload: { screen: "restaurant_detail" },
 		});
 	}, [logFrontendEvent]);
+
+	const logStoreAction = useStoreActionLog();
+	const handleStoreAction = useCallback(
+		(action: StoreAction) =>
+			void logStoreAction(restaurantId, { action, place: "store_page", dishMediaId: fromPostId }),
+		[fromPostId, logStoreAction, restaurantId],
+	);
+	useEffect(() => {
+		if (restaurantId) handleStoreAction("page_view");
+	}, [handleStoreAction, restaurantId]);
 
 	// #644 【設計】restaurant.id でレストラン詳細を取得（ストアキャッシュ優先）
 	useEffect(() => {
@@ -164,6 +197,19 @@ export default function RestaurantDetailScreen() {
 				title={i18n.t("Restaurant.detail.title")}
 				onPressBack={handleBack}
 				testID="restaurant-detail-screen"
+				rightContent={
+					restaurant ? (
+						<TouchableOpacity
+							style={styles.shareButton}
+							onPress={handleShareRestaurant}
+							accessibilityRole="button"
+							accessibilityLabel={i18n.t("Restaurant.detail.share")}
+							hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+							testID="restaurant-detail-share-button">
+							<Share2 size={22} color={colors.textPrimary} />
+						</TouchableOpacity>
+					) : undefined
+				}
 			/>
 
 			{/* #644 【設計】ローディング表示（キャッシュがない場合のみ） */}
@@ -177,7 +223,15 @@ export default function RestaurantDetailScreen() {
 					<Text style={styles.errorText}>{i18n.t("Common.errors.notFound")}</Text>
 				</View>
 			) : restaurant ? (
-				<SelectedRestaurantDetails restaurantEntry={restaurant} openingHours={openingHours} />
+				<SelectedRestaurantDetails
+					restaurantEntry={restaurant}
+					openingHours={openingHours}
+					// 予約を受けているかが決まるまで、下の主ボタンを出さない（押した瞬間に別のボタンになる）
+					profile={isSettled ? profile : { ...profile, isSettled: false }}
+					mapUrl={mapUrl}
+					slots={slots}
+					onStoreAction={handleStoreAction}
+				/>
 			) : null}
 		</View>
 	);
@@ -189,6 +243,7 @@ const createStyles = (c: Palette) =>
 			flex: 1,
 			backgroundColor: c.surface,
 		},
+		shareButton: { padding: 4 },
 		loadingContainer: {
 			flex: 1,
 			justifyContent: "center",

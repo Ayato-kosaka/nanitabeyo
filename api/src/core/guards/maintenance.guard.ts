@@ -15,6 +15,17 @@ import { AppLoggerService } from '../logger/logger.service';
 import { ErrorCode } from '@shared/v1/res';
 
 /**
+ * #2194 店向けの鍵（is_business_maintenance）で止める口。
+ *
+ * 一般向けのアプリの中から開く `/v1/restaurants/:id/booking` は一般向けの鍵に従う。
+ * `/v1/booking`（客が開く予約ページ）と webhook は、店の営業に関わるので店向けの側。
+ */
+const isBusinessPath = (path: string) =>
+  /^\/(v1\/(business|partner|booking|webhooks)|internal\/(booking|payments|channels|voice)|mcp)(\/|$)/.test(
+    path,
+  );
+
+/**
  * 🔒 メンテナンス・バージョン制御ガード
  *
  * GCS上の設定に基づき、全APIでメンテナンス・強制アップデートを制御
@@ -33,8 +44,16 @@ export class MaintenanceGuard implements CanActivate {
    *   2. この guard が毎回読む RemoteConfig（GCS）に監視が依存してしまい、
    *      GCS の一時障害を「API 停止」と誤検知する
    * 「正常に配信できるか」を見たい用途は `/health`（= ガード対象）を使うこと。
+   *
+   * #2194 設定値の書き出しも許可する。ここで断ると、メンテナンス中の設定が公開の JSON に載らない。
+   * 起動直後に DB を読めないインスタンスはその JSON で動くので、DB を止める作業の最中に
+   * 「メンテナンスではない」と判断して受け付けを始めてしまう。呼べるのは OIDC で確かめた定期実行だけ。
    */
-  private readonly allowedPaths = ['/metrics', '/livez'];
+  private readonly allowedPaths = [
+    '/metrics',
+    '/livez',
+    '/internal/static-master/publish-config',
+  ];
 
   constructor(
     private readonly remoteConfigService: RemoteConfigService,
@@ -53,8 +72,11 @@ export class MaintenanceGuard implements CanActivate {
 
     try {
       // GCS設定から値を取得
+      const isBusiness = isBusinessPath(path);
       const [isMaintenanceStr, minimumVersionStr] = await Promise.all([
-        this.remoteConfigService.getRemoteConfigValue('is_maintenance'),
+        this.remoteConfigService.getRemoteConfigValue(
+          isBusiness ? 'is_business_maintenance' : 'is_maintenance',
+        ),
         this.remoteConfigService.getRemoteConfigValue(
           'minimum_supported_version',
         ),
@@ -76,8 +98,9 @@ export class MaintenanceGuard implements CanActivate {
       }
 
       // バージョンチェック（X-App-Version未送信時はスキップ）
+      // #2194 店向けの画面には一般向けの «最低版» を当てない（版の数え方が別）
       const appVersion = request.headers['x-app-version'] as string;
-      if (appVersion) {
+      if (appVersion && !isBusiness) {
         this.cls.set(CLS_KEY_APP_VERSION, appVersion);
         if (!isVersionGreaterOrEqual(appVersion, minimumVersionStr)) {
           throw new HttpException(

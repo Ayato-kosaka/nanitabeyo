@@ -31,12 +31,16 @@ address_components は `[]`、image_url は `''` になるため、実質的に�
 表示列を backup の値へ戻す。provenance列（source_seed_id / source_names /
 source_row_hash / synced_at）は触らない。どの seed が当たったかの記録は
 残しておきたいためである。
+
+店か運営が決めた列（`restaurants.locked_columns`）は、backup と違っていても被害ではない。
+比較にも復元にも入れない（入れると、店が直した店名を同期前の値へ戻してしまう）。
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import importlib
 import io
 import json
 import logging
@@ -50,31 +54,23 @@ from google.cloud import bigquery, storage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pg_sync_common import connect_postgres  # noqa: E402
+from pg_sync_common import connect_postgres, table_columns  # noqa: E402
 from pipeline_common import BigQueryPipeline, configure_logging  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 
 # apply_sync の「表示値」UPDATE が触る列だけを比較・復元の対象にする。
 # provenance列は 9_1 が意図して全一致行へ付けるものなので差分に数えない。
-DISPLAY_COLUMNS = (
-    "name",
-    "name_language_code",
-    "latitude",
-    "longitude",
-    "image_url",
-    "image_path",
-    "address_components",
-    "plus_code",
-)
-JSON_COLUMNS = frozenset({"address_components", "plus_code"})
+#
+# ⚠️ 列名をここへ書き写さない。写していたころ、#1779 で落とした 3 列を読もうとして
+#    dev で必ず落ち、あとから足した address / country_code は見ていなかった。
+_sync = importlib.import_module("9_1_sync_restaurants")
+DISPLAY_COLUMNS = tuple(column for column, _ in _sync.SYNCED_COLUMNS)
 FLOAT_COLUMNS = frozenset({"latitude", "longitude"})
 # restaurants 側で NOT NULL の列。COPY ... FORMAT CSV は NULL も空文字も同じ ""
 # として書くため、書き戻すときに «空文字 → NULL» と読み替えると NOT NULL 違反で
 # 落ちる（実際に image_url で落ちた）。この集合の列は空文字のまま戻す。
-NOT_NULL_COLUMNS = frozenset(
-    {"name", "name_language_code", "latitude", "longitude", "image_url", "address_components"}
-)
+NOT_NULL_COLUMNS = frozenset({"name", "name_language_code", "latitude", "longitude"})
 
 
 def parse_args() -> argparse.Namespace:
@@ -163,31 +159,13 @@ def load_backup(blob: Any) -> dict[str, dict[str, str]]:
 def normalize(column: str, value: Any) -> Any:
     """CSV文字列とPGの値を同じ土俵に載せる。
 
-    COPY ... FORMAT CSV は NULL を空文字として書く。空文字を入れている列
-    （image_url）と区別できないが、比較したいのは「変わったかどうか」なので
-    両側を同じ規則で潰せば足りる。
+    COPY ... FORMAT CSV は NULL を空文字として書く。空文字を入れている列と
+    区別できないが、比較したいのは「変わったかどうか」なので両側を同じ規則で
+    潰せば足りる。
     """
 
     if value is None or value == "":
         return None
-    if column in JSON_COLUMNS:
-        try:
-            # dict/list の順序差で誤検知しないよう、正準化してから比べる。
-            parsed = json.loads(value) if isinstance(value, str) else value
-            # jsonb の SQL NULL と、JSON リテラルの null を同じものとして扱う。
-            # COPY ... FORMAT CSV は jsonb の JSON null を文字列 "null" として書くため、
-            # ここを潰さないと «backup="null" / current=None» が全行で差分に見える。
-            # 実際、2,462 行中 54 行がこの偽陽性で、本当に壊れた 7 行が埋もれていた。
-            if parsed is None:
-                return None
-            return json.dumps(
-                parsed,
-                sort_keys=True,
-                separators=(",", ":"),
-                ensure_ascii=False,
-            )
-        except (TypeError, ValueError):
-            return str(value)
     if column in FLOAT_COLUMNS:
         try:
             return round(float(value), 9)
@@ -203,9 +181,12 @@ def find_damaged(connection: Any, backup: dict[str, dict[str, str]]) -> list[dic
     ids = list(backup.keys())
     damaged: list[dict] = []
     with connection.cursor() as cursor:
+        # 印の列がまだ無い DB では、店か運営が決めた列も無い（9_1 と同じ扱い）
+        has_locks = "locked_columns" in table_columns(cursor, "restaurants")
+        locked = "locked_columns" if has_locks else "'{}'::text[]"
         # 全件を1文で引く。dev.restaurantsのbackupは数千行規模である。
         cursor.execute(
-            f"SELECT id::text, {columns} FROM restaurants WHERE id::text = ANY(%s)",
+            f"SELECT id::text, {columns}, {locked} FROM restaurants WHERE id::text = ANY(%s)",
             (ids,),
         )
         for row in cursor:
@@ -213,33 +194,35 @@ def find_damaged(connection: Any, backup: dict[str, dict[str, str]]) -> list[dic
             before = backup[record_id]
             diffs = {}
             for index, column in enumerate(DISPLAY_COLUMNS, start=1):
+                if column in row[-1]:
+                    continue
                 old = normalize(column, before[column])
                 new = normalize(column, row[index])
                 if old != new:
                     diffs[column] = {"backup": old, "current": new}
             if diffs:
-                damaged.append({"id": record_id, "diffs": diffs})
+                damaged.append({"id": record_id, "diffs": diffs, "locked": row[-1]})
     return damaged
 
 
 def restore(connection: Any, backup: dict[str, dict[str, str]], damaged: list[dict]) -> int:
-    assignments = ", ".join(
-        f"{column} = %s" if column not in JSON_COLUMNS else f"{column} = %s::jsonb"
-        for column in DISPLAY_COLUMNS
-    )
-    statement = f"UPDATE restaurants SET {assignments} WHERE id = %s::uuid"
     updated = 0
     with connection.cursor() as cursor:
         for entry in damaged:
             before = backup[entry["id"]]
+            targets = [c for c in DISPLAY_COLUMNS if c not in entry["locked"]]
+            assignments = ", ".join(f"{column} = %s" for column in targets)
             values = [
                 # NOT NULL の列へ None を書くと落ちる。空文字は空文字のまま戻す。
                 before[column]
                 if (before[column] != "" or column in NOT_NULL_COLUMNS)
                 else None
-                for column in DISPLAY_COLUMNS
+                for column in targets
             ]
-            cursor.execute(statement, [*values, entry["id"]])
+            cursor.execute(
+                f"UPDATE restaurants SET {assignments} WHERE id = %s::uuid",
+                [*values, entry["id"]],
+            )
             updated += cursor.rowcount
     return updated
 

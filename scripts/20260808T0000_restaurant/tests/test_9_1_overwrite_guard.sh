@@ -146,7 +146,7 @@ echo "✅ 3. 新ガードではアプリの行が丸ごと保たれ、新規行�
 # ⚠️ **値 UPDATE は 9_1 のソースから抜き出す。写経しない。**
 #    2026-09-23 まで、ここは `UPDATE ... SET name = s.name ...` と簡略化して写経しており、
 #    本番へ «中身が同じ行は書き直さない» 条件を足しても **テストは 1 度も通らないまま緑**だった。
-VALUE_UPDATE_SQL="$(python3 "$REPO_ROOT/scripts/20260808T0000_restaurant/tests/extract_value_update_sql.py")"
+VALUE_UPDATE_SQL="$(python3 "$REPO_ROOT/scripts/20260808T0000_restaurant/tests/sync_sql.py" "値 UPDATE")"
 
 psql -h /tmp -p "$PGPORT" -U postgres -q <<SQL
 SET search_path = dev;
@@ -242,7 +242,7 @@ echo "✅ 6. CHECK 制約が想定外の値を弾く"
 # 足したので、«空欄は埋まる» と «入っている値は 1 文字も変わらない» の両方を見る。
 #
 # ⚠️ **SQL は 9_1 のソースから抜き出す。写経しない**（→ 4 / 4-b と同じ理由）。
-FILL_SQL="$(python3 "$REPO_ROOT/scripts/20260808T0000_restaurant/tests/extract_fill_app_blanks_sql.py")"
+FILL_SQL="$(python3 "$REPO_ROOT/scripts/20260808T0000_restaurant/tests/sync_sql.py" "アプリ製の行の空欄 UPDATE")"
 
 psql -h /tmp -p "$PGPORT" -U postgres -q <<'SQL'
 SET search_path = dev;

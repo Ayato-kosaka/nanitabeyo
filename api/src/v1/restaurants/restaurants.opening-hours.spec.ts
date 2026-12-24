@@ -57,9 +57,17 @@ const row = (overrides: Partial<Row>): Row => ({
   ...overrides,
 });
 
-const buildService = (rows: Row[]) => {
+type ExceptionRow = {
+  source: string;
+  exception_date: Date;
+  is_closed: boolean;
+  opens_at: Date | null;
+  closes_at: Date | null;
+};
+const buildService = (rows: Row[], exceptions: ExceptionRow[] = []) => {
   const repo = {
     findRestaurantOpeningHours: jest.fn().mockResolvedValue(rows),
+    findUpcomingHoursExceptions: jest.fn().mockResolvedValue(exceptions),
   } as unknown as RestaurantsRepository;
 
   const prisma = {
@@ -92,7 +100,12 @@ describe('RestaurantsService.getRestaurantOpeningHours (#1666)', () => {
     const result = await buildService([]).getRestaurantOpeningHours(
       RESTAURANT_ID,
     );
-    expect(result).toEqual({ days: [], sources: [], fetchedAt: null });
+    expect(result).toEqual({
+      days: [],
+      exceptions: [],
+      sources: [],
+      fetchedAt: null,
+    });
   });
 
   it('行が 1 つでもあれば 7 曜日ぶん返し、行の無い曜日は «定休»（空 spans）', async () => {
@@ -115,7 +128,11 @@ describe('RestaurantsService.getRestaurantOpeningHours (#1666)', () => {
 
   it('TIME 列を UTC のゲッタで読む（実行環境の TZ に引きずられない）', async () => {
     const result = await buildService([
-      row({ day_of_week: 3, opens_at: time('09:30'), closes_at: time('19:00') }),
+      row({
+        day_of_week: 3,
+        opens_at: time('09:30'),
+        closes_at: time('19:00'),
+      }),
     ]).getRestaurantOpeningHours(RESTAURANT_ID);
 
     expect(result.days[3].spans).toEqual([
@@ -162,5 +179,48 @@ describe('RestaurantsService.getRestaurantOpeningHours (#1666)', () => {
     ]).getRestaurantOpeningHours(RESTAURANT_ID);
 
     expect(result.fetchedAt).toBe(FETCHED_AT.toISOString());
+  });
+
+  it('店が入れた営業時間があれば、出所も取得日も店のものだけを返す', async () => {
+    const ownerUpdatedAt = new Date('2026-12-01T00:00:00.000Z');
+    const crawledAfter = new Date('2026-12-20T00:00:00.000Z');
+    const result = await buildService([
+      row({ day_of_week: 1, source: 'owner', fetched_at: ownerUpdatedAt }),
+      row({ day_of_week: 0, source: 'osm', fetched_at: crawledAfter }),
+    ]).getRestaurantOpeningHours(RESTAURANT_ID);
+
+    // 店が入れなかった日曜は定休。OSM の日曜を混ぜない
+    expect(result.days[0].spans).toEqual([]);
+    expect(result.sources).toEqual(['owner']);
+    expect(result.fetchedAt).toBe(ownerUpdatedAt.toISOString());
+  });
+
+  it('#2194 臨時休業と特別営業を日付の順に返す。店の行があれば、ほかの出所の休みは出さない', async () => {
+    const special = (date: string, opens: string | null, closes?: string) => ({
+      source: 'owner',
+      exception_date: new Date(`${date}T00:00:00Z`),
+      is_closed: opens === null,
+      opens_at: opens === null ? null : time(opens),
+      closes_at: closes ? time(closes) : null,
+    });
+    const result = await buildService(
+      [row({})],
+      [
+        special('2027-01-02', '17:00', '01:00'),
+        special('2027-01-01', null),
+        special('2027-01-02', '11:00', '14:00'),
+        { ...special('2027-01-02', null), source: 'osm' },
+      ],
+    ).getRestaurantOpeningHours(RESTAURANT_ID);
+    expect(result.exceptions).toEqual([
+      { date: '2027-01-01', spans: [] },
+      {
+        date: '2027-01-02',
+        spans: [
+          { opensAt: '11:00', closesAt: '14:00', crossesMidnight: false },
+          { opensAt: '17:00', closesAt: '01:00', crossesMidnight: true },
+        ],
+      },
+    ]);
   });
 });

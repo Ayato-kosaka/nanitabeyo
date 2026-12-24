@@ -1,0 +1,153 @@
+import type { LedgerState, LedgerTable, Reservation, SeatAssignment, TableBlock } from "@shared/domain/ledger/types";
+import { toInstant } from "@shared/domain/serviceDate";
+
+/**
+ * #2197 タイムラインの位置の計算。画面（React）から切り離して、数字だけで確かめられるようにする。
+ */
+export const MINUTE = 60_000;
+export const SLOT_MINUTES = 15;
+/** 15 分の幅。文字の大きさは変えずに、時間の見える長さだけを変える */
+export const ZOOMS = [24, 36, 48, 72] as const;
+export type Zoom = (typeof ZOOMS)[number];
+export const LANE_HEIGHT = 52;
+export const CARD_HEIGHT = 44;
+export const HEAD_HEIGHT = 32;
+export const LABEL_WIDTH = 96;
+const UNASSIGNED_ROWS = 2;
+
+export type Axis = {
+	/** 0:00 の瞬間。分 → 時刻の足し引きだけで位置を出す（札ごとに時間帯の計算をしない） */
+	zeroMs: number;
+	startMinute: number;
+	endMinute: number;
+	slotWidth: number;
+};
+
+const floorTo = (value: number, step: number) => Math.floor(value / step) * step;
+const ceilTo = (value: number, step: number) => Math.ceil(value / step) * step;
+
+export function buildAxis(state: LedgerState, slotWidth: number): Axis {
+	// 夏時間のある地域でも、営業している時間（昼から深夜）の時刻がずれないように、正午から数える
+	const zeroMs = toInstant(state.serviceDate, 12 * 60, state.timeZone).getTime() - 12 * 60 * MINUTE;
+	const starts: number[] = [];
+	const ends: number[] = [];
+	for (const period of state.periods) {
+		starts.push(period.startMinute);
+		ends.push(period.endMinute);
+	}
+	for (const row of Object.values(state.reservations)) {
+		if (row.serviceDate !== state.serviceDate || !isOnTimeline(row)) continue;
+		starts.push((row.startMs - zeroMs) / MINUTE);
+		ends.push((row.endMs - zeroMs) / MINUTE);
+	}
+	const startMinute = floorTo(starts.length > 0 ? Math.min(...starts) : 17 * 60, 60);
+	const endMinute = ceilTo(ends.length > 0 ? Math.max(...ends) : 24 * 60, 60);
+	return { zeroMs, startMinute, endMinute, slotWidth };
+}
+
+/** 取り消した予約と誤登録は、卓の上に出さない（リストで見る） */
+export const isOnTimeline = (row: Reservation) => row.status !== "cancelled" && row.status !== "deleted";
+
+export const minuteAt = (axis: Axis, ms: number) => (ms - axis.zeroMs) / MINUTE;
+export const xOfMinute = (axis: Axis, minute: number) => ((minute - axis.startMinute) / SLOT_MINUTES) * axis.slotWidth;
+export const xOf = (axis: Axis, ms: number) => xOfMinute(axis, minuteAt(axis, ms));
+export const axisWidth = (axis: Axis) => xOfMinute(axis, axis.endMinute);
+export const msOfMinute = (axis: Axis, minute: number) => axis.zeroMs + minute * MINUTE;
+/** 指の位置 → 刻みに揃えた分 */
+export function minuteOfX(axis: Axis, x: number, step: number): number {
+	const minute = axis.startMinute + (x / axis.slotWidth) * SLOT_MINUTES;
+	return Math.round(minute / step) * step;
+}
+
+export type CardItem = { reservation: Reservation; startMs: number; endMs: number; row: number; tableCount: number };
+export type Lane = {
+	table: LedgerTable;
+	cards: readonly CardItem[];
+	blocks: readonly TableBlock[];
+	/** 相席・重ねた予約があると 2 段以上になる */
+	rows: number;
+};
+export type UnassignedLane = { cards: readonly CardItem[]; hidden: readonly Reservation[]; rows: number };
+
+/** 時間が重なる札を段に分ける。早い順に、入る段のいちばん上へ */
+function stack<T extends { startMs: number; endMs: number }>(items: readonly T[]): { item: T; row: number }[] {
+	const rowEnds: number[] = [];
+	return [...items]
+		.sort((a, b) => a.startMs - b.startMs || b.endMs - a.endMs)
+		.map((item) => {
+			let row = rowEnds.findIndex((end) => end <= item.startMs);
+			if (row === -1) row = rowEnds.length;
+			rowEnds[row] = item.endMs;
+			return { item, row };
+		});
+}
+
+const seatRange = (reservation: Reservation, seat: SeatAssignment | undefined) => ({
+	startMs: seat?.startMs ?? reservation.startMs,
+	endMs: seat?.endMs ?? reservation.endMs,
+});
+
+export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: UnassignedLane } {
+	const byTable = new Map<string, Omit<CardItem, "row">[]>();
+	const waiting: Omit<CardItem, "row">[] = [];
+	for (const reservation of Object.values(state.reservations)) {
+		if (!isOnTimeline(reservation)) continue;
+		const seats = state.seats[reservation.id] ?? [];
+		if (seats.length === 0) {
+			// 帰った組・来なかった組は、卓が無くても «決めること» ではない
+			if (reservation.serviceDate === state.serviceDate && !["left", "no_show"].includes(reservation.status)) {
+				waiting.push({ reservation, ...seatRange(reservation, undefined), tableCount: 0 });
+			}
+			continue;
+		}
+		for (const seat of seats) {
+			const cards = byTable.get(seat.tableId) ?? [];
+			cards.push({ reservation, ...seatRange(reservation, seat), tableCount: seats.length });
+			byTable.set(seat.tableId, cards);
+		}
+	}
+	const areaOrder = new Map(state.areas.map((area) => [area.id, area.sortOrder]));
+	const lanes = Object.values(state.tables)
+		.filter((table) => table.isActive || byTable.has(table.id))
+		.sort(
+			(a, b) =>
+				(areaOrder.get(a.areaId ?? "") ?? 0) - (areaOrder.get(b.areaId ?? "") ?? 0) || a.sortOrder - b.sortOrder,
+		)
+		.map((table): Lane => {
+			const cards = stack(byTable.get(table.id) ?? []).map(({ item, row }) => ({ ...item, row }));
+			return {
+				table,
+				cards,
+				blocks: Object.values(state.blocks).filter((block) => block.tableId === table.id || block.tableId === null),
+				rows: Math.max(1, ...cards.map((card) => card.row + 1)),
+			};
+		});
+	const stacked = stack(waiting);
+	return {
+		lanes,
+		unassigned: {
+			cards: stacked.filter(({ row }) => row < UNASSIGNED_ROWS).map(({ item, row }) => ({ ...item, row })),
+			hidden: stacked.filter(({ row }) => row >= UNASSIGNED_ROWS).map(({ item }) => item.reservation),
+			rows: Math.min(UNASSIGNED_ROWS, Math.max(0, ...stacked.map(({ row }) => row + 1))),
+		},
+	};
+}
+
+/** 縦の位置 → どの卓の段か */
+export function laneAt(tops: readonly number[], y: number): number {
+	let low = 0;
+	let high = tops.length - 2;
+	while (low < high) {
+		const middle = (low + high + 1) >> 1;
+		if (tops[middle]! <= y) low = middle;
+		else high = middle - 1;
+	}
+	return low;
+}
+/** 段ごとの上端。最後に全体の高さが入る */
+export function laneTops(lanes: readonly Lane[]): number[] {
+	const tops = [0];
+	for (const lane of lanes) tops.push(tops.at(-1)! + laneHeight(lane.rows));
+	return tops;
+}
+export const laneHeight = (rows: number) => rows * (CARD_HEIGHT + 4) + 4;

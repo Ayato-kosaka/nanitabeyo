@@ -98,6 +98,7 @@ JOIN {schema}.restaurants r ON r.id = l.restaurant_id
 WHERE l.kind = 'website'
   AND NULLIF(btrim(l.value), '') IS NOT NULL
   AND l.value ~* '^https?://'
+  AND to_jsonb(l) ->> 'hidden_at' IS NULL
   AND (%(country)s = 'ALL' OR r.country_code = %(country)s)
 ORDER BY md5(l.restaurant_id::text || %(seed)s)
 LIMIT %(limit)s

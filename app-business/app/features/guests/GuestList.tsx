@@ -1,0 +1,225 @@
+import { GUEST_FILTERS, GUEST_SORTS, type GuestCard, type GuestFilter, type GuestList } from "@shared/contracts/guests";
+import { UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { useT } from "../../lib/i18n";
+import { useStore } from "../../lib/store";
+import {
+	Button,
+	ChipGroup,
+	EmptyState,
+	ErrorState,
+	Page,
+	SearchField,
+	Select,
+	SkeletonRows,
+	Table,
+	useDebounced,
+} from "../../ui";
+import { useDateText } from "./format";
+import { GuestMarks } from "./GuestMarks";
+import { GuestSheet } from "./GuestSheet";
+import { filterMessages, guestMessages, sortMessages } from "./messages";
+import { useReadPages } from "./request";
+
+const PAGE = 50;
+/** これより多い人数は数えない（API と同じ） */
+const COUNT_LIMIT = 1000;
+
+/** 顧客の一覧。探す言葉と絞り込みは URL に持つ（詳細から戻ったときに、同じ所から続けられる） */
+export function GuestListView() {
+	const t = useT(guestMessages);
+	const filterName = useT(filterMessages);
+	const sortName = useT(sortMessages);
+	const { store, can, isDemo } = useStore();
+	const navigate = useNavigate();
+	const { ofMs } = useDateText();
+	const [params, setParams] = useSearchParams();
+	const [text, setText] = useState(params.get("q") ?? "");
+	const [isAdding, setIsAdding] = useState(false);
+	const q = useDebounced(text.trim(), 250);
+	const filter = GUEST_FILTERS.find((name) => name === params.get("filter")) ?? null;
+	const sort = GUEST_SORTS.find((name) => name === params.get("sort")) ?? "last_visit";
+	const tag = params.get("tag");
+	const change = (next: Record<string, string | null>) =>
+		setParams(
+			(current) => {
+				for (const [key, value] of Object.entries(next)) {
+					if (value) current.set(key, value);
+					else current.delete(key);
+				}
+				return current;
+			},
+			{ replace: true },
+		);
+	useEffect(() => {
+		if (q !== (params.get("q") ?? "")) change({ q });
+		// 打ち終わったときだけ写す
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [q]);
+
+	const list = useReadPages<GuestList>("guests", "/guests", {
+		query: { q: q || undefined, filter: filter ?? undefined, tag: tag ?? undefined, sort, limit: PAGE },
+		keepsPrevious: true,
+	});
+	const guests = list.data?.pages.flatMap((page) => page.items) ?? [];
+	const first = list.data?.pages[0];
+	const isFiltered = q !== "" || filter !== null || tag !== null;
+	const total = first?.total ?? 0;
+	return (
+		<Page
+			title={t("title")}
+			isDemo={isDemo}
+			actions={
+				can("guest:write") && (
+					<Button icon={<UserPlus aria-hidden className="size-5" />} onClick={() => setIsAdding(true)}>
+						{t("add")}
+					</Button>
+				)
+			}>
+			<div className="flex flex-col gap-4">
+				<SearchField label={t("search")} value={text} onChange={setText} className="max-w-[560px]" />
+				<div className="-mx-gutter overflow-x-auto px-gutter">
+					<ChipGroup<GuestFilter | "all">
+						label={t("filter")}
+						className="max-md:flex-nowrap!"
+						value={filter ?? "all"}
+						onChange={(next) => change({ filter: next === "all" ? null : next })}
+						options={(["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }))}
+					/>
+				</div>
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<p aria-live="polite" className="text-body text-ink-3">
+						{first && t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
+					</p>
+					<div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+						{first && first.tags.length > 0 && (
+							<Select
+								aria-label={t("tag")}
+								value={tag ?? ""}
+								onChange={(next) => change({ tag: next || null })}
+								options={[{ value: "", label: t("allTags") }, ...first.tags.map((value) => ({ value, label: value }))]}
+							/>
+						)}
+						<Select
+							aria-label={t("sort")}
+							value={sort}
+							onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
+							options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
+						/>
+					</div>
+				</div>
+				{list.isPending ? (
+					<SkeletonRows />
+				) : !list.data ? (
+					<ErrorState error={list.error} onRetry={() => void list.refetch()} />
+				) : guests.length === 0 ? (
+					isFiltered ? (
+						<EmptyState
+							title={t("noMatch")}
+							body={t("noMatchBody")}
+							action={
+								<Button
+									onClick={() => {
+										setText("");
+										change({ q: null, filter: null, tag: null });
+									}}>
+									{t("clear")}
+								</Button>
+							}
+						/>
+					) : (
+						<EmptyState title={t("empty")} body={t("emptyBody")} />
+					)
+				) : (
+					<div className={list.isPlaceholderData ? "opacity-60" : undefined}>
+						<Table<GuestCard>
+							caption={t("title")}
+							rows={guests}
+							rowKey={(guest) => guest.id}
+							rowLabel={(guest) =>
+								[
+									t("suffix", { name: guest.name }),
+									guest.allergies.length > 0 && `${t("allergy")}: ${guest.allergies.join("・")}`,
+								]
+									.filter(Boolean)
+									.join(" ")
+							}
+							onRowClick={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
+							columns={[
+								{ key: "name", header: t("name"), isTitle: true, cell: (guest) => <NameCell guest={guest} /> },
+								{
+									key: "phone",
+									header: t("phone"),
+									width: "96px",
+									cell: (guest) =>
+										guest.phoneLast4 ? t("phoneLast4", { digits: guest.phoneLast4 }) : <Muted>{t("noPhone")}</Muted>,
+								},
+								{
+									key: "visits",
+									header: t("visits"),
+									align: "right",
+									width: "88px",
+									cell: (guest) => t("visitCount", { n: guest.visitCount }),
+								},
+								{
+									key: "last",
+									header: t("lastVisit"),
+									width: "168px",
+									cell: (guest) =>
+										guest.lastVisitMs === null ? <Muted>{t("never")}</Muted> : ofMs(guest.lastVisitMs, true),
+								},
+								// スマホでは名前の下に出す（付いていない人にまで見出しだけが並ばないように）
+								{
+									key: "marks",
+									header: t("marks"),
+									isHiddenOnPhone: true,
+									cell: (guest) => <GuestMarks guest={guest} />,
+								},
+							]}
+						/>
+						{list.hasNextPage && (
+							<div className="flex justify-center pt-4">
+								<Button isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+									{t("more")}
+								</Button>
+							</div>
+						)}
+					</div>
+				)}
+			</div>
+			{isAdding && (
+				<GuestSheet
+					guest={null}
+					initialText={q}
+					onClose={() => setIsAdding(false)}
+					onSaved={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
+				/>
+			)}
+		</Page>
+	);
+}
+
+const Muted = ({ children }: { children: string }) => <span className="text-ink-3">{children}</span>;
+
+function NameCell({ guest }: { guest: GuestCard }) {
+	const t = useT(guestMessages);
+	return (
+		<span className="flex flex-col">
+			<span className="[overflow-wrap:anywhere]">{t("suffix", { name: guest.name })}</span>
+			{(guest.nameKana || guest.company) && (
+				<span className="text-note font-normal text-ink-3">
+					{[guest.nameKana, guest.company].filter(Boolean).join(" / ")}
+				</span>
+			)}
+			{guest.allergies.length > 0 && (
+				<span className="text-note font-bold text-allergy">
+					{t("allergy")}: {guest.allergies.join("・")}
+				</span>
+			)}
+			<span className="pt-1 font-normal empty:hidden md:hidden">
+				<GuestMarks guest={guest} />
+			</span>
+		</span>
+	);
+}

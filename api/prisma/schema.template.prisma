@@ -9,9 +9,11 @@ generator client {
 
 /// データベース接続情報
 /// @note `schemas` に対象スキーマを配列で指定（本テンプレートでは動的差し替え用に __SCHEMA__ を使用）
+/// @note ads / booking / business / payments / voice は店向けの業務スキーマ（#2194）。環境によらず同じ名前。
+///       片方だけを並べると、外部キーの相手が見つからず introspect が P4002 で落ちる
 /// @example 本番環境: SCHEMA=public, 開発環境: SCHEMA=dev など環境ごとに切り替え可能
 /// @see https://www.prisma.io/docs/orm/prisma-schema/data-model/multi-schema#specifying-multiple-schemas
 datasource db {
   provider = "postgresql"
-  schemas  = ["__SCHEMA__"] // ⬅️ ビルド時にこの値を差し替える運用を想定
+  schemas  = ["ads", "booking", "business", "__SCHEMA__", "payments", "voice"] // ⬅️ ビルド時にこの値を差し替える運用を想定
 }

@@ -1,0 +1,238 @@
+/*
+ * #2197 【設計】色・余白・角丸の値はこのファイルだけに書く。画面は変数（Tailwind の名前）で使う。
+ * 値の役割は docs/design-guidelines.md と揃える。直書きは scripts/assert-design-tokens.mjs が落とす。
+ *
+ * data-face（<html> に付く）で面を選ぶ: ledger = 店の人が使う画面 / guest = 客が開くページ / lp-b = 店向けの紹介
+ * data-theme="dark" は端末ごとの設定。lp-b は明るい配色だけ。
+ */
+:root {
+	/* 文字 */
+	--ink: #111827;
+	--ink-2: #374151;
+	--ink-3: #4b5563;
+	--ink-disabled: #9ca3af;
+	--on-fill: #ffffff;
+	/* 面 */
+	--bg: #ffffff;
+	--surface: #ffffff;
+	--surface-2: #f3f4f6;
+	--surface-3: #e5e7eb;
+	--scrim: rgba(17, 24, 39, 0.5);
+	/* 線 */
+	--line: #e5e7eb;
+	--line-strong: #c4c9d1;
+	--line-input: #8a9099;
+	/* 差し色。1 画面に 1 か所 */
+	--brand: #f05537;
+	--brand-strong: #c8401f;
+	--brand-press: #a93518;
+	--brand-tint: #fde7e1;
+	--on-brand-tint: #b4400f;
+	/* 主ボタン。一般向けアプリと同じブランドの色（2026-12-24 オーナー決定。濃い色や黒に変えない） */
+	--cta: var(--brand);
+	--cta-press: var(--brand-strong);
+	--on-cta: #ffffff;
+	/* 意味の色 */
+	--danger: #b91c1c;
+	--danger-press: #991b1b;
+	--danger-tint: #fef2f2;
+	--on-danger: #ffffff;
+	--warn: #92400e;
+	--warn-line: #b45309;
+	--warn-tint: #fef3c7;
+	--ok: #166534;
+	--ok-tint: #ecf7ef;
+	--focus: #1d5fbf;
+	--allergy: #9f1239;
+	--allergy-bg: #fff1f3;
+	/* 知らせ（画面の下に出る 1 本）は、明暗とも地と反対の濃さにする */
+	--toast: #1f2937;
+	--on-toast: #ffffff;
+	--toast-action: #ffb59f;
+	/* 書体。Web フォントは読み込まない（切断中に文字が化けない・開くのが速い） */
+	--font:
+		-apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", Meiryo,
+		sans-serif;
+	/* 文字の大きさ */
+	--fs-badge: 11px;
+	--fs-sub: 12px;
+	--fs-note: 13px;
+	--fs-body: 15px;
+	--fs-section: 16px;
+	--fs-title: 18px;
+	--fs-figure: 22px;
+	--fs-h3: 18px;
+	--fs-h2: 24px;
+	--fs-hero: 32px;
+	--lh-body: 1.45;
+	/* 角丸 */
+	--r-s: 4px;
+	--r-m: 8px;
+	--r-l: 12px;
+	--r-xl: 16px;
+	/* 影は «重なっているもの» だけ */
+	--e1: 0 1px 2px rgba(17, 24, 39, 0.08);
+	--e2: 0 8px 24px rgba(17, 24, 39, 0.16);
+	/* 動き */
+	--t-fast: 120ms;
+	--t: 200ms;
+	--t-slow: 300ms;
+	--ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+	--tap: 44px;
+	color-scheme: light;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--t-fast: 0ms;
+		--t: 0ms;
+		--t-slow: 0ms;
+	}
+}
+
+/* ===== 店向けの紹介（LP） ===== */
+[data-face="lp-b"] {
+	--bg-alt: #f3f4f6;
+	--bg-dark: #1f2937;
+	--on-dark: #ffffff;
+	--on-dark-2: #d1d5db;
+	--gutter: 20px;
+	--wrap: 1120px;
+	--read: 640px;
+	--section: 64px;
+	--fs-body: 16px;
+	--fs-figure: 44px;
+	--fs-note: 12px;
+	--lh-body: 1.8;
+}
+@media (min-width: 1024px) {
+	[data-face="lp-b"] {
+		--gutter: 40px;
+		--section: 104px;
+		--fs-hero: 48px;
+		--fs-h2: 34px;
+		--fs-h3: 20px;
+		--fs-figure: 60px;
+		--fs-note: 13px;
+	}
+}
+
+/* ===== 客が開くページ（予約・確認・支払い） ===== */
+[data-face="guest"] {
+	--bg: #f8f9fa;
+	--gutter: 16px;
+	--fs-title: 20px;
+	--fs-body: 16px;
+	--lh-body: 1.6;
+}
+
+/* ===== 台帳と管理画面（iPad 横・長時間）。遅れ・無断・アレルギーは色だけに頼らず、文字とアイコンでも示す ===== */
+[data-face="ledger"] {
+	--bg: #f8f9fa;
+	--gutter: 16px;
+	/* 骨組み */
+	--bar-h: 56px;
+	--tool-h: 48px;
+	--rail-w: 64px;
+	--nav-h: 56px;
+	--panel-w: 384px;
+	/* タイムライン。15 分の幅（--slot-w）は倍率で変わるので画面が渡す */
+	--head-h: 32px;
+	--lane-h: 52px;
+	--lane-label-w: 96px;
+	--grid: #e5e7eb;
+	--grid-hour: #c4c9d1;
+	--now: #c8401f;
+	--now-ink: #ffffff;
+	/* 予約の状態。色・枠・文字の 3 つで示す */
+	--st-hold-bg: #ffffff;
+	--st-hold-line: #8a9099;
+	--st-hold-ink: #374151;
+	--st-conf-bg: #ffffff;
+	--st-conf-line: #8a9099;
+	--st-conf-ink: #111827;
+	--st-late-bg: #fff1d6;
+	--st-late-line: #b45309;
+	--st-late-ink: #7a4a00;
+	--st-seat-bg: #dce8f6;
+	--st-seat-line: #2f6db5;
+	--st-seat-ink: #143a66;
+	--st-paid-bg: #e1f0e5;
+	--st-paid-line: #3e8e5a;
+	--st-paid-ink: #1e5b34;
+	--st-left-bg: #eef0f2;
+	--st-left-line: #eef0f2;
+	--st-left-ink: #5f6671;
+	--st-nosh-bg: #ffffff;
+	--st-nosh-line: #b91c1c;
+	--st-nosh-ink: #b91c1c;
+	/* グラフ。主の値と、比べる相手（前の期間） */
+	--chart: #2f6db5;
+	--chart-past: #c4c9d1;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ===== 暗い配色（暗い店内用）。真っ黒にしない ===== */
+[data-theme="dark"]:is([data-face="ledger"], [data-face="guest"]) {
+	color-scheme: dark;
+	--ink: #e6e8eb;
+	--ink-2: #c9ced6;
+	--ink-3: #a9afb8;
+	--ink-disabled: #6b727c;
+	--on-fill: #111827;
+	--bg: #15171a;
+	--surface: #1d2024;
+	--surface-2: #26292e;
+	--surface-3: #30343a;
+	--scrim: rgba(0, 0, 0, 0.6);
+	--line: #2c3036;
+	--line-strong: #454b54;
+	--line-input: #737b87;
+	--brand-tint: #3a241f;
+	--on-brand-tint: #ffb59f;
+	--danger: #ff8a80;
+	--danger-press: #ffa59d;
+	--danger-tint: #4a2320;
+	--on-danger: #111827;
+	--warn: #ffd79a;
+	--warn-line: #d9962f;
+	--warn-tint: #3a2e12;
+	--ok: #a5d9b6;
+	--ok-tint: #1c3a28;
+	--focus: #8ab8f0;
+	--allergy: #ffb3c1;
+	--allergy-bg: #4a1f2a;
+	--toast: #e6e8eb;
+	--on-toast: #111827;
+	--toast-action: #a93518;
+	--e1: 0 1px 2px rgba(0, 0, 0, 0.4);
+	--e2: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+[data-theme="dark"][data-face="ledger"] {
+	--grid: #2c3036;
+	--grid-hour: #454b54;
+	--now: #f05537;
+	--now-ink: #111827;
+	--st-hold-bg: #1d2024;
+	--st-hold-line: #737b87;
+	--st-hold-ink: #c9ced6;
+	--st-conf-bg: #1d2024;
+	--st-conf-line: #737b87;
+	--st-conf-ink: #e6e8eb;
+	--st-late-bg: #45300c;
+	--st-late-line: #d9962f;
+	--st-late-ink: #ffd79a;
+	--st-seat-bg: #1c3654;
+	--st-seat-line: #6fa3db;
+	--st-seat-ink: #cfe1f7;
+	--st-paid-bg: #1c3a28;
+	--st-paid-line: #6db487;
+	--st-paid-ink: #bfe3cb;
+	--st-left-bg: #23262b;
+	--st-left-line: #23262b;
+	--st-left-ink: #9aa1ab;
+	--st-nosh-bg: #1d2024;
+	--st-nosh-line: #ff8a80;
+	--st-nosh-ink: #ff8a80;
+	--chart: #5b91d0;
+	--chart-past: #454b54;
+}

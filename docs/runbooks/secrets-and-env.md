@@ -77,17 +77,34 @@ Cloud Run の API は 503 を返し続けた。設定ミスではない。**置�
 
 `DATABASE_URL` は **3 つ**の名前で存在する。片方だけ回すと気づかないまま食い違う。
 
-| どこ      | 名前                    | 何に使うか                                                                                                      |
-| --------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Cloud Run | `DATABASE_URL`          | API の実行時接続                                                                                                |
-| GitHub    | `POSTGRES_DATABASE_URL` | migration・db-script・エビデンス収集・API を出す前の DB の検査（実際に繋ぐ）                                    |
-| GitHub    | `PRISMA_DATABASE_URL`   | `api-deploy.yml` の `prisma generate` 用。**DB へは繋がない**（`prisma.config.ts` の `env()` を満たすためだけ） |
+| どこ      | 名前                    | 何に使うか                                                                                                  |
+| --------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Cloud Run | `DATABASE_URL`          | API の実行時接続                                                                                            |
+| GitHub    | `POSTGRES_DATABASE_URL` | migration・db-script・エビデンス収集（実際に繋ぐ）                                                          |
+| GitHub    | `PRISMA_DATABASE_URL`   | `api-deploy.yml` の `prisma generate` 用。**DB へは繋がない**。どのプロジェクトを指しているかだけは照合する |
+
+API を出す前の «DB に足りない表・列が無いか» の検査は、`POSTGRES_DATABASE_URL` の側で繋ぐ。
+
+## GitHub の Variables（秘密ではない値）
+
+どれも **未設定なら今までどおり動く**。開発用の DB を分けるときに入れる
+（手順: [split-development-database.md](split-development-database.md)）。
+
+| 名前                              | 置き場             | 意味                                                                                                                      |
+| --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_PROJECT_REF`            | 環境ごと           | その環境の接続文字列が指すべき Supabase のプロジェクト。違えば workflow が接続前に止まる（`scripts/assert-db-target.sh`） |
+| `SUPABASE_PROJECT_REF_PRODUCTION` | リポジトリ共通     | 本番のプロジェクト。開発の workflow が本番を指していないかの確認に使う                                                    |
+| `DB_SCHEMA`                       | 環境 `development` | 一般向けの表があるスキーマ。分けたあとは `public`                                                                         |
+| `DB_SNAPSHOT_ENVIRONMENT`         | リポジトリ共通     | `db-instance-snapshot.yml` がどの環境の DB を記録するか。分けたあとは `production-readonly`                               |
+| `BUSINESS_HOSTING_SITE`           | 環境 `production`  | 店向けの web を置く Firebase Hosting のサイト名。未設定の間、本番へは出せない                                             |
+| `BUSINESS_WEB_URL`                | 環境 `production`  | 独自ドメインを付けたあとの店向け web の URL。未設定なら `https://<サイト名>.web.app`                                      |
+| `BUSINESS_EMBED_ANCESTORS`        | 環境ごと           | 店向けの画面（`/embed/**`）を埋め込んでよい親ページのオリジン（空白区切り）。未設定ならどこにも埋め込めない               |
 
 <!-- BEGIN generated: assert-env-store-map -->
 
 > 🤖 この節は `node ./scripts/assert-env-store-map.mjs --write` が生成する。**手で編集しない**（CI が落ちる）。
 
-## ① API が起動時に読む 45 個（`api/src/core/config/env.ts`）
+## ① API が起動時に読む 63 個（`api/src/core/config/env.ts`）
 
 GitHub 側に登録しても、下の «置き場» が Cloud Run のものは **届かない**。
 `api-deploy.yml` が橋渡ししているのは 2 個だけである。
@@ -139,6 +156,24 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `SUPABASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `SUPABASE_SERVICE_ROLE_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `GOOGLE_MAPS_EMBED_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `SUPABASE_JWT_ISSUER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_TOKEN_SECRET` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_CORS_ORIGIN` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BOOKING_OUTBOX_DISPATCH` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `TRUSTED_PROXY_HOPS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_LOCAL_DIR` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_SOURCE` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_PUBLISH_DIR_PATH` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_MEDIA_LOCAL_DIR` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_MEDIA_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GOOGLE_API_ORIGIN` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PAYMENTS_PROVIDER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_SECRET_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_PUBLISHABLE_KEY` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_PLATFORM` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_CONNECT` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_WEB_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 
 ## ② GitHub Actions だけが使う 25 個（API は読まない）
 
@@ -155,11 +190,11 @@ CI 自身の資格情報である。**ここへ API の鍵を足しても、API 
 | `DEV_SEED_LOGIN_PASSWORD` | dev-environment.yml |
 | `DEV_SUPABASE_ANON_KEY` | dev-environment-settings.yml |
 | `DEV_SUPABASE_SERVICE_ROLE_KEY` | dev-environment-settings.yml, dev-environment.yml |
-| `EXPO_TOKEN` | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml, eas-build-develop.yml, eas-build-preview-prod.yml, eas-build-submit-prod.yml, eas-update.yml, firebase-hosting-deploy.yml, verify-share-link-seo.yml |
-| `FIREBASE_PROJECT_ID_PROD` | firebase-hosting-deploy.yml |
+| `EXPO_TOKEN` | business-web-deploy.yml, claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml, eas-build-develop.yml, eas-build-preview-prod.yml, eas-build-submit-prod.yml, eas-update.yml, firebase-hosting-deploy.yml, verify-share-link-seo.yml |
+| `FIREBASE_PROJECT_ID_PROD` | business-web-deploy.yml, firebase-hosting-deploy.yml |
 | `GCP_FEATURE_CORRECTION_SERVICE_ACCOUNT` | db-script-run.yml |
 | `GCP_PROJECT_ID` | api-deploy.yml, bq-query.yml, dev-environment-settings.yml, error-triage.yml |
-| `GCP_SA_KEY` | db-script-run.yml, evidence-collect.yml, firebase-hosting-deploy.yml, pg-table-export.yml, pg-table-import.yml |
+| `GCP_SA_KEY` | business-web-deploy.yml, db-script-run.yml, evidence-collect.yml, firebase-hosting-deploy.yml, pg-table-export.yml, pg-table-import.yml |
 | `GCP_SERVICE_ACCOUNT` | api-deploy.yml, dev-environment-settings.yml |
 | `GCP_TRIAGE_SERVICE_ACCOUNT` | bq-query.yml, error-triage.yml |
 | `GCP_WIF_PROVIDER` | api-deploy.yml, bq-query.yml, db-script-run.yml, dev-environment-settings.yml, error-triage.yml |

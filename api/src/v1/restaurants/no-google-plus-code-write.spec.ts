@@ -53,7 +53,11 @@ describe('#1779 Google の生データを保存しない', () => {
       const lines = readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, i) => {
         // 型宣言（`plus_code: JsonValue;` など）は書き込みではないので除く
-        if (/plus_code\??:\s*(Prisma\.)?(Json|Input|string|unknown|any)/.test(line))
+        if (
+          /plus_code\??:\s*(Prisma\.)?(Json|Input|string|unknown|any)/.test(
+            line,
+          )
+        )
           return;
         if (FORBIDDEN.test(line)) {
           offenders.push(`${relative(API_SRC, file)}:${i + 1} ${line.trim()}`);

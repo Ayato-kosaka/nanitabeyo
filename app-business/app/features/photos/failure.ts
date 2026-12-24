@@ -1,0 +1,38 @@
+import { isApiError } from "../../lib/api";
+import type { Translate } from "../../lib/i18n";
+import { failureMessages } from "./messages";
+import { UnreadableImageError } from "./upload";
+
+type FailureKey = keyof (typeof failureMessages)["ja"];
+const BY_CODE: Partial<Record<string, FailureKey>> = {
+	IMAGE_UNREADABLE: "unreadable",
+	IMAGE_TOO_LARGE: "tooLarge",
+	TOO_MANY_ROWS: "tooMany",
+	STORE_NOT_LINKED: "notLinked",
+	STORE_NOT_VERIFIED: "notVerified",
+	EDITED_BY_OTHERS: "editedByOthers",
+	MENU_IS_PUBLISHED: "menuIsPublished",
+	MENU_EMPTY: "menuEmpty",
+	COURSE_IN_USE: "courseInUse",
+	PERMISSION_DENIED: "denied",
+};
+const BY_KIND: Partial<Record<string, FailureKey>> = {
+	offline: "offline",
+	timeout: "server",
+	server: "server",
+	maintenance: "server",
+	rate_limited: "rateLimited",
+	session_expired: "expired",
+	forbidden: "denied",
+	not_found: "gone",
+};
+
+/** メニュー・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */
+export function failureText(error: unknown, t: Translate<FailureKey>): string {
+	if (error instanceof UnreadableImageError) return t("unreadable");
+	if (!isApiError(error)) return t("unknown");
+	return t(BY_CODE[error.code ?? ""] ?? BY_KIND[error.kind] ?? "unknown");
+}
+/** 確かめの窓を閉じただけ。失敗として見せない */
+export const isCancelled = (error: unknown): boolean =>
+	isApiError(error) && (error.kind === "aborted" || (error.code ?? "").startsWith("SECOND_FACTOR"));

@@ -1,0 +1,233 @@
+/** #2197 3 店のメニュー。写真の名前は見本の写真（AI の生成画像）のもの。photos.ts が後から付ける */
+import type { MenuKind } from "@shared/domain/menu";
+import { seedId } from "./ids";
+import type { Shop } from "./shops";
+
+export type SeedItem = {
+	name: string;
+	price: number | null;
+	photo?: string;
+	description?: string;
+	en?: string;
+	labels?: string[];
+	allergens?: string[];
+	/** 含まないと確かめた */
+	hasNoAllergens?: boolean;
+	isAlcohol?: boolean;
+	isSignature?: boolean;
+	isSoldOut?: boolean;
+	priceNote?: string;
+	takeoutPrice?: number;
+};
+export type SeedMenu = {
+	name: string;
+	kind: MenuKind;
+	isPublished: boolean;
+	sections: Readonly<Record<string, readonly SeedItem[]>>;
+};
+
+/** 見本の写真がある 14 品。店ごとに値段と組み合わせを変えて使う */
+const DISHES = {
+	sashimi: {
+		name: "刺身の盛り合わせ",
+		price: 1480,
+		photo: "d-sashimi",
+		description: "その日に入った魚を 5 種",
+		en: "Assorted sashimi",
+		isSignature: true,
+		labels: ["recommended"],
+	},
+	yakitori: {
+		name: "焼き鳥の盛り合わせ",
+		price: 1080,
+		photo: "d-yakitori",
+		description: "塩とたれを半分ずつ",
+		en: "Assorted yakitori",
+		labels: ["popular"],
+		allergens: ["chicken", "soybean", "wheat"],
+	},
+	karaage: {
+		name: "鶏の唐揚げ",
+		price: 680,
+		photo: "d-karaage",
+		description: "にんにく醤油に一晩漬けています",
+		en: "Fried chicken",
+		labels: ["popular"],
+		allergens: ["chicken", "wheat", "soybean", "egg"],
+		takeoutPrice: 650,
+	},
+	nabe: {
+		name: "鶏とつくねの寄せ鍋",
+		price: 2480,
+		photo: "d-nabe",
+		description: "〆は雑炊かうどん",
+		en: "Chicken hot pot",
+		priceNote: "2 名様から",
+	},
+	motsu: {
+		name: "もつ煮込み",
+		price: 580,
+		photo: "d-motsu-nikomi",
+		description: "味噌で 6 時間",
+		en: "Stewed offal",
+		allergens: ["soybean", "wheat", "pork"],
+	},
+	potato: {
+		name: "ポテトサラダ",
+		price: 480,
+		photo: "d-potato-salad",
+		description: "燻製の卵をのせて",
+		en: "Potato salad",
+		allergens: ["egg", "milk"],
+	},
+	dashimaki: {
+		name: "だし巻き玉子",
+		price: 620,
+		photo: "d-dashimaki",
+		en: "Rolled dashi omelette",
+		allergens: ["egg", "soybean", "wheat"],
+	},
+	onigiri: {
+		name: "焼きおにぎり",
+		price: 320,
+		photo: "d-onigiri",
+		description: "2 個",
+		en: "Grilled rice balls",
+		allergens: ["soybean", "wheat"],
+	},
+	beer: { name: "生ビール", price: 580, photo: "d-beer", en: "Draft beer", isAlcohol: true, allergens: ["wheat"] },
+	sour: {
+		name: "レモンサワー",
+		price: 460,
+		photo: "d-lemon-sour",
+		en: "Lemon sour",
+		isAlcohol: true,
+		hasNoAllergens: true,
+		labels: ["popular"],
+	},
+	zensai: {
+		name: "前菜の盛り合わせ",
+		price: 1380,
+		photo: "d-zensai",
+		description: "季節の 5 種",
+		en: "Assorted appetizers",
+	},
+	steak: {
+		name: "ステーキ・フリット",
+		price: 2980,
+		photo: "d-steak-frites",
+		description: "赤身の肉 200 グラム。焼き加減を聞きます",
+		en: "Steak frites",
+		isSignature: true,
+		labels: ["recommended"],
+		allergens: ["beef", "milk"],
+	},
+	pasta: { name: "からすみのパスタ", price: 1680, photo: "d-pasta", en: "Bottarga pasta", allergens: ["wheat", "egg"] },
+	brulee: {
+		name: "クレームブリュレ",
+		price: 680,
+		photo: "d-creme-brulee",
+		en: "Crème brûlée",
+		allergens: ["egg", "milk"],
+	},
+} as const satisfies Record<string, SeedItem>;
+const tea: SeedItem = { name: "ウーロン茶", price: 320, en: "Oolong tea", hasNoAllergens: true };
+
+export const MENUS: Readonly<Record<Shop["key"], readonly SeedMenu[]>> = {
+	izakaya: [
+		{
+			name: "グランドメニュー",
+			kind: "regular",
+			isPublished: true,
+			sections: {
+				おすすめ: [DISHES.sashimi, { name: "本日の焼き魚", price: null, priceNote: "時価" }, DISHES.motsu, DISHES.nabe],
+				焼き物: [
+					DISHES.yakitori,
+					{ name: "ねぎま", price: 190 },
+					{ name: "つくね", price: 220, allergens: ["egg", "chicken", "soybean", "wheat"] },
+					{ name: "ししとう", price: 160, hasNoAllergens: true, labels: ["vegan"] },
+				],
+				"一品・揚げ物": [
+					DISHES.karaage,
+					DISHES.potato,
+					DISHES.dashimaki,
+					{ name: "冷やしトマト", price: 380, hasNoAllergens: true, labels: ["vegan"], isSoldOut: true },
+				],
+				ごはん: [DISHES.onigiri],
+				飲み物: [DISHES.beer, DISHES.sour, tea],
+			},
+		},
+		{
+			name: "年始の限定メニュー",
+			kind: "seasonal",
+			isPublished: false,
+			sections: {
+				限定: [{ name: "七草の土鍋ごはん", price: 1680, labels: ["limited"], description: "炊き上がりまで 30 分ほど" }],
+			},
+		},
+	],
+	bistro: [
+		{
+			name: "ディナー",
+			kind: "dinner",
+			isPublished: true,
+			sections: {
+				前菜: [DISHES.zensai, { ...DISHES.potato, price: 780 }],
+				メイン: [DISHES.steak, DISHES.pasta, { name: "本日の魚のポワレ", price: null, priceNote: "お尋ねください" }],
+				デザート: [DISHES.brulee],
+				飲み物: [
+					{
+						name: "グラスワイン（赤・白）",
+						price: 900,
+						en: "Wine by the glass",
+						isAlcohol: true,
+						hasNoAllergens: true,
+					},
+					{ ...DISHES.beer, price: 800 },
+				],
+			},
+		},
+		{
+			name: "ランチ",
+			kind: "lunch",
+			isPublished: true,
+			sections: {
+				プレート: [
+					{ ...DISHES.steak, name: "ステーキプレート", price: 2200 },
+					{ ...DISHES.pasta, name: "日替わりのパスタ", price: 1500 },
+				],
+			},
+		},
+	],
+	hall: [
+		{
+			name: "メニュー",
+			kind: "regular",
+			isPublished: true,
+			sections: {
+				大皿: [
+					{ ...DISHES.karaage, name: "鶏の唐揚げ（大皿）", price: 1980, takeoutPrice: 1900 },
+					{ ...DISHES.sashimi, price: 2480 },
+					DISHES.nabe,
+				],
+				一品: [DISHES.dashimaki, DISHES.motsu, DISHES.yakitori],
+				食事: [{ ...DISHES.onigiri, name: "焼きおにぎり定食", price: 980 }],
+				飲み物: [DISHES.beer, DISHES.sour, tea],
+			},
+		},
+	],
+};
+/** 店の写真（入口・店内）。1 枚目が表紙 */
+export const STORE_PHOTOS: Readonly<Record<Shop["key"], readonly { photo: string; kind: string }[]>> = {
+	izakaya: [
+		{ photo: "s-izakaya-in", kind: "interior" },
+		{ photo: "s-izakaya-out", kind: "exterior" },
+	],
+	bistro: [{ photo: "s-bistro-in", kind: "interior" }],
+	hall: [{ photo: "s-izakaya-in", kind: "interior" }],
+};
+
+type Key = Pick<Shop, "key">;
+export const menuId = (shop: Key, menu: string): string => seedId(`${shop.key}:menu:${menu}`);
+export const itemId = (shop: Key, menu: string, section: string, item: string): string =>
+	seedId(`${shop.key}:menu:${menu}:${section}:${item}`);

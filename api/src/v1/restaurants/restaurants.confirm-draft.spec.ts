@@ -341,7 +341,7 @@ describe('#1671 確認ページ経由の店舗作成', () => {
       );
     });
 
-    it('#1671 created_by_source=\'user\' で保存される（完了条件）', async () => {
+    it("#1671 created_by_source='user' で保存される（完了条件）", async () => {
       /*
       ⚠️ **DB の DEFAULT に頼らない。** 列は NOT NULL DEFAULT 'user' なので
       書かなくても結果は同じだが、既定値を変える migration が将来入ったときに

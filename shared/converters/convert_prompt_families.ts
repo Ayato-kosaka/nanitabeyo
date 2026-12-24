@@ -18,6 +18,8 @@ export function convertSupabaseToPrisma_PromptFamilies(supabase: SupabasePromptF
     description: supabase.description,
     purpose: supabase.purpose,
     weight: supabase.weight,
+    updated_at: new Date(supabase.updated_at),
+    updated_by: supabase.updated_by,
   };
 }
 
@@ -33,5 +35,7 @@ export function convertPrismaToSupabase_PromptFamilies(prisma: PrismaPromptFamil
     description: prisma.description,
     purpose: prisma.purpose,
     weight: prisma.weight,
+    updated_at: prisma.updated_at.toISOString(),
+    updated_by: prisma.updated_by,
   };
 }

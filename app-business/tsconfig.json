@@ -1,0 +1,26 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"jsx": "react-jsx",
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"allowJs": false,
+		"resolveJsonModule": true,
+		"isolatedModules": true,
+		"esModuleInterop": true,
+		"forceConsistentCasingInFileNames": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": false,
+		"types": ["node", "vite/client"],
+		"rootDirs": [".", "./.react-router/types"],
+		"paths": { "@shared/*": ["../shared/*"], "~/*": ["./app/*"] }
+	},
+	"include": ["app", "*.ts", ".react-router/types/**/*"],
+	"exclude": ["build", "node_modules"]
+}

@@ -1,0 +1,46 @@
+import { Module } from '@nestjs/common';
+import { BusinessCoreModule } from '../../core/business/business-core.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { AuditModule } from './audit/audit.module';
+import { BookingModule } from './booking/booking.module';
+import { GuestsModule } from './guests/guests.module';
+import { ContentModule } from './content/content.module';
+import { CouponsModule } from './coupons/coupons.module';
+import { PublicCouponsModule } from './coupons/public-coupons.module';
+import { IdentityModule } from './identity/identity.module';
+import { LedgerModule } from './ledger/ledger.module';
+import { MediaModule } from './media/media.module';
+import { ChannelsModule } from './channels/channels.module';
+import { InboxModule } from './inbox/inbox.module';
+import { MessagingModule } from './messaging/messaging.module';
+import { MenusModule } from './menus/menus.module';
+import { PaymentsModule } from './payments/payments.module';
+import { SeatingModule } from './seating/seating.module';
+import { StoresModule } from './stores/stores.module';
+import { VoiceModule } from './voice/voice.module';
+
+/** #2194 店向けの口（/v1/business）。業務の範囲ごとに 1 モジュールを足す */
+@Module({
+  imports: [
+    BusinessCoreModule,
+    IdentityModule,
+    AuditModule,
+    LedgerModule,
+    BookingModule,
+    SeatingModule,
+    GuestsModule,
+    MessagingModule,
+    InboxModule,
+    ChannelsModule,
+    MediaModule,
+    MenusModule,
+    ContentModule,
+    PaymentsModule,
+    StoresModule,
+    VoiceModule,
+    AnalyticsModule,
+    CouponsModule,
+    PublicCouponsModule,
+  ],
+})
+export class BusinessModule {}

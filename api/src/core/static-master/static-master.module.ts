@@ -3,6 +3,8 @@ import { Storage, StorageOptions } from '@google-cloud/storage';
 import { env } from '../config/env';
 import { STATIC_MASTER_CLIENT } from './static-master.constants';
 import { StaticMasterService } from './static-master.service';
+import { ConfigPublisherService } from './config-publisher.service';
+import { createLocalStorageClient } from './local-storage-client';
 
 @Global()
 @Module({
@@ -12,6 +14,8 @@ import { StaticMasterService } from './static-master.service';
     {
       provide: STATIC_MASTER_CLIENT,
       useFactory: () => {
+        if (env.STATIC_MASTER_LOCAL_DIR && env.API_NODE_ENV !== 'production')
+          return createLocalStorageClient(env.STATIC_MASTER_LOCAL_DIR);
         /** 本番: ランタイムの標準認証 / Dev: サービスアカウント明示 */
         const opts: StorageOptions =
           env.API_NODE_ENV === 'production'
@@ -29,7 +33,8 @@ import { StaticMasterService } from './static-master.service';
       },
     },
     StaticMasterService,
+    ConfigPublisherService,
   ],
-  exports: [StaticMasterService],
+  exports: [StaticMasterService, ConfigPublisherService],
 })
 export class StaticMasterModule {}

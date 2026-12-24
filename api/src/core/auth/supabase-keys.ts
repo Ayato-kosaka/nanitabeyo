@@ -99,3 +99,18 @@ export async function findVerificationKey(
   }
   return null;
 }
+
+/** 発行者の一覧。`SUPABASE_JWT_ISSUER` が無ければ `SUPABASE_URL` から作る */
+export function resolveIssuers(env: {
+  SUPABASE_JWT_ISSUER?: string;
+  SUPABASE_URL?: string;
+}): string[] {
+  const listed = (env.SUPABASE_JWT_ISSUER ?? '')
+    .split(',')
+    .map((issuer) => issuer.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  if (listed.length > 0) return listed;
+  return env.SUPABASE_URL
+    ? [`${env.SUPABASE_URL.replace(/\/$/, '')}/auth/v1`]
+    : [];
+}

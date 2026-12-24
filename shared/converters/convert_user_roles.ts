@@ -15,6 +15,8 @@ export function convertSupabaseToPrisma_UserRoles(supabase: SupabaseUserRoles): 
   return {
     user_id: supabase.user_id,
     role_id: supabase.role_id,
+    updated_at: new Date(supabase.updated_at),
+    updated_by: supabase.updated_by,
   };
 }
 
@@ -27,5 +29,7 @@ export function convertPrismaToSupabase_UserRoles(prisma: PrismaUserRoles): Supa
   return {
     user_id: prisma.user_id,
     role_id: prisma.role_id,
+    updated_at: prisma.updated_at.toISOString(),
+    updated_by: prisma.updated_by,
   };
 }

@@ -12,13 +12,13 @@ test.describe("SEO メタタグ(ja-JP)", () => {
 	// 手順:
 	//   1. /ja-JP へ遷移する
 	//   2. <title> が seoLocales.ts の ja-JP タイトル
-	//      「なに食べよ ~食べたい料理が見つかる新感覚グルメアプリ~」と一致することを検証
+	//      「なに食べよ｜食べたい料理から、今日の店が決まるアプリ」と一致することを検証
 	//   3. meta[name=description] と link[rel=canonical] の存在・値を検証
 	test("title / description / canonical が正しい", async ({ appPage }) => {
-		await expect(appPage).toHaveTitle("なに食べよ ~食べたい料理が見つかる新感覚グルメアプリ~");
+		await expect(appPage).toHaveTitle("なに食べよ｜食べたい料理から、今日の店が決まるアプリ");
 		await expect(appPage.locator('meta[name="description"]')).toHaveAttribute(
 			"content",
-			"あなたの気分を入力すると、AIが「これ食べたいでしょ！」という料理を提案してくれます。提案された料理写真やレビューを見ながら、直感的にお店を選べます。",
+			"食べたい料理の写真を 1 枚選ぶと、近くの店が出てきます。友達と投票して決めることもできます。無料、日本国内のお店に対応。",
 		);
 		await expect(appPage.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/ja-JP\/?$/);
 	});
@@ -46,7 +46,7 @@ test.describe("SEO メタタグ(ja-JP)", () => {
 		await expect(appPage.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "なに食べよ");
 		await expect(appPage.locator('meta[property="og:title"]')).toHaveAttribute(
 			"content",
-			"なに食べよ ~食べたい料理が見つかる新感覚グルメアプリ~",
+			"なに食べよ｜食べたい料理から、今日の店が決まるアプリ",
 		);
 		await expect(appPage.locator('meta[property="og:image:width"]')).toHaveAttribute("content", "1200");
 		await expect(appPage.locator('meta[property="og:image:height"]')).toHaveAttribute("content", "630");

@@ -59,7 +59,7 @@ describe('ClaudeService', () => {
     expect(createPromptUsage.mock.calls[0][0].llm_model).toBe(payload.model);
   });
 
-  it('thinking ブロックが先に来ても、tool_use の結果を読む', async () => {
+  it('考えた跡の塊が先に来ても、道具の答えを読む', async () => {
     const { service } = setup([
       { type: 'thinking', thinking: '', signature: 's' },
       toolUse,

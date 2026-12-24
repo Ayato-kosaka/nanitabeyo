@@ -11,6 +11,7 @@ import { LegalPage } from "../../pages/LegalPage";
 import { RestaurantDetailPage } from "../../pages/RestaurantDetailPage";
 import { TabBar } from "../../pages/TabBar";
 import { captureScreen, captureScreenIfReachable, getScreen } from "../../utils/catalog";
+import { mockRestaurantDetail } from "../../utils/restaurantDetail";
 
 /**
  * 📸 UI カタログ（匿名ユーザーで到達できる画面）@catalog
@@ -330,10 +331,34 @@ test.describe("UI カタログ（匿名） @catalog", () => {
 		await captureScreen(appPage, "search-form-en-US");
 	});
 
+	// ─ 店舗詳細と、投稿を押して開くフィード ─
+	// #2194 実在の店を開くと、店の中身や投稿の有無で «撮れる日と撮れない日» ができる。
+	// 店の API は固定応答に差し替え、いつ撮っても同じ画面になるようにする。
+	test("店舗詳細・投稿フィード", async ({ appPage }) => {
+		const detailPage = new RestaurantDetailPage(appPage);
+
+		await mockRestaurantDetail(appPage, { withDishMedia: true });
+		await gotoScreen(appPage, "review-restaurant-detail");
+		await expect(detailPage.name).toBeVisible({ timeout: 30_000 });
+		await captureScreen(appPage, "review-restaurant-detail");
+
+		await gotoScreen(appPage, "review-restaurant-feed");
+		await detailPage.expectFeedOpened();
+		await captureScreen(appPage, "review-restaurant-feed");
+	});
+
+	test("店舗詳細（営業時間と電話が分かる店）", async ({ appPage }) => {
+		const detailPage = new RestaurantDetailPage(appPage);
+
+		await mockRestaurantDetail(appPage, { withDishMedia: true, withPhone: true, withOpeningHours: true });
+		await gotoScreen(appPage, "review-restaurant-detail");
+		await expect(detailPage.callButton).toBeVisible({ timeout: 30_000 });
+		await captureScreen(appPage, "review-restaurant-detail-opening-hours");
+	});
+
 	// ─ 店舗詳細の子ルート（#1386 でモーダルからルートへ移した画面） ─
 	// 店舗データを読まないので、ダミー id の直リンクで撮れる
-	//（`catalog/screens.json` の note 参照）。フィードは実データが要るため manual。
-	// #1411 で入札ルートを消したので、ここは料理カテゴリ選択の 1 枚になった。
+	//（`catalog/screens.json` の note 参照）。
 	test("料理カテゴリ選択（店舗詳細の子ルート）", async ({ appPage }) => {
 		const detailPage = new RestaurantDetailPage(appPage);
 

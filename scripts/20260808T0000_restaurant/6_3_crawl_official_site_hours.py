@@ -92,6 +92,9 @@ SOURCE = "official_site"
 #
 # ⚠️ `md5(restaurant_id || seed)` で並べるのは 6_2 の標本と同じ作法。同じ seed なら
 #    同じ順に当たるので、«測ったのと同じ 300 件» を入れ直すこともできる。
+#
+# #2194 店が «うちのサイトではない» と消したリンクは見に行かない（よその店の営業時間が入る）。
+# `hidden_at` 列がまだ無い DB でも動くよう、行を jsonb にして読む（無い列は NULL になる）
 CANDIDATE_SQL = """
 SELECT r.id::text, r.name, l.value AS url
 FROM {schema}.restaurant_links l
@@ -99,6 +102,7 @@ JOIN {schema}.restaurants r ON r.id = l.restaurant_id
 WHERE l.kind = 'website'
   AND NULLIF(btrim(l.value), '') IS NOT NULL
   AND l.value ~* '^https?://'
+  AND to_jsonb(l) ->> 'hidden_at' IS NULL
   AND (%(country)s = 'ALL' OR r.country_code = %(country)s)
   {only_missing}
   {near}

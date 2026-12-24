@@ -1,0 +1,18 @@
+{
+	"name": "e2e-business",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Playwright による店舗向け（app-business）と API の E2E テスト",
+	"scripts": {
+		"test": "playwright test",
+		"test:smoke": "playwright test --grep @smoke",
+		"shots": "SHOTS=1 playwright test tests/screens.spec.ts tests/overlays.spec.ts",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "^4.12.1",
+		"@playwright/test": "^1.54.2",
+		"@types/node": "^22.15.3",
+		"typescript": "^5.4.3"
+	}
+}

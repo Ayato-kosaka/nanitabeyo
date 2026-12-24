@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
 import { DishCategoryRecommendation, SearchParams } from "@/types/search";
-// import { mockDishCategoryCards } from "@/data/searchMockData";
 import { useAPICall } from "@/hooks/useAPICall";
 import { wikimediaThumbFromOriginal } from "@/lib/wikimedia";
 import type { CreateDishCategoryVariantDto, QueryDishCategoryRecommendationsDto } from "@shared/api/v1/dto";
@@ -25,18 +24,21 @@ export const useDishCategorySearch = () => {
 	// useContentWidth ベースの値でサムネイル取得サイズを決める
 	const { cardWidth } = useDishCategoryCardSize();
 
-	const createDishCategory = useCallback((dishCategory: QueryDishCategoryRecommendationsResponse[number]): DishCategoryRecommendation => {
-		// #633 【設計】DishCategoryRecommendation 生成時に dishItemsPromise を発火しない（ユーザー操作後に限定）
-		// #1553 【設計】API 契約のフィールド名は topicTitle のまま（DB 列 topic_title 由来。契約の変更は別課題）。
-		// アプリ内の識別子からは topic を排除したので、この境界で title へ読み替える
-		const { topicTitle, ...rest } = dishCategory;
-		return {
-			...rest,
-			title: topicTitle,
-			deepDiveFeatures: dishCategory.deepDiveFeatures ?? [],
-			isHidden: false,
-		};
-	}, []);
+	const createDishCategory = useCallback(
+		(dishCategory: QueryDishCategoryRecommendationsResponse[number]): DishCategoryRecommendation => {
+			// #633 【設計】DishCategoryRecommendation 生成時に dishItemsPromise を発火しない（ユーザー操作後に限定）
+			// #1553 【設計】API 契約のフィールド名は topicTitle のまま（DB 列 topic_title 由来。契約の変更は別課題）。
+			// アプリ内の識別子からは topic を排除したので、この境界で title へ読み替える
+			const { topicTitle, ...rest } = dishCategory;
+			return {
+				...rest,
+				title: topicTitle,
+				deepDiveFeatures: dishCategory.deepDiveFeatures ?? [],
+				isHidden: false,
+			};
+		},
+		[],
+	);
 
 	const fetchDishCategoryCandidates = useCallback(
 		async (params: SearchParams): Promise<DishCategoryRecommendation[]> => {
@@ -91,7 +93,10 @@ export const useDishCategorySearch = () => {
 				const createDishCategoryVariantResponse = await Promise.all(
 					dishCategoriesResponse
 						.filter(
-							(dishCategory) => !dishCategoriesResponseWithCategoryIds.find((existing) => existing.categoryId === dishCategory.categoryId),
+							(dishCategory) =>
+								!dishCategoriesResponseWithCategoryIds.find(
+									(existing) => existing.categoryId === dishCategory.categoryId,
+								),
 						)
 						.map(async (dishCategory) => {
 							try {
@@ -130,7 +135,10 @@ export const useDishCategorySearch = () => {
 						imageUrl: wikimediaThumbFromOriginal(dishCategory.imageUrl, cardWidth),
 					}));
 
-				dishCategoriesResponseWithCategoryIds = [...dishCategoriesResponseWithCategoryIds, ...additionalDishCategoriesWithCategoryIds];
+				dishCategoriesResponseWithCategoryIds = [
+					...dishCategoriesResponseWithCategoryIds,
+					...additionalDishCategoriesWithCategoryIds,
+				];
 			}
 
 			return dishCategoriesResponseWithCategoryIds.map((dishCategory) => createDishCategory(dishCategory));
@@ -193,16 +201,6 @@ export const useDishCategorySearch = () => {
 				} else {
 					setDishCategories(fetchedDishCategories);
 				}
-
-				// // Mock API response based on search parameters
-				// const toplics = [...mockDishCategoryCards]
-				// 	.sort(() => Math.random() - 0.5)
-				// 	.slice(0, 6)
-				// 	.map((dishCategory) => ({
-				// 		...dishCategory,
-				// 		id: `${dishCategory.categoryId}_${Date.now()}_${Math.random()}`,
-				// 		isHidden: false,
-				// 	}));
 			} catch (err) {
 				const errorMessage = err instanceof Error ? err.message : i18n.t("DishCategories.errors.fetchFailed");
 				setError(errorMessage);
@@ -230,13 +228,20 @@ export const useDishCategorySearch = () => {
 					const hiddenDishCategories = prevDishCategories.filter((dishCategory) => dishCategory.isHidden);
 
 					const existingCategoryIds = new Set(prevDishCategories.map((dishCategory) => dishCategory.categoryId));
-					const additionalDishCategories = fetchedDishCategories.filter((dishCategory) => !existingCategoryIds.has(dishCategory.categoryId));
+					const additionalDishCategories = fetchedDishCategories.filter(
+						(dishCategory) => !existingCategoryIds.has(dishCategory.categoryId),
+					);
 
 					const neededCount = Math.max(0, searchResultDishCategoriesNumber - visibleDishCategories.length);
-					const filledVisibleDishCategories = [...visibleDishCategories, ...additionalDishCategories.slice(0, neededCount)];
+					const filledVisibleDishCategories = [
+						...visibleDishCategories,
+						...additionalDishCategories.slice(0, neededCount),
+					];
 
 					const dedupedVisibleDishCategories = Array.from(
-						new Map(filledVisibleDishCategories.map((dishCategory) => [dishCategory.categoryId, dishCategory])).values(),
+						new Map(
+							filledVisibleDishCategories.map((dishCategory) => [dishCategory.categoryId, dishCategory]),
+						).values(),
 					).slice(0, searchResultDishCategoriesNumber);
 
 					return [...dedupedVisibleDishCategories, ...hiddenDishCategories];
@@ -254,7 +259,9 @@ export const useDishCategorySearch = () => {
 
 	const hideDishCategory = useCallback((dishCategoryId: string, reason: string) => {
 		setDishCategories((prevDishCategories) =>
-			prevDishCategories.map((dishCategory) => (dishCategory.categoryId === dishCategoryId ? { ...dishCategory, isHidden: true } : dishCategory)),
+			prevDishCategories.map((dishCategory) =>
+				dishCategory.categoryId === dishCategoryId ? { ...dishCategory, isHidden: true } : dishCategory,
+			),
 		);
 
 		// Log hide reason for analytics
@@ -271,7 +278,9 @@ export const useDishCategorySearch = () => {
 	// (末尾に追加し直すと表示順が変わり、視聴済みカードの前後関係が崩れるため)。
 	const unhideDishCategory = useCallback((dishCategoryId: string) => {
 		setDishCategories((prevDishCategories) =>
-			prevDishCategories.map((dishCategory) => (dishCategory.categoryId === dishCategoryId ? { ...dishCategory, isHidden: false } : dishCategory)),
+			prevDishCategories.map((dishCategory) =>
+				dishCategory.categoryId === dishCategoryId ? { ...dishCategory, isHidden: false } : dishCategory,
+			),
 		);
 	}, []);
 

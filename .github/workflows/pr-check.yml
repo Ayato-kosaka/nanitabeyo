@@ -85,6 +85,10 @@ jobs:
       - name: ドキュメント管理規約を検査
         run: pnpm assert:doc-hygiene
 
+      # #2198 外から写した資料が、読んで確かめた時の中身のままかを検査する（見えない文字の混入も見る）。
+      - name: 外から写した資料の中身を検査
+        run: node .claude/skills/company/scripts/check-third-party.mjs
+
       # #2194 店向けの画面の文言に、業務で使わない言い方（印・持ち出し など）が入るのを止める。
       # 2026-12-24 のオーナーの指摘を、人の注意に頼らず守るため。git ls-files を読むだけで依存ゼロ。
       - name: 店向けの画面の文言を検査
@@ -112,7 +116,9 @@ jobs:
             scripts/20260808T0000_restaurant/test_measure_official_site_hours.py \
             scripts/20260808T0000_restaurant/test_crawl_official_site_hours.py \
             scripts/20260808T0000_restaurant/test_jsonld_opening_hours.py \
-            scripts/20260808T0000_restaurant/test_measure_jsonld_opening_hours.py
+            scripts/20260808T0000_restaurant/test_measure_jsonld_opening_hours.py \
+            scripts/20260808T0000_restaurant/test_copy_opening_hours.py \
+            scripts/20260808T0000_restaurant/test_pipeline_bytes_limit.py
 
       # #1881 住所から国コードを決める判定（country_resolution.py）。
       # ここが崩れると **韓国の店が日本の店として出る**（矩形で決めていた頃は
@@ -465,14 +471,50 @@ jobs:
         run: pnpm assert:catalog-screen-ids
 
   # ─────────────────────────────────────────────────────────────
-  # #2208 本番へ出す仕組みの検査。上の pr-check とは **別の job** にして並行で流す
-  # （上の job は 1 本の直列なので、足すと関係の無い PR まで遅くなる）。
+  # #2194 店向け（app-business）と、本物の DB が要る検査。
+  #
+  # 上の pr-check とは **別の job** にして並行で流す。上の job は 1 本の直列なので、ここへ足すと
+  # 店向けに関係の無い PR まで遅くなる。逆に «変わった場所だけ» の絞り込みは上の job には掛けない
+  # （全部の PR で回ることに意味がある。理由はファイル冒頭）。
   # ─────────────────────────────────────────────────────────────
+  changes:
+    name: 変わった場所を調べる
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      business-web: ${{ steps.filter.outputs.business-web }}
+      database: ${{ steps.filter.outputs.database }}
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # PR では «base へマージした結果» が取り出され、1 つ前の親が base になる
+          fetch-depth: 2
+          persist-credentials: false
 
-  # workflow の job / step の名前を変えると «本番に何が出ているか» を測れなくなる。
-  # 依存を入れずに数秒で終わるので、変わった場所で絞り込まない
+      # main への直 push は、何コミット分か分からないので絞らずに全部流す
+      - name: 変わった場所から、流す検査を決める
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          touches() {
+            [ "$EVENT" != "pull_request" ] || [ -n "$(grep -E "$1" <<< "$files" || true)" ]
+          }
+          common='^(shared/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/pr-check\.yml$)'
+          web='^(app-business/|e2e-business/|firebase\.json$|scripts/[^/]*business-hosting|\.github/workflows/business-web-deploy\.yml$)'
+          database='^(api/|infra/supabase/|scripts/local-business/|scripts/restaurant-reports/|scripts/static-master/|scripts/20260808T0000_restaurant/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate)\.yml$)'
+          for name in business-web database; do
+            [ "$name" = database ] && pattern="$database" || pattern="$web"
+            if touches "$common" || touches "$pattern"; then value=true; else value=false; fi
+            echo "$name=$value" | tee -a "$GITHUB_OUTPUT"
+          done
+
+  # firebase.json・workflow の名前・出荷のスクリプトの約束。依存を入れずに数秒で終わるので絞り込まない
   shipping:
-    name: 本番と main の差の測り方の自己テスト
+    name: 本番へ出す仕組みの自己テスト
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -486,54 +528,15 @@ jobs:
         with:
           node-version: "22"
 
-      - name: release-drift の自己テスト
-        run: node --test scripts/test-release-drift.mjs
+      - name: 店向けの web の配信の設定 / 本番と main の差の測り方
+        run: node --test scripts/test-business-hosting-config.mjs scripts/test-release-drift.mjs
 
-  changes:
-    name: 変わった場所を調べる
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      database: ${{ steps.filter.outputs.database }}
-    steps:
-      - name: リポジトリを取得
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          # PR では «base へマージした結果» が取り出され、1 つ前の親が base になる
-          fetch-depth: 2
-          persist-credentials: false
-
-      # main への直 push は、何コミット分か分からないので絞らずに流す
-      - name: DB の検査が要る変更か
-        id: filter
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          files="$(git diff --name-only HEAD^1 HEAD)"
-          pattern='^(api/prisma/|prisma\.config\.ts$|pnpm-lock\.yaml$|infra/supabase/|scripts/restaurant-reports/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate|pr-check)\.yml$)'
-          if [ "$EVENT" != "pull_request" ] || [ -n "$(grep -E "$pattern" <<< "$files" || true)" ]; then value=true; else value=false; fi
-          echo "database=$value" | tee -a "$GITHUB_OUTPUT"
-
-  # 本物の Postgres が要る検査。migration を先頭から全部流すので、**適用順の誤り** もここで止まる
-  database:
-    name: 本物の DB が要る検査
+  business-web:
+    name: 店向けの web
     needs: changes
-    if: ${{ needs.changes.outputs.database == 'true' }}
+    if: ${{ needs.changes.outputs.business-web == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+    timeout-minutes: 25
     steps:
       - name: リポジトリを取得
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -552,13 +555,195 @@ jobs:
           cache: "pnpm"
 
       - name: 依存関係をインストール
-        run: |
-          pnpm install --frozen-lockfile
-          pip install --quiet psycopg2-binary==2.9.13
+        run: pnpm install --frozen-lockfile
 
-      - name: DB を変える前・API を出す前に止める検査の自己テスト
+      # 色の直書きと、使わないと決めた見た目の部品（docs/design-guidelines.md）
+      - name: 設計の検査
+        run: pnpm --filter app-business lint
+
+      - name: 型検査（app-business / e2e-business）
+        run: pnpm --filter app-business --filter e2e-business typecheck
+
+      - name: ユニットテスト
+        run: pnpm --filter app-business test
+
+      # 接続先は実在しない。お試しモードは端末の中だけで動くので、どこにも繋がらないことも同時に確かめられる
+      - name: ビルド
+        run: pnpm --filter app-business build
         env:
-          PGHOST: localhost
-          PGUSER: postgres
-          PGPASSWORD: postgres
+          VITE_SUPABASE_URL: https://pr-check.supabase.co
+          VITE_SUPABASE_ANON_KEY: pr-check
+          VITE_COMMIT_SHA: ${{ github.sha }}
+          VITE_ENABLE_DEV_TOOLS: "1"
+
+      # 本番の決まりと開発の決まりの両方。最後に残る «開発» の方を、次の通しで配る
+      - name: 配信の決まりを HTTP で確かめる
+        run: |
+          set -euo pipefail
+          for target in production development; do
+            node scripts/render-business-hosting-config.mjs --target "$target"
+            node scripts/check-business-hosting.mjs --config app-business/build/firebase.json
+          done
+        env:
+          VITE_SUPABASE_URL: https://pr-check.supabase.co
+          BUSINESS_HOSTING_SITE: pr-check
+
+      - name: ビルドしたものを通しへ渡す
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-web-build
+          path: app-business/build/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # 通しは 1,000 件を超え、1 台では制限時間に近い。画面の大きさ（playwright.config.ts の projects）ごとに分ける。
+  # 1 台が不合格でも残りは止めない（1 回の実行で、不合格をすべて出す）
+  business-e2e:
+    name: 店向けの web の通し（${{ matrix.project }}）
+    needs: business-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [ipad, phone, pc]
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: PNPMをセットアップ
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
+        with:
+          version: 10.8.0
+
+      - name: Node.jsをセットアップ
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: 依存関係をインストール
+        run: pnpm install --frozen-lockfile
+
+      - name: Playwright のブラウザを入れる
+        run: pnpm --filter e2e-business exec playwright install --with-deps chromium
+
+      - name: ビルドしたものを受け取る
+        uses: actions/download-artifact@v4
+        with:
+          name: business-web-build
+          path: app-business/build/
+
+      # 本番と同じ応答の見出し（CSP など）で配る。CSP に触れて画面が動かなくなれば、通しが console のエラーで落ちる
+      - name: お試しモードの通し
+        run: |
+          set -euo pipefail
+          node scripts/check-business-hosting.mjs --config app-business/build/firebase.json --serve 5290 &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:5290/
+          pnpm --filter e2e-business exec playwright test --project "$PROJECT"
+        env:
+          PROJECT: ${{ matrix.project }}
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:5290
+
+      - name: 通しの結果を残す
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-web-report-${{ matrix.project }}
+          path: |
+            e2e-business/playwright-report/
+            e2e-business/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 模擬の DB では確かめられないもの（二重予約・権限・門番が本当に落ちるか）。
+  # 雛形を作るときに migration を先頭から全部流すので、**適用順の壊れ** もここで落ちる
+  database:
+    name: 本物の DB が要る検査
+    needs: changes
+    if: ${{ needs.changes.outputs.database == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: PNPMをセットアップ
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
+        with:
+          version: 10.8.0
+
+      - name: Node.jsをセットアップ
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      # dev（今の開発）と public（本番と、分けたあとの開発）のどちらへも、先頭から通ること
+      - name: migration を先頭から全部流す
+        run: |
+          set -euo pipefail
+          DB_SCHEMA=public scripts/local-business/db.sh template
+          DB_SCHEMA=dev scripts/local-business/db.sh template
+
+      - name: 依存関係をインストール
+        run: pnpm install --frozen-lockfile
+
+      - name: DB へ触る前に止める門番の自己テスト
         run: bash scripts/test-db-guards.sh
+
+      - name: 店舗情報の報告の起票から個人の情報が出ないことを確かめる
+        run: |
+          set -euo pipefail
+          pip install --quiet psycopg2-binary==2.9.13
+          scripts/local-business/db.sh clone nb_reports
+          DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_reports" \
+            python3 scripts/restaurant-reports/check_against_database.py
+
+      - name: 設定値・権限の表の制約と、取り込みを確かめる
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_static_master
+          DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_static_master" \
+            python3 scripts/static-master/check_against_database.py
+
+      - name: 店か運営が決めた値を、店舗マスターの同期が戻さないことを確かめる
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_sync
+          DATABASE_URL="postgresql://postgres:postgres@localhost:5432/nb_sync" \
+            python3 scripts/20260808T0000_restaurant/tests/check_owner_values_against_database.py
+
+      - name: sharedパッケージをビルド
+        run: pnpm --filter shared build
+
+      - name: API の結合テスト
+        run: pnpm --filter api test:integration
+
+      - name: 一般向けの API を、起動した形で呼ぶ
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_e2e
+          NB_LOCAL_DB=nb_e2e pnpm --filter api test:e2e

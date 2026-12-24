@@ -1,0 +1,1320 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import Stripe = require('stripe');
+import type {
+  GuestPayPage,
+  PaymentAccount,
+  PaymentList,
+  PolicyInput,
+  PolicyList,
+  ReservationPaymentDetail,
+  TestCard,
+} from '@shared/contracts/payments';
+import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import { ANY_BOOKING } from '@shared/domain/paymentPolicy';
+import type { ReservationAction } from '@shared/domain/reservationStatus';
+import type { ActorContext } from '../../src/core/business/actor';
+import { BusinessContextService } from '../../src/core/business/business-context';
+import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
+import { BookingPayments } from '../../src/v1/business/payments/booking-payments';
+import { PaymentGateways } from '../../src/v1/business/payments/gateway/payment-gateways';
+import { PaymentJobs } from '../../src/v1/business/payments/payment-jobs.service';
+import { Settlement } from '../../src/v1/business/payments/settlement.service';
+import { type Caller, startTestApi, type TestApi } from './support/api';
+import {
+  createTestStore,
+  DATE,
+  passSecondFactor,
+  type TestStore,
+} from './support/store';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const CONNECT_SECRET = 'whsec_test_connect';
+const ACCOUNTS_SECRET = 'whsec_test_accounts';
+
+let api: TestApi;
+beforeAll(async () => {
+  api = await startTestApi();
+  const { env } = await import('../../src/core/config/env');
+  Object.assign(env, {
+    STRIPE_WEBHOOK_SECRET_CONNECT: CONNECT_SECRET,
+    STRIPE_WEBHOOK_SECRET_ACCOUNTS: ACCOUNTS_SECRET,
+  });
+}, 120_000);
+afterEach(() => jest.restoreAllMocks());
+afterAll(() => api.close());
+
+// ==== 道具 ====
+
+/** 時刻を進める。鍵の期限に触れないよう、進めている間は口を通さず Service を呼ぶ */
+const travelTo = (ms: number) =>
+  jest.spyOn(Date, 'now').mockImplementation(() => ms);
+const drain = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await api.get(OutboxDispatcher).drain();
+};
+const guestCall = (): Caller =>
+  api.caller({
+    'x-forwarded-for': `10.${randomInt(250)}.${randomInt(250)}.${randomInt(250)}`,
+    'accept-language': 'ja',
+  });
+
+const RULE: PolicyInput = {
+  name: '席だけの予約',
+  kind: 'card_guarantee',
+  conditions: { ...ANY_BOOKING, courseIds: [], daysOfWeek: [] },
+  amountMinor: 1000,
+  amountPer: 'person',
+  tiers: [
+    { unit: 'day', before: 1, rateBp: 3000 },
+    { unit: 'day', before: 0, rateBp: 5000 },
+  ],
+  noShowRateBp: 10_000,
+  averageSpendMinor: null,
+  basisNote: 'お一人の平均から',
+  autoChargeAfterHours: null,
+};
+
+type Shop = TestStore & { accountId: string; policyId: string };
+/** カードを受け付けられる店。口座も決まりも、店の画面と同じ口から作る */
+async function openShop(
+  rule: Partial<PolicyInput> = {},
+  tables = 3,
+): Promise<Shop> {
+  const store = await createTestStore(api, { tables });
+  await passSecondFactor(api, store.owner);
+  await passSecondFactor(api, store.manager);
+  const base = `/v1/business/organizations/${store.organizationId}/payment-account`;
+  const link = await store.owner.call('post', `${base}/onboarding-link`, {});
+  expect(link).toMatchObject({ status: 200 });
+  const opened = await store.owner.call('post', `${base}/mock-state`, {
+    status: 'active',
+  });
+  expect(opened).toMatchObject({ status: 200 });
+  const policy = await store.manager.call<PolicyList>(
+    'post',
+    store.path('/payment-policies'),
+    { ...RULE, ...rule },
+  );
+  expect(policy).toMatchObject({ status: 201 });
+  const account = await api.db.accounts.findFirstOrThrow({
+    where: { organization_id: store.organizationId },
+  });
+  return {
+    ...store,
+    accountId: account.provider_account_id,
+    policyId: policy.data.items[0].id,
+  };
+}
+
+async function write(
+  store: TestStore,
+  command: LedgerCommand,
+  channel: 'web' | 'staff' = 'staff',
+  actor: ActorContext = { kind: 'guest', userId: null },
+) {
+  const result = await api.get(LedgerWriter).write({
+    storeId: store.storeId,
+    serviceDate: DATE,
+    mutationId: randomUUID(),
+    command,
+    channel,
+    actor,
+  });
+  expect(result.code).toBe('ok');
+  return result;
+}
+const act = (
+  store: TestStore,
+  id: string,
+  action: ReservationAction,
+  extra: { cancelledBy?: 'guest' | 'store' } = {},
+) => write(store, { type: 'reservation.action', id, action, ...extra });
+
+type Booking = { id: string; token: string; call: Caller };
+/** 席を押さえて、カードの画面が開く所まで */
+async function hold(
+  store: Shop,
+  extra: { partySize?: number; startMs?: number } = {},
+): Promise<Booking> {
+  const command = store.newReservation({
+    source: 'store_page',
+    hold: true,
+    ...extra,
+  });
+  await write(store, command, 'web');
+  const step = await api.get(BookingPayments).begin({
+    storeId: store.storeId,
+    reservationId: command.id,
+    agreedPolicyId: store.policyId,
+  });
+  return { id: command.id, token: step!.payToken, call: guestCall() };
+}
+const payPath = (token: string, suffix = '') =>
+  `/v1/booking/pay/${token}${suffix}`;
+async function enterCard(
+  { token, call }: Booking,
+  card: TestCard = 'success',
+): Promise<GuestPayPage> {
+  const session = await call('post', payPath(token, '/session'), {
+    isAgreed: true,
+  });
+  expect(session).toMatchObject({ status: 200, data: { isMock: true } });
+  const page = await call<GuestPayPage>('post', payPath(token, '/test-card'), {
+    card,
+  });
+  expect(page).toMatchObject({ status: 200 });
+  return page.data;
+}
+async function book(
+  store: Shop,
+  card: TestCard = 'success',
+  extra: Parameters<typeof hold>[1] = {},
+): Promise<Booking> {
+  const booking = await hold(store, extra);
+  await enterCard(booking, card);
+  return booking;
+}
+
+const reservation = (id: string) =>
+  api.db.reservations.findUniqueOrThrow({ where: { id } });
+const rows = (id: string) =>
+  api.db.payments.findMany({
+    where: { ref_id: id },
+    orderBy: { created_at: 'asc' },
+  });
+const mainOf = async (id: string) =>
+  (await rows(id)).findLast((row) => row.purpose !== 'cancellation_fee')!;
+const feeOf = async (id: string) =>
+  (await rows(id)).findLast((row) => row.purpose === 'cancellation_fee')!;
+const detailPath = (store: TestStore, id: string) =>
+  store.path(`/reservations/${id}/payment`);
+const feePath = (store: TestStore, id: string) =>
+  store.path(`/reservations/${id}/cancellation-fee`);
+const openInbox = async (id: string) =>
+  (
+    await api.db.inbox_items.findMany({
+      where: { reservation_id: id, status: 'open', kind: 'payment' },
+    })
+  ).map((item) => (item.payload as { code: string }).code);
+const run = <T>(work: () => Promise<T>) =>
+  api
+    .get(BusinessContextService)
+    .runAs({ kind: 'system', job: 'payment' }, work);
+
+/** 決済会社になりすまして通知を送る。署名の作り方は本物と同じ */
+async function notify(
+  endpoint: 'connect' | 'accounts',
+  event: object,
+  options: { secret?: string; timestamp?: number } = {},
+) {
+  const payload = JSON.stringify(event);
+  const signature = new Stripe('sk_test_x').webhooks.generateTestHeaderString({
+    payload,
+    secret:
+      options.secret ??
+      (endpoint === 'connect' ? CONNECT_SECRET : ACCOUNTS_SECRET),
+    timestamp: options.timestamp,
+  });
+  return api.caller({
+    'stripe-signature': signature,
+    'content-type': 'application/json',
+  })('post', `/v1/webhooks/stripe/${endpoint}`, payload as never);
+}
+const eventOf = (
+  shop: { accountId: string },
+  type: string,
+  object: object,
+  id = `evt_${randomUUID()}`,
+) => ({
+  id,
+  type,
+  account: shop.accountId,
+  livemode: false,
+  data: { object },
+});
+
+// ==== ここから ====
+
+describe('カードを預かる → 決まる', () => {
+  let shop: Shop;
+  beforeAll(async () => {
+    shop = await openShop();
+  });
+
+  it('決まりを見せ、同意と文の控えを残し、カードが通ると予約が決まる', async () => {
+    const terms = await api.get(BookingPayments).termsFor({
+      storeId: shop.storeId,
+      startMs: shop.at(18),
+      serviceDate: DATE,
+      partySize: 2,
+      courses: [],
+    });
+    expect(terms).toMatchObject({
+      policyId: shop.policyId,
+      kind: 'card_guarantee',
+      dueNowMinor: 0,
+      maxFeeMinor: 2000,
+    });
+
+    const booking = await hold(shop);
+    const before = await booking.call<GuestPayPage>(
+      'get',
+      payPath(booking.token),
+    );
+    expect(before.data).toMatchObject({
+      purpose: 'booking',
+      state: 'open',
+      dueNowMinor: 0,
+      maxFeeMinor: 2000,
+      isMock: true,
+      problem: null,
+      reservation: { status: 'hold', partySize: 2 },
+    });
+    // 同意していないのにカードを入れられない
+    const early = await booking.call(
+      'post',
+      payPath(booking.token, '/test-card'),
+      { card: 'success' },
+    );
+    expect(early).toMatchObject({ status: 409, code: 'PAYMENT_STATE_CHANGED' });
+    const refused = await booking.call(
+      'post',
+      payPath(booking.token, '/session'),
+      { isAgreed: false },
+    );
+    expect(refused.status).toBe(400);
+
+    const page = await enterCard(booking);
+    expect(page).toMatchObject({
+      state: 'done',
+      card: { brand: 'visa', last4: '0003' },
+      reservation: { status: 'confirmed' },
+    });
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'card_saved',
+    });
+    const main = await mainOf(booking.id);
+    expect(main).toMatchObject({ status: 'card_saved', card_last4: '0003' });
+    const snapshot = main.terms_snapshot as Record<string, string>;
+    expect(snapshot.shown_text).toContain('テスト食堂');
+    expect(snapshot.ip).toMatch(/^10\./);
+    const consent = await api.db.guest_consents.findFirstOrThrow({
+      where: { reservation_id: booking.id, kind: 'cancel_policy' },
+    });
+    expect(consent).toMatchObject({
+      version: shop.policyId,
+      text_sha256: snapshot.shown_text_sha256,
+      is_granted: true,
+    });
+  });
+
+  it('断られたら理由を出し、同じ画面で別のカードを入れ直せる', async () => {
+    const booking = await hold(shop);
+    const declined = await enterCard(booking, 'declined');
+    expect(declined).toMatchObject({ state: 'open', problem: 'declined' });
+    expect(await reservation(booking.id)).toMatchObject({ status: 'hold' });
+    expect(await enterCard(booking)).toMatchObject({
+      state: 'done',
+      problem: null,
+    });
+  });
+
+  it('同じ予約で何度始めても手続きは 1 つ。人数を変えると新しい額で作り直す', async () => {
+    const booking = await hold(shop);
+    const input = {
+      storeId: shop.storeId,
+      reservationId: booking.id,
+      agreedPolicyId: shop.policyId,
+    };
+    const again = await api.get(BookingPayments).begin(input);
+    expect(again!.payToken).toBe(booking.token);
+    expect(await rows(booking.id)).toHaveLength(1);
+
+    await write(
+      shop,
+      {
+        type: 'reservation.update',
+        id: booking.id,
+        changes: { partySize: 4 },
+      },
+      'web',
+    );
+    const changed = await api.get(BookingPayments).begin(input);
+    expect(changed!.payToken).not.toBe(booking.token);
+    const old = await booking.call('get', payPath(booking.token));
+    expect(old.data).toMatchObject({ state: 'closed' });
+    const page = await booking.call('get', payPath(changed!.payToken));
+    expect(page.data).toMatchObject({ state: 'open', maxFeeMinor: 4000 });
+  });
+
+  it('見せた決まりと版が違えば始めない', async () => {
+    const command = shop.newReservation({ source: 'store_page', hold: true });
+    await write(shop, command, 'web');
+    const begin = api.get(BookingPayments).begin({
+      storeId: shop.storeId,
+      reservationId: command.id,
+      agreedPolicyId: randomUUID(),
+    });
+    await expect(begin).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('時間切れと «カードが通った» が同時でも、席が空いていれば決まり、無ければカードを外す', async () => {
+    const small = await openShop({}, 1);
+    const revived = await hold(small);
+    await revived.call('post', payPath(revived.token, '/session'), {
+      isAgreed: true,
+    });
+    const cancelHold = (id: string) =>
+      write(small, {
+        type: 'reservation.action',
+        id,
+        action: 'cancel',
+        cancelledBy: 'store',
+        cancelReason: 'hold_expired',
+      });
+    const { fake } = api.get(PaymentGateways);
+    const pay = async (id: string) => {
+      const main = await mainOf(id);
+      await fake.enterCard(
+        {
+          accountId: small.accountId,
+          kind: 'setup',
+          id: main.provider_setup_id!,
+        },
+        'success',
+        false,
+      );
+    };
+    await pay(revived.id);
+    await cancelHold(revived.id);
+    await drain();
+    const page = await revived.call('post', payPath(revived.token, '/sync'));
+    expect(page.data).toMatchObject({ state: 'done' });
+    expect(await reservation(revived.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'card_saved',
+    });
+
+    // 席が埋まってしまった
+    const late = await hold(small, { partySize: 4 });
+    await late.call('post', payPath(late.token, '/session'), {
+      isAgreed: true,
+    });
+    await cancelHold(late.id);
+    await write(small, small.newReservation({ partySize: 4 }));
+    await pay(late.id);
+    const lost = await late.call('post', payPath(late.token, '/sync'));
+    expect(lost.data).toMatchObject({ state: 'expired' });
+    expect(await reservation(late.id)).toMatchObject({ status: 'cancelled' });
+    expect(await mainOf(late.id)).toMatchObject({ status: 'released' });
+  });
+
+  it('形の違う鍵・知らない鍵は «無い»', async () => {
+    const call = guestCall();
+    for (const token of ['x', `nbp_${'a'.repeat(43)}`]) {
+      expect(await call('get', payPath(token))).toMatchObject({ status: 404 });
+    }
+  });
+});
+
+describe('キャンセル料', () => {
+  let shop: Shop;
+  beforeAll(async () => {
+    shop = await openShop();
+  });
+
+  it('来なかった予約は、人が押すまで請求しない。2 度押しでも 1 回だけ', async () => {
+    const booking = await book(shop);
+    const start = shop.at(18);
+    travelTo(start + HOUR);
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'fee_pending',
+    });
+    const detail = await shop.staff.call<ReservationPaymentDetail>(
+      'get',
+      detailPath(shop, booking.id),
+    );
+    expect(detail.data).toMatchObject({
+      fee: { feeMinor: 2000, reason: 'charged' },
+      feePayment: null,
+      actions: {
+        charge: { suggestedMinor: 2000, maxMinor: 2000 },
+        waive: true,
+        refund: null,
+      },
+    });
+    expect(detail.data.agreed!.lines.join()).toContain('2,000');
+
+    // スタッフは押せない
+    const body = { action: 'charge', amountMinor: 2000 };
+    const path = feePath(shop, booking.id);
+    expect(await shop.staff.call('post', path, body)).toMatchObject({
+      status: 403,
+    });
+    // 同意した額を越えられない
+    const over = await shop.manager.call('post', path, {
+      action: 'charge',
+      amountMinor: 2001,
+    });
+    expect(over).toMatchObject({ status: 422, code: 'AMOUNT_OUT_OF_RANGE' });
+
+    const replies = await Promise.all([
+      shop.manager.call<ReservationPaymentDetail>('post', path, body),
+      shop.manager.call<ReservationPaymentDetail>('post', path, body),
+    ]);
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+    const fees = (await rows(booking.id)).filter(
+      (row) => row.purpose === 'cancellation_fee',
+    );
+    expect(fees).toHaveLength(1);
+    expect(fees[0]).toMatchObject({ status: 'succeeded' });
+    expect(Number(fees[0].captured_minor)).toBe(2000);
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'no_show',
+      payment_status: 'fee_paid',
+    });
+    // 終わったのでカードは外してある
+    expect(await mainOf(booking.id)).toMatchObject({ status: 'released' });
+
+    // もう受け取っているので «来なかった» を戻せない
+    const undo = await api.get(LedgerWriter).write({
+      storeId: shop.storeId,
+      serviceDate: DATE,
+      mutationId: randomUUID(),
+      command: {
+        type: 'reservation.action',
+        id: booking.id,
+        action: 'undo_no_show',
+      },
+      channel: 'staff',
+      actor: { kind: 'system', job: 'test' },
+    });
+    expect(undo.outcome).toBe('rejected');
+  });
+
+  it('決まりを直しても、前に受けた予約は同意した額のまま。安くするのは自由', async () => {
+    const own = await openShop();
+    const booking = await book(own);
+    const list = await own.manager.call<PolicyList>(
+      'get',
+      own.path('/payment-policies'),
+    );
+    const [item] = list.data.items;
+    const { id: _id, policyKey, version, publishedMs: _at, ...rest } = item;
+    const saved = await own.manager.call<PolicyList>(
+      'post',
+      own.path(`/payment-policies/${policyKey}/versions`),
+      { ...rest, amountMinor: 9000, baseVersion: version },
+    );
+    expect(saved.data.items).toMatchObject([
+      { policyKey, version: 2, amountMinor: 9000 },
+    ]);
+    const stale = await own.manager.call(
+      'post',
+      own.path(`/payment-policies/${policyKey}/versions`),
+      { ...rest, baseVersion: version },
+    );
+    expect(stale).toMatchObject({ status: 409, code: 'EDITED_BY_OTHERS' });
+
+    travelTo(own.at(19));
+    await act(own, booking.id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+    const reply = await own.manager.call<ReservationPaymentDetail>(
+      'post',
+      feePath(own, booking.id),
+      { action: 'charge', amountMinor: 500, reason: '常連さん' },
+    );
+    expect(reply.data).toMatchObject({
+      paymentStatus: 'fee_paid',
+      fee: { feeMinor: 2000 },
+      feePayment: { amountMinor: 500, capturedMinor: 500 },
+    });
+  });
+
+  it('早い取り消しは 0 円で、カードをすぐ外す。店の都合も 0 円', async () => {
+    const early = await book(shop);
+    const preview = await api.get(BookingPayments).cancelPreview({
+      storeId: shop.storeId,
+      reservationId: early.id,
+    });
+    expect(preview).toMatchObject({
+      fee: { feeMinor: 0 },
+      next: { feeMinor: 600 },
+    });
+    await act(shop, early.id, 'cancel', { cancelledBy: 'guest' });
+    await drain();
+    expect(await reservation(early.id)).toMatchObject({
+      payment_status: 'released',
+    });
+
+    const store = await book(shop);
+    travelTo(shop.at(12));
+    await act(shop, store.id, 'cancel', { cancelledBy: 'store' });
+    await drain();
+    expect(await reservation(store.id)).toMatchObject({
+      payment_status: 'released',
+    });
+  });
+
+  it('免除すると、送ったリンクも使えなくなり、カードを外す', async () => {
+    const booking = await book(shop, 'authentication_always');
+    travelTo(shop.at(19));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+    const path = feePath(shop, booking.id);
+    const asked = await shop.manager.call<ReservationPaymentDetail>(
+      'post',
+      path,
+      { action: 'charge', amountMinor: 2000 },
+    );
+    expect(asked.data).toMatchObject({
+      paymentStatus: 'fee_pending',
+      feePayment: {
+        status: 'requires_action',
+        failureCode: 'authentication_required',
+      },
+    });
+    const url = asked.data.actions.link!.url;
+    expect(url).toMatch(/\/pay\/nbp_/);
+    const token = url.split('/').at(-1)!;
+    const waived = await shop.manager.call<ReservationPaymentDetail>(
+      'post',
+      path,
+      { action: 'waive', reason: 'お詫び' },
+    );
+    expect(waived.data).toMatchObject({
+      paymentStatus: 'waived',
+      actions: { charge: null, waive: false, link: null },
+    });
+    const page = await guestCall()('get', payPath(token));
+    expect(page.data).toMatchObject({ purpose: 'fee', state: 'closed' });
+    expect(await mainOf(booking.id)).toMatchObject({ status: 'released' });
+  });
+
+  it('本人確認が要るカードは、客がリンクから払うと «受け取り済み» になる', async () => {
+    const booking = await book(shop, 'authentication_always');
+    travelTo(shop.at(19));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+    const asked = await shop.manager.call<ReservationPaymentDetail>(
+      'post',
+      feePath(shop, booking.id),
+      { action: 'charge', amountMinor: 2000 },
+    );
+    const token = asked.data.actions.link!.url.split('/').at(-1)!;
+    const guest = { id: booking.id, token, call: guestCall() };
+    const page = await guest.call<GuestPayPage>('get', payPath(token));
+    expect(page.data).toMatchObject({
+      purpose: 'fee',
+      state: 'open',
+      dueNowMinor: 2000,
+    });
+    expect(await enterCard(guest)).toMatchObject({ state: 'done' });
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'fee_paid',
+    });
+    expect(await openInbox(booking.id)).toEqual([]);
+  });
+
+  it('残高不足は日をあけて試し、それでも同じ請求 1 本のまま', async () => {
+    const booking = await book(shop, 'insufficient_funds');
+    travelTo(shop.at(19));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    jest.restoreAllMocks();
+    const asked = await shop.manager.call<ReservationPaymentDetail>(
+      'post',
+      feePath(shop, booking.id),
+      { action: 'charge', amountMinor: 2000 },
+    );
+    expect(asked.data).toMatchObject({
+      paymentStatus: 'fee_pending',
+      feePayment: { status: 'pending', failureCode: 'insufficient_funds' },
+      actions: { charge: null, waive: true },
+    });
+    const jobs = api.get(PaymentJobs);
+    await jobs.tick();
+    expect(await feeOf(booking.id)).toMatchObject({ status: 'pending' });
+    travelTo(Date.now() + DAY + MINUTE);
+    await jobs.tick();
+    expect(await feeOf(booking.id)).toMatchObject({ status: 'succeeded' });
+    expect(
+      (await rows(booking.id)).filter(
+        (row) => row.purpose === 'cancellation_fee',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('使えないカード → リンクの期限切れ → 請求できなかった、まで進み、受信箱に残る', async () => {
+    const booking = await book(shop, 'charge_declined');
+    travelTo(shop.at(19));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    const jobs = api.get(PaymentJobs);
+    const settlement = api.get(Settlement);
+    await run(async () => {
+      const money = (await settlement.settle(booking.id))!;
+      const fee = await settlement.createFee(money, 2000, null);
+      await settlement.chargeFee(fee!, money);
+    });
+    expect(await feeOf(booking.id)).toMatchObject({
+      status: 'requires_action',
+    });
+    travelTo(shop.at(19) + 15 * DAY);
+    await jobs.hourly();
+    expect(await feeOf(booking.id)).toMatchObject({ status: 'failed' });
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'fee_failed',
+    });
+    expect(await openInbox(booking.id)).toContain('fee_failed');
+    // 同意の文に書いた 30 日を過ぎたら、カードも外す
+    travelTo(shop.at(19) + 31 * DAY);
+    await jobs.hourly();
+    expect(await mainOf(booking.id)).toMatchObject({ status: 'released' });
+  });
+
+  it('決め忘れは翌日に知らせ、決まると受信箱から下りる', async () => {
+    const booking = await book(shop);
+    travelTo(shop.at(19));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    const jobs = api.get(PaymentJobs);
+    await jobs.hourly();
+    expect(await openInbox(booking.id)).toEqual([]);
+    travelTo(shop.at(19) + 15 * HOUR);
+    await jobs.hourly();
+    await jobs.hourly();
+    expect(await openInbox(booking.id)).toEqual(['fee_decision']);
+    jest.restoreAllMocks();
+
+    const list = await shop.staff.call<PaymentList>(
+      'get',
+      shop.path('/reservation-payments?view=todo'),
+    );
+    expect(list.data.items.map((item) => item.reservationId)).toContain(
+      booking.id,
+    );
+    expect(list.data.todoCount).toBeGreaterThanOrEqual(1);
+    await shop.manager.call('post', feePath(shop, booking.id), {
+      action: 'waive',
+    });
+    expect(await openInbox(booking.id)).toEqual([]);
+    const after = await shop.staff.call<PaymentList>(
+      'get',
+      shop.path('/reservation-payments'),
+    );
+    expect(after.data.items.map((item) => item.reservationId)).not.toContain(
+      booking.id,
+    );
+  });
+
+  it('来なかったのが押し間違いなら、請求の前は戻せて、カードはそのまま', async () => {
+    const booking = await book(shop);
+    travelTo(shop.at(18, 40));
+    await act(shop, booking.id, 'no_show');
+    await drain();
+    await act(shop, booking.id, 'undo_no_show');
+    await drain();
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'card_saved',
+    });
+    expect(await feeOf(booking.id)).toBeUndefined();
+  });
+
+  it('自動で請求する決まりなら、時間がたつと人が押さなくても請求する', async () => {
+    const auto = await openShop({ autoChargeAfterHours: 24 });
+    const booking = await book(auto);
+    travelTo(auto.at(19));
+    await act(auto, booking.id, 'no_show');
+    await drain();
+    expect(await feeOf(booking.id)).toBeUndefined();
+    travelTo(auto.at(18) + 25 * HOUR);
+    await api.get(PaymentJobs).hourly();
+    expect(await feeOf(booking.id)).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('来店した予約のカードは、帰って 1 日で外す', async () => {
+    const booking = await book(shop);
+    travelTo(shop.at(18));
+    await act(shop, booking.id, 'seat');
+    await act(shop, booking.id, 'pay');
+    await act(shop, booking.id, 'leave');
+    await drain();
+    expect(await mainOf(booking.id)).toMatchObject({ status: 'card_saved' });
+    travelTo(shop.at(18) + 25 * HOUR);
+    await api.get(PaymentJobs).hourly();
+    expect(await mainOf(booking.id)).toMatchObject({ status: 'released' });
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'left',
+      payment_status: 'released',
+    });
+  });
+});
+
+describe('前払い（与信 → 確定 → 返金）', () => {
+  let shop: Shop;
+  beforeAll(async () => {
+    shop = await openShop({ name: '前払い', kind: 'prepay' });
+  });
+
+  it('席が決まってから確定し、早い取り消しは全額を 1 回だけ返す', async () => {
+    const booking = await hold(shop);
+    const page = await enterCard(booking);
+    expect(page).toMatchObject({ state: 'done', dueNowMinor: 2000 });
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'captured',
+    });
+    expect(Number((await mainOf(booking.id)).captured_minor)).toBe(2000);
+
+    await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+    await Promise.all([
+      drain(),
+      run(() => api.get(Settlement).settle(booking.id)),
+      run(() => api.get(Settlement).settle(booking.id)),
+    ]);
+    const refunds = await api.db.refunds.findMany({
+      where: { payments: { ref_id: booking.id } },
+    });
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0]).toMatchObject({
+      status: 'succeeded',
+      reason: 'guest_cancelled',
+    });
+    expect(Number(refunds[0].amount_minor)).toBe(2000);
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'refunded',
+    });
+  });
+
+  it('当日の取り消しは、決まりの分だけ残して返す。店が残りも返せる', async () => {
+    const booking = await book(shop);
+    travelTo(shop.at(12));
+    const preview = await api.get(BookingPayments).cancelPreview({
+      storeId: shop.storeId,
+      reservationId: booking.id,
+    });
+    expect(preview).toMatchObject({
+      fee: { feeMinor: 1000 },
+      refund: { refundMinor: 1000, keptMinor: 1000 },
+    });
+    await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+    await drain();
+    jest.restoreAllMocks();
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'partially_refunded',
+    });
+
+    const main = await mainOf(booking.id);
+    const path = shop.path(`/payments/${main.id}/refunds`);
+    const over = { id: randomUUID(), amountMinor: 1001, reason: 'adjustment' };
+    expect(await shop.manager.call('post', path, over)).toMatchObject({
+      status: 422,
+      code: 'AMOUNT_OUT_OF_RANGE',
+    });
+    const body = { id: randomUUID(), amountMinor: 1000, reason: 'adjustment' };
+    for (let i = 0; i < 2; i++) {
+      const reply = await shop.manager.call<ReservationPaymentDetail>(
+        'post',
+        path,
+        body,
+      );
+      expect(reply.data).toMatchObject({
+        paymentStatus: 'refunded',
+        main: { refundedMinor: 2000 },
+        actions: { refund: null },
+      });
+    }
+    // ほかの店の人には «無い»
+    const other = await createTestStore(api);
+    await passSecondFactor(api, other.manager);
+    const stolen = await other.manager.call(
+      'post',
+      other.path(`/payments/${main.id}/refunds`),
+      { ...body, id: randomUUID() },
+    );
+    expect(stolen.status).toBe(404);
+  });
+
+  it('返事をする店では、返事まで確定しない。断ると請求の跡を残さず放す', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    await api.db.store_settings.update({
+      where: { store_id: own.storeId },
+      data: { web_confirm_mode: 'request' },
+    });
+    const [declined, accepted] = [await book(own), await book(own)];
+    for (const { id } of [declined, accepted]) {
+      expect(await reservation(id)).toMatchObject({
+        status: 'requested',
+        payment_status: 'authorized',
+      });
+      expect(Number((await mainOf(id)).captured_minor)).toBe(0);
+    }
+    await act(own, declined.id, 'decline');
+    await act(own, accepted.id, 'confirm');
+    await drain();
+    expect(await mainOf(declined.id)).toMatchObject({ status: 'released' });
+    expect(await mainOf(accepted.id)).toMatchObject({ status: 'succeeded' });
+    expect(await reservation(accepted.id)).toMatchObject({
+      payment_status: 'captured',
+    });
+  });
+
+  it('押さえた枠が消える 1 日前を、返事の期限にする（7 日で切れるカード）', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    await api.db.store_settings.update({
+      where: { store_id: own.storeId },
+      data: { web_confirm_mode: 'request' },
+    });
+    const booking = await hold(own);
+    const shown = await booking.call<GuestPayPage>(
+      'get',
+      payPath(booking.token),
+    );
+    expect(shown.data).toMatchObject({ isRequest: true });
+    await booking.call('post', payPath(booking.token, '/session'), {
+      isAgreed: true,
+    });
+    const { fake } = api.get(PaymentGateways);
+    const main = await mainOf(booking.id);
+    const ref = {
+      accountId: own.accountId,
+      kind: 'payment' as const,
+      id: main.provider_payment_id!,
+    };
+    await fake.enterCard(ref, 'success', false);
+    const captureBeforeMs = Date.now() + 2 * DAY;
+    const row = await api.db.provider_events.findUniqueOrThrow({
+      where: { id: `mock:${ref.id}` },
+    });
+    await fake.write(ref.id, {
+      ...(row.payload as never as Parameters<typeof fake.write>[1]),
+      captureBeforeMs,
+    } as never);
+    await booking.call('post', payPath(booking.token, '/sync'));
+    const after = await reservation(booking.id);
+    expect(after.status).toBe('requested');
+    expect(after.request_expires_at!.getTime()).toBeLessThanOrEqual(
+      captureBeforeMs - DAY,
+    );
+  });
+
+  it('来なかった前払いは受け取ったまま。1 日おいてから差額だけ返す', async () => {
+    const own = await openShop({
+      name: '前払い',
+      kind: 'prepay',
+      noShowRateBp: 8000,
+    });
+    const booking = await book(own);
+    travelTo(own.at(19));
+    await act(own, booking.id, 'no_show');
+    await drain();
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'captured',
+    });
+    travelTo(own.at(18) + 25 * HOUR);
+    await api.get(PaymentJobs).hourly();
+    const main = await mainOf(booking.id);
+    expect(Number(main.refunded_minor)).toBe(400);
+  });
+});
+
+describe('決済会社からの通知', () => {
+  let shop: Shop;
+  beforeAll(async () => {
+    shop = await openShop();
+  });
+
+  it('署名が無い・違う・古い通知は 400。控えも残さない', async () => {
+    const event = eventOf(shop, 'setup_intent.succeeded', { id: 'seti_x' });
+    const bad = await notify('connect', event, { secret: 'whsec_other' });
+    const old = await notify('connect', event, {
+      timestamp: Math.floor(Date.now() / 1000) - 600,
+    });
+    const none = await api.caller()('post', '/v1/webhooks/stripe/connect', {});
+    const unknown = await notify('platform' as never, event);
+    expect([bad, old, none, unknown].map((reply) => reply.status)).toEqual([
+      400, 400, 400, 404,
+    ]);
+    expect(
+      await api.db.provider_events.findUnique({ where: { id: event.id } }),
+    ).toBeNull();
+  });
+
+  it('画面が閉じられても、通知だけで予約が決まる。同じ通知が 2 回・逆の順で来ても 1 回ぶん', async () => {
+    const booking = await hold(shop);
+    await booking.call('post', payPath(booking.token, '/session'), {
+      isAgreed: true,
+    });
+    const main = await mainOf(booking.id);
+    const object = { id: main.provider_setup_id!, metadata: {} };
+    await api
+      .get(PaymentGateways)
+      .fake.enterCard(
+        { accountId: shop.accountId, kind: 'setup', id: object.id },
+        'success',
+        false,
+      );
+    const succeeded = eventOf(shop, 'setup_intent.succeeded', object);
+    const created = eventOf(shop, 'setup_intent.created', object);
+    const replies = await Promise.all([
+      notify('connect', succeeded),
+      notify('connect', succeeded),
+    ]);
+    // «作られた» があとから届いても、済んだ予約を戻さない
+    replies.push(await notify('connect', created));
+    expect(replies.map((reply) => reply.status)).toEqual([200, 200, 200]);
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'card_saved',
+    });
+    const events = await api.db.reservation_events.findMany({
+      where: { reservation_id: booking.id, kind: 'confirmed' },
+    });
+    expect(events).toHaveLength(1);
+    const stored = await api.db.provider_events.findUniqueOrThrow({
+      where: { id: succeeded.id },
+    });
+    expect(stored).toMatchObject({
+      attempts: 1,
+      payload: { kind: 'setup', id: object.id },
+    });
+    expect(stored.processed_at).not.toBeNull();
+  });
+
+  it('ほかの店の口座から来た通知では動かない。本番モードの通知も捨てる', async () => {
+    const other = await openShop();
+    const booking = await hold(shop);
+    await booking.call('post', payPath(booking.token, '/session'), {
+      isAgreed: true,
+    });
+    const main = await mainOf(booking.id);
+    const object = { id: main.provider_setup_id! };
+    await api
+      .get(PaymentGateways)
+      .fake.enterCard(
+        { accountId: shop.accountId, kind: 'setup', id: object.id },
+        'success',
+        false,
+      );
+    await notify('connect', eventOf(other, 'setup_intent.succeeded', object));
+    await notify('connect', {
+      ...eventOf(shop, 'setup_intent.succeeded', object),
+      livemode: true,
+    });
+    expect(await reservation(booking.id)).toMatchObject({ status: 'hold' });
+  });
+
+  it('店が決済会社の画面で直接返金したら、台帳が追いかける', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    const booking = await book(own);
+    const main = await mainOf(booking.id);
+    await api.get(PaymentGateways).fake.refund({
+      accountId: own.accountId,
+      kind: 'payment',
+      id: main.provider_payment_id!,
+      refundId: '',
+      amountMinor: 700,
+      idempotencyKey: randomUUID(),
+    });
+    await notify(
+      'connect',
+      eventOf(own, 'charge.refunded', {
+        id: 'ch_1',
+        payment_intent: main.provider_payment_id,
+      }),
+    );
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'partially_refunded',
+    });
+    const [refund] = await api.db.refunds.findMany({
+      where: { payment_id: main.id },
+    });
+    expect(refund).toMatchObject({ reason: 'external', status: 'succeeded' });
+  });
+
+  it('不審請求は、予約の状態を変えずに印と期限を出す', async () => {
+    const own = await openShop({ name: '前払い', kind: 'prepay' });
+    const booking = await book(own);
+    const main = await mainOf(booking.id);
+    const { fake } = api.get(PaymentGateways);
+    const dispute = {
+      type: 'dispute' as const,
+      id: `dp_${randomUUID()}`,
+      amountMinor: 2000,
+      status: 'needs_response',
+      reason: 'fraudulent',
+      evidenceDueMs: Date.now() + 7 * DAY,
+    };
+    const send = async () =>
+      notify(
+        'connect',
+        eventOf(own, 'charge.dispute.updated', {
+          id: dispute.id,
+          payment_intent: main.provider_payment_id,
+        }),
+      );
+    await fake.write(dispute.id, dispute);
+    await send();
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      is_disputed: true,
+    });
+    expect(await openInbox(booking.id)).toEqual(['disputed']);
+    const list = await own.manager.call<PaymentList>(
+      'get',
+      own.path('/reservation-payments'),
+    );
+    expect(list.data).toMatchObject({
+      todoCount: 1,
+      items: [{ reservationId: booking.id, isDisputed: true }],
+    });
+    await fake.write(dispute.id, { ...dispute, status: 'won' });
+    await send();
+    expect(await reservation(booking.id)).toMatchObject({ is_disputed: false });
+  });
+
+  it('口座が止まった通知で、新しい予約のカードを預からなくなる', async () => {
+    const own = await openShop();
+    const booking = await book(own);
+    const { fake } = api.get(PaymentGateways);
+    await fake.setAccountState(own.accountId, 'restricted');
+    const reply = await notify('accounts', {
+      id: `evt_${randomUUID()}`,
+      type: 'v2.core.account[requirements].updated',
+      livemode: false,
+      related_object: { id: own.accountId, type: 'v2.core.account' },
+    });
+    expect(reply.status).toBe(200);
+    const account = await own.owner.call<PaymentAccount>(
+      'get',
+      `/v1/business/organizations/${own.organizationId}/payment-account`,
+    );
+    expect(account.data).toMatchObject({
+      status: 'restricted',
+      canCharge: false,
+    });
+    const terms = await api.get(BookingPayments).termsFor({
+      storeId: own.storeId,
+      startMs: own.at(18),
+      serviceDate: DATE,
+      partySize: 2,
+      courses: [],
+    });
+    expect(terms).toMatchObject({ kind: 'none', dueNowMinor: 0 });
+    // もう預かっているカードの予約は、そのまま見られる
+    expect(await reservation(booking.id)).toMatchObject({
+      payment_status: 'card_saved',
+    });
+  });
+
+  it('処理に失敗した通知は、見回りがやり直す', async () => {
+    const booking = await hold(shop);
+    await booking.call('post', payPath(booking.token, '/session'), {
+      isAgreed: true,
+    });
+    const main = await mainOf(booking.id);
+    const { fake } = api.get(PaymentGateways);
+    await fake.enterCard(
+      {
+        accountId: shop.accountId,
+        kind: 'setup',
+        id: main.provider_setup_id!,
+      },
+      'success',
+      false,
+    );
+    const broken = jest
+      .spyOn(fake, 'retrieve')
+      .mockRejectedValueOnce(new Error('network'));
+    const event = eventOf(shop, 'setup_intent.succeeded', {
+      id: main.provider_setup_id,
+    });
+    expect(await notify('connect', event)).toMatchObject({ status: 200 });
+    expect(broken).toHaveBeenCalled();
+    expect(await reservation(booking.id)).toMatchObject({ status: 'hold' });
+    travelTo(Date.now() + 5 * MINUTE);
+    await api.get(PaymentJobs).tick();
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+    });
+  });
+});
+
+describe('決まりと口座', () => {
+  it('上から見て最初に当たった決まりを使い、並べ替えと停止が効く', async () => {
+    const shop = await openShop();
+    const base = shop.path('/payment-policies');
+    const group = await shop.manager.call<PolicyList>('post', base, {
+      ...RULE,
+      name: '5 名から',
+      conditions: { ...RULE.conditions, minParty: 5 },
+      amountMinor: 3000,
+    });
+    expect(group.data.items.map((item) => item.name)).toEqual([
+      '5 名から',
+      '席だけの予約',
+    ]);
+    const maxFee = async (partySize: number) =>
+      (
+        await api.get(BookingPayments).termsFor({
+          storeId: shop.storeId,
+          startMs: shop.at(18),
+          serviceDate: DATE,
+          partySize,
+          courses: [],
+        })
+      )?.maxFeeMinor ?? null;
+    expect([await maxFee(2), await maxFee(5)]).toEqual([2000, 15_000]);
+
+    const keys = group.data.items.map((item) => item.policyKey);
+    const swapped = await shop.manager.call('put', `${base}/order`, {
+      policyKeys: [...keys].reverse(),
+    });
+    expect(swapped.status).toBe(200);
+    expect(await maxFee(5)).toBe(5000);
+    const missing = await shop.manager.call('put', `${base}/order`, {
+      policyKeys: [keys[0]],
+    });
+    expect(missing).toMatchObject({ status: 409, code: 'EDITED_BY_OTHERS' });
+    for (const key of keys) {
+      const stopped = await shop.manager.call('delete', `${base}/${key}`);
+      expect(stopped.status).toBe(200);
+    }
+    expect(await maxFee(2)).toBeNull();
+
+    // 直せる人だけ・二段階を通した人だけ
+    expect(await shop.staff.call('post', base, RULE)).toMatchObject({
+      status: 403,
+    });
+    await api.db.member_sessions.deleteMany({
+      where: { user_id: shop.manager.userId },
+    });
+    expect(await shop.manager.call('post', base, RULE)).toMatchObject({
+      status: 403,
+      code: 'SECOND_FACTOR_REQUIRED',
+    });
+  });
+
+  it('おかしい決まりは公開できない', async () => {
+    const shop = await openShop();
+    const reply = await shop.manager.call(
+      'post',
+      shop.path('/payment-policies'),
+      { ...RULE, noShowRateBp: 1000 },
+    );
+    expect(reply).toMatchObject({
+      status: 422,
+      code: 'PAYMENT_POLICY_INVALID',
+    });
+  });
+
+  it('口座は会社に 1 つ。審査の進みと足りないものが見え、外した店はカードを預からない', async () => {
+    const store = await createTestStore(api);
+    await passSecondFactor(api, store.owner);
+    const base = `/v1/business/organizations/${store.organizationId}/payment-account`;
+    const read = async () =>
+      (await store.owner.call<PaymentAccount>('get', base)).data;
+    expect(await read()).toMatchObject({ status: 'none', isMock: true });
+    expect(await store.manager.call('get', base)).toMatchObject({
+      status: 403,
+    });
+
+    const links = await Promise.all([
+      store.owner.call('post', `${base}/onboarding-link`, {}),
+      store.owner.call('post', `${base}/onboarding-link`, {}),
+    ]);
+    expect(links.map((link) => link.status)).toEqual([200, 200]);
+    expect(
+      await api.db.accounts.count({
+        where: { organization_id: store.organizationId },
+      }),
+    ).toBe(1);
+    const pending = await read();
+    expect(pending.status).toBe('pending');
+    expect(pending.missing.length).toBeGreaterThan(0);
+    expect(pending.stores).toMatchObject([{ isLinked: true }]);
+
+    const active = await store.owner.call<PaymentAccount>(
+      'post',
+      `${base}/mock-state`,
+      { status: 'active' },
+    );
+    expect(active.data).toMatchObject({ status: 'active', canCharge: true });
+    const weekly = await store.owner.call<PaymentAccount>('patch', base, {
+      payoutSchedule: 'weekly',
+    });
+    expect(weekly.data).toMatchObject({ payoutSchedule: 'weekly' });
+    // 前に使えていた口座が «情報不足» になったら、開きかけではなく «止まっている»
+    const back = await store.owner.call<PaymentAccount>(
+      'post',
+      `${base}/mock-state`,
+      { status: 'pending' },
+    );
+    expect(back.data).toMatchObject({ status: 'restricted' });
+
+    const none = await store.owner.call<PaymentAccount>(
+      'put',
+      `${base}/stores`,
+      { storeIds: [] },
+    );
+    expect(none.data.stores).toMatchObject([{ isLinked: false }]);
+    const other = await createTestStore(api);
+    expect(
+      await store.owner.call('put', `${base}/stores`, {
+        storeIds: [other.storeId],
+      }),
+    ).toMatchObject({ status: 404 });
+
+    // 接続が切れた口座は続きから開けない。新しい口座を作り、店をつなぎ直す
+    const cut = await store.owner.call<PaymentAccount>(
+      'post',
+      `${base}/mock-state`,
+      { status: 'disconnected' },
+    );
+    expect(cut.data).toMatchObject({ status: 'disconnected' });
+    await store.owner.call('post', `${base}/onboarding-link`, {});
+    const again = await read();
+    expect(again).toMatchObject({ status: 'pending', canCharge: false });
+    expect(again.stores).toMatchObject([{ isLinked: true }]);
+    expect(
+      await api.db.accounts.count({
+        where: { organization_id: store.organizationId },
+      }),
+    ).toBe(2);
+  });
+
+  it('練習用の店は、口座を作らなくてもすぐ試せる', async () => {
+    const store = await createTestStore(api, { isDemo: true });
+    await passSecondFactor(api, store.manager);
+    const list = await store.manager.call<PolicyList>(
+      'post',
+      store.path('/payment-policies'),
+      RULE,
+    );
+    expect(list.data).toMatchObject({
+      isMock: true,
+      account: { canCharge: true },
+    });
+    const booking = await book({
+      ...store,
+      accountId: 'acct_mock_practice',
+      policyId: list.data.items[0].id,
+    });
+    expect(await reservation(booking.id)).toMatchObject({
+      status: 'confirmed',
+      payment_status: 'card_saved',
+    });
+  });
+});

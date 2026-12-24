@@ -1,5 +1,9 @@
 import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
-import { findVerificationKey, JwksKeyStore } from './supabase-keys';
+import {
+  findVerificationKey,
+  JwksKeyStore,
+  resolveIssuers,
+} from './supabase-keys';
 
 const b64 = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -82,5 +86,18 @@ describe('ログイン用トークンの鍵の選び方', () => {
     );
     expect(keys.every(Boolean)).toBe(true);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('発行者は明示があればそれを、無ければ SUPABASE_URL から', () => {
+    expect(resolveIssuers({})).toEqual([]);
+    expect(resolveIssuers({ SUPABASE_URL: 'https://x.invalid/' })).toEqual([
+      'https://x.invalid/auth/v1',
+    ]);
+    expect(
+      resolveIssuers({
+        SUPABASE_URL: 'https://x.invalid',
+        SUPABASE_JWT_ISSUER: 'https://a.invalid/auth/v1, https://b.invalid/',
+      }),
+    ).toEqual(['https://a.invalid/auth/v1', 'https://b.invalid']);
   });
 });

@@ -15,6 +15,8 @@ export function convertSupabaseToPrisma_RolePermissions(supabase: SupabaseRolePe
   return {
     role_id: supabase.role_id,
     permission_id: supabase.permission_id,
+    updated_at: new Date(supabase.updated_at),
+    updated_by: supabase.updated_by,
   };
 }
 
@@ -27,5 +29,7 @@ export function convertPrismaToSupabase_RolePermissions(prisma: PrismaRolePermis
   return {
     role_id: prisma.role_id,
     permission_id: prisma.permission_id,
+    updated_at: prisma.updated_at.toISOString(),
+    updated_by: prisma.updated_by,
   };
 }

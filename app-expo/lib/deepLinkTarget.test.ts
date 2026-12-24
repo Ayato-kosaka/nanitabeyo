@@ -7,6 +7,18 @@ import { extractQueryString, toInAppPath } from "./deepLinkTarget";
  * `code` を落とし、#1272 で ?tab= 等の一般クエリを落とした）ので、分岐をすべてここで固定する。
  */
 describe("toInAppPath", () => {
+	describe("#2194 店の共有リンク /s/restaurants/:id", () => {
+		const PATH = "/s/restaurants/11111111-1111-4111-8111-111111111111";
+
+		it("店の ID まで運び、言語のクエリは落とす（開く人の言語で開く）", () => {
+			expect(toInAppPath(PATH, "l=ko-KR")).toBe(PATH);
+		});
+
+		it.each(["s/restaurants", "s/restaurants/", "s/restaurants/not-an-id"])("%s は採用しない", (path) => {
+			expect(toInAppPath(path)).toBeNull();
+		});
+	});
+
 	describe("#721 共有リンク /s/:token", () => {
 		// ⚠️ これが本題。`/s/<token>` の先頭セグメントは `s`（1 文字）で、
 		// BCP 47 の判定 `/^[a-zA-Z]{2,3}...$/` に一致しない。
@@ -80,7 +92,9 @@ describe("toInAppPath", () => {
 		//（probe の実測 `local=- global=-` で確定。Android は expo-router 側の解決が先に
 		//  済むため顕在化しない = 「片方の OS だけ壊れる」形になる）
 		it("ロケール配下の行き先にはクエリを付けて返す", () => {
-			expect(toInAppPath("ja-JP/profile", "tab=saved-dish-categories")).toBe("/ja-JP/profile?tab=saved-dish-categories");
+			expect(toInAppPath("ja-JP/profile", "tab=saved-dish-categories")).toBe(
+				"/ja-JP/profile?tab=saved-dish-categories",
+			);
 		});
 
 		it("複数パラメータ・エンコード済みの値もそのまま運ぶ（再シリアライズしない）", () => {

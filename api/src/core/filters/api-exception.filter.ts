@@ -13,7 +13,13 @@ import { ClsService } from 'nestjs-cls';
 import { CLS_KEY_REQUEST_ID } from '../cls/cls.constants';
 import { REQUEST_ID_HEADER } from '../request-id/request-id.constants';
 import { AppLoggerService } from '../logger/logger.service';
-import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
+import {
+  describeErrorForLog,
+  isPrivatePath,
+  payloadForLog,
+} from '../logger/payload-log-policy';
+import { BusinessException } from '../business/business-error';
+import { toBusinessException } from '../business/db-error';
 
 /**
  * `http-errors`（body-parser / raw-body が使う）が投げたエラーか。
@@ -66,12 +72,16 @@ export class ApiExceptionFilter implements ExceptionFilter {
     ) => {
       this.logger.error(eventName, 'ApiExceptionFilter', {
         method: req?.method,
-        url: req?.url,
         statusCode: statusOverride ?? res?.statusCode,
-        payload: maskSensitiveFields(req.body),
+        ...payloadForLog(req?.url, req.body),
         error: error,
       });
     };
+
+    if (isPrivatePath(req?.url)) {
+      this.catchPrivate(exception, req, res);
+      return;
+    }
 
     // JSON パースエラーを詳細に処理
     if (
@@ -119,12 +129,13 @@ export class ApiExceptionFilter implements ExceptionFilter {
       if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
         const resObj = exceptionResponse as any;
 
-        // ここで code を拾う
+        // ここで code を拾う（MaintenanceGuard は応答と同じ `errorCode` の名前で投げる）
+        const thrownCode = resObj.code ?? resObj.errorCode;
         if (
-          typeof resObj.code === 'string' &&
-          Object.values(ErrorCode).includes(resObj.code)
+          typeof thrownCode === 'string' &&
+          Object.values(ErrorCode).includes(thrownCode as ErrorCode)
         ) {
-          code = resObj.code as ErrorCode;
+          code = thrownCode as ErrorCode;
         } else {
           code = ErrorCode.INTERNAL_ERROR;
         }
@@ -180,4 +191,69 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     res.status(status).json(body);
   }
+
+  /**
+   * #2194 店向け・予約の口。画面が `code` で文を選ぶので、code と details をそのまま返す。
+   * ログには本文も、例外の文面の中の値も残さない。
+   */
+  private catchPrivate(exception: unknown, req: Request, res: Response) {
+    const known =
+      exception instanceof HttpException
+        ? exception
+        : toBusinessException(exception);
+    const isTooLarge = !known && isHttpError(exception);
+    const status =
+      known?.getStatus() ??
+      (isTooLarge ? exception.status : HttpStatus.INTERNAL_SERVER_ERROR);
+    const thrown = known?.getResponse() as
+      | { code?: unknown; errorCode?: unknown; message?: unknown }
+      | string
+      | undefined;
+    const thrownCode =
+      typeof thrown === 'object' ? (thrown.code ?? thrown.errorCode) : null;
+    const code =
+      typeof thrownCode === 'string'
+        ? thrownCode
+        : (FALLBACK_CODES[status] ?? ErrorCode.INTERNAL_ERROR);
+
+    // 断った操作は日常なので warn。error にすると、満席のたび・計画した停止のたびに自動起票される
+    const isFailure = status >= 500 && code !== ErrorCode.SERVICE_MAINTENANCE;
+    this.logger[isFailure ? 'error' : 'warn'](
+      'BusinessRequestFailed',
+      'ApiExceptionFilter',
+      {
+        method: req?.method,
+        url: payloadForLog(req?.url, null).url,
+        statusCode: status,
+        code,
+        ...(isFailure ? { error: describeErrorForLog(exception) } : {}),
+      },
+    );
+
+    res.status(status).json({
+      data: null,
+      success: false,
+      errorCode: code,
+      code,
+      message:
+        status < 500 && typeof thrown === 'object'
+          ? String(thrown.message ?? code)
+          : code,
+      ...(known instanceof BusinessException && known.details
+        ? { details: known.details }
+        : {}),
+    });
+  }
 }
+
+/** `code` を持たない例外（Nest 自身が投げる 404 など）に付ける code */
+const FALLBACK_CODES: Readonly<Record<number, string>> = {
+  400: ErrorCode.VALIDATION_ERROR,
+  401: 'UNAUTHENTICATED',
+  403: 'PERMISSION_DENIED',
+  404: ErrorCode.NOT_FOUND,
+  409: ErrorCode.CONFLICT,
+  413: ErrorCode.INVALID_REQUEST_BODY,
+  429: 'TOO_MANY_REQUESTS',
+  503: 'SERVICE_UNAVAILABLE',
+};

@@ -5,13 +5,15 @@ import { env } from '../config/env';
 import { SupabaseJwtPayload, RequestUser } from './auth.types';
 import { JWT_STRATEGY } from './auth.constants';
 import { extractBearerToken } from './auth.utils';
-import { findVerificationKey, JwksKeyStore } from './supabase-keys';
+import {
+  findVerificationKey,
+  JwksKeyStore,
+  resolveIssuers,
+} from './supabase-keys';
 
-/** `SUPABASE_URL` が無い環境では公開鍵を取りに行けないので、これまでどおり HS256 だけを受ける */
-const jwks = env.SUPABASE_URL
-  ? new JwksKeyStore(
-      `${env.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/.well-known/jwks.json`,
-    )
+const issuers = resolveIssuers(env);
+const jwks = issuers[0]
+  ? new JwksKeyStore(`${issuers[0]}/.well-known/jwks.json`)
   : null;
 
 @Injectable()
@@ -48,13 +50,34 @@ export class SupabaseJwtStrategy extends PassportStrategy(
     if (!payload?.sub) {
       throw new UnauthorizedException('Invalid token payload');
     }
+    // #2194 外部アプリ（OAuth クライアント）用に発行されたトークンは、本人のログインではない
+    if (payload.client_id) {
+      throw new UnauthorizedException('Invalid token payload');
+    }
 
     return {
       id: payload.sub,
       isAnonymous: payload.is_anonymous,
       email: payload.email,
       role: payload.role,
+      isFromTrustedIssuer: isFromTrustedIssuer(payload),
       rawClaims: payload,
     };
   }
+}
+
+/**
+ * 発行者と宛先が、自分のプロジェクトのログインのものか。
+ *
+ * 【設計】ここで断らず印だけ付ける。一般向けの口は出荷済みのアプリが使っていて、
+ * `SUPABASE_URL` の入れ違い 1 つで全員がログアウトになるため、今までどおり署名で判定する。
+ * 店向けの口は false を断る（core/business/business-access.guard.ts）。
+ */
+function isFromTrustedIssuer(payload: SupabaseJwtPayload): boolean {
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!audiences.includes('authenticated')) return false;
+  return (
+    issuers.length === 0 ||
+    issuers.includes(String(payload.iss ?? '').replace(/\/$/, ''))
+  );
 }

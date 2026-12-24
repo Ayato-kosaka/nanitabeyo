@@ -114,6 +114,16 @@ export class CloudTasksService {
     return message.includes('ALREADY_EXISTS');
   }
 
+  /** #2194 積まれた送信（booking.outbox）を送り始める。中身は載せない（DB の行が正） */
+  async enqueueOutboxDrain(): Promise<void> {
+    await this.enqueueJsonPostTask({
+      url: `${env.CLOUD_RUN_URL}/internal/booking/outbox/drain`,
+      payload: {},
+      queueName: 'booking-outbox-queue',
+      logAction: 'enqueueOutboxDrain',
+    });
+  }
+
   /** create dish media entry ジョブをキューに追加 */
   async enqueueCreateDishMediaEntry(
     payload: CreateDishMediaEntryJobPayload,

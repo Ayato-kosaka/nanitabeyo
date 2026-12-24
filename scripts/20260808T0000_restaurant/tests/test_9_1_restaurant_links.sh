@@ -75,8 +75,8 @@ INSERT INTO restaurant_links (restaurant_id, kind, value, source) VALUES
   ('$RID_OUT','phone','03-8888-8888','open_data');         -- staging に居ない店（残る）
 "
 
-DELETE_SQL="$(python3 "$TESTS_DIR/extract_links_sql.py" --which delete)"
-INSERT_SQL="$(python3 "$TESTS_DIR/extract_links_sql.py" --which insert)"
+DELETE_SQL="$(python3 "$TESTS_DIR/sync_sql.py" "links DELETE")"
+INSERT_SQL="$(python3 "$TESTS_DIR/sync_sql.py" "links INSERT")"
 
 apply_once() { run_sql "$DELETE_SQL"; run_sql "$INSERT_SQL"; }
 apply_once

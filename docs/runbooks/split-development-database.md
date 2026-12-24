@@ -64,7 +64,23 @@ GRANT SELECT, INSERT         ON public.users     TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.reactions TO authenticated;
 ```
 
-手順 9。旧 `dev` は 2.6GB あり、無料枠には入らない。店・投稿は動作確認に使う範囲だけを選び、料理カテゴリは全部を写す。
+手順 9。旧 `dev` は約 2.6GB あり、無料のプロジェクトの上限（500MB）に入らない。定義の中に `dev.` が千行以上
+あるため、スキーマごとの複製もしない。表の定義は migration から作り、料理カテゴリの全件と、動作確認に使う地域の
+店舗・投稿だけを複製する。件数の照合と容量の上限の確認はスクリプトが行う。
+
+複製元の接続文字列は、手順 10 で差し替えると GitHub から失われる。**手順 10 より前に**、新しい側を
+`NEW_DEV_DATABASE_URL` に登録して実行する。差し替えた後に行う場合は、前の側を `OLD_DEV_DATABASE_URL` に登録する。
+どちらも、手順 2 の変数と環境 `development` の `SUPABASE_PROJECT_REF`（新）が登録されていないと停止する。
+
+```bash
+gh workflow run dev-environment.yml -f operation=copy-check   # 件数と容量の見積もり。書き込みなし
+gh workflow run dev-environment.yml -f operation=copy
+gh workflow run dev-environment.yml -f operation=store        # 架空の会社 1 社・3 店舗
+gh workflow run dev-environment.yml -f operation=logins
+```
+
+登録される内容と再実行の条件は [scripts/dev-environment/README.md](../../scripts/dev-environment/README.md)。
+設定値・画面の文言などの静的マスタは [static-master.md](static-master.md) の手順で登録する。
 
 ## 終わったと言ってよい条件
 
@@ -72,7 +88,7 @@ GRANT SELECT, INSERT, DELETE ON public.reactions TO authenticated;
 2. `api-deploy.yml`（development）の «DB に足りているか» の検査が通る
 3. e2e-web / e2e-mobile のログインありのテストが通る（匿名・メール・Google・リアクション）
 4. `db-instance-snapshot.yml` が**本番**の ref を記録し続けている
-5. DB の大きさが 350MB 以下で、料理カテゴリの行数が旧と一致する
+5. `dev-environment.yml` の `copy` が、すべての表で件数の一致を示して終わる
 
 旧 `dev` はすぐに消さない。書き込みだけ止めて 2 週間残す。消すのは**本番と同じ DB への戻せない操作**
 なので、改めてオーナーの承認を取る。`scripts/reset-schema.sh` は使わない。

@@ -115,8 +115,19 @@ jest.mock("@/components/collapsible-tabs", () => {
 	};
 });
 
-// タブの中身は API を叩くだけでこのテストの関心外
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => ({ RestaurantReviewsTab: () => null }));
+// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
+jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
+	const ReactActual = jest.requireActual("react");
+	return {
+		RestaurantReviewsTab: ({
+			listHeader,
+			listFooter,
+		}: {
+			listHeader?: React.ReactElement;
+			listFooter?: React.ReactElement;
+		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
+	};
+});
 jest.mock("@/features/map/components/tabs/RestaurantBidsTab", () => ({ RestaurantBidsTab: () => null }));
 jest.mock("@/features/map/components/ReviewForm", () => ({ ReviewForm: () => null }));
 jest.mock("@/features/map/components/BidForm", () => ({ BidForm: () => null }));

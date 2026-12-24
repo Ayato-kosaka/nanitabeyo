@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,14 @@ GCP_PROJECT = os.getenv("GCP_PROJECT", "food-scroll")
 BQ_DATASET = os.getenv("BQ_DATASET", "restaurant_recommendation")
 BQ_REGION = os.getenv("BQ_REGION", "asia-northeast1")
 DISH_CATEGORY_DATASET = os.getenv("DISH_CATEGORY_DATASET", "wikidata_food_graph")
+
+# 1 本の問い合わせが読んでよい量の既定値。
+#
+# #2194 【運用】この取り込みには読む量の上限が無く、結合の書き間違い 1 つで表を丸ごと
+# 何度も読めた。1 GiB は .codex/bigquery/safety-policy.md の «1 GB 以上は人に聞く» と同じ線。
+# これを超える正当な問い合わせは、直前に出る見積もりを見てから
+# BQ_MAX_BYTES_BILLED（バイト数）で上げる。上限なしにする手段は用意しない。
+DEFAULT_MAX_BYTES_BILLED = 1024**3
 
 _SAFE_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -99,11 +107,37 @@ def stable_record_hash(payload: Mapping[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def max_bytes_billed_from_env() -> int:
+    """1 本の問い合わせの上限（バイト）。未設定と空文字は既定値にする。
+
+    GitHub Actions は登録の無い Variables を空文字で渡すので、空を «上限なし» と
+    読むと、設定し忘れただけで歯止めが外れる。
+    """
+
+    raw = os.getenv("BQ_MAX_BYTES_BILLED", "").strip()
+    if not raw:
+        return DEFAULT_MAX_BYTES_BILLED
+    if not raw.isdigit() or int(raw) == 0:
+        raise ValueError(
+            f"BQ_MAX_BYTES_BILLED は 1 以上の整数（バイト数）にしてください: {raw!r}"
+        )
+    return int(raw)
+
+
+def format_bytes(value: int) -> str:
+    return f"{value / 1024**3:,.2f} GiB（{value:,} バイト）"
+
+
+class QueryTooLargeError(RuntimeError):
+    """見積もりが上限を超えたので、実行せずに止めた。"""
+
+
 @dataclass(frozen=True)
 class PipelineConfig:
     project_id: str = GCP_PROJECT
     dataset_id: str = BQ_DATASET
     region: str = BQ_REGION
+    max_bytes_billed: int = field(default_factory=max_bytes_billed_from_env)
 
     @property
     def dataset_ref(self) -> str:
@@ -122,7 +156,16 @@ class BigQueryPipeline:
         # region は Query/Load Job ごとに明示する。Client 自体へ設定すると、
         # google-cloud-bigquery のバージョン差で constructor 引数が変わった際に
         # 全スクリプトが起動不能になるため、安定している project だけを渡す。
-        self.client = bigquery.Client(project=self.config.project_id)
+        #
+        # #2194 【設計】読む量の上限だけは Client の既定値に置く。各スクリプトには
+        # execute() を通らず client.query() を直に呼ぶ所があり、呼び出し側で渡す形だと
+        # 渡し忘れた 1 本だけが無制限になる。
+        self.client = bigquery.Client(
+            project=self.config.project_id,
+            default_query_job_config=bigquery.QueryJobConfig(
+                maximum_bytes_billed=self.config.max_bytes_billed
+            ),
+        )
 
     @property
     def dataset_ref(self) -> str:
@@ -133,16 +176,60 @@ class BigQueryPipeline:
             raise ValueError(f"不正なBigQueryテーブル名です: {table_name!r}")
         return f"{self.dataset_ref}.{table_name}"
 
+    def estimate_bytes(
+        self, sql: str, parameters: list[bigquery.ScalarQueryParameter] | None = None
+    ) -> int:
+        """読む量の見積もり（dry run）。課金されない。"""
+
+        job = self.client.query(
+            sql,
+            job_config=bigquery.QueryJobConfig(
+                query_parameters=parameters or [],
+                dry_run=True,
+                use_query_cache=False,
+                # 既定の上限が見積もりにも効くと、いちばん知りたい «どれだけ超えたか» が
+                # 数字ではなくエラーになる。
+                maximum_bytes_billed=2**62,
+            ),
+            location=self.config.region,
+        )
+        return int(job.total_bytes_processed or 0)
+
     def execute(
         self, sql: str, parameters: list[bigquery.ScalarQueryParameter] | None = None
     ) -> Any:
-        job_config = bigquery.QueryJobConfig(query_parameters=parameters or [])
+        """見積もりを出力し、上限に収まるときだけ実行する。"""
+
+        limit = self.config.max_bytes_billed
+        estimated = self.estimate_bytes(sql, parameters)
+        LOGGER.info(
+            "BigQuery の見積もり: %s / 上限 %s",
+            format_bytes(estimated),
+            format_bytes(limit),
+        )
+        if estimated > limit:
+            raise QueryTooLargeError(
+                f"見積もり {format_bytes(estimated)} が上限 {format_bytes(limit)} を超えています。"
+                "実行していません。必要な量だと確かめたうえで "
+                "BQ_MAX_BYTES_BILLED（バイト数）を上げてください。"
+            )
+        return self._run(sql, parameters)
+
+    def _run(
+        self, sql: str, parameters: list[bigquery.ScalarQueryParameter] | None = None
+    ) -> Any:
+        job_config = bigquery.QueryJobConfig(
+            query_parameters=parameters or [],
+            maximum_bytes_billed=self.config.max_bytes_billed,
+        )
         job = self.client.query(sql, job_config=job_config, location=self.config.region)
         return job.result()
 
     def execute_sql_file(self, path: Path) -> None:
+        # 複数の DDL を並べたファイルは、前の文が作る表を後の文が参照していて dry run が
+        # 通らない。DDL は表を読まないので、見積もりを飛ばして上限だけを掛ける。
         sql = path.read_text(encoding="utf-8").replace("${DATASET}", self.dataset_ref)
-        self.execute(sql)
+        self._run(sql)
 
     def delete_run_rows(
         self,

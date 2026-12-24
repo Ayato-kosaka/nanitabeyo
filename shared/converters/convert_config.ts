@@ -16,6 +16,8 @@ export function convertSupabaseToPrisma_Config(supabase: SupabaseConfig): Prisma
     key: supabase.key,
     value: supabase.value,
     description: supabase.description,
+    updated_at: new Date(supabase.updated_at),
+    updated_by: supabase.updated_by,
   };
 }
 
@@ -29,5 +31,7 @@ export function convertPrismaToSupabase_Config(prisma: PrismaConfig): SupabaseCo
     key: prisma.key,
     value: prisma.value,
     description: prisma.description,
+    updated_at: prisma.updated_at.toISOString(),
+    updated_by: prisma.updated_by,
   };
 }

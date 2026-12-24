@@ -1,0 +1,151 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { env } from '../../../core/config/env';
+import { BusinessTransaction, unavailable } from '../../../core/business';
+import { payLinkToken } from '../../../core/business/secrets';
+import {
+  enqueueOutbox,
+  LedgerWriter,
+  OutboxDispatcher,
+  OutboxRegistry,
+} from '../../../core/ledger';
+import type { PaymentRecord, ReservationMoney } from './payments.store';
+
+/** 受信箱の «お金» の項目（kind = payment）の種類。画面はこの code で文を選ぶ */
+export const PAYMENT_INBOX_CODES = [
+  /** キャンセル料を請求するか、まだ決めていない */
+  'fee_decision',
+  /** 客に支払いのリンクを送る（カードへの請求が通らなかった） */
+  'pay_link_needed',
+  /** 戻した予約の客に、カードの登録し直しを頼む */
+  'card_again_needed',
+  /** リンクの期限までに払われなかった */
+  'fee_failed',
+  'refund_failed',
+  /** 不審請求の申し立て。期限までに店が答える */
+  'disputed',
+] as const;
+export type PaymentInboxCode = (typeof PAYMENT_INBOX_CODES)[number];
+
+type Target = Pick<ReservationMoney, 'storeId' | 'reservationId'>;
+
+/** #2197 お金のことを客と店に知らせる。送るのはメッセージの担当で、ここは «送るもの» を積むだけ */
+@Injectable()
+export class PaymentNotices {
+  constructor(
+    private readonly transaction: BusinessTransaction,
+    private readonly writer: LedgerWriter,
+    private readonly registry: OutboxRegistry,
+    private readonly dispatcher: OutboxDispatcher,
+  ) {}
+
+  askToPay(target: Target, paymentId: string): Promise<void> {
+    return this.tell(
+      'message.payment_request',
+      target,
+      paymentId,
+      'pay_link_needed',
+    );
+  }
+  askForCard(target: Target, paymentId: string): Promise<void> {
+    return this.tell(
+      'message.payment_request',
+      target,
+      paymentId,
+      'card_again_needed',
+    );
+  }
+  feeCharged(fee: PaymentRecord): Promise<void> {
+    return this.tell('message.fee_charged', fee, fee.id, null);
+  }
+
+  /** 受信箱に «人が決めること» を置く。同じことが残っていれば足さない */
+  async askStore(
+    { storeId, reservationId }: Target,
+    code: PaymentInboxCode,
+    details: Record<string, string | number | null> = {},
+  ): Promise<void> {
+    const seq = await this.transaction.run(async (tx) => {
+      const same = await tx.inbox_items.findFirst({
+        where: {
+          store_id: storeId,
+          reservation_id: reservationId,
+          kind: 'payment',
+          status: 'open',
+          payload: { path: ['code'], equals: code },
+        },
+        select: { id: true },
+      });
+      if (same) return null;
+      return this.writer.addInboxItem(tx, storeId, {
+        kind: 'payment',
+        reservationId,
+        payload: { code, ...details },
+      });
+    });
+    if (seq !== null) this.writer.announce(storeId, seq);
+  }
+
+  /** 決まったことの項目を、受信箱から下ろす。店の人が片付けた記録とは分ける（した人 = 決済） */
+  async clear(
+    target: Target & Pick<ReservationMoney, 'serviceDate'>,
+    codes: readonly PaymentInboxCode[],
+  ): Promise<void> {
+    const items = await this.transaction.db.inbox_items.findMany({
+      where: {
+        store_id: target.storeId,
+        reservation_id: target.reservationId,
+        kind: 'payment',
+        status: 'open',
+        OR: codes.map((code) => ({
+          payload: { path: ['code'], equals: code },
+        })),
+      },
+      select: { id: true },
+    });
+    for (const { id } of items) {
+      await this.writer.write({
+        storeId: target.storeId,
+        serviceDate: target.serviceDate,
+        mutationId: randomUUID(),
+        command: { type: 'inbox.resolve', id },
+        channel: 'staff',
+        actor: { kind: 'system', job: 'payment' },
+      });
+    }
+  }
+
+  /** 送る係がまだ無い環境では、店に «リンクを送ってください» と頼む */
+  private async tell(
+    topic: string,
+    target: Target,
+    paymentId: string,
+    fallback: PaymentInboxCode | null,
+  ): Promise<void> {
+    if (!this.registry.findHandler(topic)) {
+      if (fallback) await this.askStore(target, fallback);
+      return;
+    }
+    await this.transaction.run((tx) =>
+      enqueueOutbox(tx, target.storeId, [
+        {
+          topic,
+          payload: { reservationId: target.reservationId, paymentId },
+          coalesceKey: `${topic}:${paymentId}`,
+        },
+      ]),
+    );
+    this.dispatcher.kick();
+  }
+}
+
+/** 客の支払いの画面の URL。支払いの行の ID から、いつでも同じものを作れる */
+export function payUrl(paymentId: string): string {
+  if (!env.BUSINESS_WEB_BASE_URL) {
+    throw unavailable('NOT_CONFIGURED', 'BUSINESS_WEB_BASE_URL is missing');
+  }
+  return new URL(
+    `/pay/${payLinkToken(paymentId)}`,
+    env.BUSINESS_WEB_BASE_URL,
+  ).toString();
+}

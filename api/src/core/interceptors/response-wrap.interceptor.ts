@@ -27,7 +27,7 @@ import { BaseResponse } from '@shared/v1/res';
 import { CLS_KEY_REQUEST_ID } from '../cls/cls.constants';
 import { REQUEST_ID_HEADER } from '../request-id/request-id.constants';
 import { AppLoggerService } from '../logger/logger.service';
-import { maskSensitiveFields } from './response-wrap.utils';
+import { payloadForLog } from '../logger/payload-log-policy';
 import { CookieQueueService } from '../cookie-queue/cookie-queue.service';
 
 /* -------------------------------------------------------------------------- */
@@ -103,11 +103,12 @@ export class ResponseWrapInterceptor implements NestInterceptor {
 
         // Build and send backend event log (success path)
         try {
-          const reqPayload = maskSensitiveFields(req.body);
-          const resPayload = maskSensitiveFields(payload);
+          const rawUrl = req?.originalUrl ?? req?.url;
+          const { url, payload: reqPayload } = payloadForLog(rawUrl, req.body);
+          const { payload: resPayload } = payloadForLog(rawUrl, payload);
           const info = {
             method: req?.method,
-            url: req?.originalUrl ?? req?.url,
+            url,
             statusCode: res?.statusCode,
             reqPayload,
             resPayload,

@@ -23,28 +23,35 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:integration": "jest --config ./test/integration/jest.config.js",
     "test:functional:dish-categories": "ts-node --project tsconfig.json -r tsconfig-paths/register test/functional/v1/dish-categories/runner.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@google-cloud/storage": "^7.16.0",
     "@google-cloud/tasks": "^5.0.0",
     "@google-cloud/video-transcoder": "^4.4.0",
     "@google-cloud/vision": "^5.2.0",
     "@googlemaps/places": "^1.0.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/core": "^11.0.1",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/swagger": "^11.2.0",
+    "@nestjs/throttler": "^6.8.0",
     "@opentelemetry/api": "^1.9.0",
     "@prisma/adapter-pg": "^7.0.0",
     "@prisma/client": "7.0.0",
     "@prisma/client-runtime-utils": "7.0.0",
     "abort-controller": "^3.0.0",
+    "csv-parse": "^7.0.3",
     "dotenv": "^16.4.7",
     "expo-server-sdk": "^3.15.0",
     "google-auth-library": "^10.2.1",
+    "iconv-lite": "^0.7.3",
     "jimp": "1.6.0",
+    "libphonenumber-js": "^1.13.19",
     "lodash.chunk": "^4.2.0",
     "nanoid": "^3.3.11",
     "nestjs-cls": "^6.0.1",
@@ -56,11 +63,16 @@
     "rxjs": "^7.8.1",
     "shared": "workspace:*",
     "sharp": "^0.34.4",
-    "zod": "^3.24.2"
+    "stripe": "23.4.0",
+    "web-push": "^4.0.0",
+    "ws": "^8.18.3",
+    "zod": "^3.24.2",
+    "zod4": "npm:zod@^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^9.18.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
@@ -75,6 +87,7 @@
     "@types/node-fetch": "2",
     "@types/pg": "^8.15.6",
     "@types/supertest": "^6.0.2",
+    "@types/ws": "^8.18.1",
     "concurrently": "^9.2.0",
     "cpx": "^1.5.0",
     "eslint": "^9.18.0",
@@ -113,7 +126,8 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^src/(.*)$": "<rootDir>/$1",
-      "^@shared/v1/(.*)$": "<rootDir>/../../shared/api/v1/$1"
+      "^@shared/v1/(.*)$": "<rootDir>/../../shared/api/v1/$1",
+      "^@shared/(domain|contracts)/(.*)$": "<rootDir>/../../shared/$1/$2"
     },
     "setupFiles": [
       "<rootDir>/../test/setup-test-env.ts"

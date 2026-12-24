@@ -14,10 +14,7 @@
 		{
 			"site": "app-nanitabeyo-net",
 			"public": "app-expo/dist",
-			"ignore": [
-				"firebase.json",
-				"**/node_modules/**"
-			],
+			"ignore": ["firebase.json", "**/node_modules/**"],
 			"headers": [
 				{
 					"source": "/sitemap.xml",
@@ -201,10 +198,7 @@
 		{
 			"site": "nanitabeyo-dev",
 			"public": "app-expo/dist",
-			"ignore": [
-				"firebase.json",
-				"**/node_modules/**"
-			],
+			"ignore": ["firebase.json", "**/node_modules/**"],
 			"headers": [
 				{
 					"source": "/sitemap.xml",
@@ -386,13 +380,146 @@
 			]
 		},
 		{
+			"site": "nanitabeyo-business-dev",
+			"public": "app-business/build/client",
+			"ignore": ["firebase.json", "**/.*", "**/node_modules/**", "**/*.map"],
+			"cleanUrls": true,
+			"trailingSlash": false,
+			"headers": [
+				{
+					"source": "**",
+					"headers": [
+						{
+							"key": "X-Content-Type-Options",
+							"value": "nosniff"
+						},
+						{
+							"key": "X-Robots-Tag",
+							"value": "noindex"
+						}
+					]
+				},
+				{
+					"source": "/assets/**",
+					"headers": [
+						{
+							"key": "Cache-Control",
+							"value": "public, max-age=31536000, immutable"
+						}
+					]
+				},
+				{
+					"source": "/embed/**",
+					"headers": [
+						{
+							"key": "Cache-Control",
+							"value": "no-store"
+						},
+						{
+							"key": "Content-Security-Policy",
+							"value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' __INLINE_SCRIPT_HASHES__ https://js.stripe.com https://*.js.stripe.com https://connect-js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self'; connect-src 'self' __SUPABASE_ORIGINS__ https://storage.googleapis.com https://api.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://connect-js.stripe.com; worker-src 'self'; manifest-src 'self'; frame-ancestors __EMBED_ANCESTORS__"
+						}
+					]
+				},
+				{
+					"source": "!/@(assets|embed|v1)/**",
+					"headers": [
+						{
+							"key": "Cache-Control",
+							"value": "no-cache"
+						}
+					]
+				},
+				{
+					"source": "!/@(embed|v1)/**",
+					"headers": [
+						{
+							"key": "Content-Security-Policy",
+							"value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' __INLINE_SCRIPT_HASHES__ https://js.stripe.com https://*.js.stripe.com https://connect-js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self'; connect-src 'self' __SUPABASE_ORIGINS__ https://storage.googleapis.com https://api.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://connect-js.stripe.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'"
+						}
+					]
+				},
+				{
+					"source": "/@(embed|invite|m|pay|auth)/**",
+					"headers": [
+						{
+							"key": "Referrer-Policy",
+							"value": "no-referrer"
+						}
+					]
+				},
+				{
+					"source": "!/@(embed|invite|m|pay|auth)/**",
+					"headers": [
+						{
+							"key": "Referrer-Policy",
+							"value": "strict-origin-when-cross-origin"
+						}
+					]
+				}
+			],
+			"rewrites": [
+				{
+					"source": "/v1/**",
+					"run": {
+						"serviceId": "api-development",
+						"region": "asia-northeast1"
+					}
+				},
+				{
+					"source": "/app",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/app/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/auth/callback",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/invite/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/account/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/embed/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/r/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/m/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/pay/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/ops",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/ops/**",
+					"destination": "/__spa-fallback.html"
+				},
+				{
+					"source": "/dev/**",
+					"destination": "/__spa-fallback.html"
+				}
+			]
+		},
+		{
 			"site": "oia-relay",
 			"public": "app-expo/relay-public",
-			"ignore": [
-				"firebase.json",
-				"**/.*",
-				"**/node_modules/**"
-			],
+			"ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
 			"headers": [
 				{
 					"source": "**",

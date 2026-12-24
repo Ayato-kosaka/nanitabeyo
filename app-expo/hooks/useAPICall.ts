@@ -10,6 +10,7 @@ import { useCdnCookieStore } from "@/stores/useCdnCookieStore";
 import { fetchWithAuth } from "@/lib/fetchWithAuth";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 import { openExternalUrl } from "@/lib/openExternalUrl";
+import { forLog, maskEndpoint } from "@/lib/privateEndpoint";
 
 /**
  * #525 【設計】統一されたエラーオブジェクト型
@@ -142,6 +143,9 @@ export const useAPICall = () => {
 				expectedStatuses?: ReadonlyArray<number>;
 			},
 		): Promise<R> => {
+			// #2194 記録とエラー文に書く名前。予約の鍵が URL に入る口があるので、生の名前を書かない
+			const loggedEndpoint = maskEndpoint(endpointName);
+
 			// 🔐 認証トークンの有無をチェック
 			let accessToken = getSession()?.access_token;
 
@@ -171,7 +175,7 @@ export const useAPICall = () => {
 				// status は付けない: リクエストを送っていないので、対応する HTTP ステータスが存在しない。
 				throw {
 					code: "unauthenticated",
-					message: `User is not authenticated: Supabase access_token is missing (endpoint: ${endpointName}).`,
+					message: `User is not authenticated: Supabase access_token is missing (endpoint: ${loggedEndpoint}).`,
 				} satisfies ApiError;
 			}
 
@@ -181,7 +185,7 @@ export const useAPICall = () => {
 				event_name: "api_call_started",
 				error_level: "debug",
 				payload: {
-					endpoint: endpointName,
+					endpoint: loggedEndpoint,
 					method,
 					isMultipart,
 					hasRequestPayload: !!requestPayload,
@@ -247,7 +251,7 @@ export const useAPICall = () => {
 							logFrontendEvent({
 								event_name: "api_call_timeout",
 								error_level: "warn",
-								payload: { endpoint: endpointName, method, timeoutMs: API_CALL_TIMEOUT_MS },
+								payload: { endpoint: loggedEndpoint, method, timeoutMs: API_CALL_TIMEOUT_MS },
 							});
 							break;
 						}
@@ -256,7 +260,7 @@ export const useAPICall = () => {
 							logFrontendEvent({
 								event_name: "api_call_retry",
 								error_level: "warn",
-								payload: { endpoint: endpointName, method, reason: "network_error" },
+								payload: { endpoint: loggedEndpoint, method, reason: "network_error" },
 							});
 							await new Promise((resolve) => setTimeout(resolve, 500));
 							continue;
@@ -274,7 +278,7 @@ export const useAPICall = () => {
 							logFrontendEvent({
 								event_name: "api_call_retry",
 								error_level: "warn",
-								payload: { endpoint: endpointName, method, reason: "session_refreshed_after_401" },
+								payload: { endpoint: loggedEndpoint, method, reason: "session_refreshed_after_401" },
 							});
 							continue;
 						} catch (error) {
@@ -282,7 +286,7 @@ export const useAPICall = () => {
 								event_name: "api_call_session_refresh_failed",
 								error_level: "error",
 								payload: {
-									endpoint: endpointName,
+									endpoint: loggedEndpoint,
 									error: toErrorLogMessage(error),
 								},
 							});
@@ -300,7 +304,7 @@ export const useAPICall = () => {
 						logFrontendEvent({
 							event_name: "api_call_retry",
 							error_level: "warn",
-							payload: { endpoint: endpointName, method, reason: "service_unavailable", retryDelayMs },
+							payload: { endpoint: loggedEndpoint, method, reason: "service_unavailable", retryDelayMs },
 						});
 						await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
 						continue;
@@ -317,7 +321,7 @@ export const useAPICall = () => {
 			if (didAbort) {
 				throw {
 					code: "aborted",
-					message: `Aborted by caller while calling ${endpointName}`,
+					message: `Aborted by caller while calling ${loggedEndpoint}`,
 				} satisfies ApiError;
 			}
 
@@ -326,7 +330,7 @@ export const useAPICall = () => {
 					event_name: "api_call_error",
 					error_level: "error",
 					payload: {
-						endpoint: endpointName,
+						endpoint: loggedEndpoint,
 						method,
 						status: 0,
 						error: toErrorLogMessage(networkError),
@@ -339,8 +343,8 @@ export const useAPICall = () => {
 					code: "network_error",
 					status: 0,
 					message: didTimeout
-						? `Network timeout (${API_CALL_TIMEOUT_MS}ms) while calling ${endpointName}`
-						: `Network error while calling ${endpointName}`,
+						? `Network timeout (${API_CALL_TIMEOUT_MS}ms) while calling ${loggedEndpoint}`
+						: `Network error while calling ${loggedEndpoint}`,
 					// #1629 呼び出し側が «遅すぎた» と «繋がらなかった» を出し分けられるようにする
 					timedOut: didTimeout,
 					raw: networkError,
@@ -357,7 +361,7 @@ export const useAPICall = () => {
 
 			// ❌ エラー処理
 			if (!response.ok) {
-				const errorMessage = `API call to ${endpointName} failed with status ${response.status} (requestId: ${requestId})`;
+				const errorMessage = `API call to ${loggedEndpoint} failed with status ${response.status} (requestId: ${requestId})`;
 
 				// #525 【設計】errorPayload の型を拡張し、バックエンドの code/errorCode を取得できるようにする
 				let errorPayload: { error?: string; message?: string; code?: string; errorCode?: string } = {};
@@ -377,11 +381,11 @@ export const useAPICall = () => {
 					event_name: "api_call_error",
 					error_level: isExpectedStatus ? "warn" : "error",
 					payload: {
-						endpoint,
+						endpoint: maskEndpoint(endpoint),
 						method,
 						status: response.status,
 						requestId,
-						requestPayload: isMultipart ? "[multipart/form-data]" : requestPayload,
+						requestPayload: isMultipart ? "[multipart/form-data]" : forLog(endpointName, requestPayload),
 						errorPayload,
 					},
 				});
@@ -465,7 +469,7 @@ export const useAPICall = () => {
 				throw {
 					code: "http_error",
 					status: response.status,
-					message: `API call to ${endpointName} failed with status ${response.status}`,
+					message: `API call to ${loggedEndpoint} failed with status ${response.status}`,
 					requestId: requestId ?? undefined,
 					errorCode: backendErrorCode,
 					raw: errorPayload,
@@ -480,7 +484,7 @@ export const useAPICall = () => {
 			} catch (e) {
 				throw {
 					code: "invalid_response",
-					message: `Failed to parse response JSON for ${endpointName}`,
+					message: `Failed to parse response JSON for ${loggedEndpoint}`,
 					requestId: requestId ?? undefined,
 					status: response.status,
 				} satisfies ApiError;
@@ -489,7 +493,7 @@ export const useAPICall = () => {
 			if (!json || typeof json !== "object" || typeof json.success !== "boolean") {
 				throw {
 					code: "invalid_response",
-					message: `Malformed response for ${endpointName}`,
+					message: `Malformed response for ${loggedEndpoint}`,
 					requestId: requestId ?? undefined,
 					status: response.status,
 				} satisfies ApiError;
@@ -498,7 +502,7 @@ export const useAPICall = () => {
 			if (!json.success) {
 				throw {
 					code: "api_error",
-					message: json.message || `API returned unsuccessful response for ${endpointName}`,
+					message: json.message || `API returned unsuccessful response for ${loggedEndpoint}`,
 					errorCode: json.errorCode,
 					requestId: requestId ?? undefined,
 					status: response.status,
@@ -510,12 +514,12 @@ export const useAPICall = () => {
 				event_name: "api_call_success",
 				error_level: "log",
 				payload: {
-					endpoint: endpointName,
+					endpoint: loggedEndpoint,
 					method,
 					requestId,
 					duration,
 					status: response.status,
-					responsePayload: json,
+					responsePayload: forLog(endpointName, json),
 				},
 			});
 

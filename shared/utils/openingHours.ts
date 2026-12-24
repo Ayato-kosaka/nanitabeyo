@@ -22,21 +22,26 @@
  * （`shared/utils/priceBand.ts` と同じ構え。本番のロジックをテストへ写経しない）。
  */
 
-import type { TimeSlotWindow } from './timeSlot';
+import type { TimeSlotWindow } from "./timeSlot";
 
 /** 出所（source）。曜日ごとに OSM と公式サイトが食い違うのが普通なので、優先順位で解決する */
-export type RestaurantHoursSource = 'osm' | 'official_site' | 'user' | 'owner';
+export type RestaurantHoursSource = "osm" | "official_site" | "user" | "owner";
 
 /**
- * #1666 【設計】出所の優先順位（オーナー承認済み）。配列の先頭ほど優先。
+ * #1666 / #2194 【設計】出所の優先順位。配列の先頭ほど優先。
+ *
+ * **店が自分で入れた値（`owner`）が一番強い。** 店向けの画面で直した営業時間が、
+ * 公式サイトの巡回結果や OSM に負けて表示されないことがあってはならない。
+ * `owner` だけは «曜日ごと» ではなく «週まるごと» 採る（{@link effectiveHoursRows}）。
+ *
  * 未知の source（想定外データ）が来た場合はどれとも一致しないため、
  * {@link resolveOpeningStatus} 側で決定的なフォールバック（source の辞書順）を用いる。
  */
 export const RESTAURANT_HOURS_SOURCE_PRIORITY: readonly RestaurantHoursSource[] = [
-	'official_site',
-	'osm',
-	'user',
-	'owner',
+	"owner",
+	"official_site",
+	"osm",
+	"user",
 ];
 
 /** `restaurant_opening_hours` の1行。分・曜日は呼び出し側（DB層）が変換して渡す */
@@ -62,7 +67,7 @@ export type RestaurantHoursExceptionRow = {
 	closesAtMinutes: number | null;
 };
 
-export type RestaurantOpeningStatus = 'open' | 'closed' | 'unknown';
+export type RestaurantOpeningStatus = "open" | "closed" | "unknown";
 
 /** {@link resolveOpeningStatus} が必要とする「検索している日」の文脈。日をまたぐ判定のため前日ぶんも持つ */
 export type OpeningStatusCalendarContext = {
@@ -125,6 +130,21 @@ export function pickPrioritySource(sources: readonly string[]): string | null {
 	return [...sources].sort()[0];
 }
 
+/**
+ * #2194 【設計】**店が営業時間を入れた店では、店の行だけを残す（ほかの出所は週まるごと捨てる）。**
+ *
+ * 店向けの画面は 1 週間ぶんをまとめて編集するので、店の行が無い曜日は «定休» と
+ * 店が言っている。曜日ごとの解決のままだと、**店が日曜を休みにした瞬間に OSM の日曜が
+ * よみがえり**、休みの日に «営業» と案内してしまう。
+ *
+ * 公式サイトや OSM は «書いてある曜日だけ» の断片なので、曜日ごとの解決のままでよい
+ * （月〜金しか書いていない公式サイトの土日を OSM が補う。{@link buildWeeklyOpeningHours}）。
+ */
+function effectiveHoursRows(rows: readonly RestaurantOpeningHourRow[]): readonly RestaurantOpeningHourRow[] {
+	const ownerRows = rows.filter((r) => r.source === "owner");
+	return ownerRows.length > 0 ? ownerRows : rows;
+}
+
 type ResolvedWindow = {
 	opensAtMinutes: number;
 	closesAtMinutes: number;
@@ -135,7 +155,7 @@ type ResolvedWindow = {
  * ある1つの暦日について「有効な営業コマ」を確定させる。
  *
  * - その日付の例外（`restaurant_hours_exceptions`）があれば、通常営業を**丸ごと上書き**する
- *   （休業なら空配列、時間指定ありならその1コマだけを返す）
+ *   （休業なら空配列、時間指定ありならその日のコマだけを返す）
  * - 例外が無ければ、その曜日の通常営業（`restaurant_opening_hours`）を返す
  * - source の優先順位解決は **この日の全コマ**（例外・通常営業それぞれ）に対して行う。
  *   「深夜営業ぶんだけ」のように先にコマの種類で絞ってから優先順位を決めると、
@@ -149,18 +169,19 @@ function resolveEffectiveWindows(
 ): ResolvedWindow[] {
 	const exceptionSource = pickPrioritySource(exceptionsForDate.map((e) => e.source));
 	if (exceptionSource !== null) {
-		const exception = exceptionsForDate.find((e) => e.source === exceptionSource)!;
-		if (exception.isClosed) return [];
-		// #1666 migration の CHECK 制約により、is_closed=false なら opens/closes は必ず両方非 null
-		const opensAtMinutes = exception.opensAtMinutes!;
-		const closesAtMinutes = exception.closesAtMinutes!;
-		return [
-			{
+		// #2194 例外は 1 日に複数コマありうる（昼と夜がある店の «大みそかは短縮»）。先頭の 1 件だけ見ない
+		const adopted = exceptionsForDate.filter((e) => e.source === exceptionSource);
+		if (adopted.some((e) => e.isClosed)) return [];
+		return adopted.map((exception) => {
+			// #1666 migration の CHECK 制約により、is_closed=false なら opens/closes は必ず両方非 null
+			const opensAtMinutes = exception.opensAtMinutes!;
+			const closesAtMinutes = exception.closesAtMinutes!;
+			return {
 				opensAtMinutes,
 				closesAtMinutes,
 				crossesMidnight: closesAtMinutes <= opensAtMinutes,
-			},
-		];
+			};
+		});
 	}
 
 	const hoursSource = pickPrioritySource(hoursForDay.map((h) => h.source));
@@ -207,7 +228,8 @@ export function resolveOpeningStatus(params: {
 	exceptions: readonly RestaurantHoursExceptionRow[];
 	context: OpeningStatusCalendarContext;
 }): RestaurantOpeningStatus {
-	const { hours, exceptions, context } = params;
+	const { exceptions, context } = params;
+	const hours = effectiveHoursRows(params.hours);
 	const { todayDate, todayDayOfWeek, yesterdayDate, yesterdayDayOfWeek, window } = context;
 
 	// 窓を「今日」(dayOffset=1) 基準の絶対分へ。日をまたぐ窓（late_night）は翌日側(dayOffset=2)へ伸びる
@@ -234,15 +256,14 @@ export function resolveOpeningStatus(params: {
 
 	const isOpen = todayWindows.some((w) => overlapsWindow(w, 1)) || yesterdayWindows.some((w) => overlapsWindow(w, 0));
 
-	if (isOpen) return 'open';
+	if (isOpen) return "open";
 
 	// 「分かっていて閉まっている」と言うには、この店の営業時間データ自体が
 	// （どの曜日であれ）1件でも存在すること。1件も無ければ判定不能＝unknown
 	const hasKnownData =
-		hours.length > 0 ||
-		exceptions.some((e) => e.exceptionDate === todayDate || e.exceptionDate === yesterdayDate);
+		hours.length > 0 || exceptions.some((e) => e.exceptionDate === todayDate || e.exceptionDate === yesterdayDate);
 
-	return hasKnownData ? 'closed' : 'unknown';
+	return hasKnownData ? "closed" : "unknown";
 }
 
 /* ==========================================================================
@@ -274,14 +295,15 @@ export type WeeklyOpeningHoursDay = {
  * ⚠️ 出所の優先順位は **曜日ごと**に解決する（{@link pickPrioritySource}）。
  * 公式サイトが月〜金しか書いていない店で、土日だけ OSM を採るのが正しい。
  * 週全体で 1 つの出所に決めると、公式サイトを採った時点で土日が消える。
+ * 例外は店が入れた営業時間だけで、これは週まるごと採る（{@link effectiveHoursRows}）。
  *
  * ⚠️ `restaurant_hours_exceptions`（特定日の休業・臨時営業）は **見ていない**。
- * この表は «通常の週» を表す。いまは書き込む経路が 1 つも無く常に空だが、
- * 埋まったら «今日は臨時休業» を別に出すこと（この表を書き換えないこと）。
+ * この表は «通常の週» を表す。特定の日は {@link buildHoursExceptionDays} が別に返す。
  *
  * 行が 1 つも無いときは空配列を返す。呼び出し側は **欄ごと出さない**（#1666 の受け入れ条件 4）。
  */
-export function buildWeeklyOpeningHours(rows: readonly RestaurantOpeningHourRow[]): WeeklyOpeningHoursDay[] {
+export function buildWeeklyOpeningHours(allRows: readonly RestaurantOpeningHourRow[]): WeeklyOpeningHoursDay[] {
+	const rows = effectiveHoursRows(allRows);
 	if (rows.length === 0) return [];
 
 	const days: WeeklyOpeningHoursDay[] = [];
@@ -301,13 +323,36 @@ export function buildWeeklyOpeningHours(rows: readonly RestaurantOpeningHourRow[
 	return days;
 }
 
+/** «ふだんと違う日» の 1 日。`spans` が空なら **その日は休み** */
+export type HoursExceptionDay = {
+	/** YYYY-MM-DD（店の現地の日付） */
+	date: string;
+	spans: WeeklyOpeningHoursDay["spans"];
+};
+
+/**
+ * #2194 臨時休業・特別営業を日付の順に並べる。出所の選び方は判定（{@link resolveOpeningStatus}）と同じ
+ * {@link resolveEffectiveWindows} を通す。別に書くと «一覧では休み、絞り込みでは営業中» が起きる。
+ */
+export function buildHoursExceptionDays(rows: readonly RestaurantHoursExceptionRow[]): HoursExceptionDay[] {
+	const dates = [...new Set(rows.map((row) => row.exceptionDate))].sort();
+	return dates.map((date) => ({
+		date,
+		spans: resolveEffectiveWindows(
+			[],
+			rows.filter((row) => row.exceptionDate === date),
+		).sort((a, b) => a.opensAtMinutes - b.opensAtMinutes),
+	}));
+}
+
 /**
  * 表示に添える «どこから採ったか»。曜日ごとに違いうるので、**週で実際に採られた出所**を返す。
  *
  * ⚠️ 「1 つに決めて 1 つだけ出す」をしないこと。月〜金が公式サイト・土日が OSM の店で
  * «公式サイト» とだけ書くと、土日の出所を偽ることになる。
  */
-export function usedHoursSources(rows: readonly RestaurantOpeningHourRow[]): string[] {
+export function usedHoursSources(allRows: readonly RestaurantOpeningHourRow[]): string[] {
+	const rows = effectiveHoursRows(allRows);
 	const used = new Set<string>();
 	for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
 		const source = pickPrioritySource(rows.filter((r) => r.dayOfWeek === dayOfWeek).map((r) => r.source));
@@ -325,5 +370,5 @@ export function usedHoursSources(rows: readonly RestaurantOpeningHourRow[]): str
 export function minutesToHhMm(minutes: number): string {
 	const h = Math.floor(minutes / 60);
 	const m = minutes % 60;
-	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+	return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }

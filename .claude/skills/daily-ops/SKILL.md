@@ -27,15 +27,16 @@ Claude はオーナーに呼ばれたときにその Issue から読む。** こ
 
 ## 入口の一覧
 
-上から順に見る。**この 5 つ以外を「今日やること」に入れない。**
+上から順に見る。**この 6 つ以外を「今日やること」に入れない。**
 
-| # | 入口 | 探し方 | 渡す先 |
-| --- | --- | --- | --- |
-| 1 | エラートリアージの自動起票 | `error-triage` ラベルの open Issue | [`error-triage`](../error-triage/SKILL.md) |
-| 2 | コンテンツ通報 | `content-report` ラベルの open Issue（日次ワークフローが作る） | [`content-reports`](../content-reports/SKILL.md) |
-| 3 | CI が赤い PR / コンフリクト | 自分が開いた PR と、オーナーが「見て」と言った PR | [`parallel-development`](../parallel-development/SKILL.md) |
-| 4 | 未対応のレビューコメント | 同上 | 同上 |
-| 5 | オーナー確認待ち・未解決の指摘 | `オーナー確認待ち` または `unresolved-ledger` を含む open Issue | [CLAUDE.md](../../../CLAUDE.md)「Issue の使い方」 |
+| #   | 入口                           | 探し方                                                                   | 渡す先                                                     |
+| --- | ------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| 1   | エラートリアージの自動起票     | `error-triage` ラベルの open Issue                                       | [`error-triage`](../error-triage/SKILL.md)                 |
+| 2   | コンテンツ通報                 | `content-report` ラベルの open Issue（日次ワークフローが作る）           | [`content-reports`](../content-reports/SKILL.md)           |
+| 3   | CI が赤い PR / コンフリクト    | 自分が開いた PR と、オーナーが「見て」と言った PR                        | [`parallel-development`](../parallel-development/SKILL.md) |
+| 4   | 未対応のレビューコメント       | 同上                                                                     | 同上                                                       |
+| 5   | オーナー確認待ち・未解決の指摘 | `オーナー確認待ち` または `unresolved-ledger` を含む open Issue          | [CLAUDE.md](../../../CLAUDE.md)「Issue の使い方」          |
+| 6   | 月の締め                       | «月の締め» を題名に含む open Issue（最初の従量の費用か売上が出た月から） | [`company`](../company/SKILL.md) §8                        |
 
 ### 探し方は git と Issue で済ませる
 
@@ -60,7 +61,7 @@ PR の状態は `pull_request_read` の `get_check_runs`、ブランチの進捗
 次を**すべて**満たしたときだけ、何もせずに終えてよい。1 つでも欠けたら
 「確認できていない」であって「何もない」ではない。
 
-- [ ] 入口 1〜5 をすべて見た（見ていない入口があるなら、そう言う）
+- [ ] 入口 1〜6 をすべて見た（見ていない入口があるなら、そう言う）
 - [ ] open の `error-triage` / `content-report` Issue が 0 件
 - [ ] 自分が開いた PR がすべて **緑かつマージ可能**（赤い PR を「レビュー待ち」と呼ばない）
 - [ ] オーナーへ投げた判断待ちが、投げっぱなしになっていない（何を待っているか言える）

@@ -301,7 +301,6 @@ describe("#1375 / #1834 記録済み・保存済みの色", () => {
 	});
 });
 
-
 /*
 #1264 【設計】結果フィードから店舗詳細へ行く導線。
 
@@ -331,7 +330,7 @@ describe("#1264 ActionButtons の店舗詳細への導線", () => {
 		expect(mockPush).toHaveBeenCalledTimes(1);
 		expect(mockPush).toHaveBeenCalledWith({
 			pathname: "/[locale]/restaurant/[restaurantId]",
-			params: { locale: "ja-JP", restaurantId: RESTAURANT_ID },
+			params: { locale: "ja-JP", restaurantId: RESTAURANT_ID, post: DISH_MEDIA_ID },
 		});
 	});
 

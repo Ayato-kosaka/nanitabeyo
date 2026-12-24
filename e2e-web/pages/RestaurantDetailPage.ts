@@ -44,6 +44,19 @@ export class RestaurantDetailPage {
 	 * 検証するためだけに残している（`placeBidButton` と同じ扱い）
 	 */
 	readonly googleMapsButton: Locator;
+	/** #2194 店名（本文側。ヘッダーのタイトルは画面名） */
+	readonly name: Locator;
+	/** #2194 上部の大きな写真・動画 */
+	readonly heroItems: Locator;
+	/** #2194 下に固定した主ボタン。電話がある店は «電話する»、無い店は «経路を見る» のどちらか 1 つ */
+	readonly callButton: Locator;
+	readonly directionsPrimaryButton: Locator;
+	/** #1933 «この情報が違う» と、開いたシートの中身 */
+	readonly reportButton: Locator;
+	readonly reportValueInput: Locator;
+	readonly reportSubmitButton: Locator;
+	readonly reportAccepted: Locator;
+	readonly reportAcceptedCloseButton: Locator;
 	/** 料理カテゴリ選択画面のタイトル */
 	readonly dishCategoryTitle: Locator;
 	/** 料理カテゴリの検索入力欄（`DishCategoryAutocomplete` の既定 testID 接頭辞 + `-input`） */
@@ -84,6 +97,15 @@ export class RestaurantDetailPage {
 		this.postPhotoButton = page.getByTestId("restaurant-detail-post-photo-button");
 		this.placeBidButton = page.getByTestId("restaurant-detail-place-bid-button");
 		this.googleMapsButton = page.getByTestId("restaurant-detail-google-maps-button");
+		this.name = page.getByTestId("restaurant-detail-name");
+		this.heroItems = page.getByTestId("restaurant-detail-hero-item");
+		this.callButton = page.getByTestId("restaurant-detail-call-button");
+		this.directionsPrimaryButton = page.getByTestId("restaurant-detail-directions-primary-button");
+		this.reportButton = page.getByTestId("restaurant-detail-report-button");
+		this.reportValueInput = page.getByTestId("restaurant-report-value-input");
+		this.reportSubmitButton = page.getByTestId("restaurant-report-submit");
+		this.reportAccepted = page.getByTestId("restaurant-report-accepted");
+		this.reportAcceptedCloseButton = page.getByTestId("restaurant-report-accepted-close");
 		this.dishCategoryTitle = page.getByTestId("dish-category-screen-title");
 		this.dishCategoryInput = page.getByTestId("dish-category-search-input");
 		this.feed = page.getByTestId("restaurant-feed-screen");
@@ -92,6 +114,11 @@ export class RestaurantDetailPage {
 		this.backButton = page.getByTestId("restaurant-detail-screen-back");
 		this.dishCategoryBackButton = page.getByTestId("dish-category-screen-back");
 		this.firstReviewTile = page.getByTestId("restaurant-review-tile").first();
+	}
+
+	/** #1933 報告シートの項目（`shared/api/v1/constants/restaurantReports.ts` の値） */
+	reportField(field: string): Locator {
+		return this.page.getByTestId(`restaurant-report-field-${field}`);
 	}
 
 	/** 店舗詳細へ直接遷移する（locale プレフィックス必須） */

@@ -55,16 +55,22 @@ export type Database = {
         Row: {
           description: string | null
           key: string
+          updated_at: string
+          updated_by: string
           value: string
         }
         Insert: {
           description?: string | null
           key: string
+          updated_at?: string
+          updated_by?: string
           value: string
         }
         Update: {
           description?: string | null
           key?: string
+          updated_at?: string
+          updated_by?: string
           value?: string
         }
         Relationships: []
@@ -1074,16 +1080,22 @@ export type Database = {
           description: string
           id: string
           name: string
+          updated_at: string
+          updated_by: string
         }
         Insert: {
           description: string
           id: string
           name: string
+          updated_at?: string
+          updated_by?: string
         }
         Update: {
           description?: string
           id?: string
           name?: string
+          updated_at?: string
+          updated_by?: string
         }
         Relationships: []
       }
@@ -1093,6 +1105,8 @@ export type Database = {
           id: string
           name: string
           purpose: Database["dev"]["Enums"]["prompt_families_purpose"]
+          updated_at: string
+          updated_by: string
           weight: number
         }
         Insert: {
@@ -1100,6 +1114,8 @@ export type Database = {
           id: string
           name: string
           purpose: Database["dev"]["Enums"]["prompt_families_purpose"]
+          updated_at?: string
+          updated_by?: string
           weight: number
         }
         Update: {
@@ -1107,6 +1123,8 @@ export type Database = {
           id?: string
           name?: string
           purpose?: Database["dev"]["Enums"]["prompt_families_purpose"]
+          updated_at?: string
+          updated_by?: string
           weight?: number
         }
         Relationships: []
@@ -1170,6 +1188,8 @@ export type Database = {
           improvement_note: string | null
           metadata: Json | null
           prompt_text: string
+          updated_at: string
+          updated_by: string
           variant_number: number
         }
         Insert: {
@@ -1179,6 +1199,8 @@ export type Database = {
           improvement_note?: string | null
           metadata?: Json | null
           prompt_text: string
+          updated_at?: string
+          updated_by?: string
           variant_number: number
         }
         Update: {
@@ -1188,6 +1210,8 @@ export type Database = {
           improvement_note?: string | null
           metadata?: Json | null
           prompt_text?: string
+          updated_at?: string
+          updated_by?: string
           variant_number?: number
         }
         Relationships: [
@@ -1533,14 +1557,20 @@ export type Database = {
         Row: {
           permission_id: string
           role_id: string
+          updated_at: string
+          updated_by: string
         }
         Insert: {
           permission_id: string
           role_id: string
+          updated_at?: string
+          updated_by?: string
         }
         Update: {
           permission_id?: string
           role_id?: string
+          updated_at?: string
+          updated_by?: string
         }
         Relationships: [
           {
@@ -1564,16 +1594,22 @@ export type Database = {
           description: string
           id: string
           name: string
+          updated_at: string
+          updated_by: string
         }
         Insert: {
           description: string
           id: string
           name: string
+          updated_at?: string
+          updated_by?: string
         }
         Update: {
           description?: string
           id?: string
           name?: string
+          updated_at?: string
+          updated_by?: string
         }
         Relationships: []
       }
@@ -1628,6 +1664,36 @@ export type Database = {
           target_type?: string
           token_digest?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      static_master_changes: {
+        Row: {
+          after: Json | null
+          before: Json | null
+          changed_at: string
+          changed_by: string
+          id: number
+          operation: string
+          table_name: string
+        }
+        Insert: {
+          after?: Json | null
+          before?: Json | null
+          changed_at?: string
+          changed_by: string
+          id?: never
+          operation: string
+          table_name: string
+        }
+        Update: {
+          after?: Json | null
+          before?: Json | null
+          changed_at?: string
+          changed_by?: string
+          id?: never
+          operation?: string
+          table_name?: string
         }
         Relationships: []
       }
@@ -1691,14 +1757,20 @@ export type Database = {
       user_roles: {
         Row: {
           role_id: string
+          updated_at: string
+          updated_by: string
           user_id: string
         }
         Insert: {
           role_id: string
+          updated_at?: string
+          updated_by?: string
           user_id: string
         }
         Update: {
           role_id?: string
+          updated_at?: string
+          updated_by?: string
           user_id?: string
         }
         Relationships: [
@@ -1774,7 +1846,9 @@ export type Database = {
         | "warn"
         | "error"
       payout_status: "pending" | "paid" | "refunded"
-      prompt_families_purpose: "spot_guide_manuscript"
+      prompt_families_purpose:
+        | "spot_guide_manuscript"
+        | "dish_category_recommendations"
       restaurant_bid_status: "pending" | "paid" | "refunded"
     }
     CompositeTypes: {
@@ -1918,7 +1992,10 @@ export const Constants = {
         "error",
       ],
       payout_status: ["pending", "paid", "refunded"],
-      prompt_families_purpose: ["spot_guide_manuscript"],
+      prompt_families_purpose: [
+        "spot_guide_manuscript",
+        "dish_category_recommendations",
+      ],
       restaurant_bid_status: ["pending", "paid", "refunded"],
     },
   },

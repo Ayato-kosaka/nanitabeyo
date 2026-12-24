@@ -126,17 +126,6 @@ export const useLocationSearch = () => {
 
 				setSuggestions(placesResponse);
 				setStatus(placesResponse.length > 0 ? "success" : "empty");
-
-				// Keep mock implementation as fallback (commented out as requested)
-				// // Simulate API delay
-				// await new Promise((resolve) => setTimeout(resolve, 300));
-				// // Filter mock data based on query
-				// const filtered = mockPlacePredictions.filter(
-				// 	(prediction) =>
-				// 		prediction.text.toLowerCase().includes(query.toLowerCase()) ||
-				// 		prediction.mainText.toLowerCase().includes(query.toLowerCase()),
-				// );
-				// setSuggestions(filtered);
 			} catch (error) {
 				if (latestRequestIdRef.current !== requestId) return;
 

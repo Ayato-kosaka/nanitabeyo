@@ -1,0 +1,62 @@
+import type { MessageSettings } from "@shared/contracts/messaging";
+import { useSearchParams } from "react-router";
+import { useT } from "../../lib/i18n";
+import { useStore } from "../../lib/store";
+import { ErrorState, LinkTabs, Notice, Page, SkeletonRows } from "../../ui";
+import { useRead } from "../guests/request";
+import { LogTab } from "./LogTab";
+import { messagingMessages } from "./messages";
+import { SendingTab } from "./SendingTab";
+import { TextsTab } from "./TextsTab";
+
+const TABS = ["texts", "sending", "log"] as const;
+
+/** お客様への文面: 文を直す・送り方を決める・送った記録を見る */
+export function MessagingView() {
+	const t = useT(messagingMessages);
+	const { store } = useStore();
+	const [params] = useSearchParams();
+	const tab = TABS.find((name) => name === params.get("show")) ?? "texts";
+	const root = `/app/${store.id}/settings/messages`;
+	const query = useRead<MessageSettings>("messages", "/messages/templates");
+	const settings = query.data;
+	return (
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			isDemo={settings?.isPractice}
+			toolbar={
+				<LinkTabs
+					label={t("tabs")}
+					items={TABS.map((name) => ({
+						to: name === "texts" ? root : `${root}?show=${name}`,
+						label: t(name),
+						isActive: name === tab,
+					}))}
+				/>
+			}>
+			{settings ? (
+				<>
+					{settings.isPractice && (
+						<div className="pb-5">
+							<Notice tone="warn" title={t("practiceTitle")}>
+								<p>{t("practiceBody")}</p>
+							</Notice>
+						</div>
+					)}
+					{tab === "texts" ? (
+						<TextsTab settings={settings} />
+					) : tab === "sending" ? (
+						<SendingTab settings={settings} />
+					) : (
+						<LogTab />
+					)}
+				</>
+			) : query.isError ? (
+				<ErrorState error={query.error} onRetry={() => void query.refetch()} />
+			) : (
+				<SkeletonRows />
+			)}
+		</Page>
+	);
+}

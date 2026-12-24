@@ -1,0 +1,71 @@
+import { useT } from "../../lib/i18n";
+import { Button, Sheet } from "../../ui";
+import { uiMessages } from "../../ui/messages";
+import { BookingFields } from "./booking/BookingFields";
+import { BookingSummary } from "./booking/BookingSummary";
+import { bookingMessages } from "./booking/messages";
+import { useNewBooking } from "./booking/useNewBooking";
+import type { NewReservationDraft } from "./useLedgerDate";
+
+/**
+ * 電話を受けながら入れる。人数と時刻を決めた時点で «入る卓» が出て、入らないときは入れる方法をその場で出す。
+ */
+export function ReservationForm({
+	date,
+	draft,
+	onClose,
+	onCreated,
+	onOpenReservation,
+}: {
+	date: string;
+	draft: NewReservationDraft;
+	onClose: () => void;
+	onCreated: (id: string, date: string) => void;
+	onOpenReservation: (id: string, date: string) => void;
+}) {
+	const t = useT(bookingMessages);
+	const ui = useT(uiMessages);
+	const booking = useNewBooking({ ...draft, date });
+	const canSave = booking.view !== null && !booking.needsTables;
+	const save = async () => {
+		const id = await booking.save();
+		if (id) onCreated(id, booking.date);
+	};
+	return (
+		<Sheet
+			isOpen
+			onClose={onClose}
+			title={t("title")}
+			footer={
+				<>
+					{canSave && <BookingSummary booking={booking} />}
+					<Button size="l" onClick={onClose}>
+						{ui("back")}
+					</Button>
+					{canSave && (
+						<Button
+							size="l"
+							variant="primary"
+							className="flex-1"
+							isBusy={booking.isBusy}
+							disabledReason={booking.blockedReason}
+							onClick={() => void save()}>
+							{booking.saveLabel}
+						</Button>
+					)}
+				</>
+			}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					void save();
+				}}>
+				<BookingFields booking={booking} onOpenReservation={(id) => onOpenReservation(id, booking.date)} />
+				{/* Enter で送れるように。見えるボタンは下に固定してある */}
+				<button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">
+					{booking.saveLabel}
+				</button>
+			</form>
+		</Sheet>
+	);
+}

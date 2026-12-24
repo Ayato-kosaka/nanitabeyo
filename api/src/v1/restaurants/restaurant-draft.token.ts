@@ -173,8 +173,7 @@ function isSignedPayloadShape(value: unknown): value is SignedPayload {
     (v.plusCodeJson === null || typeof v.plusCodeJson === 'string') &&
     typeof v.address === 'string' &&
     (v.countryCode === null || typeof v.countryCode === 'string') &&
-    (v.subterritoryCode === null ||
-      typeof v.subterritoryCode === 'string') &&
+    (v.subterritoryCode === null || typeof v.subterritoryCode === 'string') &&
     typeof v.exp === 'number'
   );
 }

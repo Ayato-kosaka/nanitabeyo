@@ -19,11 +19,7 @@ import { PaginatedResponse } from "./paginated-response";
  *   **この列が無ければ `country_code` へ落ちる**ので、外しても決まらなくなるのは
  *   `country_code` も空な 12 行だけで、そこは従来どおりユーザーに選ばせる
  */
-export const DROPPED_RESTAURANT_COLUMNS = [
-  "image_url",
-  "plus_code",
-  "address_components",
-] as const;
+export const DROPPED_RESTAURANT_COLUMNS = ["image_url", "plus_code", "address_components"] as const;
 
 type DroppedRestaurantColumns = (typeof DROPPED_RESTAURANT_COLUMNS)[number];
 
@@ -35,9 +31,7 @@ type DroppedRestaurantColumns = (typeof DROPPED_RESTAURANT_COLUMNS)[number];
  *
  * ⚠️ 列が DB から落ちたあとも、この関数は何も壊さない（無いキーの `delete` は no-op）。
  */
-export const stripDroppedRestaurantColumns = <T extends object>(
-	row: T,
-): Omit<T, DroppedRestaurantColumns> => {
+export const stripDroppedRestaurantColumns = <T extends object>(row: T): Omit<T, DroppedRestaurantColumns> => {
 	const stripped = { ...row } as Record<string, unknown>;
 	for (const column of DROPPED_RESTAURANT_COLUMNS) delete stripped[column];
 	return stripped as Omit<T, DroppedRestaurantColumns>;
@@ -127,10 +121,52 @@ export type GetRestaurantOpeningHoursResponse = {
 		/** その曜日の営業コマ。`HH:MM`（店の現地時刻）。`crossesMidnight` なら閉店は翌日 */
 		spans: { opensAt: string; closesAt: string; crossesMidnight: boolean }[];
 	}[];
+	/**
+	 * #2194 今日から 60 日の «ふだんと違う日»（臨時休業・特別営業・祝日の休み）。日付の順。
+	 * `spans` が空なら休み。`days` が空でも、休みだけ分かっていることがある。
+	 * 省略できるのは、先に配ったアプリが古い API に当たることがあるため。
+	 */
+	exceptions?: {
+		/** YYYY-MM-DD */
+		date: string;
+		spans: { opensAt: string; closesAt: string; crossesMidnight: boolean }[];
+	}[];
 	/** 週の中で実際に採られた出所（`official_site` / `osm` など）。曜日ごとに違いうる */
 	sources: string[];
 	/** いちばん新しい取得時刻（ISO 8601）。データが無ければ null */
 	fetchedAt: string | null;
+};
+
+/** 店の公式 SNS として出す種類。並びは画面の並び */
+export const RESTAURANT_PROFILE_LINK_KINDS = ["instagram", "x", "tiktok", "facebook"] as const;
+export type RestaurantProfileLinkKind = (typeof RESTAURANT_PROFILE_LINK_KINDS)[number];
+
+/**
+ * GET /v1/restaurants/:id/profile のレスポンス型
+ *
+ * #2194 店詳細に出す «店の連絡先と場所»。**無い項目は null / 空配列で返し、画面は欄ごと出さない**
+ * （「情報なし」とは書かない）。
+ *
+ * ⚠️ **公式サイトは返さない。** 保存してある住所の 2 割強は既に死んでいて、失効した住所が
+ * 無関係な業者へ転売された例もある（#1884）。生きていることを確かめる仕組みができるまで、
+ * 画面にも構造化データにも出さない。
+ */
+export type GetRestaurantProfileResponse = {
+	/** 表示用の 1 行住所 */
+	address: string | null;
+	/** `e164` は発信用、`display` は画面に出す書き方（日本の番号は `03-0000-1234`） */
+	phone: { e164: string; display: string } | null;
+	/** 店の公式 SNS。種類ごとに高々 1 つ。URL は種類のドメインと一致することを確かめてある */
+	links: { kind: RestaurantProfileLinkKind; url: string }[];
+	/** 地図の中心 */
+	mapCenter: { lat: number; lng: number };
+	/**
+	 * 店の持ち主が確かめられていて、店が自分でページを持っているか。
+	 *
+	 * 予約・メニュー・写真・お知らせは、これが true の店でだけ取りに行く。ほとんどの店は false なので、
+	 * ここに 1 項目足すだけで «店を開くたびに空の返事を 5 つ待つ» を避けられる。
+	 */
+	isManagedByStore: boolean;
 };
 
 /** GET /v1/restaurants/:id のレスポンス型 */

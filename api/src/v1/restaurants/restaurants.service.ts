@@ -29,6 +29,7 @@ import {
   QueryRestaurantsByGooglePlaceIdResponse,
   GetRestaurantByIdResponse,
   GetRestaurantOpeningHoursResponse,
+  GetRestaurantProfileResponse,
   ErrorCode,
 } from '@shared/v1/res';
 import { RestaurantsRepository } from './restaurants.repository';
@@ -57,12 +58,27 @@ import {
 } from './restaurant-display-address';
 // #1666 «どの出所を採るか» と «曜日ごとの並べ方» は判定側と同じ 1 実装を使う
 import {
+  buildHoursExceptionDays,
   buildWeeklyOpeningHours,
   minutesToHhMm,
   usedHoursSources,
   type RestaurantOpeningHourRow,
+  type WeeklyOpeningHoursDay,
 } from '../../../../shared/utils/openingHours';
 import { timeColumnToMinutes } from './restaurant-opening-status';
+import { buildRestaurantProfile } from './restaurant-profile';
+import { isManagedByStore } from './managed-store';
+
+/** 店のページに «ふだんと違う日» を何日先まで出すか */
+const EXCEPTION_DAYS = 60;
+/** 店ごとの時差はまだ持っていない（shared/utils/openingHours の注記）。日本の日付で «今日» を決める */
+const jstDate = (now: Date) =>
+  new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+const toSpan = (span: WeeklyOpeningHoursDay['spans'][number]) => ({
+  opensAt: minutesToHhMm(span.opensAtMinutes),
+  closesAt: minutesToHhMm(span.closesAtMinutes),
+  crossesMidnight: span.crossesMidnight,
+});
 
 @Injectable()
 export class RestaurantsService {
@@ -890,17 +906,36 @@ export class RestaurantsService {
   async getRestaurantOpeningHours(
     restaurantId: string,
   ): Promise<GetRestaurantOpeningHoursResponse> {
-    const rows = await this.prisma.withTransaction(
-      (tx: Prisma.TransactionClient) =>
-        this.repo.findRestaurantOpeningHours(tx, restaurantId),
+    const from = new Date(`${jstDate(new Date())}T00:00:00Z`);
+    const to = new Date(from.getTime() + EXCEPTION_DAYS * 86_400_000);
+    const [rows, exceptionRows] = await this.prisma.withTransaction(
+      async (tx: Prisma.TransactionClient) => [
+        await this.repo.findRestaurantOpeningHours(tx, restaurantId),
+        await this.repo.findUpcomingHoursExceptions(tx, restaurantId, from, to),
+      ],
     );
 
-    this.logger.debug('GetRestaurantOpeningHours', 'getRestaurantOpeningHours', {
-      restaurantId,
-      rowCount: rows.length,
-    });
+    this.logger.debug(
+      'GetRestaurantOpeningHours',
+      'getRestaurantOpeningHours',
+      {
+        restaurantId,
+        rowCount: rows.length,
+      },
+    );
 
-    if (rows.length === 0) return { days: [], sources: [], fetchedAt: null };
+    const exceptions = buildHoursExceptionDays(
+      exceptionRows.map((row) => ({
+        source: row.source,
+        exceptionDate: row.exception_date.toISOString().slice(0, 10),
+        isClosed: row.is_closed,
+        opensAtMinutes: row.opens_at && timeColumnToMinutes(row.opens_at),
+        closesAtMinutes: row.closes_at && timeColumnToMinutes(row.closes_at),
+      })),
+    ).map(({ date, spans }) => ({ date, spans: spans.map(toSpan) }));
+    if (rows.length === 0) {
+      return { days: [], exceptions, sources: [], fetchedAt: null };
+    }
 
     const hourRows: RestaurantOpeningHourRow[] = rows.map((row) => ({
       source: row.source,
@@ -912,14 +947,13 @@ export class RestaurantsService {
 
     const days = buildWeeklyOpeningHours(hourRows).map((day) => ({
       dayOfWeek: day.dayOfWeek,
-      spans: day.spans.map((span) => ({
-        opensAt: minutesToHhMm(span.opensAtMinutes),
-        closesAt: minutesToHhMm(span.closesAtMinutes),
-        crossesMidnight: span.crossesMidnight,
-      })),
+      spans: day.spans.map(toSpan),
     }));
 
+    // #2194 採らなかった出所の取得日を混ぜない（店の入力を出しながら、昨日の巡回日を添えることになる）
+    const sources = usedHoursSources(hourRows);
     const fetchedAt = rows
+      .filter((row) => sources.includes(row.source))
       .map((row) => row.fetched_at)
       .reduce<Date | null>(
         (latest, current) =>
@@ -929,9 +963,77 @@ export class RestaurantsService {
 
     return {
       days,
-      sources: usedHoursSources(hourRows),
+      exceptions,
+      sources,
       fetchedAt: fetchedAt?.toISOString() ?? null,
     };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* GET /v1/restaurants/:id/profile                                     */
+  /* ------------------------------------------------------------------ */
+  /**
+   * #2194 店詳細に出す «店の連絡先と場所»。**自前の表だけを読む。Google は呼ばない**
+   * （店を開くたびに課金と日次の枠を使う形にしない）。
+   */
+  async getRestaurantProfile(
+    restaurantId: string,
+  ): Promise<GetRestaurantProfileResponse> {
+    const source = await this.prisma.withTransaction(
+      async (tx: Prisma.TransactionClient) => {
+        const found = await this.repo.findRestaurantProfileSource(
+          tx,
+          restaurantId,
+        );
+        if (!found) return null;
+        return {
+          ...found,
+          isManagedByStore: await isManagedByStore(tx, restaurantId),
+        };
+      },
+    );
+    if (!source) throw new NotFoundException('Restaurant not found');
+
+    return buildRestaurantProfile(source);
+  }
+
+  /**
+   * #2194 店ページの «1 枚の絵» に使う画像のパス（GCS のオブジェクト。署名はしない）。
+   *
+   * アプリの店詳細と同じく、みんなの投稿 → 店の画像 の順。投稿の絵が選ばれたかどうかも
+   * 返す（検索結果へ出すかの判断に使う。`api/src/share/restaurant-page.html.ts`）。
+   */
+  async getRestaurantCoverImage(
+    restaurantId: string,
+  ): Promise<{ path: string; isFromPost: boolean } | null> {
+    return this.prisma.withTransaction(async (tx: Prisma.TransactionClient) => {
+      const posts =
+        await this.dishMediaRepository.findFallbackThumbnailsByRestaurantIds(
+          tx,
+          [restaurantId],
+        );
+      const post = posts.get(restaurantId);
+      if (post) return { path: post.thumbnail_path, isFromPost: true };
+
+      const restaurant = await this.repo.findRestaurantById(tx, restaurantId);
+      return restaurant?.image_path
+        ? { path: restaurant.image_path, isFromPost: false }
+        : null;
+    });
+  }
+
+  /** #2194 店ページのサイトマップに載せる店（投稿がある店だけ・新しい順） */
+  async listRestaurantsForSitemap(
+    limit: number,
+  ): Promise<{ id: string; lastPostedAt: Date }[]> {
+    const rows = await this.prisma.withTransaction(
+      (tx: Prisma.TransactionClient) =>
+        this.repo.findRestaurantsWithPosts(tx, limit),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      lastPostedAt: row.last_posted_at,
+    }));
   }
 
   /* ------------------------------------------------------------------ */

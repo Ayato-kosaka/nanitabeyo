@@ -38,4 +38,5 @@ WITH
         roh.crosses_midnight
       FROM restaurant_opening_hours roh
       JOIN nearby_restaurants nr ON nr.restaurant_id = roh.restaurant_id
-      WHERE roh.day_of_week IN (?,?);
+      WHERE roh.day_of_week IN (?,?)
+        OR roh.source = 'owner';

@@ -6,10 +6,9 @@
 「同期が succeeded で終わった」は「意図どおりに入った」ではない。
 2026-08-24 の事故は成功で終わった同期が 7 行を壊していた。
 
-**アプリが作った行を触っていないこと**を、行の中身で示す必要がある。
-9_1 の値 UPDATE は `created_by_source = 'pipeline'` の行にしか当たらないので、
-`user` の行に `address` / `country_code` が入っていたら、それはガードが
-破れた証拠になる（catalog 側は全行に値を持っているため）。
+⚠️ **アプリ製の行が上書きされていないかは、ここの件数からは分からない。**
+`user` の行にも、9_1 の空欄埋め（#1779）と、店か運営が確かめた値（#2194）が正しく入る。
+上書きは、同期の前の控えと突き合わせる `9_9_repair_overwritten_restaurants.py --mode report` で見る。
 
 **1 行も書き換えない。**
 """
@@ -54,21 +53,8 @@ def main() -> None:
             )
             LOGGER.info("restaurants（created_by_source 別）")
             LOGGER.info("  %-10s %8s %8s %8s %8s %8s", "source", "行数", "住所", "国", "seed", "名前配列")
-            user_with_values = 0
             for src, total, addr, cc, seed, names in cursor.fetchall():
                 LOGGER.info("  %-10s %8d %8d %8d %8d %8d", src, total, addr, cc, seed, names)
-                if src != "pipeline":
-                    user_with_values += addr + cc
-
-            # ★ ここが本題。アプリ製の行に catalog の値が入っていたらガードが破れている。
-            if user_with_values:
-                LOGGER.error(
-                    "❌ pipeline 以外の行に address/country_code が %d 件入っています。"
-                    "値 UPDATE のガードが効いていません",
-                    user_with_values,
-                )
-            else:
-                LOGGER.info("✅ アプリ製の行に catalog の値は 1 件も入っていない（ガードが効いている）")
 
             cursor.execute(
                 "SELECT kind, COUNT(*), COUNT(DISTINCT restaurant_id) FROM restaurant_links GROUP BY 1 ORDER BY 2 DESC"

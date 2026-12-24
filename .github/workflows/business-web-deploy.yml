@@ -1,0 +1,227 @@
+name: Business Web Deploy
+
+# ==============================================================================
+# 店向けの web（app-business: 紹介・ログイン・管理画面・予約台帳・店の予約ページ）を
+# Firebase Hosting の専用サイトへ出す。一般向け（firebase-hosting-deploy.yml）とは別のサイトで、
+# 片方を出しても、もう片方は変わらない。
+#
+# | target | サイト | API | 出せる ref | 検索 |
+# | --- | --- | --- | --- | --- |
+# | development | nanitabeyo-business-dev | api-development | どこからでも | 載せない |
+# | production | 変数 BUSINESS_HOSTING_SITE | api-production | main だけ | 紹介と予約ページだけ |
+#
+# ## 前提（人が 1 回だけ行う。docs/runbooks/release-store-features.md）
+# サイトを作る / Supabase にログイン後の戻り先を登録する。**外部への公開なので、最初の 1 回は
+# オーナーの許可を取ってから流すこと。** push で自動には出さない。
+#
+# ## 決まりごと
+# - 配る設定は firebase.json の定義から毎回作る（scripts/render-business-hosting-config.mjs）。
+#   ソースマップはそこで消える。**artifact にも上げない**（public リポジトリの artifact は誰でも落とせる）
+# - 出す前に手元の配信で、出した後に本物の URL で、同じ確認をする（scripts/check-business-hosting.mjs）
+# - `eas env:update` を呼ばない。EAS 側の共有の値を書き換え、全員の手元へ届いてしまう
+# ==============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "出す先"
+        required: true
+        default: development
+        type: choice
+        options:
+          - development
+          - production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: business-web-deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # ⚠️ この名前は scripts/release-drift.mjs が «いま何が出ているか» を引くのに使う。変えるなら両方直す
+    name: Business Web Deploy (${{ inputs.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: ${{ inputs.target }}
+    env:
+      TARGET: ${{ inputs.target }}
+
+    steps:
+      # 逃げ道を作らないこと（理由は docs/specs/deploy-branches.md と api-deploy.yml の同じ step）
+      - name: "🔒 production は main からのみ"
+        if: ${{ inputs.target == 'production' && github.ref_name != 'main' }}
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          echo "::error::production の店向け web は main からのみです。指定された ref: ${REF_NAME}"
+          exit 1
+
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 出す先の URL を決める
+        id: site
+        env:
+          PRODUCTION_SITE: ${{ vars.BUSINESS_HOSTING_SITE }}
+          PRODUCTION_URL: ${{ vars.BUSINESS_WEB_URL }}
+        run: |
+          set -euo pipefail
+          site=nanitabeyo-business-dev
+          url="https://${site}.web.app"
+          if [ "$TARGET" = "production" ]; then
+            if [ -z "$PRODUCTION_SITE" ]; then
+              echo "::error::環境 production の変数 BUSINESS_HOSTING_SITE が未設定です。本番のサイト名を決めて登録してください（docs/runbooks/release-store-features.md）。"
+              exit 1
+            fi
+            site="$PRODUCTION_SITE"
+            url="${PRODUCTION_URL:-https://${site}.web.app}"
+          fi
+          {
+            echo "site=$site"
+            echo "url=$url"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: pnpm をセットアップ
+        uses: pnpm/action-setup@v4
+
+      - name: Node をセットアップ
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 依存関係をインストール
+        run: pnpm install --frozen-lockfile
+
+      - name: EAS CLI をセットアップ
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # ログインに使う Supabase は一般向けと同じプロジェクトなので、値の置き場を 2 つに増やさない。
+      # どちらも端末に配られる値で、秘密ではない
+      - name: ビルドに焼き込む値をそろえる
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
+          COMMIT_ID: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          (cd app-expo && pnpx eas-cli env:pull "$TARGET" --non-interactive --path "$RUNNER_TEMP/eas.env")
+          value() { sed -n "s/^$1=//p" "$RUNNER_TEMP/eas.env" | tail -n 1 | sed -e "s/^[\"']//" -e "s/[\"']\$//"; }
+          url="$(value EXPO_PUBLIC_SUPABASE_URL)"
+          key="$(value EXPO_PUBLIC_SUPABASE_ANON_KEY)"
+          rm -f "$RUNNER_TEMP/eas.env"
+          if [ -z "$url" ] || [ -z "$key" ]; then
+            echo "::error::EAS の $TARGET 環境に EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY がありません。"
+            exit 1
+          fi
+          ref="$(sed -E 's#^https://([a-z0-9]+)\.supabase\.co/?$#\1#' <<< "$url")"
+          DATABASE_URL="postgresql://web@db.${ref}.supabase.co/postgres" bash scripts/assert-db-target.sh --environment "$TARGET"
+          {
+            echo "VITE_SUPABASE_URL=${url%/}"
+            echo "VITE_SUPABASE_ANON_KEY=$key"
+            echo "VITE_COMMIT_SHA=$COMMIT_ID"
+            echo "VITE_APP_VERSION=$(node -p "require('./app-business/package.json').version")"
+            # 部品の見本（/dev/ui）と手元の鍵で入る口は、開発用のサイトにだけ付ける
+            if [ "$TARGET" = "development" ]; then echo "VITE_ENABLE_DEV_TOOLS=1"; fi
+          } >> "$GITHUB_ENV"
+
+      - name: ビルド
+        run: pnpm --filter app-business build
+
+      - name: 配信の設定を作る（ソースマップはここで消える）
+        env:
+          BUSINESS_HOSTING_SITE: ${{ steps.site.outputs.site }}
+          BUSINESS_EMBED_ANCESTORS: ${{ vars.BUSINESS_EMBED_ANCESTORS }}
+        run: node scripts/render-business-hosting-config.mjs --target "$TARGET"
+
+      - name: 出す前に、手元の配信で確かめる
+        run: node scripts/check-business-hosting.mjs --config app-business/build/firebase.json
+
+      - name: Firebase の認証情報を用意
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GCP_SA_KEY" > "${RUNNER_TEMP}/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=${RUNNER_TEMP}/firebase-sa.json" >> "$GITHUB_ENV"
+
+      # 開発用のサイトに限り、未作成であればここで作成する。本番のサイトは名称の決定を伴うため、
+      # 自動では作成しない（docs/runbooks/release-store-features.md）
+      - name: 開発用のサイトが未作成であれば作成する
+        if: ${{ inputs.target == 'development' }}
+        env:
+          SITE: ${{ steps.site.outputs.site }}
+          FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID_PROD }}
+        run: |
+          set -euo pipefail
+          if pnpm exec firebase hosting:sites:get "$SITE" --project "$FIREBASE_PROJECT" --non-interactive > /dev/null 2>&1; then
+            echo "作成済み: ${SITE}"
+          else
+            pnpm exec firebase hosting:sites:create "$SITE" --project "$FIREBASE_PROJECT" --non-interactive
+          fi
+
+      # latest を取りに行かず、lockfile で固定した firebase-tools を使う（出す道具が日によって変わらない）
+      - name: Firebase Hosting へ出す
+        env:
+          SITE: ${{ steps.site.outputs.site }}
+          FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID_PROD }}
+        run: |
+          set -euo pipefail
+          pnpm exec firebase deploy \
+            --config app-business/build/firebase.json \
+            --only "hosting:${SITE}" \
+            --project "$FIREBASE_PROJECT" \
+            --message "$GITHUB_SHA" \
+            --non-interactive
+
+      - name: Firebase の認証情報を破棄
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/firebase-sa.json"
+
+      # 行き渡るまで数十秒かかることがあるので、少し待って取り直す
+      - name: 出した後に、本物の URL で確かめる
+        env:
+          SITE_URL: ${{ steps.site.outputs.url }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if node scripts/check-business-hosting.mjs --config app-business/build/firebase.json --base-url "$SITE_URL"; then
+              exit 0
+            fi
+            echo "… ${attempt} 回目は合いませんでした"
+            sleep 20
+          done
+          echo "::error::${SITE_URL} の配信の決まりが期待と違います（上を参照）。"
+          exit 1
+
+      - name: Playwright のブラウザを入れる
+        run: pnpm --filter e2e-business exec playwright install --with-deps chromium
+
+      - name: 出した後の通し（@smoke）
+        run: pnpm --filter e2e-business test:smoke
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ steps.site.outputs.url }}
+
+      - name: 通しの結果を残す
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-web-smoke-report
+          path: e2e-business/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: 出したもの
+        env:
+          SITE_URL: ${{ steps.site.outputs.url }}
+        run: |
+          echo "店向け web（${TARGET}）: ${SITE_URL} / ${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"

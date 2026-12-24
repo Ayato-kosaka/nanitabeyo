@@ -128,6 +128,18 @@ describe('#1666 営業時間の引き上げは候補集合に閉じている', (
     );
   });
 
+  /*
+  #2194 店が入れた行を 2 日ぶんしか引かないと、«今日の行が無い（＝定休）» が
+  «店は何も入れていない» に見え、OSM の営業時間で «営業» と判定してしまう。
+  */
+  it('店が入れた行（owner）は曜日で絞らずに引く', async () => {
+    const [hours] = await build();
+
+    expect(stripComments(hours.sql).replace(/\s+/g, ' ')).toMatch(
+      /WHERE roh\.day_of_week IN \([^)]*\) OR roh\.source = 'owner'/i,
+    );
+  });
+
   it('半径・KNN 上限・曜日はバインド変数で渡している', async () => {
     const [hours] = await build();
 

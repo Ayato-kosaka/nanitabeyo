@@ -194,16 +194,14 @@ def fetch_matches(catalog_run_id: str, limit: int | None):
     )
     if limit:
         sql += f"\nLIMIT {int(limit)}"
-    job_config = bigquery.QueryJobConfig(
-        query_parameters=[
+    rows = pipeline.execute(
+        sql,
+        [
             bigquery.ScalarQueryParameter("catalog_run_id", "STRING", catalog_run_id),
             bigquery.ScalarQueryParameter("radius_m", "FLOAT64", float(MATCH_RADIUS_M)),
             bigquery.ScalarQueryParameter("near_radius_m", "FLOAT64", float(NEAR_RADIUS_M)),
-        ]
+        ],
     )
-    rows = pipeline.client.query(
-        sql, job_config=job_config, location=pipeline.config.region
-    ).result()
     return [(r.google_place_id, r.opening_hours, r.match_tier) for r in rows]
 
 

@@ -1,4 +1,5 @@
 import type { BrowserContext, Page, Route } from "@playwright/test";
+import type { DishMediaEntry, QueryDishCategoryRecommendationsResponse } from "@shared/api/v1/res";
 
 /**
  * 🌐 ネットワーク観測ユーティリティ
@@ -234,4 +235,40 @@ export async function stubSavedDishCategories(
 			body: JSON.stringify({ success: true, data: { data: categories, nextCursor: null } }),
 		});
 	});
+}
+
+/**
+ * 料理の提案と、その検索結果を固定する（AI の生成も Google Places も呼ばない）。
+ *
+ * 結果画面より **先** を見たい spec のためのもの。提案・検索そのものを見る spec では使わないこと。
+ *
+ * @param entries 検索結果に出す料理メディア（1 件以上）
+ */
+export async function stubDishCategoryAndResults(context: BrowserContext, entries: DishMediaEntry[]): Promise<void> {
+	const fulfill = async (route: Route, data: unknown): Promise<void> => {
+		const origin = (await route.request().headerValue("origin")) ?? "*";
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			headers: {
+				"access-control-allow-origin": origin,
+				"access-control-allow-credentials": "true",
+			},
+			body: JSON.stringify({ success: true, data }),
+		});
+	};
+	const recommendations: QueryDishCategoryRecommendationsResponse = [
+		{
+			category: "ラーメン",
+			topicTitle: "ラーメン",
+			reason: "E2E 用の固定の提案",
+			categoryId: "Q1",
+			imageUrl: entries[0]?.dish_media.thumbnailImageUrl ?? "",
+			deepDiveFeatures: [],
+			isSaved: false,
+		},
+	];
+	await context.route("**/v1/dish-categories/recommendations*", (route) => fulfill(route, recommendations));
+	await context.route("**/v1/dish-media/search*", (route) => fulfill(route, entries));
+	await context.route("**/v1/dishes/bulk-import*", (route) => fulfill(route, entries));
 }

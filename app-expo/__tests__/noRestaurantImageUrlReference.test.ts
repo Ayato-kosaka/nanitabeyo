@@ -20,16 +20,7 @@ import path from "node:path";
 const APP_EXPO = path.join(__dirname, "..");
 
 /** 走査対象。ビルド成果物と依存は見ない */
-const SKIP_DIRS = new Set([
-	"node_modules",
-	".expo",
-	"android",
-	"ios",
-	"dist",
-	"build",
-	"coverage",
-	"__tests__",
-]);
+const SKIP_DIRS = new Set(["node_modules", ".expo", "android", "ios", "dist", "build", "coverage", "__tests__"]);
 
 /**
  * 例外。**«なぜ許すのか» を必ず書くこと**（書かないと次に読む人が同じ調査をやり直す）。
@@ -38,8 +29,6 @@ const ALLOWED: Record<string, string> = {
 	"features/myDishes/thumbnail.ts":
 		"「`restaurant.image_url` は使わない」という注意書き本体。ここが唯一の正で、" +
 		"消すと «なぜ imageUrls なのか» が追えなくなる",
-	"data/searchMockData.ts":
-		"モックデータ。Google の写真 URI を含む古い固定値で、表示経路ではない（#1779 で列と一緒に外す）",
 };
 
 function walk(dir: string, acc: string[] = []): string[] {

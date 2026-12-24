@@ -6,7 +6,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["dev"]
+  schemas  = ["ads", "booking", "business", "dev", "payments", "voice"]
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -31,9 +31,11 @@ model backend_event_logs {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model config {
-  key         String  @id
+  key         String   @id
   value       String
   description String?
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_by  String   @default(dbgenerated("CURRENT_USER"))
 
   @@schema("dev")
 }
@@ -98,6 +100,7 @@ model dish_categories {
   dish_category_localized_text        dish_category_localized_text[]
   dish_category_variants              dish_category_variants[]
   dishes                              dishes[]
+  restaurant_menu_items               restaurant_menu_items[]
 
   @@index([tags], map: "idx_dish_categories_tags", type: Gin)
   @@schema("dev")
@@ -243,6 +246,12 @@ model dish_media {
   thumbnail_processing_status    String
   render_type                    String                          @default("stored")
   deleted_at                     DateTime?                       @db.Timestamptz(6)
+  campaign_posts                 campaign_posts[]
+  daily_metrics                  daily_metrics[]
+  disclosures                    disclosures[]
+  outcome_events                 outcome_events[]
+  reward_ledger                  reward_ledger[]
+  reservations                   reservations[]
   dishes                         dishes                          @relation(fields: [dish_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users                          users?                          @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   dish_media_analysis_results    dish_media_analysis_results?
@@ -251,6 +260,9 @@ model dish_media {
   dish_media_likes               dish_media_likes[]
   dish_media_views               dish_media_views[]
   payouts                        payouts[]
+  restaurant_featured_media      restaurant_featured_media[]
+  restaurant_menu_item_media     restaurant_menu_item_media[]
+  restaurant_replies             restaurant_replies[]
 
   @@unique([id, dish_id], map: "uq_dish_media_id_dish_id")
   @@index([dish_id], map: "idx_dish_media_dish")
@@ -383,6 +395,7 @@ model dish_reviews {
   lock_no                Int                      @default(0)
   dishes                 dishes                   @relation(fields: [dish_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users                  users?                   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  restaurant_replies     restaurant_replies[]
 
   @@index([created_at], map: "idx_dish_reviews_created_at")
   @@index([dish_id], map: "idx_dish_reviews_dish")
@@ -515,6 +528,8 @@ model permissions {
   id               String             @id @db.Uuid
   name             String             @unique(map: "permissions_name_unique")
   description      String
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_by       String             @default(dbgenerated("CURRENT_USER"))
   role_permissions role_permissions[]
 
   @@index([name], map: "idx_permissions_name")
@@ -529,6 +544,8 @@ model prompt_families {
   description     String
   purpose         prompt_families_purpose
   weight          Int
+  updated_at      DateTime                @default(now()) @db.Timestamptz(6)
+  updated_by      String                  @default(dbgenerated("CURRENT_USER"))
   prompt_variants prompt_variants[]
 
   @@index([weight], map: "idx_prompt_families_weight")
@@ -570,6 +587,8 @@ model prompt_variants {
   improvement_note String?
   created_by       String
   metadata         Json?
+  updated_at       DateTime        @default(now()) @db.Timestamptz(6)
+  updated_by       String          @default(dbgenerated("CURRENT_USER"))
   prompt_families  prompt_families @relation(fields: [family_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([family_id, variant_number])
@@ -634,9 +653,10 @@ model restaurant_hours_exceptions {
   opens_at       DateTime?   @db.Time(6)
   closes_at      DateTime?   @db.Time(6)
   fetched_at     DateTime    @db.Timestamptz(6)
+  slot_no        Int         @default(0) @db.SmallInt
   restaurants    restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@id([restaurant_id, source, exception_date])
+  @@id([restaurant_id, source, exception_date, slot_no])
   @@index([restaurant_id, exception_date], map: "idx_restaurant_hours_exceptions_date")
   @@schema("dev")
 }
@@ -651,6 +671,9 @@ model restaurant_links {
   source        String
   fetched_at    DateTime    @default(now()) @db.Timestamptz(6)
   created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  hidden_at     DateTime?   @db.Timestamptz(6)
+  checked_at    DateTime?   @db.Timestamptz(6)
+  check_result  String?
   restaurants   restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([restaurant_id, kind, value])
@@ -695,6 +718,10 @@ model restaurant_reports {
   created_at          DateTime    @default(now()) @db.Timestamptz(6)
   updated_at          DateTime    @default(now()) @db.Timestamptz(6)
   lock_no             Int         @default(0)
+  store_id            String?     @db.Uuid
+  store_answer        String?
+  store_answered_by   String?     @db.Uuid
+  store_answered_at   DateTime?   @db.Timestamptz(6)
   restaurants         restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([reporter_user_id, restaurant_id, field], map: "uq_restaurant_reports_reporter_target")
@@ -724,12 +751,29 @@ model restaurants {
   address                     String?
   country_code                String?
   subterritory_code           String?
+  closed_at                   DateTime?                     @ignore @db.Timestamptz(6)
+  locked_columns              String[]                      @default([]) @ignore
+  campaigns                   campaigns[]
+  daily_metrics               daily_metrics[]
+  daily_store_metrics         daily_store_metrics[]
+  disclosures                 disclosures[]
+  outcome_events              outcome_events[]
+  store_ownership_disputes    store_ownership_disputes[]
+  stores                      stores[]
   dishes                      dishes[]
   restaurant_bids             restaurant_bids[]
+  restaurant_featured_media   restaurant_featured_media[]
   restaurant_hours_exceptions restaurant_hours_exceptions[]
   restaurant_links            restaurant_links[]
+  restaurant_menu_items       restaurant_menu_items[]
+  restaurant_menus            restaurant_menus[]
+  restaurant_news             restaurant_news[]
   restaurant_opening_hours    restaurant_opening_hours[]
+  restaurant_photos           restaurant_photos[]
+  restaurant_profiles         restaurant_profiles[]
+  restaurant_replies          restaurant_replies[]
   restaurant_reports          restaurant_reports[]
+  restaurant_social_accounts  restaurant_social_accounts[]
 
   @@index([created_by_source], map: "idx_restaurants_created_by_source")
   @@index([location], map: "idx_restaurants_location", type: Gist)
@@ -742,6 +786,8 @@ model restaurants {
 model role_permissions {
   role_id       String      @db.Uuid
   permission_id String      @db.Uuid
+  updated_at    DateTime    @default(now()) @db.Timestamptz(6)
+  updated_by    String      @default(dbgenerated("CURRENT_USER"))
   permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade)
   roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade)
 
@@ -757,6 +803,8 @@ model roles {
   id               String             @id @db.Uuid
   name             String             @unique(map: "roles_name_unique")
   description      String
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_by       String             @default(dbgenerated("CURRENT_USER"))
   role_permissions role_permissions[]
   user_roles       user_roles[]
 
@@ -825,9 +873,11 @@ model user_notification_preferences {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model user_roles {
-  user_id String @db.Uuid
-  role_id String @db.Uuid
-  roles   roles  @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  user_id    String   @db.Uuid
+  role_id    String   @db.Uuid
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String   @default(dbgenerated("CURRENT_USER"))
+  roles      roles    @relation(fields: [role_id], references: [id], onDelete: Cascade)
 
   @@id([user_id, role_id])
   @@index([role_id], map: "idx_user_roles_role_id")
@@ -856,6 +906,3111 @@ model users {
   restaurant_bids  restaurant_bids[]
 
   @@schema("dev")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model campaign_posts {
+  campaign_id     String     @db.Uuid
+  dish_media_id   String     @db.Uuid
+  creator_user_id String     @db.Uuid
+  is_opted_out    Boolean    @default(false)
+  notified_at     DateTime?  @db.Timestamptz(6)
+  created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  campaigns       campaigns  @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  dish_media      dish_media @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([campaign_id, dish_media_id])
+  @@index([dish_media_id], map: "idx_ads_campaign_posts_media")
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model campaigns {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String           @db.Uuid
+  restaurant_id       String           @db.Uuid
+  rule_version_id     String           @db.Uuid
+  title               String
+  message             String?
+  focus_menu_item_ids String[]         @default([]) @db.Uuid
+  status              String           @default("draft")
+  budget_minor        BigInt
+  charge_minor        BigInt
+  currency            String           @default("JPY") @db.Char(3)
+  starts_at           DateTime         @db.Timestamptz(6)
+  ends_at             DateTime         @db.Timestamptz(6)
+  review_note         String?
+  reviewed_by         String?          @db.Uuid
+  reviewed_at         DateTime?        @db.Timestamptz(6)
+  created_by          String           @db.Uuid
+  created_at          DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime         @default(now()) @db.Timestamptz(6)
+  lock_no             Int              @default(0)
+  campaign_posts      campaign_posts[]
+  restaurants         restaurants      @relation(fields: [restaurant_id], references: [id], onUpdate: NoAction)
+  rule_versions       rule_versions    @relation(fields: [rule_version_id], references: [id], onUpdate: NoAction)
+  stores              stores           @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+  disclosures         disclosures[]
+  reward_ledger       reward_ledger[]
+  settlements         settlements?
+
+  @@index([store_id, created_at(sort: Desc)], map: "idx_ads_campaigns_store")
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model coupon_redemptions {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  coupon_id      String       @db.Uuid
+  store_id       String       @db.Uuid
+  reservation_id String       @unique @db.Uuid
+  user_id        String?      @db.Uuid
+  status         String       @default("reserved")
+  verified_by    String?
+  checked_by     String?      @db.Uuid
+  bill_minor     BigInt?
+  reject_reason  String?
+  visited_at     DateTime?    @db.Timestamptz(6)
+  settled_at     DateTime?    @db.Timestamptz(6)
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime     @default(now()) @db.Timestamptz(6)
+  coupons        coupons      @relation(fields: [coupon_id], references: [id], onUpdate: NoAction)
+  reservations   reservations @relation(fields: [reservation_id], references: [id], onUpdate: NoAction)
+  stores         stores       @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([store_id, created_at(sort: Desc)], map: "idx_ads_coupon_redemptions_store")
+  @@index([user_id, store_id, created_at(sort: Desc)], map: "idx_ads_coupon_redemptions_user")
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model coupons {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id           String               @db.Uuid
+  title              String
+  benefit_kind       String
+  benefit_minor      BigInt?
+  percent_bp         Int?
+  currency           String               @default("JPY") @db.Char(3)
+  min_spend_minor    BigInt               @default(0)
+  per_party_limit    Int                  @default(1)
+  audience           String               @default("all")
+  reuse_days         Int                  @default(0)
+  valid_from         DateTime             @db.Date
+  valid_until        DateTime             @db.Date
+  is_active          Boolean              @default(true)
+  created_by         String               @db.Uuid
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  lock_no            Int                  @default(0)
+  coupon_redemptions coupon_redemptions[]
+  stores             stores               @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model creator_accounts {
+  user_id                     String    @id @db.Uuid
+  is_adult_confirmed          Boolean   @default(false)
+  resident_country            String?   @db.Char(2)
+  payout_method               String    @default("bank_transfer")
+  provider_account_id         String?   @unique
+  payout_details_encrypted    Bytes?
+  status                      String    @default("incomplete")
+  invoice_registration_number String?
+  terms_version               String?
+  terms_agreed_at             DateTime? @db.Timestamptz(6)
+  created_at                  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@schema("ads")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model daily_metrics {
+  restaurant_id String      @db.Uuid
+  dish_media_id String      @db.Uuid
+  date          DateTime    @db.Date
+  impressions   Int         @default(0)
+  viewers       Int         @default(0)
+  completes     Int         @default(0)
+  saves         Int         @default(0)
+  page_views    Int         @default(0)
+  map_opens     Int         @default(0)
+  phone_calls   Int         @default(0)
+  site_opens    Int         @default(0)
+  reservations  Int         @default(0)
+  visits        Int         @default(0)
+  updated_at    DateTime    @default(now()) @db.Timestamptz(6)
+  dish_media    dish_media  @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants   restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([restaurant_id, date, dish_media_id])
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model disclosures {
+  id                    String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dish_media_id         String       @db.Uuid
+  reason                String
+  sponsor_restaurant_id String?      @db.Uuid
+  campaign_id           String?      @db.Uuid
+  basis                 Json         @default("{}")
+  created_at            DateTime     @default(now()) @db.Timestamptz(6)
+  revoked_at            DateTime?    @db.Timestamptz(6)
+  revoked_by            String?      @db.Uuid
+  campaigns             campaigns?   @relation(fields: [campaign_id], references: [id], onUpdate: NoAction)
+  dish_media            dish_media   @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants           restaurants? @relation(fields: [sponsor_restaurant_id], references: [id], onUpdate: NoAction)
+
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model guest_passes {
+  user_id      String   @db.Uuid
+  period_start DateTime @db.Date
+  granted      Int
+  used         Int      @default(0)
+
+  @@id([user_id, period_start])
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model outcome_events {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           String
+  restaurant_id  String        @db.Uuid
+  dish_media_id  String?       @db.Uuid
+  reservation_id String?       @db.Uuid
+  actor_user_id  String?       @db.Uuid
+  source         String
+  dedupe_key     String        @unique
+  occurred_at    DateTime      @default(now()) @db.Timestamptz(6)
+  invalid_reason String?
+  dish_media     dish_media?   @relation(fields: [dish_media_id], references: [id], onUpdate: NoAction)
+  reservations   reservations? @relation(fields: [reservation_id], references: [id], onUpdate: NoAction)
+  restaurants    restaurants   @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([dish_media_id, occurred_at(sort: Desc)], map: "idx_ads_outcome_events_media")
+  @@index([restaurant_id, occurred_at(sort: Desc)], map: "idx_ads_outcome_events_restaurant")
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payout_batches {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  period_start DateTime       @unique @db.Date
+  status       String         @default("draft")
+  approved_by  String?        @db.Uuid
+  approved_at  DateTime?      @db.Timestamptz(6)
+  created_at   DateTime       @default(now()) @db.Timestamptz(6)
+  payout_items payout_items[]
+
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payout_items {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch_id             String         @db.Uuid
+  creator_user_id      String         @db.Uuid
+  gross_minor          BigInt
+  fee_minor            BigInt         @default(0)
+  withheld_tax_minor   BigInt         @default(0)
+  net_minor            BigInt
+  provider_transfer_id String?        @unique
+  status               String         @default("pending")
+  idempotency_key      String         @unique
+  updated_at           DateTime       @default(now()) @db.Timestamptz(6)
+  payout_batches       payout_batches @relation(fields: [batch_id], references: [id], onUpdate: NoAction)
+
+  @@unique([batch_id, creator_user_id], map: "uq_ads_payout_items")
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reward_ledger {
+  id              BigInt      @id @default(autoincrement())
+  creator_user_id String      @db.Uuid
+  campaign_id     String?     @db.Uuid
+  dish_media_id   String?     @db.Uuid
+  kind            String
+  amount_minor    BigInt
+  currency        String      @default("JPY") @db.Char(3)
+  available_at    DateTime?   @db.Timestamptz(6)
+  idempotency_key String      @unique
+  created_at      DateTime    @default(now()) @db.Timestamptz(6)
+  campaigns       campaigns?  @relation(fields: [campaign_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  dish_media      dish_media? @relation(fields: [dish_media_id], references: [id], onUpdate: NoAction)
+
+  @@index([creator_user_id, created_at(sort: Desc)], map: "idx_ads_reward_ledger_creator")
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model rule_versions {
+  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version               Int         @unique
+  platform_rate_bp      Int
+  creator_rate_bp       Int
+  surcharge_bp          Int         @default(0)
+  weights               Json        @default("{}")
+  cap_per_outcome_minor BigInt?
+  cap_per_creator_bp    Int?
+  min_budget_minor      BigInt      @default(0)
+  attribution_days      Int         @default(30)
+  hold_days             Int         @default(30)
+  min_payout_minor      BigInt      @default(0)
+  valid_from            DateTime    @default(now()) @db.Timestamptz(6)
+  created_at            DateTime    @default(now()) @db.Timestamptz(6)
+  campaigns             campaigns[]
+
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model settlements {
+  campaign_id       String    @id @db.Uuid
+  pool_minor        BigInt
+  distributed_minor BigInt
+  refund_minor      BigInt
+  snapshot          Json
+  confirmed_by      String?   @db.Uuid
+  confirmed_at      DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  campaigns         campaigns @relation(fields: [campaign_id], references: [id], onUpdate: NoAction)
+
+  @@schema("ads")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model areas {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id    String   @db.Uuid
+  name        String
+  width       Int      @default(1200)
+  height      Int      @default(800)
+  decorations Json     @default("[]")
+  sort_order  Int      @default(0)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  stores      stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tables      tables[]
+
+  @@index([store_id, sort_order], map: "idx_booking_areas_store")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model assignment_runs {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id         String   @db.Uuid
+  service_date     DateTime @db.Date
+  trigger          String
+  engine           String
+  status           String
+  based_on_seq     BigInt
+  moved_count      Int      @default(0)
+  unassigned_count Int      @default(0)
+  duration_ms      Int?
+  diff             Json     @default("[]")
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  stores           stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, service_date, created_at(sort: Desc)], map: "idx_booking_assignment_runs")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model calendar_overrides {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id     String      @db.Uuid
+  service_date DateTime    @db.Date
+  kind         String
+  start_minute Int?
+  end_minute   Int?
+  seat_type_id String?     @db.Uuid
+  series_id    String?     @db.Uuid
+  note         String?
+  public_note  String?
+  created_by   String?     @db.Uuid
+  created_at   DateTime    @default(now()) @db.Timestamptz(6)
+  seat_types   seat_types? @relation(fields: [seat_type_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "booking_calendar_overrides_seat_type_fkey")
+  stores       stores      @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, service_date], map: "idx_booking_calendar_overrides")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model change_log {
+  store_id     String    @db.Uuid
+  seq          BigInt
+  entity       String
+  entity_id    String    @db.Uuid
+  op           String
+  service_date DateTime? @db.Date
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  stores       stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([store_id, seq])
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model channel_connections {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id         String             @db.Uuid
+  kind             String
+  adapter          String
+  partner_app_id   String?            @db.Uuid
+  mode             String             @default("mock")
+  status           String             @default("active")
+  config           Json               @default("{}")
+  last_success_at  DateTime?          @db.Timestamptz(6)
+  last_error_at    DateTime?          @db.Timestamptz(6)
+  last_error       String?
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  partner_apps     partner_apps?      @relation(fields: [partner_app_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stores           stores             @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  channel_mappings channel_mappings[]
+  connection_keys  connection_keys[]
+  embed_launches   embed_launches[]
+  inbound_events   inbound_events[]
+  outbox           outbox[]
+  pos_tickets      pos_tickets[]
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model channel_mappings {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  connection_id       String              @db.Uuid
+  kind                String
+  external_id         String
+  external_name       String?
+  internal_id         String?             @db.Uuid
+  mapped_by           String              @default("auto")
+  updated_at          DateTime            @default(now()) @db.Timestamptz(6)
+  channel_connections channel_connections @relation(fields: [connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([connection_id, kind, external_id], map: "uq_booking_channel_mappings")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model client_mutations {
+  store_id       String   @db.Uuid
+  mutation_id    String   @db.Uuid
+  device_id      String?  @db.Uuid
+  device_seq     BigInt?
+  actor_staff_id String?  @db.Uuid
+  kind           String
+  payload_hash   String
+  outcome        String
+  result         Json
+  occurred_at    DateTime @db.Timestamptz(6)
+  applied_at     DateTime @default(now()) @db.Timestamptz(6)
+  stores         stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([store_id, mutation_id])
+  @@schema("booking")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model connection_keys {
+  api_key_id          String              @id @db.Uuid
+  connection_id       String              @db.Uuid
+  api_keys            api_keys            @relation(fields: [api_key_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  channel_connections channel_connections @relation(fields: [connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([connection_id], map: "idx_booking_connection_keys_connection")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model courses {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id              String                 @db.Uuid
+  menu_item_id          String?                @db.Uuid
+  name                  String
+  description           String?
+  price_amount          BigInt?
+  price_currency        String                 @default("JPY") @db.Char(3)
+  price_unit            String                 @default("person")
+  duration_minutes      Int?
+  min_party             Int                    @default(1)
+  max_party             Int                    @default(100)
+  lead_minutes          Int                    @default(0)
+  cutoff_days           Int?
+  cutoff_minute         Int?
+  daily_limit           Int?
+  days_of_week          Int[]                  @default([]) @db.SmallInt
+  image_paths           String[]               @default([])
+  translations          Json                   @default("{}")
+  available_from        DateTime?              @db.Date
+  available_until       DateTime?              @db.Date
+  service_period_ids    String[]               @default([]) @db.Uuid
+  seat_type_ids         String[]               @default([]) @db.Uuid
+  is_web_visible        Boolean                @default(true)
+  is_active             Boolean                @default(true)
+  sort_order            Int                    @default(0)
+  created_at            DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime               @default(now()) @db.Timestamptz(6)
+  lock_no               Int                    @default(0)
+  restaurant_menu_items restaurant_menu_items? @relation(fields: [menu_item_id], references: [id], onUpdate: NoAction)
+  stores                stores                 @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entry_links           entry_links[]
+  reservation_courses   reservation_courses[]
+  waitlist              waitlist[]
+
+  @@schema("booking")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model declined_requests {
+  id                       BigInt        @id @default(autoincrement())
+  store_id                 String        @db.Uuid
+  service_date             DateTime      @db.Date
+  start_minute             Int?
+  party_size               Int
+  source                   String
+  reason                   String
+  offered                  Json          @default("[]")
+  recovered_reservation_id String?       @db.Uuid
+  created_at               DateTime      @default(now()) @db.Timestamptz(6)
+  reservations             reservations? @relation(fields: [recovered_reservation_id], references: [id], onUpdate: NoAction)
+  stores                   stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, service_date], map: "idx_booking_declined_requests_store")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model duration_rules {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id          String           @db.Uuid
+  min_party         Int
+  max_party         Int
+  service_period_id String?          @db.Uuid
+  duration_minutes  Int
+  short_minutes     Int?
+  service_periods   service_periods? @relation(fields: [service_period_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores            stores           @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id], map: "idx_booking_duration_rules_store")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model embed_launches {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String              @db.Uuid
+  connection_id       String              @db.Uuid
+  api_key_id          String              @db.Uuid
+  role                String              @default("staff")
+  token_hash          String              @unique
+  view                String
+  context             Json                @default("{}")
+  staff_name          String?
+  expires_at          DateTime            @db.Timestamptz(6)
+  used_at             DateTime?           @db.Timestamptz(6)
+  session_hash        String?             @unique
+  session_expires_at  DateTime?           @db.Timestamptz(6)
+  revoked_at          DateTime?           @db.Timestamptz(6)
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  api_keys            api_keys            @relation(fields: [api_key_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  channel_connections channel_connections @relation(fields: [connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores              stores              @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model entry_links {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id     String         @db.Uuid
+  code         String         @unique
+  name         String
+  course_id    String?        @db.Uuid
+  is_active    Boolean        @default(true)
+  created_at   DateTime       @default(now()) @db.Timestamptz(6)
+  courses      courses?       @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  stores       stores         @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reservations reservations[]
+
+  @@index([store_id], map: "idx_booking_entry_links_store")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model guest_consents {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id       String        @db.Uuid
+  guest_id       String?       @db.Uuid
+  reservation_id String?       @db.Uuid
+  kind           String
+  version        String
+  text_sha256    String?
+  is_granted     Boolean
+  channel        String
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  guests         guests?       @relation(fields: [guest_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reservations   reservations? @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores         stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([guest_id, kind, created_at(sort: Desc)], map: "idx_booking_guest_consents_guest")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model guest_questions {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id     String   @db.Uuid
+  label        String
+  kind         String
+  options      Json     @default("[]")
+  translations Json     @default("{}")
+  is_required  Boolean  @default(false)
+  sort_order   Int      @default(0)
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  stores       stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model guests {
+  id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id         String           @db.Uuid
+  user_id                 String?          @db.Uuid
+  name                    String
+  name_kana               String?
+  company                 String?
+  phone_e164              String?
+  email                   String?          @db.Citext
+  birthday                DateTime?        @db.Date
+  allergies               String[]         @default([])
+  preferences             String?
+  note                    String?
+  tags                    String[]         @default([])
+  is_vip                  Boolean          @default(false)
+  is_blocked              Boolean          @default(false)
+  blocked_reason          String?
+  marketing_opt_in        Boolean          @default(false)
+  visit_count             Int              @default(0)
+  no_show_count           Int              @default(0)
+  cancel_count            Int              @default(0)
+  total_spend_amount      BigInt           @default(0)
+  first_visit_at          DateTime?        @db.Timestamptz(6)
+  last_visit_at           DateTime?        @db.Timestamptz(6)
+  imported_visit_count    Int              @default(0)
+  imported_first_visit_on DateTime?        @db.Date
+  imported_last_visit_on  DateTime?        @db.Date
+  merged_into_id          String?          @db.Uuid
+  anonymized_at           DateTime?        @db.Timestamptz(6)
+  created_at              DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime         @default(now()) @db.Timestamptz(6)
+  lock_no                 Int              @default(0)
+  guest_consents          guest_consents[]
+  guests                  guests?          @relation("guestsToguests", fields: [merged_into_id], references: [id], onUpdate: NoAction)
+  other_guests            guests[]         @relation("guestsToguests")
+  organizations           organizations    @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reservations            reservations[]
+  waitlist                waitlist[]
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model handover_notes {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String                @db.Uuid
+  service_date        DateTime              @db.Date
+  show_until          DateTime?             @db.Date
+  service_period_id   String?               @db.Uuid
+  body                String
+  is_pinned           Boolean               @default(false)
+  author_name         String?
+  created_by          String?               @db.Uuid
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  handover_note_reads handover_note_reads[]
+  service_periods     service_periods?      @relation(fields: [service_period_id], references: [id], onUpdate: NoAction)
+  stores              stores                @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, service_date], map: "idx_booking_handover_notes")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model import_jobs {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id    String        @db.Uuid
+  kind        String
+  status      String        @default("draft")
+  file_name   String?
+  file_path   String?
+  expires_at  DateTime?     @db.Timestamptz(6)
+  column_map  Json          @default("{}")
+  decisions   Json          @default("{}")
+  summary     Json          @default("{}")
+  created_by  String        @db.Uuid
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  finished_at DateTime?     @db.Timestamptz(6)
+  stores      stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  import_rows import_rows[]
+
+  @@index([store_id, created_at(sort: Desc)], map: "idx_booking_import_jobs")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model inbound_events {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  connection_id       String              @db.Uuid
+  event_id            String
+  topic               String
+  payload             Json
+  status              String              @default("received")
+  error               String?
+  received_at         DateTime            @default(now()) @db.Timestamptz(6)
+  processed_at        DateTime?           @db.Timestamptz(6)
+  channel_connections channel_connections @relation(fields: [connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([connection_id, event_id], map: "uq_booking_inbound_events")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model inbox_items {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id          String        @db.Uuid
+  kind              String
+  reservation_id    String?       @db.Uuid
+  payload           Json          @default("{}")
+  status            String        @default("open")
+  assignee_staff_id String?       @db.Uuid
+  handled_by        String?       @db.Uuid
+  handled_name      String?
+  handled_at        DateTime?     @db.Timestamptz(6)
+  created_at        DateTime      @default(now()) @db.Timestamptz(6)
+  staff             staff?        @relation(fields: [assignee_staff_id], references: [id], onUpdate: NoAction)
+  reservations      reservations? @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores            stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model message_templates {
+  store_id   String   @db.Uuid
+  kind       String
+  channel    String
+  language   String   @default("ja")
+  is_enabled Boolean  @default(true)
+  subject    String?
+  body       String?
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  stores     stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([store_id, kind, channel, language])
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model messages {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id         String        @db.Uuid
+  reservation_id   String?       @db.Uuid
+  waitlist_id      String?       @db.Uuid
+  batch_id         String?       @db.Uuid
+  kind             String
+  channel          String
+  language         String        @default("ja")
+  recipient_masked String?
+  subject          String?
+  body             String?
+  dedupe_key       String?       @unique
+  status           String        @default("queued")
+  provider_id      String?
+  error_code       String?
+  cost_milli       BigInt?
+  cost_currency    String?       @db.Char(3)
+  sent_at          DateTime?     @db.Timestamptz(6)
+  created_at       DateTime      @default(now()) @db.Timestamptz(6)
+  reservations     reservations? @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores           stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  waitlist         waitlist?     @relation(fields: [waitlist_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([reservation_id, created_at], map: "idx_booking_messages_reservation")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model outbox {
+  id                  BigInt               @id @default(autoincrement())
+  store_id            String               @db.Uuid
+  connection_id       String?              @db.Uuid
+  topic               String
+  coalesce_key        String?
+  payload             Json                 @default("{}")
+  status              String               @default("pending")
+  attempts            Int                  @default(0)
+  next_attempt_at     DateTime             @default(now()) @db.Timestamptz(6)
+  last_status_code    Int?
+  last_error          String?
+  created_at          DateTime             @default(now()) @db.Timestamptz(6)
+  sent_at             DateTime?            @db.Timestamptz(6)
+  channel_connections channel_connections? @relation(fields: [connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores              stores               @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model partner_apps {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                String                @unique
+  display_name        String
+  kind                String
+  webhook_url         String?
+  embed_origins       String[]              @default([])
+  secret_name         String?
+  defaults            Json                  @default("{}")
+  is_listed           Boolean               @default(false)
+  is_active           Boolean               @default(true)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  channel_connections channel_connections[]
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model pos_tickets {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String              @db.Uuid
+  connection_id       String              @db.Uuid
+  external_id         String
+  reservation_id      String?             @db.Uuid
+  match_status        String              @default("unmatched")
+  table_ids           String[]            @default([]) @db.Uuid
+  party_size          Int?
+  status              String              @default("open")
+  last_sequence       BigInt              @default(0)
+  last_hash           String?
+  last_state          Json                @default("{}")
+  opened_at           DateTime            @db.Timestamptz(6)
+  paid_at             DateTime?           @db.Timestamptz(6)
+  closed_at           DateTime?           @db.Timestamptz(6)
+  checks              Json                @default("[]")
+  total_amount        BigInt?
+  currency            String              @default("JPY") @db.Char(3)
+  updated_at          DateTime            @default(now()) @db.Timestamptz(6)
+  channel_connections channel_connections @relation(fields: [connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reservations        reservations?       @relation(fields: [reservation_id], references: [id], onUpdate: NoAction)
+  stores              stores              @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([connection_id, external_id], map: "uq_booking_pos_tickets")
+  @@index([store_id, opened_at(sort: Desc)], map: "idx_booking_pos_tickets_open")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reservation_courses {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reservation_id String       @db.Uuid
+  course_id      String?      @db.Uuid
+  name           String
+  quantity       Int
+  unit_amount    BigInt?
+  currency       String       @default("JPY") @db.Char(3)
+  note           String?
+  courses        courses?     @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  reservations   reservations @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([reservation_id], map: "idx_booking_reservation_courses")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reservation_events {
+  id             BigInt        @id @default(autoincrement())
+  store_id       String        @db.Uuid
+  reservation_id String?       @db.Uuid
+  entity         String        @default("reservation")
+  entity_id      String?       @db.Uuid
+  kind           String
+  actor_kind     String
+  actor_id       String?       @db.Uuid
+  actor_name     String?
+  device_id      String?       @db.Uuid
+  batch_id       String?       @db.Uuid
+  changes        Json          @default("{}")
+  occurred_at    DateTime      @default(now()) @db.Timestamptz(6)
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  devices        devices?      @relation(fields: [device_id], references: [id], onUpdate: NoAction)
+  reservations   reservations? @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores         stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([reservation_id, id], map: "idx_booking_reservation_events")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reservation_tables {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reservation_id String       @db.Uuid
+  store_id       String       @db.Uuid
+  table_id       String       @db.Uuid
+  start_at       DateTime     @db.Timestamptz(6)
+  end_at         DateTime     @db.Timestamptz(6)
+  is_blocking    Boolean      @default(true)
+  allow_overlap  Boolean      @default(false)
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  reservations   reservations @relation(fields: [reservation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores         stores       @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tables         tables       @relation(fields: [table_id], references: [id], onUpdate: NoAction)
+
+  @@unique([reservation_id, table_id], map: "uq_booking_reservation_tables")
+  @@index([store_id, start_at, end_at], map: "idx_booking_reservation_tables_store")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reservations {
+  id                                                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id                                           String                @db.Uuid
+  code                                               String
+  status                                             String
+  party_size                                         Int
+  child_count                                        Int                   @default(0)
+  start_at                                           DateTime              @db.Timestamptz(6)
+  end_at                                             DateTime              @db.Timestamptz(6)
+  service_date                                       DateTime              @db.Date
+  service_period_id                                  String?               @db.Uuid
+  source                                             String
+  source_media                                       String?
+  source_dish_media_id                               String?               @db.Uuid
+  external_id                                        String?
+  entry_link_id                                      String?               @db.Uuid
+  referred_from_store_id                             String?               @db.Uuid
+  guest_id                                           String?               @db.Uuid
+  guest_name                                         String?
+  guest_phone_e164                                   String?
+  guest_email                                        String?               @db.Citext
+  guest_language                                     String                @default("ja")
+  guest_request                                      String?
+  allergies                                          String[]              @default([])
+  occasion                                           String?
+  staff_note                                         String?
+  tags                                               String[]              @default([])
+  answers                                            Json                  @default("{}")
+  risk_flags                                         String[]              @default([])
+  is_private_hire                                    Boolean               @default(false)
+  seat_type_id                                       String?               @db.Uuid
+  lock_kind                                          String                @default("none")
+  lock_reason                                        String?
+  is_unassigned                                      Boolean               @default(true)
+  hold_expires_at                                    DateTime?             @db.Timestamptz(6)
+  request_expires_at                                 DateTime?             @db.Timestamptz(6)
+  override_reason                                    String?
+  late_minutes                                       Int?
+  confirmed_at                                       DateTime?             @db.Timestamptz(6)
+  guest_confirmed_at                                 DateTime?             @db.Timestamptz(6)
+  arrived_at                                         DateTime?             @db.Timestamptz(6)
+  seated_at                                          DateTime?             @db.Timestamptz(6)
+  paid_at                                            DateTime?             @db.Timestamptz(6)
+  left_at                                            DateTime?             @db.Timestamptz(6)
+  cancelled_at                                       DateTime?             @db.Timestamptz(6)
+  cancelled_by                                       String?
+  cancel_reason                                      String?
+  bill_amount                                        BigInt?
+  bill_currency                                      String                @default("JPY") @db.Char(3)
+  payment_status                                     String                @default("none")
+  is_disputed                                        Boolean               @default(false)
+  manage_token_hash                                  String?
+  idempotency_key                                    String?
+  taken_by_staff_id                                  String?               @db.Uuid
+  created_by_kind                                    String                @default("member")
+  created_by_id                                      String?               @db.Uuid
+  created_at                                         DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at                                         DateTime              @default(now()) @db.Timestamptz(6)
+  lock_no                                            Int                   @default(0)
+  coupon_redemptions                                 coupon_redemptions?
+  outcome_events                                     outcome_events[]
+  declined_requests                                  declined_requests[]
+  guest_consents                                     guest_consents[]
+  inbox_items                                        inbox_items[]
+  messages                                           messages[]
+  pos_tickets                                        pos_tickets[]
+  reservation_courses                                reservation_courses[]
+  reservation_events                                 reservation_events[]
+  reservation_tables                                 reservation_tables[]
+  entry_links                                        entry_links?          @relation(fields: [entry_link_id], references: [id], onUpdate: NoAction)
+  guests                                             guests?               @relation(fields: [guest_id], references: [id], onUpdate: NoAction)
+  stores_reservations_referred_from_store_idTostores stores?               @relation("reservations_referred_from_store_idTostores", fields: [referred_from_store_id], references: [id], onUpdate: NoAction)
+  seat_types                                         seat_types?           @relation(fields: [seat_type_id], references: [id], onUpdate: NoAction)
+  service_periods                                    service_periods?      @relation(fields: [service_period_id], references: [id], onUpdate: NoAction)
+  dish_media                                         dish_media?           @relation(fields: [source_dish_media_id], references: [id], onUpdate: NoAction)
+  stores_reservations_store_idTostores               stores                @relation("reservations_store_idTostores", fields: [store_id], references: [id], onUpdate: NoAction)
+  staff                                              staff?                @relation(fields: [taken_by_staff_id], references: [id], onUpdate: NoAction)
+  waitlist                                           waitlist[]
+  calls                                              calls[]
+
+  @@unique([store_id, code], map: "uq_booking_reservations_code")
+  @@index([store_id, service_date, start_at], map: "idx_booking_reservations_day")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model seat_types {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id           String               @db.Uuid
+  name               String
+  kind               String               @default("table")
+  is_web_visible     Boolean              @default(true)
+  is_smoking         Boolean              @default(false)
+  image_path         String?
+  sort_order         Int                  @default(0)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  calendar_overrides calendar_overrides[]
+  reservations       reservations[]
+  stores             stores               @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tables             tables[]
+  waitlist           waitlist[]
+
+  @@unique([store_id, name], map: "uq_booking_seat_types_name")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model service_days {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id          String    @db.Uuid
+  service_date      DateTime  @db.Date
+  state             String    @default("open")
+  frozen_at         DateTime? @db.Timestamptz(6)
+  frozen_by         String?   @db.Uuid
+  reviewed_snapshot Json?
+  reviewed_at       DateTime? @db.Timestamptz(6)
+  reviewed_by       String?   @db.Uuid
+  closed_at         DateTime? @db.Timestamptz(6)
+  report            Json?
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @db.Timestamptz(6)
+  stores            stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([store_id, service_date], map: "uq_booking_service_days")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model service_periods {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id          String           @db.Uuid
+  name              String
+  days_of_week      Int[]            @db.SmallInt
+  start_minute      Int
+  end_minute        Int
+  last_entry_minute Int
+  is_web_open       Boolean          @default(true)
+  start_minutes     Int[]            @default([])
+  sort_order        Int              @default(0)
+  is_active         Boolean          @default(true)
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  duration_rules    duration_rules[]
+  handover_notes    handover_notes[]
+  reservations      reservations[]
+  stores            stores           @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staff_sections    staff_sections[]
+
+  @@schema("booking")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model staff_sections {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id          String           @db.Uuid
+  service_date      DateTime         @db.Date
+  service_period_id String?          @db.Uuid
+  staff_id          String           @db.Uuid
+  table_ids         String[]         @default([]) @db.Uuid
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  service_periods   service_periods? @relation(fields: [service_period_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staff             staff            @relation(fields: [staff_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores            stores           @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, service_date], map: "idx_booking_staff_sections_day")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_settings {
+  store_id                      String    @id @db.Uuid
+  slot_minutes                  Int       @default(15)
+  turnover_minutes              Int       @default(0)
+  default_duration_minutes      Int       @default(120)
+  day_end_hour                  Int       @default(29)
+  web_enabled                   Boolean   @default(false)
+  web_paused_until              DateTime? @db.Timestamptz(6)
+  web_confirm_mode              String    @default("instant")
+  web_min_party                 Int       @default(1)
+  web_max_party                 Int       @default(8)
+  web_lead_minutes              Int       @default(60)
+  web_max_days_ahead            Int       @default(60)
+  web_change_deadline_minutes   Int       @default(180)
+  hold_minutes                  Int       @default(5)
+  arrival_max_groups            Int?
+  arrival_max_covers            Int?
+  concurrent_max_covers         Int?
+  early_min_party_days          Int?
+  holiday_rule                  String    @default("as_weekday")
+  offline_web_guard             String    @default("keep_last")
+  offline_min_free_tables       Int       @default(1)
+  auto_assign_enabled           Boolean   @default(true)
+  freeze_mode                   String    @default("auto")
+  freeze_minutes_before_open    Int       @default(120)
+  lock_minutes_before_start     Int       @default(60)
+  overrun_step_minutes          Int       @default(15)
+  auto_leave_minutes_after_paid Int?
+  request_expire_hours          Int       @default(24)
+  waitlist_enabled              Boolean   @default(true)
+  waitlist_offer_minutes        Int       @default(15)
+  late_alert_minutes            Int       @default(15)
+  cancel_policy_text            String?
+  remind_enabled                Boolean   @default(true)
+  remind_hours_before           Int       @default(24)
+  guest_note_prompt             String?
+  reply_to_email                String?   @db.Citext
+  updated_at                    DateTime  @default(now()) @db.Timestamptz(6)
+  lock_no                       Int       @default(0)
+  stores                        stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_sync {
+  store_id String @id @db.Uuid
+  last_seq BigInt @default(0)
+  stores   stores @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model table_blocks {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id   String   @db.Uuid
+  table_id   String?  @db.Uuid
+  start_at   DateTime @db.Timestamptz(6)
+  end_at     DateTime @db.Timestamptz(6)
+  series_id  String?  @db.Uuid
+  reason     String?
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  stores     stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tables     tables?  @relation(fields: [table_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, start_at, end_at], map: "idx_booking_table_blocks")
+  @@schema("booking")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model table_group_members {
+  group_id     String       @db.Uuid
+  table_id     String       @db.Uuid
+  table_groups table_groups @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tables       tables       @relation(fields: [table_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([group_id, table_id])
+  @@index([table_id], map: "idx_booking_table_group_members_table")
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model table_groups {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String                @db.Uuid
+  name                String?
+  min_party           Int
+  max_party           Int
+  priority            Int                   @default(100)
+  is_active           Boolean               @default(true)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  table_group_members table_group_members[]
+  stores              stores                @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tables {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id            String                @db.Uuid
+  area_id             String?               @db.Uuid
+  seat_type_id        String                @db.Uuid
+  name                String
+  min_party           Int                   @default(1)
+  max_party           Int
+  early_min_party     Int?
+  priority            Int                   @default(100)
+  is_shared           Boolean               @default(false)
+  is_web_sellable     Boolean               @default(true)
+  is_active           Boolean               @default(true)
+  pos_x               Float                 @default(0) @db.Real
+  pos_y               Float                 @default(0) @db.Real
+  width               Float                 @default(100) @db.Real
+  height              Float                 @default(100) @db.Real
+  rotation            Float                 @default(0) @db.Real
+  shape               String                @default("rect")
+  sort_order          Int                   @default(0)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  lock_no             Int                   @default(0)
+  reservation_tables  reservation_tables[]
+  table_blocks        table_blocks[]
+  table_group_members table_group_members[]
+  areas               areas?                @relation(fields: [area_id], references: [id], onUpdate: NoAction)
+  seat_types          seat_types            @relation(fields: [seat_type_id], references: [id], onUpdate: NoAction)
+  stores              stores                @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model waitlist {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id         String        @db.Uuid
+  kind             String
+  service_date     DateTime      @db.Date
+  party_size       Int
+  desired_from     DateTime?     @db.Timestamptz(6)
+  desired_to       DateTime?     @db.Timestamptz(6)
+  guest_id         String?       @db.Uuid
+  guest_name       String
+  guest_phone_e164 String?
+  guest_email      String?       @db.Citext
+  guest_language   String        @default("ja")
+  seat_type_id     String?       @db.Uuid
+  course_id        String?       @db.Uuid
+  ticket_no        Int?
+  token_hash       String?       @unique
+  status           String        @default("waiting")
+  notified_at      DateTime?     @db.Timestamptz(6)
+  offer_expires_at DateTime?     @db.Timestamptz(6)
+  reservation_id   String?       @db.Uuid
+  created_at       DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime      @default(now()) @db.Timestamptz(6)
+  messages         messages[]
+  courses          courses?      @relation(fields: [course_id], references: [id], onUpdate: NoAction)
+  guests           guests?       @relation(fields: [guest_id], references: [id], onUpdate: NoAction)
+  reservations     reservations? @relation(fields: [reservation_id], references: [id], onUpdate: NoAction)
+  seat_types       seat_types?   @relation(fields: [seat_type_id], references: [id], onUpdate: NoAction)
+  stores           stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("booking")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model api_keys {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id        String           @db.Uuid
+  name            String
+  kind            String           @default("partner")
+  environment     String           @default("test")
+  key_prefix      String
+  key_hash        String           @unique
+  scopes          String[]         @default([])
+  allowed_cidrs   String[]         @default([])
+  last_used_at    DateTime?        @db.Timestamptz(6)
+  last_used_ip    String?          @db.Inet
+  expires_at      DateTime?        @db.Timestamptz(6)
+  revoked_at      DateTime?        @db.Timestamptz(6)
+  revoked_by      String?          @db.Uuid
+  revoke_reason   String?
+  created_by      String           @db.Uuid
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  connection_keys connection_keys?
+  embed_launches  embed_launches[]
+  stores          stores           @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_logs {
+  id              BigInt        @id @default(autoincrement())
+  organization_id String        @db.Uuid
+  store_id        String?       @db.Uuid
+  actor_kind      String
+  actor_id        String?       @db.Uuid
+  actor_name      String?
+  on_behalf_of    String?       @db.Uuid
+  approval_id     String?       @db.Uuid
+  action          String
+  target_type     String
+  target_id       String?
+  result          String        @default("ok")
+  detail          Json          @default("{}")
+  device_id       String?       @db.Uuid
+  client_ref      String?       @db.Uuid
+  session_ref     String?       @db.Uuid
+  request_id      String?
+  ip              String?       @db.Inet
+  user_agent      String?
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  stores          stores?       @relation(fields: [store_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_business_audit_logs_org")
+  @@index([store_id, created_at(sort: Desc)], map: "idx_business_audit_logs_store")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model devices {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id             String               @db.Uuid
+  name                 String
+  kind                 String               @default("tablet")
+  max_role             String               @default("manager")
+  token_hash           String               @unique
+  previous_token_hash  String?
+  previous_valid_until DateTime?            @db.Timestamptz(6)
+  token_rotated_at     DateTime             @default(now()) @db.Timestamptz(6)
+  failed_pin_count     Int                  @default(0)
+  pin_locked_until     DateTime?            @db.Timestamptz(6)
+  registered_by        String               @db.Uuid
+  last_seen_at         DateTime?            @db.Timestamptz(6)
+  last_ip              String?              @db.Inet
+  app_version          String?
+  last_synced_seq      BigInt?
+  pending_count        Int                  @default(0)
+  revoked_at           DateTime?            @db.Timestamptz(6)
+  revoked_by           String?              @db.Uuid
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  reservation_events   reservation_events[]
+  device_pairings      device_pairings[]
+  stores               stores               @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  push_subscriptions   push_subscriptions[]
+  staff_sessions       staff_sessions[]
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model export_logs {
+  id              BigInt        @id @default(autoincrement())
+  organization_id String        @db.Uuid
+  store_id        String?       @db.Uuid
+  member_id       String?       @db.Uuid
+  kind            String
+  period_from     DateTime?     @db.Date
+  period_to       DateTime?     @db.Date
+  reason          String
+  row_count       Int
+  file_path       String?
+  expires_at      DateTime?     @db.Timestamptz(6)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  members         members?      @relation(fields: [member_id], references: [id], onUpdate: NoAction)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  stores          stores?       @relation(fields: [store_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_business_export_logs_org")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model feature_flags {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flag       String
+  store_id   String?  @db.Uuid
+  user_id    String?  @db.Uuid
+  enabled    Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  stores     stores?  @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invitations {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id  String             @db.Uuid
+  email            String             @db.Citext
+  display_name     String
+  token_hash       String             @unique
+  status           String             @default("pending")
+  expires_at       DateTime           @db.Timestamptz(6)
+  invited_by       String             @db.Uuid
+  sent_count       Int                @default(1)
+  last_sent_at     DateTime           @default(now()) @db.Timestamptz(6)
+  accepted_by      String?            @db.Uuid
+  accepted_at      DateTime?          @db.Timestamptz(6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  invitation_roles invitation_roles[]
+  organizations    organizations      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([organization_id, status], map: "idx_business_invitations_org")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model member_roles {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  member_id    String        @db.Uuid
+  store_id     String?       @db.Uuid
+  group_id     String?       @db.Uuid
+  role         String
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  store_groups store_groups? @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  members      members       @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores       stores?       @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id], map: "idx_business_member_roles_store")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model members {
+  id                                                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                         String               @db.Uuid
+  user_id                                                 String               @db.Uuid
+  display_name                                            String
+  email                                                   String?              @db.Citext
+  status                                                  String               @default("active")
+  last_active_at                                          DateTime?            @db.Timestamptz(6)
+  created_at                                              DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at                                              DateTime             @default(now()) @db.Timestamptz(6)
+  lock_no                                                 Int                  @default(0)
+  ai_connections                                          ai_connections[]
+  alert_deliveries                                        alert_deliveries[]
+  alert_recipients                                        alert_recipients[]
+  export_logs                                             export_logs[]
+  member_roles                                            member_roles[]
+  organizations                                           organizations        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  owner_transfers_owner_transfers_from_member_idTomembers owner_transfers[]    @relation("owner_transfers_from_member_idTomembers")
+  owner_transfers_owner_transfers_to_member_idTomembers   owner_transfers[]    @relation("owner_transfers_to_member_idTomembers")
+  push_subscriptions                                      push_subscriptions[]
+  staff                                                   staff[]
+  step_up_approvals                                       step_up_approvals[]
+
+  @@unique([organization_id, user_id], map: "uq_business_members_org_user")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model operators {
+  user_id         String            @id @db.Uuid
+  role            String
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  leads           leads[]
+  support_threads support_threads[]
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model organizations {
+  id                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                        String
+  kind                        String                      @default("corporation")
+  contact_email               String?                     @db.Citext
+  contact_phone               String?
+  representative_name         String?
+  postal_code                 String?
+  address                     String?
+  invoice_registration_number String?
+  status                      String                      @default("active")
+  require_mfa                 Boolean                     @default(false)
+  guest_retention_months      Int?                        @default(36)
+  closed_at                   DateTime?                   @db.Timestamptz(6)
+  close_reason                String?
+  purge_after                 DateTime?                   @db.Timestamptz(6)
+  created_by                  String                      @db.Uuid
+  created_at                  DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                    @default(now()) @db.Timestamptz(6)
+  lock_no                     Int                         @default(0)
+  guests                      guests[]
+  agreements                  agreements[]
+  ai_connections              ai_connections[]
+  alert_deliveries            alert_deliveries[]
+  alert_recipients            alert_recipients[]
+  audit_logs                  audit_logs[]
+  export_logs                 export_logs[]
+  invitations                 invitations[]
+  members                     members[]
+  owner_transfers             owner_transfers[]
+  role_permission_overrides   role_permission_overrides[]
+  sso_connections             sso_connections[]
+  store_change_requests       store_change_requests[]
+  store_groups                store_groups[]
+  stores                      stores[]
+  support_threads             support_threads[]
+  accounts                    accounts[]
+  billing_customers           billing_customers?
+  invoices                    invoices[]
+  subscriptions               subscriptions[]
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model push_subscriptions {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id   String    @db.Uuid
+  device_id  String?   @db.Uuid
+  member_id  String?   @db.Uuid
+  endpoint   String    @unique
+  keys       Json
+  kinds      String[]  @default([])
+  failed_at  DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  devices    devices?  @relation(fields: [device_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  members    members?  @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores     stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model role_permission_overrides {
+  organization_id String        @db.Uuid
+  role            String
+  permission      String
+  allowed         Boolean
+  updated_by      String        @db.Uuid
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([organization_id, role, permission])
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model staff {
+  id                                                               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id                                                         String              @db.Uuid
+  member_id                                                        String?             @db.Uuid
+  name                                                             String
+  role                                                             String              @default("staff")
+  pin_hash                                                         String?
+  pin_key_version                                                  Int?                @db.SmallInt
+  pin_updated_at                                                   DateTime?           @db.Timestamptz(6)
+  pin_failed_count                                                 Int                 @default(0)
+  pin_locked_until                                                 DateTime?           @db.Timestamptz(6)
+  color                                                            String?
+  sort_order                                                       Int                 @default(0)
+  is_active                                                        Boolean             @default(true)
+  left_on                                                          DateTime?           @db.Date
+  created_at                                                       DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                                       DateTime            @default(now()) @db.Timestamptz(6)
+  lock_no                                                          Int                 @default(0)
+  inbox_items                                                      inbox_items[]
+  reservations                                                     reservations[]
+  staff_sections                                                   staff_sections[]
+  members                                                          members?            @relation(fields: [member_id], references: [id], onUpdate: NoAction)
+  stores                                                           stores              @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staff_sessions                                                   staff_sessions[]
+  step_up_approvals_step_up_approvals_approver_staff_idTostaff     step_up_approvals[] @relation("step_up_approvals_approver_staff_idTostaff")
+  step_up_approvals_step_up_approvals_requested_by_staff_idTostaff step_up_approvals[] @relation("step_up_approvals_requested_by_staff_idTostaff")
+
+  @@schema("business")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_group_members {
+  group_id     String       @db.Uuid
+  store_id     String       @db.Uuid
+  store_groups store_groups @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores       stores       @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([group_id, store_id])
+  @@index([store_id], map: "idx_business_store_group_members_store")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_groups {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String                @db.Uuid
+  name                String
+  shares_availability Boolean               @default(false)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  invitation_roles    invitation_roles[]
+  member_roles        member_roles[]
+  store_group_members store_group_members[]
+  organizations       organizations         @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([organization_id], map: "idx_business_store_groups_org")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_verifications {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id        String    @db.Uuid
+  method          String
+  status          String    @default("pending")
+  code_hash       String?
+  code_expires_at DateTime? @db.Timestamptz(6)
+  attempts        Int       @default(0)
+  document_path   String?
+  evidence        Json      @default("{}")
+  requested_by    String    @db.Uuid
+  reviewed_by     String?   @db.Uuid
+  reviewed_at     DateTime? @db.Timestamptz(6)
+  reject_code     String?
+  review_note     String?
+  purge_after     DateTime? @db.Timestamptz(6)
+  purged_at       DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  stores          stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, created_at(sort: Desc)], map: "idx_business_store_verifications_store")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stores {
+  id                                                                          String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                                             String                     @db.Uuid
+  restaurant_id                                                               String?                    @db.Uuid
+  display_name                                                                String?
+  draft_opening_hours                                                         Json?
+  draft_links                                                                 Json?
+  timezone                                                                    String                     @default("Asia/Tokyo")
+  verification_status                                                         String                     @default("unverified")
+  verified_at                                                                 DateTime?                  @db.Timestamptz(6)
+  slug                                                                        String?                    @db.Citext
+  status                                                                      String                     @default("active")
+  paused_until                                                                DateTime?                  @db.Timestamptz(6)
+  closed_at                                                                   DateTime?                  @db.Timestamptz(6)
+  is_demo                                                                     Boolean                    @default(false)
+  setup_steps                                                                 Json                       @default("{}")
+  setup_completed_at                                                          DateTime?                  @db.Timestamptz(6)
+  info_confirmed_at                                                           DateTime?                  @db.Timestamptz(6)
+  pin_idle_minutes                                                            Int                        @default(10)
+  pin_scope                                                                   String                     @default("every_write")
+  created_at                                                                  DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at                                                                  DateTime                   @default(now()) @db.Timestamptz(6)
+  lock_no                                                                     Int                        @default(0)
+  campaigns                                                                   campaigns[]
+  coupon_redemptions                                                          coupon_redemptions[]
+  coupons                                                                     coupons[]
+  areas                                                                       areas[]
+  assignment_runs                                                             assignment_runs[]
+  calendar_overrides                                                          calendar_overrides[]
+  change_log                                                                  change_log[]
+  channel_connections                                                         channel_connections[]
+  client_mutations                                                            client_mutations[]
+  courses                                                                     courses[]
+  declined_requests                                                           declined_requests[]
+  duration_rules                                                              duration_rules[]
+  embed_launches                                                              embed_launches[]
+  entry_links                                                                 entry_links[]
+  guest_consents                                                              guest_consents[]
+  guest_questions                                                             guest_questions[]
+  handover_notes                                                              handover_notes[]
+  import_jobs                                                                 import_jobs[]
+  inbox_items                                                                 inbox_items[]
+  message_templates                                                           message_templates[]
+  messages                                                                    messages[]
+  outbox                                                                      outbox[]
+  pos_tickets                                                                 pos_tickets[]
+  reservation_events                                                          reservation_events[]
+  reservation_tables                                                          reservation_tables[]
+  reservations_reservations_referred_from_store_idTostores                    reservations[]             @relation("reservations_referred_from_store_idTostores")
+  reservations_reservations_store_idTostores                                  reservations[]             @relation("reservations_store_idTostores")
+  seat_types                                                                  seat_types[]
+  service_days                                                                service_days[]
+  service_periods                                                             service_periods[]
+  staff_sections                                                              staff_sections[]
+  store_settings                                                              store_settings?
+  store_sync                                                                  store_sync?
+  table_blocks                                                                table_blocks[]
+  table_groups                                                                table_groups[]
+  tables                                                                      tables[]
+  waitlist                                                                    waitlist[]
+  ai_connection_stores                                                        ai_connection_stores[]
+  alert_deliveries                                                            alert_deliveries[]
+  alert_recipients                                                            alert_recipients[]
+  alert_rules                                                                 alert_rules[]
+  api_keys                                                                    api_keys[]
+  audit_logs                                                                  audit_logs[]
+  device_pairings                                                             device_pairings[]
+  devices                                                                     devices[]
+  export_logs                                                                 export_logs[]
+  feature_flags                                                               feature_flags[]
+  invitation_roles                                                            invitation_roles[]
+  leads                                                                       leads[]
+  member_roles                                                                member_roles[]
+  push_subscriptions                                                          push_subscriptions[]
+  staff                                                                       staff[]
+  staff_sessions                                                              staff_sessions[]
+  step_up_approvals                                                           step_up_approvals[]
+  store_change_requests                                                       store_change_requests[]
+  store_group_members                                                         store_group_members[]
+  store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores store_ownership_disputes[] @relation("store_ownership_disputes_claimant_store_idTostores")
+  store_ownership_disputes_store_ownership_disputes_current_store_idTostores  store_ownership_disputes[] @relation("store_ownership_disputes_current_store_idTostores")
+  store_verifications                                                         store_verifications[]
+  organizations                                                               organizations              @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  restaurants                                                                 restaurants?               @relation(fields: [restaurant_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  support_grants                                                              support_grants[]
+  support_threads                                                             support_threads[]
+  credit_ledger                                                               credit_ledger[]
+  eligibility_snapshots                                                       eligibility_snapshots[]
+  invoice_lines                                                               invoice_lines[]
+  payments                                                                    payments[]
+  price_agreements                                                            price_agreements[]
+  reservation_policies                                                        reservation_policies[]
+  store_accounts                                                              store_accounts?
+  subscriptions                                                               subscriptions[]
+  usage_records                                                               usage_records[]
+  calls                                                                       calls[]
+  phone_numbers                                                               phone_numbers[]
+  voice_settings                                                              voice_settings?
+
+  @@index([organization_id], map: "idx_business_stores_org")
+  @@index([restaurant_id], map: "idx_business_stores_restaurant")
+  @@schema("business")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_menu_item_media {
+  menu_item_id          String                @db.Uuid
+  dish_media_id         String                @db.Uuid
+  sort_order            Int                   @default(0)
+  linked_by             String                @db.Uuid
+  created_at            DateTime              @default(now()) @db.Timestamptz(6)
+  dish_media            dish_media            @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurant_menu_items restaurant_menu_items @relation(fields: [menu_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([menu_item_id, dish_media_id])
+  @@index([dish_media_id], map: "idx_restaurant_menu_item_media_media")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_menu_items {
+  id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id                String                         @db.Uuid
+  menu_id                      String                         @db.Uuid
+  section_id                   String?                        @db.Uuid
+  name                         String
+  description                  String?
+  price_amount                 BigInt?
+  takeout_price_amount         BigInt?
+  delivery_price_amount        BigInt?
+  price_currency               String                         @default("JPY") @db.Char(3)
+  price_includes_tax           Boolean                        @default(true)
+  is_alcohol                   Boolean                        @default(false)
+  price_note                   String?
+  image_path                   String?
+  allergen_status              String                         @default("unchecked")
+  allergens                    String[]                       @default([])
+  may_contain                  String[]                       @default([])
+  allergen_checked_at          DateTime?                      @db.Timestamptz(6)
+  labels                       String[]                       @default([])
+  is_signature                 Boolean                        @default(false)
+  is_available                 Boolean                        @default(true)
+  sold_out_on                  DateTime?                      @db.Date
+  is_hidden                    Boolean                        @default(false)
+  serve_from_minute            Int?
+  serve_until_minute           Int?
+  translations                 Json                           @default("{}")
+  dish_category_id             String?
+  sort_order                   Int                            @default(0)
+  deleted_at                   DateTime?                      @db.Timestamptz(6)
+  created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  lock_no                      Int                            @default(0)
+  courses                      courses[]
+  restaurant_menu_item_media   restaurant_menu_item_media[]
+  restaurant_menu_item_options restaurant_menu_item_options[]
+  dish_categories              dish_categories?               @relation(fields: [dish_category_id], references: [id], onUpdate: NoAction)
+  restaurant_menus             restaurant_menus               @relation(fields: [menu_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants                  restaurants                    @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurant_menu_sections     restaurant_menu_sections?      @relation(fields: [section_id], references: [id], onUpdate: NoAction)
+
+  @@index([menu_id, section_id, sort_order], map: "idx_restaurant_menu_items_menu")
+  @@index([restaurant_id], map: "idx_restaurant_menu_items_restaurant")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_menu_sections {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  menu_id               String                  @db.Uuid
+  name                  String
+  translations          Json                    @default("{}")
+  sort_order            Int                     @default(0)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  restaurant_menu_items restaurant_menu_items[]
+  restaurant_menus      restaurant_menus        @relation(fields: [menu_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([menu_id, sort_order], map: "idx_restaurant_menu_sections_menu")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_menus {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id            String                     @db.Uuid
+  owner_store_id           String                     @db.Uuid
+  name                     String
+  kind                     String                     @default("regular")
+  description              String?
+  is_published             Boolean                    @default(false)
+  publish_at               DateTime?                  @db.Timestamptz(6)
+  valid_from               DateTime?                  @db.Date
+  valid_until              DateTime?                  @db.Date
+  translations             Json                       @default("{}")
+  sort_order               Int                        @default(0)
+  deleted_at               DateTime?                  @db.Timestamptz(6)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  lock_no                  Int                        @default(0)
+  restaurant_menu_items    restaurant_menu_items[]
+  restaurant_menu_sections restaurant_menu_sections[]
+  restaurants              restaurants                @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([restaurant_id, sort_order], map: "idx_restaurant_menus_restaurant")
+  @@index([owner_store_id, sort_order], map: "idx_restaurant_menus_owner")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_photos {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id  String      @db.Uuid
+  owner_store_id String      @db.Uuid
+  kind           String      @default("interior")
+  image_path     String
+  width          Int?
+  height         Int?
+  caption        String?
+  sort_order     Int         @default(0)
+  is_published   Boolean     @default(false)
+  uploaded_by    String      @db.Uuid
+  created_at     DateTime    @default(now()) @db.Timestamptz(6)
+  restaurants    restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([restaurant_id, kind, sort_order], map: "idx_restaurant_photos_restaurant")
+  @@index([owner_store_id, kind, sort_order], map: "idx_restaurant_photos_owner")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_profiles {
+  restaurant_id            String      @db.Uuid
+  owner_store_id           String      @db.Uuid
+  is_published             Boolean     @default(false)
+  headline                 String?
+  description              String?
+  access_note              String?
+  payment_methods          String[]    @default([])
+  amenities                String[]    @default([])
+  has_private_room         Boolean?
+  can_private_hire         Boolean?
+  has_parking              Boolean?
+  welcomes_children        Boolean?
+  smoking                  String?
+  budget_lunch_amount      BigInt?
+  budget_dinner_amount     BigInt?
+  facts                    Json        @default("{}")
+  translations             Json        @default("{}")
+  name_kana                String?
+  short_name               String?
+  last_order_food_minutes  Int?
+  last_order_drink_minutes Int?
+  updated_by               String      @db.Uuid
+  created_at               DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime    @default(now()) @db.Timestamptz(6)
+  lock_no                  Int         @default(0)
+  restaurants              restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([restaurant_id, owner_store_id])
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounts {
+  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String           @db.Uuid
+  provider            String           @default("stripe")
+  provider_account_id String
+  is_live             Boolean          @default(false)
+  onboarding_status   String           @default("pending")
+  can_charge          Boolean          @default(false)
+  can_payout          Boolean          @default(false)
+  requirements        Json             @default("[]")
+  requirements_due_at DateTime?        @db.Timestamptz(6)
+  payout_schedule     String?
+  synced_at           DateTime?        @db.Timestamptz(6)
+  created_at          DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime         @default(now()) @db.Timestamptz(6)
+  lock_no             Int              @default(0)
+  organizations       organizations    @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  payments            payments[]
+  store_accounts      store_accounts[]
+
+  @@unique([provider, provider_account_id], map: "uq_payments_accounts_provider")
+  @@index([organization_id], map: "idx_payments_accounts_org")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model billing_customers {
+  organization_id      String        @id @db.Uuid
+  provider             String        @default("stripe")
+  provider_customer_id String?       @unique
+  payment_method       String        @default("card")
+  card_brand           String?
+  card_last4           String?
+  billing_name         String?
+  billing_email        String?       @db.Citext
+  billing_cc_emails    String[]      @default([])
+  updated_at           DateTime      @default(now()) @db.Timestamptz(6)
+  organizations        organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model credit_ledger {
+  id              BigInt   @id @default(autoincrement())
+  store_id        String   @db.Uuid
+  period_start    DateTime @db.Date
+  kind            String
+  amount_minor    BigInt
+  source_id       String?  @db.Uuid
+  idempotency_key String   @unique
+  created_by      String?  @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  stores          stores   @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([store_id, period_start], map: "idx_payments_credit_ledger_store")
+  @@schema("payments")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model disputes {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id          String    @db.Uuid
+  provider_dispute_id String    @unique
+  amount_minor        BigInt
+  status              String
+  reason              String?
+  evidence_due_at     DateTime? @db.Timestamptz(6)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime  @default(now()) @db.Timestamptz(6)
+  payments            payments  @relation(fields: [payment_id], references: [id], onUpdate: NoAction)
+
+  @@index([payment_id], map: "idx_payments_disputes_payment")
+  @@schema("payments")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model eligibility_snapshots {
+  store_id   String   @db.Uuid
+  date       DateTime @db.Date
+  rule       String
+  is_met     Boolean
+  is_excused Boolean  @default(false)
+  detail     Json     @default("{}")
+  stores     stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([store_id, date, rule])
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invoice_lines {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id      String         @db.Uuid
+  store_id        String?        @db.Uuid
+  subscription_id String?        @db.Uuid
+  item            String
+  rule            String?
+  name            String
+  quantity        BigInt         @default(1)
+  unit_milli      BigInt?
+  amount_minor    BigInt
+  tax_rate_bp     Int            @default(1000)
+  sort_order      Int            @default(0)
+  invoices        invoices       @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores          stores?        @relation(fields: [store_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  subscriptions   subscriptions? @relation(fields: [subscription_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([invoice_id, sort_order], map: "idx_payments_invoice_lines_invoice")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invoices {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String          @db.Uuid
+  period_start        DateTime        @db.Date
+  period_end          DateTime        @db.Date
+  status              String
+  currency            String          @default("JPY") @db.Char(3)
+  subtotal_minor      BigInt          @default(0)
+  tax_minor           BigInt          @default(0)
+  total_minor         BigInt          @default(0)
+  provider_invoice_id String?         @unique
+  finalized_at        DateTime?       @db.Timestamptz(6)
+  paid_at             DateTime?       @db.Timestamptz(6)
+  created_at          DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime        @default(now()) @db.Timestamptz(6)
+  invoice_lines       invoice_lines[]
+  organizations       organizations   @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, period_start], map: "uq_payments_invoices_period")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model operations {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id      String   @db.Uuid
+  kind            String
+  idempotency_key String   @unique
+  amount_minor    BigInt?
+  status          String   @default("queued")
+  requested_by    String?  @db.Uuid
+  attempts        Int      @default(0)
+  next_attempt_at DateTime @default(now()) @db.Timestamptz(6)
+  last_error      String?
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+  payments        payments @relation(fields: [payment_id], references: [id], onUpdate: NoAction)
+
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payments {
+  id                         String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id                   String                @db.Uuid
+  purpose                    String
+  ref_id                     String                @db.Uuid
+  account_id                 String?               @db.Uuid
+  parent_payment_id          String?               @db.Uuid
+  policy_id                  String?               @db.Uuid
+  provider                   String                @default("stripe")
+  is_live                    Boolean               @default(false)
+  provider_payment_id        String?
+  provider_setup_id          String?
+  provider_customer_id       String?
+  provider_payment_method_id String?
+  card_brand                 String?
+  card_last4                 String?
+  status                     String
+  amount_minor               BigInt
+  captured_minor             BigInt                @default(0)
+  refunded_minor             BigInt                @default(0)
+  provider_fee_minor         BigInt?
+  currency                   String                @default("JPY") @db.Char(3)
+  capture_before             DateTime?             @db.Timestamptz(6)
+  terms_snapshot             Json                  @default("{}")
+  agreed_at                  DateTime?             @db.Timestamptz(6)
+  failure_code               String?
+  link_token_hash            String?               @unique
+  link_expires_at            DateTime?             @db.Timestamptz(6)
+  idempotency_key            String
+  created_at                 DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime              @default(now()) @db.Timestamptz(6)
+  lock_no                    Int                   @default(0)
+  disputes                   disputes[]
+  operations                 operations[]
+  accounts                   accounts?             @relation(fields: [account_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  payments                   payments?             @relation("paymentsTopayments", fields: [parent_payment_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  other_payments             payments[]            @relation("paymentsTopayments")
+  reservation_policies       reservation_policies? @relation(fields: [policy_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stores                     stores                @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+  refunds                    refunds[]
+
+  @@unique([store_id, idempotency_key], map: "uq_payments_payments_idempotency")
+  @@index([purpose, ref_id], map: "idx_payments_payments_ref")
+  @@index([store_id, created_at(sort: Desc)], map: "idx_payments_payments_store")
+  @@schema("payments")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model plan_versions {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_code       String
+  version         Int
+  name            String
+  is_public       Boolean         @default(false)
+  currency        String          @default("JPY") @db.Char(3)
+  recurring_items Json            @default("[]")
+  usage_rates     Json            @default("[]")
+  discount_rules  Json            @default("[]")
+  entitlements    Json            @default("{}")
+  published_at    DateTime?       @db.Timestamptz(6)
+  valid_from      DateTime        @default(now()) @db.Timestamptz(6)
+  valid_until     DateTime?       @db.Timestamptz(6)
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  subscriptions   subscriptions[]
+
+  @@unique([plan_code, version], map: "uq_payments_plan_versions")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model price_agreements {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id       String   @db.Uuid
+  applies_to     String
+  amount_minor   BigInt
+  label          String
+  reason         String
+  effective_from DateTime @db.Date
+  effective_to   DateTime @db.Date
+  approved_by    String   @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  stores         stores   @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([store_id, effective_from], map: "idx_payments_price_agreements_store")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model provider_events {
+  id           String    @id
+  provider     String    @default("stripe")
+  type         String
+  account_id   String?
+  is_live      Boolean   @default(false)
+  payload      Json?
+  received_at  DateTime  @default(now()) @db.Timestamptz(6)
+  processed_at DateTime? @db.Timestamptz(6)
+  attempts     Int       @default(0)
+  last_error   String?
+
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model refunds {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id         String   @db.Uuid
+  provider_refund_id String?
+  amount_minor       BigInt
+  status             String
+  reason             String
+  requested_by       String?  @db.Uuid
+  idempotency_key    String
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime @default(now()) @db.Timestamptz(6)
+  payments           payments @relation(fields: [payment_id], references: [id], onUpdate: NoAction)
+
+  @@unique([payment_id, idempotency_key], map: "uq_payments_refunds_idempotency")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reservation_policies {
+  id                      String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id                String     @db.Uuid
+  policy_key              String     @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version                 Int        @default(1)
+  name                    String
+  kind                    String
+  conditions              Json       @default("{}")
+  amount_minor            BigInt?
+  amount_per              String     @default("person")
+  cancel_tiers            Json       @default("[]")
+  no_show_rate_bp         Int        @default(0)
+  average_spend_minor     BigInt?
+  basis_note              String?
+  auto_charge_after_hours Int?
+  priority                Int        @default(0)
+  is_active               Boolean    @default(true)
+  published_at            DateTime?  @db.Timestamptz(6)
+  created_at              DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime   @default(now()) @db.Timestamptz(6)
+  payments                payments[]
+  stores                  stores     @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@unique([policy_key, version], map: "uq_payments_reservation_policies_version")
+  @@schema("payments")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_accounts {
+  store_id   String   @id @db.Uuid
+  account_id String   @db.Uuid
+  linked_at  DateTime @default(now()) @db.Timestamptz(6)
+  accounts   accounts @relation(fields: [account_id], references: [id], onUpdate: NoAction)
+  stores     stores   @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([account_id], map: "idx_payments_store_accounts_account")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model subscriptions {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String          @db.Uuid
+  store_id        String          @db.Uuid
+  plan_version_id String          @db.Uuid
+  status          String
+  enabled_items   String[]        @default([])
+  trial_ends_at   DateTime?       @db.Timestamptz(6)
+  started_at      DateTime        @default(now()) @db.Timestamptz(6)
+  cancel_at       DateTime?       @db.Timestamptz(6)
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
+  lock_no         Int             @default(0)
+  invoice_lines   invoice_lines[]
+  organizations   organizations   @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  plan_versions   plan_versions   @relation(fields: [plan_version_id], references: [id], onUpdate: NoAction)
+  stores          stores          @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([organization_id], map: "idx_payments_subscriptions_org")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tax_rates {
+  country    String   @db.Char(2)
+  category   String
+  valid_from DateTime @db.Date
+  rate_bp    Int
+
+  @@id([country, category, valid_from])
+  @@schema("payments")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model usage_records {
+  id          BigInt   @id @default(autoincrement())
+  store_id    String   @db.Uuid
+  item        String
+  quantity    BigInt   @default(1)
+  occurred_at DateTime @db.Timestamptz(6)
+  source_key  String   @unique
+  stores      stores   @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([store_id, item, occurred_at], map: "idx_payments_usage_records_store")
+  @@schema("payments")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model calls {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id         String        @db.Uuid
+  channel          String
+  mode             String
+  ledger           String        @default("mock")
+  provider         String?
+  model            String?
+  provider_call_id String?       @unique
+  caller_e164      String?
+  language         String        @default("ja")
+  purpose          String?
+  outcome          String?
+  ended_reason     String?
+  summary          String?
+  reservation_id   String?       @db.Uuid
+  session          Json?
+  cost_milli       BigInt?
+  cost_currency    String?       @db.Char(3)
+  usage            Json          @default("{}")
+  latency          Json          @default("{}")
+  rating           String?
+  rating_note      String?
+  started_by       String?       @db.Uuid
+  audio_path       String?
+  started_at       DateTime      @default(now()) @db.Timestamptz(6)
+  ended_at         DateTime?     @db.Timestamptz(6)
+  purge_after      DateTime?     @db.Timestamptz(6)
+  purged_at        DateTime?     @db.Timestamptz(6)
+  lock_no          Int           @default(0)
+  reservations     reservations? @relation(fields: [reservation_id], references: [id], onUpdate: NoAction)
+  stores           stores        @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  readbacks        readbacks[]
+  tool_calls       tool_calls[]
+  turns            turns[]
+
+  @@index([store_id, started_at(sort: Desc)], map: "idx_voice_calls_store")
+  @@schema("voice")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model phone_numbers {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id               String    @db.Uuid
+  phone_e164             String    @unique
+  provider               String
+  status                 String    @default("pending")
+  forwarding_verified_at DateTime? @db.Timestamptz(6)
+  created_at             DateTime  @default(now()) @db.Timestamptz(6)
+  stores                 stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("voice")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model provider_rates {
+  provider       String
+  model          String
+  meter          String
+  unit           String
+  amount         Decimal  @db.Decimal
+  currency       String   @db.Char(3)
+  effective_from DateTime @db.Date
+
+  @@id([provider, model, meter, effective_from])
+  @@schema("voice")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model readbacks {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  call_id          String   @db.Uuid
+  kind             String
+  snapshot         Json
+  text             String
+  status           String   @default("spoken")
+  accepted_turn_id String?  @db.Uuid
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  turns            turns?   @relation(fields: [accepted_turn_id], references: [id], onUpdate: NoAction)
+  calls            calls    @relation(fields: [call_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([call_id, created_at(sort: Desc)], map: "idx_voice_readbacks_call")
+  @@schema("voice")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tool_calls {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  call_id    String   @db.Uuid
+  seq        Int
+  name       String
+  args       Json     @default("{}")
+  result     Json     @default("{}")
+  is_ok      Boolean
+  code       String?
+  latency_ms Int?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  calls      calls    @relation(fields: [call_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([call_id, seq], map: "uq_voice_tool_calls")
+  @@schema("voice")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model turns {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  call_id        String      @db.Uuid
+  seq            Int
+  speaker        String
+  text           String
+  is_interrupted Boolean     @default(false)
+  started_ms     Int?
+  ended_ms       Int?
+  readbacks      readbacks[]
+  calls          calls       @relation(fields: [call_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([call_id, seq], map: "uq_voice_turns")
+  @@schema("voice")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model voice_settings {
+  store_id            String    @id @db.Uuid
+  is_enabled          Boolean   @default(false)
+  paused_until        DateTime? @db.Timestamptz(6)
+  confirm_mode        String    @default("test")
+  greeting_name       String?
+  greeting_extra      String?
+  max_party           Int?
+  ask                 Json      @default("{}")
+  transfer_phone_e164 String?
+  transfer_hours      Json      @default("[]")
+  facts               Json      @default("[]")
+  allow_change        Boolean   @default(true)
+  allow_cancel        Boolean   @default(true)
+  record_audio        Boolean   @default(false)
+  audio_days          Int       @default(30)
+  transcript_days     Int       @default(90)
+  voice_name          String?
+  speaking_rate       String    @default("normal")
+  updated_at          DateTime  @default(now()) @db.Timestamptz(6)
+  lock_no             Int       @default(0)
+  stores              stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("voice")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model handover_note_reads {
+  note_id        String         @db.Uuid
+  reader_id      String         @db.Uuid
+  reader_name    String
+  read_at        DateTime       @default(now()) @db.Timestamptz(6)
+  handover_notes handover_notes @relation(fields: [note_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([note_id, reader_id])
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model import_rows {
+  job_id             String      @db.Uuid
+  row_no             Int
+  row_key            String?
+  outcome            String
+  merged_into_row_no Int?
+  skip_reason        String?
+  issues             Json        @default("[]")
+  target_id          String?     @db.Uuid
+  record             Json?
+  applied            Json?
+  previous           Json?
+  reverted_at        DateTime?   @db.Timestamptz(6)
+  import_jobs        import_jobs @relation(fields: [job_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([job_id, row_no])
+  @@schema("booking")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model public_holidays {
+  country_code String   @default("JP") @db.Char(2)
+  holiday_date DateTime @db.Date
+  name         String
+
+  @@id([country_code, holiday_date])
+  @@schema("booking")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model agreements {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  kind            String
+  version         String
+  text_sha256     String
+  user_id         String        @db.Uuid
+  signer_name     String
+  ip              String?       @db.Inet
+  user_agent      String?
+  agreed_at       DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@unique([organization_id, kind, version], map: "uq_business_agreements")
+  @@schema("business")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ai_connection_stores {
+  ai_connection_id String         @db.Uuid
+  store_id         String         @db.Uuid
+  ai_connections   ai_connections @relation(fields: [ai_connection_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores           stores         @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([ai_connection_id, store_id])
+  @@index([store_id], map: "idx_business_ai_connection_stores_store")
+  @@schema("business")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ai_connections {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id      String                 @db.Uuid
+  member_id            String                 @db.Uuid
+  oauth_client_id      String                 @db.Uuid
+  scopes               String[]
+  expires_at           DateTime               @db.Timestamptz(6)
+  last_used_at         DateTime?              @db.Timestamptz(6)
+  revoked_at           DateTime?              @db.Timestamptz(6)
+  revoked_by           String?                @db.Uuid
+  created_at           DateTime               @default(now()) @db.Timestamptz(6)
+  ai_connection_stores ai_connection_stores[]
+  members              members                @relation(fields: [member_id], references: [id], onUpdate: NoAction)
+  oauth_clients        oauth_clients          @relation(fields: [oauth_client_id], references: [id], onUpdate: NoAction)
+  organizations        organizations          @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@index([organization_id, created_at(sort: Desc)], map: "idx_business_ai_connections_org")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model alert_deliveries {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id  String            @db.Uuid
+  store_id         String?           @db.Uuid
+  event            String
+  channel          String
+  member_id        String?           @db.Uuid
+  recipient_id     String?           @db.Uuid
+  dedupe_key       String
+  payload          Json              @default("{}")
+  status           String            @default("queued")
+  error_code       String?
+  send_after       DateTime          @default(now()) @db.Timestamptz(6)
+  sent_at          DateTime?         @db.Timestamptz(6)
+  read_at          DateTime?         @db.Timestamptz(6)
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  members          members?          @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  organizations    organizations     @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  alert_recipients alert_recipients? @relation(fields: [recipient_id], references: [id], onUpdate: NoAction)
+  stores           stores?           @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([channel, dedupe_key], map: "uq_business_alert_deliveries_dedupe")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model alert_recipients {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id   String             @db.Uuid
+  store_id          String?            @db.Uuid
+  member_id         String?            @db.Uuid
+  email             String?            @db.Citext
+  events            String[]           @default([])
+  verify_token_hash String?            @unique
+  verified_at       DateTime?          @db.Timestamptz(6)
+  stopped_at        DateTime?          @db.Timestamptz(6)
+  stop_reason       String?
+  created_by        String             @db.Uuid
+  created_at        DateTime           @default(now()) @db.Timestamptz(6)
+  alert_deliveries  alert_deliveries[]
+  members           members?           @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  organizations     organizations      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores            stores?            @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model alert_rules {
+  store_id       String   @db.Uuid
+  event          String
+  channels       String[]
+  has_sound      Boolean  @default(false)
+  send_at_minute Int?
+  updated_by     String   @db.Uuid
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+  stores         stores   @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([store_id, event])
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model device_pairings {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id   String    @db.Uuid
+  code_hash  String    @unique
+  name       String
+  max_role   String    @default("manager")
+  created_by String    @db.Uuid
+  expires_at DateTime  @db.Timestamptz(6)
+  device_id  String?   @db.Uuid
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  devices    devices?  @relation(fields: [device_id], references: [id], onUpdate: NoAction)
+  stores     stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model invitation_roles {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invitation_id String        @db.Uuid
+  store_id      String?       @db.Uuid
+  group_id      String?       @db.Uuid
+  role          String
+  store_groups  store_groups? @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  invitations   invitations   @relation(fields: [invitation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores        stores?       @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model member_sessions {
+  auth_session_id  String    @id @db.Uuid
+  user_id          String    @db.Uuid
+  started_at       DateTime  @default(now()) @db.Timestamptz(6)
+  last_seen_at     DateTime  @default(now()) @db.Timestamptz(6)
+  second_factor_at DateTime? @db.Timestamptz(6)
+  second_factor    String?
+  expires_at       DateTime  @db.Timestamptz(6)
+  revoked_at       DateTime? @db.Timestamptz(6)
+  revoked_reason   String?
+  ip               String?   @db.Inet
+  user_agent       String?
+
+  @@schema("business")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model oauth_artifacts {
+  kind        String
+  id_hash     String
+  grant_id    String?
+  payload     Json
+  consumed_at DateTime? @db.Timestamptz(6)
+  expires_at  DateTime? @db.Timestamptz(6)
+
+  @@id([kind, id_hash])
+  @@index([expires_at], map: "idx_business_oauth_artifacts_expires")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model oauth_clients {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_id      String           @unique
+  registration   String
+  display_name   String
+  redirect_uris  String[]
+  metadata       Json             @default("{}")
+  is_verified    Boolean          @default(false)
+  blocked_at     DateTime?        @db.Timestamptz(6)
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  ai_connections ai_connections[]
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model owner_transfers {
+  id                                              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id                                 String        @db.Uuid
+  from_member_id                                  String        @db.Uuid
+  to_member_id                                    String        @db.Uuid
+  status                                          String        @default("requested")
+  keep_role                                       String?
+  accepted_at                                     DateTime?     @db.Timestamptz(6)
+  effective_at                                    DateTime?     @db.Timestamptz(6)
+  completed_at                                    DateTime?     @db.Timestamptz(6)
+  expires_at                                      DateTime      @db.Timestamptz(6)
+  created_at                                      DateTime      @default(now()) @db.Timestamptz(6)
+  members_owner_transfers_from_member_idTomembers members       @relation("owner_transfers_from_member_idTomembers", fields: [from_member_id], references: [id], onUpdate: NoAction)
+  organizations                                   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  members_owner_transfers_to_member_idTomembers   members       @relation("owner_transfers_to_member_idTomembers", fields: [to_member_id], references: [id], onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model recovery_codes {
+  user_id    String    @db.Uuid
+  code_hash  String
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([user_id, code_hash])
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model second_factors {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String    @db.Uuid
+  name           String
+  secret_enc     Bytes
+  key_version    Int       @db.SmallInt
+  last_used_step BigInt?
+  failed_count   Int       @default(0)
+  locked_until   DateTime? @db.Timestamptz(6)
+  verified_at    DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([user_id], map: "idx_business_second_factors_user")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sso_connections {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String        @db.Uuid
+  provider_id     String        @unique @db.Uuid
+  domains         String[]      @default([])
+  is_required     Boolean       @default(false)
+  trusts_idp_mfa  Boolean       @default(false)
+  status          String        @default("testing")
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  organizations   organizations @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+
+  @@index([organization_id], map: "idx_business_sso_connections_org")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model staff_sessions {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id     String    @db.Uuid
+  device_id    String    @db.Uuid
+  staff_id     String    @db.Uuid
+  token_hash   String    @unique
+  started_at   DateTime  @default(now()) @db.Timestamptz(6)
+  last_seen_at DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at   DateTime  @db.Timestamptz(6)
+  ended_at     DateTime? @db.Timestamptz(6)
+  end_reason   String?
+  devices      devices   @relation(fields: [device_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  staff        staff     @relation(fields: [staff_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores       stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model step_up_approvals {
+  id                                                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id                                             String    @db.Uuid
+  requested_by_staff_id                                String?   @db.Uuid
+  approver_staff_id                                    String?   @db.Uuid
+  approver_member_id                                   String?   @db.Uuid
+  permission                                           String
+  target_type                                          String
+  target_id                                            String
+  body_hash                                            String
+  token_hash                                           String    @unique
+  expires_at                                           DateTime  @db.Timestamptz(6)
+  used_at                                              DateTime? @db.Timestamptz(6)
+  created_at                                           DateTime  @default(now()) @db.Timestamptz(6)
+  members                                              members?  @relation(fields: [approver_member_id], references: [id], onUpdate: NoAction)
+  staff_step_up_approvals_approver_staff_idTostaff     staff?    @relation("step_up_approvals_approver_staff_idTostaff", fields: [approver_staff_id], references: [id], onUpdate: NoAction)
+  staff_step_up_approvals_requested_by_staff_idTostaff staff?    @relation("step_up_approvals_requested_by_staff_idTostaff", fields: [requested_by_staff_id], references: [id], onUpdate: NoAction)
+  stores                                               stores    @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([store_id, created_at(sort: Desc)], map: "idx_business_step_up_approvals_store")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_change_requests {
+  id                     String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id               String         @db.Uuid
+  kind                   String
+  before                 Json           @default("{}")
+  after                  Json
+  target_organization_id String?        @db.Uuid
+  reason                 String?
+  document_paths         String[]       @default([])
+  status                 String         @default("pending")
+  requested_by           String         @db.Uuid
+  reviewed_by            String?        @db.Uuid
+  reviewed_at            DateTime?      @db.Timestamptz(6)
+  reject_code            String?
+  review_note            String?
+  created_at             DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime       @default(now()) @db.Timestamptz(6)
+  stores                 stores         @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  organizations          organizations? @relation(fields: [target_organization_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model store_ownership_disputes {
+  id                                                        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id                                             String      @db.Uuid
+  current_store_id                                          String      @db.Uuid
+  claimant_store_id                                         String      @db.Uuid
+  status                                                    String      @default("open")
+  respond_by                                                DateTime    @db.Timestamptz(6)
+  decided_by                                                String?     @db.Uuid
+  decided_at                                                DateTime?   @db.Timestamptz(6)
+  note                                                      String?
+  created_at                                                DateTime    @default(now()) @db.Timestamptz(6)
+  stores_store_ownership_disputes_claimant_store_idTostores stores      @relation("store_ownership_disputes_claimant_store_idTostores", fields: [claimant_store_id], references: [id], onUpdate: NoAction)
+  stores_store_ownership_disputes_current_store_idTostores  stores      @relation("store_ownership_disputes_current_store_idTostores", fields: [current_store_id], references: [id], onUpdate: NoAction)
+  restaurants                                               restaurants @relation(fields: [restaurant_id], references: [id], onUpdate: NoAction)
+
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_grants {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_id        String           @db.Uuid
+  thread_id       String?          @db.Uuid
+  granted_by      String           @db.Uuid
+  includes_guests Boolean          @default(false)
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime         @db.Timestamptz(6)
+  revoked_at      DateTime?        @db.Timestamptz(6)
+  stores          stores           @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  support_threads support_threads? @relation(fields: [thread_id], references: [id], onUpdate: NoAction)
+
+  @@index([store_id, expires_at(sort: Desc)], map: "idx_business_support_grants_store")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_messages {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  thread_id        String          @db.Uuid
+  author_kind      String
+  author_id        String?         @db.Uuid
+  author_name      String?
+  body             String
+  attachment_paths String[]        @default([])
+  created_at       DateTime        @default(now()) @db.Timestamptz(6)
+  support_threads  support_threads @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([thread_id, created_at], map: "idx_business_support_messages_thread")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_threads {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String             @unique
+  organization_id  String             @db.Uuid
+  store_id         String?            @db.Uuid
+  subject          String
+  status           String             @default("open")
+  screen           String?
+  app_version      String?
+  created_by       String             @db.Uuid
+  assigned_to      String?            @db.Uuid
+  last_message_at  DateTime           @default(now()) @db.Timestamptz(6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  support_grants   support_grants[]
+  support_messages support_messages[]
+  operators        operators?         @relation(fields: [assigned_to], references: [user_id], onUpdate: NoAction)
+  organizations    organizations      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stores           stores?            @relation(fields: [store_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([organization_id, last_message_at(sort: Desc)], map: "idx_business_support_threads_org")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_featured_media {
+  owner_store_id             String                      @db.Uuid
+  dish_media_id              String                      @db.Uuid
+  restaurant_id              String                      @db.Uuid
+  social_account_id          String?                     @db.Uuid
+  pinned_order               Int?                        @db.SmallInt
+  is_published               Boolean                     @default(false)
+  added_by                   String                      @db.Uuid
+  created_at                 DateTime                    @default(now()) @db.Timestamptz(6)
+  dish_media                 dish_media                  @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants                restaurants                 @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurant_social_accounts restaurant_social_accounts? @relation(fields: [social_account_id], references: [id], onUpdate: NoAction)
+
+  @@id([owner_store_id, dish_media_id])
+  @@index([dish_media_id], map: "idx_restaurant_featured_media_media")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_menu_item_options {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  menu_item_id          String                @db.Uuid
+  kind                  String
+  name                  String
+  price_delta_amount    BigInt                @default(0)
+  translations          Json                  @default("{}")
+  sort_order            Int                   @default(0)
+  created_at            DateTime              @default(now()) @db.Timestamptz(6)
+  restaurant_menu_items restaurant_menu_items @relation(fields: [menu_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([menu_item_id, kind, sort_order], map: "idx_restaurant_menu_item_options_item")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_news {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id    String      @db.Uuid
+  owner_store_id   String      @db.Uuid
+  title            String
+  body             String?
+  image_path       String?
+  translations     Json        @default("{}")
+  shows_on_booking Boolean     @default(true)
+  starts_at        DateTime    @default(now()) @db.Timestamptz(6)
+  ends_at          DateTime    @db.Timestamptz(6)
+  is_published     Boolean     @default(false)
+  created_by       String      @db.Uuid
+  created_at       DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime    @default(now()) @db.Timestamptz(6)
+  lock_no          Int         @default(0)
+  restaurants      restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([owner_store_id, created_at(sort: Desc)], map: "idx_restaurant_news_owner")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_replies {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id  String        @db.Uuid
+  owner_store_id String        @db.Uuid
+  dish_media_id  String?       @db.Uuid
+  dish_review_id String?       @db.Uuid
+  body           String
+  is_published   Boolean       @default(false)
+  written_by     String        @db.Uuid
+  created_at     DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime      @default(now()) @db.Timestamptz(6)
+  lock_no        Int           @default(0)
+  dish_media     dish_media?   @relation(fields: [dish_media_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  dish_reviews   dish_reviews? @relation(fields: [dish_review_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants    restaurants   @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([restaurant_id], map: "idx_restaurant_replies_restaurant")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model restaurant_social_accounts {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  restaurant_id             String                      @db.Uuid
+  owner_store_id            String                      @db.Uuid
+  platform                  String
+  handle                    String
+  url                       String
+  external_account_id       String?
+  verified_at               DateTime?                   @db.Timestamptz(6)
+  verified_by               String?
+  created_by                String                      @db.Uuid
+  created_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime                    @default(now()) @db.Timestamptz(6)
+  restaurant_featured_media restaurant_featured_media[]
+  restaurants               restaurants                 @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([owner_store_id, platform, handle], map: "uq_restaurant_social_accounts_owner")
+  @@index([restaurant_id], map: "idx_restaurant_social_accounts_restaurant")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model leads {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  store_name       String?
+  contact_name     String?
+  email            String?    @db.Citext
+  phone_e164       String?
+  message          String?
+  language         String     @default("ja")
+  landing_path     String?
+  referrer_host    String?
+  utm              Json       @default("{}")
+  consented_at     DateTime   @db.Timestamptz(6)
+  privacy_version  String
+  status           String     @default("new")
+  assigned_to      String?    @db.Uuid
+  operator_note    String?
+  first_replied_at DateTime?  @db.Timestamptz(6)
+  store_id         String?    @db.Uuid
+  received_at      DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime   @default(now()) @db.Timestamptz(6)
+  purge_after      DateTime?  @db.Timestamptz(6)
+  purged_at        DateTime?  @db.Timestamptz(6)
+  operators        operators? @relation(fields: [assigned_to], references: [user_id], onUpdate: NoAction)
+  stores           stores?    @relation(fields: [store_id], references: [id], onUpdate: NoAction)
+
+  @@index([status, received_at(sort: Desc)], map: "idx_business_leads_status")
+  @@schema("business")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model static_master_changes {
+  id         BigInt   @id @default(autoincrement())
+  table_name String
+  operation  String
+  before     Json?
+  after      Json?
+  changed_by String
+  changed_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([table_name, changed_at(sort: Desc)], map: "idx_static_master_changes_table")
+  @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model daily_store_metrics {
+  restaurant_id      String      @db.Uuid
+  date               DateTime    @db.Date
+  impressions        Int         @default(0)
+  viewers            Int         @default(0)
+  completes          Int         @default(0)
+  saves              Int         @default(0)
+  page_views         Int         @default(0)
+  map_opens          Int         @default(0)
+  phone_calls        Int         @default(0)
+  site_opens         Int         @default(0)
+  reservations       Int         @default(0)
+  visits             Int         @default(0)
+  hourly_impressions Int[]       @default(dbgenerated("array_fill(0, ARRAY[24])"))
+  updated_at         DateTime    @default(now()) @db.Timestamptz(6)
+  restaurants        restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([restaurant_id, date])
+  @@schema("ads")
 }
 
 enum backend_event_logs_error_level {
@@ -888,6 +4043,7 @@ enum payout_status {
 
 enum prompt_families_purpose {
   spot_guide_manuscript
+  dish_category_recommendations
 
   @@schema("dev")
 }

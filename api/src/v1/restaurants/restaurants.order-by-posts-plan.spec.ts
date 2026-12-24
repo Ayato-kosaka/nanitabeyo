@@ -267,7 +267,8 @@ describe('#1629 計測スクリプトが読む SQL は repository が組み立�
       前方一致・語頭一致 3 本）。短い q のケースまで長い番兵へ置き換えると、
       «番兵で組んだ SQL» と «実際の SQL» の本数がずれて、後段の個数一致検査が落ちる。
     */
-    const probeName = dto.q === undefined ? undefined : dto.q.length <= 2 ? 'ZQ' : 'ZQNAME';
+    const probeName =
+      dto.q === undefined ? undefined : dto.q.length <= 2 ? 'ZQ' : 'ZQNAME';
     const probed = await build({
       ...dto,
       ...probes,

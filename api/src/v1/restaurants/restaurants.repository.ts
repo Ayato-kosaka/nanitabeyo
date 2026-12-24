@@ -7,11 +7,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isSubstringIndexable } from './restaurant-name-match-mode';
+import { isColumnLocked, isShownLink } from './store-overrides';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { PrismaRestaurants } from '../../../../shared/converters/convert_restaurants';
 import { Prisma } from '../../../../shared/prisma/client';
 import { QueryRestaurantsDto, QuerySavedRestaurantsDto } from '@shared/v1/dto';
+import { RESTAURANT_PROFILE_LINK_KINDS } from '@shared/v1/res';
 import { DishMediaEntryEntity } from '../dish-media/dish-media.repository';
+import { USABLE_DISH_MEDIA_CONDITIONS } from '../dish-media/usable-dish-media-filter';
 import { roundToOneDecimal } from '../../core/utils/backend-utils';
 
 /**
@@ -994,6 +997,8 @@ export class RestaurantsRepository {
           OR NULLIF(country_code, '') IS NULL
           OR NULLIF(subterritory_code, '') IS NULL
         )
+        -- #2194 店か運営が決めた住所には、国や都道府県だけでも足さない（住所と食い違う）
+        AND NOT ${isColumnLocked('address')}
     `);
   }
 
@@ -1084,6 +1089,75 @@ export class RestaurantsRepository {
         fetched_at: true,
       },
     });
+  }
+
+  /** 臨時休業・特別営業。`slot_no` はまだ無い DB があるので読まない（並びは時刻で決まる） */
+  async findUpcomingHoursExceptions(
+    tx: Prisma.TransactionClient,
+    restaurantId: string,
+    from: Date,
+    to: Date,
+  ) {
+    return tx.restaurant_hours_exceptions.findMany({
+      where: {
+        restaurant_id: restaurantId,
+        exception_date: { gte: from, lte: to },
+      },
+      select: {
+        source: true,
+        exception_date: true,
+        is_closed: true,
+        opens_at: true,
+        closes_at: true,
+      },
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*          #2194 店詳細に出す «連絡先と場所» を引く                    */
+  /* ------------------------------------------------------------------ */
+  /**
+   * 出所の優先順位・URL の検査はしない。生の行を返し、選ぶのは `restaurant-profile.ts` の 1 箇所。
+   * 公式サイト（`website`）と `other` は返す先が無いので、最初から読まない。
+   * 店が «うちの店では違う» と隠した値は返さない。
+   */
+  async findRestaurantProfileSource(
+    tx: Prisma.TransactionClient,
+    restaurantId: string,
+  ) {
+    const restaurant = await tx.restaurants.findUnique({
+      where: { id: restaurantId },
+      select: { address: true, latitude: true, longitude: true },
+    });
+    if (!restaurant) return null;
+    const links = await tx.$queryRaw<
+      { kind: string; value: string; source: string; fetched_at: Date }[]
+    >(Prisma.sql`
+      SELECT kind, value, source, fetched_at FROM restaurant_links
+      WHERE restaurant_id = ${restaurantId}::uuid
+        AND kind IN (${Prisma.join(['phone', ...RESTAURANT_PROFILE_LINK_KINDS])})
+        AND ${isShownLink}`);
+    return { ...restaurant, restaurant_links: links };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*       #2194 店ページのサイトマップに載せる店（投稿がある店だけ）       */
+  /* ------------------------------------------------------------------ */
+  /** 新しい投稿がある店から順に返す。投稿の無い店は中身が薄いので載せない */
+  async findRestaurantsWithPosts(
+    tx: Prisma.TransactionClient,
+    limit: number,
+  ): Promise<{ id: string; last_posted_at: Date }[]> {
+    return tx.$queryRaw<{ id: string; last_posted_at: Date }[]>(Prisma.sql`
+      SELECT d.restaurant_id AS id, MAX(dm.created_at) AS last_posted_at
+      FROM dish_media dm
+      JOIN dishes d ON d.id = dm.dish_id
+      WHERE d.restaurant_id IS NOT NULL
+      ${USABLE_DISH_MEDIA_CONDITIONS}
+      GROUP BY d.restaurant_id
+      ORDER BY last_posted_at DESC, d.restaurant_id
+      LIMIT ${limit};
+    `);
   }
 
   /* ------------------------------------------------------------------ */

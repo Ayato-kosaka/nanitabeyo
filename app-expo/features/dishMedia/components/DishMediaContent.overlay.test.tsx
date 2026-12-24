@@ -84,7 +84,7 @@ const flattenStyle = (style: unknown): Record<string, unknown> => {
 	return (style ?? {}) as Record<string, unknown>;
 };
 
-function render(status: string) {
+function render(status: string, couponTitles?: ReadonlyMap<string, string>) {
 	useDishMediaEntriesStore.setState({
 		entriesByMediaId: { [MEDIA_ID]: entry(status) },
 		mediaIdsByKey: {},
@@ -102,6 +102,7 @@ function render(status: string) {
 				entriesKey="test"
 				idType="dish_media"
 				backgroundImageState={{ status: "ready", image: {} as never }}
+				couponTitles={couponTitles}
 			/>,
 		);
 	});
@@ -128,5 +129,18 @@ describe("#1629【41】お知らせの帯が投稿の操作を塞がない", () 
 	it("«処理中» の帯も同じ扱い（同じ理由で削除を塞いでいた）", () => {
 		const tree = render("processing");
 		expect(tree.root.findByProps({ testID: "dish-media-processing-overlay" }).props.pointerEvents).toBe("none");
+	});
+});
+
+describe("#2197 料理を選んだ後の一覧で、クーポンがある店が分かる", () => {
+	const labels = (tree: ReactTestRenderer) =>
+		tree.root.findAllByProps({ testID: "dish-media-coupon" }, { deep: false });
+
+	it("クーポンがある店のカードにだけ表示する", () => {
+		const shown = labels(render("completed", new Map([["restaurant-1", "食後のデザート"]])));
+		expect(shown).toHaveLength(1);
+		expect(shown[0].props.accessibilityLabel).toBe("Booking.coupon.available 食後のデザート");
+		expect(labels(render("completed", new Map([["restaurant-2", "食後のデザート"]])))).toHaveLength(0);
+		expect(labels(render("completed"))).toHaveLength(0);
 	});
 });

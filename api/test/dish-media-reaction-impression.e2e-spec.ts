@@ -1,11 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import request from 'supertest';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import request = require('supertest');
 import { AppModule } from '../src/app.module';
+import { APP_OPTIONS, configureApp } from '../src/app.setup';
+import { createTestUser } from './integration/support/auth';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('DishMedia Reaction and Impression (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
+  const authorization = `Bearer ${createTestUser().token}`;
   let prisma: PrismaService;
 
   // Mock dish_media_id for testing (will be created in beforeAll if needed)
@@ -18,8 +21,8 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ transform: true }));
+    app = moduleFixture.createNestApplication(APP_OPTIONS);
+    configureApp(app);
     await app.init();
 
     prisma = app.get<PrismaService>(PrismaService);
@@ -40,7 +43,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate action_type is required', async () => {
       return request(app.getHttpServer())
         .post(`/v1/dish-media/${testDishMediaId}/reaction`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({})
         .expect(400);
     });
@@ -48,7 +51,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate action_type is one of allowed values', async () => {
       return request(app.getHttpServer())
         .post(`/v1/dish-media/${testDishMediaId}/reaction`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({ action_type: 'invalid_action' })
         .expect(400);
     });
@@ -56,7 +59,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate UUID format for dish_media_id', async () => {
       return request(app.getHttpServer())
         .post('/v1/dish-media/invalid-uuid/reaction')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({ action_type: 'like' })
         .expect(400);
     });
@@ -107,7 +110,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate action_type is required', async () => {
       return request(app.getHttpServer())
         .delete(`/v1/dish-media/${testDishMediaId}/reaction`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({})
         .expect(400);
     });
@@ -115,7 +118,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate UUID format for dish_media_id', async () => {
       return request(app.getHttpServer())
         .delete('/v1/dish-media/invalid-uuid/reaction')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({ action_type: 'like' })
         .expect(400);
     });
@@ -148,7 +151,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate session_id is required', async () => {
       return request(app.getHttpServer())
         .post(`/v1/dish-media/${testDishMediaId}/impression`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({ source: 'feed' })
         .expect(400);
     });
@@ -156,7 +159,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate source is required', async () => {
       return request(app.getHttpServer())
         .post(`/v1/dish-media/${testDishMediaId}/impression`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({ session_id: testSessionId })
         .expect(400);
     });
@@ -164,7 +167,7 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
     it('should validate UUID format for dish_media_id', async () => {
       return request(app.getHttpServer())
         .post('/v1/dish-media/invalid-uuid/impression')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .send({ session_id: testSessionId, source: 'feed' })
         .expect(400);
     });
@@ -175,39 +178,6 @@ describe('DishMedia Reaction and Impression (e2e)', () => {
       // 2. Verify dish_media_impressions row is created
       // 3. Verify analysis_results.impr_total is incremented
       // 4. Verify idempotency (same session_id doesn't increment again)
-    });
-  });
-
-  describe('DELETE /v1/dish-media/:id/impression', () => {
-    it('should require authentication', async () => {
-      return request(app.getHttpServer())
-        .delete(`/v1/dish-media/${testDishMediaId}/impression`)
-        .send({ session_id: testSessionId, source: 'feed' })
-        .expect(401);
-    });
-
-    it('should validate session_id is required', async () => {
-      return request(app.getHttpServer())
-        .delete(`/v1/dish-media/${testDishMediaId}/impression`)
-        .set('Authorization', 'Bearer mock-token')
-        .send({ source: 'feed' })
-        .expect(400);
-    });
-
-    it('should validate UUID format for dish_media_id', async () => {
-      return request(app.getHttpServer())
-        .delete('/v1/dish-media/invalid-uuid/impression')
-        .set('Authorization', 'Bearer mock-token')
-        .send({ session_id: testSessionId, source: 'feed' })
-        .expect(400);
-    });
-
-    it.skip('should remove an impression', async () => {
-      // Would test:
-      // 1. DELETE with session_id
-      // 2. Verify dish_media_impressions row is deleted
-      // 3. Verify analysis_results.impr_total is decremented
-      // 4. Verify idempotency (second DELETE doesn't decrement again)
     });
   });
 

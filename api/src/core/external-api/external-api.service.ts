@@ -78,6 +78,14 @@ export interface ClaudeMessageRequest {
   stream?: boolean;
 }
 
+/** #2194 Google の API の宛先。`GOOGLE_API_ORIGIN` があれば、ホストだけをそこへ向ける（パスは同じ） */
+function googleOrigin(original: string): string {
+  if (!env.GOOGLE_API_ORIGIN || env.API_NODE_ENV === 'production') {
+    return original;
+  }
+  return new URL(env.GOOGLE_API_ORIGIN).origin;
+}
+
 @Injectable()
 export class ExternalApiService {
   constructor(private readonly logger: AppLoggerService) {}
@@ -194,7 +202,7 @@ export class ExternalApiService {
       return null;
     }
 
-    const endpoint = `https://www.googleapis.com/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(query)}`;
+    const endpoint = `${googleOrigin('https://www.googleapis.com')}/customsearch/v1?key=${googleApiKey}&cx=${searchEngineId}&q=${encodeURIComponent(query)}`;
 
     // #1596 失敗時のログレベルを分けるために、HTTP ステータスを catch まで持ち越す。
     // 403 は「クォータ超過・鍵の権限不足」で、こちらの運用で起こりうる想定内の失敗。
@@ -268,7 +276,7 @@ export class ExternalApiService {
       throw new Error('GOOGLE_PLACE_API_KEY is not configured');
     }
 
-    const endpoint = 'https://places.googleapis.com/v1/places:searchText';
+    const endpoint = `${googleOrigin('https://places.googleapis.com')}/v1/places:searchText`;
 
     try {
       const response = await this.makeExternalApiCall({
@@ -381,7 +389,7 @@ export class ExternalApiService {
       queryParams.append('maxWidthPx', '1280');
     }
 
-    const endpoint = `https://places.googleapis.com/v1/${photoName}?${queryParams.toString()}`;
+    const endpoint = `${googleOrigin('https://places.googleapis.com')}/v1/${photoName}?${queryParams.toString()}`;
 
     try {
       const response = await this.makeExternalApiCall({
@@ -449,7 +457,7 @@ export class ExternalApiService {
       throw new Error('GOOGLE_PLACE_API_KEY is not configured');
     }
 
-    const endpoint = 'https://places.googleapis.com/v1/places:autocomplete';
+    const endpoint = `${googleOrigin('https://places.googleapis.com')}/v1/places:autocomplete`;
 
     try {
       const response = await this.makeExternalApiCall({
@@ -503,7 +511,7 @@ export class ExternalApiService {
       throw new Error('GOOGLE_PLACE_API_KEY is not configured');
     }
 
-    const endpoint = `https://places.googleapis.com/v1/places/${placeId}`;
+    const endpoint = `${googleOrigin('https://places.googleapis.com')}/v1/places/${placeId}`;
 
     try {
       const headers: Record<string, string> = {
@@ -597,7 +605,7 @@ export class ExternalApiService {
       throw new Error('GOOGLE_PLACE_API_KEY is not configured');
     }
 
-    const endpoint = 'https://maps.googleapis.com/maps/api/geocode/json';
+    const endpoint = `${googleOrigin('https://maps.googleapis.com')}/maps/api/geocode/json`;
 
     try {
       const url = new URL(endpoint);

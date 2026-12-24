@@ -41,69 +41,82 @@ export const SITE_NAME_BY_PUBLIC_LOCALE: Record<PublicLocale, string> = {
 	"hi-IN": "CraveCatch",
 };
 
+/**
+ * #2194 【設計】ここに書いてよいのは «いま動いている機能» だけ。
+ *
+ * 検索結果と共有カードは、アプリを開く前の人が最初に読む約束である。以前は 8 言語とも
+ * 「気分を入力すると AI が提案」と書いてあったが、気分の自由入力も AI の応答も無い
+ * （やらないと決めている: docs/product/README.md）。
+ * 実際の流れ — 料理の写真を 1 枚選ぶ → 近くの店が出る / 友達と投票できる / 無料 / 日本国内だけ — を書く。
+ *
+ * `imageAlt` は絵に写っているものの説明。絵は `scripts/og/build.mjs` が焼くので、
+ * 見出しを変えるときは同じ PR で両方を直す。
+ */
 export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 	"ja-JP": {
-		title: "なに食べよ ~食べたい料理が見つかる新感覚グルメアプリ~",
+		title: "なに食べよ｜食べたい料理から、今日の店が決まるアプリ",
 		description:
-			"あなたの気分を入力すると、AIが「これ食べたいでしょ！」という料理を提案してくれます。提案された料理写真やレビューを見ながら、直感的にお店を選べます。",
+			"食べたい料理の写真を 1 枚選ぶと、近くの店が出てきます。友達と投票して決めることもできます。無料、日本国内のお店に対応。",
 		image: `${WEB_BASE_URL}/og/ja-JP.jpg`,
-		imageAlt: "なに食べよ ~食べたい料理が見つかる新感覚グルメアプリ~",
+		imageAlt: "なに食べよ 比べる前に、今日の店が決まる。右側は、場所と時間帯を選ぶアプリの画面。",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["ja-JP"],
 	},
 	"en-US": {
-		title: "CraveCatch - Find your dish",
+		title: "CraveCatch | Pick a dish, find where to eat in Japan",
 		description:
-			"Simply tell the app how you feel, and our AI will suggest dishes you'll likely crave. Then browse real food photos and reviews to instantly pick a restaurant that feels right.",
+			"Choose one dish photo that looks good and see restaurants nearby that serve it. You can also vote with friends. Free, for restaurants in Japan.",
 		image: `${WEB_BASE_URL}/og/en-US.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt:
+			"CraveCatch. Skip the comparing, just pick a dish. Next to it, the app screen for choosing a place and a time of day.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["en-US"],
 	},
 	"fr-FR": {
-		title: "CraveCatch - Find your dish",
+		title: "CraveCatch | Un plat vous tente ? Trouvez où le manger au Japon",
 		description:
-			"Indique simplement à l’application ce que vous ressentez, et notre IA vous proposera des plats que vous aurez probablement envie de déguster. Parcourez ensuite de vraies photos de plats et des avis pour choisir instantanément le restaurant qui vous convient.",
+			"Choisissez la photo d’un plat qui vous fait envie : l’application affiche les restaurants proches qui le servent. Vous pouvez aussi voter entre amis. Gratuit, pour les restaurants au Japon.",
 		image: `${WEB_BASE_URL}/og/fr-FR.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt:
+			"CraveCatch. Choisissez un plat, pas une liste. À côté, l’écran de l’application où l’on indique le lieu et le moment du repas.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["fr-FR"],
 	},
 	"zh-CN": {
-		title: "CraveCatch - Find your dish",
-		description:
-			"只需告诉应用你的心情，我们的 AI 就会推荐你可能想吃的菜。然后浏览真实的美食照片和评论，立即选择一个合适的餐厅。",
+		title: "CraveCatch｜先选想吃的菜，再找日本的餐厅",
+		description: "选一张想吃的菜品照片，就会显示附近的餐厅。也可以和朋友投票决定。免费使用，仅支持日本国内的餐厅。",
 		image: `${WEB_BASE_URL}/og/zh-CN.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt: "CraveCatch 不用反复比较，先选想吃的菜。旁边是选择地点和时段的应用画面。",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["zh-CN"],
 	},
 	"ar-SA": {
-		title: "CraveCatch - Find your dish",
+		title: "CraveCatch | اختر طبقًا واعثر على مطعم في اليابان",
 		description:
-			"ما عليك سوى إخبار التطبيق بما تشعر به، وسيقترح لك ذكاؤنا الاصطناعي الأطباق التي قد تشتهيها. ثم تصفح صور الطعام الحقيقية والمراجعات لاختيار المطعم الذي يبدو مناسبًا على الفور.",
+			"اختر صورة الطبق الذي تشتهيه لتظهر لك المطاعم القريبة التي تقدّمه. يمكنك أيضًا التصويت مع أصدقائك. مجاني، ويشمل المطاعم داخل اليابان.",
 		image: `${WEB_BASE_URL}/og/ar-SA.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt: "CraveCatch. اختر طبقًا بدل مقارنة المطاعم. وبجانبه شاشة التطبيق لاختيار المكان والوقت.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["ar-SA"],
 	},
 	"ko-KR": {
-		title: "CraveCatch - Find your dish",
+		title: "CraveCatch | 먹고 싶은 요리로 찾는 일본 식당",
 		description:
-			"앱에 지금 기분을 말하면 AI가 당신이 먹고 싶어 할 만한 요리를 추천해 줍니다. 그런 다음 실제 음식 사진과 리뷰를 보며 마음에 드는 식당을 바로 선택하세요.",
+			"먹고 싶은 요리 사진을 한 장 고르면 가까운 식당이 나옵니다. 친구들과 투표해서 정할 수도 있어요. 무료이며, 일본 내 식당을 지원합니다.",
 		image: `${WEB_BASE_URL}/og/ko-KR.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt: "CraveCatch 비교는 그만, 먹고 싶은 요리부터. 옆에는 장소와 시간대를 고르는 앱 화면.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["ko-KR"],
 	},
 	"es-ES": {
-		title: "CraveCatch - Find your dish",
+		title: "CraveCatch | Elige un plato y encuentra dónde comerlo en Japón",
 		description:
-			"Simplemente dile a la app cómo te sientes y nuestra IA te sugerirá los platos que probablemente se te antojen. Luego, explora fotos reales de comida y reseñas para elegir al instante el restaurante que te parezca adecuado.",
+			"Elige la foto del plato que te apetece y verás restaurantes cercanos que lo sirven. También puedes votar con tus amigos. Gratis, para restaurantes en Japón.",
 		image: `${WEB_BASE_URL}/og/es-ES.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt:
+			"CraveCatch. Elige un plato, no una lista. Al lado, la pantalla de la app para indicar el lugar y el momento del día.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["es-ES"],
 	},
 	"hi-IN": {
-		title: "CraveCatch - Find your dish",
+		title: "CraveCatch | डिश चुनें, जापान में रेस्टोरेंट पाएँ",
 		description:
-			"बस ऐप को बताएं कि आप कैसा महसूस कर रहे हैं और हमारी AI आपको वे व्यंजन सुझाएगी जिन्हें आप शायद पसंद करेंगे। फिर असली भोजन की तस्वीरें और समीक्षाएँ देखकर तुरंत वह रेस्तरां चुनें जो आपको सही लगे।",
+			"जो डिश खाने का मन हो उसकी एक फ़ोटो चुनें, और आस-पास के रेस्टोरेंट दिख जाएँगे। दोस्तों के साथ वोट करके भी तय कर सकते हैं। मुफ़्त, जापान के रेस्टोरेंट के लिए।",
 		image: `${WEB_BASE_URL}/og/hi-IN.jpg`,
-		imageAlt: "CraveCatch - Find your dish",
+		imageAlt: "CraveCatch. तुलना छोड़ें, बस एक डिश चुनें। साथ में ऐप की वह स्क्रीन जहाँ जगह और समय चुनते हैं।",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["hi-IN"],
 	},
 };
@@ -120,6 +133,8 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
  * token ごとの動的 OGP（誰が・どの料理で、まで出す）は `/s/:token` の Cloud Run SSR が担当する。
  * こちらは **静的で良い**というオーナー判断のもと、「投票への招待」だと分かる文言までを持たせる。
  *
+ * #2194 【設計】投票で決まるのは «料理» で、店はその料理から見る。「全員に合う店が決まる」とは書かない。
+ *
  * ⚠️ `image` は敢えて持たない。ロケール既定の OG 画像を使い回す。
  * 投票専用の画像を足すなら `app-expo/public/og/` に 8 枚（1200x630）追加してからにすること。
  * ここだけ差し替えて画像が 404 になると、**OGP ごと表示されなくなる**（SNS は 1 枚でも欠けると
@@ -128,39 +143,41 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 export const VOTE_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, Pick<SeoData, "title" | "description">> = {
 	"ja-JP": {
 		title: "友達と投票して、今日食べる料理を決めよう",
-		description: "候補の料理を見ながらタップで投票するだけ。みんなの投票が集まると、全員の気分に合うお店が決まります。",
+		description:
+			"候補の料理にタップで投票するだけ。みんなの票がそろったら、選ばれた料理が食べられる近くのお店を見られます。",
 	},
 	"en-US": {
 		title: "Vote with friends and decide what to eat",
 		description:
-			"Just tap to vote on the dishes you like. Once everyone has voted, you get the restaurant that fits the whole group.",
+			"Just tap to vote on the dishes you like. When the votes are in, open the top dish to see nearby restaurants that serve it.",
 	},
 	"fr-FR": {
 		title: "Votez entre amis pour choisir quoi manger",
 		description:
-			"Votez d’un simple geste pour les plats qui vous tentent. Une fois tous les votes réunis, le restaurant qui convient à tout le groupe apparaît.",
+			"Votez d’un simple geste pour les plats qui vous tentent. Une fois les votes réunis, ouvrez le plat gagnant pour voir les restaurants proches qui le servent.",
 	},
 	"zh-CN": {
 		title: "和朋友一起投票，决定今天吃什么",
-		description: "看着菜品照片点一下就能投票。大家投完之后，就会得出适合所有人的餐厅。",
+		description: "看着候选菜品的照片，点一下就能投票。大家投完后，打开得票最高的那道菜，就能查看附近供应这道菜的餐厅。",
 	},
 	"ar-SA": {
 		title: "صوّت مع أصدقائك لتحديد ما ستأكلونه",
-		description: "صوّت بلمسة واحدة للأطباق التي تعجبك. وبعد تصويت الجميع، يظهر لكم المطعم الذي يناسب المجموعة كلها.",
+		description:
+			"صوّت بلمسة واحدة للأطباق التي تعجبك. وبعد اكتمال التصويت، افتح الطبق الفائز لترى المطاعم القريبة التي تقدّمه.",
 	},
 	"ko-KR": {
 		title: "친구들과 투표해서 오늘 먹을 요리를 정해요",
-		description: "마음에 드는 요리를 탭해서 투표하면 끝. 모두의 투표가 모이면 다 같이 갈 만한 가게가 정해집니다.",
+		description: "마음에 드는 요리를 탭해서 투표하면 끝. 투표가 모이면 뽑힌 요리를 파는 가까운 식당을 볼 수 있습니다.",
 	},
 	"es-ES": {
 		title: "Votad entre amigos y decidid qué comer",
 		description:
-			"Vota con un toque los platos que te apetecen. Cuando todos hayan votado, aparecerá el restaurante que encaja con todo el grupo.",
+			"Vota con un toque los platos que te apetecen. Cuando estén todos los votos, abre el plato ganador y verás los restaurantes cercanos que lo sirven.",
 	},
 	"hi-IN": {
 		title: "दोस्तों के साथ वोट करके तय करें कि आज क्या खाना है",
 		description:
-			"जो व्यंजन पसंद हों उन्हें टैप करके वोट करें। सबके वोट आने के बाद पूरे ग्रुप के लिए सही रेस्टोरेंट मिल जाएगा।",
+			"जो डिश पसंद हो उस पर टैप करके वोट करें। सबके वोट आने के बाद, चुनी गई डिश परोसने वाले आस-पास के रेस्टोरेंट देखें।",
 	},
 };
 
@@ -187,5 +204,6 @@ export function resolveStaticSeoForPath(locale: PublicLocale, pathname: string):
 	if (!VOTE_PATH_PATTERN.test(pathname)) return base;
 
 	const vote = VOTE_SEO_BY_PUBLIC_LOCALE[locale];
-	return { ...base, title: vote.title, description: vote.description, imageAlt: vote.title };
+	// 絵はロケール既定のまま（上の ⚠️）なので、絵の説明も差し替えない
+	return { ...base, title: vote.title, description: vote.description };
 }

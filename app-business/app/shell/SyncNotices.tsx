@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+import { useExternalStore } from "../lib/externalStore";
+import { useT } from "../lib/i18n";
+import { useStore } from "../lib/store";
+import { formatDateShort, formatTime } from "../lib/time";
+import { useLedger, useReasonText, useSubmit, type QueueItem } from "../offline";
+import { useCommandText } from "../offline/commandText";
+import { Button, Dialog, showToast } from "../ui";
+import { shellMessages } from "./messages";
+
+/** 送った結果のうち、人が知っておくことだけを出す。うまくいった 1 件ごとには出さない */
+export function SyncNotices() {
+	const t = useT(shellMessages);
+	const ledger = useLedger();
+	const { store } = useStore();
+	const navigate = useNavigate();
+	const rejected = useExternalStore(ledger.rejected);
+	const [isOpen, setIsOpen] = useState(false);
+	useEffect(() => {
+		const stop = ledger.onNotice((notice) => {
+			if (notice.kind === "sent") showToast({ message: t("sentAfterReconnect", { n: notice.count }) });
+			else if (notice.kind === "conflict") {
+				showToast({
+					message: t("conflict", { n: notice.outcomes.length }),
+					tone: "failed",
+					action: { label: t("openInbox"), onPress: () => void navigate(`/app/${store.id}/inbox`) },
+				});
+			} else {
+				showToast({
+					message: t("rejected", { n: notice.count }),
+					tone: "failed",
+					action: { label: t("showRejected"), onPress: () => setIsOpen(true) },
+				});
+			}
+		});
+		return () => void stop();
+	}, [ledger, navigate, store.id, t]);
+	return (
+		<>
+			{rejected.length > 0 && (
+				<div className="no-print flex min-h-10 items-center gap-3 border-b border-danger bg-danger-tint px-4 text-note font-semibold text-danger">
+					<p className="flex-1">{t("rejected", { n: rejected.length })}</p>
+					<button
+						type="button"
+						onClick={() => setIsOpen(true)}
+						className="min-h-tap px-2.5 font-bold underline underline-offset-4">
+						{t("showRejected")}
+					</button>
+				</div>
+			)}
+			<Dialog isOpen={isOpen && rejected.length > 0} onClose={() => setIsOpen(false)} title={t("rejectedTitle")}>
+				<p className="text-body text-ink-2">{t("rejectedBody")}</p>
+				<ul className="divide-y divide-line border-y border-line">
+					{rejected.map((item) => (
+						<RejectedRow key={item.mutationId} item={item} />
+					))}
+				</ul>
+			</Dialog>
+		</>
+	);
+}
+
+function RejectedRow({ item }: { item: QueueItem }) {
+	const t = useT(shellMessages);
+	const ledger = useLedger();
+	const submit = useSubmit();
+	const { store } = useStore();
+	const reasonText = useReasonText();
+	const commandText = useCommandText();
+	const { state } = ledger.read(item.serviceDate);
+	return (
+		<li className="flex flex-col gap-2 py-3">
+			<div>
+				<p className="text-body font-semibold">{commandText(item.command, state)}</p>
+				<p className="text-note text-ink-3">
+					{formatDateShort(item.serviceDate)} {formatTime(item.occurredMs, store.timeZone, store.dayEndHour)}{" "}
+					{item.actor.name}
+				</p>
+				{item.outcome?.reason && (
+					<p className="text-note font-semibold text-danger">{reasonText(item.outcome.reason, state)}</p>
+				)}
+			</div>
+			<div className="flex gap-2">
+				<Button
+					onClick={async () => {
+						// 前の答えはサーバーに残っているので、同じ鍵では送れない。新しい操作として出し直す
+						const result = await submit(item.command, item.serviceDate);
+						if (!result) return;
+						if (result.ok) void ledger.dismissRejected(item.mutationId);
+						showToast(
+							result.ok ? { message: t("resent") } : { message: reasonText(result.reason, state), tone: "failed" },
+						);
+					}}>
+					{t("resend")}
+				</Button>
+				<Button variant="quiet" onClick={() => void ledger.dismissRejected(item.mutationId)}>
+					{t("dismiss")}
+				</Button>
+			</div>
+		</li>
+	);
+}

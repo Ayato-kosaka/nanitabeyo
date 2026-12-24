@@ -4,6 +4,7 @@ import { getGoogleMapsLink } from "@/lib/googlePlaces";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 import { generateShareUrl, handleShare } from "@/lib/share";
 import { createShareLink } from "@/lib/createShareLink";
+import { useStoreActionLog } from "@/features/restaurant/hooks/useStoreActionLog";
 import { useAPICall } from "@/hooks/useAPICall";
 import { resolvePublicLocale } from "@/constants/seoLocales";
 import { useLocale } from "@/hooks/useLocale";
@@ -24,6 +25,7 @@ export function useDishMediaActions({ source }: UseDishMediaActionsProps) {
 	const { logFrontendEvent } = useLogger();
 	const { locale } = useLocale();
 	const { callBackend } = useAPICall();
+	const logStoreAction = useStoreActionLog();
 
 	// #613 【設計】Google Maps で開く処理を共通化（緯度経度優先）
 	const openInGoogleMaps = useCallback(
@@ -55,6 +57,11 @@ export function useDishMediaActions({ source }: UseDishMediaActionsProps) {
 					showSnackbar(i18n.t("DishMediaContent.errors.mapOpenFailed"));
 					return;
 				}
+				void logStoreAction(restaurant.id, {
+					action: "map_open",
+					place: source === "DishMediaMap" ? "map" : "feed",
+					dishMediaId,
+				});
 				await openExternalUrl(mapUrl);
 			} catch (error) {
 				showSnackbar(i18n.t("DishMediaContent.errors.mapOpenFailed"));
@@ -70,7 +77,7 @@ export function useDishMediaActions({ source }: UseDishMediaActionsProps) {
 				});
 			}
 		},
-		[lightImpact, logFrontendEvent, showSnackbar, source],
+		[lightImpact, logFrontendEvent, logStoreAction, showSnackbar, source],
 	);
 
 	// #613 【設計】友人に共有する処理を共通化

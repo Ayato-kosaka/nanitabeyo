@@ -1,0 +1,85 @@
+import type { HoursPattern } from "@shared/domain/storeSetup";
+import type { HoursProblem } from "@shared/domain/storeHours";
+import { defineMessages } from "../../../lib/i18n";
+
+export const hoursMessages = defineMessages(
+	{
+		lead: "店舗の営業時間です。店舗ページの表示と、ネット予約を受ける時間に使います。",
+		week: "曜日ごとの時間",
+		closed: "休業",
+		open: "営業する",
+		start: "{day}の開店{n}",
+		end: "{day}の閉店{n}",
+		to: "〜",
+		addSlot: "時間帯を追加する",
+		removeSlot: "{day}の {slot} を削除",
+		copyMenu: "{day}の時間をコピー",
+		copyTo: "コピー",
+		copyWeekdays: "月〜金にコピー",
+		copyWeekend: "土・日にコピー",
+		copyAll: "すべての曜日にコピー",
+		copied: "{to} にコピーしました",
+		picture: "1週間の営業時間",
+		pictureNote: "色の付いた部分が営業時間です。",
+		lastOrder: "ラストオーダー",
+		lastOrderFood: "料理",
+		lastOrderDrink: "飲み物",
+		lastOrderNone: "設定しない",
+		lastOrderBefore: "閉店の{n}分前",
+		lastOrderAtClose: "閉店時刻まで",
+		holiday: "祝日の営業",
+		asWeekday: "曜日どおり",
+		asWeekdayHint: "祝日でも、通常の曜日と同じ時間に営業します。",
+		asSunday: "日曜と同じ",
+		holidayClosed: "休業",
+		reception: "ネット予約を受ける時間",
+		isSame: "営業時間と同じにする",
+		isSameHint: "営業時間を変更すると、受付時間も自動で変わります。",
+		lastEntry: "最終入店",
+		lastEntryBefore: "閉店の{n}分前まで",
+		lastEntryAtClose: "閉店時刻まで",
+		periodName: "名称",
+		periodDays: "曜日",
+		periodStart: "受付開始",
+		periodEnd: "終了",
+		periodLast: "最終入店",
+		periodWeb: "ネットで受ける",
+		addPeriod: "時間帯を追加する",
+		removePeriod: "{name} を削除",
+		newPeriod: "夜",
+		source: "現在の時間は「{source}」の値です。違う場合は変更してください。保存すると、店舗が登録した値になります。",
+		noHours: "営業時間が登録されていません。近いものを選ぶと、下の表に入力されます。",
+		notPublic: "本人確認が完了するまで、お客様には表示されません。",
+		startFrom: "近い営業の形から入力する",
+		closedDays: "定休日",
+		detail: "曜日ごとに設定する",
+		previewTitle: "設定後の営業時間",
+		nothing: "休業",
+		needPeriod: "受付の時間帯を1つ以上入力してください",
+		needName: "名称を入力してください",
+		needDays: "曜日を選んでください",
+		badOrder: "受付開始・最終入店・終了の順になるように入力してください",
+	},
+	{
+		lead: "Your opening hours. Used on your store page and for online bookings.",
+		week: "Hours by day",
+		closed: "Closed",
+		lastOrder: "Last order",
+	},
+);
+export const patternMessages = defineMessages<HoursPattern>({
+	night: "夜のみ",
+	lunch_and_night: "昼と夜",
+	all_day: "通し営業",
+});
+export const problemMessages = defineMessages<HoursProblem>({
+	close_before_open: "閉店は、開店より後の時刻にしてください",
+	too_late: "閉店は翌5:00までです",
+	overlap: "同じ日のほかの時間帯と重複しています",
+	too_many: "1日に登録できるのは3つまでです",
+	overlaps_previous_night: "前日の深夜営業と重複しています",
+});
+/** 日曜から。添字は曜日 */
+export const DAY_NAMES = ["日", "月", "火", "水", "木", "金", "土"] as const;
+/** 店の人は月曜から数える */
+export const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;

@@ -58,6 +58,19 @@ export const SURFACES = [
 		days: 7,
 		sources: [{ workflow: "api-deploy.yml", job: "Deploy (production)", step: "🚦 Promote candidate" }],
 	},
+	{
+		key: "business-web",
+		label: "店向けの web",
+		paths: ["app-business", "shared"],
+		days: 3,
+		sources: [
+			{
+				workflow: "business-web-deploy.yml",
+				job: "Business Web Deploy (production)",
+				step: "Firebase Hosting へ出す",
+			},
+		],
+	},
 ];
 
 function github(repo, token) {
@@ -72,6 +85,7 @@ function github(repo, token) {
 			},
 			body: body && JSON.stringify(body),
 		});
+		if (response.status === 404 && method === "GET") return null;
 		if (!response.ok) throw new Error(`GitHub API ${method} ${path} → ${response.status}`);
 		return response.json();
 	};
@@ -81,8 +95,9 @@ function github(repo, token) {
 async function lastDeploy(api, { sources }) {
 	const found = [];
 	for (const { workflow, job, step } of sources) {
+		// workflow がまだ main に無い間は 404（= 1 度も出していない）
 		const list = await api(`/actions/workflows/${workflow}/runs?status=completed&per_page=60`);
-		for (const run of list.workflow_runs) {
+		for (const run of list?.workflow_runs ?? []) {
 			const { jobs } = await api(`/actions/runs/${run.id}/jobs?per_page=50`);
 			const target = jobs.find((one) => one.name === job);
 			const done = step ? target?.steps?.find((one) => one.name === step) : target;

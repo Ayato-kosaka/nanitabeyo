@@ -146,6 +146,75 @@ const envSchema = z.object({
    * 外部遷移へ縮退する）。
    */
   GOOGLE_MAPS_EMBED_API_KEY: z.string().optional(),
+  /**
+   * #2194 ログイン用トークンの発行者（`iss`）。カンマ区切りで複数。未設定なら
+   * `SUPABASE_URL` + `/auth/v1`。独自ドメインへ移す間だけ、両方を並べて許す。
+   *
+   * 公開鍵（JWKS）はここの 1 つめから取る。どちらも無い環境では ES256 のトークンを受けない。
+   */
+  SUPABASE_JWT_ISSUER: z.string().optional(),
+  /**
+   * #2194 店向けの «共用端末で PIN を入れた人» の短い鍵と、PIN のハッシュに使う秘密。
+   *
+   * ⚠️ `SUPABASE_JWT_SECRET` を流用しない。ログインの鍵を ES256 へ切り替えたあとに外せなくなる。
+   * 未設定の環境では PIN の口だけが 503 を返す。
+   */
+  BUSINESS_TOKEN_SECRET: z.string().min(32).optional(),
+  /** #2194 店向けの画面のオリジン（書き方は CORS_ORIGIN と同じ）。未設定なら足さない */
+  BUSINESS_CORS_ORIGIN: z.string().default('').transform(parseCorsOrigins),
+  /**
+   * #2194 `booking.outbox` を誰が送るか。
+   * `inline` = API がコミット直後に自分で送る（手元・テスト） / `cloud_tasks` = Cloud Tasks に起こしてもらう /
+   * `off` = 積むだけ（見回りの口 `/internal/booking/outbox/drain` が拾う）
+   */
+  BOOKING_OUTBOX_DISPATCH: z
+    .enum(['inline', 'cloud_tasks', 'off'])
+    .default('off'),
+  /**
+   * #2194 相手の IP を読むとき、`X-Forwarded-For` の右から何番目か（= 手前にある自分たちの中継の数）。
+   * Cloud Run に直接つながる形なら 1。ロードバランサーを前に置いたら 2 にする。
+   */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
+  /**
+   * #2194 静的マスターと Remote Config を GCS ではなく手元の JSON から読む（手元の起動・結合テスト用）。
+   * 本番では効かない。
+   */
+  STATIC_MASTER_LOCAL_DIR: z.string().optional(),
+  /**
+   * #2194 設定値・権限・プロンプトをどこから読むか。`database` = DB の表 / `gcs` = 公開の JSON（移行前の形）。
+   * 既定が `gcs` なのは、表へ取り込む前の環境で空の表を読みに行かないため。困ったときも `gcs` に戻すだけでよい。
+   */
+  STATIC_MASTER_SOURCE: z.enum(['database', 'gcs']).default('gcs'),
+  /**
+   * #2194 DB の config を書き出す先（公開用バケットの中のフォルダ）。配布済みのアプリが CDN から読む。
+   * 未設定なら書き出さない。環境ごとに別のフォルダにする。
+   */
+  STATIC_MASTER_PUBLISH_DIR_PATH: z.string().optional(),
+  /**
+   * #2194 店が上げた画像を、公開用のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
+   * 本番では効かない。`BUSINESS_MEDIA_BASE_URL` は画像の URL の前半（未設定なら公開用の CDN）。
+   */
+  BUSINESS_MEDIA_LOCAL_DIR: z.string().optional(),
+  BUSINESS_MEDIA_BASE_URL: z.string().url().optional(),
+  /**
+   * #2194 Google の API（Places / Geocoding / Custom Search）の代わりに呼ぶ宛先。例: `http://localhost:4400`
+   * 手元と試験で、本物を呼ばずに代役の応答を返すため。未設定なら Google へ行く。本番では効かない。
+   */
+  GOOGLE_API_ORIGIN: z.string().url().optional(),
+  /**
+   * #2197 決済の相手。`fake` = お試し（お金は動かない） / `stripe` = 本物 / `off` = 使わない（口は 503）。
+   * 未設定なら、本番は `off`、ほかは `fake`。取り違え（本番でお試し・本番以外で本番の鍵）は起動時に止める
+   * （v1/business/payments/gateway/payment-gateways.ts）。
+   */
+  PAYMENTS_PROVIDER: z.enum(['off', 'fake', 'stripe']).optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_PUBLISHABLE_KEY: z.string().optional(),
+  /** 通知の送り先は 3 つあり、署名の秘密も別々（当社の口座・店の口座・店の口座の審査） */
+  STRIPE_WEBHOOK_SECRET_PLATFORM: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET_CONNECT: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET_ACCOUNTS: z.string().optional(),
+  /** #2194 店向けの画面と客の予約の画面の URL の前半。客へ送るリンクに使う。未設定ならリンクを作れない */
+  BUSINESS_WEB_BASE_URL: z.string().url().optional(),
 });
 
 /**

@@ -283,7 +283,7 @@ async function mockVoteBackend(page: Page, options: MockOptions = {}): Promise<v
 	//
 	// 本 spec の検証対象は中身ではなく「モーダルが閉じてから遷移して操作できること」だが、
 	// フィードのカードが描けないと `result-close-button` まで到達しないので、
-	// `DishMediaEntry` を欠けなく 1 件返す（`app-expo/data/searchMockData.ts` と同じ形）。
+	// `DishMediaEntry`（`@shared/api/v1/res`）を欠けなく 1 件返す。
 	await page.route("**/v1/dish-media?*", async (route) => {
 		// ⚠️ **要求された id をそのまま返すこと。** 候補ごとに dishMediaIds が違う
 		// （found / other / 検索後）ので、固定 id を返すとフィードのストアが

@@ -1,0 +1,189 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../../../shared/prisma/client';
+import {
+  BusinessContextService,
+  BusinessTransaction,
+} from '../../../core/business';
+import { AppLoggerService } from '../../../core/logger/logger.service';
+import { PaymentAccounts } from './payment-accounts';
+import { PaymentNotices } from './payment-notices';
+import { PaymentsStore, toFacts } from './payments.store';
+import { ProviderEvents } from './provider-events.service';
+import {
+  dueFee,
+  FEE_CLAIM_MS,
+  NO_SHOW_REFUND_AFTER_MS,
+  RELEASE_AFTER_LEAVE_MS,
+} from './settlement';
+import { Settlement } from './settlement.service';
+
+const HOUR = 3_600_000;
+const BATCH = 200;
+/** 来なかった・取り消したあと、これだけ決まっていなければ «決めてください» と知らせる */
+const REMIND_AFTER_MS = 12 * HOUR;
+/** 終わっていない支払いを、決済会社に聞き直す間隔 */
+const RECHECK_MS = HOUR;
+
+const seconds = (ms: number) =>
+  Prisma.sql`make_interval(secs => ${ms / 1000}::float8)`;
+
+/**
+ * #2197 お金の見回り。落ちて途中で止まったもの・時刻が来たものを拾う。
+ *
+ * 【設計】ここは «どれを見直すか» を選ぶだけで、どうするかは Settlement が決める。
+ * 1 件でつまずいても、ほかの件は進める。同時に 2 つ走っても、同じ鍵なので二重に請求しない。
+ */
+@Injectable()
+export class PaymentJobs {
+  constructor(
+    private readonly transaction: BusinessTransaction,
+    private readonly context: BusinessContextService,
+    private readonly store: PaymentsStore,
+    private readonly settlement: Settlement,
+    private readonly events: ProviderEvents,
+    private readonly accounts: PaymentAccounts,
+    private readonly notices: PaymentNotices,
+    private readonly logger: AppLoggerService,
+  ) {}
+
+  /** 数分ごと。止まった呼び出しと、日をあけた試し直し */
+  tick(): Promise<{ events: number; settled: number }> {
+    return this.context.runAs({ kind: 'system', job: 'payment' }, async () => {
+      const events = await this.events.retry(BATCH);
+      const now = new Date(Date.now());
+      const rows = await this.transaction.db.$queryRaw<
+        { id: bigint | string; ref_id: string; attempts: number }[]
+      >`
+        SELECT o.id, p.ref_id, o.attempts FROM payments.operations o
+        JOIN payments.payments p ON p.id = o.payment_id
+        WHERE o.status IN ('queued', 'sent') AND o.next_attempt_at <= ${now}
+          AND p.purpose <> 'platform_subscription'
+        ORDER BY o.next_attempt_at LIMIT ${BATCH}`;
+      let settled = 0;
+      for (const reservationId of new Set(rows.map((row) => row.ref_id))) {
+        if (await this.recheck(reservationId)) settled += 1;
+      }
+      // 見直しても残ったもの。もう要らなくなった呼び出しなので、次から拾わない
+      await this.transaction.db.$executeRaw`
+        UPDATE payments.operations o SET status = 'done', updated_at = ${now}
+        FROM payments.payments p
+        WHERE p.id = o.payment_id AND o.id::text = ANY(${rows.map((row) => String(row.id))})
+          AND o.status = 'sent' AND o.next_attempt_at <= ${now}
+          AND o.updated_at < ${now}::timestamptz - interval '1 day'`;
+      return { events, settled };
+    });
+  }
+
+  /** 1 時間ごと。期限・カードを外す時刻・押し忘れ・突き合わせ・口座の状態 */
+  hourly(): Promise<{ settled: number; reminded: number; accounts: number }> {
+    return this.context.runAs({ kind: 'system', job: 'payment' }, async () => {
+      let settled = 0;
+      for (const id of await this.findDue()) {
+        if (await this.recheck(id)) settled += 1;
+      }
+      return {
+        settled,
+        reminded: await this.remind(),
+        accounts: await this.syncAccounts(),
+      };
+    });
+  }
+
+  private async recheck(reservationId: string): Promise<boolean> {
+    try {
+      const money = await this.store.load(reservationId);
+      const waiting = [money?.main, money?.fee].find(
+        (row) =>
+          row?.intentId &&
+          [
+            'pending',
+            'requires_action',
+            'processing',
+            'authorized',
+            'succeeded',
+          ].includes(row.status) &&
+          Date.now() - row.updatedMs > RECHECK_MS / 2,
+      );
+      if (waiting) await this.settlement.sync(waiting.id);
+      else await this.settlement.settle(reservationId);
+      return true;
+    } catch (error) {
+      this.logger.error('PaymentRecheckFailed', 'PaymentJobs', {
+        reservationId,
+        name: (error as Error).name,
+        code: (error as { reason?: string }).reason ?? null,
+      });
+      return false;
+    }
+  }
+
+  private async findDue(): Promise<string[]> {
+    const now = Prisma.sql`${new Date(Date.now())}::timestamptz`;
+    const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT r.id FROM payments.payments p JOIN booking.reservations r ON r.id = p.ref_id
+      WHERE p.purpose <> 'platform_subscription' AND (
+        (p.status IN ('pending', 'requires_action') AND p.link_expires_at <= ${now})
+        OR (p.status IN ('pending', 'requires_action', 'processing', 'authorized')
+          AND (p.provider_payment_id IS NOT NULL OR p.provider_setup_id IS NOT NULL)
+          AND p.updated_at <= ${now} - ${seconds(RECHECK_MS)})
+        OR (p.status = 'card_saved' AND r.status = 'left' AND r.left_at <= ${now} - ${seconds(RELEASE_AFTER_LEAVE_MS)})
+        OR (p.status = 'card_saved' AND r.status IN ('cancelled', 'deleted'))
+        OR (p.status = 'card_saved' AND r.status = 'no_show')
+        OR (p.status = 'succeeded' AND p.purpose <> 'cancellation_fee' AND p.captured_minor > p.refunded_minor
+          AND r.status IN ('no_show', 'cancelled')
+          AND r.start_at <= ${now} - ${seconds(NO_SHOW_REFUND_AFTER_MS)}
+          AND r.start_at > ${now} - ${seconds(FEE_CLAIM_MS)}))
+      LIMIT 2000`;
+    return rows.map((row) => row.id);
+  }
+
+  /** «来なかった»«取り消した» のあと、請求するかどうかを決め忘れている予約 */
+  private async remind(): Promise<number> {
+    const now = Prisma.sql`${new Date(Date.now())}::timestamptz`;
+    const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
+      SELECT r.id FROM booking.reservations r
+      WHERE r.payment_status = 'fee_pending'
+        AND COALESCE(r.cancelled_at, r.start_at) <= ${now} - ${seconds(REMIND_AFTER_MS)}
+        AND r.start_at > ${now} - ${seconds(FEE_CLAIM_MS)}
+        AND NOT EXISTS (SELECT 1 FROM payments.payments p WHERE p.ref_id = r.id AND p.purpose = 'cancellation_fee'
+          AND p.status IN ('pending', 'requires_action', 'processing', 'succeeded'))
+        AND NOT EXISTS (SELECT 1 FROM booking.inbox_items i WHERE i.reservation_id = r.id AND i.kind = 'payment'
+          AND i.payload ->> 'code' = 'fee_decision')
+      LIMIT ${BATCH}`;
+    for (const money of await this.store.loadMany(rows.map((row) => row.id))) {
+      const due = dueFee(toFacts(money, Date.now()));
+      await this.notices.askStore(money, 'fee_decision', {
+        amountMinor: due?.feeMinor ?? 0,
+        currency: money.main?.currency ?? 'JPY',
+        untilMs: money.reservation.startMs + FEE_CLAIM_MS,
+      });
+    }
+    return rows.length;
+  }
+
+  private async syncAccounts(): Promise<number> {
+    const rows = await this.transaction.db.accounts.findMany({
+      where: {
+        OR: [
+          { synced_at: null },
+          { synced_at: { lt: new Date(Date.now() - 24 * HOUR) } },
+        ],
+      },
+      orderBy: { synced_at: { sort: 'asc', nulls: 'first' } },
+      take: BATCH,
+    });
+    let count = 0;
+    for (const row of rows) {
+      try {
+        await this.accounts.sync(row);
+        count += 1;
+      } catch (error) {
+        this.logger.error('PaymentAccountSyncFailed', 'PaymentJobs', {
+          accountRowId: row.id,
+          name: (error as Error).name,
+        });
+      }
+    }
+    return count;
+  }
+}

@@ -1,0 +1,59 @@
+-- #2194 種データを入れ直す前に、前に入れた分を消す。
+-- 会社・店・人・役割・ログイン・端末・同意・監査は残す（消せない表と、オーナーが自分で足したもの）。
+-- :organization の 1 社の中だけを消す。ほかの会社の行には触らない。
+CREATE TEMP TABLE seed_stores ON COMMIT DROP AS
+  SELECT id, restaurant_id FROM business.stores WHERE organization_id = :organization;
+
+DELETE FROM voice.calls WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM ads.settlements WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
+DELETE FROM ads.reward_ledger WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
+DELETE FROM ads.daily_metrics WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
+DELETE FROM ads.daily_store_metrics WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
+DELETE FROM ads.outcome_events WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
+DELETE FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM ads.coupon_redemptions WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM ads.coupons WHERE store_id IN (SELECT id FROM seed_stores);
+
+-- 模擬の決済事業者の記録。カードには店舗も口座も入っていないので、支払いの行を消す前に、そこからたどる
+DELETE FROM payments.provider_events WHERE id IN (
+  SELECT 'mock:' || provider_payment_method_id FROM payments.payments WHERE provider = 'mock' AND store_id IN (SELECT id FROM seed_stores));
+DELETE FROM payments.provider_events WHERE type = 'mock.object' AND payload ->> 'accountId' = 'acct_mock_seed';
+DELETE FROM payments.disputes WHERE payment_id IN (SELECT id FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores));
+DELETE FROM payments.operations WHERE payment_id IN (SELECT id FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores));
+DELETE FROM payments.refunds WHERE payment_id IN (SELECT id FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores));
+DELETE FROM payments.payments WHERE parent_payment_id IS NOT NULL AND store_id IN (SELECT id FROM seed_stores);
+DELETE FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM payments.reservation_policies WHERE store_id IN (SELECT id FROM seed_stores);
+
+DELETE FROM booking.messages WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.outbox WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.inbox_items WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.waitlist WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.guest_consents WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.reservations WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.change_log WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.client_mutations WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.reservation_events WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.assignment_runs WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.service_days WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.table_blocks WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.staff_sections WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.calendar_overrides WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.declined_requests WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.handover_notes WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.guest_questions WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.entry_links WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.channel_connections WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.message_templates WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.import_jobs WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.table_groups WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.tables WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.duration_rules WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.courses WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.service_periods WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.seat_types WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.areas WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM booking.guests WHERE organization_id = :organization;
+DELETE FROM business.staff WHERE store_id IN (SELECT id FROM seed_stores);
+DELETE FROM restaurant_news WHERE owner_store_id IN (SELECT id FROM seed_stores);
+DELETE FROM restaurant_menus WHERE owner_store_id IN (SELECT id FROM seed_stores);

@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import request from 'supertest';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import request = require('supertest');
 import { AppModule } from '../src/app.module';
+import { APP_OPTIONS, configureApp } from '../src/app.setup';
+import { createTestUser } from './integration/support/auth';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 /**
@@ -14,7 +16,8 @@ import { PrismaService } from '../src/prisma/prisma.service';
  * - GET /v1/contribution-tasks/completed-target-ids (グローバル完了一覧)
  */
 describe('ContributionTasks GET APIs (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
+  const authorization = `Bearer ${createTestUser().token}`;
   let prisma: PrismaService;
 
   // テスト用のUUID
@@ -27,8 +30,8 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ transform: true }));
+    app = moduleFixture.createNestApplication(APP_OPTIONS);
+    configureApp(app);
     await app.init();
 
     prisma = app.get<PrismaService>(PrismaService);
@@ -49,7 +52,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       // #701 【設計】認証トークンが必要
       return request(app.getHttpServer())
         .get('/v1/contribution-tasks')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200)
         .expect((res) => {
           expect(res.body.items).toEqual([]);
@@ -61,7 +64,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       // #701 【設計】taskKey でフィルタリングできる
       return request(app.getHttpServer())
         .get('/v1/contribution-tasks?taskKey=test_task')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200);
     });
 
@@ -69,7 +72,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       // #701 【設計】カーソルページングができる
       return request(app.getHttpServer())
         .get('/v1/contribution-tasks?limit=10&cursor=test-cursor')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200);
     });
 
@@ -77,7 +80,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       // #701 【設計】include=payload,result で含めることができる
       return request(app.getHttpServer())
         .get('/v1/contribution-tasks?include=payload,result')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200)
         .expect((res) => {
           if (res.body.items.length > 0) {
@@ -99,7 +102,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       // #701 【設計】見つからないタスクは404
       return request(app.getHttpServer())
         .get(`/v1/contribution-tasks/${testTaskId}`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(404);
     });
 
@@ -115,7 +118,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
       // #701 【設計】自分のタスクは詳細情報を取得できる
       return request(app.getHttpServer())
         .get(`/v1/contribution-tasks/${testTaskId}`)
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200)
         .expect((res) => {
           expect(res.body).toHaveProperty('id');
@@ -145,7 +148,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
     it('should validate required query parameters', async () => {
       return request(app.getHttpServer())
         .get('/v1/contribution-tasks/exists')
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(400);
     });
 
@@ -158,7 +161,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
           targetType: 'dish',
           targetId: testTargetId,
         })
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200)
         .expect((res) => {
           expect(res.body.exists).toBe(false);
@@ -176,7 +179,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
           targetType: 'dish',
           targetId: testTargetId,
         })
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200)
         .expect((res) => {
           expect(res.body.exists).toBe(true);
@@ -195,7 +198,7 @@ describe('ContributionTasks GET APIs (e2e)', () => {
           targetId: testTargetId,
           type: 'image_feedback',
         })
-        .set('Authorization', 'Bearer mock-token')
+        .set('Authorization', authorization)
         .expect(200);
     });
   });
