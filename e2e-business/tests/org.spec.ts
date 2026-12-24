@@ -89,6 +89,8 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{ name: "invite", path: `/invite/${INVITE_TOKEN}`, see: { many: "灯り商店に招待されています" } },
 ];
 const isShooting = !!process.env.SHOTS;
+/** スマホでは表を隠してカードを出すので、見えているほうを選ぶ */
+const shown = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
 const inspect = async (page: Page, project: string, shot: string) => {
 	await page.evaluate(() => document.fonts.ready);
 	if (isShooting)
@@ -116,10 +118,10 @@ for (const screen of SCREENS) {
 				});
 				await page.goto(screen.path);
 				if (state === "offline") {
-					await expect(page.getByText(screen.see.many!).first()).toBeVisible();
+					await expect(shown(page, screen.see.many!)).toBeVisible();
 					await context.setOffline(true);
 				}
-				await expect(page.getByText(text).first()).toBeVisible({ timeout: 20_000 });
+				await expect(shown(page, text)).toBeVisible({ timeout: 20_000 });
 				await inspect(page, info.project.name, `${screen.name}/${state}${theme === "dark" ? "-dark" : ""}`);
 			});
 		}
@@ -133,9 +135,9 @@ test("メンバーを招待する → リンクを渡す", async ({ page }, info
 	await page.goto("/app/org/members");
 	await press(page, "メンバーを招待する");
 	await press(page, "招待リンクを作成する");
-	await expect(page.getByLabel("メールアドレス")).toHaveAttribute("aria-invalid", "true");
+	await expect(page.getByLabel("メールアドレス", { exact: true })).toHaveAttribute("aria-invalid", "true");
 	await page.getByLabel("名前").fill("朝倉 すみれ");
-	await page.getByLabel("メールアドレス").fill("sumire@example.com");
+	await page.getByLabel("メールアドレス", { exact: true }).fill("sumire@example.com");
 	await page.getByRole("combobox", { name: "担当する店" }).selectOption({ label: "灯り 梅田" });
 	await inspect(page, info.project.name, "org-members/invite");
 	await press(page, "招待リンクを作成する");
@@ -181,7 +183,13 @@ test("役割でできることを変えると、対象の人を見せてから�
 		.getByRole("checkbox", { name: /^スタッフ: メニュー/ })
 		.first()
 		.click();
+	// 固定の見出しと保存の帯に隠れた行は小さく測られるので、全部の行が見える高さで検査する
+	const size = page.viewportSize()!;
+	await page.setViewportSize({ ...size, height: 4000 });
 	await inspect(page, info.project.name, "org-roles/changed");
+	await page.setViewportSize(size);
+	if (isShooting)
+		await page.screenshot({ path: `shots/org-roles/${info.project.name}-savebar.png`, animations: "disabled" });
 	await press(page, "保存する");
 	await expect(page.getByText("スタッフ: メンバー 28人・店の端末 24人")).toBeVisible();
 	await inspect(page, info.project.name, "org-roles/confirm");
@@ -190,7 +198,7 @@ test("役割でできることを変えると、対象の人を見せてから�
 });
 
 test("端末を登録する → コードを発行する → 登録完了が表示される → 登録を解除する", async ({ page }, info) => {
-	const { sent } = await openOrg(page, { kind: "one" });
+	const { sent, claimDevice } = await openOrg(page, { kind: "one" });
 	await page.goto(`${store}/settings/staff?tab=devices`);
 	await press(page, "端末を登録する");
 	await page.getByLabel("端末の名前").fill("ホールの iPad");
@@ -198,6 +206,7 @@ test("端末を登録する → コードを発行する → 登録完了が表�
 	await press(page, "登録コードを発行する");
 	await expect(page.getByText("K7QM-4XPT")).toBeVisible();
 	await inspect(page, info.project.name, "store-devices/code");
+	claimDevice();
 	await expect(page.getByText("ホールの iPadを登録しました")).toBeVisible();
 	await page.getByRole("button", { name: "閉じる", exact: true }).last().click();
 	await page.getByRole("button", { name: /^ホールの iPad/ }).click();
@@ -226,6 +235,7 @@ test("スタッフを追加する・暗証番号の桁を確認する・並べ�
 	await inspect(page, info.project.name, "store-staff/reorder");
 	await press(page, "並べ替えを終了する");
 	await expect.poll(() => sent.at(-1)?.path).toMatch(/\/staff-order$/);
+	await expect(page.getByRole("button", { name: "並べ替える", exact: true })).toBeVisible();
 	await page.getByRole("button", { name: /^Maximiliana/ }).click();
 	await inspect(page, info.project.name, "store-staff/edit");
 });

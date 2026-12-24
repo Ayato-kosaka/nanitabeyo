@@ -83,7 +83,6 @@ export function StaffTab() {
 				<EmptyState title={t("staffEmpty")} body={t("staffEmptyBody")} action={add} />
 			) : (
 				<Section>
-					{order && <p className="text-note text-ink-3">{t("reorderHint")}</p>}
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						{order ? <p className="text-note text-ink-3">{t("reorderHint")}</p> : add}
 						{active.length > 1 && (

@@ -39,7 +39,10 @@ export default function OrgLayout() {
 					items={tabs.map((tab) => ({ to: screenPath(tab, ""), label: t(tab.label), isActive: tab === screen }))}
 				/>
 			)}
-			{isAllowed ? <Outlet /> : <NoPermission permissionLabel={permission(screen!.permission!)} />}
+			{/* 左の移動が無いので、保存の帯を左端から始める */}
+			<div className="contents [--rail-w:0px]">
+				{isAllowed ? <Outlet /> : <NoPermission permissionLabel={permission(screen!.permission!)} />}
+			</div>
 		</AccountFrame>
 	);
 }

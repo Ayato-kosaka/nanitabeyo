@@ -2,7 +2,7 @@ import { defineMessages } from "../../lib/i18n";
 
 export const meMessages = defineMessages({
 	login: "ログイン",
-	email: "メールアドレス",
+	email: "メール",
 	noEmail: "未登録",
 	password: "パスワードを変更する",
 	// 二段階

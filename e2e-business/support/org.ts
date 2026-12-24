@@ -313,7 +313,10 @@ const preview: InvitationPreview = {
 };
 
 /** 会社の画面を開く用意をして、送られてきた書き込みの控えを返す */
-export async function openOrg(page: Page, options: Options = {}): Promise<{ sent: Sent[]; root: string }> {
+export async function openOrg(
+	page: Page,
+	options: Options = {},
+): Promise<{ sent: Sent[]; root: string; claimDevice: () => void }> {
 	const { kind = "many", permissions = BUSINESS_PERMISSIONS, isBroken, theme, hasStore } = options;
 	const store = await openStore(page, { ledger: "empty", permissions, theme });
 	const sent: Sent[] = [];
@@ -330,6 +333,7 @@ export async function openOrg(page: Page, options: Options = {}): Promise<{ sent
 	const factor: SecondFactorStatus = { isEnrolled: true, enrolledAt: ago(60), recoveryCodesLeft: 2 };
 	const invited: InvitationSent = { id: id(310), token: INVITE_TOKEN, expiresAt: ago(-7), delivery: "practice" };
 	let devices = devicesOf(kind);
+	let issuedName = "";
 	const answers: Record<string, () => unknown> = {
 		"GET /v1/business/me/stores-today": () => today(kind),
 		"GET /v1/business/me/sessions": () => sessions,
@@ -347,9 +351,7 @@ export async function openOrg(page: Page, options: Options = {}): Promise<{ sent
 		[`GET ${base}/staff`]: () => staffOf(kind),
 		[`GET ${base}/devices`]: () => devices,
 		[`POST ${base}/device-codes`]: () => {
-			// 端末が、出したコードをすぐに入れたことにする
-			const { name } = sent.at(-1)!.body as { name: string };
-			devices = [...devices, { ...devicesOf("one")[0]!, id: id(590), name }];
+			issuedName = (sent.at(-1)!.body as { name: string }).name;
 			return { code: "K7QM-4XPT", expiresAt: new Date(NOW + 15 * 60_000).toISOString() };
 		},
 		[`GET ${base}/members`]: () => membersOf(kind).slice(0, 5),
@@ -380,5 +382,9 @@ export async function openOrg(page: Page, options: Options = {}): Promise<{ sent
 		const answer = answers[`${method} ${path}`];
 		return method === "GET" && !answer ? route.fallback() : ok(answer?.() ?? null);
 	});
-	return { sent, root: store.root };
+	/** 端末の側で登録コードを入れた。次の読み直しで一覧に増える */
+	const claimDevice = () => {
+		devices = [...devices, { ...devicesOf("one")[0]!, id: id(590), name: issuedName }];
+	};
+	return { sent, root: store.root, claimDevice };
 }
