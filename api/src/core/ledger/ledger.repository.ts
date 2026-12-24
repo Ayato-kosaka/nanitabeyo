@@ -40,9 +40,9 @@ const table = (name: string) => Prisma.raw(`booking.${name}`);
 const list = (cells: Json[]) => Prisma.join(cells, ', ');
 
 export type StoreHead = { timeZone: string; settings: LedgerSettings };
-/** 台帳の判定が出す変更と、台帳の外で直した構造（卓・コース） */
+/** 台帳の判定が出す変更と、台帳の外で直した物（卓・コース・申し送り） */
 export type LoggedChange = Omit<ChangeLogEntry, 'entity'> & {
-  entity: ChangeLogEntry['entity'] | 'table' | 'course';
+  entity: ChangeLogEntry['entity'] | 'table' | 'course' | 'note';
 };
 export type ChangeRow = {
   seq: number;
@@ -501,7 +501,7 @@ export class LedgerRepository {
   }
 }
 
-function toEvent(row: reservation_events): LedgerEvent {
+export function toEvent(row: reservation_events): LedgerEvent {
   return {
     batchId: row.batch_id ?? '',
     entity: row.entity as LedgerEvent['entity'],

@@ -1,17 +1,27 @@
 import { Injectable } from '@nestjs/common';
 import type { ChangesPage, Snapshot } from '@shared/contracts/ledger';
-import type {
-  LedgerRowTable,
-  LedgerState,
-  PatchOp,
-  Reservation,
-  WaitlistEntry,
+import {
+  type CourseLine,
+  LOST_FIELD,
+  type LedgerEvent,
+  type LedgerRowTable,
+  type LedgerState,
+  type PatchOp,
+  type Reservation,
+  type SeatAssignment,
+  type WaitlistEntry,
 } from '@shared/domain/ledger/types';
 import type { BusinessPermission } from '@shared/domain/permissions';
 import { BusinessTransaction, type Tx } from '../business/business-transaction';
 import { type ChangeRow, LedgerRepository } from './ledger.repository';
 
 type Permissions = ReadonlySet<BusinessPermission>;
+
+export type ReadReservation = {
+  reservation: Reservation;
+  seats: readonly SeatAssignment[];
+  courses: readonly CourseLine[];
+};
 
 const PAGE = 500;
 /** これより離れていたら、続きを当てるより 1 日ぶんを取り直すほうが軽い */
@@ -85,6 +95,27 @@ export class LedgerReader {
         patch.map((op) => hideFromPatch(op, permissions)),
       );
     });
+  }
+
+  /** 予約を ID で引く（日をまたぐ一覧・1 件の詳細）。並びは ids のまま。他店の予約は入らない */
+  async reservations(
+    tx: Tx,
+    storeId: string,
+    ids: readonly string[],
+    permissions: Permissions,
+  ): Promise<ReadReservation[]> {
+    const found = new Map<string, ReadReservation>();
+    for (const op of await this.ledger.readReservations(tx, storeId, ids)) {
+      if (op.table === 'reservations' && op.op === 'insert') {
+        const reservation = hide(op.row, hiddenFields(permissions));
+        found.set(op.row.id, { reservation, seats: [], courses: [] });
+      } else if (op.table === 'reservation_tables') {
+        found.get(op.reservationId)!.seats = op.rows;
+      } else if (op.table === 'reservation_courses') {
+        found.get(op.reservationId)!.courses = op.rows;
+      }
+    }
+    return ids.flatMap((id) => found.get(id) ?? []);
   }
 
   private async currentRows(
@@ -181,6 +212,23 @@ function hide<T extends object>(row: T, hidden: Guest): T {
   // 待ちの名前は «必ずある» 型なので、伏せるときも空にする
   if (next.guestName === null && 'ticketNo' in next) next.guestName = '';
   return next as T;
+}
+
+/** 履歴の前後の値。見せない項目は «変わったこと» だけを残す */
+export function hideFromChanges(
+  changes: LedgerEvent['changes'],
+  permissions: Permissions,
+): LedgerEvent['changes'] {
+  const hidden = hiddenFields(permissions);
+  if (Object.keys(hidden).length === 0) return changes;
+  return Object.fromEntries(
+    Object.entries(changes).map(([field, change]) => [
+      field,
+      field in hidden || field === LOST_FIELD
+        ? { from: null, to: null }
+        : change,
+    ]),
+  );
 }
 
 function hideFromState(

@@ -5,6 +5,9 @@
  * ここに «店の人の作成» の口は無い。入口が 2 つあると、履歴・取り消し・オフラインの扱いがずれる。
  */
 import { z } from "zod";
+import type { AvailabilityResult } from "../domain/availability";
+import { MAX_MOVE_MANY, type MoveManyPlan } from "../domain/ledger/bulk";
+import type { LedgerReasonCode } from "../domain/ledger/reasons";
 import {
 	RESERVATION_SOURCES,
 	type CourseLine,
@@ -112,13 +115,116 @@ export const partyQuery = {
 };
 const slotQuery = { date: dateSchema, ...partyQuery };
 /**
- * `GET .../availability`。返事は `AvailabilityResult`（shared/domain/availability）。
- * 開いている日の空席は、画面が手元の台帳で `slotsOf` を呼ぶ。ここは台帳を持っていない日・AI・電話のため
+ * `GET .../availability`。
+ * 開いている日の空席は、画面が手元の台帳で `slotsOf` を呼ぶ。ここは台帳を持っていない日・ほかの店・AI・電話のため
  */
 export const availabilityInput = z.object({
 	...slotQuery,
+	/** 希望の時刻（その日の 0 時からの分）。渡すと、席の種類ごとの空きと、入らないときの案も返す */
+	minute: queryInt(0, 2880).optional(),
 	durationMinutes: queryInt(5, 1440).optional(),
 	/** 日時を変える予約。自分の席を «埋まっている» と数えない */
 	exceptReservationId: idSchema.optional(),
 });
 export type AvailabilityInput = z.output<typeof availabilityInput>;
+export type StoreAvailability = AvailabilityResult & {
+	/** 希望の時刻に、席の種類ごとに何卓使えるか */
+	seatTypes: readonly { id: string; name: string; isAvailable: boolean; remainingTables: number }[];
+	/** 希望の時刻に入らないときだけ */
+	alternatives: StoreAlternatives | null;
+};
+export type StoreAlternatives = {
+	times: readonly { startMs: number; minute: number }[];
+	days: readonly { date: string; startMs: number; minute: number }[];
+	/** «ほかの店も案内する» を選んだ、同じ事業者の店。ネットに出している席だけを見る。key は予約ページの鍵 */
+	stores: readonly { key: string; name: string; startMs: number; minute: number }[];
+	canWait: boolean;
+};
+
+// ==== まとめて動かす ====
+
+/**
+ * `POST .../reservations/move-plan`。台帳は変えず、動かした結果の一覧だけを返す（`planMoveMany`）。
+ * 当てるときは、返した `command` を `POST .../mutations` に送る。1 回の操作なので、元に戻すのも 1 回。
+ */
+export const movePlanInput = z
+	.object({
+		date: dateSchema,
+		ids: z.array(idSchema).min(1).max(MAX_MOVE_MANY).optional(),
+		shiftMinutes: z.number().int().min(-720).max(720).optional(),
+		avoidTableIds: z.array(idSchema).min(1).max(300).optional(),
+	})
+	.refine((input) => Boolean(input.shiftMinutes || input.avoidTableIds), { message: "nothing_to_move" })
+	.refine((input) => Boolean(input.ids || input.avoidTableIds), { message: "nothing_to_move", path: ["ids"] });
+export type MovePlanInput = z.output<typeof movePlanInput>;
+export type MovePlan = MoveManyPlan;
+
+// ==== 申し送り ====
+
+export const handoverListInput = z.object({ date: dateSchema });
+const handover = {
+	body: textSchema(1000),
+	/** この日まで出し続ける。省くとその日だけ */
+	showUntil: dateSchema.nullable(),
+	servicePeriodId: idSchema.nullable(),
+	isPinned: z.boolean(),
+};
+export const createHandoverInput = z
+	.object({
+		/** 画面が決めて送る。同じ ID の送り直しは 2 件にならない */
+		id: idSchema,
+		serviceDate: dateSchema,
+		body: handover.body,
+		showUntil: handover.showUntil.default(null),
+		servicePeriodId: handover.servicePeriodId.default(null),
+		isPinned: handover.isPinned.default(false),
+	})
+	.refine((input) => !input.showUntil || isWithin(input.serviceDate, input.showUntil, 366), {
+		message: "date_range",
+		path: ["showUntil"],
+	});
+export type CreateHandoverInput = z.output<typeof createHandoverInput>;
+export const updateHandoverInput = z.object(handover).partial();
+export type UpdateHandoverInput = z.output<typeof updateHandoverInput>;
+export type HandoverNote = {
+	id: string;
+	serviceDate: string;
+	showUntil: string | null;
+	servicePeriodId: string | null;
+	/** 客のことが書かれるので、見る権限が無い人（名前を選ぶ前の共用端末など）には null */
+	body: string | null;
+	isPinned: boolean;
+	authorName: string | null;
+	createdMs: number;
+	updatedMs: number;
+	isReadByMe: boolean;
+	readBy: readonly { name: string; readMs: number }[];
+};
+/** 固定したものが先、そのあと新しい順 */
+export type HandoverNotes = { items: readonly HandoverNote[] };
+
+// ==== 断った数 ====
+
+/** `POST .../declined-requests`。電話や店頭で、店の人が断ったとき。客が誰かは受け取らない */
+export const recordDeclinedInput = z.object({
+	date: dateSchema,
+	minute: z.number().int().min(0).max(2880),
+	partySize: z.number().int().min(1).max(1000),
+	source: z.enum(["phone", "walk_in", "staff"]),
+});
+export type RecordDeclinedInput = z.output<typeof recordDeclinedInput>;
+export const declinedInput = z
+	.object({ from: dateSchema, to: dateSchema })
+	.refine((input) => isWithin(input.from, input.to, 366), rangeProblem);
+export type DeclinedSummary = {
+	/** 断った組と人数 */
+	count: number;
+	covers: number;
+	/** そのあと、別の時刻・別の店で予約できた組 */
+	recoveredCount: number;
+	byDate: readonly { date: string; count: number; covers: number }[];
+	/** 1 時間ごと。hour は営業日の時（25 = 翌 1 時） */
+	byHour: readonly { hour: number; count: number; covers: number }[];
+	byReason: readonly { reason: LedgerReasonCode; count: number }[];
+	bySource: readonly { source: Reservation["source"]; count: number }[];
+};

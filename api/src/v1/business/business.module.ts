@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BusinessCoreModule } from '../../core/business/business-core.module';
 import { AuditModule } from './audit/audit.module';
+import { BookingModule } from './booking/booking.module';
 import { GuestsModule } from './guests/guests.module';
 import { ContentModule } from './content/content.module';
 import { IdentityModule } from './identity/identity.module';
@@ -11,6 +12,7 @@ import { InboxModule } from './inbox/inbox.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { MenusModule } from './menus/menus.module';
 import { PaymentsModule } from './payments/payments.module';
+import { SeatingModule } from './seating/seating.module';
 import { StoresModule } from './stores/stores.module';
 
 /** #2194 店向けの口（/v1/business）。業務の範囲ごとに 1 モジュールを足す */
@@ -20,6 +22,8 @@ import { StoresModule } from './stores/stores.module';
     IdentityModule,
     AuditModule,
     LedgerModule,
+    BookingModule,
+    SeatingModule,
     GuestsModule,
     MessagingModule,
     InboxModule,

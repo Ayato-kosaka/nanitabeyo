@@ -39,6 +39,13 @@ export type GuestParty = {
   seatTypeId?: string | null;
   courses?: readonly CourseOrder[];
 };
+/** 誰が聞いているか。店の人には、ネットに出していない席と、ネットの受付の外の日も答える */
+export type AskOptions = {
+  exceptReservationId?: string;
+  channel?: 'web' | 'staff';
+  /** 滞在の長さを決めてあるとき（店の人だけ） */
+  durationMinutes?: number;
+};
 type Reception = {
   state: 'open' | 'paused' | 'off';
   pausedUntilMs: number | null;
@@ -76,6 +83,9 @@ const toTime = (slot: Slot): GuestSlotTime => ({
   minute: slot.minute,
   isFew: slot.remainingTables <= 1,
 });
+const LAST_DATE = '9999-12-31';
+const todayOf = ({ timeZone, settings }: LedgerState, nowMs: number) =>
+  toServiceTime(new Date(nowMs), timeZone, settings.dayEndHour).serviceDate;
 const datesBetween = (from: string, to: string): string[] => {
   const dates: string[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
@@ -277,7 +287,7 @@ export class GuestAvailability {
   async slots(
     store: GuestStore,
     input: Pick<GuestSlotsInput, 'date' | 'minute'> & GuestParty,
-    options: { exceptReservationId?: string } = {},
+    options: AskOptions = {},
   ): Promise<GuestSlots> {
     const { date } = input;
     const settings = await this.settingsOf(store);
@@ -321,11 +331,15 @@ export class GuestAvailability {
     state: LedgerState,
     minute: number,
     party: GuestParty,
-    options: { exceptReservationId?: string } = {},
+    options: AskOptions = {},
   ): Promise<GuestAlternatives> {
     const { serviceDate: date, settings } = state;
     const nowMs = Date.now();
-    const { firstDate, lastDate } = receptionOf(store, settings, nowMs);
+    const { channel = 'web' } = options;
+    const { firstDate, lastDate } =
+      channel === 'web'
+        ? receptionOf(store, settings, nowMs)
+        : { firstDate: todayOf(state, nowMs), lastDate: LAST_DATE };
     const { slots } = await this.judgeDay(state, party, options);
     const nearby = datesBetween(
       addDays(date, -NEAR_DAYS.before),
@@ -359,7 +373,7 @@ export class GuestAvailability {
             judgePlacement(state, startMs, {
               ...party,
               nowMs,
-              channel: 'web',
+              channel,
               seatTypeId: type.id,
               exceptId: options.exceptReservationId,
             }).isAvailable,
@@ -370,7 +384,10 @@ export class GuestAvailability {
       days: nearDays,
       seatTypes: seatTypes.map(({ id, name }) => ({ id, name })),
       stores: await this.sisterStores(store, date, minute, party),
-      canWait: this.canWait(state, party),
+      canWait:
+        channel === 'web'
+          ? this.canWait(state, party)
+          : state.day?.state !== 'closed',
     };
   }
 
@@ -416,7 +433,7 @@ export class GuestAvailability {
     state: LedgerState,
     minute: number,
     party: GuestParty,
-    options: { exceptReservationId?: string } = {},
+    options: AskOptions = {},
   ): Promise<{ startMs: number; minute: number } | null> {
     const { slots } = await this.judgeDay(state, party, options);
     const [slot] = nearestOpenSlots(slots, minute, 1);
@@ -450,15 +467,16 @@ export class GuestAvailability {
     return states.map((state) => withoutExpiredHolds(state, nowMs));
   }
 
-  private async judgeDay(
+  async judgeDay(
     state: LedgerState,
     party: GuestParty,
-    options: { exceptReservationId?: string } = {},
+    options: AskOptions = {},
   ) {
     const nowMs = Date.now();
     return slotsOf(state, {
       nowMs,
-      channel: 'web',
+      channel: options.channel ?? 'web',
+      durationMinutes: options.durationMinutes,
       partySize: party.partySize,
       seatTypeId: party.seatTypeId,
       courses: party.courses,
