@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
+  hoursImpactInput,
   ReceptionPeriodRow,
+  ReservationImpact,
   StoreHours,
   storeHoursInput,
 } from '@shared/contracts/stores';
-import type { HolidayRule } from '@shared/domain/availability';
+import type {
+  CalendarOverride,
+  HolidayRule,
+} from '@shared/domain/availability';
+import { becomesOutside } from '@shared/domain/hoursImpact';
+import { toServiceTime } from '@shared/domain/serviceDate';
 import {
   findHoursIssues,
   isReceptionSame,
@@ -24,8 +31,14 @@ import {
 } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
 import { StorePublisher, type StoreRow } from './store-publisher';
+import { impactColumns, TAKEN, toImpact } from './reservation-impact';
 import { profileUserId } from './store-actor';
-import { revisionOf } from './store-values';
+import {
+  calendarToday,
+  fromDateColumn,
+  revisionOf,
+  toDateColumn,
+} from './store-values';
 
 type Input = z.output<typeof storeHoursInput>;
 type PeriodDraft = Omit<ReceptionPeriodRow, 'id'> & { id: string | null };
@@ -77,6 +90,67 @@ export class HoursService {
       isPublic: row.isVerified && row.restaurantId !== null,
       timeZone: row.timeZone,
     };
+  }
+
+  /** 保存する前に、変更によって営業時間外になる予約を返す。何も書かない */
+  async impact(
+    store: StoreContext,
+    input: z.output<typeof hoursImpactInput>,
+  ): Promise<ReservationImpact> {
+    const { db } = this.transaction;
+    const today = toDateColumn(calendarToday(store.timezone));
+    const row = await this.publisher.readStore(db, store.storeId);
+    const [{ week }, settings, overrides, reservations] = await Promise.all([
+      this.publisher.readWeek(db, row),
+      db.store_settings.findUniqueOrThrow({
+        where: { store_id: store.storeId },
+        select: { holiday_rule: true, day_end_hour: true },
+      }),
+      db.calendar_overrides.findMany({
+        where: { store_id: store.storeId, service_date: { gte: today } },
+      }),
+      db.reservations.findMany({
+        where: {
+          store_id: store.storeId,
+          service_date: { gte: today },
+          status: { in: TAKEN },
+        },
+        orderBy: [{ start_at: 'asc' }, { id: 'asc' }],
+        select: impactColumns,
+      }),
+    ]);
+    const before = {
+      week,
+      holidayRule: settings.holiday_rule as HolidayRule,
+    };
+    const byDate = new Map<string, CalendarOverride[]>();
+    for (const item of overrides) {
+      const date = fromDateColumn(item.service_date);
+      byDate.set(date, [
+        ...(byDate.get(date) ?? []),
+        {
+          kind: item.kind as CalendarOverride['kind'],
+          startMinute: item.start_minute,
+          endMinute: item.end_minute,
+        },
+      ]);
+    }
+    return toImpact(
+      reservations.filter((reservation) => {
+        const serviceDate = fromDateColumn(reservation.service_date);
+        const { minute } = toServiceTime(
+          reservation.start_at,
+          store.timezone,
+          settings.day_end_hour,
+        );
+        return becomesOutside(
+          { serviceDate, startMinute: minute },
+          before,
+          input,
+          byDate.get(serviceDate) ?? [],
+        );
+      }),
+    );
   }
 
   /**

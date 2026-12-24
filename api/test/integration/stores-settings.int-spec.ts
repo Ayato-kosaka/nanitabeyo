@@ -5,7 +5,7 @@ import type {
 } from '@shared/v1/res';
 import type {
   AlertContactResult,
-  CalendarImpact,
+  ReservationImpact,
   ChangeRequest,
   EntryLink,
   FloorInput,
@@ -242,10 +242,12 @@ describe('閉店', () => {
       data: { user_id: operator.userId, role: 'admin' },
     });
     await passSecondFactor(api, operator);
+    // 閉店と再開は、二段階認証を設定したオーナーだけが申請できる
+    await passSecondFactor(api, store.owner);
     const approve = async (body: object) => {
       const sent = await store.owner.call<ChangeRequest>(
         'post',
-        store.path('/change-requests'),
+        store.path('/closure-requests'),
         body,
       );
       expect(sent.status).toBe(201);
@@ -353,7 +355,7 @@ describe('営業時間と休み', () => {
       note: '設備の点検',
       publicNote: '臨時休業',
     };
-    const impact = await store.manager.call<CalendarImpact>(
+    const impact = await store.manager.call<ReservationImpact>(
       'post',
       store.path('/special-days/impact'),
       change,
@@ -383,6 +385,32 @@ describe('営業時間と休み', () => {
       ids: saved.data.ids,
     });
     expect((await publicHours()).exceptions).toEqual([]);
+  });
+
+  it('営業時間を変える前に、営業時間外になる予約だけを数える。保存はしない', async () => {
+    // 前の確認で入れた 18 時台の 2 組。夜の営業をやめると時間外になる
+    const impact = (body: object) =>
+      store.manager.call<ReservationImpact>(
+        'post',
+        store.path('/hours/impact'),
+        body,
+      );
+    const lunchOnly = {
+      week: Array.from({ length: 7 }, () => [slot(11, 14)]),
+      holidayRule: 'as_weekday',
+    };
+    const { status, data } = await impact(lunchOnly);
+    expect([status, data.count, data.covers]).toEqual([200, 2, 4]);
+    expect(data.reservations.map(({ serviceDate }) => serviceDate)).toEqual([
+      DATE,
+      DATE,
+    ]);
+    const unchanged = {
+      ...lunchOnly,
+      week: Array.from({ length: 7 }, () => [slot(11, 14), slot(17, 25)]),
+    };
+    expect((await impact(unchanged)).data.count).toBe(0);
+    expect((await publicHours()).days[3].spans).toHaveLength(2);
   });
 
   it('特別営業と祝日の休みも、客に見える', async () => {

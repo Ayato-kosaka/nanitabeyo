@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   CalendarEntry,
-  CalendarImpact,
   calendarImpactInput,
   calendarRangeInput,
   calendarSaveInput,
+  ReservationImpact,
   StoreCalendar,
 } from '@shared/contracts/stores';
 import type { HolidayRule } from '@shared/domain/availability';
@@ -28,14 +28,12 @@ import {
   unprocessable,
 } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
+import { impactColumns, TAKEN, toImpact } from './reservation-impact';
 import { profileUserId } from './store-actor';
 import { StorePublisher } from './store-publisher';
 import { calendarToday, fromDateColumn, toDateColumn } from './store-values';
 
 type Change = z.output<typeof calendarImpactInput>;
-/** 店が受けた予約。入力の途中（hold）は、数分で消えるか確定するので数えない */
-const TAKEN = ['requested', 'confirmed', 'seated', 'paid'];
-const IMPACT_LIST = 200;
 
 /** #2194 臨時の休み・ネット受付の停止・特別な日の営業時間 */
 @Injectable()
@@ -117,7 +115,7 @@ export class CalendarService {
   }
 
   /** 保存する前に、その日にもう受けている予約を見せる。何も書かない */
-  impact(store: StoreContext, change: Change): Promise<CalendarImpact> {
+  impact(store: StoreContext, change: Change): Promise<ReservationImpact> {
     return this.findAffected(this.transaction.db, store, change);
   }
 
@@ -284,10 +282,10 @@ export class CalendarService {
     db: Tx,
     store: StoreContext,
     change: Change,
-  ): Promise<CalendarImpact> {
+  ): Promise<ReservationImpact> {
     // ネット受付を止めても、もう受けた予約はそのまま来てもらえる
     if (change.kind === 'web_stop') {
-      return { count: 0, covers: 0, reservations: [] };
+      return toImpact([]);
     }
     const settings = await db.store_settings.findUniqueOrThrow({
       where: { store_id: store.storeId },
@@ -300,16 +298,7 @@ export class CalendarService {
         status: { in: TAKEN },
       },
       orderBy: [{ start_at: 'asc' }, { id: 'asc' }],
-      select: {
-        id: true,
-        service_date: true,
-        start_at: true,
-        end_at: true,
-        party_size: true,
-        guest_name: true,
-        guest_phone_e164: true,
-        status: true,
-      },
+      select: impactColumns,
     });
     const affected = rows.filter((row) => {
       if (change.slots.length === 0) return true;
@@ -330,18 +319,6 @@ export class CalendarService {
           row.end_at > toInstant(day, slot.startMinute, store.timezone),
       );
     });
-    return {
-      count: affected.length,
-      covers: affected.reduce((sum, row) => sum + row.party_size, 0),
-      reservations: affected.slice(0, IMPACT_LIST).map((row) => ({
-        id: row.id,
-        serviceDate: fromDateColumn(row.service_date),
-        startMs: row.start_at.getTime(),
-        partySize: row.party_size,
-        guestName: row.guest_name,
-        phoneTail: row.guest_phone_e164?.slice(-4) ?? null,
-        status: row.status,
-      })),
-    };
+    return toImpact(affected);
   }
 }
