@@ -1,6 +1,11 @@
 {
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
+		// 既定（ES5）のままだと `[...set]` が **エラーも出ずに空配列になる**。読む側（api は ES2023、
+		// app-expo は babel）では正しく動くので、ここだけ古いとテストだけが嘘をつく
+		"target": "ES2020",
+		"module": "commonjs",
+		"moduleResolution": "node",
 		"types": ["node"],
 		"outDir": "./dist",
 		"rootDir": "./",
