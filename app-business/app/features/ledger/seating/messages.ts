@@ -56,7 +56,7 @@ export const seatingMessages = defineMessages(
 		whyGuestCancel: "お客様の都合で取消",
 		whyStoreCancel: "店舗の都合で取消",
 		whyMediaCancel: "グルメサイトから取消",
-		whyExpired: "時間切れで取消",
+		whyExpired: "期限切れにより取消",
 		whyNoShow: "無断キャンセル",
 		whyOtherDay: "日付を変更",
 		whyDeleted: "誤登録として削除",
