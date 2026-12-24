@@ -1,0 +1,1585 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "予約台帳 POS 連携 API",
+		"version": "1.0.0",
+		"description": "店舗の予約台帳と POS をつなぐための API です。\n\n## 接続キー\n\n店舗が、台帳の「設定 > 連携」で接続キーを発行します。すべての呼び出しに `Authorization: Bearer <接続キー>` を付けてください。\n`nbk_test_` で始まる接続キーは練習用の店舗、`nbk_live_` は実際の店舗のものです。\n接続キーは POS のサーバーだけに保存し、店舗の端末やブラウザには渡さないでください。\n\n## 伝票\n\n伝票を開いたとき・卓や人数を変えたとき・会計したとき・閉じたときに、**いまの状態**を `PUT /tickets/{pos_ticket_id}` で送ります。\n差分ではないので、途中の送信が失敗しても、次の 1 回で台帳が追い付きます。\n\n- 台帳の都合で伝票を断ることはありません。確認が必要なものは 200 と `needs_review` を返し、店舗の受付箱に知らせます。**この API の失敗で、POS の会計を止めないでください**\n- 前に送った値から変わった項目だけを台帳に反映します。スタッフが台帳で卓を変更したあとに会計が届いても、卓は元に戻りません\n- 1 つの予約に伝票が複数あるときは、すべての伝票が会計済みになった時点で会計済みになります\n- 送信に失敗したら、間隔を空けて送り直してください。同じ `sequence` の同じ内容は、何度届いても 1 回だけ反映します\n\n## 通知（Webhook）\n\n台帳で予約や卓が変わると、店舗が設定した URL に POST します。[Standard Webhooks](https://www.standardwebhooks.com) の形式です。\n\n- `webhook-signature` を、店舗の画面に表示される署名の値（`whsec_…`）で必ず確認してください。`webhook-timestamp` が 5 分以上ずれているものは捨ててください\n- 10 秒以内に 2xx を返してください。処理は返事のあとに行ってください。転送（3xx）は追いません\n- 届かないときは、5 秒・30 秒・2 分・10 分・30 分・1 時間・3 時間・6 時間・12 時間の間隔で送り直します。410 を返すと送り直しません\n- 同じ通知が 2 回届くこと、順番が入れ替わることがあります。`webhook-id` で重複を捨て、手元より小さい `version` は捨ててください\n- 同じ予約が続けて変わったときは、最後の状態だけを送ります\n- POS が送った伝票による変更は、その POS には送りません\n- お客様の名前と電話番号は入りません。必要なときに `GET /reservations/{id}` で取得してください\n- 停止中に届かなかった分は、復旧後に `GET /events` で取得できます\n\n## 画面の埋め込み\n\n`POST /embed/launches` が返す URL を iframe か WebView で開くと、台帳の画面が表示されます。Cookie は使いません。\n\n```html\n<iframe src=\"{launch_url}\" sandbox=\"allow-scripts allow-same-origin allow-forms\" referrerpolicy=\"no-referrer\"></iframe>\n```\n\n- URL は 60 秒以内に 1 回だけ使えます。開くたびに取得してください\n- iframe で開くサイトは、店舗の設定に登録されている必要があります\n- 台帳からは `postMessage` で `{ source: \"reservation-book\", type }` が届きます。type は `ready`・`resize`（height）・`close`・`reservation.saved`（reservationId）・`auth.required`（URL を取り直して開き直す）です。`event.origin` を必ず確認してください\n- WebView では `window.webkit.messageHandlers.reservationBook` または `window.ReservationBookHost.postMessage` に、同じ内容を JSON の文字列で送ります\n\n## 互換性\n\n項目と列挙値は、同じ版の中で増えることがあります。知らない項目と値は無視してください。"
+	},
+	"servers": [
+		{
+			"url": "https://{host}/v1/partner",
+			"variables": {
+				"host": {
+					"default": "api.example.com",
+					"description": "接続キーと一緒にお渡しします"
+				}
+			}
+		}
+	],
+	"security": [
+		{
+			"connectionKey": []
+		}
+	],
+	"tags": [],
+	"paths": {
+		"/connection": {
+			"get": {
+				"operationId": "getConnection",
+				"summary": "接続の確認",
+				"description": "範囲は不要です。\n\n接続キーが有効か、どの店舗のものか、時計が合っているかを確かめます。",
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Connection"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/tables": {
+			"get": {
+				"operationId": "listTables",
+				"summary": "卓の一覧と、いまの状態",
+				"description": "必要な範囲: `reservations:read`",
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TableList"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/pos-tables": {
+			"put": {
+				"operationId": "replacePosTables",
+				"summary": "POS の卓の一覧を送る",
+				"description": "必要な範囲: `tables:write`\n\n一覧を丸ごと置き換えます。同じ名前の卓は自動で対応づけ、残りは店舗が台帳の画面で選びます。",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/PosTablesInput"
+							},
+							"example": {
+								"tables": [
+									{
+										"pos_table_id": "A-1",
+										"name": "A1",
+										"capacity": 4
+									}
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PosTables"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "validation_failed",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/reservations": {
+			"get": {
+				"operationId": "listReservations",
+				"summary": "1 日分の予約",
+				"description": "必要な範囲: `reservations:read`",
+				"parameters": [
+					{
+						"name": "service_date",
+						"in": "query",
+						"required": false,
+						"description": "営業日。省くと今日",
+						"schema": {
+							"type": "string",
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+						}
+					},
+					{
+						"name": "pos_table_id",
+						"in": "query",
+						"required": false,
+						"description": "この POS の卓に対応する卓の予約だけ",
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"pattern": "^[A-Za-z0-9_.:-]+$"
+						}
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"description": "カンマ区切り。省くと confirmed,seated,paid",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"description": "名前・予約番号・電話番号の末尾 4 桁",
+						"schema": {
+							"type": "string",
+							"minLength": 2,
+							"maxLength": 50
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReservationList"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "validation_failed",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/reservations/{id}": {
+			"get": {
+				"operationId": "getReservation",
+				"summary": "予約 1 件",
+				"description": "必要な範囲: `reservations:read`",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "予約の ID",
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Reservation"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "not_found",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/tickets/{pos_ticket_id}": {
+			"put": {
+				"operationId": "putTicket",
+				"summary": "伝票のいまの状態を送る",
+				"description": "必要な範囲: `tickets:write`",
+				"parameters": [
+					{
+						"name": "pos_ticket_id",
+						"in": "path",
+						"required": true,
+						"description": "POS の伝票の ID。会計が終わったあとも使い回さない",
+						"schema": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"pattern": "^[A-Za-z0-9_.:-]+$",
+							"description": "POS 側の ID。台帳は意味を読まない"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/TicketState"
+							},
+							"example": {
+								"sequence": 1798279200000,
+								"occurred_at": "2026-12-26T19:00:00+09:00",
+								"status": "open",
+								"pos_table_ids": ["A-1"],
+								"party_size": 4
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/TicketResult"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "validation_failed",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "sequence_conflict",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/embed/launches": {
+			"post": {
+				"operationId": "createEmbedLaunch",
+				"summary": "台帳の画面を開くための URL を取得する",
+				"description": "必要な範囲: `embed:launch`",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/EmbedLaunchRequest"
+							},
+							"example": {
+								"view": "reservation_new",
+								"host": "iframe",
+								"params": {
+									"pos_table_id": "A-1",
+									"party_size": 4
+								},
+								"actor": {
+									"id": "12",
+									"name": "見本",
+									"role": "staff"
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/EmbedLaunch"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "validation_failed",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled / launch_not_allowed",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "not_found",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/events": {
+			"get": {
+				"operationId": "listEvents",
+				"summary": "通知を受け取れなかった間の変化",
+				"description": "必要な範囲: `reservations:read`\n\n`after` を省くと、いまの位置だけを返します。接続を始めるときに保存してください。",
+				"parameters": [
+					{
+						"name": "after",
+						"in": "query",
+						"required": false,
+						"description": "前回の next_cursor。省くと、いまの位置だけを返す",
+						"schema": {
+							"type": "string",
+							"maxLength": 100
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/EventList"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "invalid_key",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "scope_missing / connection_disabled",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"410": {
+						"description": "cursor_expired",
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited",
+						"headers": {
+							"Retry-After": {
+								"description": "待つ秒数",
+								"schema": {
+									"type": "integer"
+								}
+							}
+						},
+						"content": {
+							"application/problem+json": {
+								"schema": {
+									"$ref": "#/components/schemas/Problem"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"webhooks": {
+		"event": {
+			"post": {
+				"operationId": "receiveEvent",
+				"summary": "予約・卓・接続が変わった",
+				"security": [],
+				"parameters": [
+					{
+						"name": "webhook-id",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "webhook-timestamp",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "webhook-signature",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/Event"
+							}
+						}
+					}
+				},
+				"responses": {
+					"204": {
+						"description": "受け取った"
+					},
+					"410": {
+						"description": "今後は送らないでほしい"
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"securitySchemes": {
+			"connectionKey": {
+				"type": "http",
+				"scheme": "bearer",
+				"description": "範囲: `reservations:read` 予約と卓を読む / `tables:write` POS の卓の一覧を送る / `guest.phone:read` お客様の電話番号を読む / `guest.notes:read` お客様のメモとアレルギーを読む / `tickets:write` 伝票の状態を送る / `embed:launch` 台帳の画面を POS の中で開く"
+			}
+		},
+		"schemas": {
+			"Connection": {
+				"type": "object",
+				"required": ["id", "environment", "store", "scopes", "unmapped_pos_tables", "server_time"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "接続の ID。Webhook の connection_id と同じ"
+					},
+					"environment": {
+						"type": "string",
+						"enum": ["test", "live"],
+						"description": "test は練習用の店舗。架空のデータだけが入る"
+					},
+					"store": {
+						"type": "object",
+						"required": ["id", "name", "timezone"],
+						"properties": {
+							"id": {
+								"type": "string",
+								"format": "uuid"
+							},
+							"name": {
+								"type": "string"
+							},
+							"timezone": {
+								"type": "string"
+							}
+						}
+					},
+					"scopes": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"reservations:read",
+								"tables:write",
+								"guest.phone:read",
+								"guest.notes:read",
+								"tickets:write",
+								"embed:launch"
+							]
+						},
+						"description": "このキーで利用できる範囲"
+					},
+					"unmapped_pos_tables": {
+						"type": "integer",
+						"description": "台帳の卓と対応づいていない POS の卓の数。0 でなければ店舗に知らせる"
+					},
+					"server_time": {
+						"type": "string",
+						"format": "date-time",
+						"description": "台帳の時計。5 分以上ずれていると、署名の確認に失敗する"
+					}
+				}
+			},
+			"Table": {
+				"type": "object",
+				"required": [
+					"id",
+					"name",
+					"area",
+					"min_party",
+					"max_party",
+					"pos_table_ids",
+					"state",
+					"current_reservation",
+					"next_reservation"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"name": {
+						"type": "string"
+					},
+					"area": {
+						"type": ["string", "null"]
+					},
+					"min_party": {
+						"type": "integer"
+					},
+					"max_party": {
+						"type": "integer"
+					},
+					"pos_table_ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"pattern": "^[A-Za-z0-9_.:-]+$",
+							"description": "POS 側の ID。台帳は意味を読まない"
+						}
+					},
+					"state": {
+						"type": "string",
+						"enum": ["vacant", "occupied", "paid", "blocked"],
+						"description": "vacant 空席 / occupied 来店中 / paid 会計済みで退店前 / blocked 使用停止"
+					},
+					"current_reservation": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ReservationSummary"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"next_reservation": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ReservationSummary"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "店舗が決めた時間より先の予約と、開始から決めた時間を過ぎた予約は出ない。POS 側で計算しない"
+					}
+				}
+			},
+			"TableList": {
+				"type": "object",
+				"required": ["data"],
+				"properties": {
+					"data": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Table"
+						}
+					}
+				}
+			},
+			"ReservationSummary": {
+				"type": "object",
+				"required": ["id", "starts_at", "party_size", "guest_name", "status"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"party_size": {
+						"type": "integer"
+					},
+					"guest_name": {
+						"type": ["string", "null"],
+						"description": "店舗の設定で、名前を出さないときは null"
+					},
+					"status": {
+						"type": "string",
+						"enum": ["hold", "requested", "confirmed", "seated", "paid", "left", "cancelled", "no_show"]
+					}
+				}
+			},
+			"Reservation": {
+				"type": "object",
+				"required": [
+					"id",
+					"version",
+					"code",
+					"status",
+					"service_date",
+					"starts_at",
+					"ends_at",
+					"party_size",
+					"tables",
+					"courses",
+					"prepaid",
+					"guest",
+					"pos_ticket_ids",
+					"updated_at"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"version": {
+						"type": "integer",
+						"description": "変わるたびに増える。手元より小さい版は捨てる"
+					},
+					"code": {
+						"type": "string",
+						"description": "口頭で伝えられる短い予約番号"
+					},
+					"status": {
+						"type": "string",
+						"enum": ["hold", "requested", "confirmed", "seated", "paid", "left", "cancelled", "no_show"]
+					},
+					"service_date": {
+						"type": "string",
+						"description": "営業日（YYYY-MM-DD）。深夜の来店は前日の営業日に入る"
+					},
+					"starts_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"party_size": {
+						"type": "integer"
+					},
+					"tables": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["id", "name", "pos_table_ids"],
+							"properties": {
+								"id": {
+									"type": "string",
+									"format": "uuid"
+								},
+								"name": {
+									"type": "string"
+								},
+								"pos_table_ids": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 100,
+										"pattern": "^[A-Za-z0-9_.:-]+$",
+										"description": "POS 側の ID。台帳は意味を読まない"
+									},
+									"description": "対応する POS の卓"
+								}
+							}
+						}
+					},
+					"courses": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["name", "quantity"],
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"quantity": {
+									"type": "integer"
+								}
+							}
+						}
+					},
+					"prepaid": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/Money"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "事前決済・予約金として受け取り済みの額。会計で差し引く"
+					},
+					"guest": {
+						"type": "object",
+						"properties": {
+							"name": {
+								"type": ["string", "null"]
+							},
+							"phone": {
+								"type": ["string", "null"],
+								"description": "guest.phone:read があるときだけ"
+							},
+							"notes": {
+								"type": ["string", "null"],
+								"description": "guest.notes:read があるときだけ"
+							},
+							"allergies": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "guest.notes:read があるときだけ"
+							}
+						},
+						"description": "許可されていない項目は、項目ごと出ない"
+					},
+					"pos_ticket_ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"pattern": "^[A-Za-z0-9_.:-]+$",
+							"description": "POS 側の ID。台帳は意味を読まない"
+						},
+						"description": "この予約に対応づいた POS の伝票"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"ReservationList": {
+				"type": "object",
+				"required": ["data", "next_cursor"],
+				"properties": {
+					"data": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Reservation"
+						},
+						"description": "開始時刻の順"
+					},
+					"next_cursor": {
+						"type": ["string", "null"]
+					}
+				}
+			},
+			"PosTablesInput": {
+				"type": "object",
+				"required": ["tables"],
+				"properties": {
+					"tables": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["pos_table_id", "name"],
+							"properties": {
+								"pos_table_id": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 100,
+									"pattern": "^[A-Za-z0-9_.:-]+$",
+									"description": "POS 側の ID。台帳は意味を読まない"
+								},
+								"name": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 100
+								},
+								"area": {
+									"type": ["string", "null"],
+									"maxLength": 100
+								},
+								"capacity": {
+									"type": ["integer", "null"],
+									"minimum": 0,
+									"maximum": 1000
+								}
+							}
+						},
+						"maxItems": 500
+					}
+				}
+			},
+			"PosTables": {
+				"type": "object",
+				"required": ["data"],
+				"properties": {
+					"data": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["pos_table_id", "mapping", "table_id"],
+							"properties": {
+								"pos_table_id": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 100,
+									"pattern": "^[A-Za-z0-9_.:-]+$",
+									"description": "POS 側の ID。台帳は意味を読まない"
+								},
+								"mapping": {
+									"type": "string",
+									"enum": ["auto", "manual", "unmapped"],
+									"description": "unmapped は、店舗が台帳の画面で選ぶ"
+								},
+								"table_id": {
+									"type": ["string", "null"],
+									"format": "uuid"
+								}
+							}
+						}
+					}
+				}
+			},
+			"TicketState": {
+				"type": "object",
+				"required": ["sequence", "occurred_at", "status", "pos_table_ids"],
+				"properties": {
+					"sequence": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 9007199254740991,
+						"description": "同じ伝票の中で増える数。変更時刻のミリ秒でもよい。古い番号は無視される"
+					},
+					"occurred_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "店舗で操作した時刻（送信した時刻ではない）"
+					},
+					"opened_at": {
+						"type": ["string", "null"],
+						"format": "date-time",
+						"description": "伝票を開いた時刻。来店の通知が届いていなくても、来店の時刻が正しく残る"
+					},
+					"status": {
+						"type": "string",
+						"enum": ["open", "paid", "closed", "void"],
+						"description": "open 来店中 / paid 会計済み / closed 退店 / void 取消"
+					},
+					"pos_table_ids": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"pattern": "^[A-Za-z0-9_.:-]+$",
+							"description": "POS 側の ID。台帳は意味を読まない"
+						},
+						"minItems": 1,
+						"maxItems": 20
+					},
+					"party_size": {
+						"type": ["integer", "null"],
+						"minimum": 1,
+						"maximum": 999,
+						"description": "省くと変えない"
+					},
+					"reservation_id": {
+						"type": ["string", "null"],
+						"format": "uuid",
+						"description": "POS で予約を選んだときに入れる。省くと台帳が卓と時刻から探す。null は予約なしの来店"
+					},
+					"checks": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["pos_check_id", "status"],
+							"properties": {
+								"pos_check_id": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 100,
+									"pattern": "^[A-Za-z0-9_.:-]+$",
+									"description": "POS 側の ID。台帳は意味を読まない"
+								},
+								"status": {
+									"type": "string",
+									"enum": ["open", "paid", "void"]
+								},
+								"total": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/Money"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							}
+						},
+						"maxItems": 100,
+						"description": "会計。分割会計は並べる。省くと変えない"
+					},
+					"actor": {
+						"type": ["object", "null"],
+						"properties": {
+							"id": {
+								"type": ["string", "null"],
+								"maxLength": 100
+							},
+							"name": {
+								"type": ["string", "null"],
+								"maxLength": 50
+							}
+						},
+						"description": "操作したスタッフ。台帳の変更履歴に名前が残る"
+					},
+					"device_id": {
+						"type": ["string", "null"],
+						"maxLength": 100
+					}
+				}
+			},
+			"TicketResult": {
+				"type": "object",
+				"required": ["outcome", "reviews", "reservation", "next_reservation"],
+				"properties": {
+					"outcome": {
+						"type": "string",
+						"enum": ["applied", "duplicate", "stale", "needs_review"],
+						"description": "needs_review は、受け取ったうえで店舗の確認が必要なもの。POS の操作は続けてよい"
+					},
+					"reviews": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"table_not_mapped",
+								"reservation_ambiguous",
+								"reservation_not_found",
+								"table_occupied",
+								"reopen_but_table_taken",
+								"not_applied"
+							]
+						}
+					},
+					"reservation": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/Reservation"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "対応づいた予約。予約なしの来店も 1 件の予約として返る"
+					},
+					"next_reservation": {
+						"anyOf": [
+							{
+								"$ref": "#/components/schemas/ReservationSummary"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "この卓の次の予約。「19:00 から予約」の表示に使う"
+					}
+				}
+			},
+			"EmbedLaunchRequest": {
+				"type": "object",
+				"required": ["view", "host"],
+				"properties": {
+					"view": {
+						"type": "string",
+						"enum": ["ledger", "reservation_new", "reservation_detail", "guest"],
+						"description": "ledger 台帳 / reservation_new 予約の登録 / reservation_detail 予約の詳細 / guest お客様"
+					},
+					"host": {
+						"type": "string",
+						"enum": ["iframe", "webview"],
+						"description": "webview は、アプリの中で直接開くとき"
+					},
+					"params": {
+						"type": "object",
+						"properties": {
+							"reservation_id": {
+								"type": "string",
+								"format": "uuid"
+							},
+							"pos_ticket_id": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 100,
+								"pattern": "^[A-Za-z0-9_.:-]+$",
+								"description": "この伝票に対応づいた予約・お客様を開く"
+							},
+							"pos_table_id": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 100,
+								"pattern": "^[A-Za-z0-9_.:-]+$",
+								"description": "予約の登録で、最初に選んでおく卓"
+							},
+							"party_size": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 999
+							},
+							"phone": {
+								"type": "string",
+								"pattern": "^\\+?[0-9-]{4,20}$",
+								"description": "予約の登録で、最初に入れておく電話番号"
+							},
+							"starts_at": {
+								"type": "string",
+								"format": "date-time"
+							}
+						},
+						"default": {}
+					},
+					"actor": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": ["string", "null"],
+								"maxLength": 100
+							},
+							"name": {
+								"type": ["string", "null"],
+								"maxLength": 50
+							},
+							"role": {
+								"type": ["string", "null"],
+								"maxLength": 50,
+								"description": "POS の役割名。台帳の権限への読み替えは、店舗の設定で決まる"
+							}
+						},
+						"default": {}
+					},
+					"device_id": {
+						"type": ["string", "null"],
+						"maxLength": 100
+					},
+					"theme": {
+						"type": "string",
+						"enum": ["light", "dark"]
+					}
+				}
+			},
+			"EmbedLaunch": {
+				"type": "object",
+				"required": ["launch_url", "expires_at"],
+				"properties": {
+					"launch_url": {
+						"type": "string",
+						"format": "uri",
+						"description": "60 秒・1 回だけ有効。ログに残さない"
+					},
+					"expires_at": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"Event": {
+				"type": "object",
+				"required": ["id", "connection_id", "type", "occurred_at", "data"],
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "webhook-id と同じ。同じ ID は 1 回だけ処理する"
+					},
+					"connection_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"type": {
+						"type": "string",
+						"enum": ["reservation.changed", "tables.changed", "connection.changed", "ping"]
+					},
+					"occurred_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"data": {
+						"type": "object",
+						"properties": {
+							"reservation_id": {
+								"type": "string",
+								"format": "uuid"
+							},
+							"version": {
+								"type": "integer"
+							},
+							"status": {
+								"type": "string",
+								"enum": ["hold", "requested", "confirmed", "seated", "paid", "left", "cancelled", "no_show"]
+							},
+							"starts_at": {
+								"type": "string",
+								"format": "date-time"
+							},
+							"party_size": {
+								"type": "integer"
+							},
+							"pos_table_ids": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 100,
+									"pattern": "^[A-Za-z0-9_.:-]+$",
+									"description": "POS 側の ID。台帳は意味を読まない"
+								}
+							},
+							"pos_ticket_ids": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 100,
+									"pattern": "^[A-Za-z0-9_.:-]+$",
+									"description": "POS 側の ID。台帳は意味を読まない"
+								}
+							}
+						},
+						"description": "お客様の名前と電話番号は入らない。必要なときは GET で取得する"
+					}
+				}
+			},
+			"EventList": {
+				"type": "object",
+				"required": ["data", "next_cursor", "has_more"],
+				"properties": {
+					"data": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/Event"
+						},
+						"description": "起きた順。同じ予約が何度も変わっていれば、最後の 1 件だけ"
+					},
+					"next_cursor": {
+						"type": "string"
+					},
+					"has_more": {
+						"type": "boolean"
+					}
+				}
+			},
+			"Money": {
+				"type": "object",
+				"required": ["amount", "currency"],
+				"properties": {
+					"amount": {
+						"type": "integer",
+						"description": "税込みの金額。通貨の最小単位の整数"
+					},
+					"currency": {
+						"type": "string",
+						"pattern": "^[A-Z]{3}$"
+					}
+				}
+			},
+			"Problem": {
+				"type": "object",
+				"required": ["type", "title", "status", "code"],
+				"properties": {
+					"type": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"status": {
+						"type": "integer"
+					},
+					"code": {
+						"type": "string",
+						"enum": [
+							"validation_failed",
+							"invalid_key",
+							"scope_missing",
+							"connection_disabled",
+							"launch_not_allowed",
+							"not_found",
+							"sequence_conflict",
+							"cursor_expired",
+							"rate_limited",
+							"internal",
+							"maintenance"
+						]
+					},
+					"detail": {
+						"type": "string"
+					},
+					"request_id": {
+						"type": "string",
+						"description": "問い合わせのときに伝える番号"
+					},
+					"errors": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": ["pointer", "message"],
+							"properties": {
+								"pointer": {
+									"type": "string"
+								},
+								"message": {
+									"type": "string"
+								}
+							}
+						},
+						"description": "validation_failed のときの、直す項目"
+					}
+				}
+			}
+		}
+	}
+}

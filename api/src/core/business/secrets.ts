@@ -45,7 +45,8 @@ function keyFor(
     | 'pay-link'
     | 'guest-link'
     | 'visitor'
-    | 'store-verification',
+    | 'store-verification'
+    | 'partner-webhook',
 ): Buffer {
   if (!env.BUSINESS_TOKEN_SECRET) {
     throw unavailable('NOT_CONFIGURED', 'BUSINESS_TOKEN_SECRET is missing');
@@ -94,6 +95,13 @@ export const PAY_LINK_PREFIX = 'nbp_';
  */
 export const payLinkToken = (paymentId: string) =>
   `${PAY_LINK_PREFIX}${createHmac('sha256', keyFor('pay-link')).update(paymentId).digest('base64url')}`;
+
+/**
+ * POS への通知に付ける署名の秘密（Standard Webhooks の形）。接続の ID と版から作り、DB には版だけを置く。
+ * 版を上げれば別の秘密になる
+ */
+export const partnerWebhookSecret = (connectionId: string, version: number) =>
+  `whsec_${createHmac('sha256', keyFor('partner-webhook')).update(`${connectionId}:${version}`).digest('base64')}`;
 
 /** 荒らしを数えるための «同じ相手» の印。IP は個人の情報なので、元に戻せない形でだけ持つ */
 export const hashVisitor = (ip: string) => keyed('visitor', ip).slice(0, 24);

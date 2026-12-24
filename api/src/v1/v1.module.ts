@@ -22,12 +22,14 @@ import { ShareLinksModule } from './share-links/share-links.module';
 import { ContentReportsModule } from './content-reports/content-reports.module';
 import { RestaurantReportsModule } from './restaurant-reports/restaurant-reports.module';
 import { MapsModule } from './maps/maps.module';
+import { PartnerModule } from './partner/partner.module';
 
 @Module({
   imports: [
     BusinessModule,
     AdminModule,
     GuestBookingModule,
+    PartnerModule,
     HelloModule,
     MapsModule,
     DishMediaModule,

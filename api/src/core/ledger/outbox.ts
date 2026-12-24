@@ -59,6 +59,17 @@ export class OutboxPermanentError extends Error {
   }
 }
 
+/** やり直せば通るかもしれない失敗。相手と約束した間隔で送り直すとき・相手の返事の番号を残すときに投げる */
+export class OutboxRetryError extends Error {
+  constructor(
+    code: string,
+    readonly retryAfterSeconds: number,
+    readonly statusCode?: number,
+  ) {
+    super(code);
+  }
+}
+
 /**
  * #2194 外へ送るものの登録所。連携・メッセージのモジュールが onModuleInit で足す。
  *
@@ -248,7 +259,9 @@ export class OutboxDispatcher implements OnModuleDestroy {
       error instanceof OutboxPermanentError || message.attempt >= MAX_ATTEMPTS;
     // 相手の返事には客の情報が入りうる。残すのは例外の種類と、こちらで付けた code だけ
     const code =
-      error instanceof OutboxPermanentError ? error.message : error.name;
+      error instanceof OutboxPermanentError || error instanceof OutboxRetryError
+        ? error.message
+        : error.name;
     this.logger.warn('OutboxDeliveryFailed', 'OutboxDispatcher', {
       id: message.id,
       topic: message.topic,
@@ -256,7 +269,10 @@ export class OutboxDispatcher implements OnModuleDestroy {
       isFinal,
       code,
     });
-    const delaySeconds = 30 * 2 ** (message.attempt - 1);
+    const delaySeconds =
+      error instanceof OutboxRetryError
+        ? error.retryAfterSeconds
+        : 30 * 2 ** (message.attempt - 1);
     // 待っている間に新しい送信が積まれていれば、古いほうは要らない（戻すと一意の制約にも当たる）
     await this.transaction.db.$executeRaw`
       UPDATE booking.outbox o SET

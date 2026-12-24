@@ -30,6 +30,8 @@ const FIXED: Readonly<Record<string, string>> = {
   BUSINESS_WEB_BASE_URL:
     process.env.BUSINESS_WEB_BASE_URL ?? 'http://localhost:5280',
   BOOKING_OUTBOX_DISPATCH: 'inline',
+  // 模擬の POS（mock-pos）と、試験の受け口へ通知を届ける
+  PARTNER_WEBHOOK_ALLOW_LOCAL: 'true',
   STATIC_MASTER_LOCAL_DIR: writeStaticMaster(),
   // API を立て直しても、上げた写真が消えないように、DB の名前で決まる場所に置く
   BUSINESS_MEDIA_LOCAL_DIR: join(tmpdir(), `${databaseName()}-media`),

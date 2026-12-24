@@ -60,6 +60,16 @@ export type LedgerWriteInput = {
    * 断ったとき・何も変わらなかったとき・同じ鍵の 2 回目には呼ばない。ここで外部を呼ばない
    */
   alongside?: (tx: Tx, written: LedgerWritten) => Promise<void>;
+  /**
+   * 操作 1 つに書けない判定。POS の伝票は «いまの姿» で届き、来店・卓の移動・会計が 1 通に入る。
+   * 規則は shared/domain に置き、ここには渡すだけ。このとき `command` は記録に残す代表の操作になり、
+   * `alongside` は台帳が変わらなくても呼ぶ（伝票の番号は必ず進める）
+   */
+  judge?: (
+    tx: Tx,
+    state: LedgerState,
+    ctx: LedgerContext,
+  ) => Promise<Reconciled>;
 };
 
 export type LedgerWriteResult = {
@@ -255,7 +265,9 @@ export class LedgerWriter {
       target ? [target] : others,
     );
     const ctx = await this.contextOf(tx, input, command, before, batchEvents);
-    const reconciled = reconcile(before, command, ctx);
+    const reconciled = input.judge
+      ? await input.judge(tx, before, ctx)
+      : reconcile(before, command, ctx);
     if (!reconciled.decision.ok) {
       return this.finish(tx, input, payloadHash, {
         outcome: 'rejected',
@@ -279,7 +291,7 @@ export class LedgerWriter {
       seq,
       changeLogOf(before, after, patch),
     );
-    if (patch.length > 0) {
+    if (patch.length > 0 || input.judge) {
       const { actor, mutationId } = input;
       const written: LedgerWritten = {
         storeId,

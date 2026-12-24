@@ -15,6 +15,7 @@ import { ChannelsModule } from './channels/channels.module';
 import { InboxModule } from './inbox/inbox.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { MenusModule } from './menus/menus.module';
+import { PosConnectionModule } from './partner/pos-connection.module';
 import { PaymentsModule } from './payments/payments.module';
 import { SeatingModule } from './seating/seating.module';
 import { StoresModule } from './stores/stores.module';
@@ -43,6 +44,7 @@ import { VoiceModule } from './voice/voice.module';
     CouponsModule,
     PublicCouponsModule,
     LeadsModule,
+    PosConnectionModule,
   ],
 })
 export class BusinessModule {}

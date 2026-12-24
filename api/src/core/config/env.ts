@@ -215,6 +215,8 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET_ACCOUNTS: z.string().optional(),
   /** #2194 店向けの画面と客の予約の画面の URL の前半。客へ送るリンクに使う。未設定ならリンクを作れない */
   BUSINESS_WEB_BASE_URL: z.string().url().optional(),
+  /** #2194 POS への通知を localhost にも送る（手元の模擬の POS と試験で使う）。本番では効かない */
+  PARTNER_WEBHOOK_ALLOW_LOCAL: z.enum(['true', 'false']).optional(),
 });
 
 /**

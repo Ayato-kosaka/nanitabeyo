@@ -17,5 +17,6 @@ import { StoreAvailabilityService } from './store-availability.service';
     StoreAvailabilityService,
     HandoverNotesService,
   ],
+  exports: [ReservationsService],
 })
 export class BookingModule {}

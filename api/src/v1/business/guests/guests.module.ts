@@ -18,6 +18,6 @@ import { GuestsService } from './guests.service';
     GuestEraserService,
     GuestLinkerService,
   ],
-  exports: [GuestsService],
+  exports: [GuestsService, GuestChangesService],
 })
 export class GuestsModule {}

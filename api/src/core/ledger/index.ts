@@ -23,5 +23,6 @@ export {
   OutboxPermanentError,
   type OutboxPlanner,
   OutboxRegistry,
+  OutboxRetryError,
 } from './outbox';
 export { PracticeStore } from './practice-store';
