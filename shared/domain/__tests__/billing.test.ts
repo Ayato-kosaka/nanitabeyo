@@ -6,12 +6,14 @@ import {
 	PlanError,
 	billStore,
 	billingPeriodOf,
+	allocateTax,
 	draftInvoice,
 	isRatioMet,
 	planFromRow,
 	reversalAmount,
 	ruleStateOf,
 	storeMonthOf,
+	taxesOf,
 	taxRateAt,
 	type EligibilityDay,
 	type StoreBillingInput,
@@ -34,14 +36,14 @@ const row = {
 			name: "のせる",
 			applies_to: "base",
 			amount_minor: 200,
-			params: { kind: "eligibility", grace_days: 30 },
+			params: { kind: "eligibility", grace_days: 30, checks: [{ check: "photos", min: 2 }] },
 		},
 		{
 			rule: "linked",
 			name: "つなぐ",
 			applies_to: "base",
 			amount_minor: 300,
-			params: { kind: "eligibility", grace_days: 30 },
+			params: { kind: "eligibility", grace_days: 30, checks: [{ check: "pos_days", min_bp: 5000, window_days: 10 }] },
 		},
 		{
 			rule: "visits",
@@ -238,6 +240,39 @@ test("請求書: 税は税率ごとに 1 回だけ切り捨てる。0 円の月�
 	assert.throws(() => draftInvoice([input("a")], period, "USD", taxRates), /CURRENCY_MISMATCH/);
 });
 
+test("使った分を翌月に請求するとき、税率は使った月のもの", () => {
+	const food = planFromRow({
+		...row,
+		usage_rates: [{ item: "call", name: "食品", unit_milli: 100_000, tax_category: "food" }],
+	});
+	const april = billingPeriodOf("2027-04-01");
+	const stores = [input("a", { plan: food, usage: [{ item: "call", quantity: 1 }] })];
+	const invoice = draftInvoice(stores, april, "JPY", taxRates, "2027-03-31");
+	assert.deepEqual(
+		invoice.lines.map((line) => [line.item, line.taxRateBp]),
+		[
+			["base", 1000],
+			["call", 800],
+		],
+	);
+});
+
+test("明細に配った税額の和は、税率ごとに 1 回丸めた税額と一致する", () => {
+	let seed = 11;
+	const random = (max: number) => (seed = (seed * 48271) % 2147483647) % max;
+	for (let i = 0; i < 2000; i++) {
+		const lines = Array.from({ length: 1 + random(8) }, () => ({
+			amountMinor: random(3000) - 900,
+			taxRateBp: [1000, 800, 100][random(3)]!,
+		}));
+		const total = allocateTax(lines).reduce((sum, tax) => sum + tax, 0);
+		assert.equal(
+			total,
+			taxesOf(lines).reduce((sum, tax) => sum + tax.taxMinor, 0),
+		);
+	}
+});
+
 test("税率は、その月の最後の日のもの。無い税率で 0% にしない", () => {
 	assert.deepEqual([taxRateAt(taxRates, "food", "2027-03-31"), taxRateAt(taxRates, "food", "2027-04-01")], [800, 100]);
 	assert.throws(() => taxRateAt(taxRates, "food", "2019-09-30"), /TAX_RATE_MISSING/);
@@ -276,6 +311,16 @@ test("料金表: 守る行を減らす割引・知らない条件・小数の金
 	assert.throws(rule({ amount_minor: 0.5 }), PlanError);
 	assert.throws(rule({ amount_minor: -1 }), PlanError);
 	assert.throws(rule({ params: {} }), PlanError);
+	// 条件の無い・知らない条件の割引は、いつまでも満たされないまま残る
+	for (const checks of [
+		undefined,
+		[],
+		[{ check: "smile", min: 1 }],
+		[{ check: "photos" }],
+		[{ check: "pos_days", min_bp: 1 }],
+	]) {
+		assert.throws(rule({ params: { kind: "eligibility", grace_days: 30, checks } }), PlanError);
+	}
 	assert.throws(broken({ discount_rules: [row.discount_rules[2]] }), PlanError);
 	assert.throws(broken({ usage_rates: [row.usage_rates[0], row.usage_rates[0]] }), PlanError);
 	assert.throws(broken({ recurring_items: null }), PlanError);

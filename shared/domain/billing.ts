@@ -8,8 +8,10 @@
  * - 日割りをしない。契約や無料期間の終わりが月の途中なら、毎月の行は次の月の 1 日から。解約した月は 1 か月分。
  * - 税は請求書 1 枚につき、税率ごとに 1 回だけ端数を切り捨てる。行ごとに丸めると、合計が法律の決まりとずれる。
  */
+import { checkFromRow, type EligibilityCheck } from "./eligibility";
 import { mulDiv } from "./money";
 import { addDays } from "./serviceDate";
+import type { VisitRules } from "./visitCredit";
 
 export type TaxCategory = "standard" | "food";
 export type RecurringItem = {
@@ -29,6 +31,8 @@ export type DiscountRule = { rule: string; name: string; appliesTo: string; amou
 			kind: "eligibility";
 			/** 満たさなくなってから、割引を続ける日数 */
 			graceDays: number;
+			/** 全部を満たした日が «満たした日»。判定は shared/domain/eligibility.ts */
+			checks: readonly EligibilityCheck[];
 	  }
 	| {
 			/** 来店 1 組ごとに amountMinor を引く。額は `credit_ledger` に記録されたものを使う */
@@ -40,6 +44,8 @@ export type DiscountRule = { rule: string; name: string; appliesTo: string; amou
 			linkedRule: string | null;
 			/** これを満たしている月だけ引く */
 			requiresRule: string | null;
+			/** どの来店を数えるか */
+			visits: VisitRules;
 	  }
 );
 export type PlanVersion = {
@@ -57,6 +63,15 @@ export function billingPeriodOf(date: string): BillingPeriod {
 	const start = `${date.slice(0, 7)}-01`;
 	return { start, end: `${addDays(start, 31).slice(0, 7)}-01` };
 }
+
+/** 請求を確定する日。それまでは毎日作り直し、来店の還元（毎月 4 日に確定）を取り込む */
+export const INVOICE_ISSUE_DAY = 5;
+/** 断られた引き落としを試し直す、確定からの日数 */
+export const PAYMENT_RETRY_DAYS: readonly number[] = [3, 7, 14];
+/** 支払いの期限。過ぎると «支払いの遅れ» として扱う */
+export const PAYMENT_DUE_DAYS = 14;
+/** 確定から days 日たった請求で、済んでいるはずの引き落としの回数（確定した日の 1 回を含む） */
+export const expectedAttempts = (days: number): number => 1 + PAYMENT_RETRY_DAYS.filter((day) => day <= days).length;
 
 // ---- 割引の条件 ----
 
@@ -328,12 +343,17 @@ export type InvoiceDraft = {
 	/** 0 円の月は請求しない */
 	isBillable: boolean;
 };
-/** 事業者の 1 か月 1 枚の請求書。税率は、提供し終えた日（月の最後の日）のもの */
+/**
+ * 事業者の 1 か月 1 枚の請求書。税率は、提供し終えた日のもの。
+ * 毎月の行はこの月の最後の日。使った分を翌月に請求するときは、使った月の最後の日を usageLastDay で渡す
+ * （税率の変わり目をまたいでも、使った月の税率で請求する）。
+ */
 export function draftInvoice(
 	stores: readonly StoreBillingInput[],
 	period: BillingPeriod,
 	currency: string,
 	taxRates: readonly TaxRate[],
+	usageLastDay = addDays(period.end, -1),
 ): InvoiceDraft {
 	const lastDay = addDays(period.end, -1);
 	const bills = stores.map((store) => {
@@ -346,15 +366,15 @@ export function draftInvoice(
 				...line,
 				storeId: store.storeId,
 				subscriptionId: store.subscriptionId,
-				taxRateBp: taxRateAt(taxRates, line.taxCategory, lastDay),
+				taxRateBp: taxRateAt(
+					taxRates,
+					line.taxCategory,
+					store.plan.usageRates.some((rate) => rate.item === line.item) ? usageLastDay : lastDay,
+				),
 			})),
 		)
 		.map((line, index) => ({ ...line, sortOrder: index }));
-	const taxable = new Map<number, number>();
-	for (const line of lines) taxable.set(line.taxRateBp, (taxable.get(line.taxRateBp) ?? 0) + line.amountMinor);
-	const taxes = [...taxable]
-		.sort(([a], [b]) => b - a)
-		.map(([rateBp, taxableMinor]) => ({ rateBp, taxableMinor, taxMinor: mulDiv([taxableMinor, rateBp], 10_000) }));
+	const taxes = taxesOf(lines);
 	const subtotalMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
 	const taxMinor = taxes.reduce((sum, tax) => sum + tax.taxMinor, 0);
 	const totalMinor = subtotalMinor + taxMinor;
@@ -369,6 +389,29 @@ export function draftInvoice(
 		totalMinor,
 		isBillable: totalMinor > 0,
 	};
+}
+
+/** 税率ごとに 1 回だけ丸めた税額を、明細の行へ配る。全行の和は、税率ごとの税額と必ず一致する */
+export function allocateTax(lines: readonly { amountMinor: number; taxRateBp: number }[]): number[] {
+	const running = new Map<number, { amount: number; tax: number }>();
+	return lines.map(({ amountMinor, taxRateBp }) => {
+		const before = running.get(taxRateBp) ?? { amount: 0, tax: 0 };
+		const amount = before.amount + amountMinor;
+		const tax = mulDiv([amount, taxRateBp], 10_000);
+		running.set(taxRateBp, { amount, tax });
+		return tax - before.tax;
+	});
+}
+
+/** 税率ごとの対価と税額。適格請求書に要る記載で、確定した明細からも同じ答えになる */
+export function taxesOf(
+	lines: readonly { amountMinor: number; taxRateBp: number }[],
+): { rateBp: number; taxableMinor: number; taxMinor: number }[] {
+	const taxable = new Map<number, number>();
+	for (const line of lines) taxable.set(line.taxRateBp, (taxable.get(line.taxRateBp) ?? 0) + line.amountMinor);
+	return [...taxable]
+		.sort(([a], [b]) => b - a)
+		.map(([rateBp, taxableMinor]) => ({ rateBp, taxableMinor, taxMinor: mulDiv([taxableMinor, rateBp], 10_000) }));
 }
 
 // ---- 料金表の行（plan_versions の JSON） ----
@@ -399,6 +442,17 @@ export function planFromRow(row: {
 		if (value === "food") return "food";
 		throw new PlanError("tax_category");
 	};
+	const reviewOf = (value: unknown): VisitRules["review"] => {
+		if (value === undefined || value === null) return null;
+		const entry = value as Record<string, unknown>;
+		return {
+			newAccountDays: count(entry.new_account_days, "new_account_days", 366),
+			newAccountShareBp: count(entry.new_account_share_bp, "new_account_share_bp", 10_000),
+			newAccountMin: Math.max(1, count(entry.new_account_min, "new_account_min", 1000)),
+			rapidMinutes: count(entry.rapid_minutes, "rapid_minutes", 1440),
+			rapidCount: Math.max(2, count(entry.rapid_count, "rapid_count", 1000)),
+		};
+	};
 	const recurringItems = list(row.recurring_items, "recurring_items").map((entry) => ({
 		item: text(entry.item, "item"),
 		name: text(entry.name, "name"),
@@ -422,7 +476,14 @@ export function planFromRow(row: {
 			amountMinor: count(entry.amount_minor, "amount_minor"),
 		};
 		if (params.kind === "eligibility") {
-			return { ...base, kind: "eligibility", graceDays: count(params.grace_days, "grace_days", 366) };
+			const checks = list(params.checks, "checks").map((entry) => {
+				const check = checkFromRow(entry);
+				if (!check) throw new PlanError("checks");
+				return check;
+			});
+			// 条件の無い割引は、いつまでも満たされない。料金の版を作った時点で止める
+			if (checks.length === 0) throw new PlanError("checks");
+			return { ...base, kind: "eligibility", graceDays: count(params.grace_days, "grace_days", 366), checks };
 		}
 		if (params.kind !== "visit_credit") throw new PlanError("params.kind");
 		const optional = (value: unknown, name: string) =>
@@ -434,6 +495,10 @@ export function planFromRow(row: {
 			unlinkedCapBp: count(params.unlinked_cap_bp ?? params.cap_bp, "unlinked_cap_bp", 10_000),
 			linkedRule: optional(params.linked_rule, "linked_rule"),
 			requiresRule: optional(params.requires_rule, "requires_rule"),
+			visits: {
+				repeatDays: count(params.repeat_days ?? 0, "repeat_days", 3650),
+				review: reviewOf(params.review),
+			},
 		};
 	});
 	for (const names of [
