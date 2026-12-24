@@ -70,8 +70,10 @@ export type ExternalApiLogRecord = {
 /*                     Frontend Event Log Types                          */
 /* ------------------------------------------------------------------ */
 
-export type CreateFrontendEventInput = NonNullableFields<
-  Required<FrontendEventLogRecord>
+/** user_id が null になるのは、ログインの無い紹介サイトの記録だけ */
+export type CreateFrontendEventInput = NullableField<
+  NonNullableFields<Required<FrontendEventLogRecord>>,
+  'user_id'
 >;
 
 export type FrontendEventLogRecord = {
