@@ -17,7 +17,6 @@ export type InvitationMail = {
  */
 @Injectable()
 export class InvitationMailer {
-  async send(_mail: InvitationMail): Promise<'sent' | 'practice'> {
-    return 'practice';
-  }
+  readonly send: (mail: InvitationMail) => Promise<'sent' | 'practice'> = () =>
+    Promise.resolve('practice');
 }

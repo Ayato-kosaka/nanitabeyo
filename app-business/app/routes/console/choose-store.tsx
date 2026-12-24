@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
+import type { StoreToday } from "@shared/contracts/identity";
+import { useStoresToday } from "../../features/org/api";
+import { useTodayText } from "../../features/org/today";
 import { defineMessages, useT } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import { readLastStore, useMe } from "../../lib/store";
@@ -20,7 +23,6 @@ const messages = defineMessages(
 		unverified: "本人確認の前",
 		paused: "休止中",
 		closed: "閉店",
-		inbox: "受付箱 {n} 件",
 	},
 	{
 		title: "Choose a store",
@@ -40,6 +42,7 @@ export default function ChooseStoreScreen() {
 	const [text, setText] = useState("");
 	const [params] = useSearchParams();
 	const stores = me.data?.stores ?? [];
+	const today = useStoresToday(stores.length > 0);
 	// 行き先が 1 つに決まる人には選ばせない。«すべての店» から来たとき（?all=1）だけは一覧を見せる
 	const last = stores.find((store) => store.id === readLastStore()) ?? (stores.length === 1 ? stores[0] : undefined);
 	if (last && !params.has("all")) return <Navigate to={`/app/${last.id}/ledger`} replace />;
@@ -88,12 +91,13 @@ export default function ChooseStoreScreen() {
 											)}
 										</span>
 									}
-									description={[
-										store.role && role(store.role),
-										store.openInboxCount > 0 && t("inbox", { n: store.openInboxCount }),
-									]
-										.filter(Boolean)
-										.join("・")}
+									description={
+										<StoreLine
+											role={store.role && role(store.role)}
+											today={today.data?.find((row) => row.storeId === store.id)}
+											timeZone={store.timeZone}
+										/>
+									}
 								/>
 							))}
 						</List>
@@ -101,5 +105,19 @@ export default function ChooseStoreScreen() {
 				)}
 			</div>
 		</AccountFrame>
+	);
+}
+
+/** どの店を先に開くかを決める材料。今日の数が取れないあいだは、役割だけを出す */
+function StoreLine({ role, today, timeZone }: { role: string | null; today?: StoreToday; timeZone: string }) {
+	const text = useTodayText();
+	const attention = today
+		? [...text.attention(today), ...(today.webReception === "paused" ? [text.webLine(today, timeZone)] : [])]
+		: [];
+	return (
+		<span className="flex flex-col">
+			<span>{[role, today && text.guests(today)].filter(Boolean).join("・")}</span>
+			{attention.length > 0 && <span className="font-semibold text-warn">{attention.join("・")}</span>}
+		</span>
 	);
 }

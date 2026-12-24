@@ -185,6 +185,7 @@ export class AuditLogService {
         dev.name AS device_name, COALESCE(s.display_name, rest.name) AS store_name,
         COALESCE(approver.name, approving.display_name) AS approved_by,
         CASE a.target_type
+          WHEN 'permission' THEN a.target_id
           WHEN 'member' THEN (SELECT m.display_name FROM business.members m WHERE m.id::text = a.target_id)
           WHEN 'invitation' THEN (SELECT i.display_name FROM business.invitations i WHERE i.id::text = a.target_id)
           WHEN 'staff' THEN (SELECT f.name FROM business.staff f WHERE f.id::text = a.target_id)
