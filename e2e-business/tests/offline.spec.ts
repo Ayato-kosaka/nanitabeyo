@@ -132,6 +132,7 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 		}).outcome,
 	).toBe("applied");
 
+	store.elapse(60_000);
 	store.isCut = false;
 	await page.getByRole("button", { name: "接続を確認する" }).click();
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
@@ -176,6 +177,7 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	}));
 	expect(store.apply({ type: "block.add", blocks }).outcome).toBe("applied");
 
+	store.elapse(60_000);
 	store.isCut = false;
 	await page.getByRole("button", { name: "接続を確認する" }).click();
 	const strip = page.getByTestId("returned-strip");

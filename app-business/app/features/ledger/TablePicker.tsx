@@ -9,17 +9,37 @@ import { Button, ChipGroup, Dialog } from "../../ui";
 import { ledgerMessages } from "./messages";
 import { tableNames, tableSetFor } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
+import { withOverride } from "./useLedgerActions";
+
+/** 予約の時刻以外で卓を選択するとき（お通しなど）の、使用する時間と、卓を決めたあとに送る操作 */
+export type TablePlan = {
+	range: { startMs: number; endMs: number };
+	commandFor: (tableIds: readonly string[]) => LedgerCommand;
+};
+
+const assignPlan = (reservation: Reservation): TablePlan => ({
+	range: { startMs: reservation.startMs, endMs: reservation.endMs },
+	commandFor: (tableIds) => ({
+		type: "seating.assign",
+		reservationId: reservation.id,
+		tableIds,
+		base: { lockNo: reservation.lockNo },
+	}),
+});
 
 /** 指で動かす代わりに、一覧から卓を選ぶ。キーボード・読み上げ・手袋の手でも同じことができる */
 export function TablePicker({
 	state,
 	reservation,
+	plan,
 	isOpen,
 	onClose,
 	onPick,
 }: {
 	state: LedgerState;
 	reservation: Reservation;
+	/** 省略すると、予約の時刻のまま卓を変更する */
+	plan?: TablePlan;
 	isOpen: boolean;
 	onClose: () => void;
 	onPick: (command: LedgerCommand, tableIds: readonly string[]) => void;
@@ -28,7 +48,7 @@ export function TablePicker({
 	const name = useGuestLabel()(reservation);
 	return (
 		<Dialog isOpen={isOpen} onClose={onClose} title={t("chooseTable", { name })}>
-			{isOpen && <Choices state={state} reservation={reservation} onPick={onPick} />}
+			{isOpen && <Choices state={state} reservation={reservation} plan={plan} onPick={onPick} />}
 		</Dialog>
 	);
 }
@@ -36,6 +56,7 @@ export function TablePicker({
 type ChoicesProps = {
 	state: LedgerState;
 	reservation: Reservation;
+	plan: TablePlan | undefined;
 	onPick: (command: LedgerCommand, tableIds: readonly string[]) => void;
 };
 
@@ -64,8 +85,12 @@ function Choices(props: ChoicesProps) {
 }
 
 /** 使用中の卓に、あと何席残っているか。相席にできるのは、重なる組をすべて足しても座りきれるときだけ */
-function seatsLeft(state: LedgerState, reservation: Reservation, tableId: string): number {
-	const range = { startMs: reservation.startMs, endMs: reservation.endMs };
+function seatsLeft(
+	state: LedgerState,
+	reservation: Reservation,
+	tableId: string,
+	range: { startMs: number; endMs: number },
+): number {
 	const found = conflictsAt(state, [tableId], range, reservation.partySize, new Set([reservation.id]));
 	if (found.blockIds.length > 0 || found.reservationIds.length === 0) return 0;
 	const others = found.reservationIds.map((id) => state.reservations[id]!);
@@ -74,7 +99,7 @@ function seatsLeft(state: LedgerState, reservation: Reservation, tableId: string
 	return state.tables[tableId]!.maxParty - others.reduce((sum, row) => sum + row.partySize, 0);
 }
 
-function OneTable({ state, reservation, onPick }: ChoicesProps) {
+function OneTable({ state, reservation, plan, onPick }: ChoicesProps) {
 	const t = useT(ledgerMessages);
 	const reasonText = useReasonText();
 	const ledger = useLedger();
@@ -83,7 +108,7 @@ function OneTable({ state, reservation, onPick }: ChoicesProps) {
 		[state, reservation.id],
 	);
 	const choices = useMemo(() => {
-		const range = { startMs: reservation.startMs, endMs: reservation.endMs };
+		const { range, commandFor } = plan ?? assignPlan(reservation);
 		const seen = new Set<string>();
 		return activeTables(state)
 			.flatMap((table) => {
@@ -91,15 +116,11 @@ function OneTable({ state, reservation, onPick }: ChoicesProps) {
 				const key = [...tableIds].sort().join("|");
 				if (seen.has(key)) return [];
 				seen.add(key);
-				const isCurrent = key === [...current].sort().join("|");
-				const command: LedgerCommand = {
-					type: "seating.assign",
-					reservationId: reservation.id,
-					tableIds,
-					base: { lockNo: reservation.lockNo },
-				};
+				// お通しするときは、予約の卓も選択の対象になる
+				const isCurrent = !plan && key === [...current].sort().join("|");
+				const command = commandFor(tableIds);
 				const result = ledger.preview(command, state.serviceDate);
-				const left = result.ok || isCurrent || tableIds.length > 1 ? 0 : seatsLeft(state, reservation, table.id);
+				const left = result.ok || isCurrent || tableIds.length > 1 ? 0 : seatsLeft(state, reservation, table.id, range);
 				return [
 					{
 						key,
@@ -108,13 +129,13 @@ function OneTable({ state, reservation, onPick }: ChoicesProps) {
 						isCurrent,
 						isOpen: result.ok,
 						reason: result.ok ? null : result.reason,
-						sharing: left >= reservation.partySize ? ({ ...command, onConflict: "overlap" } as const) : null,
+						sharing: left >= reservation.partySize ? ({ ...command, onConflict: "overlap" } as LedgerCommand) : null,
 						left,
 					},
 				];
 			})
 			.sort((a, b) => Number(b.isOpen) - Number(a.isOpen) || Number(!!b.sharing) - Number(!!a.sharing));
-	}, [state, reservation, current, ledger]);
+	}, [state, reservation, plan, current, ledger]);
 	return (
 		<ul className="-mx-2 divide-y divide-line">
 			{choices.map((choice) => (
@@ -154,31 +175,26 @@ function OneTable({ state, reservation, onPick }: ChoicesProps) {
 }
 
 /** 離れた卓に分けて座ってもらう。連結の設定が無い組み合わせは、店舗の判断として割り当てる */
-function ManyTables({ state, reservation, onPick }: ChoicesProps) {
+function ManyTables({ state, reservation, plan, onPick }: ChoicesProps) {
 	const t = useT(ledgerMessages);
 	const reasonText = useReasonText();
 	const ledger = useLedger();
 	const [picked, setPicked] = useState<readonly string[]>(() =>
 		(state.seats[reservation.id] ?? []).map((seat) => seat.tableId),
 	);
+	const { range, commandFor } = useMemo(() => plan ?? assignPlan(reservation), [plan, reservation]);
 	const tables = useMemo(() => {
-		const range = { startMs: reservation.startMs, endMs: reservation.endMs };
 		const except = new Set([reservation.id]);
 		return activeTables(state).map((table) => {
 			const found = conflictsAt(state, [table.id], range, 1, except);
 			return { table, isFree: found.reservationIds.length === 0 && found.blockIds.length === 0 };
 		});
-	}, [state, reservation]);
+	}, [state, reservation, range]);
 	const seats = picked.reduce((sum, id) => sum + (state.tables[id]?.maxParty ?? 0), 0);
-	const command: LedgerCommand = {
-		type: "seating.assign",
-		reservationId: reservation.id,
-		tableIds: picked,
-		base: { lockNo: reservation.lockNo },
-	};
+	const command = commandFor(picked);
 	const result = picked.length > 0 ? ledger.preview(command, state.serviceDate) : null;
 	const needsOverride = result && !result.ok && result.reason.code === "tables_not_joinable";
-	const forced: LedgerCommand = needsOverride ? { ...command, override: t("overrideReason") } : command;
+	const forced = (needsOverride && withOverride(command, t("overrideReason"))) || command;
 	const final = needsOverride ? ledger.preview(forced, state.serviceDate) : result;
 	const isShort = seats < reservation.partySize;
 	return (

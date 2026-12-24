@@ -100,7 +100,12 @@ export class FakeStore {
 		this.state = { ...(typeof ledger === "string" ? ledgerOf(ledger) : ledger), storeId: STORE_ID, seq: this.seq };
 	}
 	/** 店の時計。19:10 から、本物と同じ速さで進む。端末の時計（18:00）とはわざとずらしてある */
-	nowMs = () => NOW_MS + performance.now() - this.openedAt;
+	nowMs = () => NOW_MS + performance.now() - this.openedAt + this.elapsedMs;
+	private elapsedMs = 0;
+	/** 店舗の時計を進める。30 秒を過ぎた操作は「後から届いた」扱いになるため、切断の長さを試験で決める */
+	elapse(ms: number): void {
+		this.elapsedMs += ms;
+	}
 	/** ほかの端末が台帳を変えたことにする */
 	apply(command: Mutation["command"]): MutationOutcome {
 		return this.judge({

@@ -1,4 +1,5 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import type { LedgerReason } from "@shared/domain/ledger/reasons";
 import type { LedgerState, SeatAssignment } from "@shared/domain/ledger/types";
 import { useCallback } from "react";
 import { useT } from "../../lib/i18n";
@@ -14,7 +15,7 @@ type Words = {
 	/** 断られたときに 「確認のうえ実行する」 を出す（canOverride の理由だけ） */
 	overrideLabel?: string;
 	/** 断られたときの代わりの手。null なら出さない */
-	alternative?: (command: LedgerCommand) => { label: string; onPress: () => void } | null;
+	alternative?: (command: LedgerCommand, reason: LedgerReason) => { label: string; onPress: () => void } | null;
 };
 
 /** 理由を付けて押し直す形にする。押し直せない操作は null */
@@ -99,7 +100,7 @@ export function useLedgerActions(serviceDate: string) {
 			const forced = result.reason.canOverride ? withOverride(command, t("overrideReason")) : null;
 			const action = forced
 				? { label: words.overrideLabel ?? t("forceAnyway"), onPress: () => void run(forced, words) }
-				: (words.alternative?.(command) ?? undefined);
+				: (words.alternative?.(command, result.reason) ?? undefined);
 			showToast({ message: reasonText(result.reason, state), tone: "failed", action });
 			return false;
 		},
