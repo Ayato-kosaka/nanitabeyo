@@ -179,6 +179,8 @@ const savedLedgers = (page: Page) =>
 	);
 test("管理者がログインを止めると、端末に保存した台帳を消してログイン画面へ戻る", async ({ page, guard }) => {
 	guard.allow(/401 \(Unauthorized\)/);
+	// ログアウトは、ログインの提供元にも通知する
+	guard.allow(/よそへの通信: https:\/\/pr-check\.supabase\.co/);
 	const store = await openStore(page);
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
