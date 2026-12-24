@@ -133,6 +133,7 @@ export const guestMessages = defineMessages(
 		reasonOther: "受け付けできませんでした。もう一度お試しいただくか、お店へお電話ください。",
 		reasonConsent: "この変更には、キャンセルポリシーへの同意が再度必要です。お店へお電話ください。",
 		reasonLimit: "ネットで受け付けられる件数の上限に達しています。続けてのご予約は、お店へお電話ください。",
+		reasonCoupon: "このクーポンは今回の予約では利用できません。ほかのクーポンを選ぶか、利用せずに予約してください。",
 	},
 	{
 		language: "Language",
@@ -262,6 +263,7 @@ export const guestMessages = defineMessages(
 		reasonOther: "We couldn't accept this. Please try again or call the restaurant.",
 		reasonConsent: "This change needs you to agree to new cancellation terms. Please call the restaurant.",
 		reasonLimit: "You have reached the limit for online bookings here. To book more, please call the restaurant.",
+		reasonCoupon: "This coupon can't be used for this booking. Choose another one, or book without it.",
 	},
 	{
 		"zh-Hant": {
@@ -392,6 +394,7 @@ export const guestMessages = defineMessages(
 			reasonOther: "無法受理，請再試一次或致電餐廳。",
 			reasonConsent: "此變更需要您重新同意取消規定，請致電餐廳。",
 			reasonLimit: "您已達到線上訂位的數量上限。如需再訂位，請致電餐廳。",
+			reasonCoupon: "本次訂位無法使用此優惠券。請改選其他優惠券，或不使用優惠券訂位。",
 		},
 		"zh-Hans": {
 			language: "语言",
@@ -521,6 +524,7 @@ export const guestMessages = defineMessages(
 			reasonOther: "无法受理，请再试一次或致电餐厅。",
 			reasonConsent: "此更改需要您重新同意取消规定，请致电餐厅。",
 			reasonLimit: "您已达到在线预订的数量上限。如需再预订，请致电餐厅。",
+			reasonCoupon: "本次预订无法使用此优惠券。请改选其他优惠券，或不使用优惠券预订。",
 		},
 		ko: {
 			language: "언어",
@@ -650,6 +654,7 @@ export const guestMessages = defineMessages(
 			reasonOther: "접수하지 못했습니다. 다시 시도하거나 매장에 전화해 주세요.",
 			reasonConsent: "이 변경에는 취소 규정에 다시 동의가 필요합니다. 매장에 전화해 주세요.",
 			reasonLimit: "온라인으로 받을 수 있는 예약 수를 넘었습니다. 추가 예약은 매장에 전화해 주세요.",
+			reasonCoupon: "이번 예약에는 사용할 수 없는 쿠폰입니다. 다른 쿠폰을 선택하거나 쿠폰 없이 예약해 주세요.",
 		},
 	},
 );

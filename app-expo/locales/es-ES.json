@@ -1547,6 +1547,7 @@
 		"reasonOther": "No hemos podido aceptarlo. Inténtalo de nuevo o llama al restaurante.",
 		"reasonConsent": "Este cambio exige aceptar otras condiciones de cancelación. Llama al restaurante.",
 		"reasonLimit": "Has llegado al límite de reservas en línea de este restaurante. Para reservar más, llama al restaurante.",
+		"reasonCoupon": "Este cupón no se puede usar en esta reserva. Elige otro o reserva sin cupón.",
 		"confirmedNew": "Tu reserva está confirmada",
 		"confirmed": "Tu reserva",
 		"requested": "Esperando al restaurante",
@@ -1637,6 +1638,25 @@
 			"anniversary": "Aniversario",
 			"business": "Negocios",
 			"family": "Reunión familiar"
+		},
+		"coupon": {
+			"title": "Cupón",
+			"lead": "Puedes elegir un cupón.",
+			"none": "No usar cupón",
+			"how": "Puedes elegirlo al reservar.",
+			"item": "Gratis (hasta {{n}} por grupo)",
+			"amount_off": "{{amount}} de descuento en la cuenta",
+			"percent_off": "{{n}} % de descuento en la cuenta",
+			"minSpend": "Cuenta de {{amount}} o más (impuestos incluidos)",
+			"noMinSpend": "Sin importe mínimo",
+			"firstVisit": "Solo para la primera visita",
+			"onceOnly": "Una vez por persona",
+			"reuse": "Se puede volver a usar a los {{n}} días",
+			"period": "Para visitas del {{from}} al {{to}}",
+			"attached": "Tu cupón",
+			"attachedNote": "Enseña esta pantalla al personal al pagar.",
+			"used": "Cupón usado",
+			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar."
 		}
 	}
 }

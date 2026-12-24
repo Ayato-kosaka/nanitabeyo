@@ -2,6 +2,7 @@ import type { GuestAlternatives, GuestBookingPage, GuestCreateResult } from "@sh
 import {
 	bookingSteps,
 	clampParty,
+	couponsOn,
 	USUAL_MINUTE,
 	type BookingStep,
 	type readBookingLink,
@@ -50,6 +51,7 @@ import i18n from "@/lib/i18n";
 
 type Step = BookingStep | "wait";
 const TITLE = { time: "bookTitle", course: "courseTitle", contact: "contactTitle", wait: "waitTitle" } as const;
+const COUPON_REFUSED = "COUPON_NOT_USABLE";
 /** 時刻が合わなかった断り。日時の画面へ戻すと、近い案が出る */
 const TIME_PROBLEMS = ["full", "too_late", "outside_hours", "invalid_transition"];
 
@@ -109,6 +111,8 @@ export function ReserveFlow({
 	const [contact, setContact] = useState<Contact>(() =>
 		emptyContact({ region: deviceRegion(), email: user?.email ?? "" }),
 	);
+	const offered = useLoad(page.key, (signal) => api.coupons(page.key, signal));
+	const [chosenCouponId, setChosenCouponId] = useState<string | null>(null);
 	const [isChecked, setIsChecked] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [problem, setProblem] = useState<unknown>(null);
@@ -131,6 +135,10 @@ export function ReserveFlow({
 		logFrontendEvent({ event_name: "booking_step_view", error_level: "log", payload: { step, store: page.key } });
 	}, [logFrontendEvent, page.key, step]);
 
+	const coupons = hold ? couponsOn(offered.data?.items ?? [], format.split(hold.startMs, page.timeZone).date) : [];
+	// 選んだあとで日を変えて期間の外になったら、付けずに予約する（選択肢からも消えている）
+	const couponId = coupons.find(({ id }) => id === chosenCouponId)?.id ?? null;
+
 	const now = useNow(hold !== null);
 	const isOver = hold !== null && hold.expiresMs <= now;
 	const steps = bookingSteps(page, party.partySize);
@@ -149,6 +157,8 @@ export function ReserveFlow({
 	const refuse = (error: unknown) => {
 		errorNotification();
 		setProblem(error);
+		// 席は押さえたまま。もう一度押せば、クーポンを付けずに予約が決まる
+		if (errorCodeOf(error) === COUPON_REFUSED) setChosenCouponId(null);
 		logFrontendEvent({
 			event_name: "booking_refused",
 			error_level: "log",
@@ -243,6 +253,7 @@ export function ReserveFlow({
 		const result = await api.confirm(held.token, {
 			...toContactBody(contact, languageOf(locale)),
 			agreedPolicyId: held.terms?.policyId ?? null,
+			couponId,
 		});
 		drop();
 		void saveLastContact(user?.id, contact);
@@ -265,7 +276,7 @@ export function ReserveFlow({
 		logFrontendEvent({
 			event_name: "booking_made",
 			error_level: "log",
-			payload: { store: page.key, status: result.status, party_size: held.partySize },
+			payload: { store: page.key, status: result.status, party_size: held.partySize, has_coupon: couponId !== null },
 		});
 		onBooked(result);
 	};
@@ -281,6 +292,7 @@ export function ReserveFlow({
 				try {
 					await confirm(await take(hold!.choice, { isFresh: true }));
 				} catch (again) {
+					if (errorCodeOf(again) === COUPON_REFUSED) throw again;
 					backToTime(again);
 				}
 			}
@@ -447,6 +459,9 @@ export function ReserveFlow({
 								contact={contact}
 								errors={errors}
 								onChange={(patch) => setContact((before) => ({ ...before, ...patch }))}
+								coupons={coupons}
+								couponId={couponId}
+								onCoupon={setChosenCouponId}
 								focus={focus}
 							/>
 						) : null}

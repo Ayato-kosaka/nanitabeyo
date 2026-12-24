@@ -10,10 +10,12 @@ import { BookingFrame } from "@/features/booking/components/BookingFrame";
 import { CallStore } from "@/features/booking/components/CallStore";
 import { CancelStep } from "@/features/booking/components/CancelStep";
 import { ChangeStep } from "@/features/booking/components/ChangeStep";
+import { AttachedCoupon } from "@/features/booking/components/Coupons";
 import { LateChips } from "@/features/booking/components/LateChips";
 import { Block, Facts, Notice, SecondaryButton } from "@/features/booking/components/parts";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
+import { useLoad } from "@/features/booking/hooks/useLoad";
 import { addToCalendar } from "@/features/booking/lib/calendar";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { canSayLate, headingOf, isUpcoming } from "@/features/booking/lib/status";
@@ -62,6 +64,7 @@ export function BookingDetail({
 	const format = useBookingFormat();
 	const { showSnackbar } = useSnackbar();
 	const { logFrontendEvent } = useLogger();
+	const attached = useLoad(token, (signal) => api.coupon(token, signal));
 	const [mode, setMode] = useState<"view" | "change" | "cancel">("view");
 	const back = mode === "view" ? onBack : () => setMode("view");
 	useAndroidHardwareBack(back);
@@ -83,6 +86,8 @@ export function BookingDetail({
 				onChanged={() => {
 					setMode("view");
 					showSnackbar(i18n.t("Booking.changed"));
+					// 来店日が変わると、クーポンの期間の外になることがある
+					attached.reload();
 					onChanged();
 				}}
 			/>
@@ -96,6 +101,7 @@ export function BookingDetail({
 				onBack={back}
 				onCancelled={() => {
 					setMode("view");
+					attached.reload();
 					onChanged();
 				}}
 			/>
@@ -160,6 +166,8 @@ export function BookingDetail({
 							...fact("code", booking.code),
 						]}
 					/>
+
+					{attached.data ? <AttachedCoupon coupon={attached.data.coupon} /> : null}
 
 					{isComing ? (
 						<View style={styles.actions}>

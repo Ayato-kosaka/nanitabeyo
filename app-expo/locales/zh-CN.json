@@ -1547,6 +1547,7 @@
 		"reasonOther": "无法受理，请再试一次或致电餐厅。",
 		"reasonConsent": "此更改需要您重新同意取消规定，请致电餐厅。",
 		"reasonLimit": "您已达到在线预订的数量上限。如需再预订，请致电餐厅。",
+		"reasonCoupon": "本次预订无法使用此优惠券。请改选其他优惠券，或不使用优惠券预订。",
 		"confirmedNew": "预订成功",
 		"confirmed": "您的预订",
 		"requested": "正在等待餐厅回复",
@@ -1637,6 +1638,25 @@
 			"anniversary": "纪念日",
 			"business": "商务聚餐",
 			"family": "家庭聚会"
+		},
+		"coupon": {
+			"title": "优惠券",
+			"lead": "您可以选择1张优惠券使用。",
+			"none": "不使用优惠券",
+			"how": "可在预订过程中选择。",
+			"item": "免费赠送（每组最多{{n}}份）",
+			"amount_off": "结账立减{{amount}}",
+			"percent_off": "结账优惠{{n}}%",
+			"minSpend": "消费满{{amount}}（含税）",
+			"noMinSpend": "无最低消费",
+			"firstVisit": "仅限首次到店",
+			"onceOnly": "每人限用1次",
+			"reuse": "上次使用后{{n}}天可再次使用",
+			"period": "到店日 {{from}}〜{{to}}",
+			"attached": "预计使用的优惠券",
+			"attachedNote": "结账时请向店员出示此页面。",
+			"used": "已使用的优惠券",
+			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。"
 		}
 	}
 }
