@@ -3,10 +3,10 @@
 #
 #   scripts/dev-environment/settings.sh inspect   現在の設定を確認する（値は表示しない）
 #   scripts/dev-environment/settings.sh api       Cloud Run `api-development` の環境変数を登録する
-#   scripts/dev-environment/settings.sh app       EAS の環境 `development` の環境変数を登録する
+#   scripts/dev-environment/settings.sh app       EAS の環境 `preview` と `development` の環境変数を登録する
 #
 # 【設計】
-# - 対象は開発環境に固定し、引数では受け取らない。本番のサービス名・環境名は、このファイルに記載しない。
+# - 対象は開発環境に固定し、引数では受け取らない。本番の値は変更しない（共有されている変数は、先に本番を切り離す）。
 # - `api` は通信を切り替えない（--no-traffic）。切り替えは、検証を伴う api-deploy.yml で行う。
 # - 値は環境変数で受け取り、出力しない。本リポジトリの workflow の実行記録は公開される。
 # - Cloud Run の環境変数には「値」と「Secret Manager の参照」の 2 種類があり、参照を値で上書きすると
@@ -70,13 +70,44 @@ api() {
   echo "登録した項目: $(jq -r 'keys | join(", ")' "$file")"
 }
 
+eas() { FORCE_COLOR=0 pnpx eas-cli "$@"; }
+# 値は出力せず、変更の有無の照合だけに使う
+eas_digest() { # <環境> <変数名>
+  local value
+  value="$(eas env:get "$1" --variable-name "$2" --scope project --format short --non-interactive 2>/dev/null | sed -n "s/^$2=//p")"
+  [ -n "$value" ] || return 1
+  printf '%s' "$value" | sha256sum | cut -c1-64
+}
+eas_environments() { # <環境> <変数名> → その環境で使用している変数の、割り当て先の一覧
+  eas env:get "$1" --variable-name "$2" --scope project --format long --non-interactive 2>/dev/null |
+    sed -nE 's/^Environments +//p' | tr -d ' ' | tr ',' '\n' | sort | paste -sd, -
+}
+
+# `eas env:set development` は、変数が複数の環境で共有されている場合、本番を含むすべての環境の値を書き換える。
+# 先に本番の割り当てを切り離し、本番の値が変わっていないことを照合する
 app() {
   : "${SUPABASE_ANON_KEY:?}"
   cd app-expo
-  set_value() {
-    pnpx eas-cli env:set development --name "$1" --value "$2" --visibility plaintext --scope project \
-      --type string --non-interactive >/dev/null
-    echo "登録した項目: $1"
+  set_value() { # <変数名> <値>
+    local before after assigned
+    assigned="$(eas_environments production "$1")"
+    if [ -n "$assigned" ]; then
+      before="$(eas_digest production "$1")" || { echo "::error::$1 の本番の値を確認できないため、停止しました。" >&2; exit 1; }
+      if [ "$assigned" != "production" ]; then
+        eas env:update production --variable-name "$1" --environment production --non-interactive >/dev/null
+      fi
+      [ "$(eas_environments production "$1")" = "production" ] ||
+        { echo "::error::$1 の本番の割り当てを分離できないため、停止しました。" >&2; exit 1; }
+    fi
+    eas env:set --environment preview --environment development --name "$1" --value "$2" \
+      --visibility plaintext --scope project --type string --non-interactive >/dev/null
+    if [ -n "$assigned" ]; then
+      after="$(eas_digest production "$1")" || after=""
+      [ "$before" = "$after" ] || { echo "::error::$1 の本番の値が変わりました。直ちに元の値へ戻してください。" >&2; exit 1; }
+      echo "登録した項目: $1（本番の値は変更なし）"
+    else
+      echo "登録した項目: $1（本番には未登録の項目）"
+    fi
   }
   set_value EXPO_PUBLIC_SUPABASE_URL "https://${SUPABASE_PROJECT_REF}.supabase.co"
   set_value EXPO_PUBLIC_SUPABASE_ANON_KEY "$SUPABASE_ANON_KEY"
