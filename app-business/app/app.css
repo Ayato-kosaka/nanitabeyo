@@ -192,6 +192,11 @@
 	* {
 		border-color: var(--line);
 	}
+	/* 読み上げ専用の文字（sr-only）は絶対配置のため、スクロール領域を基準にしないと画面全体の高さを広げてしまう */
+	.overflow-auto,
+	.overflow-y-auto {
+		position: relative;
+	}
 	/* 数字の欄の ↑↓ は、台帳では指で押し間違えるだけ */
 	input::-webkit-outer-spin-button,
 	input::-webkit-inner-spin-button {
