@@ -10,9 +10,10 @@ import { RestaurantReportsRepository } from './restaurant-reports.repository';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { LoggerModule } from '../../core/logger/logger.module';
 import { AuthModule } from '../../core/auth/auth.module';
+import { ContentModule } from '../business/content/content.module';
 
 @Module({
-  imports: [PrismaModule, LoggerModule, AuthModule],
+  imports: [PrismaModule, LoggerModule, AuthModule, ContentModule],
   controllers: [RestaurantReportsController],
   providers: [RestaurantReportsService, RestaurantReportsRepository],
 })

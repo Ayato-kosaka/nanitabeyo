@@ -89,11 +89,15 @@ def marker(report_id: str) -> str:
 # ⚠️ **`proposed_value` と `reporter_user_id` を SELECT しない。**
 # 取ってこなければ、うっかり本文へ差し込むことが構造的にできない
 # （«書かない» を気をつけで守らない）。
+# #2197 【設計】本人確認の済んだ店舗へ渡した報告（`store_id` あり）は、公開の Issue にしない。
+# 契約している店舗への指摘を公開の場所に出さない、というオーナーの決定（2026-12-24）による。
+# 列を足す前の DB でも動くよう、列名ではなく行の JSON から読む。
 PENDING_SQL = """
   SELECT id::text, restaurant_id::text, field, created_at
   FROM restaurant_reports
   WHERE status = 'pending'
     AND github_issue_number IS NULL
+    AND to_jsonb(restaurant_reports) ->> 'store_id' IS NULL
   ORDER BY created_at, id
   LIMIT %(limit)s
 """

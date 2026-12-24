@@ -13,7 +13,11 @@
 // `status = 'pending'` の行を後から拾う側の責務にする（索引
 // `idx_restaurant_reports_status_created` はそのために張ってある）。
 
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { CreateRestaurantReportDto } from '@shared/v1/dto';
 import type { CreateRestaurantReportResponse } from '@shared/v1/res';
@@ -23,6 +27,7 @@ import {
 } from '@shared/v1/constants/restaurantReports';
 
 import { AppLoggerService } from '../../core/logger/logger.service';
+import { StoreReportsService } from '../business/content/store-reports.service';
 import { RestaurantReportsRepository } from './restaurant-reports.repository';
 
 @Injectable()
@@ -30,6 +35,7 @@ export class RestaurantReportsService {
   constructor(
     private readonly repository: RestaurantReportsRepository,
     private readonly logger: AppLoggerService,
+    private readonly storeReports: StoreReportsService,
   ) {}
 
   /**
@@ -90,6 +96,7 @@ export class RestaurantReportsService {
         field: dto.field,
         hasProposedValue: proposedValue !== null,
       });
+      await this.passToStore(created.id, dto);
 
       return {
         reportId: created.id,
@@ -121,6 +128,24 @@ export class RestaurantReportsService {
         status: existing.status as RestaurantReportStatus,
         alreadyReported: true,
       };
+    }
+  }
+
+  /**
+   * #2197 本人確認の済んだ店舗があれば、先に店舗へ渡す。渡せなくても受付は成立している
+   * （店舗が画面を開いたときに受け取り直す。公開の場所へは scripts/restaurant-reports が出さない）。
+   */
+  private async passToStore(
+    reportId: string,
+    { restaurantId, field }: CreateRestaurantReportDto,
+  ): Promise<void> {
+    try {
+      await this.storeReports.route(reportId, restaurantId, field);
+    } catch (error) {
+      this.logger.warn('RestaurantReportNotRouted', 'create', {
+        reportId,
+        error_name: error instanceof Error ? error.name : 'unknown',
+      });
     }
   }
 }
