@@ -25,7 +25,7 @@ type Screen = SetupStep | "publish";
 const isScreen = (value: string | null): value is Screen =>
 	value === "publish" || SETUP_STEPS.includes(value as SetupStep);
 const PAGES: Partial<Record<SetupStep, string>> = {
-	hours: "hours",
+	hours: "page/hours",
 	seats: "settings/floor",
 	reception: "settings/reception",
 	verify: "verify",

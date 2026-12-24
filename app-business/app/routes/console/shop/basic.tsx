@@ -1,15 +1,21 @@
-import { ScreenOutline } from "../outline";
+import type { StorePage } from "@shared/contracts/stores";
+import { useSettingsQuery } from "../../../features/store-setup/api";
+import { BasicForm } from "../../../features/store-setup/page/BasicForm";
+import { basicMessages } from "../../../features/store-setup/page/messages";
+import { Loaded } from "../../../features/store-setup/SettingsPage";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { navMessages } from "../../../nav/messages";
+import { Page } from "../../../ui";
 
 export default function ShopBasicScreen() {
+	const t = useT(basicMessages);
+	const nav = useT(navMessages);
+	const { store } = useStore();
+	const page = useSettingsQuery<StorePage>(store.id, "/page");
 	return (
-		<ScreenOutline
-			title="基本の情報"
-			lead="店名・住所・電話などを直します。直すと、なに食べよの表示も変わります。"
-			parts={[
-				{ label: "店名・住所・電話", body: "お客様に見えるもの" },
-				{ label: "席と設備", body: "個室・禁煙・子ども連れ・支払い方法" },
-				{ label: "紹介文", body: "短い 1 文と、くわしい説明" },
-			]}
-		/>
+		<Page title={nav("pageBasic")} lead={t("lead")} width="form">
+			<Loaded query={page}>{(data) => <BasicForm page={data} />}</Loaded>
+		</Page>
 	);
 }

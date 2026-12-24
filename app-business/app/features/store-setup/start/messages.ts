@@ -137,7 +137,7 @@ export const wizardMessages = defineMessages(
 		instant: "すぐ確定する",
 		instantHint: "空いていれば、その場で決まります",
 		request: "店が返事をしてから",
-		requestHint: "受信箱に届き、返事をすると決まります",
+		requestHint: "受付箱に届き、返事をすると決まります",
 		maxParty: "ネットで受ける人数",
 		maxPartyUnit: "名まで",
 		lead: "来店の何分前まで",

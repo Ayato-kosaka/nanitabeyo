@@ -7,20 +7,17 @@ import {
 } from "@shared/contracts/stores";
 import { useLocale, useT } from "../../../lib/i18n";
 import { formatDate, formatTime } from "../../../lib/time";
-import { toServiceTime } from "@shared/domain/serviceDate";
 import { Button, DemoBadge, List, Notice } from "../../../ui";
 import { useSettingsQuery, useStoreSend } from "../api";
 import { useCopy } from "../copy";
-import { methodMessages, rejectMessages } from "../messages";
+import { dateOf } from "../dates";
+import { commonMessages, methodMessages, rejectMessages } from "../messages";
 import { FormError, Loaded } from "../SettingsPage";
 import { CodeForm } from "./CodeForm";
 import { DocumentForm } from "./DocumentForm";
 import { methodReasonMessages, verifyMessages } from "./messages";
 
 type Method = VerificationState["methods"][number];
-
-/** 店の時刻の日付。時差のある所で開いても、店の日付で読む */
-const dayOf = (iso: string, timeZone: string) => toServiceTime(new Date(iso), timeZone, 24).serviceDate;
 
 /** 店の本人確認。はじめての設定の 1 つ目と、店の «本人確認» の画面の両方で使う */
 export function VerifyPanel({ storeId, timeZone }: { storeId: string; timeZone: string }) {
@@ -36,7 +33,7 @@ function Panel({ storeId, timeZone, state }: { storeId: string; timeZone: string
 	const [error, setError] = useState<string | null>(null);
 	/** 進んでいるものがあっても、ほかの方法を選び直せる */
 	const [isChoosing, setIsChoosing] = useState(false);
-	const day = (iso: string) => formatDate(dayOf(iso, timeZone), locale);
+	const day = (iso: string) => formatDate(dateOf(iso, timeZone), locale);
 	const { current, dispute, newRestaurant } = state;
 
 	if (state.status === "verified") {
@@ -46,11 +43,9 @@ function Panel({ storeId, timeZone, state }: { storeId: string; timeZone: string
 					{state.verifiedAt && t("verifiedBody", { date: day(state.verifiedAt) })}
 				</Notice>
 				{dispute?.side === "current" && dispute.status === "open" && (
-					<>
-						<Notice tone="warn" title={t("disputeCurrent")}>
-							{t("disputeCurrentBody", { date: day(dispute.respondBy) })}
-						</Notice>
-					</>
+					<Notice tone="warn" title={t("disputeCurrent")}>
+						{t("disputeCurrentBody", { date: day(dispute.respondBy) })}
+					</Notice>
 				)}
 			</div>
 		);
@@ -257,6 +252,7 @@ function CodeStep({
 
 function WebsiteStep({ storeId, request }: { storeId: string; request: VerificationRequest }) {
 	const t = useT(verifyMessages);
+	const common = useT(commonMessages);
 	const copy = useCopy();
 	const { send, isBusy } = useStoreSend(storeId);
 	const [error, setError] = useState<string | null>(null);
@@ -278,13 +274,13 @@ function WebsiteStep({ storeId, request }: { storeId: string; request: Verificat
 		<div className="flex flex-col gap-3">
 			<h3 className="text-section font-bold">{t("siteTitle")}</h3>
 			<ol className="flex list-decimal flex-col gap-3 pl-5 text-body">
-				<li className="flex-col gap-2">
+				<li>
 					{t("siteStep1")}
 					<div className="mt-2 flex flex-wrap items-center gap-2">
 						<code className="min-w-0 flex-1 basis-60 rounded-m border border-line-strong bg-surface-2 px-3 py-2.5 text-note break-all">
 							{tag}
 						</code>
-						<Button onClick={() => void copy(tag)}>写す</Button>
+						<Button onClick={() => void copy(tag)}>{common("copy")}</Button>
 					</div>
 				</li>
 				<li>{t("siteStep2")}</li>

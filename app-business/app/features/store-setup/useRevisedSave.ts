@@ -8,24 +8,26 @@ import type { useDraft } from "./useDraft";
 type Draft<T extends object> = ReturnType<typeof useDraft<T>>;
 
 /** revision つきの «まとめて保存»。ぶつかったら isConflict が立ち、どちらを残すかを ConflictNotice で選ばせる */
-export function useRevisedSave<T extends { revision: string }>(
+export function useRevisedSave<T extends { revision: string }, Answer = T>(
 	storeId: string,
 	rest: string,
 	{ draft, accept }: Pick<Draft<T>, "draft" | "accept">,
 	latest: T,
 	toInput: (value: T) => object,
+	/** 口が «画面 1 枚ぶん» を返すとき、控えにする所だけを抜き出す */
+	toSaved: (answer: Answer) => T = (answer) => answer as unknown as T,
 ) {
 	const t = useT(commonMessages);
 	const { send, isBusy } = useStoreSend(storeId);
-	const [error, setError] = useState<Extract<Sent<T>, { ok: false }> | null>(null);
+	const [error, setError] = useState<Extract<Sent<Answer>, { ok: false }> | null>(null);
 	const save = async (value: T = draft): Promise<boolean> => {
 		setError(null);
-		const result = await send<T>("PUT", rest, toInput(value));
+		const result = await send<Answer>("PUT", rest, toInput(value));
 		if (!result.ok) {
 			setError(result);
 			return false;
 		}
-		accept(result.data);
+		accept(toSaved(result.data));
 		showToast({ message: t("saved") });
 		return true;
 	};

@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router";
+import { LineDown } from "../../features/org/LineDown";
 import { useSession } from "../../lib/session";
 import { ApiProvider } from "../../lib/query";
 import { useMe } from "../../lib/store";
@@ -30,14 +31,15 @@ function OperatorOnly() {
 	if (!me.data.isOperator) return <EmptyState title="このページはありません" />;
 	return (
 		<>
+			<div className="px-gutter pt-4 empty:hidden">
+				<LineDown />
+			</div>
 			<LinkTabs
 				label="運営の画面"
 				className="sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
 				items={[
 					{ to: "/ops", label: "本人確認" },
-					{ to: "/ops/reviews", label: "訂正と通報" },
-					{ to: "/ops/support", label: "問い合わせ" },
-					{ to: "/ops/announcements", label: "お知らせ" },
+					{ to: "/ops/reviews", label: "店の申請" },
 				]}
 			/>
 			<Outlet />

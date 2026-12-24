@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { AgreementDocument } from "@shared/contracts/stores";
-import { toServiceTime } from "@shared/domain/serviceDate";
 import { useLocale, useT } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/time";
 import { useMe } from "../../../lib/store";
 import { Button, Checkbox, Field, Input, Notice } from "../../../ui";
 import { useSettingsQuery, useStoreSend } from "../api";
+import { dateOf } from "../dates";
 import { FormError, Loaded } from "../SettingsPage";
 import { wizardMessages } from "./messages";
 import type { StepProps } from "./steps";
@@ -55,7 +55,7 @@ function Agreement({ storeId, timeZone, onDone, documents }: StepProps & { docum
 				<>
 					<Notice tone="ok">
 						{t("agreed", {
-							date: formatDate(toServiceTime(new Date(signed.agreedAt!), timeZone, 24).serviceDate, locale),
+							date: formatDate(dateOf(signed.agreedAt!, timeZone), locale),
 							name: signed.signerName ?? "",
 						})}
 					</Notice>

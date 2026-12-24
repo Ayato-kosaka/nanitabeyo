@@ -1,14 +1,21 @@
-import { ScreenOutline } from "../outline";
+import type { StoreLinks } from "@shared/contracts/stores";
+import { useSettingsQuery } from "../../../features/store-setup/api";
+import { LinksView } from "../../../features/store-setup/links/LinksView";
+import { linkMessages } from "../../../features/store-setup/links/messages";
+import { Loaded } from "../../../features/store-setup/SettingsPage";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { navMessages } from "../../../nav/messages";
+import { Page } from "../../../ui";
 
 export default function LinksScreen() {
+	const t = useT(linkMessages);
+	const nav = useT(navMessages);
+	const { store } = useStore();
+	const links = useSettingsQuery<StoreLinks>(store.id, "/booking-links");
 	return (
-		<ScreenOutline
-			title="リンクと QR"
-			lead="予約ページの住所を、置き場所ごとに作ります。どこから来た予約かが分かれて出ます。"
-			parts={[
-				{ label: "予約ページ", body: "そのまま貼れる住所" },
-				{ label: "置き場所ごと", body: "SNS のプロフィール・チラシ・卓上の札" },
-			]}
-		/>
+		<Page title={nav("links")} lead={t("lead")}>
+			<Loaded query={links}>{(data) => <LinksView links={data} />}</Loaded>
+		</Page>
 	);
 }

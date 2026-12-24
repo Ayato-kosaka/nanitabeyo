@@ -1,14 +1,24 @@
-import { ScreenOutline } from "../console/outline";
+import { useState } from "react";
+import type { VerificationReview } from "@shared/contracts/stores";
+import { opsMessages } from "../../features/store-setup/ops/messages";
+import { ReviewList, StatusFilter } from "../../features/store-setup/ops/parts";
+import { VerificationCard } from "../../features/store-setup/ops/VerificationCard";
+import { useT } from "../../lib/i18n";
+import { Page } from "../../ui";
 
 export default function OpsVerificationsScreen() {
+	const t = useT(opsMessages);
+	const [status, setStatus] = useState<"pending" | "done">("pending");
 	return (
-		<ScreenOutline
-			title="店の本人確認"
-			lead="書類で確かめる申請を、古い順に見ます。"
-			parts={[
-				{ label: "申請", body: "店・申請した人・出した書類・待っている時間" },
-				{ label: "判断", body: "認める・足りないものを伝える・断る。理由が残ります" },
-			]}
-		/>
+		<Page
+			title={t("verifications")}
+			lead={t("verificationsLead")}
+			actions={<StatusFilter value={status} onChange={setStatus} />}>
+			<div className="max-w-form">
+				<ReviewList<VerificationReview> path="verifications" status={status}>
+					{(item) => <VerificationCard item={item} />}
+				</ReviewList>
+			</div>
+		</Page>
 	);
 }

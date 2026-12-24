@@ -15,7 +15,7 @@ export const receptionMessages = defineMessages(
 		instant: "すぐ確定する",
 		instantHint: "空いていれば、その場で予約が決まります。お客様が待たないので、いちばん選ばれています。",
 		request: "店が返事をしてから",
-		requestHint: "受信箱に届きます。決めた時間までに返事をしないと、お断りの連絡が自動で届きます。",
+		requestHint: "受付箱に届きます。決めた時間までに返事をしないと、お断りの連絡が自動で届きます。",
 		expire: "返事の期限",
 		hours: "{n}時間以内",
 		party: "受ける人数",

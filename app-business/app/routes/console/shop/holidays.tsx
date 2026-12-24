@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { StoreCalendar } from "@shared/contracts/stores";
-import { toServiceTime } from "@shared/domain/serviceDate";
 import { useSettingsQuery } from "../../../features/store-setup/api";
+import { storeToday } from "../../../features/store-setup/dates";
 import { FIRST_MONTHS, HolidaysView, MAX_MONTHS, rangeOf } from "../../../features/store-setup/holidays/HolidaysView";
 import { holidayMessages } from "../../../features/store-setup/holidays/messages";
 import { Loaded } from "../../../features/store-setup/SettingsPage";
@@ -15,7 +15,7 @@ export default function HolidaysScreen() {
 	const nav = useT(navMessages);
 	const { store } = useStore();
 	// 端末の時計の地域ではなく、店の今日
-	const [today] = useState(() => toServiceTime(new Date(), store.timeZone, store.dayEndHour).serviceDate);
+	const [today] = useState(() => storeToday(store.timeZone, store.dayEndHour));
 	const [months, setMonths] = useState(FIRST_MONTHS);
 	const [openDate, setOpenDate] = useState<string | null>(null);
 	const calendar = useSettingsQuery<StoreCalendar>(store.id, "/special-days", {
