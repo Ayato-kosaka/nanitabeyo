@@ -60,7 +60,7 @@ describe("コースの 1 行", () => {
 	});
 	it("決めていないことは書かない", () => {
 		expect(courseFacts({ ...course, cutoffDays: null }, t)).toEqual(["2〜10名", "120分"]);
-		expect(priceText({ ...course, priceAmount: null }, t)).toBe("値段はお店で");
+		expect(priceText({ ...course, priceAmount: null }, t)).toBe("価格は店舗にお問い合わせください");
 		expect(paymentText(course, t)).toBe("なし");
 	});
 });
