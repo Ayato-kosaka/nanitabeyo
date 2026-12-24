@@ -2,8 +2,11 @@ import type { Page } from "@playwright/test";
 import { expectAccessible, expectTidy } from "../support/checks";
 import {
 	BOOKING_PAGES,
+	COUPONS,
 	DAY,
+	FIRST_VISIT,
 	KEY,
+	LATER,
 	openGuestPages,
 	POLICY_ID,
 	RESERVATIONS,
@@ -119,6 +122,34 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 		body: { name: "見本 花子", phoneE164: "+819012345678", agreedPolicyId: POLICY_ID, language: "ja" },
 	});
 	await inspect(page, info.project.name, "flow-done");
+});
+
+test("クーポン: 来店日に使えるものだけを選べる。断られても席は確保したまま、選び直して確定できる", async ({
+	page,
+	guard,
+}, info) => {
+	guard.allow(NETWORK_NOISE);
+	const { sent } = await openGuestPages(page, { hasCoupons: true });
+	await page.goto(bookPath);
+	await button(page, /^19:00/).click();
+	await button(page, "次へ").click();
+	await page.getByLabel(/^お名前/).fill("見本 花子");
+	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
+	await page.getByText("いいえ", { exact: true }).click();
+	await expect(page.getByText(LATER)).toHaveCount(0);
+	await page.getByText(FIRST_VISIT).click();
+	await inspect(page, info.project.name, "coupon-pick");
+	await button(page, "この内容で予約する").click();
+	await shown(page, /クーポンは.*利用できません/);
+	await shown(page, /お席を確保しています/);
+	await expect(page.getByRole("radio", { name: "クーポンを利用しない" })).toBeChecked();
+	await inspect(page, info.project.name, "coupon-refused");
+	await page.getByText(COUPONS[0]!.title).click();
+	await button(page, "この内容で予約する").click();
+	await shown(page, "予約が確定しました");
+	expect(sent.at(-1)).toMatchObject({ body: { couponId: COUPONS[0]!.id } });
+	await shown(page, COUPONS[0]!.title);
+	await inspect(page, info.project.name, "coupon-attached");
 });
 
 test("キャンセルする: 請求する額を見せてから、その額で送る", async ({ page }, info) => {
