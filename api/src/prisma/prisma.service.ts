@@ -30,7 +30,6 @@ const BUSINESS_SQL = /\b"?(business|booking|payments|ads|voice)"?\./i;
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
-  private isConnected = false;
   private circuitOpenUntil = 0;
   private consecutiveConnFails = 0;
 
@@ -161,15 +160,12 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    if (this.isConnected) {
-      this.logger.log('PrismaDisconnecting');
-      try {
-        await this.prisma.$disconnect();
-        this.isConnected = false;
-        this.logger.log('PrismaDisconnected');
-      } catch (error) {
-        this.logger.error('Error disconnecting Prisma', error);
-      }
+    this.logger.log('PrismaDisconnecting');
+    try {
+      await this.prisma.$disconnect();
+      this.logger.log('PrismaDisconnected');
+    } catch (error) {
+      this.logger.error('Error disconnecting Prisma', error);
     }
   }
 
@@ -194,12 +190,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async connectWithRetry(): Promise<void> {
-    this.isConnected = false; // ★ 念のため
     let attempt = 0;
     while (attempt < env.PRISMA_MAX_RETRIES) {
       try {
         await this.prisma.$connect();
-        this.isConnected = true;
         this.resetCircuit();
         this.logger.log('PrismaConnected');
         return;
@@ -224,16 +218,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   // ----- Helper Utilities -------------------------------------
 
   /**
-   * データベースが接続されているかを確認する
-   * 接続されていない場合は例外をスローする
-   */
-  ensureConnected() {
-    if (!this.isConnected) {
-      throw new Error('Database connection is not available');
-    }
-  }
-
-  /**
    * `withTransaction()` – サービス層で簡単にトランザクションを張るためのユーティリティ
    * 接続管理を強化し、トランザクション完了後に明示的に接続を解放
    */
@@ -254,7 +238,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       throw new Error('DB circuit open (temporarily unavailable)');
     }
 
-    this.ensureConnected();
     try {
       const schema = env.DB_SCHEMA;
       const res = await this.prisma.$transaction(
@@ -281,10 +264,14 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         msg.includes('57P01') /* admin_shutdown */ ||
         msg.includes('08006') /* conn failure */
       ) {
-        this.consecutiveConnFails++;
-        if (this.consecutiveConnFails >= 2) this.openCircuit();
-        // 接続が死んだ可能性 → 次回 ensureConnected() で弾けるように
-        this.isConnected = false;
+        // #2194 【バグ】ここで «未接続» と記録すると、戻す処理が無いため、一度の切断のあと
+        // 再起動まで全ての書き込みが失敗する。切れた接続はプールが作り直すので、
+        // 試行を控える時間（circuit）だけを設け、過ぎたら次の処理で接続を試みる。
+        // 1 回の切断で同時に失敗した処理は、まとめて 1 回と数える（控える時間が上限まで延びるため）
+        if (!this.isCircuitOpen()) {
+          this.consecutiveConnFails++;
+          if (this.consecutiveConnFails >= 2) this.openCircuit();
+        }
       }
       if (!opts?.isPrivate) {
         this.logger.error(`Transaction error: ${error?.message}`, error?.stack);
