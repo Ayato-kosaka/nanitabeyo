@@ -129,8 +129,9 @@ function Account({
 						))}
 				</div>
 			</Section>
+			{/* 上で「オーナーのみ」の案内を出しているときは、繰り返さない */}
 			{isOpened && (
-				<Section title={t("settings")} description={canWrite ? undefined : t("ownerOnly")}>
+				<Section title={t("settings")} description={canWrite || actionKey ? undefined : t("ownerOnly")}>
 					{!account.canPayout && status === "active" && <Notice tone="warn">{t("blocked")}</Notice>}
 					{account.payoutSchedule === null && status === "active" && (
 						<Notice tone="warn">

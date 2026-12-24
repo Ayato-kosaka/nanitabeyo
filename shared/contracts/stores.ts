@@ -1,8 +1,8 @@
 /**
- * #2194 店の登録と設定の口（`/v1/business/stores/:storeId/...` と、運営の `/v1/admin/...`）の入出力。
+ * #2194 店の登録と設定の API（`/v1/business/stores/:storeId/...` と、運営の `/v1/admin/...`）の入出力。
  *
  * 【設計】
- * - まとめて直す画面（営業時間・受け方・卓）は、読んだときの `revision` を付けて送り返す。中身の印なので、
+ * - まとめて直す画面（営業時間・受け方・卓）は、読んだときの `revision` を付けて送り返す。中身から作る版の番号なので、
  *   ほかの人が同じ所を直していれば必ず変わる。違えば `EDITED_BY_OTHERS` で断り、黙って上書きしない。
  * - 本人確認の前に入れた値は店の中の下書きで、客には 1 文字も出ない。`isPublic` がそれを表す。
  */
@@ -163,7 +163,7 @@ export type VerificationRequest = {
 	codeExpiresAt: string | null;
 	attemptsLeft: number | null;
 	rejectCode: string | null;
-	/** 公式サイトに置いてもらう目印 */
+	/** 公式サイトに設置してもらう確認用コード */
 	websiteMark: string | null;
 	websiteUrl: string | null;
 	/** つながっていない «お試し» のとき、画面に出す番号 */
@@ -196,6 +196,8 @@ export type OwnershipDispute = {
 	side: "claimant" | "current";
 	status: "open" | "kept" | "moved" | "withdrawn";
 	respondBy: string;
+	/** この件のあとに、この店舗が最後に書類を提出した日時 */
+	documentSentAt: string | null;
 };
 export const startVerificationInput = z.object({ method: z.enum(["phone_call", "sms", "website"]) });
 
@@ -306,6 +308,10 @@ export type StorePage = {
 	isPublic: boolean;
 	isPublished: boolean;
 	isVerified: boolean;
+	/** 練習用の店舗。本人確認も公開も無いので、画面で案内しない */
+	isDemo: boolean;
+	/** 別の会社が同じ店舗の登録を申請しているとき、書類を提出する期限。提出済みなら null */
+	disputeRespondBy: string | null;
 	/** なに食べよの店ページ。店舗マスターに無い店は null */
 	publicPath: string | null;
 	items: readonly { item: PageItem; isDone: boolean }[];
@@ -744,6 +750,9 @@ export type DisputeReview = {
 	restaurantName: string;
 	current: ReviewStore;
 	claimant: ReviewStore;
+	/** それぞれの会社が最後に提出した書類（GET /v1/admin/verifications/:id/document で開く） */
+	currentDocumentId: string | null;
+	claimantDocumentId: string | null;
 	respondBy: string;
 	createdAt: string;
 };

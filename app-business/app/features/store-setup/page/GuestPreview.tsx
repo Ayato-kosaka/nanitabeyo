@@ -41,9 +41,19 @@ export function GuestPreview({ page, hours }: { page: StorePage; hours: StoreHou
 							!hours || isEmptyWeek(hours.week) ? (
 								empty
 							) : (
-								<ul>
-									{weekSummary(hours.week, t("closed")).map((line) => (
-										<li key={line}>{line}</li>
+								<ul className="flex flex-col gap-1">
+									{weekSummary(hours.week).map(({ days, slots }) => (
+										<li key={days} className="flex gap-3">
+											<span className="shrink-0">{days}</span>
+											<span className="flex flex-wrap gap-x-3">
+												{slots.length === 0 && t("closed")}
+												{slots.map((slot) => (
+													<span key={slot} className="whitespace-nowrap">
+														{slot}
+													</span>
+												))}
+											</span>
+										</li>
 									))}
 								</ul>
 							),

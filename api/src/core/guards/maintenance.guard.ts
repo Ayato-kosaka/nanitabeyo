@@ -44,8 +44,16 @@ export class MaintenanceGuard implements CanActivate {
    *   2. この guard が毎回読む RemoteConfig（GCS）に監視が依存してしまい、
    *      GCS の一時障害を「API 停止」と誤検知する
    * 「正常に配信できるか」を見たい用途は `/health`（= ガード対象）を使うこと。
+   *
+   * #2194 設定値の書き出しも許可する。ここで断ると、メンテナンス中の設定が公開の JSON に載らない。
+   * 起動直後に DB を読めないインスタンスはその JSON で動くので、DB を止める作業の最中に
+   * 「メンテナンスではない」と判断して受け付けを始めてしまう。呼べるのは OIDC で確かめた定期実行だけ。
    */
-  private readonly allowedPaths = ['/metrics', '/livez'];
+  private readonly allowedPaths = [
+    '/metrics',
+    '/livez',
+    '/internal/static-master/publish-config',
+  ];
 
   constructor(
     private readonly remoteConfigService: RemoteConfigService,

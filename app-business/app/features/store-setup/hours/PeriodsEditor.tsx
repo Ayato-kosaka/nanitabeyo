@@ -61,7 +61,7 @@ export function PeriodsEditor({
 			{periods.map((period) => {
 				const problem = hasTried ? periodProblem(period) : null;
 				return (
-					<fieldset key={period.key} className="flex flex-col gap-3 rounded-m border border-line-strong p-3.5">
+					<fieldset key={period.key} className="relative flex flex-col gap-3 rounded-m border border-line-strong p-3.5">
 						<legend className="sr-only">{period.name}</legend>
 						<div className="flex items-start justify-between gap-2">
 							<Field

@@ -8,11 +8,15 @@ import type {
   StoreCandidate,
   StoreFloor,
   StoreHours,
+  StoreLinks,
   StorePage,
   TrialReservation,
   VerificationReview,
   VerificationState,
 } from '@shared/contracts/stores';
+import { env } from '../../src/core/config/env';
+import { DocumentFiles } from '../../src/v1/business/stores/document-files';
+import { VerificationService } from '../../src/v1/business/stores/verification.service';
 import { startTestApi, type Caller, type TestApi } from './support/api';
 import { createTestUser, type TestUser } from './support/auth';
 import {
@@ -80,6 +84,24 @@ async function verifyByPhone(store: Awaited<ReturnType<typeof openStore>>) {
     'post',
     store.path(`/verification/${id}/code`),
     { code: mockCode },
+  );
+}
+/** 書類を提出する。中身は先頭の数バイトで種類を判定される */
+function sendDocument(
+  store: Awaited<ReturnType<typeof openStore>>,
+  body: Buffer = Buffer.concat([
+    Buffer.from('%PDF-1.7\n'),
+    Buffer.alloc(2000, 32),
+  ]),
+) {
+  const upload = api.caller({
+    authorization: `Bearer ${store.person.token}`,
+    'content-type': 'application/pdf',
+  });
+  return upload<VerificationState>(
+    'post',
+    store.path('/verification/documents'),
+    body,
   );
 }
 async function createOperator(role: 'support' | 'admin'): Promise<Person> {
@@ -265,6 +287,12 @@ describe('はじめての設定', () => {
       204,
     );
     expect((await status()).publish.isPublished).toBe(true);
+    // 公開した時点で、案内できる URL がある
+    const links = await me.call<StoreLinks>(
+      'get',
+      store.path('/booking-links'),
+    );
+    expect(links.data.slug).toBe(links.data.suggestedSlug);
     const guest = await api.caller()(
       'get',
       `/v1/restaurants/${target.restaurantId}/booking?partySize=2`,
@@ -411,6 +439,41 @@ describe('本人確認', () => {
       (row) => row.claimant.id === second.storeId,
     )!;
     expect(dispute.current.id).toBe(first.storeId);
+    expect(dispute).toMatchObject({
+      currentDocumentId: null,
+      claimantDocumentId: null,
+    });
+    const pageOf = async () =>
+      (await first.person.call<StorePage>('get', first.path('/page'))).data
+        .disputeRespondBy;
+    expect(await pageOf()).toBe(dispute.respondBy);
+    // 確認済みの店舗でも、申請が出ている間は書類を提出できる。確認済みの状態と店舗ページは変わらない
+    const defended = await sendDocument(first);
+    expect(defended.status).toBe(201);
+    expect(defended.data).toMatchObject({
+      status: 'verified',
+      dispute: { side: 'current', documentSentAt: expect.any(String) },
+    });
+    expect(await pageOf()).toBeNull();
+    const waiting = await support.call<VerificationReview[]>(
+      'get',
+      '/v1/admin/verifications',
+    );
+    expect(waiting.data.map((row) => row.store.id)).not.toContain(
+      first.storeId,
+    );
+    const withDocument = await support.call<DisputeReview[]>(
+      'get',
+      '/v1/admin/disputes',
+    );
+    const { currentDocumentId } = withDocument.data.find(
+      (row) => row.id === dispute.id,
+    )!;
+    const opened = await support.call<{ url: string }>(
+      'get',
+      `/v1/admin/verifications/${currentDocumentId}/document`,
+    );
+    expect(opened.data.url).toMatch(/^(data:application\/pdf|https?:)/);
     const decide = `/v1/admin/disputes/${dispute.id}/decision`;
     const move = { decision: 'move', note: '営業許可証で確かめた' };
     expect((await support.call('post', decide, move)).status).toBe(404);
@@ -419,6 +482,11 @@ describe('本人確認', () => {
     expect((await admin.call('post', decide, move)).code).toBe(
       'VERIFICATION_NOT_PENDING',
     );
+    const closed = await api.db.store_verifications.findUniqueOrThrow({
+      where: { id: currentDocumentId! },
+      select: { status: true },
+    });
+    expect(closed.status).toBe('rejected');
     const stores = await api.db.stores.findMany({
       where: { restaurant_id: restaurantId },
       select: {
@@ -438,21 +506,10 @@ describe('本人確認', () => {
   it('書類は運営が見て決める。見た人が残り、返した理由が店に出る', async () => {
     const { restaurantId } = await createRestaurantWithPhone();
     const store = await openStore(restaurantId);
-    const upload = (body: Buffer) =>
-      api.caller({
-        authorization: `Bearer ${store.person.token}`,
-        'content-type': 'application/pdf',
-      })<VerificationState>(
-        'post',
-        store.path('/verification/documents'),
-        body,
-      );
-    expect((await upload(Buffer.from('<script>'))).status).toBe(422);
-    const pdf = Buffer.concat([
-      Buffer.from('%PDF-1.7\n'),
-      Buffer.alloc(2000, 32),
-    ]);
-    const sent = await upload(pdf);
+    expect((await sendDocument(store, Buffer.from('<script>'))).status).toBe(
+      422,
+    );
+    const sent = await sendDocument(store);
     expect(sent.status).toBe(201);
     expect(sent.data.current).toMatchObject({
       method: 'document',
@@ -495,7 +552,7 @@ describe('本人確認', () => {
       current: { status: 'rejected', rejectCode: 'unreadable' },
     });
 
-    await upload(pdf);
+    await sendDocument(store);
     const next = (await review())!;
     expect(next.previousCount).toBe(1);
     expect((await decide(next.id, { decision: 'approve' })).status).toBe(204);
@@ -504,6 +561,57 @@ describe('本人確認', () => {
       store.path('/verification'),
     );
     expect(done.data.status).toBe('verified');
+    // 登録の申請が出ていない確認済みの店舗は、書類を受け付けない
+    expect((await sendDocument(store)).code).toBe('STORE_ALREADY_VERIFIED');
+  });
+
+  it('保存期限を過ぎた書類は削除する。削除に失敗した書類は、次の回にやり直す', async () => {
+    const { restaurantId } = await createRestaurantWithPhone();
+    const store = await openStore(restaurantId);
+    const sent = await sendDocument(store);
+    const { id } = sent.data.current!;
+    const read = () =>
+      api.db.store_verifications.findUniqueOrThrow({
+        where: { id },
+        select: { document_path: true, purged_at: true },
+      });
+    const verification = api.get(VerificationService);
+    await verification.purgeDocuments();
+    expect((await read()).document_path).not.toBeNull();
+
+    await api.db.store_verifications.update({
+      where: { id },
+      data: { purge_after: new Date(Date.now() - 1000) },
+    });
+    const files = api.get(DocumentFiles);
+    const remove = jest.spyOn(files, 'remove').mockResolvedValueOnce(false);
+    expect(await verification.purgeDocuments()).toBe(0);
+    expect(await read()).toMatchObject({
+      document_path: expect.any(String),
+      purged_at: null,
+    });
+    remove.mockRestore();
+    const { document_path: path } = await read();
+    expect(await verification.purgeDocuments()).toBe(1);
+    expect(await read()).toEqual({
+      document_path: null,
+      purged_at: expect.any(Date),
+    });
+    expect(await files.open(path!)).toBeNull();
+  });
+
+  it('書類の削除は、定期の呼び出しだけが使える', async () => {
+    const purge = () =>
+      api.caller()('post', '/internal/stores/documents/purge');
+    expect((await purge()).status).toBe(200);
+    // 手元の URL の間はトークンを確かめない（OIDCGuard）。配備先の URL に替えて確かめる
+    const url = jest.replaceProperty(
+      env,
+      'CLOUD_RUN_URL',
+      'https://api.example.com',
+    );
+    expect((await purge()).status).toBe(401);
+    url.restore();
   });
 
   it('店舗マスターに無い店は、運営が作る。入れておいた紹介と時間が、そのまま客に出る', async () => {

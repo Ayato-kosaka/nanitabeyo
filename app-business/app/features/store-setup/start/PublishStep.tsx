@@ -41,7 +41,7 @@ export function PublishStep({
 					const step = PUBLISH_CHECK_STEP[item.check];
 					const Icon = item.isOk ? Check : Circle;
 					return (
-						<li key={item.check} className="flex min-h-13 items-center gap-3 py-1.5">
+						<li key={item.check} className="relative flex min-h-13 items-center gap-3 py-1.5">
 							<Icon aria-hidden className={cx("size-5 shrink-0", item.isOk ? "text-ok" : "text-ink-3")} />
 							<span className={cx("flex-1 text-body", !item.isOk && "font-semibold")}>
 								{check(item.check)}

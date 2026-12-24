@@ -8,13 +8,12 @@ export async function expectAccessible(page: Page): Promise<void> {
 	if (await page.getByRole("menu").isVisible()) axe.disableRules("aria-hidden-focus");
 	const { violations: all } = await axe.analyze();
 	// 主ボタンの色（白文字で 3.5:1）は 2026-12-24 のオーナー決定。この組み合わせだけを除き、ほかの色は今までどおり見る
+	const isOnCta = (selectors: string[]) =>
+		page.evaluate((list) => list.map((selector) => !!document.querySelector(selector)?.closest(".bg-cta")), selectors);
+	const contrast = all.find((rule) => rule.id === "color-contrast");
+	const exempt = await isOnCta(contrast?.nodes.map((node) => String(node.target.at(-1))) ?? []);
 	const violations = all
-		.map((rule) =>
-			rule.id === "color-contrast"
-				? // html は長いと属性が途中で切られるので、要素の指し方のほうも見る
-					{ ...rule, nodes: rule.nodes.filter((node) => !/bg-cta/.test(`${node.html} ${node.target.join(" ")}`)) }
-				: rule,
-		)
+		.map((rule) => (rule === contrast ? { ...rule, nodes: rule.nodes.filter((_, index) => !exempt[index]) } : rule))
 		.filter((rule) => rule.nodes.length > 0);
 	const found = violations.map(
 		(rule) =>

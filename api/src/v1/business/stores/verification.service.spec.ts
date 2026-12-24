@@ -1,6 +1,6 @@
 import { hasMark } from './verification.service';
 
-// #2194 公式サイトの目印。本文は店の人でなくても書けることがある（口コミ・掲示板）
+// #2194 公式サイトの確認用コード。本文は店の人でなくても書けることがある（口コミ・掲示板）
 describe('hasMark', () => {
   const tag = '<meta name="nanitabeyo-store" content="abc123">';
   it.each([
@@ -16,7 +16,7 @@ describe('hasMark', () => {
   it.each([
     ['本文に書いてある', `<head></head><body>${tag}</body>`],
     ['文字だけ', '<head><title>abc123</title></head>'],
-    ['目印が違う', `<head>${tag.replace('abc123', 'zzz999')}</head>`],
+    ['コードが違う', `<head>${tag.replace('abc123', 'zzz999')}</head>`],
     [
       '別の名前の meta',
       '<head><meta name="description" content="abc123"></head>',

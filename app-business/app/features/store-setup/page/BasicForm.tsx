@@ -130,7 +130,7 @@ export function BasicForm({ page }: { page: StorePage }) {
 			<FormError text={writer.errorText} />
 			{!page.isVerified && (
 				<div className="pb-5">
-					<Notice>{t("notPublic")}</Notice>
+					<Notice>{page.isDemo ? t("demo") : t("notPublic")}</Notice>
 				</div>
 			)}
 			<Section title={t("names")}>
@@ -317,6 +317,10 @@ function HiddenLinks({ links }: { links: readonly SourcedLink[] }) {
 	return (
 		<>
 			<FormError text={error} />
+			<div className="flex flex-col gap-0.5">
+				<h3 className="text-body font-semibold">{t("imported")}</h3>
+				<p className="text-note text-ink-3">{t("importedHint")}</p>
+			</div>
 			<ul className="divide-y divide-line border-y border-line">
 				{imported.map((link) => (
 					<li key={`${link.kind}-${link.value}`} className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">

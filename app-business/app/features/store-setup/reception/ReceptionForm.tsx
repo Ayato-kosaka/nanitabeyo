@@ -196,7 +196,9 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 						<Field label={t("byParty")} error={hasTried && isBadRows ? t("badRows") : null}>
 							<div className="flex flex-col gap-2">
 								{draft.durations.map((row, index) => (
-									<div key={index} className="flex flex-wrap items-center gap-2">
+									<div
+										key={index}
+										className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2 max-md:pb-2 md:flex">
 										<PartySelect
 											label={t("rowMin", { n: index + 1 })}
 											value={row.minParty}
@@ -210,12 +212,13 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 										/>
 										<Select
 											aria-label={t("rowMinutes", { n: index + 1 })}
-											className="w-28"
+											className="max-md:col-span-3 max-md:row-start-2 md:w-28"
 											value={String(row.durationMinutes)}
 											onChange={(value) => setRow(index, { durationMinutes: Number(value) })}
 											options={minutes(STAYS, row.durationMinutes)}
 										/>
 										<IconButton
+											className="max-md:col-start-4 max-md:row-start-1"
 											label={t("removeRow", { min: row.minParty, max: row.maxParty })}
 											onClick={() => set({ durations: draft.durations.filter((_, at) => at !== index) })}>
 											<X aria-hidden className="size-5" />
@@ -332,7 +335,7 @@ function PartySelect({ label, value, onChange }: { label: string; value: number;
 	return (
 		<Select
 			aria-label={label}
-			className="w-24"
+			className="md:w-24"
 			value={String(value)}
 			onChange={(next) => onChange(Number(next))}
 			options={[...Array.from({ length: 30 }, (_, index) => index + 1), 40, 50, 99, value]

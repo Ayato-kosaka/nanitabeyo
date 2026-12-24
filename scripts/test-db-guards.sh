@@ -102,6 +102,10 @@ first_business="$(basename "$(grep -liE '^create schema' "$M"/*.sql | sort | sed
 business=("$M"/*.sql)
 for i in "${!business[@]}"; do [[ "$(basename "${business[$i]}")" < "$first_business" ]] && unset "business[$i]"; done
 plain_file="$(find "$M" -name '20260924T0200*.sql')"
+mkdir -p "$WORK/later"
+echo 'CREATE SCHEMA IF NOT EXISTS business;' >"$WORK/later/20991230T0000_create.sql"
+later_business="$WORK/later/20991231T0000_alter.sql"
+echo 'ALTER TABLE business.stores ADD COLUMN IF NOT EXISTS guard_test int;' >"$later_business"
 shared() { DATABASE_URL="$1" node scripts/assert-shared-schema-safe.mjs "${@:2}"; }
 "$DBTOOL" clone "$READY_DB"
 check "dev だけの DB へは流せる" ok "1 組だけ" shared "$READY" "${business[@]}"
@@ -109,7 +113,7 @@ check "まっさらな DB へは流せる" ok "まだ無い" shared "$EMPTY" "${
 run_sql "$READY_DB" 'CREATE TABLE public.restaurants (id uuid PRIMARY KEY)'
 check "dev と public が同居していたら落ちる" ng "同居しています" shared "$READY" "${business[@]}"
 check "CREATE SCHEMA の無い後続ファイルでも、業務スキーマに触るなら落ちる" ng "business" \
-  shared "$READY" "$(printf '%s\n' "${business[@]}" | sed -n '$p')"
+  shared "$READY" "$later_business"
 check "一般向けだけの migration は、同居していても流せる" ok "ありません" shared "$READY" "$plain_file"
 check "DB を見られないときは通さない" ng "DB を見られませんでした" shared "postgresql://nobody@localhost:1/none" "${business[@]}"
 

@@ -114,6 +114,7 @@ export function HolidaysView({
 					{can("booking_settings:write") && (
 						<Section title={t("holidayRule")}>
 							<Select<HolidayRule>
+								className="max-w-md"
 								aria-label={t("holidayRule")}
 								value={calendar.holidayRule}
 								onChange={(rule) => void saveRule(rule)}

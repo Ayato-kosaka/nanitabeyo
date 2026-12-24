@@ -39,7 +39,7 @@ function OperatorOnly() {
 				className="sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
 				items={[
 					{ to: "/ops", label: "本人確認" },
-					{ to: "/ops/reviews", label: "店の申請" },
+					{ to: "/ops/reviews", label: "店舗の申請" },
 				]}
 			/>
 			<Outlet />

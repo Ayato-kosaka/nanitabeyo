@@ -78,7 +78,7 @@ export const menuMessages = defineMessages(
 		paste: "文字を貼り付けて入れる",
 		reorder: "並べ替える",
 		reorderDone: "並べ替えを終える",
-		reorderHint: "つまんで動かすか、矢印を押します。見出しの下へ動かすと、その区分に入ります。",
+		reorderHint: "ドラッグするか、矢印で並べ替えます。見出しの下へ移動すると、そのカテゴリに入ります。",
 		pricesMode: "値段を続けて直す",
 		pricesDone: "値段の直しを終える",
 		pricesUnsaved: "先に «保存する» か «変更をやめる» を押してください",

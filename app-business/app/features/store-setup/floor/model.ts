@@ -37,7 +37,7 @@ export const boxOf = (table: FloorTable): Box => ({
 const isOverlapping = (a: Box, b: Box, gap: number) =>
 	a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
 
-/** 卓が重なっているか（置き間違いに気づけるように印を付ける。保存は止めない） */
+/** 卓が重なっているか（置き間違いに気づけるように色を変える。保存は止めない） */
 export function overlappingIds(tables: readonly FloorTable[]): ReadonlySet<string> {
 	const ids = new Set<string>();
 	tables.forEach((table, index) => {

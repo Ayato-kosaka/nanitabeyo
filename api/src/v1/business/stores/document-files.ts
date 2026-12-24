@@ -35,7 +35,7 @@ const isLocal = localDirectory !== null && env.API_NODE_ENV !== 'production';
 export class DocumentFiles {
   constructor(private readonly storage: StorageService) {}
 
-  /** 権限を確かめた後の口の中で読む。先に読むと、鍵の無い相手の 10MB もメモリに載る */
+  /** 権限を確かめた後のハンドラの中で読む。先に読むと、鍵の無い相手の 10MB もメモリに載る */
   async take(storeId: string, request: Request): Promise<string> {
     const chunks: Buffer[] = [];
     let bytes = 0;
@@ -82,8 +82,10 @@ export class DocumentFiles {
     return `data:${type?.mimeType};base64,${body}`;
   }
 
-  async remove(path: string): Promise<void> {
-    if (isLocal) await rm(join(localDirectory, path), { force: true });
-    else await this.storage.deleteFileIfExists(path);
+  /** 削除できたか。保管庫の失敗は例外ではなく false で返る */
+  async remove(path: string): Promise<boolean> {
+    if (!isLocal) return this.storage.deleteFileIfExists(path);
+    await rm(join(localDirectory, path), { force: true });
+    return true;
   }
 }

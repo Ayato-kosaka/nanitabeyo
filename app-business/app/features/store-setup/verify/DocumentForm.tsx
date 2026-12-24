@@ -23,7 +23,7 @@ export function DocumentForm({ storeId, onDone }: { storeId: string; onDone: () 
 		onDone();
 	};
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="relative flex flex-col gap-3">
 			<p className="text-body">{t("documentBody")}</p>
 			<FormError text={error} />
 			<input

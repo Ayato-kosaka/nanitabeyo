@@ -1,0 +1,208 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible, expectTidy } from "../support/checks";
+import { claiming, disputed, openSetup, waitingCode, type SetupKind } from "../support/storeSetup";
+import { STORE_ID } from "../support/store";
+import { expect, NETWORK_NOISE, test } from "../support/test";
+
+/** 店の登録と設定・運営の審査。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
+type State = SetupKind | "error" | "offline" | "forbidden";
+const store = `/app/${STORE_ID}`;
+const ERROR = "システム側の問題です";
+const OFFLINE = "インターネットにつながっていません";
+const FORBIDDEN = /権限|いまの役割では使えません/;
+const REST = { error: ERROR, offline: OFFLINE, forbidden: FORBIDDEN };
+const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [
+	{ name: "shop-page", path: `${store}/page`, see: { full: "申請状況", bare: "未登録の項目", ...REST } },
+	{ name: "shop-basic", path: `${store}/page/basic`, see: { full: "連絡先", bare: "連絡先", ...REST } },
+	{ name: "shop-hours", path: `${store}/page/hours`, see: { full: "11:30", bare: "曜日ごとの時間", ...REST } },
+	{ name: "shop-calendar", path: `${store}/page/calendar`, see: { full: "年末年始", bare: "祝日の営業", ...REST } },
+	{ name: "shop-links", path: `${store}/links`, see: { full: "レジ横の QR", bare: "予約ページの URL", ...REST } },
+	{
+		name: "shop-verify",
+		path: `${store}/verify`,
+		see: { full: "本人確認は完了しています", bare: "電話を受ける", ...REST },
+	},
+	{ name: "settings", path: `${store}/settings`, see: { full: "受ける人数・締切・滞在時間・確定方法" } },
+	{ name: "reception", path: `${store}/settings/reception`, see: { full: "予約の確定", bare: "予約の確定", ...REST } },
+	{ name: "floor", path: `${store}/settings/floor`, see: { full: "窓ぎわのテーブル 1 番", bare: /卓/, ...REST } },
+	{
+		name: "start",
+		path: `/app/start?store=${STORE_ID}`,
+		see: { full: "公開する", bare: "店舗の本人確認", error: ERROR, offline: OFFLINE },
+	},
+	{
+		name: "ops-verifications",
+		path: "/ops",
+		see: { full: "書類を開く", bare: "未対応の申請はありません", error: ERROR, offline: OFFLINE },
+	},
+	{
+		name: "ops-requests",
+		path: "/ops/reviews",
+		see: { full: "申請した会社", bare: "未対応の申請はありません", error: ERROR },
+	},
+];
+const isShooting = !!process.env.SHOTS;
+const inspect = async (page: Page, project: string, shot: string) => {
+	await page.evaluate(() => document.fonts.ready);
+	if (isShooting)
+		await page.screenshot({
+			path: `shots/${shot.replace("/", `/${project}-`)}.png`,
+			animations: "disabled",
+			fullPage: true,
+		});
+	await expectTidy(page);
+	await expectAccessible(page);
+};
+
+/** 選択肢（option）の文字は画面に見えていないので除く */
+const seen = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
+
+for (const screen of SCREENS) {
+	for (const [key, text] of Object.entries(screen.see)) {
+		const state = key as State;
+		for (const theme of state === "full" ? (["light", "dark"] as const) : (["light"] as const)) {
+			test(`${screen.name} / ${state}${theme === "dark" ? " / 暗い画面" : ""}`, async ({
+				page,
+				context,
+				guard,
+			}, info) => {
+				if (["error", "offline", "forbidden"].includes(state)) guard.allow(NETWORK_NOISE);
+				await openSetup(page, {
+					kind: state === "bare" ? "bare" : "full",
+					permissions: state === "forbidden" ? [] : undefined,
+					isBroken: state === "error",
+					isOperator: screen.path.startsWith("/ops"),
+					theme,
+				});
+				// 代用の API は切断後も応答するため、台帳が後から届くと画面は接続中と判断する。届いてから切る
+				const ledgerArrival =
+					state === "offline" && screen.path.startsWith(store) ? page.waitForResponse(/\/snapshot\?/) : null;
+				await page.goto(screen.path);
+				if (state === "offline") {
+					await expect(seen(page, screen.see.full!)).toBeVisible();
+					await (await ledgerArrival)?.finished();
+					await context.setOffline(true);
+				}
+				await expect(seen(page, text)).toBeVisible({ timeout: 20_000 });
+				await inspect(page, info.project.name, `${screen.name}/${state}${theme === "dark" ? "-dark" : ""}`);
+			});
+		}
+	}
+}
+
+const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
+
+test("店を名前で探す。無ければ新しい店として申し込む入口が出る", async ({ page }, info) => {
+	await openSetup(page, { kind: "bare" });
+	await page.goto("/app/start");
+	const box = page.getByRole("textbox", { name: "店舗の名前か電話番号" });
+	await box.fill("灯り");
+	await expect(page.getByText("灯り 梅田")).toBeVisible();
+	await inspect(page, info.project.name, "start/found");
+	await box.fill("無い店");
+	await expect(page.getByText("見つかりませんでした")).toBeVisible();
+	await inspect(page, info.project.name, "start/not-found");
+});
+
+test("お試しの電話の番号を入れて、本人確認を送る", async ({ page }, info) => {
+	const { sent } = await openSetup(page, { kind: "bare", answers: { "GET /verification": waitingCode } });
+	await page.goto(`${store}/verify`);
+	await expect(page.getByText("402913")).toBeVisible();
+	await inspect(page, info.project.name, "shop-verify/code");
+	await page.getByRole("textbox").fill("４０２９１３");
+	await press(page, "確認する");
+	await expect.poll(() => sent.at(-1)?.body).toEqual({ code: "402913" });
+});
+
+test("別の会社から登録の申請が出ている間は、確認済みの店舗も書類を提出できる", async ({ page }, info) => {
+	const { sent } = await openSetup(page, { answers: { "GET /verification": disputed } });
+	await page.goto(`${store}/verify`);
+	await expect(page.getByText("別の会社から、この店舗の登録の申請がありました")).toBeVisible();
+	await page.locator('input[type="file"]').setInputFiles({
+		name: "eigyo-kyokasho.pdf",
+		mimeType: "application/pdf",
+		buffer: Buffer.from("%PDF-1.7"),
+	});
+	await inspect(page, info.project.name, "shop-verify/dispute");
+	await press(page, "この書類を提出する");
+	await expect.poll(() => sent.at(-1)?.path).toContain("/verification/documents");
+});
+
+test("別の会社が登録している店舗は、電話での確認を繰り返させず、書類の提出を案内する", async ({ page }, info) => {
+	await openSetup(page, { kind: "bare", answers: { "GET /verification": claiming } });
+	await page.goto(`${store}/verify`);
+	await expect(page.getByText("この店舗は、別の会社がすでに登録しています")).toBeVisible();
+	await expect(page.getByRole("button", { name: "書類を選ぶ" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "電話を受ける" })).toHaveCount(0);
+	await inspect(page, info.project.name, "shop-verify/claiming");
+});
+
+test("ほかの人が先に直していたら、黙って上書きせず、どちらを残すか聞く", async ({ page, guard }, info) => {
+	guard.allow(NETWORK_NOISE);
+	const { sent } = await openSetup(page, { refuse: { "PUT /hours": "EDITED_BY_OTHERS" } });
+	await page.goto(`${store}/page/hours`);
+	await page.getByRole("button", { name: /水曜/ }).first().click();
+	await inspect(page, info.project.name, "shop-hours/edit");
+	await press(page, "保存する");
+	await expect(page.getByRole("button", { name: "最新の内容を読み込む" })).toBeVisible();
+	await inspect(page, info.project.name, "shop-hours/conflict");
+	expect(sent[0]).toMatchObject({ method: "PUT", body: { revision: "r1" } });
+});
+
+test("予約がある日を休みにするときは、連絡が要る組を先に見せる", async ({ page }, info) => {
+	const impact = {
+		count: 2,
+		covers: 6,
+		reservations: [
+			{
+				id: "a",
+				serviceDate: "2026-12-25",
+				startMs: Date.parse("2026-12-25T18:00:00+09:00"),
+				partySize: 4,
+				guestName: "清水 由美子（株式会社みほん商事 総務部）",
+				phoneTail: "0042",
+				status: "confirmed",
+			},
+			{
+				id: "b",
+				serviceDate: "2026-12-25",
+				startMs: Date.parse("2026-12-25T19:30:00+09:00"),
+				partySize: 2,
+				guestName: null,
+				phoneTail: null,
+				status: "confirmed",
+			},
+		],
+	};
+	const { sent } = await openSetup(page, { answers: { "POST /special-days/impact": impact } });
+	await page.goto(`${store}/page/calendar`);
+	await page
+		.getByRole("button", { name: /^12\/25|25日/ })
+		.first()
+		.click();
+	await inspect(page, info.project.name, "shop-calendar/day");
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: /保存|確認/ })
+		.last()
+		.click();
+	await expect(page.getByText(/清水 由美子/)).toBeVisible();
+	await inspect(page, info.project.name, "shop-calendar/impact");
+	expect(sent.map((row) => row.path.split("/").slice(-2).join("/"))).toEqual(["special-days/impact"]);
+});
+
+test("運営: 理由を選んで差し戻す", async ({ page }, info) => {
+	const { sent } = await openSetup(page, { isOperator: true });
+	await page.goto("/ops");
+	await page.getByRole("button", { name: "差し戻す" }).first().click();
+	await page.getByRole("combobox", { name: "差し戻しの理由" }).selectOption({ label: "店名が違う" });
+	await inspect(page, info.project.name, "ops-verifications/reject");
+	await page.getByRole("button", { name: "差し戻す" }).first().click();
+	await expect.poll(() => sent.at(-1)?.body).toMatchObject({ decision: "reject", rejectCode: "name_mismatch" });
+});
+
+test("運営でない人には、運営の画面があることも教えない", async ({ page }) => {
+	await openSetup(page);
+	await page.goto("/ops");
+	await expect(page.getByText("このページはありません")).toBeVisible();
+});

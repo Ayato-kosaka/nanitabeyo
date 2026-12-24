@@ -93,7 +93,7 @@ export function ContactsStep({ storeId, setup, onDone }: StepProps) {
 			{myEmail && !contacts.some((contact) => contact.isMine) && (
 				<Button
 					variant={contacts.length === 0 ? "primary" : "secondary"}
-					className="max-w-full self-start !whitespace-normal break-all"
+					className="max-w-full self-start py-2 !whitespace-normal break-all"
 					isBusy={isBusy}
 					onClick={() => void add(myEmail)}>
 					{t("contactUseMine", { email: myEmail })}

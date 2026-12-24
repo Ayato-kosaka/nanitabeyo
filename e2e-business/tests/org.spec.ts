@@ -134,15 +134,16 @@ test("メンバーを招待する → リンクを渡す", async ({ page }, info
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/members");
 	await press(page, "メンバーを招待する");
-	await press(page, "招待リンクを作成する");
-	await expect(page.getByLabel("メールアドレス", { exact: true })).toHaveAttribute("aria-invalid", "true");
-	await page.getByLabel("名前").fill("朝倉 すみれ");
-	await page.getByLabel("メールアドレス", { exact: true }).fill("sumire@example.com");
-	await page.getByRole("combobox", { name: "担当する店" }).selectOption({ label: "灯り 梅田" });
+	const sheet = page.getByRole("dialog");
+	await sheet.getByRole("button", { name: "招待リンクを作成する" }).click();
+	await expect(sheet.getByLabel("メールアドレス", { exact: true })).toHaveAttribute("aria-invalid", "true");
+	await sheet.getByLabel("名前").fill("朝倉 すみれ");
+	await sheet.getByLabel("メールアドレス", { exact: true }).fill("sumire@example.com");
+	await sheet.getByRole("combobox", { name: "担当する店" }).selectOption({ label: "灯り 梅田" });
 	await inspect(page, info.project.name, "org-members/invite");
-	await press(page, "招待リンクを作成する");
+	await sheet.getByRole("button", { name: "招待リンクを作成する" }).click();
 	await expect(page.getByText("メールは送信されません")).toBeVisible();
-	await expect(page.getByLabel("招待リンク", { exact: true })).toHaveValue(new RegExp(`/invite/${INVITE_TOKEN}$`));
+	await expect(sheet.getByLabel("招待リンク", { exact: true })).toHaveValue(new RegExp(`/invite/${INVITE_TOKEN}$`));
 	await inspect(page, info.project.name, "org-members/invited");
 	expect(sent).toHaveLength(1);
 	expect(sent[0]).toMatchObject({

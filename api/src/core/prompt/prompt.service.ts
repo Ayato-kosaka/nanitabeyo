@@ -30,12 +30,19 @@ export class PromptService {
     });
 
     try {
-      // Static Masterからプロンプトファミリーを取得
-      const promptFamilies =
-        await this.staticMasterService.getStaticMaster('prompt_families');
+      const [promptFamilies, promptVariants] = await Promise.all([
+        this.staticMasterService.getStaticMaster('prompt_families'),
+        this.staticMasterService.getStaticMaster('prompt_variants'),
+      ]);
+      // #2194 表の画面では、ファミリーを足してからバリアントを足す。その間に読んだ値は 5 分残るので、
+      // バリアントの無いファミリーを候補に入れると、選ばれた要求だけ推薦に失敗し続ける
+      const familyIdsWithVariant = new Set(
+        promptVariants.map((x) => x.family_id),
+      );
       const eligibleFamilies = promptFamilies
         .filter((x) => x.purpose === purpose)
-        .filter((x) => x.weight > 0);
+        .filter((x) => x.weight > 0)
+        .filter((x) => familyIdsWithVariant.has(x.id));
 
       if (eligibleFamilies.length === 0) {
         this.logger.warn('NoEligiblePromptFamilies', 'getPromptForPurpose', {
@@ -54,18 +61,9 @@ export class PromptService {
       }
 
       // バリアントを取得（最新バージョンを選択）
-      const promptVariants =
-        await this.staticMasterService.getStaticMaster('prompt_variants');
       const selectedVariant = promptVariants
         .filter((x) => x.family_id === selectedFamily.id)
         .sort((a, b) => b.variant_number - a.variant_number)[0];
-
-      if (!selectedVariant) {
-        this.logger.warn('NoPromptVariantFound', 'getPromptForPurpose', {
-          familyId: selectedFamily.id,
-        });
-        return null;
-      }
 
       this.logger.debug('PromptVariantSelected', 'getPromptForPurpose', {
         familyId: selectedFamily.id,

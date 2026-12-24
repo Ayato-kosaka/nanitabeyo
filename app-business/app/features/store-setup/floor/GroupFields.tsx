@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { StoreFloor } from "@shared/contracts/stores";
 import { useT } from "../../../lib/i18n";
-import { Button, Field, FormStack, Stepper } from "../../../ui";
+import { Button, FormStack } from "../../../ui";
 import { floorMessages } from "./messages";
 import { setGroup } from "./model";
+import { PartyRange } from "./PartyRange";
 
 /** 選んだ 2 つ以上の卓を «つなげて使う組» にする */
 export function GroupFields({
@@ -27,27 +28,13 @@ export function GroupFields({
 	return (
 		<FormStack>
 			<p className="text-body font-semibold">{tables.map((table) => table.name).join("＋")}</p>
-			<Field label={t("party")} hint={t("groupsHint")}>
-				<div className="flex flex-wrap items-center gap-2">
-					<Stepper
-						label={t("minParty")}
-						min={1}
-						max={maxParty}
-						unit={t("people")}
-						value={minParty}
-						onChange={setMinParty}
-					/>
-					<span aria-hidden>〜</span>
-					<Stepper
-						label={t("maxParty")}
-						min={minParty}
-						max={500}
-						unit={t("people")}
-						value={maxParty}
-						onChange={setMaxParty}
-					/>
-				</div>
-			</Field>
+			<p className="text-note text-ink-3">{t("groupsHint")}</p>
+			<PartyRange
+				min={minParty}
+				max={maxParty}
+				onMin={(value) => setMinParty(Math.min(value, maxParty))}
+				onMax={(value) => setMaxParty(Math.max(value, minParty))}
+			/>
 			<Button className="self-start" onClick={() => onChange(setGroup(floor, ids, { minParty, maxParty }))}>
 				{existing ? t("updateGroup") : t("makeGroup", { n: ids.length })}
 			</Button>

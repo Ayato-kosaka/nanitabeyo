@@ -40,11 +40,7 @@ export function BookingFields({
 				title={shared("noTables")}
 				body={shared("noTablesBooking")}
 				action={
-					can("floor:write") && (
-						<LinkButton variant="primary" to={`/app/${store.id}/settings/floor`}>
-							{shared("addTables")}
-						</LinkButton>
-					)
+					can("floor:write") && <LinkButton to={`/app/${store.id}/settings/floor`}>{shared("addTables")}</LinkButton>
 				}
 			/>
 		);

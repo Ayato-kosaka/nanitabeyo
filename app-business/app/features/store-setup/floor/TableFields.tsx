@@ -3,6 +3,7 @@ import { useT } from "../../../lib/i18n";
 import { Button, Checkbox, ChipGroup, Field, FormStack, Input, Select, Stepper } from "../../../ui";
 import { floorMessages, issueMessages } from "./messages";
 import { boxOf, floorIssues, moveBox, patchTables, removeTables } from "./model";
+import { PartyRange } from "./PartyRange";
 
 const ORDERS = { first: 50, normal: 100, last: 300 } as const;
 
@@ -39,27 +40,13 @@ export function TableFields({
 			<Field label={t("name")} error={nameProblem ? issue(nameProblem.problem) : null}>
 				<Input value={table.name} maxLength={20} onChange={(event) => set({ name: event.target.value })} />
 			</Field>
-			<Field label={t("party")} error={partyProblem ? issue(partyProblem.problem) : null}>
-				<div className="flex flex-wrap items-center gap-2">
-					<Stepper
-						label={t("minParty")}
-						min={1}
-						max={500}
-						unit={t("people")}
-						value={table.minParty}
-						onChange={(minParty) => set({ minParty })}
-					/>
-					<span aria-hidden>〜</span>
-					<Stepper
-						label={t("maxParty")}
-						min={1}
-						max={500}
-						unit={t("people")}
-						value={table.maxParty}
-						onChange={(maxParty) => set({ maxParty })}
-					/>
-				</div>
-			</Field>
+			<PartyRange
+				min={table.minParty}
+				max={table.maxParty}
+				onMin={(minParty) => set({ minParty })}
+				onMax={(maxParty) => set({ maxParty })}
+				error={partyProblem ? issue(partyProblem.problem) : null}
+			/>
 			<Field label={t("seatType")}>
 				<Select
 					value={table.seatTypeId}

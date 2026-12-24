@@ -4,6 +4,7 @@ import { useT } from "../../../lib/i18n";
 import { Button, ChipGroup, Field, FormStack, Input, Select, Sheet, Stepper } from "../../../ui";
 import { floorMessages } from "./messages";
 import { addTables } from "./model";
+import { PartyRange } from "./PartyRange";
 
 const PREFIX: Partial<Record<StoreFloor["seatTypes"][number]["kind"], string>> = {
 	table: "T",
@@ -72,27 +73,12 @@ export function AddTablesSheet({
 				<Field label={t("howMany")}>
 					<Stepper min={1} max={50} unit={t("units")} value={count} onChange={setCount} />
 				</Field>
-				<Field label={t("party")}>
-					<div className="flex flex-wrap items-center gap-2">
-						<Stepper
-							label={t("minParty")}
-							min={1}
-							max={maxParty}
-							unit={t("people")}
-							value={minParty}
-							onChange={setMinParty}
-						/>
-						<span aria-hidden>〜</span>
-						<Stepper
-							label={t("maxParty")}
-							min={1}
-							max={500}
-							unit={t("people")}
-							value={maxParty}
-							onChange={setMaxParty}
-						/>
-					</div>
-				</Field>
+				<PartyRange
+					min={minParty}
+					max={maxParty}
+					onMin={(value) => setMinParty(Math.min(value, maxParty))}
+					onMax={setMaxParty}
+				/>
 				<Field label={t("shape")}>
 					<ChipGroup
 						label={t("shape")}

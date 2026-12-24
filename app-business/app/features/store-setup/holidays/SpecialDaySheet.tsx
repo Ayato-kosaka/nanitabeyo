@@ -196,36 +196,33 @@ export function SpecialDaySheet({
 				{entries.length > 0 && (
 					<CurrentEntries entries={entries} onRemove={async (rows) => (await onRemove(rows)) && onClose()} />
 				)}
-				<Field label={t("period")} error={hasTried ? rangeError : null}>
-					<div className="flex flex-wrap items-center gap-1.5">
-						<Input
-							type="date"
-							aria-label={t("from")}
-							className="!w-44"
-							min={today}
-							value={from}
-							onChange={(event) => {
-								const next = event.target.value;
-								if (!next) return;
-								// 始まりを後ろへずらしたら、終わりも付いてくる
-								if (to < next || to === from) setTo(next);
-								setFrom(next);
-							}}
-						/>
-						<span aria-hidden>〜</span>
-						<Input
-							type="date"
-							aria-label={t("to")}
-							className="!w-44"
-							min={from}
-							value={to}
-							onChange={(event) => event.target.value && setTo(event.target.value)}
-						/>
-						<span className="text-note text-ink-3">
-							{dates.length === 1 ? t("oneDay") : t("days", { n: dates.length })}
-						</span>
+				<div className="flex flex-col gap-1.5">
+					<div className="flex gap-3">
+						<Field label={t("from")} className="max-w-44 min-w-0 flex-1">
+							<Input
+								type="date"
+								min={today}
+								value={from}
+								onChange={(event) => {
+									const next = event.target.value;
+									if (!next) return;
+									// 始まりを後ろへずらしたら、終わりも付いてくる
+									if (to < next || to === from) setTo(next);
+									setFrom(next);
+								}}
+							/>
+						</Field>
+						<Field label={t("to")} className="max-w-44 min-w-0 flex-1" error={hasTried ? rangeError : null}>
+							<Input
+								type="date"
+								min={from}
+								value={to}
+								onChange={(event) => event.target.value && setTo(event.target.value)}
+							/>
+						</Field>
 					</div>
-				</Field>
+					<p className="text-note text-ink-3">{dates.length === 1 ? t("oneDay") : t("days", { n: dates.length })}</p>
+				</div>
 				{reserved.count > 0 && (
 					<Notice tone="warn">{t("reserved", { groups: reserved.count, covers: reserved.covers })}</Notice>
 				)}

@@ -152,6 +152,8 @@ CREATE TRIGGER static_master_changes_no_truncate BEFORE TRUNCATE ON static_maste
 -- ------------------------------------------------------------------------------
 ALTER TABLE static_master_changes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON static_master_changes FROM PUBLIC, anon, authenticated;
+-- 番号を外から進められると、履歴の番号が飛び、行が消されたように見える
+REVOKE ALL ON SEQUENCE static_master_changes_id_seq FROM PUBLIC, anon, authenticated;
 
 DO $$
 DECLARE

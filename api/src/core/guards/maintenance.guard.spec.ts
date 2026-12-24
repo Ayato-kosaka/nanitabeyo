@@ -83,6 +83,19 @@ describe('MaintenanceGuard', () => {
       expect(remoteConfigService.getRemoteConfigValue).not.toHaveBeenCalled();
     });
 
+    // #2194 メンテナンス中も、公開の JSON をいまの設定と同じに保つ
+    it('設定値の書き出しは、メンテナンス中も通す', async () => {
+      remoteConfigService.getRemoteConfigValue.mockResolvedValue('true');
+      const publish = '/internal/static-master/publish-config';
+
+      expect(
+        await guard.canActivate(createMockContext(createMockRequest(publish))),
+      ).toBe(true);
+      await expect(
+        guard.canActivate(createMockContext(createMockRequest('/v1/dishes'))),
+      ).rejects.toThrow(HttpException);
+    });
+
     it('should allow access when maintenance is false and version is supported', async () => {
       remoteConfigService.getRemoteConfigValue
         .mockResolvedValueOnce('false') // is_maintenance

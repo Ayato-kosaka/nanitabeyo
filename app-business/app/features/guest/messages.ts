@@ -10,7 +10,7 @@ export const guestMessages = defineMessages(
 		loading: "読み込み中",
 		retry: "もう一度試す",
 		back: "戻る",
-		change: "変える",
+		change: "変更",
 		call: "電話する",
 		optional: "任意",
 		required: "必須",

@@ -114,6 +114,22 @@ export class VerificationService {
       ],
     );
     const codeRequestsLeft = Math.max(0, REQUESTS_PER_DAY - used);
+    // 後から申請した会社は、申請の時に出した書類がそのまま判断の材料になる。
+    // 現在の登録者は、登録した時の書類ではなく、この申請に対して出した書類だけを数える
+    const document =
+      dispute &&
+      (await db.store_verifications.findFirst({
+        where: {
+          store_id: store.storeId,
+          method: 'document',
+          status: { not: 'rejected' },
+          ...(dispute.current_store_id === store.storeId && {
+            created_at: { gt: dispute.created_at },
+          }),
+        },
+        orderBy: { created_at: 'desc' },
+        select: { created_at: true },
+      }));
     return {
       status: state.verification_status as VerificationState['status'],
       verifiedAt: state.verified_at?.toISOString() ?? null,
@@ -128,6 +144,7 @@ export class VerificationService {
           dispute.claimant_store_id === store.storeId ? 'claimant' : 'current',
         status: dispute.status as 'open' | 'kept' | 'moved' | 'withdrawn',
         respondBy: dispute.respond_by.toISOString(),
+        documentSentAt: document?.created_at.toISOString() ?? null,
       },
       newRestaurant:
         request && request.status !== 'withdrawn'
@@ -225,7 +242,7 @@ export class VerificationService {
     await this.pass(store, actor, id);
   }
 
-  /** 公式サイトの <head> に目印があるか見に行く */
+  /** 公式サイトの <head> に確認用コードがあるかを確かめる */
   async checkWebsite(
     store: StoreContext,
     actor: ActorContext,
@@ -265,7 +282,10 @@ export class VerificationService {
     await this.pass(store, actor, id);
   }
 
-  /** 営業許可証などの写し。運営が見て決める */
+  /**
+   * 営業許可証などの写し。運営が見て決める。確認済みの店舗が提出できるのは、別の会社から登録の申請が出ている間だけ。
+   * その書類は «登録者の重複» の判断材料なので、確認済みの状態は変えない。
+   */
   async addDocument(
     store: StoreContext,
     actor: ActorContext,
@@ -273,7 +293,12 @@ export class VerificationService {
   ): Promise<void> {
     const { db } = this.transaction;
     const row = await this.publisher.readStore(db, store.storeId);
-    if (row.isVerified) throw conflict('STORE_ALREADY_VERIFIED');
+    if (
+      row.isVerified &&
+      !(await this.ownership.openDisputeOf(db, store.storeId))
+    ) {
+      throw conflict('STORE_ALREADY_VERIFIED');
+    }
     if (row.isDemo) {
       throw unprocessable('VERIFICATION_METHOD_UNAVAILABLE');
     }
@@ -304,23 +329,31 @@ export class VerificationService {
     });
   }
 
-  /** 期限の来た書類を消す。どの行のものだったかは残す */
+  /** 保存期限を過ぎた書類を削除する。削除できなかった書類は «削除済み» にせず、次の回にやり直す */
   async purgeDocuments(): Promise<number> {
     const { db } = this.transaction;
     const rows = await db.store_verifications.findMany({
       where: { purge_after: { lt: new Date() }, purged_at: null },
       select: { id: true, document_path: true },
+      orderBy: { purge_after: 'asc' },
       take: 200,
     });
+    let purged = 0;
     for (const row of rows) {
-      if (row.document_path) await this.documents.remove(row.document_path);
+      if (
+        row.document_path &&
+        !(await this.documents.remove(row.document_path))
+      ) {
+        continue;
+      }
       await db.store_verifications.update({
         where: { id: row.id },
         data: { purged_at: new Date(), document_path: null },
         select: { id: true },
       });
+      purged += 1;
     }
-    return rows.length;
+    return purged;
   }
 
   private async pass(
@@ -463,10 +496,9 @@ export class VerificationService {
     store: StoreContext,
     method: string,
   ): Promise<void> {
-    await tx.stores.update({
-      where: { id: store.storeId },
+    await tx.stores.updateMany({
+      where: { id: store.storeId, verification_status: { not: 'verified' } },
       data: { verification_status: 'pending', updated_at: new Date() },
-      select: { id: true },
     });
     await this.audit.record(tx, {
       organizationId: store.organizationId,
@@ -560,8 +592,8 @@ const isSameSite = (a: string, b: string) =>
   a.replace(/^www\./, '') === b.replace(/^www\./, '');
 
 /**
- * 目印は <head> の meta だけで認める。本文も見ると、口コミの欄があるサイトで、
- * 店の人でない人が目印を書き込めてしまう。
+ * 確認用コードは <head> の meta だけで認める。本文も見ると、口コミの欄があるサイトで、
+ * 店の関係者でない人がコードを書き込めてしまう。
  */
 export function hasMark(html: string, mark: string): boolean {
   const head = html.split(/<\/head\s*>|<body[\s>]/i)[0];

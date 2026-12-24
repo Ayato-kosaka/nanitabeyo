@@ -39,8 +39,8 @@ export class Ledger {
 		const form = this.page.getByRole("dialog", { name: "予約を入れる" });
 		await form.getByLabel("お名前").fill(guest.name);
 		if (guest.phone) await form.getByLabel("電話番号").fill(guest.phone);
-		for (let n = 2; n < (guest.party ?? 2); n++) await form.getByRole("button", { name: "増やす" }).click();
-		await form.getByRole("button", { name: "予約を入れる" }).click();
+		if (guest.party) await form.getByRole("button", { name: `${guest.party}名`, exact: true }).click();
+		await form.getByRole("button", { name: /^(予約を入れる|仮で受ける|折り返しで受け付ける)$/ }).click();
 		await expect(form).toBeHidden();
 		await expect(this.card(guest.name)).toBeVisible();
 	}
@@ -68,6 +68,30 @@ export class Ledger {
 		const live = this.page.locator("[data-card]:not([data-status=left])");
 		const lane = this.timeline.locator("[data-lane]").filter({ hasNot: live }).first();
 		return (await lane.locator("[data-lane-label] > :first-child").textContent())!;
+	}
+	/** 満席に近い店で、これからの 1 組だけが使っている卓を空ける。店の人が取り消したときと同じ押し方で */
+	async makeRoom(tables: number): Promise<void> {
+		const live = this.page.locator("[data-card]:not([data-status=left])");
+		for (let count = 0; count < tables; count++) {
+			const ids = await this.timeline.locator("[data-lane]").evaluateAll((lanes) =>
+				lanes.flatMap((lane) => {
+					const cards = [...lane.querySelectorAll<HTMLElement>("[data-card]:not([data-status=left])")];
+					const [only, second] = cards;
+					return only?.dataset.status === "confirmed" && !second ? [only.dataset.card!] : [];
+				}),
+			);
+			const card = this.timeline.locator(`[data-card="${ids[0]}"]`);
+			const before = await live.count();
+			await card.click();
+			await this.panel.getByRole("button", { name: "そのほか" }).click();
+			await this.page.getByRole("menuitem", { name: "取り消す" }).click();
+			await this.page
+				.getByRole("dialog", { name: /取り消/ })
+				.getByRole("button", { name: "取り消す" })
+				.click();
+			await expect(live).toHaveCount(before - 1);
+			await this.closePanel();
+		}
 	}
 	async changeTable(name: string, table: string): Promise<void> {
 		await this.press(name, "卓を変える");

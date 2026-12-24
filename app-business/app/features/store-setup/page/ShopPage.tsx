@@ -1,5 +1,5 @@
 import { Check, Circle, ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { PageItem, StoreHours, StorePage } from "@shared/contracts/stores";
 import { cx } from "../../../lib/cx";
 import { useLocale, useT } from "../../../lib/i18n";
@@ -65,8 +65,18 @@ export function ShopPage({ page }: { page: StorePage }) {
 			<div>
 				<FormError text={error} />
 				<Section>
+					{page.disputeRespondBy && (
+						<StateNotice
+							tone="danger"
+							title={t("dispute")}
+							action={
+								can("store:verify") && <LinkButton to={`/app/${store.id}/verify`}>{t("disputeAction")}</LinkButton>
+							}>
+							{t("disputeBody", { date: day(page.disputeRespondBy) })}
+						</StateNotice>
+					)}
 					{page.isPublic ? (
-						<Notice
+						<StateNotice
 							tone="ok"
 							title={t("statePublic")}
 							action={
@@ -82,9 +92,11 @@ export function ShopPage({ page }: { page: StorePage }) {
 								)
 							}>
 							{page.infoConfirmedAt ? t("confirmedAt", { date: day(page.infoConfirmedAt) }) : t("neverConfirmed")}
-						</Notice>
+						</StateNotice>
+					) : page.isDemo ? (
+						<Notice title={t("stateDemo")}>{t("stateDemoHint")}</Notice>
 					) : page.isVerified ? (
-						<Notice
+						<StateNotice
 							tone="warn"
 							title={t("stateHidden")}
 							action={
@@ -95,14 +107,14 @@ export function ShopPage({ page }: { page: StorePage }) {
 								)
 							}>
 							{t("stateHiddenHint")}
-						</Notice>
+						</StateNotice>
 					) : (
-						<Notice
+						<StateNotice
 							tone="warn"
 							title={t("stateDraft")}
 							action={can("store:verify") && <LinkButton to={`/app/${store.id}/verify`}>{t("verify")}</LinkButton>}>
 							{t("stateDraftHint")}
-						</Notice>
+						</StateNotice>
 					)}
 					{page.isPublic && canWrite && (
 						<div className="flex flex-col gap-1.5">
@@ -153,7 +165,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 							{can("store:close") && store.status === "closed" && changeButton("reopening", t("reopening"))}
 						</div>
 					) : (
-						<p className="text-note text-ink-3">{t("needVerified")}</p>
+						<p className="text-note text-ink-3">{page.isDemo ? t("demoNoRequest") : t("needVerified")}</p>
 					)}
 				</Section>
 				{page.requests.length > 0 && (
@@ -178,5 +190,25 @@ export function ShopPage({ page }: { page: StorePage }) {
 			/>
 			{change && <ChangeSheet page={page} kind={change} onClose={() => setChange(null)} />}
 		</div>
+	);
+}
+
+/** ボタンは文の下に置く。横に並べると、スマートフォンでは文が数文字ごとに改行される */
+function StateNotice({
+	tone,
+	title,
+	children,
+	action,
+}: {
+	tone: "ok" | "warn" | "danger";
+	title: string;
+	children: ReactNode;
+	action: ReactNode;
+}) {
+	return (
+		<Notice tone={tone} title={title}>
+			<p>{children}</p>
+			{action && <div className="flex pt-2">{action}</div>}
+		</Notice>
 	);
 }

@@ -6,6 +6,7 @@ import {
 	COUPON_AUDIENCES,
 	COUPON_BENEFITS,
 	checkCoupon,
+	couponProgress,
 	minSpendFor,
 	premiumLimit,
 	refuseCoupon,
@@ -93,6 +94,8 @@ test("使える条件と、断る理由の順", () => {
 	);
 	assert.equal(refuse({ otherVisitDates: ["2027-01-10"] }), "used_recently");
 	assert.equal(refuse({ passesLeft: 0 }), "no_pass_left");
+	// 枚数の決まりが無い
+	assert.equal(refuse({ passesLeft: null }), null);
 });
 
 test("数えるのは、来店して会計まで済んだ組だけ", () => {
@@ -120,4 +123,37 @@ test("DB の CHECK と同じ規則", () => {
 	assert.ok(sql.includes("per_party_limit BETWEEN 1 AND 20"));
 	const limit = "GREATEST(200, CASE WHEN min_spend_minor >= 1000 THEN min_spend_minor / 5 ELSE 200 END)";
 	assert.ok(sql.includes(`benefit_minor * per_party_limit <= ${limit}`));
+});
+
+test("予約の状態に付いて行く。取り消しや押し間違いを戻せば、クーポンも元に戻る", () => {
+	const at = (
+		status: Parameters<typeof couponProgress>[1]["status"],
+		extra: Partial<Parameters<typeof couponProgress>[1]> = {},
+	) => {
+		const { state, reason } = couponProgress(coupon(), {
+			status,
+			serviceDate: "2026-12-25",
+			billMinor: null,
+			...extra,
+		});
+		return reason ? `${state}:${reason}` : state;
+	};
+	assert.deepEqual(
+		["hold", "requested", "confirmed", "seated"].map((status) => at(status as "hold")),
+		Array(4).fill("reserved"),
+	);
+	assert.deepEqual([at("cancelled"), at("deleted"), at("no_show")], ["released", "released", "released:not_visited"]);
+	// 会計の額が分からなければ、最低の会計があるときだけ店舗が確かめる
+	assert.equal(at("paid"), "check:bill_unknown");
+	assert.equal(
+		couponProgress(coupon({ minSpendMinor: 0 }), { status: "left", serviceDate: "2026-12-25", billMinor: null }).state,
+		"used",
+	);
+	assert.deepEqual(
+		[at("paid", { billMinor: 2500 }), at("left", { billMinor: 2499 })],
+		["used", "not_used:below_min_spend"],
+	);
+	// 来店日を期間の外へ動かした予約は、来店しても使えない
+	const late = { serviceDate: "2027-01-01", billMinor: 9000 };
+	assert.deepEqual([at("confirmed", late), at("paid", late)], ["released:out_of_period", "released:out_of_period"]);
 });

@@ -74,13 +74,15 @@ class Changes(NamedTuple):
         return bool(self.added or self.changed or self.removed)
 
 
-def read_source(url: str | None, directory: pathlib.Path | None, table: Table) -> Rows:
+def read_source(url: str | None, directory: pathlib.Path | None, table: Table) -> tuple[Rows, str]:
     if directory:
         document = json.loads((directory / f"{table.name}.json").read_text("utf-8"))
     else:
         with urllib.request.urlopen(f"{str(url).rstrip('/')}/{table.name}.json", timeout=30) as response:
             document = json.load(response)
-    return parse(table, document)
+    rows = parse(table, document)
+    # CDN は最長 1 時間前の JSON を返す。古い値の取り込みに気づけるよう、書き出した日時を下見に出す
+    return rows, str((document.get("meta") or {}).get("updated_at", "不明"))
 
 
 def parse(table: Table, document: Any) -> Rows:
@@ -117,9 +119,9 @@ def compare(table: Table, current: Rows, wanted: Rows) -> Changes:
     )
 
 
-def describe(table: Table, current: Rows, wanted: Rows, changes: Changes) -> list[str]:
+def describe(table: Table, current: Rows, wanted: Rows, exported_at: str, changes: Changes) -> list[str]:
     summary = f"{table.name}: 追加 {len(changes.added)} / 変更 {len(changes.changed)} / 削除 {len(changes.removed)}"
-    lines = [f"{summary}（DB {len(current)} 行 → JSON {len(wanted)} 行）"]
+    lines = [f"{summary}（DB {len(current)} 行 → JSON {len(wanted)} 行、書き出し {exported_at}）"]
     if table.name == "user_roles":
         return lines
     for mark, keys in (("+", changes.added), ("~", changes.changed), ("-", changes.removed)):
@@ -252,10 +254,10 @@ def run(args: argparse.Namespace) -> None:
 
             plans = []
             for table in TABLES:
-                current, wanted = fetch(cursor, table), sources[table.name]
+                current, (wanted, exported_at) = fetch(cursor, table), sources[table.name]
                 changes = compare(table, current, wanted)
                 plans.append((table, wanted, changes))
-                print("\n".join(describe(table, current, wanted, changes)))
+                print("\n".join(describe(table, current, wanted, exported_at, changes)))
 
             if not args.apply:
                 print("下見です。DB は変えていません（書くには --apply）")
