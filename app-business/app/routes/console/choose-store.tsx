@@ -13,11 +13,11 @@ import { Badge, EmptyState, ErrorState, LinkButton, List, ListRow, SearchField, 
 
 const messages = defineMessages(
 	{
-		title: "店を選ぶ",
-		filter: "店の名前で検索",
-		emptyTitle: "登録されている店はありません",
-		emptyBody: "店を登録すると、台帳と店ページを利用できます。招待を受けた方は、届いたリンクを開いてください。",
-		register: "店を登録する",
+		title: "店舗を選択する",
+		filter: "店舗名で検索",
+		emptyTitle: "登録されている店舗はありません",
+		emptyBody: "店舗を登録すると、台帳と店舗ページを利用できます。招待を受けた方は、届いたリンクを開いてください。",
+		register: "店舗を登録する",
 		tryDemo: "お試しの台帳を開く",
 		practice: "練習用",
 		unverified: "本人確認前",

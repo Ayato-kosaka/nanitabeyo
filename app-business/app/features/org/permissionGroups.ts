@@ -28,11 +28,11 @@ export const PERMISSION_GROUPS: readonly { label: string; permissions: readonly 
 		],
 	},
 	{
-		label: "メニューと店ページ",
+		label: "メニューと店舗ページ",
 		permissions: ["menu:sold_out", "menu:write", "store_profile:write", "store:publish", "post:reply"],
 	},
 	{
-		label: "店の設定",
+		label: "店舗の設定",
 		permissions: [
 			"booking_settings:write",
 			"floor:write",
@@ -49,7 +49,7 @@ export const PERMISSION_GROUPS: readonly { label: string; permissions: readonly 
 		permissions: ["analytics:read", "analytics:read_sales", "coupon:write", "ads:write", "ads:pay"],
 	},
 	{
-		label: "お金",
+		label: "決済",
 		permissions: [
 			"guest_payment:read",
 			"guest_payment:charge",

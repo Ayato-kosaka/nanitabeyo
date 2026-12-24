@@ -63,7 +63,7 @@ test("ログインの奥の段と、入れ間違い", async ({ page, guard }) =>
 			await expectAccessible(page);
 		});
 	await page.goto("/login");
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("お店の管理画面にログイン");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("店舗管理画面にログイン");
 	test.skip(await page.getByText("ログインを設定していません").isVisible(), "VITE_SUPABASE_URL を入れた build で見る");
 
 	await press("ログイン");
@@ -81,11 +81,11 @@ test("ログインの奥の段と、入れ間違い", async ({ page, guard }) =>
 	await press("会社のアカウントでログイン");
 	await look("会社のアカウント");
 	await press("戻る");
-	await press("店に置く端末を登録する");
+	await press("店舗の共用端末を登録する");
 	await look("端末の登録");
 	await press("戻る");
-	await press("初めての方は、お店を登録する");
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("お店の登録");
+	await press("初めての方は、店舗を登録する");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("店舗の登録");
 	await look("登録");
 });
 
