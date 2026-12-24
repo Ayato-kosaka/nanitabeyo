@@ -30,12 +30,14 @@ export class NodeSafeFetchTransport implements SafeFetchTransport {
    * `dns.lookup`（`getaddrinfo`）を使うのは、実際の接続でも同じ解決経路が使われるため。
    * `dns.resolve4/6` は OS の hosts ファイルや DNS64 を経由しないので、
    * 「検証した経路」と「接続する経路」がずれる。
+   *
+   * 呼び出し側は 1 件目へ接続する。当社のサーバーから IPv6 で外へ出られる保証が無いので、IPv4 を先に返す。
    */
   async lookupAll(hostname: string): Promise<ResolvedAddress[]> {
     return new Promise((resolve, reject) => {
       dns.lookup(
         hostname,
-        { all: true, verbatim: true },
+        { all: true, order: 'ipv4first' },
         (error, addresses) => {
           if (error) {
             reject(

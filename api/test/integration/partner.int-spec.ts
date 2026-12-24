@@ -42,8 +42,15 @@ let connectionId: string;
 
 /** 来店は先の日の予約には付けられないので、«いま» の予約で確かめる */
 const SLOT = 15 * 60_000;
-const NOW = Math.floor(Date.now() / SLOT) * SLOT;
-const { serviceDate: DATE } = toServiceTime(new Date(NOW), 'Asia/Tokyo', 29);
+const serviceDateOf = (ms: number) =>
+  toServiceTime(new Date(ms), 'Asia/Tokyo', 29).serviceDate;
+const CURRENT_SLOT = Math.floor(Date.now() / SLOT) * SLOT;
+/** 2 枠後の予約も同じ営業日に収める。営業日の境目（5:00）の直前だけ、2 枠前から始める */
+const NOW =
+  serviceDateOf(CURRENT_SLOT) === serviceDateOf(CURRENT_SLOT + 2 * SLOT)
+    ? CURRENT_SLOT
+    : CURRENT_SLOT - 2 * SLOT;
+const DATE = serviceDateOf(NOW);
 
 const POS = '/pos-connection';
 const TICKETS = '/v1/partner/tickets/';
