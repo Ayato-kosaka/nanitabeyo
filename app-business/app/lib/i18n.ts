@@ -8,7 +8,7 @@
  * ```ts
  * const messages = defineMessages({ title: "予約を入れる", party: "{n}名" }, { title: "Add a reservation" });
  * const t = useT(messages);
- * t("party", { n: 4 });
+ * t("party", { n: 1200 }); // 1,200名（数は桁を区切る。番号は文字列で渡す）
  * ```
  *
  * 客が開くページ（face: "guest"）だけは、観光客も読むので 5 言語ある。足りない言語は英語、それも無ければ日本語。
@@ -95,8 +95,10 @@ export function format<K extends string>(
 ): string {
 	const own = locale === "ja" || locale === "en" ? undefined : messages.guest[locale]?.[key];
 	const template = own ?? (locale === "ja" ? undefined : messages.en[key]) ?? messages.ja[key];
-	return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+	return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? textOf(vars[name]!) : whole));
 }
+/** 件数や人数は、どの画面でも 3 桁ごとに区切る。区切らない番号（予約番号・確認用の番号・年）は、文字列で渡す */
+const textOf = (value: string | number) => (typeof value === "number" ? value.toLocaleString("en-US") : value);
 
 export function useT<K extends string>(messages: Messages<K>): Translate<K> {
 	const locale = useLocale();

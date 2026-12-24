@@ -250,8 +250,9 @@ export const SCREENS: readonly Screen[] = [
 		name: "coupon-uses",
 		path: "/coupons?tab=uses",
 		see: {
-			empty: /クーポンの利用はまだありません/,
-			one: /利用済み/,
+			// クーポンが 0 件のときは、タブを出さずに作成の案内を出す
+			empty: /クーポンはまだありません/,
+			one: /クーポンの利用はまだありません/,
 			many: /会計額の条件を満たしたか確認してください/,
 			error: ERROR,
 			forbidden: FORBIDDEN,

@@ -290,29 +290,28 @@ const useOf = (n: number, extra: Partial<CouponUseView>): CouponUseView => ({
 	...extra,
 });
 function usesOf(kind: string): CouponUses {
+	// one は «クーポンが 1 件あり、利用はまだ無い» 状態。クーポンが 0 件のときは、利用状況の一覧自体を出さない
 	const items =
-		kind === "empty"
+		kind === "empty" || kind === "one"
 			? []
-			: kind === "one"
-				? [useOf(1, {})]
-				: [
-						useOf(0, {
-							state: "reserved",
-							reservationStatus: "confirmed",
-							billMinor: null,
-							startMs: NOW_MS + 30 * HOUR_MS,
-						}),
-						useOf(1, {
-							title: LONG_NAME,
-							state: "check",
-							reason: "bill_unknown",
-							billMinor: null,
-							guestName: "清水 由美（株式会社あかり商店 人事部 ご一行様）",
-						}),
-						useOf(2, {}),
-						useOf(3, { state: "not_used", reason: "below_min_spend", billMinor: 3200, guestName: null }),
-						useOf(4, { state: "not_used", reason: "not_visited", reservationStatus: "no_show", billMinor: null }),
-					];
+			: [
+					useOf(0, {
+						state: "reserved",
+						reservationStatus: "confirmed",
+						billMinor: null,
+						startMs: NOW_MS + 30 * HOUR_MS,
+					}),
+					useOf(1, {
+						title: LONG_NAME,
+						state: "check",
+						reason: "bill_unknown",
+						billMinor: null,
+						guestName: "清水 由美（株式会社あかり商店 人事部 ご一行様）",
+					}),
+					useOf(2, {}),
+					useOf(3, { state: "not_used", reason: "below_min_spend", billMinor: 3200, guestName: null }),
+					useOf(4, { state: "not_used", reason: "not_visited", reservationStatus: "no_show", billMinor: null }),
+				];
 	return { items, nextCursor: null, checkCount: kind === "many" ? 1 : 0 };
 }
 
