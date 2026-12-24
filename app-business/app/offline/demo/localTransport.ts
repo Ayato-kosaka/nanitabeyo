@@ -7,7 +7,7 @@ import { ApiError } from "../../lib/api";
 import { createExternalStore, useExternalStore } from "../../lib/externalStore";
 import { applyChange, decideOnServer, toFullRows } from "../engine";
 import type { LedgerChange, LedgerTransport, Mutation, MutationOutcome } from "../types";
-import { buildDemoState, DEMO_DAY_END_HOUR, DEMO_START_MINUTE, DEMO_TIME_ZONE, type DemoSize } from "./seed";
+import { DEMO_DAY_END_HOUR, DEMO_START_MINUTE, DEMO_TIME_ZONE, demoLedger, type DemoSize } from "./seed";
 
 /**
  * #2197 お試しモードの «サーバー役»。端末の中の別の場所に台帳の原本を持ち、本物の API と同じ約束で答える。
@@ -94,7 +94,7 @@ export class DemoServer {
 		const saved = await this.database.days.get(serviceDate);
 		if (saved) return saved.state;
 		const state = {
-			...buildDemoState(serviceDate, { today: this.today(), nowMs: this.nowMs(), size: this.size }),
+			...demoLedger(this.size, { serviceDate, nowMs: this.nowMs() }),
 			seq: await this.lastSeq(),
 		};
 		await this.database.days.put({ serviceDate, state });

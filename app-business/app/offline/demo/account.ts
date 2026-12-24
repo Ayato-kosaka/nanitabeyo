@@ -1,4 +1,5 @@
 import { DEFAULT_ROLE_PERMISSIONS } from "@shared/domain/permissions";
+import { DEMO_STAFF as DEMO_NAMES } from "@shared/domain/ledger/demo";
 import type { StaffMember, StoreSummary } from "../../lib/store/types";
 import { DEMO_DAY_END_HOUR, DEMO_TIME_ZONE } from "./seed";
 
@@ -21,10 +22,11 @@ export const demoStore = (storeId: string): StoreSummary => ({
 	openInboxCount: 0,
 });
 
+const [manager, hall, trainee] = DEMO_NAMES;
 /** お試しの番号は全員 1111 / 111111。画面に書いて出す */
 export const DEMO_STAFF: readonly StaffMember[] = [
-	{ id: "s-manager", name: "久保田 美咲", role: "manager", pinLength: 6 },
-	{ id: "s-hall", name: "ダニエル", role: "staff", pinLength: 4 },
-	{ id: "s-new", name: "ほのか（研修中）", role: "viewer", pinLength: 4 },
+	{ ...manager!, role: "manager", pinLength: 6 },
+	{ ...hall!, role: "staff", pinLength: 4 },
+	{ ...trainee!, role: "viewer", pinLength: 4 },
 ];
 export const demoPin = (member: StaffMember) => "1".repeat(member.pinLength);

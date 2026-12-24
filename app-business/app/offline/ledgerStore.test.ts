@@ -1,17 +1,18 @@
 import Dexie from "dexie";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import type { LedgerState } from "@shared/domain/ledger/types";
+import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newReservationCode } from "../features/ledger/newReservation";
 import { ApiError } from "../lib/api";
 import { DemoServer, setDemoCut } from "./demo/localTransport";
+import { findMovable, findRoom } from "./demo/testing";
 import { LedgerDisk, removeOtherDisks } from "./disk";
 import { LedgerStore, type LedgerStoreOptions, type SyncNotice } from "./ledgerStore";
 import type { LedgerTransport } from "./types";
 
 /**
  * お試しのサーバー役（本物の API と同じ約束で答える）を相手に、切断 → 操作 → 復帰を通す。
- * 卓 T6・T11 は、お試しの今日の夜に必ず空いている。
+ * 日付は決めておく（お試しの店の予約は日付で変わる）。
  */
 let count = 0;
 let server: DemoServer;
@@ -37,33 +38,34 @@ const online = async (store: LedgerStore) => {
 	await store.requestSync();
 	await store.settled();
 };
-const rowNamed = (state: LedgerState | null, name: string) => {
-	const row = Object.values(state?.reservations ?? {}).find((item) => item.guestName === name);
-	if (!row) throw new Error(`${name} がいない`);
-	return row;
-};
 const tablesOf = (state: LedgerState | null, id: string) => (state?.seats[id] ?? []).map((seat) => seat.tableId);
-const assign = (state: LedgerState | null, name: string, tableId: string): LedgerCommand => {
-	const row = rowNamed(state, name);
-	return { type: "seating.assign", reservationId: row.id, tableIds: [tableId], base: { lockNo: row.lockNo } };
-};
+const assign = (row: Reservation, tableId: string): LedgerCommand => ({
+	type: "seating.assign",
+	reservationId: row.id,
+	tableIds: [tableId],
+	base: { lockNo: row.lockNo },
+});
+/** 2 名が座れる卓が 2 つ空いている時刻と、その 2 卓 */
+let room: ReturnType<typeof findRoom>;
 const create = (
-	tableId: string | null,
+	tableId: string | null = room.tableIds[0],
 	name = "弓削 沙織",
 ): Extract<LedgerCommand, { type: "reservation.create" }> => ({
 	type: "reservation.create",
 	id: crypto.randomUUID(),
 	code: newReservationCode(),
 	source: "phone",
-	startMs: server.nowMs() - (server.nowMs() % 900_000) + 3_600_000,
+	startMs: room.startMs,
 	partySize: 2,
 	tableIds: tableId ? [tableId] : null,
 	details: { guestName: name, guestPhoneE164: `+81900000${1000 + ++count}`, allergies: ["そば"] },
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+	vi.useFakeTimers({ now: Date.parse("2026-12-24T08:00:00Z"), toFake: ["Date"] });
 	storeId = `demo-test-${++count}`;
 	server = new DemoServer(storeId, "standard");
+	room = findRoom((await server.transport.snapshot(server.today())).state, server.nowMs());
 });
 afterEach(async () => {
 	setDemoCut(false);
@@ -71,28 +73,29 @@ afterEach(async () => {
 		await store.settled();
 		store.close();
 	}
-	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe("つながっているとき", () => {
 	it("入れた予約が、画面にもサーバーにも同じ ID で載る", async () => {
 		const store = openStore();
 		await store.load(server.today());
-		const command = create("t-T6");
+		const command = create();
 		expect(store.submit(command, server.today()).ok).toBe(true);
 		// 返事を待たずに画面が変わる
-		expect(tablesOf(store.read(server.today()).state, command.id)).toEqual(["t-T6"]);
+		expect(tablesOf(store.read(server.today()).state, command.id)).toEqual([room.tableIds[0]]);
 		await store.settled();
 		const { state } = await server.transport.snapshot(server.today());
 		expect(state.reservations[command.id]?.guestName).toBe("弓削 沙織");
 		expect(store.status.get().pendingCount).toBe(0);
-		expect(tablesOf(store.read(server.today()).state, command.id)).toEqual(["t-T6"]);
+		expect(tablesOf(store.read(server.today()).state, command.id)).toEqual([room.tableIds[0]]);
 	});
 
 	it("置けないときは列に入れず、理由を返す", async () => {
 		const store = openStore();
 		await store.load(server.today());
-		const result = store.submit(assign(store.read(server.today()).state, "野々村", "t-T1"), server.today());
+		const { row, taken } = findMovable(store.read(server.today()).state!, server.nowMs());
+		const result = store.submit(assign(row, taken), server.today());
 		expect(result).toMatchObject({ ok: false, reason: { code: "table_occupied" } });
 		expect(store.status.get().pendingCount).toBe(0);
 	});
@@ -100,8 +103,9 @@ describe("つながっているとき", () => {
 	it("権限が無い操作は、画面を変えずに断る", async () => {
 		const store = openStore({ can: (permission) => permission !== "seating:write" });
 		await store.load(server.today());
-		const before = store.read(server.today()).state;
-		const result = store.submit(assign(before, "野々村", "t-T6"), server.today());
+		const before = store.read(server.today()).state!;
+		const { row, free } = findMovable(before, server.nowMs());
+		const result = store.submit(assign(row, free), server.today());
 		expect(result).toMatchObject({ ok: false, reason: { code: "permission_denied" } });
 		expect(store.read(server.today()).state).toBe(before);
 	});
@@ -109,15 +113,17 @@ describe("つながっているとき", () => {
 	it("元に戻すと、動かす前の卓に戻る", async () => {
 		const store = openStore();
 		await store.load(server.today());
-		const row = rowNamed(store.read(server.today()).state, "梶原");
-		const moved = store.submit(assign(store.read(server.today()).state, "梶原", "t-T6"), server.today());
+		const before = store.read(server.today()).state;
+		const { row, free } = findMovable(before!, server.nowMs());
+		const moved = store.submit(assign(row, free), server.today());
 		if (!moved.ok) throw new Error(moved.reason.code);
+		expect(tablesOf(store.read(server.today()).state, row.id)).toEqual([free]);
 		await store.settled();
 		expect(store.submit({ type: "batch.undo", batchId: moved.mutationId }, server.today()).ok).toBe(true);
-		expect(tablesOf(store.read(server.today()).state, row.id)).toEqual(["t-T1"]);
+		expect(tablesOf(store.read(server.today()).state, row.id)).toEqual(tablesOf(before, row.id));
 		await store.settled();
 		const { state } = await server.transport.snapshot(server.today());
-		expect(tablesOf(state, row.id)).toEqual(["t-T1"]);
+		expect(tablesOf(state, row.id)).toEqual(tablesOf(before, row.id));
 	});
 });
 
@@ -129,13 +135,15 @@ describe("通信が切れたとき", () => {
 		await store.load(server.today());
 		setDemoCut(true);
 
-		const command = create("t-T6");
+		const command = create();
 		const act = (next: LedgerCommand) => {
 			const result = store.submit(next, server.today());
 			if (!result.ok) throw new Error(result.reason.code);
 		};
 		act(command);
-		act(assign(store.read(server.today()).state, "弓削 沙織", "t-T11"));
+		act(assign(store.read(server.today()).state!.reservations[command.id]!, room.tableIds[1]));
+		// 予約の時刻まで、つながらないまま営業している
+		vi.setSystemTime(Date.now() + room.startMs - server.nowMs());
 		act({ type: "reservation.action", id: command.id, action: "seat" });
 		act({ type: "reservation.action", id: command.id, action: "leave" });
 		await store.settled();
@@ -147,7 +155,7 @@ describe("通信が切れたとき", () => {
 		expect(notices).toEqual([{ kind: "sent", count: 4 }]);
 		const { state } = await server.transport.snapshot(server.today());
 		expect(state.reservations[command.id]?.status).toBe("left");
-		expect(tablesOf(state, command.id)).toEqual(["t-T11"]);
+		expect(tablesOf(state, command.id)).toEqual([room.tableIds[1]]);
 	});
 
 	it("画面を閉じて開き直しても、送っていない操作と台帳が残っている", async () => {
@@ -155,7 +163,7 @@ describe("通信が切れたとき", () => {
 		await first.load(server.today());
 		await first.settled();
 		setDemoCut(true);
-		const command = create("t-T6");
+		const command = create();
 		first.submit(command, server.today());
 		await first.settled();
 		first.close();
@@ -164,7 +172,7 @@ describe("通信が切れたとき", () => {
 		await second.load(server.today());
 		expect(second.status.get().pendingCount).toBe(1);
 		expect(second.read(server.today()).savedMs).not.toBeNull();
-		expect(tablesOf(second.read(server.today()).state, command.id)).toEqual(["t-T6"]);
+		expect(tablesOf(second.read(server.today()).state, command.id)).toEqual([room.tableIds[0]]);
 		await online(second);
 		expect((await server.transport.snapshot(server.today())).state.reservations[command.id]).toBeDefined();
 	});
@@ -197,21 +205,20 @@ describe("通信が切れたとき", () => {
 		store.onNotice((notice) => notices.push(notice));
 		await store.load(server.today());
 		setDemoCut(true);
-		const mine = create("t-T6", "弓削 沙織");
+		const mine = create();
 		store.submit(mine, server.today());
 		await store.settled();
-		const theirs = create("t-T6", "真柴");
+		const theirs = create(room.tableIds[0], "真柴");
 		await server.actAsOther(theirs, server.today());
 
 		// 30 秒より前に押された操作は «切れている間のもの» として、断らずに合わせる
-		const later = Date.now() + 5 * 60_000;
-		vi.spyOn(Date, "now").mockImplementation(() => later);
+		vi.setSystemTime(Date.now() + 5 * 60_000);
 		await online(store);
 		const state = store.read(server.today()).state!;
 		expect(state.reservations[mine.id]?.status).toBe("confirmed");
 		expect(state.reservations[theirs.id]?.status).toBe("confirmed");
-		expect(tablesOf(state, theirs.id)).toEqual(["t-T6"]);
-		expect(tablesOf(state, mine.id)).not.toEqual(["t-T6"]);
+		expect(tablesOf(state, theirs.id)).toEqual([room.tableIds[0]]);
+		expect(tablesOf(state, mine.id)).not.toEqual([room.tableIds[0]]);
 		expect(store.status.get().pendingCount).toBe(0);
 		expect(notices.some((notice) => notice.kind === "sent")).toBe(true);
 	});
@@ -233,7 +240,7 @@ describe("通信が切れたとき", () => {
 		};
 		const store = openStore({ transport });
 		await store.load(server.today());
-		const command = create("t-T6");
+		const command = create();
 		store.submit(command, server.today());
 		await store.settled();
 		expect(store.rejected.get()).toHaveLength(1);
@@ -249,7 +256,7 @@ describe("通信が切れたとき", () => {
 		};
 		const store = openStore({ transport });
 		await store.load(server.today());
-		store.submit(create("t-T6"), server.today());
+		store.submit(create(), server.today());
 		await store.settled();
 		expect(store.status.get().pendingCount).toBe(1);
 	});
@@ -269,12 +276,12 @@ describe("端末に残すもの", () => {
 		const store = openStore();
 		await store.load(server.today());
 		setDemoCut(true);
-		store.submit(create("t-T6"), server.today());
+		store.submit(create(), server.today());
 		await store.settled();
 		const text = await dump(`nb-ledger:owner-1:${storeId}`);
 		expect(text).toContain(server.today());
 		expect(text).not.toContain("弓削");
-		expect(text).not.toContain("野々村");
+		expect(text).not.toContain("みなと商事");
 		expect(text).not.toContain("+8190");
 	});
 
@@ -296,10 +303,10 @@ describe("端末に残すもの", () => {
 		await first.load(server.today());
 		await first.settled();
 		setDemoCut(true);
-		first.submit(create("t-T6"), server.today());
+		first.submit(create(), server.today());
 		await first.settled();
 		first.close();
-		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 73 * 3_600_000);
+		vi.setSystemTime(Date.now() + 73 * 3_600_000);
 		const second = openStore({ clock: () => server.nowMs() });
 		await second.load(server.today());
 		const rows = Object.values(second.read(server.today()).state!.reservations);
@@ -315,7 +322,7 @@ describe("端末に残すもの", () => {
 		const unsent = openStore({ ownerId: "owner-unsent" });
 		await unsent.load(server.today());
 		setDemoCut(true);
-		unsent.submit(create("t-T6"), server.today());
+		unsent.submit(create(), server.today());
 		await unsent.settled();
 		unsent.close();
 		await removeOtherDisks("owner-next", storeId);

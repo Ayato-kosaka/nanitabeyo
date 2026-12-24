@@ -5,7 +5,7 @@ import { ReservationCard, statusMessages, type VisualStatus } from "../../featur
 import { ApiError } from "../../lib/api";
 import { env } from "../../lib/env";
 import { setTheme, useThemeChoice, type ThemeChoice } from "../../lib/theme";
-import { buildDemoState } from "../../offline/demo/seed";
+import { createDemoLedger } from "@shared/domain/ledger/demo";
 import {
 	Badge,
 	Button,
@@ -86,7 +86,7 @@ function Samples() {
 	const [overlay, setOverlay] = useState<"sheet" | "dialog" | "confirm" | null>(null);
 	const [reservations] = useState(() =>
 		Object.values(
-			buildDemoState("2026-12-24", { today: "2026-12-24", nowMs: Date.UTC(2026, 11, 24, 9, 50) }).reservations,
+			createDemoLedger({ serviceDate: "2026-12-24", nowMs: Date.UTC(2026, 11, 24, 9, 50) }).reservations,
 		).slice(0, STATUSES.length),
 	);
 	return (

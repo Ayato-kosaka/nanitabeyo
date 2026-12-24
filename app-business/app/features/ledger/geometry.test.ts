@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { DemoServer } from "../../offline/demo/localTransport";
+import { findMovable, findRoom } from "../../offline/demo/testing";
 import { buildAxis, buildLanes, laneAt, laneTops, minuteOfX, xOfMinute } from "./geometry";
 import { createCommandOf, defaultMinute, newReservationCode } from "./newReservation";
 import { canPlace, tableNames, tableSetFor } from "./tableSet";
@@ -85,24 +86,22 @@ describe("段の並び", () => {
 });
 
 describe("卓を選ぶ", () => {
-	const free = () => ({ startMs: nowMs + 3_600_000, endMs: nowMs + 9_000_000 });
 	it("1 卓で足りれば、その卓だけ。足りなければ組にする", () => {
-		expect(tableSetFor(state, "t-T6", 2, free())).toEqual(["t-T6"]);
+		const { startMs, tableIds } = findRoom(state, nowMs);
+		const range = { startMs, endMs: startMs + 7_200_000 };
+		expect(tableSetFor(state, tableIds[0], 2, range)).toEqual([tableIds[0]]);
 		const group = state.groups[0]!;
 		const single = state.tables[group.tableIds[0]!]!;
-		const set = tableSetFor(state, single.id, single.maxParty + 1, free());
+		const set = tableSetFor(state, single.id, single.maxParty + 1, range);
 		expect(set.length).toBeGreaterThan(1);
 		expect(set).toContain(single.id);
 		expect(tableNames(state, set)).toContain("+");
 	});
 	it("ふさがっている卓と、入りきらない卓には置けない", () => {
-		const row = anyRow();
-		const other = Object.values(state.reservations).find(
-			(item) => item.id !== row.id && item.status === "confirmed" && state.seats[item.id]?.length === 1,
-		)!;
-		expect(canPlace(state, { ...row, partySize: 1 }, state.seats[other.id]![0]!.tableId, other)).toBe(false);
-		expect(canPlace(state, { ...row, partySize: 1 }, "t-T6", free())).toBe(true);
-		expect(canPlace(state, { ...row, partySize: 99 }, "t-T6", free())).toBe(false);
+		const { row, free, taken } = findMovable(state, nowMs);
+		expect(canPlace(state, row, free, row)).toBe(true);
+		expect(canPlace(state, row, taken, row)).toBe(false);
+		expect(canPlace(state, { ...row, partySize: 99 }, free, row)).toBe(false);
 	});
 });
 

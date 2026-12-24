@@ -5,7 +5,7 @@
  *
  * 【設計】`vite preview` は無い URL に index.html（= LP）を返すので、«台帳の URL を直接開く» と
  * «無い URL は 404» の 2 つを確かめられない。規則は firebase.json の app-business のサイトと同じものを
- * REWRITES に書いてある。片方だけ直さないこと（e2e-business の config テストが突き合わせる）。
+ * REWRITES に書いてある。片方だけ直さないこと（scripts/test-business-hosting-config.mjs が突き合わせる）。
  */
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
