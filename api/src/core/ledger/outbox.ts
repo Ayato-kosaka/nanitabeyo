@@ -128,6 +128,8 @@ const MAX_ATTEMPTS = 10;
 export class OutboxDispatcher implements OnModuleDestroy {
   private running: Promise<number> | null = null;
   private isRequestedAgain = false;
+  private readonly timers = new Set<NodeJS.Timeout>();
+  private isClosing = false;
 
   constructor(
     private readonly transaction: BusinessTransaction,
@@ -139,7 +141,7 @@ export class OutboxDispatcher implements OnModuleDestroy {
 
   /** 積んだトランザクションが確定した直後に呼ぶ。待たせない。失敗しても定期の処理が拾う */
   kick(): void {
-    if (env.BOOKING_OUTBOX_DISPATCH === 'off') return;
+    if (env.BOOKING_OUTBOX_DISPATCH === 'off' || this.isClosing) return;
     const work =
       env.BOOKING_OUTBOX_DISPATCH === 'inline'
         ? this.drain()
@@ -149,6 +151,16 @@ export class OutboxDispatcher implements OnModuleDestroy {
         name: error.name,
       }),
     );
+  }
+
+  /** `delayMs` の後に kick する。定期の見回りが無い環境で、時刻を指定して積んだものを送る */
+  kickAfter(delayMs: number): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      this.kick();
+    }, delayMs);
+    timer.unref();
+    this.timers.add(timer);
   }
 
   /** 送る時刻が来ているものを、無くなるまで送る。送った件数を返す */
@@ -163,7 +175,10 @@ export class OutboxDispatcher implements OnModuleDestroy {
     return this.running;
   }
 
+  /** 送りかけのものを終えてから止める。止めたあとに残りを送るのは、次に動いた台 */
   async onModuleDestroy(): Promise<void> {
+    this.isClosing = true;
+    for (const timer of this.timers) clearTimeout(timer);
     await this.running?.catch(() => undefined);
   }
 

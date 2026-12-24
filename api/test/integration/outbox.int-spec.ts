@@ -70,7 +70,12 @@ describe('外へ送るもの', () => {
       topic: 'test.confirm',
       attempt: 1,
     });
-    expect((await rows()).map((row) => row.status)).toEqual(['sent']);
+    // 予約の変更では、連絡・顧客・席割りの送信も一緒に積まれる。ここで数えるのは、この試験が足した送信だけ
+    expect(
+      (await rows())
+        .filter((row) => row.topic === 'test.confirm')
+        .map((row) => row.status),
+    ).toEqual(['sent']);
   });
 
   it('台帳の書き込みが断られたら、何も積まない', async () => {
