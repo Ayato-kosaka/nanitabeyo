@@ -24,7 +24,7 @@ export function InviteSheet({
 }: {
 	isOpen: boolean;
 	onClose: () => void;
-	/** 会社の口か店の口 */
+	/** 会社の API か店の API */
 	base: string;
 	timeZone: string;
 	/** 会社の画面のとき。店の画面では渡さない */

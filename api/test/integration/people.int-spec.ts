@@ -822,7 +822,7 @@ describe('操作の履歴', () => {
     expect(file.data.rowCount).toBe(1);
     expect(file.data.csv.startsWith('\uFEFF"日時"')).toBe(true);
     expect(file.data.csv).toContain(`"'=HYPERLINK(""x"")"`);
-    expect(file.data.csv).toContain('スタッフを足しました');
+    expect(file.data.csv).toContain('スタッフを追加しました');
     const log = await api.db.export_logs.findFirstOrThrow({
       where: { organization_id: store.organizationId },
     });

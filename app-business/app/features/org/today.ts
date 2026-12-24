@@ -3,7 +3,7 @@ import { useT } from "../../lib/i18n";
 import { orgMessages } from "./messages";
 import { clockOf } from "./when";
 
-/** 店の «今日» を短い文にする。店を選ぶ画面と、会社の店の一覧で同じ言い方を使う */
+/** 店の 「今日」 を短い文にする。店を選ぶ画面と、会社の店の一覧で同じ言い方を使う */
 export function useTodayText() {
 	const t = useT(orgMessages);
 	const web = (today: StoreToday, timeZone: string) => {

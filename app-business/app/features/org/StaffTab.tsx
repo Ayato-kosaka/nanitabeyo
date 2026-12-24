@@ -32,7 +32,7 @@ import { staffMessages } from "./staffMessages";
 
 type StaffRole = "manager" | "staff" | "viewer";
 
-/** 店の名簿。共用端末の «だれ？» に並ぶ人 */
+/** 店の名簿。共用端末の 「担当者の選択」 に並ぶ人 */
 export function StaffTab() {
 	const t = useT(staffMessages);
 	const role = useT(roleMessages);
@@ -200,7 +200,7 @@ function PinField({
 			<Input
 				className="max-w-48"
 				inputMode="numeric"
-				// ブラウザに «店の番号» をこの人のパスワードとして覚えさせない
+				// ブラウザに 「店の番号」 をこの人のパスワードとして覚えさせない
 				autoComplete="off"
 				maxLength={length}
 				value={value}

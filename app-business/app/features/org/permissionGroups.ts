@@ -1,6 +1,6 @@
 import type { BusinessPermission } from "@shared/domain/permissions";
 
-/** 役割の表に並べる順。店の人が «何の話か» で探せるように、権限を用事でまとめる */
+/** 役割の表に並べる順。店の人が 「何の話か」 で探せるように、権限を用事でまとめる */
 export const PERMISSION_GROUPS: readonly { label: string; permissions: readonly BusinessPermission[] }[] = [
 	{
 		label: "予約と台帳",

@@ -12,7 +12,7 @@ import { Page, Tabs } from "../../../ui";
 const TABS = ["staff", "devices", "logins", "log"] as const;
 type Tab = (typeof TABS)[number];
 
-/** 店の人と端末。どのタブを見ていたかは URL に残す（«端末の登録コード» の案内から直に開ける） */
+/** 店の人と端末。どのタブを見ていたかは URL に残す（「端末の登録コード」 の案内から直に開ける） */
 export default function StaffScreen() {
 	const t = useT(staffMessages);
 	const { store, can } = useStore();

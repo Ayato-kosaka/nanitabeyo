@@ -193,7 +193,7 @@ function Entry({ entry, timeZone, isStoreShown }: { entry: AuditLogEntry; timeZo
 		entry.deviceName && entry.deviceName !== entry.actorName && t("onDevice", { device: entry.deviceName }),
 		entry.approvedBy && t("approved", { name: entry.approvedBy }),
 	].filter(Boolean);
-	// 断った操作の対象は «権限の名前»。店の人の言葉に直して見せる
+	// 権限がなく実行されなかった操作の対象は権限の ID。画面では権限の表示名に直す
 	const target =
 		entry.action === "permission.denied" && entry.targetName && entry.targetName in permissionMessages.ja
 			? permission(entry.targetName as keyof (typeof permissionMessages)["ja"])

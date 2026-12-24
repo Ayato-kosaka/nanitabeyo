@@ -12,7 +12,7 @@ function subscribe(onChange: () => void) {
 	};
 }
 
-/** 店の外の画面（会社・自分の設定・店を選ぶ）には台帳の «切断中» の帯が無い。古い内容を今のものと思わせない */
+/** 店の外の画面（会社・自分の設定・店を選ぶ）には台帳の切断中の表示が無い。古い内容を最新と誤解させない */
 export function LineDown() {
 	const t = useT(orgMessages);
 	const isDown = useSyncExternalStore(subscribe, () => !navigator.onLine);

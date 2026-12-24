@@ -10,7 +10,7 @@ const ROLES: readonly GivableRole[] = ["admin", "manager", "staff", "viewer"];
 
 /**
  * 役割と、入れる店。ふつうの人は 1 行で済み、2 つの店を見る人だけ行を足す。
- * 本部は全店の役割なので、選ぶと店の欄が «全店» で固まる。
+ * 本部は全店の役割なので、選ぶと担当する店は全店に固定する。
  */
 export function RolesField({
 	value,
@@ -37,7 +37,7 @@ export function RolesField({
 	];
 	const isDoubled = hasSameScope(value);
 	const unused = stores.find((store) => !value.some((row) => row.storeId === store.id));
-	// 全店の役割がある人に «店ごと» を足しても、何も変わらないことが多い。店を限っている人にだけ出す
+	// 全店の役割がある人に店ごとの役割を追加しても、変わらないことが多い。担当する店を限っている人にだけ出す
 	const canAdd = stores.length > 1 && unused !== undefined && value.every((row) => scopeKey(row) !== "all");
 	return (
 		<div className="flex flex-col gap-4">

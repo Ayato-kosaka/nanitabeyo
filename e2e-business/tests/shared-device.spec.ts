@@ -25,11 +25,11 @@ test("見るだけなら聞かず、押したときに «だれ？» を聞い�
 
 	await expected(ledger).click();
 	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
-	const who = page.getByRole("dialog", { name: "だれが使いますか" });
+	const who = page.getByRole("dialog", { name: "操作する方を選んでください" });
 	await who.getByRole("button", { name: hall!.name }).click();
-	const pad = page.getByRole("dialog", { name: `${hall!.name}さんの番号` });
+	const pad = page.getByRole("dialog", { name: `${hall!.name}さんの暗証番号` });
 	await typePin(pad, "0000");
-	await expect(pad.getByRole("alert")).toHaveText("番号が違います");
+	await expect(pad.getByRole("alert")).toHaveText("暗証番号が違います");
 	await typePin(pad, pinOf(hall!));
 	await expect(pad).toBeHidden();
 
@@ -53,7 +53,7 @@ test("店長の操作は、店長の番号で 1 回だけ通る。押してい�
 	await target.click();
 	await ledger.panel.getByRole("button", { name: "そのほか" }).click();
 	await page.getByRole("menuitem", { name: "間違えて入れた予約を消す" }).click();
-	const approval = page.getByRole("dialog", { name: "店長の許可が要ります" });
+	const approval = page.getByRole("dialog", { name: "店長の承認が必要です" });
 	// 店長は途中から来る。何を許すのかが、窓だけで分かること
 	await expect(approval).toContainText("消す");
 	await typePin(approval, "000000");
@@ -75,13 +75,13 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	await ledger.open();
 	await expected(ledger).click();
 	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
-	const factor = page.getByRole("dialog", { name: "6 桁の数字で確かめます" });
-	const code = factor.getByLabel("6 桁の数字");
+	const factor = page.getByRole("dialog", { name: "二段階認証" });
+	const code = factor.getByLabel("6 桁のコード");
 	await code.fill("000000");
-	await factor.getByRole("button", { name: "確かめる" }).click();
+	await factor.getByRole("button", { name: "確認する" }).click();
 	await expect(factor).toContainText("数字が違います");
 	await code.fill(SECOND_FACTOR_CODE);
-	await factor.getByRole("button", { name: "確かめる" }).click();
+	await factor.getByRole("button", { name: "確認する" }).click();
 	await expect(factor).toBeHidden();
 	await expect.poll(() => store.received.length).toBe(1);
 });

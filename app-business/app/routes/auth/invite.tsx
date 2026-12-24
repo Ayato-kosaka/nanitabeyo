@@ -14,7 +14,7 @@ import { uiMessages } from "../../ui/messages";
 import { AuthFrame } from "./frame";
 import { authMessages } from "./messages";
 
-/** 使えない招待は、理由ごとに «次にすること» が違う */
+/** 使えない招待は、理由ごとに 「次にすること」 が違う */
 const DEAD_ENDS = {
 	INVITATION_EXPIRED: "inviteExpired",
 	INVITATION_REVOKED: "inviteRevoked",
@@ -83,7 +83,7 @@ function Invite() {
 		setFailure(null);
 		try {
 			const { storeId } = await apiFetch<InvitationAccepted>(`${path}/accept`, { method: "POST" });
-			// 前に読んだ «まだ店が無い» を捨てる。残すと、参加した直後に «店を登録する» が出る
+			// 前に読んだ 「まだ店が無い」 を捨てる。残すと、参加した直後に 「店を登録する」 が出る
 			client.clear();
 			void navigate(storeId ? `/app/${storeId}/ledger` : "/app", { replace: true });
 		} catch (error) {

@@ -17,7 +17,7 @@ const chosen = createExternalStore<string | null>(null);
 
 /**
  * 会社の画面の 1 枚。会社が 2 つ以上ある人は、題の下でどの会社かを選ぶ。
- * 並ぶのは «この画面を開ける会社» だけ（権限の無い会社を選ばせて断らない）。
+ * 並ぶのは 「この画面を開ける会社」 だけ（権限の無い会社を選ばせて断らない）。
  */
 export function OrgPage({
 	title,

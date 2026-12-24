@@ -26,7 +26,7 @@ export function LoginsTab() {
 	const invitations = useInvitations(base);
 	const [isInviting, setIsInviting] = useState(false);
 	const { textOf: textAt } = useRoleText(stores, []);
-	// まとまりの名前は会社の口にしか無い。この店で何ができるかは «まとまり: 店長» で伝わる
+	// 店舗グループの名前は会社の API でしか取れない。店の画面では役割だけを示す
 	const textOf = (row: RoleAssignment) => (row.groupId ? t("viaGroup", { role: role(row.role) }) : textAt(row));
 	const failed = [members, invitations].find((query) => query.error && !query.data);
 	if (failed) return <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />;

@@ -35,7 +35,7 @@ import { staffMessages } from "./staffMessages";
 import { useWhen } from "./when";
 
 type MaxRole = "manager" | "staff" | "viewer";
-/** 端末は 60 秒ごとに知らせてくる。3 回続けて来なければ «つながっていない» とみなす */
+/** 端末は 60 秒ごとに状態を送ってくる。3 回続けて届かなければ未接続とみなす */
 const ONLINE_MS = 3 * 60_000;
 const isOnline = (device: DeviceSummary) =>
 	device.lastSeenAt !== null && Date.now() - Date.parse(device.lastSeenAt) < ONLINE_MS;
@@ -116,7 +116,7 @@ function MaxRoleChoice({ value, onChange }: { value: MaxRole; onChange: (value: 
 	);
 }
 
-/** 名前と強さを決める → コードを出す → 端末が入れると «登録しました» に替わる */
+/** 名前と権限の上限を決める → コードを発行する → 端末で入力されると、登録完了の表示に替わる */
 function NewDeviceSheet({ known, onClose }: { known: readonly DeviceSummary[]; onClose: () => void }) {
 	const t = useT(staffMessages);
 	const { store } = useStore();

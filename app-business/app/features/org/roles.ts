@@ -4,7 +4,7 @@ import { roleMessages } from "../../nav/messages";
 import { orgMessages } from "./messages";
 
 type Named = { id: string; name: string };
-/** «関西: 店長» のような役割の言い方。全店のときは範囲を書かない */
+/** 「関西: 店長」 のような役割の言い方。全店のときは範囲を書かない */
 export function useRoleText(stores: readonly Named[], groups: readonly Named[]) {
 	const t = useT(orgMessages);
 	const role = useT(roleMessages);

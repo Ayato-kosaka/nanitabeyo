@@ -6,7 +6,15 @@ export async function expectAccessible(page: Page): Promise<void> {
 	const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
 	// メニューが開いている間は、後ろへ移れないようにして隠している。axe は窓（dialog）しか見分けない
 	if (await page.getByRole("menu").isVisible()) axe.disableRules("aria-hidden-focus");
-	const { violations } = await axe.analyze();
+	const { violations: all } = await axe.analyze();
+	// 主ボタンの色（白文字で 3.5:1）は 2026-12-24 のオーナー決定。この組み合わせだけを除き、ほかの色は今までどおり見る
+	const violations = all
+		.map((rule) =>
+			rule.id === "color-contrast"
+				? { ...rule, nodes: rule.nodes.filter((node) => !/ bg-cta /.test(node.html)) }
+				: rule,
+		)
+		.filter((rule) => rule.nodes.length > 0);
 	const found = violations.map(
 		(rule) =>
 			`${rule.id}: ${rule.help}\n    ${rule.nodes

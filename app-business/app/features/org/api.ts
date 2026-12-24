@@ -9,19 +9,19 @@ import { failureMessages, failures } from "./messages";
 export const orgPath = (organizationId: string, rest = "") =>
 	`/v1/business/organizations/${encodeURIComponent(organizationId)}${rest}`;
 
-/** 人・役割・端末の読み取り。鍵は道そのもの。書いたあとは «people» をまとめて読み直す（役割を変えると一覧も数も変わる） */
+/** 人・役割・端末の読み取り。クエリのキーは URL。書き込みの後は people をまとめて読み直す（役割を変えると一覧も数も変わる） */
 export function usePeopleQuery<T>(path: string, options: { isEnabled?: boolean; refetchMs?: number } = {}) {
 	return useQuery({
 		queryKey: ["people", path],
 		enabled: options.isEnabled ?? true,
 		refetchInterval: options.refetchMs,
-		// 既定では、切れている間は読みに行かずに «読み込み中» のまま止まる。すぐ失敗させて «つながっていません» を見せる
+		// 既定では、切断中は取得を始めず「読み込み中」のまま止まる。すぐ失敗させて、接続されていないことを表示する
 		networkMode: "always",
 		refetchOnReconnect: true,
 		queryFn: ({ signal }) => apiFetch<T>(path, { signal }),
 	});
 }
-/** base は会社の口か店の口。どちらも同じ形で返る */
+/** base は会社の API か店の API。どちらも同じ形で返る */
 export const useMembers = (base: string) => usePeopleQuery<MemberSummary[]>(`${base}/members`);
 export const useInvitations = (base: string, isEnabled = true) =>
 	usePeopleQuery<InvitationSummary[]>(`${base}/invitations`, { isEnabled });
@@ -46,7 +46,7 @@ export function failureText(error: unknown, t: Translate<FailureKey>): string | 
 
 export type Outcome<T> = { ok: true; data: T } | { ok: false; error: string | null; code: string | null };
 
-/** 書き込み。通っても断られても一覧を読み直す（«もう外れています» のときに古い一覧を残さない） */
+/** 書き込み。成功しても失敗しても一覧を読み直す（ほかの人が先に変更したときに古い一覧を残さない） */
 export function useSend() {
 	const t = useT(failureMessages);
 	const client = useQueryClient();
