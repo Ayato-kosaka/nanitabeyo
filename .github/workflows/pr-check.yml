@@ -528,8 +528,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: 店向けの web の配信の設定 / 本番と main の差の測り方
-        run: node --test scripts/test-business-hosting-config.mjs scripts/test-release-drift.mjs
+      - name: 店向けの web の配信の設定 / 本番と main の差の測り方 / migration の適用先の検査
+        run: node --test scripts/test-business-hosting-config.mjs scripts/test-release-drift.mjs scripts/test-assert-migration-schema-scoped.mjs
 
   business-web:
     name: 店向けの web
