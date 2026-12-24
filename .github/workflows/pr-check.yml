@@ -571,8 +571,7 @@ jobs:
           VITE_COMMIT_SHA: ${{ github.sha }}
           VITE_ENABLE_DEV_TOOLS: "1"
 
-      # 本番の決まりと開発の決まりの両方。そのまま «開発» の方を配り続け、次の通しで使う。
-      # CSP に触れて画面が動かなくなれば、通しが console のエラーで落ちる
+      # 本番の決まりと開発の決まりの両方。最後に残る «開発» の方を、次の通しで配る
       - name: 配信の決まりを HTTP で確かめる
         run: |
           set -euo pipefail
@@ -580,25 +579,75 @@ jobs:
             node scripts/render-business-hosting-config.mjs --target "$target"
             node scripts/check-business-hosting.mjs --config app-business/build/firebase.json
           done
-          node scripts/check-business-hosting.mjs --config app-business/build/firebase.json --serve 5290 &
-          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:5290/
         env:
           VITE_SUPABASE_URL: https://pr-check.supabase.co
           BUSINESS_HOSTING_SITE: pr-check
 
+      - name: ビルドしたものを通しへ渡す
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-web-build
+          path: app-business/build/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # 通しは 1,000 件を超え、1 台では制限時間に近い。画面の大きさ（playwright.config.ts の projects）ごとに分ける。
+  # 1 台が不合格でも残りは止めない（1 回の実行で、不合格をすべて出す）
+  business-e2e:
+    name: 店向けの web の通し（${{ matrix.project }}）
+    needs: business-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [ipad, phone, pc]
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: PNPMをセットアップ
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
+        with:
+          version: 10.8.0
+
+      - name: Node.jsをセットアップ
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: 依存関係をインストール
+        run: pnpm install --frozen-lockfile
+
       - name: Playwright のブラウザを入れる
         run: pnpm --filter e2e-business exec playwright install --with-deps chromium
 
+      - name: ビルドしたものを受け取る
+        uses: actions/download-artifact@v4
+        with:
+          name: business-web-build
+          path: app-business/build/
+
+      # 本番と同じ応答の見出し（CSP など）で配る。CSP に触れて画面が動かなくなれば、通しが console のエラーで落ちる
       - name: お試しモードの通し
-        run: pnpm --filter e2e-business test
+        run: |
+          set -euo pipefail
+          node scripts/check-business-hosting.mjs --config app-business/build/firebase.json --serve 5290 &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:5290/
+          pnpm --filter e2e-business exec playwright test --project "$PROJECT"
         env:
+          PROJECT: ${{ matrix.project }}
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:5290
 
       - name: 通しの結果を残す
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: business-web-report
+          name: business-web-report-${{ matrix.project }}
           path: |
             e2e-business/playwright-report/
             e2e-business/test-results/
