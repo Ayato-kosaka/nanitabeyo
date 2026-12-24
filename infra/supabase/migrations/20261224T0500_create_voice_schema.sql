@@ -10,7 +10,7 @@
 -- ==============================================================================
 CREATE SCHEMA IF NOT EXISTS voice;
 
-CREATE TABLE IF NOT EXISTS voice.store_settings (
+CREATE TABLE IF NOT EXISTS voice.voice_settings (
   store_id            uuid PRIMARY KEY REFERENCES business.stores(id) ON DELETE CASCADE,
   is_enabled          boolean NOT NULL DEFAULT false,
   paused_until        timestamptz NULL,
