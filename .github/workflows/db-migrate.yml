@@ -181,7 +181,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
+          # 依存関係をインストールしない実行で cache を指定すると、保存するフォルダが無く、最後に失敗と判定される
+          cache: ${{ inputs.target_schema == 'dev' && !inputs.dry_run && inputs.regenerate_prisma && 'pnpm' || '' }}
 
       - name: psql をインストール
         shell: bash
