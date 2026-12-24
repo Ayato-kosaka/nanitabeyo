@@ -7,13 +7,18 @@ export type ImportedStatus = Extract<
 	"requested" | "confirmed" | "seated" | "left" | "cancelled" | "no_show"
 >;
 
+const BEFORE_VISIT = /未来店|未着席|未入店|来店予定|来店前|来店待ち/;
+
 /** 上から順に見る。«無断キャンセル» を «キャンセル» と、«未来店» を «来店» と読まないため */
-const PATTERNS: readonly [RegExp, ImportedStatus][] = [
+const PATTERNS: readonly [RegExp, ImportedStatus | null][] = [
 	[/無断|ノーショ[ーウ]|no[-_]?show|来店なし|来店せず|不来店/, "no_show"],
-	[/未来店|来店予定|来店前|来店待ち/, "confirmed"],
+	[BEFORE_VISIT, "confirmed"],
+	[/未確定|未承認|未回答/, "requested"],
+	// «未予約» «キャンセル不可» «取消なし»。打ち消している言葉を、打ち消す前の意味で読まない
+	[/未(?:予約|受付|完了|終了|会計|精算|キャンセル|取消|確認|定)|(?:不可|なし|無し|ない|せず|停止)$/, null],
 	[/キャンセル待ち|順番待ち|waitlist/, "requested"],
 	[/キャンセル|取消|取り消し|中止|辞退|お断り|cancell?ed|cancell?ation|declined|cxl|不成立/, "cancelled"],
-	[/未確定|仮予約|仮押|^仮$|返事待ち|返答待ち|確認待ち|承認待ち|リクエスト|pending|requested|tentative/, "requested"],
+	[/仮予約|仮押|^仮$|返事待ち|返答待ち|確認待ち|承認待ち|リクエスト|pending|requested|tentative/, "requested"],
 	[/来店済|会計済|退店|完了|終了|精算済|利用済|visited|completed?|finished|departed|left|^paid$/, "left"],
 	[/来店中|着席|入店|食事中|在席|seated|arrived/, "seated"],
 	[/^(?:来店|済|済み|来店あり)$/, "left"],
@@ -34,7 +39,7 @@ export function parseStatus(raw: string): StatusResult {
 	const found = PATTERNS.find(([pattern]) => pattern.test(text));
 	return {
 		status: found?.[1] ?? null,
-		isUnknown: !found,
-		isBeforeVisit: /未来店|来店予定|来店前|来店待ち/.test(text),
+		isUnknown: !found?.[1],
+		isBeforeVisit: BEFORE_VISIT.test(text),
 	};
 }

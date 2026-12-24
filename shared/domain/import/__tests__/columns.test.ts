@@ -280,3 +280,75 @@ test("AI の答えは下書き。はっきり当てた列は変えず、知ら�
 	);
 	assert.ok(merged[2].confidence <= 0.85);
 });
+
+test("予約: «予約日» は、来店日の列があれば受け付けた日、無ければ来店の日", () => {
+	const received = map(
+		"予約番号,予約日,来店日,来店時間,人数,氏名\nA-1,2026/12/01,2026/12/31,18:00,2,見本 花子\n",
+		"future_reservations",
+	);
+	assert.deepEqual([received.予約日, received.来店日], ["received_at", "date"]);
+	const swapped = map(
+		"来店日,予約日,来店時間,人数,氏名\n2026/12/31,2026/12/01,18:00,2,見本 花子\n",
+		"future_reservations",
+	);
+	assert.deepEqual([swapped.予約日, swapped.来店日], ["received_at", "date"]);
+	const visit = map("予約日,予約時間,人数,氏名\n2026/12/31,18:00,2,見本 花子\n", "future_reservations");
+	assert.equal(visit.予約日, "date");
+	const both = map(
+		"予約日時,ご来店日時,人数,氏名\n2026/12/01 10:00,2026/12/31 18:00,2,見本 花子\n",
+		"future_reservations",
+	);
+	assert.deepEqual([both.予約日時, both.ご来店日時], ["received_at", "date_time"]);
+});
+
+test("名前: 括弧の中の «セイ・メイ・カナ・姓・名» で、読みと姓名を取り違えない", () => {
+	const row = "見本,花子,ミホン,ハナコ,09000000001";
+	for (const headers of [
+		"お名前（姓）,お名前（名）,お名前（セイ）,お名前（メイ）,電話",
+		"氏名(姓),氏名(名),氏名(姓カナ),氏名(名カナ),電話",
+		"姓,名,姓（カナ）,名（カナ）,電話",
+		"お客様姓,お客様名（名）,セイ,メイ,電話",
+	]) {
+		const found = Object.values(map(`${headers}\n${row}\n`, "guests"));
+		assert.deepEqual(found, ["last_name", "first_name", "last_name_kana", "first_name_kana", "phone"], headers);
+	}
+	const [name, kana] = Object.values(map("お名前,お名前（カナ）\n見本 花子,ミホン ハナコ\n", "guests"));
+	assert.deepEqual([name, kana], ["name", "name_kana"]);
+});
+
+test("足りない項目: 過去の予約の人数、開店だけで閉店の無い営業時間に、始める前に気づく", () => {
+	const missing = (csv: string, kind: ImportKind) => missingFields(kind, open(csv, kind).map.columns).length;
+	assert.equal(missing("来店日,氏名\n2026/11/3,見本 花子\n", "past_reservations"), 1);
+	assert.equal(missing("来店日,人数,氏名\n2026/11/3,2,見本 花子\n", "past_reservations"), 0);
+	assert.ok(missing("曜日,開店\n月,11:00\n", "hours") > 0);
+	assert.equal(missing("曜日,開店,閉店\n月,11:00,22:00\n", "hours"), 0);
+});
+
+test("メニュー: 品名の列が無い表の «メニュー» は品名。ただし確度は下げて確かめてもらう", () => {
+	const guesses = guessColumns(read("メニュー,価格\nサラダ,880\nスープ,500\n"), "menus");
+	assert.deepEqual(
+		guesses.map(({ field }) => field),
+		["name", "price"],
+	);
+	assert.ok(guesses[0].confidence < 0.9);
+	assert.deepEqual(Object.values(map("メニュー,品名,価格\nランチ,サラダ,880\n", "menus")), ["menu", "name", "price"]);
+});
+
+test("AI に渡す見出し: 中身が見出しの所にある列だけを伏せ、本当の見出しは渡す", () => {
+	const rows = Array.from({ length: 6 }, (_, i) => `見本 花子,09000000${String(i).padStart(3, "0")},窓ぎわ`).join("\n");
+	// 見出しの無いファイルを、店が «1 行目が見出し» と決めた
+	const wrong = buildAiColumnRequest(read(`見本 太郎,090-0000-0009,左きき\n${rows}`, { headerRowNo: 1 }), "guests");
+	assert.doesNotMatch(JSON.stringify(wrong.columns), /見本|太郎|0009|左きき/);
+	const headers = (csv: string) =>
+		buildAiColumnRequest(read(csv, { headerRowNo: 1 }), "guests").columns.map(({ header }) => header);
+	assert.deepEqual(headers(`氏名,電話番号,連絡のしかた\n${rows.replace(/窓ぎわ/g, "SMS 1")}`), [
+		"氏名",
+		"電話番号",
+		"連絡のしかた",
+	]);
+	// 1 列だけが客の名前（紹介した人など）でも、その名前は渡さない
+	const mixed = headers(`氏名,電話番号,見本 三郎\n${rows.replace(/窓ぎわ/g, "鈴木 次郎")}`);
+	assert.deepEqual(mixed, ["氏名", "電話番号", "漢漢 漢漢"]);
+	const surnames = headers(`氏名,電話番号,三田\n${rows.replace(/窓ぎわ/g, "鈴木")}`);
+	assert.ok(!surnames.includes("三田"), JSON.stringify(surnames));
+});

@@ -11,13 +11,13 @@ import { toInstant, toServiceTime } from "../serviceDate";
 import { parseCount, parseList, parseParty, parsePrice } from "./amounts";
 import type { ColumnMap } from "./columns";
 import { convertRows, type RowEdits, type RowReader } from "./convert";
-import { parseDate, parseDuration, parseTime, parseTimeRanges, type DateOptions } from "./dateTime";
+import { parseDate, parseDuration, parseTime, parseTimeRanges, parseTimeSpan, type DateOptions } from "./dateTime";
 import { columnDateOrder } from "./guests";
 import type { ImportRow, NoteCode } from "./notes";
 import { parsePersonFields } from "./personFields";
 import type { ImportTable } from "./read";
 import { parseStatus, type ImportedStatus } from "./status";
-import { nameKey, nfkc, shortHash } from "./text";
+import { nameKey, nfkc, shortHash, splitItems } from "./text";
 
 export type ReservationImportKind = "future_reservations" | "past_reservations";
 
@@ -107,20 +107,25 @@ export function convertReservations(
 		const when = readWhen(reader, dates, options, isPast);
 		const people = readPeople(reader);
 		const person = parsePersonFields(reader, { areaCode: options.areaCode });
-		const status = readStatus(reader, isPast);
+		const { status, isUnread: isStatusUnread } = readStatus(reader, isPast);
 		const course = readCourses(reader, people.party, courses);
 		const table_ = readTables(reader, tables);
 		const received = parseDate(reader.get("received_at"), receivedAt);
 
 		const rawBill = reader.get("bill");
 		const bill = parsePrice(rawBill);
-		if (bill.issue) reader.note("check", "bill", bill.issue, rawBill);
+		if (bill.issue)
+			reader.note("check", "bill", bill.issue, rawBill, bill.amount === null ? null : String(bill.amount));
 
 		const staff = reader.get("staff");
 		const isNameOnly = person.phoneE164 === null && person.email === null;
 		const notes = [
 			reader.get("staff_note"),
 			staff && `担当: ${staff}`,
+			// 読めなかった値は、確かめたあとで探せるようにメモへ残す
+			bill.amount === null && bill.issue !== null ? `前の台帳の会計額: ${rawBill}` : "",
+			isStatusUnread ? `前の台帳の状態: ${reader.get("status")}` : "",
+			when?.unreadStay ? `前の台帳の滞在: ${when.unreadStay}` : "",
 			...table_.remarks,
 			...person.remarks,
 			// 電話もメールも無い予約は顧客を作らないので、読みと会社の置き場がここしか無い
@@ -139,7 +144,9 @@ export function convertReservations(
 			key,
 			record: {
 				externalId: givenId || key,
-				...when,
+				serviceDate: when.serviceDate,
+				startMinute: when.startMinute,
+				durationMinutes: when.durationMinutes,
 				startMs,
 				partySize: people.party,
 				childCount: people.children,
@@ -164,7 +171,10 @@ export function convertReservations(
 	});
 }
 
-type When = Pick<ImportedReservation, "serviceDate" | "startMinute" | "durationMinutes">;
+type When = Pick<ImportedReservation, "serviceDate" | "startMinute" | "durationMinutes"> & {
+	/** 終わりの時刻か滞在の時間が書いてあるのに、読めなかった */
+	unreadStay: string | null;
+};
 
 function readWhen(
 	reader: RowReader,
@@ -230,7 +240,9 @@ function readWhen(
 	if (rawEnd) {
 		// «2026/12/24 20:00» のように日付つきで入っていることもある
 		const asDate = parseDate(rawEnd, { ...dates.date, purpose: "any" });
-		endMinute = parseTime(rawEnd).minute ?? asDate.minute;
+		// «午後6時» «8時» と、午後を始めにだけ書く
+		const span = rawTime ? parseTimeSpan(rawTime, rawEnd).slot : null;
+		endMinute = span?.endMinute ?? parseTime(rawEnd).minute ?? asDate.minute;
 	}
 	let durationMinutes: number | null = null;
 	if (endMinute !== null) {
@@ -245,7 +257,8 @@ function readWhen(
 		if (parsed.issue) reader.note("check", "duration", parsed.issue, rawDuration);
 		durationMinutes = parsed.minutes;
 	}
-	return { serviceDate: date, startMinute, durationMinutes };
+	const unreadStay = durationMinutes === null ? rawEnd || rawDuration || null : null;
+	return { serviceDate: date, startMinute, durationMinutes, unreadStay };
 }
 
 const minuteText = (minute: number | null) =>
@@ -276,25 +289,26 @@ function readPeople(reader: RowReader): { party: number | null; children: number
 	return { party, children };
 }
 
-function readStatus(reader: RowReader, isPast: boolean): ImportedReservation["status"] {
+function readStatus(reader: RowReader, isPast: boolean): { status: ImportedReservation["status"]; isUnread: boolean } {
 	const raw = reader.get("status");
 	const { status, isUnknown, isBeforeVisit } = parseStatus(raw);
-	const assumed = isPast ? "left" : "confirmed";
+	const read = (as: ImportedReservation["status"], isUnread = false) => ({ status: as, isUnread });
 	if (isUnknown) {
+		const assumed = isPast ? "left" : "confirmed";
 		reader.note("check", "status", "status_unknown", raw, assumed);
-		return assumed;
+		return read(assumed, true);
 	}
-	if (status === "cancelled" || status === "no_show") return status;
+	if (status === "cancelled" || status === "no_show") return read(status);
 	if (!isPast) {
 		if (status === "requested") reader.note("check", "status", "status_tentative", raw, "confirmed");
-		return "confirmed";
+		return read("confirmed");
 	}
 	// 過ぎた予約が «来店前» «返事待ち» のまま残っている。来たのかどうか分からない
 	if (isBeforeVisit || status === "requested") {
 		reader.note("check", "status", "status_assumed", raw, "no_show");
-		return "no_show";
+		return read("no_show");
 	}
-	return "left";
+	return read("left");
 }
 
 function readCourses(
@@ -312,13 +326,13 @@ function readCourses(
 	const price = parsePrice(rawPrice);
 	const count = parseCount(reader.get("course_count")).value;
 	// «見本コース×4、飲み放題×4»。名前の中の «/» は割らない
-	return raw
-		.replace(/([×x*]\s?\d{1,3}\s*(?:名様?|人前?|個|つ)?)\s*[,，/／]/gi, "$1\n")
-		.split(/[、\n]/)
-		.map((part) => part.trim())
-		.filter((part) => part !== "")
+	const text = raw.includes("「")
+		? raw
+		: raw.replace(/([×x*]\s?\d{1,3}\s*(?:名様?|人前?|個|つ)?)\s*[,，/／]/gi, "$1\n");
+	return splitItems(text, /[、\n]/)
+		.map(({ text: part }) => part)
 		.map((part, index) => {
-			const matched = /^(.*?)\s*[×x*]\s*(\d{1,3})\s*(?:名様?|人前?|個|つ)?$/i.exec(nfkc(part));
+			const matched = /^(.*?)\s*[×xｘ*＊]\s*([\d０-９]{1,3})\s*(?:名様?|人前?|個|つ)?$/i.exec(part);
 			const name = reader.cut("course", matched ? matched[1] : part, 100);
 			// «見本コース 5,000円»
 			const priced = /^(.+?)[\s(]*[¥\\]?\s*(\d{1,3}(?:,\d{3})+|\d{3,6})円\)?$/.exec(nfkc(name));
@@ -328,7 +342,7 @@ function readCourses(
 			return {
 				courseId: course?.id ?? null,
 				name: course?.name ?? name,
-				quantity: Math.max(1, matched ? Number(matched[2]) : (count ?? party ?? 1)),
+				quantity: Math.max(1, matched ? Number(nfkc(matched[2])) : (count ?? party ?? 1)),
 				unitAmount: (index === 0 ? price.amount : null) ?? written,
 			};
 		});
@@ -343,10 +357,9 @@ function readTables(
 	const whole = known.get(nameKey(raw));
 	const names = whole
 		? [raw]
-		: raw
-				.split(/[、,，+＋/／&＆\n]+|\s+と\s+/)
-				.map((part) => part.trim())
-				.filter(Boolean);
+		: splitItems(raw, /[、,，+＋/／&＆\n]/).flatMap(({ text, isLiteral }) =>
+				isLiteral ? [text] : text.split(/\s+と\s+/).filter(Boolean),
+			);
 	const ids: string[] = [];
 	const unknown: string[] = [];
 	for (const name of names) {

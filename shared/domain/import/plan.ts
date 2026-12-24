@@ -12,16 +12,18 @@ import { createGuestIndex, type AskReason, type ExistingGuest } from "./match";
 import {
 	isEmptyValue,
 	isSameValue,
+	keepUnread,
 	threeWay,
 	type FieldChanges,
+	type FieldColumns,
 	type FieldRules,
 	type KeptField,
 	type PreviousRow,
 } from "./merge";
-import type { ImportRow } from "./notes";
+import type { ImportRow, RowNote } from "./notes";
 import { areSamePerson } from "./person";
 import type { TableCounts } from "./read";
-import { nameKey, truncate } from "./text";
+import { nameKey, shortHash, truncate } from "./text";
 
 export type SkipReason =
 	/** 店が «入れない» を選んだ */
@@ -30,6 +32,8 @@ export type SkipReason =
 	| "blocked"
 	/** 区分の見出しの行 */
 	| "heading"
+	/** ひな形に書いてある見本の行 */
+	| "example"
 	/** 前に取り込んだあと、店が消した */
 	| "removed_by_store"
 	/** この先の予約の取り込みで、もう終わっている予約 */
@@ -118,7 +122,8 @@ export function summarizePlan<R>(actions: readonly PlanAction<R>[], counts: Tabl
 		ask,
 		keptFields,
 		isBalanced,
-		isReady: isBalanced && ask === 0,
+		// 全部の行が «入れられない» なら、始めても何も起きない
+		isReady: isBalanced && ask === 0 && (skippedBy.blocked ?? 0) < data,
 	};
 }
 
@@ -151,17 +156,19 @@ export function toPreviousRows<R>(
 	});
 }
 
+export type UsableRow<R> = { rowNo: number; key: string; record: R; notes: readonly RowNote[] };
+
 /** 飛ばす行と、使える行に分ける */
 export function splitUsable<R>(rows: readonly ImportRow<R>[]): {
-	usable: { rowNo: number; key: string; record: R }[];
+	usable: UsableRow<R>[];
 	skipped: PlanAction<R>[];
 } {
-	const usable: { rowNo: number; key: string; record: R }[] = [];
+	const usable: UsableRow<R>[] = [];
 	const skipped: PlanAction<R>[] = [];
-	for (const { rowNo, key, record, skipReason } of rows) {
+	for (const { rowNo, key, record, skipReason, notes } of rows) {
 		if (skipReason !== null) skipped.push({ type: "skip", rowNo, reason: skipReason });
 		else if (record === null) skipped.push({ type: "skip", rowNo, reason: "blocked" });
-		else usable.push({ rowNo, key, record });
+		else usable.push({ rowNo, key, record, notes });
 	}
 	return { usable, skipped };
 }
@@ -234,6 +241,15 @@ const GUEST_RULES: FieldRules<ImportedGuest> = {
 	firstVisitOn: { how: "value" },
 	lastVisitOn: { how: "value" },
 };
+const GUEST_COLUMNS: FieldColumns<ImportedGuest> = {
+	phoneE164: ["phone", "phone2"],
+	email: ["email"],
+	birthday: ["birthday"],
+	isVip: ["is_vip"],
+	importedVisitCount: ["visit_count"],
+	firstVisitOn: ["first_visit_on"],
+	lastVisitOn: ["last_visit_on"],
+};
 const NOTE_LIMIT = 4000;
 
 const union = (a: readonly string[], b: readonly string[]) => {
@@ -249,11 +265,42 @@ const hasKanji = (text: string) => /[\u3400-\u9fff\uf900-\ufaff]/.test(text);
 const isBetterName = (current: string, incoming: string) =>
 	isFullerName(current, incoming) || (!hasKanji(current) && !/[a-z]/i.test(current) && hasKanji(incoming));
 
+/** 断ったあとの同意か。断る前の古い «同意した日» で、断った客へ広告を送り始めない */
+const isNewConsent = (
+	{ marketingRefusedOn }: Pick<ExistingGuest, "marketingRefusedOn">,
+	{ marketingOptIn, marketingAgreedOn }: ImportedGuest,
+) => marketingOptIn && (!marketingRefusedOn || (marketingAgreedOn !== null && marketingAgreedOn > marketingRefusedOn));
+
+/**
+ * もう一度上げた行。**断った印だけは、項目ごとの突き合わせに任せない。** 断りは «同意» の欄ではなく
+ * 別の欄に来るので、同意の欄だけを比べると «変化なし» になり、断った客へ送り続ける
+ */
+function changeAgain(base: ImportedGuest, current: ExistingGuest, next: ImportedGuest): FieldChanges<ImportedGuest> {
+	const changes = threeWay(GUEST_RULES, base, { ...base, ...current }, next);
+	const { marketingOptIn: _patched, ...patch } = changes.patch;
+	const { marketingOptIn: _was, ...before } = changes.before;
+	const isRefusedNow = next.marketingOptOut && !base.marketingOptOut;
+	const wants = isRefusedNow
+		? false
+		: _patched === true
+			? isNewConsent(current, next)
+			: (_patched ?? current.marketingOptIn);
+	if (wants === current.marketingOptIn) return { ...changes, patch, before };
+	return {
+		patch: { ...patch, marketingOptIn: wants },
+		before: { ...before, marketingOptIn: current.marketingOptIn },
+		kept: changes.kept.filter(({ field }) => field !== "marketingOptIn"),
+	};
+}
+
 /**
  * いる客へ足し込む。**空いている所だけを埋め、店が入れた値は上書きしない。**
  * 違う値は kept で返し、画面で «変えなかった所» として見せる。
  */
-export function fillGuest(current: GuestRecord, incoming: ImportedGuest): FieldChanges<ImportedGuest> {
+export function fillGuest(
+	current: GuestRecord & Pick<ExistingGuest, "marketingRefusedOn">,
+	incoming: ImportedGuest,
+): FieldChanges<ImportedGuest> {
 	const next: GuestRecord = { ...current };
 	const kept: KeptField[] = [];
 	for (const field of ["nameKana", "company", "phoneE164", "email", "birthday", "preferences"] as const) {
@@ -268,7 +315,7 @@ export function fillGuest(current: GuestRecord, incoming: ImportedGuest): FieldC
 	next.tags = union(current.tags, incoming.tags);
 	next.isVip = current.isVip || incoming.isVip;
 	next.isBlocked = current.isBlocked || incoming.isBlocked;
-	next.marketingOptIn = !incoming.marketingOptOut && (current.marketingOptIn || incoming.marketingOptIn);
+	next.marketingOptIn = !incoming.marketingOptOut && (current.marketingOptIn || isNewConsent(current, incoming));
 	// 足し算にすると、控えの無い古い取り込みと重なったときに回数が倍になる
 	next.importedVisitCount = Math.max(current.importedVisitCount, incoming.importedVisitCount);
 	next.firstVisitOn = earlier(current.firstVisitOn, incoming.firstVisitOn);
@@ -299,6 +346,10 @@ function withoutCounts(record: ImportedGuest, own: GuestRecord): ImportedGuest {
 	return { ...record, importedVisitCount, firstVisitOn, lastVisitOn, note: note || null };
 }
 
+/** 元の台帳の同じ記録か。書き出しを 2 回つなげたファイル・予約ごとに客を並べたファイルで重なる */
+const isSameRecord = (a: ImportedGuest, b: ImportedGuest) =>
+	a.externalId === null && b.externalId === null ? isSameValue(a, b) : a.externalId === b.externalId;
+
 /** 同じファイルの 2 行を 1 人にまとめる。入り切らない値はメモへ移す */
 export function mergeRows(first: ImportedGuest, second: ImportedGuest): ImportedGuest {
 	const { patch, kept } = fillGuest(first, second);
@@ -319,8 +370,10 @@ export function mergeRows(first: ImportedGuest, second: ImportedGuest): Imported
 		...merged,
 		externalId: first.externalId ?? second.externalId,
 		note: truncate([merged.note, ...lines].filter(Boolean).join("\n"), NOTE_LIMIT) || null,
-		// 元の台帳で 2 人に分かれていた回数は、足して 1 人分になる
-		importedVisitCount: first.importedVisitCount + second.importedVisitCount,
+		// 元の台帳で 2 人に分かれていた回数は、足して 1 人分になる。同じ記録が 2 回出てきただけなら足さない
+		importedVisitCount: isSameRecord(first, second)
+			? Math.max(first.importedVisitCount, second.importedVisitCount)
+			: first.importedVisitCount + second.importedVisitCount,
 		marketingOptOut: first.marketingOptOut || second.marketingOptOut,
 		marketingOptIn:
 			!first.marketingOptOut && !second.marketingOptOut && (first.marketingOptIn || second.marketingOptIn),
@@ -328,7 +381,7 @@ export function mergeRows(first: ImportedGuest, second: ImportedGuest): Imported
 	};
 }
 
-type Group = { rowNo: number; key: string; record: ImportedGuest; mergedRowNos: number[] };
+type Group = UsableRow<ImportedGuest> & { mergedRowNos: number[] };
 
 /**
  * 前に上げたときのどの行かを探す。
@@ -364,7 +417,14 @@ function matchPrevious(
 	const byPhone = indexBy((row) => row.record.phoneE164);
 	const byRow = indexBy((row) => `${row.rowNo}|${nameKey(row.record.name)}`);
 	const byName = indexBy((row) => nameKey(row.record.name));
-	pass((group) => (byKey.get(group.key) ?? []).slice(0, 1));
+	// 顧客番号のつもりの列が、ただの行番号（1, 2, 3 …）のことがある。1 行足して振り直した表で番号だけを
+	// 信じると、別の客の名前と電話で上書きする。名前も電話も違う・その名前の行がほかにあるなら、番号では決めない
+	const isRenumbered = (row: PreviousRow<ImportedGuest>, { record }: Group) => {
+		if (areSamePerson(row.record, record)) return false;
+		const [was, now] = [row.record.phoneE164, record.phoneE164];
+		return (was !== null && now !== null && was !== now) || byName.has(nameKey(record.name));
+	};
+	pass((group) => (byKey.get(group.key) ?? []).filter((row) => !isRenumbered(row, group)).slice(0, 1));
 	pass((group) =>
 		(byPhone.get(group.record.phoneE164 ?? "") ?? []).filter((row) => areSamePerson(row.record, group.record)),
 	);
@@ -398,15 +458,23 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 		return ("rowNo" in choice ? groupOfRow.has(choice.rowNo) : existing.has(choice.guestId)) ? choice : null;
 	};
 	const fileIndex = createGuestIndex<number>();
-	const pending: { row: (typeof usable)[number]; reason: AskReason; candidates: number[] }[] = [];
-	const open = (row: (typeof usable)[number]) => {
-		const group: Group = { ...row, mergedRowNos: [] };
+	const groupOfNumber = new Map<string, Group>();
+	const usedKeys = new Set<string>();
+	const pending: { row: UsableRow<ImportedGuest>; reason: AskReason; candidates: number[] }[] = [];
+	const open = (row: UsableRow<ImportedGuest>) => {
+		// 同じ番号に別の人がいる表（家族で 1 つの会員番号）。鍵まで同じだと、上げ直したときに取り違える
+		const key = usedKeys.has(row.key) ? `${row.key}|${shortHash(nameKey(row.record.name))}` : row.key;
+		usedKeys.add(key);
+		const group: Group = { ...row, key, mergedRowNos: [] };
+		if (row.record.externalId && !groupOfNumber.has(row.record.externalId))
+			groupOfNumber.set(row.record.externalId, group);
 		groups.push(group);
 		groupOfRow.set(row.rowNo, group);
 		fileIndex.add(row.rowNo, row.record);
 	};
-	const join = (row: (typeof usable)[number], group: Group) => {
+	const join = (row: UsableRow<ImportedGuest>, group: Group) => {
 		group.record = mergeRows(group.record, row.record);
+		group.notes = [...group.notes, ...row.notes];
 		group.mergedRowNos.push(row.rowNo);
 		groupOfRow.set(row.rowNo, group);
 		// 2 行目にだけあった電話・メールでも、この先の行が見つかるようにする
@@ -426,6 +494,12 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 				join(row, target);
 				continue;
 			}
+		}
+		// 番号が同じで名前も合えば、電話が無くても同じ客
+		const sameNumber = groupOfNumber.get(row.record.externalId ?? "");
+		if (sameNumber && choice === null && areSamePerson(sameNumber.record, row.record)) {
+			join(row, sameNumber);
+			continue;
 		}
 		const match = fileIndex.find(row.record);
 		if (match.type === "same") {
@@ -458,7 +532,7 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 		existingIndex.add(id, next);
 	};
 	for (const group of groups) {
-		const { rowNo, key, record, mergedRowNos } = group;
+		const { rowNo, key, record, notes, mergedRowNos } = group;
 		const row = { rowNo, key, record };
 		const before = previous.get(rowNo);
 		if (before) {
@@ -466,8 +540,8 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 			const current = existing.get(before.targetId);
 			if (!current) actions.push({ type: "skip", rowNo, reason: "removed_by_store" });
 			else {
-				const asImported: ImportedGuest = { ...before.record, ...current };
-				change(row, before.targetId, threeWay(GUEST_RULES, before.record, asImported, record));
+				const next = keepUnread(record, before.record, notes, GUEST_COLUMNS);
+				change({ ...row, record: next }, before.targetId, changeAgain(before.record, current, next));
 			}
 			continue;
 		}

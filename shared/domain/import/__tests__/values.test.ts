@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseAllergens } from "../allergens";
-import { parseCount, parseFlag, parseList, parseParty, parsePrice } from "../amounts";
-import { inferDateOrder, parseDate, parseDays, parseDuration, parseTime, parseTimeRanges } from "../dateTime";
+import { parseCount, parseFlag, parseItems, parseList, parseParty, parsePrice } from "../amounts";
+import {
+	inferDateOrder,
+	parseDate,
+	parseDays,
+	parseDuration,
+	parseTime,
+	parseTimeRanges,
+	parseTimeSpan,
+} from "../dateTime";
 import { areSamePerson, parseEmails, parseKana, parseName, splitPersonName } from "../person";
 import { parsePhones, phoneForExport } from "../phone";
 import { parseStatus } from "../status";
-import { cleanCell, nameKey } from "../text";
+import { cleanCell, nameKey, quoteItem } from "../text";
+import { cpuMs } from "./helpers";
 
 const numbers = (raw: string, areaCode?: string) => parsePhones(raw, { areaCode }).phones.map(({ e164 }) => e164);
 
@@ -64,7 +73,7 @@ test("電話: 1 通りに決まらないものは直さず、理由を返す", (
 		assert.deepEqual(parsePhones(blank), { phones: [], fixes: [], issue: null, rest: "" });
 });
 
-test("電話: 書き出すときは 090-1234-5678 の形にし、読み直すと同じ番号に戻る", () => {
+test("電話: 書き出すときは 090-0000-0001 の形にし、読み直すと同じ番号に戻る", () => {
 	for (const e164 of ["+819000000001", "+81300000001", "+81450000001", "+81120000001", "+12120000001"]) {
 		assert.deepEqual(numbers(phoneForExport(e164)), [e164]);
 	}
@@ -371,4 +380,186 @@ test("アレルギー: 知らない言葉を必ず返す", () => {
 	});
 	assert.deepEqual(parseAllergens("卵 小麦 醤油"), { codes: ["egg", "wheat"], unknown: ["醤油"], isNone: false });
 	assert.deepEqual(parseAllergens("なし").isNone, true);
+});
+
+test("数: 離れた所にある数字を、つないで 1 つの数にしない", () => {
+	const party = (raw: string) => [parseParty(raw).party, parseParty(raw).issue];
+	assert.deepEqual(party("4名 2卓"), [4, "count_extra"]);
+	assert.deepEqual(party("4名×2"), [8, "count_multiplied"]);
+	assert.deepEqual(party("男2 女2"), [4, null]);
+	assert.deepEqual(party("4名 2階 個室1"), [4, "count_extra"]);
+	assert.equal(party("2卓")[0], null, "卓の数は人数ではない");
+	for (const raw of ["3回 2024年", "12 34", "1回(5月)"]) {
+		const { value, issue } = parseCount(raw);
+		assert.ok(value === null || issue !== null || value < 100, `${raw} → ${value}`);
+	}
+	for (const raw of ["2名 090-0000-0001", "10-12-31", "4名 18:00"]) {
+		const { party: read, issue } = parseParty(raw);
+		assert.ok(read === null || (read < 100 && issue !== null), `${raw} → ${read} ${issue}`);
+	}
+});
+
+test("数: 算用数字と漢数字が混じっても、1 つの数として読む。読めない数は空にして知らせる", () => {
+	const amounts: [string, number][] = [
+		["1万円", 10_000],
+		["1万5千円", 15_000],
+		["1万5,000円", 15_000],
+		["2千5百円", 2_500],
+		["千二百円", 1_200],
+		["１．５万円", 15_000],
+		["三千円", 3_000],
+		["1万2千3百円", 12_300],
+	];
+	for (const [raw, expected] of amounts) assert.equal(parsePrice(raw).amount, expected, raw);
+	for (const raw of ["$10", "10ドル", "€8.50", "USD 12"]) {
+		assert.deepEqual([parsePrice(raw).amount, parsePrice(raw).issue], [null, "price_invalid"], raw);
+	}
+	assert.equal(parseCount("十二回").value, 12);
+	assert.equal(parseParty("十名").party, 10);
+});
+
+test("時刻: «午後» «夜» を始めにだけ書いた範囲と、日をまたぐ時刻", () => {
+	const minutes = (raw: string) => {
+		const { slots, issue } = parseTimeRanges(raw);
+		return slots.length > 0 ? slots.map(({ startMinute, endMinute }) => [startMinute, endMinute]) : issue;
+	};
+	assert.deepEqual(minutes("午後5時〜11時"), [[1020, 1380]]);
+	assert.deepEqual(minutes("午前11時〜3時"), [[660, 900]]);
+	assert.deepEqual(minutes("夜6時〜2時"), [[1080, 1560]]);
+	assert.deepEqual(minutes("5pm-11"), [[1020, 1380]]);
+	assert.deepEqual(minutes("午前11時〜午後10時"), [[660, 1320]]);
+	assert.deepEqual(minutes("ランチ 11:30〜14:30 ディナー 17:30〜22:00 2部制"), [
+		[690, 870],
+		[1050, 1320],
+	]);
+	// 昼か夜中か決まらないものは、当てずに店へ返す
+	assert.equal(minutes("11:00〜2:00"), "hours_ambiguous");
+	assert.equal(minutes("5-11pm"), "hours_ambiguous");
+	// 2 つ目の営業時間が読めないのに、1 つ目だけを入れない
+	assert.equal(minutes("11:00〜14:00、17:00〜"), "hours_invalid");
+	assert.equal(parseTimeRanges("17:00〜23:00 L.O.30分前").lastOrderMinute, 1350);
+	for (const [raw, minute] of [
+		["夜12時", 1440],
+		["夜1時", 1500],
+		["深夜11時", 1380],
+		["昼12時", 720],
+		["午後12時", 720],
+		["深夜0時", 1440],
+	] as const)
+		assert.equal(parseTime(raw).minute, minute, raw);
+	assert.deepEqual(parseTimeSpan("午後5時", "11時").slot, { startMinute: 1020, endMinute: 1380 });
+	assert.equal(parseTimeSpan("11:00", "2:00").issue, "hours_ambiguous");
+});
+
+test("名前: 敬称を外した残りが 1 字のかなになるものは、名前の一部", () => {
+	for (const name of ["アサマ", "カサマ", "ミサマ", "みさん", "アサマ タロウ"]) {
+		assert.equal(parseName(name).name, name);
+		assert.equal(parseKana(name).kana, parseKana(parseKana(name).kana ?? "").kana, name);
+	}
+	assert.equal(parseKana("アサマ").kana, "アサマ");
+	assert.equal(parseKana("ミホンサマ").kana, "ミホン");
+	assert.equal(parseKana("ミホン ハナコ さま").kana, "ミホン ハナコ");
+});
+
+test("同じ人か: 前が同じだけの別の名前を、名字だけの記録とみなさない", () => {
+	const same = (a: [string, string?], b: [string, string?]) =>
+		areSamePerson({ name: a[0], nameKana: a[1] ?? null }, { name: b[0], nameKana: b[1] ?? null });
+	for (const [a, b] of [
+		["見本愛", "見本愛子"],
+		["見本 愛", "見本 愛子"],
+		["見本一", "見本一郎"],
+		["ミホンユウ", "ミホンユウコ"],
+		["見本 ゆう", "見本 ゆうこ"],
+	])
+		assert.ok(!same([a], [b]), `${a} / ${b}`);
+	assert.ok(same(["見本"], ["見本花子"]));
+	assert.ok(same(["みほん"], ["ミホン ハナコ"]));
+	assert.ok(!same(["見本 花子", "ミホン"], ["見本 太郎", "ミホン"]), "読みの欄が名字だけの家族");
+	assert.ok(same(["見本 花子", "ミホン ハナコ"], ["見本 華子", "ミホン ハナコ"]), "読みが姓名ともに同じなら字の違い");
+});
+
+test("状態: 打ち消した言葉を、打ち消す前の意味で読まない", () => {
+	for (const raw of ["未予約", "キャンセル不可", "取消なし", "未会計"])
+		assert.equal(parseStatus(raw).isUnknown, true, raw);
+	for (const raw of ["未着席", "未入店", "未来店"]) assert.equal(parseStatus(raw).isBeforeVisit, true, raw);
+	assert.equal(parseStatus("未確定").status, "requested");
+	assert.equal(parseStatus("お断り").status, "cancelled");
+});
+
+test("電話: FAX の番号を電話にせず、打ち間違いの字と国番号を直す", () => {
+	assert.deepEqual(numbers("03-0000-0001 FAX 03-0000-0009"), ["+81300000001"]);
+	assert.match(parsePhones("03-0000-0001 FAX 03-0000-0009").rest, /FAX.*0009/);
+	assert.deepEqual(numbers("TEL/FAX 03-0000-0001"), ["+81300000001"]);
+	assert.deepEqual(numbers("ｏ9o-0000-0001"), ["+819000000001"]);
+	assert.ok(parsePhones("O9O-0000-0OO1").fixes.includes("phone_letter_fixed"));
+	assert.deepEqual(numbers("+44 20 0000 0001"), ["+442000000001"]);
+});
+
+test("メール: ラベルと、名前つきの 2 つ以上を読む", () => {
+	assert.deepEqual(parseEmails("PC:a@example.com 携帯:b@example.com").emails, ["a@example.com", "b@example.com"]);
+	assert.deepEqual(parseEmails("見本 花子 <a@example.com>, 見本 太郎 <b@example.com>").emails, [
+		"a@example.com",
+		"b@example.com",
+	]);
+});
+
+test("並び: 括弧と「」の中で割らない。囲んだものは、そのまま 1 つ", () => {
+	assert.deepEqual(parseList("ナッツ(くるみ、落花生)、えび"), ["ナッツ(くるみ、落花生)", "えび"]);
+	for (const item of ["法人/VIP", "ナッツ・種実類", "なし", "「特」", "a、b", "見本(", " 前後の空白 "])
+		assert.deepEqual(
+			parseItems(`${quoteItem(item)}、別の印`).map(({ text }) => text),
+			[item, "別の印"],
+			item,
+		);
+});
+
+test("長い欄: 1 万字の欄でも、読む時間が字の数の 2 乗で増えない", () => {
+	const units = [
+		"1",
+		"あ",
+		"(",
+		"、",
+		"1名",
+		"1時",
+		"- ",
+		"a@",
+		"2026/",
+		"様 ",
+		"「",
+		"1:00〜",
+		"円 ",
+		" 　",
+		"一",
+		"/",
+		"キャンセル",
+	];
+	const parsers: Readonly<Record<string, (raw: string) => unknown>> = {
+		parseParty,
+		parseCount,
+		parsePrice,
+		parseFlag,
+		parseList,
+		parseAllergens,
+		parseName,
+		parseKana,
+		parseEmails,
+		parsePhones,
+		parseStatus,
+		parseTime,
+		parseTimeRanges,
+		parseDays,
+		parseDuration,
+		cleanCell,
+		nameKey,
+		splitPersonName,
+		parseDate: (raw) => parseDate(raw, { purpose: "any", order: null, today: "2026-12-24" }),
+	};
+	for (const [name, parse] of Object.entries(parsers))
+		for (const unit of units) {
+			const raw = unit.repeat(Math.ceil(10_000 / unit.length));
+			const start = cpuMs();
+			parse(raw);
+			const elapsed = cpuMs() - start;
+			assert.ok(elapsed < 150, `${name} ${JSON.stringify(unit)}: ${Math.round(elapsed)} ミリ秒`);
+		}
 });

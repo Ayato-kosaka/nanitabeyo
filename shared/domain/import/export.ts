@@ -6,27 +6,32 @@
  * - 先頭に BOM を付ける。無いと、表計算ソフトが Shift_JIS として開いて文字化けする。
  * - `= + - @` で始まる文字には `'` を付ける。客が予約の名前に式を書けるので、付けないと店の PC で動く。
  *   付けた `'` は cleanCell が取るので、取り込み直しても増えない。
+ * - **空と «いいえ» と «無い» を書き分ける。** 空は «書いていない» と読まれ、取り込みが当て推量で埋める
+ *   （酒の区分・直前の区分・同意した日）。
+ * - 1 つの欄に並べる値は、値の中に区切りがあれば「」で囲む。囲まないと «法人/VIP» が 2 つの印になる。
  */
 import { ALLERGEN_WORDS, type AllergenWord } from "./allergens";
+import { parseItems } from "./amounts";
 import type { TimeSlot } from "./dateTime";
-import { IMPORT_FIELDS, type ImportKind } from "./fields";
+import { exampleOf, IMPORT_FIELDS, type ImportKind } from "./fields";
 import type { GuestRecord } from "./guests";
 import type { HoursDay } from "./hours";
-import type { ImportedMenuItem } from "./menus";
+import { NO_MENU, NO_SECTION, type ImportedMenuItem } from "./menus";
+import { isAllergyFlag } from "./personFields";
 import { phoneForExport } from "./phone";
+import { HIDDEN_VALUE, isNoneText, needsQuoteMark, quoteItem, splitItems } from "./text";
 import type { ReservationStatus } from "../reservationStatus";
 
 /** 数は number で渡すこと。文字で渡した «-5» は、式と区別できないので `'` が付く */
 export type CsvValue = string | number | boolean | null | undefined;
 
 const BOM = "\ufeff";
-const DANGEROUS = /^(?:\s*[=+\-@＝＋－＠]|[\t\r\n])/;
 
 export function csvCell(value: CsvValue): string {
 	if (value === null || value === undefined) return "";
 	if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
 	if (typeof value === "boolean") return value ? "○" : "";
-	const text = DANGEROUS.test(value) ? `'${value}` : value;
+	const text = needsQuoteMark(value) ? `'${value}` : value;
 	return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -78,7 +83,28 @@ export type ExportOptions = {
 	allergens?: readonly AllergenWord[];
 };
 
-const joined = (items: readonly string[]) => items.join("、");
+/** 読み戻したときに同じ 1 つの値になるなら、そのまま。割れる・消えるなら「」で囲む */
+const joinWith = (separator: string, parse: (text: string) => readonly { text: string; isLiteral: boolean }[]) => {
+	const isPaired = (text: string) => !/[()（）]/.test(text.replace(/[(（][^()（）]*[)）]/g, ""));
+	return (items: readonly string[]) =>
+		items
+			.map((item) => {
+				const read = parse(item);
+				const isPlain = read.length === 1 && !read[0].isLiteral && read[0].text === item && isPaired(item);
+				return isPlain ? item : quoteItem(item);
+			})
+			.join(separator);
+};
+const joined = joinWith("、", parseItems);
+/** «無し» «あり» «〜アレルギー» は、アレルギーの欄では値そのものとは読まれない */
+const joinedAllergies = joinWith("、", (text) =>
+	isAllergyFlag(text) || isNoneText(text) || /アレルギー$/.test(text) ? [] : parseItems(text),
+);
+const joinedCourses = joinWith("、", (text) =>
+	splitItems(text, /[、\n]/).filter(() => !/[×x*]\s?\d{1,3}\s*(?:名様?|人前?|個|つ)?\s*[,，/／]/i.test(text)),
+);
+const joinedTables = joinWith("、", (text) => (/\s+と\s+/.test(text) ? [] : splitItems(text, /[、,，+＋/／&＆\n]/)));
+const joinedSizes = joinWith(" / ", (text) => splitItems(text, /[/／、\n]/));
 /** 25:30 のように、営業日の続きのまま書く。日付と組で読んで正しくなる */
 const time = (minute: number | null) =>
 	minute === null ? "" : `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
@@ -107,7 +133,7 @@ export function guestSheet(rows: Iterable<GuestExportRow>, options: ExportOption
 			["phone", (row) => phoneForExport(row.phoneE164, options.formatPhone)],
 			["email", (row) => row.email],
 			["birthday", (row) => row.birthday],
-			["allergies", (row) => joined(row.allergies)],
+			["allergies", (row) => joinedAllergies(row.allergies)],
 			["preferences", (row) => row.preferences],
 			["tags", (row) => joined(row.tags)],
 			["note", (row) => row.note],
@@ -118,7 +144,7 @@ export function guestSheet(rows: Iterable<GuestExportRow>, options: ExportOption
 			["cancel_count", (row) => row.cancelCount],
 			["first_visit_on", (row) => row.firstVisitOn],
 			["last_visit_on", (row) => row.lastVisitOn],
-			["marketing_opt_in", (row) => row.marketingOptIn],
+			["marketing_opt_in", (row) => (row.marketingOptIn ? "○" : "×")],
 			["marketing_agreed_on", (row) => row.marketingAgreedOn],
 		],
 		rows,
@@ -180,7 +206,7 @@ export function reservationSheet(
 ): CsvSheet {
 	const guarded = (value: (row: ReservationExportRow) => CsvValue) => (row: ReservationExportRow) => {
 		const found = value(row);
-		return options.canReadGuest || found === null || found === "" ? found : "（伏せています）";
+		return options.canReadGuest || found === null || found === "" ? found : HIDDEN_VALUE;
 	};
 	return sheet<ReservationExportRow>(
 		"past_reservations",
@@ -194,8 +220,8 @@ export function reservationSheet(
 			["children", (row) => row.childCount],
 			["status", (row) => STATUS_LABELS[row.status]],
 			["source", (row) => row.sourceLabel],
-			["course", (row) => joined(row.courses.map(({ name, quantity }) => `${name}×${quantity}`))],
-			["table", (row) => joined(row.tableNames)],
+			["course", (row) => joinedCourses(row.courses.map(({ name, quantity }) => `${name}×${quantity}`))],
+			["table", (row) => joinedTables(row.tableNames)],
 			["bill", (row) => row.billAmount],
 			["staff", (row) => row.staffName],
 			["occasion", (row) => row.occasion],
@@ -204,7 +230,7 @@ export function reservationSheet(
 			["company", guarded((row) => row.guestCompany)],
 			["phone", guarded((row) => phoneForExport(row.guestPhoneE164, options.formatPhone))],
 			["email", guarded((row) => row.guestEmail)],
-			["allergies", guarded((row) => joined(row.allergies))],
+			["allergies", guarded((row) => joinedAllergies(row.allergies))],
 			["guest_request", guarded((row) => row.guestRequest)],
 			["staff_note", guarded((row) => row.staffNote)],
 		],
@@ -227,8 +253,8 @@ export function menuSheet(rows: Iterable<MenuExportRow>, options: ExportOptions 
 		"menus",
 		[
 			["item_id", (row) => row.id],
-			["menu", (row) => row.menuName],
-			["section", (row) => row.sectionName],
+			["menu", (row) => row.menuName ?? NO_MENU],
+			["section", (row) => row.sectionName ?? NO_SECTION],
 			["name", (row) => row.name],
 			["name_en", (row) => row.nameEn],
 			["description", (row) => row.description],
@@ -241,9 +267,9 @@ export function menuSheet(rows: Iterable<MenuExportRow>, options: ExportOptions 
 			[
 				"sizes",
 				(row) =>
-					row.sizes.map(({ name, priceDelta }) => `${name} ${(row.priceAmount ?? 0) + priceDelta}円`).join(" / "),
+					joinedSizes(row.sizes.map(({ name, priceDelta }) => `${name} ${(row.priceAmount ?? 0) + priceDelta}円`)),
 			],
-			["is_alcohol", (row) => row.isAlcohol],
+			["is_alcohol", (row) => (row.isAlcohol ? "○" : "×")],
 			["allergen_status", (row) => ALLERGEN_STATUS_LABELS[row.allergenStatus]],
 			["allergens", (row) => allergens(row.allergens)],
 			["may_contain", (row) => allergens(row.mayContain)],
@@ -301,12 +327,12 @@ const TEMPLATE_FIELDS: Readonly<Record<ImportKind, readonly string[]>> = {
 	hours: "store,day,range,range2,is_closed".split(","),
 };
 
-/** 紙の台帳を打ち込む店のための、見出しと手本 1 行だけの表 */
+/** 紙の台帳を打ち込む店のための、見出しと手本 1 行だけの表。手本の行は、消し忘れても取り込まない */
 export function templateCsv(kind: ImportKind): string {
-	const definitions = new Map(IMPORT_FIELDS[kind].map((definition) => [definition.id, definition]));
-	const columns = TEMPLATE_FIELDS[kind].map((id) => definitions.get(id));
+	const labels = new Map(IMPORT_FIELDS[kind].map(({ id, label }) => [id, label]));
+	const fields = TEMPLATE_FIELDS[kind];
 	return toCsv(
-		columns.map((column) => column?.label ?? ""),
-		[columns.map((column) => column?.example ?? "")],
+		fields.map((id) => labels.get(id) ?? ""),
+		[fields.map((id) => exampleOf(kind, id))],
 	);
 }

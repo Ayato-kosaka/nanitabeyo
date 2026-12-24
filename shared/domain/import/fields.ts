@@ -5,6 +5,8 @@
  * - 項目を知っているのはこのファイルだけ。列の自動の当てはめ・AI に渡す一覧・空のひな形・書き出しの見出しは
  *   全部ここを読むので、書き出したファイルは必ずそのまま取り込める。
  * - 見出しの言葉は headerKeys（全角・括弧・記号・大文字小文字を消した形）で書く。
+ * - **同じ項目に当たる列が 2 つあるときは、先に書いた言葉の列を取る。** «予約日»（申し込んだ日のこともある）と
+ *   «来店日» が並ぶ表で左の列を取ると、全部の予約が申し込んだ日に入る。
  * - DB に置き場の無いもの（住所・性別など）は項目にしない。店が選べば `extra`（メモに «見出し: 値» で足す）へ入る。
  */
 import { headerKeys } from "./text";
@@ -34,11 +36,11 @@ export type FieldDefinition = {
 	id: string;
 	/** ひな形と書き出しの見出し（日本語） */
 	label: string;
-	/** 見出しがこの言葉そのもの。先頭ほど普通の言い方 */
+	/** 見出しがこの言葉そのもの。先に書いたものほど、この項目だとはっきり言っている */
 	words: string;
 	/** 見出しがこの形を含む（言葉で当たらなかったときだけ使う） */
 	pattern?: RegExp;
-	/** この形を含む見出しには当てない */
+	/** この形を含む見出しには当てない。括弧の中（«お名前（セイ）» の «セイ»）にも効く */
 	avoid?: RegExp;
 	shape?: ContentShape;
 	/** 見出しが無くても、中身だけで当ててよいか */
@@ -58,7 +60,17 @@ const NAME_WORDS =
 	"name,fullname,customername,guestname,guest,customer,contactname";
 const KANA_WORDS =
 	"フリガナ,ふりがな,カナ,かな,氏名カナ,氏名かな,氏名フリガナ,氏名ふりがな,お名前カナ,お名前かな,お名前フリガナ,お名前ふりがな,名前カナ,名前かな,名前フリガナ,ヨミガナ,よみがな,読み仮名,読みがな,ヨミ,よみ,読み," +
-	"顧客名カナ,顧客名かな,顧客名フリガナ,お客様名カナ,お客様名かな,お客様名フリガナ,予約者名カナ,予約者名かな,予約者名フリガナ,予約名カナ,カナ氏名,カナ名,会員名カナ,氏名全角カナ,kana,namekana,furigana";
+	"予約名カナ,カナ氏名,氏名全角カナ,kana,namekana,furigana";
+/** «お名前（姓）» «氏名（セイ）» «お客様名（カナ）»。元の言葉と、名前のどの部分かの組み合わせ */
+const NAME_BASES =
+	"氏名,名前,お名前,お客様名,お客様氏名,お客様,顧客名,顧客氏名,顧客,予約者名,予約者氏名,予約者,会員名,会員氏名,代表者名,代表者";
+const combine = (heads: string, tails: string) =>
+	heads
+		.split(",")
+		.flatMap((head) => tails.split(",").map((tail) => head + tail))
+		.join(",");
+const KANA_HEADS = `${combine(NAME_BASES, "カナ,かな,フリガナ,ふりがな,ヨミ,よみ,ヨミガナ,よみがな,読み")},カナ,かな,フリガナ,ふりがな,ヨミガナ,よみがな,読み`;
+
 const NOTE_WORDS =
 	"メモ,備考,備考欄,備考1,特記事項,店舗メモ,店内メモ,社内メモ,スタッフメモ,管理メモ,内部メモ,コメント,注意事項,その他,note,notes,memo,remarks,comment,comments";
 
@@ -68,19 +80,30 @@ const person: readonly FieldDefinition[] = [
 		label: "氏名",
 		words: NAME_WORDS,
 		pattern: /(?:氏名|名前|客様?名|予約者)/,
-		avoid: /カナ|かな|ガナ|がな|会社|店|コース|担当|卓|席|電話|メール|番号|回数|人数|英/,
+		avoid:
+			/カナ|かな|ガナ|がな|ヨミ|よみ|読み|セイ|せい|メイ|めい|姓|[(（]名[)）]|^名$|会社|法人|団体|店|コース|担当|卓|席|電話|メール|番号|回数|人数|英|ローマ/,
 		shape: "name",
 		isGuessableByContent: true,
 		example: "見本 花子",
 	},
-	{ id: "last_name", label: "姓", words: "姓,苗字,名字,氏,姓漢字,氏名姓,お名前姓,lastname,familyname,surname" },
-	{ id: "first_name", label: "名", words: "名,名漢字,氏名名,お名前名,firstname,givenname" },
+	{
+		id: "last_name",
+		label: "姓",
+		words: `姓,苗字,名字,氏,姓漢字,${combine(NAME_BASES, "姓,苗字,名字,姓漢字")},lastname,familyname,surname`,
+		avoid: /カナ|かな|ガナ|がな|ヨミ|よみ|読み|英|ローマ/,
+	},
+	{
+		id: "first_name",
+		label: "名",
+		words: `名,名漢字,${combine(NAME_BASES, "名,名漢字")},firstname,givenname`,
+		avoid: /カナ|かな|ガナ|がな|ヨミ|よみ|読み|英|ローマ/,
+	},
 	{
 		id: "name_kana",
 		label: "フリガナ",
-		words: KANA_WORDS,
+		words: `${KANA_WORDS},${combine(NAME_BASES, "カナ,かな,フリガナ,ふりがな,全角カナ,半角カナ,ヨミ,よみ,ヨミガナ,よみがな,読み")}`,
 		pattern: /カナ|かな|フリガナ|ふりがな|ヨミ|よみ/,
-		avoid: /会社|店|姓|セイ|メイ/,
+		avoid: /会社|店|姓|セイ|せい|メイ|めい|[(（]名[)）]|^名$/,
 		shape: "kana",
 		isGuessableByContent: true,
 		example: "ミホン ハナコ",
@@ -89,13 +112,15 @@ const person: readonly FieldDefinition[] = [
 		id: "last_name_kana",
 		label: "セイ",
 		words:
-			"セイ,せい,姓カナ,姓かな,姓フリガナ,姓ふりがな,カナ姓,フリガナ姓,氏名カナ姓,氏名カナセイ,お名前カナ姓,お名前カナセイ,姓ヨミ,lastnamekana",
+			`セイ,せい,姓カナ,姓かな,姓フリガナ,姓ふりがな,姓ヨミ,${combine(NAME_BASES, "セイ,せい,姓カナ,姓かな,姓フリガナ,姓ふりがな")},` +
+			`${combine(KANA_HEADS, "姓,セイ,せい")},lastnamekana`,
 	},
 	{
 		id: "first_name_kana",
 		label: "メイ",
 		words:
-			"メイ,めい,名カナ,名かな,名フリガナ,名ふりがな,カナ名前,フリガナ名,氏名カナ名,氏名カナメイ,お名前カナ名,お名前カナメイ,名ヨミ,firstnamekana",
+			`メイ,めい,名カナ,名かな,名フリガナ,名ふりがな,カナ名前,名ヨミ,${combine(NAME_BASES, "メイ,めい,名カナ,名かな,名フリガナ,名ふりがな")},` +
+			`${combine(KANA_HEADS, "名,メイ,めい")},firstnamekana`,
 	},
 	{
 		id: "company",
@@ -195,6 +220,8 @@ const guests: readonly FieldDefinition[] = [
 		label: "お断り",
 		words:
 			"お断り,ブラックリスト,出入り禁止,出禁,来店拒否,予約拒否,予約不可,ng客,要注意,要注意客,注意客,blocked,blacklist",
+		pattern: /出入り?禁止|出禁|(?:入店|来店|予約|利用)(?:お断り|拒否|禁止)/,
+		avoid: /理由|日$|備考|メモ/,
 		shape: "flag",
 	},
 	{
@@ -239,7 +266,7 @@ const guests: readonly FieldDefinition[] = [
 		words:
 			"お知らせの同意,メルマガ,メルマガ配信,メルマガ希望,メルマガ受信,メール配信,メール配信可否,メール配信許可,メール受信,配信許可,配信希望,配信可否,配信同意,お知らせ配信,案内希望,dm,dm可否,dm希望,dm送付,dm許可,広告の同意,optin,newsletter,marketingoptin",
 		pattern: /(?:メルマガ|配信|dm|案内).*(?:可|許可|希望|同意)/,
-		avoid: /日|停止|拒否|不要/,
+		avoid: /日|停止|拒否|不要|解除|退会/,
 		shape: "flag",
 	},
 	{
@@ -253,8 +280,10 @@ const guests: readonly FieldDefinition[] = [
 		id: "marketing_opt_out",
 		label: "お知らせを断った",
 		words:
-			"お知らせを断った,配信停止,配信停止希望,メール配信停止,メルマガ停止,dm不要,dm拒否,配信拒否,メール拒否,メール不要,退会,optout,unsubscribed,unsubscribe",
-		pattern: /(?:メルマガ|配信|dm|メール).*(?:停止|拒否|不要)/,
+			"お知らせを断った,配信停止,配信停止希望,配信停止日,配信停止日時,メール配信停止,メール配信停止日,メルマガ停止,メルマガ停止日,メルマガ解除,メルマガ解除日," +
+			"配信解除,配信解除日,配信拒否,配信拒否日,メール拒否,メール不要,dm不要,dm拒否,dm停止,停止日,解除日,退会,退会日,退会日時,退会済,optout,optoutdate,optedoutat," +
+			"unsubscribed,unsubscribe,unsubscribedat",
+		pattern: /(?:メルマガ|配信|受信|dm|メール|お知らせ|案内).*(?:停止|拒否|不要|解除|退会)/,
 		shape: "flag",
 	},
 	extra,
@@ -271,7 +300,7 @@ const reservations: readonly FieldDefinition[] = [
 		id: "date",
 		label: "日付",
 		words:
-			"日付,営業日,来店日,ご来店日,予約日,ご予約日,利用日,ご利用日,来店予定日,予約年月日,来店年月日,年月日,date,visitdate,reservationdate,bookingdate",
+			"来店日,ご来店日,来店予定日,来店年月日,利用日,ご利用日,visitdate,日付,営業日,年月日,date,予約日,ご予約日,予約年月日,reservationdate,bookingdate",
 		pattern: /来店.*日|予約.*日|利用.*日/,
 		avoid: /受付|申込|登録|作成|更新|キャンセル|取消|時/,
 		shape: "date",
@@ -282,7 +311,7 @@ const reservations: readonly FieldDefinition[] = [
 		id: "time",
 		label: "時刻",
 		words:
-			"時刻,来店時間,ご来店時間,来店時刻,予約時間,ご予約時間,予約時刻,開始時間,開始時刻,開始,時間,入店時間,入店時刻,利用時間,time,starttime,start,visittime,reservationtime",
+			"来店時間,ご来店時間,来店時刻,来店予定時刻,visittime,時刻,開始時間,開始時刻,開始,予約時間,ご予約時間,予約時刻,時間,入店時間,入店時刻,利用時間,time,starttime,start,reservationtime",
 		pattern: /(?:来店|予約|開始|入店).*(?:時間|時刻)/,
 		avoid: /終了|退店|滞在|受付|登録|作成|日時/,
 		shape: "time",
@@ -293,7 +322,7 @@ const reservations: readonly FieldDefinition[] = [
 		id: "date_time",
 		label: "予約日時",
 		words:
-			"予約日時,ご予約日時,来店日時,ご来店日時,来店予定日時,利用日時,ご利用日時,日時,開始日時,入店日時,datetime,startat,startdatetime,visitdatetime",
+			"来店日時,ご来店日時,来店予定日時,利用日時,ご利用日時,visitdatetime,開始日時,日時,予約日時,ご予約日時,入店日時,datetime,startat,startdatetime",
 		pattern: /(?:来店|予約|利用|開始).*日時/,
 		avoid: /受付|申込|登録|作成|更新|キャンセル|取消|終了/,
 		shape: "date_time",
@@ -396,9 +425,11 @@ const reservations: readonly FieldDefinition[] = [
 		id: "received_at",
 		label: "受付日時",
 		words:
-			"受付日時,受付日,予約受付日,予約受付日時,申込日,申込日時,登録日,登録日時,作成日,作成日時,createdat,created,bookedat",
+			"受付日時,受付日,予約受付日,予約受付日時,申込日,申込日時,予約申込日,予約申込日時,予約した日,予約した日時,登録日,登録日時,作成日,作成日時,createdat,created,bookedat," +
+			// «来店日» が別にある表の «予約日» は、申し込んだ日（columns.ts が見分ける）
+			"予約日時,ご予約日時,予約日,ご予約日,予約年月日,bookingdate,reservationdate",
 		pattern: /(?:受付|申込|登録|作成).*日/,
-		shape: "date_time",
+		shape: "date",
 	},
 	{
 		id: "staff",
@@ -474,14 +505,16 @@ const menus: readonly FieldDefinition[] = [
 		label: "持ち帰りの値段",
 		words:
 			"持ち帰りの値段,持ち帰り,持帰り,持ち帰り価格,持帰価格,テイクアウト,テイクアウト価格,takeout,takeoutprice,takeaway",
-		pattern: /持ち?帰.*(?:価格|値段|金額)|テイクアウト.*(?:価格|値段|金額)/,
+		pattern:
+			/(?:持ち?帰|テイクアウト|takeout|takeaway).*(?:価格|値段|金額|料金|単価|税)|(?:価格|値段|金額|料金|単価).*(?:持ち?帰|テイクアウト)/,
 		shape: "price",
 	},
 	{
 		id: "delivery_price",
 		label: "配達の値段",
 		words: "配達の値段,配達,配達価格,デリバリー,デリバリー価格,delivery,deliveryprice",
-		pattern: /(?:配達|デリバリー).*(?:価格|値段|金額)/,
+		pattern:
+			/(?:配達|デリバリー|delivery).*(?:価格|値段|金額|料金|単価|税)|(?:価格|値段|金額|料金|単価).*(?:配達|デリバリー)/,
 		shape: "price",
 	},
 	{
@@ -586,7 +619,8 @@ const hours: readonly FieldDefinition[] = [
 	{
 		id: "range2",
 		label: "営業時間2",
-		words: "営業時間2,ディナー営業時間,夜,夜営業,ディナー,夜の営業,夜の営業時間,ディナータイム,dinner",
+		words:
+			"営業時間2,ディナー営業時間,営業時間ディナー,夜の営業時間,営業時間夜,夜,夜営業,ディナー,夜の営業,ディナータイム,dinner",
 		shape: "time_range",
 		example: "17:00-23:00",
 	},
@@ -594,18 +628,30 @@ const hours: readonly FieldDefinition[] = [
 		id: "open",
 		label: "開店",
 		words:
-			"開店,開店時間,開店時刻,開始,開始時間,開始時刻,営業開始,オープン,open,opens,opentime,opensat,start,from,開店1,開始1",
+			"開店,開店時間,開店時刻,営業開始,オープン,開始,開始時間,開始時刻,open,opens,opentime,opensat,start,from,開店1,開始1",
+		avoid: /夜|ディナー/,
 		shape: "time",
 	},
 	{
 		id: "close",
 		label: "閉店",
 		words:
-			"閉店,閉店時間,閉店時刻,終了,終了時間,終了時刻,営業終了,クローズ,close,closes,closetime,closesat,end,to,閉店1,終了1",
+			"閉店,閉店時間,閉店時刻,営業終了,クローズ,終了,終了時間,終了時刻,close,closes,closetime,closesat,end,to,閉店1,終了1",
+		avoid: /夜|ディナー/,
 		shape: "time",
 	},
-	{ id: "open2", label: "開店2", words: "開店2,開始2,夜開店,夜開始,ディナー開始,open2", shape: "time" },
-	{ id: "close2", label: "閉店2", words: "閉店2,終了2,夜閉店,夜終了,ディナー終了,close2", shape: "time" },
+	{
+		id: "open2",
+		label: "開店2",
+		words: `開店2,開始2,夜開店,夜開始,ディナー開始,${combine("開店,開店時間,開店時刻,開始,開始時間,オープン", "夜,ディナー")},open2`,
+		shape: "time",
+	},
+	{
+		id: "close2",
+		label: "閉店2",
+		words: `閉店2,終了2,夜閉店,夜終了,ディナー終了,${combine("閉店,閉店時間,閉店時刻,終了,終了時間,クローズ", "夜,ディナー")},close2`,
+		shape: "time",
+	},
 	{
 		id: "last_order",
 		label: "ラストオーダー",
@@ -637,7 +683,9 @@ export const IMPORT_FIELDS: Readonly<Record<ImportKind, readonly FieldDefinition
 	hours,
 };
 
-/** この項目のどれか 1 組が当たっていないと、取り込みを始められない */
+const WIDE_DAYS = Array.from({ length: 7 }, (_, i) => `day_${i}`);
+
+/** それぞれの組のどれか 1 つが当たっていないと、取り込みを始められない */
 export const REQUIRED_FIELDS: Readonly<Record<ImportKind, readonly (readonly string[])[]>> = {
 	guests: [["name", "last_name", "name_kana", "last_name_kana", "company"]],
 	future_reservations: [
@@ -645,37 +693,74 @@ export const REQUIRED_FIELDS: Readonly<Record<ImportKind, readonly (readonly str
 		["time", "date_time"],
 		["party", "adults"],
 	],
-	past_reservations: [["date", "date_time"]],
+	// 人数は DB で必須。無いまま始めると、全部の行が «入れられない» になる
+	past_reservations: [
+		["date", "date_time"],
+		["party", "adults"],
+	],
 	menus: [["name"]],
-	hours: [["day", "date", "is_closed", ...Array.from({ length: 7 }, (_, i) => `day_${i}`)]],
+	hours: [
+		["day", "date", "is_closed", ...WIDE_DAYS],
+		["range", "range2", "open", "open2", "is_closed", ...WIDE_DAYS],
+		["range", "range2", "open", "open2", "day", "date", ...WIDE_DAYS],
+	],
 };
 
-type Vocabulary = { definition: FieldDefinition; words: ReadonlySet<string> };
+/** 片方の列だけでは読めない組。左があれば右も要る */
+export const REQUIRED_PAIRS: Readonly<Partial<Record<ImportKind, readonly (readonly [string, string])[]>>> = {
+	hours: [
+		["open", "close"],
+		["close", "open"],
+		["open2", "close2"],
+		["close2", "open2"],
+	],
+};
+
+/** words は «見出しの鍵 → 何番目の言葉か» */
+type Vocabulary = { definition: FieldDefinition; words: ReadonlyMap<string, number> };
 const vocabularies = new Map<ImportKind, readonly Vocabulary[]>();
 
 /** 項目と、見出しの言葉の集まり */
 export function vocabularyOf(kind: ImportKind): readonly Vocabulary[] {
 	let found = vocabularies.get(kind);
 	if (!found) {
-		found = IMPORT_FIELDS[kind].map((definition) => ({
-			definition,
-			words: new Set(
-				[definition.label, ...definition.words.split(",")].map((word) => headerKeys(word).full).filter(Boolean),
-			),
-		}));
+		found = IMPORT_FIELDS[kind].map((definition) => {
+			const words = new Map<string, number>();
+			for (const word of [...definition.words.split(","), definition.label]) {
+				const key = headerKeys(word).full;
+				if (key !== "" && !words.has(key)) words.set(key, words.size);
+			}
+			return { definition, words };
+		});
 		vocabularies.set(kind, found);
 	}
 	return found;
 }
 
-function isKnownHeader(header: string, kinds: readonly ImportKind[]): boolean {
+/** 見出しの言葉として知っているか */
+export function isKnownHeader(header: string, kinds: readonly ImportKind[] = IMPORT_KINDS): boolean {
 	const { full, bare } = headerKeys(header);
 	if (full === "") return false;
 	return kinds.some((kind) => vocabularyOf(kind).some(({ words }) => words.has(full) || words.has(bare)));
 }
 
-/** 見出しの言葉として知っている欄の数 */
+/** 知っている欄の数 */
 export function countHeaderHits(cells: readonly string[], kind?: ImportKind): number {
 	const kinds = kind ? [kind] : IMPORT_KINDS;
 	return cells.filter((cell) => isKnownHeader(cell, kinds)).length;
+}
+
+/** ひな形の見本の行だと分かる印を付ける列。人が «書き換える所» だと気づく列にする */
+export const EXAMPLE_FIELD: Readonly<Record<ImportKind, string>> = {
+	guests: "name",
+	future_reservations: "name",
+	past_reservations: "name",
+	menus: "name",
+	hours: "store",
+};
+
+/** ひな形に書く見本の値 */
+export function exampleOf(kind: ImportKind, field: string): string {
+	const example = IMPORT_FIELDS[kind].find(({ id }) => id === field)?.example ?? "";
+	return field === EXAMPLE_FIELD[kind] ? `${example}（記入例）` : example;
 }

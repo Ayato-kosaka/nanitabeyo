@@ -5,6 +5,7 @@
  * | --- | --- |
  * | 電話（かメール）が同じで、名前も合う | 同じ人として足し込む |
  * | 電話（かメール）が同じで、名前が違う | 店が選ぶ（家族・会社の電話） |
+ * | 電話（かメール）が同じで、名字だけが合う人が 2 人以上いる | 店が選ぶ |
  * | 名前と誕生日が同じで、電話が違う・無い | 店が選ぶ（番号を変えた人） |
  * | 名前だけ同じ | 別の人のまま |
  */
@@ -12,7 +13,14 @@ import type { GuestRecord } from "./guests";
 import { isSamePersonKeys, personKeys, type PersonKeys } from "./person";
 
 export type GuestIdentity = Pick<GuestRecord, "name" | "nameKana" | "phoneE164" | "email" | "birthday">;
-export type ExistingGuest = GuestRecord & { id: string };
+export type ExistingGuest = GuestRecord & {
+	id: string;
+	/**
+	 * お知らせを最後に断った日（booking.guest_consents の is_granted = false）。
+	 * これより前の «同意した日» では、同意を付け直さない
+	 */
+	marketingRefusedOn?: string | null;
+};
 
 export type AskReason = "phone_other_name" | "email_other_name" | "name_and_birthday";
 export type MatchResult<Id> =
@@ -47,18 +55,23 @@ export function createGuestIndex<Id>(): GuestIndex<Id> {
 		const bucket = map.get(key) ?? { entries: new Set<Entry>(), byName: new Map<string, Entry>() };
 		map.set(key, bucket);
 		bucket.entries.add(entry);
-		if (!bucket.byName.has(entry.keys.nameKey)) bucket.byName.set(entry.keys.nameKey, entry);
+		// 名前を書き足した記録は、前の名前の場所を空ける
+		const named = bucket.byName.get(entry.keys.nameKey);
+		if (named?.keys.nameKey !== entry.keys.nameKey) bucket.byName.set(entry.keys.nameKey, entry);
 	};
 	const first = (bucket: Bucket | undefined) => {
 		const found: Entry[] = [];
 		for (const entry of bucket?.entries ?? []) if (found.push(entry) >= MAX_COMPARED) break;
 		return found;
 	};
-	const pick = (bucket: Bucket | undefined, keys: PersonKeys): Entry | null => {
+	/** 同じ人とみなせる記録。2 人以上に当たるとき（«見本» と «見本 花子» «見本 太郎»）は、どちらかを店が選ぶ */
+	const pick = (bucket: Bucket | undefined, keys: PersonKeys): readonly Entry[] => {
 		const exact = bucket?.byName.get(keys.nameKey);
 		// 名字だけだった記録に姓名を書き足したあとは、前の名前で引いてはいけない
-		if (exact?.keys.nameKey === keys.nameKey) return exact;
-		return first(bucket).find((entry) => isSamePersonKeys(entry.keys, keys)) ?? null;
+		if (exact?.keys.nameKey === keys.nameKey) return [exact];
+		const same = first(bucket).filter((entry) => isSamePersonKeys(entry.keys, keys));
+		const exactly = same.find((entry) => entry.keys.nameKey === keys.nameKey);
+		return exactly ? [exactly] : same;
 	};
 	const isShared = (bucket: Bucket | undefined) =>
 		new Set(first(bucket).map(({ keys }) => keys.nameKey)).size >= SHARED_PHONE_LIMIT;
@@ -81,15 +94,17 @@ export function createGuestIndex<Id>(): GuestIndex<Id> {
 			const phones = byPhone.get(guest.phoneE164 ?? "");
 			const keys = personKeys(guest);
 			const samePhone = pick(phones, keys);
-			if (samePhone) return { type: "same", id: samePhone.id, by: "phone" };
+			if (samePhone.length === 1) return { type: "same", id: samePhone[0].id, by: "phone" };
 			const emails = byEmail.get(guest.email ?? "");
 			const sameEmail = pick(emails, keys);
-			if (sameEmail) return { type: "same", id: sameEmail.id, by: "email" };
+			if (sameEmail.length === 1 && samePhone.length === 0) return { type: "same", id: sameEmail[0].id, by: "email" };
 			const ask = (reason: AskReason, entries: readonly Entry[]): MatchResult<Id> => ({
 				type: "ask",
 				reason,
 				candidates: entries.slice(0, 10).map(({ id }) => id),
 			});
+			if (samePhone.length > 1) return ask("phone_other_name", samePhone);
+			if (sameEmail.length > 1) return ask("email_other_name", sameEmail);
 			if (phones && !isShared(phones)) return ask("phone_other_name", first(phones));
 			if (emails && !isShared(emails)) return ask("email_other_name", first(emails));
 			const born = byBirth.get(birthKey(keys, guest.birthday));

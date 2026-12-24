@@ -7,6 +7,7 @@
  * - ファイルの値が変わり、DB は前の値のまま → 変える
  * - 両方が変わった → **店が直した方を残し、残したことを返す**
  */
+import type { RowNote } from "./notes";
 
 export type FieldRule = {
 	/**
@@ -76,6 +77,32 @@ export function threeWay<R extends object>(rules: FieldRules<R>, base: R, curren
 		before[field] = current[field];
 	}
 	return { patch, before, kept };
+}
+
+/** «読めなかった» の印から、項目 ← 列 をたどるための表 */
+export type FieldColumns<R> = Readonly<Partial<Record<keyof R & string, readonly string[]>>>;
+/** 読めなかったときに、空ではなく «ありそうな値» を入れている項目 */
+const ASSUMED_FIELDS: ReadonlySet<string> = new Set(["importedVisitCount", "status"]);
+
+/**
+ * **«読めなかった» は «空にした» ではない。** 電話や値段の欄が壊れたファイルを上げ直したとき、読めなかった値を
+ * そのまま比べると、台帳の正しい番号や値段を消してしまう。読めなかった項目は、前の値のままとみなす
+ */
+export function keepUnread<R extends object>(next: R, base: R, notes: readonly RowNote[], columns: FieldColumns<R>): R {
+	const unread = new Set(
+		notes
+			.filter(({ level, code, before, after }) => {
+				return level === "check" && before !== "" && (after === null || code === "status_unknown");
+			})
+			.map(({ field }) => field),
+	);
+	if (unread.size === 0) return next;
+	const restored = { ...next };
+	for (const [field, from] of Object.entries(columns) as [keyof R & string, readonly string[]][]) {
+		const isBlank = isEmptyValue(next[field]) || (next[field] as unknown) === false || ASSUMED_FIELDS.has(field);
+		if (isBlank && from.some((column) => unread.has(column))) restored[field] = base[field];
+	}
+	return restored;
 }
 
 /** 前の取り込みの控え（booking.import_rows）。もう一度上げたときの比べる元 */

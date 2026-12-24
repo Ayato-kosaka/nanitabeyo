@@ -7,7 +7,7 @@
  *   splitPersonName は割り方と «確かか» を返し、確かでないものは画面の下書きにだけ使う。
  */
 import type { NoteCode } from "./notes";
-import { collapseSpaces, foldWidth, isBlankWord, kanaKey, nameKey, nfkc, toKatakana } from "./text";
+import { collapseSpaces, foldWidth, isBlankWord, kanaKey, MAX_VALUE_LENGTH, nameKey, nfkc, toKatakana } from "./text";
 
 export type NameResult = {
 	name: string | null;
@@ -30,14 +30,19 @@ const TEST_NAMES = /^(?:テスト|てすと|test|dummy|ダミー|サンプル|sa
 const KANA_ONLY = /^[\u3041-\u3096\u309d\u309e\u30a1-\u30fa\u30fc-\u30fe\s・=＝.]+$/;
 
 /** «見本様 2名» «見本様ご家族» «見本 御一行様» «見本 他3名»。後ろの言葉はメモへ移す */
-const PARTY_SUFFIX =
-	/^(\D.*?)\s*(?:様|さま)?\s*([ご御](?:一行|家族|夫妻|夫婦).*|(?:他|ほか)\s*\d.*|\d+\s*(?:名|人).*)$/;
+const PARTY_SUFFIX = /^(\D.*?)\s*([ご御](?:一行|家族|夫妻|夫婦).*|(?:他|ほか)\s*\d.*|\d+\s*(?:名|人).*)$/;
 
-/** 敬称を外す。`鵜殿` のように名字の一部でありうる «殿» は、空白の後ろか 4 字目以降だけ */
+/**
+ * 敬称を外す。**外した残りが、かな 1 字になるものは名前の一部**（«アサマ» «カサマ» «みさん»）。
+ * `鵜殿` のように名字の一部でありうる «殿» は、空白の後ろか 4 字目以降だけ
+ */
 function stripHonorific(name: string): string {
 	const stripped = name
 		.replace(/^(?:mr|mrs|ms|miss)\.?\s+/i, "")
-		.replace(/\s*(?:様方|様|さま|サマ|さん|御中)\s*$/, "")
+		.replace(/\s*(?:様方|様|御中)\s*$/, "")
+		.replace(/(\S*)(\s*)(?:さま|サマ|さん)\s*$/, (all: string, left: string) =>
+			/^[\u3041-\u3096\u30a1-\u30fa]$/.test(left) ? all : left,
+		)
 		.replace(/^(.{3,}|.*\s)殿\s*$/, "$1");
 	return stripped.trim() === "" ? name : stripped.trim();
 }
@@ -46,6 +51,8 @@ export function parseName(raw: string): NameResult {
 	const result = { name: null, kana: null, company: null, rest: "", fixes: [], issue: null } satisfies NameResult;
 	let text = collapseSpaces(foldWidth(raw));
 	if (isBlankWord(text)) return result;
+	// 文が入った欄。名前として直さずに返す（保存する側が切り、切ったことを店に知らせる）
+	if (text.length > MAX_VALUE_LENGTH) return { ...result, name: text };
 	const fixes: NoteCode[] = [];
 	let kana: string | null = null;
 	let company: string | null = null;
@@ -104,7 +111,10 @@ export type KanaResult = { kana: string | null; isChanged: boolean; issue: NoteC
 export function parseKana(raw: string): KanaResult {
 	const folded = collapseSpaces(foldWidth(raw));
 	if (isBlankWord(folded)) return { kana: null, isChanged: false, issue: null };
-	const kana = stripHonorific(toKatakana(folded).replace(/([\u30a1-\u30fa])[-‐−–—―](?=[\u30a1-\u30fa]|\s|$)/g, "$1ー"));
+	if (folded.length > MAX_VALUE_LENGTH) return { kana: folded, isChanged: false, issue: "kana_not_kana" };
+	const kana = stripHonorific(
+		toKatakana(stripHonorific(folded)).replace(/([\u30a1-\u30fa])[-‐−–—―](?=[\u30a1-\u30fa]|\s|$)/g, "$1ー"),
+	);
 	const isKana = KANA_ONLY.test(kana);
 	// 英字の読みは外国の客の名前なのでそのまま。漢字が入っていれば、名前の列と取り違えている
 	const hasKanji = /[\u4e00-\u9fff]/.test(kana);
@@ -134,15 +144,34 @@ export function splitPersonName(name: string): SplitName | null {
 
 export type PersonNames = { name: string | null; nameKana: string | null };
 
-/** 名字だけの記録（«見本» と «見本 花子»）を同じ人とみなせるか */
-function isPrefixName(a: string, b: string, longerName: string | null): boolean {
-	const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-	if (!long.startsWith(short)) return false;
-	if (short.length === long.length) return true;
-	const split = longerName ? splitPersonName(longerName) : null;
-	// «森» と «森田»: 1 字の名字は、もう一方の姓がちょうどその字のときだけ
-	if (split?.certainty === "sure") return nameKey(split.last) === short || kanaKey(split.last) === kanaKey(short);
-	return short.length >= 2;
+type Written = { key: string; raw: string | null };
+
+/**
+ * 名字だけの記録（«見本» と «見本 花子»）を同じ人とみなせるか。
+ * **«前が同じ» だけでは、姉妹（«見本愛» と «見本愛子»）が 1 人になる。** 短い方が名字だけだと
+ * 言えるときだけ同じにし、言えないものは店に選んでもらう
+ */
+function isPrefixName(a: Written, b: Written): boolean {
+	const [short, long] = a.key.length <= b.key.length ? [a, b] : [b, a];
+	if (!long.key.startsWith(short.key)) return false;
+	if (short.key.length === long.key.length) return true;
+	const isSpaced = (text: string | null) => /\S\s+\S/.test(foldWidth(text ?? "").trim());
+	// 短い方に空白があれば、それで姓と名がそろっている
+	if (isSpaced(short.raw)) return false;
+	const split = long.raw ? splitPersonName(long.raw) : null;
+	if (split?.certainty === "sure")
+		return nameKey(split.last) === short.key || kanaKey(split.last) === kanaKey(short.key);
+	if (/^[\u30a1-\u30fc]+$/.test(toKatakana(long.key)))
+		return short.key.length >= 2 && short.key.length <= 4 && long.key.length - short.key.length >= 2;
+	return /^[\u3400-\u9fff々〆ヶ]{2}$/.test(short.key) && [...long.key].length >= 4;
+}
+
+/** 読みは同じでも、名の漢字が違う。読みの欄に名字だけが入っていると、家族がみな同じ読みになる */
+function isFamilyKana(a: PersonKeys, b: PersonKeys): boolean {
+	const [left, right] = [splitPersonName(a.name ?? ""), splitPersonName(b.name ?? "")];
+	if (left?.certainty !== "sure" || right?.certainty !== "sure") return false;
+	const hasGivenKana = [a, b].every(({ nameKana }) => /\S\s+\S/.test(nameKana ?? ""));
+	return !hasGivenKana && nameKey(left.last) === nameKey(right.last) && nameKey(left.first) !== nameKey(right.first);
 }
 
 /** 比べるための下ごしらえ。何万人と比べるときに、同じ名前を何度も直さない */
@@ -169,21 +198,24 @@ export const personKeys = ({ name, nameKana }: PersonNames): PersonKeys => ({
 export function isSamePersonKeys(a: PersonKeys, b: PersonKeys): boolean {
 	const hasBothKana = a.kanaKey !== "" && b.kanaKey !== "";
 	if (a.nameKey === "" || b.nameKey === "") return !hasBothKana || a.kanaKey === b.kanaKey;
-	if (isPrefixName(a.nameKey, b.nameKey, a.nameKey.length >= b.nameKey.length ? a.name : b.name)) return true;
-	if (hasBothKana && a.kanaKey === b.kanaKey) return true;
+	if (isPrefixName({ key: a.nameKey, raw: a.name }, { key: b.nameKey, raw: b.name })) return true;
+	if (hasBothKana && a.kanaKey === b.kanaKey) return !isFamilyKana(a, b);
 	// 片方が名前の欄にかなで入れている（«ミホン» と «見本 花子 / ミホン ハナコ»）
-	const isCross = (left: string, right: string, long: string | null) =>
-		left !== "" && right !== "" && isPrefixName(left, right, long);
+	const isCross = (left: Written, right: Written) => left.key !== "" && right.key !== "" && isPrefixName(left, right);
+	const [aName, bName] = [
+		{ key: a.nameAsKana, raw: a.name },
+		{ key: b.nameAsKana, raw: b.name },
+	];
 	return (
-		isCross(a.nameAsKana, b.kanaKey, b.nameKana) ||
-		isCross(b.nameAsKana, a.kanaKey, a.nameKana) ||
-		isCross(a.nameAsKana, b.nameAsKana, a.nameAsKana.length >= b.nameAsKana.length ? a.name : b.name)
+		isCross(aName, { key: b.kanaKey, raw: b.nameKana }) ||
+		isCross(bName, { key: a.kanaKey, raw: a.nameKana }) ||
+		isCross(aName, bName)
 	);
 }
 
 export const areSamePerson = (a: PersonNames, b: PersonNames) => isSamePersonKeys(personKeys(a), personKeys(b));
 
-const EMAIL = /^[^\s@,;:<>()"'\\]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+const EMAIL = /^[^\s@,;:<>()"'\\\u0080-\uffff]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 /** よくある打ち間違い。直さずに «確かめてください» にする（正しい独自ドメインかもしれない） */
 const EMAIL_TYPO =
 	/@(?:gmial|gmai|gamil|gmali|gmeil|yaho|yahooo|hotmai|hotmial|iclod|icoud|docomo\.co|ezweb\.co|softbak)\.|\.(?:con|cmo|comm|ne\.jo|co\.jo|co,jp)$|@[^.]+\.(?:c|j|co|ne)$/;
@@ -191,6 +223,7 @@ const EMAIL_TYPO =
 export type EmailResult = { emails: readonly string[]; issue: NoteCode | null };
 
 export function parseEmails(raw: string): EmailResult {
+	if (raw.length > MAX_VALUE_LENGTH * 2) return { emails: [], issue: "email_invalid" };
 	const text = nfkc(raw)
 		.toLowerCase()
 		.replace(/mailto:/g, "")
@@ -198,9 +231,13 @@ export function parseEmails(raw: string): EmailResult {
 	if (isBlankWord(text)) return { emails: [], issue: null };
 	const emails: string[] = [];
 	let issue: NoteCode | null = null;
-	const angle = /<([^<>@\s]+@[^<>\s]+)>/.exec(text);
-	for (const piece of (angle ? angle[1] : text).split(/[\s;/、|]+|,(?=[^,\s]*@)/)) {
-		const email = piece.replace(/^[<("']+|[>)"',.]+$/g, "");
+	// «見本 花子 <a@example.com>, 見本 太郎 <b@example.com>»
+	const angles = [...text.matchAll(/<([^<>@\s]+@[^<>\s]+)>/g)].map(([, address]) => address);
+	for (const piece of angles.length > 0 ? angles : text.split(/[\s;/、|]+|,(?=[^,\s]*@)/)) {
+		const email = piece
+			// «PC:a@example.com» «携帯a@example.com»
+			.replace(/^.*[:\u0080-\uffff](?=[^@]*@)/, "")
+			.replace(/^[<("']+|[>)"',.]+$/g, "");
 		if (email === "") continue;
 		if (!EMAIL.test(email)) {
 			// @ の無い端数（«PC:» など）は、読めたアドレスを怪しいことにしない

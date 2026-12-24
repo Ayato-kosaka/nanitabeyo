@@ -237,3 +237,105 @@ test("同じ名前で値段の違う品は 2 つとも残し、全く同じ行�
 		["create", "create", "into_row"],
 	);
 });
+
+test("税: 店内と扱いの違う持ち帰り・配達の値段は、入れずに知らせる", () => {
+	const read = (csv: string, options?: MenuConvertOptions) => {
+		const [row] = menus(csv, options).rows;
+		return [row.record?.priceAmount, row.record?.takeoutPriceAmount, codes(row, "check").includes("price_tax_differs")];
+	};
+	assert.deepEqual(read("品名,店内価格（税込）,テイクアウト価格（税抜）\nからあげ弁当,880,800\n"), [880, null, true]);
+	assert.deepEqual(read("品名,価格（税込）,テイクアウト価格\nからあげ弁当,880,800円（税抜）\n"), [880, null, true]);
+	assert.deepEqual(read("品名,価格（税込）,テイクアウト価格（税込）\nからあげ弁当,880,860\n"), [880, 860, false]);
+	assert.deepEqual(read("品名,価格（税込）,テイクアウト価格\nからあげ弁当,880,860\n"), [880, 860, false]);
+	// 店内の扱いが書いていなければ、店の答えを受けてから比べる
+	const unknown = "品名,価格,テイクアウト価格（税抜）\nからあげ弁当,880,800\n";
+	assert.deepEqual(read(unknown), [880, null, true]);
+	assert.deepEqual(read(unknown, { priceIncludesTax: false }), [880, 800, false]);
+	// 持ち帰りの値段だけの表を、税込の品へ入れない
+	const existing = asExisting([ITEM]);
+	const [held] = plan("品名,テイクアウト価格（税抜）\n季節のサラダ,700\n", { existing }).actions;
+	assert.ok(held.type === "unchanged");
+	assert.deepEqual(held.kept, [{ field: "takeoutPriceAmount", current: 860, incoming: 700 }]);
+	const [same] = plan("品名,テイクアウト価格（税込）\n季節のサラダ,700\n", { existing }).actions;
+	assert.ok(same.type === "update");
+	assert.deepEqual(same.patch, { takeoutPriceAmount: 700 });
+});
+
+test("酒: 名前から分かるものは酒に、飲み物の区分で決められないものは «確かめてください» にする", () => {
+	const read = (section: string, name: string) => {
+		const [row] = menus(`区分,品名,価格\n${section},${name},500\n`).rows;
+		return [row.record?.isAlcohol, codes(row, "check").find((code) => code.startsWith("alcohol")) ?? null];
+	};
+	for (const name of [
+		"ウーロンハイ",
+		"緑茶ハイ",
+		"紹興酒",
+		"ジントニック",
+		"カシスオレンジ",
+		"マッコリ",
+		"緑茶割り",
+		"見本の純米吟醸",
+		"生中",
+		"モスコミュール",
+		"テキーラ",
+		"ハイボール",
+	])
+		assert.deepEqual(read("ドリンク", name), [true, "alcohol_guessed"], name);
+	for (const name of ["烏龍茶", "オレンジジュース", "コーラ", "ノンアルコールビール", "甘酒", "コーヒー"])
+		assert.deepEqual(read("ドリンク", name), [false, null], name);
+	assert.deepEqual(read("ドリンク", "見本スペシャル"), [false, "alcohol_unclear"]);
+	for (const name of [
+		"日本酒のゼリー",
+		"ラムの香草焼き",
+		"ジンジャーエール煮",
+		"タルタルソース",
+		"紹興酒漬けの海老",
+		"ハイカラうどん",
+	])
+		assert.deepEqual(read("料理", name), [false, null], name);
+	const written = (cell: string) => {
+		const [row] = menus(`品名,価格,酒類\n見本ハイ,500,${cell}\n`).rows;
+		return row.record?.isAlcohol;
+	};
+	assert.deepEqual(
+		[written("○"), written("×"), written("酒類"), written("ソフトドリンク")],
+		[true, false, true, false],
+	);
+});
+
+test("書き出しの往復: 区切りの入った印・大きさ、酒でない «〜ハイ»、区分の無い品が、そのまま戻る", () => {
+	const items: MenuExportRow[] = [
+		ITEM,
+		{
+			...ITEM,
+			id: "i9",
+			menuName: null,
+			sectionName: null,
+			name: "見本ハイ",
+			isAlcohol: false,
+			labels: ["旬/野菜", "法人/VIP", "なし", "「特」"],
+			sizes: [
+				{ name: "並", priceDelta: 0 },
+				{ name: "小/少なめ", priceDelta: -100 },
+			],
+		},
+	];
+	const { rows } = menus(csvOf(items), { defaultMenuName: "メニュー" });
+	const back = rows[1].record as ImportedMenuItem;
+	assert.deepEqual([back.menuName, back.sectionName, back.isAlcohol], [null, null, false]);
+	assert.deepEqual([back.labels, back.sizes], [items[1].labels, items[1].sizes]);
+	assert.deepEqual(codes(rows[1], "check"), []);
+	assert.deepEqual(
+		plan(csvOf(items), { existing: asExisting(items) }).actions.map(({ type }) => type),
+		["unchanged", "unchanged"],
+	);
+});
+
+test("上げ直し: 読めなくなった値段の欄で、いまの値段を消さない。空にした欄は消す", () => {
+	const existing = asExisting([ITEM]);
+	const [broken] = plan("品名,テイクアウト価格\n季節のサラダ,あとで\n", { existing }).actions;
+	assert.equal(broken.type, "unchanged");
+	const [cleared] = plan("品名,テイクアウト価格\n季節のサラダ,\n", { existing }).actions;
+	assert.ok(cleared.type === "update");
+	assert.deepEqual(cleared.patch, { takeoutPriceAmount: null });
+});

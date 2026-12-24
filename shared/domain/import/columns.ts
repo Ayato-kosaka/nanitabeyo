@@ -13,7 +13,9 @@ import {
 	IMPORT_FIELDS,
 	IMPORT_KINDS,
 	REQUIRED_FIELDS,
+	REQUIRED_PAIRS,
 	countHeaderHits,
+	isKnownHeader,
 	vocabularyOf,
 	type ContentShape,
 	type FieldDefinition,
@@ -119,15 +121,37 @@ const CONTENT_CONFIDENCE: Partial<Record<ContentShape, number>> = {
 	party: 0.4,
 };
 
-function headerScore(definition: FieldDefinition, words: ReadonlySet<string>, header: string): number {
-	const { full, bare } = headerKeys(header);
-	if (full === "") return 0;
-	if (words.has(full)) return 1;
-	if (bare !== "" && words.has(bare)) return 0.95;
+type HeaderHit = {
+	score: number;
+	/** 何番目の言葉に当たったか。同じ項目に 2 つの列が当たったときに、はっきり言っている方を取る */
+	rank: number;
+};
+const NO_HIT: HeaderHit = { score: 0, rank: Infinity };
+
+function headerScore(definition: FieldDefinition, words: ReadonlyMap<string, number>, header: string): HeaderHit {
+	const { full, bare, inner } = headerKeys(header);
+	if (full === "") return NO_HIT;
+	const whole = words.get(full);
+	if (whole !== undefined) return { score: 1, rank: whole };
+	// «お名前（セイ）» の括弧を捨てて «お名前» と読まない。括弧の中が別の項目を指しているときは当てない
+	const outer = bare === "" || definition.avoid?.test(inner) ? undefined : words.get(bare);
+	if (outer !== undefined) return { score: 0.95, rank: outer };
 	const text = nfkc(header).toLowerCase();
-	if (definition.pattern?.test(text) && !definition.avoid?.test(text)) return 0.7;
-	return 0;
+	return definition.pattern?.test(text) && !definition.avoid?.test(text) ? { score: 0.7, rank: Infinity } : NO_HIT;
 }
+
+/** «来店日»。この列があれば、«予約日» «予約日時» は申し込んだ日 */
+const VISIT_DATE = /(?:来店|利用|入店|visit).*(?:日|date)/;
+const NOT_THIS_VISIT = /前回|最終|最後|最新|直近|初|回数|曜日/;
+const BOOKING_DATE = /(?:予約|booking|reservation).*(?:日|date)/;
+
+function isBookingDate(header: string, headers: readonly string[]): boolean {
+	const text = nfkc(header).toLowerCase();
+	const isVisit = (one: string) => VISIT_DATE.test(one) && !NOT_THIS_VISIT.test(one);
+	return BOOKING_DATE.test(text) && !isVisit(text) && headers.some((one) => isVisit(nfkc(one).toLowerCase()));
+}
+
+const isMenuColumn = ({ field }: { field: FieldDefinition }) => field.id === "menu";
 
 export function guessColumns(table: ImportTable, kind: ImportKind, saved?: ColumnMap | null): readonly ColumnGuess[] {
 	const reused = saved && saved.kind === kind && saved.signature === headerSignature(table.headers) ? saved : null;
@@ -143,6 +167,7 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 	type Candidate = {
 		index: number;
 		order: number;
+		rank: number;
 		field: FieldDefinition;
 		score: number;
 		basis: ColumnBasis;
@@ -151,16 +176,18 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 	const candidates: Candidate[] = [];
 	table.headers.forEach((header, index) => {
 		let best = 0;
+		const isBooked = isBookingDate(header, table.headers);
 		vocabulary.forEach(({ definition, words }, order) => {
-			const byHeader = headerScore(definition, words, header);
+			const { score: byHeader, rank } = headerScore(definition, words, header);
 			best = Math.max(best, byHeader);
 			if (byHeader === 0) return;
+			if (isBooked && (definition.id === "date" || definition.id === "date_time")) return;
 			const fit = definition.shape ? share(index, definition.shape) : null;
 			const isSuspicious = fit !== null && fit < 0.3;
 			// «税抜» と «税込» の 2 列があれば、客に見せる税込の方を値段にする
 			const bonus = definition.id === "price" && readTaxMark(header) === "included" ? 0.01 : 0;
 			const score = byHeader - (isSuspicious ? 0.45 : 0) + bonus;
-			candidates.push({ index, order, field: definition, score, basis: "header", isSuspicious });
+			candidates.push({ index, order, rank, field: definition, score, basis: "header", isSuspicious });
 		});
 		// «生年月日» を予約の «日付» に当てないよう、ほかの種類の見出しだと分かる列は中身だけで当てない
 		if (best > 0 || countHeaderHits([header]) > 0) return;
@@ -169,11 +196,20 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 			const fit = share(index, definition.shape);
 			if (fit === null || fit < 0.8) return;
 			const score = (CONTENT_CONFIDENCE[definition.shape] ?? 0.4) * fit;
-			candidates.push({ index, order, field: definition, score, basis: "content", isSuspicious: false });
+			candidates.push({
+				index,
+				order,
+				rank: Infinity,
+				field: definition,
+				score,
+				basis: "content",
+				isSuspicious: false,
+			});
 		});
 	});
-	// 点の高い組から決める。同じ点なら左の列・一覧の上の項目を先に
-	candidates.sort((a, b) => b.score - a.score || a.order - b.order || a.index - b.index);
+	// 点の高い組から決める。同じ点なら一覧の上の項目、同じ項目なら «はっきり言っている» 言葉の列、左の列の順
+	const rankOf = ({ rank }: Candidate) => Math.min(rank, 9999);
+	candidates.sort((a, b) => b.score - a.score || a.order - b.order || rankOf(a) - rankOf(b) || a.index - b.index);
 	const byColumn = new Map<number, Candidate>();
 	const usedFields = new Set<string>();
 	for (const candidate of candidates) {
@@ -182,6 +218,10 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 		byColumn.set(candidate.index, candidate);
 		usedFields.add(candidate.field.id);
 	}
+	// «メニュー,価格» の 2 列だけの表。品名の列がほかに無いなら、«メニュー» は «ランチ» «ディナー» ではなく品の名前
+	const nameField = vocabulary.find(({ definition }) => definition.id === "name")?.definition;
+	const menu = kind === "menus" && !usedFields.has("name") ? [...byColumn.values()].find(isMenuColumn) : undefined;
+	if (menu && nameField) byColumn.set(menu.index, { ...menu, field: nameField, score: Math.min(menu.score, 0.85) });
 	const guesses = table.headers.map((header, index): ColumnGuess => {
 		const found = byColumn.get(index);
 		return {
@@ -207,7 +247,12 @@ export function missingFields(
 	columns: readonly { field: string | null }[],
 ): readonly (readonly string[])[] {
 	const used = new Set(columns.map(({ field }) => field));
-	return REQUIRED_FIELDS[kind].filter((group) => !group.some((field) => used.has(field)));
+	return [
+		...REQUIRED_FIELDS[kind].filter((group) => !group.some((field) => used.has(field))),
+		...(REQUIRED_PAIRS[kind] ?? [])
+			.filter(([one, other]) => used.has(one) && !used.has(other))
+			.map(([, other]) => [other]),
+	];
 }
 
 /** ほかの種類のファイルを間違えて上げていないか。見出しの言葉がいちばん多く当たる種類を返す */
@@ -322,12 +367,37 @@ export type AiColumnRequest = {
 	}[];
 };
 
+/** 見出しだと思った言葉が、すぐ下の行にも並んでいる（«電話» «コース» «VIP»）。その行は見出しではなく中身 */
+function isRepeatedBelow(table: ImportTable, header: string, index: number): boolean {
+	if (header.trim() === "") return false;
+	const values = sampleColumn(table, index).map((value) => nfkc(value).trim());
+	return values.length > 0 && values.filter((value) => value === nfkc(header).trim()).length * 2 >= values.length;
+}
+
+/**
+ * 知らない言葉の見出しが、その列の中身と同じ形をしているか。行の全部が見出しらしく見えても、
+ * 1 つの欄だけが人の名前ということがある。**1 列ずつ確かめ、疑わしいものは伏せる**
+ */
+function looksLikeContent(header: string, values: readonly string[]): boolean {
+	if (header === "" || isKnownHeader(header)) return false;
+	const shape = maskValue(header);
+	if (values.some((value) => maskValue(value) === shape)) return true;
+	if (/^[\u3041-\u9fff々]{1,5}[\s\u3000]+[\u3041-\u9fff々]{1,5}$/.test(header.trim())) return true;
+	return (["name", "kana", "phone", "email", "date"] as const).some(
+		(one) => SHAPES[one](header) && (shareOf(values, one) ?? 0) >= 0.5,
+	);
+}
+
 /** AI に «どの列が何か» を聞くための材料。**この関数の返り値だけを渡す** */
 export function buildAiColumnRequest(table: ImportTable, kind: ImportKind): AiColumnRequest {
 	// 店が «1 行目は見出し» と指定しても、中身は客の情報かもしれない。知っている言葉が少なければ信じない
 	const named = table.headers.filter((header) => header !== "");
 	const hits = countHeaderHits(named);
-	const isTrusted = table.headerRowNo !== null && !named.some(looksLikeData) && (hits >= 3 || hits * 2 >= named.length);
+	const isTrusted =
+		table.headerRowNo !== null &&
+		!named.some(looksLikeData) &&
+		(hits >= 3 || hits * 2 >= named.length) &&
+		!table.headers.some((header, index) => isRepeatedBelow(table, header, index));
 	return {
 		kind,
 		fields: IMPORT_FIELDS[kind].map(({ id, label }) => ({ id, label })),
@@ -343,7 +413,7 @@ export function buildAiColumnRequest(table: ImportTable, kind: ImportKind): AiCo
 			}
 			return {
 				index,
-				header: isTrusted ? header.slice(0, 40) : maskValue(header),
+				header: isTrusted && !looksLikeContent(header, values) ? header.slice(0, 40) : maskValue(header),
 				samples: [...shapes]
 					.sort(([, a], [, b]) => b - a)
 					.slice(0, 3)

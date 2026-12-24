@@ -161,3 +161,87 @@ test("引用符が壊れ続けるファイルでも、いつまでも読み続�
 	assert.equal(table.counts.data, 50_000);
 	assert.ok(cpuMs() - start < 2000);
 });
+
+test("合計の行は、ちょうど «合計» と書いてあり、ほかが数だけのときに外す", () => {
+	const table = read(
+		[
+			"氏名,電話番号,備考",
+			"計 太郎,09000000001,",
+			"見本 花子,,合計で 3 回来店",
+			"合計 花子,09000000002,",
+			"総計,120,",
+		].join("\n"),
+	);
+	assert.deepEqual(
+		table.rows.map(({ rowNo }) => rowNo),
+		[2, 3, 4],
+	);
+	assert.equal(table.counts.footer, 1);
+	const menu = read("品名,価格\nサラダ,880\n合計3品の盛り合わせ,1500\n合計,2380\n");
+	assert.equal(menu.rows.length, 2);
+});
+
+test("見出しの無いファイルの 1 行目の客を、見出しとして捨てない", () => {
+	for (const csv of [
+		"見本 花子,常連,窓ぎわ\n見本 太郎,新規,\n鈴木 次郎,常連,左きき\n",
+		"見本 花子,見本市\n鈴木 次郎,見本市\n見本 太郎,別の市\n",
+		"見本花子,メモ,3\n見本太郎,,1\n",
+	]) {
+		const table = read(csv, { kind: "guests" });
+		assert.equal(table.headerRowNo, null, csv);
+		assert.ok(table.rows[0].cells[0].startsWith("見本"));
+	}
+	// どの行も «電話» «コース» と見出しの言葉を持つ。最後の行を見出しに選んで «中身なし» にしない
+	for (const rows of [2, 3, 8]) {
+		const names = ["花子", "太郎", "次郎", "三郎", "四郎", "五郎", "六郎", "七郎"].slice(0, rows);
+		const csv = names.map((name) => `見本 ${name},電話,コース,その他,VIP`).join("\n");
+		const table = read(csv, { kind: "future_reservations" });
+		assert.deepEqual([table.headerRowNo, table.rows.length], [null, rows]);
+	}
+	// 見出しの言葉が半分以上ある行でも、«なし» や、上下に続く名前があれば客の行
+	for (const csv of [
+		"見本花子,電話,なし,VIP\n見本太郎,メール,左きき,\n鈴木,,,常連\n",
+		"見本 花子,電話,VIP\n見本 太郎,,左きき\n鈴木 次郎,メール,\n",
+		"見本花子,窓ぎわ,\n見本太郎,,左きき\n鈴木,電話,VIP\n",
+		"見本花子,電話,VIP\n見本太郎,電話,\n鈴木,電話,コース\n見本次郎,窓ぎわ,\n",
+	]) {
+		const table = read(csv, { kind: "guests" });
+		assert.deepEqual([table.headerRowNo, table.rows.length], [null, csv.trim().split("\n").length], csv);
+	}
+	// 知らない言葉でも、見出しだけの行は見出しとして読む
+	assert.equal(read("会員さま,お電話,ひとこと\n見本 花子,09000000001,窓ぎわ\n見本 太郎,09000000002,\n").headerRowNo, 1);
+});
+
+test("文字コード: Shift_JIS と EUC-JP を取り違えない", () => {
+	const table = read(
+		toShiftJis("氏名,フリガナ,電話番号\n見本 花子,ﾐﾎﾝ ﾊﾅｺ,09000000001\n鈴木 次郎,ｽｽﾞｷ ｼﾞﾛｳ,09000000002\n"),
+	);
+	assert.deepEqual([table.encoding, table.rows[0].cells[1]], ["shift_jis", "ﾐﾎﾝ ﾊﾅｺ"]);
+	// 半角カナだけの表は、EUC-JP の漢字としても読めてしまう
+	const kana = read(toShiftJis("ﾅﾏｴ,ﾃﾞﾝﾜ\nﾐﾎﾝ ﾊﾅｺ,09000000001\nｽｽﾞｷ ｼﾞﾛｳ,09000000002\n"));
+	assert.deepEqual([kana.encoding, kana.rows[0].cells[0]], ["shift_jis", "ﾐﾎﾝ ﾊﾅｺ"]);
+});
+
+test("閉じ忘れの引用符: 次の行にある別の引用符と組にして、行を飲み込まない", () => {
+	const table = read(
+		`氏名,備考,電話\n見本 花子,"窓ぎわ,09000000001\n見本 太郎,"静か, 奥",09000000002\n鈴木 次郎,,09000000003\n`,
+	);
+	assert.deepEqual(
+		table.rows.map(({ cells }) => cells[0]),
+		["見本 花子", "見本 太郎", "鈴木 次郎"],
+	);
+	assert.deepEqual(table.unclosedQuoteRowNos, [2]);
+	// 改行の入った欄は、これまで通り 1 つの欄
+	assert.equal(read(`氏名,備考\n見本 花子,"1 行目\n2 行目, 続き"\n見本 太郎,\n`).rows.length, 2);
+});
+
+test("見出しと同じ言葉を値に書く列（VIP・定休日）があっても、見出しを見落とさない", () => {
+	for (const [csv, kind] of [
+		["氏名,謎の列,VIP\n見本 花子,あ,VIP\n見本 太郎,い,VIP\n", "guests"],
+		["曜日,開店,閉店,定休日\n月,,,定休日\n", "hours"],
+		["品名,価格,税込\nサラダ,800,税込\nスープ,500,税込\n", "menus"],
+	] as const)
+		assert.equal(read(csv, { kind }).headerRowNo, 1, csv);
+	// 見出しの無い営業時間の表は、1 行目の «月,定休日» を見出しにしない
+	assert.equal(read("月,定休日\n火,定休日\n水,11:00-14:00\n", { kind: "hours" }).headerRowNo, null);
+});

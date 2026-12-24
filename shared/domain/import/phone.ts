@@ -8,7 +8,7 @@
  *   見やすい区切りは utils/phoneDisplay.ts が正で、書き出しのときに渡してもらう。
  */
 import type { NoteCode } from "./notes";
-import { foldWidth, isBlankWord } from "./text";
+import { foldWidth, isBlankWord, MAX_VALUE_LENGTH } from "./text";
 
 export type ParsedPhone = {
 	/** `+819000001234`。DB の phone_e164 と同じ形 */
@@ -90,13 +90,26 @@ function splitJoined(digits: string): [string, string] | null {
 	return found.length === 1 ? found[0] : null;
 }
 
-/** 空白だけで区切られた 2 つの番号。«090 0000 0001» のような 1 つの番号は割らない */
+/**
+ * 空白だけで区切られた 2 つの番号。«090 0000 0001» のような 1 つの番号は割らない。
+ * 国番号つきは 7 桁から番号として通るので、前から取ると «+44 20 7946 …» を途中で切ってしまう。
+ * 割り方が 1 通りに決まるときだけ割り、決まらなければそのまま返す（読めない番号としてメモに残る）
+ */
 function splitBySpace(piece: string): string[] {
+	const tokens = piece.split(/\s+/);
+	if (piece.includes("+")) {
+		const isNumber = (part: string) =>
+			/^(?:0|\+)/.test(part) && "phone" in fromDigits(part.replace(/\D/g, ""), part.includes("+"), null);
+		const pairs = tokens
+			.map((_, at) => [tokens.slice(0, at).join(""), tokens.slice(at).join("")])
+			.filter((pair) => pair.every(isNumber));
+		return pairs.length === 1 ? pairs[0] : [piece];
+	}
 	const groups: string[] = [];
 	let current = "";
-	for (const token of piece.split(/\s+/)) {
+	for (const token of tokens) {
 		const digits = current.replace(/\D/g, "");
-		if (current !== "" && "phone" in fromDigits(digits, current.includes("+"), null)) {
+		if (current !== "" && "phone" in fromDigits(digits, false, null)) {
 			groups.push(current);
 			current = token;
 		} else current += token;
@@ -110,8 +123,24 @@ const LABELS =
 	/(?:携帯電話|携帯|自宅|固定|会社|勤務先|電話番号|電話|番号|本人|ご本人|または|もしくは|又は|及び|および)[:.]?/g;
 const LATIN_LABELS = /(^|[^a-z])(?:tel|phone|mobile|home|work|cell|or|and)(?![a-z])[:.]?/gi;
 
+const FAX = "(?:fax|ファックス|ファクス|ファクシミリ)";
+/** «TEL/FAX 03-…» は 1 つの番号で両方を受ける。電話として使ってよい */
+const PHONE_AND_FAX = new RegExp(`(?:tel|電話)\\s*[/・&兼]\\s*${FAX}|${FAX}\\s*[/・&兼]\\s*(?:tel|電話)`, "gi");
+const FAX_BEFORE_NUMBER = new RegExp(`${FAX}\\s*(?:番号)?\\s*[:.]?\\s*([+(]?\\d[\\d()\\-. ]{4,}\\d)`, "gi");
+const FAX_AFTER_NUMBER = new RegExp(`([+(]?\\d[\\d()\\-. ]{4,}\\d)\\s*\\(?\\s*${FAX}\\s*\\)?`, "gi");
+
+/** 手で打った 0 と O、1 と l の取り違え。ほとんどが数字の並びだけを直す */
+function fixLetters(text: string): string {
+	return text.replace(/[a-z]?[\doil(][\doil()\-. ]{8,}[\doil][a-z]?/gi, (run) => {
+		const isPlain = /^[\doil()\-. ]+$/i.test(run) && /[oil]/i.test(run);
+		if (!isPlain || run.replace(/\D/g, "").length < 7) return run;
+		return run.replace(/o/gi, "0").replace(/[il]/gi, "1");
+	});
+}
+
 export function parsePhones(raw: string, options: PhoneOptions = {}): PhoneResult {
 	const empty: PhoneResult = { phones: [], fixes: [], issue: null, rest: "" };
+	if (raw.length > MAX_VALUE_LENGTH) return { ...empty, issue: "phone_unknown" };
 	// «ー» は数字の間にあるときだけハイフン。«マネージャー» の長音は残す
 	let text = foldWidth(raw)
 		.replace(/([\d)])\s*[‐‑‒–—―−ー⁻─━₋]+\s*(?=[\d(])/g, "$1-")
@@ -122,13 +151,22 @@ export function parsePhones(raw: string, options: PhoneOptions = {}): PhoneResul
 	text = text.replace(/^(\d+)\.0+$/, "$1");
 
 	const rests: string[] = [];
+	const fixes = new Set<NoteCode>();
+	const lettersFixed = fixLetters(text);
+	if (lettersFixed !== text) fixes.add("phone_letter_fixed");
+	// FAX の番号へは電話も SMS も届かない。客の番号にはせず、メモに残す
+	text = lettersFixed.replace(PHONE_AND_FAX, "/");
+	for (const pattern of [FAX_BEFORE_NUMBER, FAX_AFTER_NUMBER])
+		text = text.replace(pattern, (_, number: string) => {
+			rests.push(`FAX ${number.trim()}`);
+			return "/";
+		});
 	text = text.replace(/(?:内線|ext\.?)\s*[:#]?\s*\d+/gi, (extension) => {
 		rests.push(extension.trim());
 		return "/";
 	});
 	text = text.replace(LABELS, "/").replace(LATIN_LABELS, "$1/");
 
-	const fixes = new Set<NoteCode>();
 	const phones: ParsedPhone[] = [];
 	let issue: NoteCode | null = null;
 	const pieces = text.split(/[^\d+()\-. ]+/);
@@ -157,13 +195,13 @@ export function parsePhones(raw: string, options: PhoneOptions = {}): PhoneResul
 		if (candidate.trim() !== one.phone.e164) for (const fix of one.fixes) fixes.add(fix);
 		if (!phones.some((phone) => phone.e164 === one.phone.e164)) phones.push(one.phone);
 	}
-	if (phones.length === 0 && issue === null) issue = "phone_unknown";
+	if (phones.length === 0 && issue === null && !rests.some((rest) => rest.startsWith("FAX "))) issue = "phone_unknown";
 	phones.sort((a, b) => Number(b.isMobile) - Number(a.isMobile));
 	return { phones, fixes: [...fixes], issue, rest: rests.join(" ") };
 }
 
 /**
- * 書き出し用の «090-1234-5678»。ハイフンが無いと、表計算ソフトが数として読んで先頭の 0 を落とす。
+ * 書き出し用の «090-0000-0001»。ハイフンが無いと、表計算ソフトが数として読んで先頭の 0 を落とす。
  * 固定電話の正しい区切りは番号計画の表が要るので、`format`（utils/phoneDisplay.ts の formatPhoneForDisplay）を
  * 渡せる所では渡す。渡せない所では 3 桁で区切る（掛ける番号は変わらない）。
  */

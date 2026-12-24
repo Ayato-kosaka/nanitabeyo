@@ -20,6 +20,7 @@ import { convertGuests } from "../guests";
 import { convertHours } from "../hours";
 import { planGuestImport } from "../plan";
 import { planHoursImport, type HoursPlanInput } from "../planHours";
+import { convertMenus } from "../menus";
 import { convertReservations } from "../reservations";
 import { parseStatus } from "../status";
 import { codes, open, read } from "./helpers";
@@ -298,11 +299,106 @@ test("ひな形は、どの種類もそのまま取り込める", () => {
 	}
 });
 
+test("ひな形の見本の行は、消し忘れても取り込まない。書き換えた行は店の行として読む", () => {
+	const options = { today: "2026-12-24", stores: STORES, defaultStoreId: "s1" };
+	const convert = {
+		guests: (csv: string) => {
+			const { table, map } = open(csv, "guests");
+			return convertGuests(table, map, options);
+		},
+		reservations: (csv: string, kind: "future_reservations" | "past_reservations") => {
+			const { table, map } = open(csv, kind);
+			return convertReservations(table, map, { kind, nowMs: 0, timeZone: "Asia/Tokyo", dayEndHour: 29 });
+		},
+		menus: (csv: string) => {
+			const { table, map } = open(csv, "menus");
+			return convertMenus(table, map);
+		},
+		hours: (csv: string) => {
+			const { table, map } = open(csv, "hours");
+			return convertHours(table, map, options);
+		},
+	};
+	for (const kind of IMPORT_KINDS) {
+		const read = (csv: string) =>
+			kind === "future_reservations" || kind === "past_reservations"
+				? convert.reservations(csv, kind)
+				: convert[kind](csv);
+		const [example] = read(templateCsv(kind));
+		assert.deepEqual([example.skipReason, example.record, example.notes], ["example", null, []], kind);
+		const [edited] = read(templateCsv(kind).replace("（記入例）", "").replace("見本 本店", "本店"));
+		assert.deepEqual([edited.skipReason, edited.record === null], [null, false], kind);
+	}
+	// 見本の区分・店の名前が、次の行の空欄へ引き継がれない
+	const [, next] = convert.menus(`${templateCsv("menus")}ランチ,,見本の丼,,,900,,,,\n`);
+	assert.deepEqual([next.record?.name, next.record?.sectionName], ["見本の丼", null]);
+	const [, hoursRow] = convert.hours(`${templateCsv("hours")},火,11:00-14:00,,\n`);
+	assert.equal(hoursRow.record?.storeId, "s1");
+});
+
 test("どの項目も、自分の見出しと言葉で自分に当たる", () => {
 	for (const kind of IMPORT_KINDS)
 		for (const { id, label } of IMPORT_FIELDS[kind]) {
 			if (id === "extra") continue;
-			const [guess] = guessColumns(read(`${label},謎の列\n,\nx,y\n`, { kind, headerRowNo: 1 }), kind);
+			// 品名の列が無い表の «メニュー» は品名とみなすので、品名の列を並べて確かめる
+			const other = id === "menu" ? "品名" : "謎の列";
+			const [guess] = guessColumns(read(`${label},${other}\n,\nx,y\n`, { kind, headerRowNo: 1 }), kind);
 			assert.equal(guess.field, id, `${kind}: ${label}`);
 		}
+});
+
+test("書き出しの往復: 区切り・括弧・«なし» の入ったアレルギーと印が、割れも消えもしない", () => {
+	const tricky = [
+		"ナッツ・種実類",
+		"法人/VIP",
+		"なし",
+		"あり",
+		"甲殻類アレルギー",
+		"a、b",
+		"(仮",
+		"「特」",
+		"=式",
+		"はい",
+	];
+	const { table, map } = open(text(guestSheet([{ ...GUEST, allergies: tricky, tags: tricky }])), "guests");
+	const [{ record }] = convertGuests(table, map, { today: "2026-12-24" });
+	assert.deepEqual([record?.allergies, record?.tags], [tricky, tricky]);
+	for (const allergies of [[], ["なし"], ["有"], ["×"]]) {
+		const one = open(text(guestSheet([{ ...GUEST, allergies }])), "guests");
+		assert.deepEqual(convertGuests(one.table, one.map, { today: "2026-12-24" })[0].record?.allergies, allergies);
+	}
+});
+
+test("書き出しの往復: コース・卓の名前に区切りがあっても割れない", () => {
+	const names = ["飲み放題（2時間、席のみ）", "A/Bコース", "見本コース×2", "なし", "席のみ", "肉、魚"];
+	const tableNames = ["個室 A/B", "1と2", "T1、奥", "窓 と 奥"];
+	const row = { ...RESERVATION, courses: names.map((name, i) => ({ name, quantity: i + 1 })), tableNames };
+	const { table, map } = open(text(reservationSheet([row], { canReadGuest: true })), "past_reservations");
+	const [{ record }] = convertReservations(table, map, {
+		kind: "past_reservations",
+		nowMs: Date.parse("2027-02-01T00:00:00Z"),
+		timeZone: "Asia/Tokyo",
+		dayEndHour: 29,
+		courses: names.map((name, i) => ({ id: `c${i}`, name })),
+		tables: tableNames.map((name, i) => ({ id: `t${i}`, name })),
+	});
+	assert.deepEqual(
+		record?.courses.map(({ courseId, quantity }) => [courseId, quantity]),
+		names.map((_, i) => [`c${i}`, i + 1]),
+	);
+	assert.deepEqual(record?.tableIds, ["t0", "t1", "t2", "t3"]);
+});
+
+test("書き出しの往復: 伏せた項目を、客の名前や電話として取り込まない", () => {
+	const { table, map } = open(text(reservationSheet([RESERVATION], { canReadGuest: false })), "future_reservations");
+	const [{ record }] = convertReservations(table, map, {
+		kind: "future_reservations",
+		nowMs: Date.parse("2026-12-24T06:00:00Z"),
+		timeZone: "Asia/Tokyo",
+		dayEndHour: 29,
+	});
+	assert.deepEqual(
+		[record?.guestName, record?.guestNameKana, record?.guestPhoneE164, record?.allergies, record?.guestRequest],
+		[null, null, null, [], null],
+	);
 });

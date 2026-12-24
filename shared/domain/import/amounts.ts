@@ -5,18 +5,29 @@
  * ファイル全体で 1 回だけ店に選んでもらう。行ごとに当てると、同じ表の中で税の扱いがずれる。
  */
 import type { NoteCode } from "./notes";
-import { collapseSpaces, isBlankWord, nfkc, replaceKanjiNumbers } from "./text";
+import {
+	collapseSpaces,
+	hasUnreadNumeral,
+	isBlankWord,
+	MAX_VALUE_LENGTH,
+	nfkc,
+	replaceKanjiNumbers,
+	splitItems,
+	type ListItem,
+} from "./text";
 
 export type CountResult = { value: number | null; issue: NoteCode | null };
 
-/** 回数・個数。«3回» «1,204» «3.0» */
+/** 回数・個数。«3回» «1,204» «3.0»。空白で離れた数（«3 5»）はつながない */
 export function parseCount(raw: string): CountResult {
-	const text = replaceKanjiNumbers(nfkc(raw))
-		.replace(/[\s,]/g, "")
-		.replace(/(?:回目|回|件|個|つ|点|times?)$/i, "")
-		.replace(/\.0+$/, "");
+	if (raw.length > MAX_VALUE_LENGTH) return { value: null, issue: "count_invalid" };
+	const text = replaceKanjiNumbers(nfkc(raw)).trim();
 	if (isBlankWord(text)) return { value: null, issue: null };
-	return /^\d{1,7}$/.test(text) ? { value: Number(text), issue: null } : { value: null, issue: "count_invalid" };
+	const matched = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.0+)?\s*(?:回目|回|件|個|つ|点|times?)?$/i.exec(text);
+	const digits = matched?.[1].replace(/,/g, "") ?? "";
+	return digits !== "" && digits.length <= 7
+		? { value: Number(digits), issue: null }
+		: { value: null, issue: "count_invalid" };
 }
 
 export type PartyResult = { party: number | null; children: number | null; issue: NoteCode | null };
@@ -24,19 +35,30 @@ export type PartyResult = { party: number | null; children: number | null; issue
 const ADULT = "(?:大人|おとな|成人|adults?)";
 const CHILD =
 	"(?:子供|子ども|こども|小人|小児|お子様|お子さま|未就学児|小学生|幼児|園児|乳児|乳幼児|赤ちゃん|ベビー|キッズ|child(?:ren)?|kids?)";
+const SEX = "(?:男性|女性|男子|女子|男|女)";
 const COUNT_AFTER = "\\s*[:x×(]?\\s*(\\d+)\\s*(?:名様?|人)?";
 const COUNT_BEFORE = "(\\d+)\\s*(?:名様?|人)?\\s*(?:の)?";
+/** «2卓» «1室» «個室1» «3階»。人数ではない数 */
+const NOT_PEOPLE =
+	/\d+\s*(?:番卓|番テーブル|卓|室|部屋|テーブル|ルーム|組|階|号室|番|tables?|rooms?)|(?:卓番?|個室|部屋|テーブル|ルーム|席番号?|tables?|rooms?|no\.?|#)\s*[:#]?\s*\d+(?!\d|\s*(?:名|人))/g;
 
-/** «4名» «大人2 子供1» «5〜6名» «2+1» */
+/**
+ * «4名» «大人2 子供1» «5〜6名» «2+1»。
+ * **離れて書いてある数はつながない。** «4名 2卓» を詰めて読むと 42 人になり、店の席を全部止めてしまう
+ */
 export function parseParty(raw: string): PartyResult {
 	const invalid: PartyResult = { party: null, children: null, issue: "count_invalid" };
-	let text = replaceKanjiNumbers(nfkc(raw))
+	if (raw.length > MAX_VALUE_LENGTH) return invalid;
+	const whole = replaceKanjiNumbers(nfkc(raw))
 		.toLowerCase()
 		// «子供1名(3歳)» の年齢を人数と読まない
 		.replace(/\(?\s*\d+\s*(?:歳|才|ヶ月|か月|ヵ月|カ月)(?:児)?\s*\)?/g, " ")
-		.replace(/(\d)\.0+(?!\d)/g, "$1");
-	if (isBlankWord(text)) return { party: null, children: null, issue: null };
-	if (/\d\.\d/.test(text)) return invalid;
+		.replace(/(\d)\.0+(?!\d)/g, "$1")
+		.replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+	if (isBlankWord(whole)) return { party: null, children: null, issue: null };
+	if (/\d\.\d/.test(whole) || hasUnreadNumeral(whole)) return invalid;
+	let text = whole.replace(NOT_PEOPLE, " ");
+	const hasExtra = text !== whole;
 	const isIncluded = /うち|内|含/.test(text);
 	const isAdded = /[+&]|と/.test(text);
 	const isTotalWritten =
@@ -54,24 +76,36 @@ export function parseParty(raw: string): PartyResult {
 	};
 	const children = take(CHILD);
 	const adults = take(ADULT);
+	// «男2 女2»。大人の数が書いてあれば、男女はその内訳
+	const bySex = take(SEX);
 	const isApprox = /約|くらい|ぐらい|前後|程度|以上|以下|未定|予定|\?/.test(text);
-	// «4(1)» の括弧を消してつなぐと 41 人になる
+	// «4名×2» は 4 人の組が 2 つ
+	const times = /(\d+)\s*(?:名様?|人)?\s*[x×*]\s*(\d+)/.exec(text);
+	if (times) {
+		const party = (adults ?? 0) + (children ?? 0) + Number(times[1]) * Number(times[2]);
+		return checkParty(party, children, "count_multiplied") ?? invalid;
+	}
 	const rest = text
+		// «4(1)» の括弧は、子どもの数を書いたもの
 		.replace(/\(\s*(\d+)\s*\)/g, "+$1")
 		// «4名(男2 女2)» の内訳は人数に足さない
 		.replace(/\([^()]*\)/g, "")
-		.replace(/[^\d\-~〜,、+/]/g, "");
-	let issue: NoteCode | null = isApprox ? "count_approx" : null;
+		.replace(/[^\d\-~〜,、+/]+/g, " ")
+		.replace(/\s*([-~〜,、+/])\s*/g, "$1")
+		.trim();
+	let issue: NoteCode | null = isApprox ? "count_approx" : hasExtra ? "count_extra" : null;
 	// «2人+赤ちゃん»。数の書いていない子どもがいる
 	if (new RegExp(`${CHILD}(?!\\s*(?:な|無)し)`).test(text)) issue = "count_child_unclear";
 
-	if (adults !== null) {
-		const known = adults + (children ?? 0);
+	const grown = adults ?? bySex;
+	if (grown !== null) {
+		const known = grown + (children ?? 0);
 		const others = (rest.match(/\d+/g) ?? []).reduce((sum, count) => sum + Number(count), 0);
 		if (others === 0) return checkParty(known, children, issue) ?? invalid;
-		// «5名(大人4、子供1)» «大人4 子供1 計5» は合計が書いてある。
+		// «5名(大人4、子供1)» «大人4 子供1 計5» «4名 男2女2» は合計が書いてある。
 		// «大人4名、学生1名» は大人でも子どもでもない人なので足す。席が足りない方が困る
-		const party = isTotalWritten && others >= known ? others : known + others;
+		const isTotal = (isTotalWritten && others >= known) || (adults === null && others === known);
+		const party = isTotal ? others : known + others;
 		return checkParty(party, children, party === known ? issue : "count_child_unclear") ?? invalid;
 	}
 	let party: number;
@@ -90,7 +124,13 @@ export function parseParty(raw: string): PartyResult {
 		if (children !== null && isAdded) party += children;
 		else if (children !== null && !isIncluded) issue = "count_child_unclear";
 	} else if (children !== null && rest === "") party = children;
-	else return invalid;
+	else {
+		// «19:00 4名» «A1 4名»。«名» の付いた数が 1 つだけなら、それが人数
+		const people = [...text.matchAll(/(\d+)\s*(?:名|人)/g)];
+		if (people.length !== 1 || !/^\d+(?: \d+)+$/.test(rest)) return invalid;
+		party = Number(people[0][1]) + (children !== null && isAdded ? children : 0);
+		issue = "count_extra";
+	}
 	return checkParty(party, child, issue) ?? invalid;
 }
 
@@ -127,14 +167,19 @@ const YEN = `(?:[¥\\\\]\\s*)?(\\d{1,3}(?:,\\d{3})+|\\d+)${NOT_UNIT}(?:\\.0+)?\\
 const YEN_PATTERN = new RegExp(YEN, "gi");
 const ON_REQUEST = /時価|応相談|要相談|要問|お問い?合わ?せ|ask|時期により|日替わ?り/i;
 
+const FOREIGN_CURRENCY = /[$€£₩฿]|\b(?:usd|eur|gbp|krw|cny|twd|hkd)\b|\d\s*(?:ドル|ユーロ|ポンド|ウォン|元|バーツ)/i;
+
 export function parsePrice(raw: string): PriceResult {
 	const none: PriceResult = { amount: null, tax: null, sizes: [], note: null, issue: null };
+	if (raw.length > MAX_VALUE_LENGTH) return { ...none, issue: "price_invalid" };
 	const text = collapseSpaces(
 		replaceKanjiNumbers(nfkc(raw))
 			// 点で 3 桁を区切る書き方は使われない。«880.00» の小数だけを落とす
 			.replace(/(\d)\.0+(?!\d)/g, "$1"),
 	);
 	if (isBlankWord(text)) return none;
+	// «$10» を 10 円にしない。«1億» «5二» のように読み切れない数も、前の数だけを取らない
+	if (FOREIGN_CURRENCY.test(text) || hasUnreadNumeral(text)) return { ...none, issue: "price_invalid" };
 	const amounts = [...text.matchAll(YEN_PATTERN)].map((m) => ({
 		value: Number(m[1].replace(/,/g, "")),
 		at: m.index ?? 0,
@@ -181,7 +226,7 @@ export function parsePrice(raw: string): PriceResult {
 }
 
 const YES = new Set(
-	"1,○,〇,◯,●,◎,✓,✔,レ,有,有り,あり,はい,可,可能,希望,希望する,許可,許可する,同意,同意する,同意済,同意済み,受け取る,受信する,配信,配信する,配信可,登録,対象,該当,on,yes,y,true,t,ok,表示,公開,販売中,vip,常連,要注意,停止,停止中,拒否,不要,お断り,出禁".split(
+	"1,○,〇,◯,●,◎,✓,✔,レ,有,有り,あり,はい,可,可能,希望,希望する,許可,許可する,同意,同意する,同意済,同意済み,同意あり,承諾,承諾済,承諾済み,受け取る,受信する,配信,配信する,配信可,配信中,受信中,受信可,登録,登録済,登録済み,希望あり,opt-in,optin,subscribed,対象,該当,on,yes,y,true,t,ok,表示,公開,販売中,vip,常連,要注意,停止,停止中,拒否,不要,お断り,出禁".split(
 		",",
 	),
 );
@@ -203,13 +248,20 @@ export function parseFlag(raw: string): { value: boolean | null; issue: NoteCode
 	return { value: null, issue: "flag_unknown" };
 }
 
-/** «えび、そば» «えび・かに» «卵/乳»。文になっているものは割らない */
-export function parseList(raw: string, max = 50): string[] {
+const LIST_SEPARATOR = /[、,，・/／;；|｜\n\t]/;
+
+/** «えび、そば» «えび・かに» «卵/乳»。括弧の中と「」の中では割らない */
+export function parseItems(raw: string, max = 50): ListItem[] {
 	const text = raw.trim();
 	if (isBlankWord(text)) return [];
-	const parts = text
-		.split(/[、,，・/／;；|｜\n\t]+/)
-		.map((part) => collapseSpaces(part))
-		.filter((part) => part !== "" && !isBlankWord(part));
-	return [...new Set(parts)].slice(0, max);
+	const seen = new Set<string>();
+	return splitItems(text, LIST_SEPARATOR)
+		.filter(({ text: item, isLiteral }) => {
+			if ((!isLiteral && isBlankWord(item)) || seen.has(item)) return false;
+			seen.add(item);
+			return true;
+		})
+		.slice(0, max);
 }
+
+export const parseList = (raw: string, max = 50): string[] => parseItems(raw, max).map(({ text }) => text);

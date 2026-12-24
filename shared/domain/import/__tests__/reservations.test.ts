@@ -9,6 +9,7 @@ import {
 	type ReservationConvertOptions,
 	type ReservationImportKind,
 } from "../reservations";
+import { reservationSheet, toCsv, type ReservationExportRow } from "../export";
 import { codes, open } from "./helpers";
 
 /** 2026-12-24 15:00（東京） */
@@ -313,4 +314,215 @@ test("上げ直し: 変わった所だけを変え、店が動かした日時は
 	);
 	assert.deepEqual(taro.kept.map(({ field }) => field).sort(), ["serviceDate", "startMs"]);
 	assert.deepEqual(again.missingTargetIds, ["r5"]);
+});
+
+/** 1 回流したあとの台帳と控え。ID は `r<行番号>` */
+function runOnce(kind: ReservationImportKind, csv: string, more: Partial<ReservationPlanInput> = {}) {
+	const made = plan(kind, csv, more);
+	const ids = Object.fromEntries(made.actions.map(({ rowNo }) => [rowNo, `r${rowNo}`]));
+	const previous = toPreviousRows(made.actions, ids);
+	const existing = previous.map(
+		({ targetId, record }): ExistingReservation => ({ ...record, id: targetId, source: "import" }),
+	);
+	return { made, previous, existing };
+}
+/** 直して上げ直したときの、行ごとの行き先と変わった項目 */
+function reupload(first: string, second: string, kind: ReservationImportKind = "future_reservations") {
+	const { previous, existing } = runOnce(kind, first);
+	const made = plan(kind, second, { previous, existing });
+	return {
+		made,
+		steps: made.actions.map((action) =>
+			action.type === "update"
+				? [action.targetId, ...Object.keys(action.patch).filter((field) => field !== "externalId")]
+				: "targetId" in action
+					? [action.targetId]
+					: [action.type],
+		),
+	};
+}
+
+test("上げ直し: 予約番号の無い表で電話・時刻・名前・日付のどれを直しても、予約を 2 つにしない", () => {
+	const head = "日付,時刻,人数,名前,電話\n";
+	const one = (row: string) => head + row;
+	const base = "2026/12/31,18:00,4,見本 花子,090-0000-0001";
+	const cases: [string, string, string, string[]][] = [
+		["壊れた電話", "2026/12/31,18:00,4,見本 花子,090-0000-00", base, ["r2", "guestPhoneE164", "staffNote"]],
+		["電話の打ち間違い", base, "2026/12/31,18:00,4,見本 花子,090-0000-0002", ["r2", "guestPhoneE164"]],
+		["時刻", base, "2026/12/31,18:30,4,見本 花子,090-0000-0001", ["r2", "startMinute", "startMs"]],
+		["名字だけの名前", "2026/12/31,18:00,4,見本,", "2026/12/31,18:00,4,見本 花子,", ["r2", "guestName"]],
+		["名前の打ち間違い", "2026/12/31,18:00,4,見木 花子,", "2026/12/31,18:00,4,見本 花子,", ["r2", "guestName"]],
+		["日付", base, "2027/1/2,18:00,4,見本 花子,090-0000-0001", ["r2", "serviceDate", "startMs"]],
+		["人数", base, "2026/12/31,18:00,5,見本 花子,090-0000-0001", ["r2", "partySize"]],
+	];
+	for (const [label, before, after, expected] of cases) {
+		const { made, steps } = reupload(one(before), one(after));
+		assert.deepEqual(steps, [expected], label);
+		assert.deepEqual(made.missingTargetIds, [], label);
+	}
+	// 番号の列を足した
+	const numbered = reupload(
+		one(base),
+		"予約番号,日付,時刻,人数,名前,電話\nR-1,2026/12/31,18:00,4,見本 花子,090-0000-0001\n",
+	);
+	assert.deepEqual(numbered.steps, [["r2"]]);
+	const [renamed] = numbered.made.actions;
+	assert.ok(renamed.type === "update" && renamed.patch.externalId === "R-1");
+});
+
+test("上げ直し: 直したあとでもう一度同じファイルを上げても、何も変わらない", () => {
+	const head = "日付,時刻,人数,名前,電話\n";
+	const first = `${head}2026/12/31,18:00,4,見本 花子,090-0000-00\n2026/12/31,19:00,2,見本 太郎,\n`;
+	const second = `${head}2026/12/31,18:00,4,見本 花子,090-0000-0001\n2026/12/31,19:30,2,見本 太郎,\n`;
+	const { previous, existing } = runOnce("future_reservations", first);
+	const made = plan("future_reservations", second, { previous, existing });
+	const after = existing.map((one) => {
+		const action = made.actions.find((each) => each.type === "update" && each.targetId === one.id);
+		return action?.type === "update" ? { ...one, ...action.patch } : one;
+	});
+	const again = plan("future_reservations", second, { previous: toPreviousRows(made.actions, {}), existing: after });
+	assert.deepEqual(typesOf(again.actions), ["unchanged", "unchanged"]);
+	// 控えを消しても（2 週間で消える）、2 つにならない
+	assert.deepEqual(typesOf(plan("future_reservations", second, { existing: after }).actions), [
+		"unchanged",
+		"unchanged",
+	]);
+});
+
+test("上げ直し: 同じ客の別の予約・別の客の予約を、前の予約の続きと取り違えない", () => {
+	const head = "日付,時刻,人数,名前,電話\n";
+	const first = `${head}2026/12/31,18:00,4,見本 花子,09000000001\n2027/1/5,18:00,2,見本 花子,09000000001\n2027/1/6,18:00,2,見本 太郎,\n`;
+	// 1 件増えた
+	const more = reupload(first, `${first}2027/1/9,18:00,2,見本 花子,09000000001\n`);
+	assert.deepEqual(more.steps, [["r2"], ["r3"], ["r4"], ["create"]]);
+	// 1 行目が消えて、行が 1 つずつ上がった
+	const less = reupload(first, `${head}2027/1/5,18:00,2,見本 花子,09000000001\n2027/1/6,18:00,2,見本 太郎,\n`);
+	assert.deepEqual([less.steps, less.made.missingTargetIds], [[["r3"], ["r4"]], ["r2"]]);
+	// 前の予約が消え、同じ客の別の日の予約が、別の行に来た
+	const later = reupload(
+		`${head}2026/12/31,18:00,4,見本 花子,09000000001\n2027/1/6,18:00,2,見本 太郎,\n`,
+		`${head}2027/1/6,18:00,2,見本 太郎,\n2027/1/9,18:00,2,見本 花子,09000000001\n`,
+	);
+	assert.deepEqual([later.steps, later.made.missingTargetIds], [[["r3"], ["create"]], ["r2"]]);
+	// 同じ行に、別の客の予約が来た
+	const other = reupload(first, `${head}2026/12/31,20:00,4,鈴木 次郎,09000000009\n`);
+	assert.deepEqual(other.steps, [["create"]]);
+	assert.equal(other.made.missingTargetIds.length, 3);
+});
+
+test("上げ直し: «予約番号» がただの行番号でも、別の客の予約を書き換えない", () => {
+	const head = "No,日付,時刻,人数,名前,電話\n";
+	const first = `${head}1,2026/12/30,18:00,4,見本 花子,09000000001\n2,2026/12/31,19:00,2,見本 太郎,09000000002\n`;
+	// 前に 1 行足して、番号を振り直した
+	const second = `${head}1,2026/12/29,18:00,6,鈴木 次郎,09000000003\n2,2026/12/30,18:00,4,見本 花子,09000000001\n3,2026/12/31,19:00,2,見本 太郎,09000000002\n`;
+	const { made, steps } = reupload(first, second);
+	assert.deepEqual(steps, [["create"], ["r2"], ["r3"]]);
+	const [created] = made.actions;
+	assert.ok(created.type === "create");
+	assert.ok(!["1", "2"].includes(created.record.externalId), "external_id は店の中で 1 つだけ");
+	const ids = made.actions.flatMap((action) =>
+		action.type === "create" ? [action.record.externalId] : action.type === "update" ? [action.patch.externalId] : [],
+	);
+	assert.equal(new Set(ids).size, ids.length);
+});
+
+const EXPORTED: ReservationExportRow = {
+	code: "K7Q2",
+	receivedAt: "2026-12-01 13:05",
+	serviceDate: "2026-12-31",
+	startMinute: 1080,
+	endMinute: 1200,
+	partySize: 4,
+	childCount: 0,
+	status: "confirmed",
+	sourceLabel: "取り込み",
+	courses: [],
+	tableNames: [],
+	billAmount: null,
+	staffName: null,
+	occasion: null,
+	guestName: "見本 花子",
+	guestNameKana: null,
+	guestPhoneE164: "+819000000001",
+	guestEmail: null,
+	guestCompany: null,
+	allergies: [],
+	guestRequest: null,
+	staffNote: null,
+};
+
+test("書き出したファイルを戻しても、取り込んだ予約も手で入れた予約も 2 つにならない", () => {
+	const { existing } = runOnce(
+		"future_reservations",
+		"予約番号,日付,時刻,人数,名前,電話\nR-100,2026/12/31,18:00,4,見本 花子,09000000001\n",
+	);
+	const { headers, rows } = reservationSheet([EXPORTED], { canReadGuest: true });
+	const csv = toCsv(headers, rows);
+	for (const [source, code] of [
+		["import", "K7Q2"],
+		["import", undefined],
+		["phone", "K7Q2"],
+		["phone", undefined],
+	] as const) {
+		const made = plan("future_reservations", csv, { existing: [{ ...existing[0], source, code }] });
+		assert.equal(made.summary.create, 0, `${source} ${code}`);
+	}
+	// 書き出したあとで、店が時刻を動かした。台帳を変えずに、違う所だけ見せる
+	const moved = { ...existing[0], code: "K7Q2", startMinute: 1140, startMs: existing[0].startMs + 3_600_000 };
+	const [action] = plan("future_reservations", csv, { existing: [moved] }).actions;
+	assert.ok(action.type === "unchanged");
+	assert.deepEqual(
+		action.kept.map(({ field }) => field),
+		["startMs"],
+	);
+});
+
+test("こちらの予約番号と、よその台帳の番号がたまたま同じでも、別の客の予約とみなさない", () => {
+	const { existing } = runOnce(
+		"future_reservations",
+		"予約番号,日付,時刻,人数,名前,電話\nR-100,2026/12/31,18:00,4,見本 花子,09000000001\n",
+	);
+	const made = plan(
+		"future_reservations",
+		"予約番号,日付,時刻,人数,名前,電話\nK7Q2,2027/1/3,19:00,2,鈴木 次郎,09000000009\n",
+		{ existing: [{ ...existing[0], code: "K7Q2" }] },
+	);
+	assert.deepEqual(typesOf(made.actions), ["create"]);
+});
+
+test("予約: 読めなかった値はメモに残し、終わりの時刻は始まりの «午後» を引き継ぐ", () => {
+	const [row] = reservations(
+		"past_reservations",
+		"日付,開始時刻,終了時刻,人数,名前,状態,会計金額,滞在時間\n2026/11/3,午後6時,8時,2,見本 花子,常連枠,およそ,\n",
+	).rows;
+	assert.equal(row.record?.durationMinutes, 120);
+	assert.match(row.record?.staffNote ?? "", /前の台帳の会計額: およそ/);
+	assert.match(row.record?.staffNote ?? "", /前の台帳の状態: 常連枠/);
+	assert.ok(["status_unknown", "price_invalid"].every((code) => (codes(row, "check") as string[]).includes(code)));
+});
+
+test("上げ直し: 元の台帳で取り消された予約は、入れてあった予約も取り消す。変更前の行の «取消» には引きずられない", () => {
+	const head = "予約番号,日付,時刻,人数,名前,電話,状態\n";
+	const live = "A-1,2026/12/31,18:00,4,見本 花子,09000000001,確定\n";
+	const cancelled = live.replace("確定", "キャンセル");
+	const { previous, existing } = runOnce("future_reservations", head + live);
+	const [action] = plan("future_reservations", head + cancelled, { previous, existing }).actions;
+	assert.ok(action.type === "update");
+	assert.deepEqual([action.targetId, action.patch], ["r2", { status: "cancelled" }]);
+	// 前に入れていなければ、入れない
+	assert.deepEqual(typesOf(plan("future_reservations", head + cancelled).actions), ["cancelled"]);
+	// 取消と確定が並ぶ書き出し（変更の履歴）は、どちらの順でも生きている行を取る
+	for (const csv of [head + cancelled + live, head + live + cancelled]) {
+		const made = plan("future_reservations", csv, { previous, existing });
+		assert.deepEqual(typesOf(made.actions).sort(), ["cancelled", "unchanged"]);
+		assert.deepEqual(typesOf(plan("future_reservations", csv).actions).sort(), ["cancelled", "create"]);
+	}
+});
+
+test("上げ直し: 日が過ぎて飛ばした行を «ファイルに無い» と言わない", () => {
+	const csv = "日付,時刻,人数,名前\n2026/12/24,18:00,2,見本 花子\n2026/12/31,18:00,2,見本 太郎\n";
+	const { previous, existing } = runOnce("future_reservations", csv);
+	const later = plan("future_reservations", csv, { previous, existing, nowMs: NOW + 86_400_000 });
+	assert.deepEqual(typesOf(later.actions), ["already_past", "unchanged"]);
+	assert.deepEqual(later.missingTargetIds, []);
 });

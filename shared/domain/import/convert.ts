@@ -3,9 +3,10 @@
  * guests.ts / reservations.ts / menus.ts / hours.ts が持つ。
  */
 import type { ColumnMap } from "./columns";
+import { EXAMPLE_FIELD, exampleOf } from "./fields";
 import type { ImportRow, NoteCode, NoteLevel, RowNote } from "./notes";
 import type { ImportTable } from "./read";
-import { cleanCell, truncate } from "./text";
+import { cleanCell, nfkc, truncate } from "./text";
 
 /**
  * 店が画面で直したもの。元のファイルには触らず、上から重ねて読み直す。
@@ -31,6 +32,18 @@ export type RowReader = {
 
 export type RowConverter<R> = (reader: RowReader) => { key: string; record: R | null; isHeading?: boolean };
 
+const exampleKey = (text: string) => nfkc(text).replace(/\s/g, "");
+
+/**
+ * ひな形（templateCsv）の見本の行か。消し忘れたまま上げると «見本 花子» が客になり、大みそかの席が 1 つ埋まる。
+ * **名前を書き換えてあれば、店の行として読む**
+ */
+function exampleMatcher(kind: ColumnMap["kind"]): (get: RowReader["get"]) => boolean {
+	const field = EXAMPLE_FIELD[kind];
+	const expected = exampleKey(exampleOf(kind, field));
+	return (get) => exampleKey(get(field)) === expected;
+}
+
 export function convertRows<R>(
 	table: ImportTable,
 	map: ColumnMap,
@@ -43,6 +56,7 @@ export function convertRows<R>(
 		if (field === "extra") extras.push({ index, header });
 		else if (field !== null) indexOf.set(field, index);
 	}
+	const isExample = exampleMatcher(map.kind);
 	return table.rows.map(({ rowNo, cells }): ImportRow<R> => {
 		const edit = edits?.[rowNo];
 		const notes: RowNote[] = [];
@@ -52,6 +66,9 @@ export function convertRows<R>(
 			const index = indexOf.get(field);
 			return index === undefined ? "" : cleanCell(cells[index]);
 		};
+		// 読む前に抜ける。読むと、見本の «前菜» や «見本 本店» が、次の空の行へ引き継がれる
+		if (!edit?.isSkipped && isExample(get))
+			return { rowNo, key: `row:${rowNo}`, record: null, skipReason: "example", notes };
 		const note: RowReader["note"] = (level, field, code, before, after = null) => {
 			notes.push({ level, field, code, before, after });
 		};

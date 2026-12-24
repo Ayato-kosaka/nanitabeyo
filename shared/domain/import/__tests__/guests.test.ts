@@ -395,3 +395,154 @@ test("5 万人の取り込みを、読み取りから計画まで数秒で終え
 	assert.ok(made.summary.isBalanced && made.summary.isReady);
 	assert.ok(elapsed < 15_000, `${Math.round(elapsed)} ミリ秒かかった`);
 });
+
+test("同意: 断った・やめた・読めない言葉を、同意にしない", () => {
+	const read = (cells: string) =>
+		guests(`氏名,メルマガ配信,配信停止,同意日\n見本 花子,${cells}\n`).rows[0].record as ImportedGuest;
+	for (const cells of [
+		"拒否,,2026/4/1",
+		"配信停止,,2026/4/1",
+		"不要,,2026/4/1",
+		"○,済,2026/4/1",
+		"○,2026/5/1,2026/4/1",
+		"○,退会,2026/4/1",
+		"○,配信希望なし,2026/4/1",
+		"○,停止,2026/4/1",
+	]) {
+		const { marketingOptIn, marketingOptOut } = read(cells);
+		assert.deepEqual([marketingOptIn, marketingOptOut], [false, true], cells);
+	}
+	for (const cells of ["保留,,2026/4/1", "未承諾,,2026/4/1", "×,,2026/4/1"])
+		assert.equal(read(cells).marketingOptIn, false, cells);
+	for (const cells of ["○,,2026/4/1", "希望する,×,2026/4/1", "同意あり,なし,2026/4/1", "○,停止していない,2026/4/1"])
+		assert.deepEqual([read(cells).marketingOptIn, read(cells).marketingOptOut], [true, false], cells);
+});
+
+test("同意: 上げ直しで断りの列が増えたら、同意の列が前と同じでも取り消す", () => {
+	const first = "顧客番号,氏名,電話,メルマガ配信,同意日,配信停止\n1,見本 花子,09000000001,,,\n";
+	const once = run(plan(first), []);
+	const optedIn = once.guests.map((one) => ({ ...one, marketingOptIn: true }));
+	const refused = plan(first.replace(",,,\n", ",,,1\n"), { existing: optedIn, previous: once.previous }).actions[0];
+	assert.ok(refused.type === "update");
+	assert.deepEqual([refused.patch, refused.before], [{ marketingOptIn: false }, { marketingOptIn: true }]);
+	// 断ったままのファイルを上げ直しても、あとで店が聞き直した同意は消さない
+	const before = [{ ...once.previous[0], record: { ...once.previous[0].record, marketingOptOut: true } }];
+	const same = plan(first.replace(",,,\n", ",,,1\n"), { existing: optedIn, previous: before }).actions[0];
+	assert.equal(same.type, "unchanged");
+});
+
+test("同意: 台帳で断っている客を、断る前の «同意した日» で戻さない", () => {
+	const csv = "氏名,電話,メルマガ配信,同意日\n見本 花子,09000000001,○,2026/4/1\n";
+	const of = (marketingRefusedOn: string | null) => {
+		const existing = [{ ...guest("a", { name: "見本 花子", phoneE164: "+819000000001" }), marketingRefusedOn }];
+		return plan(csv, { existing }).actions[0].type;
+	};
+	assert.deepEqual(
+		[of("2026-06-01"), of("2026-04-01"), of("2026-01-01"), of(null)],
+		["unchanged", "unchanged", "update", "update"],
+	);
+});
+
+test("お断りの印: 読めない言葉を «いいえ» にせず、メモに残す", () => {
+	const read = (cell: string) => {
+		const [row] = guests(`氏名,電話,出入禁止\n見本 花子,09000000001,${cell}\n`).rows;
+		return [row.record?.isBlocked, codes(row, "check")[0] ?? null, /お断りの印/.test(row.record?.note ?? "")];
+	};
+	assert.deepEqual(read("○"), [true, null, false]);
+	assert.deepEqual(read("NG"), [true, null, false]);
+	assert.deepEqual(read("×"), [false, null, false]);
+	assert.deepEqual(read(""), [false, null, false]);
+	assert.deepEqual(read("2024/3 無断キャンセル 2 回"), [true, "blocked_assumed", true]);
+	assert.deepEqual(read("解除済み"), [false, "blocked_lifted", true]);
+});
+
+test("アレルギー: 有無だけの欄・«無い» の言い方を、食べ物の名前にしない", () => {
+	const read = (cell: string) => guests(`氏名,アレルギー\n見本 花子,"${cell}"\n`).rows[0].record?.allergies;
+	for (const cell of ["なし", "アレルギーなし", "無し（確認済）", "特になし。", "無", "×", "ありません"])
+		assert.deepEqual(read(cell), [], cell);
+	for (const cell of ["有", "あり", "○"]) assert.deepEqual(read(cell), ["あり（内容は未確認）"], cell);
+	assert.deepEqual(read("えびアレルギー、ナッツ(くるみ、落花生)"), ["えび", "ナッツ(くるみ、落花生)"]);
+	assert.deepEqual(
+		read("なし（えびは苦手）"),
+		["なし(えびは苦手)"].map((text) => (read("なし（えびは苦手）") ?? [text])[0]),
+	);
+	assert.notDeepEqual(read("なし（えびは苦手）"), [], "但し書きのある «なし» を、無いことにしない");
+});
+
+test("重なり: 名字だけの客は、当てはまる人が 2 人いれば店が選ぶ", () => {
+	const existing = [
+		guest("a", { name: "見本 花子", phoneE164: "+819000000001" }),
+		guest("b", { name: "見本 太郎", phoneE164: "+819000000001" }),
+	];
+	const [ask] = plan("氏名,電話番号\n見本,09000000001\n", { existing }).actions;
+	assert.ok(ask.type === "ask");
+	assert.deepEqual(ask.candidates, [{ guestId: "a" }, { guestId: "b" }]);
+	// 前が同じだけの別の人（姉妹）は、1 人にまとめない
+	const sisters = plan("氏名,電話番号\n見本愛,09000000001\n見本愛子,09000000001\n");
+	assert.deepEqual(types(sisters), ["create", "ask"]);
+});
+
+test("重なり: 同じ顧客番号の同じ人は 1 人。来店回数は足さない。別の番号の同じ人は足す", () => {
+	const visits = (csv: string) =>
+		plan(csv).actions.map((action) => (action.type === "create" ? action.record.importedVisitCount : action.type));
+	const head = "顧客番号,氏名,電話,来店回数\n";
+	assert.deepEqual(visits(`${head}1,見本 花子,09000000001,12\n1,見本 花子,09000000001,12\n`), [12, "into_row"]);
+	assert.deepEqual(visits(`${head}1,見本 花子,,12\n1,見本 花子,,10\n`), [12, "into_row"]);
+	assert.deepEqual(visits(`${head}1,見本 花子,09000000001,12\n2,見本 花子,09000000001,3\n`), [15, "into_row"]);
+	// 番号の無い表で、まったく同じ行が 2 回あるのは写し間違い
+	assert.deepEqual(visits("氏名,電話,来店回数\n見本 花子,09000000001,5\n見本 花子,09000000001,5\n"), [5, "into_row"]);
+	// 家族で 1 つの番号
+	assert.deepEqual(visits(`${head}1,見本 花子,09000000001,12\n1,見本 太郎,09000000002,3\n`), [12, 3]);
+});
+
+test("上げ直し: «顧客番号» がただの行番号でも、別の客の名前と電話で上書きしない", () => {
+	const head = "No,氏名,電話\n";
+	const once = run(plan(`${head}1,見本 花子,09000000001\n2,見本 太郎,09000000002\n3,鈴木 三郎,\n`), []);
+	const again = plan(
+		`${head}1,鈴木 次郎,09000000003\n2,見本 花子,09000000001\n3,見本 太郎,09000000002\n4,鈴木 三郎,\n`,
+		{
+			existing: once.guests,
+			previous: once.previous,
+		},
+	);
+	assert.deepEqual(
+		again.actions.map((action) => ("targetId" in action ? action.targetId : action.type)),
+		["create", "g2", "g3", "g4"],
+	);
+	// 番号が同じで、名前か電話のどちらかを直したものは、同じ人
+	const fixed = plan(`${head}1,見本 華子,09000000001\n2,見本 太郎,09000000022\n3,鈴木 三郎,\n`, {
+		existing: once.guests,
+		previous: once.previous,
+	});
+	assert.deepEqual(types(fixed), ["update", "update", "unchanged"]);
+});
+
+test("計画: 全部の行が «入れられない» なら、始められない", () => {
+	const made = plan("氏名,電話番号\n,09000000001\n,09000000002\n");
+	assert.deepEqual([made.summary.isBalanced, made.summary.isReady], [true, false]);
+});
+
+test("上げ直し: 読めなくなった欄で、いまの値を消さない。直れば続きから変わり、空にした欄は消す", () => {
+	const file = (phone: string, birthday: string, visits: string) =>
+		`顧客番号,氏名,電話,生年月日,来店回数\n1,見本 花子,${phone},${birthday},${visits}\n`;
+	const once = run(plan(file("09000000001", "1990/1/1", "12")), []);
+	const broken = plan(file("090-0000-00", "1990/2/30", "多数"), { existing: once.guests, previous: once.previous });
+	const [action] = broken.actions;
+	assert.ok(action.type === "update");
+	assert.deepEqual(Object.keys(action.patch), ["note"], "読めなかった字だけがメモに足される");
+	const second = run(broken, once.guests);
+	const [fixed] = plan(file("09000000002", "1990/1/2", "13"), {
+		existing: second.guests,
+		previous: second.previous,
+	}).actions;
+	assert.ok(fixed.type === "update");
+	assert.deepEqual(fixed.patch, {
+		phoneE164: "+819000000002",
+		birthday: "1990-01-02",
+		note: null,
+		importedVisitCount: 13,
+	});
+	const [emptied] = plan(file("", "", "12"), { existing: once.guests, previous: once.previous }).actions;
+	assert.ok(emptied.type === "update");
+	assert.deepEqual(emptied.patch, { phoneE164: null, birthday: null });
+});

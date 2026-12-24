@@ -9,6 +9,8 @@ import {
 	parseDays,
 	parseTime,
 	parseTimeRanges,
+	parseTimeSpan,
+	placeInSlots,
 	type DaysResult,
 	type TimeRangesResult,
 	type TimeSlot,
@@ -16,7 +18,7 @@ import {
 import { columnDateOrder } from "./guests";
 import type { ImportRow } from "./notes";
 import type { ImportTable } from "./read";
-import { collapseSpaces, foldWidth, nameKey, nfkc } from "./text";
+import { collapseSpaces, foldWidth, isBlankWord, nameKey, nfkc } from "./text";
 
 export type ImportedHours = {
 	/** 店の名前。1 店だけのファイルでは null */
@@ -185,21 +187,21 @@ function readHours(reader: RowReader): {
 		["open2", "close2"],
 	]) {
 		const [rawOpen, rawClose] = [reader.get(open), reader.get(close)];
-		if (rawOpen === "" && rawClose === "") continue;
+		if (isBlankWord(rawOpen) && isBlankWord(rawClose)) continue;
 		if (/休|closed/i.test(rawOpen)) {
 			isClosed = true;
 			continue;
 		}
-		const start = parseTime(rawOpen).minute;
-		const end = parseTime(rawClose).minute;
-		if (start === null || end === null) {
-			reader.note("blocked", open, "hours_invalid", `${rawOpen} - ${rawClose}`);
-			continue;
-		}
-		slots.push({ startMinute: start, endMinute: end <= start ? end + 1440 : end });
+		const { slot, issue } = parseTimeSpan(rawOpen, rawClose);
+		if (slot) slots.push(slot);
+		else reader.note("blocked", open, issue ?? "hours_invalid", `${rawOpen} - ${rawClose}`);
 	}
 	const rawLastOrder = reader.get("last_order");
-	if (rawLastOrder) lastOrderMinute = parseTime(rawLastOrder).minute ?? lastOrderMinute;
+	if (rawLastOrder) {
+		const parsed = parseTime(rawLastOrder);
+		if (parsed.minute !== null) lastOrderMinute = placeInSlots(parsed.minute, slots);
+		else if (parsed.issue) reader.note("check", "last_order", parsed.issue, rawLastOrder);
+	}
 	slots.sort((a, b) => a.startMinute - b.startMinute);
 	if (slots.some((slot, i) => i > 0 && slot.startMinute < slots[i - 1].endMinute))
 		reader.note("check", "range", "hours_overlap", slots.map(slotText).join(" / "));

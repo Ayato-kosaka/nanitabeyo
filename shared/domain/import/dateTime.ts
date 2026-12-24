@@ -8,7 +8,7 @@
  */
 import { toServiceTime } from "../serviceDate";
 import type { NoteCode } from "./notes";
-import { isBlankWord, nfkc, replaceKanjiNumbers } from "./text";
+import { isBlankWord, MAX_VALUE_LENGTH, nfkc, replaceKanjiNumbers } from "./text";
 
 export type DateOrder = "mdy" | "dmy";
 export type DateOptions = {
@@ -109,15 +109,19 @@ export function inferDateOrder(values: Iterable<string>): DateOrder | null {
 	return null;
 }
 
+/** 時刻の前に付く «いつごろ»。«翌午前1時» のように 2 つ並ぶ */
+const HALF_WORD = "(?:翌[日朝]?|深夜|早朝|明け方|午前|午後|夕方|夜|昼|朝|[ap]\\.?m\\.?)";
+const SPLIT_TIME = new RegExp(
+	`^(.*?(?:\\d{4}|\\d日|[-/.]\\d{1,2}|\\d{8}))(?:t|\\s+|(?=${HALF_WORD}))((?:${HALF_WORD}\\s*){0,2}\\d{1,2}\\s*(?:[:時]|[ap]\\.?m).*)$`,
+	"i",
+);
+
 /** 日付の部分と時刻の部分に分ける */
 function splitTime(text: string): [string, string] {
 	const compact = /^((?:19|20)\d{6}) ?(\d{4})(?:\d{2})?$/.exec(text);
 	if (compact) return [compact[1], compact[2]];
 	if (/^\d+(?:\.\d+)?$/.test(text)) return [text, ""];
-	const matched =
-		/^(.*?(?:\d{4}|\d日|[-/.]\d{1,2}|\d{8}))(?:t|\s+|(?=午|翌|深夜|am|pm))((?:午前|午後|翌日?|深夜|[ap]\.?m\.?)?\s*\d{1,2}\s*(?:[:時]|[ap]\.?m).*)$/i.exec(
-			text,
-		) ?? /^(.*\d日)(\d{1,2}[:時].*)$/.exec(text);
+	const matched = SPLIT_TIME.exec(text) ?? /^(.*\d日)(\d{1,2}[:時].*)$/.exec(text);
 	return matched ? [matched[1].trim(), matched[2].trim()] : [text, ""];
 }
 
@@ -131,6 +135,7 @@ export function parseDate(raw: string, options: DateOptions): DateResult {
 		guesses: [],
 		issue: null,
 	};
+	if (raw.length > MAX_VALUE_LENGTH) return { ...none, issue: "date_invalid" };
 	let text = nfkc(raw).replace(/\s+/g, " ").trim().replace(/^'/, "");
 	if (isBlankWord(text) || /^(?:0{4}[-/]0{1,2}[-/]0{1,2}|1900[-/]0?1[-/]0{1,2}|1899[-/]12[-/]3\d)(?:\s.*)?$/.test(text))
 		return none;
@@ -259,9 +264,22 @@ function finish(
 
 export type TimeResult = { minute: number | null; fixes: readonly NoteCode[]; issue: NoteCode | null };
 
-/** 0:00 からの分。翌日にまたぐ書き方（25:30・翌1:30）は 1440 を超える */
-export function parseTime(raw: string): TimeResult {
-	const none: TimeResult = { minute: null, fixes: [], issue: null };
+type Clock = {
+	minute: number;
+	isSerial: boolean;
+	/** «午後5時»。日本語の «いつごろ» が付いている */
+	hasHalfWord: boolean;
+	/** «5pm»。英語では «5-11pm» のように終わりだけに付けて両方を指すことがある */
+	hasSuffix: boolean;
+	/** 12 時間の書き方かもしれない時刻の、文字盤の上の分（0〜719）。0 時と 13 時以降は null */
+	face: number | null;
+	/** «02:00»。24 時間の書き方だと分かる */
+	isPadded: boolean;
+	isNextDay: boolean;
+};
+
+function readClock(raw: string): Clock | null | "blank" {
+	if (raw.length > MAX_VALUE_LENGTH) return null;
 	let text = replaceKanjiNumbers(nfkc(raw))
 		.toLowerCase()
 		.replace(/\s+/g, "")
@@ -269,44 +287,119 @@ export function parseTime(raw: string): TimeResult {
 		// 時刻だけの欄を «日時» で書き出すと、表計算ソフトの起点の日付が付く
 		.replace(/^(?:1899|1900)[-/]\d{1,2}[-/]\d{1,2}t?/, "")
 		.replace(/(?:~|〜|から|頃|ごろ|スタート|開始|入店)$/, "");
-	if (isBlankWord(text)) return none;
-	const invalid: TimeResult = { ...none, issue: "time_invalid" };
-	if (text === "正午") return { ...none, minute: 720 };
+	if (isBlankWord(text)) return "blank";
+	const plain = {
+		isSerial: false,
+		hasHalfWord: false,
+		hasSuffix: false,
+		face: null,
+		isPadded: false,
+		isNextDay: false,
+	};
+	if (text === "正午") return { ...plain, minute: 720, hasHalfWord: true };
 	// 表計算ソフトの時刻（1 日を 1 とした小数）。25 時は 1.0416… になる
 	if (/^(?:0?\.\d+|1\.\d{3,})$/.test(text)) {
 		const minute = Math.round(Number(text) * 1440);
-		return minute <= 2160 ? { minute, fixes: ["time_serial"], issue: null } : invalid;
+		return minute <= 2160 ? { ...plain, minute, isSerial: true } : null;
 	}
 
-	const nextDay = /^(?:翌[日朝]?|深夜)/.test(text);
-	text = text.replace(/^(?:翌[日朝]?|深夜|早朝)/, "");
-	const half = /^(?:午後|夜|夕方|昼|pm|p\.m\.)|(?:pm|p\.m\.?)$/.exec(text)?.[0];
-	const isMorning = /^(?:午前|朝|am|a\.m\.)|(?:am|a\.m\.?)$/.test(text);
-	text = text.replace(/^(?:午前|午後|夜|夕方|昼|朝|am|pm|a\.m\.|p\.m\.)|(?:am|pm|a\.m\.?|p\.m\.?)$/g, "");
-	const shift = (hour: number) => {
-		if (isMorning) return hour === 12 ? 0 : hour;
-		if (!half || hour >= 12) return hour;
-		return half === "昼" && hour >= 10 ? hour : hour + 12;
-	};
-
-	const ok = (hour: number, minute: number): TimeResult => {
-		const total = hour * 60 + minute + (nextDay && hour < 12 ? 1440 : 0);
-		return minute < 60 && total <= 2160 ? { minute: total, fixes: [], issue: null } : invalid;
-	};
+	const isNextDay = /^翌/.test(text);
+	text = text.replace(/^翌[日朝]?/, "");
+	const [word = ""] = /^(?:深夜|早朝|明け方|午前|午後|夕方|夜|昼|朝)/.exec(text) ?? [];
+	text = text.slice(word.length);
+	const [latin = ""] = /^[ap]\.?m\.?|[ap]\.?m\.?$/.exec(text) ?? [];
+	if (word && latin) return null;
+	const hasSuffix = latin !== "" && text.endsWith(latin);
+	text = hasSuffix ? text.slice(0, -latin.length) : text.slice(latin.length);
 
 	// «18.5» «18:5» は 18:05 とも 18:30 とも 18:50 とも読めるので読まない
-	let m = /^(\d{1,2})[:時.](\d{2})(?:分)?(?::?\d{2}(?:\.\d+)?秒?)?$/.exec(text);
-	if (m) return ok(shift(Number(m[1])), Number(m[2]));
-	m = /^(\d{1,2})時(?:(半)|(\d{1,2})分?)?$/.exec(text);
-	if (m) return ok(shift(Number(m[1])), m[2] ? 30 : Number(m[3] ?? 0));
-	m = /^(\d{1,2})(\d{2})$/.exec(text);
-	if (m && text.length >= 3) return ok(shift(Number(m[1])), Number(m[2]));
-	m = /^(\d{1,2})$/.exec(text);
-	if (m) return ok(shift(Number(m[1])), 0);
-	return invalid;
+	const matched =
+		/^(\d{1,2})[:時.](\d{2})(?:分)?(?::?\d{2}(?:\.\d+)?秒?)?$/.exec(text) ??
+		/^(\d{1,2})時(?:(半)|(\d{1,2})分?)?$/.exec(text) ??
+		/^(\d{1,2})(\d{2})$/.exec(text) ??
+		/^(\d{1,2})$/.exec(text);
+	if (!matched) return null;
+	const written = Number(matched[1]);
+	const minute = matched[2] === "半" ? 30 : Number(matched[2] ?? matched[3] ?? 0);
+	if (minute >= 60) return null;
+	const hour = toHour(written, word || (latin && `${latin[0]}m`));
+	const total = hour * 60 + minute + (isNextDay && hour < 24 ? 1440 : 0);
+	if (total > 2160) return null;
+	return {
+		minute: total,
+		isSerial: false,
+		hasHalfWord: word !== "" || (latin !== "" && !hasSuffix),
+		hasSuffix,
+		face: written >= 1 && written <= 12 ? (written % 12) * 60 + minute : null,
+		isPadded: /^0/.test(matched[1]),
+		isNextDay: isNextDay || word === "深夜",
+	};
+}
+
+/** «夜12時» は 24:00、«夜1時» は 25:00。夜の 12 時を昼の 12 時と読むと、店の夜が丸ごと消える */
+function toHour(hour: number, word: string): number {
+	switch (word) {
+		case "午前":
+		case "朝":
+		case "am":
+			return hour === 12 ? 0 : hour;
+		case "午後":
+		case "夕方":
+		case "pm":
+			return hour < 12 ? hour + 12 : hour;
+		case "昼":
+			return hour <= 6 ? hour + 12 : hour;
+		case "夜":
+		case "深夜":
+			if (hour === 12) return 24;
+			if (hour <= 4) return hour + 24;
+			// «夜5時» は 17 時、«深夜5時» は 29 時、«深夜11時» は 23 時
+			return hour > 12 ? hour : word === "夜" || hour >= 9 ? hour + 12 : hour + 24;
+		default:
+			return hour;
+	}
+}
+
+/** 0:00 からの分。翌日にまたぐ書き方（25:30・翌1:30）は 1440 を超える */
+export function parseTime(raw: string): TimeResult {
+	const clock = readClock(raw);
+	if (clock === "blank") return { minute: null, fixes: [], issue: null };
+	if (clock === null) return { minute: null, fixes: [], issue: "time_invalid" };
+	return { minute: clock.minute, fixes: clock.isSerial ? ["time_serial"] : [], issue: null };
 }
 
 export type TimeSlot = { startMinute: number; endMinute: number };
+export type TimeSpanResult = { slot: TimeSlot | null; issue: NoteCode | null };
+
+/**
+ * 始まりと終わりを、組で読む。
+ *
+ * - 日本語では «午後5時〜11時» と、«午後» を始めにだけ書く。終わりを 1 つで読むと朝の 11 時になり、
+ *   «翌日の 11 時まで» の営業になる。終わりは «始まりのあとに最初に来る、文字盤の上のその時刻» とする
+ * - «11:00〜2:00» は昼の 2 時とも夜中の 2 時とも読める。**当てずに店へ返す**
+ */
+export function parseTimeSpan(rawStart: string, rawEnd: string): TimeSpanResult {
+	const invalid: TimeSpanResult = { slot: null, issue: "hours_invalid" };
+	const ambiguous: TimeSpanResult = { slot: null, issue: "hours_ambiguous" };
+	const [start, end] = [readClock(rawStart), readClock(rawEnd)];
+	if (start === null || start === "blank" || end === null || end === "blank") return invalid;
+	const isBare = ({ hasHalfWord, hasSuffix, isNextDay }: Clock) => !hasHalfWord && !hasSuffix && !isNextDay;
+	const { minute: startMinute } = start;
+	let { minute: endMinute } = end;
+	if ((start.hasHalfWord || start.hasSuffix) && isBare(end) && end.face !== null) {
+		endMinute = end.face;
+		while (endMinute <= startMinute) endMinute += 720;
+	} else if (isBare(start) && start.face !== null && startMinute < 720 && !start.isPadded) {
+		// «5-11pm» は夕方の 5 時からとも読める。«11:00-10:00pm» は朝の 11 時からに決まる
+		const isEitherPm = end.hasSuffix && (startMinute + 720 < endMinute || endMinute <= startMinute);
+		const isEitherEnd = isBare(end) && end.face !== null && !end.isPadded && endMinute <= startMinute;
+		if (isEitherPm || isEitherEnd) return ambiguous;
+	}
+	// «18:00-2:00» と «17:00-24:00»。終わりが始まり以前なら翌日
+	if (endMinute <= startMinute) endMinute += 1440;
+	return endMinute > 2160 ? invalid : { slot: { startMinute, endMinute }, issue: null };
+}
+
 export type TimeRangesResult = {
 	slots: readonly TimeSlot[];
 	lastOrderMinute: number | null;
@@ -314,22 +407,27 @@ export type TimeRangesResult = {
 	issue: NoteCode | null;
 };
 
-const TIME_TOKEN =
-	"(?:翌[日朝]?|深夜|午前|午後|am|pm)?\\s*(?:\\d{3,4}(?!\\d)|\\d{1,2}(?:[:時.]\\s*(?:\\d{1,2}分?|半)?)?)\\s*(?:am|pm)?";
-const RANGE_PATTERN = new RegExp(
-	`(${TIME_TOKEN})\\s*(?:-|~|〜|から|to|–|—|―|−|‐|ー|→)+\\s*(${TIME_TOKEN}|ラスト|last)`,
-	"gi",
-);
+const TIME_TOKEN = `(?:(?:${HALF_WORD}\\s*){0,2}(?:\\d{3,4}(?!\\d)|\\d{1,2}(?:[:時.]\\s*(?:\\d{1,2}分?|半)?)?)\\s*(?:[ap]\\.?m\\.?)?|正午)`;
+const TO = "(?:-|~|〜|から|to|–|—|―|−|‐|ー|→)";
+const RANGE_PATTERN = new RegExp(`(${TIME_TOKEN})\\s*${TO}+\\s*(${TIME_TOKEN}|ラスト|last)`, "gi");
 const LAST_ORDER = "(?:l\\.?\\s*o\\.?|ラストオーダー|最終入店|最終受付)";
 /** «L.O. 22:30»。後ろに «-23:00» が続くものは次の営業時間なので取らない */
 const LAST_ORDER_BEFORE_TIME = new RegExp(`${LAST_ORDER}\\s*:?\\s*(${TIME_TOKEN})(?!\\s*(?:-|~|〜|\\d|:))`, "gi");
 /** «22:30 L.O.» */
 const LAST_ORDER_AFTER_TIME = new RegExp(`(${TIME_TOKEN})\\s*${LAST_ORDER}`, "gi");
+/** «L.O. 30分前» «閉店1時間前 L.O.» */
+const LAST_ORDER_BEFORE_CLOSE = new RegExp(
+	`${LAST_ORDER}\\s*[:は]?\\s*(?:閉店|終了)?の?\\s*(\\d{1,3})\\s*(分|時間)前|(?:閉店|終了)の?\\s*(\\d{1,3})\\s*(分|時間)前\\s*(?:が|に)?\\s*${LAST_ORDER}`,
+	"gi",
+);
+/** 時刻だと分かる書き方。範囲を抜いたあとに残っていれば、読み落としがある */
+const LEFT_TIME = /\d{1,2}\s*[:時]|(?:^|\D)\d{3,4}(?!\d)|[~〜]\s*\d|\d\s*(?:[~〜]|から)|正午/;
 const CLOSED_WORDS = /^(?:定休日?|休み?|お休み|休業日?|店休日?|休日|closed?|close|×|x|-|―|ー|✕|✖)$/i;
 
 /** «11:30〜14:00 / 17:00〜翌1:00（L.O. 0:30）» */
 export function parseTimeRanges(raw: string): TimeRangesResult {
 	const none: TimeRangesResult = { slots: [], lastOrderMinute: null, isClosed: false, issue: null };
+	if (raw.length > MAX_VALUE_LENGTH) return { ...none, issue: "hours_invalid" };
 	let text = replaceKanjiNumbers(nfkc(raw)).trim();
 	if (text === "") return none;
 	if (CLOSED_WORDS.test(text.replace(/\s/g, ""))) return { ...none, isClosed: true };
@@ -339,11 +437,16 @@ export function parseTimeRanges(raw: string): TimeRangesResult {
 	// «月〜金 11:00〜14:00 / 土日 …»。曜日ごとの時間が 1 つの欄にある。混ぜると全部の日が同じ時間になる
 	if (/[月火水木金土日祝]/.test(text.replace(/翌日|終日|\d日/g, ""))) return { ...none, issue: "hours_invalid" };
 
-	let lastOrderMinute: number | null = null;
+	let beforeClose: number | null = null;
+	text = text.replace(LAST_ORDER_BEFORE_CLOSE, (_, n1?: string, u1?: string, n2?: string, u2?: string) => {
+		beforeClose = Number(n1 ?? n2) * ((u1 ?? u2) === "時間" ? 60 : 1);
+		return " ";
+	});
+	const lastOrders: number[] = [];
 	const takeLastOrder = (pattern: RegExp) => {
 		text = text.replace(pattern, (_, time: string) => {
 			const found = parseTime(time).minute;
-			if (found !== null) lastOrderMinute = Math.max(lastOrderMinute ?? 0, found);
+			if (found !== null) lastOrders.push(found);
 			return " ";
 		});
 	};
@@ -351,23 +454,36 @@ export function parseTimeRanges(raw: string): TimeRangesResult {
 	takeLastOrder(LAST_ORDER_AFTER_TIME);
 
 	const slots: TimeSlot[] = [];
-	for (const matched of text.matchAll(RANGE_PATTERN)) {
-		const start = parseTime(matched[1]).minute;
-		const end = parseTime(matched[2]).minute;
-		if (start === null || end === null) return { ...none, lastOrderMinute, issue: "hours_invalid" };
-		// «18:00-2:00» と «17:00-24:00»。終わりが始まり以前なら翌日
-		const endMinute = end <= start ? end + 1440 : end;
-		if (endMinute > 2160) return { ...none, lastOrderMinute, issue: "hours_invalid" };
-		slots.push({ startMinute: start, endMinute });
-	}
-	if (slots.length === 0) return { ...none, lastOrderMinute, issue: "hours_invalid" };
+	let issue: NoteCode | null = null;
+	const left = text.replace(RANGE_PATTERN, (_, start: string, end: string) => {
+		const span = parseTimeSpan(start, end);
+		if (span.slot) slots.push(span.slot);
+		issue = issue ?? span.issue;
+		return " ";
+	});
+	// «11:00〜14:00、17:00〜»。読めた昼だけを入れると、夜の営業が黙って消える
+	if (issue !== null || slots.length === 0 || LEFT_TIME.test(left)) return { ...none, issue: issue ?? "hours_invalid" };
+	const lastEnd = Math.max(...slots.map(({ endMinute }) => endMinute));
+	const lastOrderMinute =
+		lastOrders.length > 0
+			? Math.max(...lastOrders.map((minute) => placeInSlots(minute, slots)))
+			: beforeClose !== null
+				? lastEnd - beforeClose
+				: null;
 	return { slots, lastOrderMinute, isClosed: false, issue: null };
+}
+
+/** «L.O. 0:30» は «翌1:00» までの店なら 24:30。営業している時間の中に来る方へ直す */
+export function placeInSlots(minute: number, slots: readonly TimeSlot[]): number {
+	const isOpen = (at: number) => slots.some(({ startMinute, endMinute }) => startMinute <= at && at <= endMinute);
+	return [minute, minute + 1440, minute + 720].find(isOpen) ?? minute;
 }
 
 export type DurationResult = { minutes: number | null; issue: NoteCode | null };
 
 /** 滞在の長さ。DB の決まり（15〜720 分）に収まらないものは読まない */
 export function parseDuration(raw: string): DurationResult {
+	if (raw.length > MAX_VALUE_LENGTH) return { minutes: null, issue: "duration_invalid" };
 	const text = replaceKanjiNumbers(nfkc(raw))
 		.replace(/\s|制|程度|約|まで/g, "")
 		.toLowerCase();
@@ -396,6 +512,7 @@ export type DaysResult = {
 
 /** «月〜金» «平日» «土・日・祝» «Mon-Fri» */
 export function parseDays(raw: string): DaysResult {
+	if (raw.length > MAX_VALUE_LENGTH) return { days: [], includesHoliday: false, issue: "day_unknown" };
 	let text = nfkc(raw)
 		.toLowerCase()
 		.replace(/\s/g, "")

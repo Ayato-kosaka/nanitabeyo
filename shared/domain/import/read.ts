@@ -8,7 +8,7 @@
  *   一番痛いので、おかしいと分かった所で «ただの文字» として読み直す。
  */
 import { countHeaderHits, type ImportKind } from "./fields";
-import { cleanCell, headerKeys, nfkc } from "./text";
+import { cleanCell, headerKeys, isBlankWord, nfkc } from "./text";
 
 export const IMPORT_LIMITS = {
 	maxBytes: 20 * 1024 * 1024,
@@ -116,11 +116,38 @@ function decodeStrict(bytes: Uint8Array, encoding: TableEncoding): string | null
 }
 
 const countOf = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
-/** 日本語として自然なほど大きい。別の文字コードで読むと、半角カナと珍しい漢字ばかりになる */
-const naturalness = (text: string) => {
-	const head = text.slice(0, 20_000);
-	return countOf(head, /[\u3041-\u3096\u30a1-\u30fa、。]/g) - 2 * countOf(head, /[\uff61-\uff9f\u3400-\u4dbf]/g);
-};
+
+/**
+ * Shift_JIS と EUC-JP の両方で «読めてしまう» ファイルを見分ける点。両方で読めるのは、ほぼ
+ * «半角カナだけの Shift_JIS» と «普通の EUC-JP» の 2 つなので、半角カナの並びが言葉らしいかで決める
+ * （EUC-JP を読み違えると «､｢･» のような記号と、頭に来ない小さい字・濁点が混じる）
+ */
+const HALF_KANA_WORD = /^(?:(?:[ｳｶ-ﾄﾊ-ﾎ]ﾞ|[ﾊ-ﾎ]ﾟ|[ｱ-ﾜﾝ])[ｧ-ｰ]?)+$/;
+function sjisScore(text: string): number {
+	let score = 2 * countOf(text, /[\u3041-\u3096\u30a1-\u30fa、。]/g) - 2 * countOf(text, /[\u3400-\u4dbf]/g);
+	for (const run of text.match(/[\uff61-\uff9f]+/g) ?? [])
+		score += HALF_KANA_WORD.test(run) ? run.length * 0.25 : run.length * -2;
+	return score;
+}
+/** EUC-JP として見た点。かなと、よく使う漢字（第 1 水準）が多いほど大きい */
+function eucScore(bytes: Uint8Array): number {
+	let score = 0;
+	for (let i = 0; i < bytes.length; i += 1) {
+		const lead = bytes[i];
+		if (lead < 0xa1) continue;
+		if (lead === 0xa4 || lead === 0xa5) score += 2;
+		else if (lead >= 0xb0) score += lead <= 0xcf ? 1 : -1;
+		i += 1;
+	}
+	return score;
+}
+const knownHeaders = (text: string) =>
+	Math.max(...text.split(/\r\n?|\n/, 5).map((line) => countHeaderHits(line.replace(/"/g, "").split(/[,\t;|]/))));
+/** 見出しの言葉が多く読める方を取り、差が無ければ字の並びで決める */
+function isEucJp(bytes: Uint8Array, sjis: string, eucjp: string): boolean {
+	const byHeader = knownHeaders(eucjp.slice(0, 5000)) - knownHeaders(sjis.slice(0, 5000));
+	return byHeader !== 0 ? byHeader > 0 : eucScore(bytes.subarray(0, 40_000)) > sjisScore(sjis.slice(0, 20_000));
+}
 
 export function decodeBytes(
 	bytes: Uint8Array,
@@ -146,7 +173,7 @@ export function decodeBytes(
 	const sjis = decodeStrict(bytes, "shift_jis");
 	const eucjp = decodeStrict(bytes, "euc-jp");
 	if (sjis !== null && eucjp !== null)
-		return naturalness(eucjp) > naturalness(sjis) ? finish(eucjp, "euc-jp") : finish(sjis, "shift_jis");
+		return isEucJp(bytes, sjis, eucjp) ? finish(eucjp, "euc-jp") : finish(sjis, "shift_jis");
 	if (sjis !== null) return finish(sjis, "shift_jis");
 	if (eucjp !== null) return finish(eucjp, "euc-jp");
 	// どの形でも読めない字が混じっている。1 文字のために全部を断らず、一番壊れない形で読む
@@ -203,6 +230,7 @@ export function parseDelimited(text: string, delimiter: TableDelimiter, maxRecor
 		let segment = from;
 		let value = "";
 		let hasBreak = false;
+		let hasStray = false;
 		for (;;) {
 			const quote = nextQuote(from);
 			if (quote === -1 || quote - open > limit) return null;
@@ -216,11 +244,15 @@ export function parseDelimited(text: string, delimiter: TableDelimiter, maxRecor
 			let end = quote + 1;
 			while (text.charCodeAt(end) === SPACE && separator !== SPACE) end += 1;
 			if (isFieldEnd(end)) return { value: value + text.slice(segment, quote), next: end };
-			// 改行をまたいだ先の «欄の頭» にある引用符は、次の行の開き。いまの欄は閉じていなかった
+			// 改行か、生の引用符をまたいだ先の «欄の頭» にある引用符は、次の欄の開き。いまの欄は閉じていなかった
+			// （«"見本"花子,090-0000-0001,"窓ぎわ"» を 1 つの欄にしない）
 			hasBreak = hasBreak || /[\r\n]/.test(text.slice(from, quote));
-			const before = text.charCodeAt(quote - 1);
-			if (hasBreak && (before === separator || before === LF || before === CR)) return null;
+			let head = quote - 1;
+			while (head > open && text.charCodeAt(head) === SPACE) head -= 1;
+			const before = text.charCodeAt(head);
+			if ((hasBreak || hasStray) && (before === separator || before === LF || before === CR)) return null;
 			// 欄の途中に生の引用符がある（"彼は"鈴木"です"）。文字として残す
+			hasStray = true;
 			from = quote + 1;
 		}
 	};
@@ -313,16 +345,78 @@ export function looksLikeData(cell: string): boolean {
 	);
 }
 
+/** «見本 花子»。空白で分かれた、人の名前の形 */
+const SPACED_NAME = /^[\u3041-\u9fff\uf900-\ufaff々]{1,6}[ \u3000]+[\u3041-\u9fff\uf900-\ufaff々]{1,6}$/;
+const LOOK_BELOW_ROWS = 5;
+
+const isNameColumn = (records: readonly string[][], row: number, column: number) =>
+	records.slice(row + 1, row + 1 + LOOK_BELOW_ROWS).some((record) => SPACED_NAME.test(cleanCell(record[column])));
+
+/**
+ * «見本 花子,電話,コース» の «電話» は見出しではなく値。すぐ下か上の行にも同じ言葉が続くので分かる。
+ * 上も見るのは、最後の行には下が無く、そこだけが見出しに見えてしまうため。
+ */
+function isRepeatedNearby(records: readonly string[][], row: number): boolean {
+	const line = records[row].map(cleanCell);
+	const isRepeatedIn = (rows: readonly string[][]) => {
+		const others = rows.filter(
+			(record) => !isBlankRecord(record) && record.some((cell, column) => cleanCell(cell) !== (line[column] ?? "")),
+		);
+		return line.some(
+			(cell, column) =>
+				cell !== "" && others.filter((record) => cleanCell(record[column]) === cell).length * 2 > others.length,
+		);
+	};
+	return (
+		isRepeatedIn(records.slice(row + 1, row + 1 + LOOK_BELOW_ROWS)) ||
+		isRepeatedIn(records.slice(Math.max(row - LOOK_BELOW_ROWS, 0), row))
+	);
+}
+
+/** «VIP» の列に «VIP» と書く表。言葉が繰り返されていても、欄が全部見出しの言葉か、名前の列の頭なら見出し */
+function isClearlyHeader(records: readonly string[][], row: number, hits: number, filled: number): boolean {
+	if (filled >= 3 && hits === filled) return true;
+	return records[row].some(
+		(cell, column) => countHeaderHits([cleanCell(cell)]) > 0 && isNameColumn(records, row, column),
+	);
+}
+
+const WEEKDAY = /^[月火水木金土日祝](?:曜日?)?$/;
+
+/**
+ * 見出しではありえない、中身の行か。見出しの無いファイルで、1 人目の客を見出しとして捨てないために見る。
+ * - «見本 花子,不明»: 値の無い欄を «不明» «なし» と書くのは中身だけ
+ * - «見本 花子,電話»: 名前の形をした欄の、すぐ上か下にも名前がある
+ * - «月,定休日»: 曜日のすぐ上か下にも曜日がある（曜日が横に並ぶ表の見出しなら、下は時刻）
+ */
+function isDataRow(records: readonly string[][], row: number): boolean {
+	const near = [records[row - 1], records[row + 1]];
+	return records[row].some((raw, column) => {
+		const cell = cleanCell(raw);
+		if (cell === "") return false;
+		if (looksLikeData(cell) || (cell.length >= 2 && !/^[-*?]+$/.test(cell) && isBlankWord(cell))) return true;
+		const shape = [SPACED_NAME, WEEKDAY].find((one) => one.test(cell));
+		if (shape === undefined || (shape === SPACED_NAME && countHeaderHits([cell]) > 0)) return false;
+		return near.some((record) => shape.test(cleanCell(record?.[column])));
+	});
+}
+
 /** 見出しを探すのは初めの方だけ。題・出力日・空行が上に付いていることがある */
 const HEADER_SEARCH_ROWS = 20;
+
+const filledCount = (record: readonly string[]) => record.filter((cell) => cleanCell(cell) !== "").length;
+const isLastRow = (records: readonly string[][], row: number) => records.slice(row + 1).every(isBlankRecord);
 
 function findHeader(records: readonly string[][], kind: ImportKind | undefined): number | null {
 	let best: number | null = null;
 	let bestHits = 0;
 	for (let i = 0; i < Math.min(records.length, HEADER_SEARCH_ROWS); i += 1) {
 		const cells = records[i].map(cleanCell).filter((cell) => cell !== "");
-		if (cells.length === 0 || cells.some(looksLikeData)) continue;
+		if (cells.length === 0 || isDataRow(records, i)) continue;
 		const hits = countHeaderHits(cells, kind);
+		if (isRepeatedNearby(records, i) && !isClearlyHeader(records, i, hits, cells.length)) continue;
+		// 上に同じくらい埋まった行があり、下に何も無いなら、見出しではなく最後の客
+		if (i > 0 && isLastRow(records, i) && filledCount(records[i - 1]) * 2 > cells.length) continue;
 		if (hits > bestHits && (hits >= 2 || hits * 2 >= cells.length)) {
 			best = i;
 			bestHits = hits;
@@ -332,9 +426,8 @@ function findHeader(records: readonly string[][], kind: ImportKind | undefined):
 
 	// 知らない言い方の見出し: 初めの行に «中身» が 1 つも無く、下の行の同じ列にはある
 	const first = records.findIndex((record) => !isBlankRecord(record));
-	if (first === -1) return null;
+	if (first === -1 || isDataRow(records, first)) return null;
 	const head = records[first].map(cleanCell);
-	if (head.some(looksLikeData)) return null;
 	const below = records.slice(first + 1, first + 6);
 	const hasDataBelow = head.some(
 		(cell, column) => cell !== "" && below.some((record) => looksLikeData(cleanCell(record[column]))),
@@ -362,8 +455,19 @@ function tableWidth(headers: readonly string[], widths: ReadonlyMap<number, numb
 	return width;
 }
 
-/** «合計 1,204 件»。1〜2 欄だけの行に限る（«計» で始まる客の名前を落とさない） */
-const FOOTER = /^(?:合計|総計|総合計|小計|計|件数|総件数|全件|以上|total|end)(?:[\s:：\d,]|$)/i;
+/** «合計» «合計 1,204 件» の欄。**言葉の後ろに数より多くのものがあれば合計ではない**（«計 太郎» という客がいる） */
+const FOOTER_WORD =
+	/^(?:合計|総計|総合計|小計|計|件数|総件数|合計件数|全件数?|以上|(?:grand)?\s?total|end|eof)(?:\s*:?\s*[¥\\]?[\d,.]+\s*(?:件|名|人|行|組|回|円|rows?)?)?$/i;
+const FOOTER_NUMBER = /^[¥\\]?-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:件|名|人|行|組|回|円|%)?$/;
+
+/** 終わりの合計の行か。左の端が合計の言葉で、ほかの欄は数だけ（電話番号は数ではない） */
+function isFooter(cells: readonly string[], width: number): boolean {
+	const [word, ...others] = cells.map((cell) => nfkc(cleanCell(cell)).trim()).filter((cell) => cell !== "");
+	if (word === undefined || !FOOTER_WORD.test(word)) return false;
+	// 2 列の表の «計,3» は、«計» という名字の客かもしれない
+	if (width <= 2 && word === "計") return false;
+	return others.every((cell) => FOOTER_NUMBER.test(cell) && !/^0\d/.test(cell));
+}
 
 // ---------------------------------------------------------------------------
 // 入口
@@ -439,9 +543,7 @@ export function readTable(input: Uint8Array | string, options: ReadOptions = {})
 	}
 	const width = tableWidth(headers, widths, rows.length);
 	// 終わりの合計だけを外す。途中の «合計» は店が入れた値かもしれないので残す
-	while (rows.length > 0) {
-		const filled = rows[rows.length - 1].cells.map(cleanCell).filter((cell) => cell !== "");
-		if (width <= 2 || filled.length > 2 || !FOOTER.test(nfkc(filled[0]))) break;
+	while (rows.length > 0 && isFooter(rows[rows.length - 1].cells, width)) {
 		rows.pop();
 		counts.footer += 1;
 	}

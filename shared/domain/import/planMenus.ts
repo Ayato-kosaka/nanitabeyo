@@ -5,11 +5,13 @@
  * - **ファイルに列がある項目だけ**を変える。値段だけの表を上げても、説明や写真は消えない。
  * - 列があって空の欄は «消す»。ただしアレルギーは、店が確かめ済みのものを «未確認» へ戻さない。
  * - ファイルに無い品は消さない（missingTargetIds に出すだけ）。
+ * - 番号の無い表で名前を直した品は «新しい品» と «無くなった品» になる。行の場所や値段から «名前を直した» と
+ *   当てない。当てると、確かめ済みのアレルギーが別の料理に付く。名前を直すなら、番号の付いた書き出しを使う。
  */
 import type { ColumnMap } from "./columns";
 import type { ImportedMenuItem } from "./menus";
 import { menuItemKey } from "./menus";
-import { isSameValue, threeWay, type FieldRules, type KeptField, type PreviousRow } from "./merge";
+import { isSameValue, keepUnread, threeWay, type FieldRules, type KeptField, type PreviousRow } from "./merge";
 import type { ImportRow } from "./notes";
 import { followLeads, splitUsable, summarizePlan, toChangeAction, type ImportPlan, type PlanAction } from "./plan";
 import type { TableCounts } from "./read";
@@ -76,7 +78,8 @@ export function planMenuImport(input: MenuPlanInput): MenuImportPlan {
 	const { usable, skipped } = splitUsable(input.rows);
 	const actions: PlanAction<ImportedMenuItem>[] = [...skipped];
 	const rules = rulesFor(input.map);
-	const hasSizes = input.map.columns.some(({ field }) => field === "sizes");
+	const hasColumn = (id: string) => input.map.columns.some(({ field }) => field === id);
+	const [hasSizes, hasPrice] = [hasColumn("sizes"), hasColumn("price")];
 
 	const byId = new Map(input.existing.map((item) => [item.id, item]));
 	const byKey = new Map(input.existing.map((item) => [menuItemKey(item.menuName, item.sectionName, item.name), item]));
@@ -124,21 +127,30 @@ export function planMenuImport(input: MenuPlanInput): MenuImportPlan {
 		// 控えがあれば «前のファイルからの違い» だけを、無ければ «いまの値との違い» を変える
 		// 大きさの列が無い表の «800円» は、大きさを消せと言っているのではない
 		const base = before?.record ?? target;
-		const next: ImportedMenuItem = {
-			...record,
-			sizes: hasSizes || record.sizes.length > 0 ? record.sizes : base.sizes,
-			priceIncludesTax: record.priceIncludesTax ?? base.priceIncludesTax,
-		};
+		const next: ImportedMenuItem = keepUnread(
+			{
+				...record,
+				sizes: hasSizes || record.sizes.length > 0 ? record.sizes : base.sizes,
+				priceIncludesTax: record.priceIncludesTax ?? base.priceIncludesTax,
+			},
+			base,
+			row.notes,
+			COLUMNS,
+		);
 		const changes = threeWay(rules, base, target, next);
 		const kept: KeptField[] = [...changes.kept];
-		if (changes.patch.allergenStatus === "unchecked") {
-			for (const field of ["allergenStatus", "allergens", "mayContain"] as const) {
+		const hold = (fields: readonly MenuField[]) => {
+			for (const field of fields) {
 				if (field in changes.patch) kept.push({ field, current: target[field], incoming: record[field] });
 				delete changes.patch[field];
 				delete changes.before[field];
 			}
-		}
-		actions.push(toChangeAction({ rowNo, key, record }, target.id, { ...changes, kept }));
+		};
+		if (changes.patch.allergenStatus === "unchecked") hold(["allergenStatus", "allergens", "mayContain"]);
+		// 税抜の持ち帰りの値段だけの表を、税込の品へ入れると、税のぶん安く売ることになる
+		if (!hasPrice && record.priceIncludesTax !== null && record.priceIncludesTax !== target.priceIncludesTax)
+			hold(["takeoutPriceAmount", "deliveryPriceAmount"]);
+		actions.push(toChangeAction({ rowNo, key, record: next }, target.id, { ...changes, kept }));
 	}
 	const settled = followLeads(actions);
 	const summary = summarizePlan(settled, input.counts);

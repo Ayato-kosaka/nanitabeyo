@@ -6,7 +6,7 @@
  * - **当たらなかった言葉は必ず返す。** 落とすと «入っていない» に見え、客の命に関わる。
  *   «醤油»（大豆と小麦）や «麦» のように 1 つに決まらない言葉も、当てずに返す。
  */
-import { nfkc, toKatakana } from "./text";
+import { isNoneText, nfkc, toKatakana } from "./text";
 
 export type AllergenWord = { code: string; label: string; words: readonly string[] };
 
@@ -78,17 +78,23 @@ export type AllergensResult = {
 export function parseAllergens(raw: string, dictionary: readonly AllergenWord[] = ALLERGEN_WORDS): AllergensResult {
 	const text = nfkc(raw).trim();
 	if (text === "") return { codes: [], unknown: [], isNone: false };
-	if (/^(?:なし|無し|無|ナシ|特になし|使用なし|不使用|none|-)$/i.test(text))
+	if (isNoneText(text) || /^(?:使用なし|不使用|[-×✕]|0|false|no)$/i.test(text))
 		return { codes: [], unknown: [], isNone: true };
 	const index = indexOf(dictionary);
 	const codes: string[] = [];
 	const unknown: string[] = [];
-	for (const part of text.split(/[、,・/;|\n\t\s]+/)) {
-		const word = part.replace(/^(?:\(|含む[:：]?)|(?:を含む|含む|使用|\))$/g, "").trim();
-		if (word === "") continue;
-		const code = index.get(keyOf(word));
-		if (code === undefined) unknown.push(part);
-		else if (!codes.includes(code)) codes.push(code);
+	const lookUp = (part: string) =>
+		index.get(keyOf(part.replace(/^(?:\(|含む[:：]?)|(?:を含む|含む|使用|\))$/g, "").trim()));
+	for (const whole of text.split(/[、,・/;|\n\t\s]+/)) {
+		// «乳(チーズ» «バター)»。中まで見て、分かる言葉は当てる。打ち消しがあるものは当てずに返す
+		const isDenied = /不使用|なし|無し|除|抜き/.test(whole);
+		const parts = lookUp(whole) !== undefined || isDenied ? [whole] : whole.split(/[()]/);
+		for (const part of parts) {
+			if (/^[()\s]*$/.test(part)) continue;
+			const code = isDenied ? undefined : lookUp(part);
+			if (code === undefined) unknown.push(part);
+			else if (!codes.includes(code)) codes.push(code);
+		}
 	}
 	return { codes, unknown, isNone: false };
 }

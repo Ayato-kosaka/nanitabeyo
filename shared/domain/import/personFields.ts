@@ -1,9 +1,10 @@
 /** #2194 客・予約の両方にある «人» の項目（名前・読み・会社・電話・メール・アレルギー）を読む。 */
 import type { RowReader } from "./convert";
-import { parseList } from "./amounts";
+import type { NoteCode } from "./notes";
+import { parseItems } from "./amounts";
 import { parseEmails, parseKana, parseName } from "./person";
 import { parsePhones, type PhoneOptions } from "./phone";
-import { nfkc } from "./text";
+import { isNoneText, nfkc } from "./text";
 
 export type PersonFields = {
 	name: string | null;
@@ -65,6 +66,9 @@ function readName(reader: RowReader, remarks: string[]): Pick<PersonFields, "nam
 	};
 }
 
+/** 直し方に当て推量が入るもの。別の人に掛かるかもしれないので、見てもらう */
+const PHONE_GUESSES: ReadonlySet<NoteCode> = new Set<NoteCode>(["phone_area_code_added", "phone_letter_fixed"]);
+
 function readPhone(reader: RowReader, options: PhoneOptions, remarks: string[]): string | null {
 	const found: { e164: string; isMobile: boolean }[] = [];
 	for (const field of ["phone", "phone2"]) {
@@ -76,9 +80,9 @@ function readPhone(reader: RowReader, options: PhoneOptions, remarks: string[]):
 			if (parsed.issue !== "phone_placeholder") remarks.push(`電話: ${raw}`);
 		}
 		for (const fix of parsed.fixes)
-			reader.note(fix === "phone_area_code_added" ? "check" : "fixed", field, fix, raw, parsed.phones[0]?.e164 ?? null);
-		if (parsed.rest && parsed.phones.length > 0 && !parsed.issue) {
-			reader.note("fixed", field, "phone_text_moved", raw, parsed.phones[0].e164);
+			reader.note(PHONE_GUESSES.has(fix) ? "check" : "fixed", field, fix, raw, parsed.phones[0]?.e164 ?? null);
+		if (parsed.rest && !parsed.issue) {
+			reader.note("fixed", field, "phone_text_moved", raw, parsed.phones[0]?.e164 ?? null);
 			remarks.push(`電話の書き添え: ${parsed.rest}`);
 		}
 		for (const phone of parsed.phones) if (!found.some(({ e164 }) => e164 === phone.e164)) found.push(phone);
@@ -93,6 +97,11 @@ function readPhone(reader: RowReader, options: PhoneOptions, remarks: string[]):
 	return found[0]?.e164 ?? null;
 }
 
+const ALLERGY_YES = /^(?:(?:アレルギー)?(?:有|有り|あり|あります)|○|〇|◯|✓|✔|はい|該当|1|true|t|yes|y)$/i;
+const ALLERGY_NO = /^(?:[×✕✖x\-ー]|いいえ|該当しない|非該当|0|false|f|no|n)$/i;
+/** «有無» だけを書いた欄か。何のアレルギーかは書いていない */
+export const isAllergyFlag = (text: string) => ALLERGY_YES.test(text.trim()) || ALLERGY_NO.test(text.trim());
+
 /**
  * アレルギー。**読めない言葉も捨てない。** 食べ物の名前だけに絞ろうとすると、知らない言葉を落とした
  * ときに «アレルギー無し» に見えてしまう。
@@ -102,7 +111,11 @@ function readAllergies(reader: RowReader): readonly string[] {
 	if (raw === "") return [];
 	const flag = nfkc(raw).trim();
 	// «有» とだけある欄。何のアレルギーかは分からないが、有ることは残す
-	if (/^(?:有|有り|あり|○|〇|◯|はい|yes)$/i.test(flag)) return ["あり（内容は未確認）"];
-	if (/^(?:×|いいえ|no|0|ありません|無いです|ないです|特にありません)$/i.test(flag)) return [];
-	return parseList(raw).map((word) => reader.cut("allergies", word.replace(/^(.+)アレルギー$/, "$1"), 100));
+	if (ALLERGY_YES.test(flag)) return ["あり（内容は未確認）"];
+	if (ALLERGY_NO.test(flag) || isNoneText(flag)) return [];
+	return parseItems(raw)
+		.filter(({ text, isLiteral }) => isLiteral || !isNoneText(text))
+		.map(({ text, isLiteral }) =>
+			reader.cut("allergies", isLiteral ? text : text.replace(/^(.+)アレルギー$/, "$1"), 100),
+		);
 }

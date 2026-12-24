@@ -12,7 +12,7 @@ import type { ColumnMap } from "./columns";
 import { convertRows, type RowEdits, type RowReader } from "./convert";
 import type { ImportRow } from "./notes";
 import type { ImportTable } from "./read";
-import { collapseSpaces, foldWidth, nameKey, nfkc, shortHash } from "./text";
+import { collapseSpaces, foldWidth, nameKey, nfkc, shortHash, splitItems } from "./text";
 
 export type AllergenStatus = "unchecked" | "none" | "listed";
 
@@ -55,11 +55,33 @@ export type MenuConvertOptions = {
 	edits?: RowEdits;
 };
 
-const ALCOHOL =
-	/日本酒|焼酎|ビール|ワイン|サワー|ハイボール|カクテル|ウイスキー|ウィスキー|梅酒|果実酒|リキュール|スパークリング|シャンパン|シャンパーニュ|酎ハイ|チューハイ|泡盛|どぶろく|ホッピー|アルコール|^お?酒$|酒類/;
+const ALCOHOL = new RegExp(
+	"焼酎|ビール|ビア|ラガー|ペールエール|ipa(?![a-z])|ワイン|サワー|ハイボール|カクテル|ウ[イィ]スキー|バーボン|スコッチ|ブランデー|リキュール|" +
+		"スパークリング|シャンパン|シャンパーニュ|プロセッコ|サングリア|シードル|泡盛|どぶろく|ホッピー|マッコリ|アルコール|酒類|" +
+		// «紹興酒» «果実酒» «地酒»。«酒» で終わるもの
+		"酒(?:$|[\\s(（・/])|純米|吟醸|本醸造|熱燗|冷酒|にごり酒|" +
+		// «ウーロンハイ» «緑茶ハイ» «緑茶割り»
+		"[^\\s]ハイ(?:$|[\\s(（・/])|(?:水|湯|茶|ソーダ|炭酸|ウーロン|コーラ|ジュース|牛乳)割り?(?!引)|" +
+		"ジン(?:トニック|ライム|バック|フィズ|リッキー|ソーダ)|トニック|モスコミュール|モヒート|カシス(?:オレンジ|ソーダ|ウーロン|グレープ|ミルク|ビア)|" +
+		"ファジーネーブル|テキーラ|ウ[オォ]ッカ|ラム(?:コーク|ソーダ|酒)|マティーニ|マルガリータ|スプリッツァー|ミモザ|キール(?:$|ロワイヤル)|" +
+		"生中|中生|中ジョッキ",
+	"i",
+);
 /** 酒を使った料理と、酒でない飲み物 */
 const NOT_ALCOHOL =
-	/ノンアル|ソフトドリンク|アルコール(?:なし|フリー|以外)|風味|煮|衣|漬|蒸|焼き|ソース|ゼリー|アイス|ケーキ/;
+	/ノンアル|ソフトドリンク|アルコール(?:なし|フリー|以外|0)|甘酒|料理酒|風味|煮|衣|漬|蒸|焼き|ソース|ゼリー|アイス(?!ワイン)|ケーキ|トニックウォーター$/;
+/** 飲み物の区分。ここにある «決められない品» は、酒ではないと決め付けずに聞く */
+const DRINK_SECTION = /ドリンク|飲み?物|飲料|お?酒|アルコール|ボトル|drink|beverage/i;
+const SOFT_DRINK =
+	/ソフト|ノンアル|ジュース|茶|ティー|コーヒー|珈琲|カフェ|ラテ|エスプレッソ|コーラ|ジンジャーエール|サイダー|ラムネ|ソーダ|水|ウォーター|ミルク|牛乳|カルピス|レモネード|レモンスカッシュ|スカッシュ|ココア|甘酒|スムージー|tea|coffee|juice|water/i;
+
+/**
+ * «区分に入っていない» «メニューに分けていない» の書き方。空にすると «上のセルと同じ» と読まれ、
+ * 書き出したファイルを戻したときに、直前の品の区分へ入ってしまう
+ */
+export const NO_SECTION = "（区分なし）";
+export const NO_MENU = "（メニューなし）";
+const isNoGroup = (text: string) => /^[(（]?(?:区分|カテゴリー?|メニュー)?(?:なし|無し)[)）]?$/.test(text);
 /** 区分の見出しとして書かれた行。名前だけがあり、飾りの記号が付いている */
 const HEADING = /^(?:[■◆●▼★◇□○▶【《〈<≪]+)\s*(.+?)\s*[】》〉>≫■◆●★◇□]*$/;
 
@@ -77,9 +99,15 @@ export function convertMenus(
 	const dictionary = options.allergens ?? ALLERGEN_WORDS;
 	const headerOf = (field: string) => map.columns.find((column) => column.field === field)?.header ?? "";
 	const headerTax: TaxMark = readTaxMark(headerOf("price"));
+	const hasPrice = map.columns.some(({ field }) => field === "price");
+	// 持ち帰りの値段だけの表。いまの店内の値段と扱いが同じかは、planMenus が見る
+	const otherTax: TaxMark = hasPrice
+		? null
+		: (readTaxMark(headerOf("takeout_price")) ?? readTaxMark(headerOf("delivery_price")));
 	const hasSectionColumn = map.columns.some(({ field }) => field === "section");
 	let section: string | null = null;
 	let menu: string | null = null;
+	let isMenuFree = false;
 	let sortOrder = 0;
 
 	return convertRows<ImportedMenuItem>(table, map, options.edits, (reader) => {
@@ -95,11 +123,13 @@ export function convertMenus(
 			section = HEADING.exec(headingText)?.[1] ?? headingText;
 			return { key: `row:${reader.rowNo}`, record: null, isHeading: true };
 		}
-		if (rawMenu && rawMenu !== menu) {
-			menu = rawMenu;
-			section = null;
+		if (rawMenu) {
+			isMenuFree = isNoGroup(rawMenu);
+			const next = isMenuFree ? null : rawMenu;
+			if (next !== menu) section = null;
+			menu = next;
 		}
-		if (rawSection) section = rawSection;
+		if (rawSection) section = isNoGroup(rawSection) ? null : rawSection;
 		// 表計算の «セルの結合» は、2 行目から空になって書き出される
 		else if (section !== null && hasSectionColumn) reader.note("fixed", "section", "section_carried", "", section);
 		if (rawName === "") {
@@ -117,18 +147,34 @@ export function convertMenus(
 				rawPrice,
 				price.note ?? (price.amount === null ? null : String(price.amount)),
 			);
-		} else if (price.amount === null) reader.note("check", "price", "price_missing", rawPrice);
+		} else if (price.amount === null && reader.get("price_note") === "")
+			reader.note("check", "price", "price_missing", rawPrice);
+		const tax = readTaxCell(reader.get("tax"), headerOf("tax")) ?? price.tax ?? headerTax ?? otherTax;
+		const priceIncludesTax = tax === null ? (options.priceIncludesTax ?? null) : tax === "included";
+		/** 税込 / 税抜の印は、品に 1 つしか持てない。店内と違う扱いで書いてある値段は、そのまま入れると税のぶん安くなる */
+		const isTaxDifferent = (field: string, mark: TaxMark): boolean => {
+			const own = mark ?? readTaxMark(headerOf(field));
+			// 店内の値段がどちらか分からない間は、比べようがないので入れない（店の答えを受けて読み直す）
+			const isDifferent =
+				own !== null && (priceIncludesTax === null ? hasPrice : (own === "included") !== priceIncludesTax);
+			if (isDifferent) reader.note("check", field, "price_tax_differs", reader.get(field));
+			return isDifferent;
+		};
 		const other = (field: string): number | null => {
 			const raw = reader.get(field);
 			const parsed = parsePrice(raw);
 			if (parsed.issue)
 				reader.note("check", field, parsed.issue, raw, parsed.amount === null ? null : String(parsed.amount));
-			return parsed.amount;
+			return parsed.amount === null || isTaxDifferent(field, parsed.tax) ? null : parsed.amount;
 		};
-		const tax = readTaxCell(reader.get("tax"), headerOf("tax")) ?? price.tax ?? headerTax;
+		const flag = (field: string): boolean | null => {
+			const parsed = parseFlag(reader.get(field));
+			if (parsed.issue) reader.note("check", field, parsed.issue, reader.get(field));
+			return parsed.value;
+		};
 		const name = reader.cut("name", rawName, 100);
 		const sectionName = section === null ? null : reader.cut("section", section, 100);
-		const menuName = menu ?? options.defaultMenuName ?? null;
+		const menuName = menu ?? (isMenuFree ? null : (options.defaultMenuName ?? null));
 		const itemId = nfkc(reader.get("item_id")).trim() || null;
 		const rawNote = reader.get("price_note");
 		sortOrder += 1;
@@ -147,14 +193,14 @@ export function convertMenus(
 				priceAmount: price.amount,
 				takeoutPriceAmount: other("takeout_price"),
 				deliveryPriceAmount: other("delivery_price"),
-				priceIncludesTax: tax === null ? (options.priceIncludesTax ?? null) : tax === "included",
+				priceIncludesTax,
 				priceNote: rawNote ? reader.cut("price_note", rawNote, 50) : price.note,
 				isAlcohol: readAlcohol(reader, sectionName, name),
 				...readAllergenColumns(reader, dictionary),
 				labels: parseList(reader.get("labels"), 20).map((label) => reader.cut("labels", label, 50)),
-				isSignature: parseFlag(reader.get("is_signature")).value ?? false,
-				isHidden: readHidden(reader),
-				sizes: (price.sizes.length > 0 ? price.sizes : readSizes(reader)).map((size) => ({
+				isSignature: flag("is_signature") ?? false,
+				isHidden: flag("is_hidden") ?? flag("is_visible") === false,
+				sizes: (price.sizes.length > 0 ? price.sizes : readSizes(reader, isTaxDifferent)).map((size) => ({
 					name: reader.cut("sizes", size.name, 50),
 					priceDelta: size.amount - (price.amount ?? 0),
 				})),
@@ -177,31 +223,36 @@ function readTaxCell(raw: string, header: string): TaxMark {
 }
 
 /** 書き出しの «並 800円 / 大 1000円»。大きさが 1 つだけの品もある */
-function readSizes(reader: RowReader): readonly { name: string; amount: number }[] {
+function readSizes(
+	reader: RowReader,
+	isTaxDifferent: (field: string, mark: TaxMark) => boolean,
+): readonly { name: string; amount: number }[] {
 	const raw = reader.get("sizes");
-	if (raw === "") return [];
-	const sizes = raw.split(/[/／、\n]/).flatMap((part) => {
-		const matched = /^(.+?)\s*[:：]?\s*[¥￥]?\s*(\d[\d,]*)\s*円?$/.exec(nfkc(part).trim());
-		return matched ? [{ name: matched[1].trim(), amount: Number(matched[2].replace(/,/g, "")) }] : [];
+	const parts = splitItems(raw, /[/／、\n]/);
+	if (parts.length === 0 || isTaxDifferent("sizes", readTaxMark(raw))) return [];
+	const sizes = parts.flatMap(({ text }) => {
+		const matched = /^(.+?)\s*[:：]?\s*([¥￥\\]?\s*[\d０-９][\d０-９,，.．万千百]*\s*円?)$/.exec(text);
+		const amount = matched ? parsePrice(matched[2]).amount : null;
+		return matched && amount !== null ? [{ name: matched[1], amount }] : [];
 	});
-	if (sizes.length === 0) reader.note("check", "sizes", "price_invalid", raw);
+	// 1 つでも読めない大きさがあれば知らせる。黙って落とすと、大盛りだけが消える
+	if (sizes.length < parts.length) reader.note("check", "sizes", "price_invalid", raw);
 	return sizes;
-}
-
-function readHidden(reader: RowReader): boolean {
-	const hidden = parseFlag(reader.get("is_hidden")).value;
-	if (hidden !== null) return hidden;
-	return parseFlag(reader.get("is_visible")).value === false;
 }
 
 /** 持ち帰りの税率が変わるので、酒かどうかは要る。列が無ければ区分と名前から当て、印を付ける */
 function readAlcohol(reader: RowReader, section: string | null, name: string): boolean {
-	const raw = reader.get("is_alcohol");
+	const raw = nfkc(reader.get("is_alcohol")).trim();
 	const parsed = parseFlag(raw);
 	if (parsed.value !== null) return parsed.value;
-	const target = `${section ?? ""} ${name}`;
+	if (/^(?:お?酒類?|アルコール(?:飲料|類)?|alcohol)$/i.test(raw)) return true;
+	if (/ソフト|ノンアル|以外|酒でない|酒ではない/.test(raw)) return false;
+	if (parsed.issue) reader.note("check", "is_alcohol", parsed.issue, raw);
+	const target = `${section ?? ""} ${name}`.trim();
 	const isLikely = (ALCOHOL.test(section ?? "") || ALCOHOL.test(name)) && !NOT_ALCOHOL.test(target);
-	if (isLikely) reader.note("check", "is_alcohol", "alcohol_guessed", target.trim(), "酒");
+	if (isLikely) reader.note("check", "is_alcohol", "alcohol_guessed", target, "酒");
+	else if (DRINK_SECTION.test(section ?? "") && !SOFT_DRINK.test(target))
+		reader.note("check", "is_alcohol", "alcohol_unclear", target, "酒ではない");
 	return isLikely;
 }
 

@@ -17,6 +17,7 @@ export const NOTE_CODES = [
 	"phone_text_moved",
 	"phone_second_moved",
 	"phone_area_code_added",
+	"phone_letter_fixed",
 	"phone_too_short",
 	"phone_too_long",
 	"phone_no_area_code",
@@ -61,11 +62,14 @@ export const NOTE_CODES = [
 	"count_invalid",
 	"count_missing",
 	"count_child_unclear",
+	"count_extra",
+	"count_multiplied",
 	"price_range",
 	"price_multiple",
 	"price_on_request",
 	"price_invalid",
 	"price_missing",
+	"price_tax_differs",
 	"price_to_sizes",
 	// 予約
 	"status_unknown",
@@ -76,15 +80,20 @@ export const NOTE_CODES = [
 	// メニュー
 	"section_carried",
 	"alcohol_guessed",
+	"alcohol_unclear",
 	"allergen_unknown",
 	"allergen_needs_confirm",
 	// 営業時間
 	"day_unknown",
 	"hours_invalid",
+	"hours_ambiguous",
 	"hours_overlap",
 	"store_unknown",
 	// 共通
 	"flag_unknown",
+	"blocked_assumed",
+	"blocked_lifted",
+	"consent_unclear",
 	"consent_without_evidence",
 	"kept_in_note",
 	"too_long",
@@ -105,7 +114,7 @@ export type RowNote = {
 	after: string | null;
 };
 
-export type RowSkipReason = "by_store" | "heading";
+export type RowSkipReason = "by_store" | "heading" | "example";
 
 /** 1 行を読んだ結果。record が null の行は、このままでは入れられない */
 export type ImportRow<R> = {
@@ -114,7 +123,7 @@ export type ImportRow<R> = {
 	/** もう一度上げたときに同じ行だと分かるための鍵 */
 	key: string;
 	record: R | null;
-	/** 直す必要が無く、入れもしない行。by_store = 店が «この行は入れない» を選んだ / heading = 区分の見出しの行 */
+	/** 直す必要が無く、入れもしない行。by_store = 店が «この行は入れない» を選んだ / heading = 区分の見出しの行 / example = ひな形の見本の行 */
 	skipReason: RowSkipReason | null;
 	notes: readonly RowNote[];
 };
