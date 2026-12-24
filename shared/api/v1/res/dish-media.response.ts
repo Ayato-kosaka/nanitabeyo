@@ -165,6 +165,11 @@ export type DishMediaEntry = {
 		 * （判断には `render_type` を使う）。
 		 */
 		externalEmbed?: DishMediaExternalEmbed | null;
+		/**
+		 * #2197 店舗の広告費や無料の提供を受けた投稿。値があれば、投稿を出すすべての場所で «PR» と表示する。
+		 * `sponsorName` は対価を出した店舗の名前（投稿者の申告で店舗が分からなければ null）。
+		 */
+		sponsorship?: { sponsorName: string | null } | null;
 	};
 	dish_reviews: (SupabaseDishReviews & {
 		username: string;

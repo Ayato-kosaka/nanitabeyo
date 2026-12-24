@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BusinessCoreModule } from '../../core/business/business-core.module';
 import { AlertsModule } from './alerts/alerts.module';
+import { AdsModule } from './ads/ads.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditModule } from './audit/audit.module';
 import { BillingModule } from './billing/billing.module';
@@ -49,6 +50,7 @@ import { VoiceModule } from './voice/voice.module';
     BillingModule,
     StoresModule,
     VoiceModule,
+    AdsModule,
     AnalyticsModule,
     CouponsModule,
     PublicCouponsModule,

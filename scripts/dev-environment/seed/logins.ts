@@ -17,6 +17,7 @@
  * - オーナーのログインは、会社のオーナーと当社の運営（admin）を兼ね、電話 AI の試用も許可する。運営の画面は二段階認証が要る。
  */
 import { VOICE_FEATURE } from "@shared/contracts/voice";
+import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { Client } from "pg";
 import { ensureLogin, required } from "./auth";
 import { MEMBERS, ORGANIZATION_ID } from "./ids";
@@ -64,13 +65,15 @@ async function main(): Promise<void> {
 			"INSERT INTO business.operators (user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'",
 			[owner.id],
 		);
-		await db.query("INSERT INTO business.feature_flags (flag, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-			VOICE_FEATURE,
-			owner.id,
-		]);
+		for (const flag of [VOICE_FEATURE, ADS_FEATURE]) {
+			await db.query("INSERT INTO business.feature_flags (flag, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
+				flag,
+				owner.id,
+			]);
+		}
 		await db.query("COMMIT");
 		console.log(
-			`${owner.isNew ? "作成しました" : "作成済みです"}: オーナーのログイン（会社のオーナー・運営・電話 AI の試用）`,
+			`${owner.isNew ? "作成しました" : "作成済みです"}: オーナーのログイン（会社のオーナー・運営・電話 AI と投稿の募集の試用）`,
 		);
 	} finally {
 		await db.end();
