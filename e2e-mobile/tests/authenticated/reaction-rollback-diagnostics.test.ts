@@ -3,16 +3,21 @@ import { DishCategoriesScreen } from "../../screens/DishCategoriesScreen";
 import { ResultScreen } from "../../screens/ResultScreen";
 import { SearchScreen } from "../../screens/SearchScreen";
 import { adbSync } from "../../utils/adb";
-import { disableNetwork, enableNetwork, isNetworkControlAvailable } from "../../utils/network";
+import {
+	connectViaWifiOnly,
+	disableNetwork,
+	enableNetwork,
+	isNetworkControlAvailable,
+	readDefaultNetwork,
+} from "../../utils/network";
+import { waitUntil } from "../../utils/waits";
 
 /**
  * 🩺 一時的な計測（原因の特定後に削除する）
  *
- * reaction-rollback は、通信を停止した後 25 秒以内に失敗のスナックバーが表示されず失敗することがある。
- * 次のどれに当たるかを、実測で判別する。
- *   1. タップが届いていない（ラベルが変わらない）
- *   2. 通信の停止が完了する前にリクエストが成功している（既定のネットワークが残っている）
- *   3. リクエストが応答待ちのまま残っている（確立済みの接続に未送達のデータが残る）
+ * 通信を停止した後のリクエストが応答待ちになる条件を、アプリが API へ接続した経路だけを変えて比較する。
+ *   - mobile: モバイルデータだけで起動する（Wi-Fi の復旧前に起動した場合の再現）
+ *   - wifi:   `connectViaWifiOnly()` の後に起動する（修正後の手順）
  */
 describeAuthenticated("計測: 通信を停止した後のいいね / 保存", () => {
 	const search = new SearchScreen();
@@ -28,27 +33,38 @@ describeAuthenticated("計測: 通信を停止した後のいいね / 保存", (
 		}
 	};
 
-	const report = (label: string, startedAt: number): void => {
-		// 接続先は公開の API なので、送受信待ちの量・状態・再送タイマーだけが必要。ループバックは除く
-		console.log(
-			[
-				`🩺 ${label} (+${Date.now() - startedAt}ms)`,
-				`    既定のネットワーク: ${read("dumpsys connectivity | grep -m 1 'Active default network'")}`,
-				`    アドレス: ${read("ip -o -4 addr show | grep -v ' lo ' | awk '{print $2, $4}'")}`,
-				`    接続: ${read("su 0 ss -tno state all 2>&1 | grep -v '127.0.0.1\\|\\[::1\\]\\|LISTEN' | head -n 20")}`,
-			].join("\n"),
-		);
-	};
+	/** 確立済みの接続だけを出力する（端末内の通信は除く） */
+	const connections = (): string => read("su 0 ss -tno state established | grep -v '127.0.0.1' | grep '10.0.2.'");
 
 	afterEach(async () => {
+		// 応答待ちの書き込みが、通信の再開後に開発環境へ送信されることを防ぐ
+		read("su 0 ss -K src 10.0.2.15");
 		enableNetwork();
 		await device.enableSynchronization();
 	});
 
-	for (const [index, action] of (["save", "like", "save", "like", "save", "like"] as const).entries()) {
-		it(`${index + 1} 回目: ${action}`, async () => {
-			await launchAppWithSession({ as: "authenticated" });
+	for (const [route, action] of [
+		["mobile", "save"],
+		["wifi", "save"],
+		["mobile", "like"],
+		["wifi", "like"],
+		["mobile", "save"],
+		["wifi", "save"],
+	] as const) {
+		it(`${route}: ${action}`, async () => {
 			if (!isNetworkControlAvailable()) return;
+			console.log(
+				`🩺 ネットワークの一覧: ${read("dumpsys connectivity | grep -E 'Active default network|NetworkAgentInfo[{]' | cut -c 1-150")}`,
+			);
+			if (route === "wifi") {
+				await connectViaWifiOnly();
+			} else {
+				adbSync(["shell", "svc", "data", "enable"]);
+				adbSync(["shell", "svc", "wifi", "disable"]);
+				await waitUntil(async () => readDefaultNetwork() === "other", { description: "モバイルデータへの切り替え" });
+			}
+
+			await launchAppWithSession({ as: "authenticated" });
 			await search.expectLoaded();
 			await search.clearLocationIfPresent();
 			await search.typeLocation("渋谷");
@@ -60,35 +76,24 @@ describeAuthenticated("計測: 通信を停止した後のいいね / 保存", (
 
 			const label = () => (action === "save" ? result.saveLabel() : result.likeLabel());
 			const before = await label();
-			report("停止前", Date.now());
-
 			await device.disableSynchronization();
-			const startedAt = Date.now();
-			disableNetwork();
+			console.log(`🩺 [${route}/${action}] 停止前: ${readDefaultNetwork()}\n      ${connections()}`);
+			await disableNetwork();
+			console.log(`🩺 [${route}/${action}] 停止後: ${readDefaultNetwork()}\n      ${connections()}`);
+
 			await (action === "save" ? result.save() : result.like());
 			const tappedAt = Date.now();
 			const afterTap = await label();
-			console.log(`🩺 タップ: 停止の指示から ${tappedAt - startedAt}ms 後 / ラベル: ${before} → ${afterTap}`);
-			report("タップ直後", startedAt);
+			console.log(`🩺 [${route}/${action}] タップ直後のラベル: ${before} → ${afterTap}\n      ${connections()}`);
 
-			let shownAt: number | null = null;
-			let reported = false;
-			while (Date.now() - tappedAt < 45_000) {
-				if (await visibleNow(result.snackbar, 500)) {
-					shownAt = Date.now();
-					break;
-				}
-				if (!reported && Date.now() - tappedAt > 8_000) {
-					reported = true;
-					report("8 秒経過", startedAt);
-				}
+			let elapsed: number | null = null;
+			while (elapsed === null && Date.now() - tappedAt < 45_000) {
+				if (await visibleNow(result.snackbar, 500)) elapsed = Date.now() - tappedAt;
 			}
-			await device.takeScreenshot(`diagnostics-${index + 1}-${action}`);
 			console.log(
-				`🩺 結果: スナックバーは ${shownAt === null ? "45 秒以内に表示されず" : `タップの ${shownAt - tappedAt}ms 後に表示`}` +
-					` / ラベル: ${await label()}（操作前: ${before}）`,
+				`🩺 [${route}/${action}] 結果: スナックバー=${elapsed === null ? "45 秒以内に表示されず" : `${elapsed}ms`}` +
+					` / ラベル=${await label()}（操作前: ${before}）`,
 			);
-			report("終了時", startedAt);
 		});
 	}
 });

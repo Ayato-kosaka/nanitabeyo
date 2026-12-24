@@ -1,6 +1,7 @@
 import { device } from "detox";
 
 import { adbSync } from "./adb";
+import { waitUntil } from "./waits";
 
 /**
  * 📵 端末のネットワークを一時的に落とすヘルパ（Android エミュレータ専用）
@@ -44,15 +45,63 @@ export function isNetworkControlAvailable(): boolean {
 	}
 }
 
+/** 端末の既定のネットワーク。`none` = 接続なし、`other` = Wi-Fi 以外（エミュレータではモバイルデータ） */
+export type DefaultNetwork = "none" | "wifi" | "other";
+
 /**
- * 端末の Wi-Fi / モバイルデータを落とす（= 以降の HTTP リクエストは即座に失敗する）。
+ * 端末の既定のネットワークを読む。
  *
- * @失敗時 adb の実行に失敗した場合は例外を投げる。
+ * @失敗時 `dumpsys connectivity` の出力を解釈できない場合は例外を投げる（«接続なし» と取り違えないため）
+ */
+export function readDefaultNetwork(): DefaultNetwork {
+	const line = adb(["shell", "dumpsys connectivity | grep -m 1 'Active default network'"]);
+	const id = /Active default network:\s*(none|\d+)/.exec(line)?.[1];
+	if (!id) throw new Error(`既定のネットワークを読めませんでした: ${line || "(出力なし)"}`);
+	if (id === "none") return "none";
+	const agent = adb(["shell", `dumpsys connectivity | grep -m 1 'NetworkAgentInfo{network{${id}}'`]);
+	return /\bWIFI\b/.test(agent) ? "wifi" : "other";
+}
+
+/**
+ * 端末の通信を Wi-Fi だけにする。**アプリを起動する前に呼ぶ。**
+ *
+ * #1501 【設計】{@link disableNetwork} の後にリクエストが即座に失敗するのは、アプリの接続が
+ * Wi-Fi 上にある場合だけである。Wi-Fi を停止すると端末のアドレスが削除され、接続は切断される。
+ * 一方、エミュレータのモバイルデータ（eth0）は、停止した後もアドレスが残り、確立済みの接続が
+ * 維持される。アプリがその接続を再利用すると、リクエストは失敗せずに応答待ちになる。
+ *
+ * Wi-Fi はモバイルデータより復旧が遅いため、{@link enableNetwork} の直後に起動したアプリは
+ * モバイルデータで API へ接続することがある。これを防ぐため、モバイルデータを停止したうえで
+ * Wi-Fi が既定のネットワークになるまで待つ。
+ *
+ * @失敗時 Wi-Fi が既定のネットワークにならない場合は例外を投げる
+ */
+export async function connectViaWifiOnly(): Promise<void> {
+	adb(["shell", "svc", "data", "disable"]);
+	adb(["shell", "svc", "wifi", "enable"]);
+	await waitUntil(async () => readDefaultNetwork() === "wifi", {
+		description: "Wi-Fi が端末の既定のネットワークになること",
+	});
+}
+
+/**
+ * 端末の Wi-Fi / モバイルデータを停止し、**既定のネットワークが無くなるまで待つ**。
+ *
+ * 以降の HTTP リクエストが即座に失敗するのは、アプリを {@link connectViaWifiOnly} の後に
+ * 起動した場合だけである（理由はそちらに記載）。
+ *
+ * モバイルデータを先に停止する。Wi-Fi を先に停止すると、モバイルデータへ一時的に切り替わり、
+ * その間に確立された接続が停止後も残る（run 51671140978 で実測）。
+ *
+ * @失敗時 停止できない場合は例外を投げる。
  *   「落とせなかったのに落ちたつもりで検証する」と嘘の緑になるため、握り潰さない
  */
-export function disableNetwork(): void {
-	adb(["shell", "svc", "wifi", "disable"]);
+export async function disableNetwork(): Promise<void> {
 	adb(["shell", "svc", "data", "disable"]);
+	adb(["shell", "svc", "wifi", "disable"]);
+	await waitUntil(async () => readDefaultNetwork() === "none", {
+		description: "端末の既定のネットワークが無くなること",
+	});
 }
 
 /**
