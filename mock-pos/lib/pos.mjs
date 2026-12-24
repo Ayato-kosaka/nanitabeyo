@@ -105,6 +105,7 @@ export class Pos {
 		this.connectionError = null;
 		await this.refreshTables();
 		await this.sendTables();
+		await this.adoptSeated();
 		if (this.cursor === null) {
 			const position = await this.ledger.partner("GET", "/events");
 			if (position.status === 200) this.cursor = position.body.next_cursor;
@@ -115,6 +116,30 @@ export class Pos {
 		this.catchUpTimer = setInterval(() => void this.catchUp(), CATCH_UP_MS);
 		this.changed();
 		return true;
+	}
+
+	/**
+	 * 台帳で来店中のお客様の伝票を開く。伝票はメモリーにしか無いので、このサーバーを起動し直すと
+	 * 台帳だけが来店中のまま残る。同じ伝票の番号で開き直し、会計と退店をこの POS から続けられるようにする
+	 */
+	async adoptSeated() {
+		const { status, body } = await this.ledger.partner("GET", "/reservations?status=seated,paid&limit=100");
+		if (status !== 200) return;
+		for (const row of body.data) {
+			const tableId = row.tables.flatMap((table) => table.pos_table_ids)[0];
+			const id = row.pos_ticket_ids.at(-1);
+			if (!tableId || this.liveTicketAt(tableId) || this.tickets.has(id)) continue;
+			const ticket = this.open({
+				id,
+				tableId,
+				partySize: row.party_size,
+				reservationId: row.id,
+				guestName: row.guest.name ?? null,
+				openedBy: "ledger",
+				isPaid: row.status === "paid",
+			});
+			this.link(ticket, row);
+		}
 	}
 
 	/** この POS の卓を、台帳の卓と同じ名前で作る（本物の POS は自分の卓を持っている） */
@@ -160,17 +185,17 @@ export class Pos {
 	}
 
 	/** 伝票を開く。reservationId を省くと、台帳が卓と時刻から予約を探す */
-	open({ tableId, partySize, reservationId, guestName = null, openedBy = "pos" }) {
+	open({ id, tableId, partySize, reservationId, guestName = null, openedBy = "pos", isPaid = false }) {
 		if (this.liveTicketAt(tableId)) throw new Error("この卓には、開いている伝票があります");
 		this.lastTicketNo += 1;
 		const ticket = {
-			id: `t-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`,
+			id: id ?? `t-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`,
 			no: this.lastTicketNo,
 			tableIds: [tableId],
 			partySize,
-			status: "open",
+			status: isPaid ? "paid" : "open",
 			openedMs: this.now(),
-			paidMs: null,
+			paidMs: isPaid ? this.now() : null,
 			closedMs: null,
 			method: null,
 			items: [],
