@@ -33,7 +33,8 @@ const END = "<!-- END generated: assert-env-store-map -->";
 
 /**
  * 値が漏れると権限が渡るもの（= シークレット）。**ここだけが人間の判断**で、
- * 残りは全部コードから引いている。新しい鍵を足したらここへも足すこと。
+ * 残りは全部コードから引いている。名前が下の SECRET_NAME の形なら自動で拾うので、
+ * ここへ足すのは «名前からは秘密と分からない» ものだけでよい（足し忘れて «設定値» と載るのを防ぐ）。
  *
  * 判定基準は «その文字列だけで他人が API を叩けるか»。
  * ID や URL やバケット名は、知られても単体では何もできないので config 側に置く。
@@ -50,6 +51,7 @@ const SECRET_VALUES = new Set([
 	"GCS_DEV_SERVICE_ACCOUNT_BASE64",
 	"GITHUB_TOKEN",
 ]);
+const SECRET_NAME = /_(SECRET|SECRET_KEY|API_KEY|PRIVATE_KEY|TOKEN|PASSWORD)$/;
 
 /** env.ts の envSchema から、API が起動時に読む名前と «未設定でも起動するか» を引く */
 function readRuntimeEnv() {
@@ -102,7 +104,7 @@ function render() {
 		const store = bridged.has(name) ? "api-deploy.yml が自動で入れる" : "**Cloud Run（GCP コンソールで手入力）**";
 		return {
 			name,
-			kind: SECRET_VALUES.has(name) ? "🔑 シークレット" : "設定値",
+			kind: SECRET_VALUES.has(name) || SECRET_NAME.test(name) ? "🔑 シークレット" : "設定値",
 			store,
 			missing: lenient ? "起動する（その機能だけ縮退）" : "**API が起動しない**",
 		};

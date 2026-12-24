@@ -36,7 +36,7 @@ check() { # check <説明> <期待(ok|ng)> <出力に含まれるべき文字列
   local label="$1" want="$2" needle="$3" got="ok"
   shift 3
   "$@" >"$WORK/out" 2>&1 || got="ng"
-  if [ "$got" = "$want" ] && { [ -z "$needle" ] || grep -qF -- "$needle" "$WORK/out"; }; then
+  if [ "$got" = "$want" ] && [[ "$(cat "$WORK/out")" == *"$needle"* ]]; then
     echo "  ✅ $label"
     pass=$((pass + 1))
   else
@@ -148,6 +148,9 @@ check "開発なのに public、変数が未設定なら落ちる" ng "登録が
 check "開発なのに本番のプロジェクトを指していたら落ちる" ng "本番のプロジェクト" target "$(pooler $OLD)" $OLD $OLD --environment development --schema public
 check "分けたあとの開発（public）は通る" ok "期待どおり" target "$(pooler $NEW)" $NEW $OLD --environment development --schema public
 check "本番なのに public 以外なら落ちる" ng "public だけ" target "$(pooler $OLD)" $OLD $OLD --environment production --schema dev
+check "調査用の環境は、登録が済むまで使えない" ng "読み取り専用のロール" target "$(pooler $OLD)" "" "" --environment production-readonly
+check "調査用の環境が、書けるロールで登録されていたら落ちる" ng "postgres ロール" target "$(pooler $OLD)" $OLD "" --environment production-readonly
+check "調査用の環境（読み取り専用のロール）は通る" ok "期待どおり" target "postgresql://readonly.$OLD:x@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres" $OLD "" --environment production-readonly
 check "接続文字列が空なら落ちる" ng "空です" target "" "" ""
 target "$(pooler $OLD)" $NEW "" >"$WORK/leak" 2>&1
 check "パスワードを出さない" ng "" grep -qE 'p%40ss|p@ss|pooler' "$WORK/leak"

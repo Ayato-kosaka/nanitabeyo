@@ -1,7 +1,7 @@
 #!/bin/bash
 # «いまの接続文字列が、思っている DB を指しているか» を確かめる。
 #
-#   DATABASE_URL=... scripts/assert-db-target.sh [--environment development|production] [--schema dev|public]
+#   DATABASE_URL=... scripts/assert-db-target.sh [--environment development|production|production-readonly] [--schema dev|public]
 #
 # | 環境変数 | 置き場所（GitHub の Variables。秘密ではない） | 意味 |
 # | --- | --- | --- |
@@ -56,6 +56,12 @@ fi
 
 if [ "$ENVIRONMENT" = "production" ] && [ -n "$SCHEMA" ] && [ "$SCHEMA" != "public" ]; then
   die "本番環境のスキーマは public だけです（指定: $SCHEMA）。変数 DB_SCHEMA の置き場所を確かめてください。"
+fi
+
+# 調査用の環境は、登録が済む前に選ばれると «リポジトリ共通の接続文字列» へ落ちて、書ける権限で繋がる
+if [ "$ENVIRONMENT" = "production-readonly" ]; then
+  [ -n "$expected" ] || die "環境 production-readonly に SUPABASE_PROJECT_REF がありません。読み取り専用のロールを登録してから使ってください。"
+  [ "${user%%.*}" != "postgres" ] || die "production-readonly の接続文字列が postgres ロールです。読み取り専用のロールにしてください。"
 fi
 
 if [ "$ENVIRONMENT" = "development" ] && [ "$SCHEMA" = "public" ]; then

@@ -23,6 +23,15 @@
 
 値はオーナーが DB で見る（migration のコメントと同じ規則）。
 
+⚠️ **この workflow のログも public である。** DB のエラーは «Failing row contains (…)» の形で
+行の中身を丸ごと含みうるので、そのまま出さない（`describe_db_error`）。
+
+## 開発と本番
+
+`--target` で選ぶ。スキーマ名・店の画面のリンク・確認用の SQL が一緒に変わる。
+本番は `--confirm-production` も要る（既定のまま打ち間違えて本番へ起票しないため）。
+開発分は題の頭に `[開発]` が付く。開発用の DB を分けたあとは、開発でも `--schema public` を渡す。
+
 ## 二重起票を防ぐ仕組み
 
 Issue 本文の末尾に `<!-- restaurant-report:<id> -->` を埋め、**起票の前に既存 Issue を
@@ -35,10 +44,10 @@ Issue を作った直後に DB の UPDATE が落ちると、次の run が同じ
 ## 実行
 
     # 何が起票されるかだけ見る（GitHub へも DB へも書かない）
-    python3 scripts/restaurant-reports/file_pending_reports.py --schema dev --limit 20 --dry-run
+    python3 scripts/restaurant-reports/file_pending_reports.py --target development --limit 20 --dry-run
 
     # 実際に起票する（GITHUB_TOKEN が要る）
-    python3 scripts/restaurant-reports/file_pending_reports.py --schema dev --limit 20
+    python3 scripts/restaurant-reports/file_pending_reports.py --target development --limit 20
 
 ⚠️ `--limit` は必須。既定値を置くと、溜まった報告を一度に全部起票してしまう。
 """
@@ -57,7 +66,13 @@ import urllib.request
 
 LOGGER = logging.getLogger(__name__)
 
-GITHUB_API = "https://api.github.com"
+GITHUB_API = os.getenv("GITHUB_API_URL", "https://api.github.com")
+
+# 向き先ごとの既定値。店の画面の URL は docs/specs/deploy-branches.md の配信先と同じもの
+TARGETS = {
+    "development": {"schema": "dev", "web_base_url": "https://nanitabeyo-dev.web.app", "title_prefix": "[開発] "},
+    "production": {"schema": "public", "web_base_url": "https://app.nanitabeyo.net", "title_prefix": ""},
+}
 
 # 起票した Issue に付けるラベル。索引を作るときの絞り込みにも使う
 ISSUE_LABEL = "restaurant-report"
@@ -97,12 +112,19 @@ FIELD_LABELS = {
 }
 
 
-def issue_title(report: dict) -> str:
+def describe_db_error(error: Exception) -> str:
+    """ログに出してよい部分だけを取り出す（DETAIL には報告の中身が入りうる）。"""
+    code = getattr(error, "pgcode", None)
+    message = getattr(getattr(error, "diag", None), "message_primary", None)
+    return f"{type(error).__name__} {code or '(接続の段階)'}: {message or '詳細は出しません'}"
+
+
+def issue_title(report: dict, *, prefix: str = "") -> str:
     label = FIELD_LABELS.get(report["field"], report["field"])
-    return f"[店舗情報の報告] {label} — {report['restaurant_id']}"
+    return f"{prefix}[店舗情報の報告] {label} — {report['restaurant_id']}"
 
 
-def issue_body(report: dict, *, web_base_url: str) -> str:
+def issue_body(report: dict, *, web_base_url: str, schema: str) -> str:
     """Issue の本文。
 
     ⚠️ **`proposed_value` を差し込まないこと。** 引数の dict にそもそも入っていない
@@ -127,7 +149,7 @@ def issue_body(report: dict, *, web_base_url: str) -> str:
             "値は DB で確認してください。",
             "",
             "```sql",
-            f"SELECT field, proposed_value, created_at FROM dev.restaurant_reports WHERE id = '{report['id']}';",
+            f"SELECT field, proposed_value, created_at FROM {schema}.restaurant_reports WHERE id = '{report['id']}';",
             "```",
             "",
             "### 返し方",
@@ -199,8 +221,14 @@ class GitHubClient:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    # ⚠️ `public` を選択肢に置かない。本番へ触れるのはオーナーが public と言ったときだけ
-    parser.add_argument("--schema", default="dev", choices=["dev"])
+    # ⚠️ 既定値を置かない。どちらの環境かを、打つ人に必ず書かせる
+    parser.add_argument("--target", required=True, choices=sorted(TARGETS))
+    parser.add_argument("--schema", choices=["dev", "public"], help="省略すると向き先ごとの既定値")
+    parser.add_argument(
+        "--confirm-production",
+        action="store_true",
+        help="⚠️ 本番の報告を起票するときに必須（--dry-run なら不要）",
+    )
     parser.add_argument(
         "--limit",
         type=int,
@@ -210,15 +238,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repo", default="Ayato-kosaka/nanitabeyo")
     parser.add_argument(
         "--web-base-url",
-        default="https://nanitabeyo.com",
-        help="Issue に貼る店の画面のリンクの基点",
+        help="Issue に貼る店の画面のリンクの基点。省略すると向き先ごとの既定値",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
         help="GitHub へも DB へも書かない。何が起票されるかだけ出す",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    preset = TARGETS[args.target]
+    args.schema = args.schema or preset["schema"]
+    args.web_base_url = args.web_base_url or preset["web_base_url"]
+    args.title_prefix = preset["title_prefix"]
+    if args.target == "production" and args.schema != "public":
+        parser.error("本番のスキーマは public だけです")
+    if args.target == "production" and not args.dry_run and not args.confirm_production:
+        parser.error("本番の報告を起票するには --confirm-production が要ります")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -237,7 +273,15 @@ def main(argv: list[str] | None = None) -> int:
 
     import psycopg2
 
-    with psycopg2.connect(database_url) as conn:
+    try:
+        return file_reports(args, psycopg2.connect(database_url), token)
+    except psycopg2.Error as error:
+        LOGGER.error("❌ DB の操作に失敗しました: %s", describe_db_error(error))
+        return 1
+
+
+def file_reports(args: argparse.Namespace, connection, token: str) -> int:
+    with connection as conn:
         with conn.cursor() as cur:
             if args.dry_run:
                 # ⚠️ dry-run では **DB 側も読み取り専用に固定する**。
@@ -251,11 +295,11 @@ def main(argv: list[str] | None = None) -> int:
                 {"id": r[0], "restaurant_id": r[1], "field": r[2], "created_at": r[3].isoformat()}
                 for r in rows
             ]
-            LOGGER.info("未起票の報告: %s 件（schema=%s / limit=%s）", len(reports), args.schema, args.limit)
+            LOGGER.info("未起票の報告: %s 件（%s / schema=%s / limit=%s）", len(reports), args.target, args.schema, args.limit)
 
             if args.dry_run:
                 for report in reports:
-                    LOGGER.info("  [dry-run] %s", issue_title(report))
+                    LOGGER.info("  [dry-run] %s", issue_title(report, prefix=args.title_prefix))
                 LOGGER.info("dry-run のため GitHub へも DB へも書いていません")
                 return 0
 
@@ -281,7 +325,8 @@ def main(argv: list[str] | None = None) -> int:
                     continue
 
                 number = client.create_issue(
-                    issue_title(report), issue_body(report, web_base_url=args.web_base_url)
+                    issue_title(report, prefix=args.title_prefix),
+                    issue_body(report, web_base_url=args.web_base_url, schema=args.schema),
                 )
                 cur.execute(UPDATE_ISSUE_NUMBER_SQL, {"issue_number": number, "id": report["id"]})
                 # ⚠️ **1 件ごとに commit する。** まとめて commit すると、途中で落ちたときに
