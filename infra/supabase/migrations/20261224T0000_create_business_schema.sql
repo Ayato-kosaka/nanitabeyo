@@ -614,6 +614,7 @@ CREATE TABLE IF NOT EXISTS business.api_keys (
   environment  text NOT NULL DEFAULT 'test' CHECK (environment IN ('test', 'live')),
   key_prefix   text NOT NULL,
   key_hash     text NOT NULL UNIQUE,
+  -- 外部向けの仕様書の語（reservations:read など）。店の権限の名前への読み替えは API がする
   scopes       text[] NOT NULL DEFAULT '{}',
   -- 空なら接続元を限らない。cidr[] は API の型に載らないので text[] で持ち、書式だけ DB で確かめる
   allowed_cidrs text[] NOT NULL DEFAULT '{}' CHECK (allowed_cidrs::cidr[] IS NOT NULL),

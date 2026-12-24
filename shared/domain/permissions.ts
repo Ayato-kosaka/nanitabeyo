@@ -19,123 +19,140 @@ export const ORGANIZATION_ROLES: readonly BusinessRole[] = ["owner", "admin"];
 /** 事業者が権限を足し引きできる役割。owner / admin は常に既定どおり */
 export const CUSTOMIZABLE_ROLES: readonly BusinessRole[] = ["manager", "staff", "viewer"];
 
-export const BUSINESS_PERMISSIONS = [
+/** 二段階の確認が «どれだけ新しければよいか»。strong = 12 時間、strongest = 10 分 */
+export type SecondFactorLevel = "strong" | "strongest";
+export const SECOND_FACTOR_MINUTES: Readonly<Record<SecondFactorLevel, number>> = { strong: 12 * 60, strongest: 10 };
+
+export type PermissionRule = {
+	/** 既定で持つ、いちばん下の役割 */
+	from: BusinessRole;
+	/** 事業者が «役割の設定» で渡してよい、いちばん下の役割。null は渡せない */
+	delegableTo: BusinessRole | null;
+	/** 二段階の確認 */
+	secondFactor: SecondFactorLevel | null;
+	/** 共用端末で: own = 本人の PIN / manager = 店長の PIN で 1 回だけ / no = 自分のログインが要る */
+	device: "own" | "manager" | "no";
+	/** 外部の AI で: yes / confirm = 確認の合言葉つき / draft = 下書きまでで人が押す / consent = つなぐときに本人が選んだときだけ / no */
+	ai: "yes" | "confirm" | "draft" | "consent" | "no";
+	/** POS の鍵で: yes / consent = 鍵を作るときに選んだときだけ / no */
+	pos: "yes" | "consent" | "no";
+};
+const rule = (
+	from: BusinessRole,
+	delegableTo: PermissionRule["delegableTo"],
+	secondFactor: PermissionRule["secondFactor"],
+	device: PermissionRule["device"],
+	ai: PermissionRule["ai"],
+	pos: PermissionRule["pos"],
+): PermissionRule => ({ from, delegableTo, secondFactor, device, ai, pos });
+
+/**
+ * 権限の表。役割・二段階・共用端末・AI・POS の鍵を 1 行で決める。画面も API も AI の口もここを読む。
+ *
+ * 【設計】お金の受け取り先・契約・所属・閉店は、設定の切り替えで下の役割へ渡せない（delegableTo = null）。
+ * 渡せると «店長アカウントを 1 つ乗っ取る → 受取口座を書き換える» が通ってしまう。
+ */
+export const PERMISSION_RULES = {
+	// 権限                        既定で持つ  渡せる     二段階       共用端末   AI         POS
 	// 予約
-	"reservation:read",
-	"reservation:write",
-	"reservation:cancel",
-	"reservation:delete",
-	/** ネット受付を «いまだけ» 止める・戻す。受付の規則そのものは booking_settings:write */
-	"reception:pause",
-	"seating:write",
-	"seating:freeze",
+	"reservation:read": rule("viewer", "viewer", null, "own", "yes", "yes"),
+	"reservation:write": rule("staff", "viewer", null, "own", "yes", "no"),
+	"reservation:cancel": rule("staff", "viewer", null, "own", "confirm", "no"),
+	"reservation:delete": rule("manager", "viewer", null, "manager", "no", "no"),
+	/** ネット受付を «いまだけ» 止める・戻す。日や期間で止めるのは store:publish */
+	"reception:pause": rule("staff", "viewer", null, "own", "confirm", "no"),
+	"seating:write": rule("staff", "viewer", null, "own", "yes", "consent"),
+	"seating:freeze": rule("manager", "viewer", null, "manager", "draft", "no"),
 	// 客
-	"guest:read",
-	"guest:read_contact",
-	"guest:write",
-	"guest:block",
-	"guest:merge",
-	"guest:export",
+	"guest:read": rule("viewer", "viewer", null, "own", "yes", "yes"),
+	"guest:read_contact": rule("staff", "viewer", null, "own", "consent", "consent"),
+	/** アレルギー・メモ・要注意 */
+	"guest:read_sensitive": rule("staff", "viewer", null, "own", "consent", "consent"),
+	"guest:write": rule("staff", "viewer", null, "own", "yes", "no"),
+	"guest:block": rule("manager", "viewer", null, "manager", "no", "no"),
+	"guest:merge": rule("manager", "viewer", null, "manager", "draft", "no"),
+	"guest:export": rule("admin", "viewer", "strong", "no", "no", "no"),
+	/** 本人の求めで消す。戻せない */
+	"guest:erase": rule("admin", "manager", "strong", "no", "no", "no"),
 	// 店の設定
-	"booking_settings:write",
-	"floor:write",
-	"menu:write",
+	"booking_settings:write": rule("manager", "viewer", null, "manager", "draft", "no"),
+	/** 予約受付の開始・停止と、臨時休業 */
+	"store:publish": rule("manager", "viewer", null, "manager", "draft", "no"),
+	"floor:write": rule("manager", "viewer", null, "manager", "no", "no"),
+	"menu:write": rule("manager", "viewer", null, "manager", "draft", "no"),
 	/** 今日の «売り切れ» だけ */
-	"menu:sold_out",
-	"store_profile:write",
-	"post:reply",
-	"message_template:write",
-	/** 名簿・PIN・共用の端末 */
-	"staff:write",
-	"integration:write",
-	"data:import",
+	"menu:sold_out": rule("staff", "viewer", null, "own", "confirm", "no"),
+	"store_profile:write": rule("manager", "viewer", null, "manager", "draft", "no"),
+	"post:reply": rule("manager", "staff", null, "no", "draft", "no"),
+	"message_template:write": rule("manager", "viewer", null, "no", "draft", "no"),
+	/** 名簿と PIN。店長の PIN も決められるので、店長より下へは渡せない */
+	"staff:write": rule("manager", null, null, "no", "no", "no"),
+	/** 共用の端末の登録と失効 */
+	"device:write": rule("manager", null, null, "no", "no", "no"),
+	"integration:write": rule("admin", "viewer", "strong", "no", "no", "no"),
+	"data:import": rule("admin", "manager", null, "no", "no", "no"),
 	// 電話の AI
-	"voice:read",
-	"voice:settings",
+	/** 通話の一覧と要約 */
+	"voice:read": rule("manager", "viewer", null, "own", "consent", "no"),
+	/** 録音と全文 */
+	"voice:listen": rule("manager", "staff", "strong", "no", "no", "no"),
+	"voice:settings": rule("admin", "manager", null, "no", "no", "no"),
 	// 分析・集客
-	"analytics:read",
-	"analytics:read_sales",
-	"coupon:write",
-	"ads:write",
-	"ads:pay",
+	"analytics:read": rule("manager", "viewer", null, "manager", "yes", "no"),
+	"analytics:read_sales": rule("manager", "viewer", null, "no", "consent", "no"),
+	"coupon:write": rule("manager", "staff", null, "no", "draft", "no"),
+	/** 募集の下書きと停止。お金が動くのは ads:pay */
+	"ads:write": rule("manager", "staff", null, "no", "draft", "no"),
+	"ads:pay": rule("admin", "manager", "strong", "no", "no", "no"),
 	// 事業者
-	"store:create",
-	"store:verify",
-	"store:close",
-	"member:read",
-	"member:write",
-	"audit:read",
-	"agreement:sign",
+	"store:create": rule("admin", null, null, "no", "no", "no"),
+	"store:verify": rule("admin", null, null, "no", "no", "no"),
+	"store:close": rule("admin", null, "strongest", "no", "no", "no"),
+	"member:read": rule("manager", "viewer", null, "no", "no", "no"),
+	/** 自分の店に、スタッフと閲覧だけを招く */
+	"member:invite": rule("manager", null, "strong", "no", "no", "no"),
+	/** 全員の招待・役割・停止と、役割の設定 */
+	"member:write": rule("admin", null, "strong", "no", "no", "no"),
+	/** 事業者名・連絡先・客の情報の保存期間 */
+	"organization:write": rule("admin", null, "strong", "no", "no", "no"),
+	/** 二段階の必須化・自動ロック・SSO */
+	"security:write": rule("admin", null, "strongest", "no", "no", "no"),
+	"audit:read": rule("manager", "staff", null, "no", "no", "no"),
+	/** 自分の AI をつなぐ */
+	"ai_connection:create": rule("manager", null, "strong", "no", "no", "no"),
+	/** 全員の AI の接続を見る・切る */
+	"ai_connection:manage": rule("admin", null, null, "no", "no", "no"),
+	/** 規約への同意。契約になる */
+	"agreement:sign": rule("owner", null, "strongest", "no", "no", "no"),
+	"owner:transfer": rule("owner", null, "strongest", "no", "no", "no"),
+	"organization:close": rule("owner", null, "strongest", "no", "no", "no"),
 	// お金
-	"payment_policy:write",
-	"guest_payment:charge",
-	"guest_payment:refund",
-	"payout:read",
-	"payout_account:write",
-	"billing:read",
-	"billing:write",
-] as const;
-export type BusinessPermission = (typeof BUSINESS_PERMISSIONS)[number];
+	/** 取消料・前払いの決まり */
+	"payment_policy:write": rule("manager", null, "strong", "no", "no", "no"),
+	/** 支払い済みか・預かりがあるか */
+	"guest_payment:read": rule("staff", "viewer", null, "own", "yes", "no"),
+	"guest_payment:charge": rule("manager", "staff", null, "manager", "no", "no"),
+	"guest_payment:refund": rule("manager", "staff", "strong", "manager", "no", "no"),
+	"payout:read": rule("admin", "manager", null, "no", "no", "no"),
+	"payout_account:write": rule("owner", null, "strongest", "no", "no", "no"),
+	"billing:read": rule("admin", "manager", null, "no", "no", "no"),
+	"billing:write": rule("owner", null, "strongest", "no", "no", "no"),
+};
+export type BusinessPermission = keyof typeof PERMISSION_RULES;
+export const BUSINESS_PERMISSIONS = Object.keys(PERMISSION_RULES) as readonly BusinessPermission[];
 
-const VIEWER: readonly BusinessPermission[] = ["reservation:read", "guest:read"];
+/** 上の役割か、同じ役割か（BUSINESS_ROLES は上から順） */
+const isAtLeast = (role: BusinessRole, floor: BusinessRole) =>
+	BUSINESS_ROLES.indexOf(role) <= BUSINESS_ROLES.indexOf(floor);
 
-const STAFF: readonly BusinessPermission[] = [
-	...VIEWER,
-	"guest:read_contact",
-	"reservation:write",
-	"reservation:cancel",
-	"reception:pause",
-	"seating:write",
-	"guest:write",
-	"menu:sold_out",
-];
-
-const MANAGER: readonly BusinessPermission[] = [
-	...STAFF,
-	"reservation:delete",
-	"seating:freeze",
-	"guest:block",
-	"guest:merge",
-	"booking_settings:write",
-	"floor:write",
-	"menu:write",
-	"store_profile:write",
-	"post:reply",
-	"message_template:write",
-	"staff:write",
-	"voice:read",
-	"analytics:read",
-	"analytics:read_sales",
-	"coupon:write",
-	"ads:write",
-	"member:read",
-	"audit:read",
-	"payment_policy:write",
-	"guest_payment:charge",
-	"guest_payment:refund",
-];
-
-/** 本部。契約・受取口座・規約の同意・閉店だけは owner に残す */
-const ADMIN: readonly BusinessPermission[] = [
-	...MANAGER,
-	"guest:export",
-	"integration:write",
-	"data:import",
-	"voice:settings",
-	"ads:pay",
-	"store:create",
-	"store:verify",
-	"member:write",
-	"payout:read",
-	"billing:read",
-];
-
+const defaultsOf = (role: BusinessRole) =>
+	BUSINESS_PERMISSIONS.filter((permission) => isAtLeast(role, PERMISSION_RULES[permission].from));
 export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<BusinessRole, readonly BusinessPermission[]>> = {
-	owner: BUSINESS_PERMISSIONS,
-	admin: ADMIN,
-	manager: MANAGER,
-	staff: STAFF,
-	viewer: VIEWER,
+	owner: defaultsOf("owner"),
+	admin: defaultsOf("admin"),
+	manager: defaultsOf("manager"),
+	staff: defaultsOf("staff"),
+	viewer: defaultsOf("viewer"),
 };
 
 export type RolePermissionOverride = { role: BusinessRole; permission: BusinessPermission; allowed: boolean };
@@ -143,26 +160,13 @@ export type RolePermissionOverride = { role: BusinessRole; permission: BusinessP
 /** `business.member_roles` の 1 行。storeId も groupId も null なら «その事業者の全店» */
 export type MemberRole = { role: BusinessRole; storeId: string | null; groupId: string | null };
 
-/**
- * 事業者が下の役割へ足してよい権限か。
- *
- * ⚠️ お金の受け取り先・契約・所属の変更は、設定の切り替えで現場の役割へ渡せないようにする。
- * 渡せると «店長アカウントを 1 つ乗っ取る → 受取口座を書き換える» が通ってしまう。
- */
-const NEVER_DELEGATED: ReadonlySet<BusinessPermission> = new Set<BusinessPermission>([
-	"billing:write",
-	"payout_account:write",
-	"agreement:sign",
-	"member:write",
-	"store:create",
-	"store:verify",
-	"store:close",
-]);
-export function canDelegate(permission: BusinessPermission): boolean {
-	return !NEVER_DELEGATED.has(permission);
+/** 事業者が «役割の設定» で、この役割にこの権限を足してよいか */
+export function canDelegate(permission: BusinessPermission, role: BusinessRole): boolean {
+	const { delegableTo } = PERMISSION_RULES[permission];
+	return delegableTo !== null && isAtLeast(role, delegableTo);
 }
 
-/** 役割 1 つぶんの権限。共用端末の PIN（`business.staff.role`）と POS の埋め込みもこれで決める */
+/** 役割 1 つぶんの権限。共用端末では、さらに deviceAccess で絞る */
 export function permissionsOfRole(
 	role: BusinessRole,
 	overrides: readonly RolePermissionOverride[] = [],
@@ -172,7 +176,7 @@ export function permissionsOfRole(
 	for (const override of overrides) {
 		if (override.role !== role) continue;
 		if (!override.allowed) granted.delete(override.permission);
-		else if (canDelegate(override.permission)) granted.add(override.permission);
+		else if (canDelegate(override.permission, role)) granted.add(override.permission);
 	}
 	return granted;
 }
@@ -218,8 +222,76 @@ export function highestRole(
 	return BUSINESS_ROLES.find((role) => roles.includes(role)) ?? null;
 }
 
-/** 人に付けてよい役割。自分より上の役割は渡せない（owner は譲渡の手続きでだけ動く） */
+/** 人に付けてよい役割。自分より上の役割は渡せない（owner は移譲の手続きでだけ動く） */
 export function assignableRoles(actorRole: BusinessRole | null): readonly BusinessRole[] {
 	if (actorRole !== "owner" && actorRole !== "admin") return [];
 	return BUSINESS_ROLES.filter((role) => role !== "owner");
+}
+
+/**
+ * 決まり 1: 自分に無い権限は、人に渡せない。招待と役割の変更の両方で通す。
+ *
+ * `actorGranted` は **付ける先の範囲で** 求めたもの（1 店なら resolvePermissions(…, storeId)、
+ * 全店なら storeId = null）。全店の役割を、1 店の店長が付けられないのはこれで決まる。
+ */
+export function canGiveRole(
+	actorGranted: ReadonlySet<BusinessPermission>,
+	role: BusinessRole,
+	overrides: readonly RolePermissionOverride[] = [],
+): boolean {
+	if (role === "owner") return false;
+	const isWithinReach =
+		actorGranted.has("member:write") || (actorGranted.has("member:invite") && (role === "staff" || role === "viewer"));
+	return isWithinReach && [...permissionsOfRole(role, overrides)].every((permission) => actorGranted.has(permission));
+}
+
+/** 決まり 1（役割の設定の側）。外すのは誰にでも、足すのは自分が持っていて渡せるものだけ */
+export function canChangeOverride(
+	actorGranted: ReadonlySet<BusinessPermission>,
+	{ role, permission, allowed }: RolePermissionOverride,
+): boolean {
+	if (!actorGranted.has("member:write") || !CUSTOMIZABLE_ROLES.includes(role)) return false;
+	return !allowed || (actorGranted.has(permission) && canDelegate(permission, role));
+}
+
+/**
+ * 決まり 2: 動けるオーナーが 1 人は残るか。変えた **あとの** 並びを渡す。
+ * 同時に外し合う場合は DB（`business_last_owner`）が止める。これは先に断って理由を見せるためのもの。
+ */
+export function hasActiveOwner(
+	members: readonly { status: string; roles: readonly Pick<MemberRole, "role">[] }[],
+): boolean {
+	return members.some((member) => member.status === "active" && member.roles.some(({ role }) => role === "owner"));
+}
+
+/** 決まり 3: もう一度本人を確かめる必要があるか。verifiedAt は最後に二段階を通した時刻（通していなければ null） */
+export function needsSecondFactor(permission: BusinessPermission, verifiedAt: number | null, now: number): boolean {
+	const level = PERMISSION_RULES[permission].secondFactor;
+	if (level === null) return false;
+	return verifiedAt === null || now - verifiedAt > SECOND_FACTOR_MINUTES[level] * 60_000;
+}
+
+/**
+ * 共用端末でこの操作をしてよいか。だれも PIN を入れていないときは operatorRole = null（見るだけ）。
+ * - allow: そのまま通す
+ * - ask_operator: まだだれも名乗っていない。先に «だれ？» と PIN を聞く
+ * - ask_manager: 店長の PIN で 1 回だけ通す（`business.step_up_approvals`）。二段階の代わりにもなる
+ * - deny: 端末ではできない。自分のログインで開く
+ *
+ * `maxRole` は端末の上限（`business.devices.max_role`）。厨房の端末を staff にしておけば、
+ * 店長の PIN を入れても店長の操作はできない。
+ */
+export function deviceAccess(
+	permission: BusinessPermission,
+	operatorRole: BusinessRole | null,
+	maxRole: BusinessRole,
+	overrides: readonly RolePermissionOverride[] = [],
+): "allow" | "ask_operator" | "ask_manager" | "deny" {
+	const { device } = PERMISSION_RULES[permission];
+	const has = (role: BusinessRole) => permissionsOfRole(role, overrides).has(permission);
+	if (device === "no" || !has(maxRole)) return "deny";
+	if (device === "own" && has(operatorRole ?? "viewer")) return "allow";
+	if (operatorRole === null) return "ask_operator";
+	// 店長に頼めるのは、店長が持っている権限を、店長まで許した端末で使うときだけ
+	return isAtLeast(maxRole, "manager") && has("manager") ? "ask_manager" : "deny";
 }
