@@ -271,7 +271,7 @@ test("営業電話は、モデルが頼んでもつながない。質問と伝�
 	assert.equal((await call.tool("update_draft", NINTH)).code, "call_ended");
 	assert.deepEqual(
 		call.ledger.inbox().map((m) => m.kind),
-		["sales"],
+		["sales", "other"],
 	);
 });
 
@@ -306,4 +306,42 @@ test("確定の返事が分からないときは、取れたとも取れない�
 		"分からないまま、もう 1 件を書かない",
 	);
 	assert.equal(call.ledger.reservations().length, 0);
+});
+
+test("同じ番に 2 つ頼まれた伝言は、2 つとも店に届く", async () => {
+	const call = start();
+	call.caller("ペットは大丈夫ですか。あと電子タバコは吸えますか");
+	assert.equal((await call.tool("get_store_info", { topic: "ペット" })).code, "unknown");
+	assert.equal((await call.tool("get_store_info", { topic: "電子タバコ" })).code, "unknown");
+	assert.equal((await call.tool("take_message", { kind: "other", body: "領収書の宛名" })).code, "noted");
+	assert.deepEqual(
+		call.ledger.inbox().map((m) => m.body),
+		["ご質問: ペット", "ご質問: 電子タバコ", "領収書の宛名"],
+	);
+});
+
+test("伝言を残せなければ、残せたと言わない", async () => {
+	const call = start({ canTransfer: true });
+	call.ledger.setDown(true);
+	const info = await call.tool("get_store_info", { topic: "ペット" });
+	assert.doesNotMatch(info.say!.text, /店の者から/);
+	const message = await call.tool("take_message", { kind: "callback", body: "折り返し希望" });
+	assert.deepEqual([message.ok, message.code], [false, "system_down"]);
+	const transfer = await call.tool("transfer_or_end", { action: "transfer" });
+	assert.deepEqual([transfer.code, transfer.data.is_noted], ["no_answer", false]);
+	assert.equal(call.ledger.inbox().length, 0);
+});
+
+test("番号の出ない電話: 足りないものだけを聞き返し、そろうまで外れと数えない", async () => {
+	const call = start({ caller: null, bookings: [{ id: "r1", serviceDate: "2027-01-09", minute: 1140, partySize: 4 }] });
+	const parts: [object, string, unknown][] = [
+		[{ phone: "090-0000-1234" }, "need_evidence", ["date", "name"]],
+		[{ name: "サトウ" }, "need_evidence", ["date"]],
+		[{ date: "2027-01-09" }, "found", undefined],
+	];
+	for (const [args, code, missing] of parts) {
+		const result = await call.tool("find_reservations", { purpose: "cancel", ...args });
+		assert.deepEqual([result.code, result.data.missing], [code, missing], JSON.stringify(args));
+	}
+	assert.equal(call.session().identityFailures, 0);
 });

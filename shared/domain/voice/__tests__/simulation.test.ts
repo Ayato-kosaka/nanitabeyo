@@ -14,7 +14,7 @@ import type { MockFault } from "../mockLedger";
 import { SAMPLE_TABLES } from "../sampleStore";
 import type { VoiceSession } from "../types";
 import { overlaps, PLAIN_YES, wrongConfirmations } from "./audit";
-import { setUp } from "./runScenario";
+import { promisesOf, setUp } from "./runScenario";
 
 /** 種から同じ列を出す乱数（mulberry32） */
 function random(seed: number) {
@@ -417,6 +417,7 @@ test("でたらめな客 1,200 人: 誤った確定 0 件・二重の席 0 件�
 		ledger.setDown(false);
 		const label = `種 ${seed}\n${transcript(session)}`;
 		assert.deepEqual(wrongConfirmations(session, writes), [], label);
+		assert.deepEqual(promisesOf(session, ledger), [], label);
 		assert.deepEqual(overlaps(ledger.reservations(), isShared), [], label);
 		assert.ok(
 			ledger.reservations().every((b) => b.partySize <= store.maxParty),

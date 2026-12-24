@@ -6,9 +6,9 @@
  *   文を直に書かない。言葉づかいの直しと、ほかの言語を足すときに、直す場所が 1 つで済む。
  * - 1 回に 2 文まで・約 60 字まで。例外は冒頭の告知と復唱だけ。
  * - «お取りしました» は、台帳が確定と答えた後の文にしか入れない。
+ * - «店の者からご連絡します» は約束なので、伝言を残せた後にだけ言う。理由の文（systemDown など）には入れない。
  */
 import type { RejectReason, ServicePeriod } from "../availability";
-import { addDays } from "../serviceDate";
 import { lastFour, spokenDigits } from "./hearContact";
 import {
 	EMPTY,
@@ -23,6 +23,7 @@ import {
 	timeWords,
 	weekdayWords,
 } from "./reading";
+import type { IdentityGap } from "./identity";
 import type { BookingSnapshot, ReadbackKind, SlotOffer, Spoken, VoiceStore } from "./types";
 
 const plain = (text: string): Spoken => ({ text, speech: text });
@@ -229,23 +230,34 @@ export const JA = {
 	changeRequested: plain("変更のお申し込みを承りました。店から確定のご連絡をします。それまでは元のご予約のままです。"),
 	cancelled: plain("ご予約を取り消しました。"),
 	dryRun: plain("お試しのため、予約は作っていません。本番ではここで確定します。"),
+	/** 店への伝言が残せたときだけ言う */
 	unconfirmed: plain("確定できたか確かめられませんでした。店から必ずご連絡します。もう一度のお電話は要りません。"),
+	/** 伝言も残せなかった。店から連絡が行くとは約束できない */
+	unconfirmedAlone: plain(
+		"申し訳ございません。確定できたか確かめられませんでした。恐れ入りますが、後ほどお電話で、ご予約をお確かめください。",
+	),
+	stillUnconfirmed: plain("先ほどのお手続きの結果を、まだ確かめられていません。"),
 	anythingElse: plain("ほかにご用件はございますか。"),
 	goodbye: plain("お電話ありがとうございました。失礼いたします。"),
 	keptAsIs: plain("元のご予約は、そのまま残っています。"),
 
 	// ---- 変更・取消 ----
-	askIdentity: plain("ご予約のお日にちか、お名前をお願いします。"),
+	askIdentity: (gaps: readonly IdentityGap[]): Spoken => {
+		if (gaps.length === 0 || gaps.includes("date_or_name")) return plain("ご予約のお日にちか、お名前をお願いします。");
+		if (gaps.length === 3) return JA.askIdentityAll;
+		const names = { phone: "お電話番号", date: "お日にち", name: "お名前", date_or_name: "" };
+		return plain(`ご予約の${gaps.map((gap) => names[gap]).join("と")}もお願いします。`);
+	},
 	askIdentityAll: plain("ご予約番号をお願いします。無ければ、ご予約のお電話番号とお日にち、お名前をお願いします。"),
 	askWhichBooking: plain("ご予約が複数ございます。変更や取消をなさる、お日にちとお時間をお願いします。"),
 	identityFailed: plain("その内容では、ご予約を確かめられませんでした。もう一度お願いします。"),
-	identityLocked: plain("ご予約を確かめられませんでした。店の者から折り返します。"),
+	identityLocked: plain("ご予約を確かめられませんでした。"),
 	askChange: plain("どのように変更なさいますか。"),
 	nothingChanged: plain("いまのご予約と同じ内容です。どこを変更なさいますか。"),
 	changeNotAccepted: plain("変更は、店の者が承ります。"),
 	cancelNotAccepted: plain("取消は、店の者が承ります。"),
 	deadlinePassed: plain("お電話での受付の締切を過ぎています。店の者が承ります。"),
-	alreadyChanged: plain("ご予約の内容が、先ほど店で変わりました。店の者から折り返します。"),
+	alreadyChanged: plain("ご予約の内容が、先ほど店で変わりました。"),
 	askDuplicate: plain("同じお日にちに、このお電話番号でのご予約がございます。追加のご予約ですか、それとも変更ですか。"),
 
 	// ---- キャンセル待ち・伝言・転送 ----
@@ -256,8 +268,11 @@ export const JA = {
 	askMessage: plain("お名前とご用件をお話しください。店の者に伝えます。"),
 	askMessagePhone: plain("折り返しのお電話番号をお願いします。"),
 	messageTaken: plain("承りました。店の者からご連絡します。"),
+	/** 折り返し先が分からないので、«ご連絡します» とは言えない */
+	messageTakenWithoutPhone: plain(
+		"ご用件は店の者に伝えます。折り返し先が伺えませんでしたので、恐れ入りますが、後ほどもう一度お電話ください。",
+	),
 	whichPurpose: plain("新しいご予約ですか、それとも先ほどのご予約の変更ですか。"),
-	oneMoment: plain("少々お待ちください。"),
 	largeParty: plain("その人数は、店の者が承ります。"),
 	lastMinute: plain("お時間が近いので、店の者が承ります。"),
 	severeAllergy: plain("大切なことですので、店の者が承ります。"),
@@ -280,7 +295,9 @@ export const JA = {
 		const rest = closed.length === 0 ? EMPTY : say`定休日は${joinSpoken(closed.map(weekdayWords), "、")}です。`;
 		return say`受付は、${joinSpoken(open, "。")}です。${rest}`;
 	},
+	/** 質問を店への伝言に残せたときだけ言う */
 	unknownFact: plain("そちらは、店の者からお答えします。"),
+	unknownFactAlone: plain("申し訳ございません。そちらは、こちらでは分かりかねます。"),
 	bookToo: plain("ご予約もなさいますか。"),
 	available: (offer: SlotOffer, partySize: number): Spoken =>
 		say`${dateTimeWords(offer.serviceDate, offer.minute)}、${partyWords(partySize, null)}のお席はございます。お取りしますか。`,
@@ -302,7 +319,7 @@ export const JA = {
 	abandonedDraft: plain("承知しました。いまのご予約は、お取りせずに終えます。"),
 	messageFailed: plain("申し訳ございません。ただいま伝言をお受けできません。恐れ入りますが、またお電話ください。"),
 	tooLong: plain("長くなりましたので、店の者が承ります。"),
-	systemDown: plain("申し訳ございません。ただいま予約の台帳を確かめられません。店の者から折り返します。"),
+	systemDown: plain("申し訳ございません。ただいま予約の台帳を確かめられません。"),
 };
 
 /** 足りない項目を聞く文。規則の会話も、音声モデルに渡す «次に言う文» も、これを使う */
@@ -368,6 +385,3 @@ export function isFullReason(reason: RejectReason): boolean {
 		"kept_for_store",
 	].includes(reason);
 }
-
-/** «2027-01-06» から n 日先 */
-export const lastBookableDate = (today: string, maxDaysAhead: number): string => addDays(today, maxDaysAhead);

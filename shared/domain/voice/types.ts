@@ -305,6 +305,8 @@ export type VoiceSession = {
 	evidence: IdentityEvidence;
 	/** 本人確認に外れた回数。3 回でその通話では探せない */
 	identityFailures: number;
+	/** 店へ残そうとした伝言の数。同じ番に 2 つ残しても、鍵が重ならないようにする */
+	messageCount: number;
 	/** 同じ人・同じ日の予約への答え。unresolved のあいだは確定できない */
 	duplicate: "none" | "unresolved" | "separate";
 	turns: readonly VoiceTurn[];
@@ -326,6 +328,8 @@ export type DialogueState = {
 	restated: readonly DraftField[];
 	/** 続けて聞き取れなかった回数 */
 	misses: number;
+	/** 本人確認のために聞いた回数 */
+	identityAsks: number;
 	silences: number;
 	nameMisses: number;
 	/** 途中でさえぎられた復唱の数 */

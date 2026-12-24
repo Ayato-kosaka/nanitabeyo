@@ -20,7 +20,9 @@ import {
 	findDuplicate,
 	identifyBooking,
 	latestReadback,
+	identityQuestion,
 	leaveMessage,
+	leaveQuestion,
 	markAsked,
 	missingItems,
 	openDaysNear,
@@ -63,6 +65,8 @@ export type ConverseResult = { session: VoiceSession; lines: readonly Spoken[]; 
 /** 1 通話の長さの上限。超えたら人へ回す */
 const MAX_CALL_MS = 10 * 60_000;
 const MAX_MISSES = 3;
+/** 番号・日付・名前を 1 つずつ話しても足りる回数 */
+const MAX_IDENTITY_ASKS = 5;
 const MAX_SILENCES = 3;
 
 /** 1 往復のあいだだけ使うもの */
@@ -341,7 +345,7 @@ async function takeMessage(
 	}
 	const isLeft = isAlreadyLeft || (await leaveMessage(s, env, m));
 	if (m.kind === "sales") {
-		tell(f, JA.salesTaken);
+		tell(f, isLeft ? JA.salesTaken : JA.messageFailed);
 		return endCall(f.s, f.env, "sales");
 	}
 	await dropHold(s, env);
@@ -699,7 +703,7 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 					return true;
 				}
 				// 番号が取れなくても、伝言は捨てない
-				await leaveMessage(s, env, {
+				const isLeft = await leaveMessage(s, env, {
 					kind: asking.kind,
 					isUrgent: asking.isUrgent,
 					body: `${asking.body} / 折り返し先は聞き取れませんでした`,
@@ -707,7 +711,7 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 				await dropHold(s, env);
 				s.purpose = null;
 				if (s.written.length === 0) s.outcome = "message";
-				ask(f, { what: "anythingElse" }, JA.messageTaken);
+				ask(f, { what: "anythingElse" }, isLeft ? JA.messageTakenWithoutPhone : JA.messageFailed);
 				return true;
 			}
 			await takeMessage(f, asking);
@@ -939,7 +943,7 @@ async function handleRest(f: Flow): Promise<void> {
 
 	if (s.purpose !== null && !isFresh && givesUp(f) && !hasFacts(h)) return void (await abandonDraft(f));
 	if (h.question && !f.touched) {
-		answerQuestion(f);
+		await answerQuestion(f);
 		// 質問だけなら、答えて元の質問へ戻る
 		if (h.date.kind === "none" && h.time.kind === "none" && h.party.kind === "none") {
 			// 答えの中の時刻に «はい» と言ったのかもしれないので、復唱は初めからやり直す
@@ -1002,12 +1006,15 @@ function resetDraft(f: Flow): void {
 	s.dialogue.pending = [];
 }
 
-function answerQuestion(f: Flow): void {
+async function answerQuestion(f: Flow): Promise<void> {
 	const { question } = f.h;
 	const { store } = f.env;
 	if (!question) return;
 	if (question.kind === "fact") return tell(f, { text: question.answer, speech: question.answer });
-	if (question.kind === "unknown") return tell(f, JA.unknownFact);
+	if (question.kind === "unknown") {
+		const isNoted = await leaveQuestion(f.s, f.env, f.h.text.raw);
+		return tell(f, isNoted ? JA.unknownFact : JA.unknownFactAlone);
+	}
 	tell(f, hoursWords(store));
 }
 
@@ -1127,7 +1134,7 @@ function repeatQuestion(f: Flow): void {
 			case "bookAfterAnswer":
 				return JA.bookToo;
 			case "identity":
-				return f.s.callerPhoneE164 === null ? JA.askIdentityAll : JA.askIdentity;
+				return identityQuestion(f.s);
 			case "changeWhat":
 				return JA.askChange;
 			case "messageBody":
@@ -1594,7 +1601,7 @@ async function commit(f: Flow, readbackId: string): Promise<void> {
 			tell(f, JA.dryRun);
 			return ask(f, { what: "anythingElse" }, JA.anythingElse);
 		case "unknown":
-			tell(f, JA.unconfirmed);
+			tell(f, result.isNoted ? JA.unconfirmed : JA.unconfirmedAlone);
 			return endCall(f.s, f.env, "error");
 		case "refused": {
 			if (result.reason === "deadline_passed")
@@ -1684,17 +1691,33 @@ function collectEvidence(f: Flow, h: Hearing, whole: SpeechText): void {
 	};
 }
 
+async function handOffUnidentified(f: Flow): Promise<false> {
+	const what = f.s.purpose === "cancel" ? "取消" : "変更";
+	await handOff(f, {
+		kind: "callback",
+		line: JA.identityLocked,
+		isUrgent: false,
+		body: `ご予約の${what}のご希望ですが、本人と確かめられませんでした。`,
+	});
+	return false;
+}
+
 /** 相手の予約を 1 つに決める。決まらなければ、聞いて false を返す */
 async function findTarget(f: Flow): Promise<boolean> {
 	const { s, env } = f;
 	if (s.target) return true;
-	const askWho = s.callerPhoneE164 === null ? JA.askIdentityAll : JA.askIdentity;
-	switch (await identifyBooking(s, env)) {
+	const found = await identifyBooking(s, env);
+	if (found === "need_evidence" || found === "many") {
+		s.dialogue.identityAsks += 1;
+		// 聞き続けても決まらない人を、同じ質問で引き止めない
+		if (s.dialogue.identityAsks > MAX_IDENTITY_ASKS) return handOffUnidentified(f);
+	}
+	switch (found) {
 		case "found":
 			if (s.purpose === "change") s.draft = overlayChanges(s.draft, s.target!);
 			return true;
 		case "need_evidence":
-			ask(f, { what: "identity" }, askWho);
+			ask(f, { what: "identity" }, identityQuestion(s));
 			return false;
 		case "many":
 			ask(f, { what: "identity" }, JA.askWhichBooking);
@@ -1705,16 +1728,7 @@ async function findTarget(f: Flow): Promise<boolean> {
 			ask(f, { what: "identity" }, JA.askIdentityAll);
 			return false;
 		case "locked":
-			await handOff(f, {
-				kind: "callback",
-				line: JA.identityLocked,
-				isUrgent: false,
-				body:
-					s.purpose === "cancel"
-						? "ご予約の取消のご希望ですが、本人と確かめられませんでした。"
-						: "ご予約の変更のご希望ですが、本人と確かめられませんでした。",
-			});
-			return false;
+			return handOffUnidentified(f);
 		case "down":
 			await handOff(f, { kind: "callback", line: JA.systemDown, isUrgent: true });
 			return false;

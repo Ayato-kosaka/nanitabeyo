@@ -15,14 +15,14 @@ import { addDays } from "../serviceDate";
 import { checkConfirmGate, isSameSlot, isSpokenCorrectly, type GateReason } from "./gate";
 import {
 	findSameVisit,
-	hasEvidence,
+	identityGaps,
 	isOwnBooking,
 	MAX_IDENTITY_FAILURES,
 	NO_EVIDENCE,
 	voiceIdempotencyKey,
 } from "./identity";
 import { partyWords, dateTimeWords } from "./reading";
-import { readbackWords } from "./say.ja";
+import { JA, readbackWords } from "./say.ja";
 import type {
 	BookingSnapshot,
 	LedgerBooking,
@@ -77,6 +77,7 @@ export function createVoiceSession(input: {
 		target: null,
 		evidence: NO_EVIDENCE,
 		identityFailures: 0,
+		messageCount: 0,
 		duplicate: "none",
 		turns: [],
 		written: [],
@@ -88,6 +89,7 @@ export function createVoiceSession(input: {
 			pending: [],
 			restated: [],
 			misses: 0,
+			identityAsks: 0,
 			silences: 0,
 			nameMisses: 0,
 			cutReadbacks: 0,
@@ -347,8 +349,8 @@ export type CommitResult =
 	| { status: "dry_run"; booking: BookingSnapshot }
 	| { status: "gate"; reasons: readonly GateReason[] }
 	| { status: "refused"; reason: WriteRefusal }
-	/** 書けたか分からない。店へ伝言済み */
-	| { status: "unknown" };
+	/** 書けたか分からない。isNoted は、店への伝言を残せたか */
+	| { status: "unknown"; isNoted: boolean };
 
 /**
  * 復唱への «はい» を受けて台帳へ書く。**書き込みはこの関数だけ**。
@@ -398,12 +400,12 @@ export async function commitReadback(
 	if (answer === null) {
 		s.isUncertain = true;
 		s.outcome = "error";
-		await leaveMessage(s, env, {
+		const isNoted = await leaveMessage(s, env, {
 			kind: "unconfirmed",
 			body: `${KIND_NAMES[kind]}の結果を確かめられていません。台帳を見て、お客さまへご連絡ください。${describe(booking)}`,
 			isUrgent: true,
 		});
-		return { status: "unknown" };
+		return { status: "unknown", isNoted };
 	}
 	if (answer.status === "refused") {
 		if (answer.reason === "hold_expired" || answer.reason === "full") s.hold = null;
@@ -423,6 +425,17 @@ export async function commitReadback(
 	if (kind === "cancel") s.target = null;
 	else if (kind === "create" || answer.status === "confirmed") {
 		s.target = { ...booking, id: answer.reservationId, code: answer.code, lockNo: answer.lockNo };
+	}
+	const known = gate.readback.before?.allergies ?? [];
+	const added = kind === "cancel" ? [] : booking.allergies.filter((item) => !known.includes(item));
+	if (added.length > 0) {
+		// «対応できるかは、店の者からご連絡します» と言ってあるので、連絡する仕事を店に渡す
+		await leaveMessage(s, env, {
+			kind: "allergy",
+			body: `アレルギー「${added.join("、")}」に対応できるか、お客さまへご連絡ください。${describe(booking)}`,
+			isUrgent: false,
+			reservationId: answer.reservationId,
+		});
 	}
 	return { status: "written", answer, booking };
 }
@@ -452,15 +465,17 @@ async function writeOnce(
 
 export type IdentifyResult = "found" | "need_evidence" | "many" | "failed" | "locked" | "down";
 
+/** 本人と確かめるために、次に聞くこと */
+export const identityQuestion = (s: VoiceSession): Spoken =>
+	JA.askIdentity(identityGaps(s.evidence, s.callerPhoneE164));
+
 /** 変更・取消の相手を、客の言ったことから 1 つに決める */
 export async function identifyBooking(s: VoiceSession, env: VoiceEnv): Promise<IdentifyResult> {
 	if (s.target) return "found";
 	if (s.identityFailures >= MAX_IDENTITY_FAILURES) return "locked";
-	if (!hasEvidence(s.evidence)) return "need_evidence";
 	const { evidence, callerPhoneE164 } = s;
+	if (identityGaps(evidence, callerPhoneE164).length > 0) return "need_evidence";
 	const phones = [...new Set([callerPhoneE164, evidence.phoneE164])].filter((p): p is string => p !== null);
-	// 番号も予約番号も無いと、探しようがない。外れとは数えずに聞く
-	if (phones.length === 0 && evidence.code === null) return "need_evidence";
 	let rows: LedgerBooking[];
 	try {
 		const answers = await Promise.all(
@@ -481,9 +496,11 @@ export async function identifyBooking(s: VoiceSession, env: VoiceEnv): Promise<I
 		return "found";
 	}
 	s.identityFailures += 1;
+	// 最後に名乗った名前と番号は、店が折り返せるよう伝言に残す
+	if (s.identityFailures >= MAX_IDENTITY_FAILURES) return "locked";
 	// 聞き違いを引きずらない。次は初めから言ってもらう
 	s.evidence = NO_EVIDENCE;
-	return s.identityFailures >= MAX_IDENTITY_FAILURES ? "locked" : "failed";
+	return "failed";
 }
 
 // ---- 店への伝言 ----------------------------------------------------------------
@@ -510,7 +527,7 @@ export function summarize(s: VoiceSession, store: VoiceStore): string {
 }
 
 export const phoneOf = (s: VoiceSession): string | null =>
-	s.draft.guestPhoneE164 ?? s.callerPhoneE164 ?? s.evidence.phoneE164;
+	s.draft.guestPhoneE164 ?? s.callerPhoneE164 ?? s.evidence.phoneE164 ?? s.target?.guestPhoneE164 ?? null;
 
 /** 伝言を店の受付箱へ。届かなければ 1 回だけ送り直す。届いたかを返す */
 export async function leaveMessage(
@@ -518,10 +535,12 @@ export async function leaveMessage(
 	env: VoiceEnv,
 	message: { kind: MessageKind; body: string; isUrgent: boolean; reservationId?: string | null },
 ): Promise<boolean> {
+	s.messageCount += 1;
+	const idempotencyKey = `voice:${s.callId}:message:${s.messageCount}`;
 	const send = () =>
 		env.ledger.takeMessage({
 			callId: s.callId,
-			idempotencyKey: `voice:${s.callId}:message:${s.turns.length}:${message.kind}`,
+			idempotencyKey,
 			kind: message.kind,
 			body: message.body.slice(0, 1000),
 			isUrgent: message.isUrgent,
@@ -535,6 +554,12 @@ export async function leaveMessage(
 	} catch {
 		return false;
 	}
+}
+
+/** 店が登録していないことを聞かれた。«店の者からお答えします» と言えるのは、これが true のときだけ */
+export async function leaveQuestion(s: VoiceSession, env: VoiceEnv, question: string): Promise<boolean> {
+	if (phoneOf(s) === null) return false;
+	return leaveMessage(s, env, { kind: "other", body: `ご質問: ${question}`, isUrgent: false });
 }
 
 /** 通話を終える。決まらないまま切れた用件は、番号と一緒に店の受付箱へ残す */

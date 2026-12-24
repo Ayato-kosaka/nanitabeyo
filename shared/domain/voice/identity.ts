@@ -19,14 +19,25 @@ export const NO_EVIDENCE: IdentityEvidence = {
 	guestName: null,
 };
 
-export function hasEvidence(evidence: IdentityEvidence): boolean {
-	return (
-		evidence.code !== null ||
-		evidence.phoneE164 !== null ||
-		evidence.serviceDate !== null ||
-		evidence.minutes.length > 0 ||
-		evidence.guestName !== null
-	);
+export type IdentityGap = "phone" | "date" | "name" | "date_or_name";
+
+/**
+ * 予約を探す前に、まだ聞けていないもの。空なら探せる。
+ * 客の言ったことだけで決まるので、足りないものをそのまま聞いても、予約の中身は漏れない。
+ * そろう前に探すと «外れ» と数えてしまい、少しずつ話す人が 3 回で締め出される。
+ */
+export function identityGaps(evidence: IdentityEvidence, callerPhoneE164: string | null): readonly IdentityGap[] {
+	if (evidence.code !== null) return [];
+	const isByCaller = callerPhoneE164 !== null && (evidence.phoneE164 ?? callerPhoneE164) === callerPhoneE164;
+	if (isByCaller) {
+		const hasAny = evidence.serviceDate !== null || evidence.minutes.length > 0 || evidence.guestName !== null;
+		return hasAny ? [] : ["date_or_name"];
+	}
+	const gaps: IdentityGap[] = [];
+	if (evidence.phoneE164 === null) gaps.push("phone");
+	if (evidence.serviceDate === null) gaps.push("date");
+	if (evidence.guestName === null) gaps.push("name");
+	return gaps;
 }
 
 export function isOwnBooking(

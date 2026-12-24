@@ -8,7 +8,7 @@ import { SAMPLE_STORE, SAMPLE_TABLES } from "../sampleStore";
 import { CALLER, SCENARIO_NOW, type Scenario, type ScenarioBooking, type ScenarioStep } from "../scenarios";
 import type { VoiceEnv, VoiceSession, VoiceStore } from "../types";
 import { toInstant } from "../../serviceDate";
-import { spyOn, wrongConfirmations, type Write } from "./audit";
+import { brokenPromises, spyOn, wrongConfirmations, type Write } from "./audit";
 
 export type Played = {
 	session: VoiceSession;
@@ -82,6 +82,13 @@ export function setUp(
 	return { store, ledger, writes, clock, env, session };
 }
 
+export const promisesOf = (session: VoiceSession, ledger: MockLedger): string[] =>
+	brokenPromises(session, {
+		inbox: ledger.inbox(),
+		waitlist: ledger.waitlist().length,
+		requested: ledger.reservations().filter((r) => r.status === "requested").length + ledger.changeRequests().length,
+	});
+
 export async function play(scenario: Scenario, hooks: PlayHooks = {}): Promise<Played> {
 	const { store, ledger, writes, clock, env, session: first } = setUp(scenario);
 	let session = first;
@@ -136,8 +143,8 @@ const KEYS = [
 
 /** 台本と違った所を全部。空なら合格 */
 export function differences(scenario: Scenario, played: Played): string[] {
-	const problems = wrongConfirmations(played.session, played.writes);
 	const { session, ledger, replies } = played;
+	const problems = [...wrongConfirmations(session, played.writes), ...promisesOf(session, ledger)];
 	scenario.steps.forEach((step, i) => {
 		for (const word of step.ai ?? [])
 			if (!replies[i].includes(word)) problems.push(`${i + 1} 番目の返事に «${word}» が無い: ${replies[i]}`);

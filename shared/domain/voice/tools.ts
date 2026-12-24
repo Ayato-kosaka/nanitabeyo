@@ -19,7 +19,9 @@ import {
 	ensureHold,
 	findDuplicate,
 	identifyBooking,
+	identityQuestion,
 	leaveMessage,
+	leaveQuestion,
 	markAsked,
 	missingItems,
 	openDaysNear,
@@ -39,6 +41,7 @@ import { isCalendarDate, voiceClock } from "./hearDate";
 import { hearDuplicateAnswer, hearPurpose, hearQuestion } from "./hearPurpose";
 import { resolveTime } from "./hearTime";
 import { hearAllergies } from "./hearWishes";
+import { identityGaps } from "./identity";
 import { hoursWords, isFullReason, itemQuestion, JA } from "./say.ja";
 import { foldName, readSpeech, toKatakana } from "./text";
 import type {
@@ -291,11 +294,13 @@ const ok = (code: string, say: Spoken | null, data: Record<string, unknown> = {}
 	say,
 	data,
 });
+/** 店の人に渡すしかない断り。モデルは続けて take_message か transfer_or_end を呼ぶ */
+const FOR_STAFF: readonly string[] = ["needs_staff", "system_down", "locked"];
 const no = (code: string, say: Spoken | null, data: Record<string, unknown> = {}): VoiceToolResult => ({
 	ok: false,
 	code,
 	say,
-	data,
+	data: FOR_STAFF.includes(code) ? { ...data, next: "take_message" } : data,
 });
 
 /** 客の発言（文字起こし）を記録する。復唱への返事は、ここで記録したものだけを見る */
@@ -359,7 +364,7 @@ function run(
 		case "add_to_waitlist":
 			return addToWaitlist(s, args, env);
 		case "get_store_info":
-			return getStoreInfo(args, env);
+			return getStoreInfo(s, args, env);
 		case "take_message":
 			return takeMessage(s, args, env);
 		case "transfer_or_end":
@@ -631,8 +636,7 @@ async function secure(s: VoiceSession, env: VoiceEnv): Promise<VoiceToolResult |
 // ---- 復唱と確定 ----------------------------------------------------------------
 
 async function readBack(s: VoiceSession, kind: ReadbackKind, env: VoiceEnv): Promise<VoiceToolResult> {
-	if (kind !== "create" && s.target === null)
-		return no("identify_first", s.callerPhoneE164 === null ? JA.askIdentityAll : JA.askIdentity);
+	if (kind !== "create" && s.target === null) return no("identify_first", identityQuestion(s));
 	if (kind === "create" && s.purpose !== "create")
 		return no("missing", JA.askDateTime, { missing: missingItems(s.draft, env.store) });
 	const allowed = { create: true, change: env.store.allowChange, cancel: env.store.allowCancel }[kind];
@@ -692,7 +696,7 @@ async function confirm(
 			return ok("dry_run", JA.dryRun);
 		case "unknown":
 			s.purpose = null;
-			return no("unconfirmed", JA.unconfirmed);
+			return no("unconfirmed", result.isNoted ? JA.unconfirmed : JA.unconfirmedAlone);
 		case "refused":
 			if (result.reason === "hold_expired" || result.reason === "full") return readBack(s, kind, env).then(asRetry);
 			return no("needs_staff", result.reason === "deadline_passed" ? JA.deadlinePassed : JA.alreadyChanged, {
@@ -716,10 +720,10 @@ function explainGate(
 	const has = (...list: GateReason[]) => list.some((reason) => reasons.includes(reason));
 	const data = { reasons };
 	if (has("call_ended")) return no("call_ended", null, data);
-	if (has("previous_uncertain")) return no("unconfirmed", JA.unconfirmed, data);
+	if (has("previous_uncertain")) return no("unconfirmed", JA.stillUnconfirmed, data);
 	if (has("not_allowed"))
 		return no("needs_staff", kind === "change" ? JA.changeNotAccepted : JA.cancelNotAccepted, data);
-	if (has("identity_not_verified")) return no("identify_first", JA.askIdentity, data);
+	if (has("identity_not_verified")) return no("identify_first", identityQuestion(s), data);
 	if (has("party_too_large")) return no("needs_staff", JA.largeParty, data);
 	if (has("duplicate_unresolved")) return no("duplicate", JA.askDuplicate, data);
 	if (has("said_no", "answer_changes")) return no("said_change", JA.whatIsWrong, data);
@@ -748,7 +752,6 @@ async function findReservations(s: VoiceSession, args: Args, env: VoiceEnv): Pro
 		minutes: time === null ? evidence.minutes : [time[0] * 60 + time[1]],
 		guestName: args.name === undefined ? evidence.guestName : readName(args.name as string),
 	};
-	const askWho = s.callerPhoneE164 === null ? JA.askIdentityAll : JA.askIdentity;
 	if (s.purpose !== purpose) s.draft = { ...EMPTY_DRAFT };
 	s.purpose = purpose;
 	switch (await identifyBooking(s, env)) {
@@ -758,7 +761,7 @@ async function findReservations(s: VoiceSession, args: Args, env: VoiceEnv): Pro
 				booking: describeDraft(overlayChanges(EMPTY_DRAFT, s.target!)),
 			});
 		case "need_evidence":
-			return no("need_evidence", askWho);
+			return no("need_evidence", identityQuestion(s), { missing: identityGaps(s.evidence, s.callerPhoneE164) });
 		// 本人と決まるまで、何件あるか・いつの予約かを返さない
 		case "many":
 			return no("many", JA.askWhichBooking);
@@ -809,12 +812,13 @@ async function addToWaitlist(s: VoiceSession, args: Args, env: VoiceEnv): Promis
 	return ok("waitlisted", JA.waitlisted(date, partySize));
 }
 
-function getStoreInfo(args: Args, env: VoiceEnv): VoiceToolResult {
+async function getStoreInfo(s: VoiceSession, args: Args, env: VoiceEnv): Promise<VoiceToolResult> {
 	const topic = `${(args.topic as string).replace(/[?？。]+$/, "")}ですか`;
 	const question = hearQuestion(readSpeech(topic), env.store.facts, foldName);
 	if (question?.kind === "fact") return ok("fact", { text: question.answer, speech: question.answer });
 	if (question?.kind === "hours" || /営業|時間|定休|休み/.test(topic)) return ok("hours", hoursWords(env.store));
-	return no("unknown", JA.unknownFact);
+	const isNoted = await leaveQuestion(s, env, args.topic as string);
+	return no("unknown", isNoted ? JA.unknownFact : JA.unknownFactAlone);
 }
 
 async function takeMessage(s: VoiceSession, args: Args, env: VoiceEnv): Promise<VoiceToolResult> {
@@ -840,9 +844,13 @@ async function transferOrEnd(s: VoiceSession, args: Args, env: VoiceEnv): Promis
 	if (!env.canTransfer) return no("no_answer", JA.noAnswer);
 	const reason = (args.reason as string | undefined) ?? "";
 	const body = [reason, summarize(s, env.store)].filter(Boolean).join(" / ");
-	await leaveMessage(s, env, { kind: "callback", body: body || "店の者をご希望です。", isUrgent: false });
+	const isNoted = await leaveMessage(s, env, {
+		kind: "callback",
+		body: body || "店の者をご希望です。",
+		isUrgent: false,
+	});
 	const answer = await env.ledger.transfer({ callId: s.callId, reason: "callback" }).catch(() => null);
-	if (answer?.status !== "connected") return no("no_answer", JA.noAnswer, { is_noted: true });
+	if (answer?.status !== "connected") return no("no_answer", JA.noAnswer, { is_noted: isNoted });
 	await endCall(s, env, "transferred");
 	return ok("connected", null);
 }

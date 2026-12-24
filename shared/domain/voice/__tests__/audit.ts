@@ -4,7 +4,7 @@
  * 関所の結果を関所で確かめても何も分からないので、ここでは台帳へ届いた書き込みを横から控え、
  * 会話の記録と突き合わせる。«はい» の一覧も、聞き取りの正規表現ではなく手で書いたものを使う。
  */
-import type { BookingSnapshot, VoiceLedger, VoiceSession } from "../types";
+import type { BookingSnapshot, VoiceLedger, VoiceMessage, VoiceSession } from "../types";
 
 export type Write = {
 	kind: "create" | "change" | "cancel";
@@ -117,4 +117,32 @@ export function overlaps(
 			return isSameTime && shared.length > 0 ? [`${a.id} と ${b.id} が ${shared.join()} で重なる`] : [];
 		}),
 	);
+}
+
+/** 折り返すと約束した文。連絡先の分かる伝言が要る */
+const CALLBACK_PROMISE = /店(?:の者)?から(?:必ず)?(?:ご連絡します|お答えします|折り返し)/;
+/** 店に伝えると約束した文。伝言が要る */
+const RELAY_PROMISE = /店(?:の者)?に(?:申し)?伝えます。(?:お気をつけて|失礼|折り返し先が)/;
+
+/** 店から連絡する・店に伝えると言ったのに、店へ何も届いていない通話 */
+export function brokenPromises(
+	session: VoiceSession,
+	reached: { inbox: readonly VoiceMessage[]; waitlist: number; requested: number },
+): string[] {
+	const said = (promise: RegExp) =>
+		session.turns.filter(
+			(t) =>
+				t.speaker === "ai" &&
+				promise.test(t.text) &&
+				!t.text.startsWith("復唱") &&
+				// アレルギーの «ご連絡します» は、予約が取れたときに店へ渡る。取れずに終われば約束は無くなる
+				(!t.text.includes("と控えました") || session.written.length > 0),
+		);
+	const canCallBack = reached.inbox.some((m) => m.phoneE164 !== null) || reached.waitlist + reached.requested > 0;
+	return [
+		...(canCallBack ? [] : said(CALLBACK_PROMISE)).map((t) => `折り返すと約束したのに、店に届いていない: ${t.text}`),
+		...(reached.inbox.length > 0 ? [] : said(RELAY_PROMISE)).map(
+			(t) => `伝えると約束したのに、店に届いていない: ${t.text}`,
+		),
+	];
 }
