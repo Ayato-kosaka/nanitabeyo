@@ -78,6 +78,8 @@ export function useBookingApi() {
 			cancel: (token: string, body: { reason: string | null; shownFeeMinor: number }) =>
 				send<unknown>("POST", booking(token, "/cancel"), body),
 			late: (token: string, minutes: number) => send<unknown>("POST", booking(token, "/late"), { minutes }),
+			/** 来店の予定に変わりがないことを、店へ伝える */
+			reconfirm: (token: string) => send<unknown>("POST", booking(token, "/reconfirm")),
 			mine: (signal?: AbortSignal) => get<GuestReservationList>("v1/booking/mine", {}, signal),
 			joinWaitlist: (key: string, body: GuestWaitInput) => send<GuestWait>("POST", store(key, "/waitlist"), body),
 			wait: (token: string, signal?: AbortSignal) => get<GuestWait>(wait(token), {}, signal),

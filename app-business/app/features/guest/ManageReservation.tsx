@@ -14,9 +14,12 @@ import { useGuestFormat, useGuestT } from "./format";
 import { CallLink } from "./GuestStates";
 import { LateForm } from "./LateForm";
 import { manageMessages } from "./manageMessages";
+import { VisitForm } from "./VisitForm";
 
 type Text = keyof typeof manageMessages.ja;
 const HOUR = 3_600_000;
+/** 前日の通知より早く開いた人にも、来店の 2 日前から見せる */
+const VISIT_CONFIRM_MS = 48 * HOUR;
 
 function headingOf(booking: GuestReservation, isNew: boolean): { title: Text; body?: Text } {
 	switch (booking.status) {
@@ -63,6 +66,10 @@ export function ManageReservation({
 	const isEnded = !isComing && booking.status !== "hold";
 	const canSayLate =
 		booking.status === "confirmed" && booking.startMs - Date.now() < 12 * HOUR && Date.now() < booking.startMs + HOUR;
+
+	const leftMs = booking.startMs - Date.now();
+	const canConfirmVisit =
+		!isNew && booking.status === "confirmed" && !booking.isGuestConfirmed && leftMs > 0 && leftMs <= VISIT_CONFIRM_MS;
 
 	if (isChanging) {
 		return (
@@ -156,6 +163,7 @@ export function ManageReservation({
 				</div>
 			)}
 
+			{canConfirmVisit && <VisitForm token={token} onSent={onChanged} />}
 			{canSayLate && <LateForm token={token} booking={booking} onSent={onChanged} />}
 
 			{isBeforeVisit && (

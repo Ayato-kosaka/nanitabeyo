@@ -973,7 +973,15 @@
 				"title": "Group votes",
 				"description": "When there's activity in a group vote you joined"
 			},
-			"navigationLabel": "Notifications"
+			"navigationLabel": "Notifications",
+			"bookings": {
+				"title": "Bookings",
+				"description": "Confirmations, changes and reminders about your bookings"
+			},
+			"visit_followups": {
+				"title": "After your visit",
+				"description": "When you can post photos or a review of a restaurant you visited"
+			}
 		},
 		"language": {
 			"navigationLabel": "Language",
@@ -1658,6 +1666,13 @@
 			"attachedNote": "Please show this screen to the staff when you pay.",
 			"used": "Used coupon",
 			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used."
-		}
+		},
+		"visitTitle": "Are you still coming?",
+		"visitBody": "If your plans haven't changed, choose \"I'm coming\" and we'll tell the restaurant.",
+		"visitSubmit": "I'm coming",
+		"visitSent": "We've told the restaurant you're coming.",
+		"replyCancel": "Cancel booking",
+		"review": "Post photos or a review",
+		"reviewBody": "You can post photos of your meal or a review."
 	}
 }

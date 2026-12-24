@@ -50,3 +50,11 @@ export const byStart =
 	<T extends { startMs: number }>(direction: 1 | -1) =>
 	(a: T, b: T): number =>
 		(a.startMs - b.startMs) * direction;
+/** 来店の確認を出す期間。前日の通知より早く開いた人にも、来店の 2 日前から見せる */
+export const canConfirmVisit = (
+	{ status, startMs, isGuestConfirmed }: Status & Pick<GuestReservation, "isGuestConfirmed">,
+	nowMs: number,
+): boolean => status === "confirmed" && !isGuestConfirmed && nowMs < startMs && startMs - nowMs <= 48 * HOUR;
+/** 店が来店を記録した予約 */
+export const isVisited = ({ status }: Pick<GuestReservation, "status">): boolean =>
+	status === "seated" || status === "paid" || status === "left";

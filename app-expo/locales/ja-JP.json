@@ -973,7 +973,15 @@
 				"title": "グループ投票",
 				"description": "参加しているグループ投票に動きがあったとき"
 			},
-			"navigationLabel": "通知設定"
+			"navigationLabel": "通知設定",
+			"bookings": {
+				"title": "予約",
+				"description": "予約の確定・変更・来店前の確認など、予約についての連絡"
+			},
+			"visit_followups": {
+				"title": "来店後の投稿のご案内",
+				"description": "来店の後に、写真や感想の投稿をご案内するとき"
+			}
 		},
 		"language": {
 			"navigationLabel": "言語",
@@ -1658,6 +1666,13 @@
 			"attachedNote": "会計時に、この画面をスタッフにご提示ください。",
 			"used": "利用済みのクーポン",
 			"outOfPeriod": "来店日がクーポンの期間外に変更されたため、ご利用いただけません。"
-		}
+		},
+		"visitTitle": "ご来店の予定",
+		"visitBody": "予定に変更がなければ、「来店する」を選択してください。お店に連絡します。",
+		"visitSubmit": "来店する",
+		"visitSent": "来店の予定をお店に連絡しました。",
+		"replyCancel": "キャンセルする",
+		"review": "写真や感想を投稿する",
+		"reviewBody": "お料理の写真や感想を投稿できます。"
 	}
 }

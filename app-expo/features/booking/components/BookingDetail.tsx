@@ -1,8 +1,9 @@
 import type { GuestReservation } from "@shared/contracts/guestBooking";
 import { ALLERGENS, OCCASIONS } from "@shared/domain/guestBooking";
-import { CalendarPlus, MapPin } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { CalendarPlus, Camera, MapPin } from "lucide-react-native";
+import type { ReminderReply } from "@shared/domain/guestNotice";
+import React, { useEffect, useRef, useState } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -14,11 +15,13 @@ import { AttachedCoupon } from "@/features/booking/components/Coupons";
 import { LateChips } from "@/features/booking/components/LateChips";
 import { Block, Facts, Notice, SecondaryButton } from "@/features/booking/components/parts";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
+import { VisitConfirm } from "@/features/booking/components/VisitConfirm";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { addToCalendar } from "@/features/booking/lib/calendar";
 import { useBookingFormat } from "@/features/booking/lib/format";
-import { canSayLate, headingOf, isUpcoming } from "@/features/booking/lib/status";
+import { openPayment } from "@/features/booking/lib/openPayment";
+import { canConfirmVisit, canSayLate, headingOf, isUpcoming, isVisited } from "@/features/booking/lib/status";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLogger } from "@/hooks/useLogger";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
@@ -44,9 +47,11 @@ export function BookingDetail({
 	booking,
 	isNew,
 	isStale,
+	reply,
 	onBack,
 	onChanged,
 	onStore,
+	onReview,
 }: {
 	api: BookingApi;
 	token: string;
@@ -55,17 +60,23 @@ export function BookingDetail({
 	isNew: boolean;
 	/** 読み直せなかった。見えているのは前に読んだもの */
 	isStale: boolean;
+	/** 前日の通知で選んだ返事 */
+	reply: ReminderReply | null;
 	onBack: () => void;
 	/** 変わったので読み直す */
 	onChanged: () => void;
 	onStore: (storeKey: string) => void;
+	/** 写真や感想を投稿する */
+	onReview: (restaurantId: string) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
 	const { showSnackbar } = useSnackbar();
 	const { logFrontendEvent } = useLogger();
 	const attached = useLoad(token, (signal) => api.coupon(token, signal));
-	const [mode, setMode] = useState<"view" | "change" | "cancel">("view");
+	const [mode, setMode] = useState<"view" | "change" | "cancel">(
+		reply === "cancel" && booking.canCancel ? "cancel" : "view",
+	);
 	const back = mode === "view" ? onBack : () => setMode("view");
 	useAndroidHardwareBack(back);
 	useEffect(() => {
@@ -75,6 +86,19 @@ export function BookingDetail({
 			payload: { mode, status: booking.status },
 		});
 	}, [booking.status, logFrontendEvent, mode]);
+
+	const payUrl = booking.status === "hold" ? booking.payment?.url : undefined;
+	const pay = async (url: string) => {
+		await openPayment(url);
+		onChanged();
+	};
+	const payRef = useRef(pay);
+	payRef.current = pay;
+	const [isPayAtOnce] = useState(isNew && Platform.OS !== "web");
+	useEffect(() => {
+		// 予約の直後は、続けてカードの手続きへ進む。ブラウザ版は操作なしに新しいタブを開けないので、ボタンで進む
+		if (isPayAtOnce && payUrl) void payRef.current(payUrl);
+	}, [isPayAtOnce, payUrl]);
 
 	if (mode === "change")
 		return (
@@ -111,7 +135,7 @@ export function BookingDetail({
 	const heading = headingOf(booking, isNew);
 	const isComing = isUpcoming(booking, nowMs) && booking.status !== "hold";
 	const isEnded = !isComing && booking.status !== "hold";
-	const { payment, storeKey, storePhone } = booking;
+	const { payment, restaurantId, storeKey, storePhone } = booking;
 	const separator = i18n.t("Booking.listSeparator");
 	const fact = (key: string, value: string | null | undefined, isStrong?: boolean) =>
 		value ? [{ label: i18n.t(`Booking.${key}`), value, isStrong }] : [];
@@ -122,12 +146,8 @@ export function BookingDetail({
 			onBack={back}
 			testID="booking-detail-screen"
 			footer={
-				booking.status === "hold" && payment?.url ? (
-					<SubmitButton
-						label={i18n.t("Booking.holdPay")}
-						onPress={() => void openExternalUrl(payment.url!)}
-						testID="booking-pay"
-					/>
+				payUrl ? (
+					<SubmitButton label={i18n.t("Booking.holdPay")} onPress={() => void pay(payUrl)} testID="booking-pay" />
 				) : null
 			}>
 			{() => (
@@ -168,6 +188,11 @@ export function BookingDetail({
 					/>
 
 					{attached.data ? <AttachedCoupon coupon={attached.data.coupon} /> : null}
+
+					{(!isNew && canConfirmVisit(booking, nowMs)) ||
+					(reply === "visit" && isComing && !booking.isGuestConfirmed) ? (
+						<VisitConfirm api={api} token={token} isAnswered={reply === "visit"} onSent={onChanged} />
+					) : null}
 
 					{isComing ? (
 						<View style={styles.actions}>
@@ -233,6 +258,17 @@ export function BookingDetail({
 						</Block>
 					) : null}
 
+					{isVisited(booking) && restaurantId ? (
+						<View style={styles.review}>
+							<Text style={styles.text}>{i18n.t("Booking.reviewBody")}</Text>
+							<SecondaryButton
+								icon={Camera}
+								label={i18n.t("Booking.review")}
+								onPress={() => onReview(restaurantId)}
+								testID="booking-review"
+							/>
+						</View>
+					) : null}
 					{isEnded && storeKey ? (
 						<SecondaryButton label={i18n.t("Booking.again")} onPress={() => onStore(storeKey)} testID="booking-again" />
 					) : null}
@@ -245,6 +281,7 @@ export function BookingDetail({
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		heading: { gap: 4 },
+		review: { gap: 10 },
 		store: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textSecondaryStrong },
 		title: { fontSize: 22, lineHeight: 31, fontWeight: "700", color: c.textPrimaryAlt },
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
