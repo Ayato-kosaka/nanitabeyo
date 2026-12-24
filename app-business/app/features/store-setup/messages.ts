@@ -29,6 +29,12 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	RESTAURANT_NOT_FOUND: "この店舗が見つかりません。再度検索してください。",
 	STORE_NOT_FOUND: "この店舗は削除されています。",
 	REFERENCE_NOT_FOUND: "すでに削除されています。画面を更新しました。",
+	IMPORT_FILE_NOT_ACCEPTED: "ファイルを読み込めませんでした。CSV形式のファイルか確認してください。",
+	IMPORT_NOT_READY: "選択していない項目があります。内容を確認してください。",
+	IMPORT_PLAN_CHANGED: "確認した後に、登録済みの内容が変更されました。件数を再度確認してください。",
+	IMPORT_RUNNING: "ほかの取り込みを処理しています。終了してから、再度お試しください。",
+	IMPORT_NOT_REVERTIBLE: "取り消しの期限（14日）を過ぎているか、すでに取り消されています。",
+	STORE_IS_PRACTICE: "練習用の店舗では利用できません。",
 	TRY_AGAIN: "保存できませんでした。再度お試しください。",
 	VALIDATION_ERROR: "入力内容を確認してください。",
 };
