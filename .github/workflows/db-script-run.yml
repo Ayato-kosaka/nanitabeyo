@@ -107,6 +107,8 @@ jobs:
       # GOOGLE_MAPS_API_KEY とは別に発行し、キー側もText Search APIのみに制限する。
       # 未登録なら空になるだけで、他のスクリプトの実行には影響しない。
       PLACES_TEXT_SEARCH_API_KEY: ${{ secrets.PLACES_TEXT_SEARCH_API_KEY }}
+      # BigQuery を 1 本で読んでよいバイト数。未設定なら 1 GiB（pipeline_common.py）。
+      BQ_MAX_BYTES_BILLED: ${{ vars.BQ_MAX_BYTES_BILLED }}
 
     steps:
       - name: リポジトリを取得

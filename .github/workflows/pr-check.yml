@@ -85,6 +85,10 @@ jobs:
       - name: ドキュメント管理規約を検査
         run: pnpm assert:doc-hygiene
 
+      # #2198 外から写した資料が、読んで確かめた時の中身のままかを検査する（見えない文字の混入も見る）。
+      - name: 外から写した資料の中身を検査
+        run: node .claude/skills/company/scripts/check-third-party.mjs
+
       # #843 「この鍵はどこに登録するのか」の表（docs/runbooks/secrets-and-env.md）が
       # env.ts とずれていないことを検査する。2026-09-04 に Maps Embed のキーを
       # GitHub のシークレットへ登録して «効かない» が沈黙した事故を、表の陳腐化で
@@ -107,7 +111,9 @@ jobs:
             scripts/20260808T0000_restaurant/test_measure_official_site_hours.py \
             scripts/20260808T0000_restaurant/test_crawl_official_site_hours.py \
             scripts/20260808T0000_restaurant/test_jsonld_opening_hours.py \
-            scripts/20260808T0000_restaurant/test_measure_jsonld_opening_hours.py
+            scripts/20260808T0000_restaurant/test_measure_jsonld_opening_hours.py \
+            scripts/20260808T0000_restaurant/test_copy_opening_hours.py \
+            scripts/20260808T0000_restaurant/test_pipeline_bytes_limit.py
 
       # #1881 住所から国コードを決める判定（country_resolution.py）。
       # ここが崩れると **韓国の店が日本の店として出る**（矩形で決めていた頃は

@@ -73,6 +73,7 @@ export const DEFAULT_REMOTE_CONFIG: RemoteConfigValues = Object.freeze({
 	//    強制アップデートは API の 503 / 426（`hooks/useAPICall.ts`）で検知しているので、
 	//    既定値を持つことでメンテ告知が漏れることはない。
 	is_maintenance: "false",
+	is_business_maintenance: "false",
 	minimum_supported_version: "1.0.0",
 	v1_min_backend_log_level: "verbose",
 	v1_enable_prisma_query_logs: "true",
