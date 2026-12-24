@@ -16,12 +16,12 @@ type Row = {
   unsent_devices: number;
 };
 
-/** #2194 複数の店を持つ人が、どの店から見ればよいかを 1 枚で決めるための «今日» */
+/** #2194 複数の店を持つ人が、どの店から見ればよいかを 1 枚で決めるための「今日」 */
 @Injectable()
 export class StoresTodayService {
   constructor(private readonly transaction: BusinessTransaction) {}
 
-  /** 渡すのは «自分に見える店» の一覧。予約を見られない店は落とす */
+  /** 渡すのは「自分に見える店」の一覧。予約を見られない店は落とす */
   async of(stores: Me['stores']): Promise<StoreToday[]> {
     const ids = stores
       .filter(
@@ -31,7 +31,7 @@ export class StoresTodayService {
       )
       .map((store) => store.id);
     if (ids.length === 0) return [];
-    // 深夜営業の店の «今日» は、日付が変わっても前の日のまま（day_end_hour）
+    // 深夜営業の店の「今日」は、日付が変わっても前の日のまま（day_end_hour）
     const rows = await this.transaction.db.$queryRaw<Row[]>`
       SELECT t.id AS store_id, t.service_date::text AS service_date,
         x.groups, x.covers, x.upcoming, x.unassigned,

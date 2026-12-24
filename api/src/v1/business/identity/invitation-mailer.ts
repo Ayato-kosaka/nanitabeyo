@@ -4,16 +4,16 @@ export type InvitationMail = {
   to: string;
   organizationName: string;
   inviterName: string | null;
-  /** 画面のアドレスの続き（`/invite/<合言葉>`）。⚠️ 記録に残さない */
+  /** 画面のアドレスの続き（`/invite/<トークン>`）。⚠️ 記録に残さない */
   path: string;
   expiresAt: Date;
 };
 
 /**
- * #2194 招待のメールの差し替え口。ここだけを本物の送信に替える。
+ * #2194 招待メールの送信処理。本番の送信サービスにつなぐときは、ここだけを差し替える。
  *
  * 【設計】送り先のサービスがまだ決まっていないので、送らずに practice と答える。
- * 画面は «お試し» と出し、招いた人がリンクを写して渡す。送ったふりをしない。
+ * 画面には「お試し」と表示し、招待した人がリンクをコピーして渡す。送信したようには見せない。
  */
 @Injectable()
 export class InvitationMailer {

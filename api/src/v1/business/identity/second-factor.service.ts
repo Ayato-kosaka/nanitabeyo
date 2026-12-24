@@ -159,7 +159,7 @@ export class SecondFactorService {
     }
   }
 
-  /** 6 桁を照合し、合った回を «使用済み» にする。通った登録の ID を返す */
+  /** 6 桁を照合し、合った回を「使用済み」にする。通った登録の ID を返す */
   private async consume(
     login: Login,
     code: string,

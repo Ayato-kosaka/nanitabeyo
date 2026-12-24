@@ -10,16 +10,16 @@ import {
 import { forbidden, notFound, type Tx } from '../../../core/business';
 
 /**
- * #2194 «この人は、だれに・どの範囲で・何を渡せるか»。招待と役割の変更が同じものを使う。
+ * #2194 「この人は、誰に・どの範囲で・何を渡せるか」。招待と役割の変更が同じものを使う。
  *
- * 【設計】ガードの権限は «口に入れるか» まで。渡せるかは **付ける先の範囲** で決まる
+ * 【設計】ガードの権限は API を呼べるかまで。渡せるかは **付ける先の範囲** で決まる
  * （1 店の店長が、別の店や全店の役割を付けられないように）ので、役割そのものから求め直す。
  */
 export class PeopleAccess {
   private constructor(
     private readonly actorRoles: readonly MemberRole[],
     readonly overrides: readonly RolePermissionOverride[],
-    /** 店 → 入っているまとまり。鍵に無い店は、この事業者の店ではない */
+    /** 店 → 入っている店舗グループ。鍵に無い店は、この事業者の店ではない */
     private readonly groupIdsByStore: ReadonlyMap<string, readonly string[]>,
     private readonly groupIds: ReadonlySet<string>,
   ) {}
@@ -88,13 +88,13 @@ export class PeopleAccess {
         this.groupIdsByStore.get(storeId) ?? [],
       );
     }
-    // まとまりの全部の店でできること = 全店の役割か、同じまとまりの役割で持っているもの
+    // 店舗グループの全部の店でできること = 全店の役割か、同じ店舗グループの役割で持っているもの
     return groupId === null
       ? resolvePermissions(this.actorRoles, this.overrides, null)
       : resolvePermissions(this.actorRoles, this.overrides, '', [groupId]);
   }
 
-  /** 自分に無い権限は渡せない。ほかの事業者の店・まとまりは «無い» と返す */
+  /** 自分に無い権限は渡せない。ほかの事業者の店・店舗グループは「無い」と返す */
   assertCanGive(roles: readonly RoleAssignment[]): void {
     for (const row of roles) {
       if (row.storeId !== null && !this.groupIdsByStore.has(row.storeId)) {

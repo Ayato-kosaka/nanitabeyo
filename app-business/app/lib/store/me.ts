@@ -2,18 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../api";
 import { onBeforeSignOut, useSession } from "../session";
 import { forgetPins } from "./pin";
-import type { Me, StoreSummary } from "./types";
+import type { Me } from "./types";
 
 const KEY = "nb-business-me";
-
-/**
- * 営業日の切り替わりは «24 時を過ぎた時刻» で持つ（29 = 翌 5 時）。台帳の設定も DB もその形で、
- * この口だけが «5» で返す。2 つの形が混ざると、深夜の予約が 1 日ずれる。
- */
-const toLedgerHour = (store: StoreSummary): StoreSummary => ({
-	...store,
-	dayEndHour: store.dayEndHour < 24 ? store.dayEndHour + 24 : store.dayEndHour,
-});
 
 /** 切断中に開いたときのための控え。店の名前と権限だけで、客の情報は入らない */
 function readSaved(userId: string): Me | undefined {
@@ -40,8 +31,7 @@ export function useMe() {
 		initialData: () => (userId ? readSaved(userId) : undefined),
 		initialDataUpdatedAt: 0,
 		queryFn: async ({ signal }) => {
-			const answer = await apiFetch<Me>("/v1/business/me", { signal });
-			const me = { ...answer, stores: answer.stores.map(toLedgerHour) };
+			const me = await apiFetch<Me>("/v1/business/me", { signal });
 			try {
 				localStorage.setItem(KEY, JSON.stringify({ userId, me }));
 			} catch {

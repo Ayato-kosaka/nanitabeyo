@@ -42,7 +42,7 @@ type Actor = { organizationId: string; userId: string };
 type User = { userId: string; email: string | null };
 
 /**
- * #2194 人を招く。合言葉は 1 回しか出さず、DB にはハッシュだけを置く。
+ * #2194 メンバーを招待する。合言葉は 1 回しか出さず、DB にはハッシュだけを置く。
  *
  * 【設計】
  * - リンクを開いただけでは受けない。会社のメールの検査が、届く前にリンクを開くことがある。
@@ -421,7 +421,7 @@ export class InvitationsService {
   ): Promise<{ token: string; expiresAt: Date }> {
     const token = newSecret(TOKEN_PREFIX);
     const expiresAt = new Date(Date.now() + VALID_DAYS * DAY_MS);
-    // 数は «最後に送ってから 1 日» で数え直す
+    // 数は「最後に送ってから 1 日」で数え直す
     const [row] = await tx.$queryRaw<{ id: string }[]>`
       UPDATE business.invitations i SET
         token_hash = ${hashSecret(token)}, expires_at = ${expiresAt}, status = 'pending',
@@ -493,13 +493,13 @@ type Usable = {
   organizations: { status: string };
   invitation_roles: readonly unknown[];
 };
-/** 使えない理由は分けて返す。«期限切れ» と «取り消し» では、頼む相手への言い方が変わる */
+/** 使えない理由は分けて返す。「期限切れ」と「取り消し」では、頼む相手への言い方が変わる */
 function assertUsable<T extends Usable>(
   invitation: T | null,
 ): asserts invitation is T {
   if (!invitation) throw notFound('INVITATION_NOT_FOUND');
   if (invitation.status === 'accepted') throw conflict('INVITATION_USED');
-  // 招かれた先の店・まとまりが消えていれば、受けても何も開けない
+  // 招かれた先の店・店舗グループが消えていれば、受けても何も開けない
   if (
     invitation.status === 'revoked' ||
     invitation.organizations.status !== 'active' ||
@@ -512,7 +512,7 @@ function assertUsable<T extends Usable>(
   }
 }
 
-/** 店とまとまりの名前。店名は、社内の呼び名が無ければ店舗マスターから読む */
+/** 店と店舗グループの名前。店名は、社内の呼び名が無ければ店舗マスターから読む */
 export async function scopeNames(
   db: Pick<Tx, '$queryRaw'>,
   organizationId: string,

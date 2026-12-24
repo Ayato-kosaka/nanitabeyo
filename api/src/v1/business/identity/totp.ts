@@ -22,7 +22,7 @@ export function toBase32(bytes: Buffer): string {
 export function totpUri(secret: Buffer, account: string): string {
   const issuer = 'なに食べよ 店舗';
   const params = new URLSearchParams({ secret: toBase32(secret), issuer });
-  // 一部の認証アプリは «+» を空白と読まない
+  // 一部の認証アプリは「+」を空白と読まない
   return `otpauth://totp/${encodeURIComponent(`${issuer}:${account}`)}?${params.toString().replaceAll('+', '%20')}`;
 }
 

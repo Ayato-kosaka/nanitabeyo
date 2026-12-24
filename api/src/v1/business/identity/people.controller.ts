@@ -51,8 +51,8 @@ const by = (scope: OrganizationContext, login: Login) => ({
 /**
  * #2194 会社の人・招待・役割。
  *
- * 【設計】同じことの口が «会社» と «店» の 2 つある。1 店だけの店長は会社の口に入れない
- * （全店の権限を持たない）ので、自分の店の人を見る・スタッフを招くのは店の口からする。
+ * 【設計】同じ操作の API が会社と店の 2 つある。1 店だけの店長は会社の APIに入れない
+ * （全店の権限を持たない）ので、自分の店の人を見る・スタッフを招くのは店の APIからする。
  */
 @Controller('v1/business/organizations/:organizationId')
 export class OrganizationPeopleController {

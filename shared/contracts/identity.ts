@@ -1,5 +1,5 @@
 /**
- * #2194 事業者・店・人・共用端末の口（`/v1/business/...`）の入出力。
+ * #2194 事業者・店・人・共用端末の API（`/v1/business/...`）の入出力。
  * API の検査・画面のフォーム・型の 3 つで同じ定義を使う。
  */
 import { z } from "zod";
@@ -24,9 +24,9 @@ export type StoreSummary = {
 	/** この人・この店に開いている、まだ全員に開けていない機能 */
 	features: readonly string[];
 	timeZone: string;
-	/** 営業日が切り替わる時刻。5 なら朝 5 時まで前の日 */
+	/** 営業日が切り替わる時刻。台帳の設定と DB と同じ 24 時を過ぎた形で、29 なら翌朝 5 時まで前の日 */
 	dayEndHour: number;
-	/** 受付箱の «まだ見ていない» 件数 */
+	/** 受付箱の「まだ見ていない」件数 */
 	openInboxCount: number;
 };
 /** `GET /v1/business/me` */
@@ -54,7 +54,7 @@ export type LoginSession = {
 	id: string;
 	startedAt: string;
 	lastSeenAt: string;
-	/** ブラウザが名乗った文字。画面が «iPad の Safari» のように短くする */
+	/** ブラウザが名乗った文字。画面が「iPad の Safari」のように短くする */
 	userAgent: string | null;
 	isCurrent: boolean;
 };
@@ -62,7 +62,7 @@ export type LoginSession = {
 /** `GET /v1/business/me/stores-today`。予約を見られる店だけが並ぶ */
 export type StoreToday = {
 	storeId: string;
-	/** その店の «今日»（営業日） */
+	/** その店の「今日」（営業日） */
 	serviceDate: string;
 	/** 取り消し・来なかった組を除いた、今日の組と人数 */
 	groupCount: number;
@@ -99,7 +99,7 @@ export type RestaurantCandidate = {
 	id: string;
 	name: string;
 	address: string | null;
-	/** 別の事業者が «この店の人» と確かめられている。選べるが、引き継ぎの手続きになる */
+	/** 別の事業者が「この店の人」と確かめられている。選べるが、引き継ぎの手続きになる */
 	isVerifiedByOther: boolean;
 };
 
@@ -129,7 +129,7 @@ export type CreateStoreInput = z.input<typeof createStoreInput>;
 
 // ---- 人と役割 ----
 
-/** storeId も groupId も null なら «全店»。1 人に、同じ範囲の役割は 1 つだけ */
+/** storeId も groupId も null なら「全店」。1 人に、同じ範囲の役割は 1 つだけ */
 export type RoleAssignment = { role: BusinessRole; storeId: string | null; groupId: string | null };
 const assignment = z
 	.object({
@@ -250,7 +250,7 @@ export const updateRoleInput = z.object({
 		.max(200),
 });
 
-// ---- 店のまとまり ----
+// ---- 店舗グループ ----
 
 /** `GET .../organizations/:organizationId/store-groups` */
 export type StoreGroupSummary = {
@@ -259,7 +259,7 @@ export type StoreGroupSummary = {
 	/** 満席のとき、この中のほかの店の空きを案内してよい */
 	sharesAvailability: boolean;
 	storeIds: readonly string[];
-	/** このまとまりに役割を持つ人。店を出し入れすると、この人たちの入れる店が変わる */
+	/** この店舗グループに役割を持つ人。店を出し入れすると、この人たちの入れる店が変わる */
 	memberCount: number;
 };
 /** `POST .../store-groups`・`PUT .../store-groups/:groupId` */
@@ -283,9 +283,9 @@ export type OrganizationSecurity = {
 };
 /** `PUT .../organizations/:organizationId/security` */
 export const updateSecurityInput = z.object({ requireSecondFactor: z.boolean() });
-/** `PUT .../stores/:storeId/pin-policy`。共用端末の «だれ？» の決まり */
+/** `PUT .../stores/:storeId/pin-policy`。共用端末の 担当者の確認の設定 */
 export const storePinPolicyInput = z.object({
-	/** 触らないまま何分で «だれ？» に戻すか */
+	/** 触らないまま何分で 担当者の選択画面に戻すか */
 	pinIdleMinutes: z.number().int().min(1).max(60),
 	/** manager_only は、スタッフの操作を端末の名前で残し、店長の操作のときだけ番号を求める */
 	pinScope: z.enum(["every_write", "manager_only"]),
@@ -296,7 +296,7 @@ export type StorePinPolicy = z.infer<typeof storePinPolicyInput>;
 
 /** `GET /v1/business/stores/:storeId/staff-roster`。PIN を決めた人だけが並ぶ */
 export type StaffMember = { id: string; name: string; role: BusinessRole; pinLength: 4 | 6 };
-/** 店長の PIN は «その場の許可» にも使うので長くする */
+/** 店長の PIN は「その場の許可」にも使うので長くする */
 export const pinLengthOf = (role: BusinessRole): 4 | 6 => (role === "manager" ? 6 : 4);
 
 const pin = z.string().regex(/^(\d{4}|\d{6})$/);
@@ -312,7 +312,7 @@ export type StaffSessionResult = {
 };
 
 /**
- * `POST /v1/business/stores/:storeId/step-up`（共用端末から）。店長が PIN で «この 1 回だけ» 許す。
+ * `POST /v1/business/stores/:storeId/step-up`（共用端末から）。店長が PIN で「この 1 回だけ」許す。
  * method・path・body は、これから送る要求そのもの（path は `/v1/...?...` まで）。返った token を
  * `x-step-up` に付けて同じ要求を送ると通る。1 文字でも違う中身・2 回目・5 分後には通らない。
  * どの操作で要るかは shared/domain/permissions の deviceAccess（`ask_manager`）で先に分かる。
@@ -352,13 +352,13 @@ export const createStaffInput = z.object({
 export type CreateStaffInput = z.input<typeof createStaffInput>;
 /**
  * `PATCH .../staff/:staffId`。店長とそれ以外では番号の桁が違うので、またいで変えると番号は消える（決め直す）。
- * 辞めた人は `POST .../staff/:staffId/leave`、戻った人は `/return`
+ * 退職した人は `POST .../staff/:staffId/leave`、戻った人は `/return`
  */
 export const updateStaffInput = z
 	.object({ name: name(50), role: z.enum(["manager", "staff", "viewer"]), memberId: z.string().uuid().nullable() })
 	.partial();
 export type UpdateStaffInput = z.input<typeof updateStaffInput>;
-/** `PUT .../staff-order`。«だれ？» に並べる順 */
+/** `PUT .../staff-order`。担当者の選択画面に並べる順 */
 export const staffOrderInput = z.object({ staffIds: z.array(z.string().uuid()).min(1).max(500) });
 
 /** `POST /v1/business/stores/:storeId/device-codes`。maxRole はこの端末でできることの上限 */

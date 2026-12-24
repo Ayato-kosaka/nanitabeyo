@@ -42,7 +42,7 @@ export const orgMessages = defineMessages(
 		unverified: "本人確認前",
 		paused: "休止中",
 		closed: "閉店",
-		noStores: "まだ店がありません",
+		noStores: "登録されている店はありません",
 		noStoresBody: "店を追加すると、今日の予約状況がここに表示されます。",
 		noToday: "予約を見る権限がありません",
 		openStore: "{name}の台帳を開く",
@@ -108,7 +108,7 @@ export const orgMessages = defineMessages(
 		linkDone: "閉じる",
 		invitedBy: "{name}さんが招待",
 		expiresOn: "有効期限 {date}",
-		expired: "ログインの有効期限が切れました。ログインし直してください。",
+		expired: "期限切れ",
 		resend: "招待リンクを作り直す",
 		revoke: "招待を取り消す",
 		revokeDone: "招待を取り消しました",
@@ -128,7 +128,7 @@ export const orgMessages = defineMessages(
 		roleSaved: "役割の権限を変更しました",
 		addedN: "追加 {n}件",
 		removedN: "削除 {n}件",
-		// グループ
+		// 店舗グループ
 		groupsTitle: "店舗グループ",
 		groupsLead: "地域やブランドごとに店をまとめると、役割をまとめて設定できます。",
 		addGroup: "グループを作成する",
@@ -231,6 +231,6 @@ export const failureMessages = defineMessages({
 	offline: "インターネットに接続されていません。接続してから、もう一度お試しください。",
 	server: "システムの問題で保存できませんでした。もう一度お試しください。",
 	rateLimited: "操作が続いたため、一時的に制限しています。1 分ほど待ってから、もう一度お試しください。",
-	expired: "ログインの期限が切れました。入り直してください。",
+	expired: "ログインの有効期限が切れました。ログインし直してください。",
 	unknown: "保存できませんでした。もう一度お試しください。",
 });

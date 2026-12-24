@@ -55,7 +55,7 @@ const RESULT_LABELS: Record<AuditLogEntry['result'], string> = {
   failed: '失敗しました',
 };
 
-/** #2194 «だれが・何を・なぜ»。書くのは core の AuditService。ここは読むだけで、消す口は作らない */
+/** #2194 「誰が・何を・なぜ」。書くのは core の AuditService。ここは読むだけで、削除の API は作らない */
 @Injectable()
 export class AuditLogService {
   constructor(
@@ -87,7 +87,7 @@ export class AuditLogService {
     };
   }
 
-  /** 書き出し。«だれが・いつ・なぜ・何件» を残し、履歴そのものにも 1 行足す */
+  /** 書き出し。「誰が・いつ・なぜ・何件」を残し、履歴そのものにも 1 行足す */
   async export(
     scope: Scope,
     { reason, ...filter }: z.output<typeof exportAuditLogsInput>,
@@ -144,7 +144,7 @@ export class AuditLogService {
     );
   }
 
-  /** 会社の口では、最初の店の暦で日を切る（国をまたぐ会社は店の口で見る） */
+  /** 会社の APIでは、最初の店の暦で日を切る（国をまたぐ会社は店の APIで見る） */
   private async timeZoneOf(scope: Scope): Promise<string> {
     const store = await this.transaction.db.stores.findFirst({
       where: {
@@ -179,7 +179,7 @@ export class AuditLogService {
       filter.actorKind && Prisma.sql`a.actor_kind = ${filter.actorKind}`,
       filter.onlyDenied && Prisma.sql`a.result = 'denied'`,
     ].filter((part): part is Prisma.Sql => Boolean(part));
-    // 名前は «いまの名前» を引く。客の名前は引かない（履歴の画面は、客を見られない人も開く）
+    // 名前は「いまの名前」を引く。客の名前は引かない（履歴の画面は、客を見られない人も開く）
     return db.$queryRaw<Row[]>`
       SELECT a.id, a.created_at, a.actor_kind, a.actor_name, a.action, a.result, a.target_type, a.detail, a.store_id,
         dev.name AS device_name, COALESCE(s.display_name, rest.name) AS store_name,

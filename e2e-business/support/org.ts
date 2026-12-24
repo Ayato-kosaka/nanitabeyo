@@ -54,7 +54,7 @@ const storesOf = (kind: OrgKind, permissions: readonly BusinessPermission[]): St
 		permissions,
 		features: [],
 		timeZone: "Asia/Tokyo",
-		dayEndHour: 5,
+		dayEndHour: 29,
 		openInboxCount: 0,
 	} as const;
 	const all: StoreSummary[] = [

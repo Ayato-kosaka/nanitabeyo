@@ -246,7 +246,7 @@ export class DevicesService {
 
   // ---- 人と PIN ----
 
-  /** «だれ？» の一覧。PIN を決めていない人は出さない（選んでも入れない） */
+  /** 担当者の選択画面の一覧。PIN を決めていない人は出さない（選んでも入れない） */
   async roster(storeId: string): Promise<StaffMember[]> {
     const staff = await this.transaction.db.staff.findMany({
       where: { store_id: storeId, is_active: true, pin_hash: { not: null } },
@@ -256,7 +256,7 @@ export class DevicesService {
     return staff.map(toMember);
   }
 
-  /** 名前を選んで PIN を打つ。通れば、次の操作から «その人» になる */
+  /** 名前を選んで PIN を打つ。通れば、次の操作から「その人」になる */
   async openSession(
     store: StoreContext,
     deviceId: string,
@@ -290,7 +290,7 @@ export class DevicesService {
     };
   }
 
-  /** «交代» を押した。端末は «だれ？» に戻る */
+  /** 「交代」を押した。端末は 担当者の選択画面に戻る */
   async closeSession(deviceId: string): Promise<void> {
     await this.transaction.run((tx) =>
       endStaffSessions(tx, { device_id: deviceId }, 'switched'),
@@ -298,7 +298,7 @@ export class DevicesService {
   }
 
   /**
-   * 店長が «この 1 回だけ» 許す。操作者は店長に替わらない（店長が離れたあと、
+   * 店長が「この 1 回だけ」許す。操作者は店長に替わらない（店長が離れたあと、
    * スタッフが店長のまま操作を続けないように）。許しは、これから送る要求の中身に付く。
    */
   async approveOnce(
@@ -355,7 +355,7 @@ export class DevicesService {
   ): Promise<{ name: string; role: string }> {
     const staff = await this.countAttempt(storeId, deviceId, input.staffId);
     if (!isSameText(staff.pin_hash, hashPin(input.staffId, input.pin))) {
-      // 401 にしない。画面は 401 を «端末のログインが切れた» と読む
+      // 401 にしない。画面は 401 を「端末のログインが切れた」と読む
       throw unprocessable('STAFF_PIN_WRONG', undefined, {
         remaining: (STAFF_BLOCK_AT - staff.failed) % STAFF_PAUSE_AT,
       });

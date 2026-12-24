@@ -14,14 +14,13 @@ import { Badge, EmptyState, ErrorState, LinkButton, List, ListRow, SearchField, 
 const messages = defineMessages(
 	{
 		title: "店を選ぶ",
-		filter: "店の名前でさがす",
-		emptyTitle: "まだ店がありません",
-		emptyBody:
-			"店を登録すると、台帳と店ページが使えるようになります。招待を受けた人は、届いたメールのリンクを開いてください。",
+		filter: "店の名前で検索",
+		emptyTitle: "登録されている店はありません",
+		emptyBody: "店を登録すると、台帳と店ページを利用できます。招待を受けた方は、届いたリンクを開いてください。",
 		register: "店を登録する",
 		tryDemo: "お試しの台帳を開く",
 		practice: "練習用",
-		unverified: "本人確認の前",
+		unverified: "本人確認前",
 		paused: "休止中",
 		closed: "閉店",
 	},
@@ -44,7 +43,7 @@ export default function ChooseStoreScreen() {
 	const [params] = useSearchParams();
 	const stores = me.data?.stores ?? [];
 	const today = useStoresToday(stores.length > 0);
-	// 行き先が 1 つに決まる人には選ばせない。«すべての店» から来たとき（?all=1）だけは一覧を見せる
+	// 行き先が 1 つに決まる人には選ばせない。「すべての店」から来たとき（?all=1）だけは一覧を見せる
 	const last = stores.find((store) => store.id === readLastStore()) ?? (stores.length === 1 ? stores[0] : undefined);
 	if (last && !params.has("all")) return <Navigate to={`/app/${last.id}/ledger`} replace />;
 	const shown = stores.filter((store) => store.name.includes(text.trim()));

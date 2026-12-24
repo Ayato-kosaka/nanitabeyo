@@ -100,7 +100,7 @@ describe('事業者と店を作る', () => {
         status: 'unverified',
         role: 'owner',
         timeZone: 'Asia/Tokyo',
-        dayEndHour: 5,
+        dayEndHour: 29,
         openInboxCount: 0,
       }),
     ]);

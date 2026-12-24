@@ -37,7 +37,7 @@ export class LoginSessionsService {
     }));
   }
 
-  /** «どの端末か» は、画面を開いたときに 1 回だけ控える（台帳が数秒おきに来るたびには書かない） */
+  /** 「どの端末か」は、画面を開いたときに 1 回だけ控える（台帳が数秒おきに来るたびには書かない） */
   async remember(login: Login): Promise<void> {
     const origin = this.context.origin();
     const userAgent = origin?.userAgent?.slice(0, 500) ?? null;

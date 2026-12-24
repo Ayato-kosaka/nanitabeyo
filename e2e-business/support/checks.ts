@@ -47,8 +47,10 @@ export async function expectTidy(page: Page): Promise<void> {
 			// 見た目を小さくして、押せる範囲だけ ::after で広げている部品がある（表の行は、行全体に広げている）
 			const after = getComputedStyle(element, "::after");
 			const isSpread = after.position === "absolute";
-			const width = Math.round(Math.max(box.width, isSpread ? Number.parseFloat(after.width) || 0 : 0));
-			const height = Math.round(Math.max(box.height, isSpread ? Number.parseFloat(after.height) || 0 : 0));
+			const spread = isSpread ? Math.max(0, -Number.parseFloat(after.top)) * 2 : 0;
+			const row = isSpread ? [Number.parseFloat(after.width) || 0, Number.parseFloat(after.height) || 0] : [0, 0];
+			const width = Math.round(Math.max(box.width + spread, row[0]!));
+			const height = Math.round(Math.max(box.height + spread, row[1]!));
 			if (height < 44 || width < 44) found.push(`押す所が小さい: ${width}x${height} ${describe(element)}`);
 		}
 		for (const element of document.querySelectorAll("p, h1, h2, h3, button, a, dt, dd, li, label")) {

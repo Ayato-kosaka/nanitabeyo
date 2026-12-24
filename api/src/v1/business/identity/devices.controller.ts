@@ -148,7 +148,7 @@ export class DevicesController {
     return this.devices.closeSession(deviceIdOf(actor));
   }
 
-  /** 店長の «この 1 回だけ»。返った鍵を `x-step-up` に付けて、同じ要求を送り直す */
+  /** 店長の「この 1 回だけ」。返った鍵を `x-step-up` に付けて、同じ要求を送り直す */
   @Post('stores/:storeId/step-up')
   @HttpCode(200)
   @ThrottleAuth()

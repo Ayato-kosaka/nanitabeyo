@@ -28,7 +28,7 @@ type StoreRow = {
   features: { flag: string; enabled: boolean }[];
 };
 
-/** #2194 «自分に見える店と、そこで何ができるか»。画面の出し分けの材料はこれだけ */
+/** #2194 「自分に見える店と、そこで何ができるか」。画面の出し分けの材料はこれだけ */
 @Injectable()
 export class MeService {
   constructor(private readonly transaction: BusinessTransaction) {}
@@ -111,7 +111,7 @@ export class MeService {
     };
   }
 
-  /** 共用端末。店は 1 つで、permissions は «PIN を通せば、この端末でできること»（店長の許しが要るものも含む） */
+  /** 共用端末。店は 1 つで、permissions は「PIN を通せば、この端末でできること」（店長の許しが要るものも含む） */
   async ofDevice(
     context: Context,
     device: { id: string; name: string },
@@ -190,7 +190,7 @@ function toSummary(
     permissions: [...permissions],
     features: [...openFeatures(row.features)],
     timeZone: row.timezone,
-    dayEndHour: row.day_end_hour - 24,
+    dayEndHour: row.day_end_hour,
     openInboxCount: row.open_inbox_count,
   };
 }

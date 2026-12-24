@@ -3,7 +3,7 @@ import { useT } from "../../lib/i18n";
 import { orgMessages } from "./messages";
 import { clockOf } from "./when";
 
-/** 店の 「今日」 を短い文にする。店を選ぶ画面と、会社の店の一覧で同じ言い方を使う */
+/** 店の今日の状態を短い文にする。店を選ぶ画面と、会社の店の一覧で同じ言い方を使う */
 export function useTodayText() {
 	const t = useT(orgMessages);
 	const web = (today: StoreToday, timeZone: string) => {
@@ -19,7 +19,7 @@ export function useTodayText() {
 		webLine: (today: StoreToday, timeZone: string) => `${t("colWeb")} ${web(today, timeZone)}`,
 		guests: ({ groupCount, coverCount }: StoreToday) =>
 			groupCount === 0 ? t("noGroups") : t("groupsCovers", { groups: groupCount, covers: coverCount }),
-		/** 手を打つこと。無ければ空 */
+		/** 対応が必要なこと。無ければ空 */
 		attention: (today: StoreToday) =>
 			[
 				today.openInboxCount > 0 && t("inbox", { n: today.openInboxCount }),

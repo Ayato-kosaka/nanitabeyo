@@ -24,7 +24,7 @@ type Login = NonNullable<NonNullable<BusinessRequest['business']>['login']>;
 type ListInput = z.output<typeof listAuditLogsInput>;
 type ExportInput = z.output<typeof exportAuditLogsInput>;
 
-/** #2194 操作の履歴。会社の口は全店ぶん、店の口はその店ぶんだけ（1 店だけの店長が見る） */
+/** #2194 操作の履歴。会社の APIは全店ぶん、店の APIはその店ぶんだけ（1 店だけの店長が見る） */
 @Controller('v1/business')
 export class AuditLogController {
   constructor(private readonly logs: AuditLogService) {}

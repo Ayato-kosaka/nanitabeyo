@@ -28,7 +28,9 @@ export default function MySettingsScreen() {
 				</Section>
 				<SecondFactorSection />
 				<SessionsSection />
-				<Section title={t("theme")} description="暗い店内では «暗い» が見やすくなります。この端末だけに効きます。">
+				<Section
+					title={t("theme")}
+					description="暗い店内では「暗い」にすると見やすくなります。この端末だけの設定です。">
 					<ChipGroup<ThemeChoice>
 						label={t("theme")}
 						value={theme}

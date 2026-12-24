@@ -27,7 +27,7 @@ import {
 /** 10 回まちがえたら、店長が番号を決め直すまで止まる */
 export const STAFF_BLOCK_AT = 10;
 
-/** #2194 店の名簿。共用端末の «だれ？» に並ぶ人で、自分のログイン（メンバー）を持たない人もいる */
+/** #2194 店の名簿。共用端末の 担当者の選択画面に並ぶ人で、自分のログイン（メンバー）を持たない人もいる */
 @Injectable()
 export class StaffService {
   constructor(
@@ -66,7 +66,7 @@ export class StaffService {
           store_id: store.storeId,
           name: input.name,
           role: input.role,
-          // 足した人は «だれ？» の最後に並ぶ
+          // 追加した人は 担当者の選択画面の最後に並ぶ
           sort_order: await this.nextOrder(tx, store.storeId),
         },
         skipDuplicates: true,
@@ -127,7 +127,7 @@ export class StaffService {
     await this.transaction.run((tx) => this.writePin(tx, store, staffId, pin));
   }
 
-  /** 辞めた。番号を消し、«だれ？» から外す。名前は予約の履歴のために残る */
+  /** 退職。暗証番号を削除し、担当者の選択画面から外す。名前は予約の履歴のために残る */
   async leave(store: StoreContext, staffId: string): Promise<void> {
     await this.transaction.run(async (tx) => {
       const count = await markStaffLeft(
@@ -167,7 +167,7 @@ export class StaffService {
     });
   }
 
-  /** «だれ？» に並べる順。一覧に無い人（ほかの人がいま足した）は、後ろにそのまま残る */
+  /** 担当者の選択画面に並べる順。一覧に無い人（ほかの人がいま追加した）は、後ろにそのまま残る */
   async reorder(
     store: StoreContext,
     staffIds: readonly string[],

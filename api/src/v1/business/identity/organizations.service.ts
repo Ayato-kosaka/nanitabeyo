@@ -154,7 +154,7 @@ export class OrganizationsService {
         if (mine === 0) throw conflict('ALREADY_EXISTS');
         return;
       }
-      // 台帳の口は «必ず 1 行ある» を前提にする
+      // 台帳の APIは「必ず 1 行ある」を前提にする
       await tx.store_settings.create({
         data: { store_id: id },
         select: { store_id: true },

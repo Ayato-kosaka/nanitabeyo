@@ -16,7 +16,7 @@ import { lockPeople } from './people-access';
 
 type Input = z.output<typeof storeGroupInput>;
 
-/** #2194 店のまとまり（地域・ブランド）。役割をまとめて付ける先と、満席の案内を回し合う範囲になる */
+/** #2194 店舗グループ（地域・ブランド）。役割をまとめて付ける先と、満席の案内を回し合う範囲になる */
 @Injectable()
 export class StoreGroupsService {
   constructor(
@@ -97,7 +97,7 @@ export class StoreGroupsService {
     });
   }
 
-  /** 役割の付いているまとまりは消せない。消すと、その人たちが何の知らせも無く店に入れなくなる */
+  /** 役割の付いている店舗グループは消せない。消すと、その人たちが何の知らせも無く店に入れなくなる */
   async delete(organizationId: string, groupId: string): Promise<void> {
     await this.transaction.run(async (tx) => {
       await lockPeople(tx, organizationId);

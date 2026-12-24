@@ -9,7 +9,7 @@ import {
   type StoreContext,
 } from '../../../core/business';
 
-/** #2194 会社と店の «入り方の決まり» */
+/** #2194 会社と店の セキュリティの設定 */
 @Injectable()
 export class SecurityService {
   constructor(

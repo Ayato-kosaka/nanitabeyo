@@ -22,7 +22,7 @@ import { StoreGroupsService } from './store-groups.service';
 
 type GroupInput = z.output<typeof storeGroupInput>;
 
-/** #2194 会社の «店のまとまり» と «入り方の決まり» */
+/** #2194 会社の「店舗グループ」と セキュリティの設定 */
 @Controller('v1/business')
 export class CompanyController {
   constructor(
@@ -38,7 +38,7 @@ export class CompanyController {
     return this.groups.list(organizationId);
   }
 
-  // まとまりに店を出し入れすると «だれがどの店に入れるか» が変わるので、人の権限と同じ強さにする
+  // 店舗グループに店を出し入れすると「誰がどの店に入れるか」が変わるので、人の権限と同じ強さにする
   @Post('organizations/:organizationId/store-groups')
   @RequireBusinessPermission('member:write', { allow: ['member'] })
   createGroup(
