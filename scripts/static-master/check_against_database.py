@@ -26,7 +26,7 @@ if (urllib.parse.urlparse(DATABASE_URL).hostname or "localhost") not in ("localh
     sys.exit("自分用の DB にだけ当ててください")
 
 USER, ROLE, PERMISSION, FAMILY, VARIANT = (str(uuid.uuid4()) for _ in range(5))
-SECRET_PROMPT = "目印のプロンプト全文"
+SECRET_PROMPT = "確認用のプロンプト全文"
 MASTERS: dict[str, list[dict]] = {
     "config": [
         {"key": "is_maintenance", "value": "false", "description": "全部を止める"},
