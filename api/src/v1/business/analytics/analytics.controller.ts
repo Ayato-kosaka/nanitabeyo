@@ -2,6 +2,8 @@ import { Controller, Get } from '@nestjs/common';
 import {
   analyticsPeriodInput,
   type AnalyticsPeriodInput,
+  type DayReport,
+  dayReportInput,
   type DiscoveryReport,
   type ReservationReport,
   type WeekReport,
@@ -14,17 +16,19 @@ import {
   type StoreContext,
   ZodQuery,
 } from '../../../core/business';
+import { DayReportService } from './day-report.service';
 import { DiscoveryReportService } from './discovery-report.service';
 import { ReservationReportService } from './reservation-report.service';
 import { WeekReportService } from './week-report.service';
 
-/** #2194 分析の 3 画面。売上は、別の権限（analytics:read_sales）がある人にだけ返す */
+/** #2194 分析の 3 画面と日報。売上は、別の権限（analytics:read_sales）がある人にだけ返す */
 @Controller('v1/business/stores/:storeId/analytics')
 export class AnalyticsController {
   constructor(
     private readonly weeks: WeekReportService,
     private readonly discoveries: DiscoveryReportService,
     private readonly bookings: ReservationReportService,
+    private readonly days: DayReportService,
   ) {}
 
   @Get('week')
@@ -52,5 +56,14 @@ export class AnalyticsController {
     @ZodQuery(analyticsPeriodInput) period: AnalyticsPeriodInput,
   ): Promise<ReservationReport> {
     return this.bookings.read(store, period);
+  }
+
+  @Get('day')
+  @RequireBusinessPermission('analytics:read')
+  day(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(dayReportInput) { date }: z.output<typeof dayReportInput>,
+  ): Promise<DayReport> {
+    return this.days.read(store, date);
   }
 }

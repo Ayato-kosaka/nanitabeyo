@@ -132,6 +132,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"payment_account.payout_schedule_changed": "売上の入金の頻度を変更しました",
 	"payment_account.stores_changed": "受取口座を使用する店舗を変更しました",
 	"export.created": "会社のデータをまとめて書き出しました",
+	"guest.exported": "お客様の情報を書き出しました",
+	"report.exported": "店舗のデータを書き出しました",
 	"sso.saved": "会社のアカウントでのログイン（SSO）を設定しました",
 	"support.closed": "お問い合わせを完了にしました",
 	"store.created": "店舗を追加しました",

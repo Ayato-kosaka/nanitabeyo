@@ -10,6 +10,7 @@ import { CompanyModule } from './company/company.module';
 import { ContentModule } from './content/content.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { PublicCouponsModule } from './coupons/public-coupons.module';
+import { ExportsModule } from './exports/exports.module';
 import { IdentityModule } from './identity/identity.module';
 import { LeadsModule } from './leads/leads.module';
 import { LedgerModule } from './ledger/ledger.module';
@@ -51,6 +52,7 @@ import { VoiceModule } from './voice/voice.module';
     AnalyticsModule,
     CouponsModule,
     PublicCouponsModule,
+    ExportsModule,
     LeadsModule,
     PosConnectionModule,
   ],

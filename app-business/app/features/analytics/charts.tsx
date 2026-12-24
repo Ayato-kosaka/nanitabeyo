@@ -199,7 +199,7 @@ const Head = ({ isNumber, children }: { isNumber?: boolean; children: ReactNode 
 function ChartTable({ children }: { children: ReactNode }) {
 	const t = useT(analyticsMessages);
 	return (
-		<details>
+		<details className="no-print">
 			<summary className="inline-flex min-h-tap cursor-pointer list-none items-center text-note font-semibold text-ink-2 underline underline-offset-4 [&::-webkit-details-marker]:hidden">
 				{t("showTable")}
 			</summary>
