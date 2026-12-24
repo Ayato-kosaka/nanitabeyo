@@ -43,7 +43,10 @@ export class VoiceStoreService {
     private readonly availability: GuestAvailability,
   ) {}
 
-  async read({ storeId, isDemo }: StoreContext): Promise<VoiceProfile> {
+  async read({
+    storeId,
+    isDemo,
+  }: Pick<StoreContext, 'storeId' | 'isDemo'>): Promise<VoiceProfile> {
     const { db } = this.transaction;
     const nowMs = Date.now();
     const [guestStore, row, texts, page] = await Promise.all([

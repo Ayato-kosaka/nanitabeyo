@@ -211,7 +211,7 @@ describe('予約を受ける', () => {
       store.at(20),
     ]);
     // 画面は、この ID の予約を台帳で選んだ状態にして見せる
-    expect(call.latest.draft?.holdReservationId).toBe(held[0]!.id);
+    expect(call.latest.draft?.holdReservationId).toBe(held[0].id);
     await call.hangUp();
     expect((await bookings()).some(({ status }) => status === 'hold')).toBe(
       false,

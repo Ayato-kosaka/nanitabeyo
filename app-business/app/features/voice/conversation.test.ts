@@ -138,6 +138,26 @@ describe("文字の会話", () => {
 		expect(conversation.state.get().call!.turns).toHaveLength(3);
 	});
 
+	it("つながる前に画面を閉じたら、つながった通話を切る", async () => {
+		const { conversation, api } = setUp();
+		const starting = conversation.start(null, true);
+		conversation.dispose();
+		await starting;
+		expect(api.end).toHaveBeenCalledTimes(1);
+		expect(conversation.state.get().call).toBeNull();
+	});
+
+	it("切れなかったときは、もう一度切れる", async () => {
+		const { conversation, api } = setUp();
+		await conversation.start(null, false);
+		api.end.mockRejectedValueOnce(new ApiError({ kind: "server" }));
+		await conversation.hangUp();
+		expect(conversation.state.get()).toMatchObject({ phase: "waiting", problem: "end_failed" });
+		expect(conversation.canRetry).toBe(false);
+		await conversation.hangUp();
+		expect(conversation.state.get().phase).toBe("ended");
+	});
+
 	it("画面を閉じたら切る。終わった通話は切り直さない", async () => {
 		const { conversation, api } = setUp();
 		await conversation.start(null, false);

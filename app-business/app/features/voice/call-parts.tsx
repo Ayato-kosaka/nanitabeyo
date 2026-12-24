@@ -1,10 +1,11 @@
 import type { VoiceCall, VoiceCallSummary, VoiceTurnView } from "@shared/contracts/voice";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Link } from "react-router";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Badge, LinkButton, type BadgeTone } from "../../ui";
+import { Badge, type BadgeTone } from "../../ui";
 import { messageKindMessages, outcomeMessages, voiceMessages } from "./messages";
 
 const TONES: Partial<Record<NonNullable<VoiceCallSummary["outcome"]>, BadgeTone>> = {
@@ -36,14 +37,18 @@ export function Transcript({
 	className?: string;
 }) {
 	const t = useT(voiceMessages);
-	const endRef = useRef<HTMLLIElement>(null);
+	const listRef = useRef<HTMLOListElement>(null);
 	useEffect(() => {
-		if (isLive) endRef.current?.scrollIntoView({ block: "end" });
+		// scrollIntoView は使わない（外側の画面まで一緒に動く）
+		if (isLive && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
 	}, [isLive, turns.length, pendingText]);
 	return (
 		<ol
+			ref={listRef}
 			aria-label={t("transcript")}
 			aria-live={isLive ? "polite" : undefined}
+			// 会話が長くなると中だけが動く。キーボードでも読み返せるように
+			tabIndex={isLive ? 0 : undefined}
 			className={cx("flex flex-col gap-3", className)}>
 			{turns.map((turn, index) => (
 				<Bubble
@@ -59,7 +64,6 @@ export function Transcript({
 					{pendingText}
 				</Bubble>
 			)}
-			{isLive && <li ref={endRef} aria-hidden className="h-px" />}
 		</ol>
 	);
 }
@@ -115,13 +119,12 @@ export function CallResults({ call }: { call: VoiceCall }) {
 					key={`${item.reservationId}-${index}`}
 					className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
 					<span className="text-body font-semibold">{t(done[item.kind][item.isRequest ? 1 : 0])}</span>
-					<LinkButton
+					<Link
 						to={`/app/${store.id}/reservations/${item.reservationId}?date=${item.serviceDate}`}
-						variant="quiet"
-						className="-mr-4 underline underline-offset-4">
+						className="inline-flex min-h-tap items-center gap-1 text-body font-semibold underline underline-offset-4">
 						{t("openReservation", { code: item.code })}
 						<ArrowRight aria-hidden className="size-4" />
-					</LinkButton>
+					</Link>
 				</li>
 			))}
 			{call.messages.map((message, index) => (

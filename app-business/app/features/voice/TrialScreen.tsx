@@ -205,6 +205,7 @@ function StartForm({
 const PROBLEMS = {
 	start_failed: "problemStart",
 	send_failed: "problemSend",
+	end_failed: "problemEnd",
 	offline: "problemOffline",
 	moved_on: "problemMovedOn",
 	blocked: "problemBlocked",
@@ -239,16 +240,17 @@ function Talk({ conversation, state }: { conversation: Conversation; state: Conv
 	const { phase, call, problem, pendingText, isVoice } = state;
 	if (!call) return null;
 	if (phase === "ended") return <Ended conversation={conversation} state={state} />;
-	const canRetry = problem === "send_failed" || problem === "offline";
 	return (
 		<div className="flex flex-col gap-4">
 			<Transcript
 				turns={call.turns}
 				pendingText={pendingText}
 				isLive
-				className="max-h-[max(240px,calc(100dvh-420px))] overflow-y-auto pr-1"
+				className="max-h-[max(200px,calc(100dvh-420px))] overflow-y-auto pr-1 max-md:max-h-[max(200px,calc(100dvh-530px))]"
 			/>
-			{problem && <ProblemNotice problem={problem} onRetry={canRetry ? () => conversation.retry() : undefined} />}
+			{problem && (
+				<ProblemNotice problem={problem} onRetry={conversation.canRetry ? () => conversation.retry() : undefined} />
+			)}
 			<div className="flex min-h-tap flex-wrap items-center justify-between gap-2">
 				<p role="status" className="flex items-center gap-2 text-body font-semibold">
 					{phase === "listening" && <Mic aria-hidden className="size-5 text-danger" />}

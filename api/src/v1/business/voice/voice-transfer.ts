@@ -11,10 +11,8 @@ export class VoiceTransfer {
   /** 実際の電話ではない。画面に «お試し» と出す */
   readonly isMock = true;
 
-  connect(_input: {
+  connect: (call: {
     callId: string;
     toPhoneE164: string;
-  }): Promise<'connected' | 'no_answer'> {
-    return Promise.resolve('connected');
-  }
+  }) => Promise<'connected' | 'no_answer'> = () => Promise.resolve('connected');
 }

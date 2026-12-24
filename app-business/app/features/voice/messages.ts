@@ -125,7 +125,8 @@ export const voiceMessages = defineMessages({
 	// 失敗
 	problemStart: "電話をかけられませんでした。もう一度お試しください。",
 	problemSend: "送信できませんでした。もう一度送ってください。",
-	problemOffline: "インターネットにつながっていません。つながったら、もう一度送ってください。",
+	problemEnd: "電話を切れませんでした。もう一度お試しください。",
+	problemOffline: "インターネットにつながっていません。つながってから、もう一度お試しください。",
 	problemMovedOn: "別の画面でこの通話が進んでいました。最新の会話を表示しています。",
 	problemBlocked: "マイクの使用が許可されていません。ブラウザの設定で許可するか、文字で入力してください。",
 	problemNoMicrophone: "マイクが見つかりません。文字で入力してください。",
@@ -209,6 +210,7 @@ export const settingsMessages = defineMessages({
 	maxPartyOwn: "電話だけ少なくする",
 	maxPartyHint: "これより多い人数は、店の人につなぐか、伝言を預かります。",
 	partyUnit: "名まで",
+	allowTitle: "予約の変更と取消",
 	allowChange: "予約の変更を受ける",
 	allowCancel: "予約の取消を受ける",
 	allowBody: "電話番号・日時・お名前で本人を確認してから受けます。",
