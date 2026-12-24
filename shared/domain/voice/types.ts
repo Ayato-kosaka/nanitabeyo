@@ -341,6 +341,8 @@ export type DialogueState = {
 	nameMisses: number;
 	/** 途中でさえぎられた復唱の数 */
 	cutReadbacks: number;
+	/** 暴言に、受けられないと伝えたことがある。続けば電話を終える */
+	hasWarned: boolean;
 	/** 話が進まず、店へ渡したことがある。その後も進まなければ、電話を終える */
 	hasGivenUp: boolean;
 	/** «来週»«2 月» とだけ言われた幅。日が決まるまで、次の発言の «9 日»«金曜» をこの中で読む */

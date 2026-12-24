@@ -8,6 +8,7 @@
  * - 返事に出す下書きは、復唱で客に読み上げる内容と同じ範囲。本人と確かめる前の予約は出さない。
  */
 import { z } from "zod";
+import type { CallConfidence, CallDoubt } from "../domain/voice/assess";
 import type { MessageKind, VoiceOutcome, VoicePurpose } from "../domain/voice/types";
 import { idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
 
@@ -45,6 +46,8 @@ export type VoiceFactInput = z.output<typeof factSchema>;
 export const voiceSettingsInput = z.object({
 	/** 読んだときの番号。まだ保存したことが無ければ 0 */
 	lockNo: z.number().int().min(0),
+	/** お客様からの電話に AI が応答する。番号がつながっている店だけで効く */
+	isAnswering: z.boolean(),
 	confirmMode: z.enum(CONFIRM_MODES),
 	/** 電話で名乗る店の名前。空なら店名 */
 	greetingName: optionalTextSchema(60),
@@ -78,6 +81,8 @@ export type VoiceSettings = VoiceSettingsInput & {
 	/** ネット予約の受付。止めている間は、電話の AI も予約を受けない */
 	reception: "open" | "paused" | "off";
 	webMaxParty: number;
+	/** この店のために用意した電話番号。まだ無ければ null */
+	phone: { e164: string; isActive: boolean; /** 店の電話からの転送で、1 度でも着信した */ hasReceived: boolean } | null;
 	/** 店のページに書いてあって、そのまま答えること */
 	pageFacts: readonly { label: string; answer: string }[];
 };
@@ -86,7 +91,45 @@ export type VoiceSettings = VoiceSettingsInput & {
 export type VoiceTrialSetup = Pick<VoiceSettings, "isPractice" | "reception" | "voiceName" | "speakingRate"> & {
 	/** 実際に使う確定方法。練習用ではない店では、いつも test */
 	confirmMode: VoiceConfirmMode;
+	/** 音声モデルとの通話を、いま始められるか */
+	live: VoiceLiveState;
+	/** 音声モデルの代役につないでいる */
+	isLiveMock: boolean;
 };
+
+// ---- 音声モデルとの通話 --------------------------------------------------------
+
+export const VOICE_LIVE_STATES = [
+	"ready",
+	/** 鍵を設定していない */
+	"not_configured",
+	/** この店の 1 日の件数・全店舗の 1 か月の分数・費用の上限 */
+	"daily_calls",
+	"monthly_minutes",
+	"monthly_cost",
+] as const;
+export type VoiceLiveState = (typeof VOICE_LIVE_STATES)[number];
+
+/**
+ * 音声の線（WebSocket）のパス。後ろに通話の ID が付く。
+ *
+ * つないだら最初に `{"event":"websocket:connected","ticket":"…"}` を送る。合わなければ、理由なしに切れる。
+ * その後は、音声（16bit モノラル PCM・LINE_RATE）を 20 ミリ秒ずつ両方向に流す。
+ */
+export const LINE_PATH = "/v1/voice/line";
+export const LINE_RATE = 24_000;
+/** サーバーから線に届く知らせ。clear と notify は、電話の会社と同じ形 */
+export type LineMessage =
+	| { action: "clear" }
+	/** ここまで流し終えたら、`{"event":"websocket:notify","payload":…}` を送り返す */
+	| { action: "notify"; payload: { mark: string } }
+	/** 会話が進んだ。通話を読み直す */
+	| { event: "call:advanced" }
+	/** 音声モデルにつながらない。この後に切れる */
+	| { event: "call:unavailable" };
+
+/** 画面と API のドメインの間の中継は WebSocket を通さないので、つなぐ先はサーバーが全部を決めて返す */
+export type VoiceLiveTicket = { url: string; ticket: string };
 
 // ---- 通話 --------------------------------------------------------------------
 
@@ -133,7 +176,11 @@ export const VOICE_OUTCOMES = [
 	"abandoned",
 	"error",
 ] as const satisfies readonly VoiceOutcome[];
-export const voiceCallListInput = pageInput.extend({ outcome: queryList(VOICE_OUTCOMES).optional() });
+export const voiceCallListInput = pageInput.extend({
+	outcome: queryList(VOICE_OUTCOMES).optional(),
+	/** 確度が低い通話だけ */
+	needsCheck: z.enum(["true", "false"]).optional(),
+});
 export type VoiceCallListInput = z.output<typeof voiceCallListInput>;
 
 export type VoiceTurnView = {
@@ -174,6 +221,30 @@ export type VoiceWrittenView = {
 	serviceDate: string;
 };
 
+/** 店の人が、AI の取った予約のどこを直したか。同じ項目を何度直しても、最初と最後の 1 組 */
+export const CORRECTION_FIELDS = [
+	"status",
+	"startMs",
+	"partySize",
+	"childCount",
+	"seatType",
+	"courses",
+	"guestName",
+	"guestPhone",
+	"allergies",
+	"guestRequest",
+] as const;
+export type VoiceCorrectionView = {
+	reservationId: string;
+	field: (typeof CORRECTION_FIELDS)[number];
+	/** startMs と人数は数、ほかは表示する言葉。空にした・空だったときは null */
+	from: string | number | null;
+	to: string | number | null;
+	/** 直した人。共用端末からで、名前が無ければ null */
+	byName: string | null;
+	atMs: number;
+};
+
 export type VoiceCallSummary = {
 	id: string;
 	channel: "browser" | "phone";
@@ -188,6 +259,10 @@ export type VoiceCallSummary = {
 	/** 見る権限が無い・非通知・保存期間を過ぎたときは null */
 	callerPhoneE164: string | null;
 	reservation: { id: string; serviceDate: string; code: string } | null;
+	/** AI の聞き取りの確かさ。予約の書き込みが無い通話は null */
+	confidence: CallConfidence | null;
+	/** 確度を下げた理由 */
+	doubts: readonly CallDoubt[];
 	rating: "good" | "bad" | null;
 	/** 保存期間を過ぎて、会話の内容を消した */
 	isPurged: boolean;
@@ -196,7 +271,11 @@ export type VoiceCallList = Page<VoiceCallSummary>;
 
 export type VoiceCall = VoiceCallSummary & {
 	confirmMode: VoiceConfirmMode;
+	/** 本物の電話の全文はここに入れない。voice:listen で別に読む（VoiceTranscript） */
 	turns: readonly VoiceTurnView[];
+	/** 別に読む発言の数 */
+	lockedTurnCount: number;
+	corrections: readonly VoiceCorrectionView[];
 	/** 通話中だけ */
 	draft: VoiceDraftView | null;
 	written: readonly VoiceWrittenView[];
@@ -206,3 +285,6 @@ export type VoiceCall = VoiceCallSummary & {
 	/** 会話の内容を消す日時 */
 	purgeAfterMs: number | null;
 };
+
+/** `GET .../calls/:callId/transcript`。本物の電話の全文 */
+export type VoiceTranscript = { turns: readonly VoiceTurnView[] };

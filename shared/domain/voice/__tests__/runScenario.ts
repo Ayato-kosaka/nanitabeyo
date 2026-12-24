@@ -1,6 +1,7 @@
 /**
  * 台本を規則の会話へ流し、台帳の最後の状態と突き合わせる。
  */
+import { assessCall } from "../assess";
 import { converse, transcript, type ConverseResult, type VoiceEvent } from "../dialogue";
 import { createVoiceSession } from "../desk";
 import { createMockLedger, type MockLedger } from "../mockLedger";
@@ -10,10 +11,12 @@ import type { VoiceEnv, VoiceSession, VoiceStore } from "../types";
 import { toInstant } from "../../serviceDate";
 import { brokenPromises, spyOn, wrongConfirmations, type Write } from "./audit";
 
+/** 台本の合否に使う台帳の最後の状態。模擬の台帳でも、Postgres の台帳から読んだものでもよい */
+export type LedgerView = Pick<MockLedger, "reservations" | "inbox" | "waitlist" | "changeRequests">;
 export type Played = {
 	session: VoiceSession;
 	writes: readonly Write[];
-	ledger: MockLedger;
+	ledger: LedgerView;
 	store: VoiceStore;
 	replies: string[];
 	nowMs: number;
@@ -82,7 +85,7 @@ export function setUp(
 	return { store, ledger, writes, clock, env, session };
 }
 
-export const promisesOf = (session: VoiceSession, ledger: MockLedger): string[] =>
+export const promisesOf = (session: VoiceSession, ledger: LedgerView): string[] =>
 	brokenPromises(session, {
 		inbox: ledger.inbox(),
 		waitlist: ledger.waitlist().length,
@@ -145,6 +148,7 @@ const KEYS = [
 export function differences(scenario: Scenario, played: Played): string[] {
 	const { session, ledger, replies } = played;
 	const problems = [...wrongConfirmations(session, played.writes), ...promisesOf(session, ledger)];
+	if (assessCall(session).doubts.includes("claimed")) problems.push("書けていない予約を «お取りしました» と言った");
 	scenario.steps.forEach((step, i) => {
 		for (const word of step.ai ?? [])
 			if (!replies[i].includes(word)) problems.push(`${i + 1} 番目の返事に «${word}» が無い: ${replies[i]}`);

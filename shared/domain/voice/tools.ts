@@ -645,7 +645,8 @@ async function readBack(s: VoiceSession, kind: ReadbackKind, env: VoiceEnv): Pro
 	const allowed = { create: true, change: env.store.allowChange, cancel: env.store.allowCancel }[kind];
 	if (!allowed) return no("needs_staff", kind === "change" ? JA.changeNotAccepted : JA.cancelNotAccepted);
 	if (kind !== "cancel" && hasSevereAllergy(s)) return no("needs_staff", JA.severeAllergy, { reason: "allergy" });
-	if (kind === "change" && s.purpose !== "change") s.draft = overlayChanges(EMPTY_DRAFT, s.target!);
+	if (kind === "change" && (s.purpose !== "change" || !slotOf(s.draft)))
+		s.draft = overlayChanges(EMPTY_DRAFT, s.target!);
 	s.purpose = kind;
 	if (kind !== "cancel") {
 		if (kind === "create") {
@@ -758,6 +759,8 @@ async function findReservations(s: VoiceSession, args: Args, env: VoiceEnv): Pro
 	};
 	if (s.purpose !== purpose) s.draft = { ...EMPTY_DRAFT };
 	s.purpose = purpose;
+	// 探し直して見つからなければ、前に見つけた予約も変えない
+	s.target = null;
 	switch (await identifyBooking(s, env)) {
 		case "found":
 			s.draft = purpose === "change" ? overlayChanges(EMPTY_DRAFT, s.target!) : s.draft;
