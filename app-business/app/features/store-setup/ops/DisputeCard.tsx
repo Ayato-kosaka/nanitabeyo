@@ -7,7 +7,7 @@ import { useSettingsSend } from "../api";
 import { dateOf } from "../dates";
 import { FormError } from "../SettingsPage";
 import { opsMessages } from "./messages";
-import { StoreFacts, waitedText } from "./parts";
+import { OpenDocument, StoreFacts, waitedText } from "./parts";
 
 /** 同じ店を 2 つの会社が名乗っている。移すと前の会社の受付が止まるので、必ず確かめの窓を通す */
 export function DisputeCard({ item }: { item: DisputeReview }) {
@@ -37,10 +37,12 @@ export function DisputeCard({ item }: { item: DisputeReview }) {
 				<section className="flex flex-col gap-2">
 					<h3 className="text-body font-semibold">{t("current")}</h3>
 					<StoreFacts store={item.current} />
+					<DocumentOf id={item.currentDocumentId} />
 				</section>
 				<section className="flex flex-col gap-2">
 					<h3 className="text-body font-semibold">{t("claimant")}</h3>
 					<StoreFacts store={item.claimant} />
+					<DocumentOf id={item.claimantDocumentId} />
 				</section>
 			</div>
 			{item.status === "open" && (
@@ -70,4 +72,9 @@ export function DisputeCard({ item }: { item: DisputeReview }) {
 			)}
 		</>
 	);
+}
+
+function DocumentOf({ id }: { id: string | null }) {
+	const t = useT(opsMessages);
+	return id ? <OpenDocument verificationId={id} /> : <p className="text-note text-ink-3">{t("noDocument")}</p>;
 }

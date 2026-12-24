@@ -121,7 +121,7 @@ function Wizard({ store, setup }: { store: StoreSummary; setup: SetupStatus }) {
 											<span aria-hidden className="mx-0.5 size-3.5 shrink-0 rounded-full border border-line-input" />
 										)}
 										<span className="flex-1">{name(item.step)}</span>
-										<span className="text-sub text-ink-3">
+										<span className="relative text-sub text-ink-3">
 											{item.state === "skipped" ? (
 												t("skipped")
 											) : (

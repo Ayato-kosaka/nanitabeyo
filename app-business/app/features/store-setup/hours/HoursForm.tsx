@@ -191,11 +191,14 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 }
 
 /** «月〜木・日 17:00〜23:00» の形に畳んだ 1 週間。はじめての設定の確かめに出す */
-export function weekSummary(week: WeekHours, closedLabel: string): string[] {
+export function weekSummary(week: WeekHours): { days: string; slots: string[] }[] {
 	const groups = new Map<string, number[]>();
 	for (const day of [1, 2, 3, 4, 5, 6, 0]) {
-		const key = week[day]!.map(formatSlot).join("、") || closedLabel;
+		const key = week[day]!.map(formatSlot).join("、");
 		groups.set(key, [...(groups.get(key) ?? []), day]);
 	}
-	return [...groups].map(([text, days]) => `${days.map((day) => DAY_NAMES[day]).join("・")}　${text}`);
+	return [...groups].map(([, days]) => ({
+		days: days.map((day) => DAY_NAMES[day]).join("・"),
+		slots: week[days[0]!]!.map(formatSlot),
+	}));
 }

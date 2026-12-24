@@ -370,7 +370,7 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 				onDiscard={discard}
 			/>
 			{hasTried && issues[0] && (
-				<p className="sr-only" role="alert">
+				<p className="sr-only top-0" role="alert">
 					{issue(issues[0].problem)}
 				</p>
 			)}

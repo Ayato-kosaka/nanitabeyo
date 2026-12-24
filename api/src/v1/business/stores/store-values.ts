@@ -3,7 +3,7 @@ import type { ValueSource } from '@shared/contracts/stores';
 import { toServiceTime } from '@shared/domain/serviceDate';
 
 /**
- * #2194 画面が読んだ中身の印。送り返された印が違えば、その間にほかの人が直している。
+ * #2194 画面が読んだ中身の版の番号。送り返された番号が違えば、その間にほかの人が直している。
  * 行ごとの番号（lock_no）ではなく中身から作るので、何枚の表にまたがる画面でも 1 つで足りる。
  */
 export const revisionOf = (value: unknown): string =>

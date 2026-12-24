@@ -1,4 +1,4 @@
-import { formatSlot, type WeekHours } from "@shared/domain/storeHours";
+import { formatClock, formatSlot, type WeekHours } from "@shared/domain/storeHours";
 import { useT } from "../../../lib/i18n";
 import { DAY_NAMES, DAY_ORDER, hoursMessages } from "./messages";
 
@@ -34,9 +34,16 @@ export function WeekPicture({ week }: { week: WeekHours }) {
 							{week[day]!.map((slot) => (
 								<span
 									key={slot.openMinute}
-									className="absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-s border border-line-input bg-brand-tint px-1 text-sub font-semibold whitespace-nowrap text-ink"
+									className="@container absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-s border border-line-input bg-brand-tint text-sub font-semibold whitespace-nowrap text-ink"
 									style={{ left: at(slot.openMinute), right: `calc(100% - ${at(slot.closeMinute)})` }}>
-									{formatSlot(slot)}
+									<span className="sr-only">{formatSlot(slot)}</span>
+									{/* 昼の営業のように幅が足りない帯は、開始時刻のみを表示する。両端が切れた時刻は読み違える */}
+									<span aria-hidden className="hidden @min-[6.5rem]:inline">
+										{formatSlot(slot)}
+									</span>
+									<span aria-hidden className="@min-[6.5rem]:hidden">
+										{formatClock(slot.openMinute)}〜
+									</span>
 								</span>
 							))}
 						</span>

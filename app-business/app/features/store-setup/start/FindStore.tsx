@@ -81,6 +81,9 @@ export function FindStore({ unfinished }: { unfinished: readonly StoreSummary[] 
 						))}
 					</List>
 				)}
+				{found && kind === "name" && Array.from(asked).length < 3 && (
+					<p className="text-note text-ink-3">{t("prefixOnly")}</p>
+				)}
 				{found && (
 					<div className="flex flex-wrap items-center justify-between gap-3 pt-2">
 						<span className="text-body text-ink-3">{found.length > 0 && t("notHere")}</span>

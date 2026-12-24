@@ -43,6 +43,7 @@ import { LedgerWriter } from '../../../core/ledger';
 import { ContactGateway } from '../stores/contact-gateway';
 import { FloorService } from '../stores/floor.service';
 import { HoursService } from '../stores/hours.service';
+import { assignSlug } from '../stores/links.service';
 import { PublishChecks } from '../stores/publish-checks';
 import { ReceptionService } from '../stores/reception.service';
 import { profileUserId } from '../stores/store-actor';
@@ -55,7 +56,7 @@ type Steps = Partial<Record<SetupStep, 'done' | 'skipped'>> & {
 };
 const CODE_MINUTES = 30;
 /** 台帳で、試しの予約だと一目で分かる名前 */
-const TRIAL_NAME = 'お試しの予約';
+const TRIAL_NAME = 'テストの予約';
 
 /** #2194 はじめての設定。7 つの入力から、予約を受けられる状態まで */
 @Injectable()
@@ -549,6 +550,7 @@ export class SetupService {
           data: { setup_completed_at: new Date(), updated_at: new Date() },
           select: { id: true },
         });
+        await assignSlug(tx, storeId);
         await this.publisher.notifyChannels(tx, storeId);
         await this.audit.record(tx, {
           organizationId: store.organizationId,

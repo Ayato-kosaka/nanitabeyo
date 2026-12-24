@@ -13,7 +13,7 @@ const SIZES: Record<Decoration["kind"], { width: number; height: number }> = {
 	plant: { width: 50, height: 50 },
 };
 
-/** 場所（1 階・2 階・テラス）の名前と広さ、目印 */
+/** 場所（1 階・2 階・テラス）の名前と広さ、入口や壁 */
 export function AreaSheet({
 	floor,
 	area,

@@ -14,7 +14,7 @@ export function useRevisedSave<T extends { revision: string }, Answer = T>(
 	{ draft, accept }: Pick<Draft<T>, "draft" | "accept">,
 	latest: T,
 	toInput: (value: T) => object,
-	/** 口が «画面 1 枚ぶん» を返すとき、控えにする所だけを抜き出す */
+	/** API が «画面 1 枚ぶん» を返すとき、控えにする所だけを抜き出す */
 	toSaved: (answer: Answer) => T = (answer) => answer as unknown as T,
 ) {
 	const t = useT(commonMessages);

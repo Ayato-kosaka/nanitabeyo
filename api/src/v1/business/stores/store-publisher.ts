@@ -455,7 +455,7 @@ export class StorePublisher {
       WHERE id = ${restaurantId}::uuid`;
   }
 
-  /** 鍵を外す。取り込みの印も消す。残すと «変わっていない» と読まれ、元の値に戻らない */
+  /** 鍵を外す。取り込みのハッシュも消す。残すと «変わっていない» と読まれ、元の値に戻らない */
   async unlockColumns(
     tx: Tx,
     restaurantId: string,
@@ -477,7 +477,7 @@ export const LOCKED_COLUMNS: Readonly<Record<LockedField, readonly string[]>> =
     location: ['latitude', 'longitude'],
   };
 
-/** 同じ値を取り込みが先に入れていても、店の値として上書きする（店が確かめた値なので、隠した印も外す） */
+/** 同じ値を取り込みが先に入れていても、店の値として上書きする（店が確かめた値なので、非表示のフラグも外す） */
 async function writeOwnerLink(
   tx: Tx,
   restaurantId: string,

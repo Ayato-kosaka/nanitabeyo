@@ -42,13 +42,13 @@ function Panel({ storeId, timeZone, state }: { storeId: string; timeZone: string
 				<Notice tone="ok" title={t("verified")}>
 					{state.verifiedAt && t("verifiedBody", { date: day(state.verifiedAt) })}
 				</Notice>
-				{dispute?.side === "current" && dispute.status === "open" && (
-					<Notice tone="warn" title={t("disputeCurrent")}>
-						{t("disputeCurrentBody", { date: day(dispute.respondBy) })}
-					</Notice>
-				)}
+				{dispute?.status === "open" && <DisputeDocuments storeId={storeId} timeZone={timeZone} dispute={dispute} />}
 			</div>
 		);
+	}
+	// 登録者の判断を待つ間は、電話などの確認をやり直しても結果が変わらない。必要な書類の提出のみを出す
+	if (dispute?.status === "open") {
+		return <DisputeDocuments storeId={storeId} timeZone={timeZone} dispute={dispute} />;
 	}
 	const start = async (method: VerificationMethod) => {
 		setError(null);
@@ -63,11 +63,6 @@ function Panel({ storeId, timeZone, state }: { storeId: string; timeZone: string
 	return (
 		<div className="flex flex-col gap-5">
 			<FormError text={error} />
-			{dispute?.side === "claimant" && dispute.status === "open" && (
-				<Notice tone="warn" title={t("disputeClaimant")}>
-					{t("disputeClaimantBody", { date: day(dispute.respondBy) })}
-				</Notice>
-			)}
 			{dispute?.side === "claimant" && dispute.status === "kept" && <Notice tone="danger">{t("disputeKept")}</Notice>}
 			{newRestaurant?.status === "pending" && (
 				<Notice title={t("newPending", { name: newRestaurant.name })}>{t("newPendingBody")}</Notice>
@@ -208,16 +203,17 @@ function CodeStep({
 	const t = useT(verifyMessages);
 	const { send, isBusy } = useStoreSend(storeId);
 	const [error, setError] = useState<string | null>(null);
+	/** 番号を間違えた直後の残り回数。取り直しを待たずに、欄の下の表示へ反映する */
+	const [latest, setLatest] = useState<{ requestId: string; attemptsLeft: number } | null>(null);
+	const attemptsLeft = latest?.requestId === request.id ? latest.attemptsLeft : (request.attemptsLeft ?? 0);
 	const confirm = async (code: string) => {
 		setError(null);
 		const result = await send("POST", `/verification/${request.id}/code`, { code });
 		if (result.ok) return;
 		const left = result.details.attemptsLeft;
-		setError(
-			result.code === "VERIFICATION_CODE_WRONG" && typeof left === "number"
-				? t("attemptsLeft", { n: left })
-				: result.error,
-		);
+		const isWrong = result.code === "VERIFICATION_CODE_WRONG" && typeof left === "number";
+		if (isWrong) setLatest({ requestId: request.id, attemptsLeft: left });
+		setError(isWrong ? t("wrongCode") : result.error);
 	};
 	return (
 		<div className="flex flex-col gap-4">
@@ -233,7 +229,7 @@ function CodeStep({
 					request.codeExpiresAt
 						? t("codeUntil", {
 								time: formatTime(Date.parse(request.codeExpiresAt), timeZone, 24),
-								n: request.attemptsLeft ?? 0,
+								n: attemptsLeft,
 							})
 						: undefined
 				}
@@ -290,6 +286,41 @@ function WebsiteStep({ storeId, request }: { storeId: string; request: Verificat
 				{t("siteCheck")}
 			</Button>
 			<p className="text-note text-ink-3">{t("siteDone")}</p>
+		</div>
+	);
+}
+
+/** 登録者の重複。現在の登録者と、後から申請した会社の両方が、判断の材料になる書類を提出する */
+function DisputeDocuments({
+	storeId,
+	timeZone,
+	dispute,
+}: {
+	storeId: string;
+	timeZone: string;
+	dispute: NonNullable<VerificationState["dispute"]>;
+}) {
+	const t = useT(verifyMessages);
+	const locale = useLocale();
+	const [isResending, setIsResending] = useState(false);
+	const day = (iso: string) => formatDate(dateOf(iso, timeZone), locale);
+	const isCurrent = dispute.side === "current";
+	return (
+		<div className="flex flex-col gap-5">
+			<Notice
+				tone={dispute.documentSentAt ? "neutral" : "warn"}
+				title={t(isCurrent ? "disputeCurrent" : "disputeClaimant")}>
+				{dispute.documentSentAt
+					? t("disputeSent", { date: day(dispute.documentSentAt) })
+					: t(isCurrent ? "disputeCurrentBody" : "disputeClaimantBody", { date: day(dispute.respondBy) })}
+			</Notice>
+			{dispute.documentSentAt && !isResending ? (
+				<Button className="self-start" onClick={() => setIsResending(true)}>
+					{t("reviewDocument")}
+				</Button>
+			) : (
+				<DocumentForm storeId={storeId} onDone={() => setIsResending(false)} />
+			)}
 		</div>
 	);
 }

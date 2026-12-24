@@ -51,6 +51,17 @@ export class OwnershipService {
     return 'verified';
   }
 
+  /** 確認済みの店舗に対して、別の会社から出ている登録の申請 */
+  openDisputeOf(
+    tx: Tx,
+    storeId: string,
+  ): Promise<{ respond_by: Date; created_at: Date } | null> {
+    return tx.store_ownership_disputes.findFirst({
+      where: { current_store_id: storeId, status: 'open' },
+      select: { respond_by: true, created_at: true },
+    });
+  }
+
   /** 運営が名乗り出た側を認めた。前の持ち主の値を下げてから、新しい持ち主の値を出す */
   async move(
     tx: Tx,

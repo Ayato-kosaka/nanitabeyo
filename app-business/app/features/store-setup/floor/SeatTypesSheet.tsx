@@ -44,7 +44,7 @@ export function SeatTypesSheet({
 					const problem = problems.find((item) => item.id === type.id);
 					const count = floor.tables.filter((table) => table.seatTypeId === type.id && table.isActive).length;
 					return (
-						<fieldset key={type.id} className="flex flex-col gap-3 rounded-m border border-line-strong p-3.5">
+						<fieldset key={type.id} className="relative flex flex-col gap-3 rounded-m border border-line-strong p-3.5">
 							<legend className="sr-only">{type.name}</legend>
 							<div className="flex items-start gap-1">
 								<Field

@@ -70,8 +70,8 @@ export class PageService {
   async read(store: StoreContext): Promise<StorePage> {
     const { db } = this.transaction;
     const row = await this.publisher.readStore(db, store.storeId);
-    const [basic, links, requests, { week }, extra, master] = await Promise.all(
-      [
+    const [basic, links, requests, { week }, extra, master, disputeRespondBy] =
+      await Promise.all([
         this.readBasic(db, row),
         this.publisher.readLinks(db, row),
         db.store_change_requests.findMany({
@@ -82,8 +82,8 @@ export class PageService {
         this.publisher.readWeek(db, row),
         this.readExtra(db, row),
         this.readMaster(db, row),
-      ],
-    );
+        this.disputeRespondBy(db, row),
+      ]);
     const done: Record<PageItem, boolean> = {
       hours: week.some((slots) => slots.length > 0),
       phone: basic.phone !== null || links.some(isVisiblePhone),
@@ -110,6 +110,8 @@ export class PageService {
       isPublic: row.isVerified && extra.isPublished,
       isPublished: extra.isPublished,
       isVerified: row.isVerified,
+      isDemo: row.isDemo,
+      disputeRespondBy,
       publicPath: row.restaurantId ? `/restaurant/${row.restaurantId}` : null,
       items: Object.entries(done).map(([item, isDone]) => ({
         item: item as PageItem,
@@ -318,6 +320,27 @@ export class PageService {
       data: { draft_links: { phone, website } },
       select: { id: true },
     });
+  }
+
+  /** 書類の提出を待っている期限。本人確認の画面は普段開かないので、店舗ページにも表示する */
+  private async disputeRespondBy(
+    tx: Tx,
+    store: StoreRow,
+  ): Promise<string | null> {
+    if (!store.isVerified) return null;
+    const dispute = await tx.store_ownership_disputes.findFirst({
+      where: { current_store_id: store.id, status: 'open' },
+      select: { respond_by: true, created_at: true },
+    });
+    if (!dispute) return null;
+    const sent = await tx.store_verifications.count({
+      where: {
+        store_id: store.id,
+        method: 'document',
+        created_at: { gt: dispute.created_at },
+      },
+    });
+    return sent > 0 ? null : dispute.respond_by.toISOString();
   }
 
   private async readBasic(tx: Tx, store: StoreRow): Promise<PageBasic> {

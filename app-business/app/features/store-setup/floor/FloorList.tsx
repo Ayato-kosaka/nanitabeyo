@@ -36,7 +36,7 @@ export function FloorList({
 									`${table.minParty}〜${table.maxParty}${t("people")}`,
 									type?.name,
 									type?.isSmoking && t("typeSmoking"),
-									groups > 0 && `${t("groups")} ${groups}`,
+									groups > 0 && t("groupCount", { n: groups }),
 								]
 									.filter(Boolean)
 									.join("・")

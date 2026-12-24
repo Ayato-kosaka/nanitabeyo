@@ -4,7 +4,7 @@ import {
   type EntryLink,
   type entryLinkInput,
   type entryLinkUpdateInput,
-  SLUG_PATTERN,
+  slugInput,
   type StoreLinks,
 } from '@shared/contracts/stores';
 import type { z } from 'zod';
@@ -13,6 +13,7 @@ import {
   BusinessTransaction,
   notFound,
   type StoreContext,
+  type Tx,
 } from '../../../core/business';
 
 /** 紙に刷って手で打つこともある。見間違える字（0/o・1/l）を使わない */
@@ -148,7 +149,34 @@ export class LinksService {
   }
 }
 
-/** 英字の店名ならそのまま、日本語の店名なら «shop-» と短い印。どちらも画面で直せる */
+/**
+ * #2194 【設計】公開した直後に、案内できる URL と QR コードがある状態にする。
+ * URL が無いまま公開すると、店舗は «公開したのに案内できるものが無い» 画面で終わる
+ */
+export async function assignSlug(tx: Tx, storeId: string): Promise<void> {
+  const row = await tx.stores.findUniqueOrThrow({
+    where: { id: storeId },
+    select: {
+      slug: true,
+      display_name: true,
+      restaurants: { select: { name: true } },
+    },
+  });
+  if (row.slug !== null) return;
+  const wanted = suggestSlug(
+    [row.display_name, row.restaurants?.name],
+    storeId,
+  );
+  const isTaken =
+    (await tx.stores.count({ where: { slug: { equals: wanted } } })) > 0;
+  await tx.stores.update({
+    where: { id: storeId },
+    data: { slug: isTaken ? suggestSlug([], storeId) : wanted },
+    select: { id: true },
+  });
+}
+
+/** 英字の店名ならそのまま、日本語の店名なら «shop-» と短い文字列。どちらも画面で変更できる */
 export function suggestSlug(
   names: readonly (string | null | undefined)[],
   storeId: string,
@@ -162,7 +190,7 @@ export function suggestSlug(
       .slice(0, 40)
       .replace(/-+$/, '');
     // «BAR 2 丁目» が «bar-2» になるような短すぎる候補は、別の店と重なりやすい
-    if (slug.length >= 5 && SLUG_PATTERN.test(slug)) return slug;
+    if (slug.length >= 5 && slugInput.safeParse({ slug }).success) return slug;
   }
   return `shop-${storeId.replace(/-/g, '').slice(-8)}`;
 }

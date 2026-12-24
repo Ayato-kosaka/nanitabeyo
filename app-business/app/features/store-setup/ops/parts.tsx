@@ -21,7 +21,7 @@ import { rejectMessages } from "../messages";
 import { FormError, Loaded } from "../SettingsPage";
 import { opsMessages, rejectNames } from "./messages";
 
-/** 審査の口。書いた後は、店の設定と同じ合図で読み直す */
+/** 審査の API。書き込みの後は、店舗の設定と同じクエリの無効化で読み直す */
 export function useReviews<T>(path: string, status: "pending" | "done") {
 	return useQuery({
 		queryKey: ["store-settings", "ops", path, status],
@@ -59,6 +59,41 @@ export function StoreFacts({ store, children }: { store: ReviewStore; children?:
 			/>
 			{children}
 		</>
+	);
+}
+
+/** 提出された書類を別の画面で開く。だれがいつ開いたかは API が監査に残す */
+export function OpenDocument({ verificationId }: { verificationId: string }) {
+	const t = useT(opsMessages);
+	const { sendTo, isBusy } = useSettingsSend();
+	const [error, setError] = useState<string | null>(null);
+	const openDocument = async () => {
+		setError(null);
+		// 応答を待ってから開くと、ブラウザがポップアップとして止める。先に開いておいて行き先を入れる
+		const view = open("", "_blank");
+		if (view) view.opener = null;
+		const result = await sendTo<{ url: string }>(
+			"GET",
+			`/v1/admin/verifications/${verificationId}/document`,
+			undefined,
+			{
+				isReadOnly: true,
+			},
+		);
+		if (result.ok && view) view.location.href = result.data.url;
+		else {
+			view?.close();
+			if (!result.ok) setError(result.error);
+		}
+	};
+	return (
+		<div className="flex flex-col gap-1">
+			<Button className="self-start" isBusy={isBusy} onClick={() => void openDocument()}>
+				{t("openDocument")}
+			</Button>
+			<p className="text-note text-ink-3">{t("opening")}</p>
+			<FormError text={error} />
+		</div>
 	);
 }
 

@@ -62,7 +62,7 @@ type StoreRow = Prisma.storesGetPayload<{ select: typeof STORE_FOR_REVIEW }>;
 /**
  * #2194 運営の審査。書類・番号の合ったお試しの電話・店名や住所の変更・同じ店の取り合いを、待っている順に見る。
  *
- * 認めたものは店の口と同じ部品（OwnershipService・StorePublisher）で反映する。運営だけの近道を作ると、
+ * 承認したものは店舗向け API と同じ部品（OwnershipService・StorePublisher）で反映する。運営だけの近道を作ると、
  * 店が自分で確かめたときと違う状態の店ができる。
  */
 @Injectable()
@@ -85,6 +85,8 @@ export class StoreReviewsService {
       where: isPending
         ? {
             status: 'pending',
+            // 確認済みの店舗の書類は «登録者の重複» の判断材料。disputes() が両社の分をまとめて返す
+            stores: { verification_status: { not: 'verified' } },
             // 店が番号を入れている途中のものは、まだ運営の番ではない
             OR: [
               { document_path: { not: null } },
@@ -437,8 +439,25 @@ export class StoreReviewsService {
         },
       },
     });
+    const documents = await this.transaction.db.store_verifications.findMany({
+      where: {
+        store_id: {
+          in: rows.flatMap((row) => [
+            row.current_store_id,
+            row.claimant_store_id,
+          ]),
+        },
+        document_path: { not: null },
+      },
+      orderBy: { created_at: 'desc' },
+      distinct: ['store_id'],
+      select: { id: true, store_id: true },
+    });
+    const documentOf = new Map(documents.map((row) => [row.store_id, row.id]));
     return rows.map((row) => ({
       id: row.id,
+      currentDocumentId: documentOf.get(row.current_store_id) ?? null,
+      claimantDocumentId: documentOf.get(row.claimant_store_id) ?? null,
       status: row.status as DisputeReview['status'],
       restaurantName: row.restaurants.name,
       current: toReviewStore(
@@ -478,6 +497,21 @@ export class StoreReviewsService {
           },
         },
       });
+      for (const [storeId, isAccepted] of [
+        [row.current_store_id, !isMoved],
+        [row.claimant_store_id, isMoved],
+      ] as const) {
+        await tx.store_verifications.updateMany({
+          where: { store_id: storeId, status: 'pending' },
+          data: {
+            status: isAccepted ? 'approved' : 'rejected',
+            reject_code: isAccepted ? null : 'insufficient_evidence',
+            reviewed_by: userId,
+            reviewed_at: new Date(),
+            updated_at: new Date(),
+          },
+        });
+      }
       if (isMoved) {
         await this.ownership.move(
           tx,

@@ -3,10 +3,10 @@ import { Button, Notice } from "../../ui";
 
 const messages = defineMessages(
 	{
-		title: "ほかの人が、先にこの画面を直していました",
-		body: "あなたの変更は、まだ保存していません。どちらにするかを選んでください。",
-		takeTheirs: "新しい内容にする",
-		keepMine: "自分の内容で保存する",
+		title: "ほかの方が、先にこの内容を変更しました",
+		body: "入力した内容はまだ保存されていません。残す内容を選んでください。",
+		takeTheirs: "最新の内容を読み込む",
+		keepMine: "入力した内容で保存する",
 	},
 	{ title: "Someone else saved this screen first", takeTheirs: "Load theirs", keepMine: "Save mine" },
 );
