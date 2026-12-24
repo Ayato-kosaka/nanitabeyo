@@ -1105,6 +1105,12 @@ export type leads = $Result.DefaultSelection<Prisma.$leadsPayload>
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
  */
 export type static_master_changes = $Result.DefaultSelection<Prisma.$static_master_changesPayload>
+/**
+ * Model daily_store_metrics
+ * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+ * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ */
+export type daily_store_metrics = $Result.DefaultSelection<Prisma.$daily_store_metricsPayload>
 
 /**
  * Enums
@@ -3075,6 +3081,16 @@ export class PrismaClient<
     * ```
     */
   get static_master_changes(): Prisma.static_master_changesDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.daily_store_metrics`: Exposes CRUD operations for the **daily_store_metrics** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more Daily_store_metrics
+    * const daily_store_metrics = await prisma.daily_store_metrics.findMany()
+    * ```
+    */
+  get daily_store_metrics(): Prisma.daily_store_metricsDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -3686,7 +3702,8 @@ export namespace Prisma {
     restaurant_replies: 'restaurant_replies',
     restaurant_social_accounts: 'restaurant_social_accounts',
     leads: 'leads',
-    static_master_changes: 'static_master_changes'
+    static_master_changes: 'static_master_changes',
+    daily_store_metrics: 'daily_store_metrics'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -3702,7 +3719,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes"
+      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -16878,6 +16895,80 @@ export namespace Prisma {
           }
         }
       }
+      daily_store_metrics: {
+        payload: Prisma.$daily_store_metricsPayload<ExtArgs>
+        fields: Prisma.daily_store_metricsFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.daily_store_metricsFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.daily_store_metricsFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>
+          }
+          findFirst: {
+            args: Prisma.daily_store_metricsFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.daily_store_metricsFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>
+          }
+          findMany: {
+            args: Prisma.daily_store_metricsFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>[]
+          }
+          create: {
+            args: Prisma.daily_store_metricsCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>
+          }
+          createMany: {
+            args: Prisma.daily_store_metricsCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.daily_store_metricsCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>[]
+          }
+          delete: {
+            args: Prisma.daily_store_metricsDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>
+          }
+          update: {
+            args: Prisma.daily_store_metricsUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>
+          }
+          deleteMany: {
+            args: Prisma.daily_store_metricsDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.daily_store_metricsUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.daily_store_metricsUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>[]
+          }
+          upsert: {
+            args: Prisma.daily_store_metricsUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$daily_store_metricsPayload>
+          }
+          aggregate: {
+            args: Prisma.Daily_store_metricsAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateDaily_store_metrics>
+          }
+          groupBy: {
+            args: Prisma.daily_store_metricsGroupByArgs<ExtArgs>
+            result: $Utils.Optional<Daily_store_metricsGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.daily_store_metricsCountArgs<ExtArgs>
+            result: $Utils.Optional<Daily_store_metricsCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -17148,6 +17239,7 @@ export namespace Prisma {
     restaurant_social_accounts?: restaurant_social_accountsOmit
     leads?: leadsOmit
     static_master_changes?: static_master_changesOmit
+    daily_store_metrics?: daily_store_metricsOmit
   }
 
   /* Types for Logging */
@@ -17773,6 +17865,7 @@ export namespace Prisma {
   export type RestaurantsCountOutputType = {
     campaigns: number
     daily_metrics: number
+    daily_store_metrics: number
     disclosures: number
     outcome_events: number
     store_ownership_disputes: number
@@ -17796,6 +17889,7 @@ export namespace Prisma {
   export type RestaurantsCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaigns?: boolean | RestaurantsCountOutputTypeCountCampaignsArgs
     daily_metrics?: boolean | RestaurantsCountOutputTypeCountDaily_metricsArgs
+    daily_store_metrics?: boolean | RestaurantsCountOutputTypeCountDaily_store_metricsArgs
     disclosures?: boolean | RestaurantsCountOutputTypeCountDisclosuresArgs
     outcome_events?: boolean | RestaurantsCountOutputTypeCountOutcome_eventsArgs
     store_ownership_disputes?: boolean | RestaurantsCountOutputTypeCountStore_ownership_disputesArgs
@@ -17839,6 +17933,13 @@ export namespace Prisma {
    */
   export type RestaurantsCountOutputTypeCountDaily_metricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: daily_metricsWhereInput
+  }
+
+  /**
+   * RestaurantsCountOutputType without action
+   */
+  export type RestaurantsCountOutputTypeCountDaily_store_metricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: daily_store_metricsWhereInput
   }
 
   /**
@@ -60918,6 +61019,7 @@ export namespace Prisma {
     subterritory_code?: boolean
     campaigns?: boolean | restaurants$campaignsArgs<ExtArgs>
     daily_metrics?: boolean | restaurants$daily_metricsArgs<ExtArgs>
+    daily_store_metrics?: boolean | restaurants$daily_store_metricsArgs<ExtArgs>
     disclosures?: boolean | restaurants$disclosuresArgs<ExtArgs>
     outcome_events?: boolean | restaurants$outcome_eventsArgs<ExtArgs>
     store_ownership_disputes?: boolean | restaurants$store_ownership_disputesArgs<ExtArgs>
@@ -61000,6 +61102,7 @@ export namespace Prisma {
   export type restaurantsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaigns?: boolean | restaurants$campaignsArgs<ExtArgs>
     daily_metrics?: boolean | restaurants$daily_metricsArgs<ExtArgs>
+    daily_store_metrics?: boolean | restaurants$daily_store_metricsArgs<ExtArgs>
     disclosures?: boolean | restaurants$disclosuresArgs<ExtArgs>
     outcome_events?: boolean | restaurants$outcome_eventsArgs<ExtArgs>
     store_ownership_disputes?: boolean | restaurants$store_ownership_disputesArgs<ExtArgs>
@@ -61028,6 +61131,7 @@ export namespace Prisma {
     objects: {
       campaigns: Prisma.$campaignsPayload<ExtArgs>[]
       daily_metrics: Prisma.$daily_metricsPayload<ExtArgs>[]
+      daily_store_metrics: Prisma.$daily_store_metricsPayload<ExtArgs>[]
       disclosures: Prisma.$disclosuresPayload<ExtArgs>[]
       outcome_events: Prisma.$outcome_eventsPayload<ExtArgs>[]
       store_ownership_disputes: Prisma.$store_ownership_disputesPayload<ExtArgs>[]
@@ -61460,6 +61564,7 @@ export namespace Prisma {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     campaigns<T extends restaurants$campaignsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$campaignsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$campaignsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     daily_metrics<T extends restaurants$daily_metricsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$daily_metricsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$daily_metricsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    daily_store_metrics<T extends restaurants$daily_store_metricsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$daily_store_metricsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     disclosures<T extends restaurants$disclosuresArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$disclosuresArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$disclosuresPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     outcome_events<T extends restaurants$outcome_eventsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$outcome_eventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$outcome_eventsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     store_ownership_disputes<T extends restaurants$store_ownership_disputesArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$store_ownership_disputesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$store_ownership_disputesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -61956,6 +62061,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: Daily_metricsScalarFieldEnum | Daily_metricsScalarFieldEnum[]
+  }
+
+  /**
+   * restaurants.daily_store_metrics
+   */
+  export type restaurants$daily_store_metricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    where?: daily_store_metricsWhereInput
+    orderBy?: daily_store_metricsOrderByWithRelationInput | daily_store_metricsOrderByWithRelationInput[]
+    cursor?: daily_store_metricsWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: Daily_store_metricsScalarFieldEnum | Daily_store_metricsScalarFieldEnum[]
   }
 
   /**
@@ -73469,6 +73598,7 @@ export namespace Prisma {
     user_id: string | null
     status: string | null
     verified_by: string | null
+    checked_by: string | null
     bill_minor: bigint | null
     reject_reason: string | null
     visited_at: Date | null
@@ -73485,6 +73615,7 @@ export namespace Prisma {
     user_id: string | null
     status: string | null
     verified_by: string | null
+    checked_by: string | null
     bill_minor: bigint | null
     reject_reason: string | null
     visited_at: Date | null
@@ -73501,6 +73632,7 @@ export namespace Prisma {
     user_id: number
     status: number
     verified_by: number
+    checked_by: number
     bill_minor: number
     reject_reason: number
     visited_at: number
@@ -73527,6 +73659,7 @@ export namespace Prisma {
     user_id?: true
     status?: true
     verified_by?: true
+    checked_by?: true
     bill_minor?: true
     reject_reason?: true
     visited_at?: true
@@ -73543,6 +73676,7 @@ export namespace Prisma {
     user_id?: true
     status?: true
     verified_by?: true
+    checked_by?: true
     bill_minor?: true
     reject_reason?: true
     visited_at?: true
@@ -73559,6 +73693,7 @@ export namespace Prisma {
     user_id?: true
     status?: true
     verified_by?: true
+    checked_by?: true
     bill_minor?: true
     reject_reason?: true
     visited_at?: true
@@ -73659,9 +73794,10 @@ export namespace Prisma {
     coupon_id: string
     store_id: string
     reservation_id: string
-    user_id: string
+    user_id: string | null
     status: string
     verified_by: string | null
+    checked_by: string | null
     bill_minor: bigint | null
     reject_reason: string | null
     visited_at: Date | null
@@ -73697,6 +73833,7 @@ export namespace Prisma {
     user_id?: boolean
     status?: boolean
     verified_by?: boolean
+    checked_by?: boolean
     bill_minor?: boolean
     reject_reason?: boolean
     visited_at?: boolean
@@ -73716,6 +73853,7 @@ export namespace Prisma {
     user_id?: boolean
     status?: boolean
     verified_by?: boolean
+    checked_by?: boolean
     bill_minor?: boolean
     reject_reason?: boolean
     visited_at?: boolean
@@ -73735,6 +73873,7 @@ export namespace Prisma {
     user_id?: boolean
     status?: boolean
     verified_by?: boolean
+    checked_by?: boolean
     bill_minor?: boolean
     reject_reason?: boolean
     visited_at?: boolean
@@ -73754,6 +73893,7 @@ export namespace Prisma {
     user_id?: boolean
     status?: boolean
     verified_by?: boolean
+    checked_by?: boolean
     bill_minor?: boolean
     reject_reason?: boolean
     visited_at?: boolean
@@ -73762,7 +73902,7 @@ export namespace Prisma {
     updated_at?: boolean
   }
 
-  export type coupon_redemptionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "coupon_id" | "store_id" | "reservation_id" | "user_id" | "status" | "verified_by" | "bill_minor" | "reject_reason" | "visited_at" | "settled_at" | "created_at" | "updated_at", ExtArgs["result"]["coupon_redemptions"]>
+  export type coupon_redemptionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "coupon_id" | "store_id" | "reservation_id" | "user_id" | "status" | "verified_by" | "checked_by" | "bill_minor" | "reject_reason" | "visited_at" | "settled_at" | "created_at" | "updated_at", ExtArgs["result"]["coupon_redemptions"]>
   export type coupon_redemptionsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     coupons?: boolean | couponsDefaultArgs<ExtArgs>
     reservations?: boolean | reservationsDefaultArgs<ExtArgs>
@@ -73791,9 +73931,10 @@ export namespace Prisma {
       coupon_id: string
       store_id: string
       reservation_id: string
-      user_id: string
+      user_id: string | null
       status: string
       verified_by: string | null
+      checked_by: string | null
       bill_minor: bigint | null
       reject_reason: string | null
       visited_at: Date | null
@@ -74233,6 +74374,7 @@ export namespace Prisma {
     readonly user_id: FieldRef<"coupon_redemptions", 'String'>
     readonly status: FieldRef<"coupon_redemptions", 'String'>
     readonly verified_by: FieldRef<"coupon_redemptions", 'String'>
+    readonly checked_by: FieldRef<"coupon_redemptions", 'String'>
     readonly bill_minor: FieldRef<"coupon_redemptions", 'BigInt'>
     readonly reject_reason: FieldRef<"coupon_redemptions", 'String'>
     readonly visited_at: FieldRef<"coupon_redemptions", 'DateTime'>
@@ -74670,6 +74812,7 @@ export namespace Prisma {
     percent_bp: number | null
     min_spend_minor: number | null
     per_party_limit: number | null
+    reuse_days: number | null
     lock_no: number | null
   }
 
@@ -74678,6 +74821,7 @@ export namespace Prisma {
     percent_bp: number | null
     min_spend_minor: bigint | null
     per_party_limit: number | null
+    reuse_days: number | null
     lock_no: number | null
   }
 
@@ -74692,6 +74836,7 @@ export namespace Prisma {
     min_spend_minor: bigint | null
     per_party_limit: number | null
     audience: string | null
+    reuse_days: number | null
     valid_from: Date | null
     valid_until: Date | null
     is_active: boolean | null
@@ -74712,6 +74857,7 @@ export namespace Prisma {
     min_spend_minor: bigint | null
     per_party_limit: number | null
     audience: string | null
+    reuse_days: number | null
     valid_from: Date | null
     valid_until: Date | null
     is_active: boolean | null
@@ -74732,6 +74878,7 @@ export namespace Prisma {
     min_spend_minor: number
     per_party_limit: number
     audience: number
+    reuse_days: number
     valid_from: number
     valid_until: number
     is_active: number
@@ -74748,6 +74895,7 @@ export namespace Prisma {
     percent_bp?: true
     min_spend_minor?: true
     per_party_limit?: true
+    reuse_days?: true
     lock_no?: true
   }
 
@@ -74756,6 +74904,7 @@ export namespace Prisma {
     percent_bp?: true
     min_spend_minor?: true
     per_party_limit?: true
+    reuse_days?: true
     lock_no?: true
   }
 
@@ -74770,6 +74919,7 @@ export namespace Prisma {
     min_spend_minor?: true
     per_party_limit?: true
     audience?: true
+    reuse_days?: true
     valid_from?: true
     valid_until?: true
     is_active?: true
@@ -74790,6 +74940,7 @@ export namespace Prisma {
     min_spend_minor?: true
     per_party_limit?: true
     audience?: true
+    reuse_days?: true
     valid_from?: true
     valid_until?: true
     is_active?: true
@@ -74810,6 +74961,7 @@ export namespace Prisma {
     min_spend_minor?: true
     per_party_limit?: true
     audience?: true
+    reuse_days?: true
     valid_from?: true
     valid_until?: true
     is_active?: true
@@ -74917,6 +75069,7 @@ export namespace Prisma {
     min_spend_minor: bigint
     per_party_limit: number
     audience: string
+    reuse_days: number
     valid_from: Date
     valid_until: Date
     is_active: boolean
@@ -74956,6 +75109,7 @@ export namespace Prisma {
     min_spend_minor?: boolean
     per_party_limit?: boolean
     audience?: boolean
+    reuse_days?: boolean
     valid_from?: boolean
     valid_until?: boolean
     is_active?: boolean
@@ -74979,6 +75133,7 @@ export namespace Prisma {
     min_spend_minor?: boolean
     per_party_limit?: boolean
     audience?: boolean
+    reuse_days?: boolean
     valid_from?: boolean
     valid_until?: boolean
     is_active?: boolean
@@ -75000,6 +75155,7 @@ export namespace Prisma {
     min_spend_minor?: boolean
     per_party_limit?: boolean
     audience?: boolean
+    reuse_days?: boolean
     valid_from?: boolean
     valid_until?: boolean
     is_active?: boolean
@@ -75021,6 +75177,7 @@ export namespace Prisma {
     min_spend_minor?: boolean
     per_party_limit?: boolean
     audience?: boolean
+    reuse_days?: boolean
     valid_from?: boolean
     valid_until?: boolean
     is_active?: boolean
@@ -75030,7 +75187,7 @@ export namespace Prisma {
     lock_no?: boolean
   }
 
-  export type couponsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "title" | "benefit_kind" | "benefit_minor" | "percent_bp" | "currency" | "min_spend_minor" | "per_party_limit" | "audience" | "valid_from" | "valid_until" | "is_active" | "created_by" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["coupons"]>
+  export type couponsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "title" | "benefit_kind" | "benefit_minor" | "percent_bp" | "currency" | "min_spend_minor" | "per_party_limit" | "audience" | "reuse_days" | "valid_from" | "valid_until" | "is_active" | "created_by" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["coupons"]>
   export type couponsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     coupon_redemptions?: boolean | coupons$coupon_redemptionsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -75060,6 +75217,7 @@ export namespace Prisma {
       min_spend_minor: bigint
       per_party_limit: number
       audience: string
+      reuse_days: number
       valid_from: Date
       valid_until: Date
       is_active: boolean
@@ -75502,6 +75660,7 @@ export namespace Prisma {
     readonly min_spend_minor: FieldRef<"coupons", 'BigInt'>
     readonly per_party_limit: FieldRef<"coupons", 'Int'>
     readonly audience: FieldRef<"coupons", 'String'>
+    readonly reuse_days: FieldRef<"coupons", 'Int'>
     readonly valid_from: FieldRef<"coupons", 'DateTime'>
     readonly valid_until: FieldRef<"coupons", 'DateTime'>
     readonly is_active: FieldRef<"coupons", 'Boolean'>
@@ -77050,7 +77209,10 @@ export namespace Prisma {
     viewers: number | null
     completes: number | null
     saves: number | null
+    page_views: number | null
     map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
     reservations: number | null
     visits: number | null
   }
@@ -77060,7 +77222,10 @@ export namespace Prisma {
     viewers: number | null
     completes: number | null
     saves: number | null
+    page_views: number | null
     map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
     reservations: number | null
     visits: number | null
   }
@@ -77073,7 +77238,10 @@ export namespace Prisma {
     viewers: number | null
     completes: number | null
     saves: number | null
+    page_views: number | null
     map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
     reservations: number | null
     visits: number | null
     updated_at: Date | null
@@ -77087,7 +77255,10 @@ export namespace Prisma {
     viewers: number | null
     completes: number | null
     saves: number | null
+    page_views: number | null
     map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
     reservations: number | null
     visits: number | null
     updated_at: Date | null
@@ -77101,7 +77272,10 @@ export namespace Prisma {
     viewers: number
     completes: number
     saves: number
+    page_views: number
     map_opens: number
+    phone_calls: number
+    site_opens: number
     reservations: number
     visits: number
     updated_at: number
@@ -77114,7 +77288,10 @@ export namespace Prisma {
     viewers?: true
     completes?: true
     saves?: true
+    page_views?: true
     map_opens?: true
+    phone_calls?: true
+    site_opens?: true
     reservations?: true
     visits?: true
   }
@@ -77124,7 +77301,10 @@ export namespace Prisma {
     viewers?: true
     completes?: true
     saves?: true
+    page_views?: true
     map_opens?: true
+    phone_calls?: true
+    site_opens?: true
     reservations?: true
     visits?: true
   }
@@ -77137,7 +77317,10 @@ export namespace Prisma {
     viewers?: true
     completes?: true
     saves?: true
+    page_views?: true
     map_opens?: true
+    phone_calls?: true
+    site_opens?: true
     reservations?: true
     visits?: true
     updated_at?: true
@@ -77151,7 +77334,10 @@ export namespace Prisma {
     viewers?: true
     completes?: true
     saves?: true
+    page_views?: true
     map_opens?: true
+    phone_calls?: true
+    site_opens?: true
     reservations?: true
     visits?: true
     updated_at?: true
@@ -77165,7 +77351,10 @@ export namespace Prisma {
     viewers?: true
     completes?: true
     saves?: true
+    page_views?: true
     map_opens?: true
+    phone_calls?: true
+    site_opens?: true
     reservations?: true
     visits?: true
     updated_at?: true
@@ -77266,7 +77455,10 @@ export namespace Prisma {
     viewers: number
     completes: number
     saves: number
+    page_views: number
     map_opens: number
+    phone_calls: number
+    site_opens: number
     reservations: number
     visits: number
     updated_at: Date
@@ -77299,7 +77491,10 @@ export namespace Prisma {
     viewers?: boolean
     completes?: boolean
     saves?: boolean
+    page_views?: boolean
     map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
     reservations?: boolean
     visits?: boolean
     updated_at?: boolean
@@ -77315,7 +77510,10 @@ export namespace Prisma {
     viewers?: boolean
     completes?: boolean
     saves?: boolean
+    page_views?: boolean
     map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
     reservations?: boolean
     visits?: boolean
     updated_at?: boolean
@@ -77331,7 +77529,10 @@ export namespace Prisma {
     viewers?: boolean
     completes?: boolean
     saves?: boolean
+    page_views?: boolean
     map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
     reservations?: boolean
     visits?: boolean
     updated_at?: boolean
@@ -77347,13 +77548,16 @@ export namespace Prisma {
     viewers?: boolean
     completes?: boolean
     saves?: boolean
+    page_views?: boolean
     map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
     reservations?: boolean
     visits?: boolean
     updated_at?: boolean
   }
 
-  export type daily_metricsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"restaurant_id" | "dish_media_id" | "date" | "impressions" | "viewers" | "completes" | "saves" | "map_opens" | "reservations" | "visits" | "updated_at", ExtArgs["result"]["daily_metrics"]>
+  export type daily_metricsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"restaurant_id" | "dish_media_id" | "date" | "impressions" | "viewers" | "completes" | "saves" | "page_views" | "map_opens" | "phone_calls" | "site_opens" | "reservations" | "visits" | "updated_at", ExtArgs["result"]["daily_metrics"]>
   export type daily_metricsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     dish_media?: boolean | dish_mediaDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
@@ -77381,7 +77585,10 @@ export namespace Prisma {
       viewers: number
       completes: number
       saves: number
+      page_views: number
       map_opens: number
+      phone_calls: number
+      site_opens: number
       reservations: number
       visits: number
       updated_at: Date
@@ -77817,7 +78024,10 @@ export namespace Prisma {
     readonly viewers: FieldRef<"daily_metrics", 'Int'>
     readonly completes: FieldRef<"daily_metrics", 'Int'>
     readonly saves: FieldRef<"daily_metrics", 'Int'>
+    readonly page_views: FieldRef<"daily_metrics", 'Int'>
     readonly map_opens: FieldRef<"daily_metrics", 'Int'>
+    readonly phone_calls: FieldRef<"daily_metrics", 'Int'>
+    readonly site_opens: FieldRef<"daily_metrics", 'Int'>
     readonly reservations: FieldRef<"daily_metrics", 'Int'>
     readonly visits: FieldRef<"daily_metrics", 'Int'>
     readonly updated_at: FieldRef<"daily_metrics", 'DateTime'>
@@ -234657,6 +234867,1251 @@ export namespace Prisma {
 
 
   /**
+   * Model daily_store_metrics
+   */
+
+  export type AggregateDaily_store_metrics = {
+    _count: Daily_store_metricsCountAggregateOutputType | null
+    _avg: Daily_store_metricsAvgAggregateOutputType | null
+    _sum: Daily_store_metricsSumAggregateOutputType | null
+    _min: Daily_store_metricsMinAggregateOutputType | null
+    _max: Daily_store_metricsMaxAggregateOutputType | null
+  }
+
+  export type Daily_store_metricsAvgAggregateOutputType = {
+    impressions: number | null
+    viewers: number | null
+    completes: number | null
+    saves: number | null
+    page_views: number | null
+    map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
+    reservations: number | null
+    visits: number | null
+    hourly_impressions: number | null
+  }
+
+  export type Daily_store_metricsSumAggregateOutputType = {
+    impressions: number | null
+    viewers: number | null
+    completes: number | null
+    saves: number | null
+    page_views: number | null
+    map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
+    reservations: number | null
+    visits: number | null
+    hourly_impressions: number[]
+  }
+
+  export type Daily_store_metricsMinAggregateOutputType = {
+    restaurant_id: string | null
+    date: Date | null
+    impressions: number | null
+    viewers: number | null
+    completes: number | null
+    saves: number | null
+    page_views: number | null
+    map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
+    reservations: number | null
+    visits: number | null
+    updated_at: Date | null
+  }
+
+  export type Daily_store_metricsMaxAggregateOutputType = {
+    restaurant_id: string | null
+    date: Date | null
+    impressions: number | null
+    viewers: number | null
+    completes: number | null
+    saves: number | null
+    page_views: number | null
+    map_opens: number | null
+    phone_calls: number | null
+    site_opens: number | null
+    reservations: number | null
+    visits: number | null
+    updated_at: Date | null
+  }
+
+  export type Daily_store_metricsCountAggregateOutputType = {
+    restaurant_id: number
+    date: number
+    impressions: number
+    viewers: number
+    completes: number
+    saves: number
+    page_views: number
+    map_opens: number
+    phone_calls: number
+    site_opens: number
+    reservations: number
+    visits: number
+    hourly_impressions: number
+    updated_at: number
+    _all: number
+  }
+
+
+  export type Daily_store_metricsAvgAggregateInputType = {
+    impressions?: true
+    viewers?: true
+    completes?: true
+    saves?: true
+    page_views?: true
+    map_opens?: true
+    phone_calls?: true
+    site_opens?: true
+    reservations?: true
+    visits?: true
+    hourly_impressions?: true
+  }
+
+  export type Daily_store_metricsSumAggregateInputType = {
+    impressions?: true
+    viewers?: true
+    completes?: true
+    saves?: true
+    page_views?: true
+    map_opens?: true
+    phone_calls?: true
+    site_opens?: true
+    reservations?: true
+    visits?: true
+    hourly_impressions?: true
+  }
+
+  export type Daily_store_metricsMinAggregateInputType = {
+    restaurant_id?: true
+    date?: true
+    impressions?: true
+    viewers?: true
+    completes?: true
+    saves?: true
+    page_views?: true
+    map_opens?: true
+    phone_calls?: true
+    site_opens?: true
+    reservations?: true
+    visits?: true
+    updated_at?: true
+  }
+
+  export type Daily_store_metricsMaxAggregateInputType = {
+    restaurant_id?: true
+    date?: true
+    impressions?: true
+    viewers?: true
+    completes?: true
+    saves?: true
+    page_views?: true
+    map_opens?: true
+    phone_calls?: true
+    site_opens?: true
+    reservations?: true
+    visits?: true
+    updated_at?: true
+  }
+
+  export type Daily_store_metricsCountAggregateInputType = {
+    restaurant_id?: true
+    date?: true
+    impressions?: true
+    viewers?: true
+    completes?: true
+    saves?: true
+    page_views?: true
+    map_opens?: true
+    phone_calls?: true
+    site_opens?: true
+    reservations?: true
+    visits?: true
+    hourly_impressions?: true
+    updated_at?: true
+    _all?: true
+  }
+
+  export type Daily_store_metricsAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which daily_store_metrics to aggregate.
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of daily_store_metrics to fetch.
+     */
+    orderBy?: daily_store_metricsOrderByWithRelationInput | daily_store_metricsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: daily_store_metricsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` daily_store_metrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` daily_store_metrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned daily_store_metrics
+    **/
+    _count?: true | Daily_store_metricsCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: Daily_store_metricsAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: Daily_store_metricsSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: Daily_store_metricsMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: Daily_store_metricsMaxAggregateInputType
+  }
+
+  export type GetDaily_store_metricsAggregateType<T extends Daily_store_metricsAggregateArgs> = {
+        [P in keyof T & keyof AggregateDaily_store_metrics]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateDaily_store_metrics[P]>
+      : GetScalarType<T[P], AggregateDaily_store_metrics[P]>
+  }
+
+
+
+
+  export type daily_store_metricsGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: daily_store_metricsWhereInput
+    orderBy?: daily_store_metricsOrderByWithAggregationInput | daily_store_metricsOrderByWithAggregationInput[]
+    by: Daily_store_metricsScalarFieldEnum[] | Daily_store_metricsScalarFieldEnum
+    having?: daily_store_metricsScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: Daily_store_metricsCountAggregateInputType | true
+    _avg?: Daily_store_metricsAvgAggregateInputType
+    _sum?: Daily_store_metricsSumAggregateInputType
+    _min?: Daily_store_metricsMinAggregateInputType
+    _max?: Daily_store_metricsMaxAggregateInputType
+  }
+
+  export type Daily_store_metricsGroupByOutputType = {
+    restaurant_id: string
+    date: Date
+    impressions: number
+    viewers: number
+    completes: number
+    saves: number
+    page_views: number
+    map_opens: number
+    phone_calls: number
+    site_opens: number
+    reservations: number
+    visits: number
+    hourly_impressions: number[]
+    updated_at: Date
+    _count: Daily_store_metricsCountAggregateOutputType | null
+    _avg: Daily_store_metricsAvgAggregateOutputType | null
+    _sum: Daily_store_metricsSumAggregateOutputType | null
+    _min: Daily_store_metricsMinAggregateOutputType | null
+    _max: Daily_store_metricsMaxAggregateOutputType | null
+  }
+
+  type GetDaily_store_metricsGroupByPayload<T extends daily_store_metricsGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<Daily_store_metricsGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof Daily_store_metricsGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], Daily_store_metricsGroupByOutputType[P]>
+            : GetScalarType<T[P], Daily_store_metricsGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type daily_store_metricsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    restaurant_id?: boolean
+    date?: boolean
+    impressions?: boolean
+    viewers?: boolean
+    completes?: boolean
+    saves?: boolean
+    page_views?: boolean
+    map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
+    reservations?: boolean
+    visits?: boolean
+    hourly_impressions?: boolean
+    updated_at?: boolean
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["daily_store_metrics"]>
+
+  export type daily_store_metricsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    restaurant_id?: boolean
+    date?: boolean
+    impressions?: boolean
+    viewers?: boolean
+    completes?: boolean
+    saves?: boolean
+    page_views?: boolean
+    map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
+    reservations?: boolean
+    visits?: boolean
+    hourly_impressions?: boolean
+    updated_at?: boolean
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["daily_store_metrics"]>
+
+  export type daily_store_metricsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    restaurant_id?: boolean
+    date?: boolean
+    impressions?: boolean
+    viewers?: boolean
+    completes?: boolean
+    saves?: boolean
+    page_views?: boolean
+    map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
+    reservations?: boolean
+    visits?: boolean
+    hourly_impressions?: boolean
+    updated_at?: boolean
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["daily_store_metrics"]>
+
+  export type daily_store_metricsSelectScalar = {
+    restaurant_id?: boolean
+    date?: boolean
+    impressions?: boolean
+    viewers?: boolean
+    completes?: boolean
+    saves?: boolean
+    page_views?: boolean
+    map_opens?: boolean
+    phone_calls?: boolean
+    site_opens?: boolean
+    reservations?: boolean
+    visits?: boolean
+    hourly_impressions?: boolean
+    updated_at?: boolean
+  }
+
+  export type daily_store_metricsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"restaurant_id" | "date" | "impressions" | "viewers" | "completes" | "saves" | "page_views" | "map_opens" | "phone_calls" | "site_opens" | "reservations" | "visits" | "hourly_impressions" | "updated_at", ExtArgs["result"]["daily_store_metrics"]>
+  export type daily_store_metricsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
+  }
+  export type daily_store_metricsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
+  }
+  export type daily_store_metricsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
+  }
+
+  export type $daily_store_metricsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "daily_store_metrics"
+    objects: {
+      restaurants: Prisma.$restaurantsPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      restaurant_id: string
+      date: Date
+      impressions: number
+      viewers: number
+      completes: number
+      saves: number
+      page_views: number
+      map_opens: number
+      phone_calls: number
+      site_opens: number
+      reservations: number
+      visits: number
+      hourly_impressions: number[]
+      updated_at: Date
+    }, ExtArgs["result"]["daily_store_metrics"]>
+    composites: {}
+  }
+
+  type daily_store_metricsGetPayload<S extends boolean | null | undefined | daily_store_metricsDefaultArgs> = $Result.GetResult<Prisma.$daily_store_metricsPayload, S>
+
+  type daily_store_metricsCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<daily_store_metricsFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: Daily_store_metricsCountAggregateInputType | true
+    }
+
+  export interface daily_store_metricsDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['daily_store_metrics'], meta: { name: 'daily_store_metrics' } }
+    /**
+     * Find zero or one Daily_store_metrics that matches the filter.
+     * @param {daily_store_metricsFindUniqueArgs} args - Arguments to find a Daily_store_metrics
+     * @example
+     * // Get one Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends daily_store_metricsFindUniqueArgs>(args: SelectSubset<T, daily_store_metricsFindUniqueArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one Daily_store_metrics that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {daily_store_metricsFindUniqueOrThrowArgs} args - Arguments to find a Daily_store_metrics
+     * @example
+     * // Get one Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends daily_store_metricsFindUniqueOrThrowArgs>(args: SelectSubset<T, daily_store_metricsFindUniqueOrThrowArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Daily_store_metrics that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {daily_store_metricsFindFirstArgs} args - Arguments to find a Daily_store_metrics
+     * @example
+     * // Get one Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends daily_store_metricsFindFirstArgs>(args?: SelectSubset<T, daily_store_metricsFindFirstArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Daily_store_metrics that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {daily_store_metricsFindFirstOrThrowArgs} args - Arguments to find a Daily_store_metrics
+     * @example
+     * // Get one Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends daily_store_metricsFindFirstOrThrowArgs>(args?: SelectSubset<T, daily_store_metricsFindFirstOrThrowArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more Daily_store_metrics that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {daily_store_metricsFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.findMany()
+     * 
+     * // Get first 10 Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.findMany({ take: 10 })
+     * 
+     * // Only select the `restaurant_id`
+     * const daily_store_metricsWithRestaurant_idOnly = await prisma.daily_store_metrics.findMany({ select: { restaurant_id: true } })
+     * 
+     */
+    findMany<T extends daily_store_metricsFindManyArgs>(args?: SelectSubset<T, daily_store_metricsFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a Daily_store_metrics.
+     * @param {daily_store_metricsCreateArgs} args - Arguments to create a Daily_store_metrics.
+     * @example
+     * // Create one Daily_store_metrics
+     * const Daily_store_metrics = await prisma.daily_store_metrics.create({
+     *   data: {
+     *     // ... data to create a Daily_store_metrics
+     *   }
+     * })
+     * 
+     */
+    create<T extends daily_store_metricsCreateArgs>(args: SelectSubset<T, daily_store_metricsCreateArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many Daily_store_metrics.
+     * @param {daily_store_metricsCreateManyArgs} args - Arguments to create many Daily_store_metrics.
+     * @example
+     * // Create many Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends daily_store_metricsCreateManyArgs>(args?: SelectSubset<T, daily_store_metricsCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many Daily_store_metrics and returns the data saved in the database.
+     * @param {daily_store_metricsCreateManyAndReturnArgs} args - Arguments to create many Daily_store_metrics.
+     * @example
+     * // Create many Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many Daily_store_metrics and only return the `restaurant_id`
+     * const daily_store_metricsWithRestaurant_idOnly = await prisma.daily_store_metrics.createManyAndReturn({
+     *   select: { restaurant_id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends daily_store_metricsCreateManyAndReturnArgs>(args?: SelectSubset<T, daily_store_metricsCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a Daily_store_metrics.
+     * @param {daily_store_metricsDeleteArgs} args - Arguments to delete one Daily_store_metrics.
+     * @example
+     * // Delete one Daily_store_metrics
+     * const Daily_store_metrics = await prisma.daily_store_metrics.delete({
+     *   where: {
+     *     // ... filter to delete one Daily_store_metrics
+     *   }
+     * })
+     * 
+     */
+    delete<T extends daily_store_metricsDeleteArgs>(args: SelectSubset<T, daily_store_metricsDeleteArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one Daily_store_metrics.
+     * @param {daily_store_metricsUpdateArgs} args - Arguments to update one Daily_store_metrics.
+     * @example
+     * // Update one Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends daily_store_metricsUpdateArgs>(args: SelectSubset<T, daily_store_metricsUpdateArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more Daily_store_metrics.
+     * @param {daily_store_metricsDeleteManyArgs} args - Arguments to filter Daily_store_metrics to delete.
+     * @example
+     * // Delete a few Daily_store_metrics
+     * const { count } = await prisma.daily_store_metrics.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends daily_store_metricsDeleteManyArgs>(args?: SelectSubset<T, daily_store_metricsDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Daily_store_metrics.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {daily_store_metricsUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends daily_store_metricsUpdateManyArgs>(args: SelectSubset<T, daily_store_metricsUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Daily_store_metrics and returns the data updated in the database.
+     * @param {daily_store_metricsUpdateManyAndReturnArgs} args - Arguments to update many Daily_store_metrics.
+     * @example
+     * // Update many Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more Daily_store_metrics and only return the `restaurant_id`
+     * const daily_store_metricsWithRestaurant_idOnly = await prisma.daily_store_metrics.updateManyAndReturn({
+     *   select: { restaurant_id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends daily_store_metricsUpdateManyAndReturnArgs>(args: SelectSubset<T, daily_store_metricsUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one Daily_store_metrics.
+     * @param {daily_store_metricsUpsertArgs} args - Arguments to update or create a Daily_store_metrics.
+     * @example
+     * // Update or create a Daily_store_metrics
+     * const daily_store_metrics = await prisma.daily_store_metrics.upsert({
+     *   create: {
+     *     // ... data to create a Daily_store_metrics
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the Daily_store_metrics we want to update
+     *   }
+     * })
+     */
+    upsert<T extends daily_store_metricsUpsertArgs>(args: SelectSubset<T, daily_store_metricsUpsertArgs<ExtArgs>>): Prisma__daily_store_metricsClient<$Result.GetResult<Prisma.$daily_store_metricsPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of Daily_store_metrics.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {daily_store_metricsCountArgs} args - Arguments to filter Daily_store_metrics to count.
+     * @example
+     * // Count the number of Daily_store_metrics
+     * const count = await prisma.daily_store_metrics.count({
+     *   where: {
+     *     // ... the filter for the Daily_store_metrics we want to count
+     *   }
+     * })
+    **/
+    count<T extends daily_store_metricsCountArgs>(
+      args?: Subset<T, daily_store_metricsCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], Daily_store_metricsCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a Daily_store_metrics.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {Daily_store_metricsAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends Daily_store_metricsAggregateArgs>(args: Subset<T, Daily_store_metricsAggregateArgs>): Prisma.PrismaPromise<GetDaily_store_metricsAggregateType<T>>
+
+    /**
+     * Group by Daily_store_metrics.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {daily_store_metricsGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends daily_store_metricsGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: daily_store_metricsGroupByArgs['orderBy'] }
+        : { orderBy?: daily_store_metricsGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, daily_store_metricsGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetDaily_store_metricsGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the daily_store_metrics model
+   */
+  readonly fields: daily_store_metricsFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for daily_store_metrics.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__daily_store_metricsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    restaurants<T extends restaurantsDefaultArgs<ExtArgs> = {}>(args?: Subset<T, restaurantsDefaultArgs<ExtArgs>>): Prisma__restaurantsClient<$Result.GetResult<Prisma.$restaurantsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the daily_store_metrics model
+   */
+  interface daily_store_metricsFieldRefs {
+    readonly restaurant_id: FieldRef<"daily_store_metrics", 'String'>
+    readonly date: FieldRef<"daily_store_metrics", 'DateTime'>
+    readonly impressions: FieldRef<"daily_store_metrics", 'Int'>
+    readonly viewers: FieldRef<"daily_store_metrics", 'Int'>
+    readonly completes: FieldRef<"daily_store_metrics", 'Int'>
+    readonly saves: FieldRef<"daily_store_metrics", 'Int'>
+    readonly page_views: FieldRef<"daily_store_metrics", 'Int'>
+    readonly map_opens: FieldRef<"daily_store_metrics", 'Int'>
+    readonly phone_calls: FieldRef<"daily_store_metrics", 'Int'>
+    readonly site_opens: FieldRef<"daily_store_metrics", 'Int'>
+    readonly reservations: FieldRef<"daily_store_metrics", 'Int'>
+    readonly visits: FieldRef<"daily_store_metrics", 'Int'>
+    readonly hourly_impressions: FieldRef<"daily_store_metrics", 'Int[]'>
+    readonly updated_at: FieldRef<"daily_store_metrics", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * daily_store_metrics findUnique
+   */
+  export type daily_store_metricsFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * Filter, which daily_store_metrics to fetch.
+     */
+    where: daily_store_metricsWhereUniqueInput
+  }
+
+  /**
+   * daily_store_metrics findUniqueOrThrow
+   */
+  export type daily_store_metricsFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * Filter, which daily_store_metrics to fetch.
+     */
+    where: daily_store_metricsWhereUniqueInput
+  }
+
+  /**
+   * daily_store_metrics findFirst
+   */
+  export type daily_store_metricsFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * Filter, which daily_store_metrics to fetch.
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of daily_store_metrics to fetch.
+     */
+    orderBy?: daily_store_metricsOrderByWithRelationInput | daily_store_metricsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for daily_store_metrics.
+     */
+    cursor?: daily_store_metricsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` daily_store_metrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` daily_store_metrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of daily_store_metrics.
+     */
+    distinct?: Daily_store_metricsScalarFieldEnum | Daily_store_metricsScalarFieldEnum[]
+  }
+
+  /**
+   * daily_store_metrics findFirstOrThrow
+   */
+  export type daily_store_metricsFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * Filter, which daily_store_metrics to fetch.
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of daily_store_metrics to fetch.
+     */
+    orderBy?: daily_store_metricsOrderByWithRelationInput | daily_store_metricsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for daily_store_metrics.
+     */
+    cursor?: daily_store_metricsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` daily_store_metrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` daily_store_metrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of daily_store_metrics.
+     */
+    distinct?: Daily_store_metricsScalarFieldEnum | Daily_store_metricsScalarFieldEnum[]
+  }
+
+  /**
+   * daily_store_metrics findMany
+   */
+  export type daily_store_metricsFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * Filter, which daily_store_metrics to fetch.
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of daily_store_metrics to fetch.
+     */
+    orderBy?: daily_store_metricsOrderByWithRelationInput | daily_store_metricsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing daily_store_metrics.
+     */
+    cursor?: daily_store_metricsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` daily_store_metrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` daily_store_metrics.
+     */
+    skip?: number
+    distinct?: Daily_store_metricsScalarFieldEnum | Daily_store_metricsScalarFieldEnum[]
+  }
+
+  /**
+   * daily_store_metrics create
+   */
+  export type daily_store_metricsCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * The data needed to create a daily_store_metrics.
+     */
+    data: XOR<daily_store_metricsCreateInput, daily_store_metricsUncheckedCreateInput>
+  }
+
+  /**
+   * daily_store_metrics createMany
+   */
+  export type daily_store_metricsCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many daily_store_metrics.
+     */
+    data: daily_store_metricsCreateManyInput | daily_store_metricsCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * daily_store_metrics createManyAndReturn
+   */
+  export type daily_store_metricsCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * The data used to create many daily_store_metrics.
+     */
+    data: daily_store_metricsCreateManyInput | daily_store_metricsCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * daily_store_metrics update
+   */
+  export type daily_store_metricsUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * The data needed to update a daily_store_metrics.
+     */
+    data: XOR<daily_store_metricsUpdateInput, daily_store_metricsUncheckedUpdateInput>
+    /**
+     * Choose, which daily_store_metrics to update.
+     */
+    where: daily_store_metricsWhereUniqueInput
+  }
+
+  /**
+   * daily_store_metrics updateMany
+   */
+  export type daily_store_metricsUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update daily_store_metrics.
+     */
+    data: XOR<daily_store_metricsUpdateManyMutationInput, daily_store_metricsUncheckedUpdateManyInput>
+    /**
+     * Filter which daily_store_metrics to update
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * Limit how many daily_store_metrics to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * daily_store_metrics updateManyAndReturn
+   */
+  export type daily_store_metricsUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * The data used to update daily_store_metrics.
+     */
+    data: XOR<daily_store_metricsUpdateManyMutationInput, daily_store_metricsUncheckedUpdateManyInput>
+    /**
+     * Filter which daily_store_metrics to update
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * Limit how many daily_store_metrics to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * daily_store_metrics upsert
+   */
+  export type daily_store_metricsUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * The filter to search for the daily_store_metrics to update in case it exists.
+     */
+    where: daily_store_metricsWhereUniqueInput
+    /**
+     * In case the daily_store_metrics found by the `where` argument doesn't exist, create a new daily_store_metrics with this data.
+     */
+    create: XOR<daily_store_metricsCreateInput, daily_store_metricsUncheckedCreateInput>
+    /**
+     * In case the daily_store_metrics was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<daily_store_metricsUpdateInput, daily_store_metricsUncheckedUpdateInput>
+  }
+
+  /**
+   * daily_store_metrics delete
+   */
+  export type daily_store_metricsDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+    /**
+     * Filter which daily_store_metrics to delete.
+     */
+    where: daily_store_metricsWhereUniqueInput
+  }
+
+  /**
+   * daily_store_metrics deleteMany
+   */
+  export type daily_store_metricsDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which daily_store_metrics to delete
+     */
+    where?: daily_store_metricsWhereInput
+    /**
+     * Limit how many daily_store_metrics to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * daily_store_metrics without action
+   */
+  export type daily_store_metricsDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the daily_store_metrics
+     */
+    select?: daily_store_metricsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the daily_store_metrics
+     */
+    omit?: daily_store_metricsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: daily_store_metricsInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -235358,6 +236813,7 @@ export namespace Prisma {
     user_id: 'user_id',
     status: 'status',
     verified_by: 'verified_by',
+    checked_by: 'checked_by',
     bill_minor: 'bill_minor',
     reject_reason: 'reject_reason',
     visited_at: 'visited_at',
@@ -235380,6 +236836,7 @@ export namespace Prisma {
     min_spend_minor: 'min_spend_minor',
     per_party_limit: 'per_party_limit',
     audience: 'audience',
+    reuse_days: 'reuse_days',
     valid_from: 'valid_from',
     valid_until: 'valid_until',
     is_active: 'is_active',
@@ -235418,7 +236875,10 @@ export namespace Prisma {
     viewers: 'viewers',
     completes: 'completes',
     saves: 'saves',
+    page_views: 'page_views',
     map_opens: 'map_opens',
+    phone_calls: 'phone_calls',
+    site_opens: 'site_opens',
     reservations: 'reservations',
     visits: 'visits',
     updated_at: 'updated_at'
@@ -237715,6 +239175,26 @@ export namespace Prisma {
   };
 
   export type Static_master_changesScalarFieldEnum = (typeof Static_master_changesScalarFieldEnum)[keyof typeof Static_master_changesScalarFieldEnum]
+
+
+  export const Daily_store_metricsScalarFieldEnum: {
+    restaurant_id: 'restaurant_id',
+    date: 'date',
+    impressions: 'impressions',
+    viewers: 'viewers',
+    completes: 'completes',
+    saves: 'saves',
+    page_views: 'page_views',
+    map_opens: 'map_opens',
+    phone_calls: 'phone_calls',
+    site_opens: 'site_opens',
+    reservations: 'reservations',
+    visits: 'visits',
+    hourly_impressions: 'hourly_impressions',
+    updated_at: 'updated_at'
+  };
+
+  export type Daily_store_metricsScalarFieldEnum = (typeof Daily_store_metricsScalarFieldEnum)[keyof typeof Daily_store_metricsScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -240744,6 +242224,7 @@ export namespace Prisma {
     subterritory_code?: StringNullableFilter<"restaurants"> | string | null
     campaigns?: CampaignsListRelationFilter
     daily_metrics?: Daily_metricsListRelationFilter
+    daily_store_metrics?: Daily_store_metricsListRelationFilter
     disclosures?: DisclosuresListRelationFilter
     outcome_events?: Outcome_eventsListRelationFilter
     store_ownership_disputes?: Store_ownership_disputesListRelationFilter
@@ -240783,6 +242264,7 @@ export namespace Prisma {
     subterritory_code?: SortOrderInput | SortOrder
     campaigns?: campaignsOrderByRelationAggregateInput
     daily_metrics?: daily_metricsOrderByRelationAggregateInput
+    daily_store_metrics?: daily_store_metricsOrderByRelationAggregateInput
     disclosures?: disclosuresOrderByRelationAggregateInput
     outcome_events?: outcome_eventsOrderByRelationAggregateInput
     store_ownership_disputes?: store_ownership_disputesOrderByRelationAggregateInput
@@ -240825,6 +242307,7 @@ export namespace Prisma {
     subterritory_code?: StringNullableFilter<"restaurants"> | string | null
     campaigns?: CampaignsListRelationFilter
     daily_metrics?: Daily_metricsListRelationFilter
+    daily_store_metrics?: Daily_store_metricsListRelationFilter
     disclosures?: DisclosuresListRelationFilter
     outcome_events?: Outcome_eventsListRelationFilter
     store_ownership_disputes?: Store_ownership_disputesListRelationFilter
@@ -241609,9 +243092,10 @@ export namespace Prisma {
     coupon_id?: UuidFilter<"coupon_redemptions"> | string
     store_id?: UuidFilter<"coupon_redemptions"> | string
     reservation_id?: UuidFilter<"coupon_redemptions"> | string
-    user_id?: UuidFilter<"coupon_redemptions"> | string
+    user_id?: UuidNullableFilter<"coupon_redemptions"> | string | null
     status?: StringFilter<"coupon_redemptions"> | string
     verified_by?: StringNullableFilter<"coupon_redemptions"> | string | null
+    checked_by?: UuidNullableFilter<"coupon_redemptions"> | string | null
     bill_minor?: BigIntNullableFilter<"coupon_redemptions"> | bigint | number | null
     reject_reason?: StringNullableFilter<"coupon_redemptions"> | string | null
     visited_at?: DateTimeNullableFilter<"coupon_redemptions"> | Date | string | null
@@ -241628,9 +243112,10 @@ export namespace Prisma {
     coupon_id?: SortOrder
     store_id?: SortOrder
     reservation_id?: SortOrder
-    user_id?: SortOrder
+    user_id?: SortOrderInput | SortOrder
     status?: SortOrder
     verified_by?: SortOrderInput | SortOrder
+    checked_by?: SortOrderInput | SortOrder
     bill_minor?: SortOrderInput | SortOrder
     reject_reason?: SortOrderInput | SortOrder
     visited_at?: SortOrderInput | SortOrder
@@ -241650,9 +243135,10 @@ export namespace Prisma {
     NOT?: coupon_redemptionsWhereInput | coupon_redemptionsWhereInput[]
     coupon_id?: UuidFilter<"coupon_redemptions"> | string
     store_id?: UuidFilter<"coupon_redemptions"> | string
-    user_id?: UuidFilter<"coupon_redemptions"> | string
+    user_id?: UuidNullableFilter<"coupon_redemptions"> | string | null
     status?: StringFilter<"coupon_redemptions"> | string
     verified_by?: StringNullableFilter<"coupon_redemptions"> | string | null
+    checked_by?: UuidNullableFilter<"coupon_redemptions"> | string | null
     bill_minor?: BigIntNullableFilter<"coupon_redemptions"> | bigint | number | null
     reject_reason?: StringNullableFilter<"coupon_redemptions"> | string | null
     visited_at?: DateTimeNullableFilter<"coupon_redemptions"> | Date | string | null
@@ -241669,9 +243155,10 @@ export namespace Prisma {
     coupon_id?: SortOrder
     store_id?: SortOrder
     reservation_id?: SortOrder
-    user_id?: SortOrder
+    user_id?: SortOrderInput | SortOrder
     status?: SortOrder
     verified_by?: SortOrderInput | SortOrder
+    checked_by?: SortOrderInput | SortOrder
     bill_minor?: SortOrderInput | SortOrder
     reject_reason?: SortOrderInput | SortOrder
     visited_at?: SortOrderInput | SortOrder
@@ -241693,9 +243180,10 @@ export namespace Prisma {
     coupon_id?: UuidWithAggregatesFilter<"coupon_redemptions"> | string
     store_id?: UuidWithAggregatesFilter<"coupon_redemptions"> | string
     reservation_id?: UuidWithAggregatesFilter<"coupon_redemptions"> | string
-    user_id?: UuidWithAggregatesFilter<"coupon_redemptions"> | string
+    user_id?: UuidNullableWithAggregatesFilter<"coupon_redemptions"> | string | null
     status?: StringWithAggregatesFilter<"coupon_redemptions"> | string
     verified_by?: StringNullableWithAggregatesFilter<"coupon_redemptions"> | string | null
+    checked_by?: UuidNullableWithAggregatesFilter<"coupon_redemptions"> | string | null
     bill_minor?: BigIntNullableWithAggregatesFilter<"coupon_redemptions"> | bigint | number | null
     reject_reason?: StringNullableWithAggregatesFilter<"coupon_redemptions"> | string | null
     visited_at?: DateTimeNullableWithAggregatesFilter<"coupon_redemptions"> | Date | string | null
@@ -241718,6 +243206,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFilter<"coupons"> | bigint | number
     per_party_limit?: IntFilter<"coupons"> | number
     audience?: StringFilter<"coupons"> | string
+    reuse_days?: IntFilter<"coupons"> | number
     valid_from?: DateTimeFilter<"coupons"> | Date | string
     valid_until?: DateTimeFilter<"coupons"> | Date | string
     is_active?: BoolFilter<"coupons"> | boolean
@@ -241740,6 +243229,7 @@ export namespace Prisma {
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
     audience?: SortOrder
+    reuse_days?: SortOrder
     valid_from?: SortOrder
     valid_until?: SortOrder
     is_active?: SortOrder
@@ -241765,6 +243255,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFilter<"coupons"> | bigint | number
     per_party_limit?: IntFilter<"coupons"> | number
     audience?: StringFilter<"coupons"> | string
+    reuse_days?: IntFilter<"coupons"> | number
     valid_from?: DateTimeFilter<"coupons"> | Date | string
     valid_until?: DateTimeFilter<"coupons"> | Date | string
     is_active?: BoolFilter<"coupons"> | boolean
@@ -241787,6 +243278,7 @@ export namespace Prisma {
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
     audience?: SortOrder
+    reuse_days?: SortOrder
     valid_from?: SortOrder
     valid_until?: SortOrder
     is_active?: SortOrder
@@ -241815,6 +243307,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntWithAggregatesFilter<"coupons"> | bigint | number
     per_party_limit?: IntWithAggregatesFilter<"coupons"> | number
     audience?: StringWithAggregatesFilter<"coupons"> | string
+    reuse_days?: IntWithAggregatesFilter<"coupons"> | number
     valid_from?: DateTimeWithAggregatesFilter<"coupons"> | Date | string
     valid_until?: DateTimeWithAggregatesFilter<"coupons"> | Date | string
     is_active?: BoolWithAggregatesFilter<"coupons"> | boolean
@@ -241922,7 +243415,10 @@ export namespace Prisma {
     viewers?: IntFilter<"daily_metrics"> | number
     completes?: IntFilter<"daily_metrics"> | number
     saves?: IntFilter<"daily_metrics"> | number
+    page_views?: IntFilter<"daily_metrics"> | number
     map_opens?: IntFilter<"daily_metrics"> | number
+    phone_calls?: IntFilter<"daily_metrics"> | number
+    site_opens?: IntFilter<"daily_metrics"> | number
     reservations?: IntFilter<"daily_metrics"> | number
     visits?: IntFilter<"daily_metrics"> | number
     updated_at?: DateTimeFilter<"daily_metrics"> | Date | string
@@ -241938,7 +243434,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
     updated_at?: SortOrder
@@ -241958,7 +243457,10 @@ export namespace Prisma {
     viewers?: IntFilter<"daily_metrics"> | number
     completes?: IntFilter<"daily_metrics"> | number
     saves?: IntFilter<"daily_metrics"> | number
+    page_views?: IntFilter<"daily_metrics"> | number
     map_opens?: IntFilter<"daily_metrics"> | number
+    phone_calls?: IntFilter<"daily_metrics"> | number
+    site_opens?: IntFilter<"daily_metrics"> | number
     reservations?: IntFilter<"daily_metrics"> | number
     visits?: IntFilter<"daily_metrics"> | number
     updated_at?: DateTimeFilter<"daily_metrics"> | Date | string
@@ -241974,7 +243476,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
     updated_at?: SortOrder
@@ -241996,7 +243501,10 @@ export namespace Prisma {
     viewers?: IntWithAggregatesFilter<"daily_metrics"> | number
     completes?: IntWithAggregatesFilter<"daily_metrics"> | number
     saves?: IntWithAggregatesFilter<"daily_metrics"> | number
+    page_views?: IntWithAggregatesFilter<"daily_metrics"> | number
     map_opens?: IntWithAggregatesFilter<"daily_metrics"> | number
+    phone_calls?: IntWithAggregatesFilter<"daily_metrics"> | number
+    site_opens?: IntWithAggregatesFilter<"daily_metrics"> | number
     reservations?: IntWithAggregatesFilter<"daily_metrics"> | number
     visits?: IntWithAggregatesFilter<"daily_metrics"> | number
     updated_at?: DateTimeWithAggregatesFilter<"daily_metrics"> | Date | string
@@ -254459,6 +255967,109 @@ export namespace Prisma {
     changed_at?: DateTimeWithAggregatesFilter<"static_master_changes"> | Date | string
   }
 
+  export type daily_store_metricsWhereInput = {
+    AND?: daily_store_metricsWhereInput | daily_store_metricsWhereInput[]
+    OR?: daily_store_metricsWhereInput[]
+    NOT?: daily_store_metricsWhereInput | daily_store_metricsWhereInput[]
+    restaurant_id?: UuidFilter<"daily_store_metrics"> | string
+    date?: DateTimeFilter<"daily_store_metrics"> | Date | string
+    impressions?: IntFilter<"daily_store_metrics"> | number
+    viewers?: IntFilter<"daily_store_metrics"> | number
+    completes?: IntFilter<"daily_store_metrics"> | number
+    saves?: IntFilter<"daily_store_metrics"> | number
+    page_views?: IntFilter<"daily_store_metrics"> | number
+    map_opens?: IntFilter<"daily_store_metrics"> | number
+    phone_calls?: IntFilter<"daily_store_metrics"> | number
+    site_opens?: IntFilter<"daily_store_metrics"> | number
+    reservations?: IntFilter<"daily_store_metrics"> | number
+    visits?: IntFilter<"daily_store_metrics"> | number
+    hourly_impressions?: IntNullableListFilter<"daily_store_metrics">
+    updated_at?: DateTimeFilter<"daily_store_metrics"> | Date | string
+    restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
+  }
+
+  export type daily_store_metricsOrderByWithRelationInput = {
+    restaurant_id?: SortOrder
+    date?: SortOrder
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    hourly_impressions?: SortOrder
+    updated_at?: SortOrder
+    restaurants?: restaurantsOrderByWithRelationInput
+  }
+
+  export type daily_store_metricsWhereUniqueInput = Prisma.AtLeast<{
+    restaurant_id_date?: daily_store_metricsRestaurant_idDateCompoundUniqueInput
+    AND?: daily_store_metricsWhereInput | daily_store_metricsWhereInput[]
+    OR?: daily_store_metricsWhereInput[]
+    NOT?: daily_store_metricsWhereInput | daily_store_metricsWhereInput[]
+    restaurant_id?: UuidFilter<"daily_store_metrics"> | string
+    date?: DateTimeFilter<"daily_store_metrics"> | Date | string
+    impressions?: IntFilter<"daily_store_metrics"> | number
+    viewers?: IntFilter<"daily_store_metrics"> | number
+    completes?: IntFilter<"daily_store_metrics"> | number
+    saves?: IntFilter<"daily_store_metrics"> | number
+    page_views?: IntFilter<"daily_store_metrics"> | number
+    map_opens?: IntFilter<"daily_store_metrics"> | number
+    phone_calls?: IntFilter<"daily_store_metrics"> | number
+    site_opens?: IntFilter<"daily_store_metrics"> | number
+    reservations?: IntFilter<"daily_store_metrics"> | number
+    visits?: IntFilter<"daily_store_metrics"> | number
+    hourly_impressions?: IntNullableListFilter<"daily_store_metrics">
+    updated_at?: DateTimeFilter<"daily_store_metrics"> | Date | string
+    restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
+  }, "restaurant_id_date">
+
+  export type daily_store_metricsOrderByWithAggregationInput = {
+    restaurant_id?: SortOrder
+    date?: SortOrder
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    hourly_impressions?: SortOrder
+    updated_at?: SortOrder
+    _count?: daily_store_metricsCountOrderByAggregateInput
+    _avg?: daily_store_metricsAvgOrderByAggregateInput
+    _max?: daily_store_metricsMaxOrderByAggregateInput
+    _min?: daily_store_metricsMinOrderByAggregateInput
+    _sum?: daily_store_metricsSumOrderByAggregateInput
+  }
+
+  export type daily_store_metricsScalarWhereWithAggregatesInput = {
+    AND?: daily_store_metricsScalarWhereWithAggregatesInput | daily_store_metricsScalarWhereWithAggregatesInput[]
+    OR?: daily_store_metricsScalarWhereWithAggregatesInput[]
+    NOT?: daily_store_metricsScalarWhereWithAggregatesInput | daily_store_metricsScalarWhereWithAggregatesInput[]
+    restaurant_id?: UuidWithAggregatesFilter<"daily_store_metrics"> | string
+    date?: DateTimeWithAggregatesFilter<"daily_store_metrics"> | Date | string
+    impressions?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    viewers?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    completes?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    saves?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    page_views?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    map_opens?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    phone_calls?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    site_opens?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    reservations?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    visits?: IntWithAggregatesFilter<"daily_store_metrics"> | number
+    hourly_impressions?: IntNullableListFilter<"daily_store_metrics">
+    updated_at?: DateTimeWithAggregatesFilter<"daily_store_metrics"> | Date | string
+  }
+
   export type backend_event_logsCreateInput = {
     id: string
     event_name?: string | null
@@ -257502,6 +259113,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -257541,6 +259153,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -257580,6 +259193,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -257619,6 +259233,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -258465,9 +260080,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsCreateInput = {
     id?: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -258484,9 +260100,10 @@ export namespace Prisma {
     coupon_id: string
     store_id: string
     reservation_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -258497,9 +260114,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -258516,9 +260134,10 @@ export namespace Prisma {
     coupon_id?: StringFieldUpdateOperationsInput | string
     store_id?: StringFieldUpdateOperationsInput | string
     reservation_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -258532,9 +260151,10 @@ export namespace Prisma {
     coupon_id: string
     store_id: string
     reservation_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -258545,9 +260165,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -258561,9 +260182,10 @@ export namespace Prisma {
     coupon_id?: StringFieldUpdateOperationsInput | string
     store_id?: StringFieldUpdateOperationsInput | string
     reservation_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -258582,6 +260204,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -258604,6 +260227,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -258624,6 +260248,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -258646,6 +260271,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -258667,6 +260293,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -258686,6 +260313,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -258706,6 +260334,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -258826,7 +260455,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -258842,7 +260474,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -258854,7 +260489,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -258870,7 +260508,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -258884,7 +260525,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -258896,7 +260540,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -258910,7 +260557,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -272819,6 +274469,124 @@ export namespace Prisma {
     changed_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type daily_store_metricsCreateInput = {
+    date: Date | string
+    impressions?: number
+    viewers?: number
+    completes?: number
+    saves?: number
+    page_views?: number
+    map_opens?: number
+    phone_calls?: number
+    site_opens?: number
+    reservations?: number
+    visits?: number
+    hourly_impressions?: daily_store_metricsCreatehourly_impressionsInput | number[]
+    updated_at?: Date | string
+    restaurants: restaurantsCreateNestedOneWithoutDaily_store_metricsInput
+  }
+
+  export type daily_store_metricsUncheckedCreateInput = {
+    restaurant_id: string
+    date: Date | string
+    impressions?: number
+    viewers?: number
+    completes?: number
+    saves?: number
+    page_views?: number
+    map_opens?: number
+    phone_calls?: number
+    site_opens?: number
+    reservations?: number
+    visits?: number
+    hourly_impressions?: daily_store_metricsCreatehourly_impressionsInput | number[]
+    updated_at?: Date | string
+  }
+
+  export type daily_store_metricsUpdateInput = {
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    restaurants?: restaurantsUpdateOneRequiredWithoutDaily_store_metricsNestedInput
+  }
+
+  export type daily_store_metricsUncheckedUpdateInput = {
+    restaurant_id?: StringFieldUpdateOperationsInput | string
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type daily_store_metricsCreateManyInput = {
+    restaurant_id: string
+    date: Date | string
+    impressions?: number
+    viewers?: number
+    completes?: number
+    saves?: number
+    page_views?: number
+    map_opens?: number
+    phone_calls?: number
+    site_opens?: number
+    reservations?: number
+    visits?: number
+    hourly_impressions?: daily_store_metricsCreatehourly_impressionsInput | number[]
+    updated_at?: Date | string
+  }
+
+  export type daily_store_metricsUpdateManyMutationInput = {
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type daily_store_metricsUncheckedUpdateManyInput = {
+    restaurant_id?: StringFieldUpdateOperationsInput | string
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -275195,6 +276963,12 @@ export namespace Prisma {
     none?: campaignsWhereInput
   }
 
+  export type Daily_store_metricsListRelationFilter = {
+    every?: daily_store_metricsWhereInput
+    some?: daily_store_metricsWhereInput
+    none?: daily_store_metricsWhereInput
+  }
+
   export type Store_ownership_disputesListRelationFilter = {
     every?: store_ownership_disputesWhereInput
     some?: store_ownership_disputesWhereInput
@@ -275268,6 +277042,10 @@ export namespace Prisma {
   }
 
   export type campaignsOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type daily_store_metricsOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -275834,6 +277612,7 @@ export namespace Prisma {
     user_id?: SortOrder
     status?: SortOrder
     verified_by?: SortOrder
+    checked_by?: SortOrder
     bill_minor?: SortOrder
     reject_reason?: SortOrder
     visited_at?: SortOrder
@@ -275854,6 +277633,7 @@ export namespace Prisma {
     user_id?: SortOrder
     status?: SortOrder
     verified_by?: SortOrder
+    checked_by?: SortOrder
     bill_minor?: SortOrder
     reject_reason?: SortOrder
     visited_at?: SortOrder
@@ -275870,6 +277650,7 @@ export namespace Prisma {
     user_id?: SortOrder
     status?: SortOrder
     verified_by?: SortOrder
+    checked_by?: SortOrder
     bill_minor?: SortOrder
     reject_reason?: SortOrder
     visited_at?: SortOrder
@@ -275919,6 +277700,7 @@ export namespace Prisma {
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
     audience?: SortOrder
+    reuse_days?: SortOrder
     valid_from?: SortOrder
     valid_until?: SortOrder
     is_active?: SortOrder
@@ -275933,6 +277715,7 @@ export namespace Prisma {
     percent_bp?: SortOrder
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
+    reuse_days?: SortOrder
     lock_no?: SortOrder
   }
 
@@ -275947,6 +277730,7 @@ export namespace Prisma {
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
     audience?: SortOrder
+    reuse_days?: SortOrder
     valid_from?: SortOrder
     valid_until?: SortOrder
     is_active?: SortOrder
@@ -275967,6 +277751,7 @@ export namespace Prisma {
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
     audience?: SortOrder
+    reuse_days?: SortOrder
     valid_from?: SortOrder
     valid_until?: SortOrder
     is_active?: SortOrder
@@ -275981,6 +277766,7 @@ export namespace Prisma {
     percent_bp?: SortOrder
     min_spend_minor?: SortOrder
     per_party_limit?: SortOrder
+    reuse_days?: SortOrder
     lock_no?: SortOrder
   }
 
@@ -276060,7 +277846,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
     updated_at?: SortOrder
@@ -276071,7 +277860,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
   }
@@ -276084,7 +277876,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
     updated_at?: SortOrder
@@ -276098,7 +277893,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
     updated_at?: SortOrder
@@ -276109,7 +277907,10 @@ export namespace Prisma {
     viewers?: SortOrder
     completes?: SortOrder
     saves?: SortOrder
+    page_views?: SortOrder
     map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
     reservations?: SortOrder
     visits?: SortOrder
   }
@@ -283982,6 +285783,88 @@ export namespace Prisma {
     id?: SortOrder
   }
 
+  export type daily_store_metricsRestaurant_idDateCompoundUniqueInput = {
+    restaurant_id: string
+    date: Date | string
+  }
+
+  export type daily_store_metricsCountOrderByAggregateInput = {
+    restaurant_id?: SortOrder
+    date?: SortOrder
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    hourly_impressions?: SortOrder
+    updated_at?: SortOrder
+  }
+
+  export type daily_store_metricsAvgOrderByAggregateInput = {
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    hourly_impressions?: SortOrder
+  }
+
+  export type daily_store_metricsMaxOrderByAggregateInput = {
+    restaurant_id?: SortOrder
+    date?: SortOrder
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    updated_at?: SortOrder
+  }
+
+  export type daily_store_metricsMinOrderByAggregateInput = {
+    restaurant_id?: SortOrder
+    date?: SortOrder
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    updated_at?: SortOrder
+  }
+
+  export type daily_store_metricsSumOrderByAggregateInput = {
+    impressions?: SortOrder
+    viewers?: SortOrder
+    completes?: SortOrder
+    saves?: SortOrder
+    page_views?: SortOrder
+    map_opens?: SortOrder
+    phone_calls?: SortOrder
+    site_opens?: SortOrder
+    reservations?: SortOrder
+    visits?: SortOrder
+    hourly_impressions?: SortOrder
+  }
+
   export type StringFieldUpdateOperationsInput = {
     set?: string
   }
@@ -285913,6 +287796,13 @@ export namespace Prisma {
     connect?: daily_metricsWhereUniqueInput | daily_metricsWhereUniqueInput[]
   }
 
+  export type daily_store_metricsCreateNestedManyWithoutRestaurantsInput = {
+    create?: XOR<daily_store_metricsCreateWithoutRestaurantsInput, daily_store_metricsUncheckedCreateWithoutRestaurantsInput> | daily_store_metricsCreateWithoutRestaurantsInput[] | daily_store_metricsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: daily_store_metricsCreateOrConnectWithoutRestaurantsInput | daily_store_metricsCreateOrConnectWithoutRestaurantsInput[]
+    createMany?: daily_store_metricsCreateManyRestaurantsInputEnvelope
+    connect?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+  }
+
   export type disclosuresCreateNestedManyWithoutRestaurantsInput = {
     create?: XOR<disclosuresCreateWithoutRestaurantsInput, disclosuresUncheckedCreateWithoutRestaurantsInput> | disclosuresCreateWithoutRestaurantsInput[] | disclosuresUncheckedCreateWithoutRestaurantsInput[]
     connectOrCreate?: disclosuresCreateOrConnectWithoutRestaurantsInput | disclosuresCreateOrConnectWithoutRestaurantsInput[]
@@ -286051,6 +287941,13 @@ export namespace Prisma {
     connectOrCreate?: daily_metricsCreateOrConnectWithoutRestaurantsInput | daily_metricsCreateOrConnectWithoutRestaurantsInput[]
     createMany?: daily_metricsCreateManyRestaurantsInputEnvelope
     connect?: daily_metricsWhereUniqueInput | daily_metricsWhereUniqueInput[]
+  }
+
+  export type daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput = {
+    create?: XOR<daily_store_metricsCreateWithoutRestaurantsInput, daily_store_metricsUncheckedCreateWithoutRestaurantsInput> | daily_store_metricsCreateWithoutRestaurantsInput[] | daily_store_metricsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: daily_store_metricsCreateOrConnectWithoutRestaurantsInput | daily_store_metricsCreateOrConnectWithoutRestaurantsInput[]
+    createMany?: daily_store_metricsCreateManyRestaurantsInputEnvelope
+    connect?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
   }
 
   export type disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput = {
@@ -286210,6 +288107,20 @@ export namespace Prisma {
     update?: daily_metricsUpdateWithWhereUniqueWithoutRestaurantsInput | daily_metricsUpdateWithWhereUniqueWithoutRestaurantsInput[]
     updateMany?: daily_metricsUpdateManyWithWhereWithoutRestaurantsInput | daily_metricsUpdateManyWithWhereWithoutRestaurantsInput[]
     deleteMany?: daily_metricsScalarWhereInput | daily_metricsScalarWhereInput[]
+  }
+
+  export type daily_store_metricsUpdateManyWithoutRestaurantsNestedInput = {
+    create?: XOR<daily_store_metricsCreateWithoutRestaurantsInput, daily_store_metricsUncheckedCreateWithoutRestaurantsInput> | daily_store_metricsCreateWithoutRestaurantsInput[] | daily_store_metricsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: daily_store_metricsCreateOrConnectWithoutRestaurantsInput | daily_store_metricsCreateOrConnectWithoutRestaurantsInput[]
+    upsert?: daily_store_metricsUpsertWithWhereUniqueWithoutRestaurantsInput | daily_store_metricsUpsertWithWhereUniqueWithoutRestaurantsInput[]
+    createMany?: daily_store_metricsCreateManyRestaurantsInputEnvelope
+    set?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    disconnect?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    delete?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    connect?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    update?: daily_store_metricsUpdateWithWhereUniqueWithoutRestaurantsInput | daily_store_metricsUpdateWithWhereUniqueWithoutRestaurantsInput[]
+    updateMany?: daily_store_metricsUpdateManyWithWhereWithoutRestaurantsInput | daily_store_metricsUpdateManyWithWhereWithoutRestaurantsInput[]
+    deleteMany?: daily_store_metricsScalarWhereInput | daily_store_metricsScalarWhereInput[]
   }
 
   export type disclosuresUpdateManyWithoutRestaurantsNestedInput = {
@@ -286490,6 +288401,20 @@ export namespace Prisma {
     update?: daily_metricsUpdateWithWhereUniqueWithoutRestaurantsInput | daily_metricsUpdateWithWhereUniqueWithoutRestaurantsInput[]
     updateMany?: daily_metricsUpdateManyWithWhereWithoutRestaurantsInput | daily_metricsUpdateManyWithWhereWithoutRestaurantsInput[]
     deleteMany?: daily_metricsScalarWhereInput | daily_metricsScalarWhereInput[]
+  }
+
+  export type daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput = {
+    create?: XOR<daily_store_metricsCreateWithoutRestaurantsInput, daily_store_metricsUncheckedCreateWithoutRestaurantsInput> | daily_store_metricsCreateWithoutRestaurantsInput[] | daily_store_metricsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: daily_store_metricsCreateOrConnectWithoutRestaurantsInput | daily_store_metricsCreateOrConnectWithoutRestaurantsInput[]
+    upsert?: daily_store_metricsUpsertWithWhereUniqueWithoutRestaurantsInput | daily_store_metricsUpsertWithWhereUniqueWithoutRestaurantsInput[]
+    createMany?: daily_store_metricsCreateManyRestaurantsInputEnvelope
+    set?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    disconnect?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    delete?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    connect?: daily_store_metricsWhereUniqueInput | daily_store_metricsWhereUniqueInput[]
+    update?: daily_store_metricsUpdateWithWhereUniqueWithoutRestaurantsInput | daily_store_metricsUpdateWithWhereUniqueWithoutRestaurantsInput[]
+    updateMany?: daily_store_metricsUpdateManyWithWhereWithoutRestaurantsInput | daily_store_metricsUpdateManyWithWhereWithoutRestaurantsInput[]
+    deleteMany?: daily_store_metricsScalarWhereInput | daily_store_metricsScalarWhereInput[]
   }
 
   export type disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput = {
@@ -298812,6 +300737,29 @@ export namespace Prisma {
     update?: XOR<XOR<storesUpdateToOneWithWhereWithoutLeadsInput, storesUpdateWithoutLeadsInput>, storesUncheckedUpdateWithoutLeadsInput>
   }
 
+  export type daily_store_metricsCreatehourly_impressionsInput = {
+    set: number[]
+  }
+
+  export type restaurantsCreateNestedOneWithoutDaily_store_metricsInput = {
+    create?: XOR<restaurantsCreateWithoutDaily_store_metricsInput, restaurantsUncheckedCreateWithoutDaily_store_metricsInput>
+    connectOrCreate?: restaurantsCreateOrConnectWithoutDaily_store_metricsInput
+    connect?: restaurantsWhereUniqueInput
+  }
+
+  export type daily_store_metricsUpdatehourly_impressionsInput = {
+    set?: number[]
+    push?: number | number[]
+  }
+
+  export type restaurantsUpdateOneRequiredWithoutDaily_store_metricsNestedInput = {
+    create?: XOR<restaurantsCreateWithoutDaily_store_metricsInput, restaurantsUncheckedCreateWithoutDaily_store_metricsInput>
+    connectOrCreate?: restaurantsCreateOrConnectWithoutDaily_store_metricsInput
+    upsert?: restaurantsUpsertWithoutDaily_store_metricsInput
+    connect?: restaurantsWhereUniqueInput
+    update?: XOR<XOR<restaurantsUpdateToOneWithWhereWithoutDaily_store_metricsInput, restaurantsUpdateWithoutDaily_store_metricsInput>, restaurantsUncheckedUpdateWithoutDaily_store_metricsInput>
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -300580,7 +302528,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -300594,7 +302545,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -301255,7 +303209,10 @@ export namespace Prisma {
     viewers?: IntFilter<"daily_metrics"> | number
     completes?: IntFilter<"daily_metrics"> | number
     saves?: IntFilter<"daily_metrics"> | number
+    page_views?: IntFilter<"daily_metrics"> | number
     map_opens?: IntFilter<"daily_metrics"> | number
+    phone_calls?: IntFilter<"daily_metrics"> | number
+    site_opens?: IntFilter<"daily_metrics"> | number
     reservations?: IntFilter<"daily_metrics"> | number
     visits?: IntFilter<"daily_metrics"> | number
     updated_at?: DateTimeFilter<"daily_metrics"> | Date | string
@@ -303053,6 +305010,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -303091,6 +305049,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -303262,6 +305221,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -303300,6 +305260,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -303873,6 +305834,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -303911,6 +305873,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -304020,6 +305983,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -304058,6 +306022,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -304141,6 +306106,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -304179,6 +306145,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -304233,6 +306200,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -304271,6 +306239,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -304309,6 +306278,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -304347,6 +306317,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -304401,6 +306372,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -304439,6 +306411,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -304477,6 +306450,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -304515,6 +306489,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -304569,6 +306544,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -304607,6 +306583,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -304645,6 +306622,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -304683,6 +306661,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -304737,6 +306716,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -304775,6 +306755,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -304862,7 +306843,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -304876,7 +306860,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -304889,6 +306876,48 @@ export namespace Prisma {
 
   export type daily_metricsCreateManyRestaurantsInputEnvelope = {
     data: daily_metricsCreateManyRestaurantsInput | daily_metricsCreateManyRestaurantsInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type daily_store_metricsCreateWithoutRestaurantsInput = {
+    date: Date | string
+    impressions?: number
+    viewers?: number
+    completes?: number
+    saves?: number
+    page_views?: number
+    map_opens?: number
+    phone_calls?: number
+    site_opens?: number
+    reservations?: number
+    visits?: number
+    hourly_impressions?: daily_store_metricsCreatehourly_impressionsInput | number[]
+    updated_at?: Date | string
+  }
+
+  export type daily_store_metricsUncheckedCreateWithoutRestaurantsInput = {
+    date: Date | string
+    impressions?: number
+    viewers?: number
+    completes?: number
+    saves?: number
+    page_views?: number
+    map_opens?: number
+    phone_calls?: number
+    site_opens?: number
+    reservations?: number
+    visits?: number
+    hourly_impressions?: daily_store_metricsCreatehourly_impressionsInput | number[]
+    updated_at?: Date | string
+  }
+
+  export type daily_store_metricsCreateOrConnectWithoutRestaurantsInput = {
+    where: daily_store_metricsWhereUniqueInput
+    create: XOR<daily_store_metricsCreateWithoutRestaurantsInput, daily_store_metricsUncheckedCreateWithoutRestaurantsInput>
+  }
+
+  export type daily_store_metricsCreateManyRestaurantsInputEnvelope = {
+    data: daily_store_metricsCreateManyRestaurantsInput | daily_store_metricsCreateManyRestaurantsInput[]
     skipDuplicates?: boolean
   }
 
@@ -305852,6 +307881,42 @@ export namespace Prisma {
   export type daily_metricsUpdateManyWithWhereWithoutRestaurantsInput = {
     where: daily_metricsScalarWhereInput
     data: XOR<daily_metricsUpdateManyMutationInput, daily_metricsUncheckedUpdateManyWithoutRestaurantsInput>
+  }
+
+  export type daily_store_metricsUpsertWithWhereUniqueWithoutRestaurantsInput = {
+    where: daily_store_metricsWhereUniqueInput
+    update: XOR<daily_store_metricsUpdateWithoutRestaurantsInput, daily_store_metricsUncheckedUpdateWithoutRestaurantsInput>
+    create: XOR<daily_store_metricsCreateWithoutRestaurantsInput, daily_store_metricsUncheckedCreateWithoutRestaurantsInput>
+  }
+
+  export type daily_store_metricsUpdateWithWhereUniqueWithoutRestaurantsInput = {
+    where: daily_store_metricsWhereUniqueInput
+    data: XOR<daily_store_metricsUpdateWithoutRestaurantsInput, daily_store_metricsUncheckedUpdateWithoutRestaurantsInput>
+  }
+
+  export type daily_store_metricsUpdateManyWithWhereWithoutRestaurantsInput = {
+    where: daily_store_metricsScalarWhereInput
+    data: XOR<daily_store_metricsUpdateManyMutationInput, daily_store_metricsUncheckedUpdateManyWithoutRestaurantsInput>
+  }
+
+  export type daily_store_metricsScalarWhereInput = {
+    AND?: daily_store_metricsScalarWhereInput | daily_store_metricsScalarWhereInput[]
+    OR?: daily_store_metricsScalarWhereInput[]
+    NOT?: daily_store_metricsScalarWhereInput | daily_store_metricsScalarWhereInput[]
+    restaurant_id?: UuidFilter<"daily_store_metrics"> | string
+    date?: DateTimeFilter<"daily_store_metrics"> | Date | string
+    impressions?: IntFilter<"daily_store_metrics"> | number
+    viewers?: IntFilter<"daily_store_metrics"> | number
+    completes?: IntFilter<"daily_store_metrics"> | number
+    saves?: IntFilter<"daily_store_metrics"> | number
+    page_views?: IntFilter<"daily_store_metrics"> | number
+    map_opens?: IntFilter<"daily_store_metrics"> | number
+    phone_calls?: IntFilter<"daily_store_metrics"> | number
+    site_opens?: IntFilter<"daily_store_metrics"> | number
+    reservations?: IntFilter<"daily_store_metrics"> | number
+    visits?: IntFilter<"daily_store_metrics"> | number
+    hourly_impressions?: IntNullableListFilter<"daily_store_metrics">
+    updated_at?: DateTimeFilter<"daily_store_metrics"> | Date | string
   }
 
   export type disclosuresUpsertWithWhereUniqueWithoutRestaurantsInput = {
@@ -307171,6 +309236,7 @@ export namespace Prisma {
     country_code?: string | null
     subterritory_code?: string | null
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -307209,6 +309275,7 @@ export namespace Prisma {
     country_code?: string | null
     subterritory_code?: string | null
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -307608,6 +309675,7 @@ export namespace Prisma {
     country_code?: NullableStringFieldUpdateOperationsInput | string | null
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -307646,6 +309714,7 @@ export namespace Prisma {
     country_code?: NullableStringFieldUpdateOperationsInput | string | null
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -307989,6 +310058,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -308010,6 +310080,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -308393,6 +310464,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -308414,6 +310486,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -308785,9 +310858,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsCreateWithoutCouponsInput = {
     id?: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -308802,9 +310876,10 @@ export namespace Prisma {
     id?: string
     store_id: string
     reservation_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -309046,9 +311121,10 @@ export namespace Prisma {
     coupon_id?: UuidFilter<"coupon_redemptions"> | string
     store_id?: UuidFilter<"coupon_redemptions"> | string
     reservation_id?: UuidFilter<"coupon_redemptions"> | string
-    user_id?: UuidFilter<"coupon_redemptions"> | string
+    user_id?: UuidNullableFilter<"coupon_redemptions"> | string | null
     status?: StringFilter<"coupon_redemptions"> | string
     verified_by?: StringNullableFilter<"coupon_redemptions"> | string | null
+    checked_by?: UuidNullableFilter<"coupon_redemptions"> | string | null
     bill_minor?: BigIntNullableFilter<"coupon_redemptions"> | bigint | number | null
     reject_reason?: StringNullableFilter<"coupon_redemptions"> | string | null
     visited_at?: DateTimeNullableFilter<"coupon_redemptions"> | Date | string | null
@@ -309347,6 +311423,7 @@ export namespace Prisma {
     country_code?: string | null
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -309385,6 +311462,7 @@ export namespace Prisma {
     country_code?: string | null
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -309512,6 +311590,7 @@ export namespace Prisma {
     country_code?: NullableStringFieldUpdateOperationsInput | string | null
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -309550,6 +311629,7 @@ export namespace Prisma {
     country_code?: NullableStringFieldUpdateOperationsInput | string | null
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -309713,6 +311793,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
     stores?: storesCreateNestedManyWithoutRestaurantsInput
@@ -309751,6 +311832,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
     stores?: storesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -309941,6 +312023,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
     stores?: storesUpdateManyWithoutRestaurantsNestedInput
@@ -309979,6 +312062,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
     stores?: storesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -310233,6 +312317,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
     stores?: storesCreateNestedManyWithoutRestaurantsInput
@@ -310271,6 +312356,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
     stores?: storesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -310553,6 +312639,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
     stores?: storesUpdateManyWithoutRestaurantsNestedInput
@@ -310591,6 +312678,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
     stores?: storesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -326666,9 +328754,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsCreateWithoutReservationsInput = {
     id?: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -326683,9 +328772,10 @@ export namespace Prisma {
     id?: string
     coupon_id: string
     store_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -327900,9 +329990,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsUpdateWithoutReservationsInput = {
     id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -327917,9 +330008,10 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     coupon_id?: StringFieldUpdateOperationsInput | string
     store_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -344589,9 +346681,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsCreateWithoutStoresInput = {
     id?: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -344606,9 +346699,10 @@ export namespace Prisma {
     id?: string
     coupon_id: string
     reservation_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -344637,6 +346731,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -344657,6 +346752,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -347257,6 +349353,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -347295,6 +349392,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -347959,6 +350057,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFilter<"coupons"> | bigint | number
     per_party_limit?: IntFilter<"coupons"> | number
     audience?: StringFilter<"coupons"> | string
+    reuse_days?: IntFilter<"coupons"> | number
     valid_from?: DateTimeFilter<"coupons"> | Date | string
     valid_until?: DateTimeFilter<"coupons"> | Date | string
     is_active?: BoolFilter<"coupons"> | boolean
@@ -349386,6 +351485,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -349424,6 +351524,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -350408,6 +352509,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -350446,6 +352548,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -350679,6 +352782,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -350717,6 +352821,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -351092,6 +353197,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -351130,6 +353236,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -351228,6 +353335,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -351266,6 +353374,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -351304,6 +353413,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -351342,6 +353452,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -351396,6 +353507,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -351434,6 +353546,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -351472,6 +353585,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -351510,6 +353624,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -351564,6 +353679,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -351602,6 +353718,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -367312,6 +369429,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     stores?: storesCreateNestedManyWithoutRestaurantsInput
@@ -367350,6 +369468,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     stores?: storesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -367814,6 +369933,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     stores?: storesUpdateManyWithoutRestaurantsNestedInput
@@ -367852,6 +369972,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     stores?: storesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -369263,6 +371384,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -369301,6 +371423,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -369463,6 +371586,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -369501,6 +371625,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -369744,6 +371869,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -369782,6 +371908,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -369836,6 +371963,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -369874,6 +372002,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -370022,6 +372151,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -370060,6 +372190,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -370236,6 +372367,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -370274,6 +372406,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -370342,6 +372475,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
@@ -370380,6 +372514,7 @@ export namespace Prisma {
     subterritory_code?: string | null
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_store_metrics?: daily_store_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
     store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -370450,6 +372585,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
@@ -370488,6 +372624,7 @@ export namespace Prisma {
     subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
     campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_store_metrics?: daily_store_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
     store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -370953,6 +373090,178 @@ export namespace Prisma {
     calls?: callsUncheckedUpdateManyWithoutStoresNestedInput
     phone_numbers?: phone_numbersUncheckedUpdateManyWithoutStoresNestedInput
     voice_settings?: voice_settingsUncheckedUpdateOneWithoutStoresNestedInput
+  }
+
+  export type restaurantsCreateWithoutDaily_store_metricsInput = {
+    id?: string
+    google_place_id: string
+    name: string
+    name_language_code: string
+    latitude: number
+    longitude: number
+    created_at?: Date | string
+    image_path?: string | null
+    source_seed_id?: string | null
+    source_names?: restaurantsCreatesource_namesInput | string[]
+    source_row_hash?: string | null
+    synced_at?: Date | string | null
+    created_by_source?: string
+    address?: string | null
+    country_code?: string | null
+    subterritory_code?: string | null
+    campaigns?: campaignsCreateNestedManyWithoutRestaurantsInput
+    daily_metrics?: daily_metricsCreateNestedManyWithoutRestaurantsInput
+    disclosures?: disclosuresCreateNestedManyWithoutRestaurantsInput
+    outcome_events?: outcome_eventsCreateNestedManyWithoutRestaurantsInput
+    store_ownership_disputes?: store_ownership_disputesCreateNestedManyWithoutRestaurantsInput
+    stores?: storesCreateNestedManyWithoutRestaurantsInput
+    dishes?: dishesCreateNestedManyWithoutRestaurantsInput
+    restaurant_bids?: restaurant_bidsCreateNestedManyWithoutRestaurantsInput
+    restaurant_featured_media?: restaurant_featured_mediaCreateNestedManyWithoutRestaurantsInput
+    restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
+    restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
+    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
+    restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
+    restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
+    restaurant_profiles?: restaurant_profilesCreateNestedManyWithoutRestaurantsInput
+    restaurant_replies?: restaurant_repliesCreateNestedManyWithoutRestaurantsInput
+    restaurant_reports?: restaurant_reportsCreateNestedManyWithoutRestaurantsInput
+    restaurant_social_accounts?: restaurant_social_accountsCreateNestedManyWithoutRestaurantsInput
+  }
+
+  export type restaurantsUncheckedCreateWithoutDaily_store_metricsInput = {
+    id?: string
+    google_place_id: string
+    name: string
+    name_language_code: string
+    latitude: number
+    longitude: number
+    created_at?: Date | string
+    image_path?: string | null
+    source_seed_id?: string | null
+    source_names?: restaurantsCreatesource_namesInput | string[]
+    source_row_hash?: string | null
+    synced_at?: Date | string | null
+    created_by_source?: string
+    address?: string | null
+    country_code?: string | null
+    subterritory_code?: string | null
+    campaigns?: campaignsUncheckedCreateNestedManyWithoutRestaurantsInput
+    daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutRestaurantsInput
+    disclosures?: disclosuresUncheckedCreateNestedManyWithoutRestaurantsInput
+    outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutRestaurantsInput
+    store_ownership_disputes?: store_ownership_disputesUncheckedCreateNestedManyWithoutRestaurantsInput
+    stores?: storesUncheckedCreateNestedManyWithoutRestaurantsInput
+    dishes?: dishesUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_bids?: restaurant_bidsUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_featured_media?: restaurant_featured_mediaUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_profiles?: restaurant_profilesUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_replies?: restaurant_repliesUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_reports?: restaurant_reportsUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_social_accounts?: restaurant_social_accountsUncheckedCreateNestedManyWithoutRestaurantsInput
+  }
+
+  export type restaurantsCreateOrConnectWithoutDaily_store_metricsInput = {
+    where: restaurantsWhereUniqueInput
+    create: XOR<restaurantsCreateWithoutDaily_store_metricsInput, restaurantsUncheckedCreateWithoutDaily_store_metricsInput>
+  }
+
+  export type restaurantsUpsertWithoutDaily_store_metricsInput = {
+    update: XOR<restaurantsUpdateWithoutDaily_store_metricsInput, restaurantsUncheckedUpdateWithoutDaily_store_metricsInput>
+    create: XOR<restaurantsCreateWithoutDaily_store_metricsInput, restaurantsUncheckedCreateWithoutDaily_store_metricsInput>
+    where?: restaurantsWhereInput
+  }
+
+  export type restaurantsUpdateToOneWithWhereWithoutDaily_store_metricsInput = {
+    where?: restaurantsWhereInput
+    data: XOR<restaurantsUpdateWithoutDaily_store_metricsInput, restaurantsUncheckedUpdateWithoutDaily_store_metricsInput>
+  }
+
+  export type restaurantsUpdateWithoutDaily_store_metricsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    google_place_id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    name_language_code?: StringFieldUpdateOperationsInput | string
+    latitude?: FloatFieldUpdateOperationsInput | number
+    longitude?: FloatFieldUpdateOperationsInput | number
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    image_path?: NullableStringFieldUpdateOperationsInput | string | null
+    source_seed_id?: NullableStringFieldUpdateOperationsInput | string | null
+    source_names?: restaurantsUpdatesource_namesInput | string[]
+    source_row_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    synced_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    created_by_source?: StringFieldUpdateOperationsInput | string
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    country_code?: NullableStringFieldUpdateOperationsInput | string | null
+    subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
+    campaigns?: campaignsUpdateManyWithoutRestaurantsNestedInput
+    daily_metrics?: daily_metricsUpdateManyWithoutRestaurantsNestedInput
+    disclosures?: disclosuresUpdateManyWithoutRestaurantsNestedInput
+    outcome_events?: outcome_eventsUpdateManyWithoutRestaurantsNestedInput
+    store_ownership_disputes?: store_ownership_disputesUpdateManyWithoutRestaurantsNestedInput
+    stores?: storesUpdateManyWithoutRestaurantsNestedInput
+    dishes?: dishesUpdateManyWithoutRestaurantsNestedInput
+    restaurant_bids?: restaurant_bidsUpdateManyWithoutRestaurantsNestedInput
+    restaurant_featured_media?: restaurant_featured_mediaUpdateManyWithoutRestaurantsNestedInput
+    restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
+    restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
+    restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
+    restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
+    restaurant_profiles?: restaurant_profilesUpdateManyWithoutRestaurantsNestedInput
+    restaurant_replies?: restaurant_repliesUpdateManyWithoutRestaurantsNestedInput
+    restaurant_reports?: restaurant_reportsUpdateManyWithoutRestaurantsNestedInput
+    restaurant_social_accounts?: restaurant_social_accountsUpdateManyWithoutRestaurantsNestedInput
+  }
+
+  export type restaurantsUncheckedUpdateWithoutDaily_store_metricsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    google_place_id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    name_language_code?: StringFieldUpdateOperationsInput | string
+    latitude?: FloatFieldUpdateOperationsInput | number
+    longitude?: FloatFieldUpdateOperationsInput | number
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    image_path?: NullableStringFieldUpdateOperationsInput | string | null
+    source_seed_id?: NullableStringFieldUpdateOperationsInput | string | null
+    source_names?: restaurantsUpdatesource_namesInput | string[]
+    source_row_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    synced_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    created_by_source?: StringFieldUpdateOperationsInput | string
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    country_code?: NullableStringFieldUpdateOperationsInput | string | null
+    subterritory_code?: NullableStringFieldUpdateOperationsInput | string | null
+    campaigns?: campaignsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    daily_metrics?: daily_metricsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    disclosures?: disclosuresUncheckedUpdateManyWithoutRestaurantsNestedInput
+    outcome_events?: outcome_eventsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    store_ownership_disputes?: store_ownership_disputesUncheckedUpdateManyWithoutRestaurantsNestedInput
+    stores?: storesUncheckedUpdateManyWithoutRestaurantsNestedInput
+    dishes?: dishesUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_bids?: restaurant_bidsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_featured_media?: restaurant_featured_mediaUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_profiles?: restaurant_profilesUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_replies?: restaurant_repliesUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_reports?: restaurant_reportsUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_social_accounts?: restaurant_social_accountsUncheckedUpdateManyWithoutRestaurantsNestedInput
   }
 
   export type dish_category_featuresCreateManyDish_categoriesInput = {
@@ -371426,7 +373735,10 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
     updated_at?: Date | string
@@ -371624,7 +373936,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -371638,7 +373953,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -371651,7 +373969,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -372610,9 +374931,28 @@ export namespace Prisma {
     viewers?: number
     completes?: number
     saves?: number
+    page_views?: number
     map_opens?: number
+    phone_calls?: number
+    site_opens?: number
     reservations?: number
     visits?: number
+    updated_at?: Date | string
+  }
+
+  export type daily_store_metricsCreateManyRestaurantsInput = {
+    date: Date | string
+    impressions?: number
+    viewers?: number
+    completes?: number
+    saves?: number
+    page_views?: number
+    map_opens?: number
+    phone_calls?: number
+    site_opens?: number
+    reservations?: number
+    visits?: number
+    hourly_impressions?: daily_store_metricsCreatehourly_impressionsInput | number[]
     updated_at?: Date | string
   }
 
@@ -372976,7 +375316,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -372990,7 +375333,10 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -373003,9 +375349,60 @@ export namespace Prisma {
     viewers?: IntFieldUpdateOperationsInput | number
     completes?: IntFieldUpdateOperationsInput | number
     saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
     map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
     reservations?: IntFieldUpdateOperationsInput | number
     visits?: IntFieldUpdateOperationsInput | number
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type daily_store_metricsUpdateWithoutRestaurantsInput = {
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type daily_store_metricsUncheckedUpdateWithoutRestaurantsInput = {
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type daily_store_metricsUncheckedUpdateManyWithoutRestaurantsInput = {
+    date?: DateTimeFieldUpdateOperationsInput | Date | string
+    impressions?: IntFieldUpdateOperationsInput | number
+    viewers?: IntFieldUpdateOperationsInput | number
+    completes?: IntFieldUpdateOperationsInput | number
+    saves?: IntFieldUpdateOperationsInput | number
+    page_views?: IntFieldUpdateOperationsInput | number
+    map_opens?: IntFieldUpdateOperationsInput | number
+    phone_calls?: IntFieldUpdateOperationsInput | number
+    site_opens?: IntFieldUpdateOperationsInput | number
+    reservations?: IntFieldUpdateOperationsInput | number
+    visits?: IntFieldUpdateOperationsInput | number
+    hourly_impressions?: daily_store_metricsUpdatehourly_impressionsInput | number[]
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -374443,9 +376840,10 @@ export namespace Prisma {
     id?: string
     store_id: string
     reservation_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -374456,9 +376854,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsUpdateWithoutCouponsInput = {
     id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -374473,9 +376872,10 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     store_id?: StringFieldUpdateOperationsInput | string
     reservation_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -374488,9 +376888,10 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     store_id?: StringFieldUpdateOperationsInput | string
     reservation_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -381073,9 +383474,10 @@ export namespace Prisma {
     id?: string
     coupon_id: string
     reservation_id: string
-    user_id: string
+    user_id?: string | null
     status?: string
     verified_by?: string | null
+    checked_by?: string | null
     bill_minor?: bigint | number | null
     reject_reason?: string | null
     visited_at?: Date | string | null
@@ -381094,6 +383496,7 @@ export namespace Prisma {
     min_spend_minor?: bigint | number
     per_party_limit?: number
     audience?: string
+    reuse_days?: number
     valid_from: Date | string
     valid_until: Date | string
     is_active?: boolean
@@ -382220,9 +384623,10 @@ export namespace Prisma {
 
   export type coupon_redemptionsUpdateWithoutStoresInput = {
     id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -382237,9 +384641,10 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     coupon_id?: StringFieldUpdateOperationsInput | string
     reservation_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -382252,9 +384657,10 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     coupon_id?: StringFieldUpdateOperationsInput | string
     reservation_id?: StringFieldUpdateOperationsInput | string
-    user_id?: StringFieldUpdateOperationsInput | string
+    user_id?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     verified_by?: NullableStringFieldUpdateOperationsInput | string | null
+    checked_by?: NullableStringFieldUpdateOperationsInput | string | null
     bill_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
     reject_reason?: NullableStringFieldUpdateOperationsInput | string | null
     visited_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -382273,6 +384679,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -382293,6 +384700,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean
@@ -382313,6 +384721,7 @@ export namespace Prisma {
     min_spend_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     per_party_limit?: IntFieldUpdateOperationsInput | number
     audience?: StringFieldUpdateOperationsInput | string
+    reuse_days?: IntFieldUpdateOperationsInput | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     valid_until?: DateTimeFieldUpdateOperationsInput | Date | string
     is_active?: BoolFieldUpdateOperationsInput | boolean

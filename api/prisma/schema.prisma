@@ -755,6 +755,7 @@ model restaurants {
   locked_columns              String[]                      @default([]) @ignore
   campaigns                   campaigns[]
   daily_metrics               daily_metrics[]
+  daily_store_metrics         daily_store_metrics[]
   disclosures                 disclosures[]
   outcome_events              outcome_events[]
   store_ownership_disputes    store_ownership_disputes[]
@@ -966,9 +967,10 @@ model coupon_redemptions {
   coupon_id      String       @db.Uuid
   store_id       String       @db.Uuid
   reservation_id String       @unique @db.Uuid
-  user_id        String       @db.Uuid
+  user_id        String?      @db.Uuid
   status         String       @default("reserved")
   verified_by    String?
+  checked_by     String?      @db.Uuid
   bill_minor     BigInt?
   reject_reason  String?
   visited_at     DateTime?    @db.Timestamptz(6)
@@ -997,6 +999,7 @@ model coupons {
   min_spend_minor    BigInt               @default(0)
   per_party_limit    Int                  @default(1)
   audience           String               @default("all")
+  reuse_days         Int                  @default(0)
   valid_from         DateTime             @db.Date
   valid_until        DateTime             @db.Date
   is_active          Boolean              @default(true)
@@ -1038,7 +1041,10 @@ model daily_metrics {
   viewers       Int         @default(0)
   completes     Int         @default(0)
   saves         Int         @default(0)
+  page_views    Int         @default(0)
   map_opens     Int         @default(0)
+  phone_calls   Int         @default(0)
+  site_opens    Int         @default(0)
   reservations  Int         @default(0)
   visits        Int         @default(0)
   updated_at    DateTime    @default(now()) @db.Timestamptz(6)
@@ -3982,6 +3988,29 @@ model static_master_changes {
 
   @@index([table_name, changed_at(sort: Desc)], map: "idx_static_master_changes_table")
   @@schema("dev")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model daily_store_metrics {
+  restaurant_id      String      @db.Uuid
+  date               DateTime    @db.Date
+  impressions        Int         @default(0)
+  viewers            Int         @default(0)
+  completes          Int         @default(0)
+  saves              Int         @default(0)
+  page_views         Int         @default(0)
+  map_opens          Int         @default(0)
+  phone_calls        Int         @default(0)
+  site_opens         Int         @default(0)
+  reservations       Int         @default(0)
+  visits             Int         @default(0)
+  hourly_impressions Int[]       @default(dbgenerated("array_fill(0, ARRAY[24])"))
+  updated_at         DateTime    @default(now()) @db.Timestamptz(6)
+  restaurants        restaurants @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([restaurant_id, date])
+  @@schema("ads")
 }
 
 enum backend_event_logs_error_level {

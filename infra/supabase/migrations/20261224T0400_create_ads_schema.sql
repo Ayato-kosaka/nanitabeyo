@@ -89,10 +89,10 @@ CREATE TABLE IF NOT EXISTS ads.disclosures (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_ads_disclosures_live ON ads.disclosures (dish_media_id, reason) WHERE revoked_at IS NULL;
 
--- 投稿のあとに起きたこと（地図を開いた・予約した・来店した）。サーバーだけが書く
+-- 投稿や店のページを見たあとに起きたこと（ページ・地図・電話・サイト・予約・来店）。サーバーだけが書く
 CREATE TABLE IF NOT EXISTS ads.outcome_events (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind            text NOT NULL CHECK (kind IN ('map_open', 'reservation', 'visit')),
+  kind            text NOT NULL CHECK (kind IN ('page_view', 'map_open', 'phone_call', 'site_open', 'reservation', 'visit')),
   restaurant_id   uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
   dish_media_id   uuid NULL REFERENCES dish_media(id) ON DELETE SET NULL,
   reservation_id  uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS ads.outcome_events (
 CREATE INDEX IF NOT EXISTS idx_ads_outcome_events_restaurant ON ads.outcome_events (restaurant_id, occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ads_outcome_events_media ON ads.outcome_events (dish_media_id, occurred_at DESC);
 
--- 店の分析画面に出す日ごとの集計。生データから作り直せる
+-- 店の分析画面に出す日ごとの集計（投稿ごと）。生データから作り直せる
 CREATE TABLE IF NOT EXISTS ads.daily_metrics (
   restaurant_id  uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
   dish_media_id  uuid NOT NULL REFERENCES dish_media(id) ON DELETE CASCADE,
@@ -116,11 +116,35 @@ CREATE TABLE IF NOT EXISTS ads.daily_metrics (
   viewers        integer NOT NULL DEFAULT 0,
   completes      integer NOT NULL DEFAULT 0,
   saves          integer NOT NULL DEFAULT 0,
+  page_views     integer NOT NULL DEFAULT 0,
   map_opens      integer NOT NULL DEFAULT 0,
+  phone_calls    integer NOT NULL DEFAULT 0,
+  site_opens     integer NOT NULL DEFAULT 0,
   reservations   integer NOT NULL DEFAULT 0,
   visits         integer NOT NULL DEFAULT 0,
   updated_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (restaurant_id, date, dish_media_id)
+);
+
+-- 同じ集計の、店ぜんぶの分。投稿ごとの合計では出せない «重複を除いた人数» と、投稿を経ずに起きたことを持つ。
+-- その日の行があれば集計済み。数が 0 の日と、まだ集計していない日を区別する
+CREATE TABLE IF NOT EXISTS ads.daily_store_metrics (
+  restaurant_id  uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  date           date NOT NULL,
+  impressions    integer NOT NULL DEFAULT 0,
+  viewers        integer NOT NULL DEFAULT 0,
+  completes      integer NOT NULL DEFAULT 0,
+  saves          integer NOT NULL DEFAULT 0,
+  page_views     integer NOT NULL DEFAULT 0,
+  map_opens      integer NOT NULL DEFAULT 0,
+  phone_calls    integer NOT NULL DEFAULT 0,
+  site_opens     integer NOT NULL DEFAULT 0,
+  reservations   integer NOT NULL DEFAULT 0,
+  visits         integer NOT NULL DEFAULT 0,
+  -- 0 時台から 23 時台までの表示の数
+  hourly_impressions integer[] NOT NULL DEFAULT array_fill(0, ARRAY[24]) CHECK (cardinality(hourly_impressions) = 24),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (restaurant_id, date)
 );
 
 CREATE TABLE IF NOT EXISTS ads.settlements (
@@ -207,6 +231,8 @@ CREATE TABLE IF NOT EXISTS ads.coupons (
   min_spend_minor   bigint NOT NULL DEFAULT 0 CHECK (min_spend_minor >= 0),
   per_party_limit   integer NOT NULL DEFAULT 1 CHECK (per_party_limit BETWEEN 1 AND 20),
   audience          text NOT NULL DEFAULT 'all' CHECK (audience IN ('all', 'first_visit')),
+  -- 同じ人が、次に使えるまでの日数。0 は毎回使える。店が決める
+  reuse_days        integer NOT NULL DEFAULT 0 CHECK (reuse_days BETWEEN 0 AND 3650),
   valid_from        date NOT NULL,
   valid_until       date NOT NULL,
   is_active         boolean NOT NULL DEFAULT true,
@@ -239,9 +265,12 @@ CREATE TABLE IF NOT EXISTS ads.coupon_redemptions (
   store_id        uuid NOT NULL REFERENCES business.stores(id) ON DELETE RESTRICT,
   -- 予約 1 件に 1 枚
   reservation_id  uuid NOT NULL UNIQUE REFERENCES booking.reservations(id) ON DELETE RESTRICT,
-  user_id         uuid NOT NULL,
+  -- 会員登録をせずに予約した客は NULL。同じ人かどうかは予約の電話番号でも確かめる
+  user_id         uuid NULL,
   status          text NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved', 'visited', 'settled', 'credited', 'rejected', 'released')),
   verified_by     text NULL CHECK (verified_by IS NULL OR verified_by IN ('pos', 'qr', 'staff')),
+  -- 利用の有無を確かめたメンバーかスタッフ
+  checked_by      uuid NULL,
   bill_minor      bigint NULL CHECK (bill_minor IS NULL OR bill_minor >= 0),
   reject_reason   text NULL,
   visited_at      timestamptz NULL,

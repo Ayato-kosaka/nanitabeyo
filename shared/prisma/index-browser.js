@@ -670,6 +670,7 @@ exports.Prisma.Coupon_redemptionsScalarFieldEnum = {
   user_id: 'user_id',
   status: 'status',
   verified_by: 'verified_by',
+  checked_by: 'checked_by',
   bill_minor: 'bill_minor',
   reject_reason: 'reject_reason',
   visited_at: 'visited_at',
@@ -689,6 +690,7 @@ exports.Prisma.CouponsScalarFieldEnum = {
   min_spend_minor: 'min_spend_minor',
   per_party_limit: 'per_party_limit',
   audience: 'audience',
+  reuse_days: 'reuse_days',
   valid_from: 'valid_from',
   valid_until: 'valid_until',
   is_active: 'is_active',
@@ -721,7 +723,10 @@ exports.Prisma.Daily_metricsScalarFieldEnum = {
   viewers: 'viewers',
   completes: 'completes',
   saves: 'saves',
+  page_views: 'page_views',
   map_opens: 'map_opens',
+  phone_calls: 'phone_calls',
+  site_opens: 'site_opens',
   reservations: 'reservations',
   visits: 'visits',
   updated_at: 'updated_at'
@@ -2633,6 +2638,23 @@ exports.Prisma.Static_master_changesScalarFieldEnum = {
   changed_at: 'changed_at'
 };
 
+exports.Prisma.Daily_store_metricsScalarFieldEnum = {
+  restaurant_id: 'restaurant_id',
+  date: 'date',
+  impressions: 'impressions',
+  viewers: 'viewers',
+  completes: 'completes',
+  saves: 'saves',
+  page_views: 'page_views',
+  map_opens: 'map_opens',
+  phone_calls: 'phone_calls',
+  site_opens: 'site_opens',
+  reservations: 'reservations',
+  visits: 'visits',
+  hourly_impressions: 'hourly_impressions',
+  updated_at: 'updated_at'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2873,7 +2895,8 @@ exports.Prisma.ModelName = {
   restaurant_replies: 'restaurant_replies',
   restaurant_social_accounts: 'restaurant_social_accounts',
   leads: 'leads',
-  static_master_changes: 'static_master_changes'
+  static_master_changes: 'static_master_changes',
+  daily_store_metrics: 'daily_store_metrics'
 };
 
 /**
