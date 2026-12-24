@@ -125,7 +125,7 @@ function IssueSheet({ onClose, onIssued }: { onClose: () => void; onIssued: (sec
 					label={t("keyName")}
 					hint={t("keyNameHint")}
 					isRequired
-					error={isTried && !name.trim() ? t("nameRequired") : null}>
+					error={isTried && !name.trim() ? t("keyNameRequired") : null}>
 					<Input value={name} maxLength={50} autoComplete="off" onChange={(event) => setName(event.target.value)} />
 				</Field>
 				<fieldset className="flex flex-col gap-1">

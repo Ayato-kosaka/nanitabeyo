@@ -355,12 +355,14 @@ export class Pos {
 		try {
 			event = JSON.parse(body);
 			entry.type = event.type;
+			entry.reservationId = event.data.reservation_id ?? null;
 			entry.summary = [event.data.status, event.data.pos_table_ids?.join("・")].filter(Boolean).join(" ");
 		} catch {
 			entry.problem ??= "本文を読めません";
 		}
 		this.received = [entry, ...this.received].slice(0, LOG_LIMIT);
 		if (this.faults.rejectsWebhook) {
+			entry.isRejected = true;
 			entry.handled = "500 を返しました（再現した障害）";
 			this.changed();
 			return 500;

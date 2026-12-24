@@ -56,7 +56,7 @@ export function PosWebhook({ connection }: { connection: PosConnection }) {
 				/>
 			</Field>
 			<div className="flex flex-wrap gap-2">
-				<Button variant="primary" isBusy={isBusy} onClick={() => void save()}>
+				<Button isBusy={isBusy} onClick={() => void save()}>
 					{t("save")}
 				</Button>
 				{saved && <Button onClick={() => void ping()}>{t("ping")}</Button>}

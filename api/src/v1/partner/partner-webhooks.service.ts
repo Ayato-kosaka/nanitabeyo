@@ -27,6 +27,8 @@ export const PARTNER_TOPIC = 'partner.event';
 export const RETRY_SECONDS = [
   5, 30, 120, 600, 1800, 3600, 10_800, 21_600, 43_200,
 ] as const;
+/** ここまでの間隔は、定期の見回りを待たずに送り直す。長いものは見回りに任せる */
+const KICK_WITHIN_SECONDS = 1800;
 /** これだけ届かなければ、店舗に知らせる */
 const ALERT_AFTER_MS = 10 * 60_000;
 /** 1 回の操作の続き（席の移動など）を 1 通にまとめる */
@@ -125,7 +127,9 @@ export class PartnerWebhooks implements OnModuleInit {
     const seconds =
       RETRY_SECONDS[Math.min(message.attempt, RETRY_SECONDS.length) - 1];
     const wait = seconds * (0.8 + Math.random() * 0.4);
-    if (wait <= 120) this.dispatcher.kickAfter(wait * 1000 + 500);
+    if (seconds <= KICK_WITHIN_SECONDS) {
+      this.dispatcher.kickAfter(wait * 1000 + 500);
+    }
     throw new OutboxRetryError(code, wait, status);
   }
 

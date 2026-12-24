@@ -51,9 +51,9 @@ export function PosConnectionPanel() {
 				<Fragment key={connection.id}>
 					<Status overview={overview} connection={connection} />
 					<PosKeys keys={connection.keys} />
-					<PosTables mappings={connection.mappings} tables={overview.tables} />
 					<PosWebhook connection={connection} />
 					<PosEmbed connection={connection} />
+					<PosTables mappings={connection.mappings} tables={overview.tables} />
 				</Fragment>
 			) : (
 				<Unconnected />
@@ -169,7 +169,7 @@ function Status({
 				items={[
 					{ label: t("lastCalled"), value: at(connection.lastCalledMs) },
 					{ label: t("lastDelivered"), value: at(connection.lastDeliveredMs) },
-					{ label: t("openTickets"), value: t("count", { n: connection.openTickets }) },
+					{ label: t("tickets"), value: t("openTickets", { n: connection.openTickets }) },
 					{
 						label: t("autoLeave"),
 						value: autoLeaveMinutes === null ? t("autoLeaveOff") : t("autoLeaveOn", { n: autoLeaveMinutes }),

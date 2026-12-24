@@ -18,6 +18,8 @@ export function PosTables({
 	const t = useT(posMessages);
 	const { send } = usePosSend();
 	const unmapped = mappings.filter((row) => row.tableId === null && row.mappedBy === "auto").length;
+	// 卓が多い店舗でも、選ぶ必要がある卓が最初に見えるようにする
+	const rows = mappings.toSorted((a, b) => Number(a.tableId !== null) - Number(b.tableId !== null));
 	const options = [
 		{ value: NONE, label: t("noTable") },
 		...tables.map(({ id, name, area }) => ({ value: id, label: area ? `${name}（${area}）` : name })),
@@ -35,7 +37,7 @@ export function PosTables({
 			)}
 			<Table<PosTableMapping>
 				caption={t("tables")}
-				rows={mappings}
+				rows={rows}
 				rowKey={(row) => row.id}
 				empty={<p className="text-body text-ink-3">{t("noTables")}</p>}
 				columns={[

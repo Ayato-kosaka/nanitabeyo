@@ -39,7 +39,7 @@ export function PosEmbed({ connection }: { connection: PosConnection }) {
 					onChange={(event) => setText(event.target.value)}
 				/>
 			</Field>
-			<Button className="self-start" variant="primary" isBusy={isBusy} onClick={save}>
+			<Button className="self-start" isBusy={isBusy} onClick={save}>
 				{t("save")}
 			</Button>
 			<Switch
