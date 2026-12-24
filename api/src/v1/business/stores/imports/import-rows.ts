@@ -1,0 +1,195 @@
+import type {
+  AppliedRow,
+  ColumnMap,
+  GuestRecord,
+  PlanAction,
+  PlanSummary,
+  PreviousRow,
+} from '@shared/domain/import';
+import type { GuestLink } from '@shared/domain/import';
+import type { ImportTarget } from '@shared/contracts/imports';
+import { Prisma } from '../../../../../../shared/prisma/client';
+import type { StoreContext, Tx } from '../../../../core/business';
+import { uuidFrom } from '../../../../core/business/content-hash';
+
+/** 実行する内容。ファイルの隣に置き、完了したら削除する */
+export type StoredPlan = {
+  actions: readonly PlanAction<object>[];
+  guestLinks: Readonly<Record<number, GuestLink>>;
+  newGuests: readonly GuestRecord[];
+};
+export type WriteAction<R = object> = Extract<
+  PlanAction<R>,
+  { type: 'create' | 'update' | 'unchanged' }
+>;
+export const isWrite = <R>(action: PlanAction<R>): action is WriteAction<R> =>
+  action.type === 'create' ||
+  action.type === 'update' ||
+  action.type === 'unchanged';
+
+export type ImportStore = Pick<
+  StoreContext,
+  'storeId' | 'organizationId' | 'restaurantId' | 'timezone'
+>;
+export type RunningJob = {
+  id: string;
+  kind: ImportTarget;
+  store: ImportStore;
+  plan: StoredPlan;
+  nowMs: number;
+};
+export type JobSummary = {
+  plan?: PlanSummary;
+  planKey?: string;
+  newGuests?: number;
+  /** 登録する行の数 */
+  total?: number;
+  phase?: 'apply' | 'revert';
+  revert?: { total: number; keep: number };
+};
+
+/** 同じ取り込みを途中からやり直しても、同じ行を 2 回作らない */
+export const createdIdOf = (jobId: string, rowNo: number) =>
+  uuidFrom('import', jobId, rowNo);
+export const newGuestIdOf = (jobId: string, index: number) =>
+  uuidFrom('import_guest', jobId, index);
+export const guestIdOf = (
+  job: Pick<RunningJob, 'id' | 'plan'>,
+  rowNo: number,
+): string | null => {
+  const link = job.plan.guestLinks[rowNo];
+  if (!link) return null;
+  return 'guestId' in link ? link.guestId : newGuestIdOf(job.id, link.newGuest);
+};
+
+const json = (value: object) => value as Prisma.InputJsonObject;
+const OUTCOMES = {
+  create: 'created',
+  update: 'updated',
+  unchanged: 'unchanged',
+} as const;
+
+/** 行の結果。`applied` は、ほかの人が先に変更していた項目を除いたもの */
+export function toRowData(
+  jobId: string,
+  action: WriteAction,
+  applied?: { patch: object; before: object },
+): Prisma.import_rowsCreateManyInput {
+  const written =
+    applied ??
+    (action.type === 'update'
+      ? { patch: action.patch, before: action.before }
+      : null);
+  return {
+    job_id: jobId,
+    row_no: action.rowNo,
+    row_key: action.key,
+    outcome: OUTCOMES[action.type],
+    target_id:
+      action.type === 'create'
+        ? createdIdOf(jobId, action.rowNo)
+        : action.targetId,
+    record: json(action.record),
+    ...(action.type === 'create' ? { applied: json(action.record) } : {}),
+    ...(action.type === 'update' && written
+      ? { applied: json(written.patch), previous: json(written.before) }
+      : {}),
+  };
+}
+
+export const toFailedRow = (
+  jobId: string,
+  action: WriteAction,
+  code: string,
+): Prisma.import_rowsCreateManyInput => ({
+  job_id: jobId,
+  row_no: action.rowNo,
+  row_key: action.key,
+  outcome: 'error',
+  issues: [{ code }],
+});
+
+/** 登録しない行（前の行とまとめた・取り込まない）の結果 */
+export function toSettledRow(
+  jobId: string,
+  action: PlanAction<object>,
+): Prisma.import_rowsCreateManyInput[] {
+  if (action.type === 'into_row')
+    return [
+      {
+        job_id: jobId,
+        row_no: action.rowNo,
+        row_key: action.key,
+        outcome: 'merged',
+        merged_into_row_no: action.intoRowNo,
+      },
+    ];
+  if (action.type === 'skip')
+    return [
+      {
+        job_id: jobId,
+        row_no: action.rowNo,
+        outcome: 'skipped',
+        skip_reason: action.reason,
+      },
+    ];
+  return [];
+}
+
+/** 同じ見出しのファイルを前に取り込んだときの、行ごとの最後の内容。更新した所だけを変えるために使う */
+export async function readPrevious<R>(
+  db: Tx,
+  storeId: string,
+  map: ColumnMap,
+): Promise<PreviousRow<R>[]> {
+  const rows = await db.$queryRaw<
+    { row_no: number; row_key: string; target_id: string; record: R }[]
+  >`
+    SELECT DISTINCT ON (r.row_key) r.row_no, r.row_key, r.target_id, r.record
+    FROM booking.import_jobs j JOIN booking.import_rows r ON r.job_id = j.id
+    WHERE j.store_id = ${storeId}::uuid AND j.status = 'done'
+      AND j.column_map ->> 'kind' = ${map.kind} AND j.column_map ->> 'signature' = ${map.signature}
+      AND r.target_id IS NOT NULL AND r.row_key IS NOT NULL AND r.record IS NOT NULL
+    ORDER BY r.row_key, j.finished_at DESC`;
+  return rows.map((row) => ({
+    rowNo: row.row_no,
+    key: row.row_key,
+    targetId: row.target_id,
+    record: row.record,
+  }));
+}
+
+export async function readApplied<R>(
+  db: Tx,
+  jobId: string,
+): Promise<AppliedRow<R>[]> {
+  const rows = await db.import_rows.findMany({
+    where: {
+      job_id: jobId,
+      reverted_at: null,
+      outcome: { in: ['created', 'updated'] },
+    },
+    orderBy: { row_no: 'asc' },
+    select: {
+      row_no: true,
+      target_id: true,
+      outcome: true,
+      applied: true,
+      previous: true,
+    },
+  });
+  return rows.map((row) => ({
+    rowNo: row.row_no,
+    targetId: row.target_id!,
+    type: row.outcome as 'created' | 'updated',
+    after: (row.applied ?? {}) as Partial<R>,
+    before: (row.previous ?? {}) as Partial<R>,
+  }));
+}
+
+export const uuids = (ids: readonly string[]) =>
+  Prisma.sql`${[...ids]}::uuid[]`;
+export const texts = (values: readonly string[]) =>
+  Prisma.sql`${[...values]}::text[]`;
+export const isoDate = (date: Date | null) =>
+  date?.toISOString().slice(0, 10) ?? null;

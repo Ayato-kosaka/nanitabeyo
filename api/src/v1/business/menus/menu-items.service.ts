@@ -235,7 +235,7 @@ export class MenuItemsService {
    * 【設計】名前の終わりに当たったものを選ぶ（«鶏の唐揚げ» は唐揚げ）。途中だけに当たる短い言葉は、
    * 当てずに空けておく（«チーズケーキ» をチーズにしない）。店はいつでも選び直せる。
    */
-  private async guessCategories(
+  async guessCategories(
     names: readonly string[],
   ): Promise<Map<string, string>> {
     if (names.length === 0) return new Map();
