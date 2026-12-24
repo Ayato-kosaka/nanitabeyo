@@ -123,7 +123,7 @@ export function Paper({
 					</table>
 				</section>
 			)}
-			{kind !== "kitchen" && <p className="pt-2 text-[11px] text-ink-2">{t("privacy")}</p>}
+			{kind !== "kitchen" && <p className="pt-2 text-[12px] text-ink-2">{t("privacy")}</p>}
 		</article>
 	);
 }
@@ -186,7 +186,7 @@ function CellBody({
 			return (
 				<>
 					<span className="text-[14px] leading-none font-bold">{time(row.startMs)}</span>
-					{kind === "hall" && <span className="text-[11px] text-ink-2">{t("until", { time: time(row.endMs) })}</span>}
+					{kind === "hall" && <span className="text-[12px] text-ink-2">{t("until", { time: time(row.endMs) })}</span>}
 				</>
 			);
 		case "table":
@@ -198,7 +198,7 @@ function CellBody({
 				<>
 					{t("party1", { n: row.partySize })}
 					{row.childCount > 0 && (
-						<span className="block text-[11px] text-ink-2">{t("withChildren", { n: row.childCount })}</span>
+						<span className="block text-[12px] text-ink-2">{t("withChildren", { n: row.childCount })}</span>
 					)}
 				</>
 			);
