@@ -461,7 +461,7 @@ export function summarizeDay(state: LedgerState): DayReport {
 		if (r.status !== "seated" && r.status !== "paid" && r.status !== "left") continue;
 		report.groups++;
 		report.covers += r.partySize;
-		if (r.source === "walk_in") report.walkIns++;
+		if (r.source === "walk_in" || r.source === "pos") report.walkIns++;
 		if (r.billAmount !== null) {
 			report.salesAmount += r.billAmount;
 			report.billedGroups++;

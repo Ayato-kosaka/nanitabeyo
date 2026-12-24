@@ -375,7 +375,7 @@ export function seatWalkIn(draft: Draft, command: WalkInSeat): void {
 			...details,
 			id: command.id,
 			code: command.code,
-			source: "walk_in",
+			source: draft.ctx.actor.kind === "pos" ? "pos" : "walk_in",
 			partySize: command.partySize,
 			childCount,
 			startMs,
