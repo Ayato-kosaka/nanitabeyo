@@ -280,7 +280,7 @@ function Question({
 	);
 }
 
-/** キャンセルの決まりがある予約でだけ出す同意の印 */
+/** キャンセルの決まりがある予約でだけ出す同意のチェック */
 export function Agreement({
 	isChecked,
 	error,

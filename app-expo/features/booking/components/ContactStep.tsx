@@ -82,7 +82,7 @@ function LegalLine() {
 	);
 	return (
 		<Text style={styles.legal}>
-			{/* 語順は言語で変わるので、訳文の中の印の場所へリンクを入れる */}
+			{/* 語順は言語で変わるので、訳文の中の差し込み位置へリンクを入れる */}
 			{i18n
 				.t("Booking.legal", { terms: "[terms]", privacy: "[privacy]" })
 				.split(/(\[terms\]|\[privacy\])/)

@@ -1,5 +1,5 @@
 /**
- * #2194 客の口（shared/contracts/guestBooking.ts）を呼ぶ所。
+ * #2194 客の予約の API（shared/contracts/guestBooking.ts）を呼ぶ所。
  *
  * 【設計】会員登録は求めない。予約を開く鍵は URL の中の長い token だけなので、画面の題・ログ・外へのリンクに出さない。
  * コースや質問の文は言語ごとに違うので、鍵（queryKey）に言語を入れる。

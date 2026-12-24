@@ -30,7 +30,7 @@ const store = (key: string, rest = "") => `v1/restaurants/${encodeURIComponent(k
 const booking = (token: string, rest = "") => `v1/booking/${encodeURIComponent(token)}${rest}`;
 const wait = (token: string, rest = "") => `v1/booking/waitlist/${encodeURIComponent(token)}${rest}`;
 
-/** 予約の口（shared/contracts/guestBooking.ts）を呼ぶ所。ここ以外で予約の URL を組み立てない */
+/** 予約の API（shared/contracts/guestBooking.ts）を呼ぶ所。ここ以外で予約の URL を組み立てない */
 export function useBookingApi() {
 	const { callBackend } = useAPICall();
 	return useMemo(() => {

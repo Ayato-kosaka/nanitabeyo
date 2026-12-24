@@ -18,7 +18,7 @@ export type RestaurantReservationSlot = {
  * - 区画（`availability` 以外の ReactNode）は `RestaurantSection` で包んで渡す。
  *   中身が無いときは包みごと `null` にする
  * - 取得は画面側のフックで行い、ここへは描くものだけを渡す
- *   （表示部品が API の口を import すると、この画面のテストが起動できなくなる）
+ *   （表示部品が API を呼ぶ部品を import すると、この画面のテストが起動できなくなる）
  */
 export type RestaurantDetailSlots = {
 	reservation?: RestaurantReservationSlot | null;

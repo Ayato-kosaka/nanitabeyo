@@ -67,7 +67,7 @@ export default function RestaurantVideosScreen() {
 	);
 }
 
-// 全画面の黒地と白い印は、テーマで変えない固定の色
+// 全画面の黒地と白いアイコンは、テーマで変えない固定の色
 const styles = StyleSheet.create({
 	screen: { flex: 1, backgroundColor: FixedColors.mediaBackground },
 	close: { position: "absolute", right: 0, zIndex: 10 },

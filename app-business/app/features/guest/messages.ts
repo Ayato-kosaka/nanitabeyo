@@ -112,7 +112,7 @@ export const guestMessages = defineMessages(
 		phoneWrong: "番号の桁を確かめてください",
 		emailWrong: "メールの形を確かめてください",
 		answerMissing: "お店がうかがっています。答えてください",
-		agreeMissing: "決まりを読んで、同意の印を付けてください",
+		agreeMissing: "決まりを読んで、同意にチェックを入れてください",
 
 		waitTitle: "空いたら知らせてもらう",
 		waitLead: "{date}に{n}名の席が空いたら、すぐにお知らせします。",

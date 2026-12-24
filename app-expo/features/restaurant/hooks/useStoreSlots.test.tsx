@@ -86,7 +86,7 @@ describe("店のページの差し込み口", () => {
 		expect(result.current.slots.reservation).toBeFalsy();
 	});
 
-	it("予約の口が落ちていても、店のページはこれまでどおり使える", async () => {
+	it("予約の API が落ちていても、店のページはこれまでどおり使える", async () => {
 		mockCallBackend.mockRejectedValue(new Error("down"));
 		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
 		await settle();

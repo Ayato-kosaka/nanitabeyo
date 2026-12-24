@@ -1,6 +1,6 @@
 import { forLog, isPrivateEndpoint, maskEndpoint } from "./privateEndpoint";
 
-describe("予約の口は、記録に中身を残さない", () => {
+describe("予約の API は、記録に中身を残さない", () => {
 	it.each([
 		"v1/booking/mine",
 		"v1/booking/nbm_abc/confirm",

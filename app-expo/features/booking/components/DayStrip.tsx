@@ -90,7 +90,7 @@ export function DayStrip({
 				});
 			})
 			.catch((error: unknown) => {
-				// 帯の «満席» の印が出ないだけで、日は選べる。時刻の一覧がその日の答えを出す
+				// 帯に «満席» が出ないだけで、日は選べる。時刻の一覧がその日の答えを出す
 				if (isAborted(error)) return;
 			});
 		return () => controller.abort();
