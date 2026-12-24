@@ -16,7 +16,7 @@ import type { MyWait } from "@/features/booking/stores/useBookingsStore";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
-/** キャンセル待ち 1 件。空いたら、この札の中で 1 回押せば予約になる */
+/** キャンセル待ち 1 件。空いたら、このカードの中で 1 回押せば予約になる */
 export function WaitCard({
 	api,
 	wait: saved,

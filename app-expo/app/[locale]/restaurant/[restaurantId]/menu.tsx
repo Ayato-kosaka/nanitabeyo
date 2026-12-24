@@ -18,7 +18,7 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
-/** #2194 店が公開しているメニューの全部。«ランチ» «飲み物» などは上の札で切り替える */
+/** #2194 店が公開しているメニューの全部。«ランチ» «飲み物» などは上のボタンで切り替える */
 export default function RestaurantMenuScreen() {
 	const styles = useThemedStyles(createStyles);
 	const insets = useSafeAreaInsets();

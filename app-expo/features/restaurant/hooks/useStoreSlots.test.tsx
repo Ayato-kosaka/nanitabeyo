@@ -52,7 +52,7 @@ beforeAll(() => {
 	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-describe("店のページの差し込み口", () => {
+describe("店のページの追加区画", () => {
 	beforeEach(() => jest.clearAllMocks());
 
 	it.each([undefined, false])("店が使っていない店（%s）では、1 つも問い合わせず、何も差し込まない", (isManaged) => {

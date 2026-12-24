@@ -7,7 +7,7 @@
   →（お知らせ）→（クーポン）→（メニュー）→（お店の動画）→ みんなの投稿 →（紹介）→ この情報が違う
   下に固定: 予約する / 電話する / 経路を見る のどれか 1 つ
 
-（ ）は差し込み口（`features/restaurant/slots.ts`）。データを持たない区画は見出しごと出さない。
+（ ）は追加区画（`features/restaurant/slots.ts`）。データを持たない区画は見出しごと出さない。
 
 ⚠️ 出してはいけないもの（どれも一度出して、戻している）
 - 入札のボタン・タブ・金額（#1411。決済が無いので押しても何も起きない）
@@ -70,7 +70,7 @@ type SelectedRestaurantDetailsProps = {
 	profile?: RestaurantProfileState;
 	/** #2194 地図の URL。`undefined` は読み込み中、`null` は出せない */
 	mapUrl?: string | null;
-	/** #2194 予約・メニュー・クーポン・写真集の差し込み口 */
+	/** #2194 予約・メニュー・クーポン・写真集の追加区画 */
 	slots?: RestaurantDetailSlots;
 };
 

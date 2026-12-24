@@ -10,7 +10,7 @@ export const isUpcoming = ({ status, startMs }: Status, nowMs: number): boolean 
 export const canSayLate = ({ status, startMs }: Status, nowMs: number): boolean =>
 	status === "confirmed" && startMs - nowMs < 12 * HOUR && nowMs < startMs + HOUR;
 
-/** 一覧の札に添える 1 語。決まっている予約には何も付けない（ふつうの状態を強調しない） */
+/** 一覧のカードに添える 1 語。決まっている予約には何も付けない（ふつうの状態を強調しない） */
 export function noteKeyOf({ status }: MyBooking): string | null {
 	switch (status) {
 		case "hold":

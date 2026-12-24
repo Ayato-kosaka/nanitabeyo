@@ -19,10 +19,10 @@ import i18n from "@/lib/i18n";
 const NO_SLOTS: RestaurantDetailSlots = {};
 
 /**
- * #2194 店のページの差し込み口に、店が自分で出しているものを詰める。
+ * #2194 店のページの追加区画に、店が自分で出しているものを詰める。
  *
  * 【設計】店が使い始めていない店（全体のほとんど）では、ここは 1 つも問い合わせず空を返す。
- * 見た目も速さも、差し込み口が無いのと同じになる。
+ * 見た目も速さも、追加区画が無いのと同じになる。
  */
 export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfileResponse | null) {
 	const styles = useThemedStyles(createStyles);
