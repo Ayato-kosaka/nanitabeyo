@@ -59,7 +59,7 @@ export function VisitsSheet({
 					</IconButton>
 				</span>
 			}>
-			<p className="text-body text-ink-2">{t("visitsSheetBody")}</p>
+			<p className="pb-3 text-body text-ink-2">{t("visitsSheetBody")}</p>
 			{visits.data ? (
 				visits.data.items.length === 0 ? (
 					<EmptyState title={t("visitsNone")} />

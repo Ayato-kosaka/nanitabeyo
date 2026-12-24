@@ -72,7 +72,7 @@ const STATES = {
 	forbidden: /権限/,
 	"read-only": "お支払い方法と請求書の宛名の変更は、オーナーのみ行えます。",
 	hold: "請求の内容を運営で確認しています。確認が終わるまで、請求は確定しません。",
-	free: "現時点の見込みは 0 円です。0 円の月は請求しません。",
+	free: "現時点の見込みは 0円です。0円の月は請求しません。",
 } as const;
 for (const [state, see] of Object.entries(STATES)) {
 	test(`契約と請求 / ${state}`, async ({ page, context, guard }, info) => {
@@ -145,8 +145,9 @@ test("カードの登録を断られたら、同じ画面に理由を出す。�
 		afterCard: { result: { isSaved: false, problem: "declined", card: null } },
 	});
 	await page.goto(BILLING_PATH);
-	await expect(page.getByText(/お支払い期限（.*）を過ぎています/)).toBeVisible();
+	await expect(page.getByText(/お支払い期限の.*を過ぎています/)).toBeVisible();
 	await expect(page.getByRole("button", { name: "再度支払う" })).toHaveCount(0);
+	await expect(page.getByText(/お支払いにはカードの登録が必要です/)).toBeVisible();
 	await inspect(page, info.project.name, "overdue");
 	await press(page, "カードを登録する");
 	await press(page, "このカードを登録する");
@@ -184,6 +185,8 @@ test("請求書: 適格請求書に必要な記載がそろい、印刷では画
 	await inspect(page, info.project.name, "invoice");
 	await page.emulateMedia({ media: "print" });
 	await expect(page.getByRole("button", { name: "印刷・PDF で保存する" })).toBeHidden();
+	await expect(page.getByRole("link", { name: "メンバー" })).toBeHidden();
+	await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
 	await expect(invoice).toBeVisible();
 	if (isShooting) {
 		await page.screenshot({ path: `shots/billing-print/${info.project.name}.png`, fullPage: true });

@@ -49,6 +49,7 @@ function Overview({ organization, overview }: { organization: Organization; over
 	const { stores, next, due, payment, contact, isOnHold, isMock } = overview;
 	const contracted = stores.filter((store) => store.contract);
 	const card = cardText(payment.brand, payment.last4);
+	const needsCard = payment.method === "card" && payment.last4 === null;
 	const hasPending = contracted.some((store) => (store.contract?.visits?.pendingVisits ?? 0) > 0);
 	const sheets = (
 		<>
@@ -75,7 +76,10 @@ function Overview({ organization, overview }: { organization: Organization; over
 					<p className="max-w-[60ch] text-body text-ink-2">
 						{next.totalMinor === 0
 							? t("nextFree")
-							: t("nextBody", { month: formatMonth(next.periodStart, locale), date: formatDate(next.issueOn, locale) })}
+							: t(needsCard ? "nextNoCard" : "nextBody", {
+									month: formatMonth(next.periodStart, locale),
+									date: formatDate(next.issueOn, locale),
+								})}
 					</p>
 					{hasPending && <p className="max-w-[60ch] text-note text-ink-3">{t("nextPending")}</p>}
 					{isOnHold && <Notice tone="warn">{t("onHold")}</Notice>}

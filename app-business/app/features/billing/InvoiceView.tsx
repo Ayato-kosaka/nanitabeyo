@@ -34,7 +34,7 @@ export function InvoiceView({ organizationId, invoiceId }: { organizationId: str
 		{ label: t("usagePeriod"), value: period(data.usage) },
 	].filter((fact) => fact.value !== null);
 	return (
-		<article className="flex max-w-[720px] flex-col gap-6">
+		<article data-paper className="flex max-w-[720px] flex-col gap-6">
 			<header className="flex flex-wrap items-start justify-between gap-4">
 				<div className="flex min-w-[min(100%,16rem)] flex-1 flex-col gap-2">
 					<div className="flex flex-wrap items-center gap-2.5">
