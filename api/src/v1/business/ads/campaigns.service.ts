@@ -19,7 +19,6 @@ import {
   chargeOf,
   type JudgedOutcome,
   poolOf,
-  REWARD_KINDS,
   type RewardKind,
 } from '@shared/domain/ads/rewards';
 import { MIN_VIEWERS } from '@shared/domain/analytics';
