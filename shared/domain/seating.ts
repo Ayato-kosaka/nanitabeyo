@@ -177,25 +177,6 @@ export class SeatingPlan {
 		return [...this.tables.values()].filter(predicate).map((table) => table.id);
 	}
 
-	/** その時間にその卓を使っている予約（席数で数える席は、席が足りなくなるときだけ） */
-	occupantsAt(
-		tableIds: readonly string[],
-		range: { startMs: number; endMs: number },
-		partySize = 0,
-		exceptId?: string,
-	): string[] {
-		const found = new Set<string>();
-		for (const tableId of tableIds) {
-			const occupants = [...(this.occupants.get(tableId) ?? [])].filter(
-				(other) => other.id !== exceptId && overlaps(other, range),
-			);
-			const table = this.tables.get(tableId);
-			if (table?.isShared && peakSeats(occupants, range) + partySize <= table.maxParty) continue;
-			for (const occupant of occupants) found.add(occupant.id);
-		}
-		return [...found];
-	}
-
 	/** 誰も動かさずにそのまま使える卓の数。«残りわずか» の表示と、店のための取り置きの判定に使う */
 	countOpen(request: SeatingRequest): number {
 		const item: Item = { id: REQUEST_ID, isFixed: false, ...request };

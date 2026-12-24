@@ -104,6 +104,10 @@ export type AvailabilityQuery = {
 	/** 店の人が滞在の長さを決めたとき */
 	durationMinutes?: number | null;
 	allowedTableIds?: ReadonlySet<string>;
+	/** 卓は店の人が選ぶ。空きと貸切は見ず、時刻・コース・上限の規則だけを見る */
+	isTableChosen?: boolean;
+	/** もう受けた予約の、時刻を変えない変更。営業時間と受付の締切は見直さない */
+	keepsStart?: boolean;
 };
 
 type Range = { startMs: number; endMs: number };
@@ -266,7 +270,11 @@ const courseCoversPeriod = (course: AvailabilityCourse | null, periodId: string 
 	!course || course.servicePeriodIds.length === 0 || (periodId !== null && course.servicePeriodIds.includes(periodId));
 
 /** その日のコースを受けられない理由。受けられるなら null */
-function rejectCourse(rules: AvailabilityRules, query: AvailabilityQuery, day: AvailabilityDay): RejectReason | null {
+export function rejectCourse(
+	rules: AvailabilityRules,
+	query: AvailabilityQuery,
+	day: AvailabilityDay,
+): RejectReason | null {
 	const course = query.course;
 	if (!course) return null;
 	const weekday = effectiveWeekday(query.serviceDate, day.isHoliday, rules.holidayRule);
@@ -294,12 +302,12 @@ function rejectCourse(rules: AvailabilityRules, query: AvailabilityQuery, day: A
 /** 時刻に関係なく、その日・その人数・そのコースを受けられない理由（店の人には営業日かどうかだけ） */
 function rejectDay(rules: AvailabilityRules, query: AvailabilityQuery, day: AvailabilityDay): RejectReason | null {
 	const periods = periodsFor(rules.periods, query.serviceDate, day.overrides, holidayOf(rules, day));
-	if (periods.length === 0) return "closed_day";
+	if (periods.length === 0 && !query.keepsStart) return "closed_day";
 	if (query.channel === "staff") return null;
 	const isPaused = rules.webPausedUntilMs !== null && query.nowMs < rules.webPausedUntilMs;
-	if (!rules.webEnabled || isPaused) return "web_closed";
+	if (!query.keepsStart && (!rules.webEnabled || isPaused)) return "web_closed";
 	if (query.partySize < rules.webMinParty || query.partySize > rules.webMaxParty) return "party_out_of_range";
-	if (query.serviceDate > addDays(query.today, rules.webMaxDaysAhead)) return "too_far";
+	if (!query.keepsStart && query.serviceDate > addDays(query.today, rules.webMaxDaysAhead)) return "too_far";
 	return rejectCourse(rules, query, day);
 }
 
@@ -349,10 +357,16 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 	});
 
 	// 店の人は、いま来た客を少し前の時刻で受けることがある
-	if (!isStaff && startMs < query.nowMs + Math.max(rules.webLeadMinutes, course?.leadMinutes ?? 0) * 60_000) {
+	if (
+		!isStaff &&
+		!query.keepsStart &&
+		startMs < query.nowMs + Math.max(rules.webLeadMinutes, course?.leadMinutes ?? 0) * 60_000
+	) {
 		return reject("too_late");
 	}
-	if (day.privateHires?.some((hire) => overlaps(hire, { startMs, endMs }))) return reject("private_hire");
+	if (!query.isTableChosen && day.privateHires?.some((hire) => overlaps(hire, { startMs, endMs }))) {
+		return reject("private_hire");
+	}
 
 	const stay = (minutes: number) => ({
 		startMs,
@@ -377,7 +391,9 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 		};
 		return { request, result: day.plan.tryPlace(request, limits) };
 	};
-	const { request, result: placement } = place(duration, tables.early ?? tables.all);
+	const { request, result: placement } = query.isTableChosen
+		? { request: null, result: { ok: true as const, tableIds: [], moves: [] } }
+		: place(duration, tables.early ?? tables.all);
 	if (!placement.ok) {
 		if (tables.early) {
 			const later = place(duration, tables.all).result;
@@ -392,7 +408,7 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 	const placed = {
 		tableIds: placement.tableIds,
 		moves: placement.moves,
-		remainingTables: placement.moves.length > 0 ? 0 : day.plan.countOpen(request),
+		remainingTables: placement.moves.length > 0 || !request ? 0 : day.plan.countOpen(request),
 	};
 	if (!isStaff && (rules.keepFreeTables ?? 0) > 0 && placed.remainingTables <= rules.keepFreeTables!) {
 		return reject("kept_for_store");
@@ -496,6 +512,7 @@ export function judgeStart(
 	const outOfRule = ((): RejectReason | null => {
 		const dayReason = rejectDay(rules, query, day);
 		if (dayReason) return dayReason;
+		if (query.keepsStart) return isStaff ? rejectCourse(rules, query, day) : null;
 		if (isClosedNow) return "closed_day";
 		if (!period) return "outside_hours";
 		if (!courseCoversPeriod(query.course ?? null, period.id)) return "course_unavailable";

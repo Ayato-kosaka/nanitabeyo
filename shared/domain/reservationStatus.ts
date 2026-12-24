@@ -20,6 +20,7 @@ export const RESERVATION_STATUSES = [
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 export const RESERVATION_ACTIONS = [
+	"submit",
 	"confirm",
 	"decline",
 	"seat",
@@ -39,6 +40,8 @@ export type ReservationAction = (typeof RESERVATION_ACTIONS)[number];
 type Transition = { from: readonly ReservationStatus[]; to: ReservationStatus };
 
 export const RESERVATION_TRANSITIONS: Readonly<Record<ReservationAction, Transition>> = {
+	// 店の返事を待つ店（web_confirm_mode = 'request'）では、入力が終わった仮押さえは «返事待ち» になる
+	submit: { from: ["hold"], to: "requested" },
 	confirm: { from: ["hold", "requested"], to: "confirmed" },
 	decline: { from: ["requested"], to: "cancelled" },
 	seat: { from: ["confirmed"], to: "seated" },

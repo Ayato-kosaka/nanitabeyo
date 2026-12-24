@@ -1,0 +1,326 @@
+/**
+ * #2194 台帳への操作（command）の型と、操作ごとに要る権限。
+ *
+ * 【設計】
+ * - 新しい行の ID と予約番号は **command に入れて送る**。端末が先に見せた予約と、サーバーが書いた
+ *   予約が同じ行になるようにするため（切れている間に作った予約も、そのままの ID で届く）。
+ * - どの入口から来たか（channel）と、誰が押したか（actor）は command に入れず ctx で渡す。
+ *   端末の申告で «店の人» を名乗れないようにするため。
+ * - 既にある行を変える操作は base（何を見て押したか）を付ける。古くなった操作の扱いは merge.ts。
+ */
+import type { BusinessPermission } from "../permissions";
+import type { ReservationAction } from "../reservationStatus";
+import type { CancelledBy, LockKind, ReservationSource, WaitlistEntry } from "./types";
+
+/** 予約の «客に聞く・店が書く» 項目 */
+export type ReservationDetails = {
+	guestId: string | null;
+	guestName: string | null;
+	guestPhoneE164: string | null;
+	guestEmail: string | null;
+	guestLanguage: string;
+	guestRequest: string | null;
+	allergies: readonly string[];
+	occasion: string | null;
+	staffNote: string | null;
+	tags: readonly string[];
+	answers: Readonly<Record<string, unknown>>;
+	lateMinutes: number | null;
+	takenByStaffId: string | null;
+	billAmount: number | null;
+};
+
+export type CourseOrder = { courseId: string; quantity: number; note?: string | null };
+
+/** 変えると席の取り直しが要る項目 */
+export type ReservationSchedule = {
+	startMs: number;
+	durationMinutes: number;
+	partySize: number;
+	childCount: number;
+	seatTypeId: string | null;
+	isPrivateHire: boolean;
+	courses: readonly CourseOrder[];
+};
+
+export type ReservationChanges = Partial<ReservationDetails & ReservationSchedule>;
+export type ReservationField = keyof ReservationDetails | keyof ReservationSchedule;
+
+/** 何を見て押したか。values には «直した項目の、直す前の値» を入れる */
+export type CommandBase = {
+	lockNo: number;
+	values?: ReservationChanges & { tableIds?: readonly string[] };
+};
+
+/**
+ * 別の予約とぶつかったときにどうするか。
+ * - reject: 断って、ぶつかった相手と «動かせば入る案» を返す（既定）
+ * - displace: 相手を別の卓へ動かす。着席済みと卓を固定した予約は動かさない
+ * - overlap: 分かって重ねる
+ * - force: 目の前に客がいる。相手を動かし、動かせなければ重ねて受信箱で知らせる
+ */
+export const ON_CONFLICT = ["reject", "displace", "overlap", "force"] as const;
+export type OnConflict = (typeof ON_CONFLICT)[number];
+
+export type ReservationCreate = {
+	type: "reservation.create";
+	id: string;
+	code: string;
+	source: ReservationSource;
+	startMs: number;
+	partySize: number;
+	childCount?: number;
+	/** 省くとコース・人数・時間帯の規則で決まる */
+	durationMinutes?: number | null;
+	details?: Partial<ReservationDetails>;
+	seatTypeId?: string | null;
+	courses?: readonly CourseOrder[];
+	isPrivateHire?: boolean;
+	/** 入力が終わるまでの仮押さえとして作る */
+	hold?: boolean;
+	/** 店の人が卓を選んだとき。省くと自動 */
+	tableIds?: readonly string[] | null;
+	onConflict?: OnConflict;
+	lockTable?: boolean;
+	sourceMedia?: string | null;
+	externalId?: string | null;
+	sourceDishMediaId?: string | null;
+	entryLinkId?: string | null;
+	referredFromStoreId?: string | null;
+	/** 規則を超えて受ける理由。空なら超えない */
+	override?: string | null;
+};
+
+export type ReservationUpdate = {
+	type: "reservation.update";
+	id: string;
+	changes: ReservationChanges;
+	base?: CommandBase;
+	override?: string | null;
+};
+
+export type ReservationStatusCommand = {
+	type: "reservation.action";
+	id: string;
+	action: ReservationAction;
+	base?: CommandBase;
+	/** seat: 実際に座った卓（省くと予約の卓） */
+	tableIds?: readonly string[] | null;
+	onConflict?: OnConflict;
+	/** cancel / decline */
+	cancelledBy?: CancelledBy;
+	cancelReason?: string | null;
+	/** pay / leave */
+	billAmount?: number | null;
+};
+
+export type ReservationMark = {
+	type: "reservation.mark";
+	id: string;
+	/** arrived: 店に着いた（席はまだ）/ guest_confirmed: 前日の確認に答えた */
+	mark: "arrived" | "guest_confirmed";
+	isOn: boolean;
+	base?: CommandBase;
+};
+
+export type ReservationExtend = {
+	type: "reservation.extend";
+	id: string;
+	endMs: number;
+	onConflict?: OnConflict;
+	base?: CommandBase;
+};
+
+export type SeatingAssign = {
+	type: "seating.assign";
+	reservationId: string;
+	tableIds: readonly string[];
+	/** 時刻も一緒に動かす（タイムラインで斜めに動かしたとき） */
+	startMs?: number;
+	onConflict?: OnConflict;
+	/** 省くと、店の人が動かした予約は卓を固定する */
+	lock?: boolean;
+	override?: string | null;
+	base?: CommandBase;
+};
+export type SeatingSwap = {
+	type: "seating.swap";
+	reservationIds: readonly [string, string];
+	onConflict?: OnConflict;
+	override?: string | null;
+};
+export type SeatingUnassign = { type: "seating.unassign"; reservationId: string; base?: CommandBase };
+export type SeatingLock = { type: "seating.lock"; reservationId: string; lock: LockKind; base?: CommandBase };
+/** 自動配席の案をまとめて当てる。from が今と違えば «案が古い» として断る */
+export type SeatingApplyPlan = {
+	type: "seating.apply_plan";
+	moves: readonly { reservationId: string; from: readonly string[]; to: readonly string[] }[];
+};
+
+export type BlockAdd = {
+	type: "block.add";
+	blocks: readonly { id: string; tableId: string | null; startMs: number; endMs: number }[];
+	reason?: string | null;
+	seriesId?: string | null;
+	onConflict?: OnConflict;
+};
+export type BlockRemove = { type: "block.remove"; ids: readonly string[] };
+
+export type WalkInSeat = {
+	type: "walk_in.seat";
+	id: string;
+	code: string;
+	partySize: number;
+	childCount?: number;
+	tableIds?: readonly string[] | null;
+	durationMinutes?: number | null;
+	details?: Partial<ReservationDetails>;
+	seatTypeId?: string | null;
+	onConflict?: OnConflict;
+	/** 店頭の待ちから通したとき */
+	waitlistId?: string | null;
+	override?: string | null;
+};
+
+export type WaitlistAdd = {
+	type: "waitlist.add";
+	entry: Pick<WaitlistEntry, "id" | "kind" | "partySize" | "guestName"> &
+		Partial<
+			Pick<
+				WaitlistEntry,
+				| "desiredFromMs"
+				| "desiredToMs"
+				| "guestId"
+				| "guestPhoneE164"
+				| "guestEmail"
+				| "guestLanguage"
+				| "seatTypeId"
+				| "courseId"
+			>
+		>;
+};
+/** 空いた・順番が来たと知らせ、しばらく席を取り置く */
+export type WaitlistNotify = { type: "waitlist.notify"; id: string };
+/** キャンセル待ちから予約にする。予約そのものは reservation.create と同じ判定を通る */
+export type WaitlistBook = { type: "waitlist.book"; id: string; reservation: Omit<ReservationCreate, "type"> };
+export type WaitlistClose = { type: "waitlist.close"; id: string; status: "left" | "expired" };
+
+export type DayFreeze = { type: "day.freeze"; override?: string | null };
+export type DayAwaitConfirm = { type: "day.await_confirm" };
+export type DayUnfreeze = { type: "day.unfreeze" };
+/** 1 日を閉じる。残っている予約をどうするかを選ぶ（選ばなければ断って一覧を返す） */
+export type DayClose = {
+	type: "day.close";
+	leaveSeated?: boolean;
+	markNoShow?: boolean;
+};
+export type DayReopen = { type: "day.reopen" };
+
+export type SectionSet = {
+	type: "section.set";
+	id: string;
+	staffId: string;
+	servicePeriodId: string | null;
+	tableIds: readonly string[];
+};
+/** ネット受付を «この時刻まで» 止める。null で戻す */
+export type ReceptionPause = { type: "reception.pause"; untilMs: number | null };
+export type InboxResolve = { type: "inbox.resolve"; id: string };
+/** 1 回の操作の変更をまとめて元に戻す */
+export type BatchUndo = {
+	type: "batch.undo";
+	batchId: string;
+	/** その後に別の人が変えた項目は飛ばして、戻せる所だけ戻す */
+	partial?: boolean;
+};
+
+export type LedgerCommand =
+	| ReservationCreate
+	| ReservationUpdate
+	| ReservationStatusCommand
+	| ReservationMark
+	| ReservationExtend
+	| SeatingAssign
+	| SeatingSwap
+	| SeatingUnassign
+	| SeatingLock
+	| SeatingApplyPlan
+	| BlockAdd
+	| BlockRemove
+	| WalkInSeat
+	| WaitlistAdd
+	| WaitlistNotify
+	| WaitlistBook
+	| WaitlistClose
+	| DayFreeze
+	| DayAwaitConfirm
+	| DayUnfreeze
+	| DayClose
+	| DayReopen
+	| SectionSet
+	| ReceptionPause
+	| InboxResolve
+	| BatchUndo;
+export type LedgerCommandType = LedgerCommand["type"];
+
+const PERMISSION_BY_TYPE: Readonly<Record<LedgerCommandType, BusinessPermission>> = {
+	"reservation.create": "reservation:write",
+	"reservation.update": "reservation:write",
+	"reservation.action": "reservation:write",
+	"reservation.mark": "reservation:write",
+	"reservation.extend": "seating:write",
+	"seating.assign": "seating:write",
+	"seating.swap": "seating:write",
+	"seating.unassign": "seating:write",
+	"seating.lock": "seating:write",
+	"seating.apply_plan": "seating:write",
+	"block.add": "seating:write",
+	"block.remove": "seating:write",
+	"walk_in.seat": "reservation:write",
+	"waitlist.add": "reservation:write",
+	"waitlist.notify": "reservation:write",
+	"waitlist.book": "reservation:write",
+	"waitlist.close": "reservation:write",
+	"day.freeze": "seating:freeze",
+	"day.await_confirm": "seating:freeze",
+	"day.unfreeze": "seating:freeze",
+	"day.close": "seating:freeze",
+	"day.reopen": "seating:freeze",
+	"section.set": "seating:write",
+	"reception.pause": "reception:pause",
+	"inbox.resolve": "reservation:write",
+	"batch.undo": "reservation:write",
+};
+const PERMISSION_BY_ACTION: Partial<Record<ReservationAction, BusinessPermission>> = {
+	cancel: "reservation:cancel",
+	decline: "reservation:cancel",
+	restore: "reservation:cancel",
+	delete: "reservation:delete",
+};
+
+export const LEDGER_COMMAND_TYPES = Object.keys(PERMISSION_BY_TYPE) as LedgerCommandType[];
+
+/** その操作に要る権限。1 つの口（/mutations）にいろいろな操作が来るので、口ではなく操作ごとに見る */
+export function permissionFor(command: LedgerCommand): BusinessPermission {
+	if (command.type === "reservation.action") {
+		return PERMISSION_BY_ACTION[command.action] ?? PERMISSION_BY_TYPE[command.type];
+	}
+	return PERMISSION_BY_TYPE[command.type];
+}
+
+/** その操作が変えようとしている、既にある予約 */
+export function targetReservationId(command: LedgerCommand): string | null {
+	switch (command.type) {
+		case "reservation.update":
+		case "reservation.action":
+		case "reservation.mark":
+		case "reservation.extend":
+			return command.id;
+		case "seating.assign":
+		case "seating.unassign":
+		case "seating.lock":
+			return command.reservationId;
+		default:
+			return null;
+	}
+}

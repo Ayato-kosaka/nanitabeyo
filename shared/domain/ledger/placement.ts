@@ -1,0 +1,329 @@
+/**
+ * #2194 «この予約をどの卓に置くか» を決めて、台帳に書く。
+ *
+ * 【設計】
+ * - 自動: 規則と空きを見て、必要なら動かしてよい予約を動かして入れる（seating.ts）。
+ * - 店の人が卓を選んだ: 規則を超えられるが、ぶつかる相手がいれば必ず相手の名指しと «動かせば入る案» を返す。
+ * - 客ともう約束している予約（提携サイト・切れている間の電話）は断らない。入らなければ «未配置» で残し、
+ *   受信箱で人に渡す。黙って消えるのがいちばん困るため。
+ */
+import type { BookingChannel, RejectReason } from "../availability";
+import { DEFAULT_SEATING_LIMITS, type SeatingMove } from "../seating";
+import type { CourseOrder, OnConflict } from "./commands";
+import { AUTO_ASSIGN_ACTOR, type Draft } from "./draft";
+import { reject, type AvailabilityDetails } from "./reasons";
+import {
+	buildPlan,
+	conflictsAt,
+	findGroup,
+	isReleasable,
+	judgePlacement,
+	occupiedRange,
+	seatTypeWish,
+	tableIdsOf,
+	type LedgerJudgement,
+} from "./select";
+import type { LedgerState } from "./types";
+
+const MINUTE = 60_000;
+
+export type PlaceRequest = {
+	id: string;
+	startMs: number;
+	partySize: number;
+	seatTypeId: string | null;
+	courses: readonly CourseOrder[];
+	durationMinutes: number | null;
+	isPrivateHire: boolean;
+	override: string | null;
+	/** 上限・営業時間などの規則を警告だけにする（目の前にいる客） */
+	isLenient?: boolean;
+	keepsStart?: boolean;
+	ignoresLead?: boolean;
+	/** この卓のままで足りるなら、席を動かさない（時刻や人数の変更） */
+	preferTableIds?: readonly string[];
+};
+export type Placement = {
+	endMs: number;
+	servicePeriodId: string | null;
+	tableIds: readonly string[];
+	allowOverlap: boolean;
+	/** 卓を決められなかった理由。決まったら null */
+	unplaced: RejectReason | null;
+};
+
+/** 提携サイトの予約は、受けたあとは店の人が入れたのと同じ（店のネット受付の規則で断らない） */
+const ruleChannel = (draft: Draft): BookingChannel => (draft.isBinding ? "staff" : draft.ctx.channel);
+
+function judge(draft: Draft, request: PlaceRequest, isTableChosen: boolean): LedgerJudgement {
+	return judgePlacement(draft.state, request.startMs, {
+		nowMs: draft.ctx.nowMs,
+		channel: ruleChannel(draft),
+		partySize: request.partySize,
+		seatTypeId: request.seatTypeId,
+		courses: request.courses,
+		durationMinutes: request.durationMinutes,
+		isPrivateHire: request.isPrivateHire,
+		exceptId: request.id,
+		isStoreOffline: draft.ctx.isStoreOffline,
+		ignoresLead: request.ignoresLead,
+		keepsStart: request.keepsStart,
+		isTableChosen,
+	});
+}
+
+const detailsOf = (request: PlaceRequest, judged: LedgerJudgement): AvailabilityDetails => ({
+	partySize: request.partySize,
+	startMs: request.startMs,
+	endMs: judged.endMs,
+	shortStay: judged.shortStay && {
+		durationMinutes: judged.shortStay.durationMinutes,
+		endMs: judged.shortStay.endMs,
+	},
+});
+
+/** 規則に反していても店の人が受けると決めているか */
+const canPass = (draft: Draft, request: PlaceRequest) =>
+	draft.isBinding || (draft.isStaff && (request.isLenient === true || !!request.override));
+
+export function placeAuto(draft: Draft, request: PlaceRequest): Placement {
+	if (request.preferTableIds && request.preferTableIds.length > 0) {
+		const kept = keepTables(draft, request, request.preferTableIds);
+		if (kept) return kept;
+	}
+	const judged = judge(draft, request, false);
+	const base = { endMs: judged.endMs, servicePeriodId: judged.servicePeriodId, allowOverlap: false };
+	if (judged.reason) {
+		const details = detailsOf(request, judged);
+		const passes = canPass(draft, request);
+		if (!judged.canOverride || !passes) {
+			if (draft.isBinding) return { ...base, tableIds: [], unplaced: judged.reason };
+			reject(judged.reason, details, judged.canOverride && draft.isStaff);
+		}
+		draft.warn(judged.reason, details);
+		if (judged.reason === "private_hire_conflict") {
+			return { ...base, tableIds: judged.tableIds, allowOverlap: true, unplaced: null };
+		}
+	}
+	applyMoves(draft, judged.moves, judged.virtualIds);
+	return { ...base, tableIds: judged.tableIds, unplaced: null };
+}
+
+/** いまの卓のままで規則も空きも足りるなら、席を動かさない */
+function keepTables(draft: Draft, request: PlaceRequest, tableIds: readonly string[]): Placement | null {
+	const judged = judge(draft, request, true);
+	if (judged.reason) {
+		if (!judged.canOverride || !canPass(draft, request)) {
+			reject(judged.reason, detailsOf(request, judged), judged.canOverride && draft.isStaff);
+		}
+	}
+	const range = { startMs: request.startMs, endMs: judged.endMs };
+	const capacity = capacityOf(draft.state, tableIds);
+	const found = conflictsAt(draft.state, tableIds, range, request.partySize, new Set([request.id]));
+	const fits =
+		capacity.isKnown &&
+		request.partySize <= capacity.maxParty &&
+		found.reservationIds.length + found.turnoverIds.length + found.blockIds.length === 0 &&
+		(!request.seatTypeId || tableIds.every((id) => draft.state.tables[id]?.seatTypeId === request.seatTypeId));
+	if (!fits) return null;
+	if (judged.reason) draft.warn(judged.reason, detailsOf(request, judged));
+	return {
+		endMs: judged.endMs,
+		servicePeriodId: judged.servicePeriodId,
+		tableIds,
+		allowOverlap: false,
+		unplaced: null,
+	};
+}
+
+export function applyMoves(draft: Draft, moves: readonly SeatingMove[], virtualIds?: ReadonlySet<string>): void {
+	for (const move of moves) {
+		// まだ卓の無い予約のために取っておいた席が動いただけなら、書くものは無い
+		if (virtualIds?.has(move.bookingId)) continue;
+		draft.mark("reservation", move.bookingId, "table_moved", AUTO_ASSIGN_ACTOR);
+		draft.setSeats(move.bookingId, move.to);
+	}
+}
+
+function capacityOf(state: LedgerState, tableIds: readonly string[]) {
+	const tables = tableIds.map((id) => state.tables[id]);
+	const isKnown = tables.every((table) => table?.isActive);
+	const group = tableIds.length > 1 ? findGroup(state, tableIds) : null;
+	return {
+		isKnown,
+		isJoined: tableIds.length <= 1 || group !== null,
+		minParty: group?.minParty ?? tables[0]?.minParty ?? 1,
+		maxParty: group?.maxParty ?? tables.reduce((sum, table) => sum + (table?.maxParty ?? 0), 0),
+	};
+}
+
+export type ChosenTables = {
+	tableIds: readonly string[];
+	onConflict: OnConflict;
+	/** 実際に使い始める時刻（早く着いた客）。省くと予約の時刻 */
+	range?: { startMs: number; endMs: number };
+	/** 時刻・上限の規則を見ない（席だけの変更） */
+	skipsRules?: boolean;
+};
+
+/** 店の人が選んだ卓に置く */
+export function placeOn(draft: Draft, request: PlaceRequest, chosen: ChosenTables): Placement {
+	const { state } = draft;
+	const { tableIds } = chosen;
+	if (tableIds.length === 0 || new Set(tableIds).size !== tableIds.length)
+		reject("invalid_input", { field: "tableIds" });
+	for (const id of tableIds) if (!state.tables[id]) reject("not_found", { entity: "table", id });
+	const inactive = tableIds.filter((id) => !state.tables[id].isActive);
+	if (inactive.length > 0) reject("table_inactive", { tableIds: inactive });
+
+	const passes = canPass(draft, request);
+	let endMs = chosen.range?.endMs ?? 0;
+	let servicePeriodId: string | null = null;
+	if (!chosen.skipsRules) {
+		const judged = judge(draft, request, true);
+		if (judged.reason) {
+			if (!passes || !judged.canOverride) {
+				reject(judged.reason, detailsOf(request, judged), judged.canOverride && draft.isStaff);
+			}
+			draft.warn(judged.reason, detailsOf(request, judged));
+		}
+		if (!chosen.range) endMs = judged.endMs;
+		servicePeriodId = judged.servicePeriodId;
+	}
+	const range = chosen.range ?? { startMs: request.startMs, endMs };
+
+	const capacity = capacityOf(state, tableIds);
+	if (!request.isPrivateHire) {
+		if (!capacity.isJoined) {
+			if (!passes) reject("tables_not_joinable", { tableIds }, true);
+			draft.warn("tables_not_joinable", { tableIds });
+		}
+		if (request.partySize > capacity.maxParty) {
+			const details = { tableIds, partySize: request.partySize, maxParty: capacity.maxParty };
+			if (!passes) reject("over_capacity", details, true);
+			draft.warn("over_capacity", details);
+		}
+		if (request.partySize < capacity.minParty) {
+			draft.warn("under_min_party", { tableIds, partySize: request.partySize, minParty: capacity.minParty });
+		}
+		if (request.seatTypeId && tableIds.some((id) => state.tables[id].seatTypeId !== request.seatTypeId)) {
+			draft.warn("seat_type_mismatch", { seatTypeId: request.seatTypeId, tableIds });
+		}
+	}
+
+	const found = conflictsAt(state, tableIds, range, request.partySize, new Set([request.id]));
+	if (found.blockIds.length > 0) {
+		const details = { tableIds, blockIds: found.blockIds };
+		if (!passes && chosen.onConflict !== "overlap") reject("table_blocked", details, true);
+		draft.warn("table_blocked", details);
+	}
+	if (found.turnoverIds.length > 0) draft.warn("turnover_short", { reservationIds: found.turnoverIds });
+	const allowOverlap = settleConflicts(draft, request, tableIds, range, found.reservationIds, chosen.onConflict);
+	return { endMs, servicePeriodId, tableIds, allowOverlap, unplaced: null };
+}
+
+/** ぶつかった相手をどうするか。重ねて置くことになったら true */
+export function settleConflicts(
+	draft: Draft,
+	request: Pick<PlaceRequest, "id" | "partySize">,
+	tableIds: readonly string[],
+	range: { startMs: number; endMs: number },
+	conflictIds: readonly string[],
+	onConflict: OnConflict,
+): boolean {
+	if (conflictIds.length === 0) return false;
+	const overlapDetails = { tableIds, reservationIds: conflictIds };
+	if (onConflict === "overlap") {
+		draft.warn("table_occupied", { ...overlapDetails, suggestion: null });
+		return true;
+	}
+	const suggestion = suggestMoves(draft.state, draft.ctx.nowMs, request.id, tableIds, range, conflictIds);
+	if (onConflict === "reject") reject("table_occupied", { ...overlapDetails, suggestion });
+	if (suggestion) {
+		applyMoves(draft, suggestion);
+		return false;
+	}
+	if (onConflict === "force") {
+		draft.warn("table_occupied", { ...overlapDetails, suggestion: null });
+		draft.notify("overlap", request.id, { code: "overlapped", ...overlapDetails });
+		return true;
+	}
+	const fixed = conflictIds.filter((id) => !isReleasable(draft.state, draft.state.reservations[id]));
+	if (fixed.length > 0) reject("not_movable", { reservationIds: fixed });
+	return reject("table_occupied", { ...overlapDetails, suggestion: null });
+}
+
+/** ぶつかった相手の行き先。1 組でも行き先が無ければ null */
+export function suggestMoves(
+	state: LedgerState,
+	nowMs: number,
+	requestId: string,
+	tableIds: readonly string[],
+	range: { startMs: number; endMs: number },
+	conflictIds: readonly string[],
+): SeatingMove[] | null {
+	const conflicts = conflictIds.map((id) => state.reservations[id]);
+	if (conflicts.some((r) => !isReleasable(state, r))) return null;
+	const gap = state.settings.turnoverMinutes * MINUTE;
+	const { plan, virtualIds } = buildPlan(state, {
+		nowMs,
+		exceptIds: new Set([requestId, ...conflictIds]),
+		countsUnassigned: true,
+		extra: [
+			{
+				id: requestId,
+				partySize: Math.max(1, ...tableIds.map((id) => state.tables[id].maxParty)),
+				startMs: range.startMs,
+				endMs: range.endMs + gap,
+				tableIds,
+				seatTypeId: null,
+				isFixed: true,
+			},
+		],
+	});
+	const before = new Map<string, readonly string[]>();
+	// 行き先の少ない大きい組から決める
+	for (const r of [...conflicts].sort((a, b) => b.partySize - a.partySize || a.startMs - b.startMs)) {
+		const occupied = occupiedRange(state, r);
+		const item = {
+			id: r.id,
+			partySize: r.partySize,
+			startMs: occupied.startMs,
+			endMs: occupied.endMs + gap,
+			seatTypeId: seatTypeWish(state, r),
+			isFixed: false,
+		};
+		const placed = plan.tryPlace(item, DEFAULT_SEATING_LIMITS);
+		if (!placed.ok) return null;
+		plan.apply(item, placed);
+		before.set(r.id, tableIdsOf(state, r.id));
+		for (const move of placed.moves) {
+			if (!virtualIds.has(move.bookingId)) before.set(move.bookingId, tableIdsOf(state, move.bookingId));
+		}
+	}
+	return [...before]
+		.map(([bookingId, from]) => ({ bookingId, from, to: plan.assignmentOf(bookingId)! }))
+		.filter((move) => move.from.join("|") !== move.to.join("|"));
+}
+
+/** 卓が決まらなかった予約を受信箱へ回す */
+export function reportUnplaced(draft: Draft, id: string, placement: Placement): void {
+	if (!placement.unplaced) return;
+	const r = draft.reservation(id);
+	draft.notify("overlap", id, {
+		code: "unassigned",
+		reason: placement.unplaced,
+		startMs: r.startMs,
+		partySize: r.partySize,
+	});
+}
+
+/** 元の卓が空いていれば true（取り消しを元に戻すとき） */
+export function isFree(draft: Draft, id: string, range: { startMs: number; endMs: number }): boolean {
+	const tableIds = tableIdsOf(draft.state, id);
+	if (tableIds.length === 0) return false;
+	if (tableIds.some((tableId) => !draft.state.tables[tableId]?.isActive)) return false;
+	const { partySize } = draft.reservation(id);
+	const found = conflictsAt(draft.state, tableIds, range, partySize, new Set([id]));
+	return found.reservationIds.length === 0 && found.blockIds.length === 0;
+}
