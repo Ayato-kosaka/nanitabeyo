@@ -6,6 +6,7 @@
 import { Module } from '@nestjs/common';
 import { InternalBookingModule } from './booking/internal-booking.module';
 import { InternalDishesModule } from './dishes/dishes.module';
+import { InternalLeadsModule } from './leads/internal-leads.module';
 import { ResizeImageModule } from './resize-image/resize-image.module';
 import { InternalNotificationsModule } from './notifications/notifications.module';
 import { InternalAnalyticsModule } from './analytics/internal-analytics.module';
@@ -18,6 +19,7 @@ import { TranscoderWebhookModule } from './transcoder/transcoder-webhook.module'
   imports: [
     InternalBookingModule,
     InternalDishesModule,
+    InternalLeadsModule,
     ResizeImageModule,
     InternalNotificationsModule,
     InternalAnalyticsModule,

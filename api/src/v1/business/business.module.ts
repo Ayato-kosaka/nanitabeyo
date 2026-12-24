@@ -8,6 +8,7 @@ import { ContentModule } from './content/content.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { PublicCouponsModule } from './coupons/public-coupons.module';
 import { IdentityModule } from './identity/identity.module';
+import { LeadsModule } from './leads/leads.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { MediaModule } from './media/media.module';
 import { ChannelsModule } from './channels/channels.module';
@@ -41,6 +42,7 @@ import { VoiceModule } from './voice/voice.module';
     AnalyticsModule,
     CouponsModule,
     PublicCouponsModule,
+    LeadsModule,
   ],
 })
 export class BusinessModule {}
