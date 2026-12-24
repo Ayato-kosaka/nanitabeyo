@@ -1,5 +1,9 @@
 import { createDemoLedger, type DemoOptions } from "@shared/domain/ledger/demo";
-import type { LedgerState } from "@shared/domain/ledger/types";
+import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import { decide } from "@shared/domain/ledger/decide";
+import { reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
+import type { LedgerActor, LedgerState } from "@shared/domain/ledger/types";
+import { toInstant, toServiceTime } from "@shared/domain/serviceDate";
 
 /**
  * #2197 お試しの店の台帳。中身は shared/domain/ledger/demo（練習用の店と同じもの）で、
@@ -10,12 +14,73 @@ export const DEMO_DAY_END_HOUR = 29;
 /** お試しの «いま»。いつ開いても、混みはじめの時刻から始まる */
 export const DEMO_START_MINUTE = 18 * 60 + 50;
 
+/** «開店前に 1 度確かめて、そのあと少し変わった» 所から始める。締めの画面で見比べる物が要るため */
+const REVIEWED_MINUTE = 16 * 60 + 30;
+const CHANGED_MINUTE = 18 * 60 + 10;
+
+function withChangesAfterReview(state: LedgerState): LedgerState {
+	const at = (minute: number) => toInstant(state.serviceDate, minute, state.timeZone).getTime();
+	const actor: LedgerActor = { kind: "staff", id: null, name: "田中" };
+	const apply = (current: LedgerState, command: LedgerCommand, minute: number): LedgerState | null => {
+		const nowMs = at(minute);
+		let count = 0;
+		const result = decide(current, command, {
+			nowMs,
+			actor,
+			channel: "staff",
+			batchId: `demo-review:${state.serviceDate}`,
+			newId: () => `demo-review:${state.serviceDate}:${minute}:${count++}`,
+		});
+		return result.ok ? result.state : null;
+	};
+	const reviewed = apply(state, { type: "day.freeze", override: "お試し" }, REVIEWED_MINUTE);
+	let current = reviewed && apply(reviewed, { type: "day.unfreeze" }, REVIEWED_MINUTE);
+	if (!current) return state;
+	const rows = reservationsOfDay(state).filter(
+		(row) => row.status === "confirmed" && row.startMs > at(DEMO_START_MINUTE),
+	);
+	const tables = Object.values(state.tables).sort((a, b) => a.sortOrder - b.sortOrder);
+	/** 混み具合は日ごとに違う。先頭から順に当てて、通った 1 件だけを使う */
+	const applyFirst = (commands: Iterable<LedgerCommand>) => {
+		for (const command of commands) {
+			const next = apply(current!, command, CHANGED_MINUTE);
+			if (next) {
+				current = next;
+				return;
+			}
+		}
+	};
+	const [first, ...rest] = rows;
+	if (first) applyFirst([{ type: "reservation.action", id: first.id, action: "cancel", cancelledBy: "guest" }]);
+	applyFirst(
+		rest.flatMap((row) =>
+			tables
+				.filter((table) => !tableIdsOf(state, row.id).includes(table.id))
+				.map((table): LedgerCommand => ({ type: "seating.assign", reservationId: row.id, tableIds: [table.id] })),
+		),
+	);
+	applyFirst(
+		rest.toReversed().map(
+			(row): LedgerCommand => ({
+				type: "reservation.update",
+				id: row.id,
+				changes: { partySize: row.partySize + 1 },
+			}),
+		),
+	);
+	return current;
+}
+
 export type DemoSize = "standard" | "large";
 /** 112 卓・300 予約ほど。指に付いてくるか・一覧が重くないかを確かめるための店 */
 const COPIES = 8;
 
 export function demoLedger(size: DemoSize, options: DemoOptions): LedgerState {
-	const day = createDemoLedger(options);
+	const created = createDemoLedger(options);
+	const isToday =
+		options.nowMs !== undefined &&
+		toServiceTime(new Date(options.nowMs), DEMO_TIME_ZONE, DEMO_DAY_END_HOUR).serviceDate === options.serviceDate;
+	const day = isToday ? withChangesAfterReview(created) : created;
 	if (size === "standard") return day;
 	const other = createDemoLedger({ ...options, seed: 2 });
 	const halls = Array.from({ length: COPIES }, (_, index) => copyOf(index % 2 === 0 ? day : other, index));

@@ -31,3 +31,5 @@ export { useStatusText } from "./useStatusText";
 export { useLedgerActions } from "./useLedgerActions";
 export { useLedgerDate, useNewReservation, useSelectedReservation } from "./useLedgerDate";
 export { useIsPhone, useMediaQuery } from "./useMediaQuery";
+export { seatingMessages } from "./seating/messages";
+export { SeatingAction, SeatingBoard, useSeatingLead } from "./seating/SeatingBoard";
