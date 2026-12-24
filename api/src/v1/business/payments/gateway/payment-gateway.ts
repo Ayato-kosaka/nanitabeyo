@@ -91,6 +91,8 @@ export type ProviderEvent = {
     | { kind: 'dispute'; id: string; intentId: string }
     | { kind: 'account'; id: string }
     | { kind: 'card'; id: string }
+    /** 当社の口座の請求書（店舗 → 当社の利用料） */
+    | { kind: 'invoice'; id: string }
     | { kind: 'other' };
 };
 
@@ -173,6 +175,13 @@ export interface MockControls {
     id: string,
     state: AccountSnapshot['state'],
   ): Promise<AccountSnapshot>;
+  /** 店の残高が足りない口座。返金は «手続き中» で止まる */
+  setBalanceShort(accountId: string, isShort: boolean): Promise<void>;
+  /** 手続き中の返金の結末 */
+  finishRefunds(
+    ref: IntentRef,
+    status: 'succeeded' | 'failed',
+  ): Promise<GatewayIntent>;
 }
 
 /** 相手につながらない・混んでいる。同じ鍵でもう一度呼べばよい */

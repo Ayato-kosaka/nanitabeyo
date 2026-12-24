@@ -1,4 +1,5 @@
 import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { BillingJobs } from '../../v1/business/billing/billing-jobs.service';
 import { PaymentJobs } from '../../v1/business/payments/payment-jobs.service';
 import { OIDCGuard } from '../oidc.guard';
 
@@ -6,7 +7,10 @@ import { OIDCGuard } from '../oidc.guard';
 @Controller('internal/payments')
 @UseGuards(OIDCGuard)
 export class InternalPaymentsController {
-  constructor(private readonly jobs: PaymentJobs) {}
+  constructor(
+    private readonly jobs: PaymentJobs,
+    private readonly billingJobs: BillingJobs,
+  ) {}
 
   /** 5 分ごと。止まった呼び出し・処理できなかった通知・日をあけた請求の試し直し */
   @Post('tick')
@@ -20,5 +24,12 @@ export class InternalPaymentsController {
   @HttpCode(200)
   hourly() {
     return this.jobs.hourly();
+  }
+
+  /** 1 日 1 回。利用料: 割引の条件の判定・使った量・来店の還元・請求書・引き落とし */
+  @Post('billing')
+  @HttpCode(200)
+  billing() {
+    return this.billingJobs.daily();
   }
 }

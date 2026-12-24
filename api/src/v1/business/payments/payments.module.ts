@@ -82,7 +82,7 @@ const idOf = (op: { op: string; id?: string; row?: { id: string } }) =>
     ProviderEvents,
     PaymentJobs,
   ],
-  exports: [BookingPayments, PaymentJobs, PaymentPolicies],
+  exports: [BookingPayments, PaymentJobs, PaymentPolicies, ProviderEvents],
 })
 export class PaymentsModule implements OnModuleInit {
   constructor(

@@ -15,7 +15,7 @@ import {
 const DAY = 86_400_000;
 
 /** 試し用のカードの結果。決済会社が公開しているテスト用のカードと同じ動きにする */
-const CARDS: Readonly<
+export const TEST_CARD_RULES: Readonly<
   Record<
     TestCard,
     {
@@ -77,7 +77,10 @@ type FakeCard = {
   /** 残高不足のカードは、2 回目の請求から通る（給料日のあと、のように） */
   attempts: number;
 };
-type FakeAccount = AccountSnapshot & { type: 'account' };
+type FakeAccount = AccountSnapshot & {
+  type: 'account';
+  isBalanceShort?: boolean;
+};
 type FakeDispute = GatewayDispute & { type: 'dispute' };
 type FakeObject = FakeIntent | FakeCard | FakeAccount | FakeDispute;
 
@@ -163,7 +166,8 @@ export class FakeGateway implements PaymentGateway, MockControls {
     );
 
   refund: PaymentGateway['refund'] = (input) =>
-    this.changeIntent(input, input.idempotencyKey, (intent) => {
+    this.changeIntent(input, input.idempotencyKey, async (intent, tx) => {
+      const account = await this.read<FakeAccount>(input.accountId, tx);
       if (intent.capturedMinor - intent.refundedMinor < input.amountMinor) {
         throw new GatewayRejectedError('charge_already_refunded');
       }
@@ -175,9 +179,28 @@ export class FakeGateway implements PaymentGateway, MockControls {
             id: idFrom('re', input.idempotencyKey),
             refundId: input.refundId || null,
             amountMinor: input.amountMinor,
-            status: 'succeeded',
+            status: account?.isBalanceShort ? 'pending' : 'succeeded',
           },
         ],
+      };
+    });
+
+  setBalanceShort: MockControls['setBalanceShort'] = (id, isBalanceShort) =>
+    this.change<FakeAccount>(id, (account) => ({ ...account, isBalanceShort }));
+
+  finishRefunds: MockControls['finishRefunds'] = (ref, status) =>
+    this.changeIntent(ref, null, (intent) => {
+      const waiting = intent.refunds.filter(
+        (refund) => refund.status === 'pending',
+      );
+      const backMinor = waiting.reduce((sum, row) => sum + row.amountMinor, 0);
+      return {
+        refunds: intent.refunds.map((refund) =>
+          refund.status === 'pending' ? { ...refund, status } : refund,
+        ),
+        // 断られた分は、店の残高に戻る
+        refundedMinor:
+          intent.refundedMinor - (status === 'failed' ? backMinor : 0),
       };
     });
 
@@ -223,7 +246,7 @@ export class FakeGateway implements PaymentGateway, MockControls {
   };
 
   enterCard: MockControls['enterCard'] = (ref, card, isRefused) => {
-    const rule = CARDS[card];
+    const rule = TEST_CARD_RULES[card];
     return this.changeIntent(ref, null, async (intent, tx) => {
       if (
         intent.state !== 'requires_card' &&
@@ -285,7 +308,7 @@ export class FakeGateway implements PaymentGateway, MockControls {
       if (!card || card.isDetached) {
         throw new GatewayRejectedError('payment_method_not_attached');
       }
-      const rule = CARDS[card.testCard];
+      const rule = TEST_CARD_RULES[card.testCard];
       const attempts = card.attempts + 1;
       await this.write(paymentMethodId, { ...card, attempts }, tx);
       const shown = {

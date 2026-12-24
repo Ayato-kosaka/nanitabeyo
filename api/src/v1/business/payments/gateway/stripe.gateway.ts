@@ -20,6 +20,17 @@ const EXPAND_PAYMENT = [
   'latest_charge.refunds',
 ];
 
+/** 試験で、相手の代わりの手元のサーバーへ向ける */
+export type StripeServer = { host?: string; port?: number; protocol?: 'http' };
+export const stripeClient = (secretKey: string, server: StripeServer = {}) =>
+  new Stripe(secretKey, {
+    appInfo: APP_INFO,
+    maxNetworkRetries: 2,
+    timeout: 20_000,
+    telemetry: false,
+    ...server,
+  });
+
 /**
  * #2197 Stripe。客の支払いは **店の口座に直接** 立てる（`stripeAccount`）。当社の口座は通らない。
  *
@@ -36,17 +47,10 @@ export class StripeGateway implements PaymentGateway {
   constructor(
     secretKey: string,
     readonly publishableKey: string | null,
-    /** 試験で、相手の代わりの手元のサーバーへ向ける */
-    server: { host?: string; port?: number; protocol?: 'http' } = {},
+    server?: StripeServer,
   ) {
     this.isLive = /^(sk|rk)_live_/.test(secretKey);
-    this.stripe = new Stripe(secretKey, {
-      appInfo: APP_INFO,
-      maxNetworkRetries: 2,
-      timeout: 20_000,
-      telemetry: false,
-      ...server,
-    });
+    this.stripe = stripeClient(secretKey, server);
   }
 
   createSetup: PaymentGateway['createSetup'] = (input) =>
@@ -345,7 +349,7 @@ const isGone = (error: unknown) =>
   );
 
 /** 例外を 2 つに分ける。やり直せば通るものと、通らないもの。文は捨てる */
-async function guard<T>(work: () => Promise<T>): Promise<T> {
+export async function guard<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -365,11 +369,11 @@ async function guard<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const cardOf = (method: unknown): GatewayIntent['card'] => {
+export const cardOf = (method: unknown): GatewayIntent['card'] => {
   const card = (method as Stripe.PaymentMethod | null)?.card;
   return card?.last4 ? { brand: card.brand, last4: card.last4 } : null;
 };
-const idOf = (value: string | { id: string } | null | undefined) =>
+export const idOf = (value: string | { id: string } | null | undefined) =>
   typeof value === 'string' ? value : (value?.id ?? null);
 
 const SETUP_STATE: Readonly<Record<string, IntentState>> = {
@@ -409,6 +413,18 @@ function readSetup(intent: Stripe.SetupIntent): GatewayIntent {
   };
 }
 
+const isRefundFailed = ({ status }: Stripe.Refund) =>
+  status === 'failed' || status === 'canceled';
+
+/** 客に戻った（戻りつつある）額。断られた返金は数えない。全件が手元に無いときは、決済会社の合計を使う */
+function refundedOf(charge: Stripe.Charge | null): number {
+  const refunds = charge?.refunds;
+  if (!refunds || refunds.has_more) return charge?.amount_refunded ?? 0;
+  return refunds.data
+    .filter((refund) => !isRefundFailed(refund))
+    .reduce((sum, refund) => sum + refund.amount, 0);
+}
+
 function readPayment(intent: Stripe.PaymentIntent): GatewayIntent {
   const charge =
     typeof intent.latest_charge === 'object' ? intent.latest_charge : null;
@@ -422,7 +438,7 @@ function readPayment(intent: Stripe.PaymentIntent): GatewayIntent {
     state: PAYMENT_STATE[intent.status] ?? 'processing',
     amountMinor: intent.amount,
     capturedMinor: intent.amount_received,
-    refundedMinor: charge?.amount_refunded ?? 0,
+    refundedMinor: refundedOf(charge),
     feeMinor: typeof balance === 'object' ? (balance?.fee ?? null) : null,
     clientSecret: intent.client_secret,
     customerId: idOf(intent.customer),
@@ -445,7 +461,7 @@ function readPayment(intent: Stripe.PaymentIntent): GatewayIntent {
       status:
         refund.status === 'succeeded'
           ? 'succeeded'
-          : refund.status === 'failed' || refund.status === 'canceled'
+          : isRefundFailed(refund)
             ? 'failed'
             : 'pending',
     })),

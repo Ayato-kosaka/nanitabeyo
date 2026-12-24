@@ -71,7 +71,7 @@ export class ReservationPayments {
     const after = readCursor(input.cursor);
     const isTodo = todoSql(new Date(Date.now()));
     const where = Prisma.sql`r.store_id = ${store.storeId}::uuid
-      AND EXISTS (SELECT 1 FROM payments.payments p WHERE p.ref_id = r.id AND p.purpose <> 'platform_subscription')
+      AND EXISTS (SELECT 1 FROM payments.payments p WHERE p.ref_id = r.id AND p.purpose NOT IN ('invoice', 'ad_campaign'))
       AND r.status <> 'hold'`;
     const [rows, [count]] = await Promise.all([
       db.$queryRaw<{ id: string; start_at: Date }[]>`

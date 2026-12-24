@@ -375,7 +375,7 @@ export class PaymentsStore {
       });
       if (!isWritten) return false;
       for (const refund of intent.refunds) {
-        const { count } = await tx.refunds.updateMany({
+        const known = await tx.refunds.findFirst({
           where: {
             payment_id: record.id,
             OR: [
@@ -383,13 +383,26 @@ export class PaymentsStore {
               ...(refund.refundId ? [{ id: refund.refundId }] : []),
             ],
           },
-          data: {
-            provider_refund_id: refund.id,
-            status: refund.status,
-            updated_at: new Date(Date.now()),
-          },
+          select: { id: true, status: true, provider_refund_id: true },
         });
-        if (count > 0) continue;
+        if (known) {
+          // 変わっていない行の時刻は動かさない。断られてからの時間を、次に頼む時の判断に使う
+          const isSame =
+            known.status === refund.status &&
+            known.provider_refund_id === refund.id;
+          if (!isSame) {
+            await tx.refunds.update({
+              where: { id: known.id },
+              data: {
+                provider_refund_id: refund.id,
+                status: refund.status,
+                updated_at: new Date(Date.now()),
+              },
+              select: { id: true },
+            });
+          }
+          continue;
+        }
         await tx.refunds.create({
           data: {
             payment_id: record.id,
@@ -404,6 +417,94 @@ export class PaymentsStore {
       }
       return true;
     });
+  }
+
+  /**
+   * 返金の行を開く。同じ «いくらからいくらまで» なら同じ行を使う。
+   * 前の返金が後から断られていたら（店の残高が足りないまま時間が切れた、など）、間をおいて新しい行にする。
+   * 間をおいている間は null
+   */
+  async openRefund(
+    paymentId: string,
+    key: string,
+    input: { amountMinor: number; reason: string },
+    retryAfterMs: number,
+  ): Promise<{ id: string; key: string } | null> {
+    const { refunds } = this.transaction.db;
+    const rows = await refunds.findMany({
+      where: {
+        payment_id: paymentId,
+        OR: [
+          { idempotency_key: key },
+          { idempotency_key: { startsWith: `${key}:` } },
+        ],
+      },
+      orderBy: { created_at: 'desc' },
+      select: {
+        id: true,
+        status: true,
+        idempotency_key: true,
+        updated_at: true,
+      },
+    });
+    const last = rows.at(0);
+    if (last && last.status !== 'failed') {
+      return { id: last.id, key: last.idempotency_key };
+    }
+    if (last && Date.now() < last.updated_at.getTime() + retryAfterMs) {
+      return null;
+    }
+    const nextKey = last ? `${key}:${rows.length}` : key;
+    await refunds.createMany({
+      data: [
+        {
+          payment_id: paymentId,
+          idempotency_key: nextKey,
+          amount_minor: input.amountMinor,
+          status: 'pending',
+          reason: input.reason,
+          created_at: new Date(Date.now()),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const { id } = await refunds.findFirstOrThrow({
+      where: { payment_id: paymentId, idempotency_key: nextKey },
+      select: { id: true },
+    });
+    return { id, key: nextKey };
+  }
+
+  /** 決済会社が受け付けたまま、まだ決まっていない返金 */
+  pendingRefunds(paymentId: string): Promise<{ id: string }[]> {
+    return this.transaction.db.refunds.findMany({
+      where: {
+        payment_id: paymentId,
+        status: 'pending',
+        provider_refund_id: { not: null },
+      },
+      select: { id: true },
+    });
+  }
+
+  /** 断られたまま、代わりの返金がまだ通っていないものがあるか */
+  async hasFailedRefund({ payments }: ReservationMoney): Promise<boolean> {
+    for (const { id } of payments) {
+      const last = await this.transaction.db.refunds.findFirst({
+        where: { payment_id: id },
+        orderBy: { created_at: 'desc' },
+        select: { status: true, provider_refund_id: true },
+      });
+      // 決済会社に受け付けられなかった返金は、番号の無い pending のまま残る
+      if (
+        last &&
+        (last.status === 'failed' ||
+          (last.status === 'pending' && !last.provider_refund_id))
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // ---- 決済会社へ頼むことの控え ----

@@ -57,7 +57,7 @@ export class PaymentJobs {
         SELECT o.id, p.ref_id, o.attempts FROM payments.operations o
         JOIN payments.payments p ON p.id = o.payment_id
         WHERE o.status IN ('queued', 'sent') AND o.next_attempt_at <= ${now}
-          AND p.purpose <> 'platform_subscription'
+          AND p.purpose NOT IN ('invoice', 'ad_campaign')
         ORDER BY o.next_attempt_at LIMIT ${BATCH}`;
       let settled = 0;
       for (const reservationId of new Set(rows.map((row) => row.ref_id))) {
@@ -121,7 +121,7 @@ export class PaymentJobs {
     const now = Prisma.sql`${new Date(Date.now())}::timestamptz`;
     const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT r.id FROM payments.payments p JOIN booking.reservations r ON r.id = p.ref_id
-      WHERE p.purpose <> 'platform_subscription' AND (
+      WHERE p.purpose NOT IN ('invoice', 'ad_campaign') AND (
         (p.status IN ('pending', 'requires_action') AND p.link_expires_at <= ${now})
         OR (p.status IN ('pending', 'requires_action', 'processing', 'authorized')
           AND (p.provider_payment_id IS NOT NULL OR p.provider_setup_id IS NOT NULL)
