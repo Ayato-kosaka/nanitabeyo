@@ -12,6 +12,7 @@
 import { periodsFor, type ServicePeriod } from "../availability";
 import { japaneseHolidayName } from "../holidays";
 import { addDays } from "../serviceDate";
+import { formatClock } from "../storeHours";
 import { checkConfirmGate, isSameSlot, isSpokenCorrectly, type GateReason } from "./gate";
 import {
 	findSameVisit,
@@ -21,7 +22,6 @@ import {
 	NO_EVIDENCE,
 	voiceIdempotencyKey,
 } from "./identity";
-import { partyWords, dateTimeWords } from "./reading";
 import { JA, readbackWords } from "./say.ja";
 import type {
 	BookingSnapshot,
@@ -507,18 +507,26 @@ export async function identifyBooking(s: VoiceSession, env: VoiceEnv): Promise<I
 
 // ---- 店への伝言 ----------------------------------------------------------------
 
+/** 店の人が目で読む日時。読み上げの «夕方の5時» ではなく、台帳と同じ «12月28日（月）17:00» */
+function whenLabel(serviceDate: string, minute: number | null): string {
+	const [, month, day] = serviceDate.split("-").map(Number);
+	const weekday = "日月火水木金土"[new Date(`${serviceDate}T00:00:00Z`).getUTCDay()];
+	return `${month}月${day}日（${weekday}）${minute === null ? "" : formatClock(minute)}`;
+}
+const partyLabel = (partySize: number, childCount: number | null) =>
+	`${partySize}名${childCount ? `（うちお子様${childCount}名）` : ""}`;
+
 function describe(b: BookingSnapshot): string {
-	const name = b.guestName === null ? "" : `、${b.guestName}様`;
-	return `${dateTimeWords(b.serviceDate, b.minute).text}、${partyWords(b.partySize, b.childCount).text}${name}`;
+	const name = b.guestName === null ? "" : ` / ${b.guestName}様`;
+	return `${whenLabel(b.serviceDate, b.minute)} / ${partyLabel(b.partySize, b.childCount)}${name}`;
 }
 
 /** 店の人が聞き直さなくて済むよう、分かっていることを 1 行にする */
 export function summarize(s: VoiceSession, store: VoiceStore): string {
 	const d = s.draft;
-	const slot = slotOf(d);
 	const parts = [
-		slot ? dateTimeWords(slot.serviceDate, slot.minute).text : d.serviceDate !== null ? d.serviceDate : null,
-		d.partySize === null ? null : partyWords(d.partySize, d.childCount).text,
+		d.serviceDate === null ? null : whenLabel(d.serviceDate, slotOf(d)?.minute ?? null),
+		d.partySize === null ? null : partyLabel(d.partySize, d.childCount),
 		store.seatTypes.find((seat) => seat.id === d.seatTypeId)?.name ?? null,
 		store.courses.find((course) => course.id === d.courseId)?.name ?? null,
 		d.guestName === null ? null : `${d.guestName}様`,

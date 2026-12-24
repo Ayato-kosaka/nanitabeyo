@@ -1,5 +1,6 @@
 import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
 import type { ReservationAction } from "@shared/domain/reservationStatus";
+import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { Ellipsis, Phone } from "lucide-react";
 import { useState } from "react";
 import { useT, useLocale } from "../../lib/i18n";
@@ -49,6 +50,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const text = entryText(entry);
 	const isOpen = entry.status === "open";
 	const canWrite = can("reservation:write");
+	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
 	const resolve = () => void run({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
 	const answer = async (row: InboxReservation, action: Extract<ReservationAction, "confirm" | "decline">) => {
@@ -87,13 +89,15 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const link =
 		entry.kind === "waitlist"
 			? { to: `${root}/waitlist`, label: t("waitlist") }
-			: entry.kind === "freeze_confirm"
-				? { to: `${root}/seating?date=${String(entry.payload.serviceDate ?? today)}`, label: t("seating") }
-				: reservation
-					? { to: `${root}/reservations/${reservation.id}?date=${reservation.serviceDate}`, label: t("open1") }
-					: entry.kind === "correction" && can("integration:write")
-						? { to: `${root}/settings/integrations`, label: t("channels") }
-						: null;
+			: entry.kind === "voice" && typeof entry.payload.callId === "string" && canOpenCalls
+				? { to: `${root}/calls/${entry.payload.callId}`, label: t("openCall") }
+				: entry.kind === "freeze_confirm"
+					? { to: `${root}/seating?date=${String(entry.payload.serviceDate ?? today)}`, label: t("seating") }
+					: reservation
+						? { to: `${root}/reservations/${reservation.id}?date=${reservation.serviceDate}`, label: t("open1") }
+						: entry.kind === "correction" && can("integration:write")
+							? { to: `${root}/settings/integrations`, label: t("channels") }
+							: null;
 	const phone = reservation?.guestPhoneE164;
 	const isCalling = entry.kind === "delivery_failed" && phone;
 

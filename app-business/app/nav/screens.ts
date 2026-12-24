@@ -8,6 +8,7 @@
  * - 見る権限だけを書く。画面の中の押すものは、各画面が canPress("...") で出し分ける。
  */
 import type { BusinessPermission } from "@shared/domain/permissions";
+import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import {
 	BarChart3,
 	Building2,
@@ -56,6 +57,8 @@ export type Screen = {
 	scope: "store" | "org";
 	/** この画面を開くのに要る権限。null なら店に入れる人は全員 */
 	permission: BusinessPermission | null;
+	/** 許可した利用者・店にだけ開く機能（StoreSummary.features）。無い人には、入口もページも «無い» ものとして扱う */
+	feature?: string;
 	/** 切断中も動く（台帳のまわりだけ）。false の画面は «つながると使えます» を出す */
 	worksOffline?: boolean;
 	/** 店の共用端末（番号で切り替える）でも出す。お金・会社・書き出しは出さない */
@@ -83,6 +86,7 @@ const daily = { scope: "store", worksOffline: true, isOnSharedDevice: true } as 
 const ledgerView = { ...daily, section: "ledger", permission: "reservation:read", hasOwnFrame: true } as const;
 const store = { scope: "store" } as const;
 const org = { scope: "org", section: "org" } as const;
+const voice = { ...store, feature: VOICE_FEATURE } as const;
 
 export const SCREENS: readonly Screen[] = [
 	// 毎日
@@ -133,7 +137,16 @@ export const SCREENS: readonly Screen[] = [
 	},
 	{ ...daily, path: "notes", section: "ledger", label: "notes", permission: null, isHiddenFromTabs: true },
 	{ ...daily, path: "inbox", section: "inbox", label: "inbox", permission: "reservation:read" },
-	{ ...store, path: "calls", section: "inbox", label: "calls", permission: "voice:read" },
+	{ ...voice, path: "calls", section: "inbox", label: "calls", permission: "voice:read" },
+	{ ...voice, path: "calls/try", section: "inbox", label: "tryCall", permission: "voice:read", isHiddenFromTabs: true },
+	{
+		...voice,
+		path: "calls/:callId",
+		section: "inbox",
+		label: "call",
+		permission: "voice:read",
+		isHiddenFromTabs: true,
+	},
 	{ ...store, path: "guests", section: "guests", label: "guests", permission: "guest:read", isOnSharedDevice: true },
 	{
 		...store,
@@ -227,7 +240,7 @@ export const SCREENS: readonly Screen[] = [
 		label: "integrations",
 		permission: "integration:write",
 	},
-	{ ...store, path: "settings/voice", section: "settings", label: "voiceSettings", permission: "voice:settings" },
+	{ ...voice, path: "settings/voice", section: "settings", label: "voiceSettings", permission: "voice:settings" },
 	{ ...store, path: "settings/import", section: "settings", label: "dataImport", permission: "data:import" },
 
 	// 会社
@@ -268,11 +281,18 @@ export type Access = {
 	isSharedDevice: boolean;
 	/** お試し。会社の画面は出さない（中身が架空の 1 店しかない） */
 	isDemo: boolean;
+	/** この人・この店に開いている機能 */
+	features?: readonly string[];
 };
+
+/** 許可していない機能の画面か。直リンクで開いても «このページはありません» にする */
+export const isClosedFeature = (screen: Screen, { features }: Pick<Access, "features">) =>
+	screen.feature !== undefined && !features?.includes(screen.feature);
 
 export function isVisible(screen: Screen, access: Access): boolean {
 	if (access.isSharedDevice && !screen.isOnSharedDevice) return false;
 	if (access.isDemo && screen.scope === "org") return false;
+	if (isClosedFeature(screen, access)) return false;
 	return screen.permission === null || access.can(screen.permission);
 }
 

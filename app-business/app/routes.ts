@@ -55,6 +55,8 @@ export default [
 			route("notes", "routes/console/ledger/notes.tsx"),
 			route("inbox", "routes/console/inbox.tsx"),
 			route("calls", "routes/console/calls.tsx"),
+			route("calls/try", "routes/console/calls-try.tsx"),
+			route("calls/:callId", "routes/console/call.tsx"),
 			route("guests", "routes/console/guests.tsx"),
 			route("guests/:guestId", "routes/console/guest.tsx"),
 

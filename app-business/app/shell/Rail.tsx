@@ -19,7 +19,7 @@ const Count = ({ value }: { value: number | undefined }) =>
 
 function useNavItems() {
 	const { store, can, isSharedDevice, isDemo } = useStore();
-	return visibleSections({ can, isSharedDevice, isDemo }).map(({ section, screen }) => ({
+	return visibleSections({ can, isSharedDevice, isDemo, features: store.features }).map(({ section, screen }) => ({
 		section,
 		to: screenPath(screen, store.id),
 	}));

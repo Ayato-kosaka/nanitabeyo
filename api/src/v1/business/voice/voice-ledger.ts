@@ -38,6 +38,7 @@ import { DeclinedRequests } from '../../guest-booking/declined-requests';
 import { GuestAvailability } from '../../guest-booking/guest-availability';
 import { manageTokenOf } from '../../guest-booking/guest-reservation-view';
 import { BookingPayments } from '../payments/booking-payments';
+import { isVirtual, virtualHoldOf } from './voice-hold';
 import type { VoiceProfile } from './voice-store.service';
 import { VoiceTransfer } from './voice-transfer';
 
@@ -176,7 +177,7 @@ export class StoreVoiceLedger implements VoiceLedger {
         // 変える予約は、元の席を持ったままにする。新しい枠は、書く瞬間にもう一度確かめる
         await this.releaseOwnHold();
         const target = changingReservationId ?? callId;
-        return { ...virtual, holdId: `check:${target}` };
+        return { ...virtual, holdId: virtualHoldOf(target) };
       }
       if (this.profile.reception !== 'open') {
         return this.refusal(slot, 'web_closed', null);
@@ -900,7 +901,6 @@ const refused = (reason: WriteRefusal): WriteAnswer => ({
   status: 'refused',
   reason,
 });
-const isVirtual = (holdId: string) => holdId.startsWith('check:');
 const dateOf = (date: Date) => date.toISOString().slice(0, 10);
 const isUpcoming = (row: Row) =>
   ['requested', 'confirmed'].includes(row.status) &&

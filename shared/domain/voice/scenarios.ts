@@ -367,7 +367,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		steps: [{ say: "今日これから3人なんですけど", ai: ["お時間が近い", "おつなぎします"] }],
 		expect: {
 			bookings: [],
-			inbox: [{ kind: "last_minute", isUrgent: true, body: "3名様" }],
+			inbox: [{ kind: "last_minute", isUrgent: true, body: "3名" }],
 			outcome: "transferred",
 			isEnded: true,
 		},
@@ -900,7 +900,7 @@ export const SCENARIOS: readonly Scenario[] = [
 			{ say: "ちょっと、人に代わってもらえますか", ai: ["おつなぎします", "出られません", "ご連絡します"] },
 			{ hangup: true },
 		],
-		expect: { bookings: [], inbox: [{ kind: "callback", body: "4名様" }], outcome: "message", isEnded: true },
+		expect: { bookings: [], inbox: [{ kind: "callback", body: "4名" }], outcome: "message", isEnded: true },
 	},
 	{
 		id: "61",
@@ -956,7 +956,7 @@ export const SCENARIOS: readonly Scenario[] = [
 		group: "その他・守り",
 		title: "復唱の直後に切れたら、取らずに受付箱へ残す",
 		steps: [{ say: "9日の7時に4人" }, ...REST.slice(0, 4), { hangup: true }],
-		expect: { bookings: [], inbox: [{ kind: "dropped", body: "4名様" }], outcome: "abandoned", isEnded: true },
+		expect: { bookings: [], inbox: [{ kind: "dropped", body: "4名" }], outcome: "abandoned", isEnded: true },
 	},
 
 	// ---- 作る途中で見つけた抜け ----------------------------------------------------
@@ -1176,7 +1176,7 @@ export const SCENARIOS: readonly Scenario[] = [
 			{ wait: 11, say: "大人だけです", ai: ["店の者が承ります", "ご連絡します"], notAi: ["お取りしました"] },
 			{ hangup: true },
 		],
-		expect: { bookings: [], inbox: [{ kind: "other", body: "2名様" }], outcome: "message", isEnded: true },
+		expect: { bookings: [], inbox: [{ kind: "other", body: "2名" }], outcome: "message", isEnded: true },
 	},
 	{
 		id: "81",
@@ -1731,7 +1731,7 @@ export const SCENARIOS: readonly Scenario[] = [
 			{ say: "7時で", ai: ["お名前"] },
 			{ hangup: true },
 		],
-		expect: { bookings: [], inbox: [{ kind: "dropped", body: "夜の7時" }], outcome: "abandoned", isEnded: true },
+		expect: { bookings: [], inbox: [{ kind: "dropped", body: "19:00" }], outcome: "abandoned", isEnded: true },
 	},
 	{
 		id: "119",
@@ -1757,7 +1757,7 @@ export const SCENARIOS: readonly Scenario[] = [
 			{ say: "はい", ai: ["店の者からご連絡します"] },
 			{ say: "ないです" },
 		],
-		expect: { bookings: [], inbox: [{ kind: "callback", body: "2名様" }], outcome: "message", isEnded: true },
+		expect: { bookings: [], inbox: [{ kind: "callback", body: "2名" }], outcome: "message", isEnded: true },
 	},
 	{
 		id: "121",
@@ -1783,7 +1783,7 @@ export const SCENARIOS: readonly Scenario[] = [
 			{ wait: 11, say: "佐藤です", ai: ["長くなりましたので"] },
 			{ say: "9日もいいですか", ai: ["失礼いたします"], notAi: ["長くなりましたので"] },
 		],
-		expect: { bookings: [], inbox: [{ kind: "other", body: "2名様" }], outcome: "message", isEnded: true },
+		expect: { bookings: [], inbox: [{ kind: "other", body: "2名" }], outcome: "message", isEnded: true },
 	},
 	{
 		id: "123",

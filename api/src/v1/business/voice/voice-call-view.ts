@@ -10,6 +10,7 @@ import type {
 import type { BusinessPermission } from '@shared/domain/permissions';
 import type { VoiceSession, VoiceStore } from '@shared/domain/voice';
 import type { Prisma } from '../../../../../shared/prisma/client';
+import { isVirtual } from './voice-hold';
 
 export const CALL_ROW = {
   id: true,
@@ -139,6 +140,7 @@ function draftOf(
     phoneLast4: draft.guestPhoneE164?.slice(-4) ?? null,
     allergies: draft.allergies,
     requests: draft.requests,
+    holdReservationId: hold && !isVirtual(hold.id) ? hold.id : null,
     holdExpiresMs: hold?.expiresMs ?? null,
   };
 }

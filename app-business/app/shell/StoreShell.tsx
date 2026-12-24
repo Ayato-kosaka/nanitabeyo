@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { navMessages, permissionMessages } from "../nav/messages";
-import { findScreen, screenPath, tabsOf, type Access } from "../nav/screens";
+import { findScreen, isClosedFeature, screenPath, tabsOf, type Access } from "../nav/screens";
 import { useLedgerDay, useSyncStatus, useToday } from "../offline";
 import { EmptyState, LinkButton, LinkTabs, NoPermission, PageTitle } from "../ui";
 import { PhoneNav, Rail } from "./Rail";
@@ -64,7 +64,8 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 	const { connection } = useSyncStatus();
 	const screen = findScreen(pathname);
 	if (!screen) return children;
-	const access: Access = { can, isSharedDevice, isDemo };
+	const access: Access = { can, isSharedDevice, isDemo, features: store.features };
+	if (isClosedFeature(screen, access)) return <EmptyState title={t("notFoundTitle")} body={t("notFoundBody")} />;
 	if (screen.permission && !can(screen.permission)) {
 		return <NoPermission permissionLabel={permission(screen.permission)} />;
 	}

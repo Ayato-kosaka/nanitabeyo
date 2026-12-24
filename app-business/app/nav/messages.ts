@@ -27,6 +27,8 @@ export const navMessages = defineMessages(
 		waitlist: "待ち",
 		notes: "申し送り",
 		calls: "通話",
+		tryCall: "電話の受け答えを試す",
+		call: "通話の詳細",
 		guest: "お客様の詳細",
 		// お店づくり
 		page: "店ページ",
@@ -131,6 +133,8 @@ export const navMessages = defineMessages(
 		waitlist: "Waitlist",
 		notes: "Handover notes",
 		calls: "Calls",
+		tryCall: "Try a call",
+		call: "Call details",
 		mainNav: "Main",
 		sectionNav: "In this section",
 		skipToContent: "Skip to content",

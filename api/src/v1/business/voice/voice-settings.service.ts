@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   VoiceSettings,
   VoiceSettingsInput,
+  VoiceTrialSetup,
 } from '@shared/contracts/voice';
 import {
   AuditService,
@@ -11,7 +12,11 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
-import { settingsOf, VoiceStoreService } from './voice-store.service';
+import {
+  confirmModeOf,
+  settingsOf,
+  VoiceStoreService,
+} from './voice-store.service';
 
 /** #2194 店ごとの、電話の受け答えの設定 */
 @Injectable()
@@ -32,6 +37,17 @@ export class VoiceSettingsService {
       reception,
       webMaxParty: today.settings.webMaxParty,
       pageFacts: pageFacts.map(({ label, answer }) => ({ label, answer })),
+    };
+  }
+
+  async readForTrial(store: StoreContext): Promise<VoiceTrialSetup> {
+    const { settings, reception } = await this.stores.read(store);
+    return {
+      isPractice: store.isDemo,
+      reception,
+      voiceName: settings.voiceName,
+      speakingRate: settings.speakingRate,
+      confirmMode: confirmModeOf(store, settings),
     };
   }
 

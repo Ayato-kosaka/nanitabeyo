@@ -1,14 +1,23 @@
-import { ScreenOutline } from "../outline";
+import { Loaded } from "../../../features/store-setup/SettingsPage";
+import { useVoiceSettings } from "../../../features/voice/api";
+import { settingsMessages } from "../../../features/voice/messages";
+import { VoiceSettingsForm } from "../../../features/voice/VoiceSettingsForm";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { LinkButton, Page } from "../../../ui";
 
 export default function VoiceSettingsScreen() {
+	const t = useT(settingsMessages);
+	const { store } = useStore();
+	const settings = useVoiceSettings(store.id);
 	return (
-		<ScreenOutline
-			title="電話の AI"
-			lead="電話に出られないときに、代わりに受ける AI の話し方と範囲を決めます。"
-			parts={[
-				{ label: "受ける時間", body: "営業中に出られないとき・営業時間外" },
-				{ label: "答えること", body: "営業時間・席・予約。ほかは店の人につなぎます" },
-			]}
-		/>
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			width="form"
+			isDemo
+			actions={<LinkButton to={`/app/${store.id}/calls/try`}>{t("try")}</LinkButton>}>
+			<Loaded query={settings}>{(data) => <VoiceSettingsForm saved={data} />}</Loaded>
+		</Page>
 	);
 }

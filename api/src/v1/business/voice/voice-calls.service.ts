@@ -34,7 +34,11 @@ import {
   toSummary,
 } from './voice-call-view';
 import { type LedgerStep, VoiceLedgers } from './voice-ledger';
-import { type VoiceProfile, VoiceStoreService } from './voice-store.service';
+import {
+  confirmModeOf,
+  type VoiceProfile,
+  VoiceStoreService,
+} from './voice-store.service';
 
 type StoreRef = Pick<StoreContext, 'storeId' | 'isDemo'>;
 /** 会話を進めてよいのは、同時に 1 つだけ。取った人だけが保存できる */
@@ -83,6 +87,7 @@ export class VoiceCallsService {
     store: StoreContext,
     { cursor, limit, outcome }: VoiceCallListInput,
   ): Promise<VoiceCallList> {
+    await this.closeLeft(store.storeId);
     const rows = await this.transaction.db.calls.findMany({
       where: {
         store_id: store.storeId,
@@ -127,7 +132,7 @@ export class VoiceCallsService {
   ): Promise<VoiceCall> {
     const profile = await this.stores.read(store);
     // 台帳に書くのは練習用の店だけ。ほかの店では、空きを本物から読んで «書かないお試し» にする
-    const confirmMode = store.isDemo ? profile.settings.confirmMode : 'test';
+    const confirmMode = confirmModeOf(store, profile.settings);
     const nowMs = Date.now();
     const usage: CallUsage = { confirmMode };
     const claim: Claim = {
@@ -201,9 +206,13 @@ export class VoiceCallsService {
 
   /** 切られないまま残った通話を閉じ、保存期間を過ぎた会話を消す。何度呼んでもよい */
   async sweep(): Promise<{ closed: number; purged: number }> {
-    const { db } = this.transaction;
-    const left = await db.calls.findMany({
+    return { closed: await this.closeLeft(), purged: await this.purge() };
+  }
+
+  private async closeLeft(storeId?: string): Promise<number> {
+    const left = await this.transaction.db.calls.findMany({
       where: {
+        store_id: storeId,
         ended_at: null,
         purged_at: null,
         started_at: { lt: new Date(Date.now() - ABANDONED_AFTER_MS) },
@@ -223,7 +232,7 @@ export class VoiceCallsService {
       await this.hangUp({ storeId: store_id, isDemo: stores.is_demo }, claim);
       closed += 1;
     }
-    return { closed, purged: await this.purge() };
+    return closed;
   }
 
   private async purge(): Promise<number> {

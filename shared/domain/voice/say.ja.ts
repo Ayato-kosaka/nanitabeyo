@@ -28,7 +28,10 @@ import type { BookingSnapshot, ReadbackKind, SlotOffer, Spoken, VoiceStore } fro
 
 const plain = (text: string): Spoken => ({ text, speech: text });
 
-const storeName = (store: VoiceStore): Spoken => ({ text: store.name, speech: store.nameReading ?? store.name });
+const storeName = (store: Pick<VoiceStore, "name" | "nameReading">): Spoken => ({
+	text: store.name,
+	speech: store.nameReading ?? store.name,
+});
 
 function guestWords(name: string): Spoken {
 	return plain(`${name}様`);
@@ -120,7 +123,8 @@ export type RestatedFacts = {
 };
 
 export const JA = {
-	greeting: (store: VoiceStore): Spoken =>
+	/** 設定の画面でも、保存する前のあいさつを聞けるように、要る項目だけを受け取る */
+	greeting: (store: Pick<VoiceStore, "name" | "nameReading" | "isRecording" | "greetingExtra">): Spoken =>
 		say`お電話ありがとうございます。${storeName(store)}です。AIが承ります。${
 			store.isRecording ? "内容の確認のため、通話を録音しています。" : "内容の確認のため、お話を文字で記録しています。"
 		}${store.greetingExtra ?? ""}ご用件をどうぞ。`,

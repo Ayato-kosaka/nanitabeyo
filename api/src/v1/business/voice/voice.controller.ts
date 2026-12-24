@@ -12,6 +12,7 @@ import {
   type VoiceSettings,
   voiceSettingsInput,
   type VoiceSettingsInput,
+  type VoiceTrialSetup,
   voiceTurnInput,
   type VoiceTurnInput,
 } from '@shared/contracts/voice';
@@ -51,6 +52,12 @@ export class VoiceController {
     @ZodBody(voiceSettingsInput) input: VoiceSettingsInput,
   ): Promise<VoiceSettings> {
     return this.settings.write(store, input);
+  }
+
+  @Get('trial')
+  @RequireBusinessPermission('voice:read')
+  readTrial(@CurrentStore() store: StoreContext): Promise<VoiceTrialSetup> {
+    return this.settings.readForTrial(store);
   }
 
   @Get('calls')

@@ -11,7 +11,7 @@ import { z } from "zod";
 import type { MessageKind, VoiceOutcome, VoicePurpose } from "../domain/voice/types";
 import { idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
 
-export const VOICE_FEATURE = "voice_trial";
+export { VOICE_FEATURE } from "../domain/voice/feature";
 
 const e164 = z.string().regex(/^\+[1-9]\d{6,14}$/);
 
@@ -80,6 +80,12 @@ export type VoiceSettings = VoiceSettingsInput & {
 	webMaxParty: number;
 	/** 店のページに書いてあって、そのまま答えること */
 	pageFacts: readonly { label: string; answer: string }[];
+};
+
+/** 試す画面に要る分だけの設定。設定を変える権限が無い店長も読む */
+export type VoiceTrialSetup = Pick<VoiceSettings, "isPractice" | "reception" | "voiceName" | "speakingRate"> & {
+	/** 実際に使う確定方法。練習用ではない店では、いつも test */
+	confirmMode: VoiceConfirmMode;
 };
 
 // ---- 通話 --------------------------------------------------------------------
@@ -153,6 +159,8 @@ export type VoiceDraftView = {
 	phoneLast4: string | null;
 	allergies: readonly string[];
 	requests: readonly string[];
+	/** 台帳で押さえている仮の予約。お試しのとき・まだ押さえていないときは null */
+	holdReservationId: string | null;
 	/** 仮押さえの期限。押さえていなければ null */
 	holdExpiresMs: number | null;
 };

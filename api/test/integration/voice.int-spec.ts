@@ -3,6 +3,7 @@ import type {
   VoiceCall,
   VoiceCallList,
   VoiceSettings,
+  VoiceTrialSetup,
 } from '@shared/contracts/voice';
 import { VoiceCallsService } from '../../src/v1/business/voice/voice-calls.service';
 import { startTestApi, type TestApi } from './support/api';
@@ -209,6 +210,8 @@ describe('予約を受ける', () => {
     expect(held.map(({ start_at }) => start_at.getTime())).toEqual([
       store.at(20),
     ]);
+    // 画面は、この ID の予約を台帳で選んだ状態にして見せる
+    expect(call.latest.draft?.holdReservationId).toBe(held[0]!.id);
     await call.hangUp();
     expect((await bookings()).some(({ status }) => status === 'hold')).toBe(
       false,
@@ -363,6 +366,25 @@ describe('お試し（練習用ではない店）', () => {
     expect(await inbox()).toEqual([]);
   });
 
+  it('試す画面には、設定が «そのまま確定» でも、お試しと伝える', async () => {
+    await openStore({ isDemo: false });
+    const settings = store.path('/voice/settings');
+    const { data: now } = await store.owner.call<VoiceSettings>(
+      'get',
+      settings,
+    );
+    await store.owner.call('put', settings, { ...now, confirmMode: 'auto' });
+    const { status, data } = await store.manager.call<VoiceTrialSetup>(
+      'get',
+      store.path('/voice/trial'),
+    );
+    expect({ status, ...data }).toMatchObject({
+      status: 200,
+      isPractice: false,
+      confirmMode: 'test',
+    });
+  });
+
   it('番号を言われても、本物の客の予約は引けない', async () => {
     await openStore({ isDemo: false });
     await store.manager.call(
@@ -496,6 +518,23 @@ describe('権限と記録', () => {
       rating: 'bad',
       ratingNote: '聞き直しが多い',
     });
+  });
+
+  it('切られないまま残った通話は、通話の一覧を開いたときにも閉じる', async () => {
+    const left = await dial();
+    await left.say(`${THE_DAY}の20時に2人で`);
+    const talking = await dial(OTHER);
+    await api.db.calls.update({
+      where: { id: left.id },
+      data: { started_at: new Date(Date.now() - 60 * 60_000) },
+    });
+    const { data } = await store.manager.call<VoiceCallList>(
+      'get',
+      store.path('/voice/calls'),
+    );
+    const outcomes = new Map(data.items.map((call) => [call.id, call.outcome]));
+    expect(outcomes.get(left.id)).toBe('abandoned');
+    expect(outcomes.get(talking.id)).toBeNull();
   });
 
   it('切られないまま残った通話は閉じ、保存期間を過ぎた会話は消す', async () => {

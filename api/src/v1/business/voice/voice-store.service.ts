@@ -191,6 +191,12 @@ const DEFAULT_ASK: VoiceSettingsInput['ask'] = {
   allergies: 'ask',
 };
 
+/** 台帳に書くのは練習用の店だけ。ほかの店では、空きを本物から読んで «書かないお試し» にする */
+export const confirmModeOf = (
+  { isDemo }: Pick<StoreContext, 'isDemo'>,
+  settings: VoiceSettingsInput,
+) => (isDemo ? settings.confirmMode : 'test');
+
 /**
  * まだ保存していない店の設定。練習用の店は、試した予約が台帳に入るところまで見られるように «そのまま確定» にする。
  * ほかの店は «お試し» から始める（店が選ぶまで、電話の予約が勝手に入り始めない）

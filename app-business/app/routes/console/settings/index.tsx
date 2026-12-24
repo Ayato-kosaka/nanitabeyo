@@ -40,7 +40,7 @@ export default function SettingsIndexScreen() {
 	const nav = useT(navMessages);
 	const { store, can, isSharedDevice, isDemo } = useStore();
 	const [text, setText] = useState("");
-	const access = { can, isSharedDevice, isDemo };
+	const access = { can, isSharedDevice, isDemo, features: store.features };
 	const settings = tabsOf("settings", access).filter((screen) => screen.path !== "settings");
 	const shop = tabsOf("shop", access).filter((screen) => SHOP_PATHS.includes(screen.path));
 	const found = searchEntries(text, store.id, access);
