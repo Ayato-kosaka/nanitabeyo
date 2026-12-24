@@ -124,14 +124,16 @@ export function WaitForm({
 			<div className="flex flex-col gap-5">
 				<ContactFields contact={contact} errors={errors} onChange={(patch) => onContact({ ...contact, ...patch })} />
 			</div>
-			{problem !== null && (
-				<div role="alert">
-					<Notice tone="danger">
-						<p>{t(guestProblem(problem))}</p>
-					</Notice>
-				</div>
-			)}
-			<BottomBar>
+			<BottomBar
+				notice={
+					problem !== null && (
+						<div role="alert">
+							<Notice tone="danger">
+								<p>{t(guestProblem(problem))}</p>
+							</Notice>
+						</div>
+					)
+				}>
 				<Button type="submit" variant="primary" size="l" isFullWidth isBusy={isBusy}>
 					{t("waitSubmit")}
 				</Button>
