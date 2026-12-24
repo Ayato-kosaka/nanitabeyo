@@ -72,7 +72,7 @@ export const photoMessages = defineMessages(
 		uploadTitle: "写真を足す",
 		consent: "この写真を店で使ってよいことを確かめました",
 		consentBody: "撮った人の許しと、顔が写っている人の許しがあるもの。",
-		consentNeeded: "使ってよい写真か確かめて、印を付けてください",
+		consentNeeded: "使用権のある写真であることを確認し、チェックを入れてください",
 		uploading: "{total}枚のうち {done}枚を送りました",
 		uploadKeepOpen: "送り終わるまで、この画面を開いたままにしてください",
 		uploadDone: "{n}枚を足しました",
@@ -118,7 +118,7 @@ export const photoMessages = defineMessages(
 		close: "閉じる",
 		reorder: "並べ替える",
 		reorderDone: "並べ終わった",
-		reorderHint: "つまんで動かすか、矢印を押してください。すぐに保存されます。",
+		reorderHint: "ドラッグするか、矢印で並べ替えてください。変更はすぐに保存されます。",
 	},
 	{
 		title: "Photos",
