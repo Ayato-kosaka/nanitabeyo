@@ -20,6 +20,7 @@ import {
   newSecret,
 } from '../../src/core/business/secrets';
 import { stepUpHash } from '../../src/core/business/business-access.guard';
+import { RemoteConfigService } from '../../src/core/remote-config/remote-config.service';
 import { startTestApi, type Caller, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
 import {
@@ -596,5 +597,31 @@ describe('自分の一覧', () => {
       authorization: `Bearer ${stranger.token}`,
     })<Me>('get', '/v1/business/me');
     expect(none).toMatchObject({ status: 200, data: { stores: [] } });
+  });
+});
+
+describe('メンテナンス', () => {
+  it('店向けの鍵を立てると、店向けの口だけが 503 になる', async () => {
+    const settings = api.get(RemoteConfigService);
+    // 設定が読めないと門番は «通す» に倒れ、何も確かめないまま緑になる
+    await expect(
+      settings.getRemoteConfigValue('is_business_maintenance'),
+    ).resolves.toBe('false');
+
+    const read = settings.getRemoteConfigValue.bind(settings);
+    const spy = jest
+      .spyOn(settings, 'getRemoteConfigValue')
+      .mockImplementation(async (key) =>
+        key === 'is_business_maintenance' ? 'true' : read(key),
+      );
+    try {
+      await expect(
+        store.owner.call('get', '/v1/business/me'),
+      ).resolves.toMatchObject({ status: 503, code: 'SERVICE_MAINTENANCE' });
+      const consumer = await api.caller()('get', '/health');
+      expect(consumer.status).not.toBe(503);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

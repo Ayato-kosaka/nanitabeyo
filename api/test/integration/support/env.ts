@@ -69,6 +69,9 @@ function writeStaticMaster(): string {
         ? []
         : [{ key, value: chosen[key] ?? ('options' in type ? 'error' : '0') }],
   );
-  writeFileSync(join(directory, 'config.json'), JSON.stringify(config));
+  writeFileSync(
+    join(directory, 'config.json'),
+    JSON.stringify({ data: config }),
+  );
   return directory;
 }
