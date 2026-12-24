@@ -39,8 +39,8 @@ export default function OrgLayout() {
 					items={tabs.map((tab) => ({ to: screenPath(tab, ""), label: t(tab.label), isActive: tab === screen }))}
 				/>
 			)}
-			{/* 左の移動が無いので、保存の帯を左端から始める */}
-			<div className="contents [--rail-w:0px]">
+			{/* 会社の画面には左と下のメニューが無いので、画面下に固定する保存のバーを、左端と下端にそろえる */}
+			<div className="contents [--rail-w:0px] max-md:[&_.fixed]:bottom-0 max-md:[&_.fixed]:pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
 				{isAllowed ? <Outlet /> : <NoPermission permissionLabel={permission(screen!.permission!)} />}
 			</div>
 		</AccountFrame>
