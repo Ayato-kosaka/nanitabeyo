@@ -104,7 +104,17 @@ test("席の種類だけネットを止める: その種類は売らず、ほか
 		{ id: "R1", seatTypeId: "room", minParty: 1, maxParty: 4, priority: 2, isShared: false },
 	];
 	const stopRoom = { kind: "web_stop", startMinute: 18 * 60, endMinute: 19 * 60, seatTypeId: "room" } as const;
-	const full = [{ id: "a", partySize: 2, startMs: at(18 * 60), endMs: at(23 * 60), tableIds: ["T1"], isFixed: true }];
+	const full = [
+		{
+			id: "a",
+			partySize: 2,
+			startMs: at(18 * 60),
+			endMs: at(23 * 60),
+			tableIds: ["T1"],
+			seatTypeId: null,
+			isFixed: true,
+		},
+	];
 	const slotsOf = (bookings: SeatingBooking[], extra: Partial<AvailabilityQuery> = {}) =>
 		findSlots(
 			rules,
