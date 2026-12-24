@@ -1,0 +1,244 @@
+import type { Page } from "@playwright/test";
+import { expectAccessible, expectTidy } from "../support/checks";
+import { GUEST_ID, LONG_NAME, openGuests, type GuestKind } from "../support/guests";
+import { STORE_ID } from "../support/store";
+import { expect, NETWORK_NOISE, test } from "../support/test";
+
+/** 顧客・受付箱・お客様への文面・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
+const isShooting = !!process.env.SHOTS;
+const root = `/app/${STORE_ID}`;
+const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();
+/** 表はスマホ用の並びも持っていて、片方は隠れている */
+const seen = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
+async function inspect(page: Page, project: string, shot: string) {
+	await page.evaluate(() => document.fonts.ready);
+	if (isShooting) {
+		await page.screenshot({ path: `shots/${shot}/${project}.png`, animations: "disabled", fullPage: true });
+	}
+	await expectTidy(page);
+	await expectAccessible(page);
+}
+
+type State = GuestKind | "error" | "offline" | "forbidden";
+const ERROR = "システム側の問題です";
+const OFFLINE = "インターネットにつながっていません";
+const FORBIDDEN = /権限/;
+const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [
+	{
+		name: "inbox",
+		path: "/inbox",
+		see: {
+			many: "返事待ちの予約",
+			one: "新着",
+			empty: "未対応のものはありません",
+			error: ERROR,
+			offline: /オフラインです/,
+			forbidden: FORBIDDEN,
+		},
+	},
+	{
+		name: "guests",
+		path: "/guests",
+		see: {
+			many: LONG_NAME,
+			one: "鈴木 花",
+			empty: "顧客はまだ登録されていません",
+			error: ERROR,
+			offline: OFFLINE,
+			forbidden: FORBIDDEN,
+		},
+	},
+	{
+		name: "guest-detail",
+		path: `/guests/${GUEST_ID}`,
+		see: {
+			many: "同じ方の可能性がある顧客",
+			one: "予約の記録はありません",
+			empty: "この顧客は見つかりません",
+			error: ERROR,
+			forbidden: FORBIDDEN,
+		},
+	},
+	{
+		name: "messages",
+		path: "/settings/messages",
+		see: { many: "編集済み", one: "プレビュー", error: ERROR, forbidden: FORBIDDEN },
+	},
+	{
+		name: "messages-sending",
+		path: "/settings/messages?show=sending",
+		see: { many: "返信先のメールアドレス" },
+	},
+	{
+		name: "messages-log",
+		path: "/settings/messages?show=log",
+		see: { many: "送信失敗", empty: "送信履歴はありません" },
+	},
+	{
+		name: "integrations",
+		path: "/settings/integrations",
+		see: {
+			many: "グルメサイトと通信できません",
+			one: "連携中",
+			empty: "連携しているグルメサイトはありません",
+			error: ERROR,
+			forbidden: FORBIDDEN,
+		},
+	},
+];
+for (const screen of SCREENS) {
+	for (const [key, text] of Object.entries(screen.see)) {
+		const state = key as State;
+		// 暗い画面は、中身がいちばん多い状態で見れば足りる
+		for (const theme of state === "many" ? (["light", "dark"] as const) : (["light"] as const)) {
+			test(`${screen.name} / ${state} / ${theme}`, async ({ page, context, guard }, info) => {
+				if (["error", "offline"].includes(state) || (screen.name === "guest-detail" && state === "empty")) {
+					guard.allow(NETWORK_NOISE);
+				}
+				await openGuests(page, {
+					kind: state === "one" || state === "empty" ? state : "many",
+					permissions: state === "forbidden" ? [] : undefined,
+					isBroken: state === "error",
+					theme,
+				});
+				await page.goto(root + screen.path);
+				if (state === "offline") {
+					await expect(seen(page, screen.see.many!)).toBeVisible();
+					await context.setOffline(true);
+				}
+				await expect(seen(page, text)).toBeVisible({ timeout: 20_000 });
+				await inspect(page, info.project.name, `${screen.name}-${state}${theme === "dark" ? "-dark" : ""}`);
+			});
+		}
+	}
+}
+
+test("顧客を追加する: 名前が空なら止め、番号は国番号つきで送る", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/guests`);
+	await press(page, "顧客を追加する");
+	await press(page, "保存");
+	await expect(page.getByText("お名前を入力してください")).toBeVisible();
+	await page.getByLabel("お名前").fill("見本 太郎");
+	await page.getByLabel("電話番号").fill("090-0000-0001");
+	await press(page, "えび");
+	await inspect(page, info.project.name, "guests-add");
+	await press(page, "保存");
+	await expect(page.getByText("見本 太郎 様を追加しました")).toHaveCount(0);
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({
+			method: "POST",
+			path: "/guests",
+			body: { name: "見本 太郎", phoneE164: "+819000000001", allergies: ["えび"] },
+		});
+});
+
+test("顧客を編集する: 連絡先は表示した人だけが変えられ、先に変更されていたら知らせる", async ({
+	page,
+	guard,
+}, info) => {
+	guard.allow(NETWORK_NOISE);
+	const { sent } = await openGuests(page, {
+		kind: "many",
+		answer: ({ method }) => (method === "PATCH" ? { status: 409, code: "EDITED_BY_OTHERS" } : undefined),
+	});
+	await page.goto(`${root}/guests/${GUEST_ID}`);
+	await press(page, "編集する");
+	await expect(page.getByLabel("電話番号")).toHaveCount(0);
+	await page.getByRole("dialog").getByRole("button", { name: "連絡先を編集する" }).click();
+	await expect(page.getByLabel("電話番号")).toHaveValue("090-0000-4001");
+	await page.getByLabel("申し送り").fill("静かな席を希望");
+	await press(page, "保存");
+	await expect(page.getByText("ほかのスタッフが先に変更しました")).toBeVisible();
+	// 触っていない項目は送らない
+	expect(sent.at(-1)).toMatchObject({ body: { lockNo: 1, note: "静かな席を希望" } });
+	expect(Object.keys(sent.at(-1)!.body as object)).toEqual(["lockNo", "note"]);
+	await inspect(page, info.project.name, "guest-edit");
+});
+
+test("統合・受付の停止・個人情報の削除は、内容を確かめてから進む", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/guests/${GUEST_ID}`);
+	await page.getByRole("button", { name: "統合する" }).click();
+	await inspect(page, info.project.name, "guest-merge");
+	await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "統合する" }).click();
+	await expect.poll(() => sent.at(-1)?.path).toBe(`/guests/${GUEST_ID}/merge`);
+
+	await press(page, "その他");
+	await page.getByRole("menuitem", { name: "受付を停止する" }).click();
+	await press(page, "停止する");
+	await expect(page.getByText("理由を入力してください")).toBeVisible();
+	await inspect(page, info.project.name, "guest-block");
+	await page.getByLabel("理由").fill("無断キャンセルが続いたため");
+	await press(page, "停止する");
+	await expect.poll(() => sent.at(-1)?.body).toEqual({ isBlocked: true, reason: "無断キャンセルが続いたため" });
+
+	await press(page, "その他");
+	await page.getByRole("menuitem", { name: "個人情報を削除する" }).click();
+	await press(page, "削除する");
+	await expect(page.getByText("名前が一致しません")).toBeVisible();
+	await inspect(page, info.project.name, "guest-erase");
+});
+
+test("文面を編集する: 必須の項目を消すと保存できず、プレビューがその場で変わる", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "one" });
+	await page.goto(`${root}/settings/messages`);
+	const body = page.getByLabel("本文");
+	await body.fill("ご来店をお待ちしております。");
+	await press(page, /保存/);
+	await expect(page.getByText("「確認ページ」は必須です。差し込み項目から追加してください")).toBeVisible();
+	await inspect(page, info.project.name, "messages-problem");
+	await page.getByRole("group", { name: "差し込み項目" }).getByRole("button", { name: "確認ページ" }).click();
+	await press(page, /保存/);
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({
+			method: "PUT",
+			path: "/messages/templates/confirmed/email/ja",
+			body: { body: "ご来店をお待ちしております。{確認ページ}" },
+		});
+});
+
+test("送信履歴: 未達だけに絞り、1 件を開いて再送する", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/settings/messages?show=log`);
+	await page.getByRole("radio", { name: "未達・未送信" }).click();
+	await expect(page.getByText("到達", { exact: true })).toHaveCount(0);
+	await page
+		.getByRole("button", { name: /^予約の変更/ })
+		.first()
+		.click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await inspect(page, info.project.name, "messages-record");
+	await page.getByRole("dialog").getByRole("button", { name: "再送する" }).click();
+	await expect.poll(() => sent.at(-1)?.path).toBe("/messages/send");
+});
+
+test("お試しのグルメサイト: 予約を入れると、内容がそのまま届く", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "one" });
+	await page.goto(`${root}/settings/integrations`);
+	await press(page, "予約を入れる");
+	await inspect(page, info.project.name, "integrations-book");
+	await press(page, "予約する");
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({
+			path: "/channels/practice-site",
+			body: { type: "book", partySize: 2, guestName: "見本 太郎", isSentTwice: false },
+		});
+	await expect(page.getByText("グルメサイトから予約が届きました")).toBeVisible();
+});
+
+test("受付箱: 返事待ちには答えるボタンが出て、新着はまとめて確認済みにできる", async ({ page }, info) => {
+	const { store } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/inbox`);
+	await expect(page.getByRole("button", { name: "受ける" })).toHaveCount(1);
+	await page.getByRole("button", { name: "その他" }).first().click();
+	await inspect(page, info.project.name, "inbox-menu");
+	await page.keyboard.press("Escape");
+	await press(page, /^\d+件を確認済みにする$/);
+	await expect.poll(() => store.received.length).toBeGreaterThan(3);
+	expect(new Set(store.received.map(({ command }) => command.type))).toEqual(new Set(["inbox.resolve"]));
+	await expect(page.getByRole("button", { name: "元に戻す" })).toBeVisible();
+});
