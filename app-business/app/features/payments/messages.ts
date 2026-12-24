@@ -7,7 +7,7 @@ export const paymentMessages = defineMessages(
 		people: "{n}名",
 		noName: "名前なし",
 
-		// 短い札
+		// 状態のバッジ
 		badge_none: "カードなし",
 		badge_pending: "カード登録待ち",
 		badge_card_saved: "カード登録済み",

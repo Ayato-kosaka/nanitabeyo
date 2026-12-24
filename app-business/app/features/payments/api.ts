@@ -1,5 +1,5 @@
 /**
- * #2197 お金の口（shared/contracts/payments.ts）を呼ぶ所。店と会社の両方の画面が使う。
+ * #2197 決済の API（shared/contracts/payments.ts）の呼び出し。店と会社の両方の画面が使う。
  */
 import type { ApiErrorCode } from "@shared/contracts/errors";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

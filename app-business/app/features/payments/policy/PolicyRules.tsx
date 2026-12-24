@@ -73,7 +73,9 @@ export function PolicyRules({ list }: { list: PolicyList }) {
 										</button>
 										<Badge>{t(`kind_${policy.kind}`)}</Badge>
 									</div>
-									<p className="text-note text-ink-2">{words.conditionsOf(policy)}</p>
+									{words.conditionsOf(policy) !== policy.name && (
+										<p className="text-note text-ink-2">{words.conditionsOf(policy)}</p>
+									)}
 									<p className="text-note text-ink-3">{words.ratesOf(policy)}</p>
 								</div>
 								{items.length > 1 && (

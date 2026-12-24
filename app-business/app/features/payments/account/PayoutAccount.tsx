@@ -131,6 +131,13 @@ function Account({
 			{isOpened && (
 				<Section title={t("settings")} description={canWrite ? undefined : t("ownerOnly")}>
 					{!account.canPayout && status === "active" && <Notice tone="warn">{t("blocked")}</Notice>}
+					{account.payoutSchedule === null && status === "active" && (
+						<Notice
+							tone="warn"
+							action={canWrite && <Button onClick={() => setOpened("schedule")}>{t("scheduleChoose")}</Button>}>
+							{t("scheduleNeeded")}
+						</Notice>
+					)}
 					<List label={t("settings")}>
 						<ListRow
 							title={t("schedule")}

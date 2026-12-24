@@ -22,7 +22,7 @@ const detail = (extra: Partial<ReservationPaymentDetail>) =>
 	({ paymentStatus: "fee_pending", main: null, feePayment: null, ...extra }) as ReservationPaymentDetail;
 
 describe("お金の状態の言葉", () => {
-	it("どの状態にも札と文がある", () => {
+	it("どの状態にもバッジと説明文がある", () => {
 		for (const paymentStatus of PAYMENT_STATUSES) {
 			expect(paymentMessages.ja).toHaveProperty(`badge_${paymentStatus}`);
 			expect(paymentMessages.ja).toHaveProperty(nowOf(detail({ paymentStatus })).key);
