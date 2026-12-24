@@ -283,6 +283,20 @@ export type GuestCreateResult = {
 
 // ==== 確認・変更・取消 ====
 
+/**
+ * キャンセル料と返金の結果。店の画面と同じ計算（`dueFee`）から作る。
+ * - none: 請求なし（無料の期間・店の都合・免除）
+ * - due: 金額は決まっているが、まだ受け取っていない
+ * - paid: 受け取り済み（前払いから差し引いた場合を含む）
+ */
+export type GuestSettlement = {
+	fee: "none" | "due" | "paid";
+	feeMinor: number;
+	/** 前払いから返す額。手続き中のものも含む */
+	refundMinor: number;
+	currency: string;
+};
+
 /** `GET /v1/booking/:token` */
 export type GuestReservation = {
 	id: string;
@@ -317,6 +331,8 @@ export type GuestReservation = {
 	paymentStatus: ReservationPaymentStatus;
 	/** 支払いの手続きが残っているとき */
 	payment: GuestPaymentStep | null;
+	/** 取消・無断キャンセルのあとの金額。カードの手続きが無かった予約では null */
+	settlement: GuestSettlement | null;
 	cancelPolicyText: string | null;
 	/** この時刻を過ぎると画面からは変えられない。店へ電話してもらう */
 	changeDeadlineMs: number;

@@ -61,6 +61,7 @@ const RESERVATION_SEES: Record<keyof typeof RESERVATIONS, string | RegExp> = {
 	soon: "ご来店の予定",
 	late: /受付期限を過ぎました/,
 	refused: /お受けできませんでした/,
+	refunded: /7,000円 を返金します/,
 };
 for (const [key, text] of Object.entries(RESERVATION_SEES)) {
 	const reservation = key as keyof typeof RESERVATIONS;
@@ -171,6 +172,9 @@ test("キャンセルする: 請求する額を見せてから、その額で送
 	await page.getByRole("button", { name: "キャンセルする", exact: true }).click();
 	await shown(page, "予約をキャンセルしました");
 	expect(sent.at(-1)).toMatchObject({ body: { shownFeeMinor: 6000 } });
+	// 確認の画面を閉じたあとも、請求される額が残る
+	await shown(page, /キャンセル料は 6,000円 です/);
+	await inspect(page, info.project.name, "cancelled-fee");
 });
 
 for (const [lang, htmlLang] of [

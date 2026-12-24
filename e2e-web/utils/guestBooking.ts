@@ -179,6 +179,7 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 		holdExpiresMs: null,
 		paymentStatus: "none",
 		payment: null,
+		settlement: null,
 		cancelPolicyText: null,
 		changeDeadlineMs: at(BOOKING_DATE, 1140) - 24 * HOUR,
 		canChange: true,

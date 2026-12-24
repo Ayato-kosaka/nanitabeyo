@@ -63,20 +63,21 @@ export class GuestReservationsService {
     row: GuestReservationRow,
     store: GuestStore,
   ): Promise<GuestReservation> {
-    const [settings, texts, payment] = await Promise.all([
+    const money = { storeId: store.storeId, reservationId: row.id };
+    const isOver = row.status === 'cancelled' || row.status === 'no_show';
+    const [settings, texts, payment, settlement] = await Promise.all([
       this.availability.settingsOf(store),
       this.transaction.db.store_settings.findUniqueOrThrow({
         where: { store_id: store.storeId },
         select: { cancel_policy_text: true },
       }),
-      this.payments.currentStep({
-        storeId: store.storeId,
-        reservationId: row.id,
-      }),
+      this.payments.currentStep(money),
+      isOver ? this.payments.settlementOf(money) : null,
     ]);
     return toGuestReservation(row, store, settings, {
       cancelPolicyText: texts.cancel_policy_text,
       payment,
+      settlement,
     });
   }
 
