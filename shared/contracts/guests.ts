@@ -92,6 +92,24 @@ export type GuestLookup = { items: readonly GuestMatch[] };
 export type MaskedContact = { phoneLast4: string | null; emailMasked: string | null; isTextable: boolean };
 export type GuestDuplicate = GuestCard & { reason: "phone" | "email" | "name" };
 
+/**
+ * `GET .../guests/duplicates`。同じ人の可能性がある顧客の組。確かなものから。
+ * - likely: 電話かメールが同じで、名前も同じ人とみなせる
+ * - possible: 連絡先は同じだが名前が違う（家族・会社の番号のことがある）／名前だけが同じ
+ */
+export const guestDuplicatesInput = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) });
+export type GuestDuplicateGroup = {
+	reason: GuestDuplicate["reason"];
+	certainty: "likely" | "possible";
+	/** 来店の多い順。先頭が統合先の候補 */
+	guests: readonly GuestCard[];
+};
+export type GuestDuplicates = { items: readonly GuestDuplicateGroup[]; total: number };
+
+/** お客様から申し出を受けた手段 */
+export const CONTACT_WAYS = ["in_store", "phone", "email", "other"] as const;
+export type ContactWay = (typeof CONTACT_WAYS)[number];
+
 /** `GET .../guests/:guestId`。統合された人の ID で呼ぶと、まとめた先の人を返す（id が変わる） */
 export type GuestDetail = GuestCard & {
 	/** 直すときに送り返す。ほかの人が先に直していれば断る */
@@ -101,7 +119,10 @@ export type GuestDetail = GuestCard & {
 	preferences: string | null;
 	note: string | null;
 	blockedReason: string | null;
+	/** お知らせを受け取る。同意と停止は `PUT .../marketing` で記録する */
 	marketingOptIn: boolean;
+	/** 最後に同意・停止した時刻。記録が無ければ null */
+	marketingChangedMs: number | null;
 	cancelCount: number;
 	firstVisitMs: number | null;
 	/** 前の台帳から移した回数（visitCount に含む） */
@@ -119,6 +140,10 @@ export type GuestDetail = GuestCard & {
 		preferences: string | null;
 	}[];
 	duplicates: readonly GuestDuplicate[];
+	/** 本人からの削除の依頼。受け付けていなければ null */
+	eraseRequest: { receivedMs: number; dueMs: number; via: ContactWay } | null;
+	/** この時刻を過ぎると、保存期間の終わりで自動的に消える。期限を設けていなければ null */
+	retainUntilMs: number | null;
 	isAnonymized: boolean;
 	createdMs: number;
 	hidden: readonly GuestHidden[];
@@ -212,6 +237,14 @@ export type BlockGuestInput = z.output<typeof blockGuestInput>;
  * `POST .../guests/:guestId/split`: まとめた otherGuestId を元どおりに分ける。
  */
 export const mergeGuestInput = z.object({ otherGuestId: idSchema });
+
+/** `PUT .../guests/:guestId/marketing`。お知らせの同意・配信停止を、受けた手段と一緒に記録する */
+export const marketingConsentInput = z.object({ isGranted: z.boolean(), via: z.enum(CONTACT_WAYS) });
+export type MarketingConsentInput = z.output<typeof marketingConsentInput>;
+
+/** `PUT .../guests/:guestId/erase-request`。本人からの削除の依頼を受け付ける。DELETE で取り下げる */
+export const eraseRequestInput = z.object({ via: z.enum(CONTACT_WAYS) });
+export type EraseRequestInput = z.output<typeof eraseRequestInput>;
 
 /** `POST .../guests/:guestId/erase`。氏名・連絡先・メモを、予約・履歴・送った記録からも消す。戻せない */
 export const eraseGuestInput = z.object({

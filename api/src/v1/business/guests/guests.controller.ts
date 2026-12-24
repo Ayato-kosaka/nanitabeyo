@@ -1,4 +1,12 @@
-import { Controller, Get, HttpCode, Patch, Post, Put } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   type BlockGuestInput,
   blockGuestInput,
@@ -6,8 +14,12 @@ import {
   createGuestInput,
   type EraseGuestResult,
   eraseGuestInput,
+  type EraseRequestInput,
+  eraseRequestInput,
   type GuestContact,
   type GuestDetail,
+  type GuestDuplicates,
+  guestDuplicatesInput,
   type GuestList,
   type GuestListInput,
   guestListInput,
@@ -16,6 +28,8 @@ import {
   guestLookupInput,
   type GuestVisits,
   guestVisitsInput,
+  type MarketingConsentInput,
+  marketingConsentInput,
   mergeGuestInput,
   type UpdateGuestInput,
   updateGuestInput,
@@ -30,6 +44,7 @@ import {
   ZodQuery,
 } from '../../../core/business';
 import { GuestChangesService } from './guest-changes.service';
+import { GuestEraseRequests } from './guest-erase-requests.service';
 import { GuestEraserService } from './guest-eraser.service';
 import { GuestsService } from './guests.service';
 
@@ -41,6 +56,7 @@ export class GuestsController {
     private readonly guests: GuestsService,
     private readonly changes: GuestChangesService,
     private readonly eraser: GuestEraserService,
+    private readonly requests: GuestEraseRequests,
   ) {}
 
   @Get()
@@ -59,6 +75,16 @@ export class GuestsController {
     @ZodQuery(guestLookupInput) input: GuestLookupInput,
   ): Promise<GuestLookup> {
     return this.guests.lookup(store, input);
+  }
+
+  @Get('duplicates')
+  @RequireBusinessPermission('guest:read')
+  duplicates(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(guestDuplicatesInput)
+    { limit }: z.output<typeof guestDuplicatesInput>,
+  ): Promise<GuestDuplicates> {
+    return this.guests.duplicates(store, limit);
   }
 
   @Get(':guestId')
@@ -144,6 +170,39 @@ export class GuestsController {
     @ZodBody(mergeGuestInput) { otherGuestId }: MergeInput,
   ): Promise<GuestDetail> {
     await this.changes.split(store, guestId, otherGuestId);
+    return this.guests.detail(store, guestId);
+  }
+
+  @Put(':guestId/marketing')
+  @RequireBusinessPermission('guest:write')
+  async setMarketing(
+    @CurrentStore() store: StoreContext,
+    @IdParam('guestId') guestId: string,
+    @ZodBody(marketingConsentInput) input: MarketingConsentInput,
+  ): Promise<GuestDetail> {
+    await this.changes.setMarketing(store, guestId, input);
+    return this.guests.detail(store, guestId);
+  }
+
+  /** 依頼はだれでも受け付けられる。実際に消すのは guest:erase を持つ人 */
+  @Put(':guestId/erase-request')
+  @RequireBusinessPermission('guest:write')
+  async requestErase(
+    @CurrentStore() store: StoreContext,
+    @IdParam('guestId') guestId: string,
+    @ZodBody(eraseRequestInput) { via }: EraseRequestInput,
+  ): Promise<GuestDetail> {
+    await this.requests.request(store, guestId, via);
+    return this.guests.detail(store, guestId);
+  }
+
+  @Delete(':guestId/erase-request')
+  @RequireBusinessPermission('guest:erase')
+  async withdrawErase(
+    @CurrentStore() store: StoreContext,
+    @IdParam('guestId') guestId: string,
+  ): Promise<GuestDetail> {
+    await this.requests.withdraw(store, guestId);
     return this.guests.detail(store, guestId);
   }
 

@@ -10,6 +10,7 @@ import {
   type OutboxEntry,
   OutboxRegistry,
 } from '../../../core/ledger';
+import { AppLoggerService } from '../../../core/logger/logger.service';
 import { firstOf, type GuestGroup, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
@@ -27,6 +28,9 @@ const WATCHED = [
   'allergies',
 ] as const satisfies readonly (keyof Reservation)[];
 
+/** 1 回の定期に使う時間 */
+const PRACTICE_BUDGET_MS = 2 * 60_000;
+
 /**
  * #2194 予約と顧客を結び付け、来店の回数を数える。
  *
@@ -41,6 +45,7 @@ export class GuestLinkerService implements OnModuleInit {
     private readonly guests: GuestsRepository,
     private readonly writer: LedgerWriter,
     private readonly outbox: OutboxRegistry,
+    private readonly logger: AppLoggerService,
   ) {}
 
   onModuleInit(): void {
@@ -67,10 +72,17 @@ export class GuestLinkerService implements OnModuleInit {
       this.findOrCreate(tx, store.organization_id, reservation),
     );
     if (!guestId) return;
+    await this.attachConsents(reservationId, guestId);
     if (guestId !== reservation.guest_id) {
       await this.writer.write({
         storeId: reservation.store_id,
-        mutationId: uuidFrom('guest_link', reservationId, guestId),
+        // 練習用の店は、毎朝同じ ID で予約を作り直す。作った時刻を入れないと «処理済み» と扱われる
+        mutationId: uuidFrom(
+          'guest_link',
+          reservationId,
+          guestId,
+          String(reservation.created_at.getTime()),
+        ),
         serviceDate: reservation.service_date.toISOString().slice(0, 10),
         command: {
           type: 'reservation.update',
@@ -82,6 +94,51 @@ export class GuestLinkerService implements OnModuleInit {
       });
     }
     await this.recount(guestId);
+  }
+
+  /**
+   * 練習用の店の予約に顧客を結び付ける。1 時間ごとの定期から呼び、残りは次の回に続ける。
+   *
+   * 【設計】練習用の店の予約は台帳の変更としてではなくまとめて書かれるため、planGuestSync が動かない。
+   */
+  async linkPractice(): Promise<{ linked: number; failed: number }> {
+    const until = Date.now() + PRACTICE_BUDGET_MS;
+    const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
+      SELECT r.id FROM booking.reservations r JOIN business.stores s ON s.id = r.store_id
+      WHERE s.is_demo AND s.status = 'active' AND r.guest_id IS NULL AND r.status NOT IN ('hold', 'deleted')
+        AND r.guest_name IS NOT NULL AND (r.guest_phone_e164 IS NOT NULL OR r.guest_email IS NOT NULL)
+      ORDER BY r.start_at, r.id LIMIT 1000`;
+    const result = { linked: 0, failed: 0 };
+    for (const { id } of rows) {
+      if (Date.now() > until) break;
+      try {
+        await this.link(id);
+        result.linked += 1;
+      } catch (error) {
+        result.failed += 1;
+        this.logger.warn('PracticeGuestLinkFailed', 'linkPractice', {
+          reservationId: id,
+          name: (error as Error).name,
+        });
+      }
+    }
+    return result;
+  }
+
+  /** 予約のときの同意は、だれの同意か分かった時点で客に付ける */
+  private async attachConsents(reservationId: string, guestId: string) {
+    await this.transaction.run(async (tx) => {
+      const { count } = await tx.guest_consents.updateMany({
+        where: { reservation_id: reservationId, guest_id: null },
+        data: { guest_id: guestId },
+      });
+      if (count === 0) return;
+      const guest = await tx.guests.findUnique({
+        where: { id: guestId },
+        select: { merged_into_id: true },
+      });
+      await this.guests.syncMarketing(tx, guest?.merged_into_id ?? guestId);
+    });
   }
 
   private async recount(guestId: string): Promise<void> {

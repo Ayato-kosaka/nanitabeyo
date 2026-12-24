@@ -11,13 +11,21 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { Prisma } from '../../../../../shared/prisma/client';
 import { LedgerRepository, LedgerWriter } from '../../../core/ledger';
-import { groupIds, groupRows } from './guest-view';
+import {
+  type Announced,
+  GuestEraseRequests,
+} from './guest-erase-requests.service';
+import { type GuestGroup, groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
 /** 名前の列は空にできないので、削除済みを表す値を入れる */
 export const ERASED_NAME = '削除済みのお客様';
 const WAITING = ['waiting', 'notified'] as const;
+/** 顧客に結び付いていない予約を、1 度に片付ける件数 */
+const UNLINKED_BATCH = 200;
+const { sql } = Prisma;
 
 /**
  * #2194 客の «自分の情報を消してほしい» に応える。氏名・連絡先・メモを、写しのある所すべてから消す。
@@ -34,6 +42,7 @@ export class GuestEraserService {
     private readonly ledger: LedgerRepository,
     private readonly writer: LedgerWriter,
     private readonly audit: AuditService,
+    private readonly requests: GuestEraseRequests,
   ) {}
 
   async erase(
@@ -49,90 +58,179 @@ export class GuestEraserService {
         if (nameKey(group.root.name) !== nameKey(confirmName)) {
           throw unprocessable('GUEST_NAME_MISMATCH');
         }
-        const ids = groupIds(group);
-        const [upcoming, waiting] = await Promise.all([
-          tx.reservations.count({
-            where: {
-              guest_id: { in: ids },
-              status: { in: ['hold', 'requested', 'confirmed', 'seated'] },
-            },
-          }),
-          tx.waitlist.count({
-            where: { guest_id: { in: ids }, status: { in: [...WAITING] } },
-          }),
-        ]);
-        if (upcoming + waiting > 0) throw conflict('GUEST_HAS_UPCOMING');
-        const stores = await tx.stores.findMany({
-          where: { organization_id: organizationId },
-          orderBy: { id: 'asc' },
-          select: { id: true },
-        });
-        const erased = { reservations: 0, messages: 0 };
-        const changed: [storeId: string, seq: number][] = [];
-        for (const { id: storeId } of stores) {
-          const seq = await this.eraseReservations(tx, storeId, ids, erased);
-          if (seq !== null) changed.push([storeId, seq]);
+        if (await this.hasUpcoming(tx, groupIds(group))) {
+          throw conflict('GUEST_HAS_UPCOMING');
         }
-        await this.eraseWaitlist(
-          tx,
-          stores.map(({ id }) => id),
-          groupRows(group),
-        );
-        await tx.$executeRaw`
-          UPDATE booking.import_rows SET record = NULL, applied = NULL, previous = NULL
-          WHERE target_id = ANY(${ids}::uuid[])`;
-        await tx.guests.updateMany({
-          where: { id: { in: ids } },
-          data: {
-            user_id: null,
-            name: ERASED_NAME,
-            name_kana: null,
-            company: null,
-            phone_e164: null,
-            email: null,
-            birthday: null,
-            allergies: [],
-            preferences: null,
-            note: null,
-            tags: [],
-            is_vip: false,
-            is_blocked: false,
-            blocked_reason: null,
-            marketing_opt_in: false,
-            anonymized_at: new Date(),
-            updated_at: new Date(),
-            lock_no: { increment: 1 },
-          },
-        });
+        const done = await this.wipe(tx, organizationId, group);
         await this.audit.record(tx, {
           organizationId,
           storeId: store.storeId,
           action: 'guest.erased',
           targetType: 'guest',
           targetId: group.root.id,
-          detail: erased,
+          detail: done.result,
         });
-        return { result: erased, seqs: changed };
+        return done;
       },
       { timeoutMs: 30_000 },
     );
-    for (const [storeId, seq] of seqs) this.writer.announce(storeId, seq);
+    this.announce(seqs);
     return result;
+  }
+
+  /** 保存期間を過ぎた客。画面から消すのと同じ所を消す。先の予約がある客は消さずに false */
+  async eraseExpired(
+    organizationId: string,
+    guestId: string,
+  ): Promise<boolean> {
+    const seqs = await this.transaction.run(
+      async (tx) => {
+        const group = await this.guests.findGroup(tx, organizationId, guestId);
+        if (!group || (await this.hasUpcoming(tx, groupIds(group)))) {
+          return null;
+        }
+        return (await this.wipe(tx, organizationId, group)).seqs;
+      },
+      { timeoutMs: 30_000 },
+    );
+    if (!seqs) return false;
+    this.announce(seqs);
+    return true;
+  }
+
+  /**
+   * 顧客に結び付いていない古い予約（名前だけの電話予約など）と、サイトから届いた古い電文・キャンセル待ち。
+   * 顧客の行が無いので、保存期間の見回りがここで直接消す
+   */
+  async eraseUnlinked(organizationId: string, before: Date): Promise<number> {
+    const { db } = this.transaction;
+    const stores = await this.storesOf(db, organizationId);
+    const erased = { reservations: 0, messages: 0 };
+    for (const storeId of stores) {
+      for (let last = -1; last !== erased.reservations; ) {
+        last = erased.reservations;
+        const seq = await this.transaction.run(
+          (tx) =>
+            this.eraseReservations(
+              tx,
+              storeId,
+              sql`b.id IN (SELECT o.id FROM booking.reservations o
+                WHERE o.store_id = ${storeId}::uuid AND o.guest_id IS NULL AND o.start_at < ${before}
+                  AND o.status IN ('paid', 'left', 'cancelled', 'no_show', 'deleted')
+                  AND (o.guest_name IS NOT NULL OR o.guest_phone_e164 IS NOT NULL OR o.guest_email IS NOT NULL
+                    OR o.guest_request IS NOT NULL OR o.staff_note IS NOT NULL)
+                ORDER BY o.start_at LIMIT ${UNLINKED_BATCH})`,
+              erased,
+            ),
+          { timeoutMs: 30_000 },
+        );
+        if (seq !== null) this.announce([[storeId, seq]]);
+      }
+    }
+    await db.$executeRaw`
+      UPDATE booking.inbound_events e SET payload = e.payload - 'guest' - 'request'
+      FROM booking.channel_connections c
+      WHERE c.id = e.connection_id AND c.store_id = ANY(${stores}::uuid[]) AND e.received_at < ${before}
+        AND e.payload ? 'guest'`;
+    await db.$executeRaw`
+      UPDATE booking.waitlist SET guest_name = ${ERASED_NAME}, guest_phone_e164 = NULL, guest_email = NULL,
+        token_hash = NULL, updated_at = now()
+      WHERE store_id = ANY(${stores}::uuid[]) AND created_at < ${before} AND status NOT IN ('waiting', 'notified')
+        AND guest_name <> ${ERASED_NAME}`;
+    return erased.reservations;
+  }
+
+  private async hasUpcoming(tx: Tx, ids: string[]): Promise<boolean> {
+    const [upcoming, waiting] = await Promise.all([
+      tx.reservations.count({
+        where: {
+          guest_id: { in: ids },
+          status: { in: ['hold', 'requested', 'confirmed', 'seated'] },
+        },
+      }),
+      tx.waitlist.count({
+        where: { guest_id: { in: ids }, status: { in: [...WAITING] } },
+      }),
+    ]);
+    return upcoming + waiting > 0;
+  }
+
+  private announce(seqs: readonly Announced[]): void {
+    for (const [storeId, seq] of seqs) this.writer.announce(storeId, seq);
+  }
+
+  private async storesOf(tx: Tx, organizationId: string): Promise<string[]> {
+    const rows = await tx.stores.findMany({
+      where: { organization_id: organizationId },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    return rows.map(({ id }) => id);
+  }
+
+  private async wipe(
+    tx: Tx,
+    organizationId: string,
+    group: GuestGroup,
+  ): Promise<{ result: EraseGuestResult; seqs: Announced[] }> {
+    const ids = groupIds(group);
+    const stores = await this.storesOf(tx, organizationId);
+    const erased = { reservations: 0, messages: 0 };
+    const changed: Announced[] = [];
+    for (const storeId of stores) {
+      const seq = await this.eraseReservations(
+        tx,
+        storeId,
+        sql`b.guest_id = ANY(${ids}::uuid[])`,
+        erased,
+      );
+      if (seq !== null) changed.push([storeId, seq]);
+    }
+    await this.eraseWaitlist(tx, stores, groupRows(group));
+    await tx.$executeRaw`
+      UPDATE booking.import_rows SET record = NULL, applied = NULL, previous = NULL
+      WHERE target_id = ANY(${ids}::uuid[])`;
+    await tx.guests.updateMany({
+      where: { id: { in: ids } },
+      data: {
+        user_id: null,
+        name: ERASED_NAME,
+        name_kana: null,
+        company: null,
+        phone_e164: null,
+        email: null,
+        birthday: null,
+        allergies: [],
+        preferences: null,
+        note: null,
+        tags: [],
+        is_vip: false,
+        is_blocked: false,
+        blocked_reason: null,
+        marketing_opt_in: false,
+        anonymized_at: new Date(),
+        updated_at: new Date(),
+        lock_no: { increment: 1 },
+      },
+    });
+    changed.push(...(await this.requests.close(tx, organizationId, ids)));
+    return { result: erased, seqs: changed };
   }
 
   private async eraseReservations(
     tx: Tx,
     storeId: string,
-    guestIds: readonly string[],
+    /** 消す予約。予約の行は `b` */
+    target: Prisma.Sql,
     erased: EraseGuestResult,
   ): Promise<number | null> {
     const seq = await this.ledger.lockStore(tx, storeId);
     const rows = await tx.$queryRaw<{ id: string; service_date: string }[]>`
-      UPDATE booking.reservations SET guest_name = NULL, guest_phone_e164 = NULL, guest_email = NULL,
+      UPDATE booking.reservations b SET guest_name = NULL, guest_phone_e164 = NULL, guest_email = NULL,
         guest_request = NULL, allergies = '{}', occasion = NULL, staff_note = NULL, answers = '{}',
         cancel_reason = NULL, manage_token_hash = NULL, updated_at = now(), lock_no = lock_no + 1
-      WHERE store_id = ${storeId}::uuid AND guest_id = ANY(${[...guestIds]}::uuid[])
-      RETURNING id, to_char(service_date, 'YYYY-MM-DD') AS service_date`;
+      WHERE b.store_id = ${storeId}::uuid AND ${target}
+      RETURNING b.id, to_char(b.service_date, 'YYYY-MM-DD') AS service_date`;
     if (rows.length === 0) return null;
     const ids = rows.map((row) => row.id);
     erased.reservations += rows.length;
