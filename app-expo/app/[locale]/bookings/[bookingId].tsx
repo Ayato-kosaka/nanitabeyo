@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
+import { useAuth } from "@/contexts/AuthProvider";
 import { BookingDetail } from "@/features/booking/components/BookingDetail";
 import { BookingFailure, BookingLoading, BookingMissing } from "@/features/booking/components/BookingStates";
 import { useBookingApi } from "@/features/booking/hooks/useBookingApi";
@@ -22,6 +23,7 @@ import i18n from "@/lib/i18n";
 export default function BookingScreen() {
 	const { bookingId, isNew } = useLocalSearchParams<{ bookingId: string; isNew?: string }>();
 	const { locale } = useLocale();
+	const userId = useAuth().user?.id;
 	const api = useBookingApi();
 	const mine = useMyBookings(api);
 	const saved = mine.items.find(({ id }) => id === bookingId);
@@ -46,10 +48,10 @@ export default function BookingScreen() {
 
 	// 一覧の控えも、読んだ中身に合わせる
 	useEffect(() => {
-		if (!booking || !token) return;
+		if (!booking || !token || !userId) return;
 		const { id, code, status, storeKey, restaurantId, storeName, timeZone, startMs, endMs, partySize, isPractice } =
 			booking;
-		useBookingsStore.getState().upsert({
+		void useBookingsStore.getState().upsert(userId, {
 			id,
 			code,
 			status,
@@ -63,7 +65,7 @@ export default function BookingScreen() {
 			isPractice,
 			token,
 		});
-	}, [booking, token]);
+	}, [booking, token, userId]);
 
 	const frame = { title: i18n.t("Booking.detailTitle"), onBack: leave, testID: "booking-detail-screen" };
 	if (booking && token) {

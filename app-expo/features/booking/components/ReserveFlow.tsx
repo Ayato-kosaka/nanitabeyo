@@ -245,20 +245,21 @@ export function ReserveFlow({
 		});
 		drop();
 		void saveLastContact(user?.id, contact);
-		upsert({
-			id: result.id,
-			code: result.code,
-			status: result.status,
-			token: result.token,
-			storeKey: page.key,
-			restaurantId: page.restaurantId,
-			storeName: page.storeName,
-			timeZone: page.timeZone,
-			startMs: held.startMs,
-			endMs: held.endMs,
-			partySize: held.partySize,
-			isPractice: page.isPractice,
-		});
+		if (user)
+			await upsert(user.id, {
+				id: result.id,
+				code: result.code,
+				status: result.status,
+				token: result.token,
+				storeKey: page.key,
+				restaurantId: page.restaurantId,
+				storeName: page.storeName,
+				timeZone: page.timeZone,
+				startMs: held.startMs,
+				endMs: held.endMs,
+				partySize: held.partySize,
+				isPractice: page.isPractice,
+			});
 		successNotification();
 		logFrontendEvent({
 			event_name: "booking_made",
@@ -311,7 +312,7 @@ export function ReserveFlow({
 				...toPersonBody(contact, languageOf(locale)),
 			});
 			void saveLastContact(user?.id, contact);
-			upsertWait({ ...wait, id: waitId });
+			if (user) await upsertWait(user.id, { ...wait, id: waitId });
 			successNotification();
 			onWaiting();
 		});
