@@ -23,10 +23,19 @@ export const MESSAGE_LANGUAGES = ["ja", "en", "zh-Hant", "zh-Hans", "ko"] as con
 export type MessageLanguage = (typeof MESSAGE_LANGUAGES)[number];
 
 /**
- * 送らない設定にできるもの。ほかは «客が知らないと店に来てしまう・困る» 知らせなので、店は止められない
- * （止めたつもりで無断の客が増えるのを防ぐ）
+ * 予約の動きから送っている知らせ（文を直せるもの。画面に並べる順）。DB にはほかの種類もあるが、
+ * 送る仕組みができるまでは並べない（直したのに何も届かない、を作らない）。
  */
-export const OPTIONAL_KINDS: readonly MessageKind[] = ["reminder", "thanks"];
+export const EDITABLE_KINDS = [
+	"confirmed",
+	"requested",
+	"request_declined",
+	"changed",
+	"cancelled",
+	"reminder",
+	"waitlist_open",
+	"walk_in_ready",
+] as const satisfies readonly MessageKind[];
 
 /**
  * 差し込み。店の人が文の中で見るので、日本語の名前のまま文に入れる（`{お名前}`）。

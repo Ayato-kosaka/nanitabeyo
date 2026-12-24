@@ -27,6 +27,8 @@ const FIXED: Readonly<Record<string, string>> = {
   BUSINESS_CORS_ORIGIN:
     process.env.BUSINESS_CORS_ORIGIN ??
     'http://localhost:5280,http://127.0.0.1:5280',
+  BUSINESS_WEB_BASE_URL:
+    process.env.BUSINESS_WEB_BASE_URL ?? 'http://localhost:5280',
   BOOKING_OUTBOX_DISPATCH: 'inline',
   STATIC_MASTER_LOCAL_DIR: writeStaticMaster(),
   // API を立て直しても、上げた写真が消えないように、DB の名前で決まる場所に置く

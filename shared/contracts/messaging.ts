@@ -27,8 +27,8 @@ export type CustomTemplate = TemplateKey & { subject: string | null; body: strin
 /** `GET .../messages/templates` */
 export type MessageSettings = {
 	templates: readonly CustomTemplate[];
-	/** 送らない設定にした種類（前日の確認・お礼だけ選べる） */
-	disabledKinds: readonly MessageKind[];
+	/** 前日の確認を送るか。ほかの知らせは止められない（来ると思っている客・来てしまう客を作らないため） */
+	remindEnabled: boolean;
 	/** 来店の何時間前に «お待ちしています» を送るか */
 	remindHoursBefore: number;
 	/** 客が返信したときに届く先。空なら返信できないことを文に書く */
@@ -51,7 +51,7 @@ export type TemplateProblems = { problems: readonly TextProblem[] };
 /** `PATCH .../messages/settings` */
 export const messageSettingsInput = z
 	.object({
-		disabledKinds: z.array(z.enum(MESSAGE_KINDS)).max(MESSAGE_KINDS.length),
+		remindEnabled: z.boolean(),
 		remindHoursBefore: z.number().int().min(1).max(168),
 		replyToEmail: z
 			.union([z.string().trim().toLowerCase().email().max(254), z.literal("")])
@@ -77,6 +77,8 @@ export const MESSAGE_ERRORS = [
 	"blocked_by_guest",
 	"provider_down",
 	"provider_refused",
+	/** 送る前に、予約の時刻が過ぎた・取り消された */
+	"too_late",
 ] as const;
 export type MessageError = (typeof MESSAGE_ERRORS)[number];
 
@@ -104,10 +106,13 @@ export const messageListInput = pageInput.extend({
 export type MessageListInput = z.output<typeof messageListInput>;
 export type MessageList = Page<MessageRecord>;
 
-/** `POST .../messages/send`。同じ予約へ、いまの内容でもう一度送る（宛先を直したあとの送り直しもこれ） */
+/**
+ * `POST .../messages/send`。いまの予約の内容で、もう一度送る（宛先を直したあとの送り直しもこれ）。
+ * 何を送るかは予約の状態で決まる（確定・受付・取消・お断り）。kind は «前日の確認をいま送る» ときだけ付ける
+ */
 export const sendMessageInput = z.object({
 	reservationId: idSchema,
-	kind: z.enum(["confirmed", "changed", "cancelled", "reminder", "request_declined"]),
+	kind: z.literal("reminder").optional(),
 	/** 画面が作る。二度押しで 2 通送らない */
 	requestId: idSchema,
 });

@@ -1,0 +1,402 @@
+import { randomUUID } from 'node:crypto';
+import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
+import { defaultText } from '@shared/domain/messaging';
+import { addDays } from '@shared/domain/serviceDate';
+import { guestLinkToken, hashSecret } from '../../src/core/business/secrets';
+import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
+import {
+  MessageSender,
+  type PracticeSender,
+} from '../../src/v1/business/messaging/message-sender';
+import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
+import { startTestApi, type TestApi } from './support/api';
+import {
+  createTestStore,
+  DATE,
+  passSecondFactor,
+  type TestStore,
+} from './support/store';
+
+let api: TestApi;
+let store: TestStore;
+let box: PracticeSender;
+beforeAll(async () => {
+  api = await startTestApi();
+  box = api.get<PracticeSender>(MessageSender);
+});
+afterAll(() => api?.close());
+beforeEach(async () => {
+  store = await createTestStore(api, { tables: 6 });
+});
+afterEach(() => jest.restoreAllMocks());
+
+/** 店の人の操作は 1 分待って送るので、待ち時間を飛ばしてから送る */
+const settle = async () => {
+  for (let i = 0; i < 6; i++) {
+    await api.db
+      .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending'`;
+    if ((await api.get(OutboxDispatcher).drain()) === 0) return;
+  }
+};
+const submit = async (
+  command: Parameters<TestStore['mutation']>[0],
+  serviceDate = DATE,
+) => {
+  const reply = await store.manager.call(
+    'post',
+    store.path('/mutations'),
+    store.mutation(command, { serviceDate }),
+  );
+  expect(reply.data.results[0].reason).toBeNull();
+};
+const guest = {
+  guestName: '見本 花子',
+  guestEmail: 'hanako@example.com',
+  guestPhoneE164: '+819000000000',
+};
+const book = async (
+  extra: Parameters<TestStore['newReservation']>[0] = {},
+  serviceDate = DATE,
+) => {
+  const command = store.newReservation({ details: guest, ...extra });
+  await submit(command, serviceDate);
+  return command;
+};
+const mails = () => box.read(store.storeId);
+const history = async (query = '', call = store.manager.call) =>
+  (await call<MessageList>('get', store.path(`/messages${query}`))).data.items;
+const kinds = async () => (await history()).map(({ kind }) => kind).reverse();
+
+describe('予約の動きを客に知らせる', () => {
+  it('確定・変更・取消が 1 通ずつ届き、リンクは DB の鍵で開ける', async () => {
+    const { id, code } = await book();
+    await settle();
+    const [mail] = mails();
+    expect(mail).toMatchObject({ channel: 'email', to: guest.guestEmail });
+    expect(mail.subject).toContain('テスト食堂');
+    expect(mail.body).toContain(code);
+    const token = guestLinkToken('m', id);
+    expect(mail.body).toContain(`/m/${token}`);
+    const row = await api.db.reservations.findUniqueOrThrow({ where: { id } });
+    expect(row.manage_token_hash).toBe(hashSecret(token));
+
+    await submit({
+      type: 'reservation.update',
+      id,
+      changes: { startMs: store.at(19), partySize: 3 },
+    });
+    await settle();
+    await submit({ type: 'reservation.action', id, action: 'cancel' });
+    await settle();
+    expect(await kinds()).toEqual(['confirmed', 'changed', 'cancelled']);
+    // 記録には鍵も宛先も丸ごとは残さない
+    const kept = JSON.stringify(await history());
+    expect(kept).not.toContain(token);
+    expect(kept).not.toContain(guest.guestEmail);
+    expect(kept).toContain('h***@example.com');
+  });
+
+  it('続けて直しても 1 通。卓やメモを変えても・元に戻しても届かない', async () => {
+    const { id } = await book();
+    for (const partySize of [3, 4]) {
+      await submit({ type: 'reservation.update', id, changes: { partySize } });
+    }
+    await settle();
+    expect(mails()).toHaveLength(1);
+    expect(mails()[0].body).toContain('4名様');
+
+    await submit({
+      type: 'reservation.update',
+      id,
+      changes: { staffNote: '窓側', guestRequest: '静かな席' },
+    });
+    await submit({
+      type: 'seating.assign',
+      reservationId: id,
+      tableIds: [store.tableIds[1]],
+    });
+    await submit({ type: 'reservation.update', id, changes: { partySize: 2 } });
+    await submit({ type: 'reservation.update', id, changes: { partySize: 4 } });
+    await settle();
+    expect(mails()).toHaveLength(1);
+  });
+
+  it('押し間違えてすぐ取り消した予約・仮押さえ・サイトの予約では送らない', async () => {
+    const { id } = await book();
+    await submit({ type: 'reservation.action', id, action: 'cancel' });
+    await book({ startMs: store.at(20), hold: true });
+    await api.get(LedgerWriter).write({
+      storeId: store.storeId,
+      mutationId: randomUUID(),
+      serviceDate: DATE,
+      command: store.newReservation({
+        source: 'site_controller',
+        externalId: 'x-1',
+        details: guest,
+      }),
+      channel: 'media',
+      actor: { kind: 'media', connectionId: randomUUID(), name: 'サイト' },
+    });
+    await settle();
+    expect(await history()).toEqual([]);
+  });
+
+  it('客の言語で届き、店が直した文を使う。メールが無ければ携帯へ', async () => {
+    const saved = await store.manager.call<MessageSettings>(
+      'put',
+      store.path('/messages/templates/confirmed/sms/en'),
+      { body: 'See you {日時}! {確認ページ}' },
+    );
+    expect(saved.data.templates).toMatchObject([{ kind: 'confirmed' }]);
+    await book({
+      details: {
+        guestName: 'Sam',
+        guestPhoneE164: '+819011112222',
+        guestLanguage: 'en-US',
+      },
+    });
+    await settle();
+    expect(mails()).toMatchObject([
+      { channel: 'sms', to: '+819011112222', subject: null },
+    ]);
+    expect(mails()[0].body).toMatch(
+      /^See you \w{3}, \w{3} \d+, 18:00! https?:/,
+    );
+  });
+
+  it('届かないときは送り直し、だめなら受信箱で «電話してください» と知らせる', async () => {
+    const send = jest
+      .spyOn(box, 'send')
+      .mockRejectedValueOnce(new Error('timeout'));
+    const { id } = await book();
+    await settle();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0][0].id).toBe(send.mock.calls[1][0].id);
+    expect(await history()).toMatchObject([{ status: 'sent' }]);
+
+    await submit({
+      type: 'reservation.update',
+      id,
+      changes: { guestEmail: 'gone@bounce.example.com' },
+    });
+    await submit({ type: 'reservation.action', id, action: 'cancel' });
+    await settle();
+    expect((await history())[0]).toMatchObject({
+      kind: 'cancelled',
+      status: 'failed',
+      error: 'address_unknown',
+    });
+    const inbox = Object.values((await store.readLedger()).inbox);
+    expect(inbox).toContainEqual(
+      expect.objectContaining({
+        kind: 'delivery_failed',
+        reservationId: id,
+        payload: expect.objectContaining({ reason: 'address_unknown' }),
+      }),
+    );
+  });
+
+  it('空いた席を知らせる。固定電話だけの客は受信箱へ', async () => {
+    const [mobile, landline] = [randomUUID(), randomUUID()];
+    for (const [id, guestPhoneE164] of [
+      [mobile, '+819011113333'],
+      [landline, '+81300000000'],
+    ]) {
+      await submit({
+        type: 'waitlist.add',
+        entry: {
+          id,
+          kind: 'cancellation',
+          partySize: 2,
+          guestName: '待つ人',
+          guestPhoneE164,
+          desiredFromMs: store.at(18),
+          desiredToMs: store.at(20),
+        },
+      });
+      await submit({ type: 'waitlist.notify', id });
+    }
+    await settle();
+    expect(mails()).toHaveLength(1);
+    expect(mails()[0].body).toContain(`/m/${guestLinkToken('w', mobile)}`);
+    const inbox = Object.values((await store.readLedger()).inbox);
+    expect(inbox).toContainEqual(
+      expect.objectContaining({
+        kind: 'delivery_failed',
+        payload: expect.objectContaining({
+          reason: 'no_contact',
+          waitlistIds: [landline],
+        }),
+      }),
+    );
+  });
+});
+
+describe('前日の確認', () => {
+  const SOON = addDays(DATE, -5);
+  const at = (hour: number) => store.at(hour, 0, SOON);
+  const sweep = () => api.get(RemindersService).sweep();
+  /** 設定の時間を «いまから予約まで» より長くして、送る時刻が来たことにする */
+  const makeDue = async (id: string) => {
+    await api.db.store_settings.update({
+      where: { store_id: store.storeId },
+      data: { remind_hours_before: 72 },
+    });
+    await api.db
+      .$executeRaw`UPDATE booking.reservations SET confirmed_at = now() - interval '30 days' WHERE id = ${id}::uuid`;
+  };
+
+  it('何度見回っても 1 通。日時が変わったら、新しい日時でもう 1 通', async () => {
+    const { id } = await book({ startMs: at(18) }, SOON);
+    await settle();
+    await sweep();
+    expect(await kinds()).toEqual(['confirmed']);
+    await makeDue(id);
+    await Promise.all([sweep(), sweep()]);
+    await settle();
+    await sweep();
+    expect(await kinds()).toEqual(['confirmed', 'reminder']);
+    await submit(
+      { type: 'reservation.update', id, changes: { startMs: at(20) } },
+      SOON,
+    );
+    await settle();
+    await sweep();
+    await settle();
+    expect(await kinds()).toEqual([
+      'confirmed',
+      'reminder',
+      'changed',
+      'reminder',
+    ]);
+  });
+
+  it('止めた店・取り消した予約・取ったばかりの予約には送らない', async () => {
+    const [cancelled, fresh] = [
+      await book({ startMs: at(18) }, SOON),
+      await book({ startMs: at(20) }, SOON),
+    ];
+    await settle();
+    await submit(
+      { type: 'reservation.action', id: cancelled.id, action: 'cancel' },
+      SOON,
+    );
+    await settle();
+    await makeDue(cancelled.id);
+    await sweep();
+    expect(await kinds()).not.toContain('reminder');
+    await makeDue(fresh.id);
+    await store.manager.call('patch', store.path('/messages/settings'), {
+      remindEnabled: false,
+    });
+    await sweep();
+    expect(await kinds()).not.toContain('reminder');
+    await store.manager.call('patch', store.path('/messages/settings'), {
+      remindEnabled: true,
+    });
+    await sweep();
+    expect(await kinds()).toContain('reminder');
+  });
+});
+
+describe('文の編集と、送った記録', () => {
+  const put = (path: string, body: object, call = store.manager.call) =>
+    call<MessageSettings>(
+      'put',
+      store.path(`/messages/templates/${path}`),
+      body,
+    );
+
+  it('確認ページの抜けた文は保存できない。既定と同じ文は «直していない» に戻る', async () => {
+    const bad = await put('confirmed/email/ja', {
+      subject: '予約',
+      body: '{お名前}様 {なまえ}',
+    });
+    expect([bad.status, bad.code]).toEqual([422, 'MESSAGE_TEXT_INVALID']);
+    expect(bad.body.details ?? bad.body.error?.details).toMatchObject({
+      problems: [
+        { code: 'unknown', name: 'なまえ' },
+        { code: 'missing', placeholder: 'url' },
+      ],
+    });
+    const standard = defaultText('confirmed', 'email', 'ja');
+    const changed = await put('confirmed/email/ja', {
+      ...standard,
+      subject: 'お待ちしています',
+    });
+    expect(changed.data.templates).toHaveLength(1);
+    const reset = await put('confirmed/email/ja', standard);
+    expect(reset.data.templates).toEqual([]);
+    expect((await put('unknown/email/ja', standard)).status).toBe(400);
+  });
+
+  it('文を直せるのは店長から。自分のメールへ見本を送れる', async () => {
+    const standard = defaultText('reminder', 'email', 'ja');
+    const refused = await put('reminder/email/ja', standard, store.staff.call);
+    expect(refused.status).toBe(403);
+    const test = await store.manager.call(
+      'post',
+      store.path('/messages/test'),
+      {
+        kind: 'reminder',
+        language: 'ja',
+        ...standard,
+      },
+    );
+    expect(test.data).toEqual({ to: store.manager.email });
+    expect(mails()).toMatchObject([{ to: store.manager.email }]);
+    expect(await history()).toEqual([]);
+  });
+
+  it('送り直しは二度押しで 1 通。閲覧だけの人には本文を見せない', async () => {
+    const { id } = await book();
+    await settle();
+    const requestId = randomUUID();
+    const send = (body: object, call = store.staff.call) =>
+      call<MessageList>('post', store.path('/messages/send'), body);
+    const replies = await Promise.all([
+      send({ reservationId: id, requestId }),
+      send({ reservationId: id, requestId }),
+    ]);
+    expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+    await settle();
+    expect(await kinds()).toEqual(['confirmed', 'confirmed']);
+    const [seen] = await history(`?reservationId=${id}`, store.viewer.call);
+    expect(seen).toMatchObject({ body: null, reservation: { id } });
+    expect(
+      (await send({ reservationId: id, requestId }, store.viewer.call)).status,
+    ).toBe(403);
+    const other = await createTestStore(api);
+    const stolen = await other.staff.call(
+      'post',
+      other.path('/messages/send'),
+      {
+        reservationId: id,
+        requestId: randomUUID(),
+      },
+    );
+    expect(stolen.code).toBe('RESERVATION_NOT_FOUND');
+  });
+
+  it('連絡先の無い予約は送れないと答える', async () => {
+    const { id } = await book({ details: { guestName: '名前だけ' } });
+    const reply = await store.staff.call('post', store.path('/messages/send'), {
+      reservationId: id,
+      requestId: randomUUID(),
+    });
+    expect([reply.status, reply.code]).toEqual([422, 'MESSAGE_NO_CONTACT']);
+  });
+
+  it('«送ったつもり» の箱は、店のオーナーにも開けない', async () => {
+    const path = `/v1/business/practice/messages?storeId=${store.storeId}`;
+    expect((await store.owner.call('get', path)).status).toBe(404);
+    await book();
+    await settle();
+    await api.db.operators.create({
+      data: { user_id: store.viewer.userId, role: 'support' },
+    });
+    await passSecondFactor(api, store.viewer);
+    const opened = await store.viewer.call('get', path);
+    expect(opened.data).toMatchObject([{ to: guest.guestEmail }]);
+  });
+});

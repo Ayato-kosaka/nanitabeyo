@@ -1,12 +1,17 @@
 import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { OutboxDispatcher } from '../../core/ledger';
+import { LedgerClock, OutboxDispatcher } from '../../core/ledger';
+import { RemindersService } from '../../v1/business/messaging/reminders.service';
 import { OIDCGuard } from '../oidc.guard';
 
 /** #2194 予約の裏方の処理。Cloud Tasks と定期の呼び出しだけが来る */
 @Controller('internal/booking')
 @UseGuards(OIDCGuard)
 export class InternalBookingController {
-  constructor(private readonly outbox: OutboxDispatcher) {}
+  constructor(
+    private readonly outbox: OutboxDispatcher,
+    private readonly clock: LedgerClock,
+    private readonly reminders: RemindersService,
+  ) {}
 
   /**
    * 送る時刻が来ているものを送る。何度呼んでもよい。
@@ -16,5 +21,22 @@ export class InternalBookingController {
   @HttpCode(200)
   async drainOutbox(): Promise<{ sent: number }> {
     return { sent: await this.outbox.drain() };
+  }
+
+  /**
+   * 時刻が来た台帳の処理（仮押さえと返事の期限・延長・自動の退店・毎日の締め）。
+   * 1 分ごとの定期から呼ぶ。間が空いても、次に呼ばれたときに遅れたぶんまで進む
+   */
+  @Post('clock/run')
+  @HttpCode(200)
+  runClock(): Promise<{ applied: number }> {
+    return this.clock.runAll();
+  }
+
+  /** 前日の確認。10 分ごとの定期から呼ぶ。何度呼んでも 1 通だけ */
+  @Post('reminders')
+  @HttpCode(200)
+  sweepReminders(): Promise<{ queued: number }> {
+    return this.reminders.sweep();
   }
 }

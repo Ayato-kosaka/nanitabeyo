@@ -6,6 +6,7 @@ import { ContentModule } from './content/content.module';
 import { IdentityModule } from './identity/identity.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { MediaModule } from './media/media.module';
+import { MessagingModule } from './messaging/messaging.module';
 import { MenusModule } from './menus/menus.module';
 import { StoresModule } from './stores/stores.module';
 
@@ -17,6 +18,7 @@ import { StoresModule } from './stores/stores.module';
     AuditModule,
     LedgerModule,
     GuestsModule,
+    MessagingModule,
     MediaModule,
     MenusModule,
     ContentModule,

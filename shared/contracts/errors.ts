@@ -94,6 +94,10 @@ export const API_ERROR_STATUS = {
 	/** これからの予約がある客の情報は消せない。先に予約を取り消す */
 	GUEST_HAS_UPCOMING: 409,
 	CHANNEL_ALREADY_CONNECTED: 409,
+	/** 仮押さえの期限が切れて、席を手放した。空きを見直してもらう */
+	HOLD_EXPIRED: 409,
+	/** 同じ人・同じ相手からの予約が多すぎる（席をまとめて押さえる荒らしへの備え）。店へ電話してもらう */
+	GUEST_LIMIT_REACHED: 409,
 	/** 同じ鍵で、前と違う中身が届いた */
 	IDEMPOTENCY_KEY_REUSED: 409,
 	/** 予約の変更で、同意したキャンセル料の上限を越える。もう一度同意が要る */
@@ -119,6 +123,8 @@ export const API_ERROR_STATUS = {
 	/** 画像として読めない（壊れている・画像ではない） */
 	IMAGE_UNREADABLE: 422,
 	IMAGE_TOO_LARGE: 422,
+	/** 店からの質問への答えが足りない・違う。details.problems に全部入る */
+	ANSWERS_INVALID: 422,
 	GUEST_NAME_MISMATCH: 422,
 	/** 差し込みの抜け・使えない差し込み。details.problems に全部入る */
 	MESSAGE_TEXT_INVALID: 422,
