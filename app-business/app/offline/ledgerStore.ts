@@ -1,0 +1,550 @@
+import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import { permissionFor } from "@shared/domain/ledger/commands";
+import type { LedgerActor, LedgerEvent, LedgerState } from "@shared/domain/ledger/types";
+import type { BusinessPermission } from "@shared/domain/permissions";
+import { ApiError, isApiError, probe } from "../lib/api";
+import { createExternalStore } from "../lib/externalStore";
+import { log } from "../lib/log";
+import { LedgerDisk, redactState } from "./disk";
+import { applyChange, decideCommand } from "./engine";
+import type {
+	ConnectionStatus,
+	LedgerTransport,
+	Mutation,
+	MutationOutcome,
+	QueueItem,
+	SubmitResult,
+	SyncStatus,
+} from "./types";
+
+const BATCH_SIZE = 50;
+const POLL_MS = 60_000;
+const POLL_WITH_SIGNAL_MS = 300_000;
+const STALE_MS = 72 * 60 * 60 * 1000;
+/** 名前と電話を端末に残す範囲（今日を 0 として） */
+const FULL_DETAIL_FROM = -1;
+const FULL_DETAIL_TO = 3;
+const MAX_CLOCK_DRIFT_MS = 60_000;
+
+const dayDistance = (date: string, today: string) => (Date.parse(date) - Date.parse(today)) / 86_400_000;
+
+export type DayView = {
+	/** 端末の写しに、まだ取り込まれていない操作を重ねたもの。画面はこれだけを見る */
+	state: LedgerState | null;
+	isLoading: boolean;
+	error: ApiError | null;
+	/** 端末の控えを見せているときの、その時刻 */
+	savedMs: number | null;
+};
+const EMPTY_DAY: DayView = { state: null, isLoading: true, error: null, savedMs: null };
+
+type DayEntry = { base: LedgerState | null; savedMs: number | null; isLoading: boolean; error: ApiError | null };
+/** 重ね終わった所までの控え。長く切れていて操作が溜まっても、1 回押すたびに全部を重ね直さない */
+type Overlay = { base: LedgerState; ids: string[]; state: LedgerState };
+export type SyncNotice =
+	| { kind: "sent"; count: number }
+	| { kind: "conflict"; outcomes: readonly MutationOutcome[] }
+	| { kind: "rejected"; count: number };
+
+export type LedgerStoreOptions = {
+	storeId: string;
+	ownerId: string;
+	transport: LedgerTransport;
+	/** いまの営業日 */
+	today: () => string;
+	actor: () => LedgerActor;
+	can: (permission: BusinessPermission) => boolean;
+	/** 端末の時計（試験で差し替える） */
+	clock?: () => number;
+};
+
+/**
+ * #2197 1 店ぶんの台帳。画面はここへの read / submit だけで動き、通信も端末の保存も知らない。
+ *
+ * 流れ: submit → 手元で判定して先に見せる → 端末の列へ残す → 送る → 続きを取る → 列から外す
+ */
+export class LedgerStore {
+	readonly status = createExternalStore<SyncStatus>({
+		connection: "online",
+		sinceMs: Date.now(),
+		syncedMs: null,
+		pendingCount: 0,
+		rejectedCount: 0,
+		isSending: false,
+		isDiskFailing: false,
+	});
+	readonly rejected = createExternalStore<readonly QueueItem[]>([]);
+
+	private readonly disk: LedgerDisk;
+	private readonly entries = new Map<string, DayEntry>();
+	private readonly views = new Map<string, DayView>();
+	private readonly overlays = new Map<string, Overlay>();
+	private readonly listeners = new Set<() => void>();
+	private readonly noticeListeners = new Set<(notice: SyncNotice) => void>();
+	private queue: readonly QueueItem[] = [];
+	/** まとめて元に戻すための、この端末で押した操作の記録 */
+	private readonly history = new Map<string, readonly LedgerEvent[]>();
+	private readonly opening: Promise<void>;
+	private readonly channel: BroadcastChannel | null;
+	private readonly disposers: (() => void)[] = [];
+	private readonly writes = new Set<Promise<unknown>>();
+	private clockOffsetMs = 0;
+	private failures = 0;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	private running: Promise<void> | null = null;
+	private isRunAgainRequested = false;
+	private isClosed = false;
+
+	constructor(private readonly options: LedgerStoreOptions) {
+		this.disk = new LedgerDisk(options.ownerId, options.storeId);
+		this.channel =
+			typeof BroadcastChannel === "undefined"
+				? null
+				: new BroadcastChannel(`nb-ledger:${options.ownerId}:${options.storeId}`);
+		if (this.channel) this.channel.onmessage = () => void this.reloadFromDisk();
+		this.opening = this.openDisk();
+
+		const wake = () => this.requestSync();
+		const onVisible = () => document.visibilityState === "visible" && this.requestSync();
+		const onOffline = () => this.setConnection("line_down");
+		addEventListener("online", wake);
+		addEventListener("offline", onOffline);
+		document.addEventListener("visibilitychange", onVisible);
+		const stopSignal = options.transport.onSignal?.(wake);
+		this.disposers.push(
+			() => removeEventListener("online", wake),
+			() => removeEventListener("offline", onOffline),
+			() => document.removeEventListener("visibilitychange", onVisible),
+			() => stopSignal?.(),
+		);
+		if (!navigator.onLine) this.setConnection("line_down");
+		this.schedule(POLL_MS);
+	}
+
+	// ---- 見る ----
+
+	subscribe = (listener: () => void) => {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	};
+	onNotice = (listener: (notice: SyncNotice) => void) => {
+		this.noticeListeners.add(listener);
+		return () => this.noticeListeners.delete(listener);
+	};
+
+	/** 同じ内容なら同じ物を返す（useSyncExternalStore で使う） */
+	read = (serviceDate: string): DayView => this.views.get(serviceDate) ?? EMPTY_DAY;
+
+	/** サーバーの時計に合わせた今 */
+	nowMs = () => (this.options.clock ?? Date.now)() + this.clockOffsetMs;
+
+	/** その日の台帳を使い始める。控えがあればすぐ見せ、裏で取り直す */
+	async load(serviceDate: string): Promise<void> {
+		await this.opening;
+		if (this.isClosed) return;
+		const known = this.entries.get(serviceDate);
+		if (known?.base && !known.error) return;
+		if (!known) this.setEntry(serviceDate, { base: null, savedMs: null, isLoading: true, error: null });
+		const saved = known?.base ? null : await this.disk.readDay(serviceDate).catch(() => null);
+		if (saved && !this.entries.get(serviceDate)?.base) {
+			this.setEntry(serviceDate, { base: saved.state, savedMs: saved.savedMs, isLoading: true, error: null });
+		}
+		await this.fetchDay(serviceDate);
+	}
+
+	private async fetchDay(serviceDate: string): Promise<void> {
+		try {
+			const { state, serverTimeMs } = await this.options.transport.snapshot(serviceDate);
+			this.learnClock(serverTimeMs);
+			const current = this.entries.get(serviceDate)?.base;
+			// 取りに行っている間に、続きの取り込みが先へ進んでいたら戻さない
+			if (!current || current.seq <= state.seq) this.setBase(state);
+			this.setConnection("online");
+		} catch (error) {
+			const failure = isApiError(error) ? error : new ApiError({ kind: "unknown" });
+			const entry = this.entries.get(serviceDate);
+			this.setEntry(serviceDate, {
+				base: entry?.base ?? null,
+				savedMs: entry?.savedMs ?? null,
+				isLoading: false,
+				error: failure,
+			});
+			await this.noteFailure(failure);
+		}
+	}
+
+	// ---- 書く ----
+
+	/** 判定だけする。ドラッグの途中で «ここに置けるか» を聞くのに使う */
+	preview(command: LedgerCommand, serviceDate: string): SubmitResult {
+		const decided = this.decide(command, serviceDate, "preview");
+		return decided.ok
+			? { ok: true, mutationId: "", warnings: decided.warnings }
+			: { ok: false, reason: decided.reason };
+	}
+
+	private decide(command: LedgerCommand, serviceDate: string, mutationId: string, nowMs = this.nowMs()) {
+		if (!this.options.can(permissionFor(command))) {
+			return { ok: false, reason: { code: "permission_denied", details: {}, canOverride: false } } as const;
+		}
+		const state = this.read(serviceDate).state;
+		if (!state) return { ok: false, reason: { code: "not_loaded", details: {}, canOverride: false } } as const;
+		return decideCommand(state, command, {
+			nowMs,
+			actor: this.options.actor(),
+			mutationId,
+			history: this.history,
+		});
+	}
+
+	/** 台帳を変える唯一の口。返り値は手元の判定で、画面はもう変わっている */
+	submit(command: LedgerCommand, serviceDate: string): SubmitResult {
+		const mutationId = crypto.randomUUID();
+		const occurredMs = this.nowMs();
+		const decided = this.decide(command, serviceDate, mutationId, occurredMs);
+		if (!decided.ok) return { ok: false, reason: decided.reason };
+		const item: QueueItem = {
+			mutationId,
+			// 端末に残すときに本当の番号を振る。それまでは最後に置く
+			deviceSeq: Number.MAX_SAFE_INTEGER,
+			v: 1,
+			serviceDate,
+			command,
+			occurredMs,
+			actor: this.options.actor(),
+			status: "queued",
+			outcome: null,
+			enqueuedMs: Date.now(),
+		};
+		this.history.set(mutationId, decided.events);
+		this.setQueue([...this.queue, item]);
+		this.track(this.persistNew(item));
+		return { ok: true, mutationId, warnings: decided.warnings };
+	}
+
+	private async persistNew(item: QueueItem): Promise<void> {
+		await this.opening;
+		let deviceSeq = Math.max(0, ...this.queue.map((queued) => (queued === item ? 0 : queued.deviceSeq))) + 1;
+		try {
+			deviceSeq = await this.disk.nextDeviceSeq();
+			await this.disk.writeQueueItem({ ...item, deviceSeq });
+			this.patchStatus({ isDiskFailing: false });
+		} catch {
+			// 残せなくても画面と送信は続ける。閉じると消えることを帯で伝える
+			this.patchStatus({ isDiskFailing: true });
+			log("ledger_disk_failed", {}, "error");
+		}
+		this.setQueue(
+			this.queue.map((queued) => (queued.mutationId === item.mutationId ? { ...queued, deviceSeq } : queued)),
+		);
+		this.channel?.postMessage("changed");
+		this.requestSync();
+	}
+
+	/** 送れなかった操作を、見たことにして捨てる */
+	async dismissRejected(mutationId: string): Promise<void> {
+		this.setQueue(this.queue.filter((item) => item.mutationId !== mutationId));
+		await this.disk.deleteQueueItems([mutationId]).catch(() => {});
+	}
+	/** 送れなかった操作を、いまの台帳でもう一度送る */
+	retryRejected(mutationId: string): SubmitResult {
+		const item = this.queue.find((queued) => queued.mutationId === mutationId);
+		if (!item) return { ok: false, reason: { code: "not_loaded", details: {}, canOverride: false } };
+		// 前の答えはサーバーに残っているので、同じ鍵では送れない。新しい操作として出し直す
+		const result = this.submit(item.command, item.serviceDate);
+		if (result.ok) void this.dismissRejected(mutationId);
+		return result;
+	}
+
+	// ---- 送る・取り込む ----
+
+	/** 同時に 1 つだけ動く。動いている間に頼まれたら、終わってからもう 1 回だけ動く */
+	requestSync = (): Promise<void> => {
+		if (this.isClosed) return Promise.resolve();
+		if (this.running) {
+			this.isRunAgainRequested = true;
+			return this.running;
+		}
+		clearTimeout(this.timer);
+		this.running = this.withLock(() => this.syncOnce())
+			.catch((error: unknown) => this.noteFailure(error))
+			.finally(() => {
+				this.running = null;
+				if (this.isRunAgainRequested) {
+					this.isRunAgainRequested = false;
+					void this.requestSync();
+				} else this.schedule(this.nextDelay());
+			});
+		return this.running;
+	};
+
+	private withLock<T>(work: () => Promise<T>): Promise<T> {
+		// 同じ端末のほかのタブと順番に送る。待っている間に相手が送り終えていれば、送るものが無いだけ
+		if (!navigator.locks) return work();
+		return navigator.locks.request(`nb-ledger:${this.options.ownerId}:${this.options.storeId}`, work) as Promise<T>;
+	}
+
+	private async syncOnce(): Promise<void> {
+		await this.opening;
+		// 押した直後の操作を端末に残し終えてから送る（順番の番号がここで決まる）
+		while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
+		if (this.isClosed) return;
+		this.patchStatus({ isSending: this.pending().length > 0 });
+		let sent = 0;
+		const conflicts: MutationOutcome[] = [];
+		let rejected = 0;
+		try {
+			for (;;) {
+				const batch = this.pending().slice(0, BATCH_SIZE);
+				if (batch.length === 0) break;
+				const outcomes = await this.options.transport.send(batch.map(toMutation));
+				const byId = new Map(outcomes.map((outcome) => [outcome.mutationId, outcome]));
+				const next: QueueItem[] = [];
+				for (const item of batch) {
+					const outcome = byId.get(item.mutationId);
+					if (!outcome) continue;
+					if (outcome.outcome === "rejected") rejected++;
+					else sent++;
+					if (outcome.outcome === "conflict") conflicts.push(outcome);
+					next.push({ ...item, status: outcome.outcome === "rejected" ? "rejected" : "acked", outcome });
+				}
+				// 1 件も答えが無いのに続けると、同じ束を送り続ける
+				if (next.length === 0) throw new ApiError({ kind: "server", code: "EMPTY_RESULT" });
+				await Promise.all(next.map((item) => this.disk.writeQueueItem(item).catch(() => {})));
+				const replaced = new Map(next.map((item) => [item.mutationId, item]));
+				this.setQueue(this.queue.map((item) => replaced.get(item.mutationId) ?? item));
+			}
+			await this.pull();
+		} finally {
+			this.patchStatus({ isSending: false });
+		}
+		// 続きを取り込んだあとで外す。先に外すと、動かした札が一瞬だけ元の場所へ戻る
+		const done = this.queue.filter((item) => item.status === "acked").map((item) => item.mutationId);
+		if (done.length > 0) {
+			this.setQueue(this.queue.filter((item) => item.status !== "acked"));
+			await this.disk.deleteQueueItems(done).catch(() => {});
+		}
+		const wasDown = this.status.get().connection !== "online";
+		this.failures = 0;
+		this.setConnection("online");
+		this.patchStatus({ syncedMs: this.nowMs() });
+		void this.disk.writeMeta("syncedMs", this.nowMs()).catch(() => {});
+		this.channel?.postMessage("changed");
+		if (wasDown && sent > 0) this.notify({ kind: "sent", count: sent });
+		if (conflicts.length > 0) this.notify({ kind: "conflict", outcomes: conflicts });
+		if (rejected > 0) this.notify({ kind: "rejected", count: rejected });
+	}
+
+	private async pull(): Promise<void> {
+		const loaded = [...this.entries].flatMap(([date, entry]) => (entry.base ? [{ date, seq: entry.base.seq }] : []));
+		// 読み込みに失敗したままの日も、つながったら取り直す
+		const failed = [...this.entries].filter(([, entry]) => !entry.base && entry.error).map(([date]) => date);
+		if (loaded.length > 0) {
+			let since = Math.min(...loaded.map((day) => day.seq));
+			for (;;) {
+				const page = await this.options.transport.changes(since);
+				if (page.reset) {
+					for (const day of loaded) await this.fetchDayOrThrow(day.date);
+					break;
+				}
+				this.learnClock(page.serverTimeMs);
+				this.applyPage(page.changes, page.seq);
+				if (!page.hasMore) break;
+				since = page.seq;
+			}
+		}
+		for (const date of failed) await this.fetchDayOrThrow(date);
+	}
+	private async fetchDayOrThrow(date: string): Promise<void> {
+		const { state, serverTimeMs } = await this.options.transport.snapshot(date);
+		this.learnClock(serverTimeMs);
+		this.setBase(state);
+	}
+
+	private applyPage(changes: readonly { seq: number; patch: Parameters<typeof applyChange>[1] }[], seq: number): void {
+		for (const [date, entry] of this.entries) {
+			if (!entry.base) continue;
+			let base = entry.base;
+			for (const change of changes) if (change.seq > base.seq) base = applyChange(base, change.patch, change.seq);
+			if (seq > base.seq) base = { ...base, seq };
+			const hasChanged = base.seq !== entry.base.seq || entry.savedMs !== null;
+			this.entries.set(date, { ...entry, base, savedMs: null, isLoading: false, error: null });
+			if (hasChanged) this.track(this.persistDay(base));
+		}
+		this.rebuildViews();
+	}
+
+	// ---- 内側 ----
+
+	private pending = () =>
+		this.queue.filter((item) => item.status === "queued" && item.deviceSeq !== Number.MAX_SAFE_INTEGER);
+
+	private async openDisk(): Promise<void> {
+		try {
+			const syncedMs = await this.disk.readMeta<number>("syncedMs");
+			if (syncedMs !== null && Date.now() - syncedMs > STALE_MS) await this.disk.redactAll();
+			this.patchStatus({ syncedMs });
+			this.setQueue(await this.disk.readQueue());
+			await this.pruneDays();
+		} catch {
+			this.patchStatus({ isDiskFailing: true });
+		}
+	}
+
+	private async pruneDays(): Promise<void> {
+		const today = this.options.today();
+		const dates = await this.disk.savedDates();
+		await this.disk.deleteDays(dates.filter((date) => dayDistance(date, today) < FULL_DETAIL_FROM));
+	}
+
+	/** ほかのタブが変えた。端末の控えから読み直す */
+	private async reloadFromDisk(): Promise<void> {
+		if (this.isClosed) return;
+		const local = this.queue.filter((item) => item.deviceSeq === Number.MAX_SAFE_INTEGER);
+		const saved = await this.disk.readQueue().catch(() => null);
+		if (saved)
+			this.setQueue([...saved, ...local.filter((item) => !saved.some((row) => row.mutationId === item.mutationId))]);
+		for (const date of this.entries.keys()) {
+			const day = await this.disk.readDay(date).catch(() => null);
+			const current = this.entries.get(date)?.base;
+			if (day && (!current || day.state.seq > current.seq)) {
+				this.setEntry(date, { base: day.state, savedMs: null, isLoading: false, error: null });
+			}
+		}
+	}
+
+	private setBase(state: LedgerState): void {
+		this.setEntry(state.serviceDate, { base: state, savedMs: null, isLoading: false, error: null });
+		this.track(this.persistDay(state));
+	}
+	private async persistDay(state: LedgerState): Promise<void> {
+		const distance = dayDistance(state.serviceDate, this.options.today());
+		const isNear = distance >= FULL_DETAIL_FROM && distance <= FULL_DETAIL_TO;
+		await this.disk.writeDay(isNear ? state : redactState(state), Date.now()).catch(() => {
+			this.patchStatus({ isDiskFailing: true });
+		});
+	}
+	private track(work: Promise<unknown>): void {
+		this.writes.add(work);
+		void work.finally(() => this.writes.delete(work));
+	}
+
+	private setEntry(date: string, entry: DayEntry): void {
+		this.entries.set(date, entry);
+		this.rebuildView(date);
+		this.emit();
+	}
+	private setQueue(queue: readonly QueueItem[]): void {
+		this.queue = [...queue].sort((a, b) => a.deviceSeq - b.deviceSeq || a.enqueuedMs - b.enqueuedMs);
+		const rejected = this.queue.filter((item) => item.status === "rejected");
+		if (rejected.length !== this.rejected.get().length || rejected.some((item, i) => item !== this.rejected.get()[i])) {
+			this.rejected.set(rejected);
+		}
+		this.patchStatus({
+			pendingCount: this.queue.filter((item) => item.status === "queued").length,
+			rejectedCount: rejected.length,
+		});
+		this.rebuildViews();
+	}
+	private rebuildViews(): void {
+		for (const date of this.entries.keys()) this.rebuildView(date);
+		this.emit();
+	}
+	private rebuildView(date: string): void {
+		const entry = this.entries.get(date);
+		if (!entry) return;
+		const state = entry.base ? this.overlay(date, entry.base) : null;
+		this.views.set(date, { state, isLoading: entry.isLoading, error: entry.error, savedMs: entry.savedMs });
+	}
+	private overlay(date: string, base: LedgerState): LedgerState {
+		const items = this.queue.filter((item) => item.serviceDate === date && item.status !== "rejected");
+		const cached = this.overlays.get(date);
+		const isPrefix =
+			cached?.base === base &&
+			cached.ids.length <= items.length &&
+			cached.ids.every((id, i) => items[i]?.mutationId === id);
+		let state = isPrefix ? cached.state : base;
+		for (const item of items.slice(isPrefix ? cached.ids.length : 0)) {
+			const decided = decideCommand(state, item.command, {
+				nowMs: item.occurredMs,
+				actor: item.actor,
+				mutationId: item.mutationId,
+				history: this.history,
+			});
+			// 写しが変わって通らなくなった操作は重ねない。どうするかは送ったときにサーバーが決める
+			if (decided.ok) state = decided.state;
+		}
+		this.overlays.set(date, { base, ids: items.map((item) => item.mutationId), state });
+		return state;
+	}
+	private emit(): void {
+		for (const listener of [...this.listeners]) listener();
+	}
+	private notify(notice: SyncNotice): void {
+		for (const listener of [...this.noticeListeners]) listener(notice);
+	}
+
+	private learnClock(serverTimeMs: number): void {
+		const drift = serverTimeMs - (this.options.clock ?? Date.now)();
+		// 数秒の差は通信の遅れ。端末の時計が本当に狂っているときだけ直す
+		this.clockOffsetMs = Math.abs(drift) > MAX_CLOCK_DRIFT_MS ? drift : 0;
+	}
+	private patchStatus(patch: Partial<SyncStatus>): void {
+		this.status.set((prev) => {
+			const next = { ...prev, ...patch };
+			const isSame = (Object.keys(patch) as (keyof SyncStatus)[]).every((key) => Object.is(prev[key], next[key]));
+			return isSame ? prev : next;
+		});
+	}
+	private setConnection(connection: ConnectionStatus): void {
+		if (this.status.get().connection !== connection) this.patchStatus({ connection, sinceMs: Date.now() });
+	}
+
+	private async noteFailure(error: unknown): Promise<void> {
+		this.failures++;
+		if (!isApiError(error)) {
+			log("ledger_sync_failed", { kind: "unknown" }, "error");
+			return;
+		}
+		if (error.kind === "offline") this.setConnection("line_down");
+		// 店の回線か、こちらの障害かで、店の人がすることが違う。見分けてから出す
+		else if (error.kind === "timeout" || error.kind === "server") this.setConnection(await probe());
+		else if (error.kind === "maintenance") this.setConnection("server_down");
+	}
+	private nextDelay(): number {
+		if (this.failures === 0) return this.options.transport.onSignal ? POLL_WITH_SIGNAL_MS : POLL_MS;
+		const base = Math.min(60_000, 1_000 * 2 ** Math.min(this.failures - 1, 6));
+		return base * (0.75 + Math.random() * 0.5);
+	}
+	private schedule(delay: number): void {
+		clearTimeout(this.timer);
+		if (!this.isClosed) this.timer = setTimeout(() => void this.requestSync(), delay);
+	}
+
+	/** 端末に残し終わるまで待つ（試験と、画面を閉じる前） */
+	async settled(): Promise<void> {
+		await this.opening;
+		for (;;) {
+			while (this.writes.size > 0) await Promise.allSettled([...this.writes]);
+			if (!this.running) return;
+			await this.running;
+		}
+	}
+	close(): void {
+		this.isClosed = true;
+		clearTimeout(this.timer);
+		this.channel?.close();
+		for (const dispose of this.disposers) dispose();
+		void Promise.allSettled([...this.writes]).then(() => this.disk.close());
+	}
+	/** 控えを全部消す（ログアウト・端末の失効）。送っていない操作も消えるので、呼ぶ側が先に確かめる */
+	async wipe(): Promise<void> {
+		this.close();
+		await Promise.allSettled([...this.writes]);
+		await this.disk.destroy();
+	}
+}
+
+function toMutation({ status: _status, outcome: _outcome, enqueuedMs: _enqueuedMs, ...mutation }: QueueItem): Mutation {
+	return mutation;
+}

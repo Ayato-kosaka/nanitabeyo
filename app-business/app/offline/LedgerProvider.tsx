@@ -1,0 +1,102 @@
+import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import { toServiceTime } from "@shared/domain/serviceDate";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type ReactNode,
+} from "react";
+import { useExternalStore } from "../lib/externalStore";
+import { onBeforeSignOut } from "../lib/session";
+import { useStore } from "../lib/store";
+import { demoServer } from "./demo/localTransport";
+import { removeOtherDisks } from "./disk";
+import { httpTransport } from "./httpTransport";
+import { LedgerStore, type DayView } from "./ledgerStore";
+import type { SubmitResult, SyncStatus } from "./types";
+
+const Context = createContext<LedgerStore | null>(null);
+
+/** 店の枠（/app/:storeId）に 1 つ。店や人が替わると作り直し、前の控えを消す */
+export function LedgerProvider({ ownerId, children }: { ownerId: string; children: ReactNode }) {
+	const access = useStore();
+	const { store, isDemo } = access;
+	const latest = useRef(access);
+	latest.current = access;
+	const [ledger, setLedger] = useState<LedgerStore | null>(null);
+
+	useEffect(() => {
+		const server = isDemo ? demoServer(store.id) : null;
+		const created = new LedgerStore({
+			storeId: store.id,
+			ownerId,
+			transport: server?.transport ?? httpTransport(store.id),
+			today: () => server?.today() ?? toServiceTime(new Date(), store.timeZone, store.dayEndHour).serviceDate,
+			clock: server ? server.nowMs : undefined,
+			actor: () => latest.current.actor,
+			can: (permission) => latest.current.can(permission),
+		});
+		setLedger(created);
+		if (!isDemo) void removeOtherDisks(ownerId, store.id);
+		const stopWatching = onBeforeSignOut(() => created.wipe());
+		return () => {
+			stopWatching();
+			created.close();
+			setLedger(null);
+		};
+	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo]);
+
+	return ledger ? <Context value={ledger}>{children}</Context> : null;
+}
+
+export function useLedger(): LedgerStore {
+	const ledger = useContext(Context);
+	if (!ledger) throw new Error("useLedger は /app/:storeId の中でだけ使えます");
+	return ledger;
+}
+
+/** その日の台帳。開いた時点で読み込みが始まり、変わるたびに描き直す */
+export function useLedgerDay(serviceDate: string): DayView {
+	const ledger = useLedger();
+	useEffect(() => void ledger.load(serviceDate), [ledger, serviceDate]);
+	return useSyncExternalStore(ledger.subscribe, () => ledger.read(serviceDate));
+}
+
+export function useSyncStatus(): SyncStatus {
+	return useExternalStore(useLedger().status);
+}
+
+/**
+ * 台帳を変える。共用端末でだれも選ばれていなければ、先に «だれ？» を聞く。
+ * 聞いて «やめる» を押されたら null。
+ */
+export function useSubmit(): (command: LedgerCommand, serviceDate: string) => Promise<SubmitResult | null> {
+	const ledger = useLedger();
+	const { requireOperator } = useStore();
+	return useCallback(
+		async (command, serviceDate) => ((await requireOperator()) ? ledger.submit(command, serviceDate) : null),
+		[ledger, requireOperator],
+	);
+}
+
+/** サーバーの時計に合わせた今。分が変わるたびに描き直す */
+export function useNow(): number {
+	const ledger = useLedger();
+	const [now, setNow] = useState(ledger.nowMs);
+	useEffect(() => {
+		setNow(ledger.nowMs());
+		const timer = setInterval(() => setNow(ledger.nowMs()), 15_000);
+		return () => clearInterval(timer);
+	}, [ledger]);
+	return now;
+}
+/** 店のいまの営業日 */
+export function useToday(): string {
+	const { store } = useStore();
+	const now = useNow();
+	return toServiceTime(new Date(now), store.timeZone, store.dayEndHour).serviceDate;
+}

@@ -1,0 +1,80 @@
+import { DropdownMenu } from "radix-ui";
+import type { ReactNode } from "react";
+import { cx } from "../lib/cx";
+
+export type MenuItem = {
+	key: string;
+	label: string;
+	description?: string;
+	icon?: ReactNode;
+	onSelect: () => void;
+	isDanger?: boolean;
+	isChecked?: boolean;
+	disabledReason?: string;
+};
+
+/** 押すと出る一覧（店の切替・その他の操作） */
+export function Menu({
+	trigger,
+	label,
+	groups,
+	align = "start",
+	side = "bottom",
+}: {
+	/** ボタン 1 つ。asChild で包むので、見た目はそのまま */
+	trigger: ReactNode;
+	label: string;
+	groups: readonly { heading?: string; items: readonly MenuItem[] }[];
+	align?: "start" | "end";
+	side?: "bottom" | "right" | "top";
+}) {
+	return (
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+			<DropdownMenu.Portal>
+				<DropdownMenu.Content
+					aria-label={label}
+					align={align}
+					side={side}
+					sideOffset={6}
+					collisionPadding={12}
+					className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-60 overflow-y-auto rounded-l border border-line bg-surface py-1.5 shadow-e2">
+					{groups.map((group, index) => (
+						<DropdownMenu.Group
+							key={group.heading ?? index}
+							className={cx(index > 0 && "mt-1.5 border-t border-line pt-1.5")}>
+							{group.heading && (
+								<DropdownMenu.Label className="px-4 py-1.5 text-sub font-semibold text-ink-3">
+									{group.heading}
+								</DropdownMenu.Label>
+							)}
+							{group.items.map((item) => (
+								<DropdownMenu.Item
+									key={item.key}
+									disabled={item.disabledReason !== undefined}
+									onSelect={item.onSelect}
+									className={cx(
+										"flex min-h-tap cursor-pointer items-center gap-3 px-4 py-2 text-body outline-none",
+										"data-highlighted:bg-surface-2 data-disabled:text-ink-3",
+										item.isDanger && "text-danger",
+										item.isChecked && "font-bold",
+									)}>
+									{item.icon}
+									<span className="flex flex-1 flex-col">
+										{item.label}
+										{(item.disabledReason ?? item.description) && (
+											<span className="text-note font-normal text-ink-3">
+												{item.disabledReason ?? item.description}
+											</span>
+										)}
+									</span>
+									{item.isChecked && <span aria-hidden className="size-2 rounded-full bg-ink" />}
+								</DropdownMenu.Item>
+							))}
+						</DropdownMenu.Group>
+					))}
+				</DropdownMenu.Content>
+			</DropdownMenu.Portal>
+		</DropdownMenu.Root>
+	);
+}

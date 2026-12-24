@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /ops/
+Disallow: /embed/
+Disallow: /m/
+Disallow: /pay/
+Disallow: /dev/

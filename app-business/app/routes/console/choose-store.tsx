@@ -1,0 +1,105 @@
+import { useState } from "react";
+import { Navigate, useSearchParams } from "react-router";
+import { defineMessages, useT } from "../../lib/i18n";
+import { useSession } from "../../lib/session";
+import { readLastStore, useMe } from "../../lib/store";
+import { navMessages, roleMessages } from "../../nav/messages";
+import { AccountFrame } from "../../shell/AccountFrame";
+import { Badge, EmptyState, ErrorState, LinkButton, List, ListRow, SearchField, SkeletonRows } from "../../ui";
+
+const messages = defineMessages(
+	{
+		title: "店を選ぶ",
+		filter: "店の名前でさがす",
+		emptyTitle: "まだ店がありません",
+		emptyBody:
+			"店を登録すると、台帳と店ページが使えるようになります。招待を受けた人は、届いたメールのリンクを開いてください。",
+		register: "店を登録する",
+		tryDemo: "お試しの台帳を開く",
+		practice: "練習用",
+		unverified: "本人確認の前",
+		paused: "休止中",
+		closed: "閉店",
+		inbox: "受付箱 {n} 件",
+	},
+	{
+		title: "Choose a store",
+		filter: "Search by store name",
+		emptyTitle: "No stores yet",
+		register: "Register a store",
+		tryDemo: "Open the demo book",
+	},
+);
+
+export default function ChooseStoreScreen() {
+	const t = useT(messages);
+	const nav = useT(navMessages);
+	const role = useT(roleMessages);
+	const session = useSession();
+	const me = useMe();
+	const [text, setText] = useState("");
+	const [params] = useSearchParams();
+	const stores = me.data?.stores ?? [];
+	// 行き先が 1 つに決まる人には選ばせない。«すべての店» から来たとき（?all=1）だけは一覧を見せる
+	const last = stores.find((store) => store.id === readLastStore()) ?? (stores.length === 1 ? stores[0] : undefined);
+	if (last && !params.has("all")) return <Navigate to={`/app/${last.id}/ledger`} replace />;
+	const shown = stores.filter((store) => store.name.includes(text.trim()));
+	return (
+		<AccountFrame>
+			<div className="mx-auto w-full max-w-form px-gutter py-8">
+				{me.isPending ? (
+					<SkeletonRows />
+				) : !me.data ? (
+					<ErrorState error={me.error} onRetry={() => void me.refetch()} />
+				) : stores.length === 0 ? (
+					<EmptyState
+						title={t("emptyTitle")}
+						body={t("emptyBody")}
+						action={
+							<div className="flex flex-col gap-2">
+								<LinkButton variant="primary" to="/app/start">
+									{t("register")}
+								</LinkButton>
+								<LinkButton variant="quiet" to="/app/demo/ledger">
+									{t("tryDemo")}
+								</LinkButton>
+							</div>
+						}
+					/>
+				) : (
+					<div className="flex flex-col gap-4">
+						<div className="flex items-center justify-between gap-3">
+							<h1 className="text-title font-bold">{t("title")}</h1>
+							{session.status === "signed_in" && session.via !== "device" && (
+								<LinkButton to="/app/start">{nav("addStore")}</LinkButton>
+							)}
+						</div>
+						{stores.length > 8 && <SearchField label={t("filter")} value={text} onChange={setText} />}
+						<List label={t("title")}>
+							{shown.map((store) => (
+								<ListRow
+									key={store.id}
+									to={`/app/${store.id}/ledger`}
+									title={
+										<span className="flex flex-wrap items-center gap-2">
+											{store.name}
+											{store.status !== "active" && (
+												<Badge tone={store.status === "unverified" ? "warn" : "neutral"}>{t(store.status)}</Badge>
+											)}
+										</span>
+									}
+									description={[
+										store.role && role(store.role),
+										store.openInboxCount > 0 && t("inbox", { n: store.openInboxCount }),
+									]
+										.filter(Boolean)
+										.join("・")}
+								/>
+							))}
+						</List>
+					</div>
+				)}
+			</div>
+		</AccountFrame>
+	);
+}

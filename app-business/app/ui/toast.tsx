@@ -1,0 +1,87 @@
+import { X } from "lucide-react";
+import { useEffect } from "react";
+import { cx } from "../lib/cx";
+import { createExternalStore, useExternalStore } from "../lib/externalStore";
+import { useT } from "../lib/i18n";
+import { uiMessages } from "./messages";
+
+/**
+ * 画面の下に出る 1 本の知らせ。
+ *
+ * 【設計】2 本目が来たら入れ替える（積み重ねると、操作の邪魔になり誰も読まない）。
+ * 成功は 4 秒、«元に戻す» つきは 8 秒で消す。失敗は消さず、次の一手を付ける。
+ */
+export type ToastInput = {
+	message: string;
+	tone?: "done" | "failed";
+	action?: { label: string; onPress: () => void };
+	/** 消えるまでの時間。null なら閉じるまで残す */
+	durationMs?: number | null;
+};
+type ToastState = (ToastInput & { id: number }) | null;
+
+const store = createExternalStore<ToastState>(null);
+let nextId = 1;
+
+export function showToast(input: ToastInput): void {
+	store.set({ ...input, id: nextId++ });
+}
+export const dismissToast = () => store.set(null);
+
+export function Toaster() {
+	const t = useT(uiMessages);
+	const toast = useExternalStore(store);
+	const duration =
+		toast === null
+			? null
+			: toast.durationMs !== undefined
+				? toast.durationMs
+				: toast.tone === "failed"
+					? null
+					: toast.action
+						? 8_000
+						: 4_000;
+	useEffect(() => {
+		if (toast === null || duration === null) return;
+		const timer = setTimeout(() => store.set((current) => (current?.id === toast.id ? null : current)), duration);
+		return () => clearTimeout(timer);
+	}, [toast, duration]);
+	return (
+		<div
+			// 読み上げの場所は、知らせが無い間も置いておく（後から足すと読まれない）
+			role="status"
+			aria-live={toast?.tone === "failed" ? "assertive" : "polite"}
+			className={cx(
+				"no-print pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4",
+				"bottom-[calc(20px+env(safe-area-inset-bottom))] max-md:bottom-[calc(68px+env(safe-area-inset-bottom))]",
+			)}>
+			{toast && (
+				<div
+					key={toast.id}
+					data-testid="toast"
+					className="pointer-events-auto flex max-w-[560px] animate-sheet-up items-center gap-1 rounded-m bg-toast py-1 pr-1 pl-4 text-on-toast shadow-e2">
+					<p className="py-2 text-body">{toast.message}</p>
+					{toast.action && (
+						<button
+							type="button"
+							onClick={() => {
+								const { onPress } = toast.action!;
+								dismissToast();
+								onPress();
+							}}
+							className="min-h-tap shrink-0 rounded-m px-3 text-body font-bold whitespace-nowrap text-toast-action">
+							{toast.action.label}
+						</button>
+					)}
+					<button
+						type="button"
+						aria-label={t("close")}
+						onClick={dismissToast}
+						className="flex size-tap shrink-0 items-center justify-center rounded-m">
+						<X aria-hidden className="size-5" />
+					</button>
+				</div>
+			)}
+		</div>
+	);
+}

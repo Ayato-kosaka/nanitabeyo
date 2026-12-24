@@ -1,0 +1,78 @@
+import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import { useCallback } from "react";
+import { useT } from "../../lib/i18n";
+import { useLedger, useReasonText, useSubmit } from "../../offline";
+import { showToast } from "../../ui";
+import { ledgerMessages } from "./messages";
+
+type Words = {
+	/** 終わったときの 1 文。省くと何も出さない（画面が変わったことで分かるとき） */
+	done?: string;
+	/** 断られたときに «それでも置く» を出す（canOverride の理由だけ） */
+	overrideLabel?: string;
+	/** 断られたときの代わりの手。null なら出さない */
+	alternative?: (command: LedgerCommand) => { label: string; onPress: () => void } | null;
+};
+
+/** 理由を付けて押し直す形にする。押し直せない操作は null */
+export function withOverride(command: LedgerCommand, reason: string): LedgerCommand | null {
+	switch (command.type) {
+		case "reservation.create":
+		case "seating.assign":
+		case "seating.swap":
+		case "walk_in.seat":
+			return { ...command, override: reason };
+		case "reservation.update":
+			return { ...command, override: reason };
+		default:
+			return null;
+	}
+}
+
+/**
+ * 台帳を変えて、結果を知らせる（«元に戻す» つき / できない理由と次の一手つき）。
+ * 画面から台帳を変えるときは、原則これを使う。返り値は入ったかどうか。
+ */
+export function useLedgerActions(serviceDate: string) {
+	const ledger = useLedger();
+	const submit = useSubmit();
+	const reasonText = useReasonText();
+	const t = useT(ledgerMessages);
+
+	const undo = useCallback(
+		async (batchId: string) => {
+			const result = await submit({ type: "batch.undo", batchId }, serviceDate);
+			if (!result) return;
+			showToast(
+				result.ok
+					? { message: t("undone") }
+					: { message: reasonText(result.reason, ledger.read(serviceDate).state), tone: "failed" },
+			);
+		},
+		[submit, serviceDate, t, reasonText, ledger],
+	);
+
+	const run = useCallback(
+		async (command: LedgerCommand, words: Words = {}): Promise<boolean> => {
+			const result = await submit(command, serviceDate);
+			if (!result) return false;
+			const { state } = ledger.read(serviceDate);
+			if (result.ok) {
+				const warning = result.warnings[0];
+				const message = [words.done, warning && reasonText(warning, state)].filter(Boolean).join("。");
+				if (message) {
+					showToast({ message, action: { label: t("undo"), onPress: () => void undo(result.mutationId) } });
+				}
+				return true;
+			}
+			const forced = result.reason.canOverride ? withOverride(command, t("overrideReason")) : null;
+			const action = forced
+				? { label: words.overrideLabel ?? t("forceAnyway"), onPress: () => void run(forced, words) }
+				: (words.alternative?.(command) ?? undefined);
+			showToast({ message: reasonText(result.reason, state), tone: "failed", action });
+			return false;
+		},
+		[submit, serviceDate, ledger, reasonText, t, undo],
+	);
+	return { run, undo };
+}
