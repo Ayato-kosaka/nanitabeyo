@@ -265,8 +265,13 @@ export const SCENARIOS = [
 				await until(() => heard(id, true), "通知が送られてこない");
 				const isAlerted = async () => {
 					await sleep(30_000);
-					// 台帳の画面は 15 分で切れるので、毎回開き直す
-					screen = await LedgerScreen.open(pos);
+					// 台帳の画面は 15 分で切れるので、毎回開き直す。待つ間の 1 回の通信の失敗では、不合格にしない
+					const opened = await LedgerScreen.open(pos).catch((error) => {
+						if (error instanceof ScenarioFailure) return null;
+						throw error;
+					});
+					if (!opened) return false;
+					screen = opened;
 					return (await alerts()) === before + 1;
 				};
 				await until(isAlerted, "店舗の受付箱に知らせが入らない", 20 * 60_000);

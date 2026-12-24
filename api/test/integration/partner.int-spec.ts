@@ -651,6 +651,8 @@ describe('変化の通知', () => {
       ).body as PartnerEventList;
     const { next_cursor: start } = await read();
     const id = await reserve();
+    // お客様との結び付け（予約の登録のあとに動く）も変化の 1 つなので、終わってから読む
+    await settle();
     await submit({ type: 'reservation.action', id, action: 'seat' });
     const page = await read(start);
     expect(page.data).toHaveLength(1);
