@@ -47,13 +47,13 @@ const INITIAL: ConversationState = { phase: "ready", call: null, pendingText: ""
  * #2194 試用の会話の進行。話す → 聞く → 送る → 返事を話す、を繰り返す。
  *
  * 【設計】予約の中身は持たない。端末が送るのは客の言葉と «どこまで聞いたか» だけで、控え・復唱・仮押さえは
- * サーバーの返事を表示するだけにする。途中で通信が切れても、同じ鍵で送り直せば 1 回ぶんしか進まない。
+ * サーバーの返事を表示するだけにする。途中で通信が切れても、同じ ID で送り直せば 1 回ぶんしか進まない。
  */
 export class Conversation {
 	readonly state = createExternalStore<ConversationState>(INITIAL);
 	private speaking: Speaking | null = null;
 	private listening: Listening | null = null;
-	/** 返事が届いていない発話。送り直すときに同じ鍵を使う */
+	/** 返事が届いていない発話。送り直すときに同じ ID を使う */
 	private unsent: VoiceTurnInput | null = null;
 	private hasCutIn = false;
 	/** 声か文字かを切り替えた・切った後に、前の待ちの続きが動かないようにする */

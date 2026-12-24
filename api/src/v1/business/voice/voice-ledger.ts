@@ -131,7 +131,7 @@ export class VoiceLedgers {
  *
  * 【設計】
  * - 書き込みは全部 LedgerWriter を通る（店の人・客の画面と同じ判定・同じ履歴）。ここは電話の言葉に直すだけ。
- * - 同じ鍵の 2 回目に同じ答えを返すため、操作の ID を鍵から決める。返事が途中で消えて送り直しても 1 件のまま。
+ * - 同じ冪等キーの 2 回目に同じ答えを返すため、操作の ID を冪等キーから決める。返事が途中で消えて送り直しても 1 件のまま。
  * - 台帳が «断った» と答えたときだけ refused を返す。書けたか分からないときは例外のまま上げ、
  *   会話の側が確かめ直す（取れていない予約を «お取りしました» と言わない）。
  * - お試し（isDryRun）では空きだけを本物から読み、予約・受付箱・キャンセル待ちには何も書かない。
@@ -139,7 +139,7 @@ export class VoiceLedgers {
 export class StoreVoiceLedger implements VoiceLedger {
   /** この往復で台帳とやり取りした順の記録 */
   readonly steps: LedgerStep[] = [];
-  /** 書こうとした予約。«書けていたか» を鍵から確かめるときに使う */
+  /** 書こうとした予約。«書けていたか» を冪等キーから確かめるときに使う */
   private readonly targets = new Map<string, string>();
 
   constructor(
@@ -573,7 +573,7 @@ export class StoreVoiceLedger implements VoiceLedger {
     };
   }
 
-  /** この鍵の書き込みが済んでいれば、そのときと同じ答え */
+  /** この冪等キーの書き込みが済んでいれば、そのときと同じ答え */
   private async answerOf(key: string): Promise<WriteAnswer | null> {
     const reservationId = this.targets.get(key);
     if (!reservationId) return null;
@@ -735,7 +735,7 @@ export class StoreVoiceLedger implements VoiceLedger {
   }
 
   /**
-   * 受付箱に 1 件。同じ鍵の 2 回目は何もしない。
+   * 受付箱に 1 件。同じ冪等キーの 2 回目は何もしない。
    * 受付箱は店の全員の端末に写しが残るので、客の番号と話の中身は入れず、通話を開いて読んでもらう
    */
   private async note(

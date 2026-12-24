@@ -47,7 +47,7 @@ export const toDraft = ({
 	voiceName,
 	speakingRate,
 	transferPhone: transferPhoneE164 ? formatPhone(transferPhoneE164) : "",
-	// 並びの番号を鍵にする。読み直した同じ中身を «変更あり» と数えない
+	// 並びの番号をキーにする。読み直した同じ中身を «変更あり» と数えない
 	transferHours: transferHours.map((hours, index) => ({ ...hours, key: `saved-${index}` })),
 	facts: facts.map(({ keywords, answer }, index) => ({ key: `saved-${index}`, keywords: keywords.join("、"), answer })),
 });

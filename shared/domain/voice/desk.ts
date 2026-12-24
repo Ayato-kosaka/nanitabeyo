@@ -448,7 +448,7 @@ const KIND_NAMES: Readonly<Record<ReadbackKind, string>> = {
 	cancel: "ご予約の取消",
 };
 
-/** 時間切れなら同じ鍵で 1 回だけ送り直し、それでも分からなければ鍵で探す。最後まで分からなければ null */
+/** 時間切れなら同じ冪等キーで 1 回だけ送り直し、それでも分からなければ冪等キーで探す。最後まで分からなければ null */
 async function writeOnce(
 	write: () => Promise<WriteAnswer>,
 	find: () => Promise<WriteAnswer | null>,
