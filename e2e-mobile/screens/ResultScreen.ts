@@ -2,6 +2,7 @@ import {
 	DEFAULT_TIMEOUT,
 	by,
 	element,
+	elementAt,
 	tapWhenVisible,
 	visibleNow,
 	waitFor,
@@ -457,6 +458,6 @@ async function tapCardActionWhenVisible(
 }
 
 async function readLabel(matcher: Detox.NativeMatcher, index: number): Promise<string> {
-	const attributes = (await element(matcher).atIndex(index).getAttributes()) as { label?: string };
+	const attributes = (await elementAt(matcher, index).getAttributes()) as { label?: string };
 	return attributes.label ?? "";
 }

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 
-import { by, describeMutation, element, launchAppWithSession, tapWhenVisible, waitUntil } from "../../fixtures/e2e";
+import { by, describeMutation, elementAt, launchAppWithSession, tapWhenVisible, waitUntil } from "../../fixtures/e2e";
 import { NotificationsScreen } from "../../screens/NotificationsScreen";
 import { ProfileScreen } from "../../screens/ProfileScreen";
 import { SettingsScreen } from "../../screens/SettingsScreen";
@@ -68,7 +68,7 @@ type Frame = { x: number; y: number; width: number; height: number };
  */
 async function frameAt(matcher: Detox.NativeMatcher, index: number): Promise<Frame | null> {
 	try {
-		const attributes = await element(matcher).atIndex(index).getAttributes();
+		const attributes = await elementAt(matcher, index).getAttributes();
 		const single = "elements" in attributes ? attributes.elements[0] : attributes;
 		return single?.frame ?? null;
 	} catch {

@@ -85,6 +85,8 @@ jobs:
           {
             echo "site=$site"
             echo "url=$url"
+            # Firebase の設定は app-business/build/ に作るので、CLI は .firebaserc を自分では見つけられない
+            echo "project=$(jq -er .projects.default .firebaserc)"
           } >> "$GITHUB_OUTPUT"
 
       - name: pnpm をセットアップ
@@ -160,7 +162,7 @@ jobs:
         if: ${{ inputs.target == 'development' }}
         env:
           SITE: ${{ steps.site.outputs.site }}
-          FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID_PROD }}
+          FIREBASE_PROJECT: ${{ steps.site.outputs.project }}
         run: |
           set -euo pipefail
           if pnpm exec firebase hosting:sites:get "$SITE" --project "$FIREBASE_PROJECT" --non-interactive > /dev/null 2>&1; then
@@ -173,7 +175,7 @@ jobs:
       - name: Firebase Hosting へ出す
         env:
           SITE: ${{ steps.site.outputs.site }}
-          FIREBASE_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID_PROD }}
+          FIREBASE_PROJECT: ${{ steps.site.outputs.project }}
         run: |
           set -euo pipefail
           pnpm exec firebase deploy \
