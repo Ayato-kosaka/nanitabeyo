@@ -8,6 +8,7 @@ DELETE FROM voice.calls WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM ads.settlements WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM ads.reward_ledger WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM ads.daily_metrics WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
+DELETE FROM ads.daily_store_metrics WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
 DELETE FROM ads.outcome_events WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
 DELETE FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM ads.coupon_redemptions WHERE store_id IN (SELECT id FROM seed_stores);

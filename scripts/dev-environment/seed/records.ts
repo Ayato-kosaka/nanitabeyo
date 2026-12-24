@@ -358,27 +358,65 @@ export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordConte
 		),
 	});
 	const random = randomOf(`${shop.key}:metrics`);
-	await tx.daily_metrics.createMany({
-		data: posts.flatMap((post, postIndex) =>
-			Array.from({ length: 31 }, (_, index) => {
-				const daysAgo = 30 - index;
-				// 広告を始めた日から、見られる数が増える
-				const impressions = Math.round((90 - postIndex * 22) * (0.7 + random() * 0.6) * (daysAgo <= 12 ? 3.2 : 1));
-				const viewers = Math.round(impressions * (0.6 + random() * 0.15));
-				return {
-					restaurant_id: shop.restaurantId,
-					dish_media_id: post,
-					date: new Date(addDays(today, -daysAgo)),
-					impressions,
-					viewers,
-					completes: Math.round(viewers * (0.3 + random() * 0.2)),
-					saves: Math.round(viewers * random() * 0.08),
-					map_opens: Math.round(viewers * random() * 0.06),
-					reservations: random() < 0.35 ? 1 + Math.floor(random() * 2) : 0,
-					visits: random() < 0.25 ? 1 : 0,
-				};
-			}),
-		),
+	// 前日までの 30 日分。当日はまだ集計していない
+	const metrics = posts.flatMap((post, postIndex) =>
+		Array.from({ length: 30 }, (_, index) => {
+			const daysAgo = 30 - index;
+			// 広告を始めた日から、見られる数が増える
+			const impressions = Math.round((90 - postIndex * 22) * (0.7 + random() * 0.6) * (daysAgo <= 12 ? 3.2 : 1));
+			const viewers = Math.round(impressions * (0.6 + random() * 0.15));
+			return {
+				restaurant_id: shop.restaurantId,
+				dish_media_id: post,
+				date: new Date(addDays(today, -daysAgo)),
+				impressions,
+				viewers,
+				completes: Math.round(viewers * (0.3 + random() * 0.2)),
+				saves: Math.round(viewers * random() * 0.08),
+				page_views: Math.round(viewers * (0.1 + random() * 0.08)),
+				map_opens: Math.round(viewers * random() * 0.06),
+				phone_calls: random() < 0.3 ? 1 : 0,
+				site_opens: Math.round(viewers * random() * 0.03),
+				reservations: random() < 0.35 ? 1 + Math.floor(random() * 2) : 0,
+				visits: random() < 0.25 ? 1 : 0,
+			};
+		}),
+	);
+	await tx.daily_metrics.createMany({ data: metrics });
+	await tx.daily_store_metrics.createMany({ data: storeMetrics(metrics) });
+}
+
+/** 時間帯ごとの表示の比率（0 時台から 23 時台）。昼食と夕食を探す時間に増える */
+const HOURLY = [2, 1, 0, 0, 0, 1, 2, 3, 3, 4, 7, 10, 9, 5, 3, 4, 7, 11, 13, 12, 9, 7, 5, 3];
+type PostMetrics = Omit<Prisma.daily_metricsCreateManyInput, "date"> & { date: Date };
+
+/** 投稿ごとの集計から、店舗全体の集計を作る。人数は重複を除き、投稿を経ない表示と電話も加える */
+function storeMetrics(posts: readonly PostMetrics[]): Prisma.daily_store_metricsCreateManyInput[] {
+	const days = new Map<number, PostMetrics[]>();
+	for (const row of posts) days.set(row.date.getTime(), [...(days.get(row.date.getTime()) ?? []), row]);
+	return [...days.values()].map((rows, index) => {
+		const sum = (key: Exclude<keyof PostMetrics, "restaurant_id" | "dish_media_id" | "date" | "updated_at">) =>
+			rows.reduce((total, row) => total + (row[key] ?? 0), 0);
+		const impressions = sum("impressions");
+		const whole = HOURLY.reduce((total, share) => total + share, 0);
+		const hourly = HOURLY.map((share) => Math.floor((impressions * share) / whole));
+		// 端数は、表示がいちばん多い 18 時台へ寄せて、合計を一致させる
+		hourly[18] += impressions - hourly.reduce((total, count) => total + count, 0);
+		return {
+			restaurant_id: rows[0].restaurant_id,
+			date: rows[0].date,
+			impressions,
+			viewers: Math.round(sum("viewers") * 0.8),
+			completes: sum("completes"),
+			saves: sum("saves"),
+			page_views: sum("page_views") + 12 + (index % 5) * 3,
+			map_opens: sum("map_opens") + (index % 4),
+			phone_calls: sum("phone_calls") + (index % 3 === 0 ? 1 : 0),
+			site_opens: sum("site_opens") + (index % 4),
+			reservations: sum("reservations"),
+			visits: sum("visits"),
+			hourly_impressions: hourly,
+		};
 	});
 }
 

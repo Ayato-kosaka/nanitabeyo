@@ -227,16 +227,27 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 			},
 		];
 		const shown = policyTextLines(
-			textOf({ ...rule.policy, conditions: rule.conditions }, terms, {
-				storeName: shop.name,
-				locale: "ja",
-				visit: {
-					startMs: r.startMs,
-					serviceDate: r.serviceDate,
-					timeZone: TIME_ZONE,
-					dayEndHour: days[0].settings.dayEndHour,
+			textOf(
+				{
+					...rule.policy,
+					conditions: {
+						...rule.conditions,
+						courseIds: [...rule.conditions.courseIds],
+						daysOfWeek: [...rule.conditions.daysOfWeek],
+					},
 				},
-			}),
+				terms,
+				{
+					storeName: shop.name,
+					locale: "ja",
+					visit: {
+						startMs: r.startMs,
+						serviceDate: r.serviceDate,
+						timeZone: TIME_ZONE,
+						dayEndHour: days[0].settings.dayEndHour,
+					},
+				},
+			),
 		).join("\n");
 		const agreement = {
 			...termsToJson(terms),
