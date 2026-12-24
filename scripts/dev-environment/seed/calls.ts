@@ -1,69 +1,77 @@
 /** #2194 電話 AI の通話の見本。会話は台本（shared/domain/voice/scenarios）を、本物の判断に流して作る */
+import { addDays, toInstant } from "@shared/domain/serviceDate";
 import { play } from "@shared/domain/voice/__tests__/runScenario";
 import { SCENARIOS } from "@shared/domain/voice/scenarios";
 import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
+import { TIME_ZONE } from "./days";
 import { MEMBERS, seedId } from "./ids";
 import type { Shop } from "./shops";
 
 const HOUR = 3_600_000;
-/** 台本の題 → 要約・用件・何時間前の通話か */
+/** 台本の題 → 要約・用件・通話の時刻 */
 const CALLS: readonly {
 	title: string;
 	purpose: string | null;
 	summary: string;
-	hoursAgo: number;
+	/** 何日前の何時何分か。会話の内容（「今夜 7 時」など）と合う時刻にする */
+	at: readonly [daysAgo: number, hour: number, minute: number];
 	rating?: "good" | "bad";
 }[] = [
 	{
 		title: "«20 分遅れます» は至急で店へ",
 		purpose: null,
 		summary: "今夜 7 時の佐藤様。20 分ほど遅れるとのこと",
-		hoursAgo: 2,
+		at: [1, 18, 42],
 	},
 	{
 		title: "日時と人数をまとめて言う",
 		purpose: "create",
 		summary: "1 月 9 日（土）19:00 に 4 名で予約",
-		hoursAgo: 5,
+		at: [1, 16, 20],
 		rating: "good",
 	},
 	{
 		title: "本人の番号から «8 時に変えて»",
 		purpose: "change",
 		summary: "1 月 9 日（土）の予約を 19:00 から 20:00 へ変更",
-		hoursAgo: 9,
+		at: [1, 15, 5],
 	},
 	{
 		title: "駐車場は登録の文で答え、登録の無いことは «店の者から»",
 		purpose: null,
 		summary: "駐車場の場所を案内。もう 1 つの質問は折り返しが必要",
-		hoursAgo: 22,
+		at: [2, 17, 31],
 	},
 	{
 		title: "その日がぜんぶ満席なら、別の日を挙げる。合わなければキャンセル待ち",
 		purpose: "waitlist",
 		summary: "1 月 9 日（土）4 名。満席のためキャンセル待ちに登録",
-		hoursAgo: 27,
+		at: [2, 14, 10],
 	},
 	{
 		title: "取消は、復唱 → はい → 受付箱",
 		purpose: "cancel",
 		summary: "1 月 9 日（土）19:00 の 4 名を取り消し",
-		hoursAgo: 30,
+		at: [3, 13, 2],
 	},
-	{ title: "営業電話はつながず、伝言だけ受ける", purpose: null, summary: "営業の電話。伝言だけ預かり", hoursAgo: 47 },
+	{
+		title: "営業電話はつながず、伝言だけ受ける",
+		purpose: null,
+		summary: "営業の電話。伝言だけ預かり",
+		at: [3, 11, 25],
+	},
 	{
 		title: "承認制の店では «お取りしました» と言わない",
 		purpose: "create",
 		summary: "予約の希望。お店の返事待ち",
-		hoursAgo: 52,
+		at: [4, 19, 48],
 	},
 	{
 		title: "3 回続けて聞き取れなければ、店へ伝言する",
 		purpose: null,
 		summary: "聞き取れなかったため、折り返しのお願いとして預かり",
-		hoursAgo: 71,
+		at: [5, 20, 15],
 		rating: "bad",
 	},
 ];
@@ -71,7 +79,11 @@ const CALLS: readonly {
 /** 台本の題名を照合する。かっこの種類と空白の違いは無視する */
 const plain = (title: string) => title.replace(/[«»「」\s]/g, "");
 
-export async function writeCalls(tx: Tx, shop: Shop, nowMs: number): Promise<void> {
+export async function writeCalls(
+	tx: Tx,
+	shop: Shop,
+	{ nowMs, today }: { nowMs: number; today: string },
+): Promise<void> {
 	const settings = {
 		is_enabled: shop.key === "izakaya",
 		confirm_mode: "test",
@@ -98,7 +110,7 @@ export async function writeCalls(tx: Tx, shop: Shop, nowMs: number): Promise<voi
 	const calls: Prisma.callsCreateManyInput[] = [];
 	const turns: Prisma.turnsCreateManyInput[] = [];
 	const readbacks: Prisma.readbacksCreateManyInput[] = [];
-	for (const { title, purpose, summary, hoursAgo, rating } of CALLS) {
+	for (const { title, purpose, summary, at, rating } of CALLS) {
 		const scenario = SCENARIOS.find((item) => plain(item.title) === plain(title));
 		if (!scenario) throw new Error(`台本がありません: ${title}`);
 		const { session } = await play({
@@ -106,7 +118,8 @@ export async function writeCalls(tx: Tx, shop: Shop, nowMs: number): Promise<voi
 			store: { ...scenario.store, name: shop.name, nameReading: "ミホンサカバ" },
 		});
 		const id = seedId(`call:${scenario.id}`);
-		const startedMs = nowMs - hoursAgo * HOUR;
+		const [daysAgo, hour, minute] = at;
+		const startedMs = toInstant(addDays(today, -daysAgo), hour * 60 + minute, TIME_ZONE).getTime();
 		const lastMs = Math.max(...session.turns.map((turn) => turn.atMs)) - session.startedMs;
 		const endedAt = new Date(startedMs + lastMs + 6_000);
 		calls.push({

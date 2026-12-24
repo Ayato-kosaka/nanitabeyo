@@ -245,7 +245,7 @@ async function main(): Promise<void> {
 				await writePayments(tx, shop, days, nowMs);
 				await writeCoupons(tx, shop, context);
 				await writeAds(tx, shop, context);
-				await writeCalls(tx, shop, nowMs);
+				await writeCalls(tx, shop, context);
 				await writeMessages(tx, shop, context);
 				if (shop.key === "izakaya") await writeChannel(tx, shop, nowMs);
 				// 開いている端末に「初めから読み直す」を伝える。番号を戻すと、前の中身を持ったまま気づけない
