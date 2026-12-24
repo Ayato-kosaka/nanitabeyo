@@ -9,6 +9,7 @@
  * - 口コミや投稿を条件にする項目は持たない（店の広告とみなされうる）。
  */
 import { mulDiv } from "./money";
+import type { ReservationStatus } from "./reservationStatus";
 
 export const COUPON_BENEFITS = ["item", "amount_off", "percent_off"] as const;
 export type CouponBenefit = (typeof COUPON_BENEFITS)[number];
@@ -92,13 +93,13 @@ export type CouponUse = {
 	isOwnStore: boolean;
 	/** その店に来たことがあるか */
 	hasVisited: boolean;
-	/** この人が同じ店で使った・使う予定の来店日。取り消し・対象外になったものは入れない */
+	/** この人が同じクーポンを使った・使う予定の来店日。取り消し・対象外になったものは入れない */
 	otherVisitDates: readonly string[];
-	/** 今月あと何枚使えるか */
-	passesLeft: number;
+	/** 今月あと何枚使えるか。枚数の決まりが無ければ null */
+	passesLeft: number | null;
 	/** この予約にもう 1 枚ついている */
 	hasCouponOnReservation: boolean;
-	/** 同じ人が同じ店で使える間隔（日）。料金と同じく設定のデータから渡す */
+	/** 同じ人が次に使えるまでの日数。店がクーポンごとに決める。0 は毎回使える */
 	minDaysBetween: number;
 };
 export const COUPON_REFUSALS = [
@@ -126,11 +127,18 @@ export function refuseCoupon(coupon: Coupon, use: CouponUse): CouponRefusal | nu
 	if (use.hasCouponOnReservation) return "already_on_reservation";
 	if (coupon.audience === "first_visit" && use.hasVisited) return "first_visit_only";
 	if (use.otherVisitDates.some((date) => daysBetween(date, use.visitDate) < use.minDaysBetween)) return "used_recently";
-	if (use.passesLeft <= 0) return "no_pass_left";
+	if (use.passesLeft !== null && use.passesLeft <= 0) return "no_pass_left";
 	return null;
 }
 
-export const COUPON_REJECTIONS = ["not_visited", "not_paid", "bill_unknown", "below_min_spend"] as const;
+/** out_of_period: 予約のあとで、来店日がクーポンの期間の外へ変わった */
+export const COUPON_REJECTIONS = [
+	"not_visited",
+	"not_paid",
+	"bill_unknown",
+	"below_min_spend",
+	"out_of_period",
+] as const;
 export type CouponRejection = (typeof COUPON_REJECTIONS)[number];
 /**
  * 来店・会計のあと、1 組として数えるか。数えない理由は店に見せる。
@@ -144,4 +152,28 @@ export function rejectVisit(
 	if (visit.billMinor === null) return visit.isPosLinked || coupon.minSpendMinor > 0 ? "bill_unknown" : null;
 	if (visit.billMinor <= 0) return "not_paid";
 	return visit.billMinor < coupon.minSpendMinor ? "below_min_spend" : null;
+}
+
+/** 予約に付いたクーポンの状態。check は、会計の条件を満たしたかを店舗が確かめる必要があるもの */
+export const COUPON_USE_STATES = ["reserved", "check", "used", "not_used", "released"] as const;
+export type CouponUseState = (typeof COUPON_USE_STATES)[number];
+export type CouponProgress = { state: CouponUseState; reason: CouponRejection | null };
+
+/**
+ * 予約のいまの状態から、クーポンの状態を決める。
+ * 取り消しの取り消しや、来店の押し間違いの取り消しにもそのまま付いて行けるよう、前の状態は見ない。
+ */
+export function couponProgress(
+	coupon: Pick<Coupon, "minSpendMinor" | "validFrom" | "validUntil">,
+	reservation: { status: ReservationStatus; serviceDate: string; billMinor: number | null },
+): CouponProgress {
+	const { status, serviceDate, billMinor } = reservation;
+	if (status === "cancelled" || status === "deleted") return { state: "released", reason: null };
+	if (status === "no_show") return { state: "released", reason: "not_visited" };
+	const isInPeriod = coupon.validFrom <= serviceDate && serviceDate <= coupon.validUntil;
+	if (!isInPeriod) return { state: "released", reason: "out_of_period" };
+	if (status !== "paid" && status !== "left") return { state: "reserved", reason: null };
+	const reason = rejectVisit(coupon, { isVisited: true, isPosLinked: false, billMinor });
+	if (reason === null) return { state: "used", reason };
+	return { state: reason === "bill_unknown" ? "check" : "not_used", reason };
 }

@@ -106,6 +106,10 @@ export const API_ERROR_STATUS = {
 	FEE_CHANGED: 409,
 	/** 見せたカードの決まりが、店の変更で古くなった。見せ直してから、もう一度押してもらう */
 	TERMS_CHANGED: 409,
+	/** このクーポンは、この予約では使えない。details.reason に理由（shared/domain/coupon.ts）。予約はまだ確定していない */
+	COUPON_NOT_USABLE: 409,
+	/** もう予約に付いているクーポンの条件は変えられない。写して新しく作る */
+	COUPON_IN_USE: 409,
 	/** お金の状態が、押したときと変わっていた（もう請求した・免除した・返した） */
 	PAYMENT_STATE_CHANGED: 409,
 	/** 前の請求が決済会社の返事待ち */
@@ -113,6 +117,8 @@ export const API_ERROR_STATUS = {
 	/** 受取口座がまだ無い・使えない */
 	PAYMENT_ACCOUNT_NOT_READY: 409,
 	// 形は正しいが、規則に合わない
+	/** クーポンの条件が規則に合わない（景品の上限など）。details.problems に全部入る */
+	COUPON_INVALID: 422,
 	PIN_LENGTH: 422,
 	PIN_TOO_SIMPLE: 422,
 	STAFF_PIN_WRONG: 422,
