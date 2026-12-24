@@ -26,6 +26,10 @@ export const API_ERROR_STATUS = {
 	PERMISSION_DENIED: 403,
 	BUSINESS_ANONYMOUS_NOT_ALLOWED: 403,
 	ORGANIZATION_SUSPENDED: 403,
+	/** 自分に無い権限は、人に渡せない */
+	ROLE_NOT_ASSIGNABLE: 403,
+	/** 自分より強い人の役割・停止は変えられない */
+	MEMBER_NOT_EDITABLE: 403,
 	SECOND_FACTOR_REQUIRED: 403,
 	STEP_UP_REQUIRED: 403,
 	// 無い。属していない店・他店の予約もこれで返す（あることを教えない）
@@ -36,7 +40,12 @@ export const API_ERROR_STATUS = {
 	RESTAURANT_NOT_FOUND: 404,
 	RESERVATION_NOT_FOUND: 404,
 	STAFF_NOT_FOUND: 404,
+	MEMBER_NOT_FOUND: 404,
+	INVITATION_NOT_FOUND: 404,
+	STORE_GROUP_NOT_FOUND: 404,
 	DEVICE_NOT_FOUND: 404,
+	GUEST_NOT_FOUND: 404,
+	CHANNEL_NOT_CONNECTED: 404,
 	TIME_ZONE_NOT_FOUND: 404,
 	// 今の状態では受けられない
 	ALREADY_EXISTS: 409,
@@ -50,22 +59,93 @@ export const API_ERROR_STATUS = {
 	STORE_NOT_VERIFIED: 409,
 	STORE_ALREADY_VERIFIED: 409,
 	STORE_ALREADY_REGISTERED: 409,
+	/** 開いてから今までに、ほかの人が同じ所を直した。読み直してから、もう一度直してもらう */
+	EDITED_BY_OTHERS: 409,
+	/** 休みにする日に、もう受けた予約がある。件数を見せてから、もう一度押してもらう */
+	RESERVATIONS_AFFECTED: 409,
+	/** 公開できる条件がそろっていない。details.missing に足りないもの */
+	NOT_READY_TO_PUBLISH: 409,
+	CHANGE_REQUEST_PENDING: 409,
+	VERIFICATION_NOT_PENDING: 409,
 	STEP_UP_NOT_APPLICABLE: 409,
+	/** 店のページと結び付いていない店（練習用・申請中）。メニューと写真を持てない */
+	STORE_NOT_LINKED: 409,
+	/** お客さんに出しているメニューは消せない。先に下げる */
+	MENU_IS_PUBLISHED: 409,
+	/** 予約に使われているコースは消せない。止めるだけにする */
+	COURSE_IN_USE: 409,
 	SECOND_FACTOR_SETUP_REQUIRED: 409,
+	/** 動けるオーナーが 1 人もいなくなる */
+	LAST_OWNER: 409,
+	/** 自分の役割・停止は自分では変えられない */
+	CANNOT_CHANGE_SELF: 409,
+	MEMBER_ALREADY_EXISTS: 409,
+	MEMBER_SUSPENDED: 409,
+	/** ほかの会社にも入っている人の二段階は、1 つの会社の判断では外せない */
+	MEMBER_IN_OTHER_ORGANIZATION: 409,
+	INVITATION_ALREADY_SENT: 409,
+	INVITATION_EXPIRED: 409,
+	INVITATION_REVOKED: 409,
+	INVITATION_USED: 409,
+	/** 役割か招待が付いているまとまりは消せない（消すと、その人たちが店に入れなくなる） */
+	STORE_GROUP_IN_USE: 409,
+	CHANNEL_ALREADY_CONNECTED: 409,
 	/** 同じ鍵で、前と違う中身が届いた */
 	IDEMPOTENCY_KEY_REUSED: 409,
 	/** 予約の変更で、同意したキャンセル料の上限を越える。もう一度同意が要る */
 	NEW_CONSENT_REQUIRED: 409,
 	/** 客に見せたキャンセル料より高くなっていた。見せ直してから、もう一度押してもらう */
 	FEE_CHANGED: 409,
+	/** 見せたカードの決まりが、店の変更で古くなった。見せ直してから、もう一度押してもらう */
+	TERMS_CHANGED: 409,
+	/** お金の状態が、押したときと変わっていた（もう請求した・免除した・返した） */
+	PAYMENT_STATE_CHANGED: 409,
+	/** 前の請求が決済会社の返事待ち */
+	PAYMENT_IN_PROGRESS: 409,
+	/** 受取口座がまだ無い・使えない */
+	PAYMENT_ACCOUNT_NOT_READY: 409,
 	// 形は正しいが、規則に合わない
 	PIN_LENGTH: 422,
 	PIN_TOO_SIMPLE: 422,
 	STAFF_PIN_WRONG: 422,
+	/** 出す品が 1 つも無いメニューは公開できない */
+	MENU_EMPTY: 422,
+	/** メニュー・写真などの数の上限 */
+	TOO_MANY_ROWS: 422,
+	/** 画像として読めない（壊れている・画像ではない） */
+	IMAGE_UNREADABLE: 422,
+	IMAGE_TOO_LARGE: 422,
+	GUEST_NAME_MISMATCH: 422,
+	/** 差し込みの抜け・使えない差し込み。details.problems に全部入る */
+	MESSAGE_TEXT_INVALID: 422,
+	MESSAGE_KIND_REQUIRED: 422,
+	MESSAGE_NO_CONTACT: 422,
+	/** 店の確認の番号が違う。details.attemptsLeft に残りの回数 */
+	VERIFICATION_CODE_WRONG: 422,
+	VERIFICATION_CODE_EXPIRED: 422,
+	/** その確かめ方が使えない（店の電話を持っていない・携帯の番号でないなど） */
+	VERIFICATION_METHOD_UNAVAILABLE: 422,
+	/** 電話をかけてよい時間の外 */
+	OUTSIDE_CALL_HOURS: 422,
+	/** 公式サイトに目印が見つからない */
+	WEBSITE_MARK_NOT_FOUND: 422,
+	/** 画像か PDF ではない・大きすぎる */
+	DOCUMENT_NOT_ACCEPTED: 422,
+	HOURS_INVALID: 422,
+	/** カードの決まりの書き間違い。details.problems に全部入る */
+	PAYMENT_POLICY_INVALID: 422,
+	/** 請求・返金できる額を外れている。details.minMinor・maxMinor */
+	AMOUNT_OUT_OF_RANGE: 422,
+	/** 来店の予定日から日がたちすぎて、もう請求できない */
+	FEE_CLAIM_EXPIRED: 422,
+	/** 書き出す行が多すぎる。期間を短くする */
+	EXPORT_TOO_LARGE: 422,
 	// 回数の上限
 	TOO_MANY_REQUESTS: 429,
 	TOO_MANY_ATTEMPTS: 429,
 	STAFF_PIN_BLOCKED: 429,
+	/** 同じ招待は 1 日 5 通まで */
+	INVITATION_SEND_LIMIT: 429,
 	// 設定が無い・相手が落ちている・止めている
 	NOT_CONFIGURED: 503,
 	SERVICE_UNAVAILABLE: 503,
