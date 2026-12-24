@@ -243,7 +243,7 @@ test("お試しのグルメサイト: 予約を登録すると、内容がその
 			path: "/channels/practice-site",
 			body: { type: "book", partySize: 2, guestName: "見本 太郎", isSentTwice: false },
 		});
-	await expect(page.getByText("グルメサイトから予約が届きました")).toBeVisible();
+	await expect(page.getByText("グルメサイトから予約を受信しました")).toBeVisible();
 });
 
 test("受付箱: 本日以外の予約の通知も、予約を開かずに確認済みにできる", async ({ page }) => {
