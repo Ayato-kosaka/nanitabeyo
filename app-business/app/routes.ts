@@ -121,6 +121,7 @@ export default [
 	route("ops", "routes/ops/layout.tsx", [
 		index("routes/ops/verifications.tsx"),
 		route("reviews", "routes/ops/reviews.tsx"),
+		route("leads", "routes/ops/leads.tsx"),
 		route("support", "routes/ops/support.tsx"),
 		route("announcements", "routes/ops/announcements.tsx"),
 	]),

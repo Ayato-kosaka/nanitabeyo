@@ -28,7 +28,7 @@ for (const scope of ["store", "org"] as const) {
 	});
 }
 
-const PUBLIC = ["/", "/features", "/pricing", "/flow", "/terms", "/privacy"];
+const PUBLIC = ["/", "/features", "/demo", "/pricing", "/flow", "/terms", "/privacy"];
 for (const theme of ["light", "dark"] as const) {
 	test(`ログインの外の画面（${theme === "light" ? "明るい" : "暗い"}）`, async ({ page, guard }) => {
 		test.slow();
@@ -99,15 +99,19 @@ test("部品の見本", async ({ page, guard }) => {
 	await expectAccessible(page);
 });
 
-test("紹介のページは JavaScript を 1 本も読まない。無い住所は 404 を返す @smoke", async ({ page, request, guard }) => {
+test("紹介のページは、申込みフォームと見本の台帳のほかに JavaScript を読まない。無い住所は 404 を返す @smoke", async ({
+	page,
+	request,
+	guard,
+}) => {
 	guard.allow(NETWORK_NOISE);
 	const scripts: string[] = [];
 	page.on("request", (sent) => sent.resourceType() === "script" && scripts.push(sent.url()));
-	for (const path of PUBLIC) {
+	for (const path of PUBLIC.filter((item) => item !== "/demo")) {
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	}
-	expect(scripts).toEqual([]);
+	expect(scripts.map((url) => new URL(url).pathname)).toEqual(["/lp.js"]);
 	expect((await request.get("/no-such-page")).status()).toBe(404);
 	expect((await request.get("/app/demo/ledger")).status()).toBe(200);
 });

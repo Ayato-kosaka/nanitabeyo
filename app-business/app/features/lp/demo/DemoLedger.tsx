@@ -28,7 +28,8 @@ const ACTIONS: readonly { action: DemoAction; label: string; done: string }[] = 
 ];
 const SLOTS = 20;
 const MIN_SLOT_WIDTH = 24;
-const disabled = "disabled:cursor-not-allowed disabled:opacity-60";
+// disabled にすると、選択した直後にフォーカスが外れ、キーボードの操作が先頭へ戻る
+const disabled = "aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 
 export function DemoLedger() {
 	const [start] = useState(initialBoard);
@@ -64,6 +65,7 @@ export function DemoLedger() {
 		if (card) board.firstElementChild?.scrollTo({ left: card.offsetLeft - LABEL_WIDTH - MIN_SLOT_WIDTH, behavior });
 	}, [turn, movedId]);
 	const perform = (action: DemoAction) => {
+		if (steps.some((step) => step.action === action)) return;
 		setSteps([...steps, apply(state, action, turn)]);
 		setTurn(turn + 1);
 		setIsUndone(false);
@@ -85,13 +87,13 @@ export function DemoLedger() {
 					<button
 						key={action}
 						type="button"
-						disabled={steps.some((step) => step.action === action)}
+						aria-disabled={steps.some((step) => step.action === action)}
 						onClick={() => perform(action)}
 						className={cx(index === 0 ? ctaClass : subCtaClass, disabled)}>
 						{label}
 					</button>
 				))}
-				<button type="button" disabled={!last} onClick={goBack} className={cx(subCtaClass, disabled)}>
+				<button type="button" aria-disabled={!last} onClick={goBack} className={cx(subCtaClass, disabled)}>
 					元に戻す
 				</button>
 			</div>

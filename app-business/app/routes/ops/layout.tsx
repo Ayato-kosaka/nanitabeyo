@@ -40,6 +40,7 @@ function OperatorOnly() {
 				items={[
 					{ to: "/ops", label: "本人確認" },
 					{ to: "/ops/reviews", label: "店舗の申請" },
+					{ to: "/ops/leads", label: "導入の申込み" },
 				]}
 			/>
 			<Outlet />

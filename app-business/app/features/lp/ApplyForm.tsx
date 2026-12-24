@@ -126,7 +126,7 @@ export function ApplyForm() {
 					)}
 				</LeadField>
 				{/* 自動投稿だけが入力する欄。読み上げと Tab の移動からは外す */}
-				<div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
+				<div aria-hidden="true" className="absolute left-[-9999px]">
 					<label>
 						Website
 						<input name="website" tabIndex={-1} autoComplete="off" />
