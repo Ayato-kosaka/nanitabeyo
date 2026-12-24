@@ -12,14 +12,51 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
 const RULES = [
-	[/(?:目印|矢印|旗印)?印(?=[をがはにのも、。」]|$)|(?:^|[^目矢])印[をがはに]/, "フラグ・確認用コード・チェック・アイコン", ["矢印"]],
+	[
+		/(?:目印|矢印|旗印)?印(?=[をがはにのも、。」]|$)|(?:^|[^目矢])印[をがはに]/,
+		"フラグ・確認用コード・チェック・アイコン",
+		["矢印"],
+	],
 	[/持ち出[しす]/, "費用なら «自己負担額»、データなら «ダウンロード»", []],
 	[/つまんで/, "ドラッグして", []],
 	[/おごっ|おごり/, "無料", []],
 	[/止める線/, "上限額", []],
+	[/もう一度/, "再度", []],
+	[/選(?:んで|ぶと|び直|びます)/, "選択して・選択すると・選択し直す", ["お選び"]],
+	[/電話の ?AI/, "電話 AI", []],
+	[/(?:空き|空席)待ち/, "キャンセル待ち", []],
+	[/つな(?:げて|ぎます|ぐに)/, "連結・連携・接続", []],
+	[
+		/(?:^|[^お])店(?=[のをにがはでとへ、。])/,
+		"店舗",
+		[
+			"喫茶店",
+			"本店",
+			"支店",
+			"全店",
+			"閉店",
+			"開店",
+			"来店",
+			"退店",
+			"入店",
+			"他店",
+			"飲食店",
+			"系列店",
+			"当店",
+			"加盟店",
+		],
+	],
+	[/いま(?=[のはでを、]|使|お使|開)/, "現在", []],
+	[/さがす|さがし/, "検索", []],
+	[/お店の画面/, "店舗管理画面", []],
+	[/作り直/, "再発行・再作成", []],
+	[/困っ(?:た|て)/, "ヘルプ・お困りの場合", []],
+	[/番号が違/, "番号が正しくありません", []],
+	[/受けました/, "受け付けました・承認しました", []],
 ];
 const TARGET = /^app-business\/app\/.*\.tsx?$/;
-const SKIP = /\.(test|spec)\.tsx?$/;
+// words: 検索用の別名（店舗で使われる話し言葉を、わざと並べている）。dev/: 運営に見せない部品の見本
+const SKIP = /\.(test|spec)\.tsx?$|\/dev\//;
 
 /** 行コメントとブロックコメントを空白にする（行番号は変えない）。文字列の中の // は残す */
 function stripComments(source) {
@@ -32,6 +69,7 @@ function stripComments(source) {
 export function findWording(source) {
 	const found = [];
 	stripComments(source)
+		.replace(/\bwords: "[^"]*"/g, "")
 		.split("\n")
 		.forEach((line, index) => {
 			for (const [pattern, use, allowed] of RULES) {
@@ -53,6 +91,10 @@ if (process.argv.includes("--selftest")) {
 		["/* 目印を\n置く */ const a = 1;", 0],
 		['print: "印刷する"', 0],
 		['url: "https://example.com/印を"', 1],
+		['retry: "もう一度お試しください"', 1],
+		['lead: "店の設定です"', 1],
+		['lead: "お店に連絡します。閉店の30分前まで"', 0],
+		['{ title: "連結する卓", words: "空席待ち" }', 0],
 	];
 	const failed = cases.filter(([source, count]) => findWording(source).length !== count);
 	if (failed.length) {
@@ -75,5 +117,7 @@ if (violations.length === 0) {
 }
 for (const { file, line, word, use, text } of violations)
 	console.error(`${file}:${line} «${word}» → ${use}\n    ${text}`);
-console.error(`\n業務で使わない言い方が ${violations.length} 件あります。CLAUDE.md「業務文書の用語・文体で書く」を参照。`);
+console.error(
+	`\n業務で使わない言い方が ${violations.length} 件あります。CLAUDE.md「業務文書の用語・文体で書く」を参照。`,
+);
 process.exit(1);

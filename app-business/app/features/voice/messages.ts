@@ -242,7 +242,7 @@ export const settingsMessages = defineMessages({
 	hoursError: "曜日を選び、終了は開始より後の時刻にしてください。",
 	// よくある質問
 	factsTitle: "よくある質問への回答",
-	factsBody: "登録のない質問には「店の者から折り返します」と回答し、伝言を残します。",
+	factsBody: "登録のない質問には、店舗から折り返し連絡する旨を回答し、伝言を残します。",
 	pageFacts: "店舗ページから回答する内容",
 	pageFactsEmpty: "店舗ページに登録がありません。駐車場や支払い方法を登録すると、電話でも回答できます。",
 	openPage: "店舗ページの情報を開く",
