@@ -58,6 +58,8 @@ export const ALERTS = {
 	"data.exported": rule("account", "owners", true, "always"),
 	"organization.changed": rule("account", "owners", true, "always"),
 	"support.replied": rule("account", "person", true, "always"),
+	/** 運営からのお知らせ。メールは、運営が必要と判断したものだけを個別に積む */
+	"service.announced": rule("account", "owners", true, "none"),
 } as const satisfies Record<string, AlertRule>;
 export type AlertEvent = keyof typeof ALERTS;
 export const ALERT_EVENTS = Object.keys(ALERTS) as [AlertEvent, ...AlertEvent[]];
@@ -170,6 +172,10 @@ export type AlertParams = {
 	action?: string | null;
 	device?: string | null;
 	subject?: string | null;
+	/** 運営が書いた文（お知らせの本文・掲載を停止した理由） */
+	body?: string | null;
+	/** 掲載を停止したもの */
+	contentKind?: "photo" | "news" | "reply";
 	/** 成立する日時（ISO） */
 	until?: string | null;
 };
@@ -183,6 +189,7 @@ const untilText = (iso: string | null | undefined) => {
 };
 const by = (name: string | null | undefined) => (name ? `${name}さんが` : "");
 const person = (params: AlertParams) => (params.personName ? `${params.personName}さん` : "メンバー");
+const CONTENT_NAMES = { photo: "写真", news: "お知らせ", reply: "口コミへの返信" } as const;
 const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> = {
 	"store.verified": (p) => ({
 		title: "店舗の確認が完了しました",
@@ -195,6 +202,10 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	"store.verification_revoked": (p) => ({
 		title: "店舗の確認が取り消されました",
 		body: `${p.storeName ?? "店舗"}のネット予約の受付を停止しました。`,
+	}),
+	"content.unpublished": (p) => ({
+		title: `${p.contentKind ? CONTENT_NAMES[p.contentKind] : "内容"}の掲載を停止しました`,
+		body: `${p.storeName ?? "店舗"}で公開中の内容を確認し、なに食べよ運営が掲載を停止しました。理由: ${p.body ?? "お問い合わせください"}\n内容を変更すると、再度公開できます。`,
 	}),
 	"campaign.approved": (p) => ({
 		title: "投稿の募集が承認されました",
@@ -277,11 +288,14 @@ export function alertText(event: AlertEvent, params: AlertParams): AlertText {
 			};
 		case "support.replied":
 			return { title: "お問い合わせに返信がありました", body: params.subject ?? "" };
+		case "service.announced":
+			return { title: params.subject ?? "なに食べよ運営からのお知らせ", body: params.body ?? "" };
 		default:
 			return { title: "お知らせ", body: "" };
 	}
 }
 
+const CONTENT_PATHS = { photo: "photos", news: "news", reply: "voices" } as const;
 /** 通知を選択したときに開く画面 */
 export function alertPath(
 	event: AlertEvent,
@@ -290,6 +304,7 @@ export function alertPath(
 ): string {
 	switch (event) {
 		case "store.review":
+			if (storeId && params.contentKind) return `/app/${storeId}/${CONTENT_PATHS[params.contentKind]}`;
 			return storeId ? `/app/${storeId}/setup` : "/app/org";
 		case "campaign.reviewed":
 			return storeId ? `/app/${storeId}/ads` : "/app";
@@ -307,6 +322,8 @@ export function alertPath(
 			return params.action === "security.updated" ? "/app/org/security" : "/app";
 		case "support.replied":
 			return params.threadId ? `/app/help?thread=${params.threadId}` : "/app/help";
+		case "service.announced":
+			return "/app/notifications";
 		default:
 			return storeId ? `/app/${storeId}/inbox` : "/app";
 	}

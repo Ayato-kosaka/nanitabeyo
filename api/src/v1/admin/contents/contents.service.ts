@@ -1,0 +1,328 @@
+import { Injectable } from '@nestjs/common';
+import type { Page } from '@shared/contracts/common';
+import type {
+  contentReportDecisionInput,
+  OpsContent,
+  OpsContentKind,
+  OpsContentReport,
+  opsContentInput,
+  opsQueueInput,
+  OpsStoreReport,
+  storeReportDecisionInput,
+} from '@shared/contracts/ops';
+import { REPORT_ANSWER_DAYS } from '@shared/contracts/voices';
+import type { ContentReportReasonCode } from '@shared/v1/constants/contentReports';
+import type { RestaurantReportField } from '@shared/v1/constants/restaurantReports';
+import type { z } from 'zod';
+import { Prisma } from '../../../../../shared/prisma/client';
+import {
+  AuditService,
+  BusinessTransaction,
+  conflict,
+  findOwnerIds,
+  notFound,
+  publishAlert,
+  type Tx,
+} from '../../../core/business';
+import {
+  afterCursor,
+  VideosService,
+  writeCursor,
+} from '../../business/content/videos.service';
+import { toStoreImage } from '../../business/media/store-image-files';
+import { STORE_NAME, storeNameOf } from '../../business/stores/store-name';
+
+type ContentRow = {
+  kind: OpsContentKind;
+  id: string;
+  store_id: string;
+  store_name: string;
+  title: string | null;
+  body: string | null;
+  image_path: string | null;
+  at: Date;
+};
+
+const DAY_MS = 86_400_000;
+/** 店舗が掲載しているもの。お客様に表示していない下書き・閉店した店舗・練習用の店舗は含めない */
+const PUBLISHED = Prisma.sql`
+  SELECT 'photo' AS kind, id, owner_store_id, caption AS title, NULL AS body, image_path, created_at AS at
+  FROM restaurant_photos WHERE is_published
+  UNION ALL
+  SELECT 'news', id, owner_store_id, title, body, image_path, updated_at
+  FROM restaurant_news WHERE is_published AND ends_at > now()
+  UNION ALL
+  SELECT 'reply', id, owner_store_id, NULL, body, NULL, updated_at
+  FROM restaurant_replies WHERE is_published`;
+
+/**
+ * #2194 掲載内容の審査。店舗が公開した内容と、口コミ・投稿・店舗情報への報告。
+ *
+ * 【設計】
+ * - 店舗の掲載は、公開の前に止めない（公開後に確認する）。止めたときは、理由を必ず店舗のオーナーへ知らせる。
+ * - 利用者の口コミ・投稿は、ここから削除しない。削除は取り消せず、通報だけを根拠に消すと、低い評価を
+ *   消すための通報が増える。運営は「掲載を継続する」か「責任者に確認を依頼する」までを決める。
+ */
+@Injectable()
+export class ContentsService {
+  constructor(
+    private readonly transaction: BusinessTransaction,
+    private readonly videos: VideosService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async published(
+    input: z.output<typeof opsContentInput>,
+  ): Promise<Page<OpsContent>> {
+    const rows = await this.transaction.db.$queryRaw<ContentRow[]>`
+      SELECT content.kind, content.id, content.owner_store_id AS store_id, content.title, content.body,
+        content.image_path, content.at, COALESCE(store.display_name, restaurant.name, '') AS store_name
+      FROM (${PUBLISHED}) content
+      JOIN business.stores store ON store.id = content.owner_store_id
+      LEFT JOIN restaurants restaurant ON restaurant.id = store.restaurant_id
+      WHERE store.verification_status = 'verified' AND store.status <> 'closed'
+        ${input.kind ? Prisma.sql`AND content.kind = ${input.kind}` : Prisma.empty}
+        ${afterCursor(input.cursor, Prisma.sql`content.at`, Prisma.sql`content.id`)}
+      ORDER BY date_trunc('milliseconds', content.at) DESC, content.id DESC LIMIT ${input.limit + 1}`;
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        kind: row.kind,
+        id: row.id,
+        storeId: row.store_id,
+        storeName: row.store_name,
+        title: row.title,
+        body: row.body,
+        imageUrl: toStoreImage(row.image_path)?.fullUrl ?? null,
+        publishedMs: row.at.getTime(),
+      })),
+      nextCursor:
+        rows.length > input.limit && last
+          ? writeCursor(last.at, last.id)
+          : null,
+    };
+  }
+
+  async unpublish(
+    kind: OpsContentKind,
+    id: string,
+    reason: string,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const storeId = await this.hide(tx, kind, id);
+      const store = await tx.stores.findUniqueOrThrow({
+        where: { id: storeId },
+        select: { organization_id: true },
+      });
+      const change = {
+        organizationId: store.organization_id,
+        storeId,
+      };
+      await this.audit.record(tx, {
+        ...change,
+        action: 'content.unpublished',
+        targetType: kind,
+        targetId: id,
+        detail: { reason },
+      });
+      await publishAlert(tx, {
+        ...change,
+        event: 'store.review',
+        memberIds: await findOwnerIds(tx, store.organization_id),
+        params: {
+          action: 'content.unpublished',
+          contentKind: kind,
+          body: reason,
+        },
+        key: `${kind}:${id}:${Date.now()}`,
+      });
+    });
+  }
+
+  /** 公開を止めて、掲載していた店舗の ID を返す。すでに止まっているものは、ほかの担当者が先に対応している */
+  private async hide(
+    tx: Tx,
+    kind: OpsContentKind,
+    id: string,
+  ): Promise<string> {
+    const [row] =
+      kind === 'photo'
+        ? await tx.$queryRaw<{ store_id: string }[]>`
+          UPDATE restaurant_photos SET is_published = false
+          WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
+        : kind === 'news'
+          ? await tx.$queryRaw<{ store_id: string }[]>`
+          UPDATE restaurant_news SET is_published = false, updated_at = now(), lock_no = lock_no + 1
+          WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
+          : await tx.$queryRaw<{ store_id: string }[]>`
+          UPDATE restaurant_replies SET is_published = false, updated_at = now(), lock_no = lock_no + 1
+          WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`;
+    if (!row) throw conflict('EDITED_BY_OTHERS');
+    return row.store_id;
+  }
+
+  // ---- 店舗情報の誤りの報告 ----
+
+  async storeReports({
+    status,
+    limit,
+  }: z.output<typeof opsQueueInput>): Promise<OpsStoreReport[]> {
+    const isPending = status === 'pending';
+    const { db } = this.transaction;
+    const rows = await db.restaurant_reports.findMany({
+      where: {
+        store_id: { not: null },
+        ...(isPending
+          ? {
+              status: 'pending',
+              // 回答の期限までは、店舗の対応を待つ
+              OR: [
+                { store_answer: { not: null } },
+                {
+                  created_at: {
+                    lt: new Date(Date.now() - REPORT_ANSWER_DAYS * DAY_MS),
+                  },
+                },
+              ],
+            }
+          : { status: { not: 'pending' } }),
+      },
+      orderBy: isPending ? { created_at: 'asc' } : { resolved_at: 'desc' },
+      take: limit,
+      include: { restaurants: { select: { name: true } } },
+    });
+    const stores = await db.stores.findMany({
+      where: { id: { in: rows.flatMap((row) => row.store_id ?? []) } },
+      select: { id: true, ...STORE_NAME },
+    });
+    const names = new Map(
+      stores.map((store) => [store.id, storeNameOf(store)]),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      storeName: names.get(row.store_id ?? '') ?? row.restaurants.name,
+      restaurantId: row.restaurant_id,
+      field: row.field as RestaurantReportField,
+      currentValue: row.field === 'name' ? row.restaurants.name : null,
+      proposedValue: row.proposed_value,
+      storeAnswer: row.store_answer as OpsStoreReport['storeAnswer'],
+      createdMs: row.created_at.getTime(),
+      storeAnsweredMs: row.store_answered_at?.getTime() ?? null,
+      status: row.status as OpsStoreReport['status'],
+      note: row.resolution_note,
+    }));
+  }
+
+  async decideStoreReport(
+    id: string,
+    { decision, note }: z.output<typeof storeReportDecisionInput>,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const { count } = await tx.restaurant_reports.updateMany({
+        where: { id, store_id: { not: null }, status: 'pending' },
+        data: {
+          status: decision,
+          resolution_note: note ?? null,
+          resolved_at: new Date(),
+          updated_at: new Date(),
+          lock_no: { increment: 1 },
+        },
+      });
+      if (count === 0) throw conflict('EDITED_BY_OTHERS');
+    });
+  }
+
+  // ---- 口コミ・投稿への通報 ----
+
+  async contentReports({
+    status,
+    limit,
+  }: z.output<typeof opsQueueInput>): Promise<OpsContentReport[]> {
+    const isPending = status === 'pending';
+    const rows = await this.transaction.db.$queryRaw<
+      {
+        id: string;
+        target_type: string;
+        reason_code: string;
+        reason_text: string | null;
+        status: string;
+        resolution_note: string | null;
+        created_at: Date;
+        restaurant_name: string | null;
+        is_from_store: boolean;
+        comment: string | null;
+        rating: number | null;
+        media_id: string | null;
+        is_removed: boolean;
+      }[]
+    >`
+      SELECT report.id, report.target_type, report.reason_code, report.reason_text, report.status,
+        report.resolution_note, report.created_at, restaurant.name AS restaurant_name,
+        EXISTS (SELECT 1 FROM business.audit_logs log
+          WHERE log.store_id IN (SELECT id FROM business.stores WHERE restaurant_id = dish.restaurant_id)
+            AND log.action = 'voice.flagged' AND log.target_id = report.target_id::text
+            AND log.actor_id IN (SELECT id FROM business.members WHERE user_id = report.reporter_user_id)) AS is_from_store,
+        review.comment, review.rating::int AS rating,
+        COALESCE(review.created_dish_media_id, media.id) AS media_id,
+        COALESCE(review.id, media.id) IS NULL OR COALESCE(review.deleted_at, media.deleted_at) IS NOT NULL AS is_removed
+      FROM content_reports report
+      LEFT JOIN dish_reviews review ON report.target_type = 'dish_reviews' AND review.id = report.target_id
+      LEFT JOIN dish_media media ON report.target_type = 'dish_media' AND media.id = report.target_id
+      LEFT JOIN dishes dish ON dish.id = COALESCE(review.dish_id, media.dish_id)
+      LEFT JOIN restaurants restaurant ON restaurant.id = dish.restaurant_id
+      WHERE report.status IN (${Prisma.join(isPending ? ['pending', 'reviewing'] : ['actioned', 'rejected'])})
+      ORDER BY ${
+        isPending
+          ? Prisma.sql`report.created_at ASC`
+          : Prisma.sql`report.resolved_at DESC NULLS LAST`
+      }, report.id LIMIT ${limit}`;
+    const posts = await this.videos.posts(
+      rows.flatMap((row) => row.media_id ?? []),
+    );
+    return rows.map((row) => {
+      const post = row.media_id ? posts.get(row.media_id) : undefined;
+      return {
+        id: row.id,
+        kind: row.target_type === 'dish_reviews' ? 'review' : 'post',
+        restaurantName: row.restaurant_name,
+        isFromStore: row.is_from_store,
+        reason: row.reason_code as ContentReportReasonCode,
+        detail: row.reason_text,
+        comment: row.comment || null,
+        rating: row.rating,
+        thumbnailUrl: post?.thumbnailUrl ?? null,
+        url: post?.url ?? null,
+        isRemoved: row.is_removed,
+        createdMs: row.created_at.getTime(),
+        status: row.status as OpsContentReport['status'],
+        note: row.resolution_note,
+      };
+    });
+  }
+
+  async decideContentReport(
+    id: string,
+    { decision, note }: z.output<typeof contentReportDecisionInput>,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const report = await tx.content_reports.findUnique({ where: { id } });
+      if (!report) throw notFound('NOT_FOUND');
+      const isKept = decision === 'keep';
+      const { count } = await tx.content_reports.updateMany({
+        where: {
+          id,
+          status: { in: isKept ? ['pending', 'reviewing'] : ['pending'] },
+        },
+        data: {
+          status: isKept ? 'rejected' : 'reviewing',
+          resolution_note: note ?? report.resolution_note,
+          resolved_at: isKept ? new Date() : null,
+          updated_at: new Date(),
+          lock_no: { increment: 1 },
+        },
+      });
+      if (count === 0) throw conflict('EDITED_BY_OTHERS');
+    });
+  }
+}

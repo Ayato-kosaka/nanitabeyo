@@ -1,8 +1,8 @@
 import { findScreen, isVisible, screenPath, type Access } from "../../../nav/screens";
 
-/** 設定の 1 つ。`words` は、店舗で使われる別の呼び方。ほかの台帳の用語で検索しても見つかるようにする */
+/** 設定の 1 つ。`path` は店舗の画面。会社の画面は `org/` で始める。`words` は、店舗で使われる別の呼び方。ほかの台帳の用語で検索しても見つかるようにする */
 type Entry = { path: string; title: string; words: string };
-const ENTRIES: readonly Entry[] = [
+export const ENTRIES: readonly Entry[] = [
 	{ path: "settings/reception", title: "ネット受付の開始と停止", words: "ネット受付 web 停止 再開 オンライン" },
 	{ path: "settings/reception", title: "予約の確定方法", words: "即時 承認 リクエスト 仮予約 自動確定" },
 	{ path: "settings/reception", title: "ネット予約の受付人数", words: "最大 最少 上限 団体 大人数 組数" },
@@ -35,6 +35,35 @@ const ENTRIES: readonly Entry[] = [
 	{ path: "settings/payments", title: "決済とキャンセル料", words: "事前決済 カード 預かり 無断 ノーショー" },
 	{ path: "settings/integrations", title: "外部サービスとの連携", words: "予約サイト グルメサイト 同期" },
 	{ path: "settings/pos", title: "レジ（POS）との連携", words: "会計 伝票 接続キー 卓の対応 埋め込み" },
+	{ path: "settings/voice", title: "電話 AI の応答", words: "自動応答 留守番 音声 転送 着信 電話番号" },
+	{ path: "settings/voice", title: "電話 AI が対応する時間", words: "営業時間外 出られないとき 混雑時 自動応答" },
+	{
+		path: "settings/import",
+		title: "顧客リストの取り込み",
+		words: "インポート 移行 乗り換え CSV エクセル 顧客台帳 移す",
+	},
+	{
+		path: "settings/import",
+		title: "予約の取り込み",
+		words: "インポート 移行 乗り換え CSV エクセル 予約台帳 過去の来店 移す",
+	},
+	{ path: "settings/import", title: "取り込みの取り消し", words: "インポート 元に戻す 削除 間違えた 履歴" },
+	{ path: "page/calendar", title: "ネット受付を停止する日", words: "臨時 停止日 受付停止 貸切 満席" },
+	{ path: "photos", title: "店舗の写真", words: "画像 外観 内観 料理 メイン カバー 差し替え" },
+	{ path: "news", title: "お知らせの掲載", words: "告知 ニュース 新着 案内 期間限定" },
+	{ path: "videos", title: "動画・SNS の投稿の掲載", words: "リール ショート インスタ TikTok YouTube 連携" },
+	{ path: "voices", title: "口コミへの返信", words: "レビュー 評価 コメント 通報 返信" },
+	{ path: "voices", title: "店舗情報の修正依頼への回答", words: "間違い 誤り 報告 訂正" },
+	{ path: "menus", title: "メニューと価格", words: "料理 ドリンク 値段 品 追加 アレルギー 翻訳 英語" },
+	{ path: "menus", title: "売り切れの設定", words: "品切れ 欠品 終了 今日だけ" },
+	{ path: "menus/import", title: "メニュー表の写真からの登録", words: "読み取り 撮影 インポート 取り込み AI" },
+	{ path: "courses", title: "コースと飲み放題", words: "宴会 プラン 放題 最少人数" },
+	{ path: "coupons", title: "クーポン", words: "特典 割引 サービス" },
+	{ path: "org/members", title: "メンバーの招待と役割", words: "権限 ログイン 追加 退職 店長 スタッフ アカウント" },
+	{ path: "org/security", title: "二段階認証とログインの管理", words: "セキュリティ パスワード 認証 必須" },
+	{ path: "org/billing", title: "利用料と請求書", words: "料金 支払い カード 明細 領収書 契約" },
+	{ path: "org/payouts", title: "売上の受取口座", words: "入金 振込 銀行 口座" },
+	{ path: "org/audit", title: "操作履歴", words: "ログ だれが いつ 変更した人" },
 ];
 
 /** ひらがなとカタカナ・全角と半角・大文字小文字を同じものとして探す */
@@ -59,7 +88,7 @@ export function searchEntries(text: string, storeId: string, access: Access): Fo
 		.filter(Boolean);
 	if (words.length === 0) return [];
 	return ENTRIES.flatMap((entry) => {
-		const screen = findScreen(`/app/${storeId}/${entry.path}`);
+		const screen = findScreen(entry.path.startsWith("org/") ? `/app/${entry.path}` : `/app/${storeId}/${entry.path}`);
 		if (!screen || !isVisible(screen, access)) return [];
 		const all = normalize(`${entry.title}${entry.words}`);
 		if (!words.every((word) => all.includes(word))) return [];
