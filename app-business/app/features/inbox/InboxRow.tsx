@@ -42,6 +42,8 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const { reservation } = entry;
 	const date = reservation?.serviceDate ?? today;
 	const { run } = useLedgerActions(date);
+	// 受付箱の項目は、どの日の台帳にも入っている。読み込み済みの本日の台帳で記録する（通信が無くても操作できる）
+	const { run: runInbox } = useLedgerActions(today);
 	const { send, isBusy } = useSend("inbox");
 	const [open, setOpen] = useState<"merge" | "assign" | null>(null);
 	const [isAnswering, setIsAnswering] = useState(false);
@@ -52,7 +54,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const canWrite = can("reservation:write");
 	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
-	const resolve = () => void run({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
+	const resolve = () => void runInbox({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
 	const answer = async (row: InboxReservation, action: Extract<ReservationAction, "confirm" | "decline">) => {
 		setIsAnswering(true);
 		// ほかの日の予約は、その日の台帳を読んでから判定する（卓が残っているかを手元でも確かめるため）
@@ -79,7 +81,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 		const sent = await send("POST", "/messages/send", { reservationId: row.id, requestId: crypto.randomUUID() });
 		if (sent.ok) {
 			showToast({ message: t("resent") });
-			void run({ type: "inbox.resolve", id: entry.id });
+			void runInbox({ type: "inbox.resolve", id: entry.id });
 		}
 	};
 
@@ -117,7 +119,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					{
 						key: "reopen",
 						label: t("reopen"),
-						onSelect: () => void run({ type: "inbox.reopen", id: entry.id }, { done: t("reopened") }),
+						onSelect: () => void runInbox({ type: "inbox.reopen", id: entry.id }, { done: t("reopened") }),
 					},
 				]),
 		...(isOpen && canWrite && !isDemo && !isOffline

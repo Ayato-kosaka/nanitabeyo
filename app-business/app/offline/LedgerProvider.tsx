@@ -178,6 +178,8 @@ export function useSubmit(): (command: LedgerCommand, serviceDate: string) => Pr
 	return useCallback(
 		async (command, serviceDate) => {
 			if (!(await latest.current.requireOperator())) return null;
+			// まだ開いていない日の予約（受付箱・顧客の画面から操作したとき）は、その日の台帳を読んでから判定する
+			if (!ledger.read(serviceDate).state) await ledger.load(serviceDate);
 			const { store, isDemo, needsManager } = latest.current;
 			const permission = permissionFor(command);
 			if (!needsManager(permission)) return ledger.submit(command, serviceDate);

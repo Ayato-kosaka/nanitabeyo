@@ -231,6 +231,15 @@ test("お試しのグルメサイト: 予約を登録すると、内容がその
 	await expect(page.getByText("グルメサイトから予約が届きました")).toBeVisible();
 });
 
+test("受付箱: 本日以外の予約の通知も、予約を開かずに確認済みにできる", async ({ page }) => {
+	const { store } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/inbox`);
+	const seenButton = page.getByRole("button", { name: "確認済みにする", exact: true });
+	await page.getByRole("listitem").filter({ hasText: "12/25", has: seenButton }).locator(seenButton).click();
+	await expect.poll(() => store.received.map(({ command }) => command.type)).toEqual(["inbox.resolve"]);
+	await expect(page.getByText("台帳を読み込んでいます")).toHaveCount(0);
+});
+
 test("受付箱: 承認待ちには答えるボタンが出て、新着はまとめて確認済みにできる", async ({ page }, info) => {
 	const { store } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/inbox`);
