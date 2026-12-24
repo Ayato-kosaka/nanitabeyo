@@ -95,6 +95,8 @@ const numbered = (prefix: string, count: number, table: Omit<TableInput, "name">
 const inOrder = <T extends object>(row: T): T =>
 	Object.fromEntries(Object.entries(row).sort(([a], [b]) => (a < b ? -1 : 1))) as T;
 
+/** 在席時間の規則に設定できる人数の上限（receptionInput と同じ）。超える値があると、店舗が設定を保存できない */
+const MAX_RULE_PARTY = 99;
 /** フロア図の 1 マス。8 列並べても、ノートパソコンの画面に収まる */
 const CELL = { width: 140, height: 110 };
 /** 卓の大きさ。中の 3 行が読めて、人数の違いも分かるように */
@@ -231,7 +233,7 @@ function shopOf(input: ShopInput): Shop {
 						.filter((rule) => input.lunch || !rule.servicePeriodId)
 						.map((rule) => ({
 							...rule,
-							maxParty: Math.max(rule.maxParty, rule.maxParty === 20 ? 200 : 0),
+							maxParty: rule.maxParty === 20 ? MAX_RULE_PARTY : rule.maxParty,
 							servicePeriodId: rule.servicePeriodId && periodIds.lunch,
 						})),
 					areas,

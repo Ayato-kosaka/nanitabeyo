@@ -30,11 +30,6 @@ on:
         required: false
         default: ""
         type: string
-      features:
-        description: "logins: オーナーに許可する機能フラグ（空白区切り）"
-        required: false
-        default: ""
-        type: string
 
 concurrency:
   group: dev-environment-data
@@ -99,8 +94,4 @@ jobs:
           SEED_LOGIN_PASSWORD: ${{ secrets.DEV_SEED_LOGIN_PASSWORD }}
           OWNER_EMAIL: ${{ secrets.DEV_OWNER_EMAIL }}
           OWNER_PASSWORD: ${{ secrets.DEV_OWNER_PASSWORD }}
-          FEATURES: ${{ inputs.features }}
-        run: |
-          set --
-          for feature in $FEATURES; do set -- "$@" --feature "$feature"; done
-          bash scripts/dev-environment/seed.sh logins "$@"
+        run: bash scripts/dev-environment/seed.sh logins

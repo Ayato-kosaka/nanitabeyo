@@ -2,7 +2,7 @@
 # #2194 開発環境に初期データを入れる。使い方の全体は README.md。
 #
 #   scripts/dev-environment/seed.sh store  [--today 2026-12-26]    架空の会社 1・店 3 の予約・顧客・メニューなど
-#   scripts/dev-environment/seed.sh logins [--feature <機能名>]…   役割ごとのログインと、オーナーのログイン
+#   scripts/dev-environment/seed.sh logins                          役割ごとのログインと、オーナーのログイン
 #   scripts/dev-environment/seed.sh photos <写真のフォルダ>         メニュー・コース・店の写真（API を通して上げる）
 #
 # いずれも、再実行しても同じ内容になる。書き込んでよい接続先かは target.sh が先に照合する。

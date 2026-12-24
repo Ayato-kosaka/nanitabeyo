@@ -1,13 +1,51 @@
 /** #2197 カードの決まりと、予約ごとの決済の記録。すべて provider = mock（本物のお金は動かない） */
-import { buildTerms, type CancellationPolicy } from "@shared/domain/cancellationFee";
+import { createHash } from "node:crypto";
+import { buildTerms, type CancellationPolicy, termsToJson, tiersToJson } from "@shared/domain/cancellationFee";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
-import { ANY_BOOKING, choosePolicy, POLICY_DEFAULTS, type PolicyConditions } from "@shared/domain/paymentPolicy";
+import {
+	ANY_BOOKING,
+	choosePolicy,
+	conditionsToJson,
+	POLICY_DEFAULTS,
+	type PolicyConditions,
+	policyTextLines,
+} from "@shared/domain/paymentPolicy";
 import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
+import { textOf } from "../../../api/src/v1/business/payments/booking-payments";
+import { FakeGateway } from "../../../api/src/v1/business/payments/gateway/fake.gateway";
+import { TIME_ZONE } from "./days";
 import { MEMBERS, ORGANIZATION_ID, seedId } from "./ids";
 import type { Shop } from "./shops";
 
 const DAY = 86_400_000;
+const ACCOUNT = "acct_mock_seed";
+/** 模擬の決済事業者で必ず承認されるカード。番号の下 4 桁は CARDS（fake.gateway.ts）と同じ */
+const CARDS = [
+	{ testCard: "success", brand: "visa", last4: "0003" },
+	{ testCard: "success_jcb", brand: "jcb", last4: "0000" },
+] as const;
+
+type ProviderObject = Parameters<FakeGateway["write"]>[1];
+type ProviderIntent = Extract<ProviderObject, { type: "intent" }>;
+
+/**
+ * 模擬の決済事業者の側にある記録（口座・支払い・カード）。これが無いと、口座は接続解除と表示され、
+ * 登録済みのカードへの請求と返金も失敗する。行の形は FakeGateway に作らせ、書き込みだけをまとめる。
+ */
+async function writeProviderObjects(tx: Tx, objects: readonly (readonly [string, ProviderObject])[]): Promise<void> {
+	const rows: Prisma.provider_eventsCreateManyInput[] = [];
+	const collector = {
+		provider_events: {
+			upsert: async (row: { create: Prisma.provider_eventsCreateManyInput }) => rows.push(row.create),
+		},
+	} as unknown as Tx;
+	const gateway = new FakeGateway(undefined as never);
+	for (const [id, object] of objects) await gateway.write(id, object, collector);
+	await tx.provider_events.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
+	await tx.provider_events.createMany({ data: rows });
+}
+
 type SeedPolicy = {
 	id: string;
 	name: string;
@@ -54,20 +92,34 @@ function policiesOf(shop: Shop): SeedPolicy[] {
 
 export async function writePaymentAccount(tx: Tx, shops: readonly Shop[], nowMs: number): Promise<void> {
 	const id = seedId("payment-account");
-	await tx.accounts.createMany({
-		data: {
-			id,
-			organization_id: ORGANIZATION_ID,
-			provider: "mock",
-			provider_account_id: "acct_mock_seed",
-			onboarding_status: "active",
-			can_charge: true,
-			can_payout: true,
-			payout_schedule: "monthly",
-			synced_at: new Date(nowMs),
-		},
-		skipDuplicates: true,
+	const state = {
+		onboarding_status: "active",
+		can_charge: true,
+		can_payout: true,
+		payout_schedule: "monthly",
+		synced_at: new Date(nowMs),
+	};
+	await tx.accounts.upsert({
+		where: { id },
+		create: { id, organization_id: ORGANIZATION_ID, provider: "mock", provider_account_id: ACCOUNT, ...state },
+		update: state,
+		select: { id: true },
 	});
+	await writeProviderObjects(tx, [
+		[
+			ACCOUNT,
+			{
+				type: "account",
+				id: ACCOUNT,
+				isLive: false,
+				state: "active",
+				canCharge: true,
+				canPayout: true,
+				requirements: [],
+				dueMs: null,
+			},
+		],
+	]);
 	await tx.store_accounts.createMany({
 		data: shops.map(({ storeId }) => ({ store_id: storeId, account_id: id })),
 		skipDuplicates: true,
@@ -86,10 +138,10 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 			policy_key: seedId(`${shop.key}:policy-key:${name}`),
 			name,
 			kind: policy.kind,
-			conditions,
+			conditions: conditionsToJson(conditions),
 			amount_minor: policy.amountMinor,
 			amount_per: policy.amountPer,
-			cancel_tiers: policy.tiers as unknown as Prisma.InputJsonArray,
+			cancel_tiers: tiersToJson(policy.tiers),
 			no_show_rate_bp: policy.noShowRateBp,
 			average_spend_minor: policy.averageSpendMinor,
 			basis_note: policy.basisNote,
@@ -99,6 +151,7 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 	});
 
 	const paid: Paid[] = [];
+	const objects: [string, ProviderObject][] = [];
 	const statuses = new Map<string, string>();
 	const inbox: Prisma.inbox_itemsCreateManyInput[] = [];
 	const seen = new Set<string>();
@@ -131,6 +184,7 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 	await tx.payments.createMany({ data: [...mains, ...fees].map(({ payment }) => payment) });
 	await tx.refunds.createMany({ data: paid.flatMap(({ refund }) => refund ?? []) });
 	await tx.inbox_items.createMany({ data: inbox });
+	await writeProviderObjects(tx, objects);
 	for (const status of new Set(statuses.values())) {
 		await tx.reservations.updateMany({
 			where: { id: { in: [...statuses].filter(([, value]) => value === status).map(([id]) => id) } },
@@ -143,31 +197,78 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 		const bookedAt = new Date(r.createdMs + 60_000);
 		const id = seedId(`payment:${r.id}`);
 		const isRefunded = isPrepay && r.status === "cancelled";
+		const card = CARDS[Number.parseInt(id[0], 16) % 4 === 0 ? 1 : 0];
+		const [customerId, paymentMethodId] = [`cus_mock_${id.slice(0, 12)}`, `pm_mock_${id.slice(0, 12)}`];
+		const intentId = `${isPrepay ? "pi" : "seti"}_mock_${id.slice(0, 12)}`;
+		const intent = (
+			over: Partial<ProviderIntent> & Pick<ProviderIntent, "id" | "paymentId">,
+		): [string, ProviderObject] => [
+			over.id,
+			{
+				type: "intent",
+				accountId: ACCOUNT,
+				kind: "payment",
+				state: "succeeded",
+				amountMinor: 0,
+				capturedMinor: 0,
+				refundedMinor: 0,
+				feeMinor: 0,
+				clientSecret: `${over.id}_secret_mock`,
+				customerId,
+				paymentMethodId,
+				card: { brand: card.brand, last4: card.last4 },
+				captureBeforeMs: null,
+				failureCode: null,
+				refunds: [],
+				isManualCapture: false,
+				testCard: card.testCard,
+				doneKeys: [],
+				...over,
+			},
+		];
+		const shown = policyTextLines(
+			textOf({ ...rule.policy, conditions: rule.conditions }, terms, {
+				storeName: shop.name,
+				locale: "ja",
+				visit: {
+					startMs: r.startMs,
+					serviceDate: r.serviceDate,
+					timeZone: TIME_ZONE,
+					dayEndHour: days[0].settings.dayEndHour,
+				},
+			}),
+		).join("\n");
+		const agreement = {
+			...termsToJson(terms),
+			version: 1,
+			shown_text: shown,
+			shown_text_sha256: createHash("sha256").update(shown).digest("hex"),
+			locale: "ja",
+			agreed_at: bookedAt.toISOString(),
+		};
 		const common = {
 			store_id: storeId,
 			ref_id: r.id,
 			account_id: seedId("payment-account"),
 			policy_id: rule.id,
 			provider: "mock",
-			provider_customer_id: `cus_mock_${id.slice(0, 8)}`,
-			provider_payment_method_id: `pm_mock_${id.slice(0, 8)}`,
-			card_brand: ["visa", "mastercard", "jcb"][Number.parseInt(id[0], 16) % 3],
-			card_last4: "4242",
+			provider_customer_id: customerId,
+			provider_payment_method_id: paymentMethodId,
+			card_brand: card.brand,
+			card_last4: card.last4,
 			currency: "JPY",
-			terms_snapshot: { ...terms, locale: "ja" } as unknown as Prisma.InputJsonObject,
+			terms_snapshot: agreement,
 		};
 		paid.push({
 			payment: {
 				...common,
 				id,
 				purpose: isPrepay ? "reservation_prepay" : "card_guarantee",
-				status: isPrepay ? "succeeded" : "card_saved",
+				status: isPrepay ? "succeeded" : r.status === "cancelled" ? "released" : "card_saved",
 				amount_minor: isPrepay ? terms.baseMinor : 0,
 				captured_minor: isPrepay ? terms.baseMinor : 0,
 				refunded_minor: isRefunded ? terms.baseMinor : 0,
-				...(isPrepay
-					? { provider_payment_id: `pi_mock_${id.slice(0, 12)}` }
-					: { provider_setup_id: `seti_mock_${id.slice(0, 12)}` }),
+				...(isPrepay ? { provider_payment_id: intentId } : { provider_setup_id: intentId }),
 				agreed_at: bookedAt,
 				idempotency_key: `main:${r.id}:1`,
 				created_at: bookedAt,
@@ -185,6 +286,26 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 					}
 				: undefined,
 		});
+		const refund = {
+			id: `re_mock_${id.slice(0, 12)}`,
+			refundId: seedId(`refund:${r.id}`),
+			amountMinor: terms.baseMinor,
+			status: "succeeded",
+		} as const;
+		objects.push(
+			intent({
+				id: intentId,
+				paymentId: id,
+				...(isPrepay
+					? { amountMinor: terms.baseMinor, capturedMinor: terms.baseMinor }
+					: { kind: "setup", state: "card_saved" }),
+				...(isRefunded ? { refundedMinor: terms.baseMinor, refunds: [refund] } : {}),
+			}),
+			[
+				paymentMethodId,
+				{ type: "card", testCard: card.testCard, isDetached: !isPrepay && r.status === "cancelled", attempts: 0 },
+			],
+		);
 		statuses.set(
 			r.id,
 			isRefunded ? "refunded" : isPrepay ? "captured" : r.status === "cancelled" ? "released" : "card_saved",
@@ -210,11 +331,17 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 		}
 		const isWaived = noShows === 3;
 		const at = new Date(r.startMs + 20 * 3_600_000);
+		const feeId = seedId(`fee:${r.id}`);
+		const feeIntentId = `pi_mock_${feeId.slice(0, 12)}`;
 		statuses.set(r.id, isWaived ? "waived" : "fee_paid");
+		if (!isWaived) {
+			const charged = { amountMinor: terms.maxFeeMinor, capturedMinor: terms.maxFeeMinor };
+			objects.push(intent({ id: feeIntentId, paymentId: feeId, ...charged }));
+		}
 		paid.push({
 			payment: {
 				...common,
-				id: seedId(`fee:${r.id}`),
+				id: feeId,
 				purpose: "cancellation_fee",
 				parent_payment_id: id,
 				status: isWaived ? "cancelled" : "succeeded",
@@ -224,12 +351,12 @@ export async function writePayments(tx: Tx, shop: Shop, days: readonly LedgerSta
 				...(isWaived
 					? {
 							terms_snapshot: {
-								...common.terms_snapshot,
+								...agreement,
 								waived_by: MEMBERS[0].userId,
 								waived_reason: "体調不良とお電話があったため",
 							},
 						}
-					: { provider_payment_id: `pi_mock_${seedId(`fee:${r.id}`).slice(0, 12)}` }),
+					: { provider_payment_id: feeIntentId }),
 				idempotency_key: `fee:${r.id}:1`,
 				created_at: at,
 				updated_at: at,

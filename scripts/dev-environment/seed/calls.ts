@@ -16,7 +16,7 @@ const CALLS: readonly {
 	rating?: "good" | "bad";
 }[] = [
 	{
-		title: "「20 分遅れます」 は至急で店へ",
+		title: "«20 分遅れます» は至急で店へ",
 		purpose: null,
 		summary: "今夜 7 時の佐藤様。20 分ほど遅れるとのこと",
 		hoursAgo: 2,
@@ -29,13 +29,13 @@ const CALLS: readonly {
 		rating: "good",
 	},
 	{
-		title: "本人の番号から 「8 時に変えて」",
+		title: "本人の番号から «8 時に変えて»",
 		purpose: "change",
 		summary: "1 月 9 日（土）の予約を 19:00 から 20:00 へ変更",
 		hoursAgo: 9,
 	},
 	{
-		title: "駐車場は登録の文で答え、登録の無いことは 「店の者から」",
+		title: "駐車場は登録の文で答え、登録の無いことは «店の者から»",
 		purpose: null,
 		summary: "駐車場の場所を案内。もう 1 つの質問は折り返しが必要",
 		hoursAgo: 22,
@@ -54,7 +54,7 @@ const CALLS: readonly {
 	},
 	{ title: "営業電話はつながず、伝言だけ受ける", purpose: null, summary: "営業の電話。伝言だけ預かり", hoursAgo: 47 },
 	{
-		title: "承認制の店では 「お取りしました」 と言わない",
+		title: "承認制の店では «お取りしました» と言わない",
 		purpose: "create",
 		summary: "予約の希望。お店の返事待ち",
 		hoursAgo: 52,
@@ -67,6 +67,9 @@ const CALLS: readonly {
 		rating: "bad",
 	},
 ];
+
+/** 台本の題名を照合する。かっこの種類と空白の違いは無視する */
+const plain = (title: string) => title.replace(/[«»「」\s]/g, "");
 
 export async function writeCalls(tx: Tx, shop: Shop, nowMs: number): Promise<void> {
 	const settings = {
@@ -96,7 +99,7 @@ export async function writeCalls(tx: Tx, shop: Shop, nowMs: number): Promise<voi
 	const turns: Prisma.turnsCreateManyInput[] = [];
 	const readbacks: Prisma.readbacksCreateManyInput[] = [];
 	for (const { title, purpose, summary, hoursAgo, rating } of CALLS) {
-		const scenario = SCENARIOS.find((item) => item.title === title);
+		const scenario = SCENARIOS.find((item) => plain(item.title) === plain(title));
 		if (!scenario) throw new Error(`台本がありません: ${title}`);
 		const { session } = await play({
 			...scenario,

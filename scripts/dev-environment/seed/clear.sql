@@ -13,6 +13,10 @@ DELETE FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM ads.coupon_redemptions WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM ads.coupons WHERE store_id IN (SELECT id FROM seed_stores);
 
+-- 模擬の決済事業者の記録。カードには店舗も口座も入っていないので、支払いの行を消す前に、そこからたどる
+DELETE FROM payments.provider_events WHERE id IN (
+  SELECT 'mock:' || provider_payment_method_id FROM payments.payments WHERE provider = 'mock' AND store_id IN (SELECT id FROM seed_stores));
+DELETE FROM payments.provider_events WHERE type = 'mock.object' AND payload ->> 'accountId' = 'acct_mock_seed';
 DELETE FROM payments.disputes WHERE payment_id IN (SELECT id FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM payments.operations WHERE payment_id IN (SELECT id FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM payments.refunds WHERE payment_id IN (SELECT id FROM payments.payments WHERE store_id IN (SELECT id FROM seed_stores));

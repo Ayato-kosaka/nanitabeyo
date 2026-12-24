@@ -1,7 +1,7 @@
 /**
  * #2194 見本の会社に入れるログインを作る。使い方は ../README.md。
  *
- *   seed.sh logins [--feature <機能名>]…
+ *   seed.sh logins
  *
  * | 環境変数 | 意味 |
  * | --- | --- |
@@ -14,14 +14,13 @@
  * 【設計】
  * - オーナーのメールアドレスとパスワードは、どこにも出力しない（workflow の記録は公開される）。
  *   引数でも受け取らない。引数は workflow の実行の一覧に残る。
- * - オーナーのログインは、会社のオーナーと当社の運営（admin）を兼ねる。運営の画面は二段階認証が要る。
+ * - オーナーのログインは、会社のオーナーと当社の運営（admin）を兼ね、電話 AI の試用も許可する。運営の画面は二段階認証が要る。
  */
-import { parseArgs } from "node:util";
+import { VOICE_FEATURE } from "@shared/contracts/voice";
 import { Client } from "pg";
 import { ensureLogin, required } from "./auth";
 import { MEMBERS, ORGANIZATION_ID } from "./ids";
 
-const { values: args } = parseArgs({ options: { feature: { type: "string", multiple: true, default: [] } } });
 const passwordOf = (name: string): string => {
 	const value = required(name);
 	if (value.length < 12) throw new Error(`${name} は 12 文字以上にしてください`);
@@ -65,15 +64,13 @@ async function main(): Promise<void> {
 			"INSERT INTO business.operators (user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'",
 			[owner.id],
 		);
-		for (const flag of args.feature) {
-			await db.query("INSERT INTO business.feature_flags (flag, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-				flag,
-				owner.id,
-			]);
-		}
+		await db.query("INSERT INTO business.feature_flags (flag, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
+			VOICE_FEATURE,
+			owner.id,
+		]);
 		await db.query("COMMIT");
 		console.log(
-			`${owner.isNew ? "作成しました" : "作成済みです"}: オーナーのログイン（会社のオーナー・運営${args.feature.map((flag) => `・${flag}`).join("")}）`,
+			`${owner.isNew ? "作成しました" : "作成済みです"}: オーナーのログイン（会社のオーナー・運営・電話 AI の試用）`,
 		);
 	} finally {
 		await db.end();
