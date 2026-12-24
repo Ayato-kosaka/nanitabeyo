@@ -49,6 +49,11 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		},
 	},
 	{
+		name: "guests-duplicate",
+		path: "/guests?filter=duplicate",
+		see: { many: "同じ方の可能性が高い", empty: "重複の可能性がある顧客はいません", error: ERROR },
+	},
+	{
 		name: "guest-detail",
 		path: `/guests/${GUEST_ID}`,
 		see: {
@@ -68,6 +73,16 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		name: "messages-sending",
 		path: "/settings/messages?show=sending",
 		see: { many: "返信先のメールアドレス" },
+	},
+	{
+		name: "messages-broadcast",
+		path: "/settings/messages?show=broadcast",
+		see: { many: "タグ「記念日」", empty: "下書きはありません" },
+	},
+	{
+		name: "messages-broadcast-draft",
+		path: "/settings/messages?show=broadcast&draft=00000000-0000-4000-8000-000000000950",
+		see: { many: "受信の同意なし", one: "送信に必要な店舗の情報が不足しています" },
 	},
 	{
 		name: "messages-log",
@@ -118,13 +133,13 @@ test("顧客を追加する: 名前が空なら止め、番号は国番号つき
 	const { sent } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/guests`);
 	await press(page, "顧客を追加する");
-	await press(page, "保存");
+	await press(page, "保存する");
 	await expect(page.getByText("お名前を入力してください")).toBeVisible();
 	await page.getByLabel("お名前").fill("見本 太郎");
 	await page.getByLabel("電話番号").fill("090-0000-0001");
 	await press(page, "えび");
 	await inspect(page, info.project.name, "guests-add");
-	await press(page, "保存");
+	await press(page, "保存する");
 	await expect(page.getByText("見本 太郎 様を追加しました")).toHaveCount(0);
 	await expect
 		.poll(() => sent.at(-1))
@@ -150,7 +165,7 @@ test("顧客を編集する: 連絡先は表示した人だけが変えられ、
 	await page.getByRole("dialog").getByRole("button", { name: "連絡先を編集する" }).click();
 	await expect(page.getByLabel("電話番号")).toHaveValue("090-0000-4001");
 	await page.getByLabel("申し送り").fill("静かな席を希望");
-	await press(page, "保存");
+	await press(page, "保存する");
 	await expect(page.getByText("ほかのスタッフが先に変更しました")).toBeVisible();
 	// 触っていない項目は送らない
 	expect(sent.at(-1)).toMatchObject({ body: { lockNo: 1, note: "静かな席を希望" } });
@@ -251,4 +266,67 @@ test("受付箱: 承認待ちには答えるボタンが出て、新着はまと
 	await expect.poll(() => store.received.length).toBeGreaterThan(3);
 	expect(new Set(store.received.map(({ command }) => command.type))).toEqual(new Set(["inbox.resolve"]));
 	await expect(page.getByRole("button", { name: "元に戻す" })).toBeVisible();
+});
+
+test("重複の可能性: 選んだ人を、来店の多い人へ順に統合する", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/guests?filter=duplicate`);
+	await expect(page.getByRole("button", { name: "選択した顧客を統合する" })).toHaveCount(3);
+	// 名前の違う組は、だれも選ばれていない
+	await expect(page.getByRole("button", { name: "選択した顧客を統合する" }).nth(1)).toBeDisabled();
+	await press(page, "選択した顧客を統合する");
+	await inspect(page, info.project.name, "guests-duplicate-confirm");
+	await page.getByRole("alertdialog").getByRole("button", { name: "統合する" }).click();
+	await expect.poll(() => sent.at(-1)).toMatchObject({ method: "POST", path: `/guests/${GUEST_ID}/merge` });
+	await expect(page.getByText("2人を 清水 由美 様に統合しました")).toBeVisible();
+});
+
+test("削除の依頼とお知らせの停止を、申し出の方法と一緒に記録する", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "one" });
+	await page.goto(`${root}/guests/${GUEST_ID}`);
+	await press(page, "その他");
+	await page.getByRole("menuitem", { name: "削除の依頼を受け付ける" }).click();
+	await inspect(page, info.project.name, "guest-erase-request");
+	await page.getByRole("radio", { name: "メール" }).click();
+	await press(page, "受け付ける");
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({ method: "PUT", path: `/guests/${GUEST_ID}/erase-request`, body: { via: "email" } });
+	await press(page, "変更する");
+	await inspect(page, info.project.name, "guest-marketing");
+	await press(page, "同意を記録する");
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({ path: `/guests/${GUEST_ID}/marketing`, body: { isGranted: true, via: "in_store" } });
+});
+
+test("一斉送信の下書き: 件名が空なら止め、送信先と一緒に保存する。送る操作は無い", async ({ page }) => {
+	const { sent } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/settings/messages?show=broadcast`);
+	await press(page, "下書きを作成する");
+	await page.getByLabel("本文").fill("新しいコースをご用意しました。");
+	await press(page, "下書きを保存する");
+	await expect(page.getByText("件名を入力してください")).toBeVisible();
+	await page.getByLabel("件名").fill("新しいコースのご案内");
+	await page.getByLabel("送信先").selectOption("tag");
+	await press(page, "下書きを保存する");
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({
+			method: "PUT",
+			body: { audience: "tag", tag: "記念日", subject: "新しいコースのご案内", body: "新しいコースをご用意しました。" },
+		});
+	await expect(page.getByRole("button", { name: /^送信する/ })).toHaveCount(0);
+});
+
+test("連携: 照合の不一致から予約を開け、対応表を変更できる", async ({ page }) => {
+	const { sent } = await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/settings/integrations`);
+	await expect(page.getByRole("link", { name: "予約を開く" }).first()).toHaveAttribute("href", /date=2026-12-24/);
+	await page.getByLabel(/窓側のソファ席/).selectOption({ label: "個室" });
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({ method: "PUT", path: "/channels/site-controller/mappings/00000000-0000-4000-8000-000000000871" });
+	await press(page, "照合する");
+	await expect.poll(() => sent.at(-1)?.path).toBe("/channels/site-controller/check");
 });

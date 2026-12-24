@@ -1,5 +1,5 @@
 import { GUEST_FILTERS, GUEST_SORTS, type GuestCard, type GuestFilter, type GuestList } from "@shared/contracts/guests";
-import { UserPlus } from "lucide-react";
+import { Ellipsis, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
@@ -9,6 +9,8 @@ import {
 	ChipGroup,
 	EmptyState,
 	ErrorState,
+	IconButton,
+	Menu,
 	Page,
 	SearchField,
 	Select,
@@ -16,6 +18,7 @@ import {
 	Table,
 	useDebounced,
 } from "../../ui";
+import { DuplicateGroups } from "./DuplicateGroups";
 import { useDateText } from "./format";
 import { GuestMarks } from "./GuestMarks";
 import { GuestSheet } from "./GuestSheet";
@@ -41,6 +44,8 @@ export function GuestListView() {
 	const filter = GUEST_FILTERS.find((name) => name === params.get("filter")) ?? null;
 	const sort = GUEST_SORTS.find((name) => name === params.get("sort")) ?? "last_visit";
 	const tag = params.get("tag");
+	// 重複は 1 人ずつではなく «組» で見比べる。検索の文字があるときは、その人を探している
+	const isComparing = filter === "duplicate" && q === "" && tag === null;
 	const change = (next: Record<string, string | null>) =>
 		setParams(
 			(current) => {
@@ -61,6 +66,7 @@ export function GuestListView() {
 	const list = useReadPages<GuestList>("guests", "/guests", {
 		query: { q: q || undefined, filter: filter ?? undefined, tag: tag ?? undefined, sort, limit: PAGE },
 		keepsPrevious: true,
+		isEnabled: !isComparing,
 	});
 	const guests = list.data?.pages.flatMap((page) => page.items) ?? [];
 	const first = list.data?.pages[0];
@@ -71,11 +77,35 @@ export function GuestListView() {
 			title={t("title")}
 			isDemo={isDemo}
 			actions={
-				can("guest:write") && (
-					<Button icon={<UserPlus aria-hidden className="size-5" />} onClick={() => setIsAdding(true)}>
-						{t("add")}
-					</Button>
-				)
+				<>
+					{can("guest:write") && (
+						<Button icon={<UserPlus aria-hidden className="size-5" />} onClick={() => setIsAdding(true)}>
+							{t("add")}
+						</Button>
+					)}
+					{can("guest:export") && !isDemo && (
+						<Menu
+							label={t("others")}
+							align="end"
+							trigger={
+								<IconButton label={t("others")} isBordered>
+									<Ellipsis aria-hidden className="size-5" />
+								</IconButton>
+							}
+							groups={[
+								{
+									items: [
+										{
+											key: "export",
+											label: t("exportGuests"),
+											onSelect: () => void navigate(`/app/${store.id}/exports`),
+										},
+									],
+								},
+							]}
+						/>
+					)}
+				</>
 			}>
 			<div className="flex flex-col gap-4">
 				<SearchField label={t("search")} value={text} onChange={setText} className="max-w-[560px]" />
@@ -88,104 +118,117 @@ export function GuestListView() {
 						options={(["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }))}
 					/>
 				</div>
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<p aria-live="polite" className="text-body text-ink-3">
-						{first && t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
-					</p>
-					<div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-						{first && first.tags.length > 0 && (
-							<Select
-								aria-label={t("tag")}
-								value={tag ?? ""}
-								onChange={(next) => change({ tag: next || null })}
-								options={[{ value: "", label: t("allTags") }, ...first.tags.map((value) => ({ value, label: value }))]}
-							/>
-						)}
-						<Select
-							aria-label={t("sort")}
-							value={sort}
-							onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
-							options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
-						/>
-					</div>
-				</div>
-				{list.isPending ? (
-					<SkeletonRows />
-				) : !list.data ? (
-					<ErrorState error={list.error} onRetry={() => void list.refetch()} />
-				) : guests.length === 0 ? (
-					isFiltered ? (
-						<EmptyState
-							title={t("noMatch")}
-							body={t("noMatchBody")}
-							action={
-								<Button
-									onClick={() => {
-										setText("");
-										change({ q: null, filter: null, tag: null });
-									}}>
-									{t("clear")}
-								</Button>
-							}
-						/>
-					) : (
-						<EmptyState title={t("empty")} body={t("emptyBody")} />
-					)
+				{isComparing ? (
+					<DuplicateGroups />
 				) : (
-					<div className={list.isPlaceholderData ? "opacity-60" : undefined}>
-						<Table<GuestCard>
-							caption={t("title")}
-							rows={guests}
-							rowKey={(guest) => guest.id}
-							rowLabel={(guest) =>
-								[
-									t("suffix", { name: guest.name }),
-									guest.allergies.length > 0 && `${t("allergy")}: ${guest.allergies.join("・")}`,
-								]
-									.filter(Boolean)
-									.join(" ")
-							}
-							onRowClick={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
-							columns={[
-								{ key: "name", header: t("name"), isTitle: true, cell: (guest) => <NameCell guest={guest} /> },
-								{
-									key: "phone",
-									header: t("phone"),
-									width: "96px",
-									cell: (guest) =>
-										guest.phoneLast4 ? t("phoneLast4", { digits: guest.phoneLast4 }) : <Muted>{t("noPhone")}</Muted>,
-								},
-								{
-									key: "visits",
-									header: t("visits"),
-									align: "right",
-									width: "88px",
-									cell: (guest) => t("visitCount", { n: guest.visitCount }),
-								},
-								{
-									key: "last",
-									header: t("lastVisit"),
-									width: "168px",
-									cell: (guest) =>
-										guest.lastVisitMs === null ? <Muted>{t("never")}</Muted> : ofMs(guest.lastVisitMs, true),
-								},
-								// スマホでは名前の下に出す（付いていない人にまで見出しだけが並ばないように）
-								{
-									key: "marks",
-									header: t("marks"),
-									isHiddenOnPhone: true,
-									cell: (guest) => <GuestMarks guest={guest} />,
-								},
-							]}
-						/>
-						{list.hasNextPage && (
-							<div className="flex justify-center pt-4">
-								<Button isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-									{t("more")}
-								</Button>
+					<>
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<p aria-live="polite" className="text-body text-ink-3">
+								{first && t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
+							</p>
+							<div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+								{first && first.tags.length > 0 && (
+									<Select
+										aria-label={t("tag")}
+										value={tag ?? ""}
+										onChange={(next) => change({ tag: next || null })}
+										options={[
+											{ value: "", label: t("allTags") },
+											...first.tags.map((value) => ({ value, label: value })),
+										]}
+									/>
+								)}
+								<Select
+									aria-label={t("sort")}
+									value={sort}
+									onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
+									options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
+								/>
+							</div>
+						</div>
+						{list.isPending ? (
+							<SkeletonRows />
+						) : !list.data ? (
+							<ErrorState error={list.error} onRetry={() => void list.refetch()} />
+						) : guests.length === 0 ? (
+							isFiltered ? (
+								<EmptyState
+									title={t("noMatch")}
+									body={t("noMatchBody")}
+									action={
+										<Button
+											onClick={() => {
+												setText("");
+												change({ q: null, filter: null, tag: null });
+											}}>
+											{t("clear")}
+										</Button>
+									}
+								/>
+							) : (
+								<EmptyState title={t("empty")} body={t("emptyBody")} />
+							)
+						) : (
+							<div className={list.isPlaceholderData ? "opacity-60" : undefined}>
+								<Table<GuestCard>
+									caption={t("title")}
+									rows={guests}
+									rowKey={(guest) => guest.id}
+									rowLabel={(guest) =>
+										[
+											t("suffix", { name: guest.name }),
+											guest.allergies.length > 0 && `${t("allergy")}: ${guest.allergies.join("・")}`,
+										]
+											.filter(Boolean)
+											.join(" ")
+									}
+									onRowClick={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
+									columns={[
+										{ key: "name", header: t("name"), isTitle: true, cell: (guest) => <NameCell guest={guest} /> },
+										{
+											key: "phone",
+											header: t("phone"),
+											width: "96px",
+											cell: (guest) =>
+												guest.phoneLast4 ? (
+													t("phoneLast4", { digits: guest.phoneLast4 })
+												) : (
+													<Muted>{t("noPhone")}</Muted>
+												),
+										},
+										{
+											key: "visits",
+											header: t("visits"),
+											align: "right",
+											width: "88px",
+											cell: (guest) => t("visitCount", { n: guest.visitCount }),
+										},
+										{
+											key: "last",
+											header: t("lastVisit"),
+											width: "168px",
+											cell: (guest) =>
+												guest.lastVisitMs === null ? <Muted>{t("never")}</Muted> : ofMs(guest.lastVisitMs, true),
+										},
+										// スマホでは名前の下に出す（付いていない人にまで見出しだけが並ばないように）
+										{
+											key: "marks",
+											header: t("marks"),
+											isHiddenOnPhone: true,
+											cell: (guest) => <GuestMarks guest={guest} />,
+										},
+									]}
+								/>
+								{list.hasNextPage && (
+									<div className="flex justify-center pt-4">
+										<Button isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+											{t("more")}
+										</Button>
+									</div>
+								)}
 							</div>
 						)}
-					</div>
+					</>
 				)}
 			</div>
 			{isAdding && (

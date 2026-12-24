@@ -1,6 +1,7 @@
 import type { InboxEntry } from "@shared/contracts/inbox";
 import type { MessageError } from "@shared/contracts/messaging";
 import type { MessageKind } from "@shared/domain/messaging";
+import { toServiceTime } from "@shared/domain/serviceDate";
 import { useCallback } from "react";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -66,6 +67,18 @@ export function useEntryText(): (entry: InboxEntry) => string | null {
 						reason: has(reasonMessages.ja, payload.reason)
 							? reason(payload.reason, { party: Number(payload.partySize ?? 0), time })
 							: reason("invalid_input"),
+					});
+				case "channel_mismatch":
+					return t("channel_mismatch", { n: Number(payload.mismatchCount ?? 0) });
+				case "guest_erase_requested":
+					return t("guest_erase_requested", {
+						due:
+							typeof payload.dueMs === "number"
+								? formatDate(
+										toServiceTime(new Date(payload.dueMs), store.timeZone, store.dayEndHour).serviceDate,
+										locale,
+									)
+								: "",
 					});
 				case "store_report": {
 					const key = `store_report_${payload.field}`;

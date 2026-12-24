@@ -1,5 +1,5 @@
 import type { GuestAutoTag } from "@shared/domain/guest";
-import type { GuestFilter, GuestSort } from "@shared/contracts/guests";
+import type { ContactWay, GuestFilter, GuestSort } from "@shared/contracts/guests";
 import { defineMessages } from "../../lib/i18n";
 
 export const guestMessages = defineMessages(
@@ -11,14 +11,15 @@ export const guestMessages = defineMessages(
 		tag: "タグ",
 		allTags: "すべてのタグ",
 		add: "顧客を追加する",
+		exportGuests: "顧客データを書き出す",
 		total: "{n}人",
 		totalOver: "{n}人以上",
-		more: "もっと見る",
+		more: "さらに表示する",
 		empty: "顧客はまだ登録されていません",
 		emptyBody: "電話番号かメールアドレスのある予約が入ると、自動で登録されます。",
 		noMatch: "該当する顧客がいません",
 		noMatchBody: "名前の一部、または電話番号の下4桁で検索できます。",
-		clear: "絞り込みを解除",
+		clear: "絞り込みを解除する",
 		// 一覧の列
 		name: "お名前",
 		phone: "電話",
@@ -39,7 +40,7 @@ export const guestMessages = defineMessages(
 		notFoundBody: "削除されたか、ほかの顧客に統合された可能性があります。",
 		toList: "顧客の一覧に戻る",
 		erasedName: "削除した顧客",
-		erasedBody: "お名前と連絡先は削除済みです。来店の記録だけが残っています。",
+		erasedBody: "お名前と連絡先は削除済みです。来店の記録のみ残っています。",
 		mergedInto: "統合済みのため、統合先の顧客を開きました",
 		allergy: "アレルギー",
 		blocked: "受付を停止している顧客です",
@@ -71,6 +72,10 @@ export const guestMessages = defineMessages(
 		marketing: "お知らせの配信",
 		marketingOn: "受け取る",
 		marketingOff: "受け取らない",
+		marketingSince: "{date}に変更",
+		marketingChange: "変更する",
+		retain: "情報の保存期限",
+		retainNote: "この日を過ぎると、個人情報を自動で削除します",
 		// 来店
 		visitsTitle: "来店と予約",
 		visitsEmpty: "予約の記録はありません",
@@ -82,13 +87,13 @@ export const guestMessages = defineMessages(
 		samePhone: "電話番号が一致",
 		sameEmail: "メールが一致",
 		sameName: "名前またはフリガナが一致",
-		sameMore: "ほか{n}人を表示",
+		sameMore: "ほか{n}人を表示する",
 		merge: "統合する",
 		mergeTitle: "{other} 様を {name} 様に統合する",
 		mergeBody: "来店の記録・好み・アレルギー・予約を、{name} 様の情報として1つにまとめます。統合は後から解除できます。",
 		merged: "統合しました",
 		mergedTitle: "統合した顧客",
-		split: "統合を解除",
+		split: "統合を解除する",
 		splitDone: "{name} 様の統合を解除しました",
 		// 受付の停止
 		block: "受付を停止する",
@@ -96,13 +101,14 @@ export const guestMessages = defineMessages(
 		blockTitle: "{name} 様の受付を停止する",
 		blockBody: "予約を登録するときに、受付を停止していることをスタッフに表示します。お客様には表示されません。",
 		blockReason: "理由",
-		blockReasonHint: "ほかのスタッフが読んで分かるように書いてください",
+		blockReasonHint: "ほかのスタッフが確認できるように入力してください",
 		blockReasonNeeded: "理由を入力してください",
 		blockSubmit: "停止する",
 		blockedDone: "受付を停止しました",
 		unblocked: "受付の停止を解除しました",
 		// 削除
 		erase: "個人情報を削除する",
+		requestErase: "削除の依頼を受け付ける",
 		eraseTitle: "{name} 様の個人情報を削除する",
 		eraseBody:
 			"お名前・連絡先・好み・申し送りを、過去の予約と送信履歴からも削除します。来店の回数と会計は残ります。この操作は取り消せません。",
@@ -194,7 +200,7 @@ export const formMessages = defineMessages({
 	preferences: "好み",
 	preferencesHint: "席・飲み物・苦手なものなど",
 	note: "申し送り",
-	noteHint: "お客様には表示されません。病歴・宗教・ご家族のことは、接客に必要な範囲だけ記入してください",
+	noteHint: "お客様には表示されません。病歴・宗教・ご家族のことは、接客に必要な範囲に限って入力してください",
 	tags: "タグ",
 	otherTag: "新しいタグ",
 	vip: "VIP",
@@ -203,9 +209,65 @@ export const formMessages = defineMessages({
 	nameNeeded: "お名前を入力してください",
 	phoneBad: "電話番号の形式が正しくありません（例 090-1234-5678）",
 	emailBad: "メールアドレスの形式が正しくありません",
-	save: "保存",
+	save: "保存する",
 	saved: "保存しました",
 	added: "{name} 様を追加しました",
 	conflictTitle: "ほかのスタッフが先に変更しました",
 	conflict: "いったん閉じて最新の内容を確認し、再度編集してください。",
+});
+
+/** 重複の可能性がある顧客の組 */
+export const duplicateMessages = defineMessages({
+	lead: "同じ方と判断できる顧客を選択して統合します。来店の記録・アレルギー・予約が1つにまとまり、後から解除できます。",
+	total: "{n}組",
+	rest: "ほか{n}組は、統合を進めると表示されます。",
+	empty: "重複の可能性がある顧客はいません",
+	emptyBody: "電話番号・メール・名前が一致する顧客がいると、ここに表示されます。",
+	likely: "同じ方の可能性が高い",
+	possible: "要確認",
+	phone: "電話番号と名前が一致",
+	email: "メールと名前が一致",
+	name: "名前が一致",
+	phoneOnly: "電話番号が一致（名前は異なります）",
+	emailOnly: "メールが一致（名前は異なります）",
+	nameOnly: "名前またはフリガナが一致",
+	noPhone: "電話番号なし",
+	open: "開く",
+	openOf: "{name} 様を開く",
+	pickTwo: "統合する顧客を2人以上選択してください",
+	merge: "選択した顧客を統合する",
+	confirmTitle: "{n}人を {name} 様に統合する",
+	confirmBody: "来店の記録・好み・アレルギー・予約を、{name} 様の情報として1つにまとめます。統合は後から解除できます。",
+	merged: "{n}人を {name} 様に統合しました",
+});
+
+export const wayMessages = defineMessages<ContactWay>({
+	in_store: "店頭",
+	phone: "電話",
+	email: "メール",
+	other: "その他",
+});
+/** 削除の依頼と、お知らせの同意 */
+export const requestMessages = defineMessages({
+	way: "申し出を受けた方法",
+	requestTitle: "{name} 様から削除の依頼を受け付ける",
+	requestBody:
+		"お客様から個人情報の削除を依頼されたときに登録します。受付箱に対応期限とともに表示され、管理者が削除を行います。",
+	requestSubmit: "受け付ける",
+	requested: "削除の依頼を受け付けました",
+	noticeTitle: "個人情報の削除の依頼を受け付けています",
+	noticeDue: "{received}に{way}で受付。{due}までに対応してください。",
+	noticeOver: "{received}に{way}で受付。対応期限（{due}）を過ぎています。",
+	askAdmin: "削除は管理者が行います。",
+	withdraw: "依頼を取り下げる",
+	withdrawn: "削除の依頼を取り下げました",
+	openErase: "削除に進む",
+	grantTitle: "{name} 様へのお知らせの配信を開始する",
+	grantBody: "お客様がお知らせの受信に同意したことを記録します。同意を得ていない場合は登録しないでください。",
+	grantSubmit: "同意を記録する",
+	granted: "同意を記録しました",
+	stopTitle: "{name} 様へのお知らせの配信を停止する",
+	stopBody: "お知らせの送信先から除外します。予約の確定や変更の通知は、引き続き送信します。",
+	stopSubmit: "停止する",
+	stopped: "お知らせの配信を停止しました",
 });

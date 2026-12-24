@@ -83,7 +83,9 @@ export function PracticeSitePanel() {
 					isBusy={isBusy}
 					onClose={() => setEditing(null)}
 					onSubmit={async (input) => {
-						if (await act(input, t(input.type === "book" ? "booked" : "changed"))) setEditing(null);
+						const isLost = input.type !== "outage" && input.isLost;
+						if (await act(input, t(isLost ? "lostDone" : input.type === "book" ? "booked" : "changed")))
+							setEditing(null);
 					}}
 				/>
 			)}
@@ -91,7 +93,7 @@ export function PracticeSitePanel() {
 				isOpen={cancelling !== null}
 				onClose={() => setCancelling(null)}
 				onConfirm={() =>
-					void act({ type: "cancel", externalId: cancelling!.externalId }, t("cancelled")).then(() =>
+					void act({ type: "cancel", externalId: cancelling!.externalId, isLost: false }, t("cancelled")).then(() =>
 						setCancelling(null),
 					)
 				}
@@ -230,12 +232,13 @@ function BookingSheet({
 	const [course, setCourse] = useState(NONE);
 	const [request, setRequest] = useState("");
 	const [isTricky, setIsTricky] = useState(false);
+	const [isLost, setIsLost] = useState(false);
 	const [isTried, setIsTried] = useState(false);
 	const submit = () => {
 		setIsTried(true);
 		const startMs = toInstant(date, minute, store.timeZone).getTime();
 		if (booking) {
-			onSubmit({ type: "change", externalId: booking.externalId, startMs, partySize, isOutOfOrder: isTricky });
+			onSubmit({ type: "change", externalId: booking.externalId, startMs, partySize, isOutOfOrder: isTricky, isLost });
 			return;
 		}
 		if (name.trim() === "") return;
@@ -250,6 +253,7 @@ function BookingSheet({
 			courseCode: course === NONE ? null : course,
 			request: request.trim() || null,
 			isSentTwice: isTricky,
+			isLost,
 		});
 	};
 	return (
@@ -300,6 +304,7 @@ function BookingSheet({
 					checked={isTricky}
 					onChange={setIsTricky}
 				/>
+				<Checkbox label={t("lost")} description={t("lostHint")} checked={isLost} onChange={setIsLost} />
 			</FormStack>
 		</Sheet>
 	);

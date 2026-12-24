@@ -1,12 +1,15 @@
 import type {
+	EraseRequestInput,
 	GuestCard,
 	GuestDetail,
+	GuestDuplicates,
 	GuestList,
 	GuestVisit,
 	GuestVisits,
+	MarketingConsentInput,
 	UpdateGuestInput,
 } from "@shared/contracts/guests";
-import { autoTagsOf } from "@shared/domain/guest";
+import { autoTagsOf, ERASE_DUE_DAYS } from "@shared/domain/guest";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
 import { ApiError, type ApiRequest } from "../../lib/api";
@@ -24,6 +27,7 @@ export type DemoRequest = ApiRequest & {
 
 const PAST_VISITS = 6;
 const DAYS_BETWEEN = 23;
+const DAY = 86_400_000;
 const NOTES: readonly [preferences: string | null, note: string | null][] = [
 	["窓側の席・最初は冷たいお茶", "お会計は席で。領収書はいつも要る"],
 	["日本酒は辛口", null],
@@ -104,6 +108,7 @@ function peopleOf({ state, today, nowMs }: DemoRequest): Person[] {
 			note,
 			blockedReason: null,
 			marketingOptIn: false,
+			marketingChangedMs: null,
 			cancelCount: visits.filter((visit) => visit.status === "cancelled").length,
 			firstVisitMs: came.at(-1)?.startMs ?? null,
 			importedVisitCount: 0,
@@ -111,6 +116,8 @@ function peopleOf({ state, today, nowMs }: DemoRequest): Person[] {
 			usual: { tables: came.length >= 2 ? visitOf(state, row).tables : [], partySize: row.partySize, courses: [] },
 			merged: [],
 			duplicates: [],
+			eraseRequest: null,
+			retainUntilMs: null,
 			isAnonymized: false,
 			createdMs: past.at(-1)?.startMs ?? row.createdMs,
 			hidden: [],
@@ -214,6 +221,7 @@ function answerGuests(request: DemoRequest): unknown {
 		});
 		return peopleOf(request).find((person) => person.id === input.id);
 	}
+	if (id === "duplicates") return { items: [], total: 0 } satisfies GuestDuplicates;
 	const person = peopleOf(request).find((other) => other.id === id);
 	if (!person) throw notFound();
 	const edit = (next: Parameters<typeof edits.set>[1]) => {
@@ -235,6 +243,18 @@ function answerGuests(request: DemoRequest): unknown {
 			const { isBlocked, reason } = body as { isBlocked: boolean; reason?: string };
 			return edit({ isBlocked, blockedReason: reason ?? null });
 		}
+		case "marketing": {
+			const { isGranted } = body as MarketingConsentInput;
+			return edit({ marketingOptIn: isGranted, marketingChangedMs: request.nowMs });
+		}
+		case "erase-request": {
+			const { via } = (body ?? {}) as Partial<EraseRequestInput>;
+			const { nowMs } = request;
+			return edit({
+				eraseRequest:
+					method === "DELETE" ? null : { via: via ?? "other", receivedMs: nowMs, dueMs: nowMs + ERASE_DUE_DAYS * DAY },
+			});
+		}
 		case "erase":
 			return edit({
 				name: "",
@@ -244,6 +264,8 @@ function answerGuests(request: DemoRequest): unknown {
 				preferences: null,
 				note: null,
 				isBlocked: false,
+				marketingOptIn: false,
+				eraseRequest: null,
 				isAnonymized: true,
 			});
 		default:

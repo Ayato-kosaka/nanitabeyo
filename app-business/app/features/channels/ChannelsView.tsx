@@ -2,7 +2,6 @@ import type { ChannelConnection, ChannelOverview } from "@shared/contracts/chann
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatTime } from "../../lib/time";
 import {
 	Badge,
 	Button,
@@ -18,11 +17,13 @@ import {
 	SkeletonRows,
 	type BadgeTone,
 } from "../../ui";
-import { useDateText } from "../guests/format";
 import { useRead, useSend } from "../guests/request";
+import { CheckSection } from "./CheckSection";
 import { EventList } from "./EventList";
+import { MappingSection } from "./MappingSection";
 import { channelMessages, connectionMessages } from "./messages";
 import { PracticeSitePanel } from "./PracticeSitePanel";
+import { useMoment } from "./useMoment";
 
 const TONE: Record<ChannelConnection["status"], BadgeTone> = { active: "ok", paused: "warn", error: "danger" };
 const REFRESH_MS = 15_000;
@@ -51,6 +52,8 @@ export function ChannelsView() {
 			) : connection ? (
 				<>
 					<Connection connection={connection} />
+					<CheckSection connection={connection} />
+					<MappingSection />
 					{connection.mode === "mock" && <PracticeSitePanel />}
 					<EventList />
 				</>
@@ -76,8 +79,8 @@ export function ChannelsView() {
 function Connection({ connection }: { connection: ChannelConnection }) {
 	const t = useT(channelMessages);
 	const status = useT(connectionMessages);
-	const { store, can } = useStore();
-	const { ofMs } = useDateText();
+	const { can } = useStore();
+	const at = useMoment();
 	const { send, isBusy } = useSend("channels");
 	const [asking, setAsking] = useState<"paused" | "disconnected" | null>(null);
 	const change = async (next: "active" | "paused" | "disconnected") => {
@@ -86,12 +89,16 @@ function Connection({ connection }: { connection: ChannelConnection }) {
 		if (sent.ok) showToast({ message: t(next === "active" ? "resumed" : next) });
 	};
 	const count = (n: number) => (n === 0 ? t("noWaiting") : t("count", { n }));
+	const moment = (ms: number | null) => (ms === null ? t("notYet") : at(ms));
 	const isPaused = connection.status === "paused";
 	return (
 		<Section title={t("siteController")}>
 			{connection.status === "error" && (
 				<Notice tone="danger" title={t("errorTitle")}>
-					<p>{t("errorBody")}</p>
+					<p>
+						{connection.downSinceMs !== null && t("errorSince", { time: at(connection.downSinceMs) })}
+						{t("errorBody")}
+					</p>
 				</Notice>
 			)}
 			{isPaused && (
@@ -106,13 +113,8 @@ function Connection({ connection }: { connection: ChannelConnection }) {
 			</p>
 			<Facts
 				items={[
-					{
-						label: t("lastSuccess"),
-						value:
-							connection.lastSuccessMs === null
-								? t("notYet")
-								: `${ofMs(connection.lastSuccessMs, true)} ${formatTime(connection.lastSuccessMs, store.timeZone, store.dayEndHour)}`,
-					},
+					{ label: t("lastReceived"), value: moment(connection.lastReceivedMs) },
+					{ label: t("lastSent"), value: moment(connection.lastSentMs) },
 					{ label: t("waitingInbound"), value: count(connection.waitingInbound) },
 					{ label: t("waitingOutbound"), value: count(connection.waitingOutbound) },
 				]}
