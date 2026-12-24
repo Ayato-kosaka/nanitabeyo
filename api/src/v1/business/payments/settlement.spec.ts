@@ -132,6 +132,10 @@ describe('予約の状態 × お金の状態', () => {
     for (const status of ['card_saved', 'authorized'] as const) {
       expect(plan(expired, { status }).step).toEqual({ do: 'revive' });
     }
+    // 返事をする店の席を、返事を待たずに取り直さない
+    expect(
+      plan(expired, { status: 'card_saved' }, { needsApproval: true }).step,
+    ).toEqual({ do: 'release_card' });
     const later = { nowMs: START - 10 * DAY + HOUR };
     expect(plan(expired, { status: 'card_saved' }, later).step).toEqual({
       do: 'release_card',

@@ -194,6 +194,8 @@ function advance(facts: SettlementFacts): SettlementStep | null {
     return { do: 'accept', action: facts.needsApproval ? 'submit' : 'confirm' };
   }
   const isJustExpired =
+    // 返事をする店の席を、返事を待たずに取り直さない
+    !facts.needsApproval &&
     r.status === 'cancelled' &&
     r.cancelReason === 'hold_expired' &&
     r.confirmedMs === null &&

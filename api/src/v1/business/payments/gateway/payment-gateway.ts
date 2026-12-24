@@ -102,9 +102,13 @@ export interface PaymentGateway {
 
   /** カードを預かる。いまは請求しない */
   createSetup(input: NewIntent): Promise<GatewayIntent>;
-  /** 枠だけを押さえる。席が決まってから capture する */
-  createAuthorization(
-    input: NewIntent & { amountMinor: number; currency: string },
+  /** 客が画面で払う。isManualCapture なら枠だけを押さえ、席が決まってから capture する */
+  createPayment(
+    input: NewIntent & {
+      amountMinor: number;
+      currency: string;
+      isManualCapture: boolean;
+    },
   ): Promise<GatewayIntent>;
   /** 預かったカードへ、客のいない所で請求する。断られても例外にせず、いまの姿を返す */
   chargeSaved(

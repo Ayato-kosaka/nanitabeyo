@@ -36,6 +36,8 @@ export class StripeGateway implements PaymentGateway {
   constructor(
     secretKey: string,
     readonly publishableKey: string | null,
+    /** 試験で、相手の代わりの手元のサーバーへ向ける */
+    server: { host?: string; port?: number; protocol?: 'http' } = {},
   ) {
     this.isLive = /^(sk|rk)_live_/.test(secretKey);
     this.stripe = new Stripe(secretKey, {
@@ -43,6 +45,7 @@ export class StripeGateway implements PaymentGateway {
       maxNetworkRetries: 2,
       timeout: 20_000,
       telemetry: false,
+      ...server,
     });
   }
 
@@ -67,13 +70,13 @@ export class StripeGateway implements PaymentGateway {
       return readSetup(intent);
     });
 
-  createAuthorization: PaymentGateway['createAuthorization'] = (input) =>
+  createPayment: PaymentGateway['createPayment'] = (input) =>
     guard(async () => {
       const intent = await this.stripe.paymentIntents.create(
         {
           amount: input.amountMinor,
           currency: input.currency.toLowerCase(),
-          capture_method: 'manual',
+          capture_method: input.isManualCapture ? 'manual' : 'automatic',
           allowed_payment_method_types: CARD_ONLY,
           payment_method_options: { card: { request_three_d_secure: 'any' } },
           metadata: metadataOf(input.tags),

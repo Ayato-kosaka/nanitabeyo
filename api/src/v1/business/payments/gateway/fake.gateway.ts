@@ -103,13 +103,13 @@ export class FakeGateway implements PaymentGateway, MockControls {
       customerId: idFrom('cus', input.idempotencyKey),
     });
 
-  createAuthorization: PaymentGateway['createAuthorization'] = (input) =>
+  createPayment: PaymentGateway['createPayment'] = (input) =>
     this.openIntent('pi', input.idempotencyKey, {
       accountId: input.accountId,
       kind: 'payment',
       paymentId: input.tags.paymentId,
       amountMinor: input.amountMinor,
-      isManualCapture: true,
+      isManualCapture: input.isManualCapture,
     });
 
   chargeSaved: PaymentGateway['chargeSaved'] = async (input) => {
