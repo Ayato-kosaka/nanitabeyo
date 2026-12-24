@@ -94,7 +94,11 @@ export function MenuInfoSheet({ detail, onClose }: { detail: MenuDetail; onClose
 						</p>
 					)}
 				</div>
-				<TranslationsField value={draft.translations} onChange={(translations) => set({ translations })} />
+				<TranslationsField
+					value={draft.translations}
+					onChange={(translations) => set({ translations })}
+					source={draft}
+				/>
 			</FormStack>
 		</Sheet>
 	);

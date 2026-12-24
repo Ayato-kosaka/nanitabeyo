@@ -92,6 +92,66 @@ export const SCREENS: readonly Screen[] = [
 		},
 	},
 	{
+		name: "menu-import",
+		path: "/menus/import",
+		see: {
+			empty: /メニュー表の写真を選択/,
+			one: /メニュー表の写真を選択/,
+			many: /メニュー表の写真を選択/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "videos",
+		path: "/videos",
+		see: {
+			empty: /掲載している投稿はありません/,
+			one: /先頭に固定/,
+			many: /再生できません/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "news",
+		path: "/news",
+		see: {
+			empty: /お知らせはありません/,
+			one: /掲載中/,
+			many: /掲載終了/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "voices",
+		path: "/voices",
+		see: {
+			empty: /口コミと投稿はありません/,
+			one: /店舗からの返信/,
+			many: /通報済み/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "voice-reports",
+		path: "/voices?tab=reports",
+		see: {
+			empty: /修正依頼はありません/,
+			one: /営業時間の誤り/,
+			many: /回答済み/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
 		name: "home",
 		path: "",
 		see: {

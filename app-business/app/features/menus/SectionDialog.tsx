@@ -53,7 +53,9 @@ export function SectionDialog({
 					}}
 				/>
 			</Field>
-			{section && <TranslationsField value={translations} onChange={setTranslations} hasDescription={false} />}
+			{section && (
+				<TranslationsField value={translations} onChange={setTranslations} source={{ name }} hasDescription={false} />
+			)}
 		</Dialog>
 	);
 }

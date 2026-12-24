@@ -5,6 +5,7 @@ import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMenu, useMenuAccess, useMenuActions, useMenuEditor } from "../../../features/menus/api";
 import { BulkBar } from "../../../features/menus/BulkBar";
+import { BulkTranslateDialog } from "../../../features/menus/BulkTranslateDialog";
 import { DeletedItemsSheet } from "../../../features/menus/DeletedItemsSheet";
 import { ItemRow } from "../../../features/menus/ItemRow";
 import { ItemSheet } from "../../../features/menus/ItemSheet";
@@ -26,6 +27,7 @@ import {
 	EmptyState,
 	ErrorState,
 	IconButton,
+	LinkButton,
 	Menu,
 	Page,
 	SearchField,
@@ -50,7 +52,7 @@ type Panel =
 	| { kind: "item"; id: string }
 	| { kind: "newItem"; sectionId: string | null }
 	| { kind: "section"; section: MenuSection | null }
-	| { kind: "info" | "paste" | "deleted" | "publish" | "preview" };
+	| { kind: "info" | "paste" | "translate" | "deleted" | "publish" | "preview" };
 
 export default function MenuScreen() {
 	const { menuId = "" } = useParams();
@@ -115,11 +117,13 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 		void navigate(`${backTo.to}/${id}`);
 	};
 
+	const photosTo = menu.status === "draft" ? `${backTo.to}/import?menu=${menu.id}` : null;
 	const operations: { items: Operation[] }[] = [
 		{
 			items: [
 				{ key: "section", label: t("addSection"), onSelect: () => setPanel({ kind: "section", section: null }) },
 				{ key: "paste", label: t("paste"), onSelect: () => setPanel({ kind: "paste" }) },
+				...(photosTo ? [{ key: "photo", label: t("fromPhoto"), onSelect: () => void navigate(photosTo) }] : []),
 				...(detail.items.length > 1
 					? [
 							{ key: "select", label: t("select"), onSelect: () => setMode("select") },
@@ -132,6 +136,9 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 		{
 			items: [
 				{ key: "info", label: t("editInfo"), onSelect: () => setPanel({ kind: "info" }) },
+				...(detail.items.length > 0
+					? [{ key: "translate", label: t("bulkTranslate"), onSelect: () => setPanel({ kind: "translate" }) }]
+					: []),
 				{
 					key: "copy",
 					label: menu.status === "published" ? t("editAsDraft") : t("copy"),
@@ -231,11 +238,21 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 							<ReorderList detail={detail} editor={editor} />
 						</>
 					) : detail.items.length === 0 && detail.sections.length === 0 ? (
-						<NoItems canEdit={canEdit} onAdd={addItem} onPaste={() => setPanel({ kind: "paste" })} />
+						<NoItems
+							canEdit={canEdit}
+							onAdd={addItem}
+							onPaste={() => setPanel({ kind: "paste" })}
+							photosTo={photosTo}
+						/>
 					) : (
 						<>
 							{detail.items.length === 0 && (
-								<NoItems canEdit={canEdit} onAdd={addItem} onPaste={() => setPanel({ kind: "paste" })} />
+								<NoItems
+									canEdit={canEdit}
+									onAdd={addItem}
+									onPaste={() => setPanel({ kind: "paste" })}
+									photosTo={photosTo}
+								/>
 							)}
 							{detail.items.length > 5 && (
 								<div className="flex flex-wrap gap-2">
@@ -333,6 +350,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 			)}
 			{panel?.kind === "info" && <MenuInfoSheet detail={detail} onClose={() => setPanel(null)} />}
 			{panel?.kind === "paste" && <PasteSheet detail={detail} editor={editor} onClose={() => setPanel(null)} />}
+			{panel?.kind === "translate" && <BulkTranslateDialog detail={detail} onClose={() => setPanel(null)} />}
 			{panel?.kind === "deleted" && <DeletedItemsSheet menuId={menu.id} onClose={() => setPanel(null)} />}
 			{panel?.kind === "publish" && <PublishDialog detail={detail} onClose={() => setPanel(null)} />}
 			<Sheet isOpen={panel?.kind === "preview"} onClose={() => setPanel(null)} title={t("preview")}>
@@ -342,7 +360,18 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 	);
 }
 
-function NoItems({ canEdit, onAdd, onPaste }: { canEdit: boolean; onAdd: () => void; onPaste: () => void }) {
+function NoItems({
+	canEdit,
+	onAdd,
+	onPaste,
+	photosTo,
+}: {
+	canEdit: boolean;
+	onAdd: () => void;
+	onPaste: () => void;
+	/** 写真からの登録は下書きにだけ入る */
+	photosTo: string | null;
+}) {
 	const t = useT(menuMessages);
 	return (
 		<EmptyState
@@ -354,6 +383,7 @@ function NoItems({ canEdit, onAdd, onPaste }: { canEdit: boolean; onAdd: () => v
 						<Button variant="primary" onClick={onAdd}>
 							{t("addItem")}
 						</Button>
+						{photosTo && <LinkButton to={photosTo}>{t("fromPhoto")}</LinkButton>}
 						<Button onClick={onPaste}>{t("paste")}</Button>
 					</div>
 				)

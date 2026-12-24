@@ -1,12 +1,15 @@
 import type { CourseList, StoreCourse } from "@shared/contracts/courses";
 import type { MenuDetail, MenuList, MenuSummary } from "@shared/contracts/menus";
 import type { PhotoList, StorePhoto } from "@shared/contracts/storeMedia";
+import type { NewsList } from "@shared/contracts/storeNews";
+import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
+import type { StoreReportList, VoicePage, VoiceSummary } from "@shared/contracts/voices";
 import type { MenuItem } from "@shared/domain/menu";
 import type { StoreImage } from "@shared/domain/storeImage";
 import { TODAY } from "./test";
 
 /**
- * メニュー・コース・写真の口の代わり。0 件・1 件・品 200 を、本物の API と同じ形で返す。
+ * メニュー・コース・写真・動画・お知らせ・口コミの API の代わり。0 件・1 件・品 200 を、本物の API と同じ形で返す。
  * 名前はわざと長いものを混ぜる（はみ出しは、短い見本では見つからない）。
  */
 const NOW_MS = Date.parse(`${TODAY}T19:10:00+09:00`);
@@ -154,6 +157,91 @@ const photos = (count: number): PhotoList => ({
 	isLinked: true,
 });
 
+const videos = (count: number): VideoList => ({
+	videos: Array.from({ length: count }, (_, index) => ({
+		id: idOf(8000 + index),
+		provider: (["instagram", "tiktok", "youtube", null] as const)[index % 4]!,
+		url: index % 4 === 3 ? null : "https://example.com/post",
+		thumbnailUrl: index % 5 === 4 ? null : SQUARE,
+		dishName: "焼き鳥",
+		isOfficial: index % 3 === 0,
+		isPublished: index % 6 !== 5,
+		isPinned: index === 0,
+		playback: index % 7 === 6 ? "not_playable" : "playable",
+		menuItemIds: index % 4 === 1 ? [] : [idOf(3000 + (index % 3))],
+		addedMs: NOW_MS - index * DAY_MS,
+	})),
+	accounts:
+		count === 0
+			? []
+			: [
+					{
+						id: idOf(9000),
+						platform: "instagram",
+						handle: "izakaya_mihon",
+						url: "https://www.instagram.com/izakaya_mihon/",
+						isConfirmed: false,
+						confirmCode: "NB-0000AAAA",
+					},
+				],
+	menuItems: Array.from({ length: count === 0 ? 0 : 12 }, (_, index) => ({
+		id: idOf(3000 + index),
+		name: index === 1 ? LONG_NAME : `料理 ${index + 1}`,
+		menuName: "グランドメニュー",
+		dishCategoryId: "yakitori",
+	})),
+	canPublish: true,
+	isLinked: true,
+});
+const news = (count: number): NewsList => ({
+	news: Array.from({ length: count }, (_, index) => ({
+		id: idOf(10000 + index),
+		title: index === 1 ? LONG_NAME.slice(0, 60) : `年末年始の営業について ${index + 1}`,
+		body: "12 月 31 日から 1 月 3 日まで休業します。",
+		image: index % 3 === 1 ? image : null,
+		translations: {},
+		showsOnBooking: index === 0,
+		startsMs: NOW_MS + (index % 4 === 1 ? 2 : -20) * DAY_MS,
+		endsMs: NOW_MS + (index % 4 === 2 ? -1 : 14) * DAY_MS,
+		isPublished: index % 4 !== 3,
+		updatedMs: NOW_MS - DAY_MS,
+		lockNo: 0,
+	})),
+	canPublish: true,
+	isLinked: true,
+});
+const voices = (count: number): VoicePage => ({
+	items: Array.from({ length: count }, (_, index) => ({
+		id: idOf(11000 + index),
+		kind: index % 4 === 3 ? "post" : "review",
+		dishName: "焼き鳥",
+		authorName: index % 5 === 4 ? null : index === 1 ? LONG_NAME : "見本の利用者",
+		rating: index % 4 === 3 ? null : 5 - (index % 4),
+		comment: index % 6 === 5 ? null : "料理の提供が早く、つくねがおいしかったです。\n次は予約して伺います。",
+		thumbnailUrl: index % 2 === 1 ? SQUARE : null,
+		url: index % 4 === 3 ? "https://example.com/post" : null,
+		createdMs: NOW_MS - index * DAY_MS,
+		reply:
+			index % 3 === 0
+				? { body: "ご来店ありがとうございました。", isPublished: true, updatedMs: NOW_MS - DAY_MS, lockNo: 0 }
+				: null,
+		isFlagged: index === 2,
+	})),
+	nextCursor: count > 1 ? "next" : null,
+});
+const reports = (count: number): StoreReportList => ({
+	reports: Array.from({ length: count }, (_, index) => ({
+		id: idOf(12000 + index),
+		field: (["opening_hours", "name", "closed", "opening_hours"] as const)[index % 4]!,
+		proposedValue: ["日曜日は 21 時に閉店していました", LONG_NAME, null, "月曜日は定休日でした"][index % 4]!,
+		currentValue: index % 4 === 1 ? "見本酒場" : null,
+		answer: index % 4 === 3 ? "accepted" : null,
+		answeredMs: index % 4 === 3 ? NOW_MS - DAY_MS : null,
+		createdMs: NOW_MS - 2 * DAY_MS,
+		answerByMs: NOW_MS + (index === 2 ? -1 : 5) * DAY_MS,
+	})),
+});
+
 /** `path` は店の id から先。ここに無い口なら undefined */
 export function shopData(kind: string, path: string): unknown {
 	const size = (many: number) => (kind === "empty" ? 0 : kind === "one" ? 1 : many);
@@ -166,5 +254,24 @@ export function shopData(kind: string, path: string): unknown {
 			return courses(size(8));
 		case "/photos":
 			return photos(size(40));
+		case "/videos":
+			return videos(size(18));
+		case "/videos/guest-posts":
+			return { items: videos(size(12)).videos, nextCursor: null } satisfies GuestPostPage;
+		case "/news":
+			return news(size(9));
+		case "/voices/summary":
+			return {
+				reviewCount: size(24),
+				averageRating: size(24) === 0 ? null : 4.1,
+				postCount: size(8),
+				openReportCount: size(2),
+				canPublish: true,
+				isLinked: true,
+			} satisfies VoiceSummary;
+		case "/voices":
+			return voices(size(20));
+		case "/voices/reports":
+			return reports(size(4));
 	}
 }

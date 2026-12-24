@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fillDrafts, languagesToDraft, withoutStaleDrafts, type TaxToday } from "../menu";
+import { fillDrafts, languagesToDraft, withoutStaleDrafts, type TaxToday, type Translations } from "../menu";
 import { findOddPrices, toReadingRows, type ReadItem } from "../menuReading";
 
 const TAX = { standard: 1000, food: 800 } satisfies TaxToday;
@@ -103,7 +103,7 @@ describe("自動翻訳", () => {
 		translations: {
 			en: { name: "Our karaage" },
 			ko: { name: "가라아게", isDraft: true },
-		},
+		} as Translations,
 	};
 	it("店舗が入力した言語は、空の説明があっても変えない", () => {
 		assert.deepEqual(languagesToDraft(source, ["en", "ko", "fr"]), ["ko", "fr"]);

@@ -294,7 +294,11 @@ export function ItemSheet({
 								onChange={(isVisible) => set({ isHidden: !isVisible })}
 							/>
 						</Disclosure>
-						<TranslationsField value={draft.translations} onChange={(translations) => set({ translations })} />
+						<TranslationsField
+							value={draft.translations}
+							onChange={(translations) => set({ translations })}
+							source={draft}
+						/>
 					</div>
 				</FormStack>
 			</Sheet>
