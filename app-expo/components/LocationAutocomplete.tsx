@@ -552,6 +552,8 @@ const createStyles = (c: Palette) =>
 		},
 		input: {
 			flex: 1,
+			// web の <input> は既定の幅より縮まない。390px で場所を決めると、右の現在地ボタンが枠の外へ出ていた
+			minWidth: 0,
 			paddingHorizontal: 20,
 			paddingVertical: 16,
 			fontSize: 16,
