@@ -39,7 +39,7 @@ const newGuest = (): Caller => {
 beforeEach(async () => {
   store = await createTestStore(api, { isDemo: true, tables: 4 });
 });
-const at = (suffix: string, key = store.storeId) =>
+const at = (suffix: string, key: string = store.storeId) =>
   `/v1/restaurants/${key}/booking${suffix}`;
 const settings = (data: object) =>
   api.db.store_settings.update({ where: { store_id: store.storeId }, data });

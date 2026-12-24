@@ -66,13 +66,13 @@ export class GuestLedger {
       command,
       judge:
         first &&
-        (async (_tx, state, ctx) => {
+        ((_tx, state, ctx) => {
           const result = reconcileAll(state, [first, command], ctx);
           // 押さえが切れた直後。連絡先もクーポンも書かずに、選び直してもらう
           if (NOT_APPLIED.has(result.code)) {
             throw new GuestRefusal('invalid_transition');
           }
-          return result;
+          return Promise.resolve(result);
         }),
       channel: input.caller.channel,
       actor: input.caller.actor,
