@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { cpus, loadavg } from 'node:os';
-import { Client } from 'pg';
 import type { GuestSlots } from '@shared/contracts/guestBooking';
 import type { MutationsResult, Snapshot } from '@shared/contracts/ledger';
 import type { ReservationList } from '@shared/contracts/booking';
 import { addDays } from '@shared/domain/serviceDate';
 import { LedgerRepository } from '../../src/core/ledger';
 import { startTestApi, type Caller, type TestApi } from './support/api';
+import { runDb } from './support/db';
+import { databaseName } from './support/env';
 import { createTestStore, DATE, type TestStore } from './support/store';
 
 /** 混んだ店で «速いか・売りすぎないか・途中で落ちても元のままか» */
@@ -213,36 +214,27 @@ describe('1 日 300 件・100 卓の店', () => {
   }, 300_000);
   /** 開店から 1 年たった店。過ぎた日の予約が 11 万件あっても、今日の台帳が遅くならないこと */
   const fillPast = async () => {
-    // API の接続には、表が空のころの外部キーの確かめ方が残っていて、大量に足すと極端に遅い
-    const client = new Client({ connectionString: process.env.DATABASE_URL });
-    await client.connect();
-    try {
-      await client.query(
-        `INSERT INTO booking.reservations
-          (store_id, code, status, party_size, start_at, end_at, service_date, source, is_unassigned, guest_name,
-           guest_phone_e164, cancelled_by, confirmed_at, created_at)
-        SELECT $1::uuid, 'P' || day || '-' || n,
-          CASE WHEN day = 0 THEN 'confirmed' WHEN n % 25 = 0 THEN 'cancelled' WHEN n % 25 = 1 THEN 'no_show' ELSE 'left' END,
-          2, start_at, start_at + interval '90 minutes', $2::date - day, 'store_page', day > 0 AND n % 25 < 2,
-          '客' || n, '+8160' || lpad(((day * 300 + n) % 20000)::text, 8, '0'),
-          CASE WHEN day > 0 AND n % 25 = 0 THEN 'guest' END, start_at - interval '5 days', start_at - interval '5 days'
-        FROM generate_series(0, 372) AS day, generate_series(0, 299) AS n,
-          LATERAL (SELECT ($2::date - day + CASE n / 100 WHEN 0 THEN time '11:00' WHEN 1 THEN time '17:00' ELSE time '13:30' END
-            + (n % 5) * interval '15 minutes') AT TIME ZONE 'Asia/Tokyo' AS start_at) AS slot
-        WHERE day >= 8 OR (day = 0 AND n < $3)`,
-        [store.storeId, DATE, BOOKED],
-      );
-      await client.query('ANALYZE booking.reservations');
-      await client.query(
-        `INSERT INTO booking.reservation_tables (reservation_id, store_id, table_id, start_at, end_at)
-        SELECT x.id, x.store_id, ($2::uuid[])[split_part(x.code, '-', 2)::int % 100 + 1], x.start_at, x.end_at
-        FROM booking.reservations x WHERE x.store_id = $1::uuid AND x.status IN ('left', 'confirmed')`,
-        [store.storeId, store.tableIds],
-      );
-      await client.query('ANALYZE booking.reservation_tables');
-    } finally {
-      await client.end();
-    }
+    await api.db.$executeRaw`
+      INSERT INTO booking.reservations
+        (store_id, code, status, party_size, start_at, end_at, service_date, source, is_unassigned, guest_name,
+         guest_phone_e164, cancelled_by, confirmed_at, created_at)
+      SELECT ${store.storeId}::uuid, 'P' || day || '-' || n,
+        CASE WHEN day = 0 THEN 'confirmed' WHEN n % 25 = 0 THEN 'cancelled' WHEN n % 25 = 1 THEN 'no_show' ELSE 'left' END,
+        2, start_at, start_at + interval '90 minutes', ${DATE}::text::date - day, 'store_page', day > 0 AND n % 25 < 2,
+        '客' || n, '+8160' || lpad(((day * 300 + n) % 20000)::text, 8, '0'),
+        CASE WHEN day > 0 AND n % 25 = 0 THEN 'guest' END, start_at - interval '5 days', start_at - interval '5 days'
+      FROM generate_series(0, 372) AS day, generate_series(0, 299) AS n,
+        LATERAL (SELECT (${DATE}::text::date - day
+          + CASE n / 100 WHEN 0 THEN time '11:00' WHEN 1 THEN time '17:00' ELSE time '13:30' END
+          + (n % 5) * interval '15 minutes') AT TIME ZONE 'Asia/Tokyo' AS start_at) AS slot
+      WHERE day >= 8 OR (day = 0 AND n < ${BOOKED}::int)`;
+    // 本番では DB が自分で数え直す。しないと、表が空のころの読み方のまま、外部キーの確認が全件を読む
+    runDb('analyze', databaseName());
+    await api.db.$executeRaw`
+      INSERT INTO booking.reservation_tables (reservation_id, store_id, table_id, start_at, end_at)
+      SELECT x.id, x.store_id, (${store.tableIds}::uuid[])[split_part(x.code, '-', 2)::int % 100 + 1], x.start_at, x.end_at
+      FROM booking.reservations x WHERE x.store_id = ${store.storeId}::uuid AND x.status IN ('left', 'confirmed')`;
+    runDb('analyze', databaseName());
   };
   afterAll(() => console.info(JSON.stringify({ created, report })));
 
