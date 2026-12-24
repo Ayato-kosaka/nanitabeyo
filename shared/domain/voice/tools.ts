@@ -691,7 +691,7 @@ async function confirm(
 				cancel: isRequest ? JA.cancelRequested : JA.cancelled,
 			}[kind];
 			return ok(isRequest ? "requested" : { create: "booked", change: "changed", cancel: "cancelled" }[kind], words, {
-				code: answer.code,
+				reservation_code: answer.code,
 			});
 		}
 		case "dry_run":
