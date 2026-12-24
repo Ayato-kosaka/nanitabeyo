@@ -82,7 +82,7 @@ function Settled({ data, next }: { data: GuestPayPage; next: string | null }) {
 			<div className="mt-2 flex w-full flex-col gap-3">
 				{next && (
 					<LinkButton size="l" isFullWidth to={next} replace>
-						{t("seeBooking")}
+						{t(state === "expired" ? "backToBooking" : "seeBooking")}
 					</LinkButton>
 				)}
 				{canCall && <CallLink phone={store.phone!} />}

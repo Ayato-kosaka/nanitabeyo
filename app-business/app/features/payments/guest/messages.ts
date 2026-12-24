@@ -62,6 +62,7 @@ export const payMessages = defineMessages(
 		closedTitle: "お手続きは不要です",
 		closedBody: "予約が取り消されたか、お店が請求を取りやめました。この画面から請求されることはありません。",
 		seeBooking: "予約を確認する",
+		backToBooking: "予約の画面へ戻る",
 		reload: "もう一度確認する",
 	},
 	{
@@ -125,6 +126,7 @@ export const payMessages = defineMessages(
 		closedBody:
 			"The reservation was cancelled or the restaurant withdrew the charge. Nothing will be charged from this page.",
 		seeBooking: "View reservation",
+		backToBooking: "Back to your reservation",
 		reload: "Check again",
 	},
 	{
@@ -187,6 +189,7 @@ export const payMessages = defineMessages(
 			closedTitle: "已不需要這項手續",
 			closedBody: "訂位已取消，或餐廳已撤回收費。此頁面不會再向您收費。",
 			seeBooking: "查看訂位",
+			backToBooking: "返回訂位頁面",
 			reload: "再確認一次",
 		},
 		"zh-Hans": {
@@ -248,6 +251,7 @@ export const payMessages = defineMessages(
 			closedTitle: "已不需要此手续",
 			closedBody: "预订已取消，或餐厅已撤回收费。此页面不会再向您收费。",
 			seeBooking: "查看预订",
+			backToBooking: "返回预订页面",
 			reload: "再次确认",
 		},
 		ko: {
@@ -309,6 +313,7 @@ export const payMessages = defineMessages(
 			closedTitle: "더 이상 필요 없는 절차입니다",
 			closedBody: "예약이 취소되었거나 매장이 청구를 철회했습니다. 이 페이지에서 청구되지 않습니다.",
 			seeBooking: "예약 보기",
+			backToBooking: "예약 화면으로 돌아가기",
 			reload: "다시 확인",
 		},
 	},
