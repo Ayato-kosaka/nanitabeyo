@@ -213,6 +213,8 @@ export type HeldVisit = {
 	storeId: string;
 	storeName: string;
 	organizationName: string;
+	/** 店舗に会計の記録を確認するときの番号 */
+	reservationCode: string;
 	serviceDate: string;
 	partySize: number;
 	billMinor: number | null;

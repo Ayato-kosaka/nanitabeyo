@@ -649,6 +649,9 @@ describe('来店の還元', () => {
     );
     const held = data.held.filter((row) => row.storeId === shop.storeId);
     expect(held.map((row) => row.reason)).toEqual(['rapid', 'rapid', 'rapid']);
+    // 会計の順に並び、店舗に確認できる番号を持つ
+    expect(held.map((row) => row.useId)).toEqual(ids);
+    expect(held.every((row) => row.reservationCode.length > 0)).toBe(true);
 
     const decide = (id: string, isApproved: boolean) =>
       shop.operator.call('post', `/v1/admin/billing/visits/${id}/decision`, {
