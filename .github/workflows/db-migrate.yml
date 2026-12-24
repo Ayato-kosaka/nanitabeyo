@@ -53,6 +53,11 @@ on:
         description: "適用を開始する migration ファイル名（例: 20260807T0000_create_share_links.sql）。このファイル以降が順に適用されます"
         required: true
         type: string
+      to_file:
+        description: "適用を終える migration ファイル名（このファイルを含む）。空なら最後まで。1 本だけ流すときは from_file と同じ名前を入れる"
+        required: false
+        default: ""
+        type: string
       dry_run:
         description: "true なら適用せず、対象ファイルと接続先の確認だけ行う"
         required: false
@@ -89,6 +94,9 @@ jobs:
       PROTECTED_SCHEMA: ${{ inputs.target_schema == 'public' && 'dev' || 'public' }}
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
       MIGRATION_DIR: infra/supabase/migrations
+      # dispatch の入力は shell へ直接展開しない（コマンド注入を避ける）
+      FROM_FILE: ${{ inputs.from_file }}
+      TO_FILE: ${{ inputs.to_file }}
 
     steps:
       # 【設計】デプロイ元ブランチの規則（docs/specs/deploy-branches.md）は **文書にしか無く**、
@@ -143,6 +151,11 @@ jobs:
             echo "::error::public への実適用には confirm_public=true が必要です。"
             exit 1
           fi
+          # 承認は migration 1 本ごとに取る。終わりを空にすると、承認を得ていない後ろのファイルまで当たる
+          if [ -z "${TO_FILE// /}" ]; then
+            echo "::error::public への実適用には to_file が必要です（1 本だけ流すときは from_file と同じ名前）。"
+            exit 1
+          fi
 
       - name: pnpm をセットアップ
         uses: pnpm/action-setup@v4
@@ -165,13 +178,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TARGET="${{ inputs.from_file }}"
-          if [ ! -f "${MIGRATION_DIR}/${TARGET}" ]; then
-            echo "::error::${MIGRATION_DIR}/${TARGET} が見つかりません。"
+          # from_file は必須の入力だが、空白だけを入れると «先頭から全部» になってしまう
+          if [ -z "${FROM_FILE// /}" ]; then
+            echo "::error::from_file が空です。"
             exit 1
           fi
-          ls "${MIGRATION_DIR}"/*.sql | sort | awk -v t="${MIGRATION_DIR}/${TARGET}" '$0 >= t' > /tmp/targets.txt
-          echo "── ${TARGET} 以降に適用されるファイル ──"
+          bash scripts/list-migrations.sh "${FROM_FILE}" "${TO_FILE}" > /tmp/targets.txt
+          echo "── 適用されるファイル（$(wc -l < /tmp/targets.txt) 本）──"
           cat /tmp/targets.txt
           echo "適用先スキーマ: ${DB_SCHEMA}"
 
@@ -239,12 +252,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 既存の scripts/apply-migration.sh をそのまま使う（適用ロジックを二重に持たない）。
-          # あのスクリプトは scripts/.env を source するので、ここで生成する。
-          # DB_SCHEMA は choice で検証済みの値だけを書き出す
-          printf 'DATABASE_URL=%s\nDB_SCHEMA=%s\n' "${DATABASE_URL}" "${DB_SCHEMA}" > scripts/.env
-          trap 'rm -f scripts/.env' EXIT
-          bash scripts/apply-migration.sh "${{ inputs.from_file }}"
+          # 適用ロジックを二重に持たない。接続文字列はファイルへ書かず、環境変数のまま渡す
+          bash scripts/apply-migration.sh "${FROM_FILE}" "${TO_FILE}"
 
       - name: 対象外スキーマが変わっていないことを検算
         if: ${{ !inputs.dry_run }}
@@ -346,7 +355,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add api/prisma/schema.prisma shared/prisma shared/supabase/database.types.ts
-          git commit -m "chore(db): ${DB_SCHEMA} スキーマの introspect 結果を反映する (${{ inputs.from_file }})"
+          git commit -m "chore(db): ${DB_SCHEMA} スキーマの introspect 結果を反映する (${FROM_FILE})"
           git push origin HEAD:"${GITHUB_REF_NAME}"
 
       # ── 検算が落ちたとき: main へは push せず、退避ブランチへ逃がして run を失敗させる ──
@@ -356,9 +365,6 @@ jobs:
       - name: 検算が落ちたので退避ブランチへ逃がす
         if: ${{ inputs.target_schema == 'dev' && !inputs.dry_run && inputs.regenerate_prisma && steps.verify_shared.outcome == 'failure' }}
         shell: bash
-        env:
-          # dispatch 入力を shell へ直接展開しない（コマンド注入を避ける）
-          FROM_FILE: ${{ inputs.from_file }}
         run: |
           set -euo pipefail
           rm -f scripts/.env api/.env

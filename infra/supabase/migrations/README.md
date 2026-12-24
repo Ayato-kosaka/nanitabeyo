@@ -9,7 +9,9 @@
 
 - DB 側に適用済み台帳（schema_migrations 的なテーブル）は**無い**。適用記録は
   `db-migrate.yml` の dispatch ログだけである
-- 適用は「`from_file` 以降を**ファイル名昇順で毎回全部**流す」方式である
+- 適用は「`from_file` から `to_file` までを**ファイル名昇順で全部**流す」方式である。`to_file` を空にすると最後まで流れる。
+  1 本だけ流すときは、両方に同じ名前を入れる。`public` への実適用では `to_file` を省略できない
+- 名前を打ち間違えたら 1 本も流さずに止まる（`scripts/list-migrations.sh`）
 
 したがってこの運用の成立条件はただひとつ、**「ファイル名順 = 適用順」が崩れないこと**である。
 以下の規則はすべてこの不変条件を守るためにある。
@@ -152,14 +154,14 @@ ALTER TABLE ... DROP COLUMN ...;
 gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 ```
 
-> **2026-09-01 時点の現在地**
+> **2026-12-24 時点の現在地**
 >
-> - `public`: `20260828T0000_add_restaurants_address_country_and_links.sql` まで適用済み
->   （v1.14 リリース /
->   [run 33451203062](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/33451203062)）。
->   このとき `20260823T0000_...` 以降の 16 本をまとめて当てた
-> - `dev`: `20260828T0000` まで適用済み
-> - 次に `public` へ適用するときの `from_file` は、この行より後に足した最初のファイル
+> - `public`: `20260906T0000_relax_restaurants_image_url.sql` まで適用済み（2026-09-09 /
+>   [run 34414144421](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34414144421)）
+> - `dev`: `20260924T0200_create_restaurant_reports.sql` まで適用済み（2026-09-25 /
+>   [run 36087074412](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）
+> - `public` に残る 3 本のうち `20260924T0100` は**列を消す**。ほかの 2 本と一緒に流さないこと。
+>   順番は [release-restaurant-detail.md](../../../docs/runbooks/release-restaurant-detail.md)
 >
 > ⚠️ **`CREATE INDEX CONCURRENTLY` を含む migration を当てたら、`indisvalid` を必ず確認する。**
 > 失敗しても INVALID な索引が残るだけで run は成功し、`IF NOT EXISTS` が以後黙って
