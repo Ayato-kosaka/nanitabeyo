@@ -12,6 +12,7 @@ import {
 	waitUntilVisible,
 } from "../../fixtures/e2e";
 import { RestaurantDetailScreen } from "../../screens/RestaurantDetailScreen";
+import { EXTERNAL_EMBED_YOUTUBE_BOT_CHECKED_URL } from "../../utils/externalEmbedImport";
 import { readSessionFromEnv } from "../../utils/sessionEnv";
 import { enableAndroidSoftKeyboard, expectSoftKeyboardShown } from "../../utils/softKeyboard";
 
@@ -32,10 +33,14 @@ const DEV_RESTAURANT_WITH_POSTS = "5a9c5c91-0274-476a-bb32-9234dbb62378";
 /** 実測で最長 34 秒（`my-dishes-grid-feed-concurrent-playback.test.ts` の表）なので 45 秒待つ */
 const PLAYBACK_TIMEOUT_MS = 45_000;
 const PROVIDERS = ["instagram", "tiktok", "youtube"] as const;
+/** 1 つの投稿が再生できないことを «アプリが壊れた» と読み違えないよう、開いてみる投稿の数 */
+const MAX_POSTS = 3;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describeMutation("店の詳細の通し @mutation", () => {
 	const detail = new RestaurantDetailScreen();
+	/** 一覧の何番目を開くか。試験環境で再生できないと分かっている投稿を除いた順番 */
+	let playableIndexes: number[] = [];
 
 	beforeAll(async () => {
 		const session = readSessionFromEnv("authenticated");
@@ -49,12 +54,21 @@ describeMutation("店の詳細の通し @mutation", () => {
 				signal: AbortSignal.timeout(60_000),
 			});
 			if (!response.ok) throw new Error(`素材の確認に失敗しました: ${path} status=${response.status}`);
-			return (await response.json()) as { data?: { days?: unknown[]; data?: unknown[] } };
+			return (await response.json()) as {
+				data?: { days?: unknown[]; data?: { dish_media?: { externalEmbed?: { canonicalUrl?: string } | null } }[] };
+			};
 		};
 		const hours = await read(`${DEV_RESTAURANT_WITH_HOURS}/opening-hours`);
 		if (!hours.data?.days?.length) throw new Error("dev の店に営業時間がありません。店を選び直してください。");
 		const posts = await read(`${DEV_RESTAURANT_WITH_POSTS}/dish-media?languageTag=ja-JP`);
 		if (!posts.data?.data?.length) throw new Error("dev の店に投稿がありません。店を選び直してください。");
+		// 試験環境（データセンターの IP）では YouTube がログインを求めることがある投稿は、開く対象から外す
+		const excluded = EXTERNAL_EMBED_YOUTUBE_BOT_CHECKED_URL.split("/").pop()!;
+		playableIndexes = posts.data.data.flatMap((entry, index) => {
+			const url = entry.dish_media?.externalEmbed?.canonicalUrl;
+			return url && !url.includes(excluded) ? [index] : [];
+		});
+		if (!playableIndexes.length) throw new Error("dev の店に、再生を確かめられる投稿がありません。");
 		enableAndroidSoftKeyboard();
 	});
 
@@ -97,25 +111,28 @@ describeMutation("店の詳細の通し @mutation", () => {
 			waitForReady: false,
 		});
 		await detail.expectOpened();
-		await waitUntilExists(by.id("restaurant-review-tile"));
+		await waitUntilExists(by.id("restaurant-review-tile"), undefined, 0);
 		// 埋め込みの再生中はアプリが «暇» にならないので、開く前に同期を切る（external-embed-feed と同じ理由）
 		await device.disableSynchronization();
-		await tapWhenPresent(by.id("restaurant-review-tile"), 25_000, 0);
-		if (!(await existsNow(by.id("restaurant-feed-screen"), 30_000))) {
-			throw new Error("投稿の画面が開かない。");
-		}
-		const startedAt = Date.now();
 		let playing: string | undefined;
-		while (!playing && Date.now() - startedAt < PLAYBACK_TIMEOUT_MS) {
-			for (const provider of PROVIDERS) {
-				if (await existsNow(by.id(`external-embed-playing-${provider}`), 1_000, 0)) playing = provider;
+		for (const index of playableIndexes.slice(0, MAX_POSTS)) {
+			await tapWhenPresent(by.id("restaurant-review-tile"), 25_000, index);
+			if (!(await existsNow(by.id("restaurant-feed-screen"), 30_000))) {
+				throw new Error(`${index + 1} 番目の投稿の画面が開かない。`);
 			}
+			const startedAt = Date.now();
+			while (!playing && Date.now() - startedAt < PLAYBACK_TIMEOUT_MS) {
+				for (const provider of PROVIDERS) {
+					if (await existsNow(by.id(`external-embed-playing-${provider}`), 1_000, 0)) playing = provider;
+				}
+			}
+			await device.takeScreenshot(`feed-${index + 1}-${playing ?? "not-playing"}`);
+			if (playing) await pause(4_000);
+			await tapWhenPresent(by.id("restaurant-feed-close-button"));
+			await detail.expectOpened();
+			if (playing) break;
 		}
-		await device.takeScreenshot("feed-playing");
-		if (!playing) throw new Error("投稿の画面は開いたが、再生が始まらない。");
-		await pause(4_000);
-		await tapWhenPresent(by.id("restaurant-feed-close-button"));
-		await detail.expectOpened();
+		if (!playing) throw new Error("投稿の画面は開いたが、どの投稿も再生が始まらない。");
 		await device.enableSynchronization();
 	});
 });
