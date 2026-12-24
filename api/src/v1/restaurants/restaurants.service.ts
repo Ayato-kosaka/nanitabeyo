@@ -962,6 +962,45 @@ export class RestaurantsService {
     return buildRestaurantProfile(source);
   }
 
+  /**
+   * #2194 店ページの «1 枚の絵» に使う画像のパス（GCS のオブジェクト。署名はしない）。
+   *
+   * アプリの店詳細と同じく、みんなの投稿 → 店の画像 の順。投稿の絵が選ばれたかどうかも
+   * 返す（検索結果へ出すかの判断に使う。`api/src/share/restaurant-page.html.ts`）。
+   */
+  async getRestaurantCoverImage(
+    restaurantId: string,
+  ): Promise<{ path: string; isFromPost: boolean } | null> {
+    return this.prisma.withTransaction(async (tx: Prisma.TransactionClient) => {
+      const posts =
+        await this.dishMediaRepository.findFallbackThumbnailsByRestaurantIds(
+          tx,
+          [restaurantId],
+        );
+      const post = posts.get(restaurantId);
+      if (post) return { path: post.thumbnail_path, isFromPost: true };
+
+      const restaurant = await this.repo.findRestaurantById(tx, restaurantId);
+      return restaurant?.image_path
+        ? { path: restaurant.image_path, isFromPost: false }
+        : null;
+    });
+  }
+
+  /** #2194 店ページのサイトマップに載せる店（投稿がある店だけ・新しい順） */
+  async listRestaurantsForSitemap(
+    limit: number,
+  ): Promise<{ id: string; lastPostedAt: Date }[]> {
+    const rows = await this.prisma.withTransaction(
+      (tx: Prisma.TransactionClient) =>
+        this.repo.findRestaurantsWithPosts(tx, limit),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      lastPostedAt: row.last_posted_at,
+    }));
+  }
+
   /* ------------------------------------------------------------------ */
   /* GET /v1/restaurants/:id (restaurant by ID)                          */
   /* ------------------------------------------------------------------ */

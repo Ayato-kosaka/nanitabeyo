@@ -13,6 +13,7 @@ import { Prisma } from '../../../../shared/prisma/client';
 import { QueryRestaurantsDto, QuerySavedRestaurantsDto } from '@shared/v1/dto';
 import { RESTAURANT_PROFILE_LINK_KINDS } from '@shared/v1/res';
 import { DishMediaEntryEntity } from '../dish-media/dish-media.repository';
+import { USABLE_DISH_MEDIA_CONDITIONS } from '../dish-media/usable-dish-media-filter';
 import { roundToOneDecimal } from '../../core/utils/backend-utils';
 
 /**
@@ -1110,6 +1111,26 @@ export class RestaurantsRepository {
         },
       },
     });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*       #2194 店ページのサイトマップに載せる店（投稿がある店だけ）       */
+  /* ------------------------------------------------------------------ */
+  /** 新しい投稿がある店から順に返す。投稿の無い店は中身が薄いので載せない */
+  async findRestaurantsWithPosts(
+    tx: Prisma.TransactionClient,
+    limit: number,
+  ): Promise<{ id: string; last_posted_at: Date }[]> {
+    return tx.$queryRaw<{ id: string; last_posted_at: Date }[]>(Prisma.sql`
+      SELECT d.restaurant_id AS id, MAX(dm.created_at) AS last_posted_at
+      FROM dish_media dm
+      JOIN dishes d ON d.id = dm.dish_id
+      WHERE d.restaurant_id IS NOT NULL
+      ${USABLE_DISH_MEDIA_CONDITIONS}
+      GROUP BY d.restaurant_id
+      ORDER BY last_posted_at DESC, d.restaurant_id
+      LIMIT ${limit};
+    `);
   }
 
   /* ------------------------------------------------------------------ */

@@ -45,7 +45,7 @@ export function escapeHtml(value: string): string {
  * 今の `openInWebUrl` は allowlist されたパス + `encodeURIComponent` なので `<` は入らないが、
  * 埋め込み先が script である以上、その前提に依存しない形にしておく。
  */
-function jsStringLiteral(value: string): string {
+export function jsStringLiteral(value: string): string {
   return JSON.stringify(value).replace(/</g, '\\u003C');
 }
 
