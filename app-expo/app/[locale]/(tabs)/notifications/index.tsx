@@ -26,6 +26,9 @@ import { dateStringToTimestamp } from "@/lib/frontend-utils";
 import { DeletedMediaTombstone } from "@/components/DeletedMediaTombstone";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { FixedColors, type Palette } from "@/constants/Palette";
+import { BookingNoticeRow } from "@/features/booking/components/BookingNoticeRow";
+import { noticeHref } from "@/features/booking/lib/noticeLink";
+import { isGuestNoticeKind, RESERVATION_NOTICE } from "@shared/domain/guestNotice";
 
 /**
  * 🔔 通知一覧画面
@@ -198,6 +201,24 @@ export default function NotificationsScreen() {
 	// #通知機能 【仕様】通知アイテムをレンダリング
 	const renderNotificationItem = useCallback(
 		({ item }: { item: NotificationItem }) => {
+			// #2194 予約の通知には相手（actor）がいない。店名と文だけの行にする
+			const { action_type: kind, target_table, target_id } = item.notification;
+			if (isGuestNoticeKind(kind)) {
+				const { booking } = item;
+				if (!booking) return null;
+				return (
+					<BookingNoticeRow
+						notification={item.notification}
+						booking={booking}
+						locale={locale}
+						onPress={() => {
+							lightImpact();
+							const reservationId = target_table === RESERVATION_NOTICE ? target_id : null;
+							router.push(noticeHref({ kind, reservationId, restaurantId: booking.restaurantId }, locale));
+						}}
+					/>
+				);
+			}
 			const iconBgColor = getIconBackgroundColor(item.notification.action_type);
 			const actorNames = formatActorNames(item.actors);
 			const message = getNotificationMessage(item);
@@ -270,10 +291,7 @@ export default function NotificationsScreen() {
 						   枠を外側の View で持てば、墓標は既定の flex:1 のままその枠を埋める。
 						*/
 						<View style={styles.deletedThumbnail}>
-							<DeletedMediaTombstone
-								variant="pin"
-								testID={`notification-deleted-${item.notification.id}`}
-							/>
+							<DeletedMediaTombstone variant="pin" testID={`notification-deleted-${item.notification.id}`} />
 						</View>
 					) : (
 						item.dishMediaEntries &&
@@ -297,7 +315,7 @@ export default function NotificationsScreen() {
 		   解決し直される（hooks/useColorScheme.web.ts）。この配列から styles が漏れると
 		   **行だけライトのまま白く残り、シートと地だけダークになる**（実測）。
 		*/
-		[styles, formatActorNames, getNotificationMessage, handleNotificationPress],
+		[styles, formatActorNames, getNotificationMessage, handleNotificationPress, lightImpact, locale, router],
 	);
 
 	// #通知機能 【設計】匿名ユーザーまたは未認証ユーザーは空画面を表示

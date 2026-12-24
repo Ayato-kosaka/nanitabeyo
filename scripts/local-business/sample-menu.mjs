@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * #2197 手元の «見本酒場» に、メニュー・コース・写真の見本を入れる。画面と客のページを «中身のある店» で見るため。
+ * #2197 手元の «見本酒場» に、メニュー・コース・写真・お知らせの見本を入れる。画面と客のページを «中身のある店» で見るため。
  *
  *   node scripts/local-business/sample-menu.mjs --images <見本の写真のフォルダ> [--db nb_local]
  *   node scripts/local-business/sample-menu.mjs --big      品 200 の大きいメニューも足す
@@ -248,6 +248,29 @@ for (const [name, kind, caption] of PHOTOS) {
 	if (name === "s-izakaya-in") cover = photo;
 }
 if (cover) await call("PUT", "/photos/cover", { photoId: cover.id, focal: { x: 50, y: 60 } });
+
+const day = 86_400_000;
+const NEWS = [
+	{
+		title: "年末年始の営業について",
+		body: "12 月 31 日から 1 月 3 日まで休業します。\n1 月 4 日は 17 時から営業します。",
+		from: -1,
+		until: 14,
+		showsOnBooking: true,
+	},
+	{ title: "冬限定の鍋を開始しました", body: "2 名様から承ります。", photo: "d-nabe", from: -10, until: 60 },
+	{ title: "節分の恵方巻のご予約", body: null, from: 20, until: 41 },
+];
+for (const { from, until, photo, ...row } of NEWS)
+	await call("POST", "/news", {
+		id: randomUUID(),
+		...row,
+		imagePath: await imagePath(photo),
+		startsMs: Date.now() + from * day,
+		endsMs: Date.now() + until * day,
+		isPublished: true,
+	});
+await call("POST", "/social-accounts", { platform: "instagram", account: "@izakaya_mihon" });
 console.log(
-	`見本酒場に入れました: メニュー ${args.big ? 4 : 3}、コース ${wanted.length}、写真 ${cover ? PHOTOS.length : 0}`,
+	`見本酒場に入れました: メニュー ${args.big ? 4 : 3}、コース ${wanted.length}、写真 ${cover ? PHOTOS.length : 0}、お知らせ ${NEWS.length}`,
 );

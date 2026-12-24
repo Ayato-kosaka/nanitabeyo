@@ -306,7 +306,7 @@ export const SCENARIOS = [
 			for (const id of ids) {
 				await screen.run({ type: "reservation.action", id, action: "cancel", cancelledBy: "store" });
 			}
-			const odd = { id: `臨時-${Date.now() % 100_000}`, name: "臨時の卓", area: null, capacity: 2 };
+			const odd = { id: `X-${Date.now() % 100_000}`, name: "臨時の卓", area: null, capacity: 2 };
 			pos.tables.push(odd);
 			try {
 				await pos.sendTables();

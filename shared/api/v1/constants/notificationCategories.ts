@@ -1,3 +1,5 @@
+import { GUEST_NOTICE_KINDS, RESERVATION_NOTICE, WAITLIST_NOTICE } from "../../../domain/guestNotice";
+
 /**
  * 🔔 通知カテゴリの共有定義（#1510 SET-02）。
  *
@@ -23,7 +25,7 @@
  *
  * 値は DB・API・i18n キーで共通の snake_case。順序はそのまま設定画面の並び順になる。
  */
-export const NOTIFICATION_CATEGORIES = ["likes", "saves", "group_votes"] as const;
+export const NOTIFICATION_CATEGORIES = ["likes", "saves", "group_votes", "bookings", "visit_followups"] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -78,12 +80,27 @@ export const NOTIFICATION_CATEGORY_DEFINITIONS: readonly NotificationCategoryDef
 		// この仕組みに乗る（Issue #1510 の完了条件）。
 		kinds: [{ targetTable: "dish_category_group_vote_sessions", actionType: "vote" }],
 	},
+	{
+		category: "bookings",
+		defaultEnabled: true,
+		// #2194 自分が入れた予約と空席待ちの連絡（api/src/v1/guest-notices/）
+		kinds: [
+			...GUEST_NOTICE_KINDS.filter((kind) => kind !== "waitlist_open" && kind !== "visit_followup").map(
+				(actionType) => ({ targetTable: RESERVATION_NOTICE, actionType }),
+			),
+			{ targetTable: WAITLIST_NOTICE, actionType: "waitlist_open" },
+		],
+	},
+	{
+		category: "visit_followups",
+		defaultEnabled: true,
+		// #2194 【設計】予約の連絡と分ける。投稿のお願いだけを受け取らない選択ができるように
+		kinds: [{ targetTable: RESERVATION_NOTICE, actionType: "visit_followup" }],
+	},
 ] as const;
 
 /** key からカテゴリ定義を引く */
-export function getNotificationCategoryDefinition(
-	category: string,
-): NotificationCategoryDefinition | undefined {
+export function getNotificationCategoryDefinition(category: string): NotificationCategoryDefinition | undefined {
 	return NOTIFICATION_CATEGORY_DEFINITIONS.find((definition) => definition.category === category);
 }
 
@@ -98,13 +115,9 @@ export function isNotificationCategory(value: string): value is NotificationCate
  * 対応表に無い組では `null` を返す。**呼び出し側はこれを「抑止対象ではない」= 送信する、
  * として扱うこと。** 新種別の追加時に対応表への登録を忘れても通知が消えないようにするため。
  */
-export function resolveNotificationCategory(
-	kind: NotificationKind,
-): NotificationCategory | null {
+export function resolveNotificationCategory(kind: NotificationKind): NotificationCategory | null {
 	const definition = NOTIFICATION_CATEGORY_DEFINITIONS.find((candidate) =>
-		candidate.kinds.some(
-			(entry) => entry.targetTable === kind.targetTable && entry.actionType === kind.actionType,
-		),
+		candidate.kinds.some((entry) => entry.targetTable === kind.targetTable && entry.actionType === kind.actionType),
 	);
 	return definition?.category ?? null;
 }

@@ -102,6 +102,9 @@ export class Settlement {
     if (money.reservation.paymentStatus !== 'fee_failed') {
       settled.push('fee_failed');
     }
+    if (!(await this.store.hasFailedRefund(money))) {
+      settled.push('refund_failed');
+    }
     await this.notices.clear(money, settled);
     return money;
   }
@@ -495,27 +498,20 @@ export class Settlement {
     const target = main.capturedMinor - keepMinor;
     const amountMinor = target - main.refundedMinor;
     const key = `${main.refundedMinor}-${target}`;
-    const { refunds } = this.transaction.db;
-    await refunds.createMany({
-      data: [
-        {
-          payment_id: main.id,
-          idempotency_key: key,
-          amount_minor: amountMinor,
-          status: 'pending',
-          reason: by === 'guest' ? 'guest_cancelled' : 'store_cancelled',
-        },
-      ],
-      skipDuplicates: true,
-    });
-    const refund = await refunds.findFirstOrThrow({
-      where: { payment_id: main.id, idempotency_key: key },
-      select: { id: true },
-    });
+    const refund = await this.store.openRefund(
+      main.id,
+      key,
+      {
+        amountMinor,
+        reason: by === 'guest' ? 'guest_cancelled' : 'store_cancelled',
+      },
+      REJECTED_RETRY_MS,
+    );
+    if (!refund) return false;
     const isDone = await this.withOperation(
       main,
       'refund',
-      `pay_${main.id}:refund_${key}`,
+      `pay_${main.id}:refund_${refund.key}`,
       (gateway, ref, idempotencyKey) =>
         gateway.refund({
           ...ref,
@@ -670,7 +666,17 @@ export class Settlement {
     intent: GatewayIntent,
     extra?: Parameters<PaymentsStore['applyIntent']>[2],
   ): Promise<boolean> {
+    const waiting = intent.refunds.some((refund) => refund.status === 'failed')
+      ? await this.store.pendingRefunds(record.id)
+      : [];
     const isWritten = await this.store.applyIntent(record, intent, extra);
+    // 受け付けられた返金が、後から断られた。客にはまだ戻っていないので、店に伝える
+    if (isWritten && waiting.length > 0) {
+      const left = await this.store.pendingRefunds(record.id);
+      if (left.length < waiting.length) {
+        await this.notices.askStore(record, 'refund_failed');
+      }
+    }
     // 行を «払われた» に変えられるのは 1 回だけなので、知らせも 1 回だけになる
     const isJustPaid =
       isWritten &&

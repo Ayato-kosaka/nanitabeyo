@@ -24,6 +24,7 @@ export function withOverride(command: LedgerCommand, reason: string): LedgerComm
 		case "seating.assign":
 		case "seating.swap":
 		case "walk_in.seat":
+		case "reservation.move_many":
 			return { ...command, override: reason };
 		case "reservation.update":
 			return { ...command, override: reason };

@@ -9,6 +9,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
+import type { NotificationBooking } from '@shared/v1/res';
+import { toInstant } from '@shared/domain/serviceDate';
 import { PrismaNotifications } from '../../../../shared/converters/convert_notifications';
 
 @Injectable()
@@ -151,6 +153,135 @@ export class NotificationsRepository {
       where: { id: { in: sessionIds } },
       select: { id: true, share_token: true },
     });
+  }
+
+  /**
+   * #2194 予約・空席待ちの通知に添える中身。
+   *
+   * 【設計】業務用のスキーマは、該当する通知があるときだけ読む。店の機能を入れていない DB でも、
+   * これまでの通知の一覧を返せるようにするため。
+   */
+  async findBookingTargets(
+    recipientId: string,
+    ids: { reservations: string[]; waitlist: string[] },
+  ): Promise<Map<string, NotificationBooking>> {
+    const db = this.prisma.prisma;
+    const stores = {
+      select: {
+        display_name: true,
+        timezone: true,
+        restaurant_id: true,
+        restaurants: { select: { name: true } },
+      },
+    } as const;
+    const [reservations, waits] = await Promise.all([
+      ids.reservations.length === 0
+        ? []
+        : db.reservations.findMany({
+            where: {
+              id: { in: ids.reservations },
+              created_by_id: recipientId,
+              status: { not: 'deleted' },
+            },
+            select: {
+              id: true,
+              start_at: true,
+              party_size: true,
+              stores_reservations_store_idTostores: stores,
+            },
+          }),
+      ids.waitlist.length === 0
+        ? []
+        : db.waitlist.findMany({
+            where: { id: { in: ids.waitlist } },
+            select: {
+              id: true,
+              service_date: true,
+              desired_from: true,
+              party_size: true,
+              offer_expires_at: true,
+              stores,
+            },
+          }),
+    ]);
+    const ofStore = (store: (typeof waits)[number]['stores']) => ({
+      storeName: store.restaurants?.name ?? store.display_name ?? '',
+      restaurantId: store.restaurant_id,
+      timeZone: store.timezone,
+    });
+    return new Map<string, NotificationBooking>([
+      ...reservations.map(
+        (row) =>
+          [
+            row.id,
+            {
+              ...ofStore(row.stores_reservations_store_idTostores),
+              startMs: row.start_at.getTime(),
+              partySize: row.party_size,
+            },
+          ] as const,
+      ),
+      ...waits.map(
+        (row) =>
+          [
+            row.id,
+            {
+              ...ofStore(row.stores),
+              startMs: waitingFromMs(row, row.stores.timezone),
+              partySize: row.party_size,
+              deadlineMs: row.offer_expires_at?.getTime() ?? null,
+            },
+          ] as const,
+      ),
+    ]);
+  }
+
+  /**
+   * #2194 出来事 1 件につき 1 行の通知を作る。相手（actor）はいない。同じ鍵の 2 回目は、前の行の ID を返す。
+   */
+  async createNotice(
+    recipientId: string,
+    notice: Pick<
+      PrismaNotifications,
+      'action_type' | 'target_table' | 'target_id' | 'idempotency_key'
+    >,
+  ): Promise<string> {
+    return this.prisma.withTransaction(async (tx) => {
+      await tx.notifications.createMany({
+        data: { ...notice, actor_ids: [] },
+        skipDuplicates: true,
+      });
+      const { id } = await tx.notifications.findUniqueOrThrow({
+        where: { idempotency_key: notice.idempotency_key },
+        select: { id: true },
+      });
+      await tx.notification_recipients.createMany({
+        data: {
+          notification_id: id,
+          recipient_id: recipientId,
+          thread_updated_at: new Date(),
+        },
+        skipDuplicates: true,
+      });
+      return id;
+    });
+  }
+
+  /** #2194 相手のいない通知のプッシュを送る権利を、1 回だけ取る（理由は claimPushDelivery と同じ） */
+  async claimNoticePush(
+    notificationId: string,
+    recipientId: string,
+  ): Promise<boolean> {
+    const { count } =
+      await this.prisma.prisma.notification_recipients.updateMany({
+        where: {
+          notification_id: notificationId,
+          recipient_id: recipientId,
+          last_pushed_at: null,
+        },
+        data: { last_pushed_at: new Date() },
+      });
+    return count === 1;
   }
 
   /**
@@ -462,3 +593,15 @@ export class NotificationsRepository {
     );
   }
 }
+
+/** 空席待ちの日。時間帯を決めていない待ちは、その営業日の正午として扱う（日付だけを見せる） */
+export const waitingFromMs = (
+  row: { service_date: Date; desired_from: Date | null },
+  timeZone: string,
+): number =>
+  row.desired_from?.getTime() ??
+  toInstant(
+    row.service_date.toISOString().slice(0, 10),
+    12 * 60,
+    timeZone,
+  ).getTime();

@@ -318,7 +318,11 @@ export function CourseSheet({
 								)}
 							</div>
 						</Disclosure>
-						<TranslationsField value={draft.translations} onChange={(translations) => set({ translations })} />
+						<TranslationsField
+							value={draft.translations}
+							onChange={(translations) => set({ translations })}
+							source={draft}
+						/>
 					</div>
 				</FormStack>
 			</Sheet>

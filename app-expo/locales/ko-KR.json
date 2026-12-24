@@ -973,7 +973,15 @@
 				"title": "그룹 투표",
 				"description": "참여 중인 그룹 투표에 변화가 있을 때"
 			},
-			"navigationLabel": "알림 설정"
+			"navigationLabel": "알림 설정",
+			"bookings": {
+				"title": "예약",
+				"description": "예약 확정, 변경, 방문 전 확인 등 예약 관련 안내"
+			},
+			"visit_followups": {
+				"title": "방문 후 안내",
+				"description": "방문한 뒤 사진이나 후기를 올릴 수 있을 때"
+			}
 		},
 		"language": {
 			"navigationLabel": "언어",
@@ -1658,6 +1666,13 @@
 			"attachedNote": "결제 시 이 화면을 직원에게 보여 주세요.",
 			"used": "사용한 쿠폰",
 			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다."
-		}
+		},
+		"visitTitle": "방문 예정 확인",
+		"visitBody": "일정에 변경이 없으면 '방문할게요'를 선택해 주세요. 매장에 알려 드립니다.",
+		"visitSubmit": "방문할게요",
+		"visitSent": "방문 예정임을 매장에 알렸습니다.",
+		"replyCancel": "예약 취소",
+		"review": "사진이나 후기 올리기",
+		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다."
 	}
 }

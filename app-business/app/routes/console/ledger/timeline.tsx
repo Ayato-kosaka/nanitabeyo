@@ -108,7 +108,7 @@ export default function TimelineScreen() {
 	return (
 		<div className="flex h-full flex-col">
 			<LedgerTools>
-				<ul className="flex items-center gap-3 pr-1 text-sub text-ink-3 max-[1140px]:hidden">
+				<ul className="flex items-center gap-3 pr-1 text-sub text-ink-3 max-[1400px]:hidden">
 					{LEGEND.map((status) => (
 						<li key={status} className="flex items-center gap-1.5 whitespace-nowrap">
 							<span aria-hidden className={cx("size-3.5 rounded-[3px] border-[1.5px]", cardClass[status])} />

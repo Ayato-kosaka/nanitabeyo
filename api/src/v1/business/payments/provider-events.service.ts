@@ -27,6 +27,8 @@ const OPEN_DISPUTES = [
  */
 @Injectable()
 export class ProviderEvents {
+  private onInvoice: ((id: string) => Promise<void>) | null = null;
+
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly gateways: PaymentGateways,
@@ -36,6 +38,11 @@ export class ProviderEvents {
     private readonly notices: PaymentNotices,
     private readonly logger: AppLoggerService,
   ) {}
+
+  /** 当社の口座の請求書。請求の側（BillingModule）が起動時に登録する。逆向きに import すると輪になる */
+  handleInvoice(work: (id: string) => Promise<void>): void {
+    this.onInvoice = work;
+  }
 
   /** 新しい通知なら処理する。もう受け取ったもの・試験と本番の取り違えは、何もしない */
   async receive(event: ProviderEvent): Promise<void> {
@@ -104,6 +111,9 @@ export class ProviderEvents {
     switch (about.kind) {
       case 'account':
         return this.accounts.syncByProviderId(about.id);
+      case 'invoice':
+        // 店舗の口座の請求書は、当社の請求ではない
+        return accountId === null ? this.onInvoice?.(about.id) : undefined;
       case 'setup':
       case 'payment': {
         const payment = await this.find(accountId, about);

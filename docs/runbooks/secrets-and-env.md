@@ -104,7 +104,7 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 
 > 🤖 この節は `node ./scripts/assert-env-store-map.mjs --write` が生成する。**手で編集しない**（CI が落ちる）。
 
-## ① API が起動時に読む 64 個（`api/src/core/config/env.ts`）
+## ① API が起動時に読む 67 個（`api/src/core/config/env.ts`）
 
 GitHub 側に登録しても、下の «置き場» が Cloud Run のものは **届かない**。
 `api-deploy.yml` が橋渡ししているのは 2 個だけである。
@@ -173,6 +173,9 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `STRIPE_WEBHOOK_SECRET_PLATFORM` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `STRIPE_WEBHOOK_SECRET_CONNECT`  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BILLING_ISSUER_NAME`            | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BILLING_ISSUER_ADDRESS`         | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BILLING_REGISTRATION_NUMBER`    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `BUSINESS_WEB_BASE_URL`          | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `PARTNER_WEBHOOK_ALLOW_LOCAL`    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 

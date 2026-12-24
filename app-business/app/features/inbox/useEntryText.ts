@@ -67,6 +67,10 @@ export function useEntryText(): (entry: InboxEntry) => string | null {
 							? reason(payload.reason, { party: Number(payload.partySize ?? 0), time })
 							: reason("invalid_input"),
 					});
+				case "store_report": {
+					const key = `store_report_${payload.field}`;
+					return t(has(codeMessages.ja, key) ? key : "store_report");
+				}
 				default:
 					if (has(codeMessages.ja, code)) return t(code);
 					// ほかの担当が足した種類で、文がまだ無いもの

@@ -20,6 +20,7 @@ import {
 	useStatusText,
 	visualStatusOf,
 } from "../ledger";
+import { NotesSection } from "../ledger/notes/NotesStrip";
 import { homeMessages } from "./messages";
 import { careOf, coursesOf, isLargeParty, loadsOf, todosOf, upcomingOf, type Todo } from "./today";
 
@@ -45,6 +46,7 @@ export function HomeBoard({ state, nowMs, isToday }: { state: LedgerState; nowMs
 		<div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
 			<div>
 				<TodoSection state={state} todos={todos} isToday={isToday} next={upcoming[0] ?? null} />
+				<NotesSection state={state} />
 				{isEmpty && hasTables ? (
 					<EmptyState
 						title={t("none")}

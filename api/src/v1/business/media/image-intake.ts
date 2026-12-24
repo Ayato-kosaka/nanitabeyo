@@ -27,6 +27,19 @@ const DARK_BELOW = 35;
 /** 店のページのいちばん上（スマホの幅いっぱい）で粗く見え始める大きさ */
 const SMALL_BELOW = 800;
 
+/**
+ * 画像を開くのは、API の 1 台につき同時に 1 枚。
+ *
+ * 【設計】8 枚を同時に縮めると、1 枚のときより約 170MB 多く使う（手元の実測）。写真をまとめて
+ * 登録した操作だけで API の 1 台がメモリの上限を超え、ほかの店舗の操作も含めて応答が切れる
+ */
+let last: Promise<unknown> = Promise.resolve();
+export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const turn = last.then(work, work);
+  last = turn.catch(() => undefined);
+  return turn;
+}
+
 /** 文字を読み取るときの長い辺。これより大きくても、読み取りの側で縮められる */
 const READING_EDGE = 2560;
 
@@ -44,6 +57,10 @@ export class ImageIntake {
 
   async take(storeId: string, request: Request): Promise<TakenImage> {
     const original = await readImage(request);
+    return oneAtATime(() => this.place(storeId, original));
+  }
+
+  private async place(storeId: string, original: Buffer): Promise<TakenImage> {
     const { width, height, warnings } = await inspect(original);
     const directory = storeImageDirectory(
       env.API_NODE_ENV,
@@ -72,18 +89,20 @@ export class ImageIntake {
     request: Request,
   ): Promise<{ jpeg: Buffer; warnings: ImageWarning[] }> {
     const original = await readImage(request);
-    const { warnings } = await inspect(original);
-    const jpeg = await open(original)
-      .rotate()
-      .resize({
-        width: READING_EDGE,
-        height: READING_EDGE,
-        fit: 'inside',
-        withoutEnlargement: true,
-      })
-      .jpeg({ quality: 88 })
-      .toBuffer();
-    return { jpeg, warnings };
+    return oneAtATime(async () => {
+      const { warnings } = await inspect(original);
+      const jpeg = await open(original)
+        .rotate()
+        .resize({
+          width: READING_EDGE,
+          height: READING_EDGE,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .jpeg({ quality: 88 })
+        .toBuffer();
+      return { jpeg, warnings };
+    });
   }
 }
 

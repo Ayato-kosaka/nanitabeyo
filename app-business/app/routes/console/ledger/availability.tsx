@@ -1,14 +1,43 @@
-import { ScreenOutline } from "../outline";
+import type { LedgerState } from "@shared/domain/ledger/types";
+import { useLedgerDate } from "../../../features/ledger";
+import { AvailabilityBoard } from "../../../features/ledger/availability/AvailabilityBoard";
+import { availabilityMessages } from "../../../features/ledger/availability/messages";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { navMessages } from "../../../nav/messages";
+import { useLedger, useLedgerDay, useNow } from "../../../offline";
+import { DateField, ErrorState, Page, SkeletonRows } from "../../../ui";
 
+/** ネット予約が «いまどう見えているか» と、その日だけの受付の停止 */
 export default function AvailabilityScreen() {
+	const t = useT(availabilityMessages);
+	const nav = useT(navMessages);
+	const { store } = useStore();
+	const { date, today, setDate } = useLedgerDate();
+	const ledger = useLedger();
+	const { state, error } = useLedgerDay(date);
 	return (
-		<ScreenOutline
-			title="空席と受付"
-			lead="ネット予約で受け付けている席数と上限を、時間帯ごとに確認します。"
-			parts={[
-				{ label: "空席", body: "時間帯ごとの残席" },
-				{ label: "一時停止", body: "30 分・本日の営業終了まで・再開時刻を指定" },
-			]}
-		/>
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			backTo={{ to: `/app/${store.id}/ledger?date=${date}`, label: nav("ledger") }}
+			toolbar={
+				<div className="-ml-2.5 pb-2">
+					<DateField value={date} today={today} onChange={setDate} />
+				</div>
+			}>
+			{state ? (
+				<Board state={state} isToday={date === today} />
+			) : error ? (
+				<ErrorState error={error} onRetry={() => void ledger.load(date)} />
+			) : (
+				<SkeletonRows count={8} />
+			)}
+		</Page>
 	);
 }
+
+/** 時計は毎秒進む。題や日付まで描き直さない */
+const Board = ({ state, isToday }: { state: LedgerState; isToday: boolean }) => (
+	<AvailabilityBoard state={state} nowMs={useNow()} isToday={isToday} />
+);
