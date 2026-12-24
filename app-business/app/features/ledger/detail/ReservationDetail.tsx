@@ -186,7 +186,10 @@ function ScheduleSection({
 						label: shared("time"),
 						value: (
 							<span className="text-section font-bold">
-								{formatDate(row.serviceDate, locale)} {time(row.startMs)}〜{time(row.endMs)}
+								{formatDate(row.serviceDate, locale)}{" "}
+								<span className="whitespace-nowrap">
+									{time(row.startMs)}〜{time(row.endMs)}
+								</span>
 								<span className="ml-2 text-note font-normal text-ink-3">
 									{shared("minutesLong", { n: Math.round((row.endMs - row.startMs) / 60_000) })}
 								</span>
