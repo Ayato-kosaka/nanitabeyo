@@ -1,0 +1,106 @@
+name: Dev Environment Data
+
+# ==============================================================================
+# #2194: 開発環境の DB へ初期データを登録する。中身と環境変数は scripts/dev-environment/README.md。
+#
+# | operation | 処理 |
+# | --- | --- |
+# | copy-check | 一般向けのデータ（料理カテゴリ・店舗・投稿）を複製した場合の件数と容量を見積もる。書き込みなし |
+# | copy | 上記を複製し、表ごとに件数を照合する |
+# | store | 架空の会社 1 社・3 店舗の予約・顧客・メニューなどを登録する（既存の見本データは入れ替え） |
+# | logins | 役割別の見本ログインと、オーナーのログインを作成する |
+#
+# 【設計】
+# - 書き込み先は開発用のプロジェクトに限る。scripts/dev-environment/target.sh が接続前に照合する。
+# - 接続文字列・パスワード・メールアドレスは secrets から渡す。入力欄に置くと、公開の実行履歴に残る。
+# - 複製元と複製先で接続先が 2 つ要るのは copy だけである。POSTGRES_DATABASE_URL の差し替えの
+#   前後どちらでも実行できるように、不足する側だけを別名の secret で補う。
+# ==============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "処理の種類"
+        required: true
+        type: choice
+        options: [copy-check, copy, store, logins]
+      today:
+        description: "store: 当日とみなす営業日（例: 2026-12-26）。省略時は実行日"
+        required: false
+        default: ""
+        type: string
+      max_stores:
+        description: "copy: 複製する店舗数の上限。容量の上限を超える見込みで停止した場合に減らす"
+        required: false
+        default: "40000"
+        type: string
+
+concurrency:
+  group: dev-environment-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  data:
+    name: ${{ inputs.operation }}
+    runs-on: ubuntu-latest
+    environment: development
+    timeout-minutes: 45
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: psql を用意する
+        run: command -v psql || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+
+      - name: 一般向けのデータを複製する
+        if: startsWith(inputs.operation, 'copy')
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.OLD_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
+          TARGET_DATABASE_URL: ${{ secrets.NEW_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
+          OPERATION: ${{ inputs.operation }}
+          MAX_STORES: ${{ inputs.max_stores }}
+        run: |
+          if [ "$OPERATION" = copy-check ]; then set -- --check; else set --; fi
+          bash scripts/dev-environment/copy-consumer-data.sh "$@"
+
+      - uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
+        if: "!startsWith(inputs.operation, 'copy')"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: "!startsWith(inputs.operation, 'copy')"
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: 依存パッケージを導入
+        if: "!startsWith(inputs.operation, 'copy')"
+        run: pnpm install --frozen-lockfile
+
+      - name: 店舗のデータを登録する
+        if: inputs.operation == 'store'
+        env:
+          SEED_DATABASE_URL: ${{ secrets.NEW_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
+          SEED_TOKEN_SECRET: ${{ secrets.DEV_BUSINESS_TOKEN_SECRET }}
+          TODAY: ${{ inputs.today }}
+        run: |
+          # 生成済みの Prisma Client は dev スキーマ用なので、この実行の中だけ public 用に作り直す。
+          # 生成は DB へ接続しないが、設定ファイルが DATABASE_URL を要求する
+          node scripts/retarget-prisma-schema.mjs public
+          DATABASE_URL=postgresql://unused pnpm -C api exec prisma generate --schema prisma/schema.prisma --config ../prisma.config.ts
+          bash scripts/dev-environment/seed.sh store ${TODAY:+--today "$TODAY"}
+
+      - name: ログインを作成する
+        if: inputs.operation == 'logins'
+        env:
+          SEED_DATABASE_URL: ${{ secrets.NEW_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
+          SUPABASE_URL: https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
+          SEED_LOGIN_PASSWORD: ${{ secrets.DEV_SEED_LOGIN_PASSWORD }}
+          OWNER_EMAIL: ${{ secrets.DEV_OWNER_EMAIL }}
+          OWNER_PASSWORD: ${{ secrets.DEV_OWNER_PASSWORD }}
+        run: bash scripts/dev-environment/seed.sh logins
