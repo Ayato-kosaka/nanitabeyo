@@ -125,6 +125,8 @@ describe('外へ送るもの', () => {
   it('失敗を記録する瞬間に新しい送信が確定しても、残りの送信を止めない', async () => {
     let committed: Promise<unknown> | null = null;
     api.get(OutboxRegistry).handle('test.race', async () => {
+      // 残った n: 2 は、後の試験の drain も取り出す。そこでは何もしない
+      if (committed) return;
       await new Promise<void>((inserted) => {
         committed = api.get(BusinessTransaction).run(async (tx) => {
           await enqueueOutbox(tx, store.storeId, [
