@@ -113,10 +113,12 @@ export function UploadSheet({
 			onClose={() => !isSending && onClose()}
 			title={t("uploadTitle")}
 			footer={
-				rest.length > 0 && (
+				rest.length > 0 ? (
 					<Button variant="primary" isBusy={isSending} onClick={() => void send()}>
 						{failedCount > 0 ? t("resend") : t("addN", { n: rest.length })}
 					</Button>
+				) : (
+					picked.length > 0 && <Button onClick={onClose}>{t("close")}</Button>
 				)
 			}>
 			<FormStack>

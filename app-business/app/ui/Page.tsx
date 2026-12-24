@@ -45,7 +45,7 @@ export function Page({
 				{backTo && (
 					<Link
 						to={backTo.to}
-						className="-ml-1 inline-flex min-h-8 items-center gap-0.5 pr-2 text-note font-semibold text-ink-3 hover-fine:text-ink">
+						className="relative -ml-1 inline-flex min-h-8 items-center gap-0.5 pr-2 text-note font-semibold text-ink-3 after:absolute after:-inset-y-1.5 after:inset-x-0 hover-fine:text-ink">
 						<ChevronLeft aria-hidden className="size-4" />
 						{backTo.label}
 					</Link>

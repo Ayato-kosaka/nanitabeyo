@@ -48,13 +48,15 @@ export const ItemRow = memo(function ItemRow({
 				isSelected && "bg-surface-2",
 			)}>
 			{isSelecting && (
-				<input
-					type="checkbox"
-					aria-label={item.name}
-					checked={isSelected}
-					onChange={() => onToggle(item.id)}
-					className="size-6 shrink-0 accent-cta after:absolute after:inset-0 after:content-['']"
-				/>
+				<label className="flex size-tap shrink-0 items-center justify-center after:absolute after:inset-0 after:content-['']">
+					<input
+						type="checkbox"
+						aria-label={item.name}
+						checked={isSelected}
+						onChange={() => onToggle(item.id)}
+						className="size-6 accent-cta"
+					/>
+				</label>
 			)}
 			{item.image ? (
 				<StorePicture

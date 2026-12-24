@@ -1,7 +1,7 @@
 import type { MenuDetail } from "@shared/contracts/menus";
 import { groupItems, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { MoreHorizontal } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMenu, useMenuAccess, useMenuActions, useMenuEditor } from "../../../features/menus/api";
 import { BulkBar } from "../../../features/menus/BulkBar";
@@ -80,7 +80,8 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 	const [filter, setFilter] = useState<Filter>("all");
 	const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
-	const key = searchKey(text);
+	// 打った字を先に出し、一覧は後から追いつかせる（品 200 で、1 字ごとに入力を待たせない）
+	const key = searchKey(useDeferredValue(text));
 	const shown = useMemo(
 		() => detail.items.filter((item) => FILTERS[filter](item) && matchesSearch(item, key)),
 		[detail.items, filter, key],
@@ -155,6 +156,8 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 		past: t("pastNotice"),
 	}[menu.status];
 	const tone = { published: "ok", scheduled: "warn", draft: "neutral", past: "neutral" } as const;
+	// 上のボタンから足す品は、いちばん上の区分から始める（区分のない品が、知らないうちに増えないように）
+	const addItem = () => setPanel({ kind: "newItem", sectionId: detail.sections[0]?.id ?? null });
 	const canAdd = canEdit && mode === "list" && detail.items.length > 0;
 	const opened = panel?.kind === "item" ? detail.items.find((item) => item.id === panel.id) : undefined;
 
@@ -178,7 +181,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 						<Button
 							variant={publishKey ? "secondary" : "primary"}
 							className={publishKey ? "max-md:hidden" : undefined}
-							onClick={() => setPanel({ kind: "newItem", sectionId: null })}>
+							onClick={addItem}>
 							{t("addItem")}
 						</Button>
 					)}
@@ -213,7 +216,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 			{mode === "list" && detail.items.length > 0 && (
 				<div className="flex gap-2 pb-4 lg:hidden">
 					{canAdd && publishKey && (
-						<Button className="md:hidden" onClick={() => setPanel({ kind: "newItem", sectionId: null })}>
+						<Button className="md:hidden" onClick={addItem}>
 							{t("addItem")}
 						</Button>
 					)}
@@ -228,10 +231,12 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 							<ReorderList detail={detail} editor={editor} />
 						</>
 					) : detail.items.length === 0 && detail.sections.length === 0 ? (
-						<NoItems canEdit={canEdit} onOpen={setPanel} />
+						<NoItems canEdit={canEdit} onAdd={addItem} onPaste={() => setPanel({ kind: "paste" })} />
 					) : (
 						<>
-							{detail.items.length === 0 && <NoItems canEdit={canEdit} onOpen={setPanel} />}
+							{detail.items.length === 0 && (
+								<NoItems canEdit={canEdit} onAdd={addItem} onPaste={() => setPanel({ kind: "paste" })} />
+							)}
 							{detail.items.length > 5 && (
 								<div className="flex flex-wrap gap-2">
 									<SearchField label={t("search")} value={text} onChange={setText} className="min-w-48 flex-1" />
@@ -337,7 +342,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 	);
 }
 
-function NoItems({ canEdit, onOpen }: { canEdit: boolean; onOpen: (panel: Panel) => void }) {
+function NoItems({ canEdit, onAdd, onPaste }: { canEdit: boolean; onAdd: () => void; onPaste: () => void }) {
 	const t = useT(menuMessages);
 	return (
 		<EmptyState
@@ -346,10 +351,10 @@ function NoItems({ canEdit, onOpen }: { canEdit: boolean; onOpen: (panel: Panel)
 			action={
 				canEdit && (
 					<div className="flex flex-wrap justify-center gap-2">
-						<Button variant="primary" onClick={() => onOpen({ kind: "newItem", sectionId: null })}>
+						<Button variant="primary" onClick={onAdd}>
 							{t("addItem")}
 						</Button>
-						<Button onClick={() => onOpen({ kind: "paste" })}>{t("paste")}</Button>
+						<Button onClick={onPaste}>{t("paste")}</Button>
 					</div>
 				)
 			}
