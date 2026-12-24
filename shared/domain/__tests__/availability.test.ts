@@ -98,6 +98,27 @@ test("臨時休業・ネットだけ停止・特別営業", () => {
 	assert.deepEqual(open(findSlots(rules, query, special)), ["13:00", "13:30"]);
 });
 
+test("席の種類だけネットを止める: その種類は売らず、ほかの種類は売る。店の人は入れられる", () => {
+	const tables = [
+		{ id: "T1", seatTypeId: "table", minParty: 1, maxParty: 4, priority: 1, isShared: false },
+		{ id: "R1", seatTypeId: "room", minParty: 1, maxParty: 4, priority: 2, isShared: false },
+	];
+	const stopRoom = { kind: "web_stop", startMinute: 18 * 60, endMinute: 19 * 60, seatTypeId: "room" } as const;
+	const full = [{ id: "a", partySize: 2, startMs: at(18 * 60), endMs: at(23 * 60), tableIds: ["T1"], isFixed: true }];
+	const slotsOf = (bookings: SeatingBooking[], extra: Partial<AvailabilityQuery> = {}) =>
+		findSlots(
+			rules,
+			{ ...query, ...extra },
+			{ ...day({ overrides: [stopRoom] }), plan: new SeatingPlan({ tables, bookings }) },
+		);
+	assert.equal(open(slotsOf([])).length, 5);
+	// テーブルが埋まっていて、個室を止めている間は売らない
+	assert.deepEqual(open(slotsOf(full)), ["19:00", "19:30", "20:00"]);
+	assert.equal(open(slotsOf(full, { channel: "staff" })).length, 5);
+	const room = slotsOf([], { seatTypeId: "room" });
+	assert.deepEqual([open(room), room.slots[0].reason], [["19:00", "19:30", "20:00"], "web_closed"]);
+});
+
 test("片付けの時間を挟むと、続けて入れられない", () => {
 	const bookings: SeatingBooking[] = ["T1", "T2"].map((id) => ({
 		id,

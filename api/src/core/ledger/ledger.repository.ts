@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { CalendarOverride } from '@shared/domain/availability';
 import { japaneseHolidayName } from '@shared/domain/holidays';
 import {
   buildLedgerState,
@@ -15,6 +16,7 @@ import type {
   LedgerSettings,
   LedgerState,
   PatchOp,
+  ServiceDay,
 } from '@shared/domain/ledger/types';
 import {
   Prisma,
@@ -100,29 +102,59 @@ export class LedgerRepository {
     seq: number,
     reservationIds: readonly string[] = [],
   ): Promise<LedgerState> {
+    const [state] = await this.loadDays(
+      tx,
+      storeId,
+      [serviceDate],
+      seq,
+      reservationIds,
+    );
+    return state;
+  }
+
+  /**
+   * 続いた何日かぶんの台帳を、SQL 1 本で読む（客の予約の暦）。
+   * 2 日以上のときは、席の判定に使わない受信箱を読まない。
+   * @param dates 早い順で、抜けの無い日付
+   */
+  async loadDays(
+    tx: Tx,
+    storeId: string,
+    dates: readonly string[],
+    seq: number,
+    reservationIds: readonly string[] = [],
+  ): Promise<LedgerState[]> {
     const head = await this.readHead(tx, storeId);
-    const range = dayRange({ serviceDate, ...head });
+    const [firstDate, lastDate] = [dates[0], dates[dates.length - 1]];
+    const range = {
+      startMs: dayRange({ serviceDate: firstDate, ...head }).startMs,
+      endMs: dayRange({ serviceDate: lastDate, ...head }).endMs,
+    };
     const store = Prisma.sql`${storeId}::uuid`;
-    const day = Prisma.sql`${serviceDate}::text::date`;
+    const from = Prisma.sql`${firstDate}::text::date`;
+    const to = Prisma.sql`${lastDate}::text::date`;
     const start = Prisma.sql`to_timestamp(${range.startMs}::double precision / 1000)`;
     const end = Prisma.sql`to_timestamp(${range.endMs}::double precision / 1000)`;
     const days = Prisma.sql`r.store_id = ${store} AND (
-      (r.service_date BETWEEN ${day} - 1 AND ${day} + 1
-        AND (r.service_date = ${day} OR (r.start_at < ${end} AND r.end_at > ${start})))
+      (r.service_date BETWEEN ${from} - 1 AND ${to} + 1
+        AND (r.service_date BETWEEN ${from} AND ${to} OR (r.start_at < ${end} AND r.end_at > ${start})))
       OR r.id = ANY(${[...reservationIds]}::uuid[]))`;
-    const [row] = await tx.$queryRaw<
-      Omit<
-        LedgerStateInput,
-        | 'storeId'
-        | 'serviceDate'
-        | 'timeZone'
-        | 'isHoliday'
-        | 'seq'
-        | 'settings'
-        | 'day'
-      >[] &
-        { days: LedgerStateInput['day'][] }[]
-    >`
+    const inboxLimit = dates.length === 1 ? 500 : 0;
+    type Rows = Omit<
+      LedgerStateInput,
+      | 'storeId'
+      | 'serviceDate'
+      | 'timeZone'
+      | 'isHoliday'
+      | 'seq'
+      | 'settings'
+      | 'day'
+      | 'overrides'
+    > & {
+      days: ServiceDay[];
+      overrides: (CalendarOverride & { serviceDate: string })[];
+    };
+    const [rows] = await tx.$queryRaw<Rows[]>`
       SELECT
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.reservations, 'r')} FROM booking.reservations r
           WHERE ${days} ORDER BY r.start_at, r.id`)} AS reservations,
@@ -146,31 +178,52 @@ export class LedgerRepository {
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.table_blocks, 'b')} FROM booking.table_blocks b
           WHERE b.store_id = ${store} AND b.start_at < ${end} AND b.end_at > ${start} ORDER BY b.start_at, b.id`)} AS blocks,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.waitlist, 'w')} FROM booking.waitlist w
-          WHERE w.store_id = ${store} AND w.service_date = ${day} ORDER BY w.created_at, w.id`)} AS waitlist,
+          WHERE w.store_id = ${store} AND w.service_date BETWEEN ${from} AND ${to} ORDER BY w.created_at, w.id`)} AS waitlist,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.staff_sections, 's')} FROM booking.staff_sections s
-          WHERE s.store_id = ${store} AND s.service_date = ${day} ORDER BY s.id`)} AS sections,
+          WHERE s.store_id = ${store} AND s.service_date BETWEEN ${from} AND ${to} ORDER BY s.id`)} AS sections,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.inbox_items, 'i')} FROM booking.inbox_items i
           WHERE i.store_id = ${store} AND (i.status = 'open' OR i.handled_at > now() - interval '1 day')
-          ORDER BY i.created_at DESC, i.id LIMIT 500`)} AS inbox,
+          ORDER BY i.created_at DESC, i.id LIMIT ${inboxLimit}`)} AS inbox,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.service_days, 'd')} FROM booking.service_days d
-          WHERE d.store_id = ${store} AND d.service_date = ${day}`)} AS days,
+          WHERE d.store_id = ${store} AND d.service_date BETWEEN ${from} AND ${to}`)} AS days,
         ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.periods, 'p')} FROM booking.service_periods p WHERE p.store_id = ${store} AND p.is_active ORDER BY p.sort_order, p.start_minute`)} AS periods,
-        ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.overrides, 'o')} FROM booking.calendar_overrides o
-          WHERE o.store_id = ${store} AND o.service_date = ${day} AND o.seat_type_id IS NULL ORDER BY o.start_minute`)} AS overrides,
+        ${rowsOf(Prisma.sql`SELECT o.service_date AS "serviceDate", ${selectList(COLUMNS.overrides, 'o')} FROM booking.calendar_overrides o
+          WHERE o.store_id = ${store} AND o.service_date BETWEEN ${from} AND ${to} ORDER BY o.start_minute`)} AS overrides,
         ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.durationRules, 'u')} FROM booking.duration_rules u WHERE u.store_id = ${store} ORDER BY u.min_party, u.id`)} AS "durationRules"`;
-    const { days: dayRows, ...rows } = row as typeof row & {
-      days: LedgerStateInput['day'][];
-    };
-    return buildLedgerState({
-      ...rows,
-      day: dayRows[0] ?? null,
-      storeId,
-      serviceDate,
-      seq,
-      ...head,
-      isHoliday:
-        head.timeZone === 'Asia/Tokyo' &&
-        japaneseHolidayName(serviceDate) !== null,
+    const always = new Set(reservationIds);
+    return dates.map((serviceDate) => {
+      const day = dayRange({ serviceDate, ...head });
+      const isInDay = (row: { startMs: number; endMs: number }) =>
+        row.startMs < day.endMs && row.endMs > day.startMs;
+      const isOfDay = (row: { serviceDate: string }) =>
+        row.serviceDate === serviceDate;
+      const reservations = rows.reservations.filter(
+        (row) => isOfDay(row) || isInDay(row) || always.has(row.id),
+      );
+      const ids = new Set(reservations.map((row) => row.id));
+      const { days: dayRows, ...shared } = rows;
+      return buildLedgerState({
+        ...shared,
+        reservations,
+        seats: rows.seats.filter((row) => ids.has(row.reservationId)),
+        courseLines: rows.courseLines.filter((row) =>
+          ids.has(row.reservationId),
+        ),
+        blocks: rows.blocks.filter(isInDay),
+        waitlist: rows.waitlist.filter(isOfDay),
+        sections: rows.sections.filter(isOfDay),
+        overrides: rows.overrides
+          .filter(isOfDay)
+          .map(({ serviceDate: _date, ...override }) => override),
+        day: dayRows.find(isOfDay) ?? null,
+        storeId,
+        serviceDate,
+        seq,
+        ...head,
+        isHoliday:
+          head.timeZone === 'Asia/Tokyo' &&
+          japaneseHolidayName(serviceDate) !== null,
+      });
     });
   }
 

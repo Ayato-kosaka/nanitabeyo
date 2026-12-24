@@ -74,6 +74,16 @@ function plannedDue(state: LedgerState): DueCommand[] {
 	return due;
 }
 
+/**
+ * 期限の過ぎた仮押さえを外した台帳。空きを見せる前に通す。
+ * 片付ける処理は 1 分ごとなので、それまでの間も «空いている» と答える
+ */
+export function withoutExpiredHolds(state: LedgerState, nowMs: number): LedgerState {
+	const entries = Object.entries(state.reservations);
+	const kept = entries.filter(([, r]) => r.status !== "hold" || r.holdExpiresMs === null || nowMs < r.holdExpiresMs);
+	return kept.length === entries.length ? state : { ...state, reservations: Object.fromEntries(kept) };
+}
+
 /** 予定を過ぎても帰っていない組の帯を、次の刻みまで延ばす */
 function overruns(state: LedgerState, nowMs: number): DueCommand[] {
 	const step = state.settings.overrunStepMinutes * MINUTE;

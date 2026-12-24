@@ -32,6 +32,8 @@ export type CalendarOverride = {
 	kind: "closed" | "web_stop" | "special_hours";
 	startMinute: number | null;
 	endMinute: number | null;
+	/** web_stop だけ。この席の種類だけネットの受付を止める（個室だけ電話で受ける日など） */
+	seatTypeId?: string | null;
 };
 
 export type DurationRule = {
@@ -246,6 +248,9 @@ export function startMinutesOf(period: ServicePeriod, slotMinutes: number): numb
 
 const inWindow = (o: CalendarOverride, minute: number) =>
 	(o.startMinute === null || o.startMinute <= minute) && (o.endMinute === null || minute < o.endMinute);
+/** 店全体のネットの受付を止めている時間か */
+const isWebStopped = (day: AvailabilityDay, minute: number) =>
+	day.overrides.some((o) => o.kind === "web_stop" && !o.seatTypeId && inWindow(o, minute));
 const overlaps = (a: Range, b: Range) => a.startMs < b.endMs && b.startMs < a.endMs;
 
 /** ある時間の中で、同時に店内にいる人数の最大 */
@@ -314,13 +319,24 @@ function rejectDay(rules: AvailabilityRules, query: AvailabilityQuery, day: Avai
 /** 売ってよい卓。席の種類の限られたコースと、早い時期の最低人数で絞る */
 type SellableTables = { all: ReadonlySet<string> | undefined; early: ReadonlySet<string> | undefined };
 
-function sellableTables(rules: AvailabilityRules, query: AvailabilityQuery, plan: SeatingPlan): SellableTables {
+function sellableTables(
+	rules: AvailabilityRules,
+	query: AvailabilityQuery,
+	plan: SeatingPlan,
+	stoppedSeatTypeIds: readonly string[],
+): SellableTables {
 	const seatTypeIds = query.course?.seatTypeIds ?? [];
-	const isAllowed = (id: string) => !query.allowedTableIds || query.allowedTableIds.has(id);
 	const all =
-		seatTypeIds.length === 0
+		seatTypeIds.length === 0 && stoppedSeatTypeIds.length === 0
 			? query.allowedTableIds
-			: new Set(plan.tableIdsWhere((table) => isAllowed(table.id) && seatTypeIds.includes(table.seatTypeId)));
+			: new Set(
+					plan.tableIdsWhere(
+						(table) =>
+							(!query.allowedTableIds || query.allowedTableIds.has(table.id)) &&
+							(seatTypeIds.length === 0 || seatTypeIds.includes(table.seatTypeId)) &&
+							!stoppedSeatTypeIds.includes(table.seatTypeId),
+					),
+				);
 	const days = rules.earlyMinPartyDays ?? null;
 	if (days === null || query.serviceDate < addDays(query.today, days)) return { all, early: undefined };
 	const early = plan.tableIdsWhere(
@@ -333,13 +349,37 @@ type JudgeContext = {
 	rules: AvailabilityRules;
 	query: AvailabilityQuery;
 	day: AvailabilityDay;
-	tables: SellableTables;
+	/** 席の種類だけ受付を止めている時間は、その種類の卓を売らない */
+	tablesAt: (minute: number) => SellableTables & { isSeatTypeStopped: boolean };
 	limits: SeatingLimits | undefined;
 };
 
+function judgeContext(
+	rules: AvailabilityRules,
+	query: AvailabilityQuery,
+	day: AvailabilityDay,
+	limits: SeatingLimits | undefined,
+): JudgeContext {
+	const stops = query.channel === "staff" ? [] : day.overrides.filter((o) => o.kind === "web_stop" && o.seatTypeId);
+	// 同じ集まりは使い回す。配席は «売ってよい卓» の集まりごとに候補を覚えている
+	const known = new Map<string, SellableTables & { isSeatTypeStopped: boolean }>();
+	const tablesAt = (minute: number) => {
+		const stopped = stops.filter((o) => inWindow(o, minute)).map((o) => o.seatTypeId!);
+		const key = stopped.sort().join("|");
+		const tables = known.get(key) ?? {
+			...sellableTables(rules, query, day.plan, stopped),
+			isSeatTypeStopped: query.seatTypeId !== null && stopped.includes(query.seatTypeId),
+		};
+		known.set(key, tables);
+		return tables;
+	};
+	return { rules, query, day, limits, tablesAt };
+}
+
 /** 日・コース・営業時間を確かめたあとの、1 つの時刻の判定 */
 function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null): StartJudgement {
-	const { rules, query, day, tables, limits } = ctx;
+	const { rules, query, day, limits } = ctx;
+	const tables = ctx.tablesAt(minute);
 	const isStaff = query.channel === "staff";
 	const course = query.course ?? null;
 	const duration = query.durationMinutes ?? resolveDurationMinutes(rules, query.partySize, servicePeriodId, course);
@@ -364,6 +404,7 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 	) {
 		return reject("too_late");
 	}
+	if (tables.isSeatTypeStopped && !query.keepsStart) return reject("web_closed");
 	if (!query.isTableChosen && day.privateHires?.some((hire) => overlaps(hire, { startMs, endMs }))) {
 		return reject("private_hire");
 	}
@@ -456,7 +497,7 @@ export function findSlots(
 	if (dayReason) return { slots: [], dayReason };
 
 	const isStaff = query.channel === "staff";
-	const ctx: JudgeContext = { rules, query, day, limits, tables: sellableTables(rules, query, day.plan) };
+	const ctx = judgeContext(rules, query, day, limits);
 	// 店の人には、コースの規則で受けられない時刻も «超えられる» と付けて見せる（judgeStart と同じ答えにする）
 	const courseReason = isStaff ? rejectCourse(rules, query, day) : null;
 	const periods = periodsFor(rules.periods, query.serviceDate, day.overrides, holidayOf(rules, day));
@@ -469,7 +510,7 @@ export function findSlots(
 			if (seen.has(minute)) continue;
 			seen.add(minute);
 			if (day.overrides.some((o) => o.kind === "closed" && inWindow(o, minute))) continue;
-			if (!isStaff && day.overrides.some((o) => o.kind === "web_stop" && inWindow(o, minute))) continue;
+			if (!isStaff && isWebStopped(day, minute)) continue;
 			const slot = { ...judge(ctx, minute, period.id), servicePeriodId: period.id };
 			const isOff = courseReason !== null && (slot.isAvailable || slot.canOverride);
 			slots.push(isOff ? { ...slot, isAvailable: false, reason: courseReason, canOverride: true } : slot);
@@ -498,8 +539,7 @@ export function judgeStart(
 	const isStaff = query.channel === "staff";
 	const periods = periodsFor(rules.periods, query.serviceDate, day.overrides, holidayOf(rules, day));
 	const period = periodAt(periods, minute);
-	const tables = sellableTables(rules, query, day.plan);
-	const judged = judge({ rules, query, day, limits, tables }, minute, period?.id ?? null);
+	const judged = judge(judgeContext(rules, query, day, limits), minute, period?.id ?? null);
 	const reject = (reason: RejectReason): StartJudgement => ({
 		...judged,
 		isAvailable: false,
@@ -517,8 +557,7 @@ export function judgeStart(
 		if (!period) return "outside_hours";
 		if (!courseCoversPeriod(query.course ?? null, period.id)) return "course_unavailable";
 		if (isStaff) return rejectCourse(rules, query, day);
-		const isStopped = day.overrides.some((o) => o.kind === "web_stop" && inWindow(o, minute));
-		if (!period.isWebOpen || isStopped) return "web_closed";
+		if (!period.isWebOpen || isWebStopped(day, minute)) return "web_closed";
 		return startMinutesOf(period, rules.slotMinutes).includes(minute) ? null : "outside_hours";
 	})();
 	if (!outOfRule) return judged;

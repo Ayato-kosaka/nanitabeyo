@@ -290,6 +290,7 @@ const OVERRIDES: Columns<CalendarOverride> = {
   kind: 'text',
   startMinute: 'int',
   endMinute: 'int',
+  seatTypeId: 'uuid',
 };
 const DURATION_RULES: Columns<DurationRule> = {
   minParty: 'int',
