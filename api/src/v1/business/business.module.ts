@@ -14,6 +14,7 @@ import { MenusModule } from './menus/menus.module';
 import { PaymentsModule } from './payments/payments.module';
 import { SeatingModule } from './seating/seating.module';
 import { StoresModule } from './stores/stores.module';
+import { VoiceModule } from './voice/voice.module';
 
 /** #2194 店向けの口（/v1/business）。業務の範囲ごとに 1 モジュールを足す */
 @Module({
@@ -33,6 +34,7 @@ import { StoresModule } from './stores/stores.module';
     ContentModule,
     PaymentsModule,
     StoresModule,
+    VoiceModule,
   ],
 })
 export class BusinessModule {}

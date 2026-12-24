@@ -238,6 +238,7 @@ export const JA = {
 		say`${dateTimeWords(b.serviceDate, b.minute)}、${partyWords(b.partySize, b.childCount)}に変更しました。`,
 	changeRequested: plain("変更のお申し込みを承りました。店から確定のご連絡をします。それまでは元のご予約のままです。"),
 	cancelled: plain("ご予約を取り消しました。"),
+	cancelRequested: plain("取り消しのご希望を承りました。店からご連絡します。それまで、ご予約は残っています。"),
 	dryRun: plain("お試しのため、予約は作っていません。本番ではここで確定します。"),
 	/** 店への伝言が残せたときだけ言う */
 	unconfirmed: plain("確定できたか確かめられませんでした。店から必ずご連絡します。もう一度のお電話は要りません。"),

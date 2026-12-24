@@ -687,7 +687,7 @@ async function confirm(
 			const words = {
 				create: isRequest ? JA.requested(booking) : JA.booked(booking, answer.code),
 				change: isRequest ? JA.changeRequested : JA.changed(booking),
-				cancel: JA.cancelled,
+				cancel: isRequest ? JA.cancelRequested : JA.cancelled,
 			}[kind];
 			return ok(isRequest ? "requested" : { create: "booked", change: "changed", cancel: "cancelled" }[kind], words, {
 				code: answer.code,

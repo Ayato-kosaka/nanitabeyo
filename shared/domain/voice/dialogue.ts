@@ -1802,7 +1802,7 @@ async function commit(f: Flow, readbackId: string): Promise<void> {
 			const isRequest = answer.status === "requested";
 			if (kind === "create") tell(f, isRequest ? JA.requested(booking) : JA.booked(booking, answer.code));
 			else if (kind === "change") tell(f, isRequest ? JA.changeRequested : JA.changed(booking));
-			else tell(f, JA.cancelled);
+			else tell(f, isRequest ? JA.cancelRequested : JA.cancelled);
 			s.purpose = null;
 			return ask(f, { what: "anythingElse" }, JA.anythingElse);
 		}

@@ -106,6 +106,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"organization.left": "会社から退会しました",
 	"store.created": "店を追加しました",
 	"store.pin_policy_changed": "共用端末の暗証番号の設定を変更しました",
+	"settings.voice_changed": "電話の受け答えの設定を変更しました",
 	"store_group.created": "店舗グループを作成しました",
 	"store_group.updated": "店舗グループを変更しました",
 	"store_group.deleted": "店舗グループを削除しました",

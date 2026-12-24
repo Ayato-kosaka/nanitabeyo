@@ -10,7 +10,7 @@
  * 台帳へ書けるのは desk.ts の commitReadback だけで、必ず gate.ts の関所を通る。
  * 外から直接は呼べないよう、ここには出していない。台本（scenarios.ts）は試験用なので、使う側が直に読む。
  */
-export { createVoiceSession } from "./desk";
+export { createVoiceSession, summarize } from "./desk";
 export { converse, transcript, type ConverseResult, type VoiceEvent } from "./dialogue";
 export { GATE_REASONS, type GateReason } from "./gate";
 export { findSameVisit, sameVisitKey, voiceIdempotencyKey } from "./identity";

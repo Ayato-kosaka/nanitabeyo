@@ -133,6 +133,10 @@ export const API_ERROR_STATUS = {
 	/** この予約の状態では送る知らせが無い（着席した・もう過ぎた） */
 	MESSAGE_NOT_SENDABLE: 422,
 	MESSAGE_NO_CONTACT: 422,
+	/** ほかの端末か送り直しで、通話が先へ進んでいた。いまの会話を読み直す */
+	VOICE_CALL_MOVED_ON: 409,
+	/** つなぎ先が店の公開番号と同じ。電話が AI に戻り続ける */
+	VOICE_TRANSFER_LOOP: 422,
 	/** 店の確認の番号が違う。details.attemptsLeft に残りの回数 */
 	VERIFICATION_CODE_WRONG: 422,
 	VERIFICATION_CODE_EXPIRED: 422,
