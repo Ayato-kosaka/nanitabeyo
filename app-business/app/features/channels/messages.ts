@@ -38,6 +38,7 @@ export const channelMessages = defineMessages(
 		events: "受信履歴",
 		eventsEmpty: "受信した予約はありません",
 		eventBooked: "予約",
+		eventChanged: "変更",
 		eventCancelled: "取消",
 		received: "受信",
 		booking: "予約の内容",

@@ -37,3 +37,16 @@ export const useMoney = () => {
 
 /** 年の分からない誕生日は 1900 年で入っている。年を見せない */
 export const UNKNOWN_YEAR = "1900";
+
+/** 誕生日に曜日は付けない */
+export const useBirthdayText = () => {
+	const locale = useLocale();
+	return (birthday: string | null) =>
+		birthday &&
+		new Intl.DateTimeFormat(locale, {
+			timeZone: "UTC",
+			year: birthday.startsWith(UNKNOWN_YEAR) ? undefined : "numeric",
+			month: "long",
+			day: "numeric",
+		}).format(new Date(`${birthday}T00:00:00Z`));
+};

@@ -66,7 +66,7 @@ export function EventList() {
 								header: t("received"),
 								cell: (row) => (
 									<span>
-										{t(row.status === "booked" ? "eventBooked" : "eventCancelled")}
+										{t(row.status === "cancelled" ? "eventCancelled" : row.isChange ? "eventChanged" : "eventBooked")}
 										<span className="ml-2 text-note text-ink-3">{at(row.receivedMs)}</span>
 									</span>
 								),

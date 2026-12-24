@@ -146,10 +146,19 @@ describe('サイトから届いた予約', () => {
       result: 'ignored',
       reason: 'older_revision',
     });
+    expect((await events()).map(({ isChange }) => isChange)).toEqual([
+      true,
+      true,
+      false,
+    ]);
     await act({ type: 'cancel', externalId });
     expect(await reservations()).toMatchObject([
       { status: 'cancelled', cancelledBy: 'media' },
     ]);
+    expect((await events())[0]).toMatchObject({
+      status: 'cancelled',
+      isChange: false,
+    });
   });
 
   it('予約より先に届いた取消のあとの «予約» は、台帳に入れない', async () => {
@@ -356,6 +365,30 @@ describe('サイトへ送る', () => {
       waitingOutbound: 0,
     });
     expect((await stockAt(18))!.remaining).toBe(before.remaining - 1);
+  });
+
+  it('臨時休業を入れると、その日は満席になる', async () => {
+    expect((await stockAt(18))!.remaining).toBeGreaterThan(0);
+    const saved = await store.manager.call(
+      'post',
+      store.path('/special-days'),
+      {
+        dates: [DATE],
+        kind: 'closed',
+        slots: [],
+        note: '設備の点検',
+        publicNote: '臨時休業',
+        acknowledgedReservations: 0,
+      },
+    );
+    expect(saved.status).toBe(201);
+    await settle();
+    expect((await stockAt(18))?.remaining ?? 0).toBe(0);
+    expect(
+      await api.db.outbox.count({
+        where: { store_id: store.storeId, status: { not: 'sent' } },
+      }),
+    ).toBe(0);
   });
 
   it('席を直した店と、日が変わった店だけを見回りが送り直す', async () => {

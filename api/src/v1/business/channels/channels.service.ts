@@ -173,14 +173,23 @@ export class ChannelsService {
       row,
       booking: row.payload as unknown as ChannelBooking,
     }));
-    const reservations = await db.reservations.findMany({
-      where: {
-        store_id: storeId,
-        source: 'site_controller',
-        external_id: { in: items.map(({ booking }) => booking.externalId) },
-      },
-      select: { id: true, external_id: true },
-    });
+    const externalIds = items.map(({ booking }) => booking.externalId);
+    const [reservations, firsts] = await Promise.all([
+      db.reservations.findMany({
+        where: {
+          store_id: storeId,
+          source: 'site_controller',
+          external_id: { in: externalIds },
+        },
+        select: { id: true, external_id: true },
+      }),
+      db.$queryRaw<{ id: string; revision: number }[]>`
+        SELECT payload->>'externalId' AS id, min((payload->>'revision')::float8) AS revision
+        FROM booking.inbound_events
+        WHERE connection_id = ${connectionId}::uuid AND payload->>'externalId' = ANY(${externalIds})
+        GROUP BY 1`,
+    ]);
+    const firstOf = new Map(firsts.map((row) => [row.id, row.revision]));
     const byExternal = new Map(
       reservations.map((row) => [row.external_id, row.id]),
     );
@@ -194,6 +203,9 @@ export class ChannelsService {
         externalId: booking.externalId,
         revision: booking.revision,
         status: booking.status,
+        isChange:
+          booking.status === 'booked' &&
+          booking.revision > (firstOf.get(booking.externalId) ?? 0),
         media: booking.media,
         startMs: booking.startMs,
         partySize: booking.partySize,

@@ -19,6 +19,8 @@ import { closedInventory, inventoryOf } from './inventory';
 
 const INVENTORY = 'channel.inventory';
 const STATUS = 'channel.status';
+/** 店の名前・営業時間・休業日を直したとき（stores の StorePublisher が積む） */
+const STORE_INFO = 'channel.store_info';
 const ALL_DAYS = 'all';
 /** まとめて読む日数。長すぎると 1 回の読み込みが店のほかの操作を待たせる */
 const CHUNK = 14;
@@ -54,6 +56,10 @@ export class ChannelOutboundService implements OnModuleInit {
       this.track(message, (row) =>
         this.pushStatus(row, String(message.payload.reservationId)),
       ),
+    );
+    // 営業時間と休業日は台帳の操作ではない。直した時点で売れる席を数え直して送る
+    this.outbox.handle(STORE_INFO, (message) =>
+      this.track(message, (row) => this.pushInventory(row, ALL_DAYS)),
     );
   }
 

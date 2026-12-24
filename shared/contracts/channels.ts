@@ -118,6 +118,8 @@ export type ChannelEventRecord = {
 	externalId: string;
 	revision: number;
 	status: ChannelBooking["status"];
+	/** 同じ予約の、それより前の内容が届いている */
+	isChange: boolean;
 	media: string | null;
 	startMs: number;
 	partySize: number;

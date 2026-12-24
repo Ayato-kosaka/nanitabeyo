@@ -23,7 +23,7 @@ import {
 	type MenuItem,
 } from "../../ui";
 import { BlockDialog, EraseDialog, MergeGuestDialog } from "./GuestDialogs";
-import { UNKNOWN_YEAR, useDateText, useMoney } from "./format";
+import { useBirthdayText, useDateText, useMoney } from "./format";
 import { GuestMarks } from "./GuestMarks";
 import { GuestSheet } from "./GuestSheet";
 import { guestMessages } from "./messages";
@@ -389,10 +389,7 @@ function Record({ guest }: { guest: GuestDetail }) {
 
 function Profile({ guest }: { guest: GuestDetail }) {
 	const t = useT(guestMessages);
-	const { text } = useDateText();
-	const birthday = guest.birthday?.startsWith(UNKNOWN_YEAR)
-		? text(`${new Date().getFullYear()}${guest.birthday.slice(4)}`)
-		: guest.birthday && text(guest.birthday);
+	const birthday = useBirthdayText()(guest.birthday);
 	const items = [
 		{ label: t("kana"), value: guest.nameKana },
 		{ label: t("company"), value: guest.company },

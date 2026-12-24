@@ -1,5 +1,5 @@
 import type { PracticeSite, PracticeSiteBooking, PracticeSiteInput } from "@shared/contracts/channels";
-import { toInstant, toServiceTime } from "@shared/domain/serviceDate";
+import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useT } from "../../lib/i18n";
@@ -222,7 +222,8 @@ function BookingSheet({
 	const { store } = useStore();
 	const today = useToday();
 	const start = booking && toServiceTime(new Date(booking.startMs), store.timeZone, store.dayEndHour);
-	const [date, setDate] = useState(start?.serviceDate ?? today);
+	const isTodayOver = toInstant(today, DEFAULT_MINUTE, store.timeZone).getTime() < Date.now();
+	const [date, setDate] = useState(start?.serviceDate ?? (isTodayOver ? addDays(today, 1) : today));
 	const [minute, setMinute] = useState(start?.minute ?? DEFAULT_MINUTE);
 	const [partySize, setPartySize] = useState(booking?.partySize ?? 2);
 	const [name, setName] = useState<string>(t("sampleName"));
