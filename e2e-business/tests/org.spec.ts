@@ -12,7 +12,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		name: "org-stores",
 		path: "/app/org",
 		see: {
-			many: "312組 1048名",
+			many: "312組 1,048名",
 			one: "28組 84名",
 			empty: "登録されている店はありません",
 			error: "表示できませんでした",
