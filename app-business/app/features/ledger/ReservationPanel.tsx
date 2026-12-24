@@ -4,7 +4,7 @@ import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { availableActions, type ReservationAction } from "@shared/domain/reservationStatus";
 import { permissionFor } from "@shared/domain/ledger/commands";
 import { ChevronDown, Lock, Phone, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { formatPhone } from "../../lib/phone";
@@ -70,6 +70,16 @@ export function ReservationPanel({
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [isPhone, onClose]);
+	const titleRef = useRef<HTMLHeadingElement>(null);
+	useLayoutEffect(() => {
+		const card = document.activeElement;
+		// キーボードで開いたときのみ、詳細へ焦点を移し、閉じたら元の予約へ戻す
+		if (isPhone || !(card instanceof HTMLElement) || !card.matches("[data-card]:focus-visible")) return;
+		titleRef.current?.focus();
+		return () => card.focus({ preventScroll: true });
+		// 開いたときの 1 回だけ
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 	const reservation = state.reservations[reservationId];
 	const guestLabel = useGuestLabel();
 	const title = reservation ? guestLabel(reservation) : t("reservationGone");
@@ -93,7 +103,10 @@ export function ReservationPanel({
 			data-testid="reservation-panel"
 			className="flex w-panel shrink-0 flex-col border-l border-line bg-surface">
 			<header className="flex items-start gap-1 py-2 pr-2 pl-4">
-				<h2 className={cx("min-w-0 flex-1 py-2.5 text-title leading-tight font-bold [overflow-wrap:anywhere]")}>
+				<h2
+					ref={titleRef}
+					tabIndex={-1}
+					className={cx("min-w-0 flex-1 py-2.5 text-title leading-tight font-bold [overflow-wrap:anywhere]")}>
 					{title}
 				</h2>
 				<IconButton label={ui("close")} onClick={onClose}>

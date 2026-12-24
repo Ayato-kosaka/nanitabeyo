@@ -47,6 +47,8 @@ export const seatingMessages = defineMessages(
 		openLabel: "{name} の予約を開く",
 		same: "変更のない予約 {n}件",
 		timeline: "全体をタイムラインで表示する",
+		printLead: "席割りを締めました。通信障害に備えて、予約一覧を印刷できます。",
+		printOpen: "予約一覧を印刷する",
 		// なぜ
 		whyStaff: "スタッフが移動",
 		whyRequested: "お客様の希望の卓へ",

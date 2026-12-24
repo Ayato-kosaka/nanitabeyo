@@ -39,50 +39,52 @@ export function NoteList({
 		<>
 			<ul aria-label={t("title")} data-testid="notes" className="divide-y divide-line border-y border-line">
 				{items.map((note) => (
-					<li key={note.id} data-testid="note" className="flex flex-col gap-2 py-4">
-						<div className="flex items-start gap-3">
-							<div className="min-w-0 flex-1">
-								{(note.isPinned || note.isUnsent) && (
-									<p className="flex gap-2 pb-1">
-										{note.isPinned && <Badge tone="warn">{t("pinned")}</Badge>}
-										{note.isUnsent && <Badge>{t("unsent")}</Badge>}
-									</p>
-								)}
-								<p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-									{note.body ?? <span className="text-ink-3">{t("hidden")}</span>}
+					<li
+						key={note.id}
+						data-testid="note"
+						className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+						<div>
+							{(note.isPinned || note.isUnsent) && (
+								<p className="flex gap-2 pb-1">
+									{note.isPinned && <Badge tone="warn">{t("pinned")}</Badge>}
+									{note.isUnsent && <Badge>{t("unsent")}</Badge>}
 								</p>
-								<p className="pt-1 text-note text-ink-3">
-									<NoteFacts note={note} date={date} shop={shop} periods={periods} />
-								</p>
-							</div>
-							{can("reservation:write") && note.body !== null && (
-								<Menu
-									label={t("more")}
-									align="end"
-									trigger={
-										<IconButton label={t("more")}>
-											<Ellipsis aria-hidden className="size-5" />
-										</IconButton>
-									}
-									groups={[
-										{
-											items: [
-												{ key: "edit", label: t("edit"), onSelect: () => setEditing(note) },
-												{ key: "remove", label: t("remove"), isDanger: true, onSelect: () => setRemoving(note) },
-											],
-										},
-									]}
-								/>
 							)}
-						</div>
-						<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-							<ReadButton note={note} />
-							<p className="min-w-0 text-note text-ink-3">
+							<p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+								{note.body ?? <span className="text-ink-3">{t("hidden")}</span>}
+							</p>
+							<p className="pt-1 text-note text-ink-3">
+								<NoteFacts note={note} date={date} shop={shop} periods={periods} />
+							</p>
+							<p className="text-note text-ink-3">
 								{note.readBy.length > 0
 									? t("readBy", { n: note.readBy.length, names: note.readBy.map((one) => one.name).join("・") })
 									: t("readByNone")}
 							</p>
 						</div>
+						{/* スマートフォンでは、本文の幅を保つためにボタンを下の段へ送る */}
+						<div className="max-md:order-last max-md:col-span-2">
+							<ReadButton note={note} />
+						</div>
+						{can("reservation:write") && note.body !== null && (
+							<Menu
+								label={t("more")}
+								align="end"
+								trigger={
+									<IconButton label={t("more")}>
+										<Ellipsis aria-hidden className="size-5" />
+									</IconButton>
+								}
+								groups={[
+									{
+										items: [
+											{ key: "edit", label: t("edit"), onSelect: () => setEditing(note) },
+											{ key: "remove", label: t("remove"), isDanger: true, onSelect: () => setRemoving(note) },
+										],
+									},
+								]}
+							/>
+						)}
 					</li>
 				))}
 			</ul>

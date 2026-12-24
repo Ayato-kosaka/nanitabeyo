@@ -100,7 +100,7 @@ export function parseParty(raw: string): PartyResult {
 	const grown = adults ?? bySex;
 	if (grown !== null) {
 		const known = grown + (children ?? 0);
-		const others = (rest.match(/\d+/g) ?? []).reduce((sum, count) => sum + Number(count), 0);
+		const others = (rest.match(/\d+/g) ?? []).reduce<number>((sum, count) => sum + Number(count), 0);
 		if (others === 0) return checkParty(known, children, issue) ?? invalid;
 		// «5名(大人4、子供1)» «大人4 子供1 計5» «4名 男2女2» は合計が書いてある。
 		// «大人4名、学生1名» は大人でも子どもでもない人なので足す。席が足りない方が困る

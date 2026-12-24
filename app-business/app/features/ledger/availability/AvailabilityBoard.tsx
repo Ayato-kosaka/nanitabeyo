@@ -33,8 +33,10 @@ export function AvailabilityBoard({ state, nowMs, isToday }: { state: LedgerStat
 	}
 	return (
 		<>
-			{isToday && <ReceptionNow state={state} nowMs={minute} />}
-			<WebStops state={state} nowMs={minute} />
+			<div className={cx("grid gap-x-10", isToday && "lg:grid-cols-2")}>
+				{isToday && <ReceptionNow state={state} nowMs={minute} />}
+				<WebStops state={state} nowMs={minute} />
+			</div>
 			<Slots state={state} nowMs={minute} isToday={isToday} />
 		</>
 	);

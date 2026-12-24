@@ -93,7 +93,8 @@ function Entry({ state, entry, canWrite }: { state: LedgerState; entry: HistoryE
 	const today = useToday();
 	const ledger = useLedger();
 	const { undo } = useLedgerActions(state.serviceDate);
-	const who = entry.actor.name ?? t(ACTOR[entry.actor.kind]);
+	// 自動処理の名前は、社内の処理の識別子。画面には出さない
+	const who = (entry.actor.kind === "system" ? null : entry.actor.name) ?? t(ACTOR[entry.actor.kind]);
 	// 卓が無かった予約に入れただけなら «席を空けるため» ではない
 	const isPushed =
 		entry.actor.kind === "auto_assign" && entry.lines.some((line) => line.label === "fieldTables" && line.from !== "");

@@ -119,6 +119,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 			{t("timeline")}
 		</LinkButton>
 	);
+	const isFrozen = state.day?.state === "frozen";
 	return (
 		<>
 			{isEmpty ? (
@@ -126,6 +127,13 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 			) : (
 				<>
 					<LooseList state={state} nowMs={nowMs} />
+					{isFrozen && (
+						// 席割りが決まってから印刷する。決まる前の紙は、卓の欄が古くなる
+						<div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-m border border-line-strong px-4 py-3">
+							<p className="min-w-0 flex-1 basis-60">{t("printLead")}</p>
+							<LinkButton to={`/app/${store.id}/print?date=${state.serviceDate}&for=hall`}>{t("printOpen")}</LinkButton>
+						</div>
+					)}
 					<Section
 						title={t("changes")}
 						description={reviewedMs === null ? undefined : t("changesLead", { time: moment(reviewedMs) })}

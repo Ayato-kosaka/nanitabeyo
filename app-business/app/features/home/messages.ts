@@ -50,6 +50,7 @@ export const homeMessages = defineMessages(
 		privateHire: "貸切",
 		// 入り
 		load: "予約状況",
+		printOpen: "予約一覧を印刷する",
 		inHouse: "来店中 {n}組",
 		toCome: "来店予定 {n}組",
 		done: "終了",
