@@ -1,0 +1,268 @@
+<!doctype html>
+<!--
+	#2194 【設計】紹介の 2 枚目（地図 → 厳選したお店）の絵。`build.mjs onboarding` が 1080x1440・透過で撮る。
+	店名は «見本» と読めるものだけにする。実在しそうな名前は、その店が載っている・薦めている、と読まれる。
+	photos/ は #1486 で決まった元の絵から切り出し、看板・のれんの字を消したもの。左右の 2 枚は、
+	手前のカードに隠れる側を鏡写しで埋めてあるので、単独では使わない。
+	地図は架空の街。実在の街の形をなぞらない。
+-->
+<html lang="ja">
+	<meta charset="utf-8" />
+	<style>
+		* {
+			box-sizing: border-box;
+			margin: 0;
+		}
+		body {
+			position: relative;
+			width: 1080px;
+			height: 1440px;
+			overflow: hidden;
+			background: transparent;
+			color: #111827;
+			font-family: "Sample Sans", sans-serif;
+		}
+		.phone {
+			position: absolute;
+			left: 147px;
+			top: 38px;
+			width: 786px;
+			height: 1354px;
+			border-radius: 112px;
+			background: linear-gradient(#fff, #f3f4f6);
+			box-shadow:
+				inset 0 0 0 2px #e5e7eb,
+				0 10px 30px rgb(17 24 39 / 0.16);
+		}
+		.screen {
+			position: absolute;
+			left: 183px;
+			top: 72px;
+			width: 714px;
+			height: 1284px;
+			border-radius: 78px;
+			background: #fff;
+			overflow: hidden;
+			box-shadow: 0 0 0 1px #e5e7eb;
+		}
+		.screen svg {
+			position: absolute;
+			left: 0;
+			top: 0;
+		}
+		.pin {
+			position: absolute;
+			width: 116px;
+			height: 150px;
+			transform: translate(-50%, -58px);
+			filter: drop-shadow(0 5px 6px rgb(17 24 39 / 0.22));
+		}
+		.pin svg {
+			position: absolute;
+			inset: 0;
+		}
+		.pin img {
+			position: absolute;
+			left: 9px;
+			top: 9px;
+			width: 98px;
+			height: 98px;
+			border-radius: 50%;
+		}
+		.card {
+			position: absolute;
+			width: 430px;
+			border-radius: 44px;
+			background: #fff;
+			box-shadow:
+				0 0 0 1px #eef0f3,
+				0 14px 34px rgb(17 24 39 / 0.2);
+			padding: 17px;
+		}
+		.card img {
+			display: block;
+			width: 100%;
+			border-radius: 32px;
+			object-fit: cover;
+		}
+		.name {
+			font-weight: 700;
+			white-space: nowrap;
+			line-height: 1.3;
+		}
+		.bar {
+			border-radius: 99px;
+			background: #dcdfe3;
+		}
+		.b {
+			left: 30px;
+			top: 612px;
+			height: 556px;
+			transform-origin: 170px 228px;
+			transform: rotate(-7.4deg);
+		}
+		.c {
+			left: 620px;
+			top: 616px;
+			height: 562px;
+			transform-origin: 280px 224px;
+			transform: rotate(7.4deg);
+		}
+		.b img,
+		.c img {
+			width: 400px;
+			height: 360px;
+		}
+		/* 奥の 2 枚は手前のカードに片側が隠れる。文字は見えている側へ寄せる */
+		.b .name {
+			margin: 22px 0 0 14px;
+			font-size: 31px;
+		}
+		.b .bar {
+			margin: 22px 0 0 14px;
+			width: 190px;
+			height: 20px;
+		}
+		.c img {
+			margin-left: -1px;
+		}
+		.c .name {
+			margin: 22px 0 0 166px;
+			font-size: 31px;
+		}
+		.c .bar {
+			margin: 22px 0 0 166px;
+			width: 190px;
+			height: 20px;
+		}
+		.a {
+			left: 315px;
+			top: 556px;
+			width: 450px;
+			height: 661px;
+		}
+		.a img {
+			height: 478px;
+		}
+		.a .name {
+			margin: 26px 0 0 22px;
+			font-size: 41px;
+		}
+		.a .bar {
+			margin: 28px 0 0 22px;
+			width: 234px;
+			height: 22px;
+		}
+		.dots {
+			position: absolute;
+			left: 0;
+			right: 0;
+			top: 1261px;
+			display: flex;
+			justify-content: center;
+			gap: 20px;
+		}
+		.dots i {
+			width: 26px;
+			height: 26px;
+			border-radius: 50%;
+			background: #d1d5db;
+		}
+		.dots i:first-child {
+			background: #f05537;
+		}
+		.sparks {
+			position: absolute;
+			inset: 0;
+		}
+	</style>
+	<div class="phone"></div>
+	<div class="screen">
+		<svg width="714" height="620" viewBox="0 0 714 620" fill="none">
+			<defs>
+				<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" stop-color="#fff" stop-opacity="0" />
+					<stop offset="1" stop-color="#fff" />
+				</linearGradient>
+			</defs>
+			<rect width="714" height="620" fill="#F7F5EE" />
+			<g fill="#EFECE1">
+				<path
+					d="M30 40h120v96H30zM430 22h110v88H430zM210 190h110v84H210zM560 330h130v90H560zM30 300h100v90H30zM330 420h120v80H330z" />
+			</g>
+			<g fill="#CFE8CF">
+				<rect x="196" y="24" width="112" height="86" rx="14" />
+				<rect x="588" y="120" width="96" height="112" rx="14" />
+				<rect x="24" y="420" width="104" height="78" rx="14" />
+				<circle cx="446" cy="330" r="40" />
+			</g>
+			<path
+				d="M-20 560C120 520 170 470 300 462S520 520 740 430"
+				stroke="#BFD9EE"
+				stroke-width="58"
+				stroke-linecap="round" />
+			<g stroke="#fff" stroke-width="13">
+				<path
+					d="M-10 150H724M-10 286H724M-10 404H724M172 -10V520M330 -10V520M556 -10V520M-10 20L330 150M556 286L724 160M172 404L330 286M80 150V404M450 150V286M640 286V480" />
+			</g>
+			<g stroke="#DADDE3" stroke-width="30">
+				<path d="M-20 236C160 206 260 214 372 214S600 90 740 60" />
+				<path d="M398 -20C394 120 404 220 420 330S470 520 470 640" />
+			</g>
+			<g stroke="#fff" stroke-width="24">
+				<path d="M-20 236C160 206 260 214 372 214S600 90 740 60" />
+				<path d="M398 -20C394 120 404 220 420 330S470 520 470 640" />
+			</g>
+			<path d="M-20 372C200 330 480 390 740 300" stroke="#9CA3AF" stroke-width="7" />
+			<path d="M-20 372C200 330 480 390 740 300" stroke="#fff" stroke-width="3" stroke-dasharray="16 14" />
+			<rect y="440" width="714" height="180" fill="url(#fade)" />
+		</svg>
+	</div>
+	<template id="pin">
+		<div class="pin">
+			<svg viewBox="0 0 116 150">
+				<path d="M34 100h48L58 146z" fill="#F05537" />
+				<circle cx="58" cy="58" r="56" fill="#F05537" />
+				<circle cx="58" cy="58" r="51.5" fill="#fff" />
+			</svg>
+			<img />
+		</div>
+	</template>
+	<div id="pins"></div>
+	<svg class="sparks" viewBox="0 0 1080 1440" stroke="#F05537" stroke-width="11" stroke-linecap="round">
+		<path
+			d="M485 515L505 542M540 499V533M595 515L574 542M57 582L92 609M100 555L121 594M978 562L957 601M1022 592L987 618" />
+	</svg>
+	<div class="card b">
+		<img src="photos/shop-b.webp" />
+		<p class="name">見本のすし屋 B</p>
+		<div class="bar"></div>
+	</div>
+	<div class="card c">
+		<img src="photos/shop-c.webp" />
+		<p class="name">見本のすし屋 C</p>
+		<div class="bar"></div>
+	</div>
+	<div class="card a">
+		<img src="photos/shop-a.webp" />
+		<p class="name">見本のすし屋 A</p>
+		<div class="bar"></div>
+	</div>
+	<div class="dots"><i></i><i></i><i></i></div>
+	<script>
+		const pins = [
+			[320, 249],
+			[560, 181],
+			[748, 269],
+			[424, 419],
+			[720, 456],
+		];
+		pins.forEach(([x, y], i) => {
+			const el = document.getElementById("pin").content.firstElementChild.cloneNode(true);
+			el.style.left = `${x}px`;
+			el.style.top = `${y}px`;
+			el.querySelector("img").setAttribute("src", `photos/pin-${i + 1}.webp`);
+			document.getElementById("pins").append(el);
+		});
+	</script>
+</html>
