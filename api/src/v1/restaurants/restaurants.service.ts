@@ -29,6 +29,7 @@ import {
   QueryRestaurantsByGooglePlaceIdResponse,
   GetRestaurantByIdResponse,
   GetRestaurantOpeningHoursResponse,
+  GetRestaurantProfileResponse,
   ErrorCode,
 } from '@shared/v1/res';
 import { RestaurantsRepository } from './restaurants.repository';
@@ -63,6 +64,7 @@ import {
   type RestaurantOpeningHourRow,
 } from '../../../../shared/utils/openingHours';
 import { timeColumnToMinutes } from './restaurant-opening-status';
+import { buildRestaurantProfile } from './restaurant-profile';
 
 @Injectable()
 export class RestaurantsService {
@@ -895,10 +897,14 @@ export class RestaurantsService {
         this.repo.findRestaurantOpeningHours(tx, restaurantId),
     );
 
-    this.logger.debug('GetRestaurantOpeningHours', 'getRestaurantOpeningHours', {
-      restaurantId,
-      rowCount: rows.length,
-    });
+    this.logger.debug(
+      'GetRestaurantOpeningHours',
+      'getRestaurantOpeningHours',
+      {
+        restaurantId,
+        rowCount: rows.length,
+      },
+    );
 
     if (rows.length === 0) return { days: [], sources: [], fetchedAt: null };
 
@@ -919,7 +925,10 @@ export class RestaurantsService {
       })),
     }));
 
+    // #2194 採らなかった出所の取得日を混ぜない（店の入力を出しながら、昨日の巡回日を添えることになる）
+    const sources = usedHoursSources(hourRows);
     const fetchedAt = rows
+      .filter((row) => sources.includes(row.source))
       .map((row) => row.fetched_at)
       .reduce<Date | null>(
         (latest, current) =>
@@ -929,9 +938,28 @@ export class RestaurantsService {
 
     return {
       days,
-      sources: usedHoursSources(hourRows),
+      sources,
       fetchedAt: fetchedAt?.toISOString() ?? null,
     };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* GET /v1/restaurants/:id/profile                                     */
+  /* ------------------------------------------------------------------ */
+  /**
+   * #2194 店詳細に出す «店の連絡先と場所»。**自前の表だけを読む。Google は呼ばない**
+   * （店を開くたびに課金と日次の枠を使う形にしない）。
+   */
+  async getRestaurantProfile(
+    restaurantId: string,
+  ): Promise<GetRestaurantProfileResponse> {
+    const source = await this.prisma.withTransaction(
+      (tx: Prisma.TransactionClient) =>
+        this.repo.findRestaurantProfileSource(tx, restaurantId),
+    );
+    if (!source) throw new NotFoundException('Restaurant not found');
+
+    return buildRestaurantProfile(source);
   }
 
   /* ------------------------------------------------------------------ */

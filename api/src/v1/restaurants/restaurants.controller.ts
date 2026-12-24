@@ -42,6 +42,7 @@ import {
   QueryRestaurantsByGooglePlaceIdResponse,
   GetRestaurantByIdResponse,
   GetRestaurantOpeningHoursResponse,
+  GetRestaurantProfileResponse,
 } from '@shared/v1/res';
 
 // 横串 (Auth)
@@ -184,11 +185,36 @@ export class RestaurantsController {
   @UsePipes(new ValidationPipe({ transform: true }))
   @ApiOperation({ summary: '#1666 店舗の通常の1週間の営業時間' })
   @ApiParam({ name: 'id', description: 'Restaurant ID' })
-  @ApiResponse({ status: 200, description: '取得成功（データが無ければ days は空）' })
+  @ApiResponse({
+    status: 200,
+    description: '取得成功（データが無ければ days は空）',
+  })
   async getRestaurantOpeningHours(
     @Param() params: RestaurantIdParamsDto,
   ): Promise<GetRestaurantOpeningHoursResponse> {
     return this.restaurantsService.getRestaurantOpeningHours(params.id);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*                GET /v1/restaurants/:id/profile                     */
+  /* ------------------------------------------------------------------ */
+  /**
+   * #2194 店舗詳細に出す «住所・電話・SNS・地図の中心»。
+   *
+   * ⚠️ `GET /:id` へ相乗りさせない理由は `opening-hours` と同じ（検索から来た人の画面は
+   * ストアの値で開くので、足しても届かない）。
+   */
+  @Get(':id/profile')
+  @UseGuards(AuthAnonGuard)
+  @UsePipes(new ValidationPipe({ transform: true }))
+  @ApiOperation({ summary: '#2194 店舗の住所・電話・SNS・地図の中心' })
+  @ApiParam({ name: 'id', description: 'Restaurant ID' })
+  @ApiResponse({ status: 200, description: '取得成功（無い項目は null / 空）' })
+  @ApiResponse({ status: 404, description: 'レストランが見つからない' })
+  async getRestaurantProfile(
+    @Param() params: RestaurantIdParamsDto,
+  ): Promise<GetRestaurantProfileResponse> {
+    return this.restaurantsService.getRestaurantProfile(params.id);
   }
 
   /* ------------------------------------------------------------------ */

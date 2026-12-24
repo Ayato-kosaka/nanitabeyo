@@ -11,6 +11,7 @@ import { AppLoggerService } from '../../core/logger/logger.service';
 import { PrismaRestaurants } from '../../../../shared/converters/convert_restaurants';
 import { Prisma } from '../../../../shared/prisma/client';
 import { QueryRestaurantsDto, QuerySavedRestaurantsDto } from '@shared/v1/dto';
+import { RESTAURANT_PROFILE_LINK_KINDS } from '@shared/v1/res';
 import { DishMediaEntryEntity } from '../dish-media/dish-media.repository';
 import { roundToOneDecimal } from '../../core/utils/backend-utils';
 
@@ -1082,6 +1083,31 @@ export class RestaurantsRepository {
         closes_at: true,
         crosses_midnight: true,
         fetched_at: true,
+      },
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*          #2194 店詳細に出す «連絡先と場所» を引く                    */
+  /* ------------------------------------------------------------------ */
+  /**
+   * 出所の優先順位・URL の検査はしない。生の行を返し、選ぶのは `restaurant-profile.ts` の 1 箇所。
+   * 公式サイト（`website`）と `other` は返す先が無いので、最初から読まない。
+   */
+  async findRestaurantProfileSource(
+    tx: Prisma.TransactionClient,
+    restaurantId: string,
+  ) {
+    return tx.restaurants.findUnique({
+      where: { id: restaurantId },
+      select: {
+        address: true,
+        latitude: true,
+        longitude: true,
+        restaurant_links: {
+          where: { kind: { in: ['phone', ...RESTAURANT_PROFILE_LINK_KINDS] } },
+          select: { kind: true, value: true, source: true, fetched_at: true },
+        },
       },
     });
   }
