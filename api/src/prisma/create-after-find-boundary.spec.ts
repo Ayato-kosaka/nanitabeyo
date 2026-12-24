@@ -57,12 +57,18 @@ const LOOKAHEAD_LINES = 30;
  */
 const EXCLUSIONS: Readonly<Record<string, string>> = {
   // #2194 どれも、存在を確認する前にトランザクション単位のロックを取り、同じ対象の処理を直列化している
+  'src/v1/business/billing/billing-admin.service.ts#subscriptions':
+    'store.lock が事業者 ID で pg_advisory_xact_lock を取ってから確認する',
+  'src/v1/business/content/voices.service.ts#restaurant_replies':
+    '店舗と口コミの組で pg_advisory_xact_lock を取ってから確認する',
   'src/v1/business/identity/invitations.service.ts#invitations':
     'lockPeople が事業者の行をロックする。同じ事業者の招待・受諾は 1 件ずつ進む',
   'src/v1/business/identity/invitations.service.ts#members':
     'lockPeople が事業者の行をロックする。同じ事業者の招待・受諾は 1 件ずつ進む',
   'src/v1/business/payments/payment-accounts.ts#accounts':
     '決済会社の口座 ID で pg_advisory_xact_lock を取ってから確認する',
+  'src/v1/business/payments/payments.store.ts#refunds':
+    '直前の payments の更新（版の照合つき）が行をロックする。同じ支払いへの反映は 1 件ずつ進み、後の方は版が合わずに終わる',
   'src/v1/business/setup/setup.service.ts#alert_recipients':
     '店舗 ID で pg_advisory_xact_lock を取ってから確認する。一意の索引が式（COALESCE）なので upsert は使えない',
   'src/v1/business/stores/ownership.service.ts#store_ownership_disputes':

@@ -34,10 +34,10 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 
 test("自動配席の案は、押すまで当てない。押すと卓未定が無くなる", async ({ page }) => {
 	await page.goto("/app/demo/seating?date=2026-12-25");
-	const apply = page.getByRole("button", { name: /この案で \d+件の卓を決める/ });
+	const apply = page.getByRole("button", { name: /この案で \d+件の卓を確定する/ });
 	await expect(apply).toBeVisible({ timeout: 20_000 });
 	await apply.click();
-	await expect(page.getByTestId("toast").filter({ hasText: "件の卓を決めました" })).toBeVisible();
+	await expect(page.getByTestId("toast").filter({ hasText: "件の卓を確定しました" })).toBeVisible();
 	await expect(apply).toBeHidden();
 });
 
