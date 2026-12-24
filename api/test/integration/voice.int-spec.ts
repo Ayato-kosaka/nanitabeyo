@@ -3,6 +3,7 @@ import type {
   VoiceCall,
   VoiceCallList,
   VoiceSettings,
+  VoiceTranscript,
   VoiceTrialSetup,
 } from '@shared/contracts/voice';
 import { VoiceCallsService } from '../../src/v1/business/voice/voice-calls.service';
@@ -10,6 +11,7 @@ import { startTestApi, type TestApi } from './support/api';
 import {
   createTestStore,
   DATE,
+  passSecondFactor,
   type TestMember,
   type TestStore,
 } from './support/store';
@@ -433,6 +435,29 @@ describe('設定', () => {
     await call.say(`${THE_DAY}の19時に3人で予約したいです`, 'お名前');
   });
 
+  it('電話番号が開通していれば、応答を始める・止めるを切り替えられる', async () => {
+    const { data } = await read();
+    expect(data).toMatchObject({ isAnswering: false, phone: null });
+    const e164 = `+8150${String(Date.now()).slice(-8)}`;
+    await api.db.phone_numbers.create({
+      data: {
+        store_id: store.storeId,
+        phone_e164: e164,
+        provider: 'vonage',
+        status: 'active',
+      },
+    });
+    const saved = await write({ ...data, isAnswering: true });
+    expect(saved.data).toMatchObject({
+      isAnswering: true,
+      phone: { e164, isActive: true, hasReceived: false },
+    });
+    const row = await api.db.voice_settings.findUniqueOrThrow({
+      where: { store_id: store.storeId },
+    });
+    expect(row.is_enabled).toBe(true);
+  });
+
   it('同時に直したら、後の人に知らせる。履歴には番号を残さない', async () => {
     const { data } = await read();
     const change = { ...data, transferPhoneE164: OTHER };
@@ -518,6 +543,78 @@ describe('権限と記録', () => {
       rating: 'bad',
       ratingNote: '聞き直しが多い',
     });
+  });
+
+  it('店の人があとから変えた項目が、通話の詳細に出る。AI が入れた内容は変えた数に入れない', async () => {
+    const call = await book();
+    expect((await call.hangUp()).corrections).toEqual([]);
+    const [row] = await bookings();
+    const update = async (changes: object) => {
+      const { status, code } = await store.manager.call(
+        'post',
+        store.path('/mutations'),
+        store.mutation({ type: 'reservation.update', id: row.id, changes }),
+      );
+      expect({ status, code }).toMatchObject({ status: 200 });
+    };
+    await update({ guestName: 'サイトウ' });
+    await update({ guestName: 'カトウ', guestRequest: '窓側' });
+    // 変えてから元に戻したものは出さない
+    await update({ partySize: 4 });
+    await update({ partySize: 3 });
+    const { data } = await store.manager.call<VoiceCall>('get', call.path);
+    expect(
+      data.corrections.map(({ field, from, to }) => ({ field, from, to })),
+    ).toEqual([
+      { field: 'guestName', from: 'サトウ', to: 'カトウ' },
+      { field: 'guestRequest', from: null, to: '窓側' },
+    ]);
+    expect(data).toMatchObject({ confidence: 'high', doubts: [] });
+  });
+
+  it('聞き取りに確認が要る通話だけに絞れる', async () => {
+    const first = await book();
+    await first.hangUp();
+    const second = await dial();
+    await second.hangUp();
+    const list = async (query: string) =>
+      (
+        await store.manager.call<VoiceCallList>(
+          'get',
+          store.path(`/voice/calls${query}`),
+        )
+      ).data.items.map(({ id }) => id);
+    expect(await list('?needsCheck=true')).toEqual([]);
+    await api.db.calls.update({
+      where: { id: first.id },
+      data: { usage: { confidence: 'low', doubts: ['name'] } },
+    });
+    expect(await list('?needsCheck=true')).toEqual([first.id]);
+    expect(await list('?needsCheck=true&outcome=message')).toEqual([]);
+    const { data } = await store.manager.call<VoiceCall>('get', first.path);
+    expect(data).toMatchObject({ confidence: 'low', doubts: ['name'] });
+  });
+
+  it('お客様からの電話の会話は、本人確認をした店長だけに見せる', async () => {
+    const call = await book();
+    await call.hangUp();
+    await api.db.calls.update({
+      where: { id: call.id },
+      data: { channel: 'phone' },
+    });
+    const { data } = await store.manager.call<VoiceCall>('get', call.path);
+    expect(data.turns).toEqual([]);
+    expect(data.lockedTurnCount).toBeGreaterThan(3);
+    const read = (by: TestMember) =>
+      by.call<VoiceTranscript>('get', `${call.path}/transcript`);
+    expect((await read(store.staff)).status).toBe(403);
+    const unproven = await read(store.manager);
+    expect(unproven.code).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+    expect(JSON.stringify(unproven)).not.toContain('サトウ');
+    await passSecondFactor(api, store.manager);
+    expect((await read(store.manager)).data.turns).toHaveLength(
+      data.lockedTurnCount,
+    );
   });
 
   it('切られないまま残った通話は、通話の一覧を開いたときにも閉じる', async () => {
