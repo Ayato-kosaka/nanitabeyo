@@ -5,6 +5,8 @@
  * - converse … 規則の会話。音声モデルの鍵が無くても、文字起こしだけで最後まで進む
  * - runVoiceTool / noteCallerTurn / noteAiTurn … 音声モデルが呼ぶ道具の受け側
  *
+ * 切れたときは、どちらの通話でも converse に hangup を渡す。席を放し、途中の用件を店へ残す。
+ *
  * 台帳へ書けるのは desk.ts の commitReadback だけで、必ず gate.ts の関所を通る。
  * 外から直接は呼べないよう、ここには出していない。台本（scenarios.ts）は試験用なので、使う側が直に読む。
  */

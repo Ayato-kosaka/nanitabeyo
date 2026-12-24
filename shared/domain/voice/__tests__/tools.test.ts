@@ -11,6 +11,7 @@ import {
 	voiceToolDefinitions,
 	type VoiceToolResult,
 } from "../tools";
+import { converse } from "../dialogue";
 import { SAMPLE_STORE } from "../sampleStore";
 import type { VoiceSession } from "../types";
 import { wrongConfirmations } from "./audit";
@@ -26,6 +27,9 @@ function start(setting: Setting = {}) {
 		writes,
 		clock,
 		session: () => session,
+		hangup: async () => {
+			session = (await converse(session, { type: "hangup" }, env())).session;
+		},
 		tool: async (name: string, args: unknown = {}): Promise<VoiceToolResult> => {
 			const run = await runVoiceTool(JSON.parse(JSON.stringify(session)) as VoiceSession, name, args, env());
 			session = run.session;
@@ -344,4 +348,19 @@ test("番号の出ない電話: 足りないものだけを聞き返し、そろ
 		assert.deepEqual([result.code, result.data.missing], [code, missing], JSON.stringify(args));
 	}
 	assert.equal(call.session().identityFailures, 0);
+});
+
+test("音声モデルの通話が途中で切れても、席を放し、店に伝言を残す", async () => {
+	const call = await untilReadback();
+	call.ai(call.text, true);
+	assert.equal(call.ledger.holds().length, 1);
+	await call.hangup();
+	assert.deepEqual(call.ledger.holds(), []);
+	assert.equal(call.writes.length, 0);
+	assert.deepEqual(
+		call.ledger.inbox().map((m) => [m.kind, m.phoneE164]),
+		[["dropped", "+819000001234"]],
+	);
+	assert.equal((await call.tool("confirm_booking", { readback_id: call.id })).code, "call_ended");
+	assert.equal(call.ledger.reservations().length, 0);
 });

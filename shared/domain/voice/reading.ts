@@ -172,7 +172,7 @@ export function digitWords(digits: string): Spoken {
 	return { text: digits, speech: [...digits].map((d) => DIGITS[Number(d)]).join("、") };
 }
 
-/** 番号の全桁。日本の番号は «090-1234-5678» の切れ目で読む */
+/** 番号の全桁。日本の番号は «090-0000-5678» の切れ目で読む */
 export function phoneWords(digits: string): Spoken {
 	const groups =
 		digits.length === 11
