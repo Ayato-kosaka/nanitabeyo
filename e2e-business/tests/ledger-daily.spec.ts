@@ -148,7 +148,7 @@ test("予約一覧は、暗い配色の端末でも白い紙に収まる形で�
 	const paper = page.getByTestId("paper");
 	await expect(paper).toContainText("予約一覧（厨房用）");
 	// 厨房用には、お客様のお名前と電話番号を印刷しない
-	await expect(paper).not.toContainText(" 様");
+	await expect(paper).not.toContainText(/(?<!お子|お客)様/);
 	await expect(paper).not.toContainText("090-");
 	await page.getByRole("button", { name: "ホール用" }).click();
 	await expect(paper).toContainText("予約一覧（ホール用）");

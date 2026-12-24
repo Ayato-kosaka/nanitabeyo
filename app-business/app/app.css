@@ -220,9 +220,8 @@
 	.no-print {
 		display: none !important;
 	}
-	/* 1 画面に収めるための高さと «中だけ動く» を外す。外さないと、紙が 1 枚目で切れる */
-	.app-viewport:has([data-paper]),
-	.app-viewport :has([data-paper]) {
+	/* 画面の枠（店舗・会社のどちらでも）の高さとスクロールの制限を解除する。解除しないと、紙が 1 枚目で切れる */
+	body :has([data-paper]) {
 		display: block;
 		height: auto;
 		max-width: none;
@@ -231,7 +230,7 @@
 		border: 0;
 		overflow: visible;
 	}
-	.app-viewport:has([data-paper]) header:not([data-paper] *) {
+	body:has([data-paper]) header:not([data-paper] *) {
 		display: none;
 	}
 	[data-paper] {
