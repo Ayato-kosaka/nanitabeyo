@@ -96,3 +96,13 @@ export function usePay(token: string) {
 	return { page, open, sync, enterTestCard };
 }
 export type Pay = ReturnType<typeof usePay>;
+/** カードの入力欄が使う分だけ。会社の «契約と請求» も、同じ入力欄を自分の API で動かす */
+export type CardEntry = {
+	/** 決済会社の返事のあと、結果をサーバーに聞く */
+	sync: () => Promise<Pick<GuestPayPage, "state" | "problem">>;
+	enterTestCard: (card: TestCard, isAuthenticationRefused: boolean) => Promise<Pick<GuestPayPage, "state" | "problem">>;
+};
+export type CardSession = Pick<PaySession, "mode" | "clientSecret" | "publishableKey"> & {
+	/** 店の口座の上で払うときの口座。当社への支払いでは null */
+	accountId: string | null;
+};

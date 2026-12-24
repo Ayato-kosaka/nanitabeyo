@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useT } from "../../../lib/i18n";
 import { Button, Dialog, RadioList } from "../../../ui";
 import { testCardMessages } from "./messages";
-import { payProblemOf, type Pay, type PayText } from "./usePay";
+import { type CardEntry, payProblemOf, type PayText } from "./usePay";
 
 const ASKS_IDENTITY: readonly TestCard[] = ["authentication_on_setup", "authentication_always"];
 
@@ -13,7 +13,7 @@ export function TestCardForm({
 	submitText,
 	onProblem,
 }: {
-	pay: Pay;
+	pay: Pick<CardEntry, "enterTestCard"> & { page?: { refetch: () => unknown } };
 	submitText: string;
 	onProblem: (problem: PayText | null) => void;
 }) {
@@ -30,7 +30,7 @@ export function TestCardForm({
 			if (next.state === "open") onProblem(next.problem ? `problem_${next.problem}` : "problem_try_again");
 		} catch (error) {
 			onProblem(payProblemOf(error));
-			void pay.page.refetch();
+			void pay.page?.refetch();
 		} finally {
 			setIsBusy(false);
 		}

@@ -11,6 +11,7 @@ import {
 import { addDays } from '@shared/domain/serviceDate';
 import { env } from '../../../core/config/env';
 import {
+  AuditService,
   BusinessTransaction,
   conflict,
   notFound,
@@ -61,6 +62,7 @@ export class InvoiceRuns {
     private readonly drafts: InvoiceDrafts,
     private readonly customers: BillingCustomers,
     private readonly gateways: BillingGateways,
+    private readonly audit: AuditService,
     private readonly logger: AppLoggerService,
   ) {}
 
@@ -147,9 +149,10 @@ export class InvoiceRuns {
         const state = await this.issue(invoice);
         if (!state || state.status !== 'open') continue;
         const days = daysSince(dateIn(invoice.finalized_at!), billingToday());
-        if (state.attempts < expectedAttempts(days)) {
-          await this.charge(invoice, state);
-        }
+        const expected = expectedAttempts(days);
+        const next =
+          state.attempts < expected ? await this.charge(invoice, state) : state;
+        if (next.status === 'open') await this.noteUnpaid(invoice, expected);
       } catch (error) {
         const hold =
           error instanceof InvoiceTotalMismatch
@@ -197,6 +200,36 @@ export class InvoiceRuns {
       select: { id: true },
     });
     return state;
+  }
+
+  /**
+   * 引き落としのたびに 1 回だけ、支払いが済んでいないことを履歴に残す。カードが未登録で試せないときも同じ回数にする。
+   * 会社への通知は、この履歴から送る。
+   */
+  private async noteUnpaid(
+    invoice: InvoiceRow,
+    expected: number,
+  ): Promise<void> {
+    const entry = {
+      organizationId: invoice.organization_id,
+      action: 'billing.payment_failed',
+      targetType: 'invoice',
+      targetId: invoice.id,
+    };
+    await this.transaction.run(async (tx) => {
+      const noted = await tx.audit_logs.count({
+        where: {
+          organization_id: entry.organizationId,
+          action: entry.action,
+          target_id: entry.targetId,
+        },
+      });
+      if (noted >= expected) return;
+      await this.audit.record(tx, {
+        ...entry,
+        detail: { month: fromDateColumn(invoice.period_start).slice(0, 7) },
+      });
+    });
   }
 
   /** 引き落とす。同じ回の呼び出しが重なっても、鍵が同じなので 1 回 */
@@ -274,9 +307,18 @@ export class InvoiceRuns {
       },
     });
     if (unpaid === 0) return;
-    await db.subscriptions.updateMany({
-      where: { organization_id: organizationId, status: 'active' },
-      data: { status: 'past_due', updated_at: new Date(Date.now()) },
+    await this.transaction.run(async (tx) => {
+      const { count } = await tx.subscriptions.updateMany({
+        where: { organization_id: organizationId, status: 'active' },
+        data: { status: 'past_due', updated_at: new Date(Date.now()) },
+      });
+      if (count === 0) return;
+      await this.audit.record(tx, {
+        organizationId,
+        action: 'billing.overdue',
+        targetType: 'organization',
+        targetId: organizationId,
+      });
     });
   }
 

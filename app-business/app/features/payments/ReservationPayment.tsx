@@ -47,7 +47,16 @@ function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 	const received = sum((row) => row.capturedMinor);
 	const returned = sum((row) => row.refundedMinor);
 	const waiting = refunds.filter((row) => row.status === "pending").reduce((total, row) => total + row.amountMinor, 0);
-	const failed = refunds.filter((row) => row.status === "failed").reduce((total, row) => total + row.amountMinor, 0);
+	// 断られたあとに頼み直した分は、もう «返金できなかった額» ではない
+	const failed = refunds
+		.filter(
+			(row) =>
+				row.status === "failed" &&
+				!refunds.some(
+					(next) => next.paymentId === row.paymentId && next.status !== "failed" && next.createdMs > row.createdMs,
+				),
+		)
+		.reduce((total, row) => total + row.amountMinor, 0);
 	const card = main && cardText(main.cardBrand, main.cardLast4);
 	const why = ["fee_pending", "fee_failed", "failed"].includes(detail.paymentStatus)
 		? whyOf((feePayment ?? main)?.failureCode ?? null)
