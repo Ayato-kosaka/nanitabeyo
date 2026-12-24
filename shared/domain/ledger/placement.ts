@@ -50,6 +50,8 @@ export type Placement = {
 	allowOverlap: boolean;
 	/** 卓を決められなかった理由。決まったら null */
 	unplaced: RejectReason | null;
+	/** 滞在を縮めれば入る長さ（卓が決まらなかったとき） */
+	shortStay?: AvailabilityDetails["shortStay"];
 };
 
 /** 提携サイトの予約は、受けたあとは店の人が入れたのと同じ（店のネット受付の規則で断らない） */
@@ -97,7 +99,9 @@ export function placeAuto(draft: Draft, request: PlaceRequest): Placement {
 		const details = detailsOf(request, judged);
 		const passes = canPass(draft, request);
 		if (!judged.canOverride || !passes) {
-			if (draft.isBinding) return { ...base, tableIds: [], unplaced: judged.reason };
+			if (draft.isBinding) {
+				return { ...base, tableIds: [], unplaced: judged.reason, shortStay: details.shortStay };
+			}
 			reject(judged.reason, details, judged.canOverride && draft.isStaff);
 		}
 		draft.warn(judged.reason, details);
@@ -315,6 +319,7 @@ export function reportUnplaced(draft: Draft, id: string, placement: Placement): 
 		reason: placement.unplaced,
 		startMs: r.startMs,
 		partySize: r.partySize,
+		shortStay: placement.shortStay ?? null,
 	});
 }
 

@@ -768,7 +768,13 @@ function seat(draft: Draft, r: Reservation, command: ReservationStatusCommand): 
 	// 明日の予約を «来店» にする押し間違い
 	if (r.serviceDate > serviceDateOf(state, at)) reject("before_start", { startMs: r.startMs });
 	const chosen = command.tableIds && command.tableIds.length > 0 ? command.tableIds : tableIdsOf(state, r.id);
-	if (chosen.length === 0) reject("table_required", {});
+	if (chosen.length === 0) {
+		if (!draft.isBinding) reject("table_required", {});
+		// 切れている間に «来店» だけが押された。目の前にいるので受けて、卓は人に決めてもらう
+		draft.update("reservations", r.id, { status: "seated", seatedMs: at, arrivedMs: r.arrivedMs ?? at });
+		draft.refreshSeats(r.id);
+		return draft.notify("overlap", r.id, { code: "seated_without_table", partySize: r.partySize });
+	}
 	const isSameTables = chosen.join("|") === tableIdsOf(state, r.id).join("|");
 	const startMs = Math.min(at, r.startMs);
 	// 予定の終わりより後に座ったときだけ、予約と同じ長さを取り直す

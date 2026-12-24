@@ -25,6 +25,7 @@
 		"converters/**/*",
 		"utils/**/*",
 		"domain/**/*",
+		"contracts/**/*",
 		"supabase/**/*",
 		"remoteConfig/**/*"
 	]

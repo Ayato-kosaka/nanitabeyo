@@ -303,6 +303,8 @@ export const INBOX_KINDS = [
 	"waitlist",
 	"unattended",
 	"web_guard",
+	"correction",
+	"ai_proposal",
 ] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
 /** `booking.inbox_items`。payload の形は kind と payload.code で決まる */
@@ -423,6 +425,8 @@ export type LedgerEntity =
 	| "settings";
 
 export type FieldChange = { from: unknown; to: unknown };
+/** 履歴の項目のうち、行の項目ではないもの: ぶつかって採らなかった値（{ 項目: 値 }）。まとめて戻すときは見ない */
+export const LOST_FIELD = "lost";
 
 export const LEDGER_EVENT_KINDS = [
 	"created",
@@ -477,6 +481,8 @@ export const PERSONAL_FIELDS = [
 	"staffNote",
 	"answers",
 ] as const;
+/** 客の情報を消すとき、履歴（changes）から落とす項目。ぶつかって採らなかった値にも氏名などが入りうる */
+export const PERSONAL_CHANGE_KEYS: readonly string[] = [...PERSONAL_FIELDS, LOST_FIELD];
 
 /**
  * 変更の履歴 1 件（`booking.reservation_events`）。

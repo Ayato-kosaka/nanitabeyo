@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { LedgerCommand } from "../commands";
+import { decide } from "../decide";
+import type { LedgerState } from "../types";
+import { hm, phone, staff, store, system, table } from "./fixture";
+
+/** 100 卓・300 予約の夜。17 時から 24 時まで 3 回転し、19 時台は空きがほとんど無い（組み直しの探索が毎回走る） */
+function bigStore(): LedgerState {
+	const tables = Array.from({ length: 100 }, (_, i) => table(`T${String(i).padStart(3, "0")}`, 1, [2, 4, 4, 6][i % 4]));
+	let state = store({ tables, state: { groups: [] } });
+	for (let i = 0; i < 300; i++) {
+		const hour = [17, 17.25, 19, 19.25, 19.5, 21.25, 21.5, 21.75, 17, 21.5, 19.25, 17.25][i % 12];
+		const time = `${Math.floor(hour)}:${String((hour % 1) * 60).padStart(2, "0")}`;
+		const result = decide(
+			state,
+			phone(`r${i}`, time, [2, 2, 3, 4, 2, 5][i % 6], { lockTable: false }),
+			system({ nowMs: hm("09:00") }),
+		);
+		if (result.ok) state = result.state;
+	}
+	return state;
+}
+
+test("100 卓・300 予約の 1 日でも、1 回の判定が遅くならない", () => {
+	const state = bigStore();
+	const count = Object.keys(state.reservations).length;
+	const busy = Object.values(state.seats).filter(([seat]) => seat.startMs <= hm("20:00") && hm("20:00") < seat.endMs);
+	assert.ok(count >= 280, `予約 ${count}`);
+	const free = Object.keys(state.tables)[99];
+	const commands: [string, (i: number) => LedgerCommand][] = [
+		["電話の予約", (i) => phone(`n${i}`, "19:00", 4)],
+		["満席で断る", (i) => phone(`n${i}`, "19:00", 6)],
+		[
+			"日時の変更",
+			(i) => ({ type: "reservation.update", id: `r${i}`, changes: { startMs: hm("18:30"), partySize: 4 } }),
+		],
+		["メモ", (i) => ({ type: "reservation.update", id: `r${i}`, changes: { staffNote: `${i}` } })],
+		["来店", (i) => ({ type: "reservation.action", id: `r${i}`, action: "seat" })],
+		["席の移動", (i) => ({ type: "seating.assign", reservationId: `r${i}`, tableIds: [free], onConflict: "displace" })],
+		["取消", (i) => ({ type: "reservation.action", id: `r${i}`, action: "cancel" })],
+	];
+	const lines: string[] = [];
+	for (const [name, commandOf] of commands) {
+		const times: number[] = [];
+		for (let i = 0; i < 60; i++) {
+			const start = performance.now();
+			decide(state, commandOf(i), staff({ nowMs: hm("12:00") }));
+			times.push(performance.now() - start);
+		}
+		times.sort((a, b) => a - b);
+		lines.push(
+			`${name}: 中央 ${times[30].toFixed(1)}ms / 95% ${times[57].toFixed(1)}ms / 最大 ${times[59].toFixed(1)}ms`,
+		);
+		// 目標は 20ms。混んだ CI でも落ちないように、桁が変わったときだけ落とす
+		assert.ok(times[30] < 60, lines[lines.length - 1]);
+	}
+	if (process.env.SHOW_SPEED) console.log([`予約 ${count}・20 時に使用中 ${busy.length} 卓`, ...lines].join("\n"));
+});

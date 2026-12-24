@@ -522,8 +522,10 @@ export function judgeStart(
 		return startMinutesOf(period, rules.slotMinutes).includes(minute) ? null : "outside_hours";
 	})();
 	if (!outOfRule) return judged;
-	// 卓が無いときは、超えられない «満席» のほうを伝える（規則を超えても入らないため）
-	if (isStaff && !judged.isAvailable && !judged.canOverride) return judged;
+	// 卓が無いときは、超えられない «満席» のほうを伝える（規則を超えても入らないため）。
+	// 貸切でほかの組と重なるときも、時間外だと言って隠さない（受ければ、今いる客と重なる）
+	const isBlocked = !judged.canOverride || judged.reason === "private_hire_conflict";
+	if (isStaff && !judged.isAvailable && isBlocked) return judged;
 	return reject(outOfRule);
 }
 

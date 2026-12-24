@@ -85,6 +85,7 @@ export class Draft {
 	private readonly touched: { table: LedgerRowTable; id: string }[] = [];
 	private readonly touchedKeys = new Set<string>();
 	private readonly kinds = new Map<string, { kind: LedgerEventKind; actor?: LedgerActor }>();
+	private readonly notes = new Map<string, Record<string, FieldChange>>();
 	private readonly owned = new Set<string>();
 
 	constructor(
@@ -113,6 +114,12 @@ export class Draft {
 	mark(entity: LedgerEntity, id: string, kind: LedgerEventKind, actor?: LedgerActor): void {
 		const key = `${entity}|${id}`;
 		if (!this.kinds.has(key)) this.kinds.set(key, { kind, actor });
+	}
+
+	/** 行は変えずに、予約の履歴だけに残す（ぶつかって採らなかった値など） */
+	note(reservationId: string, field: string, change: FieldChange): void {
+		this.touch("reservations", reservationId);
+		this.notes.set(reservationId, { ...this.notes.get(reservationId), [field]: change });
 	}
 
 	warn<C extends LedgerReasonCode>(code: C, details: LedgerReasonDetails[C]): void {
@@ -255,8 +262,12 @@ export class Draft {
 			events.push(this.event(entity, id, "deleted", { row: { from: withoutPersonal(before), to: null } }));
 			return;
 		}
+		const notes = table === "reservations" ? this.notes.get(id) : undefined;
 		const changed = diff(before, after);
-		if (!changed && Object.keys(changes).length === 0) return;
+		if (!changed && Object.keys(changes).length === 0) {
+			if (notes) events.push(this.event(entity, id, "changed", notes));
+			return;
+		}
 		const set: Record<string, unknown> = { ...changed?.set };
 		if (table === "reservations") {
 			// 卓だけが動いたときも版を進める（別の端末が古い卓を見て押したことが分かるように）
@@ -266,7 +277,7 @@ export class Draft {
 			rows[id] = { ...(rows[id] as Reservation), lockNo: set.lockNo, updatedMs: set.updatedMs };
 		}
 		patch.push({ table, op: "update", id, set } as RowPatchOp);
-		events.push(this.event(entity, id, "changed", { ...changed?.changes, ...changes }));
+		events.push(this.event(entity, id, "changed", { ...changed?.changes, ...changes, ...notes }));
 	}
 
 	private event(

@@ -143,6 +143,8 @@ export const guest = (overrides: Partial<LedgerContext> = {}): LedgerContext =>
 	staff({ actor: { kind: "guest", id: null, name: null }, channel: "web", ...overrides });
 export const media = (overrides: Partial<LedgerContext> = {}): LedgerContext =>
 	staff({ actor: { kind: "media", id: null, name: null }, channel: "media", ...overrides });
+export const system = (overrides: Partial<LedgerContext> = {}): LedgerContext =>
+	staff({ actor: { kind: "system", id: null, name: null }, ...overrides });
 
 /** 通るはずの操作。変更を当て直しても同じ姿になること・元の台帳を書き換えていないことも毎回確かめる */
 export function run(state: LedgerState, command: LedgerCommand, ctx: LedgerContext = staff()): Accepted {

@@ -14,16 +14,17 @@ import { isSame, type Draft } from "./draft";
 import { reject } from "./reasons";
 import { DETAIL_FIELDS, checkPayment } from "./reservation";
 import { conflictsAt, seatsOf, tableIdsOf } from "./select";
-import type {
-	CourseLine,
-	LedgerEntity,
-	LedgerEvent,
-	LedgerRowTable,
-	LedgerSettings,
-	Reservation,
-	SeatAssignment,
-	StaffSection,
-	TableBlock,
+import {
+	LOST_FIELD,
+	type CourseLine,
+	type LedgerEntity,
+	type LedgerEvent,
+	type LedgerRowTable,
+	type LedgerSettings,
+	type Reservation,
+	type SeatAssignment,
+	type StaffSection,
+	type TableBlock,
 } from "./types";
 
 const TABLE_OF: Partial<Record<LedgerEntity, LedgerRowTable>> = {
@@ -68,18 +69,16 @@ function undoEvent(draft: Draft, event: LedgerEvent): string[] {
 	if (created) return undoInsert(draft, event);
 	if (event.changes.row) return undoDelete(draft, event);
 	if (event.entity === "reservation") return undoReservation(draft, event);
-	const current =
-		table === "service_days"
-			? draft.state.day?.id === id && draft.state.day
-			: (event.entity === "table_block"
-					? draft.state.blocks
-					: table === "waitlist"
-						? draft.state.waitlist
-						: table === "staff_sections"
-							? draft.state.sections
-							: draft.state.inbox)[id];
+	const current = table === "service_days" ? draft.state.day : rowsOf(draft, event.entity)[id];
 	if (!current) return ["row"];
 	return restore(current as unknown as Record<string, unknown>, event, (set) => draft.update(table, id, set as never));
+}
+
+function rowsOf(draft: Draft, entity: LedgerEntity): Readonly<Record<string, object | undefined>> {
+	if (entity === "table_block") return draft.state.blocks;
+	if (entity === "waitlist") return draft.state.waitlist;
+	if (entity === "staff_section") return draft.state.sections;
+	return draft.state.inbox;
 }
 
 function restore(
@@ -142,7 +141,8 @@ function undoDelete(draft: Draft, event: LedgerEvent): string[] {
 
 function undoReservation(draft: Draft, event: LedgerEvent): string[] {
 	const { state } = draft;
-	const { entityId: id, changes } = event;
+	const { entityId: id } = event;
+	const changes = Object.fromEntries(Object.entries(event.changes).filter(([field]) => field !== LOST_FIELD));
 	const r = state.reservations[id];
 	if (!r) return ["row"];
 	const current = { ...r, seats: seatsOf(state, id), courseLines: state.courseLines[id] ?? [] } as Record<
