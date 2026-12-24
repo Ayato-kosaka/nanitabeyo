@@ -161,7 +161,7 @@ describe('StaticMasterService', () => {
   it.each(['permissions', 'role_permissions', 'user_roles'] as const)(
     '%s は公開の JSON へ戻らない（外した権限を復活させない）',
     async (table) => {
-      const { service, db, json, download } = setup();
+      const { service, db, json, download, logger } = setup();
       json[table] = [{ id: 'old' }];
       db[table].findMany.mockRejectedValueOnce(new Error('down'));
       await expect(service.getStaticMaster(table)).rejects.toThrow('down');
@@ -170,6 +170,12 @@ describe('StaticMasterService', () => {
       // 全員の権限を外した状態は、正しい状態として扱う
       db[table].findMany.mockResolvedValue([]);
       expect(await service.getStaticMaster(table)).toEqual([]);
+      // 取り込む前に切り替えたときも同じ見え方になるので、ログには残す
+      expect(logger.warn).toHaveBeenLastCalledWith(
+        'PermissionMasterEmpty',
+        'getStaticMaster',
+        { table, source: 'database' },
+      );
     },
   );
 });

@@ -20,6 +20,7 @@ import uuid
 import psycopg2
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "import_static_master.py"
+MIGRATION = SCRIPT.parents[2] / "infra/supabase/migrations/20261224T0600_make_static_masters_editable.sql"
 DATABASE_URL = os.environ["DATABASE_URL"]
 SCHEMA = os.getenv("DB_SCHEMA", "dev")
 if (urllib.parse.urlparse(DATABASE_URL).hostname or "localhost") not in ("localhost", "127.0.0.1", "postgres"):
@@ -27,6 +28,7 @@ if (urllib.parse.urlparse(DATABASE_URL).hostname or "localhost") not in ("localh
 
 USER, ROLE, PERMISSION, FAMILY, VARIANT = (str(uuid.uuid4()) for _ in range(5))
 SECRET_PROMPT = "確認用のプロンプト全文"
+EXPORTED_AT = "2026-01-02T03:04:05.000Z"
 MASTERS: dict[str, list[dict]] = {
     "config": [
         {"key": "is_maintenance", "value": "false", "description": "全部を止める"},
@@ -72,7 +74,8 @@ class ImportTest(unittest.TestCase):
     def run_script(self, *args: str, schema: str = SCHEMA) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory() as directory:
             for table, rows in self.masters.items():
-                (pathlib.Path(directory) / f"{table}.json").write_text(json.dumps({"data": rows}), "utf-8")
+                document = {"meta": {"updated_at": EXPORTED_AT}, "data": rows}
+                (pathlib.Path(directory) / f"{table}.json").write_text(json.dumps(document), "utf-8")
             allow = ["--allow-public"] if schema == "public" and SCHEMA == "public" else []
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), "--source-dir", directory, "--schema", schema, *allow, *args],
@@ -98,6 +101,7 @@ class ImportTest(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("config: 追加 2 / 変更 0 / 削除 0", result.stdout)
+        self.assertEqual(result.stdout.count(EXPORTED_AT), len(MASTERS))
         self.assertIn("+ is_maintenance: （なし） → false", result.stdout)
         self.assertEqual(self.value("SELECT count(*) FROM config"), 0)
 
@@ -199,17 +203,75 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(self.refuse(statement), "42501")
 
     def test_outside_roles_cannot_read_or_write(self) -> None:
-        for table in (*MASTERS, "static_master_changes"):
-            for role in ("anon", "authenticated"):
-                self.assertEqual(
-                    self.value(
-                        "SELECT bool_or(has_table_privilege(%s, %s, p)) FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p",
-                        role,
-                        f"{SCHEMA}.{table}",
-                    ),
-                    False,
-                )
-            self.assertEqual(self.value("SELECT relrowsecurity FROM pg_class WHERE oid = %s::regclass", table), True)
+        """Supabase は新しい表に anon / authenticated の全権限を付ける。同じ状態にしてから migration を流し直して確かめる"""
+        self.run_script("--apply")
+        names = (*MASTERS, "static_master_changes")
+        tables = ", ".join(names)
+        self.cur.execute(f"GRANT USAGE ON SCHEMA {SCHEMA} TO anon, authenticated")
+        self.cur.execute(f"GRANT ALL ON {tables} TO anon, authenticated")
+        self.cur.execute("GRANT ALL ON SEQUENCE static_master_changes_id_seq TO anon, authenticated")
+        # 権限が残っていても、行は見えない（RLS）
+        for table in names:
+            self.assertGreater(self.value(f"SELECT count(*) FROM {table}"), 0)
+            self.assertEqual(self.value_as("anon", f"SELECT count(*) FROM {table}"), 0)
+
+        before = self.definitions()
+        self.cur.execute(f"SET search_path TO {SCHEMA}, extensions")
+        self.cur.execute(MIGRATION.read_text("utf-8"))
+        for role in ("anon", "authenticated"):
+            for table in names:
+                self.assertEqual(self.refuse_as(role, f"SELECT * FROM {table}"), "42501")
+                self.assertEqual(self.refuse_as(role, f"DELETE FROM {table}"), "42501")
+            self.assertEqual(self.refuse_as(role, "SELECT nextval('static_master_changes_id_seq')"), "42501")
+        self.assertEqual(self.definitions(), before)
+
+    def test_account_deletion_can_record_the_removed_role(self) -> None:
+        """API は user_roles を消すだけの権限で動く。履歴を書けないと、アカウント削除が丸ごと失敗する"""
+        self.run_script("--apply")
+        role = "nb_static_master_check"
+        self.cur.execute(f"DROP ROLE IF EXISTS {role}")
+        self.cur.execute(f"CREATE ROLE {role} NOLOGIN BYPASSRLS IN ROLE app_api_rw")
+        try:
+            self.cur.execute(f"GRANT USAGE ON SCHEMA {SCHEMA} TO {role}")
+            self.assertEqual(
+                self.value_as(role, "WITH gone AS (DELETE FROM user_roles RETURNING 1) SELECT count(*) FROM gone"), 1
+            )
+            self.assertEqual(self.refuse_as(role, "SELECT * FROM static_master_changes"), "42501")
+        finally:
+            self.cur.execute(f"DROP OWNED BY {role}")
+            self.cur.execute(f"DROP ROLE {role}")
+        self.assertEqual(
+            self.value("SELECT changed_by FROM static_master_changes WHERE table_name = 'user_roles' AND operation = 'DELETE'"),
+            role,
+        )
+
+    def value_as(self, role: str, statement: str) -> object:
+        self.cur.execute(f"SET ROLE {role}")
+        try:
+            return self.value(statement)
+        finally:
+            self.cur.execute("RESET ROLE")
+
+    def refuse_as(self, role: str, statement: str) -> str:
+        self.cur.execute(f"SET ROLE {role}")
+        try:
+            return self.refuse(statement)
+        finally:
+            self.cur.execute("RESET ROLE")
+
+    def definitions(self) -> list[tuple]:
+        """表・制約・トリガーの形。流し直しても変わらないことを見る"""
+        self.cur.execute(
+            "SELECT conrelid::regclass::text, conname, regexp_replace(pg_get_constraintdef(oid), ' NOT VALID$', '')"
+            " FROM pg_constraint WHERE conrelid = ANY (%(tables)s::regclass[])"
+            " UNION ALL SELECT tgrelid::regclass::text, tgname, pg_get_triggerdef(oid)"
+            " FROM pg_trigger WHERE NOT tgisinternal AND tgrelid = ANY (%(tables)s::regclass[])"
+            " UNION ALL SELECT attrelid::regclass::text, attname, format_type(atttypid, atttypmod) || attnotnull::text"
+            " FROM pg_attribute WHERE attnum > 0 AND NOT attisdropped AND attrelid = ANY (%(tables)s::regclass[])"
+            " ORDER BY 1, 2, 3",
+            {"tables": [*MASTERS, "static_master_changes"]},
+        )
+        return self.cur.fetchall()
 
 
 if __name__ == "__main__":

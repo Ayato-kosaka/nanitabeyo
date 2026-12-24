@@ -16,7 +16,7 @@ Remote Config（スキーマの正は `shared/remoteConfig/remoteConfig.schema.t
 - **反映は即時ではない。** 静的マスターのキャッシュ TTL は 5 分（`static-master.service.ts` の `CACHE_TTL_MS`）
 - **`X-App-Version` が無いリクエストは通す。** Web からの呼び出しを巻き込まないため
 - **設定が読めないときはフェイルオープン**（通常どおり処理する）。Remote Config の障害で全 API を落とさない
-- 除外パスは `/metrics` と `/livez` の 2 つだけ。`/health` は**除外していない**（メンテ中は 503 を返す側）
+- 除外パスは `/metrics`・`/livez`・`/internal/static-master/publish-config`（設定値の書き出し。OIDC 必須）の 3 つだけ。`/health` は**除外していない**（メンテ中は 503 を返す側）
 
 > **`Env.APP_VERSION` に既定値を入れてはいけない。** 既定値が `minimum_supported_version` を下回ると、
 > 全 API が 426 になる。詳しくは [behavior-tracking-logs.md](./behavior-tracking-logs.md) の #1078 の項。

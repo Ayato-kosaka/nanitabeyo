@@ -132,10 +132,12 @@ export class PermissionGuard implements CanActivate {
   }
 
   private async listUserPermissions(userId: string): Promise<string[]> {
-    const permissions = await this.staticMaster.getStaticMaster('permissions');
-    const role_permissions =
-      await this.staticMaster.getStaticMaster('role_permissions');
-    const user_roles = await this.staticMaster.getStaticMaster('user_roles');
+    // #2194 3 表を同時に読む。時刻がずれると、変更の前と後の表を組み合わせて判定してしまう
+    const [permissions, role_permissions, user_roles] = await Promise.all([
+      this.staticMaster.getStaticMaster('permissions'),
+      this.staticMaster.getStaticMaster('role_permissions'),
+      this.staticMaster.getStaticMaster('user_roles'),
+    ]);
 
     const assignedRoles = user_roles
       .filter((ur) => ur.user_id === userId)

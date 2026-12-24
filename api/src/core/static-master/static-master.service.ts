@@ -105,6 +105,11 @@ export class StaticMasterService {
       const rows = isDatabase
         ? await this.readDatabase(tableName)
         : await this.readPublicJson(tableName);
+      if (DATABASE_ONLY.has(tableName) && rows.length === 0)
+        this.logger.warn('PermissionMasterEmpty', 'getStaticMaster', {
+          table: tableName,
+          source: env.STATIC_MASTER_SOURCE,
+        });
       return keep(assertUsable(tableName, rows), this.CACHE_TTL_MS);
     } catch (error) {
       const canUseJson = !last && isDatabase && !DATABASE_ONLY.has(tableName);
@@ -167,7 +172,8 @@ export class StaticMasterService {
 /**
  * #2194 【設計】手元の値を置き換える前に、使える値かを確かめる。表の画面で必須の行を消しても、
  * 取り込み前の空の表へ切り替えても、API は最後に使えた値で動き続ける。
- * 権限の 3 表は空でも正しい（誰にも権限が無い）ので、確かめない。
+ * 権限の 3 表は空でも正しい（誰にも権限が無い）ので、そのまま従う。全員の権限を外す操作が効かなくなるため、
+ * 前の値で続けない。取り込みの前に切り替えた場合も同じ見え方になるので、ログ（PermissionMasterEmpty）は残す。
  */
 function assertUsable(tableName: StaticMasterTable, rows: Rows): Rows {
   if (tableName === 'config') {
