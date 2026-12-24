@@ -26,6 +26,7 @@ export function ReservationForm({
 	const t = useT(bookingMessages);
 	const ui = useT(uiMessages);
 	const booking = useNewBooking({ ...draft, date });
+	const canSave = booking.view !== null && !booking.needsTables;
 	const save = async () => {
 		const id = await booking.save();
 		if (id) onCreated(id, booking.date);
@@ -37,19 +38,21 @@ export function ReservationForm({
 			title={t("title")}
 			footer={
 				<>
-					<BookingSummary booking={booking} />
+					{canSave && <BookingSummary booking={booking} />}
 					<Button size="l" onClick={onClose}>
 						{ui("back")}
 					</Button>
-					<Button
-						size="l"
-						variant="primary"
-						className="flex-1"
-						isBusy={booking.isBusy}
-						disabledReason={booking.blockedReason}
-						onClick={() => void save()}>
-						{booking.saveLabel}
-					</Button>
+					{canSave && (
+						<Button
+							size="l"
+							variant="primary"
+							className="flex-1"
+							isBusy={booking.isBusy}
+							disabledReason={booking.blockedReason}
+							onClick={() => void save()}>
+							{booking.saveLabel}
+						</Button>
+					)}
 				</>
 			}>
 			<form

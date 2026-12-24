@@ -59,5 +59,16 @@ export function minuteOf(ms: number, serviceDate: string, timeZone: string, dayE
 /** 19:00 / 25:30 */
 export const formatTime = (ms: number, timeZone: string, dayEndHour = 29): string =>
 	formatMinute(toServiceTime(new Date(ms), timeZone, dayEndHour).minute);
+/** いま開いている営業日のことなら 19:00、ほかの日のことなら 12/24（木） 19:00 */
+export function formatMoment(
+	ms: number,
+	serviceDate: string,
+	shop: { timeZone: string; dayEndHour: number },
+	locale: Locale = "ja",
+): string {
+	const time = toServiceTime(new Date(ms), shop.timeZone, shop.dayEndHour);
+	const text = formatMinute(time.minute);
+	return time.serviceDate === serviceDate ? text : `${formatDateShort(time.serviceDate, locale)} ${text}`;
+}
 
 export { addDays, dayOfWeek, formatMinute };

@@ -1,7 +1,8 @@
 import { useT } from "../../../lib/i18n";
-import { Button, DateField, ErrorState, Field, Notice, SkeletonRows } from "../../../ui";
+import { useStore } from "../../../lib/store";
+import { Button, DateField, EmptyState, ErrorState, Field, LinkButton, Notice, SkeletonRows } from "../../../ui";
 import { useLedger } from "../../../offline";
-import { COMMON_ALLERGENS } from "../messages";
+import { COMMON_ALLERGENS, ledgerMessages } from "../messages";
 import { GuestFields } from "./GuestFields";
 import { bookingMessages } from "./messages";
 import { MoreFields } from "./MoreFields";
@@ -24,6 +25,8 @@ export function BookingFields({
 	isWide?: boolean;
 }) {
 	const t = useT(bookingMessages);
+	const shared = useT(ledgerMessages);
+	const { store, can } = useStore();
 	const ledger = useLedger();
 	const { view, date, today, day, change } = booking;
 	const dateField = (
@@ -31,6 +34,21 @@ export function BookingFields({
 			<DateField value={date} today={today} onChange={booking.setDate} size="title" />
 		</div>
 	);
+	if (booking.needsTables) {
+		return (
+			<EmptyState
+				title={shared("noTables")}
+				body={shared("noTablesBooking")}
+				action={
+					can("floor:write") && (
+						<LinkButton variant="primary" to={`/app/${store.id}/settings/floor`}>
+							{shared("addTables")}
+						</LinkButton>
+					)
+				}
+			/>
+		);
+	}
 	if (!view) {
 		return (
 			<div className="flex flex-col gap-5">

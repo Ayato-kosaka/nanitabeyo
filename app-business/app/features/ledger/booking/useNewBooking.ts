@@ -196,13 +196,15 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		errors,
 		isBusy,
 		save,
+		/** 卓が 1 つも無い店。空きを答えられないので、先に卓を登録してもらう */
+		needsTables: state !== null && Object.keys(state.tables).length === 0,
 		/** 規則で断られ、店の判断でも超えられない */
 		blockedReason:
 			view && !view.preview.ok && !view.preview.reason.canOverride ? reasonText(view.preview.reason, state) : null,
 		saveLabel: isForced
 			? t("saveAnyway")
 			: view && view.offline && view.offline !== "confirm"
-				? t("saveTentative")
+				? t(view.offline === "callback" ? "saveCallback" : "saveTentative")
 				: view && view.seatedAt.length === 0
 					? t("saveWait")
 					: t("save"),

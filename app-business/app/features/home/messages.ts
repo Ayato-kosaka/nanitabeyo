@@ -19,6 +19,7 @@ export const homeMessages = defineMessages(
 		accepted: "{name}の予約を受けました",
 		late: "{name} {party}がまだ来ていません",
 		lateNote: "{time} の予約・{n}分過ぎています・{table}",
+		lateLongNote: "{time} の予約・{n}時間以上過ぎています・{table}",
 		seat: "お通しする",
 		seated: "{name}をお通ししました",
 		call: "{name} に電話する",

@@ -34,20 +34,22 @@ export default function ReservationNewScreen() {
 					void save();
 				}}>
 				<BookingFields booking={booking} onOpenReservation={open} isWide />
-				<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
-					<div className="min-w-0 flex-1 max-md:basis-full">
-						<BookingSummary booking={booking} />
+				{booking.view && !booking.needsTables && (
+					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+						<div className="min-w-0 flex-1 max-md:basis-full">
+							<BookingSummary booking={booking} />
+						</div>
+						<Button
+							type="submit"
+							size="l"
+							variant="primary"
+							className="max-md:w-full"
+							isBusy={booking.isBusy}
+							disabledReason={booking.blockedReason}>
+							{booking.saveLabel}
+						</Button>
 					</div>
-					<Button
-						type="submit"
-						size="l"
-						variant="primary"
-						className="max-md:w-full"
-						isBusy={booking.isBusy}
-						disabledReason={booking.blockedReason}>
-						{booking.saveLabel}
-					</Button>
-				</div>
+				)}
 			</form>
 		</Page>
 	);

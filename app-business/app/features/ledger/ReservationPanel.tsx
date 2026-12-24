@@ -24,7 +24,7 @@ import {
 	type MenuItem,
 } from "../../ui";
 import { uiMessages } from "../../ui/messages";
-import { useSeatMoves, useUnsent } from "../../offline";
+import { useSeatMoves, useToday, useUnsent } from "../../offline";
 import { lockMessages } from "./detail/messages";
 import { ledgerMessages, sourceMessages } from "./messages";
 import { cardClass, nameClass, statusMessages, visualStatusOf } from "./statusStyle";
@@ -265,6 +265,7 @@ export function ReservationActions({
 	const action = useT(actionMessages);
 	const { can, canPress, store } = useStore();
 	const { run } = useLedgerActions(state.serviceDate);
+	const today = useToday();
 	const [isCancelling, setIsCancelling] = useState(false);
 	const base = { lockNo: reservation.lockNo };
 	const name = useGuestLabel()(reservation);
@@ -283,7 +284,10 @@ export function ReservationActions({
 				isFromMedia: isFromMedia(reservation),
 			}),
 		[reservation, nowMs],
-	).filter((key) => canPress(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
+	)
+		// 先の日の予約に «お通しする» を出しても、押し間違いにしかならない
+		.filter((key) => key !== "seat" || reservation.serviceDate <= today)
+		.filter((key) => canPress(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
 	const press = (key: ReservationAction) => {
 		if (key === "cancel") return setIsCancelling(true);
 		void run(commandOf(key), { done: `${name}: ${action(key)}` });

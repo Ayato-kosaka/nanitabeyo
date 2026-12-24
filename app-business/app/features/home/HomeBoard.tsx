@@ -205,7 +205,11 @@ function TodoRow({ state, todo }: { state: LedgerState; todo: Todo }) {
 				<Line
 					to={`${root}/reservations/${row.id}${day}`}
 					title={t("late", { name, party: text.party(row) })}
-					note={t("lateNote", { time: text.time(row.startMs), n: todo.minutes, table: text.table(row) })}>
+					note={t(todo.minutes < 60 ? "lateNote" : "lateLongNote", {
+						time: text.time(row.startMs),
+						n: todo.minutes < 60 ? todo.minutes : Math.floor(todo.minutes / 60),
+						table: text.table(row),
+					})}>
 					{row.guestPhoneE164 && can("guest:read_contact") && (
 						<a
 							href={`tel:${row.guestPhoneE164}`}

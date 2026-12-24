@@ -1,10 +1,9 @@
 import type { LedgerActor, LedgerState } from "@shared/domain/ledger/types";
-import { toServiceTime } from "@shared/domain/serviceDate";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { formatDateShort, formatTime } from "../../../lib/time";
+import { formatMoment } from "../../../lib/time";
 import { useIsSending, useLedger, useLedgerReads, useToday } from "../../../offline";
 import { Button, ErrorState, Notice, Section, SkeletonRows } from "../../../ui";
 import { isApiError } from "../../../lib/api";
@@ -41,6 +40,7 @@ export function HistoryList({
 	lockNo: number;
 }) {
 	const t = useT(detailMessages);
+	const locale = useLocale();
 	const reads = useLedgerReads();
 	const { store, can } = useStore();
 	// 版は押した瞬間に進む。届いてからもう一度読まないと、いま押した分が記録に出ないままになる
@@ -54,8 +54,8 @@ export function HistoryList({
 		retry: false,
 	});
 	const entries = useMemo(
-		() => entriesOf(query.data?.pages.flatMap((page) => page.items) ?? [], state),
-		[query.data, state],
+		() => entriesOf(query.data?.pages.flatMap((page) => page.items) ?? [], state, locale),
+		[query.data, state, locale],
 	);
 	const isOffline = isApiError(query.error) && query.error.kind === "offline";
 	return (
@@ -93,10 +93,10 @@ function Entry({ state, entry, canWrite }: { state: LedgerState; entry: HistoryE
 	const today = useToday();
 	const ledger = useLedger();
 	const { undo } = useLedgerActions(state.serviceDate);
-	const { dayEndHour } = state.settings;
-	const day = toServiceTime(new Date(entry.occurredMs), state.timeZone, dayEndHour).serviceDate;
 	const who = entry.actor.name ?? t(ACTOR[entry.actor.kind]);
-	const isAuto = entry.actor.kind === "auto_assign";
+	// 卓が無かった予約に入れただけなら «席を空けるため» ではない
+	const isPushed =
+		entry.actor.kind === "auto_assign" && entry.lines.some((line) => line.label === "fieldTables" && line.from !== "");
 	return (
 		<li className="flex items-start gap-3 py-3">
 			<div className="min-w-0 flex-1">
@@ -112,9 +112,14 @@ function Entry({ state, entry, canWrite }: { state: LedgerState; entry: HistoryE
 				))}
 				<p className="text-note text-ink-3">
 					{[
-						`${day === today ? "" : `${formatDateShort(day, locale)} `}${formatTime(entry.occurredMs, state.timeZone, dayEndHour)}`,
+						formatMoment(
+							entry.occurredMs,
+							today,
+							{ timeZone: state.timeZone, dayEndHour: state.settings.dayEndHour },
+							locale,
+						),
 						entry.deviceName ? t("byDevice", { who, device: entry.deviceName }) : who,
-						isAuto && t("becauseAuto"),
+						isPushed && t("becauseAuto"),
 						entry.recordedMs - entry.occurredMs > LATE_MS && t("late"),
 					]
 						.filter(Boolean)

@@ -22,6 +22,7 @@ export const ledgerMessages = defineMessages(
 		emptyDay: "この日の予約はまだありません。空いている所を押すと、その卓と時刻で入れられます。",
 		noTables: "卓がまだありません",
 		noTablesBody: "卓を登録すると、ここに並びます。",
+		noTablesBooking: "卓の名前と人数を登録すると、空きを見ながら予約を入れられます。",
 		addTables: "卓を登録する",
 		dragHint: "長押しで動かせます",
 		blocked: "使えない時間",

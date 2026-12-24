@@ -1,7 +1,9 @@
 import type { ReservationHistoryItem } from "@shared/contracts/booking";
 import type { CourseLine, FieldChange, LedgerEvent, LedgerState, SeatAssignment } from "@shared/domain/ledger/types";
+import { toServiceTime } from "@shared/domain/serviceDate";
 import { formatPhone } from "../../../lib/phone";
-import { formatTime } from "../../../lib/time";
+import type { Locale } from "../../../lib/i18n";
+import { formatMoment, formatTime } from "../../../lib/time";
 import { tableNames } from "../tableSet";
 import type { detailMessages } from "./messages";
 
@@ -18,7 +20,11 @@ export type HistoryEntry = Pick<
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** 1 回の操作（同じ batchId）を 1 つにまとめる。項目ごとに 1 行ずつ出すと、何をしたのか読めない */
-export function entriesOf(items: readonly ReservationHistoryItem[], state: LedgerState): HistoryEntry[] {
+export function entriesOf(
+	items: readonly ReservationHistoryItem[],
+	state: LedgerState,
+	locale: Locale = "ja",
+): HistoryEntry[] {
 	const groups = new Map<string, ReservationHistoryItem[]>();
 	for (const item of items) groups.set(item.batchId, [...(groups.get(item.batchId) ?? []), item]);
 	return [...groups.values()].map((group) => {
@@ -30,19 +36,31 @@ export function entriesOf(items: readonly ReservationHistoryItem[], state: Ledge
 			recordedMs: first.recordedMs,
 			deviceName: first.deviceName,
 			events: group,
-			lines: linesOf(Object.assign({}, ...group.map((item) => item.changes)), state),
+			lines: linesOf(Object.assign({}, ...group.map((item) => item.changes)), state, locale),
 		};
 	});
 }
 
 /** 人が読む項目だけを、読む順に。時計の記録（お通しした時刻など）は «お通しした» の時刻で分かる */
-export function linesOf(changes: Readonly<Record<string, FieldChange>>, state: LedgerState): HistoryLine[] {
+export function linesOf(
+	changes: Readonly<Record<string, FieldChange>>,
+	state: LedgerState,
+	locale: Locale = "ja",
+): HistoryLine[] {
+	const shop = { timeZone: state.timeZone, dayEndHour: state.settings.dayEndHour };
+	const dateOf = (value: unknown) => toServiceTime(new Date(Number(value)), shop.timeZone, shop.dayEndHour).serviceDate;
+	const isMoved =
+		changes.startMs?.from && changes.startMs.to && dateOf(changes.startMs.from) !== dateOf(changes.startMs.to);
 	const time = (value: unknown) =>
 		typeof value === "number" ? formatTime(value, state.timeZone, state.settings.dayEndHour) : "";
 	const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 	const words = (value: unknown) => (Array.isArray(value) ? value.join("・") : text(value));
 	const show: Record<string, [Label, (value: unknown) => string]> = {
-		startMs: ["fieldStart", time],
+		// 別の日へ移したときは、日も出す。時刻だけだと «17:00 → 17:00» で何も変わらなく見える
+		startMs: [
+			"fieldStart",
+			(value) => (isMoved && value ? formatMoment(Number(value), "", shop, locale) : time(value)),
+		],
 		endMs: ["fieldEnd", time],
 		partySize: ["fieldParty", text],
 		childCount: ["fieldChildren", text],

@@ -14,7 +14,8 @@ export function PartyPicker({ value, onChange }: { value: number; onChange: (val
 	const cell = (isOn: boolean) =>
 		cx(
 			"min-h-tap border-l border-line-input text-section font-bold first:border-l-0",
-			isOn ? "bg-cta text-on-cta" : "bg-surface text-ink hover-fine:bg-surface-2",
+			// 橙は «予約を入れる» だけに使う。選んだ印まで橙にすると、次に押す所が分からなくなる
+			isOn ? "bg-ink text-canvas" : "bg-surface text-ink hover-fine:bg-surface-2",
 		);
 	return (
 		<div className="flex flex-col gap-2">

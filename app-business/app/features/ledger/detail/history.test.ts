@@ -1,10 +1,17 @@
 import { expect, it } from "vitest";
 import type { LedgerEvent } from "@shared/domain/ledger/types";
 import { hm, phone, play } from "../testing";
-import { canUndo, entriesOf } from "./history";
+import { canUndo, entriesOf, linesOf } from "./history";
 
 const asItems = (events: readonly LedgerEvent[]) =>
 	events.map((event, index) => ({ ...event, id: String(index), deviceName: null, recordedMs: event.occurredMs }));
+
+it("別の日へ移した記録には、時刻が同じでも日が出る", () => {
+	const { state } = play([phone("a", "19:00")]);
+	const from = hm("19:00");
+	const [line] = linesOf({ startMs: { from, to: from + 3 * 86_400_000 } }, state);
+	expect(line).toEqual({ label: "fieldStart", from: "12/24（木） 19:00", to: "12/27（日） 19:00" });
+});
 
 it("1 回の操作は 1 行にまとまり、時刻をずらしただけなら終わりの時刻は言わない", () => {
 	const made = play([phone("a", "19:00")]);

@@ -5,11 +5,12 @@ import { isOccupying } from "@shared/domain/reservationStatus";
 import { useMemo, useState } from "react";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { formatDate, formatTime } from "../../../lib/time";
+import { formatDate } from "../../../lib/time";
 import { useSyncStatus } from "../../../offline";
 import { Button, ConfirmDialog, EmptyState, LinkButton, Notice, RadioList, Section } from "../../../ui";
 import { useLedgerActions } from "../useLedgerActions";
 import { useIsPhone } from "../useMediaQuery";
+import { useMoment } from "../useMoment";
 import { ChangeList } from "./ChangeList";
 import { changesOfDay, splitsOf, unchangedCount } from "./changes";
 import { LooseList, looseOf } from "./LooseList";
@@ -83,14 +84,14 @@ export function SeatingAction({ state }: { state: LedgerState }) {
 /** 1 行の現在地（締めたか・何件見ればよいか） */
 export function useSeatingLead(state: LedgerState): string {
 	const t = useT(seatingMessages);
-	const time = (ms: number | null | undefined) => (ms ? formatTime(ms, state.timeZone, state.settings.dayEndHour) : "");
+	const moment = useMoment(state);
 	const changes = changesOfDay(state);
 	const loose = looseOf(state).length;
 	const same = unchangedCount(state, changes);
 	const status = {
 		open: t("stateOpen"),
 		awaiting_confirm: t("stateWaiting"),
-		frozen: t("stateFrozen", { time: time(state.day?.frozenMs) }),
+		frozen: t("stateFrozen", { time: state.day?.frozenMs ? moment(state.day.frozenMs) : "" }),
 		closed: t("stateClosed"),
 	}[state.day?.state ?? "open"];
 	const summary = state.day?.reviewedSnapshot
@@ -105,6 +106,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 	const isPhone = useIsPhone();
 	const { connection } = useSyncStatus();
 	const { run } = useLedgerActions(state.serviceDate);
+	const moment = useMoment(state);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const changes = useMemo(() => changesOfDay(state), [state]);
 	const splits = useMemo(() => splitsOf(state, changes), [state, changes]);
@@ -126,11 +128,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 					<LooseList state={state} nowMs={nowMs} />
 					<Section
 						title={t("changes")}
-						description={
-							reviewedMs === null
-								? undefined
-								: t("changesLead", { time: formatTime(reviewedMs, state.timeZone, state.settings.dayEndHour) })
-						}
+						description={reviewedMs === null ? undefined : t("changesLead", { time: moment(reviewedMs) })}
 						aside={!isPhone && timeline}>
 						{reviewedMs === null ? (
 							<p className="text-ink-2">{t("notReviewed")}</p>

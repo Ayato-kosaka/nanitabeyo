@@ -13,6 +13,7 @@ import {
 } from "../../../features/ledger";
 import { LedgerToolsProvider } from "../../../features/ledger/LedgerTools";
 import { ReturnedChanges } from "../../../features/ledger/ReturnedChanges";
+import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { navMessages } from "../../../nav/messages";
@@ -54,9 +55,14 @@ export default function LedgerLayout() {
 		<div className="flex h-full min-h-0 flex-col">
 			<TopBarSlot>
 				<div className="flex items-center gap-1 max-md:justify-between">
-					<DateField value={date} today={today} onChange={setDate} size="title" />
+					<div className="shrink-0">
+						<DateField value={date} today={today} onChange={setDate} size="title" />
+					</div>
 					{summary && (
-						<p data-testid="day-summary" className="px-1 whitespace-nowrap text-ink-3">
+						<p
+							data-testid="day-summary"
+							// スマホで «今日» のボタンが出ている日は、横に入りきらない。組数は一覧の見出しにもある
+							className={cx("px-1 whitespace-nowrap text-ink-3", date !== today && "max-md:hidden")}>
 							{t("summary", { groups: summary.groups, covers: summary.covers })}
 						</p>
 					)}

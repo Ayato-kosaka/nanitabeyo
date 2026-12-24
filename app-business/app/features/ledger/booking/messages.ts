@@ -79,6 +79,7 @@ export const bookingMessages = defineMessages(
 		saveWait: "卓未定で受ける",
 		saveAnyway: "それでも入れる",
 		saveTentative: "仮で受ける",
+		saveCallback: "折り返しで控える",
 		created: "{name}を入れました（{to}）",
 		nameRequired: "お名前を入れてください",
 		badPhone: "電話番号の桁が足りません",

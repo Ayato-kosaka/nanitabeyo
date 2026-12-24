@@ -4,6 +4,7 @@ import { useT } from "../../../lib/i18n";
 import { formatTime } from "../../../lib/time";
 import { ledgerMessages } from "../messages";
 import { useGuestLabel } from "../useGuestLabel";
+import { useMoment } from "../useMoment";
 import type { ChangeKind, Split, SplitCard } from "./changes";
 import { kindMessages, seatingMessages } from "./messages";
 
@@ -69,6 +70,7 @@ export function SplitDiff({
 	const t = useT(seatingMessages);
 	const shared = useT(ledgerMessages);
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
+	const moment = useMoment(state);
 	const span = split.endMs - split.startMs;
 	const ratio = (ms: number) => Math.min(1, Math.max(0, (ms - split.startMs) / span));
 	const heightOf = (rows: number) => rows * (CARD + GAP) + GAP;
@@ -83,7 +85,7 @@ export function SplitDiff({
 	).filter((ms) => ms < split.endMs);
 	const step = hours.length > 5 ? 2 : 1;
 	const sides = [
-		{ key: "before", left: 0, cards: split.before, title: t("before", { time: time(reviewedMs) }) },
+		{ key: "before", left: 0, cards: split.before, title: t("before", { time: moment(reviewedMs) }) },
 		{ key: "after", left: HALF + GUTTER, cards: split.after, title: t("after") },
 	] as const;
 	const links = split.before.flatMap((from) => {
