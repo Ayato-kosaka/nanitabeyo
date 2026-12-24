@@ -364,3 +364,21 @@ test("音声モデルの通話が途中で切れても、席を放し、店に�
 	assert.equal((await call.tool("confirm_booking", { readback_id: call.id })).code, "call_ended");
 	assert.equal(call.ledger.reservations().length, 0);
 });
+
+test("書けたか分からないまま、復唱と «はい» をやり直しても、2 件目は書かない", async () => {
+	const call = await untilReadback();
+	call.ai(call.text);
+	call.caller("はい");
+	call.ledger.setDown(true);
+	assert.equal((await call.tool("confirm_booking", { readback_id: call.id })).code, "unconfirmed");
+	call.ledger.setDown(false);
+	const tried = call.writes.length;
+	const again = await call.tool("prepare_readback", { kind: "create" });
+	if (again.say) call.ai(again.say.text);
+	call.caller("はい、お願いします");
+	const id = (again.data.readback_id as string | undefined) ?? call.id;
+	const second = await call.tool("confirm_booking", { readback_id: id });
+	assert.deepEqual([second.ok, second.code], [false, "unconfirmed"], JSON.stringify([again, second]));
+	assert.equal(call.writes.length, tried);
+	assert.equal(call.ledger.reservations().length, 0);
+});
