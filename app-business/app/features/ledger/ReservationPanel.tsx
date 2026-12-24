@@ -28,7 +28,7 @@ import { useSeatMoves, useToday, useUnsent } from "../../offline";
 import { lockMessages } from "./detail/messages";
 import { ledgerMessages, sourceMessages } from "./messages";
 import { cardClass, nameClass, statusMessages, visualStatusOf } from "./statusStyle";
-import { needsTable, SeatPicker } from "./SeatPicker";
+import { needsTable, SeatPicker, useAnotherTable } from "./SeatPicker";
 import { TablePicker } from "./TablePicker";
 import { useGuestLabel } from "./useGuestLabel";
 import { tableNames } from "./tableSet";
@@ -283,6 +283,7 @@ export function ReservationActions({
 	const today = useToday();
 	const [isCancelling, setIsCancelling] = useState(false);
 	const [isSeating, setIsSeating] = useState(false);
+	const anotherTable = useAnotherTable();
 	const base = { lockNo: reservation.lockNo };
 	const name = useGuestLabel()(reservation);
 	const commandOf = (key: ReservationAction): LedgerCommand => ({
@@ -307,7 +308,10 @@ export function ReservationActions({
 	const press = (key: ReservationAction) => {
 		if (key === "cancel") return setIsCancelling(true);
 		if (key === "seat" && needsTable(state, reservation)) return setIsSeating(true);
-		void run(commandOf(key), { done: `${name}: ${action(key)}` });
+		void run(commandOf(key), {
+			done: `${name}: ${action(key)}`,
+			alternative: anotherTable(key, () => setIsSeating(true)),
+		});
 	};
 	const next = (NEXT_ACTION[reservation.status] ?? []).filter((key) => allowed.includes(key));
 	const canWrite = can("reservation:write");

@@ -1,4 +1,6 @@
+import type { CampaignDetail, CampaignList, CampaignSummary } from "@shared/contracts/ads";
 import type {
+	DayReport,
 	DiscoveryCounts,
 	DiscoveryReport,
 	PostReport,
@@ -6,11 +8,12 @@ import type {
 	WeekReport,
 } from "@shared/contracts/analytics";
 import type { CouponList, CouponUses, CouponUseView, CouponView, ReservationCoupon } from "@shared/contracts/coupons";
+import type { ExportHistory, ExportRecord } from "@shared/contracts/exports";
 import { addDays, dayOfWeek } from "@shared/domain/serviceDate";
 import { TODAY } from "./test";
 
 /**
- * 週間レポート・掲載実績・予約の分析・クーポンの API の代わり。形は本物の API と同じ型で書く。
+ * 週間レポート・日報・掲載実績・予約の分析・書き出し・投稿の募集・クーポンの API の代わり。形は本物の API と同じ型で書く。
  * 数は «表示の桁が増える・名前が長い・人が少なくて伏せる» がそろうように決めてある。
  */
 const YESTERDAY = addDays(TODAY, -1);
@@ -315,10 +318,175 @@ function usesOf(kind: string): CouponUses {
 	return { items, nextCursor: null, checkCount: kind === "many" ? 1 : 0 };
 }
 
+function dayReport(kind: string): DayReport {
+	const isMany = kind === "many";
+	const { totals, channels, guests, stay } = reservations(kind);
+	return {
+		date: TODAY,
+		today: TODAY,
+		isOver: kind === "one",
+		totals,
+		lastWeek: isMany
+			? {
+					date: addDays(TODAY, -7),
+					visited: { groups: 518, people: 1571 },
+					sales: { amount: 7_610_000, currency: "JPY", groups: 498, people: 1490 },
+				}
+			: null,
+		hours: isMany
+			? [11, 12, 13, 17, 18, 19, 20, 21, 25].map((hour, n) => ({ hour, groups: 12 + n * 4, people: 38 + n * 13 }))
+			: kind === "one"
+				? [{ hour: 19, groups: 1, people: 2 }]
+				: [],
+		channels,
+		guests,
+		stay,
+		courses: isMany
+			? [
+					{
+						name: "北海道厚岸産の牡蠣と季節の根菜の土手鍋コース（全 9 品・飲み放題 120 分付き）",
+						quantity: 86,
+						groups: 22,
+					},
+					{ name: "おまかせコース", quantity: 41, groups: 14 },
+				]
+			: [],
+		declined: isMany ? { groups: 6, people: 21, recovered: 2 } : { groups: 0, people: 0, recovered: 0 },
+		unsettled: isMany ? { groups: 3, people: 8 } : { groups: 0, people: 0 },
+		next: { date: addDays(TODAY, 1), groups: isMany ? 31 : 0, people: isMany ? 102 : 0 },
+		notes: isMany
+			? [{ id: id(700), body: "冷蔵庫の温度が上がりやすいため、営業後に点検してください。", authorName: "佐藤 健" }]
+			: [],
+		sales: isMany ? { amount: 7_934_500, currency: "JPY", groups: 520, people: 1566 } : null,
+		hidden: [],
+	};
+}
+
+const exportOf = (n: number, extra: Partial<ExportRecord> = {}): ExportRecord => ({
+	id: id(720 + n),
+	kind: "reservations",
+	from: addDays(TODAY, -30),
+	to: YESTERDAY,
+	reason: "月次の集計のため",
+	rowCount: 612,
+	memberName: "佐藤 健",
+	createdMs: NOW_MS - n * 26 * HOUR_MS,
+	...extra,
+});
+const exportsOf = (kind: string): ExportHistory => ({
+	items:
+		kind === "empty"
+			? []
+			: kind === "one"
+				? [exportOf(0)]
+				: [
+						exportOf(0),
+						exportOf(1, {
+							kind: "guests",
+							from: null,
+							to: null,
+							rowCount: 12_480,
+							reason:
+								"年末のご挨拶状を送付するため。宛名の印刷を外部の印刷会社に委託し、作業の完了後にファイルを削除する。",
+						}),
+						exportOf(2, { kind: "menus", from: null, to: null, rowCount: 86, memberName: null }),
+					],
+	nextCursor: null,
+});
+
+const campaignOf = (n: number, extra: Partial<CampaignSummary> = {}): CampaignSummary => ({
+	id: id(740 + n),
+	title: "冬の鍋を紹介してください",
+	status: "active",
+	startsOn: addDays(TODAY, -8),
+	endsOn: addDays(TODAY, 21),
+	budgetMinor: 30_000,
+	chargeMinor: 33_000,
+	currency: "JPY",
+	posts: 14,
+	lockNo: 3,
+	...extra,
+});
+const CAMPAIGN_RULE: CampaignDetail["rule"] = {
+	version: 1,
+	creatorRateBp: 8000,
+	surchargeBp: 1000,
+	minBudgetMinor: 1000,
+	attributionDays: 30,
+	kinds: ["map_open", "reservation", "visit"],
+};
+const campaignsOf = (kind: string): CampaignList => ({
+	items:
+		kind === "empty"
+			? []
+			: kind === "one"
+				? [campaignOf(1, { status: "draft", posts: 0, startsOn: addDays(TODAY, 5), endsOn: addDays(TODAY, 34) })]
+				: [
+						campaignOf(1),
+						campaignOf(2, {
+							title: "年末年始の宴会コースと、北海道厚岸産の牡蠣の土手鍋を紹介する投稿を募集します",
+							status: "awaiting_payment",
+							posts: 0,
+						}),
+						campaignOf(3, { title: "秋の新メニュー", status: "settled", posts: 9 }),
+					],
+	rule: CAMPAIGN_RULE,
+	money: "fake",
+	isVerified: true,
+	market: kind === "many" ? { medianMinor: 20_000, stores: 12 } : null,
+	menuItems: range(kind === "empty" ? 0 : 9).map((n) => ({
+		id: id(760 + n),
+		name: n === 1 ? "牡蠣と季節の根菜の土手鍋（自家製の白味噌と柚子胡椒を添えて）" : `季節の一品 ${n + 1}`,
+		menuName: "冬のメニュー",
+	})),
+	today: TODAY,
+	currency: "JPY",
+});
+/** empty は下書き、one は募集を始めた直後、many は成果のある募集 */
+function campaignDetail(kind: string): CampaignDetail {
+	const isMany = kind === "many";
+	const isDraft = kind === "empty";
+	return {
+		...campaignOf(1, isMany ? {} : isDraft ? { status: "draft", posts: 0 } : { posts: 0 }),
+		message: isDraft ? null : "店舗で食べた料理の写真か動画を投稿してください。",
+		focusItems: isMany ? [{ id: id(761), name: "牡蠣と季節の根菜の土手鍋（自家製の白味噌と柚子胡椒を添えて）" }] : [],
+		rule: CAMPAIGN_RULE,
+		money: "fake",
+		poolMinor: 24_000,
+		reviewNote: null,
+		demands: [],
+		figures: isDraft
+			? null
+			: isMany
+				? { posts: 14, impressions: 48_210, viewers: 21_904, saves: 1184, map_open: 612, reservation: 73, visit: 58 }
+				: { posts: 0, impressions: null, viewers: null, saves: 0, map_open: 0, reservation: 0, visit: 0 },
+		postList: isMany
+			? range(4).map((n) => ({
+					dishMediaId: id(780 + n),
+					dishName: n === 0 ? "牡蠣と季節の根菜の土手鍋（自家製の白味噌と柚子胡椒を添えて）" : `季節の一品 ${n + 1}`,
+					createdMs: NOW_MS - (n + 1) * 40 * HOUR_MS,
+					thumbnailUrl: null,
+					map_open: 220 - n * 40,
+					reservation: 31 - n * 7,
+					visit: 26 - n * 6,
+				}))
+			: [],
+		settlement: null,
+		settlesOn: addDays(TODAY, 52),
+		today: TODAY,
+	};
+}
+
 export function insightsData(kind: string, path: string): unknown {
 	switch (path) {
 		case "/analytics/week":
 			return week(kind);
+		case "/analytics/day":
+			return dayReport(kind);
+		case "/exports":
+			return exportsOf(kind);
+		case "/ads":
+			return campaignsOf(kind);
 		case "/analytics/discovery":
 			return discovery(kind);
 		case "/analytics/reservations":
@@ -328,6 +496,7 @@ export function insightsData(kind: string, path: string): unknown {
 		case "/coupon-uses":
 			return usesOf(kind);
 	}
+	if (/^\/ads\/[^/]+$/.test(path)) return campaignDetail(kind);
 	if (/^\/reservations\/[^/]+\/coupon$/.test(path)) return { coupon: null } satisfies ReservationCoupon;
 	return undefined;
 }
