@@ -352,6 +352,7 @@ export async function openOrg(
 		[`GET ${org}/roles`]: () => rolesOf(kind),
 		[`GET ${org}/security`]: () => securityOf(kind),
 		[`GET ${org}/audit-logs`]: () => ({ items: auditOf(kind), nextCursor: null }),
+		[`POST ${org}/audit-logs/export`]: () => ({ fileName: "audit_20261224.csv", csv: "日時,操作\r\n", rowCount: 1 }),
 		[`GET ${base}/staff`]: () => staffOf(kind),
 		[`GET ${base}/devices`]: () => devices,
 		[`POST ${base}/device-codes`]: () => {

@@ -90,6 +90,8 @@ export const alertEventMessages = defineMessages<AlertEvent>({
 	"organization.changed": "会社の設定の変更",
 	"support.replied": "お問い合わせへの返信",
 });
+/** 開いたままの画面より API の方が新しいと、この画面に文言が無い種類が返る。表示の前に除く */
+export const isKnownAlertEvent = (event: string): event is AlertEvent => event in alertEventMessages.ja;
 export const alertEventHints = defineMessages<
 	"reservation.request" | "device.offline" | "payment.attention" | "message.failed" | "reservation.daily_list"
 >({

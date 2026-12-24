@@ -495,13 +495,10 @@ export class VoiceCallsService {
     const purgeAfter = new Date(
       Date.now() + profile.settings.transcriptDays * DAY_MS,
     );
-    const assessed = endedAt ? assessCall(session) : {};
+    const assessed = endedAt ? assessCall(session) : null;
     // 書けたか分からない通話は、もう «予約できたか確認できませんでした» と届いている
     const needsCheck =
-      'doubts' in assessed &&
-      assessed.confidence === 'low' &&
-      !claim.isDryRun &&
-      !session.isUncertain;
+      assessed?.confidence === 'low' && !claim.isDryRun && !session.isUncertain;
     const seq = await this.transaction.run(async (tx) => {
       // 用件は、分かったあとに空へ戻っても消さない（何の電話だったかを一覧で数える）
       const count = await tx.$executeRaw`
@@ -514,7 +511,7 @@ export class VoiceCallsService {
             summary = ${summary},
             ended_at = ${endedAt},
             purge_after = ${endedAt ? purgeAfter : null},
-            usage = usage || ${JSON.stringify(assessed)}::jsonb,
+            usage = usage || ${JSON.stringify(assessed ?? {})}::jsonb,
             latency = (latency - 'busyUntilMs') || jsonb_build_object(
               'lastRequestId', COALESCE(${turn.requestId}, latency ->> 'lastRequestId'),
               'turns', COALESCE((latency ->> 'turns')::int, 0) + 1,

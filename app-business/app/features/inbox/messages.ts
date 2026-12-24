@@ -39,8 +39,11 @@ export const inboxMessages = defineMessages(
 		seating: "席割りを開く",
 		waitlist: "キャンセル待ちを開く",
 		channels: "連携の設定を開く",
+		pos: "レジの設定を開く",
 		storeReport: "修正依頼",
 		openReport: "修正依頼を開く",
+		eraseRequest: "削除の依頼",
+		openGuest: "顧客を開く",
 		others: "その他",
 		assign: "担当者を設定する",
 		assignee: "担当 {name}",
@@ -202,6 +205,12 @@ export const codeMessages = defineMessages({
 		"{media}の予約を台帳に登録できませんでした（{reason}）。予約を手動で登録するか、お客様へお電話ください",
 	channel_rejected_cancel: "{media}の取り消しを台帳に反映できませんでした（{reason}）。予約を確認してください",
 	channel_unreadable: "グルメサイトから届いた通知を読み取れませんでした。サイトの管理画面で予約を確認してください",
+	guest_erase_requested:
+		"お客様から個人情報の削除を依頼されています。{due}までに、管理者が顧客の画面で削除してください。",
+	channel_down:
+		"グルメサイトと通信できない状態が続いています。サイトの空席が実際と異なる場合があります。サイトの管理画面で、新しい予約を確認してください",
+	channel_mismatch:
+		"グルメサイトの予約と台帳の予約が{n}件一致していません。連携の設定で対象の予約を確認し、正しい内容に修正してください",
 	devices_offline_keep_last:
 		"店舗の端末がすべて、5分以上通信できていません。空席が残りわずかな時間帯は、ネット予約の受付を停止しています。通信環境を確認してください",
 	devices_offline_pause_same_day:

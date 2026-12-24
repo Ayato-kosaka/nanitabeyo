@@ -1,5 +1,5 @@
 import { expect, NETWORK_NOISE, test } from "../support/test";
-import { THREAD_ID } from "../support/company";
+import { NEWER_EVENT, THREAD_ID } from "../support/company";
 import { expectAccessible, expectTidy } from "../support/checks";
 import { openOrg, ORG_ID, type OrgKind } from "../support/org";
 import { STORE_ID } from "../support/store";
@@ -247,6 +247,19 @@ test("確認が完了していない宛先は、コードの入力と削除が�
 	await expect
 		.poll(() => sent.at(-1))
 		.toMatchObject({ method: "DELETE", path: expect.stringMatching(/\/recipients\//) });
+});
+
+test("画面に文言が無い種類の通知は、表示せずに設定を残す", async ({ page }) => {
+	const { sent } = await openOrg(page);
+	await page.goto(`${store}/settings/notifications`);
+	await press(page, /^old-address@example\.com/);
+	const sheet = page.getByRole("dialog");
+	await sheet.getByRole("checkbox", { name: "本日の新しい予約" }).check();
+	await sheet.getByRole("button", { name: "保存する", exact: true }).click();
+	await expect.poll(() => sent.at(-1)?.method).toBe("PUT");
+	expect((sent.at(-1)!.body as { events: string[] }).events.sort()).toEqual(
+		[NEWER_EVENT, "reservation.new_today", "reservation.request"].sort(),
+	);
 });
 
 test("会社の情報から、休止・解約の手続きを開ける", async ({ page }) => {

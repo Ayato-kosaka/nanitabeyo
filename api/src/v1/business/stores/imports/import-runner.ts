@@ -294,7 +294,7 @@ export class ImportRunner implements OnModuleInit {
         ...(rowNosOf.get(row.targetId) ?? []),
         row.rowNo,
       ]);
-    // 戻した行には印を付け、次の回の計画に入れない。1 つの相手に 2 行ぶんの変更があれば一緒に戻す
+    // 戻した行には取り消し済みの記録を付け、次の回の計画に入れない。1 つの相手に 2 行ぶんの変更があれば一緒に戻す
     const settle = (ids: readonly string[]) =>
       this.transaction.db.import_rows.updateMany({
         where: {

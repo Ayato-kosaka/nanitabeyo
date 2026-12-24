@@ -1,6 +1,11 @@
 import { useState } from "react";
 import type { AlertRecipient, AlertRuleSetting, AlertSettings } from "@shared/contracts/alerts";
-import { alertEventHints, alertEventMessages, alertMessages } from "../../../features/alerts/messages";
+import {
+	alertEventHints,
+	alertEventMessages,
+	alertMessages,
+	isKnownAlertEvent,
+} from "../../../features/alerts/messages";
 import { CodeDialog, RecipientSheet, type CodeRequest } from "../../../features/alerts/RecipientSheet";
 import { usePeopleQuery, useSend } from "../../../features/org/api";
 import { Loaded } from "../../../features/store-setup/SettingsPage";
@@ -50,7 +55,12 @@ function Settings({ storeId, settings }: { storeId: string; settings: AlertSetti
 			{unreachable.length > 0 && (
 				<div role="status" className="pb-5">
 					<Notice tone="danger" title={t("unreachable")}>
-						<p>{unreachable.map((event) => eventName(event)).join("、")}</p>
+						<p>
+							{unreachable
+								.filter(isKnownAlertEvent)
+								.map((event) => eventName(event))
+								.join("、")}
+						</p>
 						<p>{t("unreachableBody")}</p>
 					</Notice>
 				</div>
@@ -82,7 +92,7 @@ function Settings({ storeId, settings }: { storeId: string; settings: AlertSetti
 									recipient.memberName && t("memberOf", { name: recipient.memberName }),
 									recipient.events.length === 0
 										? t("allEvents")
-										: recipient.events.length <= 2
+										: recipient.events.length <= 2 && recipient.events.every(isKnownAlertEvent)
 											? recipient.events.map((event) => eventName(event)).join("、")
 											: t("someEvents", { n: recipient.events.length }),
 								]
@@ -97,7 +107,7 @@ function Settings({ storeId, settings }: { storeId: string; settings: AlertSetti
 				<Section key={group} title={t(group === "reservation" ? "groupReservation" : "groupOperation")}>
 					<div className="divide-y divide-line border-y border-line">
 						{rules
-							.filter((rule) => rule.group === group)
+							.filter((rule) => rule.group === group && isKnownAlertEvent(rule.event))
 							.map((rule) => (
 								<Rule key={rule.event} storeId={storeId} rule={rule} defaultDailyMinute={settings.defaultDailyMinute} />
 							))}

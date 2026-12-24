@@ -53,10 +53,7 @@ export class PracticeSiteService {
         }));
     return {
       isDown: !!state.isDown,
-      bookings: bookings.map((booking) => ({
-        ...booking,
-        storeStatus: state.statuses?.[booking.externalId]?.status ?? null,
-      })),
+      bookings,
       inventory: Object.values(state.inventory ?? {}).sort((a, b) =>
         a.serviceDate < b.serviceDate ? -1 : 1,
       ),
@@ -74,7 +71,10 @@ export class PracticeSiteService {
         WHERE id = ${row.id}::uuid`;
       return;
     }
-    const send = (wire: PracticeWire) => this.inbound.receive(row.id, wire);
+    const send = async (wire: PracticeWire): Promise<void> => {
+      if (input.isLost) await this.lose(row.id, wire);
+      else await this.inbound.receive(row.id, wire);
+    };
     if (input.type === 'book') {
       const wire = await this.toWire(row, input);
       await send(wire);
@@ -101,6 +101,17 @@ export class PracticeSiteService {
     } else {
       await send(wireOf({ ...next, revision }));
     }
+  }
+
+  /** 通知が途中で失われた。サイトの中だけで成立させる */
+  private async lose(connectionId: string, wire: PracticeWire) {
+    const { booking } = this.adapter.parse(wire);
+    const lost = { ...booking, receivedMs: Date.now() };
+    await this.transaction.db.$executeRaw`
+      UPDATE booking.channel_connections SET config = jsonb_set(
+        jsonb_set(config, '{practice}', '{"lost":{}}'::jsonb || coalesce(config->'practice', '{}'::jsonb)),
+        ARRAY['practice', 'lost', ${booking.externalId}::text], ${JSON.stringify(lost)}::jsonb)
+      WHERE id = ${connectionId}::uuid`;
   }
 
   private async toWire(
@@ -132,36 +143,28 @@ export class PracticeSiteService {
     });
   }
 
-  /** 相手が持っている予約 = 届いたもののうち、いちばん新しい姿 */
+  /** 相手が持っている予約と、台帳のどの予約になったか */
   private async bookingsOf(
     { id, store_id: storeId }: channel_connections,
     canReadContact: boolean,
   ): Promise<PracticeSiteBooking[]> {
-    const { db } = this.transaction;
-    const rows = await db.$queryRaw<{ payload: ChannelBooking }[]>`
-      SELECT payload FROM (
-        SELECT DISTINCT ON (payload->>'externalId') payload, received_at FROM booking.inbound_events
-        WHERE connection_id = ${id}::uuid AND payload ? 'guest'
-        ORDER BY payload->>'externalId', (payload->>'revision')::bigint DESC
-      ) x ORDER BY received_at DESC LIMIT ${MAX_BOOKINGS}`;
-    const reservations = await db.reservations.findMany({
+    const items = (await this.adapter.held(id)).slice(0, MAX_BOOKINGS);
+    const rows = await this.transaction.db.reservations.findMany({
       where: {
         store_id: storeId,
         source: 'site_controller',
-        external_id: { in: rows.map(({ payload }) => payload.externalId) },
+        external_id: { in: items.map(({ booking }) => booking.externalId) },
       },
       select: { id: true, external_id: true },
     });
-    const byExternal = new Map(
-      reservations.map((row) => [row.external_id, row.id]),
-    );
-    return rows.map(({ payload }) => ({
-      ...payload,
+    const byExternal = new Map(rows.map((row) => [row.external_id, row.id]));
+    return items.map(({ booking, storeStatus }) => ({
+      ...booking,
       guest: canReadContact
-        ? payload.guest
-        : { ...payload.guest, phoneE164: null, email: null },
-      reservationId: byExternal.get(payload.externalId) ?? null,
-      storeStatus: null,
+        ? booking.guest
+        : { ...booking.guest, phoneE164: null, email: null },
+      reservationId: byExternal.get(booking.externalId) ?? null,
+      storeStatus,
     }));
   }
 

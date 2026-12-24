@@ -6,6 +6,7 @@ import { GridList } from "@/components/collapsible-tabs/GridList";
 import { ImageCard } from "@/components/ImageCardGrid";
 import { EmptyState } from "@/components/EmptyState";
 import { DishRating } from "@/components/DishRating";
+import { labelWithPr, PrBadge } from "@/components/PrBadge";
 // #1629 / #1779 `dishes.name` は廃止。カテゴリの表記を locale で引く。
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
 import { DeletedMediaTombstone } from "@/components/DeletedMediaTombstone";
@@ -134,11 +135,15 @@ export function LikeTab() {
 			const gridItem = {
 				id: item.id,
 				imageUrl: entry.dish_media.thumbnailImageUrl ?? "",
-				title: resolveDishCategoryLabel(entry.dish.categoryLabels, i18n.locale) ?? undefined,
+				title: labelWithPr(
+					entry.dish_media.sponsorship,
+					resolveDishCategoryLabel(entry.dish.categoryLabels, i18n.locale) ?? i18n.t("ImageCardGrid.openItemDetails"),
+				),
 			};
 
 			return (
 				<ImageCard item={gridItem} onPress={() => handleItemPress(entry.dish_media.id, index)}>
+					<PrBadge sponsorship={entry.dish_media.sponsorship} style={styles.prBadge} />
 					<View style={styles.likeCardOverlay}>
 						{/* #1667 0 件のときは何も描かない。判定は DishRating に閉じてある */}
 						<DishRating
@@ -209,6 +214,7 @@ const styles = StyleSheet.create({
 	gridRow: {
 		gap: 1,
 	},
+	prBadge: { position: "absolute", top: 8, left: 8 },
 	likeCardOverlay: {
 		position: "absolute",
 		bottom: 8,

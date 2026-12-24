@@ -112,6 +112,12 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 const mockUploadFile = jest.fn();
 jest.mock("@/hooks/useFileUploader", () => ({ useFileUploader: () => ({ uploadFile: mockUploadFile }) }));
 const mockShowSnackbar = jest.fn();
+// #2197 募集への参加と自己申告は features/rewards の試験で見る。ここでは、受け取った値が投稿に入ることだけを見る
+const mockDisclosure: { input: object } = { input: {} };
+jest.mock("@/features/rewards/components/PostCampaign", () => ({
+	usePostDisclosure: () => mockDisclosure,
+	PostDisclosureFields: () => null,
+}));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
 jest.mock("@/features/profile/hooks/useEnsureOwnProfileLoaded", () => ({ useEnsureOwnProfileLoaded: jest.fn() }));
 jest.mock("@/features/profile/stores/useProfileStore", () => ({
@@ -532,6 +538,20 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 		// dishId / createdDishMediaId はサーバーが決める（クライアントに決めさせない）
 		expect(payload.review).not.toHaveProperty("dishId");
 		expect(payload.review).not.toHaveProperty("createdDishMediaId");
+	});
+
+	it("募集への参加と «無料の提供を受けた» の申告を、投稿の API に渡す", async () => {
+		mockDisclosure.input = { campaign: { id: "campaign-1", isOptedOut: false }, isSponsored: true };
+		try {
+			await mountWithNewPhoto();
+			mockCallBackend.mockResolvedValueOnce({ id: "dish-1", restaurant_id: "restaurant-1", category_id: "c-1" });
+			mockCallBackend.mockResolvedValueOnce({ id: "dish-media-1", dish_id: "dish-1", dishReview: { id: "r-1" } });
+			pressSubmit();
+			await act(async () => {});
+			expect(payloadOf("v1/dish-media")).toMatchObject(mockDisclosure.input);
+		} finally {
+			mockDisclosure.input = {};
+		}
 	});
 
 	it("サーバーがレビューを返さなければ、従来どおり /v1/dish-reviews を投げる（後方互換）", async () => {

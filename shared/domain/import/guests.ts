@@ -126,7 +126,7 @@ export function convertGuests(
 		const vip = parseFlag(rawVip);
 		if (vip.issue) {
 			reader.note("check", "is_vip", vip.issue, rawVip);
-			remarks.push(`大切な客: ${rawVip}`);
+			remarks.push(`重要顧客: ${rawVip}`);
 		}
 		const isBlocked = readBlocked(reader, remarks);
 

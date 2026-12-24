@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   BlockGuestInput,
   CreateGuestInput,
+  MarketingConsentInput,
   UpdateGuestInput,
 } from '@shared/contracts/guests';
 import type { Prisma } from '../../../../../shared/prisma/client';
@@ -163,6 +164,7 @@ export class GuestChangesService {
         select: { id: true },
       });
       await this.guests.recount(tx, main.root.id);
+      await this.guests.syncMarketing(tx, main.root.id);
       await this.record(tx, store, 'guest.merged', main.root.id, {
         otherGuestIds: groupIds(other),
       });
@@ -191,9 +193,48 @@ export class GuestChangesService {
       });
       await this.guests.recount(tx, group.root.id);
       await this.guests.recount(tx, otherId);
+      await this.guests.syncMarketing(tx, group.root.id);
+      await this.guests.syncMarketing(tx, otherId);
       await this.record(tx, store, 'guest.split', group.root.id, {
         otherGuestIds: [otherId],
       });
+    });
+  }
+
+  /**
+   * お知らせの同意と配信停止。いまの値だけでなく、いつ・どう申し出を受けたかを残す
+   * （送ってよいかを問われたときに、同意の記録を示す）
+   */
+  async setMarketing(
+    store: StoreContext,
+    guestId: string,
+    { isGranted, via }: MarketingConsentInput,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const { root } = await this.lockGroup(tx, store, guestId);
+      if (root.marketing_opt_in === isGranted) return;
+      await tx.guest_consents.create({
+        data: {
+          store_id: store.storeId,
+          guest_id: root.id,
+          kind: 'marketing',
+          version: '1',
+          is_granted: isGranted,
+          channel: `staff_${via}`,
+        },
+        select: { id: true },
+      });
+      await tx.guests.update({
+        where: { id: root.id },
+        data: { marketing_opt_in: isGranted, ...touched() },
+        select: { id: true },
+      });
+      await this.record(
+        tx,
+        store,
+        isGranted ? 'guest.marketing_granted' : 'guest.marketing_revoked',
+        root.id,
+      );
     });
   }
 

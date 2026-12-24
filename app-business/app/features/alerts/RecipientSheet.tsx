@@ -149,7 +149,11 @@ export function RecipientSheet({
 								label={eventName(event)}
 								checked={events.includes(event)}
 								onChange={(isOn) =>
-									setEvents(STORE_ALERT_EVENTS.filter((item) => (item === event ? isOn : events.includes(item))))
+									// この画面に文言が無い種類は選択肢に出ないため、変更せずに残す
+									setEvents([
+										...events.filter((item) => !STORE_ALERT_EVENTS.includes(item)),
+										...STORE_ALERT_EVENTS.filter((item) => (item === event ? isOn : events.includes(item))),
+									])
 								}
 							/>
 						))}
@@ -158,7 +162,7 @@ export function RecipientSheet({
 				)}
 				{recipient && (
 					<div>
-						<Button variant="quiet" className="-mx-2 px-2 text-danger" onClick={() => setIsRemoving(true)}>
+						<Button variant="quiet" className="-mx-2 px-2 text-danger!" onClick={() => setIsRemoving(true)}>
 							{t("remove")}
 						</Button>
 					</div>

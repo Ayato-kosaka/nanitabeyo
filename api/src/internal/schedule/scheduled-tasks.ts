@@ -1,6 +1,7 @@
 import type { Type } from '@nestjs/common';
 import { VoiceSweepController } from '../../v1/business/voice/voice-sweep.controller';
 import { InternalMenusController } from '../../v1/business/menus/internal-menus.controller';
+import { InternalAdsController } from '../ads/internal-ads.controller';
 import { InternalAlertsController } from '../alerts/internal-alerts.controller';
 import { InternalAnalyticsController } from '../analytics/internal-analytics.controller';
 import { InternalBookingController } from '../booking/internal-booking.controller';
@@ -94,6 +95,11 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
       (await find(InternalStaticMasterController)).publishConfig(),
   },
   {
+    path: 'ads/tick',
+    everyMinutes: 10,
+    run: async (find) => (await find(InternalAdsController)).tick(),
+  },
+  {
     path: 'payments/hourly',
     everyMinutes: HOUR,
     offsetMinutes: 7,
@@ -110,6 +116,27 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     everyMinutes: HOUR,
     offsetMinutes: 23,
     run: async (find) => (await find(InternalBookingController)).sweepVisits(),
+  },
+  {
+    path: 'booking/channels/reconcile',
+    everyMinutes: HOUR,
+    offsetMinutes: 41,
+    run: async (find) =>
+      (await find(InternalBookingController)).reconcileChannels(),
+  },
+  {
+    path: 'booking/guests/practice',
+    everyMinutes: HOUR,
+    offsetMinutes: 13,
+    run: async (find) =>
+      (await find(InternalBookingController)).linkPracticeGuests(),
+  },
+  {
+    path: 'booking/guests/retention',
+    everyMinutes: HOUR,
+    offsetMinutes: 47,
+    run: async (find) =>
+      (await find(InternalBookingController)).sweepRetention(),
   },
   {
     path: 'analytics/rollup',
@@ -135,8 +162,7 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     path: 'stores/imports/purge',
     everyMinutes: DAY,
     offsetMinutes: 4 * HOUR + 25,
-    run: async (find) =>
-      (await find(InternalStoresController)).purgeImports(),
+    run: async (find) => (await find(InternalStoresController)).purgeImports(),
   },
   {
     path: 'leads/purge',

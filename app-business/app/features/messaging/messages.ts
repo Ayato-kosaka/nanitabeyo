@@ -1,4 +1,4 @@
-import type { MessageError, MessageStatus } from "@shared/contracts/messaging";
+import type { BroadcastAudience, MessageError, MessageStatus } from "@shared/contracts/messaging";
 import type { EDITABLE_KINDS, MessageKind, MessageLanguage } from "@shared/domain/messaging";
 import { defineMessages } from "../../lib/i18n";
 
@@ -68,6 +68,7 @@ export const messagingMessages = defineMessages(
 		tabs: "表示",
 		texts: "文面",
 		sending: "配信の設定",
+		broadcast: "一斉送信",
 		log: "送信履歴",
 		practiceTitle: "お試し中のため、お客様には届きません",
 		practiceBody: "メールと SMS は実際には送信せず、送信履歴だけを残します。",
@@ -156,4 +157,50 @@ export const whenMessages = defineMessages<Extract<MessageKind, (typeof EDITABLE
 	reminder: "「配信の設定」で決めた時期に送信します。",
 	waitlist_open: "キャンセル待ちのお客様に、席が空いたことを連絡するときに送信します。",
 	walk_in_ready: "順番待ちのお客様に、順番が来たことを連絡するときに送信します。",
+});
+
+export const audienceMessages = defineMessages<BroadcastAudience["audience"]>({
+	all: "すべての顧客",
+	regular: "常連",
+	lapsed: "半年以上来店なし",
+	birthday: "誕生日が近い",
+	tag: "タグで選択",
+});
+/** お知らせの一斉送信 */
+export const broadcastMessages = defineMessages({
+	notYetTitle: "一斉送信は準備中です",
+	notYetBody: "下書きの作成と、送信対象の人数の確認を利用できます。お客様には送信されません。",
+	lead: "新しいメニューや催しのご案内を、お知らせの受信に同意したお客様へメールで送信します。",
+	create: "下書きを作成する",
+	drafts: "下書き",
+	empty: "下書きはありません",
+	emptyBody: "件名・本文・送信先を設定して、下書きとして保存できます。",
+	subject: "件名",
+	audience: "送信先",
+	tag: "タグ",
+	tagOf: "タグ「{tag}」",
+	savedAt: "保存日時",
+	toDrafts: "下書きの一覧に戻る",
+	missingTitle: "送信に必要な店舗の情報が不足しています",
+	missingAddress: "店舗の住所を登録してください。",
+	missingContact: "店舗の電話番号、または返信先のメールアドレスを登録してください。",
+	reach: "送信対象",
+	people: "{n}人",
+	matched: "条件に一致する顧客 {n}人のうち、メールを送信できる人数です。",
+	noConsent: "受信の同意なし",
+	stopped: "配信を停止",
+	noEmail: "メールアドレスなし",
+	blocked: "受付を停止",
+	sameEmail: "同じメールアドレス（1通に集約）",
+	storeOnly: "この店舗に予約の記録がある顧客が対象です。",
+	noSubject: "件名が表示されます",
+	noBody: "本文が表示されます",
+	footerNote:
+		"店舗名・住所・お問い合わせ先と、配信を停止するためのリンクは、すべてのメールの末尾に自動で追加されます。",
+	save: "下書きを保存する",
+	saved: "下書きを保存しました",
+	remove: "下書きを削除する",
+	removeTitle: "この下書きを削除しますか？",
+	removeBody: "削除した下書きは元に戻せません。",
+	removed: "下書きを削除しました",
 });

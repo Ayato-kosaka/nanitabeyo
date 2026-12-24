@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
   ChannelBooking,
+  ChannelEvent,
   ChannelEventReason,
   ChannelEventResult,
 } from '@shared/contracts/channels';
@@ -81,7 +82,15 @@ export class ChannelInboundService implements OnModuleInit {
       await this.report(connection, null, 'channel_unreadable');
       throw badRequest('VALIDATION_ERROR');
     }
-    const { id, booking } = event;
+    return this.take(connection, event);
+  }
+
+  /** 共通の形になった 1 通。照合で見つけた «届かなかった通知» も、ここから同じ道を通す */
+  async take(
+    connection: channel_connections,
+    { id, booking }: ChannelEvent,
+  ): Promise<ChannelReceipt> {
+    const connectionId = connection.id;
     const row = await this.transaction.run(async (tx) => {
       const [inserted] = await tx.inbound_events.createManyAndReturn({
         data: [

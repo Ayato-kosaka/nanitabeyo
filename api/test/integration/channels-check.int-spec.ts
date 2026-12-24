@@ -1,0 +1,322 @@
+import type {
+  ChannelConnection,
+  ChannelOverview,
+  PracticeSite,
+  PracticeSiteInput,
+} from '@shared/contracts/channels';
+import { OutboxDispatcher } from '../../src/core/ledger';
+import {
+  ChannelOutboundService,
+  DOWN_NOTICE_MS,
+} from '../../src/v1/business/channels/channel-outbound.service';
+import { ChannelReconcileService } from '../../src/v1/business/channels/channel-reconcile.service';
+import { startTestApi, type TestApi } from './support/api';
+import {
+  createTestStore,
+  passSecondFactor,
+  type TestStore,
+} from './support/store';
+
+let api: TestApi;
+let store: TestStore;
+beforeAll(async () => {
+  api = await startTestApi();
+});
+afterAll(() => api?.close());
+beforeEach(async () => {
+  store = await createTestStore(api, { isDemo: true });
+  await passSecondFactor(api, store.owner);
+  await store.owner.call('post', store.path('/channels/site-controller'), {
+    adapter: 'practice',
+  });
+  await settle();
+});
+
+async function settle() {
+  for (let i = 0; i < 6; i++) {
+    await api.db
+      .$executeRaw`UPDATE booking.outbox SET next_attempt_at = now() WHERE status = 'pending' AND store_id = ${store.storeId}::uuid`;
+    if ((await api.get(OutboxDispatcher).drain()) === 0) return;
+  }
+}
+const act = async (input: Partial<PracticeSiteInput>) => {
+  const reply = await store.staff.call<PracticeSite>(
+    'post',
+    store.path('/channels/practice-site'),
+    input,
+  );
+  expect(reply.status).toBe(200);
+  return reply.data;
+};
+const book = async (extra: object = {}) => {
+  const { bookings } = await act({
+    type: 'book',
+    startMs: store.at(18),
+    partySize: 2,
+    guestName: '見本 太郎',
+    ...extra,
+  });
+  return bookings[0];
+};
+const connection = async (): Promise<ChannelConnection> =>
+  (await store.owner.call<ChannelOverview>('get', store.path('/channels'))).data
+    .siteController!;
+const check = async () => {
+  const reply = await store.staff.call<ChannelOverview>(
+    'post',
+    store.path('/channels/site-controller/check'),
+  );
+  expect([reply.status, reply.code]).toEqual([200, null]);
+  return reply.data.siteController!.lastCheck!;
+};
+const reservations = async () =>
+  Object.values((await store.readLedger()).reservations);
+const inboxOf = async (code: string) =>
+  api.db.inbox_items.findMany({
+    where: {
+      store_id: store.storeId,
+      payload: { path: ['code'], equals: code },
+    },
+    orderBy: { created_at: 'asc' },
+  });
+const submit = async (command: Parameters<TestStore['mutation']>[0]) => {
+  const reply = await store.manager.call(
+    'post',
+    store.path('/mutations'),
+    store.mutation(command),
+  );
+  expect(reply.data.results[0].reason).toBeNull();
+};
+/** 照合は «いま動いたばかり» の予約を比べない。少し前に動いたことにする */
+const age = () =>
+  api.db
+    .$executeRaw`UPDATE booking.reservations SET updated_at = updated_at - interval '5 minutes' WHERE store_id = ${store.storeId}::uuid`;
+
+describe('予約の照合', () => {
+  it('届かなかった予約・変更・取消を、照合が台帳に入れる', async () => {
+    const lost = await book({ isLost: true });
+    expect(await reservations()).toEqual([]);
+    expect(await check()).toMatchObject({
+      siteCount: 1,
+      ledgerCount: 1,
+      recovered: 1,
+      mismatchCount: 0,
+    });
+    expect(await reservations()).toMatchObject([
+      { status: 'confirmed', externalId: lost.externalId, partySize: 2 },
+    ]);
+    await act({
+      type: 'change',
+      externalId: lost.externalId,
+      partySize: 4,
+      isLost: true,
+    });
+    expect(await check()).toMatchObject({ recovered: 1, mismatchCount: 0 });
+    expect(await reservations()).toMatchObject([{ partySize: 4 }]);
+    await act({ type: 'cancel', externalId: lost.externalId, isLost: true });
+    expect(await check()).toMatchObject({
+      siteCount: 0,
+      ledgerCount: 0,
+      recovered: 1,
+      mismatchCount: 0,
+    });
+    expect(await reservations()).toMatchObject([
+      { status: 'cancelled', cancelledBy: 'media' },
+    ]);
+    // 2 回目は何も起きない
+    expect(await check()).toMatchObject({ recovered: 0, mismatchCount: 0 });
+    expect(await inboxOf('channel_mismatch')).toEqual([]);
+  });
+
+  it('サイトに伝わっていない店の取消は送り直し、それで直れば知らせない', async () => {
+    const booking = await book();
+    await submit({
+      type: 'reservation.action',
+      id: booking.reservationId!,
+      action: 'cancel',
+    });
+    // まだ送る前の変更は、不一致に数えない
+    await age();
+    expect(await check()).toMatchObject({ resent: 0, mismatchCount: 0 });
+    // 送る控えが失われた
+    await api.db
+      .$executeRaw`DELETE FROM booking.outbox WHERE store_id = ${store.storeId}::uuid AND topic = 'channel.status'`;
+    expect(await check()).toMatchObject({ resent: 1, mismatchCount: 0 });
+    await settle();
+    expect(await check()).toMatchObject({
+      siteCount: 0,
+      resent: 0,
+      mismatchCount: 0,
+    });
+    expect(await inboxOf('channel_mismatch')).toEqual([]);
+  });
+
+  it('直らない不一致は受信箱に 1 件だけ出し、解消したら閉じる', async () => {
+    const booking = await book();
+    await api.db
+      .$executeRaw`UPDATE booking.reservations SET external_id = 'P-UNKNOWN' WHERE id = ${booking.reservationId}::uuid`;
+    await age();
+    // 練習のサイトの控えは、受け取った通知そのもの。サイトでは取消済み、という姿にする
+    await api.db.$executeRaw`
+      INSERT INTO booking.inbound_events (connection_id, event_id, topic, payload, status)
+      SELECT e.connection_id, 'unknown', e.topic, e.payload || '{"externalId":"P-UNKNOWN","status":"cancelled"}'::jsonb, e.status
+      FROM booking.inbound_events e WHERE e.payload->>'externalId' = ${booking.externalId} LIMIT 1`;
+    const found = await check();
+    expect(found.mismatches).toHaveLength(2);
+    expect(found.mismatches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'missing',
+          externalId: booking.externalId,
+          reservationId: null,
+        }),
+        expect.objectContaining({
+          kind: 'extra',
+          externalId: 'P-UNKNOWN',
+          reservationId: booking.reservationId,
+          startMs: store.at(18),
+          partySize: 2,
+        }),
+      ]),
+    );
+    await check();
+    const [item, ...others] = await inboxOf('channel_mismatch');
+    expect(others).toEqual([]);
+    expect(item).toMatchObject({
+      status: 'open',
+      kind: 'correction',
+      payload: { siteCount: 1, ledgerCount: 1, mismatchCount: 2 },
+    });
+    // 確認済みにしたら、同じ不一致では出し直さない
+    await submit({ type: 'inbox.resolve', id: item.id });
+    await check();
+    expect(await inboxOf('channel_mismatch')).toMatchObject([
+      { status: 'done' },
+    ]);
+    await submit({ type: 'inbox.reopen', id: item.id });
+    await api.db
+      .$executeRaw`UPDATE booking.reservations SET external_id = ${booking.externalId} WHERE id = ${booking.reservationId}::uuid`;
+    expect(await check()).toMatchObject({ mismatchCount: 0 });
+    expect(await inboxOf('channel_mismatch')).toMatchObject([
+      { status: 'done' },
+    ]);
+  });
+
+  it('前のシステムから移した予約は、サイトに無くても不一致に数えない', async () => {
+    const booking = await book();
+    await act({ type: 'cancel', externalId: booking.externalId });
+    await settle();
+    await api.db.$executeRaw`
+      UPDATE booking.reservations SET external_id = 'MOVED-1', status = 'confirmed', cancelled_at = NULL, cancelled_by = NULL
+      WHERE id = ${booking.reservationId}::uuid`;
+    await age();
+    expect(await check()).toMatchObject({ siteCount: 0, mismatchCount: 0 });
+  });
+
+  it('毎時の定期は全部の店を回り、相手が落ちている店は通信エラーとして残す', async () => {
+    const lost = await book({ isLost: true });
+    const down = await createTestStore(api, { isDemo: true });
+    await passSecondFactor(api, down.owner);
+    await down.owner.call('post', down.path('/channels/site-controller'), {
+      adapter: 'practice',
+    });
+    await down.owner.call('post', down.path('/channels/practice-site'), {
+      type: 'outage',
+      isDown: true,
+    });
+    const swept = await api.get(ChannelReconcileService).sweep();
+    expect(swept.checked).toBeGreaterThan(0);
+    expect(await reservations()).toMatchObject([
+      { externalId: lost.externalId },
+    ]);
+    const { data } = await down.owner.call<ChannelOverview>(
+      'get',
+      down.path('/channels'),
+    );
+    expect(data.siteController).toMatchObject({
+      status: 'error',
+      lastCheck: null,
+    });
+    const refused = await down.owner.call(
+      'post',
+      down.path('/channels/site-controller/check'),
+    );
+    expect([refused.status, refused.code]).toEqual([
+      503,
+      'CHANNEL_UNREACHABLE',
+    ]);
+  });
+
+  it('閲覧だけの人は照合を始められない', async () => {
+    const reply = await store.viewer.call(
+      'post',
+      store.path('/channels/site-controller/check'),
+    );
+    expect(reply.status).toBe(403);
+  });
+});
+
+describe('通信の停止', () => {
+  const sweep = () => api.get(ChannelOutboundService).sweep();
+  /** 停止が始まった時刻と、最後に失敗した時刻を前へずらす */
+  const shift = (ms: number) =>
+    api.db
+      .$executeRaw`UPDATE booking.channel_connections SET last_error_at = last_error_at - ${ms / 1000} * interval '1 second',
+      config = jsonb_set(config, '{downSinceMs}', to_jsonb((config->>'downSinceMs')::float8 - ${ms})) WHERE store_id = ${store.storeId}::uuid`;
+
+  it('10 分続いたら受信箱に 1 件出し、戻ったら自動で閉じて送り直す', async () => {
+    await act({ type: 'outage', isDown: true });
+    await submit(store.newReservation());
+    await settle();
+    expect(await connection()).toMatchObject({
+      status: 'error',
+      waitingOutbound: 1,
+    });
+    expect((await connection()).downSinceMs).not.toBeNull();
+    await sweep();
+    expect(await inboxOf('channel_down')).toEqual([]);
+    await shift(DOWN_NOTICE_MS + 1000);
+    await sweep();
+    await sweep();
+    expect(await inboxOf('channel_down')).toMatchObject([
+      { status: 'open', kind: 'correction' },
+    ]);
+    // 送るものが無くなっていても、見回りが戻ったかを確かめに行く
+    await api.db
+      .$executeRaw`DELETE FROM booking.outbox WHERE store_id = ${store.storeId}::uuid`;
+    await act({ type: 'outage', isDown: false });
+    await shift(DOWN_NOTICE_MS);
+    await sweep();
+    await settle();
+    expect(await connection()).toMatchObject({
+      status: 'active',
+      downSinceMs: null,
+      waitingOutbound: 0,
+    });
+    expect(await inboxOf('channel_down')).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('連携を解除すると、知らせも閉じる', async () => {
+    await act({ type: 'outage', isDown: true });
+    await submit(store.newReservation());
+    await settle();
+    await shift(DOWN_NOTICE_MS + 1000);
+    await sweep();
+    await store.owner.call(
+      'put',
+      store.path('/channels/site-controller/status'),
+      { status: 'disconnected' },
+    );
+    expect(await inboxOf('channel_down')).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('最後に受けた時刻と、最後に送れた時刻を分けて見せる', async () => {
+    const before = await connection();
+    expect(before.lastReceivedMs).toBeNull();
+    expect(before.lastSentMs).not.toBeNull();
+    await book();
+    expect((await connection()).lastReceivedMs).toBeGreaterThan(
+      Date.now() - 60_000,
+    );
+  });
+});
