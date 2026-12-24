@@ -6,7 +6,6 @@ import type { BusinessPermission } from '@shared/domain/permissions';
 import { JWT_STRATEGY } from '../auth/auth.constants';
 import type { RequestUser } from '../auth/auth.types';
 import { CLS_KEY_REQUEST_ID, CLS_KEY_USER_ID } from '../cls/cls.constants';
-import { AppLoggerService } from '../logger/logger.service';
 import {
   BusinessAccessRepository,
   type Login,
@@ -28,6 +27,7 @@ import {
 } from './business-error';
 import type { ActorContext } from './actor';
 import { AuditService } from './audit.service';
+import { BackgroundWrites } from './background-writes';
 import {
   BusinessContextService,
   type DeviceAccess,
@@ -68,8 +68,8 @@ export class BusinessAccessGuard implements CanActivate {
     private readonly access: BusinessAccessRepository,
     private readonly context: BusinessContextService,
     private readonly cls: ClsService,
-    private readonly logger: AppLoggerService,
     private readonly audit: AuditService,
+    private readonly writes: BackgroundWrites,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -351,16 +351,13 @@ export class BusinessAccessGuard implements CanActivate {
     permission: BusinessPermission,
   ): void {
     if (isReading(permission)) return;
-    this.audit
-      .recordDenied(
+    this.writes.start(
+      'AuditWriteFailed',
+      this.audit.recordDenied(
         { ...target, permission, actor },
         originOf(request, login?.sessionId ?? null, this.cls),
-      )
-      .catch((error: Error) =>
-        this.logger.warn('AuditWriteFailed', 'BusinessAccessGuard', {
-          name: error.name,
-        }),
-      );
+      ),
+    );
   }
 
   private enter(
@@ -380,13 +377,13 @@ export class BusinessAccessGuard implements CanActivate {
       origin: originOf(request, login?.sessionId ?? null, this.cls),
     });
     // 使った時刻は控え。書けなくても、本来の操作を止めない
-    this.access
-      .touch(actor, { login, staffSession: staffSessionOf(request) })
-      .catch((error: Error) =>
-        this.logger.warn('LastSeenUpdateFailed', 'BusinessAccessGuard', {
-          name: error.name,
-        }),
-      );
+    this.writes.start(
+      'LastSeenUpdateFailed',
+      this.access.touch(actor, {
+        login,
+        staffSession: staffSessionOf(request),
+      }),
+    );
   }
 }
 

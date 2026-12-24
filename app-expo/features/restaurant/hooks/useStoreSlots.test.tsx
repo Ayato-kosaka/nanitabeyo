@@ -40,10 +40,11 @@ const STORE = {
 	lastDate: "2027-01-25",
 	next: null,
 };
-/** 口ごとの返事。予約のほかは、どれも «まだ何も載せていない店» */
+/** API ごとの返事。予約とクーポンのほかは、どれも «まだ何も載せていない店» */
 const answer = (state: string) => (endpoint: string) => {
 	if (endpoint.endsWith("/booking")) return Promise.resolve(state === "off" ? { state } : { ...STORE, state });
 	if (endpoint.endsWith("/menus")) return Promise.resolve({ menus: [], updatedMs: null });
+	if (endpoint.endsWith("/coupons")) return Promise.resolve({ items: [{ id: "c1" }] });
 	if (endpoint.endsWith("/photos")) return Promise.resolve({ cover: null, photos: [] });
 	return Promise.resolve([]);
 };
@@ -52,7 +53,7 @@ beforeAll(() => {
 	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-describe("店のページの差し込み口", () => {
+describe("店のページの追加区画", () => {
 	beforeEach(() => jest.clearAllMocks());
 
 	it.each([undefined, false])("店が使っていない店（%s）では、1 つも問い合わせず、何も差し込まない", (isManaged) => {
@@ -72,19 +73,24 @@ describe("店のページの差し込み口", () => {
 		expect(result.current.isSettled).toBe(false);
 		await settle();
 		expect(result.current.isSettled).toBe(true);
+		expect(result.current.slots.coupons).toBeTruthy();
 		act(() => result.current.slots.reservation?.onPress());
 		expect(mockPush).toHaveBeenCalledWith(
 			expect.objectContaining({ pathname: "/[locale]/restaurant/[restaurantId]/reserve" }),
 		);
 	});
 
-	it.each(["off", "paused"])("予約を受けていない・止めている店（%s）では、予約のボタンを出さない", async (state) => {
-		mockCallBackend.mockImplementation(answer(state));
-		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
-		await settle();
-		expect(result.current.isSettled).toBe(true);
-		expect(result.current.slots.reservation).toBeFalsy();
-	});
+	it.each(["off", "paused"])(
+		"予約を受けていない・止めている店（%s）では、予約のボタンも、予約で使うクーポンも出さない",
+		async (state) => {
+			mockCallBackend.mockImplementation(answer(state));
+			const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
+			await settle();
+			expect(result.current.isSettled).toBe(true);
+			expect(result.current.slots.reservation).toBeFalsy();
+			expect(result.current.slots.coupons).toBeFalsy();
+		},
+	);
 
 	it("予約の API が落ちていても、店のページはこれまでどおり使える", async () => {
 		mockCallBackend.mockRejectedValue(new Error("down"));

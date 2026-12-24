@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { isApiError } from "../../lib/api";
 import { Button, Notice } from "../../ui";
+import { CouponPicker, useStoreCoupons } from "../coupons/GuestCoupons";
 import { Alternatives } from "./Alternatives";
 import { guestProblem, isReason, tokenPathOf, useCalendar, useGuestApi, useSlots } from "./api";
 import { Block } from "./Block";
@@ -20,6 +21,7 @@ import { useHold, type HeldSeat, type HoldChoice } from "./useHold";
 import { WaitForm } from "./WaitForm";
 
 type Screen = BookingStep | "wait";
+const isCouponRefused = (error: unknown) => isApiError(error) && error.code === "COUPON_NOT_USABLE";
 const SCREENS: readonly string[] = ["time", "course", "contact", "wait"] satisfies Screen[];
 
 /**
@@ -53,6 +55,7 @@ export function BookingFlow({ page }: { page: GuestBookingPage }) {
 	const [courseId, setCourseId] = useState<string | null>(null);
 	const [seatTypeId, setSeatTypeId] = useState<string | null>(null);
 	const [contact, setContact] = useState<Contact>(emptyContact);
+	const [wantedCouponId, setWantedCouponId] = useState<string | null>(null);
 	const [busyMs, setBusyMs] = useState<number | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 	const [problem, setProblem] = useState<unknown>(null);
@@ -70,6 +73,10 @@ export function BookingFlow({ page }: { page: GuestBookingPage }) {
 		// 復元は 1 度だけ。押さえ直したあとは、画面の側がすでに同じ値を持っている
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [isRestored]);
+
+	const coupons = useStoreCoupons(page.key, hold && format.split(hold.startMs, page.timeZone).date);
+	// 日を変えて使えなくなったクーポンは、選んだままにしない
+	const couponId = coupons.find(({ id }) => id === wantedCouponId)?.id ?? null;
 
 	const now = useNow(hold !== null);
 	const isOver = hold !== null && hold.expiresMs <= now;
@@ -170,11 +177,16 @@ export function BookingFlow({ page }: { page: GuestBookingPage }) {
 	const confirm = async (held: HeldSeat) => {
 		const result = await call<GuestCreateResult>(tokenPathOf(held.token, "/confirm"), {
 			method: "POST",
-			body: { ...toContactBody(contact, format.locale), agreedPolicyId: held.terms?.policyId ?? null },
+			body: { ...toContactBody(contact, format.locale), agreedPolicyId: held.terms?.policyId ?? null, couponId },
 		});
 		drop();
 		if (result.payment) void navigate(`/pay/${result.payment.payToken}?next=/m/${result.token}`, { replace: true });
 		else void navigate(`/m/${result.token}`, { replace: true, state: { isNew: true } });
+	};
+	/** クーポンが使えなかったときも、席は押さえたまま。選択を外すので、もう一度押せば付けずに予約が決まる */
+	const refuse = (error: unknown) => {
+		if (isCouponRefused(error)) setWantedCouponId(null);
+		setProblem(error);
 	};
 	const submit = async () => {
 		if (!hold) return;
@@ -184,12 +196,13 @@ export function BookingFlow({ page }: { page: GuestBookingPage }) {
 			await confirm(hold);
 		} catch (error) {
 			const isGone = isReason(error, "invalid_transition", "full") || (isApiError(error) && error.kind === "not_found");
-			if (!isGone) return setProblem(error);
+			if (!isGone) return refuse(error);
 			// 押さえが先に外れていた。まだ空いていれば取り直して、そのまま決める。客に同じボタンを 2 回押させない
 			drop();
 			try {
 				await confirm(await take(hold.choice));
 			} catch (again) {
+				if (isCouponRefused(again)) return refuse(again);
 				go("time", { replace: true });
 				setProblem(again);
 			}
@@ -299,6 +312,9 @@ export function BookingFlow({ page }: { page: GuestBookingPage }) {
 							contact={contact}
 							onContact={setContact}
 							onSubmit={() => void submit()}
+							coupons={
+								coupons.length > 0 && <CouponPicker coupons={coupons} value={couponId} onChange={setWantedCouponId} />
+							}
 							problem={problemNotice}
 							isBusy={isBusy}
 							isBlocked={isOver}

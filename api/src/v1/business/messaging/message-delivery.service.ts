@@ -377,7 +377,7 @@ export class MessageDeliveryService implements OnModuleInit {
   private kickLater(entries: readonly OutboxEntry[]): void {
     if (env.BOOKING_OUTBOX_DISPATCH !== 'inline') return;
     if (!entries.some((entry) => entry.notBefore)) return;
-    setTimeout(() => this.dispatcher.kick(), STAFF_DELAY_MS + 1_000).unref();
+    this.dispatcher.kickAfter(STAFF_DELAY_MS + 1_000);
   }
 }
 

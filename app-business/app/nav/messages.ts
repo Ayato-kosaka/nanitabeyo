@@ -45,8 +45,8 @@ export const navMessages = defineMessages(
 		menuImport: "写真から読み取る",
 		menu: "メニューの編集",
 		// 数字
-		analytics: "今週の 1 枚",
-		discovery: "なに食べよでの動き",
+		analytics: "週間レポート",
+		discovery: "なに食べよの掲載実績",
 		reservationStats: "予約の分析",
 		dayReport: "日報",
 		exports: "書き出しの履歴",

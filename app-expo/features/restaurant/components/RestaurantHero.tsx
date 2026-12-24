@@ -41,7 +41,7 @@ type Props = {
  *
  * 【設計】動画はここで再生しない。再生すると端末で流れている音楽を止めてしまううえ
  * （`components/VideoPlayer.tsx` は音つきで、ほかの音と混ぜない）、店を開いただけで
- * 動画の通信が始まる。表紙と再生の印を出し、押したら投稿の画面で再生する。
+ * 動画の通信が始まる。表紙と再生のアイコンを出し、押したら投稿の画面で再生する。
  */
 export function RestaurantHero({ restaurantName, media, isLoading }: Props) {
 	const styles = useThemedStyles(createStyles);

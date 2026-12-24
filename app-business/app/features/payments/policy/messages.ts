@@ -129,7 +129,7 @@ export const policyMessages = defineMessages(
 		problem_no_show_lower_than_tier: "無断キャンセルの割合は、ほかの区分以上にしてください。",
 		problem_basis_required: "金額の根拠を入力してください。お客様から問い合わせがあったときの説明になります。",
 		caution_contacted_full_rate:
-			"事前に連絡のあった取り消しで 100% を請求すると、トラブルになりやすくなります。空いた席に別の予約が入る場合があるためです。",
+			"事前に連絡のあったキャンセルで 100% を請求すると、トラブルになりやすくなります。空いた席に別の予約が入る場合があるためです。",
 		caution_seat_rate_high:
 			"席のみの予約で 70% を超えると、使っていない食材費まで請求しているとみなされやすくなります。",
 	},

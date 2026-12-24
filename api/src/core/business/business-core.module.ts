@@ -5,6 +5,7 @@ import { AuthModule } from '../auth/auth.module';
 import { LoggerModule } from '../logger/logger.module';
 import { BusinessAccessRepository } from './access.repository';
 import { AuditService } from './audit.service';
+import { BackgroundWrites } from './background-writes';
 import { BusinessAccessGuard } from './business-access.guard';
 import { BusinessContextService } from './business-context';
 import { BusinessTransaction } from './business-transaction';
@@ -25,6 +26,7 @@ import { RouteAccessCheck } from './route-access.check';
     BusinessContextService,
     BusinessTransaction,
     AuditService,
+    BackgroundWrites,
     RouteAccessCheck,
   ],
   exports: [
@@ -33,6 +35,7 @@ import { RouteAccessCheck } from './route-access.check';
     BusinessContextService,
     BusinessTransaction,
     AuditService,
+    BackgroundWrites,
     RouteAccessCheck,
     ThrottlerModule,
   ],

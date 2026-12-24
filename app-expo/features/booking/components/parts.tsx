@@ -59,7 +59,7 @@ export function Block({
 	);
 }
 
-/** 押すと決まる・選べる札 */
+/** 押すと決まる・選べるボタン */
 export function Chip({
 	label,
 	note,

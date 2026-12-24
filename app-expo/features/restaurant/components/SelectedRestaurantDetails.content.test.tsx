@@ -4,7 +4,7 @@
 守るもの
 - 情報を持たない店で、見出しだけ・空の枠だけを残さない
 - 下の主ボタンは 1 つ。予約 → 電話 → 経路 の順に決まり、電話の有無が分かるまでは出さない
-- 予約・メニュー・クーポン・写真集の差し込み口は、渡した店でだけ、決めた順に出る
+- 予約・メニュー・クーポン・写真集の追加区画は、渡した店でだけ、決めた順に出る
 */
 import React, { act } from "react";
 import { Text } from "react-native";
@@ -283,7 +283,7 @@ describe("#2194 上部の写真・動画", () => {
 	});
 });
 
-describe("#2194 差し込み口", () => {
+describe("#2194 追加区画", () => {
 	const slot = (title: string) => (
 		<RestaurantSection title={title}>
 			<Text>{`${title}の中身`}</Text>

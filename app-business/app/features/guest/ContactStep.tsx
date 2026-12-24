@@ -22,6 +22,7 @@ export function ContactStep({
 	contact,
 	onContact,
 	onSubmit,
+	coupons,
 	problem,
 	isBusy,
 	isBlocked,
@@ -31,6 +32,8 @@ export function ContactStep({
 	contact: Contact;
 	onContact: (contact: Contact) => void;
 	onSubmit: () => void;
+	/** クーポンの選択。使えるものが無い店舗・来店日では null */
+	coupons: ReactNode;
 	problem: ReactNode;
 	isBusy: boolean;
 	isBlocked: boolean;
@@ -128,6 +131,7 @@ export function ContactStep({
 				</Field>
 			</div>
 
+			{coupons}
 			<Policy page={page} hold={hold}>
 				{needsAgreement && (
 					<div tabIndex={-1} data-invalid={Boolean(errors.agree)} className="outline-none">

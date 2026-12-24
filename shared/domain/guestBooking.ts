@@ -301,7 +301,7 @@ export function guestClock(minute: number): { clock: string; isNextDay: boolean 
  * 短い名前にするのは、QR の目を粗くして紙に刷っても読めるようにするため。
  */
 export type BookingLink = {
-	/** 店が作った入口の目印（`booking.entry_links.code`） */
+	/** 店が作った予約リンクの識別コード（`booking.entry_links.code`） */
 	entryCode?: string | null;
 	/** 予約のもとになった投稿 */
 	dishMediaId?: string | null;

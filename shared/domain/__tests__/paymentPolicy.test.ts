@@ -116,7 +116,7 @@ describe("客に見せる文", () => {
 	});
 	it("はじめの値: 席だけは、連絡があれば無料", () => {
 		assert.deepEqual(policyText({ ...base, policy: seat }, "average").fees, [
-			{ when: "ご連絡のあるお取り消し", fee: "無料" },
+			{ when: "ご連絡のあるキャンセル", fee: "無料" },
 			{ when: "ご連絡なくお越しにならない場合", fee: "平均のご利用額（お一人）の50%" },
 		]);
 	});
