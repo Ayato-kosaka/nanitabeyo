@@ -1,11 +1,24 @@
 import { Module } from '@nestjs/common';
 import { BusinessCoreModule } from '../../core/business/business-core.module';
 import { AuditModule } from './audit/audit.module';
+import { GuestsModule } from './guests/guests.module';
+import { ContentModule } from './content/content.module';
 import { IdentityModule } from './identity/identity.module';
 import { LedgerModule } from './ledger/ledger.module';
+import { MediaModule } from './media/media.module';
+import { MenusModule } from './menus/menus.module';
 
 /** #2194 店向けの口（/v1/business）。業務の範囲ごとに 1 モジュールを足す */
 @Module({
-  imports: [BusinessCoreModule, IdentityModule, AuditModule, LedgerModule],
+  imports: [
+    BusinessCoreModule,
+    IdentityModule,
+    AuditModule,
+    LedgerModule,
+    GuestsModule,
+    MediaModule,
+    MenusModule,
+    ContentModule,
+  ],
 })
 export class BusinessModule {}

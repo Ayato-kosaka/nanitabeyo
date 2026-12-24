@@ -57,16 +57,15 @@ type Named = { id: string; name: string; nameKana: string | null };
 /**
  * 同じ電話・メールの客のうち、この名前の人。家族や会社の番号で «別の人の好みとアレルギー» を
  * 出さないよう、名前が食い違う人には結び付けない（重複の候補として人に見せる）。
+ * まとめた人は、名前ごとに同じ ID で渡す（どの名前で予約しても同じ人になる）。
  */
 export function findSameGuest<T extends Named>(
 	candidates: readonly T[],
 	name: string | null,
 	nameKana: string | null = null,
 ): T | null {
-	if (candidates.length === 0) return null;
 	// 名前を聞いていない予約は、その番号の客が 1 人だけのときに限る
-	if (!name?.trim()) return candidates.length === 1 ? candidates[0]! : null;
+	if (!name?.trim()) return new Set(candidates.map(({ id }) => id)).size === 1 ? candidates[0]! : null;
 	const same = candidates.filter((guest) => areSamePerson(guest, { name, nameKana }));
-	if (same.length === 1) return same[0]!;
 	return same.find((guest) => guest.name.replace(/\s/g, "") === name.replace(/\s/g, "")) ?? same[0] ?? null;
 }

@@ -34,4 +34,6 @@ test("同じ電話でも、名前の違う家族には結び付けない。か�
 	assert.equal(findSameGuest(family, null), null);
 	assert.equal(findSameGuest(family.slice(0, 1), null)?.id, "a");
 	assert.equal(findSameGuest([], "見本 太郎"), null);
+	const merged = family.map((guest) => ({ ...guest, id: "a" }));
+	assert.equal(findSameGuest(merged, null)?.id, "a");
 });
