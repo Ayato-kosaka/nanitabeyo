@@ -80,7 +80,7 @@ Cloud Run の API は 503 を返し続けた。設定ミスではない。**置�
 | どこ      | 名前                    | 何に使うか                                                                                                      |
 | --------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Cloud Run | `DATABASE_URL`          | API の実行時接続                                                                                                |
-| GitHub    | `POSTGRES_DATABASE_URL` | migration・db-script・エビデンス収集（実際に繋ぐ）                                                              |
+| GitHub    | `POSTGRES_DATABASE_URL` | migration・db-script・エビデンス収集・API を出す前の DB の検査（実際に繋ぐ）                                    |
 | GitHub    | `PRISMA_DATABASE_URL`   | `api-deploy.yml` の `prisma generate` 用。**DB へは繋がない**（`prisma.config.ts` の `env()` を満たすためだけ） |
 
 <!-- BEGIN generated: assert-env-store-map -->
@@ -158,7 +158,7 @@ CI 自身の資格情報である。**ここへ API の鍵を足しても、API 
 | `GCP_WIF_PROVIDER` | api-deploy.yml, bq-query.yml, db-script-run.yml, error-triage.yml |
 | `GCS_BUCKET_NAME_PROD` | pg-table-export.yml, pg-table-import.yml |
 | `PLACES_TEXT_SEARCH_API_KEY` | db-script-run.yml |
-| `POSTGRES_DATABASE_URL` | db-instance-snapshot.yml, db-migrate.yml, db-script-run.yml, pg-table-export.yml, pg-table-import.yml, restaurant-reports-file.yml, verify-share-link-seo.yml |
+| `POSTGRES_DATABASE_URL` | api-deploy.yml, db-instance-snapshot.yml, db-migrate.yml, db-script-run.yml, pg-table-export.yml, pg-table-import.yml, restaurant-reports-file.yml, verify-share-link-seo.yml |
 | `PRISMA_DATABASE_URL` | api-deploy.yml |
 | `TEST_USER_EMAIL` | claude-worker.yml, e2e-mobile-test.yml, e2e-web-test.yml |
 | `TEST_USER_PASSWORD` | claude-worker.yml, e2e-mobile-test.yml, e2e-web-test.yml |

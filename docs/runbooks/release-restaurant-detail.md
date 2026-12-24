@@ -1,0 +1,55 @@
+# 一般向けの店の詳細を本番へ出す順番
+
+対象は一般向けのアプリと web の店の画面（店の詳細・情報の報告・営業時間）。読者はリリースの担当者。
+どのブランチから出すかは [deploy-branches.md](../specs/deploy-branches.md) が正で、ここには書かない。
+
+**この文書は «出すと決まったあと» の順番である。** 本番の DB へ流す時期はオーナーが決める。
+この文書を根拠に、こちらから適用を提案しない（`CLAUDE.md` の「DB を変更するときの規則」）。
+
+```text
+1 DB: 住所の列に既定値   ─┐
+2 DB: 報告の表を作る     ─┤ 先に DB。逆にすると新しい API が動かない
+                         ▼
+3 API ──▶ 4 web ──▶ 5 アプリ（同じ日のうちに）
+                         │
+                         ▼ 数字を 1 週間見てから、別の日に
+6 営業時間のデータ ──▶ 7 DB: 古い列を消す（戻せない）
+```
+
+「承認」が «要» の行は、その 1 回ごとにオーナーの承認が要る。前の承認は使い回せない。
+
+| #   | 承認 | やること                                                                                                                                                                                        | 順番を守らないと起きること           | 戻し方                                          |
+| --- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------- |
+| 1   | 要   | `20260924T0000_relax_restaurants_address_components.sql` **だけ**を流す                                                                                                                         | 新しい店の登録が全部失敗する         | 既定値を外す                                    |
+| 2   | 要   | `20260924T0200_create_restaurant_reports.sql` **だけ**を流す。間の `T0100` は列を消すので**一緒に流さない**                                                                                     | 「この情報が違う」の送信が 500       | 空の表を消す                                    |
+| 3   |      | `api-deploy.yml`（`target=production`）。«DB に足りているか» の検査が 1・2 の漏れをここで止める                                                                                                 | 5 の報告のボタンが見えるのに送れない | 前のリビジョンへ 100%                           |
+| 4   |      | main を PR で `web` へ → `firebase-hosting-deploy.yml`（`target=production`）                                                                                                                   | 6 で古い営業時間の見た目が出る       | 1 つ前の版で出し直す                            |
+| 5   |      | main を PR で `release/X.Y` へ → `audit-ota-inputs.sh` で OTA で配れる変更か確かめる → `eas-update.yml`（`channel=production`）                                                                 | —                                    | 1 つ前の版で配り直す                            |
+| 6   | 要   | 営業時間のデータを入れる。**本番へ入れるスクリプトがまだ無い**（いまの 2 本は本番を拒否する）ので、できるまで飛ばす。入れると、時間外と分かった店が検索から外れる。前後 1 週間の 0 件率を比べる | —                                    | `source` が `osm` と `official_site` の行を消す |
+| 7   | 要   | `20260924T0100_drop_google_derived_columns.sql` を流す。3 の版が出ていないと `db-migrate.yml` が自分で止まる                                                                                    | —                                    | **戻せない。** 急がない                         |
+
+1・2 の流し方。1 本だけ流すときは `from_file` と `to_file` に同じ名前を入れる。
+先に `dry_run=true` で、出る一覧が 1 本だけであることと、適用先が `public` であることを見る。
+
+```bash
+FILE=20260924T0000_relax_restaurants_address_components.sql
+gh workflow run db-migrate.yml --ref main -f target_schema=public \
+  -f from_file="$FILE" -f to_file="$FILE" -f dry_run=true -f regenerate_prisma=false
+# ログを見て、承認を得たあとに
+gh workflow run db-migrate.yml --ref main -f target_schema=public \
+  -f from_file="$FILE" -f to_file="$FILE" -f dry_run=false -f regenerate_prisma=false -f confirm_public=true
+```
+
+5 まで出たら、届いた報告を見る担当を決める。**この workflow を流すまで、報告は溜まっても誰にも見えない。**
+
+```bash
+gh workflow run restaurant-reports-file.yml --ref main -f target=production -f mode=dry-run
+gh workflow run restaurant-reports-file.yml --ref main -f target=production -f mode=apply -f confirm_production=true
+```
+
+許可ダイアログの文言など、ネイティブの変更は OTA では届かない。別の日に EAS Build が要る（承認も別）。
+
+## 出したあと
+
+- 出した版と main の差は、`release-drift-check.yml` が毎日 1 本の Issue に書く（最初の 1 回は `mode=start` で起動する）
+- API のエラーは [error-triage](../../.claude/skills/error-triage/SKILL.md) の手順で、出した当日と翌日に見る
