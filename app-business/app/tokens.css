@@ -28,9 +28,9 @@
 	--brand-press: #a93518;
 	--brand-tint: #fde7e1;
 	--on-brand-tint: #b4400f;
-	/* 主ボタン。面ごとに上書きする */
-	--cta: var(--brand-strong);
-	--cta-press: var(--brand-press);
+	/* 主ボタン。一般向けアプリと同じブランドの色（2026-12-24 オーナー決定。濃い色や黒に変えない） */
+	--cta: var(--brand);
+	--cta-press: var(--brand-strong);
 	--on-cta: #ffffff;
 	/* 意味の色 */
 	--danger: #b91c1c;
@@ -125,11 +125,9 @@
 	--lh-body: 1.6;
 }
 
-/* ===== 台帳と管理画面（iPad 横・長時間）。主ボタンは黒。赤は遅れ・無断・アレルギーと取り違える ===== */
+/* ===== 台帳と管理画面（iPad 横・長時間）。遅れ・無断・アレルギーは色だけに頼らず、文字とアイコンでも示す ===== */
 [data-face="ledger"] {
 	--bg: #f8f9fa;
-	--cta: #1f2937;
-	--cta-press: #111827;
 	--gutter: 16px;
 	/* 骨組み */
 	--bar-h: 56px;
@@ -207,9 +205,6 @@
 	--e2: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 [data-theme="dark"][data-face="ledger"] {
-	--cta: #e6e8eb;
-	--cta-press: #ffffff;
-	--on-cta: #111827;
 	--grid: #2c3036;
 	--grid-hour: #454b54;
 	--now: #f05537;
