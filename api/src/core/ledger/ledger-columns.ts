@@ -89,6 +89,7 @@ const RESERVATIONS: Columns<Reservation> = {
   seatedMs: 'ms',
   paidMs: 'ms',
   leftMs: 'ms',
+  confirmedMs: 'ms',
   cancelledMs: 'ms',
   cancelledBy: 'text',
   cancelReason: 'text',

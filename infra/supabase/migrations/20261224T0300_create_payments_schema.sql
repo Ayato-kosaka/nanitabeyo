@@ -71,7 +71,8 @@ CREATE TABLE IF NOT EXISTS payments.reservation_policies (
   conditions          jsonb NOT NULL DEFAULT '{}'::jsonb,
   amount_minor        bigint NULL CHECK (amount_minor IS NULL OR amount_minor >= 0),
   amount_per          text NOT NULL DEFAULT 'person' CHECK (amount_per IN ('person', 'party')),
-  -- [{"unit": "day", "before": 1, "rate_bp": 3000}, {"unit": "hour", "before": 24, "rate_bp": 5000}]
+  -- [{"unit": "day", "before": 1, "rate_bp": 3000, "minute": 1080}, {"unit": "hour", "before": 24, "rate_bp": 5000}]
+  -- minute は «その日の何分から»（day だけ。省けば営業日の始まりから）
   cancel_tiers        jsonb NOT NULL DEFAULT '[]'::jsonb,
   no_show_rate_bp     integer NOT NULL DEFAULT 0 CHECK (no_show_rate_bp BETWEEN 0 AND 10000),
   -- 席だけの予約で、率をかける元になる平均の客単価と、その根拠の説明
@@ -121,12 +122,16 @@ CREATE TABLE IF NOT EXISTS payments.payments (
   terms_snapshot      jsonb NOT NULL DEFAULT '{}'::jsonb,
   agreed_at           timestamptz NULL,
   failure_code        text NULL,
+  -- 自動で取れなかったとき、客が自分で払うページ（/pay/<合言葉>）。合言葉はハッシュだけを持つ
+  link_token_hash     text NULL UNIQUE,
+  link_expires_at     timestamptz NULL,
   idempotency_key     text NOT NULL,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   lock_no             integer NOT NULL DEFAULT 0,
   CONSTRAINT payments_payments_capture_check CHECK (captured_minor <= amount_minor),
-  CONSTRAINT payments_payments_refund_check CHECK (refunded_minor <= captured_minor)
+  CONSTRAINT payments_payments_refund_check CHECK (refunded_minor <= captured_minor),
+  CONSTRAINT payments_payments_link_check CHECK (link_token_hash IS NULL OR link_expires_at IS NOT NULL)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_payments_provider ON payments.payments (provider, provider_payment_id) WHERE provider_payment_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_payments_idempotency ON payments.payments (store_id, idempotency_key);
@@ -197,11 +202,15 @@ CREATE TABLE IF NOT EXISTS payments.plan_versions (
   name            text NOT NULL,
   is_public       boolean NOT NULL DEFAULT false,
   currency        char(3) NOT NULL DEFAULT 'JPY',
-  -- 毎月の行 [{"item": "ledger", "name": "...", "amount_minor": 0}]
+  -- 3 つの JSON の形は shared/domain/billing.ts の planFromRow が正。形の違う版は計算の前に断られる。
+  -- 毎月の行 [{"item": "ledger", "name": "...", "amount_minor": 0, "is_optional": false, "is_protected": false,
+  --            "tax_category": "standard"}]。is_protected の行はどの割引でも引かない
   recurring_items jsonb NOT NULL DEFAULT '[]'::jsonb,
-  -- 従量の単価 [{"item": "...", "name": "...", "unit_milli": 0}]
+  -- 従量の単価 [{"item": "...", "name": "...", "unit_milli": 0, "tax_category": "standard"}]
   usage_rates     jsonb NOT NULL DEFAULT '[]'::jsonb,
-  -- 条件を満たした月の割引 [{"rule": "...", "applies_to": "ledger", "amount_minor": 0, "params": {}}]
+  -- 割引 [{"rule": "...", "name": "...", "applies_to": "ledger", "amount_minor": 0, "params": {"kind": ...}}]
+  --   条件を満たした月: {"kind": "eligibility", "grace_days": 0}
+  --   来店の還元: {"kind": "visit_credit", "cap_bp": 0, "unlinked_cap_bp": 0, "linked_rule": "...", "requires_rule": "..."}
   discount_rules  jsonb NOT NULL DEFAULT '[]'::jsonb,
   entitlements    jsonb NOT NULL DEFAULT '{}'::jsonb,
   published_at    timestamptz NULL,
@@ -335,13 +344,15 @@ CREATE TABLE IF NOT EXISTS payments.invoices (
   CONSTRAINT payments_invoices_period_check CHECK (period_start < period_end),
   CONSTRAINT payments_invoices_total_check CHECK (total_minor = subtotal_minor + tax_minor AND subtotal_minor >= 0)
 );
--- 明細。割引は負の行で見せる
+-- 明細。割引は負の行で見せる（引く先の行と同じ item で、rule に規則の名前が入る）
 CREATE TABLE IF NOT EXISTS payments.invoice_lines (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   invoice_id      uuid NOT NULL REFERENCES payments.invoices(id) ON DELETE CASCADE,
   store_id        uuid NULL REFERENCES business.stores(id) ON DELETE RESTRICT,
   subscription_id uuid NULL REFERENCES payments.subscriptions(id) ON DELETE RESTRICT,
   item            text NOT NULL,
+  -- 割引・調整の行なら、その規則（discount_rules の rule / agreement / adjustment）。毎月の行と使った分は NULL
+  rule            text NULL,
   name            text NOT NULL,
   quantity        bigint NOT NULL DEFAULT 1,
   unit_milli      bigint NULL,

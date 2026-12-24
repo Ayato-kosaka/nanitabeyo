@@ -470,6 +470,7 @@ function arrive(state: LedgerState, r: Reservation, command: ReservationStatusCo
 function revive(draft: Draft, r: Reservation): void {
 	draft.update("reservations", r.id, {
 		status: "confirmed",
+		confirmedMs: r.confirmedMs ?? draft.occurredMs,
 		cancelledMs: null,
 		cancelledBy: null,
 		cancelReason: null,

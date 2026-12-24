@@ -8,6 +8,7 @@ import {
   resolvePermissions,
   type RolePermissionOverride,
 } from '@shared/domain/permissions';
+import { permissionsOfScopes } from '@shared/domain/partnerScopes';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { ActorContext } from './actor';
@@ -113,19 +114,6 @@ const permissionsOnDevice = (
         deviceAccess(permission, role, maxRole, overrides) === 'allow',
     ),
   );
-
-/**
- * 外部のシステムの鍵の範囲（外向けの仕様書の語）→ 店の権限。
- * 表に無い語（伝票を送る・台帳の画面を開く）は店の権限ではないので、その口が自分で見る。
- */
-const SCOPE_PERMISSIONS: Readonly<
-  Record<string, readonly BusinessPermission[]>
-> = {
-  'reservations:read': ['reservation:read', 'guest:read'],
-  'tables:write': ['seating:write'],
-  'guest.phone:read': ['guest:read_contact'],
-  'guest.notes:read': ['guest:read_sensitive'],
-};
 
 /**
  * #2194 «この鍵で、この店の何ができるか» を 1 往復で引く。
@@ -412,10 +400,7 @@ export class BusinessAccessRepository {
         AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())
         AND (k.allowed_cidrs = '{}' OR ${ip}::inet <<= ANY(k.allowed_cidrs::cidr[]))`;
     if (!row) return null;
-    const permissions = row.scopes.flatMap(
-      (scope) => SCOPE_PERMISSIONS[scope] ?? [],
-    );
-    return this.toAccess(row, new Set(permissions), {
+    return this.toAccess(row, permissionsOfScopes(row.scopes), {
       kind: 'api_key',
       apiKeyId: row.key_id,
       name: row.key_name,

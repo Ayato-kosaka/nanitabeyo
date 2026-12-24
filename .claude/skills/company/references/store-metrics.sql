@@ -172,7 +172,7 @@ SELECT
     WHERE (t.confirmed_at AT TIME ZONE s.timezone)::date BETWEEN :'from' AND :'to') AS promotion_revenue,
   (SELECT round(COALESCE(sum(m.cost_milli), 0) / 1000, 1) FROM booking.messages m
     JOIN live s ON s.id = m.store_id
-    WHERE (m.sent_at AT TIME ZONE s.timezone)::date BETWEEN :'from' AND :'to') AS message_cost,
+    WHERE m.cost_currency = 'JPY' AND (m.sent_at AT TIME ZONE s.timezone)::date BETWEEN :'from' AND :'to') AS message_cost,
   (SELECT COALESCE(sum(p.provider_fee_minor), 0) FROM payments.payments p
     JOIN live s ON s.id = p.store_id
     WHERE p.is_live AND p.provider <> 'mock' AND p.status = 'succeeded' AND p.currency = 'JPY'

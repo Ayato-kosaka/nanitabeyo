@@ -354,6 +354,8 @@ CREATE TABLE IF NOT EXISTS booking.guests (
   tags             text[] NOT NULL DEFAULT '{}',
   is_vip           boolean NOT NULL DEFAULT false,
   is_blocked       boolean NOT NULL DEFAULT false,
+  -- 来店を断る理由。店の人が印を付けるときは必須（前の台帳から取り込んだ印には無いことがある）
+  blocked_reason   text NULL CHECK (char_length(blocked_reason) BETWEEN 1 AND 500),
   marketing_opt_in boolean NOT NULL DEFAULT false,
   -- 集計の控え。正は reservations で、ジョブで作り直せる
   visit_count      integer NOT NULL DEFAULT 0,
@@ -362,8 +364,11 @@ CREATE TABLE IF NOT EXISTS booking.guests (
   total_spend_amount bigint NOT NULL DEFAULT 0,
   first_visit_at   timestamptz NULL,
   last_visit_at    timestamptz NULL,
-  -- 他社の台帳から移した来店回数。乗り換えた店が «初めての客» に見えないように足し込む
+  -- 前の台帳から移した来店回数と、最初・最後の日。乗り換えた店が «初めての客» に見えないように足し込む。
+  -- 上の控えは作り直すと消えるので、混ぜずにここへ残す
   imported_visit_count integer NOT NULL DEFAULT 0,
+  imported_first_visit_on date NULL,
+  imported_last_visit_on date NULL,
   merged_into_id   uuid NULL REFERENCES booking.guests(id) ON DELETE SET NULL,
   -- 客からの削除の求めに応じて、氏名・連絡先を消した時刻
   anonymized_at    timestamptz NULL,
@@ -461,7 +466,9 @@ CREATE TABLE IF NOT EXISTS booking.reservations (
   override_reason   text NULL CHECK (override_reason IS NULL OR char_length(override_reason) <= 200),
   -- 客から «遅れる» と連絡があった分数
   late_minutes      integer NULL CHECK (late_minutes IS NULL OR late_minutes BETWEEN 1 AND 480),
-  -- 進み
+  -- 進み。confirmed_at は店が受けた最初の時刻（自動の確定・飛び込みも入る）。取り消しても残す。
+  -- status = 'cancelled' で NULL なら «お断り・確定の前の取りやめ»、あれば «確定のあとの取消»
+  confirmed_at      timestamptz NULL,
   guest_confirmed_at timestamptz NULL,
   arrived_at        timestamptz NULL,
   seated_at         timestamptz NULL,
@@ -482,7 +489,7 @@ CREATE TABLE IF NOT EXISTS booking.reservations (
   -- 二重に作らないための鍵（同じ申込みが 2 回届いても 1 件）
   idempotency_key   text NULL,
   taken_by_staff_id uuid NULL REFERENCES business.staff(id) ON DELETE SET NULL,
-  created_by_kind   text NOT NULL DEFAULT 'member' CHECK (created_by_kind IN ('guest', 'member', 'staff', 'store_ai', 'guest_ai', 'voice_ai', 'media', 'pos', 'auto_assign', 'system')),
+  created_by_kind   text NOT NULL DEFAULT 'member' CHECK (created_by_kind IN ('guest', 'member', 'staff', 'store_ai', 'guest_ai', 'voice_ai', 'media', 'pos', 'auto_assign', 'operator', 'system')),
   created_by_id     uuid NULL,
   created_at        timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now(),
@@ -546,7 +553,7 @@ CREATE TABLE IF NOT EXISTS booking.reservation_events (
   -- 予約以外の行の ID
   entity_id       uuid NULL,
   kind            text NOT NULL,
-  actor_kind      text NOT NULL CHECK (actor_kind IN ('guest', 'member', 'staff', 'store_ai', 'guest_ai', 'voice_ai', 'media', 'pos', 'auto_assign', 'system')),
+  actor_kind      text NOT NULL CHECK (actor_kind IN ('guest', 'member', 'staff', 'store_ai', 'guest_ai', 'voice_ai', 'media', 'pos', 'auto_assign', 'operator', 'system')),
   actor_id        uuid NULL,
   actor_name      text NULL,
   -- 共用のタブレットから操作したとき、その端末
@@ -757,13 +764,21 @@ CREATE TABLE IF NOT EXISTS booking.messages (
   language        text NOT NULL DEFAULT 'ja',
   -- 宛先は伏せて残す（下 4 桁・先頭 1 文字）。元の宛先は予約から引く
   recipient_masked text NULL,
+  -- 送った文の写し。文面はあとから変わるので、作り直しでは «何を送ったか» を示せない。
+  -- ⚠️ 本文のリンクの合言葉は伏せて入れる（ハッシュだけを持つ意味が無くなる）
+  subject         text NULL,
+  body            text NULL,
+  -- 同じ知らせを 2 度送らない鍵（種類 + 予約 + 版 + 送り方）。前日の確認の定期処理が 2 回走っても 1 通にする
+  dedupe_key      text NULL UNIQUE,
   status          text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'delivered', 'bounced', 'failed', 'skipped')),
   provider_id     text NULL,
   error_code      text NULL,
-  -- 送信にかかった費用（最小通貨単位の 1/1000）。SMS の従量の請求に使う
-  cost_milli      bigint NULL,
+  -- 送信にかかった費用（最小通貨単位の 1/1000）。送る会社の請求の通貨のまま持ち、通貨の違うものを足さない
+  cost_milli      bigint NULL CHECK (cost_milli >= 0),
+  cost_currency   char(3) NULL,
   sent_at         timestamptz NULL,
-  created_at      timestamptz NOT NULL DEFAULT now()
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT booking_messages_cost_check CHECK ((cost_milli IS NULL) = (cost_currency IS NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_booking_messages_reservation ON booking.messages (reservation_id, created_at);
 
@@ -916,10 +931,13 @@ CREATE TABLE IF NOT EXISTS booking.import_jobs (
   kind          text NOT NULL CHECK (kind IN ('guests', 'reservations', 'menus', 'hours')),
   status        text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'previewed', 'running', 'done', 'failed', 'reverted')),
   file_name     text NULL,
-  -- 元のファイル（非公開バケットのパス）と、それを消す日。客の情報が入るので残し続けない
+  -- 元のファイル（非公開バケットのパス）と、それを消す日。取り消せる期限でもある。客の情報が入るので残し続けず、
+  -- この日に decisions と、import_rows の record / applied / previous も空にする
   file_path     text NULL,
   expires_at    timestamptz NULL,
   column_map    jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- 店が下見で直したセルと、聞かれたことへの答え（同じ人か・税込か など）。流すときに同じ計画を作り直す材料
+  decisions     jsonb NOT NULL DEFAULT '{}'::jsonb,
   summary       jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_by    uuid NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -930,23 +948,38 @@ CREATE INDEX IF NOT EXISTS idx_booking_import_jobs ON booking.import_jobs (store
 CREATE TABLE IF NOT EXISTS booking.import_rows (
   job_id       uuid NOT NULL REFERENCES booking.import_jobs(id) ON DELETE CASCADE,
   row_no       integer NOT NULL CHECK (row_no >= 1),
-  outcome      text NOT NULL CHECK (outcome IN ('created', 'updated', 'skipped', 'error')),
+  -- 次に同じファイルを上げ直したとき、前の行と突き合わせる鍵
+  row_key      text NULL,
+  -- merged: 同じファイルの前の行（merged_into_row_no）と 1 つにまとめた
+  outcome      text NOT NULL CHECK (outcome IN ('created', 'updated', 'unchanged', 'merged', 'skipped', 'error')),
+  merged_into_row_no integer NULL,
+  skip_reason  text NULL,
   -- 問題の種類と列。値そのものは入れない
   issues       jsonb NOT NULL DEFAULT '[]'::jsonb,
-  -- 作った・直した行の ID と、直す前の値（取り消すときに戻す）
+  -- 作った・直した・同じだった行の ID
   target_id    uuid NULL,
+  -- ファイルに書いてあった値。上げ直したとき «ファイルで変わった所» だけを直すために比べる
+  record       jsonb NULL,
+  -- 書いた値（created は全部、updated は変えた項目だけ）と、その前の値。取り消しは «いまの値 = applied» の
+  -- 項目だけを previous へ戻す。集計の処理でも行は更新されるので、lock_no では «人が直した» を見分けられない
+  applied      jsonb NULL,
   previous     jsonb NULL,
-  -- 取り込んだ時点の版。あとから人が直した行は、取り消しても戻さない
-  target_lock_no integer NULL,
   reverted_at  timestamptz NULL,
-  PRIMARY KEY (job_id, row_no)
+  PRIMARY KEY (job_id, row_no),
+  CONSTRAINT booking_import_rows_outcome_check CHECK (
+    (outcome IN ('created', 'updated', 'unchanged')) = (target_id IS NOT NULL)
+    AND (outcome = 'merged') = (merged_into_row_no IS NOT NULL)
+    AND (outcome = 'skipped') = (skip_reason IS NOT NULL))
 );
+-- 客の情報を消すとき、その客の控えも引く
+CREATE INDEX IF NOT EXISTS idx_booking_import_rows_target ON booking.import_rows (target_id) WHERE target_id IS NOT NULL;
 
 COMMENT ON SCHEMA booking IS '予約台帳: 受付の規則・卓・客・予約・配席・締め・受信箱・外部連携。客の個人情報を含む';
 COMMENT ON TABLE booking.store_sync IS '店ごとの変更番号。予約を変える処理は先にこの行を FOR UPDATE で取る（直列化と、抜けない seq）';
 COMMENT ON TABLE booking.change_log IS '端末が «続き» を取りに来る列。中身は持たない';
 COMMENT ON COLUMN booking.reservations.service_date IS '営業日。深夜の予約は前日に入る（store_settings.day_end_hour）';
 COMMENT ON COLUMN booking.reservation_tables.allow_overlap IS '延長・相席など、店が分かって重ねたもの。二重に置く事故とは区別する';
+COMMENT ON COLUMN booking.import_rows.record IS '⚠️ 個人情報。applied・previous も同じ。import_jobs.expires_at で空にする';
 COMMENT ON COLUMN booking.guests.phone_e164 IS '⚠️ 個人情報。ログ・外部サービスへ出さない';
 
 DO $$

@@ -1091,6 +1091,13 @@ export type restaurant_replies = $Result.DefaultSelection<Prisma.$restaurant_rep
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
  */
 export type restaurant_social_accounts = $Result.DefaultSelection<Prisma.$restaurant_social_accountsPayload>
+/**
+ * Model leads
+ * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+ * This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+ * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ */
+export type leads = $Result.DefaultSelection<Prisma.$leadsPayload>
 
 /**
  * Enums
@@ -3040,6 +3047,16 @@ export class PrismaClient<
     * ```
     */
   get restaurant_social_accounts(): Prisma.restaurant_social_accountsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.leads`: Exposes CRUD operations for the **leads** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more Leads
+    * const leads = await prisma.leads.findMany()
+    * ```
+    */
+  get leads(): Prisma.leadsDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -3649,7 +3666,8 @@ export namespace Prisma {
     restaurant_menu_item_options: 'restaurant_menu_item_options',
     restaurant_news: 'restaurant_news',
     restaurant_replies: 'restaurant_replies',
-    restaurant_social_accounts: 'restaurant_social_accounts'
+    restaurant_social_accounts: 'restaurant_social_accounts',
+    leads: 'leads'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -3665,7 +3683,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts"
+      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -16693,6 +16711,80 @@ export namespace Prisma {
           }
         }
       }
+      leads: {
+        payload: Prisma.$leadsPayload<ExtArgs>
+        fields: Prisma.leadsFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.leadsFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.leadsFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>
+          }
+          findFirst: {
+            args: Prisma.leadsFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.leadsFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>
+          }
+          findMany: {
+            args: Prisma.leadsFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>[]
+          }
+          create: {
+            args: Prisma.leadsCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>
+          }
+          createMany: {
+            args: Prisma.leadsCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.leadsCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>[]
+          }
+          delete: {
+            args: Prisma.leadsDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>
+          }
+          update: {
+            args: Prisma.leadsUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>
+          }
+          deleteMany: {
+            args: Prisma.leadsDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.leadsUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.leadsUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>[]
+          }
+          upsert: {
+            args: Prisma.leadsUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$leadsPayload>
+          }
+          aggregate: {
+            args: Prisma.LeadsAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateLeads>
+          }
+          groupBy: {
+            args: Prisma.leadsGroupByArgs<ExtArgs>
+            result: $Utils.Optional<LeadsGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.leadsCountArgs<ExtArgs>
+            result: $Utils.Optional<LeadsCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -16961,6 +17053,7 @@ export namespace Prisma {
     restaurant_news?: restaurant_newsOmit
     restaurant_replies?: restaurant_repliesOmit
     restaurant_social_accounts?: restaurant_social_accountsOmit
+    leads?: leadsOmit
   }
 
   /* Types for Logging */
@@ -18944,10 +19037,12 @@ export namespace Prisma {
    */
 
   export type OperatorsCountOutputType = {
+    leads: number
     support_threads: number
   }
 
   export type OperatorsCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    leads?: boolean | OperatorsCountOutputTypeCountLeadsArgs
     support_threads?: boolean | OperatorsCountOutputTypeCountSupport_threadsArgs
   }
 
@@ -18960,6 +19055,13 @@ export namespace Prisma {
      * Select specific fields to fetch from the OperatorsCountOutputType
      */
     select?: OperatorsCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * OperatorsCountOutputType without action
+   */
+  export type OperatorsCountOutputTypeCountLeadsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: leadsWhereInput
   }
 
   /**
@@ -19339,6 +19441,7 @@ export namespace Prisma {
     export_logs: number
     feature_flags: number
     invitation_roles: number
+    leads: number
     member_roles: number
     push_subscriptions: number
     staff: number
@@ -19410,6 +19513,7 @@ export namespace Prisma {
     export_logs?: boolean | StoresCountOutputTypeCountExport_logsArgs
     feature_flags?: boolean | StoresCountOutputTypeCountFeature_flagsArgs
     invitation_roles?: boolean | StoresCountOutputTypeCountInvitation_rolesArgs
+    leads?: boolean | StoresCountOutputTypeCountLeadsArgs
     member_roles?: boolean | StoresCountOutputTypeCountMember_rolesArgs
     push_subscriptions?: boolean | StoresCountOutputTypeCountPush_subscriptionsArgs
     staff?: boolean | StoresCountOutputTypeCountStaffArgs
@@ -19765,6 +19869,13 @@ export namespace Prisma {
    */
   export type StoresCountOutputTypeCountInvitation_rolesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: invitation_rolesWhereInput
+  }
+
+  /**
+   * StoresCountOutputType without action
+   */
+  export type StoresCountOutputTypeCountLeadsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: leadsWhereInput
   }
 
   /**
@@ -105004,6 +105115,7 @@ export namespace Prisma {
     note: string | null
     is_vip: boolean | null
     is_blocked: boolean | null
+    blocked_reason: string | null
     marketing_opt_in: boolean | null
     visit_count: number | null
     no_show_count: number | null
@@ -105012,6 +105124,8 @@ export namespace Prisma {
     first_visit_at: Date | null
     last_visit_at: Date | null
     imported_visit_count: number | null
+    imported_first_visit_on: Date | null
+    imported_last_visit_on: Date | null
     merged_into_id: string | null
     anonymized_at: Date | null
     created_at: Date | null
@@ -105033,6 +105147,7 @@ export namespace Prisma {
     note: string | null
     is_vip: boolean | null
     is_blocked: boolean | null
+    blocked_reason: string | null
     marketing_opt_in: boolean | null
     visit_count: number | null
     no_show_count: number | null
@@ -105041,6 +105156,8 @@ export namespace Prisma {
     first_visit_at: Date | null
     last_visit_at: Date | null
     imported_visit_count: number | null
+    imported_first_visit_on: Date | null
+    imported_last_visit_on: Date | null
     merged_into_id: string | null
     anonymized_at: Date | null
     created_at: Date | null
@@ -105064,6 +105181,7 @@ export namespace Prisma {
     tags: number
     is_vip: number
     is_blocked: number
+    blocked_reason: number
     marketing_opt_in: number
     visit_count: number
     no_show_count: number
@@ -105072,6 +105190,8 @@ export namespace Prisma {
     first_visit_at: number
     last_visit_at: number
     imported_visit_count: number
+    imported_first_visit_on: number
+    imported_last_visit_on: number
     merged_into_id: number
     anonymized_at: number
     created_at: number
@@ -105113,6 +105233,7 @@ export namespace Prisma {
     note?: true
     is_vip?: true
     is_blocked?: true
+    blocked_reason?: true
     marketing_opt_in?: true
     visit_count?: true
     no_show_count?: true
@@ -105121,6 +105242,8 @@ export namespace Prisma {
     first_visit_at?: true
     last_visit_at?: true
     imported_visit_count?: true
+    imported_first_visit_on?: true
+    imported_last_visit_on?: true
     merged_into_id?: true
     anonymized_at?: true
     created_at?: true
@@ -105142,6 +105265,7 @@ export namespace Prisma {
     note?: true
     is_vip?: true
     is_blocked?: true
+    blocked_reason?: true
     marketing_opt_in?: true
     visit_count?: true
     no_show_count?: true
@@ -105150,6 +105274,8 @@ export namespace Prisma {
     first_visit_at?: true
     last_visit_at?: true
     imported_visit_count?: true
+    imported_first_visit_on?: true
+    imported_last_visit_on?: true
     merged_into_id?: true
     anonymized_at?: true
     created_at?: true
@@ -105173,6 +105299,7 @@ export namespace Prisma {
     tags?: true
     is_vip?: true
     is_blocked?: true
+    blocked_reason?: true
     marketing_opt_in?: true
     visit_count?: true
     no_show_count?: true
@@ -105181,6 +105308,8 @@ export namespace Prisma {
     first_visit_at?: true
     last_visit_at?: true
     imported_visit_count?: true
+    imported_first_visit_on?: true
+    imported_last_visit_on?: true
     merged_into_id?: true
     anonymized_at?: true
     created_at?: true
@@ -105291,6 +105420,7 @@ export namespace Prisma {
     tags: string[]
     is_vip: boolean
     is_blocked: boolean
+    blocked_reason: string | null
     marketing_opt_in: boolean
     visit_count: number
     no_show_count: number
@@ -105299,6 +105429,8 @@ export namespace Prisma {
     first_visit_at: Date | null
     last_visit_at: Date | null
     imported_visit_count: number
+    imported_first_visit_on: Date | null
+    imported_last_visit_on: Date | null
     merged_into_id: string | null
     anonymized_at: Date | null
     created_at: Date
@@ -105341,6 +105473,7 @@ export namespace Prisma {
     tags?: boolean
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: boolean
     marketing_opt_in?: boolean
     visit_count?: boolean
     no_show_count?: boolean
@@ -105349,6 +105482,8 @@ export namespace Prisma {
     first_visit_at?: boolean
     last_visit_at?: boolean
     imported_visit_count?: boolean
+    imported_first_visit_on?: boolean
+    imported_last_visit_on?: boolean
     merged_into_id?: boolean
     anonymized_at?: boolean
     created_at?: boolean
@@ -105379,6 +105514,7 @@ export namespace Prisma {
     tags?: boolean
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: boolean
     marketing_opt_in?: boolean
     visit_count?: boolean
     no_show_count?: boolean
@@ -105387,6 +105523,8 @@ export namespace Prisma {
     first_visit_at?: boolean
     last_visit_at?: boolean
     imported_visit_count?: boolean
+    imported_first_visit_on?: boolean
+    imported_last_visit_on?: boolean
     merged_into_id?: boolean
     anonymized_at?: boolean
     created_at?: boolean
@@ -105412,6 +105550,7 @@ export namespace Prisma {
     tags?: boolean
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: boolean
     marketing_opt_in?: boolean
     visit_count?: boolean
     no_show_count?: boolean
@@ -105420,6 +105559,8 @@ export namespace Prisma {
     first_visit_at?: boolean
     last_visit_at?: boolean
     imported_visit_count?: boolean
+    imported_first_visit_on?: boolean
+    imported_last_visit_on?: boolean
     merged_into_id?: boolean
     anonymized_at?: boolean
     created_at?: boolean
@@ -105445,6 +105586,7 @@ export namespace Prisma {
     tags?: boolean
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: boolean
     marketing_opt_in?: boolean
     visit_count?: boolean
     no_show_count?: boolean
@@ -105453,6 +105595,8 @@ export namespace Prisma {
     first_visit_at?: boolean
     last_visit_at?: boolean
     imported_visit_count?: boolean
+    imported_first_visit_on?: boolean
+    imported_last_visit_on?: boolean
     merged_into_id?: boolean
     anonymized_at?: boolean
     created_at?: boolean
@@ -105460,7 +105604,7 @@ export namespace Prisma {
     lock_no?: boolean
   }
 
-  export type guestsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organization_id" | "user_id" | "name" | "name_kana" | "company" | "phone_e164" | "email" | "birthday" | "allergies" | "preferences" | "note" | "tags" | "is_vip" | "is_blocked" | "marketing_opt_in" | "visit_count" | "no_show_count" | "cancel_count" | "total_spend_amount" | "first_visit_at" | "last_visit_at" | "imported_visit_count" | "merged_into_id" | "anonymized_at" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["guests"]>
+  export type guestsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organization_id" | "user_id" | "name" | "name_kana" | "company" | "phone_e164" | "email" | "birthday" | "allergies" | "preferences" | "note" | "tags" | "is_vip" | "is_blocked" | "blocked_reason" | "marketing_opt_in" | "visit_count" | "no_show_count" | "cancel_count" | "total_spend_amount" | "first_visit_at" | "last_visit_at" | "imported_visit_count" | "imported_first_visit_on" | "imported_last_visit_on" | "merged_into_id" | "anonymized_at" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["guests"]>
   export type guestsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     guest_consents?: boolean | guests$guest_consentsArgs<ExtArgs>
     guests?: boolean | guests$guestsArgs<ExtArgs>
@@ -105505,6 +105649,7 @@ export namespace Prisma {
       tags: string[]
       is_vip: boolean
       is_blocked: boolean
+      blocked_reason: string | null
       marketing_opt_in: boolean
       visit_count: number
       no_show_count: number
@@ -105513,6 +105658,8 @@ export namespace Prisma {
       first_visit_at: Date | null
       last_visit_at: Date | null
       imported_visit_count: number
+      imported_first_visit_on: Date | null
+      imported_last_visit_on: Date | null
       merged_into_id: string | null
       anonymized_at: Date | null
       created_at: Date
@@ -105962,6 +106109,7 @@ export namespace Prisma {
     readonly tags: FieldRef<"guests", 'String[]'>
     readonly is_vip: FieldRef<"guests", 'Boolean'>
     readonly is_blocked: FieldRef<"guests", 'Boolean'>
+    readonly blocked_reason: FieldRef<"guests", 'String'>
     readonly marketing_opt_in: FieldRef<"guests", 'Boolean'>
     readonly visit_count: FieldRef<"guests", 'Int'>
     readonly no_show_count: FieldRef<"guests", 'Int'>
@@ -105970,6 +106118,8 @@ export namespace Prisma {
     readonly first_visit_at: FieldRef<"guests", 'DateTime'>
     readonly last_visit_at: FieldRef<"guests", 'DateTime'>
     readonly imported_visit_count: FieldRef<"guests", 'Int'>
+    readonly imported_first_visit_on: FieldRef<"guests", 'DateTime'>
+    readonly imported_last_visit_on: FieldRef<"guests", 'DateTime'>
     readonly merged_into_id: FieldRef<"guests", 'String'>
     readonly anonymized_at: FieldRef<"guests", 'DateTime'>
     readonly created_at: FieldRef<"guests", 'DateTime'>
@@ -107742,6 +107892,7 @@ export namespace Prisma {
     file_path: number
     expires_at: number
     column_map: number
+    decisions: number
     summary: number
     created_by: number
     created_at: number
@@ -107785,6 +107936,7 @@ export namespace Prisma {
     file_path?: true
     expires_at?: true
     column_map?: true
+    decisions?: true
     summary?: true
     created_by?: true
     created_at?: true
@@ -107873,6 +108025,7 @@ export namespace Prisma {
     file_path: string | null
     expires_at: Date | null
     column_map: JsonValue
+    decisions: JsonValue
     summary: JsonValue
     created_by: string
     created_at: Date
@@ -107905,6 +108058,7 @@ export namespace Prisma {
     file_path?: boolean
     expires_at?: boolean
     column_map?: boolean
+    decisions?: boolean
     summary?: boolean
     created_by?: boolean
     created_at?: boolean
@@ -107923,6 +108077,7 @@ export namespace Prisma {
     file_path?: boolean
     expires_at?: boolean
     column_map?: boolean
+    decisions?: boolean
     summary?: boolean
     created_by?: boolean
     created_at?: boolean
@@ -107939,6 +108094,7 @@ export namespace Prisma {
     file_path?: boolean
     expires_at?: boolean
     column_map?: boolean
+    decisions?: boolean
     summary?: boolean
     created_by?: boolean
     created_at?: boolean
@@ -107955,13 +108111,14 @@ export namespace Prisma {
     file_path?: boolean
     expires_at?: boolean
     column_map?: boolean
+    decisions?: boolean
     summary?: boolean
     created_by?: boolean
     created_at?: boolean
     finished_at?: boolean
   }
 
-  export type import_jobsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "kind" | "status" | "file_name" | "file_path" | "expires_at" | "column_map" | "summary" | "created_by" | "created_at" | "finished_at", ExtArgs["result"]["import_jobs"]>
+  export type import_jobsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "kind" | "status" | "file_name" | "file_path" | "expires_at" | "column_map" | "decisions" | "summary" | "created_by" | "created_at" | "finished_at", ExtArgs["result"]["import_jobs"]>
   export type import_jobsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     stores?: boolean | storesDefaultArgs<ExtArgs>
     import_rows?: boolean | import_jobs$import_rowsArgs<ExtArgs>
@@ -107989,6 +108146,7 @@ export namespace Prisma {
       file_path: string | null
       expires_at: Date | null
       column_map: Prisma.JsonValue
+      decisions: Prisma.JsonValue
       summary: Prisma.JsonValue
       created_by: string
       created_at: Date
@@ -108426,6 +108584,7 @@ export namespace Prisma {
     readonly file_path: FieldRef<"import_jobs", 'String'>
     readonly expires_at: FieldRef<"import_jobs", 'DateTime'>
     readonly column_map: FieldRef<"import_jobs", 'Json'>
+    readonly decisions: FieldRef<"import_jobs", 'Json'>
     readonly summary: FieldRef<"import_jobs", 'Json'>
     readonly created_by: FieldRef<"import_jobs", 'String'>
     readonly created_at: FieldRef<"import_jobs", 'DateTime'>
@@ -112287,10 +112446,14 @@ export namespace Prisma {
     channel: string | null
     language: string | null
     recipient_masked: string | null
+    subject: string | null
+    body: string | null
+    dedupe_key: string | null
     status: string | null
     provider_id: string | null
     error_code: string | null
     cost_milli: bigint | null
+    cost_currency: string | null
     sent_at: Date | null
     created_at: Date | null
   }
@@ -112305,10 +112468,14 @@ export namespace Prisma {
     channel: string | null
     language: string | null
     recipient_masked: string | null
+    subject: string | null
+    body: string | null
+    dedupe_key: string | null
     status: string | null
     provider_id: string | null
     error_code: string | null
     cost_milli: bigint | null
+    cost_currency: string | null
     sent_at: Date | null
     created_at: Date | null
   }
@@ -112323,10 +112490,14 @@ export namespace Prisma {
     channel: number
     language: number
     recipient_masked: number
+    subject: number
+    body: number
+    dedupe_key: number
     status: number
     provider_id: number
     error_code: number
     cost_milli: number
+    cost_currency: number
     sent_at: number
     created_at: number
     _all: number
@@ -112351,10 +112522,14 @@ export namespace Prisma {
     channel?: true
     language?: true
     recipient_masked?: true
+    subject?: true
+    body?: true
+    dedupe_key?: true
     status?: true
     provider_id?: true
     error_code?: true
     cost_milli?: true
+    cost_currency?: true
     sent_at?: true
     created_at?: true
   }
@@ -112369,10 +112544,14 @@ export namespace Prisma {
     channel?: true
     language?: true
     recipient_masked?: true
+    subject?: true
+    body?: true
+    dedupe_key?: true
     status?: true
     provider_id?: true
     error_code?: true
     cost_milli?: true
+    cost_currency?: true
     sent_at?: true
     created_at?: true
   }
@@ -112387,10 +112566,14 @@ export namespace Prisma {
     channel?: true
     language?: true
     recipient_masked?: true
+    subject?: true
+    body?: true
+    dedupe_key?: true
     status?: true
     provider_id?: true
     error_code?: true
     cost_milli?: true
+    cost_currency?: true
     sent_at?: true
     created_at?: true
     _all?: true
@@ -112492,10 +112675,14 @@ export namespace Prisma {
     channel: string
     language: string
     recipient_masked: string | null
+    subject: string | null
+    body: string | null
+    dedupe_key: string | null
     status: string
     provider_id: string | null
     error_code: string | null
     cost_milli: bigint | null
+    cost_currency: string | null
     sent_at: Date | null
     created_at: Date
     _count: MessagesCountAggregateOutputType | null
@@ -112529,10 +112716,14 @@ export namespace Prisma {
     channel?: boolean
     language?: boolean
     recipient_masked?: boolean
+    subject?: boolean
+    body?: boolean
+    dedupe_key?: boolean
     status?: boolean
     provider_id?: boolean
     error_code?: boolean
     cost_milli?: boolean
+    cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
@@ -112550,10 +112741,14 @@ export namespace Prisma {
     channel?: boolean
     language?: boolean
     recipient_masked?: boolean
+    subject?: boolean
+    body?: boolean
+    dedupe_key?: boolean
     status?: boolean
     provider_id?: boolean
     error_code?: boolean
     cost_milli?: boolean
+    cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
@@ -112571,10 +112766,14 @@ export namespace Prisma {
     channel?: boolean
     language?: boolean
     recipient_masked?: boolean
+    subject?: boolean
+    body?: boolean
+    dedupe_key?: boolean
     status?: boolean
     provider_id?: boolean
     error_code?: boolean
     cost_milli?: boolean
+    cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
@@ -112592,15 +112791,19 @@ export namespace Prisma {
     channel?: boolean
     language?: boolean
     recipient_masked?: boolean
+    subject?: boolean
+    body?: boolean
+    dedupe_key?: boolean
     status?: boolean
     provider_id?: boolean
     error_code?: boolean
     cost_milli?: boolean
+    cost_currency?: boolean
     sent_at?: boolean
     created_at?: boolean
   }
 
-  export type messagesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "reservation_id" | "waitlist_id" | "batch_id" | "kind" | "channel" | "language" | "recipient_masked" | "status" | "provider_id" | "error_code" | "cost_milli" | "sent_at" | "created_at", ExtArgs["result"]["messages"]>
+  export type messagesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "reservation_id" | "waitlist_id" | "batch_id" | "kind" | "channel" | "language" | "recipient_masked" | "subject" | "body" | "dedupe_key" | "status" | "provider_id" | "error_code" | "cost_milli" | "cost_currency" | "sent_at" | "created_at", ExtArgs["result"]["messages"]>
   export type messagesInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     reservations?: boolean | messages$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -112634,10 +112837,14 @@ export namespace Prisma {
       channel: string
       language: string
       recipient_masked: string | null
+      subject: string | null
+      body: string | null
+      dedupe_key: string | null
       status: string
       provider_id: string | null
       error_code: string | null
       cost_milli: bigint | null
+      cost_currency: string | null
       sent_at: Date | null
       created_at: Date
     }, ExtArgs["result"]["messages"]>
@@ -113075,10 +113282,14 @@ export namespace Prisma {
     readonly channel: FieldRef<"messages", 'String'>
     readonly language: FieldRef<"messages", 'String'>
     readonly recipient_masked: FieldRef<"messages", 'String'>
+    readonly subject: FieldRef<"messages", 'String'>
+    readonly body: FieldRef<"messages", 'String'>
+    readonly dedupe_key: FieldRef<"messages", 'String'>
     readonly status: FieldRef<"messages", 'String'>
     readonly provider_id: FieldRef<"messages", 'String'>
     readonly error_code: FieldRef<"messages", 'String'>
     readonly cost_milli: FieldRef<"messages", 'BigInt'>
+    readonly cost_currency: FieldRef<"messages", 'String'>
     readonly sent_at: FieldRef<"messages", 'DateTime'>
     readonly created_at: FieldRef<"messages", 'DateTime'>
   }
@@ -120827,6 +121038,7 @@ export namespace Prisma {
     request_expires_at: Date | null
     override_reason: string | null
     late_minutes: number | null
+    confirmed_at: Date | null
     guest_confirmed_at: Date | null
     arrived_at: Date | null
     seated_at: Date | null
@@ -120883,6 +121095,7 @@ export namespace Prisma {
     request_expires_at: Date | null
     override_reason: string | null
     late_minutes: number | null
+    confirmed_at: Date | null
     guest_confirmed_at: Date | null
     arrived_at: Date | null
     seated_at: Date | null
@@ -120943,6 +121156,7 @@ export namespace Prisma {
     request_expires_at: number
     override_reason: number
     late_minutes: number
+    confirmed_at: number
     guest_confirmed_at: number
     arrived_at: number
     seated_at: number
@@ -121017,6 +121231,7 @@ export namespace Prisma {
     request_expires_at?: true
     override_reason?: true
     late_minutes?: true
+    confirmed_at?: true
     guest_confirmed_at?: true
     arrived_at?: true
     seated_at?: true
@@ -121073,6 +121288,7 @@ export namespace Prisma {
     request_expires_at?: true
     override_reason?: true
     late_minutes?: true
+    confirmed_at?: true
     guest_confirmed_at?: true
     arrived_at?: true
     seated_at?: true
@@ -121133,6 +121349,7 @@ export namespace Prisma {
     request_expires_at?: true
     override_reason?: true
     late_minutes?: true
+    confirmed_at?: true
     guest_confirmed_at?: true
     arrived_at?: true
     seated_at?: true
@@ -121280,6 +121497,7 @@ export namespace Prisma {
     request_expires_at: Date | null
     override_reason: string | null
     late_minutes: number | null
+    confirmed_at: Date | null
     guest_confirmed_at: Date | null
     arrived_at: Date | null
     seated_at: Date | null
@@ -121359,6 +121577,7 @@ export namespace Prisma {
     request_expires_at?: boolean
     override_reason?: boolean
     late_minutes?: boolean
+    confirmed_at?: boolean
     guest_confirmed_at?: boolean
     arrived_at?: boolean
     seated_at?: boolean
@@ -121440,6 +121659,7 @@ export namespace Prisma {
     request_expires_at?: boolean
     override_reason?: boolean
     late_minutes?: boolean
+    confirmed_at?: boolean
     guest_confirmed_at?: boolean
     arrived_at?: boolean
     seated_at?: boolean
@@ -121508,6 +121728,7 @@ export namespace Prisma {
     request_expires_at?: boolean
     override_reason?: boolean
     late_minutes?: boolean
+    confirmed_at?: boolean
     guest_confirmed_at?: boolean
     arrived_at?: boolean
     seated_at?: boolean
@@ -121576,6 +121797,7 @@ export namespace Prisma {
     request_expires_at?: boolean
     override_reason?: boolean
     late_minutes?: boolean
+    confirmed_at?: boolean
     guest_confirmed_at?: boolean
     arrived_at?: boolean
     seated_at?: boolean
@@ -121598,7 +121820,7 @@ export namespace Prisma {
     lock_no?: boolean
   }
 
-  export type reservationsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "code" | "status" | "party_size" | "child_count" | "start_at" | "end_at" | "service_date" | "service_period_id" | "source" | "source_media" | "source_dish_media_id" | "external_id" | "entry_link_id" | "referred_from_store_id" | "guest_id" | "guest_name" | "guest_phone_e164" | "guest_email" | "guest_language" | "guest_request" | "allergies" | "occasion" | "staff_note" | "tags" | "answers" | "risk_flags" | "is_private_hire" | "seat_type_id" | "lock_kind" | "lock_reason" | "is_unassigned" | "hold_expires_at" | "request_expires_at" | "override_reason" | "late_minutes" | "guest_confirmed_at" | "arrived_at" | "seated_at" | "paid_at" | "left_at" | "cancelled_at" | "cancelled_by" | "cancel_reason" | "bill_amount" | "bill_currency" | "payment_status" | "is_disputed" | "manage_token_hash" | "idempotency_key" | "taken_by_staff_id" | "created_by_kind" | "created_by_id" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["reservations"]>
+  export type reservationsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "code" | "status" | "party_size" | "child_count" | "start_at" | "end_at" | "service_date" | "service_period_id" | "source" | "source_media" | "source_dish_media_id" | "external_id" | "entry_link_id" | "referred_from_store_id" | "guest_id" | "guest_name" | "guest_phone_e164" | "guest_email" | "guest_language" | "guest_request" | "allergies" | "occasion" | "staff_note" | "tags" | "answers" | "risk_flags" | "is_private_hire" | "seat_type_id" | "lock_kind" | "lock_reason" | "is_unassigned" | "hold_expires_at" | "request_expires_at" | "override_reason" | "late_minutes" | "confirmed_at" | "guest_confirmed_at" | "arrived_at" | "seated_at" | "paid_at" | "left_at" | "cancelled_at" | "cancelled_by" | "cancel_reason" | "bill_amount" | "bill_currency" | "payment_status" | "is_disputed" | "manage_token_hash" | "idempotency_key" | "taken_by_staff_id" | "created_by_kind" | "created_by_id" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["reservations"]>
   export type reservationsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     coupon_redemptions?: boolean | reservations$coupon_redemptionsArgs<ExtArgs>
     outcome_events?: boolean | reservations$outcome_eventsArgs<ExtArgs>
@@ -121705,6 +121927,7 @@ export namespace Prisma {
       request_expires_at: Date | null
       override_reason: string | null
       late_minutes: number | null
+      confirmed_at: Date | null
       guest_confirmed_at: Date | null
       arrived_at: Date | null
       seated_at: Date | null
@@ -122205,6 +122428,7 @@ export namespace Prisma {
     readonly request_expires_at: FieldRef<"reservations", 'DateTime'>
     readonly override_reason: FieldRef<"reservations", 'String'>
     readonly late_minutes: FieldRef<"reservations", 'Int'>
+    readonly confirmed_at: FieldRef<"reservations", 'DateTime'>
     readonly guest_confirmed_at: FieldRef<"reservations", 'DateTime'>
     readonly arrived_at: FieldRef<"reservations", 'DateTime'>
     readonly seated_at: FieldRef<"reservations", 'DateTime'>
@@ -147092,6 +147316,7 @@ export namespace Prisma {
     user_id?: boolean
     role?: boolean
     created_at?: boolean
+    leads?: boolean | operators$leadsArgs<ExtArgs>
     support_threads?: boolean | operators$support_threadsArgs<ExtArgs>
     _count?: boolean | OperatorsCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["operators"]>
@@ -147116,6 +147341,7 @@ export namespace Prisma {
 
   export type operatorsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"user_id" | "role" | "created_at", ExtArgs["result"]["operators"]>
   export type operatorsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    leads?: boolean | operators$leadsArgs<ExtArgs>
     support_threads?: boolean | operators$support_threadsArgs<ExtArgs>
     _count?: boolean | OperatorsCountOutputTypeDefaultArgs<ExtArgs>
   }
@@ -147125,6 +147351,7 @@ export namespace Prisma {
   export type $operatorsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "operators"
     objects: {
+      leads: Prisma.$leadsPayload<ExtArgs>[]
       support_threads: Prisma.$support_threadsPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
@@ -147525,6 +147752,7 @@ export namespace Prisma {
    */
   export interface Prisma__operatorsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
+    leads<T extends operators$leadsArgs<ExtArgs> = {}>(args?: Subset<T, operators$leadsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     support_threads<T extends operators$support_threadsArgs<ExtArgs> = {}>(args?: Subset<T, operators$support_threadsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$support_threadsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -147943,6 +148171,30 @@ export namespace Prisma {
      * Limit how many operators to delete.
      */
     limit?: number
+  }
+
+  /**
+   * operators.leads
+   */
+  export type operators$leadsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    where?: leadsWhereInput
+    orderBy?: leadsOrderByWithRelationInput | leadsOrderByWithRelationInput[]
+    cursor?: leadsWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: LeadsScalarFieldEnum | LeadsScalarFieldEnum[]
   }
 
   /**
@@ -157304,6 +157556,7 @@ export namespace Prisma {
     export_logs?: boolean | stores$export_logsArgs<ExtArgs>
     feature_flags?: boolean | stores$feature_flagsArgs<ExtArgs>
     invitation_roles?: boolean | stores$invitation_rolesArgs<ExtArgs>
+    leads?: boolean | stores$leadsArgs<ExtArgs>
     member_roles?: boolean | stores$member_rolesArgs<ExtArgs>
     push_subscriptions?: boolean | stores$push_subscriptionsArgs<ExtArgs>
     staff?: boolean | stores$staffArgs<ExtArgs>
@@ -157462,6 +157715,7 @@ export namespace Prisma {
     export_logs?: boolean | stores$export_logsArgs<ExtArgs>
     feature_flags?: boolean | stores$feature_flagsArgs<ExtArgs>
     invitation_roles?: boolean | stores$invitation_rolesArgs<ExtArgs>
+    leads?: boolean | stores$leadsArgs<ExtArgs>
     member_roles?: boolean | stores$member_rolesArgs<ExtArgs>
     push_subscriptions?: boolean | stores$push_subscriptionsArgs<ExtArgs>
     staff?: boolean | stores$staffArgs<ExtArgs>
@@ -157550,6 +157804,7 @@ export namespace Prisma {
       export_logs: Prisma.$export_logsPayload<ExtArgs>[]
       feature_flags: Prisma.$feature_flagsPayload<ExtArgs>[]
       invitation_roles: Prisma.$invitation_rolesPayload<ExtArgs>[]
+      leads: Prisma.$leadsPayload<ExtArgs>[]
       member_roles: Prisma.$member_rolesPayload<ExtArgs>[]
       push_subscriptions: Prisma.$push_subscriptionsPayload<ExtArgs>[]
       staff: Prisma.$staffPayload<ExtArgs>[]
@@ -158042,6 +158297,7 @@ export namespace Prisma {
     export_logs<T extends stores$export_logsArgs<ExtArgs> = {}>(args?: Subset<T, stores$export_logsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$export_logsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     feature_flags<T extends stores$feature_flagsArgs<ExtArgs> = {}>(args?: Subset<T, stores$feature_flagsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$feature_flagsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     invitation_roles<T extends stores$invitation_rolesArgs<ExtArgs> = {}>(args?: Subset<T, stores$invitation_rolesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$invitation_rolesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    leads<T extends stores$leadsArgs<ExtArgs> = {}>(args?: Subset<T, stores$leadsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     member_roles<T extends stores$member_rolesArgs<ExtArgs> = {}>(args?: Subset<T, stores$member_rolesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$member_rolesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     push_subscriptions<T extends stores$push_subscriptionsArgs<ExtArgs> = {}>(args?: Subset<T, stores$push_subscriptionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$push_subscriptionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     staff<T extends stores$staffArgs<ExtArgs> = {}>(args?: Subset<T, stores$staffArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$staffPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -159654,6 +159910,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: Invitation_rolesScalarFieldEnum | Invitation_rolesScalarFieldEnum[]
+  }
+
+  /**
+   * stores.leads
+   */
+  export type stores$leadsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    where?: leadsWhereInput
+    orderBy?: leadsOrderByWithRelationInput | leadsOrderByWithRelationInput[]
+    cursor?: leadsWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: LeadsScalarFieldEnum | LeadsScalarFieldEnum[]
   }
 
   /**
@@ -173714,6 +173994,7 @@ export namespace Prisma {
     store_id: string | null
     subscription_id: string | null
     item: string | null
+    rule: string | null
     name: string | null
     quantity: bigint | null
     unit_milli: bigint | null
@@ -173728,6 +174009,7 @@ export namespace Prisma {
     store_id: string | null
     subscription_id: string | null
     item: string | null
+    rule: string | null
     name: string | null
     quantity: bigint | null
     unit_milli: bigint | null
@@ -173742,6 +174024,7 @@ export namespace Prisma {
     store_id: number
     subscription_id: number
     item: number
+    rule: number
     name: number
     quantity: number
     unit_milli: number
@@ -173774,6 +174057,7 @@ export namespace Prisma {
     store_id?: true
     subscription_id?: true
     item?: true
+    rule?: true
     name?: true
     quantity?: true
     unit_milli?: true
@@ -173788,6 +174072,7 @@ export namespace Prisma {
     store_id?: true
     subscription_id?: true
     item?: true
+    rule?: true
     name?: true
     quantity?: true
     unit_milli?: true
@@ -173802,6 +174087,7 @@ export namespace Prisma {
     store_id?: true
     subscription_id?: true
     item?: true
+    rule?: true
     name?: true
     quantity?: true
     unit_milli?: true
@@ -173903,6 +174189,7 @@ export namespace Prisma {
     store_id: string | null
     subscription_id: string | null
     item: string
+    rule: string | null
     name: string
     quantity: bigint
     unit_milli: bigint | null
@@ -173936,6 +174223,7 @@ export namespace Prisma {
     store_id?: boolean
     subscription_id?: boolean
     item?: boolean
+    rule?: boolean
     name?: boolean
     quantity?: boolean
     unit_milli?: boolean
@@ -173953,6 +174241,7 @@ export namespace Prisma {
     store_id?: boolean
     subscription_id?: boolean
     item?: boolean
+    rule?: boolean
     name?: boolean
     quantity?: boolean
     unit_milli?: boolean
@@ -173970,6 +174259,7 @@ export namespace Prisma {
     store_id?: boolean
     subscription_id?: boolean
     item?: boolean
+    rule?: boolean
     name?: boolean
     quantity?: boolean
     unit_milli?: boolean
@@ -173987,6 +174277,7 @@ export namespace Prisma {
     store_id?: boolean
     subscription_id?: boolean
     item?: boolean
+    rule?: boolean
     name?: boolean
     quantity?: boolean
     unit_milli?: boolean
@@ -173995,7 +174286,7 @@ export namespace Prisma {
     sort_order?: boolean
   }
 
-  export type invoice_linesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "invoice_id" | "store_id" | "subscription_id" | "item" | "name" | "quantity" | "unit_milli" | "amount_minor" | "tax_rate_bp" | "sort_order", ExtArgs["result"]["invoice_lines"]>
+  export type invoice_linesOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "invoice_id" | "store_id" | "subscription_id" | "item" | "rule" | "name" | "quantity" | "unit_milli" | "amount_minor" | "tax_rate_bp" | "sort_order", ExtArgs["result"]["invoice_lines"]>
   export type invoice_linesInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     invoices?: boolean | invoicesDefaultArgs<ExtArgs>
     stores?: boolean | invoice_lines$storesArgs<ExtArgs>
@@ -174025,6 +174316,7 @@ export namespace Prisma {
       store_id: string | null
       subscription_id: string | null
       item: string
+      rule: string | null
       name: string
       quantity: bigint
       unit_milli: bigint | null
@@ -174462,6 +174754,7 @@ export namespace Prisma {
     readonly store_id: FieldRef<"invoice_lines", 'String'>
     readonly subscription_id: FieldRef<"invoice_lines", 'String'>
     readonly item: FieldRef<"invoice_lines", 'String'>
+    readonly rule: FieldRef<"invoice_lines", 'String'>
     readonly name: FieldRef<"invoice_lines", 'String'>
     readonly quantity: FieldRef<"invoice_lines", 'BigInt'>
     readonly unit_milli: FieldRef<"invoice_lines", 'BigInt'>
@@ -177407,6 +177700,8 @@ export namespace Prisma {
     capture_before: Date | null
     agreed_at: Date | null
     failure_code: string | null
+    link_token_hash: string | null
+    link_expires_at: Date | null
     idempotency_key: string | null
     created_at: Date | null
     updated_at: Date | null
@@ -177438,6 +177733,8 @@ export namespace Prisma {
     capture_before: Date | null
     agreed_at: Date | null
     failure_code: string | null
+    link_token_hash: string | null
+    link_expires_at: Date | null
     idempotency_key: string | null
     created_at: Date | null
     updated_at: Date | null
@@ -177470,6 +177767,8 @@ export namespace Prisma {
     terms_snapshot: number
     agreed_at: number
     failure_code: number
+    link_token_hash: number
+    link_expires_at: number
     idempotency_key: number
     created_at: number
     updated_at: number
@@ -177519,6 +177818,8 @@ export namespace Prisma {
     capture_before?: true
     agreed_at?: true
     failure_code?: true
+    link_token_hash?: true
+    link_expires_at?: true
     idempotency_key?: true
     created_at?: true
     updated_at?: true
@@ -177550,6 +177851,8 @@ export namespace Prisma {
     capture_before?: true
     agreed_at?: true
     failure_code?: true
+    link_token_hash?: true
+    link_expires_at?: true
     idempotency_key?: true
     created_at?: true
     updated_at?: true
@@ -177582,6 +177885,8 @@ export namespace Prisma {
     terms_snapshot?: true
     agreed_at?: true
     failure_code?: true
+    link_token_hash?: true
+    link_expires_at?: true
     idempotency_key?: true
     created_at?: true
     updated_at?: true
@@ -177701,6 +178006,8 @@ export namespace Prisma {
     terms_snapshot: JsonValue
     agreed_at: Date | null
     failure_code: string | null
+    link_token_hash: string | null
+    link_expires_at: Date | null
     idempotency_key: string
     created_at: Date
     updated_at: Date
@@ -177752,6 +178059,8 @@ export namespace Prisma {
     terms_snapshot?: boolean
     agreed_at?: boolean
     failure_code?: boolean
+    link_token_hash?: boolean
+    link_expires_at?: boolean
     idempotency_key?: boolean
     created_at?: boolean
     updated_at?: boolean
@@ -177793,6 +178102,8 @@ export namespace Prisma {
     terms_snapshot?: boolean
     agreed_at?: boolean
     failure_code?: boolean
+    link_token_hash?: boolean
+    link_expires_at?: boolean
     idempotency_key?: boolean
     created_at?: boolean
     updated_at?: boolean
@@ -177829,6 +178140,8 @@ export namespace Prisma {
     terms_snapshot?: boolean
     agreed_at?: boolean
     failure_code?: boolean
+    link_token_hash?: boolean
+    link_expires_at?: boolean
     idempotency_key?: boolean
     created_at?: boolean
     updated_at?: boolean
@@ -177865,13 +178178,15 @@ export namespace Prisma {
     terms_snapshot?: boolean
     agreed_at?: boolean
     failure_code?: boolean
+    link_token_hash?: boolean
+    link_expires_at?: boolean
     idempotency_key?: boolean
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
   }
 
-  export type paymentsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "purpose" | "ref_id" | "account_id" | "parent_payment_id" | "policy_id" | "provider" | "is_live" | "provider_payment_id" | "provider_setup_id" | "provider_customer_id" | "provider_payment_method_id" | "card_brand" | "card_last4" | "status" | "amount_minor" | "captured_minor" | "refunded_minor" | "provider_fee_minor" | "currency" | "capture_before" | "terms_snapshot" | "agreed_at" | "failure_code" | "idempotency_key" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["payments"]>
+  export type paymentsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "purpose" | "ref_id" | "account_id" | "parent_payment_id" | "policy_id" | "provider" | "is_live" | "provider_payment_id" | "provider_setup_id" | "provider_customer_id" | "provider_payment_method_id" | "card_brand" | "card_last4" | "status" | "amount_minor" | "captured_minor" | "refunded_minor" | "provider_fee_minor" | "currency" | "capture_before" | "terms_snapshot" | "agreed_at" | "failure_code" | "link_token_hash" | "link_expires_at" | "idempotency_key" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["payments"]>
   export type paymentsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     disputes?: boolean | payments$disputesArgs<ExtArgs>
     operations?: boolean | payments$operationsArgs<ExtArgs>
@@ -177934,6 +178249,8 @@ export namespace Prisma {
       terms_snapshot: Prisma.JsonValue
       agreed_at: Date | null
       failure_code: string | null
+      link_token_hash: string | null
+      link_expires_at: Date | null
       idempotency_key: string
       created_at: Date
       updated_at: Date
@@ -178394,6 +178711,8 @@ export namespace Prisma {
     readonly terms_snapshot: FieldRef<"payments", 'Json'>
     readonly agreed_at: FieldRef<"payments", 'DateTime'>
     readonly failure_code: FieldRef<"payments", 'String'>
+    readonly link_token_hash: FieldRef<"payments", 'String'>
+    readonly link_expires_at: FieldRef<"payments", 'DateTime'>
     readonly idempotency_key: FieldRef<"payments", 'String'>
     readonly created_at: FieldRef<"payments", 'DateTime'>
     readonly updated_at: FieldRef<"payments", 'DateTime'>
@@ -189286,8 +189605,20 @@ export namespace Prisma {
 
   export type AggregateCalls = {
     _count: CallsCountAggregateOutputType | null
+    _avg: CallsAvgAggregateOutputType | null
+    _sum: CallsSumAggregateOutputType | null
     _min: CallsMinAggregateOutputType | null
     _max: CallsMaxAggregateOutputType | null
+  }
+
+  export type CallsAvgAggregateOutputType = {
+    cost_milli: number | null
+    lock_no: number | null
+  }
+
+  export type CallsSumAggregateOutputType = {
+    cost_milli: bigint | null
+    lock_no: number | null
   }
 
   export type CallsMinAggregateOutputType = {
@@ -189301,10 +189632,13 @@ export namespace Prisma {
     provider_call_id: string | null
     caller_e164: string | null
     language: string | null
+    purpose: string | null
     outcome: string | null
     ended_reason: string | null
     summary: string | null
     reservation_id: string | null
+    cost_milli: bigint | null
+    cost_currency: string | null
     rating: string | null
     rating_note: string | null
     started_by: string | null
@@ -189313,6 +189647,7 @@ export namespace Prisma {
     ended_at: Date | null
     purge_after: Date | null
     purged_at: Date | null
+    lock_no: number | null
   }
 
   export type CallsMaxAggregateOutputType = {
@@ -189326,10 +189661,13 @@ export namespace Prisma {
     provider_call_id: string | null
     caller_e164: string | null
     language: string | null
+    purpose: string | null
     outcome: string | null
     ended_reason: string | null
     summary: string | null
     reservation_id: string | null
+    cost_milli: bigint | null
+    cost_currency: string | null
     rating: string | null
     rating_note: string | null
     started_by: string | null
@@ -189338,6 +189676,7 @@ export namespace Prisma {
     ended_at: Date | null
     purge_after: Date | null
     purged_at: Date | null
+    lock_no: number | null
   }
 
   export type CallsCountAggregateOutputType = {
@@ -189351,10 +189690,14 @@ export namespace Prisma {
     provider_call_id: number
     caller_e164: number
     language: number
+    purpose: number
     outcome: number
     ended_reason: number
     summary: number
     reservation_id: number
+    session: number
+    cost_milli: number
+    cost_currency: number
     usage: number
     latency: number
     rating: number
@@ -189365,9 +189708,20 @@ export namespace Prisma {
     ended_at: number
     purge_after: number
     purged_at: number
+    lock_no: number
     _all: number
   }
 
+
+  export type CallsAvgAggregateInputType = {
+    cost_milli?: true
+    lock_no?: true
+  }
+
+  export type CallsSumAggregateInputType = {
+    cost_milli?: true
+    lock_no?: true
+  }
 
   export type CallsMinAggregateInputType = {
     id?: true
@@ -189380,10 +189734,13 @@ export namespace Prisma {
     provider_call_id?: true
     caller_e164?: true
     language?: true
+    purpose?: true
     outcome?: true
     ended_reason?: true
     summary?: true
     reservation_id?: true
+    cost_milli?: true
+    cost_currency?: true
     rating?: true
     rating_note?: true
     started_by?: true
@@ -189392,6 +189749,7 @@ export namespace Prisma {
     ended_at?: true
     purge_after?: true
     purged_at?: true
+    lock_no?: true
   }
 
   export type CallsMaxAggregateInputType = {
@@ -189405,10 +189763,13 @@ export namespace Prisma {
     provider_call_id?: true
     caller_e164?: true
     language?: true
+    purpose?: true
     outcome?: true
     ended_reason?: true
     summary?: true
     reservation_id?: true
+    cost_milli?: true
+    cost_currency?: true
     rating?: true
     rating_note?: true
     started_by?: true
@@ -189417,6 +189778,7 @@ export namespace Prisma {
     ended_at?: true
     purge_after?: true
     purged_at?: true
+    lock_no?: true
   }
 
   export type CallsCountAggregateInputType = {
@@ -189430,10 +189792,14 @@ export namespace Prisma {
     provider_call_id?: true
     caller_e164?: true
     language?: true
+    purpose?: true
     outcome?: true
     ended_reason?: true
     summary?: true
     reservation_id?: true
+    session?: true
+    cost_milli?: true
+    cost_currency?: true
     usage?: true
     latency?: true
     rating?: true
@@ -189444,6 +189810,7 @@ export namespace Prisma {
     ended_at?: true
     purge_after?: true
     purged_at?: true
+    lock_no?: true
     _all?: true
   }
 
@@ -189485,6 +189852,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: CallsAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: CallsSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: CallsMinAggregateInputType
@@ -189515,6 +189894,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: CallsCountAggregateInputType | true
+    _avg?: CallsAvgAggregateInputType
+    _sum?: CallsSumAggregateInputType
     _min?: CallsMinAggregateInputType
     _max?: CallsMaxAggregateInputType
   }
@@ -189530,10 +189911,14 @@ export namespace Prisma {
     provider_call_id: string | null
     caller_e164: string | null
     language: string
+    purpose: string | null
     outcome: string | null
     ended_reason: string | null
     summary: string | null
     reservation_id: string | null
+    session: JsonValue | null
+    cost_milli: bigint | null
+    cost_currency: string | null
     usage: JsonValue
     latency: JsonValue
     rating: string | null
@@ -189544,7 +189929,10 @@ export namespace Prisma {
     ended_at: Date | null
     purge_after: Date | null
     purged_at: Date | null
+    lock_no: number
     _count: CallsCountAggregateOutputType | null
+    _avg: CallsAvgAggregateOutputType | null
+    _sum: CallsSumAggregateOutputType | null
     _min: CallsMinAggregateOutputType | null
     _max: CallsMaxAggregateOutputType | null
   }
@@ -189574,10 +189962,14 @@ export namespace Prisma {
     provider_call_id?: boolean
     caller_e164?: boolean
     language?: boolean
+    purpose?: boolean
     outcome?: boolean
     ended_reason?: boolean
     summary?: boolean
     reservation_id?: boolean
+    session?: boolean
+    cost_milli?: boolean
+    cost_currency?: boolean
     usage?: boolean
     latency?: boolean
     rating?: boolean
@@ -189588,6 +189980,7 @@ export namespace Prisma {
     ended_at?: boolean
     purge_after?: boolean
     purged_at?: boolean
+    lock_no?: boolean
     reservations?: boolean | calls$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
     readbacks?: boolean | calls$readbacksArgs<ExtArgs>
@@ -189607,10 +190000,14 @@ export namespace Prisma {
     provider_call_id?: boolean
     caller_e164?: boolean
     language?: boolean
+    purpose?: boolean
     outcome?: boolean
     ended_reason?: boolean
     summary?: boolean
     reservation_id?: boolean
+    session?: boolean
+    cost_milli?: boolean
+    cost_currency?: boolean
     usage?: boolean
     latency?: boolean
     rating?: boolean
@@ -189621,6 +190018,7 @@ export namespace Prisma {
     ended_at?: boolean
     purge_after?: boolean
     purged_at?: boolean
+    lock_no?: boolean
     reservations?: boolean | calls$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["calls"]>
@@ -189636,10 +190034,14 @@ export namespace Prisma {
     provider_call_id?: boolean
     caller_e164?: boolean
     language?: boolean
+    purpose?: boolean
     outcome?: boolean
     ended_reason?: boolean
     summary?: boolean
     reservation_id?: boolean
+    session?: boolean
+    cost_milli?: boolean
+    cost_currency?: boolean
     usage?: boolean
     latency?: boolean
     rating?: boolean
@@ -189650,6 +190052,7 @@ export namespace Prisma {
     ended_at?: boolean
     purge_after?: boolean
     purged_at?: boolean
+    lock_no?: boolean
     reservations?: boolean | calls$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["calls"]>
@@ -189665,10 +190068,14 @@ export namespace Prisma {
     provider_call_id?: boolean
     caller_e164?: boolean
     language?: boolean
+    purpose?: boolean
     outcome?: boolean
     ended_reason?: boolean
     summary?: boolean
     reservation_id?: boolean
+    session?: boolean
+    cost_milli?: boolean
+    cost_currency?: boolean
     usage?: boolean
     latency?: boolean
     rating?: boolean
@@ -189679,9 +190086,10 @@ export namespace Prisma {
     ended_at?: boolean
     purge_after?: boolean
     purged_at?: boolean
+    lock_no?: boolean
   }
 
-  export type callsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "channel" | "mode" | "ledger" | "provider" | "model" | "provider_call_id" | "caller_e164" | "language" | "outcome" | "ended_reason" | "summary" | "reservation_id" | "usage" | "latency" | "rating" | "rating_note" | "started_by" | "audio_path" | "started_at" | "ended_at" | "purge_after" | "purged_at", ExtArgs["result"]["calls"]>
+  export type callsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "channel" | "mode" | "ledger" | "provider" | "model" | "provider_call_id" | "caller_e164" | "language" | "purpose" | "outcome" | "ended_reason" | "summary" | "reservation_id" | "session" | "cost_milli" | "cost_currency" | "usage" | "latency" | "rating" | "rating_note" | "started_by" | "audio_path" | "started_at" | "ended_at" | "purge_after" | "purged_at" | "lock_no", ExtArgs["result"]["calls"]>
   export type callsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     reservations?: boolean | calls$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -189719,10 +190127,14 @@ export namespace Prisma {
       provider_call_id: string | null
       caller_e164: string | null
       language: string
+      purpose: string | null
       outcome: string | null
       ended_reason: string | null
       summary: string | null
       reservation_id: string | null
+      session: Prisma.JsonValue | null
+      cost_milli: bigint | null
+      cost_currency: string | null
       usage: Prisma.JsonValue
       latency: Prisma.JsonValue
       rating: string | null
@@ -189733,6 +190145,7 @@ export namespace Prisma {
       ended_at: Date | null
       purge_after: Date | null
       purged_at: Date | null
+      lock_no: number
     }, ExtArgs["result"]["calls"]>
     composites: {}
   }
@@ -190171,10 +190584,14 @@ export namespace Prisma {
     readonly provider_call_id: FieldRef<"calls", 'String'>
     readonly caller_e164: FieldRef<"calls", 'String'>
     readonly language: FieldRef<"calls", 'String'>
+    readonly purpose: FieldRef<"calls", 'String'>
     readonly outcome: FieldRef<"calls", 'String'>
     readonly ended_reason: FieldRef<"calls", 'String'>
     readonly summary: FieldRef<"calls", 'String'>
     readonly reservation_id: FieldRef<"calls", 'String'>
+    readonly session: FieldRef<"calls", 'Json'>
+    readonly cost_milli: FieldRef<"calls", 'BigInt'>
+    readonly cost_currency: FieldRef<"calls", 'String'>
     readonly usage: FieldRef<"calls", 'Json'>
     readonly latency: FieldRef<"calls", 'Json'>
     readonly rating: FieldRef<"calls", 'String'>
@@ -190185,6 +190602,7 @@ export namespace Prisma {
     readonly ended_at: FieldRef<"calls", 'DateTime'>
     readonly purge_after: FieldRef<"calls", 'DateTime'>
     readonly purged_at: FieldRef<"calls", 'DateTime'>
+    readonly lock_no: FieldRef<"calls", 'Int'>
   }
     
 
@@ -198617,40 +199035,48 @@ export namespace Prisma {
 
   export type Import_rowsAvgAggregateOutputType = {
     row_no: number | null
-    target_lock_no: number | null
+    merged_into_row_no: number | null
   }
 
   export type Import_rowsSumAggregateOutputType = {
     row_no: number | null
-    target_lock_no: number | null
+    merged_into_row_no: number | null
   }
 
   export type Import_rowsMinAggregateOutputType = {
     job_id: string | null
     row_no: number | null
+    row_key: string | null
     outcome: string | null
+    merged_into_row_no: number | null
+    skip_reason: string | null
     target_id: string | null
-    target_lock_no: number | null
     reverted_at: Date | null
   }
 
   export type Import_rowsMaxAggregateOutputType = {
     job_id: string | null
     row_no: number | null
+    row_key: string | null
     outcome: string | null
+    merged_into_row_no: number | null
+    skip_reason: string | null
     target_id: string | null
-    target_lock_no: number | null
     reverted_at: Date | null
   }
 
   export type Import_rowsCountAggregateOutputType = {
     job_id: number
     row_no: number
+    row_key: number
     outcome: number
+    merged_into_row_no: number
+    skip_reason: number
     issues: number
     target_id: number
+    record: number
+    applied: number
     previous: number
-    target_lock_no: number
     reverted_at: number
     _all: number
   }
@@ -198658,40 +199084,48 @@ export namespace Prisma {
 
   export type Import_rowsAvgAggregateInputType = {
     row_no?: true
-    target_lock_no?: true
+    merged_into_row_no?: true
   }
 
   export type Import_rowsSumAggregateInputType = {
     row_no?: true
-    target_lock_no?: true
+    merged_into_row_no?: true
   }
 
   export type Import_rowsMinAggregateInputType = {
     job_id?: true
     row_no?: true
+    row_key?: true
     outcome?: true
+    merged_into_row_no?: true
+    skip_reason?: true
     target_id?: true
-    target_lock_no?: true
     reverted_at?: true
   }
 
   export type Import_rowsMaxAggregateInputType = {
     job_id?: true
     row_no?: true
+    row_key?: true
     outcome?: true
+    merged_into_row_no?: true
+    skip_reason?: true
     target_id?: true
-    target_lock_no?: true
     reverted_at?: true
   }
 
   export type Import_rowsCountAggregateInputType = {
     job_id?: true
     row_no?: true
+    row_key?: true
     outcome?: true
+    merged_into_row_no?: true
+    skip_reason?: true
     issues?: true
     target_id?: true
+    record?: true
+    applied?: true
     previous?: true
-    target_lock_no?: true
     reverted_at?: true
     _all?: true
   }
@@ -198785,11 +199219,15 @@ export namespace Prisma {
   export type Import_rowsGroupByOutputType = {
     job_id: string
     row_no: number
+    row_key: string | null
     outcome: string
+    merged_into_row_no: number | null
+    skip_reason: string | null
     issues: JsonValue
     target_id: string | null
+    record: JsonValue | null
+    applied: JsonValue | null
     previous: JsonValue | null
-    target_lock_no: number | null
     reverted_at: Date | null
     _count: Import_rowsCountAggregateOutputType | null
     _avg: Import_rowsAvgAggregateOutputType | null
@@ -198815,11 +199253,15 @@ export namespace Prisma {
   export type import_rowsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     job_id?: boolean
     row_no?: boolean
+    row_key?: boolean
     outcome?: boolean
+    merged_into_row_no?: boolean
+    skip_reason?: boolean
     issues?: boolean
     target_id?: boolean
+    record?: boolean
+    applied?: boolean
     previous?: boolean
-    target_lock_no?: boolean
     reverted_at?: boolean
     import_jobs?: boolean | import_jobsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["import_rows"]>
@@ -198827,11 +199269,15 @@ export namespace Prisma {
   export type import_rowsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     job_id?: boolean
     row_no?: boolean
+    row_key?: boolean
     outcome?: boolean
+    merged_into_row_no?: boolean
+    skip_reason?: boolean
     issues?: boolean
     target_id?: boolean
+    record?: boolean
+    applied?: boolean
     previous?: boolean
-    target_lock_no?: boolean
     reverted_at?: boolean
     import_jobs?: boolean | import_jobsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["import_rows"]>
@@ -198839,11 +199285,15 @@ export namespace Prisma {
   export type import_rowsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     job_id?: boolean
     row_no?: boolean
+    row_key?: boolean
     outcome?: boolean
+    merged_into_row_no?: boolean
+    skip_reason?: boolean
     issues?: boolean
     target_id?: boolean
+    record?: boolean
+    applied?: boolean
     previous?: boolean
-    target_lock_no?: boolean
     reverted_at?: boolean
     import_jobs?: boolean | import_jobsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["import_rows"]>
@@ -198851,15 +199301,19 @@ export namespace Prisma {
   export type import_rowsSelectScalar = {
     job_id?: boolean
     row_no?: boolean
+    row_key?: boolean
     outcome?: boolean
+    merged_into_row_no?: boolean
+    skip_reason?: boolean
     issues?: boolean
     target_id?: boolean
+    record?: boolean
+    applied?: boolean
     previous?: boolean
-    target_lock_no?: boolean
     reverted_at?: boolean
   }
 
-  export type import_rowsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"job_id" | "row_no" | "outcome" | "issues" | "target_id" | "previous" | "target_lock_no" | "reverted_at", ExtArgs["result"]["import_rows"]>
+  export type import_rowsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"job_id" | "row_no" | "row_key" | "outcome" | "merged_into_row_no" | "skip_reason" | "issues" | "target_id" | "record" | "applied" | "previous" | "reverted_at", ExtArgs["result"]["import_rows"]>
   export type import_rowsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     import_jobs?: boolean | import_jobsDefaultArgs<ExtArgs>
   }
@@ -198878,11 +199332,15 @@ export namespace Prisma {
     scalars: $Extensions.GetPayloadResult<{
       job_id: string
       row_no: number
+      row_key: string | null
       outcome: string
+      merged_into_row_no: number | null
+      skip_reason: string | null
       issues: Prisma.JsonValue
       target_id: string | null
+      record: Prisma.JsonValue | null
+      applied: Prisma.JsonValue | null
       previous: Prisma.JsonValue | null
-      target_lock_no: number | null
       reverted_at: Date | null
     }, ExtArgs["result"]["import_rows"]>
     composites: {}
@@ -199310,11 +199768,15 @@ export namespace Prisma {
   interface import_rowsFieldRefs {
     readonly job_id: FieldRef<"import_rows", 'String'>
     readonly row_no: FieldRef<"import_rows", 'Int'>
+    readonly row_key: FieldRef<"import_rows", 'String'>
     readonly outcome: FieldRef<"import_rows", 'String'>
+    readonly merged_into_row_no: FieldRef<"import_rows", 'Int'>
+    readonly skip_reason: FieldRef<"import_rows", 'String'>
     readonly issues: FieldRef<"import_rows", 'Json'>
     readonly target_id: FieldRef<"import_rows", 'String'>
+    readonly record: FieldRef<"import_rows", 'Json'>
+    readonly applied: FieldRef<"import_rows", 'Json'>
     readonly previous: FieldRef<"import_rows", 'Json'>
-    readonly target_lock_no: FieldRef<"import_rows", 'Int'>
     readonly reverted_at: FieldRef<"import_rows", 'DateTime'>
   }
     
@@ -231564,6 +232026,1314 @@ export namespace Prisma {
 
 
   /**
+   * Model leads
+   */
+
+  export type AggregateLeads = {
+    _count: LeadsCountAggregateOutputType | null
+    _min: LeadsMinAggregateOutputType | null
+    _max: LeadsMaxAggregateOutputType | null
+  }
+
+  export type LeadsMinAggregateOutputType = {
+    id: string | null
+    store_name: string | null
+    contact_name: string | null
+    email: string | null
+    phone_e164: string | null
+    message: string | null
+    language: string | null
+    landing_path: string | null
+    referrer_host: string | null
+    consented_at: Date | null
+    privacy_version: string | null
+    status: string | null
+    assigned_to: string | null
+    operator_note: string | null
+    first_replied_at: Date | null
+    store_id: string | null
+    received_at: Date | null
+    updated_at: Date | null
+    purge_after: Date | null
+    purged_at: Date | null
+  }
+
+  export type LeadsMaxAggregateOutputType = {
+    id: string | null
+    store_name: string | null
+    contact_name: string | null
+    email: string | null
+    phone_e164: string | null
+    message: string | null
+    language: string | null
+    landing_path: string | null
+    referrer_host: string | null
+    consented_at: Date | null
+    privacy_version: string | null
+    status: string | null
+    assigned_to: string | null
+    operator_note: string | null
+    first_replied_at: Date | null
+    store_id: string | null
+    received_at: Date | null
+    updated_at: Date | null
+    purge_after: Date | null
+    purged_at: Date | null
+  }
+
+  export type LeadsCountAggregateOutputType = {
+    id: number
+    store_name: number
+    contact_name: number
+    email: number
+    phone_e164: number
+    message: number
+    language: number
+    landing_path: number
+    referrer_host: number
+    utm: number
+    consented_at: number
+    privacy_version: number
+    status: number
+    assigned_to: number
+    operator_note: number
+    first_replied_at: number
+    store_id: number
+    received_at: number
+    updated_at: number
+    purge_after: number
+    purged_at: number
+    _all: number
+  }
+
+
+  export type LeadsMinAggregateInputType = {
+    id?: true
+    store_name?: true
+    contact_name?: true
+    email?: true
+    phone_e164?: true
+    message?: true
+    language?: true
+    landing_path?: true
+    referrer_host?: true
+    consented_at?: true
+    privacy_version?: true
+    status?: true
+    assigned_to?: true
+    operator_note?: true
+    first_replied_at?: true
+    store_id?: true
+    received_at?: true
+    updated_at?: true
+    purge_after?: true
+    purged_at?: true
+  }
+
+  export type LeadsMaxAggregateInputType = {
+    id?: true
+    store_name?: true
+    contact_name?: true
+    email?: true
+    phone_e164?: true
+    message?: true
+    language?: true
+    landing_path?: true
+    referrer_host?: true
+    consented_at?: true
+    privacy_version?: true
+    status?: true
+    assigned_to?: true
+    operator_note?: true
+    first_replied_at?: true
+    store_id?: true
+    received_at?: true
+    updated_at?: true
+    purge_after?: true
+    purged_at?: true
+  }
+
+  export type LeadsCountAggregateInputType = {
+    id?: true
+    store_name?: true
+    contact_name?: true
+    email?: true
+    phone_e164?: true
+    message?: true
+    language?: true
+    landing_path?: true
+    referrer_host?: true
+    utm?: true
+    consented_at?: true
+    privacy_version?: true
+    status?: true
+    assigned_to?: true
+    operator_note?: true
+    first_replied_at?: true
+    store_id?: true
+    received_at?: true
+    updated_at?: true
+    purge_after?: true
+    purged_at?: true
+    _all?: true
+  }
+
+  export type LeadsAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which leads to aggregate.
+     */
+    where?: leadsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of leads to fetch.
+     */
+    orderBy?: leadsOrderByWithRelationInput | leadsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: leadsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` leads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` leads.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned leads
+    **/
+    _count?: true | LeadsCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: LeadsMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: LeadsMaxAggregateInputType
+  }
+
+  export type GetLeadsAggregateType<T extends LeadsAggregateArgs> = {
+        [P in keyof T & keyof AggregateLeads]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateLeads[P]>
+      : GetScalarType<T[P], AggregateLeads[P]>
+  }
+
+
+
+
+  export type leadsGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: leadsWhereInput
+    orderBy?: leadsOrderByWithAggregationInput | leadsOrderByWithAggregationInput[]
+    by: LeadsScalarFieldEnum[] | LeadsScalarFieldEnum
+    having?: leadsScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: LeadsCountAggregateInputType | true
+    _min?: LeadsMinAggregateInputType
+    _max?: LeadsMaxAggregateInputType
+  }
+
+  export type LeadsGroupByOutputType = {
+    id: string
+    store_name: string | null
+    contact_name: string | null
+    email: string | null
+    phone_e164: string | null
+    message: string | null
+    language: string
+    landing_path: string | null
+    referrer_host: string | null
+    utm: JsonValue
+    consented_at: Date
+    privacy_version: string
+    status: string
+    assigned_to: string | null
+    operator_note: string | null
+    first_replied_at: Date | null
+    store_id: string | null
+    received_at: Date
+    updated_at: Date
+    purge_after: Date | null
+    purged_at: Date | null
+    _count: LeadsCountAggregateOutputType | null
+    _min: LeadsMinAggregateOutputType | null
+    _max: LeadsMaxAggregateOutputType | null
+  }
+
+  type GetLeadsGroupByPayload<T extends leadsGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<LeadsGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof LeadsGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], LeadsGroupByOutputType[P]>
+            : GetScalarType<T[P], LeadsGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type leadsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    store_name?: boolean
+    contact_name?: boolean
+    email?: boolean
+    phone_e164?: boolean
+    message?: boolean
+    language?: boolean
+    landing_path?: boolean
+    referrer_host?: boolean
+    utm?: boolean
+    consented_at?: boolean
+    privacy_version?: boolean
+    status?: boolean
+    assigned_to?: boolean
+    operator_note?: boolean
+    first_replied_at?: boolean
+    store_id?: boolean
+    received_at?: boolean
+    updated_at?: boolean
+    purge_after?: boolean
+    purged_at?: boolean
+    operators?: boolean | leads$operatorsArgs<ExtArgs>
+    stores?: boolean | leads$storesArgs<ExtArgs>
+  }, ExtArgs["result"]["leads"]>
+
+  export type leadsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    store_name?: boolean
+    contact_name?: boolean
+    email?: boolean
+    phone_e164?: boolean
+    message?: boolean
+    language?: boolean
+    landing_path?: boolean
+    referrer_host?: boolean
+    utm?: boolean
+    consented_at?: boolean
+    privacy_version?: boolean
+    status?: boolean
+    assigned_to?: boolean
+    operator_note?: boolean
+    first_replied_at?: boolean
+    store_id?: boolean
+    received_at?: boolean
+    updated_at?: boolean
+    purge_after?: boolean
+    purged_at?: boolean
+    operators?: boolean | leads$operatorsArgs<ExtArgs>
+    stores?: boolean | leads$storesArgs<ExtArgs>
+  }, ExtArgs["result"]["leads"]>
+
+  export type leadsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    store_name?: boolean
+    contact_name?: boolean
+    email?: boolean
+    phone_e164?: boolean
+    message?: boolean
+    language?: boolean
+    landing_path?: boolean
+    referrer_host?: boolean
+    utm?: boolean
+    consented_at?: boolean
+    privacy_version?: boolean
+    status?: boolean
+    assigned_to?: boolean
+    operator_note?: boolean
+    first_replied_at?: boolean
+    store_id?: boolean
+    received_at?: boolean
+    updated_at?: boolean
+    purge_after?: boolean
+    purged_at?: boolean
+    operators?: boolean | leads$operatorsArgs<ExtArgs>
+    stores?: boolean | leads$storesArgs<ExtArgs>
+  }, ExtArgs["result"]["leads"]>
+
+  export type leadsSelectScalar = {
+    id?: boolean
+    store_name?: boolean
+    contact_name?: boolean
+    email?: boolean
+    phone_e164?: boolean
+    message?: boolean
+    language?: boolean
+    landing_path?: boolean
+    referrer_host?: boolean
+    utm?: boolean
+    consented_at?: boolean
+    privacy_version?: boolean
+    status?: boolean
+    assigned_to?: boolean
+    operator_note?: boolean
+    first_replied_at?: boolean
+    store_id?: boolean
+    received_at?: boolean
+    updated_at?: boolean
+    purge_after?: boolean
+    purged_at?: boolean
+  }
+
+  export type leadsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_name" | "contact_name" | "email" | "phone_e164" | "message" | "language" | "landing_path" | "referrer_host" | "utm" | "consented_at" | "privacy_version" | "status" | "assigned_to" | "operator_note" | "first_replied_at" | "store_id" | "received_at" | "updated_at" | "purge_after" | "purged_at", ExtArgs["result"]["leads"]>
+  export type leadsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    operators?: boolean | leads$operatorsArgs<ExtArgs>
+    stores?: boolean | leads$storesArgs<ExtArgs>
+  }
+  export type leadsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    operators?: boolean | leads$operatorsArgs<ExtArgs>
+    stores?: boolean | leads$storesArgs<ExtArgs>
+  }
+  export type leadsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    operators?: boolean | leads$operatorsArgs<ExtArgs>
+    stores?: boolean | leads$storesArgs<ExtArgs>
+  }
+
+  export type $leadsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "leads"
+    objects: {
+      operators: Prisma.$operatorsPayload<ExtArgs> | null
+      stores: Prisma.$storesPayload<ExtArgs> | null
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      store_name: string | null
+      contact_name: string | null
+      email: string | null
+      phone_e164: string | null
+      message: string | null
+      language: string
+      landing_path: string | null
+      referrer_host: string | null
+      utm: Prisma.JsonValue
+      consented_at: Date
+      privacy_version: string
+      status: string
+      assigned_to: string | null
+      operator_note: string | null
+      first_replied_at: Date | null
+      store_id: string | null
+      received_at: Date
+      updated_at: Date
+      purge_after: Date | null
+      purged_at: Date | null
+    }, ExtArgs["result"]["leads"]>
+    composites: {}
+  }
+
+  type leadsGetPayload<S extends boolean | null | undefined | leadsDefaultArgs> = $Result.GetResult<Prisma.$leadsPayload, S>
+
+  type leadsCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<leadsFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: LeadsCountAggregateInputType | true
+    }
+
+  export interface leadsDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['leads'], meta: { name: 'leads' } }
+    /**
+     * Find zero or one Leads that matches the filter.
+     * @param {leadsFindUniqueArgs} args - Arguments to find a Leads
+     * @example
+     * // Get one Leads
+     * const leads = await prisma.leads.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends leadsFindUniqueArgs>(args: SelectSubset<T, leadsFindUniqueArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one Leads that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {leadsFindUniqueOrThrowArgs} args - Arguments to find a Leads
+     * @example
+     * // Get one Leads
+     * const leads = await prisma.leads.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends leadsFindUniqueOrThrowArgs>(args: SelectSubset<T, leadsFindUniqueOrThrowArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Leads that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {leadsFindFirstArgs} args - Arguments to find a Leads
+     * @example
+     * // Get one Leads
+     * const leads = await prisma.leads.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends leadsFindFirstArgs>(args?: SelectSubset<T, leadsFindFirstArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Leads that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {leadsFindFirstOrThrowArgs} args - Arguments to find a Leads
+     * @example
+     * // Get one Leads
+     * const leads = await prisma.leads.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends leadsFindFirstOrThrowArgs>(args?: SelectSubset<T, leadsFindFirstOrThrowArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more Leads that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {leadsFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all Leads
+     * const leads = await prisma.leads.findMany()
+     * 
+     * // Get first 10 Leads
+     * const leads = await prisma.leads.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const leadsWithIdOnly = await prisma.leads.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends leadsFindManyArgs>(args?: SelectSubset<T, leadsFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a Leads.
+     * @param {leadsCreateArgs} args - Arguments to create a Leads.
+     * @example
+     * // Create one Leads
+     * const Leads = await prisma.leads.create({
+     *   data: {
+     *     // ... data to create a Leads
+     *   }
+     * })
+     * 
+     */
+    create<T extends leadsCreateArgs>(args: SelectSubset<T, leadsCreateArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many Leads.
+     * @param {leadsCreateManyArgs} args - Arguments to create many Leads.
+     * @example
+     * // Create many Leads
+     * const leads = await prisma.leads.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends leadsCreateManyArgs>(args?: SelectSubset<T, leadsCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many Leads and returns the data saved in the database.
+     * @param {leadsCreateManyAndReturnArgs} args - Arguments to create many Leads.
+     * @example
+     * // Create many Leads
+     * const leads = await prisma.leads.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many Leads and only return the `id`
+     * const leadsWithIdOnly = await prisma.leads.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends leadsCreateManyAndReturnArgs>(args?: SelectSubset<T, leadsCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a Leads.
+     * @param {leadsDeleteArgs} args - Arguments to delete one Leads.
+     * @example
+     * // Delete one Leads
+     * const Leads = await prisma.leads.delete({
+     *   where: {
+     *     // ... filter to delete one Leads
+     *   }
+     * })
+     * 
+     */
+    delete<T extends leadsDeleteArgs>(args: SelectSubset<T, leadsDeleteArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one Leads.
+     * @param {leadsUpdateArgs} args - Arguments to update one Leads.
+     * @example
+     * // Update one Leads
+     * const leads = await prisma.leads.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends leadsUpdateArgs>(args: SelectSubset<T, leadsUpdateArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more Leads.
+     * @param {leadsDeleteManyArgs} args - Arguments to filter Leads to delete.
+     * @example
+     * // Delete a few Leads
+     * const { count } = await prisma.leads.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends leadsDeleteManyArgs>(args?: SelectSubset<T, leadsDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Leads.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {leadsUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many Leads
+     * const leads = await prisma.leads.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends leadsUpdateManyArgs>(args: SelectSubset<T, leadsUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Leads and returns the data updated in the database.
+     * @param {leadsUpdateManyAndReturnArgs} args - Arguments to update many Leads.
+     * @example
+     * // Update many Leads
+     * const leads = await prisma.leads.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more Leads and only return the `id`
+     * const leadsWithIdOnly = await prisma.leads.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends leadsUpdateManyAndReturnArgs>(args: SelectSubset<T, leadsUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one Leads.
+     * @param {leadsUpsertArgs} args - Arguments to update or create a Leads.
+     * @example
+     * // Update or create a Leads
+     * const leads = await prisma.leads.upsert({
+     *   create: {
+     *     // ... data to create a Leads
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the Leads we want to update
+     *   }
+     * })
+     */
+    upsert<T extends leadsUpsertArgs>(args: SelectSubset<T, leadsUpsertArgs<ExtArgs>>): Prisma__leadsClient<$Result.GetResult<Prisma.$leadsPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of Leads.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {leadsCountArgs} args - Arguments to filter Leads to count.
+     * @example
+     * // Count the number of Leads
+     * const count = await prisma.leads.count({
+     *   where: {
+     *     // ... the filter for the Leads we want to count
+     *   }
+     * })
+    **/
+    count<T extends leadsCountArgs>(
+      args?: Subset<T, leadsCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], LeadsCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a Leads.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LeadsAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends LeadsAggregateArgs>(args: Subset<T, LeadsAggregateArgs>): Prisma.PrismaPromise<GetLeadsAggregateType<T>>
+
+    /**
+     * Group by Leads.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {leadsGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends leadsGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: leadsGroupByArgs['orderBy'] }
+        : { orderBy?: leadsGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, leadsGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetLeadsGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the leads model
+   */
+  readonly fields: leadsFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for leads.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__leadsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    operators<T extends leads$operatorsArgs<ExtArgs> = {}>(args?: Subset<T, leads$operatorsArgs<ExtArgs>>): Prisma__operatorsClient<$Result.GetResult<Prisma.$operatorsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    stores<T extends leads$storesArgs<ExtArgs> = {}>(args?: Subset<T, leads$storesArgs<ExtArgs>>): Prisma__storesClient<$Result.GetResult<Prisma.$storesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the leads model
+   */
+  interface leadsFieldRefs {
+    readonly id: FieldRef<"leads", 'String'>
+    readonly store_name: FieldRef<"leads", 'String'>
+    readonly contact_name: FieldRef<"leads", 'String'>
+    readonly email: FieldRef<"leads", 'String'>
+    readonly phone_e164: FieldRef<"leads", 'String'>
+    readonly message: FieldRef<"leads", 'String'>
+    readonly language: FieldRef<"leads", 'String'>
+    readonly landing_path: FieldRef<"leads", 'String'>
+    readonly referrer_host: FieldRef<"leads", 'String'>
+    readonly utm: FieldRef<"leads", 'Json'>
+    readonly consented_at: FieldRef<"leads", 'DateTime'>
+    readonly privacy_version: FieldRef<"leads", 'String'>
+    readonly status: FieldRef<"leads", 'String'>
+    readonly assigned_to: FieldRef<"leads", 'String'>
+    readonly operator_note: FieldRef<"leads", 'String'>
+    readonly first_replied_at: FieldRef<"leads", 'DateTime'>
+    readonly store_id: FieldRef<"leads", 'String'>
+    readonly received_at: FieldRef<"leads", 'DateTime'>
+    readonly updated_at: FieldRef<"leads", 'DateTime'>
+    readonly purge_after: FieldRef<"leads", 'DateTime'>
+    readonly purged_at: FieldRef<"leads", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * leads findUnique
+   */
+  export type leadsFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * Filter, which leads to fetch.
+     */
+    where: leadsWhereUniqueInput
+  }
+
+  /**
+   * leads findUniqueOrThrow
+   */
+  export type leadsFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * Filter, which leads to fetch.
+     */
+    where: leadsWhereUniqueInput
+  }
+
+  /**
+   * leads findFirst
+   */
+  export type leadsFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * Filter, which leads to fetch.
+     */
+    where?: leadsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of leads to fetch.
+     */
+    orderBy?: leadsOrderByWithRelationInput | leadsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for leads.
+     */
+    cursor?: leadsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` leads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` leads.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of leads.
+     */
+    distinct?: LeadsScalarFieldEnum | LeadsScalarFieldEnum[]
+  }
+
+  /**
+   * leads findFirstOrThrow
+   */
+  export type leadsFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * Filter, which leads to fetch.
+     */
+    where?: leadsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of leads to fetch.
+     */
+    orderBy?: leadsOrderByWithRelationInput | leadsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for leads.
+     */
+    cursor?: leadsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` leads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` leads.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of leads.
+     */
+    distinct?: LeadsScalarFieldEnum | LeadsScalarFieldEnum[]
+  }
+
+  /**
+   * leads findMany
+   */
+  export type leadsFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * Filter, which leads to fetch.
+     */
+    where?: leadsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of leads to fetch.
+     */
+    orderBy?: leadsOrderByWithRelationInput | leadsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing leads.
+     */
+    cursor?: leadsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` leads from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` leads.
+     */
+    skip?: number
+    distinct?: LeadsScalarFieldEnum | LeadsScalarFieldEnum[]
+  }
+
+  /**
+   * leads create
+   */
+  export type leadsCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * The data needed to create a leads.
+     */
+    data: XOR<leadsCreateInput, leadsUncheckedCreateInput>
+  }
+
+  /**
+   * leads createMany
+   */
+  export type leadsCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many leads.
+     */
+    data: leadsCreateManyInput | leadsCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * leads createManyAndReturn
+   */
+  export type leadsCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * The data used to create many leads.
+     */
+    data: leadsCreateManyInput | leadsCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * leads update
+   */
+  export type leadsUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * The data needed to update a leads.
+     */
+    data: XOR<leadsUpdateInput, leadsUncheckedUpdateInput>
+    /**
+     * Choose, which leads to update.
+     */
+    where: leadsWhereUniqueInput
+  }
+
+  /**
+   * leads updateMany
+   */
+  export type leadsUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update leads.
+     */
+    data: XOR<leadsUpdateManyMutationInput, leadsUncheckedUpdateManyInput>
+    /**
+     * Filter which leads to update
+     */
+    where?: leadsWhereInput
+    /**
+     * Limit how many leads to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * leads updateManyAndReturn
+   */
+  export type leadsUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * The data used to update leads.
+     */
+    data: XOR<leadsUpdateManyMutationInput, leadsUncheckedUpdateManyInput>
+    /**
+     * Filter which leads to update
+     */
+    where?: leadsWhereInput
+    /**
+     * Limit how many leads to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * leads upsert
+   */
+  export type leadsUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * The filter to search for the leads to update in case it exists.
+     */
+    where: leadsWhereUniqueInput
+    /**
+     * In case the leads found by the `where` argument doesn't exist, create a new leads with this data.
+     */
+    create: XOR<leadsCreateInput, leadsUncheckedCreateInput>
+    /**
+     * In case the leads was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<leadsUpdateInput, leadsUncheckedUpdateInput>
+  }
+
+  /**
+   * leads delete
+   */
+  export type leadsDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+    /**
+     * Filter which leads to delete.
+     */
+    where: leadsWhereUniqueInput
+  }
+
+  /**
+   * leads deleteMany
+   */
+  export type leadsDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which leads to delete
+     */
+    where?: leadsWhereInput
+    /**
+     * Limit how many leads to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * leads.operators
+   */
+  export type leads$operatorsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the operators
+     */
+    select?: operatorsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the operators
+     */
+    omit?: operatorsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: operatorsInclude<ExtArgs> | null
+    where?: operatorsWhereInput
+  }
+
+  /**
+   * leads.stores
+   */
+  export type leads$storesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the stores
+     */
+    select?: storesSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the stores
+     */
+    omit?: storesOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: storesInclude<ExtArgs> | null
+    where?: storesWhereInput
+  }
+
+  /**
+   * leads without action
+   */
+  export type leadsDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the leads
+     */
+    select?: leadsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the leads
+     */
+    omit?: leadsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: leadsInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -232708,6 +234478,7 @@ export namespace Prisma {
     tags: 'tags',
     is_vip: 'is_vip',
     is_blocked: 'is_blocked',
+    blocked_reason: 'blocked_reason',
     marketing_opt_in: 'marketing_opt_in',
     visit_count: 'visit_count',
     no_show_count: 'no_show_count',
@@ -232716,6 +234487,8 @@ export namespace Prisma {
     first_visit_at: 'first_visit_at',
     last_visit_at: 'last_visit_at',
     imported_visit_count: 'imported_visit_count',
+    imported_first_visit_on: 'imported_first_visit_on',
+    imported_last_visit_on: 'imported_last_visit_on',
     merged_into_id: 'merged_into_id',
     anonymized_at: 'anonymized_at',
     created_at: 'created_at',
@@ -232752,6 +234525,7 @@ export namespace Prisma {
     file_path: 'file_path',
     expires_at: 'expires_at',
     column_map: 'column_map',
+    decisions: 'decisions',
     summary: 'summary',
     created_by: 'created_by',
     created_at: 'created_at',
@@ -232817,10 +234591,14 @@ export namespace Prisma {
     channel: 'channel',
     language: 'language',
     recipient_masked: 'recipient_masked',
+    subject: 'subject',
+    body: 'body',
+    dedupe_key: 'dedupe_key',
     status: 'status',
     provider_id: 'provider_id',
     error_code: 'error_code',
     cost_milli: 'cost_milli',
+    cost_currency: 'cost_currency',
     sent_at: 'sent_at',
     created_at: 'created_at'
   };
@@ -232977,6 +234755,7 @@ export namespace Prisma {
     request_expires_at: 'request_expires_at',
     override_reason: 'override_reason',
     late_minutes: 'late_minutes',
+    confirmed_at: 'confirmed_at',
     guest_confirmed_at: 'guest_confirmed_at',
     arrived_at: 'arrived_at',
     seated_at: 'seated_at',
@@ -233739,6 +235518,7 @@ export namespace Prisma {
     store_id: 'store_id',
     subscription_id: 'subscription_id',
     item: 'item',
+    rule: 'rule',
     name: 'name',
     quantity: 'quantity',
     unit_milli: 'unit_milli',
@@ -233814,6 +235594,8 @@ export namespace Prisma {
     terms_snapshot: 'terms_snapshot',
     agreed_at: 'agreed_at',
     failure_code: 'failure_code',
+    link_token_hash: 'link_token_hash',
+    link_expires_at: 'link_expires_at',
     idempotency_key: 'idempotency_key',
     created_at: 'created_at',
     updated_at: 'updated_at',
@@ -233976,10 +235758,14 @@ export namespace Prisma {
     provider_call_id: 'provider_call_id',
     caller_e164: 'caller_e164',
     language: 'language',
+    purpose: 'purpose',
     outcome: 'outcome',
     ended_reason: 'ended_reason',
     summary: 'summary',
     reservation_id: 'reservation_id',
+    session: 'session',
+    cost_milli: 'cost_milli',
+    cost_currency: 'cost_currency',
     usage: 'usage',
     latency: 'latency',
     rating: 'rating',
@@ -233989,7 +235775,8 @@ export namespace Prisma {
     started_at: 'started_at',
     ended_at: 'ended_at',
     purge_after: 'purge_after',
-    purged_at: 'purged_at'
+    purged_at: 'purged_at',
+    lock_no: 'lock_no'
   };
 
   export type CallsScalarFieldEnum = (typeof CallsScalarFieldEnum)[keyof typeof CallsScalarFieldEnum]
@@ -234104,11 +235891,15 @@ export namespace Prisma {
   export const Import_rowsScalarFieldEnum: {
     job_id: 'job_id',
     row_no: 'row_no',
+    row_key: 'row_key',
     outcome: 'outcome',
+    merged_into_row_no: 'merged_into_row_no',
+    skip_reason: 'skip_reason',
     issues: 'issues',
     target_id: 'target_id',
+    record: 'record',
+    applied: 'applied',
     previous: 'previous',
-    target_lock_no: 'target_lock_no',
     reverted_at: 'reverted_at'
   };
 
@@ -234547,6 +236338,33 @@ export namespace Prisma {
   };
 
   export type Restaurant_social_accountsScalarFieldEnum = (typeof Restaurant_social_accountsScalarFieldEnum)[keyof typeof Restaurant_social_accountsScalarFieldEnum]
+
+
+  export const LeadsScalarFieldEnum: {
+    id: 'id',
+    store_name: 'store_name',
+    contact_name: 'contact_name',
+    email: 'email',
+    phone_e164: 'phone_e164',
+    message: 'message',
+    language: 'language',
+    landing_path: 'landing_path',
+    referrer_host: 'referrer_host',
+    utm: 'utm',
+    consented_at: 'consented_at',
+    privacy_version: 'privacy_version',
+    status: 'status',
+    assigned_to: 'assigned_to',
+    operator_note: 'operator_note',
+    first_replied_at: 'first_replied_at',
+    store_id: 'store_id',
+    received_at: 'received_at',
+    updated_at: 'updated_at',
+    purge_after: 'purge_after',
+    purged_at: 'purged_at'
+  };
+
+  export type LeadsScalarFieldEnum = (typeof LeadsScalarFieldEnum)[keyof typeof LeadsScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -240754,6 +242572,7 @@ export namespace Prisma {
     tags?: StringNullableListFilter<"guests">
     is_vip?: BoolFilter<"guests"> | boolean
     is_blocked?: BoolFilter<"guests"> | boolean
+    blocked_reason?: StringNullableFilter<"guests"> | string | null
     marketing_opt_in?: BoolFilter<"guests"> | boolean
     visit_count?: IntFilter<"guests"> | number
     no_show_count?: IntFilter<"guests"> | number
@@ -240762,6 +242581,8 @@ export namespace Prisma {
     first_visit_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     last_visit_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     imported_visit_count?: IntFilter<"guests"> | number
+    imported_first_visit_on?: DateTimeNullableFilter<"guests"> | Date | string | null
+    imported_last_visit_on?: DateTimeNullableFilter<"guests"> | Date | string | null
     merged_into_id?: UuidNullableFilter<"guests"> | string | null
     anonymized_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     created_at?: DateTimeFilter<"guests"> | Date | string
@@ -240791,6 +242612,7 @@ export namespace Prisma {
     tags?: SortOrder
     is_vip?: SortOrder
     is_blocked?: SortOrder
+    blocked_reason?: SortOrderInput | SortOrder
     marketing_opt_in?: SortOrder
     visit_count?: SortOrder
     no_show_count?: SortOrder
@@ -240799,6 +242621,8 @@ export namespace Prisma {
     first_visit_at?: SortOrderInput | SortOrder
     last_visit_at?: SortOrderInput | SortOrder
     imported_visit_count?: SortOrder
+    imported_first_visit_on?: SortOrderInput | SortOrder
+    imported_last_visit_on?: SortOrderInput | SortOrder
     merged_into_id?: SortOrderInput | SortOrder
     anonymized_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
@@ -240831,6 +242655,7 @@ export namespace Prisma {
     tags?: StringNullableListFilter<"guests">
     is_vip?: BoolFilter<"guests"> | boolean
     is_blocked?: BoolFilter<"guests"> | boolean
+    blocked_reason?: StringNullableFilter<"guests"> | string | null
     marketing_opt_in?: BoolFilter<"guests"> | boolean
     visit_count?: IntFilter<"guests"> | number
     no_show_count?: IntFilter<"guests"> | number
@@ -240839,6 +242664,8 @@ export namespace Prisma {
     first_visit_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     last_visit_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     imported_visit_count?: IntFilter<"guests"> | number
+    imported_first_visit_on?: DateTimeNullableFilter<"guests"> | Date | string | null
+    imported_last_visit_on?: DateTimeNullableFilter<"guests"> | Date | string | null
     merged_into_id?: UuidNullableFilter<"guests"> | string | null
     anonymized_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     created_at?: DateTimeFilter<"guests"> | Date | string
@@ -240868,6 +242695,7 @@ export namespace Prisma {
     tags?: SortOrder
     is_vip?: SortOrder
     is_blocked?: SortOrder
+    blocked_reason?: SortOrderInput | SortOrder
     marketing_opt_in?: SortOrder
     visit_count?: SortOrder
     no_show_count?: SortOrder
@@ -240876,6 +242704,8 @@ export namespace Prisma {
     first_visit_at?: SortOrderInput | SortOrder
     last_visit_at?: SortOrderInput | SortOrder
     imported_visit_count?: SortOrder
+    imported_first_visit_on?: SortOrderInput | SortOrder
+    imported_last_visit_on?: SortOrderInput | SortOrder
     merged_into_id?: SortOrderInput | SortOrder
     anonymized_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
@@ -240907,6 +242737,7 @@ export namespace Prisma {
     tags?: StringNullableListFilter<"guests">
     is_vip?: BoolWithAggregatesFilter<"guests"> | boolean
     is_blocked?: BoolWithAggregatesFilter<"guests"> | boolean
+    blocked_reason?: StringNullableWithAggregatesFilter<"guests"> | string | null
     marketing_opt_in?: BoolWithAggregatesFilter<"guests"> | boolean
     visit_count?: IntWithAggregatesFilter<"guests"> | number
     no_show_count?: IntWithAggregatesFilter<"guests"> | number
@@ -240915,6 +242746,8 @@ export namespace Prisma {
     first_visit_at?: DateTimeNullableWithAggregatesFilter<"guests"> | Date | string | null
     last_visit_at?: DateTimeNullableWithAggregatesFilter<"guests"> | Date | string | null
     imported_visit_count?: IntWithAggregatesFilter<"guests"> | number
+    imported_first_visit_on?: DateTimeNullableWithAggregatesFilter<"guests"> | Date | string | null
+    imported_last_visit_on?: DateTimeNullableWithAggregatesFilter<"guests"> | Date | string | null
     merged_into_id?: UuidNullableWithAggregatesFilter<"guests"> | string | null
     anonymized_at?: DateTimeNullableWithAggregatesFilter<"guests"> | Date | string | null
     created_at?: DateTimeWithAggregatesFilter<"guests"> | Date | string
@@ -241025,6 +242858,7 @@ export namespace Prisma {
     file_path?: StringNullableFilter<"import_jobs"> | string | null
     expires_at?: DateTimeNullableFilter<"import_jobs"> | Date | string | null
     column_map?: JsonFilter<"import_jobs">
+    decisions?: JsonFilter<"import_jobs">
     summary?: JsonFilter<"import_jobs">
     created_by?: UuidFilter<"import_jobs"> | string
     created_at?: DateTimeFilter<"import_jobs"> | Date | string
@@ -241042,6 +242876,7 @@ export namespace Prisma {
     file_path?: SortOrderInput | SortOrder
     expires_at?: SortOrderInput | SortOrder
     column_map?: SortOrder
+    decisions?: SortOrder
     summary?: SortOrder
     created_by?: SortOrder
     created_at?: SortOrder
@@ -241062,6 +242897,7 @@ export namespace Prisma {
     file_path?: StringNullableFilter<"import_jobs"> | string | null
     expires_at?: DateTimeNullableFilter<"import_jobs"> | Date | string | null
     column_map?: JsonFilter<"import_jobs">
+    decisions?: JsonFilter<"import_jobs">
     summary?: JsonFilter<"import_jobs">
     created_by?: UuidFilter<"import_jobs"> | string
     created_at?: DateTimeFilter<"import_jobs"> | Date | string
@@ -241079,6 +242915,7 @@ export namespace Prisma {
     file_path?: SortOrderInput | SortOrder
     expires_at?: SortOrderInput | SortOrder
     column_map?: SortOrder
+    decisions?: SortOrder
     summary?: SortOrder
     created_by?: SortOrder
     created_at?: SortOrder
@@ -241100,6 +242937,7 @@ export namespace Prisma {
     file_path?: StringNullableWithAggregatesFilter<"import_jobs"> | string | null
     expires_at?: DateTimeNullableWithAggregatesFilter<"import_jobs"> | Date | string | null
     column_map?: JsonWithAggregatesFilter<"import_jobs">
+    decisions?: JsonWithAggregatesFilter<"import_jobs">
     summary?: JsonWithAggregatesFilter<"import_jobs">
     created_by?: UuidWithAggregatesFilter<"import_jobs"> | string
     created_at?: DateTimeWithAggregatesFilter<"import_jobs"> | Date | string
@@ -241357,10 +243195,14 @@ export namespace Prisma {
     channel?: StringFilter<"messages"> | string
     language?: StringFilter<"messages"> | string
     recipient_masked?: StringNullableFilter<"messages"> | string | null
+    subject?: StringNullableFilter<"messages"> | string | null
+    body?: StringNullableFilter<"messages"> | string | null
+    dedupe_key?: StringNullableFilter<"messages"> | string | null
     status?: StringFilter<"messages"> | string
     provider_id?: StringNullableFilter<"messages"> | string | null
     error_code?: StringNullableFilter<"messages"> | string | null
     cost_milli?: BigIntNullableFilter<"messages"> | bigint | number | null
+    cost_currency?: StringNullableFilter<"messages"> | string | null
     sent_at?: DateTimeNullableFilter<"messages"> | Date | string | null
     created_at?: DateTimeFilter<"messages"> | Date | string
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
@@ -241378,10 +243220,14 @@ export namespace Prisma {
     channel?: SortOrder
     language?: SortOrder
     recipient_masked?: SortOrderInput | SortOrder
+    subject?: SortOrderInput | SortOrder
+    body?: SortOrderInput | SortOrder
+    dedupe_key?: SortOrderInput | SortOrder
     status?: SortOrder
     provider_id?: SortOrderInput | SortOrder
     error_code?: SortOrderInput | SortOrder
     cost_milli?: SortOrderInput | SortOrder
+    cost_currency?: SortOrderInput | SortOrder
     sent_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
     reservations?: reservationsOrderByWithRelationInput
@@ -241391,6 +243237,7 @@ export namespace Prisma {
 
   export type messagesWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    dedupe_key?: string
     AND?: messagesWhereInput | messagesWhereInput[]
     OR?: messagesWhereInput[]
     NOT?: messagesWhereInput | messagesWhereInput[]
@@ -241402,16 +243249,19 @@ export namespace Prisma {
     channel?: StringFilter<"messages"> | string
     language?: StringFilter<"messages"> | string
     recipient_masked?: StringNullableFilter<"messages"> | string | null
+    subject?: StringNullableFilter<"messages"> | string | null
+    body?: StringNullableFilter<"messages"> | string | null
     status?: StringFilter<"messages"> | string
     provider_id?: StringNullableFilter<"messages"> | string | null
     error_code?: StringNullableFilter<"messages"> | string | null
     cost_milli?: BigIntNullableFilter<"messages"> | bigint | number | null
+    cost_currency?: StringNullableFilter<"messages"> | string | null
     sent_at?: DateTimeNullableFilter<"messages"> | Date | string | null
     created_at?: DateTimeFilter<"messages"> | Date | string
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
     waitlist?: XOR<WaitlistNullableScalarRelationFilter, waitlistWhereInput> | null
-  }, "id">
+  }, "id" | "dedupe_key">
 
   export type messagesOrderByWithAggregationInput = {
     id?: SortOrder
@@ -241423,10 +243273,14 @@ export namespace Prisma {
     channel?: SortOrder
     language?: SortOrder
     recipient_masked?: SortOrderInput | SortOrder
+    subject?: SortOrderInput | SortOrder
+    body?: SortOrderInput | SortOrder
+    dedupe_key?: SortOrderInput | SortOrder
     status?: SortOrder
     provider_id?: SortOrderInput | SortOrder
     error_code?: SortOrderInput | SortOrder
     cost_milli?: SortOrderInput | SortOrder
+    cost_currency?: SortOrderInput | SortOrder
     sent_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
     _count?: messagesCountOrderByAggregateInput
@@ -241449,10 +243303,14 @@ export namespace Prisma {
     channel?: StringWithAggregatesFilter<"messages"> | string
     language?: StringWithAggregatesFilter<"messages"> | string
     recipient_masked?: StringNullableWithAggregatesFilter<"messages"> | string | null
+    subject?: StringNullableWithAggregatesFilter<"messages"> | string | null
+    body?: StringNullableWithAggregatesFilter<"messages"> | string | null
+    dedupe_key?: StringNullableWithAggregatesFilter<"messages"> | string | null
     status?: StringWithAggregatesFilter<"messages"> | string
     provider_id?: StringNullableWithAggregatesFilter<"messages"> | string | null
     error_code?: StringNullableWithAggregatesFilter<"messages"> | string | null
     cost_milli?: BigIntNullableWithAggregatesFilter<"messages"> | bigint | number | null
+    cost_currency?: StringNullableWithAggregatesFilter<"messages"> | string | null
     sent_at?: DateTimeNullableWithAggregatesFilter<"messages"> | Date | string | null
     created_at?: DateTimeWithAggregatesFilter<"messages"> | Date | string
   }
@@ -242087,6 +243945,7 @@ export namespace Prisma {
     request_expires_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     override_reason?: StringNullableFilter<"reservations"> | string | null
     late_minutes?: IntNullableFilter<"reservations"> | number | null
+    confirmed_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     guest_confirmed_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     arrived_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     seated_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
@@ -242167,6 +244026,7 @@ export namespace Prisma {
     request_expires_at?: SortOrderInput | SortOrder
     override_reason?: SortOrderInput | SortOrder
     late_minutes?: SortOrderInput | SortOrder
+    confirmed_at?: SortOrderInput | SortOrder
     guest_confirmed_at?: SortOrderInput | SortOrder
     arrived_at?: SortOrderInput | SortOrder
     seated_at?: SortOrderInput | SortOrder
@@ -242251,6 +244111,7 @@ export namespace Prisma {
     request_expires_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     override_reason?: StringNullableFilter<"reservations"> | string | null
     late_minutes?: IntNullableFilter<"reservations"> | number | null
+    confirmed_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     guest_confirmed_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     arrived_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     seated_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
@@ -242331,6 +244192,7 @@ export namespace Prisma {
     request_expires_at?: SortOrderInput | SortOrder
     override_reason?: SortOrderInput | SortOrder
     late_minutes?: SortOrderInput | SortOrder
+    confirmed_at?: SortOrderInput | SortOrder
     guest_confirmed_at?: SortOrderInput | SortOrder
     arrived_at?: SortOrderInput | SortOrder
     seated_at?: SortOrderInput | SortOrder
@@ -242399,6 +244261,7 @@ export namespace Prisma {
     request_expires_at?: DateTimeNullableWithAggregatesFilter<"reservations"> | Date | string | null
     override_reason?: StringNullableWithAggregatesFilter<"reservations"> | string | null
     late_minutes?: IntNullableWithAggregatesFilter<"reservations"> | number | null
+    confirmed_at?: DateTimeNullableWithAggregatesFilter<"reservations"> | Date | string | null
     guest_confirmed_at?: DateTimeNullableWithAggregatesFilter<"reservations"> | Date | string | null
     arrived_at?: DateTimeNullableWithAggregatesFilter<"reservations"> | Date | string | null
     seated_at?: DateTimeNullableWithAggregatesFilter<"reservations"> | Date | string | null
@@ -244411,6 +246274,7 @@ export namespace Prisma {
     user_id?: UuidFilter<"operators"> | string
     role?: StringFilter<"operators"> | string
     created_at?: DateTimeFilter<"operators"> | Date | string
+    leads?: LeadsListRelationFilter
     support_threads?: Support_threadsListRelationFilter
   }
 
@@ -244418,6 +246282,7 @@ export namespace Prisma {
     user_id?: SortOrder
     role?: SortOrder
     created_at?: SortOrder
+    leads?: leadsOrderByRelationAggregateInput
     support_threads?: support_threadsOrderByRelationAggregateInput
   }
 
@@ -244428,6 +246293,7 @@ export namespace Prisma {
     NOT?: operatorsWhereInput | operatorsWhereInput[]
     role?: StringFilter<"operators"> | string
     created_at?: DateTimeFilter<"operators"> | Date | string
+    leads?: LeadsListRelationFilter
     support_threads?: Support_threadsListRelationFilter
   }, "user_id">
 
@@ -245222,6 +247088,7 @@ export namespace Prisma {
     export_logs?: Export_logsListRelationFilter
     feature_flags?: Feature_flagsListRelationFilter
     invitation_roles?: Invitation_rolesListRelationFilter
+    leads?: LeadsListRelationFilter
     member_roles?: Member_rolesListRelationFilter
     push_subscriptions?: Push_subscriptionsListRelationFilter
     staff?: StaffListRelationFilter
@@ -245321,6 +247188,7 @@ export namespace Prisma {
     export_logs?: export_logsOrderByRelationAggregateInput
     feature_flags?: feature_flagsOrderByRelationAggregateInput
     invitation_roles?: invitation_rolesOrderByRelationAggregateInput
+    leads?: leadsOrderByRelationAggregateInput
     member_roles?: member_rolesOrderByRelationAggregateInput
     push_subscriptions?: push_subscriptionsOrderByRelationAggregateInput
     staff?: staffOrderByRelationAggregateInput
@@ -245423,6 +247291,7 @@ export namespace Prisma {
     export_logs?: Export_logsListRelationFilter
     feature_flags?: Feature_flagsListRelationFilter
     invitation_roles?: Invitation_rolesListRelationFilter
+    leads?: LeadsListRelationFilter
     member_roles?: Member_rolesListRelationFilter
     push_subscriptions?: Push_subscriptionsListRelationFilter
     staff?: StaffListRelationFilter
@@ -246631,6 +248500,7 @@ export namespace Prisma {
     store_id?: UuidNullableFilter<"invoice_lines"> | string | null
     subscription_id?: UuidNullableFilter<"invoice_lines"> | string | null
     item?: StringFilter<"invoice_lines"> | string
+    rule?: StringNullableFilter<"invoice_lines"> | string | null
     name?: StringFilter<"invoice_lines"> | string
     quantity?: BigIntFilter<"invoice_lines"> | bigint | number
     unit_milli?: BigIntNullableFilter<"invoice_lines"> | bigint | number | null
@@ -246648,6 +248518,7 @@ export namespace Prisma {
     store_id?: SortOrderInput | SortOrder
     subscription_id?: SortOrderInput | SortOrder
     item?: SortOrder
+    rule?: SortOrderInput | SortOrder
     name?: SortOrder
     quantity?: SortOrder
     unit_milli?: SortOrderInput | SortOrder
@@ -246668,6 +248539,7 @@ export namespace Prisma {
     store_id?: UuidNullableFilter<"invoice_lines"> | string | null
     subscription_id?: UuidNullableFilter<"invoice_lines"> | string | null
     item?: StringFilter<"invoice_lines"> | string
+    rule?: StringNullableFilter<"invoice_lines"> | string | null
     name?: StringFilter<"invoice_lines"> | string
     quantity?: BigIntFilter<"invoice_lines"> | bigint | number
     unit_milli?: BigIntNullableFilter<"invoice_lines"> | bigint | number | null
@@ -246685,6 +248557,7 @@ export namespace Prisma {
     store_id?: SortOrderInput | SortOrder
     subscription_id?: SortOrderInput | SortOrder
     item?: SortOrder
+    rule?: SortOrderInput | SortOrder
     name?: SortOrder
     quantity?: SortOrder
     unit_milli?: SortOrderInput | SortOrder
@@ -246707,6 +248580,7 @@ export namespace Prisma {
     store_id?: UuidNullableWithAggregatesFilter<"invoice_lines"> | string | null
     subscription_id?: UuidNullableWithAggregatesFilter<"invoice_lines"> | string | null
     item?: StringWithAggregatesFilter<"invoice_lines"> | string
+    rule?: StringNullableWithAggregatesFilter<"invoice_lines"> | string | null
     name?: StringWithAggregatesFilter<"invoice_lines"> | string
     quantity?: BigIntWithAggregatesFilter<"invoice_lines"> | bigint | number
     unit_milli?: BigIntNullableWithAggregatesFilter<"invoice_lines"> | bigint | number | null
@@ -246942,6 +248816,8 @@ export namespace Prisma {
     terms_snapshot?: JsonFilter<"payments">
     agreed_at?: DateTimeNullableFilter<"payments"> | Date | string | null
     failure_code?: StringNullableFilter<"payments"> | string | null
+    link_token_hash?: StringNullableFilter<"payments"> | string | null
+    link_expires_at?: DateTimeNullableFilter<"payments"> | Date | string | null
     idempotency_key?: StringFilter<"payments"> | string
     created_at?: DateTimeFilter<"payments"> | Date | string
     updated_at?: DateTimeFilter<"payments"> | Date | string
@@ -246982,6 +248858,8 @@ export namespace Prisma {
     terms_snapshot?: SortOrder
     agreed_at?: SortOrderInput | SortOrder
     failure_code?: SortOrderInput | SortOrder
+    link_token_hash?: SortOrderInput | SortOrder
+    link_expires_at?: SortOrderInput | SortOrder
     idempotency_key?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
@@ -246998,6 +248876,7 @@ export namespace Prisma {
 
   export type paymentsWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    link_token_hash?: string
     store_id_idempotency_key?: paymentsStore_idIdempotency_keyCompoundUniqueInput
     AND?: paymentsWhereInput | paymentsWhereInput[]
     OR?: paymentsWhereInput[]
@@ -247026,6 +248905,7 @@ export namespace Prisma {
     terms_snapshot?: JsonFilter<"payments">
     agreed_at?: DateTimeNullableFilter<"payments"> | Date | string | null
     failure_code?: StringNullableFilter<"payments"> | string | null
+    link_expires_at?: DateTimeNullableFilter<"payments"> | Date | string | null
     idempotency_key?: StringFilter<"payments"> | string
     created_at?: DateTimeFilter<"payments"> | Date | string
     updated_at?: DateTimeFilter<"payments"> | Date | string
@@ -247038,7 +248918,7 @@ export namespace Prisma {
     reservation_policies?: XOR<Reservation_policiesNullableScalarRelationFilter, reservation_policiesWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
     refunds?: RefundsListRelationFilter
-  }, "id" | "store_id_idempotency_key">
+  }, "id" | "link_token_hash" | "store_id_idempotency_key">
 
   export type paymentsOrderByWithAggregationInput = {
     id?: SortOrder
@@ -247066,6 +248946,8 @@ export namespace Prisma {
     terms_snapshot?: SortOrder
     agreed_at?: SortOrderInput | SortOrder
     failure_code?: SortOrderInput | SortOrder
+    link_token_hash?: SortOrderInput | SortOrder
+    link_expires_at?: SortOrderInput | SortOrder
     idempotency_key?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
@@ -247106,6 +248988,8 @@ export namespace Prisma {
     terms_snapshot?: JsonWithAggregatesFilter<"payments">
     agreed_at?: DateTimeNullableWithAggregatesFilter<"payments"> | Date | string | null
     failure_code?: StringNullableWithAggregatesFilter<"payments"> | string | null
+    link_token_hash?: StringNullableWithAggregatesFilter<"payments"> | string | null
+    link_expires_at?: DateTimeNullableWithAggregatesFilter<"payments"> | Date | string | null
     idempotency_key?: StringWithAggregatesFilter<"payments"> | string
     created_at?: DateTimeWithAggregatesFilter<"payments"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"payments"> | Date | string
@@ -247865,10 +249749,14 @@ export namespace Prisma {
     provider_call_id?: StringNullableFilter<"calls"> | string | null
     caller_e164?: StringNullableFilter<"calls"> | string | null
     language?: StringFilter<"calls"> | string
+    purpose?: StringNullableFilter<"calls"> | string | null
     outcome?: StringNullableFilter<"calls"> | string | null
     ended_reason?: StringNullableFilter<"calls"> | string | null
     summary?: StringNullableFilter<"calls"> | string | null
     reservation_id?: UuidNullableFilter<"calls"> | string | null
+    session?: JsonNullableFilter<"calls">
+    cost_milli?: BigIntNullableFilter<"calls"> | bigint | number | null
+    cost_currency?: StringNullableFilter<"calls"> | string | null
     usage?: JsonFilter<"calls">
     latency?: JsonFilter<"calls">
     rating?: StringNullableFilter<"calls"> | string | null
@@ -247879,6 +249767,7 @@ export namespace Prisma {
     ended_at?: DateTimeNullableFilter<"calls"> | Date | string | null
     purge_after?: DateTimeNullableFilter<"calls"> | Date | string | null
     purged_at?: DateTimeNullableFilter<"calls"> | Date | string | null
+    lock_no?: IntFilter<"calls"> | number
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
     readbacks?: ReadbacksListRelationFilter
@@ -247897,10 +249786,14 @@ export namespace Prisma {
     provider_call_id?: SortOrderInput | SortOrder
     caller_e164?: SortOrderInput | SortOrder
     language?: SortOrder
+    purpose?: SortOrderInput | SortOrder
     outcome?: SortOrderInput | SortOrder
     ended_reason?: SortOrderInput | SortOrder
     summary?: SortOrderInput | SortOrder
     reservation_id?: SortOrderInput | SortOrder
+    session?: SortOrderInput | SortOrder
+    cost_milli?: SortOrderInput | SortOrder
+    cost_currency?: SortOrderInput | SortOrder
     usage?: SortOrder
     latency?: SortOrder
     rating?: SortOrderInput | SortOrder
@@ -247911,6 +249804,7 @@ export namespace Prisma {
     ended_at?: SortOrderInput | SortOrder
     purge_after?: SortOrderInput | SortOrder
     purged_at?: SortOrderInput | SortOrder
+    lock_no?: SortOrder
     reservations?: reservationsOrderByWithRelationInput
     stores?: storesOrderByWithRelationInput
     readbacks?: readbacksOrderByRelationAggregateInput
@@ -247932,10 +249826,14 @@ export namespace Prisma {
     model?: StringNullableFilter<"calls"> | string | null
     caller_e164?: StringNullableFilter<"calls"> | string | null
     language?: StringFilter<"calls"> | string
+    purpose?: StringNullableFilter<"calls"> | string | null
     outcome?: StringNullableFilter<"calls"> | string | null
     ended_reason?: StringNullableFilter<"calls"> | string | null
     summary?: StringNullableFilter<"calls"> | string | null
     reservation_id?: UuidNullableFilter<"calls"> | string | null
+    session?: JsonNullableFilter<"calls">
+    cost_milli?: BigIntNullableFilter<"calls"> | bigint | number | null
+    cost_currency?: StringNullableFilter<"calls"> | string | null
     usage?: JsonFilter<"calls">
     latency?: JsonFilter<"calls">
     rating?: StringNullableFilter<"calls"> | string | null
@@ -247946,6 +249844,7 @@ export namespace Prisma {
     ended_at?: DateTimeNullableFilter<"calls"> | Date | string | null
     purge_after?: DateTimeNullableFilter<"calls"> | Date | string | null
     purged_at?: DateTimeNullableFilter<"calls"> | Date | string | null
+    lock_no?: IntFilter<"calls"> | number
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
     readbacks?: ReadbacksListRelationFilter
@@ -247964,10 +249863,14 @@ export namespace Prisma {
     provider_call_id?: SortOrderInput | SortOrder
     caller_e164?: SortOrderInput | SortOrder
     language?: SortOrder
+    purpose?: SortOrderInput | SortOrder
     outcome?: SortOrderInput | SortOrder
     ended_reason?: SortOrderInput | SortOrder
     summary?: SortOrderInput | SortOrder
     reservation_id?: SortOrderInput | SortOrder
+    session?: SortOrderInput | SortOrder
+    cost_milli?: SortOrderInput | SortOrder
+    cost_currency?: SortOrderInput | SortOrder
     usage?: SortOrder
     latency?: SortOrder
     rating?: SortOrderInput | SortOrder
@@ -247978,9 +249881,12 @@ export namespace Prisma {
     ended_at?: SortOrderInput | SortOrder
     purge_after?: SortOrderInput | SortOrder
     purged_at?: SortOrderInput | SortOrder
+    lock_no?: SortOrder
     _count?: callsCountOrderByAggregateInput
+    _avg?: callsAvgOrderByAggregateInput
     _max?: callsMaxOrderByAggregateInput
     _min?: callsMinOrderByAggregateInput
+    _sum?: callsSumOrderByAggregateInput
   }
 
   export type callsScalarWhereWithAggregatesInput = {
@@ -247997,10 +249903,14 @@ export namespace Prisma {
     provider_call_id?: StringNullableWithAggregatesFilter<"calls"> | string | null
     caller_e164?: StringNullableWithAggregatesFilter<"calls"> | string | null
     language?: StringWithAggregatesFilter<"calls"> | string
+    purpose?: StringNullableWithAggregatesFilter<"calls"> | string | null
     outcome?: StringNullableWithAggregatesFilter<"calls"> | string | null
     ended_reason?: StringNullableWithAggregatesFilter<"calls"> | string | null
     summary?: StringNullableWithAggregatesFilter<"calls"> | string | null
     reservation_id?: UuidNullableWithAggregatesFilter<"calls"> | string | null
+    session?: JsonNullableWithAggregatesFilter<"calls">
+    cost_milli?: BigIntNullableWithAggregatesFilter<"calls"> | bigint | number | null
+    cost_currency?: StringNullableWithAggregatesFilter<"calls"> | string | null
     usage?: JsonWithAggregatesFilter<"calls">
     latency?: JsonWithAggregatesFilter<"calls">
     rating?: StringNullableWithAggregatesFilter<"calls"> | string | null
@@ -248011,6 +249921,7 @@ export namespace Prisma {
     ended_at?: DateTimeNullableWithAggregatesFilter<"calls"> | Date | string | null
     purge_after?: DateTimeNullableWithAggregatesFilter<"calls"> | Date | string | null
     purged_at?: DateTimeNullableWithAggregatesFilter<"calls"> | Date | string | null
+    lock_no?: IntWithAggregatesFilter<"calls"> | number
   }
 
   export type phone_numbersWhereInput = {
@@ -248564,11 +250475,15 @@ export namespace Prisma {
     NOT?: import_rowsWhereInput | import_rowsWhereInput[]
     job_id?: UuidFilter<"import_rows"> | string
     row_no?: IntFilter<"import_rows"> | number
+    row_key?: StringNullableFilter<"import_rows"> | string | null
     outcome?: StringFilter<"import_rows"> | string
+    merged_into_row_no?: IntNullableFilter<"import_rows"> | number | null
+    skip_reason?: StringNullableFilter<"import_rows"> | string | null
     issues?: JsonFilter<"import_rows">
     target_id?: UuidNullableFilter<"import_rows"> | string | null
+    record?: JsonNullableFilter<"import_rows">
+    applied?: JsonNullableFilter<"import_rows">
     previous?: JsonNullableFilter<"import_rows">
-    target_lock_no?: IntNullableFilter<"import_rows"> | number | null
     reverted_at?: DateTimeNullableFilter<"import_rows"> | Date | string | null
     import_jobs?: XOR<Import_jobsScalarRelationFilter, import_jobsWhereInput>
   }
@@ -248576,11 +250491,15 @@ export namespace Prisma {
   export type import_rowsOrderByWithRelationInput = {
     job_id?: SortOrder
     row_no?: SortOrder
+    row_key?: SortOrderInput | SortOrder
     outcome?: SortOrder
+    merged_into_row_no?: SortOrderInput | SortOrder
+    skip_reason?: SortOrderInput | SortOrder
     issues?: SortOrder
     target_id?: SortOrderInput | SortOrder
+    record?: SortOrderInput | SortOrder
+    applied?: SortOrderInput | SortOrder
     previous?: SortOrderInput | SortOrder
-    target_lock_no?: SortOrderInput | SortOrder
     reverted_at?: SortOrderInput | SortOrder
     import_jobs?: import_jobsOrderByWithRelationInput
   }
@@ -248592,11 +250511,15 @@ export namespace Prisma {
     NOT?: import_rowsWhereInput | import_rowsWhereInput[]
     job_id?: UuidFilter<"import_rows"> | string
     row_no?: IntFilter<"import_rows"> | number
+    row_key?: StringNullableFilter<"import_rows"> | string | null
     outcome?: StringFilter<"import_rows"> | string
+    merged_into_row_no?: IntNullableFilter<"import_rows"> | number | null
+    skip_reason?: StringNullableFilter<"import_rows"> | string | null
     issues?: JsonFilter<"import_rows">
     target_id?: UuidNullableFilter<"import_rows"> | string | null
+    record?: JsonNullableFilter<"import_rows">
+    applied?: JsonNullableFilter<"import_rows">
     previous?: JsonNullableFilter<"import_rows">
-    target_lock_no?: IntNullableFilter<"import_rows"> | number | null
     reverted_at?: DateTimeNullableFilter<"import_rows"> | Date | string | null
     import_jobs?: XOR<Import_jobsScalarRelationFilter, import_jobsWhereInput>
   }, "job_id_row_no">
@@ -248604,11 +250527,15 @@ export namespace Prisma {
   export type import_rowsOrderByWithAggregationInput = {
     job_id?: SortOrder
     row_no?: SortOrder
+    row_key?: SortOrderInput | SortOrder
     outcome?: SortOrder
+    merged_into_row_no?: SortOrderInput | SortOrder
+    skip_reason?: SortOrderInput | SortOrder
     issues?: SortOrder
     target_id?: SortOrderInput | SortOrder
+    record?: SortOrderInput | SortOrder
+    applied?: SortOrderInput | SortOrder
     previous?: SortOrderInput | SortOrder
-    target_lock_no?: SortOrderInput | SortOrder
     reverted_at?: SortOrderInput | SortOrder
     _count?: import_rowsCountOrderByAggregateInput
     _avg?: import_rowsAvgOrderByAggregateInput
@@ -248623,11 +250550,15 @@ export namespace Prisma {
     NOT?: import_rowsScalarWhereWithAggregatesInput | import_rowsScalarWhereWithAggregatesInput[]
     job_id?: UuidWithAggregatesFilter<"import_rows"> | string
     row_no?: IntWithAggregatesFilter<"import_rows"> | number
+    row_key?: StringNullableWithAggregatesFilter<"import_rows"> | string | null
     outcome?: StringWithAggregatesFilter<"import_rows"> | string
+    merged_into_row_no?: IntNullableWithAggregatesFilter<"import_rows"> | number | null
+    skip_reason?: StringNullableWithAggregatesFilter<"import_rows"> | string | null
     issues?: JsonWithAggregatesFilter<"import_rows">
     target_id?: UuidNullableWithAggregatesFilter<"import_rows"> | string | null
+    record?: JsonNullableWithAggregatesFilter<"import_rows">
+    applied?: JsonNullableWithAggregatesFilter<"import_rows">
     previous?: JsonNullableWithAggregatesFilter<"import_rows">
-    target_lock_no?: IntNullableWithAggregatesFilter<"import_rows"> | number | null
     reverted_at?: DateTimeNullableWithAggregatesFilter<"import_rows"> | Date | string | null
   }
 
@@ -250904,6 +252835,144 @@ export namespace Prisma {
     created_by?: UuidWithAggregatesFilter<"restaurant_social_accounts"> | string
     created_at?: DateTimeWithAggregatesFilter<"restaurant_social_accounts"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"restaurant_social_accounts"> | Date | string
+  }
+
+  export type leadsWhereInput = {
+    AND?: leadsWhereInput | leadsWhereInput[]
+    OR?: leadsWhereInput[]
+    NOT?: leadsWhereInput | leadsWhereInput[]
+    id?: UuidFilter<"leads"> | string
+    store_name?: StringNullableFilter<"leads"> | string | null
+    contact_name?: StringNullableFilter<"leads"> | string | null
+    email?: StringNullableFilter<"leads"> | string | null
+    phone_e164?: StringNullableFilter<"leads"> | string | null
+    message?: StringNullableFilter<"leads"> | string | null
+    language?: StringFilter<"leads"> | string
+    landing_path?: StringNullableFilter<"leads"> | string | null
+    referrer_host?: StringNullableFilter<"leads"> | string | null
+    utm?: JsonFilter<"leads">
+    consented_at?: DateTimeFilter<"leads"> | Date | string
+    privacy_version?: StringFilter<"leads"> | string
+    status?: StringFilter<"leads"> | string
+    assigned_to?: UuidNullableFilter<"leads"> | string | null
+    operator_note?: StringNullableFilter<"leads"> | string | null
+    first_replied_at?: DateTimeNullableFilter<"leads"> | Date | string | null
+    store_id?: UuidNullableFilter<"leads"> | string | null
+    received_at?: DateTimeFilter<"leads"> | Date | string
+    updated_at?: DateTimeFilter<"leads"> | Date | string
+    purge_after?: DateTimeNullableFilter<"leads"> | Date | string | null
+    purged_at?: DateTimeNullableFilter<"leads"> | Date | string | null
+    operators?: XOR<OperatorsNullableScalarRelationFilter, operatorsWhereInput> | null
+    stores?: XOR<StoresNullableScalarRelationFilter, storesWhereInput> | null
+  }
+
+  export type leadsOrderByWithRelationInput = {
+    id?: SortOrder
+    store_name?: SortOrderInput | SortOrder
+    contact_name?: SortOrderInput | SortOrder
+    email?: SortOrderInput | SortOrder
+    phone_e164?: SortOrderInput | SortOrder
+    message?: SortOrderInput | SortOrder
+    language?: SortOrder
+    landing_path?: SortOrderInput | SortOrder
+    referrer_host?: SortOrderInput | SortOrder
+    utm?: SortOrder
+    consented_at?: SortOrder
+    privacy_version?: SortOrder
+    status?: SortOrder
+    assigned_to?: SortOrderInput | SortOrder
+    operator_note?: SortOrderInput | SortOrder
+    first_replied_at?: SortOrderInput | SortOrder
+    store_id?: SortOrderInput | SortOrder
+    received_at?: SortOrder
+    updated_at?: SortOrder
+    purge_after?: SortOrderInput | SortOrder
+    purged_at?: SortOrderInput | SortOrder
+    operators?: operatorsOrderByWithRelationInput
+    stores?: storesOrderByWithRelationInput
+  }
+
+  export type leadsWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: leadsWhereInput | leadsWhereInput[]
+    OR?: leadsWhereInput[]
+    NOT?: leadsWhereInput | leadsWhereInput[]
+    store_name?: StringNullableFilter<"leads"> | string | null
+    contact_name?: StringNullableFilter<"leads"> | string | null
+    email?: StringNullableFilter<"leads"> | string | null
+    phone_e164?: StringNullableFilter<"leads"> | string | null
+    message?: StringNullableFilter<"leads"> | string | null
+    language?: StringFilter<"leads"> | string
+    landing_path?: StringNullableFilter<"leads"> | string | null
+    referrer_host?: StringNullableFilter<"leads"> | string | null
+    utm?: JsonFilter<"leads">
+    consented_at?: DateTimeFilter<"leads"> | Date | string
+    privacy_version?: StringFilter<"leads"> | string
+    status?: StringFilter<"leads"> | string
+    assigned_to?: UuidNullableFilter<"leads"> | string | null
+    operator_note?: StringNullableFilter<"leads"> | string | null
+    first_replied_at?: DateTimeNullableFilter<"leads"> | Date | string | null
+    store_id?: UuidNullableFilter<"leads"> | string | null
+    received_at?: DateTimeFilter<"leads"> | Date | string
+    updated_at?: DateTimeFilter<"leads"> | Date | string
+    purge_after?: DateTimeNullableFilter<"leads"> | Date | string | null
+    purged_at?: DateTimeNullableFilter<"leads"> | Date | string | null
+    operators?: XOR<OperatorsNullableScalarRelationFilter, operatorsWhereInput> | null
+    stores?: XOR<StoresNullableScalarRelationFilter, storesWhereInput> | null
+  }, "id">
+
+  export type leadsOrderByWithAggregationInput = {
+    id?: SortOrder
+    store_name?: SortOrderInput | SortOrder
+    contact_name?: SortOrderInput | SortOrder
+    email?: SortOrderInput | SortOrder
+    phone_e164?: SortOrderInput | SortOrder
+    message?: SortOrderInput | SortOrder
+    language?: SortOrder
+    landing_path?: SortOrderInput | SortOrder
+    referrer_host?: SortOrderInput | SortOrder
+    utm?: SortOrder
+    consented_at?: SortOrder
+    privacy_version?: SortOrder
+    status?: SortOrder
+    assigned_to?: SortOrderInput | SortOrder
+    operator_note?: SortOrderInput | SortOrder
+    first_replied_at?: SortOrderInput | SortOrder
+    store_id?: SortOrderInput | SortOrder
+    received_at?: SortOrder
+    updated_at?: SortOrder
+    purge_after?: SortOrderInput | SortOrder
+    purged_at?: SortOrderInput | SortOrder
+    _count?: leadsCountOrderByAggregateInput
+    _max?: leadsMaxOrderByAggregateInput
+    _min?: leadsMinOrderByAggregateInput
+  }
+
+  export type leadsScalarWhereWithAggregatesInput = {
+    AND?: leadsScalarWhereWithAggregatesInput | leadsScalarWhereWithAggregatesInput[]
+    OR?: leadsScalarWhereWithAggregatesInput[]
+    NOT?: leadsScalarWhereWithAggregatesInput | leadsScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"leads"> | string
+    store_name?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    contact_name?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    email?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    phone_e164?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    message?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    language?: StringWithAggregatesFilter<"leads"> | string
+    landing_path?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    referrer_host?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    utm?: JsonWithAggregatesFilter<"leads">
+    consented_at?: DateTimeWithAggregatesFilter<"leads"> | Date | string
+    privacy_version?: StringWithAggregatesFilter<"leads"> | string
+    status?: StringWithAggregatesFilter<"leads"> | string
+    assigned_to?: UuidNullableWithAggregatesFilter<"leads"> | string | null
+    operator_note?: StringNullableWithAggregatesFilter<"leads"> | string | null
+    first_replied_at?: DateTimeNullableWithAggregatesFilter<"leads"> | Date | string | null
+    store_id?: UuidNullableWithAggregatesFilter<"leads"> | string | null
+    received_at?: DateTimeWithAggregatesFilter<"leads"> | Date | string
+    updated_at?: DateTimeWithAggregatesFilter<"leads"> | Date | string
+    purge_after?: DateTimeNullableWithAggregatesFilter<"leads"> | Date | string | null
+    purged_at?: DateTimeNullableWithAggregatesFilter<"leads"> | Date | string | null
   }
 
   export type backend_event_logsCreateInput = {
@@ -257419,6 +259488,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -257427,6 +259497,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -257455,6 +259527,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -257463,6 +259536,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -257489,6 +259564,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -257497,6 +259573,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257525,6 +259603,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -257533,6 +259612,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257560,6 +259641,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -257568,6 +259650,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -257590,6 +259674,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -257598,6 +259683,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257620,6 +259707,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -257628,6 +259716,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257743,6 +259833,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -257760,6 +259851,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -257775,6 +259867,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257792,6 +259885,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257808,6 +259902,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -257822,6 +259917,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -257837,6 +259933,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -258104,10 +260201,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
     reservations?: reservationsCreateNestedOneWithoutMessagesInput
@@ -258125,10 +260226,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -258140,10 +260245,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     reservations?: reservationsUpdateOneWithoutMessagesNestedInput
@@ -258161,10 +260270,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -258179,10 +260292,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -258194,10 +260311,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -258212,10 +260333,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -258893,6 +261018,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -258972,6 +261098,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -259037,6 +261164,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -259116,6 +261244,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -259188,6 +261317,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -259241,6 +261371,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -259300,6 +261431,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -261562,6 +263694,7 @@ export namespace Prisma {
     user_id: string
     role: string
     created_at?: Date | string
+    leads?: leadsCreateNestedManyWithoutOperatorsInput
     support_threads?: support_threadsCreateNestedManyWithoutOperatorsInput
   }
 
@@ -261569,6 +263702,7 @@ export namespace Prisma {
     user_id: string
     role: string
     created_at?: Date | string
+    leads?: leadsUncheckedCreateNestedManyWithoutOperatorsInput
     support_threads?: support_threadsUncheckedCreateNestedManyWithoutOperatorsInput
   }
 
@@ -261576,6 +263710,7 @@ export namespace Prisma {
     user_id?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    leads?: leadsUpdateManyWithoutOperatorsNestedInput
     support_threads?: support_threadsUpdateManyWithoutOperatorsNestedInput
   }
 
@@ -261583,6 +263718,7 @@ export namespace Prisma {
     user_id?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    leads?: leadsUncheckedUpdateManyWithoutOperatorsNestedInput
     support_threads?: support_threadsUncheckedUpdateManyWithoutOperatorsNestedInput
   }
 
@@ -262466,6 +264602,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -262565,6 +264702,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -262660,6 +264798,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -262759,6 +264898,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -264124,6 +266264,7 @@ export namespace Prisma {
   export type invoice_linesCreateInput = {
     id?: string
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -264141,6 +266282,7 @@ export namespace Prisma {
     store_id?: string | null
     subscription_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -264152,6 +266294,7 @@ export namespace Prisma {
   export type invoice_linesUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -264169,6 +266312,7 @@ export namespace Prisma {
     store_id?: NullableStringFieldUpdateOperationsInput | string | null
     subscription_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -264183,6 +266327,7 @@ export namespace Prisma {
     store_id?: string | null
     subscription_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -264194,6 +266339,7 @@ export namespace Prisma {
   export type invoice_linesUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -264208,6 +266354,7 @@ export namespace Prisma {
     store_id?: NullableStringFieldUpdateOperationsInput | string | null
     subscription_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -264464,6 +266611,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -264504,6 +266653,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -264536,6 +266687,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -264576,6 +266729,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -264612,6 +266767,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -264640,6 +266797,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -264672,6 +266831,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -265496,9 +267657,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -265509,6 +267674,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     reservations?: reservationsCreateNestedOneWithoutCallsInput
     stores: storesCreateNestedOneWithoutCallsInput
     readbacks?: readbacksCreateNestedManyWithoutCallsInput
@@ -265527,10 +267693,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -265541,6 +267711,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     readbacks?: readbacksUncheckedCreateNestedManyWithoutCallsInput
     tool_calls?: tool_callsUncheckedCreateNestedManyWithoutCallsInput
     turns?: turnsUncheckedCreateNestedManyWithoutCallsInput
@@ -265556,9 +267727,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -265569,6 +267744,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     reservations?: reservationsUpdateOneWithoutCallsNestedInput
     stores?: storesUpdateOneRequiredWithoutCallsNestedInput
     readbacks?: readbacksUpdateManyWithoutCallsNestedInput
@@ -265587,10 +267763,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -265601,6 +267781,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     readbacks?: readbacksUncheckedUpdateManyWithoutCallsNestedInput
     tool_calls?: tool_callsUncheckedUpdateManyWithoutCallsNestedInput
     turns?: turnsUncheckedUpdateManyWithoutCallsNestedInput
@@ -265617,10 +267798,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -265631,6 +267816,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
   }
 
   export type callsUpdateManyMutationInput = {
@@ -265643,9 +267829,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -265656,6 +267846,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
   }
 
   export type callsUncheckedUpdateManyInput = {
@@ -265669,10 +267860,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -265683,6 +267878,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
   }
 
   export type phone_numbersCreateInput = {
@@ -266279,11 +268475,15 @@ export namespace Prisma {
 
   export type import_rowsCreateInput = {
     row_no: number
+    row_key?: string | null
     outcome: string
+    merged_into_row_no?: number | null
+    skip_reason?: string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: number | null
     reverted_at?: Date | string | null
     import_jobs: import_jobsCreateNestedOneWithoutImport_rowsInput
   }
@@ -266291,21 +268491,29 @@ export namespace Prisma {
   export type import_rowsUncheckedCreateInput = {
     job_id: string
     row_no: number
+    row_key?: string | null
     outcome: string
+    merged_into_row_no?: number | null
+    skip_reason?: string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: number | null
     reverted_at?: Date | string | null
   }
 
   export type import_rowsUpdateInput = {
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     import_jobs?: import_jobsUpdateOneRequiredWithoutImport_rowsNestedInput
   }
@@ -266313,43 +268521,59 @@ export namespace Prisma {
   export type import_rowsUncheckedUpdateInput = {
     job_id?: StringFieldUpdateOperationsInput | string
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type import_rowsCreateManyInput = {
     job_id: string
     row_no: number
+    row_key?: string | null
     outcome: string
+    merged_into_row_no?: number | null
+    skip_reason?: string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: number | null
     reverted_at?: Date | string | null
   }
 
   export type import_rowsUpdateManyMutationInput = {
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type import_rowsUncheckedUpdateManyInput = {
     job_id?: StringFieldUpdateOperationsInput | string
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
@@ -268776,6 +271000,172 @@ export namespace Prisma {
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type leadsCreateInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+    operators?: operatorsCreateNestedOneWithoutLeadsInput
+    stores?: storesCreateNestedOneWithoutLeadsInput
+  }
+
+  export type leadsUncheckedCreateInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    assigned_to?: string | null
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    store_id?: string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+  }
+
+  export type leadsUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    operators?: operatorsUpdateOneWithoutLeadsNestedInput
+    stores?: storesUpdateOneWithoutLeadsNestedInput
+  }
+
+  export type leadsUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    assigned_to?: NullableStringFieldUpdateOperationsInput | string | null
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    store_id?: NullableStringFieldUpdateOperationsInput | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type leadsCreateManyInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    assigned_to?: string | null
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    store_id?: string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+  }
+
+  export type leadsUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type leadsUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    assigned_to?: NullableStringFieldUpdateOperationsInput | string | null
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    store_id?: NullableStringFieldUpdateOperationsInput | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type StringFilter<$PrismaModel = never> = {
@@ -273344,6 +275734,7 @@ export namespace Prisma {
     tags?: SortOrder
     is_vip?: SortOrder
     is_blocked?: SortOrder
+    blocked_reason?: SortOrder
     marketing_opt_in?: SortOrder
     visit_count?: SortOrder
     no_show_count?: SortOrder
@@ -273352,6 +275743,8 @@ export namespace Prisma {
     first_visit_at?: SortOrder
     last_visit_at?: SortOrder
     imported_visit_count?: SortOrder
+    imported_first_visit_on?: SortOrder
+    imported_last_visit_on?: SortOrder
     merged_into_id?: SortOrder
     anonymized_at?: SortOrder
     created_at?: SortOrder
@@ -273382,6 +275775,7 @@ export namespace Prisma {
     note?: SortOrder
     is_vip?: SortOrder
     is_blocked?: SortOrder
+    blocked_reason?: SortOrder
     marketing_opt_in?: SortOrder
     visit_count?: SortOrder
     no_show_count?: SortOrder
@@ -273390,6 +275784,8 @@ export namespace Prisma {
     first_visit_at?: SortOrder
     last_visit_at?: SortOrder
     imported_visit_count?: SortOrder
+    imported_first_visit_on?: SortOrder
+    imported_last_visit_on?: SortOrder
     merged_into_id?: SortOrder
     anonymized_at?: SortOrder
     created_at?: SortOrder
@@ -273411,6 +275807,7 @@ export namespace Prisma {
     note?: SortOrder
     is_vip?: SortOrder
     is_blocked?: SortOrder
+    blocked_reason?: SortOrder
     marketing_opt_in?: SortOrder
     visit_count?: SortOrder
     no_show_count?: SortOrder
@@ -273419,6 +275816,8 @@ export namespace Prisma {
     first_visit_at?: SortOrder
     last_visit_at?: SortOrder
     imported_visit_count?: SortOrder
+    imported_first_visit_on?: SortOrder
+    imported_last_visit_on?: SortOrder
     merged_into_id?: SortOrder
     anonymized_at?: SortOrder
     created_at?: SortOrder
@@ -273506,6 +275905,7 @@ export namespace Prisma {
     file_path?: SortOrder
     expires_at?: SortOrder
     column_map?: SortOrder
+    decisions?: SortOrder
     summary?: SortOrder
     created_by?: SortOrder
     created_at?: SortOrder
@@ -273677,10 +276077,14 @@ export namespace Prisma {
     channel?: SortOrder
     language?: SortOrder
     recipient_masked?: SortOrder
+    subject?: SortOrder
+    body?: SortOrder
+    dedupe_key?: SortOrder
     status?: SortOrder
     provider_id?: SortOrder
     error_code?: SortOrder
     cost_milli?: SortOrder
+    cost_currency?: SortOrder
     sent_at?: SortOrder
     created_at?: SortOrder
   }
@@ -273699,10 +276103,14 @@ export namespace Prisma {
     channel?: SortOrder
     language?: SortOrder
     recipient_masked?: SortOrder
+    subject?: SortOrder
+    body?: SortOrder
+    dedupe_key?: SortOrder
     status?: SortOrder
     provider_id?: SortOrder
     error_code?: SortOrder
     cost_milli?: SortOrder
+    cost_currency?: SortOrder
     sent_at?: SortOrder
     created_at?: SortOrder
   }
@@ -273717,10 +276125,14 @@ export namespace Prisma {
     channel?: SortOrder
     language?: SortOrder
     recipient_masked?: SortOrder
+    subject?: SortOrder
+    body?: SortOrder
+    dedupe_key?: SortOrder
     status?: SortOrder
     provider_id?: SortOrder
     error_code?: SortOrder
     cost_milli?: SortOrder
+    cost_currency?: SortOrder
     sent_at?: SortOrder
     created_at?: SortOrder
   }
@@ -274189,6 +276601,7 @@ export namespace Prisma {
     request_expires_at?: SortOrder
     override_reason?: SortOrder
     late_minutes?: SortOrder
+    confirmed_at?: SortOrder
     guest_confirmed_at?: SortOrder
     arrived_at?: SortOrder
     seated_at?: SortOrder
@@ -274253,6 +276666,7 @@ export namespace Prisma {
     request_expires_at?: SortOrder
     override_reason?: SortOrder
     late_minutes?: SortOrder
+    confirmed_at?: SortOrder
     guest_confirmed_at?: SortOrder
     arrived_at?: SortOrder
     seated_at?: SortOrder
@@ -274309,6 +276723,7 @@ export namespace Prisma {
     request_expires_at?: SortOrder
     override_reason?: SortOrder
     late_minutes?: SortOrder
+    confirmed_at?: SortOrder
     guest_confirmed_at?: SortOrder
     arrived_at?: SortOrder
     seated_at?: SortOrder
@@ -275673,10 +278088,20 @@ export namespace Prisma {
     lock_no?: SortOrder
   }
 
+  export type LeadsListRelationFilter = {
+    every?: leadsWhereInput
+    some?: leadsWhereInput
+    none?: leadsWhereInput
+  }
+
   export type Support_threadsListRelationFilter = {
     every?: support_threadsWhereInput
     some?: support_threadsWhereInput
     none?: support_threadsWhereInput
+  }
+
+  export type leadsOrderByRelationAggregateInput = {
+    _count?: SortOrder
   }
 
   export type support_threadsOrderByRelationAggregateInput = {
@@ -277254,6 +279679,7 @@ export namespace Prisma {
     store_id?: SortOrder
     subscription_id?: SortOrder
     item?: SortOrder
+    rule?: SortOrder
     name?: SortOrder
     quantity?: SortOrder
     unit_milli?: SortOrder
@@ -277276,6 +279702,7 @@ export namespace Prisma {
     store_id?: SortOrder
     subscription_id?: SortOrder
     item?: SortOrder
+    rule?: SortOrder
     name?: SortOrder
     quantity?: SortOrder
     unit_milli?: SortOrder
@@ -277290,6 +279717,7 @@ export namespace Prisma {
     store_id?: SortOrder
     subscription_id?: SortOrder
     item?: SortOrder
+    rule?: SortOrder
     name?: SortOrder
     quantity?: SortOrder
     unit_milli?: SortOrder
@@ -277505,6 +279933,8 @@ export namespace Prisma {
     terms_snapshot?: SortOrder
     agreed_at?: SortOrder
     failure_code?: SortOrder
+    link_token_hash?: SortOrder
+    link_expires_at?: SortOrder
     idempotency_key?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
@@ -277544,6 +279974,8 @@ export namespace Prisma {
     capture_before?: SortOrder
     agreed_at?: SortOrder
     failure_code?: SortOrder
+    link_token_hash?: SortOrder
+    link_expires_at?: SortOrder
     idempotency_key?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
@@ -277575,6 +280007,8 @@ export namespace Prisma {
     capture_before?: SortOrder
     agreed_at?: SortOrder
     failure_code?: SortOrder
+    link_token_hash?: SortOrder
+    link_expires_at?: SortOrder
     idempotency_key?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
@@ -278066,10 +280500,14 @@ export namespace Prisma {
     provider_call_id?: SortOrder
     caller_e164?: SortOrder
     language?: SortOrder
+    purpose?: SortOrder
     outcome?: SortOrder
     ended_reason?: SortOrder
     summary?: SortOrder
     reservation_id?: SortOrder
+    session?: SortOrder
+    cost_milli?: SortOrder
+    cost_currency?: SortOrder
     usage?: SortOrder
     latency?: SortOrder
     rating?: SortOrder
@@ -278080,6 +280518,12 @@ export namespace Prisma {
     ended_at?: SortOrder
     purge_after?: SortOrder
     purged_at?: SortOrder
+    lock_no?: SortOrder
+  }
+
+  export type callsAvgOrderByAggregateInput = {
+    cost_milli?: SortOrder
+    lock_no?: SortOrder
   }
 
   export type callsMaxOrderByAggregateInput = {
@@ -278093,10 +280537,13 @@ export namespace Prisma {
     provider_call_id?: SortOrder
     caller_e164?: SortOrder
     language?: SortOrder
+    purpose?: SortOrder
     outcome?: SortOrder
     ended_reason?: SortOrder
     summary?: SortOrder
     reservation_id?: SortOrder
+    cost_milli?: SortOrder
+    cost_currency?: SortOrder
     rating?: SortOrder
     rating_note?: SortOrder
     started_by?: SortOrder
@@ -278105,6 +280552,7 @@ export namespace Prisma {
     ended_at?: SortOrder
     purge_after?: SortOrder
     purged_at?: SortOrder
+    lock_no?: SortOrder
   }
 
   export type callsMinOrderByAggregateInput = {
@@ -278118,10 +280566,13 @@ export namespace Prisma {
     provider_call_id?: SortOrder
     caller_e164?: SortOrder
     language?: SortOrder
+    purpose?: SortOrder
     outcome?: SortOrder
     ended_reason?: SortOrder
     summary?: SortOrder
     reservation_id?: SortOrder
+    cost_milli?: SortOrder
+    cost_currency?: SortOrder
     rating?: SortOrder
     rating_note?: SortOrder
     started_by?: SortOrder
@@ -278130,6 +280581,12 @@ export namespace Prisma {
     ended_at?: SortOrder
     purge_after?: SortOrder
     purged_at?: SortOrder
+    lock_no?: SortOrder
+  }
+
+  export type callsSumOrderByAggregateInput = {
+    cost_milli?: SortOrder
+    lock_no?: SortOrder
   }
 
   export type phone_numbersCountOrderByAggregateInput = {
@@ -278496,40 +280953,48 @@ export namespace Prisma {
   export type import_rowsCountOrderByAggregateInput = {
     job_id?: SortOrder
     row_no?: SortOrder
+    row_key?: SortOrder
     outcome?: SortOrder
+    merged_into_row_no?: SortOrder
+    skip_reason?: SortOrder
     issues?: SortOrder
     target_id?: SortOrder
+    record?: SortOrder
+    applied?: SortOrder
     previous?: SortOrder
-    target_lock_no?: SortOrder
     reverted_at?: SortOrder
   }
 
   export type import_rowsAvgOrderByAggregateInput = {
     row_no?: SortOrder
-    target_lock_no?: SortOrder
+    merged_into_row_no?: SortOrder
   }
 
   export type import_rowsMaxOrderByAggregateInput = {
     job_id?: SortOrder
     row_no?: SortOrder
+    row_key?: SortOrder
     outcome?: SortOrder
+    merged_into_row_no?: SortOrder
+    skip_reason?: SortOrder
     target_id?: SortOrder
-    target_lock_no?: SortOrder
     reverted_at?: SortOrder
   }
 
   export type import_rowsMinOrderByAggregateInput = {
     job_id?: SortOrder
     row_no?: SortOrder
+    row_key?: SortOrder
     outcome?: SortOrder
+    merged_into_row_no?: SortOrder
+    skip_reason?: SortOrder
     target_id?: SortOrder
-    target_lock_no?: SortOrder
     reverted_at?: SortOrder
   }
 
   export type import_rowsSumOrderByAggregateInput = {
     row_no?: SortOrder
-    target_lock_no?: SortOrder
+    merged_into_row_no?: SortOrder
   }
 
   export type public_holidaysCountry_codeHoliday_dateCompoundUniqueInput = {
@@ -279718,6 +282183,76 @@ export namespace Prisma {
     created_by?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+  }
+
+  export type leadsCountOrderByAggregateInput = {
+    id?: SortOrder
+    store_name?: SortOrder
+    contact_name?: SortOrder
+    email?: SortOrder
+    phone_e164?: SortOrder
+    message?: SortOrder
+    language?: SortOrder
+    landing_path?: SortOrder
+    referrer_host?: SortOrder
+    utm?: SortOrder
+    consented_at?: SortOrder
+    privacy_version?: SortOrder
+    status?: SortOrder
+    assigned_to?: SortOrder
+    operator_note?: SortOrder
+    first_replied_at?: SortOrder
+    store_id?: SortOrder
+    received_at?: SortOrder
+    updated_at?: SortOrder
+    purge_after?: SortOrder
+    purged_at?: SortOrder
+  }
+
+  export type leadsMaxOrderByAggregateInput = {
+    id?: SortOrder
+    store_name?: SortOrder
+    contact_name?: SortOrder
+    email?: SortOrder
+    phone_e164?: SortOrder
+    message?: SortOrder
+    language?: SortOrder
+    landing_path?: SortOrder
+    referrer_host?: SortOrder
+    consented_at?: SortOrder
+    privacy_version?: SortOrder
+    status?: SortOrder
+    assigned_to?: SortOrder
+    operator_note?: SortOrder
+    first_replied_at?: SortOrder
+    store_id?: SortOrder
+    received_at?: SortOrder
+    updated_at?: SortOrder
+    purge_after?: SortOrder
+    purged_at?: SortOrder
+  }
+
+  export type leadsMinOrderByAggregateInput = {
+    id?: SortOrder
+    store_name?: SortOrder
+    contact_name?: SortOrder
+    email?: SortOrder
+    phone_e164?: SortOrder
+    message?: SortOrder
+    language?: SortOrder
+    landing_path?: SortOrder
+    referrer_host?: SortOrder
+    consented_at?: SortOrder
+    privacy_version?: SortOrder
+    status?: SortOrder
+    assigned_to?: SortOrder
+    operator_note?: SortOrder
+    first_replied_at?: SortOrder
+    store_id?: SortOrder
+    received_at?: SortOrder
+    updated_at?: SortOrder
+    purge_after?: SortOrder
+    purged_at?: SortOrder
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -287429,6 +289964,13 @@ export namespace Prisma {
     deleteMany?: step_up_approvalsScalarWhereInput | step_up_approvalsScalarWhereInput[]
   }
 
+  export type leadsCreateNestedManyWithoutOperatorsInput = {
+    create?: XOR<leadsCreateWithoutOperatorsInput, leadsUncheckedCreateWithoutOperatorsInput> | leadsCreateWithoutOperatorsInput[] | leadsUncheckedCreateWithoutOperatorsInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutOperatorsInput | leadsCreateOrConnectWithoutOperatorsInput[]
+    createMany?: leadsCreateManyOperatorsInputEnvelope
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+  }
+
   export type support_threadsCreateNestedManyWithoutOperatorsInput = {
     create?: XOR<support_threadsCreateWithoutOperatorsInput, support_threadsUncheckedCreateWithoutOperatorsInput> | support_threadsCreateWithoutOperatorsInput[] | support_threadsUncheckedCreateWithoutOperatorsInput[]
     connectOrCreate?: support_threadsCreateOrConnectWithoutOperatorsInput | support_threadsCreateOrConnectWithoutOperatorsInput[]
@@ -287436,11 +289978,32 @@ export namespace Prisma {
     connect?: support_threadsWhereUniqueInput | support_threadsWhereUniqueInput[]
   }
 
+  export type leadsUncheckedCreateNestedManyWithoutOperatorsInput = {
+    create?: XOR<leadsCreateWithoutOperatorsInput, leadsUncheckedCreateWithoutOperatorsInput> | leadsCreateWithoutOperatorsInput[] | leadsUncheckedCreateWithoutOperatorsInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutOperatorsInput | leadsCreateOrConnectWithoutOperatorsInput[]
+    createMany?: leadsCreateManyOperatorsInputEnvelope
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+  }
+
   export type support_threadsUncheckedCreateNestedManyWithoutOperatorsInput = {
     create?: XOR<support_threadsCreateWithoutOperatorsInput, support_threadsUncheckedCreateWithoutOperatorsInput> | support_threadsCreateWithoutOperatorsInput[] | support_threadsUncheckedCreateWithoutOperatorsInput[]
     connectOrCreate?: support_threadsCreateOrConnectWithoutOperatorsInput | support_threadsCreateOrConnectWithoutOperatorsInput[]
     createMany?: support_threadsCreateManyOperatorsInputEnvelope
     connect?: support_threadsWhereUniqueInput | support_threadsWhereUniqueInput[]
+  }
+
+  export type leadsUpdateManyWithoutOperatorsNestedInput = {
+    create?: XOR<leadsCreateWithoutOperatorsInput, leadsUncheckedCreateWithoutOperatorsInput> | leadsCreateWithoutOperatorsInput[] | leadsUncheckedCreateWithoutOperatorsInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutOperatorsInput | leadsCreateOrConnectWithoutOperatorsInput[]
+    upsert?: leadsUpsertWithWhereUniqueWithoutOperatorsInput | leadsUpsertWithWhereUniqueWithoutOperatorsInput[]
+    createMany?: leadsCreateManyOperatorsInputEnvelope
+    set?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    disconnect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    delete?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    update?: leadsUpdateWithWhereUniqueWithoutOperatorsInput | leadsUpdateWithWhereUniqueWithoutOperatorsInput[]
+    updateMany?: leadsUpdateManyWithWhereWithoutOperatorsInput | leadsUpdateManyWithWhereWithoutOperatorsInput[]
+    deleteMany?: leadsScalarWhereInput | leadsScalarWhereInput[]
   }
 
   export type support_threadsUpdateManyWithoutOperatorsNestedInput = {
@@ -287455,6 +290018,20 @@ export namespace Prisma {
     update?: support_threadsUpdateWithWhereUniqueWithoutOperatorsInput | support_threadsUpdateWithWhereUniqueWithoutOperatorsInput[]
     updateMany?: support_threadsUpdateManyWithWhereWithoutOperatorsInput | support_threadsUpdateManyWithWhereWithoutOperatorsInput[]
     deleteMany?: support_threadsScalarWhereInput | support_threadsScalarWhereInput[]
+  }
+
+  export type leadsUncheckedUpdateManyWithoutOperatorsNestedInput = {
+    create?: XOR<leadsCreateWithoutOperatorsInput, leadsUncheckedCreateWithoutOperatorsInput> | leadsCreateWithoutOperatorsInput[] | leadsUncheckedCreateWithoutOperatorsInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutOperatorsInput | leadsCreateOrConnectWithoutOperatorsInput[]
+    upsert?: leadsUpsertWithWhereUniqueWithoutOperatorsInput | leadsUpsertWithWhereUniqueWithoutOperatorsInput[]
+    createMany?: leadsCreateManyOperatorsInputEnvelope
+    set?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    disconnect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    delete?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    update?: leadsUpdateWithWhereUniqueWithoutOperatorsInput | leadsUpdateWithWhereUniqueWithoutOperatorsInput[]
+    updateMany?: leadsUpdateManyWithWhereWithoutOperatorsInput | leadsUpdateManyWithWhereWithoutOperatorsInput[]
+    deleteMany?: leadsScalarWhereInput | leadsScalarWhereInput[]
   }
 
   export type support_threadsUncheckedUpdateManyWithoutOperatorsNestedInput = {
@@ -289168,6 +291745,13 @@ export namespace Prisma {
     connect?: invitation_rolesWhereUniqueInput | invitation_rolesWhereUniqueInput[]
   }
 
+  export type leadsCreateNestedManyWithoutStoresInput = {
+    create?: XOR<leadsCreateWithoutStoresInput, leadsUncheckedCreateWithoutStoresInput> | leadsCreateWithoutStoresInput[] | leadsUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutStoresInput | leadsCreateOrConnectWithoutStoresInput[]
+    createMany?: leadsCreateManyStoresInputEnvelope
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+  }
+
   export type member_rolesCreateNestedManyWithoutStoresInput = {
     create?: XOR<member_rolesCreateWithoutStoresInput, member_rolesUncheckedCreateWithoutStoresInput> | member_rolesCreateWithoutStoresInput[] | member_rolesUncheckedCreateWithoutStoresInput[]
     connectOrCreate?: member_rolesCreateOrConnectWithoutStoresInput | member_rolesCreateOrConnectWithoutStoresInput[]
@@ -289678,6 +292262,13 @@ export namespace Prisma {
     connectOrCreate?: invitation_rolesCreateOrConnectWithoutStoresInput | invitation_rolesCreateOrConnectWithoutStoresInput[]
     createMany?: invitation_rolesCreateManyStoresInputEnvelope
     connect?: invitation_rolesWhereUniqueInput | invitation_rolesWhereUniqueInput[]
+  }
+
+  export type leadsUncheckedCreateNestedManyWithoutStoresInput = {
+    create?: XOR<leadsCreateWithoutStoresInput, leadsUncheckedCreateWithoutStoresInput> | leadsCreateWithoutStoresInput[] | leadsUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutStoresInput | leadsCreateOrConnectWithoutStoresInput[]
+    createMany?: leadsCreateManyStoresInputEnvelope
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
   }
 
   export type member_rolesUncheckedCreateNestedManyWithoutStoresInput = {
@@ -290508,6 +293099,20 @@ export namespace Prisma {
     update?: invitation_rolesUpdateWithWhereUniqueWithoutStoresInput | invitation_rolesUpdateWithWhereUniqueWithoutStoresInput[]
     updateMany?: invitation_rolesUpdateManyWithWhereWithoutStoresInput | invitation_rolesUpdateManyWithWhereWithoutStoresInput[]
     deleteMany?: invitation_rolesScalarWhereInput | invitation_rolesScalarWhereInput[]
+  }
+
+  export type leadsUpdateManyWithoutStoresNestedInput = {
+    create?: XOR<leadsCreateWithoutStoresInput, leadsUncheckedCreateWithoutStoresInput> | leadsCreateWithoutStoresInput[] | leadsUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutStoresInput | leadsCreateOrConnectWithoutStoresInput[]
+    upsert?: leadsUpsertWithWhereUniqueWithoutStoresInput | leadsUpsertWithWhereUniqueWithoutStoresInput[]
+    createMany?: leadsCreateManyStoresInputEnvelope
+    set?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    disconnect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    delete?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    update?: leadsUpdateWithWhereUniqueWithoutStoresInput | leadsUpdateWithWhereUniqueWithoutStoresInput[]
+    updateMany?: leadsUpdateManyWithWhereWithoutStoresInput | leadsUpdateManyWithWhereWithoutStoresInput[]
+    deleteMany?: leadsScalarWhereInput | leadsScalarWhereInput[]
   }
 
   export type member_rolesUpdateManyWithoutStoresNestedInput = {
@@ -291518,6 +294123,20 @@ export namespace Prisma {
     update?: invitation_rolesUpdateWithWhereUniqueWithoutStoresInput | invitation_rolesUpdateWithWhereUniqueWithoutStoresInput[]
     updateMany?: invitation_rolesUpdateManyWithWhereWithoutStoresInput | invitation_rolesUpdateManyWithWhereWithoutStoresInput[]
     deleteMany?: invitation_rolesScalarWhereInput | invitation_rolesScalarWhereInput[]
+  }
+
+  export type leadsUncheckedUpdateManyWithoutStoresNestedInput = {
+    create?: XOR<leadsCreateWithoutStoresInput, leadsUncheckedCreateWithoutStoresInput> | leadsCreateWithoutStoresInput[] | leadsUncheckedCreateWithoutStoresInput[]
+    connectOrCreate?: leadsCreateOrConnectWithoutStoresInput | leadsCreateOrConnectWithoutStoresInput[]
+    upsert?: leadsUpsertWithWhereUniqueWithoutStoresInput | leadsUpsertWithWhereUniqueWithoutStoresInput[]
+    createMany?: leadsCreateManyStoresInputEnvelope
+    set?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    disconnect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    delete?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    connect?: leadsWhereUniqueInput | leadsWhereUniqueInput[]
+    update?: leadsUpdateWithWhereUniqueWithoutStoresInput | leadsUpdateWithWhereUniqueWithoutStoresInput[]
+    updateMany?: leadsUpdateManyWithWhereWithoutStoresInput | leadsUpdateManyWithWhereWithoutStoresInput[]
+    deleteMany?: leadsScalarWhereInput | leadsScalarWhereInput[]
   }
 
   export type member_rolesUncheckedUpdateManyWithoutStoresNestedInput = {
@@ -294434,6 +297053,38 @@ export namespace Prisma {
     deleteMany?: restaurant_featured_mediaScalarWhereInput | restaurant_featured_mediaScalarWhereInput[]
   }
 
+  export type operatorsCreateNestedOneWithoutLeadsInput = {
+    create?: XOR<operatorsCreateWithoutLeadsInput, operatorsUncheckedCreateWithoutLeadsInput>
+    connectOrCreate?: operatorsCreateOrConnectWithoutLeadsInput
+    connect?: operatorsWhereUniqueInput
+  }
+
+  export type storesCreateNestedOneWithoutLeadsInput = {
+    create?: XOR<storesCreateWithoutLeadsInput, storesUncheckedCreateWithoutLeadsInput>
+    connectOrCreate?: storesCreateOrConnectWithoutLeadsInput
+    connect?: storesWhereUniqueInput
+  }
+
+  export type operatorsUpdateOneWithoutLeadsNestedInput = {
+    create?: XOR<operatorsCreateWithoutLeadsInput, operatorsUncheckedCreateWithoutLeadsInput>
+    connectOrCreate?: operatorsCreateOrConnectWithoutLeadsInput
+    upsert?: operatorsUpsertWithoutLeadsInput
+    disconnect?: operatorsWhereInput | boolean
+    delete?: operatorsWhereInput | boolean
+    connect?: operatorsWhereUniqueInput
+    update?: XOR<XOR<operatorsUpdateToOneWithWhereWithoutLeadsInput, operatorsUpdateWithoutLeadsInput>, operatorsUncheckedUpdateWithoutLeadsInput>
+  }
+
+  export type storesUpdateOneWithoutLeadsNestedInput = {
+    create?: XOR<storesCreateWithoutLeadsInput, storesUncheckedCreateWithoutLeadsInput>
+    connectOrCreate?: storesCreateOrConnectWithoutLeadsInput
+    upsert?: storesUpsertWithoutLeadsInput
+    disconnect?: storesWhereInput | boolean
+    delete?: storesWhereInput | boolean
+    connect?: storesWhereUniqueInput
+    update?: XOR<XOR<storesUpdateToOneWithWhereWithoutLeadsInput, storesUpdateWithoutLeadsInput>, storesUncheckedUpdateWithoutLeadsInput>
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -296363,6 +299014,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -296440,6 +299092,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -297033,6 +299686,7 @@ export namespace Prisma {
     request_expires_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     override_reason?: StringNullableFilter<"reservations"> | string | null
     late_minutes?: IntNullableFilter<"reservations"> | number | null
+    confirmed_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     guest_confirmed_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     arrived_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
     seated_at?: DateTimeNullableFilter<"reservations"> | Date | string | null
@@ -300660,6 +303314,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -300757,6 +303412,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -302904,6 +305560,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -303002,6 +305659,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -303351,6 +306009,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -303449,6 +306108,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -303614,6 +306274,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -303692,6 +306353,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -303798,6 +306460,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -303896,6 +306559,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -304020,6 +306684,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -304098,6 +306763,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -304210,6 +306876,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -304308,6 +306975,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -304442,6 +307110,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -304540,6 +307209,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -304685,6 +307355,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -304783,6 +307454,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -305643,6 +308315,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -305721,6 +308394,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -305955,6 +308629,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -306033,6 +308708,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -306800,6 +309476,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -306898,6 +309575,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -307072,6 +309750,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -307170,6 +309849,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -307308,6 +309988,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -307406,6 +310087,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -307516,6 +310198,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -307614,6 +310297,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -307745,6 +310429,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -307843,6 +310528,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -307996,6 +310682,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -308094,6 +310781,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -308188,6 +310876,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -308286,6 +310975,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -308396,6 +311086,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -308494,6 +311185,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -308623,6 +311315,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -308721,6 +311414,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -309088,6 +311782,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -309186,6 +311881,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -309578,6 +312274,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -309676,6 +312373,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -309786,6 +312484,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -309884,6 +312583,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -310257,6 +312957,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -310355,6 +313056,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -310670,6 +313372,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -310768,6 +313471,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -310928,6 +313632,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -311006,6 +313711,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -311112,6 +313818,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -311210,6 +313917,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -311283,6 +313991,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -311361,6 +314070,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -311473,6 +314183,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -311571,6 +314282,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -311708,6 +314420,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -311806,6 +314519,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -311965,6 +314679,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -312063,6 +314778,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -312251,6 +314967,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -312349,6 +315066,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -312565,6 +315283,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -312663,6 +315382,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -312828,6 +315548,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -312926,6 +315647,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -312988,6 +315710,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -313065,6 +315788,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -313265,6 +315989,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -313363,6 +316088,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -313420,6 +316146,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -313428,6 +316155,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -313455,6 +316184,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -313463,6 +316193,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -313509,6 +316241,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -313587,6 +316320,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -313693,6 +316427,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -313791,6 +316526,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -313848,6 +316584,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -313856,6 +316593,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -313883,6 +316622,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -313891,6 +316631,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -313943,6 +316685,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -314021,6 +316764,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -314133,6 +316877,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -314231,6 +316976,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -314325,6 +317071,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -314423,6 +317170,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -314533,6 +317281,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -314631,6 +317380,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -314706,6 +317456,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -314714,6 +317465,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -314741,6 +317494,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -314749,6 +317503,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -314779,6 +317535,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -314787,6 +317544,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -314814,6 +317573,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -314822,6 +317582,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -314960,6 +317722,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -315037,6 +317800,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -315199,6 +317963,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -315207,6 +317972,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -315234,6 +318001,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -315242,6 +318010,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -315287,6 +318057,7 @@ export namespace Prisma {
     tags?: StringNullableListFilter<"guests">
     is_vip?: BoolFilter<"guests"> | boolean
     is_blocked?: BoolFilter<"guests"> | boolean
+    blocked_reason?: StringNullableFilter<"guests"> | string | null
     marketing_opt_in?: BoolFilter<"guests"> | boolean
     visit_count?: IntFilter<"guests"> | number
     no_show_count?: IntFilter<"guests"> | number
@@ -315295,6 +318066,8 @@ export namespace Prisma {
     first_visit_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     last_visit_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     imported_visit_count?: IntFilter<"guests"> | number
+    imported_first_visit_on?: DateTimeNullableFilter<"guests"> | Date | string | null
+    imported_last_visit_on?: DateTimeNullableFilter<"guests"> | Date | string | null
     merged_into_id?: UuidNullableFilter<"guests"> | string | null
     anonymized_at?: DateTimeNullableFilter<"guests"> | Date | string | null
     created_at?: DateTimeFilter<"guests"> | Date | string
@@ -315560,6 +318333,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -315658,6 +318432,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -315843,6 +318618,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -315941,6 +318717,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -316035,6 +318812,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -316133,6 +318911,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -316166,21 +318945,29 @@ export namespace Prisma {
 
   export type import_rowsCreateWithoutImport_jobsInput = {
     row_no: number
+    row_key?: string | null
     outcome: string
+    merged_into_row_no?: number | null
+    skip_reason?: string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: number | null
     reverted_at?: Date | string | null
   }
 
   export type import_rowsUncheckedCreateWithoutImport_jobsInput = {
     row_no: number
+    row_key?: string | null
     outcome: string
+    merged_into_row_no?: number | null
+    skip_reason?: string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: number | null
     reverted_at?: Date | string | null
   }
 
@@ -316273,6 +319060,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -316371,6 +319159,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -316419,11 +319208,15 @@ export namespace Prisma {
     NOT?: import_rowsScalarWhereInput | import_rowsScalarWhereInput[]
     job_id?: UuidFilter<"import_rows"> | string
     row_no?: IntFilter<"import_rows"> | number
+    row_key?: StringNullableFilter<"import_rows"> | string | null
     outcome?: StringFilter<"import_rows"> | string
+    merged_into_row_no?: IntNullableFilter<"import_rows"> | number | null
+    skip_reason?: StringNullableFilter<"import_rows"> | string | null
     issues?: JsonFilter<"import_rows">
     target_id?: UuidNullableFilter<"import_rows"> | string | null
+    record?: JsonNullableFilter<"import_rows">
+    applied?: JsonNullableFilter<"import_rows">
     previous?: JsonNullableFilter<"import_rows">
-    target_lock_no?: IntNullableFilter<"import_rows"> | number | null
     reverted_at?: DateTimeNullableFilter<"import_rows"> | Date | string | null
   }
 
@@ -316613,6 +319406,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -316691,6 +319485,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -316797,6 +319592,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -316895,6 +319691,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -317029,6 +319826,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -317107,6 +319905,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -317219,6 +320018,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -317317,6 +320117,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -317411,6 +320212,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -317509,6 +320311,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -317619,6 +320422,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -317717,6 +320521,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -317774,6 +320579,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -317852,6 +320658,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -317958,6 +320765,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -318056,6 +320864,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -318184,6 +320993,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -318262,6 +321072,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -318374,6 +321185,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -318472,6 +321284,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -318674,6 +321487,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -318772,6 +321586,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -318935,6 +321750,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -319033,6 +321849,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -319224,6 +322041,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -319302,6 +322120,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -319408,6 +322227,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -319506,6 +322326,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -319632,6 +322453,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -319710,6 +322532,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -319822,6 +322645,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -319920,6 +322744,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -320048,6 +322873,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -320126,6 +322952,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -320283,6 +323110,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -320361,6 +323189,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -320482,6 +323311,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -320560,6 +323390,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -320666,6 +323497,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -320764,6 +323596,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -320900,6 +323733,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -320978,6 +323812,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -321090,6 +323925,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -321188,6 +324024,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -321245,6 +324082,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -321323,6 +324161,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -321429,6 +324268,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -321527,6 +324367,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -321659,6 +324500,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -321737,6 +324579,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -321849,6 +324692,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -321947,6 +324791,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -322218,10 +325063,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
     stores: storesCreateNestedOneWithoutMessagesInput
@@ -322237,10 +325086,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -322451,6 +325304,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -322459,6 +325313,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -322486,6 +325342,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -322494,6 +325351,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -322577,6 +325436,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -322675,6 +325535,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -322921,6 +325782,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -323019,6 +325881,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -323175,9 +326038,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -323188,6 +326055,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     stores: storesCreateNestedOneWithoutCallsInput
     readbacks?: readbacksCreateNestedManyWithoutCallsInput
     tool_calls?: tool_callsCreateNestedManyWithoutCallsInput
@@ -323205,9 +326073,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -323218,6 +326090,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     readbacks?: readbacksUncheckedCreateNestedManyWithoutCallsInput
     tool_calls?: tool_callsUncheckedCreateNestedManyWithoutCallsInput
     turns?: turnsUncheckedCreateNestedManyWithoutCallsInput
@@ -323400,10 +326273,14 @@ export namespace Prisma {
     channel?: StringFilter<"messages"> | string
     language?: StringFilter<"messages"> | string
     recipient_masked?: StringNullableFilter<"messages"> | string | null
+    subject?: StringNullableFilter<"messages"> | string | null
+    body?: StringNullableFilter<"messages"> | string | null
+    dedupe_key?: StringNullableFilter<"messages"> | string | null
     status?: StringFilter<"messages"> | string
     provider_id?: StringNullableFilter<"messages"> | string | null
     error_code?: StringNullableFilter<"messages"> | string | null
     cost_milli?: BigIntNullableFilter<"messages"> | bigint | number | null
+    cost_currency?: StringNullableFilter<"messages"> | string | null
     sent_at?: DateTimeNullableFilter<"messages"> | Date | string | null
     created_at?: DateTimeFilter<"messages"> | Date | string
   }
@@ -323564,6 +326441,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -323572,6 +326450,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -323599,6 +326479,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -323607,6 +326488,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -323696,6 +326579,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -323794,6 +326678,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -324064,6 +326949,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -324162,6 +327048,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -324295,10 +327182,14 @@ export namespace Prisma {
     provider_call_id?: StringNullableFilter<"calls"> | string | null
     caller_e164?: StringNullableFilter<"calls"> | string | null
     language?: StringFilter<"calls"> | string
+    purpose?: StringNullableFilter<"calls"> | string | null
     outcome?: StringNullableFilter<"calls"> | string | null
     ended_reason?: StringNullableFilter<"calls"> | string | null
     summary?: StringNullableFilter<"calls"> | string | null
     reservation_id?: UuidNullableFilter<"calls"> | string | null
+    session?: JsonNullableFilter<"calls">
+    cost_milli?: BigIntNullableFilter<"calls"> | bigint | number | null
+    cost_currency?: StringNullableFilter<"calls"> | string | null
     usage?: JsonFilter<"calls">
     latency?: JsonFilter<"calls">
     rating?: StringNullableFilter<"calls"> | string | null
@@ -324309,6 +327200,7 @@ export namespace Prisma {
     ended_at?: DateTimeNullableFilter<"calls"> | Date | string | null
     purge_after?: DateTimeNullableFilter<"calls"> | Date | string | null
     purged_at?: DateTimeNullableFilter<"calls"> | Date | string | null
+    lock_no?: IntFilter<"calls"> | number
   }
 
   export type calendar_overridesCreateWithoutSeat_typesInput = {
@@ -324380,6 +327272,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -324457,6 +327350,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -324569,6 +327463,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -324667,6 +327562,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -324951,6 +327847,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -325049,6 +327946,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -325175,6 +328073,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -325273,6 +328172,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -325383,6 +328283,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -325481,6 +328382,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -325604,6 +328506,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -325681,6 +328584,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -325793,6 +328697,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -325891,6 +328796,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -326107,6 +329013,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -326205,6 +329112,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -326426,6 +329334,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -326524,6 +329433,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -326744,6 +329654,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -326842,6 +329753,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -326936,6 +329848,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -327034,6 +329947,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -327144,6 +330058,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -327242,6 +330157,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -327336,6 +330252,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -327434,6 +330351,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -327544,6 +330462,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -327642,6 +330561,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -327736,6 +330656,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -327834,6 +330755,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -328003,6 +330925,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -328101,6 +331024,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -328462,6 +331386,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -328560,6 +331485,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -328694,6 +331620,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -328792,6 +331719,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -329034,6 +331962,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -329132,6 +332061,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -329383,6 +332313,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -329481,6 +332412,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -329514,10 +332446,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
     reservations?: reservationsCreateNestedOneWithoutMessagesInput
@@ -329533,10 +332469,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -329637,6 +332577,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -329645,6 +332586,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -329672,6 +332615,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -329680,6 +332624,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -329726,6 +332672,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -329804,6 +332751,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -329947,6 +332895,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -330045,6 +332994,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -330195,6 +333145,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -330203,6 +333154,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -330230,6 +333183,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -330238,6 +333192,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -330290,6 +333246,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -330368,6 +333325,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -330523,6 +333481,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -330621,6 +333580,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -330772,6 +333732,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -330870,6 +333831,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -331015,6 +333977,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -331113,6 +334076,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -331294,6 +334258,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -331392,6 +334357,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -331595,6 +334561,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -331693,6 +334660,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -331863,6 +334831,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -331961,6 +334930,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -332185,6 +335155,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -332283,6 +335254,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -332576,6 +335548,7 @@ export namespace Prisma {
     devices?: devicesCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -332674,6 +335647,7 @@ export namespace Prisma {
     devices?: devicesUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -332932,6 +335906,7 @@ export namespace Prisma {
     devices?: devicesUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -333030,6 +336005,7 @@ export namespace Prisma {
     devices?: devicesUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -333124,6 +336100,7 @@ export namespace Prisma {
     devices?: devicesCreateNestedManyWithoutStoresInput
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -333222,6 +336199,7 @@ export namespace Prisma {
     devices?: devicesUncheckedCreateNestedManyWithoutStoresInput
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -333332,6 +336310,7 @@ export namespace Prisma {
     devices?: devicesUpdateManyWithoutStoresNestedInput
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -333430,6 +336409,7 @@ export namespace Prisma {
     devices?: devicesUncheckedUpdateManyWithoutStoresNestedInput
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -333832,6 +336812,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
     staff_sessions?: staff_sessionsCreateNestedManyWithoutStoresInput
@@ -333930,6 +336911,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
     staff_sessions?: staff_sessionsUncheckedCreateNestedManyWithoutStoresInput
@@ -334128,6 +337110,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
     staff_sessions?: staff_sessionsUpdateManyWithoutStoresNestedInput
@@ -334226,6 +337209,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
     staff_sessions?: staff_sessionsUncheckedUpdateManyWithoutStoresNestedInput
@@ -335123,6 +338107,62 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"step_up_approvals"> | Date | string
   }
 
+  export type leadsCreateWithoutOperatorsInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+    stores?: storesCreateNestedOneWithoutLeadsInput
+  }
+
+  export type leadsUncheckedCreateWithoutOperatorsInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    store_id?: string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+  }
+
+  export type leadsCreateOrConnectWithoutOperatorsInput = {
+    where: leadsWhereUniqueInput
+    create: XOR<leadsCreateWithoutOperatorsInput, leadsUncheckedCreateWithoutOperatorsInput>
+  }
+
+  export type leadsCreateManyOperatorsInputEnvelope = {
+    data: leadsCreateManyOperatorsInput | leadsCreateManyOperatorsInput[]
+    skipDuplicates?: boolean
+  }
+
   export type support_threadsCreateWithoutOperatorsInput = {
     id?: string
     code: string
@@ -335165,6 +338205,49 @@ export namespace Prisma {
   export type support_threadsCreateManyOperatorsInputEnvelope = {
     data: support_threadsCreateManyOperatorsInput | support_threadsCreateManyOperatorsInput[]
     skipDuplicates?: boolean
+  }
+
+  export type leadsUpsertWithWhereUniqueWithoutOperatorsInput = {
+    where: leadsWhereUniqueInput
+    update: XOR<leadsUpdateWithoutOperatorsInput, leadsUncheckedUpdateWithoutOperatorsInput>
+    create: XOR<leadsCreateWithoutOperatorsInput, leadsUncheckedCreateWithoutOperatorsInput>
+  }
+
+  export type leadsUpdateWithWhereUniqueWithoutOperatorsInput = {
+    where: leadsWhereUniqueInput
+    data: XOR<leadsUpdateWithoutOperatorsInput, leadsUncheckedUpdateWithoutOperatorsInput>
+  }
+
+  export type leadsUpdateManyWithWhereWithoutOperatorsInput = {
+    where: leadsScalarWhereInput
+    data: XOR<leadsUpdateManyMutationInput, leadsUncheckedUpdateManyWithoutOperatorsInput>
+  }
+
+  export type leadsScalarWhereInput = {
+    AND?: leadsScalarWhereInput | leadsScalarWhereInput[]
+    OR?: leadsScalarWhereInput[]
+    NOT?: leadsScalarWhereInput | leadsScalarWhereInput[]
+    id?: UuidFilter<"leads"> | string
+    store_name?: StringNullableFilter<"leads"> | string | null
+    contact_name?: StringNullableFilter<"leads"> | string | null
+    email?: StringNullableFilter<"leads"> | string | null
+    phone_e164?: StringNullableFilter<"leads"> | string | null
+    message?: StringNullableFilter<"leads"> | string | null
+    language?: StringFilter<"leads"> | string
+    landing_path?: StringNullableFilter<"leads"> | string | null
+    referrer_host?: StringNullableFilter<"leads"> | string | null
+    utm?: JsonFilter<"leads">
+    consented_at?: DateTimeFilter<"leads"> | Date | string
+    privacy_version?: StringFilter<"leads"> | string
+    status?: StringFilter<"leads"> | string
+    assigned_to?: UuidNullableFilter<"leads"> | string | null
+    operator_note?: StringNullableFilter<"leads"> | string | null
+    first_replied_at?: DateTimeNullableFilter<"leads"> | Date | string | null
+    store_id?: UuidNullableFilter<"leads"> | string | null
+    received_at?: DateTimeFilter<"leads"> | Date | string
+    updated_at?: DateTimeFilter<"leads"> | Date | string
+    purge_after?: DateTimeNullableFilter<"leads"> | Date | string | null
+    purged_at?: DateTimeNullableFilter<"leads"> | Date | string | null
   }
 
   export type support_threadsUpsertWithWhereUniqueWithoutOperatorsInput = {
@@ -335217,6 +338300,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -335225,6 +338309,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -335251,6 +338337,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -335259,6 +338346,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -335863,6 +338952,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -335960,6 +339050,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -336912,6 +340003,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
     staff_sessions?: staff_sessionsCreateNestedManyWithoutStoresInput
@@ -337010,6 +340102,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
     staff_sessions?: staff_sessionsUncheckedCreateNestedManyWithoutStoresInput
@@ -337238,6 +340331,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
     staff_sessions?: staff_sessionsUpdateManyWithoutStoresNestedInput
@@ -337336,6 +340430,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
     staff_sessions?: staff_sessionsUncheckedUpdateManyWithoutStoresNestedInput
@@ -337608,6 +340703,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -337686,6 +340782,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -337875,6 +340972,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff_sessions?: staff_sessionsCreateNestedManyWithoutStoresInput
@@ -337973,6 +341071,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff_sessions?: staff_sessionsUncheckedCreateNestedManyWithoutStoresInput
@@ -338300,6 +341399,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff_sessions?: staff_sessionsUpdateManyWithoutStoresNestedInput
@@ -338398,6 +341498,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff_sessions?: staff_sessionsUncheckedUpdateManyWithoutStoresNestedInput
@@ -338567,6 +341668,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -338665,6 +341767,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -338808,6 +341911,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -338906,6 +342010,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -339304,6 +342409,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -339402,6 +342508,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -339512,6 +342619,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -339610,6 +342718,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -340341,6 +343450,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -340356,6 +343466,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -340446,10 +343557,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
     reservations?: reservationsCreateNestedOneWithoutMessagesInput
@@ -340465,10 +343580,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -340680,6 +343799,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -340757,6 +343877,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -340832,6 +343953,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -340909,6 +344031,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -341817,6 +344940,62 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type leadsCreateWithoutStoresInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+    operators?: operatorsCreateNestedOneWithoutLeadsInput
+  }
+
+  export type leadsUncheckedCreateWithoutStoresInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    assigned_to?: string | null
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+  }
+
+  export type leadsCreateOrConnectWithoutStoresInput = {
+    where: leadsWhereUniqueInput
+    create: XOR<leadsCreateWithoutStoresInput, leadsUncheckedCreateWithoutStoresInput>
+  }
+
+  export type leadsCreateManyStoresInputEnvelope = {
+    data: leadsCreateManyStoresInput | leadsCreateManyStoresInput[]
+    skipDuplicates?: boolean
+  }
+
   export type member_rolesCreateWithoutStoresInput = {
     id?: string
     role: string
@@ -342494,6 +345673,7 @@ export namespace Prisma {
   export type invoice_linesCreateWithoutStoresInput = {
     id?: string
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -342509,6 +345689,7 @@ export namespace Prisma {
     invoice_id: string
     subscription_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -342549,6 +345730,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -342587,6 +345770,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -342786,9 +345971,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -342799,6 +345988,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     reservations?: reservationsCreateNestedOneWithoutCallsInput
     readbacks?: readbacksCreateNestedManyWithoutCallsInput
     tool_calls?: tool_callsCreateNestedManyWithoutCallsInput
@@ -342815,10 +346005,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -342829,6 +346023,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     readbacks?: readbacksUncheckedCreateNestedManyWithoutCallsInput
     tool_calls?: tool_callsUncheckedCreateNestedManyWithoutCallsInput
     turns?: turnsUncheckedCreateNestedManyWithoutCallsInput
@@ -343358,6 +346553,7 @@ export namespace Prisma {
     file_path?: StringNullableFilter<"import_jobs"> | string | null
     expires_at?: DateTimeNullableFilter<"import_jobs"> | Date | string | null
     column_map?: JsonFilter<"import_jobs">
+    decisions?: JsonFilter<"import_jobs">
     summary?: JsonFilter<"import_jobs">
     created_by?: UuidFilter<"import_jobs"> | string
     created_at?: DateTimeFilter<"import_jobs"> | Date | string
@@ -344086,6 +347282,22 @@ export namespace Prisma {
     data: XOR<invitation_rolesUpdateManyMutationInput, invitation_rolesUncheckedUpdateManyWithoutStoresInput>
   }
 
+  export type leadsUpsertWithWhereUniqueWithoutStoresInput = {
+    where: leadsWhereUniqueInput
+    update: XOR<leadsUpdateWithoutStoresInput, leadsUncheckedUpdateWithoutStoresInput>
+    create: XOR<leadsCreateWithoutStoresInput, leadsUncheckedCreateWithoutStoresInput>
+  }
+
+  export type leadsUpdateWithWhereUniqueWithoutStoresInput = {
+    where: leadsWhereUniqueInput
+    data: XOR<leadsUpdateWithoutStoresInput, leadsUncheckedUpdateWithoutStoresInput>
+  }
+
+  export type leadsUpdateManyWithWhereWithoutStoresInput = {
+    where: leadsScalarWhereInput
+    data: XOR<leadsUpdateManyMutationInput, leadsUncheckedUpdateManyWithoutStoresInput>
+  }
+
   export type member_rolesUpsertWithWhereUniqueWithoutStoresInput = {
     where: member_rolesWhereUniqueInput
     update: XOR<member_rolesUpdateWithoutStoresInput, member_rolesUncheckedUpdateWithoutStoresInput>
@@ -344580,6 +347792,7 @@ export namespace Prisma {
     store_id?: UuidNullableFilter<"invoice_lines"> | string | null
     subscription_id?: UuidNullableFilter<"invoice_lines"> | string | null
     item?: StringFilter<"invoice_lines"> | string
+    rule?: StringNullableFilter<"invoice_lines"> | string | null
     name?: StringFilter<"invoice_lines"> | string
     quantity?: BigIntFilter<"invoice_lines"> | bigint | number
     unit_milli?: BigIntNullableFilter<"invoice_lines"> | bigint | number | null
@@ -344633,6 +347846,8 @@ export namespace Prisma {
     terms_snapshot?: JsonFilter<"payments">
     agreed_at?: DateTimeNullableFilter<"payments"> | Date | string | null
     failure_code?: StringNullableFilter<"payments"> | string | null
+    link_token_hash?: StringNullableFilter<"payments"> | string | null
+    link_expires_at?: DateTimeNullableFilter<"payments"> | Date | string | null
     idempotency_key?: StringFilter<"payments"> | string
     created_at?: DateTimeFilter<"payments"> | Date | string
     updated_at?: DateTimeFilter<"payments"> | Date | string
@@ -346734,6 +349949,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -346772,6 +349989,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -347195,6 +350414,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -347293,6 +350513,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -347403,6 +350624,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -347501,6 +350723,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -347548,6 +350771,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -347587,6 +350812,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -347634,6 +350861,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -347673,6 +350902,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -347751,6 +350982,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -347849,6 +351081,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -347959,6 +351192,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -348057,6 +351291,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -348190,6 +351425,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -348288,6 +351524,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -348478,6 +351715,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -348576,6 +351814,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -348645,6 +351884,7 @@ export namespace Prisma {
   export type invoice_linesCreateWithoutInvoicesInput = {
     id?: string
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -348660,6 +351900,7 @@ export namespace Prisma {
     store_id?: string | null
     subscription_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -348896,6 +352137,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -348935,6 +352178,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -348982,6 +352227,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -349021,6 +352268,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -349165,6 +352414,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -349204,6 +352455,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -349240,6 +352493,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -349278,6 +352533,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -349416,6 +352673,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -349514,6 +352772,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -349725,6 +352984,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -349764,6 +353025,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -349924,6 +353187,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -350022,6 +353286,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -350204,6 +353469,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -350302,6 +353568,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -350412,6 +353679,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -350510,6 +353778,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -350557,6 +353826,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -350596,6 +353867,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -350643,6 +353916,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -350682,6 +353957,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -350713,6 +353990,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -350751,6 +354030,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -350840,6 +354121,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -350938,6 +354220,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -351064,6 +354347,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -351162,6 +354446,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -351299,6 +354584,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -351397,6 +354683,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -351556,6 +354843,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -351654,6 +354942,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -351682,6 +354971,7 @@ export namespace Prisma {
   export type invoice_linesCreateWithoutSubscriptionsInput = {
     id?: string
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -351697,6 +354987,7 @@ export namespace Prisma {
     invoice_id: string
     store_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -351910,6 +355201,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -352008,6 +355300,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -352272,6 +355565,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -352370,6 +355664,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -352464,6 +355759,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -352562,6 +355858,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -352672,6 +355969,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -352770,6 +356068,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -352826,6 +356125,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -352904,6 +356204,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -353011,6 +356312,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -353109,6 +356411,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -353277,6 +356580,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -353355,6 +356659,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -353468,6 +356773,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -353566,6 +356872,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -353752,6 +357059,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -353850,6 +357158,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -353960,6 +357269,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -354058,6 +357368,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -354120,9 +357431,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -354133,6 +357448,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     reservations?: reservationsCreateNestedOneWithoutCallsInput
     stores: storesCreateNestedOneWithoutCallsInput
     tool_calls?: tool_callsCreateNestedManyWithoutCallsInput
@@ -354150,10 +357466,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -354164,6 +357484,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     tool_calls?: tool_callsUncheckedCreateNestedManyWithoutCallsInput
     turns?: turnsUncheckedCreateNestedManyWithoutCallsInput
   }
@@ -354227,9 +357548,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354240,6 +357565,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     reservations?: reservationsUpdateOneWithoutCallsNestedInput
     stores?: storesUpdateOneRequiredWithoutCallsNestedInput
     tool_calls?: tool_callsUpdateManyWithoutCallsNestedInput
@@ -354257,10 +357583,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354271,6 +357601,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     tool_calls?: tool_callsUncheckedUpdateManyWithoutCallsNestedInput
     turns?: turnsUncheckedUpdateManyWithoutCallsNestedInput
   }
@@ -354285,9 +357616,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -354298,6 +357633,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     reservations?: reservationsCreateNestedOneWithoutCallsInput
     stores: storesCreateNestedOneWithoutCallsInput
     readbacks?: readbacksCreateNestedManyWithoutCallsInput
@@ -354315,10 +357651,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -354329,6 +357669,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     readbacks?: readbacksUncheckedCreateNestedManyWithoutCallsInput
     turns?: turnsUncheckedCreateNestedManyWithoutCallsInput
   }
@@ -354359,9 +357700,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354372,6 +357717,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     reservations?: reservationsUpdateOneWithoutCallsNestedInput
     stores?: storesUpdateOneRequiredWithoutCallsNestedInput
     readbacks?: readbacksUpdateManyWithoutCallsNestedInput
@@ -354389,10 +357735,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354403,6 +357753,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     readbacks?: readbacksUncheckedUpdateManyWithoutCallsNestedInput
     turns?: turnsUncheckedUpdateManyWithoutCallsNestedInput
   }
@@ -354447,9 +357798,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -354460,6 +357815,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     reservations?: reservationsCreateNestedOneWithoutCallsInput
     stores: storesCreateNestedOneWithoutCallsInput
     readbacks?: readbacksCreateNestedManyWithoutCallsInput
@@ -354477,10 +357833,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -354491,6 +357851,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
     readbacks?: readbacksUncheckedCreateNestedManyWithoutCallsInput
     tool_calls?: tool_callsUncheckedCreateNestedManyWithoutCallsInput
   }
@@ -354537,9 +357898,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354550,6 +357915,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     reservations?: reservationsUpdateOneWithoutCallsNestedInput
     stores?: storesUpdateOneRequiredWithoutCallsNestedInput
     readbacks?: readbacksUpdateManyWithoutCallsNestedInput
@@ -354567,10 +357933,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354581,6 +357951,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     readbacks?: readbacksUncheckedUpdateManyWithoutCallsNestedInput
     tool_calls?: tool_callsUncheckedUpdateManyWithoutCallsNestedInput
   }
@@ -354654,6 +358025,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -354752,6 +358124,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -354862,6 +358235,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -354960,6 +358334,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -355065,6 +358440,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -355081,6 +358457,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -355111,6 +358488,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -355127,6 +358505,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -355412,6 +358791,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -355510,6 +358890,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -355657,6 +359038,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -355755,6 +359137,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -356402,6 +359785,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -356500,6 +359884,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -356799,6 +360184,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -356897,6 +360283,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -357171,6 +360558,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -357269,6 +360657,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -357543,6 +360932,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -357641,6 +361031,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -357735,6 +361126,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -357833,6 +361225,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -357943,6 +361336,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -358041,6 +361435,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -358192,6 +361587,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -358290,6 +361686,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -358463,6 +361860,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -358561,6 +361959,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -358719,6 +362118,7 @@ export namespace Prisma {
     devices?: devicesCreateNestedManyWithoutStoresInput
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -358817,6 +362217,7 @@ export namespace Prisma {
     devices?: devicesUncheckedCreateNestedManyWithoutStoresInput
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -359003,6 +362404,7 @@ export namespace Prisma {
     devices?: devicesUpdateManyWithoutStoresNestedInput
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -359101,6 +362503,7 @@ export namespace Prisma {
     devices?: devicesUncheckedUpdateManyWithoutStoresNestedInput
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -359928,6 +363331,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -360026,6 +363430,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -360260,6 +363665,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -360358,6 +363764,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -360611,6 +364018,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -360709,6 +364117,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -360996,6 +364405,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -361094,6 +364504,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -361188,6 +364599,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -361286,6 +364698,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -361483,6 +364896,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -361581,6 +364995,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -361768,6 +365183,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -361866,6 +365282,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -361965,6 +365382,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -362063,6 +365481,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -362254,6 +365673,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -362352,6 +365772,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -362457,6 +365878,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -362555,6 +365977,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -362736,6 +366159,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -362834,6 +366258,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -362983,6 +366408,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -363081,6 +366507,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -363299,12 +366726,14 @@ export namespace Prisma {
     user_id: string
     role: string
     created_at?: Date | string
+    leads?: leadsCreateNestedManyWithoutOperatorsInput
   }
 
   export type operatorsUncheckedCreateWithoutSupport_threadsInput = {
     user_id: string
     role: string
     created_at?: Date | string
+    leads?: leadsUncheckedCreateNestedManyWithoutOperatorsInput
   }
 
   export type operatorsCreateOrConnectWithoutSupport_threadsInput = {
@@ -363468,6 +366897,7 @@ export namespace Prisma {
     export_logs?: export_logsCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    leads?: leadsCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
     staff?: staffCreateNestedManyWithoutStoresInput
@@ -363566,6 +366996,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
     feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
     invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    leads?: leadsUncheckedCreateNestedManyWithoutStoresInput
     member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
     push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
     staff?: staffUncheckedCreateNestedManyWithoutStoresInput
@@ -363657,12 +367088,14 @@ export namespace Prisma {
     user_id?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    leads?: leadsUpdateManyWithoutOperatorsNestedInput
   }
 
   export type operatorsUncheckedUpdateWithoutSupport_threadsInput = {
     user_id?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    leads?: leadsUncheckedUpdateManyWithoutOperatorsNestedInput
   }
 
   export type organizationsUpsertWithoutSupport_threadsInput = {
@@ -363838,6 +367271,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -363936,6 +367370,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -365291,6 +368726,454 @@ export namespace Prisma {
     restaurant_reports?: restaurant_reportsUncheckedUpdateManyWithoutRestaurantsNestedInput
   }
 
+  export type operatorsCreateWithoutLeadsInput = {
+    user_id: string
+    role: string
+    created_at?: Date | string
+    support_threads?: support_threadsCreateNestedManyWithoutOperatorsInput
+  }
+
+  export type operatorsUncheckedCreateWithoutLeadsInput = {
+    user_id: string
+    role: string
+    created_at?: Date | string
+    support_threads?: support_threadsUncheckedCreateNestedManyWithoutOperatorsInput
+  }
+
+  export type operatorsCreateOrConnectWithoutLeadsInput = {
+    where: operatorsWhereUniqueInput
+    create: XOR<operatorsCreateWithoutLeadsInput, operatorsUncheckedCreateWithoutLeadsInput>
+  }
+
+  export type storesCreateWithoutLeadsInput = {
+    id?: string
+    display_name?: string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: string
+    verification_status?: string
+    verified_at?: Date | string | null
+    slug?: string | null
+    status?: string
+    paused_until?: Date | string | null
+    closed_at?: Date | string | null
+    is_demo?: boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: Date | string | null
+    info_confirmed_at?: Date | string | null
+    pin_idle_minutes?: number
+    pin_scope?: string
+    created_at?: Date | string
+    updated_at?: Date | string
+    lock_no?: number
+    campaigns?: campaignsCreateNestedManyWithoutStoresInput
+    coupon_redemptions?: coupon_redemptionsCreateNestedManyWithoutStoresInput
+    coupons?: couponsCreateNestedManyWithoutStoresInput
+    areas?: areasCreateNestedManyWithoutStoresInput
+    assignment_runs?: assignment_runsCreateNestedManyWithoutStoresInput
+    calendar_overrides?: calendar_overridesCreateNestedManyWithoutStoresInput
+    change_log?: change_logCreateNestedManyWithoutStoresInput
+    channel_connections?: channel_connectionsCreateNestedManyWithoutStoresInput
+    client_mutations?: client_mutationsCreateNestedManyWithoutStoresInput
+    courses?: coursesCreateNestedManyWithoutStoresInput
+    declined_requests?: declined_requestsCreateNestedManyWithoutStoresInput
+    duration_rules?: duration_rulesCreateNestedManyWithoutStoresInput
+    embed_launches?: embed_launchesCreateNestedManyWithoutStoresInput
+    entry_links?: entry_linksCreateNestedManyWithoutStoresInput
+    guest_consents?: guest_consentsCreateNestedManyWithoutStoresInput
+    guest_questions?: guest_questionsCreateNestedManyWithoutStoresInput
+    handover_notes?: handover_notesCreateNestedManyWithoutStoresInput
+    import_jobs?: import_jobsCreateNestedManyWithoutStoresInput
+    inbox_items?: inbox_itemsCreateNestedManyWithoutStoresInput
+    message_templates?: message_templatesCreateNestedManyWithoutStoresInput
+    messages?: messagesCreateNestedManyWithoutStoresInput
+    outbox?: outboxCreateNestedManyWithoutStoresInput
+    pos_tickets?: pos_ticketsCreateNestedManyWithoutStoresInput
+    reservation_events?: reservation_eventsCreateNestedManyWithoutStoresInput
+    reservation_tables?: reservation_tablesCreateNestedManyWithoutStoresInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsCreateNestedManyWithoutStores_reservations_referred_from_store_idTostoresInput
+    reservations_reservations_store_idTostores?: reservationsCreateNestedManyWithoutStores_reservations_store_idTostoresInput
+    seat_types?: seat_typesCreateNestedManyWithoutStoresInput
+    service_days?: service_daysCreateNestedManyWithoutStoresInput
+    service_periods?: service_periodsCreateNestedManyWithoutStoresInput
+    staff_sections?: staff_sectionsCreateNestedManyWithoutStoresInput
+    store_settings?: store_settingsCreateNestedOneWithoutStoresInput
+    store_sync?: store_syncCreateNestedOneWithoutStoresInput
+    table_blocks?: table_blocksCreateNestedManyWithoutStoresInput
+    table_groups?: table_groupsCreateNestedManyWithoutStoresInput
+    tables?: tablesCreateNestedManyWithoutStoresInput
+    waitlist?: waitlistCreateNestedManyWithoutStoresInput
+    ai_connection_stores?: ai_connection_storesCreateNestedManyWithoutStoresInput
+    alert_deliveries?: alert_deliveriesCreateNestedManyWithoutStoresInput
+    alert_recipients?: alert_recipientsCreateNestedManyWithoutStoresInput
+    alert_rules?: alert_rulesCreateNestedManyWithoutStoresInput
+    api_keys?: api_keysCreateNestedManyWithoutStoresInput
+    audit_logs?: audit_logsCreateNestedManyWithoutStoresInput
+    device_pairings?: device_pairingsCreateNestedManyWithoutStoresInput
+    devices?: devicesCreateNestedManyWithoutStoresInput
+    export_logs?: export_logsCreateNestedManyWithoutStoresInput
+    feature_flags?: feature_flagsCreateNestedManyWithoutStoresInput
+    invitation_roles?: invitation_rolesCreateNestedManyWithoutStoresInput
+    member_roles?: member_rolesCreateNestedManyWithoutStoresInput
+    push_subscriptions?: push_subscriptionsCreateNestedManyWithoutStoresInput
+    staff?: staffCreateNestedManyWithoutStoresInput
+    staff_sessions?: staff_sessionsCreateNestedManyWithoutStoresInput
+    step_up_approvals?: step_up_approvalsCreateNestedManyWithoutStoresInput
+    store_change_requests?: store_change_requestsCreateNestedManyWithoutStoresInput
+    store_group_members?: store_group_membersCreateNestedManyWithoutStoresInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesCreateNestedManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesCreateNestedManyWithoutStores_store_ownership_disputes_current_store_idTostoresInput
+    store_verifications?: store_verificationsCreateNestedManyWithoutStoresInput
+    organizations: organizationsCreateNestedOneWithoutStoresInput
+    restaurants?: restaurantsCreateNestedOneWithoutStoresInput
+    support_grants?: support_grantsCreateNestedManyWithoutStoresInput
+    support_threads?: support_threadsCreateNestedManyWithoutStoresInput
+    credit_ledger?: credit_ledgerCreateNestedManyWithoutStoresInput
+    eligibility_snapshots?: eligibility_snapshotsCreateNestedManyWithoutStoresInput
+    invoice_lines?: invoice_linesCreateNestedManyWithoutStoresInput
+    payments?: paymentsCreateNestedManyWithoutStoresInput
+    price_agreements?: price_agreementsCreateNestedManyWithoutStoresInput
+    reservation_policies?: reservation_policiesCreateNestedManyWithoutStoresInput
+    store_accounts?: store_accountsCreateNestedOneWithoutStoresInput
+    subscriptions?: subscriptionsCreateNestedManyWithoutStoresInput
+    usage_records?: usage_recordsCreateNestedManyWithoutStoresInput
+    calls?: callsCreateNestedManyWithoutStoresInput
+    phone_numbers?: phone_numbersCreateNestedManyWithoutStoresInput
+    voice_settings?: voice_settingsCreateNestedOneWithoutStoresInput
+  }
+
+  export type storesUncheckedCreateWithoutLeadsInput = {
+    id?: string
+    organization_id: string
+    restaurant_id?: string | null
+    display_name?: string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: string
+    verification_status?: string
+    verified_at?: Date | string | null
+    slug?: string | null
+    status?: string
+    paused_until?: Date | string | null
+    closed_at?: Date | string | null
+    is_demo?: boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: Date | string | null
+    info_confirmed_at?: Date | string | null
+    pin_idle_minutes?: number
+    pin_scope?: string
+    created_at?: Date | string
+    updated_at?: Date | string
+    lock_no?: number
+    campaigns?: campaignsUncheckedCreateNestedManyWithoutStoresInput
+    coupon_redemptions?: coupon_redemptionsUncheckedCreateNestedManyWithoutStoresInput
+    coupons?: couponsUncheckedCreateNestedManyWithoutStoresInput
+    areas?: areasUncheckedCreateNestedManyWithoutStoresInput
+    assignment_runs?: assignment_runsUncheckedCreateNestedManyWithoutStoresInput
+    calendar_overrides?: calendar_overridesUncheckedCreateNestedManyWithoutStoresInput
+    change_log?: change_logUncheckedCreateNestedManyWithoutStoresInput
+    channel_connections?: channel_connectionsUncheckedCreateNestedManyWithoutStoresInput
+    client_mutations?: client_mutationsUncheckedCreateNestedManyWithoutStoresInput
+    courses?: coursesUncheckedCreateNestedManyWithoutStoresInput
+    declined_requests?: declined_requestsUncheckedCreateNestedManyWithoutStoresInput
+    duration_rules?: duration_rulesUncheckedCreateNestedManyWithoutStoresInput
+    embed_launches?: embed_launchesUncheckedCreateNestedManyWithoutStoresInput
+    entry_links?: entry_linksUncheckedCreateNestedManyWithoutStoresInput
+    guest_consents?: guest_consentsUncheckedCreateNestedManyWithoutStoresInput
+    guest_questions?: guest_questionsUncheckedCreateNestedManyWithoutStoresInput
+    handover_notes?: handover_notesUncheckedCreateNestedManyWithoutStoresInput
+    import_jobs?: import_jobsUncheckedCreateNestedManyWithoutStoresInput
+    inbox_items?: inbox_itemsUncheckedCreateNestedManyWithoutStoresInput
+    message_templates?: message_templatesUncheckedCreateNestedManyWithoutStoresInput
+    messages?: messagesUncheckedCreateNestedManyWithoutStoresInput
+    outbox?: outboxUncheckedCreateNestedManyWithoutStoresInput
+    pos_tickets?: pos_ticketsUncheckedCreateNestedManyWithoutStoresInput
+    reservation_events?: reservation_eventsUncheckedCreateNestedManyWithoutStoresInput
+    reservation_tables?: reservation_tablesUncheckedCreateNestedManyWithoutStoresInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsUncheckedCreateNestedManyWithoutStores_reservations_referred_from_store_idTostoresInput
+    reservations_reservations_store_idTostores?: reservationsUncheckedCreateNestedManyWithoutStores_reservations_store_idTostoresInput
+    seat_types?: seat_typesUncheckedCreateNestedManyWithoutStoresInput
+    service_days?: service_daysUncheckedCreateNestedManyWithoutStoresInput
+    service_periods?: service_periodsUncheckedCreateNestedManyWithoutStoresInput
+    staff_sections?: staff_sectionsUncheckedCreateNestedManyWithoutStoresInput
+    store_settings?: store_settingsUncheckedCreateNestedOneWithoutStoresInput
+    store_sync?: store_syncUncheckedCreateNestedOneWithoutStoresInput
+    table_blocks?: table_blocksUncheckedCreateNestedManyWithoutStoresInput
+    table_groups?: table_groupsUncheckedCreateNestedManyWithoutStoresInput
+    tables?: tablesUncheckedCreateNestedManyWithoutStoresInput
+    waitlist?: waitlistUncheckedCreateNestedManyWithoutStoresInput
+    ai_connection_stores?: ai_connection_storesUncheckedCreateNestedManyWithoutStoresInput
+    alert_deliveries?: alert_deliveriesUncheckedCreateNestedManyWithoutStoresInput
+    alert_recipients?: alert_recipientsUncheckedCreateNestedManyWithoutStoresInput
+    alert_rules?: alert_rulesUncheckedCreateNestedManyWithoutStoresInput
+    api_keys?: api_keysUncheckedCreateNestedManyWithoutStoresInput
+    audit_logs?: audit_logsUncheckedCreateNestedManyWithoutStoresInput
+    device_pairings?: device_pairingsUncheckedCreateNestedManyWithoutStoresInput
+    devices?: devicesUncheckedCreateNestedManyWithoutStoresInput
+    export_logs?: export_logsUncheckedCreateNestedManyWithoutStoresInput
+    feature_flags?: feature_flagsUncheckedCreateNestedManyWithoutStoresInput
+    invitation_roles?: invitation_rolesUncheckedCreateNestedManyWithoutStoresInput
+    member_roles?: member_rolesUncheckedCreateNestedManyWithoutStoresInput
+    push_subscriptions?: push_subscriptionsUncheckedCreateNestedManyWithoutStoresInput
+    staff?: staffUncheckedCreateNestedManyWithoutStoresInput
+    staff_sessions?: staff_sessionsUncheckedCreateNestedManyWithoutStoresInput
+    step_up_approvals?: step_up_approvalsUncheckedCreateNestedManyWithoutStoresInput
+    store_change_requests?: store_change_requestsUncheckedCreateNestedManyWithoutStoresInput
+    store_group_members?: store_group_membersUncheckedCreateNestedManyWithoutStoresInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesUncheckedCreateNestedManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesUncheckedCreateNestedManyWithoutStores_store_ownership_disputes_current_store_idTostoresInput
+    store_verifications?: store_verificationsUncheckedCreateNestedManyWithoutStoresInput
+    support_grants?: support_grantsUncheckedCreateNestedManyWithoutStoresInput
+    support_threads?: support_threadsUncheckedCreateNestedManyWithoutStoresInput
+    credit_ledger?: credit_ledgerUncheckedCreateNestedManyWithoutStoresInput
+    eligibility_snapshots?: eligibility_snapshotsUncheckedCreateNestedManyWithoutStoresInput
+    invoice_lines?: invoice_linesUncheckedCreateNestedManyWithoutStoresInput
+    payments?: paymentsUncheckedCreateNestedManyWithoutStoresInput
+    price_agreements?: price_agreementsUncheckedCreateNestedManyWithoutStoresInput
+    reservation_policies?: reservation_policiesUncheckedCreateNestedManyWithoutStoresInput
+    store_accounts?: store_accountsUncheckedCreateNestedOneWithoutStoresInput
+    subscriptions?: subscriptionsUncheckedCreateNestedManyWithoutStoresInput
+    usage_records?: usage_recordsUncheckedCreateNestedManyWithoutStoresInput
+    calls?: callsUncheckedCreateNestedManyWithoutStoresInput
+    phone_numbers?: phone_numbersUncheckedCreateNestedManyWithoutStoresInput
+    voice_settings?: voice_settingsUncheckedCreateNestedOneWithoutStoresInput
+  }
+
+  export type storesCreateOrConnectWithoutLeadsInput = {
+    where: storesWhereUniqueInput
+    create: XOR<storesCreateWithoutLeadsInput, storesUncheckedCreateWithoutLeadsInput>
+  }
+
+  export type operatorsUpsertWithoutLeadsInput = {
+    update: XOR<operatorsUpdateWithoutLeadsInput, operatorsUncheckedUpdateWithoutLeadsInput>
+    create: XOR<operatorsCreateWithoutLeadsInput, operatorsUncheckedCreateWithoutLeadsInput>
+    where?: operatorsWhereInput
+  }
+
+  export type operatorsUpdateToOneWithWhereWithoutLeadsInput = {
+    where?: operatorsWhereInput
+    data: XOR<operatorsUpdateWithoutLeadsInput, operatorsUncheckedUpdateWithoutLeadsInput>
+  }
+
+  export type operatorsUpdateWithoutLeadsInput = {
+    user_id?: StringFieldUpdateOperationsInput | string
+    role?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    support_threads?: support_threadsUpdateManyWithoutOperatorsNestedInput
+  }
+
+  export type operatorsUncheckedUpdateWithoutLeadsInput = {
+    user_id?: StringFieldUpdateOperationsInput | string
+    role?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    support_threads?: support_threadsUncheckedUpdateManyWithoutOperatorsNestedInput
+  }
+
+  export type storesUpsertWithoutLeadsInput = {
+    update: XOR<storesUpdateWithoutLeadsInput, storesUncheckedUpdateWithoutLeadsInput>
+    create: XOR<storesCreateWithoutLeadsInput, storesUncheckedCreateWithoutLeadsInput>
+    where?: storesWhereInput
+  }
+
+  export type storesUpdateToOneWithWhereWithoutLeadsInput = {
+    where?: storesWhereInput
+    data: XOR<storesUpdateWithoutLeadsInput, storesUncheckedUpdateWithoutLeadsInput>
+  }
+
+  export type storesUpdateWithoutLeadsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    display_name?: NullableStringFieldUpdateOperationsInput | string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: StringFieldUpdateOperationsInput | string
+    verification_status?: StringFieldUpdateOperationsInput | string
+    verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    paused_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    closed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    is_demo?: BoolFieldUpdateOperationsInput | boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    info_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pin_idle_minutes?: IntFieldUpdateOperationsInput | number
+    pin_scope?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    lock_no?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUpdateManyWithoutStoresNestedInput
+    coupon_redemptions?: coupon_redemptionsUpdateManyWithoutStoresNestedInput
+    coupons?: couponsUpdateManyWithoutStoresNestedInput
+    areas?: areasUpdateManyWithoutStoresNestedInput
+    assignment_runs?: assignment_runsUpdateManyWithoutStoresNestedInput
+    calendar_overrides?: calendar_overridesUpdateManyWithoutStoresNestedInput
+    change_log?: change_logUpdateManyWithoutStoresNestedInput
+    channel_connections?: channel_connectionsUpdateManyWithoutStoresNestedInput
+    client_mutations?: client_mutationsUpdateManyWithoutStoresNestedInput
+    courses?: coursesUpdateManyWithoutStoresNestedInput
+    declined_requests?: declined_requestsUpdateManyWithoutStoresNestedInput
+    duration_rules?: duration_rulesUpdateManyWithoutStoresNestedInput
+    embed_launches?: embed_launchesUpdateManyWithoutStoresNestedInput
+    entry_links?: entry_linksUpdateManyWithoutStoresNestedInput
+    guest_consents?: guest_consentsUpdateManyWithoutStoresNestedInput
+    guest_questions?: guest_questionsUpdateManyWithoutStoresNestedInput
+    handover_notes?: handover_notesUpdateManyWithoutStoresNestedInput
+    import_jobs?: import_jobsUpdateManyWithoutStoresNestedInput
+    inbox_items?: inbox_itemsUpdateManyWithoutStoresNestedInput
+    message_templates?: message_templatesUpdateManyWithoutStoresNestedInput
+    messages?: messagesUpdateManyWithoutStoresNestedInput
+    outbox?: outboxUpdateManyWithoutStoresNestedInput
+    pos_tickets?: pos_ticketsUpdateManyWithoutStoresNestedInput
+    reservation_events?: reservation_eventsUpdateManyWithoutStoresNestedInput
+    reservation_tables?: reservation_tablesUpdateManyWithoutStoresNestedInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsUpdateManyWithoutStores_reservations_referred_from_store_idTostoresNestedInput
+    reservations_reservations_store_idTostores?: reservationsUpdateManyWithoutStores_reservations_store_idTostoresNestedInput
+    seat_types?: seat_typesUpdateManyWithoutStoresNestedInput
+    service_days?: service_daysUpdateManyWithoutStoresNestedInput
+    service_periods?: service_periodsUpdateManyWithoutStoresNestedInput
+    staff_sections?: staff_sectionsUpdateManyWithoutStoresNestedInput
+    store_settings?: store_settingsUpdateOneWithoutStoresNestedInput
+    store_sync?: store_syncUpdateOneWithoutStoresNestedInput
+    table_blocks?: table_blocksUpdateManyWithoutStoresNestedInput
+    table_groups?: table_groupsUpdateManyWithoutStoresNestedInput
+    tables?: tablesUpdateManyWithoutStoresNestedInput
+    waitlist?: waitlistUpdateManyWithoutStoresNestedInput
+    ai_connection_stores?: ai_connection_storesUpdateManyWithoutStoresNestedInput
+    alert_deliveries?: alert_deliveriesUpdateManyWithoutStoresNestedInput
+    alert_recipients?: alert_recipientsUpdateManyWithoutStoresNestedInput
+    alert_rules?: alert_rulesUpdateManyWithoutStoresNestedInput
+    api_keys?: api_keysUpdateManyWithoutStoresNestedInput
+    audit_logs?: audit_logsUpdateManyWithoutStoresNestedInput
+    device_pairings?: device_pairingsUpdateManyWithoutStoresNestedInput
+    devices?: devicesUpdateManyWithoutStoresNestedInput
+    export_logs?: export_logsUpdateManyWithoutStoresNestedInput
+    feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
+    invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
+    push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
+    staff?: staffUpdateManyWithoutStoresNestedInput
+    staff_sessions?: staff_sessionsUpdateManyWithoutStoresNestedInput
+    step_up_approvals?: step_up_approvalsUpdateManyWithoutStoresNestedInput
+    store_change_requests?: store_change_requestsUpdateManyWithoutStoresNestedInput
+    store_group_members?: store_group_membersUpdateManyWithoutStoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesUpdateManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesUpdateManyWithoutStores_store_ownership_disputes_current_store_idTostoresNestedInput
+    store_verifications?: store_verificationsUpdateManyWithoutStoresNestedInput
+    organizations?: organizationsUpdateOneRequiredWithoutStoresNestedInput
+    restaurants?: restaurantsUpdateOneWithoutStoresNestedInput
+    support_grants?: support_grantsUpdateManyWithoutStoresNestedInput
+    support_threads?: support_threadsUpdateManyWithoutStoresNestedInput
+    credit_ledger?: credit_ledgerUpdateManyWithoutStoresNestedInput
+    eligibility_snapshots?: eligibility_snapshotsUpdateManyWithoutStoresNestedInput
+    invoice_lines?: invoice_linesUpdateManyWithoutStoresNestedInput
+    payments?: paymentsUpdateManyWithoutStoresNestedInput
+    price_agreements?: price_agreementsUpdateManyWithoutStoresNestedInput
+    reservation_policies?: reservation_policiesUpdateManyWithoutStoresNestedInput
+    store_accounts?: store_accountsUpdateOneWithoutStoresNestedInput
+    subscriptions?: subscriptionsUpdateManyWithoutStoresNestedInput
+    usage_records?: usage_recordsUpdateManyWithoutStoresNestedInput
+    calls?: callsUpdateManyWithoutStoresNestedInput
+    phone_numbers?: phone_numbersUpdateManyWithoutStoresNestedInput
+    voice_settings?: voice_settingsUpdateOneWithoutStoresNestedInput
+  }
+
+  export type storesUncheckedUpdateWithoutLeadsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organization_id?: StringFieldUpdateOperationsInput | string
+    restaurant_id?: NullableStringFieldUpdateOperationsInput | string | null
+    display_name?: NullableStringFieldUpdateOperationsInput | string | null
+    draft_opening_hours?: NullableJsonNullValueInput | InputJsonValue
+    draft_links?: NullableJsonNullValueInput | InputJsonValue
+    timezone?: StringFieldUpdateOperationsInput | string
+    verification_status?: StringFieldUpdateOperationsInput | string
+    verified_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    paused_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    closed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    is_demo?: BoolFieldUpdateOperationsInput | boolean
+    setup_steps?: JsonNullValueInput | InputJsonValue
+    setup_completed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    info_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pin_idle_minutes?: IntFieldUpdateOperationsInput | number
+    pin_scope?: StringFieldUpdateOperationsInput | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    lock_no?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUncheckedUpdateManyWithoutStoresNestedInput
+    coupon_redemptions?: coupon_redemptionsUncheckedUpdateManyWithoutStoresNestedInput
+    coupons?: couponsUncheckedUpdateManyWithoutStoresNestedInput
+    areas?: areasUncheckedUpdateManyWithoutStoresNestedInput
+    assignment_runs?: assignment_runsUncheckedUpdateManyWithoutStoresNestedInput
+    calendar_overrides?: calendar_overridesUncheckedUpdateManyWithoutStoresNestedInput
+    change_log?: change_logUncheckedUpdateManyWithoutStoresNestedInput
+    channel_connections?: channel_connectionsUncheckedUpdateManyWithoutStoresNestedInput
+    client_mutations?: client_mutationsUncheckedUpdateManyWithoutStoresNestedInput
+    courses?: coursesUncheckedUpdateManyWithoutStoresNestedInput
+    declined_requests?: declined_requestsUncheckedUpdateManyWithoutStoresNestedInput
+    duration_rules?: duration_rulesUncheckedUpdateManyWithoutStoresNestedInput
+    embed_launches?: embed_launchesUncheckedUpdateManyWithoutStoresNestedInput
+    entry_links?: entry_linksUncheckedUpdateManyWithoutStoresNestedInput
+    guest_consents?: guest_consentsUncheckedUpdateManyWithoutStoresNestedInput
+    guest_questions?: guest_questionsUncheckedUpdateManyWithoutStoresNestedInput
+    handover_notes?: handover_notesUncheckedUpdateManyWithoutStoresNestedInput
+    import_jobs?: import_jobsUncheckedUpdateManyWithoutStoresNestedInput
+    inbox_items?: inbox_itemsUncheckedUpdateManyWithoutStoresNestedInput
+    message_templates?: message_templatesUncheckedUpdateManyWithoutStoresNestedInput
+    messages?: messagesUncheckedUpdateManyWithoutStoresNestedInput
+    outbox?: outboxUncheckedUpdateManyWithoutStoresNestedInput
+    pos_tickets?: pos_ticketsUncheckedUpdateManyWithoutStoresNestedInput
+    reservation_events?: reservation_eventsUncheckedUpdateManyWithoutStoresNestedInput
+    reservation_tables?: reservation_tablesUncheckedUpdateManyWithoutStoresNestedInput
+    reservations_reservations_referred_from_store_idTostores?: reservationsUncheckedUpdateManyWithoutStores_reservations_referred_from_store_idTostoresNestedInput
+    reservations_reservations_store_idTostores?: reservationsUncheckedUpdateManyWithoutStores_reservations_store_idTostoresNestedInput
+    seat_types?: seat_typesUncheckedUpdateManyWithoutStoresNestedInput
+    service_days?: service_daysUncheckedUpdateManyWithoutStoresNestedInput
+    service_periods?: service_periodsUncheckedUpdateManyWithoutStoresNestedInput
+    staff_sections?: staff_sectionsUncheckedUpdateManyWithoutStoresNestedInput
+    store_settings?: store_settingsUncheckedUpdateOneWithoutStoresNestedInput
+    store_sync?: store_syncUncheckedUpdateOneWithoutStoresNestedInput
+    table_blocks?: table_blocksUncheckedUpdateManyWithoutStoresNestedInput
+    table_groups?: table_groupsUncheckedUpdateManyWithoutStoresNestedInput
+    tables?: tablesUncheckedUpdateManyWithoutStoresNestedInput
+    waitlist?: waitlistUncheckedUpdateManyWithoutStoresNestedInput
+    ai_connection_stores?: ai_connection_storesUncheckedUpdateManyWithoutStoresNestedInput
+    alert_deliveries?: alert_deliveriesUncheckedUpdateManyWithoutStoresNestedInput
+    alert_recipients?: alert_recipientsUncheckedUpdateManyWithoutStoresNestedInput
+    alert_rules?: alert_rulesUncheckedUpdateManyWithoutStoresNestedInput
+    api_keys?: api_keysUncheckedUpdateManyWithoutStoresNestedInput
+    audit_logs?: audit_logsUncheckedUpdateManyWithoutStoresNestedInput
+    device_pairings?: device_pairingsUncheckedUpdateManyWithoutStoresNestedInput
+    devices?: devicesUncheckedUpdateManyWithoutStoresNestedInput
+    export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
+    feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
+    invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
+    staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
+    staff_sessions?: staff_sessionsUncheckedUpdateManyWithoutStoresNestedInput
+    step_up_approvals?: step_up_approvalsUncheckedUpdateManyWithoutStoresNestedInput
+    store_change_requests?: store_change_requestsUncheckedUpdateManyWithoutStoresNestedInput
+    store_group_members?: store_group_membersUncheckedUpdateManyWithoutStoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_claimant_store_idTostores?: store_ownership_disputesUncheckedUpdateManyWithoutStores_store_ownership_disputes_claimant_store_idTostoresNestedInput
+    store_ownership_disputes_store_ownership_disputes_current_store_idTostores?: store_ownership_disputesUncheckedUpdateManyWithoutStores_store_ownership_disputes_current_store_idTostoresNestedInput
+    store_verifications?: store_verificationsUncheckedUpdateManyWithoutStoresNestedInput
+    support_grants?: support_grantsUncheckedUpdateManyWithoutStoresNestedInput
+    support_threads?: support_threadsUncheckedUpdateManyWithoutStoresNestedInput
+    credit_ledger?: credit_ledgerUncheckedUpdateManyWithoutStoresNestedInput
+    eligibility_snapshots?: eligibility_snapshotsUncheckedUpdateManyWithoutStoresNestedInput
+    invoice_lines?: invoice_linesUncheckedUpdateManyWithoutStoresNestedInput
+    payments?: paymentsUncheckedUpdateManyWithoutStoresNestedInput
+    price_agreements?: price_agreementsUncheckedUpdateManyWithoutStoresNestedInput
+    reservation_policies?: reservation_policiesUncheckedUpdateManyWithoutStoresNestedInput
+    store_accounts?: store_accountsUncheckedUpdateOneWithoutStoresNestedInput
+    subscriptions?: subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
+    usage_records?: usage_recordsUncheckedUpdateManyWithoutStoresNestedInput
+    calls?: callsUncheckedUpdateManyWithoutStoresNestedInput
+    phone_numbers?: phone_numbersUncheckedUpdateManyWithoutStoresNestedInput
+    voice_settings?: voice_settingsUncheckedUpdateOneWithoutStoresNestedInput
+  }
+
   export type dish_category_featuresCreateManyDish_categoriesInput = {
     feature_type: string
     feature_key: string
@@ -365840,6 +369723,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -366128,6 +370012,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -366205,6 +370090,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -366276,6 +370162,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -367499,6 +371386,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -367596,6 +371484,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -369572,6 +373461,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -369625,6 +373515,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -369702,6 +373593,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -369773,6 +373665,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -369823,6 +373716,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -369831,6 +373725,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
@@ -369874,6 +373770,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -369971,6 +373868,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -369979,6 +373877,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -370006,6 +373906,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -370014,6 +373915,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -370040,6 +373943,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -370048,6 +373952,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -370085,6 +373991,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -370162,6 +374069,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -370233,6 +374141,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -370355,41 +374264,57 @@ export namespace Prisma {
 
   export type import_rowsCreateManyImport_jobsInput = {
     row_no: number
+    row_key?: string | null
     outcome: string
+    merged_into_row_no?: number | null
+    skip_reason?: string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: number | null
     reverted_at?: Date | string | null
   }
 
   export type import_rowsUpdateWithoutImport_jobsInput = {
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type import_rowsUncheckedUpdateWithoutImport_jobsInput = {
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type import_rowsUncheckedUpdateManyWithoutImport_jobsInput = {
     row_no?: IntFieldUpdateOperationsInput | number
+    row_key?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: StringFieldUpdateOperationsInput | string
+    merged_into_row_no?: NullableIntFieldUpdateOperationsInput | number | null
+    skip_reason?: NullableStringFieldUpdateOperationsInput | string | null
     issues?: JsonNullValueInput | InputJsonValue
     target_id?: NullableStringFieldUpdateOperationsInput | string | null
+    record?: NullableJsonNullValueInput | InputJsonValue
+    applied?: NullableJsonNullValueInput | InputJsonValue
     previous?: NullableJsonNullValueInput | InputJsonValue
-    target_lock_no?: NullableIntFieldUpdateOperationsInput | number | null
     reverted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
@@ -370523,10 +374448,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -370624,9 +374553,13 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -370637,6 +374570,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
   }
 
   export type outcome_eventsUpdateWithoutReservationsInput = {
@@ -370793,10 +374727,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     stores?: storesUpdateOneRequiredWithoutMessagesNestedInput
@@ -370812,10 +374750,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -370829,10 +374771,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -371095,9 +375041,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -371108,6 +375058,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     stores?: storesUpdateOneRequiredWithoutCallsNestedInput
     readbacks?: readbacksUpdateManyWithoutCallsNestedInput
     tool_calls?: tool_callsUpdateManyWithoutCallsNestedInput
@@ -371125,9 +375076,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -371138,6 +375093,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     readbacks?: readbacksUncheckedUpdateManyWithoutCallsNestedInput
     tool_calls?: tool_callsUncheckedUpdateManyWithoutCallsNestedInput
     turns?: turnsUncheckedUpdateManyWithoutCallsNestedInput
@@ -371154,9 +375110,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -371167,6 +375127,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
   }
 
   export type calendar_overridesCreateManySeat_typesInput = {
@@ -371220,6 +375181,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -371363,6 +375325,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -371440,6 +375403,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -371511,6 +375475,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -371744,6 +375709,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -371874,6 +375840,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -371951,6 +375918,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -372022,6 +375990,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -372200,10 +376169,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -372215,10 +376188,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     reservations?: reservationsUpdateOneWithoutMessagesNestedInput
@@ -372234,10 +376211,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -372251,10 +376232,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -373119,6 +377104,29 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type leadsCreateManyOperatorsInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    store_id?: string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+  }
+
   export type support_threadsCreateManyOperatorsInput = {
     id?: string
     code: string
@@ -373132,6 +377140,75 @@ export namespace Prisma {
     last_message_at?: Date | string
     created_at?: Date | string
     updated_at?: Date | string
+  }
+
+  export type leadsUpdateWithoutOperatorsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    stores?: storesUpdateOneWithoutLeadsNestedInput
+  }
+
+  export type leadsUncheckedUpdateWithoutOperatorsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    store_id?: NullableStringFieldUpdateOperationsInput | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type leadsUncheckedUpdateManyWithoutOperatorsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    store_id?: NullableStringFieldUpdateOperationsInput | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type support_threadsUpdateWithoutOperatorsInput = {
@@ -373198,6 +377275,7 @@ export namespace Prisma {
     tags?: guestsCreatetagsInput | string[]
     is_vip?: boolean
     is_blocked?: boolean
+    blocked_reason?: string | null
     marketing_opt_in?: boolean
     visit_count?: number
     no_show_count?: number
@@ -373206,6 +377284,8 @@ export namespace Prisma {
     first_visit_at?: Date | string | null
     last_visit_at?: Date | string | null
     imported_visit_count?: number
+    imported_first_visit_on?: Date | string | null
+    imported_last_visit_on?: Date | string | null
     merged_into_id?: string | null
     anonymized_at?: Date | string | null
     created_at?: Date | string
@@ -373490,6 +377570,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -373498,6 +377579,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -373524,6 +377607,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -373532,6 +377616,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -373558,6 +377644,7 @@ export namespace Prisma {
     tags?: guestsUpdatetagsInput | string[]
     is_vip?: BoolFieldUpdateOperationsInput | boolean
     is_blocked?: BoolFieldUpdateOperationsInput | boolean
+    blocked_reason?: NullableStringFieldUpdateOperationsInput | string | null
     marketing_opt_in?: BoolFieldUpdateOperationsInput | boolean
     visit_count?: IntFieldUpdateOperationsInput | number
     no_show_count?: IntFieldUpdateOperationsInput | number
@@ -373566,6 +377653,8 @@ export namespace Prisma {
     first_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     last_visit_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     imported_visit_count?: IntFieldUpdateOperationsInput | number
+    imported_first_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    imported_last_visit_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     merged_into_id?: NullableStringFieldUpdateOperationsInput | string | null
     anonymized_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -374202,6 +378291,7 @@ export namespace Prisma {
     export_logs?: export_logsUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUpdateManyWithoutStoresNestedInput
+    leads?: leadsUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUpdateManyWithoutStoresNestedInput
     staff?: staffUpdateManyWithoutStoresNestedInput
@@ -374299,6 +378389,7 @@ export namespace Prisma {
     export_logs?: export_logsUncheckedUpdateManyWithoutStoresNestedInput
     feature_flags?: feature_flagsUncheckedUpdateManyWithoutStoresNestedInput
     invitation_roles?: invitation_rolesUncheckedUpdateManyWithoutStoresNestedInput
+    leads?: leadsUncheckedUpdateManyWithoutStoresNestedInput
     member_roles?: member_rolesUncheckedUpdateManyWithoutStoresNestedInput
     push_subscriptions?: push_subscriptionsUncheckedUpdateManyWithoutStoresNestedInput
     staff?: staffUncheckedUpdateManyWithoutStoresNestedInput
@@ -374598,6 +378689,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -374740,6 +378832,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -374818,6 +378911,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -374889,6 +378983,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -375394,6 +379489,7 @@ export namespace Prisma {
     file_path?: string | null
     expires_at?: Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by: string
     created_at?: Date | string
@@ -375432,10 +379528,14 @@ export namespace Prisma {
     channel: string
     language?: string
     recipient_masked?: string | null
+    subject?: string | null
+    body?: string | null
+    dedupe_key?: string | null
     status?: string
     provider_id?: string | null
     error_code?: string | null
     cost_milli?: bigint | number | null
+    cost_currency?: string | null
     sent_at?: Date | string | null
     created_at?: Date | string
   }
@@ -375540,6 +379640,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -375599,6 +379700,7 @@ export namespace Prisma {
     request_expires_at?: Date | string | null
     override_reason?: string | null
     late_minutes?: number | null
+    confirmed_at?: Date | string | null
     guest_confirmed_at?: Date | string | null
     arrived_at?: Date | string | null
     seated_at?: Date | string | null
@@ -375889,6 +379991,29 @@ export namespace Prisma {
     role: string
   }
 
+  export type leadsCreateManyStoresInput = {
+    id?: string
+    store_name?: string | null
+    contact_name?: string | null
+    email?: string | null
+    phone_e164?: string | null
+    message?: string | null
+    language?: string
+    landing_path?: string | null
+    referrer_host?: string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at: Date | string
+    privacy_version: string
+    status?: string
+    assigned_to?: string | null
+    operator_note?: string | null
+    first_replied_at?: Date | string | null
+    received_at?: Date | string
+    updated_at?: Date | string
+    purge_after?: Date | string | null
+    purged_at?: Date | string | null
+  }
+
   export type member_rolesCreateManyStoresInput = {
     id?: string
     member_id: string
@@ -376069,6 +380194,7 @@ export namespace Prisma {
     invoice_id: string
     subscription_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -376102,6 +380228,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -376173,10 +380301,14 @@ export namespace Prisma {
     provider_call_id?: string | null
     caller_e164?: string | null
     language?: string
+    purpose?: string | null
     outcome?: string | null
     ended_reason?: string | null
     summary?: string | null
     reservation_id?: string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: bigint | number | null
+    cost_currency?: string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: string | null
@@ -376187,6 +380319,7 @@ export namespace Prisma {
     ended_at?: Date | string | null
     purge_after?: Date | string | null
     purged_at?: Date | string | null
+    lock_no?: number
   }
 
   export type phone_numbersCreateManyStoresInput = {
@@ -376981,6 +381114,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -376996,6 +381130,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -377011,6 +381146,7 @@ export namespace Prisma {
     file_path?: NullableStringFieldUpdateOperationsInput | string | null
     expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     column_map?: JsonNullValueInput | InputJsonValue
+    decisions?: JsonNullValueInput | InputJsonValue
     summary?: JsonNullValueInput | InputJsonValue
     created_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -377093,10 +381229,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     reservations?: reservationsUpdateOneWithoutMessagesNestedInput
@@ -377112,10 +381252,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -377129,10 +381273,14 @@ export namespace Prisma {
     channel?: StringFieldUpdateOperationsInput | string
     language?: StringFieldUpdateOperationsInput | string
     recipient_masked?: NullableStringFieldUpdateOperationsInput | string | null
+    subject?: NullableStringFieldUpdateOperationsInput | string | null
+    body?: NullableStringFieldUpdateOperationsInput | string | null
+    dedupe_key?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     provider_id?: NullableStringFieldUpdateOperationsInput | string | null
     error_code?: NullableStringFieldUpdateOperationsInput | string | null
     cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     sent_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -377357,6 +381505,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -377434,6 +381583,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -377505,6 +381655,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -377558,6 +381709,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -377635,6 +381787,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -377706,6 +381859,7 @@ export namespace Prisma {
     request_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     override_reason?: NullableStringFieldUpdateOperationsInput | string | null
     late_minutes?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     guest_confirmed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     arrived_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     seated_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -378572,6 +382726,75 @@ export namespace Prisma {
     role?: StringFieldUpdateOperationsInput | string
   }
 
+  export type leadsUpdateWithoutStoresInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    operators?: operatorsUpdateOneWithoutLeadsNestedInput
+  }
+
+  export type leadsUncheckedUpdateWithoutStoresInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    assigned_to?: NullableStringFieldUpdateOperationsInput | string | null
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type leadsUncheckedUpdateManyWithoutStoresInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    store_name?: NullableStringFieldUpdateOperationsInput | string | null
+    contact_name?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    phone_e164?: NullableStringFieldUpdateOperationsInput | string | null
+    message?: NullableStringFieldUpdateOperationsInput | string | null
+    language?: StringFieldUpdateOperationsInput | string
+    landing_path?: NullableStringFieldUpdateOperationsInput | string | null
+    referrer_host?: NullableStringFieldUpdateOperationsInput | string | null
+    utm?: JsonNullValueInput | InputJsonValue
+    consented_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    privacy_version?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    assigned_to?: NullableStringFieldUpdateOperationsInput | string | null
+    operator_note?: NullableStringFieldUpdateOperationsInput | string | null
+    first_replied_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    received_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type member_rolesUpdateWithoutStoresInput = {
     id?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
@@ -379116,6 +383339,7 @@ export namespace Prisma {
   export type invoice_linesUpdateWithoutStoresInput = {
     id?: StringFieldUpdateOperationsInput | string
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -379131,6 +383355,7 @@ export namespace Prisma {
     invoice_id?: StringFieldUpdateOperationsInput | string
     subscription_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -379144,6 +383369,7 @@ export namespace Prisma {
     invoice_id?: StringFieldUpdateOperationsInput | string
     subscription_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -379174,6 +383400,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -379212,6 +383440,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -379247,6 +383477,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -379432,9 +383664,13 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -379445,6 +383681,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     reservations?: reservationsUpdateOneWithoutCallsNestedInput
     readbacks?: readbacksUpdateManyWithoutCallsNestedInput
     tool_calls?: tool_callsUpdateManyWithoutCallsNestedInput
@@ -379461,10 +383698,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -379475,6 +383716,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
     readbacks?: readbacksUncheckedUpdateManyWithoutCallsNestedInput
     tool_calls?: tool_callsUncheckedUpdateManyWithoutCallsNestedInput
     turns?: turnsUncheckedUpdateManyWithoutCallsNestedInput
@@ -379490,10 +383732,14 @@ export namespace Prisma {
     provider_call_id?: NullableStringFieldUpdateOperationsInput | string | null
     caller_e164?: NullableStringFieldUpdateOperationsInput | string | null
     language?: StringFieldUpdateOperationsInput | string
+    purpose?: NullableStringFieldUpdateOperationsInput | string | null
     outcome?: NullableStringFieldUpdateOperationsInput | string | null
     ended_reason?: NullableStringFieldUpdateOperationsInput | string | null
     summary?: NullableStringFieldUpdateOperationsInput | string | null
     reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    session?: NullableJsonNullValueInput | InputJsonValue
+    cost_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cost_currency?: NullableStringFieldUpdateOperationsInput | string | null
     usage?: JsonNullValueInput | InputJsonValue
     latency?: JsonNullValueInput | InputJsonValue
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -379504,6 +383750,7 @@ export namespace Prisma {
     ended_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purge_after?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     purged_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lock_no?: IntFieldUpdateOperationsInput | number
   }
 
   export type phone_numbersUpdateWithoutStoresInput = {
@@ -380070,6 +384317,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -380103,6 +384352,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380141,6 +384392,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380176,6 +384429,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380202,6 +384457,7 @@ export namespace Prisma {
     store_id?: string | null
     subscription_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -380213,6 +384469,7 @@ export namespace Prisma {
   export type invoice_linesUpdateWithoutInvoicesInput = {
     id?: StringFieldUpdateOperationsInput | string
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -380228,6 +384485,7 @@ export namespace Prisma {
     store_id?: NullableStringFieldUpdateOperationsInput | string | null
     subscription_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -380241,6 +384499,7 @@ export namespace Prisma {
     store_id?: NullableStringFieldUpdateOperationsInput | string | null
     subscription_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -380299,6 +384558,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -380414,6 +384675,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380452,6 +384715,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380487,6 +384752,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380612,6 +384879,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: Date | string | null
     failure_code?: string | null
+    link_token_hash?: string | null
+    link_expires_at?: Date | string | null
     idempotency_key: string
     created_at?: Date | string
     updated_at?: Date | string
@@ -380640,6 +384909,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380678,6 +384949,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380713,6 +384986,8 @@ export namespace Prisma {
     terms_snapshot?: JsonNullValueInput | InputJsonValue
     agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     failure_code?: NullableStringFieldUpdateOperationsInput | string | null
+    link_token_hash?: NullableStringFieldUpdateOperationsInput | string | null
+    link_expires_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     idempotency_key?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -380724,6 +384999,7 @@ export namespace Prisma {
     invoice_id: string
     store_id?: string | null
     item: string
+    rule?: string | null
     name: string
     quantity?: bigint | number
     unit_milli?: bigint | number | null
@@ -380735,6 +385011,7 @@ export namespace Prisma {
   export type invoice_linesUpdateWithoutSubscriptionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -380750,6 +385027,7 @@ export namespace Prisma {
     invoice_id?: StringFieldUpdateOperationsInput | string
     store_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -380763,6 +385041,7 @@ export namespace Prisma {
     invoice_id?: StringFieldUpdateOperationsInput | string
     store_id?: NullableStringFieldUpdateOperationsInput | string | null
     item?: StringFieldUpdateOperationsInput | string
+    rule?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     quantity?: BigIntFieldUpdateOperationsInput | bigint | number
     unit_milli?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null

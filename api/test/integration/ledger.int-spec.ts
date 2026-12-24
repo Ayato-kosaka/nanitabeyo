@@ -53,6 +53,7 @@ describe('操作 1 件の書き込み', () => {
       guestPhoneE164: '+819000000000',
       createdByKind: 'member',
       createdById: store.staff.memberId,
+      confirmedMs: expect.any(Number),
     });
     expect(state.seats[command.id]).toHaveLength(1);
 

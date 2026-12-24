@@ -614,8 +614,8 @@ CREATE TABLE IF NOT EXISTS business.api_keys (
   environment  text NOT NULL DEFAULT 'test' CHECK (environment IN ('test', 'live')),
   key_prefix   text NOT NULL,
   key_hash     text NOT NULL UNIQUE,
-  -- 外部向けの仕様書の語（reservations:read など）。店の権限の名前への読み替えは API がする
-  scopes       text[] NOT NULL DEFAULT '{}',
+  -- 外部向けの仕様書の語。店の権限への読み替えは shared/domain/partnerScopes.ts（この一覧と同じ）
+  scopes       text[] NOT NULL DEFAULT '{}' CHECK (scopes <@ ARRAY['reservations:read', 'tables:write', 'guest.phone:read', 'guest.notes:read', 'tickets:write', 'embed:launch']::text[]),
   -- 空なら接続元を限らない。cidr[] は API の型に載らないので text[] で持ち、書式だけ DB で確かめる
   allowed_cidrs text[] NOT NULL DEFAULT '{}' CHECK (allowed_cidrs::cidr[] IS NOT NULL),
   last_used_at timestamptz NULL,
@@ -825,6 +825,43 @@ CREATE TABLE IF NOT EXISTS business.support_grants (
 );
 CREATE INDEX IF NOT EXISTS idx_business_support_grants_store ON business.support_grants (store_id, expires_at DESC);
 
+-- 店向けの紹介ページからの申込み・問い合わせ。まだ店も本人の確認も無い人なので、support_threads とは分ける
+CREATE TABLE IF NOT EXISTS business.leads (
+  -- フォームを開いたときに画面が作る。2 回送られても 1 件にする
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_name     text NULL CHECK (char_length(store_name) BETWEEN 1 AND 100),
+  contact_name   text NULL CHECK (char_length(contact_name) BETWEEN 1 AND 50),
+  email          extensions.citext NULL,
+  phone_e164     text NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{6,14}$'),
+  message        text NULL CHECK (char_length(message) <= 1000),
+  language       text NOT NULL DEFAULT 'ja',
+  -- どこから来たか。referrer_host は相手のサイトの名前だけ（URL には検索語や個人の情報が入りうる）
+  landing_path   text NULL CHECK (char_length(landing_path) <= 200),
+  referrer_host  text NULL CHECK (char_length(referrer_host) <= 200),
+  utm            jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- 個人情報の取り扱いに同意した時刻と、そのときの文の版
+  consented_at   timestamptz NOT NULL,
+  privacy_version text NOT NULL,
+  status         text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'won', 'lost', 'spam')),
+  assigned_to    uuid NULL REFERENCES business.operators(user_id) ON DELETE SET NULL,
+  operator_note  text NULL CHECK (char_length(operator_note) <= 4000),
+  -- 人が初めて返した時刻。自動の受付メールでは入れない（«最初の返事まで» の時間を数えるため）
+  first_replied_at timestamptz NULL,
+  -- 使い始めた店
+  store_id       uuid NULL REFERENCES business.stores(id) ON DELETE SET NULL,
+  received_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  -- この時刻を過ぎたら、だれかが分かる項目を消す。受けた時刻・返した時刻・結果は残す
+  purge_after    timestamptz NULL,
+  purged_at      timestamptz NULL,
+  CONSTRAINT business_leads_purge_check CHECK (
+    CASE WHEN purged_at IS NULL THEN num_nulls(store_name, contact_name, email) = 0
+         ELSE num_nonnulls(store_name, contact_name, email, phone_e164, message, operator_note) = 0 END),
+  CONSTRAINT business_leads_reply_check CHECK (first_replied_at >= received_at)
+);
+CREATE INDEX IF NOT EXISTS idx_business_leads_status ON business.leads (status, received_at DESC);
+CREATE INDEX IF NOT EXISTS idx_business_leads_purge ON business.leads (purge_after) WHERE purged_at IS NULL;
+
 -- 機能の出し分け（例: 公開前の機能を特定の店・人だけに開ける）
 CREATE TABLE IF NOT EXISTS business.feature_flags (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -844,6 +881,7 @@ COMMENT ON TABLE business.stores IS '業務で使う店の単位。店名・住�
 COMMENT ON COLUMN business.stores.verification_status IS '店舗認証。verified の行は 1 店につき 1 つだけ（部分一意索引）';
 COMMENT ON COLUMN business.stores.status IS '店の契約単位の状態。一般向けの «閉店» は restaurants.closed_at が正で、運営が認めたときに一緒に立てる';
 COMMENT ON TABLE business.member_roles IS 'オーナーが 0 人になる変更は確定のときに断る（制約名 business_last_owner）';
+COMMENT ON TABLE business.leads IS '⚠️ 個人情報。中身をログ・Issue・チャットへ出さない。知らせには ID だけを入れる';
 COMMENT ON TABLE business.audit_logs IS '追記だけ。更新・削除・TRUNCATE を断る（トリガー）';
 COMMENT ON COLUMN business.members.user_id IS '一般向けと共通の auth uid。匿名ユーザーは API 側で拒否する';
 COMMENT ON COLUMN business.member_roles.store_id IS 'store_id と group_id がどちらも NULL なら «その事業者の全店»';

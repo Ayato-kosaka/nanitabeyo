@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS voice.calls (
   provider_call_id text NULL UNIQUE,
   caller_e164      text NULL,
   language         text NOT NULL DEFAULT 'ja',
+  -- 用件。分かった時点で書く（予約の道具を呼ぶ前に切れた通話も数えるため）。会話の途中で空に戻っても消さない
+  purpose          text NULL CHECK (purpose IN ('create', 'change', 'cancel', 'availability', 'waitlist')),
   outcome          text NULL CHECK (outcome IS NULL OR outcome IN (
                      'booked', 'requested', 'changed', 'cancelled', 'waitlisted', 'message',
                      'transferred', 'info', 'sales', 'abandoned', 'error')),
@@ -67,6 +69,11 @@ CREATE TABLE IF NOT EXISTS voice.calls (
   -- 一覧に出す 1〜2 行の要約。会話の中身なので、purge_after で一緒に消す
   summary          text NULL CHECK (summary IS NULL OR char_length(summary) <= 500),
   reservation_id   uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
+  -- 会話の途中の状態（shared/domain/voice の VoiceSession）。サーバーだけが持ち、端末へ返さない
+  session          jsonb NULL,
+  -- かかった費用（最小通貨単位の 1/1000）。usage と provider_rates から、通話が終わったときに計算する
+  cost_milli       bigint NULL CHECK (cost_milli >= 0),
+  cost_currency    char(3) NULL,
   usage            jsonb NOT NULL DEFAULT '{}'::jsonb,
   latency          jsonb NOT NULL DEFAULT '{}'::jsonb,
   -- 試したあとの感想（良かった / おかしかった）
@@ -78,7 +85,11 @@ CREATE TABLE IF NOT EXISTS voice.calls (
   ended_at         timestamptz NULL,
   -- この時刻を過ぎたら会話の中身を消す（結果の区分と時間は残す）
   purge_after      timestamptz NULL,
-  purged_at        timestamptz NULL
+  purged_at        timestamptz NULL,
+  -- 並べて届いた発話が、会話の状態を上書きし合わないようにする
+  lock_no          integer NOT NULL DEFAULT 0,
+  CONSTRAINT voice_calls_cost_check CHECK ((cost_milli IS NULL) = (cost_currency IS NULL)),
+  CONSTRAINT voice_calls_purge_check CHECK (purged_at IS NULL OR num_nonnulls(session, summary, caller_e164, audio_path) = 0)
 );
 CREATE INDEX IF NOT EXISTS idx_voice_calls_store ON voice.calls (store_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_voice_calls_purge ON voice.calls (purge_after) WHERE purged_at IS NULL;
@@ -135,6 +146,7 @@ CREATE TABLE IF NOT EXISTS voice.provider_rates (
 );
 
 COMMENT ON SCHEMA voice IS '電話の受け答え。会話には客の個人情報が含まれる。期限が来たら中身を消す';
+COMMENT ON COLUMN voice.calls.session IS '⚠️ 個人情報（氏名・電話・アレルギー）。ログと Realtime に出さない。purge_after で消す';
 COMMENT ON TABLE voice.readbacks IS '復唱と、それへの返事。accepted の行が無い確定は API が拒否する';
 
 DO $$

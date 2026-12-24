@@ -37,6 +37,7 @@ export const ACTOR_KINDS = [
 	"media",
 	"pos",
 	"auto_assign",
+	"operator",
 	"system",
 ] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
@@ -113,6 +114,8 @@ export type Reservation = {
 	seatedMs: number | null;
 	paidMs: number | null;
 	leftMs: number | null;
+	/** 店が受けた最初の時刻。取り消しても残る。cancelled で null なら «お断り・確定の前の取りやめ» */
+	confirmedMs: number | null;
 	cancelledMs: number | null;
 	cancelledBy: CancelledBy | null;
 	cancelReason: string | null;

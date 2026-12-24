@@ -195,6 +195,26 @@ test("ネットの予約は、店が決めた受け方（すぐ確定 / 返事�
 	);
 });
 
+test("受けた時刻は 1 度だけ入り、取り消しても残る（«お断り» と «確定のあとの取消» を分けられる）", () => {
+	const at = (state: ReturnType<typeof store>) => state.reservations.a.confirmedMs;
+	const later = staff({ nowMs: hm("12:30") });
+	const ask = store({ settings: { webConfirmMode: "request" } });
+	const requested = run(ask, web("a", "19:00"), guest()).state;
+	assert.equal(at(requested), null);
+	const declined = run(requested, act("a", "decline"), later).state;
+	assert.deepEqual([declined.reservations.a.status, at(declined)], ["cancelled", null]);
+	// 断った予約を戻したら、戻した時刻が «受けた時刻»
+	assert.equal(at(run(declined, act("a", "restore"), later).state), hm("12:30"));
+
+	const confirmed = run(requested, act("a", "confirm")).state;
+	const first = at(confirmed);
+	assert.equal(first, hm("12:00"));
+	const cancelled = run(confirmed, act("a", "cancel"), later).state;
+	assert.deepEqual([cancelled.reservations.a.status, at(cancelled)], ["cancelled", first]);
+	assert.equal(at(run(cancelled, act("a", "restore"), later).state), first);
+	assert.equal(at(run(store(), phone("a", "19:00"), later).state), hm("12:30"));
+});
+
 test("提携サイトの予約は断らない。入らなければ未配置で残し、受信箱へ", () => {
 	const one = store({ tables: [table("T1", 1, 2)], settings: { webEnabled: false } });
 	const busy = play(one, phone("a", "19:00", 2, { tableIds: ["T1"] }));

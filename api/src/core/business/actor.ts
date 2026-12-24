@@ -4,6 +4,8 @@
  * 【設計】口ごとに «ログインした人の ID» を引き回さない。共用端末の PIN・POS の鍵・AI・定期処理も
  * 同じ予約の処理を呼ぶため、呼ぶ側の種類が増えても処理の引数を増やさずに済む形にする。
  */
+import type { ActorKind } from '@shared/domain/ledger/types';
+
 export type ActorContext =
   /** ログインは確かめたが、まだどの店の人でもない（登録の途中） */
   | { kind: 'user'; userId: string; email: string | null }
@@ -31,21 +33,8 @@ export type ActorContext =
   /** 定期処理・外への送信など。`auto_assign` は自動配席 */
   | { kind: 'system'; job: string };
 
-/** `booking.reservation_events.actor_kind` の値域（`reservations.created_by_kind` も同じ） */
-export type EventActorKind =
-  | 'guest'
-  | 'member'
-  | 'staff'
-  | 'store_ai'
-  | 'guest_ai'
-  | 'voice_ai'
-  | 'media'
-  | 'pos'
-  | 'auto_assign'
-  | 'system';
-
 export type EventActor = {
-  actorKind: EventActorKind;
+  actorKind: ActorKind;
   actorId: string | null;
   actorName: string | null;
   deviceId: string | null;
@@ -54,7 +43,7 @@ export type EventActor = {
 /** 予約の履歴に残す形 */
 export function toEventActor(actor: ActorContext): EventActor {
   const row = (
-    actorKind: EventActorKind,
+    actorKind: ActorKind,
     actorId: string | null,
     actorName: string | null = null,
     deviceId: string | null = null,
@@ -81,7 +70,7 @@ export function toEventActor(actor: ActorContext): EventActor {
     case 'media':
       return row('media', actor.connectionId, actor.name);
     case 'operator':
-      return row('system', actor.userId, 'operator');
+      return row('operator', actor.userId);
     case 'system':
       return actor.job === 'auto_assign'
         ? row('auto_assign', null)

@@ -1032,6 +1032,7 @@ exports.Prisma.GuestsScalarFieldEnum = {
   tags: 'tags',
   is_vip: 'is_vip',
   is_blocked: 'is_blocked',
+  blocked_reason: 'blocked_reason',
   marketing_opt_in: 'marketing_opt_in',
   visit_count: 'visit_count',
   no_show_count: 'no_show_count',
@@ -1040,6 +1041,8 @@ exports.Prisma.GuestsScalarFieldEnum = {
   first_visit_at: 'first_visit_at',
   last_visit_at: 'last_visit_at',
   imported_visit_count: 'imported_visit_count',
+  imported_first_visit_on: 'imported_first_visit_on',
+  imported_last_visit_on: 'imported_last_visit_on',
   merged_into_id: 'merged_into_id',
   anonymized_at: 'anonymized_at',
   created_at: 'created_at',
@@ -1070,6 +1073,7 @@ exports.Prisma.Import_jobsScalarFieldEnum = {
   file_path: 'file_path',
   expires_at: 'expires_at',
   column_map: 'column_map',
+  decisions: 'decisions',
   summary: 'summary',
   created_by: 'created_by',
   created_at: 'created_at',
@@ -1123,10 +1127,14 @@ exports.Prisma.MessagesScalarFieldEnum = {
   channel: 'channel',
   language: 'language',
   recipient_masked: 'recipient_masked',
+  subject: 'subject',
+  body: 'body',
+  dedupe_key: 'dedupe_key',
   status: 'status',
   provider_id: 'provider_id',
   error_code: 'error_code',
   cost_milli: 'cost_milli',
+  cost_currency: 'cost_currency',
   sent_at: 'sent_at',
   created_at: 'created_at'
 };
@@ -1262,6 +1270,7 @@ exports.Prisma.ReservationsScalarFieldEnum = {
   request_expires_at: 'request_expires_at',
   override_reason: 'override_reason',
   late_minutes: 'late_minutes',
+  confirmed_at: 'confirmed_at',
   guest_confirmed_at: 'guest_confirmed_at',
   arrived_at: 'arrived_at',
   seated_at: 'seated_at',
@@ -1904,6 +1913,7 @@ exports.Prisma.Invoice_linesScalarFieldEnum = {
   store_id: 'store_id',
   subscription_id: 'subscription_id',
   item: 'item',
+  rule: 'rule',
   name: 'name',
   quantity: 'quantity',
   unit_milli: 'unit_milli',
@@ -1970,6 +1980,8 @@ exports.Prisma.PaymentsScalarFieldEnum = {
   terms_snapshot: 'terms_snapshot',
   agreed_at: 'agreed_at',
   failure_code: 'failure_code',
+  link_token_hash: 'link_token_hash',
+  link_expires_at: 'link_expires_at',
   idempotency_key: 'idempotency_key',
   created_at: 'created_at',
   updated_at: 'updated_at',
@@ -2102,10 +2114,14 @@ exports.Prisma.CallsScalarFieldEnum = {
   provider_call_id: 'provider_call_id',
   caller_e164: 'caller_e164',
   language: 'language',
+  purpose: 'purpose',
   outcome: 'outcome',
   ended_reason: 'ended_reason',
   summary: 'summary',
   reservation_id: 'reservation_id',
+  session: 'session',
+  cost_milli: 'cost_milli',
+  cost_currency: 'cost_currency',
   usage: 'usage',
   latency: 'latency',
   rating: 'rating',
@@ -2115,7 +2131,8 @@ exports.Prisma.CallsScalarFieldEnum = {
   started_at: 'started_at',
   ended_at: 'ended_at',
   purge_after: 'purge_after',
-  purged_at: 'purged_at'
+  purged_at: 'purged_at',
+  lock_no: 'lock_no'
 };
 
 exports.Prisma.Phone_numbersScalarFieldEnum = {
@@ -2206,11 +2223,15 @@ exports.Prisma.Handover_note_readsScalarFieldEnum = {
 exports.Prisma.Import_rowsScalarFieldEnum = {
   job_id: 'job_id',
   row_no: 'row_no',
+  row_key: 'row_key',
   outcome: 'outcome',
+  merged_into_row_no: 'merged_into_row_no',
+  skip_reason: 'skip_reason',
   issues: 'issues',
   target_id: 'target_id',
+  record: 'record',
+  applied: 'applied',
   previous: 'previous',
-  target_lock_no: 'target_lock_no',
   reverted_at: 'reverted_at'
 };
 
@@ -2564,6 +2585,30 @@ exports.Prisma.Restaurant_social_accountsScalarFieldEnum = {
   updated_at: 'updated_at'
 };
 
+exports.Prisma.LeadsScalarFieldEnum = {
+  id: 'id',
+  store_name: 'store_name',
+  contact_name: 'contact_name',
+  email: 'email',
+  phone_e164: 'phone_e164',
+  message: 'message',
+  language: 'language',
+  landing_path: 'landing_path',
+  referrer_host: 'referrer_host',
+  utm: 'utm',
+  consented_at: 'consented_at',
+  privacy_version: 'privacy_version',
+  status: 'status',
+  assigned_to: 'assigned_to',
+  operator_note: 'operator_note',
+  first_replied_at: 'first_replied_at',
+  store_id: 'store_id',
+  received_at: 'received_at',
+  updated_at: 'updated_at',
+  purge_after: 'purge_after',
+  purged_at: 'purged_at'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2801,7 +2846,8 @@ exports.Prisma.ModelName = {
   restaurant_menu_item_options: 'restaurant_menu_item_options',
   restaurant_news: 'restaurant_news',
   restaurant_replies: 'restaurant_replies',
-  restaurant_social_accounts: 'restaurant_social_accounts'
+  restaurant_social_accounts: 'restaurant_social_accounts',
+  leads: 'leads'
 };
 
 /**

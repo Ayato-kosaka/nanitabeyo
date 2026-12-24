@@ -28,6 +28,7 @@ test("決まった値の一覧が、DB の CHECK と同じ", () => {
 		[types.DAY_STATES, "service_days", "state"],
 		[types.INBOX_KINDS, "inbox_items", "kind"],
 		[types.ACTOR_KINDS, "reservation_events", "actor_kind"],
+		[types.ACTOR_KINDS, "reservations", "created_by_kind"],
 		[
 			["reservation", "table_block", "waitlist", "service_day", "staff_section", "inbox", "settings"],
 			"reservation_events",

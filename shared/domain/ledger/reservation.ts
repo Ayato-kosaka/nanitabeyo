@@ -221,6 +221,7 @@ function newReservation(
 		seatedMs: null,
 		paidMs: null,
 		leftMs: null,
+		confirmedMs: null,
 		cancelledMs: null,
 		cancelledBy: null,
 		cancelReason: null,
@@ -301,6 +302,7 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 			endMs: placement.endMs,
 			servicePeriodId: placement.servicePeriodId,
 			status,
+			confirmedMs: status === "confirmed" ? draft.occurredMs : null,
 			seatTypeId: request.seatTypeId,
 			isPrivateHire: request.isPrivateHire,
 			lockKind: isLocked ? "table" : "none",
@@ -383,6 +385,7 @@ export function seatWalkIn(draft: Draft, command: WalkInSeat): void {
 			servicePeriodId: placement.servicePeriodId,
 			seatTypeId: request.seatTypeId,
 			status: "seated",
+			confirmedMs: draft.occurredMs,
 			arrivedMs: draft.occurredMs,
 			seatedMs: draft.occurredMs,
 			overrideReason: request.override && draft.warnings.length > 0 ? request.override : null,
@@ -661,6 +664,7 @@ export function actOnReservation(draft: Draft, command: ReservationStatusCommand
 			announce(draft, r.id);
 			return;
 		case "confirm":
+			set.confirmedMs = r.confirmedMs ?? at;
 			set.holdExpiresMs = null;
 			set.requestExpiresMs = null;
 			update();
@@ -733,6 +737,8 @@ export function actOnReservation(draft: Draft, command: ReservationStatusCommand
 		}
 		case "undo_no_show":
 		case "restore":
+			// お断りした予約を戻すと、ここで初めて受けたことになる
+			set.confirmedMs = r.confirmedMs ?? at;
 			set.cancelledMs = null;
 			set.cancelledBy = null;
 			set.cancelReason = null;

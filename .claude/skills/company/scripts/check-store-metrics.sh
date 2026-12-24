@@ -28,12 +28,12 @@ CREATE FUNCTION pg_temp.u(n int) RETURNS uuid LANGUAGE sql IMMUTABLE
   AS $$ SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 
 -- 店: 1 = 使っている / 2 = あまり使っていない / 3 = 受付の時間が未設定 / 4 = 練習用 / 5 = 閉店
-INSERT INTO business.stores (id, organization_id, restaurant_id, display_name, status, is_demo, verification_status, created_at) VALUES
-  (pg_temp.u(1), pg_temp.u(90), pg_temp.u(80), 'A', 'active', false, 'verified',   '2026-10-01'),
-  (pg_temp.u(2), pg_temp.u(90), NULL,          'B', 'active', false, 'unverified', '2026-11-02 12:00'),
-  (pg_temp.u(3), pg_temp.u(90), NULL,          'C', 'active', false, 'unverified', '2026-11-03 12:00'),
-  (pg_temp.u(4), pg_temp.u(90), NULL,          'D', 'active', true,  'unverified', '2026-11-03 12:00'),
-  (pg_temp.u(5), pg_temp.u(90), NULL,          'E', 'closed', false, 'unverified', '2026-10-01');
+INSERT INTO business.stores (id, organization_id, restaurant_id, display_name, status, is_demo, verification_status, created_at, closed_at) VALUES
+  (pg_temp.u(1), pg_temp.u(90), pg_temp.u(80), 'A', 'active', false, 'verified',   '2026-10-01', NULL),
+  (pg_temp.u(2), pg_temp.u(90), NULL,          'B', 'active', false, 'unverified', '2026-11-02 12:00', NULL),
+  (pg_temp.u(3), pg_temp.u(90), NULL,          'C', 'active', false, 'unverified', '2026-11-03 12:00', NULL),
+  (pg_temp.u(4), pg_temp.u(90), NULL,          'D', 'active', true,  'unverified', '2026-11-03 12:00', NULL),
+  (pg_temp.u(5), pg_temp.u(90), NULL,          'E', 'closed', false, 'unverified', '2026-10-01', '2026-10-31');
 INSERT INTO booking.service_periods (store_id, name, days_of_week, start_minute, end_minute, last_entry_minute)
   SELECT pg_temp.u(s), '夜', d, 1020, 1380, 1320
   FROM (VALUES (1, '{1,2,3,4,5,6}'::smallint[]), (2, '{0,1,2,3,4,5,6}'), (4, '{0,1,2,3,4,5,6}'), (5, '{0,1,2,3,4,5,6}')) v(s, d);
@@ -98,11 +98,13 @@ FROM (VALUES (31, 'a', 'failed'), (31, 'b', 'processed'), (32, 'c', 'failed')) v
 INSERT INTO booking.outbox (store_id, connection_id, topic, status, created_at) VALUES
   (pg_temp.u(1), pg_temp.u(31), 'x', 'failed', '2026-11-03'), (pg_temp.u(1), NULL, 'x', 'failed', '2026-11-03'),
   (pg_temp.u(1), pg_temp.u(32), 'x', 'failed', '2026-11-03');
-INSERT INTO booking.messages (store_id, reservation_id, kind, channel, status, cost_milli, sent_at, created_at) VALUES
-  (pg_temp.u(1), pg_temp.u(101), 'confirmed', 'email', 'bounced', NULL, NULL,         '2026-11-02 10:00'),
-  (pg_temp.u(1), pg_temp.u(101), 'confirmed', 'sms',   'sent',    8000, '2026-11-02', '2026-11-02 10:05'),
-  (pg_temp.u(1), pg_temp.u(102), 'changed',   'email', 'failed',  1500, '2026-11-03', '2026-11-03 10:00'),
-  (pg_temp.u(1), pg_temp.u(102), 'changed',   'sms',   'failed',  NULL, NULL,         '2026-11-03 10:05');
+INSERT INTO booking.messages (store_id, reservation_id, kind, channel, status, cost_milli, cost_currency, sent_at, created_at) VALUES
+  (pg_temp.u(1), pg_temp.u(101), 'confirmed', 'email', 'bounced', NULL, NULL,  NULL,         '2026-11-02 10:00'),
+  (pg_temp.u(1), pg_temp.u(101), 'confirmed', 'sms',   'sent',    8000, 'JPY', '2026-11-02', '2026-11-02 10:05'),
+  (pg_temp.u(1), pg_temp.u(102), 'changed',   'email', 'failed',  1500, 'JPY', '2026-11-03', '2026-11-03 10:00'),
+  (pg_temp.u(1), pg_temp.u(102), 'changed',   'sms',   'failed',  NULL, NULL,  NULL,         '2026-11-03 10:05'),
+  -- 通貨の違う費用は足さない
+  (pg_temp.u(1), pg_temp.u(101), 'confirmed', 'sms',   'sent',    7000, 'USD', '2026-11-02', '2026-11-02 10:06');
 
 INSERT INTO payments.payments (store_id, purpose, ref_id, provider, is_live, status, amount_minor, captured_minor, refunded_minor, provider_fee_minor, idempotency_key, created_at)
 SELECT pg_temp.u(1), purpose, pg_temp.u(ref), 'stripe', live, 'succeeded', 1000, 1000, refunded, fee, k, '2026-11-04'
@@ -118,8 +120,8 @@ INSERT INTO payments.invoice_lines (invoice_id, store_id, item, name, amount_min
   (pg_temp.u(71), pg_temp.u(1), 'a', 'a', 1000), (pg_temp.u(71), pg_temp.u(1), 'b', 'b', -200), (pg_temp.u(72), pg_temp.u(1), 'a', 'a', 500);
 INSERT INTO payments.subscriptions (organization_id, store_id, plan_version_id, status, started_at) VALUES
   (pg_temp.u(90), pg_temp.u(1), pg_temp.u(70), 'active', '2026-10-01'), (pg_temp.u(90), pg_temp.u(2), pg_temp.u(70), 'trialing', '2026-11-02');
-INSERT INTO ads.campaigns (id, store_id, restaurant_id, rule_version_id, title, status, budget_minor, starts_at, ends_at, created_by) VALUES
-  (pg_temp.u(61), pg_temp.u(1), pg_temp.u(80), pg_temp.u(60), 'x', 'settled', 10000, '2026-10-01', '2026-10-31', pg_temp.u(99));
+INSERT INTO ads.campaigns (id, store_id, restaurant_id, rule_version_id, title, status, budget_minor, charge_minor, starts_at, ends_at, created_by) VALUES
+  (pg_temp.u(61), pg_temp.u(1), pg_temp.u(80), pg_temp.u(60), 'x', 'settled', 10000, 10000, '2026-10-01', '2026-10-31', pg_temp.u(99));
 INSERT INTO ads.settlements (campaign_id, pool_minor, distributed_minor, refund_minor, snapshot, confirmed_at) VALUES
   (pg_temp.u(61), 7000, 5000, 2000, '{}', '2026-11-05');
 INSERT INTO ads.outcome_events (kind, restaurant_id, dish_media_id, actor_user_id, source, dedupe_key, occurred_at, invalid_reason) VALUES
