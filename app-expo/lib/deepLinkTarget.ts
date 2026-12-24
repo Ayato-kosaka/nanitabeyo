@@ -1,4 +1,10 @@
-import { SHARE_LINK_PATH_PREFIX, isShareLinkTokenShape } from "@shared/api/v1/constants/shareLinks";
+import {
+	RESTAURANT_SHARE_PATH_SEGMENT,
+	SHARE_LINK_PATH_PREFIX,
+	buildRestaurantSharePath,
+	isRestaurantIdShape,
+	isShareLinkTokenShape,
+} from "@shared/api/v1/constants/shareLinks";
 
 /**
  * 🔗 ディープリンクの URL から「アプリ内の行き先」を決める純関数。
@@ -17,12 +23,13 @@ export const isValidBcp47Tag = (tag: string): boolean => /^[a-zA-Z]{2,3}(-[a-zA-
 /**
  * ディープリンクのパスを「アプリ内ルート」として解釈できるなら、その絶対パスを返す。
  *
- * ## 採用する形は 2 つだけ
+ * ## 採用する形は 3 つだけ
  *
  * | 形 | 例 | 備考 |
  * | --- | --- | --- |
  * | ロケール配下 | `/ja-JP/profile` | 先頭がロケールであることを条件にする（#1027） |
  * | 共有リンク | `/s/s1_xxxx` | ロケールを持たない（#721） |
+ * | 店の共有リンク | `/s/restaurants/<店の ID>` | 同上（#2194） |
  *
  * 先頭セグメントをロケールに限定しているのは、OAuth コールバックのような
  * ルーティング対象外の URL でリダイレクト先を上書きしないため（#1027）。
@@ -53,11 +60,15 @@ export const isValidBcp47Tag = (tag: string): boolean => /^[a-zA-Z]{2,3}(-[a-zA-
 export const toInAppPath = (path: string | null | undefined, queryString?: string | null): string | null => {
 	const normalized = path?.replace(/^\/+/, "") ?? "";
 	if (!normalized) return null;
-	const [firstSegment, secondSegment] = normalized.split("/");
+	const [firstSegment, secondSegment, thirdSegment] = normalized.split("/");
 	if (!firstSegment) return null;
 
 	// #721 共有リンク。token の «形» まで見て、壊れた URL で空の画面へ行かせない
 	if (firstSegment === SHARE_LINK_PATH_PREFIX) {
+		// #2194 店は token を持たない固定の URL で共有する
+		if (secondSegment === RESTAURANT_SHARE_PATH_SEGMENT) {
+			return thirdSegment && isRestaurantIdShape(thirdSegment) ? buildRestaurantSharePath(thirdSegment) : null;
+		}
 		if (!secondSegment || !isShareLinkTokenShape(secondSegment)) return null;
 		// 余計なセグメントやクエリは落とす。行き先の決定に必要なのは token だけ
 		return `/${SHARE_LINK_PATH_PREFIX}/${secondSegment}`;

@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "Restaurant Details",
 			"openInGoogleMaps": "Open in Google Maps",
+			"share": "Share this restaurant",
+			"hero": {
+				"photo": "Photo {{index}} of {{total}}, {{name}}",
+				"video": "Video {{index}} of {{total}}, {{name}}"
+			},
+			"access": {
+				"title": "Address and map",
+				"copy": "Copy address",
+				"copied": "Address copied",
+				"directions": "Get directions",
+				"openMap": "Open a larger map of {{name}}"
+			},
+			"contact": {
+				"title": "Phone and social media",
+				"call": "Call",
+				"callNumber": "Call {{number}}",
+				"callUnavailable": "This device can't make calls, so the number was copied",
+				"openSocial": "Open {{name}} on {{service}}"
+			},
 			"openingHours": {
 				"title": "Opening hours",
 				"closed": "Closed",

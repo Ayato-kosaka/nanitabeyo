@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "餐厅详情",
 			"openInGoogleMaps": "在 Google 地图中打开",
+			"share": "分享这家餐厅",
+			"hero": {
+				"photo": "{{name}}的照片 {{index}}/{{total}}",
+				"video": "{{name}}的视频 {{index}}/{{total}}"
+			},
+			"access": {
+				"title": "地址与地图",
+				"copy": "复制地址",
+				"copied": "已复制地址",
+				"directions": "查看路线",
+				"openMap": "放大查看{{name}}的地图"
+			},
+			"contact": {
+				"title": "电话与社交账号",
+				"call": "拨打电话",
+				"callNumber": "拨打 {{number}}",
+				"callUnavailable": "此设备无法拨打电话，已复制号码",
+				"openSocial": "打开{{name}}的 {{service}}"
+			},
 			"openingHours": {
 				"title": "营业时间",
 				"closed": "休息",

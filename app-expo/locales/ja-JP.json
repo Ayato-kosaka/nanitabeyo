@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "レストラン詳細",
 			"openInGoogleMaps": "Google マップで開く",
+			"share": "この店を共有",
+			"hero": {
+				"photo": "{{name}}の写真 {{index}}/{{total}}",
+				"video": "{{name}}の動画 {{index}}/{{total}}"
+			},
+			"access": {
+				"title": "住所と地図",
+				"copy": "住所をコピー",
+				"copied": "住所をコピーしました",
+				"directions": "経路を見る",
+				"openMap": "{{name}}の地図を大きく開く"
+			},
+			"contact": {
+				"title": "電話・SNS",
+				"call": "電話する",
+				"callNumber": "{{number}} に電話する",
+				"callUnavailable": "この端末では電話をかけられないため、番号をコピーしました",
+				"openSocial": "{{name}}の {{service}} を開く"
+			},
 			"openingHours": {
 				"title": "営業時間",
 				"closed": "定休",

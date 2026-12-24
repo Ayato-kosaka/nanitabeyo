@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "레스토랑 상세",
 			"openInGoogleMaps": "Google 지도에서 열기",
+			"share": "이 매장 공유",
+			"hero": {
+				"photo": "{{name}} 사진 {{index}}/{{total}}",
+				"video": "{{name}} 동영상 {{index}}/{{total}}"
+			},
+			"access": {
+				"title": "주소 및 지도",
+				"copy": "주소 복사",
+				"copied": "주소를 복사했습니다",
+				"directions": "길찾기",
+				"openMap": "{{name}} 지도 크게 보기"
+			},
+			"contact": {
+				"title": "전화 및 SNS",
+				"call": "전화하기",
+				"callNumber": "{{number}}(으)로 전화하기",
+				"callUnavailable": "이 기기에서는 전화를 걸 수 없어 번호를 복사했습니다",
+				"openSocial": "{{name}}의 {{service}} 열기"
+			},
 			"openingHours": {
 				"title": "영업시간",
 				"closed": "휴무",

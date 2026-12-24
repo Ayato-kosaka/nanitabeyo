@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "تفاصيل المطعم",
 			"openInGoogleMaps": "الفتح في خرائط Google",
+			"share": "مشاركة هذا المطعم",
+			"hero": {
+				"photo": "صورة {{index}} من {{total}}، {{name}}",
+				"video": "فيديو {{index}} من {{total}}، {{name}}"
+			},
+			"access": {
+				"title": "العنوان والخريطة",
+				"copy": "نسخ العنوان",
+				"copied": "تم نسخ العنوان",
+				"directions": "عرض الاتجاهات",
+				"openMap": "فتح خريطة أكبر لـ {{name}}"
+			},
+			"contact": {
+				"title": "الهاتف ووسائل التواصل",
+				"call": "اتصال",
+				"callNumber": "الاتصال بالرقم {{number}}",
+				"callUnavailable": "لا يمكن لهذا الجهاز إجراء المكالمات، لذلك تم نسخ الرقم",
+				"openSocial": "فتح {{name}} على {{service}}"
+			},
 			"openingHours": {
 				"title": "ساعات العمل",
 				"closed": "مغلق",

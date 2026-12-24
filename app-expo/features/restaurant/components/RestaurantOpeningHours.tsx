@@ -42,10 +42,12 @@ JST で «営業中» と書くと、その店では嘘になる。
 
 import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { Clock, ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 import i18n from "@/lib/i18n";
+import { openExternalUrl } from "@/lib/openExternalUrl";
 import { useThemedStyles, useAppTheme } from "@/contexts/ThemeProvider";
 import { type Palette } from "@/constants/Palette";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 // ⚠️ 曜日の並び・ラベルはカレンダーと同じものを使う（週の始まりは日曜固定 = §4-1）。
 //    ここへ ["月","火",…] を書き写すと、カレンダーと店舗詳細で週の始まりがずれる。
 import { CALENDAR_WEEKDAY_KEYS } from "@/features/myDishes/calendar";
@@ -58,6 +60,10 @@ import type { GetRestaurantOpeningHoursResponse } from "@shared/api/v1/res";
 この画面を描く既存テストが suite ごと落ちた）。
 */
 type Props = { hours: GetRestaurantOpeningHoursResponse | null };
+
+/** OpenStreetMap のデータを出す画面には、権利者の表示とこのリンクが要る（ODbL） */
+const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
+const OSM_COPYRIGHT_NOTICE = "© OpenStreetMap contributors";
 
 /** `18:00–02:00` のような日またぎは、閉店側に «翌» を付ける（付けないと 8 時間営業に見える） */
 function formatSpan(span: { opensAt: string; closesAt: string; crossesMidnight: boolean }): string {
@@ -111,12 +117,9 @@ export function RestaurantOpeningHours({ hours }: Props) {
 
 	const textOf = (dayOfWeek: number) => {
 		const spans = hours?.days?.find((d) => d.dayOfWeek === dayOfWeek)?.spans ?? [];
-		return spans.length === 0
-			? i18n.t("Restaurant.detail.openingHours.closed")
-			: spans.map(formatSpan).join("  ");
+		return spans.length === 0 ? i18n.t("Restaurant.detail.openingHours.closed") : spans.map(formatSpan).join("  ");
 	};
-	const labelOf = (dayOfWeek: number) =>
-		i18n.t(`MyDishes.calendar.weekdays.${CALENDAR_WEEKDAY_KEYS[dayOfWeek]}`);
+	const labelOf = (dayOfWeek: number) => i18n.t(`MyDishes.calendar.weekdays.${CALENDAR_WEEKDAY_KEYS[dayOfWeek]}`);
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	const groups = useMemo(() => (hasHours ? groupConsecutiveDays(textOf) : []), [hours, hasHours]);
 
@@ -149,13 +152,10 @@ export function RestaurantOpeningHours({ hours }: Props) {
 					expanded ? "Restaurant.detail.openingHours.hideAll" : "Restaurant.detail.openingHours.showAll",
 				)}
 				testID="restaurant-opening-hours-toggle">
-				<Clock size={16} color={colors.textSecondary} />
 				<Text style={styles.title}>{i18n.t("Restaurant.detail.openingHours.title")}</Text>
 				<View style={styles.titleSpacer} />
 				<Text style={styles.toggleText}>
-					{i18n.t(
-						expanded ? "Restaurant.detail.openingHours.hideAll" : "Restaurant.detail.openingHours.showAll",
-					)}
+					{i18n.t(expanded ? "Restaurant.detail.openingHours.hideAll" : "Restaurant.detail.openingHours.showAll")}
 				</Text>
 				{expanded ? (
 					<ChevronUp size={16} color={colors.textSecondary} />
@@ -167,7 +167,7 @@ export function RestaurantOpeningHours({ hours }: Props) {
 			{rows.map((row) => (
 				<View key={row.key} style={styles.dayRow} testID={`restaurant-opening-hours-day-${row.dayOfWeek}`}>
 					<Text style={styles.dayLabel}>{row.label}</Text>
-					<Text style={styles.daySpans}>{row.text}</Text>
+					<Text {...localeTextProps(i18n.locale, styles.daySpans)}>{row.text}</Text>
 				</View>
 			))}
 
@@ -185,25 +185,48 @@ export function RestaurantOpeningHours({ hours }: Props) {
 					date: hours.fetchedAt ? hours.fetchedAt.slice(0, 10) : "",
 				})}
 			</Text>
+			{hours.sources.includes("osm") ? (
+				<Text
+					style={styles.copyright}
+					onPress={() => openExternalUrl(OSM_COPYRIGHT_URL)}
+					accessibilityRole="link"
+					testID="restaurant-opening-hours-osm-copyright">
+					{OSM_COPYRIGHT_NOTICE}
+				</Text>
+			) : null}
 		</View>
 	);
 }
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		container: { marginTop: 14 },
+		// 区画の形（罫線・余白）は RestaurantSection と同じ。見出し行が開閉を兼ねるので部品は分けてある
+		container: {
+			marginHorizontal: 16,
+			paddingTop: 4,
+			paddingBottom: 16,
+			borderTopWidth: 1,
+			borderTopColor: colors.divider,
+		},
 		// 見出し行がトグル。押せる高さを確保する（44 未満にしない）
 		titleRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
 		titleSpacer: { flex: 1 },
 		// §1 ナビゲーション相当なので赤を使わない。§2 補足は 12–13 / 400
 		toggleText: { fontSize: 12, color: colors.textSecondary },
 		// §2 セクション見出しは 14–15 / 700
-		title: { fontSize: 14, fontWeight: "700", color: colors.textStrong },
-		dayRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 2 },
+		title: { fontSize: 15, fontWeight: "700", color: colors.textPrimaryAlt },
+		dayRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 2 },
 		// 曜日の列幅を固定して時刻の左端を揃える（揃っていないと表として読めない）
-		// 畳んだときは `月–金` が入るので幅を広げる（28 だと折り返す）
-		dayLabel: { width: 56, fontSize: 13, color: colors.textSecondary },
-		daySpans: { flex: 1, fontSize: 13, color: colors.textStrong },
+		// 畳んだときは 2 日ぶん（`Tue–Thu`）が入る。いちばん長いアラビア語が 1 行に収まる幅にする
+		dayLabel: { width: 68, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+		daySpans: { flex: 1, fontSize: 13, lineHeight: 20, color: colors.textStrong },
 		// §2 補足は 12–13 / 400、色は副文字色
 		provenance: { marginTop: 8, fontSize: 12, color: colors.textSecondary },
+		copyright: {
+			alignSelf: "flex-start",
+			paddingVertical: 4,
+			fontSize: 12,
+			color: colors.textSecondary,
+			textDecorationLine: "underline",
+		},
 	});

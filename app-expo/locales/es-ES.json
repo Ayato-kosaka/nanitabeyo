@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "Detalles del restaurante",
 			"openInGoogleMaps": "Abrir en Google Maps",
+			"share": "Compartir este restaurante",
+			"hero": {
+				"photo": "Foto {{index}} de {{total}}, {{name}}",
+				"video": "Vídeo {{index}} de {{total}}, {{name}}"
+			},
+			"access": {
+				"title": "Dirección y mapa",
+				"copy": "Copiar dirección",
+				"copied": "Dirección copiada",
+				"directions": "Cómo llegar",
+				"openMap": "Abrir el mapa de {{name}} en grande"
+			},
+			"contact": {
+				"title": "Teléfono y redes sociales",
+				"call": "Llamar",
+				"callNumber": "Llamar al {{number}}",
+				"callUnavailable": "Este dispositivo no puede hacer llamadas. Se ha copiado el número",
+				"openSocial": "Abrir {{name}} en {{service}}"
+			},
 			"openingHours": {
 				"title": "Horario",
 				"closed": "Cerrado",

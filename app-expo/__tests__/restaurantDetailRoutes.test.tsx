@@ -88,32 +88,32 @@ jest.mock("expo-linear-gradient", () => {
 });
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 
-// collapsible tabs は「ヘッダーと中身を描く器」としてだけ必要
-jest.mock("@/components/collapsible-tabs", () => {
-	const ReactActual = jest.requireActual("react");
-	const { View: RNView } = jest.requireActual("react-native");
-	return {
-		Tabs: {
-			Container: ({ renderHeader, children }: { renderHeader?: () => React.ReactNode; children?: React.ReactNode }) =>
-				ReactActual.createElement(RNView, null, renderHeader?.(), children),
-			Tab: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(RNView, null, children),
-			FlatList: () => null,
-			ScrollView: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(RNView, null, children),
-		},
-	};
-});
-
 // レビュータブは API を叩くだけなので中身は要らない。ただし «グリッドを押す» 経路を観測したいので
-// onItemPress だけを押せる形で露出する（index と dishMediaId をそのまま流す）
+// onItemPress だけを押せる形で露出する（index と dishMediaId をそのまま流す）。
+// 店の本文は一覧の上・下に流す形なので、それも描く
 jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
 	const ReactActual = jest.requireActual("react");
 	const { View: RNView } = jest.requireActual("react-native");
 	return {
-		RestaurantReviewsTab: ({ onItemPress }: { onItemPress: (index: number, dishMediaId: string) => void }) =>
-			ReactActual.createElement(RNView, {
-				testID: "reviews-tab-item",
-				onPress: () => onItemPress(3, "dish-media-7"),
-			}),
+		RestaurantReviewsTab: ({
+			onItemPress,
+			listHeader,
+			listFooter,
+		}: {
+			onItemPress: (index: number, dishMediaId: string) => void;
+			listHeader?: React.ReactElement;
+			listFooter?: React.ReactElement;
+		}) =>
+			ReactActual.createElement(
+				RNView,
+				null,
+				listHeader,
+				ReactActual.createElement(RNView, {
+					testID: "reviews-tab-item",
+					onPress: () => onItemPress(3, "dish-media-7"),
+				}),
+				listFooter,
+			),
 	};
 });
 
@@ -243,9 +243,9 @@ describe("#1388 店詳細ルートの push 先", () => {
 	it("「Google マップで開く」を描く", async () => {
 		const tree = await render(<SelectedRestaurantDetails restaurantEntry={restaurantEntry} />);
 
-		expect(
-			tree.root.findAll((node) => node.props?.testID === "restaurant-detail-google-maps-button"),
-		).not.toHaveLength(0);
+		expect(tree.root.findAll((node) => node.props?.testID === "restaurant-detail-google-maps-button")).not.toHaveLength(
+			0,
+		);
 	});
 });
 

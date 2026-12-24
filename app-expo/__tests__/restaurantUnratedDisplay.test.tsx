@@ -22,6 +22,7 @@ jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: je
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.fn() }) }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("react-native-safe-area-context", () => ({
+	useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 	useSafeAreaFrame: () => ({ x: 0, y: 0, width: 390, height: 800 }),
 }));
 jest.mock("expo-image", () => ({ Image: "Image" }));
@@ -44,20 +45,19 @@ jest.mock("@/features/maps/hooks/useMapsEmbedModal", () => ({
 }));
 
 // タブの中身は今回の検証に無関係。ヘッダーだけ見たいので器だけ描く
-jest.mock("@/components/collapsible-tabs", () => {
+// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
+jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
 	const ReactActual = jest.requireActual("react");
-	const { View: RNView } = jest.requireActual("react-native");
 	return {
-		Tabs: {
-			Container: ({ renderHeader }: { renderHeader?: () => React.ReactNode }) =>
-				ReactActual.createElement(RNView, null, renderHeader?.()),
-			Tab: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(RNView, null, children),
-		},
+		RestaurantReviewsTab: ({
+			listHeader,
+			listFooter,
+		}: {
+			listHeader?: React.ReactElement;
+			listFooter?: React.ReactElement;
+		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
 	};
 });
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => ({
-	RestaurantReviewsTab: () => null,
-}));
 
 import { SelectedRestaurantDetails } from "@/features/restaurant/components/SelectedRestaurantDetails";
 

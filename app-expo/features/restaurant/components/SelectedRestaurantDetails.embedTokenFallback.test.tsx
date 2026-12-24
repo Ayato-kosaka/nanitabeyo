@@ -60,21 +60,19 @@ jest.mock("@/contexts/SnackbarProvider", () => {
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 
-// collapsible tabs は「ヘッダーと中身を描く器」としてだけ必要（restaurantDetailRoutes.test.tsx と同じ）
-jest.mock("@/components/collapsible-tabs", () => {
+// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
+jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
 	const ReactActual = jest.requireActual("react");
-	const { View: RNView } = jest.requireActual("react-native");
 	return {
-		Tabs: {
-			Container: ({ renderHeader, children }: { renderHeader?: () => React.ReactNode; children?: React.ReactNode }) =>
-				ReactActual.createElement(RNView, null, renderHeader?.(), children),
-			Tab: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(RNView, null, children),
-			FlatList: () => null,
-			ScrollView: ({ children }: { children?: React.ReactNode }) => ReactActual.createElement(RNView, null, children),
-		},
+		RestaurantReviewsTab: ({
+			listHeader,
+			listFooter,
+		}: {
+			listHeader?: React.ReactElement;
+			listFooter?: React.ReactElement;
+		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
 	};
 });
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => ({ RestaurantReviewsTab: () => null }));
 
 jest.mock("@/constants/Env", () => ({ Env: { BACKEND_BASE_URL: "https://api.example.com" } }));
 

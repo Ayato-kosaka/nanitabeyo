@@ -29,6 +29,14 @@ interface RestaurantReviewsTabProps {
 	 * 押した先を決めるのは «画面» の責務なので、ここでは受け取るだけにする。
 	 */
 	onItemPress: (index: number, dishMediaId: string) => void;
+	/**
+	 * #2194 投稿の上・下に続けて流すもの（店のページの本文と «この情報が違う»）。
+	 *
+	 * 以前は折りたたみヘッダー（`Tabs.Container`）の中に店の情報を置いていたが、ヘッダーは
+	 * 触っても一覧をスクロールできないので、画面より高くなると下の投稿まで辿り着けなくなる。
+	 */
+	listHeader?: React.ReactElement;
+	listFooter?: React.ReactElement;
 }
 
 /**
@@ -68,7 +76,11 @@ function ReviewsErrorState({ onRetry }: { onRetry: () => void }) {
 	return (
 		<View style={styles.container} testID="restaurant-reviews-error">
 			<Text style={styles.title}>{i18n.t("Restaurant.detail.reviews.error.title")}</Text>
-			<TouchableOpacity onPress={onRetry} accessibilityRole="button" style={styles.retry} testID="restaurant-reviews-retry">
+			<TouchableOpacity
+				onPress={onRetry}
+				accessibilityRole="button"
+				style={styles.retry}
+				testID="restaurant-reviews-retry">
 				<Text style={styles.retryLabel}>{i18n.t("Common.retry")}</Text>
 			</TouchableOpacity>
 		</View>
@@ -80,8 +92,8 @@ const createEmptyStyles = (c: Palette) =>
 		container: {
 			alignItems: "center",
 			justifyContent: "center",
-			paddingVertical: 48,
-			paddingHorizontal: 24,
+			paddingVertical: 40,
+			paddingHorizontal: 16,
 			gap: 8,
 		},
 		title: {
@@ -118,7 +130,7 @@ const createEmptyStyles = (c: Palette) =>
  * #454 【設計】useDishMediaEntriesStore の Pagination API を利用してレストランの料理メディアを取得
  * 3列のグリッドレイアウトで表示する。
  */
-export function RestaurantReviewsTab({ restaurantId, onItemPress }: RestaurantReviewsTabProps) {
+export function RestaurantReviewsTab({ restaurantId, onItemPress, listHeader, listFooter }: RestaurantReviewsTabProps) {
 	// #454 【設計】画面用途キー "mapReviews" でストアからデータ取得
 	const entriesKey = useMemo(() => mapReviewsKey(restaurantId), [restaurantId]);
 	const fetchInitialByKey = useDishMediaEntriesStore((s) => s.fetchInitialByKey);
@@ -219,6 +231,10 @@ export function RestaurantReviewsTab({ restaurantId, onItemPress }: RestaurantRe
 
 	return (
 		<GridList
+			standalone
+			style={styles.list}
+			ListHeaderComponent={listHeader}
+			ListFooterComponent={listFooter}
 			data={ids.map((id) => ({ id }))}
 			renderItem={renderReviewItem}
 			numColumns={3}
@@ -234,12 +250,14 @@ export function RestaurantReviewsTab({ restaurantId, onItemPress }: RestaurantRe
 
 // 既存のスタイルを完全に維持
 const styles = StyleSheet.create({
+	list: { flex: 1 },
 	reviewsContent: {
-		paddingHorizontal: 16,
-		paddingVertical: 8,
+		paddingBottom: 16,
 	},
+	// 左右の余白は行に持たせる（一覧全体に付けると、上に流す写真が端まで届かない）
 	reviewsRow: {
 		gap: 1,
+		paddingHorizontal: 16,
 	},
 	reviewCardOverlay: {
 		position: "absolute",

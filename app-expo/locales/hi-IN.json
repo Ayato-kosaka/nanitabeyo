@@ -753,6 +753,25 @@
 		"detail": {
 			"title": "रेस्टोरेंट विवरण",
 			"openInGoogleMaps": "Google मैप्स में खोलें",
+			"share": "यह रेस्तराँ शेयर करें",
+			"hero": {
+				"photo": "{{name}} की फ़ोटो {{index}}/{{total}}",
+				"video": "{{name}} का वीडियो {{index}}/{{total}}"
+			},
+			"access": {
+				"title": "पता और मानचित्र",
+				"copy": "पता कॉपी करें",
+				"copied": "पता कॉपी हो गया",
+				"directions": "रास्ता देखें",
+				"openMap": "{{name}} का बड़ा मानचित्र खोलें"
+			},
+			"contact": {
+				"title": "फ़ोन और सोशल मीडिया",
+				"call": "कॉल करें",
+				"callNumber": "{{number}} पर कॉल करें",
+				"callUnavailable": "इस डिवाइस से कॉल नहीं हो सकती, इसलिए नंबर कॉपी कर दिया गया",
+				"openSocial": "{{service}} पर {{name}} खोलें"
+			},
 			"openingHours": {
 				"title": "खुलने का समय",
 				"closed": "बंद",
