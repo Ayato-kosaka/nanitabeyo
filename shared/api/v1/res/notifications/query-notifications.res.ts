@@ -1,3 +1,9 @@
+import type {
+	GuestNoticeFacts,
+	GuestNoticeKind,
+	RESERVATION_NOTICE,
+	WAITLIST_NOTICE,
+} from "../../../../domain/guestNotice";
 import { SupabaseNotifications } from "../../../../converters/convert_notifications";
 import { DishMediaEntry } from "../dish-media.response";
 import { PaginatedResponse } from "../paginated-response";
@@ -7,8 +13,13 @@ import { UserProfile } from "../users.response";
  * 通知レスポンス（SupabaseNotifications から actionType と targetTable を抽出）
  */
 export type NotificationResponse = Omit<SupabaseNotifications, "action_type" | "target_table"> & {
-	action_type: "like" | "save" | "vote";
-	target_table: "dish_media" | "dish_reviews" | "dish_category_group_vote_sessions";
+	action_type: "like" | "save" | "vote" | GuestNoticeKind;
+	target_table:
+		| "dish_media"
+		| "dish_reviews"
+		| "dish_category_group_vote_sessions"
+		| typeof RESERVATION_NOTICE
+		| typeof WAITLIST_NOTICE;
 };
 
 /**
@@ -27,6 +38,15 @@ export type NotificationDishCategoryGroupVoteSession = {
 };
 
 /**
+ * #2194 予約・空席待ちの通知の中身。日時と人数は «いまの» 予約のもの
+ * （変更の前に届いた通知にも、変更後の日時を出す。古い日時を見て来店する人を作らないため）
+ */
+export type NotificationBooking = GuestNoticeFacts & {
+	storeName: string;
+	restaurantId: string | null;
+};
+
+/**
  * 通知アイテム（アクターとターゲットコンテンツを含む）
  */
 export interface NotificationItem {
@@ -34,6 +54,8 @@ export interface NotificationItem {
 	actors: NotificationActor[];
 	dishMediaEntries?: DishMediaEntry;
 	dishCategoryGroupVoteSession?: NotificationDishCategoryGroupVoteSession;
+	/** target_table が予約・空席待ちのとき。予約が削除されていれば無い */
+	booking?: NotificationBooking;
 }
 
 /**

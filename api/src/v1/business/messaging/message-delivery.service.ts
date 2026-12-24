@@ -19,6 +19,7 @@ import {
   OutboxRegistry,
 } from '../../../core/ledger';
 import { env } from '../../../core/config/env';
+import { queueGuestNotice } from '../../guest-notices/notice-outbox';
 import {
   digestOf,
   isOurGuest,
@@ -127,6 +128,7 @@ export class MessageDeliveryService implements OnModuleInit {
       skipDuplicates: true,
     });
     if (count === 0) return null;
+    await queueGuestNotice(tx, { ...input, id });
     if (target) {
       await enqueueOutbox(tx, input.storeId, [
         {

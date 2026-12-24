@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AdminModule } from './admin/admin.module';
 import { BusinessModule } from './business/business.module';
 import { GuestBookingModule } from './guest-booking/guest-booking.module';
+import { GuestNoticesModule } from './guest-notices/guest-notices.module';
 import { HelloModule } from './hello/hello.module';
 import { DishMediaModule } from './dish-media/dish-media.module';
 import { DishMediaImportsModule } from './dish-media-imports/dish-media-imports.module';
@@ -29,6 +30,7 @@ import { PartnerModule } from './partner/partner.module';
     BusinessModule,
     AdminModule,
     GuestBookingModule,
+    GuestNoticesModule,
     PartnerModule,
     HelloModule,
     MapsModule,

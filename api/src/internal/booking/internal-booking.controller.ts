@@ -2,6 +2,7 @@ import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { LedgerClock, OutboxDispatcher } from '../../core/ledger';
 import { ChannelOutboundService } from '../../v1/business/channels/channel-outbound.service';
 import { RemindersService } from '../../v1/business/messaging/reminders.service';
+import { GuestNoticesService } from '../../v1/guest-notices/guest-notices.service';
 import { OIDCGuard } from '../oidc.guard';
 
 /** #2194 予約の裏方の処理。Cloud Tasks と定期の呼び出しだけが来る */
@@ -13,6 +14,7 @@ export class InternalBookingController {
     private readonly clock: LedgerClock,
     private readonly reminders: RemindersService,
     private readonly channels: ChannelOutboundService,
+    private readonly notices: GuestNoticesService,
   ) {}
 
   /**
@@ -40,6 +42,13 @@ export class InternalBookingController {
   @HttpCode(200)
   sweepReminders(): Promise<{ queued: number }> {
     return this.reminders.sweep();
+  }
+
+  /** 来店後の投稿のお願い。1 時間ごとの定期から呼ぶ。何度呼んでも、1 件の予約に 1 回だけ */
+  @Post('visit-followups')
+  @HttpCode(200)
+  sweepVisits(): Promise<{ queued: number }> {
+    return this.notices.sweepVisits();
   }
 
   /** サイトに出す在庫の見回り。1 分ごとの定期から呼ぶ。直していない店には何もしない */
