@@ -270,6 +270,14 @@ export type ChangesPage =
 	| { reset: true }
 	| { reset: false; seq: number; hasMore: boolean; changes: readonly LedgerChange[]; serverTimeMs: number };
 
+/**
+ * «台帳が変わった» の合図を聞く先（Supabase Realtime の private チャンネル。event は changed、中身は { seq } だけ）。
+ * 入ってよいかは DB の booking.can_hear_ledger が見る（20261224T0500）。端末の ID は共用端末のときだけ付ける
+ */
+export const LEDGER_SIGNAL_EVENT = "changed";
+export const ledgerSignalTopic = (storeId: string, deviceId: string | null): string =>
+	deviceId ? `ledger:${storeId}:${deviceId}` : `ledger:${storeId}`;
+
 /** `GET .../calendar?from=&to=`。日ごとの組数と空き。月をまたいで見ても 1 回で済む長さまで */
 export const CALENDAR_MAX_DAYS = 62;
 export const calendarInput = z

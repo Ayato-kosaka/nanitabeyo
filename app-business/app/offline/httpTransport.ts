@@ -1,4 +1,5 @@
 import { apiFetch, storePath } from "../lib/api";
+import { listenToLedger } from "./ledgerSignal";
 import type { ChangesPage, LedgerTransport, MutationOutcome, Snapshot } from "./types";
 
 export const mutationsPath = (storeId: string) => storePath(storeId, "/mutations");
@@ -15,4 +16,5 @@ export const httpTransport = (storeId: string): LedgerTransport => ({
 		});
 		return results;
 	},
+	onSignal: (listener) => listenToLedger(storeId, listener),
 });
