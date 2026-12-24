@@ -1,0 +1,79 @@
+import { expect, NETWORK_NOISE, test } from "../support/test";
+import { openStore } from "../support/store";
+
+const DEMO = "/app/demo";
+
+test("電話を受けながら、1 枚の画面で入れて、直して、直した所だけを戻せる @smoke", async ({ page }) => {
+	await page.goto(`${DEMO}/reservations/new?date=2026-12-26`);
+	await page.getByRole("button", { name: "3名", exact: true }).click();
+	const result = page.getByTestId("seat-result");
+	await expect(result).toContainText(/に入ります|空き/);
+	const way = result.getByRole("button").first();
+	// 満席の時刻なら、出ている «入れる方法» を 1 回押すだけで入る
+	if ((await result.getAttribute("data-placed")) !== "true") await way.click();
+	await expect(result).toHaveAttribute("data-placed", "true");
+	await page.getByLabel("お名前").fill("久遠寺 透子");
+	await page.getByRole("main").getByRole("button", { name: "予約を入れる" }).click();
+
+	// 入れたら、台帳でその予約が開いている
+	await expect(page).toHaveURL(/\/ledger\?date=2026-12-26&r=/);
+	await page.getByRole("link", { name: "内容の変更・履歴" }).click();
+	await expect(page.getByRole("heading", { name: "久遠寺 透子 様" })).toBeVisible();
+
+	await page.getByRole("button", { name: "変える", exact: true }).click();
+	await page.getByRole("button", { name: "2名", exact: true }).click();
+	await page.getByLabel("申し送り").fill("窓ぎわを希望");
+	await page.getByRole("button", { name: "この内容にする" }).click();
+	const history = page.getByTestId("history");
+	await expect(history).toContainText("人数 3 → 2");
+	await expect(history).toContainText("申し送り 窓ぎわを希望");
+	await expect(history).toContainText("予約を入れた");
+
+	await history.getByRole("button", { name: "この変更を戻す" }).first().click();
+	await expect(history).toContainText("元に戻した");
+	await expect(page.getByRole("banner").or(page.locator("header")).filter({ hasText: "久遠寺" })).toContainText("3名");
+	await expect(page.getByLabel("申し送り")).toHaveValue("");
+});
+
+test("前に来た人は、電話番号を打つと名前とアレルギーが出る", async ({ page }) => {
+	await page.goto(`${DEMO}/ledger/list`);
+	const row = page.locator("[data-row]", { hasText: "清水 由美" });
+	await row.getByRole("button").first().click();
+	const phone = await page.locator("a[href^='tel:']").first().getAttribute("href");
+	await page.goto(`${DEMO}/reservations/new`);
+	await page.getByLabel("電話番号").fill(phone!.replace("tel:+81", "0"));
+	await expect(page.getByLabel("お名前")).toHaveValue("清水 由美");
+	await expect(page.getByRole("button", { name: "えび", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("日の分からないリンクからでも、予約の画面が開く", async ({ page, guard }) => {
+	guard.allow(/404 \(Not Found\)/);
+	const store = await openStore(page);
+	const row = Object.values(store.state.reservations).find((item) => item.guestName === "清水 由美")!;
+	await page.goto(`${store.root}/reservations/${row.id}`);
+	await expect(page.getByRole("heading", { name: "清水 由美 様" })).toBeVisible();
+	await page.goto(`${store.root}/reservations/00000000-0000-4000-8000-000000000000`);
+	await expect(page.getByText("この予約はもうありません")).toBeVisible();
+});
+
+test("切れている間は、電話でどう答えるかを出して、仮で受ける", async ({ page, context, guard }, { project }) => {
+	test.skip(project.name === "phone", "同じ部品なので、広い画面で見る");
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "one" });
+	await page.goto(`${store.root}/ledger`);
+	await expect(page.getByTestId("timeline")).toBeVisible();
+	store.isCut = true;
+	await context.setOffline(true);
+	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 15_000 });
+	await page.getByRole("button", { name: "予約を入れる" }).click();
+	const form = page.getByRole("dialog", { name: "予約を入れる" });
+	await expect(form.getByTestId("seat-result")).toContainText("仮で受けられます");
+	await form.getByLabel("お名前").fill("久遠寺 透子");
+	await form.getByRole("button", { name: "仮で受ける" }).click();
+	await expect(page.locator("[data-card]", { hasText: "久遠寺 透子" })).toContainText("仮受付");
+
+	store.isCut = false;
+	await context.setOffline(false);
+	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 30_000 });
+	await expect(page.locator("[data-card]", { hasText: "久遠寺 透子" })).not.toContainText("仮受付");
+});

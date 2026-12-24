@@ -22,6 +22,7 @@ test("お試しの店で、通信を切って一回りして、戻すと全部�
 	guard.allow(NETWORK_NOISE);
 	const ledger = new Ledger(page);
 	await ledger.open();
+	await ledger.makeRoom(2);
 	await context.setOffline(true);
 	const table = await serveGuest(ledger);
 	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 10_000 });
@@ -35,7 +36,7 @@ test("お試しの店で、通信を切って一回りして、戻すと全部�
 	expect(await ledger.tableOf(GUEST.name)).toBe(table);
 });
 
-test("本物の店でも、切れている間の操作が、押した順のまま 1 回ずつ届く", async ({ page, guard }) => {
+test("本物の店でも、通信が切れている間の操作が、押した順のまま 1 回ずつ届く", async ({ page, guard }) => {
 	guard.allow(NETWORK_NOISE);
 	const store = await openStore(page);
 	const ledger = new Ledger(page, store.root);

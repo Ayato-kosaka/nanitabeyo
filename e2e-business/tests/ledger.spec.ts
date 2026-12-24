@@ -6,6 +6,7 @@ const GUEST = { name: "二階堂 早苗", phone: "090-0000-4821" };
 test("予約を入れて、動かして、お通しして、帰すまで @smoke", async ({ page }, { project }) => {
 	const ledger = new Ledger(page);
 	await ledger.open();
+	await ledger.makeRoom(2);
 	const before = await page.getByTestId("day-summary").textContent();
 
 	await ledger.create(GUEST);
