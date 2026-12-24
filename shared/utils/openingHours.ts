@@ -298,8 +298,7 @@ export type WeeklyOpeningHoursDay = {
  * 例外は店が入れた営業時間だけで、これは週まるごと採る（{@link effectiveHoursRows}）。
  *
  * ⚠️ `restaurant_hours_exceptions`（特定日の休業・臨時営業）は **見ていない**。
- * この表は «通常の週» を表す。いまは書き込む経路が 1 つも無く常に空だが、
- * 埋まったら «今日は臨時休業» を別に出すこと（この表を書き換えないこと）。
+ * この表は «通常の週» を表す。特定の日は {@link buildHoursExceptionDays} が別に返す。
  *
  * 行が 1 つも無いときは空配列を返す。呼び出し側は **欄ごと出さない**（#1666 の受け入れ条件 4）。
  */
@@ -322,6 +321,28 @@ export function buildWeeklyOpeningHours(allRows: readonly RestaurantOpeningHourR
 		days.push({ dayOfWeek, spans });
 	}
 	return days;
+}
+
+/** «ふだんと違う日» の 1 日。`spans` が空なら **その日は休み** */
+export type HoursExceptionDay = {
+	/** YYYY-MM-DD（店の現地の日付） */
+	date: string;
+	spans: WeeklyOpeningHoursDay["spans"];
+};
+
+/**
+ * #2194 臨時休業・特別営業を日付の順に並べる。出所の選び方は判定（{@link resolveOpeningStatus}）と同じ
+ * {@link resolveEffectiveWindows} を通す。別に書くと «一覧では休み、絞り込みでは営業中» が起きる。
+ */
+export function buildHoursExceptionDays(rows: readonly RestaurantHoursExceptionRow[]): HoursExceptionDay[] {
+	const dates = [...new Set(rows.map((row) => row.exceptionDate))].sort();
+	return dates.map((date) => ({
+		date,
+		spans: resolveEffectiveWindows(
+			[],
+			rows.filter((row) => row.exceptionDate === date),
+		).sort((a, b) => a.opensAtMinutes - b.opensAtMinutes),
+	}));
 }
 
 /**

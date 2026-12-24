@@ -7,6 +7,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../shared/prisma/client';
+import { isColumnLocked } from '../restaurants/store-overrides';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateDishDto } from '@shared/v1/dto';
 import { AppLoggerService } from 'src/core/logger/logger.service';
@@ -70,6 +71,12 @@ export class DishesRepository {
     this.logger.debug('createOrGetRestaurant', 'DishesRepository', restaurant);
     const { id: _omitId, ...createData } = restaurant;
 
+    // #2194 店が選んだ 1 枚には触らない
+    const canReplaceImage =
+      options.updateImagePath === true &&
+      !!createData.image_path &&
+      !(await this.isImageLocked(tx, google_place_id));
+
     return await tx.restaurants.upsert({
       where: { google_place_id },
       // #514 既存 restaurant が「もう GCS に無い古い path」を握ったままだと、
@@ -77,12 +84,19 @@ export class DishesRepository {
       // 判定できたときだけ、存在確認済みの新しい path へ貼り替える。
       // 判定は呼び出し元（非同期 handler）の責務で、`updateImagePath` に集約する。
       // 同期の先行 upsert は従来どおり no-op のままにする。
-      update:
-        options.updateImagePath && createData.image_path
-          ? { image_path: createData.image_path }
-          : {},
+      update: canReplaceImage ? { image_path: createData.image_path } : {},
       create: createData,
     });
+  }
+
+  private async isImageLocked(
+    tx: Prisma.TransactionClient,
+    googlePlaceId: string,
+  ): Promise<boolean> {
+    const rows = await tx.$queryRaw<{ is_locked: boolean }[]>`
+      SELECT ${isColumnLocked('image_path')} AS is_locked
+      FROM restaurants WHERE google_place_id = ${googlePlaceId}`;
+    return rows[0]?.is_locked === true;
   }
 
   /**

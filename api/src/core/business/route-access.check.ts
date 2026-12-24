@@ -3,10 +3,10 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import { ACCESS_RULE_KEY, type AccessRule } from './access.rule';
 
-const GUARDED = /^\/?v1\/(business|partner)(\/|$)/;
+const GUARDED = /^\/?v1\/(admin|business|partner)(\/|$)/;
 
 /**
- * #2194 店向けの口に «誰が来てよいか» の付け忘れが 1 つでもあれば、起動させない。
+ * #2194 店向けと運営の口に «誰が来てよいか» の付け忘れが 1 つでもあれば、起動させない。
  *
  * 【設計】レビューでは見つからない。付け忘れた口は «誰でも通れる» だけで、普段の動きは正しく見える。
  */

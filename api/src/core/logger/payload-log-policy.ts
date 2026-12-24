@@ -7,7 +7,7 @@ import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
  * 例外の文面に混ざる値を、名前では追いきれない。口の単位で «丸ごと出さない» にする。
  */
 const PRIVATE_PATHS = [
-  /^\/v1\/(business|partner|booking|webhooks)(\/|$)/,
+  /^\/v1\/(admin|business|partner|booking|webhooks)(\/|$)/,
   /^\/v1\/restaurants\/[^/]+\/booking(\/|$)/,
   /^\/internal\/(booking|payments|voice|channels)(\/|$)/,
   /^\/mcp(\/|$)/,

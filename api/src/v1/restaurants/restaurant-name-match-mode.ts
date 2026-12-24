@@ -63,9 +63,9 @@ const NON_WORD = /[^\p{L}\p{N}]+/u;
  * @param query エスケープ**前**の生の検索語。空白のトリムは呼び出し側で済んでいる想定
  */
 export function isSubstringIndexable(query: string): boolean {
-	const words = query.split(NON_WORD).filter((word) => word.length > 0);
-	if (words.length === 0) return false;
-	if (words.length >= 2) return true;
-	// コードポイントで数える（サロゲートペアを 2 文字と数えない）
-	return Array.from(words[0]).length >= 3;
+  const words = query.split(NON_WORD).filter((word) => word.length > 0);
+  if (words.length === 0) return false;
+  if (words.length >= 2) return true;
+  // コードポイントで数える（サロゲートペアを 2 文字と数えない）
+  return Array.from(words[0]).length >= 3;
 }

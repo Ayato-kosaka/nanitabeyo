@@ -264,7 +264,7 @@ export class StoreProfileController {
     return this.hours.save(store, actor, input);
   }
 
-  @Get('calendar')
+  @Get('special-days')
   @RequireBusinessPermission('store_profile:write')
   readCalendar(
     @CurrentStore() store: StoreContext,
@@ -274,7 +274,7 @@ export class StoreProfileController {
   }
 
   /** 保存する前に、影響する予約を見せる。客の名前が出るので、予約を見る権限で開く */
-  @Post('calendar/impact')
+  @Post('special-days/impact')
   @HttpCode(200)
   @RequireBusinessPermission('reservation:read')
   impact(
@@ -284,7 +284,7 @@ export class StoreProfileController {
     return this.calendar.impact(store, change);
   }
 
-  @Post('calendar')
+  @Post('special-days')
   @RequireBusinessPermission('store_profile:write')
   saveCalendar(
     @CurrentStore() store: StoreContext,
@@ -294,7 +294,7 @@ export class StoreProfileController {
     return this.calendar.save(store, actor, change);
   }
 
-  @Post('calendar/remove')
+  @Post('special-days/remove')
   @HttpCode(204)
   @RequireBusinessPermission('store_profile:write')
   removeCalendar(
@@ -304,7 +304,7 @@ export class StoreProfileController {
     return this.calendar.remove(store, ids);
   }
 
-  @Put('calendar/holiday-rule')
+  @Put('special-days/holiday-rule')
   @HttpCode(204)
   @RequireBusinessPermission('booking_settings:write')
   saveHolidayRule(

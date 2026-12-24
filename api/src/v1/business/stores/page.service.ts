@@ -307,6 +307,7 @@ export class PageService {
         restaurant_id: store.restaurantId,
         owner_store_id: storeId,
         ...toColumns(draft),
+        translations: withEnglishName(undefined, draft.nameEn),
         updated_by: userId,
       },
       update: {},

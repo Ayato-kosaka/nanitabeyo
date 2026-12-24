@@ -121,6 +121,16 @@ export type GetRestaurantOpeningHoursResponse = {
 		/** その曜日の営業コマ。`HH:MM`（店の現地時刻）。`crossesMidnight` なら閉店は翌日 */
 		spans: { opensAt: string; closesAt: string; crossesMidnight: boolean }[];
 	}[];
+	/**
+	 * #2194 今日から 60 日の «ふだんと違う日»（臨時休業・特別営業・祝日の休み）。日付の順。
+	 * `spans` が空なら休み。`days` が空でも、休みだけ分かっていることがある。
+	 * 省略できるのは、先に配ったアプリが古い API に当たることがあるため。
+	 */
+	exceptions?: {
+		/** YYYY-MM-DD */
+		date: string;
+		spans: { opensAt: string; closesAt: string; crossesMidnight: boolean }[];
+	}[];
 	/** 週の中で実際に採られた出所（`official_site` / `osm` など）。曜日ごとに違いうる */
 	sources: string[];
 	/** いちばん新しい取得時刻（ISO 8601）。データが無ければ null */

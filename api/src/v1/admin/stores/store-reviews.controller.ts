@@ -20,10 +20,7 @@ import { StoreReviewsService } from './store-reviews.service';
 
 type ListInput = z.output<typeof reviewListInput>;
 
-/**
- * 運営だけの口。⚠️ 起動時の «鍵の付け忘れ» の検査は /v1/admin を見ないので、1 つずつ必ず付ける。
- * 運営でない人には 404 を返す（口があることを教えない）。
- */
+/** 運営だけの口。運営でない人には 404 を返す（口があることを教えない）。 */
 @Controller('v1/admin')
 export class StoreReviewsController {
   constructor(private readonly reviews: StoreReviewsService) {}

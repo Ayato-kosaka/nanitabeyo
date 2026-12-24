@@ -3,7 +3,11 @@ import { DishesRepository } from './dishes.repository';
 
 describe('DishesRepository.createOrGetRestaurant', () => {
   const upsert = jest.fn();
-  const tx = { restaurants: { upsert } } as unknown as Prisma.TransactionClient;
+  const $queryRaw = jest.fn();
+  const tx = {
+    restaurants: { upsert },
+    $queryRaw,
+  } as unknown as Prisma.TransactionClient;
   const restaurant = {
     image_path: 'production/google-maps/photo/new.jpg',
     google_place_id: 'place-1',
@@ -12,6 +16,7 @@ describe('DishesRepository.createOrGetRestaurant', () => {
 
   beforeEach(() => {
     upsert.mockReset().mockResolvedValue({ id: 'restaurant-1' });
+    $queryRaw.mockReset().mockResolvedValue([{ is_locked: false }]);
     repository = new DishesRepository(
       {} as never,
       { debug: jest.fn() } as never,
@@ -28,6 +33,16 @@ describe('DishesRepository.createOrGetRestaurant', () => {
       update: { image_path: restaurant.image_path },
       create: restaurant,
     });
+  });
+
+  it('#2194 店が選んだ 1 枚（鍵の掛かった列）は、壊れて見えても貼り替えない', async () => {
+    $queryRaw.mockResolvedValue([{ is_locked: true }]);
+    await repository.createOrGetRestaurant(tx, restaurant, 'place-1', {
+      updateImagePath: true,
+    });
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: {} }),
+    );
   });
 
   it('keeps the synchronous pre-handler upsert idempotent', async () => {

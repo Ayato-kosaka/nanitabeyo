@@ -85,6 +85,18 @@ test("ふだんと違う日だけを写す", () => {
 	]);
 });
 
+test("ふだんの時間がまだ分からない店でも、入れた休みは写す", () => {
+	const day = { serviceDate: "2026-05-08", kind: "closed" as const, startMinute: null, endMinute: null };
+	const found = hoursExceptions({
+		from: "2026-05-01",
+		days: 10,
+		week: Array.from({ length: 7 }, () => []),
+		holidayRule: "as_weekday",
+		overrides: [day, { ...day, serviceDate: "2026-05-09", startMinute: 1200, endMinute: 1500 }],
+	});
+	assert.deepEqual(found, [{ date: "2026-05-08", slots: [] }]);
+});
+
 test("ネット受付の時間帯を営業時間から作り、同じかどうかを読み戻せる", () => {
 	const periods = receptionPeriodsOf(week, 90);
 	assert.deepEqual(periods, [

@@ -466,7 +466,7 @@ const checkCalendarChange = (change: CalendarChange, ctx: z.RefinementCtx) => {
 		}
 	});
 };
-/** `POST .../calendar/impact`。保存する前に、その日にもう受けている予約を見る。何も書かない */
+/** `POST .../special-days/impact`。保存する前に、その日にもう受けている予約を見る。何も書かない */
 export const calendarImpactInput = calendarChange.superRefine(checkCalendarChange);
 export type CalendarImpact = {
 	count: number;
@@ -482,12 +482,12 @@ export type CalendarImpact = {
 		status: string;
 	}[];
 };
-/** `POST .../calendar`。予約がある日を閉じるときは、見せた件数を付ける。増えていたら断る */
+/** `POST .../special-days`。予約がある日を閉じるときは、見せた件数を付ける。増えていたら断る */
 export const calendarSaveInput = calendarChange
 	.extend({ acknowledgedReservations: z.number().int().min(0).default(0) })
 	.superRefine(checkCalendarChange);
 export type CalendarSaveInput = z.input<typeof calendarSaveInput>;
-/** `POST .../calendar/remove`。日付ごとにふだんどおりへ戻す */
+/** `POST .../special-days/remove`。日付ごとにふだんどおりへ戻す */
 export const calendarRemoveInput = z.object({ ids: z.array(idSchema).min(1).max(600) });
 export const holidayRuleInput = z.object({ holidayRule });
 

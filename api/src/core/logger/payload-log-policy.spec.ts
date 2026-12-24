@@ -18,6 +18,7 @@ describe('#2194 ログに残すもの', () => {
   it.each([
     '/v1/business/stores/x/guests?q=090',
     '/v1/partner/tickets',
+    '/v1/admin/change-requests/x/decision',
     '/v1/booking/x',
     '/v1/restaurants/x/booking',
     '/v1/restaurants/x/booking/holds?name=a',

@@ -77,7 +77,9 @@ describe('#1779 落とす列はレスポンスへ載らない', () => {
     // #1779 address_components も落とす列に入ったので、ここでは «残す列» として使えない。
     // 代わりに緯度と image_path（表示に使う列）で «消しすぎ» を見る。
     expect(entity.latitude).toBe(35);
-    expect(entity.image_path).toBe('dev/restaurants/image_path/rest-1/orig.jpg');
+    expect(entity.image_path).toBe(
+      'dev/restaurants/image_path/rest-1/orig.jpg',
+    );
     expect(entity.imageUrls?.sm).toContain('signed=1');
   });
 

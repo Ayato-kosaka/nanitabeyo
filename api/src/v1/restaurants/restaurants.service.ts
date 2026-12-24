@@ -58,14 +58,27 @@ import {
 } from './restaurant-display-address';
 // #1666 «どの出所を採るか» と «曜日ごとの並べ方» は判定側と同じ 1 実装を使う
 import {
+  buildHoursExceptionDays,
   buildWeeklyOpeningHours,
   minutesToHhMm,
   usedHoursSources,
   type RestaurantOpeningHourRow,
+  type WeeklyOpeningHoursDay,
 } from '../../../../shared/utils/openingHours';
 import { timeColumnToMinutes } from './restaurant-opening-status';
 import { buildRestaurantProfile } from './restaurant-profile';
 import { isManagedByStore } from './managed-store';
+
+/** 店のページに «ふだんと違う日» を何日先まで出すか */
+const EXCEPTION_DAYS = 60;
+/** 店ごとの時差はまだ持っていない（shared/utils/openingHours の注記）。日本の日付で «今日» を決める */
+const jstDate = (now: Date) =>
+  new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+const toSpan = (span: WeeklyOpeningHoursDay['spans'][number]) => ({
+  opensAt: minutesToHhMm(span.opensAtMinutes),
+  closesAt: minutesToHhMm(span.closesAtMinutes),
+  crossesMidnight: span.crossesMidnight,
+});
 
 @Injectable()
 export class RestaurantsService {
@@ -893,9 +906,13 @@ export class RestaurantsService {
   async getRestaurantOpeningHours(
     restaurantId: string,
   ): Promise<GetRestaurantOpeningHoursResponse> {
-    const rows = await this.prisma.withTransaction(
-      (tx: Prisma.TransactionClient) =>
-        this.repo.findRestaurantOpeningHours(tx, restaurantId),
+    const from = new Date(`${jstDate(new Date())}T00:00:00Z`);
+    const to = new Date(from.getTime() + EXCEPTION_DAYS * 86_400_000);
+    const [rows, exceptionRows] = await this.prisma.withTransaction(
+      async (tx: Prisma.TransactionClient) => [
+        await this.repo.findRestaurantOpeningHours(tx, restaurantId),
+        await this.repo.findUpcomingHoursExceptions(tx, restaurantId, from, to),
+      ],
     );
 
     this.logger.debug(
@@ -907,7 +924,18 @@ export class RestaurantsService {
       },
     );
 
-    if (rows.length === 0) return { days: [], sources: [], fetchedAt: null };
+    const exceptions = buildHoursExceptionDays(
+      exceptionRows.map((row) => ({
+        source: row.source,
+        exceptionDate: row.exception_date.toISOString().slice(0, 10),
+        isClosed: row.is_closed,
+        opensAtMinutes: row.opens_at && timeColumnToMinutes(row.opens_at),
+        closesAtMinutes: row.closes_at && timeColumnToMinutes(row.closes_at),
+      })),
+    ).map(({ date, spans }) => ({ date, spans: spans.map(toSpan) }));
+    if (rows.length === 0) {
+      return { days: [], exceptions, sources: [], fetchedAt: null };
+    }
 
     const hourRows: RestaurantOpeningHourRow[] = rows.map((row) => ({
       source: row.source,
@@ -919,11 +947,7 @@ export class RestaurantsService {
 
     const days = buildWeeklyOpeningHours(hourRows).map((day) => ({
       dayOfWeek: day.dayOfWeek,
-      spans: day.spans.map((span) => ({
-        opensAt: minutesToHhMm(span.opensAtMinutes),
-        closesAt: minutesToHhMm(span.closesAtMinutes),
-        crossesMidnight: span.crossesMidnight,
-      })),
+      spans: day.spans.map(toSpan),
     }));
 
     // #2194 採らなかった出所の取得日を混ぜない（店の入力を出しながら、昨日の巡回日を添えることになる）
@@ -939,6 +963,7 @@ export class RestaurantsService {
 
     return {
       days,
+      exceptions,
       sources,
       fetchedAt: fetchedAt?.toISOString() ?? null,
     };

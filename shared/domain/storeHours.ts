@@ -138,12 +138,16 @@ export function hoursExceptions(input: {
 	const byDate = new Map<string, CalendarOverride[]>();
 	for (const item of input.overrides) byDate.set(item.serviceDate, [...(byDate.get(item.serviceDate) ?? []), item]);
 	const found: HoursException[] = [];
+	// ふだんの時間がまだ分からない店では、休みが «ふだんと同じ空» に見えてしまう
+	const isUnknownWeek = input.week.every((slots) => slots.length === 0);
+	const isDayOff = (item: CalendarOverride) => item.kind === "closed" && item.startMinute === null;
 	for (let index = 0; index <= input.days; index++) {
 		const date = addDays(input.from, index);
 		const overrides = byDate.get(date) ?? [];
 		if (overrides.length === 0 && japaneseHolidayName(date) === null) continue;
 		const slots = hoursOnDate(date, input.week, overrides, input.holidayRule);
-		if (!isSame(slots, sortSlots(input.week[dayOfWeek(date)]!))) found.push({ date, slots });
+		const isChanged = !isSame(slots, sortSlots(input.week[dayOfWeek(date)]!));
+		if (isChanged || (isUnknownWeek && overrides.some(isDayOff))) found.push({ date, slots });
 	}
 	return found;
 }
