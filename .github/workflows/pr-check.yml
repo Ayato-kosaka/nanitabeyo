@@ -85,6 +85,11 @@ jobs:
       - name: ドキュメント管理規約を検査
         run: pnpm assert:doc-hygiene
 
+      # #2194 店向けの画面の文言に、業務で使わない言い方（印・持ち出し など）が入るのを止める。
+      # 2026-12-24 のオーナーの指摘を、人の注意に頼らず守るため。git ls-files を読むだけで依存ゼロ。
+      - name: 店向けの画面の文言を検査
+        run: pnpm assert:business-wording
+
       # #843 「この鍵はどこに登録するのか」の表（docs/runbooks/secrets-and-env.md）が
       # env.ts とずれていないことを検査する。2026-09-04 に Maps Embed のキーを
       # GitHub のシークレットへ登録して «効かない» が沈黙した事故を、表の陳腐化で
