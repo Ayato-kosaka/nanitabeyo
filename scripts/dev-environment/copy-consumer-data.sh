@@ -100,6 +100,8 @@ for entry in "${TABLES[@]}"; do
   table="${entry%%|*}" where="${entry#*|}"
   columns_of "$FROM" "$table" | source_sql | LC_ALL=C sort >"$WORK/from"
   columns_of "$TO" "$table" | target_sql | LC_ALL=C sort >"$WORK/to"
+  # 複製元は店舗の列を追加する前の構成であり、非表示の列が無い
+  grep -qx hidden_at "$WORK/from" || where="${where/ AND hidden_at IS NULL/}"
   COLUMNS[$table]="$(LC_ALL=C comm -12 "$WORK/from" "$WORK/to" | paste -sd, -)"
   if [ -z "${COLUMNS[$table]}" ]; then
     printf '%-34s %10s\n' "$table" "表が無い"
