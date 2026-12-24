@@ -7,7 +7,7 @@ import type { PreviousRow } from "../merge";
 import { summarizeNotes } from "../notes";
 import { lookupKeys, planGuestImport, toPreviousRows, type GuestPlanInput, type ImportPlan } from "../plan";
 import { canRevert, planRevert, toAppliedRows, type CurrentTarget } from "../revert";
-import { codes, open, toShiftJis } from "./helpers";
+import { cpuMs, codes, open, toShiftJis } from "./helpers";
 
 const TODAY = "2026-12-24";
 function guests(csv: string | Uint8Array, edits?: RowEdits) {
@@ -272,9 +272,9 @@ test("名字だけの客には、最初に来た姓名の人だけを足し込�
 test("同じ代表番号の客が 5 万人いても、総当たりにならない", () => {
 	const csv = `氏名,電話番号,生年月日\n${Array.from({ length: 50_000 }, (_, i) => `客 ${i},03-0000-0001,1990/1/1`).join("\n")}`;
 	const { table, rows } = guests(csv);
-	const start = performance.now();
+	const start = cpuMs();
 	const made = planGuestImport({ counts: table.counts, rows, existing: [] });
-	assert.ok(performance.now() - start < 15_000);
+	assert.ok(cpuMs() - start < 15_000);
 	assert.ok(made.summary.isBalanced && made.summary.ask <= 2, JSON.stringify(made.summary));
 });
 
@@ -385,13 +385,13 @@ test("5 万人の取り込みを、読み取りから計画まで数秒で終え
 				.padStart(9, "0")
 				.replace(/^0/, "0")},平成${(i % 30) + 1}年1月1日,メモ${i},${i % 20}`,
 	).join("\n")}`;
-	const start = performance.now();
+	const start = cpuMs();
 	const { table, rows } = guests(csv);
 	const existing = rows.flatMap(({ record, rowNo }) =>
 		record && rowNo % 3 === 0 ? [{ ...record, id: `x${rowNo}` }] : [],
 	);
 	const made = planGuestImport({ counts: table.counts, rows, existing, answerForRest: "separate" });
-	const elapsed = performance.now() - start;
+	const elapsed = cpuMs() - start;
 	assert.ok(made.summary.isBalanced && made.summary.isReady);
 	assert.ok(elapsed < 15_000, `${Math.round(elapsed)} ミリ秒かかった`);
 });

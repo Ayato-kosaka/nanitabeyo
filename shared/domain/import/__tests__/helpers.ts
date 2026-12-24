@@ -21,6 +21,12 @@ export function toShiftJis(text: string): Uint8Array {
 	return Uint8Array.from([...text].flatMap((char) => reverse?.get(char) ?? [0x3f]));
 }
 
+/** 使った計算時間（ミリ秒）。時計で計ると、ほかの検査と同時に流れるだけで遅く見える */
+export function cpuMs(): number {
+	const { user, system } = process.cpuUsage();
+	return (user + system) / 1000;
+}
+
 export function read(input: string | Uint8Array, options?: ReadOptions): ImportTable {
 	const result = readTable(input, options);
 	assert.ok(result.ok, `読めませんでした: ${result.ok ? "" : result.reason}`);

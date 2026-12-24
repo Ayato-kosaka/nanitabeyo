@@ -65,7 +65,7 @@ export function planRevert<R extends object>(
 	applied: readonly AppliedRow<R>[],
 	current: readonly CurrentTarget<R>[],
 ): RevertPlan<R> {
-	const byId = new Map(current.map((target) => [target.id, target]));
+	const byId = new Map(current.map((target) => [target.id, { ...target }]));
 	const removeIds: string[] = [];
 	const restore: { id: string; patch: Partial<R> }[] = [];
 	const keep: { id: string; reason: "edited" | "in_use"; fields: string[] }[] = [];

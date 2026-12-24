@@ -120,6 +120,14 @@ test("この先の予約: 日付・時刻・人数・コース・卓を読む", 
 	assert.deepEqual([noParty.record, codes(noParty, "blocked")], [null, ["count_missing"]]);
 });
 
+test("日時の欄に終わりの時刻まで書いてあると、滞在の長さになる", () => {
+	const [row] = reservations(
+		"future_reservations",
+		"来店日時,氏名,人数\n2026年12月31日(木) 18:00〜20:30,見本 花子,2\n",
+	).rows;
+	assert.deepEqual([row.record?.startMinute, row.record?.durationMinutes], [1080, 150]);
+});
+
 test("コースの名前に値段が付いている・区切りがゆれている", () => {
 	const courses = (cell: string) =>
 		reservations("future_reservations", `日付,時刻,人数,コース\n2026/12/31,18:00,2,"${cell}"\n`).rows[0].record

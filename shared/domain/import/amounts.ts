@@ -22,7 +22,8 @@ export function parseCount(raw: string): CountResult {
 export type PartyResult = { party: number | null; children: number | null; issue: NoteCode | null };
 
 const ADULT = "(?:大人|おとな|成人|adults?)";
-const CHILD = "(?:子供|子ども|こども|小人|小児|お子様|お子さま|幼児|乳児|キッズ|child(?:ren)?|kids?)";
+const CHILD =
+	"(?:子供|子ども|こども|小人|小児|お子様|お子さま|未就学児|小学生|幼児|園児|乳児|乳幼児|赤ちゃん|ベビー|キッズ|child(?:ren)?|kids?)";
 const COUNT_AFTER = "\\s*[:x×(]?\\s*(\\d+)\\s*(?:名様?|人)?";
 const COUNT_BEFORE = "(\\d+)\\s*(?:名様?|人)?\\s*(?:の)?";
 
@@ -38,6 +39,9 @@ export function parseParty(raw: string): PartyResult {
 	if (/\d\.\d/.test(text)) return invalid;
 	const isIncluded = /うち|内|含/.test(text);
 	const isAdded = /[+&]|と/.test(text);
+	const isTotalWritten =
+		/計|総勢|全部で/.test(text) ||
+		new RegExp(`^(?!\\D*(?:${ADULT}|${CHILD}))\\D*\\d+\\s*(?:名様?|人)?\\s*[(:、,]`).test(text);
 	const take = (word: string): number | null => {
 		let sum: number | null = null;
 		const add = (_: string, count: string) => {
@@ -51,10 +55,25 @@ export function parseParty(raw: string): PartyResult {
 	const children = take(CHILD);
 	const adults = take(ADULT);
 	const isApprox = /約|くらい|ぐらい|前後|程度|以上|以下|未定|予定|\?/.test(text);
-	const rest = text.replace(/[^\d\-~〜,、+/]/g, "");
+	// «4(1)» の括弧を消してつなぐと 41 人になる
+	const rest = text
+		.replace(/\(\s*(\d+)\s*\)/g, "+$1")
+		// «4名(男2 女2)» の内訳は人数に足さない
+		.replace(/\([^()]*\)/g, "")
+		.replace(/[^\d\-~〜,、+/]/g, "");
 	let issue: NoteCode | null = isApprox ? "count_approx" : null;
+	// «2人+赤ちゃん»。数の書いていない子どもがいる
+	if (new RegExp(`${CHILD}(?!\\s*(?:な|無)し)`).test(text)) issue = "count_child_unclear";
 
-	if (adults !== null) return checkParty(adults + (children ?? 0), children, issue) ?? invalid;
+	if (adults !== null) {
+		const known = adults + (children ?? 0);
+		const others = (rest.match(/\d+/g) ?? []).reduce((sum, count) => sum + Number(count), 0);
+		if (others === 0) return checkParty(known, children, issue) ?? invalid;
+		// «5名(大人4、子供1)» «大人4 子供1 計5» は合計が書いてある。
+		// «大人4名、学生1名» は大人でも子どもでもない人なので足す。席が足りない方が困る
+		const party = isTotalWritten && others >= known ? others : known + others;
+		return checkParty(party, children, party === known ? issue : "count_child_unclear") ?? invalid;
+	}
 	let party: number;
 	let child = children;
 	let m = /^(\d+)(?:[-~〜,、/])(\d+)$/.exec(rest);
@@ -63,7 +82,7 @@ export function parseParty(raw: string): PartyResult {
 		party = Math.max(Number(m[1]), Number(m[2]));
 		issue = "count_range";
 	} else if ((m = /^(\d+)\+(\d+)$/.exec(rest))) {
-		party = Number(m[1]) + Number(m[2]);
+		party = isAdded ? Number(m[1]) + Number(m[2]) : Number(m[1]);
 		child = child ?? Number(m[2]);
 		issue = "count_child_unclear";
 	} else if ((m = /^(\d+)[+,、\-~〜/]*$/.exec(rest))) {
@@ -102,7 +121,9 @@ export type PriceResult = {
 	issue: NoteCode | null;
 };
 
-const YEN = "(?:[¥\\\\]\\s*)?(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.0+)?\\s*(?:円|yen|jpy|-(?!\\d))?";
+/** «お一人様 3,500円» «2個 500円» の 1 と 2 は値段ではない */
+const NOT_UNIT = "(?![\\d,]*\\s*(?:人|名|個|本|杯|枚|皿|貫|切|つ|種|品|分|時間|g|kg|ml|cc|cm|%))";
+const YEN = `(?:[¥\\\\]\\s*)?(\\d{1,3}(?:,\\d{3})+|\\d+)${NOT_UNIT}(?:\\.0+)?\\s*(?:円|yen|jpy|-(?!\\d))?`;
 const YEN_PATTERN = new RegExp(YEN, "gi");
 const ON_REQUEST = /時価|応相談|要相談|要問|お問い?合わ?せ|ask|時期により|日替わ?り/i;
 

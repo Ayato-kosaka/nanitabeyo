@@ -29,6 +29,10 @@ const COMPANY_THEN_PERSON = new RegExp(
 const TEST_NAMES = /^(?:テスト|てすと|test|dummy|ダミー|サンプル|sample|aaa+|あああ+|ああ|xxx+)\d*$/i;
 const KANA_ONLY = /^[\u3041-\u3096\u309d\u309e\u30a1-\u30fa\u30fc-\u30fe\s・=＝.]+$/;
 
+/** «見本様 2名» «見本様ご家族» «見本 御一行様» «見本 他3名»。後ろの言葉はメモへ移す */
+const PARTY_SUFFIX =
+	/^(\D.*?)\s*(?:様|さま)?\s*([ご御](?:一行|家族|夫妻|夫婦).*|(?:他|ほか)\s*\d.*|\d+\s*(?:名|人).*)$/;
+
 /** 敬称を外す。`鵜殿` のように名字の一部でありうる «殿» は、空白の後ろか 4 字目以降だけ */
 function stripHonorific(name: string): string {
 	const stripped = name
@@ -66,6 +70,11 @@ export function parseName(raw: string): NameResult {
 		const kept = collapseSpaces(outside);
 		if (kept === "") rests.length = 0;
 		else text = kept;
+	}
+	const party = PARTY_SUFFIX.exec(text);
+	if (party) {
+		text = party[1];
+		rests.push(party[2]);
 	}
 	if (kana !== null) fixes.push("name_kana_split");
 	if (rests.length > 0) fixes.push("name_note_moved");

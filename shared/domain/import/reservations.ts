@@ -185,7 +185,7 @@ function readWhen(
 	}
 
 	let minute = parsedDate.minute;
-	let endMinute: number | null = null;
+	let { endMinute } = parsedDate;
 	let timeIssue: NoteCode = "time_missing";
 	const rawTime = reader.get("time");
 	if (rawTime) {

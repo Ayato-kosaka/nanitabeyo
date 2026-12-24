@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { detectDelimiter, readTable } from "../read";
-import { read, toShiftJis } from "./helpers";
+import { cpuMs, read, toShiftJis } from "./helpers";
 
 const GUESTS = `お客様名,電話番号,備考\r\n見本 花子,09000000001,窓ぎわ\r\n見本 太郎,09000000002,\r\n`;
 
@@ -144,9 +144,9 @@ test("5 万行を 2 秒以内に読む", () => {
 		// ほかの検査と同時に流れる機械でも揺れないように、3 回のうち一番速い回で見る
 		let elapsed = Infinity;
 		for (let i = 0; i < 3; i += 1) {
-			const start = performance.now();
+			const start = cpuMs();
 			table = read(bytes);
-			elapsed = Math.min(elapsed, performance.now() - start);
+			elapsed = Math.min(elapsed, cpuMs() - start);
 		}
 		assert.equal(table.rows.length, 50_000);
 		assert.equal(table.rows[49_999].cells[7], '窓ぎわ, 静かな席 "奥" ');
@@ -156,8 +156,8 @@ test("5 万行を 2 秒以内に読む", () => {
 
 test("引用符が壊れ続けるファイルでも、いつまでも読み続けない", () => {
 	const csv = `氏名,備考\n${Array.from({ length: 50_000 }, (_, i) => `客${i},"壊れた${i} x"y`).join("\n")}`;
-	const start = performance.now();
+	const start = cpuMs();
 	const table = read(csv);
 	assert.equal(table.counts.data, 50_000);
-	assert.ok(performance.now() - start < 2000);
+	assert.ok(cpuMs() - start < 2000);
 });

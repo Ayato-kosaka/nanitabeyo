@@ -88,6 +88,14 @@ test("名前: 敬称と書き添えを外し、漢字は 1 字も変えない", 
 	const company = parseName("株式会社見本商事 山田 花子様");
 	assert.deepEqual([company.company, company.name], ["株式会社見本商事", "山田 花子"]);
 	assert.equal(parseName("(株)見本商事").name, "(株)見本商事");
+	for (const [raw, name, rest] of [
+		["見本 花子 様 2名", "見本 花子", "2名"],
+		["見本様ご家族", "見本", "ご家族"],
+		["見本 花子　御一行様", "見本 花子", "御一行様"],
+		["見本 他3名", "見本", "他3名"],
+		["13名様", "13名", ""],
+	])
+		assert.deepEqual([parseName(raw).name, parseName(raw).rest], [name, rest], raw);
 	assert.equal(parseName("テスト").issue, "name_test");
 	assert.equal(parseName("?橋 花子").issue, "name_broken");
 	assert.equal(parseName("名無し").name, null);
@@ -162,6 +170,10 @@ test("日付: 西暦・和暦・表計算ソフトの通し番号", () => {
 		["1-Apr-2026", "2026-04-01"],
 		["2026/4/1 0:00:00", "2026-04-01"],
 		["1990年1月1日生まれ", "1990-01-01"],
+		["2026/4/1 水", "2026-04-01"],
+		["2026年3月31日 火", "2026-03-31"],
+		["2026年3月31日日", "2026-03-31"],
+		["19900101.0", "1990-01-01"],
 	];
 	for (const [raw, expected] of cases) {
 		const result = day(raw);
@@ -184,6 +196,9 @@ test("日付: 時刻つき・時差つき", () => {
 		const result = day(raw);
 		assert.deepEqual([result.date, result.minute], ["2026-12-31", 1110], raw);
 	}
+	const range = day("2026年12月31日(木) 18:00〜20:00");
+	assert.deepEqual([range.date, range.minute, range.endMinute], ["2026-12-31", 1080, 1200]);
+	assert.equal(day("2026/12/31 23:00-翌1:00").endMinute, 1500);
 	assert.deepEqual([day("2026/12/31 25:30").date, day("2026/12/31 25:30").minute], ["2026-12-31", 1530]);
 });
 
@@ -197,6 +212,8 @@ test("日付: 1 通りに決まらないものは、印を付けるか返す", (
 	assert.equal(day("26/12/31", "future").date, "2026-12-31");
 	assert.equal(day("8/12/31", "future").date, "2026-12-31");
 	assert.equal(day("2099/1/1", "birthday").issue, "date_future");
+	for (const raw of ["1990年", "1990/5", "平成2年", "平成2年5月"])
+		assert.deepEqual([day(raw).partial, day(raw).issue], [raw, "date_partial"], raw);
 	for (const blank of ["", "不明", "0000/00/00", "1900/1/0"])
 		assert.deepEqual([day(blank).date, day(blank).issue], [null, null], blank);
 });
@@ -232,6 +249,8 @@ test("時刻: 18時半・午後6時・1800・翌1時・通し番号", () => {
 	for (const [raw, minute] of cases) assert.equal(parseTime(raw).minute, minute, raw);
 	assert.equal(parseTime("18:75").issue, "time_invalid");
 	assert.equal(parseTime("夜").issue, "time_invalid");
+	for (const raw of ["18.5", "18:5"]) assert.equal(parseTime(raw).issue, "time_invalid", raw);
+	assert.equal(parseTime("18;00").minute, 1080);
 	assert.deepEqual(parseTime(""), { minute: null, fixes: [], issue: null });
 });
 
@@ -249,6 +268,7 @@ test("営業時間: 昼と夜・翌日まで・ラストオーダー・休み", 
 	});
 	assert.equal(parseTimeRanges("定休日").isClosed, true);
 	assert.equal(parseTimeRanges("17:00〜ラスト").issue, "hours_invalid");
+	assert.deepEqual(parseTimeRanges("17:00〜翌朝5:00").slots, [{ startMinute: 1020, endMinute: 1740 }]);
 	assert.equal(parseTimeRanges("応相談").issue, "hours_invalid");
 });
 
@@ -281,6 +301,16 @@ test("人数: 大人と子ども・範囲・およそ", () => {
 	assert.deepEqual(party("大人2+子ども2"), [4, 2, null]);
 	assert.deepEqual(party("5〜6名"), [6, null, "count_range"]);
 	assert.deepEqual(party("10名くらい"), [10, null, "count_approx"]);
+	assert.deepEqual(party("4(1)"), [4, 1, "count_child_unclear"]);
+	assert.deepEqual(party("4名(男2女2)"), [4, null, null]);
+	assert.deepEqual(party("2名(お子様なし)"), [2, null, null]);
+	assert.deepEqual(party("2人+赤ちゃん"), [2, null, "count_child_unclear"]);
+	assert.deepEqual(party("5名（大人4名・子供1名）"), [5, 1, null]);
+	assert.deepEqual(party("大人4 子供1 計5"), [5, 1, null]);
+	assert.deepEqual(party("大人4名、小学生1名"), [5, 1, null]);
+	assert.deepEqual(party("大人2名、他3名"), [5, null, "count_child_unclear"]);
+	assert.deepEqual(party("大人2名(男1女1)"), [2, null, null]);
+	assert.equal(party("2名(うち子供5名)")[2], "count_invalid");
 	assert.equal(party("たくさん")[2], "count_invalid");
 	assert.equal(party("0")[2], "count_invalid");
 	assert.deepEqual(parseCount("1,204回"), { value: 1204, issue: null });
@@ -305,6 +335,8 @@ test("値段: 税込と税抜・¥・カンマ・時価・大きさ", () => {
 		{ name: "並", amount: 800 },
 		{ name: "大", amount: 1000 },
 	]);
+	assert.deepEqual(price("お一人様 3,500円"), [3500, null, null]);
+	assert.deepEqual(price("2個 500円"), [500, null, null]);
 	assert.equal(price("-100")[2], "price_invalid");
 	assert.equal(price("無料")[0], 0);
 	assert.deepEqual(price(""), [null, null, null]);
@@ -318,6 +350,8 @@ test("はい/いいえ・並び・状態・欄の外側", () => {
 	assert.deepEqual(parseList("えび、そば・えび／かに"), ["えび", "そば", "かに"]);
 	const status = (raw: string) => parseStatus(raw).status;
 	assert.equal(status("無断キャンセル"), "no_show");
+	assert.equal(status("ノーショウ"), "no_show");
+	assert.equal(status("CXL"), "cancelled");
 	assert.equal(status("キャンセル済み"), "cancelled");
 	assert.equal(status("来店済み"), "left");
 	assert.equal(status("未来店"), "confirmed");

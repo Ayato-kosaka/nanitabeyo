@@ -24,6 +24,8 @@ export type DateResult = {
 	date: string | null;
 	/** 同じ欄に時刻も書いてあったとき（0:00 は «時刻なし» とみなす） */
 	minute: number | null;
+	/** «18:00〜20:00» と終わりまで書いてあったとき。翌日にまたぐと 1440 を超える */
+	endMinute: number | null;
 	/** 年か日が欠けていて日付にできないが、意味は読めたもの。メモに残す */
 	partial: string | null;
 	fixes: readonly NoteCode[];
@@ -120,7 +122,15 @@ function splitTime(text: string): [string, string] {
 }
 
 export function parseDate(raw: string, options: DateOptions): DateResult {
-	const none: DateResult = { date: null, minute: null, partial: null, fixes: [], guesses: [], issue: null };
+	const none: DateResult = {
+		date: null,
+		minute: null,
+		endMinute: null,
+		partial: null,
+		fixes: [],
+		guesses: [],
+		issue: null,
+	};
 	let text = nfkc(raw).replace(/\s+/g, " ").trim().replace(/^'/, "");
 	if (isBlankWord(text) || /^(?:0{4}[-/]0{1,2}[-/]0{1,2}|1900[-/]0?1[-/]0{1,2}|1899[-/]12[-/]3\d)(?:\s.*)?$/.test(text))
 		return none;
@@ -137,20 +147,26 @@ export function parseDate(raw: string, options: DateOptions): DateResult {
 		// «(木)» «(木曜日)» «(平成2年)» «Thu,» «生まれ»
 		.replace(/[([][^)\]]*[)\]]/g, " ")
 		.replace(/[日月火水木金土]曜日?/g, " ")
+		// «12/31 木» «12月31日 木»
+		.replace(/(日|[-/.]\d{1,2})\s*[日月火水木金土](?=\s|$)/g, "$1")
 		.replace(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/i, "")
 		.replace(/(?:生まれ|生)$/, "")
+		.replace(/^(\d{8})\.0+$/, "$1")
 		.replace(/\s+/g, " ")
 		.trim();
 	const [datePart, timePart] = splitTime(text);
 	const day = datePart.replace(/\s*([-/.年月])\s*/g, "$1").trim();
 	let minute: number | null = null;
+	let endMinute: number | null = null;
 	if (timePart) {
 		const time = parseTime(timePart);
-		if (time.issue) return { ...invalid, issue: "time_invalid" };
-		minute = time.minute;
+		const [slot] = time.issue ? parseTimeRanges(timePart).slots : [];
+		if (time.issue && !slot) return { ...invalid, issue: "time_invalid" };
+		minute = slot?.startMinute ?? time.minute;
+		endMinute = slot?.endMinute ?? null;
 	}
 	const ok = (date: string | null, fixes: NoteCode[] = [], guesses: NoteCode[] = []) =>
-		date === null ? invalid : finish(date, minute, fixes, guesses, options);
+		date === null ? invalid : { ...finish(date, minute, fixes, guesses, options), endMinute };
 
 	let m =
 		/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/.exec(day) ?? /^((?:18|19|20|21)\d{2})(\d{2})(\d{2})$/.exec(day);
@@ -195,7 +211,7 @@ export function parseDate(raw: string, options: DateOptions): DateResult {
 		if (options.purpose === "birthday") return { ...none, partial: `${month}/${date}`, issue: "date_no_year" };
 		return ok(nearestYear(month, date, options), [], ["date_no_year"]);
 	}
-	if (/^\d{4}年?$/.test(day) || /^\d{4}[-/.年]\d{1,2}月?$/.test(day))
+	if (/^(?:\d{4}(?:年|[-/.年]\d{1,2}月?)?|(?:昭和|平成|令和)(?:\d{1,2}|元)年(?:\d{1,2}月?)?)$/.test(day))
 		return { ...none, partial: day, issue: "date_partial" };
 
 	if (/^\d{5}(?:\.\d+)?$/.test(day)) {
@@ -228,6 +244,7 @@ function finish(
 		date,
 		// 日付だけの欄を «日時» で書き出すソフトは、必ず 0:00 を付ける
 		minute: minute === 0 ? null : minute,
+		endMinute: null,
 		partial: null,
 		fixes,
 		guesses,
@@ -248,6 +265,7 @@ export function parseTime(raw: string): TimeResult {
 	let text = replaceKanjiNumbers(nfkc(raw))
 		.toLowerCase()
 		.replace(/\s+/g, "")
+		.replace(/;/g, ":")
 		// 時刻だけの欄を «日時» で書き出すと、表計算ソフトの起点の日付が付く
 		.replace(/^(?:1899|1900)[-/]\d{1,2}[-/]\d{1,2}t?/, "")
 		.replace(/(?:~|〜|から|頃|ごろ|スタート|開始|入店)$/, "");
@@ -260,8 +278,8 @@ export function parseTime(raw: string): TimeResult {
 		return minute <= 2160 ? { minute, fixes: ["time_serial"], issue: null } : invalid;
 	}
 
-	const nextDay = /^(?:翌日?|深夜)/.test(text);
-	text = text.replace(/^(?:翌日?|深夜|早朝)/, "");
+	const nextDay = /^(?:翌[日朝]?|深夜)/.test(text);
+	text = text.replace(/^(?:翌[日朝]?|深夜|早朝)/, "");
 	const half = /^(?:午後|夜|夕方|昼|pm|p\.m\.)|(?:pm|p\.m\.?)$/.exec(text)?.[0];
 	const isMorning = /^(?:午前|朝|am|a\.m\.)|(?:am|a\.m\.?)$/.test(text);
 	text = text.replace(/^(?:午前|午後|夜|夕方|昼|朝|am|pm|a\.m\.|p\.m\.)|(?:am|pm|a\.m\.?|p\.m\.?)$/g, "");
@@ -276,7 +294,8 @@ export function parseTime(raw: string): TimeResult {
 		return minute < 60 && total <= 2160 ? { minute: total, fixes: [], issue: null } : invalid;
 	};
 
-	let m = /^(\d{1,2})[:時.](\d{1,2})(?:分)?(?::?\d{2}(?:\.\d+)?秒?)?$/.exec(text);
+	// «18.5» «18:5» は 18:05 とも 18:30 とも 18:50 とも読めるので読まない
+	let m = /^(\d{1,2})[:時.](\d{2})(?:分)?(?::?\d{2}(?:\.\d+)?秒?)?$/.exec(text);
 	if (m) return ok(shift(Number(m[1])), Number(m[2]));
 	m = /^(\d{1,2})時(?:(半)|(\d{1,2})分?)?$/.exec(text);
 	if (m) return ok(shift(Number(m[1])), m[2] ? 30 : Number(m[3] ?? 0));
@@ -296,7 +315,7 @@ export type TimeRangesResult = {
 };
 
 const TIME_TOKEN =
-	"(?:翌日?|深夜|午前|午後|am|pm)?\\s*(?:\\d{3,4}(?!\\d)|\\d{1,2}(?:[:時.]\\s*(?:\\d{1,2}分?|半)?)?)\\s*(?:am|pm)?";
+	"(?:翌[日朝]?|深夜|午前|午後|am|pm)?\\s*(?:\\d{3,4}(?!\\d)|\\d{1,2}(?:[:時.]\\s*(?:\\d{1,2}分?|半)?)?)\\s*(?:am|pm)?";
 const RANGE_PATTERN = new RegExp(
 	`(${TIME_TOKEN})\\s*(?:-|~|〜|から|to|–|—|―|−|‐|ー|→)+\\s*(${TIME_TOKEN}|ラスト|last)`,
 	"gi",
