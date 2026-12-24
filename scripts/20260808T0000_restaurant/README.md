@@ -65,6 +65,7 @@ dry-runし、同じrun_idを段階的に昇格させます。Cloud Schedulerは�
   │    created_by_source='pipeline' … 9_1 が毎回上書きしてよい行            │
   │    created_by_source='user'     … **9_1 は表示値を絶対に触らない**      │
   │                                    （アプリが POI 押下で作った行）      │
+  │                                    ただし住所/国の **空欄だけ**は埋める │
   │  restaurant_links … 電話/サイト/SNS。open_data 由来だけを              │
   │                     ON CONFLICT DO NOTHING で足す（ユーザー追加を消さない）│
   └────────────────────────────────────────────────────────────────────────┘
@@ -349,29 +350,45 @@ API keyはheaderで送り、query文字列・ID配列・HTTP status・採否だ�
 
 ### 4. SNS料理媒体とcoverage
 
-> ## ⚠️ このステップのスクリプトは **このリポジトリに存在しません**（2026-09-06 確認）
+> ## ⚠️ このステップのスクリプトは **`main` にはありません**（#1273 の作業ブランチに在ります）
 >
-> `4_1_load_social_media.py` / `4_2_build_dish_media_catalog.py` /
-> `9_2_sync_dishes_and_media.py` は、**どのブランチにも、git 履歴のどこにも
-> ありません**（`git log --all -- <path>` が 0 件）。
-> 下のコマンドは **いま実行できません。**
+> **下のコマンドはいま実行できません。** ただし «再現できない» わけではありません。
 >
-> それでも **dev にはこのステップが作ったとしか思えない行があります**
-> （2026-09-05 に 3 回、dishes 47,668 行 / dish_media 167,188 行。
-> `render_type='external_embed'`・`user_id IS NULL`・カテゴリは Wikidata の QID。
-> 実測: [run 34033080376](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34033080376)）。
+> ### 2026-09-06 の «存在しません» は、調べ方を間違えていました（2026-09-09 訂正）
 >
-> **つまり dev の料理データの約 94% は、このリポジトリから再現できません。**
-> 消えたブランチから流したものと思われます。#1779 に記録してあります。
+> 当時は下に書いてある **計画上のファイル名**をそのまま `git log --all` に掛けて、
+> 0 件だったので «どのブランチにも履歴にも無い / 消えたブランチから流した» と結論しました。
+> 実際には **同じ工程が別の名前で実装されていた**だけです。
 >
-> **この節を «動く手順» として読まないでください。** 設計の記録として残しています
-> （入力形式の例 [`social_media.example.csv`](./social_media.example.csv) は実在します）。
+> | 計画上の名前（実在しない） | 実際に在るもの（`claude/instagram-seed-data-poc-te51my`） |
+> | --- | --- |
+> | `4_1_load_social_media.py` | `4_1_discover_sns_accounts.py` |
+> | `4_2_build_dish_media_catalog.py` | `4_2_collect_account_posts.py` / `9_1_build_sns_dish_media_catalog.py` |
+> | `9_2_sync_dishes_and_media.py` | **`9_2_sync_sns_dish_media.py`** |
+>
+> **dev の料理データを書いたのは `9_2_sync_sns_dish_media.py` です。** その docstring が
+> 書き込み先を `dishes` → `dish_media`（`render_type='external_embed'` の器）→
+> `dish_media_external_embeddings` と明記しており、dev に在る行の形
+> （`external_embed` / `user_id IS NULL` / カテゴリは Wikidata の QID）と一致します。
+> `--schema` は dev しか受け付けません。
+>
+> ⚠️ **したがって «約 94% が再現できない» は誤りです。** #1273 がマージされれば `main` からも
+> 再現できます。それまでは上のブランチに在ります。**«消えたブランチ» は存在しません。**
+>
+> **この節を «動く手順» として読まないでください**（名前も引数も上の実物とは違います）。
+> 設計の記録として残しています。入力形式の例
+> [`social_media.example.csv`](./social_media.example.csv) は実在します。
+>
+> ### 教訓
+>
+> **«在るはずのものが無い» と結論する前に、名前ではなく «その工程が何をするか» で探すこと。**
+> 名前で 0 件だったことは «無い» の証拠になりません。
 
 入力はUTF-8 CSVまたはNDJSONです。必要列と例は
 [`social_media.example.csv`](./social_media.example.csv)を参照してください。
 
 ```bash
-# ⚠️ 未実装。このファイルは存在しません
+# ⚠️ この名前のファイルは実在しません（実物は 4_1_discover_sns_accounts.py。引数も違います）
 .venv/bin/python 4_1_load_social_media.py \
   --observed-date 2026-08-12 \
   --input data/social-media-2026-08-12.csv \
@@ -379,11 +396,43 @@ API keyはheaderで送り、query文字列・ID配列・HTTP status・採否だ�
   --source-release 2026-08-12 \
   --license-id official-oembed-terms
 
-# ⚠️ 未実装。このファイルは存在しません
+# ⚠️ この名前のファイルは実在しません（実物は 4_2_collect_account_posts.py / 9_1_build_sns_dish_media_catalog.py）
 .venv/bin/python 4_2_build_dish_media_catalog.py \
   --observed-from 2026-01-01 --observed-to 2026-08-12 \
   --target-per-cell-category 1 --expected-category-count 134
 ```
+
+### 6. 営業時間（#1666）
+
+**Google を 1 回も叩きません。**供給元は OSM と店の公式サイトの 2 つだけです。
+
+```bash
+# OSM の opening_hours を restaurant_opening_hours へ入れる
+.venv/bin/python 6_1_load_osm_opening_hours.py --schema dev --execute
+
+# 公式サイトから «機械で構造化できる割合» を測る（**書き込まない**）
+.venv/bin/python 6_2_measure_official_site_hours.py --schema dev --limit 400
+
+# 測ったうえで実際に取り込む
+.venv/bin/python 6_3_crawl_official_site_hours.py --schema dev --limit 3000 --execute
+```
+
+⚠️ **相手のサイトへ出る処理です。** robots.txt を見て禁止なら取りに行かず、UA を名乗り、
+1 件あたり `--min-interval` 秒（既定 2.0）あけ、**再試行しません**。作法は
+`official_site_crawl.py` に 1 本化してあります。**ここへ書き写さないこと**
+（写すと «測った数字» と «6_3 が入れた行» がずれます）。
+
+⚠️ **`6_2` は測るだけ、`6_3` が入れる**という分担です。`6_2` の `parsed` は
+«構造化できた件数» であって «内容が正しい件数» ではありません。内容の正しさは
+`test_jp_site_opening_hours.py`（実サイトの原文）が担当します。**混ぜて報告しないこと。**
+
+⚠️ **分からないものは推測しません。** 営業時間が読めても定休日が読めなければ
+文章ごと諦めます（時間だけ入れると **休みの日に «開いている» と言う**ことになる）。
+3 値判定（open / closed / unknown）で害があるのは間違った `open` だけです。
+
+dev の実績（2026-09-09 時点）: OSM **13,065 店 / 100,309 行**、
+公式サイト **434 店 / 3,750 行**。日本語ページのうち構造化できたのは **25.4%**
+（[実測](https://github.com/Ayato-kosaka/nanitabeyo/issues/1666#issuecomment-5604319228)）。
 
 ### 8. 品質ゲート
 
@@ -399,6 +448,17 @@ API keyはheaderで送り、query文字列・ID配列・HTTP status・採否だ�
 
 必ず `dev --dry-run`、`dev`、動作確認、`public --dry-run`、`public` の順に進めます。
 dry-runも実際のDMLとconstraint検査をtransaction内で行い、最後にrollbackします。
+
+⚠️ **`db-script-run.yml` から流すときは、下の例に 2 つ足りません。** ローカルは
+`RESTAURANT_PIPELINE_RUN_ID` を env で持てますが、workflow は持てないので
+`--run-id`（→ 上の「GitHub Actions」§3）と、既定が別ディレクトリを指している
+`requirements_path` を明示します。忘れると **27 秒で `ValueError: run_id が
+ありません`** で落ちます（2026-09-24 に踏みました）。
+
+```
+args:              --schema dev --run-id restaurant-2026-08-23
+requirements_path: scripts/20260808T0000_restaurant/requirements.txt
+```
 
 ```bash
 .venv/bin/python 9_1_sync_restaurants.py --schema dev --dry-run
@@ -427,7 +487,7 @@ BigQueryに無いPostgreSQL行は削除しません。`--skip-backup` は復旧�
 「たまたま条件に当たっていないだけ」と区別できないので、実物の PostgreSQL で確かめます。
 
 ```bash
-bash tests/test_9_1_overwrite_guard.sh   # 上書きガード本体（6項目）
+bash tests/test_9_1_overwrite_guard.sh   # 上書きガード本体（8項目）
 bash tests/test_9_9_backfill.sh          # backfill の行選択（5項目）
 ```
 
@@ -443,8 +503,12 @@ bash tests/test_9_9_backfill.sh          # backfill の行選択（5項目）
 ## 保留機能の受け口
 
 - `restaurant_reviews_raw`: rating原値/正規化値、本文、言語、公開状態、権利根拠を保持
-- `restaurant_details_raw`: 営業時間、臨時休業、LO、個室、禁煙、駐車場、子連れ、
+- `restaurant_details_raw`: 臨時休業、LO、個室、禁煙、駐車場、子連れ、
   バリアフリー、Wi-Fi、決済、予約等を `attribute_key` + 型付きvalueで保持
+
+  ⚠️ **営業時間はここから外れました**（#1666）。専用の `restaurant_opening_hours` /
+  `restaurant_hours_exceptions` を持ち、dev へ投入済み・API と画面まで通っています
+  （上の「6. 営業時間」）。**保留機能ではありません。**
 
 どちらも現時点ではcatalog化・PostgreSQL同期・API配信しません。権利と鮮度SLA、優先source、
 競合解決規則が決まってから別stepで昇格します。

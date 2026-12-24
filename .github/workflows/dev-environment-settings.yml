@@ -1,0 +1,83 @@
+name: Dev Environment Settings
+
+# ==============================================================================
+# #2194: 開発環境（API・アプリ）の接続先を、開発用の Supabase プロジェクトへ切り替える。
+# 手順の全体は docs/runbooks/split-development-database.md（手順 12・13）。
+#
+# | operation | 処理 |
+# | --- | --- |
+# | inspect | 現在の設定項目の名称と種類を表示する。値は表示しない |
+# | api | Cloud Run `api-development` の環境変数を登録する。通信の切り替えは api-deploy.yml で行う |
+# | app | EAS の環境 `development` の環境変数を登録する。反映は次回の Web 公開・OTA から |
+#
+# 【設計】対象は開発環境に固定する。本番の設定を変更する処理は、このファイルに追加しない。
+# ==============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "処理の種類"
+        required: true
+        type: choice
+        options: [inspect, api, app]
+
+concurrency:
+  group: dev-environment-settings
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  settings:
+    name: ${{ inputs.operation }}
+    runs-on: ubuntu-latest
+    environment: development
+    timeout-minutes: 15
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Google Cloud へログイン（WIF）
+        if: inputs.operation != 'app'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: inputs.operation != 'app'
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      - uses: pnpm/action-setup@v4
+        if: inputs.operation != 'api'
+      - uses: actions/setup-node@v4
+        if: inputs.operation != 'api'
+        with:
+          node-version: 22
+          cache: pnpm
+      # eas-cli は app.config.ts を評価するため、依存パッケージが必要である
+      - name: 依存パッケージを導入
+        if: inputs.operation != 'api'
+        run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        if: inputs.operation != 'api'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: 設定を確認・登録する
+        env:
+          OPERATION: ${{ inputs.operation }}
+          DATABASE_URL: ${{ secrets.DEV_API_DATABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.DEV_SUPABASE_ANON_KEY }}
+          BUSINESS_TOKEN_SECRET: ${{ secrets.DEV_BUSINESS_TOKEN_SECRET }}
+        run: bash scripts/dev-environment/settings.sh "$OPERATION"

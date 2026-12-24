@@ -27,7 +27,10 @@
 
 const {
 	EXCLUDED_HTTP_STATUSES,
-	TRANSIENT_HTTP_STATUSES,
+	ACCEPTED_QUOTA_EXTERNAL_APIS,
+	ACCEPTED_QUOTA_MESSAGE_PATTERN,
+	EXTERNAL_TRANSIENT_HTTP_STATUSES,
+	FRONTEND_EXCLUDED_HTTP_STATUSES,
 	FP_ALGO_VERSION,
 	GROUP_LIMIT,
 	LOCALE_BREAKDOWN_LIMIT,
@@ -185,8 +188,22 @@ const excludedStatusList = () => EXCLUDED_HTTP_STATUSES.join(", ");
  * #1834 backend（E6）と**同じ定数を共有していたのをやめた**。403 / 404 の除外理由は
  * «公開エンドポイントに外部スキャナが来る» という backend 側の性質で、
  * 自分たちのアプリしか作れない frontend のログには当てはまらない（E4 のコメント参照）。
+ *
+ * ⚠️ #2069 **429 もここから外した。** 理由は constants.js の
+ * `FRONTEND_EXCLUDED_HTTP_STATUSES` にある（同じパターンの 2 例目）。
  */
-const transientStatusList = () => TRANSIENT_HTTP_STATUSES.join(", ");
+const transientStatusList = () => FRONTEND_EXCLUDED_HTTP_STATUSES.join(", ");
+
+/**
+ * external（E7）が «相手が応答した上での一時障害» として除外する HTTP ステータスの SQL リスト。
+ *
+ * ⚠️ #2073 **429 は入っていない。** 理由は constants.js の
+ * `EXTERNAL_TRANSIENT_HTTP_STATUSES` にある（日次クォータの超過は一時障害ではない）。
+ */
+const externalTransientStatusList = () => EXTERNAL_TRANSIENT_HTTP_STATUSES.join(", ");
+
+/** 429 を «承知の上» として除外してよい外部 API 名の SQL リスト */
+const acceptedQuotaApiList = () => ACCEPTED_QUOTA_EXTERNAL_APIS.map((name) => toStringLiteral(name)).join(", ");
 
 /**
  * `sql/error-triage.sql` の全文を生成する。
@@ -346,7 +363,8 @@ extracted AS (
     JSON_VALUE(payloadText, '\$.status')                 AS feHttpStatus,  -- useAPICall.ts:278
     JSON_VALUE(payloadText, '\$.endpoint')               AS feEndpoint,    -- useAPICall.ts:276
     JSON_VALUE(payloadText, '\$.kind')                   AS feKind,        -- useLocationSearch.ts:314
-    JSON_VALUE(payloadText, '\$.timedOut')               AS feTimedOut,    -- useAPICall.ts:279 自前の30秒タイマーだけが立てる
+    JSON_VALUE(payloadText, '\$.timedOut')               AS feTimedOut,    -- useAPICall.ts 自前の30秒タイマーだけが立てる
+    JSON_VALUE(payloadText, '\$.elapsedMs')              AS feElapsedMs,   -- useAPICall.ts #1951 スリープ判別用
     JSON_VALUE(payloadText, '\$.errorPayload.errorCode') AS feErrorCode,
     JSON_VALUE(payloadText, '\$.statusCode')             AS beHttpStatus,  -- api-exception.filter.ts:46
     JSON_VALUE(payloadText, '\$.url')                    AS beUrl          -- api-exception.filter.ts:45
@@ -366,7 +384,7 @@ normalized AS (
     e.ingestedAt, e.userId, e.createdCommitId, e.createdAppVersion,
     e.surface, e.eventName, e.functionName, e.apiName, e.extMethod, e.extStatusCode,
     e.rawMessage, e.extErrorMessage,
-    e.feHttpStatus, e.feKind, e.feTimedOut, e.feErrorCode, e.beHttpStatus,
+    e.feHttpStatus, e.feKind, e.feTimedOut, e.feElapsedMs, e.feErrorCode, e.beHttpStatus,
     (
       SELECT ARRAY_AGG(
 ${normalizeExpression}
@@ -463,12 +481,31 @@ ${pathLocaleExpression}
       --
       --      このファイルの原則どおり «見えるほうの失敗（Issue が立つ）» に倒す。
       --      件数は実測で 18 時間に 4 件なので、ノイズにはならない。
+      --
+      --      ⚠️ #1951 **端末がスリープしたぶんも除外へ戻す。**
+      --      timedOut を外した（上記）ら、今度は «端末がスリープして 30 秒タイマーが
+      --      復帰時に遅れて発火した» ぶんが起票されるようになった（health / reverse-geocoding が典型）。
+      --      本番実測に **2,329 秒 = 39 分**の «タイムアウト» があり、サーバが 39 分かかったのではなく
+      --      端末が寝ていただけである。
+      --      判別は経過時間で行う。自前のタイマーは 30 秒なので、そこから大きく外れた値は
+      --      «タイマー自体が遅れて発火した» ことを意味する。60 秒（上限の 2 倍）を境にする。
+      --      ⚠️ elapsedMs は #1951 で足した新しいキーなので、**古いビルドからは NULL で来る**。
+      --         NULL は «判別できない» なので **除外しない**（見える側の失敗に倒す）。
       WHEN n.surface = 'frontend'
        AND n.eventName = 'api_call_error'
        AND SAFE_CAST(n.feHttpStatus AS INT64) = 0
-       AND IFNULL(n.feTimedOut, '') != 'true'
+       AND (
+             IFNULL(n.feTimedOut, '') != 'true'
+             OR SAFE_CAST(n.feElapsedMs AS INT64) > 60000
+           )
         THEN 'client_network'
-      -- (E4) 一時障害系ステータス。constants.js の TRANSIENT_HTTP_STATUSES が唯一の正
+      -- (E4) 一時障害系ステータス。constants.js の FRONTEND_EXCLUDED_HTTP_STATUSES が唯一の正
+      --
+      --      ⚠️ #2069 **429 を外した。** frontend のログは «自分たちのアプリが呼んだときにしか
+      --      出ない» ので、ここに出る 429 は «自分たち（または使っている外部サービス）が枠を
+      --      使い切った» という意味で、放っておいて直らない。実測（本番 30 日）で
+      --      **2,968 件 / 1,215 ユーザー**が除外されており、同じ期間に Expo 無料枠の超過で
+      --      **OTA 配信が 2 日間 100% 失敗**していたのも起票 0 件だった。#1834 と同じパターン。
       --
       --      ⚠️ #1834 **frontend では 403 / 404 を除外しない**（backend の E6 とは定数を分ける）。
       --      403 / 404 を除外していた理由は «Cloud Run が公開エンドポイントなので外部スキャナの
@@ -478,8 +515,16 @@ ${pathLocaleExpression}
       --      実測: backend の 403/404 は WordPress スキャナ（/wp-json/... /.env /wp-login.php）が
       --      上位を独占しており除外は妥当。frontend の 403/404 は 30 日で **0 行**なので、
       --      外してもノイズは増えない。
+      --
+      --      ⚠️ #2076 **429 は «承知の上» のものだけ除外する。** #2069 で status ごと外したところ、
+      --      #1781 で «枠は上げない» と決着済みの Text Search クォータが毎晩 «影響 57 人 =
+      --      障害規模» として夜間 Error Triage を落とした。本物の障害がその中に埋もれるので、
+      --      名前で分ける。⚠️ frontend に api_name 列は無いので rawMessage で見る
+      --      （実例: "Google Places Text Search API quota exceeded …"）。
       WHEN n.surface = 'frontend'
-       AND SAFE_CAST(n.feHttpStatus AS INT64) IN (${transientStatusList()})
+       AND (SAFE_CAST(n.feHttpStatus AS INT64) IN (${transientStatusList()})
+            OR (SAFE_CAST(n.feHttpStatus AS INT64) = 429
+                AND REGEXP_CONTAINS(IFNULL(n.rawMessage, ''), r'''${ACCEPTED_QUOTA_MESSAGE_PATTERN}''')))
         THEN 'transient_status'
       -- (E5) 端末が現在地を返せない。kind の値集合は denied/timeout/unavailable/unsupported の4値
       --      （locationPermissionError.ts）。denied / timeout / unavailable を除外する。
@@ -520,10 +565,20 @@ ${pathLocaleExpression}
       --      **こちらの出口が塞がれているのか**を区別しない。実際に
       --      「Cloud Run から vt.tiktok.com へ接続できない」（sns-oembed.service.ts の
       --      設計コメント）を人力で突き止める羽目になっており、その間ここは黙っていた。
-      --      408 / 429 / 5xx は «相手が応答した上での一時障害» なので除外のまま残す。
-      --      実測ノイズ: 30 日で 0 行（429 の Google Places クォータだけが該当し、それは除外のまま）。
+      --      408 / 5xx は «相手が応答した上での一時障害» なので除外のまま残す。
+      --
+      --      ⚠️ #2073 **429 は «承知の上» の API 名のときだけ除外する。**
+      --      #1834 は «429 の Google Places クォータだけが該当し、それは除外のまま» と書いて
+      --      意図的に残したが、**status 1 つで括ったせいで «知っている枠» と «知らない枠» が
+      --      一緒に消えていた**。本番 90 日の実測では Text Search の 44,511 件（#1781 で
+      --      «枠は上げない» で決着済み）と並んで **Photos の 3,181 件**があり、後者は
+      --      **78 日間 1 件も起票されないまま** #819 の裏で写真取得の約 14% を落としていた。
+      --      日次クォータの超過はその日ずっと失敗し、原因はこちら側の呼び出し量なので
+      --      «一時障害» ではない。⚠️ 分けられるのは api_name だけである
+      --      （error_message は 429 の行では全件 NULL）。
       WHEN n.surface = 'external'
-       AND (n.extStatusCode IN (408, 429, 502, 503, 504)
+       AND (n.extStatusCode IN (${externalTransientStatusList()})
+            OR (n.extStatusCode = 429 AND n.apiName IN (${acceptedQuotaApiList()}))
             OR REGEXP_CONTAINS(IFNULL(n.extErrorMessage, ''),
                  r'''(ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|fetch failed)'''))
         THEN 'external_transient'

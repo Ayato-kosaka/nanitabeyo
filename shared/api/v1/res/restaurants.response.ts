@@ -13,8 +13,17 @@ import { PaginatedResponse } from "./paginated-response";
  * - `image_url` … Google の写真 URI をそのまま持つ列。Places ToS 3.2.3 で保持できない。
  *   店の画像は `image_path` 由来の `imageUrls` から取る（#1680 / #1902）
  * - `plus_code` … Open Location Code。読み手が 1 つも無く、#1780 で新規保存も止めた
+ * - `address_components` … Google の住所の構造化データ。同じく ToS 3.2.3 で保持できない。
+ *   国は `country_code` 列（dev 実測で 621,964 / 621,976 ＝ 100.00% 充填）、表示住所は
+ *   `address` 列から取る。アプリ側の通貨判定（`getCurrencyCodeFromRestaurant`）は
+ *   **この列が無ければ `country_code` へ落ちる**ので、外しても決まらなくなるのは
+ *   `country_code` も空な 12 行だけで、そこは従来どおりユーザーに選ばせる
  */
-const DROPPED_RESTAURANT_COLUMNS = ["image_url", "plus_code"] as const;
+export const DROPPED_RESTAURANT_COLUMNS = [
+  "image_url",
+  "plus_code",
+  "address_components",
+] as const;
 
 type DroppedRestaurantColumns = (typeof DROPPED_RESTAURANT_COLUMNS)[number];
 
@@ -98,6 +107,31 @@ export type QueryRestaurantBidsResponse = SupabaseRestaurantBids[];
 
 /** GET /v1/restaurants/by-google-place-id のレスポンス型 */
 export type QueryRestaurantsByGooglePlaceIdResponse = RestaurantsEntity;
+
+/**
+ * GET /v1/restaurants/:id/opening-hours のレスポンス型
+ *
+ * #1666 店舗詳細に出す «通常の 1 週間の営業時間»。
+ *
+ * ⚠️ **«いま開いているか» は返さない。** 判定（`resolveOpeningStatus`）は JST 固定で、
+ * 店ごとのタイムゾーンを解決する仕組みがまだ無い（`shared/utils/openingHours.ts` の注記）。
+ * dev には韓国にある店が居るので、JST で «営業中» と書くとその店では嘘になる。
+ * 一方 `opens_at` / `closes_at` は **店の現地時刻**なので、時刻そのものは出してよい。
+ *
+ * ⚠️ 営業時間が 1 件も無い店では `days` が空配列になる。**その場合は欄ごと出さない。**
+ */
+export type GetRestaurantOpeningHoursResponse = {
+	/** 0 = 日曜 … 6 = 土曜の 7 要素。`spans` が空の曜日は **定休**（不明ではない） */
+	days: {
+		dayOfWeek: number;
+		/** その曜日の営業コマ。`HH:MM`（店の現地時刻）。`crossesMidnight` なら閉店は翌日 */
+		spans: { opensAt: string; closesAt: string; crossesMidnight: boolean }[];
+	}[];
+	/** 週の中で実際に採られた出所（`official_site` / `osm` など）。曜日ごとに違いうる */
+	sources: string[];
+	/** いちばん新しい取得時刻（ISO 8601）。データが無ければ null */
+	fetchedAt: string | null;
+};
 
 /** GET /v1/restaurants/:id のレスポンス型 */
 export type GetRestaurantByIdResponse = {

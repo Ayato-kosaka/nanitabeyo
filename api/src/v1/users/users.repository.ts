@@ -99,7 +99,6 @@ type RestaurantColumns = {
   r_latitude: number;
   r_longitude: number;
   r_image_path: string | null;
-  r_address_components: Prisma.JsonValue;
   r_created_at: Date;
 };
 
@@ -107,7 +106,6 @@ type DishColumns = {
   d_id: string;
   d_restaurant_id: string;
   d_category_id: string;
-  d_name: string | null;
   d_created_at: Date;
   d_updated_at: Date;
   d_lock_no: number;
@@ -155,8 +153,8 @@ type MyDishPinRawRow = RestaurantColumns & {
 返り値がそのままクライアントへ出るわけではなく、`RestaurantsEntity` へ畳まれる際に
 落ちるので、既定値で埋めても API の応答は変わらない。
 */
-// #1779 落とす列（image_url / plus_code）は SELECT もしないし、既定値でも埋めない。
-// `ReadableRestaurant` はその 2 列を外した形なので、そのまま満たせる。
+// #1779 落とす列（image_url / plus_code / address_components）は SELECT もしないし、
+// 既定値でも埋めない。`ReadableRestaurant` はその 3 列を外した形なので、そのまま満たせる。
 const toRestaurant = (row: RestaurantColumns): ReadableRestaurant => ({
   source_seed_id: null,
   source_names: [],
@@ -179,7 +177,6 @@ const toRestaurant = (row: RestaurantColumns): ReadableRestaurant => ({
   latitude: row.r_latitude,
   longitude: row.r_longitude,
   image_path: row.r_image_path,
-  address_components: row.r_address_components,
   created_at: row.r_created_at,
 });
 
@@ -249,12 +246,17 @@ export class UsersRepository {
         dish: {
           // #843 の同期メタ。この画面では使わないが型を満たす必要がある
           // （SQL で引かない理由は toRestaurant の申し送りと同じ）
-          data_origin: 'user_or_google',
+          //
+          // #1779 ⚠️ **落とした列（dishes.name / dishes.data_origin）はここにも書かない。**
+          // `PrismaDishes` はもう両方を宣言していないが、この object は `page.map()` を
+          // 通るため **TS の余剰プロパティ検査が効かない**（literal の freshness が失われる）。
+          // そのため «型は緑のまま SQL だけが落ちた列を引き続ける» 状態が作れてしまう。
+          // 実際に 2026-10-13 の夜間で、SQL 側に残っていた呼び名の列が
+          // `column d.name does not exist` を投げ、GET /v1/users/me/dishes が 500 だった。
           synced_at: null,
           id: row.d_id,
           restaurant_id: row.d_restaurant_id,
           category_id: row.d_category_id,
-          name: row.d_name,
           created_at: row.d_created_at,
           updated_at: row.d_updated_at,
           lock_no: row.d_lock_no,

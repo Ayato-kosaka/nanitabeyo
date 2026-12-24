@@ -28,6 +28,7 @@ import {
   QueryRestaurantDishMediaResponse,
   QueryRestaurantsByGooglePlaceIdResponse,
   GetRestaurantByIdResponse,
+  GetRestaurantOpeningHoursResponse,
   ErrorCode,
 } from '@shared/v1/res';
 import { RestaurantsRepository } from './restaurants.repository';
@@ -51,8 +52,17 @@ import {
 import { env } from '../../core/config/env';
 import {
   buildDisplayAddress,
+  countryNameFromCode,
   extractCountryName,
 } from './restaurant-display-address';
+// #1666 «どの出所を採るか» と «曜日ごとの並べ方» は判定側と同じ 1 実装を使う
+import {
+  buildWeeklyOpeningHours,
+  minutesToHhMm,
+  usedHoursSources,
+  type RestaurantOpeningHourRow,
+} from '../../../../shared/utils/openingHours';
+import { timeColumnToMinutes } from './restaurant-opening-status';
 
 @Injectable()
 export class RestaurantsService {
@@ -265,6 +275,20 @@ export class RestaurantsService {
 
     const restaurantData: Prisma.restaurantsCreateInput = {
       google_place_id: googlePlaceId,
+      /*
+        #1671 完了条件「確認された値が `created_by_source='user'` で保存される」。
+
+        ⚠️ **DB の DEFAULT に頼らず、ここで明示する。**
+        列は `NOT NULL DEFAULT 'user'`（20260827T0000）なので、書かなくても結果は同じである。
+        それでも書くのは、この経路が «ユーザーが作った行» であることが
+        **コードから読めない**状態を残さないためで、既定値を変える migration が
+        将来入ったときに、アプリ製の行の意味が黙って変わるのを防ぐ。
+
+        ⚠️ `created_by_source` は **その行を誰が作ったかという不変の履歴**である
+        （migration のコメント）。同期（`9_1`）が作る行は 'pipeline'。ここを
+        取り違えると、ユーザーの店が同期の上書き対象へ落ちる（#1643 の事故）。
+      */
+      created_by_source: 'user',
       // バリデーション済みのため非 null アサーション
       name: confirmed?.name ?? placeDetail.displayName!.text!,
       name_language_code: languageCode,
@@ -284,8 +308,7 @@ export class RestaurantsService {
             subterritory_code: confirmed.subterritoryCode,
           }
         : {}),
-      // 【非推奨カラム】だがスキーマ上必須であれば空文字で維持
-      image_url: '',
+      // #1779 `image_url` は **2026-09-24 に列ごと削除した**（migration 20260924T0100）。
       image_path: null,
       /*
         #1780 【設計】**Google 由来の生データ（addressComponents / plusCode）を保存しない。**
@@ -304,9 +327,8 @@ export class RestaurantsService {
         ⚠️ `plus_code` は **読み手が 1 つも無い**（API レスポンス型にも app-expo にも
         参照ゼロ。2026-09-05 に grep で確認）。保存をやめて失うものは無い。
 
-        列は残す（削除は #1779）。既存行の値もそのまま残す。
+        **2026-09-24 に列ごと削除した**（migration 20260924T0100）。
       */
-      address_components: [] as unknown as Prisma.InputJsonValue,
       // created_at は DB デフォルトがあれば省略可能だが、既存互換のため残す
       created_at: new Date(),
     };
@@ -331,24 +353,38 @@ export class RestaurantsService {
   private buildDraftFromExistingRestaurant(
     existing: PrismaRestaurants,
   ): CreateRestaurantDraftResponse {
-    const addressComponents = Array.isArray(existing.address_components)
-      ? (existing.address_components as unknown as Parameters<
-          typeof buildDisplayAddress
-        >[0])
-      : [];
+    /*
+      #1779 【設計】**既存店の下読みは «列だけ» から作る。**
 
-    // 列が空なら addressComponents から組み立てて初期値にする。
-    // どちらも空なら空欄で出し、ユーザーが 1 から書く
-    const derived = this.locationsService.extractLocationCodes(
-      addressComponents as Parameters<
-        LocationsService['extractLocationCodes']
-      >[0],
-    );
-    const countryCode = existing.country_code || derived.countryCode;
-    const subterritoryCode =
-      existing.subterritory_code || derived.subterritoryCode;
-    const address =
-      existing.address || buildDisplayAddress(addressComponents, countryCode);
+      ここは長く `existing.address_components` を «列が空のときの保険» として読み、
+      `buildDisplayAddress` / `extractLocationCodes` に通していた。その列は
+      Google 由来の住所そのもので、Places ToS 3.2.3 により保持できないので落とす。
+
+      ⚠️ **保険を外すと失うものがある。** dev 実測（2026-09-24 / run 35963398137）:
+
+      | 失うもの | 行数 | 落ちた先 |
+      | --- | ---: | --- |
+      | 住所の初期値 | 1,675（0.27%） | 空欄。ユーザーが 1 から書く |
+      | 国コード | 12 | null。料理の命名が `'en'` へ落ちる |
+      | 州（言語が変わる 7 か国のみ） | 27 | null。その国の第 1 言語が使われる |
+
+      ⚠️ **オープンデータでは埋まらない**ことも実測済み。catalog 側で住所が空の
+      1,666 行は全部 `existing_pg`（= この行自身）が出所で、自分を出所にして
+      回る閉じた輪になっていた。埋まるのは確認ページをユーザーが通ったとき
+      （`fillMissingAddress`）だけである。
+
+      ⚠️ **`addressComponentsJson` はトークンの形として残す**（`'[]'` を入れる）。
+      署名済みトークンの検証が形で決まるため、デプロイ前に発行されたトークンを
+      落とさないためである。中身はもう使わない。
+    */
+    // ⚠️ **`?? null` を省かない。** トークンの形は `subterritoryCode` が
+    //    «null または string» であることを要求する（`isSignedPayloadShape`）。
+    //    列が `undefined` で来ると `JSON.stringify` がキーごと落とし、
+    //    **署名は通るのに検証で «invalid or expired» になる**（作成が 400 で落ちる）。
+    //    以前は `|| derived.subterritoryCode` が undefined を null へ潰していた。
+    const countryCode = existing.country_code ?? null;
+    const subterritoryCode = existing.subterritory_code ?? null;
+    const address = existing.address || '';
 
     const payload: RestaurantDraftTokenPayload = {
       googlePlaceId: existing.google_place_id,
@@ -356,10 +392,8 @@ export class RestaurantsService {
       nameLanguageCode: existing.name_language_code,
       latitude: existing.latitude,
       longitude: existing.longitude,
-      addressComponentsJson: JSON.stringify(addressComponents),
-      plusCodeJson: existing.plus_code
-        ? JSON.stringify(existing.plus_code)
-        : null,
+      addressComponentsJson: '[]',
+      plusCodeJson: null,
       address,
       countryCode,
       subterritoryCode,
@@ -370,6 +404,25 @@ export class RestaurantsService {
       googlePlaceId: existing.google_place_id,
     });
 
+    // #1779 国名は ICU（`Intl.DisplayNames`）で出す。
+    //
+    // ⚠️ **取れなかったことを «見えるように» する。** runtime が小さい ICU で
+    //    組まれていると国名が 1 件も出ず、画面は `JP` とだけ表示する。壊れてはいない
+    //    ので誰も報告せず、**オーナーが踏むまで気づけない**形になる
+    //    （CLAUDE.md「見えないものは «無い» ではない」）。
+    //    国コードは自社パイプラインが入れた ISO なので、ここは通常 0 件である。
+    const countryName = countryNameFromCode(
+      countryCode,
+      existing.name_language_code,
+    );
+    if (countryCode && !countryName) {
+      this.logger.warn('CountryNameNotResolved', 'createRestaurantDraft', {
+        restaurantId: existing.id,
+        countryCode,
+        nameLanguageCode: existing.name_language_code,
+      });
+    }
+
     return {
       draft: {
         googlePlaceId: payload.googlePlaceId,
@@ -377,10 +430,11 @@ export class RestaurantsService {
         nameLanguageCode: payload.nameLanguageCode,
         latitude: payload.latitude,
         longitude: payload.longitude,
-        addressComponents,
+        addressComponents: [],
         address,
         countryCode,
-        countryName: extractCountryName(addressComponents),
+        // #1779 国名は `country_code` 列から ICU で出す。Google の longText に頼らない
+        countryName,
       },
       draftToken: signRestaurantDraftToken(
         payload,
@@ -815,6 +869,68 @@ export class RestaurantsService {
     return {
       data: dishMediaEntryItemsResult.items,
       nextCursor: dishMediaByRestaurant.nextCursor,
+    };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* GET /v1/restaurants/:id/opening-hours                               */
+  /* ------------------------------------------------------------------ */
+  /**
+   * #1666 店舗詳細に出す «通常の 1 週間の営業時間»。
+   *
+   * ⚠️ **«いま開いているか» は返さない。** 判定は JST 固定で、店ごとのタイムゾーンを
+   * 解決する仕組みがまだ無い（`shared/utils/openingHours.ts` の注記）。dev には韓国に
+   * ある店が居るので、JST で «営業中» と書くとその店では嘘になる。時刻そのものは
+   * 店の現地時刻なので出してよい。
+   *
+   * ⚠️ **店が存在しなくても 404 にしない。** 呼び出し側（店舗詳細）は既に店を持っている。
+   * 「営業時間を知らない」と「店が無い」を別の失敗として扱わせる理由が無く、
+   * どちらでも画面は «欄を出さない» になる。
+   */
+  async getRestaurantOpeningHours(
+    restaurantId: string,
+  ): Promise<GetRestaurantOpeningHoursResponse> {
+    const rows = await this.prisma.withTransaction(
+      (tx: Prisma.TransactionClient) =>
+        this.repo.findRestaurantOpeningHours(tx, restaurantId),
+    );
+
+    this.logger.debug('GetRestaurantOpeningHours', 'getRestaurantOpeningHours', {
+      restaurantId,
+      rowCount: rows.length,
+    });
+
+    if (rows.length === 0) return { days: [], sources: [], fetchedAt: null };
+
+    const hourRows: RestaurantOpeningHourRow[] = rows.map((row) => ({
+      source: row.source,
+      dayOfWeek: row.day_of_week,
+      opensAtMinutes: timeColumnToMinutes(row.opens_at),
+      closesAtMinutes: timeColumnToMinutes(row.closes_at),
+      crossesMidnight: row.crosses_midnight,
+    }));
+
+    const days = buildWeeklyOpeningHours(hourRows).map((day) => ({
+      dayOfWeek: day.dayOfWeek,
+      spans: day.spans.map((span) => ({
+        opensAt: minutesToHhMm(span.opensAtMinutes),
+        closesAt: minutesToHhMm(span.closesAtMinutes),
+        crossesMidnight: span.crossesMidnight,
+      })),
+    }));
+
+    const fetchedAt = rows
+      .map((row) => row.fetched_at)
+      .reduce<Date | null>(
+        (latest, current) =>
+          latest === null || current > latest ? current : latest,
+        null,
+      );
+
+    return {
+      days,
+      sources: usedHoursSources(hourRows),
+      fetchedAt: fetchedAt?.toISOString() ?? null,
     };
   }
 

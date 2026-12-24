@@ -6,15 +6,21 @@ production workflow を dispatch する直前に `--ref` を決めるために�
 
 この表と実装がズレたら、**この表が正**である。ズレを見つけたらその場で直す。
 
+**この表は workflow 側で機械的に強制されている**（2026-09-10〜）。production を出す 5 つの
+workflow は、いずれも先頭で `github.ref_name` を検査して、表と違う ref なら実行を落とす。
+それまでこの表は**文書にしか無く**、実際に production チャンネルへの OTA が release ではない
+作業ブランチから流れた。ref を増やす・変えるときは、表と各 workflow の先頭ステップを
+**同じ PR で**直すこと。
+
 ## 面ごとのデプロイ元
 
-| 面     | 本番の ref    | workflow                      | production input                               | ref をどう進めるか                            |
-| ------ | ------------- | ----------------------------- | ---------------------------------------------- | --------------------------------------------- |
-| native | `release/X.Y` | `eas-build-submit-prod.yml`   | `platform=all\|ios\|android`                   | main を PR で `release/X.Y` へ統合            |
-| OTA    | `release/X.Y` | `eas-update.yml`              | `channel=production`                           | 配信対象の release へ PR で反映               |
-| web    | **`web`**     | `firebase-hosting-deploy.yml` | `target=production`                            | main を PR で `web` へ統合                    |
-| API    | **`main`**    | `api-deploy.yml`              | `target=production`                            | main へマージした時点でいつでも出せる（下記） |
-| DB     | **`main`**    | `db-migrate.yml`              | `target_schema=public` + `confirm_public=true` | main へマージした migration が対象            |
+| 面     | 本番の ref    | workflow                      | production input                                           | ref をどう進めるか                            |
+| ------ | ------------- | ----------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
+| native | `release/X.Y` | `eas-build-submit-prod.yml`   | `platform=all\|ios\|android`                               | main を PR で `release/X.Y` へ統合            |
+| OTA    | `release/X.Y` | `eas-update.yml`              | `channel=production`                                       | 配信対象の release へ PR で反映               |
+| web    | **`web`**     | `firebase-hosting-deploy.yml` | `target=production`                                        | main を PR で `web` へ統合                    |
+| API    | **`main`**    | `api-deploy.yml`              | `target=production`                                        | main へマージした時点でいつでも出せる（下記） |
+| DB     | **`main`**    | `db-migrate.yml`              | `target_schema=public` + `confirm_public=true` + `to_file` | main へマージした migration が対象            |
 
 ⚠️ **`web` は `release/X.Y` ではない。** ここを取り違えると、native のリリース作業の流れで
 そのまま web も release ブランチから出てしまう。実際に 2026-09-02 に起きた（後述）。

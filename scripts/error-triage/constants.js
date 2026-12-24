@@ -135,6 +135,24 @@ const PANIC_THRESHOLD = 50;
 const GRACE_HOURS = 24;
 /** 猶予後にこの件数以上出ていないと reopen しない（#1198 §5-A(2)）。 */
 const MIN_EVENTS_REOPEN = 3;
+/**
+ * 「旧ビルド滞留」を理由に reopen を抑止してよい期限（close からの日数）。
+ *
+ * ⚠️ この定数が無かったせいで、**close した Issue が永久に reopen されなくなる**事故が起きた。
+ * 2026-09-10 に close した #1808（web の findNodeHandle）は、09-13〜15 に 14 人が踏んでも
+ * 1 件も起票されなかった。イベントの build は全件 2bce1a3d（09-04）で、close（09-10）より
+ * 古いため「ユーザーが更新していないだけ」と判定され続けたからである。
+ *
+ * この抑止はネイティブの前提（ユーザーが更新するまで旧ビルドが動く）に立っているが、
+ * **web は全員が同じ 1 本を読むので「更新していない人が残る」が起きない**。web が古いのは
+ * サイトそのものが古いということで、放っておいても解消しない。ログに web / native を
+ * 区別する列は無い（jsonPayload に platform が無い）ので、surface では切り分けられない。
+ *
+ * そこで「そのうち消えるはず」という**楽観的な読みに期限を切る**。期限を過ぎてもなお
+ * 閾値以上出ているなら、その物語は外れているので人間が見るべきである。
+ * 本当に旧ビルド滞留なら、reopen されたものに `err/skip` を付ければ恒久的に止まる。
+ */
+const STALE_BUILD_SUPPRESSION_DAYS = 7;
 
 // ---------------------------------------------------------------------------
 // PR3: GitHub 同期側の定数
@@ -199,6 +217,95 @@ const CREATE_RECHECK_DELAY_MS = 3000;
 const TRANSIENT_HTTP_STATUSES = Object.freeze([401, 408, 425, 426, 429]);
 
 /**
+ * frontend（E4）がトリアージ対象から除外する HTTP ステータス。
+ *
+ * ⚠️ #2069 **429 を外した。** これは `TRANSIENT_HTTP_STATUSES` から 429 を抜いたものであって、
+ * あちらは書き換えていない（あちらは `app-expo/lib/logQueue.ts` と «ログの再送をするか» を
+ * 揃えるための定義で、429 は再送が正しい）。
+ *
+ * 外した理由は #1834 と同じパターンである: **相手側の一時的な都合を前提にした除外が、
+ * 恒久的な自分側の失敗も一緒に飲み込んでいた。** frontend のログは
+ * «自分たちのアプリが呼んだときにしか出ない» ので、そこに出る 429 は
+ * **自分たち（または自分たちが使っている外部サービス）が枠を使い切った**という意味であり、
+ * 放っておいて直るものではない。
+ *
+ * 実測（本番 30 日 / #2069）: frontend の `api_call_error` 429 は **2,968 件 / 1,215 ユーザー**で、
+ * `/my-dishes` や `/search/dish-categories` といった通常の画面に出ている。1 件も起票されていなかった。
+ * 同じ期間、Expo 無料枠の枠超過で **OTA 配信が 2 日間 100% 失敗**していたのも誰も知らなかった。
+ *
+ * 401 / 408 / 425 / 426 は残す。401 は flush 中のトークン失効レース（E2 も別途扱う）、
+ * 408 は経路タイムアウト、425 はリプレイ懸念の再送要求、426 はアプリバージョン起因で、
+ * **どれも «放っておくと直らない» の反例が実データで出ていない**。出たら同じように外す。
+ *
+ * backend（E6）は `EXCLUDED_HTTP_STATUSES` のまま 429 を除外する。あちらは公開エンドポイントで
+ * 外部からの呼び出しにレート制限が当たるので、自分たちの枠の話とは別である。
+ */
+const FRONTEND_EXCLUDED_HTTP_STATUSES = Object.freeze(TRANSIENT_HTTP_STATUSES.filter((status) => status !== 429));
+
+/**
+ * external（E7）が «相手が応答した上での一時障害» として除外する HTTP ステータス。
+ *
+ * ⚠️ #2073 **429 をここから外した。** #1834 は «429 の Google Places クォータだけが該当し、
+ * それは除外のまま» と書いて意図的に残したが、**status 1 つで括ったせいで «知っている枠» と
+ * «知らない枠» が一緒に消えていた。**
+ *
+ * 実測（本番 90 日 / external_api_logs の `status_code = 429`）:
+ *
+ * | api_name | 件数 | 最終 |
+ * | --- | ---: | --- |
+ * | Google Places Text Search API | 44,511 | 09-26（継続中） |
+ * | **Google Places Photos API** | **3,181** | 09-13 |
+ *
+ * 前者は #1781 で «枠は上げない» と決着済みの既知の状態である。**後者は誰も知らなかった。**
+ * 78 日間 1 件も起票されないまま #819（「bulk-import した画像の読み込みが遅い」）の裏で
+ * 写真取得の約 14% を落としていた。**日次クォータの超過は «一時障害» ではない**
+ * （その日は以後ずっと失敗し、原因はこちら側の呼び出し量である）。
+ *
+ * だから 429 は `ACCEPTED_QUOTA_EXTERNAL_APIS` に載っている API のときだけ除外する。
+ *
+ * ⚠️ `extErrorMessage` では分けられない。`external_api_logs.error_message` は列としては
+ * 存在するが 429 の行では **全件 NULL** で、生成 SQL も `CAST(NULL AS STRING)` を入れている。
+ * 分けられるのは `api_name` だけである。
+ */
+const EXTERNAL_TRANSIENT_HTTP_STATUSES = Object.freeze([408, 502, 503, 504]);
+
+/**
+ * 429（クォータ超過）を «承知の上» として除外してよい外部 API の名前。
+ *
+ * ⚠️ **ここへ足すのは «枠を上げない» という判断が下りているものだけ**にする。
+ * 足すと、その API の枠超過は二度と起票されない。
+ *
+ * - `Google Places Text Search API` … #1781 で «枠は上げない» で確定（2026-09-23）。
+ *   #843 そのものが «Google 依存を外す» ための課題なので、枠超過は課題の動機であって新しい不具合ではない。
+ */
+const ACCEPTED_QUOTA_EXTERNAL_APIS = Object.freeze(['Google Places Text Search API']);
+
+/**
+ * 429（クォータ超過）を «承知の上» として除外してよい **frontend** の条件。
+ *
+ * ⚠️ #2076 **#2070 で frontend の 429 を除外しないようにしたが、括り方が広すぎた。**
+ * 2026-09-26 の夜間 Error Triage が **影響ユーザー 57 人（しきい値 50）** で落ちた。中身は
+ *
+ *     api_call_error / /search/dish-categories / 429 /
+ *     route: /v1/dishes/bulk-import / errorCode: EXTERNAL_QUOTA_EXCEEDED /
+ *     "Google Places Text Search API quota exceeded …"
+ *
+ * で、**#1781 で «枠は上げない» と決着済みの Text Search クォータ**だった。
+ * これを毎晩 «障害規模» として鳴らすと、**本物の障害がその中に埋もれる**（#1946 で 6 日間
+ * 気づけなかったのと同じ形を、こちらから作ることになる）。
+ *
+ * ⚠️ だからといって 429 をまた status ごと除外に戻さない。#2069 の実測どおり
+ * frontend の 429 は «自分たちが枠を使い切った» で放っておいて直らない。**承知の上のものだけ**
+ * を名前で除外する。`ACCEPTED_QUOTA_EXTERNAL_APIS` と同じ配列から組むので、正は 1 箇所である。
+ *
+ * ⚠️ frontend では `api_name` 列が無い。使えるのは `rawMessage` だけで、そこに外部 API の名前が
+ * そのまま入っている（上の実例）。
+ */
+const ACCEPTED_QUOTA_MESSAGE_PATTERN = ACCEPTED_QUOTA_EXTERNAL_APIS.map((name) =>
+	name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+).join('|');
+
+/**
  * トリアージ対象から除外する HTTP ステータス（横断レビュー §6-4 / S3 の結論）。
  *
  * = TRANSIENT_HTTP_STATUSES + 403 + 404。
@@ -216,6 +323,25 @@ const TRANSIENT_HTTP_STATUSES = Object.freeze([401, 408, 425, 426, 429]);
  * frontend の 404 は «存在しない URL を自分で叩いた» ＝ 実バグである。
  */
 const EXCLUDED_HTTP_STATUSES = Object.freeze([...TRANSIENT_HTTP_STATUSES, 403, 404].sort((a, b) => a - b));
+
+/**
+ * 「これは障害だ」と見なす影響ユーザー数のしきい値（1 run = 25h 窓）。
+ *
+ * #1946 の反省から入れた。2026-09-04〜09-09 の 6 日間、`/v1/dish-media/search` が
+ * 本番 DB にテーブルが無いせいで 500 を返し続け、**1 日あたり 68〜151 ユーザー**が踏んでいた。
+ * Issue（#1853）は初日に立っていたのに、**38 件の中に埋もれて 6 日間気づかれなかった。**
+ *
+ * 原因は「起票はするが、重大さを区別しない」ことだった。480 ユーザーの全滅も
+ * 1 ユーザーの単発も «Issue が 1 件増えた» として同じ見え方になる。
+ *
+ * このしきい値を超えるグループを起票 / reopen したら run を **失敗させる**。
+ * 定期実行の失敗は GitHub が通知するので、«Issue が増えた» ではなく «壊れた» として届く。
+ *
+ * 50 という値の根拠: 直近の平常時のアクティブユーザーは 1 日 200〜400 人程度なので、
+ * 50 人は «1 割以上が踏んでいる» 水準にあたる。#1946 は初日から 151 人だった。
+ * 誤報を出すくらいなら見落とす、という向きには倒していない。**見落とす方が高くつく。**
+ */
+const SEV_ALERT_USER_THRESHOLD = 50;
 
 /** 除外理由の識別子（runSummary.excludedBreakdown の reason に載る値）。 */
 const EXCLUSION_REASONS = Object.freeze([
@@ -243,12 +369,14 @@ module.exports = Object.freeze({
 	LOCALE_BREAKDOWN_LIMIT,
 	MAX_BYTES_BILLED,
 	CREATE_LIMIT,
+	SEV_ALERT_USER_THRESHOLD,
 	REOPEN_LIMIT,
 	BODY_UPDATE_LIMIT,
 	REKEY_LIMIT,
 	PANIC_THRESHOLD,
 	GRACE_HOURS,
 	MIN_EVENTS_REOPEN,
+	STALE_BUILD_SUPPRESSION_DAYS,
 	PARENT_ISSUE_NUMBER,
 	TRIAGE_LABEL,
 	SKIP_LABEL,
@@ -261,6 +389,10 @@ module.exports = Object.freeze({
 	GET_RETRY_LIMIT,
 	CREATE_RECHECK_DELAY_MS,
 	TRANSIENT_HTTP_STATUSES,
+	FRONTEND_EXCLUDED_HTTP_STATUSES,
+	EXTERNAL_TRANSIENT_HTTP_STATUSES,
+	ACCEPTED_QUOTA_EXTERNAL_APIS,
+	ACCEPTED_QUOTA_MESSAGE_PATTERN,
 	EXCLUDED_HTTP_STATUSES,
 	EXCLUSION_REASONS,
 });

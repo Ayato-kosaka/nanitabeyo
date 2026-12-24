@@ -38,6 +38,7 @@ import { useLogger } from "@/hooks/useLogger";
 import { useScreenTrace } from "@/hooks/useScreenTrace";
 import i18n from "@/lib/i18n";
 import type { DeleteMeResponse } from "@shared/api/v1/res";
+import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function AccountSettingsScreen() {
 	const styles = useThemedStyles(createStyles);
@@ -68,14 +69,22 @@ export default function AccountSettingsScreen() {
 		logFrontendEvent({
 			event_name: "account_settings_back_pressed",
 			error_level: "log",
-			payload: { canGoBack: router.canGoBack() },
+			payload: { canDismiss: router.canDismiss() },
 		});
-		if (router.canGoBack()) {
+		// #1404 【バグ】`canGoBack()` は `(tabs)` 配下だとタブ履歴まで数え、URL 直リンク着地でも
+		// true を返す。すると下の replace（履歴が無いときの保険）が働かず、戻るが検索タブへ飛ぶ。
+		// «スタックが 2 枚以上あるか» だけを見る `canDismiss()` を使うこと
+		//（規約の正は同ディレクトリの `edit.tsx` の同名コメント）。
+		if (router.canDismiss()) {
 			router.back();
 			return;
 		}
 		router.replace({ pathname: "/[locale]/(tabs)/profile", params: { locale } });
 	}, [lightImpact, logFrontendEvent, locale]);
+
+	// #1961 システムの戻る（Android）も、この画面の戻る導線へ倒す。
+	// 繋がないと、共有リンクで着地したときスタックが 1 枚なので OS がアプリを終了する。
+	useAndroidHardwareBack(handleBack);
 
 	// ログアウト処理を実行
 	// #950 【仕様】破壊的操作(セッション破棄)のため、押下直後に実行せず確認ダイアログを挟む

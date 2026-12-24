@@ -1,0 +1,138 @@
+# 本番ログ（BigQuery）へ **任意の読み取り SQL** を 1 本流して、結果を Artifact で持ち帰る。
+#
+# ■ なぜ要るか
+#   生ログへ降りる経路が «セッションの BigQuery コネクタ» しか無く、2026-12-21 にそれが
+#   再サインインを要求した時点で、error-triage の Issue を «件数» までしか追えなくなった
+#   （#1196 の棚卸しコメント）。一方で**本番ログの READER を持つ資格情報は CI 側に既にある**
+#   （`error-triage.yml` が使っている WIF / `secrets.GCP_TRIAGE_SERVICE_ACCOUNT`）。
+#   足りないのは «その資格情報で任意の SELECT を流す入口» だけだったので、ここに置く。
+#
+#   `db-script-run.yml` の SA（`feature-correction-writer@`）は `nanitabeyo_logs_prod` を読めず、
+#   2026-10-04 に 403 を実測済み。**SA の権限を広げる提案はしない**
+#   （`scripts/ops-checks/measure_google_fallback_rate.py` の冒頭に経緯がある）。
+#
+# ■ 課金（.codex/bigquery/safety-policy.md）
+#   この Workflow は上限を**自前で実装しない**。`scripts/error-triage/query.js` が
+#   `scripts/error-triage/bq.js` の関数をそのまま呼ぶので、起票パイプラインと同じ
+#   2 段ガードが効く。
+#     1. `maximumBytesBilled` をバイパス不能な定数として常に載せる
+#     2. dry run（課金なし）で見積もり、上限超えなら**本クエリを投げずに終わる**
+#   ⚠️ したがって、ここの inputs に «上限» を足してはいけない。足した瞬間に上限でなくなる。
+#
+# ■ 書き込めないこと
+#   - SA は dataset の READER だけ（書き込み権限が無い）
+#   - その**前**に `query.js` が `SELECT` / `WITH` 以外と複文を弾く（ユニットテストで固定）
+#   - この Workflow には `issues: write` も `contents: write` も無い
+
+name: BigQuery 読み取りクエリ
+
+on:
+  workflow_dispatch:
+    inputs:
+      sql_file:
+        description: "リポジトリルートからの SQL ファイルパス（例: scripts/error-triage/sql/error-triage.sql）。sql とどちらか一方"
+        required: false
+        default: ""
+        type: string
+      sql:
+        description: "直接書く SQL。sql_file とどちらか一方。SELECT / WITH で始まる 1 文のみ"
+        required: false
+        default: ""
+        type: string
+      max_rows:
+        description: "ログへ出す行数の上限（全件は Artifact 側に入る）"
+        required: false
+        default: "200"
+        type: string
+      dry_run:
+        description: "true なら見積もりだけ出して本クエリは流さない"
+        required: false
+        default: false
+        type: boolean
+
+# 見積もりを無視した連打を防ぐ。重い窓を 2 本同時に流さない。
+concurrency:
+  group: bq-query
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  query:
+    name: 読み取りクエリを 1 本流す
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # WIF（OIDC）に必須
+      # ★ issues / contents の write は与えない。この Job は GitHub へ何も書かない。
+
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      # scripts/error-triage は runtime 依存パッケージがゼロ（node:crypto / node:fs / 組み込み fetch のみ）
+      - name: Node.js をセットアップ
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      # error-triage.yml の plan と同じ read-only SA を借用する
+      # （error-triage-reader@: roles/bigquery.jobUser と dataset nanitabeyo_logs_prod の READER だけ）
+      - name: Google Cloud へ認証（WIF）
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_TRIAGE_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      - name: クエリを流す
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          BQ_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          SQL_FILE: ${{ inputs.sql_file }}
+          SQL_TEXT: ${{ inputs.sql }}
+          MAX_ROWS: ${{ inputs.max_rows }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/bq-query
+          args=(--out /tmp/bq-query/result.json --max-rows "$MAX_ROWS")
+          if [ -n "$SQL_FILE" ] && [ -n "$SQL_TEXT" ]; then
+            echo "::error::sql_file と sql は、どちらか一方だけを指定してください"
+            exit 1
+          elif [ -n "$SQL_FILE" ]; then
+            args+=(--sql-file "$SQL_FILE")
+          elif [ -n "$SQL_TEXT" ]; then
+            args+=(--sql "$SQL_TEXT")
+          else
+            echo "::error::sql_file か sql のどちらかが要ります"
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          node scripts/error-triage/query.js "${args[@]}" | tee /tmp/bq-query/stdout.txt
+
+      - name: 結果を Job Summary へ
+        if: always()
+        run: |
+          {
+            echo '## BigQuery 読み取りクエリ'
+            echo
+            echo '```'
+            head -c 60000 /tmp/bq-query/stdout.txt 2>/dev/null || echo '(出力なし)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 結果を Artifact として保存
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bq-query-${{ github.run_id }}
+          path: /tmp/bq-query/
+          if-no-files-found: warn
+          retention-days: 14
