@@ -67,6 +67,8 @@ export const API_ERROR_STATUS = {
 	NOT_READY_TO_PUBLISH: 409,
 	CHANGE_REQUEST_PENDING: 409,
 	VERIFICATION_NOT_PENDING: 409,
+	/** 同じ店の持ち主を、いま運営が確かめている */
+	OWNERSHIP_IN_DISPUTE: 409,
 	STEP_UP_NOT_APPLICABLE: 409,
 	/** 店のページと結び付いていない店（練習用・申請中）。メニューと写真を持てない */
 	STORE_NOT_LINKED: 409,

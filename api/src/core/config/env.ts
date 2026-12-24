@@ -179,10 +179,30 @@ const envSchema = z.object({
    */
   STATIC_MASTER_LOCAL_DIR: z.string().optional(),
   /**
+   * #2194 店が上げた画像を、公開用のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
+   * 本番では効かない。`BUSINESS_MEDIA_BASE_URL` は画像の URL の前半（未設定なら公開用の CDN）。
+   */
+  BUSINESS_MEDIA_LOCAL_DIR: z.string().optional(),
+  BUSINESS_MEDIA_BASE_URL: z.string().url().optional(),
+  /**
    * #2194 Google の API（Places / Geocoding / Custom Search）の代わりに呼ぶ宛先。例: `http://localhost:4400`
    * 手元と試験で、本物を呼ばずに代役の応答を返すため。未設定なら Google へ行く。本番では効かない。
    */
   GOOGLE_API_ORIGIN: z.string().url().optional(),
+  /**
+   * #2197 決済の相手。`fake` = お試し（お金は動かない） / `stripe` = 本物 / `off` = 使わない（口は 503）。
+   * 未設定なら、本番は `off`、ほかは `fake`。取り違え（本番でお試し・本番以外で本番の鍵）は起動時に止める
+   * （v1/business/payments/gateway/payment-gateways.ts）。
+   */
+  PAYMENTS_PROVIDER: z.enum(['off', 'fake', 'stripe']).optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_PUBLISHABLE_KEY: z.string().optional(),
+  /** 通知の送り先は 3 つあり、署名の秘密も別々（当社の口座・店の口座・店の口座の審査） */
+  STRIPE_WEBHOOK_SECRET_PLATFORM: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET_CONNECT: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET_ACCOUNTS: z.string().optional(),
+  /** #2194 店向けの画面と客の予約の画面の URL の前半。客へ送るリンクに使う。未設定ならリンクを作れない */
+  BUSINESS_WEB_BASE_URL: z.string().url().optional(),
 });
 
 /**

@@ -1,0 +1,447 @@
+import { createHash } from 'node:crypto';
+import type { TestCard } from '@shared/contracts/payments';
+import type { Prisma } from '../../../../../../shared/prisma/client';
+import type { BusinessTransaction } from '../../../../core/business';
+import {
+  type AccountSnapshot,
+  type GatewayDispute,
+  type GatewayIntent,
+  GatewayRejectedError,
+  type IntentRef,
+  type MockControls,
+  type PaymentGateway,
+} from './payment-gateway';
+
+const DAY = 86_400_000;
+
+/** 試し用のカードの結果。決済会社が公開しているテスト用のカードと同じ動きにする */
+const CARDS: Readonly<
+  Record<
+    TestCard,
+    {
+      brand: string;
+      last4: string;
+      /** 登録・支払いの画面で、本人確認が出る */
+      needsAuthentication?: boolean;
+      /** 画面の入力で断られる */
+      declinesOnEntry?: string;
+      /** 客のいない所での請求が断られる */
+      declinesLater?: string;
+    }
+  >
+> = {
+  success: { brand: 'visa', last4: '0003' },
+  success_jcb: { brand: 'jcb', last4: '0000' },
+  authentication_on_setup: {
+    brand: 'visa',
+    last4: '3155',
+    needsAuthentication: true,
+  },
+  authentication_always: {
+    brand: 'visa',
+    last4: '3184',
+    needsAuthentication: true,
+    declinesLater: 'authentication_required',
+  },
+  charge_declined: {
+    brand: 'visa',
+    last4: '0341',
+    declinesLater: 'generic_decline',
+  },
+  insufficient_funds: {
+    brand: 'visa',
+    last4: '3178',
+    needsAuthentication: true,
+    declinesLater: 'insufficient_funds',
+  },
+  declined: {
+    brand: 'visa',
+    last4: '0002',
+    declinesOnEntry: 'generic_decline',
+  },
+};
+
+type FakeIntent = Omit<GatewayIntent, 'refunds'> & {
+  type: 'intent';
+  accountId: string;
+  isManualCapture: boolean;
+  refunds: GatewayIntent['refunds'];
+  testCard: TestCard | null;
+  /** 同じ鍵の呼び出しを 2 回効かせない */
+  doneKeys: string[];
+};
+type FakeCard = {
+  type: 'card';
+  testCard: TestCard;
+  isDetached: boolean;
+  /** 残高不足のカードは、2 回目の請求から通る（給料日のあと、のように） */
+  attempts: number;
+};
+type FakeAccount = AccountSnapshot & { type: 'account' };
+type FakeDispute = GatewayDispute & { type: 'dispute' };
+type FakeObject = FakeIntent | FakeCard | FakeAccount | FakeDispute;
+
+/**
+ * #2197 お試しの相手。お金は動かず、外にもつながらない。
+ *
+ * 【設計】本物と同じ «いまの姿» を返すので、店の操作・台帳・請求の判定は 1 行も分けずに通る。
+ * API は何台も動くので、姿は DB（`payments.provider_events` の `mock.object`）に置く。
+ * カード番号は受け取らない。選んだ «カードの種類» だけを覚える。
+ */
+export class FakeGateway implements PaymentGateway, MockControls {
+  readonly provider = 'mock';
+  readonly isLive = false;
+  readonly publishableKey = null;
+
+  constructor(private readonly transaction: BusinessTransaction) {}
+
+  createSetup: PaymentGateway['createSetup'] = (input) =>
+    this.openIntent('seti', input.idempotencyKey, {
+      accountId: input.accountId,
+      kind: 'setup',
+      paymentId: input.tags.paymentId,
+      customerId: idFrom('cus', input.idempotencyKey),
+    });
+
+  createAuthorization: PaymentGateway['createAuthorization'] = (input) =>
+    this.openIntent('pi', input.idempotencyKey, {
+      accountId: input.accountId,
+      kind: 'payment',
+      paymentId: input.tags.paymentId,
+      amountMinor: input.amountMinor,
+      isManualCapture: true,
+    });
+
+  chargeSaved: PaymentGateway['chargeSaved'] = async (input) => {
+    const opened = await this.openIntent('pi', input.idempotencyKey, {
+      accountId: input.accountId,
+      kind: 'payment',
+      paymentId: input.tags.paymentId,
+      amountMinor: input.amountMinor,
+      customerId: input.customerId,
+    });
+    return this.chargeCard(
+      { accountId: input.accountId, kind: 'payment', id: opened.id },
+      input.paymentMethodId,
+      input.idempotencyKey,
+    );
+  };
+
+  retryCharge: PaymentGateway['retryCharge'] = (input) =>
+    this.chargeCard(input, input.paymentMethodId, input.idempotencyKey);
+
+  retrieve: PaymentGateway['retrieve'] = async (ref) => {
+    const intent = await this.read<FakeIntent>(ref.id);
+    if (intent?.type !== 'intent' || intent.accountId !== ref.accountId) {
+      throw new GatewayRejectedError('resource_missing');
+    }
+    return view(intent);
+  };
+
+  capture: PaymentGateway['capture'] = (input) =>
+    this.changeIntent(input, input.idempotencyKey, (intent) => {
+      if (intent.state !== 'authorized') {
+        throw new GatewayRejectedError('payment_intent_unexpected_state');
+      }
+      if (
+        intent.captureBeforeMs !== null &&
+        intent.captureBeforeMs < Date.now()
+      )
+        throw new GatewayRejectedError('charge_expired_for_capture');
+      return {
+        state: 'succeeded',
+        capturedMinor: Math.min(input.amountMinor, intent.amountMinor),
+        feeMinor: 0,
+      };
+    });
+
+  cancel: PaymentGateway['cancel'] = (ref) =>
+    this.changeIntent(ref, null, (intent) =>
+      intent.state === 'succeeded' || intent.state === 'card_saved'
+        ? {}
+        : { state: 'cancelled' },
+    );
+
+  refund: PaymentGateway['refund'] = (input) =>
+    this.changeIntent(input, input.idempotencyKey, (intent) => {
+      if (intent.capturedMinor - intent.refundedMinor < input.amountMinor) {
+        throw new GatewayRejectedError('charge_already_refunded');
+      }
+      return {
+        refundedMinor: intent.refundedMinor + input.amountMinor,
+        refunds: [
+          ...intent.refunds,
+          {
+            id: idFrom('re', input.idempotencyKey),
+            refundId: input.refundId || null,
+            amountMinor: input.amountMinor,
+            status: 'succeeded',
+          },
+        ],
+      };
+    });
+
+  detachCard: PaymentGateway['detachCard'] = async ({ paymentMethodId }) => {
+    await this.change<FakeCard>(paymentMethodId, (card) => ({
+      ...card,
+      isDetached: true,
+    }));
+  };
+
+  retrieveDispute: PaymentGateway['retrieveDispute'] = async (_account, id) => {
+    const dispute = await this.read<FakeDispute>(id);
+    if (!dispute) throw new GatewayRejectedError('resource_missing');
+    return dispute;
+  };
+
+  createAccount: PaymentGateway['createAccount'] = async (input) => {
+    const id = idFrom('acct', input.idempotencyKey);
+    const existing = await this.read<FakeAccount>(id);
+    if (existing) return existing;
+    const account = accountIn('pending', id);
+    await this.write(id, account);
+    return account;
+  };
+
+  retrieveAccount: PaymentGateway['retrieveAccount'] = async (id) =>
+    (await this.read<FakeAccount>(id)) ?? accountIn('disconnected', id);
+
+  /** 本物の登録の画面は無いので、同じ画面へ戻す。状態は «お試し» の操作で動かす */
+  createOnboardingLink: PaymentGateway['createOnboardingLink'] = (input) =>
+    Promise.resolve({
+      url: input.returnUrl,
+      expiresMs: Date.now() + 5 * 60_000,
+    });
+
+  setPayoutSchedule: PaymentGateway['setPayoutSchedule'] = () =>
+    Promise.resolve();
+
+  setAccountState: MockControls['setAccountState'] = async (id, state) => {
+    const account = accountIn(state, id);
+    await this.write(id, account);
+    return account;
+  };
+
+  enterCard: MockControls['enterCard'] = (ref, card, isRefused) => {
+    const rule = CARDS[card];
+    return this.changeIntent(ref, null, async (intent, tx) => {
+      if (
+        intent.state !== 'requires_card' &&
+        intent.state !== 'requires_action'
+      ) {
+        return {};
+      }
+      const shown = { brand: rule.brand, last4: rule.last4 };
+      if (rule.declinesOnEntry) {
+        return {
+          state: 'requires_card',
+          failureCode: rule.declinesOnEntry,
+          card: shown,
+        };
+      }
+      if (rule.needsAuthentication && isRefused) {
+        return {
+          state: 'requires_card',
+          failureCode:
+            ref.kind === 'setup'
+              ? 'setup_intent_authentication_failure'
+              : 'payment_intent_authentication_failure',
+          card: shown,
+        };
+      }
+      const paymentMethodId = idFrom('pm', `${ref.id}:${card}:${Date.now()}`);
+      await this.write(
+        paymentMethodId,
+        { type: 'card', testCard: card, isDetached: false, attempts: 0 },
+        tx,
+      );
+      const isSaved = ref.kind === 'setup';
+      return {
+        state: isSaved
+          ? 'card_saved'
+          : intent.isManualCapture
+            ? 'authorized'
+            : 'succeeded',
+        card: shown,
+        paymentMethodId,
+        failureCode: null,
+        testCard: card,
+        capturedMinor:
+          isSaved || intent.isManualCapture ? 0 : intent.amountMinor,
+        captureBeforeMs:
+          !isSaved && intent.isManualCapture ? Date.now() + 30 * DAY : null,
+      };
+    });
+  };
+
+  private chargeCard(
+    ref: IntentRef,
+    paymentMethodId: string,
+    key: string,
+  ): Promise<GatewayIntent> {
+    return this.changeIntent(ref, `charge:${key}`, async (intent, tx) => {
+      if (intent.state === 'succeeded') return {};
+      const card = await this.read<FakeCard>(paymentMethodId, tx);
+      if (!card || card.isDetached) {
+        throw new GatewayRejectedError('payment_method_not_attached');
+      }
+      const rule = CARDS[card.testCard];
+      const attempts = card.attempts + 1;
+      await this.write(paymentMethodId, { ...card, attempts }, tx);
+      const shown = {
+        card: { brand: rule.brand, last4: rule.last4 },
+        paymentMethodId,
+      };
+      const isPaidNow =
+        !rule.declinesLater ||
+        (rule.declinesLater === 'insufficient_funds' && attempts > 1);
+      if (!isPaidNow) {
+        return {
+          ...shown,
+          state: 'requires_card',
+          failureCode: rule.declinesLater,
+        };
+      }
+      return {
+        ...shown,
+        state: 'succeeded',
+        capturedMinor: intent.amountMinor,
+        failureCode: null,
+        feeMinor: 0,
+      };
+    });
+  }
+
+  private async openIntent(
+    prefix: string,
+    key: string,
+    fields: Pick<FakeIntent, 'accountId' | 'kind' | 'paymentId'> &
+      Partial<FakeIntent>,
+  ): Promise<GatewayIntent> {
+    const id = idFrom(prefix, key);
+    const existing = await this.read<FakeIntent>(id);
+    if (existing) return view(existing);
+    const intent: FakeIntent = {
+      type: 'intent',
+      id,
+      state: 'requires_card',
+      amountMinor: 0,
+      capturedMinor: 0,
+      refundedMinor: 0,
+      feeMinor: null,
+      clientSecret: `${id}_secret_mock`,
+      customerId: null,
+      paymentMethodId: null,
+      card: null,
+      captureBeforeMs: null,
+      failureCode: null,
+      refunds: [],
+      isManualCapture: false,
+      testCard: null,
+      doneKeys: [],
+      ...fields,
+    };
+    await this.write(id, intent);
+    return view(intent);
+  }
+
+  private async changeIntent(
+    ref: IntentRef,
+    key: string | null,
+    work: (
+      intent: FakeIntent,
+      tx: Prisma.TransactionClient,
+    ) => Partial<FakeIntent> | Promise<Partial<FakeIntent>>,
+  ): Promise<GatewayIntent> {
+    return this.transaction.run(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM payments.provider_events WHERE id = ${rowId(ref.id)} FOR UPDATE`;
+      const intent = await this.read<FakeIntent>(ref.id, tx);
+      if (intent?.type !== 'intent' || intent.accountId !== ref.accountId) {
+        throw new GatewayRejectedError('resource_missing');
+      }
+      if (key && intent.doneKeys.includes(key)) return view(intent);
+      const next: FakeIntent = {
+        ...intent,
+        ...(await work(intent, tx)),
+        doneKeys: key ? [...intent.doneKeys, key] : intent.doneKeys,
+      };
+      await this.write(ref.id, next, tx);
+      return view(next);
+    });
+  }
+
+  private async change<T extends FakeObject>(id: string, work: (row: T) => T) {
+    const row = await this.read<T>(id);
+    if (row) await this.write(id, work(row));
+  }
+
+  private async read<T extends FakeObject>(
+    id: string,
+    tx: Prisma.TransactionClient = this.transaction.db,
+  ): Promise<T | null> {
+    const row = await tx.provider_events.findUnique({
+      where: { id: rowId(id) },
+      select: { payload: true },
+    });
+    return (row?.payload as unknown as T) ?? null;
+  }
+
+  /** 試験と、手元の «不審請求» の再現からも使う */
+  async write(
+    id: string,
+    object: FakeObject,
+    tx: Prisma.TransactionClient = this.transaction.db,
+  ): Promise<void> {
+    const payload = object as unknown as Prisma.InputJsonObject;
+    await tx.provider_events.upsert({
+      where: { id: rowId(id) },
+      create: {
+        id: rowId(id),
+        provider: 'mock',
+        type: 'mock.object',
+        payload,
+        processed_at: new Date(),
+      },
+      update: { payload },
+      select: { id: true },
+    });
+  }
+}
+
+const rowId = (id: string) => `mock:${id}`;
+const idFrom = (prefix: string, key: string) =>
+  `${prefix}_mock_${createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
+
+function view(intent: FakeIntent): GatewayIntent {
+  const {
+    type: _type,
+    accountId: _accountId,
+    isManualCapture: _isManualCapture,
+    testCard: _testCard,
+    doneKeys: _doneKeys,
+    ...rest
+  } = intent;
+  return rest;
+}
+
+function accountIn(state: AccountSnapshot['state'], id: string): FakeAccount {
+  return {
+    type: 'account',
+    id,
+    isLive: false,
+    state,
+    canCharge: state === 'active',
+    canPayout: state === 'active' || state === 'restricted',
+    requirements:
+      state === 'pending'
+        ? [
+            'identity.business_details',
+            'identity.individual.documents',
+            'configuration.merchant.bank_account',
+          ]
+        : state === 'restricted'
+          ? ['identity.individual.documents']
+          : [],
+    dueMs: null,
+  };
+}
