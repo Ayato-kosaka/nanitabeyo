@@ -347,6 +347,18 @@ function announce(draft: Draft, id: string): void {
 	reportDuplicate(draft, r);
 }
 
+/**
+ * 店が «空きました» と押さえておいた席を、客が受けた。
+ * 店の返事はもう済んでいるので、«返事してから受ける» 店でも、ここで決まりにする
+ */
+export function acceptOffer(draft: Draft, id: string): void {
+	const r = draft.reservation(id);
+	if (r.status !== "hold") reject("waitlist_closed", { status: "expired" });
+	draft.mark("reservation", id, "confirmed");
+	draft.update("reservations", id, { status: "confirmed", confirmedMs: draft.occurredMs, holdExpiresMs: null });
+	announce(draft, id);
+}
+
 export function seatWalkIn(draft: Draft, command: WalkInSeat): void {
 	const { state } = draft;
 	if (state.reservations[command.id]) reject("already_exists", { entity: "reservation", id: command.id });
@@ -424,6 +436,7 @@ export function applyDetails(draft: Draft, r: Reservation, changes: ReservationC
 
 export type ScheduleOptions = {
 	override: string | null;
+	acceptsShortStay?: boolean;
 	/** 店の人が卓を選んだとき */
 	tableIds?: readonly string[];
 	onConflict?: ReservationExtend["onConflict"];
@@ -459,7 +472,9 @@ export function reschedule(draft: Draft, id: string, changes: ReservationChanges
 		draft.warn("media_owned", {});
 	}
 
-	const durationMinutes = durationAfter(draft, r, changes, { partySize, startMs, courseLines });
+	// 客が選び直している仮押さえは、選んだ時刻ごとに長さを決め直す（前の時刻だけ短かったことを引きずらない）
+	const isBeingChosen = r.status === "hold" && !draft.isStaff;
+	const durationMinutes = isBeingChosen ? null : durationAfter(draft, r, changes, { partySize, startMs, courseLines });
 	const isSmaller =
 		startMs === r.startMs &&
 		partySize <= r.partySize &&
@@ -479,6 +494,7 @@ export function reschedule(draft: Draft, id: string, changes: ReservationChanges
 		durationMinutes,
 		isPrivateHire,
 		override: options.override,
+		acceptsShortStay: options.acceptsShortStay,
 		keepsStart: startMs === r.startMs,
 		preferTableIds: isPrivateHire === r.isPrivateHire ? currentTables : undefined,
 	};
@@ -599,7 +615,8 @@ export function updateReservation(draft: Draft, command: ReservationUpdate): voi
 	const { startMs, durationMinutes, partySize, childCount, seatTypeId, isPrivateHire, courses } = command.changes;
 	const schedule = { startMs, durationMinutes, partySize, childCount, seatTypeId, isPrivateHire, courses };
 	if (Object.values(schedule).some((value) => value !== undefined)) {
-		reschedule(draft, r.id, schedule, { override: command.override ?? null });
+		const { acceptsShortStay } = command;
+		reschedule(draft, r.id, schedule, { override: command.override ?? null, acceptsShortStay });
 	}
 	if (isGuest && r.status === "hold") {
 		const holdExpiresMs = Math.max(r.holdExpiresMs ?? 0, holdExpiry(draft, r.createdMs));
@@ -643,7 +660,8 @@ export function checkPayment(draft: Draft, r: Reservation, action: ReservationAc
 	const { paymentStatus } = r;
 	if (action === "delete" && OPEN_PAYMENTS.has(paymentStatus)) reject("payment_open", { paymentStatus });
 	if (action === "undo_no_show" || action === "restore") {
-		if (paymentStatus === "fee_paid" || paymentStatus === "fee_pending") reject("payment_settled", { paymentStatus });
+		// まだ請求していなければ、押し間違いを戻せる（決済の側が、請求の予定を取りやめる）
+		if (paymentStatus === "fee_paid") reject("payment_settled", { paymentStatus });
 		if (RELEASED_PAYMENTS.has(paymentStatus)) draft.warn("payment_released", { paymentStatus });
 	}
 }

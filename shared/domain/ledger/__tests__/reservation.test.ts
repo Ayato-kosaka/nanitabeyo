@@ -534,4 +534,16 @@ test("短い滞在でよいと言った客は、いつもの長さで入らな�
 	const busy = play(one, phone("a", "20:00", 2));
 	refuse(busy, web("b", "19:00"), "full", guest());
 	assert.equal(run(busy, wish, guest()).state.reservations.b.endMs, hm("20:00"));
+
+	// 選び直した先でも同じ。空いている時刻へ移せば、いつもの長さに戻る
+	const held = play(busy, [web("b", "19:00", 2, { acceptsShortStay: true, hold: true }), guest()]);
+	const move = (time: string, acceptsShortStay?: boolean): LedgerCommand => ({
+		type: "reservation.update",
+		id: "b",
+		changes: { startMs: hm(time) },
+		acceptsShortStay,
+	});
+	assert.equal(run(held, move("17:00"), guest()).state.reservations.b.endMs, hm("19:00"));
+	refuse(held, move("18:45"), "full", guest());
+	assert.equal(run(held, move("18:45", true), guest()).state.reservations.b.endMs, hm("19:45"));
 });

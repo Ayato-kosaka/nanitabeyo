@@ -18,6 +18,7 @@ import type {
   LedgerEvent,
   LedgerState,
   PatchOp,
+  Reservation,
 } from '@shared/domain/ledger/types';
 import type { Prisma } from '../../../../shared/prisma/client';
 import { type ActorContext, toEventActor } from '../business/actor';
@@ -28,7 +29,12 @@ import { readDbError } from '../business/db-error';
 import { newHumanCode } from '../business/secrets';
 import { LedgerRepository } from './ledger.repository';
 import { LedgerSignal } from './ledger-signal';
-import { enqueueOutbox, OutboxDispatcher, OutboxRegistry } from './outbox';
+import {
+  enqueueOutbox,
+  type LedgerWritten,
+  OutboxDispatcher,
+  OutboxRegistry,
+} from './outbox';
 
 export type LedgerWriteInput = {
   storeId: string;
@@ -49,6 +55,11 @@ export type LedgerWriteInput = {
   deviceSeq?: number | null;
   /** 切れていた端末から後で届いた操作。客ともう約束しているので、満席でも断らない */
   isReplay?: boolean;
+  /**
+   * 台帳と一緒に、自分の表も書く（予約の鍵・同意の記録）。同じトランザクションなので、片方だけ残ることがない。
+   * 断ったとき・何も変わらなかったとき・同じ鍵の 2 回目には呼ばない。ここで外部を呼ばない
+   */
+  alongside?: (tx: Tx, written: LedgerWritten) => Promise<void>;
 };
 
 export type LedgerWriteResult = {
@@ -149,6 +160,70 @@ export class LedgerWriter {
     ]);
   }
 
+  /**
+   * 決済の側が、予約の «お金の状態» と期限だけを書く。予約の状態・席・客の情報には触らない。
+   * 変わらなければ null。確定したら `announce` を呼ぶこと。
+   */
+  async notePayment(
+    tx: Tx,
+    storeId: string,
+    reservationId: string,
+    set: Partial<
+      Pick<
+        Reservation,
+        'paymentStatus' | 'isDisputed' | 'holdExpiresMs' | 'requestExpiresMs'
+      >
+    >,
+  ): Promise<number | null> {
+    const seq = await this.ledger.lockStore(tx, storeId);
+    const [row] = await this.ledger.readRows(tx, storeId, 'reservations', [
+      reservationId,
+    ]);
+    if (!row) return null;
+    const changed = Object.entries(set).filter(
+      ([key, value]) => row[key as keyof Reservation] !== value,
+    );
+    if (changed.length === 0) return null;
+    const nowMs = Date.now();
+    await this.ledger.applyPatch(tx, storeId, [
+      {
+        table: 'reservations',
+        op: 'update',
+        id: reservationId,
+        set: {
+          ...Object.fromEntries(changed),
+          updatedMs: nowMs,
+          lockNo: row.lockNo + 1,
+        },
+      },
+    ]);
+    // 版 1 つに履歴 1 件。切れていた端末の操作と付き合わせるときに数える
+    await this.ledger.writeEvents(tx, storeId, null, [
+      {
+        batchId: randomUUID(),
+        entity: 'reservation',
+        entityId: reservationId,
+        kind: 'changed',
+        changes: Object.fromEntries(
+          changed.map(([key, to]) => [
+            key,
+            { from: row[key as keyof Reservation], to },
+          ]),
+        ),
+        actor: { kind: 'system', id: null, name: null },
+        occurredMs: nowMs,
+      },
+    ]);
+    return this.ledger.writeChangeLog(tx, storeId, seq, [
+      {
+        entity: 'reservation',
+        entityId: reservationId,
+        op: 'upsert',
+        serviceDate: row.serviceDate,
+      },
+    ]);
+  }
+
   /** 確定したことを端末へ知らせ、積んだものを送り始める。どちらも待たず、失敗しても操作は成功のまま */
   announce(storeId: string, seq: number): void {
     void this.signal.changed(storeId, seq).catch(() => undefined);
@@ -206,7 +281,7 @@ export class LedgerWriter {
     );
     if (patch.length > 0) {
       const { actor, mutationId } = input;
-      const written = {
+      const written: LedgerWritten = {
         storeId,
         mutationId,
         command,
@@ -216,6 +291,7 @@ export class LedgerWriter {
         patch,
         events,
       };
+      await input.alongside?.(tx, written);
       await enqueueOutbox(tx, storeId, await this.outbox.planAll(written, tx));
     }
     return this.finish(tx, input, payloadHash, {
@@ -284,6 +360,14 @@ export class LedgerWriter {
         return free(command);
       case 'waitlist.book':
         return { ...command, reservation: await free(command.reservation) };
+      case 'waitlist.notify': {
+        if (!command.offer) return command;
+        const { reservationId: id, code } = command.offer;
+        return {
+          ...command,
+          offer: { ...command.offer, code: (await free({ id, code })).code },
+        };
+      }
       default:
         return command;
     }

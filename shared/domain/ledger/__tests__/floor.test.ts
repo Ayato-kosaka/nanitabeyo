@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Draft } from "../draft";
+import { dueCommands } from "../clock";
 import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
 import { diffSinceReview, summarizeDay } from "../select";
@@ -259,6 +260,47 @@ test("待ち: 順番の番号・呼び出しの期限・着席・予約にする
 	const booked = run(offered, { type: "waitlist.book", id: "w3", reservation: booking }, soon).state;
 	assert.deepEqual([booked.waitlist.w3.status, booked.reservations.r2.status], ["booked", "confirmed"]);
 	refuse(base, add("w4", "walk_in", { guestName: " " }), "invalid_input");
+});
+
+test("キャンセル待ち: 空いた席を期限まで押さえて知らせ、客が受ければ決まる。受けなければ手放す", () => {
+	const small = store({ tables: [table("T1", 1, 2)], settings: { webConfirmMode: "request" } });
+	const waiting = play(small, [
+		{
+			type: "waitlist.add",
+			entry: { id: "w", kind: "cancellation", partySize: 2, guestName: "待つ人", guestPhoneE164: "+819000000001" },
+		},
+		guest(),
+	]);
+	const notify = (reservationId: string, time = "19:00"): LedgerCommand => ({
+		type: "waitlist.notify",
+		id: "w",
+		offer: { reservationId, code: reservationId.toUpperCase(), startMs: hm(time) },
+	});
+	const offered = run(waiting, notify("r1")).state;
+	assert.deepEqual(
+		[offered.reservations.r1.status, offered.reservations.r1.holdExpiresMs, offered.reservations.r1.guestName],
+		["hold", hm("12:15"), "待つ人"],
+	);
+	assert.deepEqual([tablesOf(offered, "r1"), offered.waitlist.w.reservationId], [["T1"], "r1"]);
+	// 押さえている間は、ほかの客には満席
+	refuse(offered, web("x", "19:00"), "full", guest());
+
+	const accepted = run(offered, { type: "waitlist.accept", id: "w" }, guest({ nowMs: hm("12:05") })).state;
+	assert.deepEqual([accepted.reservations.r1.status, accepted.waitlist.w.status], ["confirmed", "booked"]);
+	refuse(accepted, { type: "waitlist.accept", id: "w" }, "waitlist_closed", guest());
+
+	const moved = run(offered, notify("r2", "20:00")).state;
+	assert.deepEqual([moved.reservations.r1.status, moved.reservations.r2.status], ["cancelled", "hold"]);
+	const left = run(offered, { type: "waitlist.close", id: "w", status: "left" }, guest()).state;
+	assert.deepEqual([left.reservations.r1.status, left.waitlist.w.status], ["cancelled", "left"]);
+	run(left, web("x", "19:00"), guest());
+	// 期限が来たら、席も待ちも片付く
+	const due = dueCommands(offered, hm("12:16")).map(
+		({ command, dueMs }) => [command, staff({ nowMs: dueMs })] as const,
+	);
+	const expired = play(offered, ...due.map(([command, ctx]) => [command, ctx] as [LedgerCommand, typeof ctx]));
+	assert.deepEqual([expired.reservations.r1.status, expired.waitlist.w.status], ["cancelled", "expired"]);
+	refuse(waiting, { type: "waitlist.accept", id: "w" }, "waitlist_closed", guest());
 });
 
 test("ネット受付を止める・戻す。受信箱は先に片付けた人の名前が残る", () => {

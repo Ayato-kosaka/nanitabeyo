@@ -153,7 +153,6 @@ export class GuestAvailability {
         select: {
           cancel_policy_text: true,
           guest_note_prompt: true,
-          waitlist_enabled: true,
         },
       }),
       db.courses.findMany({
@@ -186,7 +185,7 @@ export class GuestAvailability {
       confirmMode: settings.webConfirmMode,
       minParty: settings.webMinParty,
       maxParty: settings.webMaxParty,
-      isWaitlistOpen: state !== 'off' && texts.waitlist_enabled,
+      isWaitlistOpen: state !== 'off' && settings.waitlistEnabled,
       courses: courses.map((course) => {
         const text = translate(course.translations, language);
         return {
@@ -371,16 +370,12 @@ export class GuestAvailability {
       days: nearDays,
       seatTypes: seatTypes.map(({ id, name }) => ({ id, name })),
       stores: await this.sisterStores(store, date, minute, party),
-      canWait: await this.canWait(store, state, party),
+      canWait: this.canWait(state, party),
     };
   }
 
   /** この日のキャンセル待ちを受けているか */
-  private async canWait(
-    { storeId }: GuestStore,
-    state: LedgerState,
-    party: GuestParty,
-  ): Promise<boolean> {
+  private canWait(state: LedgerState, party: GuestParty): boolean {
     const { settings } = state;
     if (state.day?.state === 'closed') return false;
     if (
@@ -389,11 +384,7 @@ export class GuestAvailability {
     ) {
       return false;
     }
-    const row = await this.transaction.db.store_settings.findUnique({
-      where: { store_id: storeId },
-      select: { waitlist_enabled: true },
-    });
-    return row?.waitlist_enabled ?? false;
+    return settings.waitlistEnabled;
   }
 
   private async sisterStores(

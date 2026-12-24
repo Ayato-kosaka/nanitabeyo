@@ -32,6 +32,20 @@ export class ClientThrottlerGuard extends ThrottlerGuard {
   }
 }
 
+/**
+ * 客の口。確かめられたログインならその人ごと、ほかは IP ごと。
+ * 鍵の文字だけで分けると、でたらめな鍵を毎回替えるだけで上限を抜けられる
+ */
+@Injectable()
+export class GuestThrottlerGuard extends ClientThrottlerGuard {
+  protected getTracker(request: Record<string, any>): Promise<string> {
+    const user = request.user as { id?: string } | undefined;
+    return Promise.resolve(
+      user?.id ? `user:${user.id}` : `ip:${clientIp(request as Request)}`,
+    );
+  }
+}
+
 /** 鍵があれば鍵ごと、無ければ相手の IP ごとに数える */
 function clientKey(request: Request): string {
   const authorization = request.headers.authorization;
@@ -57,15 +71,19 @@ export function clientIp(request: Request): string {
   );
 }
 
-const limited = (limit: number, seconds: number) =>
+const limited = (
+  limit: number,
+  seconds: number,
+  guard: typeof ClientThrottlerGuard = ClientThrottlerGuard,
+) =>
   applyDecorators(
-    UseGuards(ClientThrottlerGuard),
+    UseGuards(guard),
     Throttle({ default: { limit, ttl: seconds * 1000 } }),
   );
 
 /** 客が開く予約の口。空席の表示は連続で押されるので緩め */
-export const ThrottleGuest = () => limited(60, 60);
+export const ThrottleGuest = () => limited(60, 60, GuestThrottlerGuard);
 /** 客の予約の確定・待ちの登録など、書き込む口 */
-export const ThrottleGuestWrite = () => limited(10, 60);
+export const ThrottleGuestWrite = () => limited(10, 60, GuestThrottlerGuard);
 /** PIN・確認コード・招待の受諾など、当てられては困る口 */
 export const ThrottleAuth = () => limited(20, 60);

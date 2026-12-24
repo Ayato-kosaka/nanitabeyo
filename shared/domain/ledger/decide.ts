@@ -10,6 +10,7 @@
  */
 import type { LedgerCommand } from "./commands";
 import {
+	acceptWaitlist,
 	addToWaitlist,
 	awaitDayConfirm,
 	bookWaitlist,
@@ -96,6 +97,8 @@ function run(draft: Draft, command: LedgerCommand): void {
 			return addToWaitlist(draft, command);
 		case "waitlist.notify":
 			return notifyWaitlist(draft, command);
+		case "waitlist.accept":
+			return acceptWaitlist(draft, command);
 		case "waitlist.book":
 			return bookWaitlist(draft, command);
 		case "waitlist.close":
@@ -141,6 +144,7 @@ const GUEST_COMMANDS: ReadonlySet<LedgerCommand["type"]> = new Set([
 	"reservation.action",
 	"reservation.mark",
 	"waitlist.add",
+	"waitlist.accept",
 	"waitlist.book",
 	"waitlist.close",
 ]);

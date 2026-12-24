@@ -91,7 +91,7 @@ const command = <T extends LedgerCommand["type"], S extends z.ZodRawShape>(type:
 
 export const ledgerCommandSchema = z.discriminatedUnion("type", [
 	command("reservation.create", reservation.shape),
-	command("reservation.update", { id, changes, base, override }),
+	command("reservation.update", { id, changes, acceptsShortStay: z.boolean().optional(), base, override }),
 	command("reservation.action", {
 		id,
 		action: z.enum(RESERVATION_ACTIONS),
@@ -158,7 +158,11 @@ export const ledgerCommandSchema = z.discriminatedUnion("type", [
 			courseId: id.nullable().optional(),
 		}),
 	}),
-	command("waitlist.notify", { id }),
+	command("waitlist.notify", {
+		id,
+		offer: z.object({ reservationId: id, code: reservation.shape.code, startMs: ms }).nullable().optional(),
+	}),
+	command("waitlist.accept", { id }),
 	command("waitlist.book", { id, reservation }),
 	command("waitlist.close", { id, status: z.enum(["left", "expired"]) }),
 	command("waitlist.reception", { isOn: z.boolean() }),

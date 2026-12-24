@@ -97,6 +97,8 @@ export type ReservationUpdate = {
 	type: "reservation.update";
 	id: string;
 	changes: ReservationChanges;
+	/** reservation.create と同じ。客が仮押さえの日時を選び直したとき */
+	acceptsShortStay?: boolean;
 	base?: CommandBase;
 	override?: string | null;
 };
@@ -201,8 +203,15 @@ export type WaitlistAdd = {
 			>
 		>;
 };
-/** 空いた・順番が来たと知らせ、しばらく席を取り置く */
-export type WaitlistNotify = { type: "waitlist.notify"; id: string };
+/** 空いた・順番が来たと知らせる */
+export type WaitlistNotify = {
+	type: "waitlist.notify";
+	id: string;
+	/** キャンセル待ちの客のために、返事の期限までこの時刻の席を押さえる。空いていなければ断る */
+	offer?: { reservationId: string; code: string; startMs: number } | null;
+};
+/** 押さえてもらった席を客が受ける */
+export type WaitlistAccept = { type: "waitlist.accept"; id: string };
 /** キャンセル待ちから予約にする。予約そのものは reservation.create と同じ判定を通る */
 export type WaitlistBook = { type: "waitlist.book"; id: string; reservation: Omit<ReservationCreate, "type"> };
 /** 客のページのキャンセル待ちを受ける・止める */
@@ -260,6 +269,7 @@ export type LedgerCommand =
 	| WalkInSeat
 	| WaitlistAdd
 	| WaitlistNotify
+	| WaitlistAccept
 	| WaitlistBook
 	| WaitlistClose
 	| WaitlistReception
@@ -293,6 +303,7 @@ const PERMISSION_BY_TYPE: Readonly<Record<LedgerCommandType, BusinessPermission>
 	"walk_in.seat": "reservation:write",
 	"waitlist.add": "reservation:write",
 	"waitlist.notify": "reservation:write",
+	"waitlist.accept": "reservation:write",
 	"waitlist.book": "reservation:write",
 	"waitlist.close": "reservation:write",
 	"waitlist.reception": "reception:pause",

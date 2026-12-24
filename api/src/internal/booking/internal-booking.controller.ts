@@ -1,5 +1,6 @@
 import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { LedgerClock, OutboxDispatcher } from '../../core/ledger';
+import { ChannelOutboundService } from '../../v1/business/channels/channel-outbound.service';
 import { RemindersService } from '../../v1/business/messaging/reminders.service';
 import { OIDCGuard } from '../oidc.guard';
 
@@ -11,6 +12,7 @@ export class InternalBookingController {
     private readonly outbox: OutboxDispatcher,
     private readonly clock: LedgerClock,
     private readonly reminders: RemindersService,
+    private readonly channels: ChannelOutboundService,
   ) {}
 
   /**
@@ -38,5 +40,12 @@ export class InternalBookingController {
   @HttpCode(200)
   sweepReminders(): Promise<{ queued: number }> {
     return this.reminders.sweep();
+  }
+
+  /** サイトに出す在庫の見回り。1 分ごとの定期から呼ぶ。直していない店には何もしない */
+  @Post('channels/sweep')
+  @HttpCode(200)
+  sweepChannels(): Promise<{ queued: number }> {
+    return this.channels.sweep();
   }
 }

@@ -8,6 +8,7 @@ import type {
 	InboxReopen,
 	InboxResolve,
 	ReceptionPause,
+	WaitlistAccept,
 	WaitlistAdd,
 	WaitlistBook,
 	WaitlistClose,
@@ -16,7 +17,7 @@ import type {
 } from "./commands";
 import type { Draft } from "./draft";
 import { reject } from "./reasons";
-import { actOnReservation, createReservation } from "./reservation";
+import { acceptOffer, actOnReservation, createReservation } from "./reservation";
 import { reservationsOfDay, snapshotOf, summarizeDay } from "./select";
 import type { DayState, LedgerEventKind, ServiceDay, WaitlistEntry } from "./types";
 
@@ -60,18 +61,67 @@ export function addToWaitlist(draft: Draft, command: WaitlistAdd): void {
 
 export function notifyWaitlist(draft: Draft, command: WaitlistNotify): void {
 	const entry = openEntry(draft, command.id);
+	const { offer } = command;
+	const offerExpiresMs = draft.ctx.nowMs + draft.state.settings.waitlistOfferMinutes * MINUTE;
+	releaseOffer(draft, entry);
+	if (offer) {
+		createReservation(draft, {
+			type: "reservation.create",
+			id: offer.reservationId,
+			code: offer.code,
+			source: "store_page",
+			startMs: offer.startMs,
+			partySize: entry.partySize,
+			seatTypeId: entry.seatTypeId,
+			courses: entry.courseId ? [{ courseId: entry.courseId, quantity: entry.partySize }] : [],
+			details: {
+				guestId: entry.guestId,
+				guestName: entry.guestName,
+				guestPhoneE164: entry.guestPhoneE164,
+				guestEmail: entry.guestEmail,
+				guestLanguage: entry.guestLanguage,
+			},
+			hold: true,
+		});
+		draft.update("reservations", offer.reservationId, { holdExpiresMs: offerExpiresMs });
+	}
 	draft.mark("waitlist", entry.id, "notified");
 	draft.update("waitlist", entry.id, {
 		status: "notified",
 		notifiedMs: draft.occurredMs,
-		offerExpiresMs: draft.ctx.nowMs + draft.state.settings.waitlistOfferMinutes * MINUTE,
+		offerExpiresMs,
+		reservationId: offer?.reservationId ?? null,
 	});
+}
+
+/** 待っている客のために押さえた席を手放す */
+function releaseOffer(draft: Draft, entry: WaitlistEntry): void {
+	const held = entry.reservationId ? draft.state.reservations[entry.reservationId] : undefined;
+	if (held?.status !== "hold") return;
+	draft.mark("reservation", held.id, "cancelled");
+	draft.update("reservations", held.id, {
+		status: "cancelled",
+		cancelledMs: draft.occurredMs,
+		cancelledBy: "system",
+		cancelReason: "offer_closed",
+		holdExpiresMs: null,
+	});
+	draft.refreshSeats(held.id);
+}
+
+export function acceptWaitlist(draft: Draft, command: WaitlistAccept): void {
+	const entry = openEntry(draft, command.id);
+	if (entry.status !== "notified" || !entry.reservationId) reject("waitlist_closed", { status: entry.status });
+	acceptOffer(draft, entry.reservationId!);
+	draft.mark("waitlist", entry.id, "booked");
+	draft.update("waitlist", entry.id, { status: "booked" });
 }
 
 export function bookWaitlist(draft: Draft, command: WaitlistBook): void {
 	const entry = openEntry(draft, command.id);
 	// 店から «空きました» と知らせた客なので、受付の締切（◯分前まで）では断らない
 	const ignoresLead = entry.status === "notified";
+	releaseOffer(draft, entry);
 	createReservation(draft, { type: "reservation.create", ...command.reservation }, { ignoresLead });
 	draft.mark("waitlist", entry.id, "booked");
 	draft.update("waitlist", entry.id, { status: "booked", reservationId: command.reservation.id });
@@ -79,6 +129,7 @@ export function bookWaitlist(draft: Draft, command: WaitlistBook): void {
 
 export function closeWaitlist(draft: Draft, command: WaitlistClose): void {
 	const entry = openEntry(draft, command.id);
+	releaseOffer(draft, entry);
 	draft.mark("waitlist", entry.id, "closed");
 	draft.update("waitlist", entry.id, { status: command.status });
 }

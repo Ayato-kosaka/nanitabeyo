@@ -16,6 +16,8 @@ export type GuestStore = {
   address: string | null;
   timeZone: string;
   isDemo: boolean;
+  /** いま客が開ける店か。閉じた・確かめが取り消された店でも、前に入れた予約は見られる */
+  isOpenToGuests: boolean;
   /** 店が «しばらく休む» にしている。untilMs が null なら、戻すまで */
   pause: { untilMs: number | null } | null;
 };
@@ -29,6 +31,7 @@ const SELECT = {
   timezone: true,
   is_demo: true,
   status: true,
+  verification_status: true,
   paused_until: true,
   draft_links: true,
   restaurants: {
@@ -132,6 +135,7 @@ type Row = {
   timezone: string;
   is_demo: boolean;
   status: string;
+  verification_status: string;
   paused_until: Date | null;
   draft_links: unknown;
   restaurants:
@@ -156,6 +160,9 @@ function toGuestStore(row: Row, nowMs: number): GuestStore {
     address: master?.address ?? null,
     timeZone: row.timezone,
     isDemo: row.is_demo,
+    isOpenToGuests:
+      row.status !== 'closed' &&
+      (row.is_demo || row.verification_status === 'verified'),
     pause: isPaused ? { untilMs } : null,
   };
 }

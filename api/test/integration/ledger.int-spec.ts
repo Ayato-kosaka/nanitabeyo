@@ -44,7 +44,6 @@ describe('操作 1 件の書き込み', () => {
     });
 
     const state = await store.readLedger();
-    expect(state.seq).toBe(1);
     expect(state.reservations[command.id]).toMatchObject({
       status: 'confirmed',
       serviceDate: DATE,
@@ -58,7 +57,8 @@ describe('操作 1 件の書き込み', () => {
     expect(state.seats[command.id]).toHaveLength(1);
 
     const events = await api.db.reservation_events.findMany({
-      where: { reservation_id: command.id },
+      // 顧客への結び付けは、書いたあとに別の操作として続く
+      where: { reservation_id: command.id, actor_kind: { not: 'system' } },
     });
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
@@ -71,7 +71,8 @@ describe('操作 1 件の書き込み', () => {
 
   it('同じ鍵を同時に 5 回・後からもう 1 回送っても 1 回だけ効き、返事は同じ', async () => {
     const mutationId = randomUUID();
-    const command = store.newReservation();
+    // 連絡先の無い予約は、顧客に結び付かない（ここで数える操作が 1 つになる）
+    const command = store.newReservation({ details: {} });
     const replies = await Promise.all(
       Array.from({ length: 5 }, () =>
         send(store.staff.call, command, { mutationId, occurredMs: 1 }),

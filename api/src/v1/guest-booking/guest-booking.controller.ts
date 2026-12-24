@@ -1,38 +1,56 @@
-import { Controller, Get, Header, Headers, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   type GuestBookingPage,
   type GuestBookingSummary,
   type GuestCalendar,
+  guestCreateInput,
+  type GuestCreateResult,
+  type GuestHold,
+  guestHoldInput,
   type GuestSlots,
   guestBookingInput,
   guestCalendarInput,
   guestSlotsInput,
-  guestStoreKeySchema,
+  type GuestWait,
+  guestWaitInput,
 } from '@shared/contracts/guestBooking';
 import type { z } from 'zod';
-import { notFound, ThrottleGuest, ZodQuery } from '../../core/business';
+import {
+  ThrottleGuest,
+  ThrottleGuestWrite,
+  ZodBody,
+  ZodQuery,
+} from '../../core/business';
 import { GuestAvailability } from './guest-availability';
+import { GuestBookingService } from './guest-booking.service';
+import {
+  Caller,
+  type GuestCaller,
+  OptionalGuestAuthGuard,
+} from './guest-caller';
+import { StoreKey, isStoreKey } from './guest-params';
 import { GuestStores } from './guest-stores';
-import { languageOf } from './translate';
-
-/** 形の違う鍵は «そういう店は無い» と返す */
-const StoreKey = () =>
-  Param('key', {
-    transform: (value: string) => {
-      if (guestStoreKeySchema.safeParse(value).success) return value;
-      throw notFound('STORE_NOT_FOUND');
-    },
-  });
+import { GuestWaitlistService } from './guest-waitlist.service';
 
 /**
  * #2194 客が店の予約を見る口。会員登録もログインも要らない（店のサイトや検索から直接開く）。
  * 予約そのもの（`/v1/booking/:token`）は GuestReservationController。
  */
 @Controller('v1/restaurants/:key/booking')
+@UseGuards(OptionalGuestAuthGuard)
 export class GuestBookingController {
   constructor(
     private readonly availability: GuestAvailability,
     private readonly stores: GuestStores,
+    private readonly booking: GuestBookingService,
+    private readonly waitlist: GuestWaitlistService,
   ) {}
 
   /** いま予約できる店か。店のページが «予約する» を出すかどうかを決める。必ず 200 で返す */
@@ -43,7 +61,7 @@ export class GuestBookingController {
     @Param('key') key: string,
     @ZodQuery(guestBookingInput) input: z.output<typeof guestBookingInput>,
   ): Promise<GuestBookingSummary> | GuestBookingSummary {
-    if (!guestStoreKeySchema.safeParse(key).success) return { state: 'off' };
+    if (!isStoreKey(key)) return { state: 'off' };
     return this.availability.summary(key, input);
   }
 
@@ -51,9 +69,9 @@ export class GuestBookingController {
   @ThrottleGuest()
   page(
     @StoreKey() key: string,
-    @Headers('accept-language') language?: string,
+    @Caller() caller: GuestCaller,
   ): Promise<GuestBookingPage> {
-    return this.availability.page(key, languageOf(language));
+    return this.availability.page(key, caller.language);
   }
 
   @Get('calendar')
@@ -74,6 +92,37 @@ export class GuestBookingController {
   ): Promise<GuestSlots> {
     const store = await this.stores.get(key);
     return this.availability.slots(store, { ...input, ...partyOf(input) });
+  }
+
+  /** 席を 10 分押さえる。同じ id の送り直しでは 1 件しかできない */
+  @Post('holds')
+  @ThrottleGuestWrite()
+  hold(
+    @StoreKey() key: string,
+    @ZodBody(guestHoldInput) input: z.output<typeof guestHoldInput>,
+    @Caller() caller: GuestCaller,
+  ): Promise<GuestHold> {
+    return this.booking.hold(key, input, caller);
+  }
+
+  @Post('reservations')
+  @ThrottleGuestWrite()
+  create(
+    @StoreKey() key: string,
+    @ZodBody(guestCreateInput) input: z.output<typeof guestCreateInput>,
+    @Caller() caller: GuestCaller,
+  ): Promise<GuestCreateResult> {
+    return this.booking.create(key, input, caller);
+  }
+
+  @Post('waitlist')
+  @ThrottleGuestWrite()
+  join(
+    @StoreKey() key: string,
+    @ZodBody(guestWaitInput) input: z.output<typeof guestWaitInput>,
+    @Caller() caller: GuestCaller,
+  ): Promise<GuestWait> {
+    return this.waitlist.join(key, input, caller);
   }
 }
 

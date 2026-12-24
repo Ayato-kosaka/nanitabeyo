@@ -44,6 +44,7 @@ function keyFor(
     | 'second-factor'
     | 'pay-link'
     | 'guest-link'
+    | 'visitor'
     | 'store-verification',
 ): Buffer {
   if (!env.BUSINESS_TOKEN_SECRET) {
@@ -94,12 +95,21 @@ export const PAY_LINK_PREFIX = 'nbp_';
 export const payLinkToken = (paymentId: string) =>
   `${PAY_LINK_PREFIX}${createHmac('sha256', keyFor('pay-link')).update(paymentId).digest('base64url')}`;
 
+/** 荒らしを数えるための «同じ相手» の印。IP は個人の情報なので、元に戻せない形でだけ持つ */
+export const hashVisitor = (ip: string) => keyed('visitor', ip).slice(0, 24);
+
 /** 人が読み上げて打つコード。0/O・1/I/L のように見間違える字を使わない */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const newHumanCode = (length: number) =>
   Array.from(
     { length },
     () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
+  ).join('');
+/** 同じ種からは同じ番号。送り直した申込みが «同じ鍵の、中身の違う申込み» に見えないように */
+export const humanCodeFrom = (seed: string, length: number) =>
+  Array.from(
+    createHash('sha256').update(seed).digest().subarray(0, length),
+    (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length],
   ).join('');
 export const normalizeHumanCode = (code: string) =>
   code.toUpperCase().replace(/[^0-9A-Z]/g, '');

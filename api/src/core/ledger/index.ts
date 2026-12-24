@@ -1,4 +1,5 @@
 /** #2194 予約台帳の入口。ここに無いものは内側の都合なので直接 import しない */
+export { LedgerClock } from './ledger-clock';
 export { LedgerCoreModule } from './ledger-core.module';
 export { LedgerReader } from './ledger-reader';
 export { LedgerRepository } from './ledger.repository';
