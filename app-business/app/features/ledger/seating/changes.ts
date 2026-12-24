@@ -30,7 +30,7 @@ export type Why =
 	| "whyTime"
 	| "whyNone";
 
-/** なぜ変わったか。1 行で言えることだけ。細かい経緯は予約の «変更の記録» にある */
+/** なぜ変わったか。1 行で言えることだけ。細かい経緯は予約の «変更履歴» にある */
 export function whyOf({ kind, row, from, to }: Change): Why {
 	if (!row) return "whyOtherDay";
 	if (kind === "removed") {
@@ -52,6 +52,15 @@ export function whyOf({ kind, row, from, to }: Change): Why {
 		return row.lockReason === "moved_by_staff" ? "whyStaff" : "whyAuto";
 	}
 	return "whyNone";
+}
+
+export type ChangeLabel = ChangeKind | "other_day" | "no_show" | "deleted";
+
+/** 画面に出す種別。この日の席割りから無くなった予約を、全部 «取消» と呼ぶと、別の日へ移しただけの客を断った客と取り違える */
+export function labelOf(kind: ChangeKind, row: Reservation | null | undefined): ChangeLabel {
+	if (kind !== "removed") return kind;
+	if (!row) return "other_day";
+	return row.status === "no_show" || row.status === "deleted" ? row.status : "removed";
 }
 
 /** 1 件だけ、前に確かめたときの席・時刻・人数に戻す操作。戻せない物は空 */

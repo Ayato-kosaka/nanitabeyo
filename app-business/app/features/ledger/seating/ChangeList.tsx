@@ -9,7 +9,7 @@ import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
 import { useLedgerActions } from "../useLedgerActions";
-import { revertOf, whyOf, type Change } from "./changes";
+import { labelOf, revertOf, whyOf, type Change } from "./changes";
 import { kindMessages, seatingMessages } from "./messages";
 import { KIND_TONE } from "./SplitDiff";
 
@@ -61,6 +61,7 @@ function ChangeRow({
 	const { run } = useLedgerActions(state.serviceDate);
 	const guestLabel = useGuestLabel();
 	const { kind, row } = change;
+	const label = labelOf(kind, row);
 	const name = row ? guestLabel(row) : t("movedAway");
 	const isAllowed = kind === "removed" ? can("reservation:cancel") : can("seating:write") && can("reservation:write");
 	const commands = isAllowed ? revertOf(change) : [];
@@ -82,7 +83,7 @@ function ChangeRow({
 				type="button"
 				aria-pressed={isSelected}
 				onClick={onSelect}
-				className="grid min-h-tap min-w-0 flex-1 @max-[560px]:basis-full grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-s px-2 py-1.5 text-left @min-[760px]:grid-cols-[52px_minmax(0,1.1fr)_minmax(0,1.3fr)_64px_minmax(0,1fr)]">
+				className="grid min-h-tap min-w-0 flex-1 @max-[560px]:basis-full grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-s px-2 py-1.5 text-left @min-[760px]:grid-cols-[52px_minmax(0,1.1fr)_minmax(0,1.3fr)_84px_minmax(0,1fr)]">
 				<span className="font-bold">
 					{formatTime((change.to ?? change.from!).startMs, state.timeZone, state.settings.dayEndHour)}
 				</span>
@@ -94,9 +95,9 @@ function ChangeRow({
 					<span
 						className={cx(
 							"rounded-s border px-1.5 py-0.5 text-sub font-bold whitespace-nowrap",
-							KIND_TONE[kind].badge,
+							KIND_TONE[label].badge,
 						)}>
-						{kindText(kind)}
+						{kindText(label)}
 					</span>
 					<span className="text-note text-ink-3 @min-[760px]:hidden">{t(whyOf(change))}</span>
 				</span>
