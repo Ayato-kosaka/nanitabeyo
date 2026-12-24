@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AttendanceOutlook,
   DeclinedSummary,
   HandoverNote,
   HandoverNotes,
@@ -447,5 +448,100 @@ describe('申し送り', () => {
       other.path(`/handover-notes/${note.id}`),
     );
     expect(theirs.status).toBe(404);
+  });
+});
+
+describe('来店の実績', () => {
+  const past = async (
+    count: number,
+    result: Partial<Record<'status' | 'cancelled_by' | 'source', string>>,
+    extra: { partySize?: number; daysAhead?: number } = {},
+  ) => {
+    const start = store.at(18, 0, addDays(DATE, -20));
+    await api.db.reservations.createMany({
+      data: Array.from({ length: count }, () => ({
+        id: randomUUID(),
+        store_id: store.storeId,
+        code: randomUUID().slice(0, 8).toUpperCase(),
+        source: 'phone',
+        status: 'left',
+        party_size: extra.partySize ?? 2,
+        start_at: new Date(start),
+        end_at: new Date(start + 7200_000),
+        service_date: new Date(addDays(DATE, -20)),
+        created_at: new Date(start - (extra.daysAhead ?? 7) * 86400_000),
+        confirmed_at: new Date(start - 86400_000),
+        ...result,
+      })),
+    });
+  };
+  const outlook = () =>
+    store.staff.call<AttendanceOutlook>(
+      'get',
+      store.path(`/reservations/attendance?date=${DATE}`),
+    );
+
+  it('条件の近い過去の予約から割合を出す。足りなければ条件を外し、客の行動でない取消は数えない', async () => {
+    store = await createTestStore(api);
+    // 名前と電話番号があるので、顧客とつながる
+    const command = store.newReservation();
+    await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(command),
+    );
+    await past(27, {});
+    await past(3, { status: 'no_show' });
+    await past(10, { status: 'cancelled', cancelled_by: 'store' });
+    await past(10, { source: 'walk_in' });
+    await settle();
+    const few = await outlook();
+    expect(few.data.items).toEqual([
+      {
+        reservationId: command.id,
+        guest: { visitCount: 0, noShowCount: 0, cancelCount: 0 },
+        basis: {
+          matched: ['isSecured', 'lead', 'party', 'route'],
+          total: 30,
+          noShow: 3,
+          cancelled: 0,
+          noShowRate: 0.1,
+          cancelRate: 0,
+        },
+      },
+    ]);
+    // 4 名の予約は過去に無いので、同じくらい前に受けた予約の全部で見る
+    const big = store.newReservation({
+      startMs: store.at(20, 30),
+      partySize: 4,
+      details: {},
+    });
+    await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(big),
+    );
+    const { data } = await outlook();
+    expect(data.items).toHaveLength(2);
+    expect(data.items[1].basis).toMatchObject({
+      matched: ['isSecured', 'lead'],
+      total: 30,
+    });
+  });
+
+  it('ほかの店の実績は混ぜない', async () => {
+    store = await createTestStore(api);
+    await past(40, {});
+    store = await createTestStore(api);
+    await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(store.newReservation({ details: {} })),
+    );
+    const { data } = await outlook();
+    expect(data.items[0]).toMatchObject({
+      guest: null,
+      basis: { matched: [], total: 0, noShowRate: null },
+    });
   });
 });

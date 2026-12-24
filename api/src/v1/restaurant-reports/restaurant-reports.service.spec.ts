@@ -38,6 +38,7 @@ import { RestaurantReportsController } from './restaurant-reports.controller';
 import { RestaurantReportsService } from './restaurant-reports.service';
 import { RestaurantReportsRepository } from './restaurant-reports.repository';
 import { AppLoggerService } from '../../core/logger/logger.service';
+import { StoreReportsService } from '../business/content/store-reports.service';
 import { CreateRestaurantReportDto } from '@shared/v1/dto';
 
 // ⚠️ 適当な繰り返し文字の UUID は class-validator の @IsUUID を通らない
@@ -77,8 +78,10 @@ describe('RestaurantReportsService', () => {
     error: jest.Mock;
     debug: jest.Mock;
   };
+  let storeReports: { route: jest.Mock };
 
   beforeEach(async () => {
+    storeReports = { route: jest.fn().mockResolvedValue(undefined) };
     repository = {
       create: jest
         .fn()
@@ -98,6 +101,7 @@ describe('RestaurantReportsService', () => {
         RestaurantReportsService,
         { provide: RestaurantReportsRepository, useValue: repository },
         { provide: AppLoggerService, useValue: logger },
+        { provide: StoreReportsService, useValue: storeReports },
       ],
     }).compile();
 
@@ -108,7 +112,11 @@ describe('RestaurantReportsService', () => {
   describe.each(RESTAURANT_REPORT_FIELDS)('create（field: %s）', (field) => {
     const withoutValue = RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE.includes(field);
     const d = (overrides: Partial<CreateRestaurantReportDto> = {}) =>
-      dto({ field, proposedValue: withoutValue ? undefined : '正しい値', ...overrides });
+      dto({
+        field,
+        proposedValue: withoutValue ? undefined : '正しい値',
+        ...overrides,
+      });
 
     it('受付番号（reportId）と pending を返す（受け入れ条件 6）', async () => {
       await expect(service.create(d(), REPORTER)).resolves.toEqual({
@@ -148,7 +156,12 @@ describe('RestaurantReportsService', () => {
     });
 
     it('ログにユーザーの自由入力を載せない', async () => {
-      await service.create(d({ proposedValue: withoutValue ? undefined : '田中太郎 090-0000-0000' }), REPORTER);
+      await service.create(
+        d({
+          proposedValue: withoutValue ? undefined : '田中太郎 090-0000-0000',
+        }),
+        REPORTER,
+      );
       const payloads = JSON.stringify([
         ...logger.log.mock.calls,
         ...logger.warn.mock.calls,
@@ -162,32 +175,44 @@ describe('RestaurantReportsService', () => {
     it.each(FIELDS_WITH_VALUE)(
       '%s は前後の空白を落として保存する',
       async (field) => {
-        await service.create(dto({ field, proposedValue: '  本当の値  ' }), REPORTER);
+        await service.create(
+          dto({ field, proposedValue: '  本当の値  ' }),
+          REPORTER,
+        );
         expect(repository.create).toHaveBeenCalledWith(
           expect.objectContaining({ proposedValue: '本当の値' }),
         );
       },
     );
 
-    it.each(FIELDS_WITH_VALUE)('%s は空白だけの入力を 400 で断る', async (field) => {
-      await expect(
-        service.create(dto({ field, proposedValue: '   ' }), REPORTER),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(repository.create).not.toHaveBeenCalled();
-    });
+    it.each(FIELDS_WITH_VALUE)(
+      '%s は空白だけの入力を 400 で断る',
+      async (field) => {
+        await expect(
+          service.create(dto({ field, proposedValue: '   ' }), REPORTER),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(repository.create).not.toHaveBeenCalled();
+      },
+    );
 
-    it.each(FIELDS_WITH_VALUE)('%s は値が無ければ 400 で断る', async (field) => {
-      await expect(
-        service.create(dto({ field, proposedValue: undefined }), REPORTER),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(repository.create).not.toHaveBeenCalled();
-    });
+    it.each(FIELDS_WITH_VALUE)(
+      '%s は値が無ければ 400 で断る',
+      async (field) => {
+        await expect(
+          service.create(dto({ field, proposedValue: undefined }), REPORTER),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(repository.create).not.toHaveBeenCalled();
+      },
+    );
 
     it.each(RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE)(
       '%s は値が送られてきても NULL にする（判定に使えない値を残さない）',
       async (field) => {
         await expect(
-          service.create(dto({ field, proposedValue: 'よく分からない値' }), REPORTER),
+          service.create(
+            dto({ field, proposedValue: 'よく分からない値' }),
+            REPORTER,
+          ),
         ).resolves.toMatchObject({ alreadyReported: false });
         expect(repository.create).toHaveBeenCalledWith(
           expect.objectContaining({ proposedValue: null }),
@@ -200,6 +225,19 @@ describe('RestaurantReportsService', () => {
   // Repository のモックに restaurants を触る口が無い（existsRestaurant だけ）ので、
   // 書こうとすれば TypeError で落ちる。将来 Repository へ更新の口を足しても、
   // この spec が «呼ばれていないこと» を見る
+  it('店舗へ渡す処理が失敗しても、報告者への返事は受付完了のまま', async () => {
+    storeReports.route.mockRejectedValue(new Error('locked'));
+    await expect(service.create(dto(), REPORTER)).resolves.toMatchObject({
+      reportId: 'report-1',
+      alreadyReported: false,
+    });
+    expect(storeReports.route).toHaveBeenCalledWith(
+      'report-1',
+      RESTAURANT,
+      'name',
+    );
+  });
+
   it('報告しても店の情報を更新しない（受け入れ条件 5）', async () => {
     await service.create(dto(), REPORTER);
     expect(Object.keys(repository)).toEqual([
@@ -227,7 +265,10 @@ describe('RestaurantReportsService', () => {
     });
 
     it('店 ID が UUID でなければ 400', async () => {
-      const errors = await validateBody({ restaurantId: 'not-a-uuid', field: 'name' });
+      const errors = await validateBody({
+        restaurantId: 'not-a-uuid',
+        field: 'name',
+      });
       expect(errors.map((e) => e.property)).toContain('restaurantId');
     });
 
@@ -235,7 +276,9 @@ describe('RestaurantReportsService', () => {
       const errors = await validateBody({
         restaurantId: RESTAURANT,
         field: 'name',
-        proposedValue: 'あ'.repeat(RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH + 1),
+        proposedValue: 'あ'.repeat(
+          RESTAURANT_REPORT_PROPOSED_VALUE_MAX_LENGTH + 1,
+        ),
       });
       expect(errors.map((e) => e.property)).toContain('proposedValue');
     });

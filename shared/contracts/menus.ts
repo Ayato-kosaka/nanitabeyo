@@ -46,7 +46,11 @@ export const translationsSchema = z
 			MENU_LANGUAGES.map((language) => [
 				language,
 				z
-					.object({ name: z.string().trim().max(200).optional(), description: z.string().trim().max(2000).optional() })
+					.object({
+						name: z.string().trim().max(200).optional(),
+						description: z.string().trim().max(2000).optional(),
+						isDraft: z.boolean().optional(),
+					})
 					.strict()
 					.optional(),
 			]),
@@ -57,8 +61,13 @@ export const translationsSchema = z
 	.transform((value) => {
 		const kept: Translations = {};
 		for (const language of MENU_LANGUAGES) {
-			const { name, description } = (value as Translations)[language] ?? {};
-			if (name || description) kept[language] = { ...(name ? { name } : {}), ...(description ? { description } : {}) };
+			const { name, description, isDraft } = (value as Translations)[language] ?? {};
+			if (name || description)
+				kept[language] = {
+					...(name ? { name } : {}),
+					...(description ? { description } : {}),
+					...(isDraft ? { isDraft } : {}),
+				};
 		}
 		return kept;
 	});
@@ -270,6 +279,8 @@ export type PublicNews = {
 	image: StoreImage | null;
 	startsMs: number;
 	endsMs: number;
+	/** 予約ページにも出すか */
+	showsOnBooking: boolean;
 };
 /** 投稿の中身（動画・料理・投稿者）は、いまの投稿の口から id で読む */
 export type PublicVideo = {
@@ -277,4 +288,13 @@ export type PublicVideo = {
 	isPinned: boolean;
 	/** 店の公式アカウントの投稿か。客の投稿を店が選んで並べたものは false */
 	isOfficial: boolean;
+	/** 関連付けた品（公開中のメニューにあるもの） */
+	menuItemIds: readonly string[];
+};
+/** `GET /v1/restaurants/:id/replies`。投稿・口コミへの店舗の返信。店舗名を付けて、対象の下に表示する */
+export type PublicReply = {
+	target: { type: "dish_media" | "dish_reviews"; id: string };
+	storeName: string;
+	body: string;
+	repliedMs: number;
 };

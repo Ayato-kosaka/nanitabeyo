@@ -31,8 +31,6 @@ export const embedMessages = defineMessages(
 		party: "人数",
 		tables: "卓",
 		name: "お名前",
-		movedGuest: "統合先のお客様を表示しています",
-		noGuestPermission: "お客様の情報を見る",
 	},
 	{
 		ledger: "Reservations",

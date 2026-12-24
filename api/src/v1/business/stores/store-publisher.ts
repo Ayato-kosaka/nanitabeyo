@@ -478,7 +478,7 @@ export const LOCKED_COLUMNS: Readonly<Record<LockedField, readonly string[]>> =
   };
 
 /** 同じ値を取り込みが先に入れていても、店の値として上書きする（店が確かめた値なので、非表示のフラグも外す） */
-async function writeOwnerLink(
+export async function writeOwnerLink(
   tx: Tx,
   restaurantId: string,
   kind: string,
