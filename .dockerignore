@@ -3,6 +3,8 @@ node_modules
 dist
 *.log
 app-expo/
+app-business/
 .expo/
 infra/
 e2e/
+e2e-business/
