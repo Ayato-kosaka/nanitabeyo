@@ -275,6 +275,16 @@ const invoiceOf = (shop: TestStore, month: string) =>
     },
     include: { invoice_lines: { orderBy: { sort_order: 'asc' } } },
   });
+const unpaidNotes = async (shop: TestStore) => {
+  const count = (action: string) =>
+    api.db.audit_logs.count({
+      where: { organization_id: shop.organizationId, action },
+    });
+  return {
+    failed: await count('billing.payment_failed'),
+    overdue: await count('billing.overdue'),
+  };
+};
 /** `予約台帳 1000`・`割引 listed -200` の形 */
 const linesOf = async (shop: TestStore, month: string) =>
   ((await invoiceOf(shop, month))?.invoice_lines ?? []).map(
@@ -695,6 +705,9 @@ describe('引き落とし', () => {
       totalMinor: 880,
     });
 
+    // 通知のもとになる履歴は、引き落としの回数だけ
+    expect(await unpaidNotes(shop)).toEqual({ failed: 4, overdue: 1 });
+
     // カードを替えると、止まっていた請求がその場で済む
     expect(await saveCard(shop, 'success')).toMatchObject({ isSaved: true });
     expect(await invoiceOf(shop, M1)).toMatchObject({ status: 'paid' });
@@ -705,6 +718,8 @@ describe('引き落とし', () => {
   test('カードが無ければ引き落としを試さず、登録したときに払う', async () => {
     const shop = await openShop({ card: null });
     await runOn(dayOf(M1, 5));
+    await runOn(dayOf(M1, 6));
+    expect(await unpaidNotes(shop)).toEqual({ failed: 1, overdue: 0 });
     expect((await read(shop)).due).toMatchObject({ problem: 'no_card' });
     expect(await saveCard(shop, 'declined')).toMatchObject({
       isSaved: false,

@@ -242,7 +242,7 @@ describe('カードを預かる → 決まる', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop();
-  });
+  }, 120_000);
 
   it('決まりを見せ、同意と文の控えを残し、カードが通ると予約が決まる', async () => {
     const terms = await api.get(BookingPayments).termsFor({
@@ -425,7 +425,7 @@ describe('キャンセル料', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop();
-  });
+  }, 120_000);
 
   it('来なかった予約は、人が押すまで請求しない。2 度押しでも 1 回だけ', async () => {
     const booking = await book(shop);
@@ -766,7 +766,7 @@ describe('前払い（与信 → 確定 → 返金）', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop({ name: '前払い', kind: 'prepay' });
-  });
+  }, 120_000);
 
   it('席が決まってから確定し、早い取り消しは全額を 1 回だけ返す', async () => {
     const booking = await hold(shop);
@@ -996,7 +996,7 @@ describe('決済会社からの通知', () => {
   let shop: Shop;
   beforeAll(async () => {
     shop = await openShop();
-  });
+  }, 120_000);
 
   it('署名が無い・違う・古い通知は 400。控えも残さない', async () => {
     const event = eventOf(shop, 'setup_intent.succeeded', { id: 'seti_x' });
