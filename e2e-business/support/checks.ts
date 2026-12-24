@@ -11,7 +11,8 @@ export async function expectAccessible(page: Page): Promise<void> {
 	const violations = all
 		.map((rule) =>
 			rule.id === "color-contrast"
-				? { ...rule, nodes: rule.nodes.filter((node) => !/ bg-cta /.test(node.html)) }
+				? // html は長いと属性が途中で切られるので、要素の指し方のほうも見る
+					{ ...rule, nodes: rule.nodes.filter((node) => !/bg-cta/.test(`${node.html} ${node.target.join(" ")}`)) }
 				: rule,
 		)
 		.filter((rule) => rule.nodes.length > 0);

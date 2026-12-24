@@ -76,9 +76,9 @@ export const messagingMessages = defineMessages(
 		channel: "送信方法",
 		email: "メール",
 		sms: "SMS",
-		channelHint: "メールアドレスがある方にはメール、ない方には SMS で送信します。",
 		language: "言語",
-		languageHint: "お客様が予約時に選んだ言語で送信します。",
+		deliveryHint:
+			"メールアドレスがある方にはメール、ない方には SMS で送信します。言語は、お客様が予約時に選んだものになります。",
 		edited: "編集済み",
 		subject: "件名",
 		body: "本文",

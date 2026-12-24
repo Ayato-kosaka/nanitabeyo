@@ -39,7 +39,7 @@ const NONE = "none";
 /** «サイトから予約が来た» を画面から起こす。電文は本物と同じ入口を通るので、台帳・受付箱・在庫まで同じに動く */
 export function PracticeSitePanel() {
 	const t = useT(practiceMessages);
-	const { can, isDemo } = useStore();
+	const { can } = useStore();
 	const canAct = can("reservation:write");
 	const { send, isBusy } = useSend("channels");
 	const query = useRead<PracticeSite>("channels", "/channels/practice-site");
@@ -65,8 +65,7 @@ export function PracticeSitePanel() {
 			) : (
 				<div className="flex flex-col gap-6">
 					<Bookings bookings={site.bookings} canAct={canAct} onChange={setEditing} onCancel={setCancelling} />
-					{/* 空きの計算はサーバーの仕事。お試しの店の端末は持っていない */}
-					{!isDemo && <Inventory inventory={site.inventory} />}
+					<Inventory inventory={site.inventory} />
 					{canAct && (
 						<Switch
 							label={t("down")}
@@ -117,7 +116,7 @@ function Bookings({
 	onCancel: (booking: PracticeSiteBooking) => void;
 }) {
 	const t = useT(practiceMessages);
-	const { store, isDemo } = useStore();
+	const { store } = useStore();
 	const { ofMs } = useDateText();
 	const dateOf = (ms: number) => toServiceTime(new Date(ms), store.timeZone, store.dayEndHour).serviceDate;
 	return (
@@ -145,13 +144,11 @@ function Bookings({
 									{booking.reservationId === null ? (
 										<p className="text-note text-ink-3">{t("notInLedger")}</p>
 									) : (
-										!isDemo && (
-											<Link
-												to={`/app/${store.id}/reservations/${booking.reservationId}?date=${dateOf(booking.startMs)}`}
-												className="inline-flex min-h-tap items-center self-start text-note font-semibold underline underline-offset-4">
-												{t("inLedger")}
-											</Link>
-										)
+										<Link
+											to={`/app/${store.id}/reservations/${booking.reservationId}?date=${dateOf(booking.startMs)}`}
+											className="inline-flex min-h-tap items-center self-start text-note font-semibold underline underline-offset-4">
+											{t("inLedger")}
+										</Link>
 									)}
 								</div>
 								{canAct && !isOff && (

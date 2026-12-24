@@ -25,7 +25,6 @@ function useFetch() {
 				today,
 				nowMs: ledger.nowMs(),
 				state: ledger.read(today).state!,
-				storeId: store.id,
 				...request,
 			})) as T;
 		},

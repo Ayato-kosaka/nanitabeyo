@@ -20,7 +20,6 @@ export type DemoRequest = ApiRequest & {
 	today: string;
 	nowMs: number;
 	state: LedgerState;
-	storeId: string;
 };
 
 const PAST_VISITS = 6;
@@ -254,15 +253,6 @@ function answerGuests(request: DemoRequest): unknown {
 
 /** お試しの店の答え。道の先頭で、担当の見本へ振り分ける */
 export async function answerDemo(request: DemoRequest): Promise<unknown> {
-	const [, area] = request.rest.split("/");
-	switch (area) {
-		case "guests":
-			return answerGuests(request);
-		case "messages":
-			return (await import("../messaging/demo")).answerMessages(request);
-		case "channels":
-			return (await import("../channels/demo")).answerChannels(request);
-		default:
-			throw new ApiError({ kind: "not_found", status: 404, code: "NOT_FOUND" });
-	}
+	if (request.rest.startsWith("/guests")) return answerGuests(request);
+	throw new ApiError({ kind: "not_found", status: 404, code: "NOT_FOUND" });
 }

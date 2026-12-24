@@ -83,6 +83,7 @@ export function TextsTab({ settings }: { settings: MessageSettings }) {
 							options={MESSAGE_LANGUAGES.map((value) => ({ value, label: languageName(value) }))}
 						/>
 					</Field>
+					<p className="w-full max-w-[45em] text-note text-ink-3">{t("deliveryHint")}</p>
 				</div>
 				<TextEditor
 					key={`${kind}:${channel}:${language}`}

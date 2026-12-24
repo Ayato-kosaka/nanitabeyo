@@ -21,7 +21,7 @@ export function EventList() {
 	const t = useT(channelMessages);
 	const result = useT(resultMessages);
 	const reason = useT(reasonMessages);
-	const { store, isDemo } = useStore();
+	const { store } = useStore();
 	const navigate = useNavigate();
 	const { ofMs } = useDateText();
 	const events = useReadPages<ChannelEvents>("channels", "/channels/site-controller/events", { query: { limit: 20 } });
@@ -43,12 +43,9 @@ export function EventList() {
 						rows={rows}
 						rowKey={(row) => row.id}
 						rowLabel={(row) => `${t("openReservation")} ${at(row.startMs)}`}
-						onRowClick={
-							isDemo
-								? undefined
-								: (row) =>
-										row.reservationId &&
-										void navigate(`/app/${store.id}/reservations/${row.reservationId}?date=${dateOf(row.startMs)}`)
+						onRowClick={(row) =>
+							row.reservationId &&
+							void navigate(`/app/${store.id}/reservations/${row.reservationId}?date=${dateOf(row.startMs)}`)
 						}
 						columns={[
 							{

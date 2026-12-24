@@ -3,6 +3,7 @@ import { Ellipsis, Mail, Phone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useT } from "../../lib/i18n";
+import { cx } from "../../lib/cx";
 import { formatPhone } from "../../lib/phone";
 import { isApiError } from "../../lib/api";
 import { useStore } from "../../lib/store";
@@ -170,6 +171,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 	);
 }
 
+const SAME_SHOWN = 2;
 function SamePeople({
 	guest,
 	canMerge,
@@ -181,11 +183,15 @@ function SamePeople({
 }) {
 	const t = useT(guestMessages);
 	const reason = { phone: t("samePhone"), email: t("sameEmail"), name: t("sameName") };
+	const [isAll, setIsAll] = useState(false);
+	// よくある名前では何人も並ぶ。来店の記録を画面の下へ押し出さない
+	const shown = isAll ? guest.duplicates : guest.duplicates.slice(0, SAME_SHOWN);
+	const rest = guest.duplicates.length - shown.length;
 	return (
 		<section aria-label={t("sameTitle")} className="rounded-m border border-line-strong px-3.5 py-2">
 			<h2 className="py-1 text-body font-bold">{t("sameTitle")}</h2>
 			<ul className="divide-y divide-line">
-				{guest.duplicates.map((other) => (
+				{shown.map((other) => (
 					<li key={other.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
 						<span className="min-w-0 text-body">
 							<span className="font-semibold">{t("suffix", { name: other.name })}</span>
@@ -203,6 +209,11 @@ function SamePeople({
 					</li>
 				))}
 			</ul>
+			{rest > 0 && (
+				<Button variant="quiet" className="-ml-3" onClick={() => setIsAll(true)}>
+					{t("sameMore", { n: rest })}
+				</Button>
+			)}
 		</section>
 	);
 }
@@ -348,14 +359,16 @@ function Record({ guest }: { guest: GuestDetail }) {
 					{ label: t("lastVisit"), value: guest.lastVisitMs === null ? t("never") : ofMs(guest.lastVisitMs) },
 					...(guest.firstVisitMs === null ? [] : [{ label: t("first"), value: ofMs(guest.firstVisitMs) }]),
 					{
-						label: t("noShows"),
+						label: t("cancels"),
 						value: (
-							<span className={guest.noShowCount > 0 ? "font-bold text-warn" : undefined}>
-								{times(guest.noShowCount)}
-							</span>
+							<>
+								{times(guest.cancelCount)}
+								<span className={cx("ml-3", guest.noShowCount > 0 && "font-bold text-warn")}>
+									{t("noShows", { n: guest.noShowCount })}
+								</span>
+							</>
 						),
 					},
-					{ label: t("cancels"), value: times(guest.cancelCount) },
 					...(usual.length > 0 ? [{ label: t("usual"), value: usual.join(" / ") }] : []),
 					...(guest.spend && guest.spend.visits > 0
 						? [

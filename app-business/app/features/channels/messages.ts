@@ -15,8 +15,8 @@ export const channelMessages = defineMessages(
 		needAdmin: "連携の開始・停止は、オーナーか管理者が行えます。",
 		lastSuccess: "最終通信",
 		notYet: "通信なし",
-		waitingInbound: "取り込み待ちの予約",
-		waitingOutbound: "送信待ちの空席・取消",
+		waitingInbound: "取り込み待ち",
+		waitingOutbound: "送信待ち",
 		count: "{n}件",
 		noWaiting: "なし",
 		pause: "予約の受付を停止する",
@@ -74,8 +74,8 @@ export const reasonMessages = defineMessages<ChannelEventReason>({
 });
 
 export const practiceMessages = defineMessages({
-	title: "お試しのグルメサイト",
-	lead: "グルメサイトに予約が入ったときの動きを試せます。実際のサイトには接続しません。",
+	title: "動作を試す",
+	lead: "お試しのグルメサイトに予約を入れて、台帳に届くまでを確認できます。実際のサイトには接続しません。",
 	book: "予約を入れる",
 	bookTitle: "グルメサイトで予約する",
 	date: "日にち",

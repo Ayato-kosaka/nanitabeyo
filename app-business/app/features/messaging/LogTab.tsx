@@ -132,7 +132,7 @@ function RecordSheet({ row, when, onClose }: { row: MessageRecord; when: string;
 	const error = useT(messageErrorMessages);
 	const language = useT(languageMessages);
 	const guestLabel = useGuestLabel();
-	const { store, can, isDemo } = useStore();
+	const { store, can } = useStore();
 	const { send, isBusy } = useSend("messages");
 	const [requestId] = useState(() => crypto.randomUUID());
 	const { reservation } = row;
@@ -153,11 +153,9 @@ function RecordSheet({ row, when, onClose }: { row: MessageRecord; when: string;
 			footer={
 				reservation && (
 					<>
-						{!isDemo && (
-							<LinkButton to={`/app/${store.id}/reservations/${reservation.id}?date=${reservation.serviceDate}`}>
-								{t("openReservation")}
-							</LinkButton>
-						)}
+						<LinkButton to={`/app/${store.id}/reservations/${reservation.id}?date=${reservation.serviceDate}`}>
+							{t("openReservation")}
+						</LinkButton>
 						{canResend && (
 							<Button variant="primary" isBusy={isBusy} onClick={() => void resend()}>
 								{t("resend")}
