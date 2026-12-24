@@ -9,7 +9,7 @@
 使い方（リポジトリの直下で）:
 
     APP_DIST=<app-expo の expo export --platform web の出力> DISHES=<料理の写真のフォルダ> OUT=<出力先> \
-        node lp-consumer/scripts/shoot.mjs
+        LOCALE=<ja-JP | en-US> node lp-consumer/scripts/shoot.mjs
 
 DISHES には yakitori / sashimi / nabe / pasta / karaage / motsu-nikomi / steak-frites / zensai の .webp と、
 店内の izakaya-in / bistro-in / izakaya-out の .webp を置く。サーバーは不要（応答はすべてこの中で返す）。
@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { chromium } = createRequire(join(ROOT, "e2e-web/package.json"))("@playwright/test");
-const { APP_DIST, DISHES, OUT, CHROMIUM } = process.env;
+const { APP_DIST, DISHES, OUT, CHROMIUM, LOCALE = "ja-JP" } = process.env;
 if (!APP_DIST || !DISHES || !OUT) throw new Error("APP_DIST / DISHES / OUT を指定してください");
 mkdirSync(OUT, { recursive: true });
 
@@ -66,14 +66,48 @@ const session = {
 	user,
 };
 
-const CATEGORIES = [
-	["nabe", "鶏の水炊き", "寒い夜に、ふたりで囲む鍋", "湯気の立つ土鍋を挟んで、ゆっくり話せます。"],
-	["yakitori", "焼き鳥", "少しずつ頼める焼き鳥", "好きな串を選びながら、会話が続きます。"],
-	["pasta", "パスタ", "煮込みソースの平打ち麺", "落ち着いた店で、ゆっくり食べたい夜に。"],
-	["sashimi", "刺身", "季節の魚を盛り合わせで", "いろいろな味を、少しずつ楽しめます。"],
-	["steak-frites", "ステーキ", "切り分けて食べるステーキ", "しっかり食べたい日に。"],
-	["zensai", "前菜の盛り合わせ", "最初のひと皿を、分け合う", "軽く飲みながら話したい夜に。"],
-];
+/** 見本の料理・店名。画面を載せる言語を増やすときは、ここに足す */
+const SAMPLES = {
+	"ja-JP": {
+		dishes: {
+			nabe: ["鶏の水炊き", "寒い夜に、ふたりで囲む鍋", "湯気の立つ土鍋を挟んで、ゆっくり話せます。"],
+			yakitori: ["焼き鳥", "少しずつ頼める焼き鳥", "好きな串を選びながら、会話が続きます。"],
+			pasta: ["パスタ", "煮込みソースの平打ち麺", "落ち着いた店で、ゆっくり食べたい夜に。"],
+			sashimi: ["刺身", "季節の魚を盛り合わせで", "いろいろな味を、少しずつ楽しめます。"],
+			"steak-frites": ["ステーキ", "切り分けて食べるステーキ", "しっかり食べたい日に。"],
+			zensai: ["前菜の盛り合わせ", "最初のひと皿を、分け合う", "軽く飲みながら話したい夜に。"],
+			karaage: ["鶏の唐揚げ"],
+			dashimaki: ["だし巻き玉子"],
+			"motsu-nikomi": ["もつ煮込み"],
+			"creme-brulee": ["クレームブリュレ"],
+		},
+		shops: ["見本酒場 灯り", "見本食堂 こみち", "見本ビストロ 窓辺", "見本鍋処 ゆげ"],
+		friends: ["🐻 くま", "🐧 ペンギン", "🦊 きつね"],
+	},
+	"en-US": {
+		dishes: {
+			nabe: [
+				"Chicken hot pot",
+				"A hot pot for two on a cold night",
+				"Share a steaming pot and take your time talking.",
+			],
+			yakitori: ["Yakitori", "Grilled skewers, a few at a time", "Pick the ones you like and keep talking."],
+			pasta: ["Pasta", "Wide noodles in a slow-cooked sauce", "For a night when you want to linger."],
+			sashimi: ["Sashimi", "Seasonal fish on one plate", "Try several kinds, a little of each."],
+			"steak-frites": ["Steak", "A steak to slice and share", "For days when you want a full meal."],
+			zensai: ["Appetizer platter", "Share the first plate", "For a light drink and a long talk."],
+			karaage: ["Fried chicken"],
+			dashimaki: ["Rolled omelet"],
+			"motsu-nikomi": ["Offal stew"],
+			"creme-brulee": ["Crème brûlée"],
+		},
+		shops: ["Sample Izakaya Akari", "Sample Diner Komichi", "Sample Bistro Mado", "Sample Hot Pot Yuge"],
+		friends: ["🐻 Bear", "🐧 Penguin", "🦊 Fox"],
+	},
+};
+const { dishes, shops: SHOPS, friends: FRIENDS } = SAMPLES[LOCALE];
+/** 料理の候補。最初の 5 つは、サイトの先頭で選べる料理と同じ */
+const CATEGORIES = ["nabe", "yakitori", "pasta", "sashimi", "steak-frites", "zensai"].map((id) => [id, ...dishes[id]]);
 const recommendations = CATEGORIES.map(([id, category, topicTitle, reason]) => ({
 	category,
 	topicTitle,
@@ -84,12 +118,11 @@ const recommendations = CATEGORIES.map(([id, category, topicTitle, reason]) => (
 	isSaved: false,
 }));
 
-const SHOPS = ["見本酒場 灯り", "見本食堂 こみち", "見本ビストロ 窓辺", "見本鍋処 ゆげ"];
-const entry = (n, shop, dishId, name) => ({
+const entry = (n, shop, dishId, name = dishes[dishId][0]) => ({
 	restaurant: {
 		id: uuid(100 + n),
 		name: shop,
-		name_language_code: "ja",
+		name_language_code: LOCALE.slice(0, 2),
 		image_url: img(n % 2 ? "izakaya-in" : "bistro-in"),
 		image_path: null,
 		google_place_id: `sample-${n}`,
@@ -110,7 +143,7 @@ const entry = (n, shop, dishId, name) => ({
 		lock_no: 1,
 		reviewCount: 0,
 		averageRating: 0,
-		categoryLabels: { ja: name },
+		categoryLabels: { [LOCALE.slice(0, 2)]: name },
 		priceBand: null,
 	},
 	dish_media: {
@@ -138,23 +171,20 @@ const entry = (n, shop, dishId, name) => ({
 	},
 	dish_reviews: [],
 });
-const results = [
-	entry(0, SHOPS[3], "nabe", "鶏の水炊き"),
-	entry(1, SHOPS[0], "motsu-nikomi", "もつ煮込み"),
-	entry(2, SHOPS[1], "karaage", "鶏の唐揚げ"),
-];
+const results = [entry(0, SHOPS[0], "yakitori"), entry(1, SHOPS[1], "karaage"), entry(2, SHOPS[3], "dashimaki")];
 
 const saved = [
-	["nabe", "鶏の水炊き", 3, "want"],
-	["pasta", "パスタ", 2, "want"],
-	["yakitori", "焼き鳥", 0, "eaten"],
-	["zensai", "前菜の盛り合わせ", 2, "want"],
-	["sashimi", "刺身", 0, "want"],
-	["steak-frites", "ステーキ", 2, "eaten"],
-	["karaage", "鶏の唐揚げ", 1, "want"],
-	["motsu-nikomi", "もつ煮込み", 0, "eaten"],
-	["creme-brulee", "クレームブリュレ", 2, "want"],
-].map(([id, name, shop, status], n) => {
+	["sashimi", 0, "want"],
+	["pasta", 2, "want"],
+	["yakitori", 0, "eaten"],
+	["zensai", 2, "want"],
+	["nabe", 3, "want"],
+	["steak-frites", 2, "eaten"],
+	["karaage", 1, "want"],
+	["motsu-nikomi", 0, "eaten"],
+	["creme-brulee", 2, "want"],
+].map(([id, shop, status], n) => {
+	const [name] = dishes[id];
 	const at = new Date(Date.parse(NOW) - n * 2 * 86_400_000).toISOString();
 	return {
 		key: `sample-${n}`,
@@ -184,20 +214,20 @@ const saved = [
 	};
 });
 
-const FRIENDS = ["🐻 くま", "🐧 ペンギン", "🦊 きつね"];
+const CANDIDATES = ["sashimi", "steak-frites", "pasta", "yakitori"].map((id) => [id, ...dishes[id]]);
 const voteDetail = (hasVoted) => ({
 	session: {
 		id: uuid(600),
 		shareToken: "sample",
 		hostUserId: user.id,
-		searchContext: { location: POSITION, radius: 1000, priceLevels: [], localLanguageCode: "ja" },
+		searchContext: { location: POSITION, radius: 1000, priceLevels: [], localLanguageCode: LOCALE.slice(0, 2) },
 		isHost: hasVoted,
 		hasVoted,
 		participantCount: hasVoted ? FRIENDS.length : 0,
 		createdAt: NOW,
 		updatedAt: NOW,
 	},
-	candidates: CATEGORIES.slice(0, 4).map(([id, name, tagline], n) => {
+	candidates: CANDIDATES.map(([id, name, tagline], n) => {
 		const likes = [3, 2, 1, 0][n];
 		return {
 			id: uuid(700 + n),
@@ -241,7 +271,7 @@ function api(url) {
 	if (path.endsWith("/v1/dish-categories/recommendations")) return recommendations;
 	if (path.endsWith("/v1/dish-media/search")) return results;
 	if (path.endsWith("/v1/locations/reverse-geocoding"))
-		return { location: POSITION, address: "country:JP", localLanguageCode: "ja" };
+		return { location: POSITION, address: "country:JP", localLanguageCode: LOCALE.slice(0, 2) };
 	if (path.endsWith("/v1/users/me/dishes"))
 		return { data: saved, nextCursor: null, meta: { oldestOccurredAt: saved.at(-1).occurredAt } };
 	if (/\/v1\/dish-category-group-votes\/[^/]+$/.test(path)) return voteDetail(hasVoted);
@@ -261,7 +291,7 @@ const browser = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : 
 const context = await browser.newContext({
 	viewport: { width: 390, height: 780 },
 	deviceScaleFactor: 3,
-	locale: "ja-JP",
+	locale: LOCALE,
 	timezoneId: "Asia/Tokyo",
 	colorScheme: "light",
 	geolocation: POSITION,
@@ -317,35 +347,36 @@ const step = async (name, run) => {
 };
 
 await step("search", async () => {
-	await page.goto(`${ORIGIN}/ja-JP/search`);
+	await page.goto(`${ORIGIN}/${LOCALE}/search`);
 	await page.getByTestId("search-current-location-button").click();
 	await page.getByTestId("search-time-slot-dinner").click();
 	await page.getByTestId("search-scene-date").click();
 	await shot("search");
 	await page.getByTestId("search-submit-button").click();
 	await page.getByTestId("dish-categories-carousel").waitFor();
-	await shot("choose");
-	// 写真の中の端末にはめる 1 枚。下の一覧から 3 番目の料理（パスタ）を選ぶ
-	await page.touchscreen.tap(163, 692);
-	await shot("choose-pasta");
-	await page.touchscreen.tap(42, 692);
+	// 下の一覧から料理を順に選ぶ。サイトの先頭で、選んだ料理に合わせて表示する
+	for (const [n, [id]] of CATEGORIES.slice(0, 5).entries()) {
+		await page.touchscreen.tap(42 + n * 60.5, 692);
+		await shot(`choose-${id}`);
+	}
+	await page.touchscreen.tap(42 + 60.5, 692);
 	await settle();
-	await page.getByTestId("dish-categories-choose-button").first().click();
-	await page.getByText(SHOPS[3]).first().waitFor();
+	await page.getByTestId("dish-categories-choose-button").filter({ visible: true }).nth(1).click();
+	await page.getByText(SHOPS[0]).first().waitFor();
 	await shot("result");
 });
 await step("vote", async () => {
-	await page.goto(`${ORIGIN}/ja-JP/search/dish-category-group-votes/sample/vote`);
-	await page.getByText(CATEGORIES[0][1]).first().waitFor();
+	await page.goto(`${ORIGIN}/${LOCALE}/search/dish-category-group-votes/sample/vote`);
+	await page.getByText(CANDIDATES[0][1]).first().waitFor();
 	await shot("vote");
 	hasVoted = true;
-	await page.goto(`${ORIGIN}/ja-JP/search/dish-category-group-votes/sample`);
-	await page.getByText(CATEGORIES[0][1]).first().waitFor();
+	await page.goto(`${ORIGIN}/${LOCALE}/search/dish-category-group-votes/sample`);
+	await page.getByText(CANDIDATES[0][1]).first().waitFor();
 	await shot("vote-result");
 });
 await step("saved", async () => {
-	await page.goto(`${ORIGIN}/ja-JP/my-dishes`);
-	await page.getByText("食べたい").first().waitFor();
+	await page.goto(`${ORIGIN}/${LOCALE}/my-dishes`);
+	await page.getByText(SHOPS[2]).first().waitFor();
 	await shot("saved");
 });
 await browser.close();
