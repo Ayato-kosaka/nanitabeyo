@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import type { StoreHours, StoreHoursInput } from "@shared/contracts/stores";
+import type { HoursImpactInput, ReservationImpact, StoreHours, StoreHoursInput } from "@shared/contracts/stores";
 import { findHoursIssues, formatSlot, receptionPeriodsOf, type WeekHours } from "@shared/domain/storeHours";
 import { HOURS_PATTERNS, weekFromPattern } from "@shared/domain/storeSetup";
 import { useT } from "../../../lib/i18n";
-import { Button, Checkbox, Field, Notice, RadioList, SaveBar, Section, Select } from "../../../ui";
+import { Button, Checkbox, Dialog, Field, Notice, RadioList, SaveBar, Section, Select } from "../../../ui";
+import { useStoreSend } from "../api";
 import { ConflictNotice } from "../ConflictNotice";
+import { AffectedReservations, ImpactList, ImpactSection } from "../impact/ImpactList";
+import { impactTitles, slotMessages } from "../impact/messages";
+import { hoursImpacts, type Impact } from "../impact/rules";
 import { sourceMessages } from "../messages";
 import { FormError } from "../SettingsPage";
 import { useDraft } from "../useDraft";
+import { usePreview } from "../usePreview";
 import { useRevisedSave } from "../useRevisedSave";
 import { DAY_NAMES, hoursMessages, patternMessages } from "./messages";
 import { PeriodsEditor, periodProblem, toPeriodDraft, type PeriodDraft } from "./PeriodsEditor";
@@ -39,6 +44,7 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 	const t = useT(hoursMessages);
 	const pattern = useT(patternMessages);
 	const source = useT(sourceMessages);
+	const impact = useT(impactTitles);
 	const form = useDraft(saved);
 	const { draft, set } = form;
 	// 時間帯は «同じにする» を外した後に足し引きする。新しい行は id が無いので、画面の中の鍵で持つ
@@ -54,10 +60,38 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 		findHoursIssues(draft.week).length +
 		(draft.isReceptionSame ? 0 : periods.filter((period) => periodProblem(period)).length);
 	const isMissingPeriod = !draft.isReceptionSame && periods.length === 0;
+	const { send, isBusy: isChecking } = useStoreSend(storeId);
+	const slotName = useT(slotMessages);
+	const [confirming, setConfirming] = useState<{ outside: ReservationImpact; isSaved: boolean } | null>(null);
+	const isTimeChanged =
+		form.base.holidayRule !== draft.holidayRule || JSON.stringify(form.base.week) !== JSON.stringify(draft.week);
+	const impactInput: HoursImpactInput | null =
+		isTimeChanged && issueCount === 0
+			? { week: draft.week.map((slots) => slots.map((slot) => ({ ...slot }))), holidayRule: draft.holidayRule }
+			: null;
+	const { preview } = usePreview<ReservationImpact>(storeId, "/hours/impact", impactInput);
+	const impactsOf = (outside: ReservationImpact | null): Impact[] => [
+		...hoursImpacts(form.base, draft, slotName),
+		...(outside && outside.count > 0 ? [{ key: "outside" as const, params: { n: outside.count } }] : []),
+	];
 	const save = async () => {
 		setHasTried(true);
 		if (issueCount > 0 || isMissingPeriod) return;
+		if (impactInput) {
+			// 画面の表示は、入力の途中の答えのことがある。保存の直前に数え直す
+			const result = await send<ReservationImpact>("POST", "/hours/impact", impactInput, { isReadOnly: true });
+			const outside = result.ok ? result.data : null;
+			if (outside && (outside.count > 0 || impactsOf(outside).some(({ key }) => key === "hidden"))) {
+				return setConfirming({ outside, isSaved: false });
+			}
+		}
 		if (await writer.save()) setHasTried(false);
+	};
+	const saveConfirmed = async () => {
+		if (!confirming) return;
+		const isSaved = await writer.save();
+		if (isSaved) setHasTried(false);
+		setConfirming(isSaved && confirming.outside.count > 0 ? { ...confirming, isSaved } : null);
 	};
 	const discard = () => {
 		form.accept(saved);
@@ -174,6 +208,7 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 					</Section>
 				</div>
 				<div className="lg:sticky lg:top-16 lg:self-start">
+					{impactInput && <ImpactSection impacts={impactsOf(preview)} />}
 					<Section title={t("picture")}>
 						<WeekPicture week={draft.week} />
 					</Section>
@@ -181,11 +216,47 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 			</div>
 			<SaveBar
 				isDirty={form.isDirty || isPeriodsDirty}
-				isSaving={writer.isBusy}
+				isSaving={writer.isBusy || isChecking}
 				errorCount={hasTried ? issueCount + (isMissingPeriod ? 1 : 0) : 0}
 				onSave={() => void save()}
 				onDiscard={discard}
 			/>
+			<Dialog
+				isOpen={confirming !== null}
+				onClose={() => setConfirming(null)}
+				title={impact(confirming?.isSaved ? "reservations" : "confirmTitle")}
+				footer={
+					confirming?.isSaved ? (
+						<Button variant="primary" onClick={() => setConfirming(null)}>
+							{impact("close")}
+						</Button>
+					) : (
+						<>
+							<Button onClick={() => setConfirming(null)}>{impact("back")}</Button>
+							<Button variant="primary" isBusy={writer.isBusy} onClick={() => void saveConfirmed()}>
+								{impact("save")}
+							</Button>
+						</>
+					)
+				}>
+				{confirming && (
+					<div className="flex flex-col gap-4">
+						{confirming.isSaved ? (
+							<p className="text-body">{impact("contact")}</p>
+						) : (
+							<ImpactList impacts={impactsOf(confirming.outside)} />
+						)}
+						{confirming.outside.count > 0 && (
+							<AffectedReservations
+								impact={confirming.outside}
+								label={impact("reservations")}
+								timeZone={saved.timeZone}
+								toOf={confirming.isSaved ? (id) => `/app/${storeId}/reservations/${id}` : undefined}
+							/>
+						)}
+					</div>
+				)}
+			</Dialog>
 		</>
 	);
 }
