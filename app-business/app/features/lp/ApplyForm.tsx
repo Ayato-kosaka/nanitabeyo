@@ -41,7 +41,7 @@ function LeadField({
 				</p>
 			)}
 			{children({ id, name, "aria-describedby": hint ? `${id}-hint ${id}-error` : `${id}-error` })}
-			<p id={`${id}-error`} hidden className="mt-1 text-note font-bold text-danger" />
+			<p id={`${id}-error`} hidden className="mt-1 whitespace-pre-line text-note font-bold text-danger" />
 		</div>
 	);
 }
@@ -59,9 +59,9 @@ export function ApplyForm() {
 				data-endpoint={`${env.apiBaseUrl}/v1/business/leads`}
 				data-privacy={LEAD_PRIVACY_VERSION}
 				data-sending="送信しています"
-				data-offline="インターネットに接続されていないため、送信できませんでした。入力した内容は残っています。接続を確認してから、もう一度送信してください。"
-				data-failed="送信できませんでした。入力した内容は残っています。時間をおいて、もう一度送信してください。"
-				data-busy="短い時間に送信が続いたため、受け付けられませんでした。1時間ほどおいて、もう一度送信してください。"
+				data-offline="インターネットに接続されていないため、送信できませんでした。入力した内容は残っています。接続を確認してから、再度送信してください。"
+				data-failed="送信できませんでした。入力した内容は残っています。時間をおいて、再度送信してください。"
+				data-busy="短い時間に送信が続いたため、受け付けられませんでした。1時間ほどおいて、再度送信してください。"
 				data-invalid="入力内容を確認してください。"
 				className="grid gap-6">
 				<LeadField name="storeName" label="店舗名" isRequired>
@@ -98,7 +98,7 @@ export function ApplyForm() {
 							inputMode: "email",
 							autoComplete: "email",
 							"data-required": "メールアドレスを入力してください。",
-							"data-invalid": "メールアドレスの形式を確認してください。例: name@example.com",
+							"data-invalid": "メールアドレスの形式を確認してください。\n例: name@example.com",
 						})
 					}
 				</LeadField>
@@ -110,7 +110,7 @@ export function ApplyForm() {
 							maxLength: 30,
 							inputMode: "tel",
 							autoComplete: "tel",
-							"data-invalid": "電話番号を、市外局番から入力してください。例: 03-1234-5678",
+							"data-invalid": "電話番号を、市外局番から入力してください。\n例: 03-1234-5678",
 						})
 					}
 				</LeadField>

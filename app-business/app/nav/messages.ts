@@ -63,7 +63,8 @@ export const navMessages = defineMessages(
 		staff: "スタッフと端末",
 		paymentPolicy: "決済・キャンセル規定",
 		integrations: "連携",
-		voiceSettings: "電話の AI",
+		pos: "レジ（POS）",
+		voiceSettings: "電話 AI",
 		dataImport: "データの取り込み",
 		// 会社
 		stores: "店舗一覧",
@@ -203,7 +204,7 @@ export const permissionMessages = defineMessages<BusinessPermission>({
 	"integration:write": "外部サービスとの連携",
 	"data:import": "データの取り込み",
 	"voice:read": "通話記録の閲覧",
-	"voice:settings": "電話の AI の設定",
+	"voice:settings": "電話 AI の設定",
 	"analytics:read": "分析の閲覧",
 	"analytics:read_sales": "売上の閲覧",
 	"coupon:write": "クーポンの作成",

@@ -4,7 +4,7 @@ import { defineMessages } from "../../../lib/i18n";
 export const findMessages = defineMessages(
 	{
 		title: "店舗を登録する",
-		lead: "店舗を選ぶと、台帳をすぐに使い始められます。お客様への公開は、店舗の本人確認の後です。",
+		lead: "店舗を選択すると、台帳の利用をすぐに開始できます。お客様への公開は、店舗の本人確認の後です。",
 		search: "店舗の名前か電話番号",
 		searchHint: "2文字以上で検索します",
 		searching: "検索しています",
@@ -18,7 +18,7 @@ export const findMessages = defineMessages(
 		taken: "ほかの会社が登録しています",
 		takenHint: "この店舗の運営者の方は、このまま進めます。本人確認の後、運営が登録者を確認します。",
 		confirmTitle: "この店舗を登録します",
-		change: "選び直す",
+		change: "選択し直す",
 		organization: "契約する会社名または屋号",
 		organizationHint: "個人で経営している場合は、店舗の名前で構いません。後で変更できます。",
 		kind: "契約の種類",
@@ -123,7 +123,7 @@ export const wizardMessages = defineMessages(
 		agreed: "{date}に {name} さんが同意しました",
 		needAuthorized: "契約を行う権限があることを確認してください",
 		// 営業時間
-		hoursLead: "近いものを選ぶと、時間が入力されます。深夜0時以降は「翌 1:00」のように選べます。",
+		hoursLead: "近いものを選択すると、時間が入力されます。深夜0時以降は「翌 1:00」のように選べます。",
 		hoursFound: "公開情報の営業時間を入力してあります。異なる項目を変更してください。",
 		pattern: "営業の形",
 		closedDays: "定休日",
@@ -134,14 +134,14 @@ export const wizardMessages = defineMessages(
 		seatsDone: "{tables}卓・{seats}席 で始められます。",
 		seatsEdit: "「卓とフロア」で編集する",
 		// 受け方
-		receptionLead: "店舗の種類を選ぶと、よく使われる条件が入力されます。後で1つずつ変更できます。",
+		receptionLead: "店舗の種類を選択すると、一般的な条件が入力されます。後で1つずつ変更できます。",
 		businessType: "店舗の種類",
 		confirm: "予約の確定",
 		instant: "すぐ確定する",
 		instantHint: "空席があれば、その場で確定します",
 		request: "店舗が確認してから確定する",
 		requestHint: "受付箱に届き、承認すると確定します",
-		maxParty: "ネットで受ける人数",
+		maxParty: "ネット予約の受付人数",
 		maxPartyUnit: "名まで",
 		lead: "予約の締切",
 		result: "設定される条件",

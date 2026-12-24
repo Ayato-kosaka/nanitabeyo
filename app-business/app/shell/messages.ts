@@ -22,8 +22,8 @@ export const shellMessages = defineMessages(
 		staffTitle: "操作する方を選択してください",
 		staffBody: "選択した方の名前が、変更履歴に記録されます。",
 		enterPin: "{name}さんの暗証番号",
-		wrongPin: "暗証番号が違います",
-		wrongPinRemaining: "暗証番号が違います。あと {n} 回誤ると、一時的に利用できなくなります",
+		wrongPin: "暗証番号が正しくありません",
+		wrongPinRemaining: "暗証番号が正しくありません。あと {n} 回誤ると、一時的に利用できなくなります",
 		pinPaused: "入力誤りが続いたため、一時的に制限しています。{n} 分後に再度入力してください",
 		pinBlocked:
 			"この暗証番号はロックされています。店長が「設定」→「スタッフと端末」で暗証番号を変更すると、再度利用できます",

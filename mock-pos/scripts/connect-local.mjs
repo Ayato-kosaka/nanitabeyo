@@ -2,7 +2,7 @@
  * 手元の台帳（scripts/local-business/api.sh）に、この模擬の POS をつなぐ。
  * 使い方: node mock-pos/scripts/connect-local.mjs <api.sh が書き出した JSON> [模擬の POS の番号]
  *
- * 本物の環境では使わない。店舗が台帳の「設定 > 連携」で行う操作を、手元の試験用のログインで代わりに行う。
+ * 本物の環境では使わない。店舗が台帳の「設定 > レジ（POS）」で行う操作を、手元の試験用のログインで代わりに行う。
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

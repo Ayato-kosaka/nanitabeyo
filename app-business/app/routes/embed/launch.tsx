@@ -1,35 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { apiFetch } from "../../lib/api";
+import { embedMessages } from "../../features/partner/embed/messages";
+import { openEmbed, type OpenFailure } from "../../features/partner/embed/session";
+import { useT } from "../../lib/i18n";
 import { EmptyState, SkeletonRows } from "../../ui";
 
-/** 60 秒で切れる 1 回だけの合言葉（#launch=…）を、この画面だけに効く鍵に替える */
+/** 60 秒・1 回だけの起動用の値（#launch=…）を、この画面だけに効く接続に替える */
 export default function EmbedLaunchScreen() {
+	const t = useT(embedMessages);
 	const { connectionId = "" } = useParams();
 	const navigate = useNavigate();
-	const [hasFailed, setHasFailed] = useState(false);
+	const [failure, setFailure] = useState<OpenFailure | null>(null);
 	const isStarted = useRef(false);
 	useEffect(() => {
 		if (isStarted.current) return;
 		isStarted.current = true;
 		const launch = new URLSearchParams(location.hash.slice(1)).get("launch");
-		// 合言葉を履歴と画面の住所に残さない
-		history.replaceState(null, "", location.pathname);
+		// 起動用の値を、履歴と住所の欄に残さない
+		history.replaceState(history.state, "", location.pathname + location.search);
 		if (!launch) {
-			setHasFailed(true);
+			setFailure("expired");
 			return;
 		}
-		void apiFetch<{ path: string }>(`/v1/partner/embed/connections/${encodeURIComponent(connectionId)}/exchange`, {
-			method: "POST",
-			isPublic: true,
-			body: { launch },
-		})
-			.then(({ path }) => navigate(path.startsWith("/embed/") ? path : "/embed/ledger", { replace: true }))
-			.catch(() => setHasFailed(true));
+		void openEmbed(connectionId, launch).then((opened) => {
+			if (typeof opened === "string") setFailure(opened);
+			else {
+				const path = opened.path.startsWith("/embed/") ? opened.path : "/embed/ledger";
+				void navigate(path, { replace: true, state: { isFirst: true } });
+			}
+		});
 	}, [connectionId, navigate]);
-	return hasFailed ? (
-		<EmptyState title="開けませんでした" body="この画面を閉じて、レジからもう一度開いてください。" />
+	return failure ? (
+		<EmptyState title={t("failedTitle")} body={t(failure)} />
 	) : (
-		<SkeletonRows />
+		<div aria-busy aria-label={t("opening")}>
+			<SkeletonRows />
+		</div>
 	);
 }

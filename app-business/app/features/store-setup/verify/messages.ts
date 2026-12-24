@@ -7,7 +7,7 @@ export const verifyMessages = defineMessages(
 		verified: "本人確認は完了しています",
 		verifiedBody: "{date}に確認しました。店舗ページの公開とネット予約が使えます。",
 		waitNote: "確認を待つ間も、ほかの設定を進められます。",
-		choose: "確認方法を選んでください",
+		choose: "確認方法を選択してください",
 		// 電話・SMS
 		callTo: "末尾 {tail} の番号に電話します",
 		textTo: "末尾 {tail} の番号に送信します",
@@ -20,11 +20,11 @@ export const verifyMessages = defineMessages(
 		codeUntil: "{time} まで有効・あと{n}回入力できます",
 		confirm: "確認する",
 		resend: "番号を再発行する",
-		codeExpired: "この番号は使えなくなりました。再発行するか、ほかの方法を選んでください。",
+		codeExpired: "この番号は無効になりました。再発行するか、ほかの方法を選択してください。",
 		mockTitle: "お試し: 実際の電話や SMS は届きません",
 		mockBody: "確認用の番号は {code} です。入力すると次へ進みます。",
 		otherMethods: "ほかの方法を選ぶ",
-		wrongCode: "番号が違います",
+		wrongCode: "番号が正しくありません",
 		// 公式サイト
 		siteOn: "{url} に設置します",
 		siteStart: "確認用コードを発行する",
@@ -43,11 +43,11 @@ export const verifyMessages = defineMessages(
 		documentSend: "この書類を提出する",
 		documentLimit: "PDF・JPG・PNG、10MB まで。書類は本人確認にのみ使用し、30日後に削除します。",
 		documentSending: "送信しています",
-		documentTooLarge: "10MB を超えています。サイズを小さくするか、撮影し直してください。",
+		documentTooLarge: "10MB を超えています。サイズを小さくするか、再度撮影してください。",
 		// 待ち
 		reviewTitle: "運営が確認しています",
 		reviewBody: "{date}に受け付けました。結果は、この画面に表示します。",
-		reviewDocument: "書類を提出し直す",
+		reviewDocument: "書類を再提出する",
 		rejectedTitle: "本人確認ができませんでした",
 		disputeClaimant: "この店舗は、別の会社がすでに登録しています",
 		disputeClaimantBody:
@@ -69,7 +69,7 @@ export const methodReasonMessages = defineMessages<Reason>({
 	no_restaurant: "新しい店舗の申請が承認されると使えます",
 	no_phone: "登録されている店舗の電話番号がありません",
 	not_mobile: "店舗の電話が固定電話のため使えません",
-	is_mobile: "店舗の電話が携帯電話のため、SMS を使ってください",
+	is_mobile: "店舗の電話が携帯電話のため、SMS をご利用ください",
 	no_website: "登録されている公式サイトがありません",
 	limit_reached: "本日の上限に達しました。明日また使えます",
 });

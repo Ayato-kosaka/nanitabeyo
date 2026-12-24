@@ -211,7 +211,7 @@ function render() {
 const notConnected = () =>
 	html`<div class="empty">
 		<h2>台帳につながっていません</h2>
-		<p>${state.connectionError ?? "台帳の「設定 > 連携」で発行した接続キーを登録してください。"}</p>
+		<p>${state.connectionError ?? "台帳の「設定 > レジ（POS）」で発行した接続キーを登録してください。"}</p>
 		<p>つながっていない間も、卓・注文・会計は使えます。</p>
 		<button type="button" class="btn primary" data-act="tab" data-key="settings">設定を開く</button>
 	</div>`;
@@ -287,6 +287,7 @@ function floorScreen() {
 function menuBoard(ticket) {
 	const group = state.menu.find((item) => item.id === ui.category) ?? state.menu[0];
 	return html`<div class="menu">
+		<button type="button" class="btn" data-act="order" data-on="">卓の一覧へ戻る</button>
 		<div class="cats">
 			${state.menu.map(
 				(item) =>
@@ -307,7 +308,6 @@ function menuBoard(ticket) {
 					</button>`,
 			)}
 		</div>
-		<button type="button" class="btn" data-act="order" data-on="">卓の一覧へ戻る</button>
 	</div>`;
 }
 
@@ -370,7 +370,7 @@ function slip(table, ticket) {
 				<button type="button" class="btn block" data-act="book" data-table="${table.id}">この卓の予約を登録する</button>
 				${table.mapping === "unmapped"
 					? html`<p class="card warn">
-							この卓は、台帳の卓と対応していません。台帳の「設定 &gt; 連携」で選んでください。
+							この卓は、台帳の卓と対応していません。台帳の「設定 &gt; レジ（POS）」で選んでください。
 						</p>`
 					: ""}
 			</div>
@@ -451,7 +451,11 @@ function slip(table, ticket) {
 			<div class="links">
 				${ticket.reservation
 					? html`<button type="button" class="btn" data-act="detail" data-ticket="${ticket.id}">予約の内容</button
-							><button type="button" class="btn" data-act="guest" data-ticket="${ticket.id}">お客様の情報</button>`
+							>${ticket.guest?.name
+								? html`<button type="button" class="btn" data-act="guest" data-ticket="${ticket.id}">
+										お客様の情報
+									</button>`
+								: ""}`
 					: ""}
 				${isOpen
 					? html`<button type="button" class="btn" data-act="dialog" data-kind="move">卓を変更する</button
@@ -603,8 +607,8 @@ function testScreen() {
 				</button>
 			</div>
 			<p class="muted">
-				空いている卓を使って、実際に台帳へ予約と伝票を送ります。終わると元に戻します。7 は 12
-				分以上かかるため、個別に実行してください。
+				空いている卓を使って、実際に台帳へ予約と伝票を送ります。来店と会計の記録は台帳に残るため、練習用の店舗で実行してください。7
+				は 12 分以上かかるため、個別に実行してください。
 			</p>
 			<ol class="scenarios">
 				${state.scenarios.map(

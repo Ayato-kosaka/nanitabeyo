@@ -56,7 +56,7 @@ export const payMessages = defineMessages(
 		doneFee: "お支払いが完了しました",
 		doneFeeBody: "{amount}を受け取りました。ありがとうございました。",
 		expiredTitle: "お席の確保期限が過ぎました",
-		expiredBody: "カードへの請求はありません。日時の選択からやり直してください。",
+		expiredBody: "カードへの請求はありません。日時の選択からお手続きください。",
 		expiredLinkTitle: "この画面の有効期限が切れています",
 		expiredLinkBody: "お手数ですが、お店へ直接お電話ください。",
 		closedTitle: "お手続きは不要です",

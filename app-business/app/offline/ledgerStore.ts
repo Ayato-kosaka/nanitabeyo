@@ -6,7 +6,7 @@ import type { BusinessPermission } from "@shared/domain/permissions";
 import { ApiError, isApiError, probe } from "../lib/api";
 import { createExternalStore } from "../lib/externalStore";
 import { log } from "../lib/log";
-import { LedgerDisk, redactState } from "./disk";
+import { LedgerDisk, redactState, type Disk } from "./disk";
 import { applyChange, borrowReservations, decideCommand, reservationIdsOf } from "./engine";
 import type {
 	ConnectionStatus,
@@ -80,6 +80,8 @@ export type LedgerStoreOptions = {
 	clock?: () => number;
 	/** サーバーがこの店の台帳を断った（担当から外れた・権限が変わった）。店の一覧を取り直す */
 	onRefused?: () => void;
+	/** 省くと端末に残す */
+	disk?: Disk;
 };
 
 /**
@@ -103,7 +105,7 @@ export class LedgerStore {
 	readonly moves = createExternalStore<readonly SeatMove[]>([]);
 	readonly returned = createExternalStore<readonly ReturnedChange[]>([]);
 
-	private readonly disk: LedgerDisk;
+	private readonly disk: Disk;
 	private readonly entries = new Map<string, DayEntry>();
 	private readonly views = new Map<string, DayView>();
 	private readonly overlays = new Map<string, Overlay>();
@@ -128,7 +130,7 @@ export class LedgerStore {
 	private isClosed = false;
 
 	constructor(private readonly options: LedgerStoreOptions) {
-		this.disk = new LedgerDisk(options.ownerId, options.storeId);
+		this.disk = options.disk ?? new LedgerDisk(options.ownerId, options.storeId);
 		this.channel =
 			typeof BroadcastChannel === "undefined"
 				? null

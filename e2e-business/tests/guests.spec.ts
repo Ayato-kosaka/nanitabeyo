@@ -4,7 +4,7 @@ import { GUEST_ID, LONG_NAME, openGuests, type GuestKind } from "../support/gues
 import { STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
-/** 顧客・受付箱・お客様への文面・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
+/** 顧客・受付箱・お客様への通知文・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
 const isShooting = !!process.env.SHOTS;
 const root = `/app/${STORE_ID}`;
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();

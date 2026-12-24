@@ -27,7 +27,7 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 	await page.goto("/app/demo/seating");
 	await expect(changes).toHaveCount(1);
 	await expect(changes).toContainText("久遠寺 透子");
-	await page.getByRole("button", { name: "1件をまとめて確認済みにする" }).click();
+	await page.getByRole("button", { name: "1件を一括で確認済みにする" }).click();
 	await expect(changes).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "締めを解除する" })).toBeVisible();
 });

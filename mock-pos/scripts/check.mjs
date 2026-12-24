@@ -19,9 +19,14 @@ for (const { id, title, isLong } of scenarios) {
 		method: "POST",
 		headers,
 		body: JSON.stringify({ type: "scenario", id }),
-		signal: AbortSignal.timeout(50 * 60_000),
 	});
-	const { data, error } = await response.json();
+	let { data, error } = await response.json();
+	while (!data && !error) {
+		await new Promise((resolve) => setTimeout(resolve, 5_000));
+		data = (await (await fetch(`${base}/api/state`, { headers })).json()).scenarios.find(
+			(item) => item.id === id,
+		).result;
+	}
 	if (!data?.isOk) failed++;
 	console.log(`${data?.isOk ? "OK" : "NG"}  ${id} ${title} ${data ? `${data.seconds}秒 ${data.text}` : error}`);
 }

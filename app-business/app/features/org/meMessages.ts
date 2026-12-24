@@ -13,7 +13,7 @@ export const meMessages = defineMessages({
 	codesNone: "残りなし",
 	codesLow:
 		"復旧コードが残り少なくなっています。スマートフォンを紛失するとログインできなくなるため、再発行してください。",
-	codesRenew: "復旧コードを作り直す",
+	codesRenew: "復旧コードを再発行する",
 	codesTitle: "新しい復旧コード",
 	// 入っている端末
 	sessions: "ログイン中の端末",
@@ -35,5 +35,5 @@ export const meMessages = defineMessages({
 	leaveTitle: "{name}から退会しますか？",
 	leaveBody: "この会社の台帳が、すぐに見られなくなります。再度参加するには、招待が必要です。",
 	leaveDone: "{name}から退会しました",
-	leaveOwner: "オーナーが自分だけのため、退会できません。先に、ほかの方をオーナーにしてください。",
+	leaveOwner: "オーナーがご自身のみのため、退会できません。先に、ほかの方をオーナーにしてください。",
 });

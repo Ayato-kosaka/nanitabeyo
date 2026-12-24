@@ -102,7 +102,7 @@ test("無断キャンセルを請求する: 金額を確かめてから請求し
 	const { sent } = await openPayments(page);
 	await page.goto(`${rulesPath}?tab=money`);
 	await press(page, /鳴海 遥斗/);
-	await expect(page.getByText("キャンセル料を請求するかどうかを決めてください")).toBeVisible();
+	await expect(page.getByText("キャンセル料の請求の要否を判断してください")).toBeVisible();
 	await inspect(page, info.project.name, "money-decide");
 	await press(page, /12,000.*を請求する/);
 	await expect(page.getByText(/請求しますか/)).toBeVisible();

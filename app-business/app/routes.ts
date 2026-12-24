@@ -95,6 +95,7 @@ export default [
 				route("staff", "routes/console/settings/staff.tsx"),
 				route("payments", "routes/console/settings/payments.tsx"),
 				route("integrations", "routes/console/settings/integrations.tsx"),
+				route("pos", "routes/console/settings/pos.tsx"),
 				route("voice", "routes/console/settings/voice.tsx"),
 				route("import", "routes/console/settings/import.tsx"),
 			]),

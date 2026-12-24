@@ -17,7 +17,7 @@ import { onBeforeSignOut, requestStepUp } from "../lib/session";
 import { useStore } from "../lib/store";
 import { useCommandText } from "./commandText";
 import { demoServer } from "./demo/localTransport";
-import { removeOtherDisks } from "./disk";
+import { removeOtherDisks, type Disk } from "./disk";
 import { httpTransport, mutationsPath } from "./httpTransport";
 import { LedgerStore, type DayView, type ReturnedChange, type SeatMove, type UnsentKind } from "./ledgerStore";
 import { httpReads, type LedgerReads } from "./reads";
@@ -27,7 +27,16 @@ const Context = createContext<LedgerStore | null>(null);
 const ReadsContext = createContext<LedgerReads | null>(null);
 
 /** 店の枠（/app/:storeId）に 1 つ。店や人が替わると作り直し、前の控えを消す */
-export function LedgerProvider({ ownerId, children }: { ownerId: string; children: ReactNode }) {
+export function LedgerProvider({
+	ownerId,
+	createDisk,
+	children,
+}: {
+	ownerId: string;
+	/** 端末に残さない画面（/embed）で渡す。画面の外で定義した関数にする */
+	createDisk?: () => Disk;
+	children: ReactNode;
+}) {
 	const access = useStore();
 	const { store, isDemo } = access;
 	const latest = useRef(access);
@@ -45,17 +54,18 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 			clock: server ? server.nowMs : undefined,
 			actor: () => latest.current.actor,
 			can: (permission) => latest.current.canPress(permission),
+			disk: createDisk?.(),
 			onRefused: () => void queries.invalidateQueries({ queryKey: ["me"] }),
 		});
 		setLedger(created);
-		if (!isDemo) void removeOtherDisks(ownerId, store.id);
+		if (!isDemo && !createDisk) void removeOtherDisks(ownerId, store.id);
 		const stopWatching = onBeforeSignOut(() => created.wipe());
 		return () => {
 			stopWatching();
 			created.close();
 			setLedger(null);
 		};
-	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo, queries]);
+	}, [ownerId, store.id, store.timeZone, store.dayEndHour, isDemo, createDisk, queries]);
 
 	const reads = useMemo(() => (isDemo ? demoServer(store.id).reads : httpReads(store.id)), [isDemo, store.id]);
 

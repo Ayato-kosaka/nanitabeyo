@@ -30,7 +30,7 @@ export const paymentMessages = defineMessages(
 		now_captured: "{amount}のお支払いを受領しました",
 		now_partially_refunded: "一部を返金しました。残りは {amount}です",
 		now_refunded: "全額を返金しました",
-		now_fee_pending: "キャンセル料を請求するかどうかを決めてください",
+		now_fee_pending: "キャンセル料の請求の要否を判断してください",
 		now_fee_waiting: "キャンセル料 {amount}のお支払いを待っています",
 		now_fee_checking: "決済会社に確認しています。数分で結果が表示されます",
 		now_fee_retry: "{amount}の請求が承認されませんでした。後日、自動で再請求します",
@@ -96,7 +96,7 @@ export const paymentMessages = defineMessages(
 		refunded: "{amount}の返金を受け付けました",
 
 		linkTitle: "お客様の支払い画面",
-		linkHint: "{at}まで有効です。通知が届いていないお客様には、このリンクを送付してください",
+		linkHint: "{at}まで有効です。通知を受信していないお客様には、このリンクを送付してください",
 		linkCopy: "リンクをコピー",
 		linkCopied: "リンクをコピーしました",
 

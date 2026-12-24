@@ -318,10 +318,14 @@ export type EmbedMessageToHost =
 	/** 接続の有効期限が切れた。新しい launch_url で開き直す */
 	| { source: "reservation-book"; type: "auth.required" };
 /** 親の画面 → 台帳 */
-export const embedMessageFromHost = z.object({
-	source: z.literal("pos"),
-	type: z.literal("context"),
-	phone: z.string().max(20).optional(),
-	partySize: z.number().int().min(1).max(999).optional(),
-});
+export const embedMessageFromHost = z.discriminatedUnion("type", [
+	z.object({
+		source: z.literal("pos"),
+		type: z.literal("context"),
+		phone: z.string().max(20).optional(),
+		partySize: z.number().int().min(1).max(999).optional(),
+	}),
+	/** 伝票を送った直後など、いますぐ読み直してほしいとき */
+	z.object({ source: z.literal("pos"), type: z.literal("refresh") }),
+]);
 export type EmbedMessageFromHost = z.output<typeof embedMessageFromHost>;

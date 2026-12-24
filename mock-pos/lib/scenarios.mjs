@@ -246,26 +246,39 @@ export const SCENARIOS = [
 	},
 	{
 		id: 7,
-		title: "通知を 12 分受け取れなくても、復帰すると最後の状態が届く",
+		title: "通知を 12 分受け取れないと店舗に知らせが入り、復帰すると最後の状態が届く",
 		isLong: true,
 		async run(pos) {
-			const [table] = await freeTables(pos, 1);
-			const screen = await LedgerScreen.open(pos);
+			const [table, other] = await freeTables(pos, 2);
+			let screen = await LedgerScreen.open(pos);
+			const heard = (id, isRejected) =>
+				pos.received.some((row) => row.reservationId === id && Boolean(row.isRejected) === isRejected);
+			const alerts = async () => {
+				const { body } = await screen.call("GET", `/snapshot?date=${screen.serviceDate()}`);
+				return JSON.stringify(body).split("pos_webhook_failed").length - 1;
+			};
+			const before = await alerts();
 			pos.faults.rejectsWebhook = true;
 			let id;
 			try {
 				id = await screen.reserve(table);
-				await until(() => pos.received.some((row) => row.handled.startsWith("500")), "通知が送られてこない");
-				await sleep(12 * 60_000);
+				await until(() => heard(id, true), "通知が送られてこない");
+				const isAlerted = async () => {
+					await sleep(30_000);
+					// 台帳の画面は 15 分で切れるので、毎回開き直す
+					screen = await LedgerScreen.open(pos);
+					return (await alerts()) === before + 1;
+				};
+				await until(isAlerted, "店舗の受付箱に知らせが入らない", 20 * 60_000);
 			} finally {
 				pos.faults.rejectsWebhook = false;
 			}
-			await until(
-				() => pos.received.some((row) => !row.problem && row.handled && !row.handled.startsWith("500")),
-				"復帰しても通知が届かない",
-				35 * 60_000,
-			);
-			await screen.run({ type: "reservation.action", id, action: "cancel", cancelledBy: "store" });
+			const next = await screen.reserve(other);
+			await until(() => heard(next, false), "復帰したあとの通知が届かない");
+			await until(() => heard(id, false), "受け取れなかった通知が、復帰しても届かない");
+			for (const item of [id, next]) {
+				await screen.run({ type: "reservation.action", id: item, action: "cancel", cancelledBy: "store" });
+			}
 		},
 	},
 	{
@@ -288,7 +301,7 @@ export const SCENARIOS = [
 			for (const id of ids) {
 				await screen.run({ type: "reservation.action", id, action: "cancel", cancelledBy: "store" });
 			}
-			const odd = { id: `X-${Date.now()}`, name: "臨時の卓", area: null, capacity: 2 };
+			const odd = { id: `臨時-${Date.now() % 100_000}`, name: "臨時の卓", area: null, capacity: 2 };
 			pos.tables.push(odd);
 			try {
 				await pos.sendTables();

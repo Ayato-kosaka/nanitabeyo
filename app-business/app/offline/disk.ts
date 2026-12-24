@@ -140,6 +140,9 @@ export class LedgerDisk {
 	destroy = () => this.database.delete();
 }
 
+/** 台帳が使う保存先。POS の画面の中では、端末に残さないものへ差し替える */
+export type Disk = Pick<LedgerDisk, keyof LedgerDisk>;
+
 const savedNames = async () => (await Dexie.getDatabaseNames()).filter((name) => name.startsWith(PREFIX));
 
 /** 未送信の操作も含めて、この端末の台帳を全部消す。管理者がログインを止めた端末で使う */

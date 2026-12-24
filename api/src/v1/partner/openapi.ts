@@ -252,7 +252,7 @@ const OVERVIEW = `店舗の予約台帳と POS をつなぐための API です�
 
 ## 接続キー
 
-店舗が、台帳の「設定 > 連携」で接続キーを発行します。すべての呼び出しに \`Authorization: Bearer <接続キー>\` を付けてください。
+店舗が、台帳の「設定 > レジ（POS）」で接続キーを発行します。すべての呼び出しに \`Authorization: Bearer <接続キー>\` を付けてください。
 \`nbk_test_\` で始まる接続キーは練習用の店舗、\`nbk_live_\` は実際の店舗のものです。
 接続キーは POS のサーバーだけに保存し、店舗の端末やブラウザには渡さないでください。
 
@@ -290,6 +290,7 @@ const OVERVIEW = `店舗の予約台帳と POS をつなぐための API です�
 - URL は 60 秒以内に 1 回だけ使えます。開くたびに取得してください
 - iframe で開くサイトは、店舗の設定に登録されている必要があります
 - 台帳からは \`postMessage\` で \`{ source: "reservation-book", type }\` が届きます。type は \`ready\`・\`resize\`（height）・\`close\`・\`reservation.saved\`（reservationId）・\`auth.required\`（URL を取り直して開き直す）です。\`event.origin\` を必ず確認してください
+- 台帳へは \`{ source: "pos", type: "refresh" }\`（すぐに読み直す）と \`{ source: "pos", type: "context", phone, partySize }\`（登録中の予約に値を入れる）を送れます
 - WebView では \`window.webkit.messageHandlers.reservationBook\` または \`window.ReservationBookHost.postMessage\` に、同じ内容を JSON の文字列で送ります
 
 ## 互換性

@@ -104,14 +104,16 @@ const ACTIONS = {
 	scenario: async ({ id }) => {
 		if (running !== null) throw new Error("ほかの試験を実行しています");
 		running = id;
+		delete results[id];
 		pos.changed();
-		try {
-			results[id] = await runScenario(pos, id);
-			return results[id];
-		} finally {
+		const done = runScenario(pos, id).then((result) => {
 			running = null;
+			results[id] = result;
 			pos.changed();
-		}
+		});
+		// 12 分の試験は、通信が先に切れる。結果は画面の状態で見る
+		if (!SCENARIOS.find((item) => item.id === id)?.isLong) await done;
+		return results[id] ?? null;
 	},
 };
 
