@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useMatch } from "react-router";
 import type { RouteHandle } from "../../root";
+import { EmbedFrame } from "../../features/partner/embed/EmbedFrame";
 import { ApiProvider } from "../../lib/query";
-import { setTheme } from "../../lib/theme";
 import { PageTitle } from "../../ui";
 
 export const handle: RouteHandle = { face: "ledger" };
@@ -12,15 +12,23 @@ export const handle: RouteHandle = { face: "ledger" };
  * 端末に台帳の控えを残さない。明るさは POS から渡された値（?theme=dark）に合わせる。
  */
 export default function EmbedLayout() {
+	const isLaunching = useMatch("/embed/c/:connectionId") !== null;
 	useEffect(() => {
 		const theme = new URLSearchParams(location.search).get("theme");
-		if (theme === "dark" || theme === "light") setTheme(theme);
+		// 店舗の台帳で選んだ配色（この端末の設定）は書き換えない
+		if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
 	}, []);
 	return (
 		<ApiProvider>
 			<PageTitle>予約台帳</PageTitle>
 			<main className="min-h-dvh">
-				<Outlet />
+				{isLaunching ? (
+					<Outlet />
+				) : (
+					<EmbedFrame>
+						<Outlet />
+					</EmbedFrame>
+				)}
 			</main>
 		</ApiProvider>
 	);

@@ -32,7 +32,7 @@ node mock-pos/scripts/check.mjs     # 起動中の模擬の POS で、適合試�
 | ----------------------- | ------------------------------------------------------- |
 | `PORT` / `HOST`         | 待ち受け。既定は 5392 / 全部                            |
 | `LEDGER_API_URL`        | 台帳の API の URL                                       |
-| `LEDGER_KEY`            | 台帳の「設定 > 連携」で発行した接続キー                 |
+| `LEDGER_KEY`            | 台帳の「設定 > レジ（POS）」で発行した接続キー          |
 | `LEDGER_WEBHOOK_SECRET` | 同じ画面に表示される署名の値                            |
 | `LEDGER_OTHER_KEY`      | ほかの店舗の接続キー（適合試験 9 だけが使う。省略可）   |
 | `MOCK_POS_PASSWORD`     | 画面の Basic 認証のパスワード。公開の環境では必ず付ける |

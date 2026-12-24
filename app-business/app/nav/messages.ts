@@ -63,6 +63,7 @@ export const navMessages = defineMessages(
 		staff: "スタッフと端末",
 		paymentPolicy: "決済・キャンセル規定",
 		integrations: "連携",
+		pos: "レジ（POS）",
 		voiceSettings: "電話の AI",
 		dataImport: "データの取り込み",
 		// 会社

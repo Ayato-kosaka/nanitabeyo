@@ -13,10 +13,12 @@ export class LedgerFrame {
 		this.frame = null;
 		this.origin = null;
 		this.openedMs = 0;
+		this.isReady = false;
 		addEventListener("message", (this.listener = (event) => this.receive(event)));
 	}
 	async open() {
 		this.openedMs = Date.now();
+		this.isReady = false;
 		this.host.dataset.state = "loading";
 		try {
 			const { url } = await this.launch();
@@ -36,11 +38,12 @@ export class LedgerFrame {
 		}
 	}
 	post(message) {
-		this.frame?.contentWindow?.postMessage({ source: "pos", ...message }, this.origin);
+		if (this.isReady) this.frame.contentWindow.postMessage({ source: "pos", ...message }, this.origin);
 	}
 	receive(event) {
 		if (!this.frame || event.source !== this.frame.contentWindow || event.origin !== this.origin) return;
 		if (event.data?.source !== "reservation-book") return;
+		if (event.data.type === "ready") this.isReady = true;
 		// 有効期限が切れたら、URL を取り直して開き直す
 		if (event.data.type === "auth.required" && Date.now() - this.openedMs > RELAUNCH_WAIT_MS) void this.open();
 		this.onMessage(event.data);

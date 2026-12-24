@@ -240,6 +240,7 @@ export const SCREENS: readonly Screen[] = [
 		label: "integrations",
 		permission: "integration:write",
 	},
+	{ ...store, path: "settings/pos", section: "settings", label: "pos", permission: "integration:write" },
 	{ ...voice, path: "settings/voice", section: "settings", label: "voiceSettings", permission: "voice:settings" },
 	{ ...store, path: "settings/import", section: "settings", label: "dataImport", permission: "data:import" },
 
