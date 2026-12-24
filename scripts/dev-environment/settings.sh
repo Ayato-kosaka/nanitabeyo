@@ -33,6 +33,8 @@ inspect() {
   echo "## Cloud Run ($SERVICE)"
   container_env | jq -r '.[] | "\(.name)\t\(if .valueFrom then "参照" else "値" end)"' | sort
   container_env | jq -r '.[] | select(.name == "DATABASE_URL") | .value // "" | capture("@(?<host>[^/?]+)").host | "接続先: \(.)"' || true
+  gcloud run services describe "$SERVICE" --region "$REGION" --format=json | jq -r '.spec.template |
+    "上限: メモリ \(.spec.containers[0].resources.limits.memory // "既定") / CPU \(.spec.containers[0].resources.limits.cpu // "既定") / 同時処理 \(.spec.containerConcurrency // "既定") / 台数 \(.metadata.annotations["autoscaling.knative.dev/maxScale"] // "既定")"'
   echo "## EAS"
   (cd app-expo && pnpx eas-cli env:list --environment development --format long 2>/dev/null) |
     sed -nE 's/^(Name|Environments|Visibility|Scope) +/\1: /p'
@@ -56,7 +58,10 @@ api() {
       BUSINESS_CORS_ORIGIN: "\($web),http://localhost:5173",
       BUSINESS_WEB_BASE_URL: $web,
       BOOKING_OUTBOX_DISPATCH: "inline",
-      PAYMENTS_PROVIDER: "fake"
+      PAYMENTS_PROVIDER: "fake",
+      # 設定値・権限・プロンプトは DB から読む（docs/runbooks/static-master.md）。書き出し先は本番と分ける
+      STATIC_MASTER_SOURCE: "database",
+      STATIC_MASTER_PUBLISH_DIR_PATH: "system/static-master/development"
     }' > "$file"
   names="$(jq -c 'keys' "$file")"
   refs="$(container_env | jq -r --argjson names "$names" '[.[] | select(.valueFrom and (.name | IN($names[]))) | .name] | join(",")')"
