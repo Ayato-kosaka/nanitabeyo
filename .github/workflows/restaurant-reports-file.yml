@@ -67,7 +67,10 @@ jobs:
       # ⚠️ issues: write を**持たない**。この Job からは権限レベルで起票できない
     env:
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
       TARGET: ${{ inputs.target }}
+      DB_SCHEMA: ${{ vars.DB_SCHEMA || (inputs.target == 'production' && 'public' || 'dev') }}
       LIMIT: ${{ inputs.limit }}
     steps:
       # 本番へ届くものは main からだけ流す（docs/specs/deploy-branches.md）。例外を設けない
@@ -84,6 +87,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: 接続先が選んだ環境の DB か確かめる
+        run: bash scripts/assert-db-target.sh --environment "$TARGET" --schema "$DB_SCHEMA"
+
       - name: Python の依存を入れる
         run: pip install --quiet psycopg2-binary
 
@@ -91,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/restaurant-reports/file_pending_reports.py \
-            --target "$TARGET" --limit "$LIMIT" --dry-run
+            --target "$TARGET" --schema "$DB_SCHEMA" --limit "$LIMIT" --dry-run
 
   # ---------------- apply: Issue を立てる唯一の Job ----------------
   apply:
@@ -106,7 +112,10 @@ jobs:
       issues: write
     env:
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
       TARGET: ${{ inputs.target }}
+      DB_SCHEMA: ${{ vars.DB_SCHEMA || (inputs.target == 'production' && 'public' || 'dev') }}
       LIMIT: ${{ inputs.limit }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -124,6 +133,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: 接続先が選んだ環境の DB か確かめる
+        run: bash scripts/assert-db-target.sh --environment "$TARGET" --schema "$DB_SCHEMA"
+
       - name: Python の依存を入れる
         run: pip install --quiet psycopg2-binary
 
@@ -133,4 +145,4 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/restaurant-reports/file_pending_reports.py \
-            --target "$TARGET" --limit "$LIMIT" $CONFIRM
+            --target "$TARGET" --schema "$DB_SCHEMA" --limit "$LIMIT" $CONFIRM

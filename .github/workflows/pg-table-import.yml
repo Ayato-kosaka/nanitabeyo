@@ -1,26 +1,59 @@
 name: PostgreSQL Import CSV into Table
 
+# ==============================================================================
+# pg-table-export.yml が書き出した CSV を、**開発用の DB へ** 流し込む。
+#
+# ⚠️ **本番は選べない。** 表を TRUNCATE … CASCADE してから入れ直すので、向き先を間違えると
+#    本番の表と、それを参照している表が全部空になる。以前はスキーマ名が自由入力で、
+#    `public` と打つだけでそれが起きた。入力の欄ごと無くしてある。
+#    本番へ流す必要が出たら、ここを広げずに、その作業専用の migration かスクリプトを書くこと。
+# ==============================================================================
+
 on:
   workflow_dispatch:
     inputs:
-      schema:
-        description: "Schema to import into (e.g., dev)"
-        required: false
-        default: "dev"
       timestamp:
         description: "Timestamp of the CSV export directory (e.g., 20240511-030000)"
         required: true
 
+permissions:
+  contents: read
+
+concurrency:
+  # migration と同時に走ると、消した表へ列が足される
+  group: db-migrate
+  cancel-in-progress: false
+
 jobs:
   import-csv-to-postgres:
     runs-on: ubuntu-latest
+    environment: development
 
     env:
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+      DB_SCHEMA: ${{ vars.DB_SCHEMA || 'dev' }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
       GCS_BUCKET: ${{ secrets.GCS_BUCKET_NAME_PROD }}
       GCP_KEY: ${{ secrets.GCP_SA_KEY }}
+      TIMESTAMP: ${{ inputs.timestamp }}
 
     steps:
+      - uses: actions/checkout@v4
+
+      # DB_SCHEMA が public になるのは、開発用の DB を別プロジェクトへ分けたあとだけ。
+      # それまでに public を向いたら、この検査が必ず止める
+      - name: 接続先が開発用の DB か確かめる
+        run: bash scripts/assert-db-target.sh --environment development --schema "$DB_SCHEMA"
+
+      - name: 入力を確かめる
+        run: |
+          set -euo pipefail
+          if [[ ! "$TIMESTAMP" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
+            echo "::error::timestamp は 20240511-030000 の形で指定してください"
+            exit 1
+          fi
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -30,18 +63,21 @@ jobs:
         run: |
           echo "$GCP_KEY" > /tmp/key.json
           gcloud auth activate-service-account --key-file=/tmp/key.json
-          gcloud config set project $(jq -r .project_id /tmp/key.json)
+          gcloud config set project "$(jq -r .project_id /tmp/key.json)"
 
       - name: Download CSV files from GCS
         run: |
           mkdir -p import
-          gsutil -m cp "gs://${GCS_BUCKET}/system/PostgreSQL/csv_export/${{ github.event.inputs.timestamp }}/*.csv" import/
+          gsutil -m cp "gs://${GCS_BUCKET}/system/PostgreSQL/csv_export/${TIMESTAMP}/*.csv" import/
 
       - name: Import CSV into PostgreSQL
         run: |
+          set -euo pipefail
           for file in import/*.csv; do
             table=$(basename "$file" .csv)
             echo "Importing $table from $file"
-            psql "$DATABASE_URL" -c "TRUNCATE TABLE \"${{ github.event.inputs.schema }}\".\"$table\" CASCADE;"
-            psql "$DATABASE_URL" -c "\\COPY \"${{ github.event.inputs.schema }}\".\"$table\" FROM '$file' WITH CSV HEADER"
+            # 消してから入れるまでを 1 つの取引にする。途中で落ちて空の表が残るのを防ぐ
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
+              -c "TRUNCATE TABLE \"$DB_SCHEMA\".\"$table\" CASCADE;" \
+              -c "\\COPY \"$DB_SCHEMA\".\"$table\" FROM '$file' WITH CSV HEADER"
           done

@@ -506,7 +506,7 @@ jobs:
         run: |
           set -euo pipefail
           files="$(git diff --name-only HEAD^1 HEAD)"
-          pattern='^(api/prisma/|prisma\.config\.ts$|pnpm-lock\.yaml$|infra/supabase/|scripts/restaurant-reports/|scripts/[^/]*(migration|-db-)[^/]*$|\.github/workflows/(api-deploy|db-migrate|pr-check)\.yml$)'
+          pattern='^(api/prisma/|prisma\.config\.ts$|pnpm-lock\.yaml$|infra/supabase/|scripts/restaurant-reports/|scripts/[^/]*(migration|-db-|prisma|shared-schema)[^/]*$|\.github/workflows/(api-deploy|db-migrate|pr-check)\.yml$)'
           if [ "$EVENT" != "pull_request" ] || [ -n "$(grep -E "$pattern" <<< "$files" || true)" ]; then value=true; else value=false; fi
           echo "database=$value" | tee -a "$GITHUB_OUTPUT"
 

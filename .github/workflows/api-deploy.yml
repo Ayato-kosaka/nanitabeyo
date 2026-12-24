@@ -38,6 +38,9 @@ jobs:
       # #1323 スモークを通す前の候補リビジョンに付ける traffic tag。
       # 昇格時に剥がす（残すと古いリビジョンがピン留めされ GC されない）。
       CANDIDATE_TAG: candidate
+      # 一般向けの表があるスキーマ。開発用の DB を別プロジェクトへ分けたあとは、
+      # GitHub の環境 development に変数 DB_SCHEMA=public を入れる
+      DB_SCHEMA: ${{ vars.DB_SCHEMA || (github.event.inputs.target == 'production' && 'public' || 'dev') }}
 
     steps:
       # 【設計】デプロイ元ブランチの規則（docs/specs/deploy-branches.md）は **文書にしか無く**、
@@ -76,18 +79,26 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Set DB_SCHEMA value
-        run: |
-          if [ "${{ github.event.inputs.target }}" = "development" ]; then
-            echo "DB_SCHEMA=dev" >> $GITHUB_ENV
-          elif [ "${{ github.event.inputs.target }}" = "production" ]; then
-            echo "DB_SCHEMA=public" >> $GITHUB_ENV
-          fi
-
       - name: Create .env for api
+        env:
+          PRISMA_DATABASE_URL: ${{ secrets.PRISMA_DATABASE_URL }}
         run: |
-          echo 'DATABASE_URL=${{ secrets.PRISMA_DATABASE_URL }}'            >> ./api/.env
-          echo "DB_SCHEMA=$DB_SCHEMA" >> ./api/.env
+          printf "DATABASE_URL='%s'\nDB_SCHEMA=%s\n" "$PRISMA_DATABASE_URL" "$DB_SCHEMA" >> ./api/.env
+
+      # 検査で見る DB（POSTGRES_…）と、API 用に登録した接続文字列（PRISMA_…）の両方を見る。
+      # 片方だけ貼り替え忘れると «検査は通るのに別の DB へ向く» ため
+      - name: 接続先がデプロイ先の環境の DB か確かめる
+        env:
+          PRISMA_DATABASE_URL: ${{ secrets.PRISMA_DATABASE_URL }}
+          POSTGRES_DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
+          TARGET: ${{ github.event.inputs.target }}
+        run: |
+          set -euo pipefail
+          for url in "$PRISMA_DATABASE_URL" "$POSTGRES_DATABASE_URL"; do
+            DATABASE_URL="$url" bash scripts/assert-db-target.sh --environment "$TARGET" --schema "$DB_SCHEMA"
+          done
 
       # ==========================================================================
       # 【設計】デプロイ時に生きた DB を introspect（db:pull）しない。
@@ -111,18 +122,9 @@ jobs:
           # prisma.config.ts が env("DATABASE_URL") を要求する（validate / generate は
           # 接続しないが、config の評価に必要）。旧 db-pull.sh と同じく api/.env から export する
           set -a; source ./api/.env; set +a
-          # コミット済み schema.prisma は dev スキーマ名で introspect されている。
-          # 適用先スキーマ名へ機械置換する（対象は schemas 配列と @@schema の 2 パターンのみ）。
-          sed -i \
-            -e "s/= \[\"dev\"\]/= [\"${DB_SCHEMA}\"]/" \
-            -e "s/@@schema(\"dev\")/@@schema(\"${DB_SCHEMA}\")/g" \
-            api/prisma/schema.prisma
-          # 置換漏れがあると別スキーマへ向いたまま本番へ出るので、ここで検算する
-          if [ "${DB_SCHEMA}" != "dev" ] && grep -q '"dev"' api/prisma/schema.prisma; then
-            echo "::error::schema.prisma に \"dev\" が残っています。置換パターンを見直してください。"
-            grep -n '"dev"' api/prisma/schema.prisma
-            exit 1
-          fi
+          # コミット済み schema.prisma は dev スキーマ名で書いてある。適用先の名前へ差し替える
+          # （置換漏れがあると別の環境の表を読む API になるので、検算まで中で行う）
+          node scripts/retarget-prisma-schema.mjs "${DB_SCHEMA}"
           pnpm -C api exec prisma validate --schema prisma/schema.prisma --config ../prisma.config.ts
           pnpm -C api exec prisma generate --schema prisma/schema.prisma --config ../prisma.config.ts
 
@@ -143,10 +145,9 @@ jobs:
       # schema.prisma も Client も一切書き換えない。ビルドはブランチ自己完結のままである。
       #
       # ⚠️ 何を «足りない» とみなすかは scripts/assert-db-ready-for-api.mjs が唯一の正である。
-      # この検査は 2026-09 に入れた日から一度も働いていなかった（Prisma 7 で廃止された引数の失敗を
-      # `|| true` で捨て、空の結果を «満たしている» と読んでいた）。
-      # **この step に `|| true` や continue-on-error を足さないこと。**
-      # 空の DB で必ず失敗することと、この step の書き方は scripts/test-db-guards.sh が検査する。
+      # この検査は 2026-09 から一度も働いていなかった（Prisma 7 で消えた引数の失敗を `|| true` で
+      # 捨てていた）。**この step に `|| true` や continue-on-error を足さないこと。**
+      # 空の DB で必ず落ちることと、この step の書き方は scripts/test-db-guards.sh が見張る。
       #
       # migration 用の接続文字列で見る。API 用のロールでは、権限の無い表・列が «無い» と見えるため。
       # ==========================================================================
@@ -283,7 +284,6 @@ jobs:
           probe /health '.data.status == "ok"' allow-maintenance
           probe /       ''                     allow-maintenance
       # -------------------------------------------
-
       # ---------- 検証を通した候補を 100% へ昇格 ----------
       # 【設計】昇格と tag 剥がしはステップを分ける。1 つに束ねると、tag 剥がしが
       # 落ちただけで「昇格していない」と読める失敗になり、障害対応で本番の状態を

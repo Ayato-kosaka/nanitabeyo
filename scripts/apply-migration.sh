@@ -25,6 +25,10 @@ FILES="$(bash scripts/list-migrations.sh "${1:-}" "${2:-}")"
 echo "── 流すもの（スキーマ: $DB_SCHEMA）──"
 echo "$FILES"
 
+# 流し始める前に止める。途中で止まると «半分だけ当たった DB» が残る
+bash scripts/assert-db-target.sh --schema "$DB_SCHEMA"
+xargs node scripts/assert-shared-schema-safe.mjs <<< "$FILES"
+
 while IFS= read -r FILE; do
   echo "📄 Applying: $FILE (schema: $DB_SCHEMA)"
 
