@@ -1,9 +1,9 @@
 /**
- * #2197 お金の口の入出力（カードの決まり・客のカードの画面・キャンセル料・返金・受取口座）。
+ * #2197 決済の API の入出力（決済の規則・客のカードの画面・キャンセル料・返金・受取口座）。
  *
  * 【設計】
  * - 金額はすべて最小単位の整数（円なら 1 = 1 円）。率は 1 万分の 1（3000 = 30%）。
- * - カード番号はどの口も通らない。画面から決済会社へ直接送る。返すのはブランドと下 4 桁だけ。
+ * - カード番号はどの API も通らない。画面から決済会社へ直接送る。返すのはブランドと下 4 桁だけ。
  * - `clientSecret` は «その場で 1 回使う» 値。保存も記録もしない。
  */
 import { z } from "zod";
@@ -281,7 +281,7 @@ export type PayProblem = (typeof PAY_PROBLEMS)[number];
 
 /** `POST /v1/booking/pay/:token/session`。同意を記録し、カードの入力欄を開くための値を返す */
 export const paySessionInput = z.object({
-	/** 初めから印を付けない。客が自分で付けたときだけ true になる */
+	/** 初めからチェックを付けない。客が自分で付けたときだけ true になる */
 	isAgreed: z.literal(true),
 	locale: z.string().trim().min(2).max(20).default("ja"),
 });

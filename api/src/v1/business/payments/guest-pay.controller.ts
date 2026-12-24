@@ -35,7 +35,7 @@ const PayToken = () =>
     },
   });
 
-/** #2197 客のカードの画面の口。URL の鍵を持つ人だけが開ける */
+/** #2197 客のカードの画面の API。URL のトークンを持つ人だけが開ける */
 @Controller('v1/booking/pay/:token')
 export class GuestPayController {
   constructor(private readonly pay: GuestPayService) {}

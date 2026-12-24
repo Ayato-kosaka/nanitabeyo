@@ -877,6 +877,11 @@ describe('前払い（与信 → 確定 → 返金）', () => {
       data: { web_confirm_mode: 'request' },
     });
     const booking = await hold(own);
+    const shown = await booking.call<GuestPayPage>(
+      'get',
+      payPath(booking.token),
+    );
+    expect(shown.data).toMatchObject({ isRequest: true });
     await booking.call('post', payPath(booking.token, '/session'), {
       isAgreed: true,
     });
@@ -987,7 +992,7 @@ describe('決済会社からの通知', () => {
     expect(stored.processed_at).not.toBeNull();
   });
 
-  it('ほかの店の口座から来た通知では動かない。本番の印が付いた通知も捨てる', async () => {
+  it('ほかの店の口座から来た通知では動かない。本番モードの通知も捨てる', async () => {
     const other = await openShop();
     const booking = await hold(shop);
     await booking.call('post', payPath(booking.token, '/session'), {
@@ -1271,6 +1276,23 @@ describe('決まりと口座', () => {
         storeIds: [other.storeId],
       }),
     ).toMatchObject({ status: 404 });
+
+    // 接続が切れた口座は続きから開けない。新しい口座を作り、店をつなぎ直す
+    const cut = await store.owner.call<PaymentAccount>(
+      'post',
+      `${base}/mock-state`,
+      { status: 'disconnected' },
+    );
+    expect(cut.data).toMatchObject({ status: 'disconnected' });
+    await store.owner.call('post', `${base}/onboarding-link`, {});
+    const again = await read();
+    expect(again).toMatchObject({ status: 'pending', canCharge: false });
+    expect(again.stores).toMatchObject([{ isLinked: true }]);
+    expect(
+      await api.db.accounts.count({
+        where: { organization_id: store.organizationId },
+      }),
+    ).toBe(2);
   });
 
   it('練習用の店は、口座を作らなくてもすぐ試せる', async () => {

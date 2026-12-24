@@ -21,6 +21,7 @@ import {
 } from '../../../core/business';
 import { LedgerRepository } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
+import { askGateway, isGatewayError } from './gateway/ask-gateway';
 import {
   GatewayRejectedError,
   GatewayUnavailableError,
@@ -110,7 +111,7 @@ export class ReservationPayments {
     } else {
       await this.waive(store, money, input.reason);
     }
-    await this.settlement.settle(reservationId);
+    await this.settleAfter(reservationId);
     return this.detail(store, reservationId);
   }
 
@@ -183,7 +184,8 @@ export class ReservationPayments {
     });
     if (!fee) throw conflict('PAYMENT_IN_PROGRESS');
     // 客に送ったリンクが生きていると、免除したあとに払えてしまう
-    if (!(await this.settlement.stopFee(fee))) {
+    const open = fee;
+    if (!(await askGateway(() => this.settlement.stopFee(open)))) {
       throw conflict('PAYMENT_IN_PROGRESS');
     }
     await this.transaction.run(async (tx) => {
@@ -286,7 +288,7 @@ export class ReservationPayments {
       return true;
     });
     if (isNew) await this.send(found, input);
-    await this.settlement.settle(money.reservationId);
+    await this.settleAfter(money.reservationId);
     return this.detail(store, money.reservationId);
   }
 
@@ -320,6 +322,19 @@ export class ReservationPayments {
         where: { id: input.id },
         data: { status: 'failed', updated_at: new Date(Date.now()) },
         select: { id: true },
+      });
+    }
+  }
+
+  /** 押したことはもう残っている。続き（カードを外すなど）で相手につながらなくても、失敗とは返さない */
+  private async settleAfter(reservationId: string): Promise<void> {
+    try {
+      await this.settlement.settle(reservationId);
+    } catch (error) {
+      if (!isGatewayError(error)) throw error;
+      this.logger.warn('SettleLater', 'ReservationPayments', {
+        reservationId,
+        reason: error.reason,
       });
     }
   }

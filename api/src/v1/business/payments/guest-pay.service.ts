@@ -15,16 +15,15 @@ import {
   BusinessTransaction,
   conflict,
   notFound,
-  unavailable,
 } from '../../../core/business';
 import { hashSecret } from '../../../core/business/secrets';
 import { AppLoggerService } from '../../../core/logger/logger.service';
 import { GuestStores } from '../../guest-booking/guest-stores';
 import { textOf } from './booking-payments';
+import { askGateway } from './gateway/ask-gateway';
 import {
   classifyFailure,
   type GatewayIntent,
-  GatewayRejectedError,
   GatewayUnavailableError,
 } from './gateway/payment-gateway';
 import { PaymentGateways } from './gateway/payment-gateways';
@@ -259,6 +258,7 @@ export class GuestPayService {
         partySize: reservation.partySize,
         courses,
       },
+      isRequest: money.needsApproval && purposeOf(payment) === 'booking',
       dueNowMinor: isSetup ? 0 : payment.amountMinor,
       maxFeeMinor: terms!.maxFeeMinor,
       currency: payment.currency,
@@ -273,24 +273,13 @@ export class GuestPayService {
     };
   }
 
-  /** 相手の都合の失敗を、客の画面が «もう一度» と出せる返事にする */
-  private async calling<T>(
-    payment: PaymentRecord,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      const isGateway =
-        error instanceof GatewayUnavailableError ||
-        error instanceof GatewayRejectedError;
-      if (!isGateway) throw error;
+  private calling<T>(payment: PaymentRecord, work: () => Promise<T>) {
+    return askGateway(work, (reason) =>
       this.logger.error('GuestPayFailed', 'GuestPay', {
         paymentId: payment.id,
-        reason: error.reason,
-      });
-      throw unavailable('SERVICE_UNAVAILABLE', error.reason);
-    }
+        reason,
+      }),
+    );
   }
 }
 

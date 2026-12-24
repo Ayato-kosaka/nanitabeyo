@@ -17,6 +17,7 @@ import {
   type Tx,
   unavailable,
 } from '../../../core/business';
+import { askGateway } from './gateway/ask-gateway';
 import type {
   AccountSnapshot,
   GatewayProvider,
@@ -102,20 +103,25 @@ export class PaymentAccounts {
     contactEmail: string | null,
   ): Promise<OnboardingLink> {
     const gateway = this.gateways.forOrganization();
+    const rows = await this.rowsOf(organizationId, gateway.provider);
     const row =
-      (await this.rowOf(organizationId, gateway.provider)) ??
-      (await this.create(organizationId, contactEmail, gateway));
+      // 接続の切れた口座は続きから開けない。新しく作り直す
+      rows[0] && rows[0].onboarding_status !== 'disconnected'
+        ? rows[0]
+        : await this.create(organizationId, contactEmail, gateway, rows.length);
     if (!env.BUSINESS_WEB_BASE_URL) {
       throw unavailable('NOT_CONFIGURED', 'BUSINESS_WEB_BASE_URL is missing');
     }
     const page = new URL('/app/org/payouts', env.BUSINESS_WEB_BASE_URL);
     const at = (state: string) => `${page.toString()}?from=${state}`;
-    return gateway.createOnboardingLink({
-      accountId: row.provider_account_id,
-      returnUrl: at('done'),
-      // リンクは 1 回しか開けない。読み直されたら、作り直しに戻ってくる
-      refreshUrl: at('expired'),
-    });
+    return askGateway(() =>
+      gateway.createOnboardingLink({
+        accountId: row.provider_account_id,
+        returnUrl: at('done'),
+        // リンクは 1 回しか開けない。読み直されたら、作り直しに戻ってくる
+        refreshUrl: at('expired'),
+      }),
+    );
   }
 
   async setPayoutSchedule(
@@ -124,7 +130,9 @@ export class PaymentAccounts {
   ): Promise<PaymentAccount> {
     const gateway = this.gateways.forOrganization();
     const row = await this.mustFind(organizationId, gateway.provider);
-    await gateway.setPayoutSchedule(row.provider_account_id, payoutSchedule);
+    await askGateway(() =>
+      gateway.setPayoutSchedule(row.provider_account_id, payoutSchedule),
+    );
     await this.transaction.run(async (tx) => {
       await tx.accounts.update({
         where: { id: row.id },
@@ -212,6 +220,8 @@ export class PaymentAccounts {
     organizationId: string,
     contactEmail: string | null,
     gateway: PaymentGateway,
+    /** これまでに作った数。二度押しでは同じ鍵、作り直しでは新しい鍵になる */
+    count: number,
   ): Promise<accounts> {
     const organization =
       await this.transaction.db.organizations.findUniqueOrThrow({
@@ -219,12 +229,14 @@ export class PaymentAccounts {
         select: { name: true },
       });
     if (!contactEmail) throw conflict('PAYMENT_ACCOUNT_NOT_READY', 'no email');
-    const snapshot = await gateway.createAccount({
-      organizationId,
-      displayName: organization.name,
-      contactEmail,
-      idempotencyKey: `account:${organizationId}`,
-    });
+    const snapshot = await askGateway(() =>
+      gateway.createAccount({
+        organizationId,
+        displayName: organization.name,
+        contactEmail,
+        idempotencyKey: `account:${organizationId}:${count}`,
+      }),
+    );
     return this.transaction.run(async (tx) => {
       // 二度押しは、先に書いたほうを待ってから同じ行を返す
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${snapshot.id}, 0))`;
@@ -264,11 +276,18 @@ export class PaymentAccounts {
     });
   }
 
-  private async rowOf(organizationId: string, provider: GatewayProvider) {
-    return this.transaction.db.accounts.findFirst({
+  /** 新しい順 */
+  private rowsOf(organizationId: string, provider: GatewayProvider) {
+    return this.transaction.db.accounts.findMany({
       where: { organization_id: organizationId, provider },
       orderBy: { created_at: 'desc' },
     });
+  }
+  private async rowOf(
+    organizationId: string,
+    provider: GatewayProvider,
+  ): Promise<accounts | null> {
+    return (await this.rowsOf(organizationId, provider))[0] ?? null;
   }
   private async mustFind(organizationId: string, provider: GatewayProvider) {
     const row = await this.rowOf(organizationId, provider);
