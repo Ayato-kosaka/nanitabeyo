@@ -86,6 +86,8 @@ describeMutation("店の詳細の通し @mutation", () => {
 
 		await tapWhenVisible(by.id("restaurant-detail-report-button"));
 		await waitUntilVisible(by.id("restaurant-report-field-opening_hours"));
+		// シートが下から出る途中でも «見えている» と判定される。止まる前に押すと、項目が選ばれない（iOS で実測）
+		await pause(1_000);
 		await tapWhenVisible(by.id("restaurant-report-field-opening_hours"));
 		await waitUntilVisible(by.id("restaurant-report-value-input"));
 		await element(by.id("restaurant-report-value-input")).tap();
