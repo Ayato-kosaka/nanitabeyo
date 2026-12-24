@@ -246,6 +246,7 @@ function RangePart({ draft, set, webMaxParty }: Part & { webMaxParty: number }) 
 					<LinkButton to={`/app/${store.id}/settings/reception`}>{t("openReception")}</LinkButton>
 				</div>
 			)}
+			<p className="pt-2 text-body font-semibold">{t("maxParty")}</p>
 			<RadioList
 				label={t("maxParty")}
 				value={draft.maxParty === null ? "same" : "own"}
@@ -265,7 +266,8 @@ function RangePart({ draft, set, webMaxParty }: Part & { webMaxParty: number }) 
 					unit={t("partyUnit")}
 				/>
 			)}
-			<div>
+			<div className="pt-2">
+				<p className="text-body font-semibold">{t("allowTitle")}</p>
 				<Checkbox
 					label={t("allowChange")}
 					checked={draft.allowChange}

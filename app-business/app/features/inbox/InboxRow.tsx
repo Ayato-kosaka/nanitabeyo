@@ -5,7 +5,7 @@ import { Ellipsis, Phone } from "lucide-react";
 import { useState } from "react";
 import { useT, useLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatTime } from "../../lib/time";
+import { formatDateShort, formatMoment, formatTime } from "../../lib/time";
 import { useLedger, useNow } from "../../offline";
 import { Badge, Button, IconButton, LinkButton, Menu, showToast, type BadgeTone, type MenuItem } from "../../ui";
 import { sourceMessages, tableNames, useGuestLabel, useLedgerActions } from "../ledger";
@@ -154,7 +154,9 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					</p>
 				))}
 				{!reservation && entry.reservationId && isOffline && <p className="text-note text-ink-3">{t("otherDay")}</p>}
-				{isAsking && reservation?.requestExpiresMs && <Deadline ms={reservation.requestExpiresMs} nowMs={nowMs} />}
+				{isAsking && reservation?.requestExpiresMs && (
+					<Deadline ms={reservation.requestExpiresMs} nowMs={nowMs} today={today} />
+				)}
 				{!isOpen && entry.handledMs !== null && (
 					<p className="text-note text-ink-3">
 						{t(entry.handledName ? "handledBy" : "handledBySystem", {
@@ -235,8 +237,9 @@ function SourceName({ reservation }: { reservation: InboxReservation }) {
 	return <span>{reservation.sourceMedia ?? source(reservation.source)}</span>;
 }
 
-function Deadline({ ms, nowMs }: { ms: number; nowMs: number }) {
+function Deadline({ ms, nowMs, today }: { ms: number; nowMs: number; today: string }) {
 	const t = useT(inboxMessages);
+	const locale = useLocale();
 	const { store } = useStore();
 	const minutes = Math.ceil((ms - nowMs) / 60_000);
 	return (
@@ -245,7 +248,7 @@ function Deadline({ ms, nowMs }: { ms: number; nowMs: number }) {
 				? t("replyOver")
 				: minutes <= 60
 					? t("replyBySoon", { n: minutes })
-					: t("replyBy", { time: formatTime(ms, store.timeZone, store.dayEndHour) })}
+					: t("replyBy", { time: formatMoment(ms, today, store, locale) })}
 		</p>
 	);
 }

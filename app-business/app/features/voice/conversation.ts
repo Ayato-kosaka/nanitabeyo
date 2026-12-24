@@ -19,6 +19,7 @@ export type Phase =
 export type Problem =
 	| "start_failed"
 	| "send_failed"
+	| "end_failed"
 	| "offline"
 	| "moved_on"
 	| Extract<Heard, { kind: "failed" }>["reason"];
@@ -64,9 +65,14 @@ export class Conversation {
 		this.silenceAll();
 		this.unsent = null;
 		this.state.set({ ...INITIAL, phase: "connecting", isVoice });
+		const { round } = this;
 		try {
-			await this.follow(await this.deps.api.start(this.deps.newId(), callerPhoneE164));
+			const call = await this.deps.api.start(this.deps.newId(), callerPhoneE164);
+			// つながる前に画面を閉じていた。誰も話さない通話を残さない
+			if (round !== this.round) return void this.deps.api.end(call.id).catch(() => undefined);
+			await this.follow(call);
 		} catch (error) {
+			if (round !== this.round) return;
 			this.patch({ phase: "ready", problem: isOffline(error) ? "offline" : "start_failed" });
 		}
 	}
@@ -98,6 +104,9 @@ export class Conversation {
 	retry(): void {
 		if (this.unsent) void this.send(this.unsent);
 	}
+	get canRetry(): boolean {
+		return this.unsent !== null;
+	}
 
 	async hangUp(): Promise<void> {
 		const { call, phase } = this.state.get();
@@ -110,7 +119,7 @@ export class Conversation {
 			this.patch({ call: ended, phase: "ended" });
 			this.deps.onAdvance(ended);
 		} catch (error) {
-			this.patch({ phase: "waiting", problem: isOffline(error) ? "offline" : "send_failed" });
+			this.patch({ phase: "waiting", isVoice: false, problem: isOffline(error) ? "offline" : "end_failed" });
 		}
 	}
 

@@ -63,7 +63,7 @@ export function Facts({ items }: { items: readonly { label: string; value: React
 			{items.map((item) => (
 				<div key={item.label} className="contents">
 					<dt className="text-note leading-[1.7] text-ink-3">{item.label}</dt>
-					<dd className="text-body text-ink">{item.value}</dd>
+					<dd className="text-body text-pretty text-ink">{item.value}</dd>
 				</div>
 			))}
 		</dl>

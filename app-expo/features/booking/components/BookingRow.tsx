@@ -6,6 +6,7 @@ import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { noteKeyOf } from "@/features/booking/lib/status";
 import type { MyBooking } from "@/features/booking/stores/useBookingsStore";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
 
@@ -33,7 +34,7 @@ export function BookingRow({ booking, onPress }: { booking: MyBooking; onPress: 
 			testID={`booking-row-${booking.id}`}>
 			<View style={styles.text}>
 				<Text style={styles.when}>{when}</Text>
-				<Text style={styles.store} numberOfLines={2}>
+				<Text {...localeTextProps(i18n.locale, styles.store)} numberOfLines={2}>
 					{booking.storeName}
 				</Text>
 				<Text style={styles.note}>{note ? `${people}${i18n.t("Booking.listSeparator")}${note}` : people}</Text>

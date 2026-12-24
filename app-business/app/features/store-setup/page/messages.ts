@@ -157,7 +157,7 @@ export const basicMessages = defineMessages(
 		from: "{source}・{date}に取得",
 		imported: "公開情報から取得した連絡先",
 		importedHint: "誤っている場合は、お客様への表示を停止できます。",
-		wrong: "情報が誤っている",
+		wrong: "表示を停止する",
 		wrongTitle: "この情報を非表示にしますか",
 		wrongBody: "「{value}」をお客様に表示しません。次回の情報の取り込みでも表示されません。",
 		hidden: "非表示にしました",

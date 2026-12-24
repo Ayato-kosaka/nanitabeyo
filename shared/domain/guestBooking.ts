@@ -158,6 +158,7 @@ export type GuestProblem =
 	| "Gone"
 	| "Consent"
 	| "Limit"
+	| "Coupon"
 	| "Other";
 const PROBLEM_OF: Record<GuestReason, GuestProblem> = {
 	full: "Full",
@@ -180,10 +181,19 @@ const REFUSAL_OF: Record<string, GuestProblem> = {
 	NEW_CONSENT_REQUIRED: "Consent",
 	/** 同じ人の仮押さえ・これからの予約・待ちの件数が上限。もう一度押しても通らない */
 	GUEST_LIMIT_REACHED: "Limit",
+	COUPON_NOT_USABLE: "Coupon",
 };
 /** API の断りの言葉から。通信やサーバーの失敗など、予約の理由でないものは null */
 export const guestProblemOf = (code: string | null | undefined): GuestProblem | null =>
 	PROBLEM_OF[code as GuestReason] ?? REFUSAL_OF[code ?? ""] ?? null;
+
+// ==== クーポン ====
+
+/** その来店日に使えるもの。API は、まだ始まっていないものも返す */
+export const couponsOn = <T extends { validFrom: string; validUntil: string }>(
+	coupons: readonly T[],
+	date: string,
+): T[] => coupons.filter(({ validFrom, validUntil }) => validFrom <= date && date <= validUntil);
 
 // ==== 連絡先 ====
 

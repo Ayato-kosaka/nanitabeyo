@@ -1,3 +1,4 @@
+import type { PublicCouponList } from "@shared/contracts/coupons";
 import type { PublicMenus, PublicNews, PublicPhotos, PublicVideo } from "@shared/contracts/menus";
 import type { QueryDishMediaByIdsDto } from "@shared/api/v1/dto";
 import type { QueryDishMediaByIdsResponse } from "@shared/api/v1/res";
@@ -9,7 +10,7 @@ import { useLocale } from "@/hooks/useLocale";
 /** 店のページに出す «お店の動画» の数。多いと、開いた瞬間の通信が増える */
 export const STORE_VIDEO_LIMIT = 10;
 
-/** 店が自分で出しているもの（メニュー・写真・お知らせ・動画）を読む口 */
+/** 店が自分で出しているもの（メニュー・写真・お知らせ・動画・クーポン）を API から読む */
 export function useStorePageApi() {
 	const { callBackend } = useAPICall();
 	const { locale } = useLocale();
@@ -27,6 +28,7 @@ export function useStorePageApi() {
 			menus: (id: string, signal?: AbortSignal) => get<PublicMenus>(id, "menus", signal),
 			photos: (id: string, signal?: AbortSignal) => get<PublicPhotos>(id, "photos", signal),
 			news: (id: string, signal?: AbortSignal) => get<PublicNews[]>(id, "news", signal),
+			coupons: async (id: string, signal?: AbortSignal) => (await get<PublicCouponList>(id, "coupons", signal)).items,
 			/** 店が選んだ順のまま、投稿の中身を付けて返す */
 			videos: async (id: string, signal?: AbortSignal) => {
 				const chosen = (await get<PublicVideo[]>(id, "videos", signal)).slice(0, STORE_VIDEO_LIMIT);
@@ -53,6 +55,13 @@ export function useStorePage(restaurantId: string | null) {
 	const photos = useLoad(restaurantId, (signal) => api.photos(restaurantId!, signal));
 	const news = useLoad(restaurantId, (signal) => api.news(restaurantId!, signal));
 	const videos = useLoad(restaurantId, (signal) => api.videos(restaurantId!, signal));
-	return { menus: menus.data, photos: photos.data, news: news.data, videos: videos.data };
+	const coupons = useLoad(restaurantId, (signal) => api.coupons(restaurantId!, signal));
+	return {
+		menus: menus.data,
+		photos: photos.data,
+		news: news.data,
+		videos: videos.data,
+		coupons: coupons.data,
+	};
 }
 export type StoreVideo = NonNullable<ReturnType<typeof useStorePage>["videos"]>[number];

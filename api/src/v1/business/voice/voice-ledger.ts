@@ -916,8 +916,10 @@ const isSameSlot = (a: VoiceSlot, b: VoiceSlot) =>
 /** 自分の仮押さえは «空き» として数える */
 function withoutHold(state: LedgerState, holdId: string | undefined) {
   if (!holdId || !state.reservations[holdId]) return state;
-  const { [holdId]: _held, ...reservations } = state.reservations;
-  const { [holdId]: _seats, ...seats } = state.seats;
+  const reservations = { ...state.reservations };
+  const seats = { ...state.seats };
+  delete reservations[holdId];
+  delete seats[holdId];
   return { ...state, reservations, seats };
 }
 

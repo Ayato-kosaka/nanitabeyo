@@ -1547,6 +1547,7 @@
 		"reasonOther": "Demande non acceptée. Réessayez ou appelez le restaurant.",
 		"reasonConsent": "Ce changement demande d’accepter d’autres conditions d’annulation. Appelez le restaurant.",
 		"reasonLimit": "Vous avez atteint la limite de réservations en ligne ici. Pour en ajouter, appelez le restaurant.",
+		"reasonCoupon": "Ce coupon n’est pas utilisable pour cette réservation. Choisissez-en un autre ou réservez sans coupon.",
 		"confirmedNew": "Réservation confirmée",
 		"confirmed": "Votre réservation",
 		"requested": "En attente du restaurant",
@@ -1637,6 +1638,25 @@
 			"anniversary": "Fête d’un couple",
 			"business": "Repas d’affaires",
 			"family": "Repas de famille"
+		},
+		"coupon": {
+			"title": "Coupon",
+			"lead": "Vous pouvez choisir un coupon.",
+			"none": "Ne pas utiliser de coupon",
+			"how": "À choisir pendant la réservation.",
+			"item": "Offert (jusqu’à {{n}} par groupe)",
+			"amount_off": "{{amount}} de réduction sur l’addition",
+			"percent_off": "{{n}} % de réduction sur l’addition",
+			"minSpend": "Addition de {{amount}} ou plus (TTC)",
+			"noMinSpend": "Sans montant minimum",
+			"firstVisit": "Première visite uniquement",
+			"onceOnly": "Une fois par personne",
+			"reuse": "Réutilisable après {{n}} jours",
+			"period": "Pour une visite du {{from}} au {{to}}",
+			"attached": "Votre coupon",
+			"attachedNote": "Montrez cet écran au personnel au moment de payer.",
+			"used": "Coupon utilisé",
+			"outOfPeriod": "La nouvelle date de votre visite est en dehors de la période du coupon : il n’est plus utilisable."
 		}
 	}
 }

@@ -1547,6 +1547,7 @@
 		"reasonOther": "We couldn't accept this. Please try again or call the restaurant.",
 		"reasonConsent": "This change needs you to agree to new cancellation terms. Please call the restaurant.",
 		"reasonLimit": "You have reached the limit for online bookings here. To book more, please call the restaurant.",
+		"reasonCoupon": "This coupon can't be used for this booking. Choose another one, or book without it.",
 		"confirmedNew": "You're booked",
 		"confirmed": "Your booking",
 		"requested": "Waiting for the restaurant",
@@ -1637,6 +1638,25 @@
 			"anniversary": "Anniversary",
 			"business": "Business",
 			"family": "Family gathering"
+		},
+		"coupon": {
+			"title": "Coupon",
+			"lead": "You can choose one coupon to use.",
+			"none": "Don't use a coupon",
+			"how": "You can choose it while booking.",
+			"item": "Free item (up to {{n}} per party)",
+			"amount_off": "{{amount}} off your bill",
+			"percent_off": "{{n}}% off your bill",
+			"minSpend": "Bill of {{amount}} or more (tax included)",
+			"noMinSpend": "No minimum bill",
+			"firstVisit": "First-time guests only",
+			"onceOnly": "Once per person",
+			"reuse": "Can be used again after {{n}} days",
+			"period": "For visits {{from}} – {{to}}",
+			"attached": "Your coupon",
+			"attachedNote": "Please show this screen to the staff when you pay.",
+			"used": "Used coupon",
+			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used."
 		}
 	}
 }

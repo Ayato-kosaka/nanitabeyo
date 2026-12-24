@@ -47,7 +47,11 @@ function Agreement({ storeId, timeZone, onDone, documents }: StepProps & { docum
 								›
 							</span>
 						</summary>
-						<p className="max-w-read pb-4 text-body whitespace-pre-line text-ink-2">{document.body}</p>
+						<div className="flex max-w-read flex-col gap-2 pb-4 text-body text-ink-2">
+							{document.body.split("\n").map((paragraph) => (
+								<p key={paragraph}>{paragraph}</p>
+							))}
+						</div>
 					</details>
 				))}
 			</div>

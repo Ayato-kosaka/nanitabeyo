@@ -8,7 +8,7 @@ import { StoreAvailability, type ReserveChoice } from "@/features/booking/compon
 import { useBookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
-import { MenuSection, NewsSection, VideoSection } from "@/features/restaurant/components/StoreSections";
+import { CouponSection, MenuSection, NewsSection, VideoSection } from "@/features/restaurant/components/StoreSections";
 import { useStorePage } from "@/features/restaurant/hooks/useStorePage";
 import type { RestaurantDetailSlots } from "@/features/restaurant/slots";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -89,6 +89,7 @@ export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfil
 				onPress: () => openPhotos(index),
 			})),
 			news: page.news ? <NewsSection news={page.news} /> : null,
+			coupons: isOpen && page.coupons ? <CouponSection coupons={page.coupons} /> : null,
 			menu: page.menus ? (
 				<MenuSection
 					menus={page.menus}
@@ -121,6 +122,7 @@ export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfil
 		page.news,
 		page.menus,
 		page.videos,
+		page.coupons,
 		bookingApi,
 		format,
 		lightImpact,

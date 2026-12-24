@@ -1,3 +1,4 @@
+import type { PublicCouponList, ReservationCoupon } from "@shared/contracts/coupons";
 import type {
 	GuestBookingPage,
 	GuestBookingSummary,
@@ -56,11 +57,16 @@ export function useBookingApi() {
 			/** minute を付けると、その時刻に入れないときの案も返る */
 			slots: (key: string, party: PartyChoice, date: string, minute: number | null, signal?: AbortSignal) =>
 				get<GuestSlots>(store(key, "/slots"), { ...party, date, minute }, signal),
+			/** 期間が終わっていないクーポン。始まる前のものも入る */
+			coupons: (key: string, signal?: AbortSignal) =>
+				get<PublicCouponList>(`v1/restaurants/${encodeURIComponent(key)}/coupons`, {}, signal),
 			hold: (key: string, body: GuestHoldInput) => send<GuestHold>("POST", store(key, "/holds"), body),
 			changeHold: (token: string, body: object) => send<GuestHold>("PATCH", booking(token, "/hold"), body),
 			confirm: (token: string, body: GuestConfirmInput) =>
 				send<GuestCreateResult>("POST", booking(token, "/confirm"), body),
 			reservation: (token: string, signal?: AbortSignal) => get<GuestReservation>(booking(token), {}, signal),
+			/** 予約に付いているクーポン */
+			coupon: (token: string, signal?: AbortSignal) => get<ReservationCoupon>(booking(token, "/coupon"), {}, signal),
 			changeSlots: (
 				token: string,
 				query: { partySize: number; date: string; minute: number | null },

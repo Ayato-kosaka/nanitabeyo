@@ -13,6 +13,7 @@ import { useNow } from "@/features/booking/hooks/useNow";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem, isNotFound } from "@/features/booking/lib/problem";
 import type { MyWait } from "@/features/booking/stores/useBookingsStore";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
 /** キャンセル待ち 1 件。空いたら、この札の中で 1 回押せば予約になる */
@@ -71,7 +72,7 @@ export function WaitCard({
 	return (
 		<View style={styles.card} testID={`waiting-${saved.id}`}>
 			<Text style={[styles.status, offer && styles.statusOpen]}>{i18n.t(`Booking.${title}`)}</Text>
-			<Text style={styles.store}>{wait.storeName}</Text>
+			<Text {...localeTextProps(i18n.locale, styles.store)}>{wait.storeName}</Text>
 			<Text style={styles.facts}>
 				{[format.date(wait.date), range, format.people(wait.partySize)]
 					.filter(Boolean)

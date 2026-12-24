@@ -1,3 +1,4 @@
+import type { PublicCoupon } from "@shared/contracts/coupons";
 import type { PublicMenus, PublicNews } from "@shared/contracts/menus";
 import { Image } from "expo-image";
 import { ChevronRight, Play } from "lucide-react-native";
@@ -5,6 +6,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { CouponCard } from "@/features/booking/components/Coupons";
 import { MenuItemRow } from "@/features/restaurant/components/MenuItemRow";
 import { RestaurantSection } from "@/features/restaurant/components/RestaurantSection";
 import type { StoreVideo } from "@/features/restaurant/hooks/useStorePage";
@@ -81,6 +83,30 @@ export function NewsSection({ news }: { news: readonly PublicNews[] }) {
 	);
 }
 
+const FIRST_COUPONS = 2;
+/** クーポン。1 枚も無い店には見出しも出さない。使うものは予約の手続きの中で選ぶ */
+export function CouponSection({ coupons }: { coupons: readonly PublicCoupon[] }) {
+	const styles = useThemedStyles(createStyles);
+	const { locale } = useLocale();
+	const [isOpen, setIsOpen] = useState(false);
+	if (coupons.length === 0) return null;
+	return (
+		<RestaurantSection title={i18n.t("Booking.coupon.title")} testID="restaurant-detail-coupons">
+			<View style={styles.coupons}>
+				<Text {...localeTextProps(locale, styles.newsBody)}>{i18n.t("Booking.coupon.how")}</Text>
+				{(isOpen ? coupons : coupons.slice(0, FIRST_COUPONS)).map((coupon) => (
+					<CouponCard key={coupon.id} coupon={coupon} />
+				))}
+			</View>
+			{!isOpen && coupons.length > FIRST_COUPONS ? (
+				<Pressable onPress={() => setIsOpen(true)} accessibilityRole="button" style={styles.more}>
+					<Text style={styles.moreText}>{i18n.t("Restaurant.detail.news.more")}</Text>
+				</Pressable>
+			) : null}
+		</RestaurantSection>
+	);
+}
+
 /** 店が選んだ動画。押すと、その動画から全画面で続けて見られる */
 export function VideoSection({
 	videos,
@@ -130,6 +156,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		all: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 44, paddingLeft: 12 },
 		allText: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
+		coupons: { gap: 10 },
 		newsList: { gap: 16 },
 		news: { flexDirection: "row", gap: 12 },
 		newsText: { flex: 1, gap: 4 },

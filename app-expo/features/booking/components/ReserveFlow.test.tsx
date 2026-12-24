@@ -97,6 +97,7 @@ function setUp(search: string, { isTimePicked = true, page = {}, api = {} } = {}
 			payment: null,
 		}),
 		changeHold: jest.fn(),
+		coupons: jest.fn().mockResolvedValue({ items: [] }),
 		confirm: jest.fn().mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" }),
 		...api,
 	};
@@ -230,4 +231,59 @@ it("取り直しもできなければ、日時の画面へ戻して理由を出�
 	expect(flow.onBooked).not.toHaveBeenCalled();
 	expect(flow.has("booking-problem")).toBe(true);
 	expect(flow.has("booking-slot-1080")).toBe(true);
+});
+
+const coupon = (id: string, validFrom: string, validUntil: string) => ({
+	id,
+	title: `クーポン ${id}`,
+	benefitKind: "amount_off" as const,
+	benefitMinor: 500,
+	percentBp: null,
+	currency: "JPY",
+	minSpendMinor: 3000,
+	perPartyLimit: 1,
+	audience: "all" as const,
+	reuseDays: 0,
+	validFrom,
+	validUntil,
+});
+const COUPONS = {
+	items: [coupon("now", "2027-01-01", "2027-01-10"), coupon("later", "2027-01-11", "2027-02-28")],
+};
+
+it("その来店日に使えるクーポンだけを出し、選んだ 1 枚を付けて確定する", async () => {
+	flow = setUp(PICKED, { api: { coupons: jest.fn().mockResolvedValue(COUPONS) } });
+	await flow.start();
+	expect(flow.has("booking-coupon-now")).toBe(true);
+	expect(flow.has("booking-coupon-later")).toBe(false);
+	await flow.press("booking-coupon-now");
+	flow.fill("booking-name", "見本 花子");
+	await flow.press("booking-submit");
+	expect(flow.calls.confirm).toHaveBeenCalledWith("hold-token", expect.objectContaining({ couponId: "now" }));
+});
+
+it("クーポンが使えないと断られたら、席を押さえたまま選択を外す。もう一度押すと付けずに決まる", async () => {
+	const confirm = jest
+		.fn()
+		.mockRejectedValueOnce(refusal("COUPON_NOT_USABLE", 409))
+		.mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" });
+	flow = setUp(PICKED, { api: { confirm, coupons: jest.fn().mockResolvedValue(COUPONS) } });
+	await flow.start();
+	await flow.press("booking-coupon-now");
+	flow.fill("booking-name", "見本 花子");
+	await flow.press("booking-submit");
+	expect(flow.has("booking-problem")).toBe(true);
+	expect(flow.calls.hold).toHaveBeenCalledTimes(1);
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenLastCalledWith("hold-token", expect.objectContaining({ couponId: null }));
+	expect(flow.onBooked).toHaveBeenCalledTimes(1);
+});
+
+it("クーポンを読めなくても、予約はできる。クーポンの無い店では何も出さない", async () => {
+	flow = setUp(PICKED, { api: { coupons: jest.fn().mockRejectedValue(refusal("NOT_FOUND", 404)) } });
+	await flow.start();
+	expect(flow.has("booking-coupons")).toBe(false);
+	flow.fill("booking-name", "見本 花子");
+	await flow.press("booking-submit");
+	expect(flow.onBooked).toHaveBeenCalledTimes(1);
 });

@@ -1,3 +1,4 @@
+import type { PublicCoupon } from "@shared/contracts/coupons";
 import type { GuestBookingPage, GuestHold } from "@shared/contracts/guestBooking";
 import type { Contact, ContactErrors } from "@shared/domain/guestContact";
 import { router } from "expo-router";
@@ -6,6 +7,7 @@ import { StyleSheet, Text } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Agreement, PersonFields, WishFields, type Focus } from "@/features/booking/components/ContactForm";
+import { CouponPicker } from "@/features/booking/components/Coupons";
 import { Block } from "@/features/booking/components/parts";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { useLocale } from "@/hooks/useLocale";
@@ -25,6 +27,9 @@ export function ContactStep({
 	contact,
 	errors,
 	onChange,
+	coupons,
+	couponId,
+	onCoupon,
 	focus,
 }: {
 	page: GuestBookingPage;
@@ -32,6 +37,10 @@ export function ContactStep({
 	contact: Contact;
 	errors: ContactErrors;
 	onChange: (patch: Partial<Contact>) => void;
+	/** その来店日に使えるクーポン */
+	coupons: readonly PublicCoupon[];
+	couponId: string | null;
+	onCoupon: (id: string | null) => void;
 	focus: Focus;
 }) {
 	const styles = useThemedStyles(createStyles);
@@ -41,6 +50,7 @@ export function ContactStep({
 	return (
 		<>
 			<PersonFields person={contact} errors={errors} onChange={onChange} focus={focus} />
+			<CouponPicker coupons={coupons} couponId={couponId} onCoupon={onCoupon} />
 			<WishFields page={page} contact={contact} errors={errors} onChange={onChange} focus={focus} />
 			<Block title={i18n.t("Booking.policyTitle")}>
 				<Text style={styles.text}>
