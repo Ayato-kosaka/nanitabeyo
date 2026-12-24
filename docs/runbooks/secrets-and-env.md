@@ -104,107 +104,108 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 
 > 🤖 この節は `node ./scripts/assert-env-store-map.mjs --write` が生成する。**手で編集しない**（CI が落ちる）。
 
-## ① API が起動時に読む 63 個（`api/src/core/config/env.ts`）
+## ① API が起動時に読む 64 個（`api/src/core/config/env.ts`）
 
 GitHub 側に登録しても、下の «置き場» が Cloud Run のものは **届かない**。
 `api-deploy.yml` が橋渡ししているのは 2 個だけである。
 
-| 名前 | 種別 | 置き場（誰が入れるか） | 未設定だと |
-| --- | --- | --- | --- |
-| `API_COMMIT_ID` | 設定値 | api-deploy.yml が自動で入れる | **API が起動しない** |
-| `API_NODE_ENV` | 設定値 | api-deploy.yml が自動で入れる | **API が起動しない** |
-| `CORS_ORIGIN` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `DATABASE_URL` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `DB_SCHEMA` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `DB_POOL_MAX` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `DB_POOL_CONNECTION_TIMEOUT_MS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `DB_POOL_IDLE_TIMEOUT_MS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `DB_POOL_MAX_LIFETIME_SECONDS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `SUPABASE_JWT_SECRET` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GOOGLE_PLACE_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GCS_BUCKET_NAME` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GCS_BUCKET_PUBLIC_NAME` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GCS_STATIC_MASTER_DIR_PATH` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `CLAUDE_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GOOGLE_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GOOGLE_SEARCH_ENGINE_ID` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `GCP_PROJECT` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `TASKS_LOCATION` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `TRANSCODER_LOCATION` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `TRANSCODER_PUBSUB_TOPIC` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `CLOUD_RUN_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `TASKS_INVOKER_SA` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `PUBSUB_PUSH_SA` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
+| 名前                             | 種別            | 置き場（誰が入れるか）                  | 未設定だと                   |
+| -------------------------------- | --------------- | --------------------------------------- | ---------------------------- |
+| `API_COMMIT_ID`                  | 設定値          | api-deploy.yml が自動で入れる           | **API が起動しない**         |
+| `API_NODE_ENV`                   | 設定値          | api-deploy.yml が自動で入れる           | **API が起動しない**         |
+| `CORS_ORIGIN`                    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `DATABASE_URL`                   | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `DB_SCHEMA`                      | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `DB_POOL_MAX`                    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `DB_POOL_CONNECTION_TIMEOUT_MS`  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `DB_POOL_IDLE_TIMEOUT_MS`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `DB_POOL_MAX_LIFETIME_SECONDS`   | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `SUPABASE_JWT_SECRET`            | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GOOGLE_PLACE_API_KEY`           | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GCS_BUCKET_NAME`                | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GCS_BUCKET_PUBLIC_NAME`         | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GCS_STATIC_MASTER_DIR_PATH`     | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `CLAUDE_API_KEY`                 | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GOOGLE_API_KEY`                 | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GOOGLE_SEARCH_ENGINE_ID`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `GCP_PROJECT`                    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `TASKS_LOCATION`                 | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `TRANSCODER_LOCATION`            | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `TRANSCODER_PUBSUB_TOPIC`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `CLOUD_RUN_URL`                  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `TASKS_INVOKER_SA`               | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `PUBSUB_PUSH_SA`                 | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
 | `GCS_DEV_SERVICE_ACCOUNT_BASE64` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `LOG_BATCH_MAX` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `LOG_SPILL_THRESHOLD` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `PRISMA_OPEN_BASE_MS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `PRISMA_OPEN_CAP_MS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `PRISMA_MAX_RETRIES` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `PRISMA_TX_MAX_WAIT` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `PRISMA_TX_TIMEOUT` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `GITHUB_TOKEN` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `GITHUB_REPO_OWNER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `GITHUB_REPO_NAME` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `DEV_AUTH_IS_ANONYMOUS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `CDN_HOST` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `CDN_KEY_NAME` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `CDN_KEY_SECRET_B64` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `CDN_SIGNED_COOKIE_TTL_SECONDS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `CDN_PUBLIC_HOST` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない** |
-| `WEB_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `SUPABASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `SUPABASE_SERVICE_ROLE_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `GOOGLE_MAPS_EMBED_API_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `SUPABASE_JWT_ISSUER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `BUSINESS_TOKEN_SECRET` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `BUSINESS_CORS_ORIGIN` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `BOOKING_OUTBOX_DISPATCH` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `TRUSTED_PROXY_HOPS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STATIC_MASTER_LOCAL_DIR` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STATIC_MASTER_SOURCE` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STATIC_MASTER_PUBLISH_DIR_PATH` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `BUSINESS_MEDIA_LOCAL_DIR` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `BUSINESS_MEDIA_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `GOOGLE_API_ORIGIN` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `PAYMENTS_PROVIDER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STRIPE_SECRET_KEY` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STRIPE_PUBLISHABLE_KEY` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STRIPE_WEBHOOK_SECRET_PLATFORM` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STRIPE_WEBHOOK_SECRET_CONNECT` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
-| `BUSINESS_WEB_BASE_URL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `LOG_BATCH_MAX`                  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `LOG_SPILL_THRESHOLD`            | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PRISMA_OPEN_BASE_MS`            | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PRISMA_OPEN_CAP_MS`             | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PRISMA_MAX_RETRIES`             | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PRISMA_TX_MAX_WAIT`             | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PRISMA_TX_TIMEOUT`              | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GITHUB_TOKEN`                   | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GITHUB_REPO_OWNER`              | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GITHUB_REPO_NAME`               | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `DEV_AUTH_IS_ANONYMOUS`          | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `CDN_HOST`                       | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `CDN_KEY_NAME`                   | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `CDN_KEY_SECRET_B64`             | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `CDN_SIGNED_COOKIE_TTL_SECONDS`  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `CDN_PUBLIC_HOST`                | 設定値          | **Cloud Run（GCP コンソールで手入力）** | **API が起動しない**         |
+| `WEB_BASE_URL`                   | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `SUPABASE_URL`                   | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `SUPABASE_SERVICE_ROLE_KEY`      | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GOOGLE_MAPS_EMBED_API_KEY`      | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `SUPABASE_JWT_ISSUER`            | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_TOKEN_SECRET`          | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_CORS_ORIGIN`           | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BOOKING_OUTBOX_DISPATCH`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `TRUSTED_PROXY_HOPS`             | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_LOCAL_DIR`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_SOURCE`           | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STATIC_MASTER_PUBLISH_DIR_PATH` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_MEDIA_LOCAL_DIR`       | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_MEDIA_BASE_URL`        | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `GOOGLE_API_ORIGIN`              | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PAYMENTS_PROVIDER`              | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_SECRET_KEY`              | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_PUBLISHABLE_KEY`         | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_PLATFORM` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_CONNECT`  | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `STRIPE_WEBHOOK_SECRET_ACCOUNTS` | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BUSINESS_WEB_BASE_URL`          | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `PARTNER_WEBHOOK_ALLOW_LOCAL`    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 
 ## ② GitHub Actions だけが使う 25 個（API は読まない）
 
 CI 自身の資格情報である。**ここへ API の鍵を足しても、API には何も起きない。**
 
-| 名前 | 使っている workflow |
-| --- | --- |
-| `ADMOB_APP_ADS_TXT` | firebase-hosting-deploy.yml |
-| `CLAUDE_CODE_OAUTH_TOKEN` | claude-worker.yml |
-| `DEV_API_DATABASE_URL` | dev-environment-settings.yml |
-| `DEV_BUSINESS_TOKEN_SECRET` | dev-environment-settings.yml, dev-environment.yml |
-| `DEV_OWNER_EMAIL` | dev-environment.yml |
-| `DEV_OWNER_PASSWORD` | dev-environment.yml |
-| `DEV_SEED_LOGIN_PASSWORD` | dev-environment.yml |
-| `DEV_SUPABASE_ANON_KEY` | dev-environment-settings.yml |
-| `DEV_SUPABASE_SERVICE_ROLE_KEY` | dev-environment-settings.yml, dev-environment.yml |
-| `EXPO_TOKEN` | business-web-deploy.yml, claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml, eas-build-develop.yml, eas-build-preview-prod.yml, eas-build-submit-prod.yml, eas-update.yml, firebase-hosting-deploy.yml, verify-share-link-seo.yml |
-| `FIREBASE_PROJECT_ID_PROD` | business-web-deploy.yml, firebase-hosting-deploy.yml |
-| `GCP_FEATURE_CORRECTION_SERVICE_ACCOUNT` | db-script-run.yml |
-| `GCP_PROJECT_ID` | api-deploy.yml, bq-query.yml, dev-environment-settings.yml, error-triage.yml |
-| `GCP_SA_KEY` | business-web-deploy.yml, db-script-run.yml, evidence-collect.yml, firebase-hosting-deploy.yml, pg-table-export.yml, pg-table-import.yml |
-| `GCP_SERVICE_ACCOUNT` | api-deploy.yml, dev-environment-settings.yml |
-| `GCP_TRIAGE_SERVICE_ACCOUNT` | bq-query.yml, error-triage.yml |
-| `GCP_WIF_PROVIDER` | api-deploy.yml, bq-query.yml, db-script-run.yml, dev-environment-settings.yml, error-triage.yml |
-| `GCS_BUCKET_NAME_PROD` | pg-table-export.yml, pg-table-import.yml |
-| `NEW_DEV_DATABASE_URL` | dev-environment.yml |
-| `OLD_DEV_DATABASE_URL` | dev-environment.yml |
-| `PLACES_TEXT_SEARCH_API_KEY` | db-script-run.yml |
-| `POSTGRES_DATABASE_URL` | api-deploy.yml, db-instance-snapshot.yml, db-migrate.yml, db-script-run.yml, dev-environment.yml, pg-table-export.yml, pg-table-import.yml, restaurant-reports-file.yml, verify-share-link-seo.yml |
-| `PRISMA_DATABASE_URL` | api-deploy.yml |
-| `TEST_USER_EMAIL` | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml |
-| `TEST_USER_PASSWORD` | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml |
+| 名前                                     | 使っている workflow                                                                                                                                                                                                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADMOB_APP_ADS_TXT`                      | firebase-hosting-deploy.yml                                                                                                                                                                                                                                           |
+| `CLAUDE_CODE_OAUTH_TOKEN`                | claude-worker.yml                                                                                                                                                                                                                                                     |
+| `DEV_API_DATABASE_URL`                   | dev-environment-settings.yml                                                                                                                                                                                                                                          |
+| `DEV_BUSINESS_TOKEN_SECRET`              | dev-environment-settings.yml, dev-environment.yml                                                                                                                                                                                                                     |
+| `DEV_OWNER_EMAIL`                        | dev-environment.yml                                                                                                                                                                                                                                                   |
+| `DEV_OWNER_PASSWORD`                     | dev-environment.yml                                                                                                                                                                                                                                                   |
+| `DEV_SEED_LOGIN_PASSWORD`                | dev-environment.yml                                                                                                                                                                                                                                                   |
+| `DEV_SUPABASE_ANON_KEY`                  | dev-environment-settings.yml                                                                                                                                                                                                                                          |
+| `DEV_SUPABASE_SERVICE_ROLE_KEY`          | dev-environment-settings.yml, dev-environment.yml                                                                                                                                                                                                                     |
+| `EXPO_TOKEN`                             | business-web-deploy.yml, claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml, eas-build-develop.yml, eas-build-preview-prod.yml, eas-build-submit-prod.yml, eas-update.yml, firebase-hosting-deploy.yml, verify-share-link-seo.yml |
+| `FIREBASE_PROJECT_ID_PROD`               | business-web-deploy.yml, firebase-hosting-deploy.yml                                                                                                                                                                                                                  |
+| `GCP_FEATURE_CORRECTION_SERVICE_ACCOUNT` | db-script-run.yml                                                                                                                                                                                                                                                     |
+| `GCP_PROJECT_ID`                         | api-deploy.yml, bq-query.yml, dev-environment-settings.yml, error-triage.yml                                                                                                                                                                                          |
+| `GCP_SA_KEY`                             | business-web-deploy.yml, db-script-run.yml, evidence-collect.yml, firebase-hosting-deploy.yml, pg-table-export.yml, pg-table-import.yml                                                                                                                               |
+| `GCP_SERVICE_ACCOUNT`                    | api-deploy.yml, dev-environment-settings.yml                                                                                                                                                                                                                          |
+| `GCP_TRIAGE_SERVICE_ACCOUNT`             | bq-query.yml, error-triage.yml                                                                                                                                                                                                                                        |
+| `GCP_WIF_PROVIDER`                       | api-deploy.yml, bq-query.yml, db-script-run.yml, dev-environment-settings.yml, error-triage.yml                                                                                                                                                                       |
+| `GCS_BUCKET_NAME_PROD`                   | pg-table-export.yml, pg-table-import.yml                                                                                                                                                                                                                              |
+| `NEW_DEV_DATABASE_URL`                   | dev-environment.yml                                                                                                                                                                                                                                                   |
+| `OLD_DEV_DATABASE_URL`                   | dev-environment.yml                                                                                                                                                                                                                                                   |
+| `PLACES_TEXT_SEARCH_API_KEY`             | db-script-run.yml                                                                                                                                                                                                                                                     |
+| `POSTGRES_DATABASE_URL`                  | api-deploy.yml, db-instance-snapshot.yml, db-migrate.yml, db-script-run.yml, dev-environment.yml, pg-table-export.yml, pg-table-import.yml, restaurant-reports-file.yml, verify-share-link-seo.yml                                                                    |
+| `PRISMA_DATABASE_URL`                    | api-deploy.yml                                                                                                                                                                                                                                                        |
+| `TEST_USER_EMAIL`                        | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml                                                                                                                                                                                |
+| `TEST_USER_PASSWORD`                     | claude-worker.yml, dev-environment-settings.yml, e2e-mobile-test.yml, e2e-web-test.yml                                                                                                                                                                                |
 
 <!-- END generated: assert-env-store-map -->
