@@ -37,7 +37,14 @@ export function isSameText(a: string, b: string): boolean {
 
 /** 用途ごとに別の鍵にする。1 つの用途の値を、別の用途の照合に使い回せないように */
 function keyFor(
-  purpose: 'pin' | 'pairing' | 'recovery' | 'second-factor' | 'guest-link',
+  purpose:
+    | 'pin'
+    | 'pairing'
+    | 'recovery'
+    | 'second-factor'
+    | 'pay-link'
+    | 'guest-link'
+    | 'store-verification',
 ): Buffer {
   if (!env.BUSINESS_TOKEN_SECRET) {
     throw unavailable('NOT_CONFIGURED', 'BUSINESS_TOKEN_SECRET is missing');
@@ -66,6 +73,26 @@ export const hashRecoveryCode = (userId: string, code: string) =>
  */
 export const guestLinkToken = (kind: 'm' | 'w', id: string) =>
   `nb${kind}_${createHmac('sha256', keyFor('guest-link')).update(`${kind}:${id}`).digest('base64url')}`;
+
+/**
+ * 店の本人確認と、知らせの届け先の確かめに使う 6 桁。DB にはハッシュだけを置く。
+ * 行の ID から作るので、別の行の番号では通らず、送り先がまだ無い «お試し» の画面にも同じ番号を出せる。
+ */
+export const verificationCodeOf = (id: string) =>
+  String(
+    parseInt(keyed('store-verification', `code:${id}`).slice(0, 12), 16) %
+      1_000_000,
+  ).padStart(6, '0');
+export const hashVerificationCode = (id: string, code: string) =>
+  keyed('store-verification', `${id}:${code}`);
+
+export const PAY_LINK_PREFIX = 'nbp_';
+/**
+ * 客の支払いの画面（/pay/:token）の鍵。支払いの ID から毎回同じ値を作る。
+ * DB にはハッシュだけを置き、店が «リンクを写す» を押したときや、知らせを送り直すときに作り直せる
+ */
+export const payLinkToken = (paymentId: string) =>
+  `${PAY_LINK_PREFIX}${createHmac('sha256', keyFor('pay-link')).update(paymentId).digest('base64url')}`;
 
 /** 人が読み上げて打つコード。0/O・1/I/L のように見間違える字を使わない */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';

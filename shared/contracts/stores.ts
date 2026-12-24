@@ -363,7 +363,7 @@ const periodInput = z
 export type ReceptionPeriodRow = {
 	id: string;
 	name: string;
-	daysOfWeek: readonly number[];
+	daysOfWeek: number[];
 	startMinute: number;
 	endMinute: number;
 	lastEntryMinute: number;

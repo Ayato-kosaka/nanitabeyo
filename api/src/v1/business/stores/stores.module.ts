@@ -1,0 +1,60 @@
+import { Module } from '@nestjs/common';
+import { LedgerCoreModule } from '../../../core/ledger';
+import { SafeFetchModule } from '../../../core/safe-fetch/safe-fetch.module';
+import { SetupController } from '../setup/setup.controller';
+import { SetupService } from '../setup/setup.service';
+import { CalendarService } from './calendar.service';
+import { CandidatesService } from './candidates.service';
+import { ContactGateway } from './contact-gateway';
+import { DocumentFiles } from './document-files';
+import { FloorService } from './floor.service';
+import { HoursService } from './hours.service';
+import { LinksService } from './links.service';
+import { OwnershipService } from './ownership.service';
+import { PageService } from './page.service';
+import { PublishChecks } from './publish-checks';
+import { ReceptionService } from './reception.service';
+import { StorePublisher } from './store-publisher';
+import {
+  StoreCandidatesController,
+  StoreProfileController,
+  StoreSettingsController,
+  StoreVerificationController,
+} from './stores.controller';
+import { VerificationService } from './verification.service';
+
+/** #2194 店の登録・本人確認・店ページ・営業時間・受け方・卓。運営の審査（v1/admin）も同じ部品を使う */
+@Module({
+  imports: [LedgerCoreModule, SafeFetchModule],
+  controllers: [
+    StoreCandidatesController,
+    StoreVerificationController,
+    StoreProfileController,
+    StoreSettingsController,
+    SetupController,
+  ],
+  providers: [
+    CalendarService,
+    CandidatesService,
+    ContactGateway,
+    DocumentFiles,
+    FloorService,
+    HoursService,
+    LinksService,
+    OwnershipService,
+    PageService,
+    PublishChecks,
+    ReceptionService,
+    SetupService,
+    StorePublisher,
+    VerificationService,
+  ],
+  exports: [
+    DocumentFiles,
+    OwnershipService,
+    PageService,
+    StorePublisher,
+    VerificationService,
+  ],
+})
+export class StoresModule {}

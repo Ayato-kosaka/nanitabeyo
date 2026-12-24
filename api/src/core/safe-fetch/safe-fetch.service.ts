@@ -392,6 +392,47 @@ export class SafeFetchService {
     }
   }
 
+  /**
+   * #2194 店の公式サイトのように、**こちらが決めたのではないホスト**の HTML を読む。
+   *
+   * 転送をたどるのも本文を取るのも、毎回名前解決した IP を確かめ、その IP へつなぐ
+   * （`fetchText` は固定の宛先のためのもので、IP を見ていない）。
+   */
+  async fetchUntrustedHtml(
+    rawUrl: string,
+    options: SafeFetchHygieneOptions & SafeFetchGuardOptions,
+  ): Promise<string> {
+    const { finalUrl } = await this.resolveRedirectChain(rawUrl, options);
+    const url = this.assertHygienicUrl(finalUrl);
+    const timeoutMs = options.timeoutMs ?? SAFE_FETCH_DEFAULTS.timeoutMs;
+    const { status, contentType, body } = await this.performRequest(url, {
+      method: 'GET',
+      headers: { ...DEFAULT_HEADERS, accept: 'text/html' },
+      deadline: Date.now() + timeoutMs,
+      perRequestTimeoutMs: timeoutMs,
+      maxResponseBytes:
+        options.maxResponseBytes ?? SAFE_FETCH_DEFAULTS.maxResponseBytes,
+      pinnedAddress: await this.resolveAndAssertSafeAddress(url.hostname),
+      apiName: options.apiName,
+      functionName: options.functionName,
+    });
+    if (status < 200 || status >= 300) {
+      throw new SafeFetchError(
+        'unexpected_status',
+        `Unexpected status ${status}`,
+        { status },
+      );
+    }
+    if (!contentType.startsWith('text/html')) {
+      throw new SafeFetchError(
+        'unexpected_content_type',
+        `Unexpected content-type ${contentType}`,
+        { contentType },
+      );
+    }
+    return body.toString('utf8');
+  }
+
   /* ------------------------------------------------------------------ */
   /*  内部                                                               */
   /* ------------------------------------------------------------------ */
