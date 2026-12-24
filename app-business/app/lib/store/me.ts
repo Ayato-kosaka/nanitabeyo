@@ -36,7 +36,9 @@ export function useMe() {
 		queryKey: ["me", userId],
 		enabled: userId !== null,
 		staleTime: 60_000,
-		placeholderData: () => (userId ? readSaved(userId) : undefined),
+		// placeholderData にしない。あちらは取り直しに失敗した瞬間に消え、サーバーが落ちた日に台帳ごと開けなくなる
+		initialData: () => (userId ? readSaved(userId) : undefined),
+		initialDataUpdatedAt: 0,
 		queryFn: async ({ signal }) => {
 			const answer = await apiFetch<Me>("/v1/business/me", { signal });
 			const me = { ...answer, stores: answer.stores.map(toLedgerHour) };

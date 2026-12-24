@@ -207,6 +207,8 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 		<section
 			ref={scrollRef}
 			aria-label={t("board")}
+			// 予約が 1 件も無い日も、矢印キーで送れるように
+			tabIndex={0}
 			data-testid="timeline"
 			className="relative h-full overflow-auto overscroll-contain bg-canvas"
 			{...handlers}>

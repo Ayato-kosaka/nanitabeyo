@@ -127,6 +127,52 @@ describe("つながっているとき", () => {
 	});
 });
 
+describe("店長の «この 1 回だけ»", () => {
+	const cancel = (row: Reservation): LedgerCommand => ({
+		type: "reservation.action",
+		id: row.id,
+		action: "cancel",
+		base: { lockNo: row.lockNo },
+	});
+
+	it("許した 1 件だけの束で、許したときと同じ中身を送る", async () => {
+		const send = vi.fn(server.transport.send);
+		const store = openStore({ transport: { ...server.transport, send } });
+		await store.load(server.today());
+		const row = findMovable(store.read(server.today()).state!, server.nowMs()).row;
+		let approved: unknown;
+		setDemoCut(true);
+		store.submit(create(), server.today());
+		const result = await store.submitWithApproval(cancel(row), server.today(), async (body) => {
+			approved = JSON.parse(JSON.stringify(body));
+			return "key-1";
+		});
+		expect(result).toMatchObject({ ok: true });
+		store.submit(create(room.tableIds[1]), server.today());
+		await store.settled();
+		send.mockClear();
+		await online(store);
+		expect(send.mock.calls.map(([mutations, approval]) => [mutations.length, approval])).toEqual([
+			[1, undefined],
+			[1, "key-1"],
+			[1, undefined],
+		]);
+		expect(JSON.parse(JSON.stringify({ mutations: send.mock.calls[1]![0] }))).toEqual(approved);
+	});
+	it("店長がやめたら何も変えない。置けない操作では店長を呼ばない", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		const { row, taken } = findMovable(store.read(server.today()).state!, server.nowMs());
+		const approve = vi.fn(async () => null);
+		expect(await store.submitWithApproval(cancel(row), server.today(), approve)).toBeNull();
+		expect(store.read(server.today()).state!.reservations[row.id]!.status).toBe(row.status);
+		expect(store.status.get().pendingCount).toBe(0);
+		approve.mockClear();
+		expect(await store.submitWithApproval(assign(row, taken), server.today(), approve)).toMatchObject({ ok: false });
+		expect(approve).not.toHaveBeenCalled();
+	});
+});
+
 describe("通信が切れたとき", () => {
 	it("入れる・動かす・通す・帰すを溜めて、つながったら順に送る", async () => {
 		const store = openStore();

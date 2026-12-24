@@ -1,7 +1,7 @@
 import type { BusinessPermission, BusinessRole } from "@shared/domain/permissions";
-import { permissionsOfRole } from "@shared/domain/permissions";
+import { deviceAccess, PERMISSION_RULES, permissionsOfRole } from "@shared/domain/permissions";
 import type { LedgerActor } from "@shared/domain/ledger/types";
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { setStaffSession } from "../session";
 import type { StaffMember, StoreSummary } from "./types";
 
@@ -15,7 +15,12 @@ export type StoreAccess = {
 	/** いま押している人。共用端末でだれも選んでいなければ null */
 	operator: StaffMember | null;
 	role: BusinessRole | null;
+	/** いまの人の役割でできるか。画面を開く・中身を見せるかはこれで決める */
 	can: (permission: BusinessPermission) => boolean;
+	/** ボタンを出すか。共用端末では、店長の許しを取ればできること（予約を消すなど）も入る */
+	canPress: (permission: BusinessPermission) => boolean;
+	/** 共用端末で、押したあとに店長の番号が要る。useSubmit と apiFetch が扱うので、画面は見なくてよい */
+	needsManager: (permission: BusinessPermission) => boolean;
 	/** 台帳の履歴に残る «だれが» */
 	actor: LedgerActor;
 	setOperator: (member: StaffMember | null, sessionToken: string | null) => void;
@@ -54,19 +59,28 @@ export function StoreProvider({
 	const [operator, setOperatorState] = useState<StaffMember | null>(initialOperator);
 	const [isAskingOperator, setIsAskingOperator] = useState(false);
 	const waiting = useRef<((isChosen: boolean) => void) | null>(null);
-	const finish = useCallback((isChosen: boolean) => {
-		setIsAskingOperator(false);
-		waiting.current?.(isChosen);
+	// 選んだ人が画面に行き渡ってから返す。先に返すと、続きの操作が «だれも選んでいない» まま履歴に残る
+	useEffect(() => {
+		if (isAskingOperator) return;
+		waiting.current?.(operator !== null);
 		waiting.current = null;
-	}, []);
+	}, [isAskingOperator, operator]);
+	const close = useCallback(() => setIsAskingOperator(false), []);
 
 	const permissions = useMemo(() => {
 		const granted = new Set(store.permissions);
 		if (!isSharedDevice) return granted;
 		// 端末に許したことと、その人の役割の両方にあるものだけ。だれも選んでいない間は «見る» だけ
 		const role = operator ? permissionsOfRole(operator.role) : permissionsOfRole("viewer");
-		return new Set([...granted].filter((permission) => role.has(permission)));
-	}, [store.permissions, isSharedDevice, operator]);
+		return new Set(
+			[...granted].filter(
+				(permission) =>
+					role.has(permission) &&
+					// 店長の許しは書き込み 1 回に付く。読むだけの口では取れないので、本物の端末では開けない画面になる
+					(isDemo || !permission.includes(":read") || PERMISSION_RULES[permission].device === "own"),
+			),
+		);
+	}, [store.permissions, isSharedDevice, isDemo, operator]);
 
 	const value = useMemo<StoreAccess>(() => {
 		const canWithOperator = (permission: BusinessPermission) => permissions.has(permission);
@@ -77,6 +91,13 @@ export function StoreProvider({
 				operator === null &&
 				store.permissions.includes(permission) &&
 				permissionsOfRole("staff").has(permission));
+		const can = operator || !isSharedDevice ? canWithOperator : canAfterAsking;
+		const needsManager = (permission: BusinessPermission) => {
+			if (!isSharedDevice || !operator || !store.permissions.includes(permission)) return false;
+			// お試しは、店長で入っていれば二度聞かない（本物の端末では、店長でも毎回聞く）
+			if (isDemo && permissions.has(permission)) return false;
+			return deviceAccess(permission, operator.role, "manager") === "ask_manager";
+		};
 		return {
 			store,
 			stores,
@@ -84,28 +105,31 @@ export function StoreProvider({
 			isSharedDevice,
 			operator,
 			role: isSharedDevice ? (operator?.role ?? null) : store.role,
-			can: operator || !isSharedDevice ? canWithOperator : canAfterAsking,
+			can,
+			canPress: (permission) =>
+				can(permission) || (needsManager(permission) && PERMISSION_RULES[permission].device === "manager"),
+			needsManager,
 			actor: operator
 				? { kind: "staff", id: operator.id, name: operator.name }
 				: { kind: "member", id: userId, name: userName },
 			setOperator: (member, sessionToken) => {
 				setStaffSession(sessionToken);
 				setOperatorState(member);
-				if (member) finish(true);
+				if (member) close();
 			},
 			requireOperator: () => {
 				if (!isSharedDevice || operator) return Promise.resolve(true);
-				waiting.current?.(false);
 				setIsAskingOperator(true);
 				return new Promise((resolve) => {
+					waiting.current?.(false);
 					waiting.current = resolve;
 				});
 			},
 			isAskingOperator,
 			openStaffPicker: () => setIsAskingOperator(true),
-			closeStaffPicker: () => finish(false),
+			closeStaffPicker: close,
 		};
-	}, [store, stores, isDemo, isSharedDevice, operator, permissions, userId, userName, isAskingOperator, finish]);
+	}, [store, stores, isDemo, isSharedDevice, operator, permissions, userId, userName, isAskingOperator, close]);
 	return <Context value={value}>{children}</Context>;
 }
 

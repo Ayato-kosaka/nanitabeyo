@@ -1,0 +1,264 @@
+import type { Page } from "@playwright/test";
+import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
+import type { ChangesPage, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
+import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
+import { applyChange } from "@shared/domain/ledger/patch";
+import { reconcile } from "@shared/domain/ledger/merge";
+import type { LedgerState, PatchOp } from "@shared/domain/ledger/types";
+import { permissionFor } from "@shared/domain/ledger/commands";
+import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from "@shared/domain/permissions";
+import { TODAY } from "./test";
+
+/**
+ * «本物の店» を、API の口だけ差し替えて開く。お試しの店では作れない状態（まだ 1 件も無い・サーバーが落ちた・
+ * 権限が無い・共用端末）を、手元でも CI でも同じに見るため。
+ *
+ *   const store = await openStore(page, { ledger: "empty" });
+ *   await page.goto(`${store.root}/ledger`);
+ *
+ * 裁定は shared の台帳の規則を通す。口の形は shared/contracts の型で書くので、API の形が変わればここが型で落ちる。
+ */
+export const STORE_ID = "5f0e2a51-7c1d-4a58-9d1f-3f6f4f1f2a10";
+const USER_ID = "0b6f7c3e-2f0a-4c58-8f0e-8b2e5a1c9d20";
+/** 画面が崩れるのは長い名前のとき。見本の店名は、わざと長くしておく */
+const STORE_NAME = "炭火焼鳥と土鍋ごはん 灯り 三軒茶屋駅前本店";
+const NOW_MS = Date.parse(`${TODAY}T19:10:00+09:00`);
+
+export type LedgerKind = "empty" | "one" | "many" | "no_tables";
+export function ledgerOf(kind: LedgerKind): LedgerState {
+	const empty = emptyDemoStore({ serviceDate: TODAY });
+	if (kind === "empty") return empty;
+	if (kind === "no_tables") return { ...empty, tables: {}, groups: [] };
+	const many = createDemoLedger({ serviceDate: TODAY, nowMs: NOW_MS });
+	if (kind === "many") return many;
+	const row = Object.values(many.reservations).find((item) => item.status === "confirmed" && item.startMs > NOW_MS)!;
+	return {
+		...empty,
+		reservations: { [row.id]: row },
+		seats: { [row.id]: many.seats[row.id] ?? [] },
+		courseLines: { [row.id]: many.courseLines[row.id] ?? [] },
+	};
+}
+
+type Options = {
+	ledger?: LedgerKind | LedgerState;
+	/** 省くと全部。空の配列なら «店には入れるが何もできない人» */
+	permissions?: readonly BusinessPermission[];
+	/** 台帳の口がずっと 500 を返す */
+	isBroken?: boolean;
+	/** 店に置く共用の端末で開く。押す人は番号で切り替わる */
+	isSharedDevice?: boolean;
+	theme?: "light" | "dark";
+};
+export const ROSTER: readonly StaffMember[] = DEMO_STAFF.map((member, index) =>
+	index === 0
+		? { ...member, role: "manager", pinLength: 6 }
+		: { ...member, role: index === 1 ? "staff" : "viewer", pinLength: 4 },
+);
+export const SECOND_FACTOR_CODE = "246813";
+export const pinOf = (member: StaffMember) => "7".repeat(member.pinLength);
+
+export class FakeStore {
+	readonly root = `/app/${STORE_ID}`;
+	state: LedgerState;
+	readonly received: Mutation[] = [];
+	private readonly log: { seq: number; patch: readonly PatchOp[] }[] = [];
+	private seq = 1;
+	private readonly openedAt = performance.now();
+	/** 操作が届いた瞬間に割り込む。«ほかの端末が先に触った» を作るのに使う */
+	before: ((mutation: Mutation) => void) | null = null;
+	/** 店の回線が切れた。台帳の口がどれも届かなくなる */
+	isCut = false;
+	/** true の間、書き込みは 6 桁を通すまで断る */
+	needsSecondFactor = false;
+	/** 店長が許した要求。鍵 → 許した中身 */
+	private readonly approvals = new Map<string, string>();
+	readonly options: Options;
+
+	constructor(options: Options) {
+		this.options = options;
+		const { ledger = "many" } = options;
+		this.state = { ...(typeof ledger === "string" ? ledgerOf(ledger) : ledger), storeId: STORE_ID, seq: this.seq };
+	}
+	/** 店の時計。19:10 から、本物と同じ速さで進む。端末の時計（18:00）とはわざとずらしてある */
+	nowMs = () => NOW_MS + performance.now() - this.openedAt;
+	/** ほかの端末が台帳を変えたことにする */
+	apply(command: Mutation["command"]): MutationOutcome {
+		return this.judge({
+			mutationId: crypto.randomUUID(),
+			deviceSeq: 0,
+			v: 1,
+			serviceDate: TODAY,
+			occurredMs: this.nowMs(),
+			actor: { kind: "staff", id: null, name: "厨房の端末" },
+			command,
+		});
+	}
+	approve(input: { method: string; path: string; body: unknown }): StepUpResult {
+		const token = `approval-${this.approvals.size + 1}`;
+		this.approvals.set(token, JSON.stringify([input.method, input.path, input.body]));
+		return { token, expiresAt: new Date(this.nowMs() + 5 * 60_000).toISOString() };
+	}
+	/** 許しは、許したときと同じ中身にしか効かない */
+	isApproved = (token: string | undefined, method: string, path: string, body: unknown) =>
+		token !== undefined && this.approvals.get(token) === JSON.stringify([method, path, body]);
+
+	send(mutation: Mutation, isApproved = false): MutationOutcome {
+		const isManagerOnly = PERMISSION_RULES[permissionFor(mutation.command)].device === "manager";
+		if (this.options.isSharedDevice && isManagerOnly && !isApproved) {
+			const { mutationId } = mutation;
+			return { mutationId, outcome: "rejected", code: "forbidden", reason: null, warnings: [], seq: null };
+		}
+		this.received.push(mutation);
+		this.before?.(mutation);
+		return this.judge(mutation);
+	}
+	private judge({ mutationId, occurredMs, actor, command }: Mutation): MutationOutcome {
+		const nowMs = this.nowMs();
+		const { outcome, code, decision } = reconcile(this.state, command, {
+			nowMs,
+			occurredMs,
+			actor,
+			channel: "staff",
+			batchId: mutationId,
+			newId: () => crypto.randomUUID(),
+			// 本物の API と同じ: 30 秒より前に押された操作は «後から届いた» として扱う
+			isReplay: nowMs - occurredMs > 30_000,
+		});
+		if (!decision.ok) return { mutationId, outcome, code, reason: decision.reason, warnings: [], seq: null };
+		const seq = ++this.seq;
+		this.log.push({ seq, patch: decision.patch });
+		this.state = applyChange(this.state, decision.patch, seq);
+		return { mutationId, outcome, code, reason: null, warnings: decision.warnings, seq };
+	}
+	changesSince(since: number): ChangesPage {
+		const changes = this.log.filter((row) => row.seq > since);
+		return { reset: false, seq: this.seq, hasMore: false, changes, serverTimeMs: this.nowMs() };
+	}
+	snapshot(serviceDate: string): Snapshot {
+		const state = serviceDate === TODAY ? this.state : { ...emptyDemoStore({ serviceDate }), storeId: STORE_ID };
+		return { state: { ...state, seq: this.seq }, serverTimeMs: this.nowMs() };
+	}
+	me(): Me {
+		const { permissions = BUSINESS_PERMISSIONS } = this.options;
+		const store: StoreSummary = {
+			id: STORE_ID,
+			name: STORE_NAME,
+			organizationId: "9d3c1c1e-51a4-4f56-a1c1-6f1a0c6a3b77",
+			organizationName: "灯り商店",
+			status: "active",
+			role: permissions.length === BUSINESS_PERMISSIONS.length ? "owner" : "viewer",
+			permissions,
+			features: [],
+			timeZone: "Asia/Tokyo",
+			dayEndHour: 5,
+			openInboxCount: 0,
+		};
+		return {
+			user: { id: USER_ID, email: "owner@example.com", name: "宇佐美 千歳" },
+			secondFactor: { isEnrolled: false, isRequired: false, verifiedAt: null },
+			organizations: [{ id: store.organizationId, name: store.organizationName, permissions }],
+			stores: [store],
+			isOperator: false,
+		};
+	}
+}
+
+/** 期限の切れていない、形だけの鍵。画面は中身を信じず、判定は API がする */
+function fakeSession() {
+	const expiresAt = Math.floor(NOW_MS / 1000) + 30 * 24 * 3600;
+	const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+	const token = `${part({ alg: "HS256" })}.${part({ sub: USER_ID, email: "owner@example.com", exp: expiresAt })}.x`;
+	const user = { id: USER_ID, email: "owner@example.com", app_metadata: {}, user_metadata: {}, aud: "authenticated" };
+	return {
+		token,
+		session: {
+			access_token: token,
+			refresh_token: "fake",
+			token_type: "bearer",
+			expires_in: 3600,
+			expires_at: expiresAt,
+			user: { ...user, created_at: `${TODAY}T00:00:00Z` },
+		},
+	};
+}
+
+export async function openStore(page: Page, options: Options = {}): Promise<FakeStore> {
+	const store = new FakeStore(options);
+	const { token, session } = fakeSession();
+	await page.addInitScript(
+		([entries]) => {
+			for (const [key, value] of entries) localStorage.setItem(key, value);
+		},
+		[
+			[
+				...(options.isSharedDevice
+					? [
+							[
+								"nb-business-device",
+								JSON.stringify({ deviceId: USER_ID, key: "fake", name: "ホールの iPad", storeId: STORE_ID }),
+							],
+						]
+					: [
+							// Supabase の設定があるビルド（CI・本番）と、無いビルド（手元）の両方で入れるようにする
+							["nb-business-auth", JSON.stringify(session)],
+							["nb-business-dev-token", token],
+						]),
+				...(options.theme ? [["nb-business-theme", options.theme]] : []),
+			] as [string, string][],
+		] as const,
+	);
+	const base = `/v1/business/stores/${STORE_ID}`;
+	await page.route("**/v1/**", async (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const ok = (data: unknown) => route.fulfill({ json: { success: true, data } });
+		const fail = (status: number, code: string, details: object = {}) =>
+			route.fulfill({ status, json: { success: false, data: null, code, errorCode: code, details } });
+		if (store.isCut) return route.abort("internetdisconnected");
+		switch (`${request.method()} ${url.pathname}`) {
+			case "GET /v1/business/me":
+				return ok(store.me());
+			case `GET ${base}/snapshot`:
+				return options.isBroken ? fail(500, "INTERNAL") : ok(store.snapshot(url.searchParams.get("date")!));
+			case `GET ${base}/changes`:
+				return options.isBroken ? fail(500, "INTERNAL") : ok(store.changesSince(Number(url.searchParams.get("since"))));
+			case `POST ${base}/mutations`: {
+				if (store.needsSecondFactor) return fail(403, "SECOND_FACTOR_REQUIRED");
+				const body = request.postDataJSON() as { mutations: Mutation[] };
+				const isApproved = store.isApproved(request.headers()["x-step-up"], "POST", url.pathname, body);
+				return ok({ results: body.mutations.map((mutation) => store.send(mutation, isApproved)) });
+			}
+			case "POST /v1/business/me/second-factor/verify": {
+				const { code } = request.postDataJSON() as { code: string };
+				if (code !== SECOND_FACTOR_CODE) return fail(422, "SECOND_FACTOR_INVALID");
+				store.needsSecondFactor = false;
+				return ok(null);
+			}
+			case `POST ${base}/step-up`: {
+				const { staffId, pin, ...input } = request.postDataJSON() as Parameters<FakeStore["approve"]>[0] & {
+					staffId: string;
+					pin: string;
+				};
+				const member = ROSTER.find((item) => item.id === staffId)!;
+				return pin === pinOf(member) ? ok(store.approve(input)) : fail(422, "STAFF_PIN_WRONG", { remaining: 2 });
+			}
+			case `GET ${base}/staff-roster`:
+				return ok(ROSTER);
+			case `POST ${base}/staff-session`: {
+				const { staffId, pin } = request.postDataJSON() as { staffId: string; pin: string };
+				const member = ROSTER.find((item) => item.id === staffId)!;
+				if (pin !== pinOf(member)) return fail(422, "STAFF_PIN_WRONG", { remaining: 4 });
+				return ok({ token: "fake-staff", expiresAt: new Date(NOW_MS + 12 * 3_600_000).toISOString(), member });
+			}
+			case `POST ${base}/device-heartbeat`:
+				return ok({ newKey: null, serverTimeMs: store.nowMs() });
+			case "POST /v1/logs/frontend/batch":
+				return ok(null);
+			default:
+				// まだ口を差し替えていない画面。担当者がここに 1 行足す
+				return fail(404, "NOT_FAKED");
+		}
+	});
+	return store;
+}

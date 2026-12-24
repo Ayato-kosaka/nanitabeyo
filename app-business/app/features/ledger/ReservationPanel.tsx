@@ -186,7 +186,7 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 		...(reservation.occasion ? [{ label: t("occasion"), value: reservation.occasion }] : []),
 		{
 			label: t("source"),
-			value: [source(reservation.source), reservation.sourceMedia].filter(Boolean).join(" "),
+			value: [...new Set([source(reservation.source), reservation.sourceMedia])].filter(Boolean).join(" "),
 		},
 		{ label: t("code"), value: reservation.code },
 	];
@@ -230,7 +230,7 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 function Actions({ state, reservation, nowMs }: { state: LedgerState; reservation: Reservation; nowMs: number }) {
 	const t = useT(ledgerMessages);
 	const action = useT(actionMessages);
-	const { can, store } = useStore();
+	const { can, canPress, store } = useStore();
 	const { run } = useLedgerActions(state.serviceDate);
 	const [isCancelling, setIsCancelling] = useState(false);
 	const base = { lockNo: reservation.lockNo };
@@ -250,7 +250,7 @@ function Actions({ state, reservation, nowMs }: { state: LedgerState; reservatio
 				isFromMedia: isFromMedia(reservation),
 			}),
 		[reservation, nowMs],
-	).filter((key) => can(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
+	).filter((key) => canPress(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
 	const press = (key: ReservationAction) => {
 		if (key === "cancel") return setIsCancelling(true);
 		void run(commandOf(key), { done: `${name}: ${action(key)}` });

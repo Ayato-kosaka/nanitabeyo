@@ -29,6 +29,7 @@ import {
 	NoPermission,
 	Notice,
 	Page,
+	PageTitle,
 	RadioList,
 	SearchField,
 	Section,
@@ -91,6 +92,7 @@ function Samples() {
 	);
 	return (
 		<main className="min-h-dvh bg-canvas">
+			<PageTitle>部品の見本</PageTitle>
 			<Page
 				title="部品の見本"
 				lead="import はすべて app/ui から。色・余白は app/tokens.css の役割の名前だけを使う。"

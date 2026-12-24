@@ -8,7 +8,7 @@ const NAV = [
 	["/pricing", "料金"],
 	["/flow", "使い始めるまで"],
 ] as const;
-const link = "inline-flex min-h-tap items-center";
+const link = "inline-flex min-h-tap min-w-tap items-center justify-center";
 
 export function LpFrame({ children }: { children: ReactNode }) {
 	return (
@@ -19,7 +19,7 @@ export function LpFrame({ children }: { children: ReactNode }) {
 						<img src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-s" />
 						なに食べよ <span className="font-normal">お店のかたへ</span>
 					</a>
-					<nav aria-label="紹介の中の移動" className="flex gap-x-5 max-md:order-last max-md:w-full max-md:text-note">
+					<nav aria-label="紹介の中の移動" className="flex gap-x-4 max-md:order-last max-md:w-full max-md:text-note">
 						{NAV.map(([href, label]) => (
 							<a key={href} href={href} className={link}>
 								{label}

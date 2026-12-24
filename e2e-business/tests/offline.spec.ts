@@ -1,0 +1,111 @@
+import { Ledger } from "../support/ledger";
+import { openStore } from "../support/store";
+import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
+
+const GUEST = { name: "御手洗 由紀子", phone: "090-0000-7716" };
+
+/** 入れる → 動かす → お通しする → 帰す。通信が無い間も、ふだんと同じように押せること */
+async function serveGuest(ledger: Ledger) {
+	await ledger.create(GUEST);
+	const to = await ledger.emptyTable();
+	await ledger.changeTable(GUEST.name, to);
+	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
+	await ledger.press(GUEST.name, "お通しする");
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
+	await ledger.press(GUEST.name, "退店");
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
+	await ledger.closePanel();
+	return to;
+}
+
+test("お試しの店で、通信を切って一回りして、戻すと全部送られる @smoke", async ({ page, context, guard }) => {
+	guard.allow(NETWORK_NOISE);
+	const ledger = new Ledger(page);
+	await ledger.open();
+	await context.setOffline(true);
+	const table = await serveGuest(ledger);
+	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 10_000 });
+	await expect(ledger.pending).toHaveText("未送信 4 件");
+
+	await context.setOffline(false);
+	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
+	await expect(ledger.toast("4 件を送りました")).toBeVisible();
+	await page.reload();
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
+	expect(await ledger.tableOf(GUEST.name)).toBe(table);
+});
+
+test("本物の店でも、切れている間の操作が、押した順のまま 1 回ずつ届く", async ({ page, guard }) => {
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page);
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	store.isCut = true;
+	await serveGuest(ledger);
+	// 切れたまま開き直しても、送っていない操作は端末に残っている
+	await page.reload();
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left", { timeout: 20_000 });
+	await expect(ledger.pending).toHaveText("未送信 4 件", { timeout: 10_000 });
+	expect(store.received).toEqual([]);
+
+	store.isCut = false;
+	await page.getByRole("button", { name: "いま確かめる" }).click();
+	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
+	expect(store.received.map(({ command }) => command.type)).toEqual([
+		"reservation.create",
+		"seating.assign",
+		"reservation.action",
+		"reservation.action",
+	]);
+	expect(store.received.map(({ deviceSeq }) => deviceSeq)).toEqual([1, 2, 3, 4]);
+});
+
+test("切れている間に卓が埋まっていたら、送れなかった操作として人に聞く", async ({ page, guard }, { project }) => {
+	test.skip(project.name === "phone", "窓の中身は同じなので、広い画面で見る");
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page);
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await ledger.create(GUEST);
+	await expect.poll(() => store.received.length).toBe(1);
+
+	store.isCut = true;
+	const table = await ledger.emptyTable();
+	await ledger.changeTable(GUEST.name, table);
+	// 別の端末が、同じ卓を先に «使わない» にしていた
+	const tableId = Object.values(store.state.tables).find((item) => item.name === table)!.id;
+	const guest = Object.values(store.state.reservations).find((row) => row.guestName === GUEST.name)!;
+	const taken = store.apply({
+		type: "block.add",
+		blocks: [{ id: crypto.randomUUID(), tableId, startMs: guest.startMs, endMs: guest.startMs + 90 * 60_000 }],
+	});
+	expect(taken.outcome).toBe("applied");
+
+	store.isCut = false;
+	await page.getByRole("button", { name: "中身を見る" }).first().click();
+	const list = page.getByRole("dialog", { name: "送れなかった操作" });
+	await expect(list).toContainText(GUEST.name);
+	await list.getByRole("button", { name: "消す" }).click();
+	await expect(list).toBeHidden();
+	await expect.poll(() => ledger.tableOf(GUEST.name)).not.toBe(table);
+});
+
+test.describe("画面のファイルを端末に置いているとき", () => {
+	test.use({ serviceWorkers: "allow" });
+	test("切れたまま開き直しても台帳が出る @smoke", async ({ page, context, guard }) => {
+		guard.allow(NETWORK_NOISE);
+		const ledger = new Ledger(page);
+		await ledger.open();
+		await page.evaluate(async () => {
+			await navigator.serviceWorker.ready;
+			if (!navigator.serviceWorker.controller) {
+				await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve));
+			}
+		});
+		await context.setOffline(true);
+		await page.goto(`/app/demo/ledger?date=${TODAY}`);
+		await expect(ledger.timeline).toBeVisible({ timeout: 20_000 });
+		await ledger.create(GUEST);
+		await context.setOffline(false);
+	});
+});

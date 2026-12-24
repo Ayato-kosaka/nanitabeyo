@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { PageTitle } from "../../ui";
 
 /** 入る前の画面の枠。背景に絵や色を敷かず、入力だけを置く */
 export function AuthFrame({ title, lead, children }: { title: string; lead?: ReactNode; children: ReactNode }) {
 	return (
 		<div className="flex min-h-dvh flex-col bg-surface">
+			<PageTitle>{`${title} | なに食べよ お店の画面`}</PageTitle>
 			<header className="px-gutter py-3">
 				<Link to="/" reloadDocument className="inline-flex min-h-tap items-center gap-2 font-bold">
 					<img src="/icons/icon-192.png" alt="" width={32} height={32} className="rounded-s" />

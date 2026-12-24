@@ -4,7 +4,7 @@ import { useExternalStore } from "../lib/externalStore";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { formatDateShort, formatTime } from "../lib/time";
-import { useLedger, useReasonText, type QueueItem } from "../offline";
+import { useLedger, useReasonText, useSubmit, type QueueItem } from "../offline";
 import { useCommandText } from "../offline/commandText";
 import { Button, Dialog, showToast } from "../ui";
 import { shellMessages } from "./messages";
@@ -64,6 +64,7 @@ export function SyncNotices() {
 function RejectedRow({ item }: { item: QueueItem }) {
 	const t = useT(shellMessages);
 	const ledger = useLedger();
+	const submit = useSubmit();
 	const { store } = useStore();
 	const reasonText = useReasonText();
 	const commandText = useCommandText();
@@ -82,8 +83,11 @@ function RejectedRow({ item }: { item: QueueItem }) {
 			</div>
 			<div className="flex gap-2">
 				<Button
-					onClick={() => {
-						const result = ledger.retryRejected(item.mutationId);
+					onClick={async () => {
+						// 前の答えはサーバーに残っているので、同じ鍵では送れない。新しい操作として出し直す
+						const result = await submit(item.command, item.serviceDate);
+						if (!result) return;
+						if (result.ok) void ledger.dismissRejected(item.mutationId);
 						showToast(
 							result.ok ? { message: t("resent") } : { message: reasonText(result.reason, state), tone: "failed" },
 						);

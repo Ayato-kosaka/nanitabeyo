@@ -3,6 +3,7 @@ import { Outlet } from "react-router";
 import type { RouteHandle } from "../../root";
 import { ApiProvider } from "../../lib/query";
 import { setTheme } from "../../lib/theme";
+import { PageTitle } from "../../ui";
 
 export const handle: RouteHandle = { face: "ledger" };
 
@@ -17,6 +18,7 @@ export default function EmbedLayout() {
 	}, []);
 	return (
 		<ApiProvider>
+			<PageTitle>予約台帳</PageTitle>
 			<main className="min-h-dvh">
 				<Outlet />
 			</main>

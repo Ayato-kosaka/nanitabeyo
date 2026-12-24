@@ -1,4 +1,4 @@
-import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import { permissionFor, type LedgerCommand } from "@shared/domain/ledger/commands";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import {
 	createContext,
@@ -11,11 +11,12 @@ import {
 	type ReactNode,
 } from "react";
 import { useExternalStore } from "../lib/externalStore";
-import { onBeforeSignOut } from "../lib/session";
+import { onBeforeSignOut, requestStepUp } from "../lib/session";
 import { useStore } from "../lib/store";
+import { useCommandText } from "./commandText";
 import { demoServer } from "./demo/localTransport";
 import { removeOtherDisks } from "./disk";
-import { httpTransport } from "./httpTransport";
+import { httpTransport, mutationsPath } from "./httpTransport";
 import { LedgerStore, type DayView } from "./ledgerStore";
 import type { SubmitResult, SyncStatus } from "./types";
 
@@ -38,7 +39,7 @@ export function LedgerProvider({ ownerId, children }: { ownerId: string; childre
 			today: () => server?.today() ?? toServiceTime(new Date(), store.timeZone, store.dayEndHour).serviceDate,
 			clock: server ? server.nowMs : undefined,
 			actor: () => latest.current.actor,
-			can: (permission) => latest.current.can(permission),
+			can: (permission) => latest.current.canPress(permission),
 		});
 		setLedger(created);
 		if (!isDemo) void removeOtherDisks(ownerId, store.id);
@@ -76,10 +77,27 @@ export function useSyncStatus(): SyncStatus {
  */
 export function useSubmit(): (command: LedgerCommand, serviceDate: string) => Promise<SubmitResult | null> {
 	const ledger = useLedger();
-	const { requireOperator } = useStore();
+	const access = useStore();
+	const latest = useRef(access);
+	latest.current = access;
+	const commandText = useCommandText();
 	return useCallback(
-		async (command, serviceDate) => ((await requireOperator()) ? ledger.submit(command, serviceDate) : null),
-		[ledger, requireOperator],
+		async (command, serviceDate) => {
+			if (!(await latest.current.requireOperator())) return null;
+			const { store, isDemo, needsManager } = latest.current;
+			const permission = permissionFor(command);
+			if (!needsManager(permission)) return ledger.submit(command, serviceDate);
+			return ledger.submitWithApproval(command, serviceDate, (body) =>
+				requestStepUp({
+					permission,
+					method: "POST",
+					path: isDemo ? "" : mutationsPath(store.id),
+					body,
+					what: commandText(command, ledger.read(serviceDate).state),
+				}),
+			);
+		},
+		[ledger, commandText],
 	);
 }
 

@@ -49,7 +49,7 @@ export function Stepper({
 				onClick={() => onChange(clamp(value - step))}>
 				<Minus aria-hidden className="size-5" />
 			</button>
-			<div className="flex min-w-[72px] items-center justify-center gap-1 border-x border-line px-2">
+			<div className="flex min-w-[72px] items-center justify-center border-x border-line pr-2">
 				<input
 					{...field}
 					aria-label={label}
@@ -67,7 +67,7 @@ export function Stepper({
 						setDraft(null);
 					}}
 					onFocus={(event) => event.target.select()}
-					className="w-9 bg-transparent text-right text-input font-bold text-ink outline-offset-0"
+					className="h-full min-h-10 w-11 bg-transparent pr-1 text-right text-input font-bold text-ink outline-offset-0"
 				/>
 				{unit && <span className="text-body text-ink-3">{unit}</span>}
 			</div>

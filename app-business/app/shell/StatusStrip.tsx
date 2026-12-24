@@ -34,7 +34,7 @@ function Strip({ children, action, testId }: { children: ReactNode; action?: Rea
 			role="status"
 			data-testid={testId}
 			className="no-print flex min-h-10 items-center gap-x-3 border-b border-line-strong bg-surface-3 px-4 text-note text-ink">
-			<p className="min-w-0 flex-1 py-1.5">{children}</p>
+			<p className="flex min-w-0 flex-1 flex-wrap gap-x-3 py-1.5">{children}</p>
 			{action}
 		</div>
 	);
@@ -68,16 +68,12 @@ export function StatusStrip() {
 				}>
 				<strong>{status.connection === "server_down" ? t("serverDown") : t("lineDown")}</strong>
 				{status.pendingCount > 0 && (
-					<strong data-testid="pending-count" className="ml-3">
-						{t("pending", { n: status.pendingCount })}
-					</strong>
+					<strong data-testid="pending-count">{t("pending", { n: status.pendingCount })}</strong>
 				)}
 				{status.syncedMs !== null && (
-					<span className="ml-3">
-						{t("asOf", { time: formatTime(status.syncedMs, store.timeZone, store.dayEndHour) })}
-					</span>
+					<span>{t("asOf", { time: formatTime(status.syncedMs, store.timeZone, store.dayEndHour) })}</span>
 				)}
-				<span className="ml-3 max-lg:hidden">{t("keepWorking")}</span>
+				<span className="max-lg:hidden">{t("keepWorking")}</span>
 			</Strip>
 		);
 	}

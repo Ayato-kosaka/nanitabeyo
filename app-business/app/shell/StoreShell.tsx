@@ -5,8 +5,9 @@ import { useStore } from "../lib/store";
 import { navMessages, permissionMessages } from "../nav/messages";
 import { findScreen, screenPath, tabsOf, type Access } from "../nav/screens";
 import { useLedgerDay, useSyncStatus, useToday } from "../offline";
-import { EmptyState, LinkButton, LinkTabs, NoPermission } from "../ui";
+import { EmptyState, LinkButton, LinkTabs, NoPermission, PageTitle } from "../ui";
 import { PhoneNav, Rail } from "./Rail";
+import { ManagerGate } from "./ManagerGate";
 import { StaffGate } from "./StaffGate";
 import { DemoStrip, StatusStrip } from "./StatusStrip";
 import { SyncNotices } from "./SyncNotices";
@@ -16,7 +17,7 @@ import { useDeviceHeartbeat } from "./useDeviceHeartbeat";
 /** 店の画面の枠。左の移動・上の帯・知らせの帯・スマホの下の移動。中身だけが画面ごとに替わる */
 export function StoreShell({ children }: { children: ReactNode }) {
 	const t = useT(navMessages);
-	const { isDemo } = useStore();
+	const { isDemo, store } = useStore();
 	useDeviceHeartbeat();
 	const { pathname } = useLocation();
 	const screen = findScreen(pathname);
@@ -28,6 +29,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
 	const counts = { inbox: openCount };
 	return (
 		<div className="app-viewport flex flex-col">
+			<PageTitle>{screen ? `${t(screen.label)} | ${store.name}` : store.name}</PageTitle>
 			<a
 				href="#main"
 				className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-m focus:bg-surface focus:px-4 focus:py-3 focus:shadow-e2">
@@ -48,6 +50,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
 			</div>
 			<PhoneNav activeSection={screen?.section ?? null} counts={counts} />
 			<StaffGate />
+			<ManagerGate />
 		</div>
 	);
 }

@@ -12,6 +12,7 @@ import {
 	type DeviceCredential,
 } from "./device";
 import { requestSecondFactor } from "./secondFactor";
+import { requestStepUp } from "./stepUp";
 import { supabase } from "./supabase";
 
 /**
@@ -132,6 +133,7 @@ export function startSession(): void {
 			store.set((prev) => (prev.status === "signed_in" ? { ...prev, needsReauth: true } : prev));
 		},
 		onSecondFactor: requestSecondFactor,
+		onStepUp: requestStepUp,
 	});
 
 	const registered = readDevice();

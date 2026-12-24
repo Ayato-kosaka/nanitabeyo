@@ -82,6 +82,7 @@ export class LedgerStore {
 	private readonly listeners = new Set<() => void>();
 	private readonly noticeListeners = new Set<(notice: SyncNotice) => void>();
 	private queue: readonly QueueItem[] = [];
+	private readonly fetching = new Map<string, Promise<void>>();
 	/** まとめて元に戻すための、この端末で押した操作の記録 */
 	private readonly history = new Map<string, readonly LedgerEvent[]>();
 	private readonly opening: Promise<void>;
@@ -152,7 +153,16 @@ export class LedgerStore {
 		await this.fetchDay(serviceDate);
 	}
 
-	private async fetchDay(serviceDate: string): Promise<void> {
+	/** 上の帯と画面が同じ日を同時に頼むので、取りに行くのは 1 本にまとめる */
+	private fetchDay(serviceDate: string): Promise<void> {
+		let work = this.fetching.get(serviceDate);
+		if (!work) {
+			work = this.fetchDayOnce(serviceDate).finally(() => this.fetching.delete(serviceDate));
+			this.fetching.set(serviceDate, work);
+		}
+		return work;
+	}
+	private async fetchDayOnce(serviceDate: string): Promise<void> {
 		try {
 			const { state, serverTimeMs } = await this.options.transport.snapshot(serviceDate);
 			this.learnClock(serverTimeMs);
@@ -200,34 +210,63 @@ export class LedgerStore {
 
 	/** 台帳を変える唯一の口。返り値は手元の判定で、画面はもう変わっている */
 	submit(command: LedgerCommand, serviceDate: string): SubmitResult {
-		const mutationId = crypto.randomUUID();
-		const occurredMs = this.nowMs();
-		const decided = this.decide(command, serviceDate, mutationId, occurredMs);
+		return this.enqueue(this.draft(command, serviceDate));
+	}
+
+	/**
+	 * 店長の許しが要る操作。許しは送る中身に付くので、中身を先に決めてから店長に聞き、その 1 件だけで送る。
+	 * 店長がやめたら null。
+	 */
+	async submitWithApproval(
+		command: LedgerCommand,
+		serviceDate: string,
+		approve: (body: { mutations: readonly Mutation[] }) => Promise<string | null>,
+	): Promise<SubmitResult | null> {
+		const draft = this.draft(command, serviceDate);
+		// 置けないと分かっている操作のために、店長を呼ばせない
+		const decided = this.decide(command, serviceDate, draft.mutationId, draft.occurredMs);
 		if (!decided.ok) return { ok: false, reason: decided.reason };
-		const item: QueueItem = {
-			mutationId,
+		// 先に押した操作の番号が決まってから取る（番号の順に送る）
+		await Promise.allSettled([...this.writes]);
+		const deviceSeq = await this.disk.nextDeviceSeq().catch(() => this.lastDeviceSeq() + 1);
+		const approval = await approve({ mutations: [toMutation({ ...draft, deviceSeq })] });
+		return approval === null ? null : this.enqueue({ ...draft, deviceSeq, approval });
+	}
+
+	private draft(command: LedgerCommand, serviceDate: string): QueueItem {
+		return {
+			mutationId: crypto.randomUUID(),
 			// 端末に残すときに本当の番号を振る。それまでは最後に置く
 			deviceSeq: Number.MAX_SAFE_INTEGER,
 			v: 1,
 			serviceDate,
 			command,
-			occurredMs,
+			occurredMs: this.nowMs(),
 			actor: this.options.actor(),
 			status: "queued",
 			outcome: null,
 			enqueuedMs: Date.now(),
 		};
-		this.history.set(mutationId, decided.events);
+	}
+
+	private enqueue(item: QueueItem): SubmitResult {
+		const decided = this.decide(item.command, item.serviceDate, item.mutationId, item.occurredMs);
+		if (!decided.ok) return { ok: false, reason: decided.reason };
+		this.history.set(item.mutationId, decided.events);
 		this.setQueue([...this.queue, item]);
 		this.track(this.persistNew(item));
-		return { ok: true, mutationId, warnings: decided.warnings };
+		return { ok: true, mutationId: item.mutationId, warnings: decided.warnings };
 	}
+
+	private lastDeviceSeq = () =>
+		Math.max(0, ...this.queue.map(({ deviceSeq }) => (deviceSeq === Number.MAX_SAFE_INTEGER ? 0 : deviceSeq)));
 
 	private async persistNew(item: QueueItem): Promise<void> {
 		await this.opening;
-		let deviceSeq = Math.max(0, ...this.queue.map((queued) => (queued === item ? 0 : queued.deviceSeq))) + 1;
+		const isNumbered = item.deviceSeq !== Number.MAX_SAFE_INTEGER;
+		let deviceSeq = isNumbered ? item.deviceSeq : this.lastDeviceSeq() + 1;
 		try {
-			deviceSeq = await this.disk.nextDeviceSeq();
+			if (!isNumbered) deviceSeq = await this.disk.nextDeviceSeq();
 			await this.disk.writeQueueItem({ ...item, deviceSeq });
 			this.patchStatus({ isDiskFailing: false });
 		} catch {
@@ -246,15 +285,6 @@ export class LedgerStore {
 	async dismissRejected(mutationId: string): Promise<void> {
 		this.setQueue(this.queue.filter((item) => item.mutationId !== mutationId));
 		await this.disk.deleteQueueItems([mutationId]).catch(() => {});
-	}
-	/** 送れなかった操作を、いまの台帳でもう一度送る */
-	retryRejected(mutationId: string): SubmitResult {
-		const item = this.queue.find((queued) => queued.mutationId === mutationId);
-		if (!item) return { ok: false, reason: { code: "not_loaded", details: {}, canOverride: false } };
-		// 前の答えはサーバーに残っているので、同じ鍵では送れない。新しい操作として出し直す
-		const result = this.submit(item.command, item.serviceDate);
-		if (result.ok) void this.dismissRejected(mutationId);
-		return result;
 	}
 
 	// ---- 送る・取り込む ----
@@ -296,9 +326,9 @@ export class LedgerStore {
 		let rejected = 0;
 		try {
 			for (;;) {
-				const batch = this.pending().slice(0, BATCH_SIZE);
+				const batch = nextBatch(this.pending());
 				if (batch.length === 0) break;
-				const outcomes = await this.options.transport.send(batch.map(toMutation));
+				const outcomes = await this.options.transport.send(batch.map(toMutation), batch[0]!.approval);
 				const byId = new Map(outcomes.map((outcome) => [outcome.mutationId, outcome]));
 				const next: QueueItem[] = [];
 				for (const item of batch) {
@@ -552,6 +582,19 @@ export class LedgerStore {
 	}
 }
 
-function toMutation({ status: _status, outcome: _outcome, enqueuedMs: _enqueuedMs, ...mutation }: QueueItem): Mutation {
+/** 送れるだけまとめる。店長の許しが付いたものは 1 件だけで送る */
+function nextBatch(pending: readonly QueueItem[]): readonly QueueItem[] {
+	if (pending[0]?.approval) return pending.slice(0, 1);
+	const approvedAt = pending.findIndex((item) => item.approval);
+	return pending.slice(0, Math.min(BATCH_SIZE, approvedAt === -1 ? BATCH_SIZE : approvedAt));
+}
+
+function toMutation({
+	status: _status,
+	outcome: _outcome,
+	enqueuedMs: _enqueuedMs,
+	approval: _approval,
+	...mutation
+}: QueueItem): Mutation {
 	return mutation;
 }

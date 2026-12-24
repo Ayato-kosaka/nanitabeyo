@@ -1,3 +1,4 @@
+import type { BusinessPermission } from "@shared/domain/permissions";
 import { env } from "../env";
 import { ApiError, kindFromStatus } from "./errors";
 
@@ -28,13 +29,17 @@ export type AuthHooks = {
 	onUnauthorized: (code: string | null) => void;
 	/** 6 桁を聞く窓を出す。通ったら true */
 	onSecondFactor: (step: "verify" | "setup") => Promise<boolean>;
+	/** 共用端末で «店長が 1 回だけ» 許す窓を出す。返る鍵は、同じ中身の要求にしか効かない。やめたら null */
+	onStepUp: (request: StepUpRequest) => Promise<string | null>;
 };
+export type StepUpRequest = { permission: BusinessPermission; method: string; path: string; body: unknown };
 
 const noAuth: AuthHooks = {
 	getHeaders: async () => null,
 	refreshHeaders: async () => null,
 	onUnauthorized: () => {},
 	onSecondFactor: async () => false,
+	onStepUp: async () => null,
 };
 let auth: AuthHooks = noAuth;
 export function connectAuth(hooks: AuthHooks): () => void {
@@ -59,13 +64,12 @@ export type ApiRequest = {
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function buildUrl(path: string, query: ApiRequest["query"]): string {
+function withQuery(path: string, query: ApiRequest["query"]): string {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(query ?? {})) {
 		if (value !== null && value !== undefined) params.set(key, String(value));
 	}
-	const suffix = params.size > 0 ? `?${params}` : "";
-	return `${env.apiBaseUrl}${path}${suffix}`;
+	return params.size > 0 ? `${path}?${params}` : path;
 }
 
 type ErrorBody = { code?: string; errorCode?: string; message?: string; details?: unknown };
@@ -111,9 +115,10 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 	if (request.signal?.aborted) onCallerAbort();
 	else request.signal?.addEventListener("abort", onCallerAbort, { once: true });
 
+	const fullPath = withQuery(path, request.query);
 	const isForm = request.body instanceof FormData;
 	const send = async (authHeaders: AuthHeaders | null) =>
-		fetch(buildUrl(path, request.query), {
+		fetch(`${env.apiBaseUrl}${fullPath}`, {
 			method,
 			signal: controller.signal,
 			credentials: "omit",
@@ -134,6 +139,7 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 			throw new ApiError({ kind: "session_expired", code: "UNAUTHENTICATED" });
 		}
 		let hasAskedSecondFactor = false;
+		let hasAskedManager = false;
 		for (let attempt = 0; ; attempt++) {
 			let response: Response;
 			try {
@@ -176,6 +182,17 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 					timer = startTimer();
 					if (isPassed) {
 						headers = await auth.getHeaders();
+						continue;
+					}
+				}
+				const permission = (error.details as { permission?: BusinessPermission } | null)?.permission;
+				if (error.code === "STEP_UP_REQUIRED" && permission && !isForm && !hasAskedManager) {
+					hasAskedManager = true;
+					clearTimeout(timer);
+					const token = await auth.onStepUp({ permission, method, path: fullPath, body: request.body });
+					timer = startTimer();
+					if (token) {
+						headers = { ...headers, "x-step-up": token };
 						continue;
 					}
 				}

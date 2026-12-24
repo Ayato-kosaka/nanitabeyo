@@ -9,6 +9,7 @@ export { Facts, List, ListRow } from "./List";
 export { Menu, type MenuItem } from "./Menu";
 export { ConfirmDialog, Dialog, Sheet } from "./Overlay";
 export { FormStack, Page, SaveBar, Section } from "./Page";
+export { PageTitle } from "./PageTitle";
 export { PinPad } from "./PinPad";
 export { Combobox, SearchField, useDebounced, type ComboboxItem } from "./Search";
 export { Stepper } from "./Stepper";

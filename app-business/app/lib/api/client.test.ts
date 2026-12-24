@@ -14,6 +14,7 @@ const hooks = {
 	refreshHeaders: vi.fn<AuthHooks["refreshHeaders"]>(),
 	onUnauthorized: vi.fn<AuthHooks["onUnauthorized"]>(),
 	onSecondFactor: vi.fn<AuthHooks["onSecondFactor"]>(),
+	onStepUp: vi.fn<AuthHooks["onStepUp"]>(),
 };
 const sentHeaders = (call: number) => fetchMock.mock.calls[call]![1]!.headers as Record<string, string>;
 const failure = async (work: Promise<unknown>) => {
@@ -34,6 +35,7 @@ beforeEach(() => {
 	hooks.getHeaders.mockResolvedValue({ authorization: "Bearer one" });
 	hooks.refreshHeaders.mockResolvedValue(null);
 	hooks.onSecondFactor.mockResolvedValue(false);
+	hooks.onStepUp.mockResolvedValue(null);
 	disconnect = connectAuth(hooks);
 });
 afterEach(() => {
@@ -125,6 +127,27 @@ describe("二段階の確認", () => {
 		const work = apiFetch("/v1/x", { method: "POST", timeoutMs: 1_000 });
 		await vi.advanceTimersByTimeAsync(60_100);
 		await expect(work).resolves.toEqual({ ok: 1 });
+	});
+});
+
+describe("店長の «この 1 回だけ»", () => {
+	const needsManager = () => refused(403, "STEP_UP_REQUIRED", { permission: "guest:block" });
+	it("許しを取り、同じ中身に鍵を付けて送り直す", async () => {
+		hooks.onStepUp.mockResolvedValue("key-1");
+		fetchMock.mockResolvedValueOnce(needsManager()).mockResolvedValueOnce(reply(200));
+		await expect(apiFetch("/v1/x", { method: "POST", query: { a: "店" }, body: { b: 1 } })).resolves.toEqual({ ok: 1 });
+		// サーバーは送られてきた綴りのまま比べる
+		const path = `/v1/x?a=${encodeURIComponent("店")}`;
+		expect(hooks.onStepUp).toHaveBeenCalledWith({ permission: "guest:block", method: "POST", path, body: { b: 1 } });
+		expect(new Headers(fetchMock.mock.calls[1]![1]!.headers).get("x-step-up")).toBe("key-1");
+	});
+	it("やめたら送り直さない。1 つの要求で二度は聞かない", async () => {
+		fetchMock.mockImplementation(async () => needsManager());
+		expect((await failure(apiFetch("/v1/x", { method: "POST" }))).code).toBe("STEP_UP_REQUIRED");
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		hooks.onStepUp.mockClear().mockResolvedValue("key-1");
+		await failure(apiFetch("/v1/x", { method: "POST" }));
+		expect(hooks.onStepUp).toHaveBeenCalledTimes(1);
 	});
 });
 

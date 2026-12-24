@@ -1,30 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
 import { UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { apiFetch, isApiError, storePath } from "../lib/api";
+import { apiFetch, storePath } from "../lib/api";
 import { useT } from "../lib/i18n";
 import { useStore, type StaffMember, type StaffSessionResult } from "../lib/store";
 import { rememberPin, verifyPinOffline } from "../lib/store/pin";
 import { roleMessages } from "../nav/messages";
-import { DEMO_STAFF, demoPin } from "../offline/demo/account";
-import { Button, Dialog, List, ListRow, PinPad, SkeletonRows } from "../ui";
+import { demoPin } from "../offline/demo/account";
+import { Button, Dialog, List, ListRow, SkeletonRows } from "../ui";
 import { shellMessages } from "./messages";
-
-/** 番号が通らなかった理由。止まっているのに «番号が違います» と出すと、打ち続けて店長の解除まで要ることになる */
-function pinFailure(error: unknown): { key: "wrongPin" | "wrongPinRemaining" | "pinPaused" | "pinBlocked"; n: number } {
-	const details = (isApiError(error) ? error.details : null) as {
-		remaining?: number;
-		retryAfterSeconds?: number;
-	} | null;
-	const code = isApiError(error) ? error.code : null;
-	if (code === "STAFF_PIN_BLOCKED") return { key: "pinBlocked", n: 0 };
-	if (code === "TOO_MANY_ATTEMPTS" || code === "TOO_MANY_REQUESTS") {
-		return { key: "pinPaused", n: Math.max(1, Math.ceil((details?.retryAfterSeconds ?? 60) / 60)) };
-	}
-	// 残りが少ないときだけ数を出す。毎回出すと、ふつうの打ち間違いまで脅かす
-	const remaining = details?.remaining ?? 0;
-	return remaining > 0 && remaining <= 2 ? { key: "wrongPinRemaining", n: remaining } : { key: "wrongPin", n: 0 };
-}
+import { isUnreachable, pinFailure, PinForm, useRoster } from "./pin";
 
 /** 共用端末の «だれ？»。名前を選んでから番号を打つ（番号だけで人を決めると、他人の番号が当たる） */
 export function StaffGate() {
@@ -34,14 +18,7 @@ export function StaffGate() {
 	const [member, setMember] = useState<StaffMember | null>(null);
 	const [pin, setPin] = useState("");
 	const [error, setError] = useState<string | null>(null);
-	const roster = useQuery({
-		queryKey: ["staff-roster", store.id],
-		enabled: isAskingOperator && isSharedDevice,
-		staleTime: 5 * 60_000,
-		initialData: isDemo ? DEMO_STAFF : undefined,
-		queryFn: ({ signal }) =>
-			isDemo ? DEMO_STAFF : apiFetch<readonly StaffMember[]>(storePath(store.id, "/staff-roster"), { signal }),
-	});
+	const roster = useRoster(isAskingOperator && isSharedDevice);
 	useEffect(() => {
 		if (isAskingOperator) return;
 		setMember(null);
@@ -67,8 +44,7 @@ export function StaffGate() {
 			await rememberPin(store.id, chosen, value);
 			setOperator(session.member, session.token);
 		} catch (failure) {
-			const isUnreachable = isApiError(failure) && ["offline", "server", "timeout"].includes(failure.kind);
-			if (!isUnreachable) {
+			if (!isUnreachable(failure)) {
 				const { key, n } = pinFailure(failure);
 				fail(t(key, { n }));
 				return;
@@ -87,23 +63,17 @@ export function StaffGate() {
 			title={member ? t("enterPin", { name: member.name }) : t("staffTitle")}
 			footer={member && <Button onClick={() => setMember(null)}>{t("notMe")}</Button>}>
 			{member ? (
-				<div className="flex flex-col gap-3 pb-2">
-					<PinPad
-						label={t("enterPin", { name: member.name })}
-						length={member.pinLength}
-						value={pin}
-						isInvalid={error !== null}
-						onChange={(value) => {
-							setPin(value);
-							setError(null);
-							if (value.length === member.pinLength) void submit(member, value);
-						}}
-					/>
-					<p role="alert" className="min-h-5 text-center text-note font-semibold text-danger">
-						{error}
-					</p>
-					{isDemo && <p className="text-center text-note text-ink-3">{t("pinDemo", { pin: demoPin(member) })}</p>}
-				</div>
+				<PinForm
+					label={t("enterPin", { name: member.name })}
+					member={member}
+					pin={pin}
+					error={error}
+					onChange={(value) => {
+						setPin(value);
+						setError(null);
+						if (value.length === member.pinLength) void submit(member, value);
+					}}
+				/>
 			) : (
 				<>
 					<p className="text-body text-ink-3">{t("staffBody")}</p>

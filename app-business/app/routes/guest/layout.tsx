@@ -1,6 +1,7 @@
 import { Outlet } from "react-router";
 import { ApiProvider } from "../../lib/query";
 import type { RouteHandle } from "../../root";
+import { PageTitle } from "../../ui";
 
 export const handle: RouteHandle = { face: "guest" };
 export const meta = () => [{ name: "robots", content: "noindex" }];
@@ -9,6 +10,7 @@ export const meta = () => [{ name: "robots", content: "noindex" }];
 export default function GuestLayout() {
 	return (
 		<ApiProvider>
+			<PageTitle>予約 | なに食べよ</PageTitle>
 			<main className="mx-auto min-h-dvh w-full max-w-form bg-surface px-gutter pb-16">
 				<Outlet />
 			</main>

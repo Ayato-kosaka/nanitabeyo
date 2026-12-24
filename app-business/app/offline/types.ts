@@ -25,7 +25,8 @@ export type Mutation = Omit<SentMutation, "command"> & { command: LedgerCommand 
 export type LedgerTransport = {
 	snapshot: (serviceDate: string, signal?: AbortSignal) => Promise<Snapshot>;
 	changes: (since: number, signal?: AbortSignal) => Promise<ChangesPage>;
-	send: (mutations: readonly Mutation[]) => Promise<readonly MutationOutcome[]>;
+	/** approval は店長の許しの鍵。許した 1 件だけの束に付ける */
+	send: (mutations: readonly Mutation[], approval?: string) => Promise<readonly MutationOutcome[]>;
 	/** 台帳が別の所で変わったら呼ばれる。無くても動く（合図が無いときは一定の間隔で取りに行く） */
 	onSignal?: (listener: () => void) => () => void;
 };
@@ -36,6 +37,8 @@ export type QueueItem = Mutation & {
 	outcome: MutationOutcome | null;
 	/** 送れなかった操作を «見た» と押すまで残す */
 	enqueuedMs: number;
+	/** 店長が «この 1 回だけ» と許した鍵。送る中身に付いているので、ほかの操作と同じ束にしない */
+	approval?: string;
 };
 
 export type SubmitResult =
