@@ -1,0 +1,85 @@
+# 店の機能を本番へ出す順番
+
+2 つの便がある。**A** は一般向けアプリと web の店の画面（店詳細・情報の報告・営業時間）、
+**B** は店向けの web（`app-business`）を初めて出すとき。読者はリリースの担当者。
+どのブランチから出すかは [deploy-branches.md](../specs/deploy-branches.md) が正で、ここには書かない。
+
+**この文書は «出すと決まったあと» の順番である。** 本番の DB へ流す時期はオーナーが決める。
+この文書を根拠に、こちらから適用を提案しない（`CLAUDE.md` の「DB を変更するときの規則」）。
+
+| 印       | 意味                                                        |
+| -------- | ----------------------------------------------------------- |
+| **承認** | その 1 回ごとにオーナーの承認が要る。前の承認は使い回せない |
+| **画面** | アカウントの持ち主が画面で操作する                          |
+| 無印     | 担当者が進める                                              |
+
+## A. 一般向けの店の画面
+
+```text
+A1 DB: 住所の列に既定値   ─┐
+A2 DB: 報告の表を作る     ─┤ 先に DB。逆にすると新しい API が動かない
+                          ▼
+A3 API ──▶ A4 web ──▶ A5 アプリ（同じ日のうちに）
+                          │
+                          ▼ 数字を 1 週間見てから、別の日に
+A6 営業時間のデータ ──▶ A7 DB: 古い列を消す（戻せない）
+```
+
+| #   | 印       | やること                                                                                                                                                                                | 先にやらないと起きること              | 戻し方                                          |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
+| A1  | **承認** | `20260924T0000_relax_restaurants_address_components.sql` **だけ**を流す                                                                                                                 | 新しい店の登録が全部失敗する          | 既定値を外す                                    |
+| A2  | **承認** | `20260924T0200_create_restaurant_reports.sql` **だけ**を流す。間の `T0100` は列を消すので**一緒に流さない**                                                                             | 「この情報が違う」の送信が 500        | 空の表を消す                                    |
+| A3  |          | `api-deploy.yml`（`target=production`）。«DB に足りているか» の検査が A1・A2 の漏れをここで止める                                                                                       | A5 の報告のボタンが見えるのに送れない | 前のリビジョンへ 100%                           |
+| A4  |          | main を PR で `web` へ → `firebase-hosting-deploy.yml`（`target=production`）                                                                                                           | A6 で古い営業時間の見た目が出る       | 1 つ前の版で出し直す                            |
+| A5  |          | main を PR で `release/X.Y` へ → `audit-ota-inputs.sh` で配れる変更か確かめる → `eas-update.yml`（`channel=production`）                                                                | —                                     | 1 つ前の版で配り直す                            |
+| A6  | **承認** | 営業時間のデータを入れる。**入れる道具がまだ無い**（いまの 2 本は本番を拒否する）。できるまでこの段は飛ばす。入れると、時間外と分かった店が検索から外れる。前後 1 週間の 0 件率を比べる | —                                     | `source` が `osm` と `official_site` の行を消す |
+| A7  | **承認** | `20260924T0100_drop_google_derived_columns.sql` を流す。`db-migrate.yml` は、A3 の版が出ていないと自分で止まる                                                                          | —                                     | **戻せない。** 急がない                         |
+
+店向けのコード（`app-business` と業務の表）を main に入れたあとで A3 を出すなら、一般向けの表へ足す
+`20261224T0050`・`20261224T0100` も A3 より前に要る（どちらも **承認**。足りなければ A3 の検査が止める）。
+業務の表そのものは無くても、一般向けの API は出せる。
+
+A1・A2 の流し方。1 本だけ流すときは `from_file` と `to_file` に同じ名前を入れる。
+先に `dry_run=true` で、出る一覧が 1 本だけであることと、接続先が本番であることを見る。
+
+```bash
+FILE=20260924T0000_relax_restaurants_address_components.sql
+gh workflow run db-migrate.yml --ref main -f target_schema=public \
+  -f from_file="$FILE" -f to_file="$FILE" -f dry_run=true -f regenerate_prisma=false
+# ログを見て、承認を得たあとに
+gh workflow run db-migrate.yml --ref main -f target_schema=public \
+  -f from_file="$FILE" -f to_file="$FILE" -f dry_run=false -f regenerate_prisma=false -f confirm_public=true
+```
+
+A5 まで出たら、届いた報告を見に行く係を決める。**この workflow を流すまで、報告は溜まっても誰にも見えない。**
+
+```bash
+gh workflow run restaurant-reports-file.yml --ref main -f target=production -f mode=dry-run
+gh workflow run restaurant-reports-file.yml --ref main -f target=production -f mode=apply -f confirm_production=true
+```
+
+別の便になるもの: 許可の窓の日本語など、ネイティブの変更は EAS Build が要る（**承認**）。
+
+## B. 店向けの web を初めて出すとき
+
+開発環境に 1 度出して触ってもらってから、本番を考える。
+業務の表が要るので、先に [開発用の DB を分ける](split-development-database.md)。
+
+| #   | 印       | やること                                                                                                                                                                      |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | **承認** | 開発用のサイトを公開してよいか（URL を知っていれば誰でも開ける。中身はログインの内側か見本データだけで、検索には載せない）                                                    |
+| B2  | **画面** | Firebase Hosting にサイト `nanitabeyo-business-dev` を作る                                                                                                                    |
+| B3  | **画面** | Supabase → Authentication → Redirect URLs に、そのサイトの `/auth/callback` を足す                                                                                            |
+| B4  |          | 業務の表を開発の DB へ（`20261224T*`。1 本ごとに**承認**）→ `api-deploy.yml`（`development`）→ `business-web-deploy.yml`（`development`）                                     |
+| B5  |          | iPad の実機で、予約を入れる → 動かす → 来店 → 退店 → 電波を切って同じことをする、まで通す                                                                                     |
+| B6  | **承認** | 本番のサイト名とドメイン、公開する日。ここで業務の表を本番に作ることも 1 本ごとに決めてもらう                                                                                 |
+| B7  | **画面** | 本番のサイトを作る。GitHub の環境 `production` の Variables に `BUSINESS_HOSTING_SITE`（独自ドメインを付けたら `BUSINESS_WEB_URL` も）。B3 と同じ登録を本番のログインの設定へ |
+| B8  |          | DB → `api-deploy.yml`（`production`）→ `business-web-deploy.yml`（`production`）。出した直後に、配信の決まりと `@smoke` の通しが本物の URL へ走る                             |
+
+ほかの会社の画面に台帳を埋め込むときは、環境の変数 `BUSINESS_EMBED_ANCESTORS` に親ページのオリジンを入れて
+`business-web-deploy.yml` を流し直す。未設定なら、どこにも埋め込めない。
+
+## 出したあと
+
+- 出した版と main の差は、`release-drift-check.yml` が毎日 1 本の Issue に書く（最初の 1 回は `mode=start` で起動する）
+- API のエラーは [error-triage](../../.claude/skills/error-triage/SKILL.md) の手順で、出した当日と翌日に見る

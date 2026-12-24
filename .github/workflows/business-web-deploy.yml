@@ -10,7 +10,7 @@ name: Business Web Deploy
 # | development | nanitabeyo-business-dev | api-development | どこからでも | 載せない |
 # | production | 変数 BUSINESS_HOSTING_SITE | api-production | main だけ | 紹介と予約ページだけ |
 #
-# ## 前提（人が 1 回だけ行う。docs/runbooks/release-business-features.md）
+# ## 前提（人が 1 回だけ行う。docs/runbooks/release-store-features.md）
 # サイトを作る / Supabase にログイン後の戻り先を登録する。**外部への公開なので、最初の 1 回は
 # オーナーの許可を取ってから流すこと。** push で自動には出さない。
 #
@@ -76,7 +76,7 @@ jobs:
           url="https://${site}.web.app"
           if [ "$TARGET" = "production" ]; then
             if [ -z "$PRODUCTION_SITE" ]; then
-              echo "::error::環境 production の変数 BUSINESS_HOSTING_SITE が未設定です。本番のサイト名を決めて登録してください（docs/runbooks/release-business-features.md）。"
+              echo "::error::環境 production の変数 BUSINESS_HOSTING_SITE が未設定です。本番のサイト名を決めて登録してください（docs/runbooks/release-store-features.md）。"
               exit 1
             fi
             site="$PRODUCTION_SITE"

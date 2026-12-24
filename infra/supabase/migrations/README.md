@@ -9,7 +9,11 @@
 
 - DB 側に適用済み台帳（schema_migrations 的なテーブル）は**無い**。適用記録は
   `db-migrate.yml` の dispatch ログだけである
-- 適用は「`from_file` 以降を**ファイル名昇順で毎回全部**流す」方式である
+- 適用は「`from_file` から `to_file` までを**ファイル名昇順で全部**流す」方式である。
+  `to_file` を空にすると最後まで流れる。名前が見つからなければ、何も流さずに失敗する
+  （対象の決め方の正は [`scripts/list-migrations.sh`](../../../scripts/list-migrations.sh)）
+- 接続先が思っているプロジェクトかは、流す前に
+  [`scripts/assert-db-target.sh`](../../../scripts/assert-db-target.sh) が見る
 
 したがってこの運用の成立条件はただひとつ、**「ファイル名順 = 適用順」が崩れないこと**である。
 以下の規則はすべてこの不変条件を守るためにある。
@@ -95,26 +99,40 @@ migration は「それを使うコードがまだ無い main」へ先にマー�
 
 ```markdown
 ## 変更するテーブル
+
 dish_media_external_embeddings
 
 ## 適用先
+
 dev（public はまだ未適用のテーブルなので、public への適用は別途）
 
 ## SQL
+
 （実際に流す DDL をそのまま貼る）
 
 ## 既存データへの影響
+
 NULLABLE 列の追加のみ。既存行は書き換わらない（テーブル rewrite なし）
 
 ## ロールバック
+
 ALTER TABLE ... DROP COLUMN ...;
 
 ## なぜ必要か
+
 （どの機能が、この列が無いと成立しないのか）
 ```
 
 承認が下りたら `dry_run: true` で 1 回流し、対象ファイルと適用先スキーマをログで
-確認してから実適用する。
+確認してから実適用する。**`from_file` と `to_file` に同じ名前を入れ、承認を得た 1 本だけを流す。**
+`to_file` を空にすると、承認を得ていない後ろのファイルまで一緒に当たる。
+
+## 規則 4-2. 業務スキーマの migration は、開発と本番が同居する DB へ流せない
+
+`business` `booking` `payments` `ads` `voice` は DB に 1 つしか作れない。同居したまま `dev` へ流すと
+外部キーが `dev.restaurants` を向いて固定され、本番の店を登録した瞬間に壊れる。
+[`scripts/assert-shared-schema-safe.mjs`](../../../scripts/assert-shared-schema-safe.mjs) が流す前に止める。
+先に[開発用の DB を分ける](../../../docs/runbooks/split-development-database.md)。
 
 ## 規則 5. 本番未適用の migration は、新しいファイルを積まずに直接直す
 
@@ -129,7 +147,7 @@ ALTER TABLE ... DROP COLUMN ...;
 
 直接書き換えるときに必ずやること: `apply-migration.sh` は from_file 以降を毎回全部
 流すので、`CREATE TABLE IF NOT EXISTS` は既にテーブルがある環境ではスキップされる。
-つまり CREATE TABLE を直しただけでは dev に反映されない。ファイル末尾の
+つまり CREATE TABLE を直しただけでは、既に当てた環境（多くは dev）に反映されない。ファイル末尾の
 「既存テーブルを現行仕様へ揃え直す」ブロックへも `ADD COLUMN IF NOT EXISTS` /
 `DROP CONSTRAINT IF EXISTS` → `ADD CONSTRAINT` の形で同じ変更を書き、
 **何度流しても同じ結果になる（冪等）**ようにすること。
@@ -152,14 +170,16 @@ ALTER TABLE ... DROP COLUMN ...;
 gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 ```
 
-> **2026-09-01 時点の現在地**
+> **2026-12-24 時点の現在地**
 >
-> - `public`: `20260828T0000_add_restaurants_address_country_and_links.sql` まで適用済み
->   （v1.14 リリース /
->   [run 33451203062](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/33451203062)）。
->   このとき `20260823T0000_...` 以降の 16 本をまとめて当てた
-> - `dev`: `20260828T0000` まで適用済み
-> - 次に `public` へ適用するときの `from_file` は、この行より後に足した最初のファイル
+> - `public`: `20260906T0000_relax_restaurants_image_url.sql` まで適用済み
+>   （[2026-09-09 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34414144421)）
+> - `dev`: `20260924T0200_create_restaurant_reports.sql` まで適用済み
+>   （[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）
+> - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
+> - `20261224T*` は、どちらにも当たっていない（だから規則 5 のとおり直接直してよい）
+> - 店の機能を本番へ出すときの順番は
+>   [release-store-features.md](../../../docs/runbooks/release-store-features.md)
 >
 > ⚠️ **`CREATE INDEX CONCURRENTLY` を含む migration を当てたら、`indisvalid` を必ず確認する。**
 > 失敗しても INVALID な索引が残るだけで run は成功し、`IF NOT EXISTS` が以後黙って
