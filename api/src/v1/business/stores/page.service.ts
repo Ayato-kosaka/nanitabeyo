@@ -415,7 +415,7 @@ export class PageService {
     });
     if (count === 0) {
       if (existing || input.lockNo !== 0) throw conflict('EDITED_BY_OTHERS');
-      await tx.restaurant_profiles.create({
+      const created = await tx.restaurant_profiles.createMany({
         data: {
           ...key,
           ...data,
@@ -423,8 +423,10 @@ export class PageService {
           lock_no: 1,
           is_published: store.isVerified,
         },
-        select: { restaurant_id: true },
+        skipDuplicates: true,
       });
+      // 最初の保存が 2 人同時だった。後のほうは、先に入った内容を見てから保存し直す
+      if (created.count === 0) throw conflict('EDITED_BY_OTHERS');
     }
     await this.publisher.writeLinks(tx, store, links);
   }

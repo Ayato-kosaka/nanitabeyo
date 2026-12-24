@@ -55,7 +55,19 @@ const LOOKAHEAD_LINES = 30;
  * 競合しえないと確認できた場所。**理由を必ず書くこと。**
  * キーは `<api からの相対パス>#<モデル>`。
  */
-const EXCLUSIONS: Readonly<Record<string, string>> = {};
+const EXCLUSIONS: Readonly<Record<string, string>> = {
+  // #2194 どれも、存在を確認する前にトランザクション単位のロックを取り、同じ対象の処理を直列化している
+  'src/v1/business/identity/invitations.service.ts#invitations':
+    'lockPeople が事業者の行をロックする。同じ事業者の招待・受諾は 1 件ずつ進む',
+  'src/v1/business/identity/invitations.service.ts#members':
+    'lockPeople が事業者の行をロックする。同じ事業者の招待・受諾は 1 件ずつ進む',
+  'src/v1/business/payments/payment-accounts.ts#accounts':
+    '決済会社の口座 ID で pg_advisory_xact_lock を取ってから確認する',
+  'src/v1/business/setup/setup.service.ts#alert_recipients':
+    '店舗 ID で pg_advisory_xact_lock を取ってから確認する。一意の索引が式（COALESCE）なので upsert は使えない',
+  'src/v1/business/stores/ownership.service.ts#store_ownership_disputes':
+    'openDispute は、grant が lockRestaurant で同じ店の確認を直列化した後にだけ呼ばれる',
+};
 
 /** `tx.dishes.findFirst(` / `this.prisma.prisma.users.findUnique(` からモデル名を取る */
 const LOOKUP_PATTERN = new RegExp(
