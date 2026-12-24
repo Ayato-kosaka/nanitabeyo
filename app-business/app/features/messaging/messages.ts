@@ -63,7 +63,7 @@ export const languageMessages = defineMessages<MessageLanguage>(
 
 export const messagingMessages = defineMessages(
 	{
-		title: "お客様への文面",
+		title: "お客様への通知文",
 		lead: "予約の確定・変更・取消のときに、お客様へ自動で送る文面を設定します。",
 		tabs: "表示",
 		texts: "文面",
