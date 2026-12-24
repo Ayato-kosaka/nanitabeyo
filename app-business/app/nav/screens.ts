@@ -156,7 +156,15 @@ export const SCREENS: readonly Screen[] = [
 	{ ...store, path: "voices", section: "shop", label: "voices", permission: "store_profile:write" },
 	{ ...store, path: "links", section: "shop", label: "links", permission: "booking_settings:write" },
 	{ ...store, path: "verify", section: "shop", label: "verify", permission: "store:verify", isHiddenFromTabs: true },
-	{ ...store, path: "menus", section: "menus", label: "menus", permission: "menu:sold_out" },
+	// 売り切れは、ホールと厨房の共用端末から押す。直すのは自分のログインだけ（features/menus/api.ts）
+	{
+		...store,
+		path: "menus",
+		section: "menus",
+		label: "menus",
+		permission: "menu:sold_out",
+		isOnSharedDevice: true,
+	},
 	{ ...store, path: "courses", section: "menus", label: "courses", permission: "menu:write" },
 	{ ...store, path: "menus/import", section: "menus", label: "menuImport", permission: "menu:write" },
 	{
@@ -165,6 +173,7 @@ export const SCREENS: readonly Screen[] = [
 		section: "menus",
 		label: "menu",
 		permission: "menu:sold_out",
+		isOnSharedDevice: true,
 		isHiddenFromTabs: true,
 	},
 

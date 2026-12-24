@@ -116,7 +116,8 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 	else request.signal?.addEventListener("abort", onCallerAbort, { once: true });
 
 	const fullPath = withQuery(path, request.query);
-	const isForm = request.body instanceof FormData;
+	// 写真はそのまま送る（content-type は Blob が持っている）
+	const isForm = request.body instanceof FormData || request.body instanceof Blob;
 	const send = async (authHeaders: AuthHeaders | null) =>
 		fetch(`${env.apiBaseUrl}${fullPath}`, {
 			method,
@@ -130,7 +131,12 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 				...authHeaders,
 				...request.headers,
 			},
-			body: request.body === undefined ? undefined : isForm ? (request.body as FormData) : JSON.stringify(request.body),
+			body:
+				request.body === undefined
+					? undefined
+					: isForm
+						? (request.body as FormData | Blob)
+						: JSON.stringify(request.body),
 		});
 
 	try {

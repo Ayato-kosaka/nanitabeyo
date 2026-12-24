@@ -1,0 +1,123 @@
+import type { MenuItemChange } from "@shared/contracts/menus";
+import { changePrice, type MenuItem, type PriceChange } from "@shared/domain/menu";
+import { useState } from "react";
+import { useT } from "../../lib/i18n";
+import { Button, ChipGroup, Dialog, Field, Select } from "../../ui";
+import { AmountInput } from "./AmountInput";
+import { menuMessages } from "./messages";
+import { money } from "./text";
+
+const CHANNELS = {
+	priceStore: "priceAmount",
+	priceTakeout: "takeoutPriceAmount",
+	priceDelivery: "deliveryPriceAmount",
+} as const;
+const HOWS = ["up", "down", "rateUp", "rateDown", "set"] as const;
+type How = (typeof HOWS)[number];
+const ROUNDS = ["1", "10", "50", "100"] as const;
+const SHOWN = 5;
+
+function toChange(how: How, value: number): PriceChange {
+	switch (how) {
+		case "up":
+			return { kind: "add", amount: value };
+		case "down":
+			return { kind: "add", amount: -value };
+		case "rateUp":
+			return { kind: "rate", bp: value * 100 };
+		case "rateDown":
+			return { kind: "rate", bp: -value * 100 };
+		case "set":
+			return { kind: "set", amount: value };
+	}
+}
+
+/** まとめて値上げ・値下げ。押す前に «変えたあと» の値段を実際の品で見せる */
+export function PriceChangeDialog({
+	items,
+	onClose,
+	onApply,
+}: {
+	items: readonly MenuItem[];
+	onClose: () => void;
+	onApply: (setOf: (item: MenuItem) => MenuItemChange) => void;
+}) {
+	const t = useT(menuMessages);
+	const [channel, setChannel] = useState<keyof typeof CHANNELS>("priceStore");
+	const [how, setHow] = useState<How>("up");
+	const [value, setValue] = useState<number | null>(null);
+	const [round, setRound] = useState<(typeof ROUNDS)[number]>("10");
+	const field = CHANNELS[channel];
+	const isRate = how === "rateUp" || how === "rateDown";
+	const nextOf = (item: MenuItem) =>
+		value === null ? item[field] : changePrice(item[field], toChange(how, value), isRate ? Number(round) : 1);
+	const changing = value === null ? [] : items.filter((item) => nextOf(item) !== item[field]);
+	const skipped = how === "set" ? 0 : items.filter((item) => item[field] === null).length;
+	return (
+		<Dialog
+			isOpen
+			onClose={onClose}
+			title={t("priceChangeTitle", { n: items.length })}
+			footer={
+				changing.length > 0 && (
+					<Button
+						variant="primary"
+						onClick={() => {
+							onApply((item) => ({ [field]: nextOf(item) }));
+							onClose();
+						}}>
+						{t("priceApply", { n: changing.length })}
+					</Button>
+				)
+			}>
+			<ChipGroup
+				label={t("priceWhich")}
+				options={(Object.keys(CHANNELS) as (keyof typeof CHANNELS)[]).map((key) => ({ value: key, label: t(key) }))}
+				value={channel}
+				onChange={setChannel}
+			/>
+			<div className="grid grid-cols-2 gap-3">
+				<Field label={t("priceHow")}>
+					<Select options={HOWS.map((key) => ({ value: key, label: t(`how_${key}`) }))} value={how} onChange={setHow} />
+				</Field>
+				<Field label={t(isRate ? "rate" : "amount")}>
+					<AmountInput
+						unit={isRate ? "%" : t("yen")}
+						max={isRate ? 100 : undefined}
+						value={value}
+						onChange={setValue}
+					/>
+				</Field>
+			</div>
+			{isRate && (
+				<Field label={t("round")}>
+					<Select
+						options={ROUNDS.map((key) => ({ value: key, label: t("roundTo", { n: key }) }))}
+						value={round}
+						onChange={setRound}
+					/>
+				</Field>
+			)}
+			{changing.length > 0 && (
+				<section className="flex flex-col gap-1">
+					<h3 className="text-body font-semibold">{t("priceAfter")}</h3>
+					<ul className="divide-y divide-line border-y border-line">
+						{changing.slice(0, SHOWN).map((item) => (
+							<li key={item.id} className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-body">
+								<span className="min-w-0 truncate">{item.name}</span>
+								<span className="shrink-0 tabular-nums">
+									<span className="text-ink-3">{item[field] === null ? t("noPrice") : money(item[field])} → </span>
+									<strong>{money(nextOf(item) ?? 0)}</strong>
+								</span>
+							</li>
+						))}
+					</ul>
+					{changing.length > SHOWN && (
+						<p className="text-note text-ink-3">{t("priceMore", { n: changing.length - SHOWN })}</p>
+					)}
+				</section>
+			)}
+			{skipped > 0 && <p className="text-note text-ink-3">{t("priceSkipped", { n: skipped })}</p>}
+		</Dialog>
+	);
+}

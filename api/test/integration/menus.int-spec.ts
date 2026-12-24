@@ -9,12 +9,14 @@ import type {
 } from '@shared/contracts/menus';
 import type { CourseList, StoreCourse } from '@shared/contracts/courses';
 import type { ChangesPage } from '@shared/contracts/ledger';
+import { addDays, dayOfWeek } from '@shared/domain/serviceDate';
 import { MenuPublisher } from '../../src/v1/business/menus/menu-publisher';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
+  DATE,
   type TestStore,
 } from './support/store';
 
@@ -605,6 +607,10 @@ describe('店のページの口', () => {
 
 describe('コース', () => {
   it('作る・直す・止めるが台帳の端末に伝わり、予約に使われたものは消せない', async () => {
+    // 予約する日（今日 + 7）がどの曜日でも通るように
+    const days = [0, 1, 2]
+      .map((ahead) => dayOfWeek(addDays(DATE, ahead)))
+      .sort();
     const id = randomUUID();
     const seq = (await store.readLedger()).seq;
     const created = await store.manager.call<StoreCourse>(
@@ -620,14 +626,14 @@ describe('コース', () => {
         cutoffMinute: 1260,
         servicePeriodIds: [store.servicePeriodId],
         seatTypeIds: [store.seatTypeId],
-        daysOfWeek: [6, 4, 5, 4],
+        daysOfWeek: [...days].reverse().concat(days),
       },
     );
     expect(created.status).toBe(201);
     expect(created.data).toMatchObject({
       minParty: 2,
       maxParty: 100,
-      daysOfWeek: [4, 5, 6],
+      daysOfWeek: days,
       isActive: true,
       upcomingCount: 0,
       payment: null,
