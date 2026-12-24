@@ -55,6 +55,10 @@ const STORE_TEXTS: Partial<Record<AlertEvent, AlertText>> = {
     title: '折り返しが必要な電話があります',
     body: '受付箱で内容をご確認ください。',
   },
+  'channel.attention': {
+    title: 'グルメサイト・レジとの連携に、確認が必要な項目があります',
+    body: '受付箱で内容をご確認ください。確認が済むまで、予約や空席が一致していない場合があります。',
+  },
   'info.correction': {
     title: '店舗の情報について、修正のご提案が届いています',
     body: '受付箱で内容をご確認ください。',

@@ -5,7 +5,9 @@ import { PracticeSiteController } from '../../mock/site-controller/practice-site
 import { PracticeSiteService } from '../../mock/site-controller/practice-site.service';
 import { ChannelInboundService } from './channel-inbound.service';
 import { ChannelLinks } from './channel-links.service';
+import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
+import { ChannelReconcileService } from './channel-reconcile.service';
 import { ChannelsController } from './channels.controller';
 import { ChannelsService } from './channels.service';
 import {
@@ -21,6 +23,8 @@ import {
     ChannelLinks,
     ChannelInboundService,
     ChannelOutboundService,
+    ChannelNotices,
+    ChannelReconcileService,
     ChannelsService,
     PracticeSiteAdapter,
     PracticeSiteService,
@@ -33,6 +37,10 @@ import {
       ): SiteControllerAdapter[] => adapters,
     },
   ],
-  exports: [ChannelInboundService, ChannelOutboundService],
+  exports: [
+    ChannelInboundService,
+    ChannelOutboundService,
+    ChannelReconcileService,
+  ],
 })
 export class ChannelsModule {}

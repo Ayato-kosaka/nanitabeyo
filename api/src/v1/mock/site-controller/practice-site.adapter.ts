@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type ChannelBooking,
   channelBookingSchema,
   type ChannelEvent,
   type ChannelInventory,
@@ -45,7 +46,14 @@ export type PracticeWire = z.output<typeof wireSchema>;
 export type PracticeSiteState = {
   isDown?: boolean;
   inventory?: Record<string, ChannelInventory & { receivedMs: number }>;
-  statuses?: Record<string, SiteStatusUpdate>;
+  statuses?: Record<string, SiteStatusUpdate & { receivedMs?: number }>;
+  /** サイトの中では成立しているが、通知が途中で失われた予約 */
+  lost?: Record<string, ChannelBooking & { receivedMs: number }>;
+};
+export type PracticeBooking = {
+  booking: ChannelBooking;
+  /** 店舗の側で変わった、いまの状態 */
+  storeStatus: SiteStatusUpdate['status'] | null;
 };
 export const practiceStateOf = (config: unknown): PracticeSiteState =>
   (config as { practice?: PracticeSiteState } | null)?.practice ?? {};
@@ -141,8 +149,67 @@ export class PracticeSiteAdapter extends SiteControllerAdapter {
     await this.transaction.db.$executeRaw`
       UPDATE booking.channel_connections SET config = jsonb_set(
         jsonb_set(config, '{practice}', '{"statuses":{}}'::jsonb || coalesce(config->'practice', '{}'::jsonb)),
-        ARRAY['practice', 'statuses', ${update.externalId}::text], ${JSON.stringify(update)}::jsonb)
+        ARRAY['practice', 'statuses', ${update.externalId}::text], ${JSON.stringify({ ...update, receivedMs: Date.now() })}::jsonb)
       WHERE id = ${link.connectionId}::uuid`;
+  }
+
+  async bookings(link: SiteLink, fromMs: number): Promise<ChannelBooking[]> {
+    await this.checkAlive(link);
+    const items = await this.held(link.connectionId);
+    return items
+      .map(({ booking, storeStatus }) =>
+        storeStatus === 'cancelled' || storeStatus === 'deleted'
+          ? { ...booking, status: 'cancelled' as const }
+          : booking,
+      )
+      .filter(({ startMs }) => startMs >= fromMs);
+  }
+
+  /**
+   * サイトが持っている予約。届けた通知のいちばん新しい姿に、失われた通知と、店舗から届いた変更を重ねる。
+   * 新しい順
+   */
+  async held(connectionId: string): Promise<PracticeBooking[]> {
+    const { db } = this.transaction;
+    const [connection, rows] = await Promise.all([
+      db.channel_connections.findUniqueOrThrow({
+        where: { id: connectionId },
+        select: { config: true },
+      }),
+      db.$queryRaw<{ payload: ChannelBooking; received_at: Date }[]>`
+        SELECT DISTINCT ON (payload->>'externalId') payload, received_at FROM booking.inbound_events
+        WHERE connection_id = ${connectionId}::uuid AND payload ? 'guest'
+        ORDER BY payload->>'externalId', (payload->>'revision')::bigint DESC, received_at DESC`,
+    ]);
+    const { lost = {}, statuses = {} } = practiceStateOf(connection.config);
+    const held = new Map(
+      rows.map(({ payload, received_at: at }) => [
+        payload.externalId,
+        { booking: payload, atMs: at.getTime() },
+      ]),
+    );
+    for (const { receivedMs, ...booking } of Object.values(lost)) {
+      const arrived = held.get(booking.externalId);
+      if (arrived && arrived.booking.revision >= booking.revision) continue;
+      held.set(booking.externalId, { booking, atMs: receivedMs });
+    }
+    return [...held.values()]
+      .sort((a, b) => b.atMs - a.atMs)
+      .map(({ booking, atMs }) => {
+        const change = statuses[booking.externalId];
+        const isNewer = !!change && (change.receivedMs ?? 0) >= atMs;
+        return {
+          booking: isNewer
+            ? {
+                ...booking,
+                startMs: change.startMs,
+                partySize: change.partySize,
+                childCount: Math.min(booking.childCount, change.partySize),
+              }
+            : booking,
+          storeStatus: change?.status ?? null,
+        };
+      });
   }
 
   private async checkAlive({ connectionId }: SiteLink): Promise<void> {

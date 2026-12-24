@@ -15,6 +15,7 @@ import {
   OutboxRegistry,
 } from '../../../core/ledger';
 import { ChannelLinks, linkOf } from './channel-links.service';
+import { ChannelNotices } from './channel-notices.service';
 import { closedInventory, inventoryOf } from './inventory';
 
 const INVENTORY = 'channel.inventory';
@@ -26,6 +27,10 @@ const ALL_DAYS = 'all';
 const CHUNK = 14;
 /** 店の人の取り消しは «元に戻す» ことがある。サイトは伝えるとすぐ客にメールを出す */
 const STAFF_DELAY_MS = 60_000;
+/** 通信できない状態がこれだけ続いたら、受信箱に出す。数分の瞬断では出さない */
+export const DOWN_NOTICE_MS = 10 * 60_000;
+/** 通信できない間は、この間隔で «戻ったか» を確かめる。送り直しの間隔は倍々に延びるので、それだけに頼らない */
+const PROBE_MS = 5 * 60_000;
 /** 席の数え方が変わる変更。受信箱・メモだけの変更では送らない */
 const STOCK_TABLES = new Set([
   'reservations',
@@ -43,6 +48,7 @@ export class ChannelOutboundService implements OnModuleInit {
     private readonly ledger: LedgerRepository,
     private readonly outbox: OutboxRegistry,
     private readonly dispatcher: OutboxDispatcher,
+    private readonly notices: ChannelNotices,
   ) {}
 
   onModuleInit(): void {
@@ -70,9 +76,10 @@ export class ChannelOutboundService implements OnModuleInit {
 
   /**
    * 定期の見回り。日が変わった店と、席・営業時間・受け方を直した店を送り直す。
-   * その変更は台帳の操作ではないので、番号（change_log）で気づく
+   * その変更は台帳の操作ではないので、番号（change_log）で気づく。通信できない店には、戻ったかを確かめに行く
    */
   async sweep(): Promise<{ queued: number }> {
+    await this.watchDown();
     const rows = await this.transaction.db.$queryRaw<
       { id: string; store_id: string }[]
     >`
@@ -83,7 +90,11 @@ export class ChannelOutboundService implements OnModuleInit {
           OR EXISTS (SELECT 1 FROM booking.change_log l WHERE l.store_id = c.store_id
             AND l.seq > (c.config->'synced'->>'seq')::bigint AND l.entity IN ('table', 'course')))
         AND NOT EXISTS (SELECT 1 FROM booking.outbox o WHERE o.store_id = c.store_id
-          AND o.topic = ${INVENTORY} AND o.coalesce_key = ${ALL_DAYS} AND o.status IN ('pending', 'sending'))`;
+          AND o.topic = ${INVENTORY} AND o.coalesce_key = ${ALL_DAYS} AND o.status IN ('pending', 'sending'))
+      UNION
+      SELECT c.id, c.store_id FROM booking.channel_connections c
+      WHERE c.kind = 'site_controller' AND c.status = 'error'
+        AND c.last_error_at < now() - ${PROBE_MS / 1000} * interval '1 second'`;
     for (const row of rows) {
       await this.transaction.run((tx) =>
         enqueueOutbox(tx, row.store_id, [inventoryFor(row.id, ALL_DAYS)]),
@@ -91,6 +102,37 @@ export class ChannelOutboundService implements OnModuleInit {
     }
     if (rows.length > 0) this.dispatcher.kick();
     return { queued: rows.length };
+  }
+
+  /** 店の変更を、もう一度サイトへ送る（照合で «反映されていない» と分かったもの） */
+  async resendStatuses(
+    row: channel_connections,
+    reservationIds: readonly string[],
+  ): Promise<void> {
+    if (reservationIds.length === 0) return;
+    await this.transaction.run((tx) =>
+      enqueueOutbox(
+        tx,
+        row.store_id,
+        reservationIds.map((id) => statusFor(row.id, id)),
+      ),
+    );
+    this.dispatcher.kick();
+  }
+
+  /** 通信できない状態が続いている店を、受信箱に出す。1 回の停止に 1 件 */
+  private async watchDown(): Promise<void> {
+    const rows = await this.transaction.db.$queryRaw<
+      { id: string; store_id: string; since_ms: number }[]
+    >`
+      SELECT id, store_id, (config->>'downSinceMs')::float8 AS since_ms FROM booking.channel_connections
+      WHERE kind = 'site_controller' AND status = 'error'
+        AND (config->>'downSinceMs')::float8 < ${Date.now() - DOWN_NOTICE_MS}`;
+    for (const row of rows) {
+      await this.notices.raise(row, 'channel_down', row.since_ms, {
+        sinceMs: row.since_ms,
+      });
+    }
   }
 
   private async plan(written: LedgerWritten, tx: Tx): Promise<OutboxEntry[]> {
@@ -130,10 +172,7 @@ export class ChannelOutboundService implements OnModuleInit {
         was.partySize === now.partySize;
       if (isSame) continue;
       entries.push({
-        topic: STATUS,
-        connectionId: row.id,
-        payload: { reservationId: id },
-        coalesceKey: id,
+        ...statusFor(row.id, id),
         notBefore: new Date(Date.now() + STAFF_DELAY_MS),
       });
     }
@@ -161,12 +200,12 @@ export class ChannelOutboundService implements OnModuleInit {
   }
 
   /** つながり直した。途中であきらめたものも送り直す */
-  private async recover(row: channel_connections): Promise<void> {
+  async recover(row: channel_connections): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const { count } = await tx.channel_connections.updateMany({
-        where: { id: row.id, status: 'error' },
-        data: { status: 'active', last_error: null, updated_at: new Date() },
-      });
+      const count = await tx.$executeRaw`
+        UPDATE booking.channel_connections SET status = 'active', last_error = NULL, updated_at = now(),
+          config = config - 'downSinceMs'
+        WHERE id = ${row.id}::uuid AND status = 'error'`;
       if (count === 0) return;
       await tx.$executeRaw`
         UPDATE booking.outbox SET next_attempt_at = now()
@@ -189,14 +228,10 @@ export class ChannelOutboundService implements OnModuleInit {
       );
       await enqueueOutbox(tx, row.store_id, [
         inventoryFor(row.id, ALL_DAYS),
-        ...[...reservationIds].map((reservationId) => ({
-          topic: STATUS,
-          connectionId: row.id,
-          payload: { reservationId },
-          coalesceKey: reservationId,
-        })),
+        ...[...reservationIds].map((id) => statusFor(row.id, id)),
       ]);
     });
+    await this.notices.clear(row, 'channel_down');
     this.dispatcher.kick();
   }
 
@@ -299,4 +334,13 @@ const inventoryFor = (connectionId: string, date: string): OutboxEntry => ({
   connectionId,
   payload: { date },
   coalesceKey: date,
+});
+const statusFor = (
+  connectionId: string,
+  reservationId: string,
+): OutboxEntry => ({
+  topic: STATUS,
+  connectionId,
+  payload: { reservationId },
+  coalesceKey: reservationId,
 });

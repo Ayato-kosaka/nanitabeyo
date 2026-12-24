@@ -125,6 +125,7 @@ export const API_ERROR_STATUS = {
 	HOLD_EXPIRED: 409,
 	/** 同じ人・同じ相手からの予約が多すぎる（席をまとめて押さえる荒らしへの備え）。店へ電話してもらう */
 	GUEST_LIMIT_REACHED: 409,
+	BROADCAST_LIMIT_REACHED: 409,
 	/** 同じ鍵で、前と違う中身が届いた */
 	IDEMPOTENCY_KEY_REUSED: 409,
 	/** 予約の変更で、同意したキャンセル料の上限を越える。もう一度同意が要る */
@@ -238,6 +239,8 @@ export const API_ERROR_STATUS = {
 	// 設定が無い・相手が落ちている・止めている
 	NOT_CONFIGURED: 503,
 	SERVICE_UNAVAILABLE: 503,
+	/** 連携先（サイトコントローラー）と通信できない */
+	CHANNEL_UNREACHABLE: 503,
 	SERVICE_MAINTENANCE: 503,
 	INTERNAL_ERROR: 500,
 } as const satisfies Record<string, number>;
