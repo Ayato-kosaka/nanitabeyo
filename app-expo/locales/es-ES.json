@@ -504,16 +504,11 @@
 		"tabGroups": {
 			"reviews": "Reseñas",
 			"saved": "Guardado",
-			"liked": "Me gusta",
-			"wallet": "Cartera"
+			"liked": "Me gusta"
 		},
 		"tabs": {
-			"deposits": "Depósitos",
-			"earnings": "Ganancias",
 			"saved-posts": "Publicaciones",
 			"saved-dish-categories": "Platos",
-			"wallet-deposit": "Depósitos",
-			"wallet-earning": "Ganancias",
 			"saved-topics": "Platos"
 		},
 		"numberSuffix": {
@@ -526,8 +521,6 @@
 			"retry": "Reintentar"
 		},
 		"emptyState": {
-			"noDeposits": "No hay depósitos para el estado seleccionado",
-			"noEarnings": "No hay ganancias para el estado seleccionado",
 			"noDishReviews": "Aún no hay publicaciones",
 			"noLikedDishMediaEntries": "No hay publicaciones con me gusta",
 			"noSavedItems": "No hay elementos guardados",
@@ -602,7 +595,6 @@
 		"buttons": {
 			"postReview": "Publicar Reseña",
 			"postPhotoVideoReview": "Publicar Foto/Video",
-			"bid": "Ofertar",
 			"searchNearby": "Buscar en esta área",
 			"openInGoogle": "Abrir en Google"
 		},
@@ -614,7 +606,6 @@
 			"price": "Precio",
 			"rating": "Calificación",
 			"comment": "Comentario",
-			"bidAmount": "Monto de la Oferta",
 			"dishCategory": "Categoría del Plato"
 		},
 		"placeholders": {
@@ -622,7 +613,6 @@
 			"enterPrice": "Ingresa el precio",
 			"enterReview": "Nivel de recomendación",
 			"enterReviewShort": "Reseña corta (ej.: ¡El caldo de tonkotsu estaba súper rico y delicioso!)",
-			"enterBidAmount": "Ingresa el monto de la oferta",
 			"enterDishCategory": "Ingresa categoría del plato (ej: Paella, Tapas)",
 			"searchRestaurantsForReview": "Buscar por nombre o área",
 			"searchAreaForReview": "Buscar por zona",
@@ -639,17 +629,9 @@
 		"tabs": {
 			"reviews": "Reseñas"
 		},
-		"emptyState": {
-			"noBidsForStatus": "No hay ofertas para el estado seleccionado"
-		},
-		"empty": {
-			"bidHistory": "Aún no hay historial de ofertas"
-		},
 		"alerts": {
 			"locationError": "Error al obtener información de ubicación",
 			"currentLocationError": "Error al obtener ubicación actual",
-			"bidSuccess": "Oferta realizada exitosamente para {{place}} por ¥{{amount}}",
-			"bidError": "Error al realizar la oferta",
 			"reviewSuccess": "Reseña publicada exitosamente",
 			"reviewError": "Error al publicar la reseña"
 		},
@@ -1714,5 +1696,57 @@
 		"replyCancel": "Cancelar la reserva",
 		"review": "Publicar fotos o una reseña",
 		"reviewBody": "Puedes publicar fotos de los platos o una reseña."
+	},
+	"Rewards": {
+		"prLabel": "Patrocinado",
+		"prHint": "Explica esta etiqueta",
+		"prBody": "Es posible que el autor reciba una recompensa del presupuesto publicitario de {{store}}, o que haya recibido productos gratis o un descuento. Esto no afecta a los resultados de búsqueda ni a su orden.",
+		"prBodyUnknown": "Es posible que el autor reciba una recompensa del restaurante, o que haya recibido productos gratis o un descuento. Esto no afecta a los resultados de búsqueda ni a su orden.",
+		"title": "Campañas y recompensas",
+		"failed": "No se ha podido cargar. Inténtalo de nuevo más tarde.",
+		"guest": "Inicia sesión para ver las campañas y tus recompensas",
+		"demo": "Este es un entorno de prueba. Las recompensas no se pagan realmente.",
+		"moneyOff": "Estamos preparando los pagos. Te indicaremos cómo registrar tu cuenta cuando estén disponibles.",
+		"suspended": "Tus recompensas están suspendidas. Escríbenos desde Comentarios en tu perfil.",
+		"unpaid": "Recompensas pendientes",
+		"next": "Próximo pago",
+		"nextOn": "Fecha de pago",
+		"schedule": "Cierre a fin de mes y pago a finales del mes siguiente.",
+		"minimum": "Se paga en los meses en que las recompensas pendientes alcanzan {{amount}}.",
+		"registerTitle": "Registro para recibir recompensas",
+		"registerBody": "Recibe recompensas según los resultados de las fotos y vídeos que publiques de restaurantes con campaña abierta. Las publicaciones anteriores al registro no participan.",
+		"isAdult": "Tengo 18 años o más",
+		"isResident": "Vivo en Japón",
+		"isAgreed": "Acepto las condiciones de recompensa indicadas abajo",
+		"register": "Registrarme",
+		"registered": "Registro completado",
+		"posts": "Publicaciones en campañas",
+		"postsEmpty": "Aún no hay publicaciones en campañas.",
+		"state_running": "Contando resultados (termina el {{date}})",
+		"state_confirmed": "Recompensa confirmada: {{amount}}",
+		"state_paid": "Pagado: {{amount}}",
+		"state_none": "Sin recompensa",
+		"counts": "Mapa {{map}}, reservas {{reservation}}, visitas {{visit}}",
+		"history": "Historial de pagos",
+		"breakdown": "Recompensas {{gross}}, comisiones {{fee}}, retención fiscal {{tax}}",
+		"payout_pending": "Pendiente",
+		"payout_paid": "Pagado",
+		"payout_failed": "El pago ha fallado",
+		"open": "Restaurantes con campaña abierta",
+		"until": "Hasta el {{date}}",
+		"rules": "Condiciones de recompensa",
+		"rulePr": "Las publicaciones de una campaña siempre muestran «Patrocinado», incluso cuando la campaña termina.",
+		"ruleAmount": "La recompensa depende de las aperturas del mapa, las reservas y las visitas que genere tu publicación, y se confirma al terminar la campaña. Sin resultados no hay recompensa.",
+		"ruleFree": "Comparte tu opinión y valoración con total libertad. Una valoración baja no cambia la recompensa.",
+		"ruleInvalid": "No cuentan los resultados de tus propias acciones, las publicaciones del personal del restaurante ni los resultados fraudulentos. Si se detecta un fraude más tarde, la recompensa se anulará.",
+		"ruleDelete": "Las publicaciones eliminadas antes de confirmar la recompensa no participan.",
+		"joinTitle": "Este restaurante tiene una campaña abierta",
+		"joinFocus": "Platos que desea destacar: {{items}}",
+		"joinBody": "Esta publicación puede recibir recompensa y mostrará «Patrocinado». Comparte tu opinión con total libertad.",
+		"joinUnregistered": "Para recibir recompensas, regístrate en «Campañas y recompensas» en tu perfil.",
+		"joinToggle": "Recibir recompensa",
+		"joinOff": "No participa y no se mostrará «Patrocinado»",
+		"declare": "He recibido productos gratis o un descuento del restaurante",
+		"declareNote": "Actívalo si es tu caso. La publicación mostrará «Patrocinado»."
 	}
 }

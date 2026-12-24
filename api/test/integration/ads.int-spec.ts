@@ -149,7 +149,7 @@ async function createCreator() {
   const user = createTestUser();
   const call = callOf(user);
   ok(
-    await call('put', '/v1/users/me/reward-account', {
+    await call('post', '/v1/users/me/reward-account', {
       isAdult: true,
       residentCountry: 'JP',
       termsVersion: REWARD_TERMS_VERSION,
@@ -450,7 +450,7 @@ describe('投稿者の参加と PR', () => {
     expect((await offerTo(store.owner)).campaign).toBeNull();
     for (const wrong of [{ isAdult: false }, { residentCountry: 'US' }]) {
       const reply = await callOf(newcomer)(
-        'put',
+        'post',
         '/v1/users/me/reward-account',
         {
           isAdult: true,

@@ -370,7 +370,10 @@ function useHeroMedia({
 			const isVideo = post?.media_type === "video";
 			// サムネイルは 256px しかないので、写真は元の大きさを使う
 			const imageUrl = isVideo ? post?.thumbnailImageUrl : (post?.mediaUrl ?? post?.thumbnailImageUrl);
-			if (imageUrl) media.push({ id, imageUrl, isVideo, onPress: () => onOpenPost(index, id) });
+			if (imageUrl) {
+				const { sponsorship } = post ?? {};
+				media.push({ id, imageUrl, isVideo, sponsorship, onPress: () => onOpenPost(index, id) });
+			}
 		});
 
 		const isMediaLoading = media.length === 0 && !hasFetchedInitial && !error;

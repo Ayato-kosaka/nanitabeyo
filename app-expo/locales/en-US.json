@@ -504,16 +504,11 @@
 		"tabGroups": {
 			"reviews": "Reviews",
 			"saved": "Saved",
-			"liked": "Liked",
-			"wallet": "Wallet"
+			"liked": "Liked"
 		},
 		"tabs": {
-			"deposits": "Deposits",
-			"earnings": "Earnings",
 			"saved-posts": "Posts",
 			"saved-dish-categories": "Dishes",
-			"wallet-deposit": "Deposits",
-			"wallet-earning": "Earnings",
 			"saved-topics": "Dishes"
 		},
 		"numberSuffix": {
@@ -526,8 +521,6 @@
 			"retry": "Retry"
 		},
 		"emptyState": {
-			"noDeposits": "No deposits for the selected status",
-			"noEarnings": "No earnings for the selected status",
 			"noDishReviews": "No posts yet",
 			"noLikedDishMediaEntries": "No liked posts",
 			"noSavedItems": "No saved items",
@@ -601,7 +594,6 @@
 		"buttons": {
 			"postReview": "Post Review",
 			"postPhotoVideoReview": "Post Photo/Video",
-			"bid": "Bid",
 			"searchNearby": "Search in this area",
 			"openInGoogle": "Open in Google"
 		},
@@ -613,7 +605,6 @@
 			"price": "Price",
 			"rating": "Rating",
 			"comment": "Comment",
-			"bidAmount": "Bid Amount",
 			"dishCategory": "Dish Category"
 		},
 		"placeholders": {
@@ -621,7 +612,6 @@
 			"enterPrice": "Enter price",
 			"enterReview": "Recommendation level",
 			"enterReviewShort": "Short review (e.g.: The rich tonkotsu broth was insanely good!)",
-			"enterBidAmount": "Enter bid amount",
 			"enterDishCategory": "Enter dish category (e.g., Burger, BBQ)",
 			"searchRestaurantsForReview": "Search by name or area",
 			"searchAreaForReview": "Search by area",
@@ -638,19 +628,11 @@
 		"tabs": {
 			"reviews": "Reviews"
 		},
-		"emptyState": {
-			"noBidsForStatus": "No bids for the selected status"
-		},
 		"alerts": {
 			"locationError": "Failed to get location information",
 			"currentLocationError": "Failed to get current location",
-			"bidSuccess": "Bid placed successfully for {{place}} at ¥{{amount}}",
-			"bidError": "Failed to place bid",
 			"reviewSuccess": "Review posted successfully",
 			"reviewError": "Failed to post review"
-		},
-		"empty": {
-			"bidHistory": "No bid history yet"
 		},
 		"currentLocation": "Current location",
 		"media": {
@@ -1714,5 +1696,57 @@
 		"replyCancel": "Cancel booking",
 		"review": "Post photos or a review",
 		"reviewBody": "You can post photos of your meal or a review."
+	},
+	"Rewards": {
+		"prLabel": "Sponsored",
+		"prHint": "Explains this label",
+		"prBody": "The creator may be paid from {{store}}'s advertising budget, or may have received free items or a discount. This does not affect search results or ranking.",
+		"prBodyUnknown": "The creator may be paid by the restaurant, or may have received free items or a discount. This does not affect search results or ranking.",
+		"title": "Campaigns and rewards",
+		"failed": "Couldn't load this. Please try again later.",
+		"guest": "Log in to see campaigns and your rewards",
+		"demo": "This is a trial environment. Rewards are not actually paid.",
+		"moneyOff": "We're preparing to accept payouts. We'll guide you through payout setup once it opens.",
+		"suspended": "Your rewards are suspended. Please contact us from Feedback on your profile page.",
+		"unpaid": "Unpaid rewards",
+		"next": "Next payout",
+		"nextOn": "Payout date",
+		"schedule": "Closed at the end of each month and paid at the end of the following month.",
+		"minimum": "Paid in months when unpaid rewards reach {{amount}}.",
+		"registerTitle": "Register to receive rewards",
+		"registerBody": "Earn rewards based on the results of photos and videos you post for restaurants with an open campaign. Posts made before registration are not eligible.",
+		"isAdult": "I am 18 or older",
+		"isResident": "I live in Japan",
+		"isAgreed": "I agree to the reward terms below",
+		"register": "Register",
+		"registered": "Registered",
+		"posts": "Posts in campaigns",
+		"postsEmpty": "No posts in campaigns yet.",
+		"state_running": "Counting results (ends {{date}})",
+		"state_confirmed": "Confirmed reward {{amount}}",
+		"state_paid": "Paid {{amount}}",
+		"state_none": "No reward",
+		"counts": "Map opens {{map}}, reservations {{reservation}}, visits {{visit}}",
+		"history": "Payout history",
+		"breakdown": "Rewards {{gross}}, fees {{fee}}, withholding tax {{tax}}",
+		"payout_pending": "Pending",
+		"payout_paid": "Paid",
+		"payout_failed": "Payout failed",
+		"open": "Restaurants with open campaigns",
+		"until": "Until {{date}}",
+		"rules": "Reward terms",
+		"rulePr": "Posts in a campaign always show “Sponsored”, even after the campaign ends.",
+		"ruleAmount": "Rewards depend on the map opens, reservations and visits that come from your post, and are confirmed after the campaign ends. There is no reward without results.",
+		"ruleFree": "Share your honest opinion and rating. A low rating does not change your reward.",
+		"ruleInvalid": "Results from your own actions, posts by restaurant staff and fraudulent results are not counted. Rewards may be reversed if fraud is found later.",
+		"ruleDelete": "Posts deleted before rewards are confirmed are not eligible.",
+		"joinTitle": "This restaurant has an open campaign",
+		"joinFocus": "Dishes to feature: {{items}}",
+		"joinBody": "This post is eligible for rewards and will show “Sponsored”. Please share your honest opinion and rating.",
+		"joinUnregistered": "To receive rewards, register under “Campaigns and rewards” on your profile page.",
+		"joinToggle": "Receive rewards",
+		"joinOff": "Not eligible for rewards. “Sponsored” will not be shown.",
+		"declare": "I received free items or a discount from the restaurant",
+		"declareNote": "Turn this on if it applies. Your post will show “Sponsored”."
 	}
 }

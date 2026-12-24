@@ -1,4 +1,4 @@
-import { Controller, Get, Put, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import {
   type MyRewards,
   type OpenCampaignList,
@@ -38,7 +38,9 @@ export class CreatorsController {
     return this.creators.rewards(user.id);
   }
 
-  @Put('users/me/reward-account')
+  /** 何回送っても登録は 1 件。アプリの通信の部品が PUT に対応していないため POST にする */
+  @Post('users/me/reward-account')
+  @HttpCode(200)
   @UseGuards(AuthUserGuard)
   register(
     @CurrentUser() user: RequestUser,

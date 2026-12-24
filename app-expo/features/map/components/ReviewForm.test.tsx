@@ -136,6 +136,10 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 	useDishCategorySearch: () => ({ createDishCategoryVariant: jest.fn() }),
 }));
 jest.mock("@/hooks/useFileUploader", () => ({ useFileUploader: () => ({ uploadFile: jest.fn() }) }));
+jest.mock("@/features/rewards/components/PostCampaign", () => ({
+	usePostDisclosure: () => ({ input: {} }),
+	PostDisclosureFields: () => null,
+}));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
 jest.mock("@/features/profile/hooks/useEnsureOwnProfileLoaded", () => ({ useEnsureOwnProfileLoaded: jest.fn() }));
 jest.mock("@/features/profile/stores/useProfileStore", () => ({

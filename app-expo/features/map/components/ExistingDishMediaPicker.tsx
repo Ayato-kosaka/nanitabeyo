@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 
 import { LoadingIndicator } from "@/components/LoadingIndicator";
+import { labelWithPr, PrBadge } from "@/components/PrBadge";
 import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useAPICall } from "@/hooks/useAPICall";
@@ -132,8 +133,7 @@ export function ExistingDishMediaPicker({
 	表示は `dishCategoryLabel.ts` の規則（`labels[言語] → labels["en"] → name`）で解決すること
 	（`MyDishesFeedChips` / `categoryFacets` / 料理カテゴリーの候補一覧と同じ規則）。
 	*/
-	const labelOf = (entry: DishMediaEntry): string =>
-		resolveDishCategoryLabel(entry.dish.categoryLabels, locale) ?? "";
+	const labelOf = (entry: DishMediaEntry): string => resolveDishCategoryLabel(entry.dish.categoryLabels, locale) ?? "";
 
 	if (visibleEntries.length === 0) return null;
 
@@ -152,7 +152,7 @@ export function ExistingDishMediaPicker({
 						onPress={() => handlePress(item)}
 						style={styles.tile}
 						accessibilityRole="button"
-						accessibilityLabel={labelOf(item) || undefined}>
+						accessibilityLabel={labelWithPr(item.dish_media.sponsorship, labelOf(item)) || undefined}>
 						<Image
 							source={{
 								uri: item.dish_media.thumbnailImageUrl ?? undefined,
@@ -166,6 +166,7 @@ export function ExistingDishMediaPicker({
 							accessibilityElementsHidden
 							importantForAccessibility="no"
 						/>
+						<PrBadge sponsorship={item.dish_media.sponsorship} style={styles.prBadge} />
 						<Text style={styles.tileLabel} numberOfLines={1} ellipsizeMode="tail">
 							{labelOf(item)}
 						</Text>
@@ -180,6 +181,7 @@ const TILE_WIDTH = 88;
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
+		prBadge: { position: "absolute", top: 4, left: 4 },
 		container: {
 			alignSelf: "stretch",
 			marginTop: 12,

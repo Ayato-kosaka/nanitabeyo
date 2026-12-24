@@ -523,8 +523,8 @@ map タブは **`href: null`** でタブバーに出ない。地図側の店詳�
 | `Map.buttons.placeBid` / `Map.tabs.bids` / `Map.labels.currentBidAmount` | #1411 落とした入札の «導線» 3 つ         |
 
 **残したもの**: `Map.buttons.openInGoogle`（`DishMediaMap` がまだ使う）、
-`Review.everybodyPostsTitle`（#1418 で復活）、入札 _そのもの_ の文言
-（`RestaurantBidsTab` / `BidForm` がコードとして残っており決済実装時に使う）。
+`Review.everybodyPostsTitle`（#1418 で復活）。入札とウォレットの試作の画面と文言は、
+#2197 で投稿の募集（`features/rewards`）に置き換えて削除した。
 
 > ⚠️ 「`i18n.t("<key>")` の grep が 0 件」だけで消さないこと。この repo には
 > `i18n.t(option.label)` のような **動的参照**が検索画面に多数ある。

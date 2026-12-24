@@ -51,6 +51,7 @@ import { ExistingDishMediaPicker } from "./ExistingDishMediaPicker";
 import { DishCategoryStep } from "./DishCategoryStep";
 import { Image } from "expo-image";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
+import { PostDisclosureFields, usePostDisclosure } from "@/features/rewards/components/PostCampaign";
 import { useProfileStore } from "@/features/profile/stores/useProfileStore";
 import { useEnsureOwnProfileLoaded } from "@/features/profile/hooks/useEnsureOwnProfileLoaded";
 import { mapReviewsKey } from "../constants";
@@ -973,6 +974,11 @@ export function ReviewForm({
 		applyTypedDishCategory(dishCategoryResult.name);
 	}, [dishCategoryResult, applyTypedDishCategory]);
 
+	// #2197 写真や動画を新しく投稿するときだけ、投稿の募集への参加と «無料の提供を受けた» の申告を受け付ける
+	const isNewPost = !effectivePrefilledMedia && mediaState.status === "success";
+	const disclosure = usePostDisclosure(restaurant?.id, isNewPost);
+	const disclosureInput = disclosure.input;
+
 	const handleSubmit = useCallback(async () => {
 		// #1398 B4 写真なし（status: "none"）も投稿できる。`isValid`（価格>0 / コメント / ★>0 /
 		// カテゴリ確定）は写真の有無に関係なくそのまま必須なので、ここは条件を足すだけに留める
@@ -1097,6 +1103,7 @@ export function ReviewForm({
 							thumbnailPath,
 							mediaType: mediaState.media.type,
 							videoDurationMs: mediaState.media.durationSec ? mediaState.media.durationSec * 1000 : undefined,
+							...disclosureInput,
 							review: {
 								comment: reviewText,
 								languageCode: locale,
@@ -1240,6 +1247,7 @@ export function ReviewForm({
 		thumbnailUploadFile,
 		mediumImpact,
 		prefilledMedia,
+		disclosureInput,
 		showSnackbar,
 	]);
 
@@ -1706,6 +1714,9 @@ export function ReviewForm({
 									</Text>
 									{i18n.t("Map.consent_review_suffix")}
 								</Text>
+
+								{/* #2197 投稿の募集への参加と、お店から無料の提供を受けたときの申告 */}
+								{isNewPost ? <PostDisclosureFields {...disclosure} /> : null}
 
 								{/*
 						#1398 R4 【設計】記録は「非公開の食事ログ」に見えやすいが、実際は公開レビューであり
