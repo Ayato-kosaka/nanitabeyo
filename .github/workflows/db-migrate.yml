@@ -10,7 +10,11 @@ name: DB Migrate
 # （本番 = public / 開発 = dev / test）です。適用先を choice で選び、対象外の
 # アプリケーションスキーマへ migration が漏れていないことを事後に検算します。
 #
-# 三重にしてあります。**どれも外さないこと。**
+# 開発用の DB を別プロジェクトへ分けたあと（docs/runbooks/split-development-database.md）は、
+# GitHub の環境 development に変数 `DB_SCHEMA=public` と `SUPABASE_PROJECT_REF` を入れる。
+# `target_schema` の選択肢は «dev = 開発環境 / public = 本番» の意味のまま変わらない。
+#
+# 何重にもしてあります。**どれも外さないこと。**
 #
 # 1. `DB_SCHEMA` は `dev` / `public` の choice のみ許可します。
 #    `scripts/apply-migration.sh` は `SET search_path TO $DB_SCHEMA, extensions` を
@@ -21,6 +25,9 @@ name: DB Migrate
 #
 # 3. 適用の前後で **対象外スキーマのオブジェクト一覧のハッシュ**を取り、
 #    差分があれば失敗させます（dev 適用時は public、public 適用時は dev を検算）。
+#
+# 4. 接続先が思っているプロジェクトか（scripts/assert-db-target.sh）と、開発と本番が同居する DB へ
+#    業務スキーマを作ろうとしていないか（scripts/assert-shared-schema-safe.mjs）を、流す前に見ます。
 #
 # なお migration はテーブルを作るので、資格情報には選択先スキーマへ CREATE できる権限が
 # 要ります。`secrets.POSTGRES_DATABASE_URL` には migration 用の接続文字列を登録してください。
@@ -52,6 +59,11 @@ on:
       from_file:
         description: "適用を開始する migration ファイル名（例: 20260807T0000_create_share_links.sql）。このファイル以降が順に適用されます"
         required: true
+        type: string
+      to_file:
+        description: "適用を終える migration ファイル名（このファイルを含む）。空なら最後まで。1 本だけ流すときは from_file と同じ名前を入れる"
+        required: false
+        default: ""
         type: string
       dry_run:
         description: "true なら適用せず、対象ファイルと接続先の確認だけ行う"
@@ -85,10 +97,15 @@ jobs:
       # #2052 «いま載っているコードの版» を api-deploy.yml の run から引くために要る
       actions: read
     env:
-      DB_SCHEMA: ${{ inputs.target_schema }}
-      PROTECTED_SCHEMA: ${{ inputs.target_schema == 'public' && 'dev' || 'public' }}
+      DB_SCHEMA: ${{ vars.DB_SCHEMA || inputs.target_schema }}
+      PROTECTED_SCHEMA: ${{ (vars.DB_SCHEMA || inputs.target_schema) == 'public' && 'dev' || 'public' }}
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
       MIGRATION_DIR: infra/supabase/migrations
+      # dispatch の入力は shell へ直接展開しない（コマンド注入を避ける）
+      FROM_FILE: ${{ inputs.from_file }}
+      TO_FILE: ${{ inputs.to_file }}
 
     steps:
       # 【設計】デプロイ元ブランチの規則（docs/specs/deploy-branches.md）は **文書にしか無く**、
@@ -124,6 +141,13 @@ jobs:
             echo "::error::secrets.POSTGRES_DATABASE_URL が未設定です。migration 対象 DB の接続文字列を登録してください。"
             exit 1
           fi
+
+      - name: 接続先が選んだ環境の DB か確かめる
+        shell: bash
+        run: >-
+          bash scripts/assert-db-target.sh
+          --environment "${{ inputs.target_schema == 'public' && 'production' || 'development' }}"
+          --schema "${DB_SCHEMA}"
 
       - name: 実適用は main ブランチからのみ許可
         if: ${{ !inputs.dry_run }}
@@ -165,13 +189,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TARGET="${{ inputs.from_file }}"
-          if [ ! -f "${MIGRATION_DIR}/${TARGET}" ]; then
-            echo "::error::${MIGRATION_DIR}/${TARGET} が見つかりません。"
+          # from_file は必須の入力だが、空白だけを入れると «先頭から全部» になってしまう
+          if [ -z "${FROM_FILE// /}" ]; then
+            echo "::error::from_file が空です。"
             exit 1
           fi
-          ls "${MIGRATION_DIR}"/*.sql | sort | awk -v t="${MIGRATION_DIR}/${TARGET}" '$0 >= t' > /tmp/targets.txt
-          echo "── ${TARGET} 以降に適用されるファイル ──"
+          bash scripts/list-migrations.sh "${FROM_FILE}" "${TO_FILE}" > /tmp/targets.txt
+          echo "── 適用されるファイル（$(wc -l < /tmp/targets.txt) 本）──"
           cat /tmp/targets.txt
           echo "適用先スキーマ: ${DB_SCHEMA}"
 
@@ -185,6 +209,12 @@ jobs:
         # （実際 20260623T0000_create_dish_category_group_votes.sql が該当する）。
         # コメントと文字列リテラルを落としてから見るために専用スクリプトへ切り出してある
         run: xargs -a /tmp/targets.txt node scripts/assert-migration-schema-scoped.mjs --target-schema "${DB_SCHEMA}"
+
+      # ── 安全ゲート 2.3: 開発と本番が同居する DB へ、業務スキーマを作ろうとしていないか ──
+      # dry run でも走る。承認を取る前に «流せない DB だ» と分かるようにするため
+      - name: 業務スキーマの migration を流してよい DB か検査
+        shell: bash
+        run: xargs -a /tmp/targets.txt node scripts/assert-shared-schema-safe.mjs
 
       # ── 安全ゲート 2.5: 落とす列を «いま載っているコード» がまだ読んでいないか ──
       #
@@ -203,7 +233,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: xargs -a /tmp/targets.txt node scripts/assert-drop-safe-for-deployed-code.mjs --target-schema "${DB_SCHEMA}"
+          # ここの値は «どの環境に載っているコードと比べるか» に使われる。DB のスキーマ名（DB_SCHEMA）ではない
+          TARGET_SCHEMA: ${{ inputs.target_schema }}
+        run: xargs -a /tmp/targets.txt node scripts/assert-drop-safe-for-deployed-code.mjs --target-schema "${TARGET_SCHEMA}"
 
       # ── 安全ゲート 3: 事後の検算に使う対象外スキーマのスナップショット ──────
       - name: 接続先と対象外スキーマのスナップショットを取る
@@ -239,12 +271,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 既存の scripts/apply-migration.sh をそのまま使う（適用ロジックを二重に持たない）。
-          # あのスクリプトは scripts/.env を source するので、ここで生成する。
-          # DB_SCHEMA は choice で検証済みの値だけを書き出す
-          printf 'DATABASE_URL=%s\nDB_SCHEMA=%s\n' "${DATABASE_URL}" "${DB_SCHEMA}" > scripts/.env
-          trap 'rm -f scripts/.env' EXIT
-          bash scripts/apply-migration.sh "${{ inputs.from_file }}"
+          # 適用ロジックを二重に持たない。接続文字列はファイルへ書かず、環境変数のまま渡す
+          bash scripts/apply-migration.sh "${FROM_FILE}" "${TO_FILE}"
 
       - name: 対象外スキーマが変わっていないことを検算
         if: ${{ !inputs.dry_run }}
@@ -285,8 +313,19 @@ jobs:
         # ここでは DATABASE_URL だけで完結する「introspect → generate」に絞る。
         run: |
           set -euo pipefail
+          cp api/prisma/schema.prisma /tmp/committed.prisma
           sed "s/__SCHEMA__/${DB_SCHEMA}/g" api/prisma/schema.template.prisma > api/prisma/schema.prisma
           pnpm -C api exec prisma db pull --schema prisma/schema.prisma --config ../prisma.config.ts
+          # 同じ名前の表が 2 つのスキーマにあると、既存の model まで黙って改名される（#2194）
+          if grep -n '@@map(' api/prisma/schema.prisma; then
+            echo "::error::表の名前が別のスキーマと重複しています（上の model）。migration 側で名前を変えてください。"
+            exit 1
+          fi
+          # コミットする schema.prisma は、DB のスキーマ名によらず常に dev で書く（api-deploy.yml が差し替える）
+          node scripts/retarget-prisma-schema.mjs dev
+          node scripts/keep-unapplied-prisma-models.mjs /tmp/committed.prisma api/prisma/schema.prisma
+          pnpm -C api exec prisma format --schema prisma/schema.prisma --config ../prisma.config.ts
+          pnpm -C api exec prisma validate --schema prisma/schema.prisma --config ../prisma.config.ts
           pnpm -C api exec prisma generate --schema prisma/schema.prisma --config ../prisma.config.ts
 
       # ── #1575 Supabase 型も同じ commit で進める ────────────────────────────
@@ -314,6 +353,10 @@ jobs:
             echo "::error::supabase gen types の出力が想定の形ではありません。生成を中止します。"
             head -20 /tmp/database.types.ts
             exit 1
+          fi
+          # 型の見出しも schema.prisma と同じく常に dev で書く（使う側は Database["dev"] を見ている）
+          if [ "${DB_SCHEMA}" != "dev" ]; then
+            sed -i -e "s/^  ${DB_SCHEMA}: {\$/  dev: {/" -e "s/Database\[\"${DB_SCHEMA}\"\]/Database[\"dev\"]/g" /tmp/database.types.ts
           fi
           mv /tmp/database.types.ts shared/supabase/database.types.ts
           echo "✅ shared/supabase/database.types.ts を再生成しました"
@@ -346,7 +389,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add api/prisma/schema.prisma shared/prisma shared/supabase/database.types.ts
-          git commit -m "chore(db): ${DB_SCHEMA} スキーマの introspect 結果を反映する (${{ inputs.from_file }})"
+          git commit -m "chore(db): ${DB_SCHEMA} スキーマの introspect 結果を反映する (${FROM_FILE})"
           git push origin HEAD:"${GITHUB_REF_NAME}"
 
       # ── 検算が落ちたとき: main へは push せず、退避ブランチへ逃がして run を失敗させる ──
@@ -356,9 +399,6 @@ jobs:
       - name: 検算が落ちたので退避ブランチへ逃がす
         if: ${{ inputs.target_schema == 'dev' && !inputs.dry_run && inputs.regenerate_prisma && steps.verify_shared.outcome == 'failure' }}
         shell: bash
-        env:
-          # dispatch 入力を shell へ直接展開しない（コマンド注入を避ける）
-          FROM_FILE: ${{ inputs.from_file }}
         run: |
           set -euo pipefail
           rm -f scripts/.env api/.env
