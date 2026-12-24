@@ -458,7 +458,7 @@ describe('メンバー', () => {
     expect(await actionsOf(store)).toEqual(['organization.left']);
   });
 
-  it('二段階を外せるのはオーナーだけ。ほかの会社にも入っている人の分は外せない', async () => {
+  it('二段階を外せるのは安全の権限を持つ人だけ。ほかの会社にも入っている人の分は外せない', async () => {
     const store = await ready();
     await passSecondFactor(api, store.staff);
     const reset = () =>
@@ -778,6 +778,7 @@ describe('操作の履歴', () => {
     });
     const denied = await read(org(store, '/audit-logs?onlyDenied=true'));
     expect(denied.data.items.map((row) => row.result)).toEqual(['denied']);
+    expect(denied.data.items[0]?.targetName).toMatch(/^[a-z_]+:[a-z_]+$/);
     const people = await read(org(store, '/audit-logs?category=security'));
     expect(people.data.items.map((row) => row.action)).toEqual([
       'permission.denied',

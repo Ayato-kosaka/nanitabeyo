@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import type { StoreToday } from "@shared/contracts/identity";
 import { useStoresToday } from "../../features/org/api";
+import { LineDown } from "../../features/org/LineDown";
 import { useTodayText } from "../../features/org/today";
 import { defineMessages, useT } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
@@ -77,6 +78,7 @@ export default function ChooseStoreScreen() {
 								<LinkButton to="/app/start">{nav("addStore")}</LinkButton>
 							)}
 						</div>
+						<LineDown />
 						{stores.length > 8 && <SearchField label={t("filter")} value={text} onChange={setText} />}
 						<List label={t("title")}>
 							{shown.map((store) => (

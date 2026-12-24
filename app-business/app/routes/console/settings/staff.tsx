@@ -26,11 +26,7 @@ export default function StaffScreen() {
 	const asked = params.get("tab");
 	const tab: Tab = items.find((item) => item.value === asked)?.value ?? "staff";
 	return (
-		<Page
-			title={t("title")}
-			lead={t("lead")}
-			backTo={{ to: `/app/${store.id}/settings`, label: t("back") }}
-			width={tab === "log" ? undefined : "form"}>
+		<Page title={t("title")} lead={t("lead")} width={tab === "log" ? undefined : "form"}>
 			<Tabs
 				label={t("title")}
 				items={items}

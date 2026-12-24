@@ -1,7 +1,9 @@
 import { useState } from "react";
+import type { RoleAssignment } from "@shared/contracts/identity";
 import { storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useMe, useStore } from "../../lib/store";
+import { roleMessages } from "../../nav/messages";
 import { Badge, Button, ErrorState, LinkButton, List, ListRow, Section, SkeletonRows } from "../../ui";
 import { useInvitations, useMembers } from "./api";
 import { InvitationList } from "./InvitationList";
@@ -15,6 +17,7 @@ import { isStale, useWhen } from "./when";
 export function LoginsTab() {
 	const t = useT(staffMessages);
 	const org = useT(orgMessages);
+	const role = useT(roleMessages);
 	const { store, stores, can } = useStore();
 	const me = useMe();
 	const when = useWhen(store.timeZone);
@@ -22,8 +25,9 @@ export function LoginsTab() {
 	const members = useMembers(base);
 	const invitations = useInvitations(base);
 	const [isInviting, setIsInviting] = useState(false);
-	// まとまりの名前は会社の口にしか無い。«関西: 店長» の代わりに «店長» だけでも、この店で何ができるかは伝わる
-	const { textOf } = useRoleText(stores, []);
+	const { textOf: textAt } = useRoleText(stores, []);
+	// まとまりの名前は会社の口にしか無い。この店で何ができるかは «まとまり: 店長» で伝わる
+	const textOf = (row: RoleAssignment) => (row.groupId ? t("viaGroup", { role: role(row.role) }) : textAt(row));
 	const failed = [members, invitations].find((query) => query.error && !query.data);
 	if (failed) return <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />;
 	if (!members.data || !invitations.data) return <SkeletonRows />;

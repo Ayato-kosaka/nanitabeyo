@@ -1,3 +1,4 @@
+import { LineDown } from "../../../features/org/LineDown";
 import { CompaniesSection, SecondFactorSection, SessionsSection } from "../../../features/org/MeSections";
 import { meMessages } from "../../../features/org/meMessages";
 import { setLocale, useLocale, useT } from "../../../lib/i18n";
@@ -16,6 +17,7 @@ export default function MySettingsScreen() {
 	return (
 		<AccountFrame>
 			<Page title={t("account")} width="form">
+				<LineDown />
 				<Section title={me("login")}>
 					<Facts
 						items={[{ label: me("email"), value: (session.status === "signed_in" && session.email) || me("noEmail") }]}

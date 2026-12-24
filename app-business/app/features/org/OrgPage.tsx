@@ -5,6 +5,7 @@ import { createExternalStore, useExternalStore } from "../../lib/externalStore";
 import { useT } from "../../lib/i18n";
 import { useMe } from "../../lib/store";
 import { Page, Select } from "../../ui";
+import { LineDown } from "./LineDown";
 import { orgMessages } from "./messages";
 
 export type Organization = Me["organizations"][number] & {
@@ -62,7 +63,10 @@ export function OrgPage({
 				)
 			}>
 			{/* 会社を替えたら、開いていた窓と打ちかけの入力を持ち越さない */}
-			<div key={current.id}>{children(organization)}</div>
+			<div key={current.id}>
+				<LineDown />
+				{children(organization)}
+			</div>
 		</Page>
 	);
 }

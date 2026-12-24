@@ -2,7 +2,6 @@ import { defineMessages } from "../../lib/i18n";
 
 export const staffMessages = defineMessages({
 	title: "スタッフと端末",
-	back: "設定",
 	lead: "店の端末で «だれ？» に並ぶ人と、店に置く端末を決めます。",
 	tabStaff: "スタッフ",
 	tabDevices: "店の端末",
@@ -90,6 +89,7 @@ export const staffMessages = defineMessages({
 	// ログインする人
 	loginsBody: "自分のスマホやパソコンで、この店に入れる人です。",
 	loginsManage: "役割を変える・止めるのは、会社の «メンバー» の画面からです。",
+	viaGroup: "店のまとまり: {role}",
 	invite: "スタッフを招く",
 	openMembers: "メンバーを開く",
 	openLog: "操作の履歴",

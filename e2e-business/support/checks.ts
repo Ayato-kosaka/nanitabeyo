@@ -36,10 +36,11 @@ export async function expectTidy(page: Page): Promise<void> {
 			if (!isShown(element) || element.closest("p, .sr-only, [aria-hidden=true]")) continue;
 			// 印だけの部品（チェック・切り替え）は、ラベルごと押せる大きさで見る
 			const box = (element.closest("label") ?? element).getBoundingClientRect();
-			// 見た目を小さくして、押せる範囲だけ ::after で広げている部品がある
+			// 見た目を小さくして、押せる範囲だけ ::after で広げている部品がある（表の行は、行全体に広げている）
 			const after = getComputedStyle(element, "::after");
-			const spread = after.position === "absolute" ? Math.max(0, -Number.parseFloat(after.top)) * 2 : 0;
-			const [width, height] = [Math.round(box.width + spread), Math.round(box.height + spread)];
+			const isSpread = after.position === "absolute";
+			const width = Math.round(Math.max(box.width, isSpread ? Number.parseFloat(after.width) || 0 : 0));
+			const height = Math.round(Math.max(box.height, isSpread ? Number.parseFloat(after.height) || 0 : 0));
 			if (height < 44 || width < 44) found.push(`押す所が小さい: ${width}x${height} ${describe(element)}`);
 		}
 		for (const element of document.querySelectorAll("p, h1, h2, h3, button, a, dt, dd, li, label")) {

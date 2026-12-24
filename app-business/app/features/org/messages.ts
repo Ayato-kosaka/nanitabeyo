@@ -6,6 +6,8 @@ import { defineMessages } from "../../lib/i18n";
 export const orgMessages = defineMessages(
 	{
 		chooseOrg: "会社",
+		lineDown: "インターネットにつながっていません",
+		lineDownBody: "表示しているのは、つながっていたときの内容です。保存はできません。",
 		allStores: "全店",
 		scope: "入れる店",
 		role: "役割",
@@ -46,7 +48,7 @@ export const orgMessages = defineMessages(
 		openStore: "{name}の台帳を開く",
 		// メンバー
 		membersTitle: "メンバー",
-		membersLead: "自分のログインで入る人です。店の端末だけを使う人は «スタッフと端末» で足します。",
+		membersLead: "自分のログインで入る人です。店の端末だけの人は «スタッフと端末» にいます。",
 		invite: "人を招く",
 		inviting: "招待中",
 		colName: "名前",

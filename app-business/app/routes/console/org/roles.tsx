@@ -117,9 +117,9 @@ function Roles({ organization }: { organization: Organization }) {
 	return (
 		<>
 			{/* 広い画面: 5 つの役割を横に並べて見比べる */}
-			<table className="w-full border-collapse max-md:hidden">
+			<table className="w-full table-fixed border-collapse max-md:hidden">
 				<caption className="sr-only">{t("rolesTitle")}</caption>
-				<thead className="sticky top-tool z-[5] bg-surface">
+				<thead className="sticky top-tool z-[5] bg-canvas">
 					<tr className="border-b border-line-strong align-top">
 						<td className="w-[34%]" />
 						{roles.data.map((role) => (

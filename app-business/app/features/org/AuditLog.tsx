@@ -73,6 +73,8 @@ export function AuditLog({
 	};
 	const logs = useInfiniteQuery({
 		queryKey: ["people", `${base}/audit-logs`, filter],
+		networkMode: "always",
+		refetchOnReconnect: true,
 		initialPageParam: null as string | null,
 		getNextPageParam: (page: ApiPage<AuditLogEntry>) => page.nextCursor,
 		queryFn: ({ signal, pageParam }) =>
@@ -186,11 +188,10 @@ function Entry({ entry, timeZone, isStoreShown }: { entry: AuditLogEntry; timeZo
 	const actor = useT(actorMessages);
 	const result = useT(resultMessages);
 	const permission = useT(permissionMessages);
-	const notes = auditNotes(entry);
+	const notes = [...auditNotes(entry), ...(isStoreShown && entry.storeName ? [entry.storeName] : [])];
 	const where = [
 		entry.deviceName && entry.deviceName !== entry.actorName && t("onDevice", { device: entry.deviceName }),
 		entry.approvedBy && t("approved", { name: entry.approvedBy }),
-		isStoreShown && entry.storeName,
 	].filter(Boolean);
 	// 断った操作の対象は «権限の名前»。店の人の言葉に直して見せる
 	const target =

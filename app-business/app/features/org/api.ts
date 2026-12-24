@@ -15,6 +15,9 @@ export function usePeopleQuery<T>(path: string, options: { isEnabled?: boolean; 
 		queryKey: ["people", path],
 		enabled: options.isEnabled ?? true,
 		refetchInterval: options.refetchMs,
+		// 既定では、切れている間は読みに行かずに «読み込み中» のまま止まる。すぐ失敗させて «つながっていません» を見せる
+		networkMode: "always",
+		refetchOnReconnect: true,
 		queryFn: ({ signal }) => apiFetch<T>(path, { signal }),
 	});
 }

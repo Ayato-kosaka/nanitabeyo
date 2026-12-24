@@ -20,7 +20,7 @@ export const auditMessages = defineMessages(
 		emptyBody: "人の招待、役割や設定の変更、端末の登録などをすると、ここに残ります。",
 		noMatch: "当てはまる記録がありません",
 		noMatchBody: "日付か、操作の種類を変えてみてください。",
-		onDevice: "{device}から",
+		onDevice: "{device} から",
 		approved: "{name}さんが許可",
 		exportButton: "書き出す",
 		exportTitle: "履歴を書き出す",
