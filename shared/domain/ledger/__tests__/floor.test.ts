@@ -274,6 +274,21 @@ test("ネット受付を止める・戻す。受信箱は先に片付けた人�
 	const other = staff({ actor: { kind: "staff", id: "staff-2", name: "別の人" } });
 	assert.deepEqual(run(done, { type: "inbox.resolve", id }, other).patch, []);
 	assert.equal(done.inbox[id].handledName, "店の人");
+	const again = run(done, { type: "inbox.reopen", id });
+	assert.deepEqual([again.state.inbox[id].status, again.state.inbox[id].handledName], ["open", null]);
+	assert.deepEqual(run(again.state, { type: "inbox.reopen", id }).patch, []);
+});
+
+test("キャンセル待ちの受付を止めると、客は入れず、店の人は入れられる", () => {
+	const off = run(store(), { type: "waitlist.reception", isOn: false });
+	assert.deepEqual(off.patch, [{ table: "store_settings", op: "update", set: { waitlistEnabled: false } }]);
+	const add = (id: string): LedgerCommand => ({
+		type: "waitlist.add",
+		entry: { id, kind: "cancellation", partySize: 2, guestName: "待つ人" },
+	});
+	refuse(off.state, add("w1"), "waitlist_closed", guest());
+	run(off.state, add("w1"));
+	run(play(off.state, { type: "waitlist.reception", isOn: true }), add("w1"), guest());
 });
 
 /** command を当ててから batch.undo で戻した姿 */

@@ -192,6 +192,7 @@ const SETTINGS: Columns<LedgerSettings> = {
   overrunStepMinutes: 'int',
   autoLeaveMinutesAfterPaid: 'int',
   requestExpireHours: 'int',
+  waitlistEnabled: 'bool',
   waitlistOfferMinutes: 'int',
   lateAlertMinutes: 'int',
 };

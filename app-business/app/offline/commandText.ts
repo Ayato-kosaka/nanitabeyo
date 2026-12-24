@@ -92,7 +92,9 @@ export function useCommandText(): (command: LedgerCommand, state: LedgerState | 
 				case "waitlist.notify":
 					return t("waitlist");
 				case "reception.pause":
+				case "waitlist.reception":
 					return t("pause");
+				case "inbox.reopen":
 				case "inbox.resolve":
 					return t("inbox");
 				case "batch.undo":

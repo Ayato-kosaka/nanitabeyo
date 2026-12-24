@@ -45,6 +45,7 @@ export const settings: LedgerSettings = {
 	overrunStepMinutes: 15,
 	autoLeaveMinutesAfterPaid: 30,
 	requestExpireHours: 24,
+	waitlistEnabled: true,
 	waitlistOfferMinutes: 15,
 	lateAlertMinutes: 15,
 };

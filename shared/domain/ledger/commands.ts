@@ -78,6 +78,8 @@ export type ReservationCreate = {
 	isPrivateHire?: boolean;
 	/** 入力が終わるまでの仮押さえとして作る */
 	hold?: boolean;
+	/** いつもの長さで入らないときは、店の決めた短い滞在でよい（客に見せて選んでもらったとき） */
+	acceptsShortStay?: boolean;
 	/** 店の人が卓を選んだとき。省くと自動 */
 	tableIds?: readonly string[] | null;
 	onConflict?: OnConflict;
@@ -203,6 +205,8 @@ export type WaitlistAdd = {
 export type WaitlistNotify = { type: "waitlist.notify"; id: string };
 /** キャンセル待ちから予約にする。予約そのものは reservation.create と同じ判定を通る */
 export type WaitlistBook = { type: "waitlist.book"; id: string; reservation: Omit<ReservationCreate, "type"> };
+/** 客のページのキャンセル待ちを受ける・止める */
+export type WaitlistReception = { type: "waitlist.reception"; isOn: boolean };
 export type WaitlistClose = { type: "waitlist.close"; id: string; status: "left" | "expired" };
 
 export type DayFreeze = { type: "day.freeze"; override?: string | null };
@@ -230,6 +234,8 @@ export type SectionSet = {
 /** ネット受付を «この時刻まで» 止める。null で戻す */
 export type ReceptionPause = { type: "reception.pause"; untilMs: number | null };
 export type InboxResolve = { type: "inbox.resolve"; id: string };
+/** «見た» を取り消して、もう一度みんなの目に入るようにする */
+export type InboxReopen = { type: "inbox.reopen"; id: string };
 /** 1 回の操作の変更をまとめて元に戻す */
 export type BatchUndo = {
 	type: "batch.undo";
@@ -256,6 +262,7 @@ export type LedgerCommand =
 	| WaitlistNotify
 	| WaitlistBook
 	| WaitlistClose
+	| WaitlistReception
 	| DayFreeze
 	| DayAwaitConfirm
 	| DayUnfreeze
@@ -266,6 +273,7 @@ export type LedgerCommand =
 	| SectionSet
 	| ReceptionPause
 	| InboxResolve
+	| InboxReopen
 	| BatchUndo;
 export type LedgerCommandType = LedgerCommand["type"];
 
@@ -287,6 +295,7 @@ const PERMISSION_BY_TYPE: Readonly<Record<LedgerCommandType, BusinessPermission>
 	"waitlist.notify": "reservation:write",
 	"waitlist.book": "reservation:write",
 	"waitlist.close": "reservation:write",
+	"waitlist.reception": "reception:pause",
 	"day.freeze": "seating:freeze",
 	"day.await_confirm": "seating:freeze",
 	"day.unfreeze": "seating:freeze",
@@ -297,6 +306,7 @@ const PERMISSION_BY_TYPE: Readonly<Record<LedgerCommandType, BusinessPermission>
 	"section.set": "seating:write",
 	"reception.pause": "reception:pause",
 	"inbox.resolve": "reservation:write",
+	"inbox.reopen": "reservation:write",
 	"batch.undo": "reservation:write",
 };
 const PERMISSION_BY_ACTION: Partial<Record<ReservationAction, BusinessPermission>> = {

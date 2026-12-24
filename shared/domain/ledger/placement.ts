@@ -40,6 +40,7 @@ export type PlaceRequest = {
 	isLenient?: boolean;
 	keepsStart?: boolean;
 	ignoresLead?: boolean;
+	acceptsShortStay?: boolean;
 	/** この卓のままで足りるなら、席を動かさない（時刻や人数の変更） */
 	preferTableIds?: readonly string[];
 };
@@ -93,7 +94,10 @@ export function placeAuto(draft: Draft, request: PlaceRequest): Placement {
 		const kept = keepTables(draft, request, request.preferTableIds);
 		if (kept) return kept;
 	}
-	const judged = judge(draft, request, false);
+	let judged = judge(draft, request, false);
+	if (request.acceptsShortStay && judged.shortStay) {
+		judged = judge(draft, { ...request, durationMinutes: judged.shortStay.durationMinutes }, false);
+	}
 	const base = { endMs: judged.endMs, servicePeriodId: judged.servicePeriodId, allowOverlap: false };
 	if (judged.reason) {
 		const details = detailsOf(request, judged);

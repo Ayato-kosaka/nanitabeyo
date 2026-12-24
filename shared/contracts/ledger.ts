@@ -74,6 +74,7 @@ const reservation = z.object({
 	courses: z.array(course).max(50).optional(),
 	isPrivateHire: z.boolean().optional(),
 	hold: z.boolean().optional(),
+	acceptsShortStay: z.boolean().optional(),
 	tableIds: tableIds.nullable().optional(),
 	onConflict,
 	lockTable: z.boolean().optional(),
@@ -160,6 +161,7 @@ export const ledgerCommandSchema = z.discriminatedUnion("type", [
 	command("waitlist.notify", { id }),
 	command("waitlist.book", { id, reservation }),
 	command("waitlist.close", { id, status: z.enum(["left", "expired"]) }),
+	command("waitlist.reception", { isOn: z.boolean() }),
 	command("day.freeze", { override }),
 	command("day.await_confirm", {}),
 	command("day.unfreeze", {}),
@@ -170,6 +172,7 @@ export const ledgerCommandSchema = z.discriminatedUnion("type", [
 	command("section.set", { id, staffId: id, servicePeriodId: id.nullable(), tableIds: z.array(id).max(500) }),
 	command("reception.pause", { untilMs: ms.nullable() }),
 	command("inbox.resolve", { id }),
+	command("inbox.reopen", { id }),
 	command("batch.undo", { batchId: id, partial: z.boolean().optional() }),
 ]);
 // 操作を足した・項目を変えたのに検査へ書き忘れたら、ここで型検査が落ちる

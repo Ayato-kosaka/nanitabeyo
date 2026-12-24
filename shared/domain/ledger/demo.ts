@@ -86,6 +86,7 @@ const settings: LedgerSettings = {
 	overrunStepMinutes: 15,
 	autoLeaveMinutesAfterPaid: null,
 	requestExpireHours: 24,
+	waitlistEnabled: true,
 	waitlistOfferMinutes: 15,
 	lateAlertMinutes: 15,
 };

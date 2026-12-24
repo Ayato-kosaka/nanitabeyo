@@ -281,6 +281,7 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 		isPrivateHire: command.isPrivateHire ?? false,
 		override: command.override ?? null,
 		ignoresLead: options.ignoresLead,
+		acceptsShortStay: command.acceptsShortStay,
 	};
 	const isChosen = !!command.tableIds && command.tableIds.length > 0;
 	// 貸切は店じゅうの卓を使うので、1 卓だけを選ぶことはない
@@ -307,7 +308,7 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 			isPrivateHire: request.isPrivateHire,
 			lockKind: isLocked ? "table" : "none",
 			lockReason: isLocked ? "requested" : null,
-			holdExpiresMs: command.hold ? ctx.nowMs + state.settings.holdMinutes * MINUTE : null,
+			holdExpiresMs: command.hold ? holdExpiry(draft, ctx.nowMs) : null,
 			requestExpiresMs: status === "requested" ? requestExpiry(draft, command.startMs) : null,
 			overrideReason: request.override && draft.warnings.length > 0 ? request.override : null,
 			sourceMedia: command.sourceMedia ?? null,
@@ -321,6 +322,17 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 	draft.setCourseLines(command.id, courseLines);
 	reportUnplaced(draft, command.id, placement);
 	if (!command.hold) announce(draft, command.id);
+}
+
+/** 客が氏名と連絡先を入れ終えるまでの長さ。店が短く決めていても、これより短くはしない */
+export const GUEST_HOLD_MINUTES = 10;
+/** 客が日時や人数を選び直すたびに押さえを延ばす。ずっと押さえ続けられないように、作ってからの上限を置く */
+export const GUEST_HOLD_MAX_MINUTES = 30;
+function holdExpiry(draft: Draft, createdMs: number): number {
+	const { ctx, state } = draft;
+	const minutes = draft.isStaff ? state.settings.holdMinutes : Math.max(state.settings.holdMinutes, GUEST_HOLD_MINUTES);
+	const limitMs = createdMs + Math.max(state.settings.holdMinutes, GUEST_HOLD_MAX_MINUTES) * MINUTE;
+	return Math.min(ctx.nowMs + minutes * MINUTE, limitMs);
 }
 
 const requestExpiry = (draft: Draft, startMs: number) =>
@@ -588,6 +600,10 @@ export function updateReservation(draft: Draft, command: ReservationUpdate): voi
 	const schedule = { startMs, durationMinutes, partySize, childCount, seatTypeId, isPrivateHire, courses };
 	if (Object.values(schedule).some((value) => value !== undefined)) {
 		reschedule(draft, r.id, schedule, { override: command.override ?? null });
+	}
+	if (isGuest && r.status === "hold") {
+		const holdExpiresMs = Math.max(r.holdExpiresMs ?? 0, holdExpiry(draft, r.createdMs));
+		draft.update("reservations", r.id, { holdExpiresMs });
 	}
 	const hasChanged = !isSame(before.reservations[r.id], draft.state.reservations[r.id]);
 	if (ctx.channel !== "staff" && r.status !== "hold" && hasChanged) {

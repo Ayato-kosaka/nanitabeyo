@@ -37,9 +37,9 @@ const frozen = (options?: Parameters<typeof store>[0]) => play(store(options), {
 
 test("仮押さえと承認待ちは、期限が来たら席を空ける", () => {
 	const held = play(frozen(), [web("a", "19:00", 2, { hold: true }), guest()]);
-	assert.equal(nextDueMs(held, hm("12:00")), hm("12:05"));
-	assert.deepEqual(tick(held, "12:04").types, []);
-	const expired = tick(held, "12:06");
+	assert.equal(nextDueMs(held, hm("12:00")), hm("12:10"));
+	assert.deepEqual(tick(held, "12:09").types, []);
+	const expired = tick(held, "12:11");
 	assert.deepEqual(
 		[expired.types, expired.state.reservations.a.cancelReason],
 		[["reservation.action:cancel"], "hold_expired"],

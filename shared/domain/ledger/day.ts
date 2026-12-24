@@ -5,12 +5,14 @@ import type {
 	DayClose,
 	DayFreeze,
 	DayFreezeMode,
+	InboxReopen,
 	InboxResolve,
 	ReceptionPause,
 	WaitlistAdd,
 	WaitlistBook,
 	WaitlistClose,
 	WaitlistNotify,
+	WaitlistReception,
 } from "./commands";
 import type { Draft } from "./draft";
 import { reject } from "./reasons";
@@ -29,6 +31,7 @@ function openEntry(draft: Draft, id: string): WaitlistEntry {
 export function addToWaitlist(draft: Draft, command: WaitlistAdd): void {
 	const { state } = draft;
 	const { entry } = command;
+	if (!draft.isStaff && !state.settings.waitlistEnabled) reject("waitlist_closed", { status: "off" });
 	if (state.waitlist[entry.id]) reject("already_exists", { entity: "waitlist", id: entry.id });
 	if (!Number.isInteger(entry.partySize) || entry.partySize < 1) reject("invalid_input", { field: "partySize" });
 	if (entry.guestName.trim() === "") reject("invalid_input", { field: "guestName" });
@@ -78,6 +81,11 @@ export function closeWaitlist(draft: Draft, command: WaitlistClose): void {
 	const entry = openEntry(draft, command.id);
 	draft.mark("waitlist", entry.id, "closed");
 	draft.update("waitlist", entry.id, { status: command.status });
+}
+
+export function setWaitlistReception(draft: Draft, command: WaitlistReception): void {
+	draft.mark("settings", draft.state.storeId, command.isOn ? "resumed" : "paused");
+	draft.setSettings({ waitlistEnabled: command.isOn });
 }
 
 const DAY_MOVES: Record<"freeze" | "await_confirm" | "unfreeze" | "close" | "reopen" | "review", readonly DayState[]> =
@@ -196,4 +204,11 @@ export function resolveInboxItem(draft: Draft, command: InboxResolve): void {
 	if (item.status === "done") return;
 	draft.mark("inbox", item.id, "resolved");
 	draft.closeInbox(item.id);
+}
+
+export function reopenInboxItem(draft: Draft, command: InboxReopen): void {
+	const item = draft.state.inbox[command.id] ?? reject("not_found", { entity: "inbox", id: command.id });
+	if (item.status === "open") return;
+	draft.mark("inbox", item.id, "reopened");
+	draft.update("inbox_items", item.id, { status: "open", handledBy: null, handledName: null, handledMs: null });
 }

@@ -353,6 +353,8 @@ export type LedgerSettings = {
 	overrunStepMinutes: number;
 	autoLeaveMinutesAfterPaid: number | null;
 	requestExpireHours: number;
+	/** 客のページで、満席の日のキャンセル待ちを受けるか */
+	waitlistEnabled: boolean;
 	waitlistOfferMinutes: number;
 	lateAlertMinutes: number;
 };

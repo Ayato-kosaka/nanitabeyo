@@ -344,7 +344,8 @@ function mergeUpdate(state: LedgerState, r: Reservation, command: ReservationUpd
 	}
 	if (r.status === "deleted") for (const field of Object.keys(changes)) delete changes[field];
 	const decision = decideWith(state, ctx, (draft) => {
-		if (Object.keys(changes).length > 0) {
+		// 仮押さえは、中身が変わらなくても «まだ入力中» の知らせとして延ばす
+		if (Object.keys(changes).length > 0 || r.status === "hold") {
 			updateReservation(draft, { ...command, base: undefined, changes: changes as ReservationChanges });
 		}
 		if (Object.keys(lost).length > 0) draft.note(r.id, LOST_FIELD, { from: null, to: lost });

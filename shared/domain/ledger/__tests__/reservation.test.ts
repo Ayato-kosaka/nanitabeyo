@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
+import { reconcile } from "../merge";
 import type { LedgerCourse } from "../types";
 import {
 	DATE,
@@ -185,7 +187,7 @@ test("ネットの予約は、店が決めた受け方（すぐ確定 / 返事�
 	assert.deepEqual([confirmed.reservations.a.status, openInbox(confirmed)], ["confirmed", []]);
 
 	const held = run(ask, web("a", "19:00", 2, { hold: true }), guest()).state;
-	assert.deepEqual([held.reservations.a.holdExpiresMs, openInbox(held)], [hm("12:05"), []]);
+	assert.deepEqual([held.reservations.a.holdExpiresMs, openInbox(held)], [hm("12:10"), []]);
 	refuse(held, act("a", "confirm"), "invalid_transition", guest());
 	const submitted = run(held, act("a", "submit"), guest()).state;
 	assert.deepEqual([submitted.reservations.a.status, openInbox(submitted)], ["requested", ["request:needs_reply"]]);
@@ -504,4 +506,32 @@ test("知らない操作・無い予約は、台帳に触らず断る", () => {
 	refuse(play(store(), phone("a", "19:00")), phone("a", "20:00"), "already_exists");
 	assert.equal(settings.slotMinutes, 15);
 	assert.equal(decide(store(), phone("a", "19:00", 0), staff()).ok, false);
+});
+
+test("客の仮押さえは 10 分。選び直すたびに延び、作ってから 30 分で止まる。店が作ったものは店の設定のまま", () => {
+	const renew = (id: string, changes = {}): LedgerCommand => ({ type: "reservation.update", id, changes });
+	const held = run(store(), web("a", "19:00", 2, { hold: true }), guest()).state;
+	assert.equal(held.reservations.a.holdExpiresMs, hm("12:10"));
+	const later = play(held, [renew("a"), guest({ nowMs: hm("12:08") })]);
+	assert.equal(later.reservations.a.holdExpiresMs, hm("12:18"));
+	const moved = play(later, [renew("a", { startMs: hm("20:00") }), guest({ nowMs: hm("12:17") })]);
+	assert.deepEqual([moved.reservations.a.startMs, moved.reservations.a.holdExpiresMs], [hm("20:00"), hm("12:27")]);
+	const capped = play(moved, [renew("a"), guest({ nowMs: hm("12:26") })]);
+	assert.equal(capped.reservations.a.holdExpiresMs, hm("12:30"));
+	// 合わせてから当てる道（店の外からの変更）でも、中身の無い延長が効く
+	const merged = reconcile(held, renew("a"), guest({ nowMs: hm("12:05") }));
+	assert.ok(merged.decision.ok);
+	assert.equal(merged.decision.state.reservations.a.holdExpiresMs, hm("12:15"));
+	const byStaff = run(store(), phone("b", "19:00", 2, { hold: true })).state;
+	assert.equal(byStaff.reservations.b.holdExpiresMs, hm("12:05"));
+});
+
+test("短い滞在でよいと言った客は、いつもの長さで入らないときだけ短くなる", () => {
+	const rules = [{ minParty: 1, maxParty: 4, servicePeriodId: null, durationMinutes: 120, shortMinutes: 60 }];
+	const one = store({ tables: [table("T1", 1, 2)], durationRules: rules });
+	const wish = web("b", "19:00", 2, { acceptsShortStay: true });
+	assert.equal(run(one, wish, guest()).state.reservations.b.endMs, hm("21:00"));
+	const busy = play(one, phone("a", "20:00", 2));
+	refuse(busy, web("b", "19:00"), "full", guest());
+	assert.equal(run(busy, wish, guest()).state.reservations.b.endMs, hm("20:00"));
 });

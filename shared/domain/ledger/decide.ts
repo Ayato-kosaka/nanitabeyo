@@ -19,8 +19,10 @@ import {
 	notifyWaitlist,
 	pauseReception,
 	reopenDay,
+	reopenInboxItem,
 	reviewDay,
 	setFreezeMode,
+	setWaitlistReception,
 	resolveInboxItem,
 	unfreezeDay,
 } from "./day";
@@ -98,6 +100,8 @@ function run(draft: Draft, command: LedgerCommand): void {
 			return bookWaitlist(draft, command);
 		case "waitlist.close":
 			return closeWaitlist(draft, command);
+		case "waitlist.reception":
+			return setWaitlistReception(draft, command);
 		case "day.freeze":
 			return freezeDay(draft, command);
 		case "day.await_confirm":
@@ -118,6 +122,8 @@ function run(draft: Draft, command: LedgerCommand): void {
 			return pauseReception(draft, command);
 		case "inbox.resolve":
 			return resolveInboxItem(draft, command);
+		case "inbox.reopen":
+			return reopenInboxItem(draft, command);
 		case "batch.undo":
 			return undoBatch(draft, command);
 		default: {
