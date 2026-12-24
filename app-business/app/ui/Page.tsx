@@ -51,7 +51,8 @@ export function Page({
 					</Link>
 				)}
 				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-					<div className="flex min-w-0 flex-1 flex-col">
+					{/* スマートフォンで操作のボタンが広いときは、題を縮めずにボタンを下へ送る */}
+					<div className="flex min-w-[min(100%,14rem)] flex-1 flex-col">
 						<div className="flex min-h-tap items-center gap-2.5">
 							<h1 className="text-title leading-title font-bold">{title}</h1>
 							{isDemo && <DemoBadge />}
@@ -84,8 +85,8 @@ export function Section({
 	return (
 		<section className={cx("flex flex-col gap-3 pb-8", className)}>
 			{(title || aside) && (
-				<div className="flex items-end justify-between gap-3">
-					<div>
+				<div className="flex flex-wrap items-end justify-between gap-3">
+					<div className="min-w-[min(100%,14rem)] flex-1">
 						{title && <h2 className="text-section font-bold">{title}</h2>}
 						{description && <p className="text-note text-ink-3">{description}</p>}
 					</div>

@@ -209,7 +209,8 @@ export function effectiveWeekday(serviceDate: string, isHoliday = false, rule: H
 }
 
 /**
- * その日に受ける営業の枠。臨時休業なら空。特別営業の時間は «入店を受ける時間» として扱う。
+ * その日に受ける営業の枠。臨時休業なら空。特別営業の終わりは客にも見せる «閉店» なので、
+ * ふだんの «最後の入店から閉店まで» と同じ長さを空けて受け付ける。
  * 店がその日のために入れた特別営業は、«祝日は休み» より強い
  */
 export function periodsFor(
@@ -223,15 +224,18 @@ export function periodsFor(
 	const regular = periods.filter((period) => period.daysOfWeek.includes(weekday));
 	const special = overrides.filter((o) => o.kind === "special_hours" && o.startMinute !== null && o.endMinute !== null);
 	if (special.length === 0) return holiday.isHoliday && holiday.rule === "closed" ? [] : regular;
-	const base = regular[0] ?? periods[0];
-	if (!base) return [];
-	return special.map((o) => ({
-		...base,
-		startMinute: o.startMinute!,
-		endMinute: o.endMinute!,
-		lastEntryMinute: o.endMinute!,
-		startMinutes: (base.startMinutes ?? []).filter((minute) => o.startMinute! <= minute && minute <= o.endMinute!),
-	}));
+	const candidates = regular.length > 0 ? regular : periods;
+	return special.flatMap((o) => {
+		const [startMinute, endMinute] = [o.startMinute!, o.endMinute!];
+		// 昼と夜の 2 枠の日に、昼の特別営業へ夜の条件を当てない
+		const [base] = [...candidates].sort(
+			(a, b) => Math.abs(a.startMinute - startMinute) - Math.abs(b.startMinute - startMinute),
+		);
+		if (!base) return [];
+		const lastEntryMinute = Math.max(startMinute, endMinute - (base.endMinute - base.lastEntryMinute));
+		const startMinutes = (base.startMinutes ?? []).filter((m) => startMinute <= m && m <= lastEntryMinute);
+		return [{ ...base, startMinute, endMinute, lastEntryMinute, startMinutes }];
+	});
 }
 
 /** その枠で入店できる時刻 */

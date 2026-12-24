@@ -94,7 +94,8 @@ test("臨時休業・ネットだけ停止・特別営業", () => {
 	assert.deepEqual(open(findSlots(rules, query, stopped)), ["19:00", "19:30", "20:00"]);
 	// 店の人は、ネットを止めた時間にも入れられる
 	assert.equal(open(findSlots(rules, { ...query, channel: "staff" }, stopped)).length, 5);
-	const special = day({ overrides: [{ kind: "special_hours", startMinute: 12 * 60 + 30, endMinute: 13 * 60 + 30 }] });
+	// 最後の入店は、ふだんと同じく閉店の 5 時間前まで
+	const special = day({ overrides: [{ kind: "special_hours", startMinute: 12 * 60 + 30, endMinute: 18 * 60 + 30 }] });
 	assert.deepEqual(open(findSlots(rules, query, special)), ["13:00", "13:30"]);
 });
 

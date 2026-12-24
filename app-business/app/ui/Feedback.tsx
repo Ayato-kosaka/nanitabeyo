@@ -105,8 +105,9 @@ export function Notice({
 		ok: "border-ok bg-ok-tint text-ok",
 	};
 	return (
-		<div className={cx("flex items-start justify-between gap-3 rounded-m border px-3.5 py-3", tones[tone])}>
-			<div className="flex flex-col gap-0.5 text-body">
+		<div className={cx("flex flex-wrap items-start justify-between gap-3 rounded-m border px-3.5 py-3", tones[tone])}>
+			{/* 幅が足りなければ、文を縮めずにボタンを下へ送る */}
+			<div className="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-0.5 text-body">
 				{title && <p className="font-bold">{title}</p>}
 				{children}
 			</div>
