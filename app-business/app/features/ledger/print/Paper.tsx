@@ -12,6 +12,8 @@ import { useGuestLabel } from "../useGuestLabel";
 import { printMessages } from "./messages";
 import { paperRows, paperTotals, type PaperKind } from "./sheet";
 
+/** A4 縦を 96dpi で表した幅 */
+export const PAPER_WIDTH = 794;
 const BLANK_ROWS = 8;
 const cell = "border border-line-strong px-1.5 py-[3px] align-top";
 
@@ -25,6 +27,7 @@ export function Paper({
 	storeName,
 	hasPhone,
 	hasBlank,
+	zoom,
 }: {
 	state: LedgerState;
 	kind: PaperKind;
@@ -34,6 +37,8 @@ export function Paper({
 	storeName: string;
 	hasPhone: boolean;
 	hasBlank: boolean;
+	/** 画面の見本を縮める倍率 */
+	zoom: number;
 }) {
 	const t = useT(printMessages);
 	const rows = paperRows(state, kind, periodId);
@@ -49,7 +54,8 @@ export function Paper({
 		<article
 			data-paper
 			data-testid="paper"
-			className="w-[794px] rounded-m border border-line bg-surface p-9 text-[12px] leading-tight text-ink">
+			style={{ width: PAPER_WIDTH, zoom }}
+			className="rounded-m border border-line bg-surface p-9 text-[12px] leading-tight text-ink">
 			<header className="flex items-end justify-between gap-4 pb-2">
 				<div className="min-w-0">
 					<p className="truncate text-ink-2">

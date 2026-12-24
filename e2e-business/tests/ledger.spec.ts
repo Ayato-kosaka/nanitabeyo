@@ -74,9 +74,20 @@ test("キーボードだけで、入れて詳細を開いて閉じられる", as
 	await page.keyboard.type("Ximena Quispe-Huamán");
 	await page.keyboard.press("Enter");
 	await expect(form).toBeHidden();
-	await ledger.card("Ximena").focus();
+	const card = ledger.card("Ximena");
+	await card.focus();
 	await page.keyboard.press("Enter");
 	await expect(ledger.panel).toContainText("Ximena Quispe-Huamán");
+	// 詳細を開くと焦点が詳細へ移り、閉じると元の予約へ戻る
+	await expect(ledger.panel.getByRole("heading", { name: /Ximena/ })).toBeFocused();
 	await page.keyboard.press("Escape");
 	await expect(ledger.panel).toBeHidden();
+	await expect(card).toBeFocused();
+	// 表には Tab 1 回で入り、矢印キーで隣の予約へ移る
+	await ledger.timeline.focus();
+	await page.keyboard.press("ArrowDown");
+	const first = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.card);
+	expect(first).toBeTruthy();
+	await page.keyboard.press("ArrowDown");
+	await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.card)).not.toBe(first);
 });

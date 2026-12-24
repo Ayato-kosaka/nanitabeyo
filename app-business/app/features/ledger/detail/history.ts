@@ -27,7 +27,7 @@ export function entriesOf(
 ): HistoryEntry[] {
 	const groups = new Map<string, ReservationHistoryItem[]>();
 	for (const item of items) groups.set(item.batchId, [...(groups.get(item.batchId) ?? []), item]);
-	return [...groups.values()].map((group) => {
+	const entries = [...groups.values()].map((group) => {
 		const [first] = group as [ReservationHistoryItem];
 		return {
 			batchId: first.batchId,
@@ -39,6 +39,11 @@ export function entriesOf(
 			lines: linesOf(Object.assign({}, ...group.map((item) => item.changes)), state, locale),
 		};
 	});
+	// 顧客情報との紐付けなど、表示する項目の無い自動処理は «だれが何を変えたか» の答えにならない
+	return entries.filter(
+		({ actor, events, lines }) =>
+			actor.kind !== "system" || lines.length > 0 || events.some((event) => event.kind !== "changed"),
+	);
 }
 
 /** 人が読む項目だけを、読む順に。時計の記録（お通しした時刻など）は «お通しした» の時刻で分かる */

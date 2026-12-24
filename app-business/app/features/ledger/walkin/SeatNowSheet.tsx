@@ -17,6 +17,8 @@ import { seatNowChoices, seatNowCommand, usualStayMinutes, type SeatNowChoice } 
 
 const STAYS = [30, 45, 60, 75, 90, 105, 120, 150, 180] as const;
 const SHOWN = 6;
+/** これより先の予約は、残りの分数を添えても判断の材料にならない */
+const FAR_MINUTES = 180;
 
 /**
  * 予約なしの来店と、順番待ちのお客様を卓へ通す。人数を選べば、人数に合う空いた卓が 1 つ選ばれているので、
@@ -216,7 +218,9 @@ function ChoiceNote({
 						? t("until", { time: time(nowMs + choice.minutes! * 60_000), n: choice.minutes! })
 						: choice.nextMs === null
 							? t("noNext")
-							: t("next", { time: time(choice.nextMs), n: minutesUntil(choice.nextMs, nowMs) })}
+							: minutesUntil(choice.nextMs, nowMs) > FAR_MINUTES
+								? t("nextFar", { time: time(choice.nextMs) })
+								: t("next", { time: time(choice.nextMs), n: minutesUntil(choice.nextMs, nowMs) })}
 			</span>
 		</span>
 	);

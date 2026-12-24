@@ -377,6 +377,7 @@ function CareSection({ state }: { state: LedgerState }) {
 function LoadSection({ state, isToday }: { state: LedgerState; isToday: boolean }) {
 	const t = useT(homeMessages);
 	const shared = useT(ledgerMessages);
+	const { store } = useStore();
 	const { timeZone, settings } = state;
 	const loads = useMemo(
 		() => loadsOf(state, (ms) => Math.floor(toServiceTime(new Date(ms), timeZone, settings.dayEndHour).minute / 60)),
@@ -384,7 +385,13 @@ function LoadSection({ state, isToday }: { state: LedgerState; isToday: boolean 
 	);
 	const courses = useMemo(() => coursesOf(state), [state]);
 	return (
-		<Section title={t("load")}>
+		<Section
+			title={t("load")}
+			aside={
+				<LinkButton variant="quiet" to={`/app/${store.id}/print?date=${state.serviceDate}`}>
+					{t("printOpen")}
+				</LinkButton>
+			}>
 			<dl className="flex flex-col divide-y divide-line border-y border-line">
 				{loads.map((period) => (
 					<div key={period.id} className="flex flex-col gap-1.5 py-3">

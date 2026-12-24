@@ -141,6 +141,8 @@ export class FakeStore {
 			channel: "staff",
 			batchId: mutationId,
 			newId: () => crypto.randomUUID(),
+			batchEvents:
+				command.type === "batch.undo" ? this.events.filter((event) => event.batchId === command.batchId) : undefined,
 			// 本物の API と同じ: 30 秒より前に押された操作は «後から届いた» として扱う
 			isReplay: nowMs - occurredMs > 30_000,
 		});
@@ -277,6 +279,8 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 		] as const,
 	);
 	const base = `/v1/business/stores/${STORE_ID}`;
+	// 変更の合図は届かないものとして扱う。画面は一定の間隔で取りに行く
+	await page.routeWebSocket(/\/realtime\//, () => {});
 	await page.route("**/v1/**", async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());

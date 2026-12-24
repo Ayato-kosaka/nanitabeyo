@@ -133,6 +133,17 @@ export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: Una
 	};
 }
 
+/** 1 時間ごとの来店人数。仕込みと人員の配置は、組数よりも «何時に何名来るか» で決まる */
+export function coversByHour(state: LedgerState, axis: Axis): Map<number, number> {
+	const found = new Map<number, number>();
+	for (const row of Object.values(state.reservations)) {
+		if (row.serviceDate !== state.serviceDate || !isOnTimeline(row) || row.status === "no_show") continue;
+		const hour = floorTo(minuteAt(axis, row.startMs), 60);
+		found.set(hour, (found.get(hour) ?? 0) + row.partySize);
+	}
+	return found;
+}
+
 /** 縦の位置 → どの卓の段か */
 export function laneAt(tops: readonly number[], y: number): number {
 	let low = 0;

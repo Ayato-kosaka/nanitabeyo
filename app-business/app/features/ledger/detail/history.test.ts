@@ -30,3 +30,19 @@ it("1 回の操作は 1 行にまとまり、時刻をずらしただけなら�
 	const [created] = entriesOf(asItems(made.events.filter((event) => event.entityId === "a")), made.state);
 	expect(canUndo(created!)).toBe(false);
 });
+
+it("表示する項目の無い自動処理は、変更履歴に出さない", () => {
+	const { state, events } = play([phone("a", "19:00")]);
+	const [created] = asItems(events.filter((event) => event.entityId === "a"));
+	const linked = {
+		...created!,
+		id: "linked",
+		batchId: "linked",
+		kind: "changed" as const,
+		actor: { kind: "system" as const, id: null, name: "guest_link" },
+		changes: { guestId: { from: null, to: "guest" } },
+	};
+	expect(entriesOf([linked, created!], state).map((entry) => entry.batchId)).toEqual([created!.batchId]);
+	const moved = { ...linked, changes: { partySize: { from: 2, to: 3 } } };
+	expect(entriesOf([moved, created!], state)).toHaveLength(2);
+});

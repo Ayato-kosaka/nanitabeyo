@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { useLedgerDate } from "../../../features/ledger";
+import { useIsPhone, useLedgerDate } from "../../../features/ledger";
 import { notesMessages } from "../../../features/ledger/notes/messages";
 import { NoteForm } from "../../../features/ledger/notes/NoteForm";
 import { NoteList } from "../../../features/ledger/notes/NoteList";
@@ -17,6 +17,7 @@ export default function NotesScreen() {
 	const { store, can } = useStore();
 	const [params, setParams] = useSearchParams();
 	const { date, today, setDate } = useLedgerDate();
+	const isPhone = useIsPhone();
 	const notes = useNotes();
 	const { items, error } = useNotesOfDay(date);
 	const { state } = useLedgerDay(date);
@@ -33,7 +34,8 @@ export default function NotesScreen() {
 	return (
 		<Page
 			title={t("title")}
-			lead={t("lead")}
+			// スマートフォンでは、一覧を最初の画面に収めるため説明を省く
+			lead={isPhone ? undefined : t("lead")}
 			width="form"
 			backTo={{ to: `/app/${store.id}/ledger?date=${date}`, label: nav("ledger") }}
 			actions={

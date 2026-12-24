@@ -1,9 +1,9 @@
 import { Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useSearchParams } from "react-router";
-import { useLedgerDate } from "../../../features/ledger";
+import { useIsPhone, useLedgerDate } from "../../../features/ledger";
 import { printMessages } from "../../../features/ledger/print/messages";
-import { Paper } from "../../../features/ledger/print/Paper";
+import { Paper, PAPER_WIDTH } from "../../../features/ledger/print/Paper";
 import { PAPER_KINDS, type PaperKind } from "../../../features/ledger/print/sheet";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
@@ -19,6 +19,7 @@ export default function PrintScreen() {
 	const nav = useT(navMessages);
 	const { store, can } = useStore();
 	const { date, today, setDate } = useLedgerDate();
+	const isPhone = useIsPhone();
 	const ledger = useLedger();
 	const { state, error } = useLedgerDay(date);
 	const { items } = useNotesOfDay(date);
@@ -30,12 +31,15 @@ export default function PrintScreen() {
 	const [hasPhone, setHasPhone] = useState(true);
 	const [hasBlank, setHasBlank] = useState(true);
 	useLightWhilePrinting();
+	const previewRef = useRef<HTMLDivElement>(null);
+	const zoom = usePreviewZoom(previewRef, state !== null);
 	const canSeePhone = can("guest:read_contact");
 	const periods = state?.periods ?? [];
 	return (
 		<Page
 			title={t("title")}
-			lead={t("lead")}
+			// スマートフォンでは、一覧を最初の画面に収めるため説明を省く
+			lead={isPhone ? undefined : t("lead")}
 			backTo={{ to: `/app/${store.id}/ledger?date=${date}`, label: nav("ledger") }}
 			actions={
 				state && (
@@ -87,8 +91,9 @@ export default function PrintScreen() {
 							<Checkbox label={t("blank")} checked={hasBlank} onChange={setHasBlank} />
 						</div>
 					</div>
-					<div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("preview")}>
+					<div ref={previewRef} role="region" aria-label={t("preview")}>
 						<Paper
+							zoom={zoom}
 							state={state}
 							kind={kind}
 							periodId={periodId === ALL ? null : periodId}
@@ -107,6 +112,21 @@ export default function PrintScreen() {
 			)}
 		</Page>
 	);
+}
+
+/** 用紙の全体が画面の幅に収まる倍率。印刷するときは app.css が等倍に戻す */
+function usePreviewZoom(ref: RefObject<HTMLElement | null>, isReady: boolean): number {
+	const [zoom, setZoom] = useState(1);
+	useLayoutEffect(() => {
+		const element = ref.current;
+		if (!element) return;
+		const fit = () => setZoom(Math.min(1, element.clientWidth / PAPER_WIDTH));
+		fit();
+		const observer = new ResizeObserver(fit);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [ref, isReady]);
+	return zoom;
 }
 
 /** 暗い配色のまま刷ると、白い紙に薄い字で出る。刷る間だけ明るい配色にする */

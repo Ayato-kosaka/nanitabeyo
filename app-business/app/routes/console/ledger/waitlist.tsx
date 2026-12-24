@@ -1,7 +1,7 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { useLedgerDate } from "../../../features/ledger";
+import { useIsPhone, useLedgerDate } from "../../../features/ledger";
 import { cancellationsOf, queueOf } from "../../../features/ledger/waitlist/estimate";
 import { waitlistMessages } from "../../../features/ledger/waitlist/messages";
 import { WaitlistBoard, type WaitlistKind } from "../../../features/ledger/waitlist/WaitlistBoard";
@@ -17,6 +17,7 @@ export default function WaitlistScreen() {
 	const nav = useT(navMessages);
 	const { store, can } = useStore();
 	const { date, today, setDate } = useLedgerDate();
+	const isPhone = useIsPhone();
 	const ledger = useLedger();
 	const { state, error } = useLedgerDay(date);
 	const [params, setParams] = useSearchParams();
@@ -27,7 +28,8 @@ export default function WaitlistScreen() {
 	return (
 		<Page
 			title={t("title")}
-			lead={t("lead")}
+			// スマートフォンでは、一覧を最初の画面に収めるため説明を省く
+			lead={isPhone ? undefined : t("lead")}
 			backTo={{ to: `/app/${store.id}/ledger${params.get("date") ? `?date=${date}` : ""}`, label: nav("ledger") }}
 			actions={
 				canAdd && (
@@ -75,7 +77,7 @@ function addingOf(value: string | null): { partySize?: number } | null {
 }
 
 type BoardProps = Omit<Parameters<typeof WaitlistBoard>[0], "nowMs">;
-/** 時計は毎秒進む。題や日付まで描き直さない */
+/** 時計は 15 秒ごとに進む。題や日付まで描き直さない */
 const Board = (props: BoardProps) => <WaitlistBoard {...props} nowMs={useNow()} />;
 
 /** 開いたときは、待っているお客様が居る方を出す */
