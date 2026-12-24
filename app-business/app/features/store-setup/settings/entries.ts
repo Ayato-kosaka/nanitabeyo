@@ -33,7 +33,8 @@ const ENTRIES: readonly Entry[] = [
 	{ path: "settings/messages", title: "お客様への通知文", words: "文面 メール SMS 確認 リマインド 前日" },
 	{ path: "settings/notifications", title: "店舗への通知", words: "知らせ メール 音 届け先" },
 	{ path: "settings/payments", title: "決済とキャンセル料", words: "事前決済 カード 預かり 無断 ノーショー" },
-	{ path: "settings/integrations", title: "外部サービスとの連携", words: "予約サイト 同期 POS レジ" },
+	{ path: "settings/integrations", title: "外部サービスとの連携", words: "予約サイト グルメサイト 同期" },
+	{ path: "settings/pos", title: "レジ（POS）との連携", words: "会計 伝票 接続キー 卓の対応 埋め込み" },
 ];
 
 /** ひらがなとカタカナ・全角と半角・大文字小文字を同じものとして探す */

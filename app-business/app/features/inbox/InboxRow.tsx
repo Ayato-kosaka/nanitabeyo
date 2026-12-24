@@ -102,7 +102,10 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 								? { to: `${root}/voices?tab=reports`, label: t("openReport") }
 								: null
 							: entry.kind === "correction" && can("integration:write")
-								? { to: `${root}/settings/integrations`, label: t("channels") }
+								? {
+										to: `${root}/settings/${entry.payload.code === "pos_webhook_failed" ? "pos" : "integrations"}`,
+										label: t("channels"),
+									}
 								: null;
 	const phone = reservation?.guestPhoneE164;
 	const isCalling = entry.kind === "delivery_failed" && phone;
