@@ -19,23 +19,23 @@
 
 **画面** = 管理画面での操作（作業用 PC のブラウザから行う）。鍵の値はチャットにも workflow の入力欄にも書かない。
 
-| #   | 誰   | やること                                                                                                                                                                                                 | 戻し方                |
-| --- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| 1   | 画面 | Supabase で新しいプロジェクトを作る。**リージョンと Postgres のメジャー版は今と同じ**にする                                                                                                              | プロジェクトを消す    |
-| 2   | 画面 | GitHub の Variables（リポジトリ共通）に `SUPABASE_PROJECT_REF_PRODUCTION` = 今のプロジェクト。以後、開発の workflow が本番を指していたら接続前に止まる                                                   | 消す                  |
-| 3   | 担当 | 拡張を `extensions` に入れる: `pgcrypto` `citext` `pg_trgm` `postgis` `btree_gist`                                                                                                                       | —                     |
-| 4   | 担当 | migration を先頭から全部 `public` へ流す（下のコマンド）                                                                                                                                                 | 作り直す              |
-| 5   | 担当 | API 用のロールを作り、`authenticated` に一般向けアプリが直接触る 2 表だけを許す（下の SQL）                                                                                                              | `DROP ROLE`           |
-| 6   | 画面 | ログインの設定を旧から写す: 匿名、メール、Google / Apple、電話、二要素、Site URL、Redirect URLs、メールの文面、SMTP。**自動では引き継がれない**                                                          | —                     |
-| 7   | 画面 | Google と Apple の側に、新しいプロジェクトの `/auth/v1/callback` を**足す**（旧は消さない）                                                                                                              | 足した分を消す        |
-| 8   | 担当 | e2e 用のユーザーを同じメールとパスワードで作る                                                                                                                                                           | 消す                  |
-| 9   | 担当 | 開発用のデータを作る（`scripts/dev-environment/`）。ログの表と `auth.users` の全件は**移さない**（後者には本番の利用者が入っている）                                                                     | 旧 `dev` は残っている |
-| 10  | 画面 | GitHub の環境 `development`: secret `POSTGRES_DATABASE_URL` `PRISMA_DATABASE_URL` を差し替え、Variables に `SUPABASE_PROJECT_REF`（新）と `DB_SCHEMA=public` を入れる                                    | 旧の値へ戻す          |
-| 11  | 画面 | 環境 `production-readonly` に本番の接続文字列（読むだけのロール）と `SUPABASE_PROJECT_REF`（旧）を入れ、`DB_SNAPSHOT_ENVIRONMENT=production-readonly` にする。**しないと本番の記録が開発の記録に変わる** | 変数を消す            |
-| 12  | 画面 | EAS の環境 `development`: `EXPO_PUBLIC_SUPABASE_URL` `EXPO_PUBLIC_SUPABASE_ANON_KEY` `EXPO_PUBLIC_DB_SCHEMA=public`。`preview` がどちらを向いているかを先に見る                                          | 旧の値へ戻す          |
-| 13  | 画面 | Cloud Run `api-development`: `DATABASE_URL` `DB_SCHEMA=public` `SUPABASE_URL` `SUPABASE_JWT_SECRET` `SUPABASE_SERVICE_ROLE_KEY`。**入れただけでは切り替わらない**（[理由](secrets-and-env.md)）          | 旧リビジョンへ 100%   |
-| 14  | 担当 | `api-deploy.yml` を `development` で流す。**ここで開発の API が切り替わる**                                                                                                                              | 旧リビジョンへ 100%   |
-| 15  | 担当 | 開発の web を出し直し、開発用アプリへ OTA を流す。切り替え前のアプリはログインし直しになる                                                                                                               | 旧の値で出し直す      |
+| #   | 誰   | やること                                                                                                                                                                                                                                                | 戻し方                |
+| --- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| 1   | 画面 | Supabase で新しいプロジェクトを作る。**リージョンと Postgres のメジャー版は今と同じ**にする                                                                                                                                                             | プロジェクトを消す    |
+| 2   | 画面 | GitHub の Variables（リポジトリ共通）に `SUPABASE_PROJECT_REF_PRODUCTION` = 今のプロジェクト。以後、開発の workflow が本番を指していたら接続前に止まる                                                                                                  | 消す                  |
+| 3   | 担当 | 拡張を `extensions` に入れる: `pgcrypto` `citext` `pg_trgm` `postgis` `btree_gist`                                                                                                                                                                      | —                     |
+| 4   | 担当 | migration を先頭から全部 `public` へ流す（下のコマンド）                                                                                                                                                                                                | 作り直す              |
+| 5   | 担当 | API 用のロールを作り、`authenticated` に一般向けアプリが直接触る 2 表だけを許す（下の SQL）                                                                                                                                                             | `DROP ROLE`           |
+| 6   | 画面 | ログインの設定を旧から写す: 匿名、メール、Google / Apple、電話、二要素、Site URL、Redirect URLs、メールの文面、SMTP。**自動では引き継がれない**                                                                                                         | —                     |
+| 7   | 画面 | Google と Apple の側に、新しいプロジェクトの `/auth/v1/callback` を**足す**（旧は消さない）                                                                                                                                                             | 足した分を消す        |
+| 8   | 担当 | e2e 用のユーザーを同じメールとパスワードで作る                                                                                                                                                                                                          | 消す                  |
+| 9   | 担当 | 開発用のデータを作る（`scripts/dev-environment/`）。ログの表と `auth.users` の全件は**移さない**（後者には本番の利用者が入っている）                                                                                                                    | 旧 `dev` は残っている |
+| 10  | 画面 | GitHub の環境 `development`: secret `POSTGRES_DATABASE_URL` `PRISMA_DATABASE_URL` を差し替え、Variables に `SUPABASE_PROJECT_REF`（新）と `DB_SCHEMA=public` を入れる                                                                                   | 旧の値へ戻す          |
+| 11  | 画面 | 環境 `production-readonly` に本番の接続文字列（読むだけのロール）と `SUPABASE_PROJECT_REF`（旧）を入れ、`DB_SNAPSHOT_ENVIRONMENT=production-readonly` にする。**しないと本番の記録が開発の記録に変わる**                                                | 変数を消す            |
+| 12  | 担当 | `dev-environment-settings.yml` の `inspect` で現在の値の種類を確認し、`app` を実行する。EAS の環境 `development`: `EXPO_PUBLIC_SUPABASE_URL` `EXPO_PUBLIC_SUPABASE_ANON_KEY` `EXPO_PUBLIC_DB_SCHEMA=public`。`preview` がどちらを向いているかを先に見る | 旧の値へ戻す          |
+| 13  | 担当 | `dev-environment-settings.yml` の `api` を実行する。Cloud Run `api-development`: `DATABASE_URL` `DB_SCHEMA=public` `SUPABASE_URL` `SUPABASE_JWT_SECRET` `SUPABASE_SERVICE_ROLE_KEY`。**入れただけでは切り替わらない**（[理由](secrets-and-env.md)）     | 旧リビジョンへ 100%   |
+| 14  | 担当 | `api-deploy.yml` を `development` で流す。**ここで開発の API が切り替わる**                                                                                                                                                                             | 旧リビジョンへ 100%   |
+| 15  | 担当 | 開発の web を出し直し、開発用アプリへ OTA を流す。切り替え前のアプリはログインし直しになる                                                                                                                                                              | 旧の値で出し直す      |
 
 順番で守るのは 3 つだけ: **2 を最初に**（接続先の取り違えを先に防ぐ）、**10 の secret と変数は続けて**
 （間に workflow を流さない）、**13 → 14**。
