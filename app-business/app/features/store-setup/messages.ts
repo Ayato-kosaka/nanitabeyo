@@ -17,8 +17,8 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	STORE_NOT_VERIFIED: "店舗の本人確認が完了すると使えます。",
 	STORE_ALREADY_VERIFIED: "この店舗の本人確認は完了しています。",
 	OUTSIDE_CALL_HOURS:
-		"電話での確認は9:00〜22:00に受け付けています。時間内にもう一度押すか、ほかの方法を選んでください。",
-	TOO_MANY_REQUESTS: "本日の上限に達しました。明日もう一度試すか、ほかの方法を選んでください。",
+		"電話での確認は9:00〜22:00に受け付けています。時間内に再度お試しいただくか、ほかの方法を選んでください。",
+	TOO_MANY_REQUESTS: "本日の上限に達しました。翌日に再度お試しいただくか、ほかの方法を選んでください。",
 	DOCUMENT_NOT_ACCEPTED: "このファイルは受け付けられません。10MB までの PDF・JPG・PNG を選んでください。",
 	ALREADY_EXISTS: "すでに登録されています。画面を更新しました。",
 	SLUG_TAKEN: "この文字列は、ほかの店舗が使っています。別の文字列にしてください。",
@@ -29,17 +29,17 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	RESTAURANT_NOT_FOUND: "この店舗が見つかりません。もう一度検索してください。",
 	STORE_NOT_FOUND: "この店舗は削除されています。",
 	REFERENCE_NOT_FOUND: "すでに削除されています。画面を更新しました。",
-	TRY_AGAIN: "保存できませんでした。もう一度押してください。",
+	TRY_AGAIN: "保存できませんでした。再度お試しください。",
 	VALIDATION_ERROR: "入力内容を確認してください。",
 };
 export const failureMessages = defineMessages(
 	{
-		offline: "インターネットにつながっていません。接続してから、もう一度押してください。",
-		server: "システム側の問題で保存できませんでした。入力内容は残っています。もう一度押してください。",
-		rateLimited: "短い時間に操作が続いたため、一時的に制限しています。1分ほどおいてから押してください。",
+		offline: "インターネットに接続されていません。接続を確認してから、再度お試しください。",
+		server: "システム側の問題で保存できませんでした。入力内容は残っています。再度お試しください。",
+		rateLimited: "短い時間に操作が続いたため、一時的に制限しています。1分ほどおいてから、再度お試しください。",
 		expired: "ログインの有効期限が切れました。もう一度ログインしてください。",
-		factorNeeded: "二段階認証の確認が必要です。もう一度押してください。",
-		unknown: "保存できませんでした。もう一度押してください。",
+		factorNeeded: "二段階認証が必要です。再度お試しください。",
+		unknown: "保存できませんでした。再度お試しください。",
 	},
 	{
 		offline: "You're offline. Please try again once you're connected.",

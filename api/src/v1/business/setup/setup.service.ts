@@ -361,6 +361,8 @@ export class SetupService {
         organization_id: store.organizationId,
         store_id: store.storeId,
       };
+      // 2 回続けて押しても、同じ届け先が 1 件になるように順番に並べる
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('alert-contacts:' || ${store.storeId}, 0))`;
       const existing = await tx.alert_recipients.findFirst({
         where: { ...scope, ...owner },
         select: { id: true, verified_at: true },

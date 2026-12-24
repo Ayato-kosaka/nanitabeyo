@@ -45,7 +45,7 @@ export const findMessages = defineMessages(
 		noteHint: "開店日、以前の店名など",
 		apply: "申請して始める",
 		practice: "練習用の台帳のみ作成する",
-		practiceHint: "実際の店舗とは結び付けず、台帳の操作のみを試します。",
+		practiceHint: "実際の店舗とは結び付けず、台帳の操作のみをテストできます。",
 		practiceName: "練習用の店舗",
 		mine: "登録が途中の店舗",
 		resume: "続きから進める",
@@ -174,7 +174,7 @@ export const wizardMessages = defineMessages(
 		// 試し
 		trialLead:
 			"実際の予約と同じ流れで、テストの予約を1件登録します。台帳での表示を確認してください。お客様には何も届きません。",
-		trialCreate: "テストの予約を入れる",
+		trialCreate: "テストの予約を登録する",
 		trialDone: "{date} {time} に、2名の予約が {tables} に入りました",
 		trialOpen: "台帳で確認する",
 		trialRemove: "テストの予約を削除する",

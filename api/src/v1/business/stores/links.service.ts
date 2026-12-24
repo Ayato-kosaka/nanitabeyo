@@ -11,6 +11,7 @@ import type { z } from 'zod';
 import {
   AuditService,
   BusinessTransaction,
+  conflict,
   notFound,
   type StoreContext,
   type Tx,
@@ -94,19 +95,21 @@ export class LinksService {
   ): Promise<EntryLink> {
     const id = input.id ?? randomUUID();
     const row = await this.transaction.run(async (tx) => {
-      const existing = await tx.entry_links.findFirst({
-        where: { id, store_id: store.storeId },
-      });
-      // 同じ ID の送り直しは 1 回目のまま
-      if (existing) return existing;
-      const created = await tx.entry_links.create({
+      // 同じ ID の送り直しは 1 回目のまま。同時に届いても、先に入ったほうを返す
+      const { count } = await tx.entry_links.createMany({
         data: {
           id,
           store_id: store.storeId,
           code: newCode(),
           name: input.name,
         },
+        skipDuplicates: true,
       });
+      const saved = await tx.entry_links.findFirst({
+        where: { id, store_id: store.storeId },
+      });
+      if (!saved) throw conflict('ALREADY_EXISTS');
+      if (count === 0) return saved;
       await this.audit.record(tx, {
         organizationId: store.organizationId,
         storeId: store.storeId,
@@ -114,7 +117,7 @@ export class LinksService {
         targetType: 'entry_link',
         targetId: id,
       });
-      return created;
+      return saved;
     });
     return {
       id: row.id,

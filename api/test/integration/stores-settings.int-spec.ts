@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { GetRestaurantOpeningHoursResponse } from '@shared/v1/res';
 import type {
+  AlertContactResult,
   CalendarImpact,
   ChangeRequest,
   EntryLink,
@@ -598,6 +599,61 @@ describe('リンクと QR', () => {
     });
     const guest = await api.caller()('get', `/v1/restaurants/${slug}/booking`);
     expect(guest.status).toBe(200);
+  });
+});
+
+describe('同時に届いた保存', () => {
+  it('同じ内容が同時に届いても 1 件だけ登録し、どちらにも同じ結果を返す', async () => {
+    const store = await createVerifiedStore();
+    const { call } = store.manager;
+    const id = randomUUID();
+    const links = await Promise.all(
+      ['公式アカウント', '公式アカウント'].map((name) =>
+        call<EntryLink>('post', store.path('/booking-links'), { id, name }),
+      ),
+    );
+    expect(links.map((reply) => reply.status)).toEqual([201, 201]);
+    expect(links[1].data).toEqual(links[0].data);
+    // ほかの店の ID を渡しても、その店のリンクは返らない
+    const rival = await createVerifiedStore();
+    const stolen = await rival.manager.call(
+      'post',
+      rival.path('/booking-links'),
+      { id, name: '公式アカウント' },
+    );
+    expect(stolen.code).toBe('ALREADY_EXISTS');
+
+    const contacts = await Promise.all(
+      [1, 2].map(() =>
+        store.owner.call<AlertContactResult>(
+          'post',
+          store.path('/setup/contacts'),
+          { email: 'shop@example.com' },
+        ),
+      ),
+    );
+    expect(contacts[0].data.contact.id).toEqual(expect.any(String));
+    expect(contacts[1].data).toEqual(contacts[0].data);
+  });
+
+  it('店の紹介の最初の保存が 2 人同時なら、後の 1 人に見直しを求める', async () => {
+    const store = await createVerifiedStore();
+    const { data: page } = await store.manager.call<StorePage>(
+      'get',
+      store.path('/page'),
+    );
+    const replies = await Promise.all(
+      [store.manager, store.owner].map((person, index) =>
+        person.call('put', store.path('/page'), {
+          ...page.basic,
+          headline: `紹介文 ${index}`,
+        }),
+      ),
+    );
+    expect(replies.map((reply) => reply.code).sort()).toEqual([
+      'EDITED_BY_OTHERS',
+      null,
+    ]);
   });
 });
 
