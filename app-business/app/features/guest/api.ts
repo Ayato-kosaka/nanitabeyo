@@ -4,7 +4,7 @@
  * 【設計】会員登録は求めない。予約を開く鍵は URL の中の長い token だけなので、画面の題・ログ・外へのリンクに出さない。
  * コースや質問の文は言語ごとに違うので、鍵（queryKey）に言語を入れる。
  */
-import type { ErrorCode, GuestReason } from "@shared/contracts/errors";
+import type { GuestReason } from "@shared/contracts/errors";
 import type {
 	GuestBookingPage,
 	GuestCalendar,
@@ -13,6 +13,7 @@ import type {
 	GuestSlots,
 	GuestWait,
 } from "@shared/contracts/guestBooking";
+import { guestProblemOf } from "@shared/domain/guestBooking";
 import { addDays } from "@shared/domain/serviceDate";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -150,35 +151,14 @@ export function useWait(token: string) {
 }
 
 type MessageKey = keyof typeof guestMessages.ja;
-const REASON_TEXT: Record<GuestReason, MessageKey> = {
-	full: "reasonFull",
-	web_closed: "reasonLate",
-	party_out_of_range: "reasonParty",
-	too_far: "reasonFar",
-	too_late: "reasonLate",
-	closed_day: "reasonClosed",
-	outside_hours: "reasonClosed",
-	course_unavailable: "reasonCourse",
-	course_cutoff: "reasonCourse",
-	course_sold_out: "reasonCourse",
-	no_table_for_party: "reasonParty",
-	change_deadline_passed: "reasonDeadline",
-	invalid_transition: "reasonGone",
-	unavailable: "reasonOther",
-};
-const CODE_TEXT: Partial<Record<ErrorCode, MessageKey>> = {
-	NEW_CONSENT_REQUIRED: "reasonConsent",
-	TOO_MANY_REQUESTS: "errorBusy",
-	TOO_MANY_ATTEMPTS: "errorBusy",
-};
 /** 失敗を客に見せる 1 文にする。店の中の事情（どの卓が、どの予約が）は API が返さない */
 export function guestProblem(error: unknown): MessageKey {
 	if (!isApiError(error)) return "reasonOther";
 	const { code, kind } = error;
-	const known = REASON_TEXT[code as GuestReason] ?? CODE_TEXT[code as ErrorCode];
-	if (known) return known;
+	const problem = guestProblemOf(code);
+	if (problem) return `reason${problem}`;
 	if (kind === "offline") return "errorOffline";
-	if (kind === "rate_limited") return "errorBusy";
+	if (kind === "rate_limited" || code === "TOO_MANY_ATTEMPTS") return "errorBusy";
 	return kind === "server" || kind === "timeout" || kind === "maintenance" ? "errorServer" : "reasonOther";
 }
 export const isReason = (error: unknown, ...reasons: readonly GuestReason[]): boolean =>

@@ -5,6 +5,8 @@
  * 同じ店なのに案内が食い違う。空席の判定そのものは API が返した答えだけを使い、ここでは並べ替えと言い換えしかしない。
  */
 
+import type { GuestReason } from "../contracts/errors";
+
 const MINUTE = 60_000;
 
 // ==== 空き時刻 ====
@@ -141,6 +143,40 @@ export function googleCalendarUrl(entry: CalendarEntry): string {
 	if (entry.location) query.set("location", entry.location);
 	return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
+
+// ==== 受けられない理由 ====
+
+/** 客に見せる 1 文の種類。文そのものは、画面が言語ごとに持つ（店の中の事情は API が返さない） */
+export type GuestProblem =
+	| "Full"
+	| "Party"
+	| "Late"
+	| "Far"
+	| "Closed"
+	| "Course"
+	| "Deadline"
+	| "Gone"
+	| "Consent"
+	| "Other";
+const PROBLEM_OF: Record<GuestReason, GuestProblem> = {
+	full: "Full",
+	web_closed: "Late",
+	party_out_of_range: "Party",
+	too_far: "Far",
+	too_late: "Late",
+	closed_day: "Closed",
+	outside_hours: "Closed",
+	course_unavailable: "Course",
+	course_cutoff: "Course",
+	course_sold_out: "Course",
+	no_table_for_party: "Party",
+	change_deadline_passed: "Deadline",
+	invalid_transition: "Gone",
+	unavailable: "Other",
+};
+/** API の断りの言葉から。通信やサーバーの失敗など、予約の理由でないものは null */
+export const guestProblemOf = (code: string | null | undefined): GuestProblem | null =>
+	code === "NEW_CONSENT_REQUIRED" ? "Consent" : (PROBLEM_OF[code as GuestReason] ?? null);
 
 // ==== 連絡先 ====
 
