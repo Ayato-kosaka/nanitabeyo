@@ -30,7 +30,7 @@
 
 `--target` で選ぶ。スキーマ名・店の画面のリンク・確認用の SQL が一緒に変わる。
 本番は `--confirm-production` も要る（既定のまま打ち間違えて本番へ起票しないため）。
-開発分は題の頭に `[開発]` が付く。開発用の DB を分けたあとは、開発でも `--schema public` を渡す。
+開発分は Issue の題名の先頭に `[開発]` が付く。開発用の DB を分けたあとは、開発でも `--schema public` を渡す。
 
 ## 二重起票を防ぐ仕組み
 
@@ -68,7 +68,7 @@ LOGGER = logging.getLogger(__name__)
 
 GITHUB_API = os.getenv("GITHUB_API_URL", "https://api.github.com")
 
-# 向き先ごとの既定値。店の画面の URL は docs/specs/deploy-branches.md の配信先と同じもの
+# 環境ごとの既定値。店の画面の URL は docs/specs/deploy-branches.md の配信先と同じもの
 TARGETS = {
     "development": {"schema": "dev", "web_base_url": "https://nanitabeyo-dev.web.app", "title_prefix": "[開発] "},
     "production": {"schema": "public", "web_base_url": "https://app.nanitabeyo.net", "title_prefix": ""},
@@ -223,7 +223,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     # ⚠️ 既定値を置かない。どちらの環境かを、打つ人に必ず書かせる
     parser.add_argument("--target", required=True, choices=sorted(TARGETS))
-    parser.add_argument("--schema", choices=["dev", "public"], help="省略すると向き先ごとの既定値")
+    parser.add_argument("--schema", choices=["dev", "public"], help="省略すると環境ごとの既定値")
     parser.add_argument(
         "--confirm-production",
         action="store_true",
@@ -238,7 +238,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repo", default="Ayato-kosaka/nanitabeyo")
     parser.add_argument(
         "--web-base-url",
-        help="Issue に貼る店の画面のリンクの基点。省略すると向き先ごとの既定値",
+        help="Issue に貼る店の画面のリンクの基点。省略すると環境ごとの既定値",
     )
     parser.add_argument(
         "--dry-run",
@@ -285,8 +285,9 @@ def file_reports(args: argparse.Namespace, connection, token: str) -> int:
         with conn.cursor() as cur:
             if args.dry_run:
                 # ⚠️ dry-run では **DB 側も読み取り専用に固定する**。
-                # 「書かないつもり」をコードの流れだけで守らない
-                cur.execute("SET default_transaction_read_only = on")
+                # 「書かないつもり」をコードの流れだけで守らない。
+                # `default_transaction_read_only` は «次の» トランザクションからしか効かないので使わない
+                cur.execute("SET TRANSACTION READ ONLY")
             cur.execute(f'SET search_path TO "{args.schema}", extensions')
             cur.execute(PENDING_SQL, {"limit": args.limit})
             rows = cur.fetchall()

@@ -167,6 +167,11 @@ jobs:
             echo "::error::public への実適用には confirm_public=true が必要です。"
             exit 1
           fi
+          # 承認は migration 1 本ごとに取る。終わりを空にすると、承認を得ていない後ろのファイルまで当たる
+          if [ -z "${TO_FILE// /}" ]; then
+            echo "::error::public への実適用には to_file が必要です（1 本だけ流すときは from_file と同じ名前）。"
+            exit 1
+          fi
 
       - name: pnpm をセットアップ
         uses: pnpm/action-setup@v4

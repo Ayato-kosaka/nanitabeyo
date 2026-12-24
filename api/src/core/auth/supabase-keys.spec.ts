@@ -22,7 +22,7 @@ function newKey(kid: string) {
   };
 }
 
-describe('#2194 ログイン用トークンの鍵の選び方', () => {
+describe('ログイン用トークンの鍵の選び方', () => {
   const first = newKey('k1');
   let clock: number;
   let load: jest.Mock;
@@ -73,14 +73,14 @@ describe('#2194 ログイン用トークンの鍵の選び方', () => {
     expect(await find({ alg: 'ES256', kid: 'k2' })).not.toBeNull();
   });
 
-  it('取得に失敗している間は、手元の控えで続ける', async () => {
+  it('取得に失敗している間は、前に取得した鍵で続ける', async () => {
     await find({ alg: 'ES256', kid: 'k1' });
     load.mockRejectedValue(new Error('down'));
     clock += 60 * 60_000;
     expect(await find({ alg: 'ES256', kid: 'k1' })).not.toBeNull();
   });
 
-  it('同時に届いた最初のリクエストは、1 回の取得を分け合う', async () => {
+  it('同時に届いた最初のリクエストは、1 回の取得を共有する', async () => {
     const keys = await Promise.all(
       Array.from({ length: 20 }, () => find({ alg: 'ES256', kid: 'k1' })),
     );

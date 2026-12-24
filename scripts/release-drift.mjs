@@ -1,4 +1,4 @@
-// #2197 本番に出ている版と main の差を測り、1 本の Issue に書く。
+// #2208 本番に出ている版と main の差を測り、1 本の Issue に書く。
 //
 //   node scripts/release-drift.mjs --dry-run    測って表示するだけ（Issue に触らない）
 //   node scripts/release-drift.mjs --start      Issue を作って始める（あれば書き換える）
@@ -183,7 +183,7 @@ export function render(rows, { mainSha, now = Date.now() }) {
 	return lines.join("\n");
 }
 
-/** 自分が作った開いている Issue。印だけで探すと、公開リポジトリなので誰でも偽物を置ける */
+/** 自分が作った開いている Issue。識別用のコメントだけで探すと、公開リポジトリなので誰でも偽物を置ける */
 async function findIssue(api) {
 	const issues = await api("/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100");
 	return issues.find((issue) => !issue.pull_request && issue.body?.startsWith(MARKER)) ?? null;

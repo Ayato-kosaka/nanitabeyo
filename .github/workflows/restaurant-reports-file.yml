@@ -73,7 +73,7 @@ jobs:
       DB_SCHEMA: ${{ vars.DB_SCHEMA || (inputs.target == 'production' && 'public' || 'dev') }}
       LIMIT: ${{ inputs.limit }}
     steps:
-      # 本番へ届くものは main からだけ流す（docs/specs/deploy-branches.md）。逃げ道を作らない
+      # 本番へ届くものは main からだけ流す（docs/specs/deploy-branches.md）。例外を設けない
       - name: "🔒 production は main からのみ"
         if: inputs.target == 'production' && github.ref_name != 'main'
         env:
@@ -119,7 +119,7 @@ jobs:
       LIMIT: ${{ inputs.limit }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      # 本番へ届くものは main からだけ流す（docs/specs/deploy-branches.md）。逃げ道を作らない
+      # 本番へ届くものは main からだけ流す（docs/specs/deploy-branches.md）。例外を設けない
       - name: "🔒 production は main からのみ"
         if: inputs.target == 'production' && github.ref_name != 'main'
         env:

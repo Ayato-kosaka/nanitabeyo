@@ -9,7 +9,7 @@
 #   接続先は scripts/local-business/db.sh と同じ環境変数（PGHOST / PGPORT / PGUSER / PGPASSWORD）。
 #   自分用の DB を作り、終わったら消す。
 #
-# 【設計】ここで一番大事なのは «通ること» ではなく «落ちるべきときに落ちること»。
+# 【設計】ここで一番大事なのは «通ること» ではなく «止めるべきときに止まること»。
 # api-deploy.yml の検査は、壊れたまま 3 か月のあいだ緑だった（#1946）。
 # =============================================================================
 set -uo pipefail
@@ -64,10 +64,10 @@ with_change() { # with_change <DDL> … その変更だけを入れて検査し�
   ready "$READY"
 }
 check "全部の migration を当てた DB は通る" ok "満たしています" ready "$READY"
-check "空の DB は落ちる" ng "表 dev.restaurants が無い" ready "$EMPTY"
+check "空の DB は止まる" ng "表 dev.restaurants が無い" ready "$EMPTY"
 check "--allow-behind なら空の DB でも続ける" ok "allow_schema_behind=true" ready "$EMPTY" --allow-behind
 check "繋がらない DB は «足りている» と言わない" ng "比べられませんでした" ready "postgresql://nobody@localhost:1/none"
-check "接続文字列が無ければ落ちる" ng "DATABASE_URL" ready ""
+check "接続文字列が無ければ止まる" ng "DATABASE_URL" ready ""
 check "表が 1 つ足りない" ng "表 dev.share_links が無い" with_change 'DROP TABLE dev.share_links CASCADE'
 check "列が 1 つ足りない" ng "列 dev.restaurants.image_path が無い" with_change 'ALTER TABLE dev.restaurants DROP COLUMN image_path'
 check "複数の変更がまとまった文でも、足りない列を拾う" ng "列 dev.restaurants.image_path が無い" \
@@ -122,9 +122,9 @@ check "指定なしは全部" ok "" same "t1 t2 t3" list
 check "ここから" ok "" same "t2 t3" list 20260102T0000_t2.sql
 check "ここから ここまで" ok "" same "t1 t2" list 20260101T0000_t1.sql 20260102T0000_t2.sql
 check "1 本だけ" ok "" same "t2" list 20260102T0000_t2.sql 20260102T0000_t2.sql
-check "名前の打ち間違いは «全部流す» にならず落ちる" ng "見つかりません" list 20260102T0000_typo.sql
-check "終わりの打ち間違いも落ちる" ng "見つかりません" list 20260101T0000_t1.sql 20260102T0000_typo.sql
-check "終わりが始まりより前なら落ちる" ng "より前" list 20260103T0000_t3.sql 20260101T0000_t1.sql
+check "名前の打ち間違いは «全部流す» にならず止まる" ng "見つかりません" list 20260102T0000_typo.sql
+check "終わりの打ち間違いも止まる" ng "見つかりません" list 20260101T0000_t1.sql 20260102T0000_typo.sql
+check "終わりが始まりより前なら止まる" ng "より前" list 20260103T0000_t3.sql 20260101T0000_t1.sql
 check "パスを渡しても外のファイルは選べない" ng "見つかりません" list "../m/20260101T0000_t1.sql"
 
 apply() { DATABASE_URL="$EMPTY" DB_SCHEMA=dev MIGRATION_DIR="$WORK/m" bash scripts/apply-migration.sh "$@"; }

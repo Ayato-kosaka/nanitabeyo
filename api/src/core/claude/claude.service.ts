@@ -28,8 +28,8 @@ import {
 const EXPECTED_RECOMMENDATIONS_COUNT = 10;
 
 /**
- * #2194 【設計】提供が終わった型番のままだと 404 になり、海外の地点の提案が 0 件になる。
- * この型番は temperature などを受け付けない（既定値以外は 400）。出方の幅は指示文で決める。
+ * 【設計】提供が終わったモデルのままだと 404 になり、海外の地点の提案が 0 件になる。
+ * いまのモデルは temperature などを受け付けない（既定値以外は 400）。提案のばらつきはプロンプトで決める。
  */
 const CLAUDE_MODEL = 'claude-haiku-5-5';
 
@@ -98,7 +98,7 @@ ${params.restrictions ? `Restrictions: ${params.restrictions}` : ''}`;
     // Claude API request with tool calling
     const requestPayload: ClaudeMessageRequest = {
       model: CLAUDE_MODEL,
-      // 同じ文でも前の型番より数えるトークンが 3 割ほど多い。途中で切れないよう余裕を取る
+      // 同じ文でも前のモデルよりトークン数が多く数えられる。途中で切れないよう余裕を取る
       max_tokens: 8192,
       system: systemPrompt,
       messages: [

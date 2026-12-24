@@ -6,7 +6,7 @@
    （そもそも SELECT していないことを SQL の形で確かめる）
 2. **二重起票しない**（マーカーによる索引。DB の NULL だけを根拠にしない）
 3. **`--limit` を省略できない**（溜まった報告を一度に全部起票しない）
-4. **うっかり本番へ起票しない**（向き先は省略できず、本番は明示の印も要る）
+4. **うっかり本番へ起票しない**（環境は省略できず、本番は `--confirm-production` も要る）
 5. **DB のエラーの中身をログへ出さない**（ログも public）
 
 実際の DB と偽の GitHub に対して流す確認は `check_against_database.py`。
@@ -152,7 +152,7 @@ class WriteGuardTest(unittest.TestCase):
 
     def test_dry_run_pins_the_transaction_read_only(self) -> None:
         source = MODULE_PATH.read_text(encoding="utf-8")
-        self.assertIn("SET default_transaction_read_only = on", source)
+        self.assertIn('cur.execute("SET TRANSACTION READ ONLY")', source)
 
     def test_commits_one_report_at_a_time(self) -> None:
         """まとめて commit すると «Issue は立っているのに DB は NULL» が大量に残る。"""
