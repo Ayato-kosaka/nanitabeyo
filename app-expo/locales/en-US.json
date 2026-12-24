@@ -810,7 +810,7 @@
 				"opening_hours": "Correct opening hours"
 			},
 			"valuePlaceholder": {
-				"name": "e.g. Joe's Diner",
+				"name": "e.g. 〇〇 Restaurant",
 				"opening_hours": "e.g. Mon–Fri 11:00–14:00 / 17:00–22:00, closed weekends"
 			},
 			"submit": "Send",

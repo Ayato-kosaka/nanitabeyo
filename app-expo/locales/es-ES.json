@@ -810,7 +810,7 @@
 				"opening_hours": "Horario correcto"
 			},
 			"valuePlaceholder": {
-				"name": "Ej.: Casa Pepe",
+				"name": "Ej.: Restaurante 〇〇",
 				"opening_hours": "Ej.: lun–vie 11:00–14:00 / 17:00–22:00, cerrado fines de semana"
 			},
 			"submit": "Enviar",

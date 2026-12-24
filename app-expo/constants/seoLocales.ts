@@ -58,7 +58,7 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 		description:
 			"食べたい料理の写真を 1 枚選ぶと、近くの店が出てきます。友達と投票して決めることもできます。無料、日本国内のお店に対応。",
 		image: `${WEB_BASE_URL}/og/ja-JP.jpg`,
-		imageAlt: "なに食べよ 比べる前に、今日の店が決まる。右側は、場所・時間帯・だれと行くかを選ぶアプリの画面。",
+		imageAlt: "なに食べよ 比べる前に、今日の店が決まる。右側は、場所と時間帯を選ぶアプリの画面。",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["ja-JP"],
 	},
 	"en-US": {
@@ -67,7 +67,7 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 			"Choose one dish photo that looks good and see restaurants nearby that serve it. You can also vote with friends. Free, for restaurants in Japan.",
 		image: `${WEB_BASE_URL}/og/en-US.jpg`,
 		imageAlt:
-			"CraveCatch. Skip the comparing, just pick a dish. Next to it, the app screen for choosing a place, a time and who you are eating with.",
+			"CraveCatch. Skip the comparing, just pick a dish. Next to it, the app screen for choosing a place and a time of day.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["en-US"],
 	},
 	"fr-FR": {
@@ -76,14 +76,14 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 			"Choisissez la photo d’un plat qui vous fait envie : l’application affiche les restaurants proches qui le servent. Vous pouvez aussi voter entre amis. Gratuit, pour les restaurants au Japon.",
 		image: `${WEB_BASE_URL}/og/fr-FR.jpg`,
 		imageAlt:
-			"CraveCatch. Choisissez un plat, pas une liste. À côté, l’écran de l’application où l’on indique le lieu, le moment et avec qui l’on mange.",
+			"CraveCatch. Choisissez un plat, pas une liste. À côté, l’écran de l’application où l’on indique le lieu et le moment du repas.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["fr-FR"],
 	},
 	"zh-CN": {
 		title: "CraveCatch｜先选想吃的菜，再找日本的餐厅",
 		description: "选一张想吃的菜品照片，就会显示附近的餐厅。也可以和朋友投票决定。免费使用，仅支持日本国内的餐厅。",
 		image: `${WEB_BASE_URL}/og/zh-CN.jpg`,
-		imageAlt: "CraveCatch 不用反复比较，先选想吃的菜。旁边是选择地点、时段和同行的人的应用画面。",
+		imageAlt: "CraveCatch 不用反复比较，先选想吃的菜。旁边是选择地点和时段的应用画面。",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["zh-CN"],
 	},
 	"ar-SA": {
@@ -91,7 +91,7 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 		description:
 			"اختر صورة الطبق الذي تشتهيه لتظهر لك المطاعم القريبة التي تقدّمه. يمكنك أيضًا التصويت مع أصدقائك. مجاني، ويشمل المطاعم داخل اليابان.",
 		image: `${WEB_BASE_URL}/og/ar-SA.jpg`,
-		imageAlt: "CraveCatch. اختر طبقًا بدل مقارنة المطاعم. وبجانبه شاشة التطبيق لاختيار المكان والوقت ومن سيأكل معك.",
+		imageAlt: "CraveCatch. اختر طبقًا بدل مقارنة المطاعم. وبجانبه شاشة التطبيق لاختيار المكان والوقت.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["ar-SA"],
 	},
 	"ko-KR": {
@@ -99,7 +99,7 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 		description:
 			"먹고 싶은 요리 사진을 한 장 고르면 가까운 식당이 나옵니다. 친구들과 투표해서 정할 수도 있어요. 무료이며, 일본 내 식당을 지원합니다.",
 		image: `${WEB_BASE_URL}/og/ko-KR.jpg`,
-		imageAlt: "CraveCatch 비교는 그만, 먹고 싶은 요리부터. 옆에는 장소와 시간대, 함께 갈 사람을 고르는 앱 화면.",
+		imageAlt: "CraveCatch 비교는 그만, 먹고 싶은 요리부터. 옆에는 장소와 시간대를 고르는 앱 화면.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["ko-KR"],
 	},
 	"es-ES": {
@@ -108,7 +108,7 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 			"Elige la foto del plato que te apetece y verás restaurantes cercanos que lo sirven. También puedes votar con tus amigos. Gratis, para restaurantes en Japón.",
 		image: `${WEB_BASE_URL}/og/es-ES.jpg`,
 		imageAlt:
-			"CraveCatch. Elige un plato, no una lista. Al lado, la pantalla de la app para indicar el lugar, la hora y con quién vas a comer.",
+			"CraveCatch. Elige un plato, no una lista. Al lado, la pantalla de la app para indicar el lugar y el momento del día.",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["es-ES"],
 	},
 	"hi-IN": {
@@ -116,8 +116,7 @@ export const DEFAULT_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, SeoData> = {
 		description:
 			"जो डिश खाने का मन हो उसकी एक फ़ोटो चुनें, और आस-पास के रेस्टोरेंट दिख जाएँगे। दोस्तों के साथ वोट करके भी तय कर सकते हैं। मुफ़्त, जापान के रेस्टोरेंट के लिए।",
 		image: `${WEB_BASE_URL}/og/hi-IN.jpg`,
-		imageAlt:
-			"CraveCatch. तुलना छोड़ें, बस एक डिश चुनें। साथ में ऐप की वह स्क्रीन जहाँ जगह, समय और किसके साथ जाना है चुनते हैं।",
+		imageAlt: "CraveCatch. तुलना छोड़ें, बस एक डिश चुनें। साथ में ऐप की वह स्क्रीन जहाँ जगह और समय चुनते हैं।",
 		siteName: SITE_NAME_BY_PUBLIC_LOCALE["hi-IN"],
 	},
 };
@@ -159,7 +158,7 @@ export const VOTE_SEO_BY_PUBLIC_LOCALE: Record<PublicLocale, Pick<SeoData, "titl
 	},
 	"zh-CN": {
 		title: "和朋友一起投票，决定今天吃什么",
-		description: "看着菜品照片点一下就能投票。大家投完之后，就能查看附近供应这道菜的餐厅。",
+		description: "看着候选菜品的照片，点一下就能投票。大家投完后，打开得票最高的那道菜，就能查看附近供应这道菜的餐厅。",
 	},
 	"ar-SA": {
 		title: "صوّت مع أصدقائك لتحديد ما ستأكلونه",
@@ -205,5 +204,6 @@ export function resolveStaticSeoForPath(locale: PublicLocale, pathname: string):
 	if (!VOTE_PATH_PATTERN.test(pathname)) return base;
 
 	const vote = VOTE_SEO_BY_PUBLIC_LOCALE[locale];
-	return { ...base, title: vote.title, description: vote.description, imageAlt: vote.title };
+	// 絵はロケール既定のまま（上の ⚠️）なので、絵の説明も差し替えない
+	return { ...base, title: vote.title, description: vote.description };
 }

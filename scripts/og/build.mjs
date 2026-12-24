@@ -3,7 +3,8 @@
 #2194 【設計】共有画像（app-expo/public/og/<ロケール>.jpg）と、紹介の 2 枚目の絵を焼く。
 
 - 共有画像の右側は «いまのアプリの画面» を撮ったもの。描き起こした画面は、アプリが変わった日から嘘になる。
-- 料理の写真は使わない。権利の記録がある料理写真がリポジトリに無いため、写真に頼らない «さがす» 画面を使う。
+- 写真は 1 枚も入れない。出どころの記録がある写真がリポジトリに無い（料理も «だれと行く？» の人物も）。
+  そのため «さがす» 画面の、場所と時間帯までを切り出す。写真が枠に入ったら止まる。
 - 8 言語ぶん必ず揃える。1 枚でも欠けると、その言語の共有カードが絵ごと出ない。
 - 店名・場所は出さない（場所は «現在地»）。出すなら «見本» と読める名前だけにする。
 
@@ -82,7 +83,7 @@ const LOCALES = {
 		font: "Noto Sans",
 		brand: "CraveCatch",
 		head: ["Elige un plato,", "no una lista."],
-		body: "Elige la foto que te apetece y verás\ndónde comerlo cerca de ti.",
+		body: "Elige la foto del plato que te apetece\ny verás dónde comerlo cerca de ti.",
 		note: "Gratis. Para restaurantes en Japón.",
 	},
 	"hi-IN": {
@@ -149,9 +150,11 @@ const SESSION = {
 	refresh_token: "sample",
 	user: USER,
 };
+/** 時間帯の札の下に残す余白。次の見出し（«だれと行く？»）が入らない幅 */
+const SCREEN_PADDING = 22;
 const POSITION = { latitude: 35.6812, longitude: 139.7671 };
 
-/** «さがす» 画面を、場所・夜ごはん・友達と を選んだ状態で撮る */
+/** «さがす» 画面の上側（場所と時間帯まで）を、現在地・夜ごはん を選んだ状態で撮る */
 async function captureSearch(browser, locale) {
 	const context = await browser.newContext({
 		viewport: { width: 430, height: 932 },
@@ -194,7 +197,13 @@ async function captureSearch(browser, locale) {
 	});
 	await page.getByTestId("search-current-location-button").click();
 	await page.getByTestId("search-time-slot-dinner").click();
-	await page.getByTestId("search-scene-friends").click();
+	// 画面は右から左の並びに対応していない（app-expo/lib/rtlLocales.ts）。見出しの行だけ «必須» の札が
+	// 文字に貼り付いて崩れるので、その行を外した残りを使う。画面が対応したら、この 3 行を消す
+	if (locale === "ar-SA") {
+		await page.addStyleTag({
+			content: '[data-testid="search-scroll-view"] div:has(> [role="heading"]){display:none!important}',
+		});
+	}
 	await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(1200);
@@ -202,7 +211,11 @@ async function captureSearch(browser, locale) {
 		[...document.querySelectorAll("*")].some((element) => element.scrollLeft !== 0),
 	);
 	if (slid) throw new Error(`${locale}: 画面が横にずれています（はみ出している部品がある）`);
-	const shot = await page.screenshot();
+	const slot = await page.getByTestId("search-time-slot-dinner").boundingBox();
+	const height = Math.round(slot.y + slot.height + SCREEN_PADDING);
+	const photo = await page.getByTestId("search-scene-solo").boundingBox();
+	if (height > photo.y) throw new Error(`${locale}: 切り出す枠に «だれと行く？» の写真が入ります`);
+	const shot = await page.screenshot({ clip: { x: 0, y: 0, width: 430, height } });
 	await context.close();
 	return shot;
 }
@@ -217,13 +230,13 @@ ${fontFaces(copy.font, "Og Sans")}
 ${copy.font === "Noto Sans" ? "" : fontFaces("Noto Sans", "Og Latin")}
 *{box-sizing:border-box;margin:0}
 body{width:1200px;height:630px;overflow:hidden;background:#F8F9FA;color:#111827;font-family:"Og Sans","Og Latin",sans-serif;display:flex}
-.copy{width:700px;padding:0 0 0 72px;display:flex;flex-direction:column;justify-content:center;padding-inline:72px 24px}
+.copy{width:656px;display:flex;flex-direction:column;justify-content:center;padding-inline:72px 12px}
 .brand{display:flex;align-items:center;gap:16px;font-size:30px;font-weight:700}
 .brand img{width:60px;height:60px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #E5E7EB}
 h1{margin-top:44px;font-size:${copy.font === "Noto Sans" ? 54 : 62}px;line-height:1.28;font-weight:800;white-space:nowrap}
 .body{margin-top:28px;font-size:28px;line-height:1.6;color:#374151;white-space:pre}
 .note{margin-top:30px;font-size:22px;line-height:1.5;color:#6B7280}
-.screen{position:relative;width:428px;height:600px;margin-top:32px;border-radius:36px 36px 0 0;overflow:hidden;background:#fff;box-shadow:0 0 0 1px #D1D5DB,0 18px 48px rgb(17 24 39/.14)}
+.screen{width:496px;align-self:center;border-radius:32px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px #D1D5DB,0 18px 48px rgb(17 24 39/.14)}
 .screen img{display:block;width:100%}
 </style><div class="copy"><div class="brand"><img src="data:image/webp;base64,${icon}" alt=""><span>${escapeHtml(copy.brand)}</span></div>
 <h1>${copy.head.map(escapeHtml).join("<br>")}</h1><p class="body">${escapeHtml(copy.body)}</p><p class="note">${escapeHtml(copy.note)}</p></div>

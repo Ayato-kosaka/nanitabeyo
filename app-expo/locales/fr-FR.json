@@ -810,7 +810,7 @@
 				"opening_hours": "Horaires corrects"
 			},
 			"valuePlaceholder": {
-				"name": "Ex. : Chez Paul",
+				"name": "Ex. : Restaurant 〇〇",
 				"opening_hours": "Ex. : lun–ven 11h00–14h00 / 17h00–22h00, fermé le week-end"
 			},
 			"submit": "Envoyer",
