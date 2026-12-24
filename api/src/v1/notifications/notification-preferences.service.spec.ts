@@ -82,6 +82,8 @@ describe('#1510 SET-02 通知カテゴリ別の受信設定', () => {
         { category: 'likes', enabled: true },
         { category: 'saves', enabled: true },
         { category: 'group_votes', enabled: true },
+        { category: 'bookings', enabled: true },
+        { category: 'visit_followups', enabled: true },
       ]);
     });
 
@@ -96,6 +98,8 @@ describe('#1510 SET-02 通知カテゴリ別の受信設定', () => {
         { category: 'likes', enabled: false },
         { category: 'saves', enabled: true },
         { category: 'group_votes', enabled: true },
+        { category: 'bookings', enabled: true },
+        { category: 'visit_followups', enabled: true },
       ]);
     });
   });
