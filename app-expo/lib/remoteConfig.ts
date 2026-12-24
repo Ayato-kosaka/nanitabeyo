@@ -239,7 +239,9 @@ const fetchStaticMasterFromCDN = async <T extends keyof Database["dev"]["Tables"
 	tableName: T,
 ): Promise<TableRow<T>[]> => {
 	// CDN の URL を組み立て
-	const cdnUrl = `https://${Env.CDN_PUBLIC_HOST}/${Env.GCS_STATIC_MASTER_DIR_PATH}${tableName}.json`;
+	// #2194 本番・開発の値はホスト名だけ。手元と試験は http の配信をスキームごと書ける（例: http://localhost:4400）
+	const cdnOrigin = /^https?:\/\//.test(Env.CDN_PUBLIC_HOST) ? Env.CDN_PUBLIC_HOST : `https://${Env.CDN_PUBLIC_HOST}`;
+	const cdnUrl = `${cdnOrigin}/${Env.GCS_STATIC_MASTER_DIR_PATH}${tableName}.json`;
 
 	const res = await fetchJsonWithTimeout(cdnUrl, REMOTE_CONFIG_FETCH_TIMEOUT_MS);
 	if (!res.ok) {

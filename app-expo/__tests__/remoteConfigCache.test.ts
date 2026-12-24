@@ -94,6 +94,24 @@ describe("#1092 PR3 Remote Config の永続キャッシュ（stale-while-revalid
 		expect(getRemoteConfigSource()).toBe("network");
 	});
 
+	it.each([
+		["cdn.example.test", "https://cdn.example.test/static/config.json"],
+		["http://localhost:4400", "http://localhost:4400/static/config.json"],
+	])("配信元が %s なら %s を読む", async (host, expected) => {
+		const { Env } = jest.requireMock("../constants/Env");
+		const original = Env.CDN_PUBLIC_HOST;
+		Env.CDN_PUBLIC_HOST = host;
+		try {
+			const { initRemoteConfig } = loadRemoteConfig();
+			const fetchMock = jest.fn().mockResolvedValue(cdnResponse({}));
+			global.fetch = fetchMock as any;
+			await initRemoteConfig();
+			expect(fetchMock.mock.calls[0][0]).toBe(expected);
+		} finally {
+			Env.CDN_PUBLIC_HOST = original;
+		}
+	});
+
 	it("保存値に無いキーは埋め込み既定値で埋まる（undefined を配らない）", async () => {
 		const { REMOTE_CONFIG_STORAGE_KEY, DEFAULT_REMOTE_CONFIG } = loadRemoteConfig();
 		await seedStorage(REMOTE_CONFIG_STORAGE_KEY, { v1_search_result_restaurants_number: "12" });
