@@ -12,6 +12,10 @@ import { ApiError, kindFromStatus } from "./errors";
  */
 const TIMEOUT_MS = 30_000;
 const MAX_RETRY_AFTER_MS = 5_000;
+const SECOND_FACTOR_STEPS: Readonly<Record<string, "verify" | "setup">> = {
+	SECOND_FACTOR_REQUIRED: "verify",
+	SECOND_FACTOR_SETUP_REQUIRED: "setup",
+};
 
 /** `authorization` と、共用端末なら操作者の鍵 `x-staff-session` */
 export type AuthHeaders = Readonly<Record<string, string>>;
@@ -22,12 +26,15 @@ export type AuthHooks = {
 	refreshHeaders: () => Promise<AuthHeaders | null>;
 	/** 401 で断られた。code は BUSINESS_SESSION_EXPIRED / DEVICE_REVOKED / STAFF_PIN_REQUIRED など */
 	onUnauthorized: (code: string | null) => void;
+	/** 6 桁を聞く窓を出す。通ったら true */
+	onSecondFactor: (step: "verify" | "setup") => Promise<boolean>;
 };
 
 const noAuth: AuthHooks = {
 	getHeaders: async () => null,
 	refreshHeaders: async () => null,
 	onUnauthorized: () => {},
+	onSecondFactor: async () => false,
 };
 let auth: AuthHooks = noAuth;
 export function connectAuth(hooks: AuthHooks): () => void {
@@ -91,10 +98,12 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 	const method = request.method ?? "GET";
 	const controller = new AbortController();
 	let endedBy: "timeout" | "caller" | null = null;
-	const timer = setTimeout(() => {
-		endedBy = "timeout";
-		controller.abort();
-	}, request.timeoutMs ?? TIMEOUT_MS);
+	const startTimer = () =>
+		setTimeout(() => {
+			endedBy = "timeout";
+			controller.abort();
+		}, request.timeoutMs ?? TIMEOUT_MS);
+	let timer = startTimer();
 	const onCallerAbort = () => {
 		endedBy = "caller";
 		controller.abort();
@@ -124,6 +133,7 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 		if (!request.isPublic && headers === null) {
 			throw new ApiError({ kind: "session_expired", code: "UNAUTHENTICATED" });
 		}
+		let hasAskedSecondFactor = false;
 		for (let attempt = 0; ; attempt++) {
 			let response: Response;
 			try {
@@ -157,6 +167,18 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
 			if (!response.ok) {
 				const error = await toApiError(response);
 				if (error.kind === "session_expired" && !request.isPublic) auth.onUnauthorized(error.code);
+				const step = SECOND_FACTOR_STEPS[error.code ?? ""];
+				if (step && !request.isPublic && !hasAskedSecondFactor) {
+					// 断られただけで何も書かれていないので、通ったら POST も送り直してよい。打っている間は時間を数えない
+					hasAskedSecondFactor = true;
+					clearTimeout(timer);
+					const isPassed = await auth.onSecondFactor(step);
+					timer = startTimer();
+					if (isPassed) {
+						headers = await auth.getHeaders();
+						continue;
+					}
+				}
 				throw error;
 			}
 			if (response.status === 204) return undefined as T;

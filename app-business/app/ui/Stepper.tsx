@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useFieldProps } from "./Field";
@@ -27,6 +28,8 @@ export function Stepper({
 }) {
 	const t = useT(uiMessages);
 	const field = useFieldProps();
+	// 打っている途中の字。1 字ごとに範囲へ丸めると、15 以上の欄に «90» が打てない（9 → 15 → 150 になる）
+	const [draft, setDraft] = useState<string | null>(null);
 	const clamp = (next: number) => Math.min(max, Math.max(min, next));
 	const button =
 		"flex size-tap shrink-0 items-center justify-center text-ink hover-fine:bg-surface-2 active:bg-surface-2 disabled:text-ink-disabled disabled:hover-fine:bg-transparent";
@@ -51,10 +54,17 @@ export function Stepper({
 					{...field}
 					aria-label={label}
 					inputMode="numeric"
-					value={value}
+					value={draft ?? value}
 					onChange={(event) => {
-						const next = Number(event.target.value.replace(/\D/g, ""));
-						onChange(clamp(next));
+						const text = event.target.value.normalize("NFKC").replace(/\D/g, "");
+						const next = Number(text);
+						const isInRange = text !== "" && next >= min && next <= max;
+						setDraft(text);
+						if (isInRange) onChange(next);
+					}}
+					onBlur={() => {
+						if (draft) onChange(clamp(Number(draft)));
+						setDraft(null);
 					}}
 					onFocus={(event) => event.target.select()}
 					className="w-9 bg-transparent text-right text-input font-bold text-ink outline-offset-0"

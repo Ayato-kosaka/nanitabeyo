@@ -403,7 +403,7 @@ const TODAY_SPECIALS: Draft[] = [
 ];
 
 /** 今日の夜に空けておく卓。動かす先が 1 つも無いと、お試しで何も試せない */
-const OPEN_TONIGHT: ReadonlySet<string> = new Set(["t-T9", "t-T10"]);
+const OPEN_TONIGHT: ReadonlySet<string> = new Set(["t-T6", "t-T11"]);
 
 export function buildDemoState(
 	serviceDate: string,

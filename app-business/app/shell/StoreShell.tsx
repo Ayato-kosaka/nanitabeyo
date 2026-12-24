@@ -11,11 +11,13 @@ import { StaffGate } from "./StaffGate";
 import { DemoStrip, StatusStrip } from "./StatusStrip";
 import { SyncNotices } from "./SyncNotices";
 import { TopBar } from "./TopBar";
+import { useDeviceHeartbeat } from "./useDeviceHeartbeat";
 
 /** 店の画面の枠。左の移動・上の帯・知らせの帯・スマホの下の移動。中身だけが画面ごとに替わる */
 export function StoreShell({ children }: { children: ReactNode }) {
 	const t = useT(navMessages);
 	const { isDemo } = useStore();
+	useDeviceHeartbeat();
 	const { pathname } = useLocation();
 	const screen = findScreen(pathname);
 	const { state } = useLedgerDay(useToday());
@@ -62,6 +64,13 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 	const access: Access = { can, isSharedDevice, isDemo };
 	if (screen.permission && !can(screen.permission)) {
 		return <NoPermission permissionLabel={permission(screen.permission)} />;
+	}
+	if (isSharedDevice && !screen.isOnSharedDevice) {
+		return isDemo ? (
+			<EmptyState title={t("notInDemo")} action={<LinkButton to="/login?mode=signup">{t("demoLeave")}</LinkButton>} />
+		) : (
+			<EmptyState title={t("notOnSharedDevice")} body={t("notOnSharedDeviceBody")} />
+		);
 	}
 	if (connection === "line_down" && !screen.worksOffline) {
 		return (

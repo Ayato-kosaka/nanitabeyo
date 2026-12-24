@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { applyUpdate, useIsUpdateReady } from "../lib/appUpdate";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
-import { useSession } from "../lib/session";
+import { useIsStaffPinNeeded, useSession } from "../lib/session";
 import { useStore } from "../lib/store";
 import { formatTime } from "../lib/time";
 import { navMessages } from "../nav/messages";
@@ -46,8 +46,9 @@ const stripButton =
 export function StatusStrip() {
 	const t = useT(shellMessages);
 	const nav = useT(navMessages);
-	const { store, isDemo } = useStore();
+	const { store, isDemo, openStaffPicker } = useStore();
 	const session = useSession();
+	const isStaffPinNeeded = useIsStaffPinNeeded();
 	const ledger = useLedger();
 	const status = useSyncStatus();
 	const isUpdateReady = useIsUpdateReady();
@@ -90,6 +91,19 @@ export function StatusStrip() {
 					</Link>
 				}>
 				{nav("reauth")}
+			</Strip>
+		);
+	}
+	if (isStaffPinNeeded && status.pendingCount > 0) {
+		return (
+			<Strip
+				testId="strip-pin"
+				action={
+					<button type="button" className={stripButton} onClick={openStaffPicker}>
+						{t("pinNeededAction")}
+					</button>
+				}>
+				{t("pinNeeded", { n: status.pendingCount })}
 			</Strip>
 		);
 	}

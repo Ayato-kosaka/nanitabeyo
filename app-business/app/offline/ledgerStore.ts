@@ -160,6 +160,7 @@ export class LedgerStore {
 			// 取りに行っている間に、続きの取り込みが先へ進んでいたら戻さない
 			if (!current || current.seq <= state.seq) this.setBase(state);
 			this.setConnection("online");
+			this.markSynced();
 		} catch (error) {
 			const failure = isApiError(error) ? error : new ApiError({ kind: "unknown" });
 			const entry = this.entries.get(serviceDate);
@@ -327,12 +328,18 @@ export class LedgerStore {
 		const wasDown = this.status.get().connection !== "online";
 		this.failures = 0;
 		this.setConnection("online");
-		this.patchStatus({ syncedMs: this.nowMs() });
-		void this.disk.writeMeta("syncedMs", this.nowMs()).catch(() => {});
+		this.markSynced();
 		this.channel?.postMessage("changed");
 		if (wasDown && sent > 0) this.notify({ kind: "sent", count: sent });
 		if (conflicts.length > 0) this.notify({ kind: "conflict", outcomes: conflicts });
 		if (rejected > 0) this.notify({ kind: "rejected", count: rejected });
+	}
+
+	private markSynced(): void {
+		const syncedMs = this.nowMs();
+		this.patchStatus({ syncedMs });
+		// 帯に出す時刻はサーバーの時計、何日つながっていないかは端末の時計で見る
+		this.track(this.disk.writeMeta("synced", { syncedMs, deviceMs: Date.now() }).catch(() => {}));
 	}
 
 	private async pull(): Promise<void> {
@@ -381,9 +388,9 @@ export class LedgerStore {
 
 	private async openDisk(): Promise<void> {
 		try {
-			const syncedMs = await this.disk.readMeta<number>("syncedMs");
-			if (syncedMs !== null && Date.now() - syncedMs > STALE_MS) await this.disk.redactAll();
-			this.patchStatus({ syncedMs });
+			const synced = await this.disk.readMeta<{ syncedMs: number; deviceMs: number }>("synced");
+			if (synced && Date.now() - synced.deviceMs > STALE_MS) await this.disk.redactAll();
+			this.patchStatus({ syncedMs: synced?.syncedMs ?? null });
 			this.setQueue(await this.disk.readQueue());
 			await this.pruneDays();
 		} catch {

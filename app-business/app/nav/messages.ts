@@ -92,6 +92,10 @@ export const navMessages = defineMessages(
 		demoReset: "はじめの状態に戻す",
 		demoResetDone: "はじめの状態に戻しました",
 		demoLeave: "店を登録する",
+		notInDemo: "お試しでは開けない画面です",
+		notOnSharedDevice: "この端末では開けない画面です",
+		notOnSharedDeviceBody:
+			"お金や会社の設定は、店の共用の端末には出しません。自分のログインで、別の端末から開いてください。",
 		needsConnection: "つながると使えます",
 		needsConnectionBody:
 			"この画面は、インターネットにつながっているときだけ開けます。台帳と受付箱は、そのまま使えます。",

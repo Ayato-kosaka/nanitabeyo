@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { Ellipsis, Plus } from "lucide-react";
-import { Link, NavLink } from "react-router";
+import { Link } from "react-router";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
@@ -41,7 +41,7 @@ export function Rail({ activeSection, counts }: { activeSection: Section["key"] 
 						{index > 0 && items[index - 1]!.section.group !== section.group && (
 							<span aria-hidden className="my-1 h-px w-8 shrink-0 bg-line" />
 						)}
-						<NavLink
+						<Link
 							to={to}
 							aria-current={isActive ? "page" : undefined}
 							className={cx(
@@ -51,7 +51,7 @@ export function Rail({ activeSection, counts }: { activeSection: Section["key"] 
 							<Icon aria-hidden className="size-[22px]" strokeWidth={isActive ? 2.25 : 1.75} />
 							{t(section.label)}
 							<Count value={counts[section.key]} />
-						</NavLink>
+						</Link>
 					</Fragment>
 				);
 			})}
@@ -72,7 +72,7 @@ export function PhoneNav({ activeSection, counts }: { activeSection: Section["ke
 		const isActive = section.key === activeSection;
 		const Icon = section.icon;
 		return (
-			<NavLink
+			<Link
 				key={section.key}
 				to={to}
 				aria-current={isActive ? "page" : undefined}
@@ -82,7 +82,7 @@ export function PhoneNav({ activeSection, counts }: { activeSection: Section["ke
 					<Count value={counts[section.key]} />
 				</span>
 				{t(section.label)}
-			</NavLink>
+			</Link>
 		);
 	};
 	return (

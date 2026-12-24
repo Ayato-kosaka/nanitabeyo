@@ -1,10 +1,11 @@
+import type { DeviceCredential } from "@shared/contracts/identity";
 import { apiFetch } from "../api";
 
 /**
  * #2197 店に置く共用の端末。人ではなく «端末» がログインしていて、押す人は番号（PIN）で切り替わる。
  * 登録: 店長の画面で 8 文字のコードを出す → この端末で打つ → 端末の鍵を受け取る。
  */
-export type DeviceCredential = { deviceId: string; key: string; name: string; storeId: string };
+export type { DeviceCredential };
 
 const KEY = "nb-business-device";
 export function readDevice(): DeviceCredential | null {

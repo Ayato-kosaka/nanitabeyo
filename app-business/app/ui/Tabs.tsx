@@ -1,6 +1,6 @@
 import { Tabs as RadixTabs } from "radix-ui";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { Link, useLocation } from "react-router";
 import { cx } from "../lib/cx";
 
 /** 文字 + 2px の下線。塗りの丸い形にしない（主ボタンと取り違える） */
@@ -63,18 +63,23 @@ export function LinkTabs({
 	items: readonly { to: string; label: string; count?: number; isActive?: boolean }[];
 	className?: string;
 }) {
+	const { pathname } = useLocation();
 	return (
 		<nav aria-label={label} className={cx("flex overflow-x-auto", className)}>
-			{items.map((item) => (
-				<NavLink
-					key={item.to}
-					to={item.to}
-					aria-current={item.isActive ? "page" : undefined}
-					className={({ isActive }) => cx(tab, "h-full", (item.isActive ?? isActive) ? on : off)}>
-					{item.label}
-					{item.count !== undefined && <Count value={item.count} />}
-				</NavLink>
-			))}
+			{items.map((item) => {
+				// NavLink は «その下の道» も開いている扱いにするので、使わない
+				const isActive = item.isActive ?? pathname === item.to;
+				return (
+					<Link
+						key={item.to}
+						to={item.to}
+						aria-current={isActive ? "page" : undefined}
+						className={cx(tab, "h-full", isActive ? on : off)}>
+						{item.label}
+						{item.count !== undefined && <Count value={item.count} />}
+					</Link>
+				);
+			})}
 		</nav>
 	);
 }

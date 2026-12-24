@@ -1,16 +1,35 @@
 import { X } from "lucide-react";
 import { AlertDialog, Dialog as RadixDialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { Button, IconButton } from "./Button";
 import { uiMessages } from "./messages";
 
-/** 開いた面そのものに合わせる。× に合わせると枠だけが目立ち、欄に合わせるとスマホでキーボードが出て中身が隠れる */
-const focusPanel = (event: Event) => {
-	event.preventDefault();
-	(event.currentTarget as HTMLElement).focus();
-};
+/**
+ * 開いたら面そのものに合わせ、閉じたら押した所へ戻す。
+ *
+ * 【設計】× に合わせると枠だけが目立ち、欄に合わせるとスマホでキーボードが出て中身が隠れる。
+ * 戻す所は自分で覚える（radix は Trigger を置いた窓でしか戻さず、キーボードの人が画面の先頭へ飛ぶ）。
+ */
+function useFocusReturn() {
+	const opener = useRef<HTMLElement | null>(null);
+	const remember = () => {
+		opener.current = document.activeElement as HTMLElement | null;
+	};
+	return {
+		remember,
+		focusPanel: (event: Event) => {
+			remember();
+			event.preventDefault();
+			(event.currentTarget as HTMLElement).focus();
+		},
+		restore: (event: Event) => {
+			event.preventDefault();
+			if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+		},
+	};
+}
 
 /**
  * 横から出る面（スマホでは下から）。一覧を見たまま 1 件を直すのに使う。
@@ -37,6 +56,7 @@ export function Sheet({
 	headerAside?: ReactNode;
 }) {
 	const t = useT(uiMessages);
+	const focus = useFocusReturn();
 	return (
 		<RadixDialog.Root open={isOpen} modal={isModal} onOpenChange={(open) => !open && onClose()}>
 			<RadixDialog.Portal>
@@ -44,7 +64,8 @@ export function Sheet({
 				<RadixDialog.Content
 					// 外を押しても閉じない（打ちかけの予約が消える）
 					onInteractOutside={(event) => event.preventDefault()}
-					onOpenAutoFocus={focusPanel}
+					onOpenAutoFocus={focus.focusPanel}
+					onCloseAutoFocus={focus.restore}
 					aria-describedby={undefined}
 					className={cx(
 						"fixed z-40 flex flex-col bg-surface shadow-e2 outline-none",
@@ -93,11 +114,16 @@ export function Dialog({
 	footer?: ReactNode;
 }) {
 	const t = useT(uiMessages);
+	const focus = useFocusReturn();
 	return (
 		<RadixDialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
 			<RadixDialog.Portal>
 				<RadixDialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />
-				<RadixDialog.Content aria-describedby={undefined} onOpenAutoFocus={focusPanel} className={panel}>
+				<RadixDialog.Content
+					aria-describedby={undefined}
+					onOpenAutoFocus={focus.focusPanel}
+					onCloseAutoFocus={focus.restore}
+					className={panel}>
 					<div className="flex items-start justify-between gap-2">
 						<RadixDialog.Title className="pt-2 text-title leading-title font-bold">{title}</RadixDialog.Title>
 						<RadixDialog.Close asChild>
@@ -138,11 +164,12 @@ export function ConfirmDialog({
 	isBusy?: boolean;
 }) {
 	const t = useT(uiMessages);
+	const focus = useFocusReturn();
 	return (
 		<AlertDialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
 			<AlertDialog.Portal>
 				<AlertDialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />
-				<AlertDialog.Content className={panel}>
+				<AlertDialog.Content onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.restore} className={panel}>
 					<AlertDialog.Title className="text-title leading-title font-bold">{title}</AlertDialog.Title>
 					<AlertDialog.Description asChild>
 						<div className="text-body text-ink-2">{body}</div>

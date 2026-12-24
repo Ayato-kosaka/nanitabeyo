@@ -3,6 +3,7 @@ import { useSession } from "../../lib/session";
 import { ApiProvider } from "../../lib/query";
 import { useMe } from "../../lib/store";
 import { AccountFrame } from "../../shell/AccountFrame";
+import { SecondFactorGate } from "../../shell/SecondFactorGate";
 import { EmptyState, ErrorState, LinkTabs, SkeletonRows } from "../../ui";
 
 /** 運営の画面。店の権限とは別で、運営に登録された人だけが開ける（API も同じ判定をする） */
@@ -16,6 +17,7 @@ export default function OpsLayout() {
 			<AccountFrame>
 				<OperatorOnly />
 			</AccountFrame>
+			<SecondFactorGate />
 		</ApiProvider>
 	);
 }

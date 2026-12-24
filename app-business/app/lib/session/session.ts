@@ -3,7 +3,15 @@ import { ApiError, connectAuth } from "../api";
 import { hasSupabase } from "../env";
 import { createExternalStore, useExternalStore } from "../externalStore";
 import { decodeClaims, isExpired, readDevToken, writeDevToken } from "./devToken";
-import { claimDevice, deviceHeaders, readDevice, setStaffSession, writeDevice, type DeviceCredential } from "./device";
+import {
+	claimDevice,
+	deviceHeaders,
+	readDevice,
+	setStaffSession as writeStaffSession,
+	writeDevice,
+	type DeviceCredential,
+} from "./device";
+import { requestSecondFactor } from "./secondFactor";
 import { supabase } from "./supabase";
 
 /**
@@ -70,6 +78,15 @@ function applyDevToken(token: string | null): void {
 	});
 }
 
+const staffPinNeeded = createExternalStore(false);
+/** 溜めた操作を送るのに、もう一度番号が要る（切れている間に交代した・12 時間たった） */
+export const useIsStaffPinNeeded = () => useExternalStore(staffPinNeeded);
+/** 操作者の鍵。画面を読み直すと消え、もう一度番号を打つ */
+export function setStaffSession(token: string | null): void {
+	writeStaffSession(token);
+	if (token) staffPinNeeded.set(false);
+}
+
 let device: DeviceCredential | null = null;
 function applyDevice(credential: DeviceCredential): void {
 	device = credential;
@@ -84,7 +101,11 @@ export function startSession(): void {
 
 	connectAuth({
 		getHeaders: async () => {
-			if (device) return deviceHeaders(device);
+			if (device) {
+				// 別のタブが鍵を入れ替えていることがある
+				device = readDevice() ?? device;
+				return deviceHeaders(device);
+			}
 			if (!hasSupabase) return bearer(devToken);
 			const client = await supabase();
 			const { data, error } = await client.auth.getSession();
@@ -99,14 +120,18 @@ export function startSession(): void {
 			return bearer(data.session?.access_token);
 		},
 		onUnauthorized: (code) => {
-			// 番号の打ち直しは StaffGate が出す。端末のログインは生きている
-			if (code === "STAFF_PIN_REQUIRED") return;
+			// 端末のログインは生きていて、操作した人だけが切れている
+			if (code === "STAFF_PIN_REQUIRED") {
+				staffPinNeeded.set(true);
+				return;
+			}
 			if (code === "DEVICE_REVOKED") {
 				void signOut();
 				return;
 			}
 			store.set((prev) => (prev.status === "signed_in" ? { ...prev, needsReauth: true } : prev));
 		},
+		onSecondFactor: requestSecondFactor,
 	});
 
 	const registered = readDevice();
@@ -251,6 +276,13 @@ export async function registerDevice(code: string): Promise<DeviceCredential> {
 	writeDevice(credential);
 	applyDevice(credential);
 	return credential;
+}
+
+/** 端末の鍵は 1 日ごとに入れ替わる。受け取ったらすぐ保存する（旧い鍵を 24 時間より後に使うと、端末ごと止まる） */
+export function replaceDeviceKey(key: string): void {
+	if (!device) return;
+	device = { ...device, key };
+	writeDevice(device);
 }
 
 // ---- 手元の鍵 ----

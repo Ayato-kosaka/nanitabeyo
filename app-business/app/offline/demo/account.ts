@@ -12,6 +12,7 @@ export const demoStore = (storeId: string): StoreSummary => ({
 	name: storeId === "demo-large" ? "炉ばた 灯り 大きな店" : "炉ばた 灯り",
 	organizationId: "demo-org",
 	organizationName: "お試しの会社",
+	features: [],
 	status: "practice",
 	role: "owner",
 	permissions: DEFAULT_ROLE_PERMISSIONS.owner,

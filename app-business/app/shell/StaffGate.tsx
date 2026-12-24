@@ -3,14 +3,28 @@ import { UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch, isApiError, storePath } from "../lib/api";
 import { useT } from "../lib/i18n";
-import { useStore, type StaffMember } from "../lib/store";
+import { useStore, type StaffMember, type StaffSessionResult } from "../lib/store";
 import { rememberPin, verifyPinOffline } from "../lib/store/pin";
 import { roleMessages } from "../nav/messages";
 import { DEMO_STAFF, demoPin } from "../offline/demo/account";
 import { Button, Dialog, List, ListRow, PinPad, SkeletonRows } from "../ui";
 import { shellMessages } from "./messages";
 
-type StaffSession = { token: string; member: StaffMember };
+/** 番号が通らなかった理由。止まっているのに «番号が違います» と出すと、打ち続けて店長の解除まで要ることになる */
+function pinFailure(error: unknown): { key: "wrongPin" | "wrongPinRemaining" | "pinPaused" | "pinBlocked"; n: number } {
+	const details = (isApiError(error) ? error.details : null) as {
+		remaining?: number;
+		retryAfterSeconds?: number;
+	} | null;
+	const code = isApiError(error) ? error.code : null;
+	if (code === "STAFF_PIN_BLOCKED") return { key: "pinBlocked", n: 0 };
+	if (code === "TOO_MANY_ATTEMPTS" || code === "TOO_MANY_REQUESTS") {
+		return { key: "pinPaused", n: Math.max(1, Math.ceil((details?.retryAfterSeconds ?? 60) / 60)) };
+	}
+	// 残りが少ないときだけ数を出す。毎回出すと、ふつうの打ち間違いまで脅かす
+	const remaining = details?.remaining ?? 0;
+	return remaining > 0 && remaining <= 2 ? { key: "wrongPinRemaining", n: remaining } : { key: "wrongPin", n: 0 };
+}
 
 /** 共用端末の «だれ？»。名前を選んでから番号を打つ（番号だけで人を決めると、他人の番号が当たる） */
 export function StaffGate() {
@@ -46,7 +60,7 @@ export function StaffGate() {
 			return;
 		}
 		try {
-			const session = await apiFetch<StaffSession>(storePath(store.id, "/staff-session"), {
+			const session = await apiFetch<StaffSessionResult>(storePath(store.id, "/staff-session"), {
 				method: "POST",
 				body: { staffId: chosen.id, pin: value },
 			});
@@ -55,7 +69,8 @@ export function StaffGate() {
 		} catch (failure) {
 			const isUnreachable = isApiError(failure) && ["offline", "server", "timeout"].includes(failure.kind);
 			if (!isUnreachable) {
-				fail(t("wrongPin"));
+				const { key, n } = pinFailure(failure);
+				fail(t(key, { n }));
 				return;
 			}
 			// 切れている間も交代できるように、この端末で一度入った人だけは端末の中で確かめる
