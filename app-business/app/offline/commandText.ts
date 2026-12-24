@@ -42,7 +42,7 @@ const messages = defineMessages(
 		move: "{name} の卓を変更する",
 		unassign: "{name} の卓を未定にする",
 		extend: "{name} の滞在時間を変更する",
-		moveMany: "{count}組の予約をまとめて移動する",
+		moveMany: "{count}組の予約を一括で移動する",
 		block: "卓の利用を停止する",
 		unblock: "卓の利用を再開する",
 		waitlist: "キャンセル待ちを変更する",

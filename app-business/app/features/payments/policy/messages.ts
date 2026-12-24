@@ -131,7 +131,7 @@ export const policyMessages = defineMessages(
 		caution_contacted_full_rate:
 			"事前に連絡のあったキャンセルで 100% を請求すると、トラブルになりやすくなります。空いた席に別の予約が入る場合があるためです。",
 		caution_seat_rate_high:
-			"席のみの予約で 70% を超えると、使っていない食材費まで請求しているとみなされやすくなります。",
+			"席のみの予約で 70% を超えると、使用していない食材費まで請求しているとみなされやすくなります。",
 	},
 	{
 		lead: "Set when a card is needed and what a cancellation costs. Changes apply to new reservations.",

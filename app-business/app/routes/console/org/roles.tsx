@@ -156,7 +156,7 @@ function Roles({ organization }: { organization: Organization }) {
 				))}
 			</table>
 
-			{/* スマホ: 役割を 1 つ選んで、縦に見る */}
+			{/* スマホ: 役割を 1 つ選択し、縦に見る */}
 			<div className="flex flex-col gap-4 md:hidden">
 				<ChipGroup
 					label={t("role")}

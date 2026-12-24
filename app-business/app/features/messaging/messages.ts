@@ -101,7 +101,7 @@ export const messagingMessages = defineMessages(
 		emptyBody: "本文を入力してください",
 		tooLong: "{max}文字以内で入力してください",
 		missing: "「{name}」は必須です。差し込み項目から追加してください",
-		unknown: "「{name}」は使えません。差し込み項目から選んでください",
+		unknown: "「{name}」は利用できません。差し込み項目から選択してください",
 		// 配信の設定
 		remind: "来店前の確認を送信する",
 		remindHint: "来店前に予約の内容をお知らせし、無断キャンセルを防ぎます。",
@@ -154,6 +154,6 @@ export const whenMessages = defineMessages<Extract<MessageKind, (typeof EDITABLE
 	changed: "日時・人数・コースを変更したときに送信します。続けて変更した場合は、1 通にまとめて送信します。",
 	cancelled: "予約を取り消したときに送信します。すぐに元に戻した場合は送信しません。",
 	reminder: "「配信の設定」で決めた時期に送信します。",
-	waitlist_open: "空き待ちのお客様に、席が空いたことを連絡するときに送信します。",
+	waitlist_open: "キャンセル待ちのお客様に、席が空いたことを連絡するときに送信します。",
 	walk_in_ready: "順番待ちのお客様に、順番が来たことを連絡するときに送信します。",
 });

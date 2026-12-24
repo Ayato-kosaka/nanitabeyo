@@ -4,7 +4,7 @@ import { Button, Notice } from "../../ui";
 const messages = defineMessages(
 	{
 		title: "ほかの方が、先にこの内容を変更しました",
-		body: "入力した内容はまだ保存されていません。残す内容を選んでください。",
+		body: "入力した内容はまだ保存されていません。残す内容を選択してください。",
 		takeTheirs: "最新の内容を読み込む",
 		keepMine: "入力した内容で保存する",
 	},

@@ -16,7 +16,7 @@ export const orgMessages = defineMessages(
 		removeRole: "{scope}の役割を削除",
 		groupOption: "グループ: {name}",
 		unknownScope: "閉店した店舗",
-		needRole: "役割を 1 つ以上選んでください",
+		needRole: "役割を 1 つ以上選択してください",
 		sameScope: "同じ店舗に役割が 2 つ設定されています。1 つにしてください",
 		// 店の一覧
 		storesTitle: "店舗の一覧",
@@ -214,7 +214,7 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	MEMBER_SUSPENDED: "この方は利用停止中です。メンバーの一覧から利用を再開してください。",
 	MEMBER_IN_OTHER_ORGANIZATION:
 		"この方はほかの会社にも参加しているため、解除できません。本人から運営にお問い合わせください。",
-	INVITATION_ALREADY_SENT: "このメールアドレスには招待を送信済みです。「招待中」から招待リンクを作り直せます。",
+	INVITATION_ALREADY_SENT: "このメールアドレスには招待を送信済みです。「招待中」から招待リンクを再発行できます。",
 	INVITATION_NOT_FOUND: "この招待は、すでに承諾されたか、取り消されています。",
 	INVITATION_SEND_LIMIT: "同じ招待の再発行は 1 日 5 回までです。明日以降に再度お試しください。",
 	STORE_GROUP_IN_USE: "このグループで役割を設定した方がいます。先に、その方の役割を変更してください。",

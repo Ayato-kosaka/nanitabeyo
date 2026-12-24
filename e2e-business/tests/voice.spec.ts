@@ -43,7 +43,7 @@ test("文字で話す: 届かなければ同じ発話を送り直せて、切る
 	await expect(page.getByText("通話が終わりました")).toBeVisible();
 	await expect(page.getByText("アレルギーの確認")).toBeVisible();
 	await expect(page.getByRole("radio", { name: "良かった" })).toBeVisible();
-	await expect(page.getByRole("link", { name: "通話の記録を見る" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "通話の記録を表示" })).toBeVisible();
 });
 
 test("許可していない店には、入口もページも出さない", async ({ page }) => {
@@ -52,5 +52,5 @@ test("許可していない店には、入口もページも出さない", async
 	await expect(page.getByText("ページが見つかりません")).toBeVisible();
 	await page.goto(`${store.root}/settings`);
 	await expect(page.getByRole("link", { name: /ネット予約の条件/ }).first()).toBeVisible();
-	await expect(page.getByText("電話の AI")).toHaveCount(0);
+	await expect(page.getByText("電話 AI")).toHaveCount(0);
 });

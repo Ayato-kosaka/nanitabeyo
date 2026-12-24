@@ -207,5 +207,5 @@ export const formMessages = defineMessages({
 	saved: "保存しました",
 	added: "{name} 様を追加しました",
 	conflictTitle: "ほかのスタッフが先に変更しました",
-	conflict: "いったん閉じて最新の内容を確認し、もう一度編集してください。",
+	conflict: "いったん閉じて最新の内容を確認し、再度編集してください。",
 });

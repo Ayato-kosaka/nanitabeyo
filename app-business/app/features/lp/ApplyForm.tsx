@@ -59,9 +59,9 @@ export function ApplyForm() {
 				data-endpoint={`${env.apiBaseUrl}/v1/business/leads`}
 				data-privacy={LEAD_PRIVACY_VERSION}
 				data-sending="送信しています"
-				data-offline="インターネットに接続されていないため、送信できませんでした。入力した内容は残っています。接続を確認してから、もう一度送信してください。"
-				data-failed="送信できませんでした。入力した内容は残っています。時間をおいて、もう一度送信してください。"
-				data-busy="短い時間に送信が続いたため、受け付けられませんでした。1時間ほどおいて、もう一度送信してください。"
+				data-offline="インターネットに接続されていないため、送信できませんでした。入力した内容は残っています。接続を確認してから、再度送信してください。"
+				data-failed="送信できませんでした。入力した内容は残っています。時間をおいて、再度送信してください。"
+				data-busy="短い時間に送信が続いたため、受け付けられませんでした。1時間ほどおいて、再度送信してください。"
 				data-invalid="入力内容を確認してください。"
 				className="grid gap-6">
 				<LeadField name="storeName" label="店舗名" isRequired>

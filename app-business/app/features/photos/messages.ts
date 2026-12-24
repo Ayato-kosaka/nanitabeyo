@@ -7,7 +7,7 @@ export const failureMessages = defineMessages(
 		tooMany: "登録できる件数の上限に達しました。使用していないものを削除してください",
 		notLinked: "店舗ページとの連携後に利用できます。先に店舗の本人確認を行ってください",
 		notVerified: "店舗の本人確認が完了すると公開できます",
-		editedByOthers: "ほかの担当者が先に変更しました。再読み込みしてから、もう一度編集してください",
+		editedByOthers: "ほかの担当者が先に変更しました。再読み込みしてから、再度編集してください",
 		menuIsPublished: "公開中のメニューです。先に「公開を終了する」を選択してください",
 		menuEmpty: "品目が登録されていません。品目を追加すると公開できます",
 		courseInUse:

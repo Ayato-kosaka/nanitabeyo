@@ -3,7 +3,7 @@ import { defineMessages } from "../../../lib/i18n";
 
 export const holidayMessages = defineMessages(
 	{
-		lead: "日付を選んで設定します。店舗ページとネット予約に反映されます。",
+		lead: "日付を選択して設定します。店舗ページとネット予約に反映されます。",
 		add: "休業日を登録する",
 		calendar: "カレンダー",
 		more: "次の月を表示する",
@@ -25,7 +25,7 @@ export const holidayMessages = defineMessages(
 		asSunday: "日曜と同じ",
 		holidayClosed: "休業",
 		cancelOne: "この日のみ取り消す",
-		cancelAll: "{range} をまとめて取り消す",
+		cancelAll: "{range} を一括で取り消す",
 		cancel: "取り消す",
 		cancelled: "通常の営業に戻しました",
 		longClosure: "長期休業・閉店",
@@ -43,7 +43,7 @@ export const holidayMessages = defineMessages(
 		closed: "休業する",
 		closedHint: "この日の予約は、ネットでも電話でも受けられなくなります。",
 		special: "時間を変更して営業する",
-		specialHint: "定休日に営業する場合も、こちらを選びます。",
+		specialHint: "定休日に営業する場合も、こちらを選択します。",
 		webStop: "ネット予約のみ停止する",
 		webStopHint: "店舗は営業します。電話や来店での予約は、台帳から登録できます。",
 		partial: "時間帯を指定する（昼のみなど）",
