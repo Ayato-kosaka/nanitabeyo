@@ -1,12 +1,16 @@
 import type { Page } from "@playwright/test";
 import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
-import type { ChangesPage, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
+import type { ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
+import type { ChangesPage, LedgerCalendar, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
 import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { applyChange } from "@shared/domain/ledger/patch";
 import { reconcile } from "@shared/domain/ledger/merge";
-import type { LedgerState, PatchOp } from "@shared/domain/ledger/types";
+import { calendarDayOf } from "@shared/domain/ledger/calendar";
+import { addDays } from "@shared/domain/serviceDate";
+import type { LedgerEvent, LedgerState, PatchOp } from "@shared/domain/ledger/types";
 import { permissionFor } from "@shared/domain/ledger/commands";
 import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from "@shared/domain/permissions";
+import { shopData } from "./shop";
 import { TODAY } from "./test";
 
 /**
@@ -63,6 +67,7 @@ export class FakeStore {
 	state: LedgerState;
 	readonly received: Mutation[] = [];
 	private readonly log: { seq: number; patch: readonly PatchOp[] }[] = [];
+	private readonly events: LedgerEvent[] = [];
 	private seq = 1;
 	private readonly openedAt = performance.now();
 	/** 操作が届いた瞬間に割り込む。«ほかの端末が先に触った» を作るのに使う */
@@ -129,6 +134,7 @@ export class FakeStore {
 		const seq = ++this.seq;
 		this.log.push({ seq, patch: decision.patch });
 		this.state = applyChange(this.state, decision.patch, seq);
+		this.events.push(...decision.events);
 		return { mutationId, outcome, code, reason: null, warnings: decision.warnings, seq };
 	}
 	changesSince(since: number): ChangesPage {
@@ -138,6 +144,38 @@ export class FakeStore {
 	snapshot(serviceDate: string): Snapshot {
 		const state = serviceDate === TODAY ? this.state : { ...emptyDemoStore({ serviceDate }), storeId: STORE_ID };
 		return { state: { ...state, seq: this.seq }, serverTimeMs: this.nowMs() };
+	}
+	calendar(from: string, to: string): LedgerCalendar {
+		const days = [];
+		for (let date = from; date <= to; date = addDays(date, 1)) days.push(calendarDayOf(this.snapshot(date).state));
+		return { days };
+	}
+	detail(id: string): ReservationDetail | null {
+		const reservation = this.state.reservations[id];
+		if (!reservation) return null;
+		const seats = this.state.seats[id] ?? [];
+		return {
+			reservation,
+			seats,
+			tables: seats.map((seat) => ({ id: seat.tableId, name: this.state.tables[seat.tableId]!.name })),
+			courses: this.state.courseLines[id] ?? [],
+			guest: null,
+			takenByName: null,
+			seq: this.seq,
+		};
+	}
+	/** 口を差し替えた店で押した操作の記録。新しい順 */
+	history(id: string): ReservationHistory {
+		const items = [...this.events].reverse().filter((event) => event.entityId === id);
+		return {
+			items: items.map((event, index) => ({
+				id: `event-${index}`,
+				...event,
+				deviceName: null,
+				recordedMs: event.occurredMs,
+			})),
+			nextCursor: null,
+		};
 	}
 	me(): Me {
 		const { permissions = BUSINESS_PERMISSIONS } = this.options;
@@ -151,7 +189,7 @@ export class FakeStore {
 			permissions,
 			features: [],
 			timeZone: "Asia/Tokyo",
-			dayEndHour: 5,
+			dayEndHour: 29,
 			openInboxCount: 0,
 		};
 		return {
@@ -223,6 +261,12 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return options.isBroken ? fail(500, "INTERNAL") : ok(store.snapshot(url.searchParams.get("date")!));
 			case `GET ${base}/changes`:
 				return options.isBroken ? fail(500, "INTERNAL") : ok(store.changesSince(Number(url.searchParams.get("since"))));
+			case `GET ${base}/calendar`:
+				return options.isBroken
+					? fail(500, "INTERNAL")
+					: ok(store.calendar(url.searchParams.get("from")!, url.searchParams.get("to")!));
+			case `GET ${base}/guests/lookup`:
+				return ok({ items: [] });
 			case `POST ${base}/mutations`: {
 				if (store.needsSecondFactor) return fail(403, "SECOND_FACTOR_REQUIRED");
 				const body = request.postDataJSON() as { mutations: Mutation[] };
@@ -255,9 +299,19 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return ok({ newKey: null, serverTimeMs: store.nowMs() });
 			case "POST /v1/logs/frontend/batch":
 				return ok(null);
-			default:
+			default: {
+				const [, id, events] = url.pathname.match(`^${base}/reservations/([^/]+)(/events)?$`) ?? [];
+				if (id && request.method() === "GET") {
+					if (events) return ok(store.history(id));
+					const detail = store.detail(id);
+					return detail ? ok(detail) : fail(404, "NOT_FOUND");
+				}
+				const kind = typeof options.ledger === "string" ? options.ledger : "many";
+				const shop = request.method() === "GET" ? shopData(kind, url.pathname.slice(base.length)) : undefined;
+				if (shop !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(shop);
 				// まだ口を差し替えていない画面。担当者がここに 1 行足す
 				return fail(404, "NOT_FAKED");
+			}
 		}
 	});
 	return store;
