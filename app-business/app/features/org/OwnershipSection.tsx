@@ -71,7 +71,11 @@ export function PendingTransfer({
 	when: When;
 }) {
 	const transfer = usePeopleQuery<OwnershipStatus>(orgPath(organizationId, "/ownership")).data?.transfer;
-	return transfer ? <TransferNotice transfer={transfer} canCancel={canCancel} when={when} /> : null;
+	return transfer ? (
+		<div className="pb-6">
+			<TransferNotice transfer={transfer} canCancel={canCancel} when={when} />
+		</div>
+	) : null;
 }
 
 function TransferNotice({ transfer, canCancel, when }: { transfer: OwnerTransfer; canCancel: boolean; when: When }) {

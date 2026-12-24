@@ -319,7 +319,7 @@ function StaffSheet({ person, onClose }: { person: StaffSummary; onClose: () => 
 			title={person.name}
 			footer={
 				<>
-					<Button variant="quiet" className="mr-auto text-danger" onClick={() => setIsLeaving(true)}>
+					<Button variant="quiet" className="mr-auto text-danger!" onClick={() => setIsLeaving(true)}>
 						{t("leave")}
 					</Button>
 					<Button variant="primary" isBusy={isBusy && !isLeaving} onClick={() => void save()}>

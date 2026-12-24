@@ -140,7 +140,8 @@ function Preview({
 	const parts = STORE_COPY_PARTS.filter((part) => changes.some((row) => row.part === part && row.kind !== "same"));
 	const isAdding = (part: StoreCopyPart) => changes.some((row) => row.part === part && row.kind === "add");
 	return (
-		<>
+		// 内容に選択できるものが無いため、キーボードでスクロールできるように一覧そのものを選択できるようにする
+		<div role="region" aria-label={t("copyTitle")} tabIndex={0} className="flex flex-col gap-5">
 			<div>
 				<p className="text-body font-bold break-words">
 					{from} → {to}
@@ -184,6 +185,6 @@ function Preview({
 					</ul>
 				</section>
 			))}
-		</>
+		</div>
 	);
 }

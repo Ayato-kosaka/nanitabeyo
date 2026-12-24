@@ -15,7 +15,7 @@ import type {
 	SsoStatus,
 	StoreCopyPreview,
 } from "@shared/contracts/company";
-import { ruleOf, STORE_ALERT_EVENTS } from "@shared/domain/alerts";
+import { ruleOf, STORE_ALERT_EVENTS, type AlertEvent } from "@shared/domain/alerts";
 import { TODAY } from "./test";
 
 /** 会社の情報・移譲・解約・通知・問い合わせの相手。org.ts の `openOrg` が重ねる */
@@ -125,19 +125,31 @@ const copyPreview: StoreCopyPreview = {
 		{ part: "menus", label: "ドリンク", kind: "skip", before: null, after: null },
 	],
 };
+/** 開いたままの画面より API の方が新しい場合に返る、画面に文言が無い通知の種類 */
+export const NEWER_EVENT = "future.event" as AlertEvent;
 const alertSettingsOf = (kind: Kind): AlertSettings => ({
 	isPractice: true,
-	rules: STORE_ALERT_EVENTS.map((event) => {
-		const rule = ruleOf(event);
-		return {
-			event,
-			group: rule.group,
-			isFixed: rule.email === "always",
-			sendsEmail: rule.email !== "off",
-			isTimed: rule.isTimed === true,
+	rules: [
+		...STORE_ALERT_EVENTS.map((event) => {
+			const rule = ruleOf(event);
+			return {
+				event,
+				group: rule.group,
+				isFixed: rule.email === "always",
+				sendsEmail: rule.email !== "off",
+				isTimed: rule.isTimed === true,
+				sendAtMinute: null,
+			};
+		}),
+		{
+			event: NEWER_EVENT,
+			group: "operation",
+			isFixed: false,
+			sendsEmail: true,
+			isTimed: false,
 			sendAtMinute: null,
-		};
-	}),
+		},
+	],
 	recipients:
 		kind === "empty"
 			? []
@@ -173,7 +185,7 @@ const alertSettingsOf = (kind: Kind): AlertSettings => ({
 						id: id(723),
 						email: "old-address@example.com",
 						memberName: null,
-						events: [],
+						events: ["reservation.request", NEWER_EVENT],
 						isVerified: true,
 						isStopped: true,
 						isCompanyWide: false,
