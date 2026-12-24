@@ -949,9 +949,15 @@
 				}
 			},
 			"state": null,
-			"description": "店のページ。上から 写真・店名と評価・営業時間・住所と地図・電話と SNS・みんなの投稿・«この情報が違う» の順。下に主ボタンが 1 つだけ付く（電話が分かる店は «電話する»、分からない店は «経路を見る»）。分からない欄は出さない（#2194）。",
+			"description": "店のページ。上から 写真・店名と評価・営業時間・住所と地図・電話と SNS・みんなの投稿・«この情報が違う» の順。下に主ボタンが 1 つだけ付く（電話が分かる店は «電話する»、分からない店は «経路を見る»）。分からない欄は出さない。ネット予約を受けている店では、空き時刻が加わり、主ボタンが «予約する» になる（#2194）。",
 			"from": ["検索結果フィードの店舗導線", "URL 直リンク・共有リンク"],
-			"to": ["店舗の投稿フィード", "電話・地図アプリ・店の SNS（外部）", "店の情報の間違いを報告するシート"],
+			"to": [
+				"店舗の投稿フィード",
+				"予約する",
+				"店のメニュー・写真・動画",
+				"電話・地図アプリ・店の SNS（外部）",
+				"店の情報の間違いを報告するシート"
+			],
 			"note": "店の API は e2e-web/utils/restaurantDetail.ts の固定応答に差し替えて撮るので、dev に書き込まない。結果画面からの通しは tests/my-dishes/restaurant-journey.spec.ts、ルートの検証は restaurant-routes.spec.ts が持つ。"
 		},
 		{
@@ -975,6 +981,132 @@
 			"description": "店舗詳細のうち «営業時間» 欄が描かれる状態。データを持たない店ではこの欄ごと出ないため、実データを持つ店を指定して撮る。",
 			"from": ["店舗選択（レビュー投稿）", "URL 直リンク"],
 			"to": ["投稿フィード"]
+		},
+		{
+			"id": "restaurant-reserve",
+			"name": "予約する",
+			"route": "/[locale]/restaurant/[restaurantId]/reserve",
+			"url": "/ja-JP/restaurant/<restaurantId>/reserve",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "anon"
+				}
+			},
+			"state": "1 つの URL の中で、日時と人数 → コースと席 → 連絡先 と切り替わる。空きが無い日は、近い時刻・別の日・系列の店・キャンセル待ちを出す",
+			"description": "ネット予約を受けている店の予約。時刻を選ぶと席を仮に押さえ、残り時間を出しながら連絡先を聞く（#2194）。",
+			"from": ["店舗詳細（空き時刻・«予約する»）"],
+			"to": ["予約の詳細", "予約の一覧（キャンセル待ち）", "系列の店の «予約する»"],
+			"note": "予約を受けている店のデータが要るため自動取得の対象外。手元の撮影は scripts/local-business の見本の店で行う。"
+		},
+		{
+			"id": "restaurant-menu",
+			"name": "店のメニュー",
+			"route": "/[locale]/restaurant/[restaurantId]/menu",
+			"url": "/ja-JP/restaurant/<restaurantId>/menu",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "anon"
+				}
+			},
+			"state": null,
+			"description": "店が登録したメニュー。昼・夜などの種類を上で切り替え、価格・アレルギー・売り切れを出す（#2194）。",
+			"from": ["店舗詳細（メニューの «すべて見る»）"],
+			"to": ["店舗詳細"],
+			"note": "メニューを登録した店のデータが要るため自動取得の対象外。"
+		},
+		{
+			"id": "restaurant-photos",
+			"name": "店の写真",
+			"route": "/[locale]/restaurant/[restaurantId]/photos",
+			"url": "/ja-JP/restaurant/<restaurantId>/photos",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "anon"
+				}
+			},
+			"state": null,
+			"description": "店が登録した写真を、説明と一緒に縦に並べる（#2194）。",
+			"from": ["店舗詳細（上の写真）"],
+			"to": ["店舗詳細"],
+			"note": "写真を登録した店のデータが要るため自動取得の対象外。"
+		},
+		{
+			"id": "restaurant-videos",
+			"name": "店の動画",
+			"route": "/[locale]/restaurant/[restaurantId]/videos",
+			"url": "/ja-JP/restaurant/<restaurantId>/videos?initialIndex=0",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "anon"
+				}
+			},
+			"state": null,
+			"description": "店が公式に出した動画の全画面フィード。操作は検索結果のフィードと同じ（#2194）。",
+			"from": ["店舗詳細（お店の動画）"],
+			"to": ["店舗詳細（×）"],
+			"note": "動画を登録した店のデータが要るため自動取得の対象外。"
+		},
+		{
+			"id": "bookings",
+			"name": "予約の一覧",
+			"route": "/[locale]/bookings",
+			"url": "/ja-JP/bookings",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "anon"
+				}
+			},
+			"state": "キャンセル待ち → これから → これまで の順。電波が無いときは端末の控えを出す",
+			"description": "自分の予約の一覧（#2194）。",
+			"from": ["マイページ（予約がある人にだけ «予約» の行が出る）", "予約の確定・キャンセル待ちの登録"],
+			"to": ["予約の詳細", "さがす（0 件のとき）"],
+			"note": "予約を受けている店のデータが要るため自動取得の対象外。手元の撮影は scripts/local-business の見本の店で行う。"
+		},
+		{
+			"id": "booking-detail",
+			"name": "予約の詳細",
+			"route": "/[locale]/bookings/[bookingId]",
+			"url": "/ja-JP/bookings/<bookingId>",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "anon"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "anon"
+				}
+			},
+			"state": "1 つの URL の中で、詳細・日時と人数の変更・取消 と切り替わる。予約した直後は «予約が決まりました» を出す",
+			"description": "予約 1 件の確認・変更・取消・遅れる連絡・カレンダーと地図（#2194）。URL には予約の ID だけを載せ、予約を開く鍵は載せない。",
+			"from": ["予約の一覧", "予約の確定"],
+			"to": ["店舗詳細", "地図・カレンダー・電話（外部）"],
+			"note": "予約を受けている店のデータが要るため自動取得の対象外。手元の撮影は scripts/local-business の見本の店で行う。"
 		},
 		{
 			"id": "review-post-form",
@@ -1551,6 +1683,51 @@
 			"from": "direct-link",
 			"to": "contribution-dish-ranking-summary",
 			"label": "運営ツール"
+		},
+		{
+			"from": "review-restaurant-detail",
+			"to": "restaurant-reserve",
+			"label": "予約する・空き時刻"
+		},
+		{
+			"from": "review-restaurant-detail",
+			"to": "restaurant-menu",
+			"label": "メニューをすべて見る"
+		},
+		{
+			"from": "review-restaurant-detail",
+			"to": "restaurant-photos",
+			"label": "上の写真"
+		},
+		{
+			"from": "review-restaurant-detail",
+			"to": "restaurant-videos",
+			"label": "お店の動画"
+		},
+		{
+			"from": "restaurant-reserve",
+			"to": "booking-detail",
+			"label": "確定"
+		},
+		{
+			"from": "restaurant-reserve",
+			"to": "bookings",
+			"label": "キャンセル待ちに入る"
+		},
+		{
+			"from": "profile-guest",
+			"to": "bookings",
+			"label": "予約（予約がある人だけ）"
+		},
+		{
+			"from": "profile-authenticated",
+			"to": "bookings",
+			"label": "予約（予約がある人だけ）"
+		},
+		{
+			"from": "bookings",
+			"to": "booking-detail",
+			"label": "予約を開く"
 		}
 	],
 	"$captureLevels": {
