@@ -8,6 +8,7 @@ import { Button, Checkbox, DemoBadge, Facts, Notice, Skeleton } from "../../../u
 import { Block } from "../../guest/Block";
 import { useGuestFormat, useGuestT } from "../../guest/format";
 import { useNow } from "../../guest/HoldBar";
+import { useMoney } from "../money";
 import { PolicyTextView } from "../PolicyTextView";
 import { payMessages } from "./messages";
 import { TestCardForm } from "./TestCardForm";
@@ -41,7 +42,9 @@ export function PayForm({ pay, data }: { pay: Pay; data: GuestPayPage }) {
 	const [problem, setProblem] = useState<PayText | null>(data.problem && `problem_${data.problem}`);
 	const top = useRef<HTMLDivElement>(null);
 	const isBooking = purpose === "booking";
-	const amount = format.money(dueNowMinor, currency);
+	// 規定の文と同じ書き方にする。1 つの画面で「￥12,000」と「12,000円」が混ざらないように
+	const money = useMoney(currency);
+	const amount = money(dueNowMinor);
 
 	/** 入力欄の下で断られても、理由が見える所まで戻す */
 	const fail = (next: PayText | null) => {
@@ -67,7 +70,7 @@ export function PayForm({ pay, data }: { pay: Pay; data: GuestPayPage }) {
 		setIsAgreed(isOn);
 		if (isOn && !session) void openCard();
 	};
-	const { minute } = toServiceTime(new Date(reservation.startMs), reservation.timeZone, reservation.dayEndHour + 24);
+	const { minute } = toServiceTime(new Date(reservation.startMs), reservation.timeZone, reservation.dayEndHour);
 	const submitText = t(submitOf(data), { amount });
 	return (
 		<div className="flex flex-col gap-7 pt-6 pb-16">
@@ -115,12 +118,13 @@ export function PayForm({ pay, data }: { pay: Pay; data: GuestPayPage }) {
 							</strong>
 						),
 					},
-					...(purpose === "fee" ? [] : [{ label: t("maxFee"), value: format.money(data.maxFeeMinor, currency) }]),
+					...(purpose === "fee" ? [] : [{ label: t("maxFee"), value: money(data.maxFeeMinor) }]),
 				]}
 			/>
 			{data.isRequest && <p className="text-note text-ink-2">{t("requestNote")}</p>}
 			<Block title={t("policy")}>
-				<PolicyTextView text={data.policy} />
+				{/* 要約は予約したときの約束（「今は請求されません」）。支払いを求める画面では、いまの話と矛盾する */}
+				<PolicyTextView text={data.policy} hasSummary={purpose !== "fee"} />
 			</Block>
 			<div ref={top} className="flex scroll-mt-4 flex-col gap-4">
 				<Checkbox
@@ -135,7 +139,8 @@ export function PayForm({ pay, data }: { pay: Pay; data: GuestPayPage }) {
 					</div>
 				)}
 			</div>
-			{isAgreed ? (
+			{!isAgreed && <p className="text-note text-ink-3">{t("agreeFirst")}</p>}
+			{isAgreed && (session || isOpening) && (
 				<section className="flex flex-col gap-4">
 					<div className="flex items-center gap-2.5">
 						<h2 className="text-section font-bold">{t("card")}</h2>
@@ -150,8 +155,6 @@ export function PayForm({ pay, data }: { pay: Pay; data: GuestPayPage }) {
 					{isOpening && <Skeleton className="h-52" />}
 					{session && !session.isMock && <p className="text-note text-ink-3">{t("safe")}</p>}
 				</section>
-			) : (
-				<p className="text-note text-ink-3">{t("agreeFirst")}</p>
 			)}
 		</div>
 	);

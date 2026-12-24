@@ -25,6 +25,8 @@ export type PayText = keyof typeof payMessages.ja;
 export function payProblemOf(error: unknown): PayText {
 	if (!isApiError(error)) return "problem_try_again";
 	if (error.kind === "offline") return "problem_offline";
+	// 端末は接続中でも、こちらのサーバーまで届いていない。決済会社の不調と案内しない
+	if (error.kind === "timeout" || error.code === "NETWORK") return "problem_try_again";
 	if (error.kind === "rate_limited") return "problem_busy";
 	if (error.kind === "conflict" || error.kind === "not_found") return "problem_changed";
 	return "problem_unavailable";

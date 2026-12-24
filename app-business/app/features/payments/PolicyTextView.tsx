@@ -1,10 +1,10 @@
 import type { PolicyText } from "@shared/domain/paymentPolicy";
 
 /** 客に見せるキャンセル料の表。店の見本と、客のカードの画面が、同じ部品で同じ文を出す */
-export function PolicyTextView({ text }: { text: PolicyText }) {
+export function PolicyTextView({ text, hasSummary = true }: { text: PolicyText; hasSummary?: boolean }) {
 	return (
 		<div className="flex flex-col gap-3 text-body">
-			<p className="font-semibold">{text.summary}</p>
+			{hasSummary && <p className="font-semibold">{text.summary}</p>}
 			{text.fees.length > 0 && (
 				<dl className="divide-y divide-line border-y border-line">
 					{text.fees.map(({ when, fee }) => (

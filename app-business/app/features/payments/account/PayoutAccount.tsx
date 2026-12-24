@@ -53,7 +53,7 @@ function Account({
 	const { send, isBusy } = usePaymentsSend();
 	const [error, setError] = useState<string | null>(null);
 	const [opened, setOpened] = useState<"schedule" | "stores" | null>(null);
-	const moment = useMoment(organization.stores[0] ?? { timeZone: "Asia/Tokyo", dayEndHour: 5 });
+	const moment = useMoment(organization.stores[0] ?? { timeZone: "Asia/Tokyo", dayEndHour: 29 });
 
 	const open = async () => {
 		setError(null);
@@ -100,8 +100,9 @@ function Account({
 						</div>
 						<p className="max-w-[60ch] text-body text-ink-2">{t(`body_${status}`)}</p>
 					</div>
-					{account.dueMs !== null && missing.length > 0 && (
-						<Notice tone={isStopped ? "danger" : "warn"}>{t("due", { at: moment.at(account.dueMs) })}</Notice>
+					{/* 停止したあとは見出しで伝えている。「入力しないと停止します」と重ねない */}
+					{account.dueMs !== null && missing.length > 0 && !isStopped && (
+						<Notice tone="warn">{t("due", { at: moment.at(account.dueMs) })}</Notice>
 					)}
 					{items.length > 0 && (
 						<div>
@@ -132,10 +133,13 @@ function Account({
 				<Section title={t("settings")} description={canWrite ? undefined : t("ownerOnly")}>
 					{!account.canPayout && status === "active" && <Notice tone="warn">{t("blocked")}</Notice>}
 					{account.payoutSchedule === null && status === "active" && (
-						<Notice
-							tone="warn"
-							action={canWrite && <Button onClick={() => setOpened("schedule")}>{t("scheduleChoose")}</Button>}>
+						<Notice tone="warn">
 							{t("scheduleNeeded")}
+							{canWrite && (
+								<Button className="mt-2 self-start" onClick={() => setOpened("schedule")}>
+									{t("scheduleChoose")}
+								</Button>
+							)}
 						</Notice>
 					)}
 					<List label={t("settings")}>

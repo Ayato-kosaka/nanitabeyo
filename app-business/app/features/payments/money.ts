@@ -20,8 +20,7 @@ export function useMoment({ timeZone, dayEndHour }: { timeZone: string; dayEndHo
 			return `${formatDate(serviceDate, locale)} ${formatMinute(minute)}`;
 		};
 		return {
-			// 店の設定は «朝 5 時まで前の日» の 5。計算の側は 29 で数える
-			visit: (ms: number) => say(ms, dayEndHour + 24),
+			visit: (ms: number) => say(ms, dayEndHour),
 			at: (ms: number) => say(ms, 24),
 			date: (ms: number) => formatDate(split(ms, 24).serviceDate, locale),
 		};

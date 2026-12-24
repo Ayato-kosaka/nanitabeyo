@@ -25,7 +25,7 @@ export const accountMessages = defineMessages(
 		openAgain: "新しく開設する",
 		needsHeading: "必要なもの",
 		missingHeading: "不足している項目",
-		due: "{at} までに入力しないと、カード決済が停止します",
+		due: "{at}までに入力しないと、カード決済が停止します",
 		need_business: "店または会社の情報（名称・住所・電話番号・業種）",
 		need_representative: "代表者の情報（氏名・生年月日・住所）",
 		need_identity_document: "本人確認書類（運転免許証・マイナンバーカードなど）",

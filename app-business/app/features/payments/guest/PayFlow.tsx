@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { useT } from "../../../lib/i18n";
 import { Button, LinkButton, Skeleton } from "../../../ui";
-import { useGuestFormat } from "../../guest/format";
 import { CallLink } from "../../guest/GuestStates";
+import { useMoney } from "../money";
 import { payMessages } from "./messages";
 import { PayForm } from "./PayForm";
 import { SLOW_AFTER_MS, type Pay } from "./usePay";
@@ -55,7 +55,7 @@ function Processing({ pay }: { pay: Pay }) {
 /** これ以上することが無い画面。どうなったかと、次の行き先を 1 つだけ出す */
 function Settled({ data, next }: { data: GuestPayPage; next: string | null }) {
 	const t = useT(payMessages);
-	const { money } = useGuestFormat();
+	const money = useMoney(data.currency);
 	const { state, purpose, store } = data;
 	const isRequest = purpose === "booking" && data.reservation.status === "requested";
 	const text = (() => {
@@ -66,7 +66,7 @@ function Settled({ data, next }: { data: GuestPayPage; next: string | null }) {
 				: { title: t("expiredLinkTitle"), body: t("expiredLinkBody") };
 		}
 		if (purpose === "fee") {
-			return { title: t("doneFee"), body: t("doneFeeBody", { amount: money(data.dueNowMinor, data.currency) }) };
+			return { title: t("doneFee"), body: t("doneFeeBody", { amount: money(data.dueNowMinor) }) };
 		}
 		if (purpose === "card") return { title: t("doneCard"), body: null };
 		return isRequest

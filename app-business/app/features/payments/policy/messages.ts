@@ -120,7 +120,7 @@ export const policyMessages = defineMessages(
 		problem_party_range: "上限は下限以上の人数にしてください。",
 		problem_amount_required: "金額を入力してください。",
 		problem_course_or_amount_required: "コースのない予約で決済する金額を入力してください。",
-		problem_average_required: "平均客単価を入力してください。未入力のままでは、請求額が 0 円になります。",
+		problem_average_required: "平均客単価を入力してください。未入力のままでは、請求額が 0円になります。",
 		problem_rate_out_of_range: "割合は 0〜100% で入力してください。",
 		problem_before_out_of_range: "適用開始は 365 日前までです。",
 		problem_minute_out_of_range: "時刻を選び直してください。",

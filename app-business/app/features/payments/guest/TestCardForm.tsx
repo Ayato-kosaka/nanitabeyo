@@ -49,7 +49,11 @@ export function TestCardForm({
 				size="l"
 				isFullWidth
 				isBusy={isBusy}
-				onClick={() => (ASKS_IDENTITY.includes(card) ? setIsAsking(true) : void enter(false))}>
+				onClick={() => {
+					if (!ASKS_IDENTITY.includes(card)) return void enter(false);
+					onProblem(null);
+					setIsAsking(true);
+				}}>
 				{submitText}
 			</Button>
 			<Dialog
