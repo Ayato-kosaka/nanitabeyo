@@ -58,22 +58,32 @@ export function GuestPageError({
 	);
 }
 
-export function GuestPageSkeleton() {
+export function GuestPageSkeleton({ kind = "book" }: { kind?: "book" | "facts" }) {
 	const t = useGuestT();
 	return (
 		<div role="status" aria-label={t("loading")} className="flex flex-col gap-6 pt-6">
-			<Skeleton className="h-7 w-2/3" />
-			<Skeleton className="h-11 w-44" />
-			<div className="flex gap-2">
-				{Array.from({ length: 5 }, (_, index) => (
-					<Skeleton key={index} className="h-[68px] flex-1" />
-				))}
-			</div>
-			<div className="grid grid-cols-4 gap-2">
-				{Array.from({ length: 12 }, (_, index) => (
-					<Skeleton key={index} className="h-11" />
-				))}
-			</div>
+			<Skeleton className="h-14 w-2/3" />
+			{kind === "facts" ? (
+				<div className="flex flex-col gap-3">
+					{Array.from({ length: 4 }, (_, index) => (
+						<Skeleton key={index} className="h-6 w-4/5" />
+					))}
+				</div>
+			) : (
+				<>
+					<Skeleton className="h-11 w-44" />
+					<div className="flex gap-2">
+						{Array.from({ length: 5 }, (_, index) => (
+							<Skeleton key={index} className="h-[68px] flex-1" />
+						))}
+					</div>
+					<div className="grid grid-cols-4 gap-2">
+						{Array.from({ length: 12 }, (_, index) => (
+							<Skeleton key={index} className="h-11" />
+						))}
+					</div>
+				</>
+			)}
 		</div>
 	);
 }

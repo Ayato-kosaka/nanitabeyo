@@ -26,7 +26,7 @@ export const guestMessages = defineMessages(
 		errorServer: "こちらのシステムの問題です。少し待ってから、もう一度押してください。",
 		errorBusy: "回数が多すぎるため、いったん止めています。1 分ほど待ってからお試しください。",
 		storeNotFoundTitle: "このお店のページは見つかりません",
-		storeNotFoundBody: "リンクが古いか、間違っているかもしれません。お店にご確認ください。",
+		storeNotFoundBody: "リンクが正しくないかもしれません。お店にご確認ください。",
 		linkNotFoundTitle: "この予約は見つかりません",
 		linkNotFoundBody: "リンクの一部が切れているかもしれません。届いたリンクをもう一度開いてください。",
 

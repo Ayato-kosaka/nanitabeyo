@@ -6,6 +6,7 @@ import { useT } from "../../lib/i18n";
 import { Button, Facts, LinkButton, Notice, showToast } from "../../ui";
 import { Block } from "./Block";
 import { CalendarMenu } from "./CalendarMenu";
+import { wishMessages, wishText } from "./contactMessages";
 import { CancelDialog } from "./CancelDialog";
 import { ChangeForm } from "./ChangeForm";
 import { useGuestFormat, useGuestT } from "./format";
@@ -47,6 +48,7 @@ export function ManageReservation({
 }) {
 	const t = useT(manageMessages);
 	const common = useGuestT();
+	const wish = useT(wishMessages);
 	const format = useGuestFormat();
 	const location = useLocation();
 	const isNew = (location.state as { isNew?: boolean } | null)?.isNew === true;
@@ -89,7 +91,7 @@ export function ManageReservation({
 			)}
 			{booking.status === "hold" && booking.payment && (
 				<div className="flex flex-col gap-3">
-					<p>{t("holdBody", { time: format.dateTime(booking.payment.expiresMs, booking.timeZone) })}</p>
+					<p>{t("holdBody", { time: format.moment(booking.payment.expiresMs, booking.timeZone) })}</p>
 					<LinkButton
 						variant="primary"
 						size="l"
@@ -116,9 +118,14 @@ export function ManageReservation({
 					...(booking.seatType ? [{ label: t("seat"), value: booking.seatType.name }] : []),
 					...(booking.guestName ? [{ label: t("name"), value: booking.guestName }] : []),
 					...(booking.allergies.length > 0
-						? [{ label: t("allergies"), value: booking.allergies.join(common("listSeparator")) }]
+						? [
+								{
+									label: t("allergies"),
+									value: booking.allergies.map((item) => wishText(item, wish)).join(common("listSeparator")),
+								},
+							]
 						: []),
-					...(booking.occasion ? [{ label: t("occasion"), value: booking.occasion }] : []),
+					...(booking.occasion ? [{ label: t("occasion"), value: wishText(booking.occasion, wish) }] : []),
 					...(booking.request
 						? [{ label: t("request"), value: <span className="whitespace-pre-line">{booking.request}</span> }]
 						: []),
@@ -152,7 +159,7 @@ export function ManageReservation({
 				<Block title={common("policyTitle")}>
 					<p className="text-note text-ink-2">
 						{booking.canChange || booking.canCancel
-							? t("selfUntil", { deadline: format.dateTime(booking.changeDeadlineMs, booking.timeZone) })
+							? t("selfUntil", { deadline: format.moment(booking.changeDeadlineMs, booking.timeZone) })
 							: t("deadlinePassed")}
 					</p>
 					{booking.cancelPolicyText && (
@@ -170,7 +177,7 @@ export function ManageReservation({
 								variant="quiet"
 								size="l"
 								isFullWidth
-								className="text-danger"
+								className="text-danger!"
 								onClick={() => setIsCancelling(true)}>
 								{t("cancel")}
 							</Button>

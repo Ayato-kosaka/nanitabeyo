@@ -80,7 +80,7 @@ export function CancelDialog({
 							{data.next && (
 								<p className="text-note text-ink-3">
 									{t("cancelNext", {
-										time: format.dateTime(data.next.fromMs, booking.timeZone),
+										time: format.moment(data.next.fromMs, booking.timeZone),
 										fee: money(data.next.feeMinor),
 									})}
 								</p>

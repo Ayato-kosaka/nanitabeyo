@@ -26,11 +26,11 @@ function Reservation({ token }: { token: string }) {
 	if (booking.isError) {
 		return <GuestPageError error={booking.error} onRetry={() => void booking.refetch()} notFound="link" />;
 	}
-	return <GuestPageSkeleton />;
+	return <GuestPageSkeleton kind="facts" />;
 }
 function Wait({ token }: { token: string }) {
 	const wait = useWait(token);
 	if (wait.data) return <ManageWait token={token} wait={wait.data} onChanged={() => void wait.refetch()} />;
 	if (wait.isError) return <GuestPageError error={wait.error} onRetry={() => void wait.refetch()} notFound="link" />;
-	return <GuestPageSkeleton />;
+	return <GuestPageSkeleton kind="facts" />;
 }

@@ -5,7 +5,7 @@ import { CallLink } from "./GuestStates";
 /** 予約を受けていない・一時的に止めている店。行き止まりにせず、電話を出す */
 export function BookingClosed({ page }: { page: GuestBookingPage }) {
 	const t = useGuestT();
-	const { dateTime } = useGuestFormat();
+	const { moment } = useGuestFormat();
 	const isPaused = page.state === "paused";
 	return (
 		<div className="flex flex-col gap-4 pt-6">
@@ -17,7 +17,7 @@ export function BookingClosed({ page }: { page: GuestBookingPage }) {
 				{!isPaused
 					? t("offBody")
 					: page.pausedUntilMs !== null
-						? t("pausedUntil", { time: dateTime(page.pausedUntilMs, page.timeZone) })
+						? t("pausedUntil", { time: moment(page.pausedUntilMs, page.timeZone) })
 						: t("pausedBody")}
 			</p>
 			{page.storePhone && <CallLink phone={page.storePhone} isMain />}

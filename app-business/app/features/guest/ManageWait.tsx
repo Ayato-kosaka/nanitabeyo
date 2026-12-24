@@ -118,7 +118,7 @@ export function ManageWait({ token, wait, onChanged }: { token: string; wait: Gu
 				)}
 				{wait.storePhone && status !== "booked" && <CallLink phone={wait.storePhone} />}
 				{(status === "waiting" || status === "notified") && (
-					<Button variant="quiet" size="l" className="text-danger" onClick={() => setIsLeaving(true)}>
+					<Button variant="quiet" size="l" className="text-danger!" onClick={() => setIsLeaving(true)}>
 						{t("waitLeave")}
 					</Button>
 				)}

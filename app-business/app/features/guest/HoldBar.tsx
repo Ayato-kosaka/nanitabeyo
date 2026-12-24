@@ -1,18 +1,19 @@
 import { remainingUntil } from "@shared/domain/guestBooking";
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 import { cx } from "../../lib/cx";
 import { Button } from "../../ui";
 import { useGuestFormat, useGuestT } from "./format";
 
 /** 1 秒ごとに進む «いま»。止めているときは動かさない */
 export function useNow(isRunning = true): number {
-	const [now, setNow] = useState(() => Date.now());
+	const [, tick] = useReducer((count: number) => count + 1, 0);
 	useEffect(() => {
 		if (!isRunning) return;
-		const timer = setInterval(() => setNow(Date.now()), 1000);
+		const timer = setInterval(tick, 1000);
 		return () => clearInterval(timer);
 	}, [isRunning]);
-	return now;
+	// 描くたびに読む。覚えておくと、押さえを取り直した直後に «あと 10:01» と出る
+	return Date.now();
 }
 
 /**

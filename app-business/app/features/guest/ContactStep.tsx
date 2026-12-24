@@ -165,15 +165,13 @@ export function ContactStep({
 /** いつまで自分で変えられるかを、«何日前» ではなく日付で書く */
 function Policy({ page, hold, children }: { page: GuestBookingPage; hold: GuestHold; children: ReactNode }) {
 	const t = useGuestT();
-	const { dateTime } = useGuestFormat();
+	const { moment } = useGuestFormat();
 	const deadlineMs = hold.startMs - page.changeDeadlineMinutes * 60_000;
 	return (
 		<Block title={t("policyTitle")}>
 			<div className="flex flex-col gap-2 text-note text-ink-2">
 				<p>
-					{deadlineMs > Date.now()
-						? t("policySelf", { deadline: dateTime(deadlineMs, page.timeZone) })
-						: t("policyNone")}
+					{deadlineMs > Date.now() ? t("policySelf", { deadline: moment(deadlineMs, page.timeZone) }) : t("policyNone")}
 				</p>
 				{hold.terms?.lines.map((line) => (
 					<p key={line}>{line}</p>

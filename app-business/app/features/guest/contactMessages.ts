@@ -1,5 +1,5 @@
-import type { Allergen, Occasion } from "@shared/domain/guestBooking";
-import { defineMessages } from "../../lib/i18n";
+import { ALLERGENS, OCCASIONS, type Allergen, type Occasion } from "@shared/domain/guestBooking";
+import { defineMessages, type Translate } from "../../lib/i18n";
 
 /** 品目と目的の名前。台帳に残る値は日本語のまま（shared/domain/guestBooking） */
 export const wishMessages = defineMessages<Allergen | Occasion>(
@@ -76,3 +76,9 @@ export const wishMessages = defineMessages<Allergen | Occasion>(
 		},
 	},
 );
+
+/** 台帳の日本語を、選んだときの言葉で見せ直す。客が自分で書いた品はそのまま */
+export function wishText(value: string, t: Translate<Allergen | Occasion>): string {
+	const known = Object.entries({ ...ALLERGENS, ...OCCASIONS }).find(([, text]) => text === value);
+	return known ? t(known[0] as Allergen | Occasion) : value;
+}

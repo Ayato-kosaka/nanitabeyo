@@ -98,7 +98,7 @@ export const manageMessages = defineMessages(
 
 		when: "Date and time",
 		party: "Party",
-		partyChildren: "{n} people (including {c} children)",
+		partyChildren: "{n} people (children: {c})",
 		seat: "Seating",
 		course: "Menu",
 		name: "Name",

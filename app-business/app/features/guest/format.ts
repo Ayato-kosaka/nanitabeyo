@@ -18,6 +18,8 @@ export type GuestFormat = {
 	date: (date: string) => string;
 	/** 店の時刻で «12月25日（金） 19:00» */
 	dateTime: (ms: number, timeZone: string) => string;
+	/** 締め切り・期限。来店の時刻と違い、夜中の 1 時は «翌1:00» ではなく次の日の 1:00 と書く */
+	moment: (ms: number, timeZone: string) => string;
 	/** その瞬間の、店の日付と 0 時からの分 */
 	split: (ms: number, timeZone: string) => { date: string; minute: number };
 	people: (count: number) => string;
@@ -46,6 +48,10 @@ export function useGuestFormat(): GuestFormat {
 			dateTime: (ms, timeZone) => {
 				const { date, minute } = split(ms, timeZone);
 				return `${formatDate(date, locale)} ${clock(minute)}`;
+			},
+			moment: (ms, timeZone) => {
+				const { serviceDate, minute } = toServiceTime(new Date(ms), timeZone, 24);
+				return `${formatDate(serviceDate, locale)} ${clock(minute)}`;
 			},
 			people: (count) => t("people", { n: count }),
 			money: (amountMinor, currency) => moneyOf(locale, amountMinor, currency),
