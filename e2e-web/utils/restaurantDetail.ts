@@ -8,6 +8,7 @@ import type {
 	GetRestaurantProfileResponse,
 	QueryRestaurantDishMediaResponse,
 } from "@shared/api/v1/res";
+import { stubDishMediaTracking } from "./dishMediaTracking";
 
 /**
  * 🏪 店舗詳細まわり（#1386 でルート化した 4 画面）の E2E 用ユーティリティ
@@ -235,6 +236,8 @@ export async function mockRestaurantDetail(
 			body: JSON.stringify({ success: true, data: null }),
 		});
 	});
+	// #2194 投稿を押すとフィードが開き、架空のメディア ID の表示ログが実 API へ飛んで 400 になる
+	await stubDishMediaTracking(page);
 	await page.route(DETAIL_URL_PATTERN, async (route) => {
 		await route.fulfill({
 			status: 200,
