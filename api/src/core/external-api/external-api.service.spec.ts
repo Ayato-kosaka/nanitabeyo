@@ -11,6 +11,8 @@
 const mockEnv: Record<string, unknown> = {};
 jest.mock('../config/env', () => ({ env: mockEnv }));
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ErrorCode } from '@shared/v1/res';
@@ -233,6 +235,68 @@ describe('ExternalApiService Error Handling', () => {
       expect((httpError.getResponse() as { code: string }).code).toBe(
         ErrorCode.EXTERNAL_QUOTA_EXCEEDED,
       );
+    });
+  });
+
+  // #2194 試験や手元から本物の Google を呼ばないための差し替え。効きすぎ（本番）も効かなさすぎも困る
+  describe('Google の API の宛先', () => {
+    const calledHosts = async (): Promise<string[]> => {
+      const mockFetch = fetch as jest.MockedFunction<typeof fetch>;
+      mockFetch.mockRejectedValue(new Error('offline'));
+      const calls = [
+        () => service.getCorrectedSpelling('ramen'),
+        () => service.callPlaceSearchText('places.id', { textQuery: '焼肉' }),
+      ];
+      for (const call of calls) await call().catch(() => undefined);
+      return mockFetch.mock.calls.map(([url]) => new URL(String(url)).origin);
+    };
+
+    beforeEach(() => {
+      Object.assign(mockEnv, {
+        GOOGLE_API_KEY: 'k',
+        GOOGLE_SEARCH_ENGINE_ID: 'e',
+        GOOGLE_PLACE_API_KEY: 'p',
+      });
+    });
+    afterEach(() => {
+      for (const key of Object.keys(mockEnv)) delete mockEnv[key];
+    });
+
+    const google = [
+      'https://www.googleapis.com',
+      'https://places.googleapis.com',
+    ];
+    it.each([
+      ['未設定なら Google', {}, google],
+      [
+        '本番では差し替えが効かない',
+        { API_NODE_ENV: 'production', GOOGLE_API_ORIGIN: 'http://fake.test' },
+        google,
+      ],
+      [
+        '差し替えたらすべてそこへ行く',
+        {
+          API_NODE_ENV: 'development',
+          GOOGLE_API_ORIGIN: 'http://fake.test:4400/',
+        },
+        ['http://fake.test:4400', 'http://fake.test:4400'],
+      ],
+    ])('%s', async (_name, values, expected) => {
+      Object.assign(mockEnv, values);
+      expect(await calledHosts()).toEqual(expected);
+    });
+
+    it('宛先を差し替えずに書いた Google の API が無い', () => {
+      const source = readFileSync(
+        join(__dirname, 'external-api.service.ts'),
+        'utf8',
+      );
+      const hosts = source.match(/https:\/\/[a-z.]*googleapis\.com/g) ?? [];
+      const viaOrigin =
+        source.match(/googleOrigin\('https:\/\/[a-z.]*googleapis\.com'\)/g) ??
+        [];
+      expect(hosts.length).toBeGreaterThan(0);
+      expect(viaOrigin).toHaveLength(hosts.length);
     });
   });
 });

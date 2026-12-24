@@ -178,6 +178,11 @@ const envSchema = z.object({
    * 本番では効かない。
    */
   STATIC_MASTER_LOCAL_DIR: z.string().optional(),
+  /**
+   * #2194 Google の API（Places / Geocoding / Custom Search）の代わりに呼ぶ宛先。例: `http://localhost:4400`
+   * 手元と試験で、本物を呼ばずに代役の応答を返すため。未設定なら Google へ行く。本番では効かない。
+   */
+  GOOGLE_API_ORIGIN: z.string().url().optional(),
 });
 
 /**

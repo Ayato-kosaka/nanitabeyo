@@ -34,6 +34,7 @@ const FIXED: Readonly<Record<string, string>> = {
   CLOUD_RUN_URL: 'http://localhost',
   GOOGLE_PLACE_API_KEY: 'unused',
   GOOGLE_API_KEY: 'unused',
+  GOOGLE_API_ORIGIN: process.env.GOOGLE_API_ORIGIN ?? 'http://google.invalid',
   GOOGLE_SEARCH_ENGINE_ID: 'unused',
   CLAUDE_API_KEY: 'unused',
   GCP_PROJECT: 'unused',
