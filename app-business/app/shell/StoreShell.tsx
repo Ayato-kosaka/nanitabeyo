@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
@@ -13,6 +13,7 @@ import { DemoStrip, StatusStrip } from "./StatusStrip";
 import { SyncNotices } from "./SyncNotices";
 import { TopBar } from "./TopBar";
 import { useDeviceHeartbeat } from "./useDeviceHeartbeat";
+import { useSettledDown } from "./useSettledDown";
 
 /** 店の画面の枠。左の移動・上の帯・知らせの帯・スマホの下の移動。中身だけが画面ごとに替わる */
 export function StoreShell({ children }: { children: ReactNode }) {
@@ -61,7 +62,12 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 	const permission = useT(permissionMessages);
 	const { pathname } = useLocation();
 	const { store, can, isSharedDevice, isDemo } = useStore();
-	const { connection } = useSyncStatus();
+	const { connection, sinceMs } = useSyncStatus();
+	const isLineDown = connection === "line_down";
+	const isDown = useSettledDown(isLineDown, sinceMs);
+	/** つながっている間に開いた画面。切断後も中身を残す（入力途中の内容を失わない） */
+	const [openedPath, setOpenedPath] = useState<string | null>(null);
+	if (!isLineDown && openedPath !== pathname) setOpenedPath(pathname);
 	const screen = findScreen(pathname);
 	if (!screen) return children;
 	const access: Access = { can, isSharedDevice, isDemo, features: store.features };
@@ -76,30 +82,34 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 			<EmptyState title={t("notOnSharedDevice")} body={t("notOnSharedDeviceBody")} />
 		);
 	}
-	if (connection === "line_down" && !screen.worksOffline) {
-		return (
-			<EmptyState
-				title={t("needsConnection")}
-				body={t("needsConnectionBody")}
-				action={<LinkButton to={`/app/${store.id}/ledger`}>{t("goToLedger")}</LinkButton>}
-			/>
-		);
-	}
+	const isOpened = openedPath === pathname;
+	const isUnavailable = isLineDown && !screen.worksOffline && (isDown || !isOpened);
+	const notice = isUnavailable && (
+		<EmptyState
+			title={t("needsConnection")}
+			body={t("needsConnectionBody")}
+			action={<LinkButton to={`/app/${store.id}/ledger`}>{t("goToLedger")}</LinkButton>}
+		/>
+	);
+	if (isUnavailable && !isOpened) return notice;
 	const tabs = tabsOf(screen.section, access);
 	return (
 		<>
-			{!screen.hasOwnFrame && !screen.isHiddenFromTabs && tabs.length > 1 && (
-				<LinkTabs
-					label={t("sectionNav")}
-					className="no-print sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
-					items={tabs.map((tab) => ({
-						to: screenPath(tab, store.id),
-						label: t(tab.label),
-						isActive: tab === screen,
-					}))}
-				/>
-			)}
-			{children}
+			{notice}
+			<div hidden={isUnavailable} className="contents">
+				{!screen.hasOwnFrame && !screen.isHiddenFromTabs && tabs.length > 1 && (
+					<LinkTabs
+						label={t("sectionNav")}
+						className="no-print sticky top-0 z-10 h-tool border-b border-line bg-surface px-1"
+						items={tabs.map((tab) => ({
+							to: screenPath(tab, store.id),
+							label: t(tab.label),
+							isActive: tab === screen,
+						}))}
+					/>
+				)}
+				{children}
+			</div>
 		</>
 	);
 }

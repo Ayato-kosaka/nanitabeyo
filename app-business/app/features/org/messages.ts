@@ -6,7 +6,7 @@ import { defineMessages } from "../../lib/i18n";
 export const orgMessages = defineMessages(
 	{
 		chooseOrg: "会社",
-		lineDown: "インターネットにつながっていません",
+		lineDown: "インターネットに接続されていません",
 		lineDownBody: "表示しているのは、接続していたときの内容です。変更は保存できません。",
 		allStores: "全店",
 		scope: "担当する店",

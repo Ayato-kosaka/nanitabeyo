@@ -28,7 +28,7 @@ function OperatorOnly() {
 	if (me.isPending) return <SkeletonRows />;
 	if (!me.data) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
 	// 運営の画面があることも、関係の無い人には教えない
-	if (!me.data.isOperator) return <EmptyState title="このページはありません" />;
+	if (!me.data.isOperator) return <EmptyState title="ページが見つかりません" />;
 	return (
 		<>
 			<div className="px-gutter pt-4 empty:hidden">

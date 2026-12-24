@@ -17,8 +17,8 @@ export type Screen = {
 };
 
 const ERROR = /システム側の問題です/;
-const FORBIDDEN = /この画面は、いまの役割では使えません/;
-const OFFLINE = /インターネットにつながっていません/;
+const FORBIDDEN = /現在の役割では、この画面を利用できません/;
+const OFFLINE = /インターネットに接続されていません/;
 
 /** 予約の詳細は、中身の決まった 1 件で見る。アレルギー・お祝い・要望・長い名前がそろっている */
 const DETAILED = Object.values(ledgerOf("many").reservations).find((row) => row.guestName?.startsWith("清水 由美"))!;

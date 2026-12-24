@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router";
 import { applyUpdate, useIsUpdateReady } from "../lib/appUpdate";
 import { cx } from "../lib/cx";
@@ -11,22 +11,7 @@ import { useLedger, useSyncStatus } from "../offline";
 import { demoServer, setDemoCut, useIsDemoCut } from "../offline/demo/localTransport";
 import { showToast } from "../ui";
 import { shellMessages } from "./messages";
-
-const SHOW_AFTER_MS = 5_000;
-
-/** 短い瞬断で帯を出し入れしない。5 秒続いたら出す */
-function useSettledDown(isDown: boolean, sinceMs: number): boolean {
-	const [isShown, setIsShown] = useState(false);
-	useEffect(() => {
-		if (!isDown) {
-			setIsShown(false);
-			return;
-		}
-		const timer = setTimeout(() => setIsShown(true), Math.max(0, sinceMs + SHOW_AFTER_MS - Date.now()));
-		return () => clearTimeout(timer);
-	}, [isDown, sinceMs]);
-	return isShown;
-}
+import { useSettledDown } from "./useSettledDown";
 
 function Strip({ children, action, testId }: { children: ReactNode; action?: ReactNode; testId: string }) {
 	return (

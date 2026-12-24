@@ -66,7 +66,7 @@ const STATUSES: VisualStatus[] = [
 
 /** 部品の見本。新しい画面を作る前に見て、同じ役割のものを作り直さない。本番のビルドでは開けない */
 export default function UiSamples() {
-	if (!env.isDevToolsEnabled) return <EmptyState title="このページはありません" />;
+	if (!env.isDevToolsEnabled) return <EmptyState title="ページが見つかりません" />;
 	return <Samples />;
 }
 
