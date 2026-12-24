@@ -72,7 +72,7 @@ export const API_ERROR_STATUS = {
 	STEP_UP_NOT_APPLICABLE: 409,
 	/** 店のページと結び付いていない店（練習用・申請中）。メニューと写真を持てない */
 	STORE_NOT_LINKED: 409,
-	/** お客さんに出しているメニューは消せない。先に下げる */
+	/** お客さんに出しているメニューは、消せない・種類を変えられない。先に下げる */
 	MENU_IS_PUBLISHED: 409,
 	/** 予約に使われているコースは消せない。止めるだけにする */
 	COURSE_IN_USE: 409,
@@ -136,6 +136,10 @@ export const API_ERROR_STATUS = {
 	/** 画像か PDF ではない・大きすぎる */
 	DOCUMENT_NOT_ACCEPTED: 422,
 	HOURS_INVALID: 422,
+	/** 地図の場所が無いと、新しい店を作れない */
+	LOCATION_REQUIRED: 422,
+	/** 過ぎた日の休み・特別な日は入れられない */
+	DATE_IN_PAST: 422,
 	/** カードの決まりの書き間違い。details.problems に全部入る */
 	PAYMENT_POLICY_INVALID: 422,
 	/** 請求・返金できる額を外れている。details.minMinor・maxMinor */

@@ -7,6 +7,7 @@ import { IdentityModule } from './identity/identity.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { MediaModule } from './media/media.module';
 import { MenusModule } from './menus/menus.module';
+import { StoresModule } from './stores/stores.module';
 
 /** #2194 店向けの口（/v1/business）。業務の範囲ごとに 1 モジュールを足す */
 @Module({
@@ -19,6 +20,7 @@ import { MenusModule } from './menus/menus.module';
     MediaModule,
     MenusModule,
     ContentModule,
+    StoresModule,
   ],
 })
 export class BusinessModule {}
