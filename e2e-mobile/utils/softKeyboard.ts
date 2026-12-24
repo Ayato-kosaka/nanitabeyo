@@ -1,6 +1,7 @@
 import { device } from "detox";
 
 import { adbSync } from "./adb";
+import { waitUntil } from "./waits";
 
 /**
  * ⌨️ ソフトウェアキーボード（IME）を **本当に出すため**のヘルパ（Android 専用）
@@ -116,6 +117,48 @@ export function isAndroidSoftKeyboardShown(): boolean | null {
 	const line = adbQuiet(["shell", "dumpsys input_method | grep -m 1 mInputShown"]);
 	if (!line) return null;
 	return /mInputShown=true/.test(line);
+}
+
+/** 自動フォーカスによるキーボードが開くのを待つ上限（ms）。開かない環境ではこの時間だけ余分に掛かる */
+const AUTOFOCUS_KEYBOARD_TIMEOUT_MS = 3_000;
+
+/** キーボードの表示状態を読む。**読み取れなければ例外を投げる**（«出ていない» と取り違えないため） */
+function readAndroidSoftKeyboardShown(): boolean {
+	const shown = isAndroidSoftKeyboardShown();
+	if (shown === null) {
+		throw new Error("ソフトウェアキーボードの状態を読めなかった（adb / dumpsys input_method）。");
+	}
+	return shown;
+}
+
+/**
+ * 画面を開いたときに自動で開いたキーボードを、戻る操作で閉じる（Android 専用。iOS では何もしない）。
+ *
+ * Android では、キーボードが出ている間の戻る操作は**キーボードを閉じるためだけに使われ**、
+ * アプリには届かない（OS の標準の動作）。入力欄へ自動でフォーカスする画面で `device.pressBack()` を
+ * 1 回だけ送ると、画面が閉じず «戻る操作が効かない» ように見える
+ * （実測: https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51621926009 ）。
+ *
+ * `setup-android-locale.sh` は IME を無効にするが、それでもキーボードが開く実行がある。
+ * 開くかどうかを決めつけず、**表示状態を読んで**、出ているときだけ閉じる。
+ *
+ * ⚠️ «離脱できるまで何度も戻る» 形にしないこと。戻る操作を画面が受け付けない不具合を見逃す。
+ *
+ * @失敗時 状態を読めない場合と、戻る操作を送ってもキーボードが閉じない場合は例外を投げる
+ */
+export async function closeAutofocusedAndroidKeyboard(): Promise<void> {
+	if (device.getPlatform() !== "android") return;
+
+	const deadline = Date.now() + AUTOFOCUS_KEYBOARD_TIMEOUT_MS;
+	while (!readAndroidSoftKeyboardShown()) {
+		if (Date.now() >= deadline) return;
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	}
+
+	await device.pressBack();
+	await waitUntil(async () => !readAndroidSoftKeyboardShown(), {
+		description: "戻る操作でソフトウェアキーボードが閉じること",
+	});
 }
 
 /**

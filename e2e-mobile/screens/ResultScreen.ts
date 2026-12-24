@@ -1,13 +1,16 @@
 import {
 	DEFAULT_TIMEOUT,
 	by,
+	device,
 	element,
 	tapWhenVisible,
 	visibleNow,
 	waitFor,
 	waitUntil,
 	waitUntilNotVisible,
+	waitUntilVisible,
 } from "../fixtures/e2e";
+import { tapAtScreenPosition } from "../utils/screenTap";
 
 /**
  * 🍽 検索結果フィード画面（料理メディアのフィード / マップ）の Screen Object
@@ -87,8 +90,9 @@ export class ResultScreen {
 	 */
 	readonly actionSheetTitle = by.text("このお店、気になる？");
 	/** #1629 «…» メニューを開くボタン。シェアと報告はこの中にある */
-	// ⚠️ #1579 `dish-action-more` はまだ `-active` を出していない（どの spec からも使われていないため）。
-	// 使うときは app-expo 側の `ActionButtons` で like / save と同じ suffix を出すこと。
+	// ⚠️ #1579 `dish-action-more` はまだ `-active` を出していない。前後のカードの «…» とも一致するので、
+	// `openReportSheet` の index 0 が前面のカードを指す保証は無い。app-expo 側の `DishMediaMoreMenu` で
+	// like / save と同じ suffix を出すまでは、この制約が残る。
 	readonly moreButton = by.id("dish-action-more");
 	/** 通報ボタン（#1514 SAF-01。**«…» メニューの中**。#1629 でレールから移動した） */
 	readonly reportButton = by.id("dish-action-report");
@@ -265,7 +269,8 @@ export class ResultScreen {
 	 */
 	async openReportSheet(index = 0): Promise<void> {
 		// #1629 通報はレール直置きから «…» メニューの中へ移った。先にメニューを開く
-		await tapWhenVisible(this.moreButton, DEFAULT_TIMEOUT, index);
+		// #1963 «…» もいいね・保存と同じカードの中にあり、同じ理由で要素を指定したタップが通らない
+		await tapCardActionWhenVisible(this.moreButton, "dish-action-more", index);
 		await tapWhenVisible(this.reportButton, DEFAULT_TIMEOUT, 0);
 		await waitFor(element(this.reportSheet)).toBeVisible().withTimeout(DEFAULT_TIMEOUT);
 	}
@@ -373,14 +378,13 @@ export class ResultScreen {
  *（239,359,36,36 @ 320×640）でありながら、**通る最大の可視率が 74%** だった（4 回とも同じ）。
  * つまり «隠れている» のではなく **既定の 75% に 1 ポイント届かない**だけである。
  *
- * ⚠️ **«赤いから下げた» のではない。** 74% という数字を先に測り、
- * «ボタンの大部分は遮られていない» ことを確かめたうえで、その下に閾値を置いている。
+ * #1963 74% になるのは、カードを 0.85 倍で表示しているためである（36px のボタンが画面上で 31px。
+ * 31² ÷ 36² = 74%）。ボタンは全体が見えており、タップ領域も欠けていない。
  *
  * ⚠️ **これが効くのは «見えているか» を見るアサーションだけである。**
- * **タップ動作は Espresso 側で 75% を要求しており、`toBeVisible(pct)` では変えられない**
+ * 要素を指定したタップは Espresso 側で 75% を要求し、`toBeVisible(pct)` では変えられない
  * （実測: `Action will not be performed because the target view does not match ...
- * covers at least <75> percent`）。タップが要るテストは
- * [#1963](https://github.com/Ayato-kosaka/nanitabeyo/issues/1963) が直るまで通らない。
+ * covers at least <75> percent`）。タップは {@link tapAtScreenPosition} で座標を指定して行う。
  * 60% にしたのは、**本当にレールが覆われる後退（半分以上隠れる等）はきちんと赤くする**ため。
  * ここを 1% などにすると «見えていなくても通る» テストになり、#1579 で潰してきた
  * «落ちないテスト» を自分で作ることになる。
@@ -405,7 +409,13 @@ async function tapCardActionWhenVisible(
 	index: number,
 ): Promise<void> {
 	try {
-		await tapWhenVisible(matcher, DEFAULT_TIMEOUT, index, CARD_ACTION_VISIBLE_PERCENT);
+		if (device.getPlatform() === "android") {
+			// #1963 縮小表示の中のボタンは、要素を指定したタップでは Espresso が実行を拒む
+			await waitUntilVisible(matcher, DEFAULT_TIMEOUT, index, CARD_ACTION_VISIBLE_PERCENT);
+			await tapAtScreenPosition(matcher, index);
+		} else {
+			await tapWhenVisible(matcher, DEFAULT_TIMEOUT, index, CARD_ACTION_VISIBLE_PERCENT);
+		}
 	} catch (error) {
 		let diagnostics = "（属性を取得できませんでした）";
 		try {
@@ -416,8 +426,6 @@ async function tapCardActionWhenVisible(
 
 		/*
 		#1579 «何 % 見えているのか» を数字にする。
-		属性が `visible:true` / `alpha:1` / 画面内に収まる frame を返しているのに 75% を満たさない、
-		という状態まで来たので、残る説明は **他のビューに覆われている** しかない。
 		Detox の `toBeVisible(pct)` は閾値を取れるので、通る一番大きい閾値を探して «実際の見え方» を出す。
 		⚠️ これは原因ではなく **測定**である。数字が出てから直し方を決めること。
 		*/
@@ -433,10 +441,8 @@ async function tapCardActionWhenVisible(
 		diagnostics += ` / 通った最大の可視率: ${largestPassing === 0 ? "1% すら通らない" : `${largestPassing}%`}（既定の要求は 75%）`;
 
 		/*
-		#1963 **どの祖先で切り取られているのかを、同じ失敗の中で測る。**
-		`getGlobalVisibleRect()` は «祖先の bounds によるクリップ» を反映するので、
-		ボタンの frame と祖先の frame を並べれば «どこではみ出しているか» が読める。
-		⚠️ コードを読んで座標を逆算する（＝推測する）のはもうやらない。**並べて比べる。**
+		祖先の frame も並べる。カードごと画面外へ出ているのか、ボタンだけが隠れているのかを読み分ける。
+		⚠️ frame の幅・高さは **縮小前**の値で、画面上の大きさではない（#1963 の誤読の原因）。
 		*/
 		for (const ancestorTestId of ["dish-media-bottom-section", "dish-media-card-active", "dish-media-card"]) {
 			try {
@@ -449,7 +455,7 @@ async function tapCardActionWhenVisible(
 		// eslint-disable-next-line no-console
 		console.error(
 			`⚠️ ${testIdForDiagnostics} をタップできませんでした。一致した要素の属性: ${diagnostics}\n` +
-				`   （Detox の toBeVisible は «自分の面積の 75% 以上» を要求する。` +
+				`   （可視の要求は ${CARD_ACTION_VISIBLE_PERCENT}%。` +
 				`visible / width / height / 一致数 を見て «居ないのか / 隠れているのか» を切り分けること）`,
 		);
 		throw error;

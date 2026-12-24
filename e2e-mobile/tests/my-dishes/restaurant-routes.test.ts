@@ -6,6 +6,7 @@ import { MyDishesScreen } from "../../screens/MyDishesScreen";
 import { RestaurantDetailScreen } from "../../screens/RestaurantDetailScreen";
 import { RestaurantFeedScreen } from "../../screens/RestaurantFeedScreen";
 import { RestaurantReviewScreen } from "../../screens/RestaurantReviewScreen";
+import { closeAutofocusedAndroidKeyboard } from "../../utils/softKeyboard";
 
 /**
  * 🏪 店舗詳細とその配下 3 画面のルーティングテスト（#1386）
@@ -76,6 +77,7 @@ describe("店舗詳細のルート（#1386）", () => {
 	//   1. nanitabeyo:///ja-JP/restaurant/<id>/dish-category へ直接着地する
 	//   2. タイトルと検索入力欄が出ることを検証（= 独立した画面になっている）
 	//   3. Android はハードウェアバック / iOS はヘッダーの戻るボタンで離脱する
+	//      （検索入力欄へ自動でフォーカスする画面なので、Android は先にキーボードを閉じる）
 	//   4. **倒れる先（レビュー投稿）へ着いた**ことを検証する
 	//
 	// #1579 【バグ】ここは長らく «この画面から離れた»（= `expectClosed()`）だけを見ていた。
@@ -94,6 +96,9 @@ describe("店舗詳細のルート（#1386）", () => {
 		await dishCategoryScreen.expectOpened();
 
 		if (device.getPlatform() === "android") {
+			await closeAutofocusedAndroidKeyboard();
+			// 閉じたのはキーボードだけで、画面は開いたままであること（次の 1 回で離脱することを見る）
+			await dishCategoryScreen.expectOpened();
 			await device.pressBack();
 		} else {
 			await dishCategoryScreen.goBack();
