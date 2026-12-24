@@ -222,7 +222,7 @@ export const couponMessages = defineMessages(
 		check: "Needs checking",
 		used: "Used",
 		not_used: "Not used",
-		released: "Released",
+		released: "Booking cancelled",
 		not_visited: "The guest didn't visit",
 		not_paid: "There was no bill",
 		bill_unknown: "No bill amount entered",
