@@ -124,6 +124,8 @@ export default [
 		index("routes/ops/verifications.tsx"),
 		route("reviews", "routes/ops/reviews.tsx"),
 		route("leads", "routes/ops/leads.tsx"),
+		route("ads", "routes/ops/ads.tsx"),
+		route("ads/:campaignId", "routes/ops/ad.tsx"),
 		route("billing", "routes/ops/billing.tsx"),
 		route("support", "routes/ops/support.tsx"),
 		route("announcements", "routes/ops/announcements.tsx"),
