@@ -140,7 +140,7 @@ test("クーポン: 来店日に使えるものだけを選べる。断られて
 	await page.getByText(FIRST_VISIT).click();
 	await inspect(page, info.project.name, "coupon-pick");
 	await button(page, "この内容で予約する").click();
-	await shown(page, /クーポンは.*利用できません/);
+	await expect(page.getByRole("alert").getByText(/クーポンは.*利用できません/)).toBeInViewport({ ratio: 1 });
 	await shown(page, /お席を確保しています/);
 	await expect(page.getByRole("radio", { name: "クーポンを利用しない" })).toBeChecked();
 	await inspect(page, info.project.name, "coupon-refused");

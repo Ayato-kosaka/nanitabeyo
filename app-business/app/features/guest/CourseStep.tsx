@@ -121,13 +121,19 @@ export function CourseStep({
 					/>
 				</Block>
 			)}
-			{problem}
-			{isTimeProblem && (
-				<Button size="l" onClick={onOtherTime}>
-					{t("otherTime")}
-				</Button>
-			)}
-			<BottomBar>
+			<BottomBar
+				notice={
+					problem && (
+						<>
+							{problem}
+							{isTimeProblem && (
+								<Button size="l" onClick={onOtherTime}>
+									{t("otherTime")}
+								</Button>
+							)}
+						</>
+					)
+				}>
 				<Button
 					variant="primary"
 					size="l"

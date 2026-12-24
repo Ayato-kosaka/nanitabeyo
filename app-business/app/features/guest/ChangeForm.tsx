@@ -140,14 +140,16 @@ export function ChangeForm({
 					/>
 				)}
 			</Block>
-			{problem !== null && (
-				<div role="alert">
-					<Notice tone="danger">
-						<p>{common(guestProblem(problem))}</p>
-					</Notice>
-				</div>
-			)}
-			<BottomBar>
+			<BottomBar
+				notice={
+					problem !== null && (
+						<div role="alert">
+							<Notice tone="danger">
+								<p>{common(guestProblem(problem))}</p>
+							</Notice>
+						</div>
+					)
+				}>
 				<div className="flex flex-col gap-2">
 					<p aria-live="polite" className="text-note text-ink-2">
 						{picked === null || isSame ? t("changePick") : `${t("changeTo")} ${textOf(picked, party.partySize)}`}

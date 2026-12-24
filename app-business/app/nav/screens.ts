@@ -59,7 +59,7 @@ export type Screen = {
 	permission: BusinessPermission | null;
 	/** 許可した利用者・店にだけ開く機能（StoreSummary.features）。無い人には、入口もページも «無い» ものとして扱う */
 	feature?: string;
-	/** 切断中も動く（台帳のまわりだけ）。false の画面は «つながると使えます» を出す */
+	/** 切断中も動く（台帳のまわりだけ）。false の画面は «オフラインでは利用できません» を出す */
 	worksOffline?: boolean;
 	/** 店の共用端末（番号で切り替える）でも出す。お金・会社・書き出しは出さない */
 	isOnSharedDevice?: boolean;
@@ -285,7 +285,7 @@ export type Access = {
 	features?: readonly string[];
 };
 
-/** 許可していない機能の画面か。直リンクで開いても «このページはありません» にする */
+/** 許可していない機能の画面か。直リンクで開いても «ページが見つかりません» にする */
 export const isClosedFeature = (screen: Screen, { features }: Pick<Access, "features">) =>
 	screen.feature !== undefined && !features?.includes(screen.feature);
 

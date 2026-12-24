@@ -21,7 +21,7 @@ async function inspect(page: Page, project: string, shot: string) {
 
 type State = GuestKind | "error" | "offline" | "forbidden";
 const ERROR = "システム側の問題です";
-const OFFLINE = "インターネットにつながっていません";
+const OFFLINE = "インターネットに接続されていません";
 const FORBIDDEN = /権限/;
 const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [
 	{
@@ -95,7 +95,7 @@ for (const screen of SCREENS) {
 				if (["error", "offline"].includes(state) || (screen.name === "guest-detail" && state === "empty")) {
 					guard.allow(NETWORK_NOISE);
 				}
-				await openGuests(page, {
+				const { store } = await openGuests(page, {
 					kind: state === "one" || state === "empty" ? state : "many",
 					permissions: state === "forbidden" ? [] : undefined,
 					isBroken: state === "error",
@@ -104,6 +104,7 @@ for (const screen of SCREENS) {
 				await page.goto(root + screen.path);
 				if (state === "offline") {
 					await expect(seen(page, screen.see.many!)).toBeVisible();
+					store.isCut = true;
 					await context.setOffline(true);
 				}
 				await expect(seen(page, text)).toBeVisible({ timeout: 20_000 });

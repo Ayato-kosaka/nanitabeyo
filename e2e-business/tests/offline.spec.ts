@@ -1,3 +1,4 @@
+import { openGuests } from "../support/guests";
 import { Ledger } from "../support/ledger";
 import { openStore } from "../support/store";
 import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
@@ -30,7 +31,7 @@ test("お試しの店で、通信を切って一回りして、戻すと全部�
 
 	await context.setOffline(false);
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
-	await expect(ledger.toast("4 件を送りました")).toBeVisible();
+	await expect(ledger.toast("4 件を送信しました")).toBeVisible();
 	await page.reload();
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
 	expect(await ledger.tableOf(GUEST.name)).toBe(table);
@@ -50,7 +51,7 @@ test("本物の店でも、通信が切れている間の操作が、押した�
 	expect(store.received).toEqual([]);
 
 	store.isCut = false;
-	await page.getByRole("button", { name: "いま確かめる" }).click();
+	await page.getByRole("button", { name: "接続を確認する" }).click();
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
 	expect(store.received.map(({ command }) => command.type)).toEqual([
 		"reservation.create",
@@ -83,10 +84,10 @@ test("切れている間に卓が埋まっていたら、送れなかった操�
 	expect(taken.outcome).toBe("applied");
 
 	store.isCut = false;
-	await page.getByRole("button", { name: "中身を見る" }).first().click();
-	const list = page.getByRole("dialog", { name: "送れなかった操作" });
+	await page.getByRole("button", { name: "内容を確認する" }).first().click();
+	const list = page.getByRole("dialog", { name: "送信できなかった操作" });
 	await expect(list).toContainText(GUEST.name);
-	await list.getByRole("button", { name: "消す" }).click();
+	await list.getByRole("button", { name: "削除する" }).click();
 	await expect(list).toBeHidden();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).not.toBe(table);
 });
@@ -109,4 +110,28 @@ test.describe("画面のファイルを端末に置いているとき", () => {
 		await ledger.create(GUEST);
 		await context.setOffline(false);
 	});
+});
+
+test("通信が切れて画面を使えない間も、入力途中の内容は残り、つながると続きから入力できる", async ({
+	page,
+	context,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const { store } = await openGuests(page, { kind: "many" });
+	await page.goto(`${store.root}/guests`);
+	await page.getByRole("button", { name: "顧客を追加する", exact: true }).click();
+	const name = page.getByLabel("お名前");
+	await name.fill("見本 太郎");
+
+	store.isCut = true;
+	await context.setOffline(true);
+	await expect(page.getByText("オフラインでは利用できません")).toBeAttached({ timeout: 20_000 });
+	await expect(name).toHaveValue("見本 太郎");
+	await name.pressSequentially("さん");
+
+	store.isCut = false;
+	await context.setOffline(false);
+	await expect(page.getByText("オフラインでは利用できません")).toHaveCount(0, { timeout: 20_000 });
+	await expect(name).toHaveValue("見本 太郎さん");
 });

@@ -149,8 +149,7 @@ export function ContactStep({
 				)}
 			</Policy>
 
-			{problem}
-			<BottomBar>
+			<BottomBar notice={problem}>
 				<Button
 					type="submit"
 					variant="primary"

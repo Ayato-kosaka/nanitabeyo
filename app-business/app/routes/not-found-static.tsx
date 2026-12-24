@@ -7,7 +7,7 @@ export const meta = () => [{ title: "ページがありません" }, { name: "ro
 export default function NotFoundStatic() {
 	return (
 		<main className="mx-auto flex min-h-dvh max-w-read flex-col justify-center gap-4 px-gutter">
-			<h1 className="text-h2 font-bold">このページはありません</h1>
+			<h1 className="text-h2 font-bold">ページが見つかりません</h1>
 			<p>住所が変わったか、打ち間違いかもしれません。</p>
 			<ul className="flex flex-col gap-1">
 				<li>

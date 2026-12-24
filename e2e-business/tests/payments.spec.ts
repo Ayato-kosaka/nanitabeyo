@@ -27,9 +27,9 @@ const STORE_SCREENS: readonly { name: string; path: string; see: Partial<Record<
 		see: {
 			many: "席のみの予約",
 			one: "コース予約",
-			empty: "決済の規則はまだありません",
+			empty: "決済・キャンセル規定はまだありません",
 			error: "表示できませんでした",
-			offline: "インターネットにつながっていません",
+			offline: "インターネットに接続されていません",
 			forbidden: /権限/,
 		},
 	},

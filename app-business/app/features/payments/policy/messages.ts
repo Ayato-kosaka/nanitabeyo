@@ -9,7 +9,7 @@ export const policyMessages = defineMessages(
 		add: "規則を追加",
 		orderHint:
 			"上から順に確認し、最初に条件が合った規則だけを適用します。どの規則にも当てはまらない予約は、カードなしで受け付けます。",
-		emptyTitle: "決済の規則はまだありません",
+		emptyTitle: "決済・キャンセル規定はまだありません",
 		emptyBody: "現在は、すべての予約をカードなしで受け付けています。よく使われる 2 つのひな形から作成できます。",
 		fromCourse: "コース予約の規則を作成",
 		fromSeat: "席のみの予約の規則を作成",
