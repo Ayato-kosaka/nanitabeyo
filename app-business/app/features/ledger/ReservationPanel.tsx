@@ -4,7 +4,7 @@ import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { availableActions, type ReservationAction } from "@shared/domain/reservationStatus";
 import { permissionFor } from "@shared/domain/ledger/commands";
 import { ChevronDown, Lock, Phone, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { formatPhone } from "../../lib/phone";
@@ -59,6 +59,15 @@ export function ReservationPanel({
 	const t = useT(ledgerMessages);
 	const ui = useT(uiMessages);
 	const isPhone = useIsPhone();
+	useEffect(() => {
+		if (isPhone) return;
+		// 前に開いている窓は、自分で Esc を受け取って preventDefault する
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && !event.defaultPrevented) onClose();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [isPhone, onClose]);
 	const reservation = state.reservations[reservationId];
 	const guestLabel = useGuestLabel();
 	const title = reservation ? guestLabel(reservation) : t("reservationGone");
@@ -150,6 +159,9 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 			),
 		},
 	];
+	if (reservation.lateMinutes && status === "confirmed") {
+		items.push({ label: t("lateNoticeLabel"), value: t("minutesLong", { n: reservation.lateMinutes }) });
+	}
 	const more: { label: string; value: ReactNode }[] = [
 		{
 			label: t("phone"),

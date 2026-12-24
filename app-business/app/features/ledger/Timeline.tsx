@@ -1,7 +1,18 @@
 import { minuteOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+	memo,
+	useCallback,
+	useDeferredValue,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ComponentProps,
+	type MouseEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
@@ -122,35 +133,43 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 	const timeOf = useCallback((ms: number) => formatMinute(minuteAt(axis, ms)), [axis]);
 	const liftedId = drag?.reservation.id ?? null;
 	const target = drag?.target ?? null;
-	const verdict = useMemo(() => {
-		if (!drag || !target) return null;
-		const command = commandFor(drag.reservation, target);
-		if (!command) return { isOk: true, isStill: true, text: "" };
-		const result = ledger.preview(command, state.serviceDate);
-		const text = !result.ok
-			? reasonText(result.reason, state)
-			: command.type === "seating.assign"
-				? t("moveTo", {
-						table: tableNames(state, command.tableIds),
-						time: timeOf(command.startMs ?? drag.reservation.startMs),
-					})
-				: t("toUnassigned");
-		return { isOk: result.ok, isStill: false, text };
-	}, [drag, target, commandFor, ledger, state, reasonText, t, timeOf]);
-
-	const dragStartMs = target?.kind === "table" ? target.startMs : drag?.reservation.startMs;
+	const lifted = drag?.reservation ?? null;
+	const dragStartMs = target?.kind === "table" ? target.startMs : lifted?.startMs;
+	const fitStartMs = useDeferredValue(dragStartMs);
 	const fits = useMemo(() => {
-		if (!drag || dragStartMs === undefined) return null;
-		const { reservation } = drag;
-		const range = { startMs: dragStartMs, endMs: dragStartMs + (reservation.endMs - reservation.startMs) };
+		if (!lifted || fitStartMs === undefined) return null;
+		const range = { startMs: fitStartMs, endMs: fitStartMs + (lifted.endMs - lifted.startMs) };
 		return new Set(
 			lanes
 				.slice(visible.first, visible.last + 1)
-				.filter((lane) => canPlace(state, reservation, lane.table.id, range))
+				.filter((lane) => canPlace(state, lifted, lane.table.id, range))
 				.map((lane) => lane.table.id),
 		);
-		// drag は指が動くたびに変わらない（卓か時刻が変わったときだけ）
-	}, [drag, dragStartMs, lanes, state, visible.first, visible.last]);
+	}, [lifted, fitStartMs, lanes, state, visible.first, visible.last]);
+	const aim = useMemo(() => {
+		if (!lifted || !target) return null;
+		const command = commandFor(lifted, target);
+		if (!command) return { command, text: "" };
+		const text =
+			command.type === "seating.assign"
+				? t("moveTo", {
+						table: tableNames(state, command.tableIds),
+						time: timeOf(command.startMs ?? lifted.startMs),
+					})
+				: t("toUnassigned");
+		return { command, text };
+	}, [lifted, target, commandFor, state, t, timeOf]);
+	// 規則を全部当てる判定は 1 回に数ミリ秒かかる。指が動いている間は «空いているか» だけで色を決め、
+	// 指が止まってから «なぜ置けないか» を出す
+	const settled = useSettled(aim?.command ?? null, 80);
+	const judged = useMemo(
+		() => (settled ? ledger.preview(settled, state.serviceDate) : null),
+		[settled, ledger, state.serviceDate],
+	);
+	const isAimOpen = target?.kind !== "table" || (fits?.has(lanes[target.laneIndex]?.table.id ?? "") ?? true);
+	const isAimOk = aim?.command && settled === aim.command && judged ? judged.ok : isAimOpen;
+	const aimText =
+		aim?.command && settled === aim.command && judged && !judged.ok ? reasonText(judged.reason, state) : aim?.text;
 
 	const createAt = (event: MouseEvent) => {
 		if (!onCreate || (event.target as HTMLElement).closest("button, [data-lane-label]")) return;
@@ -161,20 +180,24 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 		const minute = minuteOfX(axis, x - axis.slotWidth / 2, state.settings.slotMinutes);
 		onCreate({ tableId: lane.table.id, minute: Math.max(axis.startMinute, minute) });
 	};
-	const cardProps = (item: CardItem) => ({
-		reservation: item.reservation,
-		...visualStatusOf(item.reservation, nowMs ?? 0, state.settings),
-		timeLabel: timeOf(item.reservation.startMs),
-		tableLabel: tableNames(
-			state,
-			(state.seats[item.reservation.id] ?? []).map((seat) => seat.tableId),
-		),
-		left: LABEL_WIDTH + xOf(axis, item.startMs) + 1,
-		width: Math.max(xOf(axis, item.endMs) - xOf(axis, item.startMs) - 2, 44),
-		isSelected: item.reservation.id === selectedId,
-		isLifted: item.reservation.id === liftedId,
-		onOpen,
-	});
+	const cardProps = useCallback(
+		(item: CardItem): ComponentProps<typeof ReservationCard> => ({
+			reservation: item.reservation,
+			...visualStatusOf(item.reservation, nowMs ?? 0, state.settings),
+			timeLabel: timeOf(item.reservation.startMs),
+			tableLabel: tableNames(
+				state,
+				(state.seats[item.reservation.id] ?? []).map((seat) => seat.tableId),
+			),
+			left: LABEL_WIDTH + xOf(axis, item.startMs) + 1,
+			top: 4 + item.row * (CARD_HEIGHT + 4),
+			width: Math.max(xOf(axis, item.endMs) - xOf(axis, item.startMs) - 2, 44),
+			isSelected: item.reservation.id === selectedId,
+			isLifted: item.reservation.id === liftedId,
+			onOpen,
+		}),
+		[axis, liftedId, nowMs, onOpen, selectedId, state, timeOf],
+	);
 	const hours = Array.from(
 		{ length: (axis.endMinute - axis.startMinute) / 60 },
 		(_, index) => axis.startMinute + index * 60,
@@ -223,7 +246,7 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 							)}
 						</div>
 						{unassigned.cards.map((item) => (
-							<ReservationCard key={item.reservation.id} {...cardProps(item)} top={4 + item.row * (CARD_HEIGHT + 4)} />
+							<ReservationCard key={item.reservation.id} {...cardProps(item)} />
 						))}
 					</div>
 				)}
@@ -237,22 +260,16 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 							lane={lane}
 							top={tops[visible.first + offset]!}
 							axis={axis}
-							fit={fits ? (fits.has(lane.table.id) ? "yes" : "no") : null}>
-							{lane.cards.map((item) => (
-								<ReservationCard
-									key={item.reservation.id}
-									{...cardProps(item)}
-									top={4 + item.row * (CARD_HEIGHT + 4)}
-								/>
-							))}
-						</LaneRow>
+							fit={fits ? (fits.has(lane.table.id) ? "yes" : "no") : null}
+							cardProps={cardProps}
+						/>
 					))}
-					{drag && target?.kind === "table" && verdict && !verdict.isStill && (
+					{drag && target?.kind === "table" && aim?.command && (
 						<div
 							data-testid="drop-frame"
 							className={cx(
 								"pointer-events-none absolute z-2 h-11 rounded-s border-2",
-								verdict.isOk ? "border-ink" : "border-dashed border-danger",
+								isAimOk ? "border-ink" : "border-dashed border-danger",
 							)}
 							style={{
 								top: tops[target.laneIndex]! + 4,
@@ -270,15 +287,15 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 						data-testid="drag-ghost"
 						className="pointer-events-none fixed top-0 left-0 z-50 will-change-transform"
 						style={{ width: drag.width }}>
-						{verdict?.text && (
+						{aimText && (
 							<p
 								role="status"
 								className={cx(
 									"absolute bottom-full mb-1.5 w-max max-w-[320px] rounded-m px-2.5 py-1.5 text-note font-bold shadow-e2",
 									drag.isNearRight ? "right-0" : "left-0",
-									verdict.isOk ? "bg-toast text-on-toast" : "bg-danger text-on-danger",
+									isAimOk ? "bg-toast text-on-toast" : "bg-danger text-on-danger",
 								)}>
-								{verdict.text}
+								{aimText}
 							</p>
 						)}
 						<div className="relative h-11 rounded-s shadow-e2">
@@ -319,14 +336,15 @@ const LaneRow = memo(function LaneRow({
 	top,
 	axis,
 	fit,
-	children,
+	cardProps,
 }: {
 	lane: Lane;
 	top: number;
 	axis: Axis;
 	/** 札を持ち上げている間、その卓に置けるか */
 	fit: "yes" | "no" | null;
-	children: React.ReactNode;
+	/** 札の中身。札そのものを children で渡すと、送るたびに見えている段を全部描き直す */
+	cardProps: (item: CardItem) => ComponentProps<typeof ReservationCard>;
 }) {
 	const t = useT(ledgerMessages);
 	const { table } = lane;
@@ -360,7 +378,9 @@ const LaneRow = memo(function LaneRow({
 				<span className="min-w-0 truncate font-bold">{table.name}</span>
 				<span className="shrink-0 text-sub text-ink-3">{t("party", { n: table.maxParty })}</span>
 			</div>
-			{children}
+			{lane.cards.map((item) => (
+				<ReservationCard key={item.reservation.id} {...cardProps(item)} />
+			))}
 		</div>
 	);
 });
@@ -430,6 +450,17 @@ function NowMark({ axis, nowMs }: { axis: Axis; nowMs: number | null }) {
 			{formatMinute(Math.floor(minuteAt(axis, nowMs)))}
 		</span>
 	);
+}
+
+/** 変わらずに ms 経った値。まだ動いている間は null */
+function useSettled<T extends object>(value: T | null, ms: number): T | null {
+	const [settled, setSettled] = useState<T | null>(null);
+	useEffect(() => {
+		if (!value) return setSettled(null);
+		const timer = setTimeout(() => setSettled(value), ms);
+		return () => clearTimeout(timer);
+	}, [value, ms]);
+	return settled;
 }
 
 /** 見えている段だけを描く。100 卓でも、描くのは 20 段ほどで済む */

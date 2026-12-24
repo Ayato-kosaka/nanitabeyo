@@ -1,0 +1,81 @@
+import { Ledger } from "../support/ledger";
+import { expect, test } from "../support/test";
+
+const GUEST = { name: "二階堂 早苗", phone: "090-0000-4821" };
+
+test("予約を入れて、動かして、お通しして、帰すまで @smoke", async ({ page }, { project }) => {
+	const ledger = new Ledger(page);
+	await ledger.open();
+	const before = await page.getByTestId("day-summary").textContent();
+
+	await ledger.create(GUEST);
+	await expect(ledger.toast("二階堂 早苗")).toBeVisible();
+	await expect(page.getByTestId("day-summary")).not.toHaveText(before!);
+
+	const from = await ledger.tableOf(GUEST.name);
+	const to = await ledger.emptyTable();
+	const move = () =>
+		project.name === "phone"
+			? ledger.changeTable(GUEST.name, to)
+			: ledger.dragTo(GUEST.name, to, project.name === "ipad" ? "touch" : "mouse");
+	await move();
+	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
+	await ledger.toast("動かしました").getByRole("button", { name: "元に戻す" }).last().click();
+	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(from);
+	await move();
+	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
+
+	await ledger.press(GUEST.name, "お通しする");
+	await expect(page.getByTestId("panel-status")).toHaveText("来店中");
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
+
+	await ledger.press(GUEST.name, "退店");
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
+
+	// 読み直しても残っている
+	await page.reload();
+	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
+});
+
+test("ふさがっている卓へ動かすと、動かずに理由が出る", async ({ page }, { project }) => {
+	test.skip(project.name !== "pc", "同じ判定を通るので 1 つの大きさで見る");
+	const ledger = new Ledger(page);
+	await ledger.open();
+	const card = ledger.timeline.locator("[data-card][data-status=confirmed]").nth(4);
+	const id = await card.getAttribute("data-card");
+	const box = (await card.boundingBox())!;
+	await page.mouse.move(box.x + 30, box.y + 20);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 38, box.y + 26, { steps: 3 });
+	const busy = ledger.timeline
+		.locator("[data-lane][data-fit=no]", { has: page.locator("[data-status=seated]") })
+		.first();
+	const lane = (await busy.boundingBox())!;
+	await page.mouse.move(box.x + 30, lane.y + 26, { steps: 10 });
+	await expect(page.getByTestId("drag-ghost").getByRole("status")).toContainText(/重なります|入れません|座れません/);
+	await page.mouse.up();
+	await expect(page.getByTestId("toast")).toBeVisible();
+	await expect(page.getByTestId("drag-ghost")).toBeHidden();
+	const after = (await ledger.timeline.locator(`[data-card="${id}"]`).boundingBox())!;
+	expect(Math.abs(after.y - box.y)).toBeLessThan(2);
+});
+
+test("キーボードだけで、入れて詳細を開いて閉じられる", async ({ page }, { project }) => {
+	test.skip(project.name !== "pc", "キーボードは事務所の PC で使う");
+	const ledger = new Ledger(page);
+	await ledger.open();
+	const add = page.getByRole("button", { name: "予約を入れる" });
+	await add.focus();
+	await page.keyboard.press("Enter");
+	const form = page.getByRole("dialog", { name: "予約を入れる" });
+	await expect(form).toBeVisible();
+	await form.getByLabel("お名前").focus();
+	await page.keyboard.type("Ximena Quispe-Huamán");
+	await page.keyboard.press("Enter");
+	await expect(form).toBeHidden();
+	await ledger.card("Ximena").focus();
+	await page.keyboard.press("Enter");
+	await expect(ledger.panel).toContainText("Ximena Quispe-Huamán");
+	await page.keyboard.press("Escape");
+	await expect(ledger.panel).toBeHidden();
+});

@@ -1,4 +1,5 @@
 /** 台帳の部品。リスト・フロア・組み込み（embed）・予約の画面もここから使う */
+export { bookedOf } from "./booked";
 export { ReservationCard } from "./ReservationCard";
 export { ReservationForm } from "./ReservationForm";
 export { ReservationPanel } from "./ReservationPanel";

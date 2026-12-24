@@ -38,7 +38,10 @@ export const ReservationCard = memo(function ReservationCard({
 	onOpen?: (id: string) => void;
 }) {
 	const t = useT(ledgerMessages);
-	const statusText = useT(statusMessages)(status, { n: lateMinutes });
+	const statusName = useT(statusMessages)(status, { n: lateMinutes });
+	// 時刻を過ぎても «遅れ» にしていない訳を札に出す。出さないと、見落としに見える
+	const statusText =
+		status === "confirmed" && reservation.lateMinutes ? t("lateNotice", { n: reservation.lateMinutes }) : statusName;
 	const name = reservation.guestName || t("noName");
 	const style: CSSProperties = { left, top, width };
 	return (

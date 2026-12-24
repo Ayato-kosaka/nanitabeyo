@@ -1,8 +1,8 @@
-import { summarizeDay } from "@shared/domain/ledger/select";
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Outlet, useLocation, useSearchParams } from "react-router";
 import {
+	bookedOf,
 	ledgerMessages,
 	ReservationForm,
 	ReservationPanel,
@@ -38,7 +38,7 @@ export default function LedgerLayout() {
 	const [selectedId, select] = useSelectedReservation();
 	const { draft, open, close } = useNewReservation();
 	const [slot, setSlot] = useState<HTMLElement | null>(null);
-	const summary = useMemo(() => (state ? summarizeDay(state) : null), [state]);
+	const summary = useMemo(() => (state ? bookedOf(state) : null), [state]);
 	const root = `/app/${store.id}/ledger`;
 	const query = params.get("date") ? `?date=${date}` : "";
 	const canWrite = can("reservation:write");

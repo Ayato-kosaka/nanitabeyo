@@ -55,6 +55,8 @@ export const ledgerMessages = defineMessages(
 		staffNote: "申し送り",
 		tags: "札",
 		code: "予約番号",
+		lateNotice: "{n}分遅れの連絡",
+		lateNoticeLabel: "遅れの連絡",
 		seatedAt: "お通し",
 		moreActions: "そのほか",
 		edit: "内容を直す",
@@ -120,6 +122,8 @@ export const ledgerMessages = defineMessages(
 		table: "Table",
 		phone: "Phone",
 		moreActions: "More",
+		lateNotice: "{n} min late, called",
+		lateNoticeLabel: "Running late",
 	},
 );
 
