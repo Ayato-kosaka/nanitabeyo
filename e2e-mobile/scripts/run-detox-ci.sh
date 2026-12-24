@@ -15,11 +15,14 @@
 # - ここで追加収集するのは **crash バッファのみ**（`adb logcat -b crash`）。
 #   クラッシュのスタックトレースだけが入るバッファで、Intent extras は含まれない
 #
-# 使い方: bash e2e-mobile/scripts/run-detox-ci.sh <pnpm スクリプト名>
+# 使い方: bash e2e-mobile/scripts/run-detox-ci.sh <pnpm スクリプト名> [jest へ渡す追加引数...]
 #   例)    bash e2e-mobile/scripts/run-detox-ci.sh test:ci:android
+#   例)    bash e2e-mobile/scripts/run-detox-ci.sh test:ci:ios --testPathPattern 'tests/smoke/'
 set -uo pipefail
 
 readonly SCRIPT_NAME="${1:?実行する pnpm スクリプト名を渡してください（例: test:ci:android）}"
+shift || true
+EXTRA_JEST_ARGS=("$@")
 readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly ARTIFACTS_DIR="${REPO_ROOT}/e2e-mobile/artifacts"
 # ⚠️ 実行中は artifacts/ の外へ書くこと。Detox は起動時に artifacts のルートを作り直すため、
@@ -48,16 +51,113 @@ if [[ -n "${DETOX_TEST_FILTER:-}" ]]; then
   echo "▶ spec を絞り込みます (jest.config.js が AND で適用): ${DETOX_TEST_FILTER}"
 fi
 
-echo "▶ pnpm --filter e2e-mobile run ${SCRIPT_NAME}"
+# 🔀 追加の jest 引数（いまは workflow からは渡していない）。
+#
+# ⚠️ **`--shard=N/M` をここへ渡さないこと（#1579）。** 渡すと Detox の `--retries 1` が
+# 呼び直す 2 巡目にも付き、**赤の約半分しか再実行されない**（jest の --shard は «渡された
+# リストを M 等分» するので、失敗分だけに縮んだリストがもう一度割られる）。
+# シャード分割は `DETOX_SHARD_FILES`（jest.config.js が読む env）で行う。
+#
+# ⚠️ **pnpm の `--` は 1 つだけ付ける。** 実測（pnpm 10）:
+#   `pnpm run test:ci:ios -- --shard=1/2`
+#     → `detox test --configuration ios.sim.release … -- --shard=1/2`
+# となり、detox が `--` 以降をそのまま jest へ渡す（detox CLI の仕様）。2 つ付けると
+# jest 側に裸の `--` が余分に届く。
+#
+# ⚠️ **スクリプト定義が既に `--` を持っている場合は、こちらで `--` を足してはいけない。**
+# tier を絞るスクリプト（test:ci:smoke:ios 等）は `-- --testPathPattern …` を持っており、
+# そこへ更に `--` を足すと jest の引数列の途中に裸の `--` が入る。その場合は区切り無しで
+# 後ろへ並べる（同じ `--` 区間の続きになる）。
+PASSTHROUGH=()
+if [ ${#EXTRA_JEST_ARGS[@]} -gt 0 ]; then
+	# package.json の定義を読むのは **写経しないため**（`--` を持つかどうかを目で判断しない）
+	script_def="$(node -e 'const p=require(process.argv[1]);process.stdout.write(p.scripts[process.argv[2]] ?? "")' "${REPO_ROOT}/e2e-mobile/package.json" "${SCRIPT_NAME}")"
+	case " ${script_def} " in
+		*" -- "*) PASSTHROUGH=("${EXTRA_JEST_ARGS[@]}") ;;
+		*)        PASSTHROUGH=("--" "${EXTRA_JEST_ARGS[@]}") ;;
+	esac
+	echo "▶ jest へ追加で渡す引数: ${EXTRA_JEST_ARGS[*]}"
+fi
+
+echo "▶ pnpm --filter e2e-mobile run ${SCRIPT_NAME} ${PASSTHROUGH[*]:-}"
+
+# 🩺 ランナーが消滅する «直前» の空きメモリを残す（#1579）
+#
+# 2026-10-16〜10-19 の 4 夜、Android ジョブがテスト実行中に失敗し、`if: always()` を
+# 付けたステップも post steps も **全部 skip** された（= ランナーが居なくなった）。
+# 10-19 の注釈で GitHub 自身がこう言っている:
+#
+#   The hosted runner lost communication with the server. Anything in your workflow
+#   that terminates the runner process, starves it for CPU/Memory, or blocks its
+#   network access can cause this error.
+#
+# つまり «こちらの負荷で枯渇させた» 可能性がある。ところが消滅するとログも Artifact も
+# 残らないので、**枯渇したのかどうかを確かめる材料が無い**。そこで `::notice` で
+# 定期的に空きメモリを出しておく（注釈はランナーが死んでも GitHub 側に残り、
+# `GET /repos/:owner/:repo/check-runs/:id/annotations` で全文取れる）。
+#
+# ⚠️ **プロセスのコマンド行を出してはいけない。** Detox は起動時の Intent extras へ
+# refresh_token を載せるため、`ps` の cmd 列には秘密が入りうる（.detoxrc.js の
+# `log: "none"` と同じ理由）。ここで出すのは **合計値だけ**にする。
+# ⚠️ 注釈には件数の上限があるので（GitHub のドキュメント上は 1 ステップ 10 件。
+# こちらで実測はしていない）**9 回で止める**。8 分間隔 × 9 = 72 分ぶんで、
+# 実測の step 21 は 34〜63 分だったので足りる。
+MEM_SAMPLER_PID=""
+if command -v free >/dev/null 2>&1; then
+	(
+		for i in $(seq 1 9); do
+			sleep 480
+			# free の «available» が枯渇の指標。used/total も一緒に出して傾きを見る
+			read -r _ total used avail <<< "$(free -m | awk '/^Mem:/ {print $1, $2, $3, $7}')"
+			swap_used="$(free -m | awk '/^Swap:/ {print $3}')"
+			echo "::notice title=android-mem::+$((i * 8))m total=${total}MB used=${used}MB available=${avail}MB swap_used=${swap_used}MB"
+		done
+	) &
+	MEM_SAMPLER_PID=$!
+fi
 
 # tee でジョブログと収集用ファイルの両方へ出す。冒頭の `set -o pipefail` により
 # tee ではなく pnpm 側の終了コードが $? に残る（`set -e` は付けない。後始末を必ず走らせるため）
-pnpm --filter e2e-mobile run "${SCRIPT_NAME}" 2>&1 | tee "${WORK_DIR}/detox-run.log"
+#
+# ⚠️ この行と `EXIT_CODE=$?` の間に **何も挟まないこと**（$? が上書きされる）。
+# メモリ採取の開始は上で済ませてある
+pnpm --filter e2e-mobile run "${SCRIPT_NAME}" ${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"} 2>&1 | tee "${WORK_DIR}/detox-run.log"
 readonly EXIT_CODE=$?
+
+# ⚠️ `pkill -f` は自分のコマンド行にもパターンが当たって自滅するので PID で止める
+if [ -n "${MEM_SAMPLER_PID}" ]; then
+	kill "${MEM_SAMPLER_PID}" 2>/dev/null || true
+	wait "${MEM_SAMPLER_PID}" 2>/dev/null || true
+fi
 
 # ⚠️ 収集物のコピーは **後始末より先に**行う。後続がハングしても実行ログだけは必ず Artifact に残す
 mkdir -p "${ARTIFACTS_DIR}"
 cp "${WORK_DIR}"/*.log "${ARTIFACTS_DIR}/" 2>/dev/null || true
+
+# ⚠️ #1579 【バグ】**待ち時間に上限を付けること。**
+#
+# #1027 は «端末が居るか» を条件に足してこのハングを塞いだつもりだったが、塞げていなかった。
+# run 34437874049（Android）は **テスト自体は 4.4 分で終わっている**のに、下の
+# `adb logcat -b crash -d` で **64.9 分**固まり、90 分のジョブ上限で打ち切られた
+# （ログの最後の行が «クラッシュログ…を回収します» のまま止まっている）。
+#
+# `-d` は «ダンプして終了» なので原理上ハングしないはずだが、テスト後の
+# エミュレータが応答しない状態だと adb 側で待ち続ける。**«端末が見えている» は
+# «端末が応答する» ではない。** 条件ではなく時間で切る。
+#
+# ⚠️ 後始末でジョブ時間を溶かすと、夜間は **残りの suite が走れなくなる**。
+# 収集は «取れたら嬉しい» ものであって、テストを走らせる時間を奪ってよいものではない。
+run_bounded() {
+	local seconds="$1"
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout --signal=KILL "${seconds}" "$@"
+	else
+		# timeout が無い環境（macOS ランナー等）では従来どおり。ここは Android 分岐なので
+		# 実際には ubuntu ランナーしか通らないが、fail-open で壊さない
+		"$@"
+	fi
+}
 
 # 失敗時のみクラッシュログを回収する（成功時に置くとノイズにしかならない）。
 #
@@ -68,9 +168,13 @@ cp "${WORK_DIR}"/*.log "${ARTIFACTS_DIR}/" 2>/dev/null || true
 # ジョブのタイムアウトで打ち切られ、Artifact のアップロードにも到達しなかった。
 # 判定は「Android のスクリプトを実行したか」＋「実際に端末が見えているか」の 2 段にする。
 if [ "${EXIT_CODE}" -ne 0 ] && [[ "${SCRIPT_NAME}" == *android* ]] && command -v adb >/dev/null 2>&1; then
-	if adb devices | grep -qE '^\S+[[:space:]]+device$'; then
+	# ⚠️ #2075 `… | grep -q` にしない（pipefail が SIGPIPE の 141 を拾い、«端末が見えている
+	#    のに見えていない» と読む）。ここは #1579 で意図して fail-open にした経路なので、
+	#    **その fail-open は保ったまま**（`|| true`）判定だけを正しくする。
+	adb_devices="$(run_bounded 30 adb devices || true)"
+	if grep -qE '^\S+[[:space:]]+device$' <<< "$adb_devices"; then
 		echo "▶ クラッシュログ（logcat の crash バッファ）を回収します"
-		adb logcat -b crash -d > "${ARTIFACTS_DIR}/logcat-crash.log" 2>&1 || true
+		run_bounded 60 adb logcat -b crash -d > "${ARTIFACTS_DIR}/logcat-crash.log" 2>&1 || true
 
 		# #1375 【重要】**crash バッファだけでは «落ちた理由» が分からないことがある。**
 		# run 32860661371（Android・案 A の埋め込み）で、アプリがランチャーへ戻る＝確実に
@@ -83,7 +187,7 @@ if [ "${EXIT_CODE}" -ne 0 ] && [[ "${SCRIPT_NAME}" == *android* ]] && command -v
 		#
 		# はいずれも **main バッファにしか出ない**。原因を «見えるように» するため
 		# main バッファも一緒に残す。全文だと数十 MB になり得るので末尾だけにする。
-		adb logcat -b main -d 2>/dev/null | tail -n 5000 > "${ARTIFACTS_DIR}/logcat-main-tail.log" || true
+		run_bounded 60 adb logcat -b main -d 2>/dev/null | tail -n 5000 > "${ARTIFACTS_DIR}/logcat-main-tail.log" || true
 	else
 		echo "▶ 接続中の Android 端末が無いため、クラッシュログの回収をスキップします"
 	fi

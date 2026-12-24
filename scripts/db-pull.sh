@@ -35,6 +35,13 @@ pnpm -C api exec prisma db pull \
   --schema "prisma/schema.prisma" \
   --config "../prisma.config.ts"
 
+# #2194 同じ名前の表が 2 つのスキーマにあると、Prisma は両方の model を «スキーマ名_表名» へ改名して
+# @@map を付ける。既存の prisma.users などが黙って別名になり、使っている所が全部壊れるので、ここで止める。
+if grep -n '@@map(' "$TARGET"; then
+  echo "❌ 表の名前が別のスキーマと重複しています（上の model）。migration 側で名前を変えてください"
+  exit 1
+fi
+
 echo "🧬 Running prisma generate"
 pnpm -C api exec prisma generate \
   --schema "prisma/schema.prisma" \
@@ -66,6 +73,7 @@ fi
 
 echo "📦 Extracted Supabase Project ID: $PROJECT_ID"
 echo "🧬 Generating Supabase types..."
+# #2194 業務スキーマ（business / booking など）は型を作らない。端末からは読めず、API は Prisma で触るため
 # CLI のバージョンは db-migrate.yml と揃えること。ずれると生成物の差分になる（#1575）
 npx --yes "supabase@${SUPABASE_CLI_VERSION:-2.115.0}" gen types typescript \
   --project-id "$PROJECT_ID" --schema "$DB_SCHEMA" > /tmp/database.types.ts

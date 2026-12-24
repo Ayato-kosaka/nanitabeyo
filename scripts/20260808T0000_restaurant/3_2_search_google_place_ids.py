@@ -67,7 +67,7 @@ def parse_args() -> argparse.Namespace:
         "「選んだ place_id が ±25m 矩形の中にあること」を必須にしており、"
         "矩形は wide ⊇ tight なので wide でしか出ない候補は構造上必ず棄却される。"
         "実測でも 345,770 seed 中 wide 由来の確定は 0 件、"
-        "rejected_not_in_tight_box が 34,386 件だった（全 request の約21%が無駄）。"
+        "rejected_not_in_tight_box が 34,386 件だった（全 request の約21%%が無駄）。"
         "緩いルール box_unique へ戻して再評価したいときだけ指定する",
     )
     parser.add_argument(

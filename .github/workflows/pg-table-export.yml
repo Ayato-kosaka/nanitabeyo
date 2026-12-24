@@ -5,25 +5,50 @@ on:
   #   - cron: '0 3 * * *'  # 毎日3時 JST
   workflow_dispatch:
     inputs:
-      schema:
-        description: "Schema to export (e.g., public)"
+      target:
+        description: "どちらの環境の表を書き出すか"
         required: true
-        default: "public"
+        default: production
+        type: choice
+        options:
+          - production
+          - development
       table_name:
         description: "Table name to export. Leave blank to export all tables."
         required: false
         default: ""
 
+permissions:
+  contents: read
+
 jobs:
   export-postgres-tables:
     runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
 
     env:
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+      SCHEMA: ${{ vars.DB_SCHEMA || (inputs.target == 'development' && 'dev' || 'public') }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
+      TABLE_NAME: ${{ inputs.table_name }}
       GCS_BUCKET: ${{ secrets.GCS_BUCKET_NAME_PROD }}
       GCP_KEY: ${{ secrets.GCP_SA_KEY }}
 
     steps:
+      - uses: actions/checkout@v4
+
+      - name: 接続先が選んだ環境の DB か確かめる
+        run: bash scripts/assert-db-target.sh --environment "${{ inputs.target }}" --schema "$SCHEMA"
+
+      - name: 入力を確かめる
+        run: |
+          set -euo pipefail
+          if [[ -n "$TABLE_NAME" && ! "$TABLE_NAME" =~ ^[a-z_][a-z0-9_]*$ ]]; then
+            echo "::error::table_name は表の名前だけを指定してください"
+            exit 1
+          fi
+
       - name: Set up timestamp and metadata
         id: vars
         run: |
@@ -39,32 +64,21 @@ jobs:
         run: |
           echo "$GCP_KEY" > /tmp/key.json
           gcloud auth activate-service-account --key-file=/tmp/key.json
-          gcloud config set project $(jq -r .project_id /tmp/key.json)
-
-      - name: Parse workflow inputs with fallbacks
-        id: parse-inputs
-        run: |
-          SCHEMA="${{ github.event.inputs.schema }}"
-          TABLE_NAME="${{ github.event.inputs.table_name }}"
-
-          SCHEMA=${SCHEMA:-public}
-
-          echo "schema=$SCHEMA" >> $GITHUB_OUTPUT
-          echo "table_name=$TABLE_NAME" >> $GITHUB_OUTPUT
+          gcloud config set project "$(jq -r .project_id /tmp/key.json)"
 
       - name: Export table(s) to CSV
         run: |
+          set -euo pipefail
           mkdir -p export
-          if [ -n "${{ steps.parse-inputs.outputs.table_name }}" ]; then
-            tables="${{ steps.parse-inputs.outputs.table_name }}"
-          else
-            tables=$(psql "$DATABASE_URL" -t -c "SELECT tablename FROM pg_tables WHERE schemaname = '${{ steps.parse-inputs.outputs.schema }}';" | xargs)
+          tables="$TABLE_NAME"
+          if [ -z "$tables" ]; then
+            tables=$(psql "$DATABASE_URL" -t -c "SELECT tablename FROM pg_tables WHERE schemaname = '$SCHEMA';" | xargs)
           fi
 
           for table in $tables; do
             csv_file="export/${table}.csv"
             echo "Exporting $table to $csv_file"
-            psql "$DATABASE_URL" -c "\\COPY \"${{ steps.parse-inputs.outputs.schema }}\".\"$table\" TO '$csv_file' WITH CSV HEADER"
+            psql "$DATABASE_URL" -c "\\COPY \"$SCHEMA\".\"$table\" TO '$csv_file' WITH CSV HEADER"
           done
 
       - name: Upload CSVs to GCS with metadata
@@ -73,7 +87,7 @@ jobs:
 
           for file in export/*; do
             gsutil -h "x-goog-meta-commit-sha:${{ steps.vars.outputs.sha }}" \
-                   -h "x-goog-meta-schema:${{ steps.parse-inputs.outputs.schema }}" \
+                   -h "x-goog-meta-schema:$SCHEMA" \
                    -h "x-goog-meta-exported-at:${{ steps.vars.outputs.timestamp }}" \
                    cp "$file" "$export_path"
           done

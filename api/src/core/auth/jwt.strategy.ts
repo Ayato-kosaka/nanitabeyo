@@ -5,6 +5,14 @@ import { env } from '../config/env';
 import { SupabaseJwtPayload, RequestUser } from './auth.types';
 import { JWT_STRATEGY } from './auth.constants';
 import { extractBearerToken } from './auth.utils';
+import { findVerificationKey, JwksKeyStore } from './supabase-keys';
+
+/** `SUPABASE_URL` が無い環境では公開鍵を取りに行けないので、これまでどおり HS256 だけを受ける */
+const jwks = env.SUPABASE_URL
+  ? new JwksKeyStore(
+      `${env.SUPABASE_URL.replace(/\/$/, '')}/auth/v1/.well-known/jwks.json`,
+    )
+  : null;
 
 @Injectable()
 export class SupabaseJwtStrategy extends PassportStrategy(
@@ -15,8 +23,20 @@ export class SupabaseJwtStrategy extends PassportStrategy(
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([extractBearerToken]),
       ignoreExpiration: false,
-      algorithms: ['HS256'],
-      secretOrKey: env.SUPABASE_JWT_SECRET,
+      algorithms: ['ES256', 'HS256'],
+      secretOrKeyProvider: (
+        _request: unknown,
+        token: string,
+        done: (error: Error | null, key?: unknown) => void,
+      ) => {
+        findVerificationKey(token, {
+          sharedSecret: env.SUPABASE_JWT_SECRET,
+          jwks,
+        }).then(
+          (key) => done(key ? null : new Error('UNKNOWN_SIGNING_KEY'), key),
+          (error: Error) => done(error),
+        );
+      },
     });
   }
 

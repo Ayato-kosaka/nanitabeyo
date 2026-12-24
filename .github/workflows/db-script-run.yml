@@ -33,9 +33,9 @@ name: DB/BigQuery Script Run
 #
 # ## このworkflowが扱わないもの
 # - PostgreSQL `public`（本番）への書き込みを行うスクリプトの実行は、このworkflow
-#   では止めない（script_path/argsは呼び出し側の責任）。ただし secrets は development
-#   Environment からのみ払い出されるため、production Environment に承認ルールがある
-#   場合はそちらで別途ゲートすること（db-migrate.yml の public 分岐を参照）。
+#   では止めない（script_path/argsは呼び出し側の責任）。選べる環境は development と、
+#   読み取り専用のロールしか登録しない production-readonly だけで、書ける権限の
+#   production は選択肢に置かない（本番へ書くのは db-migrate.yml の役目）。
 # - script_path は workflow_dispatch を叩ける権限（このリポジトリへの書き込み権限）を
 #   持つ人だけが指定できる。PRからの自動実行はしない（trigger は workflow_dispatch のみ）。
 # ==============================================================================
@@ -67,6 +67,14 @@ on:
         required: false
         default: "scripts/20251213T0000_wikidata_food_graph/requirements.txt"
         type: string
+      db_environment:
+        description: "どの DB に繋ぐか。production-readonly は本番の調査用（読み取り専用のロール。開発用の DB を分けたあとに使える）"
+        required: false
+        default: development
+        type: choice
+        options:
+          - development
+          - production-readonly
       concurrency_group_suffix:
         description: "並走を許可するための concurrency グループ接尾辞（例: restaurant-pipeline）。書き先のテーブル/データセットが他の実行と重ならないと判断できるときだけ指定する。空なら従来どおり全 dispatch を直列化"
         required: false
@@ -89,18 +97,26 @@ jobs:
   run:
     name: "python3 ${{ inputs.script_path }}"
     runs-on: ubuntu-latest
-    environment: development
+    environment: ${{ inputs.db_environment }}
     env:
       DATABASE_URL: ${{ secrets.POSTGRES_DATABASE_URL }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_PROJECT_REF_PRODUCTION: ${{ vars.SUPABASE_PROJECT_REF_PRODUCTION }}
       # #843 店提案パイプライン（scripts/20260808T0000_restaurant/3_2）が使う
       # Google Places Text Search (IDs Only) 専用キー。APIサーバーの
       # GOOGLE_MAPS_API_KEY とは別に発行し、キー側もText Search APIのみに制限する。
       # 未登録なら空になるだけで、他のスクリプトの実行には影響しない。
       PLACES_TEXT_SEARCH_API_KEY: ${{ secrets.PLACES_TEXT_SEARCH_API_KEY }}
+      # BigQuery を 1 本で読んでよいバイト数。未設定なら 1 GiB（pipeline_common.py）。
+      BQ_MAX_BYTES_BILLED: ${{ vars.BQ_MAX_BYTES_BILLED }}
 
     steps:
       - name: リポジトリを取得
         uses: actions/checkout@v4
+
+      - name: 接続先が選んだ環境の DB か確かめる
+        shell: bash
+        run: bash scripts/assert-db-target.sh --environment "${{ inputs.db_environment }}"
 
       - name: 入力チェック
         shell: bash

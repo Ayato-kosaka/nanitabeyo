@@ -31,6 +31,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { Env } from "@/constants/Env";
+import { dailyCacheBuster } from "@/lib/cdnCacheBuster";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { Dimensions } from "react-native";
@@ -194,7 +195,8 @@ export default function DishCategoryManualImageSupplyScreen() {
 
 		try {
 			// Step 1: CDN JSONをキャッシュバイパスで取得
-			const cdnUrl = `https://${Env.CDN_PUBLIC_HOST}/${cdnJsonPath}?v=${Date.now()}`;
+			// キャッシュは «1 日 1 回» だけ貫通する（理由は lib/cdnCacheBuster.ts）
+			const cdnUrl = `https://${Env.CDN_PUBLIC_HOST}/${cdnJsonPath}?v=${dailyCacheBuster()}`;
 			const jsonResponse = await fetch(cdnUrl);
 			if (!jsonResponse.ok) {
 				throw new Error("Failed to fetch candidate JSON");

@@ -35,6 +35,7 @@ import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 
 import type { MeContentReportListItem, QueryMeContentReportsResponse } from "@shared/api/v1/res";
+import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function ContentReportsScreen() {
 	const styles = useThemedStyles(createStyles);
@@ -74,9 +75,17 @@ export default function ContentReportsScreen() {
 	}, [load]);
 
 	const handleBack = useCallback(() => {
-		if (router.canGoBack()) router.back();
+		// #1404 【バグ】`canGoBack()` は `(tabs)` 配下だとタブ履歴まで数え、URL 直リンク着地でも
+		// true を返す。すると下の replace（親へ倒す保険）が働かず、戻るが検索タブへ飛ぶ。
+		// «スタックが 2 枚以上あるか» だけを見る `canDismiss()` を使うこと
+		//（規約の正は同ディレクトリの `edit.tsx` の同名コメント）。
+		if (router.canDismiss()) router.back();
 		else router.replace({ pathname: "/[locale]/(tabs)/profile", params: { locale } });
 	}, [locale]);
+
+	// #1961 システムの戻る（Android）も、この画面の戻る導線へ倒す。
+	// 繋がないと、共有リンクで着地したときスタックが 1 枚なので OS がアプリを終了する。
+	useAndroidHardwareBack(handleBack);
 
 	const renderItem = useCallback(
 		({ item }: { item: MeContentReportListItem }) => (

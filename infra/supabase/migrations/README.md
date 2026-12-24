@@ -9,7 +9,10 @@
 
 - DB 側に適用済み台帳（schema_migrations 的なテーブル）は**無い**。適用記録は
   `db-migrate.yml` の dispatch ログだけである
-- 適用は「`from_file` 以降を**ファイル名昇順で毎回全部**流す」方式である
+- 適用は「`from_file` から `to_file` までを**ファイル名昇順で全部**流す」方式である。`to_file` を空にすると最後まで流れる。
+  1 本だけ流すときは、両方に同じ名前を入れる。`public` への実適用では `to_file` を省略できない
+- 名前を打ち間違えたら 1 本も流さずに止まる（`scripts/list-migrations.sh`）
+- 接続先が思っているプロジェクトかは、流す前に [`scripts/assert-db-target.sh`](../../../scripts/assert-db-target.sh) が見る
 
 したがってこの運用の成立条件はただひとつ、**「ファイル名順 = 適用順」が崩れないこと**である。
 以下の規則はすべてこの不変条件を守るためにある。
@@ -54,8 +57,33 @@ migration は「それを使うコードがまだ無い main」へ先にマー�
 - OK: テーブル追加・NULLABLE 列追加・インデックス追加・制約の緩和
 - NG（そのままでは流せない）: 列削除・リネーム・NOT NULL 化など、既存コードを壊す変更
   → **expand / contract** に分ける:
-  ① 新しい形を追加（expand）→ ② コードを移行してリリース → ③ 古い形を削除（contract）。
-  ①と③は別々の migration・別々の承認になる
+  ① 新しい形を追加（expand）→ ② コードを移行して**適用先の環境へデプロイし終える** →
+  ③ 古い形を削除（contract）。①と③は別々の migration・別々の承認になる
+
+### ⚠️ ② は「main へマージする」ではない。「**その環境で動いているコードを入れ替える**」である
+
+2026-09-24 にこれを取り違えて事故った（[#2052](https://github.com/Ayato-kosaka/nanitabeyo/issues/2052)）。
+`20260924T0100_drop_google_derived_columns.sql` を dev へ当てた **33 秒後**から
+**dev の API が全件 500 になり、14 時間直らなかった**（約 15 万件）。
+
+② のつもりで[追従の PR](https://github.com/Ayato-kosaka/nanitabeyo/pull/2051) を main へマージしてはいたが、
+**dev の Cloud Run に載っていたのは 2026-09-10 の版**で、落とした 5 列をまだ読んでいた。
+`shared` のビルド検算は通る（main は直っている）ので、**この取り違えは既存の門番では止まらない**。
+
+**環境ごとに ② を数える。** dev へ contract を当てるなら dev の API を、
+`public` へ当てるなら production の API を、それぞれ先に出し終えていること。
+
+### 機械で止めている（2026-09-25 以降）
+
+`db-migrate.yml` は**適用より前**に
+[`scripts/assert-drop-safe-for-deployed-code.mjs`](../../../scripts/assert-drop-safe-for-deployed-code.mjs)
+を走らせ、落とす列が **`api-deploy.yml` の «成功した最新 run» の `schema.prisma`** に
+まだ宣言されていれば落とす（`dev` → `Deploy (development)` / `public` → `Deploy (production)`）。
+
+- 落とす DDL が 1 つも無い migration（71 本のうち 67 本）では何もしない
+- 載っている版が分からないときも**落ちる**（`--allow-unknown-deployment` で明示的に降りる）
+- ⚠️ **見ているのは列の削除・改名とテーブル削除だけ**である。
+  `NOT NULL` 化と型の縮小は同じ向きの事故になりうるが、まだ見ていない
 
 ## 規則 4. 実適用は**勝手に流さない**（1 本ごとにオーナー承認）
 
@@ -127,14 +155,16 @@ ALTER TABLE ... DROP COLUMN ...;
 gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 ```
 
-> **2026-09-01 時点の現在地**
+> **2026-12-24 時点の現在地**
 >
-> - `public`: `20260828T0000_add_restaurants_address_country_and_links.sql` まで適用済み
->   （v1.14 リリース /
->   [run 33451203062](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/33451203062)）。
->   このとき `20260823T0000_...` 以降の 16 本をまとめて当てた
-> - `dev`: `20260828T0000` まで適用済み
-> - 次に `public` へ適用するときの `from_file` は、この行より後に足した最初のファイル
+> - `public`: `20260906T0000` まで（[2026-09-09 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34414144421)）と、
+>   `20260924T0000`（[run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51627763358)）・
+>   `20260924T0200`（[run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51627922884)）。
+>   **残る 1 本は `20260924T0100`（列を消す。戻せない）。** ほかと一緒に流さず、承認を取ってから 1 本だけ流す。
+>   順番は [release-restaurant-detail.md](../../../docs/runbooks/release-restaurant-detail.md)
+> - `dev`: `20260924T0200` まで適用済み（[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）。
+>   開発用の新しいプロジェクトも同じところまで適用済み（[手順](../../../docs/runbooks/split-development-database.md)）
+> - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
 >
 > ⚠️ **`CREATE INDEX CONCURRENTLY` を含む migration を当てたら、`indisvalid` を必ず確認する。**
 > 失敗しても INVALID な索引が残るだけで run は成功し、`IF NOT EXISTS` が以後黙って

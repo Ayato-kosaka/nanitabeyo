@@ -5,6 +5,11 @@ close / skip を決める前に、必ず生ログまで降りる。
 
 前提として `.codex/bigquery/safety-policy.md` に従う。読み取り専用、時間窓を必ず付ける、`SELECT *` を使わない。
 
+**クエリを流す経路は `.codex/bigquery/access.md` が正。** セッションに BigQuery の MCP ツールが無い
+（あるいはサインインを要求される）ときは、`.github/workflows/bq-query.yml` を dispatch する。
+本番ログの READER を持つ SA を CI 側が持っているので、**セッションに資格情報は要らない**。
+上限の 2 段ガードは `scripts/error-triage/bq.js` のものがそのまま効く。
+
 ## 0. まず Issue 本文から拾うもの
 
 | 項目 | 使い道 |
@@ -185,6 +190,46 @@ git merge-base --is-ancestor <修正のSHA> <ログのSHA> && echo 届いてい�
 **コードは直っており、配信されていないだけ**だった。Issue は close せず open のまま残し、
 「配信後 1 日ぶんの実測で 0 件になったら close」と書いた。
 
+⚠️ **「届いたか」は面ごとに別々に確かめること。** 配信の経路が 4 つあり、進み方がまったく違う。
+
+| 面 | 配信元 | 進み方 |
+| --- | --- | --- |
+| native（OTA） | `release/X.Y` → `eas-update.yml` | 端末が取りに来る。数時間〜数日で入れ替わる |
+| native（ストア） | `release/X.Y` → ビルド・審査 | ユーザーが更新するまで**何週間も残る** |
+| **web** | **`web` ブランチ** → `firebase-hosting-deploy.yml` | **デプロイした瞬間に全員が入れ替わる。その代わり、デプロイしなければ永久に古いまま** |
+| API / DB | `main` | デプロイ先が版を持つ |
+
+正本は [`docs/specs/deploy-branches.md`](../../../docs/specs/deploy-branches.md)。
+
+実例（2026-09-17 / [#1808](https://github.com/Ayato-kosaka/nanitabeyo/issues/1808) / [#1436](https://github.com/Ayato-kosaka/nanitabeyo/issues/1436)）:
+main に入れた修正 4 本が web に 1 本も載っていなかった。**web は 09-04 から 13 日間デプロイされておらず、
+`web` ブランチは main より 123 コミット遅れていた**（しかも最後のデプロイは規則に反して `main` から出ていた）。
+その 13 日間、直近 2 日で目立ったエラー 4 群（22 人 / 19 人 / 15 人 / 14 人）は**全部この古い web ビルド由来 100%** だった。
+
+## 6-2-2. surface（web / native）はログに列が無い。`created_commit_id` の分布で見分ける
+
+`jsonPayload` に platform / os の列は**無い**（実測: `request_id / id / function_name / payload /
+created_commit_id / log_type / event_name / error_level / response_payload / endpoint / method /
+request_payload / response_time_ms / user_id / api_name / status_code / created_app_version /
+path_name / created_at`）。それでも次で切り分けられる。
+
+- **web は単一デプロイ**なので、その面のイベントは `created_commit_id` が **1 つに揃う**
+- native は OTA 版・ストア版・旧版が**混ざる**
+- スタックトレースに `https://app.nanitabeyo.net/_expo/static/js/web/...` が出ていれば web で確定
+
+```sql
+SELECT jsonPayload.event_name AS ev,
+       SUBSTR(IFNULL(jsonPayload.created_commit_id,'(null)'),1,8) AS commit_sha,
+       COUNT(DISTINCT jsonPayload.user_id) AS users
+FROM `food-scroll.nanitabeyo_logs_prod.run_googleapis_com_stdout`
+WHERE timestamp >= TIMESTAMP '{{WINDOW_START}}' AND timestamp < TIMESTAMP '{{WINDOW_END}}'
+  AND jsonPayload.log_type = 'frontend_event_logs'
+  AND jsonPayload.event_name IN ({{EVENT_NAMES}})
+GROUP BY 1, 2 ORDER BY ev, users DESC
+```
+
+**1 つの commit に 100% 寄っていたら web を疑う。** 2026-09-17 の 4 群はいずれも `2bce1a3d` に 100% 寄っていた。
+
 ## 6-3. 「再発しているか」だけを見るクエリは payload を読まない
 
 `jsonPayload.payload` はスキャンバイトの約 85% を占めるが、**再発の有無は payload を見ずに判定できる**。
@@ -228,6 +273,31 @@ GROUP BY 1, 2 ORDER BY 1, 2
 **セッションの有無を知りたいときは、同じ user_id の前後のイベント列を並べて確かめる。**
 `locale_initialized` が直前にあればアプリのコールドスタート、`signInAnonymously` が
 直後にあればその時点まで無セッション、というように**周辺のログが状態を語る**。
+
+## 同じ flush バッチの中では `timestamp` が順序の証拠にならない
+
+上の «前後のイベント列を並べる» をやるときに必ず踏む。`timestamp` は **Cloud Run がログを
+書いた時刻＝ flush の時刻**なので、同じバッチに入った 20 件は**全部ほぼ同じ値**になる。
+`ORDER BY timestamp` で «A の後に B が起きた» と読むと、**バッチ内では並び順が偶然で決まる**。
+
+イベントが起きた時刻は `jsonPayload.created_at`（`app-expo/hooks/useLogger.ts` が
+enqueue の瞬間に `new Date().toISOString()` で押す）の側にある。
+
+```sql
+-- 順序を問うときは created_at で並べる（timestamp は窓の枝刈りにだけ使う）
+SELECT jsonPayload.created_at AS created_at, jsonPayload.event_name AS event_name
+FROM `food-scroll.nanitabeyo_logs_prod.run_googleapis_com_stdout`
+WHERE timestamp >= TIMESTAMP '{{WINDOW_START}}'
+  AND timestamp <  TIMESTAMP '{{WINDOW_END}}'
+  AND jsonPayload.user_id = '{{USER_ID}}'
+ORDER BY jsonPayload.created_at
+```
+
+⚠️ **`timestamp` を WHERE から外さないこと。** パーティション枝刈りはこちらにしか効かない
+（`created_at` で絞ると全期間を舐める）。**窓は `timestamp`、順序は `created_at`** と使い分ける。
+
+実例（2026-09-10）: バッチ内の並びを時系列と読んで «B が原因で A が起きた» と因果を逆に組み立てかけた。
+5 秒の粒度より細かい順序は、この列でしか分からない。
 
 ## ビューを使うと 18.4GB/日 かかる
 
