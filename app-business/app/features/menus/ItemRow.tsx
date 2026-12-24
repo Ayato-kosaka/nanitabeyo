@@ -108,7 +108,7 @@ export const ItemRow = memo(function ItemRow({
 					onClick={() => onStock(item)}
 					// 行全体が編集のリンクなので、その上に重ねる
 					className={cx(
-						"relative z-1 min-w-[132px] shrink-0 !px-2",
+						"relative z-1 min-w-[112px] shrink-0 !px-1.5 !text-note sm:min-w-[136px] sm:!text-body",
 						!isSoldOut && "border-line font-normal text-ink-2",
 					)}>
 					{t(isSoldOut ? "putBack" : "markSoldOut")}

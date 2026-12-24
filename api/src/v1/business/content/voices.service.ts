@@ -58,6 +58,7 @@ const MAX_PUBLIC_REPLIES = 500;
  * 【設計】
  * - なに食べよの利用者が書いたものだけを入れる。ほかのサイトから取り込んだ口コミに返信しても、
  *   書いた本人には届かない。
+ * - SNS から取り込んだ投稿（利用者のいない `dish_media`。店舗が自分で掲載したものを含む）も入れない。
  * - 写真を付けた口コミは 1 件。写真の方を別の投稿として並べない。
  */
 const voicesOf = (restaurantId: string) => Prisma.sql`
@@ -69,7 +70,7 @@ const voicesOf = (restaurantId: string) => Prisma.sql`
   UNION ALL
   SELECT 'post', media.id, media.id, media.created_at, NULL, NULL, media.user_id, dish.category_id
   FROM dish_media media JOIN dishes dish ON dish.id = media.dish_id
-  WHERE dish.restaurant_id = ${restaurantId}::uuid AND ${POSTED_BY_SOMEONE}
+  WHERE dish.restaurant_id = ${restaurantId}::uuid AND ${POSTED_BY_SOMEONE} AND media.user_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM dish_reviews review
       WHERE review.created_dish_media_id = media.id AND review.deleted_at IS NULL AND review.user_id IS NOT NULL)`;
 

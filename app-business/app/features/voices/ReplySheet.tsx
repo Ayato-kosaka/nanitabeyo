@@ -87,7 +87,7 @@ export function ReplySheet({ voice, onClose }: { voice: Voice; onClose: () => vo
 					<>
 						<Field label={t("replyLabel")} hint={t("replyHint", { n: body.length, max: REPLY_MAX })} error={error}>
 							<Textarea
-								rows={7}
+								className="min-h-40"
 								maxLength={REPLY_MAX}
 								value={body}
 								onChange={(event) => {

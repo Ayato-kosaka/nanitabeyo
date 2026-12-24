@@ -118,7 +118,7 @@ export function NewsSheet({ news, api, onClose }: { news: StoreNews | null; api:
 				</Field>
 				<Field label={t("body")} hint={t("counter", { n: draft.body.length, max: NEWS_BODY_MAX })}>
 					<Textarea
-						rows={6}
+						className="min-h-36"
 						value={draft.body}
 						maxLength={NEWS_BODY_MAX}
 						onChange={(event) => set({ body: event.target.value })}
