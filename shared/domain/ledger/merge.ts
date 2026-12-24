@@ -130,6 +130,31 @@ export function reconcile(state: LedgerState, command: LedgerCommand, ctx: Ledge
 	}
 }
 
+/**
+ * 続きの操作を、まとめて 1 回で当てる（連絡先を書いて、そのまま確定する）。
+ * どれかが断られたら全部を断る。人に確かめることが出たら、そこで止める。
+ */
+export function reconcileAll(state: LedgerState, commands: readonly LedgerCommand[], ctx: LedgerContext): Reconciled {
+	let done = nothing(state, ctx, "ok");
+	for (const command of commands) {
+		if (!done.decision.ok || done.outcome === "conflict") break;
+		const before = done.decision;
+		const next = reconcile(before.state, command, ctx);
+		if (!next.decision.ok) return next;
+		done = {
+			outcome: next.outcome === "applied" ? done.outcome : next.outcome,
+			code: next.code === "ok" ? done.code : next.code,
+			decision: {
+				...next.decision,
+				patch: [...before.patch, ...next.decision.patch],
+				events: [...before.events, ...next.decision.events],
+				warnings: [...before.warnings, ...next.decision.warnings],
+			},
+		};
+	}
+	return done;
+}
+
 /** 別の端末がもう同じことを済ませていたか、もう要らなくなったか */
 function isAlreadyDone(command: LedgerCommand, reason: LedgerReasonCode, r: Reservation | undefined): MergeCode | null {
 	if (reason === "already_exists") return "already_done";

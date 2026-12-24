@@ -59,7 +59,11 @@ const contact = () => ({
   name: '佐藤 一郎',
   phoneE164: `+8180${String(++phone).padStart(8, '0')}`,
 });
-const book = (extra: object = {}, caller = newGuest(), key = store.storeId) =>
+const book = (
+  extra: object = {},
+  caller = newGuest(),
+  key: string = store.storeId,
+) =>
   caller<GuestCreateResult>('post', at('/reservations', key), {
     id: randomUUID(),
     startMs: store.at(18),
