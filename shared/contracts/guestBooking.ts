@@ -292,6 +292,8 @@ export type GuestReservation = {
 	restaurantId: string | null;
 	storeName: string;
 	storePhone: string | null;
+	/** 地図とカレンダーに使う。店舗マスターに無い店（練習用）は null */
+	storeAddress: string | null;
 	timeZone: string;
 	isPractice: boolean;
 	startMs: number;

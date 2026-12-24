@@ -5,6 +5,7 @@ import { cx } from "../../lib/cx";
 import { useLocale } from "../../lib/i18n";
 import { weekdayNames } from "../../lib/time";
 import { Button, Dialog, MonthGrid } from "../../ui";
+import { Block } from "./Block";
 import { useCalendar, type DayState, type PartyChoice } from "./api";
 import { useGuestFormat, useGuestT } from "./format";
 
@@ -20,6 +21,7 @@ export function DayPicker({
 	firstDate,
 	lastDate,
 	value,
+	keepOpen,
 	onChange,
 }: {
 	storeKey: string;
@@ -27,6 +29,8 @@ export function DayPicker({
 	firstDate: string;
 	lastDate: string;
 	value: string | null;
+	/** 満席・休みでも選べる日。変更の画面の «いまの予約の日»（自分の席があるので、空きが無くても動かせる） */
+	keepOpen?: string;
 	onChange: (date: string) => void;
 }) {
 	const t = useGuestT();
@@ -58,7 +62,20 @@ export function DayPicker({
 	const noteOf = (state: DayState | undefined) => (state && state !== "available" ? t(NOTE[state]) : "");
 	const names = weekdayNames(locale);
 	return (
-		<div className="flex flex-col gap-2">
+		<Block
+			title={t("date")}
+			action={
+				lastDate > to && (
+					<Button
+						variant="quiet"
+						// 見出しの行の高さを変えない（押せる広さは残す）
+						className="-my-2.5 -mr-4 text-ink-2"
+						icon={<CalendarDays aria-hidden className="size-5" strokeWidth={1.75} />}
+						onClick={() => setIsOpen(true)}>
+						{t("otherDates")}
+					</Button>
+				)
+			}>
 			<div
 				ref={strip}
 				role="radiogroup"
@@ -75,7 +92,7 @@ export function DayPicker({
 							role="radio"
 							aria-checked={isChosen}
 							aria-label={[dateText(date), noteOf(state)].filter(Boolean).join(" ")}
-							disabled={!canPick(state)}
+							disabled={date !== keepOpen && !canPick(state)}
 							onClick={() => onChange(date)}
 							className={cx(
 								"flex min-h-[72px] w-[62px] shrink-0 flex-col items-center justify-center rounded-m border bg-surface px-1 py-1.5 leading-tight",
@@ -94,20 +111,13 @@ export function DayPicker({
 					);
 				})}
 			</div>
-			{lastDate > to && (
-				<Button
-					variant="quiet"
-					className="-ml-2 self-start text-ink-2"
-					icon={<CalendarDays aria-hidden className="size-5" strokeWidth={1.75} />}
-					onClick={() => setIsOpen(true)}>
-					{t("otherDates")}
-				</Button>
-			)}
 			<Dialog isOpen={isOpen} onClose={() => setIsOpen(false)} title={t("date")}>
 				<MonthGrid
 					value={value ?? firstDate}
 					today={firstDate}
-					isDisabled={(date) => date < firstDate || date > lastDate || !canPick(all.days.get(date))}
+					isDisabled={(date) =>
+						date < firstDate || date > lastDate || (date !== keepOpen && !canPick(all.days.get(date)))
+					}
 					renderDay={(date) => {
 						const state = all.days.get(date);
 						return state === "few" || state === "full" ? (
@@ -120,6 +130,6 @@ export function DayPicker({
 					}}
 				/>
 			</Dialog>
-		</div>
+		</Block>
 	);
 }

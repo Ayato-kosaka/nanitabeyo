@@ -173,7 +173,7 @@ export function BookingFlow({ page }: { page: GuestBookingPage }) {
 			body: { ...toContactBody(contact, format.locale), agreedPolicyId: held.terms?.policyId ?? null },
 		});
 		drop();
-		if (result.payment) void navigate(`/pay/${result.payment.payToken}`, { replace: true });
+		if (result.payment) void navigate(`/pay/${result.payment.payToken}?next=/m/${result.token}`, { replace: true });
 		else void navigate(`/m/${result.token}`, { replace: true, state: { isNew: true } });
 	};
 	const submit = async () => {
@@ -370,16 +370,14 @@ function TimeStep({
 			<Block title={t("party")}>
 				<PartyPicker {...party} min={page.minParty} max={page.maxParty} onChange={onParty} />
 			</Block>
-			<Block title={t("date")}>
-				<DayPicker
-					storeKey={page.key}
-					party={party}
-					firstDate={page.firstDate}
-					lastDate={page.lastDate}
-					value={date}
-					onChange={onDate}
-				/>
-			</Block>
+			<DayPicker
+				storeKey={page.key}
+				party={party}
+				firstDate={page.firstDate}
+				lastDate={page.lastDate}
+				value={date}
+				onChange={onDate}
+			/>
 			<Block title={t("time")} aside={date ? format.date(date) : undefined}>
 				{problem}
 				{slots.isError ? (

@@ -12,6 +12,8 @@ export type GuestStore = {
   restaurantId: string | null;
   name: string;
   phone: string | null;
+  /** 店舗マスターの住所。練習用の店は null */
+  address: string | null;
   timeZone: string;
   isDemo: boolean;
   /** 店が «しばらく休む» にしている。untilMs が null なら、戻すまで */
@@ -151,6 +153,7 @@ function toGuestStore(row: Row, nowMs: number): GuestStore {
     phone: master
       ? (buildRestaurantProfile(master).phone?.e164 ?? null)
       : (draft.phone ?? null),
+    address: master?.address ?? null,
     timeZone: row.timezone,
     isDemo: row.is_demo,
     pause: isPaused ? { untilMs } : null,

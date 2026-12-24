@@ -1,14 +1,36 @@
+import { useParams } from "react-router";
+import { isWaitToken, useReservation, useWait } from "../../features/guest/api";
+import { useGuestT } from "../../features/guest/format";
+import { GuestPageError, GuestPageSkeleton } from "../../features/guest/GuestStates";
+import { ManageReservation } from "../../features/guest/ManageReservation";
+import { ManageWait } from "../../features/guest/ManageWait";
+import { PageTitle } from "../../ui";
+
+/** 予約の確認・変更・取消と、キャンセル待ちの確認。届いたリンクだけで開ける */
 export default function GuestManageScreen() {
+	const { token = "" } = useParams();
+	const t = useGuestT();
 	return (
-		<div className="flex flex-col gap-4 pt-8">
-			<h1 className="text-title font-bold">ご予約の確認</h1>
-			<p>日時の変更・取消と、店からのお知らせを見られます。</p>
-			<ul className="divide-y divide-line border-y border-line">
-				<li className="py-3">
-					<p className="font-bold">変更と取消</p>
-					<p className="text-note text-ink-3">締め切りを過ぎたら、店の電話をご案内します</p>
-				</li>
-			</ul>
-		</div>
+		<>
+			<PageTitle>{t("pageTitleManage")}</PageTitle>
+			{isWaitToken(token) ? <Wait key={token} token={token} /> : <Reservation key={token} token={token} />}
+		</>
 	);
+}
+
+function Reservation({ token }: { token: string }) {
+	const booking = useReservation(token);
+	if (booking.data) {
+		return <ManageReservation token={token} booking={booking.data} onChanged={() => void booking.refetch()} />;
+	}
+	if (booking.isError) {
+		return <GuestPageError error={booking.error} onRetry={() => void booking.refetch()} notFound="link" />;
+	}
+	return <GuestPageSkeleton />;
+}
+function Wait({ token }: { token: string }) {
+	const wait = useWait(token);
+	if (wait.data) return <ManageWait token={token} wait={wait.data} onChanged={() => void wait.refetch()} />;
+	if (wait.isError) return <GuestPageError error={wait.error} onRetry={() => void wait.refetch()} notFound="link" />;
+	return <GuestPageSkeleton />;
 }
