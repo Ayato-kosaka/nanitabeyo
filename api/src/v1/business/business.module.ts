@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { BusinessCoreModule } from '../../core/business/business-core.module';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditModule } from './audit/audit.module';
 import { BookingModule } from './booking/booking.module';
 import { GuestsModule } from './guests/guests.module';
 import { ContentModule } from './content/content.module';
+import { CouponsModule } from './coupons/coupons.module';
+import { PublicCouponsModule } from './coupons/public-coupons.module';
 import { IdentityModule } from './identity/identity.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { MediaModule } from './media/media.module';
@@ -35,6 +38,9 @@ import { VoiceModule } from './voice/voice.module';
     PaymentsModule,
     StoresModule,
     VoiceModule,
+    AnalyticsModule,
+    CouponsModule,
+    PublicCouponsModule,
   ],
 })
 export class BusinessModule {}

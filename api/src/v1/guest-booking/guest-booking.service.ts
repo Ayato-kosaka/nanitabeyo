@@ -21,6 +21,7 @@ import {
 } from '../../core/business';
 import type { BusinessException } from '../../core/business/business-error';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
+import { CouponUsesService } from '../business/coupons/coupon-uses.service';
 import { BookingPayments } from '../business/payments/booking-payments';
 import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability, receptionOf } from './guest-availability';
@@ -65,6 +66,7 @@ export class GuestBookingService {
     private readonly ledger: GuestLedger,
     private readonly payments: BookingPayments,
     private readonly declined: DeclinedRequests,
+    private readonly coupons: CouponUsesService,
   ) {}
 
   // ---- 仮押さえ ----
@@ -275,6 +277,17 @@ export class GuestBookingService {
           answers: input.answers,
         },
       },
+      // 決済のある予約は、確定が決済のあとになる。使えないクーポンは、カードの手続きの前に断る
+      alongside: (tx) =>
+        this.coupons.claim(tx, {
+          store,
+          reservationId: row.id,
+          serviceDate: target.serviceDate,
+          couponId: input.couponId ?? null,
+          userId: 'userId' in caller.actor ? caller.actor.userId : null,
+          phoneE164: input.phoneE164 ?? null,
+          email: input.email ?? null,
+        }),
     });
     const payment = await this.payments.begin({
       storeId: store.storeId,

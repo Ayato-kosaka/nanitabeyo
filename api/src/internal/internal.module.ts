@@ -8,8 +8,10 @@ import { InternalBookingModule } from './booking/internal-booking.module';
 import { InternalDishesModule } from './dishes/dishes.module';
 import { ResizeImageModule } from './resize-image/resize-image.module';
 import { InternalNotificationsModule } from './notifications/notifications.module';
+import { InternalAnalyticsModule } from './analytics/internal-analytics.module';
 import { InternalPaymentsModule } from './payments/internal-payments.module';
 import { InternalStaticMasterModule } from './static-master/internal-static-master.module';
+import { InternalStoresModule } from './stores/internal-stores.module';
 import { TranscoderWebhookModule } from './transcoder/transcoder-webhook.module';
 
 @Module({
@@ -18,8 +20,10 @@ import { TranscoderWebhookModule } from './transcoder/transcoder-webhook.module'
     InternalDishesModule,
     ResizeImageModule,
     InternalNotificationsModule,
+    InternalAnalyticsModule,
     InternalPaymentsModule,
     InternalStaticMasterModule,
+    InternalStoresModule,
     TranscoderWebhookModule,
   ],
 })
