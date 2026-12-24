@@ -75,7 +75,9 @@ export async function fetchWithAuth<TRequest extends Record<string, any> | FormD
 		(method === "GET" || method === "DELETE") && !(requestPayload instanceof FormData) && !isMultipart;
 	// #596 【バグ】undefined/null が "undefined"/"null" 文字列化されるのを防ぐため toQueryString でフィルタ
 	const qs = shouldUseQuery ? toQueryString(requestPayload as Record<string, unknown>) : "";
-	const endpoint = `${Env.BACKEND_BASE_URL}/${endpointName}${qs}`;
+	// #2194 【バグ】呼ぶ側には "v1/..." と "/v1/..." の両方がある。そのままつなぐと後者は "//v1/..." になり、
+	// Google の入口が 1 つにまとめてくれる環境でしか届かない（手元の API では 404）
+	const endpoint = `${Env.BACKEND_BASE_URL}/${endpointName.replace(/^\/+/, "")}${qs}`;
 
 	const willSendBody = method === "POST" || method === "PATCH" || (method === "DELETE" && !shouldUseQuery);
 
