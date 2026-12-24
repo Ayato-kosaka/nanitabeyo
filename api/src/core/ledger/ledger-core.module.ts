@@ -1,0 +1,30 @@
+import { Module } from '@nestjs/common';
+import { BusinessCoreModule } from '../business/business-core.module';
+import { CloudTasksModule } from '../cloud-tasks/cloud-tasks.module';
+import { LoggerModule } from '../logger/logger.module';
+import { LedgerReader } from './ledger-reader';
+import { LedgerSignal } from './ledger-signal';
+import { LedgerWriter } from './ledger-writer';
+import { LedgerRepository } from './ledger.repository';
+import { OutboxDispatcher, OutboxRegistry } from './outbox';
+
+/** #2194 予約台帳の読み書きと、外へ送る係。台帳に触るモジュールはこれを import する */
+@Module({
+  imports: [BusinessCoreModule, CloudTasksModule, LoggerModule],
+  providers: [
+    LedgerRepository,
+    LedgerReader,
+    LedgerWriter,
+    LedgerSignal,
+    OutboxRegistry,
+    OutboxDispatcher,
+  ],
+  exports: [
+    LedgerRepository,
+    LedgerReader,
+    LedgerWriter,
+    OutboxRegistry,
+    OutboxDispatcher,
+  ],
+})
+export class LedgerCoreModule {}

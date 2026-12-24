@@ -26,6 +26,8 @@ export interface SupabaseJwtPayload {
   /** Anonymous Flag - ユーザーが匿名かどうか */
   is_anonymous: boolean;
 
+  /** 外部アプリ用に発行されたトークンにだけ付く（OAuth 2.1 サーバー） */
+  client_id?: string;
   /** JWT ID - ユニークな JWT トークン識別子 */
   jti?: string;
   /** Not Before - この日時以前はトークンが無効であることを示す (Unix タイムスタンプ) */
@@ -46,6 +48,8 @@ export interface RequestUser {
   isAnonymous: boolean;
   email?: string;
   role: string;
+  /** 発行者（iss）と宛先（aud）が自分のプロジェクトのものか。店向けの口は false を断る */
+  isFromTrustedIssuer?: boolean;
   /** 生のクレーム */
   rawClaims?: SupabaseJwtPayload;
 }

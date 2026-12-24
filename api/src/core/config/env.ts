@@ -144,6 +144,40 @@ const envSchema = z.object({
    * 外部遷移へ縮退する）。
    */
   GOOGLE_MAPS_EMBED_API_KEY: z.string().optional(),
+  /**
+   * #2194 ログイン用トークンの発行者（`iss`）。カンマ区切りで複数。未設定なら
+   * `SUPABASE_URL` + `/auth/v1`。独自ドメインへ移す間だけ、両方を並べて許す。
+   *
+   * 公開鍵（JWKS）はここの 1 つめから取る。どちらも無い環境では ES256 のトークンを受けない。
+   */
+  SUPABASE_JWT_ISSUER: z.string().optional(),
+  /**
+   * #2194 店向けの «共用端末で PIN を入れた人» の短い鍵と、PIN のハッシュに使う秘密。
+   *
+   * ⚠️ `SUPABASE_JWT_SECRET` を流用しない。ログインの鍵を ES256 へ切り替えたあとに外せなくなる。
+   * 未設定の環境では PIN の口だけが 503 を返す。
+   */
+  BUSINESS_TOKEN_SECRET: z.string().min(32).optional(),
+  /** #2194 店向けの画面のオリジン（書き方は CORS_ORIGIN と同じ）。未設定なら足さない */
+  BUSINESS_CORS_ORIGIN: z.string().default('').transform(parseCorsOrigins),
+  /**
+   * #2194 `booking.outbox` を誰が送るか。
+   * `inline` = API がコミット直後に自分で送る（手元・テスト） / `cloud_tasks` = Cloud Tasks に起こしてもらう /
+   * `off` = 積むだけ（見回りの口 `/internal/booking/outbox/drain` が拾う）
+   */
+  BOOKING_OUTBOX_DISPATCH: z
+    .enum(['inline', 'cloud_tasks', 'off'])
+    .default('off'),
+  /**
+   * #2194 相手の IP を読むとき、`X-Forwarded-For` の右から何番目か（= 手前にある自分たちの中継の数）。
+   * Cloud Run に直接つながる形なら 1。ロードバランサーを前に置いたら 2 にする。
+   */
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
+  /**
+   * #2194 静的マスターと Remote Config を GCS ではなく手元の JSON から読む（手元の起動・結合テスト用）。
+   * 本番では効かない。
+   */
+  STATIC_MASTER_LOCAL_DIR: z.string().optional(),
 });
 
 /**

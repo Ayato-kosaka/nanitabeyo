@@ -493,7 +493,10 @@ exports.Prisma.Restaurant_linksScalarFieldEnum = {
   value: 'value',
   source: 'source',
   fetched_at: 'fetched_at',
-  created_at: 'created_at'
+  created_at: 'created_at',
+  hidden_at: 'hidden_at',
+  checked_at: 'checked_at',
+  check_result: 'check_result'
 };
 
 exports.Prisma.Restaurant_opening_hoursScalarFieldEnum = {
@@ -520,7 +523,11 @@ exports.Prisma.Restaurant_reportsScalarFieldEnum = {
   created_version: 'created_version',
   created_at: 'created_at',
   updated_at: 'updated_at',
-  lock_no: 'lock_no'
+  lock_no: 'lock_no',
+  store_id: 'store_id',
+  store_answer: 'store_answer',
+  store_answered_by: 'store_answered_by',
+  store_answered_at: 'store_answered_at'
 };
 
 exports.Prisma.RestaurantsScalarFieldEnum = {
@@ -628,6 +635,7 @@ exports.Prisma.CampaignsScalarFieldEnum = {
   focus_menu_item_ids: 'focus_menu_item_ids',
   status: 'status',
   budget_minor: 'budget_minor',
+  charge_minor: 'charge_minor',
   currency: 'currency',
   starts_at: 'starts_at',
   ends_at: 'ends_at',
@@ -778,6 +786,7 @@ exports.Prisma.Rule_versionsScalarFieldEnum = {
   version: 'version',
   platform_rate_bp: 'platform_rate_bp',
   creator_rate_bp: 'creator_rate_bp',
+  surcharge_bp: 'surcharge_bp',
   weights: 'weights',
   cap_per_outcome_minor: 'cap_per_outcome_minor',
   cap_per_creator_bp: 'cap_per_creator_bp',
@@ -834,7 +843,10 @@ exports.Prisma.Calendar_overridesScalarFieldEnum = {
   kind: 'kind',
   start_minute: 'start_minute',
   end_minute: 'end_minute',
+  seat_type_id: 'seat_type_id',
+  series_id: 'series_id',
   note: 'note',
+  public_note: 'public_note',
   created_by: 'created_by',
   created_at: 'created_at'
 };
@@ -1039,6 +1051,8 @@ exports.Prisma.Handover_notesScalarFieldEnum = {
   id: 'id',
   store_id: 'store_id',
   service_date: 'service_date',
+  show_until: 'show_until',
+  service_period_id: 'service_period_id',
   body: 'body',
   is_pinned: 'is_pinned',
   author_name: 'author_name',
@@ -1053,6 +1067,8 @@ exports.Prisma.Import_jobsScalarFieldEnum = {
   kind: 'kind',
   status: 'status',
   file_name: 'file_name',
+  file_path: 'file_path',
+  expires_at: 'expires_at',
   column_map: 'column_map',
   summary: 'summary',
   created_by: 'created_by',
@@ -1079,6 +1095,7 @@ exports.Prisma.Inbox_itemsScalarFieldEnum = {
   reservation_id: 'reservation_id',
   payload: 'payload',
   status: 'status',
+  assignee_staff_id: 'assignee_staff_id',
   handled_by: 'handled_by',
   handled_name: 'handled_name',
   handled_at: 'handled_at',
@@ -1180,8 +1197,10 @@ exports.Prisma.Reservation_coursesScalarFieldEnum = {
 
 exports.Prisma.Reservation_eventsScalarFieldEnum = {
   id: 'id',
-  reservation_id: 'reservation_id',
   store_id: 'store_id',
+  reservation_id: 'reservation_id',
+  entity: 'entity',
+  entity_id: 'entity_id',
   kind: 'kind',
   actor_kind: 'actor_kind',
   actor_id: 'actor_id',
@@ -1324,6 +1343,7 @@ exports.Prisma.Store_settingsScalarFieldEnum = {
   store_id: 'store_id',
   slot_minutes: 'slot_minutes',
   turnover_minutes: 'turnover_minutes',
+  default_duration_minutes: 'default_duration_minutes',
   day_end_hour: 'day_end_hour',
   web_enabled: 'web_enabled',
   web_paused_until: 'web_paused_until',
@@ -1355,7 +1375,7 @@ exports.Prisma.Store_settingsScalarFieldEnum = {
   remind_enabled: 'remind_enabled',
   remind_hours_before: 'remind_hours_before',
   guest_note_prompt: 'guest_note_prompt',
-  onboarding_completed_at: 'onboarding_completed_at',
+  reply_to_email: 'reply_to_email',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
 };
@@ -1447,12 +1467,18 @@ exports.Prisma.Api_keysScalarFieldEnum = {
   id: 'id',
   store_id: 'store_id',
   name: 'name',
+  kind: 'kind',
+  environment: 'environment',
   key_prefix: 'key_prefix',
   key_hash: 'key_hash',
   scopes: 'scopes',
+  allowed_cidrs: 'allowed_cidrs',
   last_used_at: 'last_used_at',
+  last_used_ip: 'last_used_ip',
   expires_at: 'expires_at',
   revoked_at: 'revoked_at',
+  revoked_by: 'revoked_by',
+  revoke_reason: 'revoke_reason',
   created_by: 'created_by',
   created_at: 'created_at'
 };
@@ -1464,10 +1490,19 @@ exports.Prisma.Audit_logsScalarFieldEnum = {
   actor_kind: 'actor_kind',
   actor_id: 'actor_id',
   actor_name: 'actor_name',
+  on_behalf_of: 'on_behalf_of',
+  approval_id: 'approval_id',
   action: 'action',
   target_type: 'target_type',
   target_id: 'target_id',
+  result: 'result',
   detail: 'detail',
+  device_id: 'device_id',
+  client_ref: 'client_ref',
+  session_ref: 'session_ref',
+  request_id: 'request_id',
+  ip: 'ip',
+  user_agent: 'user_agent',
   created_at: 'created_at'
 };
 
@@ -1475,13 +1510,22 @@ exports.Prisma.DevicesScalarFieldEnum = {
   id: 'id',
   store_id: 'store_id',
   name: 'name',
+  kind: 'kind',
+  max_role: 'max_role',
   token_hash: 'token_hash',
+  previous_token_hash: 'previous_token_hash',
+  previous_valid_until: 'previous_valid_until',
+  token_rotated_at: 'token_rotated_at',
+  failed_pin_count: 'failed_pin_count',
+  pin_locked_until: 'pin_locked_until',
   registered_by: 'registered_by',
   last_seen_at: 'last_seen_at',
+  last_ip: 'last_ip',
   app_version: 'app_version',
   last_synced_seq: 'last_synced_seq',
   pending_count: 'pending_count',
   revoked_at: 'revoked_at',
+  revoked_by: 'revoked_by',
   created_at: 'created_at'
 };
 
@@ -1491,8 +1535,12 @@ exports.Prisma.Export_logsScalarFieldEnum = {
   store_id: 'store_id',
   member_id: 'member_id',
   kind: 'kind',
+  period_from: 'period_from',
+  period_to: 'period_to',
   reason: 'reason',
   row_count: 'row_count',
+  file_path: 'file_path',
+  expires_at: 'expires_at',
   created_at: 'created_at'
 };
 
@@ -1508,13 +1556,14 @@ exports.Prisma.Feature_flagsScalarFieldEnum = {
 exports.Prisma.InvitationsScalarFieldEnum = {
   id: 'id',
   organization_id: 'organization_id',
-  store_id: 'store_id',
   email: 'email',
-  role: 'role',
+  display_name: 'display_name',
   token_hash: 'token_hash',
   status: 'status',
   expires_at: 'expires_at',
   invited_by: 'invited_by',
+  sent_count: 'sent_count',
+  last_sent_at: 'last_sent_at',
   accepted_by: 'accepted_by',
   accepted_at: 'accepted_at',
   created_at: 'created_at'
@@ -1554,10 +1603,16 @@ exports.Prisma.OrganizationsScalarFieldEnum = {
   kind: 'kind',
   contact_email: 'contact_email',
   contact_phone: 'contact_phone',
+  representative_name: 'representative_name',
+  postal_code: 'postal_code',
+  address: 'address',
   invoice_registration_number: 'invoice_registration_number',
   status: 'status',
   require_mfa: 'require_mfa',
   guest_retention_months: 'guest_retention_months',
+  closed_at: 'closed_at',
+  close_reason: 'close_reason',
+  purge_after: 'purge_after',
   created_by: 'created_by',
   created_at: 'created_at',
   updated_at: 'updated_at',
@@ -1592,9 +1647,14 @@ exports.Prisma.StaffScalarFieldEnum = {
   name: 'name',
   role: 'role',
   pin_hash: 'pin_hash',
+  pin_key_version: 'pin_key_version',
+  pin_updated_at: 'pin_updated_at',
+  pin_failed_count: 'pin_failed_count',
+  pin_locked_until: 'pin_locked_until',
   color: 'color',
   sort_order: 'sort_order',
   is_active: 'is_active',
+  left_on: 'left_on',
   created_at: 'created_at',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
@@ -1623,10 +1683,14 @@ exports.Prisma.Store_verificationsScalarFieldEnum = {
   code_expires_at: 'code_expires_at',
   attempts: 'attempts',
   document_path: 'document_path',
+  evidence: 'evidence',
   requested_by: 'requested_by',
   reviewed_by: 'reviewed_by',
   reviewed_at: 'reviewed_at',
+  reject_code: 'reject_code',
   review_note: 'review_note',
+  purge_after: 'purge_after',
+  purged_at: 'purged_at',
   created_at: 'created_at',
   updated_at: 'updated_at'
 };
@@ -1637,13 +1701,20 @@ exports.Prisma.StoresScalarFieldEnum = {
   restaurant_id: 'restaurant_id',
   display_name: 'display_name',
   draft_opening_hours: 'draft_opening_hours',
+  draft_links: 'draft_links',
   timezone: 'timezone',
-  phone: 'phone',
   verification_status: 'verification_status',
   verified_at: 'verified_at',
   slug: 'slug',
   status: 'status',
+  paused_until: 'paused_until',
+  closed_at: 'closed_at',
   is_demo: 'is_demo',
+  setup_steps: 'setup_steps',
+  setup_completed_at: 'setup_completed_at',
+  info_confirmed_at: 'info_confirmed_at',
+  pin_idle_minutes: 'pin_idle_minutes',
+  pin_scope: 'pin_scope',
   created_at: 'created_at',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
@@ -1665,17 +1736,28 @@ exports.Prisma.Restaurant_menu_itemsScalarFieldEnum = {
   name: 'name',
   description: 'description',
   price_amount: 'price_amount',
+  takeout_price_amount: 'takeout_price_amount',
+  delivery_price_amount: 'delivery_price_amount',
   price_currency: 'price_currency',
   price_includes_tax: 'price_includes_tax',
+  is_alcohol: 'is_alcohol',
   price_note: 'price_note',
   image_path: 'image_path',
+  allergen_status: 'allergen_status',
   allergens: 'allergens',
+  may_contain: 'may_contain',
+  allergen_checked_at: 'allergen_checked_at',
   labels: 'labels',
   is_signature: 'is_signature',
   is_available: 'is_available',
   sold_out_on: 'sold_out_on',
+  is_hidden: 'is_hidden',
+  serve_from_minute: 'serve_from_minute',
+  serve_until_minute: 'serve_until_minute',
+  translations: 'translations',
   dish_category_id: 'dish_category_id',
   sort_order: 'sort_order',
+  deleted_at: 'deleted_at',
   created_at: 'created_at',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
@@ -1685,6 +1767,7 @@ exports.Prisma.Restaurant_menu_sectionsScalarFieldEnum = {
   id: 'id',
   menu_id: 'menu_id',
   name: 'name',
+  translations: 'translations',
   sort_order: 'sort_order',
   created_at: 'created_at'
 };
@@ -1700,7 +1783,9 @@ exports.Prisma.Restaurant_menusScalarFieldEnum = {
   publish_at: 'publish_at',
   valid_from: 'valid_from',
   valid_until: 'valid_until',
+  translations: 'translations',
   sort_order: 'sort_order',
+  deleted_at: 'deleted_at',
   created_at: 'created_at',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
@@ -1730,10 +1815,16 @@ exports.Prisma.Restaurant_profilesScalarFieldEnum = {
   access_note: 'access_note',
   payment_methods: 'payment_methods',
   amenities: 'amenities',
+  has_private_room: 'has_private_room',
+  can_private_hire: 'can_private_hire',
+  has_parking: 'has_parking',
+  welcomes_children: 'welcomes_children',
   smoking: 'smoking',
   budget_lunch_amount: 'budget_lunch_amount',
   budget_dinner_amount: 'budget_dinner_amount',
-  names: 'names',
+  facts: 'facts',
+  translations: 'translations',
+  name_kana: 'name_kana',
   short_name: 'short_name',
   last_order_food_minutes: 'last_order_food_minutes',
   last_order_drink_minutes: 'last_order_drink_minutes',
@@ -1770,6 +1861,7 @@ exports.Prisma.Billing_customersScalarFieldEnum = {
   card_last4: 'card_last4',
   billing_name: 'billing_name',
   billing_email: 'billing_email',
+  billing_cc_emails: 'billing_cc_emails',
   updated_at: 'updated_at'
 };
 
@@ -2012,6 +2104,7 @@ exports.Prisma.CallsScalarFieldEnum = {
   language: 'language',
   outcome: 'outcome',
   ended_reason: 'ended_reason',
+  summary: 'summary',
   reservation_id: 'reservation_id',
   usage: 'usage',
   latency: 'latency',
@@ -2098,8 +2191,377 @@ exports.Prisma.Voice_settingsScalarFieldEnum = {
   audio_days: 'audio_days',
   transcript_days: 'transcript_days',
   voice_name: 'voice_name',
+  speaking_rate: 'speaking_rate',
   updated_at: 'updated_at',
   lock_no: 'lock_no'
+};
+
+exports.Prisma.Handover_note_readsScalarFieldEnum = {
+  note_id: 'note_id',
+  reader_id: 'reader_id',
+  reader_name: 'reader_name',
+  read_at: 'read_at'
+};
+
+exports.Prisma.Import_rowsScalarFieldEnum = {
+  job_id: 'job_id',
+  row_no: 'row_no',
+  outcome: 'outcome',
+  issues: 'issues',
+  target_id: 'target_id',
+  previous: 'previous',
+  target_lock_no: 'target_lock_no',
+  reverted_at: 'reverted_at'
+};
+
+exports.Prisma.Public_holidaysScalarFieldEnum = {
+  country_code: 'country_code',
+  holiday_date: 'holiday_date',
+  name: 'name'
+};
+
+exports.Prisma.AgreementsScalarFieldEnum = {
+  id: 'id',
+  organization_id: 'organization_id',
+  kind: 'kind',
+  version: 'version',
+  text_sha256: 'text_sha256',
+  user_id: 'user_id',
+  signer_name: 'signer_name',
+  ip: 'ip',
+  user_agent: 'user_agent',
+  agreed_at: 'agreed_at'
+};
+
+exports.Prisma.Ai_connection_storesScalarFieldEnum = {
+  ai_connection_id: 'ai_connection_id',
+  store_id: 'store_id'
+};
+
+exports.Prisma.Ai_connectionsScalarFieldEnum = {
+  id: 'id',
+  organization_id: 'organization_id',
+  member_id: 'member_id',
+  oauth_client_id: 'oauth_client_id',
+  scopes: 'scopes',
+  expires_at: 'expires_at',
+  last_used_at: 'last_used_at',
+  revoked_at: 'revoked_at',
+  revoked_by: 'revoked_by',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Alert_deliveriesScalarFieldEnum = {
+  id: 'id',
+  organization_id: 'organization_id',
+  store_id: 'store_id',
+  event: 'event',
+  channel: 'channel',
+  member_id: 'member_id',
+  recipient_id: 'recipient_id',
+  dedupe_key: 'dedupe_key',
+  payload: 'payload',
+  status: 'status',
+  error_code: 'error_code',
+  send_after: 'send_after',
+  sent_at: 'sent_at',
+  read_at: 'read_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Alert_recipientsScalarFieldEnum = {
+  id: 'id',
+  organization_id: 'organization_id',
+  store_id: 'store_id',
+  member_id: 'member_id',
+  email: 'email',
+  events: 'events',
+  verify_token_hash: 'verify_token_hash',
+  verified_at: 'verified_at',
+  stopped_at: 'stopped_at',
+  stop_reason: 'stop_reason',
+  created_by: 'created_by',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Alert_rulesScalarFieldEnum = {
+  store_id: 'store_id',
+  event: 'event',
+  channels: 'channels',
+  has_sound: 'has_sound',
+  send_at_minute: 'send_at_minute',
+  updated_by: 'updated_by',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.Device_pairingsScalarFieldEnum = {
+  id: 'id',
+  store_id: 'store_id',
+  code_hash: 'code_hash',
+  name: 'name',
+  max_role: 'max_role',
+  created_by: 'created_by',
+  expires_at: 'expires_at',
+  device_id: 'device_id',
+  used_at: 'used_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Invitation_rolesScalarFieldEnum = {
+  id: 'id',
+  invitation_id: 'invitation_id',
+  store_id: 'store_id',
+  group_id: 'group_id',
+  role: 'role'
+};
+
+exports.Prisma.Member_sessionsScalarFieldEnum = {
+  auth_session_id: 'auth_session_id',
+  user_id: 'user_id',
+  started_at: 'started_at',
+  last_seen_at: 'last_seen_at',
+  second_factor_at: 'second_factor_at',
+  second_factor: 'second_factor',
+  expires_at: 'expires_at',
+  revoked_at: 'revoked_at',
+  revoked_reason: 'revoked_reason',
+  ip: 'ip',
+  user_agent: 'user_agent'
+};
+
+exports.Prisma.Oauth_artifactsScalarFieldEnum = {
+  kind: 'kind',
+  id_hash: 'id_hash',
+  grant_id: 'grant_id',
+  payload: 'payload',
+  consumed_at: 'consumed_at',
+  expires_at: 'expires_at'
+};
+
+exports.Prisma.Oauth_clientsScalarFieldEnum = {
+  id: 'id',
+  client_id: 'client_id',
+  registration: 'registration',
+  display_name: 'display_name',
+  redirect_uris: 'redirect_uris',
+  metadata: 'metadata',
+  is_verified: 'is_verified',
+  blocked_at: 'blocked_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Owner_transfersScalarFieldEnum = {
+  id: 'id',
+  organization_id: 'organization_id',
+  from_member_id: 'from_member_id',
+  to_member_id: 'to_member_id',
+  status: 'status',
+  keep_role: 'keep_role',
+  accepted_at: 'accepted_at',
+  effective_at: 'effective_at',
+  completed_at: 'completed_at',
+  expires_at: 'expires_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Recovery_codesScalarFieldEnum = {
+  user_id: 'user_id',
+  code_hash: 'code_hash',
+  used_at: 'used_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Second_factorsScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  name: 'name',
+  secret_enc: 'secret_enc',
+  key_version: 'key_version',
+  last_used_step: 'last_used_step',
+  failed_count: 'failed_count',
+  locked_until: 'locked_until',
+  verified_at: 'verified_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Sso_connectionsScalarFieldEnum = {
+  id: 'id',
+  organization_id: 'organization_id',
+  provider_id: 'provider_id',
+  domains: 'domains',
+  is_required: 'is_required',
+  trusts_idp_mfa: 'trusts_idp_mfa',
+  status: 'status',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.Staff_sessionsScalarFieldEnum = {
+  id: 'id',
+  store_id: 'store_id',
+  device_id: 'device_id',
+  staff_id: 'staff_id',
+  token_hash: 'token_hash',
+  started_at: 'started_at',
+  last_seen_at: 'last_seen_at',
+  expires_at: 'expires_at',
+  ended_at: 'ended_at',
+  end_reason: 'end_reason'
+};
+
+exports.Prisma.Step_up_approvalsScalarFieldEnum = {
+  id: 'id',
+  store_id: 'store_id',
+  requested_by_staff_id: 'requested_by_staff_id',
+  approver_staff_id: 'approver_staff_id',
+  approver_member_id: 'approver_member_id',
+  permission: 'permission',
+  target_type: 'target_type',
+  target_id: 'target_id',
+  body_hash: 'body_hash',
+  token_hash: 'token_hash',
+  expires_at: 'expires_at',
+  used_at: 'used_at',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Store_change_requestsScalarFieldEnum = {
+  id: 'id',
+  store_id: 'store_id',
+  kind: 'kind',
+  before: 'before',
+  after: 'after',
+  target_organization_id: 'target_organization_id',
+  reason: 'reason',
+  document_paths: 'document_paths',
+  status: 'status',
+  requested_by: 'requested_by',
+  reviewed_by: 'reviewed_by',
+  reviewed_at: 'reviewed_at',
+  reject_code: 'reject_code',
+  review_note: 'review_note',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.Store_ownership_disputesScalarFieldEnum = {
+  id: 'id',
+  restaurant_id: 'restaurant_id',
+  current_store_id: 'current_store_id',
+  claimant_store_id: 'claimant_store_id',
+  status: 'status',
+  respond_by: 'respond_by',
+  decided_by: 'decided_by',
+  decided_at: 'decided_at',
+  note: 'note',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Support_grantsScalarFieldEnum = {
+  id: 'id',
+  store_id: 'store_id',
+  thread_id: 'thread_id',
+  granted_by: 'granted_by',
+  includes_guests: 'includes_guests',
+  created_at: 'created_at',
+  expires_at: 'expires_at',
+  revoked_at: 'revoked_at'
+};
+
+exports.Prisma.Support_messagesScalarFieldEnum = {
+  id: 'id',
+  thread_id: 'thread_id',
+  author_kind: 'author_kind',
+  author_id: 'author_id',
+  author_name: 'author_name',
+  body: 'body',
+  attachment_paths: 'attachment_paths',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Support_threadsScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  organization_id: 'organization_id',
+  store_id: 'store_id',
+  subject: 'subject',
+  status: 'status',
+  screen: 'screen',
+  app_version: 'app_version',
+  created_by: 'created_by',
+  assigned_to: 'assigned_to',
+  last_message_at: 'last_message_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+};
+
+exports.Prisma.Restaurant_featured_mediaScalarFieldEnum = {
+  owner_store_id: 'owner_store_id',
+  dish_media_id: 'dish_media_id',
+  restaurant_id: 'restaurant_id',
+  social_account_id: 'social_account_id',
+  pinned_order: 'pinned_order',
+  is_published: 'is_published',
+  added_by: 'added_by',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Restaurant_menu_item_optionsScalarFieldEnum = {
+  id: 'id',
+  menu_item_id: 'menu_item_id',
+  kind: 'kind',
+  name: 'name',
+  price_delta_amount: 'price_delta_amount',
+  translations: 'translations',
+  sort_order: 'sort_order',
+  created_at: 'created_at'
+};
+
+exports.Prisma.Restaurant_newsScalarFieldEnum = {
+  id: 'id',
+  restaurant_id: 'restaurant_id',
+  owner_store_id: 'owner_store_id',
+  title: 'title',
+  body: 'body',
+  image_path: 'image_path',
+  translations: 'translations',
+  shows_on_booking: 'shows_on_booking',
+  starts_at: 'starts_at',
+  ends_at: 'ends_at',
+  is_published: 'is_published',
+  created_by: 'created_by',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  lock_no: 'lock_no'
+};
+
+exports.Prisma.Restaurant_repliesScalarFieldEnum = {
+  id: 'id',
+  restaurant_id: 'restaurant_id',
+  owner_store_id: 'owner_store_id',
+  dish_media_id: 'dish_media_id',
+  dish_review_id: 'dish_review_id',
+  body: 'body',
+  is_published: 'is_published',
+  written_by: 'written_by',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  lock_no: 'lock_no'
+};
+
+exports.Prisma.Restaurant_social_accountsScalarFieldEnum = {
+  id: 'id',
+  restaurant_id: 'restaurant_id',
+  owner_store_id: 'owner_store_id',
+  platform: 'platform',
+  handle: 'handle',
+  url: 'url',
+  external_account_id: 'external_account_id',
+  verified_at: 'verified_at',
+  verified_by: 'verified_by',
+  created_by: 'created_by',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
 };
 
 exports.Prisma.SortOrder = {
@@ -2309,7 +2771,37 @@ exports.Prisma.ModelName = {
   readbacks: 'readbacks',
   tool_calls: 'tool_calls',
   turns: 'turns',
-  voice_settings: 'voice_settings'
+  voice_settings: 'voice_settings',
+  handover_note_reads: 'handover_note_reads',
+  import_rows: 'import_rows',
+  public_holidays: 'public_holidays',
+  agreements: 'agreements',
+  ai_connection_stores: 'ai_connection_stores',
+  ai_connections: 'ai_connections',
+  alert_deliveries: 'alert_deliveries',
+  alert_recipients: 'alert_recipients',
+  alert_rules: 'alert_rules',
+  device_pairings: 'device_pairings',
+  invitation_roles: 'invitation_roles',
+  member_sessions: 'member_sessions',
+  oauth_artifacts: 'oauth_artifacts',
+  oauth_clients: 'oauth_clients',
+  owner_transfers: 'owner_transfers',
+  recovery_codes: 'recovery_codes',
+  second_factors: 'second_factors',
+  sso_connections: 'sso_connections',
+  staff_sessions: 'staff_sessions',
+  step_up_approvals: 'step_up_approvals',
+  store_change_requests: 'store_change_requests',
+  store_ownership_disputes: 'store_ownership_disputes',
+  support_grants: 'support_grants',
+  support_messages: 'support_messages',
+  support_threads: 'support_threads',
+  restaurant_featured_media: 'restaurant_featured_media',
+  restaurant_menu_item_options: 'restaurant_menu_item_options',
+  restaurant_news: 'restaurant_news',
+  restaurant_replies: 'restaurant_replies',
+  restaurant_social_accounts: 'restaurant_social_accounts'
 };
 
 /**

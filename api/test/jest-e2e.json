@@ -8,6 +8,7 @@
   },
   "moduleNameMapper": {
     "^src/(.*)$": "<rootDir>/../src/$1",
-    "^@shared/v1/(.*)$": "<rootDir>/../../shared/api/v1/$1"
+    "^@shared/v1/(.*)$": "<rootDir>/../../shared/api/v1/$1",
+    "^@shared/(domain|contracts)/(.*)$": "<rootDir>/../../shared/$1/$2"
   }
 }

@@ -3,6 +3,13 @@ import { $Enums } from "../prisma";
 
 export const remoteConfigSchema = z.object({
 	is_maintenance: z.string(),
+	/**
+	 * #2194 店向け（台帳・予約ページ・外部連携）のメンテナンス。一般向けとは別に止める。
+	 * 一般向けを止めている間も、営業中の店の台帳は動かし続けるため。
+	 *
+	 * ⚠️ 必ず optional + default（下の v1_bulk_import_preflight_enabled と同じ理由）
+	 */
+	is_business_maintenance: z.string().optional().default("false"),
 	minimum_supported_version: z.string(),
 	v1_min_frontend_log_level: z.enum(
 		Object.values($Enums.backend_event_logs_error_level) as [

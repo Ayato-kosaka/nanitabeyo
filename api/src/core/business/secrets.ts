@@ -1,0 +1,96 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
+import { env } from '../config/env';
+import { unavailable } from './business-error';
+
+/**
+ * #2194 店向けの鍵と PIN。
+ *
+ * 【設計】
+ * - 端末・操作者・API の鍵は 256 bit の乱数なので、DB には SHA-256 だけを置く。
+ * - PIN は 4 桁 = 1 万通り、登録コードと復旧コードも人が打てる長さしかなく、どんなハッシュでも DB が漏れれば解ける。
+ *   DB の外にある秘密（BUSINESS_TOKEN_SECRET）を混ぜる。
+ */
+export const DEVICE_TOKEN_PREFIX = 'nbd_';
+export const STAFF_SESSION_PREFIX = 'nbs_';
+export const API_KEY_PREFIX = 'nbk_';
+
+export const newSecret = (prefix: string) =>
+  `${prefix}${randomBytes(32).toString('base64url')}`;
+
+export const hashSecret = (secret: string) =>
+  createHash('sha256').update(secret).digest('hex');
+
+export function isSameText(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/** 用途ごとに別の鍵にする。1 つの用途の値を、別の用途の照合に使い回せないように */
+function keyFor(
+  purpose: 'pin' | 'pairing' | 'recovery' | 'second-factor',
+): Buffer {
+  if (!env.BUSINESS_TOKEN_SECRET) {
+    throw unavailable('NOT_CONFIGURED', 'BUSINESS_TOKEN_SECRET is missing');
+  }
+  return createHmac('sha256', env.BUSINESS_TOKEN_SECRET)
+    .update(purpose)
+    .digest();
+}
+
+/** いまの秘密の版。秘密を替えるときに、どの行が旧い秘密のままかを見分ける */
+export const SECRET_VERSION = 1;
+
+const keyed = (purpose: Parameters<typeof keyFor>[0], text: string) =>
+  createHmac('sha256', keyFor(purpose)).update(text).digest('hex');
+export const hashPin = (staffId: string, pin: string) =>
+  keyed('pin', `${staffId}:${pin}`);
+export const hashPairingCode = (code: string) => keyed('pairing', code);
+export const hashRecoveryCode = (userId: string, code: string) =>
+  keyed('recovery', `${userId}:${code}`);
+
+/** 人が読み上げて打つコード。0/O・1/I/L のように見間違える字を使わない */
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const newHumanCode = (length: number) =>
+  Array.from(
+    { length },
+    () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
+  ).join('');
+export const normalizeHumanCode = (code: string) =>
+  code.toUpperCase().replace(/[^0-9A-Z]/g, '');
+
+/** 二段階の秘密を DB に置くときの封。持ち主の ID を混ぜ、別の人の行へ写しても開かない */
+export function sealSecret(ownerId: string, secret: Buffer): Buffer {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', keyFor('second-factor'), iv);
+  cipher.setAAD(Buffer.from(ownerId));
+  const body = Buffer.concat([cipher.update(secret), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]);
+}
+export function openSecret(ownerId: string, sealed: Uint8Array): Buffer {
+  const bytes = Buffer.from(sealed);
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    keyFor('second-factor'),
+    bytes.subarray(0, 12),
+  );
+  decipher.setAAD(Buffer.from(ownerId));
+  decipher.setAuthTag(bytes.subarray(12, 28));
+  return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
+}
+
+/** すぐ当てられる番号（同じ数字・連番）は PIN にできない */
+export function isWeakPin(pin: string): boolean {
+  const steps = new Set(
+    [...pin].slice(1).map((digit, i) => Number(digit) - Number(pin[i])),
+  );
+  return steps.size === 1 && [0, 1, -1].includes([...steps][0]);
+}

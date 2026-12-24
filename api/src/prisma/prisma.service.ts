@@ -1,4 +1,5 @@
 import {
+  HttpException,
   Injectable,
   OnModuleInit,
   OnModuleDestroy,
@@ -9,10 +10,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { withMetrics, withPoolMetrics } from './middlewares/metrics.middleware';
 import { env } from 'src/core/config/env';
+import { describeErrorForLog } from 'src/core/logger/payload-log-policy';
 
 // グローバルなシングルトンインスタンスを作成
 // これにより複数のインスタンス作成を防ぎます
 const globalForPrisma = global as unknown as { prisma: PrismaClient };
+
+/** 店向けのスキーマに触る SQL（ORM は "booking"."guests"、生 SQL は booking.guests と書く） */
+const BUSINESS_SQL = /\b"?(business|booking|payments|ads|voice)"?\./i;
 
 /**
  * PrismaService
@@ -37,6 +42,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     const isWatchMode = process.env.NODE_ENV !== 'production';
 
     const url = new URL(env.DATABASE_URL);
+    // #2194 手元の Postgres は SSL を持たない。明示的に切ったときだけ外す
+    const isSslDisabled = url.searchParams.get('sslmode') === 'disable';
     url.searchParams.delete('sslmode');
     const connectionString = url.toString();
 
@@ -44,9 +51,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     const pool = withPoolMetrics(
       new Pool({
         connectionString,
-        ssl: {
-          rejectUnauthorized: false,
-        },
+        ssl: isSslDisabled ? false : { rejectUnauthorized: false },
         max: env.DB_POOL_MAX,
         connectionTimeoutMillis: env.DB_POOL_CONNECTION_TIMEOUT_MS,
         idleTimeoutMillis: env.DB_POOL_IDLE_TIMEOUT_MS,
@@ -109,7 +114,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
           message: 'Prisma query',
           duration_ms: e.duration,
           query: e.query.substring(0, 200),
-          params: e.params.substring(0, 200),
+          // #2194 店向けの表への問い合わせは、引数に客の氏名・電話・PIN のハッシュが載る
+          params: BUSINESS_SQL.test(e.query)
+            ? '[not logged]'
+            : e.params.substring(0, 200),
           target: e.target,
           timestamp: new Date().toISOString(),
         };
@@ -234,6 +242,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       maxWait?: number; // TX開始までに接続を掴めるまで待つ時間
       timeout?: number; // TXが開始した後に走ってよい最大時間
       isolationLevel?: Prisma.TransactionIsolationLevel;
+      /**
+       * #2194 店向けの処理。断った操作（HttpException）を障害として記録せず、
+       * 例外の文面から値（客の氏名・電話）を落として記録する。
+       */
+      isPrivate?: boolean;
     },
   ): Promise<T> {
     if (this.isCircuitOpen()) {
@@ -272,7 +285,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         // 接続が死んだ可能性 → 次回 ensureConnected() で弾けるように
         this.isConnected = false;
       }
-      this.logger.error(`Transaction error: ${error?.message}`, error?.stack);
+      if (!opts?.isPrivate) {
+        this.logger.error(`Transaction error: ${error?.message}`, error?.stack);
+      } else if (!(error instanceof HttpException)) {
+        this.logger.error(
+          `Transaction error: ${JSON.stringify(describeErrorForLog(error))}`,
+        );
+      }
       throw error;
     }
   }

@@ -29,7 +29,8 @@ if grep -n '@@map(' "$WORK/schema.prisma"; then
   echo "表の名前が別のスキーマと重複しています（上の model）。migration 側で名前を変えてください" >&2
   exit 1
 fi
-node "$HERE/merge-prisma-schema.mjs" "$SCHEMA_FILE" "$WORK/schema.prisma" "$WORK/merged.prisma"
+git -C "$ROOT" show origin/main:api/prisma/schema.prisma >"$WORK/released.prisma"
+node "$HERE/merge-prisma-schema.mjs" "$WORK/released.prisma" "$SCHEMA_FILE" "$WORK/schema.prisma" "$WORK/merged.prisma"
 pnpm exec prisma validate --schema "$WORK/merged.prisma" --config ../prisma.config.ts >"$WORK/validate.log" 2>&1 ||
   { cat "$WORK/validate.log" >&2; exit 1; }
 cp "$WORK/merged.prisma" "$SCHEMA_FILE"

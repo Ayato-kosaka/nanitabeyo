@@ -1,16 +1,22 @@
 // #2194 introspect の結果を、コミット済みの schema.prisma へ «足すだけ» で取り込む。
 //
-//   node scripts/local-business/merge-prisma-schema.mjs <コミット済み> <introspect 結果> <出力>
+//   node scripts/local-business/merge-prisma-schema.mjs <公開済み> <いまの schema.prisma> <introspect 結果> <出力>
 //
 // 【設計】手元の DB は migration を先頭から流して作るので、本物とは列の並びが違い、postgis の代用品では
 // location の型も違って見える。introspect の結果をそのまま置くと、一般向けのコードが使っている型まで動く。
 // そこで、既にある欄は **コミット済みの行のまま** にし、増えたモデルと増えた欄（関係）だけを取り込む。
 // 既にある欄が消えて見えたときは、migration の間違いなので止める。
+// 守るのは «公開済み»（origin/main）にあるモデルだけ。まだどこにも当てていない表は migration がそのまま正。
 import { readFileSync, writeFileSync } from "node:fs";
 
-const [committedPath, pulledPath, outPath] = process.argv.slice(2);
-const committed = readFileSync(committedPath, "utf8");
+const [releasedPath, currentPath, pulledPath, outPath] = process.argv.slice(2);
+const released = readFileSync(releasedPath, "utf8");
 let pulled = readFileSync(pulledPath, "utf8");
+
+// 型にはまだ出さない列。restaurants は生 SQL と converters が «全部の列» を写しているので、型に出すと
+// 一般向けの API が «この列が当たった DB» でしか動かなくなる。使う人が restaurants.repository.ts・
+// users.repository.ts・shared/converters/convert_restaurants.ts を追従させるときに、ここから外す
+const HELD = { restaurants: ["closed_at", "locked_columns"] };
 
 const MODEL = /^model (\w+) \{\n([\s\S]*?)^\}/gm;
 const models = (text) =>
@@ -18,7 +24,8 @@ const models = (text) =>
 const isField = (line) => line.trim() !== "" && !/^\s*(@@|\/\/)/.test(line);
 const fieldName = (line) => line.trim().split(/\s+/)[0];
 
-const before = models(committed);
+const before = models(released);
+const current = models(readFileSync(currentPath, "utf8"));
 const after = models(pulled);
 
 for (const [name, old] of before) {
@@ -31,10 +38,21 @@ for (const [name, old] of before) {
 	if (lost.length > 0) throw new Error(`model ${name} の欄が消えています: ${lost.join(", ")}`);
 
 	const kept = oldFields[Symbol.iterator]();
-	const fields = [...nowFields].map(([field, line]) => (oldNames.has(field) ? kept.next().value : line));
+	const fields = [...nowFields].map(([field, line]) => {
+		if (oldNames.has(field)) return kept.next().value;
+		return HELD[name]?.includes(field) && !line.includes("@ignore") ? `${line} @ignore` : line;
+	});
 	const rest = now.lines.filter((line) => !isField(line));
 	pulled = pulled.replace(now.whole, () => `model ${name} {\n${[...fields, ...rest].join("\n")}}`);
 }
 
+// Prisma が扱えない型の配列（cidr[] など）に、introspect は «@default([])» と書くが validate がそれを断る。
+// 既定を消すと «必須の欄» になって create そのものが使えなくなるので、DB 側の既定として書く。
+pulled = pulled.replace(
+	/(Unsupported\("_(\w+)"\)\[\]\s+)@default\(\[\]\)/g,
+	(_, field, type) => `${field}@default(dbgenerated("'{}'::${type}[]"))`,
+);
+
 writeFileSync(outPath, pulled);
-console.log(`既存 ${before.size} モデルはそのまま、新しく ${after.size - before.size} モデルを取り込みました`);
+const added = [...after.keys()].filter((name) => !current.has(name));
+console.log(`全 ${after.size} モデル。増えたもの: ${added.join(", ") || "なし"}`);

@@ -1,0 +1,20 @@
+import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { OutboxDispatcher } from '../../core/ledger';
+import { OIDCGuard } from '../oidc.guard';
+
+/** #2194 予約の裏方の処理。Cloud Tasks と定期の呼び出しだけが来る */
+@Controller('internal/booking')
+@UseGuards(OIDCGuard)
+export class InternalBookingController {
+  constructor(private readonly outbox: OutboxDispatcher) {}
+
+  /**
+   * 送る時刻が来ているものを送る。何度呼んでもよい。
+   * 操作の直後（Cloud Tasks）と、取りこぼしとやり直しのための 1 分ごとの定期の両方から呼ぶ
+   */
+  @Post('outbox/drain')
+  @HttpCode(200)
+  async drainOutbox(): Promise<{ sent: number }> {
+    return { sent: await this.outbox.drain() };
+  }
+}

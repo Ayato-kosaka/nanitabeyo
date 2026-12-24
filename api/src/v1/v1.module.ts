@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BusinessModule } from './business/business.module';
 import { HelloModule } from './hello/hello.module';
 import { DishMediaModule } from './dish-media/dish-media.module';
 import { DishMediaImportsModule } from './dish-media-imports/dish-media-imports.module';
@@ -22,6 +23,7 @@ import { MapsModule } from './maps/maps.module';
 
 @Module({
   imports: [
+    BusinessModule,
     HelloModule,
     MapsModule,
     DishMediaModule,

@@ -118,7 +118,8 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^src/(.*)$": "<rootDir>/$1",
-      "^@shared/v1/(.*)$": "<rootDir>/../../shared/api/v1/$1"
+      "^@shared/v1/(.*)$": "<rootDir>/../../shared/api/v1/$1",
+      "^@shared/(domain|contracts)/(.*)$": "<rootDir>/../../shared/$1/$2"
     },
     "setupFiles": [
       "<rootDir>/../test/setup-test-env.ts"

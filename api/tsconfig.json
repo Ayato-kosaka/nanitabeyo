@@ -19,7 +19,9 @@
     "noFallthroughCasesInSwitch": false,
     "resolveJsonModule": true,
     "paths": {
-      "@shared/v1/*": ["../shared/api/v1/*"]
+      "@shared/v1/*": ["../shared/api/v1/*"],
+      "@shared/domain/*": ["../shared/domain/*"],
+      "@shared/contracts/*": ["../shared/contracts/*"]
     }
   }
 }
