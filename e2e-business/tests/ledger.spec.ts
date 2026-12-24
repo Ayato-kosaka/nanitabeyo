@@ -21,7 +21,7 @@ test("予約を入れて、動かして、お通しして、帰すまで @smoke"
 			: ledger.dragTo(GUEST.name, to, project.name === "ipad" ? "touch" : "mouse");
 	await move();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
-	await ledger.toast("動かしました").getByRole("button", { name: "元に戻す" }).last().click();
+	await ledger.toast("移動しました").getByRole("button", { name: "元に戻す" }).last().click();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(from);
 	await move();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
@@ -65,10 +65,10 @@ test("キーボードだけで、入れて詳細を開いて閉じられる", as
 	test.skip(project.name !== "pc", "キーボードは事務所の PC で使う");
 	const ledger = new Ledger(page);
 	await ledger.open();
-	const add = page.getByRole("button", { name: "予約を入れる" });
+	const add = page.getByRole("button", { name: "予約を登録する" });
 	await add.focus();
 	await page.keyboard.press("Enter");
-	const form = page.getByRole("dialog", { name: "予約を入れる" });
+	const form = page.getByRole("dialog", { name: "予約を登録する" });
 	await expect(form).toBeVisible();
 	await form.getByLabel("お名前").focus();
 	await page.keyboard.type("Ximena Quispe-Huamán");

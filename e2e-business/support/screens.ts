@@ -107,7 +107,7 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "ledger-list",
 		path: "/ledger/list",
-		see: { empty: /まだ/, one: /1組/, many: /これから・来店中/, error: ERROR, forbidden: FORBIDDEN, offline: OFFLINE },
+		see: { empty: /まだ/, one: /1組/, many: /来店前・来店中/, error: ERROR, forbidden: FORBIDDEN, offline: OFFLINE },
 	},
 	{
 		name: "floor",
@@ -135,7 +135,7 @@ export const SCREENS: readonly Screen[] = [
 		path: `/reservations/${DETAILED.id}`,
 		allows: /404 \(Not Found\)/,
 		see: {
-			empty: /この予約はもうありません/,
+			empty: /この予約は見つかりません/,
 			many: /変更履歴/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -147,11 +147,11 @@ export const SCREENS: readonly Screen[] = [
 		path: "/seating",
 		see: {
 			empty: /この日の予約はまだありません/,
-			one: /まだ一度も確認していません/,
+			one: /まだ確認していません/,
 			many: /変更点/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
-			offline: /つながっていない間は締められません/,
+			offline: /オフラインの間は締められません/,
 		},
 	},
 	{

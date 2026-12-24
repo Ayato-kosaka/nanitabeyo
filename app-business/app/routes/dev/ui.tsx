@@ -109,7 +109,7 @@ function Samples() {
 				}>
 				<Section title="押すもの" description="主は 1 画面に 1 つ。押せないときは理由を書く。">
 					<Row>
-						<Button variant="primary">予約を入れる</Button>
+						<Button variant="primary">予約を登録する</Button>
 						<Button>卓を変える</Button>
 						<Button variant="quiet">戻る</Button>
 						<Button variant="danger">取り消す</Button>
@@ -256,7 +256,7 @@ function Samples() {
 						<ListRow
 							title="長谷川 様から変更の希望"
 							description="12月26日（土）19:00 → 19:30"
-							trailing={<Badge tone="warn">返事待ち</Badge>}
+							trailing={<Badge tone="warn">承認待ち</Badge>}
 							onClick={noop}
 						/>
 						<ListRow title="設定" description="受付の時間・卓・文面" to="/dev/ui" />
@@ -264,7 +264,7 @@ function Samples() {
 					<Row>
 						<Badge>下書き</Badge>
 						<Badge tone="ok">公開中</Badge>
-						<Badge tone="warn">返事待ち</Badge>
+						<Badge tone="warn">承認待ち</Badge>
 						<Badge tone="danger">届きませんでした</Badge>
 						<DemoBadge />
 					</Row>

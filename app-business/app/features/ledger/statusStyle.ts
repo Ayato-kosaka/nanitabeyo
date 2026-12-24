@@ -19,7 +19,7 @@ export type VisualStatus =
 export const statusMessages = defineMessages<VisualStatus>(
 	{
 		hold: "仮",
-		requested: "返事待ち",
+		requested: "承認待ち",
 		confirmed: "来店前",
 		arrived: "到着",
 		late: "{n}分遅れ",

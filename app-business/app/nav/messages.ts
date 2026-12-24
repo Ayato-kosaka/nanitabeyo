@@ -20,7 +20,7 @@ export const navMessages = defineMessages(
 		ledgerList: "リスト",
 		floor: "フロア",
 		calendar: "カレンダー",
-		newReservation: "予約を入れる",
+		newReservation: "予約を登録する",
 		reservation: "予約の詳細",
 		seating: "締めと未配置",
 		availability: "空席と受付",

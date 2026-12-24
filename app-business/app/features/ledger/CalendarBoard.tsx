@@ -22,7 +22,7 @@ const messages = defineMessages(
 		groups: "{n}組",
 		covers: "{n}名",
 		none: "予約なし",
-		closed: "休み",
+		closed: "休業",
 		full: "満席",
 		almost: "残り {n}卓",
 		fullPeriod: "{period} 満席",
@@ -30,7 +30,7 @@ const messages = defineMessages(
 		loose: "卓未定 {n}",
 		today: "今日",
 		total: "この月 {groups}組 {covers}名",
-		legend: "残りの卓は、いちばん混む時刻の数です",
+		legend: "残りの卓は、最も混雑する時刻の数です",
 	},
 	{ thisMonth: "This month", today: "Today", closed: "Closed", full: "Full", none: "None" },
 );
