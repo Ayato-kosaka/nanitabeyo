@@ -109,7 +109,13 @@ const EXEMPTIONS = new Map([
 		"features/dishCategoryGroupVotes/components/DishCategoryGroupVoteCompletionModal.tsx",
 		"描画元は DishCategoryGroupVoteVoteScreen の 1 箇所だけで、必ず " +
 			"DishCategoryGroupVoteInlineOverlay に包まれている（同ファイル 287-295 行）。" +
-			"そのオーバーレイは Android にも behavior=\"height\" を渡している。",
+			'そのオーバーレイは Android にも behavior="height" を渡している。',
+	],
+
+	[
+		"features/booking/components/parts.tsx",
+		"入力欄だけを描く部品（Input）。置くのは予約の連絡先（ContactForm）と取消（CancelStep）の 2 つで、" +
+			"どちらも BookingFrame の中にある。BookingFrame は中身を KeyboardAwareForm で包んでいる（#2194）。",
 	],
 
 	/*
@@ -149,10 +155,7 @@ const EXEMPTIONS = new Map([
 		"app/[locale]/(tabs)/my-dishes/select-restaurant.tsx",
 		"検索窓はヘッダー直下（キーボードより上）。候補リストの下端は未対応（上のコメント参照）。",
 	],
-	[
-		"app/[locale]/(tabs)/profile/saved-dish-category-location.tsx",
-		"同上。中身は LocationSearchForm。",
-	],
+	["app/[locale]/(tabs)/profile/saved-dish-category-location.tsx", "同上。中身は LocationSearchForm。"],
 	["app/[locale]/restaurant/[restaurantId]/dish-category.tsx", "同上。中身は DishCategorySearchForm。"],
 	["features/map/components/DishCategorySearchForm.tsx", "同上（上の 2 画面の中身）。"],
 	["features/map/components/DishCategoryStep.tsx", "同上。記録フローの 1 歩目で、検索窓は最上部。"],
