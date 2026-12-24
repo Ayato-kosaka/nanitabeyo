@@ -4,6 +4,7 @@ import {
 	DEFAULT_TIMEOUT,
 	by,
 	element,
+	elementAt,
 	existsNow,
 	multiTapWhenPresent,
 	tapWhenPresent,
@@ -560,6 +561,6 @@ export class SearchScreen {
  * 型定義がその絞り込みを表現できないので、ここで局所的に吸収する。
  */
 async function readLabel(matcher: Detox.NativeMatcher, index: number): Promise<string> {
-	const attributes = (await element(matcher).atIndex(index).getAttributes()) as { label?: string };
+	const attributes = (await elementAt(matcher, index).getAttributes()) as { label?: string };
 	return attributes.label ?? "";
 }

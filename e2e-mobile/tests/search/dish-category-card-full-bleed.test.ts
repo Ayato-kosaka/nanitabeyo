@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 
-import { by, element, launchAppWithSession } from "../../fixtures/e2e";
+import { by, element, elementAt, launchAppWithSession } from "../../fixtures/e2e";
 import { SearchScreen } from "../../screens/SearchScreen";
 import { DishCategoriesScreen } from "../../screens/DishCategoriesScreen";
 import { DISH_CATEGORY_CARD_GUTTER_RATIO } from "@app-expo/features/dishCategories/carouselLayout";
@@ -41,7 +41,7 @@ type Frame = { x: number; y: number; width: number; height: number };
  */
 async function frameAt(matcher: Detox.NativeMatcher, index: number): Promise<Frame | null> {
 	try {
-		const attributes = await element(matcher).atIndex(index).getAttributes();
+		const attributes = await elementAt(matcher, index).getAttributes();
 		const single = "elements" in attributes ? attributes.elements[0] : attributes;
 		return single?.frame ?? null;
 	} catch {
