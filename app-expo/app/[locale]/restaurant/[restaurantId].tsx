@@ -8,6 +8,7 @@ import { SelectedRestaurantDetails } from "@/features/restaurant/components/Sele
 import { useRestaurantMapUrl } from "@/features/restaurant/hooks/useRestaurantMapUrl";
 import { useRestaurantOpeningHours } from "@/features/restaurant/hooks/useRestaurantOpeningHours";
 import { useRestaurantProfile } from "@/features/restaurant/hooks/useRestaurantProfile";
+import { useStoreActionLog } from "@/features/restaurant/hooks/useStoreActionLog";
 import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
 import { useRestaurantStore, type RestaurantEntry } from "@/stores/useRestaurantStore";
 import { useAPICall } from "@/hooks/useAPICall";
@@ -15,7 +16,9 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useLogger } from "@/hooks/useLogger";
 import type { GetRestaurantByIdResponse } from "@shared/api/v1/res";
+import type { StoreAction } from "@shared/contracts/analytics";
 import { buildRestaurantSharePath } from "@shared/api/v1/constants/shareLinks";
+import { readBookingLink } from "@shared/domain/guestBooking";
 import i18n from "@/lib/i18n";
 import { generateShareUrl, handleShare } from "@/lib/share";
 import { resolvePublicLocale } from "@/constants/seoLocales";
@@ -35,7 +38,9 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 export default function RestaurantDetailScreen() {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
-	const { restaurantId } = useLocalSearchParams<{ restaurantId: string }>();
+	const { restaurantId, post } = useLocalSearchParams<{ restaurantId: string; post?: string }>();
+	// #2194 どの投稿を見て来たか。予約の画面と同じ読み方で、形の違う値は無かったことにする
+	const { dishMediaId: fromPostId } = readBookingLink(new URLSearchParams({ post: post ?? "" }).toString());
 	const { lightImpact } = useHaptics();
 	const { callBackend } = useAPICall();
 	const { showSnackbar } = useSnackbar();
@@ -51,7 +56,7 @@ export default function RestaurantDetailScreen() {
 	const profile = useRestaurantProfile(restaurantId);
 	const mapUrl = useRestaurantMapUrl(restaurant?.restaurant.google_place_id);
 	// #2194 予約・メニュー・写真集。店が使い始めていない店では何も取りに行かず、空が返る
-	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile);
+	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile, fromPostId);
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま
@@ -106,6 +111,16 @@ export default function RestaurantDetailScreen() {
 			payload: { screen: "restaurant_detail" },
 		});
 	}, [logFrontendEvent]);
+
+	const logStoreAction = useStoreActionLog();
+	const handleStoreAction = useCallback(
+		(action: StoreAction) =>
+			void logStoreAction(restaurantId, { action, place: "store_page", dishMediaId: fromPostId }),
+		[fromPostId, logStoreAction, restaurantId],
+	);
+	useEffect(() => {
+		if (restaurantId) handleStoreAction("page_view");
+	}, [handleStoreAction, restaurantId]);
 
 	// #644 【設計】restaurant.id でレストラン詳細を取得（ストアキャッシュ優先）
 	useEffect(() => {
@@ -215,6 +230,7 @@ export default function RestaurantDetailScreen() {
 					profile={isSettled ? profile : { ...profile, isSettled: false }}
 					mapUrl={mapUrl}
 					slots={slots}
+					onStoreAction={handleStoreAction}
 				/>
 			) : null}
 		</View>

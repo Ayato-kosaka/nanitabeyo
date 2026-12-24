@@ -189,6 +189,24 @@ describe("#2194 店のページの主ボタン", () => {
 	});
 });
 
+describe("#2194 店の分析へ送る操作", () => {
+	it("電話・経路・SNS を開くと、それぞれの種類で 1 回ずつ知らせる", async () => {
+		const onStoreAction = jest.fn();
+		await render({ onStoreAction });
+		await press("restaurant-detail-call-button");
+		await press("restaurant-detail-directions-button");
+		await press("restaurant-detail-social-instagram");
+		expect(onStoreAction.mock.calls).toEqual([["phone_call"], ["map_open"], ["site_open"]]);
+	});
+
+	it("住所のコピーは数えない", async () => {
+		const onStoreAction = jest.fn();
+		await render({ onStoreAction });
+		await press("restaurant-detail-copy-address-button");
+		expect(onStoreAction).not.toHaveBeenCalled();
+	});
+});
+
 describe("#2194 店の情報", () => {
 	it("住所をコピーでき、電話番号と SNS が出る", async () => {
 		await render();

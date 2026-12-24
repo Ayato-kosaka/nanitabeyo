@@ -1,11 +1,13 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import { TicketPercent } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import VideoPlayer from "../../../components/VideoPlayer";
 import { ExternalEmbedPlayer } from "./ExternalEmbedPlayer";
 import { ActionButtons } from "./ActionButtons";
 import { DishReviewsSection } from "./DishReviewsSection";
+import type { CouponTitles } from "../hooks/useCouponRestaurants";
 import { useMediaTracking } from "../hooks/useMediaTracking";
 import i18n from "@/lib/i18n";
 // #1629 / #1779 `dishes.name` は廃止。カテゴリの表記を locale で引く。
@@ -60,6 +62,8 @@ interface DishMediaContentProps {
 	 * 既定 true = 単体で使う `DishMediaMap` のカルーセルは今までどおり。
 	 */
 	isNearActive?: boolean;
+	/** #2197 クーポンがある店（店の ID → クーポンの名前） */
+	couponTitles?: CouponTitles;
 }
 
 export default function DishMediaContent({
@@ -75,6 +79,7 @@ export default function DishMediaContent({
 	backgroundImageState,
 	showRecordEaten,
 	isNearActive = true,
+	couponTitles,
 }: DishMediaContentProps) {
 	// #940 【修正】entry 未取得時に throw する前に理由を記録する。throw 自体は残す
 	// (このコンポーネントは entry の存在を前提に構築されており、無ければ描画できないため)。
@@ -164,6 +169,8 @@ export default function DishMediaContent({
 			});
 		}
 	}, [bgUri]); // #630 bgUri 変更時のみチェック（他の値はログ用コンテキストのみ）
+
+	const couponTitle = couponTitles?.get(dishMediaEntry.restaurant.id);
 
 	// 【設計】メディア処理状況のポーリング
 	useEffect(() => {
@@ -408,6 +415,16 @@ export default function DishMediaContent({
 							style={styles.priceBandText}
 							testID="dish-media-price-band"
 						/>
+						{couponTitle !== undefined && (
+							<View
+								style={styles.coupon}
+								accessible
+								accessibilityLabel={`${i18n.t("Booking.coupon.available")} ${couponTitle}`}
+								testID="dish-media-coupon">
+								<TicketPercent size={14} color={FixedColors.onMedia} />
+								<Text style={styles.couponText}>{i18n.t("Booking.coupon.available")}</Text>
+							</View>
+						)}
 					</View>
 				</View>
 				<View style={styles.headerRight}></View>
@@ -487,6 +504,23 @@ const styles = StyleSheet.create({
 		gap: 12,
 	},
 	// #1774 動画・写真の上に重なるので、menuName と同じ «白 + 影» で読めるようにする
+	coupon: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 4,
+		paddingHorizontal: 8,
+		paddingVertical: 4,
+		borderRadius: 4,
+		borderWidth: 1,
+		borderColor: FixedColors.badgeBorder,
+		backgroundColor: FixedColors.badgeBackground,
+	},
+	couponText: {
+		fontSize: 13,
+		lineHeight: 18,
+		fontWeight: "600",
+		color: FixedColors.onMedia,
+	},
 	priceBandText: {
 		color: FixedColors.onMedia,
 		textShadowColor: "rgba(0, 0, 0, 0.5)",

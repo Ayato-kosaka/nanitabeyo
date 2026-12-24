@@ -65,7 +65,14 @@ interface ActionButtonsProps {
 	buttonsGesture: GestureType; // #694 【設計】親Tapとの競合を防ぐための Native Gesture
 }
 
-export function ActionButtons({ id, idType, onLayout, buttonsGesture, showRecordEaten = true, isActive = false }: ActionButtonsProps) {
+export function ActionButtons({
+	id,
+	idType,
+	onLayout,
+	buttonsGesture,
+	showRecordEaten = true,
+	isActive = false,
+}: ActionButtonsProps) {
 	const { logFrontendEvent } = useLogger();
 
 	// ログアウト時は AuthProvider がストアを消去してから旧画面の unmount が完了するまで、
@@ -380,7 +387,8 @@ function ActionButtonsContent({
 		});
 		router.push({
 			pathname: "/[locale]/restaurant/[restaurantId]",
-			params: { locale, restaurantId: restaurant.id },
+			// #2194 どの投稿を見て来たか。店のページから予約まで引き継ぎ、店の分析で投稿ごとの組数になる
+			params: { locale, restaurantId: restaurant.id, post: dishMediaId },
 		});
 	}, [lightImpact, logFrontendEvent, locale, restaurant, dishMediaId]);
 
@@ -450,7 +458,6 @@ function ActionButtonsContent({
 						)}
 					</TouchableOpacity>
 				</View>
-
 
 				<View style={styles.actionContainer}>
 					{/* #1031 【設計】Detox から状態(いいね済みか)を検証できるよう、状態別の accessibilityLabel を付与 */}
@@ -552,7 +559,7 @@ function ActionButtonsContent({
 
 						    ⚠️ `MyDishes.filters.status.eaten` を使う。一覧の絞り込み・バッジと
 						       **同じキー**にしておくこと。別キーにすると片方だけ direction が変わる */}
-							<Text style={styles.actionText}>{i18n.t("MyDishes.filters.status.eaten")}</Text>
+						<Text style={styles.actionText}>{i18n.t("MyDishes.filters.status.eaten")}</Text>
 					</View>
 				)}
 

@@ -60,6 +60,7 @@ import { isRtlLocale } from "@/lib/rtlLocales";
 import { selectEntryByMediaId, selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import type { RestaurantEntry } from "@/stores/useRestaurantStore";
 import type { GetRestaurantOpeningHoursResponse, GetRestaurantProfileResponse } from "@shared/api/v1/res";
+import type { StoreAction } from "@shared/contracts/analytics";
 
 type SelectedRestaurantDetailsProps = {
 	// #644 【設計】レストランエントリ（restaurant + meta 情報）
@@ -72,6 +73,8 @@ type SelectedRestaurantDetailsProps = {
 	mapUrl?: string | null;
 	/** #2194 予約・メニュー・クーポン・写真集の追加区画 */
 	slots?: RestaurantDetailSlots;
+	/** #2194 地図・電話・サイトを開いた。店の分析へ送るのは画面（ルート） */
+	onStoreAction?: (action: StoreAction) => void;
 };
 
 const NO_PROFILE: RestaurantProfileState = { profile: null, isSettled: true };
@@ -83,6 +86,7 @@ export function SelectedRestaurantDetails({
 	profile: { profile, isSettled } = NO_PROFILE,
 	mapUrl = null,
 	slots = NO_SLOTS,
+	onStoreAction,
 }: SelectedRestaurantDetailsProps) {
 	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
@@ -130,6 +134,7 @@ export function SelectedRestaurantDetails({
 				showSnackbar(i18n.t("DishMediaContent.errors.mapOpenFailed"));
 				return;
 			}
+			onStoreAction?.("map_open");
 			if (!restaurant.google_place_id) {
 				await openExternalUrl(externalUrl);
 				return;
@@ -155,17 +160,18 @@ export function SelectedRestaurantDetails({
 				},
 			});
 		}
-	}, [lightImpact, locale, logFrontendEvent, restaurant, showMapsEmbedModal, showSnackbar]);
+	}, [lightImpact, locale, logFrontendEvent, onStoreAction, restaurant, showMapsEmbedModal, showSnackbar]);
 
 	const handleOpenDirections = useCallback(async () => {
 		lightImpact();
 		logAction("directions");
+		onStoreAction?.("map_open");
 		try {
 			await openExternalUrl(buildDirectionsUrl(restaurant));
 		} catch {
 			showSnackbar(i18n.t("DishMediaContent.errors.mapOpenFailed"));
 		}
-	}, [lightImpact, logAction, restaurant, showSnackbar]);
+	}, [lightImpact, logAction, onStoreAction, restaurant, showSnackbar]);
 
 	const address = profile?.address ?? restaurant.address ?? null;
 	const handleCopyAddress = useCallback(async () => {
@@ -181,6 +187,7 @@ export function SelectedRestaurantDetails({
 		if (!phone) return;
 		lightImpact();
 		logAction("call");
+		onStoreAction?.("phone_call");
 		try {
 			await Linking.openURL(buildTelUrl(phone.e164));
 		} catch {
@@ -188,19 +195,20 @@ export function SelectedRestaurantDetails({
 			await Clipboard.setStringAsync(phone.display);
 			showSnackbar(i18n.t("Restaurant.detail.contact.callUnavailable"));
 		}
-	}, [lightImpact, logAction, phone, showSnackbar]);
+	}, [lightImpact, logAction, onStoreAction, phone, showSnackbar]);
 
 	const handleOpenSocial = useCallback(
 		async (link: GetRestaurantProfileResponse["links"][number]) => {
 			lightImpact();
 			logAction("social", { kind: link.kind });
+			onStoreAction?.("site_open");
 			try {
 				await openExternalUrl(link.url);
 			} catch {
 				showSnackbar(i18n.t("Common.errors.unexpected"));
 			}
 		},
-		[lightImpact, logAction, showSnackbar],
+		[lightImpact, logAction, onStoreAction, showSnackbar],
 	);
 
 	/*

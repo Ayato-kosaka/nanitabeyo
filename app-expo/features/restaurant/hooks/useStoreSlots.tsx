@@ -24,7 +24,12 @@ const NO_SLOTS: RestaurantDetailSlots = {};
  * 【設計】店が使い始めていない店（全体のほとんど）では、ここは 1 つも問い合わせず空を返す。
  * 見た目も速さも、追加区画が無いのと同じになる。
  */
-export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfileResponse | null) {
+export function useStoreSlots(
+	restaurantId: string,
+	profile: GetRestaurantProfileResponse | null,
+	/** どの投稿を見て来たか。予約へ引き継ぐ */
+	fromPostId: string | null = null,
+) {
 	const styles = useThemedStyles(createStyles);
 	const router = useRouter();
 	const { locale } = useLocale();
@@ -58,6 +63,7 @@ export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfil
 					time: minute?.toString(),
 					party: partySize?.toString(),
 					pick: minute === undefined ? undefined : "1",
+					post: fromPostId ?? undefined,
 				},
 			});
 		};
@@ -117,6 +123,7 @@ export function useStoreSlots(restaurantId: string, profile: GetRestaurantProfil
 	}, [
 		managedId,
 		locale,
+		fromPostId,
 		store,
 		page.photos,
 		page.news,
