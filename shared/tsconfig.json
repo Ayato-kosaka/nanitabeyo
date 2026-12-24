@@ -19,6 +19,7 @@
 		"constants/**/*",
 		"converters/**/*",
 		"utils/**/*",
+		"domain/**/*",
 		"supabase/**/*",
 		"remoteConfig/**/*"
 	]
