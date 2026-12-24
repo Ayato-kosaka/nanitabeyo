@@ -214,7 +214,7 @@ test("受取口座を開き、入金のタイミングと利用する店を変�
 	await page.getByRole("checkbox", { name: "灯り 梅田" }).click();
 	await inspect(page, info.project.name, "account-stores");
 	await press(page, "保存する");
-	await expect(page.getByText("利用する店を変更しました")).toBeVisible();
+	await expect(page.getByText("利用する店舗を変更しました")).toBeVisible();
 	expect(sent.map(({ method }) => method)).toEqual(["POST", "POST", "PATCH", "PUT"]);
 	expect(sent.at(-1)!.body).toEqual({ storeIds: [STORE_ID] });
 });
@@ -306,12 +306,12 @@ test("客 / リンクが違う・サーバーの不調・通信の切断", async
 	// 端末は接続中なのに届かない。決済会社の不調とは案内しない
 	await expect(page.getByText(/通信状況を確認して/)).toBeVisible();
 	await context.setOffline(true);
-	await press(page, "もう一度確認する");
+	await press(page, "再度確認する");
 	await expect(page.getByText(/インターネットに接続されていません/)).toBeVisible();
 	await inspect(page, info.project.name, "guest-offline");
 	await context.setOffline(false);
 	pay.isCut = false;
-	await press(page, "もう一度確認する");
+	await press(page, "再度確認する");
 	await expect(page.getByRole("radio", { name: "承認されるカード", exact: true })).toBeVisible();
 });
 test("客 / 決済会社から戻ったら、URL の値を消して聞き直す", async ({ page }) => {

@@ -34,7 +34,7 @@ export default function MySettingsScreen() {
 				)}
 				<Section
 					title={t("theme")}
-					description="暗い店内では「暗い」にすると見やすくなります。この端末だけの設定です。">
+					description="照明を落とした店内では「暗い」を選択すると見やすくなります。設定はこの端末にのみ適用されます。">
 					<ChipGroup<ThemeChoice>
 						label={t("theme")}
 						value={theme}

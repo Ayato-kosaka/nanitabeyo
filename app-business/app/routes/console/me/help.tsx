@@ -5,11 +5,11 @@ export default function HelpScreen() {
 	return (
 		<AccountFrame>
 			<ScreenOutline
-				title="困ったとき"
-				lead="よくある困りごとと、問い合わせ先です。"
+				title="ヘルプ"
+				lead="よくある質問と、お問い合わせ窓口です。"
 				parts={[
-					{ label: "すぐ直す", body: "つながらない・印刷できない・入れない" },
-					{ label: "問い合わせ", body: "営業時間と、返事までの目安" },
+					{ label: "すぐ直す", body: "接続できない・印刷できない・ログインできない" },
+					{ label: "問い合わせ", body: "受付時間と、回答までの目安" },
 				]}
 			/>
 		</AccountFrame>

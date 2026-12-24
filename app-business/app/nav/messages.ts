@@ -88,7 +88,7 @@ export const navMessages = defineMessages(
 		theme: "画面の明るさ",
 		themeLight: "明るい",
 		themeDark: "暗い",
-		themeAuto: "端末に合わせる",
+		themeAuto: "端末の設定に従う",
 		language: "言語",
 		demoBar: "お試し利用中です。架空の店舗のデータを、この端末内でのみ使用しています。",
 		demoReset: "初期状態に戻す",

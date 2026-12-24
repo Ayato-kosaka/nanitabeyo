@@ -4,10 +4,10 @@ export default function NotesScreen() {
 	return (
 		<ScreenOutline
 			title="申し送り"
-			lead="次に店に立つ人へ、短く書き残します。"
+			lead="次の担当者への連絡事項を記録します。"
 			parts={[
-				{ label: "今日", body: "固定した申し送りが上に出ます" },
-				{ label: "過去", body: "日付で戻って読めます" },
+				{ label: "今日", body: "固定した申し送りは先頭に表示されます" },
+				{ label: "過去", body: "過去の日付の申し送りを確認できます" },
 			]}
 		/>
 	);
