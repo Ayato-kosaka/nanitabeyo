@@ -317,6 +317,9 @@ export function parseTimeRanges(raw: string): TimeRangesResult {
 	if (/^(?:24時間|終日)(?:営業)?$/.test(text.replace(/\s/g, "")))
 		return { ...none, slots: [{ startMinute: 0, endMinute: 1440 }] };
 
+	// «月〜金 11:00〜14:00 / 土日 …»。曜日ごとの時間が 1 つの欄にある。混ぜると全部の日が同じ時間になる
+	if (/[月火水木金土日祝]/.test(text.replace(/翌日|終日|\d日/g, ""))) return { ...none, issue: "hours_invalid" };
+
 	let lastOrderMinute: number | null = null;
 	const takeLastOrder = (pattern: RegExp) => {
 		text = text.replace(pattern, (_, time: string) => {

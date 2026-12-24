@@ -383,7 +383,6 @@ function matchPrevious(
 export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest> {
 	const { usable, skipped } = splitUsable(input.rows);
 	const actions: PlanAction<ImportedGuest>[] = [...skipped];
-	const choiceOf = (rowNo: number): GuestChoice | null => input.choices?.[rowNo] ?? null;
 
 	const existingIndex = createGuestIndex<string>();
 	const existing = new Map(input.existing.map((guest) => [guest.id, guest]));
@@ -392,6 +391,12 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 	// 1. 同じファイルの中の重なりをまとめる
 	const groups: Group[] = [];
 	const groupOfRow = new Map<number, Group>();
+	/** 店の答え。相手がもういない答え（その行を後から飛ばした・客を消した）は、聞き直す */
+	const choiceOf = (rowNo: number): GuestChoice | null => {
+		const choice = input.choices?.[rowNo] ?? null;
+		if (choice === null || typeof choice === "string") return choice;
+		return ("rowNo" in choice ? groupOfRow.has(choice.rowNo) : existing.has(choice.guestId)) ? choice : null;
+	};
 	const fileIndex = createGuestIndex<number>();
 	const pending: { row: (typeof usable)[number]; reason: AskReason; candidates: number[] }[] = [];
 	const open = (row: (typeof usable)[number]) => {
@@ -406,6 +411,7 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 		groupOfRow.set(row.rowNo, group);
 		// 2 行目にだけあった電話・メールでも、この先の行が見つかるようにする
 		fileIndex.add(group.rowNo, row.record);
+		fileIndex.add(group.rowNo, group.record);
 		actions.push({ type: "into_row", rowNo: row.rowNo, key: row.key, intoRowNo: group.rowNo });
 	};
 	for (const row of usable) {
@@ -446,7 +452,10 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 		actions.push(toChangeAction(row, id, changes));
 		// 同じ客へ 2 つの行が足し込むとき、2 つめは «1 つめを書いたあと» の姿と比べる
 		const current = existing.get(id);
-		if (current) existing.set(id, { ...current, ...changes.patch, id });
+		if (!current) return;
+		const next = { ...current, ...changes.patch, id };
+		existing.set(id, next);
+		existingIndex.add(id, next);
 	};
 	for (const group of groups) {
 		const { rowNo, key, record, mergedRowNos } = group;
@@ -463,7 +472,7 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 			continue;
 		}
 		const choice = choiceOf(rowNo);
-		if (choice !== null && typeof choice === "object" && "guestId" in choice && existing.has(choice.guestId)) {
+		if (choice !== null && typeof choice === "object" && "guestId" in choice) {
 			change(row, choice.guestId, fillGuest(existing.get(choice.guestId) as ExistingGuest, record));
 			continue;
 		}
@@ -476,7 +485,7 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 		}
 		const match = existingIndex.find(record);
 		const inFile = asksInFile.get(rowNo);
-		if (match.type === "same" && !isSeparate && !inFile) {
+		if (match.type === "same" && !isSeparate) {
 			change(row, match.id, fillGuest(existing.get(match.id) as ExistingGuest, record));
 			continue;
 		}
@@ -488,7 +497,6 @@ export function planGuestImport(input: GuestPlanInput): ImportPlan<ImportedGuest
 			if (input.answerForRest !== "separate") {
 				const candidates: AskCandidate[] = [
 					...(match.type === "ask" ? match.candidates.map((guestId) => ({ guestId })) : []),
-					...(match.type === "same" ? [{ guestId: match.id }] : []),
 					...(inFile?.candidates ?? []).map((candidate) => ({ rowNo: candidate })),
 				];
 				const reason = match.type === "ask" ? match.reason : (inFile as { reason: AskReason }).reason;

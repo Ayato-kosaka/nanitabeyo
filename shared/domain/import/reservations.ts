@@ -117,12 +117,15 @@ export function convertReservations(
 		if (bill.issue) reader.note("check", "bill", bill.issue, rawBill);
 
 		const staff = reader.get("staff");
+		const isNameOnly = person.phoneE164 === null && person.email === null;
 		const notes = [
 			reader.get("staff_note"),
 			staff && `担当: ${staff}`,
 			...table_.remarks,
 			...person.remarks,
-			...(person.nameKana && person.nameKana !== person.name ? [`読み: ${person.nameKana}`] : []),
+			// 電話もメールも無い予約は顧客を作らないので、読みと会社の置き場がここしか無い
+			...(isNameOnly && person.nameKana && person.nameKana !== person.name ? [`読み: ${person.nameKana}`] : []),
+			...(isNameOnly && person.company && person.company !== person.name ? [`会社: ${person.company}`] : []),
 			...reader.extras(),
 		].filter((line) => line !== "");
 		const request = reader.get("guest_request");
@@ -317,13 +320,16 @@ function readCourses(
 		.map((part, index) => {
 			const matched = /^(.*?)\s*[×x*]\s*(\d{1,3})\s*(?:名様?|人前?|個|つ)?$/i.exec(nfkc(part));
 			const name = reader.cut("course", matched ? matched[1] : part, 100);
-			const course = known.get(nameKey(name));
+			// «見本コース 5,000円»
+			const priced = /^(.+?)[\s(]*[¥\\]?\s*(\d{1,3}(?:,\d{3})+|\d{3,6})円\)?$/.exec(nfkc(name));
+			const course = known.get(nameKey(name)) ?? (priced ? known.get(nameKey(priced[1])) : undefined);
 			if (!course && known.size > 0) reader.note("check", "course", "course_unknown", part, name);
+			const written = priced ? Number(priced[2].replace(/,/g, "")) : null;
 			return {
 				courseId: course?.id ?? null,
 				name: course?.name ?? name,
 				quantity: Math.max(1, matched ? Number(matched[2]) : (count ?? party ?? 1)),
-				unitAmount: index === 0 ? price.amount : null,
+				unitAmount: (index === 0 ? price.amount : null) ?? written,
 			};
 		});
 }

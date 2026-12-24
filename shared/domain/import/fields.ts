@@ -26,6 +26,7 @@ export type ContentShape =
 	| "price"
 	| "flag"
 	| "status"
+	| "tax"
 	| "day"
 	| "time_range";
 
@@ -145,7 +146,7 @@ const person: readonly FieldDefinition[] = [
 		id: "tags",
 		label: "印",
 		words:
-			"印,タグ,ラベル,属性,分類,顧客区分,会員区分,顧客ランク,会員ランク,ランク,顧客分類,グループ,顧客タイプ,tag,tags,label,labels,rank,segment",
+			"印,タグ,ラベル,属性,分類,顧客区分,会員区分,顧客ランク,会員ランク,ランク,顧客分類,グループ,顧客タイプ,会員種別,顧客種別,客層,tag,tags,label,labels,rank,segment",
 	},
 ];
 
@@ -184,7 +185,7 @@ const guests: readonly FieldDefinition[] = [
 	{
 		id: "note",
 		label: "メモ",
-		words: `${NOTE_WORDS},顧客メモ,お客様メモ,顧客備考,お客様備考,顧客情報メモ`,
+		words: `${NOTE_WORDS},顧客メモ,お客様メモ,顧客備考,お客様備考,顧客情報メモ,お客様情報,顧客情報`,
 		pattern: /メモ|備考|memo|remark/,
 		example: "",
 	},
@@ -461,7 +462,7 @@ const menus: readonly FieldDefinition[] = [
 		id: "price",
 		label: "値段",
 		words:
-			"値段,価格,金額,単価,料金,販売価格,売価,定価,店内価格,店内,イートイン価格,イートイン,標準価格,税込価格,税込金額,税抜価格,税抜金額,本体価格,価格円,値段円,price,unitprice,amount",
+			"値段,価格,金額,単価,料金,販売価格,売価,定価,店内価格,店内,イートイン価格,イートイン,標準価格,税込価格,税込金額,税抜価格,税抜金額,税込,税抜,本体価格,価格円,値段円,price,unitprice,amount",
 		pattern: /価格|値段|金額|単価|売価|料金/,
 		avoid: /原価|仕入|持ち?帰|テイクアウト|配達|デリバリー|takeout|delivery|takeaway/,
 		shape: "price",
@@ -487,6 +488,7 @@ const menus: readonly FieldDefinition[] = [
 		id: "tax",
 		label: "税",
 		words: "税,税込税抜,税抜税込,税区分,税込,内税外税,課税区分,税の扱い,税表示,消費税,tax,taxincluded,taxtype",
+		shape: "tax",
 	},
 	{ id: "price_note", label: "値段の書き方", words: "値段の書き方,価格備考,値段の備考,価格表示,単位,pricenote,unit" },
 	{
@@ -557,7 +559,7 @@ const hours: readonly FieldDefinition[] = [
 	{
 		id: "day",
 		label: "曜日",
-		words: "曜日,営業曜日,対象曜日,day,dayofweek,weekday,days",
+		words: "曜日,営業曜日,営業日,対象曜日,day,dayofweek,weekday,days",
 		pattern: /曜日/,
 		avoid: /定休/,
 		shape: "day",
@@ -567,7 +569,7 @@ const hours: readonly FieldDefinition[] = [
 	{
 		id: "date",
 		label: "日付",
-		words: "日付,対象日,特別営業日,臨時休業日,date",
+		words: "日付,営業日,対象日,特別営業日,臨時休業日,date",
 		shape: "date",
 		isGuessableByContent: true,
 	},
@@ -645,7 +647,7 @@ export const REQUIRED_FIELDS: Readonly<Record<ImportKind, readonly (readonly str
 	],
 	past_reservations: [["date", "date_time"]],
 	menus: [["name"]],
-	hours: [["day", "date", ...Array.from({ length: 7 }, (_, i) => `day_${i}`)]],
+	hours: [["day", "date", "is_closed", ...Array.from({ length: 7 }, (_, i) => `day_${i}`)]],
 };
 
 type Vocabulary = { definition: FieldDefinition; words: ReadonlySet<string> };

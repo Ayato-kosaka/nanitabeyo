@@ -67,7 +67,12 @@ function rulesFor(map: ColumnMap): FieldRules<ImportedMenuItem> {
 	return rules;
 }
 
-export function planMenuImport(input: MenuPlanInput): ImportPlan<ImportedMenuItem> {
+export type MenuImportPlan = ImportPlan<ImportedMenuItem> & {
+	/** 税込か税抜か、ファイルのどこにも書いていない品がある。店に 1 回聞き、convertMenus の priceIncludesTax に渡す */
+	needsTaxAnswer: boolean;
+};
+
+export function planMenuImport(input: MenuPlanInput): MenuImportPlan {
 	const { usable, skipped } = splitUsable(input.rows);
 	const actions: PlanAction<ImportedMenuItem>[] = [...skipped];
 	const rules = rulesFor(input.map);
@@ -118,8 +123,13 @@ export function planMenuImport(input: MenuPlanInput): ImportPlan<ImportedMenuIte
 		claimed.add(target.id);
 		// 控えがあれば «前のファイルからの違い» だけを、無ければ «いまの値との違い» を変える
 		// 大きさの列が無い表の «800円» は、大きさを消せと言っているのではない
-		const next = hasSizes || record.sizes.length > 0 ? record : { ...record, sizes: (before?.record ?? target).sizes };
-		const changes = threeWay(rules, before?.record ?? target, target, next);
+		const base = before?.record ?? target;
+		const next: ImportedMenuItem = {
+			...record,
+			sizes: hasSizes || record.sizes.length > 0 ? record.sizes : base.sizes,
+			priceIncludesTax: record.priceIncludesTax ?? base.priceIncludesTax,
+		};
+		const changes = threeWay(rules, base, target, next);
 		const kept: KeptField[] = [...changes.kept];
 		if (changes.patch.allergenStatus === "unchecked") {
 			for (const field of ["allergenStatus", "allergens", "mayContain"] as const) {
@@ -131,9 +141,15 @@ export function planMenuImport(input: MenuPlanInput): ImportPlan<ImportedMenuIte
 		actions.push(toChangeAction({ rowNo, key, record }, target.id, { ...changes, kept }));
 	}
 	const settled = followLeads(actions);
+	const summary = summarizePlan(settled, input.counts);
+	const needsTaxAnswer = settled.some(
+		(action) =>
+			action.type === "create" && action.record.priceAmount !== null && action.record.priceIncludesTax === null,
+	);
 	return {
 		actions: settled,
-		summary: summarizePlan(settled, input.counts),
+		summary: { ...summary, isReady: summary.isReady && !needsTaxAnswer },
+		needsTaxAnswer,
 		missingTargetIds: input.existing.map(({ id }) => id).filter((id) => !claimed.has(id)),
 	};
 }

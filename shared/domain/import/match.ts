@@ -9,8 +9,7 @@
  * | 名前だけ同じ | 別の人のまま |
  */
 import type { GuestRecord } from "./guests";
-import { areSamePerson } from "./person";
-import { nameKey } from "./text";
+import { isSamePersonKeys, personKeys, type PersonKeys } from "./person";
 
 export type GuestIdentity = Pick<GuestRecord, "name" | "nameKana" | "phoneE164" | "email" | "birthday">;
 export type ExistingGuest = GuestRecord & { id: string };
@@ -24,56 +23,78 @@ export type MatchResult<Id> =
 /** 名前の違う人がこれより多く同じ番号を使っていたら、会社やホテルの番号とみなし、いちいち聞かない */
 export const SHARED_PHONE_LIMIT = 3;
 
+/** 1 つの番号で見比べる人数。代表番号に何万人もいるファイルで、全員と総当たりにしない */
+const MAX_COMPARED = 50;
+
 export type GuestIndex<Id> = {
+	/** 同じ id でもう一度呼ぶと、名前などを新しい方で見るようになる（前の電話・メールでも引けるまま） */
 	add: (id: Id, guest: GuestIdentity) => void;
-	/** 足し込んで増えた電話・メールでも引けるようにする */
 	find: (guest: GuestIdentity) => MatchResult<Id>;
 	isSharedPhone: (phoneE164: string | null) => boolean;
 };
 
 export function createGuestIndex<Id>(): GuestIndex<Id> {
-	type Entry = { id: Id; guest: GuestIdentity };
-	const byPhone = new Map<string, Entry[]>();
-	const byEmail = new Map<string, Entry[]>();
-	const byName = new Map<string, Entry[]>();
-	const put = (map: Map<string, Entry[]>, key: string | null, entry: Entry) => {
+	type Entry = { id: Id; keys: PersonKeys };
+	type Bucket = { entries: Set<Entry>; byName: Map<string, Entry> };
+	const byId = new Map<Id, Entry>();
+	const byPhone = new Map<string, Bucket>();
+	const byEmail = new Map<string, Bucket>();
+	const byBirth = new Map<string, Set<Entry>>();
+	const names = new Set<string>();
+
+	const put = (map: Map<string, Bucket>, key: string | null, entry: Entry) => {
 		if (!key) return;
-		const list = map.get(key);
-		if (list) list.push(entry);
-		else map.set(key, [entry]);
+		const bucket = map.get(key) ?? { entries: new Set<Entry>(), byName: new Map<string, Entry>() };
+		map.set(key, bucket);
+		bucket.entries.add(entry);
+		if (!bucket.byName.has(entry.keys.nameKey)) bucket.byName.set(entry.keys.nameKey, entry);
 	};
-	const pick = (entries: readonly Entry[], guest: GuestIdentity): Entry | null => {
-		const same = entries.filter((entry) => areSamePerson(entry.guest, guest));
-		const key = nameKey(guest.name);
-		return same.find((entry) => nameKey(entry.guest.name) === key) ?? same[0] ?? null;
+	const first = (bucket: Bucket | undefined) => {
+		const found: Entry[] = [];
+		for (const entry of bucket?.entries ?? []) if (found.push(entry) >= MAX_COMPARED) break;
+		return found;
 	};
-	const isSharedPhone = (phoneE164: string | null) => {
-		const entries = phoneE164 ? (byPhone.get(phoneE164) ?? []) : [];
-		return new Set(entries.map(({ guest }) => nameKey(guest.name))).size >= SHARED_PHONE_LIMIT;
+	const pick = (bucket: Bucket | undefined, keys: PersonKeys): Entry | null => {
+		const exact = bucket?.byName.get(keys.nameKey);
+		// 名字だけだった記録に姓名を書き足したあとは、前の名前で引いてはいけない
+		if (exact?.keys.nameKey === keys.nameKey) return exact;
+		return first(bucket).find((entry) => isSamePersonKeys(entry.keys, keys)) ?? null;
 	};
+	const isShared = (bucket: Bucket | undefined) =>
+		new Set(first(bucket).map(({ keys }) => keys.nameKey)).size >= SHARED_PHONE_LIMIT;
+	const birthKey = (keys: PersonKeys, birthday: string | null) => (birthday ? `${keys.nameKey}|${birthday}` : "");
+
 	return {
 		add(id, guest) {
-			const entry = { id, guest };
+			const keys = personKeys(guest);
+			const entry = byId.get(id) ?? { id, keys };
+			entry.keys = keys;
+			byId.set(id, entry);
 			put(byPhone, guest.phoneE164, entry);
 			put(byEmail, guest.email, entry);
-			put(byName, nameKey(guest.name), entry);
+			names.add(keys.nameKey);
+			const birth = birthKey(keys, guest.birthday);
+			if (birth) byBirth.set(birth, (byBirth.get(birth) ?? new Set<Entry>()).add(entry));
 		},
-		isSharedPhone,
+		isSharedPhone: (phoneE164) => isShared(byPhone.get(phoneE164 ?? "")),
 		find(guest) {
-			const phones = guest.phoneE164 ? (byPhone.get(guest.phoneE164) ?? []) : [];
-			const byPhoneMatch = pick(phones, guest);
-			if (byPhoneMatch) return { type: "same", id: byPhoneMatch.id, by: "phone" };
-			const emails = guest.email ? (byEmail.get(guest.email) ?? []) : [];
-			const byEmailMatch = pick(emails, guest);
-			if (byEmailMatch) return { type: "same", id: byEmailMatch.id, by: "email" };
-			const names = byName.get(nameKey(guest.name)) ?? [];
-			if (phones.length > 0 && !isSharedPhone(guest.phoneE164))
-				return { type: "ask", reason: "phone_other_name", candidates: phones.map(({ id }) => id) };
-			if (emails.length > 0 && emails.length < SHARED_PHONE_LIMIT)
-				return { type: "ask", reason: "email_other_name", candidates: emails.map(({ id }) => id) };
-			const born = names.filter((entry) => guest.birthday !== null && entry.guest.birthday === guest.birthday);
-			if (born.length > 0) return { type: "ask", reason: "name_and_birthday", candidates: born.map(({ id }) => id) };
-			return { type: "none", hasSameName: names.length > 0 };
+			const phones = byPhone.get(guest.phoneE164 ?? "");
+			const keys = personKeys(guest);
+			const samePhone = pick(phones, keys);
+			if (samePhone) return { type: "same", id: samePhone.id, by: "phone" };
+			const emails = byEmail.get(guest.email ?? "");
+			const sameEmail = pick(emails, keys);
+			if (sameEmail) return { type: "same", id: sameEmail.id, by: "email" };
+			const ask = (reason: AskReason, entries: readonly Entry[]): MatchResult<Id> => ({
+				type: "ask",
+				reason,
+				candidates: entries.slice(0, 10).map(({ id }) => id),
+			});
+			if (phones && !isShared(phones)) return ask("phone_other_name", first(phones));
+			if (emails && !isShared(emails)) return ask("email_other_name", first(emails));
+			const born = byBirth.get(birthKey(keys, guest.birthday));
+			if (born) return ask("name_and_birthday", [...born]);
+			return { type: "none", hasSameName: names.has(keys.nameKey) };
 		},
 	};
 }

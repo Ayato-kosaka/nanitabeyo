@@ -1,14 +1,22 @@
 /**
  * #2194 営業時間の表を読む（多店舗のとき。1 行 1 店 1 曜日、または 1 行 1 店で曜日が横に並ぶ形）。
  */
+import { parseFlag } from "./amounts";
 import type { ColumnMap } from "./columns";
 import { convertRows, type RowEdits, type RowReader } from "./convert";
-import { parseDate, parseDays, parseTime, parseTimeRanges, type TimeRangesResult, type TimeSlot } from "./dateTime";
+import {
+	parseDate,
+	parseDays,
+	parseTime,
+	parseTimeRanges,
+	type DaysResult,
+	type TimeRangesResult,
+	type TimeSlot,
+} from "./dateTime";
 import { columnDateOrder } from "./guests";
 import type { ImportRow } from "./notes";
 import type { ImportTable } from "./read";
-import { collapseSpaces, foldWidth, nameKey } from "./text";
-import { parseFlag } from "./amounts";
+import { collapseSpaces, foldWidth, nameKey, nfkc } from "./text";
 
 export type ImportedHours = {
 	/** 店の名前。1 店だけのファイルでは null */
@@ -55,7 +63,7 @@ export function convertHours(
 		if (storeId === null) reader.note("blocked", "store", "store_unknown", storeName ?? "");
 
 		if (isWide) {
-			const days = readWide(reader);
+			const days = addClosed(readWide(reader), readClosed(reader).closedDays);
 			if (days.length === 0) reader.note("blocked", "range", "required_missing", "");
 			return {
 				key: `${storeId}|week`,
@@ -86,22 +94,51 @@ export function convertHours(
 		}
 		const rawDay = reader.get("day");
 		const parsed = parseDays(rawDay);
+		const { closedDays } = hours;
+		let targets = toDays(parsed);
 		if (parsed.issue) reader.note("blocked", "day", parsed.issue, rawDay);
-		else if (parsed.days.length === 0 && !parsed.includesHoliday)
-			reader.note("blocked", "day", "required_missing", rawDay);
-		const targets: HoursDay[] = [...WEEK.filter((day) => parsed.days.includes(day as number))];
-		if (parsed.includesHoliday) targets.push("holiday");
+		// 1 行 1 店で «営業時間» と «定休日» だけがある表。定休日のほかは毎日開いている
+		else if (targets.length === 0 && closedDays) targets = WEEK.filter((day) => !closedDays.includes(day));
+		else if (targets.length === 0) reader.note("blocked", "day", "required_missing", rawDay);
 		return {
 			key: `${storeId}|${targets.join(",")}|${hours.slots[0]?.startMinute ?? "closed"}`,
 			record: {
 				storeName,
 				storeId,
-				days: targets.map((day) => ({ day, isClosed: hours.isClosed, slots: hours.slots })),
+				days: addClosed(
+					targets.map((day) => ({ day, isClosed: hours.isClosed, slots: hours.slots })),
+					closedDays,
+				),
 				exception: null,
 				lastOrderMinute: hours.lastOrderMinute,
 			},
 		};
 	});
+}
+
+const toDays = ({ days, includesHoliday }: DaysResult): HoursDay[] => [
+	...WEEK.filter((day) => days.includes(day as number)),
+	...(includesHoliday ? (["holiday"] as const) : []),
+];
+
+const addClosed = (days: ImportedHours["days"], closedDays: readonly HoursDay[] | null): ImportedHours["days"] => [
+	...days,
+	...(closedDays ?? [])
+		.filter((closed) => !days.some(({ day }) => day === closed))
+		.map((day) => ({ day, isClosed: true, slots: [] })),
+];
+
+/** «休み» の欄は、○（この行の日は休み）のことも、«日・祝» と曜日が書いてあることもある */
+function readClosed(reader: RowReader): { isClosed: boolean; closedDays: readonly HoursDay[] | null } {
+	const raw = reader.get("is_closed");
+	const text = nfkc(raw).replace(/\s/g, "");
+	const flag = parseFlag(raw).value;
+	if (text === "" || flag === true) return { isClosed: flag === true, closedDays: null };
+	if (flag === false || /無休|不定休/.test(text)) return { isClosed: false, closedDays: [] };
+	if (/^(?:定休日?|休み?|お休み|休業日?|店休日?|closed)$/i.test(text)) return { isClosed: true, closedDays: null };
+	const parsed = parseDays(raw);
+	if (parsed.issue) reader.note("check", "is_closed", parsed.issue, raw);
+	return { isClosed: false, closedDays: parsed.issue ? null : toDays(parsed) };
 }
 
 function readWide(reader: RowReader): ImportedHours["days"] {
@@ -127,12 +164,13 @@ function readHours(reader: RowReader): {
 	isClosed: boolean;
 	slots: readonly TimeSlot[];
 	lastOrderMinute: number | null;
+	/** 休みだと書いてある曜日。空の一覧は «無休»、null は «書いていない» */
+	closedDays: readonly HoursDay[] | null;
 } {
-	const rawClosed = reader.get("is_closed");
-	const closedFlag = parseFlag(rawClosed).value ?? /休/.test(rawClosed);
 	const slots: TimeSlot[] = [];
 	let lastOrderMinute: number | null = null;
-	let isClosed = closedFlag;
+	const closed = readClosed(reader);
+	let { isClosed } = closed;
 	for (const field of ["range", "range2"]) {
 		const raw = reader.get(field);
 		if (raw === "") continue;
@@ -168,7 +206,7 @@ function readHours(reader: RowReader): {
 	// 休みの印と時刻の両方がある。休みと言っている方を取り、確かめてもらう
 	if (isClosed && slots.length > 0) reader.note("check", "is_closed", "hours_invalid", slots.map(slotText).join(" / "));
 	if (!isClosed && slots.length === 0) reader.note("blocked", "range", "required_missing", "");
-	return { isClosed, slots: isClosed ? [] : slots, lastOrderMinute };
+	return { isClosed, slots: isClosed ? [] : slots, lastOrderMinute, closedDays: closed.closedDays };
 }
 
 const slotText = ({ startMinute, endMinute }: TimeSlot) =>

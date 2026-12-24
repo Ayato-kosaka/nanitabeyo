@@ -136,28 +136,43 @@ function isPrefixName(a: string, b: string, longerName: string | null): boolean 
 	return short.length >= 2;
 }
 
+/** 比べるための下ごしらえ。何万人と比べるときに、同じ名前を何度も直さない */
+export type PersonKeys = PersonNames & {
+	nameKey: string;
+	kanaKey: string;
+	/** 名前の欄がかなだけのとき */ nameAsKana: string;
+};
+
+export const personKeys = ({ name, nameKana }: PersonNames): PersonKeys => ({
+	name,
+	nameKana,
+	nameKey: nameKey(name),
+	kanaKey: kanaKey(nameKana),
+	nameAsKana: KANA_ONLY.test(foldWidth(name ?? "")) ? kanaKey(name) : "",
+});
+
 /**
  * 電話が同じ 2 つの記録を、同じ人とみなしてよい名前か。
  *
  * 漢字どうし・かなどうし・漢字とかなを比べ、どれか 1 つで重なれば同じとする。名前が無い記録は
  * 否定する材料が無いので同じとする。«見本 太郎» と «見本 花子» は家族なので同じにしない。
  */
-export function areSamePerson(a: PersonNames, b: PersonNames): boolean {
-	const names = [nameKey(a.name), nameKey(b.name)];
-	const kanas = [kanaKey(a.nameKana), kanaKey(b.nameKana)];
-	if (names[0] === "" || names[1] === "") return kanas[0] === "" || kanas[1] === "" || kanas[0] === kanas[1];
-	const longer = names[0].length >= names[1].length ? a.name : b.name;
-	if (isPrefixName(names[0], names[1], longer)) return true;
-	const inKana = [a.name, b.name].map((name) => (KANA_ONLY.test(foldWidth(name ?? "")) ? kanaKey(name) : ""));
-	if (kanas[0] !== "" && kanas[0] === kanas[1]) return true;
+export function isSamePersonKeys(a: PersonKeys, b: PersonKeys): boolean {
+	const hasBothKana = a.kanaKey !== "" && b.kanaKey !== "";
+	if (a.nameKey === "" || b.nameKey === "") return !hasBothKana || a.kanaKey === b.kanaKey;
+	if (isPrefixName(a.nameKey, b.nameKey, a.nameKey.length >= b.nameKey.length ? a.name : b.name)) return true;
+	if (hasBothKana && a.kanaKey === b.kanaKey) return true;
 	// 片方が名前の欄にかなで入れている（«ミホン» と «見本 花子 / ミホン ハナコ»）
-	const cross = [
-		[inKana[0], kanas[1], b.nameKana],
-		[inKana[1], kanas[0], a.nameKana],
-		[inKana[0], inKana[1], (inKana[0].length >= inKana[1].length ? a.name : b.name) ?? null],
-	] as const;
-	return cross.some(([left, right, long]) => left !== "" && right !== "" && isPrefixName(left, right, long));
+	const isCross = (left: string, right: string, long: string | null) =>
+		left !== "" && right !== "" && isPrefixName(left, right, long);
+	return (
+		isCross(a.nameAsKana, b.kanaKey, b.nameKana) ||
+		isCross(b.nameAsKana, a.kanaKey, a.nameKana) ||
+		isCross(a.nameAsKana, b.nameAsKana, a.nameAsKana.length >= b.nameAsKana.length ? a.name : b.name)
+	);
 }
+
+export const areSamePerson = (a: PersonNames, b: PersonNames) => isSamePersonKeys(personKeys(a), personKeys(b));
 
 const EMAIL = /^[^\s@,;:<>()"'\\]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 /** よくある打ち間違い。直さずに «確かめてください» にする（正しい独自ドメインかもしれない） */

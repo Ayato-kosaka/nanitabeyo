@@ -153,7 +153,8 @@ export function parsePhones(raw: string, options: PhoneOptions = {}): PhoneResul
 			if (digits.length >= 6 || candidates.length === 1) issue ??= one.issue;
 			continue;
 		}
-		for (const fix of one.fixes) fixes.add(fix);
+		// «+81…» と正しく書いてあるものは、何も直していない
+		if (candidate.trim() !== one.phone.e164) for (const fix of one.fixes) fixes.add(fix);
 		if (!phones.some((phone) => phone.e164 === one.phone.e164)) phones.push(one.phone);
 	}
 	if (phones.length === 0 && issue === null) issue = "phone_unknown";

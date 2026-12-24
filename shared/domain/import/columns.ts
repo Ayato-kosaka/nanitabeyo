@@ -7,7 +7,7 @@
  *   `000-0000-0000`）。見出しが無いファイルでは 1 行目が客の情報なので、列の名前も置き換える。
  * - AI の答えは下書きにすぎない。知らない項目・範囲の外の列・重なりは捨てる。
  */
-import { parseFlag, parseParty, parsePrice, parseCount } from "./amounts";
+import { parseCount, parseFlag, parseParty, parsePrice, readTaxMark } from "./amounts";
 import { parseDate, parseDays, parseTime, parseTimeRanges } from "./dateTime";
 import {
 	IMPORT_FIELDS,
@@ -93,6 +93,7 @@ const SHAPES: Readonly<Record<ContentShape, (value: string) => boolean>> = {
 	},
 	flag: (value) => parseFlag(value).value !== null,
 	status: (value) => parseStatus(value).status !== null,
+	tax: (value) => (readTaxMark(value) !== null && !/\d/.test(value)) || parseFlag(value).value !== null,
 	day: (value) => parseDays(value).issue === null,
 	time_range: (value) => {
 		const ranges = parseTimeRanges(value);
@@ -156,7 +157,9 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 			if (byHeader === 0) return;
 			const fit = definition.shape ? share(index, definition.shape) : null;
 			const isSuspicious = fit !== null && fit < 0.3;
-			const score = byHeader - (isSuspicious ? 0.45 : 0);
+			// «税抜» と «税込» の 2 列があれば、客に見せる税込の方を値段にする
+			const bonus = definition.id === "price" && readTaxMark(header) === "included" ? 0.01 : 0;
+			const score = byHeader - (isSuspicious ? 0.45 : 0) + bonus;
 			candidates.push({ index, order, field: definition, score, basis: "header", isSuspicious });
 		});
 		// «生年月日» を予約の «日付» に当てないよう、ほかの種類の見出しだと分かる列は中身だけで当てない
@@ -185,7 +188,7 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 			index,
 			header,
 			field: found?.field.id ?? null,
-			confidence: found ? Math.round(found.score * 100) / 100 : 0,
+			confidence: found ? Math.min(1, Math.round(found.score * 100) / 100) : 0,
 			basis: found?.basis ?? null,
 			isSuspicious: found?.isSuspicious ?? false,
 			filledRatio: filledRatio(table, index),

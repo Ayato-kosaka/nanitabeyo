@@ -88,9 +88,11 @@ export function convertMenus(
 		const rawMenu = collapseSpaces(foldWidth(reader.get("menu")));
 		const rawPrice = reader.get("price");
 
-		const heading = rawPrice === "" ? HEADING.exec(rawName || (rawSection && !rawName ? rawSection : "")) : null;
-		if (heading && [reader.get("description"), reader.get("takeout_price"), reader.get("tax")].every((v) => v === "")) {
-			section = heading[1];
+		const isBare = ["price", "description", "takeout_price", "tax"].every((field) => reader.get(field) === "");
+		// 区分の欄だけの行は飾りが無くても見出し。品名の欄にある見出しは、飾りの記号で見分ける
+		const headingText = rawName === "" ? rawSection : HEADING.test(rawName) ? rawName : "";
+		if (isBare && headingText !== "") {
+			section = HEADING.exec(headingText)?.[1] ?? headingText;
 			return { key: `row:${reader.rowNo}`, record: null, isHeading: true };
 		}
 		if (rawMenu && rawMenu !== menu) {
@@ -123,7 +125,7 @@ export function convertMenus(
 				reader.note("check", field, parsed.issue, raw, parsed.amount === null ? null : String(parsed.amount));
 			return parsed.amount;
 		};
-		const tax = readTaxMark(reader.get("tax")) ?? price.tax ?? headerTax;
+		const tax = readTaxCell(reader.get("tax"), headerOf("tax")) ?? price.tax ?? headerTax;
 		const name = reader.cut("name", rawName, 100);
 		const sectionName = section === null ? null : reader.cut("section", section, 100);
 		const menuName = menu ?? options.defaultMenuName ?? null;
@@ -165,6 +167,14 @@ export function convertMenus(
 /** 品の番号が無い表で、同じ品だと分かるための鍵 */
 export const menuItemKey = (menu: string | null, section: string | null, name: string) =>
 	`item:${shortHash([menu, section, name].map(nameKey).join("|"))}`;
+
+/** «税込» の列に ○ と × を付ける書き方もある */
+function readTaxCell(raw: string, header: string): TaxMark {
+	const isMarked = parseFlag(raw).value;
+	const column = readTaxMark(header);
+	if (isMarked === null || column === null) return readTaxMark(raw);
+	return isMarked === (column === "included") ? "included" : "excluded";
+}
 
 /** 書き出しの «並 800円 / 大 1000円»。大きさが 1 つだけの品もある */
 function readSizes(reader: RowReader): readonly { name: string; amount: number }[] {
