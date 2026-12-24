@@ -16,7 +16,15 @@ import type { CourseOrder, LedgerCommand, ReservationDetails } from "./commands"
 import { decide, type LedgerContext } from "./decide";
 import { buildLedgerState } from "./patch";
 import { judgePlacement, reservationsOfDay, slotsOf } from "./select";
-import type { LedgerActor, LedgerCourse, LedgerSettings, LedgerState, LedgerTable, ReservationSource } from "./types";
+import type {
+	LedgerActor,
+	LedgerCourse,
+	LedgerEvent,
+	LedgerSettings,
+	LedgerState,
+	LedgerTable,
+	ReservationSource,
+} from "./types";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -29,6 +37,12 @@ export type DemoOptions = {
 	/** この時刻の姿にする。省くと、その日の 19:10（いちばん混む時間） */
 	nowMs?: number;
 	timeZone?: string;
+	/** 省くと 14 卓の練習用の店 */
+	shop?: DemoShop;
+	/** これから来る中に、卓の決まっていない 1 組と、入力の途中の客を残すか。省くと残す */
+	hasLooseEnds?: boolean;
+	/** 台帳を変えるたびに呼ぶ。履歴（reservation_events）も要るときに使う */
+	onChange?: (events: readonly LedgerEvent[]) => void;
 };
 
 /** 0 以上 1 未満。同じ種なら同じ並び */
@@ -324,7 +338,8 @@ const FAMILY_NAMES =
 	);
 const GIVEN_NAMES = "陽子 健一 美咲 大輔 直樹 彩香 翔太 由美 拓也 恵子 蓮 さくら 浩二 真由美 亮".split(" ");
 
-type Wish = {
+/** 1 組の客の希望と、来店の日に起きること */
+export type DemoWish = {
 	minute: number;
 	partySize: number;
 	source: ReservationSource;
@@ -339,7 +354,7 @@ type Wish = {
 
 const at = (hour: number, minute = 0) => hour * 60 + minute;
 /** 画面が崩れやすい・見落とすと困る予約。毎回かならず入れる */
-const FEATURED: readonly Wish[] = [
+const FEATURED: readonly DemoWish[] = [
 	{
 		minute: at(18),
 		partySize: 8,
@@ -482,12 +497,67 @@ const CHANNEL_OF: Partial<Record<ReservationSource, { channel: BookingChannel; a
 	ai_chat: { channel: "ai", actor: { kind: "guest_ai", id: null, name: null } },
 };
 
+/** 店の形と、客の入り方。形や大きさの違う店を、同じ作り方で作るときに渡す */
+export type DemoShop = {
+	/** 予約の無い、設定だけの店 */
+	empty: (options: Pick<DemoOptions, "serviceDate" | "timeZone">) => LedgerState;
+	staff: readonly { id: string; name: string }[];
+	/** 予約などの ID を名前から作る。省くと demoId（1 日ぶんには足りるが、何千件も作ると重なることがある） */
+	idOf?: (name: string) => string;
+	/** その日に必ず入れる予約 */
+	featured: (serviceDate: string) => readonly DemoWish[];
+	/** 成り行きで入る予約の組数。週末と祝日は多い */
+	groupCount: (serviceDate: string, isWeekend: boolean) => number;
+	/** 成り行きの客。省くと名前だけの架空の客 */
+	guest?: (serviceDate: string, random: () => number) => Partial<ReservationDetails>;
+	/** 昼に来る割合（0〜1） */
+	lunchShare: number;
+	/** 1 人あたりの会計の目安（円） */
+	spend: { lunch: number; dinner: number };
+	usualCourse: { lunch?: LedgerCourse; dinner?: LedgerCourse };
+	counterSeatTypeId?: string;
+	/** 予約の無い客が来る時刻（分） */
+	walkIns: readonly number[];
+	/** スタッフの並びのとおりに、担当の卓 */
+	sections: readonly (readonly string[])[];
+	/** その日は使わない卓と時間 */
+	block?: { tableId: string; startMinute: number; endMinute: number; reason: string };
+	waiting: readonly {
+		kind: "cancellation" | "walk_in";
+		minute: number;
+		partySize: number;
+		guestName: string;
+		guestLanguage?: string;
+		/** 希望の時刻の幅（分） */
+		desired?: readonly [number, number];
+	}[];
+};
+const practiceShop: DemoShop = {
+	empty: emptyDemoStore,
+	staff: DEMO_STAFF,
+	featured: () => FEATURED,
+	groupCount: (_date, isWeekend) => (isWeekend ? 34 : 28),
+	lunchShare: 0.33,
+	spend: { lunch: 1500, dinner: 5000 },
+	usualCourse: { lunch: lunchCourse, dinner: seasonal },
+	counterSeatTypeId: seatTypeIds.counter,
+	walkIns: [at(12, 10), at(13, 5), at(17, 40), at(18, 20), at(20, 45)],
+	sections: [demoTables.slice(0, 7), demoTables.slice(7)].map((mine) => mine.map((table) => table.id)),
+	block: { tableId: tableId("G2"), startMinute: at(16), endMinute: at(18), reason: "テラスの片付け" },
+	waiting: [
+		{ kind: "cancellation", minute: at(15), partySize: 4, guestName: "村上 恵子", desired: [at(19), at(20)] },
+		{ kind: "walk_in", minute: at(18, 55), partySize: 2, guestName: "遠藤" },
+		{ kind: "walk_in", minute: at(19, 2), partySize: 3, guestName: "James", guestLanguage: "en" },
+	],
+};
+
 export function createDemoLedger(options: DemoOptions): LedgerState {
-	const { serviceDate, seed = 1 } = options;
-	const store = emptyDemoStore(options);
+	const { serviceDate, seed = 1, shop = practiceShop, hasLooseEnds = true } = options;
+	const store = shop.empty(options);
 	const instant = (minute: number) => toInstant(serviceDate, minute, store.timeZone).getTime();
 	const nowMs = options.nowMs ?? instant(at(19, 10));
 	const key = `${seed}:${serviceDate}`;
+	const { idOf = demoId } = shop;
 	const random = randomOf(hashOf(key));
 	const pick = <T>(items: readonly (readonly [T, number])[]): T => {
 		let rest = random() * items.reduce((sum, [, weight]) => sum + weight, 0);
@@ -497,19 +567,20 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	const oneOf = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
 
 	let sequence = 0;
-	const newId = () => demoId(`${key}:row:${++sequence}`);
+	const newId = () => idOf(`${key}:row:${++sequence}`);
 	const context = (ms: number, extra: Partial<LedgerContext> = {}): LedgerContext => ({
 		nowMs: ms,
 		channel: "staff",
-		actor: { kind: "staff", ...DEMO_STAFF[Math.floor(ms / 1000) % DEMO_STAFF.length] },
+		actor: { kind: "staff", ...shop.staff[Math.floor(ms / 1000) % shop.staff.length] },
 		batchId: newId(),
 		newId,
 		...extra,
 	});
 
 	const isWeekend = [0, 5, 6].includes(dayOfWeek(serviceDate)) || store.isHoliday;
-	const wishes: Wish[] = [...FEATURED];
-	const names = new Set(FEATURED.map((wish) => wish.details?.guestName));
+	const featured = shop.featured(serviceDate);
+	const wishes: DemoWish[] = [...featured];
+	const names = new Set(featured.map((wish) => wish.details?.guestName));
 	const nextName = () => {
 		let name = "";
 		do name = `${oneOf(FAMILY_NAMES)} ${oneOf(GIVEN_NAMES)}`;
@@ -517,18 +588,21 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 		names.add(name);
 		return name;
 	};
-	for (let i = 0; i < (isWeekend ? 34 : 28); i++) {
-		const isLunch = random() < 0.33;
+	for (let i = shop.groupCount(serviceDate, isWeekend); i > 0; i--) {
+		const isLunch = random() < shop.lunchShare;
 		const partySize = pick(PARTIES);
 		const source = pick(SOURCES);
-		const course = random() < 0.35 ? (isLunch ? lunchCourse : seasonal) : undefined;
+		const course = random() < 0.35 ? shop.usualCourse[isLunch ? "lunch" : "dinner"] : undefined;
 		wishes.push({
 			minute: pick(isLunch ? LUNCH : DINNER),
 			partySize,
 			source,
 			course,
-			seatTypeId: random() < 0.08 ? seatTypeIds.counter : undefined,
-			details: { guestName: nextName(), tags: random() < 0.15 ? ["常連"] : [] },
+			seatTypeId: random() < 0.08 ? shop.counterSeatTypeId : undefined,
+			details: shop.guest?.(serviceDate, random) ?? {
+				guestName: nextName(),
+				tags: random() < 0.15 ? ["常連"] : [],
+			},
 			fate: random() < 0.04 ? "cancelled" : undefined,
 		});
 	}
@@ -543,12 +617,15 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	};
 	const apply = (command: LedgerCommand, ctx: LedgerContext): boolean => {
 		const result = decide(state, command, ctx);
-		if (result.ok) state = result.state;
+		if (result.ok) {
+			state = result.state;
+			options.onChange?.(result.events);
+		}
 		return result.ok;
 	};
 
 	wishes.forEach((wish, index) => {
-		const id = demoId(`${key}:reservation:${index}`);
+		const id = idOf(`${key}:reservation:${index}`);
 		const startMs = instant(wish.minute);
 		const daysBefore = wish.daysBefore ?? Math.ceil(random() ** 2 * 20);
 		const bookedMs = Math.min(
@@ -560,14 +637,14 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 		const phoneNumber = `+8190000${String(10000 + index).slice(-5)}`;
 		const jitter = Math.floor(random() * 12) - 5;
 		const stay = 0.72 + random() * 0.24;
-		const spend = wish.minute < at(16) ? 1500 : 5000;
+		const spend = shop.spend[wish.minute < at(16) ? "lunch" : "dinner"];
 		const bill = Math.round((wish.partySize * spend * (0.8 + random() * 0.6)) / 10) * 10;
 		const { tags, staffNote, lateMinutes, ...said } = wish.details ?? {};
 		const noted = { tags, staffNote, lateMinutes };
 		const create = (ms: number): LedgerCommand => ({
 			type: "reservation.create",
 			id,
-			code: String(100000 + index * 9973 + (hashOf(id) % 9000)),
+			code: String(100000 + ((index * 9973 + (hashOf(id) % 9000)) % 900000)),
 			source: wish.source,
 			startMs: ms,
 			partySize: wish.partySize,
@@ -577,7 +654,7 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 			details: {
 				guestPhoneE164: phoneNumber,
 				guestEmail: wish.source === "store_page" ? `guest${index}@example.com` : null,
-				takenByStaffId: door ? null : oneOf(DEMO_STAFF).id,
+				takenByStaffId: door ? null : oneOf(shop.staff).id,
 				...said,
 			},
 			sourceMedia: wish.source === "site_controller" ? "グルメサイト" : null,
@@ -653,9 +730,9 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	});
 
 	// 飛び込みの客
-	for (const [index, minute] of [at(12, 10), at(13, 5), at(17, 40), at(18, 20), at(20, 45)].entries()) {
+	for (const [index, minute] of shop.walkIns.entries()) {
 		const ms = instant(minute);
-		const id = demoId(`${key}:walk-in:${index}`);
+		const id = idOf(`${key}:walk-in:${index}`);
 		const partySize = 1 + Math.floor(random() * 3);
 		const walkIn = { type: "walk_in.seat", id, code: String(900000 + index), partySize } as const;
 		steps.push({ ms, run: () => void apply(walkIn, context(ms)) });
@@ -664,53 +741,47 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 		steps.push({ ms: leftMs, run: () => void apply(leave, context(leftMs)) });
 	}
 
-	steps.push(
-		{
-			ms: instant(at(10)),
-			run: () =>
-				DEMO_STAFF.slice(0, 2).forEach((member, index) => {
-					const mine = demoTables.filter((_, i) => (i < 7 ? 0 : 1) === index).map((table) => table.id);
-					const command = {
-						type: "section.set",
-						id: demoId(`${key}:section:${index}`),
-						staffId: member.id,
-						servicePeriodId: null,
-						tableIds: mine,
-					} as const;
-					apply(command, context(instant(at(10))));
-				}),
-		},
-		{
-			// 予約を取り始める前から、その時間は使わないと決めてある
-			ms: instant(at(10)) - 60 * DAY,
-			run: () => {
-				const block = { tableId: tableId("G2"), startMs: instant(at(16)), endMs: instant(at(18)) };
-				const blocks = [{ id: demoId(`${key}:block`), ...block }];
-				apply({ type: "block.add", blocks, reason: "テラスの片付け" }, context(instant(at(10)) - 60 * DAY));
-			},
-		},
-	);
+	steps.push({
+		ms: instant(at(10)),
+		run: () =>
+			shop.sections.forEach((tableIds, index) => {
+				const command = {
+					type: "section.set",
+					id: idOf(`${key}:section:${index}`),
+					staffId: shop.staff[index].id,
+					servicePeriodId: null,
+					tableIds,
+				} as const;
+				apply(command, context(instant(at(10))));
+			}),
+	});
+	const { block } = shop;
+	if (block) {
+		// 予約を取り始める前から、その時間は使わないと決めてある
+		const ms = instant(at(10)) - 60 * DAY;
+		const span = { startMs: instant(block.startMinute), endMs: instant(block.endMinute) };
+		const blocks = [{ id: idOf(`${key}:block`), tableId: block.tableId, ...span }];
+		steps.push({
+			ms,
+			run: () => void apply({ type: "block.add", blocks, reason: block.reason }, context(ms)),
+		});
+	}
 
 	// キャンセル待ちと、店頭の順番待ち
-	const waiting = [
-		{ kind: "cancellation", minute: at(15), partySize: 4, guestName: "村上 恵子", desired: [at(19), at(20)] },
-		{ kind: "walk_in", minute: at(18, 55), partySize: 2, guestName: "遠藤", desired: null },
-		{ kind: "walk_in", minute: at(19, 2), partySize: 3, guestName: "James", desired: null },
-	] as const;
-	waiting.forEach((entry, index) =>
+	shop.waiting.forEach((entry, index) =>
 		steps.push({
 			ms: instant(entry.minute),
 			run: () => {
 				const command: LedgerCommand = {
 					type: "waitlist.add",
 					entry: {
-						id: demoId(`${key}:waitlist:${index}`),
+						id: idOf(`${key}:waitlist:${index}`),
 						kind: entry.kind,
 						partySize: entry.partySize,
 						guestName: entry.guestName,
-						desiredFromMs: entry.desired && instant(entry.desired[0]),
-						desiredToMs: entry.desired && instant(entry.desired[1]),
-						guestLanguage: entry.guestName === "James" ? "en" : "ja",
+						desiredFromMs: entry.desired ? instant(entry.desired[0]) : null,
+						desiredToMs: entry.desired ? instant(entry.desired[1]) : null,
+						guestLanguage: entry.guestLanguage ?? "ja",
 					},
 				};
 				apply(command, context(instant(entry.minute)));
@@ -722,8 +793,10 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	// 実行の途中で steps が増えるので、番号で進む
 	for (let i = 0; i < steps.length && steps[i].ms <= nowMs; i++) steps[i].run();
 
-	addUnassigned();
-	addHold();
+	if (hasLooseEnds) {
+		addUnassigned();
+		addHold();
+	}
 	// 予定を過ぎても帰っていない組の帯を延ばす
 	for (const { command } of dueCommands(state, nowMs)) {
 		if (command.type === "reservation.extend") apply(command, context(nowMs));
@@ -750,7 +823,7 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 			if (!slot) continue;
 			const command: LedgerCommand = {
 				type: "reservation.create",
-				id: demoId(`${key}:hold`),
+				id: idOf(`${key}:hold`),
 				code: "990001",
 				source: "store_page",
 				startMs: slot.startMs,

@@ -10,7 +10,8 @@
 
 ## 先に決めてもらうこと（オーナー）
 
-- 新しいプロジェクトを作ってよいか（**毎月の費用が増える**）
+- 新しいプロジェクトを作ってよいか（有料の組織に置くと**毎月の費用が増える**。無料の組織は DB 500MB まで、
+  1 週間使わないと停止、バックアップなし）
 - 開発環境を止めてよい日（下の 9〜14。本番は止まらない）
 - 空の新しいプロジェクトへ、いまある migration を全部流してよいか（まとめて 1 回の承認）
 
@@ -28,7 +29,7 @@
 | 6   | 画面 | ログインの設定を旧から写す: 匿名、メール、Google / Apple、電話、二要素、Site URL、Redirect URLs、メールの文面、SMTP。**自動では引き継がれない**                                                          | —                     |
 | 7   | 画面 | Google と Apple の側に、新しいプロジェクトの `/auth/v1/callback` を**足す**（旧は消さない）                                                                                                              | 足した分を消す        |
 | 8   | 担当 | e2e 用のユーザーを同じメールとパスワードで作る                                                                                                                                                           | 消す                  |
-| 9   | 担当 | 開発への書き込みを止め、データを移す（下のコマンド）。ログの表と `auth.users` の全件は**移さない**（後者には本番の利用者が入っている）                                                                   | 旧 `dev` は残っている |
+| 9   | 担当 | 一般向けのデータを選んで複製し、見本の店舗とログインを登録する（下の説明）。ログの表・利用者の記録・`auth.users` は**複製しない**（後者には本番の利用者が入っている）                                    | 旧 `dev` は残っている |
 | 10  | 画面 | GitHub の環境 `development`: secret `POSTGRES_DATABASE_URL` `PRISMA_DATABASE_URL` を差し替え、Variables に `SUPABASE_PROJECT_REF`（新）と `DB_SCHEMA=public` を入れる                                    | 旧の値へ戻す          |
 | 11  | 画面 | 環境 `production-readonly` に本番の接続文字列（読むだけのロール）と `SUPABASE_PROJECT_REF`（旧）を入れ、`DB_SNAPSHOT_ENVIRONMENT=production-readonly` にする。**しないと本番の記録が開発の記録に変わる** | 変数を消す            |
 | 12  | 画面 | EAS の環境 `development`: `EXPO_PUBLIC_SUPABASE_URL` `EXPO_PUBLIC_SUPABASE_ANON_KEY` `EXPO_PUBLIC_DB_SCHEMA=public`。`preview` がどちらを向いているかを先に見る                                          | 旧の値へ戻す          |
@@ -63,16 +64,23 @@ GRANT SELECT, INSERT         ON public.users     TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.reactions TO authenticated;
 ```
 
-手順 9。スキーマごと写さない（定義の中に `dev.` が千行以上ある）。形は migration から作り、データだけを移す。
+手順 9。前の `dev` は約 2.6GB あり、無料のプロジェクトの上限（500MB）に入らない。定義の中に `dev.` が千行以上
+あるため、スキーマごとの複製もしない。表の定義は migration から作り、料理カテゴリの全件と、動作確認に使う地域の
+店舗・投稿だけを複製する。件数の照合と容量の上限の確認はスクリプトが行う。
+
+複製元の接続文字列は、手順 10 で差し替えると GitHub から失われる。**手順 10 より前に**、新しい側を
+`NEW_DEV_DATABASE_URL` に登録して実行する。差し替えた後に行う場合は、前の側を `OLD_DEV_DATABASE_URL` に登録する。
+どちらも、手順 2 の変数と環境 `development` の `SUPABASE_PROJECT_REF`（新）が登録されていないと停止する。
 
 ```bash
-pg_dump "$OLD_URL" --data-only --schema=dev \
-  --exclude-table-data='dev.*_event_logs' --exclude-table-data='dev.external_api_logs' -f dev_data.sql
-sed -E 's/^COPY dev\./COPY public./; s/^(SELECT pg_catalog\.setval\(.)dev\./\1public./' dev_data.sql > public_data.sql
-( echo "SET session_replication_role = replica;"; cat public_data.sql ) \
-  | psql "$NEW_URL" --single-transaction --set ON_ERROR_STOP=on
-psql "$NEW_URL" -c ANALYZE
+gh workflow run dev-environment.yml -f operation=copy-check   # 件数と容量の見積もり。書き込みなし
+gh workflow run dev-environment.yml -f operation=copy
+gh workflow run dev-environment.yml -f operation=store        # 架空の会社 1 社・3 店舗
+gh workflow run dev-environment.yml -f operation=logins
 ```
+
+登録される内容と再実行の条件は [scripts/dev-environment/README.md](../../scripts/dev-environment/README.md)。
+設定値・画面の文言などの静的マスタは [static-master.md](static-master.md) の手順で登録する。
 
 ## 終わったと言ってよい条件
 
@@ -80,7 +88,7 @@ psql "$NEW_URL" -c ANALYZE
 2. `api-deploy.yml`（development）の «DB に足りているか» の検査が通る
 3. e2e-web / e2e-mobile のログインありのテストが通る（匿名・メール・Google・リアクション）
 4. `db-instance-snapshot.yml` が**本番**の ref を記録し続けている
-5. 表ごとの行数が旧と一致する（移さないと決めた表を除く）
+5. `dev-environment.yml` の `copy` が、すべての表で件数の一致を示して終わる
 
 旧 `dev` はすぐに消さない。書き込みだけ止めて 2 週間残す。消すのは**本番と同じ DB への戻せない操作**
 なので、改めてオーナーの承認を取る。`scripts/reset-schema.sh` は使わない。

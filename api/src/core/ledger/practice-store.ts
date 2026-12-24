@@ -5,7 +5,7 @@ import { toServiceTime } from '@shared/domain/serviceDate';
 import type { LedgerState } from '@shared/domain/ledger/types';
 import { Prisma } from '../../../../shared/prisma/client';
 import type { Tx } from '../business/business-transaction';
-import { newHumanCode } from '../business/secrets';
+import { humanCodeFrom } from '../business/secrets';
 import { type Cell, COLUMNS, ROW_COLUMNS, toCells } from './ledger-columns';
 import { LedgerRepository } from './ledger.repository';
 
@@ -36,7 +36,17 @@ export class PracticeStore {
       -daysBefore,
       daysAfter,
     ).map((day) => ownedBy(day, storeId));
-    await this.writeStructure(tx, storeId, days[0]);
+    await this.write(tx, storeId, days, ownedBy(DEMO_STAFF, storeId));
+  }
+
+  /** 作り終えた台帳を、日付の順に書く。店の設定は 1 日目のもの、店長はスタッフの先頭 */
+  async write(
+    tx: Tx,
+    storeId: string,
+    days: readonly LedgerState[],
+    staff: readonly { id: string; name: string }[],
+  ): Promise<void> {
+    await this.writeStructure(tx, storeId, days[0], staff);
     const written = new Set<string>();
     const codes = new Set<string>();
     for (const day of days) {
@@ -48,6 +58,7 @@ export class PracticeStore {
     tx: Tx,
     storeId: string,
     state: LedgerState,
+    staff: readonly { id: string; name: string }[],
   ): Promise<void> {
     const store = cell('store_id', Prisma.sql`${storeId}::uuid`);
     const rows = (columns: object, items: readonly object[]) =>
@@ -56,10 +67,10 @@ export class PracticeStore {
       { table: 'store_settings', op: 'update', set: state.settings },
     ]);
     await tx.staff.createMany({
-      data: ownedBy(DEMO_STAFF, storeId).map((staff, index) => ({
-        id: staff.id,
+      data: staff.map(({ id, name }, index) => ({
+        id,
         store_id: storeId,
-        name: staff.name,
+        name,
         role: index === 0 ? 'manager' : 'staff',
         sort_order: index,
       })),
@@ -130,7 +141,9 @@ export class PracticeStore {
       });
     const reservations = fresh(state.reservations).map((row) => {
       let { code, externalId } = row;
-      while (codes.has(code)) code = newHumanCode(6);
+      for (let n = 0; codes.has(code); n++) {
+        code = humanCodeFrom(`${row.id}:${n}`, 6);
+      }
       codes.add(code);
       // 提携サイトの予約番号も、日付違いで同じものが出てくる
       if (externalId) externalId = `${externalId}-${row.serviceDate}`;
