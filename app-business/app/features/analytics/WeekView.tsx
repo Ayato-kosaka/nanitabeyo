@@ -134,7 +134,7 @@ function WeekBody({ report }: { report: WeekReport }) {
 				title={t("figures")}
 				aside={
 					reservations && (
-						<LinkButton to={reservations} variant="quiet" className="-mr-3">
+						<LinkButton to={reservations} variant="quiet" className="-my-2 -mr-3">
 							{t("detailReservations")}
 						</LinkButton>
 					)
@@ -179,9 +179,11 @@ function WeekBody({ report }: { report: WeekReport }) {
 								<>
 									{t("discoverySub", { n: number(discovery.pageViews) })}
 									{posts && (
-										<LinkButton to={posts} variant="quiet" className="-ml-4 flex w-fit">
-											{t("detailDiscovery")}
-										</LinkButton>
+										<span className="-ml-4 block">
+											<LinkButton to={posts} variant="quiet">
+												{t("detailDiscovery")}
+											</LinkButton>
+										</span>
 									)}
 								</>
 							}

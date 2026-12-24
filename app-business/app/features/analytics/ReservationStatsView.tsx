@@ -45,7 +45,7 @@ function Body({ report }: { report: ReservationReport }) {
 	const t = useT(reservationStatsMessages);
 	const common = useT(analyticsMessages);
 	const source = useT(sourceMessages);
-	const { number, count, change, percent, average, money } = useNumbers();
+	const { count, change, percent, average, money } = useNumbers();
 	const { totals, previous, declined, sales, stay, guests } = report;
 	const { booked, visited } = totals;
 	const versus = (now: number, before: number | undefined) =>
