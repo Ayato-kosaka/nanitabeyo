@@ -218,12 +218,16 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 				<div aria-hidden className="sticky top-0 z-20 h-8 border-b border-grid-hour bg-surface">
 					<div className="sticky left-0 z-3 h-full w-24 border-r border-grid-hour bg-surface" />
 					{hours.map((minute) => (
-						<span
+						// 字だけを置くと、横へ送ったときに «15:00» の頭が欠けて «5:00» に見える。その 1 時間の間は左端に留める
+						<div
 							key={minute}
-							className="absolute top-2 pl-1 text-sub leading-tight font-semibold text-ink-3"
-							style={{ left: LABEL_WIDTH + xOfMinute(axis, minute) }}>
-							{formatMinute(minute)}
-						</span>
+							className="absolute top-2 text-sub leading-tight font-semibold text-ink-3"
+							style={{
+								left: LABEL_WIDTH + xOfMinute(axis, minute),
+								width: xOfMinute(axis, Math.min(minute + 60, axis.endMinute)) - xOfMinute(axis, minute),
+							}}>
+							<span className="sticky left-24 inline-block pl-1">{formatMinute(minute)}</span>
+						</div>
 					))}
 					<NowMark axis={axis} nowMs={nowMs} />
 				</div>
@@ -236,7 +240,7 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 						style={{ height: bandHeight }}>
 						<GridLines axis={axis} />
 						<NowLine axis={axis} nowMs={nowMs} />
-						<div className="sticky left-0 z-3 flex h-full w-24 flex-col justify-center border-r border-grid-hour bg-surface-2 px-2.5">
+						<div className="sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 flex-col justify-center border-r border-b border-grid-hour bg-surface-2 px-2.5">
 							<span className="font-bold">{t("unassigned")}</span>
 							{unassigned.hidden.length > 0 && (
 								<button
@@ -373,7 +377,8 @@ const LaneRow = memo(function LaneRow({
 			<div
 				data-lane-label
 				className={cx(
-					"sticky left-0 z-3 flex h-full w-24 items-center justify-between gap-1 border-r border-grid-hour bg-surface px-2.5",
+					// 段の下線まで覆う。覆わないと、横へ送ったときに «いま» の線が下線のすき間から点で見える
+					"sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 items-center justify-between gap-1 border-r border-b border-r-grid-hour border-b-grid bg-surface px-2.5",
 					fit === "yes" && "outline-2 -outline-offset-2 outline-ink",
 					fit === "no" && "bg-surface-3 text-ink-3",
 				)}>

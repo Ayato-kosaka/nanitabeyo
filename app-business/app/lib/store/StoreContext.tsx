@@ -143,5 +143,5 @@ export const useOptionalStore = () => useContext(Context);
 
 /** 権限が無ければ何も出さない。押せないボタンを並べないために使う */
 export function Can({ permission, children }: { permission: BusinessPermission; children: ReactNode }) {
-	return useStore().can(permission) ? children : null;
+	return useStore().canPress(permission) ? children : null;
 }

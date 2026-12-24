@@ -37,7 +37,7 @@ export function Field({
 	const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 	return (
 		<div className={cx("flex flex-col gap-1.5", className)}>
-			<div className="flex items-baseline justify-between gap-2">
+			<div className="flex items-center justify-between gap-2">
 				<label htmlFor={id} className="text-body font-semibold text-ink">
 					{label}
 					{isRequired && <span className="ml-1.5 text-sub font-semibold text-danger">{t("required")}</span>}

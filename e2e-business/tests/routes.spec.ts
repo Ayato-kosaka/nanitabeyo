@@ -52,6 +52,43 @@ for (const theme of ["light", "dark"] as const) {
 	});
 }
 
+test("ログインの奥の段と、入れ間違い", async ({ page, guard }) => {
+	guard.allow(NETWORK_NOISE);
+	// 認証のサーバーへ行くのは正しい動き。実在しない名前なので «つながらない» の見え方になる
+	guard.allow(/よそへの通信: https:\/\/pr-check\.supabase\.co/);
+	const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+	const look = async (step: string) =>
+		test.step(step, async () => {
+			await expectTidy(page);
+			await expectAccessible(page);
+		});
+	await page.goto("/login");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("お店の画面に入る");
+	test.skip(await page.getByText("ログインの設定がありません").isVisible(), "VITE_SUPABASE_URL を入れた build で見る");
+
+	await press("ログイン");
+	await expect(page.getByLabel("メールアドレス")).toHaveAttribute("aria-invalid", "true");
+	await look("メールが空");
+	await page.getByLabel("メールアドレス").fill("owner@example.com");
+	await page.getByLabel("パスワード", { exact: true }).fill("a-long-passphrase");
+	await page.getByLabel("パスワードを見せる").check();
+	await expect(page.getByLabel("パスワード", { exact: true })).toHaveAttribute("type", "text");
+	await press("ログイン");
+	await expect(page.getByRole("alert")).toBeVisible();
+	await look("つながらない");
+	await press("メールに届く 6 桁の数字で入る");
+	await look("数字で入る");
+	await press("会社のアカウントで入る");
+	await look("会社のアカウント");
+	await press("戻る");
+	await press("店に置く端末を登録する");
+	await look("端末の登録");
+	await press("戻る");
+	await press("はじめての方は、お店を登録する");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("お店を登録する");
+	await look("登録");
+});
+
 test("部品の見本", async ({ page, guard }) => {
 	guard.allow(NETWORK_NOISE);
 	const response = await page.goto("/dev/ui");

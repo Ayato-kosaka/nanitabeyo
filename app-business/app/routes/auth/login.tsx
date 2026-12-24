@@ -194,7 +194,7 @@ export default function LoginScreen() {
 							error={errors.password}
 							hint={isSignUp ? t("passwordHint") : undefined}
 							aside={
-								<label className="flex min-h-8 items-center gap-1.5 text-note text-ink-2">
+								<label className="-my-1.5 flex min-h-tap items-center gap-1.5 text-note text-ink-2">
 									<input
 										type="checkbox"
 										className="size-4 accent-cta"

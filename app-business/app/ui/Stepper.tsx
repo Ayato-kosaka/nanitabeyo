@@ -49,7 +49,8 @@ export function Stepper({
 				onClick={() => onChange(clamp(value - step))}>
 				<Minus aria-hidden className="size-5" />
 			</button>
-			<div className="flex min-w-[72px] items-center justify-center border-x border-line pr-2">
+			{/* 数字のまわりを押しても打てるように、枠ごとラベルにする */}
+			<label className="flex min-w-[72px] cursor-text items-center justify-center gap-1 border-x border-line px-2">
 				<input
 					{...field}
 					aria-label={label}
@@ -67,10 +68,10 @@ export function Stepper({
 						setDraft(null);
 					}}
 					onFocus={(event) => event.target.select()}
-					className="h-full min-h-10 w-11 bg-transparent pr-1 text-right text-input font-bold text-ink outline-offset-0"
+					className="field-sizing-content w-9 min-w-4 bg-transparent text-center text-input font-bold text-ink outline-offset-0 supports-[field-sizing:content]:w-auto"
 				/>
 				{unit && <span className="text-body text-ink-3">{unit}</span>}
-			</div>
+			</label>
 			<button
 				type="button"
 				className={button}

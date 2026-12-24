@@ -103,10 +103,14 @@ export function useReasonText(): (reason: AnyReason, state: LedgerState | null, 
 				const row = state?.reservations[id];
 				if (!row) return "";
 				return row.guestName
-					? words("guest", { name: row.guestName, time: time(row.startMs) })
+					? // 姓と名の間で行が変わると、2 人いるように見える
+						words("guest", { name: row.guestName.replaceAll(" ", "\u00a0"), time: time(row.startMs) })
 					: words("unnamed", { time: time(row.startMs) });
 			};
-			const others = [...list("reservationIds"), ...list("seatedIds"), ...list("confirmedIds")];
+			const startOf = (id: string) => state?.reservations[id]?.startMs ?? Number.POSITIVE_INFINITY;
+			const others = [...list("reservationIds"), ...list("seatedIds"), ...list("confirmedIds")].sort(
+				(a, b) => startOf(a) - startOf(b),
+			);
 			const named = others.slice(0, 2).map(guest).filter(Boolean).join(words("and"));
 			const note = list("blockIds")
 				.map((id) => state?.blocks[id]?.reason)
