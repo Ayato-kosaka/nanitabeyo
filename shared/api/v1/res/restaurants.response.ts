@@ -167,6 +167,8 @@ export type GetRestaurantProfileResponse = {
 	 * ここに 1 項目足すだけで «店を開くたびに空の返事を 5 つ待つ» を避けられる。
 	 */
 	isManagedByStore: boolean;
+	/** 閉店した店舗。画面は «閉店» と出し、営業時間・電話・予約を出さない */
+	isClosed: boolean;
 };
 
 /** GET /v1/restaurants/:id のレスポンス型 */

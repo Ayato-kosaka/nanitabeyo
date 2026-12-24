@@ -275,5 +275,8 @@ WITH
           ON dr.dish_id = d.id AND dr.deleted_at IS NULL
         WHERE d.restaurant_id = r.id
       ) agg ON TRUE
+      -- #2194 閉店した店舗を検索結果に出さない。候補が limit 件に決まったあとで判定する
+      -- （前段へ入れると、索引で近い順に取り出す経路が使われなくなる）
+      WHERE to_jsonb(r) ->> 'closed_at' IS NULL
       ORDER BY c.tier ASC, c.post_count DESC, ST_Distance(r.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) ASC, r.id ASC
       LIMIT 100;

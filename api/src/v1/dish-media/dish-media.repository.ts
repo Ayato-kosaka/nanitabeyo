@@ -56,6 +56,7 @@ import {
 import { fetchRestaurantOpeningStatuses } from '../restaurants/restaurant-opening-status';
 // #1666 「近くの店の候補集合」の定義。営業時間の引き上げも同じ集合を対象にする
 import { nearbyRestaurantsCte } from '../restaurants/nearby-restaurants-cte';
+import { isNotClosed } from '../restaurants/store-overrides';
 import type { RestaurantOpeningStatus } from '../../../../shared/utils/openingHours';
 // #1798 「使える dish_media」の判定は 1 箇所に定義し、店提案・店舗詳細の両方から埋め込む
 import { USABLE_DISH_MEDIA_CONDITIONS } from './usable-dish-media-filter';
@@ -434,6 +435,8 @@ export class DishMediaRepository {
             ORDER BY p.base_score DESC, p.dish_media_id
           ) AS rn_rest
         FROM pre_top_each p
+        -- #2194 閉店した店舗の投稿を提案に出さない
+        WHERE EXISTS (SELECT 1 FROM restaurants r WHERE r.id = p.restaurant_id AND ${isNotClosed})
       ) z
       WHERE z.rn_rest = 1
     ),

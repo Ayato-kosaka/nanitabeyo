@@ -10,6 +10,7 @@ export type RestaurantPageLabels = {
   address: string;
   hours: string;
   closed: string;
+  permanentlyClosed: string;
   nextDay: string;
   phone: string;
   map: string;
@@ -31,6 +32,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: '住所',
     hours: '営業時間',
     closed: '定休',
+    permanentlyClosed: '閉店しました',
     nextDay: '翌',
     phone: '電話',
     map: '地図で見る',
@@ -42,6 +44,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: 'Address',
     hours: 'Opening hours',
     closed: 'Closed',
+    permanentlyClosed: 'Permanently closed',
     nextDay: 'next day',
     phone: 'Phone',
     map: 'View on map',
@@ -53,6 +56,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: 'Adresse',
     hours: "Horaires d'ouverture",
     closed: 'Fermé',
+    permanentlyClosed: 'Définitivement fermé',
     nextDay: 'le lendemain',
     phone: 'Téléphone',
     map: 'Voir sur la carte',
@@ -64,6 +68,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: '地址',
     hours: '营业时间',
     closed: '休息',
+    permanentlyClosed: '已停业',
     nextDay: '次日',
     phone: '电话',
     map: '查看地图',
@@ -75,6 +80,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: 'العنوان',
     hours: 'ساعات العمل',
     closed: 'مغلق',
+    permanentlyClosed: 'مغلق نهائيًا',
     nextDay: 'اليوم التالي',
     phone: 'الهاتف',
     map: 'عرض على الخريطة',
@@ -86,6 +92,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: '주소',
     hours: '영업시간',
     closed: '정기휴무',
+    permanentlyClosed: '폐업한 매장입니다',
     nextDay: '다음 날',
     phone: '전화',
     map: '지도에서 보기',
@@ -97,6 +104,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: 'Dirección',
     hours: 'Horario',
     closed: 'Cerrado',
+    permanentlyClosed: 'Cerrado permanentemente',
     nextDay: 'día siguiente',
     phone: 'Teléfono',
     map: 'Ver en el mapa',
@@ -108,6 +116,7 @@ export const RESTAURANT_PAGE_LABELS: Record<
     address: 'पता',
     hours: 'खुलने का समय',
     closed: 'बंद',
+    permanentlyClosed: 'स्थायी रूप से बंद',
     nextDay: 'अगले दिन',
     phone: 'फ़ोन',
     map: 'मानचित्र पर देखें',

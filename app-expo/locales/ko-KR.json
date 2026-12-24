@@ -772,8 +772,14 @@
 				"callUnavailable": "이 기기에서는 전화를 걸 수 없어 번호를 복사했습니다",
 				"openSocial": "{{name}}의 {{service}} 열기"
 			},
+			"closed": {
+				"title": "폐업한 매장입니다",
+				"description": "이 매장은 폐업했습니다. 게시물은 이전 기록으로 표시됩니다."
+			},
 			"openingHours": {
 				"title": "영업시간",
+				"exceptions": "임시 영업·휴무",
+				"exceptionClosed": "휴무",
 				"closed": "휴무",
 				"nextDay": "다음날 {{time}}",
 				"provenance": "{{sources}}에서 가져옴 ({{date}})",

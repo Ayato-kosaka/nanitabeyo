@@ -37,6 +37,7 @@ import { mapReviewsKey } from "@/features/map/constants";
 import { useMapsEmbedModal } from "@/features/maps/hooks/useMapsEmbedModal";
 import { ReportRestaurantSheet } from "@/features/restaurant/components/ReportRestaurantSheet";
 import { RestaurantAccess } from "@/features/restaurant/components/RestaurantAccess";
+import { RestaurantClosedNotice } from "@/features/restaurant/components/RestaurantClosedNotice";
 import { RestaurantContact } from "@/features/restaurant/components/RestaurantContact";
 import { RestaurantFooter } from "@/features/restaurant/components/RestaurantFooter";
 import {
@@ -239,7 +240,9 @@ export function SelectedRestaurantDetails({
 	});
 
 	const hasPhone = phone !== null;
-	const isDirectionsPrimary = !slots.reservation && isSettled && !hasPhone;
+	// #2194 閉店した店舗では、営業時間・電話・下の主ボタン（予約・電話・経路）を出さない
+	const isClosed = profile?.isClosed === true;
+	const isDirectionsPrimary = isClosed || (!slots.reservation && isSettled && !hasPhone);
 
 	const header = (
 		<View>
@@ -264,10 +267,10 @@ export function SelectedRestaurantDetails({
 						</Text>
 					</View>
 				)}
-				{slots.availability}
+				{isClosed ? null : slots.availability}
 			</View>
 
-			<RestaurantOpeningHours hours={openingHours} />
+			{isClosed ? <RestaurantClosedNotice /> : <RestaurantOpeningHours hours={openingHours} />}
 			<RestaurantAccess
 				restaurantName={restaurant.name}
 				address={address}
@@ -318,13 +321,15 @@ export function SelectedRestaurantDetails({
 				listHeader={header}
 				listFooter={footer}
 			/>
-			<RestaurantFooter
-				reservation={slots.reservation ?? null}
-				hasPhone={hasPhone}
-				isSettled={isSettled}
-				onCall={handleCall}
-				onOpenDirections={handleOpenDirections}
-			/>
+			{isClosed ? null : (
+				<RestaurantFooter
+					reservation={slots.reservation ?? null}
+					hasPhone={hasPhone}
+					isSettled={isSettled}
+					onCall={handleCall}
+					onOpenDirections={handleOpenDirections}
+				/>
+			)}
 			{/* #1933 閉じたら unmount する（残すと、前回の選択が次に開いたときに出て誤送信になる） */}
 			{reportVisible ? (
 				<ReportRestaurantSheet

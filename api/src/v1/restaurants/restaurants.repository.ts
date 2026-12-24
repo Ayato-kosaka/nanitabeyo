@@ -7,7 +7,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isSubstringIndexable } from './restaurant-name-match-mode';
-import { isColumnLocked, isShownLink } from './store-overrides';
+import { isColumnLocked, isNotClosed, isShownLink } from './store-overrides';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { PrismaRestaurants } from '../../../../shared/converters/convert_restaurants';
 import {
@@ -901,6 +901,9 @@ export class RestaurantsRepository {
           ON dr.dish_id = d.id AND dr.deleted_at IS NULL
         WHERE d.restaurant_id = r.id
       ) agg ON TRUE
+      -- #2194 閉店した店舗を検索結果に出さない。候補が limit 件に決まったあとで判定する
+      -- （前段へ入れると、索引で近い順に取り出す経路が使われなくなる）
+      WHERE ${isNotClosed}
       ${orderBy}
       LIMIT ${limitSql};
     `);
@@ -1133,10 +1136,16 @@ export class RestaurantsRepository {
     tx: Prisma.TransactionClient,
     restaurantId: string,
   ) {
-    const restaurant = await tx.restaurants.findUnique({
-      where: { id: restaurantId },
-      select: { address: true, latitude: true, longitude: true },
-    });
+    const [restaurant] = await tx.$queryRaw<
+      {
+        address: string | null;
+        latitude: number;
+        longitude: number;
+        is_open: boolean;
+      }[]
+    >(Prisma.sql`
+      SELECT r.address, r.latitude, r.longitude, ${isNotClosed} AS is_open
+      FROM restaurants r WHERE r.id = ${restaurantId}::uuid`);
     if (!restaurant) return null;
     const links = await tx.$queryRaw<
       { kind: string; value: string; source: string; fetched_at: Date }[]
@@ -1145,7 +1154,8 @@ export class RestaurantsRepository {
       WHERE restaurant_id = ${restaurantId}::uuid
         AND kind IN (${Prisma.join(['phone', ...RESTAURANT_PROFILE_LINK_KINDS])})
         AND ${isShownLink}`);
-    return { ...restaurant, restaurant_links: links };
+    const { is_open, ...place } = restaurant;
+    return { ...place, isClosed: !is_open, restaurant_links: links };
   }
 
   /* ------------------------------------------------------------------ */
