@@ -1,0 +1,233 @@
+/**
+ * 予約の流れ（日時 → コースと席 → 連絡先 → 確定）で、客が損をしない約束を固定する。
+ *
+ * - 店のページで時刻を押してきた人には、同じ時刻をもう一度押させない。URL を開いただけの人の席は押さえない
+ * - 押さえが切れていても、まだ空いていれば取り直して、そのまま決める
+ * - 埋まっていたら日時の画面へ戻す
+ */
+import { readBookingLink } from "@shared/domain/guestBooking";
+import type { GuestBookingPage } from "@shared/contracts/guestBooking";
+import { act } from "react";
+import TestRenderer from "react-test-renderer";
+import { ReserveFlow } from "@/features/booking/components/ReserveFlow";
+import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
+
+jest.mock("expo-crypto", () => ({ randomUUID: () => "0f1e2d3c-0000-4000-8000-000000000001" }));
+jest.mock("react-native-safe-area-context", () => ({
+	useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
+jest.mock("@/components/SkeletonShimmer", () => ({ SkeletonShimmer: () => null }));
+jest.mock("@/contexts/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", email: "guest@example.com" } }) }));
+jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
+jest.mock("@/hooks/useLogger", () => {
+	const logFrontendEvent = jest.fn();
+	return { useLogger: () => ({ logFrontendEvent }) };
+});
+jest.mock("@/hooks/useHaptics", () => ({
+	useHaptics: () => ({ selectionChanged: jest.fn(), successNotification: jest.fn(), errorNotification: jest.fn() }),
+}));
+jest.mock("@/components/KeyboardAwareForm", () => ({
+	KeyboardAwareForm: ({
+		children,
+		bottomNode,
+	}: {
+		children: (focus: object) => React.ReactNode;
+		bottomNode?: React.ReactNode;
+	}) => [
+		children({ recordY: () => () => {}, registerInput: () => () => {}, onFocusFactory: () => () => {} }),
+		bottomNode,
+	],
+}));
+
+const NOW = Date.UTC(2027, 0, 9, 0, 0);
+const at = (hour: number) => Date.UTC(2027, 0, 10, hour - 9, 0);
+const PAGE: GuestBookingPage = {
+	storeId: "s1",
+	key: "sample",
+	restaurantId: "r1",
+	storeName: "見本酒場",
+	storePhone: null,
+	timeZone: "Asia/Tokyo",
+	isPractice: false,
+	state: "open",
+	pausedUntilMs: null,
+	confirmMode: "instant",
+	minParty: 1,
+	maxParty: 8,
+	firstDate: "2027-01-09",
+	lastDate: "2027-02-08",
+	isWaitlistOpen: true,
+	courses: [],
+	seatTypes: [],
+	questions: [],
+	notePrompt: null,
+	cancelPolicyText: null,
+	changeDeadlineMinutes: 180,
+};
+const slot = (hour: number, isAvailable: boolean) => ({
+	startMs: at(hour),
+	endMs: at(hour + 2),
+	minute: hour * 60,
+	isFew: false,
+	isAvailable,
+	reason: isAvailable ? null : ("full" as const),
+	shortStay: null,
+});
+const refusal = (errorCode: string, status: number) => Object.assign(new Error(errorCode), { errorCode, status });
+
+// 押さえは画面を閉じても残る（開き直した人のため）。前のテストの押さえを持ち込まないよう、店を分ける
+let stores = 0;
+function setUp(search: string, { isTimePicked = true, page = {}, api = {} } = {}) {
+	const calls = {
+		calendar: jest.fn().mockResolvedValue({ days: [] }),
+		slots: jest.fn().mockResolvedValue({
+			date: "2027-01-10",
+			dayReason: null,
+			slots: [slot(18, true), slot(19, false)],
+			alternatives: null,
+		}),
+		hold: jest.fn().mockResolvedValue({
+			token: "hold-token",
+			expiresMs: NOW + 600_000,
+			startMs: at(18),
+			endMs: at(20),
+			partySize: 2,
+			terms: null,
+			payment: null,
+		}),
+		changeHold: jest.fn(),
+		confirm: jest.fn().mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" }),
+		...api,
+	};
+	const onBooked = jest.fn();
+	let tree!: TestRenderer.ReactTestRenderer;
+	const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(20)));
+	const start = async () => {
+		act(() => {
+			tree = TestRenderer.create(
+				<ReserveFlow
+					api={calls as unknown as BookingApi}
+					page={{ ...PAGE, key: `sample-${++stores}`, ...page }}
+					link={readBookingLink(search)}
+					isTimePicked={isTimePicked}
+					onLeave={jest.fn()}
+					onBooked={onBooked}
+					onWaiting={jest.fn()}
+					onOtherStore={jest.fn()}
+				/>,
+			);
+		});
+		await settle();
+	};
+	const find = (testID: string) => tree.root.findAll((node) => node.props.testID === testID);
+	return {
+		calls,
+		onBooked,
+		start,
+		has: (testID: string) => find(testID).length > 0,
+		press: async (testID: string) => {
+			act(() =>
+				find(testID)
+					.find((node) => node.props.onPress)!
+					.props.onPress(),
+			);
+			await settle();
+		},
+		fill: (testID: string, text: string) =>
+			act(() =>
+				find(testID)
+					.find((node) => node.props.onChangeText)!
+					.props.onChangeText(text),
+			),
+		end: () => act(() => tree.unmount()),
+	};
+}
+let flow: ReturnType<typeof setUp>;
+
+beforeAll(() => {
+	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+});
+beforeEach(() => {
+	jest.useFakeTimers({ now: NOW });
+});
+afterEach(() => {
+	flow.end();
+	jest.useRealTimers();
+});
+
+const PICKED = "date=2027-01-10&time=1080&party=2";
+
+it("店のページで押した時刻は、そのまま押さえて連絡先から始める", async () => {
+	flow = setUp(PICKED);
+	await flow.start();
+	expect(flow.calls.hold).toHaveBeenCalledTimes(1);
+	expect(flow.calls.hold.mock.calls[0]).toEqual([
+		expect.any(String),
+		expect.objectContaining({ startMs: at(18), partySize: 2 }),
+	]);
+	expect(flow.has("booking-submit")).toBe(true);
+
+	await flow.press("booking-submit");
+	expect(flow.calls.confirm).not.toHaveBeenCalled();
+	flow.fill("booking-name", "見本 花子");
+	await flow.press("booking-submit");
+	expect(flow.calls.confirm).toHaveBeenCalledWith("hold-token", expect.objectContaining({ name: "見本 花子" }));
+	expect(flow.onBooked).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }));
+});
+
+it("URL を開いただけの人の席は押さえない。時刻を押したところで押さえる", async () => {
+	flow = setUp(PICKED, { isTimePicked: false });
+	await flow.start();
+	expect(flow.calls.hold).not.toHaveBeenCalled();
+	await flow.press("booking-slot-1080");
+	expect(flow.calls.hold).toHaveBeenCalledTimes(1);
+});
+
+it("押した時刻が、開く間に埋まっていたら、日時の画面で伝える", async () => {
+	flow = setUp("date=2027-01-10&time=1140&party=2");
+	await flow.start();
+	expect(flow.calls.hold).not.toHaveBeenCalled();
+	expect(flow.has("booking-day-empty")).toBe(true);
+	expect(flow.has("booking-slot-1080")).toBe(true);
+});
+
+it("席の種類がある店では、連絡先の前にコースと席を選ぶ", async () => {
+	flow = setUp(PICKED, {
+		page: {
+			seatTypes: [
+				{ id: "a", name: "テーブル" },
+				{ id: "b", name: "カウンター" },
+			],
+		},
+	});
+	await flow.start();
+	expect(flow.has("booking-submit")).toBe(false);
+	await flow.press("booking-next");
+	expect(flow.has("booking-submit")).toBe(true);
+	expect(flow.calls.hold).toHaveBeenCalledTimes(1);
+});
+
+it("押さえが先に外れていても、まだ空いていれば取り直して、1 回で決まる", async () => {
+	const confirm = jest
+		.fn()
+		.mockRejectedValueOnce(refusal("NOT_FOUND", 404))
+		.mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" });
+	flow = setUp(PICKED, { api: { confirm } });
+	await flow.start();
+	flow.fill("booking-name", "見本 花子");
+	await flow.press("booking-submit");
+	expect(flow.calls.hold).toHaveBeenCalledTimes(2);
+	expect(flow.onBooked).toHaveBeenCalledTimes(1);
+});
+
+it("取り直しもできなければ、日時の画面へ戻して理由を出す", async () => {
+	flow = setUp(PICKED, { api: { confirm: jest.fn().mockRejectedValue(refusal("full", 409)) } });
+	await flow.start();
+	flow.calls.hold.mockRejectedValue(refusal("full", 409));
+	flow.fill("booking-name", "見本 花子");
+	await flow.press("booking-submit");
+	expect(flow.onBooked).not.toHaveBeenCalled();
+	expect(flow.has("booking-problem")).toBe(true);
+	expect(flow.has("booking-slot-1080")).toBe(true);
+});
