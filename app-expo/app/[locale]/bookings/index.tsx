@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { BookingDirection } from "@/features/booking/components/BookingFrame";
 import { MyBookings } from "@/features/booking/components/MyBookings";
 import { useBookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLeave } from "@/features/booking/hooks/useLeave";
@@ -23,12 +24,14 @@ export default function BookingsScreen() {
 	return (
 		<View style={styles.screen}>
 			<ScreenHeader title={i18n.t("Booking.listTitle")} onPressBack={leave} testID="bookings-screen" />
-			<MyBookings
-				api={api}
-				onOpen={(id) => open(id)}
-				onAccepted={({ id }) => open(id, "1")}
-				onSearch={() => router.navigate({ pathname: "/[locale]/(tabs)/search", params: { locale } })}
-			/>
+			<BookingDirection>
+				<MyBookings
+					api={api}
+					onOpen={(id) => open(id)}
+					onAccepted={({ id }) => open(id, "1")}
+					onSearch={() => router.navigate({ pathname: "/[locale]/(tabs)/search", params: { locale } })}
+				/>
+			</BookingDirection>
 		</View>
 	);
 }

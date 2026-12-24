@@ -215,7 +215,7 @@ export async function openGuestPages(page: Page, options: Options = {}): Promise
 		terms: hasPolicy
 			? {
 					policyId: POLICY_ID,
-					kind: "none",
+					kind: "card_guarantee",
 					dueNowMinor: 0,
 					maxFeeMinor: 6000,
 					currency: "JPY",
@@ -223,6 +223,10 @@ export async function openGuestPages(page: Page, options: Options = {}): Promise
 				}
 			: null,
 	});
+	// 切れていることを、ブラウザの回線の状態でも伝える（通信だけを止めると、サーバー側の失敗に見える）
+	if (booking === "offline") {
+		await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+	}
 	await page.route(/\/v1\/(restaurants\/[^/]+\/booking|booking)(\/|\?|$)/, async (route) => {
 		const request = route.request();
 		const { pathname: path, searchParams } = new URL(request.url());

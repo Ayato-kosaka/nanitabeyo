@@ -20,7 +20,7 @@ export function CallLink({ phone, isMain }: { phone: string; isMain?: boolean })
 			)}>
 			<Phone aria-hidden className="size-5" />
 			{t("call")}
-			<span className="font-normal">{formatPhone(phone)}</span>
+			<span className={isMain ? undefined : "font-normal"}>{formatPhone(phone)}</span>
 		</a>
 	);
 }

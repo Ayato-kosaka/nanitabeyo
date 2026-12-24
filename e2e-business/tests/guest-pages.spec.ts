@@ -94,7 +94,7 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 	});
 	await inspect(page, info.project.name, "flow-course");
 	await button(page, "次へ").click();
-	await button(page, "この内容で予約する").click();
+	await button(page, "カードの登録へ進む").click();
 	for (const problem of [
 		"お名前を入力してください",
 		/電話番号かメールアドレスを入力/,
@@ -112,7 +112,7 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
 	await page.getByText("いいえ", { exact: true }).click();
 	await page.getByText("キャンセルポリシーに同意します").click();
-	await button(page, "この内容で予約する").click();
+	await button(page, "カードの登録へ進む").click();
 	await expect(page).toHaveURL(new RegExp(`/m/${TOKEN}`));
 	await shown(page, "予約が確定しました");
 	expect(sent.at(-1)).toMatchObject({

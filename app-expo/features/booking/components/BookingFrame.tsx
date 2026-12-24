@@ -6,6 +6,9 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { CONTACT_FIELDS, type Focus } from "@/features/booking/components/ContactForm";
+import { withWritingDirection } from "@/features/restaurant/lib/writingDirection";
+import i18n from "@/lib/i18n";
+import { isRtlLocale } from "@/lib/rtlLocales";
 
 /**
  * 予約の画面の骨組み。上に題、下に主ボタン。
@@ -37,21 +40,28 @@ export function BookingFrame({
 	return (
 		<View style={styles.screen}>
 			<ScreenHeader title={title} onPressBack={onBack} testID={testID} />
-			{bar}
-			<KeyboardAwareForm
-				key={scrollKey}
-				fields={CONTACT_FIELDS}
-				bottomNode={
-					footer ? (
-						<View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-							<View style={styles.inner}>{footer}</View>
-						</View>
-					) : undefined
-				}>
-				{(focus) => <View style={styles.body}>{children(focus)}</View>}
-			</KeyboardAwareForm>
+			<BookingDirection>
+				{bar}
+				<KeyboardAwareForm
+					key={scrollKey}
+					fields={CONTACT_FIELDS}
+					bottomNode={
+						footer ? (
+							<View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+								<View style={styles.inner}>{footer}</View>
+							</View>
+						) : undefined
+					}>
+					{(focus) => <View style={styles.body}>{children(focus)}</View>}
+				</KeyboardAwareForm>
+			</BookingDirection>
 		</View>
 	);
+}
+
+/** アプリ全体はまだ右から左の並びに対応していない（`lib/rtlLocales.ts`）。予約の画面の中だけ、言語の向きに合わせる */
+export function BookingDirection({ children }: { children: ReactNode }) {
+	return <View {...withWritingDirection(isRtlLocale(i18n.locale) ? "rtl" : "ltr", { flex: 1 })}>{children}</View>;
 }
 
 const WIDTH = 640;
