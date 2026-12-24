@@ -1,0 +1,54 @@
+name: Release Drift Check
+
+# ==============================================================================
+# 本番に出ている版と main の差を毎日測り、1 本の Issue に書く（web / アプリ / API / 店向けの web）。
+#
+# - **最初の 1 回は人が start を付けて起動する。** それまでは毎日動いても何も書かない
+# - 止めるときは Issue を閉じる
+# - 測り方と «載せないもの» は scripts/release-drift.mjs の冒頭
+# ==============================================================================
+
+on:
+  schedule:
+    # 日本時間 7:17。毎時 0 分は GitHub 側が混んで間引かれやすいのでずらす
+    - cron: "17 22 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run = 測ってログに出すだけ / start = Issue を作って毎日の書き換えを始める"
+        required: true
+        default: dry-run
+        type: choice
+        options:
+          - dry-run
+          - start
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: release-drift-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: 本番と main の差を測る
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+        with:
+          # どのブランチから起動しても main の中身で測る。履歴が浅いと件数が嘘になる
+          ref: main
+          fetch-depth: 0
+
+      - name: 測って Issue に書く
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          node scripts/release-drift.mjs ${MODE:+"--$MODE"} | tee -a "$GITHUB_STEP_SUMMARY"
