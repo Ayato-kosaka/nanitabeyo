@@ -169,6 +169,10 @@ echo "✅ システムロケールを ${EXPECTED_LOCALE} に固定しました"
 # e2e-mobile は文字入力に一貫して `replaceText` を使っており（Android の Detox は Espresso の
 # typeTextIntoFocusedView 経由なので非 ASCII を typeText できない。screens/SearchScreen.ts 参照）、
 # **IME は 1 つも要らない**。まとめて無効化して、キーボードとそのウィザードが出る余地を消す。
+#
+# ⚠️ #1579 ここでの無効化は、最初の試験が始まるまでに有効へ戻ることがある。
+# 試験中の状態は、アプリを起動する直前に `disableAndroidSoftKeyboard()`
+# （utils/softKeyboard.ts）が毎回確認する。
 echo "▶ ソフトキーボード(IME)を無効化します"
 for ime in $(adb shell ime list -s 2>/dev/null | tr -d '\r'); do
 	# 無効化できない IME があっても失敗させない（機種イメージによって構成が違うため）

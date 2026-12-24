@@ -46,14 +46,14 @@ export function isNetworkControlAvailable(): boolean {
 }
 
 /** 端末の既定のネットワーク。`none` = 接続なし、`other` = Wi-Fi 以外（エミュレータではモバイルデータ） */
-export type DefaultNetwork = "none" | "wifi" | "other";
+type DefaultNetwork = "none" | "wifi" | "other";
 
 /**
  * 端末の既定のネットワークを読む。
  *
  * @失敗時 `dumpsys connectivity` の出力を解釈できない場合は例外を投げる（«接続なし» と取り違えないため）
  */
-export function readDefaultNetwork(): DefaultNetwork {
+function readDefaultNetwork(): DefaultNetwork {
 	const line = adb(["shell", "dumpsys connectivity | grep -m 1 'Active default network'"]);
 	const id = /Active default network:\s*(none|\d+)/.exec(line)?.[1];
 	if (!id) throw new Error(`既定のネットワークを読めませんでした: ${line || "(出力なし)"}`);
@@ -68,7 +68,15 @@ export function readDefaultNetwork(): DefaultNetwork {
  * #1501 【設計】{@link disableNetwork} の後にリクエストが即座に失敗するのは、アプリの接続が
  * Wi-Fi 上にある場合だけである。Wi-Fi を停止すると端末のアドレスが削除され、接続は切断される。
  * 一方、エミュレータのモバイルデータ（eth0）は、停止した後もアドレスが残り、確立済みの接続が
- * 維持される。アプリがその接続を再利用すると、リクエストは失敗せずに応答待ちになる。
+ * 維持される。アプリがその接続を再利用すると、リクエストは送信待ちのまま残り、
+ * `useAPICall` の上限（`API_CALL_TIMEOUT_MS` = 30 秒）まで失敗しない。
+ *
+ * 通信を停止してから失敗の通知が表示されるまでの実測（run 51676330747、各 3 回）:
+ *
+ * | アプリを起動したときの接続 | タップから通知まで |
+ * | --- | --- |
+ * | モバイルデータ | 29.5〜29.9 秒 |
+ * | Wi-Fi | 0.07〜0.08 秒 |
  *
  * Wi-Fi はモバイルデータより復旧が遅いため、{@link enableNetwork} の直後に起動したアプリは
  * モバイルデータで API へ接続することがある。これを防ぐため、モバイルデータを停止したうえで

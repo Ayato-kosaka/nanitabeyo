@@ -159,15 +159,20 @@ run_bounded() {
 	fi
 }
 
-# 🩺 エミュレータのプロセスが終了した原因を残す（#1579）
+# #1579 エミュレータのプロセスが試験中に終了した場合に、原因を判別できるようにする。
 #
 # run 51663991383 では最初の spec の実行中にエミュレータのプロセスが終了し、以降の試験は
 # Detox が起動した代わりのエミュレータで実行された。端末側のログは端末と一緒に失われるため、
-# ホスト側のカーネルの記録（メモリ不足による強制終了・不正なメモリ参照）で判別する。
-# ⚠️ 出力するのはプロセス名とメモリ量だけで、コマンド行は含まれない。
+# ホスト側のカーネルの記録（メモリ不足による強制終了・不正なメモリ参照）を出力する。
+# «読めなかった» と «該当なし» は区別する。
 if [ "${EXIT_CODE}" -ne 0 ] && [[ "${SCRIPT_NAME}" == *android* ]] && [ "$(uname)" = "Linux" ]; then
 	echo "▶ カーネルの記録（プロセスの強制終了・異常終了）"
-	run_bounded 30 sudo -n dmesg 2>/dev/null | grep -iE "out of memory|oom-kill|killed process|segfault|general protection" | tail -n 20 || echo "  該当する記録はありません"
+	if kernel_log="$(run_bounded 30 sudo -n dmesg 2>/dev/null)"; then
+		kernel_kills="$(grep -iE "out of memory|oom-kill|killed process|segfault|general protection" <<< "${kernel_log}" || true)"
+		tail -n 20 <<< "${kernel_kills:-  該当する記録はありません}"
+	else
+		echo "  カーネルの記録を読めませんでした"
+	fi
 fi
 
 # 失敗時のみクラッシュログを回収する（成功時に置くとノイズにしかならない）。
