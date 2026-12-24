@@ -8,8 +8,8 @@ import { expect, NETWORK_NOISE, test } from "../support/test";
 type State = SetupKind | "error" | "offline" | "forbidden";
 const store = `/app/${STORE_ID}`;
 const ERROR = "システム側の問題です";
-const OFFLINE = "インターネットにつながっていません";
-const FORBIDDEN = /権限|いまの役割では使えません/;
+const OFFLINE = "インターネットに接続されていません";
+const FORBIDDEN = /権限|この画面を利用できません/;
 const REST = { error: ERROR, offline: OFFLINE, forbidden: FORBIDDEN };
 const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [
 	{ name: "shop-page", path: `${store}/page`, see: { full: "申請状況", bare: "未登録の項目", ...REST } },
@@ -74,14 +74,12 @@ for (const screen of SCREENS) {
 					isOperator: screen.path.startsWith("/ops"),
 					theme,
 				});
-				// 代用の API は切断後も応答するため、台帳が後から届くと画面は接続中と判断する。届いてから切る
-				const ledgerArrival =
-					state === "offline" && screen.path.startsWith(store) ? page.waitForResponse(/\/snapshot\?/) : null;
 				await page.goto(screen.path);
 				if (state === "offline") {
 					await expect(seen(page, screen.see.full!)).toBeVisible();
-					await (await ledgerArrival)?.finished();
 					await context.setOffline(true);
+					// 代用の API は切断後も応答し、画面が接続中と判断してしまう。応答も止める
+					await page.route("**/v1/**", (route) => route.abort("internetdisconnected"));
 				}
 				await expect(seen(page, text)).toBeVisible({ timeout: 20_000 });
 				await inspect(page, info.project.name, `${screen.name}/${state}${theme === "dark" ? "-dark" : ""}`);
@@ -204,5 +202,5 @@ test("運営: 理由を選んで差し戻す", async ({ page }, info) => {
 test("運営でない人には、運営の画面があることも教えない", async ({ page }) => {
 	await openSetup(page);
 	await page.goto("/ops");
-	await expect(page.getByText("このページはありません")).toBeVisible();
+	await expect(page.getByText("ページが見つかりません")).toBeVisible();
 });

@@ -42,7 +42,7 @@ export function FloorList({
 									.join("・")
 							)
 						}
-						trailing={!table.isWebSellable && <Badge>台帳だけ</Badge>}
+						trailing={!table.isWebSellable && <Badge>台帳のみ</Badge>}
 					/>
 				);
 			})}

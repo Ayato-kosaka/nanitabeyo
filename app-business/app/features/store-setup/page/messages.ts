@@ -19,7 +19,7 @@ export const pageMessages = defineMessages(
 		openPage: "店舗ページを開く",
 		verify: "本人確認へ進む",
 		confirm: "内容に変更なし",
-		confirmHint: "現在の内容で正しい場合に押してください。確認日が更新されます。",
+		confirmHint: "現在の内容が正しい場合に選択してください。確認日が更新されます。",
 		confirmed: "確認日を更新しました",
 		hide: "一時的に非公開にする",
 		show: "公開する",
