@@ -200,7 +200,8 @@ export function useNow(): number {
 	const ledger = useLedger();
 	const [now, setNow] = useState(ledger.nowMs);
 	useEffect(() => {
-		setNow(ledger.nowMs());
+		// 描いた直後の数ミリ秒の差で更新すると、開いた画面の計算がすべて 2 回になる
+		setNow((shown) => (Math.abs(ledger.nowMs() - shown) < 1000 ? shown : ledger.nowMs()));
 		const timer = setInterval(() => setNow(ledger.nowMs()), 15_000);
 		return () => clearInterval(timer);
 	}, [ledger]);

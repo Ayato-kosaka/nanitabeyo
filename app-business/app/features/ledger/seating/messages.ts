@@ -29,7 +29,7 @@ export const seatingMessages = defineMessages(
 		proposalNone: "入る卓がありません",
 		proposalPrivate: "貸切です。使用する卓を選択してください",
 		shortStay: "{n}分までなら入ります",
-		choose: "卓を選ぶ",
+		choose: "卓を選択する",
 		applyAll: "この案で {n}件の卓を確定する",
 		applyDone: "{n}件の卓を確定しました",
 		makeRoom: "席を確保するために移動する予約",

@@ -139,6 +139,15 @@ test("1 組を離れた 2 卓に分け、使用中の卓は残りの席数の範
 		return (store.state.seats[row.id] ?? []).map((seat) => store.state.tables[seat.tableId]!.name).sort();
 	};
 	await expect.poll(() => seatsOf("見本 五郎")).toEqual(["T1", "T3"]);
+
+	// 6 席の卓を 2 名が使用しているため、残りの 4 席に 2 名を案内できる
+	await ledger.create({ name: "見本 六郎", party: 2 });
+	await ledger.changeTable("見本 六郎", "T8");
+	await ledger.create({ name: "見本 七郎", party: 2 });
+	await ledger.press("見本 七郎", "卓を変更する");
+	await picker.getByRole("button", { name: "T8 を相席にする（残り4席）" }).click();
+	await expect(picker).toBeHidden();
+	await expect.poll(() => [seatsOf("見本 六郎"), seatsOf("見本 七郎")]).toEqual([["T8"], ["T8"]]);
 });
 
 test("予約一覧は、暗い配色の端末でも白い紙に収まる形で印刷できる", async ({ page }, { project }) => {

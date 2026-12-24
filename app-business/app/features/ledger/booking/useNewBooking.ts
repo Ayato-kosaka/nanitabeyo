@@ -67,7 +67,7 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		const partySize = presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2;
 		return {
 			partySize,
-			minute: preset.minute ?? defaultMinute(state, ledger.nowMs(), date === today, partySize),
+			minute: preset.minute ?? defaultMinute(state, nowMs, date === today, partySize),
 			tableId: date === preset.date ? (presetTable?.id ?? null) : null,
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps

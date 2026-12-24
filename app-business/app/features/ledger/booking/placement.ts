@@ -6,13 +6,14 @@ import { tableSetFor } from "../tableSet";
 import { startMsOf, type BookingDraft } from "./draft";
 
 type SeatDraft = Pick<BookingDraft, "partySize" | "minute" | "durationMinutes" | "tableId" | "seatTypeId" | "courses">;
+type SlotDraft = Omit<SeatDraft, "minute" | "tableId">;
 
 /** «入る / 短い時間なら入る / 入らない» */
 export type SlotFit = "open" | "short" | "full";
 export const fitOf = (slot: Pick<Slot, "isAvailable" | "shortStay">): SlotFit =>
 	slot.isAvailable ? "open" : slot.shortStay ? "short" : "full";
 
-const queryOf = (draft: SeatDraft, nowMs: number, exceptId?: string) => ({
+export const queryOf = (draft: SlotDraft, nowMs: number, exceptId?: string) => ({
 	nowMs,
 	channel: "staff" as const,
 	partySize: draft.partySize,
@@ -21,6 +22,19 @@ const queryOf = (draft: SeatDraft, nowMs: number, exceptId?: string) => ({
 	durationMinutes: draft.durationMinutes,
 	exceptId,
 });
+
+type Slots = ReturnType<typeof slotsOf>;
+const lastSlots = new WeakMap<LedgerState, { key: string; slots: Slots }>();
+
+/** 1 日分の空き。開くとき・表示・登録の直前に同じ条件で 3 回要るので、台帳ごとに最後の 1 つを覚えておく */
+export function daySlots(state: LedgerState, query: ReturnType<typeof queryOf>): Slots {
+	const key = JSON.stringify(query);
+	const last = lastSlots.get(state);
+	if (last?.key === key) return last.slots;
+	const slots = slotsOf(state, query);
+	lastSlots.set(state, { key, slots });
+	return slots;
+}
 
 /** 入らないときの、別の入れ方 */
 export type Alternative =
@@ -44,7 +58,7 @@ export type Placement = {
 /** 人数・時刻・席から «どこに入るか・入らないなら何なら入るか» を 1 回で出す */
 export function placementOf(state: LedgerState, draft: SeatDraft, nowMs: number, exceptId?: string): Placement {
 	const query = queryOf(draft, nowMs, exceptId);
-	const { slots } = slotsOf(state, query);
+	const { slots } = daySlots(state, query);
 	const startMs = startMsOf(state, draft.minute);
 	const judged = judgePlacement(state, startMs, query);
 	const range = { startMs, endMs: judged.endMs };
