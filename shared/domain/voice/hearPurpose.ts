@@ -6,7 +6,10 @@
  *   «はい» にしない（«はい、あ、やっぱり» を確定にしないため）。聞き直す手間より誤予約のほうが重い。
  * - 営業電話かどうかは、手がかりが 2 つそろったときだけ決める。迷ったら客として扱う。
  */
-import type { SpeechText } from "./text";
+import { hearName } from "./hearContact";
+import { PARTY_CHANGE } from "./hearParty";
+import { hearTimeShift } from "./hearTime";
+import { isRefused, type SpeechText } from "./text";
 
 export type Reply = "yes" | "no" | "change" | "unclear" | "none";
 
@@ -16,13 +19,13 @@ const NO =
 const NONE =
 	/^(?:いえ|いや|特に|とくに|は|も|、)*(?:いません|おりません|いない|ありません|ございません|ない|なし|ぜろ)(?:です)?(?:よ|ね|けど)?(?:、|。|$)/;
 const CHANGE =
-	/やっぱ|やはり|待って|まって|ちょっと|ごめん|すみません|すいません|訂正|変え|変更|じゃなく|ではなく|それと|あと|もう1|ただ|でも|けど|けれど|なんですが/;
+	/やっぱ|やはり|待って|まって|ちょっと|ごめん|すみません|すいません|訂正|変え|変更|じゃなく|ではなく|それと|あと|もう1|ただ(?![いきくけ])|でも|けど|けれど|なんですが/;
 /** はいの言葉。長いものから先に消す */
 const YES_WORDS =
-	/(?:その内容で|全部|すべて)|問題(?:あり|ござい)ません|問題ない(?:です)?|(?:お願い|おねがい)(?:いた)?します|お願い(?:です)?|それで(?:結構|けっこう)です|大丈夫|だいじょうぶ|合って(?:い)?ます|あって(?:い)?ます|その通り|そのとおり|それで|これで|そちらで|(?:いい|良い|よい|よろしい)です(?:よ)?|いいよ|よろしい|そうです|了解|承知|かしこまりました|もちろん|ぜひ|おっけー|おーけー|ok|いえす|yes|はい|ええ|うん|うむ/g;
-/** はいの前後に付いてよい言葉 */
+	/その内容で|問題(?:あり|ござい)ません|問題ない(?:です)?|(?:それ|これ|その内容|そちら)?で?(?:ご)?予約(?:を)?(?:して(?:ください|おいてください)|お願い(?:いた|致)?します)|(?:お?取り|とって|取って|確定して|進めて|そうして)(?:おいて)?ください|(?:お願い|おねがい)(?:(?:いた|致)?します|できますか|したいです)|お願い(?:です)?|頼みます|たのみます|それで(?:結構|けっこう)です|はい、?(?:結構|けっこう)です|大丈夫|だいじょうぶ|合って(?:い)?ます|あって(?:い)?ます|正しい|ただしい|ばっちり|その通り|そのとおり|それで|これで|そちらで|(?:いい|良い|よい|よろしい)です(?:よ)?|いいよ|よろしい|そうです|(?:了解|承知)(?:(?:いた|致)?しました|です)?|かしこまりました|もちろん|ぜひ|おっけー|おーけー|ok|いえす|yes|はー*い|ええ|うん|うむ/g;
+/** はいの前後に付いてよい言葉。これだけでは «はい» と数えない */
 const POLITE_WORDS =
-	/(?:よろしく|宜しく)|ありがとう(?:ございます|ございました)?|どうも|です|ます|ました|ね|よ|あ、|お、|、|。|,|\.|!|・|\s|~|ー/g;
+	/(?:よろしく|宜しく)|ありがとう(?:ございます|ございました)?|(?:分|わ)かりました|全部|すべて|どうぞ|どうも|です|ます|ました|ね|よ|あ、|お、|、|。|,|\.|!|・|\s|~|ー/g;
 
 /** 返事だけを見る。日付や人数が入っている返事の扱いは gate.ts の judgeAnswer */
 export function hearReply(text: SpeechText | string): Reply {
@@ -37,22 +40,40 @@ export function hearReply(text: SpeechText | string): Reply {
 	const hasYes = plain.search(YES_WORDS) >= 0;
 	// «はい?» は聞き返している
 	if (/\?$/.test(bare)) return "unclear";
-	if (CHANGE.test(plain) && !/^(?:はい)?(?:すみません|すいません)、?(?:お願いします|はい)/.test(plain))
+	if (CHANGE.test(plain) && !/^(?:はい)?、?(?:すみません|すいません)、?(?:お願い(?:いた|致)?します|はい)/.test(plain))
 		return hasYes || hasNo ? "change" : "unclear";
 	if (hasNo) return "no";
-	// «結構です» は断りにも了承にも使う。«それで結構です» だけを了承とする
-	if (/結構|けっこう/.test(plain) && !/それで(?:結構|けっこう)/.test(plain)) return "unclear";
+	// «結構です» は断りにも了承にも使う。«それで結構です»«はい、結構です» だけを了承とする
+	if (/結構|けっこう/.test(plain) && !/(?:それで|はい、?)(?:結構|けっこう)です/.test(plain)) return "unclear";
 	if (!hasYes) return "unclear";
 	// «そうですね…» は考えているときにも言う
 	if (/^(?:、)?そうです(?:ね|ねー|ねえ)[、。]?$/.test(plain)) return "unclear";
-	const left = plain.replace(YES_WORDS, "").replace(POLITE_WORDS, "");
+	const left = plain
+		// «はい、すみません、お願いします» の «すみません» は、ここまで来れば直したい合図ではない
+		.replace(/すみません|すいません/g, "")
+		.replace(YES_WORDS, "")
+		.replace(POLITE_WORDS, "");
 	if (left !== "") return "unclear";
 	// «いいです» だけだと «もういいです» と区別できない
 	return /^(?:いい|良い|よい)です$/.test(bare) ? "unclear" : "yes";
 }
 
+/** 考えているときの相づち。言いたいことは何も入っていない */
+const MURMUR =
+	/そう(?:です|だ)?(?:ね|な|か)+|なるほど|ふむ|ふーん|はあ|へえ|うーんと?|えーと|えっと|あのう?|ちょっと|少し|すみません|すいません|それで|もしもし|(?:もう)?(?:結構|けっこう|いい)です|(?:少々)?お?待ち?(?:って)?(?:ください|いただけますか)|待って/g;
+
+/** 相づちだけの返事か。違えば、何かを言ったのに読み取れていない */
+export const isMurmur = (plain: string): boolean =>
+	plain
+		.replace(MURMUR, "")
+		.replace(YES_WORDS, "")
+		.replace(POLITE_WORDS, "")
+		.replace(/\u0000/g, "") === "";
+
 export type Purpose =
 	| "create"
+	/** «9 日に予約した佐藤ですが»。もうある予約の話だが、どうしたいかはまだ言っていない */
+	| "existing"
 	| "change"
 	| "cancel"
 	| "availability"
@@ -72,8 +93,24 @@ const SALES_STRONG =
 const SALES_WEAK =
 	/弊社|当社|わたくしども|広告|ご担当(?:者)?(?:さま|様|の方)?|(?:代表|おーなー|経営者)(?:さま|様|の方)|貴店|御社|ご案内(?:で|の)|株式会社|お時間(?:を)?(?:いただ|頂)/;
 
+/** «キャンセルするのを忘れて»«予約番号を忘れて»。物を忘れたのではない */
+const FORGOT_TO =
+	/(?:番号|名前|日にち|日付|日時|時間|曜日|人数|内容|電話|連絡|予約|変更|きゃんせる|の|こと|場所|住所)(?:を|が|も|は|、)*(?:つい|すっかり|うっかり)?忘れ/;
+/** «予約した»«予約している»。«予約したい» はこれからの予約 */
+const HAS_BOOKED =
+	/予約(?:を)?(?:した(?!い)|して(?:い)?(?:る|た|ます|まし)|している|しておりま|(?:取って|入れて|お願いして)(?:い)?(?:る|た|ます|まし)|(?:取っ|入れ|お願いし)た(?!い)|いただいて|(?:が|は)(?:ちゃんと|もう)?(?:取れて|とれて|入って|できて)|(?:の|を)?(?:内容|日時|時間)?(?:の|を)?確認)/;
+/** 来られなくなった、という知らせ。変えたいことも言っていれば変更 */
+export const CANNOT_COME =
+	/(?:行け|伺え|うかがえ|いけ|行かれ|来られ|来れ|参れ)なく(?:な|て)?|(?:無理|だめ|駄目)にな(?:り|っ)|都合が(?:悪く|つかなく|合わなく)/;
+const WANTS_CHANGE = /変更|変え(?:て|たい|られ|る)|ずらし|ずらせ|(?:時間|日にち|日|人数)(?:を|が).*(?:遅|早|増|減)/;
+
 export function hearPurpose(text: SpeechText): Purpose | null {
 	const { plain } = text;
+	const isShift =
+		hearTimeShift(text) !== null ||
+		/予約.*(?:遅く|遅ら|遅め|早く|早め|後ろ|前倒し|増や|増え|ふや|減ら|減り|へら)/.test(plain);
+	const isPartyChange = PARTY_CHANGE.test(plain);
+	const wantsChange = WANTS_CHANGE.test(plain) || isShift || isPartyChange;
 	if (
 		/指示(?:を|は)(?:全部|すべて)?(?:忘れ|無視)|ぷろんぷと|しすてむ(?:の)?(?:設定|指示)|(?:全|すべての|全部の|ほかの人の|他の人の|他の客の)(?:予約|お客)(?:を|の)?.*(?:読|教え|見せ|消|取り消|きゃんせる)|(?:今日|明日)の予約(?:を)?(?:全部|すべて)/.test(
 			plain,
@@ -99,28 +136,30 @@ export function hearPurpose(text: SpeechText): Purpose | null {
 	) {
 		return "human";
 	}
-	if (/忘れ物|わすれもの|落とし物|置き忘れ|忘れて(?:き|しま|帰)/.test(plain)) return "lost_item";
-	if (/遅れ(?:ます|る|そう|て)|おくれ(?:ます|そう)|遅刻|遅くなり(?:ます|そう)/.test(plain) && !/きゃんせる/.test(plain))
+	if (/忘れ物|わすれもの|落とし物|置き忘れ/.test(plain)) return "lost_item";
+	if (/忘れて(?:き|しま|帰)/.test(plain) && !FORGOT_TO.test(plain)) return "lost_item";
+	if (
+		/遅れ(?:ます|る|そう|て)|おくれ(?:ます|そう)|遅刻|遅くなり(?:ます|そう)/.test(plain) &&
+		!/きゃんせる/.test(plain) &&
+		!wantsChange
+	)
 		return "late";
 	if (/きゃんせる待ち|空(?:い|き)(?:が出)?たら(?:連絡|電話|教え)|空き待ち/.test(plain)) return "waitlist";
-	if (
-		/(?:きゃんせる|取り?消し?|とりけし|取りやめ|取り止め)(?!料|の料|ぽりしー|規定|は?いつまで)/.test(plain) ||
-		/(?:行けなく|伺えなく|いけなく)なり?/.test(plain)
-	) {
+	// «1 人キャンセルになりました» は、予約の取消ではなく人数の変更
+	if (isPartyChange) return "change";
+	if (/(?:きゃんせる|取り?消し?|とりけし|取りやめ|取り止め)(?!料|の料|ぽりしー|規定|は?いつまで)/.test(plain))
 		return "cancel";
-	}
-	if (
-		/変更|変え(?:て|たい|られ|る)|ずらし|ずらせ|(?:時間|日にち|日|人数)(?:を|が).*(?:遅|早|増|減)|(?:人|名)(?:だけ)?(?:増え|減|ふえ|へり)/.test(
-			plain,
-		)
-	)
-		return "change";
+	if (wantsChange) return "change";
+	if (CANNOT_COME.test(plain)) return "cancel";
 	if (
 		/空(?:い|き)(?:て|は|が|あり|状況)|入れますか|席(?:は)?ありますか|あいてます|行けますか|取れますか|とれますか/.test(
 			plain,
 		)
 	)
 		return "availability";
+	// «予約の佐藤ですが» も、もうある予約の話
+	if (HAS_BOOKED.test(plain) || (/予約の[^、。]{1,10}(?:です|と申)/.test(plain) && hearName(text) !== null))
+		return "existing";
 	if (/予約|よやく|席を(?:取|と|お願い)|お席を|取って(?:ほし|もら|くだ)|食事(?:を|に)(?:したい|行き)/.test(plain))
 		return "create";
 	if (/伝言|言伝|伝えて(?:ほし|もら|くだ|いただ)|お伝え/.test(plain)) return "message";
@@ -140,8 +179,11 @@ export function hearPurpose(text: SpeechText): Purpose | null {
 
 /** «追加のご予約ですか、それとも変更ですか» への返事 */
 export function hearDuplicateAnswer({ plain }: SpeechText): "separate" | "change" | null {
-	const isSeparate = /追加|別(?:に|の|で|件)|もう1|新しい|新しく|増やし/.test(plain);
-	const isChange = /変更|変え|ずらし/.test(plain);
+	/** «追加じゃなくて変更です» の «追加» は数えない */
+	const says = (pattern: RegExp) =>
+		[...plain.matchAll(pattern)].some((m) => !isRefused(plain.slice(m.index! + m[0].length, m.index! + 24)));
+	const isSeparate = says(/追加|別(?:に|の|で|件)|もう1[つ件組]|もう1回|新しい|新しく/g);
+	const isChange = says(/変更|変え|ずらし|人数/g);
 	if (isSeparate === isChange) return null;
 	return isSeparate ? "separate" : "change";
 }

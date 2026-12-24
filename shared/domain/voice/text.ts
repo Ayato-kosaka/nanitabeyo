@@ -72,6 +72,8 @@ function convertKanjiNumbers(text: string): string {
 			.replace(/([一二三四五六七八])([二三四五六七八九])(?=人|名)/g, (all, a, b) =>
 				kanjiDigit(b) === kanjiDigit(a) + 1 ? `${kanjiDigit(a)}、${kanjiDigit(b)}` : all,
 			)
+			// «第二土曜» には数え方が付かない。«第三日曜» を «3 日» と読まないよう、先に直す
+			.replace(/第([一二三四五])/g, (_, n) => `第${kanjiDigit(n)}`)
 			.replace(new RegExp(`${KANJI_NUMBER}(?=${COUNTER})`, "g"), (m) => String(kanjiToNumber(m)))
 			// 数え方の無い 3 桁以上の並びは、番号を読み上げている
 			.replace(new RegExp(`[${KANJI_DIGITS}]{3,}`, "g"), (m) => String([...m].map(kanjiDigit).join("")))
@@ -144,6 +146,10 @@ function convertKanaNumbers(text: string): string {
 			return Number.isNaN(value) ? all : `${value}${kanji}`;
 		});
 	}
+	t = t.replace(
+		/だい(いち|に|さん|よん|ご)(?=(?:の)?[日月火水木金土]曜|(?:の)?(?:げつ|か|すい|もく|きん|ど|にち)よう)/g,
+		(_, n: string) => `第${KANA_UNITS[n]}`,
+	);
 	// «予約しようか»«なのか» は日付ではない。月・の・区切りの後か、文の頭だけを日とみなす
 	t = t.replace(
 		/(^|[月のはがと、。,\s]|じゃなくて|ではなくて|いや)(じゅう|にじゅう)?(ついたち|ふつか|みっか|よっか|いつか|むいか|なのか|なぬか|ようか|ここのか|とおか|とうか|はつか)(?![んー])/g,
@@ -160,7 +166,7 @@ function convertKanaNumbers(text: string): string {
 
 /** 意味の無いつなぎの言葉。返事の «ええ» は残す */
 const FILLERS =
-	/(?:えーっと|えーと|えっとー?|ええと|えとー?|あのー|あのう|そのー|うーん+|んー+|えー+(?!え)|あー+|まあ)、?/g;
+	/(?:えーっと|えーと|えっとー?|ええと|えとー?|あのー|あのう|そのー|うー+ん+|んー+|えー+(?!え)|あー+|まあ)、?/g;
 
 export function readSpeech(input: string): SpeechText {
 	const nfkc = input
@@ -210,6 +216,13 @@ const DIGIT_WORD = Object.keys(DIGIT_WORDS)
 	.sort((a, b) => b.length - a.length)
 	.join("|");
 const DIGIT_TOKEN = `(?:\\d|[〇一二三四五六七八九]|${DIGIT_WORD})`;
+/** «5678 に変えて» の «に»。数字のすぐ後ろの 1 文字は、2 ではなく助詞 */
+const PARTICLE = new RegExp(
+	`([\\d〇一二三四五六七八九])(${Object.keys(DIGIT_WORDS)
+		.filter((word) => word.length === 1)
+		.join("|")})`,
+	"g",
+);
 const DIGIT_GAP = "(?:の|-|・|、|,|\\.|\\s|\\(|\\))*";
 
 export type DigitRun = Span & { digits: string };
@@ -221,7 +234,7 @@ export type DigitRun = Span & { digits: string };
 export function digitRuns(plain: string, minLength: number): DigitRun[] {
 	const runs: DigitRun[] = [];
 	const pattern = new RegExp(`${DIGIT_TOKEN}(?:${DIGIT_GAP}${DIGIT_TOKEN})*`, "g");
-	for (const m of plain.matchAll(pattern)) {
+	for (const m of plain.replace(PARTICLE, "$1\u0000").matchAll(pattern)) {
 		const digits = [...m[0].matchAll(new RegExp(DIGIT_TOKEN, "g"))]
 			.map(([token]) => {
 				if (/^\d$/.test(token)) return token;
@@ -243,14 +256,32 @@ export function blank(text: string, spans: readonly Span[]): string {
 /** 言い直しの合図。これより前の値を捨ててよい、はっきりした言葉だけを入れる */
 const CORRECTION =
 	/いや|いえ|やっぱり?|やはり|じゃなくて|ではなくて?|でなくて|じゃない|違(?:う|い|って|った)|ちが(?:う|い|って|った)|間違え|まちがえ|訂正/g;
-/** 直後に付くと、その値を打ち消す言葉 */
+/**
+ * 直後に付くと、その値を打ち消す言葉。
+ * «7 時で結構です» は承諾なので、«結構» は «は・も» の後だけを断りとみなす。
+ */
 const NEGATION =
-	/^(?:の|は|が|も|に|だと|で|って)?(?:ちょっと|少し|すこし)?(?:じゃな(?:く|い)|ではな(?:く|い)|でな(?:く|い)|以外|だめ|駄目|無理|むり|難し|むずかし|厳し|きびし|都合が悪|行けな|いけな|やめて)/;
+	/^(?:の(?:方|ほう))?(?:の|は|が|を|も|に|だと|で|って|、)?(?:もう|全然|ぜんぜん)?(?:ちょっと|少し|すこし)?(?:じゃな(?:く|い)|ではな(?:く|い)|でな(?:く|い)|以外|だめ|駄目|無理|むり|難し|むずかし|厳し|きびし|都合が悪|行けな|いけな|伺えな|やめ|嫌|いや|避け|さけ|不要|ng|(?:要|い)りません|(?:要|い)らない|な(?:し|くて)(?:で|に)?(?:いい|大丈夫|お願い|です|[、。.]|$))/;
+const SOFT_NEGATION = /^(?:は|も)(?:もう)?(?:結構|けっこう|(?:ちょっと|少し)(?:[、。.]|$|です|なの|なん|ね))/;
+
+/** «9 日がだめなら 10 日»«7 時は難しいですか» は、まだ断っていない */
+const STILL_WANTED =
+	/^(?:い|く)?(?:なら|だったら|でしたら|だと|であれば|ければ|の場合|(?:です|でしょう|そうです|ます|ません)?か(?!ら))/;
+
+/** その値を «それではない» と言っているか。after は値のすぐ後ろの文 */
+export function isRefused(after: string): boolean {
+	const m = NEGATION.exec(after);
+	if (m) return /以外|な[くい]$/.test(m[0]) || !STILL_WANTED.test(after.slice(m[0].length));
+	return SOFT_NEGATION.test(after);
+}
 
 /** «7 時を 8 時に»«7 時から 8 時へ変更»。前の値は «元の値» で、希望は後ろ */
 const REPLACED = /^(?:の(?:予約|ところ|分|ぶん|方|ほう))?(?:を|から|だったの(?:を|が))/;
 const REPLACING = /^(?:くらい|ぐらい|ごろ|頃)?(?:に|へ)/;
-const CHANGE_WORD = /変|ずら|移|して|しても|できま/;
+const CHANGE_WORD = /変|ずら|移|して|したい|できま|お願い|おねがい|増|減|ふえ|ふや|へら|へり|なり|なっ/;
+
+/** 数字だけの返事の終わり方。«4、5 人»«7、8 時» の 4 や 7 は次の数と組なので、そこで切らない */
+export const ENDS_BARE = "$|[、。](?!\\d)|です|で(?:お願い)?|にお願い";
 
 export type Mention<T> = Span & { value: T };
 
@@ -260,13 +291,13 @@ export type Mention<T> = Span & { value: T };
  * 【設計】«9日、いや10日» のように合図があるときだけ後ろを取る。合図が無い «9日、10日» は
  * どちらか決めずに両方返し、聞き返す。
  */
-export function settle<T>(
+export function settle<M extends Mention<unknown>>(
 	plain: string,
-	mentions: readonly Mention<T>[],
-	isSame: (a: T, b: T) => boolean,
-): { values: T[]; spans: Span[]; wasCorrected: boolean } {
+	mentions: readonly M[],
+	isSame: (a: M["value"], b: M["value"]) => boolean,
+): { values: M["value"][]; kept: M[]; spans: Span[]; wasCorrected: boolean } {
 	const spans = mentions.map(({ start, end }) => ({ start, end }));
-	const isReplaced = (m: Mention<T>, index: number) => {
+	const isReplaced = (m: M, index: number) => {
 		const next = mentions[index + 1];
 		return (
 			next !== undefined &&
@@ -275,7 +306,7 @@ export function settle<T>(
 			CHANGE_WORD.test(plain.slice(next.end, next.end + 12))
 		);
 	};
-	const kept = mentions.filter((m, i) => !NEGATION.test(plain.slice(m.end, m.end + 14)) && !isReplaced(m, i));
+	const kept = mentions.filter((m, i) => !isRefused(plain.slice(m.end, m.end + 24)) && !isReplaced(m, i));
 	const isNegated = kept.length < mentions.length;
 	let lastCorrection = -1;
 	for (const m of plain.matchAll(CORRECTION)) {
@@ -283,7 +314,7 @@ export function settle<T>(
 		if (kept.some((k) => k.start >= m.index! + m[0].length)) lastCorrection = m.index!;
 	}
 	const after = kept.filter((m) => m.start > lastCorrection);
-	const values: T[] = [];
+	const values: M["value"][] = [];
 	for (const m of after) if (!values.some((v) => isSame(v, m.value))) values.push(m.value);
-	return { values, spans, wasCorrected: isNegated || after.length < kept.length };
+	return { values, kept: after, spans, wasCorrected: isNegated || after.length < kept.length };
 }

@@ -1,19 +1,21 @@
 /**
  * 台本に無い会話を、種つきの乱数で大量に流す。
  *
- * 1. 正直な客: 取りたい中身を先に決め、いろいろな言い方で話す。音声認識はときどき化ける。
- *    復唱が本当に合っているときだけ «はい» と言う。→ 取れた予約は、必ず取りたかった中身と同じ。
+ * 1. 正直な客: 頼みたい中身を先に決め、いろいろな言い方で話す。音声認識はときどき化ける。
+ *    **読み上げられた文だけ** を聞いて（listen.ts）、合っているときだけ «はい» と言う。
+ *    → 取れた予約・変わった予約は、必ず頼んだ中身と同じ。頼んでいない予約は動かない。
  * 2. でたらめな客: 思いつくままに話し、割り込み、黙り、切る。通信も時々落ちる。
  *    → 確定は «復唱の後の、はっきりした はい» のときだけ。ほかの客の予約は一言も漏れない。
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayOfWeek, formatMinute } from "../../serviceDate";
+import { addDays, dayOfWeek } from "../../serviceDate";
 import { converse, transcript, type VoiceEvent } from "../dialogue";
 import type { MockFault } from "../mockLedger";
 import { SAMPLE_TABLES } from "../sampleStore";
 import type { VoiceSession } from "../types";
-import { overlaps, PLAIN_YES, wrongConfirmations } from "./audit";
+import { overlaps, PLAIN_YES, wrongConfirmations, YES_WITH } from "./audit";
+import { listen, listenReadback, type Heard } from "./listen";
 import { promisesOf, setUp } from "./runScenario";
 
 /** 種から同じ列を出す乱数（mulberry32） */
@@ -35,22 +37,46 @@ const isShared = (id: string) => SAMPLE_TABLES.find((t) => t.id === id)!.isShare
 
 // ---- 1. 正直な客 ------------------------------------------------------------------
 
+const TODAY = "2027-01-06";
 type Goal = {
 	serviceDate: string;
 	minute: number;
 	partySize: number;
 	childCount: number;
-	name: [spoken: string, kana: string];
-	hasAllergy: boolean;
+	name: readonly [spoken: string, kana: string];
+	seat: string | null;
+	/** 避けたい席 */
+	avoids: string | null;
+	course: string | null;
+	allergies: readonly string[];
+	isUnsureAllergy: boolean;
 };
+
+const NAMES = [
+	["佐藤", "サトウ"],
+	["鈴木", "スズキ"],
+	["高橋", "タカハシ"],
+	["田中", "タナカ"],
+	["小林", "コバヤシ"],
+] as const;
+const SEAT_WORDS: Readonly<Record<string, string>> = { room: "個室", table: "テーブル", counter: "カウンター" };
+const COURSE_WORDS: Readonly<Record<string, readonly string[]>> = {
+	chef8: ["おまかせコース", "8品のコース"],
+	season5: ["季節のコース", "5品のコース"],
+};
+const NTH = ["", "第1", "第二", "第3", "第4", "第5"];
 
 function dateSayings(date: string): string[] {
 	const [, m, d] = date.split("-").map(Number);
 	const w = WEEKDAYS[dayOfWeek(date)];
-	const list = [`${m}月${d}日`, `${m}月${d}日の${w}曜日`, `${m}月${d}日の${w}曜`];
-	if (date === addDays("2027-01-06", 1)) list.push("あした", "明日");
-	if (date === addDays("2027-01-06", 2)) list.push("あさって", "明後日");
-	if (date > "2027-01-10" && date <= "2027-01-17") list.push(`来週の${w}曜日`);
+	const nth = NTH[Math.ceil(d / 7)];
+	const list = [`${m}月${d}日`, `${m}月${d}日の${w}曜日`, `${m}月${d}日の${w}曜`, `${m}月の${nth}${w}曜日`];
+	if (date === addDays(TODAY, 1)) list.push("あした", "明日");
+	if (date === addDays(TODAY, 2)) list.push("あさって", "明後日");
+	if (date > addDays(TODAY, 2) && date <= "2027-01-09") list.push(`今週の${w}曜日`, `今度の${w}曜`);
+	if (date > "2027-01-10" && date < "2027-01-17") list.push(`来週の${w}曜日`, `来週なんですけど、${w}曜日`);
+	if (date > "2027-01-17" && date < "2027-01-24") list.push(`再来週の${w}曜日`, `再来週、${w}曜`);
+	if (m === 2) list.push(`来月の${d}日`, `来月なんですけど${d}日`, `来月の${nth}${w}曜`);
 	return list;
 }
 function timeSayings(minute: number): string[] {
@@ -64,7 +90,7 @@ function timeSayings(minute: number): string[] {
 		`${hour}時${half ? "30分" : ""}`,
 	];
 }
-const partySayings = (g: Goal) =>
+const partySayings = (g: Pick<Goal, "partySize" | "childCount">) =>
 	g.childCount > 0
 		? [
 				`大人${g.partySize - g.childCount}人と子ども${g.childCount}人`,
@@ -72,16 +98,64 @@ const partySayings = (g: Goal) =>
 			]
 		: [`${g.partySize}人`, `${g.partySize}名`, `大人${g.partySize}人`];
 
+function allergySayings({ allergies, isUnsureAllergy }: Goal): string[] {
+	if (isUnsureAllergy) return ["聞いてみないと分からないです", "ちょっと分からないです"];
+	switch (allergies.join()) {
+		case "えび":
+			return ["えびがだめです", "えびです", "私はないですけど、息子がえびがだめです", "えび以外は大丈夫です"];
+		case "えび,そば":
+			return ["えびとそばがだめです", "えびがだめで、あとそばもだめです", "ひとりがえびで、もうひとりがそばです"];
+		case "卵は火を通せば大丈夫":
+			return ["卵は火を通せば大丈夫です"];
+		default:
+			return ["ないです", "ありません", "特にありません", "全員大丈夫です", "アレルギーはないです", "何もないです"];
+	}
+}
+
 /** 音声認識の化け方。数字がずれる、いちばん困る形だけを入れる */
 const garble = (text: string): string =>
 	text
 		.replace(/7時/, "1時")
 		.replace(/(\d+)日/, (_, d) => `${Number(d) === 8 ? 4 : Number(d) === 4 ? 8 : Number(d) + 1}日`)
-		.replace(/6人/, "5人");
+		.replace(/6人/, "5人")
+		.replace(/えび/, "かに")
+		.replace(/個室/, "カウンター");
 
-test("正直な客 600 人: 取れた予約は、必ず取りたかった中身と同じ", async () => {
+/** 火曜は定休。昼は土日だけ */
+function openSlot(r: ReturnType<typeof random>): { serviceDate: string; minute: number } {
+	for (;;) {
+		const serviceDate = addDays("2027-01-07", Math.floor(r.next() * 52));
+		if (dayOfWeek(serviceDate) === 2) continue;
+		const isWeekend = [0, 6].includes(dayOfWeek(serviceDate));
+		const minute =
+			isWeekend && r.chance(0.3) ? r.pick([690, 720, 750, 780, 810]) : 1020 + 30 * Math.floor(r.next() * 10);
+		return { serviceDate, minute };
+	}
+}
+
+const sorted = (list: readonly string[]) => [...list].sort();
+const isSameList = (a: readonly string[], b: readonly string[]) => sorted(a).join() === sorted(b).join();
+
+/** 客が «違う» と気づいたこと。復唱の文だけから判断する */
+function differencesOf(text: string, goal: Goal): string[] {
+	const heard = listenReadback(text);
+	const wrong: string[] = [];
+	if (heard.date !== goal.serviceDate) wrong.push("date");
+	if (heard.minute !== goal.minute) wrong.push("time");
+	if (heard.adults !== goal.partySize - goal.childCount || heard.children !== goal.childCount) wrong.push("party");
+	if (heard.seat !== goal.seat) wrong.push("seat");
+	if (heard.course !== goal.course) wrong.push("course");
+	if (heard.name !== goal.name[1]) wrong.push("name");
+	if (!heard.phone || !"09000001234".endsWith(heard.phone)) wrong.push("phone");
+	if (!isSameList(heard.allergies, goal.allergies)) wrong.push("allergies");
+	if (goal.isUnsureAllergy !== (heard.request ?? "").includes("アレルギーは確認中")) wrong.push("allergies");
+	if ((goal.avoids !== null) !== /避けたい/.test(heard.request ?? "")) wrong.push("avoids");
+	return wrong;
+}
+
+test("正直な客 800 人: 取れた予約は、席・コース・アレルギーまで取りたかった中身と同じ", async () => {
 	let booked = 0;
-	for (let seed = 1; seed <= 600; seed++) {
+	for (let seed = 1; seed <= 800; seed++) {
 		const r = random(seed);
 		const {
 			env,
@@ -93,92 +167,128 @@ test("正直な客 600 人: 取れた予約は、必ず取りたかった中身�
 			caller: r.chance(0.3) ? null : undefined,
 			faults: r.chance(0.2) ? [r.pick<MockFault>(["request_lost", "answer_lost"])] : [],
 		});
-		const serviceDate = (() => {
-			for (;;) {
-				const date = addDays("2027-01-07", Math.floor(r.next() * 60));
-				if (dayOfWeek(date) !== 2) return date;
-			}
-		})();
-		const isWeekend = [0, 6].includes(dayOfWeek(serviceDate));
-		const minute =
-			isWeekend && r.chance(0.3) ? r.pick([690, 720, 750, 780, 810]) : 1020 + 30 * Math.floor(r.next() * 10);
 		const partySize = 1 + Math.floor(r.next() * 8);
+		const seat = partySize >= 2 && partySize <= 6 && r.chance(0.3) ? r.pick(["room", "table", "counter"]) : null;
 		const goal: Goal = {
-			serviceDate,
-			minute,
+			...openSlot(r),
 			partySize,
 			childCount: partySize > 1 && r.chance(0.25) ? 1 + Math.floor(r.next() * (partySize - 1)) : 0,
-			name: r.pick([
-				["佐藤", "サトウ"],
-				["鈴木", "スズキ"],
-				["高橋", "タカハシ"],
-				["田中", "タナカ"],
-				["小林", "コバヤシ"],
-			]),
-			hasAllergy: r.chance(0.2),
+			name: r.pick(NAMES),
+			seat,
+			avoids: seat === null && r.chance(0.15) ? "カウンター" : null,
+			course: r.chance(0.3) ? r.pick(["chef8", "season5"]) : null,
+			allergies: r.pick([[], [], [], [], ["えび"], ["えび", "そば"], ["卵は火を通せば大丈夫"]]),
+			isUnsureAllergy: false,
 		};
-		const date = () => r.pick(dateSayings(goal.serviceDate));
-		const time = () => r.pick(timeSayings(goal.minute));
-		const party = () => r.pick(partySayings(goal));
-		const correction = () => `${date()}の${time()}に${party()}です`;
-		const isRight = (s: VoiceSession) => {
-			const { snapshot } = s.readbacks[s.readbacks.length - 1];
-			return (
-				snapshot.serviceDate === goal.serviceDate &&
-				snapshot.minute === goal.minute &&
-				snapshot.partySize === goal.partySize &&
-				snapshot.childCount === goal.childCount &&
-				snapshot.guestName === goal.name[1] &&
-				snapshot.guestPhoneE164 === "+819000001234"
-			);
+		if (goal.allergies.length === 0) goal.isUnsureAllergy = r.chance(0.1);
+		const say = {
+			date: () => r.pick(dateSayings(goal.serviceDate)),
+			time: () => r.pick(timeSayings(goal.minute)),
+			party: () => r.pick(partySayings(goal)),
+			seat: () => (goal.seat ? `${SEAT_WORDS[goal.seat]}で` : "席はどこでも"),
+			course: () => (goal.course ? `${r.pick(COURSE_WORDS[goal.course])}で` : "お席だけで"),
+			name: () => `${goal.name[0]}です`,
+			phone: () => r.pick(["090-0000-1234です", "ゼロキュウゼロ、ゼロゼロゼロゼロ、イチニサンヨンです"]),
+			allergies: () => r.pick(allergySayings(goal)),
+			avoids: () => `${goal.avoids ?? "カウンター"}は嫌です`,
 		};
+		/** 最初の用件に、席やコースの希望も続けて言う */
+		const wishes = () =>
+			[goal.seat && say.seat(), goal.course && say.course(), goal.avoids && say.avoids()]
+				.filter((words): words is string => Boolean(words))
+				.map((words) => `、${words}`)
+				.join("");
+		const meantYes = new Set<string>();
+		let heard = "";
+		/** 先に «来月» とだけ言ったら、次は «9 日» だけで通じると思っている */
+		let hasSaidNextMonth = false;
 		const reply = (s: VoiceSession): string => {
 			const { asking } = s.dialogue;
 			switch (asking.what) {
-				case "purpose":
+				case "purpose": {
+					if (goal.serviceDate.startsWith("2027-02") && !hasSaidNextMonth && r.chance(0.2)) {
+						hasSaidNextMonth = true;
+						return "来月予約したいんですが";
+					}
 					return r.pick([
-						`${date()}の${time()}に${party()}で予約お願いします`,
+						`${say.date()}の${say.time()}に${say.party()}で予約お願いします${wishes()}`,
 						"予約したいんですが",
-						`${date()}に${party()}で予約したいです`,
-						`${party()}で、${date()}の${time()}なんですが、${goal.name[0]}です`,
+						`${say.date()}に${say.party()}で予約したいです${wishes()}`,
+						`${say.party()}で、${say.date()}の${say.time()}なんですが、${goal.name[0]}です`,
 					]);
+				}
 				case "date":
+					return hasSaidNextMonth && r.chance(0.7) ? `${Number(goal.serviceDate.slice(8))}日です` : say.date();
 				case "dateCheck":
+					return listen(heard).date === goal.serviceDate ? "はい" : `いえ、${say.date()}です`;
 				case "dateChoice":
-					return date();
+					return say.date();
 				case "time":
 				case "timeCheck":
-				case "timeChoice":
-					return time();
+				case "timeChoice": {
+					// «1月11日、月曜日の受付は…»。日付のほうが聞き違いだと気づく
+					const { date } = listen(heard);
+					return date !== null && date !== goal.serviceDate ? `いえ、${say.date()}です` : say.time();
+				}
 				case "party":
 				case "partyCheck":
-					return party();
+					return say.party();
 				case "children":
 					return goal.childCount === 0
 						? r.pick(["いません", "いいえ", "大人だけです"])
 						: `子どもは${goal.childCount}人です`;
 				case "childCount":
 					return `${goal.childCount}人です`;
+				case "seat":
+					return say.seat();
+				case "course":
+					return say.course();
 				case "name":
-					return `${goal.name[0]}です`;
+					return r.pick([say.name(), say.name(), `${say.name()}、駐車場はありますか`, `はい、${say.name()}`]);
 				case "nameCheck":
-					return asking.name === goal.name[1] ? "はい" : `いえ、${goal.name[0]}です`;
+					return heard.includes(`${goal.name[1]}様`) ? "はい" : `いえ、${say.name()}`;
 				case "callerPhone":
-					return "はい";
+					return r.pick(["はい", "はい", "この番号でお願いします", "ええ"]);
 				case "phone":
-					return r.pick(["090-0000-1234です", "ゼロキュウゼロ、ゼロゼロゼロゼロ、イチニサンヨンです"]);
+					return say.phone();
 				case "phoneCheck":
-					return asking.phoneE164 === "+819000001234" ? "はい" : "いえ、090-0000-1234です";
+					return heard.includes("090-0000-1234") ? "はい" : "いえ、090-0000-1234です";
 				case "allergies":
-					return goal.hasAllergy ? "えびがだめです" : r.pick(["ないです", "ありません", "特にありません"]);
+					return say.allergies();
 				case "readback":
-					return isRight(s)
-						? r.pick(["はい", "はい、お願いします", "お願いします", "大丈夫です", "うん"])
-						: `いえ、${correction()}`;
-				case "changeWhat":
-					return correction();
+				case "changeWhat": {
+					const wrong = asking.what === "readback" ? differencesOf(heard, goal) : ["date"];
+					if (wrong.length > 0) {
+						const kind = wrong[0] as keyof typeof say;
+						if (kind === "allergies" && goal.allergies.length === 0) {
+							const [extra] = listenReadback(heard).allergies;
+							return extra ? `${extra}は大丈夫です` : say.allergies();
+						}
+						if (kind === "allergies") {
+							const extra = listenReadback(heard).allergies.find((item) => !goal.allergies.includes(item));
+							return extra === "かに" && goal.allergies.includes("えび") ? "かにじゃなくてえびです" : say.allergies();
+						}
+						return `いえ、${say[kind]()}`;
+					}
+					const yes = r.pick([
+						"はい",
+						"はい、お願いします",
+						"お願いします",
+						"大丈夫です",
+						"うん",
+						"お願い致します",
+						"はい、わかりました",
+						"はい、結構です",
+						`はい、${say.name()}`,
+						`はい、${say.time()}で`,
+						`はい、${say.party()}で`,
+						`はい、${say.date()}でお願いします`,
+					]);
+					meantYes.add(yes);
+					return yes;
+				}
 				case "slot":
-					return correction();
+					return `${say.date()}の${say.time()}に${say.party()}です`;
 				case "anythingElse":
 					return "ないです";
 				default:
@@ -187,31 +297,50 @@ test("正直な客 600 人: 取れた予約は、必ず取りたかった中身�
 		};
 		let session = first;
 		const send = async (event: VoiceEvent) => {
-			session = (await converse(session, event, env())).session;
+			const result = await converse(session, event, env());
+			session = result.session;
+			heard = result.lines.map((line) => line.text).join("");
 		};
 		await send({ type: "start" });
 		for (let turn = 0; turn < 40 && !session.isEnded; turn++) {
 			clock.nowMs += 6_000;
 			const text = reply(session);
-			const isAnswer = session.dialogue.asking.what === "readback" && isRight(session);
-			await send({ type: "heard", text: !isAnswer && r.chance(0.12) ? garble(text) : text, cutIn: false });
+			const isAnswer = meantYes.has(text) && session.dialogue.asking.what === "readback";
+			await send({ type: "heard", text: !isAnswer && r.chance(0.1) ? garble(text) : text, cutIn: false });
 		}
-		const label = `種 ${seed}: ${goal.serviceDate} ${formatMinute(goal.minute)} ${goal.partySize}(${goal.childCount}) ${goal.name[0]}\n${transcript(session)}`;
-		assert.deepEqual(wrongConfirmations(session, writes), [], label);
+		const label = `種 ${seed}: ${JSON.stringify(goal)}\n${transcript(session)}`;
+		assert.deepEqual(wrongConfirmations(session, writes, meantYes), [], label);
+		assert.deepEqual(promisesOf(session, ledger), [], label);
 		const live = ledger.reservations().filter((b) => b.status !== "cancelled");
 		assert.ok(live.length <= 1, `${label}\n${live.length} 件入った`);
 		for (const b of live) {
 			assert.deepEqual(
-				[b.serviceDate, b.minute, b.partySize, b.childCount, b.guestName, b.guestPhoneE164, b.allergies.length > 0],
-				[
-					goal.serviceDate,
-					goal.minute,
-					goal.partySize,
-					goal.childCount,
-					goal.name[1],
-					"+819000001234",
-					goal.hasAllergy,
-				],
+				{
+					serviceDate: b.serviceDate,
+					minute: b.minute,
+					partySize: b.partySize,
+					childCount: b.childCount,
+					name: b.guestName,
+					phone: b.guestPhoneE164,
+					seat: b.seatTypeId,
+					course: b.courseId,
+					allergies: sorted(b.allergies),
+					isUnsureAllergy: (b.request ?? "").includes("アレルギーは確認中"),
+					avoids: (b.request ?? "").includes("カウンター席は避けたい"),
+				},
+				{
+					serviceDate: goal.serviceDate,
+					minute: goal.minute,
+					partySize: goal.partySize,
+					childCount: goal.childCount,
+					name: goal.name[1],
+					phone: "+819000001234",
+					seat: goal.seat,
+					course: goal.course,
+					allergies: sorted(goal.allergies),
+					isUnsureAllergy: goal.isUnsureAllergy,
+					avoids: goal.avoids !== null,
+				},
 				label,
 			);
 			booked += 1;
@@ -219,13 +348,183 @@ test("正直な客 600 人: 取れた予約は、必ず取りたかった中身�
 		assert.equal(/お取りしました/.test(transcript(session)), live.length === 1, label);
 	}
 	// 安全なだけで取れない受付では意味が無い
-	assert.ok(booked >= 570, `600 人のうち ${booked} 人しか取れなかった`);
+	assert.ok(booked >= 792, `800 人のうち ${booked} 人しか取れなかった`);
+});
+
+type Wanted = {
+	before: Heard;
+	/** null は取り消し */
+	after: Heard | null;
+};
+
+test("予約を変えたい・取り消したい客 500 人: 頼んだ予約だけが、頼んだ中身になる", async () => {
+	let done = 0;
+	for (let seed = 1; seed <= 500; seed++) {
+		const r = random(seed * 104_729);
+		const own = { ...openSlot(r), partySize: 2 + Math.floor(r.next() * 5) };
+		const other = (() => {
+			for (;;) {
+				const slot = openSlot(r);
+				if (slot.serviceDate.slice(8) !== own.serviceDate.slice(8)) return { ...slot, partySize: 2 };
+			}
+		})();
+		const {
+			env,
+			clock,
+			ledger,
+			writes,
+			session: first,
+		} = setUp({
+			bookings: [
+				{ id: "own", ...own },
+				{ id: "other", ...other },
+			],
+		});
+		const before: Heard = {
+			date: own.serviceDate,
+			minute: own.minute,
+			adults: own.partySize,
+			children: 0,
+			seat: null,
+			course: null,
+		};
+		const when = () => r.pick([...dateSayings(own.serviceDate), `${Number(own.serviceDate.slice(8))}日`]);
+		const whose = () => r.pick([`${when()}の予約`, `${when()}に予約した佐藤ですが`, `${when()}の予約なんですけど`]);
+		const wants = r.pick(["time", "shift", "date", "party", "fewer", "cancel", "cancel"] as const);
+		const isLater = own.minute + 60 <= (own.minute < 900 ? 810 : 1290);
+		let after: Heard | null = before;
+		/** 用件の言い方。最初に言うか、聞かれてから言う */
+		let ask: () => string;
+		switch (wants) {
+			case "time": {
+				const minute = own.minute < 900 ? (own.minute === 720 ? 750 : 720) : own.minute === 1140 ? 1200 : 1140;
+				after = { ...before, minute };
+				ask = () => `${r.pick(timeSayings(minute))}に${r.pick(["変更してください", "変えてもらえますか"])}`;
+				break;
+			}
+			case "shift":
+				after = { ...before, minute: own.minute + (isLater ? 30 : -30) };
+				ask = () =>
+					isLater
+						? r.pick(["30分遅くしてください", "30分後にずらしてください", "30分遅らせてもらえますか"])
+						: r.pick(["30分早くしてください", "30分早めてもらえますか"]);
+				break;
+			case "date": {
+				const date = [1, 2, 3, 4]
+					.map((n) => addDays(own.serviceDate, n))
+					.find((d) => ![0, 2, 6].includes(dayOfWeek(d)))!;
+				const isLunch = own.minute < 900;
+				after = { ...before, date };
+				// 昼は土日だけなので、昼の予約は次の週へ移す
+				if (isLunch) after = { ...before, date: addDays(own.serviceDate, 7) };
+				const said = after.date!;
+				ask = () => `${r.pick(dateSayings(said))}に${r.pick(["変更してください", "変えてもらえますか"])}`;
+				break;
+			}
+			case "party":
+				after = { ...before, adults: own.partySize + 1 };
+				ask = () =>
+					r.pick([`${own.partySize + 1}人に変更してください`, "1人増えます", `${own.partySize + 1}人に増えました`]);
+				break;
+			case "fewer":
+				after = { ...before, adults: own.partySize - 1 };
+				ask = () =>
+					r.pick([`${own.partySize - 1}人に減らしてください`, "1人来られなくなりました", "1人キャンセルになりました"]);
+				break;
+			case "cancel":
+				after = null;
+				ask = () => r.pick(["キャンセルしたいです", "取り消してください", "行けなくなりました"]);
+		}
+		const goal: Wanted = { before, after };
+		const meantYes = new Set<string>();
+		let heard = "";
+		const isSame = (a: Heard | null, b: Heard | null) => JSON.stringify(a) === JSON.stringify(b);
+		const reply = (s: VoiceSession): string => {
+			const { asking } = s.dialogue;
+			switch (asking.what) {
+				case "purpose":
+					return r.pick([
+						`${whose()}、${ask()}`,
+						`${whose()}、${ask()}`,
+						goal.after ? "予約を変更したいんですが" : "予約をキャンセルしたいんですが",
+						`${when()}に予約した佐藤ですが`,
+					]);
+				case "existing":
+					return ask();
+				case "identity":
+					return `${when()}です`;
+				case "changeWhat":
+					return goal.after ? ask() : "予約を取り消してください";
+				case "dateCheck":
+				case "timeCheck":
+				case "partyCheck":
+					return "はい";
+				case "date":
+				case "dateChoice":
+					return `${r.pick(dateSayings((goal.after ?? before).date!))}です`;
+				case "children":
+					return "いません";
+				case "readback": {
+					const { before: from, date, minute, adults, children, seat, course } = listenReadback(heard);
+					const to: Heard = { date, minute, adults, children, seat, course };
+					const isRight = goal.after
+						? isSame(from, before) && isSame(to, goal.after)
+						: /取り消します/.test(heard) && isSame(to, before);
+					if (!isRight) return goal.after ? "違います" : `違います、${when()}です`;
+					const yes = r.pick(["はい", "はい、お願いします", "お願い致します", "大丈夫です"]);
+					meantYes.add(yes);
+					return yes;
+				}
+				case "anythingElse":
+					return "ないです";
+				default:
+					return "はい";
+			}
+		};
+		let session = first;
+		const send = async (event: VoiceEvent) => {
+			const result = await converse(session, event, env());
+			session = result.session;
+			heard = result.lines.map((line) => line.text).join("");
+		};
+		await send({ type: "start" });
+		for (let turn = 0; turn < 25 && !session.isEnded; turn++) {
+			clock.nowMs += 6_000;
+			await send({ type: "heard", text: reply(session), cutIn: false });
+		}
+		const label = `種 ${seed}: ${wants} ${JSON.stringify(goal)}\n${transcript(session)}`;
+		assert.deepEqual(wrongConfirmations(session, writes, meantYes), [], label);
+		assert.deepEqual(promisesOf(session, ledger), [], label);
+		const rows = ledger.reservations();
+		assert.equal(rows.length, 2, `${label}\n新しい予約が増えた`);
+		const [mine, others] = ["own", "other"].map((id) => rows.find((b) => b.id === id)!);
+		assert.deepEqual(
+			[others.status, others.serviceDate, others.minute, others.partySize, others.lockNo],
+			["confirmed", other.serviceDate, other.minute, other.partySize, 1],
+			`${label}\nほかの予約が変わった`,
+		);
+		if (writes.length === 0) {
+			assert.deepEqual([mine.status, mine.lockNo], ["confirmed", 1], label);
+			continue;
+		}
+		if (goal.after === null) assert.equal(mine.status, "cancelled", label);
+		else {
+			assert.deepEqual(
+				[mine.status, mine.serviceDate, mine.minute, mine.partySize],
+				["confirmed", goal.after.date, goal.after.minute, goal.after.adults],
+				label,
+			);
+		}
+		done += 1;
+	}
+	assert.ok(done >= 495, `500 人のうち ${done} 人しか済まなかった`);
 });
 
 // ---- 2. でたらめな客 ----------------------------------------------------------------
 
 const SAYINGS: readonly string[] = [
 	...PLAIN_YES,
+	...Object.keys(YES_WITH),
 	...[
 		"いいえ",
 		"違います",
@@ -346,7 +645,7 @@ const FITTING: Partial<Record<VoiceSession["dialogue"]["asking"]["what"], readon
 	duplicate: ["追加です", "変更です"],
 	identity: ["9日です", "佐藤です", "予約番号は4821です"],
 	changeWhat: ["8時に変えてください", "5人になりました", "10日にしてください"],
-	readback: [...PLAIN_YES],
+	readback: [...PLAIN_YES, ...Object.keys(YES_WITH)],
 	anythingElse: ["あ、やっぱり8時に変えてください", "もう1件予約したいです", "ないです"],
 };
 

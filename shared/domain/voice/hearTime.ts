@@ -11,7 +11,7 @@ import type { ServicePeriod } from "../availability";
 import { startMinutesOf } from "../availability";
 import type { Heard } from "./hearDate";
 import type { DayPart, TimeWords } from "./types";
-import { settle, type Mention, type SpeechText } from "./text";
+import { ENDS_BARE, settle, type Mention, type SpeechText } from "./text";
 
 const PART_WORDS: readonly (readonly [RegExp, DayPart])[] = [
 	[/深夜|しんや|夜中|よなか|未明|真夜中/, "late"],
@@ -35,7 +35,7 @@ const isSameWords = (a: TimeWords, b: TimeWords) =>
 type TimeMention = Mention<TimeWords>;
 
 const CLOCK = new RegExp(
-	`(${PART}の?)?(\\d{1,2})(?:時(?!間)(?:(半)|(\\d{1,2})分)?|:(\\d{2}))(前(?!後))?(ちょうど|ぴったり|ごろ|頃|くらい|ぐらい|あたり|過ぎ|すぎ|以降|いこう|より後|前後|まえ|まで|台|だい)?`,
+	`(${PART}の?)?(\\d{1,2})(?:時(?!間)(?:(半)|(\\d{1,2})分)?|:(\\d{2}))((?:ちょっと|ちょい|少し|すこし)?前(?!後))?(ちょうど|ぴったり|ころ|ごろ|頃|くらい|ぐらい|あたり|辺り|を?(?:ちょっと|ちょい|少し|すこし)?(?:過ぎ|すぎ|回っ|まわっ)|以降|いこう|以前|より(?:も|は)?(?:ちょっと|少し)?(?:後|あと|遅|前|まえ|早)|から(?:後|あと)|前後|まえ|まで|台|だい)?`,
 	"g",
 );
 
@@ -55,11 +55,11 @@ export function timeMentions(text: SpeechText): TimeMention[] {
 		const about: TimeWords["about"] =
 			m[6] && !isBeforeHour
 				? "before"
-				: /過ぎ|すぎ|以降|いこう|より後/.test(tail)
+				: /過ぎ|すぎ|回|まわ|以降|いこう|後$|あと|遅/.test(tail) && tail !== "前後"
 					? "after"
-					: /まえ|まで/.test(tail)
+					: /以前|まえ|まで|より.*(?:前|早)/.test(tail)
 						? "before"
-						: /ごろ|頃|くらい|ぐらい|あたり|前後|台|だい/.test(tail)
+						: /ごろ|ころ|頃|くらい|ぐらい|あたり|辺り|前後|台|だい/.test(tail)
 							? "around"
 							: "exact";
 		found.push({
@@ -67,6 +67,22 @@ export function timeMentions(text: SpeechText): TimeMention[] {
 			start,
 			end: start + m[0].length,
 		});
+	}
+	// «1/15 18:30 2名» を «1830» と書く人がいる。予約番号や金額ではなく、日付か人数と並んでいるときだけ
+	if (found.length === 0 && /[日曜人名]/.test(plain) && !/番号|こーど|桁/.test(plain)) {
+		for (const m of plain.matchAll(/(^|[^\d:/-])(1\d|2[0-3])([0-5][05])(?=$|[、。]|に|で|から|の)/g)) {
+			const start = m.index! + m[1].length;
+			const value: TimeWords = { hour: Number(m[2]), minute: Number(m[3]), part: null, about: "exact" };
+			found.push({ value, start, end: start + 4 });
+		}
+	}
+	// «7、8 時»«7 か 8 時»。後ろの 8 時だけを取ると、決めていないことを決めてしまう
+	for (const m of plain.matchAll(/(^|[^\d:/時])(\d{1,2})(?:、|,|~|-|か|から)(\d{1,2})時(?!間)/g)) {
+		const start = m.index! + m[1].length;
+		const next = found.find((f) => f.value.hour === Number(m[3]) && f.start >= start && f.start < start + m[0].length);
+		if (next && Number(m[3]) === Number(m[2]) + 1) {
+			found.push({ value: { ...next.value, hour: Number(m[2]), minute: 0 }, start, end: start + m[2].length });
+		}
 	}
 	for (const m of plain.matchAll(/正午|しょうご/g)) {
 		found.push({
@@ -88,6 +104,8 @@ export function timeMentions(text: SpeechText): TimeMention[] {
 	return found;
 }
 
+const BARE_TIME = new RegExp(`^、?(?:夜|よる|昼|朝|夕方)?の?(\\d{1,2})(半)?(?=${ENDS_BARE}|ごろ|くらい|ぐらい)`);
+
 export type TimeWhy = "several" | "range";
 
 export type HearTimeOptions = {
@@ -104,7 +122,7 @@ export function hearTime(text: SpeechText, options: HearTimeOptions): Heard<Time
 		const slot = Math.ceil(minute / options.slotMinutes) * options.slotMinutes;
 		return { hour: Math.floor(slot / 60), minute: slot % 60, part: null, about: "around" };
 	};
-	const later = /(\d{1,3})(分|時間)(半)?後(?!ろ)/.exec(plain);
+	const later = SHIFT.test(plain) ? null : /(\d{1,3})(分|時間)(半)?後(?!ろ)/.exec(plain);
 	if (later) {
 		const added = Number(later[1]) * (later[2] === "分" ? 1 : 60) + (later[3] ? 30 : 0);
 		const span = { start: later.index, end: later.index + later[0].length };
@@ -118,10 +136,7 @@ export function hearTime(text: SpeechText, options: HearTimeOptions): Heard<Time
 	}
 	const mentions = timeMentions(text);
 	if (mentions.length === 0 && options.isAsked) {
-		const bare =
-			/^、?(?:夜|よる|昼|朝|夕方)?の?(\d{1,2})(半)?(?=$|[、。]|です|で(?:お願い)?|にお願い|ごろ|くらい|ぐらい)/.exec(
-				plain,
-			);
+		const bare = BARE_TIME.exec(plain);
 		// «1930» のように数字だけで届くこともある
 		const joined = /^、?([01]\d|2\d)([0-5]\d)(?!\d)/.exec(plain);
 		const m = joined ?? bare;
@@ -163,12 +178,13 @@ export function hearTime(text: SpeechText, options: HearTimeOptions): Heard<Time
 	return { kind: "ambiguous", options: values, why: "several", spans };
 }
 
+/** «30 分後に» だけなら «これから 30 分後»。«30 分後にずらして» は今の予約からの差 */
+const SHIFT =
+	/(\d{1,3})(分|時間)(半)?(?:ほど|くらい|ぐらい|だけ)?(遅く|遅め|遅ら|おそく|おくら|後ろ|うしろ|後に(?=ずら|変|して|移)|早く|早め|はやく|はやめ|前倒し|前に)/;
+
 /** «30 分遅く»«1 時間早めて»。変更のときだけ使う。ずらす分（早めるなら負） */
 export function hearTimeShift(text: SpeechText): number | null {
-	const m =
-		/(\d{1,3})(分|時間)(半)?(?:ほど|くらい|ぐらい)?(遅く|遅め|おそく|後ろ|うしろ|早く|早め|はやく|前倒し|前に)/.exec(
-			text.plain,
-		);
+	const m = SHIFT.exec(text.plain);
 	if (!m) return null;
 	const minutes = Number(m[1]) * (m[2] === "分" ? 1 : 60) + (m[3] ? 30 : 0);
 	return /早|はや|前/.test(m[4]) ? -minutes : minutes;

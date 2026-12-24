@@ -36,14 +36,15 @@ import {
 	summarize,
 } from "./desk";
 import { judgeAnswer } from "./gate";
-import { hasFacts, hear, type Hearing } from "./hear";
+import { hasFacts, hear, type HearContext, type Hearing } from "./hear";
 import { hearBookingCode, hearName } from "./hearContact";
-import { voiceClock, weekOf } from "./hearDate";
-import { hearDuplicateAnswer } from "./hearPurpose";
+import { isInScopes, voiceClock } from "./hearDate";
+import { PARTY_CHANGE } from "./hearParty";
+import { CANNOT_COME, hearDuplicateAnswer } from "./hearPurpose";
 import { minutesOf, resolveTime } from "./hearTime";
 import { ANY, NO_COURSE } from "./hearWishes";
 import { NO_EVIDENCE } from "./identity";
-import { hoursWords, isFullReason, itemQuestion, JA, type RestatedFacts } from "./say.ja";
+import { hoursWords, isFullReason, itemQuestion, JA, NOTES, type RestatedFacts } from "./say.ja";
 import { readSpeech, type SpeechText } from "./text";
 import type { Asking, DraftField, MessageKind, SlotOffer, SlotRefusal, Spoken, VoiceEnv, VoiceSession } from "./types";
 
@@ -127,11 +128,61 @@ async function onHeard(f: Flow, event: Extract<VoiceEvent, { type: "heard" }>): 
 	const chosen = chooseHearing(f, [event.text, ...(event.alternatives ?? [])].slice(0, 5));
 	f.h = chosen;
 	pushTurn(s, { speaker: "caller", text: chosen.text.raw, atMs: env.nowMs });
-	if (env.nowMs - s.startedMs > MAX_CALL_MS) {
-		return handOff(f, { kind: "other", line: JA.tooLong, isUrgent: false });
+	if (env.nowMs - s.startedMs > MAX_CALL_MS && !isFinishing(f)) return giveUp(f, "other", JA.tooLong);
+	const heardAt = s.turns.length;
+	await answer(f);
+	if (isStuck(f)) {
+		s.turns = s.turns.slice(0, heardAt);
+		f.lines = [];
+		if (s.dialogue.asking.what === "identity") return void (await handOffUnidentified(f));
+		await giveUp(f, "callback", null, "同じ質問をくり返しても、ご希望を伺えませんでした。");
 	}
+}
+
+/** 長い通話でも、あと一言で済むところは受ける。復唱への «はい»、折り返し先の番号、«ほかにはないです» */
+function isFinishing({ s, h }: Flow): boolean {
+	const { what } = s.dialogue.asking;
+	if (what === "readback") return h.reply === "yes" && !hasFacts(h);
+	if (what === "anythingElse") return (h.reply === "no" || h.purpose === "goodbye") && !hasFacts(h);
+	return what === "messagePhone" || what === "messageBody";
+}
+
+/** 話が進まないので、店へ渡す。渡した後もまた進まなければ、同じやりとりを続けずに電話を終える */
+async function giveUp(f: Flow, kind: MessageKind, line: Spoken | null, body?: string): Promise<void> {
+	const { s, env } = f;
+	if (s.dialogue.hasGivenUp) {
+		tell(f, JA.goodbye);
+		return endCall(s, env, null);
+	}
+	s.dialogue.hasGivenUp = true;
+	return handOff(f, { kind, line, isUrgent: false, body });
+}
+
+/**
+ * 同じ文を 3 回続けて返そうとしているか。数え方は質問ごとに違うので、どこかで数え忘れると
+ * 客は電話が切れるまで同じ文を聞かされる。最後にここで必ず止める。
+ */
+function isStuck(f: Flow): boolean {
+	const { s } = f;
+	const { what } = s.dialogue.asking;
+	if (s.isEnded || f.lines.length === 0) return false;
+	// 伝言を聞いている間は、もう店へ渡す途中
+	if (what === "messageBody" || what === "messagePhone") return false;
+	const replies: string[] = [""];
+	for (const turn of s.turns) {
+		if (turn.speaker === "caller") replies.push("");
+		else replies[replies.length - 1] += turn.text;
+	}
+	const [now, ...before] = replies.slice(-MAX_MISSES).reverse();
+	return before.length === MAX_MISSES - 1 && before.every((reply) => reply === now);
+}
+
+async function answer(f: Flow): Promise<void> {
+	const { s, h } = f;
 	if (await handleAnytime(f)) return;
 	const { asking } = s.dialogue;
+	// «お名前をお願いします» に «やっぱりやめます»。聞き取れなかった名前として数えない
+	if (asking.what !== "readback" && canGiveUp(f) && h.reply !== "yes") return void (await abandonDraft(f));
 	if (await handleAnswer(f)) return;
 	keepOpenCheck(f, asking);
 	await handleRest(f);
@@ -160,7 +211,7 @@ async function onSilence(f: Flow): Promise<void> {
 	if (s.hold && slotOf(s.draft)) await ensureHold(s, env);
 	const { asking } = s.dialogue;
 	tell(f, JA.noVoice);
-	if (asking.what !== "purpose") repeatQuestion(f);
+	repeatQuestion(f);
 }
 
 /** 折り返し先や用件を聞いている途中で切れた伝言も、聞けたところまで残す */
@@ -193,11 +244,19 @@ async function onHangup(f: Flow): Promise<void> {
 function chooseHearing(f: Flow, texts: readonly string[]): Hearing {
 	const { s, env } = f;
 	const asking = s.dialogue.asking.what;
-	const ctx = {
+	// «2 月 8 日はいかがですか» と聞いた後の «じゃあ 12 日で» は、2 月 12 日
+	const offered = "options" in s.dialogue.asking ? s.dialogue.asking.options[0] : null;
+	const ctx: HearContext = {
 		store: env.store,
 		nowMs: env.nowMs,
 		asking,
-		near: s.draft.serviceDate ?? s.target?.serviceDate ?? null,
+		near:
+			s.draft.serviceDate ??
+			s.target?.serviceDate ??
+			((asking === "dateCheck" || asking === "dateChoice") && typeof offered === "string" ? offered : null),
+		scopes: s.dialogue.dateScopes,
+		allergies: s.draft.allergies,
+		isAllergyOpen: s.draft.requests.includes(NOTES.allergyUnsure),
 	};
 	const all = texts.map((text) => hear(text, ctx));
 	const [first] = all;
@@ -233,11 +292,39 @@ function chooseHearing(f: Flow, texts: readonly string[]): Hearing {
 
 // ---- どの状態でも効くこと ----------------------------------------------------------
 
+/** «ちょっと待ってください、確認します»。考えている人に «もう一度お願いします» と言わない */
+const WAIT =
+	/待って|待ち(?:くだ|いただ)|お待ち|確認し(?:ます|てみ|てから|てき)|聞いて(?:み|き)ます|調べ(?:ます|てみ)|見てみます/;
+/** «お待たせしました»。戻ってきた合図なので、同じことをもう一度聞く */
+const BACK = /お待たせ|おまたせ/;
+
+function handleWaiting(f: Flow): boolean {
+	const { s, h } = f;
+	const { asking } = s.dialogue;
+	const { plain } = h.text;
+	// «確認します» はアレルギーが分からないという返事でもあるが、電話口で確かめているなら待つ
+	const { allergies } = h;
+	const isLooking = allergies?.isUnsure === true && allergies.items.length === 0 && WAIT.test(plain);
+	const isOther = hasFacts(isLooking ? { ...h, allergies: null } : h) || h.purpose !== null || h.question !== null;
+	if (isOther || /後で|あとで|後日/.test(plain) || h.reply === "yes" || h.reply === "no") return false;
+	if (BACK.test(plain)) {
+		// 復唱の途中で待ってもらっていたら、もう一度読んでから返事をもらう（changeWhat が受ける）
+		if (asking.what === "changeWhat" || asking.what === "readback") return false;
+		repeatQuestion(f);
+		return true;
+	}
+	if (!WAIT.test(plain)) return false;
+	if (asking.what === "readback") s.dialogue.asking = { what: "changeWhat" };
+	tell(f, JA.takeYourTime);
+	return true;
+}
+
 async function handleAnytime(f: Flow): Promise<boolean> {
 	const { s, h } = f;
 	const { asking } = s.dialogue;
 	// 伝言の中身に «店長に» や «遅れる» が入っていても、伝言として受ける
 	if (asking.what === "messageBody" || asking.what === "messagePhone") return false;
+	if (handleWaiting(f)) return true;
 	switch (h.purpose) {
 		case "tampering":
 			tell(f, JA.onlyBookings);
@@ -288,6 +375,14 @@ async function handleAnytime(f: Flow): Promise<boolean> {
 	}
 	return false;
 }
+
+/** «予約が取れているか確認したい» */
+const isChecking = (plain: string): boolean =>
+	/確認|確かめ|(?:取れて|とれて|入って|できて)(?:い)?(?:る|ます)/.test(plain);
+
+/** 予約の中身は電話で読み上げない（発信者の番号は偽装できる）。店の人から伝える */
+const handOffCheck = (f: Flow): Promise<void> =>
+	handOff(f, { kind: "callback", line: null, isUrgent: false, body: "ご予約の内容の確認のご希望です。" });
 
 async function takeLateNote(f: Flow, minutes: number | null): Promise<void> {
 	const { env } = f;
@@ -391,14 +486,29 @@ function givesUp(f: Flow): boolean {
 	return f.s.purpose === "change" && /そのまま(?:で|に)|変え(?:なくて|ないで)/.test(plain);
 }
 
+/** 用件の途中で、ほかに何も言わずにやめると言ったか */
+function canGiveUp(f: Flow): boolean {
+	const { asking } = f.s.dialogue;
+	const isBetween = isBetweenPurposes(asking) || asking.what === "messageBody" || asking.what === "messagePhone";
+	return f.s.purpose !== null && !isBetween && givesUp(f) && !hasFacts(f.h);
+}
+
+/** 1 つの用件が終わり、次の用件を聞いているところか */
+const isBetweenPurposes = ({ what }: Asking): boolean =>
+	what === "purpose" || what === "anythingElse" || what === "bookAfterAnswer" || what === "existing";
+
 /** 直前の質問への返事を受け取る。会話を進め終えたら true */
 async function handleAnswer(f: Flow): Promise<boolean> {
 	const { s, h, env } = f;
 	const { draft: d, dialogue } = s;
 	const { asking } = dialogue;
 	const plain = h.text.plain;
-	const isYes = h.reply === "yes";
-	const isNo = h.reply === "no";
+	// «キャンセル待ちになさいますか»«7 時半でしたらご用意できます» への «結構です» は断り。
+	// 復唱への «はい、結構です» とは違う
+	const isOffered = asking.what === "bookAfterAnswer" || asking.what === "waitlist" || asking.what === "slot";
+	const isDeclined = isOffered && /^(?:いえ|いや|はい|じゃあ|では|なら|もう|、)*(?:結構|けっこう)/.test(plain);
+	const isYes = h.reply === "yes" && !isDeclined;
+	const isNo = h.reply === "no" || isDeclined;
 	const touch = () => {
 		f.touched = true;
 	};
@@ -408,16 +518,20 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 		case "dateChoice": {
 			const { options } = asking;
 			const setDate = (date: string) => {
-				setServiceDate(f, date, asking.what === "dateChoice");
+				// «1 月 9 日でよろしいですか» に «はい» なら、もう言い直さない
+				setServiceDate(f, date, asking.what === "dateChoice" || date !== options[0]);
 				h.date = { kind: "none" };
 				touch();
 			};
 			if (h.date.kind === "ambiguous") {
 				const heard = h.date;
 				const agreed = options.filter((date) =>
-					heard.why === "too_wide" ? weekOf(date) === heard.options[0] : heard.options.includes(date),
+					heard.why === "too_wide" ? isInScopes(date, heard.scopes ?? []) : heard.options.includes(date),
 				);
-				if (agreed.length === 1) setDate(agreed[0]);
+				// «いえ、その次の週です» は 1 日に決まっても、日付そのものは言われていない。挙げて確かめる
+				if (agreed.length === 1 && heard.why === "too_wide" && agreed[0] !== options[0])
+					h.date = { kind: "ambiguous", options: agreed, why: "around", spans: heard.spans };
+				else if (agreed.length === 1) setDate(agreed[0]);
 				return false;
 			}
 			if (h.date.kind !== "none") return false;
@@ -502,10 +616,12 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 				}
 			}
 			if (h.party.kind !== "none") return false;
+			// «はい、います»«子どもがいます»
+			const hasChildren = isYes || /(?:い|居|お)り?ます|連れて/.test(plain);
 			if (isNo || /大人だけ|おとなだけ|全員大人|大丈夫/.test(plain)) {
 				d.childCount = 0;
 				touch();
-			} else if (isYes && asking.what === "children") {
+			} else if (hasChildren && asking.what === "children") {
 				ask(f, { what: "childCount" }, JA.askChildCount);
 				return true;
 			}
@@ -534,7 +650,8 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 		}
 		case "name": {
 			if (h.name) {
-				if (!h.name.isKnown) {
+				// ほかのことも一緒に言われたら、受け終えてから進む。名前は復唱でもう一度言う
+				if (!h.name.isKnown && !hasFacts({ ...h, name: null })) {
 					ask(f, { what: "nameCheck", name: h.name.name }, JA.checkName(h.name.name));
 					return true;
 				}
@@ -552,13 +669,14 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 				touch();
 				return false;
 			}
-			if (isYes) {
+			// «はい、あと窓側がいいです» の «はい» は、名前への返事
+			if (isYes || (hasFacts(h) && /^(?:はい|ええ|うん)/.test(plain))) {
 				d.guestName = asking.name;
 				markAsked(d, "name");
 				touch();
 				return false;
 			}
-			if (hasFacts(h)) return false;
+			if (hasFacts(h) || h.purpose !== null || h.question !== null) return false;
 			return missName(f);
 		}
 		case "callerPhone": {
@@ -589,12 +707,7 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 			if (h.phone.kind === "invalid" || (asking.what === "phoneCheck" && isNo && !hasFacts(h))) {
 				dialogue.misses += 1;
 				if (dialogue.misses >= MAX_MISSES) {
-					await handOff(f, {
-						kind: "callback",
-						line: null,
-						isUrgent: false,
-						body: "お電話番号を聞き取れませんでした。",
-					});
+					await giveUp(f, "callback", null, "お電話番号を聞き取れませんでした。");
 					return true;
 				}
 				ask(f, { what: "phone" }, h.phone.kind === "invalid" ? phoneProblem(h) : JA.askPhone);
@@ -608,13 +721,15 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 				touch();
 				return false;
 			}
-			if (isYes) {
+			// «はい、あります»
+			if (isYes || /^(?:はい|ええ|うん|、)*(?:あり|ある|い(?:ます|る))/.test(plain)) {
 				ask(f, asking, JA.askAllergyItems);
 				return true;
 			}
 			return false;
 		}
 		case "slot":
+			if (isDeclined) h.reply = "no";
 			return answerOffers(f, asking.options);
 		case "waitlist": {
 			if (h.purpose === "waitlist" || (isYes && !hasFacts(h))) {
@@ -676,15 +791,37 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 			}
 			return false;
 		}
+		case "existing": {
+			if (h.purpose === "change" || h.purpose === "cancel") {
+				await startFinding(f, h.purpose, true);
+				return true;
+			}
+			if (h.purpose === "create" || h.purpose === "availability" || h.purpose === "waitlist") return false;
+			if (h.question !== null) return false;
+			if (isChecking(plain)) {
+				await handOffCheck(f);
+				return true;
+			}
+			if (hasFacts(h) || (isYes && !env.store.allowCancel)) {
+				// «8 時にしたいんです»。言い方が «変更» でなくても、中身を言えば変更
+				await startFinding(f, "change", true);
+				return true;
+			}
+			if (isNo || h.purpose === "goodbye") {
+				ask(f, { what: "anythingElse" }, JA.anythingElse);
+				return true;
+			}
+			return false;
+		}
 		case "identity": {
 			collectEvidence(f, h, h.text);
 			await advance(f);
 			return true;
 		}
 		case "changeWhat": {
-			if (hasFacts(h)) return false;
-			// «あ、やっぱりそれで合ってます»
-			if (isYes && latestReadback(s)) {
+			if (hasFacts(h) || h.purpose !== null || h.question !== null) return false;
+			// «あ、やっぱりそれで合ってます»«お待たせしました、大丈夫です»。もう一度読んでから «はい» をもらう
+			if ((isYes || BACK.test(plain) || /大丈夫|合って|間違いない/.test(plain)) && latestReadback(s)) {
 				await advance(f);
 				return true;
 			}
@@ -860,12 +997,7 @@ async function answerReadback(f: Flow): Promise<boolean> {
 		}
 		dialogue.cutReadbacks += 1;
 		if (dialogue.cutReadbacks >= MAX_MISSES) {
-			await handOff(f, {
-				kind: "callback",
-				line: null,
-				isUrgent: false,
-				body: "復唱を最後まで聞いていただけませんでした。",
-			});
+			await giveUp(f, "callback", null, "復唱を最後まで聞いていただけませんでした。");
 			return true;
 		}
 		tell(f, JA.readbackAgain);
@@ -879,18 +1011,18 @@ async function answerReadback(f: Flow): Promise<boolean> {
 	}
 	if (readback.kind !== "cancel" && (h.purpose === "cancel" || (givesUp(f) && !hasFacts(h)))) return abandonDraft(f);
 	if (h.question !== null) return false;
-	if (answer === "unclear" && !hasFacts(h)) {
-		dialogue.misses += 1;
-		if (dialogue.misses >= MAX_MISSES) {
-			await handOff(f, {
-				kind: "callback",
-				line: null,
-				isUrgent: false,
-				body: "ご予約の内容に、はっきりしたお返事をいただけませんでした。",
-			});
+	if ((answer === "unclear" || answer === "unknown") && !hasFacts(h)) {
+		const misses = dialogue.misses + 1;
+		dialogue.misses = misses;
+		if (misses >= MAX_MISSES) {
+			await giveUp(f, "callback", null, "ご予約の内容に、はっきりしたお返事をいただけませんでした。");
 			return true;
 		}
-		tell(f, JA.yesOrNo);
+		if (answer === "unknown") {
+			tell(f, JA.readbackOnceMore);
+			await startReadback(f);
+			dialogue.misses = misses;
+		} else tell(f, JA.yesOrNo);
 		return true;
 	}
 	if (readback.kind === "cancel") {
@@ -924,9 +1056,10 @@ async function answerReadback(f: Flow): Promise<boolean> {
 async function abandonDraft(f: Flow): Promise<true> {
 	const { s, env } = f;
 	await dropHold(s, env);
-	tell(f, s.purpose === "change" ? JA.keptAsIs : JA.abandonedDraft);
+	tell(f, s.purpose === "change" || s.purpose === "cancel" ? JA.keptAsIs : JA.abandonedDraft);
 	s.purpose = null;
 	s.draft = { ...EMPTY_DRAFT };
+	s.dialogue.dateScopes = [];
 	s.target = null;
 	s.duplicate = "none";
 	s.outcome ??= "info";
@@ -939,16 +1072,26 @@ async function abandonDraft(f: Flow): Promise<true> {
 async function handleRest(f: Flow): Promise<void> {
 	const { s, h } = f;
 	const { asking } = s.dialogue;
-	const isFresh = asking.what === "purpose" || asking.what === "anythingElse" || asking.what === "bookAfterAnswer";
+	const isFresh = isBetweenPurposes(asking);
+	const isExisting = h.purpose === "existing" && isFresh;
 
-	if (s.purpose !== null && !isFresh && givesUp(f) && !hasFacts(h)) return void (await abandonDraft(f));
-	if (h.question && !f.touched) {
+	if (canGiveUp(f)) return void (await abandonDraft(f));
+	if (h.question && (!f.touched || h.question.kind === "fact")) {
 		await answerQuestion(f);
-		// 質問だけなら、答えて元の質問へ戻る
-		if (h.date.kind === "none" && h.time.kind === "none" && h.party.kind === "none") {
+		// 質問だけなら、答えて元の質問へ戻る。«個室はありますか» の «個室» は、選んだとは限らない
+		const isOnlyQuestion =
+			!f.touched &&
+			!isExisting &&
+			h.date.kind === "none" &&
+			h.time.kind === "none" &&
+			h.party.kind === "none" &&
+			h.phone.kind === "none" &&
+			h.name === null &&
+			h.allergies === null;
+		if (isOnlyQuestion) {
 			// 答えの中の時刻に «はい» と言ったのかもしれないので、復唱は初めからやり直す
 			if (asking.what === "readback") return startReadback(f);
-			if (s.purpose !== null && !isFresh) repeatQuestion(f);
+			if ((s.purpose !== null && !isFresh) || asking.what === "existing") repeatQuestion(f);
 			else ask(f, { what: "bookAfterAnswer" }, JA.bookToo);
 			s.outcome ??= s.purpose === null ? "info" : null;
 			return;
@@ -961,6 +1104,12 @@ async function handleRest(f: Flow): Promise<void> {
 		return startFinding(f, "cancel");
 	}
 	if (h.purpose === "change" && isFresh) return startFinding(f, "change");
+	if (isExisting) {
+		s.evidence = NO_EVIDENCE;
+		collectEvidence(f, h, h.text);
+		if (isChecking(h.text.plain)) return handOffCheck(f);
+		return ask(f, { what: "existing" }, JA.askChangeOrCancel);
+	}
 	if (isFresh && s.written.length > 0 && hasFacts(h) && h.purpose !== "create" && s.target)
 		return startFinding(f, "change");
 	if (h.purpose === "waitlist" && s.purpose !== "waitlist") {
@@ -1004,6 +1153,7 @@ function resetDraft(f: Flow): void {
 	s.target = null;
 	s.duplicate = "none";
 	s.dialogue.pending = [];
+	s.dialogue.dateScopes = [];
 }
 
 async function answerQuestion(f: Flow): Promise<void> {
@@ -1023,7 +1173,10 @@ function retract(f: Flow): void {
 	const { draft: d, dialogue } = f.s;
 	const fields = dialogue.restated;
 	dialogue.restated = [];
-	if (fields.includes("date")) d.serviceDate = null;
+	if (fields.includes("date")) {
+		d.serviceDate = null;
+		dialogue.dateScopes = [];
+	}
 	if (fields.includes("time")) {
 		d.minute = null;
 		d.timeWords = null;
@@ -1047,7 +1200,7 @@ async function miss(f: Flow): Promise<void> {
 	const { dialogue, draft } = f.s;
 	dialogue.misses += 1;
 	if (dialogue.misses >= MAX_MISSES) {
-		return handOff(f, { kind: "callback", line: null, isUrgent: false, body: "お話を聞き取れませんでした。" });
+		return giveUp(f, "callback", null, "お話を聞き取れませんでした。");
 	}
 	if (dialogue.misses === 1) return tell(f, JA.again);
 	// 2 回目は、選べる形・言い方の例に変える
@@ -1133,6 +1286,8 @@ function repeatQuestion(f: Flow): void {
 			}
 			case "bookAfterAnswer":
 				return JA.bookToo;
+			case "existing":
+				return JA.askChangeOrCancel;
 			case "identity":
 				return identityQuestion(f.s);
 			case "changeWhat":
@@ -1153,8 +1308,9 @@ function repeatQuestion(f: Flow): void {
 // ---- 下書きへ入れる ----------------------------------------------------------------
 
 function setServiceDate(f: Flow, date: string, restates: boolean): void {
-	const { draft: d } = f.s;
+	const { draft: d, dialogue } = f.s;
 	d.serviceDate = date;
+	dialogue.dateScopes = [];
 	if (restates) f.changed.add("date");
 }
 
@@ -1169,9 +1325,16 @@ function merge(f: Flow): boolean {
 		if (h.date.value !== d.serviceDate) setServiceDate(f, h.date.value, true);
 		else f.touched = true;
 	} else if (h.date.kind === "ambiguous") {
-		const { options, why } = h.date;
-		if (why === "too_wide") questions.push({ asking: { what: "date" }, words: JA.narrowDate });
-		else if (why === "mismatch" || why === "several") {
+		const { options, why, scopes = [] } = h.date;
+		if (why === "too_wide") {
+			if (d.serviceDate !== null && isInScopes(d.serviceDate, scopes)) f.touched = true;
+			else {
+				// «来週» までは分かった。次の «9 日»«金曜» は、この幅の中で読む
+				d.serviceDate = null;
+				s.dialogue.dateScopes = scopes;
+				questions.push({ asking: { what: "date" }, words: JA.narrowDate });
+			}
+		} else if ((why === "mismatch" || why === "several") && options.length > 1) {
 			questions.push({ asking: { what: "dateChoice", options }, words: JA.chooseDate(options, why === "mismatch") });
 		} else questions.push({ asking: { what: "dateCheck", options }, words: JA.checkDate(options[0]) });
 	} else if (h.date.kind === "invalid") {
@@ -1219,6 +1382,15 @@ function merge(f: Flow): boolean {
 		}
 		f.touched = true;
 	} else if (h.seat.kind === "ambiguous") questions.push({ asking: { what: "seat" }, words: JA.askSeat(store) });
+	else if (h.seat.kind === "invalid") {
+		// «個室はいりません»«カウンターは避けたい»。残りのどれがよいかは言っていないので、選ばない
+		const refused = h.seat.refused ?? [];
+		if (d.seatTypeId !== null && refused.includes(d.seatTypeId)) d.seatTypeId = null;
+		if (/嫌|いや|避け|さけ|苦手|だめ|駄目|以外|無理|ng/.test(h.text.plain))
+			addRequest(f, NOTES.avoidsSeat(store, refused));
+		markAsked(d, "seat");
+		f.touched = true;
+	}
 
 	if (h.course.kind === "value") {
 		const courseId = h.course.value === NO_COURSE ? null : h.course.value;
@@ -1235,6 +1407,19 @@ function merge(f: Flow): boolean {
 			asking: { what: "courseCheck", options },
 			words: options.length === 1 ? JA.checkCourse(store, options[0]) : JA.chooseCourse(store, options),
 		});
+	} else if (h.course.kind === "invalid") {
+		const refused = h.course.refused ?? [];
+		const { what } = s.dialogue.asking;
+		const isChosen = d.courseId !== null && refused.includes(d.courseId);
+		if (isChosen) d.courseId = null;
+		// «8 品はやめて»«3 品のコースで»。代わりを決めずに、登録のある中から選んでもらう
+		if (isChosen || h.course.why === "unknown" || what === "course" || what === "courseCheck") {
+			d.asked = d.asked.filter((item) => item !== "course");
+			questions.push({
+				asking: { what: "course" },
+				words: JA.askCourse(store, store.ask.course === "required"),
+			});
+		} else f.touched = true;
 	}
 
 	if (h.name && h.name.isKnown && h.name.name !== d.guestName) setName(f, h.name.name);
@@ -1245,18 +1430,8 @@ function merge(f: Flow): boolean {
 		f.touched = true;
 	} else if (h.phone.kind === "invalid") questions.push({ asking: { what: "phone" }, words: phoneProblem(h) });
 
-	if (h.allergies && h.allergies.items.length > 0) {
-		const added = h.allergies.items.filter((item) => !d.allergies.includes(item));
-		if (added.length > 0) {
-			d.allergies = [...d.allergies, ...added];
-			tell(f, JA.allergyNoted(added));
-		}
-		markAsked(d, "allergies");
-	} else if (h.allergies) markAsked(d, "allergies");
-	if (h.wish !== null && !d.requests.includes(h.wish)) {
-		d.requests = [...d.requests, h.wish];
-		tell(f, JA.noted);
-	}
+	mergeAllergies(f);
+	if (h.wish !== null) addRequest(f, h.wish);
 
 	if (questions.length === 0) return false;
 	const [first, ...later] = questions;
@@ -1264,6 +1439,37 @@ function merge(f: Flow): boolean {
 	restate(f);
 	ask(f, first.asking, first.words);
 	return true;
+}
+
+/** 約束できない希望を控える。もう控えてあれば何も言わない */
+function addRequest(f: Flow, request: string): void {
+	const { draft: d } = f.s;
+	if (d.requests.includes(request)) return;
+	d.requests = [...d.requests, request];
+	tell(f, JA.noted);
+}
+
+function mergeAllergies(f: Flow): void {
+	const { draft: d } = f.s;
+	const { allergies } = f.h;
+	if (!allergies) return;
+	const { items, cleared = [], isUnsure = false } = allergies;
+	// «えびじゃなくてかにです»«卵は大丈夫でした»。前の控えに «無い» と言われただけでは消さない
+	// （«ほかにはありません» かもしれない）
+	d.allergies = d.allergies.filter((item) => !cleared.includes(item));
+	const added = items.filter((item) => !d.allergies.includes(item));
+	// 控えてある品をもう一度言っただけでも、聞き取れている
+	if (items.length > 0 || cleared.length > 0) f.touched = true;
+	if (added.length > 0) {
+		d.allergies = [...d.allergies, ...added];
+		tell(f, JA.allergyNoted(added));
+	}
+	const isNoted = d.requests.includes(NOTES.allergyUnsure);
+	if (isUnsure && !isNoted) {
+		d.requests = [...d.requests, NOTES.allergyUnsure];
+		tell(f, JA.allergyUnsure);
+	} else if (!isUnsure && isNoted) d.requests = d.requests.filter((request) => request !== NOTES.allergyUnsure);
+	markAsked(d, "allergies");
 }
 
 function mergeParty(f: Flow, questions: { asking: Asking; words: Spoken }[]): void {
@@ -1310,20 +1516,25 @@ function mergeParty(f: Flow, questions: { asking: Asking; words: Spoken }[]): vo
 	} else if (h.party.kind === "ambiguous") {
 		const totals = h.party.options.flatMap((o) => (o.kind === "total" ? [o] : []));
 		const biggest = totals[totals.length - 1];
-		if (h.party.why === "range" && totals.length === 2 && biggest.partySize <= env.store.maxParty) {
-			// «4、5 人» は多いほうで席を見る。足りないほうへ外すと、当日座れない
+		if (h.party.why === "range" && totals.length > 0) {
+			// «4、5 人»«4 人以上» は多いほうで席を見る。足りないほうへ外すと、当日座れない
 			setParty(biggest.partySize, null);
 			f.changed.delete("party");
 			f.touched = true;
-			tell(f, JA.rangeParty(biggest.partySize));
-		} else if (h.party.why === "with_children") {
-			const options = totals.map((o) => ({ partySize: o.partySize, childCount: o.childCount ?? 0 }));
+			// 多すぎれば、この後で店の人へ回す
+			if (biggest.partySize <= env.store.maxParty) tell(f, JA.rangeParty(biggest.partySize));
+		} else if ((h.party.why === "with_children" || h.party.why === "with_speaker") && totals.length > 0) {
+			const isWithChildren = h.party.why === "with_children";
+			const options = totals.map((o) => ({
+				partySize: o.partySize,
+				childCount: isWithChildren ? (o.childCount ?? 0) : o.childCount,
+			}));
 			questions.push({
 				asking: { what: "partyCheck", options },
 				words: JA.checkParty(options[0].partySize, options[0].childCount),
 			});
 		} else questions.push({ asking: { what: "party" }, words: JA.againParty });
-	}
+	} else if (h.party.kind === "invalid") questions.push({ asking: { what: "party" }, words: JA.againParty });
 }
 
 /** この発言で決まったことを言い直す */
@@ -1426,7 +1637,7 @@ function settleWhen(f: Flow, needsTime: boolean): boolean {
 		resolved.guess > last.lastEntryMinute && resolved.guess <= Math.max(last.endMinute, last.lastEntryMinute + 120);
 	return isJustAfter
 		? stop({ what: "timeCheck", options: [last.lastEntryMinute] }, JA.lastEntry(last.lastEntryMinute))
-		: stop({ what: "time" }, JA.outsideHours(periods));
+		: stop({ what: "time" }, JA.outsideHours(d.serviceDate, periods));
 }
 
 async function advanceBooking(f: Flow): Promise<void> {
@@ -1541,7 +1752,7 @@ async function refuse(f: Flow, refusal: SlotRefusal, wasLost: boolean): Promise<
 	}
 	if (!isFullReason(reason)) {
 		d.minute = null;
-		return ask(f, { what: "time" }, JA.outsideHours(openPeriods(store, asked.serviceDate)));
+		return ask(f, { what: "time" }, JA.outsideHours(asked.serviceDate, openPeriods(store, asked.serviceDate)));
 	}
 	if (s.purpose === "change") tell(f, JA.keptAsIs);
 	return ask(f, { what: "waitlist" }, JA.fullNoOffer(asked.serviceDate));
@@ -1627,14 +1838,27 @@ async function commit(f: Flow, readbackId: string): Promise<void> {
 
 // ---- 変更・取消の相手を探す ----------------------------------------------------------
 
-/** «9 日の 7 時に予約した佐藤ですが、8 時に変えて» を、探す手がかりと変えたい中身に分ける */
+/**
+ * «9 日の 7 時に予約した佐藤ですが、8 時に変えて» を、探す手がかりと変えたい中身に分ける。
+ * «予約» と言わない «9 日の 7 時を 8 時に» も、«を・から» の前を元の予約とみなす。
+ */
 function splitChange(text: SpeechText): { who: SpeechText; what: SpeechText } | null {
-	const m = /^(.*予約)(?:を(?!し)|の(?!変更)|なん|した|して(?:い)?(?:る|た|ます)|している|が|は)(.*)$/.exec(text.raw);
-	if (!m) return null;
-	return { who: readSpeech(m[1]), what: readSpeech(m[2]) };
+	const m =
+		/^(.*予約)(?:を(?!し)|の(?!変更)|なん|した|して(?:い)?(?:る|た|ます)|している|が|は|、)(.*)$/.exec(text.raw) ??
+		/^(.*[日時分半曜])(?:から|を)(.+)$/.exec(text.raw);
+	if (m) return { who: readSpeech(m[1]), what: readSpeech(m[2]) };
+	// «9 日の 7 時に行けなくなったので、8 時に変えて»。«1 人来られなくなって» は人数の話なので分けない
+	const lost = PARTY_CHANGE.test(text.plain) ? null : CANNOT_COME.exec(text.raw);
+	const rest =
+		lost &&
+		text.raw
+			.slice(lost.index + lost[0].length)
+			.replace(/^(?:ました|った|って|しまっ?|た|て)*(?:ので|んで|から|けど|、)*/, "");
+	return lost && rest ? { who: readSpeech(text.raw.slice(0, lost.index)), what: readSpeech(rest) } : null;
 }
 
-async function startFinding(f: Flow, purpose: "change" | "cancel"): Promise<void> {
+/** keepsEvidence は、«9 日に予約した佐藤ですが» と先に言われていて、いま «変更です» と答えたとき */
+async function startFinding(f: Flow, purpose: "change" | "cancel", keepsEvidence = false): Promise<void> {
 	const { s, h, env } = f;
 	s.purpose = purpose;
 	const isAllowed = purpose === "change" ? env.store.allowChange : env.store.allowCancel;
@@ -1650,16 +1874,19 @@ async function startFinding(f: Flow, purpose: "change" | "cancel"): Promise<void
 	// この通話で取ったばかりの予約なら、本人と分かっている
 	const isKnown = s.target !== null && s.written.some((w) => w.reservationId === s.target!.id);
 	if (!isKnown) s.target = null;
-	s.evidence = NO_EVIDENCE;
+	if (!keepsEvidence) s.evidence = NO_EVIDENCE;
 	s.draft = { ...EMPTY_DRAFT };
-	const ctx = {
+	s.dialogue.dateScopes = [];
+	const ctx: HearContext = {
 		store: env.store,
 		nowMs: env.nowMs,
-		asking: "purpose" as const,
-		near: isKnown ? s.target!.serviceDate : null,
+		asking: "purpose",
+		near: isKnown ? s.target!.serviceDate : s.evidence.serviceDate,
 	};
 	if (purpose === "cancel") {
-		if (!isKnown) collectEvidence(f, h, h.text);
+		// «9 日行けなくなりました» の 9 日は «だめな日» ではなく、取り消す予約の日
+		const said = CANNOT_COME.test(h.text.raw) ? hear(h.text.raw.replace(CANNOT_COME, "、"), ctx) : h;
+		if (!isKnown) collectEvidence(f, said, h.text);
 		return advance(f);
 	}
 	const split = splitChange(h.text);
@@ -1667,8 +1894,13 @@ async function startFinding(f: Flow, purpose: "change" | "cancel"): Promise<void
 		collectEvidence(f, hear(split.who, ctx), h.text);
 		f.h = hear(split.what, ctx);
 	} else {
-		if (!isKnown) collectEvidence(f, { ...h, date: { kind: "none" }, time: { kind: "none" } }, h.text);
 		f.h = hear(h.text, ctx);
+		// «9 日、1 人減ります»«7 時のを 30 分遅く»。増減やずらしだけを言う人の日時は、元の予約のこと
+		const isRelative = h.timeShift !== null || (h.party.kind === "value" && h.party.value.kind === "delta");
+		if (!isKnown) {
+			collectEvidence(f, isRelative ? h : { ...h, date: { kind: "none" }, time: { kind: "none" } }, h.text);
+			if (isRelative) f.h = { ...f.h, date: { kind: "none" }, time: { kind: "none" } };
+		}
 	}
 	f.h.name = null;
 	f.h.phone = { kind: "none" };
@@ -1677,15 +1909,28 @@ async function startFinding(f: Flow, purpose: "change" | "cancel"): Promise<void
 	return advance(f);
 }
 
+/** «27 日»。«3 日後» や «明日» は 1 日に決まる */
+const DAY_ONLY = /\d日(?!後|間|以|前)|^、?\d{1,2}(?:$|[、。]|です)/;
+const SAYS_MORE_THAN_DAY = /月|週|曜|\/|今日|明日|あした|あさって|明後日|翌/;
+
 function collectEvidence(f: Flow, h: Hearing, whole: SpeechText): void {
 	const { s } = f;
 	const name =
 		h.name ?? hearName(whole) ?? (s.dialogue.asking.what === "identity" ? hearName(whole, { isAsked: true }) : null);
 	const code = hearBookingCode(whole);
+	// «来週の予約です» → «金曜です»
+	const isDayOnly =
+		h.date.kind === "value" &&
+		s.dialogue.dateScopes.length === 0 &&
+		DAY_ONLY.test(whole.plain) &&
+		!SAYS_MORE_THAN_DAY.test(whole.plain);
+	if (h.date.kind === "ambiguous" && h.date.why === "too_wide") s.dialogue.dateScopes = h.date.scopes ?? [];
+	else if (h.date.kind === "value") s.dialogue.dateScopes = [];
 	s.evidence = {
 		code: code ?? s.evidence.code,
 		phoneE164: h.phone.kind === "value" ? h.phone.value : s.evidence.phoneE164,
 		serviceDate: h.date.kind === "value" ? h.date.value : s.evidence.serviceDate,
+		isDayOnly: h.date.kind === "value" ? isDayOnly : s.evidence.isDayOnly,
 		minutes: h.time.kind === "value" ? minutesOf(h.time.value) : s.evidence.minutes,
 		guestName: name?.name ?? s.evidence.guestName,
 	};

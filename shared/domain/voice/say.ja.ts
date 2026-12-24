@@ -76,7 +76,10 @@ export function readbackWords(input: {
 		const policy = store.cancelPolicy ? plain(store.cancelPolicy) : EMPTY;
 		return say`${policy}${bookingWords(snapshot, store)}のご予約を取り消します。よろしいですか。`;
 	}
+	// 変更で控えから外すアレルギーは、黙って消さない
+	const dropped = (before?.allergies ?? []).filter((item) => !snapshot.allergies.includes(item));
 	const extras = joinSpoken([
+		dropped.length > 0 ? plain(`アレルギーの「${dropped.join("、")}」は、控えから外します。`) : EMPTY,
 		snapshot.allergies.length > 0 ? plain(`アレルギーは「${snapshot.allergies.join("、")}」と控えました。`) : EMPTY,
 		snapshot.request !== null ? plain(`ご希望は「${snapshot.request}」と店に伝えます。`) : EMPTY,
 	]);
@@ -148,7 +151,9 @@ export const JA = {
 		say`${partyWords(partySize, null)}でお席を見ます。人数は後で変えられます。`,
 	noted: plain("店に申し伝えます。ご用意できるかは、お約束できません。"),
 	allergyNoted: (items: readonly string[]): Spoken =>
-		plain(`「${items.join("、")}」と控えました。対応できるかは、店の者からご連絡します。`),
+		plain(`「${items.join("、")}」と控えました。ご予約が決まりましたら、対応できるかを店の者からご連絡します。`),
+	allergyUnsure: plain("かしこまりました。アレルギーは確認中と、店に伝えます。"),
+	takeYourTime: plain("はい、お待ちしております。"),
 
 	// ---- 聞く ----
 	askPurpose: plain("ご予約でしょうか。ご用件をどうぞ。"),
@@ -181,8 +186,11 @@ export const JA = {
 	checkTime: (minute: number): Spoken => say`${timeWords(minute)}でよろしいですか。`,
 	chooseTime: (minutes: readonly number[]): Spoken =>
 		say`${eitherWords(minutes.map(timeWords))}、どちらになさいますか。`,
-	checkParty: (partySize: number, childCount: number): Spoken =>
-		say`お子さまを入れて、全部で${partyWords(partySize, null)}、うちお子さま${partyWords(childCount, null)}でよろしいですか。`,
+	/** childCount が null なら、全部の人数だけを確かめる */
+	checkParty: (partySize: number, childCount: number | null): Spoken =>
+		childCount === null
+			? say`お話しの方も入れて、全部で${partyWords(partySize, null)}でよろしいですか。`
+			: say`お子さまを入れて、全部で${partyWords(partySize, null)}、うちお子さま${partyWords(childCount, null)}でよろしいですか。`,
 	checkCourse: (store: VoiceStore, id: string): Spoken => plain(`${courseName(store, id)}でよろしいですか。`),
 	chooseCourse: (store: VoiceStore, ids: readonly string[]): Spoken =>
 		plain(`${ids.map((id) => courseName(store, id)).join("と、")}、どちらになさいますか。`),
@@ -200,8 +208,9 @@ export const JA = {
 		near.length === 0
 			? say`${dateWords(date)}はお休みです。ほかのお日にちはいかがですか。`
 			: say`${dateWords(date)}はお休みです。${eitherWords(near.map(dateWords))}はいかがですか。`,
-	outsideHours: (periods: readonly ServicePeriod[]): Spoken =>
-		say`その日の受付は、${periodWords(periods)}です。何時がよろしいですか。`,
+	/** 日付も言う。日付のほうが聞き違いなら、客がここで気づける */
+	outsideHours: (date: string, periods: readonly ServicePeriod[]): Spoken =>
+		say`${dateWords(date)}の受付は、${periodWords(periods)}です。何時がよろしいですか。`,
 	lastEntry: (minute: number): Spoken =>
 		say`最終のご入店は${timeWords(minute)}です。${timeWords(minute)}でよろしいですか。`,
 	fullWithOffers: (offers: readonly SlotOffer[], asked: SlotOffer, store: VoiceStore): Spoken =>
@@ -252,6 +261,7 @@ export const JA = {
 	askWhichBooking: plain("ご予約が複数ございます。変更や取消をなさる、お日にちとお時間をお願いします。"),
 	identityFailed: plain("その内容では、ご予約を確かめられませんでした。もう一度お願いします。"),
 	identityLocked: plain("ご予約を確かめられませんでした。"),
+	askChangeOrCancel: plain("ご予約の変更でしょうか、お取り消しでしょうか。"),
 	askChange: plain("どのように変更なさいますか。"),
 	nothingChanged: plain("いまのご予約と同じ内容です。どこを変更なさいますか。"),
 	changeNotAccepted: plain("変更は、店の者が承ります。"),
@@ -313,13 +323,22 @@ export const JA = {
 			? plain("恐れ入ります。「夜の7時」のようにお願いします。")
 			: say`${eitherWords(options.map(timeWords))}、どちらでしょうか。`,
 	againParty: plain("恐れ入ります。「4人」のように、人数だけお願いします。"),
-	noVoice: plain("お声が届いていないようです。ご用件をどうぞ。"),
+	noVoice: plain("お声が届いていないようです。"),
 	noVoiceEnd: plain("お声が聞こえないため、いったん失礼します。またお電話ください。"),
 	readbackAgain: plain("恐れ入ります、最後まで確認させてください。"),
+	/** 復唱の後の一言が読み取れなかった。«はい» だけを促すと、直したかったことが消える */
+	readbackOnceMore: plain("恐れ入ります、もう一度確認いたします。違うところで、止めてください。"),
 	abandonedDraft: plain("承知しました。いまのご予約は、お取りせずに終えます。"),
 	messageFailed: plain("申し訳ございません。ただいま伝言をお受けできません。恐れ入りますが、またお電話ください。"),
 	tooLong: plain("長くなりましたので、店の者が承ります。"),
 	systemDown: plain("申し訳ございません。ただいま予約の台帳を確かめられません。"),
+};
+
+/** 予約の «ご希望» に入れる言葉。復唱でも読み上げる */
+export const NOTES = {
+	allergyUnsure: "アレルギーは確認中",
+	avoidsSeat: (store: VoiceStore, ids: readonly string[]): string =>
+		`${ids.map((id) => seatName(store, id)).join("と")}は避けたい`,
 };
 
 /** 足りない項目を聞く文。規則の会話も、音声モデルに渡す «次に言う文» も、これを使う */

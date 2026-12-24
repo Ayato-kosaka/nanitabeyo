@@ -15,6 +15,7 @@ export const NO_EVIDENCE: IdentityEvidence = {
 	code: null,
 	phoneE164: null,
 	serviceDate: null,
+	isDayOnly: false,
 	minutes: [],
 	guestName: null,
 };
@@ -45,7 +46,11 @@ export function isOwnBooking(
 	evidence: IdentityEvidence,
 	callerPhoneE164: string | null,
 ): boolean {
-	const isDateRight = evidence.serviceDate === booking.serviceDate;
+	const isByCaller = callerPhoneE164 !== null && callerPhoneE164 === booking.guestPhoneE164;
+	// 月を言わない «27 日» は、番号が合っている人のときだけ、ほかの月の 27 日とも合わせる
+	const isDateRight =
+		evidence.serviceDate === booking.serviceDate ||
+		(isByCaller && evidence.isDayOnly && evidence.serviceDate?.slice(8) === booking.serviceDate.slice(8));
 	const isTimeRight = evidence.minutes.includes(booking.minute);
 	const isNameRight =
 		evidence.guestName !== null && booking.guestName !== null && isSameSurname(evidence.guestName, booking.guestName);
@@ -53,8 +58,7 @@ export function isOwnBooking(
 	if (evidence.serviceDate !== null && !isDateRight) return false;
 	if (evidence.minutes.length > 0 && !isTimeRight) return false;
 	if (evidence.code !== null) return evidence.code.toUpperCase() === booking.code.toUpperCase();
-	if (callerPhoneE164 !== null && callerPhoneE164 === booking.guestPhoneE164)
-		return isDateRight || isTimeRight || isNameRight;
+	if (isByCaller) return isDateRight || isTimeRight || isNameRight;
 	return evidence.phoneE164 === booking.guestPhoneE164 && isDateRight && isNameRight;
 }
 

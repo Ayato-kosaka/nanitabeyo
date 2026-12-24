@@ -78,6 +78,7 @@ export function createVoiceSession(input: {
 		evidence: NO_EVIDENCE,
 		identityFailures: 0,
 		messageCount: 0,
+		lastMessage: null,
 		duplicate: "none",
 		turns: [],
 		written: [],
@@ -93,6 +94,8 @@ export function createVoiceSession(input: {
 			silences: 0,
 			nameMisses: 0,
 			cutReadbacks: 0,
+			hasGivenUp: false,
+			dateScopes: [],
 		},
 	};
 }
@@ -316,13 +319,9 @@ export function prepareReadback(
 	const snapshot = snapshotOf(s, kind);
 	if (!snapshot) return null;
 	const before = kind === "change" && s.target ? bookingOf(s.target) : null;
-	const words = readbackWords({
-		kind,
-		snapshot,
-		before,
-		store: env.store,
-		readsAllDigits: kind === "create" && !s.draft.isPhoneChecked,
-	});
+	// 変更で番号も変えたときも、聞き違いのまま «ご連絡先» を書き換えない
+	const readsAllDigits = kind !== "cancel" && !s.draft.isPhoneChecked;
+	const words = readbackWords({ kind, snapshot, before, store: env.store, readsAllDigits });
 	const last = latestReadback(s);
 	const isRepeat = last !== null && last.kind === kind && JSON.stringify(last.snapshot) === JSON.stringify(snapshot);
 	if (last && last.status !== "accepted")
@@ -334,6 +333,7 @@ export function prepareReadback(
 		before,
 		text: words.text,
 		speech: words.speech,
+		readsAllDigits,
 		status: "prepared",
 		spokenSeq: null,
 		misreadCount: isRepeat ? last.misreadCount : 0,
@@ -399,10 +399,12 @@ export async function commitReadback(
 
 	if (answer === null) {
 		s.isUncertain = true;
+		// «対応できるかを店の者からご連絡します» は、書けたと分かったときの伝言でしか届かない
+		const allergies = booking.allergies.length === 0 ? "" : `、アレルギー「${booking.allergies.join("、")}」`;
 		s.outcome = "error";
 		const isNoted = await leaveMessage(s, env, {
 			kind: "unconfirmed",
-			body: `${KIND_NAMES[kind]}の結果を確かめられていません。台帳を見て、お客さまへご連絡ください。${describe(booking)}`,
+			body: `${KIND_NAMES[kind]}の結果を確かめられていません。台帳を見て、お客さまへご連絡ください。${describe(booking)}${allergies}`,
 			isUrgent: true,
 		});
 		return { status: "unknown", isNoted };
@@ -429,7 +431,7 @@ export async function commitReadback(
 	const known = gate.readback.before?.allergies ?? [];
 	const added = kind === "cancel" ? [] : booking.allergies.filter((item) => !known.includes(item));
 	if (added.length > 0) {
-		// «対応できるかは、店の者からご連絡します» と言ってあるので、連絡する仕事を店に渡す
+		// «対応できるかを店の者からご連絡します» と言ってあるので、連絡する仕事を店に渡す
 		await leaveMessage(s, env, {
 			kind: "allergy",
 			body: `アレルギー「${added.join("、")}」に対応できるか、お客さまへご連絡ください。${describe(booking)}`,
@@ -535,21 +537,22 @@ export async function leaveMessage(
 	env: VoiceEnv,
 	message: { kind: MessageKind; body: string; isUrgent: boolean; reservationId?: string | null },
 ): Promise<boolean> {
+	const content = {
+		kind: message.kind,
+		body: message.body.slice(0, 1000),
+		isUrgent: message.isUrgent,
+		phoneE164: phoneOf(s),
+		guestName: s.draft.guestName ?? s.target?.guestName ?? s.evidence.guestName,
+		reservationId: message.reservationId ?? s.target?.id ?? null,
+	};
+	const key = JSON.stringify(content);
+	if (s.lastMessage === key) return true;
 	s.messageCount += 1;
 	const idempotencyKey = `voice:${s.callId}:message:${s.messageCount}`;
-	const send = () =>
-		env.ledger.takeMessage({
-			callId: s.callId,
-			idempotencyKey,
-			kind: message.kind,
-			body: message.body.slice(0, 1000),
-			isUrgent: message.isUrgent,
-			phoneE164: phoneOf(s),
-			guestName: s.draft.guestName ?? s.target?.guestName ?? s.evidence.guestName,
-			reservationId: message.reservationId ?? s.target?.id ?? null,
-		});
+	const send = () => env.ledger.takeMessage({ callId: s.callId, idempotencyKey, ...content });
 	try {
 		await send().catch(send);
+		s.lastMessage = key;
 		return true;
 	} catch {
 		return false;

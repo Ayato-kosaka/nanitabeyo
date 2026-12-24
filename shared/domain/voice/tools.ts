@@ -405,7 +405,7 @@ function readTime(time: string, date: string, env: VoiceEnv): { minute: number }
 	if (resolved.kind === "ambiguous") {
 		return no("check_time", JA.chooseTime(resolved.options), { near_times: resolved.options.map(formatMinute) });
 	}
-	return no("out_of_hours", JA.outsideHours(periods));
+	return no("out_of_hours", JA.outsideHours(date, periods));
 }
 
 const describeDraft = (d: VoiceDraft) => ({
@@ -529,7 +529,10 @@ function updateDraft(s: VoiceSession, args: Args, env: VoiceEnv): VoiceToolResul
 		const added = (args.allergies as string[])
 			.map((item) => item.trim())
 			.filter((item) => item !== "" && !d.allergies.includes(item));
-		d.allergies = [...d.allergies, ...added];
+		// «えびは大丈夫でした» と、いま客が言ったものだけを外す。モデルの申告だけでは外さない
+		const heard = [...s.turns].reverse().find((t) => t.speaker === "caller")?.text ?? "";
+		const cleared = hearAllergies(readSpeech(heard), { isAsked: true })?.cleared ?? [];
+		d.allergies = [...d.allergies.filter((item) => !cleared.includes(item)), ...added];
 		markAsked(d, "allergies");
 		if (added.length > 0) say = JA.allergyNoted(added);
 	}
@@ -576,7 +579,7 @@ function refusedSlot(refusal: SlotRefusal, slot: VoiceSlot, wasLost: boolean, en
 		return no(isFullReason(reason) ? "full" : "closed", words(refusal.alternatives, slot, store), data);
 	}
 	if (isFullReason(reason)) return no("full", JA.fullNoOffer(slot.serviceDate), data);
-	return no("closed", JA.outsideHours(openPeriods(store, slot.serviceDate)), data);
+	return no("closed", JA.outsideHours(slot.serviceDate, openPeriods(store, slot.serviceDate)), data);
 }
 
 async function checkAvailability(s: VoiceSession, args: Args, env: VoiceEnv): Promise<VoiceToolResult> {
@@ -749,6 +752,7 @@ async function findReservations(s: VoiceSession, args: Args, env: VoiceEnv): Pro
 		code: (args.code as string | undefined)?.trim() || evidence.code,
 		phoneE164: phone?.ok ? phone.e164 : evidence.phoneE164,
 		serviceDate: (args.date as string | undefined) ?? evidence.serviceDate,
+		isDayOnly: false,
 		minutes: time === null ? evidence.minutes : [time[0] * 60 + time[1]],
 		guestName: args.name === undefined ? evidence.guestName : readName(args.name as string),
 	};

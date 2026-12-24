@@ -41,6 +41,7 @@ function readbackOf(kind: ReadbackKind, snapshot: BookingSnapshot, before: Booki
 		snapshot,
 		before,
 		...words,
+		readsAllDigits: false,
 		status: "spoken",
 		spokenSeq: 1,
 		misreadCount: 0,
@@ -106,6 +107,9 @@ test("条件が 1 つ欠けるごとに、その理由で拒む", () => {
 		["no_answer", { turns: [{ ...answer, seq: 0 }, spoken] }],
 		["not_yes", { turns: [spoken, { ...answer, text: "うーん" }] }],
 		["not_yes", { turns: [spoken, { ...answer, text: "結構です" }] }],
+		// 何か言ったのに読み取れなかった。直したかったのかもしれないので、後の «はい» で上書きしない
+		["answer_unknown", { turns: [spoken, { ...answer, text: "ホヤのほうがいいかなって" }] }],
+		["answer_unknown", { turns: [spoken, { ...answer, text: "ホヤのほうがいいかなって" }, { ...answer, seq: 3 }] }],
 		["said_no", { turns: [spoken, { ...answer, text: "大丈夫じゃないです" }] }],
 		["said_no", { turns: [spoken, { ...answer, text: "違います" }, { ...answer, seq: 3 }] }],
 		["answer_changes", { turns: [spoken, { ...answer, text: "はい、あ、やっぱり8時" }] }],
@@ -142,8 +146,9 @@ test("復唱の文は、どの日付・時刻・人数でも «正しく話し�
 			};
 			for (const kind of ["create", "change", "cancel"] as const) {
 				const before = kind === "change" ? { ...snapshot, minute: 1080, partySize: 2, childCount: 0 } : null;
-				const { text } = readbackWords({ kind, snapshot, before, store: STORE, readsAllDigits: day % 3 === 0 });
-				const about = { snapshot, before, store: STORE, nowMs: NOW, kind };
+				const readsAllDigits = day % 3 === 0;
+				const { text } = readbackWords({ kind, snapshot, before, store: STORE, readsAllDigits });
+				const about = { snapshot, before, store: STORE, nowMs: NOW, kind, readsAllDigits };
 				assert.ok(isSpokenCorrectly(text, about), text);
 				assert.equal(contradicts(text, about), false, text);
 				// 中身が 1 つずれた復唱は、必ず見つかる
@@ -160,15 +165,137 @@ test("復唱の文は、どの日付・時刻・人数でも «正しく話し�
 	assert.ok(count > 2000);
 });
 
+/** 作った復唱を fix で書き換えてから、正しく話したことになるかを見る */
+function isSpoken(fix: (text: string) => string, input: Partial<Parameters<typeof readbackWords>[0]> = {}): boolean {
+	const about = {
+		kind: "create" as ReadbackKind,
+		snapshot: BOOKING,
+		before: null,
+		store: STORE,
+		readsAllDigits: false,
+		...input,
+	};
+	const { text } = readbackWords(about);
+	const spoken = fix(text);
+	assert.ok(spoken === text || spoken.length > 0);
+	return isSpokenCorrectly(spoken, { ...about, nowMs: NOW });
+}
+const same = (text: string) => text;
+const swap = (from: string, to: string) => (text: string) => {
+	assert.ok(text.includes(from), `${from} が復唱に無い: ${text}`);
+	return text.replace(from, to);
+};
+
+test("復唱から中身が 1 つ抜けても、1 つ変わっても、正しく話したことにしない", () => {
+	assert.equal(isSpoken(same), true);
+	const missing = [
+		"1月9日、土曜日、",
+		"夜の7時、",
+		"大人3名様、お子さま1名様、",
+		"個室、",
+		"おまかせ8品のコース、",
+		"お名前はサトウ様、",
+		"1234",
+		"アレルギーは「えび」と控えました。",
+	];
+	for (const words of missing) assert.equal(isSpoken(swap(words, "")), false, `${words} を読み飛ばした`);
+	const wrong: [string, string][] = [
+		["1月9日、土曜日", "1月10日、日曜日"],
+		["夜の7時", "夜の8時"],
+		["大人3名様", "大人4名様"],
+		["個室", "カウンター席"],
+		["おまかせ8品のコース", "季節の5品のコース"],
+		["サトウ様", "スズキ様"],
+		["1234", "1243"],
+		["「えび」", "「そば」"],
+	];
+	for (const [from, to] of wrong) assert.equal(isSpoken(swap(from, to)), false, `${from} を ${to} と読んだ`);
+	// 頼まれていない席・コースを足しても通さない
+	const plain = { ...BOOKING, seatTypeId: null, courseId: null };
+	assert.equal(isSpoken(same, { snapshot: plain }), true);
+	assert.equal(isSpoken(swap("お名前は", "カウンター席、お名前は"), { snapshot: plain }), false);
+});
+
+test("変更の復唱は、前と後ろの中身が入れ替わっていれば通さない", () => {
+	const before = { ...BOOKING, serviceDate: "2027-01-10", minute: 1200, partySize: 2, childCount: 0, seatTypeId: null };
+	const change = { kind: "change" as const, before };
+	assert.equal(isSpoken(same, change), true);
+	const reversed = readbackWords({
+		kind: "change",
+		snapshot: { ...before },
+		before: BOOKING,
+		store: STORE,
+		readsAllDigits: false,
+	}).text;
+	assert.equal(
+		isSpoken(() => reversed, change),
+		false,
+	);
+	// 変更で控えから外すアレルギーも、黙って外さない
+	const dropped = { kind: "change" as const, before: { ...BOOKING, allergies: ["えび", "そば"] } };
+	assert.equal(isSpoken(same, dropped), true);
+	assert.equal(isSpoken(swap("アレルギーの「そば」は、控えから外します。", ""), dropped), false);
+});
+
+test("その場で確かめていない電話番号は、復唱で全部の桁を読まなければ通さない", () => {
+	const all = { readsAllDigits: true };
+	assert.equal(isSpoken(same, all), true);
+	assert.equal(isSpoken(swap("お電話番号は090-0000-1234", "ご連絡先は下4桁、1234"), all), false);
+	assert.equal(isSpoken(swap("090-0000-1234", "090-000-1234"), all), false);
+	// 下 4 桁だけでよいときでも、全部の桁を話したなら全部が合っていること
+	assert.equal(isSpoken(swap("下4桁、1234", "090-000-1234")), false);
+	assert.equal(isSpoken(swap("下4桁、1234", "090-0000-1234")), true);
+});
+
+test("店が書いた字の中の数字を、予約の数字と取り違えない", () => {
+	const store = {
+		...STORE,
+		cancelPolicy: "3日前の20時を過ぎますと、2名様分のキャンセル料をいただきます。",
+		seatTypes: [{ id: "room", name: "6名個室", aliases: [] }],
+		courses: [{ id: "chef8", name: "土曜7時の8品コース", aliases: [], itemCount: 8, priceAmount: null }],
+	};
+	for (const kind of ["create", "cancel"] as const) {
+		assert.equal(isSpoken(same, { kind, store }), true, kind);
+		assert.equal(isSpoken(swap("1月9日、土曜日", "1月10日、日曜日"), { kind, store }), false, kind);
+		assert.equal(isSpoken(swap("夜の7時、", "夜の8時、"), { kind, store }), false, kind);
+		assert.equal(isSpoken(swap("大人3名様", "大人2名様"), { kind, store }), false, kind);
+	}
+});
+
 test("復唱と同じ中身を添えた «はい» は通し、違えば変更とみなす", () => {
 	const judge = (text: string) =>
 		judgeAnswer(text, { snapshot: { ...BOOKING, childCount: 0 }, store: STORE, nowMs: NOW });
+	const same = ["はい、佐藤です", "はい、個室で", "はい、おまかせコースで", "はい、今週の土曜で", "はい、大人4人で"];
+	for (const text of same) assert.equal(judge(text), "yes", text);
+	// 幅を持たせた言い方は、復唱した時刻と同じことを言っていない
+	const others = [
+		"はい、7時以降で",
+		"はい、7時すぎで",
+		"はい、7時台で",
+		"はい、7時より後で",
+		"はい、7時までに",
+		"はい、7時前に",
+		"はい、7時ごろ",
+		"はい、30分後で",
+		"はい、来週で",
+		"はい、9日か10日で",
+		"はい、カウンターで",
+		"はい、個室は嫌です",
+		"はい、季節のコースで",
+		"はい、鈴木です",
+		"えびじゃなくてかにです",
+		"えびは大丈夫です",
+		"かにもだめです",
+	];
+	for (const text of others) assert.equal(judge(text), "change", text);
 	assert.equal(judge("はい、7時で"), "yes");
 	assert.equal(judge("はい、9日の7時、4人でお願いします"), "yes");
 	assert.equal(judge("はい、8時で"), "change");
 	assert.equal(judge("はい、あと子どもが1人います"), "change");
 	assert.equal(judge("はい、キャンセルで"), "change");
-	assert.equal(judge("え？"), "unclear");
+	assert.equal(judge("うーん"), "unclear");
+	// 聞き取れなかった人には、もう一度読む
+	assert.equal(judge("え？"), "unknown");
 });
 
 test("読み上げは、聞き違えない読み方にする", () => {
@@ -211,6 +338,11 @@ test("本人確認: 番号が同じなら 1 つ、違えば予約番号か «番
 		true,
 	);
 	assert.equal(isOwnBooking(booking, say({ serviceDate: "2027-01-09", phoneE164: own }), null), false);
+	// 月を言わない «9 日» は、番号が合っている人にだけ、ほかの月の 9 日とも合わせる
+	const ninth = { serviceDate: "2026-12-09", isDayOnly: true };
+	assert.equal(isOwnBooking(booking, say(ninth), own), true);
+	assert.equal(isOwnBooking(booking, say({ ...ninth, isDayOnly: false }), own), false);
+	assert.equal(isOwnBooking(booking, say({ ...ninth, guestName: "サトウ", phoneE164: own }), other), false);
 	assert.equal(isOwnBooking(booking, say({ code: "a1b2" }), null), true);
 	assert.equal(isOwnBooking(booking, say({ code: "A1B3" }), own), false);
 });

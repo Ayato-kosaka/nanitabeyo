@@ -9,6 +9,7 @@
  * - ⚠️ 下書き・発言・伝言には客の氏名・電話・アレルギーが入る。ログ・Realtime・外部へ出さない。
  */
 import type { CalendarOverride, HolidayRule, RejectReason, ServicePeriod } from "../availability";
+import type { DateScope } from "./hearDate";
 
 /** 画面に出す文と、読み上げに渡す文。«7時» を «シチジ» と読ませないために分ける */
 export type Spoken = { text: string; speech: string };
@@ -255,6 +256,8 @@ export type Readback = {
 	before: BookingSnapshot | null;
 	text: string;
 	speech: string;
+	/** 番号をまだ確かめていないので、全部の桁を読む復唱か。下 4 桁だけを話しても通さない */
+	readsAllDigits: boolean;
 	status: ReadbackStatus;
 	/** 最後まで読み終えた発言の番号。これより後の «はい» だけを数える */
 	spokenSeq: number | null;
@@ -269,6 +272,8 @@ export type IdentityEvidence = {
 	code: string | null;
 	phoneE164: string | null;
 	serviceDate: string | null;
+	/** «27 日» とだけ言い、何月かを言っていない。来月の 27 日の予約のこともある */
+	isDayOnly: boolean;
 	/** その時刻を指しうる分（«7 時» は朝と夜）。空は «言っていない» */
 	minutes: readonly number[];
 	guestName: string | null;
@@ -307,6 +312,8 @@ export type VoiceSession = {
 	identityFailures: number;
 	/** 店へ残そうとした伝言の数。同じ番に 2 つ残しても、鍵が重ならないようにする */
 	messageCount: number;
+	/** 店に届いた最後の伝言。同じ話を繰り返されても、同じ伝言を受付箱に積まない */
+	lastMessage: string | null;
 	/** 同じ人・同じ日の予約への答え。unresolved のあいだは確定できない */
 	duplicate: "none" | "unresolved" | "separate";
 	turns: readonly VoiceTurn[];
@@ -334,6 +341,10 @@ export type DialogueState = {
 	nameMisses: number;
 	/** 途中でさえぎられた復唱の数 */
 	cutReadbacks: number;
+	/** 話が進まず、店へ渡したことがある。その後も進まなければ、電話を終える */
+	hasGivenUp: boolean;
+	/** «来週»«2 月» とだけ言われた幅。日が決まるまで、次の発言の «9 日»«金曜» をこの中で読む */
+	dateScopes: readonly DateScope[];
 };
 
 export type DraftField = "date" | "time" | "party" | "seat" | "course" | "name" | "phone";
@@ -350,7 +361,8 @@ export type Asking =
 	| { what: "timeCheck"; options: readonly number[] }
 	| { what: "timeChoice"; options: readonly number[] }
 	| { what: "party" }
-	| { what: "partyCheck"; options: readonly { partySize: number; childCount: number }[] }
+	/** childCount が null なら、全部の人数だけを確かめている */
+	| { what: "partyCheck"; options: readonly { partySize: number; childCount: number | null }[] }
 	| { what: "children" }
 	| { what: "childCount" }
 	| { what: "seat" }
@@ -368,6 +380,8 @@ export type Asking =
 	| { what: "readback" }
 	/** 答えたあと «ご予約もなさいますか» */
 	| { what: "bookAfterAnswer" }
+	/** «9 日に予約した佐藤ですが»。変更か取消かを聞いている */
+	| { what: "existing" }
 	| { what: "identity" }
 	| { what: "changeWhat" }
 	| { what: "messageBody"; kind: MessageKind; isUrgent: boolean }
