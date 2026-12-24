@@ -2,13 +2,19 @@ import type {
   VoiceCall,
   VoiceCallSummary,
   VoiceConfirmMode,
+  VoiceCorrectionView,
   VoiceDraftView,
   VoiceMessageView,
   VoiceTurnView,
   VoiceWrittenView,
 } from '@shared/contracts/voice';
 import type { BusinessPermission } from '@shared/domain/permissions';
-import type { VoiceSession, VoiceStore } from '@shared/domain/voice';
+import type {
+  CallConfidence,
+  CallDoubt,
+  VoiceSession,
+  VoiceStore,
+} from '@shared/domain/voice';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import { isVirtual } from './voice-hold';
 
@@ -21,6 +27,7 @@ export const CALL_ROW = {
   summary: true,
   caller_e164: true,
   rating: true,
+  usage: true,
   started_at: true,
   ended_at: true,
   purge_after: true,
@@ -31,7 +38,6 @@ export const CALL_DETAIL = {
   ...CALL_ROW,
   rating_note: true,
   session: true,
-  usage: true,
   turns: { orderBy: { seq: 'asc' } },
   tool_calls: {
     where: {
@@ -47,13 +53,21 @@ type DetailRow = Prisma.callsGetPayload<{ select: typeof CALL_DETAIL }>;
 type Permissions = ReadonlySet<BusinessPermission>;
 
 /** 通話の記録に残す、始めたときの決まり。あとで設定を変えても、その通話がどう動いたかを読める */
-export type CallUsage = { confirmMode: VoiceConfirmMode };
+export type CallUsage = {
+  confirmMode: VoiceConfirmMode;
+  /** 音声の線をつなぐ、1 回かぎりの合言葉。つながったら消す */
+  ticket?: { hash: string; untilMs: number };
+  /** 終わったときに決めた確度（shared/domain/voice の assessCall） */
+  confidence?: CallConfidence | null;
+  doubts?: readonly CallDoubt[];
+};
 
 export function toSummary(
   row: Row,
   permissions: Permissions,
 ): VoiceCallSummary {
   const canRead = permissions.has('guest:read');
+  const { confidence, doubts } = row.usage as Partial<CallUsage>;
   return {
     id: row.id,
     channel: row.channel as VoiceCallSummary['channel'],
@@ -71,6 +85,8 @@ export function toSummary(
       serviceDate: row.reservations.service_date.toISOString().slice(0, 10),
       code: row.reservations.code,
     },
+    confidence: confidence ?? null,
+    doubts: doubts ?? [],
     rating: row.rating as VoiceCallSummary['rating'],
     isPurged: row.purged_at !== null,
   };
@@ -84,6 +100,7 @@ export function toCall(
   row: DetailRow,
   names: Pick<VoiceStore, 'seatTypes' | 'courses'>,
   permissions: Permissions,
+  corrections: readonly VoiceCorrectionView[] = [],
   spoken: ReadonlyMap<number, string> = new Map(),
 ): VoiceCall {
   const session = row.session as unknown as VoiceSession | null;
@@ -93,19 +110,9 @@ export function toCall(
     ...toSummary(row, permissions),
     confirmMode: usage.confirmMode ?? 'test',
     // 本物の電話の全文は、強い確認（voice:listen）が要る。ここで出すのは、画面で試した会話だけ
-    turns:
-      row.channel === 'browser'
-        ? row.turns.map(
-            (turn): VoiceTurnView => ({
-              seq: turn.seq,
-              speaker: turn.speaker as VoiceTurnView['speaker'],
-              text: turn.text,
-              speech: spoken.get(turn.seq) ?? null,
-              isInterrupted: turn.is_interrupted,
-              atMs: turn.started_ms ?? 0,
-            }),
-          )
-        : [],
+    turns: row.channel === 'browser' ? toTurns(row.turns, spoken) : [],
+    lockedTurnCount: row.channel === 'phone' ? row.turns.length : 0,
+    corrections,
     draft: session && !session.isEnded ? draftOf(session, names) : null,
     written: session ? writtenOf(session) : [],
     messages: canRead
@@ -120,6 +127,19 @@ export function toCall(
     purgeAfterMs: row.purged_at ? null : (row.purge_after?.getTime() ?? null),
   };
 }
+
+export const toTurns = (
+  turns: DetailRow['turns'],
+  spoken: ReadonlyMap<number, string> = new Map(),
+): VoiceTurnView[] =>
+  turns.map((turn) => ({
+    seq: turn.seq,
+    speaker: turn.speaker as VoiceTurnView['speaker'],
+    text: turn.text,
+    speech: spoken.get(turn.seq) ?? null,
+    isInterrupted: turn.is_interrupted,
+    atMs: turn.started_ms ?? 0,
+  }));
 
 function draftOf(
   { draft, hold }: VoiceSession,

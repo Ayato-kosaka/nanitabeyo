@@ -6,13 +6,16 @@ import type {
   VoiceCall,
   VoiceCallList,
   VoiceCallListInput,
+  VoiceTranscript,
   VoiceTurnInput,
 } from '@shared/contracts/voice';
 import {
+  assessCall,
   converse,
   createVoiceSession,
   summarize,
   type ConverseResult,
+  type VoiceEnv,
   type VoiceEvent,
   type VoiceSession,
 } from '@shared/domain/voice';
@@ -26,14 +29,21 @@ import {
   type Tx,
 } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
+import { LedgerWriter } from '../../../core/ledger';
 import {
   CALL_DETAIL,
   CALL_ROW,
   type CallUsage,
   toCall,
   toSummary,
+  toTurns,
 } from './voice-call-view';
-import { type LedgerStep, VoiceLedgers } from './voice-ledger';
+import { readCorrections } from './voice-corrections';
+import {
+  type LedgerStep,
+  type StoreVoiceLedger,
+  VoiceLedgers,
+} from './voice-ledger';
 import {
   confirmModeOf,
   type VoiceProfile,
@@ -43,14 +53,17 @@ import {
 type StoreRef = Pick<StoreContext, 'storeId' | 'isDemo'>;
 /** 会話を進めてよいのは、同時に 1 つだけ。取った人だけが保存できる */
 type Claim = {
+  storeId: string;
   callId: string;
   lockNo: number;
+  mode: string;
   session: VoiceSession;
   isDryRun: boolean;
   usage: CallUsage;
 };
 type ClaimRow = {
   lock_no: number;
+  mode: string;
   session: VoiceSession;
   ledger: string;
   usage: CallUsage;
@@ -79,19 +92,23 @@ export class VoiceCallsService {
     private readonly transaction: BusinessTransaction,
     private readonly stores: VoiceStoreService,
     private readonly ledgers: VoiceLedgers,
+    private readonly writer: LedgerWriter,
   ) {}
 
   // ---- 記録を見る ----
 
   async list(
     store: StoreContext,
-    { cursor, limit, outcome }: VoiceCallListInput,
+    { cursor, limit, outcome, needsCheck }: VoiceCallListInput,
   ): Promise<VoiceCallList> {
     await this.closeLeft(store.storeId);
     const rows = await this.transaction.db.calls.findMany({
       where: {
         store_id: store.storeId,
         ...(outcome?.length ? { outcome: { in: [...outcome] } } : {}),
+        ...(needsCheck === 'true'
+          ? { usage: { path: ['confidence'], equals: 'low' } }
+          : {}),
       },
       select: CALL_ROW,
       orderBy: [{ started_at: 'desc' }, { id: 'desc' }],
@@ -107,6 +124,19 @@ export class VoiceCallsService {
 
   get(store: StoreContext, callId: string): Promise<VoiceCall> {
     return this.view(store, callId, null);
+  }
+
+  /** 本物の電話の全文。声の記録と同じ重さで扱う */
+  async transcript(
+    { storeId }: StoreContext,
+    callId: string,
+  ): Promise<VoiceTranscript> {
+    const call = await this.transaction.db.calls.findFirst({
+      where: { id: callId, store_id: storeId },
+      select: { turns: { orderBy: { seq: 'asc' } } },
+    });
+    if (!call) throw notFound('NOT_FOUND');
+    return { turns: toTurns(call.turns) };
   }
 
   async rate(
@@ -136,8 +166,10 @@ export class VoiceCallsService {
     const nowMs = Date.now();
     const usage: CallUsage = { confirmMode };
     const claim: Claim = {
+      storeId: store.storeId,
       callId: id,
       lockNo: 0,
+      mode: 'rule',
       session: createVoiceSession({ callId: id, callerPhoneE164, nowMs }),
       isDryRun: confirmMode === 'test',
       usage,
@@ -187,7 +219,11 @@ export class VoiceCallsService {
             cutIn: input.cutIn,
           };
     const { result, profile } = await this.withClaim(claim, async () => {
-      if (claim.session.turns.length !== input.afterSeq) {
+      // 音声の通話は、音声の接続だけが進める
+      if (
+        claim.mode === 'live' ||
+        claim.session.turns.length !== input.afterSeq
+      ) {
         throw conflict('VOICE_CALL_MOVED_ON');
       }
       return this.advance(store, claim, event, input.requestId);
@@ -200,6 +236,67 @@ export class VoiceCallsService {
     const claim = await this.claim(store.storeId, callId, null);
     if (claim) await this.hangUp(store, claim);
     return this.view(store, callId, null);
+  }
+
+  /** AI が受けなかった電話の行を作る。同じ電話の 2 回目なら false */
+  async openMissed(
+    { storeId }: StoreRef,
+    call: {
+      id: string;
+      providerCallId: string;
+      callerPhoneE164: string | null;
+    },
+  ): Promise<boolean> {
+    const { id, providerCallId, callerPhoneE164 } = call;
+    const nowMs = Date.now();
+    const usage: CallUsage = { confirmMode: 'request' };
+    const { count } = await this.transaction.db.calls.createMany({
+      data: {
+        id,
+        store_id: storeId,
+        channel: 'phone',
+        mode: 'rule',
+        ledger: 'real',
+        provider_call_id: providerCallId,
+        caller_e164: callerPhoneE164,
+        session: json(
+          createVoiceSession({ callId: id, callerPhoneE164, nowMs }),
+        ),
+        usage,
+        started_at: new Date(nowMs),
+      },
+      skipDuplicates: true,
+    });
+    return count > 0;
+  }
+
+  /**
+   * 音声の通話を 1 つ進めて保存する。同じ通話を «切る» 操作や見回りと取り合っても、片方ずつ進む。
+   * @returns もう終わっている通話なら null
+   */
+  async step<T>(
+    store: StoreRef,
+    callId: string,
+    work: (
+      session: VoiceSession,
+      env: VoiceEnv,
+    ) => Promise<{ session: VoiceSession; result: T }>,
+    endedReason: string | null = null,
+  ): Promise<{ session: VoiceSession; result: T } | null> {
+    const claim = await this.claim(store.storeId, callId, null);
+    if (!claim) return null;
+    return this.withClaim(claim, async () => {
+      const startedMs = performance.now();
+      const profile = await this.stores.read(store);
+      const { env, ledger } = this.openDesk(store, claim, profile);
+      const done = await work(claim.session, env);
+      await this.save(claim, profile, done.session, ledger.steps, {
+        requestId: null,
+        endedReason: endedReason ?? 'finished',
+        tookMs: Math.round(performance.now() - startedMs),
+      });
+      return done;
+    });
   }
 
   // ---- 片付け ----
@@ -283,30 +380,41 @@ export class VoiceCallsService {
     const { result, steps } = await this.converse(store, claim, event, profile);
     await this.save(claim, profile, result.session, steps, {
       requestId,
+      endedReason: requestId ? 'finished' : 'hung_up',
       tookMs: Math.round(performance.now() - startedMs),
     });
     return { result, profile };
   }
 
   private async converse(
-    { storeId }: StoreRef,
+    store: StoreRef,
     claim: Claim,
     event: VoiceEvent,
     profile: VoiceProfile,
   ): Promise<{ result: ConverseResult; steps: readonly LedgerStep[] }> {
+    const { env, ledger } = this.openDesk(store, claim, profile);
+    const result = await converse(claim.session, event, env);
+    return { result, steps: ledger.steps };
+  }
+
+  private openDesk(
+    { storeId }: StoreRef,
+    claim: Claim,
+    profile: VoiceProfile,
+  ): { env: VoiceEnv; ledger: StoreVoiceLedger } {
     const nowMs = Date.now();
     const ledger = this.ledgers.open(
       { storeId, callId: claim.callId, isDryRun: claim.isDryRun },
       profile,
     );
-    const result = await converse(claim.session, event, {
+    const env: VoiceEnv = {
       store: { ...profile.store, confirmMode: claim.usage.confirmMode },
       ledger,
       nowMs,
       newId: randomUUID,
       canTransfer: this.stores.isTransferOpen(profile, nowMs),
-    });
-    return { result, steps: ledger.steps };
+    };
+    return { env, ledger };
   }
 
   /**
@@ -331,11 +439,13 @@ export class VoiceCallsService {
           AND session IS NOT NULL
           AND COALESCE((latency ->> 'busyUntilMs')::bigint, 0) <= ${nowMs}::bigint
           AND latency ->> 'lastRequestId' IS DISTINCT FROM ${requestId ?? ''}
-        RETURNING lock_no, session, ledger, usage`;
+        RETURNING lock_no, mode, session, ledger, usage`;
       if (row) {
         return {
+          storeId,
           callId,
           lockNo: row.lock_no,
+          mode: row.mode,
           session: row.session,
           isDryRun: row.ledger === 'mock',
           usage: row.usage,
@@ -376,7 +486,7 @@ export class VoiceCallsService {
     profile: VoiceProfile,
     session: VoiceSession,
     steps: readonly LedgerStep[],
-    turn: { requestId: string | null; tookMs: number },
+    turn: { requestId: string | null; endedReason: string; tookMs: number },
   ): Promise<void> {
     const { callId, lockNo } = claim;
     const endedAt = session.isEnded ? new Date() : null;
@@ -385,18 +495,26 @@ export class VoiceCallsService {
     const purgeAfter = new Date(
       Date.now() + profile.settings.transcriptDays * DAY_MS,
     );
-    await this.transaction.run(async (tx) => {
+    const assessed = endedAt ? assessCall(session) : {};
+    // 書けたか分からない通話は、もう «予約できたか確認できませんでした» と届いている
+    const needsCheck =
+      'doubts' in assessed &&
+      assessed.confidence === 'low' &&
+      !claim.isDryRun &&
+      !session.isUncertain;
+    const seq = await this.transaction.run(async (tx) => {
       // 用件は、分かったあとに空へ戻っても消さない（何の電話だったかを一覧で数える）
       const count = await tx.$executeRaw`
         UPDATE voice.calls
         SET session = ${JSON.stringify(session)}::jsonb,
             purpose = COALESCE(${session.purpose}, purpose),
             outcome = ${endedAt ? session.outcome : null},
-            ended_reason = ${endedAt ? (turn.requestId ? 'finished' : 'hung_up') : null},
+            ended_reason = ${endedAt ? turn.endedReason : null},
             reservation_id = COALESCE(${reservationId}::uuid, reservation_id),
             summary = ${summary},
             ended_at = ${endedAt},
             purge_after = ${endedAt ? purgeAfter : null},
+            usage = usage || ${JSON.stringify(assessed)}::jsonb,
             latency = (latency - 'busyUntilMs') || jsonb_build_object(
               'lastRequestId', COALESCE(${turn.requestId}, latency ->> 'lastRequestId'),
               'turns', COALESCE((latency ->> 'turns')::int, 0) + 1,
@@ -407,7 +525,16 @@ export class VoiceCallsService {
       await saveTurns(tx, claim, session);
       await saveReadbacks(tx, claim, session);
       await saveSteps(tx, callId, steps);
+      return needsCheck
+        ? this.writer.addInboxItem(tx, claim.storeId, {
+            id: uuidFrom(callId, 'check'),
+            kind: 'voice',
+            reservationId,
+            payload: { code: 'voice_check', callId, isUrgent: false },
+          })
+        : null;
     });
+    if (seq !== null) this.writer.announce(claim.storeId, seq);
   }
 
   /** @param said いま進めた会話。渡すと、新しく話した文に読み上げ用の読みを付ける */
@@ -428,7 +555,26 @@ export class VoiceCallsService {
       (isTalking
         ? (await this.stores.read(store)).store
         : { seatTypes: [], courses: [] });
-    return toCall(row, names, store.permissions, said && speechOf(said));
+    const written = row.session
+      ? (row.session as unknown as VoiceSession).written
+      : [];
+    const corrections = await readCorrections(
+      this.transaction.db,
+      store,
+      written.length > 0
+        ? written.map(({ reservationId }) => reservationId)
+        : row.reservations
+          ? [row.reservations.id]
+          : [],
+      row.started_at,
+    );
+    return toCall(
+      row,
+      names,
+      store.permissions,
+      corrections,
+      said && speechOf(said),
+    );
   }
 }
 
