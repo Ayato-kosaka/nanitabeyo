@@ -1,14 +1,21 @@
-import { ScreenOutline } from "../outline";
+import type { StoreHours } from "@shared/contracts/stores";
+import { useSettingsQuery } from "../../../features/store-setup/api";
+import { HoursForm } from "../../../features/store-setup/hours/HoursForm";
+import { hoursMessages } from "../../../features/store-setup/hours/messages";
+import { Loaded } from "../../../features/store-setup/SettingsPage";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { navMessages } from "../../../nav/messages";
+import { Page } from "../../../ui";
 
 export default function HoursScreen() {
+	const t = useT(hoursMessages);
+	const nav = useT(navMessages);
+	const { store } = useStore();
+	const hours = useSettingsQuery<StoreHours>(store.id, "/hours");
 	return (
-		<ScreenOutline
-			title="営業時間"
-			lead="曜日ごとの営業時間です。1 回直すと、店ページと予約の受付の両方に効きます。"
-			parts={[
-				{ label: "曜日ごと", body: "昼と夜を分けて入れられます" },
-				{ label: "最後の入店", body: "予約を受ける最後の時刻" },
-			]}
-		/>
+		<Page title={nav("hours")} lead={hours.data?.isPublic === false ? `${t("lead")}${t("notPublic")}` : t("lead")}>
+			<Loaded query={hours}>{(data) => <HoursForm storeId={store.id} saved={data} />}</Loaded>
+		</Page>
 	);
 }

@@ -61,12 +61,15 @@ export function Field({
 }
 
 /** 自作の入力を Field につなぐとき、これを展開して渡す */
-export function useFieldProps(own: { id?: string; "aria-describedby"?: string } = {}) {
+export function useFieldProps(
+	own: { id?: string; "aria-describedby"?: string; "aria-invalid"?: ComponentProps<"input">["aria-invalid"] } = {},
+) {
 	const field = useContext(FieldContext);
 	return {
 		id: own.id ?? field?.id,
 		"aria-describedby": own["aria-describedby"] ?? field?.describedBy,
-		"aria-invalid": field?.isInvalid || undefined,
+		// Field で包まない欄（表の中など）が、自分で «直す所» だと言えるように
+		"aria-invalid": own["aria-invalid"] ?? (field?.isInvalid || undefined),
 		"aria-required": field?.isRequired || undefined,
 	};
 }
