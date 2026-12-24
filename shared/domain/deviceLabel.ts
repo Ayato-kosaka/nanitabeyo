@@ -1,4 +1,4 @@
-/** ブラウザの名乗りを 「iPad の Safari」 のように短くする。順番に意味がある（Edge も Chrome を、Chrome も Safari を名乗る） */
+/** #2194 ブラウザの名乗りを 「iPad の Safari」 のように短くする。順番に意味がある（Edge も Chrome を、Chrome も Safari を名乗る） */
 const MACHINES: readonly [RegExp, string][] = [
 	[/iPhone/, "iPhone"],
 	[/iPad/, "iPad"],

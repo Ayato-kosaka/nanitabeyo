@@ -31,6 +31,7 @@ import { ServiceUnavailableException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { UsersService } from './users.service';
+import { MembersService } from '../business/identity/members.service';
 import { UsersRepository } from './users.repository';
 import { UsersAssembler } from './users.assembler';
 import { AppLoggerService } from '../../core/logger/logger.service';
@@ -105,6 +106,7 @@ describe('UsersService#deleteMe (#1511)', () => {
     deleteFilesByPrefix: jest.Mock;
   };
   let supabaseAdmin: { deleteAuthUser: jest.Mock; isConfigured: jest.Mock };
+  const businessMembers = { withdraw: jest.fn() };
 
   beforeEach(async () => {
     repo = {
@@ -116,6 +118,7 @@ describe('UsersService#deleteMe (#1511)', () => {
       deleteFileIfExists: jest.fn().mockResolvedValue(true),
       deleteFilesByPrefix: jest.fn().mockResolvedValue(undefined),
     };
+    businessMembers.withdraw.mockReset().mockResolvedValue(undefined);
     supabaseAdmin = {
       deleteAuthUser: jest.fn().mockResolvedValue(undefined),
       isConfigured: jest.fn().mockReturnValue(true),
@@ -146,10 +149,21 @@ describe('UsersService#deleteMe (#1511)', () => {
         { provide: PrismaService, useValue: {} },
         { provide: StorageService, useValue: storage },
         { provide: SupabaseAdminService, useValue: supabaseAdmin },
+        { provide: MembersService, useValue: businessMembers },
       ],
     }).compile();
 
     service = module.get(UsersService);
+  });
+
+  // #2194
+  it('店舗向けの唯一のオーナーなら、何も変えずに断る', async () => {
+    businessMembers.withdraw.mockRejectedValue(new Error('LAST_OWNER'));
+
+    await expect(service.deleteMe(USER_ID)).rejects.toThrow('LAST_OWNER');
+
+    expect(repo.softDeleteUserAccount).not.toHaveBeenCalled();
+    expect(supabaseAdmin.deleteAuthUser).not.toHaveBeenCalled();
   });
 
   it('匿名化・ストレージ削除・auth 削除をこの順で行い、削除時刻を返す', async () => {

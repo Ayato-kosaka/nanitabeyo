@@ -240,6 +240,15 @@ export class BusinessAccessGuard implements CanActivate {
       rule.permission,
       found.requiresSecondFactor,
     );
+    if (rule.permission === 'payout_account:write') {
+      // 乗っ取った人が、オーナーになった直後に売上の受取先を変えられないように（どの口から来ても同じ）
+      const until = await this.access.findPayoutLock(organizationId);
+      if (until) {
+        throw conflict('PAYOUT_LOCKED', undefined, {
+          until: until.toISOString(),
+        });
+      }
+    }
     this.enter(request, {
       actor: found.actor,
       organization: found.organization,

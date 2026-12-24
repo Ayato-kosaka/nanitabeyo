@@ -46,6 +46,7 @@ describe('定期処理', () => {
       'booking/outbox/drain',
       'booking/channels/sweep',
       'menus/publish-due',
+      'alerts/run',
     ]);
     expect(pathsAt('12:05:00')).toContain('payments/tick');
     expect(pathsAt('12:07:00')).toContain('payments/hourly');

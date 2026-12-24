@@ -6,10 +6,16 @@ export type {
   CredentialKind,
 } from './access.rule';
 export * from './actor';
+export {
+  type AlertMessage,
+  findOwnerIds,
+  publishAlert,
+} from './alert-publisher';
 export { AuditService, type AuditEntry } from './audit.service';
 export * from './business-context';
 export * from './business-error';
 export { BusinessTransaction, type Tx } from './business-transaction';
 export { readDbError } from './db-error';
+export { findMissingSecondFactor } from './second-factor';
 export { ThrottleAuth, ThrottleGuest, ThrottleGuestWrite } from './throttle';
 export * from './zod-validation.pipe';

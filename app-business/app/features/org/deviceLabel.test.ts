@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { deviceLabel } from "./deviceLabel";
+import { deviceLabel } from "@shared/domain/deviceLabel";
 
 test.each([
 	[

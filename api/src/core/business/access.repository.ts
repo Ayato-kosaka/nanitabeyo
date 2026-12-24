@@ -8,6 +8,7 @@ import {
   resolvePermissions,
   type RolePermissionOverride,
 } from '@shared/domain/permissions';
+import { OWNER_TRANSFER_PAYOUT_LOCK_DAYS } from '@shared/contracts/company';
 import { permissionsOfScopes } from '@shared/domain/partnerScopes';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -430,6 +431,15 @@ export class BusinessAccessRepository {
       select: { flag: true, enabled: true },
     });
     return openFeatures(rows);
+  }
+
+  /** オーナーが替わった直後の会社。受取口座を変えられるようになる日時 */
+  async findPayoutLock(organizationId: string): Promise<Date | null> {
+    const [row] = await this.db.$queryRaw<{ until: Date | null }[]>`
+      SELECT max(ot.completed_at) + make_interval(days => ${OWNER_TRANSFER_PAYOUT_LOCK_DAYS}::int) AS until
+      FROM business.owner_transfers ot
+      WHERE ot.organization_id = ${organizationId}::uuid AND ot.status = 'completed'`;
+    return row?.until && row.until.getTime() > Date.now() ? row.until : null;
   }
 
   /** 最後に使った時刻。台帳は数秒おきに来るので、書くのは間を空ける */

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   agreementInput,
@@ -11,7 +11,6 @@ import type {
   SetupStatus,
   TrialReservation,
 } from '@shared/contracts/stores';
-import { AGREEMENT_DOCUMENTS } from '@shared/domain/storeAgreements';
 import {
   BUSINESS_TYPES,
   planFloor,
@@ -31,16 +30,10 @@ import {
   notFound,
   type StoreContext,
   type Tx,
-  unprocessable,
 } from '../../../core/business';
-import {
-  hashVerificationCode,
-  isSameText,
-  newHumanCode,
-  verificationCodeOf,
-} from '../../../core/business/secrets';
+import { newHumanCode } from '../../../core/business/secrets';
 import { LedgerWriter } from '../../../core/ledger';
-import { ContactGateway } from '../stores/contact-gateway';
+import { AlertRecipientsService } from '../alerts/alert-recipients.service';
 import { FloorService } from '../stores/floor.service';
 import { HoursService } from '../stores/hours.service';
 import { assignSlug } from '../stores/links.service';
@@ -49,12 +42,12 @@ import { ReceptionService } from '../stores/reception.service';
 import { profileUserId } from '../stores/store-actor';
 import { StorePublisher } from '../stores/store-publisher';
 import { fromDateColumn } from '../stores/store-values';
+import { readAgreements, signAgreements } from './agreements';
 
 type Steps = Partial<Record<SetupStep, 'done' | 'skipped'>> & {
   businessType?: SetupStatus['businessType'];
   trialReservationId?: string;
 };
-const CODE_MINUTES = 30;
 /** 台帳で、試しの予約だと一目で分かる名前 */
 const TRIAL_NAME = 'テストの予約';
 
@@ -68,7 +61,7 @@ export class SetupService {
     private readonly hours: HoursService,
     private readonly floor: FloorService,
     private readonly reception: ReceptionService,
-    private readonly gateway: ContactGateway,
+    private readonly recipients: AlertRecipientsService,
     private readonly ledger: LedgerWriter,
     private readonly context: BusinessContextService,
     private readonly audit: AuditService,
@@ -152,20 +145,7 @@ export class SetupService {
   // ---- 約束 ----
 
   async readAgreements(store: StoreContext): Promise<AgreementDocument[]> {
-    const rows = await this.transaction.db.agreements.findMany({
-      where: { organization_id: store.organizationId },
-    });
-    return AGREEMENT_DOCUMENTS.map((document) => {
-      const row = rows.find(
-        (item) =>
-          item.kind === document.kind && item.version === document.version,
-      );
-      return {
-        ...document,
-        agreedAt: row?.agreed_at.toISOString() ?? null,
-        signerName: row?.signer_name ?? null,
-      };
-    });
+    return readAgreements(this.transaction.db, store.organizationId);
   }
 
   async agree(
@@ -173,39 +153,16 @@ export class SetupService {
     actor: ActorContext,
     input: z.output<typeof agreementInput>,
   ): Promise<void> {
-    const documents = input.documents.map(({ kind, version }) => {
-      const found = AGREEMENT_DOCUMENTS.find(
-        (item) => item.kind === kind && item.version === version,
-      );
-      // 開いている間に文が変わった。古い文への同意を残さない
-      if (!found) throw conflict('EDITED_BY_OTHERS');
-      return found;
-    });
-    const origin = this.context.origin();
-    await this.transaction.run(async (tx) => {
-      const { count } = await tx.agreements.createMany({
-        data: documents.map((document) => ({
-          organization_id: store.organizationId,
-          kind: document.kind,
-          version: document.version,
-          text_sha256: createHash('sha256').update(document.body).digest('hex'),
-          user_id: profileUserId(actor),
-          signer_name: input.signerName,
-          ip: origin?.ip ?? null,
-          user_agent: origin?.userAgent ?? null,
-        })),
-        skipDuplicates: true,
-      });
-      if (count === 0) return;
-      await this.audit.record(tx, {
+    await this.transaction.run((tx) =>
+      signAgreements(tx, this.audit, {
         organizationId: store.organizationId,
         storeId: store.storeId,
-        action: 'agreement.signed',
-        targetType: 'organization',
-        targetId: store.organizationId,
-        detail: { documents: documents.map((d) => `${d.kind}@${d.version}`) },
-      });
-    });
+        userId: profileUserId(actor),
+        signerName: input.signerName,
+        documents: input.documents,
+        origin: this.context.origin(),
+      }),
+    );
   }
 
   // ---- 席と受け方 ----
@@ -346,123 +303,25 @@ export class SetupService {
 
   // ---- 知らせの届け先 ----
 
-  /** ログインに使っているメールは、もう本人に届くと分かっている。別のアドレスは番号で確かめる */
   async addContact(
     store: StoreContext,
     actor: ActorContext,
     email: string,
   ): Promise<AlertContactResult> {
-    const contact = await this.transaction.run(async (tx) => {
-      const member = await this.memberOf(tx, actor);
-      const isMine =
-        !!member?.email && member.email.toLowerCase() === email.toLowerCase();
-      const owner = isMine ? { member_id: member.id } : { email };
-      const scope = {
-        organization_id: store.organizationId,
-        store_id: store.storeId,
-      };
-      // 2 回続けて押しても、同じ届け先が 1 件になるように順番に並べる
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('alert-contacts:' || ${store.storeId}, 0))`;
-      const existing = await tx.alert_recipients.findFirst({
-        where: { ...scope, ...owner },
-        select: { id: true, verified_at: true },
-      });
-      const id = existing?.id ?? randomUUID();
-      const isVerified = isMine || existing?.verified_at != null;
-      const data = {
-        stopped_at: null,
-        stop_reason: null,
-        ...(isVerified
-          ? { verified_at: existing?.verified_at ?? new Date() }
-          : {
-              verify_token_hash: hashVerificationCode(
-                id,
-                verificationCodeOf(id),
-              ),
-              // 番号の期限はこの時刻から数える
-              created_at: new Date(),
-            }),
-      };
-      if (existing) {
-        await tx.alert_recipients.update({
-          where: { id },
-          data,
-          select: { id: true },
-        });
-      } else {
-        await tx.alert_recipients.create({
-          data: {
-            id,
-            ...scope,
-            ...owner,
-            ...data,
-            created_by: profileUserId(actor),
-          },
-          select: { id: true },
-        });
-      }
-      await this.audit.record(tx, {
-        organizationId: store.organizationId,
-        storeId: store.storeId,
-        action: 'store.alert_contact_added',
-        targetType: 'alert_recipient',
-        targetId: id,
-      });
-      return { id, email, isVerified, isMine };
-    });
-    if (contact.isVerified) return { contact, mockCode: null };
-    const code = verificationCodeOf(contact.id);
-    await this.gateway.mailCode(email, code);
-    return { contact, mockCode: this.gateway.isMock ? code : null };
+    const { mockCode, ...contact } = await this.recipients.add(
+      store,
+      actor,
+      email,
+    );
+    return { contact, mockCode };
   }
 
-  async confirmContact(
-    store: StoreContext,
-    id: string,
-    code: string,
-  ): Promise<void> {
-    await this.transaction.run(async (tx) => {
-      const row = await tx.alert_recipients.findFirst({
-        where: { id, store_id: store.storeId, verified_at: null },
-        select: { verify_token_hash: true, created_at: true },
-      });
-      if (!row?.verify_token_hash) throw notFound('REFERENCE_NOT_FOUND');
-      if (row.created_at < new Date(Date.now() - CODE_MINUTES * 60_000)) {
-        throw unprocessable('VERIFICATION_CODE_EXPIRED');
-      }
-      if (!isSameText(row.verify_token_hash, hashVerificationCode(id, code))) {
-        throw unprocessable('VERIFICATION_CODE_WRONG');
-      }
-      await tx.alert_recipients.update({
-        where: { id },
-        data: { verified_at: new Date(), verify_token_hash: null },
-        select: { id: true },
-      });
-      await this.audit.record(tx, {
-        organizationId: store.organizationId,
-        storeId: store.storeId,
-        action: 'store.alert_contact_verified',
-        targetType: 'alert_recipient',
-        targetId: id,
-      });
-    });
+  confirmContact(store: StoreContext, id: string, code: string): Promise<void> {
+    return this.recipients.confirm(store, id, code);
   }
 
-  async removeContact(store: StoreContext, id: string): Promise<void> {
-    await this.transaction.run(async (tx) => {
-      const { count } = await tx.alert_recipients.updateMany({
-        where: { id, store_id: store.storeId, stopped_at: null },
-        data: { stopped_at: new Date(), stop_reason: 'removed' },
-      });
-      if (count === 0) return;
-      await this.audit.record(tx, {
-        organizationId: store.organizationId,
-        storeId: store.storeId,
-        action: 'store.alert_contact_removed',
-        targetType: 'alert_recipient',
-        targetId: id,
-      });
-    });
+  removeContact(store: StoreContext, id: string): Promise<void> {
+    return this.recipients.remove(store, id, false);
   }
 
   // ---- 試しの 1 件と公開 ----
@@ -581,14 +440,6 @@ export class SetupService {
       SET setup_steps = jsonb_strip_nulls(COALESCE(setup_steps, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb),
         updated_at = now()
       WHERE id = ${storeId}::uuid`;
-  }
-
-  private async memberOf(tx: Tx, actor: ActorContext) {
-    if (actor.kind !== 'member') return null;
-    return tx.members.findUnique({
-      where: { id: actor.memberId },
-      select: { id: true, email: true },
-    });
   }
 
   private async readContacts(

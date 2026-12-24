@@ -8,6 +8,10 @@ import {
   type SecondFactorStatus,
   type StoreToday,
 } from '@shared/contracts/identity';
+import {
+  type OwnerTransfer,
+  ownerTransferAnswerInput,
+} from '@shared/contracts/company';
 import type { z } from 'zod';
 import {
   type ActorContext,
@@ -21,7 +25,9 @@ import {
 } from '../../../core/business';
 import { LoginSessionsService } from './login-sessions.service';
 import { MeService } from './me.service';
+import { assertSecondFactorFor } from './login-factor';
 import { MembersService } from './members.service';
+import { OwnerTransfersService } from './owner-transfers.service';
 import { SecondFactorService } from './second-factor.service';
 import { StoresTodayService } from './stores-today.service';
 
@@ -36,6 +42,7 @@ export class MeController {
     private readonly sessions: LoginSessionsService,
     private readonly today: StoresTodayService,
     private readonly members: MembersService,
+    private readonly transfers: OwnerTransfersService,
   ) {}
 
   @Get()
@@ -96,6 +103,27 @@ export class MeController {
     @IdParam('organizationId') organizationId: string,
   ): Promise<void> {
     return this.members.leave({ organizationId, userId: login.userId });
+  }
+
+  /** 自分が受け取る側になっている、オーナーの移譲 */
+  @Get('owner-transfers')
+  @RequireBusinessLogin()
+  listOwnerTransfers(@CurrentLogin() login: Login): Promise<OwnerTransfer[]> {
+    return this.transfers.ofUser(login.userId);
+  }
+
+  @Post('owner-transfers/:transferId/answer')
+  @HttpCode(204)
+  @RequireBusinessLogin()
+  answerOwnerTransfer(
+    @CurrentLogin() login: Login,
+    @IdParam('transferId') id: string,
+    @ZodBody(ownerTransferAnswerInput)
+    { accept }: z.output<typeof ownerTransferAnswerInput>,
+  ): Promise<void> {
+    // 移譲先の人はまだオーナーではないため、会社の権限では守れない。移譲元と同じ強さの確認をここで求める
+    if (accept) assertSecondFactorFor(login, 'owner:transfer');
+    return this.transfers.answer(login.userId, id, accept);
   }
 
   @Get('second-factor')
