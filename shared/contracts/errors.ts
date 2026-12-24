@@ -187,8 +187,10 @@ export const API_ERROR_STATUS = {
 } as const satisfies Record<string, number>;
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS;
 
-/** `mutations` の結果の code。台帳の断る理由と、合わせ方の結果に、送る列そのものの 2 つを足したもの */
-export const MUTATION_CODES = [...new Set([...LEDGER_REASON_CODES, ...MERGE_CODES, "forbidden", "id_reused"] as const)];
+/** `mutations` の結果の code。台帳の断る理由と、合わせ方の結果に、送る列そのものの 3 つを足したもの */
+export const MUTATION_CODES = [
+	...new Set([...LEDGER_REASON_CODES, ...MERGE_CODES, "forbidden", "id_reused", "unsupported_version"] as const),
+];
 export type MutationCode = (typeof MUTATION_CODES)[number];
 
 export type ErrorCode = ApiErrorCode | LedgerReasonCode;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dueCommands, nextDueMs, openingMs } from "../clock";
+import { dueCommands, judgedKey, nextDueMs, openingMs } from "../clock";
 import type { LedgerCommand } from "../commands";
 import { proposeSeating } from "../propose";
 import type { LedgerState } from "../types";
@@ -94,6 +94,30 @@ test("自動の締めは最初の入店の前。人が確かめる店では «�
 		openingMs(store({ state: { overrides: [{ kind: "closed", startMinute: null, endMinute: null }] } })),
 		null,
 	);
+});
+
+test("締めの時刻を過ぎてから人が解除した日は、自動でまた締めない。先に解除した日は時刻どおり締める", () => {
+	const base = store({ settings: { freezeMode: "auto", freezeMinutesBeforeOpen: 60 } });
+	const dueMs = openingMs(base)! - 60 * 60_000;
+	const toggle = (nowMs: number) => {
+		const frozen = run(base, { type: "day.freeze" }, staff({ nowMs })).state;
+		return run(frozen, { type: "day.unfreeze" }, staff({ nowMs })).state;
+	};
+	const typesAt = (state: LedgerState) => dueCommands(state, dueMs + 60_000).map(({ command }) => command.type);
+	assert.deepEqual(typesAt(base), ["day.freeze"]);
+	assert.deepEqual(typesAt(toggle(dueMs - 60_000)), ["day.freeze"]);
+	assert.deepEqual(typesAt(toggle(dueMs + 30_000)), []);
+});
+
+test("同じ版を見て決めた同じ操作は同じ鍵、版か操作が違えば別の鍵になる", () => {
+	const state = play(store(), phone("a", "19:00"), act("a", "seat"));
+	const extend = (time: string) =>
+		dueCommands(state, hm(time)).find(({ command }) => command.type === "reservation.extend")!.command;
+	const command = extend("23:30");
+	assert.deepEqual(judgedKey(state, command), judgedKey(state, extend("23:30")));
+	const extended = run(state, command, system({ nowMs: hm("23:30") })).state;
+	assert.notDeepEqual(judgedKey(extended, command), judgedKey(state, command));
+	assert.notDeepEqual(judgedKey(state, extend("23:50")), judgedKey(state, command));
 });
 
 test("呼んだ人が来なかった順番は、期限で流す", () => {

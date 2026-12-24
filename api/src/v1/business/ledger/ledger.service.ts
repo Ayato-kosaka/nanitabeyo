@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { MutationCode } from '@shared/contracts/errors';
 import type {
   Mutation,
   MutationOutcome,
   MutationsResult,
+  UnreadableMutation,
 } from '@shared/contracts/ledger';
 import { permissionFor } from '@shared/domain/ledger/commands';
 import type { BusinessPermission } from '@shared/domain/permissions';
@@ -15,9 +17,19 @@ import {
 } from '../../../core/business';
 import { BusinessAccessRepository } from '../../../core/business/access.repository';
 import { LedgerWriter } from '../../../core/ledger';
+import { AppLoggerService } from '../../../core/logger/logger.service';
 
 /** これより前に押された操作は «切れている間に押された» とみなす。画面の offline/engine.ts と同じ値 */
 const REPLAY_AFTER_MS = 30_000;
+
+const refused = (mutationId: string, code: MutationCode): MutationOutcome => ({
+  mutationId,
+  outcome: 'rejected',
+  code,
+  reason: null,
+  warnings: [],
+  seq: null,
+});
 
 type Operator = {
   actor: ActorContext;
@@ -31,6 +43,7 @@ export class LedgerService {
     private readonly context: BusinessContextService,
     private readonly access: BusinessAccessRepository,
     private readonly writer: LedgerWriter,
+    private readonly logger: AppLoggerService,
   ) {}
 
   /**
@@ -39,12 +52,16 @@ export class LedgerService {
    */
   async submit(
     store: StoreContext,
-    mutations: readonly Mutation[],
+    mutations: readonly (Mutation | UnreadableMutation)[],
   ): Promise<MutationsResult> {
     if (store.status === 'closed') throw conflict('STORE_CLOSED');
     const results: MutationOutcome[] = [];
     for (const mutation of mutations) {
-      results.push(await this.submitOne(store, mutation));
+      results.push(
+        'unreadable' in mutation
+          ? this.refuseUnreadable(store, mutation)
+          : await this.submitOne(store, mutation),
+      );
     }
     return { results };
   }
@@ -62,14 +79,7 @@ export class LedgerService {
       !(await this.isApproved(store, permission))
     ) {
       // 記録に残さない。権限が戻ってから送り直せば通る
-      return {
-        mutationId,
-        outcome: 'rejected',
-        code: 'forbidden',
-        reason: null,
-        warnings: [],
-        seq: null,
-      };
+      return refused(mutationId, 'forbidden');
     }
     const { isRepeat: _isRepeat, ...result } = await this.writer.write({
       storeId: store.storeId,
@@ -83,6 +93,20 @@ export class LedgerService {
       isReplay,
     });
     return { mutationId, ...result };
+  }
+
+  /** 控えには残さない。画面を新しくしてから同じ鍵で送り直せば通る */
+  private refuseUnreadable(
+    { storeId }: StoreContext,
+    { mutationId, unreadable, paths }: UnreadableMutation,
+  ): MutationOutcome {
+    this.logger.warn('LedgerMutationUnreadable', 'submit', {
+      storeId,
+      mutationId,
+      unreadable,
+      paths,
+    });
+    return refused(mutationId, unreadable);
   }
 
   /**

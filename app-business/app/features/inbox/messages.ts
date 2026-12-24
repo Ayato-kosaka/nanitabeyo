@@ -186,6 +186,12 @@ export const codeMessages = defineMessages({
 		"{media}の予約を台帳に登録できませんでした（{reason}）。予約を手で登録するか、お客様に電話してください",
 	channel_rejected_cancel: "{media}の取り消しを台帳に反映できませんでした（{reason}）。予約を確認してください",
 	channel_unreadable: "グルメサイトから届いた通知を読み取れませんでした。サイトの管理画面で予約を確認してください",
+	devices_offline_keep_last:
+		"店舗の端末がすべて、5分以上通信できていません。空席が残りわずかな時間帯は、ネット予約の受付を停止しています。通信環境を確認してください",
+	devices_offline_pause_same_day:
+		"店舗の端末がすべて、5分以上通信できていません。本日のネット予約の受付を停止しています。通信環境を確認してください",
+	devices_offline_notify:
+		"店舗の端末がすべて、5分以上通信できていません。ネット予約の受付は続けています。通信環境を確認してください",
 	otherKind: "内容を確認してください",
 	aMedia: "グルメサイト",
 });

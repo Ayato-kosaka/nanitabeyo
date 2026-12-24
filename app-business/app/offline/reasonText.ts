@@ -10,7 +10,7 @@ import { formatMinute } from "../lib/time";
  * 書き方: 何が起きているか + 相手の名前や時刻。«エラー» «失敗» で終わらせない。
  */
 export const reasonMessages = defineMessages<
-	LedgerReasonCode | "permission_denied" | "not_loaded" | "forbidden" | "id_reused"
+	LedgerReasonCode | "permission_denied" | "not_loaded" | "forbidden" | "id_reused" | "unsupported_version"
 >(
 	{
 		web_closed: "この時間帯はネット予約の受付対象外です",
@@ -65,6 +65,7 @@ export const reasonMessages = defineMessages<
 		forbidden: "この操作の権限がありません",
 		not_loaded: "台帳を読み込んでいます。しばらくしてから操作してください",
 		id_reused: "同じ操作を重複して受信しました",
+		unsupported_version: "画面の版がサーバーと合わないため、送信できませんでした。再読み込みしてから、再送してください",
 	},
 	{
 		full: "Fully booked at this time",

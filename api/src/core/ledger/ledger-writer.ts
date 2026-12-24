@@ -85,7 +85,13 @@ export type LedgerWriteResult = {
 };
 
 type Stored = Pick<LedgerWriteResult, 'code' | 'reason' | 'warnings' | 'seq'>;
-type Prepared = LedgerWriteInput & { actor: ActorContext; nowMs: number };
+type Prepared = LedgerWriteInput & {
+  actor: ActorContext;
+  nowMs: number;
+  occurredMs: number;
+  /** 直す前の、呼んだ側が言ってきた時刻 */
+  claimedMs: number | undefined;
+};
 
 /**
  * #2194 台帳への書き込みの、ただ 1 つの入口。画面・客のページ・AI・提携サイト・自動配席の全部がここを通る。
@@ -107,10 +113,13 @@ export class LedgerWriter {
   ) {}
 
   async write(input: LedgerWriteInput): Promise<LedgerWriteResult> {
+    const nowMs = Date.now();
     const prepared: Prepared = {
       ...input,
       actor: input.actor ?? this.context.currentActor(),
-      nowMs: Date.now(),
+      nowMs,
+      occurredMs: plausibleMs(input.occurredMs, nowMs),
+      claimedMs: input.occurredMs,
     };
     const result = await this.transaction.run((tx) =>
       this.writeIn(tx, prepared),
@@ -148,6 +157,26 @@ export class LedgerWriter {
     const seq = await this.ledger.lockStore(tx, storeId);
     await this.ledger.applyPatch(tx, storeId, [
       { table: 'inbox_items', op: 'insert', row },
+    ]);
+    return this.ledger.writeChangeLog(tx, storeId, seq, [
+      { entity: 'inbox', entityId: id, op: 'upsert', serviceDate: null },
+    ]);
+  }
+
+  /** `addInboxItem` で置いたものを、台帳の外の処理が直す・下ろす。確定したら `announce` を呼ぶこと */
+  async changeInboxItem(
+    tx: Tx,
+    storeId: string,
+    id: string,
+    change: (
+      item: InboxItem,
+    ) => Partial<Pick<InboxItem, 'payload' | 'status' | 'handledMs'>>,
+  ): Promise<number | null> {
+    const seq = await this.ledger.lockStore(tx, storeId);
+    const [item] = await this.ledger.readRows(tx, storeId, 'inbox_items', [id]);
+    if (!item) return null;
+    await this.ledger.applyPatch(tx, storeId, [
+      { table: 'inbox_items', op: 'update', id, set: change(item) },
     ]);
     return this.ledger.writeChangeLog(tx, storeId, seq, [
       { entity: 'inbox', entityId: id, op: 'upsert', serviceDate: null },
@@ -396,8 +425,7 @@ export class LedgerWriter {
     const target = targetReservationId(command);
     return {
       nowMs: input.nowMs,
-      // 端末の時計が進んでいても、未来に起きたことにはしない
-      occurredMs: Math.min(input.occurredMs ?? input.nowMs, input.nowMs),
+      occurredMs: input.occurredMs,
       actor: { kind: actorKind, id: actorId, name: actorName },
       channel: input.channel,
       batchId: input.mutationId,
@@ -476,7 +504,12 @@ export class LedgerWriter {
       warnings: result.warnings ?? [],
       seq: result.seq ?? null,
     };
-    const { actor } = input;
+    const { actor, claimedMs } = input;
+    // 直したときだけ、端末が言ってきた時刻を残す（時計の狂った端末を見つけるため）
+    const recorded =
+      claimedMs !== undefined && claimedMs !== input.occurredMs
+        ? { ...stored, claimedMs }
+        : stored;
     await tx.client_mutations.create({
       data: {
         store_id: input.storeId,
@@ -487,8 +520,8 @@ export class LedgerWriter {
         kind: input.command.type,
         payload_hash: payloadHash,
         outcome: result.outcome,
-        result: stored as unknown as Prisma.InputJsonObject,
-        occurred_at: new Date(input.occurredMs ?? input.nowMs),
+        result: recorded as unknown as Prisma.InputJsonObject,
+        occurred_at: new Date(input.occurredMs),
       },
       select: { mutation_id: true },
     });
@@ -499,7 +532,16 @@ export class LedgerWriter {
 const deviceIdOf = (actor: ActorContext) =>
   'deviceId' in actor ? actor.deviceId : null;
 
-/** 送り直しは同じ値になる。項目の並びが違っても同じ値にする */
+/** 端末がつながらずに操作をためておける長さ（端末の側も、この長さで名前と電話を消す） */
+const OLDEST_MS = 72 * 60 * 60_000;
+/** 端末の時計が狂っていて «未来»・«何日も前» になった時刻は、受け取った時刻に直す */
+const plausibleMs = (occurredMs: number | undefined, nowMs: number): number =>
+  occurredMs === undefined ||
+  occurredMs > nowMs ||
+  occurredMs < nowMs - OLDEST_MS
+    ? nowMs
+    : occurredMs;
+
 function behindBy(command: LedgerCommand, lockNo: number | undefined): number {
   const base = 'base' in command ? command.base : undefined;
   return base && lockNo !== undefined ? Math.max(0, lockNo - base.lockNo) : 0;
