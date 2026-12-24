@@ -93,6 +93,7 @@ const PROFILE: GetRestaurantProfileResponse = {
 	phone: { e164: "+81300001234", display: "03-0000-1234" },
 	links: [{ kind: "instagram", url: "https://www.instagram.com/shop" }],
 	mapCenter: { lat: 35.6581, lng: 139.6975 },
+	isManagedByStore: false,
 };
 const loaded = (profile: GetRestaurantProfileResponse | null) => ({ profile, isSettled: true });
 

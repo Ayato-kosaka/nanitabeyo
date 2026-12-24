@@ -65,6 +65,7 @@ beforeEach(() => {
     phone: null,
     links: [],
     mapCenter: { lat: 35.6581, lng: 139.6975 },
+    isManagedByStore: false,
   });
   restaurants.getRestaurantOpeningHours.mockResolvedValue({
     days: [],

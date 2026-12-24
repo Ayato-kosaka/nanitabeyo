@@ -65,6 +65,7 @@ import {
 } from '../../../../shared/utils/openingHours';
 import { timeColumnToMinutes } from './restaurant-opening-status';
 import { buildRestaurantProfile } from './restaurant-profile';
+import { isManagedByStore } from './managed-store';
 
 @Injectable()
 export class RestaurantsService {
@@ -954,8 +955,17 @@ export class RestaurantsService {
     restaurantId: string,
   ): Promise<GetRestaurantProfileResponse> {
     const source = await this.prisma.withTransaction(
-      (tx: Prisma.TransactionClient) =>
-        this.repo.findRestaurantProfileSource(tx, restaurantId),
+      async (tx: Prisma.TransactionClient) => {
+        const found = await this.repo.findRestaurantProfileSource(
+          tx,
+          restaurantId,
+        );
+        if (!found) return null;
+        return {
+          ...found,
+          isManagedByStore: await isManagedByStore(tx, restaurantId),
+        };
+      },
     );
     if (!source) throw new NotFoundException('Restaurant not found');
 

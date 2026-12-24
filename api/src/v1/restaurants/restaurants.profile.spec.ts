@@ -24,7 +24,23 @@ import { LocationsService } from '../locations/locations.service';
 
 const RESTAURANT_ID = '11111111-1111-4111-8111-111111111111';
 
-const buildService = (source: unknown) => {
+/** 店向けの表がある DB / 無い DB。無い DB では stores を読んだ時点で落とす */
+const buildTx = (store: { id: string } | null | 'no_table') => ({
+  $queryRaw: jest
+    .fn()
+    .mockResolvedValue(store === 'no_table' ? [] : [{ ok: true }]),
+  stores: {
+    findFirst: jest.fn(() => {
+      if (store === 'no_table') throw new Error('business.stores は無い');
+      return Promise.resolve(store);
+    }),
+  },
+});
+
+const buildService = (
+  source: unknown,
+  store: Parameters<typeof buildTx>[0] = 'no_table',
+) => {
   // 触った時点で落とす。店を開くたびに外部 API を呼ぶ形へ戻ったら気づけるように
   const externalApi = new Proxy(
     {},
@@ -42,7 +58,9 @@ const buildService = (source: unknown) => {
     {} as RestaurantsAssembler,
     externalApi,
     {
-      withTransaction: jest.fn((fn: (tx: never) => unknown) => fn({} as never)),
+      withTransaction: jest.fn((fn: (tx: never) => unknown) =>
+        fn(buildTx(store) as never),
+      ),
     } as unknown as PrismaService,
     { debug: jest.fn() } as unknown as AppLoggerService,
     {} as DishesRepository,
@@ -73,7 +91,24 @@ describe('RestaurantsService.getRestaurantProfile (#2194)', () => {
       phone: { e164: '+81300001234', display: '03-0000-1234' },
       links: [],
       mapCenter: { lat: 35.6581, lng: 139.6975 },
+      isManagedByStore: false,
     });
+  });
+
+  it('店向けの表がまだ無い DB でも落ちず、持ち主のいる店だけ true になる', async () => {
+    const source = {
+      address: null,
+      latitude: 35,
+      longitude: 139,
+      restaurant_links: [],
+    };
+    const read = async (store: Parameters<typeof buildTx>[0]) =>
+      (await buildService(source, store).getRestaurantProfile(RESTAURANT_ID))
+        .isManagedByStore;
+
+    await expect(read('no_table')).resolves.toBe(false);
+    await expect(read(null)).resolves.toBe(false);
+    await expect(read({ id: RESTAURANT_ID })).resolves.toBe(true);
   });
 
   it('無い店は 404', async () => {

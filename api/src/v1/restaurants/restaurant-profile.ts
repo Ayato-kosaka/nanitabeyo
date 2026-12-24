@@ -23,6 +23,7 @@ export type RestaurantProfileSource = {
   latitude: number;
   longitude: number;
   restaurant_links: RestaurantLinkRow[];
+  isManagedByStore?: boolean;
 };
 
 /**
@@ -115,5 +116,6 @@ export function buildRestaurantProfile(
       return url === null ? [] : [{ kind, url }];
     }),
     mapCenter: { lat: source.latitude, lng: source.longitude },
+    isManagedByStore: source.isManagedByStore ?? false,
   };
 }

@@ -150,6 +150,13 @@ export type GetRestaurantProfileResponse = {
 	links: { kind: RestaurantProfileLinkKind; url: string }[];
 	/** 地図の中心 */
 	mapCenter: { lat: number; lng: number };
+	/**
+	 * 店の持ち主が確かめられていて、店が自分でページを持っているか。
+	 *
+	 * 予約・メニュー・写真・お知らせは、これが true の店でだけ取りに行く。ほとんどの店は false なので、
+	 * ここに 1 項目足すだけで «店を開くたびに空の返事を 5 つ待つ» を避けられる。
+	 */
+	isManagedByStore: boolean;
 };
 
 /** GET /v1/restaurants/:id のレスポンス型 */

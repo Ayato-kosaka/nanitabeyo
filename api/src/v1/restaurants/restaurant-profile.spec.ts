@@ -38,6 +38,7 @@ describe('buildRestaurantProfile (#2194)', () => {
       phone: null,
       links: [],
       mapCenter: { lat: 35, lng: 139 },
+      isManagedByStore: false,
     });
   });
 
