@@ -80,9 +80,7 @@ test("6:00-10:00の店を dinner(15-22) で引くと closed", () => {
 
 test("18:00-02:00の深夜営業が late_night(22-翌5) と重なって open", () => {
 	const status = resolveOpeningStatus({
-		hours: [
-			hourRow({ dayOfWeek: 2, opensAtMinutes: 18 * 60, closesAtMinutes: 2 * 60, crossesMidnight: true }),
-		],
+		hours: [hourRow({ dayOfWeek: 2, opensAtMinutes: 18 * 60, closesAtMinutes: 2 * 60, crossesMidnight: true })],
 		exceptions: [],
 		context: TUESDAY_CONTEXT(getTimeSlotWindow("late_night")),
 	});
@@ -91,9 +89,7 @@ test("18:00-02:00の深夜営業が late_night(22-翌5) と重なって open", (
 
 test("18:00-02:00の深夜営業を lunch(10-15) で引くと closed（重ならない）", () => {
 	const status = resolveOpeningStatus({
-		hours: [
-			hourRow({ dayOfWeek: 2, opensAtMinutes: 18 * 60, closesAtMinutes: 2 * 60, crossesMidnight: true }),
-		],
+		hours: [hourRow({ dayOfWeek: 2, opensAtMinutes: 18 * 60, closesAtMinutes: 2 * 60, crossesMidnight: true })],
 		exceptions: [],
 		context: TUESDAY_CONTEXT(getTimeSlotWindow("lunch")),
 	});
@@ -104,9 +100,7 @@ test("前日(月曜)18:00-02:00の深夜営業は、火曜のlate_night(22-翌5)
 	// 月曜 18:00-02:00（火曜早朝2:00まで食い込む）。火曜の late_night(22:00-翌5:00) は
 	// 「火曜22:00〜水曜5:00」なので、月曜由来の食い込み（〜火曜2:00）とは重ならないはず
 	const status = resolveOpeningStatus({
-		hours: [
-			hourRow({ dayOfWeek: 1, opensAtMinutes: 18 * 60, closesAtMinutes: 2 * 60, crossesMidnight: true }),
-		],
+		hours: [hourRow({ dayOfWeek: 1, opensAtMinutes: 18 * 60, closesAtMinutes: 2 * 60, crossesMidnight: true })],
 		exceptions: [],
 		context: TUESDAY_CONTEXT(getTimeSlotWindow("late_night")),
 	});
@@ -116,9 +110,7 @@ test("前日(月曜)18:00-02:00の深夜営業は、火曜のlate_night(22-翌5)
 test("前日(月曜)18:00-06:00の長い深夜営業は、火曜のmorning(5-10)と重なって open", () => {
 	// 月曜 18:00-06:00（火曜朝6:00まで食い込む）。火曜 morning(5:00-10:00) と 5:00-6:00 が重なる
 	const status = resolveOpeningStatus({
-		hours: [
-			hourRow({ dayOfWeek: 1, opensAtMinutes: 18 * 60, closesAtMinutes: 6 * 60, crossesMidnight: true }),
-		],
+		hours: [hourRow({ dayOfWeek: 1, opensAtMinutes: 18 * 60, closesAtMinutes: 6 * 60, crossesMidnight: true })],
 		exceptions: [],
 		context: TUESDAY_CONTEXT(getTimeSlotWindow("morning")),
 	});
@@ -296,4 +288,64 @@ test("minutesToHhMm: 0 埋めする", () => {
 	assert.equal(minutesToHhMm(9 * 60 + 5), "09:05");
 	assert.equal(minutesToHhMm(0), "00:00");
 	assert.equal(minutesToHhMm(23 * 60 + 59), "23:59");
+});
+
+/* ==========================================================================
+ * #2194 店が入れた営業時間が一番強い
+ * ========================================================================== */
+
+test("店が入れた営業時間は、公式サイト・OSM・利用者の値より優先される（絞り込みと表示の両方）", () => {
+	const hours = [
+		hourRow({ dayOfWeek: 2, source: "official_site", opensAtMinutes: 11 * 60, closesAtMinutes: 14 * 60 }),
+		hourRow({ dayOfWeek: 2, source: "osm", opensAtMinutes: 11 * 60, closesAtMinutes: 14 * 60 }),
+		hourRow({ dayOfWeek: 2, source: "user", opensAtMinutes: 11 * 60, closesAtMinutes: 14 * 60 }),
+		hourRow({ dayOfWeek: 2, source: "owner", opensAtMinutes: 17 * 60, closesAtMinutes: 21 * 60 }),
+	];
+	const statusAt = (slot: "lunch" | "dinner") =>
+		resolveOpeningStatus({ hours, exceptions: [], context: TUESDAY_CONTEXT(getTimeSlotWindow(slot)) });
+	assert.equal(statusAt("dinner"), "open");
+	assert.equal(buildWeeklyOpeningHours(hours)[2].spans.length, 1, "表示: 店の 1 コマだけ。ほかの出所のコマを混ぜない");
+	assert.equal(buildWeeklyOpeningHours(hours)[2].spans[0].opensAtMinutes, 17 * 60);
+	assert.deepEqual(usedHoursSources(hours), ["owner"]);
+});
+
+test("店が休みにした曜日を、ほかの出所の営業時間でよみがえらせない", () => {
+	// 店は水〜日だけ営業（＝火曜は定休）と入れた。OSM には火曜の営業が残っている
+	const hours = [
+		...[3, 4, 5, 6, 0].map((dayOfWeek) => hourRow({ dayOfWeek, source: "owner" })),
+		hourRow({ dayOfWeek: 2, source: "osm", opensAtMinutes: 11 * 60, closesAtMinutes: 21 * 60 }),
+	];
+	assert.deepEqual(buildWeeklyOpeningHours(hours)[2].spans, [], "表示: 火曜は定休");
+	assert.equal(
+		resolveOpeningStatus({ hours, exceptions: [], context: TUESDAY_CONTEXT(getTimeSlotWindow("lunch")) }),
+		"closed",
+		"絞り込み: 火曜の昼は閉まっている",
+	);
+	assert.deepEqual(usedHoursSources(hours), ["owner"]);
+});
+
+test("例外日に 2 コマあるとき、どちらのコマも営業として扱う", () => {
+	const exceptions = [
+		exceptionRow({
+			source: "owner",
+			exceptionDate: "2026-09-08",
+			isClosed: false,
+			opensAtMinutes: 11 * 60,
+			closesAtMinutes: 13 * 60,
+		}),
+		exceptionRow({
+			source: "owner",
+			exceptionDate: "2026-09-08",
+			isClosed: false,
+			opensAtMinutes: 17 * 60,
+			closesAtMinutes: 19 * 60,
+		}),
+	];
+	for (const slot of ["lunch", "dinner"] as const) {
+		assert.equal(
+			resolveOpeningStatus({ hours: [], exceptions, context: TUESDAY_CONTEXT(getTimeSlotWindow(slot)) }),
+			"open",
+			slot,
+		);
+	}
 });

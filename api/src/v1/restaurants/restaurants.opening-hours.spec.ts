@@ -115,7 +115,11 @@ describe('RestaurantsService.getRestaurantOpeningHours (#1666)', () => {
 
   it('TIME 列を UTC のゲッタで読む（実行環境の TZ に引きずられない）', async () => {
     const result = await buildService([
-      row({ day_of_week: 3, opens_at: time('09:30'), closes_at: time('19:00') }),
+      row({
+        day_of_week: 3,
+        opens_at: time('09:30'),
+        closes_at: time('19:00'),
+      }),
     ]).getRestaurantOpeningHours(RESTAURANT_ID);
 
     expect(result.days[3].spans).toEqual([
@@ -162,5 +166,19 @@ describe('RestaurantsService.getRestaurantOpeningHours (#1666)', () => {
     ]).getRestaurantOpeningHours(RESTAURANT_ID);
 
     expect(result.fetchedAt).toBe(FETCHED_AT.toISOString());
+  });
+
+  it('店が入れた営業時間があれば、出所も取得日も店のものだけを返す', async () => {
+    const ownerUpdatedAt = new Date('2026-12-01T00:00:00.000Z');
+    const crawledAfter = new Date('2026-12-20T00:00:00.000Z');
+    const result = await buildService([
+      row({ day_of_week: 1, source: 'owner', fetched_at: ownerUpdatedAt }),
+      row({ day_of_week: 0, source: 'osm', fetched_at: crawledAfter }),
+    ]).getRestaurantOpeningHours(RESTAURANT_ID);
+
+    // 店が入れなかった日曜は定休。OSM の日曜を混ぜない
+    expect(result.days[0].spans).toEqual([]);
+    expect(result.sources).toEqual(['owner']);
+    expect(result.fetchedAt).toBe(ownerUpdatedAt.toISOString());
   });
 });

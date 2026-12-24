@@ -61,6 +61,11 @@ export type OpeningStatusScope = {
  * （現状はほぼ全店。#1666 のクローラは別 PR）は戻り値の Map に含まれない。呼び出し側は
  * `.get(restaurantId) ?? 'unknown'` として扱うこと。
  *
+ * #2194 【設計】**店が入れた行（`owner`）だけは曜日で絞らずに引く。** 店の行は週まるごと採り、
+ * 行の無い曜日は «定休» と読む（shared の `effectiveHoursRows`）。2 日ぶんしか引かないと
+ * «店は入れているが、今日の行が無い» が «店は入れていない» に見え、OSM の営業時間が
+ * よみがえる。1 店あたり高々 1 週間ぶんなので、候補集合に閉じていれば量は増えない。
+ *
  * ⚠️ **引き上げる範囲は `scope` の候補集合に限る。** 絞り込みの定義は
  *    `nearby-restaurants-cte.ts` が正本で、店提案の本体クエリと**同じ断片**を埋め込んでいる。
  *    ここへ絞り込みを書き写すと、片方だけ変わったときに «本体は 1,000 店を見ているのに
@@ -99,7 +104,8 @@ export async function fetchRestaurantOpeningStatuses(
       WHERE roh.day_of_week IN (${Prisma.join([
         context.todayDayOfWeek,
         context.yesterdayDayOfWeek,
-      ])});
+      ])})
+        OR roh.source = 'owner';
     `),
     tx.$queryRaw<
       {
@@ -152,7 +158,9 @@ export async function fetchRestaurantOpeningStatuses(
       exceptionDate: dateToYmd(row.exception_date),
       isClosed: row.is_closed,
       opensAtMinutes: row.opens_at ? timeColumnToMinutes(row.opens_at) : null,
-      closesAtMinutes: row.closes_at ? timeColumnToMinutes(row.closes_at) : null,
+      closesAtMinutes: row.closes_at
+        ? timeColumnToMinutes(row.closes_at)
+        : null,
     });
     exceptionsByRestaurant.set(row.restaurant_id, list);
   }
