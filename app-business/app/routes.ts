@@ -5,9 +5,10 @@ import { index, layout, prefix, route, type RouteConfig } from "@react-router/de
  * 権限・メニューの並びは app/nav/screens.ts。
  */
 export default [
-	// 紹介（事前に HTML にする。JS は載せない）
+	// 紹介（事前に HTML にする。JS は、見本の台帳の demo だけに載せる）
 	index("routes/lp/home.tsx"),
 	route("features", "routes/lp/features.tsx"),
+	route("demo", "routes/lp/demo.tsx"),
 	route("pricing", "routes/lp/pricing.tsx"),
 	route("flow", "routes/lp/flow.tsx"),
 	route("terms", "routes/lp/terms.tsx"),
