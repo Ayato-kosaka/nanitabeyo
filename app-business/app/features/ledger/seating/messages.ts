@@ -1,5 +1,5 @@
 import { defineMessages } from "../../../lib/i18n";
-import type { ChangeKind } from "./changes";
+import type { ChangeLabel } from "./changes";
 
 export const seatingMessages = defineMessages(
 	{
@@ -56,12 +56,12 @@ export const seatingMessages = defineMessages(
 		whyMediaCancel: "グルメサイトから取消",
 		whyExpired: "時間切れで取消",
 		whyNoShow: "無断キャンセル",
-		whyOtherDay: "ほかの日へ移った",
+		whyOtherDay: "日付を変更",
 		whyDeleted: "誤登録として削除",
 		whyParty: "人数が変わったため",
 		whyTime: "時刻が変わったため",
 		whyNone: "",
-		movedAway: "ほかの日へ移った予約",
+		movedAway: "別の日へ変更された予約",
 		// 締め方
 		mode: "締める方法",
 		modeAuto: "自動で締める",
@@ -76,11 +76,14 @@ export const seatingMessages = defineMessages(
 	{ title: "Seating plan" },
 );
 
-export const kindMessages = defineMessages<ChangeKind>({
+export const kindMessages = defineMessages<ChangeLabel>({
 	added: "追加",
 	moved: "移動",
 	retimed: "時刻",
 	resized: "人数",
 	removed: "取消",
+	other_day: "別日へ変更",
+	no_show: "無断",
+	deleted: "削除",
 	unassigned: "卓未定",
 });

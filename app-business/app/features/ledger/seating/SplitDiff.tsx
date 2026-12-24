@@ -5,7 +5,7 @@ import { formatTime } from "../../../lib/time";
 import { ledgerMessages } from "../messages";
 import { useGuestLabel } from "../useGuestLabel";
 import { useMoment } from "../useMoment";
-import type { ChangeKind, Split, SplitCard } from "./changes";
+import { labelOf, type ChangeLabel, type Split, type SplitCard } from "./changes";
 import { kindMessages, seatingMessages } from "./messages";
 
 const CARD = 44;
@@ -16,7 +16,7 @@ const HALF = (100 - GUTTER) / 2;
 const HOUR = 60 * 60_000;
 
 /** 線と枠の色。札には必ず言葉も入れる（色だけに頼らない） */
-export const KIND_TONE: Record<ChangeKind, { before: string; after: string; line: string; badge: string }> = {
+export const KIND_TONE: Record<ChangeLabel, { before: string; after: string; line: string; badge: string }> = {
 	added: { before: "", after: "border-ok bg-ok-tint text-ok", line: "text-ok", badge: "border-ok bg-ok-tint text-ok" },
 	moved: {
 		before: "border-ink text-ink-2",
@@ -37,6 +37,24 @@ export const KIND_TONE: Record<ChangeKind, { before: string; after: string; line
 		badge: "border-ink bg-surface text-ink",
 	},
 	removed: {
+		before: "border-danger text-danger",
+		after: "",
+		line: "text-danger",
+		badge: "border-danger bg-danger-tint text-danger",
+	},
+	other_day: {
+		before: "border-ink text-ink-2",
+		after: "",
+		line: "text-ink",
+		badge: "border-ink bg-surface text-ink",
+	},
+	no_show: {
+		before: "border-danger text-danger",
+		after: "",
+		line: "text-danger",
+		badge: "border-danger bg-danger-tint text-danger",
+	},
+	deleted: {
 		before: "border-danger text-danger",
 		after: "",
 		line: "text-danger",
@@ -237,7 +255,8 @@ function DiffCard({
 			</div>
 		);
 	}
-	const tone = KIND_TONE[card.kind];
+	const label = labelOf(card.kind, row);
+	const tone = KIND_TONE[label];
 	return (
 		<button
 			type="button"
@@ -256,7 +275,7 @@ function DiffCard({
 				{name}
 			</span>
 			<span className="truncate text-sub">
-				{kindText(card.kind)}
+				{kindText(label)}
 				{` ${shared("party", { n: card.partySize })}`}
 			</span>
 		</button>

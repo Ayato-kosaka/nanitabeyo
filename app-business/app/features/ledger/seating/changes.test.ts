@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { hm, phone, play, tableId } from "../testing";
-import { changesOfDay, revertOf, splitsOf, unchangedCount, whyOf } from "./changes";
+import { changesOfDay, labelOf, revertOf, splitsOf, unchangedCount, whyOf } from "./changes";
 
 const start = play([phone("a", "18:00"), phone("b", "19:00"), phone("c", "19:00"), phone("d", "20:00", 4)]);
 const T = (name: string) => tableId(start.state, name);
@@ -30,6 +30,23 @@ describe("締めの見比べ", () => {
 			["e", "added", "whyNone"],
 		]);
 		expect(unchangedCount(changed, changes)).toBe(1);
+	});
+
+	it("取り消し・別の日への変更・無断・誤登録を、別々の種別で出す", () => {
+		const labels = (commands: LedgerCommand[], now?: number) => {
+			const { state } = play(commands, reviewed, now);
+			return changesOfDay(state).map((change) => labelOf(change.kind, change.row));
+		};
+		expect(labels([{ type: "reservation.action", id: "b", action: "cancel", cancelledBy: "guest" }])).toEqual([
+			"removed",
+		]);
+		expect(labels([{ type: "reservation.action", id: "b", action: "no_show" }], hm("19:30"))).toEqual(["no_show"]);
+		expect(labels([{ type: "reservation.action", id: "b", action: "delete" }])).toEqual(["deleted"]);
+		// 別の日へ移った予約は、この日の台帳に行が無い
+		const { b: _, ...rest } = reviewed.reservations;
+		const { b: __, ...seats } = reviewed.seats;
+		const [moved] = changesOfDay({ ...reviewed, reservations: rest, seats });
+		expect(labelOf(moved!.kind, moved!.row)).toBe("other_day");
 	});
 
 	it("まだ確かめていない日は、全部を «足された» と言わない", () => {
