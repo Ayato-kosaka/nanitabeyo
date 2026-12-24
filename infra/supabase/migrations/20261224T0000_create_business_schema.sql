@@ -55,8 +55,15 @@ CREATE TABLE IF NOT EXISTS business.organizations (
 CREATE TABLE IF NOT EXISTS business.stores (
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id     uuid NOT NULL REFERENCES business.organizations(id) ON DELETE RESTRICT,
-  -- 店舗マスター。店名・住所・位置はここから読む
-  restaurant_id       uuid NOT NULL REFERENCES restaurants(id) ON DELETE RESTRICT,
+  -- 店舗マスター。店名・住所・位置はここから読む。
+  -- 練習用の店と、店舗マスターに無い店の申請中は NULL（架空の店を一般向けの検索や地図に出さないため、
+  -- マスターに仮の行を作らない）。認証済みになるには必ず要る
+  restaurant_id       uuid NULL REFERENCES restaurants(id) ON DELETE RESTRICT,
+  -- 社内での呼び名。restaurant_id が無い間は、これが店名になる
+  display_name        text NULL CHECK (display_name IS NULL OR char_length(display_name) BETWEEN 1 AND 100),
+  -- 認証前に入れた営業時間。認証できたら restaurant_opening_hours（source = 'store'）へ写して NULL に戻す。
+  -- 認証前の値を直接マスターへ書くと、他人が本物の店の営業時間を変えられる
+  draft_opening_hours jsonb NULL,
   timezone            text NOT NULL DEFAULT 'Asia/Tokyo',
   phone               text NULL,
   verification_status text NOT NULL DEFAULT 'unverified'
@@ -69,7 +76,10 @@ CREATE TABLE IF NOT EXISTS business.stores (
   is_demo             boolean NOT NULL DEFAULT false,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
-  lock_no             integer NOT NULL DEFAULT 0
+  lock_no             integer NOT NULL DEFAULT 0,
+  CONSTRAINT business_stores_name_check CHECK (restaurant_id IS NOT NULL OR display_name IS NOT NULL),
+  CONSTRAINT business_stores_verified_check
+    CHECK (verification_status <> 'verified' OR (restaurant_id IS NOT NULL AND NOT is_demo))
 );
 CREATE INDEX IF NOT EXISTS idx_business_stores_org ON business.stores (organization_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_business_stores_slug ON business.stores (slug) WHERE slug IS NOT NULL;
@@ -211,6 +221,9 @@ CREATE TABLE IF NOT EXISTS business.devices (
   registered_by  uuid NOT NULL,
   last_seen_at   timestamptz NULL,
   app_version    text NULL,
+  -- どの端末が未送信を抱えたままか。店長と運営が見る
+  last_synced_seq bigint NULL,
+  pending_count  integer NOT NULL DEFAULT 0 CHECK (pending_count >= 0),
   revoked_at     timestamptz NULL,
   created_at     timestamptz NOT NULL DEFAULT now()
 );

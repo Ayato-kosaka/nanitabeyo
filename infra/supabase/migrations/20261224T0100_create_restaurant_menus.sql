@@ -4,7 +4,11 @@
 -- ==============================================================================
 -- 【設計】
 -- - 店舗マスターの一部なので `restaurants` と同じスキーマに置く（店舗向けだけのデータではない）。
--- - 書けるのは店舗認証を通った店だけ（API で判定）。読むのは一般向けの店ページ・予約ページ・台帳。
+-- - 認証前の店も下書きは書ける。**公開できるのは店舗認証を通った店だけ**（API で判定）。同じ店を名乗る
+--   申請は複数ありうるので、行ごとに «どの店が書いたか»（owner_store_id）を持ち、混ざらないようにする。
+--   owner_store_id は business.stores.id。店舗マスター側から店舗向けのスキーマへ依存を作らないため、
+--   外部キーは張らない。
+-- - 一般向けの画面は is_published の行だけを読む。
 -- - 価格は店が入れた表示用の値。会計の正は POS 側で、ここではない。
 -- - 公式 SNS 動画とのリンクは、既に投稿として取り込まれた `dish_media` を指す（動画の実体を二重に持たない）。
 -- ==============================================================================
@@ -12,11 +16,13 @@
 CREATE TABLE IF NOT EXISTS restaurant_menus (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id  uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  owner_store_id uuid NOT NULL,
   name           text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
-  -- 出す時間帯。NULL は終日
   kind           text NOT NULL DEFAULT 'regular' CHECK (kind IN ('regular', 'lunch', 'dinner', 'drink', 'course', 'seasonal', 'takeout')),
   description    text NULL CHECK (description IS NULL OR char_length(description) <= 1000),
   is_published   boolean NOT NULL DEFAULT false,
+  -- 公開を予約する時刻。来たら is_published を true にする
+  publish_at     timestamptz NULL,
   valid_from     date NULL,
   valid_until    date NULL,
   sort_order     integer NOT NULL DEFAULT 0,
@@ -53,6 +59,8 @@ CREATE TABLE IF NOT EXISTS restaurant_menu_items (
   labels           text[] NOT NULL DEFAULT '{}',
   is_signature     boolean NOT NULL DEFAULT false,
   is_available     boolean NOT NULL DEFAULT true,
+  -- «今日だけ品切れ»。この日（店の営業日）の間だけ品切れにし、翌日は自動で戻る
+  sold_out_on      date NULL,
   -- 一般向けの «料理カテゴリー» との対応。付いていると、その料理で探した人に店の写真で出せる
   dish_category_id text NULL REFERENCES dish_categories(id) ON DELETE SET NULL,
   sort_order       integer NOT NULL DEFAULT 0,
@@ -79,13 +87,14 @@ CREATE INDEX IF NOT EXISTS idx_restaurant_menu_item_media_media ON restaurant_me
 CREATE TABLE IF NOT EXISTS restaurant_photos (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id  uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  owner_store_id uuid NOT NULL,
   kind           text NOT NULL DEFAULT 'interior' CHECK (kind IN ('cover', 'exterior', 'interior', 'food', 'menu', 'staff', 'other')),
   image_path     text NOT NULL,
   width          integer NULL,
   height         integer NULL,
   caption        text NULL CHECK (caption IS NULL OR char_length(caption) <= 200),
   sort_order     integer NOT NULL DEFAULT 0,
-  is_published   boolean NOT NULL DEFAULT true,
+  is_published   boolean NOT NULL DEFAULT false,
   uploaded_by    uuid NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now()
 );
@@ -93,7 +102,9 @@ CREATE INDEX IF NOT EXISTS idx_restaurant_photos_restaurant ON restaurant_photos
 
 -- 店が自分で書く紹介（restaurants の列を増やさず、店が書いたものだけを分けて持つ）
 CREATE TABLE IF NOT EXISTS restaurant_profiles (
-  restaurant_id   uuid PRIMARY KEY REFERENCES restaurants(id) ON DELETE CASCADE,
+  restaurant_id   uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  owner_store_id  uuid NOT NULL,
+  is_published    boolean NOT NULL DEFAULT false,
   headline        text NULL CHECK (headline IS NULL OR char_length(headline) <= 60),
   description     text NULL CHECK (description IS NULL OR char_length(description) <= 2000),
   access_note     text NULL CHECK (access_note IS NULL OR char_length(access_note) <= 500),
@@ -102,11 +113,28 @@ CREATE TABLE IF NOT EXISTS restaurant_profiles (
   smoking         text NULL CHECK (smoking IS NULL OR smoking IN ('none', 'separated', 'all', 'heated_only')),
   budget_lunch_amount  bigint NULL CHECK (budget_lunch_amount IS NULL OR budget_lunch_amount >= 0),
   budget_dinner_amount bigint NULL CHECK (budget_dinner_amount IS NULL OR budget_dinner_amount >= 0),
+  -- 英語などの店名（{"en": "..."}）と、SMS に入れる短い店名
+  names           jsonb NOT NULL DEFAULT '{}'::jsonb,
+  short_name      text NULL CHECK (short_name IS NULL OR char_length(short_name) <= 20),
+  -- ラストオーダー（閉店の何分前か）
+  last_order_food_minutes  integer NULL CHECK (last_order_food_minutes IS NULL OR last_order_food_minutes BETWEEN 0 AND 360),
+  last_order_drink_minutes integer NULL CHECK (last_order_drink_minutes IS NULL OR last_order_drink_minutes BETWEEN 0 AND 360),
   updated_by      uuid NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
-  lock_no         integer NOT NULL DEFAULT 0
+  lock_no         integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (restaurant_id, owner_store_id)
 );
+-- 公開できるのは 1 店につき 1 つだけ。引き継ぎのときは、前の持ち主の行を下げてから上げる
+CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_profiles_published
+  ON restaurant_profiles (restaurant_id) WHERE is_published;
+
+-- 臨時の営業時間を 1 日に複数コマ持てるようにする（昼と夜がある店の «大みそかは短縮»）。
+-- まだどこからも書かれていない表なので、主キーを組み直しても移す行は無い
+ALTER TABLE restaurant_hours_exceptions ADD COLUMN IF NOT EXISTS slot_no smallint NOT NULL DEFAULT 0;
+ALTER TABLE restaurant_hours_exceptions DROP CONSTRAINT IF EXISTS restaurant_hours_exceptions_pkey;
+ALTER TABLE restaurant_hours_exceptions
+  ADD CONSTRAINT restaurant_hours_exceptions_pkey PRIMARY KEY (restaurant_id, source, exception_date, slot_no);
 
 COMMENT ON TABLE restaurant_menus IS '店が登録したメニュー。画面は店舗向け、表示は一般向けの店ページ・予約ページ';
 COMMENT ON TABLE restaurant_menu_item_media IS '品と dish_media（公式 SNS 動画など）のリンク。動画の実体は dish_media 側';

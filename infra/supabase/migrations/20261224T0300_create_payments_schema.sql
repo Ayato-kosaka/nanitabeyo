@@ -296,6 +296,23 @@ CREATE TABLE IF NOT EXISTS payments.credit_ledger (
 );
 CREATE INDEX IF NOT EXISTS idx_payments_credit_ledger_store ON payments.credit_ledger (store_id, period_start);
 
+-- 消費税率。コードに «標準・軽減» の 2 つを固定で書かず、いつから効くかつきの行で持つ
+-- （飲食料品は 2027-04-01 から 2 年間 1%。店内飲食は 10% のまま）。
+-- 出典: 国税庁「飲食料品に係る 2 年間の消費税率引下げについて」令和 8 年 12 月
+CREATE TABLE IF NOT EXISTS payments.tax_rates (
+  country     char(2) NOT NULL,
+  category    text NOT NULL CHECK (category IN ('standard', 'food')),
+  valid_from  date NOT NULL,
+  rate_bp     integer NOT NULL CHECK (rate_bp BETWEEN 0 AND 10000),
+  PRIMARY KEY (country, category, valid_from)
+);
+INSERT INTO payments.tax_rates (country, category, valid_from, rate_bp) VALUES
+  ('JP', 'standard', '2019-10-01', 1000),
+  ('JP', 'food',     '2019-10-01', 800),
+  ('JP', 'food',     '2027-04-01', 100),
+  ('JP', 'food',     '2029-04-01', 800)
+ON CONFLICT (country, category, valid_from) DO UPDATE SET rate_bp = EXCLUDED.rate_bp;
+
 CREATE TABLE IF NOT EXISTS payments.invoices (
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id     uuid NOT NULL REFERENCES business.organizations(id) ON DELETE RESTRICT,

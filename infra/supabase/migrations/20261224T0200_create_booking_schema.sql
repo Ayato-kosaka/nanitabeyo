@@ -41,7 +41,12 @@ CREATE TABLE IF NOT EXISTS booking.client_mutations (
   store_id     uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   mutation_id  uuid NOT NULL,
   device_id    uuid NULL,
+  -- 端末の中での並び順。届いた順と違うときの調査と、抜けの検出に使う
+  device_seq   bigint NULL,
+  actor_staff_id uuid NULL,
   kind         text NOT NULL,
+  -- 同じ mutation_id で中身の違う送信を断る（送り直しは同じ値になる）
+  payload_hash text NOT NULL,
   -- そのまま入った / 別の項目の変更と両方生かした / 同じ項目がぶつかった / 受けられなかった
   outcome      text NOT NULL CHECK (outcome IN ('applied', 'merged', 'conflict', 'rejected')),
   result       jsonb NOT NULL,
@@ -79,8 +84,11 @@ CREATE TABLE IF NOT EXISTS booking.store_settings (
   early_min_party_days     integer NULL CHECK (early_min_party_days IS NULL OR early_min_party_days BETWEEN 1 AND 365),
   -- 祝日を何曜日として扱うか
   holiday_rule             text NOT NULL DEFAULT 'as_weekday' CHECK (holiday_rule IN ('as_weekday', 'as_sunday', 'closed')),
-  -- 店の端末がすべてつながらないときのネット受付
-  offline_web_guard        text NOT NULL DEFAULT 'notify' CHECK (offline_web_guard IN ('notify', 'pause_same_day')),
+  -- 店の端末がすべてつながらないときのネット受付。
+  -- keep_last = 残り offline_min_free_tables 卓になった時間帯だけ、店のために取り置いて満席と返す
+  offline_web_guard        text NOT NULL DEFAULT 'keep_last' CHECK (offline_web_guard IN ('keep_last', 'notify', 'pause_same_day')),
+  -- 切れている端末が電話の予約を «お受けします» と言ってよい残りの卓数
+  offline_min_free_tables  integer NOT NULL DEFAULT 1 CHECK (offline_min_free_tables BETWEEN 0 AND 100),
   -- 自動配席と締め
   auto_assign_enabled      boolean NOT NULL DEFAULT true,
   freeze_mode              text NOT NULL DEFAULT 'auto' CHECK (freeze_mode IN ('auto', 'manual_confirm')),
@@ -474,10 +482,12 @@ CREATE TABLE IF NOT EXISTS booking.reservation_tables (
   created_at      timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT booking_reservation_tables_range_check CHECK (start_at < end_at),
   CONSTRAINT uq_booking_reservation_tables UNIQUE (reservation_id, table_id),
-  -- DEFERRABLE: 1 つのトランザクションの中で卓を入れ替える（A↔B）とき、途中の重なりで落とさない
+  -- 組み直しは 1 つのトランザクションで複数の卓を動かすので、途中の重なりで落とさないために DEFERRABLE。
+  -- 書く側は SET CONSTRAINTS ... DEFERRED で書き、**確定の前に IMMEDIATE へ戻してその場で確かめる**
+  -- （COMMIT まで遅らせると、どの予約がぶつかったか分からないまま全部が巻き戻る）
   CONSTRAINT ex_booking_reservation_tables_overlap
     EXCLUDE USING gist (table_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
-    WHERE (is_blocking AND NOT allow_overlap) DEFERRABLE INITIALLY DEFERRED
+    WHERE (is_blocking AND NOT allow_overlap) DEFERRABLE INITIALLY IMMEDIATE
 );
 CREATE INDEX IF NOT EXISTS idx_booking_reservation_tables_store ON booking.reservation_tables (store_id, start_at, end_at);
 
