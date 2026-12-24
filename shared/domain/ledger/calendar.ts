@@ -44,11 +44,12 @@ export type CalendarSource = {
 	occupied: readonly { tableId: string; startMs: number; endMs: number; partySize: number | null }[];
 };
 
-const isCounted = (status: ReservationStatus) => isOccupying(status) || status === "left";
+/** «入っている予約» に数えるか。客が入力している途中の仮押さえは、席は塞ぐが予約ではない */
+export const isBooked = (status: ReservationStatus) => status !== "hold" && (isOccupying(status) || status === "left");
 
 export function calendarDay(source: CalendarSource): CalendarDay {
 	const { serviceDate, timeZone, tables } = source;
-	const rows = source.reservations.filter((r) => isCounted(r.status));
+	const rows = source.reservations.filter((r) => isBooked(r.status));
 	const sum = (list: typeof rows) => ({
 		groups: list.length,
 		covers: list.reduce((total, r) => total + r.partySize, 0),

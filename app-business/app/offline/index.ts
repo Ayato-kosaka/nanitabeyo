@@ -1,6 +1,7 @@
 /** 台帳の読み書き。画面はここだけから import する（Dexie や送信の仕組みを直接触らない） */
 export {
 	LedgerProvider,
+	useIsSending,
 	useLedger,
 	useLedgerDay,
 	useLedgerReads,

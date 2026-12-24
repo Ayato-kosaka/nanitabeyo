@@ -1,3 +1,4 @@
+import { isBooked } from "@shared/domain/ledger/calendar";
 import { diffSinceReview, reservationsOfDay } from "@shared/domain/ledger/select";
 import type { LedgerState } from "@shared/domain/ledger/types";
 
@@ -6,9 +7,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
  * 締めの集計（summarizeDay）は «来た組» だけを数えるので、開店前に見ると 0 組になる。
  */
 export function bookedOf(state: LedgerState): { groups: number; covers: number } {
-	const rows = reservationsOfDay(state).filter((row) =>
-		["requested", "confirmed", "seated", "paid", "left"].includes(row.status),
-	);
+	const rows = reservationsOfDay(state).filter((row) => isBooked(row.status));
 	return { groups: rows.length, covers: rows.reduce((sum, row) => sum + row.partySize, 0) };
 }
 

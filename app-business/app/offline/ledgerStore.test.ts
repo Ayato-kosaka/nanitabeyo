@@ -419,6 +419,23 @@ describe("動いた所を見せる", () => {
 		expect(store.unsent.get().size).toBe(0);
 	});
 
+	it("«元に戻す» も、戻した予約に未送信の印が付く", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		const command = create();
+		store.submit(command, server.today());
+		const changed = store.submit(
+			{ type: "reservation.update", id: command.id, changes: { staffNote: "窓側" } },
+			server.today(),
+		);
+		await store.settled();
+		expect(store.unsent.get().size).toBe(0);
+		setDemoCut(true);
+		if (!changed.ok) throw new Error(changed.reason.code);
+		store.submit({ type: "batch.undo", batchId: changed.mutationId }, server.today());
+		expect(store.unsent.get().get(command.id)).toBe("changed");
+	});
+
 	it("ほかの端末が動かした札だけを «動いた» と数え、自分が動かした札は数えない", async () => {
 		const store = openStore();
 		await store.load(server.today());

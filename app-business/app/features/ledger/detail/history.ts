@@ -86,8 +86,10 @@ export function linesOf(changes: Readonly<Record<string, FieldChange>>, state: L
 	});
 }
 
-/** 戻せる操作か。予約を入れた操作は «取り消す»、戻した操作はもう一度同じことをすればよい */
+/**
+ * 戻せる操作か。予約を入れた操作は «取り消す»、戻した操作はもう一度同じことをすればよい。
+ * 自動で動かされた分は戻させない。1 回の操作は丸ごと戻るので、押し出した側の予約まで消えてしまう
+ */
 export const canUndo = (entry: HistoryEntry) =>
-	entry.actor.kind !== "guest" &&
-	entry.actor.kind !== "media" &&
+	!["guest", "media", "auto_assign", "system"].includes(entry.actor.kind) &&
 	!entry.events.some((event) => event.kind === "created" || event.kind === "undone" || event.changes.row);

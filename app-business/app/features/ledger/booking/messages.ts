@@ -17,6 +17,7 @@ export const bookingMessages = defineMessages(
 		allPast: "きょうの受付の時刻は、もう過ぎています。",
 		// 入る所
 		seat: "席",
+		offlineSeat: "この端末の台帳では {table} が空いています",
 		willSeat: "{table} に入ります",
 		willSeatTime: "{from}〜{to}（{n}分）",
 		willMove: "{name}を {from} から {to} へ移します",

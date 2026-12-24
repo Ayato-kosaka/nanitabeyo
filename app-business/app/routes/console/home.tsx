@@ -1,16 +1,38 @@
-import { ScreenOutline } from "./outline";
+import type { LedgerState } from "@shared/domain/ledger/types";
+import { HomeBoard, homeMessages } from "../../features/home";
+import { useLedgerDate } from "../../features/ledger";
+import { useT } from "../../lib/i18n";
+import { useStore } from "../../lib/store";
+import { useLedger, useLedgerDay, useNow } from "../../offline";
+import { DateField, ErrorState, LinkButton, Page, SkeletonRows } from "../../ui";
 
 export default function HomeScreen() {
+	const t = useT(homeMessages);
+	const { store } = useStore();
+	const { date, today, setDate } = useLedgerDate();
+	const ledger = useLedger();
+	const { state, error } = useLedgerDay(date);
 	return (
-		<ScreenOutline
-			title="ホーム"
-			lead="開店前に 1 枚で、今日の入りと、先に手を打つことを確かめます。"
-			parts={[
-				{ label: "今日の入り", body: "組数・人数・時間帯ごとの波" },
-				{ label: "先に見ること", body: "新しい予約・変更・取消・卓が決まっていない予約" },
-				{ label: "気をつけるお客様", body: "アレルギー・記念日・常連・前回の申し送り" },
-				{ label: "申し送り", body: "昨日の店長から今日の店へ" },
-			]}
-		/>
+		<Page
+			title={t("title")}
+			actions={<LinkButton to={`/app/${store.id}/ledger?date=${date}`}>{t("openLedger")}</LinkButton>}
+			toolbar={
+				<div className="-ml-2.5 pb-2">
+					<DateField value={date} today={today} onChange={setDate} />
+				</div>
+			}>
+			{state ? (
+				<Board state={state} isToday={date === today} />
+			) : error ? (
+				<ErrorState error={error} onRetry={() => void ledger.load(date)} />
+			) : (
+				<SkeletonRows count={8} />
+			)}
+		</Page>
 	);
 }
+
+/** 時計は 1 秒ごとに動く。題や日付まで描き直さない */
+const Board = ({ state, isToday }: { state: LedgerState; isToday: boolean }) => (
+	<HomeBoard state={state} nowMs={useNow()} isToday={isToday} />
+);

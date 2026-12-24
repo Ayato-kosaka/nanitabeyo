@@ -113,7 +113,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 	const isEmpty = !reservationsOfDay(state).some((row) => isOccupying(row.status)) && changes.length === 0;
 	const canFreeze = can("seating:freeze");
 	const timeline = (
-		<LinkButton variant="quiet" to={`/app/${store.id}/ledger/timeline?date=${state.serviceDate}`}>
+		<LinkButton variant="quiet" to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>
 			{t("timeline")}
 		</LinkButton>
 	);

@@ -92,7 +92,7 @@ export function ReservationDetail({
 			backTo={{ to: `/app/${store.id}/ledger?date=${row.serviceDate}&r=${row.id}`, label: t("back") }}
 			actions={!isPhone && actions}
 			toolbar={isPhone && actions && <div className="pb-3">{actions}</div>}>
-			<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+			<div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
 				<div>
 					{row.allergies.length > 0 && (
 						<p className="mb-6 rounded-m border-[1.5px] border-allergy bg-allergy-bg px-3 py-2 text-allergy">

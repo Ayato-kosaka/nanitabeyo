@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatDateShort, formatTime } from "../../../lib/time";
-import { useLedger, useLedgerReads, useToday } from "../../../offline";
+import { useIsSending, useLedger, useLedgerReads, useToday } from "../../../offline";
 import { Button, ErrorState, Notice, Section, SkeletonRows } from "../../../ui";
 import { isApiError } from "../../../lib/api";
 import { useLedgerActions } from "../useLedgerActions";
@@ -43,8 +43,10 @@ export function HistoryList({
 	const t = useT(detailMessages);
 	const reads = useLedgerReads();
 	const { store, can } = useStore();
+	// 版は押した瞬間に進む。届いてからもう一度読まないと、いま押した分が記録に出ないままになる
+	const isSending = useIsSending(reservationId);
 	const query = useInfiniteQuery({
-		queryKey: ["ledger", store.id, "history", reservationId, lockNo],
+		queryKey: ["ledger", store.id, "history", reservationId, lockNo, isSending],
 		queryFn: ({ pageParam, signal }) => reads.history(reservationId, pageParam, signal),
 		initialPageParam: null as string | null,
 		getNextPageParam: (page) => page.nextCursor,

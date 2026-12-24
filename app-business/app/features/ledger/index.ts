@@ -33,3 +33,4 @@ export { useLedgerDate, useNewReservation, useSelectedReservation } from "./useL
 export { useIsPhone, useMediaQuery } from "./useMediaQuery";
 export { seatingMessages } from "./seating/messages";
 export { SeatingAction, SeatingBoard, useSeatingLead } from "./seating/SeatingBoard";
+export { CalendarBoard } from "./CalendarBoard";

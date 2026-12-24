@@ -1,11 +1,8 @@
-import { ScreenOutline } from "../outline";
+import { CalendarBoard, useLedgerDate } from "../../../features/ledger";
+import { useLedgerDay } from "../../../offline";
 
 export default function CalendarScreen() {
-	return (
-		<ScreenOutline
-			title="カレンダー"
-			lead="1 か月の入りを、組数と人数で見ます。"
-			parts={[{ label: "1 日", body: "組数・人数・満席が近い時間帯・休み" }]}
-		/>
-	);
+	const { date, today } = useLedgerDate();
+	const { state } = useLedgerDay(date);
+	return state && <CalendarBoard key={date} state={state} date={date} today={today} />;
 }

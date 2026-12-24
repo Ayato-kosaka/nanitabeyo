@@ -567,7 +567,7 @@ export class LedgerStore {
 			this.rejected.set(rejected);
 		}
 		this.unsent.set((current) => {
-			const next = unsentOf(this.queue);
+			const next = unsentOf(this.queue, this.eventsOf);
 			return current.size === next.size && [...next].every(([id, kind]) => current.get(id) === kind) ? current : next;
 		});
 		this.patchStatus({
@@ -735,11 +735,21 @@ const targetOf = (command: LedgerCommand): string | null =>
 const sameTables = (a: readonly string[], b: readonly string[]) =>
 	a.length === b.length && a.every((id) => b.includes(id));
 
-function unsentOf(queue: readonly QueueItem[]): Map<string, UnsentKind> {
+function unsentOf(
+	queue: readonly QueueItem[],
+	eventsOf: (mutationId: string) => readonly LedgerEvent[],
+): Map<string, UnsentKind> {
 	const unsent = new Map<string, UnsentKind>();
-	for (const { command, status } of queue) {
-		const id = status === "queued" ? targetOf(command) : null;
-		if (id) unsent.set(id, command.type === "reservation.create" || unsent.get(id) === "new" ? "new" : "changed");
+	for (const { command, status, mutationId } of queue) {
+		if (status !== "queued") continue;
+		const target = targetOf(command);
+		// «元に戻す» や «まとめて動かす» は相手を 1 件に決められない。実際に変わった予約に印を付ける
+		const ids = target
+			? [target]
+			: eventsOf(mutationId).flatMap((event) => (event.entity === "reservation" ? [event.entityId] : []));
+		for (const id of ids) {
+			unsent.set(id, command.type === "reservation.create" || unsent.get(id) === "new" ? "new" : "changed");
+		}
 	}
 	return unsent;
 }

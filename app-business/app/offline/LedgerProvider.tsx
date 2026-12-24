@@ -77,6 +77,8 @@ export function useUnsent(): ReadonlyMap<string, UnsentKind> {
 	const { connection } = useExternalStore(ledger.status);
 	return connection === "online" ? NOTHING_UNSENT : unsent;
 }
+/** この予約の操作が、まだサーバーに届いていないか。通信があっても、押してから届くまでの間は true */
+export const useIsSending = (reservationId: string): boolean => useExternalStore(useLedger().unsent).has(reservationId);
 /** 押した予約のほかに動いた札（8 秒で消える） */
 export const useSeatMoves = (): readonly SeatMove[] => useExternalStore(useLedger().moves);
 /** 切れている間に押した結果が、つながったら変わっていたもの */

@@ -79,11 +79,13 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 		const forced = !judged.ok && judged.reason.canOverride ? withOverride(command, shared("overrideReason")) : null;
 		setIsBusy(true);
 		const isSaved = await run(forced ?? command, { done: t("saved", { name }) });
+		if (isSaved) {
+			setPatch({});
+			// 保存中の印が付いているうちに移る。先に外すと «保存していません» と止められる
+			if (date !== state.serviceDate) onMoved(date);
+		}
 		setIsBusy(false);
-		if (!isSaved) return false;
-		setPatch({});
-		if (date !== state.serviceDate) onMoved(date);
-		return true;
+		return isSaved;
 	};
 	/** 固定した卓が埋まっていて動かせないとき、固定を外してから当てる */
 	const freeAndSave = async () => {

@@ -73,11 +73,17 @@ export function SeatResult({
 	return (
 		<div className="flex flex-col gap-3">
 			<div aria-live="polite" data-testid="seat-result" data-placed={isPlaced} className="flex flex-col gap-3">
+				{/* 切れている間は «電話でどう答えるか» が先。手元の空きは、もう埋まっているかもしれない */}
+				{offline && (
+					<Notice tone={OFFLINE_TONE[offline]} title={t(OFFLINE_TITLE[offline])}>
+						{t(OFFLINE_BODY[offline])}
+					</Notice>
+				)}
 				<Notice
-					tone={isPlaced ? "ok" : "warn"}
+					tone={!isPlaced ? "warn" : offline ? "neutral" : "ok"}
 					title={
 						isPlaced
-							? t("willSeat", { table: tableNames(state, seatedAt) })
+							? t(offline ? "offlineSeat" : "willSeat", { table: tableNames(state, seatedAt) })
 							: preview.ok
 								? t("willWait")
 								: (reason ?? undefined)
@@ -104,11 +110,6 @@ export function SeatResult({
 							</Button>
 						))}
 					</div>
-				)}
-				{offline && (
-					<Notice tone="neutral" title={t(OFFLINE_TITLE[offline])}>
-						{t(OFFLINE_BODY[offline])}
-					</Notice>
 				)}
 			</div>
 			<div className="grid grid-cols-2 gap-3">
@@ -145,6 +146,7 @@ export function SeatResult({
 	);
 }
 
+const OFFLINE_TONE = { confirm: "ok", tentative: "neutral", callback: "warn" } as const;
 const OFFLINE_TITLE = {
 	confirm: "offlineConfirm",
 	tentative: "offlineTentative",
