@@ -60,10 +60,12 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 
 	const presetTable = preset.tableId ? state?.tables[preset.tableId] : undefined;
 	const [patch, setPatch] = useState<Partial<BookingDraft>>(() => (preset.guest ? guestPatch({}, preset.guest) : {}));
-	const isLoaded = state !== null;
+	// 開いた瞬間は入力欄を出さず、続けて計算する。大きい店舗では 1 日分の空席の計算に時間がかかり、画面が開くのが遅れる
+	const isOpened = useDeferredValue(true, false);
+	const isLoaded = state !== null && isOpened;
 	// 最初の時刻は開いたときに 1 回だけ決める。ほかの人が予約を入れるたびに動くと、読み上げた時刻と違ってしまう
 	const initial = useMemo(() => {
-		if (!state) return null;
+		if (!state || !isLoaded) return null;
 		const partySize = presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2;
 		return {
 			partySize,

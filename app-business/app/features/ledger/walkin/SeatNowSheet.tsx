@@ -1,11 +1,11 @@
 import { slotsOf } from "@shared/domain/ledger/select";
 import type { LedgerState, WaitlistEntry } from "@shared/domain/ledger/types";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { formatTime } from "../../../lib/time";
 import { useLedger, useReasonText } from "../../../offline";
-import { Button, Field, Input, Notice, Select, Sheet } from "../../../ui";
+import { Button, Field, Input, Notice, Select, Sheet, SkeletonRows } from "../../../ui";
 import { uiMessages } from "../../../ui/messages";
 import { PartyPicker } from "../booking/PartyPicker";
 import { floorAt, minutesUntil } from "../floor";
@@ -55,9 +55,11 @@ export function SeatNowSheet({
 	// 分が変わったときだけ組み直す。毎秒の時計で並び順が変わると、選択の途中で行が動く
 	const minute = Math.floor(nowMs / 60_000) * 60_000;
 	const usual = useMemo(() => usualStayMinutes(state, partySize, minute), [state, partySize, minute]);
+	// 開いた瞬間は人数の選択だけを出し、続けて卓を計算する。卓の多い店舗でも、すぐに開く
+	const isOpened = useDeferredValue(true, false);
 	const choices = useMemo(
-		() => seatNowChoices(state, { partySize, stayMinutes: stay ?? usual, nowMs: minute }),
-		[state, partySize, stay, usual, minute],
+		() => (isOpened ? seatNowChoices(state, { partySize, stayMinutes: stay ?? usual, nowMs: minute }) : []),
+		[isOpened, state, partySize, stay, usual, minute],
 	);
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const best = choices.find((choice) => choice.kind !== "shared") ?? null;
@@ -115,7 +117,9 @@ export function SeatNowSheet({
 						}}
 					/>
 				</Field>
-				{picked ? (
+				{!isOpened ? (
+					<SkeletonRows count={4} />
+				) : picked ? (
 					<fieldset className="flex flex-col gap-2">
 						<legend className="flex w-full flex-wrap items-baseline justify-between gap-x-3 pb-1.5">
 							<span className="text-note font-semibold">{t("tables")}</span>

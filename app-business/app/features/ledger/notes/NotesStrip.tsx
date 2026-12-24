@@ -27,7 +27,8 @@ export function NotesStrip({ date }: { date: string }) {
 			<Link
 				to={`/app/${store.id}/notes?date=${date}`}
 				className="flex min-h-tap min-w-0 flex-1 items-center text-note font-semibold hover-fine:underline">
-				<span className="line-clamp-2">{note.body}</span>
+				{/* 読まずに確認済みにしないよう、幅の狭い画面では行を増やして最後まで表示する */}
+				<span className="line-clamp-2 max-md:line-clamp-5">{note.body}</span>
 			</Link>
 			{notes.length > 1 && (
 				<span className="shrink-0 text-note whitespace-nowrap max-md:hidden">

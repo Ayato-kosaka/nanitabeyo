@@ -138,7 +138,7 @@ export default function LedgerLayout() {
 						<p
 							data-testid="day-summary"
 							// スマホで «今日» のボタンが出ている日は、横に入りきらない。組数は一覧の見出しにもある
-							className={cx("px-1 whitespace-nowrap text-ink-3", date !== today && "max-md:hidden")}>
+							className={cx("px-1 whitespace-nowrap text-ink-3 max-[359px]:hidden", date !== today && "max-md:hidden")}>
 							{t("summary", { groups: summary.groups, covers: summary.covers })}
 						</p>
 					)}
