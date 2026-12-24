@@ -102,6 +102,34 @@ export function enableAndroidSoftKeyboard(): void {
 }
 
 /**
+ * ソフトウェアキーボードが開かない状態にする（Android 専用。iOS では何もしない）。
+ * `fixtures/e2e.ts` が**アプリを起動する直前に毎回**呼ぶ。
+ *
+ * #1579 【設計】`setup-android-locale.sh` による無効化は、ジョブの最初に 1 回だけ行われる。
+ * 次の場合は有効な状態のまま後続の試験が実行されるため、起動のたびに確認する。
+ *
+ * - エミュレータのプロセスが終了し、Detox が代わりのエミュレータを起動した
+ * - {@link enableAndroidSoftKeyboard} を呼ぶ spec が先に実行された
+ *
+ * キーボードは別のウィンドウなので、覆われた要素も Detox は可視と判定し、タップは**キーボードに届く**。
+ * run 51663991383 の再試行では、代わりのエミュレータで開いたキーボードの空白キーが
+ * 「食べたい/食べた」タブと同じ位置にあり、タブへのタップが検索欄への空白の入力になって、
+ * 画面が切り替わらずに失敗した（失敗時の画面とキーの座標から判断）。
+ *
+ * キーボードを必要とする spec は、起動した後に {@link enableAndroidSoftKeyboard} を呼ぶ。
+ */
+export function disableAndroidSoftKeyboard(): void {
+	if (device.getPlatform() !== "android") return;
+
+	const enabled = adbQuiet(["shell", "ime", "list", "-s"]).split(/\s+/).filter(Boolean);
+	if (enabled.length === 0) return;
+
+	for (const id of enabled) adbQuiet(["shell", "ime", "disable", id]);
+	adbQuiet(["shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0"]);
+	console.log(`⌨️ 有効だった IME を無効化しました（${enabled.length} 件）`);
+}
+
+/**
  * いまソフトウェアキーボードが表示されているかを読む（Android 専用）。
  *
  * `dumpsys input_method` の `mInputShown=true` が «IME のウィンドウが出ている» の唯一の観測点である。
