@@ -221,6 +221,8 @@ CREATE TABLE IF NOT EXISTS payments.billing_customers (
   card_last4           text NULL CHECK (card_last4 IS NULL OR card_last4 ~ '^[0-9]{4}$'),
   billing_name         text NULL,
   billing_email        extensions.citext NULL,
+  -- 請求書の写しを送る先（経理・税理士など）
+  billing_cc_emails    text[] NOT NULL DEFAULT '{}' CHECK (cardinality(billing_cc_emails) <= 5),
   updated_at           timestamptz NOT NULL DEFAULT now()
 );
 

@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS voice.voice_settings (
   -- 人へつなぐ先。店の公開番号を入れると転送が輪になるので、API で拒否する
   transfer_phone_e164 text NULL CHECK (transfer_phone_e164 IS NULL OR transfer_phone_e164 ~ '^\+[1-9][0-9]{6,14}$'),
   transfer_hours      jsonb NOT NULL DEFAULT '[]'::jsonb,
-  -- 駐車場・支払い・持ち込みなど、答えてよい店の事実。無いことは «店の者から» と言う
+  -- 店ページに無くて、電話でだけ答える店の事実（持ち込みの可否など）。駐車場・支払い方法・喫煙などは
+  -- restaurant_profiles を読む（2 か所に書かせない）。どちらにも無いことは «店の者から» と言う
   facts               jsonb NOT NULL DEFAULT '[]'::jsonb,
   allow_change        boolean NOT NULL DEFAULT true,
   allow_cancel        boolean NOT NULL DEFAULT true,
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS voice.voice_settings (
   audio_days          integer NOT NULL DEFAULT 30 CHECK (audio_days BETWEEN 1 AND 365),
   transcript_days     integer NOT NULL DEFAULT 90 CHECK (transcript_days BETWEEN 1 AND 365),
   voice_name          text NULL,
+  speaking_rate       text NOT NULL DEFAULT 'normal' CHECK (speaking_rate IN ('slow', 'normal', 'fast')),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   lock_no             integer NOT NULL DEFAULT 0
 );
@@ -62,6 +64,8 @@ CREATE TABLE IF NOT EXISTS voice.calls (
                      'booked', 'requested', 'changed', 'cancelled', 'waitlisted', 'message',
                      'transferred', 'info', 'sales', 'abandoned', 'error')),
   ended_reason     text NULL,
+  -- 一覧に出す 1〜2 行の要約。会話の中身なので、purge_after で一緒に消す
+  summary          text NULL CHECK (summary IS NULL OR char_length(summary) <= 500),
   reservation_id   uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
   usage            jsonb NOT NULL DEFAULT '{}'::jsonb,
   latency          jsonb NOT NULL DEFAULT '{}'::jsonb,

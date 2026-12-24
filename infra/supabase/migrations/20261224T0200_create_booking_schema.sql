@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS booking.store_sync (
 CREATE TABLE IF NOT EXISTS booking.change_log (
   store_id    uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   seq         bigint NOT NULL,
-  entity      text NOT NULL CHECK (entity IN ('reservation', 'guest', 'table', 'table_block', 'settings', 'course', 'day', 'inbox', 'note', 'waitlist', 'pos_ticket')),
+  entity      text NOT NULL CHECK (entity IN ('reservation', 'guest', 'table', 'table_block', 'settings', 'course', 'service_day', 'staff_section', 'inbox', 'note', 'waitlist', 'pos_ticket')),
   entity_id   uuid NOT NULL,
   op          text NOT NULL CHECK (op IN ('upsert', 'delete')),
   service_date date NULL,
@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS booking.store_settings (
   slot_minutes             integer NOT NULL DEFAULT 15 CHECK (slot_minutes IN (5, 10, 15, 30, 60)),
   -- 片付けの時間。退店予定のあと、この分だけ卓を空けておく
   turnover_minutes         integer NOT NULL DEFAULT 0 CHECK (turnover_minutes BETWEEN 0 AND 120),
+  -- 人数ごとの決まり（duration_rules）に当てはまらないときの滞在
+  default_duration_minutes integer NOT NULL DEFAULT 120 CHECK (default_duration_minutes BETWEEN 15 AND 720),
   -- 日付の変わり目（深夜営業）。29 = 翌 5 時までを前日の営業日とみなす
   day_end_hour             integer NOT NULL DEFAULT 29 CHECK (day_end_hour BETWEEN 24 AND 36),
   -- ネット受付
@@ -107,7 +109,8 @@ CREATE TABLE IF NOT EXISTS booking.store_settings (
   remind_enabled           boolean NOT NULL DEFAULT true,
   remind_hours_before      integer NOT NULL DEFAULT 24 CHECK (remind_hours_before BETWEEN 1 AND 168),
   guest_note_prompt        text NULL CHECK (guest_note_prompt IS NULL OR char_length(guest_note_prompt) <= 200),
-  onboarding_completed_at  timestamptz NULL,
+  -- 客が確認メールに返信したときに届く先。NULL なら «返信できません» と書いて送る
+  reply_to_email           extensions.citext NULL,
   updated_at               timestamptz NOT NULL DEFAULT now(),
   lock_no                  integer NOT NULL DEFAULT 0,
   CONSTRAINT booking_store_settings_party_check CHECK (web_min_party <= web_max_party)
@@ -135,19 +138,20 @@ CREATE TABLE IF NOT EXISTS booking.service_periods (
 );
 CREATE INDEX IF NOT EXISTS idx_booking_service_periods_store ON booking.service_periods (store_id) WHERE is_active;
 
--- 日ごとの例外（臨時休業・貸切・特別営業・ネット受付だけ停止）
-CREATE TABLE IF NOT EXISTS booking.calendar_overrides (
-  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id      uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
-  service_date  date NOT NULL,
-  kind          text NOT NULL CHECK (kind IN ('closed', 'web_stop', 'special_hours')),
-  start_minute  integer NULL,
-  end_minute    integer NULL,
-  note          text NULL CHECK (note IS NULL OR char_length(note) <= 200),
-  created_by    uuid NULL,
-  created_at    timestamptz NOT NULL DEFAULT now()
+-- 祝日。holiday_rule と «祝日が近い» の知らせが読む。年に 1 回、内閣府の一覧から足す
+CREATE TABLE IF NOT EXISTS booking.public_holidays (
+  country_code  char(2) NOT NULL DEFAULT 'JP',
+  holiday_date  date NOT NULL,
+  name          text NOT NULL,
+  PRIMARY KEY (country_code, holiday_date)
 );
-CREATE INDEX IF NOT EXISTS idx_booking_calendar_overrides ON booking.calendar_overrides (store_id, service_date);
+INSERT INTO booking.public_holidays (holiday_date, name) VALUES
+  ('2027-01-01', '元日'), ('2027-01-11', '成人の日'), ('2027-02-11', '建国記念の日'), ('2027-02-23', '天皇誕生日'),
+  ('2027-03-21', '春分の日'), ('2027-03-22', '休日'), ('2027-04-29', '昭和の日'), ('2027-05-03', '憲法記念日'),
+  ('2027-05-04', 'みどりの日'), ('2027-05-05', 'こどもの日'), ('2027-07-19', '海の日'), ('2027-08-11', '山の日'),
+  ('2027-09-20', '敬老の日'), ('2027-09-23', '秋分の日'), ('2027-10-11', 'スポーツの日'), ('2027-11-03', '文化の日'),
+  ('2027-11-23', '勤労感謝の日')
+ON CONFLICT DO NOTHING;
 
 -- 人数ごとの席の時間（既定の滞在）
 CREATE TABLE IF NOT EXISTS booking.duration_rules (
@@ -193,6 +197,33 @@ CREATE TABLE IF NOT EXISTS booking.seat_types (
   updated_at      timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT uq_booking_seat_types_name UNIQUE (store_id, name)
 );
+
+-- 日ごとの例外（臨時休業・特別営業・ネット受付だけ停止）。**店が入れる休みの正はここ。**
+-- closed と special_hours は、認証済みの店なら同じトランザクションで restaurant_hours_exceptions
+-- （source = 'owner'）へ写す。片方だけだと、予約は閉まっているのに店ページは営業中になる
+CREATE TABLE IF NOT EXISTS booking.calendar_overrides (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id      uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  service_date  date NOT NULL,
+  kind          text NOT NULL CHECK (kind IN ('closed', 'web_stop', 'special_hours')),
+  -- 0:00 からの分。どちらも NULL なら 1 日じゅう。特別営業は «その日はこの時間だけ開ける»
+  start_minute  integer NULL CHECK (start_minute IS NULL OR start_minute BETWEEN 0 AND 2160),
+  end_minute    integer NULL CHECK (end_minute IS NULL OR end_minute BETWEEN 0 AND 2160),
+  -- この席の種類だけネット受付を止める。NULL は店全体
+  seat_type_id  uuid NULL REFERENCES booking.seat_types(id) ON DELETE CASCADE,
+  -- 期間でまとめて入れた分（まとめて消すため）
+  series_id     uuid NULL,
+  -- 店の中だけの理由と、客に見せる理由
+  note          text NULL CHECK (note IS NULL OR char_length(note) <= 200),
+  public_note   text NULL CHECK (public_note IS NULL OR char_length(public_note) <= 200),
+  created_by    uuid NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT booking_calendar_overrides_range_check CHECK (
+    (start_minute IS NULL) = (end_minute IS NULL) AND (start_minute IS NULL OR start_minute < end_minute)
+    AND (kind <> 'special_hours' OR start_minute IS NOT NULL)),
+  CONSTRAINT booking_calendar_overrides_seat_type_check CHECK (seat_type_id IS NULL OR kind = 'web_stop')
+);
+CREATE INDEX IF NOT EXISTS idx_booking_calendar_overrides ON booking.calendar_overrides (store_id, service_date);
 
 CREATE TABLE IF NOT EXISTS booking.tables (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -503,11 +534,16 @@ CREATE TABLE IF NOT EXISTS booking.reservation_courses (
 );
 CREATE INDEX IF NOT EXISTS idx_booking_reservation_courses ON booking.reservation_courses (reservation_id);
 
--- 予約の履歴（誰が・いつ・何を）。AI・POS・サイトの変更も同じ列に残る
+-- 台帳の履歴（誰が・いつ・何を）。AI・POS・サイトの変更も同じ列に残る。
+-- 予約のほか、卓のブロック・順番待ち・担当の割り当ても残す（まとめて元に戻すときに全部要る）
 CREATE TABLE IF NOT EXISTS booking.reservation_events (
   id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  reservation_id  uuid NOT NULL REFERENCES booking.reservations(id) ON DELETE CASCADE,
   store_id        uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
+  reservation_id  uuid NULL REFERENCES booking.reservations(id) ON DELETE CASCADE,
+  -- change_log と同じ名前
+  entity          text NOT NULL DEFAULT 'reservation' CHECK (entity IN ('reservation', 'table_block', 'waitlist', 'service_day', 'staff_section', 'inbox', 'settings')),
+  -- 予約以外の行の ID
+  entity_id       uuid NULL,
   kind            text NOT NULL,
   actor_kind      text NOT NULL CHECK (actor_kind IN ('guest', 'member', 'staff', 'store_ai', 'guest_ai', 'voice_ai', 'media', 'pos', 'auto_assign', 'system')),
   actor_id        uuid NULL,
@@ -518,9 +554,12 @@ CREATE TABLE IF NOT EXISTS booking.reservation_events (
   batch_id        uuid NULL,
   changes         jsonb NOT NULL DEFAULT '{}'::jsonb,
   occurred_at     timestamptz NOT NULL DEFAULT now(),
-  created_at      timestamptz NOT NULL DEFAULT now()
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT booking_reservation_events_target_check
+    CHECK (CASE WHEN entity = 'reservation' THEN reservation_id IS NOT NULL ELSE entity_id IS NOT NULL END)
 );
 CREATE INDEX IF NOT EXISTS idx_booking_reservation_events ON booking.reservation_events (reservation_id, id);
+CREATE INDEX IF NOT EXISTS idx_booking_reservation_events_batch ON booking.reservation_events (store_id, batch_id) WHERE batch_id IS NOT NULL;
 
 -- ==============================================================================
 -- 7. 配席と締め
@@ -566,10 +605,13 @@ CREATE INDEX IF NOT EXISTS idx_booking_assignment_runs ON booking.assignment_run
 CREATE TABLE IF NOT EXISTS booking.inbox_items (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id        uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
-  kind            text NOT NULL CHECK (kind IN ('new', 'changed', 'cancelled', 'request', 'duplicate', 'pos_match', 'delivery_failed', 'overlap', 'voice', 'freeze_confirm', 'payment', 'offline_conflict', 'risk', 'waitlist', 'unattended', 'web_guard')),
+  kind            text NOT NULL CHECK (kind IN ('new', 'changed', 'cancelled', 'request', 'duplicate', 'pos_match', 'delivery_failed', 'overlap', 'voice', 'freeze_confirm', 'payment', 'offline_conflict', 'risk', 'waitlist', 'unattended', 'web_guard',
+                    'correction', 'ai_proposal')),
   reservation_id  uuid NULL REFERENCES booking.reservations(id) ON DELETE CASCADE,
   payload         jsonb NOT NULL DEFAULT '{}'::jsonb,
   status          text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+  -- 決めた担当
+  assignee_staff_id uuid NULL REFERENCES business.staff(id) ON DELETE SET NULL,
   handled_by      uuid NULL,
   handled_name    text NULL,
   handled_at      timestamptz NULL,
@@ -581,14 +623,27 @@ CREATE TABLE IF NOT EXISTS booking.handover_notes (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id      uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   service_date  date NOT NULL,
+  -- この日まで出し続ける。NULL は service_date の 1 日だけ
+  show_until    date NULL,
+  -- 昼だけ・夜だけの申し送り。NULL は 1 日じゅう
+  service_period_id uuid NULL REFERENCES booking.service_periods(id) ON DELETE SET NULL,
   body          text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000),
   is_pinned     boolean NOT NULL DEFAULT false,
   author_name   text NULL,
   created_by    uuid NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  updated_at    timestamptz NOT NULL DEFAULT now()
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT booking_handover_notes_range_check CHECK (show_until IS NULL OR service_date <= show_until)
 );
 CREATE INDEX IF NOT EXISTS idx_booking_handover_notes ON booking.handover_notes (store_id, service_date);
+-- だれが読んだか。reader_id は所属かスタッフの ID
+CREATE TABLE IF NOT EXISTS booking.handover_note_reads (
+  note_id      uuid NOT NULL REFERENCES booking.handover_notes(id) ON DELETE CASCADE,
+  reader_id    uuid NOT NULL,
+  reader_name  text NOT NULL,
+  read_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (note_id, reader_id)
+);
 
 -- キャンセル待ち（日時の希望）と、店頭の順番待ち
 CREATE TABLE IF NOT EXISTS booking.waitlist (
@@ -736,9 +791,11 @@ CREATE TABLE IF NOT EXISTS booking.channel_connections (
   last_error_at timestamptz NULL,
   last_error    text NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  updated_at    timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT uq_booking_channel_connections UNIQUE (store_id, kind)
+  updated_at    timestamptz NOT NULL DEFAULT now()
 );
+-- 種類ごとに 1 つ。切った接続の行は履歴として残るので、つなぎ直しを妨げない
+CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_channel_connections_active
+  ON booking.channel_connections (store_id, kind) WHERE status <> 'disconnected';
 
 -- 鍵がどの接続のものか。鍵の入れ替え中は 1 つの接続に 2 本ある
 CREATE TABLE IF NOT EXISTS booking.connection_keys (
@@ -844,9 +901,12 @@ CREATE TABLE IF NOT EXISTS booking.embed_launches (
 CREATE TABLE IF NOT EXISTS booking.import_jobs (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id      uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
-  kind          text NOT NULL CHECK (kind IN ('guests', 'reservations')),
+  kind          text NOT NULL CHECK (kind IN ('guests', 'reservations', 'menus', 'hours')),
   status        text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'previewed', 'running', 'done', 'failed', 'reverted')),
   file_name     text NULL,
+  -- 元のファイル（非公開バケットのパス）と、それを消す日。客の情報が入るので残し続けない
+  file_path     text NULL,
+  expires_at    timestamptz NULL,
   column_map    jsonb NOT NULL DEFAULT '{}'::jsonb,
   summary       jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_by    uuid NOT NULL,
@@ -854,6 +914,21 @@ CREATE TABLE IF NOT EXISTS booking.import_jobs (
   finished_at   timestamptz NULL
 );
 CREATE INDEX IF NOT EXISTS idx_booking_import_jobs ON booking.import_jobs (store_id, created_at DESC);
+-- 1 行ずつの結果。取り消しと «直して上げ直す» ために持つ
+CREATE TABLE IF NOT EXISTS booking.import_rows (
+  job_id       uuid NOT NULL REFERENCES booking.import_jobs(id) ON DELETE CASCADE,
+  row_no       integer NOT NULL CHECK (row_no >= 1),
+  outcome      text NOT NULL CHECK (outcome IN ('created', 'updated', 'skipped', 'error')),
+  -- 問題の種類と列。値そのものは入れない
+  issues       jsonb NOT NULL DEFAULT '[]'::jsonb,
+  -- 作った・直した行の ID と、直す前の値（取り消すときに戻す）
+  target_id    uuid NULL,
+  previous     jsonb NULL,
+  -- 取り込んだ時点の版。あとから人が直した行は、取り消しても戻さない
+  target_lock_no integer NULL,
+  reverted_at  timestamptz NULL,
+  PRIMARY KEY (job_id, row_no)
+);
 
 COMMENT ON SCHEMA booking IS '予約台帳: 受付の規則・卓・客・予約・配席・締め・受信箱・外部連携。客の個人情報を含む';
 COMMENT ON TABLE booking.store_sync IS '店ごとの変更番号。予約を変える処理は先にこの行を FOR UPDATE で取る（直列化と、抜けない seq）';

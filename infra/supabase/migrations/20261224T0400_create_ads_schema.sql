@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS ads.rule_versions (
   version                integer NOT NULL UNIQUE,
   platform_rate_bp       integer NOT NULL CHECK (platform_rate_bp BETWEEN 0 AND 10000),
   creator_rate_bp        integer NOT NULL CHECK (creator_rate_bp BETWEEN 0 AND 10000),
+  -- 原資に足して店へ請求する割合。原資からは引かない
+  surcharge_bp           integer NOT NULL DEFAULT 0 CHECK (surcharge_bp BETWEEN 0 AND 10000),
   -- 成果の種類ごとの重み {"map_open": 1, "reservation": 5, "visit": 10}
   weights                jsonb NOT NULL DEFAULT '{}'::jsonb,
   cap_per_outcome_minor  bigint NULL CHECK (cap_per_outcome_minor IS NULL OR cap_per_outcome_minor >= 0),
@@ -40,7 +42,9 @@ CREATE TABLE IF NOT EXISTS ads.campaigns (
   status           text NOT NULL DEFAULT 'draft' CHECK (status IN (
                      'draft', 'in_review', 'rejected', 'awaiting_payment', 'scheduled', 'active',
                      'paused', 'ended', 'settling', 'settled', 'canceled')),
+  -- 投稿者に配る元になる額（原資）と、店が払う額（原資 + 上乗せ）
   budget_minor     bigint NOT NULL CHECK (budget_minor > 0),
+  charge_minor     bigint NOT NULL,
   currency         char(3) NOT NULL DEFAULT 'JPY',
   starts_at        timestamptz NOT NULL,
   ends_at          timestamptz NOT NULL,
@@ -52,6 +56,7 @@ CREATE TABLE IF NOT EXISTS ads.campaigns (
   updated_at       timestamptz NOT NULL DEFAULT now(),
   lock_no          integer NOT NULL DEFAULT 0,
   CONSTRAINT ads_campaigns_range_check CHECK (starts_at < ends_at),
+  CONSTRAINT ads_campaigns_charge_check CHECK (charge_minor >= budget_minor),
   -- 同じ店の募集は期間を重ねない（どちらの募集の成果か決まらなくなる）
   CONSTRAINT ex_ads_campaigns_overlap EXCLUDE USING gist (store_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&)
     WHERE (status IN ('awaiting_payment', 'scheduled', 'active', 'paused', 'ended', 'settling', 'settled'))

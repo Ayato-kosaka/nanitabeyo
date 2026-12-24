@@ -8,7 +8,7 @@
 DO $$
 DECLARE r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['prisma_prod_rw', 'api_dev'] LOOP
+  FOREACH r IN ARRAY ARRAY['prisma_prod_rw', 'prisma_dev', 'api_dev'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT app_api_rw TO %I', r);
     END IF;
