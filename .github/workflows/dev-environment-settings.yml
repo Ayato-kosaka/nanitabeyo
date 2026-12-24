@@ -8,7 +8,8 @@ name: Dev Environment Settings
 # | --- | --- |
 # | inspect | 現在の設定項目の名称と種類を表示する。値は表示しない |
 # | api | Cloud Run `api-development` の環境変数を登録する。通信の切り替えは api-deploy.yml で行う |
-# | app | EAS の環境 `development` の環境変数を登録する。反映は次回の Web 公開・OTA から |
+# | app | EAS の環境 `preview` と `development` の環境変数を登録する。反映は次回の Web 公開・OTA から |
+# | test-user | 自動テスト用のログインを、開発用の Supabase へ作成する |
 #
 # 【設計】対象は開発環境に固定する。本番の設定を変更する処理は、このファイルに追加しない。
 # ==============================================================================
@@ -20,7 +21,7 @@ on:
         description: "処理の種類"
         required: true
         type: choice
-        options: [inspect, api, app]
+        options: [inspect, api, app, test-user]
 
 concurrency:
   group: dev-environment-settings
@@ -46,29 +47,29 @@ jobs:
           persist-credentials: false
 
       - name: Google Cloud へログイン（WIF）
-        if: inputs.operation != 'app'
+        if: contains(fromJSON('["inspect","api"]'), inputs.operation)
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
-        if: inputs.operation != 'app'
+        if: contains(fromJSON('["inspect","api"]'), inputs.operation)
         with:
           project_id: ${{ secrets.GCP_PROJECT_ID }}
 
       - uses: pnpm/action-setup@v4
-        if: inputs.operation != 'api'
+        if: contains(fromJSON('["inspect","app"]'), inputs.operation)
       - uses: actions/setup-node@v4
-        if: inputs.operation != 'api'
+        if: contains(fromJSON('["inspect","app"]'), inputs.operation)
         with:
           node-version: 22
           cache: pnpm
       # eas-cli は app.config.ts を評価するため、依存パッケージが必要である
       - name: 依存パッケージを導入
-        if: inputs.operation != 'api'
+        if: contains(fromJSON('["inspect","app"]'), inputs.operation)
         run: pnpm install --frozen-lockfile
       - uses: expo/expo-github-action@v8
-        if: inputs.operation != 'api'
+        if: contains(fromJSON('["inspect","app"]'), inputs.operation)
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
@@ -80,4 +81,6 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_ANON_KEY: ${{ secrets.DEV_SUPABASE_ANON_KEY }}
           BUSINESS_TOKEN_SECRET: ${{ secrets.DEV_BUSINESS_TOKEN_SECRET }}
+          TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
         run: bash scripts/dev-environment/settings.sh "$OPERATION"

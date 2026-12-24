@@ -4,6 +4,7 @@
 #   scripts/dev-environment/settings.sh inspect   現在の設定を確認する（値は表示しない）
 #   scripts/dev-environment/settings.sh api       Cloud Run `api-development` の環境変数を登録する
 #   scripts/dev-environment/settings.sh app       EAS の環境 `preview` と `development` の環境変数を登録する
+#   scripts/dev-environment/settings.sh test-user  自動テスト用のログインを Supabase へ作成する
 #
 # 【設計】
 # - 対象は開発環境に固定し、引数では受け取らない。本番の値は変更しない（共有されている変数は、先に本番を切り離す）。
@@ -114,7 +115,36 @@ app() {
   set_value EXPO_PUBLIC_DB_SCHEMA public
 }
 
+# 自動テスト用のログインを、開発用の Supabase へ作成する。作成済みの場合はパスワードだけを合わせる。
+# メールアドレスは出力しない（workflow の実行記録は公開される）
+test-user() {
+  : "${SUPABASE_SERVICE_ROLE_KEY:?}" "${TEST_USER_EMAIL:?}" "${TEST_USER_PASSWORD:?}"
+  local origin="https://${SUPABASE_PROJECT_REF}.supabase.co/auth/v1/admin/users" headers reply id
+  headers="$(mktemp)" reply="$(mktemp)"
+  trap 'rm -f "$headers" "$reply"' RETURN
+  printf 'apikey: %s\nAuthorization: Bearer %s\nContent-Type: application/json\n' \
+    "$SUPABASE_SERVICE_ROLE_KEY" "$SUPABASE_SERVICE_ROLE_KEY" > "$headers"
+  local status
+  status="$(jq -n '{email: env.TEST_USER_EMAIL, password: env.TEST_USER_PASSWORD, email_confirm: true}' |
+    curl -sS -o "$reply" -w '%{http_code}' -H "@$headers" --data-binary @- "$origin")"
+  if [ "$status" = 200 ]; then
+    echo "自動テスト用のログインを作成しました"
+    return
+  fi
+  if [ "$status" != 422 ] || [ "$(jq -r '.error_code // ""' "$reply")" != email_exists ]; then
+    echo "::error::ログインを作成できませんでした（HTTP $status $(jq -r '.error_code // ""' "$reply")）" >&2
+    exit 1
+  fi
+  id="$(curl -sS -H "@$headers" "$origin?page=1&per_page=1000" |
+    jq -r '.users[] | select((.email // "" | ascii_downcase) == (env.TEST_USER_EMAIL | ascii_downcase)) | .id')"
+  [ -n "$id" ] || { echo "::error::作成済みのログインを特定できませんでした" >&2; exit 1; }
+  status="$(jq -n '{password: env.TEST_USER_PASSWORD, email_confirm: true}' |
+    curl -sS -o /dev/null -w '%{http_code}' -X PUT -H "@$headers" --data-binary @- "$origin/$id")"
+  [ "$status" = 200 ] || { echo "::error::パスワードを更新できませんでした（HTTP $status）" >&2; exit 1; }
+  echo "自動テスト用のログインは作成済みのため、パスワードを合わせました"
+}
+
 case "${1:-}" in
-  inspect | api | app) "$1" ;;
-  *) sed -n '4,6p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+  inspect | api | app | test-user) "$1" ;;
+  *) sed -n '4,7p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
 esac
