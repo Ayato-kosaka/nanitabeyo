@@ -617,8 +617,8 @@ describe('変化の通知', () => {
     expect((await attempts())[0].attempts).toBeGreaterThanOrEqual(1);
 
     await api.db.$executeRaw`
-      UPDATE booking.outbox SET created_at = now() - interval '11 minutes', attempts = 3, status = 'pending'
-      WHERE store_id = ${store.storeId}::uuid`;
+      UPDATE booking.outbox SET created_at = now() - interval '11 minutes', attempts = 3
+      WHERE store_id = ${store.storeId}::uuid AND topic = 'partner.event' AND status = 'pending'`;
     await settle();
     const overview = async () =>
       (await store.owner.call<PosConnectionOverview>('get', store.path(POS)))
@@ -634,8 +634,6 @@ describe('変化の通知', () => {
 
     replyStatus = 200;
     received = [];
-    await api.db.$executeRaw`
-      UPDATE booking.outbox SET attempts = 3, status = 'pending' WHERE store_id = ${store.storeId}::uuid`;
     await settle();
     expect(eventsOf(id)).toHaveLength(1);
     expect((await overview()).status).toBe('active');

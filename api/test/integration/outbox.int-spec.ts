@@ -122,6 +122,32 @@ describe('外へ送るもの', () => {
     expect(sent.map((message) => message.attempt)).toEqual([2]);
   });
 
+  it('失敗を記録する瞬間に新しい送信が確定しても、残りの送信を止めない', async () => {
+    let committed: Promise<unknown> | null = null;
+    api.get(OutboxRegistry).handle('test.race', async () => {
+      await new Promise<void>((inserted) => {
+        committed = api.get(BusinessTransaction).run(async (tx) => {
+          await enqueueOutbox(tx, store.storeId, [
+            { topic: 'test.race', payload: { n: 2 }, coalesceKey: 'k' },
+          ]);
+          inserted();
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        });
+      });
+      throw new Error('down');
+    });
+    await enqueue('test.race', { n: 1 }, 'k');
+    await enqueue('test.confirm', { n: 3 });
+    await drain();
+    await committed;
+    expect(sent).toMatchObject([{ payload: { n: 3 } }]);
+    expect(await rows()).toMatchObject([
+      { status: 'superseded', payload: { n: 1 } },
+      { status: 'sent', payload: { n: 3 } },
+      { status: 'pending', payload: { n: 2 } },
+    ]);
+  });
+
   it('直しても通らない失敗は、やり直さずに止める。送る先の無いものも同じ', async () => {
     failWith = new OutboxPermanentError('ADDRESS_NOT_FOUND', 404);
     await enqueue('test.stock', { n: 1 });
