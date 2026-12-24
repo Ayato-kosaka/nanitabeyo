@@ -79,7 +79,7 @@ function Visit({ visit }: { visit: GuestVisit }) {
 				{visit.storeName
 					? t("otherStore", { store: visit.storeName })
 					: [
-							visit.tables.join("・"),
+							visit.tables.length > 0 && t("usualTables", { tables: visit.tables.join("・") }),
 							...visit.courses,
 							source(visit.source),
 							visit.bill && t("bill", { amount: money(visit.bill.amount, visit.bill.currency) }),

@@ -82,7 +82,7 @@ export function GuestListView() {
 				<div className="-mx-gutter overflow-x-auto px-gutter">
 					<ChipGroup<GuestFilter | "all">
 						label={t("filter")}
-						className="flex-nowrap"
+						className="max-md:flex-nowrap!"
 						value={filter ?? "all"}
 						onChange={(next) => change({ filter: next === "all" ? null : next })}
 						options={(["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }))}
@@ -137,7 +137,14 @@ export function GuestListView() {
 							caption={t("title")}
 							rows={guests}
 							rowKey={(guest) => guest.id}
-							rowLabel={(guest) => t("suffix", { name: guest.name })}
+							rowLabel={(guest) =>
+								[
+									t("suffix", { name: guest.name }),
+									guest.allergies.length > 0 && `${t("allergy")}: ${guest.allergies.join("・")}`,
+								]
+									.filter(Boolean)
+									.join(" ")
+							}
 							onRowClick={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
 							columns={[
 								{ key: "name", header: t("name"), isTitle: true, cell: (guest) => <NameCell guest={guest} /> },
@@ -162,7 +169,13 @@ export function GuestListView() {
 									cell: (guest) =>
 										guest.lastVisitMs === null ? <Muted>{t("never")}</Muted> : ofMs(guest.lastVisitMs, true),
 								},
-								{ key: "marks", header: t("marks"), cell: (guest) => <GuestMarks guest={guest} /> },
+								// スマホでは名前の下に出す（付いていない人にまで見出しだけが並ばないように）
+								{
+									key: "marks",
+									header: t("marks"),
+									isHiddenOnPhone: true,
+									cell: (guest) => <GuestMarks guest={guest} />,
+								},
 							]}
 						/>
 						{list.hasNextPage && (
@@ -204,6 +217,9 @@ function NameCell({ guest }: { guest: GuestCard }) {
 					{t("allergy")}: {guest.allergies.join("・")}
 				</span>
 			)}
+			<span className="pt-1 font-normal empty:hidden md:hidden">
+				<GuestMarks guest={guest} />
+			</span>
 		</span>
 	);
 }

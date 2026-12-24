@@ -7,7 +7,7 @@ import { useSend } from "./request";
 
 type Props = { guest: GuestDetail; onClose: () => void };
 
-/** 次に予約を入れようとしたとき、店の人に «受けない» と出す印。理由が無いと、後の人が外してよいか決められない */
+/** 次に予約を入れようとしたとき、店の人に «受付停止» と出すフラグ。理由が無いと、後の人が外してよいか決められない */
 export function BlockDialog({ guest, onClose }: Props) {
 	const t = useT(guestMessages);
 	const { send, isBusy } = useSend("guests");

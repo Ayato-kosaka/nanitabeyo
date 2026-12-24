@@ -92,7 +92,7 @@ export function toCard(group: GuestGroup, viewer: Viewer): GuestCard {
       viewer.today,
     ),
     isVip: rows.some((row) => row.is_vip),
-    // «断る» の印は理由と一緒に、店の人だけが見る
+    // 受付停止のフラグは理由と一緒に、店の人だけが見る
     isBlocked: canReadSensitive && rows.some((row) => row.is_blocked),
   };
 }

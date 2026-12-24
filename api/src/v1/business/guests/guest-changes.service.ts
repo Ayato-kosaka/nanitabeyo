@@ -35,7 +35,7 @@ type Field = keyof typeof COLUMN_OF;
 const SENSITIVE: readonly Field[] = ['allergies', 'preferences', 'note'];
 const CONTACT: readonly Field[] = ['phoneE164', 'email'];
 
-/** #2194 顧客を足す・直す・まとめる・分ける・断る印を付ける */
+/** #2194 顧客を足す・直す・まとめる・分ける・受付を停止する */
 @Injectable()
 export class GuestChangesService {
   constructor(
@@ -213,7 +213,7 @@ export class GuestChangesService {
   }
 
   /**
-   * 空にした項目・外した印は、まとめた人からも消す。残すと «消したのにまた出る» になる。
+   * 空にした項目・外したフラグは、まとめた人からも消す。残すと «消したのにまた出る» になる。
    * 値を書いたときは、まとめた人の値はそのまま（まとめ役の値が先に出る）。
    */
   private async clearMerged(

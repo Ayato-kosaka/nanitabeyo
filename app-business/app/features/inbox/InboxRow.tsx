@@ -266,7 +266,10 @@ export function ReservationLine({ reservation, today }: { reservation: InboxRese
 				</span>
 				{isActive && (
 					<span className="text-body text-ink-2">
-						{[reservation.tables.join("・") || t("noTable"), ...reservation.courses].join(" / ")}
+						{[
+							reservation.tables.length > 0 ? t("table", { name: reservation.tables.join("・") }) : t("noTable"),
+							...reservation.courses,
+						].join(" / ")}
 					</span>
 				)}
 			</p>

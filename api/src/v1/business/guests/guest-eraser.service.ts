@@ -15,7 +15,7 @@ import { LedgerRepository, LedgerWriter } from '../../../core/ledger';
 import { groupIds, groupRows } from './guest-view';
 import { GuestsRepository } from './guests.repository';
 
-/** 名前の列は空にできないので、消した印を入れる */
+/** 名前の列は空にできないので、削除済みを表す値を入れる */
 export const ERASED_NAME = '削除済みのお客様';
 const WAITING = ['waiting', 'notified'] as const;
 

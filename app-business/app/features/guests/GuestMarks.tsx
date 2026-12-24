@@ -5,7 +5,7 @@ import { autoTagMessages, filterMessages } from "./messages";
 
 const TONE: Partial<Record<GuestCard["autoTags"][number], BadgeTone>> = { no_show: "warn", regular: "ok" };
 
-/** 名前の隣に出す印。受けない → 大切 → 自動の印 → 店が付けた札 の順 */
+/** 名前の隣に出すバッジ。受付停止 → VIP → 自動のタグ → 店が付けたタグ の順 */
 export function GuestMarks({ guest, limit = 4 }: { guest: GuestCard; limit?: number }) {
 	const auto = useT(autoTagMessages);
 	const filter = useT(filterMessages);

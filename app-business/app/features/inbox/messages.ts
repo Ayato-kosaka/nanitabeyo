@@ -34,7 +34,7 @@ export const inboxMessages = defineMessages(
 		call: "電話する",
 		resend: "再送する",
 		resent: "再送しました",
-		merge: "1 件に統合する",
+		merge: "1件に統合する",
 		seating: "席割りを開く",
 		waitlist: "空き待ちを開く",
 		channels: "連携の設定を開く",
@@ -47,6 +47,7 @@ export const inboxMessages = defineMessages(
 		// 中身
 		party: "{n}名",
 		noTable: "卓未定",
+		table: "卓 {name}",
 		allergy: "アレルギー",
 		request: "ご要望",
 		replyBy: "{time}までに返事がないと、自動でお断りになります",
@@ -59,12 +60,12 @@ export const inboxMessages = defineMessages(
 		wants: "希望 {from}〜{to}",
 		code: "予約番号 {code}",
 		// まとめる窓
-		mergeTitle: "重複した予約を 1 件に統合する",
+		mergeTitle: "重複した予約を1件に統合する",
 		mergeKeep: "残す予約",
 		mergeBody:
 			"もう一方の予約のご要望・アレルギー・連絡先を、残す予約に引き継ぎます。もう一方は取り消しになります。お客様に取消の連絡は送りません。",
 		mergeSubmit: "統合する",
-		merged: "1 件に統合しました",
+		merged: "1件に統合しました",
 		mergeKeepWeb: "お客様に届いている確認ページは、この予約のものです",
 	},
 	{
@@ -93,7 +94,7 @@ export const inboxMessages = defineMessages(
 	},
 );
 
-/** 種類の札 */
+/** 種類のバッジ */
 export const kindMessages = defineMessages<InboxKind>(
 	{
 		new: "新しい予約",
@@ -136,7 +137,7 @@ export const codeMessages = defineMessages({
 	cancelledByGuest: "お客様が予約を取り消しました",
 	cancelledByMedia: "グルメサイトで予約が取り消されました",
 	cancelledBySystem: "期限までに返事がなく、自動で取り消しになりました",
-	same_phone: "同じ電話番号の予約が、近い時間にもう 1 件あります",
+	same_phone: "同じ電話番号の予約が、近い時間にもう1件あります",
 	overlapped: "ほかの予約と卓が重なっています。どちらかの卓を変更してください",
 	unassigned: "空いている卓が見つかりませんでした。卓を決めてください",
 	seated_without_table: "卓が未定のままご案内しています。卓を入力してください",

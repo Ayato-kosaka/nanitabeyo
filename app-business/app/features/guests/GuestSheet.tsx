@@ -50,7 +50,7 @@ export function GuestSheet({
 	guest: GuestDetail | null;
 	/** 一覧で探していた言葉。いなかったので足す、のときに写す */
 	initialText?: string;
-	/** 店で使っている札 */
+	/** 店で使っているタグ */
 	tags?: readonly string[];
 	onClose: () => void;
 	onSaved: (guest: GuestDetail) => void;

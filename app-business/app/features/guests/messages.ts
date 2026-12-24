@@ -5,7 +5,7 @@ import { defineMessages } from "../../lib/i18n";
 export const guestMessages = defineMessages(
 	{
 		title: "顧客",
-		search: "名前・フリガナ・会社・電話の下 4 桁",
+		search: "名前・フリガナ・電話の下4桁",
 		filter: "絞り込み",
 		sort: "並び順",
 		tag: "タグ",
@@ -17,7 +17,7 @@ export const guestMessages = defineMessages(
 		empty: "顧客はまだ登録されていません",
 		emptyBody: "電話番号かメールアドレスのある予約が入ると、自動で登録されます。",
 		noMatch: "該当する顧客がいません",
-		noMatchBody: "名前の一部、または電話番号の下 4 桁で検索できます。",
+		noMatchBody: "名前の一部、または電話番号の下4桁で検索できます。",
 		clear: "絞り込みを解除",
 		// 一覧の列
 		name: "お名前",
@@ -62,7 +62,7 @@ export const guestMessages = defineMessages(
 		spendOf: "{amount}（会計を記録した{n}回の合計）",
 		imported: "うち{n}回は移行前の記録",
 		usual: "よくある予約",
-		usualTables: "席 {tables}",
+		usualTables: "卓 {tables}",
 		usualParty: "{n}名",
 		profile: "プロフィール",
 		kana: "フリガナ",
@@ -84,8 +84,7 @@ export const guestMessages = defineMessages(
 		sameName: "名前が一致",
 		merge: "統合する",
 		mergeTitle: "{other} 様を {name} 様に統合する",
-		mergeBody:
-			"来店の記録・好み・アレルギー・予約を、{name} 様の情報として 1 つにまとめます。統合は後から解除できます。",
+		mergeBody: "来店の記録・好み・アレルギー・予約を、{name} 様の情報として1つにまとめます。統合は後から解除できます。",
 		merged: "統合しました",
 		mergedTitle: "統合した顧客",
 		split: "統合を解除",
@@ -113,7 +112,7 @@ export const guestMessages = defineMessages(
 	},
 	{
 		title: "Guests",
-		search: "Name, company, last 4 digits of phone",
+		search: "Name or last 4 digits",
 		add: "Add a guest",
 		total: "{n} guests",
 		more: "Load more",
@@ -159,7 +158,7 @@ export const filterMessages = defineMessages<GuestFilter | "all">(
 	},
 );
 export const sortMessages = defineMessages<GuestSort>(
-	{ last_visit: "最終来店が新しい順", visits: "来店が多い順", name: "名前順", created: "登録が新しい順" },
+	{ last_visit: "最終来店順", visits: "来店回数順", name: "名前順", created: "登録順" },
 	{ last_visit: "Last visit", visits: "Most visits", name: "Name", created: "Newest" },
 );
 export const autoTagMessages = defineMessages<GuestAutoTag>(
@@ -167,7 +166,7 @@ export const autoTagMessages = defineMessages<GuestAutoTag>(
 		regular: "常連",
 		lapsed: "半年以上来店なし",
 		birthday: "誕生日が近い",
-		no_show: "無断キャンセル 2 回以上",
+		no_show: "無断キャンセル2回以上",
 		first: "初来店",
 	},
 	{

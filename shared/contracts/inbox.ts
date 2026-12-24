@@ -1,5 +1,5 @@
 /**
- * #2194 受信箱の口（`/v1/business/stores/:storeId/inbox`）の入出力。
+ * #2194 受付箱の API（`/v1/business/stores/:storeId/inbox`）の入出力。
  *
  * 【設計】
  * - «確認済みにする»・«受ける / 断る»・«空いた席を知らせる» は台帳の操作なので、`POST .../mutations` に送る

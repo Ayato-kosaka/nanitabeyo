@@ -1,5 +1,5 @@
 /**
- * #2194 客への連絡の口（`/v1/business/stores/:storeId/messages`）の入出力。
+ * #2194 客への連絡の API（`/v1/business/stores/:storeId/messages`）の入出力。
  * 文の種類・既定の文・差し込みは shared/domain/messaging が正。画面の見本もそこの関数で作る。
  */
 import { z } from "zod";

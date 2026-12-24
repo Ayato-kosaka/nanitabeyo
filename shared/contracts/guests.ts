@@ -1,5 +1,5 @@
 /**
- * #2194 顧客の口（`/v1/business/stores/:storeId/guests`）の入出力。
+ * #2194 顧客の API（`/v1/business/stores/:storeId/guests`）の入出力。
  *
  * 【設計】
  * - 顧客は同じ事業者の店で共有する。ほかの店での来店は «いつ・何名» だけを見せ、メモと金額は出さない。
@@ -201,7 +201,7 @@ export const updateGuestInput = z
 	.strict();
 export type UpdateGuestInput = z.output<typeof updateGuestInput>;
 
-/** `PUT .../guests/:guestId/block`。印を付けるときは理由が要る。客には見えない */
+/** `PUT .../guests/:guestId/block`。停止するときは理由が要る。客には見えない */
 export const blockGuestInput = z
 	.object({ isBlocked: z.boolean(), reason: optionalTextSchema(500) })
 	.refine((input) => !input.isBlocked || input.reason !== null, { message: "reason_required", path: ["reason"] });

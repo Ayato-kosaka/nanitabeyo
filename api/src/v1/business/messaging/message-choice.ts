@@ -20,7 +20,7 @@ export const STATE_KINDS = [
 ] as const satisfies readonly MessageKind[];
 export type StateKind = (typeof STATE_KINDS)[number];
 
-/** 二重の予約を 1 件にまとめて片付けた印。客には «残したほう» だけが見えればよい */
+/** 二重の予約を 1 件にまとめて片付けたことを表す値。客には «残したほう» だけが見えればよい */
 export const MERGED_REASON = 'merged_duplicate';
 /** 作ってすぐの取り消しは、店の押し間違い */
 const MISTAKE_MS = 10 * 60_000;

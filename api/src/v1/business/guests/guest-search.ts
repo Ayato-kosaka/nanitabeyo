@@ -51,7 +51,7 @@ export function matchesText(q: string, canReadContact: boolean): Sql {
     OR ${keyOf(sql`g.company`)} LIKE ${contains(key)})`;
 }
 
-/** 絞り込み。基準の数は shared/domain/guest と同じものを使い、一覧の印とずれないようにする */
+/** 絞り込み。基準の数は shared/domain/guest と同じものを使い、一覧の表示とずれないようにする */
 export function matchesFilter(filter: GuestFilter, today: string): Sql {
   switch (filter) {
     case 'allergy':
@@ -135,7 +135,7 @@ export function listQuery(
     : typeof cursor[0] === 'number'
       ? sql`(${value}, l.id) < (${cursor[0]}::double precision, ${cursor[1]}::uuid)`
       : sql`(${value}, l.id) > (${cursor[0]}, ${cursor[1]}::uuid)`;
-  // 伏せている印（アレルギー・お断り）で絞れると、だれに付いているか分かってしまう
+  // 伏せている項目（アレルギー・受付停止）で絞れると、だれに付いているか分かってしまう
   const isHiddenFilter =
     !options.canReadSensitive &&
     (input.filter === 'allergy' || input.filter === 'blocked');
