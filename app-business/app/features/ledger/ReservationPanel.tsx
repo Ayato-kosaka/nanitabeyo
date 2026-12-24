@@ -35,7 +35,7 @@ import { tableNames } from "./tableSet";
 import { useLedgerActions } from "./useLedgerActions";
 import { useIsPhone } from "./useMediaQuery";
 
-/** いまの状態で、次に押すことが多い 1 つ。残りは «そのほか» に入れる */
+/** いまの状態で、次に押すことが多い 1 つ。残りは 「その他」 に入れる */
 const NEXT_ACTION: Partial<Record<Reservation["status"], readonly ReservationAction[]>> = {
 	hold: ["confirm"],
 	requested: ["confirm", "decline"],
@@ -263,7 +263,7 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 	);
 }
 
-/** 状態を変えるボタン。次に押すことの多い手を前に、残りを «そのほか» に */
+/** 状態を変えるボタン。次に押すことの多い手を前に、残りを 「その他」 に */
 export function ReservationActions({
 	state,
 	reservation,

@@ -18,7 +18,7 @@ export const detailMessages = defineMessages({
 	historyMore: "以前の履歴を表示する",
 	undoBatch: "この変更を戻す",
 	saved: "{name}の予約を変更しました",
-	save: "この内容にする",
+	save: "変更を保存する",
 	lockedConflict: "現在の卓に固定しているため、ほかの卓へ移動できません。",
 	freeAndMove: "固定を解除し、卓を自動で再割り当てする",
 	copy: "複製して新しい予約を登録する",

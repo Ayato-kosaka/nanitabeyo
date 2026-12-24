@@ -51,7 +51,7 @@ test("店長の操作は、店長の番号で 1 回だけ通る。押してい�
 	const target = expected(ledger);
 	const id = (await target.getAttribute("data-card"))!;
 	await target.click();
-	await ledger.panel.getByRole("button", { name: "そのほか" }).click();
+	await ledger.panel.getByRole("button", { name: "その他" }).click();
 	await page.getByRole("menuitem", { name: "誤登録として削除する" }).click();
 	const approval = page.getByRole("dialog", { name: "店長の承認が必要です" });
 	// 店長は途中から来る。何を許すのかが、窓だけで分かること

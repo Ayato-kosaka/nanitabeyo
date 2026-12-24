@@ -1,5 +1,5 @@
 import type { WalkInSeat } from "@shared/domain/ledger/commands";
-import { activeTables, conflictsAt, judgePlacement } from "@shared/domain/ledger/select";
+import { activeTables, conflictsAt, judgePlacement, slotsOf } from "@shared/domain/ledger/select";
 import type { LedgerState, WaitlistEntry } from "@shared/domain/ledger/types";
 import { floorAt } from "../floor";
 import { newReservationCode } from "../booking/newReservationCode";
@@ -87,6 +87,29 @@ export function seatNowChoices(
 				a.order - b.order,
 		)
 		.map(({ order: _order, ...choice }) => choice);
+}
+
+export type SeatNowPlan = {
+	choices: readonly SeatNowChoice[];
+	/** 標準の利用時間（分） */
+	usualMinutes: number;
+	/** 案内できる卓が無いときの、次に空く時刻 */
+	nextFreeMs: number | null;
+};
+
+/** 画面に出す内容を 1 回で計算する。卓の多い店舗では時間がかかるため、別のスレッドで行う */
+export function seatNowPlan(
+	state: LedgerState,
+	{ partySize, stayMinutes, nowMs }: { partySize: number; stayMinutes: number | null; nowMs: number },
+): SeatNowPlan {
+	const usualMinutes = usualStayMinutes(state, partySize, nowMs);
+	const choices = seatNowChoices(state, { partySize, stayMinutes: stayMinutes ?? usualMinutes, nowMs });
+	const next = choices.some((choice) => choice.kind !== "shared")
+		? undefined
+		: slotsOf(state, { nowMs, channel: "staff", partySize }).slots.find(
+				(slot) => slot.isAvailable && slot.startMs >= nowMs,
+			);
+	return { choices, usualMinutes, nextFreeMs: next?.startMs ?? null };
 }
 
 function nextBlockMs(state: LedgerState, tableIds: readonly string[], fromMs: number): number {

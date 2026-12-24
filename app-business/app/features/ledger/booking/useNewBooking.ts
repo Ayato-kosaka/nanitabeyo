@@ -23,6 +23,7 @@ import { bookingMessages } from "./messages";
 import { newReservationCode } from "./newReservationCode";
 import { offlineAnswer, placementOf, seatsAfter, type OfflineAnswer, type Placement } from "./placement";
 import { defaultMinute } from "./defaultMinute";
+import { useDaySlots } from "./useDaySlots";
 
 export type BookingView = {
 	state: LedgerState;
@@ -60,31 +61,32 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 
 	const presetTable = preset.tableId ? state?.tables[preset.tableId] : undefined;
 	const [patch, setPatch] = useState<Partial<BookingDraft>>(() => (preset.guest ? guestPatch({}, preset.guest) : {}));
-	// 開いた瞬間は入力欄を出さず、続けて計算する。大きい店舗では 1 日分の空席の計算に時間がかかり、画面が開くのが遅れる
-	const isOpened = useDeferredValue(true, false);
-	const isLoaded = state !== null && isOpened;
-	// 最初の時刻は開いたときに 1 回だけ決める。ほかの人が予約を入れるたびに動くと、読み上げた時刻と違ってしまう
-	const initial = useMemo(() => {
-		if (!state || !isLoaded) return null;
-		const partySize = presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2;
-		return {
-			partySize,
-			minute: preset.minute ?? defaultMinute(state, nowMs, date === today, partySize),
+	const isLoaded = state !== null;
+	const [picked, setPicked] = useState<{ date: string; minute: number } | null>(null);
+	const draft = useMemo(() => {
+		if (!isLoaded) return null;
+		const first = {
+			partySize: presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2,
+			minute: picked?.minute ?? 0,
 			tableId: date === preset.date ? (presetTable?.id ?? null) : null,
 		};
+		return { ...emptyDraft(first), ...patch };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [isLoaded, date]);
-	const draft = useMemo(() => {
-		if (!initial) return null;
-		return { ...emptyDraft(initial), ...patch };
-	}, [initial, patch]);
-
-	const seatDraft = useDeferredValue(draft);
+	}, [isLoaded, date, picked, patch]);
+	// 1 日分の空きは別のスレッドで計算する。計算している間は、1 つ前の結果を表示したままにする
+	const ready = useDaySlots(state, useDeferredValue(draft), nowMs);
+	const isTimed = picked?.date === date;
+	// 最初の時刻は、日ごとに 1 回だけ決める。ほかの人が予約を入れるたびに動くと、読み上げた時刻と違ってしまう
+	if (ready && !isTimed && ready.state === state) {
+		const minute = preset.minute ?? defaultMinute(ready.state, ready.nowMs, date === today, ready.draft);
+		setPicked({ date, minute });
+	}
 	const view = useMemo((): Omit<BookingView, "draft" | "duplicate"> | null => {
-		if (!state || !seatDraft) return null;
-		const placement = placementOf(state, seatDraft, nowMs);
-		const command = createCommandOf(state, seatDraft, placement.chosen, ids);
-		const preview = ledger.preview(command, date);
+		if (!ready || !isLoaded || !picked) return null;
+		const { state, draft, nowMs } = ready;
+		const placement = placementOf(state, draft, nowMs);
+		const command = createCommandOf(state, draft, placement.chosen, ids);
+		const preview = ledger.preview(command, state.serviceDate);
 		const seatedAt = seatsAfter(preview, ids.id);
 		return {
 			state,
@@ -101,7 +103,7 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 							nowMs,
 						),
 		};
-	}, [state, seatDraft, nowMs, ledger, date, ids, connection, asOfMs]);
+	}, [ready, isLoaded, picked, ledger, ids, connection, asOfMs]);
 
 	const change = useCallback((next: Partial<BookingDraft>) => {
 		setPatch((current) => {
@@ -141,8 +143,9 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 				)
 			: undefined;
 
+	const isForced = view !== null && !view.preview.ok;
 	const save = async (): Promise<string | null> => {
-		if (!state || !draft) return null;
+		if (!state || !draft || !isTimed) return null;
 		const nextErrors = {
 			name: draft.name.trim() === "" ? t("nameRequired") : undefined,
 			phone:
@@ -158,8 +161,10 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		const { chosen } = placementOf(state, draft, nowMs);
 		let command: ReservationCreate = createCommandOf(state, draft, chosen, ids);
 		const judged = ledger.preview(command, date);
-		// «それでも入れる» と書いたボタンを押したので、もう一度は聞かない
+		// 「確認のうえ登録する」と表示したボタンを押したので、もう一度は聞かない
 		if (!judged.ok && judged.reason.canOverride) {
+			// 理由をまだ表示していない（計算の途中で押した）ときは、表示されてから選択してもらう
+			if (!isForced) return null;
 			command = (withOverride(command, shared("overrideReason")) as ReservationCreate | null) ?? command;
 		}
 		setIsBusy(true);
@@ -180,7 +185,6 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		return isSaved ? ids.id : null;
 	};
 
-	const isForced = view !== null && !view.preview.ok;
 	return {
 		id: ids.id,
 		date,
@@ -196,7 +200,8 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		pickGuest,
 		change,
 		errors,
-		isBusy,
+		/** 日付を変更した直後は、その日の空きが分かるまで登録できない */
+		isBusy: isBusy || !isTimed,
 		save,
 		/** 卓が 1 つも無い店。空きを答えられないので、先に卓を登録してもらう */
 		needsTables: state !== null && Object.keys(state.tables).length === 0,

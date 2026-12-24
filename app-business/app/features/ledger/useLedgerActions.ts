@@ -11,7 +11,7 @@ import { useGuestLabel } from "./useGuestLabel";
 type Words = {
 	/** 終わったときの 1 文。省くと何も出さない（画面が変わったことで分かるとき）。関数なら、終わったあとの台帳から書く */
 	done?: string | ((after: LedgerState) => string);
-	/** 断られたときに «それでも置く» を出す（canOverride の理由だけ） */
+	/** 断られたときに 「確認のうえ実行する」 を出す（canOverride の理由だけ） */
 	overrideLabel?: string;
 	/** 断られたときの代わりの手。null なら出さない */
 	alternative?: (command: LedgerCommand) => { label: string; onPress: () => void } | null;

@@ -47,7 +47,7 @@ export const waitlistMessages = defineMessages(
 		accept: "予約を確定する",
 		accepted: "{who}の予約を確定しました",
 		openReservation: "予約を表示する",
-		more: "そのほかの操作",
+		more: "その他の操作",
 		phone: "{phone} に電話する",
 		// 登録
 		formTitle: "順番待ちに登録する",
