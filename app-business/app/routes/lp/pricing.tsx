@@ -1,15 +1,18 @@
 import type { MetaFunction } from "react-router";
 import { DEMO_PATH, PRICING } from "../../features/lp/config";
 import { PageHead, subCtaClass } from "../../features/lp/parts";
+import { lpMeta } from "../../features/lp/seo";
 import type { RouteHandle } from "../../root";
 import { LpFrame } from "./frame";
 
 export const handle: RouteHandle = { face: "lp-b", isStatic: true };
-export const meta: MetaFunction = () => [
-	{ title: "料金 | なに食べよ 予約台帳" },
-	{ name: "description", content: "予約台帳の料金を掲載するページです。" },
-	...(PRICING.isVisible ? [] : [{ name: "robots", content: "noindex" }]),
-];
+export const meta: MetaFunction = () =>
+	lpMeta({
+		path: "/pricing",
+		title: "料金",
+		description: "予約台帳の料金を掲載するページです。",
+		isPublic: PRICING.isVisible,
+	});
 
 export default function LpPricing() {
 	return (
@@ -34,7 +37,7 @@ export default function LpPricing() {
 						))}
 					</dl>
 				) : (
-					<a href={DEMO_PATH} className={subCtaClass}>
+					<a href={DEMO_PATH} data-lp="cta_click" data-lp-id="demo" className={subCtaClass}>
 						見本の台帳を無料で操作する
 					</a>
 				)}

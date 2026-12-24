@@ -8,10 +8,11 @@ export type FeatureStatus = "live" | "planned";
 export const STATUS_LABEL: Record<FeatureStatus, string> = { live: "利用できます", planned: "準備中" };
 
 export type LpFeature = { name: string; description: string; status: FeatureStatus };
-export type LpFeatureGroup = { title: string; features: readonly LpFeature[] };
+export type LpFeatureGroup = { id: string; title: string; features: readonly LpFeature[] };
 
 export const FEATURE_GROUPS: readonly LpFeatureGroup[] = [
 	{
+		id: "ledger",
 		title: "予約台帳",
 		features: [
 			{
@@ -47,6 +48,7 @@ export const FEATURE_GROUPS: readonly LpFeatureGroup[] = [
 		],
 	},
 	{
+		id: "booking",
 		title: "予約の受付",
 		features: [
 			{
@@ -77,6 +79,7 @@ export const FEATURE_GROUPS: readonly LpFeatureGroup[] = [
 		],
 	},
 	{
+		id: "guests",
 		title: "お客様と店舗の情報",
 		features: [
 			{
@@ -102,6 +105,7 @@ export const FEATURE_GROUPS: readonly LpFeatureGroup[] = [
 		],
 	},
 	{
+		id: "admin",
 		title: "管理",
 		features: [
 			{
@@ -136,6 +140,12 @@ export const PRICING: { isVisible: boolean; rows: readonly { name: string; price
 	isVisible: false,
 	rows: [],
 };
+
+/**
+ * 利用規約と特定商取引法に基づく表記。弁護士の確認と、事業者の情報の記入が終わるまで false のままにする。
+ * false の間、公開用のビルドには下書きを含めない（legal.server.ts）。
+ */
+export const LEGAL = { isPublished: false };
 
 export const DEMO_PATH = "/demo";
 export const FULL_DEMO_PATH = "/app/demo/ledger";

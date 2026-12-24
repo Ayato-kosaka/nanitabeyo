@@ -1,17 +1,17 @@
 import type { MetaFunction } from "react-router";
 import { APPLY_PATH, FULL_DEMO_PATH } from "../../features/lp/config";
 import { ctaClass, PageHead, Photo, Section, subCtaClass } from "../../features/lp/parts";
+import { lpMeta } from "../../features/lp/seo";
 import type { RouteHandle } from "../../root";
 import { LpFrame } from "./frame";
 
 export const handle: RouteHandle = { face: "lp-b", isStatic: true };
-export const meta: MetaFunction = () => [
-	{ title: "導入の流れ | なに食べよ 予約台帳" },
-	{
-		name: "description",
-		content: "アカウントの登録から、店舗の設定、本人確認、ネット予約の公開までの手順です。",
-	},
-];
+export const meta: MetaFunction = () =>
+	lpMeta({
+		path: "/flow",
+		title: "導入の流れ",
+		description: "アカウントの登録から、店舗の設定、本人確認、ネット予約の公開までの手順です。",
+	});
 
 const STEPS = [
 	{
@@ -51,7 +51,7 @@ export default function LpFlow() {
 	return (
 		<LpFrame>
 			<PageHead title="導入の流れ" lead="申込みから、ネット予約を公開するまでの手順です。" />
-			<div className="mx-auto max-w-wrap px-gutter pt-10 pb-section lg:pt-14">
+			<section id="steps" className="mx-auto max-w-wrap px-gutter pt-10 pb-section lg:pt-14">
 				<ol className="max-w-[800px] border-t border-line-strong">
 					{STEPS.map(({ title, body }, index) => (
 						<li key={title} className="grid grid-cols-[2rem_1fr] gap-x-3 border-b border-line-strong py-6">
@@ -65,8 +65,8 @@ export default function LpFlow() {
 						</li>
 					))}
 				</ol>
-			</div>
-			<Section isAlt title="準備していただくもの">
+			</section>
+			<Section isAlt id="prepare" title="準備していただくもの">
 				<div className="mt-8 grid items-start gap-10 lg:grid-cols-[7fr_5fr] lg:gap-14">
 					<dl className="border-t border-line-strong">
 						{PREPARATIONS.map(([name, body]) => (
@@ -86,10 +86,10 @@ export default function LpFlow() {
 					/>
 				</div>
 				<div className="mt-10 flex flex-col gap-3 md:flex-row">
-					<a href={APPLY_PATH} className={ctaClass}>
+					<a href={APPLY_PATH} data-lp="cta_click" data-lp-id="apply" className={ctaClass}>
 						導入を申し込む
 					</a>
-					<a href={FULL_DEMO_PATH} className={subCtaClass}>
+					<a href={FULL_DEMO_PATH} data-lp="cta_click" data-lp-id="full-demo" className={subCtaClass}>
 						登録せずに見本を操作する
 					</a>
 				</div>
