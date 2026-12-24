@@ -40,6 +40,8 @@ export type SeatingBooking = {
 	tableIds: readonly string[];
 	/** 席の種類の希望。無ければ null */
 	seatTypeId: string | null;
+	/** 動かすときに使える卓が限られているとき（個室だけのコースなど） */
+	allowedTableIds?: ReadonlySet<string>;
 	/** 着席済み・店員が固定・締めの後などで、動かしてはいけない */
 	isFixed: boolean;
 	/**

@@ -99,12 +99,48 @@ export type PlanOptions = {
 	extra?: readonly SeatingBooking[];
 };
 
-export function seatTypeWish(state: LedgerState, r: Reservation): string | null {
+function seatTypeWish(state: LedgerState, r: Reservation): string | null {
 	if (r.seatTypeId) return r.seatTypeId;
 	if (r.lockKind !== "seat_type") return null;
 	const tableId = seatsOf(state, r.id)[0]?.tableId;
 	return (tableId && state.tables[tableId]?.seatTypeId) || null;
 }
+
+const NOWHERE = "-";
+/** どれも満たす ID。空の一覧は «どこでもよい» の意味なので、両立しないときは在りえない ID にする */
+function commonIds(lists: readonly (readonly string[])[]): readonly string[] {
+	const limited = lists.filter((list) => list.length > 0);
+	if (limited.length === 0) return [];
+	const common = limited.reduce((a, b) => a.filter((id) => b.includes(id)));
+	return common.length > 0 ? common : [NOWHERE];
+}
+
+/** 配席は «使える卓» の集まりごとに候補を覚えるので、同じ集まりは使い回す */
+const courseTables = new WeakMap<LedgerState["tables"], Map<string, ReadonlySet<string>>>();
+/** 個室だけのコースのように、席の種類を限ったコースが使える卓。限っていなければ undefined */
+export function tablesForCourses(
+	state: LedgerState,
+	courses: readonly { courseId: string | null }[],
+): ReadonlySet<string> | undefined {
+	if (courses.length === 0) return undefined;
+	const seatTypeIds = commonIds(
+		courses.map(({ courseId }) => (courseId && state.courses[courseId]?.seatTypeIds) || []),
+	);
+	if (seatTypeIds.length === 0) return undefined;
+	const known = courseTables.get(state.tables) ?? new Map<string, ReadonlySet<string>>();
+	courseTables.set(state.tables, known);
+	const key = seatTypeIds.join("|");
+	const tables =
+		known.get(key) ??
+		new Set(activeTables(state).flatMap((table) => (seatTypeIds.includes(table.seatTypeId) ? [table.id] : [])));
+	known.set(key, tables);
+	return tables;
+}
+/** 席を動かすときに守る、予約ごとの席の条件（客の希望・店の固定・コースが使える席） */
+export const seatNeedOf = (state: LedgerState, r: Reservation) => ({
+	seatTypeId: seatTypeWish(state, r),
+	allowedTableIds: tablesForCourses(state, state.courseLines[r.id] ?? []),
+});
 
 /** 終わりに片付けの時間を足した «次の組が入れない時間» */
 function seatingItem(
@@ -118,7 +154,7 @@ function seatingItem(
 		partySize: r.partySize,
 		startMs: range.startMs,
 		endMs: range.endMs + state.settings.turnoverMinutes * MINUTE,
-		seatTypeId: seatTypeWish(state, r),
+		...seatNeedOf(state, r),
 		isFixed,
 		isReluctant: isFromMedia(r),
 	};
@@ -215,13 +251,6 @@ export function rulesOf(
 /** 1 つの予約に違うコースが混ざるとき、全部を同時に満たす 1 つの条件にする */
 function mergeCourses(courses: readonly LedgerCourse[]): AvailabilityCourse | null {
 	if (courses.length === 0) return null;
-	const intersect = (lists: readonly (readonly string[])[]): readonly string[] => {
-		const limited = lists.filter((list) => list.length > 0);
-		if (limited.length === 0) return [];
-		const common = limited.reduce((a, b) => a.filter((id) => b.includes(id)));
-		// 空の一覧は «どこでもよい» の意味なので、両立しないときは在りえない ID にする
-		return common.length > 0 ? common : ["-"];
-	};
 	const durations = courses.flatMap((c) => (c.durationMinutes ? [c.durationMinutes] : []));
 	return {
 		minParty: Math.max(...courses.map((c) => c.minParty)),
@@ -230,8 +259,8 @@ function mergeCourses(courses: readonly LedgerCourse[]): AvailabilityCourse | nu
 		leadMinutes: Math.max(...courses.map((c) => c.leadMinutes)),
 		availableFrom: null,
 		availableUntil: null,
-		servicePeriodIds: intersect(courses.map((c) => c.servicePeriodIds)),
-		seatTypeIds: intersect(courses.map((c) => c.seatTypeIds)),
+		servicePeriodIds: commonIds(courses.map((c) => c.servicePeriodIds)),
+		seatTypeIds: commonIds(courses.map((c) => c.seatTypeIds)),
 	};
 }
 

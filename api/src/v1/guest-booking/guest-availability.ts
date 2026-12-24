@@ -92,6 +92,21 @@ const datesBetween = (from: string, to: string): string[] => {
   return dates;
 };
 
+/** いま売っていないコース・席を選んでいる（古い画面・知っている ID で聞いてきた） */
+function unsoldReason(
+  state: LedgerState,
+  { courses = [], seatTypeId }: GuestParty,
+  channel: 'web' | 'staff',
+): 'course_unavailable' | 'no_table_for_party' | null {
+  const isSold = (row?: { isWebVisible: boolean }) =>
+    !!row && (channel === 'staff' || row.isWebVisible);
+  const isCourseSold = ({ courseId }: CourseOrder) =>
+    state.courses[courseId]?.isActive && isSold(state.courses[courseId]);
+  if (!courses.every(isCourseSold)) return 'course_unavailable';
+  const seatType = state.seatTypes.find((type) => type.id === seatTypeId);
+  return seatTypeId && !isSold(seatType) ? 'no_table_for_party' : null;
+}
+
 /**
  * #2194 客に見せる «店が受けているか・何時なら入るか»。
  *
@@ -473,9 +488,15 @@ export class GuestAvailability {
     options: AskOptions = {},
   ) {
     const nowMs = Date.now();
+    const { channel = 'web' } = options;
+    // もう受けた予約の変更では、あとから下げたコースと席もそのまま使える
+    const unsold = options.exceptReservationId
+      ? null
+      : unsoldReason(state, party, channel);
+    if (unsold) return { slots: [], dayReason: unsold };
     return slotsOf(state, {
       nowMs,
-      channel: options.channel ?? 'web',
+      channel,
       durationMinutes: options.durationMinutes,
       partySize: party.partySize,
       seatTypeId: party.seatTypeId,

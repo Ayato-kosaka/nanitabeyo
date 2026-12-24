@@ -5,6 +5,7 @@
  * ここに «店の人の作成» の口は無い。入口が 2 つあると、履歴・取り消し・オフラインの扱いがずれる。
  */
 import { z } from "zod";
+import type { AttendanceBasis } from "../domain/attendance";
 import type { AvailabilityResult } from "../domain/availability";
 import { MAX_MOVE_MANY, type MoveManyPlan } from "../domain/ledger/bulk";
 import type { LedgerReasonCode } from "../domain/ledger/reasons";
@@ -94,6 +95,20 @@ export type ReservationGuest = {
 	tags: readonly string[];
 	allergies: readonly string[];
 	note: string | null;
+};
+
+/** `GET .../reservations/attendance?date=`。その日の予約ごとに、来店の見込みの材料 */
+export const attendanceInput = z.object({ date: dateSchema });
+export type AttendanceOutlook = {
+	/** 何日さかのぼって数えたか */
+	historyDays: number;
+	items: readonly {
+		reservationId: string;
+		/** この客の、これまでの来店・無断・取消。顧客とつながっていない・見る権限が無ければ null */
+		guest: { visitCount: number; noShowCount: number; cancelCount: number } | null;
+		/** 条件の近い、過去の予約の結果 */
+		basis: AttendanceBasis;
+	}[];
 };
 
 /** `GET .../reservations/:id/events`。新しい順。同じ batchId は 1 回の操作で、まとめて元に戻せる */

@@ -1,5 +1,7 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
+  attendanceInput,
+  type AttendanceOutlook,
   type AvailabilityInput,
   availabilityInput,
   declinedInput,
@@ -26,6 +28,7 @@ import {
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
+import { AttendanceService } from './attendance.service';
 import { ReservationsService } from './reservations.service';
 import { StoreAvailabilityService } from './store-availability.service';
 
@@ -35,6 +38,7 @@ export class ReservationsController {
   constructor(
     private readonly reservations: ReservationsService,
     private readonly availability: StoreAvailabilityService,
+    private readonly attendance: AttendanceService,
   ) {}
 
   @Get('reservations')
@@ -54,6 +58,15 @@ export class ReservationsController {
     @ZodBody(movePlanInput) input: MovePlanInput,
   ): Promise<MovePlan> {
     return this.availability.movePlan(store, input);
+  }
+
+  @Get('reservations/attendance')
+  @RequireBusinessPermission('reservation:read')
+  outlook(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(attendanceInput) { date }: z.output<typeof attendanceInput>,
+  ): Promise<AttendanceOutlook> {
+    return this.attendance.outlook(store, date);
   }
 
   @Get('reservations/:id')

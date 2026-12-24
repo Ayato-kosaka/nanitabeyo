@@ -19,7 +19,8 @@ import {
 	isReleasable,
 	judgePlacement,
 	occupiedRange,
-	seatTypeWish,
+	seatNeedOf,
+	tablesForCourses,
 	tableIdsOf,
 	type LedgerJudgement,
 } from "./select";
@@ -128,8 +129,10 @@ function keepTables(draft: Draft, request: PlaceRequest, tableIds: readonly stri
 	const range = { startMs: request.startMs, endMs: judged.endMs };
 	const capacity = capacityOf(draft.state, tableIds);
 	const found = conflictsAt(draft.state, tableIds, range, request.partySize, new Set([request.id]));
+	const allowed = tablesForCourses(draft.state, request.courses);
 	const fits =
 		capacity.isKnown &&
+		(!allowed || tableIds.every((id) => allowed.has(id))) &&
 		request.partySize <= capacity.maxParty &&
 		found.reservationIds.length + found.turnoverIds.length + found.blockIds.length === 0 &&
 		(!request.seatTypeId || tableIds.every((id) => draft.state.tables[id]?.seatTypeId === request.seatTypeId));
@@ -298,7 +301,7 @@ export function suggestMoves(
 			partySize: r.partySize,
 			startMs: occupied.startMs,
 			endMs: occupied.endMs + gap,
-			seatTypeId: seatTypeWish(state, r),
+			...seatNeedOf(state, r),
 			isFixed: false,
 		};
 		const placed = plan.tryPlace(item, DEFAULT_SEATING_LIMITS);
