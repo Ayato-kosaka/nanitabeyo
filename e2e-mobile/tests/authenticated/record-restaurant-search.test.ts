@@ -36,6 +36,11 @@ describeAuthenticated("食べたを記録の店名検索 @authenticated", () => 
 	const myDishes = new MyDishesScreen();
 
 	beforeEach(async () => {
+		// #1579 iOS シミュレータの既定の現在地はサンフランシスコである。店名検索は現在地から
+		// 半径 1,500km を対象にするため、既定のままでは日本の店舗が 1 件も返らない
+		// （実測: https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51637052430 ）。
+		// 現在地を取得できないときにアプリが使う地点（add-record.tsx の regionRef）と同じ東京駅に固定する。
+		if (device.getPlatform() === "ios") await device.setLocation(35.6812, 139.7671);
 		await launchAppWithSession({ as: "authenticated" });
 	});
 
