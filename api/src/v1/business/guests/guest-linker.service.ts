@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { findSameGuest } from '@shared/domain/guest';
 import type { Reservation } from '@shared/domain/ledger/types';
 import type { reservations } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
+import { uuidFrom } from '../../../core/business/content-hash';
 import {
   LedgerWriter,
   type LedgerWritten,
@@ -70,7 +70,7 @@ export class GuestLinkerService implements OnModuleInit {
     if (guestId !== reservation.guest_id) {
       await this.writer.write({
         storeId: reservation.store_id,
-        mutationId: linkIdOf(reservationId, guestId),
+        mutationId: uuidFrom('guest_link', reservationId, guestId),
         serviceDate: reservation.service_date.toISOString().slice(0, 10),
         command: {
           type: 'reservation.update',
@@ -207,11 +207,3 @@ const recountOf = (guestId: string): OutboxEntry => ({
   payload: { guestId },
   coalesceKey: guestId,
 });
-
-/** 送り直しても 1 回だけ効く鍵 */
-function linkIdOf(reservationId: string, guestId: string): string {
-  const hex = createHash('sha256')
-    .update(`guest_link:${reservationId}:${guestId}`)
-    .digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-}

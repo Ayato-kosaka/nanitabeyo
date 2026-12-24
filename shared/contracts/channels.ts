@@ -23,8 +23,6 @@ export const channelBookingSchema = z.object({
 	durationMinutes: z.number().int().min(5).max(1440).nullable().default(null),
 	/** 相手の席の種類・コースの番号。対応表（channel_mappings）で台帳の ID に直す */
 	seatTypeCode: optionalTextSchema(100),
-	/** 卓まで指定して送ってくる相手のとき */
-	tableCodes: z.array(textSchema(100)).max(20).default([]),
 	courses: z
 		.array(
 			z.object({ code: textSchema(100), name: optionalTextSchema(200), quantity: z.number().int().min(1).max(1000) }),
@@ -56,13 +54,11 @@ export const CHANNEL_EVENT_REASONS = [
 	"older_revision",
 	"already_cancelled",
 	"unknown_booking",
-	"invalid_payload",
 	"rejected_by_ledger",
-	"paused",
 ] as const;
 export type ChannelEventReason = (typeof CHANNEL_EVENT_REASONS)[number];
 
-export const MAPPING_KINDS = ["seat_type", "course", "table", "media"] as const;
+export const MAPPING_KINDS = ["seat_type", "course"] as const;
 export type MappingKind = (typeof MAPPING_KINDS)[number];
 
 export type ChannelConnection = {
@@ -71,13 +67,14 @@ export type ChannelConnection = {
 	adapterName: string;
 	/** mock は «お試し»。本物のサイトには何も送っていない */
 	mode: "mock" | "live";
+	/** paused: サイトでは満席に見せている。それでも届いた予約は台帳に入れる（断ると、客は店に来てしまう） */
 	status: "active" | "paused" | "error";
 	createdMs: number;
 	/** 最後に予約が届いた・在庫を送れた時刻 */
 	lastSuccessMs: number | null;
 	lastErrorMs: number | null;
 	lastError: string | null;
-	/** 止めている間に届いて、まだ台帳に入れていない件数 */
+	/** 届いたが、まだ台帳に入れていない件数 */
 	waitingInbound: number;
 	/** 送れていない在庫・取消の件数 */
 	waitingOutbound: number;
@@ -105,7 +102,7 @@ export type ChannelMapping = {
 };
 export type ChannelMappings = {
 	items: readonly ChannelMapping[];
-	options: Readonly<Record<"seat_type" | "course" | "table", readonly { id: string; name: string }[]>>;
+	options: Readonly<Record<MappingKind, readonly { id: string; name: string }[]>>;
 };
 /** `PUT .../channels/site-controller/mappings/:id` */
 export const mapChannelInput = z.object({ internalId: idSchema.nullable() });
@@ -137,7 +134,7 @@ export type ChannelInventory = {
 	seatTypes: readonly {
 		seatTypeId: string;
 		externalId: string | null;
-		slots: readonly { startMs: number; remaining: number; maxParty: number }[];
+		slots: readonly { startMs: number; remaining: number; minParty: number; maxParty: number }[];
 	}[];
 };
 

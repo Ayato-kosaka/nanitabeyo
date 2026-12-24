@@ -7,6 +7,12 @@ export function contentHash(value: unknown): string {
     .digest('hex');
 }
 
+/** 中身から決まる UUID。送り直し・同じ通知の 2 回目を、同じ行に当てる */
+export function uuidFrom(...parts: readonly unknown[]): string {
+  const hex = contentHash(parts);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);
   if (typeof value !== 'object' || value === null) return value;

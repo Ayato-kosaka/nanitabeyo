@@ -1,0 +1,50 @@
+import type {
+  ChannelEvent,
+  ChannelInventory,
+} from '@shared/contracts/channels';
+import type { ReservationStatus } from '@shared/domain/reservationStatus';
+
+/** つながっている店 1 つぶん。config は相手ごとの設定（秘密の値は入れない） */
+export type SiteLink = {
+  connectionId: string;
+  storeId: string;
+  config: Record<string, unknown>;
+};
+export type SiteCatalog = {
+  seatTypes: readonly { code: string; name: string }[];
+  courses: readonly { code: string; name: string }[];
+};
+/** 店の側で変わった予約の «いまの姿»。version の小さいものは古いので捨ててよい */
+export type SiteStatusUpdate = {
+  externalId: string;
+  version: number;
+  status: ReservationStatus;
+  startMs: number;
+  partySize: number;
+};
+
+/**
+ * #2194 サイトコントローラーとのつなぎ目。相手の仕様が決まったら、これを継いだクラスを 1 ファイル書いて
+ * channels.module.ts の SITE_ADAPTERS に足す（重複・順番・台帳・在庫の数え方は、ほかと同じものが動く）。
+ *
+ * 【設計】送る側は «いまの姿» だけを送る。届いたかどうか分からないときに同じものを送り直しても壊れない。
+ * 投げた例外は、時間を置いて送り直す。例外の文に相手の返事を入れない（客の情報が混ざる）。
+ */
+export abstract class SiteControllerAdapter {
+  abstract readonly code: string;
+  /** 画面に出す名前 */
+  abstract readonly name: string;
+  /** mock は «お試し»。練習用の店でだけ選べる */
+  abstract readonly mode: 'mock' | 'live';
+  /** 相手の電文を共通の形に直す。読めなければ例外 */
+  abstract parse(raw: unknown): ChannelEvent;
+  /** 相手が持っている席の種類とコース。対応表の左側になる */
+  abstract catalog(link: SiteLink): Promise<SiteCatalog>;
+  abstract pushInventory(
+    link: SiteLink,
+    days: readonly ChannelInventory[],
+  ): Promise<void>;
+  abstract pushStatus(link: SiteLink, update: SiteStatusUpdate): Promise<void>;
+}
+
+export const SITE_ADAPTERS = Symbol('SITE_ADAPTERS');

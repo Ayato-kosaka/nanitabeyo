@@ -6,8 +6,10 @@ import { ContentModule } from './content/content.module';
 import { IdentityModule } from './identity/identity.module';
 import { LedgerModule } from './ledger/ledger.module';
 import { MediaModule } from './media/media.module';
+import { ChannelsModule } from './channels/channels.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { MenusModule } from './menus/menus.module';
+import { PaymentsModule } from './payments/payments.module';
 import { StoresModule } from './stores/stores.module';
 
 /** #2194 店向けの口（/v1/business）。業務の範囲ごとに 1 モジュールを足す */
@@ -19,9 +21,11 @@ import { StoresModule } from './stores/stores.module';
     LedgerModule,
     GuestsModule,
     MessagingModule,
+    ChannelsModule,
     MediaModule,
     MenusModule,
     ContentModule,
+    PaymentsModule,
     StoresModule,
   ],
 })
