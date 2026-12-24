@@ -128,6 +128,9 @@ export function ReservationDetail({
 	);
 }
 
+/** システムが取り消したときに、理由の欄へ記録されるコード。店舗の担当者には文で表示する */
+const CANCEL_CODES = ["merged_duplicate", "hold_expired", "released", "offer_closed"] as const;
+
 function CancelNote({ row }: { row: Reservation }) {
 	const t = useT(detailMessages);
 	if (row.status !== "cancelled") {
@@ -143,9 +146,12 @@ function CancelNote({ row }: { row: Reservation }) {
 		media: "cancelledByMedia",
 		system: "cancelledBySystem",
 	} as const;
+	const code = CANCEL_CODES.find((known) => known === row.cancelReason);
 	return (
 		<div className="pb-6">
-			<Notice title={row.cancelledBy ? t(by[row.cancelledBy]) : t("cancelReason")}>{row.cancelReason}</Notice>
+			<Notice title={row.cancelledBy ? t(by[row.cancelledBy]) : t("cancelReason")}>
+				{code ? t(`cancelCode_${code}`) : row.cancelReason}
+			</Notice>
 		</div>
 	);
 }
