@@ -772,8 +772,14 @@
 				"callUnavailable": "此设备无法拨打电话，已复制号码",
 				"openSocial": "打开{{name}}的 {{service}}"
 			},
+			"closed": {
+				"title": "已停业",
+				"description": "该餐厅已停业。相关投稿作为历史记录保留显示。"
+			},
 			"openingHours": {
 				"title": "营业时间",
+				"exceptions": "临时营业・休息",
+				"exceptionClosed": "休息",
 				"closed": "休息",
 				"nextDay": "次日{{time}}",
 				"provenance": "来自 {{sources}}（{{date}} 获取）",

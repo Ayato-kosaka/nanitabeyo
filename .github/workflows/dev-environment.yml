@@ -9,6 +9,7 @@ name: Dev Environment Data
 # | copy | 上記を複製し、表ごとに件数を照合する |
 # | store | 架空の会社 1 社・3 店舗の予約・顧客・メニューなどを登録する（既存の見本データは入れ替え） |
 # | logins | 役割別の見本ログインと、オーナーのログインを作成する |
+# | trial | 店舗の新規登録と二段階認証を試すための、未登録の店舗とログインを用意する |
 #
 # 【設計】
 # - 書き込み先は開発用のプロジェクトに限る。scripts/dev-environment/target.sh が接続前に照合する。
@@ -24,7 +25,7 @@ on:
         description: "処理の種類"
         required: true
         type: choice
-        options: [copy-check, copy, store, logins]
+        options: [copy-check, copy, store, logins, trial]
       today:
         description: "store: 当日とみなす営業日（例: 2026-12-26）。省略時は実行日"
         required: false
@@ -95,7 +96,7 @@ jobs:
           bash scripts/dev-environment/seed.sh store ${TODAY:+--today "$TODAY"}
 
       - name: ログインを作成する
-        if: inputs.operation == 'logins'
+        if: inputs.operation == 'logins' || inputs.operation == 'trial'
         env:
           SEED_DATABASE_URL: ${{ secrets.NEW_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
           SUPABASE_URL: https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
@@ -103,4 +104,5 @@ jobs:
           SEED_LOGIN_PASSWORD: ${{ secrets.DEV_SEED_LOGIN_PASSWORD }}
           OWNER_EMAIL: ${{ secrets.DEV_OWNER_EMAIL }}
           OWNER_PASSWORD: ${{ secrets.DEV_OWNER_PASSWORD }}
-        run: bash scripts/dev-environment/seed.sh logins
+          OPERATION: ${{ inputs.operation }}
+        run: bash scripts/dev-environment/seed.sh "$OPERATION"

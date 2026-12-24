@@ -49,6 +49,7 @@ type ConflictCode = Parameters<typeof conflict>[0];
 /** 制約の名前 → 画面が出し分ける code。無いものは汎用の CONFLICT */
 const CONSTRAINT_CODES: Readonly<Record<string, ConflictCode>> = {
   ex_booking_reservation_tables_overlap: 'TABLE_OVERLAP',
+  ex_ads_campaigns_overlap: 'CAMPAIGN_OVERLAPS',
   uq_business_stores_slug: 'SLUG_TAKEN',
   uq_business_stores_verified_restaurant: 'STORE_ALREADY_VERIFIED',
   uq_booking_tables_name: 'TABLE_NAME_TAKEN',

@@ -70,6 +70,14 @@ export const API_ERROR_STATUS = {
 	STORE_ALREADY_REGISTERED: 409,
 	/** 開いてから今までに、ほかの人が同じ所を直した。読み直してから、もう一度直してもらう */
 	EDITED_BY_OTHERS: 409,
+	/** 確認の画面を開いた後に、登録済みの内容が変わった。もう一度確認する */
+	IMPORT_PLAN_CHANGED: 409,
+	/** この店舗の別の取り込み・取り消しを実行している */
+	IMPORT_RUNNING: 409,
+	/** 練習用の店舗では使えない */
+	STORE_IS_PRACTICE: 409,
+	/** 実行していない・14 日を過ぎた・取り消し済み */
+	IMPORT_NOT_REVERTIBLE: 409,
 	/** 休みにする日に、もう受けた予約がある。件数を見せてから、もう一度押してもらう */
 	RESERVATIONS_AFFECTED: 409,
 	/** 公開できる条件がそろっていない。details.missing に足りないもの */
@@ -217,6 +225,10 @@ export const API_ERROR_STATUS = {
 	FEE_CLAIM_EXPIRED: 422,
 	/** 書き出す行が多すぎる。期間を短くする */
 	EXPORT_TOO_LARGE: 422,
+	/** 取り込むファイルを読めない。details.reason は shared/domain/import の ReadError */
+	IMPORT_FILE_NOT_ACCEPTED: 422,
+	/** 必要な列が割り当てられていない・店舗が選んでいない行が残っている */
+	IMPORT_NOT_READY: 422,
 	// 回数の上限
 	TOO_MANY_REQUESTS: 429,
 	TOO_MANY_ATTEMPTS: 429,

@@ -10,4 +10,10 @@ import { Prisma } from '../../../../shared/prisma/client';
 export const isColumnLocked = (column: string) => Prisma.sql`
   COALESCE(to_jsonb(restaurants) -> 'locked_columns' @> to_jsonb(${column}::text), false)`;
 
+/**
+ * 閉店のフラグが無い店舗か。`restaurants` の別名は `r` に限る。
+ * 一覧で使うときは、件数を絞り終えたあとの行（数百行まで）にだけ掛けること。
+ */
+export const isNotClosed = Prisma.sql`to_jsonb(r) ->> 'closed_at' IS NULL`;
+
 export const isShownLink = Prisma.sql`to_jsonb(restaurant_links) ->> 'hidden_at' IS NULL`;

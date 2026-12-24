@@ -255,6 +255,15 @@ export class StorageService {
     }
   }
 
+  /** 非公開のファイルの中身。無ければ null */
+  async readFile(path: string): Promise<Buffer | null> {
+    const file = this.bucket.file(path);
+    const [exists] = await file.exists();
+    if (!exists) return null;
+    const [contents] = await file.download();
+    return contents;
+  }
+
   /* ---------------------------------------------------------------------- */
   /*                           Check File Exists                            */
   /* ---------------------------------------------------------------------- */

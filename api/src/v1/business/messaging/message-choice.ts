@@ -33,9 +33,12 @@ export const digestOf = (row: Contents) =>
     row.courses.map((course) => [course.name, course.quantity]),
   ]).slice(0, 16);
 
-/** サイトから来た予約の連絡はサイトがする。店に直接来た客には送るものが無い */
+/**
+ * サイトから来た予約の連絡はサイトがする。店に直接来た客には送るものが無い。
+ * ほかの予約台帳から取り込んだ予約は、確定の連絡が済んでいるため送らない（同じ内容が 2 回届く）
+ */
 export const isOurGuest = (row: Pick<Contents, 'source' | 'cancel_reason'>) =>
-  !['site_controller', 'walk_in'].includes(row.source) &&
+  !['site_controller', 'walk_in', 'import'].includes(row.source) &&
   row.cancel_reason !== MERGED_REASON;
 
 /** 予約の状態を伝える知らせ。送り直しでも使う */

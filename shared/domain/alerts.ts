@@ -44,9 +44,12 @@ export const ALERTS = {
 	"device.offline": rule("operation", "store", false, "always"),
 	"payment.attention": rule("operation", "store", false, "always"),
 	"voice.call": rule("operation", "store", false, "on"),
+	/** グルメサイト・レジと通信できない、予約が一致しない */
+	"channel.attention": rule("operation", "store", false, "always"),
 	"info.correction": rule("operation", "store", false, "on"),
 	// 会社とログイン（通知の一覧にも出す。停止できると、乗っ取りに気づけない）
 	"store.review": rule("account", "owners", true, "always"),
+	"campaign.reviewed": rule("account", "owners", true, "always"),
 	"member.changed": rule("account", "both", true, "always"),
 	"owner_transfer.changed": rule("account", "both", true, "always"),
 	"login.new_device": rule("account", "person", true, "always"),
@@ -85,11 +88,24 @@ export const ALERT_OF_INBOX: Readonly<Record<InboxKind, Exclude<AlertEvent, "res
 	ai_proposal: null,
 };
 
+/** 同じ種類でも、中身（payload.code）によって別の通知にするもの。ALERT_OF_INBOX より先に見る */
+export const ALERT_OF_INBOX_CODE: Readonly<Partial<Record<string, AlertEvent | null>>> = {
+	channel_rejected: "channel.attention",
+	channel_unreadable: "channel.attention",
+	channel_down: "channel.attention",
+	channel_mismatch: "channel.attention",
+	pos_webhook_failed: "channel.attention",
+	// 店舗が自分で受け付けたもの
+	guest_erase_requested: null,
+};
+
 /** 履歴（audit）の操作のうち、知らせるもの。履歴を残す所を通れば、必ず通知も出る */
 export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"store.verified": "store.review",
 	"store.verification_rejected": "store.review",
 	"store.verification_revoked": "store.review",
+	"campaign.approved": "campaign.reviewed",
+	"campaign.rejected": "campaign.reviewed",
 	"member.role_changed": "member.changed",
 	"member.suspended": "member.changed",
 	"member.removed": "member.changed",
@@ -180,6 +196,14 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 		title: "店舗の確認が取り消されました",
 		body: `${p.storeName ?? "店舗"}のネット予約の受付を停止しました。`,
 	}),
+	"campaign.approved": (p) => ({
+		title: "投稿の募集が承認されました",
+		body: `${p.storeName ?? "店舗"}の募集の画面からお支払いいただくと、期間の初日に募集を開始します。`,
+	}),
+	"campaign.rejected": (p) => ({
+		title: "投稿の募集が差し戻されました",
+		body: `${p.storeName ?? "店舗"}の募集の画面で理由をご確認のうえ、内容を変更して再度ご提出ください。`,
+	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
 		body: `${by(p.actorName)}変更しました。`,
@@ -267,6 +291,8 @@ export function alertPath(
 	switch (event) {
 		case "store.review":
 			return storeId ? `/app/${storeId}/setup` : "/app/org";
+		case "campaign.reviewed":
+			return storeId ? `/app/${storeId}/ads` : "/app";
 		case "member.changed":
 		case "owner_transfer.changed":
 			return "/app/org/members";

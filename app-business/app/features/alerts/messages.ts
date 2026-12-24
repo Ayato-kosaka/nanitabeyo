@@ -77,6 +77,7 @@ export const alertEventMessages = defineMessages<AlertEvent>({
 	"device.offline": "店舗の端末がすべてオフラインになったとき",
 	"payment.attention": "決済の確認が必要なとき",
 	"voice.call": "電話 AI からの引き継ぎ",
+	"channel.attention": "グルメサイト・レジとの連携の異常",
 	"info.correction": "店舗情報への修正依頼",
 	"store.review": "店舗の確認の結果",
 	"campaign.reviewed": "投稿の募集の審査の結果",

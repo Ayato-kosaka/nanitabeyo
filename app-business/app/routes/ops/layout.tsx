@@ -41,6 +41,7 @@ function OperatorOnly() {
 					{ to: "/ops", label: "本人確認" },
 					{ to: "/ops/reviews", label: "店舗の申請" },
 					{ to: "/ops/leads", label: "導入の申込み" },
+					{ to: "/ops/ads", label: "投稿の募集" },
 					{ to: "/ops/support", label: "お問い合わせ" },
 					{ to: "/ops/billing", label: "利用料" },
 				]}

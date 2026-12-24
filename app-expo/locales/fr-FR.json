@@ -772,8 +772,14 @@
 				"callUnavailable": "Cet appareil ne peut pas passer d'appels. Le numéro a été copié",
 				"openSocial": "Ouvrir {{name}} sur {{service}}"
 			},
+			"closed": {
+				"title": "Définitivement fermé",
+				"description": "Ce restaurant a fermé. Les publications sont conservées à titre d’archive."
+			},
 			"openingHours": {
 				"title": "Horaires",
+				"exceptions": "Horaires exceptionnels",
+				"exceptionClosed": "Fermé",
 				"closed": "Fermé",
 				"nextDay": "{{time}} (le lendemain)",
 				"provenance": "D’après {{sources}} · relevé le {{date}}",

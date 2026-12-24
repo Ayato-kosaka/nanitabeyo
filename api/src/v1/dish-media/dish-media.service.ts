@@ -33,6 +33,7 @@ import {
   isValidUserUploadedPath,
 } from 'src/core/storage/storage.utils';
 import { DishMediaAssembler } from './dish-media.assembler';
+import { PostDisclosures } from '../business/ads/post-disclosures';
 import { DeleteDishMediaResponse, DishMediaEntry } from '@shared/v1/res';
 import { ClsService } from 'nestjs-cls';
 import { CLS_KEY_APP_LANGUAGE } from '../../core/cls/cls.constants';
@@ -48,6 +49,7 @@ export class DishMediaService {
     private readonly transcoder: TranscoderService,
     private readonly cloudTasks: CloudTasksService,
     private readonly cls: ClsService,
+    private readonly disclosures: PostDisclosures,
   ) {}
 
   /* ------------------------------------------------------------------ */
@@ -139,7 +141,15 @@ export class DishMediaService {
       { ...option, preferredLanguageCodes },
     );
 
-    return this.assembler.toDishMediaEntry(dishMediaEntries);
+    // #2197 «PR» の表示はここ 1 か所で足す。検索・店舗・一覧・投稿の画面は、すべてここを通る
+    const { items } = this.assembler.toDishMediaEntry(dishMediaEntries);
+    const sponsors = await this.disclosures.of(
+      items.map((item) => item.dish_media.id),
+    );
+    for (const { dish_media: media } of items) {
+      media.sponsorship = sponsors.get(media.id) ?? null;
+    }
+    return { items };
   }
 
   /**
@@ -206,6 +216,11 @@ export class DishMediaService {
               creatorId,
             )
           : null;
+        await this.disclosures.attach(
+          tx,
+          { id: media.id, dishId: media.dish_id, creatorUserId: creatorId },
+          { campaign: dto.campaign, isSponsored: dto.isSponsored },
+        );
         return { media, review: dishReview };
       },
     );

@@ -772,8 +772,14 @@
 				"callUnavailable": "इस डिवाइस से कॉल नहीं हो सकती, इसलिए नंबर कॉपी कर दिया गया",
 				"openSocial": "{{service}} पर {{name}} खोलें"
 			},
+			"closed": {
+				"title": "स्थायी रूप से बंद",
+				"description": "यह रेस्तराँ बंद हो चुका है। पोस्ट पुराने रिकॉर्ड के रूप में दिखाई जाती हैं।"
+			},
 			"openingHours": {
 				"title": "खुलने का समय",
+				"exceptions": "विशेष समय",
+				"exceptionClosed": "बंद",
 				"closed": "बंद",
 				"nextDay": "अगले दिन {{time}}",
 				"provenance": "{{sources}} से लिया गया ({{date}})",

@@ -94,6 +94,7 @@ const PROFILE: GetRestaurantProfileResponse = {
 	links: [{ kind: "instagram", url: "https://www.instagram.com/shop" }],
 	mapCenter: { lat: 35.6581, lng: 139.6975 },
 	isManagedByStore: false,
+	isClosed: false,
 };
 const loaded = (profile: GetRestaurantProfileResponse | null) => ({ profile, isSettled: true });
 
@@ -186,6 +187,23 @@ describe("#2194 店のページの主ボタン", () => {
 
 		expect(mockSetString).toHaveBeenCalledWith("03-0000-1234");
 		expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("#2194 閉店した店舗", () => {
+	it("閉店と表示し、予約・電話・経路・営業時間を出さない。投稿と住所は残す", async () => {
+		const span = { opensAt: "17:00", closesAt: "23:00", crossesMidnight: false };
+		await render({
+			profile: loaded({ ...PROFILE, phone: null, links: [], isClosed: true }),
+			openingHours: { days: [{ dayOfWeek: 1, spans: [span] }], sources: ["owner"], fetchedAt: null },
+			slots: { reservation: { label: "予約する", onPress: jest.fn() }, availability: <Text>空席</Text> },
+		});
+		expect(byId("restaurant-detail-closed")).toHaveLength(1);
+		expect(byId("restaurant-detail-address")).toHaveLength(1);
+		for (const id of ["footer", "reserve-button", "call-button", "directions-button", "directions-primary-button"])
+			expect(byId(`restaurant-detail-${id}`)).toHaveLength(0);
+		expect(byId("restaurant-opening-hours")).toHaveLength(0);
+		expect(allText()).not.toContain("空席");
 	});
 });
 

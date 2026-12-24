@@ -772,8 +772,14 @@
 				"callUnavailable": "この端末では電話をかけられないため、番号をコピーしました",
 				"openSocial": "{{name}}の {{service}} を開く"
 			},
+			"closed": {
+				"title": "閉店しました",
+				"description": "この店舗は閉店しています。投稿は、これまでの記録として表示しています。"
+			},
 			"openingHours": {
 				"title": "営業時間",
+				"exceptions": "臨時の営業・休業",
+				"exceptionClosed": "休業",
 				"closed": "定休",
 				"nextDay": "翌{{time}}",
 				"provenance": "出典：{{sources}}（{{date}}）",

@@ -2,6 +2,7 @@ import { planMoveMany } from "@shared/domain/ledger/bulk";
 import { slotsOf } from "@shared/domain/ledger/select";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { availabilityGrid } from "../availability/grid";
+import { offerOf, offersOf, waitsOf } from "../waitlist/estimate";
 import { seatNowPlan } from "../walkin/seatNow";
 
 /** 台帳から計算するだけで、画面にも通信にも触れない処理。別のスレッドでも同じ答えになる */
@@ -10,6 +11,9 @@ export const TASKS = {
 	moveMany: planMoveMany,
 	slots: slotsOf,
 	seatNow: seatNowPlan,
+	waits: waitsOf,
+	offers: offersOf,
+	offer: offerOf,
 };
 export type TaskName = keyof typeof TASKS;
 type Rest<T> = T extends (state: LedgerState, ...rest: infer R) => unknown ? R : never;

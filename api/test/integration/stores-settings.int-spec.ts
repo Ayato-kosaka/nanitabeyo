@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { GetRestaurantOpeningHoursResponse } from '@shared/v1/res';
+import type {
+  GetRestaurantOpeningHoursResponse,
+  GetRestaurantProfileResponse,
+} from '@shared/v1/res';
 import type {
   AlertContactResult,
   CalendarImpact,
@@ -207,6 +210,66 @@ describe('基本の情報', () => {
       ),
     );
     expect(after).toMatchObject({ name: row.name, image_path: null });
+  });
+});
+
+describe('閉店', () => {
+  it('運営が認めると、一般向けの検索・店舗の詳細・予約に反映し、取り消すと元に戻る', async () => {
+    const store = await createVerifiedStore();
+    const search = async () =>
+      (
+        await consumer()<{ restaurant: { id: string } }[]>(
+          'get',
+          `/v1/restaurants/search?lat=${AT.lat}&lng=${AT.lng}&radius=500&limit=100&q=${encodeURIComponent(store.name)}`,
+        )
+      ).data.some((hit) => hit.restaurant.id === store.restaurantId);
+    const profile = async () =>
+      (
+        await consumer()<GetRestaurantProfileResponse>(
+          'get',
+          `/v1/restaurants/${store.restaurantId}/profile`,
+        )
+      ).data;
+    const AT = await profile().then((found) => found.mapCenter);
+    expect(await search()).toBe(true);
+    expect(await profile()).toMatchObject({
+      isClosed: false,
+      isManagedByStore: true,
+    });
+
+    const operator = createTestUser();
+    await api.db.operators.create({
+      data: { user_id: operator.userId, role: 'admin' },
+    });
+    await passSecondFactor(api, operator);
+    const approve = async (body: object) => {
+      const sent = await store.owner.call<ChangeRequest>(
+        'post',
+        store.path('/change-requests'),
+        body,
+      );
+      expect(sent.status).toBe(201);
+      const decided = await api.caller({
+        authorization: `Bearer ${operator.token}`,
+      })('post', `/v1/admin/change-requests/${sent.data.id}/decision`, {
+        decision: 'approve',
+      });
+      expect(decided.status).toBe(204);
+    };
+    await approve({ kind: 'closure', closedOn: DATE, reason: null });
+    expect(await search()).toBe(false);
+    expect(await profile()).toMatchObject({
+      isClosed: true,
+      isManagedByStore: false,
+      phone: null,
+    });
+
+    await approve({ kind: 'reopening', reason: '移転して再開する' });
+    expect(await search()).toBe(true);
+    expect(await profile()).toMatchObject({
+      isClosed: false,
+      phone: { e164: '+81312340001' },
+    });
   });
 });
 

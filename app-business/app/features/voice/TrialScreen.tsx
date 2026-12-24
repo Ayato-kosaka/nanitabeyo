@@ -295,7 +295,7 @@ function Talk({ conversation, state }: { conversation: Conversation; state: Conv
 			<div className="flex min-h-tap flex-wrap items-center justify-between gap-2">
 				<p role="status" className="flex items-center gap-2 text-body font-semibold">
 					{phase === "listening" && <Mic aria-hidden className="size-5 text-danger" />}
-					{phase !== "ready" && t(PHASES[phase])}
+					{phase !== "ready" && phase !== "ended" && t(PHASES[phase])}
 				</p>
 				{phase === "speaking" && <Button onClick={() => conversation.cutIn()}>{t("cutIn")}</Button>}
 			</div>

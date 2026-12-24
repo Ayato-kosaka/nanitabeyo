@@ -772,8 +772,14 @@
 				"callUnavailable": "This device can't make calls, so the number was copied",
 				"openSocial": "Open {{name}} on {{service}}"
 			},
+			"closed": {
+				"title": "Permanently closed",
+				"description": "This restaurant has closed. Posts are kept as a record."
+			},
 			"openingHours": {
 				"title": "Opening hours",
+				"exceptions": "Special hours",
+				"exceptionClosed": "Closed",
 				"closed": "Closed",
 				"nextDay": "{{time}} (next day)",
 				"provenance": "From {{sources}} · fetched {{date}}",

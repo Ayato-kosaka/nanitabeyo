@@ -119,12 +119,15 @@ describe('データの書き出し', () => {
     expect(
       (await send('analytics', { ...period(), from: daysAgo(400) })).status,
     ).toBe(400);
-    for (const call of [
-      store.staff.call,
-      store.viewer.call,
-      store.device.call,
-    ]) {
-      expect((await send('menus', { reason: '確認' }, call)).status).toBe(403);
+    // 共用端末は、担当者の PIN を確かめるまで 401
+    for (const [call, status] of [
+      [store.staff.call, 403],
+      [store.viewer.call, 403],
+      [store.device.call, 401],
+    ] as const) {
+      expect((await send('menus', { reason: '確認' }, call)).status).toBe(
+        status,
+      );
     }
     expect(await history()).toEqual([]);
   });

@@ -24,6 +24,7 @@ export type RestaurantProfileSource = {
   longitude: number;
   restaurant_links: RestaurantLinkRow[];
   isManagedByStore?: boolean;
+  isClosed?: boolean;
 };
 
 /**
@@ -89,7 +90,9 @@ export function toSafeProfileUrl(
 export function buildRestaurantProfile(
   source: RestaurantProfileSource,
 ): GetRestaurantProfileResponse {
-  const links = [...source.restaurant_links].sort(compareLinks);
+  const isClosed = source.isClosed ?? false;
+  // 閉店した店舗の電話は、番号が別の契約者へ渡っていることがある。連絡先を出さない
+  const links = isClosed ? [] : [...source.restaurant_links].sort(compareLinks);
 
   // いちばん強い行が «出せない値» だったときに、次の行を捨てない（先に選んでから検査しない）
   const firstUsable = <T>(
@@ -117,5 +120,6 @@ export function buildRestaurantProfile(
     }),
     mapCenter: { lat: source.latitude, lng: source.longitude },
     isManagedByStore: source.isManagedByStore ?? false,
+    isClosed,
   };
 }

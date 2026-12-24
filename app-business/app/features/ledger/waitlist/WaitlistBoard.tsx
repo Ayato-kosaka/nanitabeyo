@@ -1,3 +1,4 @@
+import type { Slot } from "@shared/domain/availability";
 import type { LedgerState, WaitlistEntry } from "@shared/domain/ledger/types";
 import { Ellipsis } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
@@ -8,11 +9,12 @@ import { useStore } from "../../../lib/store";
 import { formatTime } from "../../../lib/time";
 import { useSyncStatus } from "../../../offline";
 import { Button, EmptyState, IconButton, List, LinkButton, Menu, Switch, Tabs, type MenuItem } from "../../../ui";
+import { useComputed } from "../compute/useComputed";
 import { minutesUntil } from "../floor";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
 import { SeatNowSheet } from "../walkin/SeatNowSheet";
-import { cancellationsOf, closedOf, estimateWaits, openSlots, queueOf, type WaitEstimate } from "./estimate";
+import { cancellationsOf, closedOf, ESTIMATE_LIMIT, queueOf, type WaitEstimate } from "./estimate";
 import { waitlistMessages } from "./messages";
 import { OfferDialog } from "./OfferDialog";
 import { WaitlistForm } from "./WaitlistForm";
@@ -48,10 +50,9 @@ export function WaitlistBoard({
 	const queue = useMemo(() => queueOf(state), [state]);
 	const cancellations = useMemo(() => cancellationsOf(state), [state]);
 	const closed = useMemo(() => closedOf(state).filter((entry) => entry.kind === kind), [state, kind]);
-	const estimates = useMemo(
-		() => (isToday && kind === "walk_in" ? estimateWaits(state, queue, minute) : new Map<string, WaitEstimate>()),
-		[state, queue, minute, isToday, kind],
-	);
+	const args = useMemo((): [number] => [minute], [minute]);
+	const waits = useComputed("waits", isToday && kind === "walk_in" ? state : null, args);
+	const offers = useComputed("offers", kind === "cancellation" ? state : null, args);
 	const canWrite = can("reservation:write");
 	const rows = kind === "walk_in" ? queue : cancellations;
 	const isOpen = state.settings.waitlistEnabled;
@@ -90,14 +91,15 @@ export function WaitlistBoard({
 					// 幅の広い画面で、お名前と操作のボタンが離れすぎないようにする
 					<div className="max-w-[960px]">
 						<List label={t(kind === "walk_in" ? "walkIn" : "cancellation")}>
-							{rows.map((entry) => (
+							{rows.map((entry, index) => (
 								<EntryRow
 									key={entry.id}
 									state={state}
 									entry={entry}
 									nowMs={minute}
 									isToday={isToday}
-									estimate={estimates.get(entry.id) ?? null}
+									estimate={waits.answer?.result.get(entry.id) ?? (index < ESTIMATE_LIMIT ? "checking" : null)}
+									slots={offers.answer?.result.get(entry.id) ?? null}
 									canWrite={canWrite}
 									onSeat={() => setSeating(entry)}
 									onOffer={() => setOffering(entry)}
@@ -145,6 +147,7 @@ function EntryRow({
 	nowMs,
 	isToday,
 	estimate,
+	slots: found,
 	canWrite,
 	onSeat,
 	onOffer,
@@ -153,7 +156,10 @@ function EntryRow({
 	entry: WaitlistEntry;
 	nowMs: number;
 	isToday: boolean;
-	estimate: WaitEstimate | null;
+	/** checking = 計算中 / null = 前の組が多く、見込みを出さない */
+	estimate: WaitEstimate | "checking" | null;
+	/** 確保できる時刻。計算が終わるまで null */
+	slots: readonly Slot[] | null;
 	canWrite: boolean;
 	onSeat: () => void;
 	onOffer: () => void;
@@ -168,10 +174,7 @@ function EntryRow({
 	const isCalled = entry.status === "notified";
 	const name = shared("nameSuffix", { name: entry.guestName });
 	const who = entry.ticketNo === null ? name : `${t("ticket", { no: String(entry.ticketNo) })} ${name}`;
-	const slots = useMemo(
-		() => (isWalkIn || isCalled ? [] : openSlots(state, entry, nowMs)),
-		[state, entry, nowMs, isWalkIn, isCalled],
-	);
+	const slots = found ?? [];
 	const held = entry.reservationId ? state.reservations[entry.reservationId] : undefined;
 	const waited = Math.max(0, minutesUntil(nowMs, entry.createdMs));
 	const seatType = state.seatTypes.find((seat) => seat.id === entry.seatTypeId);
@@ -295,6 +298,7 @@ function EntryRow({
 		if (isWalkIn) {
 			if (!isToday) return null;
 			if (!estimate) return <span className="block text-note text-ink-3">{t("later")}</span>;
+			if (estimate === "checking") return <span className="block text-note text-ink-3">{t("checking")}</span>;
 			return (
 				<span className={cx(strong, estimate.kind === "now" ? "text-ok" : "text-ink-2")}>
 					{estimate.kind === "now"
@@ -305,7 +309,9 @@ function EntryRow({
 				</span>
 			);
 		}
-		if (slots.length === 0) return <span className="block text-note text-ink-3">{t("openNone")}</span>;
+		if (slots.length === 0) {
+			return <span className="block text-note text-ink-3">{t(found ? "openNone" : "checking")}</span>;
+		}
 		return (
 			<span className={cx(strong, "text-ok")}>
 				{t("openAt", {

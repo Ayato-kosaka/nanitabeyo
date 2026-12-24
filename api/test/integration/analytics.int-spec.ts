@@ -463,6 +463,85 @@ describe('予約の分析', () => {
   });
 });
 
+describe('同じ数を、どの画面でも同じに表示する', () => {
+  it('時差のある店舗で、飛び込み・取り消し・深夜・統合した顧客があっても、週・期間・日ごとの合計が一致する', async () => {
+    // 夕方の来店が、協定世界時では翌日になる地域
+    const timeZone = 'America/New_York';
+    await api.db.stores.update({
+      where: { id: store.storeId },
+      data: { timezone: timeZone },
+    });
+    const { today: localDay } = await readStoreDay(api.db, {
+      storeId: store.storeId,
+      timezone: timeZone,
+    });
+    const back = (days: number) => addDays(localDay, -days);
+    const add = (days: number, extra: PastReservation) =>
+      past(back(days), { ...extra, timeZone });
+    const newGuest = (mergedInto?: string) =>
+      api.db.guests.create({
+        data: {
+          organization_id: store.organizationId,
+          name: '見本',
+          merged_into_id: mergedInto,
+        },
+      });
+    const kept = await newGuest();
+    const merged = await newGuest(kept.id);
+    // 期間の外。いまの営業日と 8 日前
+    await add(0, { people: 7, hour: 0 });
+    await add(8, { people: 7, hour: 23 });
+    // 統合された側の顧客で来店した後に、統合した側の顧客で来店した
+    await add(7, { people: 2, hour: 0, guestId: merged.id });
+    await add(1, { people: 3, hour: 20, guestId: kept.id, bill: 9000 });
+    await add(4, { people: 4, hour: 23, source: 'walk_in' });
+    await add(4, { people: 5, hour: 25, source: 'walk_in', bill: 12000 });
+    await add(4, { people: 6, status: 'cancelled' });
+    await add(3, { people: 8, status: 'no_show' });
+    await add(3, { people: 9, status: 'deleted' });
+
+    const report = await week();
+    const period = await bookings(back(7), back(1));
+    const days: DayReport[] = [];
+    for (let ago = 7; ago >= 1; ago -= 1) {
+      const reply = await store.owner.call<DayReport>(
+        'get',
+        store.path(`/analytics/day?date=${back(ago)}`),
+      );
+      days.push(reply.data);
+    }
+    expect([report.from, report.to]).toEqual([back(7), back(1)]);
+    expect(period.totals).toMatchObject({
+      booked: { groups: 6, people: 28 },
+      visited: { groups: 4, people: 14 },
+      cancelled: 1,
+      noShow: 1,
+    });
+    expect(period.guests).toEqual({ first: 1, repeat: 1, unknown: 2 });
+    expect(report.visits.current).toEqual(period.totals.visited);
+    expect(report.noShow.groups).toBe(period.totals.noShow);
+    expect(report.sales?.current.amount).toBe(21000);
+    expect(period.sales?.amount).toBe(21000);
+    expect(
+      report.days.map(({ date, groups, people }) => ({ date, groups, people })),
+    ).toEqual(days.map(({ date, totals }) => ({ date, ...totals.visited })));
+    expect(days.map(({ totals }) => totals.visited.people)).toEqual([
+      2, 0, 0, 9, 0, 0, 3,
+    ]);
+    // 深夜 1 時の来店は、前の営業日の 25 時
+    expect(days[3].hours).toEqual([
+      { hour: 23, groups: 1, people: 4 },
+      { hour: 25, groups: 1, people: 5 },
+    ]);
+    const total = (pick: (day: DayReport) => number) =>
+      days.reduce((sum, day) => sum + pick(day), 0);
+    expect(total((day) => day.totals.booked.people)).toBe(28);
+    expect(total((day) => day.totals.cancelled)).toBe(1);
+    expect(total((day) => day.totals.noShow)).toBe(1);
+    expect(total((day) => day.sales?.amount ?? 0)).toBe(21000);
+  });
+});
+
 describe('«なに食べよ» での動き', () => {
   let restaurantId: string;
   const link = async () => {

@@ -289,16 +289,22 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 	});
 }
 
-/** 広告の数字。投稿は一般向けの画面に出さない（消した扱い）。分け前の率は仮の値 */
+/** 広告の数字。投稿は一般向けの画面に出さない（消した扱い）。配分と金額は、動作確認のための仮の値 */
 export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
-	const ruleId = seedId("ads:rule");
+	const ruleId = seedId("ads:rule:9002");
 	await tx.rule_versions.createMany({
 		data: {
 			id: ruleId,
-			version: 9001,
-			platform_rate_bp: 0,
-			creator_rate_bp: 10_000,
-			valid_from: new Date("2026-01-01"),
+			version: 9002,
+			platform_rate_bp: 2_000,
+			creator_rate_bp: 8_000,
+			surcharge_bp: 1_000,
+			weights: { map_open: 1, reservation: 5, visit: 10 },
+			cap_per_creator_bp: 5_000,
+			min_budget_minor: 1_000,
+			attribution_days: 14,
+			hold_days: 14,
+			valid_from: new Date("2026-01-02"),
 		},
 		skipDuplicates: true,
 	});
@@ -342,7 +348,7 @@ export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordConte
 		restaurant_id: shop.restaurantId,
 		rule_version_id: ruleId,
 		budget_minor: 10_000,
-		charge_minor: 10_000,
+		charge_minor: 11_000,
 		starts_at: new Date(nowMs + from * DAY),
 		ends_at: new Date(nowMs + to * DAY),
 		created_by: owner.userId,

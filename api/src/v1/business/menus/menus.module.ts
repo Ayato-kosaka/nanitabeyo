@@ -43,6 +43,6 @@ import { MenusService } from './menus.service';
       useFactory: (logger: AppLoggerService) => chooseAssistant(env, logger),
     },
   ],
-  exports: [MenuReader, MenuPublisher],
+  exports: [MenuReader, MenuPublisher, MenuItemsService],
 })
 export class MenusModule {}
