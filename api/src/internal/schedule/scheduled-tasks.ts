@@ -112,6 +112,27 @@ export const SCHEDULED_TASKS: readonly ScheduledTask[] = [
     run: async (find) => (await find(InternalBookingController)).sweepVisits(),
   },
   {
+    path: 'booking/channels/reconcile',
+    everyMinutes: HOUR,
+    offsetMinutes: 41,
+    run: async (find) =>
+      (await find(InternalBookingController)).reconcileChannels(),
+  },
+  {
+    path: 'booking/guests/practice',
+    everyMinutes: HOUR,
+    offsetMinutes: 13,
+    run: async (find) =>
+      (await find(InternalBookingController)).linkPracticeGuests(),
+  },
+  {
+    path: 'booking/guests/retention',
+    everyMinutes: HOUR,
+    offsetMinutes: 47,
+    run: async (find) =>
+      (await find(InternalBookingController)).sweepRetention(),
+  },
+  {
     path: 'analytics/rollup',
     everyMinutes: DAY,
     offsetMinutes: 5 * HOUR + 20,
