@@ -1,5 +1,5 @@
 import type { AuthError, Session } from "@supabase/supabase-js";
-import { ApiError, connectAuth } from "../api";
+import { ApiError, connectAuth, isRevokedCode } from "../api";
 import { hasSupabase } from "../env";
 import { createExternalStore, useExternalStore } from "../externalStore";
 import { logException } from "../log";
@@ -129,7 +129,7 @@ export function startSession(): void {
 				staffPinNeeded.set(true);
 				return;
 			}
-			if (code === "DEVICE_REVOKED" || code === "BUSINESS_SESSION_REVOKED") {
+			if (isRevokedCode(code)) {
 				void signOut({ isRevoked: true });
 				return;
 			}

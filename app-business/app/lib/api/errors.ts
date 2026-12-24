@@ -77,3 +77,7 @@ export function kindFromStatus(status: number, code: string | null): ApiErrorKin
 	if (status >= 500) return "server";
 	return "unknown";
 }
+
+/** 管理者か本人が止めた鍵。替えても通らないので、更新を試さずに端末の控えを消す */
+export const isRevokedCode = (code: string | null): boolean =>
+	code === "BUSINESS_SESSION_REVOKED" || code === "DEVICE_REVOKED";
