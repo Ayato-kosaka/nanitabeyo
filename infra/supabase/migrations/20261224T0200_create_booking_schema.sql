@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS booking.store_settings (
   lock_minutes_before_start  integer NOT NULL DEFAULT 60 CHECK (lock_minutes_before_start >= 0),
   -- 延長: 予定を過ぎても退店していないとき、この刻みで帯を延ばす
   overrun_step_minutes     integer NOT NULL DEFAULT 15 CHECK (overrun_step_minutes IN (5, 10, 15, 30)),
-  -- 会計からこの分数が過ぎたら退店にする（退店の知らせが来ない POS 用）。NULL は自動にしない
+  -- 会計からこの分数が過ぎたら退店にする（退店の通知が来ない POS 用）。NULL は自動にしない
   auto_leave_minutes_after_paid integer NULL CHECK (auto_leave_minutes_after_paid IS NULL OR auto_leave_minutes_after_paid BETWEEN 0 AND 240),
   request_expire_hours     integer NOT NULL DEFAULT 24 CHECK (request_expire_hours BETWEEN 1 AND 168),
   waitlist_enabled         boolean NOT NULL DEFAULT true,
@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS booking.service_periods (
 );
 CREATE INDEX IF NOT EXISTS idx_booking_service_periods_store ON booking.service_periods (store_id) WHERE is_active;
 
--- 祝日。holiday_rule と «祝日が近い» の知らせが読む。年に 1 回、内閣府の一覧から足す
+-- 祝日。holiday_rule と «祝日が近い» の通知が読む。年に 1 回、内閣府の一覧から足す
 CREATE TABLE IF NOT EXISTS booking.public_holidays (
   country_code  char(2) NOT NULL DEFAULT 'JP',
   holiday_date  date NOT NULL,
@@ -354,7 +354,7 @@ CREATE TABLE IF NOT EXISTS booking.guests (
   tags             text[] NOT NULL DEFAULT '{}',
   is_vip           boolean NOT NULL DEFAULT false,
   is_blocked       boolean NOT NULL DEFAULT false,
-  -- 来店を断る理由。店の人が印を付けるときは必須（前の台帳から取り込んだ印には無いことがある）
+  -- 来店を断る理由。店舗の担当者が設定するときは必須（前の台帳から取り込んだ設定には無いことがある）
   blocked_reason   text NULL CHECK (char_length(blocked_reason) BETWEEN 1 AND 500),
   marketing_opt_in boolean NOT NULL DEFAULT false,
   -- 集計の控え。正は reservations で、ジョブで作り直せる
@@ -380,6 +380,8 @@ CREATE INDEX IF NOT EXISTS idx_booking_guests_phone ON booking.guests (organizat
 CREATE INDEX IF NOT EXISTS idx_booking_guests_email ON booking.guests (organization_id, email) WHERE merged_into_id IS NULL AND email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_booking_guests_last_visit ON booking.guests (organization_id, last_visit_at DESC NULLS LAST) WHERE merged_into_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_booking_guests_user ON booking.guests (user_id) WHERE user_id IS NOT NULL;
+-- 統合された顧客を、統合先から引く（顧客の詳細・来店履歴）
+CREATE INDEX IF NOT EXISTS idx_booking_guests_merged_into ON booking.guests (merged_into_id) WHERE merged_into_id IS NOT NULL;
 
 -- ==============================================================================
 -- 6. 予約
@@ -448,7 +450,7 @@ CREATE TABLE IF NOT EXISTS booking.reservations (
   tags              text[] NOT NULL DEFAULT '{}',
   -- 店が決めた質問への答え {"<question_id>": 値}
   answers           jsonb NOT NULL DEFAULT '{}'::jsonb,
-  -- 確かめたほうがよい印（短い時間に多数・連絡先が客の本文にある など）
+  -- 確認が必要なことを示すフラグ（短い時間に多数・連絡先が客の本文にある など）
   risk_flags        text[] NOT NULL DEFAULT '{}',
   -- 貸切。ほかの予約を同じ時間に入れない
   is_private_hire   boolean NOT NULL DEFAULT false,
@@ -484,7 +486,7 @@ CREATE TABLE IF NOT EXISTS booking.reservations (
                       'none', 'pending', 'card_saved', 'authorized', 'captured', 'partially_refunded', 'refunded',
                       'fee_pending', 'fee_paid', 'fee_failed', 'waived', 'released', 'failed')),
   is_disputed       boolean NOT NULL DEFAULT false,
-  -- 客が自分の予約を開くためのリンクの合言葉（ハッシュ）
+  -- 客が自分の予約を開くためのリンクのトークン（ハッシュ）
   manage_token_hash text NULL,
   -- 二重に作らないための鍵（同じ申込みが 2 回届いても 1 件）
   idempotency_key   text NULL,
@@ -506,6 +508,8 @@ CREATE INDEX IF NOT EXISTS idx_booking_reservations_active_range ON booking.rese
   WHERE status IN ('hold', 'requested', 'confirmed', 'seated', 'paid');
 CREATE INDEX IF NOT EXISTS idx_booking_reservations_guest ON booking.reservations (guest_id, start_at DESC) WHERE guest_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_booking_reservations_hold ON booking.reservations (hold_expires_at) WHERE status = 'hold';
+-- 利用者本人の予約の一覧（一般向けアプリ）
+CREATE INDEX IF NOT EXISTS idx_booking_reservations_created_by ON booking.reservations (created_by_id, start_at DESC) WHERE created_by_id IS NOT NULL;
 
 -- どの卓に、いつからいつまで
 CREATE TABLE IF NOT EXISTS booking.reservation_tables (
@@ -681,11 +685,11 @@ CREATE TABLE IF NOT EXISTS booking.waitlist (
   seat_type_id    uuid NULL REFERENCES booking.seat_types(id) ON DELETE SET NULL,
   course_id       uuid NULL REFERENCES booking.courses(id) ON DELETE SET NULL,
   ticket_no       integer NULL,
-  -- 会員登録なしで自分の順番を見るためのリンクの合言葉（ハッシュ）
+  -- 会員登録なしで自分の順番を見るためのリンクのトークン（ハッシュ）
   token_hash      text NULL UNIQUE,
   status          text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'notified', 'seated', 'booked', 'left', 'expired')),
   notified_at     timestamptz NULL,
-  -- 空いたことを知らせたあと、この時刻まで席を取り置く
+  -- 空いたことを通知したあと、この時刻まで席を取り置く
   offer_expires_at timestamptz NULL,
   reservation_id  uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
@@ -765,10 +769,10 @@ CREATE TABLE IF NOT EXISTS booking.messages (
   -- 宛先は伏せて残す（下 4 桁・先頭 1 文字）。元の宛先は予約から引く
   recipient_masked text NULL,
   -- 送った文の写し。文面はあとから変わるので、作り直しでは «何を送ったか» を示せない。
-  -- ⚠️ 本文のリンクの合言葉は伏せて入れる（ハッシュだけを持つ意味が無くなる）
+  -- ⚠️ 本文のリンクのトークンは伏せて入れる（ハッシュだけを持つ意味が無くなる）
   subject         text NULL,
   body            text NULL,
-  -- 同じ知らせを 2 度送らない鍵（種類 + 予約 + 版 + 送り方）。前日の確認の定期処理が 2 回走っても 1 通にする
+  -- 同じ通知を 2 度送らない鍵（種類 + 予約 + 版 + 送り方）。前日の確認の定期処理が 2 回走っても 1 通にする
   dedupe_key      text NULL UNIQUE,
   status          text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'delivered', 'bounced', 'failed', 'skipped')),
   provider_id     text NULL,
@@ -781,6 +785,8 @@ CREATE TABLE IF NOT EXISTS booking.messages (
   CONSTRAINT booking_messages_cost_check CHECK ((cost_milli IS NULL) = (cost_currency IS NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_booking_messages_reservation ON booking.messages (reservation_id, created_at);
+-- 店舗ごとの送信履歴
+CREATE INDEX IF NOT EXISTS idx_booking_messages_store ON booking.messages (store_id, created_at DESC);
 
 -- ==============================================================================
 -- 10. 外部連携（サイトコントローラー・POS）
@@ -857,6 +863,8 @@ CREATE TABLE IF NOT EXISTS booking.inbound_events (
   processed_at   timestamptz NULL,
   CONSTRAINT uq_booking_inbound_events UNIQUE (connection_id, event_id)
 );
+-- 同じ予約の新旧の版を、外部の予約番号で照合する
+CREATE INDEX IF NOT EXISTS idx_booking_inbound_events_external ON booking.inbound_events (connection_id, (payload->>'externalId'));
 
 -- 送るもの。予約の書き込みと同じトランザクションで積む
 CREATE TABLE IF NOT EXISTS booking.outbox (
@@ -889,7 +897,7 @@ CREATE TABLE IF NOT EXISTS booking.pos_tickets (
   table_ids       uuid[] NOT NULL DEFAULT '{}',
   party_size      integer NULL,
   status          text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'paid', 'closed', 'void')),
-  -- 届いた姿の通し番号と中身の控え。古い知らせを捨て、«POS が前回から変えた項目» だけを当てる
+  -- 届いた姿の通し番号と中身の控え。古い通知を捨て、«POS が前回から変えた項目» だけを当てる
   last_sequence   bigint NOT NULL DEFAULT 0,
   last_hash       text NULL,
   last_state      jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -904,7 +912,7 @@ CREATE TABLE IF NOT EXISTS booking.pos_tickets (
 );
 CREATE INDEX IF NOT EXISTS idx_booking_pos_tickets_open ON booking.pos_tickets (store_id, opened_at DESC);
 
--- POS の画面の中に台帳を出すときの «1 回だけ使える起動の合言葉»
+-- POS の画面の中に台帳を出すときの «1 回だけ使える起動用トークン»
 CREATE TABLE IF NOT EXISTS booking.embed_launches (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id      uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,

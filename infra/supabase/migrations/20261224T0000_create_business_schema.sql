@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- 20261224T0000_create_business_schema.sql
--- #2194 / #2197 店舗向け（予約台帳）の土台: 事業者・店舗・所属・ログイン・共用端末・鍵・知らせ・監査
+-- #2194 / #2197 店舗向け（予約台帳）の土台: 事業者・店舗・所属・ログイン・共用端末・鍵・通知・監査
 -- ==============================================================================
 -- 【設計】
 -- - 店舗向けの業務データは `public`（一般向けの既存テーブル）と分け、業務ドメイン別の
@@ -10,7 +10,7 @@
 -- - 参照先の `restaurants` はスキーマ修飾しない（apply-migration.sh の search_path で解決する）。
 -- - 全テーブル RLS 有効・ポリシー無し。読み書きは API（service role）経由だけ。
 -- - 値域は PG の enum ではなく CHECK で持つ（値を足すときに後方互換で広げられる）。
--- - 合言葉・PIN・鍵・確認コードは、どの表でもハッシュか暗号文だけを持つ。
+-- - トークン・PIN・鍵・確認コードは、どの表でもハッシュか暗号文だけを持つ。
 -- ==============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
@@ -324,7 +324,7 @@ CREATE TABLE IF NOT EXISTS business.invitations (
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_business_invitations_org ON business.invitations (organization_id, status);
--- 同じ人への有効な招待は 1 通だけ（再送は合言葉を作り直す）
+-- 同じ人への有効な招待は 1 通だけ（再送はトークンを再発行する）
 CREATE UNIQUE INDEX IF NOT EXISTS uq_business_invitations_pending
   ON business.invitations (organization_id, email) WHERE status = 'pending';
 -- 範囲の決まりは member_roles と同じ。owner は招待では渡せない（owner_transfers）
@@ -495,7 +495,7 @@ CREATE TABLE IF NOT EXISTS business.staff_sessions (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_business_staff_sessions_active ON business.staff_sessions (device_id) WHERE ended_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_business_staff_sessions_staff ON business.staff_sessions (staff_id) WHERE ended_at IS NULL;
 
--- 店長がその場で «この 1 回だけ» 許した印。操作者を店長に切り替えない
+-- 店長がその場で «この 1 回だけ» 許可した記録。操作者を店長に切り替えない
 -- （店長が離れたあと、スタッフが店長のまま操作を続ける事故を防ぐ）
 CREATE TABLE IF NOT EXISTS business.step_up_approvals (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -516,7 +516,7 @@ CREATE TABLE IF NOT EXISTS business.step_up_approvals (
 CREATE INDEX IF NOT EXISTS idx_business_step_up_approvals_store ON business.step_up_approvals (store_id, created_at DESC);
 
 -- ------------------------------------------------------------------------------
--- 店の人への知らせ（見るだけのもの）。対応が要るものは booking.inbox_items
+-- 店の人への通知（見るだけのもの）。対応が要るものは booking.inbox_items
 -- ------------------------------------------------------------------------------
 -- 【設計】出来事の一覧と既定の送り先は shared の定数が正で、ここには店が変えた分だけを持つ。
 -- 一般向けのアプリの通知（notifications / notification_recipients）とは別物なので、名前を分ける
@@ -537,7 +537,7 @@ CREATE TABLE IF NOT EXISTS business.alert_rules (
 CREATE TABLE IF NOT EXISTS business.alert_recipients (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id   uuid NOT NULL REFERENCES business.organizations(id) ON DELETE CASCADE,
-  -- NULL は事業者の全店と、請求など事業者そのものの知らせ
+  -- NULL は事業者の全店と、請求など事業者そのものの通知
   store_id          uuid NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   member_id         uuid NULL REFERENCES business.members(id) ON DELETE CASCADE,
   email             extensions.citext NULL,
@@ -557,14 +557,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_business_alert_recipients_target
   ON business.alert_recipients (organization_id, COALESCE(store_id, '00000000-0000-0000-0000-000000000000'::uuid),
                                 COALESCE(member_id::text, lower(email::text)));
 
--- 送った 1 通ずつ。channel = 'screen' の行が、画面の «知らせ» の一覧になる
+-- 送った 1 通ずつ。channel = 'screen' の行が、画面の «通知» の一覧になる
 CREATE TABLE IF NOT EXISTS business.alert_deliveries (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES business.organizations(id) ON DELETE CASCADE,
   store_id        uuid NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   event           text NOT NULL,
   channel         text NOT NULL CHECK (channel IN ('screen', 'push', 'email')),
-  -- 画面の知らせはログインした人へ、メールは宛先へ。店の端末あてはどちらも NULL
+  -- 画面の通知はログインした人へ、メールは宛先へ。店の端末あてはどちらも NULL
   member_id       uuid NULL REFERENCES business.members(id) ON DELETE CASCADE,
   recipient_id    uuid NULL REFERENCES business.alert_recipients(id) ON DELETE SET NULL,
   -- 同じ出来事を同じ相手へ 2 度送らない鍵（出来事 + 対象 + 相手）
@@ -586,7 +586,7 @@ CREATE INDEX IF NOT EXISTS idx_business_alert_deliveries_member
 CREATE INDEX IF NOT EXISTS idx_business_alert_deliveries_store
   ON business.alert_deliveries (store_id, created_at DESC) WHERE channel = 'screen';
 
--- 画面を閉じていても届く知らせの宛先（Web Push）。端末か、ログインした人のどちらかに付く
+-- 画面を閉じていても届く通知の宛先（Web Push）。端末か、ログインした人のどちらかに付く
 CREATE TABLE IF NOT EXISTS business.push_subscriptions (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id    uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
@@ -594,7 +594,7 @@ CREATE TABLE IF NOT EXISTS business.push_subscriptions (
   member_id   uuid NULL REFERENCES business.members(id) ON DELETE CASCADE,
   endpoint    text NOT NULL UNIQUE,
   keys        jsonb NOT NULL,
-  -- 受け取る知らせの種類。空ならすべて
+  -- 受け取る通知の種類。空ならすべて
   kinds       text[] NOT NULL DEFAULT '{}',
   failed_at   timestamptz NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),
@@ -749,7 +749,7 @@ DROP TRIGGER IF EXISTS business_agreements_no_truncate ON business.agreements;
 CREATE TRIGGER business_agreements_no_truncate BEFORE TRUNCATE ON business.agreements
   FOR EACH STATEMENT EXECUTE FUNCTION business.reject_change();
 
--- 書き出した記録。理由を必ず残し、客の情報なら店長以上へ知らせる。ファイルが出来上がったときに 1 行足す
+-- 書き出した記録。理由を必ず残し、客の情報なら店長以上へ通知する。ファイルが出来上がったときに 1 行足す
 CREATE TABLE IF NOT EXISTS business.export_logs (
   id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   organization_id uuid NOT NULL REFERENCES business.organizations(id) ON DELETE RESTRICT,
@@ -876,12 +876,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_business_feature_flags_target
   ON business.feature_flags (flag, COALESCE(store_id, '00000000-0000-0000-0000-000000000000'::uuid),
                              COALESCE(user_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
-COMMENT ON SCHEMA business IS '店舗向け: 事業者・店舗・所属・権限・ログイン・共用端末・鍵・知らせ・監査。店舗マスターは restaurants が正';
+COMMENT ON SCHEMA business IS '店舗向け: 事業者・店舗・所属・権限・ログイン・共用端末・鍵・通知・監査。店舗マスターは restaurants が正';
 COMMENT ON TABLE business.stores IS '業務で使う店の単位。店名・住所・位置は restaurants を正とし、ここへ複製しない';
 COMMENT ON COLUMN business.stores.verification_status IS '店舗認証。verified の行は 1 店につき 1 つだけ（部分一意索引）';
 COMMENT ON COLUMN business.stores.status IS '店の契約単位の状態。一般向けの «閉店» は restaurants.closed_at が正で、運営が認めたときに一緒に立てる';
 COMMENT ON TABLE business.member_roles IS 'オーナーが 0 人になる変更は確定のときに断る（制約名 business_last_owner）';
-COMMENT ON TABLE business.leads IS '⚠️ 個人情報。中身をログ・Issue・チャットへ出さない。知らせには ID だけを入れる';
+COMMENT ON TABLE business.leads IS '⚠️ 個人情報。中身をログ・Issue・チャットへ出さない。通知には ID だけを入れる';
 COMMENT ON TABLE business.audit_logs IS '追記だけ。更新・削除・TRUNCATE を断る（トリガー）';
 COMMENT ON COLUMN business.members.user_id IS '一般向けと共通の auth uid。匿名ユーザーは API 側で拒否する';
 COMMENT ON COLUMN business.member_roles.store_id IS 'store_id と group_id がどちらも NULL なら «その事業者の全店»';

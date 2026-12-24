@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS restaurant_menus (
   valid_until    date NULL,
   translations   jsonb NOT NULL DEFAULT '{}'::jsonb,
   sort_order     integer NOT NULL DEFAULT 0,
-  -- 消したものを戻せるよう、印だけ付ける。戻せる期間が過ぎたら行ごと消す
+  -- 消したものを戻せるよう、フラグだけを付ける。戻せる期間が過ぎたら行ごと消す
   deleted_at     timestamptz NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now(),
@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS restaurant_social_accounts (
   url                 text NOT NULL CHECK (url ~ '^https://'),
   -- 相手の側の ID。名前（handle）は変えられるので、分かっていればこちらで突き合わせる
   external_account_id text NULL,
-  -- 店のアカウントだと確かめた時刻。NULL の間は «公式» の印を付けない
+  -- 店のアカウントだと確かめた時刻。NULL の間は «公式» のアイコンを表示しない
   verified_at         timestamptz NULL,
   verified_by         text NULL CHECK (verified_by IS NULL OR verified_by IN ('login', 'profile_code', 'operator')),
   created_by          uuid NOT NULL,
