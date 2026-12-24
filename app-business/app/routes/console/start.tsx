@@ -15,7 +15,7 @@ export default function StartScreen() {
 	const me = useMe();
 	const storeId = params.get("store");
 	const store = me.data?.stores.find((item) => item.id === storeId);
-	// 招待された人にも «はじめての設定» のリンクは渡る。直せない人に、押せない画面を見せない
+	// 招待された人にも «初期設定» のリンクは渡る。直せない人に、押せない画面を見せない
 	const canSetUp = store?.permissions.includes("booking_settings:write") ?? false;
 	return (
 		<AccountFrame>

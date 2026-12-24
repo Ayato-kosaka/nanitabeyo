@@ -10,7 +10,7 @@ export const receptionMessages = defineMessages(
 		paused: "{time} まで、ネット受付を停止しています。再開は「空席と受付」の画面で行います。",
 		needVerify: "店舗の本人確認が完了すると開始できます",
 		notReady: "まだ開始できません。未完了の項目: {items}",
-		openSetup: "はじめての設定を開く",
+		openSetup: "初期設定を開く",
 		confirm: "予約の確定",
 		instant: "すぐ確定する",
 		instantHint: "空席があれば、その場で予約が確定します。",
