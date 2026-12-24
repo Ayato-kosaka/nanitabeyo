@@ -37,7 +37,7 @@ export function isSameText(a: string, b: string): boolean {
 
 /** 用途ごとに別の鍵にする。1 つの用途の値を、別の用途の照合に使い回せないように */
 function keyFor(
-  purpose: 'pin' | 'pairing' | 'recovery' | 'second-factor',
+  purpose: 'pin' | 'pairing' | 'recovery' | 'second-factor' | 'guest-link',
 ): Buffer {
   if (!env.BUSINESS_TOKEN_SECRET) {
     throw unavailable('NOT_CONFIGURED', 'BUSINESS_TOKEN_SECRET is missing');
@@ -57,6 +57,15 @@ export const hashPin = (staffId: string, pin: string) =>
 export const hashPairingCode = (code: string) => keyed('pairing', code);
 export const hashRecoveryCode = (userId: string, code: string) =>
   keyed('recovery', `${userId}:${code}`);
+
+/**
+ * 客が自分の予約（m）・キャンセル待ち（w）を開くページの鍵。DB にはハッシュ（hashSecret）だけを置く。
+ *
+ * 【設計】乱数ではなく ID から作る。前日の確認や «変更しました» のメールにも同じリンクを書くので、
+ * 後から同じ値を作れる必要がある（DB に平文で置くと、漏れた 1 行で他人の予約を取り消せる）。
+ */
+export const guestLinkToken = (kind: 'm' | 'w', id: string) =>
+  `nb${kind}_${createHmac('sha256', keyFor('guest-link')).update(`${kind}:${id}`).digest('base64url')}`;
 
 /** 人が読み上げて打つコード。0/O・1/I/L のように見間違える字を使わない */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';

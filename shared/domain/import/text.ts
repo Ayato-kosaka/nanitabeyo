@@ -253,7 +253,7 @@ const VARIANTS: readonly string[] =
 	"高髙 崎﨑嵜 辺邊邉 斎斉齋齊 浜濱濵 沢澤 島嶋嶌 広廣 国國 真眞 恵惠 徳德 瀬瀨 桜櫻 栄榮 学學 豊豐 曽曾 吉𠮷 礼禮 実實 寿壽 蔵藏 竜龍 関關".split(
 		" ",
 	);
-const VARIANT_MAP = new Map(
+export const VARIANT_MAP: ReadonlyMap<string, string> = new Map(
 	VARIANTS.flatMap((group) => {
 		const [key, ...others] = [...group];
 		return others.map((other) => [other, key] as const);

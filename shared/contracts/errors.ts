@@ -89,6 +89,8 @@ export const API_ERROR_STATUS = {
 	INVITATION_USED: 409,
 	/** 役割か招待が付いているまとまりは消せない（消すと、その人たちが店に入れなくなる） */
 	STORE_GROUP_IN_USE: 409,
+	/** これからの予約がある客の情報は消せない。先に予約を取り消す */
+	GUEST_HAS_UPCOMING: 409,
 	CHANNEL_ALREADY_CONNECTED: 409,
 	/** 同じ鍵で、前と違う中身が届いた */
 	IDEMPOTENCY_KEY_REUSED: 409,
