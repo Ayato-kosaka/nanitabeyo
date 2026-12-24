@@ -3,19 +3,9 @@ import { Injectable } from '@nestjs/common';
 import type {
   createStoreInput,
   CreateOrganizationInput,
-  MemberSummary,
   OrganizationSummary,
   RestaurantCandidate,
-  RoleSummary,
 } from '@shared/contracts/identity';
-import {
-  BUSINESS_ROLES,
-  type BusinessPermission,
-  type BusinessRole,
-  CUSTOMIZABLE_ROLES,
-  permissionsOfRole,
-  type RolePermissionOverride,
-} from '@shared/domain/permissions';
 import type { z } from 'zod';
 import { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -187,60 +177,6 @@ export class OrganizationsService {
       });
     });
     return { id };
-  }
-
-  async listMembers(
-    organizationId: string,
-    myUserId: string,
-  ): Promise<MemberSummary[]> {
-    const members = await this.transaction.db.members.findMany({
-      where: { organization_id: organizationId, status: { not: 'removed' } },
-      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-      select: {
-        id: true,
-        user_id: true,
-        display_name: true,
-        email: true,
-        status: true,
-        last_active_at: true,
-        member_roles: {
-          select: { role: true, store_id: true, group_id: true },
-        },
-      },
-    });
-    return members.map((member) => ({
-      id: member.id,
-      name: member.display_name,
-      email: member.email,
-      status: member.status as MemberSummary['status'],
-      lastActiveAt: member.last_active_at?.toISOString() ?? null,
-      roles: member.member_roles.map((row) => ({
-        role: row.role as BusinessRole,
-        storeId: row.store_id,
-        groupId: row.group_id,
-      })),
-      isMe: member.user_id === myUserId,
-    }));
-  }
-
-  async listRoles(organizationId: string): Promise<RoleSummary[]> {
-    const rows = await this.transaction.db.role_permission_overrides.findMany({
-      where: { organization_id: organizationId },
-      orderBy: [{ role: 'asc' }, { permission: 'asc' }],
-      select: { role: true, permission: true, allowed: true },
-    });
-    const overrides = rows as RolePermissionOverride[];
-    return BUSINESS_ROLES.map((role) => ({
-      role,
-      permissions: [...permissionsOfRole(role, overrides)],
-      overrides: overrides
-        .filter((row) => row.role === role)
-        .map(({ permission, allowed }) => ({
-          permission: permission satisfies BusinessPermission,
-          allowed,
-        })),
-      isCustomizable: CUSTOMIZABLE_ROLES.includes(role),
-    }));
   }
 }
 

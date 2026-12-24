@@ -3,10 +3,8 @@ import {
   createOrganizationInput,
   createStoreInput,
   type CreateOrganizationInput,
-  type MemberSummary,
   type OrganizationSummary,
   type RestaurantCandidate,
-  type RoleSummary,
   searchRestaurantsInput,
 } from '@shared/contracts/identity';
 import type { z } from 'zod';
@@ -52,25 +50,5 @@ export class OrganizationsController {
     @ZodBody(createStoreInput) input: z.output<typeof createStoreInput>,
   ): Promise<{ id: string }> {
     return this.organizations.createStore(organization.organizationId, input);
-  }
-
-  @Get('organizations/:organizationId/members')
-  @RequireBusinessPermission('member:read', { allow: ['member'] })
-  listMembers(
-    @CurrentOrganization() organization: OrganizationContext,
-    @CurrentLogin() login: Login,
-  ): Promise<MemberSummary[]> {
-    return this.organizations.listMembers(
-      organization.organizationId,
-      login.userId,
-    );
-  }
-
-  @Get('organizations/:organizationId/roles')
-  @RequireBusinessPermission('member:read', { allow: ['member'] })
-  listRoles(
-    @CurrentOrganization() organization: OrganizationContext,
-  ): Promise<RoleSummary[]> {
-    return this.organizations.listRoles(organization.organizationId);
   }
 }

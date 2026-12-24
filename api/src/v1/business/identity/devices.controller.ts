@@ -1,4 +1,12 @@
-import { Controller, Delete, Get, HttpCode, Post, Put } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   claimDeviceInput,
   createDeviceCodeInput,
@@ -9,12 +17,16 @@ import {
   type DeviceHeartbeatResult,
   type DeviceSummary,
   openStaffSessionInput,
+  revokeDeviceInput,
   setPinInput,
   type StaffMember,
+  staffOrderInput,
   type StaffSessionResult,
   type StaffSummary,
   stepUpInput,
   type StepUpResult,
+  updateDeviceInput,
+  updateStaffInput,
 } from '@shared/contracts/identity';
 import type { z } from 'zod';
 import {
@@ -29,8 +41,10 @@ import {
   type StoreContext,
   ThrottleAuth,
   ZodBody,
+  ZodQuery,
 } from '../../../core/business';
 import { DevicesService } from './devices.service';
+import { StaffService } from './staff.service';
 
 const deviceActorOf = (actor: ActorContext) => {
   if (actor.kind === 'device' || actor.kind === 'staff') return actor;
@@ -42,6 +56,7 @@ const deviceIdOf = (actor: ActorContext) => deviceActorOf(actor).deviceId;
 export class DevicesController {
   constructor(
     private readonly devices: DevicesService,
+    private readonly staff: StaffService,
     private readonly context: BusinessContextService,
   ) {}
 
@@ -71,6 +86,17 @@ export class DevicesController {
     return this.devices.list(store.storeId);
   }
 
+  @Patch('stores/:storeId/devices/:deviceId')
+  @HttpCode(204)
+  @RequireBusinessPermission('device:write')
+  update(
+    @CurrentStore() store: StoreContext,
+    @IdParam('deviceId') deviceId: string,
+    @ZodBody(updateDeviceInput) input: z.output<typeof updateDeviceInput>,
+  ): Promise<void> {
+    return this.devices.update(store, deviceId, input);
+  }
+
   @Delete('stores/:storeId/devices/:deviceId')
   @HttpCode(204)
   @RequireBusinessPermission('device:write')
@@ -78,8 +104,10 @@ export class DevicesController {
     @CurrentStore() store: StoreContext,
     @CurrentActor() actor: ActorContext,
     @IdParam('deviceId') deviceId: string,
+    @ZodQuery(revokeDeviceInput)
+    { reason }: z.output<typeof revokeDeviceInput>,
   ): Promise<void> {
-    return this.devices.revoke(store, actor, deviceId);
+    return this.devices.revoke(store, actor, deviceId, reason);
   }
 
   @Post('stores/:storeId/device-heartbeat')
@@ -141,7 +169,7 @@ export class DevicesController {
   @Get('stores/:storeId/staff')
   @RequireBusinessPermission('staff:write')
   listStaff(@CurrentStore() store: StoreContext): Promise<StaffSummary[]> {
-    return this.devices.listStaff(store.storeId);
+    return this.staff.list(store.storeId);
   }
 
   @Post('stores/:storeId/staff')
@@ -150,7 +178,7 @@ export class DevicesController {
     @CurrentStore() store: StoreContext,
     @ZodBody(createStaffInput) input: z.output<typeof createStaffInput>,
   ): Promise<{ id: string }> {
-    return this.devices.createStaff(store, input);
+    return this.staff.create(store, input);
   }
 
   @Put('stores/:storeId/staff/:staffId/pin')
@@ -161,6 +189,47 @@ export class DevicesController {
     @IdParam('staffId') staffId: string,
     @ZodBody(setPinInput) { pin }: z.output<typeof setPinInput>,
   ): Promise<void> {
-    return this.devices.setPin(store, staffId, pin);
+    return this.staff.setPin(store, staffId, pin);
+  }
+
+  @Patch('stores/:storeId/staff/:staffId')
+  @HttpCode(204)
+  @RequireBusinessPermission('staff:write')
+  updateStaff(
+    @CurrentStore() store: StoreContext,
+    @IdParam('staffId') staffId: string,
+    @ZodBody(updateStaffInput) input: z.output<typeof updateStaffInput>,
+  ): Promise<void> {
+    return this.staff.update(store, staffId, input);
+  }
+
+  @Post('stores/:storeId/staff/:staffId/leave')
+  @HttpCode(204)
+  @RequireBusinessPermission('staff:write')
+  leaveStaff(
+    @CurrentStore() store: StoreContext,
+    @IdParam('staffId') staffId: string,
+  ): Promise<void> {
+    return this.staff.leave(store, staffId);
+  }
+
+  @Post('stores/:storeId/staff/:staffId/return')
+  @HttpCode(204)
+  @RequireBusinessPermission('staff:write')
+  returnStaff(
+    @CurrentStore() store: StoreContext,
+    @IdParam('staffId') staffId: string,
+  ): Promise<void> {
+    return this.staff.return(store, staffId);
+  }
+
+  @Put('stores/:storeId/staff-order')
+  @HttpCode(204)
+  @RequireBusinessPermission('staff:write')
+  reorderStaff(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(staffOrderInput) { staffIds }: z.output<typeof staffOrderInput>,
+  ): Promise<void> {
+    return this.staff.reorder(store, staffIds);
   }
 }

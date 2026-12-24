@@ -1,19 +1,18 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   claimDeviceInput,
   createDeviceCodeInput,
-  createStaffInput,
   DeviceCode,
   DeviceCredential,
+  DeviceEndReason,
   DeviceHeartbeatResult,
   deviceHeartbeatInput,
   DeviceSummary,
   StaffMember,
   StaffSessionResult,
-  StaffSummary,
   stepUpInput,
   StepUpResult,
+  updateDeviceInput,
 } from '@shared/contracts/identity';
 import { pinLengthOf } from '@shared/contracts/identity';
 import type { BusinessRole } from '@shared/domain/permissions';
@@ -38,21 +37,19 @@ import {
   hashPin,
   hashSecret,
   isSameText,
-  isWeakPin,
   newHumanCode,
   newSecret,
   normalizeHumanCode,
-  SECRET_VERSION,
   STAFF_SESSION_PREFIX,
   STEP_UP_PREFIX,
 } from '../../../core/business/secrets';
 import { stepUpHash } from '../../../core/business/business-access.guard';
 import { retryAfter } from './second-factor.service';
+import { endStaffSessions, STAFF_BLOCK_AT } from './staff.service';
 
 const PAIRING_MINUTES = 10;
-/** 人ごと: 5 回で 5 分、10 回で店長が決め直すまで。端末ごと: 20 回で 15 分 */
+/** 人ごと: 5 回で 5 分（10 回で店長が決め直すまで）。端末ごと: 20 回で 15 分 */
 const STAFF_PAUSE_AT = 5;
-const STAFF_BLOCK_AT = 10;
 const DEVICE_PAUSE_AT = 20;
 const STEP_UP_MINUTES = 5;
 
@@ -173,19 +170,50 @@ export class DevicesService {
     }));
   }
 
+  async update(
+    store: StoreContext,
+    deviceId: string,
+    input: z.output<typeof updateDeviceInput>,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const { count } = await tx.devices.updateMany({
+        where: { id: deviceId, store_id: store.storeId, revoked_at: null },
+        data: { name: input.name, max_role: input.maxRole },
+      });
+      if (count === 0) throw notFound('DEVICE_NOT_FOUND');
+      await this.record(tx, store, 'device.updated', 'device', deviceId, {
+        ...(input.maxRole ? { maxRole: input.maxRole } : {}),
+      });
+    });
+  }
+
+  /** 切り離す。いま立っている人の番号も、端末あての知らせも、ここで止まる */
   async revoke(
     store: StoreContext,
     actor: ActorContext,
     deviceId: string,
+    reason: DeviceEndReason,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
-      const { count } = await tx.devices.updateMany({
+      const device = await tx.devices.findFirst({
         where: { id: deviceId, store_id: store.storeId },
-        data: { revoked_at: new Date(), revoked_by: userIdOf(actor) },
+        select: { revoked_at: true },
       });
-      if (count === 0) throw notFound('DEVICE_NOT_FOUND');
-      await endSessions(tx, { device_id: deviceId }, 'revoked');
-      await this.record(tx, store, 'device.revoked', 'device', deviceId);
+      if (!device) throw notFound('DEVICE_NOT_FOUND');
+      // 2 回押しても、切り離した時刻と人は 1 回目のまま
+      if (device.revoked_at) return;
+      await tx.devices.update({
+        where: { id: deviceId },
+        data: { revoked_at: new Date(), revoked_by: userIdOf(actor) },
+        select: { id: true },
+      });
+      await endStaffSessions(tx, { device_id: deviceId }, 'revoked');
+      await tx.push_subscriptions.deleteMany({
+        where: { device_id: deviceId },
+      });
+      await this.record(tx, store, 'device.revoked', 'device', deviceId, {
+        reason,
+      });
     });
   }
 
@@ -228,90 +256,6 @@ export class DevicesService {
     return staff.map(toMember);
   }
 
-  async listStaff(storeId: string): Promise<StaffSummary[]> {
-    const staff = await this.transaction.db.staff.findMany({
-      where: { store_id: storeId },
-      orderBy: [{ is_active: 'desc' }, { sort_order: 'asc' }, { name: 'asc' }],
-    });
-    return staff.map((row) => ({
-      id: row.id,
-      name: row.name,
-      role: row.role as BusinessRole,
-      isActive: row.is_active,
-      hasPin: row.pin_hash !== null,
-      isPinBlocked: row.pin_failed_count >= STAFF_BLOCK_AT,
-      sortOrder: row.sort_order,
-    }));
-  }
-
-  async createStaff(
-    store: StoreContext,
-    input: z.output<typeof createStaffInput>,
-  ): Promise<{ id: string }> {
-    const id = input.id ?? randomUUID();
-    return this.transaction.run(async (tx) => {
-      const { count } = await tx.staff.createMany({
-        data: {
-          id,
-          store_id: store.storeId,
-          name: input.name,
-          role: input.role,
-        },
-        skipDuplicates: true,
-      });
-      if (count === 0) {
-        // 同じ ID の送り直しなら 1 回目の結果。別の店の人の ID なら断る
-        const mine = await tx.staff.count({
-          where: { id, store_id: store.storeId },
-        });
-        if (mine === 0) throw conflict('ALREADY_EXISTS');
-        return { id };
-      }
-      await this.record(tx, store, 'staff.created', 'staff', id, {
-        role: input.role,
-      });
-      if (input.pin) await this.writePin(tx, store, id, input.pin);
-      return { id };
-    });
-  }
-
-  async setPin(store: StoreContext, staffId: string, pin: string) {
-    await this.transaction.run((tx) => this.writePin(tx, store, staffId, pin));
-  }
-
-  private async writePin(
-    tx: Tx,
-    store: StoreContext,
-    staffId: string,
-    pin: string,
-  ): Promise<void> {
-    const staff = await tx.staff.findFirst({
-      where: { id: staffId, store_id: store.storeId, is_active: true },
-      select: { role: true },
-    });
-    if (!staff) throw notFound('STAFF_NOT_FOUND');
-    if (pin.length !== pinLengthOf(staff.role as BusinessRole)) {
-      throw unprocessable('PIN_LENGTH', undefined, {
-        length: pinLengthOf(staff.role as BusinessRole),
-      });
-    }
-    if (isWeakPin(pin)) throw unprocessable('PIN_TOO_SIMPLE');
-    await tx.staff.update({
-      where: { id: staffId },
-      data: {
-        pin_hash: hashPin(staffId, pin),
-        pin_key_version: SECRET_VERSION,
-        pin_updated_at: new Date(),
-        pin_failed_count: 0,
-        pin_locked_until: null,
-        lock_no: { increment: 1 },
-      },
-      select: { id: true },
-    });
-    await endSessions(tx, { staff_id: staffId }, 'revoked');
-    await this.record(tx, store, 'staff.pin_changed', 'staff', staffId);
-  }
-
   /** 名前を選んで PIN を打つ。通れば、次の操作から «その人» になる */
   async openSession(
     store: StoreContext,
@@ -323,7 +267,7 @@ export class DevicesService {
     const expiresAt = new Date(Date.now() + 12 * 60 * 60_000);
     await this.transaction.run(async (tx) => {
       // 端末の前にいるのは 1 人。前の人の鍵は、ここで終わる
-      await endSessions(tx, { device_id: deviceId }, 'switched');
+      await endStaffSessions(tx, { device_id: deviceId }, 'switched');
       await tx.staff_sessions.create({
         data: {
           store_id: store.storeId,
@@ -349,7 +293,7 @@ export class DevicesService {
   /** «交代» を押した。端末は «だれ？» に戻る */
   async closeSession(deviceId: string): Promise<void> {
     await this.transaction.run((tx) =>
-      endSessions(tx, { device_id: deviceId }, 'switched'),
+      endStaffSessions(tx, { device_id: deviceId }, 'switched'),
     );
   }
 
@@ -516,14 +460,3 @@ const toMember = (row: {
   role: row.role as BusinessRole,
   pinLength: pinLengthOf(row.role as BusinessRole),
 });
-
-async function endSessions(
-  tx: Tx,
-  where: { device_id: string } | { staff_id: string },
-  reason: 'switched' | 'revoked',
-): Promise<void> {
-  await tx.staff_sessions.updateMany({
-    where: { ...where, ended_at: null },
-    data: { ended_at: new Date(), end_reason: reason },
-  });
-}

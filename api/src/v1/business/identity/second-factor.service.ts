@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { SecondFactorEnrollment } from '@shared/contracts/identity';
+import type {
+  RecoveryCodes,
+  SecondFactorEnrollment,
+  SecondFactorStatus,
+} from '@shared/contracts/identity';
 import {
   badRequest,
   BusinessTransaction,
@@ -59,16 +63,10 @@ export class SecondFactorService {
   }
 
   /** 登録の仕上げ。前の登録と復旧コードは、ここで新しいものに置き換わる */
-  async confirm(
-    login: Login,
-    code: string,
-  ): Promise<{ recoveryCodes: string[] }> {
+  async confirm(login: Login, code: string): Promise<RecoveryCodes> {
     if (login.state.isEnrolled) this.assertFresh(login);
     const id = await this.consume(login, code, false);
-    const codes = Array.from({ length: RECOVERY_CODES }, () =>
-      newHumanCode(10),
-    );
-    await this.transaction.run(async (tx) => {
+    return this.transaction.run(async (tx) => {
       await tx.second_factors.update({
         where: { id },
         data: { verified_at: new Date() },
@@ -77,14 +75,50 @@ export class SecondFactorService {
       await tx.second_factors.deleteMany({
         where: { user_id: login.userId, id: { not: id } },
       });
-      await tx.recovery_codes.deleteMany({ where: { user_id: login.userId } });
-      await tx.recovery_codes.createMany({
-        data: codes.map((value) => ({
-          user_id: login.userId,
-          code_hash: hashRecoveryCode(login.userId, value),
-        })),
-      });
       await this.markVerified(tx, login, 'totp');
+      return this.issueRecoveryCodes(tx, login.userId);
+    });
+  }
+
+  async status(login: Login): Promise<SecondFactorStatus> {
+    const { db } = this.transaction;
+    const [factor, recoveryCodesLeft] = await Promise.all([
+      db.second_factors.findFirst({
+        where: { user_id: login.userId, verified_at: { not: null } },
+        select: { verified_at: true },
+      }),
+      db.recovery_codes.count({
+        where: { user_id: login.userId, used_at: null },
+      }),
+    ]);
+    return {
+      isEnrolled: factor !== null,
+      enrolledAt: factor?.verified_at?.toISOString() ?? null,
+      recoveryCodesLeft,
+    };
+  }
+
+  async renewRecoveryCodes(login: Login): Promise<RecoveryCodes> {
+    if (!login.state.isEnrolled) throw conflict('SECOND_FACTOR_SETUP_REQUIRED');
+    this.assertFresh(login);
+    return this.transaction.run((tx) =>
+      this.issueRecoveryCodes(tx, login.userId),
+    );
+  }
+
+  private async issueRecoveryCodes(
+    tx: Tx,
+    userId: string,
+  ): Promise<RecoveryCodes> {
+    const codes = Array.from({ length: RECOVERY_CODES }, () =>
+      newHumanCode(10),
+    );
+    await tx.recovery_codes.deleteMany({ where: { user_id: userId } });
+    await tx.recovery_codes.createMany({
+      data: codes.map((value) => ({
+        user_id: userId,
+        code_hash: hashRecoveryCode(userId, value),
+      })),
     });
     return {
       recoveryCodes: codes.map(
