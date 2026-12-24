@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../../shared/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
 import { type ActorContext, toAuditActor } from './actor';
-import { BusinessContextService } from './business-context';
+import { BusinessContextService, type RequestOrigin } from './business-context';
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -27,21 +28,23 @@ export type AuditEntry = {
  */
 @Injectable()
 export class AuditService {
-  constructor(private readonly context: BusinessContextService) {}
+  constructor(
+    private readonly context: BusinessContextService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async record(
     tx: Prisma.TransactionClient,
     entry: AuditEntry,
     actor: ActorContext = this.context.currentActor(),
   ): Promise<void> {
-    const { actorKind, actorId, actorName } = toAuditActor(actor);
     await tx.audit_logs.create({
       data: {
+        ...actorColumns(actor),
+        ...originColumns(this.context.origin()),
+        approval_id: this.context.approvalId() ?? null,
         organization_id: entry.organizationId,
         store_id: entry.storeId ?? null,
-        actor_kind: actorKind,
-        actor_id: actorId,
-        actor_name: actorName,
         action: entry.action,
         target_type: entry.targetType,
         target_id: entry.targetId ?? null,
@@ -50,4 +53,65 @@ export class AuditService {
       select: { id: true },
     });
   }
+
+  /**
+   * 権限が無くて断った操作。同じ人の同じ操作は 1 分に 1 行だけ残す
+   * （消せない表なので、押し続けるだけで埋められないように）。
+   */
+  async recordDenied(
+    entry: {
+      organizationId: string;
+      storeId?: string;
+      permission: string;
+      actor: ActorContext;
+    },
+    origin: RequestOrigin,
+  ): Promise<void> {
+    const actor = actorColumns(entry.actor);
+    const db = this.prisma.prisma;
+    const recent = await db.audit_logs.findFirst({
+      where: {
+        organization_id: entry.organizationId,
+        store_id: entry.storeId ?? null,
+        actor_id: actor.actor_id,
+        device_id: actor.device_id,
+        result: 'denied',
+        target_id: entry.permission,
+        created_at: { gt: new Date(Date.now() - 60_000) },
+      },
+      select: { id: true },
+    });
+    if (recent) return;
+    await db.audit_logs.create({
+      data: {
+        ...actor,
+        ...originColumns(origin),
+        organization_id: entry.organizationId,
+        store_id: entry.storeId ?? null,
+        action: 'permission.denied',
+        target_type: 'permission',
+        target_id: entry.permission,
+        result: 'denied',
+      },
+      select: { id: true },
+    });
+  }
 }
+
+const actorColumns = (actor: ActorContext) => {
+  const { actorKind, actorId, actorName } = toAuditActor(actor);
+  return {
+    actor_kind: actorKind,
+    actor_id: actorId,
+    actor_name: actorName,
+    device_id: 'deviceId' in actor ? actor.deviceId : null,
+    client_ref: actor.kind === 'api_key' ? actor.apiKeyId : null,
+    on_behalf_of: actor.kind === 'store_ai' ? actor.memberId : null,
+  };
+};
+const originColumns = (origin?: RequestOrigin) => ({
+  request_id: origin?.requestId ?? null,
+  ip: origin?.ip ?? null,
+  user_agent: origin?.userAgent ?? null,
+  session_ref: origin?.sessionId ?? null,
+});

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { BookingChannel } from '@shared/domain/availability';
 import {
@@ -22,6 +22,7 @@ import type { Prisma } from '../../../../shared/prisma/client';
 import { type ActorContext, toEventActor } from '../business/actor';
 import { BusinessContextService } from '../business/business-context';
 import { BusinessTransaction, type Tx } from '../business/business-transaction';
+import { contentHash } from '../business/content-hash';
 import { readDbError } from '../business/db-error';
 import { newHumanCode } from '../business/secrets';
 import { LedgerRepository } from './ledger.repository';
@@ -156,7 +157,7 @@ export class LedgerWriter {
   private async writeIn(tx: Tx, input: Prepared): Promise<LedgerWriteResult> {
     const { storeId } = input;
     const seq = await this.ledger.lockStore(tx, storeId);
-    const payloadHash = hashOf(input);
+    const payloadHash = contentHash([input.serviceDate, input.command]);
     const repeated = await this.findRepeated(tx, input, payloadHash);
     if (repeated) return repeated;
 
@@ -402,22 +403,6 @@ const deviceIdOf = (actor: ActorContext) =>
   'deviceId' in actor ? actor.deviceId : null;
 
 /** 送り直しは同じ値になる。項目の並びが違っても同じ値にする */
-function hashOf(input: Pick<LedgerWriteInput, 'command' | 'serviceDate'>) {
-  const sorted = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(sorted);
-    if (typeof value !== 'object' || value === null) return value;
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, item]) => item !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([key, item]) => [key, sorted(item)]),
-    );
-  };
-  return createHash('sha256')
-    .update(JSON.stringify([input.serviceDate, sorted(input.command)]))
-    .digest('hex');
-}
-
 function behindBy(command: LedgerCommand, lockNo: number | undefined): number {
   const base = 'base' in command ? command.base : undefined;
   return base && lockNo !== undefined ? Math.max(0, lockNo - base.lockNo) : 0;

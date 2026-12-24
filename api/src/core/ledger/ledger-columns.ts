@@ -15,6 +15,11 @@ import type {
   TableBlock,
   WaitlistEntry,
 } from '@shared/domain/ledger/types';
+import type {
+  CalendarOverride,
+  DurationRule,
+  ServicePeriod,
+} from '@shared/domain/availability';
 import { Prisma } from '../../../../shared/prisma/client';
 
 /**
@@ -158,9 +163,8 @@ const INBOX_ITEMS: Columns<InboxItem> = {
   createdMs: 'ms',
 };
 
-/** 人数の規則に当てはまらないときの滞在。まだ店ごとに変える列が無い */
-export const DEFAULT_DURATION_MINUTES = 120;
-const SETTINGS: Columns<Omit<LedgerSettings, 'defaultDurationMinutes'>> = {
+const SETTINGS: Columns<LedgerSettings> = {
+  defaultDurationMinutes: 'int',
   slotMinutes: 'int',
   turnoverMinutes: 'int',
   dayEndHour: 'int',
@@ -271,6 +275,29 @@ const COURSES: Columns<LedgerCourse> = {
   sortOrder: 'int',
 };
 
+const PERIODS: Columns<ServicePeriod> = {
+  id: 'uuid',
+  name: 'text',
+  daysOfWeek: 'int[]',
+  startMinute: 'int',
+  endMinute: 'int',
+  lastEntryMinute: 'int',
+  isWebOpen: 'bool',
+  startMinutes: 'int[]',
+};
+const OVERRIDES: Columns<CalendarOverride> = {
+  kind: 'text',
+  startMinute: 'int',
+  endMinute: 'int',
+};
+const DURATION_RULES: Columns<DurationRule> = {
+  minParty: 'int',
+  maxParty: 'int',
+  servicePeriodId: 'uuid',
+  durationMinutes: 'int',
+  shortMinutes: 'int',
+};
+
 export const ROW_COLUMNS: Record<LedgerRowTable, Columns<unknown>> = {
   reservations: RESERVATIONS,
   table_blocks: TABLE_BLOCKS,
@@ -288,6 +315,9 @@ export const COLUMNS = {
   seatTypes: SEAT_TYPES,
   groups: GROUPS,
   courses: COURSES,
+  periods: PERIODS,
+  overrides: OVERRIDES,
+  durationRules: DURATION_RULES,
 } satisfies Record<string, object>;
 
 type AnyColumns = Readonly<Record<string, Column>>;

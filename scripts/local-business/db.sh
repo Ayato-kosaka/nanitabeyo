@@ -105,11 +105,13 @@ case "${1:-}" in
     ;;
   url)
     guard_name "${2:-}"
+    # 店舗マスター側の表は、クエリがスキーマ名を付けずに書いている。接続のたびに決める
+    path="options=-csearch_path%3D$SCHEMA%2Cextensions"
     # ソケットのディレクトリは URL のホスト名に書けないので、クエリで渡す（node-postgres の書式）
     if [[ "$PGHOST" == /* ]]; then
-      echo "postgresql://nb_api:nb_api@localhost:$PGPORT/$2?host=$PGHOST&sslmode=disable"
+      echo "postgresql://nb_api:nb_api@localhost:$PGPORT/$2?host=$PGHOST&sslmode=disable&$path"
     else
-      echo "postgresql://nb_api:nb_api@$PGHOST:$PGPORT/$2?sslmode=disable"
+      echo "postgresql://nb_api:nb_api@$PGHOST:$PGPORT/$2?sslmode=disable&$path"
     fi
     ;;
   *)

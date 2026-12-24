@@ -11,6 +11,8 @@ import type {
   StaffMember,
   StaffSessionResult,
   StaffSummary,
+  stepUpInput,
+  StepUpResult,
 } from '@shared/contracts/identity';
 import { pinLengthOf } from '@shared/contracts/identity';
 import type { BusinessRole } from '@shared/domain/permissions';
@@ -20,6 +22,9 @@ import {
   AuditService,
   badRequest,
   BusinessTransaction,
+  conflict,
+  type DeviceAccess,
+  forbidden,
   notFound,
   type StoreContext,
   tooManyRequests,
@@ -38,7 +43,9 @@ import {
   normalizeHumanCode,
   SECRET_VERSION,
   STAFF_SESSION_PREFIX,
+  STEP_UP_PREFIX,
 } from '../../../core/business/secrets';
+import { stepUpHash } from '../../../core/business/business-access.guard';
 import { retryAfter } from './second-factor.service';
 
 const PAIRING_MINUTES = 10;
@@ -46,6 +53,7 @@ const PAIRING_MINUTES = 10;
 const STAFF_PAUSE_AT = 5;
 const STAFF_BLOCK_AT = 10;
 const DEVICE_PAUSE_AT = 20;
+const STEP_UP_MINUTES = 5;
 
 const userIdOf = (actor: ActorContext) =>
   'userId' in actor && actor.userId ? actor.userId : null;
@@ -307,30 +315,10 @@ export class DevicesService {
     deviceId: string,
     input: { staffId: string; pin: string },
   ): Promise<StaffSessionResult> {
-    const staff = await this.countAttempt(
-      store.storeId,
-      deviceId,
-      input.staffId,
-    );
-    if (!isSameText(staff.pin_hash, hashPin(input.staffId, input.pin))) {
-      // 401 にしない。画面は 401 を «端末のログインが切れた» と読む
-      throw unprocessable('STAFF_PIN_WRONG', undefined, {
-        remaining: (STAFF_BLOCK_AT - staff.failed) % STAFF_PAUSE_AT,
-      });
-    }
+    const staff = await this.checkPin(store.storeId, deviceId, input);
     const token = newSecret(STAFF_SESSION_PREFIX);
     const expiresAt = new Date(Date.now() + 12 * 60 * 60_000);
     await this.transaction.run(async (tx) => {
-      await tx.staff.update({
-        where: { id: input.staffId },
-        data: { pin_failed_count: 0, pin_locked_until: null },
-        select: { id: true },
-      });
-      await tx.devices.update({
-        where: { id: deviceId },
-        data: { failed_pin_count: 0, pin_locked_until: null },
-        select: { id: true },
-      });
       // 端末の前にいるのは 1 人。前の人の鍵は、ここで終わる
       await endSessions(tx, { device_id: deviceId }, 'switched');
       await tx.staff_sessions.create({
@@ -360,6 +348,84 @@ export class DevicesService {
     await this.transaction.run((tx) =>
       endSessions(tx, { device_id: deviceId }, 'switched'),
     );
+  }
+
+  /**
+   * 店長が «この 1 回だけ» 許す。操作者は店長に替わらない（店長が離れたあと、
+   * スタッフが店長のまま操作を続けないように）。許しは、これから送る要求の中身に付く。
+   */
+  async approveOnce(
+    store: StoreContext,
+    actor: Extract<ActorContext, { deviceId: string }>,
+    way: ReturnType<DeviceAccess> | undefined,
+    input: z.output<typeof stepUpInput>,
+  ): Promise<StepUpResult> {
+    if (way !== 'ask_manager') throw conflict('STEP_UP_NOT_APPLICABLE');
+    const staff = await this.checkPin(store.storeId, actor.deviceId, input);
+    if (staff.role !== 'manager') throw forbidden('PERMISSION_DENIED');
+    const token = newSecret(STEP_UP_PREFIX);
+    const expiresAt = new Date(Date.now() + STEP_UP_MINUTES * 60_000);
+    await this.transaction.run(async (tx) => {
+      const { id } = await tx.step_up_approvals.create({
+        data: {
+          store_id: store.storeId,
+          requested_by_staff_id: actor.kind === 'staff' ? actor.staffId : null,
+          approver_staff_id: input.staffId,
+          permission: input.permission,
+          target_type: 'request',
+          target_id: `${input.method} ${input.path}`,
+          body_hash: stepUpHash(input.method, input.path, input.body),
+          token_hash: hashSecret(token),
+          expires_at: expiresAt,
+        },
+        select: { id: true },
+      });
+      await this.audit.record(
+        tx,
+        {
+          organizationId: store.organizationId,
+          storeId: store.storeId,
+          action: 'step_up.approved',
+          targetType: 'step_up_approval',
+          targetId: id,
+          detail: { permission: input.permission },
+        },
+        {
+          kind: 'staff',
+          deviceId: actor.deviceId,
+          staffId: input.staffId,
+          name: staff.name,
+        },
+      );
+    });
+    return { token, expiresAt: expiresAt.toISOString() };
+  }
+
+  private async checkPin(
+    storeId: string,
+    deviceId: string,
+    input: { staffId: string; pin: string },
+  ): Promise<{ name: string; role: string }> {
+    const staff = await this.countAttempt(storeId, deviceId, input.staffId);
+    if (!isSameText(staff.pin_hash, hashPin(input.staffId, input.pin))) {
+      // 401 にしない。画面は 401 を «端末のログインが切れた» と読む
+      throw unprocessable('STAFF_PIN_WRONG', undefined, {
+        remaining: (STAFF_BLOCK_AT - staff.failed) % STAFF_PAUSE_AT,
+      });
+    }
+    await this.transaction.run(async (tx) => {
+      await tx.staff.update({
+        where: { id: input.staffId },
+        data: { pin_failed_count: 0, pin_locked_until: null },
+        select: { id: true },
+      });
+      await tx.devices.update({
+        where: { id: deviceId },
+        data: { failed_pin_count: 0, pin_locked_until: null },
+        select: { id: true },
+      });
+    });
+    return staff;
   }
 
   /**

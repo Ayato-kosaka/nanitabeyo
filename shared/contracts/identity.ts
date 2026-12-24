@@ -3,7 +3,7 @@
  * API の検査・画面のフォーム・型の 3 つで同じ定義を使う。
  */
 import { z } from "zod";
-import { type BusinessPermission, type BusinessRole } from "../domain/permissions";
+import { BUSINESS_PERMISSIONS, type BusinessPermission, type BusinessRole } from "../domain/permissions";
 
 const name = (max: number) => z.string().trim().min(1).max(max);
 /** 画面が決めた ID を付けて送る。同じ ID で 2 回送っても 1 つしかできない */
@@ -132,6 +132,22 @@ export type StaffSessionResult = {
 	expiresAt: string;
 	member: StaffMember;
 };
+
+/**
+ * `POST /v1/business/stores/:storeId/step-up`（共用端末から）。店長が PIN で «この 1 回だけ» 許す。
+ * method・path・body は、これから送る要求そのもの（path は `/v1/...?...` まで）。返った token を
+ * `x-step-up` に付けて同じ要求を送ると通る。1 文字でも違う中身・2 回目・5 分後には通らない。
+ * どの操作で要るかは shared/domain/permissions の deviceAccess（`ask_manager`）で先に分かる。
+ */
+export const stepUpInput = z.object({
+	staffId: z.string().uuid(),
+	pin,
+	permission: z.custom<BusinessPermission>((value) => BUSINESS_PERMISSIONS.includes(value as BusinessPermission)),
+	method: z.enum(["POST", "PUT", "PATCH", "DELETE"]),
+	path: z.string().startsWith("/v1/business/").max(500),
+	body: z.unknown(),
+});
+export type StepUpResult = { token: string; expiresAt: string };
 
 /** 店の名簿（`GET /v1/business/stores/:storeId/staff`）。名簿の編集をする人だけが見る */
 export type StaffSummary = {

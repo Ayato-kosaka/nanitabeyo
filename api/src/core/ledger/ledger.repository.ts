@@ -25,7 +25,6 @@ import { isEveryDeviceSilent, isWatchedTime } from './store-offline';
 import {
   type Cell,
   COLUMNS,
-  DEFAULT_DURATION_MINUTES,
   ROW_COLUMNS,
   selectList,
   toCells,
@@ -76,7 +75,7 @@ export class LedgerRepository {
     const [row] = await tx.$queryRaw<
       {
         timezone: string;
-        settings: Omit<LedgerSettings, 'defaultDurationMinutes'>;
+        settings: LedgerSettings;
       }[]
     >`
       SELECT s.timezone, (SELECT row_to_json(x) FROM (
@@ -86,10 +85,7 @@ export class LedgerRepository {
     if (!row?.settings) throw new Error('LEDGER_STORE_SETTINGS_MISSING');
     return {
       timeZone: row.timezone,
-      settings: {
-        ...row.settings,
-        defaultDurationMinutes: DEFAULT_DURATION_MINUTES,
-      },
+      settings: row.settings,
     };
   }
 
@@ -158,16 +154,10 @@ export class LedgerRepository {
           ORDER BY i.created_at DESC, i.id LIMIT 500`)} AS inbox,
         ${rowsOf(Prisma.sql`SELECT ${selectList(ROW_COLUMNS.service_days, 'd')} FROM booking.service_days d
           WHERE d.store_id = ${store} AND d.service_date = ${day}`)} AS days,
-        ${rowsOf(Prisma.sql`SELECT p.id, p.name, p.days_of_week AS "daysOfWeek", p.start_minute AS "startMinute",
-            p.end_minute AS "endMinute", p.last_entry_minute AS "lastEntryMinute", p.is_web_open AS "isWebOpen",
-            p.start_minutes AS "startMinutes"
-          FROM booking.service_periods p WHERE p.store_id = ${store} AND p.is_active ORDER BY p.sort_order, p.start_minute`)} AS periods,
-        ${rowsOf(Prisma.sql`SELECT o.kind, o.start_minute AS "startMinute", o.end_minute AS "endMinute"
-          FROM booking.calendar_overrides o
+        ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.periods, 'p')} FROM booking.service_periods p WHERE p.store_id = ${store} AND p.is_active ORDER BY p.sort_order, p.start_minute`)} AS periods,
+        ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.overrides, 'o')} FROM booking.calendar_overrides o
           WHERE o.store_id = ${store} AND o.service_date = ${day} AND o.seat_type_id IS NULL ORDER BY o.start_minute`)} AS overrides,
-        ${rowsOf(Prisma.sql`SELECT u.min_party AS "minParty", u.max_party AS "maxParty",
-            u.service_period_id AS "servicePeriodId", u.duration_minutes AS "durationMinutes", u.short_minutes AS "shortMinutes"
-          FROM booking.duration_rules u WHERE u.store_id = ${store} ORDER BY u.min_party, u.id`)} AS "durationRules"`;
+        ${rowsOf(Prisma.sql`SELECT ${selectList(COLUMNS.durationRules, 'u')} FROM booking.duration_rules u WHERE u.store_id = ${store} ORDER BY u.min_party, u.id`)} AS "durationRules"`;
     const { days: dayRows, ...rows } = row as typeof row & {
       days: LedgerStateInput['day'][];
     };
@@ -201,7 +191,10 @@ export class LedgerRepository {
     );
   }
 
-  /** 台帳の変更を、decide が返した順のまま SQL にする */
+  /**
+   * 台帳の変更を SQL にする。順番は予約が先（受信箱・待ち・卓が予約を指しているため）。
+   * 行どうしは独立しているので、並べ替えても結果は同じ。
+   */
   async applyPatch(
     tx: Tx,
     storeId: string,
@@ -211,7 +204,8 @@ export class LedgerRepository {
       name: Prisma.raw('store_id'),
       value: Prisma.sql`${storeId}::uuid`,
     };
-    for (const op of patch) {
+    const order = (op: PatchOp) => (op.table === 'reservations' ? 0 : 1);
+    for (const op of [...patch].sort((a, b) => order(a) - order(b))) {
       if (op.op === 'replace') {
         const [columns, extra] =
           op.table === 'reservation_tables'
@@ -259,7 +253,8 @@ export class LedgerRepository {
     }
   }
 
-  private async insert(tx: Tx, name: string, rows: Cell[][]): Promise<void> {
+  /** 同じ項目を持つ行をまとめて足す */
+  async insert(tx: Tx, name: string, rows: readonly Cell[][]): Promise<void> {
     if (rows.length === 0) return;
     // どの行も同じ項目を持つ（台帳の型から作るため）
     await tx.$executeRaw`

@@ -56,7 +56,11 @@ export class LedgerService {
     const { mutationId, command } = mutation;
     const isReplay = Date.now() - mutation.occurredMs > REPLAY_AFTER_MS;
     const operator = await this.operatorOf(store, mutation, isReplay);
-    if (!operator.permissions.has(permissionFor(command))) {
+    const permission = permissionFor(command);
+    if (
+      !operator.permissions.has(permission) &&
+      !(await this.isApproved(store, permission))
+    ) {
       // 記録に残さない。権限が戻ってから送り直せば通る
       return {
         mutationId,
@@ -110,9 +114,28 @@ export class LedgerService {
       );
       if (past) return past;
     }
-    if (this.context.needsPinFor(permissionFor(mutation.command))) {
+    const permission = permissionFor(mutation.command);
+    if (this.context.deviceAccess(permission) === 'ask_operator') {
       throw unauthenticated('STAFF_PIN_REQUIRED');
     }
     return current;
+  }
+  /** 共用端末で、店長が «この 1 回だけ» と許した操作か */
+  private async isApproved(
+    { storeId }: StoreContext,
+    permission: BusinessPermission,
+  ): Promise<boolean> {
+    const claim = this.context.stepUpClaim();
+    if (!claim || this.context.deviceAccess(permission) !== 'ask_manager') {
+      return false;
+    }
+    // 同じ操作は鍵（mutationId）で 1 回しか効かないので、送り直しでは同じ許しを使える
+    const approval = await this.access.redeemApproval({
+      storeId,
+      permission,
+      claim,
+      isRepeatable: true,
+    });
+    return approval !== null;
   }
 }

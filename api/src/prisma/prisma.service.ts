@@ -89,7 +89,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       }),
     );
 
-    const adapter = new PrismaPg(pool);
+    // #2194 渡したプールは、頼まない限り $disconnect でも閉じない。閉じないと、止めたあとも接続が残る
+    const adapter = new PrismaPg(pool, { disposeExternalPool: true });
     const base = new PrismaClient({
       adapter,
       log: enableQueryLogs

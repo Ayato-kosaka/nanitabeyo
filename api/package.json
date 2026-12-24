@@ -23,6 +23,7 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:integration": "jest --config ./test/integration/jest.config.js",
     "test:functional:dish-categories": "ts-node --project tsconfig.json -r tsconfig-paths/register test/functional/v1/dish-categories/runner.ts"
   },
   "dependencies": {

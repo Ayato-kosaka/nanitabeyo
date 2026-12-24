@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Me, StoreStatus, StoreSummary } from '@shared/contracts/identity';
 import {
+  BUSINESS_PERMISSIONS,
   highestRole,
   type BusinessPermission,
   type MemberRole,
@@ -87,10 +88,10 @@ export class MeService {
           ? new Date(state.verifiedAt).toISOString()
           : null,
       },
-      organizations: access.map(({ organization, roles }) => ({
+      organizations: access.map(({ organization, roles, overrides }) => ({
         id: organization.id,
         name: organization.name,
-        permissions: [...resolvePermissions(roles, [], null)],
+        permissions: [...resolvePermissions(roles, overrides, null)],
       })),
       stores: access.flatMap(({ organization, roles, overrides }) =>
         stores
@@ -110,7 +111,7 @@ export class MeService {
     };
   }
 
-  /** 共用端末。店は 1 つで、permissions は «PIN を通せば、この端末でできること» */
+  /** 共用端末。店は 1 つで、permissions は «PIN を通せば、この端末でできること»（店長の許しが要るものも含む） */
   async ofDevice(
     context: Context,
     device: { id: string; name: string },
@@ -131,7 +132,11 @@ export class MeService {
         toSummary(
           row,
           organization.name,
-          context.devicePermissions ?? store.permissions,
+          new Set(
+            BUSINESS_PERMISSIONS.filter(
+              (permission) => context.deviceAccess?.(permission) !== 'deny',
+            ),
+          ),
           null,
         ),
       ],

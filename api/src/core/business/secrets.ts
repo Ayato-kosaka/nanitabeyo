@@ -21,6 +21,7 @@ import { unavailable } from './business-error';
 export const DEVICE_TOKEN_PREFIX = 'nbd_';
 export const STAFF_SESSION_PREFIX = 'nbs_';
 export const API_KEY_PREFIX = 'nbk_';
+export const STEP_UP_PREFIX = 'nbu_';
 
 export const newSecret = (prefix: string) =>
   `${prefix}${randomBytes(32).toString('base64url')}`;

@@ -22,10 +22,32 @@ export type StoreContext = OrganizationContext & {
   features: ReadonlySet<string>;
 };
 
+/**
+ * 共用端末で、ある操作が «そのままできる / だれかが PIN を入れればできる /
+ * 店長が 1 回だけ許せばできる / 端末ではできない» のどれか
+ */
+export type DeviceAccess = (
+  permission: BusinessPermission,
+) => 'allow' | 'ask_operator' | 'ask_manager' | 'deny';
+
+/** 店長の «この 1 回だけ» の許しの鍵と、いま来ている要求の中身 */
+export type StepUpClaim = { tokenHash: string; bodyHash: string };
+
+/** どこから来た要求か。監査にだけ残す */
+export type RequestOrigin = {
+  requestId: string | null;
+  ip: string | null;
+  userAgent: string | null;
+  sessionId: string | null;
+};
+
 const CLS_KEY_ACTOR = 'businessActor';
 const CLS_KEY_STORE = 'businessStore';
 const CLS_KEY_ORGANIZATION = 'businessOrganization';
-const CLS_KEY_DEVICE = 'businessDevicePermissions';
+const CLS_KEY_DEVICE = 'businessDeviceAccess';
+const CLS_KEY_STEP_UP = 'businessStepUp';
+const CLS_KEY_APPROVAL = 'businessApprovalId';
+const CLS_KEY_ORIGIN = 'businessOrigin';
 
 /**
  * #2194 いまの操作の «誰が・どの店で»。どの Service からも引ける。
@@ -41,25 +63,28 @@ export class BusinessContextService {
     actor: ActorContext;
     store?: StoreContext;
     organization?: OrganizationContext;
-    devicePermissions?: ReadonlySet<BusinessPermission>;
+    deviceAccess?: DeviceAccess;
+    stepUp?: StepUpClaim;
+    approvalId?: string;
+    origin?: RequestOrigin;
   }): void {
     this.cls.set(CLS_KEY_ACTOR, context.actor);
     this.cls.set(CLS_KEY_STORE, context.store);
     this.cls.set(CLS_KEY_ORGANIZATION, context.organization ?? context.store);
-    this.cls.set(CLS_KEY_DEVICE, context.devicePermissions);
+    this.cls.set(CLS_KEY_DEVICE, context.deviceAccess);
+    this.cls.set(CLS_KEY_STEP_UP, context.stepUp);
+    this.cls.set(CLS_KEY_APPROVAL, context.approvalId);
+    this.cls.set(CLS_KEY_ORIGIN, context.origin);
   }
 
-  /** 共用端末で、PIN を入れればできる操作か（入れていないことだけが理由で断られているか） */
-  needsPinFor(permission: BusinessPermission): boolean {
-    return (
-      this.currentActor().kind === 'device' &&
-      !this.currentStore().permissions.has(permission) &&
-      (this.cls
-        .get<ReadonlySet<BusinessPermission> | undefined>(CLS_KEY_DEVICE)
-        ?.has(permission) ??
-        false)
-    );
+  /** 共用端末から来た要求でなければ undefined */
+  deviceAccess(permission: BusinessPermission) {
+    return this.find<DeviceAccess>(CLS_KEY_DEVICE)?.(permission);
   }
+
+  stepUpClaim = () => this.find<StepUpClaim>(CLS_KEY_STEP_UP);
+  approvalId = () => this.find<string>(CLS_KEY_APPROVAL);
+  origin = () => this.find<RequestOrigin>(CLS_KEY_ORIGIN);
 
   currentActor(): ActorContext {
     const actor = this.findActor();
@@ -68,9 +93,7 @@ export class BusinessContextService {
   }
 
   findActor(): ActorContext | undefined {
-    return this.cls.isActive()
-      ? this.cls.get<ActorContext | undefined>(CLS_KEY_ACTOR)
-      : undefined;
+    return this.find<ActorContext>(CLS_KEY_ACTOR);
   }
 
   currentStore(): StoreContext {
@@ -92,5 +115,10 @@ export class BusinessContextService {
       this.enter({ actor });
       return fn();
     });
+  }
+  private find<T>(key: string): T | undefined {
+    return this.cls.isActive()
+      ? (this.cls.get(key) as T | undefined)
+      : undefined;
   }
 }

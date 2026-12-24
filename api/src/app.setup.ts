@@ -47,6 +47,7 @@ export function configureApp(app: NestExpressApplication): void {
       'x-app-language',
       // #2194 店向けの画面。共用端末の «いまの操作者» と、画面の版
       'x-staff-session',
+      'x-step-up',
       'x-business-app-version',
     ],
     exposedHeaders: ['x-request-id', 'x-cloud-trace-context', 'retry-after'],

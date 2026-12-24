@@ -2,7 +2,11 @@ import type { Request } from 'express';
 import type { BusinessPermission } from '@shared/domain/permissions';
 import type { Login, LoginState } from './access.repository';
 import type { ActorContext } from './actor';
-import type { OrganizationContext, StoreContext } from './business-context';
+import type {
+  DeviceAccess,
+  OrganizationContext,
+  StoreContext,
+} from './business-context';
 
 /** その口に来てよい鍵の種類。1 つの口が何でも受けない（POS の鍵で設定を変えられる、を防ぐ） */
 export type CredentialKind = 'member' | 'device' | 'api_key';
@@ -29,7 +33,7 @@ export type BusinessRequest = Request & {
     organization?: OrganizationContext;
     /** ログインした人の口だけ。二段階の登録と確認が使う */
     login?: Login & { state: LoginState; email: string | null };
-    /** 共用端末の口だけ。PIN を通せば、この端末でできること */
-    devicePermissions?: ReadonlySet<BusinessPermission>;
+    /** 共用端末から来たときだけ */
+    deviceAccess?: DeviceAccess;
   };
 };

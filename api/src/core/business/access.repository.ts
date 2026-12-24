@@ -1,16 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import {
+  BUSINESS_PERMISSIONS,
   type BusinessPermission,
   type BusinessRole,
+  deviceAccess,
   type MemberRole,
-  permissionsOfRole,
   resolvePermissions,
   type RolePermissionOverride,
 } from '@shared/domain/permissions';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { ActorContext } from './actor';
-import type { OrganizationContext, StoreContext } from './business-context';
+import type {
+  DeviceAccess,
+  OrganizationContext,
+  StepUpClaim,
+  StoreContext,
+} from './business-context';
 import type { SecondFactorState } from './second-factor';
 import { hashSecret } from './secrets';
 
@@ -67,13 +73,13 @@ const toLoginState = (row: LoginRow): LoginState => ({
   verifiedAt: row.second_factor_at?.getTime() ?? null,
 });
 
-const STORE_COLUMNS = Prisma.sql`
-  s.id AS store_id, s.organization_id, o.status AS organization_status, o.require_mfa,
-  s.restaurant_id, s.timezone, s.status AS store_status, s.verification_status, s.is_demo,
-  COALESCE((
+const OVERRIDES = Prisma.sql`COALESCE((
     SELECT json_agg(json_build_object('role', p.role, 'permission', p.permission, 'allowed', p.allowed))
     FROM business.role_permission_overrides p WHERE p.organization_id = o.id
   ), '[]'::json) AS overrides`;
+const STORE_COLUMNS = Prisma.sql`
+  s.id AS store_id, s.organization_id, o.status AS organization_status, o.require_mfa,
+  s.restaurant_id, s.timezone, s.status AS store_status, s.verification_status, s.is_demo, ${OVERRIDES}`;
 
 /** 店だけ・人だけ・«その店のその人» のどれかに当たる行。同じ機能に «開ける» と «閉じる» があれば閉じる */
 const featuresFor = (userId: string | null) => Prisma.sql`
@@ -95,19 +101,31 @@ export function openFeatures(
   );
 }
 
-/** その役割でできることのうち、端末に許した上限（max_role）までのもの */
-function commonPermissions(
+/** 共用端末で «いまの操作者なら» できること */
+const permissionsOnDevice = (
   role: BusinessRole,
   maxRole: BusinessRole,
   overrides: readonly RolePermissionOverride[],
-): Set<BusinessPermission> {
-  const limit = permissionsOfRole(maxRole, overrides);
-  return new Set(
-    [...permissionsOfRole(role, overrides)].filter((permission) =>
-      limit.has(permission),
+): Set<BusinessPermission> =>
+  new Set(
+    BUSINESS_PERMISSIONS.filter(
+      (permission) =>
+        deviceAccess(permission, role, maxRole, overrides) === 'allow',
     ),
   );
-}
+
+/**
+ * 外部のシステムの鍵の範囲（外向けの仕様書の語）→ 店の権限。
+ * 表に無い語（伝票を送る・台帳の画面を開く）は店の権限ではないので、その口が自分で見る。
+ */
+const SCOPE_PERMISSIONS: Readonly<
+  Record<string, readonly BusinessPermission[]>
+> = {
+  'reservations:read': ['reservation:read', 'guest:read'],
+  'tables:write': ['seating:write'],
+  'guest.phone:read': ['guest:read_contact'],
+  'guest.notes:read': ['guest:read_sensitive'],
+};
 
 /**
  * #2194 «この鍵で、この店の何ができるか» を 1 往復で引く。
@@ -185,9 +203,10 @@ export class BusinessAccessRepository {
         member_id: string;
         member_name: string;
         roles: MemberRole[];
+        overrides: RolePermissionOverride[];
       })[]
     >`
-      SELECT ${loginColumns(login)}, o.status AS organization_status, o.require_mfa,
+      SELECT ${loginColumns(login)}, o.status AS organization_status, o.require_mfa, ${OVERRIDES},
         m.id AS member_id, m.display_name AS member_name, ${MEMBER_ROLES} AS roles
       FROM business.organizations o
       JOIN business.members m
@@ -204,8 +223,7 @@ export class BusinessAccessRepository {
       },
       organization: {
         organizationId,
-        // 上書きは現場の役割にしか効かず、現場の役割は事業者への権限を持たない
-        permissions: resolvePermissions(row.roles, [], null),
+        permissions: resolvePermissions(row.roles, row.overrides, null),
       },
       isOrganizationActive: row.organization_status === 'active',
       requiresSecondFactor: row.require_mfa,
@@ -228,8 +246,7 @@ export class BusinessAccessRepository {
     staffSession: string | null,
   ): Promise<
     | (StoreAccess & {
-        /** PIN を通せば、この端末でできること */
-        devicePermissions: ReadonlySet<BusinessPermission>;
+        deviceAccess: DeviceAccess;
         isRevoked: boolean;
       })
     | null
@@ -268,24 +285,29 @@ export class BusinessAccessRepository {
       await this.db.$executeRaw`
         UPDATE business.devices SET revoked_at = now() WHERE id = ${row.device_id}::uuid AND revoked_at IS NULL`;
     }
-    const upTo = (role: BusinessRole) =>
-      commonPermissions(role, row.max_role, row.overrides);
-    const access = row.staff_id
-      ? this.toAccess(row, upTo(row.staff_role!), {
-          kind: 'staff',
-          deviceId: row.device_id,
-          staffId: row.staff_id,
-          name: row.staff_name!,
-        })
-      : this.toAccess(
-          row,
-          // 店が «PIN は店長の操作だけ» にしていれば、スタッフの操作は端末の名前で残す
-          upTo(row.pin_scope === 'manager_only' ? 'staff' : 'viewer'),
-          { kind: 'device', deviceId: row.device_id, name: row.device_name },
-        );
+    const { max_role, overrides } = row;
+    // 店が «PIN は店長の操作だけ» にしていれば、スタッフの操作は端末の名前で残す
+    const role =
+      row.staff_role ?? (row.pin_scope === 'manager_only' ? 'staff' : 'viewer');
+    const permissions = permissionsOnDevice(role, max_role, overrides);
+    const access = this.toAccess(
+      row,
+      permissions,
+      row.staff_id
+        ? {
+            kind: 'staff',
+            deviceId: row.device_id,
+            staffId: row.staff_id,
+            name: row.staff_name!,
+          }
+        : { kind: 'device', deviceId: row.device_id, name: row.device_name },
+    );
     return {
       ...access,
-      devicePermissions: upTo(row.max_role),
+      deviceAccess: (permission) =>
+        permissions.has(permission)
+          ? 'allow'
+          : deviceAccess(permission, row.staff_role, max_role, overrides),
       isRevoked: row.is_revoked || row.is_stale_key,
     };
   }
@@ -319,7 +341,7 @@ export class BusinessAccessRepository {
         f.role AS staff_role, f.is_active,
         EXISTS (SELECT 1 FROM business.staff_sessions ss
           WHERE ss.device_id = d.id AND ss.staff_id = f.id
-            AND ss.created_at <= ${at} AND COALESCE(ss.ended_at, ss.expires_at) >= ${at}) AS is_known,
+            AND ss.started_at <= ${at} AND COALESCE(ss.ended_at, ss.expires_at) >= ${at}) AS is_known,
         COALESCE((
           SELECT json_agg(json_build_object('role', p.role, 'permission', p.permission, 'allowed', p.allowed))
           FROM business.role_permission_overrides p WHERE p.organization_id = s.organization_id
@@ -343,12 +365,41 @@ export class BusinessAccessRepository {
             deviceId,
             name: `${row.device_name} / ${row.staff_name}`,
           },
-      permissions: commonPermissions(role, row.max_role, row.overrides),
+      permissions: permissionsOnDevice(role, row.max_role, row.overrides),
     };
   }
 
-  /** 外部のシステムの鍵。できることは `scopes` に書かれた権限だけ */
-  async findApiKey(key: string): Promise<StoreAccess | null> {
+  /**
+   * 店長の «この 1 回だけ» の許しを使う。中身の違う要求・別の権限・使ったあとには効かない。
+   * @param isRepeatable 同じ要求を 2 回送っても 1 回しか効かない口（台帳の操作）だけ true。
+   *   返事が届かずに送り直したときに、許しを取り直させないため
+   */
+  async redeemApproval(input: {
+    storeId: string;
+    permission: BusinessPermission;
+    claim: StepUpClaim;
+    isRepeatable?: boolean;
+  }): Promise<{ id: string } | null> {
+    const { storeId, permission, claim, isRepeatable = false } = input;
+    const [approval] = await this.db.$queryRaw<{ id: string }[]>`
+      UPDATE business.step_up_approvals a SET used_at = COALESCE(a.used_at, now())
+      FROM business.staff f
+      WHERE a.token_hash = ${claim.tokenHash} AND a.body_hash = ${claim.bodyHash}
+        AND a.store_id = ${storeId}::uuid AND a.permission = ${permission}
+        AND a.expires_at > now() AND (a.used_at IS NULL OR ${isRepeatable})
+        AND f.id = a.approver_staff_id AND f.is_active
+      RETURNING a.id`;
+    return approval ?? null;
+  }
+
+  /**
+   * 外部のシステムの鍵。できることは、鍵を作るときに選んだ範囲だけ。
+   * @param ip 鍵に接続元が決めてあれば、そこから来たときだけ通す
+   */
+  async findApiKey(
+    key: string,
+    ip: string | null,
+  ): Promise<StoreAccess | null> {
     const [row] = await this.db.$queryRaw<
       (StoreRow & { key_id: string; key_name: string; scopes: string[] })[]
     >`
@@ -358,12 +409,17 @@ export class BusinessAccessRepository {
       JOIN business.stores s ON s.id = k.store_id
       JOIN business.organizations o ON o.id = s.organization_id
       WHERE k.key_hash = ${hashSecret(key)}
-        AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())`;
+        AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())
+        AND (k.allowed_cidrs = '{}' OR ${ip}::inet <<= ANY(k.allowed_cidrs::cidr[]))`;
     if (!row) return null;
-    return this.toAccess(row, new Set(row.scopes as BusinessPermission[]), {
+    const permissions = row.scopes.flatMap(
+      (scope) => SCOPE_PERMISSIONS[scope] ?? [],
+    );
+    return this.toAccess(row, new Set(permissions), {
       kind: 'api_key',
       apiKeyId: row.key_id,
       name: row.key_name,
+      scopes: row.scopes,
     });
   }
 

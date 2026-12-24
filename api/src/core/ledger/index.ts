@@ -19,3 +19,4 @@ export {
   type OutboxPlanner,
   OutboxRegistry,
 } from './outbox';
+export { PracticeStore } from './practice-store';

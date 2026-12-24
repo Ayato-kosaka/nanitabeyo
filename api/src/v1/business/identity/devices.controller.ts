@@ -13,10 +13,13 @@ import {
   type StaffMember,
   type StaffSessionResult,
   type StaffSummary,
+  stepUpInput,
+  type StepUpResult,
 } from '@shared/contracts/identity';
 import type { z } from 'zod';
 import {
   type ActorContext,
+  BusinessContextService,
   CurrentActor,
   CurrentStore,
   IdParam,
@@ -29,14 +32,18 @@ import {
 } from '../../../core/business';
 import { DevicesService } from './devices.service';
 
-const deviceIdOf = (actor: ActorContext) => {
-  if (actor.kind === 'device' || actor.kind === 'staff') return actor.deviceId;
+const deviceActorOf = (actor: ActorContext) => {
+  if (actor.kind === 'device' || actor.kind === 'staff') return actor;
   throw new Error('DEVICE_ACTOR_EXPECTED');
 };
+const deviceIdOf = (actor: ActorContext) => deviceActorOf(actor).deviceId;
 
 @Controller('v1/business')
 export class DevicesController {
-  constructor(private readonly devices: DevicesService) {}
+  constructor(
+    private readonly devices: DevicesService,
+    private readonly context: BusinessContextService,
+  ) {}
 
   @Post('devices/claim')
   @ThrottleAuth()
@@ -111,6 +118,24 @@ export class DevicesController {
   @RequireDevice()
   closeSession(@CurrentActor() actor: ActorContext): Promise<void> {
     return this.devices.closeSession(deviceIdOf(actor));
+  }
+
+  /** 店長の «この 1 回だけ»。返った鍵を `x-step-up` に付けて、同じ要求を送り直す */
+  @Post('stores/:storeId/step-up')
+  @HttpCode(200)
+  @ThrottleAuth()
+  @RequireDevice()
+  approveOnce(
+    @CurrentStore() store: StoreContext,
+    @CurrentActor() actor: ActorContext,
+    @ZodBody(stepUpInput) input: z.output<typeof stepUpInput>,
+  ): Promise<StepUpResult> {
+    return this.devices.approveOnce(
+      store,
+      deviceActorOf(actor),
+      this.context.deviceAccess(input.permission),
+      input,
+    );
   }
 
   @Get('stores/:storeId/staff')

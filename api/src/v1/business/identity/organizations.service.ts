@@ -24,6 +24,7 @@ import {
   conflict,
   notFound,
 } from '../../../core/business';
+import { PracticeStore } from '../../../core/ledger';
 import { isSubstringIndexable } from '../../restaurants/restaurant-name-match-mode';
 
 const CANDIDATES = 20;
@@ -33,6 +34,7 @@ export class OrganizationsService {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly audit: AuditService,
+    private readonly practiceStore: PracticeStore,
   ) {}
 
   /** 事業者を作り、作った人をオーナーにする。同じ ID の送り直しは、前の結果をそのまま返す */
@@ -164,6 +166,7 @@ export class OrganizationsService {
         },
         select: { id: true },
       });
+      if (input.isDemo) await this.practiceStore.fill(tx, id);
       await this.audit.record(tx, {
         organizationId,
         storeId: id,

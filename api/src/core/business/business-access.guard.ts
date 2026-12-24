@@ -5,7 +5,7 @@ import { ClsService } from 'nestjs-cls';
 import type { BusinessPermission } from '@shared/domain/permissions';
 import { JWT_STRATEGY } from '../auth/auth.constants';
 import type { RequestUser } from '../auth/auth.types';
-import { CLS_KEY_USER_ID } from '../cls/cls.constants';
+import { CLS_KEY_REQUEST_ID, CLS_KEY_USER_ID } from '../cls/cls.constants';
 import { AppLoggerService } from '../logger/logger.service';
 import {
   BusinessAccessRepository,
@@ -25,9 +25,17 @@ import {
   notFound,
   unauthenticated,
 } from './business-error';
-import { BusinessContextService } from './business-context';
+import type { ActorContext } from './actor';
+import { AuditService } from './audit.service';
+import {
+  BusinessContextService,
+  type DeviceAccess,
+  type RequestOrigin,
+  type StepUpClaim,
+} from './business-context';
+import { contentHash } from './content-hash';
 import { findMissingSecondFactor } from './second-factor';
-import { API_KEY_PREFIX } from './secrets';
+import { API_KEY_PREFIX, hashSecret } from './secrets';
 
 /** ログインのトークンの検証だけを借りる。断り方は下の形に揃える */
 const JwtGuard = AuthGuard(JWT_STRATEGY);
@@ -45,7 +53,8 @@ type User = Login & { email: string | null };
  * 3. 切れたログイン     → 401 BUSINESS_SESSION_EXPIRED / DEVICE_REVOKED
  * 4. その店の人か       → 404 STORE_NOT_FOUND（あることも教えない）
  * 5. 開けている機能か    → 404 NOT_FOUND
- * 6. 権限             → 403 PERMISSION_DENIED（端末で人が未選択なら 401 STAFF_PIN_REQUIRED）
+ * 6. 権限             → 403 PERMISSION_DENIED
+ *    共用端末では、人が未選択なら 401 STAFF_PIN_REQUIRED、店長の許しが要るなら 403 STEP_UP_REQUIRED
  * 7. 二段階の新しさ     → 403 SECOND_FACTOR_REQUIRED / SECOND_FACTOR_SETUP_REQUIRED
  * 8. 店の状態          → 409 STORE_CLOSED / STORE_NOT_VERIFIED
  */
@@ -59,6 +68,7 @@ export class BusinessAccessGuard implements CanActivate {
     private readonly context: BusinessContextService,
     private readonly cls: ClsService,
     private readonly logger: AppLoggerService,
+    private readonly audit: AuditService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -162,19 +172,25 @@ export class BusinessAccessGuard implements CanActivate {
     if (!found || !isSameId(found.access.store.storeId, storeId)) {
       throw notFound('STORE_NOT_FOUND');
     }
-    const { access, login, devicePermissions } = found;
+    const { access, login, deviceAccess } = found;
     if (!access.isOrganizationActive) throw forbidden('ORGANIZATION_SUSPENDED');
     assertFeature(access.store.features, feature);
 
+    let approvalId: string | undefined;
     if (!access.store.permissions.has(rule.permission)) {
-      // «だれ？» を出せば通るかもしれない操作だけ、PIN を求める
-      if (
-        access.actor.kind === 'device' &&
-        devicePermissions?.has(rule.permission)
-      ) {
-        throw unauthenticated('STAFF_PIN_REQUIRED');
+      const way = deviceAccess?.(rule.permission);
+      if (way === 'ask_operator') throw unauthenticated('STAFF_PIN_REQUIRED');
+      if (way === 'ask_manager') {
+        approvalId = await this.redeemStepUp(request, storeId, rule.permission);
+      } else {
+        this.recordDenied(
+          request,
+          { actor: access.actor, login },
+          access.store,
+          rule.permission,
+        );
+        throw permissionDenied(rule.permission);
       }
-      throw permissionDenied(rule.permission);
     }
     if (login) {
       assertSecondFactor(
@@ -193,7 +209,7 @@ export class BusinessAccessGuard implements CanActivate {
     ) {
       throw conflict('STORE_NOT_VERIFIED');
     }
-    this.enter(request, { ...access, login, devicePermissions });
+    this.enter(request, { ...access, login, deviceAccess }, approvalId);
   }
 
   private async enterOrganization(
@@ -210,6 +226,12 @@ export class BusinessAccessGuard implements CanActivate {
     assertAlive(found.login);
     if (!found.isOrganizationActive) throw forbidden('ORGANIZATION_SUSPENDED');
     if (!found.organization.permissions.has(rule.permission)) {
+      this.recordDenied(
+        request,
+        { actor: found.actor, login: user },
+        found.organization,
+        rule.permission,
+      );
       throw permissionDenied(rule.permission);
     }
     assertSecondFactor(
@@ -235,16 +257,16 @@ export class BusinessAccessGuard implements CanActivate {
   ): Promise<{
     access: StoreAccess;
     login?: User & { state: LoginState };
-    devicePermissions?: ReadonlySet<BusinessPermission>;
+    deviceAccess?: DeviceAccess;
   } | null> {
     const [scheme, credential] = readAuthorization(request);
     if (scheme === 'device' && rule.allow.includes('device')) {
       const access = await this.authenticateDevice(request);
-      return { access, devicePermissions: access.devicePermissions };
+      return { access, deviceAccess: access.deviceAccess };
     }
     if (scheme === 'bearer' && credential.startsWith(API_KEY_PREFIX)) {
       const access = rule.allow.includes('api_key')
-        ? await this.access.findApiKey(credential)
+        ? await this.access.findApiKey(credential, request.ip ?? null)
         : null;
       if (!access) throw unauthenticated('UNAUTHENTICATED');
       return { access };
@@ -304,20 +326,58 @@ export class BusinessAccessGuard implements CanActivate {
     assertFeature(await this.access.findUserFeatures(user.userId), feature);
   }
 
+  /** 店長の «この 1 回だけ» の許しを使う。無ければ、画面は店長の PIN を聞いて同じ要求を送り直す */
+  private async redeemStepUp(
+    request: BusinessRequest,
+    storeId: string,
+    permission: BusinessPermission,
+  ): Promise<string> {
+    const claim = stepUpClaimOf(request);
+    const approval =
+      claim &&
+      (await this.access.redeemApproval({ storeId, permission, claim }));
+    if (!approval) {
+      throw forbidden('STEP_UP_REQUIRED', 'ask the manager', { permission });
+    }
+    return approval.id;
+  }
+
+  /** 権限の無い操作が続いていることに気づけるように残す。書けなくても、断ることは変わらない */
+  private recordDenied(
+    request: BusinessRequest,
+    { actor, login }: { actor: ActorContext; login?: Login },
+    target: { organizationId: string; storeId?: string },
+    permission: BusinessPermission,
+  ): void {
+    if (isReading(permission)) return;
+    this.audit
+      .recordDenied(
+        { ...target, permission, actor },
+        originOf(request, login?.sessionId ?? null, this.cls),
+      )
+      .catch((error: Error) =>
+        this.logger.warn('AuditWriteFailed', 'BusinessAccessGuard', {
+          name: error.name,
+        }),
+      );
+  }
+
   private enter(
     request: BusinessRequest,
     found: NonNullable<BusinessRequest['business']>,
+    approvalId?: string,
   ): void {
-    const { actor, store, organization = store, login } = found;
-    const { devicePermissions } = found;
-    request.business = {
+    const { actor, store, organization = store, login, deviceAccess } = found;
+    request.business = { actor, store, organization, login, deviceAccess };
+    this.context.enter({
       actor,
       store,
       organization,
-      login,
-      devicePermissions,
-    };
-    this.context.enter({ actor, store, organization, devicePermissions });
+      deviceAccess,
+      approvalId,
+      stepUp: deviceAccess && stepUpClaimOf(request),
+      origin: originOf(request, login?.sessionId ?? null, this.cls),
+    });
     // 使った時刻は控え。書けなくても、本来の操作を止めない
     this.access
       .touch(actor, { login, staffSession: staffSessionOf(request) })
@@ -341,6 +401,29 @@ const staffSessionOf = (request: BusinessRequest) => {
   const header = request.headers['x-staff-session'];
   return typeof header === 'string' && header !== '' ? header : null;
 };
+
+/** 許しは «この要求そのもの» に付く。中身を差し替えて使い回せない */
+export const stepUpHash = (method: string, path: string, body: unknown) =>
+  contentHash([method.toUpperCase(), path, body ?? null]);
+const stepUpClaimOf = (request: BusinessRequest): StepUpClaim | undefined => {
+  const token = request.headers['x-step-up'];
+  if (typeof token !== 'string' || token === '') return undefined;
+  return {
+    tokenHash: hashSecret(token),
+    bodyHash: stepUpHash(request.method, request.originalUrl, request.body),
+  };
+};
+
+const originOf = (
+  request: BusinessRequest,
+  sessionId: string | null,
+  cls: ClsService,
+): RequestOrigin => ({
+  requestId: cls.get<string | undefined>(CLS_KEY_REQUEST_ID) ?? null,
+  ip: request.ip ?? null,
+  userAgent: request.headers['user-agent']?.slice(0, 300) ?? null,
+  sessionId,
+});
 
 const isSameId = (a: unknown, b: string) =>
   String(a).toLowerCase() === b.toLowerCase();
