@@ -13,6 +13,7 @@ const DAY = 24 * HOUR;
 /** 前日 30%・当日 50%・来なければ 100%。元の額は 10,000 円 */
 const terms: CancellationTerms = {
   kind: 'card_guarantee',
+  baseKind: 'course',
   tiers: [
     { unit: 'day', before: 1, rateBp: 3_000 },
     { unit: 'day', before: 0, rateBp: 5_000 },

@@ -46,6 +46,8 @@ const feeAt = (atMs: number, extra: object = {}) => quoteFee({ terms, visit, atM
 test("率を掛ける元は、決まった額 → コースの代金 → 平均の客単価の順。上限は一番高い率", () => {
 	assert.deepEqual([terms.baseMinor, terms.maxFeeMinor], [3108, 3108]);
 	assert.equal(buildTerms(policy, { ...booking, courseTotalMinor: 9000 })?.baseMinor, 9000);
+	assert.equal(terms.baseKind, "average");
+	assert.equal(buildTerms(policy, { ...booking, courseTotalMinor: 9000 })?.baseKind, "course");
 	const fixed = { ...policy, amountMinor: 1000 };
 	assert.equal(buildTerms(fixed, { ...booking, courseTotalMinor: 9000 })?.baseMinor, 4000);
 	assert.equal(buildTerms({ ...fixed, amountPer: "party" }, booking)?.baseMinor, 1000);
@@ -186,6 +188,7 @@ test("保存した写しから、同じ計算ができる。形の合わない�
 		{},
 		{ ...json, tiers: "x" },
 		{ ...json, base_minor: 1.5 },
+		{ ...json, base_kind: "other" },
 		{ ...json, tiers: [{ unit: "week" }] },
 	];
 	for (const value of broken) assert.equal(termsFromJson(value), null);

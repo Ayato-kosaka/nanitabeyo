@@ -38,9 +38,15 @@ export type CancellationPolicy = {
 	basisNote: string | null;
 };
 
+export const FEE_BASES = ["course", "average", "amount"] as const;
+/** 率を掛ける元の種類。コースの代金・平均の客単価・決まった額 */
+export type FeeBase = (typeof FEE_BASES)[number];
+
 /** 客が同意した条件の写し。`terms_snapshot` に入れる（見せた文・言語・同意した時刻は呼ぶ側が足す） */
 export type CancellationTerms = {
 	kind: PolicyKind;
+	/** 元の額を何から取ったか。店が後で規則を変えても、控えには同意したときの言葉で出す */
+	baseKind: FeeBase;
 	tiers: readonly CancelTier[];
 	noShowRateBp: number;
 	/** 率を掛ける元の額（同意した人数ぶん） */
@@ -63,18 +69,23 @@ export function buildTerms(
 	if (policy.kind === "none") return null;
 	const { partySize, courseTotalMinor, currency } = booking;
 	const perParty = policy.amountPer === "party";
-	const base = ((): { minor: number; per: "person" | "party" } | null => {
+	const base = ((): { kind: FeeBase; minor: number; per: "person" | "party" } | null => {
 		if (policy.amountMinor !== null) {
-			return { minor: policy.amountMinor * (perParty ? 1 : partySize), per: policy.amountPer };
+			return { kind: "amount", minor: policy.amountMinor * (perParty ? 1 : partySize), per: policy.amountPer };
 		}
-		if (courseTotalMinor !== null && courseTotalMinor > 0) return { minor: courseTotalMinor, per: "person" };
-		if (policy.averageSpendMinor !== null) return { minor: policy.averageSpendMinor * partySize, per: "person" };
+		if (courseTotalMinor !== null && courseTotalMinor > 0) {
+			return { kind: "course", minor: courseTotalMinor, per: "person" };
+		}
+		if (policy.averageSpendMinor !== null) {
+			return { kind: "average", minor: policy.averageSpendMinor * partySize, per: "person" };
+		}
 		return null;
 	})();
 	if (!base || !isMoney(base.minor)) return null;
 	const highest = Math.max(policy.noShowRateBp, 0, ...policy.tiers.map((tier) => tier.rateBp));
 	return {
 		kind: policy.kind,
+		baseKind: base.kind,
 		tiers: policy.tiers,
 		noShowRateBp: policy.noShowRateBp,
 		baseMinor: base.minor,
@@ -303,6 +314,7 @@ export function tiersFromJson(value: unknown): CancelTier[] | null {
 }
 export const termsToJson = (terms: CancellationTerms) => ({
 	kind: terms.kind,
+	base_kind: terms.baseKind,
 	tiers: tiersToJson(terms.tiers),
 	no_show_rate_bp: terms.noShowRateBp,
 	base_minor: terms.baseMinor,
@@ -316,10 +328,12 @@ export function termsFromJson(value: unknown): CancellationTerms | null {
 	const row = value as Record<string, unknown>;
 	const tiers = tiersFromJson(row.tiers);
 	const kind = POLICY_KINDS.find((item) => item === row.kind);
+	const baseKind = FEE_BASES.find((item) => item === row.base_kind);
 	const { no_show_rate_bp: noShowRateBp, base_minor: baseMinor, max_fee_minor: maxFeeMinor } = row;
 	const { party_size: partySize, currency, base_per: basePer } = row;
-	if (!tiers || !kind || !isMoney(noShowRateBp) || !isMoney(baseMinor) || !isMoney(maxFeeMinor)) return null;
+	if (!tiers || !kind || !baseKind || !isMoney(noShowRateBp) || !isMoney(baseMinor) || !isMoney(maxFeeMinor))
+		return null;
 	if (!isMoney(partySize) || partySize < 1 || typeof currency !== "string") return null;
 	if (basePer !== "person" && basePer !== "party") return null;
-	return { kind, tiers, noShowRateBp, baseMinor, basePer, partySize, maxFeeMinor, currency };
+	return { kind, baseKind, tiers, noShowRateBp, baseMinor, basePer, partySize, maxFeeMinor, currency };
 }

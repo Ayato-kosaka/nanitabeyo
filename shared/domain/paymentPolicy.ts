@@ -13,6 +13,7 @@ import {
 	POLICY_PROBLEMS,
 	type CancellationPolicy,
 	type CancellationTerms,
+	type FeeBase,
 	type CancelTier,
 	type PolicyKind,
 	type VisitTime,
@@ -174,7 +175,8 @@ type Phrases = {
 		hours: (count: number) => string;
 	};
 	withRate: (fee: string, rate: string) => string;
-	base: Record<"course" | "average" | "amount", string>;
+	/** averageOfParty: 予約が決まっていて、人数分の額を出すとき */
+	base: Record<FeeBase | "averageOfParty", string>;
 	rate: (base: string, rate: string) => string;
 	summary: Record<PolicyKind, (amount: string | null, max: string | null) => string>;
 	notes: (input: { storeName: string; basis: string | null; hasParty: boolean }) => string[];
@@ -207,20 +209,25 @@ const JA: Phrases = {
 		hours: (count) => `ご来店の${count}時間前まで`,
 	},
 	withRate: (fee, rate) => `${fee}（${rate}）`,
-	base: { course: "コース料金", average: "平均のご利用額（お一人）", amount: "お支払いの額" },
+	base: {
+		course: "コース料金",
+		average: "平均のご利用額（お一人）",
+		averageOfParty: "平均のご利用額（人数分）",
+		amount: "お支払いの額",
+	},
 	rate: (base, rate) => `${base}の${rate}`,
 	summary: {
 		none: () => "カードの登録は不要です。",
 		card_guarantee: (_amount, max) =>
 			max
-				? `今は請求されません。下記のキャンセル料が発生した場合のみ、最大 ${max} を請求します。`
+				? `今は請求されません。下記のキャンセル料が発生した場合のみ、最大 ${max}を請求します。`
 				: "今は請求されません。下記のキャンセル料が発生した場合のみ請求します。",
 		deposit: (amount) =>
 			amount
-				? `ご予約のときに ${amount} をお支払いいただき、当日のお会計から差し引きます。`
+				? `ご予約のときに${amount}をお支払いいただき、当日のお会計から差し引きます。`
 				: "ご予約のときに一部をお支払いいただき、当日のお会計から差し引きます。",
 		prepay: (amount) =>
-			amount ? `ご予約のときに ${amount} をお支払いいただきます。` : "ご予約のときに代金をお支払いいただきます。",
+			amount ? `ご予約のときに${amount}をお支払いいただきます。` : "ご予約のときに代金をお支払いいただきます。",
 	},
 	notes: ({ storeName, basis, hasParty }) => [
 		`この予約の契約は、お客様と${storeName}の間で成立します。`,
@@ -231,9 +238,9 @@ const JA: Phrases = {
 	],
 	consent: {
 		card_guarantee: (storeName, _amount, max) =>
-			`カード情報を${storeName}のために保存し、上記のキャンセル料が発生した場合に限り、最大 ${max} を、ご来店の予定日から${FEE_CLAIM_DAYS}日以内に 1 回、このカードへ請求することに同意します。今は請求されません。ご来店のあと、カード情報は削除されます。`,
-		deposit: (storeName, amount) => `${storeName}へ ${amount} を支払うことと、上記のキャンセルポリシーに同意します。`,
-		prepay: (storeName, amount) => `${storeName}へ ${amount} を支払うことと、上記のキャンセルポリシーに同意します。`,
+			`カード情報を${storeName}のために保存し、上記のキャンセル料が発生した場合に限り、最大 ${max}を、ご来店の予定日から${FEE_CLAIM_DAYS}日以内に 1 回、このカードへ請求することに同意します。今は請求されません。ご来店のあと、カード情報は削除されます。`,
+		deposit: (storeName, amount) => `${storeName}へ${amount}を支払うことと、上記のキャンセルポリシーに同意します。`,
+		prepay: (storeName, amount) => `${storeName}へ${amount}を支払うことと、上記のキャンセルポリシーに同意します。`,
 	},
 	theAmount: "下記の金額",
 	date: (date) => {
@@ -259,7 +266,12 @@ const EN: Phrases = {
 		hours: (count) => `Until ${count} hours before your visit`,
 	},
 	withRate: (fee, rate) => `${fee} (${rate})`,
-	base: { course: "the course price", average: "the average spend per person", amount: "the deposit" },
+	base: {
+		course: "the course price",
+		average: "the average spend per person",
+		averageOfParty: "the average spend for your party",
+		amount: "the deposit",
+	},
 	rate: (base, rate) => `${rate} of ${base}`,
 	summary: {
 		none: () => "No card needed.",
@@ -290,15 +302,15 @@ const EN: Phrases = {
 	},
 };
 
-/** 率を掛ける元。画面の «◯◯の 30%» の ◯◯ */
-export function baseKindOf(policy: CancellationPolicy, target: PolicyTarget | null): "course" | "average" | "amount" {
+/** 予約が決まる前の、率を掛ける元。「◯◯の30%」の◯◯。予約が決まったあとは、写しの baseKind が正 */
+export function baseKindOf(policy: CancellationPolicy, target: PolicyTarget | null): FeeBase {
 	if (policy.amountMinor) return "amount";
 	if (target === "course" || (target === null && !policy.averageSpendMinor)) return "course";
 	return policy.averageSpendMinor ? "average" : "course";
 }
 
 /** 決まりを、客に見せる文にする。日本語のほかは英語で出す */
-export function policyText(input: PolicyTextInput, baseKind: "course" | "average" | "amount"): PolicyText {
+export function policyText(input: PolicyTextInput, baseKind: FeeBase): PolicyText {
 	const { policy, storeName, currency, booking } = input;
 	const t = input.locale.startsWith("ja") ? JA : EN;
 	const money = (minor: number) => formatMoney(minor, currency, input.locale);
@@ -311,8 +323,9 @@ export function policyText(input: PolicyTextInput, baseKind: "course" | "average
 
 	const feeOf = (rateBp: number) => {
 		if (rateBp === 0) return t.free;
-		const rate = t.rate(t.base[baseKind], percent(rateBp));
-		if (!terms) return rate;
+		if (!terms) return t.rate(t.base[baseKind], percent(rateBp));
+		const isOfParty = terms.baseKind === "average" && terms.partySize > 1;
+		const rate = t.rate(t.base[isOfParty ? "averageOfParty" : terms.baseKind], percent(rateBp));
 		const fee = money(Math.min(applyRate(terms.baseMinor, rateBp), terms.maxFeeMinor));
 		return t.withRate(fee, rate);
 	};

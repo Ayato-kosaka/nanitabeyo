@@ -157,6 +157,17 @@ describe("客に見せる文", () => {
 			["前日の18:00まで", "前日の18:00から", "ご来店の3時間前から", "ご連絡なくお越しにならない場合"],
 		);
 	});
+	it("すべての予約に使う規則でも、実際に率を掛けた元の名前で出す", () => {
+		// 平均の客単価も決めてある規則。コースのある予約はコースの代金から計算する
+		const any: CancellationPolicy = { ...course, averageSpendMinor: 4_000 };
+		const noShow = (partySize: number, courseTotalMinor: number | null) => {
+			const terms = buildTerms(any, { partySize, courseTotalMinor, currency: "JPY" })!;
+			return policyText({ ...base, policy: any, booking: { terms, visit } }, "average").fees.at(-1)!.fee;
+		};
+		assert.equal(noShow(2, 12_000), "12,000円（コース料金の100%）");
+		assert.equal(noShow(2, null), "8,000円（平均のご利用額（人数分）の100%）");
+		assert.equal(noShow(1, null), "4,000円（平均のご利用額（お一人）の100%）");
+	});
 	it("前払いは «いま払う額» を言い、英語でも出る", () => {
 		const policy: CancellationPolicy = { ...course, kind: "prepay" };
 		const terms = buildTerms(policy, { partySize: 2, courseTotalMinor: 12_000, currency: "JPY" })!;
