@@ -9,3 +9,15 @@ packages:
   # #1196 本番ログ（BigQuery）エラーの定期トリアージ。
   # scripts/ 配下で唯一の workspace package。テストを走らせるために載せている。
   - scripts/error-triage
+
+# #2194 AI からの操作の入口（MCP）の公式 SDK は zod 4 を要る。ほかは zod 3 のままなので、SDK の中だけに 4 を渡す
+packageExtensions:
+  "@modelcontextprotocol/server@2":
+    dependencies:
+      zod: ^4.2.0
+  "@modelcontextprotocol/client@2":
+    dependencies:
+      zod: ^4.2.0
+  "@modelcontextprotocol/core@2":
+    dependencies:
+      zod: ^4.2.0
