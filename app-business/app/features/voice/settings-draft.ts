@@ -21,6 +21,7 @@ const MAX_KEYWORD_LENGTH = 20;
 
 export const toDraft = ({
 	lockNo,
+	isAnswering,
 	confirmMode,
 	greetingName,
 	greetingExtra,
@@ -36,6 +37,7 @@ export const toDraft = ({
 	speakingRate,
 }: VoiceSettings): SettingsDraft => ({
 	lockNo,
+	isAnswering,
 	confirmMode,
 	greetingName,
 	greetingExtra,

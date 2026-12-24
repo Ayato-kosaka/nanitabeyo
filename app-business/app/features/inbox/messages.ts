@@ -189,6 +189,7 @@ export const codeMessages = defineMessages({
 	voice_other: "電話 AI が、伝言をお預かりしました",
 	voice_change_request: "電話 AI が、予約の変更の希望を受け付けました。予約はまだ変更していません",
 	voice_cancel_request: "電話 AI が、予約の取消の希望を受け付けました。予約はまだ取り消していません",
+	voice_check: "電話 AI の聞き取りに、確認が必要な通話があります。内容を確認してください",
 	voice_blocked_guest: "来店をお断りしているお客様から、電話 AI に予約の希望がありました",
 	voice_many_bookings: "同じ電話番号の予約が多いため、電話 AI は予約を確定していません",
 	voice_card_needed: "カードの登録が必要な予約のため、電話 AI は予約を確定していません",
