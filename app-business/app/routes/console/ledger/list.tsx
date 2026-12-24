@@ -27,7 +27,9 @@ export default function ListScreen() {
 	const [selectedId, select] = useSelectedReservation();
 	const { run } = useLedgerActions(date);
 	const guestLabel = useGuestLabel();
-	const [filter, setFilter] = useState<ListFilter>("active");
+	const [picked, setFilter] = useState<ListFilter | null>(null);
+	// 終わった日は全部が «退店» なので、最初から全部を出す
+	const filter = picked ?? (date < today ? "all" : "active");
 	const [query, setQuery] = useState("");
 	const counts = useMemo(() => (state ? countByFilter(state) : null), [state]);
 	const onAct = useCallback(
@@ -63,7 +65,7 @@ export default function ListScreen() {
 				onOpen={select}
 				onAct={onAct}
 				onReset={() => {
-					setFilter("active");
+					setFilter("all");
 					setQuery("");
 				}}
 			/>

@@ -86,6 +86,7 @@ export function useCommandText(): (command: LedgerCommand, state: LedgerState | 
 					return t("block");
 				case "block.remove":
 					return t("unblock");
+				case "waitlist.accept":
 				case "waitlist.add":
 				case "waitlist.book":
 				case "waitlist.close":

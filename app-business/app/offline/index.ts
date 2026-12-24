@@ -14,5 +14,5 @@ export {
 } from "./LedgerProvider";
 export { useReasonText } from "./reasonText";
 export type { DayView, ReturnedChange, SeatMove, SyncNotice, UnsentKind } from "./ledgerStore";
-export { GUEST_LIMIT, type GuestMatch, type LedgerReads } from "./reads";
-export type { ConnectionStatus, MutationOutcome, QueueItem, SubmitResult, SyncStatus } from "./types";
+export { GUEST_LIMIT, type GuestMatch, type LedgerReads, type ReservationLookup } from "./reads";
+export type { ConnectionStatus, MutationOutcome, PreviewResult, QueueItem, SubmitResult, SyncStatus } from "./types";

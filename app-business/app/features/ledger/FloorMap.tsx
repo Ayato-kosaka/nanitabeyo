@@ -6,8 +6,9 @@ import { formatTime } from "../../lib/time";
 import { useSeatMoves, useUnsent } from "../../offline";
 import { boundsOf, minutesUntil, scaleFor, SOON_MINUTES, type FloorSeat, type FloorTable } from "./floor";
 import { ledgerMessages } from "./messages";
-import { cardClass, statusMessages, visualStatusOf, type VisualStatus } from "./statusStyle";
+import { cardClass, visualStatusOf, type VisualStatus } from "./statusStyle";
 import { tableNames } from "./tableSet";
+import { useStatusText } from "./useStatusText";
 
 export const floorMessages = defineMessages(
 	{
@@ -122,7 +123,7 @@ function TableShape({
 }) {
 	const t = useT(floorMessages);
 	const ledger = useT(ledgerMessages);
-	const statusText = useT(statusMessages);
+	const statusText = useStatusText();
 	const unsent = useUnsent();
 	const moves = useSeatMoves();
 	const { table, now, next } = item;
@@ -158,7 +159,8 @@ function TableShape({
 		if (move)
 			lines.push({ text: ledger("movedFrom", { table: tableNames(state, move.from) || ledger("unassigned") }) });
 		else if (isLive && isWaiting) {
-			lines.push({ text: `${time(first.reservation.startMs)} ${statusText(status!, { n: visual!.lateMinutes })}` });
+			const text = statusText(first.reservation, nowMs, state.settings);
+			lines.push({ text: status === "confirmed" ? `${time(first.reservation.startMs)} ${text}` : text });
 		} else if (remaining! < 0) lines.push({ text: t("over", { n: -remaining! }), isAlert: true });
 		else lines.push({ text: t("left", { n: remaining! }), isStrong: remaining! <= 15 });
 	} else {
@@ -181,7 +183,9 @@ function TableShape({
 			onClick={() => onPress(item)}
 			style={{ ...style, rotate: table.rotation ? `${table.rotation}deg` : undefined }}
 			className={cx(
-				"absolute flex touch-manipulation flex-col items-center justify-center overflow-hidden border-[1.5px] px-1.5 text-center leading-tight",
+				"absolute flex touch-manipulation items-center justify-center overflow-hidden border-[1.5px] px-1.5 text-center leading-tight",
+				// 横に長いカウンターは、1 行に並べたほうが読める
+				style.width > style.height * 3 ? "gap-3" : "flex-col",
 				table.shape === "round" ? "rounded-full" : "rounded-m",
 				first
 					? cardClass[status!]
@@ -190,7 +194,7 @@ function TableShape({
 						: "border-line-strong bg-surface text-ink-3",
 				(isSelected || move) && "outline-2 outline-offset-1 outline-ink",
 			)}>
-			<span className={cx("max-w-full truncate text-note font-bold", !first && "text-ink-2")}>
+			<span className={cx("max-w-full truncate text-body leading-tight font-bold", !first && "text-ink-2")}>
 				{table.name}
 				{mark && <span className="ml-1 text-badge">{ledger(mark === "new" ? "unsentNew" : "unsentChanged")}</span>}
 			</span>
@@ -198,7 +202,7 @@ function TableShape({
 				<span
 					key={index}
 					className={cx(
-						"max-w-full truncate text-sub",
+						"max-w-full truncate text-note leading-tight",
 						line.isStrong && "font-bold text-current",
 						line.isAlert && "font-bold text-danger",
 						line.isStrong && !first && "text-ink",

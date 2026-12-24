@@ -9,8 +9,8 @@ import { tableNames } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
 
 type Words = {
-	/** 終わったときの 1 文。省くと何も出さない（画面が変わったことで分かるとき） */
-	done?: string;
+	/** 終わったときの 1 文。省くと何も出さない（画面が変わったことで分かるとき）。関数なら、終わったあとの台帳から書く */
+	done?: string | ((after: LedgerState) => string);
 	/** 断られたときに «それでも置く» を出す（canOverride の理由だけ） */
 	overrideLabel?: string;
 	/** 断られたときの代わりの手。null なら出さない */
@@ -86,7 +86,8 @@ export function useLedgerActions(serviceDate: string) {
 			const { state } = ledger.read(serviceDate);
 			if (result.ok) {
 				const warning = result.warnings[0];
-				const message = [words.done, madeRoomText(result.mutationId, state), warning && reasonText(warning, state)]
+				const done = typeof words.done === "function" ? state && words.done(state) : words.done;
+				const message = [done, madeRoomText(result.mutationId, state), warning && reasonText(warning, state)]
 					.filter(Boolean)
 					.join("。");
 				if (message) {

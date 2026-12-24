@@ -24,6 +24,8 @@ import {
 	type MenuItem,
 } from "../../ui";
 import { uiMessages } from "../../ui/messages";
+import { useSeatMoves, useUnsent } from "../../offline";
+import { lockMessages } from "./detail/messages";
 import { ledgerMessages, sourceMessages } from "./messages";
 import { cardClass, nameClass, statusMessages, visualStatusOf } from "./statusStyle";
 import { TablePicker } from "./TablePicker";
@@ -77,7 +79,7 @@ export function ReservationPanel({
 	) : (
 		<Detail state={state} reservation={reservation} nowMs={nowMs} />
 	);
-	const footer = isGone ? null : <Actions state={state} reservation={reservation} nowMs={nowMs} />;
+	const footer = isGone ? null : <ReservationActions state={state} reservation={reservation} nowMs={nowMs} />;
 	if (isPhone) {
 		return (
 			<Sheet isOpen onClose={onClose} title={title} footer={footer}>
@@ -117,6 +119,9 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 	const courses = state.courseLines[reservation.id] ?? [];
 	const canMove = can("seating:write") && !["left", "no_show", "cancelled"].includes(reservation.status);
 	const name = useGuestLabel()(reservation);
+	const moved = useSeatMoves().find((move) => move.reservationId === reservation.id);
+	const lockReason = useT(lockMessages);
+	const unsent = useUnsent().get(reservation.id);
 	const stay = Math.round((reservation.endMs - reservation.startMs) / 60_000);
 
 	const items: { label: string; value: ReactNode }[] = [
@@ -149,6 +154,11 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 					<span className="inline-flex min-w-0 items-center gap-1.5 text-section font-bold">
 						{reservation.lockKind !== "none" && <Lock aria-label={t("locked")} className="size-4 shrink-0" />}
 						{tableIds.length > 0 ? tableNames(state, tableIds) : t("notDecided")}
+						{moved && (
+							<span className="text-note font-semibold text-ink-2">
+								{t("movedFrom", { table: tableNames(state, moved.from) || t("unassigned") })}
+							</span>
+						)}
 					</span>
 					{canMove && (
 						<Button className="-my-2 ml-auto" onClick={() => setIsPicking(true)}>
@@ -159,6 +169,12 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 			),
 		},
 	];
+	if (reservation.lockKind !== "none" && reservation.lockReason && canMove) {
+		items.push({
+			label: t("locked"),
+			value: <span className="text-note text-ink-2">{lockReason(reservation.lockReason)}</span>,
+		});
+	}
 	if (reservation.lateMinutes && status === "confirmed") {
 		items.push({ label: t("lateNoticeLabel"), value: t("minutesLong", { n: reservation.lateMinutes }) });
 	}
@@ -202,6 +218,11 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 					)}>
 					{statusText(status, { n: lateMinutes })}
 				</span>
+				{unsent && (
+					<span className="ml-2 rounded-s border border-line-strong px-2 py-0.5 text-note font-bold">
+						{t(unsent === "new" ? "unsentNew" : "unsentChanged")}
+					</span>
+				)}
 			</p>
 			{reservation.allergies.length > 0 && (
 				<p className="rounded-m border-[1.5px] border-allergy bg-allergy-bg px-3 py-2 text-allergy">
@@ -227,7 +248,19 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 	);
 }
 
-function Actions({ state, reservation, nowMs }: { state: LedgerState; reservation: Reservation; nowMs: number }) {
+/** 状態を変えるボタン。次に押すことの多い手を前に、残りを «そのほか» に */
+export function ReservationActions({
+	state,
+	reservation,
+	nowMs,
+	hasEditLink = true,
+}: {
+	state: LedgerState;
+	reservation: Reservation;
+	nowMs: number;
+	/** 予約の画面の中では、自分への入口を出さない */
+	hasEditLink?: boolean;
+}) {
 	const t = useT(ledgerMessages);
 	const action = useT(actionMessages);
 	const { can, canPress, store } = useStore();
@@ -346,12 +379,14 @@ function Actions({ state, reservation, nowMs }: { state: LedgerState; reservatio
 					}
 				/>
 			)}
-			<LinkButton
-				isFullWidth
-				variant="quiet"
-				to={`/app/${store.id}/reservations/${reservation.id}?date=${state.serviceDate}`}>
-				{canWrite ? t("edit") : t("openFull")}
-			</LinkButton>
+			{hasEditLink && (
+				<LinkButton
+					isFullWidth
+					variant="quiet"
+					to={`/app/${store.id}/reservations/${reservation.id}?date=${state.serviceDate}`}>
+					{canWrite ? t("edit") : t("openFull")}
+				</LinkButton>
+			)}
 			<CancelDialog
 				name={name}
 				isOpen={isCancelling}

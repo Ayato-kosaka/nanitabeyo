@@ -1,3 +1,4 @@
+import type { ReservationGuest } from "@shared/contracts/booking";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { GUEST_LIMIT, type GuestMatch } from "../reads";
 
@@ -7,7 +8,7 @@ import { GUEST_LIMIT, type GuestMatch } from "../reads";
  */
 const REGULAR_VISITS = 6;
 
-export function demoGuest(days: readonly LedgerState[], row: Reservation): GuestMatch {
+export function demoGuest(days: readonly LedgerState[], row: Reservation): GuestMatch & ReservationGuest {
 	const own = days.flatMap((state) =>
 		Object.values(state.reservations).filter(
 			(other) => other.guestName === row.guestName && other.guestPhoneE164 === row.guestPhoneE164,
@@ -19,6 +20,7 @@ export function demoGuest(days: readonly LedgerState[], row: Reservation): Guest
 		id: row.id,
 		name: row.guestName ?? "",
 		phoneE164: row.guestPhoneE164,
+		phoneLast4: row.guestPhoneE164?.slice(-4) ?? null,
 		visitCount: past.length + (isRegular ? REGULAR_VISITS : 0),
 		noShowCount: own.filter((other) => other.status === "no_show").length,
 		cancelCount: own.filter((other) => other.status === "cancelled").length,
@@ -28,6 +30,7 @@ export function demoGuest(days: readonly LedgerState[], row: Reservation): Guest
 		tags: [...new Set(own.flatMap((other) => other.tags))],
 		allergies: [...new Set(own.flatMap((other) => other.allergies))],
 		note: null,
+		preferences: null,
 	};
 }
 

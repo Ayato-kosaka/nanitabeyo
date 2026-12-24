@@ -1,15 +1,54 @@
-import { ScreenOutline } from "../outline";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { BookingFields, BookingSummary, ledgerMessages, useLedgerDate, useNewBooking } from "../../../features/ledger";
+import { useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { Button, Page } from "../../../ui";
 
+/** 1 枚の画面で予約を入れる。ホーム・スマホの下の «予約を入れる» から来る */
 export default function ReservationNewScreen() {
+	const t = useT(ledgerMessages);
+	const navigate = useNavigate();
+	const { store } = useStore();
+	const { date } = useLedgerDate();
+	const [params] = useSearchParams();
+	// 途中で ?date= が変わっても、打った内容を捨てない
+	const [preset] = useState(() => {
+		const at = params.get("at");
+		return { date, tableId: params.get("table"), minute: at && /^\d+$/.test(at) ? Number(at) : null };
+	});
+	const booking = useNewBooking(preset);
+	const open = (id: string) => void navigate(`/app/${store.id}/ledger?date=${booking.date}&r=${id}`, { replace: true });
+	const save = async () => {
+		const id = await booking.save();
+		if (id) open(id);
+	};
 	return (
-		<ScreenOutline
-			title="予約を入れる"
-			lead="電話を受けながら、日付・人数・時刻・名前の順に入れます。"
-			parts={[
-				{ label: "いつ・何名", body: "入る時刻だけが出ます。満席なら近い時刻を出します" },
-				{ label: "お名前と電話", body: "前に来たお客様なら、番号を打つと出ます" },
-				{ label: "ほかに聞くこと", body: "アレルギー・コース・席の希望・メモ" },
-			]}
-		/>
+		<Page
+			title={t("newTitle")}
+			backTo={{ to: `/app/${store.id}/ledger?date=${booking.date}`, label: t("backToLedger") }}>
+			<form
+				className="pb-24"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void save();
+				}}>
+				<BookingFields booking={booking} onOpenReservation={open} isWide />
+				<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+					<div className="min-w-0 flex-1 max-md:basis-full">
+						<BookingSummary booking={booking} />
+					</div>
+					<Button
+						type="submit"
+						size="l"
+						variant="primary"
+						className="max-md:w-full"
+						isBusy={booking.isBusy}
+						disabledReason={booking.blockedReason}>
+						{booking.saveLabel}
+					</Button>
+				</div>
+			</form>
+		</Page>
 	);
 }

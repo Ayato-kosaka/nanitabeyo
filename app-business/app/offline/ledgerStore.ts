@@ -14,6 +14,7 @@ import type {
 	Mutation,
 	MutationOutcome,
 	QueueItem,
+	PreviewResult,
 	SubmitResult,
 	SyncStatus,
 } from "./types";
@@ -215,10 +216,10 @@ export class LedgerStore {
 	// ---- 書く ----
 
 	/** 判定だけする。ドラッグの途中で «ここに置けるか» を聞くのに使う */
-	preview(command: LedgerCommand, serviceDate: string): SubmitResult {
+	preview(command: LedgerCommand, serviceDate: string): PreviewResult {
 		const decided = this.decide(command, serviceDate, "preview");
 		return decided.ok
-			? { ok: true, mutationId: "", warnings: decided.warnings }
+			? { ok: true, warnings: decided.warnings, after: decided.state }
 			: { ok: false, reason: decided.reason };
 	}
 

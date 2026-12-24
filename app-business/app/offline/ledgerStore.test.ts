@@ -3,7 +3,7 @@ import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { newReservationCode } from "../features/ledger/newReservation";
+import { newReservationCode } from "../features/ledger/booking/newReservationCode";
 import { ApiError } from "../lib/api";
 import { DemoServer, setDemoCut } from "./demo/localTransport";
 import { findMovable, findRoom } from "./demo/testing";

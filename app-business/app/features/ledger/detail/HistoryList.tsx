@@ -1,0 +1,134 @@
+import type { LedgerActor, LedgerState } from "@shared/domain/ledger/types";
+import { toServiceTime } from "@shared/domain/serviceDate";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useLocale, useT } from "../../../lib/i18n";
+import { useStore } from "../../../lib/store";
+import { formatDateShort, formatTime } from "../../../lib/time";
+import { useLedger, useLedgerReads, useToday } from "../../../offline";
+import { Button, ErrorState, Notice, Section, SkeletonRows } from "../../../ui";
+import { isApiError } from "../../../lib/api";
+import { useLedgerActions } from "../useLedgerActions";
+import { canUndo, entriesOf, type HistoryEntry } from "./history";
+import { detailMessages, eventMessages } from "./messages";
+
+const ACTOR = {
+	guest: "byGuest",
+	store_ai: "byAi",
+	guest_ai: "byAi",
+	voice_ai: "byAi",
+	media: "byMedia",
+	pos: "byPos",
+	auto_assign: "byAuto",
+	operator: "byOperator",
+	system: "bySystem",
+	member: "someone",
+	staff: "someone",
+} as const satisfies Record<LedgerActor["kind"], string>;
+
+/** これより遅れて届いた操作は «切れている間に押した» と書く。並びが時刻と食い違って見えるため */
+const LATE_MS = 60_000;
+
+/** 誰が・いつ・何を・なぜ変えたか。1 回の操作ごとに 1 行で、その操作だけを戻せる */
+export function HistoryList({
+	state,
+	reservationId,
+	/** 予約が変わったら読み直す */
+	lockNo,
+}: {
+	state: LedgerState;
+	reservationId: string;
+	lockNo: number;
+}) {
+	const t = useT(detailMessages);
+	const reads = useLedgerReads();
+	const { store, can } = useStore();
+	const query = useInfiniteQuery({
+		queryKey: ["ledger", store.id, "history", reservationId, lockNo],
+		queryFn: ({ pageParam, signal }) => reads.history(reservationId, pageParam, signal),
+		initialPageParam: null as string | null,
+		getNextPageParam: (page) => page.nextCursor,
+		placeholderData: (previous) => previous,
+		retry: false,
+	});
+	const entries = useMemo(
+		() => entriesOf(query.data?.pages.flatMap((page) => page.items) ?? [], state),
+		[query.data, state],
+	);
+	const isOffline = isApiError(query.error) && query.error.kind === "offline";
+	return (
+		<Section title={t("history")}>
+			{query.isPending ? (
+				<SkeletonRows count={3} />
+			) : query.error && entries.length === 0 ? (
+				isOffline ? (
+					<Notice>{t("historyPartial")}</Notice>
+				) : (
+					<ErrorState error={query.error} onRetry={() => void query.refetch()} />
+				)
+			) : entries.length === 0 ? (
+				<p className="text-ink-3">{t("historyEmpty")}</p>
+			) : (
+				<ol data-testid="history" className="divide-y divide-line border-y border-line">
+					{entries.map((entry) => (
+						<Entry key={entry.batchId} state={state} entry={entry} canWrite={can("reservation:write")} />
+					))}
+				</ol>
+			)}
+			{query.hasNextPage && (
+				<Button isBusy={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+					{t("historyMore")}
+				</Button>
+			)}
+		</Section>
+	);
+}
+
+function Entry({ state, entry, canWrite }: { state: LedgerState; entry: HistoryEntry; canWrite: boolean }) {
+	const t = useT(detailMessages);
+	const kind = useT(eventMessages);
+	const locale = useLocale();
+	const today = useToday();
+	const ledger = useLedger();
+	const { undo } = useLedgerActions(state.serviceDate);
+	const { dayEndHour } = state.settings;
+	const day = toServiceTime(new Date(entry.occurredMs), state.timeZone, dayEndHour).serviceDate;
+	const who = entry.actor.name ?? t(ACTOR[entry.actor.kind]);
+	const isAuto = entry.actor.kind === "auto_assign";
+	return (
+		<li className="flex items-start gap-3 py-3">
+			<div className="min-w-0 flex-1">
+				<p className="font-semibold">{[...new Set(entry.events.map((event) => kind(event.kind)))].join("・")}</p>
+				{entry.lines.map((line) => (
+					<p key={line.label} className="text-note text-ink-2 [overflow-wrap:anywhere]">
+						{line.to === ""
+							? t("cleared", { label: t(line.label) })
+							: line.from === ""
+								? t("set", { label: t(line.label), to: line.to })
+								: t("fromTo", { label: t(line.label), from: line.from, to: line.to })}
+					</p>
+				))}
+				<p className="text-note text-ink-3">
+					{[
+						`${day === today ? "" : `${formatDateShort(day, locale)} `}${formatTime(entry.occurredMs, state.timeZone, dayEndHour)}`,
+						entry.deviceName ? t("byDevice", { who, device: entry.deviceName }) : who,
+						isAuto && t("becauseAuto"),
+						entry.recordedMs - entry.occurredMs > LATE_MS && t("late"),
+					]
+						.filter(Boolean)
+						.join("・")}
+				</p>
+			</div>
+			{canWrite && canUndo(entry) && (
+				<Button
+					onClick={() => {
+						// この端末で押した操作でなくても戻せるように、記録を台帳へ先に渡す
+						ledger.rememberBatch(entry.batchId, entry.events);
+						void undo(entry.batchId);
+					}}>
+					{t("undoBatch")}
+				</Button>
+			)}
+		</li>
+	);
+}

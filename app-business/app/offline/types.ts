@@ -1,3 +1,4 @@
+import type { LedgerState } from "@shared/domain/ledger/types";
 import type {
 	ChangesPage,
 	LedgerChange,
@@ -47,6 +48,11 @@ export type SubmitResult =
 			ok: false;
 			reason: LedgerReason | { code: "permission_denied" | "not_loaded"; details: object; canOverride: false };
 	  };
+
+/** 送る前の下見。after は «送ったらこうなる» 台帳（どの卓に入るか・だれが動くか） */
+export type PreviewResult =
+	| { ok: true; warnings: readonly LedgerWarning[]; after: LedgerState }
+	| Extract<SubmitResult, { ok: false }>;
 
 export type ConnectionStatus = "online" | "line_down" | "server_down";
 export type SyncStatus = {

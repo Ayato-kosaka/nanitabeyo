@@ -274,10 +274,12 @@ export class DemoServer {
 			await this.arrive();
 			return demoGuests(await this.openedDays(), query);
 		},
-		guestOf: async (reservationId) => {
+		detailOf: async (reservationId) => {
 			await this.arrive();
 			const row = await this.findReservation(reservationId);
-			return row ? demoGuest(await this.openedDays(), row) : null;
+			if (!row) return null;
+			const guest = row.guestName ? demoGuest(await this.openedDays(), row) : null;
+			return { serviceDate: row.serviceDate, guest };
 		},
 	};
 	private openedDays = async () => (await this.database.days.toArray()).map((row) => row.state);

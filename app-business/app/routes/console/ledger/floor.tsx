@@ -88,31 +88,31 @@ export default function FloorScreen() {
 					</span>
 				</p>
 			</LedgerTools>
-			{areas.length > 1 && (
-				<div className="border-b border-line bg-surface px-3 py-2">
-					<ChipGroup
-						label={t("areas")}
-						value={area?.id ?? null}
-						onChange={setAreaId}
-						options={areas.map((item) => {
-							const own = floor.filter((row) => row.table.areaId === item.id);
-							return {
-								value: item.id,
-								label: `${item.name} ${own.filter((row) => row.now.length > 0).length}/${own.length}`,
-							};
-						})}
-						className="flex-nowrap overflow-x-auto"
-					/>
-				</div>
-			)}
-			{loose.length > 0 && (
-				<div className="flex items-center gap-2 overflow-x-auto border-b border-line bg-surface-2 px-3 py-1.5">
-					<span className="shrink-0 text-note font-bold">{ledger("unassigned")}</span>
-					{loose.map((row) => (
-						<Button key={row.id} className="shrink-0" onClick={() => select(row.id)}>
-							{formatMinute(minuteOf(state, row.startMs))} {guestLabel(row)} {ledger("party", { n: row.partySize })}
-						</Button>
-					))}
+			{(areas.length > 1 || loose.length > 0) && (
+				<div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-3 py-1.5">
+					{areas.length > 1 && (
+						<ChipGroup
+							label={t("areas")}
+							value={area?.id ?? null}
+							onChange={setAreaId}
+							options={areas.map((item) => {
+								const own = floor.filter((row) => row.table.areaId === item.id);
+								const count = own.filter((row) => row.now.length > 0).length;
+								return { value: item.id, label: `${item.name} ${count}/${own.length}` };
+							})}
+							className="shrink-0 flex-nowrap"
+						/>
+					)}
+					{loose.length > 0 && (
+						<>
+							<span className="ml-3 shrink-0 text-note font-bold">{ledger("unassigned")}</span>
+							{loose.map((row) => (
+								<Button key={row.id} className="shrink-0" onClick={() => select(row.id)}>
+									{formatMinute(minuteOf(state, row.startMs))} {guestLabel(row)} {ledger("party", { n: row.partySize })}
+								</Button>
+							))}
+						</>
+					)}
 				</div>
 			)}
 			<FloorMap
@@ -127,10 +127,19 @@ export default function FloorScreen() {
 				onPress={press}
 			/>
 			<div className="flex shrink-0 items-center gap-3 border-t border-line bg-surface px-4 py-2">
-				<p className="w-24 shrink-0 text-section font-bold tabular-nums">
-					{isLive ? <span className="mr-1.5 text-note font-semibold text-ink-3">{t("now")}</span> : null}
-					{formatMinute(minute)}
-				</p>
+				{/* 幅を変えない。つまみを動かしている最中に «いまに戻す» が出て、つまみがずれるのを防ぐ */}
+				<div className="flex w-44 shrink-0 items-center gap-2 max-md:w-36">
+					<p className="text-title font-bold tabular-nums">{formatMinute(minute)}</p>
+					{isLive ? (
+						<span className="text-note text-ink-3">{t("now")}</span>
+					) : (
+						isToday && (
+							<Button variant="quiet" className="px-2 underline underline-offset-4" onClick={() => setPicked(null)}>
+								{t("backToNow")}
+							</Button>
+						)
+					)}
+				</div>
 				<input
 					type="range"
 					aria-label={t("at")}
@@ -142,15 +151,6 @@ export default function FloorScreen() {
 					onChange={(event) => setPicked({ date, minute: Number(event.target.value) })}
 					className="h-tap min-w-0 flex-1 accent-cta"
 				/>
-				{isToday && (
-					<Button
-						className={pickedMinute === null ? "invisible" : undefined}
-						aria-hidden={pickedMinute === null}
-						tabIndex={pickedMinute === null ? -1 : 0}
-						onClick={() => setPicked(null)}>
-						{t("backToNow")}
-					</Button>
-				)}
 			</div>
 			<Dialog
 				isOpen={openedTable !== undefined}

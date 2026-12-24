@@ -12,17 +12,18 @@ import { useUnsent, type UnsentKind } from "../../offline";
 import { actionMessages } from "../../offline/commandText";
 import { Button, EmptyState } from "../../ui";
 import { ledgerMessages, sourceMessages } from "./messages";
-import { cardClass, nameClass, statusMessages, visualStatusOf, type VisualStatus } from "./statusStyle";
+import { cardClass, nameClass, visualStatusOf, type VisualStatus } from "./statusStyle";
 import { tableNames } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
+import { useStatusText } from "./useStatusText";
 
-export const LIST_FILTERS = ["active", "coming", "seated", "done", "gone"] as const;
+export const LIST_FILTERS = ["active", "seated", "done", "gone", "all"] as const;
 export type ListFilter = (typeof LIST_FILTERS)[number];
 
 export const listMessages = defineMessages(
 	{
-		active: "すべて",
-		coming: "これから",
+		all: "すべて",
+		active: "これから・来店中",
 		seated: "来店中",
 		done: "退店",
 		gone: "取消・無断",
@@ -37,7 +38,14 @@ export const listMessages = defineMessages(
 		list: "予約の一覧",
 		openOf: "{name}の詳細を開く",
 	},
-	{ active: "All", coming: "Upcoming", seated: "Seated", done: "Left", gone: "Cancelled", search: "Name, phone, code" },
+	{
+		all: "All",
+		active: "Upcoming & seated",
+		seated: "Seated",
+		done: "Left",
+		gone: "Cancelled",
+		search: "Name, phone, code",
+	},
 );
 
 /** 一覧でその場で押せる 1 つ。迷わせないように、いちばん多い手だけを出す */
@@ -51,11 +59,11 @@ const QUICK: Partial<Record<Reservation["status"], ReservationAction>> = {
 };
 
 const FILTER_OF: Record<ListFilter, readonly Reservation["status"][]> = {
-	active: ["hold", "requested", "confirmed", "seated", "paid", "left"],
-	coming: ["hold", "requested", "confirmed"],
+	active: ["hold", "requested", "confirmed", "seated", "paid"],
 	seated: ["seated", "paid"],
 	done: ["left"],
 	gone: ["cancelled", "no_show"],
+	all: ["hold", "requested", "confirmed", "seated", "paid", "left", "cancelled", "no_show"],
 };
 
 export function countByFilter(state: LedgerState): Record<ListFilter, number> {
@@ -119,6 +127,7 @@ export function ReservationList({
 	const t = useT(listMessages);
 	const { canPress } = useStore();
 	const unsent = useUnsent();
+	const statusText = useStatusText();
 	const all = useMemo(() => reservationsOfDay(state).filter((row) => row.status !== "deleted"), [state]);
 	const groups = useMemo(() => {
 		// 探している人は、取り消した予約かどうかを知らない。言葉で探すときは全部から引く
@@ -134,7 +143,7 @@ export function ReservationList({
 			<EmptyState
 				title={t("nothingFound")}
 				body={t("nothingFoundBody")}
-				action={<Button onClick={onReset}>{t("active")}</Button>}
+				action={<Button onClick={onReset}>{t("all")}</Button>}
 			/>
 		);
 	}
@@ -174,7 +183,8 @@ export function ReservationList({
 									(state.seats[row.id] ?? []).map((seat) => seat.tableId),
 								)}
 								courses={(state.courseLines[row.id] ?? []).map((line) => line.name).join("・")}
-								{...visualStatusOf(row, nowMs ?? 0, state.settings)}
+								status={visualStatusOf(row, nowMs ?? 0, state.settings).status}
+								statusText={statusText(row, nowMs ?? 0, state.settings)}
 								quick={quickOf(row)}
 								isSelected={row.id === selectedId}
 								unsent={unsent.get(row.id)}
@@ -195,7 +205,7 @@ const Row = memo(function Row({
 	tables,
 	courses,
 	status,
-	lateMinutes,
+	statusText,
 	quick,
 	isSelected,
 	unsent,
@@ -207,7 +217,7 @@ const Row = memo(function Row({
 	tables: string;
 	courses: string;
 	status: VisualStatus;
-	lateMinutes: number;
+	statusText: string;
 	quick: ReservationAction | null;
 	isSelected: boolean;
 	unsent?: UnsentKind;
@@ -218,7 +228,6 @@ const Row = memo(function Row({
 	const list = useT(listMessages);
 	const source = useT(sourceMessages);
 	const action = useT(actionMessages);
-	const statusText = useT(statusMessages)(status, { n: lateMinutes });
 	const name = useGuestLabel()(row);
 	const isGone = status === "cancelled" || status === "no_show";
 	const facts = [courses, ...row.tags, row.occasion].filter(Boolean).join("・");

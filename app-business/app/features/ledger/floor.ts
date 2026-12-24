@@ -58,7 +58,7 @@ export function floorAt(state: LedgerState, atMs: number): FloorTable[] {
 export const minutesUntil = (ms: number, atMs: number) => Math.round((ms - atMs) / MINUTE);
 
 /** 卓が並んでいる範囲。店の外形の広い余白をそのまま出すと、卓の字が小さくなる */
-export function boundsOf(tables: readonly LedgerTable[], margin = 32) {
+export function boundsOf(tables: readonly LedgerTable[], margin = 28) {
 	if (tables.length === 0) return { left: 0, top: 0, width: 400, height: 300 };
 	const left = Math.min(...tables.map((table) => table.posX)) - margin;
 	const top = Math.min(...tables.map((table) => table.posY)) - margin;
@@ -71,8 +71,8 @@ export function boundsOf(tables: readonly LedgerTable[], margin = 32) {
 }
 
 /** 卓の中の 3 行が読める大きさ。これより小さくなるなら、縮めずに送って見せる */
-const MIN_TABLE_WIDTH = 92;
-const MIN_TABLE_HEIGHT = 72;
+const MIN_TABLE_WIDTH = 96;
+const MIN_TABLE_HEIGHT = 52;
 const MAX_SCALE = 1.25;
 
 export function scaleFor(tables: readonly LedgerTable[], box: { width: number; height: number }): number {

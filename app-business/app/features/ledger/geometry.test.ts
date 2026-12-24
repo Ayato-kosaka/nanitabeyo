@@ -3,7 +3,9 @@ import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { DemoServer } from "../../offline/demo/localTransport";
 import { findMovable, findRoom } from "../../offline/demo/testing";
 import { buildAxis, buildLanes, laneAt, laneTops, minuteOfX, xOfMinute } from "./geometry";
-import { createCommandOf, defaultMinute, newReservationCode } from "./newReservation";
+import { defaultMinute } from "./booking/defaultMinute";
+import { createCommandOf, emptyDraft } from "./booking/draft";
+import { newReservationCode } from "./booking/newReservationCode";
 import { canPlace, tableNames, tableSetFor } from "./tableSet";
 
 let state: LedgerState;
@@ -112,16 +114,8 @@ describe("予約を入れる面", () => {
 	it("名前と電話が空でも入れられる。空は空のまま送る（空文字で保存しない）", () => {
 		const command = createCommandOf(
 			state,
-			{
-				partySize: 2,
-				minute: 1140,
-				tableIds: null,
-				durationMinutes: null,
-				name: " ",
-				phone: "",
-				allergies: [],
-				staffNote: "",
-			},
+			{ ...emptyDraft({ partySize: 2, minute: 1140, tableId: null }), name: " " },
+			null,
 			{ id: "r", code: "c" },
 		);
 		expect(command.details).toMatchObject({ guestName: null, guestPhoneE164: null, staffNote: null });
