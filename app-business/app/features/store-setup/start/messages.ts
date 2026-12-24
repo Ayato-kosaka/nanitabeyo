@@ -123,7 +123,7 @@ export const wizardMessages = defineMessages(
 		agreed: "{date}に {name} さんが同意しました",
 		needAuthorized: "契約を行う権限があることを確認してください",
 		// 営業時間
-		hoursLead: "近いものを選ぶと、時間が入力されます。深夜0時以降は「25:00」のように入力できます。",
+		hoursLead: "近いものを選ぶと、時間が入力されます。深夜0時以降は「翌 1:00」のように選べます。",
 		hoursFound: "公開情報の営業時間を入力してあります。異なる項目を変更してください。",
 		pattern: "営業の形",
 		closedDays: "定休日",

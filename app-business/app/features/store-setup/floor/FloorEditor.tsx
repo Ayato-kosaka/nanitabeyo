@@ -267,12 +267,14 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 			</div>
 			<div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px]">
 				<div className="flex min-w-0 flex-col gap-2">
-					<p className="text-note text-ink-3" aria-live="polite">
-						{isPickingMany ? t("pickManyHint") : shownView === "map" && t("dragHint")}{" "}
-						{t("count", {
-							tables: visible.length,
-							seats: visible.reduce((sum, table) => sum + table.maxParty, 0),
-						})}
+					<p className="flex flex-wrap gap-x-3 text-note text-ink-3" aria-live="polite">
+						{(isPickingMany || shownView === "map") && <span>{t(isPickingMany ? "pickManyHint" : "dragHint")}</span>}
+						<span>
+							{t("count", {
+								tables: visible.length,
+								seats: visible.reduce((sum, table) => sum + table.maxParty, 0),
+							})}
+						</span>
 					</p>
 					{shownView === "map" ? (
 						<FloorCanvas

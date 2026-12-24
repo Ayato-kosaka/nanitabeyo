@@ -141,7 +141,7 @@ test("ほかの人が先に直していたら、黙って上書きせず、ど�
 	guard.allow(NETWORK_NOISE);
 	const { sent } = await openSetup(page, { refuse: { "PUT /hours": "EDITED_BY_OTHERS" } });
 	await page.goto(`${store}/page/hours`);
-	await page.getByRole("button", { name: /水曜/ }).first().click();
+	await page.getByRole("switch", { name: /水曜/ }).click();
 	await inspect(page, info.project.name, "shop-hours/edit");
 	await press(page, "保存する");
 	await expect(page.getByRole("button", { name: "最新の内容を読み込む" })).toBeVisible();

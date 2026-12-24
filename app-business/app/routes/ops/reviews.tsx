@@ -12,8 +12,9 @@ export default function OpsReviewsScreen() {
 	const t = useT(opsMessages);
 	const [status, setStatus] = useState<"pending" | "done">("pending");
 	return (
-		<Page title={t("requests")} actions={<StatusFilter value={status} onChange={setStatus} />}>
-			<div className="max-w-form">
+		<Page title={t("requests")}>
+			<div className="flex max-w-form flex-col gap-5">
+				<StatusFilter value={status} onChange={setStatus} />
 				<Section title={t("requests")} description={t("requestsLead")}>
 					<ReviewList<ChangeRequestReview> path="change-requests" status={status}>
 						{(item) => <RequestCard item={item} />}

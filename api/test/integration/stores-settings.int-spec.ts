@@ -31,7 +31,17 @@ let api: TestApi;
 beforeAll(async () => {
   api = await startTestApi();
 });
-afterAll(() => api?.close());
+afterAll(async () => {
+  // #2194 権限の無い操作の監査は、応答の後に書く。書いている途中で接続を閉じると、終了処理が戻らない
+  for (let i = 0; i < 100; i++) {
+    const [open] = await api.db.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM pg_stat_activity
+      WHERE datname = current_database() AND xact_start IS NOT NULL AND pid <> pg_backend_pid()`;
+    if (open.n === 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  await api.close();
+});
 
 /** 本人確認の済んだ店。取り込みの電話とサイトを 1 つずつ持つ */
 async function createVerifiedStore() {
