@@ -142,6 +142,10 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"guest.marketing_granted": "お客様のお知らせの配信を「受け取る」に変更しました",
 	"guest.marketing_revoked": "お客様のお知らせの配信を「停止」に変更しました",
 	"report.exported": "店舗のデータを書き出しました",
+	"support.view_shared": "なに食べよ運営への画面の共有を開始しました",
+	"support.view_unshared": "なに食べよ運営への画面の共有を終了しました",
+	"support.viewed": "なに食べよ運営が、共有中の画面を確認しました",
+	"content.unpublished": "なに食べよ運営が、公開中の内容の掲載を停止しました",
 	"import.started": "ファイルからの取り込みを始めました",
 	"import.finished": "ファイルからの取り込みが完了しました",
 	"import.revert_started": "取り込みの取り消しを始めました",
@@ -314,6 +318,7 @@ export function auditNotes(entry: Pick<AuditLogEntry, "detail">): string[] {
 		notes.push(`権限を ${detail.removedCount}件削除`);
 	}
 	if (typeof detail.rowCount === "number") notes.push(`${detail.rowCount}件`);
+	if (detail.includesGuests === true) notes.push("お客様の情報を含む");
 	if (detail.isOtherEmail === true) notes.push("招待先と違うメールアドレスで参加");
 	if (typeof detail.reason === "string") notes.push(`理由: ${REASONS[detail.reason] ?? detail.reason}`);
 	return notes;

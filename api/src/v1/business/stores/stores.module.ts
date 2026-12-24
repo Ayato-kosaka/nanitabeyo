@@ -24,6 +24,8 @@ import {
   StoreSettingsController,
   StoreVerificationController,
 } from './stores.controller';
+import { SupportGrantsController } from './support-grants.controller';
+import { SupportGrantsService } from './support-grants.service';
 import { VerificationService } from './verification.service';
 
 /** #2194 店の登録・本人確認・店ページ・営業時間・受け方・卓。運営の審査（v1/admin）も同じ部品を使う */
@@ -35,6 +37,7 @@ import { VerificationService } from './verification.service';
     StoreProfileController,
     StoreSettingsController,
     SetupController,
+    SupportGrantsController,
   ],
   providers: [
     CalendarService,
@@ -51,6 +54,7 @@ import { VerificationService } from './verification.service';
     ReceptionService,
     SetupService,
     StorePublisher,
+    SupportGrantsService,
     VerificationService,
   ],
   exports: [
@@ -62,6 +66,7 @@ import { VerificationService } from './verification.service';
     PracticeService,
     ReceptionService,
     StorePublisher,
+    SupportGrantsService,
     VerificationService,
   ],
 })

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { searchEntries } from "../../../features/store-setup/settings/entries";
+import { SupportShare } from "../../../features/store-setup/settings/SupportShare";
 import { defineMessages, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { navMessages } from "../../../nav/messages";
@@ -89,6 +90,7 @@ export default function SettingsIndexScreen() {
 				<>
 					{settings.length > 0 && <Section title={nav("settings")}>{rows(settings, nav("settings"))}</Section>}
 					{shop.length > 0 && <Section title={nav("shop")}>{rows(shop, nav("shop"))}</Section>}
+					{!isSharedDevice && can("booking_settings:write") && <SupportShare />}
 				</>
 			)}
 		</Page>
