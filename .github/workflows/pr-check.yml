@@ -215,6 +215,11 @@ jobs:
       - name: argparse の help 文字列の回帰テスト
         run: python3 -m unittest scripts/ops-checks/test_argparse_help_strings.py
 
+      # 2026-12-24 に、本番の OTA が «配信元のブランチの検査» の所で必ず落ちる状態だと分かった。
+      # checkout の前に、まだ無いフォルダで動かしていた。dispatch でしか動かない workflow は、流すまで気づけない。
+      - name: workflow の手順が checkout の前に存在しないフォルダを使わないことを検査
+        run: python3 -m unittest scripts/ops-checks/test_workflow_step_order.py
+
       # #1933 «1 報告 = 1 Issue» の起票が、public な Issue へユーザーの自由入力
       # （proposed_value）や報告者の uid を出さないこと。取ってこない形で守っている
       - name: 店舗情報の報告の起票の回帰テスト

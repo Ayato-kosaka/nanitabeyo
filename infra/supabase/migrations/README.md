@@ -9,11 +9,10 @@
 
 - DB 側に適用済み台帳（schema_migrations 的なテーブル）は**無い**。適用記録は
   `db-migrate.yml` の dispatch ログだけである
-- 適用は「`from_file` から `to_file` までを**ファイル名昇順で全部**流す」方式である。
-  `to_file` を空にすると最後まで流れる。名前が見つからなければ、何も流さずに失敗する
-  （対象の決め方の正は [`scripts/list-migrations.sh`](../../../scripts/list-migrations.sh)）
-- 接続先が思っているプロジェクトかは、流す前に
-  [`scripts/assert-db-target.sh`](../../../scripts/assert-db-target.sh) が見る
+- 適用は「`from_file` から `to_file` までを**ファイル名昇順で全部**流す」方式である。`to_file` を空にすると最後まで流れる。
+  1 本だけ流すときは、両方に同じ名前を入れる。`public` への実適用では `to_file` を省略できない
+- 名前を打ち間違えたら 1 本も流さずに止まる（`scripts/list-migrations.sh`）
+- 接続先が思っているプロジェクトかは、流す前に [`scripts/assert-db-target.sh`](../../../scripts/assert-db-target.sh) が見る
 
 したがってこの運用の成立条件はただひとつ、**「ファイル名順 = 適用順」が崩れないこと**である。
 以下の規則はすべてこの不変条件を守るためにある。
@@ -172,10 +171,13 @@ gh api repos/{owner}/{repo}/actions/workflows/db-migrate.yml/runs
 
 > **2026-12-24 時点の現在地**
 >
-> - `public`: `20260906T0000_relax_restaurants_image_url.sql` まで適用済み
->   （[2026-09-09 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34414144421)）
-> - `dev`: `20260924T0200_create_restaurant_reports.sql` まで適用済み
->   （[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）
+> - `public`: `20260906T0000` まで（[2026-09-09 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/34414144421)）と、
+>   `20260924T0000`（[run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51627763358)）・
+>   `20260924T0200`（[run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51627922884)）。
+>   **残る 1 本は `20260924T0100`（列を消す。戻せない）。** ほかと一緒に流さず、承認を取ってから 1 本だけ流す。
+>   順番は [release-restaurant-detail.md](../../../docs/runbooks/release-restaurant-detail.md)
+> - `dev`: `20260924T0200` まで適用済み（[2026-09-25 の run](https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36087074412)）。
+>   開発用の新しいプロジェクトも同じところまで適用済み（[手順](../../../docs/runbooks/split-development-database.md)）
 > - run のログは 90 日で消える。ログが無いときは、その run の commit にある最後のファイルを見る
 > - `20261224T*` は、どちらにも当たっていない（だから規則 5 のとおり直接直してよい）
 > - 店の機能を本番へ出すときの順番は
