@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS booking.store_sync (
 CREATE TABLE IF NOT EXISTS booking.change_log (
   store_id    uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   seq         bigint NOT NULL,
-  entity      text NOT NULL CHECK (entity IN ('reservation', 'guest', 'table', 'table_block', 'settings', 'course', 'service_day', 'staff_section', 'inbox', 'note', 'waitlist', 'pos_ticket')),
+  -- day は «その日の締めか、担当の卓»（端末は日ごと取り直す）
+  entity      text NOT NULL CHECK (entity IN ('reservation', 'guest', 'table', 'table_block', 'settings', 'course', 'day', 'inbox', 'note', 'waitlist', 'pos_ticket')),
   entity_id   uuid NOT NULL,
   op          text NOT NULL CHECK (op IN ('upsert', 'delete')),
   service_date date NULL,
@@ -540,7 +541,7 @@ CREATE TABLE IF NOT EXISTS booking.reservation_events (
   id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   store_id        uuid NOT NULL REFERENCES business.stores(id) ON DELETE CASCADE,
   reservation_id  uuid NULL REFERENCES booking.reservations(id) ON DELETE CASCADE,
-  -- change_log と同じ名前
+  -- 何の行か。change_log の合図と違い、締め（service_day）と担当（staff_section）を分ける。元に戻すときに要る
   entity          text NOT NULL DEFAULT 'reservation' CHECK (entity IN ('reservation', 'table_block', 'waitlist', 'service_day', 'staff_section', 'inbox', 'settings')),
   -- 予約以外の行の ID
   entity_id       uuid NULL,
@@ -560,6 +561,17 @@ CREATE TABLE IF NOT EXISTS booking.reservation_events (
 );
 CREATE INDEX IF NOT EXISTS idx_booking_reservation_events ON booking.reservation_events (reservation_id, id);
 CREATE INDEX IF NOT EXISTS idx_booking_reservation_events_batch ON booking.reservation_events (store_id, batch_id) WHERE batch_id IS NOT NULL;
+CREATE OR REPLACE FUNCTION booking.only_drop_changes() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT (OLD.changes @> NEW.changes) THEN
+    RAISE EXCEPTION 'reservation_events is append-only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS booking_reservation_events_only_drop ON booking.reservation_events;
+CREATE TRIGGER booking_reservation_events_only_drop BEFORE UPDATE ON booking.reservation_events
+  FOR EACH ROW EXECUTE FUNCTION booking.only_drop_changes();
 
 -- ==============================================================================
 -- 7. 配席と締め
@@ -950,3 +962,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA booking TO app_api_
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA booking TO app_api_rw;
 -- 追記だけの表。直すときは打ち消しの行を足す
 REVOKE UPDATE, DELETE ON booking.reservation_events FROM app_api_rw;
+-- 例外は 1 つ: 客が «消して» と求めたら、履歴に写った氏名・電話などの項目を落とす（足す・変えるはトリガーが断る）
+GRANT UPDATE (changes) ON booking.reservation_events TO app_api_rw;
