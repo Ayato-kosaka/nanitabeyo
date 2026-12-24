@@ -675,3 +675,9 @@ jobs:
 
       - name: API の結合テスト
         run: pnpm --filter api test:integration
+
+      - name: 一般向けの API を、起動した形で呼ぶ
+        run: |
+          set -euo pipefail
+          scripts/local-business/db.sh clone nb_e2e
+          NB_LOCAL_DB=nb_e2e pnpm --filter api test:e2e
