@@ -4,7 +4,7 @@ import { Ledger } from "../support/ledger";
 import { openStore, ROSTER } from "../support/store";
 import { test } from "../support/test";
 
-/** 台帳の上に開くもの（入れる・詳細・卓を選ぶ・そのほか・だれ？）。開いた状態でも、押せて読めること */
+/** 台帳の上に開くもの（入れる・詳細・卓を選ぶ・その他・だれ？）。開いた状態でも、押せて読めること */
 const isShooting = !!process.env.SHOTS;
 
 for (const theme of ["light", "dark"] as const) {
@@ -22,7 +22,7 @@ for (const theme of ["light", "dark"] as const) {
 
 		await ledger.select("Emily");
 		await look("panel");
-		await ledger.panel.getByRole("button", { name: "そのほか" }).click();
+		await ledger.panel.getByRole("button", { name: "その他" }).click();
 		await look("menu");
 		await page.keyboard.press("Escape");
 		await ledger.panel.getByRole("button", { name: "卓を変更する" }).click();

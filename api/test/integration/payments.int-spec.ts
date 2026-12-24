@@ -871,12 +871,22 @@ describe('前払い（与信 → 確定 → 返金）', () => {
       fee: { feeMinor: 1000 },
       refund: { refundMinor: 1000, keptMinor: 1000 },
     });
+    // 取り消した人が確認ページで見る額。返金の手続きの前と後で変わらない
+    const settlement = () =>
+      api.get(BookingPayments).settlementOf({
+        storeId: shop.storeId,
+        reservationId: booking.id,
+      });
+    expect(await settlement()).toBeNull();
     await act(shop, booking.id, 'cancel', { cancelledBy: 'guest' });
+    const shown = { fee: 'paid', feeMinor: 1000, refundMinor: 1000 };
+    expect(await settlement()).toMatchObject(shown);
     await drain();
     jest.restoreAllMocks();
     expect(await reservation(booking.id)).toMatchObject({
       payment_status: 'partially_refunded',
     });
+    expect(await settlement()).toMatchObject(shown);
 
     const main = await mainOf(booking.id);
     const path = shop.path(`/payments/${main.id}/refunds`);
@@ -898,6 +908,10 @@ describe('前払い（与信 → 確定 → 返金）', () => {
         actions: { refund: null },
       });
     }
+    expect(await settlement()).toMatchObject({
+      fee: 'none',
+      refundMinor: 2000,
+    });
     // ほかの店の人には «無い»
     const other = await createTestStore(api);
     await passSecondFactor(api, other.manager);

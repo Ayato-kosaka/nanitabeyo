@@ -216,7 +216,7 @@ export const SCREENS: readonly Screen[] = [
 		permission: "analytics:read",
 	},
 	{ ...store, path: "reports/day", section: "insights", label: "dayReport", permission: "analytics:read" },
-	{ ...store, path: "exports", section: "insights", label: "exports", permission: "guest:export" },
+	{ ...store, path: "exports", section: "insights", label: "exports", permission: "analytics:read" },
 	{ ...store, path: "ads", section: "promotion", label: "ads", permission: "ads:write" },
 	{ ...store, path: "coupons", section: "promotion", label: "coupons", permission: "coupon:write" },
 	{ ...store, path: "ads/new", section: "promotion", label: "newAd", permission: "ads:write", isHiddenFromTabs: true },

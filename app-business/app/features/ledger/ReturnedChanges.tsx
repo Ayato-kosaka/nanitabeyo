@@ -8,6 +8,7 @@ import { formatDateShort, formatMinute, formatTime } from "../../lib/time";
 import { useLedger, useLedgerDay, useReturnedChanges, useToday, type ReturnedChange } from "../../offline";
 import { Button, Dialog } from "../../ui";
 import { placementOf } from "./booking/placement";
+import { useDaySlots } from "./booking/useDaySlots";
 import { draftOf } from "./booking/draft";
 import { ledgerMessages } from "./messages";
 import { TablePicker } from "./TablePicker";
@@ -98,13 +99,18 @@ function ReturnedItem({ state, row, change }: { state: LedgerState; row: Reserva
 	const name = useGuestLabel()(row);
 	const [isPicking, setIsPicking] = useState(false);
 	const isLost = change.kind === "unassigned" && row.isUnassigned;
+	const [nowMs] = useState(() => ledger.nowMs());
+	const draft = useMemo(
+		() => (isLost ? { ...draftOf(state, row, ""), durationMinutes: null } : null),
+		[isLost, state, row],
+	);
+	const ready = useDaySlots(state, draft, nowMs, row.id);
 	const nearby = useMemo(() => {
-		if (!isLost) return [];
-		const draft = { ...draftOf(state, row, ""), durationMinutes: null };
-		return placementOf(state, draft, ledger.nowMs(), row.id)
+		if (!isLost || !ready) return [];
+		return placementOf(ready.state, ready.draft, ready.nowMs, row.id)
 			.alternatives.flatMap((way) => (way.kind === "time" ? [way.minute] : []))
 			.slice(0, 2);
-	}, [isLost, state, row, ledger]);
+	}, [isLost, ready, row.id]);
 	const done = () => ledger.dismissReturned(change.mutationId);
 	const names = (ids: readonly string[]) => tableNames(state, ids) || shared("unassigned");
 	const time = formatTime(row.startMs, state.timeZone, state.settings.dayEndHour);

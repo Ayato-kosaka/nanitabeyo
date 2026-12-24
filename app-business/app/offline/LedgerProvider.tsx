@@ -178,6 +178,8 @@ export function useSubmit(): (command: LedgerCommand, serviceDate: string) => Pr
 	return useCallback(
 		async (command, serviceDate) => {
 			if (!(await latest.current.requireOperator())) return null;
+			// まだ開いていない日の予約（受付箱・顧客の画面から操作したとき）は、その日の台帳を読んでから判定する
+			if (!ledger.read(serviceDate).state) await ledger.load(serviceDate);
 			const { store, isDemo, needsManager } = latest.current;
 			const permission = permissionFor(command);
 			if (!needsManager(permission)) return ledger.submit(command, serviceDate);
@@ -200,7 +202,8 @@ export function useNow(): number {
 	const ledger = useLedger();
 	const [now, setNow] = useState(ledger.nowMs);
 	useEffect(() => {
-		setNow(ledger.nowMs());
+		// 描いた直後の数ミリ秒の差で更新すると、開いた画面の計算がすべて 2 回になる
+		setNow((shown) => (Math.abs(ledger.nowMs() - shown) < 1000 ? shown : ledger.nowMs()));
 		const timer = setInterval(() => setNow(ledger.nowMs()), 15_000);
 		return () => clearInterval(timer);
 	}, [ledger]);

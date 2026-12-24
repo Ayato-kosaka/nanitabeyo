@@ -80,6 +80,20 @@ describe("店のページの追加区画", () => {
 		);
 	});
 
+	it("画面下の «予約する» から進むときも、選んでいる日と人数で始める", async () => {
+		mockCallBackend.mockImplementation(answer("open"));
+		const { result } = renderHook(() => useStoreSlots(RESTAURANT, profileOf(true)));
+		await settle();
+		const availability = result.current.slots.availability as React.ReactElement<{
+			onPick: (choice: { date: string; partySize: number }) => void;
+		}>;
+		availability.props.onPick({ date: "2027-01-02", partySize: 4 });
+		act(() => result.current.slots.reservation?.onPress());
+		expect(mockPush.mock.calls[0][0].params).toMatchObject({ date: "2027-01-02", party: "4" });
+		// 時刻はまだ選んでいないので、席を押さえない
+		expect(mockPush.mock.calls[0][0].params.pick).toBeUndefined();
+	});
+
 	it("どの投稿を見て来たかを、予約へ引き継ぐ", async () => {
 		mockCallBackend.mockImplementation(answer("open"));
 		const post = "00000000-0000-4000-8000-0000000000aa";

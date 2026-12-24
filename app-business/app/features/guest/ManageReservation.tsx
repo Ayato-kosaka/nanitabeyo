@@ -1,4 +1,4 @@
-import type { GuestReservation } from "@shared/contracts/guestBooking";
+import type { GuestReservation, GuestSettlement } from "@shared/contracts/guestBooking";
 import { ExternalLink, MapPin } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "react-router";
@@ -91,6 +91,7 @@ export function ManageReservation({
 				<p className="font-semibold text-ink-2">{booking.storeName}</p>
 				<h1 className="text-title leading-title font-bold">{t(heading.title)}</h1>
 				{heading.body && <p className="text-ink-2">{t(heading.body)}</p>}
+				{booking.settlement && <Settlement value={booking.settlement} />}
 			</div>
 			{booking.isPractice && (
 				<Notice tone="warn">
@@ -211,6 +212,26 @@ export function ManageReservation({
 						onChanged();
 					}}
 				/>
+			)}
+		</div>
+	);
+}
+
+/** 取消のあとに残る «いくら請求され、いくら戻るか»。確認の画面を閉じたあとも、ここで見返せる */
+function Settlement({ value }: { value: GuestSettlement }) {
+	const t = useT(manageMessages);
+	const format = useGuestFormat();
+	const money = (amount: number) => format.money(amount, value.currency);
+	return (
+		<div className="flex flex-col gap-1 pt-1" data-testid="settlement">
+			{value.fee === "none" && <p>{t("cancelFree")}</p>}
+			{value.fee === "due" && <p>{t("feeDue", { fee: money(value.feeMinor) })}</p>}
+			{value.fee === "paid" && <p>{t("feePaid", { fee: money(value.feeMinor) })}</p>}
+			{value.refundMinor > 0 && (
+				<>
+					<p>{t("cancelRefund", { amount: money(value.refundMinor) })}</p>
+					<p className="text-note text-ink-2">{t("refundNote")}</p>
+				</>
 			)}
 		</div>
 	);

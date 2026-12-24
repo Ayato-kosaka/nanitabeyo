@@ -4,29 +4,20 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatTime } from "../../lib/time";
-import { toServiceTime } from "@shared/domain/serviceDate";
 import { Badge, Button, ChipGroup, EmptyState, ErrorState, LinkButton, Page, SkeletonRows, Table } from "../../ui";
 import { useVoiceCalls } from "./api";
 import { OutcomeBadge } from "./call-parts";
 import { purposeMessages, voiceMessages } from "./messages";
+import { useCallTime } from "./useCallTime";
 
 const FILTERS = {
 	all: [],
 	booked: ["booked", "requested", "changed", "cancelled", "waitlisted"],
 	message: ["message", "transferred", "error"],
 	other: ["info", "sales", "abandoned"],
+	check: [],
 } as const satisfies Record<string, readonly VoiceOutcome[]>;
 type Filter = keyof typeof FILTERS;
-
-/** 店の時間で «12/24（木） 19:05» */
-export function useCallTime() {
-	const { store } = useStore();
-	return (ms: number) => {
-		const { serviceDate } = toServiceTime(new Date(ms), store.timeZone, store.dayEndHour);
-		return `${formatDateShort(serviceDate)} ${formatTime(ms, store.timeZone, store.dayEndHour)}`;
-	};
-}
 
 export function CallList() {
 	const t = useT(voiceMessages);
@@ -35,7 +26,7 @@ export function CallList() {
 	const navigate = useNavigate();
 	const callTime = useCallTime();
 	const [filter, setFilter] = useState<Filter>("all");
-	const calls = useVoiceCalls(store.id, FILTERS[filter]);
+	const calls = useVoiceCalls(store.id, FILTERS[filter], filter === "check");
 	const rows = calls.data?.pages.flatMap((page) => page.items) ?? [];
 	const tryButton = (
 		<LinkButton to={`/app/${store.id}/calls/try`} variant="primary">
@@ -60,6 +51,7 @@ export function CallList() {
 						className="pb-3"
 						options={[
 							{ value: "all", label: t("all") },
+							{ value: "check", label: t("filterCheck") },
 							{ value: "booked", label: t("filterBooked") },
 							{ value: "message", label: t("filterMessage") },
 							{ value: "other", label: t("filterOther") },
@@ -102,6 +94,7 @@ export function CallList() {
 								cell: (call) => (
 									<span className="flex flex-wrap gap-1.5">
 										<OutcomeBadge call={call} />
+										{call.confidence === "low" && <Badge tone="danger">{t("confidenceLow")}</Badge>}
 										{call.isDryRun && <Badge>{t("dryRun")}</Badge>}
 									</span>
 								),

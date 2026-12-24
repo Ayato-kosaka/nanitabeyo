@@ -22,6 +22,9 @@ export type Problem =
 	| "end_failed"
 	| "offline"
 	| "moved_on"
+	/** 音声モデルにつながらない・使ってよい量の上限 */
+	| "model_unavailable"
+	| "limit_reached"
 	| Extract<Heard, { kind: "failed" }>["reason"];
 export type ConversationState = {
 	phase: Phase;

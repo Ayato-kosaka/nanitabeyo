@@ -29,6 +29,7 @@ import {
   DECLINED_FULL,
   declinedIn,
   groupsOf,
+  hourSql,
   inSpan,
   IS_NO_SHOW_BASE,
   IS_VISITED,
@@ -73,7 +74,7 @@ export class ReservationReportService {
     const day = await readStoreDay(db, store);
     const canSeeSales = store.permissions.has('analytics:read_sales');
     const rows = sql`FROM booking.reservations res WHERE ${inSpan(storeId, span)} AND ${BOOKED}`;
-    const hour = sql`floor(extract(epoch FROM (res.start_at AT TIME ZONE ${day.timeZone}) - res.service_date) / 3600)::int`;
+    const hour = hourSql(day);
 
     const [since, totals, previous, channels, slots, sizes, leads, guests] =
       await Promise.all([

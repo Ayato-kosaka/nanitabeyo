@@ -58,7 +58,7 @@ export function hearPhone(text: SpeechText, options: { isAsked?: boolean } = {})
 const NAME_HEAD =
 	/^(?:はい|ええ|うん|えっと|えーと|あの|あ|では|じゃあ|いいえ|いえ|いや|違います|ちがいます|違って|すみません|すいません|お待たせしました|、|。)*(?:(?:お)?(?:名前|なまえ|名字|苗字)は|予約(?:の)?名は|私は?|わたくし(?:は)?|わたし(?:は)?|僕は?)?、?/;
 const NAME_TAIL =
-	/(?:、|。)?(?:と申します|ともうします|と言います|といいます|と申し?ます|になります|でございます|でお願い(?:いた)?します|でおねがいします|で予約(?:を)?お願いします|の名前で|の名で|名義で|なんですけど|なんですが|ですけれども?|ですけど|ですが|です|だ)?(?:。|、|!)*$/;
+	/(?:、|。)?(?:と申します|ともうします|と言います|といいます|と申し?ます|になります|でございます|でお願い(?:いた)?します|でおねがいします|で予約(?:を)?お願いします|の名前で|の名で|名義で|(?:と|って)(?:読|よ)みます|(?:と|って)書きます|なんですけど|なんですが|ですけれども?|ですけど|ですが|です|だ)?(?:。|、|!)*$/;
 const NOT_A_NAME =
 	/^(?:はい|いいえ|いえ|うん|ええ|そう|大丈夫|だいじょうぶ|結構|もう|ちょっと|すみません|わかり|分かり|特に|とくに|無し|なし|ない|名前|電話|番号|予約|お願い|こんにちは|こんばんは|もしもし|人|席|個室|料理|子ども|大人)|^(?:はあ|はぁ|へえ|ふーん|ん|え|あ)$/;
 /** 文の形。登録に無い名前（«しみずやま» など）を名前と認める前に、文ではないことを確かめる */
@@ -87,6 +87,23 @@ function toName(candidate: string): HeardName | null {
 	return { name: isKana ? kana : text, isKnown: false };
 }
 
+/** «わ、た、な、べ» のように 1 字ずつ言われた名前 */
+const joinSpelled = (raw: string): string =>
+	raw.replace(
+		/(^|[、。\s])((?:[ぁ-んァ-ヶ][、・\s]+)+[ぁ-んァ-ヶ])(?:[、・\s]+)?(?=$|[。]|です|と|と申)/g,
+		(_, before: string, letters: string) => before + letters.replace(/[、・\s]/g, ""),
+	);
+
+/** «渡る辺と書いて渡辺»«カタカナでスミス»«見本商事の佐藤» の、名前のところ */
+function toldName(piece: string): string {
+	if (toName(piece)?.isKnown && (isKnownKanaSurname(piece) || readingsOf(piece).length > 0)) return piece;
+	const explained =
+		/(?:(?:と|って)書いて|(?:かたかな|カタカナ|片仮名|ひらがな|平仮名|漢字)で|で(?=[一-龥]{1,4}$))(.+)$/.exec(piece);
+	if (explained) return explained[1];
+	const tail = piece.split("の").pop()!;
+	return tail !== piece && (readingsOf(tail).length > 0 || /^[ァ-ヶー]+$/.test(tail)) ? tail : piece;
+}
+
 export type HearNameOptions = {
 	isAsked?: boolean;
 	/** 日付・用件・質問など、名前ではないことも言っている。よくある名字か、名乗りの形だけを取る */
@@ -98,7 +115,7 @@ export type HearNameOptions = {
  * 名乗りの形が付いたものだけを取る（ほかの言葉を名前にしない）
  */
 export function hearName(text: SpeechText, options: HearNameOptions = {}): HeardName | null {
-	const { raw } = text;
+	const raw = joinSpelled(text.raw);
 	const introduced =
 		/(?:名前は|なまえは|名字は|苗字は|予約名は)、?([^、。はがを\s]{1,16}?)(?=で|、|。|です|と(?:申|言|い|も)|$)/.exec(
 			raw,
@@ -106,11 +123,23 @@ export function hearName(text: SpeechText, options: HearNameOptions = {}): Heard
 	const named = introduced && toName(introduced[1]);
 	if (named) return named;
 	if (options.isAsked) {
+		// «鈴木じゃなくて佐藤です» は、言い直した後だけを見る
+		const corrected = /^.*(?:じゃなくて?|ではなくて?|、(?:いや|いえ|違います|ちがいます))、?(.+)$/.exec(raw);
+		const retold = corrected && hearName({ ...text, raw: corrected[1] }, options);
+		if (retold) return retold;
 		// «佐藤、佐賀の佐に藤です» は最初の切れ目まで。«お待たせしました、田中です» は後ろの句
-		const pieces = raw
+		const told = raw
 			.split(/[、。?!]/)
-			.map((piece) => toName(piece.replace(NAME_HEAD, "").replace(NAME_TAIL, "").replace(/\s/g, "")))
-			.filter((name): name is HeardName => name !== null);
+			.map((piece) => toldName(piece.replace(NAME_HEAD, "").replace(NAME_TAIL, "").replace(/\s/g, "")));
+		const pieces = told.map(toName).filter((name): name is HeardName => name !== null);
+		// «山崎、やまさきです»«一、にのまえと読みます» は、言ってくれた読みで控える
+		const [first, second] = told;
+		if (second && /[一-龥]/.test(first) && /^[ぁ-んァ-ヶー]{2,}$/.test(second)) {
+			const reading = toKatakana(second);
+			const readings = readingsOf(first);
+			if (readings.includes(reading)) return { name: reading, isKnown: true };
+			if (readings.length === 0 && NAME_LETTERS.test(first) && toName(second)) return toName(second);
+		}
 		const known = pieces.find((name) => name.isKnown);
 		if (known) return known;
 		if (!options.hasOther && pieces.length > 0) return pieces[0];

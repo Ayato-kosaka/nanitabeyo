@@ -5,6 +5,7 @@ import { errorsOf, toDraft, toInput } from "./settings-draft";
 
 const saved: VoiceSettings = {
 	lockNo: 3,
+	isAnswering: false,
 	confirmMode: "auto",
 	greetingName: null,
 	greetingExtra: "本日は混み合っております。",
@@ -22,6 +23,7 @@ const saved: VoiceSettings = {
 	isPractice: true,
 	reception: "open",
 	webMaxParty: 8,
+	phone: null,
 	pageFacts: [],
 };
 

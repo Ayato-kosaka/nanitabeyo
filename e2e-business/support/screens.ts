@@ -219,7 +219,7 @@ export const SCREENS: readonly Screen[] = [
 		path: "/waitlist?tab=walk_in",
 		see: {
 			empty: /店頭でお待ちのお客様はいません/,
-			many: /店頭でお待ちのお客様はいません|番/,
+			many: /ごろ案内できる見込みです/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,

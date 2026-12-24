@@ -94,23 +94,24 @@ export class VoiceStoreService {
       ),
       maxDaysAhead: today.settings.webMaxDaysAhead,
       confirmMode: settings.confirmMode,
-      seatTypes: today.seatTypes
-        .filter(({ isWebVisible }) => isWebVisible)
-        .map(({ id, name }) => ({
-          id,
-          name,
-          aliases: shorter(name, /(?:の)?(?:お)?席$/),
-        })),
-      courses: Object.values(today.courses)
-        .filter(({ isActive, isWebVisible }) => isActive && isWebVisible)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map(({ id, name, priceAmount }) => ({
-          id,
-          name,
-          aliases: shorter(name, /(?:の)?コース$/),
-          itemCount: Number(/(\d+)\s*品/.exec(name)?.[1]) || null,
-          priceAmount,
-        })),
+      seatTypes: withSpokenNames(
+        today.seatTypes
+          .filter(({ isWebVisible }) => isWebVisible)
+          .map(({ id, name }) => ({ id, name })),
+        /(?:の)?(?:お)?席$/,
+      ),
+      courses: withSpokenNames(
+        Object.values(today.courses)
+          .filter(({ isActive, isWebVisible }) => isActive && isWebVisible)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map(({ id, name, priceAmount }) => ({
+            id,
+            name,
+            itemCount: Number(/(\d+)\s*品/.exec(name)?.[1]) || null,
+            priceAmount,
+          })),
+        /(?:の)?コース$/,
+      ),
       ask: settings.ask,
       // 店が電話のために書いた答えが先。ページの内容と違っていても、書いた人の意図を優先する
       facts: [
@@ -159,10 +160,32 @@ export class VoiceStoreService {
   }
 }
 
-/** «テーブル席» を «テーブルで» と言う客がいる。短すぎる言い方は、ほかの言葉に当たるので足さない */
-function shorter(name: string, tail: RegExp): string[] {
-  const short = name.replace(tail, '').trim();
-  return short !== name && short.length >= 2 ? [short] : [];
+/**
+ * 客が縮めて言う名前を足す。«テーブル席» は «テーブルで»、«おまかせ 8 品コース» は «おまかせコースで»。
+ * 短すぎる言い方は、ほかの言葉に当たるので足さない。2 つ以上に当てはまる言い方も足さない
+ * （«おまかせで» が 5 品と 8 品のどちらか分からないときは、黙って選ばずに聞く）
+ */
+export function withSpokenNames<T extends { name: string }>(
+  rows: readonly T[],
+  tail: RegExp,
+): (T & { aliases: string[] })[] {
+  const shorter = ({ name }: T): string[] => {
+    const uncounted = name.replace(/\s*[0-9０-９]+\s*品\s*(?:の)?/, '').trim();
+    const ways = [
+      name.replace(tail, ''),
+      uncounted,
+      uncounted.replace(tail, ''),
+    ];
+    return [...new Set(ways.map((way) => way.trim()))].filter(
+      (way) => way !== name && way.length >= 2 && way !== 'コース',
+    );
+  };
+  const all = rows.flatMap((row) => [row.name, ...shorter(row)]);
+  const isShared = (way: string) => all.filter((x) => x === way).length > 1;
+  return rows.map((row) => ({
+    ...row,
+    aliases: shorter(row).filter((way) => !isShared(way)),
+  }));
 }
 
 function groupByDate(
@@ -210,6 +233,7 @@ export function settingsOf(
 ): VoiceSettingsInput {
   return {
     lockNo: row?.lock_no ?? 0,
+    isAnswering: row?.is_enabled ?? false,
     confirmMode: (row?.confirm_mode ??
       (isDemo ? 'auto' : 'test')) as VoiceSettingsInput['confirmMode'],
     greetingName: row?.greeting_name ?? null,

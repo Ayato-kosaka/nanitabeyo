@@ -1,15 +1,20 @@
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { StoreSummary, StoreToday } from "@shared/contracts/identity";
 import { useStoresToday } from "../../../features/org/api";
+import { companyMessages } from "../../../features/org/companyMessages";
 import { orgMessages } from "../../../features/org/messages";
 import { OrgPage, type Organization } from "../../../features/org/OrgPage";
+import { StoreCopySheet } from "../../../features/org/StoreCopySheet";
 import { useTodayText } from "../../../features/org/today";
 import { useT } from "../../../lib/i18n";
-import { Badge, EmptyState, ErrorState, LinkButton, SkeletonRows, Table } from "../../../ui";
+import { Badge, Button, EmptyState, ErrorState, LinkButton, SkeletonRows, Table } from "../../../ui";
 
 /** 全店の今日を 1 枚で。押すと、その店の台帳へ行く */
 export default function OrgStoresScreen() {
 	const t = useT(orgMessages);
+	const company = useT(companyMessages);
+	const [isCopying, setIsCopying] = useState(false);
 	return (
 		<OrgPage
 			title={t("storesTitle")}
@@ -17,15 +22,32 @@ export default function OrgStoresScreen() {
 			permission="store:create"
 			actions={({ stores }) =>
 				stores.length > 0 && (
-					<LinkButton variant="primary" to="/app/start">
-						{t("addStore")}
-					</LinkButton>
+					<>
+						{copyable(stores).length > 1 && <Button onClick={() => setIsCopying(true)}>{company("copyOpen")}</Button>}
+						<LinkButton variant="primary" to="/app/start">
+							{t("addStore")}
+						</LinkButton>
+					</>
 				)
 			}>
-			{(organization) => <Stores organization={organization} />}
+			{(organization) => (
+				<>
+					<Stores organization={organization} />
+					{isCopying && (
+						<StoreCopySheet
+							organizationId={organization.id}
+							stores={copyable(organization.stores)}
+							onClose={() => setIsCopying(false)}
+						/>
+					)}
+				</>
+			)}
 		</OrgPage>
 	);
 }
+
+/** 閉店した店舗の設定は、使うことも置き換えることもない */
+const copyable = (stores: readonly StoreSummary[]) => stores.filter((store) => store.status !== "closed");
 
 type Row = { store: StoreSummary; today: StoreToday | undefined };
 

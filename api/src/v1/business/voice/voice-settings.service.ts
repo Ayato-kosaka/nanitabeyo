@@ -12,6 +12,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { LiveCallsService } from './live/live-calls.service';
 import {
   confirmModeOf,
   settingsOf,
@@ -25,17 +26,33 @@ export class VoiceSettingsService {
     private readonly transaction: BusinessTransaction,
     private readonly stores: VoiceStoreService,
     private readonly audit: AuditService,
+    private readonly lives: LiveCallsService,
   ) {}
 
   async read(store: StoreContext): Promise<VoiceSettings> {
-    const { settings, guestStore, today, reception, pageFacts } =
-      await this.stores.read(store);
+    const [profile, phone] = await Promise.all([
+      this.stores.read(store),
+      this.transaction.db.phone_numbers.findFirst({
+        where: {
+          store_id: store.storeId,
+          status: { in: ['active', 'pending'] },
+        },
+        // active が先に来る
+        orderBy: [{ status: 'asc' }, { created_at: 'asc' }],
+      }),
+    ]);
+    const { settings, guestStore, today, reception, pageFacts } = profile;
     return {
       ...settings,
       storeName: guestStore.name,
       isPractice: guestStore.isDemo,
       reception,
       webMaxParty: today.settings.webMaxParty,
+      phone: phone && {
+        e164: phone.phone_e164,
+        isActive: phone.status === 'active',
+        hasReceived: phone.forwarding_verified_at !== null,
+      },
       pageFacts: pageFacts.map(({ label, answer }) => ({ label, answer })),
     };
   }
@@ -48,6 +65,8 @@ export class VoiceSettingsService {
       voiceName: settings.voiceName,
       speakingRate: settings.speakingRate,
       confirmMode: confirmModeOf(store, settings),
+      live: await this.lives.state(store.storeId),
+      isLiveMock: this.lives.isMock,
     };
   }
 
@@ -125,6 +144,7 @@ export class VoiceSettingsService {
 }
 
 const toColumns = (input: VoiceSettingsInput) => ({
+  is_enabled: input.isAnswering,
   confirm_mode: input.confirmMode,
   greeting_name: input.greetingName,
   greeting_extra: input.greetingExtra,

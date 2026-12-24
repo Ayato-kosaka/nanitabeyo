@@ -66,7 +66,7 @@ export function WaitlistBoard({
 					{ value: "cancellation", label: t("cancellation"), count: cancellations.length },
 				]}>
 				{kind === "cancellation" && state.settings.webEnabled && can("reception:pause") && (
-					<div className="mb-4 max-w-[640px] border-b border-line pb-2">
+					<div className="mb-4 max-w-[960px] border-b border-line pb-2">
 						<Switch
 							label={t("reception")}
 							description={t(isOpen ? "receptionOn" : "receptionOff")}
@@ -87,21 +87,24 @@ export function WaitlistBoard({
 						body={kind === "walk_in" ? (isToday ? t("emptyWalkInBody") : t("otherDay")) : t("emptyCancellationBody")}
 					/>
 				) : (
-					<List label={t(kind === "walk_in" ? "walkIn" : "cancellation")}>
-						{rows.map((entry) => (
-							<EntryRow
-								key={entry.id}
-								state={state}
-								entry={entry}
-								nowMs={minute}
-								isToday={isToday}
-								estimate={estimates.get(entry.id) ?? null}
-								canWrite={canWrite}
-								onSeat={() => setSeating(entry)}
-								onOffer={() => setOffering(entry)}
-							/>
-						))}
-					</List>
+					// 幅の広い画面で、お名前と操作のボタンが離れすぎないようにする
+					<div className="max-w-[960px]">
+						<List label={t(kind === "walk_in" ? "walkIn" : "cancellation")}>
+							{rows.map((entry) => (
+								<EntryRow
+									key={entry.id}
+									state={state}
+									entry={entry}
+									nowMs={minute}
+									isToday={isToday}
+									estimate={estimates.get(entry.id) ?? null}
+									canWrite={canWrite}
+									onSeat={() => setSeating(entry)}
+									onOffer={() => setOffering(entry)}
+								/>
+							))}
+						</List>
+					</div>
 				)}
 				{closed.length > 0 && <ClosedList state={state} entries={closed} />}
 			</Tabs>

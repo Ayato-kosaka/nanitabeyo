@@ -78,6 +78,7 @@ export class BillingAdminService {
             storeId: contract.storeId,
             storeName: contract.storeName,
             organizationName,
+            reservationCode: visit.reservationCode,
             serviceDate: visit.serviceDate,
             partySize: visit.partySize,
             billMinor: visit.billMinor,

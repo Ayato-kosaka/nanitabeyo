@@ -190,7 +190,7 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 	);
 }
 
-/** «月〜木・日 17:00〜23:00» の形に畳んだ 1 週間。はじめての設定の確かめに出す */
+/** «月〜木・日 17:00〜23:00» の形に畳んだ 1 週間。初期設定の確かめに出す */
 export function weekSummary(week: WeekHours): { days: string; slots: string[] }[] {
 	const groups = new Map<string, number[]>();
 	for (const day of [1, 2, 3, 4, 5, 6, 0]) {

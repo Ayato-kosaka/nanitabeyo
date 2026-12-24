@@ -1,0 +1,108 @@
+import { OWNER_RECOVERY_BASES } from "@shared/contracts/alerts";
+import { defineMessages } from "../../lib/i18n";
+
+export const supportMessages = defineMessages(
+	{
+		title: "ヘルプ",
+		lead: "よくある質問と、お問い合わせの窓口です。",
+		faq: "よくある質問",
+		threads: "お問い合わせ",
+		threadsHint: "返信があると、通知とメールでお知らせします。",
+		ask: "問い合わせる",
+		none: "お問い合わせの履歴はありません",
+		open: "運営の返信待ち",
+		waiting: "ご返信のお願い",
+		closed: "完了",
+		number: "受付番号 {code}",
+		organization: "会社",
+		store: "店舗",
+		noStore: "会社全体",
+		subject: "件名",
+		body: "お問い合わせの内容",
+		bodyHint: "お客様の氏名・電話番号・パスワードは記載しないでください。",
+		needSubject: "件名を入力してください",
+		needBody: "内容を入力してください",
+		send: "送信する",
+		sent: "お問い合わせを受け付けました",
+		replySent: "送信しました",
+		reply: "返信",
+		replyHint: "完了したお問い合わせにも返信できます。",
+		back: "ヘルプ",
+		support: "運営",
+		you: "{name}さん",
+		notFound: "お問い合わせが見つかりません",
+		notFoundBody: "会社から退会した場合や、別のアカウントで送信した場合は表示されません。",
+	},
+	{ title: "Help", ask: "Contact us", threads: "Your requests" },
+);
+
+export const faqMessages = defineMessages({
+	offline: "インターネットに接続できないときは、どうすればよいですか",
+	offlineA:
+		"台帳と受付箱は、接続が切れても引き続き利用できます。登録した内容は端末に保存され、接続が回復すると自動で送信されます。未送信の操作が残っている間は、ログアウトや端末の初期化をしないでください。",
+	login: "ログインできません",
+	loginA:
+		"ログイン画面の「パスワードを忘れた方」から、パスワードを再設定できます。二段階認証のコードが分からない場合は、保存した復旧コードを入力してください。復旧コードもない場合は、オーナーの方が「会社」→「メンバー」から二段階認証を解除できます。",
+	pin: "店舗の端末の暗証番号を忘れました",
+	pinA: "店長の方が「設定」→「スタッフと端末」で、対象のスタッフの暗証番号を変更できます。",
+	stopWeb: "ネット予約を急いで停止したい",
+	stopWebA:
+		"店舗の画面の上部にある「ネット受付中」を選択すると、30 分間・1 時間・閉店までのいずれかで停止できます。停止中も、電話と店頭の予約は登録できます。",
+	retired: "スタッフが退職しました",
+	retiredA:
+		"ご自身のアカウントでログインしていた方は「会社」→「メンバー」で、暗証番号のみを利用していた方は「設定」→「スタッフと端末」で、利用を停止するか削除してください。ログイン中の端末からも、すぐに利用できなくなります。",
+	lost: "店舗の端末を紛失しました",
+	lostA:
+		"「設定」→「スタッフと端末」で、その端末の登録を解除してください。端末に保存された台帳は、端末が次に接続したときに削除されます。個人の端末の場合は、「個人設定」の「ログイン中の端末」からログアウトさせてください。",
+});
+
+export const opsSupportMessages = defineMessages({
+	title: "お問い合わせ",
+	lead: "店舗からのお問い合わせに返信します。",
+	filter: "状態",
+	open: "要返信",
+	waiting: "店舗の返信待ち",
+	closed: "完了",
+	noneOpen: "返信が必要なお問い合わせはありません",
+	noneWaiting: "店舗の返信待ちはありません",
+	noneClosed: "完了したお問い合わせはありません",
+	more: "さらに表示する",
+	reply: "返信",
+	replyHint: "店舗には「なに食べよ サポート」の名前で表示されます。",
+	send: "返信する",
+	sent: "返信しました",
+	close: "完了にする",
+	closeDone: "完了にしました",
+	screen: "送信元の画面",
+	version: "バージョン",
+	from: "送信した方",
+	number: "受付番号",
+	organization: "会社の状況",
+	owner: "オーナー",
+	members: "メンバー",
+	lastActive: "最終利用 {date}",
+	neverUsed: "利用なし",
+	suspended: "停止中",
+	recovery: "オーナーの変更",
+	recoveryHint:
+		"オーナーと連絡が取れない場合の手続きです。店舗の電話で本人と話し、書類を確認したうえで申請します。別の担当者が承認してから 7 日後に成立します。",
+	recoveryTo: "新しいオーナー",
+	recoveryBasis: "確認した書類",
+	recoveryRun: "申請する",
+	recoveryDone: "申請しました",
+	recoveryWaiting: "{name}さんへの変更を申請中です。別の担当者の承認が必要です。",
+	recoveryScheduled: "{name}さんへの変更が、{date}に成立します。",
+	recoveryApprove: "承認する",
+	recoveryApproved: "承認しました",
+	recoveryCancel: "取り消す",
+	recoveryCancelled: "取り消しました",
+	choose: "選択してください",
+	needChoice: "新しいオーナーと書類を選択してください",
+	needBody: "内容を入力してください",
+});
+export const basisMessages = defineMessages<(typeof OWNER_RECOVERY_BASES)[number]>({
+	registry: "登記事項証明書",
+	opening_notice: "開業届の控え",
+	license: "飲食店営業許可証",
+	other_document: "その他の書類",
+});

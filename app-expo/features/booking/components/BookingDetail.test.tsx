@@ -78,6 +78,7 @@ const bookingOf = (extra: Partial<GuestReservation> = {}): GuestReservation => (
 	holdExpiresMs: null,
 	paymentStatus: "none",
 	payment: null,
+	settlement: null,
 	cancelPolicyText: null,
 	changeDeadlineMs: Date.now() + 10 * HOUR,
 	canChange: true,
@@ -190,5 +191,24 @@ describe("カードの手続き", () => {
 		await open(held, { isNew: true });
 		Platform.OS = os;
 		expect(mockOpenBrowser).not.toHaveBeenCalled();
+	});
+});
+
+describe("キャンセルの後", () => {
+	const settled = (settlement: GuestReservation["settlement"]) => bookingOf({ status: "cancelled", settlement });
+	const words = () =>
+		screen!.root
+			.findAllByProps({ testID: "booking-settlement" })[0]
+			.findAll((node) => typeof node.props.children === "string")
+			.map((node) => node.props.children as string)
+			.join("\n");
+
+	it("キャンセル料と返金の額を残す。カードの手続きが無かった予約では出さない", async () => {
+		await open(settled({ fee: "paid", feeMinor: 3000, refundMinor: 7000, currency: "JPY" }));
+		expect(words()).toMatch(/3,000[\s\S]*7,000/);
+		await open(settled({ fee: "due", feeMinor: 2700, refundMinor: 0, currency: "JPY" }));
+		expect(words()).toMatch(/2,700/);
+		await open(settled(null));
+		expect(has("booking-settlement")).toBe(false);
 	});
 });

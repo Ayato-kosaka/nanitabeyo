@@ -1,7 +1,7 @@
 import { CircleUserRound } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { setLocale, useLocale, useT } from "../lib/i18n";
 import { signOut, useSession } from "../lib/session";
 import { useOptionalStore } from "../lib/store";
@@ -53,6 +53,7 @@ export function AccountMenu() {
 	const theme = useThemeChoice();
 	const session = useSession();
 	const navigate = useNavigate();
+	const { pathname } = useLocation();
 	const store = useOptionalStore();
 	const [unsent, setUnsent] = useState(0);
 	const leave = async (pending: () => number, sync: () => Promise<void>) => {
@@ -77,7 +78,25 @@ export function AccountMenu() {
 			: [
 					{
 						heading: session.status === "signed_in" ? (session.email ?? undefined) : undefined,
-						items: [{ key: "me", label: t("account"), onSelect: () => void navigate("/app/me") }],
+						items: [
+							{ key: "me", label: t("account"), onSelect: () => void navigate("/app/me") },
+							{ key: "alerts", label: t("myAlerts"), onSelect: () => void navigate("/app/notifications") },
+						],
+					},
+				]),
+		...(isDemo
+			? []
+			: [
+					{
+						// どの画面から開いたかを問い合わせに添える。店舗や予約の ID は送らない
+						items: [
+							{
+								key: "help",
+								label: t("help"),
+								onSelect: () =>
+									void navigate("/app/help", { state: { from: pathname.replace(/[0-9a-f-]{36}/gi, ":id") } }),
+							},
+						],
 					},
 				]),
 		{

@@ -1,22 +1,23 @@
-import { slotsOf } from "@shared/domain/ledger/select";
 import type { LedgerState, WaitlistEntry } from "@shared/domain/ledger/types";
 import { useMemo, useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { formatTime } from "../../../lib/time";
 import { useLedger, useReasonText } from "../../../offline";
-import { Button, Field, Input, Notice, Select, Sheet } from "../../../ui";
+import { Button, Field, Input, Notice, Select, Sheet, SkeletonRows } from "../../../ui";
 import { uiMessages } from "../../../ui/messages";
 import { PartyPicker } from "../booking/PartyPicker";
+import { useComputed } from "../compute/useComputed";
 import { floorAt, minutesUntil } from "../floor";
 import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useLedgerActions } from "../useLedgerActions";
 import { seatNowMessages } from "./messages";
-import { seatNowChoices, seatNowCommand, usualStayMinutes, type SeatNowChoice } from "./seatNow";
+import { seatNowCommand, type SeatNowChoice } from "./seatNow";
 
 const STAYS = [30, 45, 60, 75, 90, 105, 120, 150, 180] as const;
 const SHOWN = 6;
+const NO_CHOICES: readonly SeatNowChoice[] = [];
 /** これより先の予約は、残りの分数を添えても判断の材料にならない */
 const FAR_MINUTES = 180;
 
@@ -54,20 +55,30 @@ export function SeatNowSheet({
 	const [isBusy, setIsBusy] = useState(false);
 	// 分が変わったときだけ組み直す。毎秒の時計で並び順が変わると、選択の途中で行が動く
 	const minute = Math.floor(nowMs / 60_000) * 60_000;
-	const usual = useMemo(() => usualStayMinutes(state, partySize, minute), [state, partySize, minute]);
-	const choices = useMemo(
-		() => seatNowChoices(state, { partySize, stayMinutes: stay ?? usual, nowMs: minute }),
-		[state, partySize, stay, usual, minute],
+	const args = useMemo(
+		(): [{ partySize: number; stayMinutes: number | null; nowMs: number }] => [
+			{ partySize, stayMinutes: stay, nowMs: minute },
+		],
+		[partySize, stay, minute],
 	);
+	const { answer, isPending } = useComputed("seatNow", state, args);
+	const choices = answer?.result.choices ?? NO_CHOICES;
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const best = choices.find((choice) => choice.kind !== "shared") ?? null;
 	const picked = choices.find((choice) => choice.key === pickedKey) ?? best;
-	const command = picked && seatNowCommand({ id, partySize, stayMinutes: stay, choice: picked, name, entry });
-	const preview = command && ledger.preview(command, state.serviceDate);
+	const command = useMemo(
+		() => picked && seatNowCommand({ id, partySize, stayMinutes: stay, choice: picked, name, entry }),
+		[picked, id, partySize, stay, name, entry],
+	);
+	// 人数を変更した直後の卓は、変更前の人数で選んだもの。新しい人数の答えが出るまで判定しない
+	const preview = useMemo(
+		() => (command && !isPending ? ledger.preview(command, state.serviceDate) : null),
+		[command, isPending, ledger, state.serviceDate],
+	);
 	const free = choices.filter((choice) => choice.kind !== "shared" && choice.tableIds.length === 1).length;
 	const shown = isAll ? choices : withPicked(choices, picked);
 	const save = async () => {
-		if (!command) return;
+		if (!command || isPending) return;
 		setIsBusy(true);
 		const isDone = await run(command, { done: t("done", { table: tableNames(state, command.tableIds!) }) });
 		setIsBusy(false);
@@ -97,7 +108,7 @@ export function SeatNowSheet({
 							size="l"
 							variant="primary"
 							className="flex-1"
-							isBusy={isBusy}
+							isBusy={isBusy || isPending}
 							disabledReason={preview && !preview.ok ? reasonText(preview.reason, state) : undefined}
 							onClick={() => void save()}>
 							{t("submit", { table: tableNames(state, picked.tableIds) })}
@@ -115,7 +126,9 @@ export function SeatNowSheet({
 						}}
 					/>
 				</Field>
-				{picked ? (
+				{!answer ? (
+					<SkeletonRows count={4} />
+				) : picked ? (
 					<fieldset className="flex flex-col gap-2">
 						<legend className="flex w-full flex-wrap items-baseline justify-between gap-x-3 pb-1.5">
 							<span className="text-note font-semibold">{t("tables")}</span>
@@ -151,7 +164,7 @@ export function SeatNowSheet({
 						)}
 					</fieldset>
 				) : (
-					<NoTable state={state} partySize={partySize} nowMs={minute} time={time}>
+					<NoTable partySize={answer.args[0].partySize} nextFreeMs={answer.result.nextFreeMs} time={time}>
 						{!entry && onQueue && (
 							<Button variant="primary" onClick={() => onQueue(partySize)}>
 								{t("toQueue")}
@@ -168,7 +181,7 @@ export function SeatNowSheet({
 							<Select
 								value={stay === null ? "usual" : String(stay)}
 								options={[
-									{ value: "usual", label: t("stayUsual", { n: usual }) },
+									{ value: "usual", label: t("stayUsual", { n: answer?.result.usualMinutes ?? 0 }) },
 									...STAYS.map((minutes) => ({ value: String(minutes), label: t("minutes", { n: minutes }) })),
 								]}
 								onChange={(value) => setStay(value === "usual" ? null : Number(value))}
@@ -228,31 +241,22 @@ function ChoiceNote({
 
 /** 空いた卓が無い。待つと何時ごろ入れるかを、その場で答えられるようにする */
 function NoTable({
-	state,
 	partySize,
-	nowMs,
+	nextFreeMs,
 	time,
 	children,
 }: {
-	state: LedgerState;
 	partySize: number;
-	nowMs: number;
+	nextFreeMs: number | null;
 	time: (ms: number) => string;
 	children: React.ReactNode;
 }) {
 	const t = useT(seatNowMessages);
-	const next = useMemo(
-		() =>
-			slotsOf(state, { nowMs, channel: "staff", partySize }).slots.find(
-				(slot) => slot.isAvailable && slot.startMs >= nowMs,
-			),
-		[state, partySize, nowMs],
-	);
 	return (
 		<div className="flex flex-col items-start gap-3 border-y border-line py-5">
 			<p className="text-section font-bold">{t("noTable", { n: partySize })}</p>
 			<p className="text-ink-2">
-				{next && t("noTableNext", { time: time(next.startMs) })}
+				{nextFreeMs !== null && t("noTableNext", { time: time(nextFreeMs) })}
 				{children && t("noTableBody")}
 			</p>
 			{children}

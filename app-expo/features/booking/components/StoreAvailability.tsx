@@ -1,6 +1,6 @@
 import type { GuestBookingSummary } from "@shared/contracts/guestBooking";
 import { clampParty } from "@shared/domain/guestBooking";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import type { Palette } from "@/constants/Palette";
@@ -25,16 +25,20 @@ export type ReserveChoice = { date?: string; minute?: number; partySize?: number
 export function StoreAvailability({
 	api,
 	store,
+	onPick,
 	onReserve,
 }: {
 	api: BookingApi;
 	store: Open;
+	/** 選んでいる日と人数。画面下の «予約する» から進むときも、同じ日と人数で始めるため */
+	onPick: (choice: ReserveChoice) => void;
 	onReserve: (choice: ReserveChoice) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
 	const [partySize, setPartySize] = useState(clampParty(store.next?.partySize ?? 2, store));
 	const [date, setDate] = useState(store.next?.date ?? store.firstDate);
+	useEffect(() => onPick({ date, partySize }), [date, onPick, partySize]);
 	const slots = useLoad(`${store.key}|${partySize}|${date}`, (signal) =>
 		api.slots(store.key, { partySize, childCount: 0 }, date, null, signal),
 	);

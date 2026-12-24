@@ -175,7 +175,12 @@ const ENTRIES: readonly InboxEntry[] = [
 	entry(5, "correction", null, { code: "channel_rejected", media: "お試しサイト A", reason: "past_start" }),
 	...rows.slice(2, 8).map((row, index) => entry(10 + index, "new", row, { code: "booked" })),
 	entry(20, "changed", LONG, { code: "changed", fields: ["startMs", "partySize"] }),
-	entry(21, "cancelled", rows[3]!, { code: "cancelled", by: "guest" }),
+	{
+		...entry(21, "cancelled", rows[3]!, { code: "cancelled", by: "guest" }),
+		reservationId: id(498),
+		// 明日の予約。端末は、明日の台帳をまだ読んでいない
+		reservation: { ...toInbox(rows[3]!), id: id(498), serviceDate: "2026-12-25", startMs: rows[3]!.startMs + DAY },
+	},
 ];
 const entriesOf = (kind: GuestKind) =>
 	kind === "empty" ? [] : kind === "one" ? [entry(10, "new", NEXT, { code: "booked" })] : ENTRIES;

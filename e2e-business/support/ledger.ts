@@ -83,7 +83,7 @@ export class Ledger {
 			const card = this.timeline.locator(`[data-card="${ids[0]}"]`);
 			const before = await live.count();
 			await card.click();
-			await this.panel.getByRole("button", { name: "そのほか" }).click();
+			await this.panel.getByRole("button", { name: "その他" }).click();
 			await this.page.getByRole("menuitem", { name: "取り消す" }).click();
 			await this.page
 				.getByRole("dialog", { name: /取り消/ })

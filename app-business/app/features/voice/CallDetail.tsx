@@ -7,10 +7,11 @@ import { useStore } from "../../lib/store";
 import { formatDate } from "../../lib/time";
 import { Badge, EmptyState, ErrorState, Facts, LinkButton, Page, Section, SkeletonRows } from "../../ui";
 import { useVoiceCall } from "./api";
-import { CallResults, OutcomeBadge, Transcript } from "./call-parts";
-import { useCallTime } from "./CallList";
+import { CallResults, Confidence, Corrections, OutcomeBadge, Transcript } from "./call-parts";
 import { purposeMessages, voiceMessages } from "./messages";
+import { LockedTranscript } from "./LockedTranscript";
 import { RatingForm } from "./RatingForm";
+import { useCallTime } from "./useCallTime";
 
 export function CallDetail({ callId }: { callId: string }) {
 	const t = useT(voiceMessages);
@@ -69,6 +70,7 @@ function Loaded({ call }: { call: VoiceCall }) {
 							{ label: t("purpose"), value: call.purpose ? purpose(call.purpose) : t("noPurpose") },
 							{ label: t("caller"), value: caller },
 							...(call.summary ? [{ label: t("summary"), value: call.summary }] : []),
+							...(call.confidence ? [{ label: t("confidence"), value: <Confidence call={call} /> }] : []),
 							...(seconds === null
 								? []
 								: [{ label: t("length"), value: t("lengthValue", { m: Math.floor(seconds / 60), s: seconds % 60 }) }]),
@@ -81,6 +83,11 @@ function Loaded({ call }: { call: VoiceCall }) {
 				<Section>
 					<CallResults call={call} />
 				</Section>
+				{call.corrections.length > 0 && (
+					<Section title={t("correctionsTitle")}>
+						<Corrections call={call} />
+					</Section>
+				)}
 				{!call.isPurged && call.endedMs !== null && (
 					<Section title={t("rate")}>
 						<RatingForm call={call} />
@@ -90,6 +97,8 @@ function Loaded({ call }: { call: VoiceCall }) {
 			<Section title={t("transcript")}>
 				{call.turns.length > 0 ? (
 					<Transcript turns={call.turns} />
+				) : call.lockedTurnCount > 0 && !call.isPurged ? (
+					<LockedTranscript callId={call.id} />
 				) : (
 					<p className="text-body text-ink-3">{call.isPurged ? t("purged") : t("noTranscript")}</p>
 				)}

@@ -28,13 +28,14 @@ import { useSeatMoves, useToday, useUnsent } from "../../offline";
 import { lockMessages } from "./detail/messages";
 import { ledgerMessages, sourceMessages } from "./messages";
 import { cardClass, nameClass, statusMessages, visualStatusOf } from "./statusStyle";
+import { needsTable, SeatPicker } from "./SeatPicker";
 import { TablePicker } from "./TablePicker";
 import { useGuestLabel } from "./useGuestLabel";
 import { tableNames } from "./tableSet";
 import { useLedgerActions } from "./useLedgerActions";
 import { useIsPhone } from "./useMediaQuery";
 
-/** いまの状態で、次に押すことが多い 1 つ。残りは «そのほか» に入れる */
+/** いまの状態で、次に押すことが多い 1 つ。残りは 「その他」 に入れる */
 const NEXT_ACTION: Partial<Record<Reservation["status"], readonly ReservationAction[]>> = {
 	hold: ["confirm"],
 	requested: ["confirm", "decline"],
@@ -101,6 +102,7 @@ export function ReservationPanel({
 		<aside
 			aria-label={title}
 			data-testid="reservation-panel"
+			data-side-panel
 			className="flex w-panel shrink-0 flex-col border-l border-line bg-surface">
 			<header className="flex items-start gap-1 py-2 pr-2 pl-4">
 				<h2
@@ -261,7 +263,7 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 	);
 }
 
-/** 状態を変えるボタン。次に押すことの多い手を前に、残りを «そのほか» に */
+/** 状態を変えるボタン。次に押すことの多い手を前に、残りを 「その他」 に */
 export function ReservationActions({
 	state,
 	reservation,
@@ -280,6 +282,7 @@ export function ReservationActions({
 	const { run } = useLedgerActions(state.serviceDate);
 	const today = useToday();
 	const [isCancelling, setIsCancelling] = useState(false);
+	const [isSeating, setIsSeating] = useState(false);
 	const base = { lockNo: reservation.lockNo };
 	const name = useGuestLabel()(reservation);
 	const commandOf = (key: ReservationAction): LedgerCommand => ({
@@ -303,6 +306,7 @@ export function ReservationActions({
 		.filter((key) => canPress(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
 	const press = (key: ReservationAction) => {
 		if (key === "cancel") return setIsCancelling(true);
+		if (key === "seat" && needsTable(state, reservation)) return setIsSeating(true);
 		void run(commandOf(key), { done: `${name}: ${action(key)}` });
 	};
 	const next = (NEXT_ACTION[reservation.status] ?? []).filter((key) => allowed.includes(key));
@@ -404,6 +408,7 @@ export function ReservationActions({
 					{canWrite ? t("edit") : t("openFull")}
 				</LinkButton>
 			)}
+			<SeatPicker state={state} reservation={reservation} isOpen={isSeating} onClose={() => setIsSeating(false)} />
 			<CancelDialog
 				name={name}
 				isOpen={isCancelling}

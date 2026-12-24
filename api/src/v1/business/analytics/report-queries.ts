@@ -2,7 +2,7 @@ import type { Groups, Sales } from '@shared/contracts/analytics';
 import { FULL_REASONS, type Span } from '@shared/domain/analytics';
 import { Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
-import { dateSql, VISITED } from './store-day';
+import { dateSql, type StoreDay, VISITED } from './store-day';
 
 const { sql } = Prisma;
 
@@ -12,6 +12,9 @@ export const inSpan = (storeId: string, { from, to }: Span) =>
 
 /** 店舗が一度でも受けた予約と飛び込み。確定の前に取りやめたものと、押し間違いで消したものは入れない */
 export const BOOKED = sql`res.confirmed_at IS NOT NULL AND res.status <> 'deleted'`;
+/** 来店の時。営業日の 0 時から数えるので、翌 1 時は 25 になる */
+export const hourSql = (day: StoreDay) =>
+  sql`floor(extract(epoch FROM (res.start_at AT TIME ZONE ${day.timeZone}) - res.service_date) / 3600)::int`;
 export const IS_VISITED = sql`res.status IN ${VISITED}`;
 /** 来店か無断キャンセルのどちらかになった予約。飛び込みには無断キャンセルが無いので入れない */
 export const IS_NO_SHOW_BASE = sql`res.source <> 'walk_in' AND (res.status = 'no_show' OR ${IS_VISITED})`;

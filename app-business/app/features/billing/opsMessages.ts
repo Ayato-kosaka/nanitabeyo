@@ -19,6 +19,7 @@ export const billingOpsMessages = defineMessages({
 	noHeld: "保留中の還元はありません",
 	reason_new_accounts: "登録直後の会員による利用が、同じ月に集中しています",
 	reason_rapid: "短い時間に、クーポンを利用した会計が続いています",
+	reservationCode: "予約番号",
 	visitDate: "来店日",
 	party: "人数",
 	partyValue: "{n} 名",

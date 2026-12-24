@@ -129,6 +129,12 @@ export const API_ERROR_STATUS = {
 	COUPON_NOT_USABLE: 409,
 	/** もう予約に付いているクーポンの条件は変えられない。写して新しく作る */
 	COUPON_IN_USE: 409,
+	/** 投稿の募集の状態が、操作できる状態ではない（ほかの人が先に進めた） */
+	CAMPAIGN_NOT_IN_STATE: 409,
+	/** 同じ店舗の募集と期間が重なる */
+	CAMPAIGN_OVERLAPS: 409,
+	/** 支払う前に、募集の期間が残り少なくなった */
+	CAMPAIGN_PERIOD_PASSED: 409,
 	/** お金の状態が、押したときと変わっていた（もう請求した・免除した・返した） */
 	PAYMENT_STATE_CHANGED: 409,
 	/** 前の請求が決済会社の返事待ち */
@@ -138,6 +144,12 @@ export const API_ERROR_STATUS = {
 	// 形は正しいが、規則に合わない
 	/** クーポンの条件が規則に合わない（景品の上限など）。details.problems に全部入る */
 	COUPON_INVALID: 422,
+	/** 募集の期間が規則に合わない。details.problem に理由（shared/domain/ads/campaign.ts） */
+	CAMPAIGN_PERIOD_INVALID: 422,
+	/** 予算が範囲の外。details.minimum と details.maximum */
+	CAMPAIGN_BUDGET_INVALID: 422,
+	/** 案内文に、評価や文言の指定がある。details.demands に種類 */
+	CAMPAIGN_HAS_DEMANDS: 422,
 	PIN_LENGTH: 422,
 	PIN_TOO_SIMPLE: 422,
 	STAFF_PIN_WRONG: 422,
@@ -175,6 +187,8 @@ export const API_ERROR_STATUS = {
 	MESSAGE_NO_CONTACT: 422,
 	/** ほかの端末か送り直しで、通話が先へ進んでいた。いまの会話を読み直す */
 	VOICE_CALL_MOVED_ON: 409,
+	/** 音声モデルを使ってよい量（1 日の件数・1 か月の分数と費用）の上限 */
+	VOICE_LIMIT_REACHED: 409,
 	/** つなぎ先が店の公開番号と同じ。電話が AI に戻り続ける */
 	VOICE_TRANSFER_LOOP: 422,
 	/** 店の確認の番号が違う。details.attemptsLeft に残りの回数 */
