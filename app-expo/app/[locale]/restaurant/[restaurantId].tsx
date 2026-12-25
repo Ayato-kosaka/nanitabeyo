@@ -39,7 +39,12 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 export default function RestaurantDetailScreen() {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
-	const { restaurantId, post } = useLocalSearchParams<{ restaurantId: string; post?: string }>();
+	const { restaurantId, post, coupon } = useLocalSearchParams<{
+		restaurantId: string;
+		post?: string;
+		/** #2234 店舗提案で押した特典のクーポン */
+		coupon?: string;
+	}>();
 	// #2194 どの投稿を見て来たか。予約の画面と同じ読み方で、形の違う値は無かったことにする
 	const { dishMediaId: fromPostId } = readBookingLink(new URLSearchParams({ post: post ?? "" }).toString());
 	const { lightImpact } = useHaptics();
@@ -238,6 +243,7 @@ export default function RestaurantDetailScreen() {
 					openingHours={openingHours}
 					profile={profile.profile}
 					store={store}
+					openCouponId={coupon}
 					onStoreAction={handleStoreAction}
 				/>
 			) : null}

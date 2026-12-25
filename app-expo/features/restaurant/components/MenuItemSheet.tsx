@@ -2,6 +2,7 @@ import type { PublicMenuItem } from "@shared/domain/menu";
 import { Image } from "expo-image";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import { BottomSheet } from "@/components/BottomSheet";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -73,7 +74,7 @@ export function MenuItemSheet({ item, onClose }: { item: PublicMenuItem; onClose
 					{item.isSoldOut ? i18n.t("Restaurant.detail.menu.soldOut") : menuPriceText(item, format)}
 				</Text>
 				{item.description ? (
-					<Text {...localeTextProps(i18n.locale, styles.description)}>{item.description}</Text>
+					<ProseText {...localeTextProps(i18n.locale, styles.description)}>{item.description}</ProseText>
 				) : null}
 				{item.options.map((option) => (
 					<View key={`${option.kind}-${option.name}`} style={styles.option}>
@@ -85,9 +86,9 @@ export function MenuItemSheet({ item, onClose }: { item: PublicMenuItem; onClose
 					</View>
 				))}
 				{facts.map((line) => (
-					<Text key={line} {...localeTextProps(i18n.locale, styles.note)}>
+					<ProseText key={line} {...localeTextProps(i18n.locale, styles.note)}>
 						{line}
-					</Text>
+					</ProseText>
 				))}
 			</View>
 		</BottomSheet>

@@ -207,6 +207,8 @@ describe("deleteAccountUI", () => {
 	// #1629 ログイン済みならマイページに «アカウント管理» の行がある（入口が消えていないこと）
 	it("#1629 ログイン済みならマイページに «アカウント管理» の入口がある", async () => {
 		mockUser = { id: "user-1", is_anonymous: false };
+		// 投稿の募集と報酬の対象か（`useHasRewards`）の問い合わせ
+		mockCallBackend.mockResolvedValueOnce({ isAvailable: false });
 
 		let renderer: TestRenderer.ReactTestRenderer | undefined;
 		await act(async () => {

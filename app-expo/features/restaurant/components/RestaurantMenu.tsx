@@ -11,7 +11,7 @@ import type { RestaurantListRow } from "@/features/map/components/tabs/Restauran
 import { menuPriceText, photosOf, picturedOf } from "@/features/restaurant/lib/menuView";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { SelectableChip } from "@/features/search/components/SelectableChip";
-import { BalancedText } from "@/components/BalancedText";
+import { BalancedText, ProseText } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
 
 const COLUMNS = 3;
@@ -148,11 +148,13 @@ function MenuLine({ item, onPress }: { item: PublicMenuItem; onPress: () => void
 			accessibilityRole="button"
 			testID="restaurant-menu-line">
 			<View style={themed.lineText}>
-				<Text {...localeTextProps(i18n.locale, [themed.name, item.isSoldOut && themed.faded])}>{item.name}</Text>
+				<BalancedText {...localeTextProps(i18n.locale, [themed.name, item.isSoldOut && themed.faded])}>
+					{item.name}
+				</BalancedText>
 				{item.description ? (
-					<Text {...localeTextProps(i18n.locale, themed.description)} numberOfLines={2}>
+					<ProseText {...localeTextProps(i18n.locale, themed.description)} numberOfLines={2}>
 						{item.description}
-					</Text>
+					</ProseText>
 				) : null}
 			</View>
 			<Text style={[themed.price, item.isSoldOut && themed.faded]}>
@@ -176,9 +178,9 @@ function MenuNote({ until, items }: { until: string | null; items: readonly Publ
 	return (
 		<View style={styles.note}>
 			{lines.map((line) => (
-				<Text key={line} {...localeTextProps(i18n.locale, themed.noteText)}>
+				<ProseText key={line} {...localeTextProps(i18n.locale, themed.noteText)}>
 					{line}
-				</Text>
+				</ProseText>
 			))}
 		</View>
 	);

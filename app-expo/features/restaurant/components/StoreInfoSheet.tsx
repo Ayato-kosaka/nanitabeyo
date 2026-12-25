@@ -5,6 +5,7 @@ import { AtSign, Copy, MapPin, MessageSquareWarning, Phone } from "lucide-react-
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ActionRow } from "@/components/ActionRow";
+import { BalancedText, ProseText } from "@/components/BalancedText";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -21,6 +22,14 @@ const SOCIAL_NAMES: Record<RestaurantProfileLinkKind, string> = {
 	facebook: "Facebook",
 };
 
+type ProfileLink = GetRestaurantProfileResponse["links"][number];
+
+/** どのアカウントを開くか。URL から読み取れない場合は表示しない */
+const accountOf = ({ kind, url }: ProfileLink): string | undefined => {
+	const name = /^https:\/\/[^/]+\/@?([\w.]+)\/?(?:\?.*)?$/.exec(url)?.[1];
+	return name && kind !== "facebook" ? `@${name}` : undefined;
+};
+
 type Props = {
 	restaurantId: string;
 	restaurantName: string;
@@ -30,7 +39,7 @@ type Props = {
 	photos: readonly PublicPhoto[];
 	onCopyAddress: () => void;
 	onCall: () => void;
-	onOpenLink: (link: GetRestaurantProfileResponse["links"][number]) => void;
+	onOpenLink: (link: ProfileLink) => void;
 	onOpenPhoto: (index: number) => void;
 	onClose: () => void;
 };
@@ -85,6 +94,7 @@ export function StoreInfoSheet({
 						key={link.kind}
 						icon={AtSign}
 						text={SOCIAL_NAMES[link.kind]}
+						note={accountOf(link)}
 						label={i18n.t("Restaurant.detail.contact.openSocial", {
 							name: restaurantName,
 							service: SOCIAL_NAMES[link.kind],
@@ -102,8 +112,10 @@ export function StoreInfoSheet({
 					{news.map((item) => (
 						<View key={item.id} style={styles.news}>
 							<View style={styles.newsText}>
-								<Text {...localeTextProps(i18n.locale, styles.newsTitle)}>{item.title}</Text>
-								{item.body ? <Text {...localeTextProps(i18n.locale, styles.newsBody)}>{item.body}</Text> : null}
+								<BalancedText {...localeTextProps(i18n.locale, styles.newsTitle)}>{item.title}</BalancedText>
+								{item.body ? (
+									<ProseText {...localeTextProps(i18n.locale, styles.newsBody)}>{item.body}</ProseText>
+								) : null}
 							</View>
 							{item.image ? (
 								<Image source={{ uri: item.image.thumbUrl }} style={styles.newsImage} contentFit="cover" alt="" />

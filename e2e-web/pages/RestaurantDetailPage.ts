@@ -39,18 +39,20 @@ export class RestaurantDetailPage {
 	 * 検証するためだけに残している（決済が入るまで復活させない）
 	 */
 	readonly placeBidButton: Locator;
-	/**
-	 * 「Google マップで開く」ボタン。#1419 で **出さない** ことにしたので、これは «無いこと» を
-	 * 検証するためだけに残している（`placeBidButton` と同じ扱い）
-	 */
+	/** 「Google マップで開く」ボタン。すべての店舗に表示する（#1629） */
 	readonly googleMapsButton: Locator;
 	/** #2194 店名（本文側。ヘッダーのタイトルは画面名） */
 	readonly name: Locator;
-	/** #2194 上部の大きな写真・動画 */
-	readonly heroItems: Locator;
-	/** #2194 下に固定した主ボタン。電話がある店は «電話する»、無い店は «経路を見る» のどちらか 1 つ */
-	readonly callButton: Locator;
-	readonly directionsPrimaryButton: Locator;
+	/** #2235 画面の下に固定した「予約する」。ネット予約を受け付けている店舗だけに表示する */
+	readonly reserveButton: Locator;
+	/** #2235 ネット予約を受け付けていない店舗の「電話で予約する」の行と、その理由 */
+	readonly callToBookRow: Locator;
+	readonly bookingClosedReason: Locator;
+	/** #2235 特典の行と、押すと開くクーポンのシート */
+	readonly benefitRow: Locator;
+	readonly couponSheet: Locator;
+	/** #1666 営業時間の行。営業時間が分かる店舗だけに表示する */
+	readonly openingHours: Locator;
 	/** #1933 «この情報が違う» と、開いたシートの中身 */
 	readonly reportButton: Locator;
 	readonly reportValueInput: Locator;
@@ -98,9 +100,12 @@ export class RestaurantDetailPage {
 		this.placeBidButton = page.getByTestId("restaurant-detail-place-bid-button");
 		this.googleMapsButton = page.getByTestId("restaurant-detail-google-maps-button");
 		this.name = page.getByTestId("restaurant-detail-name");
-		this.heroItems = page.getByTestId("restaurant-detail-hero-item");
-		this.callButton = page.getByTestId("restaurant-detail-call-button");
-		this.directionsPrimaryButton = page.getByTestId("restaurant-detail-directions-primary-button");
+		this.reserveButton = page.getByTestId("restaurant-detail-reserve-button");
+		this.callToBookRow = page.getByTestId("restaurant-detail-call");
+		this.bookingClosedReason = page.getByTestId("restaurant-detail-booking-closed");
+		this.benefitRow = page.getByTestId("restaurant-detail-benefit");
+		this.couponSheet = page.getByTestId("restaurant-detail-coupons-sheet");
+		this.openingHours = page.getByTestId("restaurant-opening-hours");
 		this.reportButton = page.getByTestId("restaurant-detail-report-button");
 		this.reportValueInput = page.getByTestId("restaurant-report-value-input");
 		this.reportSubmitButton = page.getByTestId("restaurant-report-submit");

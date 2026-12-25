@@ -30,8 +30,7 @@ test.describe("店舗詳細（本物の API）", () => {
 		await detailPage.expectOpened();
 		await expect(detailPage.name).toHaveText(candidate.restaurantName);
 		await expect(detailPage.firstReviewTile).toBeVisible();
-		// 下の主ボタンは «電話があるか» が分かってから出る = profile を読み終えた印
-		await expect(detailPage.callButton.or(detailPage.directionsPrimaryButton)).toBeVisible();
+		await expect(detailPage.googleMapsButton).toBeVisible();
 
 		await expect
 			.poll(() => Object.fromEntries([...statuses].sort()))

@@ -139,7 +139,7 @@ const COUPON = {
 };
 const storeOf = (over: Partial<StorePage> = {}): StorePage => ({
 	onReserve: null,
-	isReservePaused: false,
+	closedReason: null,
 	coupons: [],
 	menus: null,
 	news: [],
@@ -237,10 +237,67 @@ describe("#2235 予約を受け付けている店舗", () => {
 		expect(allText()).toContain("3,000");
 	});
 
-	it("ネット予約を停止している間は、「予約する」の代わりに、停止中であることを伝える", async () => {
-		await render({ store: storeOf({ isReservePaused: true }) });
-		expect(byId("restaurant-detail-reserve-button")).toHaveLength(0);
-		expect(byId("restaurant-detail-paused")).toHaveLength(1);
+	it.each([
+		["paused", "Online booking is paused"],
+		["off", "Online booking isn't available"],
+	] as const)(
+		"ネット予約が %s の店舗では、「予約する」の代わりに、電話の行と理由を表示する",
+		async (closedReason, text) => {
+			const onStoreAction = jest.fn();
+			await render({ store: storeOf({ closedReason }), onStoreAction });
+			expect(byId("restaurant-detail-reserve-button")).toHaveLength(0);
+			expect(allText()).toContain("Book by phone");
+			expect(allText()).toContain("03-0000-1234");
+			expect(allText()).toContain(text);
+			await press("restaurant-detail-call");
+			expect(mockOpenUrl).toHaveBeenCalledWith("tel:+81300001234");
+			expect(onStoreAction).toHaveBeenCalledWith("phone_call");
+		},
+	);
+
+	it("電話番号の無い店舗では、理由だけを表示する", async () => {
+		await render({ store: storeOf({ closedReason: "off" }), profile: { ...PROFILE, phone: null } });
+		expect(byId("restaurant-detail-call")).toHaveLength(0);
+		expect(byId("restaurant-detail-booking-closed")).toHaveLength(1);
+	});
+
+	it("店舗提案の特典から来た場合は、そのクーポンを選んだ一覧を開いた状態で始まる。閉じた後は開き直さない", async () => {
+		jest.useFakeTimers();
+		try {
+			const coupons = ["1", "2"].map((id) => ({ ...COUPON, id })) as never;
+			const store = storeOf({ coupons, onReserve: jest.fn() });
+			// クーポンが届く前は、何も開かない
+			await render({ store: storeOf(), openCouponId: "2" });
+			await act(async () => void jest.runAllTimers());
+			expect(byId("restaurant-detail-coupons-sheet")).toHaveLength(0);
+
+			const update = (props: object) =>
+				act(async () => {
+					tree!.update(
+						<SelectedRestaurantDetails
+							restaurantEntry={buildEntry()}
+							profile={PROFILE}
+							store={store}
+							openCouponId="2"
+							{...props}
+						/>,
+					);
+				});
+			await update({});
+			await act(async () => void jest.runAllTimers());
+			expect(byId("restaurant-detail-coupons-sheet").length).toBeGreaterThan(0);
+			const chosen = tree!.root.findAll(
+				(node) => /^coupon-option-/.test(node.props?.testID ?? "") && node.props["aria-checked"] === true,
+			);
+			expect(new Set(chosen.map((node) => node.props.testID))).toEqual(new Set(["coupon-option-2"]));
+
+			await press("restaurant-detail-coupons-sheet-close");
+			await update({ store: { ...store } });
+			await act(async () => void jest.runAllTimers());
+			expect(byId("restaurant-detail-coupons-sheet")).toHaveLength(0);
+		} finally {
+			jest.useRealTimers();
+		}
 	});
 
 	it("カードには 1 件目と残りの件数だけを書く。押すと全件を並べ、1 つだけのボタンで、選んだ特典のまま予約へ進める", async () => {

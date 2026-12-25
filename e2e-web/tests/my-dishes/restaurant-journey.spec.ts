@@ -49,7 +49,7 @@ test.describe("店舗詳細までの通し（#2194）", () => {
 		await resultPage.restaurantButton.click();
 		await detailPage.expectOpened();
 		await expect(detailPage.name).toHaveText(MOCK_RESTAURANT_NAME);
-		await expect(detailPage.heroItems).toHaveCount(1);
+		await expect(detailPage.firstReviewTile).toBeVisible();
 
 		await detailPage.firstReviewTile.click();
 		await detailPage.expectFeedOpened();
@@ -64,20 +64,16 @@ test.describe("店舗詳細までの通し（#2194）", () => {
 		await expect(resultPage.restaurantButton).toBeVisible();
 	});
 
-	// ─ 主ボタンは 1 つ。電話が分かる店は電話、分からない店は経路 ─
-	test("電話の有無で下のボタンが決まる", async ({ appPage }) => {
+	// ─ #2235 ネット予約の受付は、店舗が登録している場合だけ表示する ─
+	test("登録の無い店舗では、地図の操作だけを表示し、予約と電話の操作を表示しない", async ({ appPage }) => {
 		const detailPage = new RestaurantDetailPage(appPage);
+		await mockRestaurantDetail(appPage, { withPhone: true, withOpeningHours: true });
 
-		await mockRestaurantDetail(appPage, { withPhone: true });
 		await detailPage.goto();
-		await expect(detailPage.callButton).toBeVisible();
-		await expect(detailPage.directionsPrimaryButton).toHaveCount(0);
-
-		// 後から登録した方が先に当たるので、同じページでもう一度呼べば差し替わる
-		await mockRestaurantDetail(appPage, { withPhone: false });
-		await detailPage.goto();
-		await expect(detailPage.directionsPrimaryButton).toBeVisible();
-		await expect(detailPage.callButton).toHaveCount(0);
+		await expect(detailPage.googleMapsButton).toBeVisible();
+		await expect(detailPage.openingHours).toBeVisible();
+		await expect(detailPage.reserveButton).toHaveCount(0);
+		await expect(detailPage.callToBookRow).toHaveCount(0);
 	});
 
 	// ─ 手順 ─

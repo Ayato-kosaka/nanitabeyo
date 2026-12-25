@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthProvider";
 import { useAPICall, type ApiError } from "@/hooks/useAPICall";
 import { isGuestUser } from "@/lib/authGuest";
 import i18n from "@/lib/i18n";
+import { isOffline } from "@/lib/isOffline";
 
 /** 投稿の募集と報酬の API（shared/contracts/ads.ts）を呼ぶ所 */
 export function useRewardsApi() {
@@ -31,9 +32,10 @@ export function useRewardsApi() {
 }
 
 export function rewardsProblem(error: unknown): string {
-	const { code, status }: Partial<ApiError> = typeof error === "object" && error !== null ? error : {};
-	if (code === "network_error") return i18n.t("Booking.errorOffline");
-	if (status !== undefined && status >= 500) return i18n.t("Booking.errorServer");
+	const { status }: Partial<ApiError> = typeof error === "object" && error !== null ? error : {};
+	if (isOffline(error)) return i18n.t("Booking.errorOffline");
+	// 0 は、時間内に応答が無かった場合
+	if (status === 0 || (status !== undefined && status >= 500)) return i18n.t("Booking.errorServer");
 	return i18n.t("Rewards.failed");
 }
 

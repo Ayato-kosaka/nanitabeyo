@@ -10,6 +10,7 @@
 （ ）は、店舗がその内容を登録しているときだけ加わる（`features/restaurant/storePage.ts`）。
 登録の無い店舗では、見出し・線・「準備中」のいずれも表示しない。
 登録のある店舗でも、カードに加えるのは高さ 40 の行だけにする（特典 1 行・営業時間 1 行・店舗情報 1 行）。
+ネット予約を受け付けていない店舗では、下端の「予約する」が無い代わりに、「電話で予約する」の行と理由が加わる。
 特典の 2 件目以降と曜日別の営業時間は、押した後に表示する。
 
 ⚠️ 表示してはいけないもの
@@ -31,8 +32,8 @@ import type { PublicMenuItem } from "@shared/domain/menu";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
-import { CalendarCheck, Gift, MapPin, MessageSquareWarning, Store, type LucideIcon } from "lucide-react-native";
-import React, { useCallback, useMemo, useState } from "react";
+import { CalendarCheck, Gift, MapPin, MessageSquareWarning, Phone, Store, type LucideIcon } from "lucide-react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { shallow } from "zustand/shallow";
@@ -63,6 +64,7 @@ import { buildTelUrl } from "@/features/restaurant/lib/telUrl";
 import { localeTextProps, withWritingDirection } from "@/features/restaurant/lib/writingDirection";
 import type { StorePage } from "@/features/restaurant/storePage";
 import { useHaptics } from "@/hooks/useHaptics";
+import { useContentWidth } from "@/hooks/useContentWidth";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import { BalancedText } from "@/components/BalancedText";
@@ -82,22 +84,32 @@ type SelectedRestaurantDetailsProps = {
 	profile?: GetRestaurantProfileResponse | null;
 	/** #2235 店舗が登録した内容。店舗側の機能を使っていない店舗では null */
 	store?: StorePage | null;
+	/** #2234 店舗提案で特典の行を押して来た。そのクーポンを選んだ一覧を開いた状態で始める */
+	openCouponId?: string | null;
 	/** #2194 地図・電話・サイトを開いた。店舗の分析へ送るのは画面（ルート） */
 	onStoreAction?: (action: StoreAction) => void;
 };
 
 type TabName = "posts" | "menu";
-type Sheet = { kind: "coupons" | "info" | "report" } | { kind: "item"; item: PublicMenuItem };
+type Sheet =
+	| { kind: "info" | "report" }
+	| { kind: "coupons"; couponId?: string }
+	| { kind: "item"; item: PublicMenuItem };
+
+/** iOS は、画面を開く動きの途中では案内（モーダル）を開けない */
+const OPENING_MS = Platform.OS === "ios" ? 500 : 0;
 
 export function SelectedRestaurantDetails({
 	restaurantEntry,
 	openingHours = null,
 	profile = null,
 	store = null,
+	openCouponId = null,
 	onStoreAction,
 }: SelectedRestaurantDetailsProps) {
 	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
+	const contentWidth = useContentWidth();
 	const insets = useSafeAreaInsets();
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
@@ -260,6 +272,22 @@ export function SelectedRestaurantDetails({
 
 	const coupons = page?.coupons ?? [];
 	const handleReserve = page?.onReserve ?? null;
+	// クーポンは画面を開いた後に届く。届いてから 1 回だけ開き、閉じた後は開き直さない
+	const hasCoupons = coupons.length > 0;
+	const [openedMs] = useState(Date.now);
+	const hasOpenedCoupon = useRef(false);
+	useEffect(() => {
+		if (!openCouponId || !hasCoupons || hasOpenedCoupon.current) return;
+		const timer = setTimeout(
+			() => {
+				hasOpenedCoupon.current = true;
+				// 先に別の案内を開いている場合は、置き換えない
+				setSheet((now) => now ?? { kind: "coupons", couponId: openCouponId });
+			},
+			Math.max(0, openedMs + OPENING_MS - Date.now()),
+		);
+		return () => clearTimeout(timer);
+	}, [openCouponId, hasCoupons, openedMs]);
 	const hoursNode = <RestaurantOpeningHours hours={openingHours} isCompact={page !== null} timeZone={page?.timeZone} />;
 
 	const header = (
@@ -300,7 +328,7 @@ export function SelectedRestaurantDetails({
 						icon={<MapPin size={20} color={colors.brand} />}
 						labelStyle={{ color: colors.brand }}
 						isLabelFitted
-						contentStyle={styles.mapButton}
+						contentStyle={contentWidth < 375 ? styles.mapButton : undefined}
 						colors={[colors.brandTint, colors.brandTint]}
 						shadowColor="transparent"
 						borderRadius={8}
@@ -333,10 +361,19 @@ export function SelectedRestaurantDetails({
 						onPress={() => openSheet({ kind: "info" })}
 						testID="restaurant-detail-info"
 					/>
-					{/* 「予約する」が無い理由を示す。再開の時期と電話番号は、店舗情報と予約の画面にある */}
-					{page.isReservePaused ? (
-						<Text {...localeTextProps(locale, styles.paused)} testID="restaurant-detail-paused">
-							{i18n.t("Booking.pausedShort")}
+					{/* 「予約する」の代わり。電話番号の無い店舗では、理由だけを示す。再開の時期は予約の画面にある */}
+					{page.closedReason && phone ? (
+						<CardRow
+							icon={Phone}
+							label={i18n.t("Booking.callToBook")}
+							note={phone.display}
+							onPress={handleCall}
+							testID="restaurant-detail-call"
+						/>
+					) : null}
+					{page.closedReason ? (
+						<Text {...localeTextProps(locale, styles.closedReason)} testID="restaurant-detail-booking-closed">
+							{i18n.t(`Booking.${page.closedReason}Title`)}
 						</Text>
 					) : null}
 				</View>
@@ -394,6 +431,7 @@ export function SelectedRestaurantDetails({
 			{sheet?.kind === "coupons" ? (
 				<CouponSheet
 					coupons={coupons}
+					initialId={sheet.couponId}
 					onBook={
 						handleReserve
 							? (couponId) => {
@@ -533,16 +571,17 @@ const createStyles = (c: Palette) =>
 			fontSize: 12,
 			color: c.textMuted,
 		},
-		// 幅 360 の端末でも「Google マップで開く」を 1 行に収める
+		// 幅 360 の端末だけ、「Google マップで開く」を 1 行に収めるために詰める
 		mapButton: { gap: 8, paddingHorizontal: 12 },
 		// カードの内側の余白と、行の高さ 40 が持つ余白が重なるため、上下を詰める
 		rows: { marginTop: 4, marginBottom: -10 },
 		cardRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 },
 		pressed: { opacity: 0.6 },
-		paused: { paddingTop: 4, fontSize: 13, lineHeight: 19, color: c.textSecondary },
+		// 行の名前（アイコン 16 と間隔 6 の右）にそろえる。下は、行の高さ 40 が持つ余白と同じだけ空ける
+		closedReason: { paddingStart: 22, paddingBottom: 10, fontSize: 12, lineHeight: 17, color: c.textSecondary },
 		cardRowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "500", color: c.textSecondaryStrong },
 		cardRowStrong: { fontWeight: "700", color: c.textStrong },
-		cardRowNote: { fontSize: 12, color: c.textSecondary },
+		cardRowNote: { fontSize: 13, color: c.textSecondary },
 		// #1933 誤りの報告。minHeight 44 はタップ領域の下限（#1671 で «押せない» を実機で確認している）
 		reportEntry: {
 			flexDirection: "row",

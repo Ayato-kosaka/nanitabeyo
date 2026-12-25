@@ -6,13 +6,14 @@ import type { PublicMenus, PublicNews, PublicPhoto } from "@shared/contracts/men
  *
  * 【設計】店舗詳細の基本形は «店舗のカード 1 枚 + みんなの投稿»。登録がある店舗にだけ、
  * 特典の行・「店舗情報」の行・「メニュー」のタブ・下端の「予約する」が加わる。
+ * ネット予約を受け付けていない店舗では、「予約する」の代わりに「電話で予約する」の行と理由を表示する。
  * 店舗側の機能を使っていない店舗では null を渡し、基本形のまま表示する。
  */
 export type StorePage = {
 	/** 予約を受け付けている店舗だけ。特典から進む場合は、その ID を渡す */
 	onReserve: ((couponId?: string) => void) | null;
-	/** 店舗が、ネット予約の受付を一時的に停止している */
-	isReservePaused: boolean;
+	/** ネット予約を受け付けていない理由。一時的な停止（paused）か、受付なし（off）。受付中・不明の場合は null */
+	closedReason: "paused" | "off" | null;
 	/** 1 件目をカードに表示する。並びは `sortCoupons` */
 	coupons: readonly PublicCoupon[];
 	/** 店舗のタイムゾーン。予約の受付から分かる場合だけ */
