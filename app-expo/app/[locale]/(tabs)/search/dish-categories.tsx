@@ -45,7 +45,7 @@ import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import { useScreenTrace } from "@/hooks/useScreenTrace";
 import { makeDishMediaEntriesKey } from "@/features/dishMedia/utils/dishMediaEntriesKey";
-import { BalancedText } from "@/components/BalancedText";
+import { ProseText } from "@/components/BalancedText";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useCreateDishCategoryGroupVote } from "@/features/dishCategoryGroupVotes/hooks/useCreateDishCategoryGroupVote";
 import { useDishCategoriesTutorial } from "@/features/dishCategories/hooks/useDishCategoriesTutorial";
@@ -968,7 +968,7 @@ export default function DishCategoriesScreen() {
 			)}
 
 			{/* #674 【仕様】サブコピー */}
-			<BalancedText style={styles.subCopy}>{i18n.t("DishCategories.subCopy")}</BalancedText>
+			<ProseText style={styles.subCopy}>{i18n.t("DishCategories.subCopy")}</ProseText>
 
 			{/* 中央のメイン領域（カルーセル＋サムネイル） */}
 			<View style={styles.main}>
