@@ -59,9 +59,9 @@ async function shoot(page: Page, name: string): Promise<void> {
 	await test.info().attach(name, { body, contentType: "image/png" });
 	await page.setViewportSize(size);
 }
-/** 1 行に収まらない名称には、文節の位置で改行が入る。改行の位置によらず一致させる */
+/** 1 行に収まらない名称には、文節の位置で改行が入り、空白は改行に置き換わる。改行の位置によらず一致させる */
 const nameOf = (name: string) =>
-	new RegExp([...name].map((char) => char.replace(/[.*+?^${}()|[\]\\]/, "\\$&")).join("\\s*"));
+	new RegExp([...name.replace(/\s/g, "")].map((char) => char.replace(/[.*+?^${}()|[\]\\]/, "\\$&")).join("\\s*"));
 /** どの幅・言語でも、横にはみ出さない */
 const expectNoOverflow = async (page: Page) =>
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
