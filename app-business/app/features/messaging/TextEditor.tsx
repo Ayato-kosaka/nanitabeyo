@@ -115,7 +115,7 @@ export function TextEditor({
 		setDraft({ ...draft, body: draft.body.slice(0, at) + token + draft.body.slice(at) });
 	};
 	return (
-		<div className="grid gap-x-8 gap-y-6 xl:grid-cols-2">
+		<div className="grid gap-x-6 gap-y-6 xl:grid-cols-2">
 			<div className="flex flex-col gap-5">
 				{channel === "email" && (
 					<Field label={t("subject")} error={errorOf(true)}>
@@ -160,7 +160,7 @@ export function TextEditor({
 				<h3 className="text-body font-semibold">{t("preview")}</h3>
 				<div
 					lang={language}
-					className="flex flex-col gap-3 rounded-l border border-line-strong bg-surface-2 p-4 [overflow-wrap:anywhere]">
+					className="flex flex-col gap-3 rounded-m border border-line bg-surface-2 p-4 [overflow-wrap:anywhere]">
 					{preview.subject && <p className="border-b border-line-strong pb-3 text-body font-bold">{preview.subject}</p>}
 					<p className="text-body whitespace-pre-line">{preview.body}</p>
 				</div>

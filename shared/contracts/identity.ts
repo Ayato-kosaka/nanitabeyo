@@ -26,7 +26,7 @@ export type StoreSummary = {
 	timeZone: string;
 	/** 営業日が切り替わる時刻。台帳の設定と DB と同じ 24 時を過ぎた形で、29 なら翌朝 5 時まで前の日 */
 	dayEndHour: number;
-	/** 受付箱の「まだ見ていない」件数 */
+	/** 受付管理の未対応の件数。受信の通知（新しい予約・変更・キャンセル）は含めない */
 	openInboxCount: number;
 };
 /** `GET /v1/business/me` */

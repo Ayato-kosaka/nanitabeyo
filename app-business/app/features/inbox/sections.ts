@@ -1,5 +1,11 @@
 import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
-import type { InboxItem, InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
+import {
+	INBOX_NOTICE_KINDS,
+	type InboxItem,
+	type InboxKind,
+	type LedgerState,
+	type Reservation,
+} from "@shared/domain/ledger/types";
 import type { BadgeTone } from "../../ui";
 
 /** 上から順に出す。待たせている人がいるもの → 放っておくと困るもの → 知らせだけのもの */
@@ -20,7 +26,7 @@ export const SECTIONS = {
 		"pos_match",
 		"ai_proposal",
 	],
-	news: ["new", "changed", "cancelled", "waitlist"],
+	news: INBOX_NOTICE_KINDS,
 } as const satisfies Record<string, readonly InboxKind[]>;
 export type SectionKey = keyof typeof SECTIONS;
 /** 種別のラベルの色。受付管理とホームで同じにする */

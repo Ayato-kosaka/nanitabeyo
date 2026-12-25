@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { OrganizationAgreement } from "@shared/contracts/company";
 import { useT } from "../../lib/i18n";
 import { useMe } from "../../lib/store";
-import { Badge, Button, Field, Input, Notice, Section, showToast } from "../../ui";
+import { Badge, Button, Field, Input, List, Notice, Section, showToast } from "../../ui";
 import { orgPath, useSend } from "./api";
 import { companyMessages } from "./companyMessages";
 import type { useWhen } from "./when";
@@ -37,7 +37,7 @@ export function AgreementsSection({
 		<Section title={t("agreements")}>
 			{waiting.some((item) => item.isUpdated) && <Notice tone="warn">{t("updatedNote")}</Notice>}
 			{agreements.some((item) => item.version.endsWith("draft")) && <Notice>{t("draft")}</Notice>}
-			<div className="divide-y divide-line border-y border-line">
+			<List as="div">
 				{agreements.map((item) => (
 					<details key={item.kind} className="group">
 						<summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 py-2">
@@ -63,7 +63,7 @@ export function AgreementsSection({
 						</div>
 					</details>
 				))}
-			</div>
+			</List>
 			{waiting.length > 0 &&
 				(canSign ? (
 					<div className="flex flex-col gap-4 pt-2">

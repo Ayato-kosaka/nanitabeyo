@@ -4,7 +4,8 @@ export const menuMessages = defineMessages(
 	{
 		title: "メニュー",
 		lead: "編集した内容は、なに食べよの店舗ページに表示されます。",
-		create: "メニューの作成",
+		create: "メニューを作成する",
+		createTitle: "メニューの作成",
 		emptyTitle: "メニューはありません",
 		emptyBody:
 			"メニューを作成して品目を登録すると、店舗ページに掲載できます。現在のメニューの文章を貼り付けて登録することもできます。",
@@ -75,7 +76,7 @@ export const menuMessages = defineMessages(
 		scheduledNotice: "{when} に公開されます。公開までの変更も反映されます。",
 		more: "ほかの操作",
 		editInfo: "メニュー名と期間を編集する",
-		addSection: "カテゴリの追加",
+		addSection: "カテゴリを追加する",
 		paste: "文章を貼り付けて登録する",
 		reorder: "並べ替える",
 		reorderDone: "並べ替えを終了する",
@@ -360,7 +361,8 @@ export const menuMessages = defineMessages(
 	{
 		title: "Menus",
 		lead: "What you edit here appears on your store page.",
-		create: "New menu",
+		create: "Create a menu",
+		createTitle: "New menu",
 		emptyTitle: "No menus yet",
 		emptyBody: "Create one and add items to show it on your page. You can also paste text from your current menu.",
 		notLinkedTitle: "You can't create menus yet",

@@ -114,7 +114,7 @@ export default function MenusScreen() {
 function Groups({ list, canEdit }: { list: MenuList; canEdit: boolean }) {
 	const t = useT(menuMessages);
 	return (
-		<div>
+		<div className="flex flex-col gap-5">
 			{MENU_STATUSES.map((status) => {
 				const menus = list.menus.filter((menu) => menu.status === status);
 				if (menus.length === 0) return null;

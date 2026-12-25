@@ -117,6 +117,17 @@ describe('事業者と店を作る', () => {
     expect(actions[1].request_id).not.toBeNull();
   });
 
+  it('受付管理の件数に、受信の通知を含めない', async () => {
+    const store = await createTestStore(api);
+    await api.db.inbox_items.createMany({
+      data: ['new', 'changed', 'cancelled', 'waitlist', 'request'].map(
+        (kind) => ({ store_id: store.storeId, kind }),
+      ),
+    });
+    const { data } = await store.owner.call<Me>('get', '/v1/business/me');
+    expect(data.stores.map((one) => one.openInboxCount)).toEqual([1]);
+  });
+
   it('同時に 5 回作っても 1 つ', async () => {
     const me = login();
     const input = { id: randomUUID(), name: '同時', memberName: '佐藤' };

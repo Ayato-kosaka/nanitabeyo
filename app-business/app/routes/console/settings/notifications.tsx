@@ -105,13 +105,13 @@ function Settings({ storeId, settings }: { storeId: string; settings: AlertSetti
 			</Section>
 			{(["reservation", "operation"] as const).map((group) => (
 				<Section key={group} title={t(group === "reservation" ? "groupReservation" : "groupOperation")}>
-					<div className="divide-y divide-line border-y border-line">
+					<List as="div">
 						{rules
 							.filter((rule) => rule.group === group && isKnownAlertEvent(rule.event))
 							.map((rule) => (
 								<Rule key={rule.event} storeId={storeId} rule={rule} defaultDailyMinute={settings.defaultDailyMinute} />
 							))}
-					</div>
+					</List>
 				</Section>
 			))}
 			{editing && (

@@ -65,7 +65,7 @@ function Help({ onOpen }: { onOpen: (id: string) => void }) {
 			<LineDown />
 			{canAsk && <Threads />}
 			<Section title={t("faq")}>
-				<div className="divide-y divide-line border-y border-line">
+				<List as="div">
 					{QUESTIONS.map((key) => (
 						<details key={key} className="group">
 							<summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 py-2 text-body font-semibold">
@@ -77,7 +77,7 @@ function Help({ onOpen }: { onOpen: (id: string) => void }) {
 							<p className="max-w-read pb-4 text-body text-ink-2">{faq(`${key}A`)}</p>
 						</details>
 					))}
-				</div>
+				</List>
 			</Section>
 			{isAsking && <AskSheet from={from} onClose={() => setIsAsking(false)} onSent={onOpen} />}
 		</Page>

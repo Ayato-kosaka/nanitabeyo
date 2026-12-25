@@ -295,9 +295,12 @@ const PATTERNS = SCREENS.map((screen) => ({
 }));
 
 /** `/app/<店>/guests/123` や `/app/org/members` から画面を引く。決まった道を、ID の入る道より先に当てる */
+/** 店舗にも会社にも属さない画面（個人設定・通知・ヘルプ・利用開始）。店舗の id と取り違えない */
+const PERSONAL = new Set(["me", "help", "notifications", "start"]);
+
 export function findScreen(pathname: string): Screen | null {
 	const [, app, head, ...rest] = pathname.replace(/\/+$/, "").split("/");
-	if (app !== "app" || !head) return null;
+	if (app !== "app" || !head || PERSONAL.has(head)) return null;
 	const scope = head === "org" ? "org" : "store";
 	const path = rest.join("/");
 	const matches = PATTERNS.filter(({ screen, pattern }) => screen.scope === scope && pattern.test(path));

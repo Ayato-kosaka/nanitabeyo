@@ -63,7 +63,7 @@ export function OrgPage({
 				)
 			}>
 			{/* 会社を替えたら、開いていた窓と打ちかけの入力を持ち越さない */}
-			<div key={current.id}>
+			<div key={current.id} className="flex min-w-0 flex-col gap-5">
 				<LineDown />
 				{children(organization)}
 			</div>

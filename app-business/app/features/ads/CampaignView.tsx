@@ -364,7 +364,7 @@ function Results({
 					columns={columns}
 					rows={campaign.postList}
 					rowKey={(post) => post.dishMediaId}
-					empty={<p className="border-y border-line py-3 text-body text-ink-3">{t("postListEmpty")}</p>}
+					empty={<p className="text-data text-ink-3">{t("postListEmpty")}</p>}
 				/>
 			</Section>
 		</>

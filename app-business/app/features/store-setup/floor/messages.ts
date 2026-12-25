@@ -26,6 +26,7 @@ export const floorMessages = defineMessages(
 		selected: "選択中の卓",
 		selectedMany: "{n}卓を選択しています",
 		nothingSelected: "卓を選択すると、ここで編集できます。",
+		detail: "卓の詳細",
 		name: "卓名",
 		seatType: "席種",
 		area: "エリア",

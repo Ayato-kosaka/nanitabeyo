@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatPhone } from "../../../lib/phone";
 import { formatMinute } from "../../../lib/time";
-import { Badge, Button, Checkbox, Notice, RadioList, Section } from "../../../ui";
+import { Badge, Button, Checkbox, List, Notice, RadioList, Section } from "../../../ui";
 import { FormError } from "../SettingsPage";
 import { CountList } from "./CountList";
 import { importMessages, skipMessages, VALUE_WORDS } from "./messages";
@@ -202,7 +202,7 @@ function Samples({ target, samples }: { target: ImportTarget; samples: ImportPre
 	const t = useT(importMessages);
 	return (
 		<Section title={t("sampleTitle")}>
-			<ul className="max-w-[48rem] divide-y divide-line border-y border-line">
+			<List>
 				{samples.map((sample) => (
 					<li key={sample.rowNo} className="flex flex-col gap-1 py-3">
 						<p className="flex flex-wrap items-center gap-2 text-body font-semibold">
@@ -235,7 +235,7 @@ function Samples({ target, samples }: { target: ImportTarget; samples: ImportPre
 						</dl>
 					</li>
 				))}
-			</ul>
+			</List>
 		</Section>
 	);
 }

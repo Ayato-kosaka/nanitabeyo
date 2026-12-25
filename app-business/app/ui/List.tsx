@@ -4,33 +4,38 @@ import { Link } from "react-router";
 import { cx } from "../lib/cx";
 import { FRAME, useSurface } from "./surface";
 
-/** 1px の線で区切った一覧。1 件ずつを枠で囲まない。画面の地の上では、一覧全体を白い面にする */
+/**
+ * 1px の線で区切った一覧。1 件ずつを枠で囲まない。画面の地の上では、一覧全体を白い面にする。
+ * 順番のある一覧は as="ol"、開閉する行や設定の行を並べるときは as="div"
+ */
 export function List({
 	label,
 	children,
 	className,
 	testId,
+	as: Tag = "ul",
 }: {
 	label?: string;
 	children: ReactNode;
 	className?: string;
 	testId?: string;
+	as?: "ul" | "ol" | "div" | "dl";
 }) {
 	const surface = useSurface();
 	return (
-		<ul
+		<Tag
 			aria-label={label}
 			data-testid={testId}
 			data-flush={surface === "panel" || undefined}
 			className={cx(
 				"divide-y divide-line-row",
 				surface === "page" ? cx(FRAME, "overflow-hidden") : surface === "plain" && "border-y border-line-row",
-				// 画面ごとに書いた行（li）も、面の見出しと同じ左端にそろえる。ListRow は自分で余白を持つ
-				surface !== "plain" && "[&>li:not([data-row])]:px-[18px] max-md:[&>li:not([data-row])]:px-4",
+				// 画面ごとに書いた行も、面の見出しと同じ左端にそろえる。ListRow は自分で余白を持つ
+				surface !== "plain" && "[&>:not([data-row])]:px-[18px] max-md:[&>:not([data-row])]:px-4",
 				className,
 			)}>
 			{children}
-		</ul>
+		</Tag>
 	);
 }
 

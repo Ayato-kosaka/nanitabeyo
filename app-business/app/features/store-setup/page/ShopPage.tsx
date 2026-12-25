@@ -176,7 +176,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 					</Section>
 				)}
 			</div>
-			<aside aria-label={t("preview")} className="lg:sticky lg:top-16 lg:self-start">
+			<aside aria-label={t("preview")} className="lg:sticky lg:top-4 lg:self-start">
 				<Section title={t("preview")} description={page.isPublic ? undefined : t("previewDraft")}>
 					<GuestPreview page={page} hours={hours.data} />
 				</Section>

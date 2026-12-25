@@ -277,7 +277,7 @@ function Outcomes({ campaign }: { campaign: AdminCampaignDetail }) {
 				columns={columns}
 				rows={rows}
 				rowKey={(outcome) => outcome.id}
-				empty={<p className="border-y border-line py-3 text-body text-ink-3">{t("outcomesNone")}</p>}
+				empty={<p className="text-data text-ink-3">{t("outcomesNone")}</p>}
 			/>
 			{rows.length < sorted.length && (
 				<Button className="self-start" onClick={() => setIsAll(true)}>

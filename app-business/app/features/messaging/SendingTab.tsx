@@ -1,7 +1,7 @@
 import type { MessageSettings, MessageSettingsInput } from "@shared/contracts/messaging";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
-import { Field, FormStack, Input, SaveBar, Select, showToast, Switch } from "../../ui";
+import { Field, FormStack, Input, SaveBar, Section, Select, showToast, Switch } from "../../ui";
 import { useSend } from "../guests/request";
 import { messagingMessages } from "./messages";
 
@@ -41,33 +41,35 @@ export function SendingTab({ settings }: { settings: MessageSettings }) {
 	};
 	const hours = [...new Set([...HOURS, saved.remindHoursBefore])].sort((a, b) => a - b);
 	return (
-		<div className="max-w-[560px]">
-			<FormStack>
-				<Switch
-					label={t("remind")}
-					description={t("remindHint")}
-					checked={draft.remindEnabled}
-					onChange={(remindEnabled) => setDraft({ ...draft, remindEnabled })}
-				/>
-				{draft.remindEnabled && (
-					<Field label={t("remindWhen")} hint={t("remindNote")} className="max-w-72">
-						<Select
-							value={String(draft.remindHoursBefore)}
-							onChange={(next) => setDraft({ ...draft, remindHoursBefore: Number(next) })}
-							options={hours.map((value) => ({ value: String(value), label: label(value) }))}
+		<div className="max-w-[672px]">
+			<Section>
+				<FormStack>
+					<Switch
+						label={t("remind")}
+						description={t("remindHint")}
+						checked={draft.remindEnabled}
+						onChange={(remindEnabled) => setDraft({ ...draft, remindEnabled })}
+					/>
+					{draft.remindEnabled && (
+						<Field label={t("remindWhen")} hint={t("remindNote")} className="max-w-72">
+							<Select
+								value={String(draft.remindHoursBefore)}
+								onChange={(next) => setDraft({ ...draft, remindHoursBefore: Number(next) })}
+								options={hours.map((value) => ({ value: String(value), label: label(value) }))}
+							/>
+						</Field>
+					)}
+					<Field label={t("replyTo")} hint={t("replyToHint")} error={isTried ? error : null}>
+						<Input
+							type="email"
+							inputMode="email"
+							autoComplete="off"
+							value={draft.replyToEmail}
+							onChange={(event) => setDraft({ ...draft, replyToEmail: event.target.value })}
 						/>
 					</Field>
-				)}
-				<Field label={t("replyTo")} hint={t("replyToHint")} error={isTried ? error : null}>
-					<Input
-						type="email"
-						inputMode="email"
-						autoComplete="off"
-						value={draft.replyToEmail}
-						onChange={(event) => setDraft({ ...draft, replyToEmail: event.target.value })}
-					/>
-				</Field>
-			</FormStack>
+				</FormStack>
+			</Section>
 			<SaveBar
 				isDirty={isDirty}
 				isSaving={isBusy}

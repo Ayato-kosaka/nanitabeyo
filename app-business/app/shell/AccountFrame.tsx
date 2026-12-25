@@ -15,6 +15,7 @@ import { AccountMenu } from "./TopBar";
  *
  * 【設計】店舗の画面から開くので、直前に開いていた店舗の左の移動を同じ位置に出す。
  * 店舗を選ぶ前の画面と、店舗を持たない利用者には、左の移動を出さない（hasNav を渡さない）。
+ * 要対応の件数は店舗の台帳から数えるので、店舗の外の画面には出さない。
  */
 export function AccountFrame({ children, hasNav = false }: { children: ReactNode; hasNav?: boolean }) {
 	const t = useT(navMessages);
@@ -23,9 +24,7 @@ export function AccountFrame({ children, hasNav = false }: { children: ReactNode
 	const section = findScreen(pathname)?.section ?? null;
 	const rail = useRail(section);
 	const isWithNav = hasNav && store !== null;
-	const nav = isWithNav
-		? { items: navItemsOf(accessOf(store), store.id), activeSection: section, counts: { inbox: store.openInboxCount } }
-		: null;
+	const nav = isWithNav ? { items: navItemsOf(accessOf(store), store.id), activeSection: section } : null;
 	const root = store ? `/app/${store.id}` : "/app";
 	const canAdd = store?.permissions.includes("reservation:write");
 	return (
@@ -56,9 +55,7 @@ export function AccountFrame({ children, hasNav = false }: { children: ReactNode
 			</header>
 			<div className={nav ? "flex min-h-0 flex-1" : "contents"}>
 				{nav && <Rail {...nav} isOpen={rail.isOpen} onToggle={rail.toggle} />}
-				<main
-					id="main"
-					className={nav ? "relative min-h-0 min-w-0 flex-1 overflow-y-auto pb-nav md:pb-0" : "flex-1"}>
+				<main id="main" className={nav ? "relative min-h-0 min-w-0 flex-1 overflow-y-auto pb-nav md:pb-0" : "flex-1"}>
 					{nav && section === null ? (
 						<PageFrameContext value={{ crumbs: [{ label: t("home"), to: root }] }}>{children}</PageFrameContext>
 					) : (

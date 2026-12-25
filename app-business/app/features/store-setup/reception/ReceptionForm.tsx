@@ -312,7 +312,7 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 					</Section>
 					{impacts.length > 0 && <ImpactSection impacts={impacts} className="lg:hidden" />}
 				</div>
-				<aside aria-label={t("preview")} className="max-lg:hidden lg:sticky lg:top-16 lg:self-start">
+				<aside aria-label={t("preview")} className="max-lg:hidden lg:sticky lg:top-4 lg:self-start">
 					{impacts.length > 0 && <ImpactSection impacts={impacts} />}
 					<Section title={t("preview")}>{preview}</Section>
 				</aside>

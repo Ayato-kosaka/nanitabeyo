@@ -87,7 +87,7 @@ export function RecipientSheet({
 		<Sheet
 			isOpen
 			onClose={onClose}
-			title={recipient ? recipient.email : t("addRecipient")}
+			title={recipient ? recipient.email : t("addRecipientTitle")}
 			description={recipient?.memberName ? t("memberOf", { name: recipient.memberName }) : undefined}
 			footer={
 				<Button variant="primary" isBusy={isBusy && !isRemoving} onClick={() => void save()}>

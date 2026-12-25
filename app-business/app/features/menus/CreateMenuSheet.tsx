@@ -59,7 +59,7 @@ export function CreateMenuSheet({
 		<Sheet
 			isOpen={isOpen}
 			onClose={onClose}
-			title={t("create")}
+			title={t("createTitle")}
 			footer={
 				<Button variant="primary" isBusy={isBusy} onClick={() => void create()}>
 					{t("create")}

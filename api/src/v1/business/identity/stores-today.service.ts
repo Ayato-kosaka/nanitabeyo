@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Me, StoreToday } from '@shared/contracts/identity';
+import { INBOX_NOTICE_KINDS } from '@shared/domain/ledger/types';
 import { BusinessTransaction } from '../../../core/business';
 
 type Row = {
@@ -35,7 +36,8 @@ export class StoresTodayService {
     const rows = await this.transaction.db.$queryRaw<Row[]>`
       SELECT t.id AS store_id, t.service_date::text AS service_date,
         x.groups, x.covers, x.upcoming, x.unassigned,
-        (SELECT count(*)::int FROM booking.inbox_items i WHERE i.store_id = t.id AND i.status = 'open') AS open_inbox,
+        (SELECT count(*)::int FROM booking.inbox_items i
+          WHERE i.store_id = t.id AND i.status = 'open' AND i.kind <> ALL(${[...INBOX_NOTICE_KINDS]})) AS open_inbox,
         t.web_enabled, t.web_paused_until, t.is_store_paused,
         (SELECT count(*)::int FROM business.devices dev
           WHERE dev.store_id = t.id AND dev.revoked_at IS NULL AND dev.pending_count > 0) AS unsent_devices

@@ -106,7 +106,7 @@ export function CourseSheet({
 			<Sheet
 				isOpen
 				onClose={close}
-				title={t(course ? "edit" : "add")}
+				title={t(course ? "edit" : "addTitle")}
 				footer={
 					<Button variant="primary" isBusy={courses.isBusy} onClick={() => void save()}>
 						{t("save")}

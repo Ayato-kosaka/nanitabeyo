@@ -38,7 +38,7 @@ export function ExportsView() {
 				to: `/app/${store.id}/analytics/reservations${period ? `?${new URLSearchParams(period)}` : ""}`,
 				label: t("back"),
 			}}>
-			<div className="flex max-w-[960px] flex-col">
+			<div className="flex flex-col gap-5">
 				<Section title={t("choose")}>
 					<List>
 						{EXPORT_KINDS.map((kind) => {
@@ -123,7 +123,7 @@ function History() {
 						columns={columns}
 						rows={rows}
 						rowKey={(row) => row.id}
-						empty={<p className="border-y border-line py-3 text-body text-ink-3">{t("historyEmpty")}</p>}
+						empty={<p className="text-data text-ink-3">{t("historyEmpty")}</p>}
 					/>
 					{hasNextPage && (
 						<Button className="self-start" isBusy={isFetchingNextPage} onClick={() => void fetchNextPage()}>

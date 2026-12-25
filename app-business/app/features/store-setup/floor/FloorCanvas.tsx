@@ -128,7 +128,7 @@ export function FloorCanvas({
 		}),
 	);
 	return (
-		<div ref={ref} className="w-full overflow-auto overscroll-contain rounded-m border border-line-strong bg-canvas">
+		<div ref={ref} className="w-full overflow-auto overscroll-contain rounded-l border border-line bg-surface">
 			<div
 				role="group"
 				aria-label={t("mapLabel", { area: area.name })}
