@@ -5,7 +5,9 @@ import {
   type ImageWarning,
   MAX_IMAGE_BYTES,
 } from '@shared/contracts/storeMedia';
+import { MENU_PHOTO_RATIO } from '@shared/domain/menu';
 import {
+  type Focal,
   parseStoreImagePath,
   STORE_IMAGE_SIZES,
   storeImageDirectory,
@@ -40,6 +42,11 @@ export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return turn;
 }
 
+/** 縦長に切り抜いた写真の幅の上限。一般向けアプリは 1024px に縮めて表示する */
+const PORTRAIT_WIDTH = 1440;
+/** 切り抜いた後の高さがこれより小さいと、画面いっぱいに表示したときに粗く見える */
+const PORTRAIT_SMALL_BELOW = 1280;
+
 /** 文字を読み取るときの長い辺。これより大きくても、読み取りの側で縮められる */
 const READING_EDGE = 2560;
 
@@ -49,6 +56,25 @@ export type TakenImage = {
   height: number;
   warnings: ImageWarning[];
 };
+
+export type PortraitImage = Omit<TakenImage, 'path'> & { webp: Buffer };
+
+/** 縦横比 9:16 で切り抜く範囲。`focal` は残す位置で、CSS の object-position と同じ数え方 */
+export function portraitCrop(
+  { width, height }: { width: number; height: number },
+  focal: Focal,
+): { left: number; top: number; width: number; height: number } {
+  const isWide = width / height > MENU_PHOTO_RATIO;
+  const cropped = {
+    width: isWide ? Math.max(1, Math.round(height * MENU_PHOTO_RATIO)) : width,
+    height: isWide ? height : Math.max(1, Math.round(width / MENU_PHOTO_RATIO)),
+  };
+  return {
+    left: Math.round(((width - cropped.width) * focal.x) / 100),
+    top: Math.round(((height - cropped.height) * focal.y) / 100),
+    ...cropped,
+  };
+}
 
 /** 届いた画像 1 枚を、向きと大きさをそろえて置く。撮った場所などの付いてきた情報は、ここで消える */
 @Injectable()
@@ -82,6 +108,30 @@ export class ImageIntake {
       await this.files.save(storeImageFile(directory, size), resized);
     }
     return { path: storeImagePath(directory), width, height, warnings };
+  }
+
+  /** 料理の写真を、一般向けアプリの投稿と同じ縦長に切り抜いて渡す。置き場所は呼び出し側が決める */
+  async takePortrait(request: Request, focal: Focal): Promise<PortraitImage> {
+    const original = await readImage(request);
+    return oneAtATime(async () => {
+      const { warnings, ...size } = await inspect(original);
+      const crop = portraitCrop(size, focal);
+      const { data, info } = await open(original)
+        .rotate()
+        .extract(crop)
+        .resize({ width: PORTRAIT_WIDTH, withoutEnlargement: true })
+        .webp({ quality: 90 })
+        .toBuffer({ resolveWithObject: true });
+      return {
+        webp: data,
+        width: info.width,
+        height: info.height,
+        warnings: [
+          ...(crop.height < PORTRAIT_SMALL_BELOW ? (['small'] as const) : []),
+          ...warnings.filter((warning) => warning !== 'small'),
+        ],
+      };
+    });
   }
 
   /** 届いた画像を、どこにも置かずに渡す（メニュー表の読み取り）。向きをそろえた JPEG にする */

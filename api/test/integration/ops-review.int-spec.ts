@@ -302,7 +302,7 @@ describe('掲載内容の審査', () => {
     expect(await published(operator, store.storeId)).toEqual([]);
     expect(await alertsOf(store.owner)).toMatchObject([
       {
-        title: '写真の掲載を停止しました',
+        title: '店舗の写真の掲載を停止しました',
         body: expect.stringContaining('店舗と関係のない画像のため') as string,
         path: `/app/${store.storeId}/photos`,
       },

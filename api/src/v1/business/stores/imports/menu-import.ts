@@ -293,8 +293,7 @@ export class MenuImport implements ImportWriter {
       db.$queryRaw<{ id: string }[]>`
         SELECT i.id FROM unnest(${uuids(created)}) AS i(id)
         WHERE EXISTS (SELECT 1 FROM restaurant_menu_item_media m WHERE m.menu_item_id = i.id)
-          OR EXISTS (SELECT 1 FROM booking.courses c WHERE c.menu_item_id = i.id)
-          OR EXISTS (SELECT 1 FROM restaurant_menu_items x WHERE x.id = i.id AND x.image_path IS NOT NULL)`,
+          OR EXISTS (SELECT 1 FROM booking.courses c WHERE c.menu_item_id = i.id)`,
     ]);
     const inUse = new Set(used.map((row) => row.id));
     return rows.map(

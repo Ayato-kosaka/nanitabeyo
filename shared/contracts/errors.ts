@@ -164,6 +164,8 @@ export const API_ERROR_STATUS = {
 	STAFF_PIN_WRONG: 422,
 	/** 出す品が 1 つも無いメニューは公開できない */
 	MENU_EMPTY: 422,
+	/** 料理カテゴリーが未設定の品目は公開できない。details.itemIds に対象の品目 */
+	MENU_NEEDS_CATEGORY: 422,
 	/** メニュー・写真などの数の上限 */
 	TOO_MANY_ROWS: 422,
 	/** 画像として読めない（壊れている・画像ではない） */
@@ -177,7 +179,7 @@ export const API_ERROR_STATUS = {
 	VIDEO_NOT_SUPPORTED: 422,
 	/** 投稿が削除されているか、非公開になっている */
 	VIDEO_UNAVAILABLE: 422,
-	/** 品目も料理の種類も選んでいない投稿。どの料理の動画として出すかが決まらない */
+	/** 料理カテゴリーが決まっていない写真・動画。どの料理として表示するかが決まらない */
 	DISH_CATEGORY_REQUIRED: 422,
 	/** 店からの質問への答えが足りない・違う。details.problems に全部入る */
 	ANSWERS_INVALID: 422,

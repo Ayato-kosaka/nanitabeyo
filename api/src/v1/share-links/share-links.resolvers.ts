@@ -27,6 +27,7 @@ import {
 } from './share-links.preview-text';
 // #1511 退会したユーザーの投稿は共有リンクの OGP からも出さない
 import { NOT_AUTHORED_BY_DELETED_USER } from '../dish-media/deleted-user-filter';
+import { findUnlistedStorePhotoIds } from '../dish-media/store-photos';
 
 /** Resolver が返す、DB へ保存する形 */
 export type ResolvedShareTarget = {
@@ -125,6 +126,7 @@ export class ShareLinkTargetResolvers {
       },
       select: {
         id: true,
+        owner_store_id: true,
         thumbnail_path: true,
         dishes: {
           select: {
@@ -135,7 +137,10 @@ export class ShareLinkTargetResolvers {
       },
     });
 
-    if (!head) {
+    if (
+      !head ||
+      (await findUnlistedStorePhotoIds(this.prisma, [head])).has(head.id)
+    ) {
       // 「どの ID が無いか」は返さない。総当たりで存在判定させないため
       throw new NotFoundException('share target not found');
     }

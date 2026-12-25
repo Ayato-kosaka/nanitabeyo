@@ -738,6 +738,7 @@ export function buildMyDishesPageQuery(
     FROM dish_media dm2
     WHERE dm2.dish_id = p.dish_id
       AND dm2.deleted_at IS NULL
+      AND dm2.owner_store_id IS NULL -- #2247 店舗の写真を、利用者の記録の代表にしない
     ORDER BY dm2.created_at DESC, dm2.id DESC
     LIMIT 1
   ) fb ON p.own_media_id IS NULL
@@ -902,6 +903,7 @@ export function buildMyDishMapPinsQuery(
     FROM dish_media dm3
     WHERE dm3.dish_id = top.dish_id
       AND dm3.deleted_at IS NULL
+      AND dm3.owner_store_id IS NULL
     ORDER BY dm3.created_at DESC, dm3.id DESC
     LIMIT 1
   ) fb ON top.own_media_id IS NULL

@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { DeletedItem, MenuSummary } from '@shared/contracts/menus';
+import type {
+  DeletedItem,
+  DishCategoryChoice,
+  MenuSummary,
+} from '@shared/contracts/menus';
 import { taxRateAt, type TaxCategory } from '@shared/domain/billing';
 import {
   type AllergenStatus,
@@ -16,7 +20,7 @@ import {
 import { toServiceTime } from '@shared/domain/serviceDate';
 import { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, notFound, type Tx } from '../../../core/business';
-import { toStoreImage } from '../media/store-image-files';
+import { MenuPhotosService, STORE_PHOTOS } from './menu-photos.service';
 
 const ITEM = {
   restaurant_menu_item_options: {
@@ -24,6 +28,7 @@ const ITEM = {
     select: { kind: true, name: true, price_delta_amount: true },
   },
   dish_categories: { select: { id: true, labels: true, label_en: true } },
+  restaurant_menu_item_media: STORE_PHOTOS,
 } satisfies Prisma.restaurant_menu_itemsInclude;
 type ItemRow = Prisma.restaurant_menu_itemsGetPayload<{ include: typeof ITEM }>;
 
@@ -42,6 +47,7 @@ type SummaryRow = {
   sold_out_count: number;
   unpriced_count: number;
   unchecked_count: number;
+  uncategorized_count: number;
   updated_at: Date;
   lock_no: number;
 };
@@ -52,7 +58,10 @@ export const DELETED_ITEM_DAYS = 30;
 /** #2197 メニューの読み取り。店の画面と一般向けの口が、同じ行を同じ形で受け取る */
 @Injectable()
 export class MenuReader {
-  constructor(private readonly transaction: BusinessTransaction) {}
+  constructor(
+    private readonly transaction: BusinessTransaction,
+    private readonly photos: MenuPhotosService,
+  ) {}
 
   /** 店のいまの営業日。«今日だけ売り切れ» と期間は、暦の日ではなくこれで数える */
   async serviceDate(store: StoreClock): Promise<string> {
@@ -105,7 +114,8 @@ export class MenuReader {
           (count(*) FILTER (WHERE NOT is_available OR sold_out_on >= ${serviceDate}::date))::int AS sold_out_count,
           (count(*) FILTER (WHERE price_amount IS NULL AND takeout_price_amount IS NULL
             AND delivery_price_amount IS NULL AND price_note IS NULL))::int AS unpriced_count,
-          (count(*) FILTER (WHERE allergen_status = 'unchecked'))::int AS unchecked_count
+          (count(*) FILTER (WHERE allergen_status = 'unchecked'))::int AS unchecked_count,
+          (count(*) FILTER (WHERE dish_category_id IS NULL AND NOT is_hidden))::int AS uncategorized_count
         FROM restaurant_menu_items item WHERE item.menu_id = menu.id AND item.deleted_at IS NULL
       ) counts
       WHERE menu.owner_store_id = ${storeId}::uuid AND menu.deleted_at IS NULL
@@ -149,7 +159,7 @@ export class MenuReader {
         menuId: row.menu_id,
         ...toSection(row),
       })),
-      items: items.map((row) => toItem(row, serviceDate)),
+      items: items.map((row) => this.toItem(row, serviceDate)),
     };
   }
 
@@ -162,7 +172,7 @@ export class MenuReader {
       where: { id: { in: [...ids] }, deleted_at: null },
       include: ITEM,
     });
-    return rows.map((row) => toItem(row, serviceDate));
+    return rows.map((row) => this.toItem(row, serviceDate));
   }
 
   async deletedItems(menuId: string): Promise<DeletedItem[]> {
@@ -183,6 +193,11 @@ export class MenuReader {
       deletedMs: (row.deleted_at as Date).getTime(),
     }));
   }
+
+  private toItem = (row: ItemRow, serviceDate: string): MenuItem => ({
+    ...toItemFields(row, serviceDate),
+    photos: this.photos.toMenuPhotos(row.restaurant_menu_item_media),
+  });
 }
 
 const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
@@ -223,17 +238,23 @@ const toSummary = (row: SummaryRow): MenuSummary => {
     soldOutCount: row.sold_out_count,
     unpricedCount: row.unpriced_count,
     allergenUncheckedCount: row.unchecked_count,
+    uncategorizedCount: row.uncategorized_count,
     updatedMs: row.updated_at.getTime(),
     lockNo: row.lock_no,
   };
 };
 
-export const categoryName = (row: {
-  labels: Prisma.JsonValue;
-  label_en: string;
-}): string => (row.labels as Record<string, string> | null)?.ja || row.label_en;
+type CategoryLabels = { labels: Prisma.JsonValue; label_en: string };
+export const categoryName = (row: CategoryLabels): string =>
+  (row.labels as Record<string, string> | null)?.ja || row.label_en;
+export const toCategoryChoice = (
+  row: CategoryLabels & { id: string },
+): DishCategoryChoice => ({ id: row.id, name: categoryName(row) });
 
-const toItem = (row: ItemRow, serviceDate: string): MenuItem => ({
+const toItemFields = (
+  row: ItemRow,
+  serviceDate: string,
+): Omit<MenuItem, 'photos'> => ({
   id: row.id,
   menuId: row.menu_id,
   sectionId: row.section_id,
@@ -246,7 +267,6 @@ const toItem = (row: ItemRow, serviceDate: string): MenuItem => ({
   priceIncludesTax: row.price_includes_tax,
   isAlcohol: row.is_alcohol,
   priceNote: row.price_note,
-  image: toStoreImage(row.image_path),
   allergenStatus: row.allergen_status as AllergenStatus,
   allergens: row.allergens,
   mayContain: row.may_contain,
@@ -264,9 +284,7 @@ const toItem = (row: ItemRow, serviceDate: string): MenuItem => ({
   serveFromMinute: row.serve_from_minute,
   serveUntilMinute: row.serve_until_minute,
   translations: row.translations as Translations,
-  dishCategory: row.dish_categories
-    ? { id: row.dish_categories.id, name: categoryName(row.dish_categories) }
-    : null,
+  dishCategory: row.dish_categories && toCategoryChoice(row.dish_categories),
   options: row.restaurant_menu_item_options.map(
     (option): MenuOption => ({
       kind: option.kind as MenuOption['kind'],

@@ -18,7 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CourseList } from "@shared/contracts/courses";
 import type { MenuDetail } from "@shared/contracts/menus";
-import type { CreatedPhoto, PhotoList, UploadedImage } from "@shared/contracts/storeMedia";
+import type { CreatedPhoto, PhotoList, UploadedImage, UploadedMenuPhoto } from "@shared/contracts/storeMedia";
 import { required, signIn } from "./auth";
 import { MEMBERS, seedId } from "./ids";
 import { itemId, menuId, MENUS, STORE_PHOTOS } from "./menu";
@@ -65,12 +65,15 @@ async function addPhotos(shop: Shop, token: string): Promise<{ items: number; co
 
 	for (const menu of MENUS[shop.key]) {
 		const { items } = await call<MenuDetail>("GET", `/menus/${menuId(shop, menu.name)}`);
-		const plain = new Set(items.filter((item) => item.image === null).map((item) => item.id));
-		const changes: { id: string; set: { imagePath: string } }[] = [];
+		// 料理の写真は、料理カテゴリーのある品目にだけ登録できる
+		const plain = new Set(items.filter((item) => item.photos.length === 0 && item.dishCategory).map((item) => item.id));
+		const changes: { id: string; set: { photos: { uploadPath: string }[] } }[] = [];
 		for (const [section, dishes] of Object.entries(menu.sections)) {
 			for (const { name, photo } of dishes) {
 				const id = itemId(shop, menu.name, section, name);
-				if (photo && plain.has(id)) changes.push({ id, set: { imagePath: await upload(photo) } });
+				if (!photo || !plain.has(id)) continue;
+				const { uploadPath } = await call<UploadedMenuPhoto>("POST", "/media/menu-photos", picture(photo));
+				changes.push({ id, set: { photos: [{ uploadPath }] } });
 			}
 		}
 		if (changes.length > 0) await call("PATCH", "/menu-items", { items: changes });

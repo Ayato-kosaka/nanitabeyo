@@ -85,7 +85,13 @@ WITH
         d.category_id    AS category_id,
         nr.rest_geog     AS rest_geog,
         dm.created_at    AS media_created_at,
-        dm.video_duration_ms
+        dm.video_duration_ms,
+        
+  CASE
+    WHEN dm.owner_store_id IS NOT NULL THEN 1
+    WHEN dm.user_id IS NULL AND dm.render_type = 'stored' THEN 2
+    ELSE 0
+  END AS origin_rank
       FROM nearby_restaurants nr
       JOIN dishes d      ON d.restaurant_id = nr.restaurant_id
       JOIN dish_media dm ON dm.dish_id      = d.id
@@ -114,6 +120,25 @@ WITH
     WHERE dmee.dish_media_id = dm.id
       AND dmee.playback_status = 'not_playable'
   )
+  AND (dm.owner_store_id IS NULL OR EXISTS (
+    SELECT 1 
+    FROM restaurant_menu_item_media rmim
+    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
+      AND rmi.deleted_at IS NULL
+      AND NOT rmi.is_hidden
+    JOIN restaurant_menus rm ON rm.id = rmi.menu_id
+      AND rm.owner_store_id = dm.owner_store_id
+      AND rm.is_published
+      AND rm.deleted_at IS NULL
+    JOIN restaurant_profiles rp ON rp.restaurant_id = rm.restaurant_id
+      AND rp.owner_store_id = rm.owner_store_id
+      AND rp.is_published
+    WHERE rmim.dish_media_id = dm.id
+      AND rmi.is_available
+      AND (rmi.sold_out_on IS NULL OR rmi.sold_out_on < ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rm.valid_from IS NULL OR rm.valid_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rm.valid_until IS NULL OR rm.valid_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+  ))
 
         /* #288 / #1666 「営業時間が分かっていて、選んだ timeSlot には閉まっている」店は
            候補集合から除外する。closedRestaurantIds は JS 側で3値判定を済ませた結果
@@ -176,6 +201,17 @@ WITH
         ar.impr_total, ar.view_total, ar.skip_total, ar.completion_total,
         ar.watch_ms_total, ar.save_total, ar.like_total, ar.open_map_total,
         dar.avg_rating,
+        /* #2247 店舗の写真で、利用者の投稿を押しのけない。
+           - 同じ料理に投稿があれば、店舗の写真には «表示回数が少ない» 加点をしない
+           - 表示回数は、同じ料理の店舗の写真をまとめて 1 件として数える
+             （枚数を増やすほど、新着の枠と加点を取り続けられるのを防ぐ） */
+        fm.origin_rank = 1
+          AND bool_or(fm.origin_rank = 0) OVER (PARTITION BY fm.dish_id) AS yields_to_posts,
+        CASE
+          WHEN fm.origin_rank = 1
+            THEN SUM(COALESCE(ar.impr_total, 0)) OVER (PARTITION BY fm.dish_id, fm.origin_rank)
+          ELSE COALESCE(ar.impr_total, 0)
+        END AS novelty_impr_total,
         -- レート（イプシロン平滑）
         CASE
           WHEN ar.impr_total > 0 AND fm.video_duration_ms > 0
@@ -222,7 +258,8 @@ WITH
           (SELECT w_distance FROM weights) * EXP(- f.distance_km / (SELECT d0 FROM params)) +
           -- impr_total が少ない場合、正しくない可能性があるので、優先表示する。
           CASE
-            WHEN COALESCE(f.impr_total, 0) < 15 THEN (SELECT w_impr_total FROM weights)
+            WHEN f.yields_to_posts THEN 0.0
+            WHEN f.novelty_impr_total < 15 THEN (SELECT w_impr_total FROM weights)
             ELSE 0.0
           END +
           -- #440 【設計】dish_reviews の平均評価を正規化（1-5 を 0-1 に変換）してスコアに加算
@@ -241,7 +278,7 @@ WITH
         CASE
           WHEN 1 = 1
                -- AND pr.media_created_at >= (SELECT now_ts FROM params) - INTERVAL '7 days' -- 期間条件はユーザが集まるまで外す
-               AND COALESCE(pr.impr_total,0) < 100 THEN 'new'
+               AND pr.novelty_impr_total < 100 THEN 'new'
           ELSE 'regional'
         END AS bucket
       FROM pre_rank pr

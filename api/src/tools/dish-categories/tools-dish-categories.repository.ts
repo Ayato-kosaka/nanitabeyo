@@ -93,6 +93,7 @@ export class ToolsDishCategoriesRepository {
           category_id: categoryId,
         },
         deleted_at: null, // #1513 削除済みの投稿はカテゴリ画像の候補にしない
+        owner_store_id: null, // #2247 1 店舗の写真を、料理カテゴリー全体の絵にしない
       },
       orderBy: { id: 'asc' },
       take: limit,

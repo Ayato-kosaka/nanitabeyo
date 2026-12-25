@@ -5,10 +5,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { StorageService } from '../../core/storage/storage.service';
-import {
-  buildResizedPath,
-  buildTranscodedPath,
-} from '../../core/storage/storage.utils';
+import { buildTranscodedPath } from '../../core/storage/storage.utils';
 import { DishMediaEntryEntity } from './dish-media.repository';
 import {
   DishMediaEntry,
@@ -19,7 +16,7 @@ import type { dish_media_external_embeddings as ExternalEmbedRow } from '../../.
 import { env } from '../../core/config/env';
 // #1780 サムネイル URL の組み立ての正本。店の代表画像（RestaurantsAssembler）も同じものを使う
 import {
-  buildCdnUrlFromPath,
+  buildDishMediaImageUrl,
   buildDishMediaThumbnailUrl,
   type ThumbnailUrlSource,
 } from './dish-media-thumbnail';
@@ -79,7 +76,8 @@ export class DishMediaAssembler {
         priceBand: src.dish.priceBand,
       };
 
-      const dishMediaBase = convertPrismaToSupabase_DishMedia(src.dish_media);
+      const { owner_store_id: ownerStoreId, ...dishMediaBase } =
+        convertPrismaToSupabase_DishMedia(src.dish_media);
       /**
        * #1513 【設計】削除済みの行には URL を一切作らない。
        *
@@ -126,6 +124,8 @@ export class DishMediaAssembler {
       const dish_media = {
         ...dishMediaBase,
         // Explicitly add only the required additional fields for DishMediaEntry.dish_media
+        // #2247 店舗の ID は返さない。`!=` で書くのは、この列を持たない入力（fixture）を店舗写真にしないため
+        isStorePhoto: ownerStoreId != null,
         isMine: src.dish_media.isMine,
         isSaved: src.dish_media.isSaved,
         // #1375（5 巡目）「食べたを記録」ボタンの記録済み色。ids 経路だけが持つ（undefined あり）
@@ -237,27 +237,12 @@ export class DishMediaAssembler {
       );
       return { mediaUrl: cdnUrl };
     } else {
-      // #511 【設計】画像: processing_status に応じてリサイズ済み or オリジナルを返す
-      if (status === 'completed') {
-        // 画像の場合のリサイズ CDN URL
-        const cdnUrl = buildResizedPath(
-          {
-            table: 'dish_media',
-            column: 'media_path',
-            recordId: dishMedia.id,
-            size: 1024,
-            originalPath: mediaPath,
-          },
-          'cdn',
-        );
-        const mediaUrl = this.storage.generateCdnSignedURL(cdnUrl);
-        return { mediaUrl };
-      } else {
-        // #511 【設計】未完了時はオリジナルパスの CDN Signed URL を返す
-        const originalCdnUrl = buildCdnUrlFromPath(mediaPath);
-        const mediaUrl = this.storage.generateCdnSignedURL(originalCdnUrl);
-        return { mediaUrl };
-      }
+      return {
+        mediaUrl: buildDishMediaImageUrl(this.storage, {
+          ...dishMedia,
+          media_path: mediaPath,
+        }),
+      };
     }
   }
 

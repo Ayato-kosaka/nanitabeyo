@@ -514,13 +514,14 @@ export class RestaurantsRepository {
             AND rb.end_date > CURRENT_DATE
             AND rb.status = 'paid'
         ) bid ON TRUE`;
+    // #2247 店舗が登録した写真は投稿数に数えない（枚数を増やすだけで上位に出られてしまう）。
     // #1629 投稿数（削除済みを除く dish_media）。候補 1 件ずつの相関副問い合わせで、
     // 走るのは候補（最大 limit 件）ぶんだけ。idx_dishes_restaurant → idx_dish_media_alive_dish
     const postCountOfCandidate = Prisma.sql`
           (
             SELECT COUNT(*)::int
             FROM dishes d2
-            JOIN dish_media dm2 ON dm2.dish_id = d2.id AND dm2.deleted_at IS NULL
+            JOIN dish_media dm2 ON dm2.dish_id = d2.id AND dm2.deleted_at IS NULL AND dm2.owner_store_id IS NULL
             WHERE d2.restaurant_id = b.id
           )`;
     const candidatesCte = orderByDistance
@@ -621,8 +622,9 @@ export class RestaurantsRepository {
         SELECT d.restaurant_id AS id, COUNT(*)::int AS post_count
         FROM dish_media dm
         JOIN dishes d ON d.id = dm.dish_id
-        -- #1513 削除済みの投稿は数えない
+        -- #1513 削除済みの投稿は数えない。#2247 店舗が登録した写真も数えない
         WHERE dm.deleted_at IS NULL
+          AND dm.owner_store_id IS NULL
         GROUP BY d.restaurant_id
       ),
       posted AS (

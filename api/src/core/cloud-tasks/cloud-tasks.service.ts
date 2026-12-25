@@ -45,7 +45,12 @@ export class CloudTasksService {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      }).catch((error: unknown) =>
+        this.logger.warn('LocalTaskFailed', logAction, {
+          url,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        }),
+      );
       return;
     }
 

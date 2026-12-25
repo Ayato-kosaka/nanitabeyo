@@ -24,8 +24,9 @@ WITH
         SELECT d.restaurant_id AS id, COUNT(*)::int AS post_count
         FROM dish_media dm
         JOIN dishes d ON d.id = dm.dish_id
-        -- #1513 削除済みの投稿は数えない
+        -- #1513 削除済みの投稿は数えない。#2247 店舗が登録した写真も数えない
         WHERE dm.deleted_at IS NULL
+          AND dm.owner_store_id IS NULL
         GROUP BY d.restaurant_id
       ),
       posted AS (

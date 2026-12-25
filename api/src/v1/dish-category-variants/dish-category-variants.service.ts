@@ -56,7 +56,7 @@ export class DishCategoryVariantsService {
     const response: QueryDishCategoryVariantsResponse = dishCategories.map(
       (dc) => ({
         dishCategoryId: dc.id,
-        label: dc.labels ? dc.labels[dto.lang] : dc.label_en,
+        label: dc.labels?.[dto.lang] || dc.label_en,
       }),
     );
 
