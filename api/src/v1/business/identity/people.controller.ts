@@ -34,6 +34,7 @@ import {
   RequireBusinessPermission,
   type StoreContext,
   ThrottleAuth,
+  ThrottlePublicAuth,
   ZodBody,
 } from '../../../core/business';
 import { InvitationsService } from './invitations.service';
@@ -268,7 +269,7 @@ export class InvitationsController {
   constructor(private readonly invitations: InvitationsService) {}
 
   @Get()
-  @ThrottleAuth()
+  @ThrottlePublicAuth()
   @PublicBusinessRoute('ログインの前に、どの店からの招待かを見せる')
   preview(@Param('token') token: string): Promise<InvitationPreview> {
     return this.invitations.preview(token);

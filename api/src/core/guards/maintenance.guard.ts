@@ -19,9 +19,10 @@ import { ErrorCode } from '@shared/v1/res';
  *
  * 一般向けのアプリの中から開く `/v1/restaurants/:id/booking` は一般向けの鍵に従う。
  * `/v1/booking`（客が開く予約ページ）と webhook は、店の営業に関わるので店向けの側。
+ * AI サービスとの接続（`/mcp`・`/oauth` と、その前に読む `/.well-known/oauth-*`）も店向けの側。
  */
 const isBusinessPath = (path: string) =>
-  /^\/(v1\/(business|partner|booking|webhooks)|internal\/(booking|payments|channels|voice)|mcp)(\/|$)/.test(
+  /^\/(v1\/(business|partner|booking|webhooks)|internal\/(booking|payments|channels|voice)|mcp|oauth|\.well-known\/oauth-(protected-resource|authorization-server))(\/|$)/.test(
     path,
   );
 

@@ -8,7 +8,7 @@ import {
 import {
   IdParam,
   PublicBusinessRoute,
-  ThrottleAuth,
+  ThrottlePublicAuth,
   ZodBody,
 } from '../../core/business';
 import { CurrentEmbed, EmbedRoute } from './embed-session.guard';
@@ -22,7 +22,7 @@ export class EmbedController {
   @Post('connections/:connectionId/exchange')
   @HttpCode(200)
   @PublicBusinessRoute('起動用の URL の 1 回だけ有効な値で確かめる')
-  @ThrottleAuth()
+  @ThrottlePublicAuth()
   exchange(
     @IdParam('connectionId') connectionId: string,
     @ZodBody(embedExchangeInput) input: EmbedExchangeInput,

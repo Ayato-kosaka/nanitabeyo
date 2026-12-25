@@ -19,6 +19,7 @@ import { StoreAvailabilityService } from './store-availability.service';
     StoreAvailabilityService,
     HandoverNotesService,
   ],
-  exports: [ReservationsService],
+  // AI サービスからの操作（mcp）が、店舗の画面と同じ読み取りを使う
+  exports: [ReservationsService, StoreAvailabilityService],
 })
 export class BookingModule {}

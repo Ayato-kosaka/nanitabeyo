@@ -192,7 +192,7 @@ type Parsed = z.output<typeof ledgerCommandSchema>;
 const matchesDomain: [Parsed, LedgerCommand["type"]] extends [LedgerCommand, Parsed["type"]] ? true : never = true;
 void matchesDomain;
 
-const MUTATION_VERSION = 1;
+export const MUTATION_VERSION = 1;
 export const mutationSchema = z.object({
 	/** 1 回だけ効かせるための鍵。まとめて元に戻すときの batchId も同じ */
 	mutationId: id,

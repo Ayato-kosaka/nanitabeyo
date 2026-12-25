@@ -9,6 +9,7 @@ import {
   type RolePermissionOverride,
 } from '@shared/domain/permissions';
 import { OWNER_TRANSFER_PAYOUT_LOCK_DAYS } from '@shared/contracts/company';
+import { aiPermissions } from '@shared/domain/aiAccess';
 import { permissionsOfScopes } from '@shared/domain/partnerScopes';
 import { Prisma } from '../../../../shared/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -90,12 +91,14 @@ const STORE_COLUMNS = Prisma.sql`
   s.restaurant_id, s.timezone, s.status AS store_status, s.verification_status, s.is_demo, ${OVERRIDES}`;
 
 /** 店だけ・人だけ・«その店のその人» のどれかに当たる行。同じ機能に «開ける» と «閉じる» があれば閉じる */
-const featuresFor = (userId: string | null) => Prisma.sql`
+const featuresFor = (userId: string | null) =>
+  featuresOf(Prisma.sql`${userId}::uuid`);
+const featuresOf = (userId: Prisma.Sql) => Prisma.sql`
   COALESCE((
     SELECT json_agg(json_build_object('flag', f.flag, 'enabled', f.enabled))
     FROM business.feature_flags f
     WHERE (f.store_id IS NULL OR f.store_id = s.id)
-      AND (f.user_id IS NULL OR f.user_id = ${userId}::uuid)
+      AND (f.user_id IS NULL OR f.user_id = ${userId})
   ), '[]'::json) AS features`;
 
 export function openFeatures(
@@ -415,6 +418,59 @@ export class BusinessAccessRepository {
     });
   }
 
+  /**
+   * #2281 AI サービスとの接続で操作できる店舗。`storeId` を指定すれば、その 1 店舗だけ。
+   * 接続の解除・期限・担当者の停止・役割の変更は、次の呼び出しから反映される（控えを持たない）。
+   */
+  async findAiStores(
+    connectionId: string,
+    storeId: string | null = null,
+  ): Promise<StoreAccess[]> {
+    const rows = await this.db.$queryRaw<
+      (StoreRow & {
+        user_id: string;
+        member_id: string;
+        member_name: string;
+        client_name: string;
+        scopes: string[];
+        roles: MemberRole[];
+        group_ids: string[];
+      })[]
+    >`
+      SELECT ${STORE_COLUMNS}, ${featuresOf(Prisma.sql`m.user_id`)}, c.scopes,
+        m.user_id, m.id AS member_id, m.display_name AS member_name, k.display_name AS client_name,
+        ${MEMBER_ROLES} AS roles,
+        ARRAY(SELECT g.group_id FROM business.store_group_members g WHERE g.store_id = s.id) AS group_ids
+      FROM business.ai_connections c
+      JOIN business.oauth_clients k ON k.id = c.oauth_client_id AND k.blocked_at IS NULL
+      JOIN business.members m ON m.id = c.member_id AND m.status = 'active' AND m.user_id IS NOT NULL
+      JOIN business.ai_connection_stores cs ON cs.ai_connection_id = c.id
+      JOIN business.stores s ON s.id = cs.store_id AND s.organization_id = c.organization_id
+      JOIN business.organizations o ON o.id = s.organization_id
+      WHERE c.id = ${connectionId}::uuid AND c.revoked_at IS NULL AND c.expires_at > now()
+        AND (${storeId}::uuid IS NULL OR s.id = ${storeId}::uuid)
+      ORDER BY s.created_at, s.id`;
+    return rows.flatMap((row) => {
+      const permissions = aiPermissions(
+        resolvePermissions(
+          row.roles,
+          row.overrides,
+          row.store_id,
+          row.group_ids,
+        ),
+        row.scopes,
+      );
+      if (permissions.size === 0) return [];
+      return this.toAccess(row, permissions, {
+        kind: 'store_ai',
+        userId: row.user_id,
+        memberId: row.member_id,
+        connectionId,
+        name: `${row.member_name}（${row.client_name}）`,
+      });
+    });
+  }
+
   /** 当社の運営か。違えば null */
   async findOperator(userId: string): Promise<'admin' | 'support' | null> {
     const operator = await this.db.operators.findUnique({
@@ -466,6 +522,12 @@ export class BusinessAccessRepository {
         UPDATE business.staff_sessions SET last_seen_at = now()
         WHERE token_hash = ${hashSecret(credential.staffSession)} AND ended_at IS NULL
           AND last_seen_at < now() - interval '15 seconds'`;
+    }
+    if (actor.kind === 'store_ai') {
+      await this.db.$executeRaw`
+        UPDATE business.ai_connections SET last_used_at = now()
+        WHERE id = ${actor.connectionId}::uuid
+          AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`;
     }
     if (actor.kind === 'api_key') {
       await this.db.$executeRaw`

@@ -204,6 +204,10 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"campaign.settled": "投稿の募集の報酬と返金額が確定しました",
 	"campaign.adjusted": "投稿の募集の成果を確定後に除外したため、追加で返金しました",
 	"audit.exported": "操作履歴を書き出しました",
+	"ai_connection.created": "AI サービスとの接続を許可しました",
+	"ai_connection.revoked": "AI サービスとの接続を解除しました",
+	"guest.contact_viewed": "お客様の連絡先を閲覧しました",
+	"guest.notes_viewed": "お客様のアレルギー・メモを閲覧しました",
 };
 const NOUNS: Readonly<Record<string, string>> = {
 	organization: "会社の情報",
@@ -223,7 +227,7 @@ const NOUNS: Readonly<Record<string, string>> = {
 	message_template: "お客様への文面",
 	integration: "外部との連携",
 	api_key: "連携用のキー",
-	ai_connection: "AI との接続",
+	ai_connection: "AI サービスとの接続",
 	menu: "メニュー",
 	menu_item: "品",
 	course: "コース",
@@ -291,6 +295,8 @@ const REASONS: Readonly<Record<string, string>> = {
 	replaced: "端末の交換",
 	broken: "故障",
 	owner_transfer: "オーナーの移譲",
+	token_reused: "使用済みの認証情報が再度使用された",
+	requested_by_service: "AI サービス側で解除された",
 	other: "その他",
 };
 const ROLE_NAMES: Readonly<Record<BusinessRole, string>> = {
@@ -318,6 +324,7 @@ export function auditNotes(entry: Pick<AuditLogEntry, "detail">): string[] {
 	if (typeof detail.removedCount === "number" && detail.removedCount > 0) {
 		notes.push(`権限を ${detail.removedCount}件削除`);
 	}
+	if (typeof detail.service === "string") notes.push(detail.service);
 	if (typeof detail.rowCount === "number") notes.push(`${detail.rowCount}件`);
 	if (detail.includesGuests === true) notes.push("お客様の情報を含む");
 	if (detail.isOtherEmail === true) notes.push("招待先と違うメールアドレスで参加");

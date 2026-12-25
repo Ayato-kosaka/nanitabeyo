@@ -45,6 +45,18 @@ export const SCREENS: readonly Screen[] = [
 		},
 	},
 	{
+		name: "settings-ai",
+		path: "/settings/ai",
+		see: {
+			empty: /接続中の AI サービスはありません/,
+			one: /Claude/,
+			many: /ChatGPT/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
 		name: "menus",
 		path: "/menus",
 		see: {

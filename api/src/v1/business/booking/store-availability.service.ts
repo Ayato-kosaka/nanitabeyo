@@ -37,7 +37,8 @@ export class StoreAvailabilityService {
 
   async find(
     { storeId }: StoreContext,
-    input: AvailabilityInput,
+    /** `courses`: 複数のコース・人数と異なる数量で確認する場合。画面は courseId（全員が同じコース）を使う */
+    input: AvailabilityInput & Pick<GuestParty, 'courses'>,
   ): Promise<StoreAvailability> {
     const { date, minute, exceptReservationId } = input;
     const state = await this.readDay(
@@ -49,9 +50,11 @@ export class StoreAvailabilityService {
       partySize: input.partySize,
       childCount: input.childCount,
       seatTypeId: input.seatTypeId,
-      courses: input.courseId
-        ? [{ courseId: input.courseId, quantity: input.partySize }]
-        : [],
+      courses:
+        input.courses ??
+        (input.courseId
+          ? [{ courseId: input.courseId, quantity: input.partySize }]
+          : []),
     };
     const options: AskOptions = {
       channel: 'staff',

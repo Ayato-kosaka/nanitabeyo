@@ -111,11 +111,20 @@ export class BusinessContextService {
   }
 
   runAs<T>(actor: ActorContext, fn: () => Promise<T>): Promise<T> {
+    return this.runIn({ actor }, fn);
+  }
+
+  /** 権限を確認した店舗ごと切り替える。同じ要求の中で複数の店舗を扱っても、互いに影響しない */
+  runIn<T>(
+    context: Parameters<BusinessContextService['enter']>[0],
+    fn: () => Promise<T>,
+  ): Promise<T> {
     return this.cls.run({ ifNested: 'inherit' }, () => {
-      this.enter({ actor });
+      this.enter(context);
       return fn();
     });
   }
+
   private find<T>(key: string): T | undefined {
     return this.cls.isActive()
       ? (this.cls.get(key) as T | undefined)

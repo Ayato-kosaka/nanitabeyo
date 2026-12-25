@@ -89,6 +89,7 @@ export const alertEventMessages = defineMessages<AlertEvent>({
 	"payout.changed": "受取口座の変更",
 	"data.exported": "データの書き出し",
 	"organization.changed": "会社の設定の変更",
+	"ai.connected": "AI サービスの接続",
 	"support.replied": "お問い合わせへの返信",
 	"service.announced": "なに食べよ運営からのお知らせ",
 });

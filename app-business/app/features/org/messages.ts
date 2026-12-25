@@ -240,6 +240,8 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	ORGANIZATION_NOT_FOUND: "この会社は見つかりません。",
 	ORGANIZATION_SUSPENDED: "この会社の利用は停止されています。",
 	TOO_MANY_ROWS: "件数の上限を超えています。",
+	AI_CONNECTION_NOT_FOUND: "この接続は、すでに解除されています。",
+	AI_REQUEST_NOT_FOUND: "この接続の要求は、有効期限が切れたか、回答済みです。",
 	SUPPORT_THREAD_NOT_FOUND: "このお問い合わせは見つかりません。",
 	ALERT_RECIPIENT_NOT_FOUND: "この宛先は、すでに削除されています。",
 	ALERT_UNREACHABLE: "必ず送信する通知の宛先がなくなるため、変更できません。先に、ほかの宛先を追加してください。",

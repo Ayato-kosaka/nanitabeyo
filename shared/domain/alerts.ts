@@ -58,6 +58,8 @@ export const ALERTS = {
 	"payout.changed": rule("account", "owners", true, "always"),
 	"data.exported": rule("account", "owners", true, "always"),
 	"organization.changed": rule("account", "owners", true, "always"),
+	/** AI サービスが店舗の予約を操作できるようになった */
+	"ai.connected": rule("account", "both", true, "always"),
 	"support.replied": rule("account", "person", true, "always"),
 	/** 運営からのお知らせ。メールは、運営が必要と判断したものだけを個別に積む */
 	"service.announced": rule("account", "owners", true, "none"),
@@ -126,6 +128,7 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"guest.exported": "data.exported",
 	"export.created": "data.exported",
 	"organization.closed": "organization.changed",
+	"ai_connection.created": "ai.connected",
 	"organization.restored": "organization.changed",
 	"security.updated": "organization.changed",
 };
@@ -231,6 +234,10 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 		title: "投稿の募集の返金額が変わりました",
 		body: `精算の確定後に対象外の成果が見つかったため、該当する額を追加で返金します。${p.storeName ?? "店舗"}の募集の画面で、投稿者への報酬と返金額をご確認ください。`,
 	}),
+	"ai_connection.created": (p) => ({
+		title: "AI サービスが接続されました",
+		body: `${by(p.actorName)}接続を許可しました。お心当たりがない場合は、設定の「AI サービスとの接続」で解除してください。`,
+	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
 		body: `${by(p.actorName)}変更しました。`,
@@ -328,6 +335,8 @@ export function alertPath(
 		case "member.changed":
 		case "owner_transfer.changed":
 			return "/app/org/members";
+		case "ai.connected":
+			return storeId ? `/app/${storeId}/settings/ai` : "/app";
 		case "login.new_device":
 		case "login.protection_removed":
 			return "/app/me";

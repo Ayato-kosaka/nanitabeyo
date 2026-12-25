@@ -29,6 +29,8 @@ describe('#2194 ログに残すもの', () => {
     '/v1/webhooks/x',
     '/internal/booking/outbox/drain',
     '/mcp',
+    '/mcp/business',
+    '/oauth/authorize?code_challenge=a',
   ])('%s は本文もクエリも出さない', (url) => {
     const logged = payloadForLog(url, { guestName: '山田' });
     expect(logged.payload).toBe(NOT_LOGGED);

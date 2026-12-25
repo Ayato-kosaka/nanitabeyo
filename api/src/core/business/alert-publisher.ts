@@ -99,13 +99,16 @@ export async function publishAuditAlert(
   if (!event) return;
   const { organizationId, detail = {} } = change;
   const { to } = ruleOf(event);
-  // 対象の人。移譲は、移譲元と移譲先の 2 人
-  const targetIds =
-    change.targetType === 'member' && change.targetId
-      ? [change.targetId]
-      : [detail.toMemberId, detail.fromMemberId].filter(
-          (id): id is string => typeof id === 'string',
-        );
+  // 対象の人。AI サービスとの接続は、接続した本人。移譲は、移譲元と移譲先の 2 人
+  const personId =
+    change.targetType === 'ai_connection'
+      ? change.actorId
+      : change.targetType === 'member' && change.targetId;
+  const targetIds = personId
+    ? [personId]
+    : [detail.toMemberId, detail.fromMemberId].filter(
+        (id): id is string => typeof id === 'string',
+      );
   const owners = to === 'person' ? [] : await findOwnerIds(tx, organizationId);
   const people = to === 'owners' ? [] : targetIds;
   const [target] = targetIds.length

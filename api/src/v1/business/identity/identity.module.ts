@@ -54,6 +54,6 @@ import { StoresTodayService } from './stores-today.service';
     StaffService,
     OwnerTransfersService,
   ],
-  exports: [MembersService, OwnerTransfersService],
+  exports: [MembersService, MeService, OwnerTransfersService],
 })
 export class IdentityModule {}

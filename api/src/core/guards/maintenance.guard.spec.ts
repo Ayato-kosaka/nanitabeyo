@@ -173,6 +173,15 @@ describe('MaintenanceGuard', () => {
       ['/v1/business/me', 'is_business_maintenance'],
       ['/v1/booking/stores/sample', 'is_business_maintenance'],
       ['/internal/booking/outbox/drain', 'is_business_maintenance'],
+      // #2281 AI サービスとの接続。認可の情報だけが一般向けの設定に従うと、接続を開始できない
+      ['/mcp/business', 'is_business_maintenance'],
+      ['/oauth/token', 'is_business_maintenance'],
+      [
+        '/.well-known/oauth-protected-resource/mcp/business',
+        'is_business_maintenance',
+      ],
+      ['/.well-known/oauth-authorization-server', 'is_business_maintenance'],
+      ['/.well-known/assetlinks.json', 'is_maintenance'],
       ['/v1/restaurants/abc/booking/slots', 'is_maintenance'],
       ['/v1/businesses', 'is_maintenance'],
     ])('%s は %s だけで止まる', async (url, key) => {

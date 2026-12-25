@@ -23,6 +23,7 @@ const messages = defineMessages(
 		"settings/payments": "事前決済とキャンセル料",
 		"settings/integrations": "外部の予約サービスとの連携",
 		"settings/voice": "電話の自動応答",
+		"settings/ai": "ChatGPT・Claude などからの予約の操作と、接続の解除",
 		"settings/import": "予約とお客様の情報の取り込み",
 		page: "お客様への表示・店名と住所の変更",
 		"page/basic": "電話・紹介文・支払い方法・設備",

@@ -459,7 +459,9 @@ export class GuestAvailability {
 
   // ---- 台帳を読む ----
 
-  async settingsOf({ storeId }: GuestStore): Promise<LedgerSettings> {
+  async settingsOf({
+    storeId,
+  }: Pick<GuestStore, 'storeId'>): Promise<LedgerSettings> {
     return (await this.ledger.readHead(this.transaction.db, storeId)).settings;
   }
 

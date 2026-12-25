@@ -35,6 +35,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ path: "settings/payments", title: "決済とキャンセル料", words: "事前決済 カード 預かり 無断 ノーショー" },
 	{ path: "settings/integrations", title: "外部サービスとの連携", words: "予約サイト グルメサイト 同期" },
 	{ path: "settings/pos", title: "レジ（POS）との連携", words: "会計 伝票 接続キー 卓の対応 埋め込み" },
+	{ path: "settings/ai", title: "AI サービスとの接続", words: "ChatGPT Claude MCP コネクタ 生成AI 対話 解除" },
 	{ path: "settings/voice", title: "電話 AI の応答", words: "自動応答 留守番 音声 転送 着信 電話番号" },
 	{ path: "settings/voice", title: "電話 AI が対応する時間", words: "営業時間外 出られないとき 混雑時 自動応答" },
 	{
