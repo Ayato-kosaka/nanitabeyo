@@ -8,7 +8,7 @@
 //
 // --no-build を付けると、構築済みの画面を使用する。画面と場面の一覧は screens.ts と flows.ts に記載する。
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,12 +90,16 @@ try {
 		});
 	});
 	const projects = kinds.flatMap((kind) => PROJECTS[kind]).flatMap((name) => ["--project", name]);
-	const status = run("pnpm", ["exec", "playwright", "test", "-c", "materials/playwright.config.ts", ...projects], {
-		PLAYWRIGHT_PORT: String(port),
-		MATERIALS_OUT: OUT,
-		MATERIALS_ONLY: values.only,
-		MATERIALS_PUBLIC: isPublicOnly ? "1" : "",
-	});
+	const status = run(
+		"pnpm",
+		["exec", "playwright", "test", "-c", "materials/playwright.config.ts", "--pass-with-no-tests", ...projects],
+		{
+			PLAYWRIGHT_PORT: String(port),
+			MATERIALS_OUT: OUT,
+			MATERIALS_ONLY: values.only,
+			MATERIALS_PUBLIC: isPublicOnly ? "1" : "",
+		},
+	);
 	hasFailed = status !== 0;
 } finally {
 	if (needsApp) run("bash", [SERVE, "stop"]);
@@ -118,12 +122,24 @@ if (existsSync(path.join(OUT, "plan.json"))) {
 					: "main への統合前",
 	};
 	if (!process.env.CI && existsSync(INSTALLED)) process.env.CHROMIUM_PATH ??= INSTALLED;
-	const files = Object.fromEntries(kinds.map((kind) => [kind, buildPage(OUT, kind, version)]));
+	// --only で片方の種類だけを指定した場合、対象の無い種類は、生成と検査を省略する
+	const { chapters } = JSON.parse(readFileSync(path.join(OUT, "plan.json"), "utf8"));
+	const sizes = {
+		stills: chapters.flatMap((chapter) => chapter.groups.flatMap((group) => group.shots)).length,
+		videos: chapters.flatMap((chapter) => chapter.flows).length,
+	};
+	const targets = kinds.filter((kind) => sizes[kind] > 0);
+	for (const kind of kinds.filter((kind) => sizes[kind] === 0)) console.log(`${kind}: 対象が無いため、省略しました`);
+	const files = Object.fromEntries(targets.map((kind) => [kind, buildPage(OUT, kind, version)]));
 	const result = await check(OUT, files);
 	problems.push(...result.problems);
-	console.log(
-		`資料: ${Object.values(files).join("、")}\n目視で確認する一覧画像:\n${result.sheets.map((file) => `  ${file}`).join("\n")}`,
-	);
+	if (targets.length === 0) {
+		problems.push("撮影の対象がありません。公開の対象に限定している場合は、publicAs を確認してください");
+	} else {
+		console.log(
+			`資料: ${Object.values(files).join("、")}\n目視で確認する一覧画像:\n${result.sheets.map((file) => `  ${file}`).join("\n")}`,
+		);
+	}
 }
 console.log(
 	problems.length === 0

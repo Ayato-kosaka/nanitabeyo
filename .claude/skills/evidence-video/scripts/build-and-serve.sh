@@ -1,8 +1,8 @@
 #!/bin/bash
 # 即席エビデンス撮影用: web ビルドの生成と配信（SKILL.md の手順 1 / 4）
 #
-#   start … ダミー .env 生成 → SPA モードで expo export → :8788 で配信
-#   stop  … サーバ停止・dist-local / .env 削除・app.config.ts の復元確認
+#   start … 仮の値を環境変数で渡して SPA モードで expo export → :8788 で配信
+#   stop  … サーバ停止・dist-local 削除・app.config.ts の復元確認
 #
 # app.config.ts の output 切り替えは trap で必ず戻す（コミット混入事故の防止）。
 set -euo pipefail
@@ -34,39 +34,40 @@ stop_server() {
 
 case "${1:-start}" in
 start)
-	# Env.ts の必須項目を埋めるだけのダミー値。モックに差し替わるので値自体に意味は無い
-	cat > "$APP_DIR/.env" << 'EOF'
-EXPO_PUBLIC_NODE_ENV=development
-EXPO_PUBLIC_COMMIT_ID=localdev
-EXPO_PUBLIC_APP_STORE_URL=https://example.com/appstore
-EXPO_PUBLIC_PLAY_STORE_URL=https://example.com/playstore
-EXPO_PUBLIC_BACKEND_BASE_URL=http://localhost:9999
-EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY=dummy-maps-key
-EXPO_PUBLIC_SUPABASE_URL=http://localhost:9998
-EXPO_PUBLIC_SUPABASE_ANON_KEY=dummy-anon-key
-EXPO_PUBLIC_DB_SCHEMA=public
-EXPO_PUBLIC_CDN_PUBLIC_HOST=localhost
-EXPO_PUBLIC_GCS_STATIC_MASTER_DIR_PATH=static
-EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID=dummy
-EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID=dummy
-EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID=dummy
-EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID=dummy
-EXPO_PUBLIC_WEB_BASE_URL=http://localhost:8788
-EXPO_PUBLIC_FACEBOOK_APP_ID=0
-EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN=0
-EOF
+	# Env.ts の必須項目を埋める仮の値。通信はモックに差し替えるため、値に意味は無い。
+	# .env には書き込まない。開発用の .env がある場所でも、上書き・削除・読み込みをしないようにする（EXPO_NO_DOTENV）
+	dummy_env=(
+		EXPO_NO_DOTENV=1
+		EXPO_PUBLIC_NODE_ENV=development
+		EXPO_PUBLIC_COMMIT_ID=localdev
+		EXPO_PUBLIC_APP_STORE_URL=https://example.com/appstore
+		EXPO_PUBLIC_PLAY_STORE_URL=https://example.com/playstore
+		EXPO_PUBLIC_BACKEND_BASE_URL=http://localhost:9999
+		EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY=dummy-maps-key
+		EXPO_PUBLIC_SUPABASE_URL=http://localhost:9998
+		EXPO_PUBLIC_SUPABASE_ANON_KEY=dummy-anon-key
+		EXPO_PUBLIC_DB_SCHEMA=public
+		EXPO_PUBLIC_CDN_PUBLIC_HOST=localhost
+		EXPO_PUBLIC_GCS_STATIC_MASTER_DIR_PATH=static
+		EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID=dummy
+		EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID=dummy
+		EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID=dummy
+		EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID=dummy
+		EXPO_PUBLIC_WEB_BASE_URL=http://localhost:8788
+		EXPO_PUBLIC_FACEBOOK_APP_ID=0
+		EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN=0
+	)
 
 	# static のままだと SSR パスで supabaseUrl is required になる（SKILL.md 参照）
 	trap restore_config EXIT
 	sed -i 's/\t\toutput: "static",/\t\toutput: "single",/' "$APP_DIR/app.config.ts"
 
 	echo "building (about 2 min)..."
-	(cd "$APP_DIR" && npx expo export --platform web --output-dir dist-local > /tmp/evidence-video-build.log 2>&1) \
+	(cd "$APP_DIR" && env "${dummy_env[@]}" pnpm exec expo export --platform web --output-dir dist-local > /tmp/evidence-video-build.log 2>&1) \
 		|| { echo "BUILD FAILED — see /tmp/evidence-video-build.log"; exit 1; }
 
 	restore_config
 	trap - EXIT
-	rm -f "$APP_DIR/.env"
 
 	stop_server > /dev/null 2>&1 || true
 	EVIDENCE_DIST="$APP_DIR/dist-local" nohup node "$SERVE_JS" > /tmp/evidence-video-serve.log 2>&1 &
@@ -78,7 +79,6 @@ stop)
 	stop_server
 	restore_config
 	rm -rf "$APP_DIR/dist-local"
-	rm -f "$APP_DIR/.env"
 	echo "cleaned. git status:"
 	# ⚠️ #2075 `| head -5` は上流の git を SIGPIPE で殺し、`pipefail` の 141 で
 	#    `set -e` がここで死ぬ（変更が 6 件以上あると起きる）。一度変数へ受ける。

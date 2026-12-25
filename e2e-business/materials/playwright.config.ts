@@ -16,7 +16,16 @@ export default defineConfig({
 	reporter: [["dot"], ["json", { outputFile: join(OUT, "result.json") }]],
 	// 既に配信されているものを使用すると、別の版を撮影するおそれがある
 	webServer: server && { ...server, cwd: resolve(__dirname, ".."), reuseExistingServer: false },
-	use: { ...base.use, trace: "off", contextOptions: { reducedMotion: "reduce" }, colorScheme: "light" },
+	use: {
+		...base.use,
+		trace: "off",
+		contextOptions: { reducedMotion: "reduce" },
+		colorScheme: "light",
+		// 日付の入力欄は、ブラウザーの言語で表示される
+		launchOptions: { ...base.use?.launchOptions, env: { ...process.env, LANGUAGE: "ja" } as Record<string, string> },
+		// 部品が表示されない場合に、該当の部品を示して短い時間で失敗とする
+		actionTimeout: 20_000,
+	},
 	projects: [
 		{
 			name: "pc",

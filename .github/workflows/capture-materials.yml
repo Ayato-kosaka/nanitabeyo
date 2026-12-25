@@ -5,7 +5,7 @@ name: Capture Materials
 #
 # 【設計】公開リポジトリの成果物は、第三者も取得できる。次の 3 点を変更しない。
 # - secrets を使用しない。画面は架空のデータだけで表示し、API・データベースへ接続しない
-# - 撮影するのは、e2e-business/materials/ の一覧で isPublic を付けた画面だけとする（run.mjs が Actions では常に限定する）
+# - 撮影するのは、e2e-business/materials/ の一覧で publicAs（公開してよい根拠）を付けたものだけとする（run.mjs が Actions では常に限定する）
 # - 成果物の保存は 3 日とする。必要な資料は、期間内に取得する
 #
 # e2e-web-test.yml（開発環境の API と認証情報を使用する試験）と、evidence-collect.yml（PR に載せる画像の公開）とは、

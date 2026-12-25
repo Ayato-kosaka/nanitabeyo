@@ -98,21 +98,25 @@ export function buildPage(out, kind, version) {
 		(chapter, i) =>
 			`<section class="ch" id="ch-${chapter.key}" data-ch="${chapter.key}" style="--c:${chapter.color};--t:${chapter.tint}"><div class="band"><h2>${i + 1}. ${esc(chapter.name)}</h2><span>${items(chapter).length}${unit}</span></div><div class="in"><p class="lead">${esc(chapter.lead)}</p>${isStills ? stillGroups(chapter, i) : clips(chapter, i, out)}</div></section>`,
 	);
-	const omitted = chapters.flatMap((chapter) =>
-		chapter.omitted.map((item) => [`${chapter.name}: ${item.title}`, item.reason]),
+	// 掲載する画面が無い章も含める。掲載しない画面だけの章を、漏れと区別できなくしないため
+	const omitted = plan.chapters.flatMap((chapter) =>
+		chapter.omitted.map((item) => [`${chapter.name}: ${item.title}`, item.count, item.reason]),
 	);
+	const counts = plan.counts[kind];
 	const scope = [
-		plan.isPublicOnly && "第三者が閲覧できる画面だけを掲載した版である。",
-		plan.isPartial && "指定した画面だけを掲載した版である。",
+		counts.limited > 0 && `第三者が閲覧できる${unit}に限定したため、${counts.limited} ${unit}を除いた。`,
+		counts.unselected > 0 && `掲載する${unit}を指定したため、${counts.unselected} ${unit}を除いた。`,
+		isStills &&
+			`ほかの ${omitted.reduce((sum, [, count]) => sum + count, 0)} 画面は、理由とともに末尾の「掲載していない画面」に記載する。`,
 	].filter(Boolean);
 	const html = `<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>なに食べよ ${name}</title><style>${asset("page.css")}</style></head><body>
 <header class="top"><p class="note">${plan.isPublicOnly ? "" : "社外秘　"}${version.date}</p><h1>なに食べよ ${name}</h1>
-<p>フロントエンド ${chapters.length} 件の ${total} ${unit}を掲載する。${scope.join("")}氏名・店舗・電話番号・金額は、すべて架空の値である。${isStills ? "" : "動画は 1.5 倍速で、音声は無い。"}</p><p class="note">撮影した版: ${version.commit}（${version.state}）</p></header>
+<p>登録済みの ${counts.all} ${unit}のうち、フロントエンド ${chapters.length} 件の ${total} ${unit}を掲載する。${scope.join("")}氏名・店舗・電話番号・金額は、すべて架空の値である。${isStills ? "" : "動画は 1.5 倍速で、音声は無い。"}</p><p class="note">撮影した版: ${version.commit}（${version.state}）</p></header>
 <nav class="filter" aria-label="フロントエンドの絞り込み"><div><button type="button" aria-pressed="true" data-f="all">すべて</button>${filters}</div></nav>
 <main><div class="intro" data-intro><section><h2>フロントエンドの一覧</h2><table class="list"><thead><tr><th scope="col">フロントエンド</th><th scope="col">利用する人</th><th scope="col" class="r">掲載数</th></tr></thead><tbody>${rows}</tbody></table></section>${isStills ? flowChart(plan.stages, chapters) : ""}</div>
 ${body}
-${isStills && omitted.length > 0 ? `<div class="intro" data-intro><section><h2>掲載していない画面</h2>${table(["画面", "理由"], omitted)}</section></div>` : ""}</main>
+${isStills && omitted.length > 0 ? `<div class="intro" data-intro><section><h2>掲載していない画面</h2>${table(["画面", "件数", "理由"], omitted)}</section></div>` : ""}</main>
 <dialog aria-label="画像の拡大表示"><div class="bar"><p><b></b><span></span></p><div><button type="button" data-a="prev">前の画像</button><button type="button" data-a="next">次の画像</button><button type="button" data-a="close">閉じる</button></div></div><div class="big" tabindex="0"><img alt="" width="1" height="1"></div></dialog>
 <script>${asset("page.js")}</script></body></html>
 `;

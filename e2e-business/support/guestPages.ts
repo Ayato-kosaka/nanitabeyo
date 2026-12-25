@@ -223,6 +223,8 @@ type Sent = { method: string; path: string; body: unknown };
 type Options = {
 	booking?: keyof typeof BOOKING_PAGES;
 	reservation?: keyof typeof RESERVATIONS;
+	/** 確認ページに表示する予約の内容。入力した内容と一致させる場合に指定する */
+	booked?: Partial<GuestReservation>;
 	wait?: keyof typeof WAITS;
 	/** キャンセルのときに請求する額 */
 	feeMinor?: number;
@@ -233,7 +235,11 @@ type Options = {
 export async function openGuestPages(page: Page, options: Options = {}): Promise<{ sent: Sent[] }> {
 	const { booking = "open", feeMinor = 0, hasPolicy = false, hasCoupons = false } = options;
 	const sent: Sent[] = [];
-	let reservation: GuestReservation = { ...BOOKED, ...RESERVATIONS[options.reservation ?? "confirmed"] };
+	let reservation: GuestReservation = {
+		...BOOKED,
+		...RESERVATIONS[options.reservation ?? "confirmed"],
+		...options.booked,
+	};
 	let attached: PublicCoupon | null = null;
 	let wait: GuestWait = { ...WAIT, ...WAITS[options.wait ?? "waiting"] };
 	const calendar: GuestCalendar = {

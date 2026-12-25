@@ -8,7 +8,6 @@ import { findPrivate, findStyle, loadTerms } from "../../scripts/team/lib/text.m
 
 /** 1 本の動画の最長の秒数（acceptance-report §4） */
 const VIDEO_MAX = 60;
-const LEAK = /(localhost|127\.0\.0\.1|\.invalid\b)[^\s"'<]{0,40}/;
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 /** 撮影に失敗した画面。原因の 1 行だけを示し、詳細は result.json と failed/ に残す */
@@ -46,7 +45,6 @@ function findMissing(out, isStills) {
 		: chapters
 				.flatMap((chapter) => chapter.flows)
 				.flatMap((flow) => [".mp4", ".json", "-poster.jpg"].map((end) => `video/${flow.id}${end}`));
-	if (files.length === 0) return ["掲載する対象がありません"];
 	return files.filter((file) => !existsSync(path.join(out, file))).map((file) => `欠落: ${file}`);
 }
 
@@ -75,7 +73,7 @@ function findVideoProblems(out) {
 async function findPageProblems(browser, file) {
 	const found = [];
 	const html = readFileSync(file, "utf8");
-	const leak = html.match(LEAK);
+	const leak = html.match(new RegExp(read(path.join(path.dirname(file), "plan.json")).leak));
 	if (leak) found.push(`実行時の URL: ${leak[0]}`);
 	for (const width of [1440, 390, 320]) {
 		const page = await browser.newPage({ viewport: { width, height: 844 } });

@@ -13,12 +13,12 @@ for (const flow of FLOWS.filter(isPicked)) {
 	test.describe(() => {
 		const isPhone = flow.device === "phone";
 		test.use({ viewport: VIEWPORT[flow.device], hasTouch: isPhone, isMobile: isPhone, deviceScaleFactor: 2 });
-		test(`操作動画 / ${flow.title}（${flow.id}）`, async ({ page }) => {
+		test(`操作動画 / ${flow.title}（${flow.id}）`, async ({ page, guard }) => {
 			const work = join(OUT, "work", flow.id);
 			rmSync(work, { recursive: true, force: true });
-			await flow.open(page);
+			const play = await flow.open({ page, allow: guard.allow });
 			const scene = new Scene(page, flow.device, work);
-			await flow.play(scene);
+			await play(scene);
 			const { id, device, poster = 0 } = flow;
 			const file = scene.save({ id, device, poster, out: join(OUT, "video") });
 			execFileSync("python3", [join(__dirname, "compose.py"), file], { stdio: ["ignore", "inherit", "pipe"] });

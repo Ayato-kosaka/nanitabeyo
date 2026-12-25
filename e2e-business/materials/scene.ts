@@ -63,6 +63,11 @@ export class Scene {
 	hold(s = 1.4): void {
 		this.items.push({ k: "dwell", s });
 	}
+	/** 操作によらず表示が変わる画面を表示する（自動の送信など） */
+	async see(target: Locator): Promise<void> {
+		await target.first().waitFor({ state: "visible" });
+		await this.shot();
+	}
 	/** 選択する。該当する部品が複数ある場合は、先頭を選択する。wait には、操作の後に表示される部品を渡す */
 	async tap(target: Locator, { wait, after = 0.45 }: { wait?: Locator; after?: number } = {}): Promise<void> {
 		const at = await this.moveTo(target);

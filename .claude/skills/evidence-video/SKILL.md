@@ -57,11 +57,11 @@ description: >-
 認証・API・地図は、すべて模擬である。表示されるのは画面と移動であり、実際のデータではないことを、送信時の説明に必ず書く。
 
 ```
-1. scripts/build-and-serve.sh start … 仮の .env の生成 → SPA で expo export → :8788 で配信（約 2 分）
+1. scripts/build-and-serve.sh start … 仮の値を環境変数で渡し、SPA で expo export → :8788 で配信（約 2 分）
 2. scripts/record.mjs               … 模擬の応答を設定した Playwright で操作し、録画（webm。約 1 分）
 3. 1.5 倍速の mp4 に変換             … acceptance-report §4 のコマンド
 4. SendUserFile                     … 説明に「コミット」「確認できる内容」「模擬のデータであること」を書く
-5. scripts/build-and-serve.sh stop  … サーバーの停止、dist-local と .env の削除
+5. scripts/build-and-serve.sh stop  … サーバーの停止、dist-local の削除
 ```
 
 ### 1. 構築と配信
@@ -72,7 +72,7 @@ bash .claude/skills/evidence-video/scripts/build-and-serve.sh start
 bash .claude/skills/evidence-video/scripts/build-and-serve.sh stop
 ```
 
-- app-expo に、仮の値の `.env` を生成する。`Env.ts` の必須の項目が無いと構築できないためである。`.env` はコミットしない。
+- `Env.ts` の必須の項目には、仮の値を環境変数で渡す。開発用の `.env` がある場合も、読み込み・上書き・削除のいずれも行わない。
 - `app.config.ts` の `web.output` を、一時的に `"static"` から `"single"` へ切り替える。`static` では、出力の途中で `Constants.expoConfig.extra` が空となり、`supabaseUrl is required.` で失敗する。切り替えはスクリプトの終了時に元へ戻る。
 - `/ja-JP/search` のような URL に対応するため、`serve-spa.mjs` で配信する。`python -m http.server` は 404 を返す。
 - 終了後に `git status` を確認する。`app.config.ts` の差分が残っている場合は、`git checkout -- app-expo/app.config.ts` で戻す。
@@ -150,6 +150,6 @@ gh workflow run evidence-collect.yml --ref main \
 
 ## 禁止事項
 
-- `.env`（仮の値を含む）・`dist-local/`・`app.config.ts` の `output` の変更をコミットに含めない。
+- `dist-local/`・`app.config.ts` の `output` の変更をコミットに含めない。
 - 模擬の環境で撮影した動画を、実際の API での動作の確認として示さない。
 - サーバーの停止に `pkill -f` を使わない（自分のコマンドも対象になるため）。`build-and-serve.sh stop` を使う。

@@ -12,7 +12,7 @@ for (const chapter of CHAPTERS) {
 			test.skip(!(shot.on ?? ["pc", "phone"]).includes(device), "この大きさは一覧の対象外");
 			const cleanups: (() => void)[] = [];
 			try {
-				await shot.open({ page, allow: guard.allow, cleanup: (work) => cleanups.push(work) });
+				await shot.open.run({ page, allow: guard.allow, cleanup: (work) => cleanups.push(work) });
 				await settle(page);
 				await page.screenshot({
 					path: join(OUT, "img", `${shot.id}-${device}.jpg`),
