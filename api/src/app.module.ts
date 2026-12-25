@@ -17,6 +17,7 @@ import { RobotsModule } from './robots/robots.module';
 import { ShareModule } from './share/share.module';
 import { ResponseWrapInterceptor } from './core/interceptors/response-wrap.interceptor';
 import { CoreModule } from './core/core.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { CoreModule } from './core/core.module';
     RobotsModule, // #276 robots.txt でクローラを全拒否
     ShareModule, // #721 共有リンク /s/:token の SSR（v1 配下ではなくルート直下）
     CoreModule,
+    McpModule, // #2281 AI サービスからの予約の操作（/mcp・/oauth。v1 配下ではなくルート直下）
   ],
   controllers: [AppController],
   providers: [

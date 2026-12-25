@@ -21,7 +21,7 @@ import { ErrorCode } from '@shared/v1/res';
  * `/v1/booking`（客が開く予約ページ）と webhook は、店の営業に関わるので店向けの側。
  */
 const isBusinessPath = (path: string) =>
-  /^\/(v1\/(business|partner|booking|webhooks)|internal\/(booking|payments|channels|voice)|mcp)(\/|$)/.test(
+  /^\/(v1\/(business|partner|booking|webhooks)|internal\/(booking|payments|channels|voice)|mcp|oauth)(\/|$)/.test(
     path,
   );
 

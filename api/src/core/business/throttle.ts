@@ -85,5 +85,10 @@ const limited = (
 export const ThrottleGuest = () => limited(60, 60, GuestThrottlerGuard);
 /** 客の予約の確定・待ちの登録など、書き込む口 */
 export const ThrottleGuestWrite = () => limited(10, 60, GuestThrottlerGuard);
+/**
+ * #2281 AI サービスからの接続。同じ AI サービスの利用者は、全員が同じ IP アドレスから届く。
+ * 1 人ごとの上限は、道具の側（連絡先・接続ごと）で別に数える
+ */
+export const ThrottleAiService = () => limited(600, 60);
 /** PIN・確認コード・招待の受諾など、当てられては困る口 */
 export const ThrottleAuth = () => limited(20, 60);

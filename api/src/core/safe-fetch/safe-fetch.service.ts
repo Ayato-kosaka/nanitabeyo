@@ -433,6 +433,49 @@ export class SafeFetchService {
     return body.toString('utf8');
   }
 
+  /**
+   * #2281 **こちらが決めたのではないホスト**の JSON を読む（接続してきた AI サービスが公開している自身の情報）。
+   *
+   * 転送は追わない。URL そのものが相手の識別子であり、転送先の文書は別の相手のものになるため。
+   */
+  async fetchUntrustedJson(
+    rawUrl: string,
+    options: SafeFetchHygieneOptions,
+  ): Promise<unknown> {
+    const url = this.assertHygienicUrl(rawUrl);
+    const timeoutMs = options.timeoutMs ?? SAFE_FETCH_DEFAULTS.timeoutMs;
+    const { status, contentType, body } = await this.performRequest(url, {
+      method: 'GET',
+      headers: { ...DEFAULT_HEADERS, accept: 'application/json' },
+      deadline: Date.now() + timeoutMs,
+      perRequestTimeoutMs: timeoutMs,
+      maxResponseBytes:
+        options.maxResponseBytes ?? SAFE_FETCH_DEFAULTS.maxResponseBytes,
+      pinnedAddress: await this.resolveAndAssertSafeAddress(url.hostname),
+      apiName: options.apiName,
+      functionName: options.functionName,
+    });
+    if (status !== 200) {
+      throw new SafeFetchError(
+        'unexpected_status',
+        `Unexpected status ${status}`,
+        { status },
+      );
+    }
+    if (contentType !== 'application/json' && !contentType.endsWith('+json')) {
+      throw new SafeFetchError(
+        'unexpected_content_type',
+        `Unexpected content-type ${contentType}`,
+        { contentType },
+      );
+    }
+    try {
+      return JSON.parse(body.toString('utf8')) as unknown;
+    } catch {
+      throw new SafeFetchError('invalid_body', 'Response is not JSON');
+    }
+  }
+
   /* ------------------------------------------------------------------ */
   /*  内部                                                               */
   /* ------------------------------------------------------------------ */

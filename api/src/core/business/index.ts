@@ -17,5 +17,10 @@ export * from './business-error';
 export { BusinessTransaction, type Tx } from './business-transaction';
 export { readDbError } from './db-error';
 export { findMissingSecondFactor } from './second-factor';
-export { ThrottleAuth, ThrottleGuest, ThrottleGuestWrite } from './throttle';
+export {
+  ThrottleAiService,
+  ThrottleAuth,
+  ThrottleGuest,
+  ThrottleGuestWrite,
+} from './throttle';
 export * from './zod-validation.pipe';

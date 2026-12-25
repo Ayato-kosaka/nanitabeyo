@@ -33,6 +33,8 @@ export type TestApi = {
   get: INestApplicationContext['get'];
   db: PrismaClient;
   caller: (headers?: Record<string, string>) => Caller;
+  /** 待ち受けている URL の前半。SDK のクライアントのように、自分で通信するものへ渡す */
+  origin: string;
   close: () => Promise<void>;
 };
 
@@ -65,6 +67,7 @@ export async function startTestApi(
   return {
     get: app.get.bind(app),
     db: app.get(PrismaService).prisma,
+    origin: (await app.getUrl()).replace('[::1]', '127.0.0.1'),
     caller:
       (headers = {}) =>
       async (method, path, body) => {

@@ -29,6 +29,9 @@ const FIXED: Readonly<Record<string, string>> = {
     'http://localhost:5280,http://127.0.0.1:5280',
   BUSINESS_WEB_BASE_URL:
     process.env.BUSINESS_WEB_BASE_URL ?? 'http://localhost:5280',
+  MCP_PUBLIC_URL:
+    process.env.MCP_PUBLIC_URL ??
+    `http://localhost:${process.env.PORT ?? 3310}`,
   BOOKING_OUTBOX_DISPATCH: 'inline',
   // 模擬の POS（mock-pos）と、試験の受け口へ通知を届ける
   PARTNER_WEBHOOK_ALLOW_LOCAL: 'true',

@@ -57,6 +57,8 @@ export const ALERTS = {
 	"payout.changed": rule("account", "owners", true, "always"),
 	"data.exported": rule("account", "owners", true, "always"),
 	"organization.changed": rule("account", "owners", true, "always"),
+	/** AI サービスが店舗の予約を操作できるようになった */
+	"ai.connected": rule("account", "both", true, "always"),
 	"support.replied": rule("account", "person", true, "always"),
 } as const satisfies Record<string, AlertRule>;
 export type AlertEvent = keyof typeof ALERTS;
@@ -121,6 +123,7 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"guest.exported": "data.exported",
 	"export.created": "data.exported",
 	"organization.closed": "organization.changed",
+	"ai_connection.created": "ai.connected",
 	"organization.restored": "organization.changed",
 	"security.updated": "organization.changed",
 };
@@ -203,6 +206,10 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	"campaign.rejected": (p) => ({
 		title: "投稿の募集が差し戻されました",
 		body: `${p.storeName ?? "店舗"}の募集の画面で理由をご確認のうえ、内容を変更して再度ご提出ください。`,
+	}),
+	"ai_connection.created": (p) => ({
+		title: "AI サービスが接続されました",
+		body: `${by(p.actorName)}接続を許可しました。お心当たりがない場合は、設定の「AI サービスとの接続」で解除してください。`,
 	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
@@ -296,6 +303,8 @@ export function alertPath(
 		case "member.changed":
 		case "owner_transfer.changed":
 			return "/app/org/members";
+		case "ai.connected":
+			return storeId ? `/app/${storeId}/settings/ai` : "/app";
 		case "login.new_device":
 		case "login.protection_removed":
 			return "/app/me";

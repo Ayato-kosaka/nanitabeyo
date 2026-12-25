@@ -22,8 +22,16 @@ export type ActorContext =
       /** 鍵を作るときに選んだ範囲（外向けの仕様書の語） */
       scopes: readonly string[];
     }
-  /** 店の人が自分の AI に頼んだ操作。できることは本人の権限を超えない */
-  | { kind: 'store_ai'; userId: string; memberId: string; name: string }
+  /** 店舗の担当者が、接続した AI サービスから行った操作。本人の権限を超えない */
+  | {
+      kind: 'store_ai';
+      userId: string;
+      memberId: string;
+      /** business.ai_connections の ID。監査から、どの接続の操作かを追跡する */
+      connectionId: string;
+      /** 担当者名と AI サービス名。予約の履歴と監査に、この名前で残る */
+      name: string;
+    }
   | { kind: 'voice_ai'; callId: string | null }
   | { kind: 'guest'; userId: string | null }
   | { kind: 'guest_ai'; userId: string | null }

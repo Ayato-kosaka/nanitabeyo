@@ -10,7 +10,7 @@ const PRIVATE_PATHS = [
   /^\/v1\/(admin|business|partner|booking|webhooks)(\/|$)/,
   /^\/v1\/restaurants\/[^/]+\/booking(\/|$)/,
   /^\/internal\/(booking|payments|voice|channels)(\/|$)/,
-  /^\/mcp(\/|$)/,
+  /^\/(mcp|oauth)(\/|$)/,
 ];
 
 export const NOT_LOGGED = '[not logged]';

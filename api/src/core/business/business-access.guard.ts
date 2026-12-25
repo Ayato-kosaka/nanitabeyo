@@ -421,7 +421,8 @@ const stepUpClaimOf = (request: BusinessRequest): StepUpClaim | undefined => {
   };
 };
 
-const originOf = (
+/** 監査に残す «どこから»。AI サービスの入口（mcp）も、同じ形で残す */
+export const originOf = (
   request: BusinessRequest,
   sessionId: string | null,
   cls: ClsService,

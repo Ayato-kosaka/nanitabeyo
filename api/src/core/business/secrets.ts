@@ -46,7 +46,8 @@ function keyFor(
     | 'guest-link'
     | 'visitor'
     | 'store-verification'
-    | 'partner-webhook',
+    | 'partner-webhook'
+    | 'ai-confirm',
 ): Buffer {
   if (!env.BUSINESS_TOKEN_SECRET) {
     throw unavailable('NOT_CONFIGURED', 'BUSINESS_TOKEN_SECRET is missing');
@@ -102,6 +103,13 @@ export const payLinkToken = (paymentId: string) =>
  */
 export const partnerWebhookSecret = (connectionId: string, version: number) =>
   `whsec_${createHmac('sha256', keyFor('partner-webhook')).update(`${connectionId}:${version}`).digest('base64')}`;
+
+/**
+ * #2281 AI サービスから確定・取消を行うときの確認用コード。直前に提示した内容（予約の内容・金額・規約）から作る。
+ * 内容が 1 つでも変われば一致しないため、提示していない内容では確定できない
+ */
+export const aiConfirmationCode = (summary: string) =>
+  keyed('ai-confirm', summary).slice(0, 20);
 
 /** 荒らしを数えるための «同じ相手» の印。IP は個人の情報なので、元に戻せない形でだけ持つ */
 export const hashVisitor = (ip: string) => keyed('visitor', ip).slice(0, 24);
