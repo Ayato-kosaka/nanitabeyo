@@ -15,7 +15,7 @@ export type Focus = {
 	recordY: (key: FieldKey) => (event: LayoutChangeEvent) => void;
 	onFocusFactory: (key: FieldKey) => () => void;
 };
-export const CONTACT_FIELDS = ["name", "phone", "email", "questions", "request", "agree", "coupon"] as const;
+export const CONTACT_FIELDS = ["name", "phone", "email", "questions", "request", "agree"] as const;
 type FieldKey = (typeof CONTACT_FIELDS)[number];
 /** 直す所のうち、いちばん上 */
 export const firstError = (errors: ContactErrors) =>

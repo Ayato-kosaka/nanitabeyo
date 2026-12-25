@@ -1,4 +1,4 @@
-import { Check, type LucideIcon } from "lucide-react-native";
+import { Check, CircleCheck, type LucideIcon } from "lucide-react-native";
 import React, { type ReactNode } from "react";
 import {
 	Pressable,
@@ -240,24 +240,30 @@ export function SecondaryButton({
 	);
 }
 
+/** 見出しの外に出す案内。warn（黄）は確認や対応が必要な場合、danger（赤）は失敗した場合、success は完了した場合に使う */
 export function Notice({
 	children,
 	tone = "warn",
 	testID,
 }: {
 	children: ReactNode;
-	tone?: "warn" | "danger";
+	tone?: "warn" | "danger" | "success";
 	testID?: string;
 }) {
 	const styles = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
+	const isDone = tone === "success";
 	return (
 		<View
-			style={[styles.notice, tone === "danger" && styles.noticeDanger]}
+			style={[styles.notice, tone === "danger" && styles.noticeDanger, isDone && styles.noticeDone]}
 			accessibilityLiveRegion="polite"
 			accessibilityRole={tone === "danger" ? "alert" : undefined}
 			testID={testID}>
+			{isDone ? <CircleCheck size={20} color={colors.textPrimaryAlt} /> : null}
 			{typeof children === "string" ? (
-				<ProseText style={[styles.noticeText, tone === "danger" && styles.dangerText]}>{children}</ProseText>
+				<ProseText style={[styles.noticeText, tone === "danger" && styles.dangerText, isDone && styles.noticeDoneText]}>
+					{children}
+				</ProseText>
 			) : (
 				children
 			)}
@@ -315,6 +321,8 @@ export type Fact = {
 	value: string;
 	/** 値の下に添える補足 */
 	note?: string;
+	/** 補足の下に書く、来店した時に行うこと */
+	todo?: string;
 	/** 日時 */
 	isStrong?: boolean;
 	/** 店舗で提示する内容など、ほかの項目より目立たせるもの */
@@ -326,12 +334,12 @@ export function Facts({ items }: { items: readonly Fact[] }) {
 	const { locale } = useLocale();
 	return (
 		<View style={styles.facts}>
-			{items.map(({ label, value, note, isStrong, isBold, testID }) => (
+			{items.map(({ label, value, note, todo, isStrong, isBold, testID }) => (
 				<View
 					key={label}
 					style={styles.fact}
 					accessible
-					accessibilityLabel={[label, value, note].filter(Boolean).join(" ")}
+					accessibilityLabel={[label, value, note, todo].filter(Boolean).join(" ")}
 					testID={testID}>
 					<Text {...localeTextProps(locale, styles.factLabel)}>{label}</Text>
 					<View style={styles.factBody}>
@@ -344,6 +352,7 @@ export function Facts({ items }: { items: readonly Fact[] }) {
 							{value}
 						</Text>
 						{note ? <ProseText {...localeTextProps(locale, styles.factNote)}>{note}</ProseText> : null}
+						{todo ? <ProseText {...localeTextProps(locale, styles.factTodo)}>{todo}</ProseText> : null}
 					</View>
 				</View>
 			))}
@@ -418,6 +427,8 @@ const createStyles = (c: Palette) =>
 		dangerText: { color: c.dangerEmphasis },
 		notice: { gap: 10, padding: 14, borderRadius: 16, backgroundColor: c.warningTint },
 		noticeDanger: { backgroundColor: c.dangerTintSoft },
+		noticeDone: { flexDirection: "row", backgroundColor: c.surfaceSubtle },
+		noticeDoneText: { flex: 1, color: c.textPrimaryAlt },
 		noticeText: { fontSize: 14, lineHeight: 21, color: c.warningText },
 		field: { gap: 8 },
 		fieldLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "700", color: c.textPrimary },
@@ -445,4 +456,5 @@ const createStyles = (c: Palette) =>
 		factStrong: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
 		factBold: { fontWeight: "600" },
 		factNote: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
+		factTodo: { fontSize: 13, lineHeight: 19, color: c.textPrimaryAlt },
 	});

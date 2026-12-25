@@ -9,6 +9,8 @@ import type {
 	QueryNotificationsResponse,
 	UnreadCountResponse,
 } from "@shared/api/v1/res";
+import type { MyRewards } from "@shared/contracts/ads";
+import type { CouponRestaurants, PublicCoupon } from "@shared/contracts/coupons";
 import type { PublicMenus, PublicPhotos } from "@shared/contracts/menus";
 import type {
 	GuestAlternatives,
@@ -48,6 +50,22 @@ export const LONG_STORE_NAME = "とても長い名前の、海と山の幸を炭
 export const LONG_COURSE_NAME =
 	"旬の魚と季節野菜をたっぷり使った、料理長おまかせの特別なお祝いコース（乾杯の飲み物つき）";
 
+/** 会計の条件があるクーポン。条件の中身を画面に書くことを確かめる */
+export const COUPON: PublicCoupon = {
+	id: "00000000-0000-4000-8000-0000000000aa",
+	title: "ビール1杯無料",
+	benefitKind: "item",
+	benefitMinor: 500,
+	percentBp: null,
+	currency: "JPY",
+	minSpendMinor: 3000,
+	perPartyLimit: 1,
+	audience: "all",
+	reuseDays: 0,
+	validFrom: "2020-01-01",
+	validUntil: "2099-12-31",
+};
+
 const todayInTokyo = () => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());
 /** 3 日後。前日の確認も当日の連絡も出ない、ふつうの予約 */
 const BOOKING_DATE = addDays(todayInTokyo(), 3);
@@ -63,6 +81,10 @@ export type BookingScene = {
 	/** 店が自分のページを持っていない（全体のほとんどの店） */
 	isPlain?: boolean;
 	hasLongCourse?: boolean;
+	/** ネット予約を一時的に止めている店舗 */
+	isPaused?: boolean;
+	/** クーポンを 1 件公開している店舗 */
+	hasCoupon?: boolean;
 	/** カードの登録が要る予約 */
 	needsCard?: boolean;
 	/** すでに 1 件ある予約 */
@@ -105,7 +127,7 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 	});
 	const range = { minParty: 1, maxParty: 8, firstDate: todayInTokyo(), lastDate: addDays(todayInTokyo(), 60) };
 	const summary: GuestBookingSummary = {
-		state: "open",
+		state: scene.isPaused ? "paused" : "open",
 		storeId: STORE_ID,
 		key: "mihon-sakaba",
 		timeZone: ZONE,
@@ -222,12 +244,13 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 			const days = [];
 			for (let date = query.get("from")!; date <= query.get("to")!; date = addDays(date, 1)) {
 				const isOut = date < range.firstDate || date > range.lastDate;
-				days.push({ date, state: isOut ? "not_open" : isFull ? "full" : "available" });
+				// `summary.next` と同じ日が、最初に空いている日になるようにする
+				days.push({ date, state: isOut ? "not_open" : isFull || date < BOOKING_DATE ? "full" : "available" });
 			}
 			return { days };
 		}
 		if (key.startsWith("GET") && key.endsWith("/slots")) return slotsOf(query.get("date")!);
-		if (key.endsWith("/coupons")) return { items: [] };
+		if (key.endsWith("/coupons")) return { items: scene.hasCoupon ? [COUPON] : [] };
 		if (key.endsWith("/coupon")) return { coupon: null };
 		if (key.endsWith("/holds") || key.endsWith("/hold")) {
 			if (typeof body.id === "string") reservation = { ...reservation, id: body.id };
@@ -276,6 +299,14 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 	await page.route(/\/v1\/restaurants\/[^/?]+\/(booking|coupons)([/?]|$)/, respond);
 	await page.route(/\/v1\/booking\//, respond);
 
+	// 店舗提案の特典の行
+	const benefits: CouponRestaurants = {
+		items: scene.hasCoupon ? [{ ...COUPON, restaurantId: BOOKING_RESTAURANT_ID }] : [],
+	};
+	await page.route(/\/v1\/coupons\/restaurants(\?.*)?$/, (route) =>
+		route.fulfill({ json: { success: true, data: benefits } }),
+	);
+
 	// 店の名前・写真の有無・予約を受けている店かどうか
 	await page.route(new RegExp(`/v1/restaurants/${BOOKING_RESTAURANT_ID}(\\?.*)?$`), (route) => {
 		const data = {
@@ -298,6 +329,7 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 			links: [],
 			mapCenter: { lat: 35.681236, lng: 139.767125 },
 			isManagedByStore: !isPlain,
+			isClosed: false,
 		};
 		return route.fulfill({ json: { success: true, data } });
 	});
@@ -373,6 +405,7 @@ export async function mockNotices(page: Page, storeName = STORE_NAME): Promise<v
 	await reply(/\/v1\/notifications\/mark-all-read/, read);
 	await reply(/\/v1\/users\/me\/notification-preferences/, preferences);
 	await reply(new RegExp(`/v1/users/${USER_ID}$`), member);
+	await reply(/\/v1\/users\/me\/rewards$/, { isAvailable: false } satisfies Partial<MyRewards>);
 }
 
 /** ログイン済みにする。予約は、会員登録をしていない利用者（匿名）でもできる */
@@ -404,4 +437,6 @@ async function mockSignIn(page: Page, isAnonymous = true): Promise<void> {
 	);
 	// 行動ログは受け止めて捨てる
 	await page.route(/\/v1\/logs\//, (route) => route.fulfill({ json: { success: true, data: null } }));
+	// 起動時の疎通確認。実際の API には接続しない
+	await page.route(/\/health(\?.*)?$/, (route) => route.fulfill({ json: { success: true, data: { status: "ok" } } }));
 }

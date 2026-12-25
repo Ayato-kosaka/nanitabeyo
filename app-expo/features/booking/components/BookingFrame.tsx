@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WEB_PHRASE } from "@/components/BalancedText";
 import { KeyboardAwareForm } from "@/components/KeyboardAwareForm";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import type { Palette } from "@/constants/Palette";
@@ -62,7 +63,11 @@ export function BookingFrame({
 
 /** アプリ全体はまだ右から左の並びに対応していない（`lib/rtlLocales.ts`）。予約の画面の中だけ、言語の向きに合わせる */
 export function BookingDirection({ children }: { children: ReactNode }) {
-	return <View {...withWritingDirection(isRtlLocale(i18n.locale) ? "rtl" : "ltr", { flex: 1 })}>{children}</View>;
+	return (
+		<View {...withWritingDirection(isRtlLocale(i18n.locale) ? "rtl" : "ltr", [{ flex: 1 }, WEB_PHRASE])}>
+			{children}
+		</View>
+	);
 }
 
 const WIDTH = 640;

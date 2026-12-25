@@ -1,6 +1,6 @@
 import type { GuestHold, GuestHoldInput } from "@shared/contracts/guestBooking";
 import * as Crypto from "expo-crypto";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { errorCodeOf, isNotFound } from "@/features/booking/lib/problem";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 
@@ -19,58 +19,74 @@ export type HoldOrigin = Pick<GuestHoldInput, "sourceDishMediaId" | "referredFro
 export type HeldSeat = GuestHold & { choice: HoldChoice };
 
 /**
- * 仮押さえ。1 つの店で 1 組だけ持ち、日時やコースを選び直しても同じ押さえを動かす。
- *
- * 【設計】控えは画面の外に置く。戻って開き直しただけで席を取り直すと、«自分の仮押さえで満席» になる。
+ * 手放している途中の通信。同じ店舗をすぐに開き直した場合に、自分が確保していた席で満席と判定されないよう、
+ * 次に席を確保する前に待つ。失敗しても、確保の時間が過ぎれば空席に戻る
  */
-const held = new Map<string, HeldSeat>();
-const alive = (storeKey: string): HeldSeat | null => {
-	const seat = held.get(storeKey);
-	return seat && seat.expiresMs > Date.now() ? seat : null;
-};
+let releasing: Promise<unknown> = Promise.resolve();
 
+/**
+ * 仮押さえ。予約の画面 1 つにつき 1 組だけ持ち、日時やコースを選び直しても同じ押さえを動かす。
+ *
+ * #2236 【設計】予約の画面を離れるときに、確保した席を手放す。持ち続けると、予約をやめた席が 10 分間満席に見える。
+ */
 export function useHold(api: BookingApi, storeKey: string, origin: HoldOrigin) {
-	const [hold, setHold] = useState<HeldSeat | null>(() => alive(storeKey));
-	const keep = useCallback(
-		(next: HeldSeat | null) => {
-			if (next) held.set(storeKey, next);
-			else held.delete(storeKey);
-			setHold(next);
-		},
-		[storeKey],
-	);
+	const [hold, setHold] = useState<HeldSeat | null>(null);
+	const held = useRef<HeldSeat | null>(null);
+	const isLeft = useRef(false);
+	const latestApi = useRef(api);
+	latestApi.current = api;
+
+	const keep = useCallback((next: HeldSeat | null) => {
+		held.current = next;
+		setHold(next);
+	}, []);
+	/** 確保した席を手放す。確定した席には使わない（drop を使う） */
+	const release = useCallback(() => {
+		const seat = held.current;
+		keep(null);
+		if (seat && seat.expiresMs > Date.now())
+			releasing = latestApi.current.releaseHold(seat.token).catch(() => undefined);
+	}, [keep]);
+	useEffect(() => {
+		isLeft.current = false;
+		return () => {
+			isLeft.current = true;
+			release();
+		};
+	}, [release]);
+
 	const { sourceDishMediaId, referredFromStoreId } = origin;
 	/** @param isFresh いまの押さえが外れたと分かっているとき。動かそうとせず、新しく取る */
 	const take = useCallback(
 		async (choice: HoldChoice, { isFresh = false } = {}): Promise<HeldSeat> => {
-			const current = isFresh ? null : alive(storeKey);
-			if (current) {
+			const accept = (taken: GuestHold): HeldSeat => {
+				const next = { ...taken, choice };
+				keep(next);
+				// 返事を待つ間に、利用者がこの画面を離れていた
+				if (isLeft.current) release();
+				return next;
+			};
+			const current = held.current;
+			if (!isFresh && current && current.expiresMs > Date.now()) {
 				try {
-					const next = { ...(await api.changeHold(current.token, choice)), choice };
-					keep(next);
-					return next;
+					return accept(await api.changeHold(current.token, choice));
 				} catch (error) {
 					// 押さえが先に外れていたら、新しく取る。埋まっていた（full など）はそのまま伝える
 					if (!isNotFound(error) && errorCodeOf(error) !== "invalid_transition") throw error;
 				}
 			}
-			const taken = await api.hold(storeKey, {
-				id: Crypto.randomUUID(),
-				...choice,
-				sourceDishMediaId,
-				referredFromStoreId,
-			});
-			const next = { ...taken, choice };
-			keep(next);
-			return next;
+			await releasing;
+			return accept(
+				await api.hold(storeKey, { id: Crypto.randomUUID(), ...choice, sourceDishMediaId, referredFromStoreId }),
+			);
 		},
-		[api, keep, storeKey, sourceDishMediaId, referredFromStoreId],
+		[api, keep, release, storeKey, sourceDishMediaId, referredFromStoreId],
 	);
 	/** 書いている間の延長。中身は変えない */
 	const extend = useCallback(async () => {
-		const current = alive(storeKey);
+		const current = held.current;
 		if (current) keep({ ...(await api.changeHold(current.token, {})), choice: current.choice });
-	}, [api, keep, storeKey]);
+	}, [api, keep]);
 	const drop = useCallback(() => keep(null), [keep]);
-	return { hold, take, extend, drop };
+	return { hold, take, extend, drop, release };
 }

@@ -44,7 +44,7 @@ export function useBookingApi() {
 				signal,
 				expectedStatuses: REFUSALS,
 			});
-		const send = <R>(method: "POST" | "PATCH", endpoint: string, body: object = {}) =>
+		const send = <R>(method: "POST" | "PATCH" | "DELETE", endpoint: string, body: object = {}) =>
 			callBackend<Record<string, unknown>, R>(endpoint, {
 				method,
 				requestPayload: { ...body },
@@ -75,6 +75,7 @@ export function useBookingApi() {
 			},
 			hold: (key: string, body: GuestHoldInput) => send<GuestHold>("POST", store(key, "/holds"), body),
 			changeHold: (token: string, body: object) => send<GuestHold>("PATCH", booking(token, "/hold"), body),
+			releaseHold: (token: string) => send<unknown>("DELETE", booking(token, "/hold")),
 			confirm: (token: string, body: GuestConfirmInput) =>
 				send<GuestCreateResult>("POST", booking(token, "/confirm"), body),
 			reservation: (token: string, signal?: AbortSignal) => get<GuestReservation>(booking(token), {}, signal),

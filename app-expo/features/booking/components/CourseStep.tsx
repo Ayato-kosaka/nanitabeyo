@@ -30,7 +30,7 @@ export function CourseStep({
 		priceAmount === null
 			? undefined
 			: i18n.t(priceUnit === "person" ? "Booking.pricePerson" : "Booking.priceGroup", {
-					price: money(priceAmount, priceCurrency),
+					price: i18n.t("Booking.taxIncluded", { price: money(priceAmount, priceCurrency) }),
 				});
 	return (
 		<>
@@ -49,7 +49,7 @@ export function CourseStep({
 								key={course.id}
 								name={course.name}
 								price={priceOf(course)}
-								note={
+								duration={
 									course.durationMinutes === null
 										? undefined
 										: i18n.t("Booking.courseMinutes", { n: course.durationMinutes })

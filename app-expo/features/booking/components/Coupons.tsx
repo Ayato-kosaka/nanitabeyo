@@ -1,12 +1,12 @@
 import type { AttachedCoupon, PublicCoupon } from "@shared/contracts/coupons";
 import { CalendarCheck, Gift } from "lucide-react-native";
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ProseText } from "@/components/BalancedText";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
-import { Block, type Fact, FieldError, Required } from "@/features/booking/components/parts";
+import { Block, type Fact } from "@/features/booking/components/parts";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import { couponText } from "@/features/booking/lib/coupon";
 import { type BookingFormat, useBookingFormat } from "@/features/booking/lib/format";
@@ -75,22 +75,25 @@ function CouponOption({
  * 店舗詳細から開く、クーポンの一覧。
  *
  * #2235 【設計】黒いボタンは画面の下端に 1 つだけ置く。クーポンごとに置くと、どれを押すべきかが分からない。
- * 1 件目を選択済みで開くため、選び直さない人は 1 回押すだけで予約へ進める。
+ * 1 件目（特典の行から来た場合はそのクーポン）を選択済みで開くため、選び直さない人は 1 回押すだけで予約へ進める。
  * 1 件だけの店舗と、ネット予約を受けていない店舗（onBook が無い）では、選択欄を出さない。
  */
 export function CouponSheet({
 	coupons,
+	initialId,
 	onBook,
 	onClose,
 }: {
 	coupons: readonly PublicCoupon[];
+	/** 最初に選んでおくクーポン。一覧に無ければ 1 件目 */
+	initialId?: string;
 	/** この 1 枚を選んだ状態で予約へ進む */
 	onBook?: (couponId: string) => void;
 	onClose: () => void;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
-	const [chosenId, setChosenId] = useState(coupons[0]?.id);
+	const [chosenId, setChosenId] = useState((coupons.find(({ id }) => id === initialId) ?? coupons[0])?.id);
 	const canChoose = onBook !== undefined && coupons.length > 1;
 	return (
 		<BottomSheet
@@ -134,26 +137,17 @@ export function CouponSheet({
 	);
 }
 
-/**
- * 予約で使う 1 枚を選ぶ。
- *
- * 【設計】選ぶまでは、どれも選択されていない状態で表示する。「利用しない」を最初から選んでおくと、
- * 特典があることに気付かないまま予約が確定する。
- */
+/** 予約で使う 1 枚を選ぶ。選択は任意で、選んでいない場合は「利用しない」を選択済みとして表示する */
 export function CouponPicker({
 	coupons,
 	couponId,
-	hasError,
 	onCoupon,
-	onLayout,
 }: {
 	/** その来店日に使えるものだけ */
 	coupons: readonly PublicCoupon[];
-	/** undefined は、まだ選んでいない。null は「利用しない」 */
-	couponId: string | null | undefined;
-	hasError?: boolean;
+	/** null は「利用しない」 */
+	couponId: string | null;
 	onCoupon: (id: string | null) => void;
-	onLayout?: (event: LayoutChangeEvent) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
@@ -162,13 +156,9 @@ export function CouponPicker({
 		<Block
 			icon={Gift}
 			title={i18n.t("Booking.coupon.title")}
-			aside={<Required value="required" />}
-			onLayout={onLayout}
+			aside={i18n.t("Booking.optional")}
 			testID="booking-coupons">
-			<View
-				style={[styles.card, hasError && styles.cardError]}
-				accessibilityRole="radiogroup"
-				accessibilityLabel={i18n.t("Booking.coupon.title")}>
+			<View style={styles.card} accessibilityRole="radiogroup" accessibilityLabel={i18n.t("Booking.coupon.title")}>
 				{coupons.map((coupon) => (
 					<CouponOption
 						key={coupon.id}
@@ -189,7 +179,6 @@ export function CouponPicker({
 					<Text {...localeTextProps(i18n.locale, styles.none)}>{i18n.t("Booking.coupon.none")}</Text>
 				</CouponOption>
 			</View>
-			{hasError ? <FieldError>{i18n.t("Booking.coupon.choose")}</FieldError> : null}
 		</Block>
 	);
 }
@@ -206,16 +195,13 @@ export function attachedCouponFact(coupon: AttachedCoupon | null | undefined, fo
 	if (state !== "reserved" && state !== "used" && !isOutOfPeriod) return [];
 	const { headline, name, terms } = couponText(coupon, format);
 	const t = (key: string) => i18n.t(`Booking.coupon.${key}`);
-	const note = isOutOfPeriod
-		? t("outOfPeriod")
-		: state === "used"
-			? t("used")
-			: [terms, t("attachedNote")].filter(Boolean).join(t("termSeparator"));
+	const note = isOutOfPeriod ? t("outOfPeriod") : state === "used" ? t("used") : terms;
 	return [
 		{
 			label: t("title"),
 			value: headline,
 			note: [name, note].filter(Boolean).join("\n"),
+			todo: state === "reserved" && !isOutOfPeriod ? t("attachedNote") : undefined,
 			isBold: true,
 			testID: "booking-coupon",
 		},
@@ -225,7 +211,6 @@ export function attachedCouponFact(coupon: AttachedCoupon | null | undefined, fo
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		card: { paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: c.borderFaint },
-		cardError: { borderColor: c.dangerEmphasis },
 		sheet: { paddingHorizontal: 16 },
 		lines: { gap: 2 },
 		headline: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimary },

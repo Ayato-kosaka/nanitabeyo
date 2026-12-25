@@ -1,6 +1,5 @@
 import type { GuestAlternatives, GuestBookingPage, GuestCreateResult } from "@shared/contracts/guestBooking";
 import {
-	BOOKING_STEPS,
 	bookingSteps,
 	clampParty,
 	couponsOn,
@@ -22,7 +21,7 @@ import {
 import type { PublicCoupon } from "@shared/contracts/coupons";
 import * as Crypto from "expo-crypto";
 import { Gift } from "lucide-react-native";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ProseText } from "@/components/BalancedText";
 import type { Palette } from "@/constants/Palette";
@@ -43,6 +42,7 @@ import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useHold, type HeldSeat, type HoldChoice } from "@/features/booking/hooks/useHold";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useNow } from "@/features/booking/hooks/useNow";
+import { useStepHistory } from "@/features/booking/hooks/useStepHistory";
 import { deviceRegion, languageOf } from "@/features/booking/lib/contact";
 import { couponText, sortCoupons } from "@/features/booking/lib/coupon";
 import { quantityOf } from "@/features/booking/lib/coursePrice";
@@ -52,7 +52,6 @@ import { waitRange } from "@/features/booking/lib/waitRange";
 import { loadLastContact, saveLastContact } from "@/features/booking/stores/lastContact";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
-import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -69,11 +68,13 @@ const TIME_PROBLEMS = ["full", "too_late", "outside_hours", "invalid_transition"
 /**
  * アプリの中の予約。3 画面まで（日時 → コース・席・クーポン → 連絡先）。選ぶもののない店では 2 画面で終わる。
  *
- * #2236 【設計】クーポンは連絡先の画面ではなく、コース・席と同じ「選ぶ」画面に置く。店舗詳細で特典を選んで来た場合は
- * 選択済みとし、ほかに選ぶものが無ければ、その画面を出さない。選択していない場合は「利用しない」とみなさず、選択を求める。
+ * #2236 【設計】クーポンは連絡先の画面ではなく、コース・席と同じ「選ぶ」画面に置く。選択は任意で、初期選択は、
+ * 店舗詳細で選んだ特典、無ければ「利用しない」。店舗詳細で特典を選んで来て、ほかに選ぶものが無ければ、その画面を出さない。
+ * 選んでいない場合は、特典があることに気付かないまま確定しないように、必ずその画面を出す。
  *
  * 【設計】3 つの画面を 1 つのルートの中で切り替える。ルートを分けると、途中の画面へ URL で直接入れてしまい
- * «押さえた席が無いのに連絡先を聞く» 画面ができる。戻るは 1 つ前の画面へ。入れた内容は消えない。
+ * «押さえた席が無いのに連絡先を聞く» 画面ができる。戻る操作はどれも 1 つ前の画面へ（useStepHistory）。入れた内容は消えない。
+ * 最初の画面から離れると、確保した席を手放す（useHold）。
  */
 export function ReserveFlow({
 	api,
@@ -110,35 +111,37 @@ export function ReserveFlow({
 		() => ({ sourceDishMediaId: link.dishMediaId, referredFromStoreId: link.fromStoreId }),
 		[link.dishMediaId, link.fromStoreId],
 	);
-	const { hold, take, extend, drop } = useHold(api, page.key, origin);
-	// 途中で閉じて開き直した人には、押さえている組の中身から始める
-	const [resumed] = useState(hold?.choice);
-	const [step, setStep] = useState<Step>("time");
-	const [party, setParty] = useState({
-		partySize: resumed?.partySize ?? clampParty(link.partySize ?? 2, page),
-		childCount: resumed?.childCount ?? 0,
-	});
-	const resumedAt = resumed ? format.split(resumed.startMs, page.timeZone) : null;
+	const { hold, take, extend, drop, release } = useHold(api, page.key, origin);
+	const [party, setParty] = useState({ partySize: clampParty(link.partySize ?? 2, page), childCount: 0 });
 	const [date, setDate] = useState<string | null>(
-		resumedAt?.date ?? (link.date && link.date >= page.firstDate && link.date <= page.lastDate ? link.date : null),
+		link.date && link.date >= page.firstDate && link.date <= page.lastDate ? link.date : null,
 	);
-	const [wanted, setWanted] = useState<number | null>(resumedAt?.minute ?? link.minute);
-	const [courseId, setCourseId] = useState<string | null>(resumed?.courses?.[0]?.courseId ?? null);
-	const [seatTypeId, setSeatTypeId] = useState<string | null>(resumed?.seatTypeId ?? null);
+	const [wanted, setWanted] = useState<number | null>(link.minute);
+	const [courseId, setCourseId] = useState<string | null>(null);
+	const [seatTypeId, setSeatTypeId] = useState<string | null>(null);
 	const [contact, setContact] = useState<Contact>(() =>
 		emptyContact({ region: deviceRegion(), email: user?.email ?? "" }),
 	);
 	const offered = useLoad(page.key, (signal) => api.coupons(page.key, signal));
-	/** undefined は、まだ選んでいない。null は「利用しない」 */
+	/** undefined は、まだ選んでいない（「利用しない」と同じ扱い）。null は「利用しない」を選んだ */
 	const [chosenCouponId, setChosenCouponId] = useState<string | null | undefined>(fromCouponId ?? undefined);
-	const [isCouponMissing, setIsCouponMissing] = useState(false);
 	const [isChecked, setIsChecked] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [problem, setProblem] = useState<unknown>(null);
 	const [round, setRound] = useState(0);
-	const [isTaking, setIsTaking] = useState(isTimePicked && !resumed);
+	const [isTaking, setIsTaking] = useState(isTimePicked);
 	const hasTaken = useRef(false);
 	const focusRef = useRef<Focus | null>(null);
+
+	const { step, open, back, finish } = useStepHistory<Step>({
+		initial: ["time"],
+		onLeave,
+		onMove: () => {
+			setProblem(null);
+			setIsChecked(false);
+		},
+		canReopen: (next) => (next === "wait" ? date !== null : hold !== null),
+	});
 
 	useEffect(() => {
 		let isLeft = false;
@@ -161,26 +164,12 @@ export function ReserveFlow({
 		);
 	const coupons = hold ? usableOn(offered.data?.items ?? [], hold.startMs) : [];
 	const coupon = coupons.find(({ id }) => id === chosenCouponId) ?? null;
-	// 選んだ後で日を変えて期間の外になったら、もう一度選ぶ。利用できるものが無い日は、付けずに予約する
-	const couponId = coupons.length === 0 || chosenCouponId === null ? null : coupon?.id;
+	// 選んだ後で日を変えて期間の外になったら、付けずに予約する
+	const couponId = coupon?.id ?? null;
 
 	const now = useNow(hold !== null);
 	const isOver = hold !== null && hold.expiresMs <= now;
 	const hasCourseChoice = bookingSteps(page, party.partySize).includes("course");
-	const steps = BOOKING_STEPS.filter((name) => name !== "course" || hasCourseChoice || coupons.length > 0);
-	const go = useCallback((next: Step) => {
-		setProblem(null);
-		setIsChecked(false);
-		setIsCouponMissing(false);
-		setStep(next);
-	}, []);
-	const back = () => {
-		if (step === "time") onLeave();
-		else if (step === "wait") go("time");
-		else go(steps[steps.indexOf(step) - 1] ?? "time");
-	};
-	useAndroidHardwareBack(back);
-
 	const refuse = (error: unknown) => {
 		errorNotification();
 		setProblem(error);
@@ -236,8 +225,15 @@ export function ReserveFlow({
 			const usable = usableOn(offered.data?.items ?? (offered.error ? [] : await couponsSoon()), startMs);
 			const isDecided =
 				usable.length === 0 || chosenCouponId === null || usable.some(({ id }) => id === chosenCouponId);
-			go(hasCourseChoice || !isDecided ? "course" : "contact");
+			if (hasCourseChoice || !isDecided) open("course");
+			// 選択済みとして飛ばした画面へも、戻る操作で戻れるようにする
+			else if (usable.length > 0) open("course", "contact");
+			else open("contact");
 		});
+	};
+	const pickDate = (next: string) => {
+		setProblem(null);
+		setDate(next);
 	};
 	const takeWanted = (pick: { startMs: number; isShortStay: boolean } | null) => {
 		if (hasTaken.current) return;
@@ -247,7 +243,7 @@ export function ReserveFlow({
 	};
 	const backToTime = (error: unknown) => {
 		drop();
-		go("time");
+		open();
 		setRound((count) => count + 1);
 		refuse(error);
 	};
@@ -260,21 +256,15 @@ export function ReserveFlow({
 			}
 		});
 	const saveCourse = () => {
-		if (couponId === undefined) {
-			setIsCouponMissing(true);
-			errorNotification();
-			focusRef.current?.onFocusFactory("coupon")();
-			return;
-		}
 		const before = hold!.choice;
 		const next = choiceOf(hold!.startMs, before.isShortStay);
 		const isSame =
 			before.seatTypeId === next.seatTypeId && before.courses?.[0]?.courseId === next.courses?.[0]?.courseId;
-		if (isSame) go("contact");
+		if (isSame) open("course", "contact");
 		else
 			void run(async () => {
 				await take(next);
-				go("contact");
+				open("course", "contact");
 			});
 	};
 
@@ -297,7 +287,7 @@ export function ReserveFlow({
 		const result = await api.confirm(held.token, {
 			...toContactBody(contact, languageOf(locale)),
 			agreedPolicyId: held.terms?.policyId ?? null,
-			couponId: couponId ?? null,
+			couponId,
 		});
 		drop();
 		void saveLastContact(user?.id, contact);
@@ -322,6 +312,7 @@ export function ReserveFlow({
 			error_level: "log",
 			payload: { store: page.key, status: result.status, party_size: held.partySize, has_coupon: Boolean(couponId) },
 		});
+		await finish();
 		onBooked(result);
 	};
 	const submit = () => {
@@ -371,6 +362,7 @@ export function ReserveFlow({
 			void saveLastContact(user?.id, contact);
 			if (user) await upsertWait(user.id, { ...wait, id: waitId });
 			successNotification();
+			await finish();
 			onWaiting();
 		});
 	};
@@ -381,7 +373,7 @@ export function ReserveFlow({
 			<Notice tone="danger" testID="booking-problem">
 				<ProseText style={styles.problem}>{bookingProblem(problem)}</ProseText>
 				{step === "course" && isTimeProblem ? (
-					<SecondaryButton label={i18n.t("Booking.otherTime")} onPress={() => go("time")} />
+					<SecondaryButton label={i18n.t("Booking.otherTime")} onPress={() => open()} />
 				) : null}
 			</Notice>
 		);
@@ -403,8 +395,7 @@ export function ReserveFlow({
 	// 店舗詳細で選んだ特典を、選んでいる日に利用できるか
 	const carried =
 		typeof chosenCouponId === "string" ? offered.data?.items.find(({ id }) => id === chosenCouponId) : undefined;
-	const couponNote =
-		carried && date ? <CouponNote coupon={carried} isUsable={couponsOn([carried], date).length > 0} /> : null;
+	const isUsable = carried !== undefined && (date === null || couponsOn([carried], date).length > 0);
 	const footer = {
 		time: null,
 		course: (
@@ -457,7 +448,7 @@ export function ReserveFlow({
 						choice={step === "contact" ? chosenText || null : null}
 						benefit={coupon && couponText(coupon, format)}
 						expiresMs={hold.expiresMs}
-						onChange={() => go("time")}
+						onChange={() => open()}
 						onExtend={() => void run(extend)}
 						isExtending={isBusy}
 					/>
@@ -472,8 +463,9 @@ export function ReserveFlow({
 								api={api}
 								storeName={page.storeName}
 								restaurantId={page.restaurantId}
-								postId={link.dishMediaId}
-							/>
+								postId={link.dishMediaId}>
+								{step === "time" && carried && isUsable ? <CarriedCoupon coupon={carried} /> : null}
+							</StoreLine>
 						) : null}
 						{page.isPractice ? <Notice>{i18n.t("Booking.practice")}</Notice> : null}
 						{isHolding && isOver ? (
@@ -492,25 +484,30 @@ export function ReserveFlow({
 							<TimeStep
 								api={api}
 								page={page}
-								couponNote={couponNote}
+								couponNote={
+									carried && date && !isUsable ? (
+										<UnusableCoupon coupon={carried} page={page} date={date} onDate={pickDate} />
+									) : null
+								}
 								party={partyChoice}
 								onParty={setParty}
 								date={date}
-								onDate={(next) => {
-									setProblem(null);
-									setDate(next);
-								}}
+								onDate={pickDate}
 								wanted={wanted}
 								chosenMs={hold && !isOver ? hold.startMs : null}
 								isBusy={isBusy}
 								problem={notice}
+								isTimeFull={errorCodeOf(problem) === "full"}
 								round={round}
 								isTaking={isTaking}
 								onTakeWanted={takeWanted}
 								onPick={(startMs, isShortStay) => void pickTime(startMs, isShortStay)}
 								onPickSeat={setSeatTypeId}
-								onPickStore={(store) => onOtherStore(store, date!, party.partySize)}
-								onWait={() => go("wait")}
+								onPickStore={(store) => {
+									release();
+									onOtherStore(store, date!, party.partySize);
+								}}
+								onWait={() => open("wait")}
 							/>
 						) : null}
 						{step === "course" ? (
@@ -523,16 +520,7 @@ export function ReserveFlow({
 									onCourse={setCourseId}
 									onSeat={setSeatTypeId}
 								/>
-								<CouponPicker
-									coupons={coupons}
-									couponId={couponId}
-									hasError={isCouponMissing}
-									onCoupon={(id) => {
-										setIsCouponMissing(false);
-										setChosenCouponId(id);
-									}}
-									onLayout={focus.recordY("coupon")}
-								/>
+								<CouponPicker coupons={coupons} couponId={couponId} onCoupon={setChosenCouponId} />
 							</>
 						) : null}
 						{step === "contact" && hold ? (
@@ -564,20 +552,38 @@ export function ReserveFlow({
 	);
 }
 
-/** 選んで来た特典を、選んでいる日に利用できるか */
-function CouponNote({ coupon, isUsable }: { coupon: PublicCoupon; isUsable: boolean }) {
+/** 店舗詳細で選んで来た特典。選んでいる日に利用できる間、店舗名の下に示す */
+function CarriedCoupon({ coupon }: { coupon: PublicCoupon }) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
-	const { headline, name, period } = couponText(coupon, useBookingFormat());
-	if (isUsable)
-		return (
-			<View style={styles.coupon} testID="booking-coupon-usable">
-				<Gift size={16} color={colors.textSecondary} style={styles.couponIcon} />
-				<Text {...localeTextProps(i18n.locale, styles.couponText)}>
-					{[i18n.t("Booking.coupon.using", { benefit: headline }), name].filter(Boolean).join("\n")}
-				</Text>
-			</View>
-		);
+	const { headline, name } = couponText(coupon, useBookingFormat());
+	return (
+		<View style={styles.coupon} testID="booking-coupon-usable">
+			<Gift size={16} color={colors.textSecondary} style={styles.couponIcon} />
+			<Text {...localeTextProps(i18n.locale, styles.couponText)}>
+				{[i18n.t("Booking.coupon.using", { benefit: headline }), name].filter(Boolean).join("\n")}
+			</Text>
+		</View>
+	);
+}
+
+/** 選んで来た特典を、選んでいる日に利用できない。利用できる最も近い日へ移れるようにする */
+function UnusableCoupon({
+	coupon,
+	page,
+	date,
+	onDate,
+}: {
+	coupon: PublicCoupon;
+	page: GuestBookingPage;
+	date: string;
+	onDate: (date: string) => void;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const format = useBookingFormat();
+	const { headline, name, period } = couponText(coupon, format);
+	const nearest = date < coupon.validFrom ? coupon.validFrom : coupon.validUntil;
+	const isBookable = nearest >= page.firstDate && nearest <= page.lastDate;
 	return (
 		<Notice testID="booking-coupon-unusable">
 			<View>
@@ -586,6 +592,13 @@ function CouponNote({ coupon, isUsable }: { coupon: PublicCoupon; isUsable: bool
 				<Text style={styles.over}>{i18n.t("Booking.coupon.notOnDate")}</Text>
 				<Text style={styles.over}>{period}</Text>
 			</View>
+			{isBookable ? (
+				<SecondaryButton
+					label={i18n.t("Booking.coupon.pickDate", { date: format.date(nearest) })}
+					onPress={() => onDate(nearest)}
+					testID="booking-coupon-date"
+				/>
+			) : null}
 		</Notice>
 	);
 }

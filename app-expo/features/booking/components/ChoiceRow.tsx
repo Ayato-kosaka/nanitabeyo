@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { BalancedText } from "@/components/BalancedText";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { CheckBadge } from "@/features/booking/components/parts";
@@ -17,6 +18,7 @@ import i18n from "@/lib/i18n";
 export function ChoiceRow({
 	name,
 	price,
+	duration,
 	note,
 	description,
 	imageUrl,
@@ -26,6 +28,8 @@ export function ChoiceRow({
 }: {
 	name: string;
 	price?: string;
+	/** 滞在の時間。価格と同じ行に続ける */
+	duration?: string;
 	note?: string;
 	description?: string | null;
 	imageUrl?: string;
@@ -43,15 +47,19 @@ export function ChoiceRow({
 			}}
 			accessibilityRole="radio"
 			aria-checked={isSelected}
-			accessibilityLabel={[name, price, note, description].filter(Boolean).join(" ")}
+			accessibilityLabel={[name, price, duration, note, description].filter(Boolean).join(" ")}
 			testID={testID}
 			style={({ pressed }) => [styles.card, isSelected && styles.selected, pressed && styles.pressed]}>
 			{imageUrl ? <Image source={{ uri: imageUrl }} style={styles.image} contentFit="cover" alt="" /> : null}
 			<View style={styles.text}>
-				<View style={styles.title}>
-					<Text {...localeTextProps(i18n.locale, styles.name)}>{name}</Text>
-					{price ? <Text style={styles.price}>{price}</Text> : null}
-				</View>
+				<BalancedText {...localeTextProps(i18n.locale, styles.name)}>{name}</BalancedText>
+				{price || duration ? (
+					<Text {...localeTextProps(i18n.locale, styles.duration)}>
+						{price ? <Text style={styles.price}>{price}</Text> : null}
+						{price && duration ? i18n.t("Booking.listSeparator") : null}
+						{duration}
+					</Text>
+				) : null}
 				{note ? <Text {...localeTextProps(i18n.locale, styles.note)}>{note}</Text> : null}
 				{description ? <Text {...localeTextProps(i18n.locale, styles.note)}>{description}</Text> : null}
 			</View>
@@ -79,8 +87,8 @@ const createStyles = (c: Palette) =>
 			backgroundColor: c.surfacePlaceholder,
 		},
 		text: { minHeight: 52, justifyContent: "center", gap: 4, paddingHorizontal: 14, paddingVertical: 12 },
-		title: { flexDirection: "row", alignItems: "baseline", gap: 12 },
-		name: { flex: 1, fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
-		price: { fontSize: 14, lineHeight: 22, fontWeight: "600", color: c.textPrimary },
+		name: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
+		price: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: c.textPrimaryAlt },
+		duration: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
 		note: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
 	});

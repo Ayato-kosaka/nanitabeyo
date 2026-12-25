@@ -7,7 +7,11 @@ export type MyBooking = GuestReservationList["items"][number];
 export type MyWait = Pick<
 	GuestWait,
 	"token" | "status" | "storeKey" | "storeName" | "timeZone" | "date" | "fromMs" | "toMs" | "partySize"
-> & { id: string };
+> & {
+	id: string;
+	/** 以前の版が端末に残した控えには無い */
+	restaurantId?: string | null;
+};
 
 type Saved = { userId: string; items: readonly MyBooking[]; waits: readonly MyWait[] };
 type State = Saved & {

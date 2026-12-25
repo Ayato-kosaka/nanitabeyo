@@ -89,21 +89,25 @@ export function MyBookings({
 			}
 			testID="bookings-list">
 			{isWaitAdded && waits.length > 0 ? (
-				<Notice testID="bookings-wait-added">{i18n.t("Booking.waitAdded")}</Notice>
+				<Notice tone="success" testID="bookings-wait-added">
+					{i18n.t("Booking.waitAdded")}
+				</Notice>
 			) : null}
 			{error ? <Notice>{i18n.t("Booking.listStale")}</Notice> : null}
 			{waits.length > 0 ? (
 				<Block icon={Hourglass} title={i18n.t("Booking.listWaiting")}>
-					{waits.map((wait) => (
-						<WaitCard
-							key={wait.id}
-							api={api}
-							wait={wait}
-							round={round}
-							onAccepted={onAccepted}
-							onGone={() => removeWait(wait.id)}
-						/>
-					))}
+					<View>
+						{waits.map((wait) => (
+							<WaitCard
+								key={wait.id}
+								api={api}
+								wait={wait}
+								round={round}
+								onAccepted={onAccepted}
+								onGone={() => removeWait(wait.id)}
+							/>
+						))}
+					</View>
 				</Block>
 			) : null}
 			{coming.length > 0 ? (

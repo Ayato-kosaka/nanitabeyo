@@ -1,6 +1,7 @@
 import { guestProblemOf } from "@shared/domain/guestBooking";
 import type { ApiError } from "@/hooks/useAPICall";
 import i18n from "@/lib/i18n";
+import { isOffline } from "@/lib/isOffline";
 
 const asApiError = (error: unknown): Partial<ApiError> => (typeof error === "object" && error !== null ? error : {});
 export const errorCodeOf = (error: unknown): string | undefined => asApiError(error).errorCode;
@@ -12,11 +13,12 @@ export const isMissing = (error: unknown): boolean => [400, 404].includes(asApiE
 
 /** 失敗を客に見せる 1 文にする。次に何をすればよいかまで言う */
 export function bookingProblem(error: unknown): string {
-	const { code, status, errorCode } = asApiError(error);
+	const { status, errorCode } = asApiError(error);
 	const reason = guestProblemOf(errorCode);
 	if (reason) return i18n.t(`Booking.reason${reason}`);
-	if (code === "network_error") return i18n.t("Booking.errorOffline");
+	if (isOffline(error)) return i18n.t("Booking.errorOffline");
 	if (status === 429) return i18n.t("Booking.errorBusy");
-	if (status !== undefined && status >= 500) return i18n.t("Booking.errorServer");
+	// 0 は、時間内に応答が無かった場合
+	if (status === 0 || (status !== undefined && status >= 500)) return i18n.t("Booking.errorServer");
 	return i18n.t("Booking.reasonOther");
 }

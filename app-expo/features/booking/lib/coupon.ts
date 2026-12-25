@@ -7,9 +7,11 @@ const ONCE_DAYS = 3650;
 
 export type CouponTerms = Omit<PublicCoupon, "id" | "title">;
 
-/** 一覧の応答。種類と数値は、送らない版の API でも名称だけで表示できるように省略可とする */
+/** 一覧の応答。名称のほかは、返さない版の API があるため省略可とする */
 export type CouponSummary = Pick<PublicCoupon, "title"> &
-	Partial<Pick<PublicCoupon, "benefitKind" | "benefitMinor" | "percentBp" | "currency" | "audience">>;
+	Partial<
+		Pick<PublicCoupon, "id" | "benefitKind" | "benefitMinor" | "percentBp" | "currency" | "minSpendMinor" | "audience">
+	>;
 
 /**
  * #2234 【設計】特典の内容を 1 行で表す。「ビール1杯無料」「会計から10%引き」のように、受け取れるものを書く。
@@ -28,19 +30,29 @@ export function couponHeadline(coupon: CouponSummary, { money }: Pick<BookingFor
 	return audience === "first_visit" ? i18n.t("Booking.coupon.firstVisitBenefit", { benefit }) : benefit;
 }
 
+/** 店舗提案のカードの 1 行。「ビール1杯無料」と「（￥3,000以上）」に分けて持つ */
+export type CouponTeaser = { benefit: string; condition: string | null };
+
 /**
- * 店舗提案のカードに書く 1 行。条件と名称を書く場所が無いため、割引には、条件が別にあることを書き添える。
+ * #2234 【設計】店舗提案のカードには、受け取れる内容と、利用に必要な会計額だけを書く。会計額の条件が無ければ、何も付けない。
  *
  * 種類を返さない版の API では null（表示しない）。割引でも名称しか分からず、「平日限定のお会計割引クーポン」のように、
  * 受け取れる内容の無い 1 行になるため。
  */
-export function couponTeaser(coupon: CouponSummary, format: Pick<BookingFormat, "money">): string | null {
-	const { benefitKind, audience, title } = coupon;
+export function couponTeaser(coupon: CouponSummary, format: Pick<BookingFormat, "money">): CouponTeaser | null {
+	const { benefitKind, minSpendMinor, currency } = coupon;
 	if (!benefitKind) return null;
-	const benefit = couponHeadline(coupon, format);
-	const isBare = benefitKind !== "item" && audience !== "first_visit" && title !== benefit;
-	return isBare ? i18n.t("Booking.coupon.withConditions", { benefit }) : benefit;
+	return {
+		benefit: couponHeadline(coupon, format),
+		condition:
+			minSpendMinor && currency
+				? i18n.t("Booking.coupon.minSpendShort", { amount: format.money(minSpendMinor, currency) })
+				: null,
+	};
 }
+
+/** 「1組に／つき1つまで」と 2 行に分かれないようにする。U+2060 は、幅が無く、その位置での改行だけを禁じる文字 */
+const keepTogether = (terms: string) => terms.replace(/につき/g, "に\u2060つき");
 
 /**
  * クーポンの表示項目。店舗詳細・予約の選択・予約の詳細のどこでも、これを使う。
@@ -72,7 +84,7 @@ export function couponText(
 	return {
 		headline,
 		name: benefitKind === "item" || title === headline ? null : title,
-		terms: terms.length > 0 ? terms.join(t("termSeparator")) : null,
+		terms: terms.length > 0 ? keepTogether(terms.join(t("termSeparator"))) : null,
 		period: t("period", { from: date(coupon.validFrom), to: date(coupon.validUntil) }),
 	};
 }

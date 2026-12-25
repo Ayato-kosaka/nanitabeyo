@@ -128,7 +128,7 @@ export function CancelStep({
 							) : (
 								<>
 									<Text style={[styles.amount, quote.fee.feeMinor > 0 && styles.charged]} testID="booking-cancel-fee">
-										{quote.fee.feeMinor > 0 ? money(quote.fee.feeMinor) : i18n.t("Booking.cancelFree")}
+										{quote.fee.feeMinor > 0 ? money(quote.fee.feeMinor) : i18n.t("Booking.feeFree")}
 									</Text>
 									{basis || isCharged ? (
 										<ProseText {...localeTextProps(i18n.locale, styles.text)} testID="booking-cancel-basis">
@@ -142,7 +142,7 @@ export function CancelStep({
 									) : null}
 									{quote.next ? (
 										<ProseText {...localeTextProps(i18n.locale, styles.text)}>
-											{i18n.t("Booking.cancelNext", {
+											{i18n.t(quote.fee.feeMinor > 0 ? "Booking.cancelNext" : "Booking.feeFreeUntil", {
 												time: format.moment(quote.next.fromMs, booking.timeZone),
 												fee: money(quote.next.feeMinor),
 											})}
@@ -171,8 +171,8 @@ export function CancelStep({
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		fee: { gap: 6, minHeight: 32 },
-		amount: { fontSize: 20, lineHeight: 28, fontWeight: "700", color: c.textPrimary },
-		charged: { fontSize: 24, lineHeight: 32, color: c.dangerEmphasis },
+		amount: { fontSize: 24, lineHeight: 32, fontWeight: "700", color: c.textPrimaryAlt },
+		charged: { color: c.dangerEmphasis },
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
 		keep: { borderColor: "transparent", backgroundColor: "transparent" },

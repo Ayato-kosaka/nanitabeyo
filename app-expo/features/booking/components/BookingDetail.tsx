@@ -1,6 +1,15 @@
 import type { GuestReservation, GuestSettlement } from "@shared/contracts/guestBooking";
 import { ALLERGENS, OCCASIONS } from "@shared/domain/guestBooking";
-import { Camera, CircleCheck, Clock, RotateCcw, XCircle, type LucideIcon } from "lucide-react-native";
+import {
+	CalendarClock,
+	Camera,
+	CircleCheck,
+	Clock,
+	Phone,
+	RotateCcw,
+	XCircle,
+	type LucideIcon,
+} from "lucide-react-native";
 import type { ReminderReply } from "@shared/domain/guestNotice";
 import { Image } from "expo-image";
 import React, { useEffect, useRef, useState } from "react";
@@ -22,12 +31,12 @@ import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import { VisitConfirm } from "@/features/booking/components/VisitConfirm";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
+import { useStepHistory } from "@/features/booking/hooks/useStepHistory";
 import { addToCalendar } from "@/features/booking/lib/calendar";
 import { bookedTotal } from "@/features/booking/lib/coursePrice";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { openPayment } from "@/features/booking/lib/openPayment";
 import { canConfirmVisit, canSayLate, headingOf, isUpcoming, isVisited } from "@/features/booking/lib/status";
-import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLogger } from "@/hooks/useLogger";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
@@ -109,7 +118,7 @@ function CardButton({
  *   確定している間は、カードの最上部に「予約確定」と小さく書く
  * - クーポンは予約の内容の 1 つなので、カードの項目にする
  * - 来店の準備（カレンダー・地図）は、カードの下端に等幅のボタンで置く
- * - 予約の変更は、ただ 1 つの行にする。電話とキャンセルは、その下の文字の操作にする
+ * - 予約の変更と電話は、同じ様式の行にする。キャンセルだけは、離した位置の文字の操作にする
  */
 export function BookingDetail({
 	api,
@@ -150,11 +159,15 @@ export function BookingDetail({
 	const { data: photoPage } = useLoad(photoKey, (signal) => api.page(photoKey!, signal));
 	const photoUrl = photoPage?.courses.find(({ id }) => id === booking.courses[0]?.courseId)?.imageUrls[0];
 	const attached = useLoad(token, (signal) => api.coupon(token, signal));
-	const [mode, setMode] = useState<"view" | "change" | "cancel">(
-		reply === "cancel" && booking.canCancel ? "cancel" : "view",
-	);
-	const back = mode === "view" ? onBack : () => setMode("view");
-	useAndroidHardwareBack(back);
+	const {
+		step: mode,
+		open,
+		back,
+	} = useStepHistory<"view" | "change" | "cancel">({
+		initial: reply === "cancel" && booking.canCancel ? ["view", "cancel"] : ["view"],
+		onLeave: onBack,
+		canReopen: (next) => (next === "change" ? booking.canChange : booking.canCancel),
+	});
 	useEffect(() => {
 		logFrontendEvent({
 			event_name: "booking_detail_view",
@@ -184,7 +197,7 @@ export function BookingDetail({
 				booking={booking}
 				onBack={back}
 				onChanged={() => {
-					setMode("view");
+					open();
 					showSnackbar(i18n.t("Booking.changed"));
 					// 来店日が変わると、クーポンの期間の外になることがある
 					attached.reload();
@@ -200,7 +213,7 @@ export function BookingDetail({
 				booking={booking}
 				onBack={back}
 				onCancelled={() => {
-					setMode("view");
+					open();
 					attached.reload();
 					onChanged();
 				}}
@@ -311,7 +324,7 @@ export function BookingDetail({
 							<View style={styles.cardButtons}>
 								<CardButton label={i18n.t("Booking.calendar")} onPress={saveToCalendar} testID="booking-calendar" />
 								<CardButton
-									label={i18n.t("Booking.map")}
+									label={i18n.t("Restaurant.detail.openInGoogleMaps")}
 									role="link"
 									onPress={() => void openExternalUrl(mapUrl(booking))}
 									testID="booking-map"
@@ -333,10 +346,22 @@ export function BookingDetail({
 						<View testID="booking-policy-area">
 							{booking.canChange ? (
 								<ActionRow
+									icon={CalendarClock}
 									text={i18n.t("Booking.changeTime")}
-									isLast
-									onPress={() => setMode("change")}
+									isLast={!storePhone}
+									onPress={() => open("change")}
 									testID="booking-change"
+								/>
+							) : null}
+							{storePhone && (booking.canChange || booking.canCancel) ? (
+								<ActionRow
+									icon={Phone}
+									role="link"
+									text={i18n.t("Booking.call")}
+									note={call.textOf(storePhone)}
+									isLast
+									onPress={() => call.open(storePhone)}
+									testID="booking-call"
 								/>
 							) : null}
 							<ProseText {...localeTextProps(i18n.locale, styles.policy)}>
@@ -347,48 +372,43 @@ export function BookingDetail({
 							{booking.cancelPolicyText ? (
 								<ProseText {...localeTextProps(i18n.locale, styles.policy)}>{booking.cancelPolicyText}</ProseText>
 							) : null}
-							{booking.canChange || booking.canCancel ? (
-								<View style={styles.links}>
-									{storePhone ? (
-										<TextLink
-											label={`${i18n.t("Booking.call")} ${call.textOf(storePhone)}`}
-											onPress={() => call.open(storePhone)}
-											testID="booking-call"
-										/>
-									) : null}
-									{booking.canCancel ? (
-										<TextLink
-											label={i18n.t("Booking.cancel")}
-											tone="danger"
-											onPress={() => setMode("cancel")}
-											testID="booking-cancel"
-										/>
-									) : null}
+							{booking.canCancel ? (
+								<View style={styles.cancel}>
+									<TextLink
+										label={i18n.t("Booking.cancel")}
+										tone="danger"
+										onPress={() => open("cancel")}
+										testID="booking-cancel"
+									/>
 								</View>
-							) : storePhone ? (
+							) : storePhone && !booking.canChange ? (
 								// 期限を過ぎた後は、電話だけが残る手段になる
 								<CallStore phone={storePhone} />
 							) : null}
 						</View>
 					) : null}
 
-					{isVisited(booking) && restaurantId ? (
-						<ActionRow
-							icon={Camera}
-							text={i18n.t("Booking.review")}
-							isLast
-							onPress={() => onReview(restaurantId)}
-							testID="booking-review"
-						/>
-					) : null}
-					{isEnded && storeKey ? (
-						<ActionRow
-							icon={RotateCcw}
-							text={i18n.t("Booking.again")}
-							isLast
-							onPress={() => onStore(storeKey)}
-							testID="booking-again"
-						/>
+					{isEnded && (storeKey || (isVisited(booking) && restaurantId)) ? (
+						<View>
+							{isVisited(booking) && restaurantId ? (
+								<ActionRow
+									icon={Camera}
+									text={i18n.t("Booking.review")}
+									isLast={!storeKey}
+									onPress={() => onReview(restaurantId)}
+									testID="booking-review"
+								/>
+							) : null}
+							{storeKey ? (
+								<ActionRow
+									icon={RotateCcw}
+									text={i18n.t("Booking.again")}
+									isLast
+									onPress={() => onStore(storeKey)}
+									testID="booking-again"
+								/>
+							) : null}
+						</View>
 					) : null}
 				</>
 			)}
@@ -420,12 +440,12 @@ const createStyles = (c: Palette) =>
 			minHeight: 44,
 			alignItems: "center",
 			justifyContent: "center",
-			paddingHorizontal: 8,
+			paddingHorizontal: 4,
 			paddingVertical: 4,
 			borderRadius: 8,
 			backgroundColor: c.surfaceSubtle,
 		},
 		cardButtonLabel: { fontSize: 14, lineHeight: 19, fontWeight: "600", color: c.textPrimaryAlt, textAlign: "center" },
-		links: { flexDirection: "row", flexWrap: "wrap", columnGap: 24, marginTop: 4 },
+		cancel: { marginTop: 8 },
 		pressed: { opacity: 0.6 },
 	});

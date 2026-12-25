@@ -39,7 +39,7 @@ it("品の提供では、名称がそのまま内容になる。同じ文を 2 �
 	expect(textOf({ title: "ビール1杯無料", benefitKind: "item", benefitMinor: null, perPartyLimit: 4 })).toMatchObject({
 		headline: "ビール1杯無料",
 		name: null,
-		terms: "会計￥3,000以上（税込）・1組につき4つまで・前回のご利用から30日後に再利用可",
+		terms: "会計￥3,000以上（税込）・1組に\u2060つき4つまで・前回のご利用から30日後に再利用可",
 	});
 });
 
@@ -53,12 +53,18 @@ it("初回限定の人に «〇日後に再利用可» と書かない。毎回�
 describe("#2234 店舗提案のカードの 1 行", () => {
 	const teaserOf = (extra: object) => couponTeaser({ ...TERMS, ...extra }, bookingFormat("ja-JP"));
 
-	it("割引では、名称（平日限定など）と条件を書けないため、条件があることを書き添える", () => {
-		expect(teaserOf(PERCENT)).toBe("会計から10.5%引き（条件あり）");
-		expect(teaserOf({ title: "会計から￥500引き" })).toBe("会計から￥500引き");
-		// 品の提供と初回限定は、書いてある内容で条件が分かる
-		expect(teaserOf({ benefitKind: "item", title: "ビール1杯無料" })).toBe("ビール1杯無料");
-		expect(teaserOf({ ...PERCENT, audience: "first_visit" })).toBe("初回限定 会計から10.5%引き");
+	it("受け取れる内容と、利用に必要な会計額を書く。会計額の条件が無ければ、何も付けない", () => {
+		const beer = { benefitKind: "item", title: "ビール1杯無料" };
+		expect(teaserOf(beer)).toEqual({ benefit: "ビール1杯無料", condition: "（￥3,000以上）" });
+		expect(teaserOf({ ...beer, minSpendMinor: 0 })).toEqual({ benefit: "ビール1杯無料", condition: null });
+		expect(teaserOf({ ...PERCENT, minSpendMinor: 5000 })).toEqual({
+			benefit: "会計から10.5%引き",
+			condition: "（￥5,000以上）",
+		});
+		expect(teaserOf({ ...PERCENT, audience: "first_visit", minSpendMinor: 0 })).toEqual({
+			benefit: "初回限定 会計から10.5%引き",
+			condition: null,
+		});
 	});
 
 	it("名称しか返さない版の API では、割引の内容が分からないため表示しない", () => {
@@ -80,30 +86,33 @@ it("いま使えるものを終了日の早い順に置き、始まる前のも�
 });
 
 describe("#2234 割引の文は、どの言語でも店舗提案のカードの 1 行に収まる", () => {
-	/** 幅 390 の画面で、右の操作列とアイコンを除いた文字の幅。文字は 13px */
-	const LINE = 266;
+	/** 幅 360 の画面で、左右の余白とアイコン 2 つを除いた文字の幅。文字は 13px */
+	const LINE = 292;
 	const SIZE = 13;
-	// 結合文字は幅を持たない。全角は 1 文字分、アラビア文字は字幅が狭い
+	// 結合文字は幅を持たない。全角は 1 文字分、空白とアラビア文字は字幅が狭い
 	const widthOf = (text: string) =>
 		[...text.replace(/\p{M}/gu, "")].reduce(
 			(sum, char) =>
 				sum +
 				SIZE *
-					(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}：￥]/u.test(char)
+					(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}：￥（）]/u.test(char)
 						? 1
 						: /\p{Script=Arabic}/u.test(char)
 							? 0.5
-							: 0.56),
+							: /\s/u.test(char)
+								? 0.3
+								: 0.56),
 			0,
 		);
 	const cases = ["ja-JP", "en-US", "ko-KR", "zh-CN", "ar-SA", "es-ES", "fr-FR", "hi-IN"].flatMap((locale) =>
 		[{ benefitMinor: 1000 }, PERCENT].flatMap((benefit) =>
-			(["all", "first_visit"] as const).map((audience) => ({ locale, benefit, audience })),
+			[{}, { audience: "first_visit", minSpendMinor: 0 } as const].map((terms) => ({ locale, ...benefit, ...terms })),
 		),
 	);
-	it.each(cases)("$locale $benefit $audience", ({ locale, benefit, audience }) => {
+	it.each(cases)("%o", ({ locale, ...extra }) => {
 		i18n.locale = locale;
-		const line = couponTeaser({ ...TERMS, ...benefit, audience }, bookingFormat(locale))!;
+		const { benefit, condition } = couponTeaser({ ...TERMS, ...extra }, bookingFormat(locale))!;
+		const line = [benefit, condition].filter(Boolean).join(" ");
 		expect(line).not.toContain("missing");
 		expect({ line, isFit: widthOf(line) <= LINE }).toEqual({ line, isFit: true });
 	});

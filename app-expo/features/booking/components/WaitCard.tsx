@@ -2,10 +2,12 @@ import type { GuestCreateResult } from "@shared/contracts/guestBooking";
 import { remainingUntil } from "@shared/domain/guestBooking";
 import * as Crypto from "expo-crypto";
 import React, { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Notice, SecondaryButton, TextLink } from "@/features/booking/components/parts";
+import { StoreLine } from "@/features/booking/components/StoreLine";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
@@ -16,7 +18,7 @@ import type { MyWait } from "@/features/booking/stores/useBookingsStore";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
-/** キャンセル待ち 1 件。席が空いたら、このカードから予約できる */
+/** キャンセル待ち 1 件。予約の一覧と同じ行に、取り消しの操作を添える。席が空いたら、この行から予約できる */
 export function WaitCard({
 	api,
 	wait: saved,
@@ -63,30 +65,29 @@ export function WaitCard({
 			setIsBusy(false);
 		}
 	};
-	const clocks = [wait.fromMs, wait.toMs].map((ms) =>
+	const [from, to] = [wait.fromMs, wait.toMs].map((ms) =>
 		ms === null ? null : format.clock(format.split(ms, wait.timeZone).minute),
 	);
-	const range =
-		clocks[0] === null || clocks[1] === null ? null : clocks[0] === clocks[1] ? clocks[0] : clocks.join(" – ");
-	const title = { waiting: "waitingShort", notified: "waitOffer", closed: "waitClosed", booked: "waitBooked" }[status];
+	const range = !from || !to ? null : from === to ? from : i18n.t("Booking.waitTimes", { from, to });
+	const state = { waiting: "waitingShort", notified: "waitOffer", closed: "waitClosed", booked: "waitBooked" }[status];
 	return (
-		<View style={styles.card} testID={`waiting-${saved.id}`}>
-			<Text style={[styles.status, offer && styles.statusOpen]}>{i18n.t(`Booking.${title}`)}</Text>
-			<Text {...localeTextProps(i18n.locale, styles.store)}>{wait.storeName}</Text>
-			<Text style={styles.facts}>
-				{[format.date(wait.date), range, format.people(wait.partySize)]
-					.filter(Boolean)
-					.join(i18n.t("Booking.listSeparator"))}
-			</Text>
+		<View style={styles.row} testID={`waiting-${saved.id}`}>
+			<StoreLine
+				api={api}
+				restaurantId={wait.restaurantId ?? null}
+				title={[format.date(wait.date), range].filter(Boolean).join(" ")}
+				storeName={wait.storeName}
+				note={[format.people(wait.partySize), i18n.t(`Booking.${state}`)].join(i18n.t("Booking.listSeparator"))}
+			/>
 			{problem !== null ? <Notice tone="danger">{bookingProblem(problem)}</Notice> : null}
 			{offer ? (
 				<>
-					<Text style={styles.offer}>
+					<ProseText {...localeTextProps(i18n.locale, styles.offer)}>
 						{i18n.t("Booking.waitOfferBody", {
 							time: format.dateTime(offer.startMs, wait.timeZone),
 							left: format.left(offer.expiresMs, now),
 						})}
-					</Text>
+					</ProseText>
 					<SubmitButton
 						label={i18n.t("Booking.waitAccept")}
 						isBusy={isBusy}
@@ -98,10 +99,10 @@ export function WaitCard({
 				</>
 			) : null}
 			{status === "closed" ? (
-				<SecondaryButton label={i18n.t("Booking.remove")} onPress={onGone} />
+				<TextLink label={i18n.t("Booking.remove")} onPress={onGone} testID="waiting-remove" />
 			) : isLeaving ? (
 				<View style={styles.leaving}>
-					<Text style={styles.facts}>{i18n.t("Booking.waitLeaveBody")}</Text>
+					<ProseText {...localeTextProps(i18n.locale, styles.offer)}>{i18n.t("Booking.waitLeaveBody")}</ProseText>
 					<View style={styles.buttons}>
 						<SecondaryButton label={i18n.t("Common.back")} onPress={() => setIsLeaving(false)} style={styles.grow} />
 						<SecondaryButton
@@ -128,20 +129,10 @@ export function WaitCard({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		card: {
-			gap: 8,
-			padding: 16,
-			borderRadius: 16,
-			borderWidth: 2,
-			borderColor: c.borderFaint,
-			backgroundColor: c.surface,
-		},
-		status: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
-		statusOpen: { fontSize: 16, fontWeight: "700", color: c.textPrimaryAlt },
-		store: { fontSize: 16, lineHeight: 23, fontWeight: "700", color: c.textPrimaryAlt },
-		facts: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		offer: { fontSize: 15, lineHeight: 23, color: c.textPrimaryAlt },
-		leaving: { gap: 10 },
+		// 下の余白は、最後の行（押せる高さ 44 の文字）が持つ
+		row: { gap: 8, paddingTop: 12, borderBottomWidth: 1, borderBottomColor: c.divider },
+		offer: { fontSize: 14, lineHeight: 21, color: c.textPrimaryAlt },
+		leaving: { gap: 10, paddingBottom: 12 },
 		buttons: { flexDirection: "row", gap: 8 },
 		grow: { flex: 1 },
 	});

@@ -30,7 +30,8 @@ export function SubmitButton({
 			loading={isBusy}
 			disabled={isDisabled || isBusy}
 			colors={[background, background]}
-			labelStyle={{ color: colors.ctaLabel }}
+			// 金額を含む文言（有料のキャンセルなど）は、2 行になることがある
+			labelStyle={{ color: colors.ctaLabel, textAlign: "center" }}
 			shadowColor={FixedColors.ctaShadow}
 			testID={testID}
 		/>

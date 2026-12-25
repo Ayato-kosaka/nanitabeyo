@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { shallow } from "zustand/shallow";
 import { RestaurantAvatar } from "@/components/RestaurantAvatar";
@@ -36,6 +36,7 @@ export function StoreLine({
 	title,
 	note,
 	hasThumbnail = true,
+	children,
 }: {
 	api: Pick<BookingApi, "thumbnail">;
 	storeName: string;
@@ -47,6 +48,8 @@ export function StoreLine({
 	note?: string;
 	/** 同じ所に大きい写真がある場合は false */
 	hasThumbnail?: boolean;
+	/** 店舗名の下に添えるもの（選んで来た特典） */
+	children?: ReactNode;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const uri = useStoreThumbnail(api, hasThumbnail ? restaurantId : null, postId);
@@ -61,6 +64,7 @@ export function StoreLine({
 					{storeName}
 				</BalancedText>
 				{note ? <Text {...localeTextProps(i18n.locale, styles.note)}>{note}</Text> : null}
+				{children}
 			</View>
 		</View>
 	);
