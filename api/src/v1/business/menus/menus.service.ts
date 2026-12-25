@@ -31,6 +31,7 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import type { Prisma } from '../../../../../shared/prisma/client';
 import { linkedRestaurant } from '../media/photos.service';
 import { lockMenus, MenuPublisher } from './menu-publisher';
 import { MenuReader, toSection } from './menu-reader';
@@ -42,6 +43,10 @@ export const UNCATEGORIZED = {
   is_hidden: false,
   dish_category_id: null,
 } as const;
+/** 公開中か公開予約中のメニュー。ここに追加した品目は、公開の操作を経ずにお客様に表示される */
+export const PUBLISHED_OR_SCHEDULED = {
+  OR: [{ is_published: true }, { publish_at: { not: null } }],
+} satisfies Prisma.restaurant_menusWhereInput;
 
 /** #2197 メニュー・区分・公開。品は MenuItemsService */
 @Injectable()

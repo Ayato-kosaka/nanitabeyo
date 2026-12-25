@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   ImportJobDetail,
   ImportPreview,
@@ -5,14 +6,17 @@ import type {
   ImportTarget,
   PreviewImportInput,
 } from '@shared/contracts/imports';
+import type { PublicMenus } from '@shared/contracts/menus';
 import { guessColumns, readTable, toColumnMap } from '@shared/domain/import';
 import { ImportRunner } from '../../src/v1/business/stores/imports/import-runner';
 import { startTestApi, type TestApi } from './support/api';
+import { createTestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
   DATE,
   passSecondFactor,
+  setPageVisibility,
   type TestMember,
   type TestStore,
 } from './support/store';
@@ -20,6 +24,11 @@ import {
 let api: TestApi;
 beforeAll(async () => {
   api = await startTestApi();
+  await api.db.$executeRaw`
+    INSERT INTO dish_categories (id, label_en, labels, image_url, tags)
+    VALUES ('Q1', 'Karaage', '{"ja":"唐揚げ"}', '', '{}')`;
+  await api.db.$executeRaw`
+    INSERT INTO dish_category_variants (dish_category_id, surface_form) VALUES ('Q1', '唐揚げ')`;
 });
 afterAll(() => api?.close());
 jest.setTimeout(90_000);
@@ -418,6 +427,52 @@ describe('予約の取り込み', () => {
 });
 
 describe('メニューの取り込み', () => {
+  async function openLinkedStore() {
+    const store = await openStore();
+    const restaurantId = await createTestRestaurant(api, '取り込みの店舗');
+    await api.db.stores.update({
+      where: { id: store.storeId },
+      data: {
+        restaurant_id: restaurantId,
+        verification_status: 'verified',
+        verified_at: new Date(),
+      },
+    });
+    await setPageVisibility(
+      api,
+      { storeId: store.storeId, restaurantId },
+      true,
+    );
+    return { store, restaurantId };
+  }
+  async function createMenu(
+    store: TestStore,
+    name: string,
+    items: readonly string[],
+  ) {
+    const menuId = randomUUID();
+    const menu = await store.manager.call('post', store.path('/menus'), {
+      id: menuId,
+      name,
+      kind: 'regular',
+    });
+    expect(menu.status).toBe(201);
+    const added = await store.manager.call(
+      'post',
+      store.path(`/menus/${menuId}/items`),
+      {
+        items: items.map((item) => ({
+          id: randomUUID(),
+          name: item,
+          priceAmount: 700,
+          dishCategoryId: 'Q1',
+        })),
+      },
+    );
+    expect(added.status).toBe(201);
+    return { menuId };
+  }
+
   it('下書きのメニューとして登録し、税込か税抜かを確かめてから実行する。取り消すとメニューごと無くなる', async () => {
     const store = await openStore();
     const restaurantId = await createTestRestaurant(api, '取り込みの店舗');
@@ -476,5 +531,121 @@ describe('メニューの取り込み', () => {
         where: { owner_store_id: store.storeId, deleted_at: null },
       }),
     ).toBe(0);
+  });
+
+  it('公開中・公開予約中のメニューへの追加は非公開で登録し、件数を結果に返す', async () => {
+    const { store, restaurantId } = await openLinkedStore();
+    const lunch = await createMenu(store, 'ランチ', ['唐揚げ定食']);
+    const dinner = await createMenu(store, 'ディナー', ['唐揚げ']);
+    const publish = (menuId: string, body: object = {}) =>
+      store.manager.call('post', store.path(`/menus/${menuId}/publish`), body);
+    expect((await publish(lunch.menuId)).status).toBe(200);
+    expect(
+      (
+        await publish(dinner.menuId, {
+          publishAtMs: Date.now() + 86_400_000,
+        })
+      ).status,
+    ).toBe(200);
+
+    const text = csv(
+      'メニュー,カテゴリ,商品名,価格',
+      'ランチ,定食,特製よせ鍋,980',
+      'ランチ,定食,唐揚げ弁当,780',
+      'ディナー,一品,本日のおすすめ,600',
+      '新しいメニュー,一品,季節の一皿,700',
+    );
+    const planned = await preview(store, 'menus', text, {
+      priceIncludesTax: true,
+    });
+    const job = await run(store, planned.id, planned.data.planKey);
+    expect(job).toMatchObject({
+      status: 'done',
+      failures: [],
+      hiddenItems: 3,
+    });
+    const hiddenOf = async () =>
+      Object.fromEntries(
+        (
+          await api.db.restaurant_menu_items.findMany({
+            where: {
+              restaurant_menus: { owner_store_id: store.storeId },
+              deleted_at: null,
+            },
+            select: { name: true, is_hidden: true },
+          })
+        ).map((row) => [row.name, row.is_hidden]),
+      );
+    const registered = {
+      唐揚げ定食: false,
+      唐揚げ: false,
+      特製よせ鍋: true,
+      唐揚げ弁当: true,
+      本日のおすすめ: true,
+      // 新しいメニューは、メニューごと非公開
+      季節の一皿: false,
+    };
+    expect(await hiddenOf()).toEqual(registered);
+    const visible = async () =>
+      (
+        await api.caller({
+          authorization: `Bearer ${createTestUser({ isAnonymous: true }).token}`,
+        })<PublicMenus>('get', `/v1/restaurants/${restaurantId}/menus`)
+      ).data.menus.flatMap((menu) =>
+        menu.sections.flatMap((section) =>
+          section.items.map((item) => item.name),
+        ),
+      );
+    expect(await visible()).toEqual(['唐揚げ定食']);
+
+    // 同じファイルを再度取り込んでも、公開にはならない
+    const again = await preview(store, 'menus', text, {
+      priceIncludesTax: true,
+    });
+    expect(again.data.summary).toMatchObject({ create: 0, updated: 0 });
+    // 店舗が変更していないため、取り消すと削除される
+    const { plan } = await revert(store, planned.id);
+    expect(plan).toMatchObject({ remove: 4, keepEdited: 0 });
+    expect(await hiddenOf()).toEqual({ 唐揚げ定食: false, 唐揚げ: false });
+  });
+
+  it('表示に変更する取り込みでも、料理カテゴリーの無い品目は、公開中のメニューで非表示のまま残す', async () => {
+    const { store } = await openLinkedStore();
+    const { menuId } = await createMenu(store, 'ランチ', ['唐揚げ定食']);
+    const file = (hidden: string) =>
+      csv(
+        'メニュー,商品名,価格,非表示',
+        `ランチ,特製よせ鍋,980,${hidden}`,
+        `ランチ,若鶏の唐揚げ,780,${hidden}`,
+      );
+    const load = async (text: string) => {
+      const planned = await preview(store, 'menus', text, {
+        priceIncludesTax: true,
+      });
+      return run(store, planned.id, planned.data.planKey);
+    };
+    expect(await load(file('はい'))).toMatchObject({ hiddenItems: 0 });
+    const publish = await store.manager.call(
+      'post',
+      store.path(`/menus/${menuId}/publish`),
+      {},
+    );
+    expect(publish.status).toBe(200);
+    expect(await load(file('いいえ'))).toMatchObject({
+      status: 'done',
+      failures: [],
+      hiddenItems: 1,
+    });
+    const rows = await api.db.restaurant_menu_items.findMany({
+      where: { menu_id: menuId, name: { not: '唐揚げ定食' } },
+      orderBy: { name: 'asc' },
+      select: { name: true, is_hidden: true, dish_category_id: true },
+    });
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { name: '若鶏の唐揚げ', is_hidden: false, dish_category_id: 'Q1' },
+        { name: '特製よせ鍋', is_hidden: true, dish_category_id: null },
+      ]),
+    );
   });
 });

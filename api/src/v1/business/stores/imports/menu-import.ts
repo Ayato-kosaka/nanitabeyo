@@ -13,7 +13,9 @@ import { uuidFrom } from '../../../../core/business/content-hash';
 import { linkedRestaurant } from '../../media/photos.service';
 import { MenuItemsService } from '../../menus/menu-items.service';
 import { lockMenus } from '../../menus/menu-publisher';
+import { PUBLISHED_OR_SCHEDULED } from '../../menus/menus.service';
 import {
+  type Applied,
   createdIdOf,
   type ImportStore,
   type RunningJob,
@@ -25,11 +27,19 @@ import type { ImportWriter, RevertingJob } from './import-target';
 
 type Action = WriteAction<ImportedMenuItem>;
 type ItemColumns = Prisma.restaurant_menu_itemsUncheckedUpdateInput;
+/** 品目を入れるメニューと区分。`isShown` は、公開中か公開予約中のメニュー */
+type Place = { menuId: string; sectionId: string | null; isShown: boolean };
 const DEFAULT_MENU = '取り込んだメニュー';
 
 /**
  * #2194 メニューの取り込み。新しいメニューは下書きとして作る。公開は、店舗が内容を確かめてから行う。
  * 同じ名前のメニューがあれば、その中へ追加する。
+ *
+ * 【設計】#2247 取り込みによって、確認前の品目をお客様に表示しない。
+ * - 公開中・公開予約中のメニューに追加する品目は、非公開で登録する。
+ * - 料理カテゴリーの無い品目は、ファイルで表示に変更していても、そのメニューでは非公開のまま残す
+ *   （画面からの編集では `MENU_NEEDS_CATEGORY` になる変更にあたる）。取り消しで元に戻すときも同じ。
+ * - 該当した件数は結果に表示する（`ImportJobDetail.hiddenItems`）。
  */
 @Injectable()
 export class MenuImport implements ImportWriter {
@@ -106,6 +116,8 @@ export class MenuImport implements ImportWriter {
       async (tx) => {
         await lockMenus(tx, job.store.storeId);
         const places = await this.preparePlaces(tx, job, restaurantId, created);
+        const isKeptHidden = ({ record }: Action) =>
+          places.get(placeKey(record))!.isShown && !record.isHidden;
         await tx.restaurant_menu_items.createMany({
           data: created.map((action) => {
             const { record } = action;
@@ -116,6 +128,7 @@ export class MenuImport implements ImportWriter {
               ) as Prisma.restaurant_menu_itemsUncheckedCreateInput),
               id: createdIdOf(job.id, action.rowNo),
               name: record.name,
+              is_hidden: record.isHidden || isKeptHidden(action),
               restaurant_id: restaurantId,
               menu_id: place.menuId,
               section_id: place.sectionId,
@@ -133,6 +146,12 @@ export class MenuImport implements ImportWriter {
           })),
         );
         const applied = await this.update(tx, job.store.storeId, rows);
+        for (const action of created.filter(isKeptHidden))
+          applied.set(action.rowNo, {
+            patch: { ...action.record, isHidden: true },
+            before: {},
+            isKeptHidden: true,
+          });
         await tx.import_rows.createMany({
           data: rows.map((action) =>
             toRowData(job.id, action, applied.get(action.rowNo)),
@@ -149,7 +168,7 @@ export class MenuImport implements ImportWriter {
     job: RunningJob,
     restaurantId: string,
     actions: readonly Action[],
-  ): Promise<Map<string, { menuId: string; sectionId: string | null }>> {
+  ): Promise<Map<string, Place>> {
     const { storeId } = job.store;
     const menus = await tx.restaurant_menus.findMany({
       where: { owner_store_id: storeId, deleted_at: null },
@@ -161,16 +180,14 @@ export class MenuImport implements ImportWriter {
         menu.name,
         {
           id: menu.id,
+          isShown: menu.is_published || menu.publish_at !== null,
           sections: new Map(
             menu.restaurant_menu_sections.map((row) => [row.name, row.id]),
           ),
         },
       ]),
     );
-    const places = new Map<
-      string,
-      { menuId: string; sectionId: string | null }
-    >();
+    const places = new Map<string, Place>();
     for (const { record } of actions) {
       const key = placeKey(record);
       if (places.has(key)) continue;
@@ -179,6 +196,7 @@ export class MenuImport implements ImportWriter {
       if (!menu) {
         menu = {
           id: uuidFrom('import_menu', job.id, menuName),
+          isShown: false,
           sections: new Map(),
         };
         byName.set(menuName, menu);
@@ -210,7 +228,7 @@ export class MenuImport implements ImportWriter {
           menu.sections.set(record.sectionName, sectionId);
         }
       }
-      places.set(key, { menuId: menu.id, sectionId });
+      places.set(key, { menuId: menu.id, sectionId, isShown: menu.isShown });
     }
     return places;
   }
@@ -219,9 +237,9 @@ export class MenuImport implements ImportWriter {
     tx: Tx,
     storeId: string,
     actions: readonly Action[],
-  ): Promise<Map<number, { patch: object; before: object }>> {
+  ): Promise<Map<number, Applied>> {
     const updates = actions.filter((action) => action.type === 'update');
-    const applied = new Map<number, { patch: object; before: object }>();
+    const applied = new Map<number, Applied>();
     if (updates.length === 0) return applied;
     const ids = updates.map((action) => action.targetId);
     await tx.$queryRaw`
@@ -229,20 +247,47 @@ export class MenuImport implements ImportWriter {
     const current = new Map(
       (await this.readExisting(tx, storeId, ids)).map((row) => [row.id, row]),
     );
+    const unshowable = await this.findUnshowable(
+      tx,
+      updates.map(({ targetId, patch }) => ({ id: targetId, patch })),
+    );
     for (const action of updates) {
       const now = current.get(action.targetId);
+      const isKeptHidden =
+        now?.isHidden === true && unshowable.has(action.targetId);
       const patch: Partial<Record<string, unknown>> = {};
       const before: Partial<Record<string, unknown>> = {};
       for (const [field, value] of Object.entries(action.patch)) {
         const key = field as keyof ImportedMenuItem;
         if (!now || !isSameValue(now[key], action.before[key])) continue;
+        if (key === 'isHidden' && isKeptHidden) continue;
         patch[field] = value;
         before[field] = action.before[key];
       }
-      applied.set(action.rowNo, { patch, before });
+      applied.set(action.rowNo, { patch, before, isKeptHidden });
       if (now) await this.write(tx, action.targetId, patch);
     }
     return applied;
+  }
+
+  /** 表示に変更しようとしている品目のうち、料理カテゴリーが無く、公開中・公開予約中のメニューにあるもの */
+  private async findUnshowable(
+    tx: Tx,
+    changes: readonly { id: string; patch: Partial<ImportedMenuItem> }[],
+  ): Promise<Set<string>> {
+    const ids = changes.flatMap(({ id, patch }) =>
+      patch.isHidden === false ? id : [],
+    );
+    if (ids.length === 0) return new Set();
+    const rows = await tx.restaurant_menu_items.findMany({
+      where: {
+        id: { in: ids },
+        dish_category_id: null,
+        restaurant_menus: { is: PUBLISHED_OR_SCHEDULED },
+      },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
   }
 
   private async write(
@@ -320,12 +365,19 @@ export class MenuImport implements ImportWriter {
   }
 
   async restore(
-    _job: RevertingJob,
-    items: RevertPlan<object>['restore'],
+    job: RevertingJob,
+    items: RevertPlan<ImportedMenuItem>['restore'],
   ): Promise<void> {
     await this.transaction.run(
       async (tx) => {
-        for (const { id, patch } of items) await this.write(tx, id, patch);
+        await lockMenus(tx, job.store.storeId);
+        const unshowable = await this.findUnshowable(tx, items);
+        for (const { id, patch } of items)
+          await this.write(
+            tx,
+            id,
+            unshowable.has(id) ? { ...patch, isHidden: undefined } : patch,
+          );
       },
       { timeoutMs: 30_000 },
     );

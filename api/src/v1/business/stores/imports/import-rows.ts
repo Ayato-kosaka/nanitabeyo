@@ -63,23 +63,27 @@ export const guestIdOf = (
 };
 
 const json = (value: object) => value as Prisma.InputJsonObject;
+/** 公開中のメニューに表示しないよう、非公開で登録した（または非公開のまま残した）行。`import_rows.issues` に残す */
+export const HIDDEN_ROW = [{ code: 'HIDDEN' }];
+/** 実際に書いた内容。`record` はファイルの内容のまま残し、次に取り込むときの比較に使う */
+export type Applied = { patch: object; before: object; isKeptHidden?: boolean };
 const OUTCOMES = {
   create: 'created',
   update: 'updated',
   unchanged: 'unchanged',
 } as const;
 
-/** 行の結果。`applied` は、ほかの人が先に変更していた項目を除いたもの */
+/** 行の結果。`applied` は、ほかの人が先に変更していた項目を除き、登録時に変えた値を反映したもの */
 export function toRowData(
   jobId: string,
   action: WriteAction,
-  applied?: { patch: object; before: object },
+  applied?: Applied,
 ): Prisma.import_rowsCreateManyInput {
   const written =
     applied ??
     (action.type === 'update'
       ? { patch: action.patch, before: action.before }
-      : null);
+      : { patch: action.record, before: {} });
   return {
     job_id: jobId,
     row_no: action.rowNo,
@@ -90,10 +94,11 @@ export function toRowData(
         ? createdIdOf(jobId, action.rowNo)
         : action.targetId,
     record: json(action.record),
-    ...(action.type === 'create' ? { applied: json(action.record) } : {}),
-    ...(action.type === 'update' && written
+    ...(action.type === 'create' ? { applied: json(written.patch) } : {}),
+    ...(action.type === 'update'
       ? { applied: json(written.patch), previous: json(written.before) }
       : {}),
+    ...(applied?.isKeptHidden ? { issues: HIDDEN_ROW } : {}),
   };
 }
 
