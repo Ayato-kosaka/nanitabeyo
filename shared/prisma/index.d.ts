@@ -493,6 +493,7 @@ export type import_jobs = $Result.DefaultSelection<Prisma.$import_jobsPayload>
  * Model inbound_events
  * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ * This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
  */
 export type inbound_events = $Result.DefaultSelection<Prisma.$inbound_eventsPayload>
 /**
@@ -72198,6 +72199,9 @@ export namespace Prisma {
     created_at: Date | null
     updated_at: Date | null
     lock_no: number | null
+    terms_version: string | null
+    terms_agreed_by: string | null
+    terms_agreed_at: Date | null
   }
 
   export type CampaignsMaxAggregateOutputType = {
@@ -72220,6 +72224,9 @@ export namespace Prisma {
     created_at: Date | null
     updated_at: Date | null
     lock_no: number | null
+    terms_version: string | null
+    terms_agreed_by: string | null
+    terms_agreed_at: Date | null
   }
 
   export type CampaignsCountAggregateOutputType = {
@@ -72243,6 +72250,9 @@ export namespace Prisma {
     created_at: number
     updated_at: number
     lock_no: number
+    terms_version: number
+    terms_agreed_by: number
+    terms_agreed_at: number
     _all: number
   }
 
@@ -72279,6 +72289,9 @@ export namespace Prisma {
     created_at?: true
     updated_at?: true
     lock_no?: true
+    terms_version?: true
+    terms_agreed_by?: true
+    terms_agreed_at?: true
   }
 
   export type CampaignsMaxAggregateInputType = {
@@ -72301,6 +72314,9 @@ export namespace Prisma {
     created_at?: true
     updated_at?: true
     lock_no?: true
+    terms_version?: true
+    terms_agreed_by?: true
+    terms_agreed_at?: true
   }
 
   export type CampaignsCountAggregateInputType = {
@@ -72324,6 +72340,9 @@ export namespace Prisma {
     created_at?: true
     updated_at?: true
     lock_no?: true
+    terms_version?: true
+    terms_agreed_by?: true
+    terms_agreed_at?: true
     _all?: true
   }
 
@@ -72434,6 +72453,9 @@ export namespace Prisma {
     created_at: Date
     updated_at: Date
     lock_no: number
+    terms_version: string | null
+    terms_agreed_by: string | null
+    terms_agreed_at: Date | null
     _count: CampaignsCountAggregateOutputType | null
     _avg: CampaignsAvgAggregateOutputType | null
     _sum: CampaignsSumAggregateOutputType | null
@@ -72476,6 +72498,9 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
     campaign_posts?: boolean | campaigns$campaign_postsArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
@@ -72507,6 +72532,9 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -72533,6 +72561,9 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -72559,9 +72590,12 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
   }
 
-  export type campaignsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "restaurant_id" | "rule_version_id" | "title" | "message" | "focus_menu_item_ids" | "status" | "budget_minor" | "charge_minor" | "currency" | "starts_at" | "ends_at" | "review_note" | "reviewed_by" | "reviewed_at" | "created_by" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["campaigns"]>
+  export type campaignsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "restaurant_id" | "rule_version_id" | "title" | "message" | "focus_menu_item_ids" | "status" | "budget_minor" | "charge_minor" | "currency" | "starts_at" | "ends_at" | "review_note" | "reviewed_by" | "reviewed_at" | "created_by" | "created_at" | "updated_at" | "lock_no" | "terms_version" | "terms_agreed_by" | "terms_agreed_at", ExtArgs["result"]["campaigns"]>
   export type campaignsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaign_posts?: boolean | campaigns$campaign_postsArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
@@ -72615,6 +72649,9 @@ export namespace Prisma {
       created_at: Date
       updated_at: Date
       lock_no: number
+      terms_version: string | null
+      terms_agreed_by: string | null
+      terms_agreed_at: Date | null
     }, ExtArgs["result"]["campaigns"]>
     composites: {}
   }
@@ -73065,6 +73102,9 @@ export namespace Prisma {
     readonly created_at: FieldRef<"campaigns", 'DateTime'>
     readonly updated_at: FieldRef<"campaigns", 'DateTime'>
     readonly lock_no: FieldRef<"campaigns", 'Int'>
+    readonly terms_version: FieldRef<"campaigns", 'String'>
+    readonly terms_agreed_by: FieldRef<"campaigns", 'String'>
+    readonly terms_agreed_at: FieldRef<"campaigns", 'DateTime'>
   }
     
 
@@ -85297,6 +85337,9 @@ export namespace Prisma {
     attribution_days: number | null
     hold_days: number | null
     min_payout_minor: number | null
+    payout_day: number | null
+    payout_fee_fixed_minor: number | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsSumAggregateOutputType = {
@@ -85310,6 +85353,9 @@ export namespace Prisma {
     attribution_days: number | null
     hold_days: number | null
     min_payout_minor: bigint | null
+    payout_day: number | null
+    payout_fee_fixed_minor: bigint | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsMinAggregateOutputType = {
@@ -85326,6 +85372,9 @@ export namespace Prisma {
     min_payout_minor: bigint | null
     valid_from: Date | null
     created_at: Date | null
+    payout_day: number | null
+    payout_fee_fixed_minor: bigint | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsMaxAggregateOutputType = {
@@ -85342,6 +85391,9 @@ export namespace Prisma {
     min_payout_minor: bigint | null
     valid_from: Date | null
     created_at: Date | null
+    payout_day: number | null
+    payout_fee_fixed_minor: bigint | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsCountAggregateOutputType = {
@@ -85359,6 +85411,9 @@ export namespace Prisma {
     min_payout_minor: number
     valid_from: number
     created_at: number
+    payout_day: number
+    payout_fee_fixed_minor: number
+    payout_fee_rate_bp: number
     _all: number
   }
 
@@ -85374,6 +85429,9 @@ export namespace Prisma {
     attribution_days?: true
     hold_days?: true
     min_payout_minor?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsSumAggregateInputType = {
@@ -85387,6 +85445,9 @@ export namespace Prisma {
     attribution_days?: true
     hold_days?: true
     min_payout_minor?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsMinAggregateInputType = {
@@ -85403,6 +85464,9 @@ export namespace Prisma {
     min_payout_minor?: true
     valid_from?: true
     created_at?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsMaxAggregateInputType = {
@@ -85419,6 +85483,9 @@ export namespace Prisma {
     min_payout_minor?: true
     valid_from?: true
     created_at?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsCountAggregateInputType = {
@@ -85436,6 +85503,9 @@ export namespace Prisma {
     min_payout_minor?: true
     valid_from?: true
     created_at?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
     _all?: true
   }
 
@@ -85540,6 +85610,9 @@ export namespace Prisma {
     min_payout_minor: bigint
     valid_from: Date
     created_at: Date
+    payout_day: number
+    payout_fee_fixed_minor: bigint
+    payout_fee_rate_bp: number
     _count: Rule_versionsCountAggregateOutputType | null
     _avg: Rule_versionsAvgAggregateOutputType | null
     _sum: Rule_versionsSumAggregateOutputType | null
@@ -85576,6 +85649,9 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
     campaigns?: boolean | rule_versions$campaignsArgs<ExtArgs>
     _count?: boolean | Rule_versionsCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["rule_versions"]>
@@ -85595,6 +85671,9 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
   }, ExtArgs["result"]["rule_versions"]>
 
   export type rule_versionsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -85612,6 +85691,9 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
   }, ExtArgs["result"]["rule_versions"]>
 
   export type rule_versionsSelectScalar = {
@@ -85629,9 +85711,12 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
   }
 
-  export type rule_versionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "version" | "platform_rate_bp" | "creator_rate_bp" | "surcharge_bp" | "weights" | "cap_per_outcome_minor" | "cap_per_creator_bp" | "min_budget_minor" | "attribution_days" | "hold_days" | "min_payout_minor" | "valid_from" | "created_at", ExtArgs["result"]["rule_versions"]>
+  export type rule_versionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "version" | "platform_rate_bp" | "creator_rate_bp" | "surcharge_bp" | "weights" | "cap_per_outcome_minor" | "cap_per_creator_bp" | "min_budget_minor" | "attribution_days" | "hold_days" | "min_payout_minor" | "valid_from" | "created_at" | "payout_day" | "payout_fee_fixed_minor" | "payout_fee_rate_bp", ExtArgs["result"]["rule_versions"]>
   export type rule_versionsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaigns?: boolean | rule_versions$campaignsArgs<ExtArgs>
     _count?: boolean | Rule_versionsCountOutputTypeDefaultArgs<ExtArgs>
@@ -85659,6 +85744,9 @@ export namespace Prisma {
       min_payout_minor: bigint
       valid_from: Date
       created_at: Date
+      payout_day: number
+      payout_fee_fixed_minor: bigint
+      payout_fee_rate_bp: number
     }, ExtArgs["result"]["rule_versions"]>
     composites: {}
   }
@@ -86097,6 +86185,9 @@ export namespace Prisma {
     readonly min_payout_minor: FieldRef<"rule_versions", 'BigInt'>
     readonly valid_from: FieldRef<"rule_versions", 'DateTime'>
     readonly created_at: FieldRef<"rule_versions", 'DateTime'>
+    readonly payout_day: FieldRef<"rule_versions", 'Int'>
+    readonly payout_fee_fixed_minor: FieldRef<"rule_versions", 'BigInt'>
+    readonly payout_fee_rate_bp: FieldRef<"rule_versions", 'Int'>
   }
     
 
@@ -236799,7 +236890,10 @@ export namespace Prisma {
     created_by: 'created_by',
     created_at: 'created_at',
     updated_at: 'updated_at',
-    lock_no: 'lock_no'
+    lock_no: 'lock_no',
+    terms_version: 'terms_version',
+    terms_agreed_by: 'terms_agreed_by',
+    terms_agreed_at: 'terms_agreed_at'
   };
 
   export type CampaignsScalarFieldEnum = (typeof CampaignsScalarFieldEnum)[keyof typeof CampaignsScalarFieldEnum]
@@ -236987,7 +237081,10 @@ export namespace Prisma {
     hold_days: 'hold_days',
     min_payout_minor: 'min_payout_minor',
     valid_from: 'valid_from',
-    created_at: 'created_at'
+    created_at: 'created_at',
+    payout_day: 'payout_day',
+    payout_fee_fixed_minor: 'payout_fee_fixed_minor',
+    payout_fee_rate_bp: 'payout_fee_rate_bp'
   };
 
   export type Rule_versionsScalarFieldEnum = (typeof Rule_versionsScalarFieldEnum)[keyof typeof Rule_versionsScalarFieldEnum]
@@ -242958,6 +243055,9 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"campaigns"> | Date | string
     updated_at?: DateTimeFilter<"campaigns"> | Date | string
     lock_no?: IntFilter<"campaigns"> | number
+    terms_version?: StringNullableFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"campaigns"> | Date | string | null
     campaign_posts?: Campaign_postsListRelationFilter
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
     rule_versions?: XOR<Rule_versionsScalarRelationFilter, rule_versionsWhereInput>
@@ -242988,6 +243088,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrderInput | SortOrder
+    terms_agreed_by?: SortOrderInput | SortOrder
+    terms_agreed_at?: SortOrderInput | SortOrder
     campaign_posts?: campaign_postsOrderByRelationAggregateInput
     restaurants?: restaurantsOrderByWithRelationInput
     rule_versions?: rule_versionsOrderByWithRelationInput
@@ -243021,6 +243124,9 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"campaigns"> | Date | string
     updated_at?: DateTimeFilter<"campaigns"> | Date | string
     lock_no?: IntFilter<"campaigns"> | number
+    terms_version?: StringNullableFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"campaigns"> | Date | string | null
     campaign_posts?: Campaign_postsListRelationFilter
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
     rule_versions?: XOR<Rule_versionsScalarRelationFilter, rule_versionsWhereInput>
@@ -243051,6 +243157,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrderInput | SortOrder
+    terms_agreed_by?: SortOrderInput | SortOrder
+    terms_agreed_at?: SortOrderInput | SortOrder
     _count?: campaignsCountOrderByAggregateInput
     _avg?: campaignsAvgOrderByAggregateInput
     _max?: campaignsMaxOrderByAggregateInput
@@ -243082,6 +243191,9 @@ export namespace Prisma {
     created_at?: DateTimeWithAggregatesFilter<"campaigns"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"campaigns"> | Date | string
     lock_no?: IntWithAggregatesFilter<"campaigns"> | number
+    terms_version?: StringNullableWithAggregatesFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableWithAggregatesFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableWithAggregatesFilter<"campaigns"> | Date | string | null
   }
 
   export type coupon_redemptionsWhereInput = {
@@ -243978,6 +244090,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFilter<"rule_versions"> | bigint | number
     valid_from?: DateTimeFilter<"rule_versions"> | Date | string
     created_at?: DateTimeFilter<"rule_versions"> | Date | string
+    payout_day?: IntFilter<"rule_versions"> | number
+    payout_fee_fixed_minor?: BigIntFilter<"rule_versions"> | bigint | number
+    payout_fee_rate_bp?: IntFilter<"rule_versions"> | number
     campaigns?: CampaignsListRelationFilter
   }
 
@@ -243996,6 +244111,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
     campaigns?: campaignsOrderByRelationAggregateInput
   }
 
@@ -244017,6 +244135,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFilter<"rule_versions"> | bigint | number
     valid_from?: DateTimeFilter<"rule_versions"> | Date | string
     created_at?: DateTimeFilter<"rule_versions"> | Date | string
+    payout_day?: IntFilter<"rule_versions"> | number
+    payout_fee_fixed_minor?: BigIntFilter<"rule_versions"> | bigint | number
+    payout_fee_rate_bp?: IntFilter<"rule_versions"> | number
     campaigns?: CampaignsListRelationFilter
   }, "id" | "version">
 
@@ -244035,6 +244156,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
     _count?: rule_versionsCountOrderByAggregateInput
     _avg?: rule_versionsAvgOrderByAggregateInput
     _max?: rule_versionsMaxOrderByAggregateInput
@@ -244060,6 +244184,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntWithAggregatesFilter<"rule_versions"> | bigint | number
     valid_from?: DateTimeWithAggregatesFilter<"rule_versions"> | Date | string
     created_at?: DateTimeWithAggregatesFilter<"rule_versions"> | Date | string
+    payout_day?: IntWithAggregatesFilter<"rule_versions"> | number
+    payout_fee_fixed_minor?: BigIntWithAggregatesFilter<"rule_versions"> | bigint | number
+    payout_fee_rate_bp?: IntWithAggregatesFilter<"rule_versions"> | number
   }
 
   export type settlementsWhereInput = {
@@ -259922,6 +260049,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -259952,6 +260082,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -259976,6 +260109,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -260006,6 +260142,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -260033,6 +260172,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type campaignsUpdateManyMutationInput = {
@@ -260053,6 +260195,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type campaignsUncheckedUpdateManyInput = {
@@ -260076,6 +260221,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type coupon_redemptionsCreateInput = {
@@ -261052,6 +261200,9 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
     campaigns?: campaignsCreateNestedManyWithoutRule_versionsInput
   }
 
@@ -261070,6 +261221,9 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRule_versionsInput
   }
 
@@ -261088,6 +261242,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
     campaigns?: campaignsUpdateManyWithoutRule_versionsNestedInput
   }
 
@@ -261106,6 +261263,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
     campaigns?: campaignsUncheckedUpdateManyWithoutRule_versionsNestedInput
   }
 
@@ -261124,6 +261284,9 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
   }
 
   export type rule_versionsUpdateManyMutationInput = {
@@ -261141,6 +261304,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
   }
 
   export type rule_versionsUncheckedUpdateManyInput = {
@@ -261158,6 +261324,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
   }
 
   export type settlementsCreateInput = {
@@ -277525,6 +277694,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrder
+    terms_agreed_by?: SortOrder
+    terms_agreed_at?: SortOrder
   }
 
   export type campaignsAvgOrderByAggregateInput = {
@@ -277553,6 +277725,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrder
+    terms_agreed_by?: SortOrder
+    terms_agreed_at?: SortOrder
   }
 
   export type campaignsMinOrderByAggregateInput = {
@@ -277575,6 +277750,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrder
+    terms_agreed_by?: SortOrder
+    terms_agreed_at?: SortOrder
   }
 
   export type campaignsSumOrderByAggregateInput = {
@@ -278211,6 +278389,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsAvgOrderByAggregateInput = {
@@ -278224,6 +278405,9 @@ export namespace Prisma {
     attribution_days?: SortOrder
     hold_days?: SortOrder
     min_payout_minor?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsMaxOrderByAggregateInput = {
@@ -278240,6 +278424,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsMinOrderByAggregateInput = {
@@ -278256,6 +278443,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsSumOrderByAggregateInput = {
@@ -278269,6 +278459,9 @@ export namespace Prisma {
     attribution_days?: SortOrder
     hold_days?: SortOrder
     min_payout_minor?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type settlementsCountOrderByAggregateInput = {
@@ -306793,6 +306986,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
     stores: storesCreateNestedOneWithoutCampaignsInput
@@ -306821,6 +307017,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -307865,6 +308064,9 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"campaigns"> | Date | string
     updated_at?: DateTimeFilter<"campaigns"> | Date | string
     lock_no?: IntFilter<"campaigns"> | number
+    terms_version?: StringNullableFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"campaigns"> | Date | string | null
   }
 
   export type daily_metricsUpsertWithWhereUniqueWithoutRestaurantsInput = {
@@ -308950,6 +309152,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
     stores: storesCreateNestedOneWithoutCampaignsInput
@@ -308979,6 +309184,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
     settlements?: settlementsUncheckedCreateNestedOneWithoutCampaignsInput
@@ -309085,6 +309293,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
     stores?: storesUpdateOneRequiredWithoutCampaignsNestedInput
@@ -309114,6 +309325,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
     settlements?: settlementsUncheckedUpdateOneWithoutCampaignsNestedInput
@@ -309316,6 +309530,9 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
   }
 
   export type rule_versionsUncheckedCreateWithoutCampaignsInput = {
@@ -309333,6 +309550,9 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
   }
 
   export type rule_versionsCreateOrConnectWithoutCampaignsInput = {
@@ -309761,6 +309981,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
   }
 
   export type rule_versionsUncheckedUpdateWithoutCampaignsInput = {
@@ -309778,6 +310001,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
   }
 
   export type storesUpsertWithoutCampaignsInput = {
@@ -311668,6 +311894,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -311697,6 +311926,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
     settlements?: settlementsUncheckedCreateNestedOneWithoutCampaignsInput
@@ -311886,6 +312118,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -311915,6 +312150,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
     settlements?: settlementsUncheckedUpdateOneWithoutCampaignsNestedInput
@@ -312837,6 +313075,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -312866,6 +313107,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     settlements?: settlementsUncheckedCreateNestedOneWithoutCampaignsInput
@@ -312972,6 +313216,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -313001,6 +313248,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     settlements?: settlementsUncheckedUpdateOneWithoutCampaignsNestedInput
@@ -313097,6 +313347,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     stores: storesCreateNestedOneWithoutCampaignsInput
@@ -313125,6 +313378,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -313175,6 +313431,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -313204,6 +313463,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -313243,6 +313505,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -313272,6 +313537,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -346635,6 +346903,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -346663,6 +346934,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -374922,6 +375196,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type daily_metricsCreateManyRestaurantsInput = {
@@ -375254,6 +375531,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
     stores?: storesUpdateOneRequiredWithoutCampaignsNestedInput
@@ -375282,6 +375562,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -375308,6 +375591,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type daily_metricsUpdateWithoutRestaurantsInput = {
@@ -376972,6 +377258,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type campaignsUpdateWithoutRule_versionsInput = {
@@ -376992,6 +377281,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     stores?: storesUpdateOneRequiredWithoutCampaignsNestedInput
@@ -377020,6 +377312,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -377046,6 +377341,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type tablesCreateManyAreasInput = {
@@ -383468,6 +383766,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type coupon_redemptionsCreateManyStoresInput = {
@@ -384565,6 +384866,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -384593,6 +384897,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -384619,6 +384926,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type coupon_redemptionsUpdateWithoutStoresInput = {

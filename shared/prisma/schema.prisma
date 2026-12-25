@@ -948,6 +948,9 @@ model campaigns {
   created_at          DateTime         @default(now()) @db.Timestamptz(6)
   updated_at          DateTime         @default(now()) @db.Timestamptz(6)
   lock_no             Int              @default(0)
+  terms_version       String?
+  terms_agreed_by     String?          @db.Uuid
+  terms_agreed_at     DateTime?        @db.Timestamptz(6)
   campaign_posts      campaign_posts[]
   restaurants         restaurants      @relation(fields: [restaurant_id], references: [id], onUpdate: NoAction)
   rule_versions       rule_versions    @relation(fields: [rule_version_id], references: [id], onUpdate: NoAction)
@@ -1167,21 +1170,24 @@ model reward_ledger {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model rule_versions {
-  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  version               Int         @unique
-  platform_rate_bp      Int
-  creator_rate_bp       Int
-  surcharge_bp          Int         @default(0)
-  weights               Json        @default("{}")
-  cap_per_outcome_minor BigInt?
-  cap_per_creator_bp    Int?
-  min_budget_minor      BigInt      @default(0)
-  attribution_days      Int         @default(30)
-  hold_days             Int         @default(30)
-  min_payout_minor      BigInt      @default(0)
-  valid_from            DateTime    @default(now()) @db.Timestamptz(6)
-  created_at            DateTime    @default(now()) @db.Timestamptz(6)
-  campaigns             campaigns[]
+  id                     String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version                Int         @unique
+  platform_rate_bp       Int
+  creator_rate_bp        Int
+  surcharge_bp           Int         @default(0)
+  weights                Json        @default("{}")
+  cap_per_outcome_minor  BigInt?
+  cap_per_creator_bp     Int?
+  min_budget_minor       BigInt      @default(0)
+  attribution_days       Int         @default(30)
+  hold_days              Int         @default(30)
+  min_payout_minor       BigInt      @default(0)
+  valid_from             DateTime    @default(now()) @db.Timestamptz(6)
+  created_at             DateTime    @default(now()) @db.Timestamptz(6)
+  payout_day             Int         @default(15)
+  payout_fee_fixed_minor BigInt      @default(0)
+  payout_fee_rate_bp     Int         @default(0)
+  campaigns              campaigns[]
 
   @@schema("ads")
 }
@@ -1608,6 +1614,7 @@ model import_jobs {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model inbound_events {
   id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   connection_id       String              @db.Uuid
@@ -1689,6 +1696,7 @@ model messages {
   waitlist         waitlist?     @relation(fields: [waitlist_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([reservation_id, created_at], map: "idx_booking_messages_reservation")
+  @@index([store_id, created_at(sort: Desc)], map: "idx_booking_messages_store")
   @@schema("booking")
 }
 
