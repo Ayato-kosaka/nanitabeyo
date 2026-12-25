@@ -11,6 +11,7 @@
  */
 import { z } from "zod";
 import { CAMPAIGN_STATUSES, MAX_FOCUS_ITEMS, type CampaignDemand, type CampaignStatus } from "../domain/ads/campaign";
+import type { PayoutRule } from "../domain/ads/payout";
 import type { InvalidReason, RewardKind, Settlement } from "../domain/ads/rewards";
 import { dateSchema, idSchema, optionalTextSchema, pageInput, queryList, textSchema } from "./common";
 
@@ -211,6 +212,13 @@ export type RewardPayout = {
 	netMinor: number;
 	status: "pending" | "paid" | "failed";
 };
+/** 規則の版で変わる条件。画面の文言に数値を固定しない */
+export type RewardTerms = PayoutRule & {
+	/** 広告原資のうち、投稿者に分配する割合の上限 */
+	creatorRateBp: number;
+	/** 投稿者 1 名が受け取れる割合の上限（分配の総額に対する割合）。上限で余った額は店舗へ返金する */
+	capPerCreatorBp: number | null;
+};
 export type MyRewards = {
 	/** 投稿の募集を利用できる利用者か。false なら画面の入口を出さない */
 	isAvailable: boolean;
@@ -221,9 +229,10 @@ export type MyRewards = {
 	unpaidMinor: number;
 	/** 次回の振込の対象になっている額 */
 	nextPayoutMinor: number;
-	/** 次回の振込の予定日 */
-	nextPayoutOn: string;
-	minPayoutMinor: number;
+	/** 次回の振込の予定日。条件が登録されていなければ null */
+	nextPayoutOn: string | null;
+	/** null なら、条件が登録されていないので、報酬の振込は始まっていない */
+	terms: RewardTerms | null;
 	items: RewardItem[];
 	payouts: RewardPayout[];
 };

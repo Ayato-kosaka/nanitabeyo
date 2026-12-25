@@ -33,7 +33,7 @@ export function RewardsView({
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
 	const format = useBookingFormat();
-	const { account, money, currency, items, payouts } = rewards;
+	const { account, money, currency, items, payouts, terms } = rewards;
 	const show = (minor: number) => format.money(minor, currency);
 	const isRegistered = account === "active" || (account === "incomplete" && money === "off");
 	return (
@@ -50,17 +50,16 @@ export function RewardsView({
 							<Facts
 								items={[
 									{ label: i18n.t("Rewards.next"), value: show(rewards.nextPayoutMinor) },
-									{ label: i18n.t("Rewards.nextOn"), value: format.date(rewards.nextPayoutOn) },
+									...(rewards.nextPayoutOn
+										? [{ label: i18n.t("Rewards.nextOn"), value: format.date(rewards.nextPayoutOn) }]
+										: []),
 								]}
 							/>
-							<Text {...localeTextProps(locale, styles.note)}>
-								{[
-									i18n.t("Rewards.schedule"),
-									rewards.minPayoutMinor > 0 && i18n.t("Rewards.minimum", { amount: show(rewards.minPayoutMinor) }),
-								]
-									.filter(Boolean)
-									.join(" ")}
-							</Text>
+							{terms ? (
+								<Text {...localeTextProps(locale, styles.note)}>
+									{i18n.t("Rewards.schedule", { day: terms.payoutDay, amount: show(terms.minPayoutMinor) })}
+								</Text>
+							) : null}
 						</>
 					)}
 				</Block>

@@ -13,9 +13,15 @@ import { payoutDate } from '@shared/domain/ads/payout';
 import type { z } from 'zod';
 import { BusinessTransaction, conflict, type Tx } from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
+import { fromDateColumn } from '../stores/store-values';
 import { AdsMoney } from './ads-money';
 import { readOutcomes } from './campaign-outcomes';
-import { lastDateOf, readFocusItems, readRule } from './campaign-rows';
+import {
+  lastDateOf,
+  readFocusItems,
+  readRule,
+  toRewardTerms,
+} from './campaign-rows';
 import { countKinds } from './campaigns.service';
 
 const CURRENCY = 'JPY';
@@ -139,7 +145,7 @@ export class CreatorsService {
   async rewards(userId: string): Promise<MyRewards> {
     const { db } = this.transaction;
     const now = new Date();
-    if (!(await hasBusinessStores(db))) return this.empty(now);
+    if (!(await hasBusinessStores(db))) return this.empty();
     const [account, rule, [sums], open, items, payouts] = await Promise.all([
       this.account(userId),
       readRule(db),
@@ -155,13 +161,13 @@ export class CreatorsService {
         include: { payout_batches: { select: { period_start: true } } },
       }),
     ]);
-    const minPayoutMinor = Number(rule?.min_payout_minor ?? 0);
+    const terms = rule && toRewardTerms(rule);
     const pending = payouts.find(({ status }) => status === 'pending');
     const isPayable =
-      account?.status === 'active' &&
-      sums.unpaidMinor >= Math.max(1, minPayoutMinor);
+      stateOf(account) === 'active' &&
+      sums.unpaidMinor >= Math.max(1, terms?.minPayoutMinor ?? 0);
     return {
-      ...this.empty(now),
+      ...this.empty(),
       isAvailable: open > 0 || account !== null || sums.rows > 0,
       account: stateOf(account),
       unpaidMinor: sums.unpaidMinor,
@@ -170,11 +176,17 @@ export class CreatorsService {
         : isPayable
           ? sums.unpaidMinor
           : 0,
-      nextPayoutOn: payoutDate(now, pending !== undefined),
-      minPayoutMinor,
+      nextPayoutOn:
+        terms &&
+        payoutDate(
+          now,
+          terms.payoutDay,
+          pending && fromDateColumn(pending.payout_batches.period_start),
+        ),
+      terms,
       items,
       payouts: payouts.map((row) => ({
-        periodStart: row.payout_batches.period_start.toISOString().slice(0, 10),
+        periodStart: fromDateColumn(row.payout_batches.period_start),
         grossMinor: Number(row.gross_minor),
         feeMinor: Number(row.fee_minor),
         taxMinor: Number(row.withheld_tax_minor),
@@ -184,7 +196,7 @@ export class CreatorsService {
     };
   }
 
-  private empty(now: Date): MyRewards {
+  private empty(): MyRewards {
     return {
       isAvailable: false,
       money: this.money.mode,
@@ -192,8 +204,8 @@ export class CreatorsService {
       currency: CURRENCY,
       unpaidMinor: 0,
       nextPayoutMinor: 0,
-      nextPayoutOn: payoutDate(now, false),
-      minPayoutMinor: 0,
+      nextPayoutOn: null,
+      terms: null,
       items: [],
       payouts: [],
     };

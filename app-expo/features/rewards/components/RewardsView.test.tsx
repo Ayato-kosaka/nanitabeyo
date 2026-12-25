@@ -30,8 +30,8 @@ const rewardsOf = (extra: Partial<MyRewards> = {}): MyRewards => ({
 	currency: "JPY",
 	unpaidMinor: 0,
 	nextPayoutMinor: 0,
-	nextPayoutOn: "2027-01-31",
-	minPayoutMinor: 0,
+	nextPayoutOn: "2027-01-15",
+	terms: { creatorRateBp: 7000, capPerCreatorBp: 5000, payoutDay: 15, minPayoutMinor: 3000 },
 	items: [],
 	payouts: [],
 	...extra,
@@ -100,6 +100,8 @@ describe("報酬の画面", () => {
 		);
 		expect(has(root, "rewards-register")).toBe(false);
 		expect(textsOf(root)).toMatch(/1,200/);
+		// 振込日と最低額は、規則の版の値を表示する
+		expect(textsOf(root)).toMatch(/15.*3,000/);
 		expect(has(root, "rewards-post")).toBe(true);
 	});
 

@@ -1,4 +1,8 @@
-import type { CampaignRule, CampaignSummary } from '@shared/contracts/ads';
+import type {
+  CampaignRule,
+  CampaignSummary,
+  RewardTerms,
+} from '@shared/contracts/ads';
 import type { CampaignStatus } from '@shared/domain/ads/campaign';
 import {
   parseWeights,
@@ -36,6 +40,13 @@ export const toRewardRule = (row: rule_versions): RewardRule => ({
       ? null
       : Number(row.cap_per_outcome_minor),
   capPerCreatorBp: row.cap_per_creator_bp,
+});
+/** 投稿者に示す報酬の条件 */
+export const toRewardTerms = (row: rule_versions): RewardTerms => ({
+  creatorRateBp: row.creator_rate_bp,
+  capPerCreatorBp: row.cap_per_creator_bp,
+  payoutDay: row.payout_day,
+  minPayoutMinor: Number(row.min_payout_minor),
 });
 /** いま有効な、いちばん新しい規則。登録されていなければ募集を作れない */
 export const readRule = (db: Tx) =>

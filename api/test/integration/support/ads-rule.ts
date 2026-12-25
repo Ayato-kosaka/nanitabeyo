@@ -15,4 +15,6 @@ export const DEVELOPMENT_ADS_RULE = {
   min_budget_minor: 1000,
   attribution_days: 14,
   hold_days: 14,
+  min_payout_minor: 3000,
+  payout_day: 15,
 };

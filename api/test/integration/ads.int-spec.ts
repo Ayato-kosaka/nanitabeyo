@@ -678,11 +678,10 @@ describe('成果と精算', () => {
     await api.db.payout_items.deleteMany();
     await api.db.payout_batches.deleteMany();
     const [year, month] = today.split('-').map(Number);
-    const nextMonth = toInstant(
-      new Date(Date.UTC(year, month, 2)).toISOString().slice(0, 10),
-      600,
-      TIME_ZONE,
-    );
+    const following = new Date(Date.UTC(year, month, 2))
+      .toISOString()
+      .slice(0, 7);
+    const nextMonth = toInstant(`${following}-02`, 600, TIME_ZONE);
     await api.get(AdsClock).tick(nextMonth);
     await api.get(AdsClock).tick(nextMonth);
     const { items } = ok(
@@ -691,7 +690,12 @@ describe('成果と精算', () => {
     expect(items).toHaveLength(1);
     const [batch] = items;
     expect(batch.status).toBe('draft');
-    expect((await creator.rewards()).nextPayoutMinor).toBe(700);
+    // 締めた月の翌月 15 日に振り込む
+    expect(await creator.rewards()).toMatchObject({
+      nextPayoutMinor: 700,
+      nextPayoutOn: `${following}-15`,
+      terms: { payoutDay: 15, minPayoutMinor: 100, creatorRateBp: 7000 },
+    });
     const own = await operator.act(`/payouts/${batch.id}/approve`);
     expect(own.body).toMatchObject({ code: 'OTHER_OPERATOR_REQUIRED' });
     const approved = await checker.act(`/payouts/${batch.id}/approve`);
