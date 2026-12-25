@@ -475,7 +475,8 @@
 		},
 		"moreMenu": {
 			"title": "Cette publication"
-		}
+		},
+		"storePhoto": "Photo fournie par le restaurant"
 	},
 	"ImageCardGrid": {
 		"openItemDetails": "Ouvrir les détails de l'article"
@@ -736,20 +737,11 @@
 			"title": "Détails du restaurant",
 			"openInGoogleMaps": "Ouvrir dans Google Maps",
 			"share": "Partager ce restaurant",
-			"hero": {
-				"photo": "Photo {{index}} sur {{total}}, {{name}}",
-				"video": "Vidéo {{index}} sur {{total}}, {{name}}"
-			},
 			"access": {
-				"title": "Adresse et plan",
 				"copy": "Copier l’adresse",
-				"copied": "Adresse copiée",
-				"directions": "Voir l'itinéraire",
-				"openMap": "Ouvrir le plan de {{name}} en grand"
+				"copied": "Adresse copiée"
 			},
 			"contact": {
-				"title": "Téléphone et réseaux sociaux",
-				"call": "Appeler",
 				"callNumber": "Appeler le {{number}}",
 				"callUnavailable": "Cet appareil ne peut pas passer d'appels. Le numéro a été copié",
 				"openSocial": "Ouvrir {{name}} sur {{service}}"
@@ -785,7 +777,6 @@
 			},
 			"menu": {
 				"title": "Carte",
-				"all": "Tout voir ({{n}})",
 				"soldOut": "Épuisé aujourd’hui",
 				"askPrice": "Prix à demander au restaurant",
 				"contains": "Allergènes : {{list}}",
@@ -824,8 +815,6 @@
 					"gelatin": "Gélatine"
 				},
 				"allergenNote": "Si aucun allergène n’est indiqué, vérifiez auprès du restaurant.",
-				"empty": "Pas encore de carte",
-				"failed": "Impossible de charger la carte",
 				"kind": {
 					"regular": "Carte",
 					"lunch": "Déjeuner",
@@ -843,13 +832,12 @@
 				"failed": "Impossible de charger les photos"
 			},
 			"news": {
-				"title": "Actualités",
-				"more": "Lire la suite"
+				"title": "Actualités"
 			},
-			"videos": {
-				"title": "Vidéos du restaurant",
-				"play": "Voir la vidéo {{index}} sur {{total}}"
-			}
+			"info": {
+				"title": "Infos sur le restaurant"
+			},
+			"conditions": "Voir les conditions"
 		},
 		"report": {
 			"action": "Information incorrecte",
@@ -1608,9 +1596,7 @@
 		"changeSubmit": "Choisir cet horaire",
 		"changePick": "Choisissez un nouvel horaire",
 		"changed": "Réservation modifiée",
-		"cancelTitle": "Annuler cette réservation ?",
 		"cancelFree": "Aucuns frais d’annulation.",
-		"cancelFee": "Annuler maintenant coûte {{fee}}.",
 		"cancelNext": "Après {{time}}, ce sera {{fee}}.",
 		"cancelRefund": "Nous vous remboursons {{amount}} sur la somme versée.",
 		"cancelFeeChanged": "Les frais d’annulation ont changé. Vérifiez-les à nouveau.",
@@ -1628,8 +1614,6 @@
 		"waitBooked": "Vous avez une table",
 		"waitClosed": "Cette liste d’attente est terminée",
 		"personOne": "1 personne",
-		"increase": "Plus",
-		"decrease": "Moins",
 		"policySelfApp": "Vous pouvez modifier ou annuler jusqu’au {{deadline}} depuis « Réservations » dans votre profil.",
 		"keepApp": "Vous retrouverez cette réservation dans « Réservations », sur votre profil.",
 		"calendarFailed": "Impossible d’ouvrir le calendrier",
@@ -1650,11 +1634,6 @@
 		"practiceShort": "Essai",
 		"waitingShort": "En attente d’une table",
 		"remove": "Retirer de la liste",
-		"openTimes": "Horaires disponibles",
-		"openTimesNone": "Aucun horaire disponible le {{date}}",
-		"openTimesFailed": "Impossible de charger les horaires",
-		"seeOthers": "Autres jours et liste d’attente",
-		"pausedShort": "Les réservations en ligne sont en pause. Reprise vers {{time}}.",
 		"wish": {
 			"shrimp": "Crevette",
 			"crab": "Crabe",
@@ -1671,8 +1650,6 @@
 		},
 		"coupon": {
 			"title": "Coupon",
-			"available": "Coupon disponible",
-			"lead": "Vous pouvez choisir un coupon.",
 			"none": "Ne pas utiliser de coupon",
 			"how": "À choisir pendant la réservation.",
 			"item": "Offert (jusqu’à {{n}} par groupe)",
@@ -1687,7 +1664,8 @@
 			"attached": "Votre coupon",
 			"attachedNote": "Montrez cet écran au personnel au moment de payer.",
 			"used": "Coupon utilisé",
-			"outOfPeriod": "La nouvelle date de votre visite est en dehors de la période du coupon : il n’est plus utilisable."
+			"outOfPeriod": "La nouvelle date de votre visite est en dehors de la période du coupon : il n’est plus utilisable.",
+			"firstVisitBenefit": "Première visite : {{benefit}}"
 		},
 		"visitTitle": "Venez-vous toujours ?",
 		"visitBody": "Si rien n'a changé, choisissez « Je viens » et nous préviendrons le restaurant.",
@@ -1695,7 +1673,9 @@
 		"visitSent": "Le restaurant sait que vous venez.",
 		"replyCancel": "Annuler la réservation",
 		"review": "Publier des photos ou un avis",
-		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis."
+		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis.",
+		"wishes": "Allergies et demandes",
+		"cancelFeeTitle": "Frais d’annulation"
 	},
 	"Rewards": {
 		"prLabel": "Sponsorisé",

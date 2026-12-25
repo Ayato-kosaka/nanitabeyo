@@ -1,15 +1,17 @@
 /*
-#2194 店のページに «何を・どの条件で» 出すかを固定する。
+#2235 店舗詳細に «何を・どの条件で» 表示するかを固定する。
 
 守るもの
-- 情報を持たない店で、見出しだけ・空の枠だけを残さない
-- 下の主ボタンは 1 つ。予約 → 電話 → 経路 の順に決まり、電話の有無が分かるまでは出さない
-- 予約・メニュー・クーポン・写真集の追加区画は、渡した店でだけ、決めた順に出る
+- 店舗側の機能を使っていない店舗は、カードと「みんなの投稿」だけの基本形のまま
+- 特典・店舗情報・メニュー・「予約する」は、登録がある店舗にだけ加わる
+- 店舗の写真を一覧の上に大きく置かない。サムネイルは料理の投稿から取る
+- 下端のボタンは「予約する」の 1 つだけ
 */
 import React, { act } from "react";
-import { Text } from "react-native";
 import TestRenderer from "react-test-renderer";
 import type { GetRestaurantProfileResponse } from "@shared/api/v1/res";
+import type { PublicMenus } from "@shared/contracts/menus";
+import type { StorePage } from "@/features/restaurant/storePage";
 import type { RestaurantEntry } from "@/stores/useRestaurantStore";
 
 const mockPush = jest.fn();
@@ -34,29 +36,18 @@ jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.
 jest.mock("@/features/maps/hooks/useMapsEmbedModal", () => ({
 	useMapsEmbedModal: () => ({ showMapsEmbedModal: jest.fn() }),
 }));
-let mockMapFails = false;
-jest.mock("@/features/maps/components/MapsEmbedView", () => {
-	const ReactActual = jest.requireActual("react");
-	return {
-		MapsEmbedView: ({ onFallback }: { onFallback?: () => void }) => {
-			ReactActual.useEffect(() => {
-				if (mockMapFails) onFallback?.();
-			}, []);
-			return null;
-		},
-	};
-});
 jest.mock("@/features/restaurant/components/ReportRestaurantSheet", () => ({ ReportRestaurantSheet: () => null }));
 jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
 	const ReactActual = jest.requireActual("react");
 	return {
-		RestaurantReviewsTab: ({
-			listHeader,
-			listFooter,
-		}: {
-			listHeader?: React.ReactElement;
-			listFooter?: React.ReactElement;
-		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
+		RestaurantReviewsTab: ({ listHeader, tabBar, rows }: Record<string, never>) =>
+			ReactActual.createElement(
+				ReactActual.Fragment,
+				null,
+				listHeader,
+				tabBar,
+				...((rows ?? []) as { element: React.ReactElement }[]).map(({ element }) => element),
+			),
 	};
 });
 const mockSetString = jest.fn(async (_text: string) => {});
@@ -67,7 +58,6 @@ const mockOpenExternalUrl = jest.fn(async (_url: string) => {});
 jest.mock("@/lib/openExternalUrl", () => ({ openExternalUrl: (url: string) => mockOpenExternalUrl(url) }));
 
 import { SelectedRestaurantDetails } from "./SelectedRestaurantDetails";
-import { RestaurantSection } from "./RestaurantSection";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { mapReviewsKey } from "@/features/map/constants";
 
@@ -96,7 +86,66 @@ const PROFILE: GetRestaurantProfileResponse = {
 	isManagedByStore: false,
 	isClosed: false,
 };
-const loaded = (profile: GetRestaurantProfileResponse | null) => ({ profile, isSettled: true });
+const item = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+	id,
+	name,
+	description: null,
+	price: 580,
+	currency: "JPY",
+	priceNote: null,
+	photos: [],
+	image: null,
+	isSoldOut: false,
+	serveFromMinute: null,
+	serveUntilMinute: null,
+	labels: [],
+	isSignature: false,
+	allergens: { status: "listed", contains: [], mayContain: [], checkedMs: null },
+	options: [],
+	videoIds: [],
+	...over,
+});
+const PHOTO_ITEM = item("m1", "つくね", {
+	photos: [{ id: "x1", thumbnailUrl: "https://cdn/m1", imageUrl: "https://cdn/m1l" }],
+});
+const menusOf = (...items: unknown[]) =>
+	({
+		updatedMs: 1,
+		menus: [
+			{
+				id: "menu",
+				kind: "dinner",
+				name: "ディナー",
+				description: null,
+				validUntil: null,
+				sections: [{ id: "s", name: "一品", items }],
+			},
+		],
+	}) as unknown as PublicMenus;
+const COUPON = {
+	id: "c1",
+	title: "ビール1杯無料",
+	benefitKind: "item",
+	benefitMinor: null,
+	percentBp: null,
+	currency: "JPY",
+	minSpendMinor: 3000,
+	perPartyLimit: 1,
+	audience: "all",
+	reuseDays: 0,
+	validFrom: "2026-12-01",
+	validUntil: "2027-01-31",
+};
+const storeOf = (over: Partial<StorePage> = {}): StorePage => ({
+	onReserve: null,
+	coupons: [],
+	menus: null,
+	news: [],
+	photos: [],
+	onOpenPhoto: jest.fn(),
+	isSettled: true,
+	...over,
+});
 
 /** 投稿一覧が «取り終えた» 状態を作る */
 const seedPosts = (posts: { id: string; media_type: string; mediaUrl: string | null; thumbnailImageUrl: string }[]) => {
@@ -112,7 +161,7 @@ let tree: TestRenderer.ReactTestRenderer | undefined;
 const render = async (props: Partial<React.ComponentProps<typeof SelectedRestaurantDetails>> = {}) => {
 	await act(async () => {
 		tree = TestRenderer.create(
-			<SelectedRestaurantDetails restaurantEntry={buildEntry()} profile={loaded(PROFILE)} {...props} />,
+			<SelectedRestaurantDetails restaurantEntry={buildEntry()} profile={PROFILE} {...props} />,
 		);
 	});
 	return tree!;
@@ -124,6 +173,8 @@ const press = async (testID: string) => {
 		await tree!.root.find((node) => node.props?.testID === testID && node.props?.onPress).props.onPress();
 	});
 };
+const images = () =>
+	tree!.root.findAll((node) => (node.type as unknown) === "Image").map((node) => node.props.source.uri);
 const allText = () =>
 	tree!.root
 		.findAll((node) => (node.type as unknown) === "Text")
@@ -133,7 +184,6 @@ const allText = () =>
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockLocale = "ja-JP";
-	mockMapFails = false;
 	seedPosts([]);
 });
 afterEach(async () => {
@@ -141,204 +191,150 @@ afterEach(async () => {
 	tree = undefined;
 });
 
-describe("#2194 店のページの主ボタン", () => {
-	it("電話がある店は «電話する» の 1 つだけ", async () => {
+describe("#2235 店舗側の機能を使っていない店舗", () => {
+	it("カードと「みんなの投稿」だけを表示する。予約・電話・店舗情報・メニューは加えない", async () => {
 		await render();
-		expect(byId("restaurant-detail-call-button")).toHaveLength(1);
-		expect(byId("restaurant-detail-directions-primary-button")).toHaveLength(0);
-		// 経路は灰の操作として住所の下に残る
-		expect(byId("restaurant-detail-directions-button")).toHaveLength(1);
-
-		await press("restaurant-detail-call-button");
-		expect(mockOpenUrl).toHaveBeenCalledWith("tel:+81300001234");
+		expect(byId("restaurant-detail-google-maps-button")).toHaveLength(1);
+		expect(byId("restaurant-detail-report-button")).toHaveLength(1);
+		expect(byId("restaurant-detail-tab-posts")).toHaveLength(1);
+		for (const id of ["tab-menu", "info", "benefit", "footer", "reserve-button", "phone", "address"])
+			expect(byId(`restaurant-detail-${id}`)).toHaveLength(0);
 	});
 
-	it("電話が無い店は «経路を見る»。同じ操作を住所の下に重ねて出さない", async () => {
-		await render({ profile: loaded({ ...PROFILE, phone: null }) });
-		expect(byId("restaurant-detail-call-button")).toHaveLength(0);
-		expect(byId("restaurant-detail-directions-button")).toHaveLength(0);
+	it("サムネイルは料理の投稿から取り、投稿が無いときだけ店舗の画像を使う", async () => {
+		const restaurantEntry = buildEntry({ imageUrls: { sm: "s", md: "https://cdn/store" } });
+		seedPosts([{ id: "p1", media_type: "image", mediaUrl: null, thumbnailImageUrl: "https://cdn/dish" }]);
+		await render({ restaurantEntry });
+		expect(images()).toEqual(["https://cdn/dish"]);
+		await act(async () => tree?.unmount());
 
-		await press("restaurant-detail-directions-primary-button");
-		expect(mockOpenExternalUrl).toHaveBeenCalledWith(
-			"https://www.google.com/maps/dir/?api=1&destination=35.6581%2C139.6975&destination_place_id=place-1",
-		);
+		seedPosts([]);
+		await render({ restaurantEntry });
+		expect(images()).toEqual(["https://cdn/store"]);
 	});
+});
 
-	it("電話の有無が分かるまでは、どちらのボタンも出さない（押す直前に別のボタンへ変わらない）", async () => {
-		await render({ profile: { profile: null, isSettled: false } });
+describe("#2235 予約を受け付けている店舗", () => {
+	it("下端のボタンは「予約する」の 1 つだけ", async () => {
+		const onReserve = jest.fn();
+		await render({ store: storeOf({ onReserve }) });
 		expect(byId("restaurant-detail-footer")).toHaveLength(1);
-		expect(byId("restaurant-detail-call-button")).toHaveLength(0);
-		expect(byId("restaurant-detail-directions-primary-button")).toHaveLength(0);
-	});
-
-	it("予約を受けている店は予約が主役になり、電話は横に添える", async () => {
-		const onPress = jest.fn();
-		await render({ slots: { reservation: { label: "予約する", onPress } } });
-
 		await press("restaurant-detail-reserve-button");
-		expect(onPress).toHaveBeenCalledTimes(1);
-		expect(byId("restaurant-detail-call-button")).toHaveLength(1);
+		expect(onReserve).toHaveBeenCalledTimes(1);
 	});
 
-	it("電話を掛けられない端末では、番号をコピーして知らせる", async () => {
-		mockOpenUrl.mockRejectedValueOnce(new Error("no telephony"));
-		await render();
-		await press("restaurant-detail-call-button");
+	it("特典は内容そのものを書き、押すと条件を表示する", async () => {
+		await render({ store: storeOf({ coupons: [COUPON] as never }) });
+		expect(allText()).toContain("ビール1杯無料");
+		expect(allText()).not.toContain("クーポンあり");
+		expect(allText()).not.toContain("3,000");
 
+		await press("restaurant-detail-benefit");
+		expect(byId("restaurant-detail-coupons-sheet").length).toBeGreaterThan(0);
+		expect(allText()).toContain("3,000");
+	});
+
+	it("カードに並べる特典は 2 件まで", async () => {
+		await render({ store: storeOf({ coupons: ["1", "2", "3"].map((id) => ({ ...COUPON, id })) as never }) });
+		expect(byId("restaurant-detail-benefit")).toHaveLength(2);
+	});
+});
+
+describe("#2235 店舗情報", () => {
+	it("押すまでは、電話・住所・店舗の写真を表示しない。押すと、住所のコピー・電話・SNS を使える", async () => {
+		const onStoreAction = jest.fn();
+		const photo = { id: "s1", caption: null, image: { thumbUrl: "https://cdn/shop", focal: { x: 50, y: 50 } } };
+		const store = storeOf({ photos: [photo] as never });
+		await render({ store, onStoreAction });
+		expect(allText()).not.toContain("03-0000-1234");
+		expect(images()).toEqual([]);
+
+		await press("restaurant-detail-info");
+		expect(allText()).toContain("03-0000-1234");
+		expect(images()).toEqual(["https://cdn/shop"]);
+
+		await press("restaurant-detail-address");
+		expect(mockSetString).toHaveBeenCalledWith("東京都渋谷区道玄坂1-2-3");
+		expect(onStoreAction).not.toHaveBeenCalled();
+
+		await press("restaurant-detail-phone");
+		expect(mockOpenUrl).toHaveBeenCalledWith("tel:+81300001234");
+		await press("restaurant-detail-social-instagram");
+		expect(mockOpenExternalUrl).toHaveBeenCalledWith("https://www.instagram.com/shop");
+		expect(onStoreAction.mock.calls).toEqual([["phone_call"], ["site_open"]]);
+
+		await press("restaurant-detail-photo");
+		expect(store.onOpenPhoto).toHaveBeenCalledWith(0);
+		expect(byId("restaurant-detail-info-sheet")).toHaveLength(0);
+	});
+
+	it("電話を発信できない端末では、番号をコピーして知らせる", async () => {
+		mockOpenUrl.mockRejectedValueOnce(new Error("no telephony"));
+		await render({ store: storeOf() });
+		await press("restaurant-detail-info");
+		await press("restaurant-detail-phone");
 		expect(mockSetString).toHaveBeenCalledWith("03-0000-1234");
 		expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
 	});
 });
 
+describe("#2235 メニュー", () => {
+	it("品目がある店舗にだけタブを加え、押すと品目を並べる", async () => {
+		seedPosts([{ id: "p1", media_type: "image", mediaUrl: null, thumbnailImageUrl: "https://cdn/dish" }]);
+		await render({ store: storeOf({ menus: menusOf(PHOTO_ITEM, item("m2", "枝豆")) }) });
+		expect(byId("restaurant-menu-tile")).toHaveLength(0);
+
+		await press("restaurant-detail-tab-menu");
+		expect(byId("restaurant-menu-tile").length).toBeGreaterThan(0);
+		expect(allText()).toContain("枝豆");
+
+		await press("restaurant-menu-line");
+		expect(byId("restaurant-menu-item-sheet").length).toBeGreaterThan(0);
+	});
+
+	it("投稿が 1 件も無く、メニューに料理の写真がある店舗では、メニューを先に開く", async () => {
+		await render({ store: storeOf({ menus: menusOf(PHOTO_ITEM) }) });
+		expect(byId("restaurant-menu-tile").length).toBeGreaterThan(0);
+	});
+
+	it("店舗が登録した写真しか無い店舗も、投稿は 0 件とみなしてメニューを先に開く", async () => {
+		const photo = {
+			id: "s1",
+			media_type: "image",
+			mediaUrl: null,
+			thumbnailImageUrl: "https://cdn/s1",
+			isStorePhoto: true,
+		};
+		seedPosts([photo]);
+		await render({ store: storeOf({ menus: menusOf(PHOTO_ITEM) }) });
+		expect(byId("restaurant-menu-tile").length).toBeGreaterThan(0);
+	});
+
+	it("料理の写真が 1 枚も無いメニューは、先に開かない", async () => {
+		await render({ store: storeOf({ menus: menusOf(item("m2", "枝豆")) }) });
+		expect(byId("restaurant-detail-tab-menu")).toHaveLength(1);
+		expect(allText()).not.toContain("枝豆");
+	});
+});
+
 describe("#2194 閉店した店舗", () => {
-	it("閉店と表示し、予約・電話・経路・営業時間を出さない。投稿と住所は残す", async () => {
+	it("閉店と表示し、予約・特典・メニュー・店舗情報・営業時間を表示しない", async () => {
 		const span = { opensAt: "17:00", closesAt: "23:00", crossesMidnight: false };
 		await render({
-			profile: loaded({ ...PROFILE, phone: null, links: [], isClosed: true }),
+			profile: { ...PROFILE, phone: null, links: [], isClosed: true },
 			openingHours: { days: [{ dayOfWeek: 1, spans: [span] }], sources: ["owner"], fetchedAt: null },
-			slots: { reservation: { label: "予約する", onPress: jest.fn() }, availability: <Text>空席</Text> },
+			store: storeOf({ onReserve: jest.fn(), coupons: [COUPON] as never, menus: menusOf(PHOTO_ITEM) }),
 		});
 		expect(byId("restaurant-detail-closed")).toHaveLength(1);
-		expect(byId("restaurant-detail-address")).toHaveLength(1);
-		for (const id of ["footer", "reserve-button", "call-button", "directions-button", "directions-primary-button"])
+		for (const id of ["footer", "reserve-button", "benefit", "tab-menu", "info"])
 			expect(byId(`restaurant-detail-${id}`)).toHaveLength(0);
 		expect(byId("restaurant-opening-hours")).toHaveLength(0);
-		expect(allText()).not.toContain("空席");
 	});
 });
 
-describe("#2194 店の分析へ送る操作", () => {
-	it("電話・経路・SNS を開くと、それぞれの種類で 1 回ずつ知らせる", async () => {
-		const onStoreAction = jest.fn();
-		await render({ onStoreAction });
-		await press("restaurant-detail-call-button");
-		await press("restaurant-detail-directions-button");
-		await press("restaurant-detail-social-instagram");
-		expect(onStoreAction.mock.calls).toEqual([["phone_call"], ["map_open"], ["site_open"]]);
-	});
-
-	it("住所のコピーは数えない", async () => {
-		const onStoreAction = jest.fn();
-		await render({ onStoreAction });
-		await press("restaurant-detail-copy-address-button");
-		expect(onStoreAction).not.toHaveBeenCalled();
-	});
-});
-
-describe("#2194 店の情報", () => {
-	it("住所をコピーでき、電話番号と SNS が出る", async () => {
-		await render();
-		expect(allText()).toContain("03-0000-1234");
-
-		await press("restaurant-detail-copy-address-button");
-		expect(mockSetString).toHaveBeenCalledWith("東京都渋谷区道玄坂1-2-3");
-
-		await press("restaurant-detail-social-instagram");
-		expect(mockOpenExternalUrl).toHaveBeenCalledWith("https://www.instagram.com/shop");
-	});
-
-	it("情報がほぼ無い店では、空の区画を残さない", async () => {
-		await render({ restaurantEntry: buildEntry({ address: null }), profile: loaded(null) });
-
-		expect(byId("restaurant-detail-contact")).toHaveLength(0);
-		expect(byId("restaurant-detail-address")).toHaveLength(0);
-		expect(byId("restaurant-detail-copy-address-button")).toHaveLength(0);
-		expect(byId("restaurant-opening-hours")).toHaveLength(0);
-		expect(byId("restaurant-detail-hero")).toHaveLength(0);
-		expect(byId("restaurant-detail-hero-loading")).toHaveLength(0);
-		// 残るのは、地図への道と «この情報が違う»
-		expect(byId("restaurant-detail-google-maps-button")).toHaveLength(1);
-		expect(byId("restaurant-detail-report-button")).toHaveLength(1);
-	});
-
-	it("地図は、開けたときだけ出す", async () => {
-		await render({ mapUrl: "https://api.example.com/v1/maps/embed?token=t" });
-		expect(byId("restaurant-detail-map")).toHaveLength(1);
-		await act(async () => tree?.unmount());
-
-		mockMapFails = true;
-		await render({ mapUrl: "https://api.example.com/v1/maps/embed?token=t" });
-		expect(byId("restaurant-detail-map")).toHaveLength(0);
-	});
-
-	it("右から左へ書く言語では、この画面の並びを逆にする", async () => {
-		mockLocale = "ar-SA";
-		await render();
-		const hasRtl = tree!.root.findAll((node) => [node.props?.style].flat(9).some((s) => s?.direction === "rtl"));
-		expect(hasRtl.length).toBeGreaterThan(0);
-	});
-});
-
-describe("#2194 上部の写真・動画", () => {
-	const PHOTO = {
-		id: "p1",
-		media_type: "image",
-		mediaUrl: "https://cdn/photo.jpg",
-		thumbnailImageUrl: "https://cdn/t1",
-	};
-	const VIDEO = { id: "v1", media_type: "video", mediaUrl: "https://cdn/v.m3u8", thumbnailImageUrl: "https://cdn/t2" };
-	const images = () =>
-		tree!.root.findAll((node) => (node.type as unknown) === "Image").map((node) => node.props.source.uri);
-
-	it("投稿を並べ、写真は元の大きさ、動画は表紙を使う", async () => {
-		seedPosts([PHOTO, VIDEO]);
-		await render({ restaurantEntry: buildEntry({ imageUrls: { sm: "s", md: "https://cdn/store" } }) });
-		// 投稿があるときは、粗い店の画像（256px）を混ぜない
-		expect(images()).toEqual(["https://cdn/photo.jpg", "https://cdn/t2"]);
-	});
-
-	it("押した投稿の位置からフィードを開く", async () => {
-		seedPosts([PHOTO, VIDEO]);
-		await render();
-		await act(async () => {
-			tree!.root
-				.findAll((node) => node.props?.testID === "restaurant-detail-hero-item" && node.props?.onPress)
-				.slice(-1)[0]
-				.props.onPress();
-		});
-		expect(mockPush).toHaveBeenCalledWith(
-			expect.objectContaining({ params: { locale: "ja-JP", restaurantId: ID, initialIndex: "1" } }),
-		);
-	});
-
-	it("投稿が無い店は、店の画像を使う", async () => {
-		await render({ restaurantEntry: buildEntry({ imageUrls: { sm: "s", md: "https://cdn/store" } }) });
-		expect(images()).toEqual(["https://cdn/store"]);
-	});
-
-	it("投稿を読み終えるまでは場所だけ取る", async () => {
-		useDishMediaEntriesStore.setState({ hasFetchedInitialByKey: {} } as never);
-		await render();
-		expect(byId("restaurant-detail-hero-loading")).toHaveLength(1);
-	});
-
-	it("店が公開した写真が先頭に来る", async () => {
-		seedPosts([PHOTO]);
-		await render({ slots: { photos: [{ id: "s1", imageUrl: "https://cdn/shop.jpg", isVideo: false }] } });
-		expect(images()).toEqual(["https://cdn/shop.jpg", "https://cdn/photo.jpg"]);
-	});
-});
-
-describe("#2194 追加区画", () => {
-	const slot = (title: string) => (
-		<RestaurantSection title={title}>
-			<Text>{`${title}の中身`}</Text>
-		</RestaurantSection>
-	);
-
-	it("渡した区画だけが、決めた順に並ぶ", async () => {
-		await render({
-			slots: {
-				availability: <Text>今日の空席</Text>,
-				coupons: slot("クーポン"),
-				menu: slot("メニュー"),
-				about: slot("お店について"),
-			},
-		});
-		const text = allText();
-		const order = ["麺屋 はる", "今日の空席", "東京都渋谷区", "03-0000-1234", "クーポン", "メニュー", "お店について"];
-		const positions = order.map((label) => text.indexOf(label));
-		expect(positions.every((position) => position >= 0)).toBe(true);
-		expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-	});
+it("右から左へ書く言語では、この画面の並びを逆にする", async () => {
+	mockLocale = "ar-SA";
+	await render();
+	const hasRtl = tree!.root.findAll((node) => [node.props?.style].flat(9).some((s) => s?.direction === "rtl"));
+	expect(hasRtl.length).toBeGreaterThan(0);
 });

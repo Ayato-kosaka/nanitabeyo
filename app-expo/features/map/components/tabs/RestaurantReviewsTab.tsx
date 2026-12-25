@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo } from "react";
-import { View, StyleSheet, TouchableOpacity } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import { FlatList, RefreshControl, View, StyleSheet, TouchableOpacity } from "react-native";
 import { ImageOff } from "lucide-react-native";
-import { GridList } from "@/components/collapsible-tabs/GridList";
+import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ImageCard } from "@/components/ImageCardGrid";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -11,6 +11,7 @@ import { labelWithPr, PrBadge } from "@/components/PrBadge";
 // #1629 料理の表示名は `dish_categories.labels` から locale で引く（`dishes.name` は使わない）。
 // #1779 で `dishes.name` は列ごと削除した。
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
+import { isStorePhoto } from "@/features/restaurant/lib/posts";
 import i18n from "@/lib/i18n";
 import { useDishMediaEntriesStore, selectIdsByKey, selectEntryByMediaId } from "@/stores/useDishMediaEntriesStore";
 import { useRestaurantDishMediaFetcher } from "../../hooks/useRestaurantDishMediaFetcher";
@@ -30,15 +31,22 @@ interface RestaurantReviewsTabProps {
 	 * 押した先を決めるのは «画面» の責務なので、ここでは受け取るだけにする。
 	 */
 	onItemPress: (index: number, dishMediaId: string) => void;
-	/**
-	 * #2194 投稿の上・下に続けて流すもの（店のページの本文と «この情報が違う»）。
-	 *
-	 * 以前は折りたたみヘッダー（`Tabs.Container`）の中に店の情報を置いていたが、ヘッダーは
-	 * 触っても一覧をスクロールできないので、画面より高くなると下の投稿まで辿り着けなくなる。
-	 */
-	listHeader?: React.ReactElement;
-	listFooter?: React.ReactElement;
+	/** 一覧の先頭に置く、店舗のカード */
+	listHeader: React.ReactElement;
+	/** カードの下のタブ。スクロールしても上端に残す */
+	tabBar: React.ReactElement;
+	/** 「メニュー」のタブを表示している間の行。null のときは投稿を並べる */
+	rows?: readonly RestaurantListRow[] | null;
+	/** 投稿が無い店舗で、メニューを先に開くかが決まっていない間は true（空の表示を一瞬だけ出さない） */
+	isEmptyPending?: boolean;
 }
+
+/** 一覧の 1 行 */
+export type RestaurantListRow = { key: string; element: React.ReactElement };
+
+const COLUMNS = 3;
+/** 店舗のカード（ListHeaderComponent）が 0、タブが 1 */
+const STICKY = [1];
 
 /**
  * #1264 投稿が 1 件も無いときの面。
@@ -126,12 +134,21 @@ const createEmptyStyles = (c: Palette) =>
 	});
 
 /**
- * レストランのレビュー（料理メディア）タブコンポーネント
+ * 店舗詳細の一覧。店舗のカード → タブ → 投稿の 3 列の格子（または「メニュー」の行）を、1 つのスクロールで流す。
  *
- * #454 【設計】useDishMediaEntriesStore の Pagination API を利用してレストランの料理メディアを取得
- * 3列のグリッドレイアウトで表示する。
+ * #454 【設計】useDishMediaEntriesStore の Pagination API を利用してレストランの料理メディアを取得する。
+ * #2235 【設計】カードを固定のヘッダーに置くと、カードに触れてもスクロールできず、営業時間を開いた
+ * 小さい画面では投稿まで到達できない。カードも一覧の中に入れ、タブだけを上端に残す。
  */
-export function RestaurantReviewsTab({ restaurantId, onItemPress, listHeader, listFooter }: RestaurantReviewsTabProps) {
+export function RestaurantReviewsTab({
+	restaurantId,
+	onItemPress,
+	listHeader,
+	tabBar,
+	rows: otherRows = null,
+	isEmptyPending = false,
+}: RestaurantReviewsTabProps) {
+	const { colors } = useAppTheme();
 	// #454 【設計】画面用途キー "mapReviews" でストアからデータ取得
 	const entriesKey = useMemo(() => mapReviewsKey(restaurantId), [restaurantId]);
 	const fetchInitialByKey = useDishMediaEntriesStore((s) => s.fetchInitialByKey);
@@ -175,12 +192,13 @@ export function RestaurantReviewsTab({ restaurantId, onItemPress, listHeader, li
 
 	// グリッドアイテムのレンダリング関数
 	const renderReviewItem = useCallback(
-		({ item, index }: { item: { id: string }; index: number }) => {
-			const entry = selectEntryByMediaId(item.id)(useDishMediaEntriesStore.getState());
-			if (!entry) return <View />; // エントリが存在しない場合は空ビューを返す
+		(id: string, index: number) => {
+			const entry = selectEntryByMediaId(id)(useDishMediaEntriesStore.getState());
+			if (!entry) return <View key={id} />; // エントリが存在しない場合は空ビューを返す
 
 			return (
 				<ImageCard
+					key={id}
 					// #1629 押下先が feed へ変わったので e2e から掴めるようにする。
 					// 位置つきで開くこと（initialIndex）を確かめるため、タイルは複数出ても同じ id でよい
 					testID="restaurant-review-tile"
@@ -225,31 +243,76 @@ export function RestaurantReviewsTab({ restaurantId, onItemPress, listHeader, li
 	/**
 	 * #1264 空の面を出してよいのは «取り終えて 0 件だったとき» だけ。
 	 *
-	 * ⚠️ `ListEmptyComponent` は **読み込み中も data が空なら描かれる**。
-	 * 条件を付けないと、開いた瞬間に «まだ投稿がありません» が一瞬出てから
+	 * ⚠️ 条件を付けないと、開いた瞬間に «まだ投稿がありません» が一瞬出てから
 	 * タイルが現れる（取得できているのに «無い» と読ませる）。
 	 */
-	const listEmptyComponent = useMemo(() => {
-		if (error) return <ReviewsErrorState onRetry={handleRefresh} />;
-		if (!hasFetchedInitial || isLoading) return null;
-		return <ReviewsEmptyState />;
-	}, [error, hasFetchedInitial, isLoading, handleRefresh]);
+	const postRows = useMemo((): RestaurantListRow[] => {
+		// index は API の並びのまま渡す。押した先のフィードが、同じ並びの何枚目かで開くため
+		const posts = ids.map((id, index) => ({ id, index })).filter(({ id }) => !isStorePhoto(id));
+		if (posts.length > 0) {
+			const rows: RestaurantListRow[] = [];
+			for (let start = 0; start < posts.length; start += COLUMNS) {
+				rows.push({
+					key: `posts-${posts[start]!.id}`,
+					element: (
+						<View style={styles.reviewsRow}>
+							{posts.slice(start, start + COLUMNS).map(({ id, index }) => renderReviewItem(id, index))}
+						</View>
+					),
+				});
+			}
+			return rows;
+		}
+		if (error) return [{ key: "error", element: <ReviewsErrorState onRetry={handleRefresh} /> }];
+		if (hasFetchedInitial && !isLoading && !isEmptyPending) return [{ key: "empty", element: <ReviewsEmptyState /> }];
+		return [{ key: "loading", element: <LoadingIndicator size="large" /> }];
+	}, [ids, error, hasFetchedInitial, isLoading, isEmptyPending, renderReviewItem, handleRefresh]);
+
+	const data = useMemo((): RestaurantListRow[] => {
+		const [first, ...rest] = otherRows ?? postRows;
+		return [
+			{ key: "tabs", element: tabBar },
+			// タブと 1 行目の間隔。タブの側に付けると、上端に残っている間も余白が写真を隠す
+			...(first ? [{ key: first.key, element: <View style={styles.firstRow}>{first.element}</View> }] : []),
+			...rest,
+		];
+	}, [otherRows, postRows, tabBar]);
+
+	// 下へ進んだ状態でタブを切り替えたら、切り替え先の先頭から見せる
+	const listRef = useRef<FlatList<RestaurantListRow>>(null);
+	const headerHeight = useRef(0);
+	const offset = useRef(0);
+	const isShowingOther = otherRows !== null;
+	useEffect(() => {
+		if (offset.current > headerHeight.current)
+			listRef.current?.scrollToOffset({ offset: headerHeight.current, animated: false });
+	}, [isShowingOther]);
 
 	return (
-		<GridList
-			standalone
+		<FlatList
+			ref={listRef}
 			style={styles.list}
-			ListHeaderComponent={listHeader}
-			ListFooterComponent={listFooter}
-			data={ids.map((id) => ({ id }))}
-			renderItem={renderReviewItem}
-			numColumns={3}
+			data={data}
+			keyExtractor={({ key }) => key}
+			renderItem={({ item }) => item.element}
+			ListHeaderComponent={
+				<View onLayout={({ nativeEvent }) => (headerHeight.current = nativeEvent.layout.height)}>{listHeader}</View>
+			}
+			stickyHeaderIndices={STICKY}
 			contentContainerStyle={styles.reviewsContent}
-			columnWrapperStyle={styles.reviewsRow}
-			onEndReached={handleLoadMore}
-			onRefresh={handleRefresh}
-			refreshing={isLoading}
-			ListEmptyComponent={listEmptyComponent}
+			showsVerticalScrollIndicator={false}
+			onScroll={({ nativeEvent }) => (offset.current = nativeEvent.contentOffset.y)}
+			scrollEventThrottle={16}
+			onEndReached={isShowingOther ? undefined : handleLoadMore}
+			onEndReachedThreshold={0.5}
+			refreshControl={
+				<RefreshControl
+					refreshing={isLoading}
+					onRefresh={handleRefresh}
+					colors={[colors.brand]}
+					tintColor={colors.brand}
+				/>
+			}
 		/>
 	);
 }
@@ -258,10 +321,11 @@ export function RestaurantReviewsTab({ restaurantId, onItemPress, listHeader, li
 const styles = StyleSheet.create({
 	list: { flex: 1 },
 	reviewsContent: {
-		paddingBottom: 16,
+		paddingBottom: 24,
 	},
-	// 左右の余白は行に持たせる（一覧全体に付けると、上に流す写真が端まで届かない）
+	firstRow: { paddingTop: 24 },
 	reviewsRow: {
+		flexDirection: "row",
 		gap: 1,
 		paddingHorizontal: 16,
 	},

@@ -1121,6 +1121,7 @@ export function ReviewForm({
 					isSaved: false,
 					isLiked: false,
 					likeCount: 0,
+					isStorePhoto: false,
 					mediaUrl: mediaState.media.uri,
 					thumbnailImageUrl:
 						mediaState.media.type === "video"

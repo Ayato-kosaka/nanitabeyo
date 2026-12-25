@@ -1,0 +1,10 @@
+import { selectEntryByMediaId, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
+
+/**
+ * 店舗がメニューに登録した写真か。
+ *
+ * #2235 【設計】店舗の投稿の一覧（API）には、この写真も混ざる。「みんなの投稿」には並べない。
+ * 利用者の投稿と区別できず、同じ写真が「メニュー」にもあるため。店舗の公式動画は該当せず、これまでどおり並ぶ。
+ */
+export const isStorePhoto = (dishMediaId: string): boolean =>
+	selectEntryByMediaId(dishMediaId)(useDishMediaEntriesStore.getState())?.dish_media.isStorePhoto === true;

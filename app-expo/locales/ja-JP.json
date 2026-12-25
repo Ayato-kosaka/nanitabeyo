@@ -475,7 +475,8 @@
 		},
 		"moreMenu": {
 			"title": "この投稿"
-		}
+		},
+		"storePhoto": "店舗が登録した写真"
 	},
 	"ImageCardGrid": {
 		"openItemDetails": "詳細を表示"
@@ -736,20 +737,11 @@
 			"title": "レストラン詳細",
 			"openInGoogleMaps": "Google マップで開く",
 			"share": "この店を共有",
-			"hero": {
-				"photo": "{{name}}の写真 {{index}}/{{total}}",
-				"video": "{{name}}の動画 {{index}}/{{total}}"
-			},
 			"access": {
-				"title": "住所と地図",
 				"copy": "住所をコピー",
-				"copied": "住所をコピーしました",
-				"directions": "経路を見る",
-				"openMap": "{{name}}の地図を大きく開く"
+				"copied": "住所をコピーしました"
 			},
 			"contact": {
-				"title": "電話・SNS",
-				"call": "電話する",
 				"callNumber": "{{number}} に電話する",
 				"callUnavailable": "この端末では電話をかけられないため、番号をコピーしました",
 				"openSocial": "{{name}}の {{service}} を開く"
@@ -785,7 +777,6 @@
 			},
 			"menu": {
 				"title": "メニュー",
-				"all": "すべて見る（{{n}}品）",
 				"soldOut": "本日は売り切れ",
 				"askPrice": "価格はお店でご確認ください",
 				"contains": "アレルギー: {{list}}",
@@ -824,8 +815,6 @@
 					"gelatin": "ゼラチン"
 				},
 				"allergenNote": "アレルギーの表示がない品は、お店にご確認ください。",
-				"empty": "メニューはまだ登録されていません",
-				"failed": "メニューを読み込めませんでした",
 				"kind": {
 					"regular": "メニュー",
 					"lunch": "ランチ",
@@ -843,13 +832,12 @@
 				"failed": "写真を読み込めませんでした"
 			},
 			"news": {
-				"title": "お知らせ",
-				"more": "続きを見る"
+				"title": "お知らせ"
 			},
-			"videos": {
-				"title": "お店の動画",
-				"play": "動画 {{index}}/{{total}} を見る"
-			}
+			"info": {
+				"title": "店舗情報"
+			},
+			"conditions": "条件を見る"
 		},
 		"report": {
 			"action": "情報の誤りを報告",
@@ -1555,7 +1543,7 @@
 		"contactMissing": "電話番号かメールアドレスを入力してください",
 		"phoneWrong": "電話番号の桁数をご確認ください",
 		"emailWrong": "メールアドレスの形式をご確認ください",
-		"answerMissing": "回答を入力してください",
+		"answerMissing": "この質問への回答が必要です",
 		"agreeMissing": "キャンセルポリシーをご確認のうえ、同意にチェックを入れてください",
 		"waitTitle": "キャンセル待ちの登録",
 		"waitLead": "{{date}}に{{n}}名のお席が空き次第、お知らせします。",
@@ -1608,9 +1596,7 @@
 		"changeSubmit": "この日時に変更する",
 		"changePick": "新しい時刻を選んでください",
 		"changed": "予約を変更しました",
-		"cancelTitle": "この予約をキャンセルしますか",
 		"cancelFree": "キャンセル料はかかりません。",
-		"cancelFee": "現在のキャンセル料は {{fee}} です。",
 		"cancelNext": "{{time}}を過ぎると {{fee}} になります。",
 		"cancelRefund": "お支払い済みの金額から {{amount}} を返金します。",
 		"cancelFeeChanged": "キャンセル料が変わりました。もう一度ご確認ください。",
@@ -1628,8 +1614,6 @@
 		"waitBooked": "予約が確定しました",
 		"waitClosed": "キャンセル待ちは終了しました",
 		"personOne": "1名",
-		"increase": "増やす",
-		"decrease": "減らす",
 		"policySelfApp": "{{deadline}}まで、マイページの「予約」から変更・キャンセルできます。",
 		"keepApp": "この予約は、マイページの「予約」からいつでも確認できます。",
 		"calendarFailed": "カレンダーを開けませんでした",
@@ -1650,11 +1634,6 @@
 		"practiceShort": "練習用",
 		"waitingShort": "空席待ち",
 		"remove": "一覧から削除する",
-		"openTimes": "予約できる時刻",
-		"openTimesNone": "{{date}}に予約できる時刻はありません",
-		"openTimesFailed": "予約できる時刻を読み込めませんでした",
-		"seeOthers": "ほかの日とキャンセル待ちを見る",
-		"pausedShort": "現在、ネット予約を停止しています。{{time}}ごろに受付を再開します。",
 		"wish": {
 			"shrimp": "えび",
 			"crab": "かに",
@@ -1671,13 +1650,11 @@
 		},
 		"coupon": {
 			"title": "クーポン",
-			"available": "クーポンあり",
-			"lead": "ご利用になるクーポンを 1 つ選べます。",
 			"none": "クーポンを利用しない",
 			"how": "予約の手続きの中で選べます。",
 			"item": "無料提供（1組につき{{n}}つまで）",
-			"amount_off": "会計から{{amount}}割引",
-			"percent_off": "会計から{{n}}%割引",
+			"amount_off": "会計から{{amount}}引き",
+			"percent_off": "会計から{{n}}%引き",
 			"minSpend": "会計{{amount}}以上（税込）",
 			"noMinSpend": "会計額の条件なし",
 			"firstVisit": "初めて来店する方限定",
@@ -1687,7 +1664,8 @@
 			"attached": "ご利用予定のクーポン",
 			"attachedNote": "会計時に、この画面をスタッフにご提示ください。",
 			"used": "利用済みのクーポン",
-			"outOfPeriod": "来店日がクーポンの期間外に変更されたため、ご利用いただけません。"
+			"outOfPeriod": "来店日がクーポンの期間外に変更されたため、ご利用いただけません。",
+			"firstVisitBenefit": "初回限定 {{benefit}}"
 		},
 		"visitTitle": "ご来店の予定",
 		"visitBody": "予定に変更がなければ、「来店する」を選択してください。お店に連絡します。",
@@ -1695,7 +1673,9 @@
 		"visitSent": "来店の予定をお店に連絡しました。",
 		"replyCancel": "キャンセルする",
 		"review": "写真や感想を投稿する",
-		"reviewBody": "お料理の写真や感想を投稿できます。"
+		"reviewBody": "お料理の写真や感想を投稿できます。",
+		"wishes": "アレルギー・ご要望",
+		"cancelFeeTitle": "キャンセル料"
 	},
 	"Rewards": {
 		"prLabel": "PR",

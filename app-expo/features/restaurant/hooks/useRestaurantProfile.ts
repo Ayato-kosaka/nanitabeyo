@@ -6,17 +6,14 @@ import type { GetRestaurantProfileResponse } from "@shared/api/v1/res";
 export type RestaurantProfileState = {
 	/** 読み込み中と、取れなかったときは null */
 	profile: GetRestaurantProfileResponse | null;
-	/**
-	 * 取れたか、取れないと決まったか。
-	 * 下の主ボタンは電話の有無で変わるので、決まる前に出すと «押した瞬間に別のボタンになる»。
-	 */
+	/** 取れたか、取れないと決まったか */
 	isSettled: boolean;
 };
 
 const PENDING: RestaurantProfileState = { profile: null, isSettled: false };
 
 /**
- * #2194 店の電話・SNS（`GET v1/restaurants/:id/profile`）。
+ * #2194 店舗の住所・電話・SNS（`GET v1/restaurants/:id/profile`）。
  * 取得をこの画面側のフックに置く理由は `useRestaurantOpeningHours.ts` の冒頭と同じ。
  */
 export function useRestaurantProfile(restaurantId: string | undefined): RestaurantProfileState {

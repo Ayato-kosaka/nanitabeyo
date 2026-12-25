@@ -16,14 +16,7 @@ import TestRenderer, { type ReactTestRenderer } from "react-test-renderer";
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key, locale: "ja-JP" } }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
-jest.mock("@/components/collapsible-tabs/GridList", () => {
-	const { View } = require("react-native");
-	return {
-		GridList: ({ data, ListEmptyComponent }: { data: unknown[]; ListEmptyComponent: React.ReactNode }) => (
-			<View testID="grid">{data.length === 0 ? ListEmptyComponent : null}</View>
-		),
-	};
-});
+jest.mock("@/components/LoadingIndicator", () => ({ LoadingIndicator: () => null }));
 jest.mock("@/components/ImageCardGrid", () => ({ ImageCard: () => null }));
 jest.mock("@/components/DishRating", () => ({ DishRating: () => null }));
 jest.mock("../../hooks/useRestaurantDishMediaFetcher", () => ({
@@ -32,6 +25,7 @@ jest.mock("../../hooks/useRestaurantDishMediaFetcher", () => ({
 
 /** ストアが返す «この画面ぶん» の状態。各テストが差し替える */
 let mockStoreState = { ids: [] as string[], isLoading: false, hasFetchedInitial: false, error: null as unknown };
+const mockEntries: Record<string, unknown> = {};
 const fetchInitialByKey = jest.fn();
 jest.mock("@/stores/useDishMediaEntriesStore", () => {
 	const inner = {
@@ -51,7 +45,7 @@ jest.mock("@/stores/useDishMediaEntriesStore", () => {
 	return {
 		useDishMediaEntriesStore: Object.assign(hook, { getState: () => inner }),
 		selectIdsByKey: () => () => mockStoreState,
-		selectEntryByMediaId: () => () => null,
+		selectEntryByMediaId: (id: string) => () => mockEntries[id] ?? null,
 	};
 });
 
@@ -59,10 +53,18 @@ import { RestaurantReviewsTab } from "./RestaurantReviewsTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const render = () => {
+const render = (props: Partial<React.ComponentProps<typeof RestaurantReviewsTab>> = {}) => {
 	let renderer!: ReactTestRenderer;
 	TestRenderer.act(() => {
-		renderer = TestRenderer.create(<RestaurantReviewsTab restaurantId="r-1" onItemPress={jest.fn()} />);
+		renderer = TestRenderer.create(
+			<RestaurantReviewsTab
+				restaurantId="r-1"
+				onItemPress={jest.fn()}
+				listHeader={<React.Fragment />}
+				tabBar={<React.Fragment />}
+				{...props}
+			/>,
+		);
 	});
 	return renderer;
 };
@@ -94,6 +96,17 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 		expect(exists(renderer, "restaurant-reviews-empty")).toBe(false);
 	});
 
+	it("⚠️ メニューを先に開くかが決まっていないうちは出さない（#2235。空の表示が一瞬だけ見えるのを防ぐ）", () => {
+		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
+		expect(exists(render({ isEmptyPending: true }), "restaurant-reviews-empty")).toBe(false);
+	});
+
+	it("「メニュー」の行を表示している間は出さない（#2235）", () => {
+		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
+		const rows = [{ key: "menu", element: <React.Fragment /> }];
+		expect(exists(render({ rows }), "restaurant-reviews-empty")).toBe(false);
+	});
+
 	it("⚠️ 失敗したときは空と別の面を出す（通信が落ちただけなのに «投稿が無い» と読ませない）", () => {
 		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: false, error: "boom" };
 		const renderer = render();
@@ -105,7 +118,12 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 	it("⚠️ 空の面に投稿ボタンを置かない（#1629 のオーナー判断）", () => {
 		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
 		const renderer = render();
-		const text = JSON.stringify(renderer.toJSON());
+		const text = renderer.root
+			.findAll(() => true)
+			.flatMap(({ props }) => [props.testID, props.children, props.accessibilityLabel])
+			.filter((value) => typeof value === "string")
+			.join("\n");
+		expect(text).toContain("restaurant-reviews-empty");
 		// 投稿系の導線に使われている testID / キーが 1 つも出ていないこと
 		expect(text).not.toContain("restaurant-detail-post");
 		expect(text).not.toContain("Restaurant.detail.postReview");
@@ -116,5 +134,22 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 		mockStoreState = { ids: ["m-1"], isLoading: false, hasFetchedInitial: true, error: null };
 		const renderer = render();
 		expect(exists(renderer, "restaurant-reviews-empty")).toBe(false);
+	});
+
+	it("⚠️ 店舗が登録した写真は並べない。押したときに渡す位置は、API の並びのまま（#2235）", () => {
+		const entryOf = (id: string, isStorePhoto: boolean) => ({
+			dish: { categoryLabels: {}, averageRating: 0, reviewCount: 0 },
+			dish_media: { id, isStorePhoto, thumbnailImageUrl: `https://cdn/${id}`, sponsorship: null },
+		});
+		Object.assign(mockEntries, { s1: entryOf("s1", true), p1: entryOf("p1", false) });
+		const onItemPress = jest.fn();
+		mockStoreState = { ids: ["s1", "p1"], isLoading: false, hasFetchedInitial: true, error: null };
+		const tiles = render({ onItemPress }).root.findAll((node) => node.props?.testID === "restaurant-review-tile");
+		expect(tiles).toHaveLength(1);
+		tiles[0]!.props.onPress();
+		expect(onItemPress).toHaveBeenCalledWith(1, "p1");
+
+		mockStoreState = { ids: ["s1"], isLoading: false, hasFetchedInitial: true, error: null };
+		expect(exists(render(), "restaurant-reviews-empty")).toBe(true);
 	});
 });

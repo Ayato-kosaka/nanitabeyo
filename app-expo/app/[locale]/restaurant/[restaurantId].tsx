@@ -4,12 +4,11 @@ import { View, StyleSheet, Text, TouchableOpacity } from "react-native";
 import { Share2 } from "lucide-react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { SelectedRestaurantDetails } from "@/features/restaurant/components/SelectedRestaurantDetails";
-// #1666 営業時間・電話・地図はこの画面が取ってきて渡す（表示コンポーネントは取りに行かない）
-import { useRestaurantMapUrl } from "@/features/restaurant/hooks/useRestaurantMapUrl";
+// #1666 営業時間などはこの画面が取ってきて渡す（表示コンポーネントは取りに行かない）
 import { useRestaurantOpeningHours } from "@/features/restaurant/hooks/useRestaurantOpeningHours";
 import { useRestaurantProfile } from "@/features/restaurant/hooks/useRestaurantProfile";
 import { useStoreActionLog } from "@/features/restaurant/hooks/useStoreActionLog";
-import { useStoreSlots } from "@/features/restaurant/hooks/useStoreSlots";
+import { useStorePage } from "@/features/restaurant/hooks/useStorePage";
 import { useRestaurantStore, type RestaurantEntry } from "@/stores/useRestaurantStore";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -52,11 +51,9 @@ export default function RestaurantDetailScreen() {
 	const [restaurant, setRestaurant] = useState<RestaurantEntry | undefined>(undefined);
 	// #1666 営業時間。取れていない・持っていない店では null で、表示側が欄ごと出さない
 	const openingHours = useRestaurantOpeningHours(restaurantId);
-	// #2194 電話・SNS と、常に見えている地図
+	// #2194 住所・電話・SNS と、店舗が自分で登録した内容。使っていない店舗では 1 件も問い合わせず null が返る
 	const profile = useRestaurantProfile(restaurantId);
-	const mapUrl = useRestaurantMapUrl(restaurant?.restaurant.google_place_id);
-	// #2194 予約・メニュー・写真集。店が使い始めていない店では何も取りに行かず、空が返る
-	const { slots, isSettled } = useStoreSlots(restaurantId, profile.profile, fromPostId);
+	const store = useStorePage(restaurantId, profile, fromPostId);
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま
@@ -226,10 +223,8 @@ export default function RestaurantDetailScreen() {
 				<SelectedRestaurantDetails
 					restaurantEntry={restaurant}
 					openingHours={openingHours}
-					// 予約を受けているかが決まるまで、下の主ボタンを出さない（押した瞬間に別のボタンになる）
-					profile={isSettled ? profile : { ...profile, isSettled: false }}
-					mapUrl={mapUrl}
-					slots={slots}
+					profile={profile.profile}
+					store={store}
 					onStoreAction={handleStoreAction}
 				/>
 			) : null}

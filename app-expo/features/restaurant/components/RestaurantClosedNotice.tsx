@@ -23,9 +23,8 @@ export function RestaurantClosedNotice() {
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
-			marginHorizontal: 16,
-			marginBottom: 16,
-			padding: 16,
+			marginTop: 14,
+			padding: 14,
 			gap: 4,
 			borderRadius: 12,
 			backgroundColor: c.surfaceSubtle,

@@ -475,7 +475,8 @@
 		},
 		"moreMenu": {
 			"title": "This post"
-		}
+		},
+		"storePhoto": "Photo provided by the restaurant"
 	},
 	"ImageCardGrid": {
 		"openItemDetails": "Open item details"
@@ -736,20 +737,11 @@
 			"title": "Restaurant Details",
 			"openInGoogleMaps": "Open in Google Maps",
 			"share": "Share this restaurant",
-			"hero": {
-				"photo": "Photo {{index}} of {{total}}, {{name}}",
-				"video": "Video {{index}} of {{total}}, {{name}}"
-			},
 			"access": {
-				"title": "Address and map",
 				"copy": "Copy address",
-				"copied": "Address copied",
-				"directions": "Get directions",
-				"openMap": "Open a larger map of {{name}}"
+				"copied": "Address copied"
 			},
 			"contact": {
-				"title": "Phone and social media",
-				"call": "Call",
 				"callNumber": "Call {{number}}",
 				"callUnavailable": "This device can't make calls, so the number was copied",
 				"openSocial": "Open {{name}} on {{service}}"
@@ -785,7 +777,6 @@
 			},
 			"menu": {
 				"title": "Menu",
-				"all": "See all ({{n}})",
 				"soldOut": "Sold out today",
 				"askPrice": "Ask the restaurant for the price",
 				"contains": "Allergens: {{list}}",
@@ -824,8 +815,6 @@
 					"gelatin": "Gelatin"
 				},
 				"allergenNote": "If no allergens are shown for a dish, please check with the restaurant.",
-				"empty": "No menu yet",
-				"failed": "Couldn't load the menu",
 				"kind": {
 					"regular": "Menu",
 					"lunch": "Lunch",
@@ -843,13 +832,12 @@
 				"failed": "Couldn't load the photos"
 			},
 			"news": {
-				"title": "News",
-				"more": "Read more"
+				"title": "News"
 			},
-			"videos": {
-				"title": "Videos from the restaurant",
-				"play": "Play video {{index}} of {{total}}"
-			}
+			"info": {
+				"title": "Restaurant info"
+			},
+			"conditions": "See terms"
 		},
 		"report": {
 			"action": "Report incorrect info",
@@ -1608,9 +1596,7 @@
 		"changeSubmit": "Change to this time",
 		"changePick": "Choose a new time",
 		"changed": "Your booking has been changed",
-		"cancelTitle": "Cancel this booking?",
 		"cancelFree": "There's no cancellation fee.",
-		"cancelFee": "Cancelling now costs {{fee}}.",
 		"cancelNext": "After {{time}} it becomes {{fee}}.",
 		"cancelRefund": "We'll refund {{amount}} of what you've paid.",
 		"cancelFeeChanged": "The cancellation fee has changed. Please check it again.",
@@ -1628,8 +1614,6 @@
 		"waitBooked": "You got a table",
 		"waitClosed": "This waitlist has ended",
 		"personOne": "1 person",
-		"increase": "More",
-		"decrease": "Fewer",
 		"policySelfApp": "You can change or cancel until {{deadline}} from “Bookings” on your profile.",
 		"keepApp": "You can find this booking any time under “Bookings” on your profile.",
 		"calendarFailed": "Couldn't open your calendar",
@@ -1650,11 +1634,6 @@
 		"practiceShort": "Practice",
 		"waitingShort": "Waiting for a table",
 		"remove": "Remove from list",
-		"openTimes": "Available times",
-		"openTimesNone": "No times available on {{date}}",
-		"openTimesFailed": "Couldn't load available times",
-		"seeOthers": "Other days and waitlist",
-		"pausedShort": "Online booking is paused. It should reopen around {{time}}.",
 		"wish": {
 			"shrimp": "Shrimp",
 			"crab": "Crab",
@@ -1671,8 +1650,6 @@
 		},
 		"coupon": {
 			"title": "Coupon",
-			"available": "Coupon available",
-			"lead": "You can choose one coupon to use.",
 			"none": "Don't use a coupon",
 			"how": "You can choose it while booking.",
 			"item": "Free item (up to {{n}} per party)",
@@ -1687,7 +1664,8 @@
 			"attached": "Your coupon",
 			"attachedNote": "Please show this screen to the staff when you pay.",
 			"used": "Used coupon",
-			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used."
+			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used.",
+			"firstVisitBenefit": "First visit: {{benefit}}"
 		},
 		"visitTitle": "Are you still coming?",
 		"visitBody": "If your plans haven't changed, choose \"I'm coming\" and we'll tell the restaurant.",
@@ -1695,7 +1673,9 @@
 		"visitSent": "We've told the restaurant you're coming.",
 		"replyCancel": "Cancel booking",
 		"review": "Post photos or a review",
-		"reviewBody": "You can post photos of your meal or a review."
+		"reviewBody": "You can post photos of your meal or a review.",
+		"wishes": "Allergies and requests",
+		"cancelFeeTitle": "Cancellation fee"
 	},
 	"Rewards": {
 		"prLabel": "Sponsored",

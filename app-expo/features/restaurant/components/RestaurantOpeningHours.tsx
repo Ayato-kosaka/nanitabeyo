@@ -42,7 +42,7 @@ JST で «営業中» と書くと、その店では嘘になる。
 
 import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Clock } from "lucide-react-native";
 import i18n from "@/lib/i18n";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 import { useThemedStyles, useAppTheme } from "@/contexts/ThemeProvider";
@@ -158,6 +158,7 @@ export function RestaurantOpeningHours({ hours }: Props) {
 					expanded ? "Restaurant.detail.openingHours.hideAll" : "Restaurant.detail.openingHours.showAll",
 				)}
 				testID="restaurant-opening-hours-toggle">
+				<Clock size={16} color={colors.textSecondary} />
 				<Text style={styles.title}>{i18n.t("Restaurant.detail.openingHours.title")}</Text>
 				<View style={styles.titleSpacer} />
 				<Text style={styles.toggleText}>
@@ -172,7 +173,7 @@ export function RestaurantOpeningHours({ hours }: Props) {
 
 			{rows.map((row) => (
 				<View key={row.key} style={styles.dayRow} testID={`restaurant-opening-hours-day-${row.dayOfWeek}`}>
-					<Text style={styles.dayLabel}>{row.label}</Text>
+					<Text style={[styles.dayLabel, !/^(ja|zh|ko)/.test(i18n.locale) && styles.dayLabelWide]}>{row.label}</Text>
 					<Text {...localeTextProps(i18n.locale, styles.daySpans)}>{row.text}</Text>
 				</View>
 			))}
@@ -225,30 +226,25 @@ export function RestaurantOpeningHours({ hours }: Props) {
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		// 区画の形（罫線・余白）は RestaurantSection と同じ。見出し行が開閉を兼ねるので部品は分けてある
-		container: {
-			marginHorizontal: 16,
-			paddingTop: 4,
-			paddingBottom: 16,
-			borderTopWidth: 1,
-			borderTopColor: colors.divider,
-		},
+		container: { marginTop: 14 },
 		// 見出し行がトグル。押せる高さを確保する（44 未満にしない）
 		titleRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
 		titleSpacer: { flex: 1 },
 		// §1 ナビゲーション相当なので赤を使わない。§2 補足は 12–13 / 400
 		toggleText: { fontSize: 12, color: colors.textSecondary },
 		// §2 セクション見出しは 14–15 / 700
-		title: { fontSize: 15, fontWeight: "700", color: colors.textPrimaryAlt },
-		dayRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 2 },
+		title: { fontSize: 14, fontWeight: "700", color: colors.textStrong },
+		dayRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 2 },
 		// 曜日の列幅を固定して時刻の左端を揃える（揃っていないと表として読めない）
-		// 畳んだときは 2 日ぶん（`Tue–Thu`）が入る。いちばん長いアラビア語が 1 行に収まる幅にする
-		dayLabel: { width: 68, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
-		daySpans: { flex: 1, fontSize: 13, lineHeight: 20, color: colors.textStrong },
+		// 畳んだときは 2 日分（`月–金`）が入るので幅を広げる（28 だと折り返す）
+		dayLabel: { width: 56, fontSize: 13, color: colors.textSecondary },
+		// 漢字・ハングル以外の曜日（`Mon–Thu` など）は長く、56 では折り返す
+		dayLabelWide: { width: 72 },
+		daySpans: { flex: 1, fontSize: 13, color: colors.textStrong },
 		exceptions: { marginTop: 8 },
-		exceptionsTitle: { fontSize: 13, lineHeight: 20, fontWeight: "700", color: colors.textStrong },
+		exceptionsTitle: { fontSize: 13, fontWeight: "700", color: colors.textStrong, marginBottom: 2 },
 		// 日付と曜日（`12月31日(木)`）が 1 行に収まる幅
-		exceptionLabel: { width: 104, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+		exceptionLabel: { width: 104, fontSize: 13, color: colors.textSecondary },
 		// §2 補足は 12–13 / 400、色は副文字色
 		provenance: { marginTop: 8, fontSize: 12, color: colors.textSecondary },
 		copyright: {

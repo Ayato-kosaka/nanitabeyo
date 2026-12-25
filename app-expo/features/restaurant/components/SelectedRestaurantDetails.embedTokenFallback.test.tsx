@@ -60,17 +60,10 @@ jest.mock("@/contexts/SnackbarProvider", () => {
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 
-// 店の本文は投稿一覧の上・下に流す。ここで見たいのは本文なので、それだけを描く
+// 店舗のカードは投稿の一覧の先頭に流す。ここで見たいのはカードなので、それだけを描く
 jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
-	const ReactActual = jest.requireActual("react");
 	return {
-		RestaurantReviewsTab: ({
-			listHeader,
-			listFooter,
-		}: {
-			listHeader?: React.ReactElement;
-			listFooter?: React.ReactElement;
-		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
+		RestaurantReviewsTab: ({ listHeader }: { listHeader: React.ReactElement }) => listHeader,
 	};
 });
 

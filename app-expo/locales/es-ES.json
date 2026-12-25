@@ -475,7 +475,8 @@
 		},
 		"moreMenu": {
 			"title": "Esta publicación"
-		}
+		},
+		"storePhoto": "Foto proporcionada por el restaurante"
 	},
 	"ImageCardGrid": {
 		"openItemDetails": "Abrir detalles del elemento"
@@ -736,20 +737,11 @@
 			"title": "Detalles del restaurante",
 			"openInGoogleMaps": "Abrir en Google Maps",
 			"share": "Compartir este restaurante",
-			"hero": {
-				"photo": "Foto {{index}} de {{total}}, {{name}}",
-				"video": "Vídeo {{index}} de {{total}}, {{name}}"
-			},
 			"access": {
-				"title": "Dirección y mapa",
 				"copy": "Copiar dirección",
-				"copied": "Dirección copiada",
-				"directions": "Cómo llegar",
-				"openMap": "Abrir el mapa de {{name}} en grande"
+				"copied": "Dirección copiada"
 			},
 			"contact": {
-				"title": "Teléfono y redes sociales",
-				"call": "Llamar",
 				"callNumber": "Llamar al {{number}}",
 				"callUnavailable": "Este dispositivo no puede hacer llamadas. Se ha copiado el número",
 				"openSocial": "Abrir {{name}} en {{service}}"
@@ -785,7 +777,6 @@
 			},
 			"menu": {
 				"title": "Carta",
-				"all": "Ver todo ({{n}})",
 				"soldOut": "Agotado hoy",
 				"askPrice": "Consulta el precio en el restaurante",
 				"contains": "Alérgenos: {{list}}",
@@ -824,8 +815,6 @@
 					"gelatin": "Gelatina"
 				},
 				"allergenNote": "Si un plato no indica alérgenos, consulta con el restaurante.",
-				"empty": "Aún no hay carta",
-				"failed": "No se ha podido cargar la carta",
 				"kind": {
 					"regular": "Carta",
 					"lunch": "Mediodía",
@@ -843,13 +832,12 @@
 				"failed": "No se han podido cargar las fotos"
 			},
 			"news": {
-				"title": "Novedades",
-				"more": "Leer más"
+				"title": "Novedades"
 			},
-			"videos": {
-				"title": "Vídeos del restaurante",
-				"play": "Ver vídeo {{index}} de {{total}}"
-			}
+			"info": {
+				"title": "Información del restaurante"
+			},
+			"conditions": "Ver condiciones"
 		},
 		"report": {
 			"action": "Información incorrecta",
@@ -1608,9 +1596,7 @@
 		"changeSubmit": "Cambiar a esta hora",
 		"changePick": "Elige una hora nueva",
 		"changed": "Hemos cambiado tu reserva",
-		"cancelTitle": "¿Cancelar esta reserva?",
 		"cancelFree": "No hay gastos de cancelación.",
-		"cancelFee": "Si cancelas ahora, se cobran {{fee}}.",
 		"cancelNext": "Después del {{time}} serán {{fee}}.",
 		"cancelRefund": "Te devolveremos {{amount}} de lo que pagaste.",
 		"cancelFeeChanged": "Los gastos de cancelación han cambiado. Revísalos de nuevo.",
@@ -1628,8 +1614,6 @@
 		"waitBooked": "Ya tienes mesa",
 		"waitClosed": "Esta lista de espera ha terminado",
 		"personOne": "1 persona",
-		"increase": "Más",
-		"decrease": "Menos",
 		"policySelfApp": "Puedes cambiarla o cancelarla hasta el {{deadline}} desde «Reservas» en tu perfil.",
 		"keepApp": "Puedes ver esta reserva cuando quieras en «Reservas», en tu perfil.",
 		"calendarFailed": "No se ha podido abrir el calendario",
@@ -1650,11 +1634,6 @@
 		"practiceShort": "De prueba",
 		"waitingShort": "Esperando mesa",
 		"remove": "Quitar de la lista",
-		"openTimes": "Horas disponibles",
-		"openTimesNone": "No hay horas disponibles el {{date}}",
-		"openTimesFailed": "No se han podido cargar las horas",
-		"seeOthers": "Otros días y lista de espera",
-		"pausedShort": "Las reservas en línea están en pausa. Volverán hacia el {{time}}.",
 		"wish": {
 			"shrimp": "Gambas",
 			"crab": "Cangrejo",
@@ -1671,8 +1650,6 @@
 		},
 		"coupon": {
 			"title": "Cupón",
-			"available": "Cupón disponible",
-			"lead": "Puedes elegir un cupón.",
 			"none": "No usar cupón",
 			"how": "Puedes elegirlo al reservar.",
 			"item": "Gratis (hasta {{n}} por grupo)",
@@ -1687,7 +1664,8 @@
 			"attached": "Tu cupón",
 			"attachedNote": "Enseña esta pantalla al personal al pagar.",
 			"used": "Cupón usado",
-			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar."
+			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar.",
+			"firstVisitBenefit": "Primera visita: {{benefit}}"
 		},
 		"visitTitle": "¿Sigue en pie tu visita?",
 		"visitBody": "Si tus planes no han cambiado, elige «Voy a ir» y avisaremos al restaurante.",
@@ -1695,7 +1673,9 @@
 		"visitSent": "Hemos avisado al restaurante de que vas a ir.",
 		"replyCancel": "Cancelar la reserva",
 		"review": "Publicar fotos o una reseña",
-		"reviewBody": "Puedes publicar fotos de los platos o una reseña."
+		"reviewBody": "Puedes publicar fotos de los platos o una reseña.",
+		"wishes": "Alergias y peticiones",
+		"cancelFeeTitle": "Cargo por cancelación"
 	},
 	"Rewards": {
 		"prLabel": "Patrocinado",

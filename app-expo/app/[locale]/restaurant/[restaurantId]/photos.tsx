@@ -1,7 +1,7 @@
 import type { PublicPhoto } from "@shared/contracts/menus";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
-import React, { useMemo } from "react";
+import React from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EmptyState } from "@/components/EmptyState";
@@ -17,12 +17,13 @@ import { useContentWidth } from "@/hooks/useContentWidth";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
+const NONE: readonly PublicPhoto[] = [];
 const CAPTION = 44;
 const MAX_WIDTH = 720;
 /** 縦長の写真が 1 枚で画面を占めないように、縦横比の下限を持つ */
 const ratioOf = ({ width, height }: PublicPhoto) => (width && height ? Math.max(width / height, 0.8) : 4 / 3);
 
-/** #2194 店が公開した写真の全部。1 枚ずつ横いっぱいに並べ、縦に流して見る */
+/** #2194 店舗が公開した外観・内観などの写真。1 枚ずつ横幅いっぱいに並べ、縦に流して見る */
 export default function RestaurantPhotosScreen() {
 	const styles = useThemedStyles(createStyles);
 	const insets = useSafeAreaInsets();
@@ -34,7 +35,7 @@ export default function RestaurantPhotosScreen() {
 	const leave = useLeave({ pathname: "/[locale]/restaurant/[restaurantId]", params: { locale, restaurantId } });
 	useAndroidHardwareBack(leave);
 
-	const photos = useMemo(() => (data ? [data.cover, ...data.photos].filter((photo) => photo !== null) : []), [data]);
+	const photos = data ?? NONE;
 	const heights = photos.map((photo) => Math.round(width / ratioOf(photo)) + CAPTION);
 	const first = Math.min(Math.max(Number(initialIndex) || 0, 0), Math.max(photos.length - 1, 0));
 	return (

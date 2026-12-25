@@ -1,16 +1,17 @@
 import type { PublicCouponList } from "@shared/contracts/coupons";
-import type { PublicMenus, PublicNews, PublicPhotos, PublicVideo } from "@shared/contracts/menus";
-import type { QueryDishMediaByIdsDto } from "@shared/api/v1/dto";
-import type { QueryDishMediaByIdsResponse } from "@shared/api/v1/res";
+import type { PublicMenus, PublicNews, PublicPhotos } from "@shared/contracts/menus";
+import { useRouter } from "expo-router";
 import { useMemo } from "react";
+import { useBookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
+import type { RestaurantProfileState } from "@/features/restaurant/hooks/useRestaurantProfile";
+import type { StorePage } from "@/features/restaurant/storePage";
 import { useAPICall } from "@/hooks/useAPICall";
+import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
+import { useLogger } from "@/hooks/useLogger";
 
-/** 店のページに出す «お店の動画» の数。多いと、開いた瞬間の通信が増える */
-export const STORE_VIDEO_LIMIT = 10;
-
-/** 店が自分で出しているもの（メニュー・写真・お知らせ・動画・クーポン）を API から読む */
+/** 店舗が登録した内容（メニュー・写真・お知らせ・クーポン）を API から読む */
 export function useStorePageApi() {
 	const { callBackend } = useAPICall();
 	const { locale } = useLocale();
@@ -26,42 +27,94 @@ export function useStorePageApi() {
 			});
 		return {
 			menus: (id: string, signal?: AbortSignal) => get<PublicMenus>(id, "menus", signal),
-			photos: (id: string, signal?: AbortSignal) => get<PublicPhotos>(id, "photos", signal),
+			photos: async (id: string, signal?: AbortSignal) => {
+				const { cover, photos } = await get<PublicPhotos>(id, "photos", signal);
+				return cover ? [cover, ...photos] : photos;
+			},
 			news: (id: string, signal?: AbortSignal) => get<PublicNews[]>(id, "news", signal),
 			coupons: async (id: string, signal?: AbortSignal) => (await get<PublicCouponList>(id, "coupons", signal)).items,
-			/** 店が選んだ順のまま、投稿の中身を付けて返す */
-			videos: async (id: string, signal?: AbortSignal) => {
-				const chosen = (await get<PublicVideo[]>(id, "videos", signal)).slice(0, STORE_VIDEO_LIMIT);
-				if (chosen.length === 0) return [];
-				const { items } = await callBackend<QueryDishMediaByIdsDto, QueryDishMediaByIdsResponse>("v1/dish-media", {
-					method: "GET",
-					requestPayload: { ids: chosen.map(({ dishMediaId }) => dishMediaId) },
-					signal,
-				});
-				return chosen.flatMap(({ dishMediaId }) => items.find(({ dish_media }) => dish_media.id === dishMediaId) ?? []);
-			},
 		};
 	}, [callBackend, locale]);
 }
 
+const NONE: readonly never[] = [];
+
 /**
- * 店が使い始めている店でだけ読む。`restaurantId` が null なら 1 つも問い合わせない
- * （ほとんどの店はこちら。これまでの速さを変えない）。
- * どれかが取れなくても、その区画が出ないだけで、店のページは成り立つ。
+ * 店舗詳細に加える内容。
+ *
+ * 【設計】店舗側の機能を使っていない店舗（大半の店舗）では 1 件も問い合わせず、null を返す。
+ * いずれかを取得できなくても、その部分が表示されないだけで、店舗詳細は成り立つ。
  */
-export function useStorePage(restaurantId: string | null) {
+export function useStorePage(
+	restaurantId: string,
+	{ profile, isSettled }: RestaurantProfileState,
+	/** どの投稿を見て来たか。予約へ引き継ぐ */
+	fromPostId: string | null = null,
+): StorePage | null {
+	const router = useRouter();
+	const { locale } = useLocale();
+	const { lightImpact } = useHaptics();
+	const { logFrontendEvent } = useLogger();
 	const api = useStorePageApi();
-	const menus = useLoad(restaurantId, (signal) => api.menus(restaurantId!, signal));
-	const photos = useLoad(restaurantId, (signal) => api.photos(restaurantId!, signal));
-	const news = useLoad(restaurantId, (signal) => api.news(restaurantId!, signal));
-	const videos = useLoad(restaurantId, (signal) => api.videos(restaurantId!, signal));
-	const coupons = useLoad(restaurantId, (signal) => api.coupons(restaurantId!, signal));
-	return {
-		menus: menus.data,
-		photos: photos.data,
-		news: news.data,
-		videos: videos.data,
-		coupons: coupons.data,
-	};
+	const bookingApi = useBookingApi();
+	// 閉店した店舗では、予約もメニューも表示しない
+	const id = profile?.isManagedByStore === true && !profile.isClosed ? restaurantId : null;
+
+	const booking = useLoad(id, (signal) => bookingApi.summary(id!, { partySize: 2 }, signal));
+	const menus = useLoad(id, (signal) => api.menus(id!, signal));
+	const photos = useLoad(id, (signal) => api.photos(id!, signal));
+	const news = useLoad(id, (signal) => api.news(id!, signal));
+	const coupons = useLoad(id, (signal) => api.coupons(id!, signal));
+	const isOpen = booking.data?.state === "open";
+	const isMenuSettled = isSettled && !menus.isLoading;
+
+	return useMemo((): StorePage | null => {
+		if (!id) return null;
+		const params = { locale, restaurantId: id };
+		const log = (action: string) => {
+			lightImpact();
+			logFrontendEvent({
+				event_name: "restaurant_detail_action",
+				error_level: "log",
+				payload: { restaurant_id: id, action },
+			});
+		};
+		return {
+			onReserve: isOpen
+				? () => {
+						log("reserve");
+						router.push({
+							pathname: "/[locale]/restaurant/[restaurantId]/reserve",
+							params: { ...params, post: fromPostId ?? undefined },
+						});
+					}
+				: null,
+			// クーポンは予約の手続きで選ぶ。予約を受け付けていない間は表示しない
+			coupons: (isOpen && coupons.data) || NONE,
+			menus: menus.data,
+			news: news.data ?? NONE,
+			photos: photos.data ?? NONE,
+			onOpenPhoto: (index) => {
+				log("photos");
+				router.push({
+					pathname: "/[locale]/restaurant/[restaurantId]/photos",
+					params: { ...params, initialIndex: String(index) },
+				});
+			},
+			isSettled: isMenuSettled,
+		};
+	}, [
+		id,
+		locale,
+		fromPostId,
+		isOpen,
+		isMenuSettled,
+		menus.data,
+		photos.data,
+		news.data,
+		coupons.data,
+		lightImpact,
+		logFrontendEvent,
+		router,
+	]);
 }
-export type StoreVideo = NonNullable<ReturnType<typeof useStorePage>["videos"]>[number];

@@ -15,11 +15,13 @@ const EXEMPT: Record<string, string> = {
 	"app/[locale]/(tabs)/notifications/index.tsx": "自分の投稿へのお知らせで、出るのは自分の写真のみ",
 	"app/[locale]/(tabs)/posts.tsx": "写真は DishMediaFeed が描く",
 	"components/collapsible-tabs/GridList.tsx": "カードの中身は呼び出し側が描く",
+	"features/booking/components/StoreLine.tsx": "店舗名の横の小さな写真で、投稿としては見せない",
 	"features/dishMedia/components/DishMediaMap.tsx": "写真は DishMediaContent が描く。地図のピンは店舗の位置",
 	"features/dishMedia/components/ExternalEmbedPlayer.tsx": "DishMediaContent の中で再生する",
 	"features/map/components/ReviewForm.tsx": "自分が投稿する写真の確認",
 	"features/myDishes/components/myDishCard.tsx": "カレンダーと地図のピンの画像を選ぶ関数",
-	"features/restaurant/components/SelectedRestaurantDetails.tsx": "写真は RestaurantHero が描く",
+	"features/restaurant/components/SelectedRestaurantDetails.tsx":
+		"店舗名の横の小さな写真で、投稿としては見せない。投稿の格子は RestaurantReviewsTab が描く",
 };
 
 const listScreens = (directory: string): string[] =>
@@ -37,8 +39,8 @@ describe("PR の表示", () => {
 		expect(missing).toEqual([]);
 	});
 
-	it("店舗詳細の上部の写真と、全画面の再生にも表示する", () => {
-		expect(read("features/restaurant/components/RestaurantHero.tsx")).toContain("<PrBadge");
+	it("店舗詳細の投稿の格子と、全画面の再生にも表示する", () => {
+		expect(read("features/map/components/tabs/RestaurantReviewsTab.tsx")).toContain("<PrBadge");
 		expect(read("features/dishMedia/components/DishMediaContent.tsx")).toContain("<PrButton");
 	});
 

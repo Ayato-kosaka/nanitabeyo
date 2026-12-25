@@ -475,7 +475,8 @@
 		},
 		"moreMenu": {
 			"title": "이 게시물"
-		}
+		},
+		"storePhoto": "매장에서 등록한 사진"
 	},
 	"ImageCardGrid": {
 		"openItemDetails": "항목 세부정보 열기"
@@ -736,20 +737,11 @@
 			"title": "레스토랑 상세",
 			"openInGoogleMaps": "Google 지도에서 열기",
 			"share": "이 매장 공유",
-			"hero": {
-				"photo": "{{name}} 사진 {{index}}/{{total}}",
-				"video": "{{name}} 동영상 {{index}}/{{total}}"
-			},
 			"access": {
-				"title": "주소 및 지도",
 				"copy": "주소 복사",
-				"copied": "주소를 복사했습니다",
-				"directions": "길찾기",
-				"openMap": "{{name}} 지도 크게 보기"
+				"copied": "주소를 복사했습니다"
 			},
 			"contact": {
-				"title": "전화 및 SNS",
-				"call": "전화하기",
 				"callNumber": "{{number}}(으)로 전화하기",
 				"callUnavailable": "이 기기에서는 전화를 걸 수 없어 번호를 복사했습니다",
 				"openSocial": "{{name}}의 {{service}} 열기"
@@ -785,7 +777,6 @@
 			},
 			"menu": {
 				"title": "메뉴",
-				"all": "모두 보기({{n}}개)",
 				"soldOut": "오늘은 품절",
 				"askPrice": "가격은 매장에 확인해 주세요",
 				"contains": "알레르기: {{list}}",
@@ -824,8 +815,6 @@
 					"gelatin": "젤라틴"
 				},
 				"allergenNote": "알레르기 표시가 없는 메뉴는 매장에 확인해 주세요.",
-				"empty": "아직 메뉴가 없어요",
-				"failed": "메뉴를 불러오지 못했어요",
 				"kind": {
 					"regular": "메뉴",
 					"lunch": "점심",
@@ -843,13 +832,12 @@
 				"failed": "사진을 불러오지 못했어요"
 			},
 			"news": {
-				"title": "소식",
-				"more": "더 보기"
+				"title": "소식"
 			},
-			"videos": {
-				"title": "매장 동영상",
-				"play": "동영상 {{index}}/{{total}} 보기"
-			}
+			"info": {
+				"title": "매장 정보"
+			},
+			"conditions": "조건 보기"
 		},
 		"report": {
 			"action": "정보가 달라요",
@@ -1608,9 +1596,7 @@
 		"changeSubmit": "이 시간으로 변경",
 		"changePick": "새 시간을 골라 주세요",
 		"changed": "예약을 변경했습니다",
-		"cancelTitle": "이 예약을 취소할까요?",
 		"cancelFree": "취소 수수료는 없습니다.",
-		"cancelFee": "지금 취소하면 수수료 {{fee}}가 발생합니다.",
 		"cancelNext": "{{time}}이 지나면 {{fee}}가 됩니다.",
 		"cancelRefund": "결제하신 금액 중 {{amount}}를 돌려 드립니다.",
 		"cancelFeeChanged": "취소 수수료가 바뀌었습니다. 다시 확인해 주세요.",
@@ -1628,8 +1614,6 @@
 		"waitBooked": "자리를 잡았습니다",
 		"waitClosed": "대기가 끝났습니다",
 		"personOne": "1명",
-		"increase": "늘리기",
-		"decrease": "줄이기",
 		"policySelfApp": "{{deadline}}까지 마이페이지의 ‘예약’에서 직접 변경하거나 취소할 수 있어요.",
 		"keepApp": "이 예약은 마이페이지의 ‘예약’에서 언제든 볼 수 있어요.",
 		"calendarFailed": "캘린더를 열 수 없어요",
@@ -1650,11 +1634,6 @@
 		"practiceShort": "연습용",
 		"waitingShort": "자리를 기다리는 중",
 		"remove": "목록에서 지우기",
-		"openTimes": "예약 가능한 시간",
-		"openTimesNone": "{{date}}에는 예약 가능한 시간이 없어요",
-		"openTimesFailed": "예약 가능한 시간을 불러오지 못했어요",
-		"seeOthers": "다른 날짜와 대기 보기",
-		"pausedShort": "지금은 온라인 예약을 멈췄어요. {{time}}쯤 다시 받아요.",
 		"wish": {
 			"shrimp": "새우",
 			"crab": "게",
@@ -1671,8 +1650,6 @@
 		},
 		"coupon": {
 			"title": "쿠폰",
-			"available": "쿠폰 있음",
-			"lead": "사용할 쿠폰을 1장 선택할 수 있습니다.",
 			"none": "쿠폰을 사용하지 않음",
 			"how": "예약하면서 선택할 수 있습니다.",
 			"item": "무료 제공 (한 팀당 최대 {{n}}개)",
@@ -1687,7 +1664,8 @@
 			"attached": "사용 예정인 쿠폰",
 			"attachedNote": "결제 시 이 화면을 직원에게 보여 주세요.",
 			"used": "사용한 쿠폰",
-			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다."
+			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다.",
+			"firstVisitBenefit": "첫 방문 한정 {{benefit}}"
 		},
 		"visitTitle": "방문 예정 확인",
 		"visitBody": "일정에 변경이 없으면 '방문할게요'를 선택해 주세요. 매장에 알려 드립니다.",
@@ -1695,7 +1673,9 @@
 		"visitSent": "방문 예정임을 매장에 알렸습니다.",
 		"replyCancel": "예약 취소",
 		"review": "사진이나 후기 올리기",
-		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다."
+		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다.",
+		"wishes": "알레르기 및 요청 사항",
+		"cancelFeeTitle": "취소 수수료"
 	},
 	"Rewards": {
 		"prLabel": "광고",

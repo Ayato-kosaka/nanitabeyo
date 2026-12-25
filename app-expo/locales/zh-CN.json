@@ -475,7 +475,8 @@
 		},
 		"moreMenu": {
 			"title": "这条投稿"
-		}
+		},
+		"storePhoto": "由店铺提供的照片"
 	},
 	"ImageCardGrid": {
 		"openItemDetails": "打开项目详情"
@@ -736,20 +737,11 @@
 			"title": "餐厅详情",
 			"openInGoogleMaps": "在 Google 地图中打开",
 			"share": "分享这家餐厅",
-			"hero": {
-				"photo": "{{name}}的照片 {{index}}/{{total}}",
-				"video": "{{name}}的视频 {{index}}/{{total}}"
-			},
 			"access": {
-				"title": "地址与地图",
 				"copy": "复制地址",
-				"copied": "已复制地址",
-				"directions": "查看路线",
-				"openMap": "放大查看{{name}}的地图"
+				"copied": "已复制地址"
 			},
 			"contact": {
-				"title": "电话与社交账号",
-				"call": "拨打电话",
 				"callNumber": "拨打 {{number}}",
 				"callUnavailable": "此设备无法拨打电话，已复制号码",
 				"openSocial": "打开{{name}}的 {{service}}"
@@ -785,7 +777,6 @@
 			},
 			"menu": {
 				"title": "菜单",
-				"all": "查看全部（{{n}}道）",
 				"soldOut": "今日售罄",
 				"askPrice": "价格请向餐厅确认",
 				"contains": "过敏原：{{list}}",
@@ -824,8 +815,6 @@
 					"gelatin": "明胶"
 				},
 				"allergenNote": "没有标注过敏原的菜品，请向餐厅确认。",
-				"empty": "还没有菜单",
-				"failed": "无法加载菜单",
 				"kind": {
 					"regular": "菜单",
 					"lunch": "午餐",
@@ -843,13 +832,12 @@
 				"failed": "无法加载照片"
 			},
 			"news": {
-				"title": "通知",
-				"more": "查看更多"
+				"title": "通知"
 			},
-			"videos": {
-				"title": "餐厅的视频",
-				"play": "播放视频 {{index}}/{{total}}"
-			}
+			"info": {
+				"title": "店铺信息"
+			},
+			"conditions": "查看条件"
 		},
 		"report": {
 			"action": "信息有误",
@@ -1608,9 +1596,7 @@
 		"changeSubmit": "更改为此时间",
 		"changePick": "请选择新的时间",
 		"changed": "预订已更改",
-		"cancelTitle": "要取消这笔预订吗？",
 		"cancelFree": "不收取消费用。",
-		"cancelFee": "现在取消需支付 {{fee}} 的取消费用。",
 		"cancelNext": "{{time}} 之后为 {{fee}}。",
 		"cancelRefund": "将退还您已付款中的 {{amount}}。",
 		"cancelFeeChanged": "取消费用已变更，请再次确认。",
@@ -1628,8 +1614,6 @@
 		"waitBooked": "已为您订到座位",
 		"waitClosed": "候补已结束",
 		"personOne": "1位",
-		"increase": "增加",
-		"decrease": "减少",
 		"policySelfApp": "{{deadline}}之前，可以在“我的”页面的“预订”中自行更改或取消。",
 		"keepApp": "随时可以在“我的”页面的“预订”中查看。",
 		"calendarFailed": "无法打开日历",
@@ -1650,11 +1634,6 @@
 		"practiceShort": "练习用",
 		"waitingShort": "正在等空位",
 		"remove": "从列表中移除",
-		"openTimes": "可订时间",
-		"openTimesNone": "{{date}}没有可订的时间",
-		"openTimesFailed": "无法加载可订时间",
-		"seeOthers": "看其他日期和候补",
-		"pausedShort": "目前暂停网上预订，预计{{time}}左右恢复。",
 		"wish": {
 			"shrimp": "虾",
 			"crab": "蟹",
@@ -1671,8 +1650,6 @@
 		},
 		"coupon": {
 			"title": "优惠券",
-			"available": "有优惠券",
-			"lead": "您可以选择1张优惠券使用。",
 			"none": "不使用优惠券",
 			"how": "可在预订过程中选择。",
 			"item": "免费赠送（每组最多{{n}}份）",
@@ -1687,7 +1664,8 @@
 			"attached": "预计使用的优惠券",
 			"attachedNote": "结账时请向店员出示此页面。",
 			"used": "已使用的优惠券",
-			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。"
+			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。",
+			"firstVisitBenefit": "首次到店 {{benefit}}"
 		},
 		"visitTitle": "确认到店",
 		"visitBody": "如果行程没有变化，请选择“我会到店”，我们会通知餐厅。",
@@ -1695,7 +1673,9 @@
 		"visitSent": "已通知餐厅您会到店。",
 		"replyCancel": "取消预订",
 		"review": "发布照片或评价",
-		"reviewBody": "您可以发布菜品照片或评价。"
+		"reviewBody": "您可以发布菜品照片或评价。",
+		"wishes": "过敏及特殊要求",
+		"cancelFeeTitle": "取消费用"
 	},
 	"Rewards": {
 		"prLabel": "广告",
