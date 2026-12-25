@@ -54,6 +54,7 @@ e2e-web/.env
 e2e-business/playwright-report/
 e2e-business/test-results/
 e2e-business/screenshots/
+e2e-business/materials/out/
 
 # --- Scripts ---
 !scripts/migration/20251109T1900_deploy_api_for_transfer_gcs/.env.*

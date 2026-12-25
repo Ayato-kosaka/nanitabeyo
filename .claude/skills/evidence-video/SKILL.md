@@ -13,7 +13,7 @@ description: >-
 
 # 録画とスクリーンショットの撮影
 
-目的に応じて、次のどちらかを選ぶ。
+目的に応じて、次のどちらかを選ぶ。複数の画面をまとめた資料と、説明の付いた操作動画は、[acceptance-report](../acceptance-report/SKILL.md) §4 のコマンド（`e2e-business/materials`）で作成する。トークンの節約の規則は、同じスキルの §10 に従う。
 
 | | A. 簡易 | B. 実機相当（Detox・CI） |
 | --- | --- | --- |

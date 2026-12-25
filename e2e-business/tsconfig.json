@@ -14,5 +14,5 @@
 		"baseUrl": ".",
 		"paths": { "@shared/*": ["../shared/*"] }
 	},
-	"include": ["playwright.config.ts", "support/**/*.ts", "tests/**/*.ts"]
+	"include": ["playwright.config.ts", "support/**/*.ts", "tests/**/*.ts", "materials/**/*.ts"]
 }
