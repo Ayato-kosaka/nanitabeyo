@@ -196,13 +196,14 @@ function SamePeople({
 	const shown = isAll ? guest.duplicates : guest.duplicates.slice(0, SAME_SHOWN);
 	const rest = guest.duplicates.length - shown.length;
 	return (
-		<section aria-label={t("sameTitle")} className="rounded-m border border-line-strong px-3.5 py-2">
-			<h2 className="py-1 text-body font-bold">{t("sameTitle")}</h2>
-			<ul className="divide-y divide-line">
+		<Section title={t("sameTitle")}>
+			<List label={t("sameTitle")}>
 				{shown.map((other) => (
-					<li key={other.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+					<li
+						key={other.id}
+						className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[18px] py-2.5 max-md:px-4">
 						<span className="min-w-0 text-body">
-							<span className="font-semibold">{t("suffix", { name: other.name })}</span>
+							<span className="font-medium">{t("suffix", { name: other.name })}</span>
 							<span className="ml-3 text-note text-ink-3">
 								{[
 									reason[other.reason],
@@ -216,13 +217,15 @@ function SamePeople({
 						{canMerge && <Button onClick={() => onMerge(other)}>{t("merge")}</Button>}
 					</li>
 				))}
-			</ul>
-			{rest > 0 && (
-				<Button variant="quiet" className="-ml-3" onClick={() => setIsAll(true)}>
-					{t("sameMore", { n: rest })}
-				</Button>
-			)}
-		</section>
+				{rest > 0 && (
+					<li className="px-[18px] py-1 max-md:px-4">
+						<Button variant="quiet" className="px-0!" onClick={() => setIsAll(true)}>
+							{t("sameMore", { n: rest })}
+						</Button>
+					</li>
+				)}
+			</List>
+		</Section>
 	);
 }
 

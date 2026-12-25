@@ -14,7 +14,7 @@ import { HomeCards } from "./HomeCards";
 import { HoursPanel } from "./HoursPanel";
 import { homeMessages } from "./messages";
 import { SuggestionPanel, weakDaysOf } from "./SuggestionPanel";
-import { careOf, coursesOf, summaryOf, upcomingOf } from "./today";
+import { careOf, coursesOf, summaryOf, upcomingOf, visitsOf } from "./today";
 import type { useStoreHome } from "./useStoreHome";
 
 /** 要対応の予約と来店予定を合わせた行数。要対応が少ない日は、残りの行に来店予定を出す */
@@ -39,6 +39,7 @@ export function HomeBoard({
 	const t = useT(homeMessages);
 	const { store, can } = useStore();
 	const isToday = state.serviceDate === today;
+	const isPast = state.serviceDate < today;
 	const minute = Math.floor(nowMs / 60_000) * 60_000;
 	const attention = useMemo(
 		() => attentionOf(state, minute, { isToday, canSeat: can("seating:write") }),
@@ -48,8 +49,8 @@ export function HomeBoard({
 	const upcoming = useMemo(() => {
 		// 要対応に出した予約を、もう 1 度並べない
 		const listed = new Set(attention.map((one) => one.row?.id));
-		return upcomingOf(state).filter((row) => !listed.has(row.id));
-	}, [state, attention]);
+		return (isPast ? visitsOf(state) : upcomingOf(state)).filter((row) => !listed.has(row.id));
+	}, [state, attention, isPast]);
 	const room = ROWS - Math.min(ROWS, attention.length);
 	const care = useMemo(() => careOf(state), [state]);
 	const courses = useMemo(() => coursesOf(state), [state]);
@@ -109,7 +110,7 @@ export function HomeBoard({
 									today={today}
 									rows={upcoming}
 									limit={room}
-									lead={attention.length === 0 ? t("arrivalsLead") : undefined}
+									lead={attention.length === 0 && !isPast ? t("arrivalsLead") : undefined}
 								/>
 							)}
 						</Stack>
@@ -144,10 +145,7 @@ export function HomeBoard({
 				}
 			/>
 			{care.length > 0 ? (
-				<MainAndSide
-					main={<CarePanel state={state} rows={care} />}
-					side={weak.length === 0 && notes}
-				/>
+				<MainAndSide main={<CarePanel state={state} rows={care} />} side={weak.length === 0 && notes} />
 			) : (
 				weak.length === 0 && notes
 			)}

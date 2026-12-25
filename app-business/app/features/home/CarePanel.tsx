@@ -36,7 +36,7 @@ export function CarePanel({ state, rows }: { state: LedgerState; rows: readonly 
 						title={
 							<span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 								<span>
-									{guestLabel(row)} {shared("party", { n: row.partySize })}
+									{guestLabel(row)} {t("people", { n: row.partySize })}
 								</span>
 								{row.allergies.length > 0 && (
 									<span className="rounded-s border border-allergy bg-allergy-bg px-1.5 py-0.5 text-sub font-bold text-allergy">

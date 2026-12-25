@@ -45,7 +45,7 @@ const SHOWN = 3;
 /** ホームに出す申し送り。無い日は見出しごと出さない */
 export function NotesSection({ state }: { state: LedgerState }) {
 	const t = useT(notesMessages);
-	const { store } = useStore();
+	const { store, isSharedDevice } = useStore();
 	const { items } = useNotesOfDay(state.serviceDate);
 	const notes = items ?? [];
 	if (notes.length === 0) return null;
@@ -58,29 +58,35 @@ export function NotesSection({ state }: { state: LedgerState }) {
 					{notes.length > SHOWN ? t("stripMore", { n: notes.length - SHOWN }) : t("openAll")}
 				</TextLink>
 			}>
-			<List label={t("title")}>
-				{notes.slice(0, SHOWN).map((note) => (
-					<li
-						key={note.id}
-						data-testid="home-note"
-						className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2.5 text-data max-md:px-4">
-						<div className="min-w-[min(100%,15rem)] flex-1">
-							<p className="line-clamp-3 [overflow-wrap:anywhere]">
-								{note.isPinned && (
-									<span className="mr-2 inline-block align-text-bottom">
-										<Badge tone="warn">{t("pinned")}</Badge>
-									</span>
-								)}
-								{note.body ?? t("hidden")}
-							</p>
-							<p className="text-note text-ink-3">
-								<NoteFacts note={note} date={state.serviceDate} timeZone={state.timeZone} periods={state.periods} />
-							</p>
-						</div>
-						{!note.isReadByMe && <ReadButton note={note} />}
-					</li>
-				))}
-			</List>
+			{notes.every((note) => note.body === null) ? (
+				<p className="px-[18px] py-3 text-data text-ink-3 max-md:px-4">
+					{t(isSharedDevice ? "hidden" : "hiddenByRole")}
+				</p>
+			) : (
+				<List label={t("title")}>
+					{notes.slice(0, SHOWN).map((note) => (
+						<li
+							key={note.id}
+							data-testid="home-note"
+							className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2.5 text-data max-md:px-4">
+							<div className="min-w-[min(100%,15rem)] flex-1">
+								<p className="line-clamp-3 [overflow-wrap:anywhere]">
+									{note.isPinned && (
+										<span className="mr-2 inline-block align-text-bottom">
+											<Badge tone="warn">{t("pinned")}</Badge>
+										</span>
+									)}
+									{note.body}
+								</p>
+								<p className="text-note text-ink-3">
+									<NoteFacts note={note} date={state.serviceDate} timeZone={state.timeZone} periods={state.periods} />
+								</p>
+							</div>
+							{!note.isReadByMe && <ReadButton note={note} />}
+						</li>
+					))}
+				</List>
+			)}
 		</Section>
 	);
 }

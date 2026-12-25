@@ -38,12 +38,18 @@ export function ReceptionMenu() {
 	);
 	const text = <span className="text-note whitespace-nowrap text-ink-2">{label}</span>;
 	if (!webEnabled || !can("reception:pause")) {
+		const canResume = !webEnabled && can("booking_settings:write");
 		return (
 			<span className="flex shrink-0 items-center gap-1.5 px-2 max-md:px-1">
 				{mark}
-				{text}
+				<span className={canResume ? "max-md:sr-only" : undefined}>{text}</span>
+				{canResume && (
+					<span aria-hidden className="text-note whitespace-nowrap text-ink-2 md:hidden">
+						{t("receptionOffShort")}
+					</span>
+				)}
 				{/* 止めたまま忘れると予約を逃す。設定を変えられる人には、再開する所への入口を並べる */}
-				{!webEnabled && can("booking_settings:write") && (
+				{canResume && (
 					<Link to={`/app/${store.id}/settings/reception`} className={RESUME}>
 						{t("resumeReception")}
 					</Link>

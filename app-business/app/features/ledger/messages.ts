@@ -113,6 +113,8 @@ export const ledgerMessages = defineMessages(
 	{
 		unassigned: "No table",
 		party: "{n}",
+		allergyLabel: "Allergy: {items}",
+		tags: "Tags",
 		more: "{n} more",
 		summary: "{groups} parties, {covers} guests",
 		looseCount: "{n} unassigned",

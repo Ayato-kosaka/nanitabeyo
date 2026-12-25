@@ -49,6 +49,9 @@ export const upcomingOf = (state: LedgerState): Reservation[] =>
 		.filter(isToCome)
 		.sort((a, b) => a.startMs - b.startMs);
 
+/** その日に受け付けた予約のすべて。時刻順。過ぎた日の記録を見るときに使う */
+export const visitsOf = (state: LedgerState): Reservation[] => booked(state).sort((a, b) => a.startMs - b.startMs);
+
 export type HourLoad = { hour: number; groups: number; people: number };
 export type DayHours = {
 	/** 最初の来店から最後の来店まで。予約の無い時間も 0 で入れる */

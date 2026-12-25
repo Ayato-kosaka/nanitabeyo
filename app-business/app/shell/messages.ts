@@ -82,6 +82,7 @@ export const shellMessages = defineMessages(
 		receptionOnShort: "受付中",
 		receptionUntil: "ネット予約 停止中（{time}まで）",
 		receptionOff: "ネット予約 停止中",
+		receptionOffShort: "停止中",
 		receptionTitle: "ネット予約の受付",
 		pause30: "30 分間停止する",
 		pause60: "1 時間停止する",
@@ -118,5 +119,6 @@ export const shellMessages = defineMessages(
 		receptionOnShort: "Open",
 		receptionUntil: "Online booking: paused until {time}",
 		receptionOff: "Online booking: stopped",
+		receptionOffShort: "Stopped",
 	},
 );

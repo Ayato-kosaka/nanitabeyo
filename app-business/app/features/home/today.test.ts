@@ -2,11 +2,12 @@ import { toServiceTime } from "@shared/domain/serviceDate";
 import { describe, expect, it } from "vitest";
 import { attentionOf } from "../inbox/attention";
 import { hm, phone, play } from "../ledger/testing";
-import { careOf, coursesOf, hoursOf, periodsOf, summaryOf, upcomingOf } from "./today";
+import { careOf, coursesOf, hoursOf, periodsOf, summaryOf, upcomingOf, visitsOf } from "./today";
 
 const now = { isToday: true, canSeat: true };
-const kinds = (...[state, nowMs, options = now]: [...Parameters<typeof attentionOf>] | [Parameters<typeof attentionOf>[0], number]) =>
-	attentionOf(state, nowMs, options).map((one) => one.kind);
+const kinds = (
+	...[state, nowMs, options = now]: [...Parameters<typeof attentionOf>] | [Parameters<typeof attentionOf>[0], number]
+) => attentionOf(state, nowMs, options).map((one) => one.kind);
 
 describe("要対応", () => {
 	it("時刻を過ぎて来店していない予約が出て、着席すると消える", () => {
@@ -56,6 +57,13 @@ describe("その日の予約", () => {
 
 	it("注意が必要な予約は、アレルギー・記念日・団体・メモのある、退店前の予約だけ", () => {
 		expect(careOf(state).map((row) => row.id)).toEqual(["a", "c"]);
+	});
+
+	it("過ぎた日の表には、来店済みの予約も時刻順に並べる", () => {
+		const booked = play([phone("b", "20:00"), phone("a", "18:00")]).state;
+		const { state: seated } = play([{ type: "reservation.action", id: "a", action: "seat" }], booked, hm("18:01"));
+		expect(upcomingOf(seated).map((row) => row.id)).toEqual(["b"]);
+		expect(visitsOf(seated).map((row) => row.id)).toEqual(["a", "b"]);
 	});
 
 	it("1 時間ごとの来店人数。予約の無い時間も 0 で入れる", () => {

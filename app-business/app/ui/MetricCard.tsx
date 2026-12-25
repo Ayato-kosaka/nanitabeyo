@@ -5,9 +5,12 @@ import { FRAME } from "./surface";
 
 export type MetricTone = "neutral" | "alert" | "caution";
 
-/** 指標のカードを並べる行。1024px 以上で 4 列、それより狭い画面では 2 列 */
+/** 指標のカードを並べる行。1024px 以上では枚数と同じ列数（3 枚か 4 枚）、それより狭い画面では 2 列。端数の 1 枚は幅いっぱいに置く */
 export const MetricCards = ({ label, children }: { label: string; children: ReactNode }) => (
-	<div role="group" aria-label={label} className="grid grid-cols-2 gap-4 max-md:gap-3 lg:grid-cols-4">
+	<div
+		role="group"
+		aria-label={label}
+		className="grid grid-cols-2 gap-4 max-md:gap-3 max-lg:[&>:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-3 lg:has-[>:nth-child(4)]:grid-cols-4">
 		{children}
 	</div>
 );
@@ -88,7 +91,7 @@ export function MetricCard({
 			{isLoading ? (
 				<span aria-hidden className="mt-5 mb-[7px] h-7 w-24 rounded-s bg-surface-2" />
 			) : (
-				<span className="mt-3 flex items-baseline gap-1 whitespace-nowrap max-md:mt-1.5">
+				<span className="mt-[11px] flex items-baseline gap-1 whitespace-nowrap max-md:mt-1.5">
 					<span
 						className={cx(
 							"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px]",
@@ -99,11 +102,11 @@ export function MetricCard({
 					{unit && <span className="text-section text-ink-3">{unit}</span>}
 				</span>
 			)}
-			<span className="mt-[13px] flex min-h-7 items-center justify-between gap-3 max-md:mt-1.5 max-md:min-h-5">
+			<span className="mt-3.5 flex min-h-7 items-center justify-between gap-3 max-md:mt-1.5 max-md:min-h-5">
 				<span className="text-sub leading-5 text-ink-3">
 					{isLoading ? <span aria-hidden className="block h-3 w-28 rounded-s bg-surface-2" /> : note}
 				</span>
-				{trend && !isLoading && <Trend values={trend} className={color || "text-ink-4"} />}
+				{trend?.some((one) => one > 0) && !isLoading && <Trend values={trend} className={color || "text-ink-4"} />}
 			</span>
 		</>
 	);

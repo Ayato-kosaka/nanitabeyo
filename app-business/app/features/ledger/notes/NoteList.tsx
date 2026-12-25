@@ -22,7 +22,7 @@ export function NoteList({
 	periods: LedgerState["periods"];
 }) {
 	const t = useT(notesMessages);
-	const { can } = useStore();
+	const { can, isSharedDevice } = useStore();
 	const notes = useNotes();
 	const askAuthor = useNoteAuthor();
 	const [editing, setEditing] = useState<NoteItem | null>(null);
@@ -49,7 +49,7 @@ export function NoteList({
 								</p>
 							)}
 							<p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-								{note.body ?? <span className="text-ink-3">{t("hidden")}</span>}
+								{note.body ?? <span className="text-ink-3">{t(isSharedDevice ? "hidden" : "hiddenByRole")}</span>}
 							</p>
 							<p className="pt-1 text-note text-ink-3">
 								<NoteFacts note={note} date={date} timeZone={timeZone} periods={periods} />

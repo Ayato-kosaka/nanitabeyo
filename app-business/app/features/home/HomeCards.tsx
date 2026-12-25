@@ -1,6 +1,7 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import type { ReactNode } from "react";
+import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDate, formatDateShort } from "../../lib/time";
@@ -53,8 +54,8 @@ export function HomeCards({
 				pill={<Pill>{t("people", { n: summary.people })}</Pill>}
 				note={
 					<>
-						{t("arrived", { n: summary.arrived })}・
-						<span className={summary.unassigned > 0 ? "font-medium text-alert" : undefined}>
+						<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>・
+						<span className={cx("whitespace-nowrap", summary.unassigned > 0 && "font-medium text-alert")}>
 							{t("unassigned", { n: summary.unassigned })}
 						</span>
 					</>
@@ -78,7 +79,8 @@ export function HomeCards({
 						t("dueNone")
 					) : (
 						<>
-							{t("dueToday")} <strong className="font-bold text-alert">{t("dueCount", { n: due })}</strong> {t("dueTodayEnd")}
+							{t("dueToday")} <strong className="font-bold text-alert">{t("dueCount", { n: due })}</strong>{" "}
+							{t("dueTodayEnd")}
 						</>
 					)
 				}

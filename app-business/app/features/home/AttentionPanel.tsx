@@ -23,7 +23,7 @@ import {
 	type Column,
 } from "../../ui";
 import type { Attention } from "../inbox/attention";
-import { kindMessages } from "../inbox/messages";
+import { inboxMessages, kindMessages } from "../inbox/messages";
 import { entryFromLedger, KIND_TONE } from "../inbox/sections";
 import { useAnswer } from "../inbox/useAnswer";
 import { useEntryText } from "../inbox/useEntryText";
@@ -108,7 +108,11 @@ export function ArrivalsPanel({
 	return (
 		<LinesPanel
 			{...shared}
-			title={isToday ? t("arrivals") : t("arrivalsOn", { date: formatDate(state.serviceDate, locale) })}
+			title={
+				isToday
+					? t("arrivals")
+					: t(state.serviceDate < today ? "bookedOn" : "arrivalsOn", { date: formatDate(state.serviceDate, locale) })
+			}
 			description={lead ?? t("arrivalsOrder")}
 			to={`/app/${store.id}/ledger/list?date=${state.serviceDate}`}
 			lines={rows.map((row) => ({ key: row.id, attention: null, booking: ofRow(state, row) }))}
@@ -271,7 +275,7 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 	const top = attention
 		? joinDateTime(formatDateShort(booking.serviceDate, locale), clock(booking.startMs))
 		: clock(booking.startMs);
-	if (booking.serviceDate < today) return <Two top={top} bottom={t("past")} />;
+	if (booking.serviceDate < today) return <Two top={top} bottom={attention && t("past")} />;
 	const past = Math.floor((nowMs - booking.startMs) / MINUTE);
 	const expires = booking.requestExpiresMs;
 	if (attention?.kind === "request" && expires) {
@@ -318,6 +322,7 @@ function Guest({ line: { attention, booking }, state }: { line: Line; state: Led
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
 	const textOf = useEntryText();
+	const received = useT(inboxMessages);
 	if (!booking) {
 		// 特定の予約に結び付かない項目（連携・配席）は、対応の内容を書く
 		return (
@@ -325,7 +330,7 @@ function Guest({ line: { attention, booking }, state }: { line: Line; state: Led
 				{attention?.count
 					? t("reseatedCount", { n: attention.count })
 					: attention?.item
-						? textOf(entryFromLedger(state, attention.item))
+						? (textOf(entryFromLedger(state, attention.item)) ?? received("otherDay"))
 						: "—"}
 			</span>
 		);

@@ -98,7 +98,7 @@ export function MonthGrid({
 								"flex min-h-tap min-w-tap flex-col items-center justify-center rounded-m text-body",
 								"hover-fine:bg-surface-2 disabled:text-ink-disabled",
 								isOutside && !isSelected && "text-ink-3",
-								isSelected && "bg-cta font-bold text-on-cta hover-fine:bg-cta",
+								isSelected && "bg-pick font-bold text-on-pick hover-fine:bg-pick",
 								date === today && !isSelected && "font-bold underline underline-offset-4",
 							)}>
 							{Number(date.slice(8))}

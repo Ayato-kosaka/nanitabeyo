@@ -69,6 +69,9 @@ export const reasonMessages = defineMessages<
 	},
 	{
 		full: "Fully booked at this time",
+		invalid_input: "some details are missing",
+		not_loaded: "Still loading. Try again in a moment.",
+		forbidden: "You don't have permission to do this",
 		table_occupied: "{tables} overlaps {others}",
 		table_blocked: "{tables} is unavailable at this time{note}",
 		over_capacity: "{tables} seats up to {max}",

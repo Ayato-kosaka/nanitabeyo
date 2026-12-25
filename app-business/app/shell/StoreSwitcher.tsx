@@ -17,7 +17,12 @@ export function StoreSwitcher() {
 	const { pathname, search } = useLocation();
 	const [blockedCount, setBlockedCount] = useState(0);
 	const name = <span className="min-w-0 truncate text-body leading-6 font-bold">{store.name}</span>;
-	const status = store.status === "unverified" && <Badge tone="warn">{t("verify")}</Badge>;
+	// スマホでは店舗名を優先する。本人確認の状況は「店舗ページ」に出る
+	const status = store.status === "unverified" && (
+		<span className="shrink-0 max-md:hidden">
+			<Badge tone="warn">{t("verify")}</Badge>
+		</span>
+	);
 
 	// 共用の端末は 1 つの店に結び付いている。1 店だけの人にも、押しても意味の無い一覧を出さない
 	if (isSharedDevice || stores.length < 2) {
