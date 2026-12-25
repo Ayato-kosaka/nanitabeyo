@@ -12,6 +12,7 @@ import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
 import { PrBadge, PrButton } from "@/components/PrBadge";
 import { RewardNoticeRow } from "@/features/rewards/components/RewardNoticeRow";
 import { RewardsView } from "@/features/rewards/components/RewardsView";
+import i18n from "@/lib/i18n";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
@@ -24,6 +25,14 @@ jest.mock("@/components/PrimaryButton", () => ({
 		return createElement("primary-button", props);
 	},
 }));
+
+const before = i18n.locale;
+beforeAll(() => {
+	i18n.locale = "ja-JP";
+});
+afterAll(() => {
+	i18n.locale = before;
+});
 
 const rewardsOf = (extra: Partial<MyRewards> = {}): MyRewards => ({
 	isAvailable: true,

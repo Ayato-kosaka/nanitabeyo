@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ModuleRef } from '@nestjs/core';
-import { CreateDishMediaDto } from '@shared/api/v1/dto';
+import { CreateDishMediaDto } from '@shared/v1/dto';
 import type {
   AdminCampaignDetail,
   AdminCampaignList,
@@ -354,11 +354,12 @@ describe('募集を作って、支払うまで', () => {
       code: 'CAMPAIGN_NOT_IN_STATE',
     });
     // 広告の表示と依頼の条件に同意しない提出・古い版の提出は断る
-    const { lockNo } = await read(id);
+    const draft = await read(id);
     for (const terms of [{}, { termsVersion: '2020-01' }]) {
-      expect((await post(`/${id}/submit`, { lockNo, ...terms })).status).toBe(
-        400,
-      );
+      expect(
+        (await post(`/${id}/submit`, { lockNo: draft.lockNo, ...terms }))
+          .status,
+      ).toBe(400);
     }
     ok(await step(id, 'submit'));
     expect(
@@ -383,9 +384,9 @@ describe('募集を作って、支払うまで', () => {
     );
     expect(waiting.items.some((item) => item.id === id)).toBe(true);
     // 下書きのまま取りやめた募集は、運営に見せない
-    const draft = ok(await post('', { id: randomUUID(), ...plan() }));
-    ok(await step(draft.id, 'discard'));
-    expect(await listed(operator)).not.toContain(draft.id);
+    const discarded = ok(await post('', { id: randomUUID(), ...plan() }));
+    ok(await step(discarded.id, 'discard'));
+    expect(await listed(operator)).not.toContain(discarded.id);
     const review = async (isApproved: boolean, note: string | null) =>
       operator.act(`/campaigns/${id}/review`, {
         lockNo: (await read(id)).lockNo,

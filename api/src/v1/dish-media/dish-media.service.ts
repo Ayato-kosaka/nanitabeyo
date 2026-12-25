@@ -39,6 +39,9 @@ import { ClsService } from 'nestjs-cls';
 import { CLS_KEY_APP_LANGUAGE } from '../../core/cls/cls.constants';
 import { normalizePreferredLanguageCodes } from '../../../../shared/utils/languageCode';
 
+/** «PR» の投稿を除いて探し直す回数の上限。超えた分は補わずに返す */
+const SPONSORED_SEARCH_ROUNDS = 5;
+
 @Injectable()
 export class DishMediaService {
   constructor(
@@ -65,10 +68,13 @@ export class DishMediaService {
       userId,
     });
 
-    const dishMediaIds = await this.prisma.withTransaction(
-      (tx: Prisma.TransactionClient) =>
-        this.repo.findDishMediaIds(tx, dto, userId),
-    );
+    const find = (excludedIds: string[] = []) =>
+      this.prisma.withTransaction((tx: Prisma.TransactionClient) =>
+        this.repo.findDishMediaIds(tx, dto, userId, excludedIds),
+      );
+    const dishMediaIds = dto.excludesSponsored
+      ? await this.findWithoutSponsored(find)
+      : await find();
 
     const result = await this.fetchDishMediaEntryItems(dishMediaIds, {
       userId,
@@ -79,6 +85,29 @@ export class DishMediaService {
       count: result.items.length,
     });
     return result;
+  }
+
+  /**
+   * #2280 「PR」の表示がある投稿を除いて探す。
+   *
+   * 【設計】検索の SQL に広告の表を読ませない（順位が広告と無関係であることを、
+   * ads-isolation.spec.ts の検査で守っている）。結果に含まれた «PR» の投稿を候補から外して探し直し、
+   * 除いた店舗の別の投稿や、次の店舗で補う。
+   */
+  private async findWithoutSponsored(
+    find: (excludedIds: string[]) => Promise<string[]>,
+  ): Promise<string[]> {
+    const excluded = new Set<string>();
+    let ids = await find([]);
+    for (let round = 1; ; round++) {
+      const sponsored = await this.disclosures.of(ids);
+      if (sponsored.size === 0) return ids;
+      if (round === SPONSORED_SEARCH_ROUNDS) {
+        return ids.filter((id) => !sponsored.has(id));
+      }
+      for (const id of sponsored.keys()) excluded.add(id);
+      ids = await find([...excluded]);
+    }
   }
 
   /* ------------------------------------------------------------------ */

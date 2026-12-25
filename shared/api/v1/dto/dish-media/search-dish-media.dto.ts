@@ -1,6 +1,7 @@
 // libs/api-contracts/src/v1/dish-media/dto/search-dish-media.dto.ts
 
 import {
+	IsBoolean,
 	IsNumber,
 	IsOptional,
 	IsPositive,
@@ -71,6 +72,16 @@ export class SearchDishMediaDto {
 	@IsOptional()
 	@IsIn(TIME_SLOTS)
 	timeSlot?: TimeSlot;
+
+	/**
+	 * #2280 「PR」の表示がある投稿を除くか（設定「広告を含む」をオフにした人）。
+	 * 並び順は変えない。除いた分は、同じ順位の計算で次の投稿を返す
+	 */
+	@IsOptional()
+	// 自動の型変換（enableImplicitConversion）を通った後の値は "false" も true になるため、元の値を読む
+	@Transform(({ obj, key }) => String((obj as Record<string, unknown>)[key]) === "true")
+	@IsBoolean()
+	excludesSponsored?: boolean;
 
 	/**
 	 * レビュー表示で優先する元言語コードを、優先度の高い順に並べたリスト。

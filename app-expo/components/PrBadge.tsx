@@ -53,6 +53,7 @@ export function PrButton({ sponsorship }: { sponsorship: Sponsorship }) {
 				<View style={styles.note} accessibilityLiveRegion="polite" testID="pr-note">
 					<Text style={styles.noteText}>
 						{sponsorName ? i18n.t("Rewards.prBody", { store: sponsorName }) : i18n.t("Rewards.prBodyUnknown")}
+						{`\n${i18n.t("Rewards.prSetting")}`}
 					</Text>
 				</View>
 			) : null}

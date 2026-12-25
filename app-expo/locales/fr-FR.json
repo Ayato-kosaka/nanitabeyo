@@ -1047,6 +1047,10 @@
 		"account": {
 			"navigationLabel": "Compte",
 			"title": "Compte"
+		},
+		"sponsoredPosts": {
+			"title": "Inclure les publications sponsorisées",
+			"description": "Si cette option est désactivée, les publications marquées « Sponsorisé » n’apparaissent ni dans les résultats de recherche ni dans les publications d’un restaurant. L’ordre ne change pas."
 		}
 	},
 	"Dialog": {
@@ -1702,6 +1706,7 @@
 		"prHint": "Explique cette mention",
 		"prBody": "Cette publication fait partie d’une campagne payée par {{store}}, ou son auteur a reçu une récompense, des produits gratuits, une remise ou une invitation. Cela n’influence ni les résultats de recherche ni leur ordre.",
 		"prBodyUnknown": "L’auteur a reçu du restaurant une récompense, des produits gratuits, une remise ou une invitation. Cela n’influence ni les résultats de recherche ni leur ordre.",
+		"prSetting": "Vous pouvez masquer les publications sponsorisées dans « Paramètres de l'appareil » de votre profil.",
 		"title": "Campagnes et récompenses",
 		"failed": "Chargement impossible. Veuillez réessayer plus tard.",
 		"guest": "Connectez-vous pour voir les campagnes et vos récompenses",

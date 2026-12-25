@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { asApiList } from "@/lib/apiList";
 
+import { loadIncludesSponsored } from "@/features/settings/sponsoredPostsStore";
 import { useAPICall } from "@/hooks/useAPICall";
 import type { QueryRestaurantDishMediaDto } from "@shared/api/v1/dto";
 import type { QueryRestaurantDishMediaResponse } from "@shared/api/v1/res";
@@ -23,17 +24,21 @@ export function useRestaurantDishMediaFetcher(restaurantId: string) {
 
 	return useCallback(
 		async ({ cursor }: { cursor?: string | null }) => {
-			const response = await callBackend<QueryRestaurantDishMediaDto, QueryRestaurantDishMediaResponse>(
-				`v1/restaurants/${restaurantId}/dish-media`,
-				{
-					method: "GET",
-					requestPayload: cursor ? { cursor } : {},
-				},
-			);
-			return {
-				data: asApiList(response.data),
-				nextCursor: response.nextCursor,
-			};
+			const includesSponsored = await loadIncludesSponsored();
+			for (let next = cursor; ; ) {
+				const response = await callBackend<QueryRestaurantDishMediaDto, QueryRestaurantDishMediaResponse>(
+					`v1/restaurants/${restaurantId}/dish-media`,
+					{
+						method: "GET",
+						requestPayload: next ? { cursor: next } : {},
+					},
+				);
+				const all = asApiList(response.data);
+				// #2280 設定「広告を含む」がオフなら «PR» の投稿を除く。ページのすべてが除かれたら、続きを読む
+				const data = includesSponsored ? all : all.filter((entry) => !entry.dish_media.sponsorship);
+				next = response.nextCursor;
+				if (data.length > 0 || all.length === 0 || !next) return { data, nextCursor: next };
+			}
 		},
 		[callBackend, restaurantId],
 	);

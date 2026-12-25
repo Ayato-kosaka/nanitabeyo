@@ -1047,6 +1047,10 @@
 		"account": {
 			"navigationLabel": "Cuenta",
 			"title": "Cuenta"
+		},
+		"sponsoredPosts": {
+			"title": "Incluir publicaciones patrocinadas",
+			"description": "Si lo desactivas, las publicaciones con la etiqueta «Patrocinado» no aparecen en los resultados de búsqueda ni en las publicaciones de un restaurante. El orden no cambia."
 		}
 	},
 	"Dialog": {
@@ -1702,6 +1706,7 @@
 		"prHint": "Explica esta etiqueta",
 		"prBody": "Esta publicación forma parte de una campaña pagada por {{store}}, o su autor recibió una recompensa, productos gratis, un descuento o una invitación. Esto no afecta a los resultados de búsqueda ni a su orden.",
 		"prBodyUnknown": "El autor recibió del restaurante una recompensa, productos gratis, un descuento o una invitación. Esto no afecta a los resultados de búsqueda ni a su orden.",
+		"prSetting": "Puedes ocultar las publicaciones patrocinadas en «Ajustes del dispositivo» de tu perfil.",
 		"title": "Campañas y recompensas",
 		"failed": "No se ha podido cargar. Inténtalo de nuevo más tarde.",
 		"guest": "Inicia sesión para ver las campañas y tus recompensas",

@@ -1047,6 +1047,10 @@
 		"account": {
 			"navigationLabel": "Account",
 			"title": "Account"
+		},
+		"sponsoredPosts": {
+			"title": "Include sponsored posts",
+			"description": "When this is off, posts marked “Sponsored” are not shown in search results or in a restaurant’s posts. The order does not change."
 		}
 	},
 	"Dialog": {
@@ -1702,6 +1706,7 @@
 		"prHint": "Explains this label",
 		"prBody": "This post is part of a campaign paid for by {{store}}, or its creator received a reward, free items, a discount or an invitation. This does not affect search results or ranking.",
 		"prBodyUnknown": "The creator received a reward, free items, a discount or an invitation from the restaurant. This does not affect search results or ranking.",
+		"prSetting": "You can hide sponsored posts under “Device Settings” on your profile.",
 		"title": "Campaigns and rewards",
 		"failed": "Couldn't load this. Please try again later.",
 		"guest": "Log in to see campaigns and your rewards",
