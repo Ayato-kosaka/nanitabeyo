@@ -28,6 +28,7 @@ import {
   settlesAt,
   toSummary,
 } from './campaign-rows';
+import { RewardNoticesService } from './reward-notices.service';
 import {
   type SettledCampaign,
   SettlementsService,
@@ -64,6 +65,7 @@ export class AdsReviewService {
     private readonly audit: AuditService,
     private readonly settlements: SettlementsService,
     private readonly money: AdsMoney,
+    private readonly notices: RewardNoticesService,
   ) {}
 
   async list(
@@ -229,6 +231,7 @@ export class AdsReviewService {
       await this.settlements.confirm(tx, row, personOf(actor));
       await this.record(tx, row, 'campaign.settled');
     });
+    this.notices.send();
     return this.read(id);
   }
 

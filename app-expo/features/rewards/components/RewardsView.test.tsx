@@ -6,9 +6,11 @@
  * - «PR» は、対価を受けた投稿にだけ表示し、選択すると理由を説明する
  */
 import type { MyRewards, OpenCampaign } from "@shared/contracts/ads";
+import { REWARD_NOTICE_KINDS } from "@shared/domain/ads/notice";
 import { act } from "react";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
 import { PrBadge, PrButton } from "@/components/PrBadge";
+import { RewardNoticeRow } from "@/features/rewards/components/RewardNoticeRow";
 import { RewardsView } from "@/features/rewards/components/RewardsView";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -162,6 +164,24 @@ describe("報酬の画面", () => {
 		const root = open(rewardsOf({ money: "off", account: "incomplete" }));
 		expect(has(root, "rewards-register")).toBe(false);
 		expect(has(root, "rewards-unpaid")).toBe(true);
+	});
+});
+
+describe("報酬の通知", () => {
+	it.each(REWARD_NOTICE_KINDS)("%s: 金額を出さずに知らせ、選択すると報酬の画面を開く", (kind) => {
+		const onPress = jest.fn();
+		const root = render(
+			<RewardNoticeRow kind={kind} createdAt="2027-01-15T00:00:00Z" locale="ja-JP" onPress={onPress} />,
+		);
+		expect(textsOf(root)).toContain("報酬");
+		expect(textsOf(root)).not.toMatch(/円|¥/);
+		act(() =>
+			root
+				.findAllByProps({ testID: `notification-item-${kind}` })
+				.find((node) => node.props.onPress)!
+				.props.onPress(),
+		);
+		expect(onPress).toHaveBeenCalledTimes(1);
 	});
 });
 

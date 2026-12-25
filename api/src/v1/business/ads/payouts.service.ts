@@ -16,6 +16,7 @@ import { personOf } from '../media/photos.service';
 import { fromDateColumn, toDateColumn } from '../stores/store-values';
 import { AdsMoney } from './ads-money';
 import { readRule, toPayoutRule } from './campaign-rows';
+import { RewardNoticesService } from './reward-notices.service';
 
 const CURRENCY = 'JPY';
 const MAX_BATCHES = 24;
@@ -30,6 +31,7 @@ export class PayoutsService {
   constructor(
     private readonly transaction: BusinessTransaction,
     private readonly money: AdsMoney,
+    private readonly notices: RewardNoticesService,
   ) {}
 
   async list(): Promise<PayoutBatches> {
@@ -129,6 +131,11 @@ export class PayoutsService {
           },
           select: { id: true },
         });
+        await this.notify(
+          tx,
+          item,
+          isPayable ? 'payout_paid' : 'payout_failed',
+        );
         if (!isPayable) continue;
         await tx.reward_ledger.createMany({
           data: {
@@ -151,7 +158,28 @@ export class PayoutsService {
         select: { id: true },
       });
     });
+    this.notices.send();
     return this.list();
+  }
+
+  /** 送信待ちは店舗ごとに持つため、その人の報酬が発生した募集の店舗に積む */
+  private async notify(
+    tx: Tx,
+    item: { id: string; creator_user_id: string },
+    kind: 'payout_paid' | 'payout_failed',
+  ): Promise<void> {
+    const reward = await tx.reward_ledger.findFirst({
+      where: {
+        creator_user_id: item.creator_user_id,
+        campaign_id: { not: null },
+      },
+      orderBy: { created_at: 'desc' },
+      select: { campaigns: { select: { store_id: true } } },
+    });
+    if (!reward?.campaigns) return;
+    await this.notices.queue(tx, reward.campaigns.store_id, [
+      { kind, userId: item.creator_user_id, targetId: item.id },
+    ]);
   }
 
   private async assertOtherOperator(

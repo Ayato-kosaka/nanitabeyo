@@ -17,13 +17,21 @@ import {
 } from '@shared/contracts/ads';
 import type { SponsorKind } from '@shared/domain/ads/disclosure';
 import { ADS_FEATURE } from '@shared/domain/ads/feature';
+import {
+  type AlertEvent,
+  type AlertParams,
+  alertText,
+} from '@shared/domain/alerts';
 import { addDays, toInstant } from '@shared/domain/serviceDate';
+import type { QueryNotificationsResponse } from '@shared/v1/res';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { OutboxDispatcher } from '../../src/core/ledger';
 import { CloudTasksService } from '../../src/core/cloud-tasks/cloud-tasks.service';
 import { ShareController } from '../../src/share/share.controller';
 import { AdsClock } from '../../src/v1/business/ads/ads-clock.service';
 import { PostDisclosures } from '../../src/v1/business/ads/post-disclosures';
+import { NotificationsService } from '../../src/v1/notifications/notifications.service';
 import { ShareLinksService } from '../../src/v1/share-links/share-links.service';
 import { DEVELOPMENT_ADS_RULE } from './support/ads-rule';
 import { startTestApi, type TestApi } from './support/api';
@@ -59,6 +67,27 @@ beforeAll(async () => {
   });
 });
 afterAll(() => api?.close());
+let push: jest.SpyInstance<
+  Promise<void>,
+  Parameters<NotificationsService['sendPushNotification']>
+>;
+beforeEach(() => {
+  // 外の配信へは出さない
+  push = jest
+    .spyOn(NotificationsService.prototype, 'sendPushNotification')
+    .mockResolvedValue();
+});
+/** 送信待ちの通知を、すべて送る */
+async function deliver() {
+  await api.db.$executeRaw`
+    UPDATE booking.outbox SET status = 'pending', next_attempt_at = now() WHERE topic = 'ads.reward_notice'`;
+  while ((await api.get(OutboxDispatcher).drain()) > 0);
+  expect(
+    await api.db.outbox.count({
+      where: { topic: 'ads.reward_notice', last_error: { not: null } },
+    }),
+  ).toBe(0);
+}
 
 async function openStore(name = '募集する店') {
   const created = await createTestStore(api);
@@ -830,6 +859,45 @@ describe('成果と精算', () => {
         { status: 'paid', grossMinor: 700, feeMinor: 497, netMinor: 203 },
       ],
     });
+
+    // 投稿者には、報酬の確定と振込を 1 回ずつ通知する。金額は端末の画面に出さない
+    await deliver();
+    await deliver();
+    const sent = push.mock.calls.filter(([to]) => to === creator.userId);
+    expect(sent.map(([, message]) => message.data)).toEqual([
+      { type: 'rewards', kind: 'reward_confirmed' },
+      { type: 'rewards', kind: 'payout_paid' },
+    ]);
+    expect(JSON.stringify(sent)).not.toMatch(/700|203/);
+    const inbox = ok(
+      await creator.call<QueryNotificationsResponse>(
+        'get',
+        '/v1/notifications',
+      ),
+    );
+    expect(
+      inbox.data.map(({ notification: { target_table, action_type } }) => [
+        target_table,
+        action_type,
+      ]),
+    ).toEqual([
+      ['ads_rewards', 'payout_paid'],
+      ['ads_rewards', 'reward_confirmed'],
+    ]);
+    // 店舗のオーナーには、審査の結果と、精算・返金の確定を通知する
+    const alerts = await api.db.alert_deliveries.findMany({
+      where: { store_id: store.storeId, channel: 'screen' },
+      orderBy: { created_at: 'asc' },
+      select: { event: true, payload: true },
+    });
+    expect(
+      alerts
+        .filter(({ event }) => event.startsWith('campaign.'))
+        .map(
+          ({ event, payload }) =>
+            alertText(event as AlertEvent, payload as AlertParams).title,
+        ),
+    ).toEqual(['投稿の募集が承認されました', '投稿の募集の精算が確定しました']);
   });
 
   it('最低額に満たない報酬・手数料を引くと残らない報酬・条件に同意し直していない人の報酬は、翌月へ繰り越す', async () => {

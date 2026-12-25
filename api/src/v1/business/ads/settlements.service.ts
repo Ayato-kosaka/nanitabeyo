@@ -12,6 +12,7 @@ import { conflict, notFound, type Tx } from '../../../core/business';
 import { AdsMoney } from './ads-money';
 import { readOutcomes } from './campaign-outcomes';
 import { toRewardRule } from './campaign-rows';
+import { RewardNoticesService } from './reward-notices.service';
 
 export type SettledCampaign = campaigns & { rule_versions: rule_versions };
 
@@ -23,7 +24,10 @@ export type SettledCampaign = campaigns & { rule_versions: rule_versions };
  */
 @Injectable()
 export class SettlementsService {
-  constructor(private readonly money: AdsMoney) {}
+  constructor(
+    private readonly money: AdsMoney,
+    private readonly notices: RewardNoticesService,
+  ) {}
 
   async preview(
     db: Tx,
@@ -72,21 +76,31 @@ export class SettlementsService {
       },
       select: { campaign_id: true },
     });
+    const rewarded = result.posts.filter(({ amountMinor }) => amountMinor > 0);
     await tx.reward_ledger.createMany({
-      data: result.posts
-        .filter(({ amountMinor }) => amountMinor > 0)
-        .map(({ postId, creatorUserId, amountMinor }) => ({
-          creator_user_id: creatorUserId,
-          campaign_id: campaign.id,
-          dish_media_id: postId,
-          kind: 'confirmed',
-          amount_minor: amountMinor,
-          currency: campaign.currency,
-          available_at: now,
-          idempotency_key: `campaign:${campaign.id}:${postId}`,
-        })),
+      data: rewarded.map(({ postId, creatorUserId, amountMinor }) => ({
+        creator_user_id: creatorUserId,
+        campaign_id: campaign.id,
+        dish_media_id: postId,
+        kind: 'confirmed',
+        amount_minor: amountMinor,
+        currency: campaign.currency,
+        available_at: now,
+        idempotency_key: `campaign:${campaign.id}:${postId}`,
+      })),
       skipDuplicates: true,
     });
+    await this.notices.queue(
+      tx,
+      campaign.store_id,
+      [...new Set(rewarded.map((post) => post.creatorUserId))].map(
+        (userId) => ({
+          kind: 'reward_confirmed',
+          userId,
+          targetId: campaign.id,
+        }),
+      ),
+    );
     await this.money.refund(tx, {
       storeId: campaign.store_id,
       campaignId: campaign.id,

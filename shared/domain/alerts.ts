@@ -50,6 +50,7 @@ export const ALERTS = {
 	// 会社とログイン（通知の一覧にも出す。停止できると、乗っ取りに気づけない）
 	"store.review": rule("account", "owners", true, "always"),
 	"campaign.reviewed": rule("account", "owners", true, "always"),
+	"campaign.settled": rule("account", "owners", true, "always"),
 	"member.changed": rule("account", "both", true, "always"),
 	"owner_transfer.changed": rule("account", "both", true, "always"),
 	"login.new_device": rule("account", "person", true, "always"),
@@ -106,6 +107,7 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"store.verification_revoked": "store.review",
 	"campaign.approved": "campaign.reviewed",
 	"campaign.rejected": "campaign.reviewed",
+	"campaign.settled": "campaign.settled",
 	"member.role_changed": "member.changed",
 	"member.suspended": "member.changed",
 	"member.removed": "member.changed",
@@ -204,6 +206,10 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 		title: "投稿の募集が差し戻されました",
 		body: `${p.storeName ?? "店舗"}の募集の画面で理由をご確認のうえ、内容を変更して再度ご提出ください。`,
 	}),
+	"campaign.settled": (p) => ({
+		title: "投稿の募集の精算が確定しました",
+		body: `${p.storeName ?? "店舗"}の募集の画面で、成果・投稿者への報酬・返金額をご確認ください。`,
+	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
 		body: `${by(p.actorName)}変更しました。`,
@@ -292,6 +298,7 @@ export function alertPath(
 		case "store.review":
 			return storeId ? `/app/${storeId}/setup` : "/app/org";
 		case "campaign.reviewed":
+		case "campaign.settled":
 			return storeId ? `/app/${storeId}/ads` : "/app";
 		case "member.changed":
 		case "owner_transfer.changed":
