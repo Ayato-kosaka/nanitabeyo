@@ -14,7 +14,7 @@ test("予約を入れて、動かして、お通しして、帰すまで @smoke"
 	await expect(page.getByTestId("day-summary")).not.toHaveText(before!);
 
 	const from = await ledger.tableOf(GUEST.name);
-	const to = await ledger.emptyTable();
+	const to = await ledger.emptyTable(GUEST.name);
 	const move = () =>
 		project.name === "phone"
 			? ledger.changeTable(GUEST.name, to)
