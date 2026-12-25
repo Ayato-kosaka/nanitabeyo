@@ -351,8 +351,8 @@ export const SCREENS: readonly Screen[] = [
 		path: "/reports/day",
 		see: {
 			empty: /この日の予約と来店はありません/,
-			one: /19時/,
-			many: /来店の記録がない予約が 3組あります/,
+			one: /来店の記録がない予約が 1組あります/,
+			many: /営業中のため、途中の数値です/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
