@@ -7,7 +7,7 @@ test("電話を受けながら、1 枚の画面で入れて、直して、直し
 	await page.goto(`${DEMO}/reservations/new?date=2026-12-26`);
 	await page.getByRole("button", { name: "3名", exact: true }).click();
 	const result = page.getByTestId("seat-result");
-	await expect(result).toContainText(/に入ります|空き/);
+	await expect(result).toContainText(/に配席します|空き/);
 	const way = result.getByRole("button").first();
 	// 満席の時刻なら、出ている «入れる方法» を 1 回押すだけで入る
 	if ((await result.getAttribute("data-placed")) !== "true") await way.click();
@@ -27,7 +27,7 @@ test("電話を受けながら、1 枚の画面で入れて、直して、直し
 	const history = page.getByTestId("history");
 	await expect(history).toContainText("人数 3 → 2");
 	await expect(history).toContainText("予約メモ 窓ぎわを希望");
-	await expect(history).toContainText("予約を登録した");
+	await expect(history).toContainText("予約の登録");
 
 	await history.getByRole("button", { name: "この変更を元に戻す" }).first().click();
 	await expect(history).toContainText("操作の取り消し");
@@ -41,7 +41,7 @@ test("前に来た人は、電話番号を打つと名前とアレルギーが�
 	await row.getByRole("button").first().click();
 	const phone = await page.locator("a[href^='tel:']").first().getAttribute("href");
 	await page.goto(`${DEMO}/reservations/new`);
-	await page.getByLabel("電話番号").fill(phone!.replace("tel:+81", "0"));
+	await page.getByLabel(/^電話番号/).fill(phone!.replace("tel:+81", "0"));
 	await expect(page.getByLabel("お名前")).toHaveValue("清水 由美");
 	await expect(page.getByRole("button", { name: "えび", exact: true })).toHaveAttribute("aria-pressed", "true");
 });

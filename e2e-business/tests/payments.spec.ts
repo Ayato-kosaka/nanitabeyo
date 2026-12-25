@@ -150,7 +150,7 @@ test("異議申し立てと、支払い待ちのリンク", async ({ page }, inf
 	});
 	await page.goto(`${rulesPath}?tab=money`);
 	await press(page, /鳴海 遥斗/);
-	await expect(page.getByText("カード会社から、請求への異議申し立てが届いています")).toBeVisible();
+	await expect(page.getByText("カード会社から、請求への異議申し立てがありました")).toBeVisible();
 	await inspect(page, info.project.name, "money-dispute");
 });
 

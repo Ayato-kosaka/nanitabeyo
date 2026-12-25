@@ -7,8 +7,8 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 	await expect(changes.first()).toBeVisible({ timeout: 20_000 });
 	const before = await changes.count();
 	const cancelled = changes.filter({ hasText: "キャンセル" }).first();
-	await cancelled.getByRole("button", { name: /前の席割りに戻す/ }).click();
-	await expect(page.getByTestId("toast").filter({ hasText: "前の席割りに戻しました" })).toBeVisible();
+	await cancelled.getByRole("button", { name: /を変更前の配席に戻す$/ }).click();
+	await expect(page.getByTestId("toast").filter({ hasText: "を変更前の配席に戻しました" })).toBeVisible();
 	await expect(changes).toHaveCount(before - 1);
 
 	await page.getByRole("button", { name: "この配席で確定する" }).click();
@@ -34,10 +34,10 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 
 test("自動配席の案は、押すまで当てない。押すと卓未定が無くなる", async ({ page }) => {
 	await page.goto("/app/demo/seating?date=2026-12-25");
-	const apply = page.getByRole("button", { name: /この案で \d+件の卓を確定する/ });
+	const apply = page.getByRole("button", { name: /この案で \d+件を配席する/ });
 	await expect(apply).toBeVisible({ timeout: 20_000 });
 	await apply.click();
-	await expect(page.getByTestId("toast").filter({ hasText: "件の卓を確定しました" })).toBeVisible();
+	await expect(page.getByTestId("toast").filter({ hasText: "件を配席しました" })).toBeVisible();
 	await expect(apply).toBeHidden();
 });
 
@@ -55,8 +55,8 @@ test("切れている間は締められず、理由が見える", async ({ page,
 
 test("ホームで 未到着の組を着席にすると、要対応から消える", async ({ page }) => {
 	await page.goto("/app/demo");
-	const todos = page.getByRole("region", { name: "要対応" });
-	const late = todos.getByRole("listitem").filter({ hasText: "が未到着です" });
+	const todos = page.locator("section").filter({ has: page.getByRole("heading", { name: "要対応の予約" }) });
+	const late = todos.getByRole("row").filter({ hasText: "未到着" });
 	await expect(late.first()).toBeVisible({ timeout: 20_000 });
 	const before = await late.count();
 	await late.first().getByRole("button", { name: "着席" }).click();

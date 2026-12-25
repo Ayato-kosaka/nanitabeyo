@@ -139,7 +139,7 @@ export function IconButton({
 			className={cx(
 				"inline-flex size-tap shrink-0 items-center justify-center rounded-m text-ink-2",
 				"hover-fine:bg-surface-2 active:bg-surface-2 disabled:text-ink-disabled disabled:hover-fine:bg-transparent",
-				isBordered && "border border-line-input bg-surface",
+				isBordered && "border border-line-btn bg-surface",
 				className,
 			)}>
 			{children}

@@ -127,7 +127,7 @@ function GuestSearch({ to }: { to: string }) {
 					enterKeyHint="search"
 					autoComplete="off"
 					aria-label={t("searchGuests")}
-					placeholder={t("searchGuests")}
+					placeholder={t("searchGuestsHint")}
 					value={text}
 					onChange={(event) => setText(event.target.value)}
 					className="h-tap w-full rounded-m border border-line bg-canvas pr-3 pl-8.5 text-input text-ink placeholder:text-ink-3"

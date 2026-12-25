@@ -24,7 +24,7 @@ const POLL_MS = 1_500;
 const TONES: Readonly<Record<ImportJob["status"], BadgeTone>> = {
 	draft: "neutral",
 	previewed: "neutral",
-	running: "brand",
+	running: "info",
 	done: "ok",
 	failed: "danger",
 	reverted: "neutral",
@@ -52,7 +52,7 @@ export function RunningJob({ job }: { job: ImportJob }) {
 		<Section title={job.isReverting ? t("revertingTitle") : t("runningTitle")}>
 			<div className="flex max-w-[36rem] flex-col gap-2" aria-live="polite">
 				<p className="text-body font-semibold">{nameOf(job.kind)}</p>
-				<progress className="h-2 w-full accent-cta" max={Math.max(total, 1)} value={done} />
+				<progress className="h-2 w-full accent-pick" max={Math.max(total, 1)} value={done} />
 				<p className="text-note tabular-nums text-ink-3">{t("progress", { done, total })}</p>
 				{job.status === "failed" ? (
 					<Notice

@@ -38,7 +38,7 @@ export class Ledger {
 		await add.first().click();
 		const form = this.page.getByRole("dialog", { name: "予約の登録" });
 		await form.getByLabel("お名前").fill(guest.name);
-		if (guest.phone) await form.getByLabel("電話番号").fill(guest.phone);
+		if (guest.phone) await form.getByLabel(/^電話番号/).fill(guest.phone);
 		if (guest.party) await form.getByRole("button", { name: `${guest.party}名`, exact: true }).click();
 		await form.getByRole("button", { name: /^(予約を登録する|仮予約で登録する|折り返し連絡として登録する)$/ }).click();
 		await expect(form).toBeHidden();
@@ -86,7 +86,7 @@ export class Ledger {
 			await this.panel.getByRole("button", { name: "その他" }).click();
 			await this.page.getByRole("menuitem", { name: "予約をキャンセルする" }).click();
 			await this.page
-				.getByRole("dialog", { name: /取り消/ })
+				.getByRole("dialog", { name: /キャンセルしますか/ })
 				.getByRole("button", { name: "予約をキャンセルする" })
 				.click();
 			await expect(live).toHaveCount(before - 1);
@@ -95,7 +95,7 @@ export class Ledger {
 	}
 	async changeTable(name: string, table: string): Promise<void> {
 		await this.press(name, "卓を変更する");
-		const picker = this.page.getByRole("dialog", { name: /卓を選択/ });
+		const picker = this.page.getByRole("dialog", { name: /卓の選択/ });
 		await picker.getByRole("button", { name: new RegExp(`^${table}\\s`) }).click();
 		await expect(picker).toBeHidden();
 	}

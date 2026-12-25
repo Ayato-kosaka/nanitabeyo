@@ -35,7 +35,7 @@ const SCREENS: readonly {
 	{
 		name: "org-owner",
 		path: "/app/org/members",
-		see: { many: /オーナーの移譲が進んでいます/, one: /オーナーが 1 人のみです/ },
+		see: { many: /オーナーの移譲が進んでいます/, one: /オーナーが 1 名のみです/ },
 	},
 	{
 		name: "org-sso",
@@ -124,6 +124,8 @@ for (const screen of SCREENS) {
 				await page.goto(screen.path);
 				if (state === "offline") {
 					await expect(shown(page, screen.see.many!)).toBeVisible({ timeout: 20_000 });
+					// 送信済みの取得が切断後に成功すると、接続中の表示に戻る。先に終わらせる
+					await page.waitForLoadState("networkidle");
 					await context.setOffline(true);
 				}
 				await expect(shown(page, text)).toBeVisible({ timeout: 20_000 });
@@ -172,7 +174,7 @@ test("解約: 会社名を入力するまで進めない", async ({ page }, info
 		});
 });
 
-test("データを書き出すと、目的を入力したうえで zip が保存される", async ({ page }, info) => {
+test("データをダウンロードすると、目的を入力したうえで zip が保存される", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/leave");
 	await press(page, "データをダウンロードする");
@@ -180,7 +182,7 @@ test("データを書き出すと、目的を入力したうえで zip が保存
 	await dialog.getByLabel(/ダウンロードの目的/).fill("乗り換えのため");
 	await inspect(page, info.project.name, "org-leave/export");
 	const download = page.waitForEvent("download");
-	await dialog.getByRole("button", { name: "書き出す", exact: true }).click();
+	await dialog.getByRole("button", { name: "ダウンロードする", exact: true }).click();
 	expect((await download).suggestedFilename()).toMatch(/^なに食べよ_灯り商店_.*\.zip$/);
 	expect(sent.at(-1)?.body).toEqual({ reason: "乗り換えのため" });
 });
@@ -220,7 +222,7 @@ test("店舗の設定をコピーする前に、変更される内容を一覧�
 test("通知の宛先を追加し、確認コードを入力する", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto(`${store}/settings/notifications`);
-	await press(page, "宛先の追加");
+	await press(page, "宛先を追加する");
 	const sheet = page.getByRole("dialog");
 	await sheet.getByLabel("メールアドレス").fill("kitchen");
 	await sheet.getByRole("button", { name: "追加する", exact: true }).click();

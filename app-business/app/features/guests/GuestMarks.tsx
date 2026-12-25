@@ -11,7 +11,7 @@ export function GuestMarks({ guest, limit = 4 }: { guest: GuestCard; limit?: num
 	const filter = useT(filterMessages);
 	const marks = [
 		...(guest.isBlocked ? [{ key: "blocked", tone: "danger" as const, label: filter("blocked") }] : []),
-		...(guest.isVip ? [{ key: "vip", tone: "brand" as const, label: filter("vip") }] : []),
+		...(guest.isVip ? [{ key: "vip", tone: "info" as const, label: filter("vip") }] : []),
 		...guest.autoTags.map((tag) => ({ key: tag as string, tone: TONE[tag] ?? ("neutral" as const), label: auto(tag) })),
 		...guest.tags.map((tag) => ({ key: `tag:${tag}`, tone: "neutral" as const, label: tag })),
 	];

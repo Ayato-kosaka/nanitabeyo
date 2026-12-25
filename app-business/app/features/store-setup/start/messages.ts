@@ -140,7 +140,7 @@ export const wizardMessages = defineMessages(
 		instant: "自動で確定する",
 		instantHint: "空席があれば、その場で確定します",
 		request: "リクエスト予約（店舗が承認して確定する）",
-		requestHint: "受付管理に届き、承認すると確定します",
+		requestHint: "受付管理に表示され、承認すると確定します",
 		maxParty: "ネット予約の受付人数",
 		maxPartyUnit: "名まで",
 		lead: "受付締切",

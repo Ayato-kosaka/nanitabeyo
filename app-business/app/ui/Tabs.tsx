@@ -5,9 +5,10 @@ import { cx } from "../lib/cx";
 
 /** 文字 + 2px の青い下線。塗りの丸い形にしない（主ボタンと取り違える） */
 const tab =
-	// 帯が横に流れるので、フォーカスの枠は内側に描く（外側だと上下が切れる）
-	"focus-visible:-outline-offset-2 relative inline-flex min-h-tap shrink-0 items-center gap-1.5 text-data whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-0.5";
-const on = "font-bold text-ink-strong after:bg-link";
+	// 帯が横に流れるので、フォーカスの枠は内側に描く（外側だと上下が切れる）。
+	// ::before が下線、::after が押せる範囲（隣のタブとの中間まで広げる。2 文字のタブも 44px を満たす）
+	"focus-visible:-outline-offset-2 relative inline-flex min-h-tap shrink-0 items-center gap-1.5 text-data whitespace-nowrap before:absolute before:inset-x-0 before:bottom-0 before:h-0.5 after:absolute after:inset-y-0 after:-inset-x-4 max-md:after:-inset-x-2.5";
+const on = "font-bold text-ink-strong before:bg-link";
 const off = "text-ink-3 hover-fine:text-ink";
 /** 文字と文字の間。下線の幅は文字にそろえるので、余白はタブの外に取る */
 const strips = "flex gap-8 overflow-x-auto max-md:gap-5 [scrollbar-width:none]";
@@ -61,7 +62,7 @@ export function Tabs<T extends string>({
 						className={cx(
 							tab,
 							off,
-							"data-[state=active]:font-bold data-[state=active]:text-ink-strong data-[state=active]:after:bg-link",
+							"data-[state=active]:font-bold data-[state=active]:text-ink-strong data-[state=active]:before:bg-link",
 						)}>
 						{item.label}
 						{item.count !== undefined && <Count value={item.count} />}

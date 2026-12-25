@@ -49,7 +49,7 @@ for (const theme of ["light", "dark"] as const) {
 test("契約と請求 / 複数店舗: 一覧から 1 店舗の割引と来店を開く", async ({ page }, info) => {
 	await openBilling(page, { overview: overviewOf({ stores: manyStores() }) });
 	await page.goto(BILLING_PATH);
-	await expect(page.getByText("店舗情報の掲載割引: 適用中（あと 12 日）")).toBeVisible();
+	await expect(page.getByText("店舗情報の掲載割引: 適用中（残り 12日）")).toBeVisible();
 	// 店舗が多い会社では、明細を閉じておく
 	await expect(page.getByRole("cell", { name: "予約台帳" })).toHaveCount(0);
 	await inspect(page, info.project.name, "many");
@@ -57,7 +57,7 @@ test("契約と請求 / 複数店舗: 一覧から 1 店舗の割引と来店を
 	await expect(page.getByRole("cell", { name: "予約台帳" })).toHaveCount(3);
 	await press(page, /灯り 梅田/);
 	const sheet = page.getByRole("dialog", { name: "灯り 梅田" });
-	await expect(sheet.getByText(/12 日以内に改善されない場合/)).toBeVisible();
+	await expect(sheet.getByText(/12日以内に改善されない場合/)).toBeVisible();
 	await expect(sheet.getByText("2027年2月1日に解約")).toBeVisible();
 	await inspect(page, info.project.name, "store-sheet");
 	await sheet.getByRole("button", { name: "来店ごとの内訳を表示する" }).click();

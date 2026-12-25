@@ -152,7 +152,7 @@ export default function FloorScreen() {
 					step={state.settings.slotMinutes}
 					value={Math.min(range.to, Math.max(range.from, minute))}
 					onChange={(event) => setPicked({ date, minute: Number(event.target.value) })}
-					className="h-tap min-w-0 flex-1 accent-cta"
+					className="h-tap min-w-0 flex-1 accent-pick"
 				/>
 			</div>
 			<Dialog

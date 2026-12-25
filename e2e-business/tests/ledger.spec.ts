@@ -53,7 +53,7 @@ test("ふさがっている卓へ動かすと、動かずに理由が出る", as
 		.first();
 	const lane = (await busy.boundingBox())!;
 	await page.mouse.move(box.x + 30, lane.y + 26, { steps: 10 });
-	await expect(page.getByTestId("drag-ghost").getByRole("status")).toContainText(/重なります|入れません|座れません/);
+	await expect(page.getByTestId("drag-ghost").getByRole("status")).toContainText(/重複します|名までです/);
 	await page.mouse.up();
 	await expect(page.getByTestId("toast")).toBeVisible();
 	await expect(page.getByTestId("drag-ghost")).toBeHidden();

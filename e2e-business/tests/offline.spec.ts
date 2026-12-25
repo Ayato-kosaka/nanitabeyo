@@ -114,7 +114,7 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 	await page.getByRole("menuitem", { name: "ウォークインを登録する" }).click();
 	const sheet = page.getByRole("dialog", { name: "ウォークインの登録" });
 	await sheet.getByLabel("お名前").fill("見本 三郎");
-	await sheet.getByRole("button", { name: /に案内する$/ }).click();
+	await sheet.getByRole("button", { name: /に着席$/ }).click();
 	await expect(sheet).toBeHidden();
 	const walkInTable = await ledger.tableOf("見本 三郎");
 	// 電話で予約を受けた
@@ -284,8 +284,8 @@ test("通信が切れて画面を使えない間も、入力途中の内容は�
 	guard.allow(NETWORK_NOISE);
 	const { store } = await openGuests(page, { kind: "many" });
 	await page.goto(`${store.root}/guests`);
-	await page.getByRole("button", { name: "顧客を追加する", exact: true }).click();
-	const name = page.getByLabel("お名前");
+	await page.getByRole("button", { name: "顧客を登録する", exact: true }).click();
+	const name = page.getByRole("dialog").getByLabel("お名前");
 	await name.fill("見本 太郎");
 
 	store.isCut = true;

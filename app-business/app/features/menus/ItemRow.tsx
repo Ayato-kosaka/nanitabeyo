@@ -54,7 +54,7 @@ export const ItemRow = memo(function ItemRow({
 						aria-label={item.name}
 						checked={isSelected}
 						onChange={() => onToggle(item.id)}
-						className="size-6 accent-cta"
+						className="size-6 accent-pick"
 					/>
 				</label>
 			)}

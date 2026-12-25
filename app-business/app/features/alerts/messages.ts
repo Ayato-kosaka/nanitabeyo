@@ -5,7 +5,7 @@ export const alertMessages = defineMessages(
 	{
 		// 通知の一覧
 		title: "通知",
-		lead: "アカウントと会社に関する通知です。予約の通知は、各店舗の受付管理に届きます。",
+		lead: "アカウントと会社に関する通知です。予約の通知は、各店舗の受付管理に表示します。",
 		readAll: "すべて既読にする",
 		unread: "未読",
 		filterAll: "すべて",

@@ -79,7 +79,7 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	const code = factor.getByLabel("6 桁のコード");
 	await code.fill("000000");
 	await factor.getByRole("button", { name: "確認する" }).click();
-	await expect(factor).toContainText("コードが違います");
+	await expect(factor).toContainText("コードが正しくありません");
 	await code.fill(SECOND_FACTOR_CODE);
 	await factor.getByRole("button", { name: "確認する" }).click();
 	await expect(factor).toBeHidden();

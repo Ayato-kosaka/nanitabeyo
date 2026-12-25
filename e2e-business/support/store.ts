@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
 import type { ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
+import type { StoreHome } from "@shared/contracts/home";
 import type { ChangesPage, LedgerCalendar, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
 import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { applyChange } from "@shared/domain/ledger/patch";
@@ -214,6 +215,28 @@ export class FakeStore {
 			nextCursor: null,
 		};
 	}
+	/** 掲載の実績と過去の記録は無い店舗として返す。変更履歴は、この店舗で押した操作だけになる */
+	home(date: string | null): StoreHome {
+		const changes = [...this.events].reverse().flatMap((event, index) => {
+			const reservation = this.state.reservations[event.entityId];
+			if (!reservation || (date && reservation.serviceDate !== date)) return [];
+			const { kind, actor, occurredMs, changes } = event;
+			return [{ id: `home-${index}`, kind, actor, occurredMs, changes, reservation }];
+		});
+		return {
+			today: TODAY,
+			upcoming: this.calendar(TODAY, addDays(TODAY, 6)).days.map((day) => ({
+				date: day.date,
+				isClosed: day.periods.length === 0,
+				groups: day.groups,
+				people: day.covers,
+				usualPeople: null,
+			})),
+			discovery: null,
+			changes: changes.slice(0, 8),
+			generatedMs: this.nowMs(),
+		};
+	}
 	me(): Me {
 		const { permissions = BUSINESS_PERMISSIONS } = this.options;
 		const store: StoreSummary = {
@@ -306,6 +329,8 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return options.isBroken
 					? fail(500, "INTERNAL")
 					: ok(store.calendar(url.searchParams.get("from")!, url.searchParams.get("to")!));
+			case `GET ${base}/home`:
+				return options.isBroken ? fail(500, "INTERNAL") : ok(store.home(url.searchParams.get("date")));
 			case `GET ${base}/guests/lookup`:
 				return ok({ items: [] });
 			case `POST ${base}/mutations`: {

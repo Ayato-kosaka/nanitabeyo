@@ -239,7 +239,7 @@ export const settingsMessages = defineMessages({
 	confirmAuto: "自動で確定する",
 	confirmAutoBody: "内容を復唱し、お客様が「はい」と答えたら台帳に登録します。",
 	confirmRequest: "リクエスト予約（店舗が承認して確定する）",
-	confirmRequestBody: "リクエストとして受付管理に届きます。店舗が回答するまで確定しません。",
+	confirmRequestBody: "リクエストとして受付管理に表示されます。店舗が回答するまで確定しません。",
 	confirmTest: "テスト",
 	confirmTestBody: "空席の確認のみを行い、予約は登録しません。",
 	confirmOnlyPractice:

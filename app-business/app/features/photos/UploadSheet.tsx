@@ -148,7 +148,7 @@ export function UploadSheet({
 						<p role="status" className="text-body font-semibold">
 							{t("uploading", { done: doneCount, total: picked.length })}
 						</p>
-						<progress value={doneCount} max={picked.length} className="h-2 w-full accent-cta" />
+						<progress value={doneCount} max={picked.length} className="h-2 w-full accent-pick" />
 						<p className="text-note text-ink-3">{t("uploadKeepOpen")}</p>
 					</div>
 				)}

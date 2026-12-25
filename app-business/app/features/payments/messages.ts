@@ -55,7 +55,7 @@ export const paymentMessages = defineMessages(
 		agreedText: "お客様が同意した内容",
 		agreedAt: "{at}に同意",
 
-		disputeTitle: "カード会社から、請求への異議申し立てが届いています",
+		disputeTitle: "カード会社から、請求への異議申し立てがありました",
 		disputeBody: "{amount}が一時的に差し引かれます。決済会社の画面から、同意の記録と予約の内容を提出してください。",
 		disputeDue: "回答の期限は {at}です。",
 

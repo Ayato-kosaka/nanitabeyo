@@ -19,7 +19,7 @@ test("ウォークインを空いている卓へ案内すると、来店中と�
 	const sheet = page.getByRole("dialog", { name: "ウォークインの登録" });
 	await sheet.getByRole("button", { name: "4名", exact: true }).click();
 	await sheet.getByLabel("お名前").fill("見本 三郎");
-	await sheet.getByRole("button", { name: /に案内する$/ }).click();
+	await sheet.getByRole("button", { name: /に着席$/ }).click();
 	await expect(sheet).toBeHidden();
 	await expect(ledger.card("見本 三郎")).toHaveAttribute("data-status", "seated");
 	await expect.poll(() => types(store)).toEqual(["walk_in.seat"]);
@@ -30,7 +30,7 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	await page.goto(`${store.root}/waitlist?tab=walk_in&add=2`);
 	const form = page.getByRole("dialog", { name: "順番待ちの登録" });
 	await form.getByLabel("お名前").fill("見本 四郎");
-	await form.getByLabel("電話番号").fill("090-0000-4444");
+	await form.getByLabel(/^電話番号/).fill("090-0000-4444");
 	await form.getByRole("button", { name: "登録する", exact: true }).click();
 	const row = page.getByTestId("waitlist-row").filter({ hasText: "見本 四郎" });
 	await expect(row).toContainText("1番");
@@ -39,7 +39,7 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	await row.getByRole("button", { name: "着席" }).click();
 	await page
 		.getByRole("dialog", { name: /1番 見本 四郎 様の着席の登録/ })
-		.getByRole("button", { name: /に案内する$/ })
+		.getByRole("button", { name: /に着席$/ })
 		.click();
 	await expect(page.getByText("店頭の順番待ちはありません")).toBeVisible();
 	await page.getByText("終了した受付（1件）").click();
@@ -86,7 +86,7 @@ test("ネット受付を時間帯で停止すると、空席の表に反映し�
 	await expect(slots).toContainText("受付中");
 	await page.getByRole("button", { name: "時間帯を指定して停止する" }).click();
 	const form = page.getByRole("dialog", { name: "ネット予約の受付停止" });
-	await form.getByRole("button", { name: "停止する", exact: true }).click();
+	await form.getByRole("button", { name: "受付を停止する", exact: true }).click();
 	await expect(page.getByTestId("web-stop")).toHaveCount(1);
 	await expect(slots).toContainText("受付停止中");
 	await expect(slots).not.toContainText("受付中");
@@ -124,7 +124,7 @@ test("1 組を離れた 2 卓に分け、使用中の卓は残りの席数の範
 	await ledger.open();
 	await ledger.create({ name: "見本 五郎", party: 4 });
 	await ledger.press("見本 五郎", "卓を変更する");
-	const picker = page.getByRole("dialog", { name: /卓を選択/ });
+	const picker = page.getByRole("dialog", { name: /卓の選択/ });
 	await picker.getByRole("radio", { name: "複数の卓に分ける" }).click();
 	for (const table of await picker.getByRole("button", { pressed: true }).all()) {
 		if ((await table.textContent())?.includes("席")) await table.click();
@@ -132,7 +132,7 @@ test("1 組を離れた 2 卓に分け、使用中の卓は残りの席数の範
 	await picker.getByRole("button", { name: /^T1\s?2席$/ }).click();
 	await expect(picker.getByText("合計 2席／予約 4名")).toBeVisible();
 	await picker.getByRole("button", { name: /^T3\s?2席$/ }).click();
-	await picker.getByRole("button", { name: /に割り当てる$/ }).click();
+	await picker.getByRole("button", { name: /に配席する$/ }).click();
 	await expect(picker).toBeHidden();
 	const seatsOf = (name: string) => {
 		const row = rowsOf(store).find((item) => item.guestName === name)!;
@@ -175,16 +175,26 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row } } });
 	const namesOf = (id: string) => store.state.seats[id]!.map((seat) => store.state.tables[seat.tableId]!.name);
 	const [usual] = namesOf(row.id);
-	// 予約の時刻より前から、同じ卓を使用不可にしている
+	// 同じ卓に、前のお客様が着席中である
 	const nowMs = store.nowMs();
-	const startMs = Math.min(nowMs, row.startMs) - 60_000;
-	const { state } = store;
-	const blockId = crypto.randomUUID();
-	const tableId = state.seats[row.id]![0]!.tableId;
-	const endMs = Math.max(nowMs, row.startMs) + 60_000;
+	const tableId = store.state.seats[row.id]![0]!.tableId;
+	const span = { startMs: nowMs - 60 * 60_000, endMs: row.startMs + 30 * 60_000 };
+	const guest = {
+		...row,
+		...span,
+		id: crypto.randomUUID(),
+		code: "900001",
+		externalId: null,
+		guestName: "見本 十郎",
+		partySize: store.state.tables[tableId]!.maxParty,
+		status: "seated" as const,
+		seatedMs: span.startMs,
+	};
+	const seat = { ...store.state.seats[row.id]![0]!, ...span, isBlocking: true };
 	store.state = {
-		...state,
-		blocks: { [blockId]: { id: blockId, tableId, startMs, endMs, seriesId: null, reason: null } },
+		...store.state,
+		reservations: { ...store.state.reservations, [guest.id]: guest },
+		seats: { ...store.state.seats, [guest.id]: [seat] },
 	};
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
@@ -196,7 +206,7 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	const other = usual === "T1" ? "T2" : "T1";
 	await picker.getByRole("button", { name: new RegExp(`^${other}\\s`) }).click();
 	await expect(picker).toBeHidden();
-	await expect.poll(() => rowsOf(store)[0]!.status).toBe("seated");
+	await expect.poll(() => store.state.reservations[row.id]!.status).toBe("seated");
 	expect(namesOf(row.id)).toEqual([other]);
 });
 

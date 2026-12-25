@@ -31,7 +31,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		path: "/inbox",
 		see: {
 			many: "承認待ちの予約",
-			one: "新着",
+			one: "新しい予約",
 			empty: "要対応の項目はありません",
 			error: ERROR,
 			offline: /オフラインです/,
@@ -131,14 +131,14 @@ for (const screen of SCREENS) {
 	}
 }
 
-test("顧客を追加する: 名前が空なら止め、番号は国番号つきで送る", async ({ page }, info) => {
+test("顧客を登録する: 名前が空なら止め、番号は国番号つきで送る", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/guests`);
-	await press(page, "顧客を追加する");
+	await press(page, "顧客を登録する");
 	await press(page, "保存する");
 	await expect(page.getByText("お名前を入力してください")).toBeVisible();
-	await page.getByLabel("お名前").fill("見本 太郎");
-	await page.getByLabel("電話番号").fill("090-0000-0001");
+	await page.getByRole("dialog").getByLabel("お名前").fill("見本 太郎");
+	await page.getByLabel(/^電話番号/).fill("090-0000-0001");
 	await press(page, "えび");
 	await inspect(page, info.project.name, "guests-add");
 	await press(page, "保存する");
@@ -163,10 +163,10 @@ test("顧客を編集する: 連絡先は表示した人だけが変えられ、
 	});
 	await page.goto(`${root}/guests/${GUEST_ID}`);
 	await press(page, "編集する");
-	await expect(page.getByLabel("電話番号")).toHaveCount(0);
+	await expect(page.getByLabel(/^電話番号/)).toHaveCount(0);
 	await page.getByRole("dialog").getByRole("button", { name: "連絡先を編集する" }).click();
-	await expect(page.getByLabel("電話番号")).toHaveValue("090-0000-4001");
-	await page.getByLabel("予約メモ").fill("静かな席を希望");
+	await expect(page.getByLabel(/^電話番号/)).toHaveValue("090-0000-4001");
+	await page.getByLabel("顧客メモ").fill("静かな席を希望");
 	await press(page, "保存する");
 	await expect(page.getByText("ほかの担当者が先に変更しました")).toBeVisible();
 	// 触っていない項目は送らない
@@ -229,7 +229,7 @@ test("送信履歴: 未達だけに絞り、1 件を開いて再送する", asyn
 		.click();
 	await expect(page.getByRole("dialog")).toBeVisible();
 	await inspect(page, info.project.name, "messages-record");
-	await page.getByRole("dialog").getByRole("button", { name: "再送する" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "再送信する" }).click();
 	await expect.poll(() => sent.at(-1)?.path).toBe("/messages/send");
 });
 
@@ -290,7 +290,7 @@ test("削除の依頼とお知らせの停止を、申し出の方法と一緒�
 	await page.getByRole("menuitem", { name: "削除の依頼を受け付ける" }).click();
 	await inspect(page, info.project.name, "guest-erase-request");
 	await page.getByRole("radio", { name: "メール" }).click();
-	await press(page, "受け付ける");
+	await press(page, "依頼を登録する");
 	await expect
 		.poll(() => sent.at(-1))
 		.toMatchObject({ method: "PUT", path: `/guests/${GUEST_ID}/erase-request`, body: { via: "email" } });

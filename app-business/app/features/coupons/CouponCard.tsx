@@ -17,7 +17,7 @@ export function CouponCard({
 	const text = useCouponText();
 	return (
 		<div className={cx("flex items-start gap-3 text-body", className)}>
-			<TicketPercent aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
+			<TicketPercent aria-hidden className="mt-0.5 size-5 shrink-0 text-pick" />
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<p className="font-bold break-words">{coupon.title}</p>
 				<p>{text.benefit(coupon)}</p>

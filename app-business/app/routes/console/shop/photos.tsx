@@ -76,7 +76,7 @@ export default function PhotosScreen() {
 					}
 					className={cx(
 						"flex min-h-[50dvh] flex-col gap-6 rounded-m",
-						isDropping && "outline-3 outline-offset-8 outline-cta outline-dashed",
+						isDropping && "outline-3 outline-offset-8 outline-pick outline-dashed",
 					)}>
 					{isDropping && <p className="sr-only">{t("dropHere")}</p>}
 					{!list.canPublish && (

@@ -49,7 +49,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "org-security",
 		path: "/app/org/security",
-		see: { many: /未設定の方が/, one: "全員が設定済みです", error: "表示できませんでした" },
+		see: { many: /未設定の担当者が/, one: "全員が設定済みです", error: "表示できませんでした" },
 	},
 	{
 		name: "org-audit",
@@ -241,12 +241,12 @@ test("スタッフを追加する・暗証番号の桁を確認する・並べ�
 	await inspect(page, info.project.name, "store-staff/edit");
 });
 
-test("操作の履歴を、理由を入れて書き出す窓", async ({ page }, info) => {
+test("操作の履歴を、理由を入れてダウンロードする", async ({ page }, info) => {
 	await openOrg(page);
 	await page.goto("/app/org/audit");
-	await press(page, "書き出す");
 	await press(page, "CSV をダウンロードする");
-	await expect(page.getByText("ダウンロードの理由を入力してください")).toBeVisible();
+	await press(page, "CSV をダウンロードする");
+	await expect(page.getByText("理由を入力してください", { exact: true })).toBeVisible();
 	await inspect(page, info.project.name, "org-audit/export");
 	await page
 		.getByRole("dialog")

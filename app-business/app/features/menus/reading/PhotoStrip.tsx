@@ -60,7 +60,7 @@ export function PhotoStrip({ reading }: { reading: Reading }) {
 						aria-label={t("state_reading")}
 						value={done}
 						max={photos.length}
-						className="h-2 w-full max-w-[480px] accent-cta"
+						className="h-2 w-full max-w-[480px] accent-pick"
 					/>
 					<p className="text-note text-ink-3">{t("readingHint")}</p>
 				</div>

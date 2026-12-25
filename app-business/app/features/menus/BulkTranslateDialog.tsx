@@ -97,7 +97,7 @@ export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; o
 					<p role="status" className="text-body font-semibold">
 						{t("bulkTranslateRunning", { done, total })}
 					</p>
-					<progress aria-label={t("bulkTranslate")} value={done} max={total} className="h-2 w-full accent-cta" />
+					<progress aria-label={t("bulkTranslate")} value={done} max={total} className="h-2 w-full accent-pick" />
 					<p className="text-note text-ink-3">{t("bulkTranslateKeepOpen")}</p>
 				</div>
 			) : state === "done" ? (

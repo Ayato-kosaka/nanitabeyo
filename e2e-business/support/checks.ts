@@ -25,7 +25,7 @@ export async function expectAccessible(page: Page): Promise<void> {
 	expect.soft(found, `読み上げ・色・名前 ${page.url()}`).toEqual([]);
 }
 
-/** 横にはみ出さない・押す所が 44px 以上・1 文字だけの行が無い */
+/** 横にはみ出さない・押す所が 44px 以上（1280px 以上でマウスを使う端末は 30px 以上）・1 文字だけの行が無い */
 export async function expectTidy(page: Page): Promise<void> {
 	const problems = await page.evaluate(() => {
 		const found: string[] = [];
@@ -37,6 +37,7 @@ export async function expectTidy(page: Page): Promise<void> {
 		}
 		const describe = (element: Element) =>
 			`<${element.tagName.toLowerCase()}> ${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 30)}`;
+		const least = matchMedia("(min-width: 1280px) and (pointer: fine)").matches ? 30 : 44;
 		const isShown = (element: Element) => {
 			const box = element.getBoundingClientRect();
 			return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== "hidden";
@@ -55,7 +56,7 @@ export async function expectTidy(page: Page): Promise<void> {
 			const row = isSpread ? [Number.parseFloat(after.width) || 0, Number.parseFloat(after.height) || 0] : [0, 0];
 			const width = Math.round(Math.max(box.width + spread, row[0]!));
 			const height = Math.round(Math.max(box.height + spread, row[1]!));
-			if (height < 44 || width < 44) found.push(`押す所が小さい: ${width}x${height} ${describe(element)}`);
+			if (height < least || width < least) found.push(`押す所が小さい: ${width}x${height} ${describe(element)}`);
 		}
 		for (const element of document.querySelectorAll("p, h1, h2, h3, button, a, dt, dd, li, label")) {
 			const text = [...element.childNodes].find(
