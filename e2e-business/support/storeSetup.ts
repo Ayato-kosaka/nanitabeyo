@@ -459,9 +459,13 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 		if (isBroken) return fail(500, "INTERNAL");
 		if (method === "GET") return ok(options.answers?.[key] ?? read[pathname]?.(searchParams) ?? null);
 		const isJson = request.headers()["content-type"]?.includes("json");
-		sent.push({ method, path: pathname, body: isJson ? request.postDataJSON() : null });
+		const body = isJson ? request.postDataJSON() : null;
+		sent.push({ method, path: pathname, body });
 		const refused = options.refuse?.[key];
-		return refused ? fail(409, refused) : ok(options.answers?.[key] ?? null);
+		// 保存した内容を返す（本物の API と同じ）
+		const saved =
+			method === "PUT" && pathname in read ? { ...(read[pathname]!(searchParams) as object), ...body } : null;
+		return refused ? fail(409, refused) : ok(options.answers?.[key] ?? saved);
 	});
 	return { sent, root: store.root };
 }

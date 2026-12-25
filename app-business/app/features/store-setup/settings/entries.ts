@@ -9,6 +9,8 @@ export const ENTRIES: readonly Entry[] = [
 	{ path: "settings/reception", title: "予約の締切", words: "受付締切 直前 当日 何日先 何時間前 リードタイム" },
 	{ path: "settings/reception", title: "変更とキャンセルの期限", words: "取消 締切 期限 ポリシー" },
 	{ path: "settings/reception", title: "滞在の時間", words: "席の時間 2時間制 所要時間 利用時間 回転" },
+	{ path: "settings/reception", title: "満席時の短い滞在時間の案内", words: "短縮 90分制 満席 席の時間 案内" },
+	{ path: "settings/reception", title: "席割りを確定する時刻", words: "締め 締める 配席 卓割り 自動配席 開店前" },
 	{ path: "settings/reception", title: "片付けの時間", words: "ブレイク バッファ 準備 入れ替え 掃除" },
 	{ path: "settings/reception", title: "同じ時刻に受け付ける組数の上限", words: "混雑 キッチン 同時" },
 	{ path: "settings/reception", title: "予約時の確認事項", words: "備考 アレルギー 質問 要望" },

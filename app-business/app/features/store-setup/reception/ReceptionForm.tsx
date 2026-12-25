@@ -27,7 +27,16 @@ import { receptionImpacts } from "../impact/rules";
 import { FormError } from "../SettingsPage";
 import { useDraft } from "../useDraft";
 import { useRevisedSave } from "../useRevisedSave";
-import { beforeText, CHANGE_MINUTES, LEAD_MINUTES, withCurrent } from "./before";
+import {
+	beforeOpenText,
+	beforeText,
+	CHANGE_MINUTES,
+	FREEZE_MINUTES,
+	keepShort,
+	LEAD_MINUTES,
+	shortStaysOf,
+	withCurrent,
+} from "./before";
 import { checkMessages, receptionMessages } from "./messages";
 import { PreviewPanel } from "./PreviewPanel";
 
@@ -46,6 +55,8 @@ const STAYS = [60, 90, 120, 150, 180, 210, 240];
 const TURNOVERS = [0, 5, 10, 15, 20, 30, 45, 60];
 const AHEAD = [7, 14, 30, 60, 90, 180, 365];
 const EXPIRE_HOURS = [1, 3, 6, 12, 24, 48, 72];
+/** 満席のときに、短い滞在時間を案内しない */
+const NO_SHORT = "none";
 
 export function ReceptionForm({ saved }: { saved: StoreReception }) {
 	const t = useT(receptionMessages);
@@ -196,12 +207,12 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 								options={minutes(STAYS, draft.defaultDurationMinutes)}
 							/>
 						</Field>
-						<Field label={t("byParty")} error={hasTried && isBadRows ? t("badRows") : null}>
+						<Field label={t("byParty")} hint={t("shortHint")} error={hasTried && isBadRows ? t("badRows") : null}>
 							<div className="flex flex-col gap-2">
 								{draft.durations.map((row, index) => (
 									<div
 										key={index}
-										className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2 max-md:pb-2 md:flex">
+										className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-2 max-md:pb-3 md:flex">
 										<PartySelect
 											label={t("rowMin", { n: index + 1 })}
 											value={row.minParty}
@@ -213,13 +224,34 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 											value={row.maxParty}
 											onChange={(maxParty) => setRow(index, { maxParty })}
 										/>
-										<Select
-											aria-label={t("rowMinutes", { n: index + 1 })}
-											className="max-md:col-span-3 max-md:row-start-2 md:w-28"
-											value={String(row.durationMinutes)}
-											onChange={(value) => setRow(index, { durationMinutes: Number(value) })}
-											options={minutes(STAYS, row.durationMinutes)}
-										/>
+										<div className="flex gap-2 max-md:col-span-4 max-md:row-start-2">
+											<Select
+												aria-label={t("rowMinutes", { n: index + 1 })}
+												className="max-md:min-w-0 max-md:flex-1 md:w-28"
+												value={String(row.durationMinutes)}
+												onChange={(value) => {
+													const durationMinutes = Number(value);
+													setRow(index, {
+														durationMinutes,
+														shortMinutes: keepShort(row.shortMinutes, durationMinutes),
+													});
+												}}
+												options={minutes(STAYS, row.durationMinutes)}
+											/>
+											<Select
+												aria-label={t("rowShort", { n: index + 1 })}
+												className="max-md:min-w-0 max-md:flex-[1.4] md:w-44"
+												value={row.shortMinutes === null ? NO_SHORT : String(row.shortMinutes)}
+												onChange={(value) => setRow(index, { shortMinutes: value === NO_SHORT ? null : Number(value) })}
+												options={[
+													{ value: NO_SHORT, label: t("shortNone") },
+													...(row.shortMinutes === null
+														? shortStaysOf(row.durationMinutes)
+														: withCurrent(shortStaysOf(row.durationMinutes), row.shortMinutes)
+													).map((n) => ({ value: String(n), label: t("shortMinutes", { n }) })),
+												]}
+											/>
+										</div>
 										<IconButton
 											className="max-md:col-start-4 max-md:row-start-1"
 											label={t("removeRow", { min: row.minParty, max: row.maxParty })}
@@ -257,6 +289,18 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 								value={String(draft.turnoverMinutes)}
 								onChange={(value) => set({ turnoverMinutes: Number(value) })}
 								options={minutes(TURNOVERS, draft.turnoverMinutes)}
+							/>
+						</Field>
+					</Section>
+					<Section title={t("freeze")} description={t("freezeHint")}>
+						<Field label={t("freezeAt")} className="max-w-60">
+							<Select
+								value={String(draft.freezeMinutesBeforeOpen)}
+								onChange={(value) => set({ freezeMinutesBeforeOpen: Number(value) })}
+								options={withCurrent(FREEZE_MINUTES, draft.freezeMinutesBeforeOpen).map((n) => ({
+									value: String(n),
+									label: beforeOpenText(n, t),
+								}))}
 							/>
 						</Field>
 					</Section>
@@ -340,7 +384,7 @@ function PartySelect({ label, value, onChange }: { label: string; value: number;
 	return (
 		<Select
 			aria-label={label}
-			className="md:w-24"
+			className="md:w-28"
 			value={String(value)}
 			onChange={(next) => onChange(Number(next))}
 			options={[...Array.from({ length: 30 }, (_, index) => index + 1), 40, 50, 99, value]
