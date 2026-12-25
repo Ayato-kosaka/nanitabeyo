@@ -76,7 +76,7 @@ export const receptionMessages = defineMessages(
 		previewLoading: "確認しています",
 	},
 	{
-		lead: "Rules for online bookings. Phone bookings can always be entered in the book.",
+		lead: "Rules for online bookings. Phone bookings can always be added.",
 		webEnabled: "Accept online bookings",
 		preview: "What guests will see",
 	},

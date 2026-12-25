@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { addDays, formatDate, formatDateShort, formatMonthDay } from "../../lib/time";
+import { addDays, formatDateShort, formatMonthDay } from "../../lib/time";
 import { Arrow, MetricCard, MetricCards, Pill } from "../../ui";
 import type { Attention } from "../inbox/attention";
 import { homeMessages } from "./messages";
@@ -32,8 +32,9 @@ export function HomeCards({
 	const { store, can } = useStore();
 	const root = `/app/${store.id}`;
 	const day = `?date=${state.serviceDate}`;
-	const date = formatDate(state.serviceDate, locale, today);
 	const short = (one: string) => formatDateShort(one, locale);
+	// 年は画面の題の下に書いてある。カードの題は、どの日でも 1 行に収める
+	const date = short(state.serviceDate);
 	const isToday = state.serviceDate === today;
 	const isPast = state.serviceDate < today;
 	const isOffline = home.fetchStatus === "paused" || !navigator.onLine;
@@ -74,7 +75,10 @@ export function HomeCards({
 				pill={<Pill>{t("people", { n: summary.people })}</Pill>}
 				note={
 					isPast ? (
-						t("visitKinds", { booked: summary.groups - summary.walkIns, walkIns: summary.walkIns })
+						<span className="flex flex-wrap gap-x-2.5">
+							<span className="whitespace-nowrap">{t("visitedBooked", { n: summary.groups - summary.walkIns })}</span>
+							<span className="whitespace-nowrap">{t("visitedWalkIns", { n: summary.walkIns })}</span>
+						</span>
 					) : (
 						<>
 							<span className="flex flex-wrap gap-x-2.5">
@@ -103,7 +107,7 @@ export function HomeCards({
 					attention.length === 0 ? (
 						t("attentionZero")
 					) : !isToday ? (
-						t("attentionAbout", { date: short(state.serviceDate) })
+						t("attentionAbout", { date })
 					) : due === 0 ? (
 						t("dueNone")
 					) : (

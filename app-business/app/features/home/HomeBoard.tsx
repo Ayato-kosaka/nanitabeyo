@@ -6,6 +6,7 @@ import { useStore } from "../../lib/store";
 import { formatDate } from "../../lib/time";
 import { useNotesOfDay } from "../../offline";
 import { EmptyState, LinkButton, MainAndSide, Panel } from "../../ui";
+import type { AttentionKind } from "../inbox/sections";
 import { useAttention } from "../inbox/useAttention";
 import { NotesSection } from "../ledger/notes/NotesStrip";
 import { ArrivalsPanel, AttentionPanel, NextArrivals } from "./AttentionPanel";
@@ -21,6 +22,8 @@ import type { useStoreHome } from "./useStoreHome";
 /** 要対応の予約と来店予定を合わせた行数。要対応が少ない日は、残りの行に来店予定を出す */
 const ROWS = 8;
 const MIN_ROOM = 3;
+/** 来店時刻を過ぎて、来店の登録が無い予約の種別 */
+const LATE = new Set<AttentionKind>(["late", "unattended"]);
 /** 副の列に出す «次の来店» の組数。隣の表が短いときは減らす */
 const nextCount = (attention: number) => (attention > 9 ? 5 : 3);
 
@@ -52,8 +55,13 @@ export function HomeBoard({
 		const listed = new Set(attention.map((one) => one.row?.id));
 		return (isPast ? visitsOf(state) : upcomingOf(state)).filter((row) => !listed.has(row.id));
 	}, [state, attention, isPast]);
-	// 要対応に出した予約も、来店の順番には入れる
-	const next = useMemo(() => upcomingOf(state).slice(0, nextCount(attention.length)), [state, attention.length]);
+	// 要対応に出した予約も、来店の順番には入れる。来店時刻を過ぎた未到着の予約だけは、要対応で扱う
+	const next = useMemo(() => {
+		const late = new Set(attention.filter((one) => one.kinds.some((kind) => LATE.has(kind))).map((one) => one.row?.id));
+		return upcomingOf(state)
+			.filter((row) => !late.has(row.id))
+			.slice(0, nextCount(attention.length));
+	}, [state, attention]);
 	const room = ROWS - Math.min(ROWS, attention.length);
 	const care = useMemo(() => careOf(state), [state]);
 	const courses = useMemo(() => coursesOf(state), [state]);

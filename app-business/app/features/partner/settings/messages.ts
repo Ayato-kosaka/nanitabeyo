@@ -116,7 +116,7 @@ export const posMessages = defineMessages(
 	},
 	{
 		title: "Point of sale (POS)",
-		lead: "Connect your POS tables and checks to the book.",
+		lead: "Connect your POS tables and checks to your bookings.",
 		none: "No POS connected",
 		connect: "Connect a POS",
 		cancel: "Cancel",

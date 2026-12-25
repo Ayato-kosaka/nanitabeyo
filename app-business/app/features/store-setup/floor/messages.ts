@@ -98,7 +98,7 @@ export const floorMessages = defineMessages(
 		moveDown: "{name} を下へ移動",
 		count: "{tables}卓・{seats}席",
 	},
-	{ lead: "Tables, party sizes and layout. Used by the book and online availability.", addTables: "Add tables" },
+	{ lead: "Tables, party sizes and layout. Used for bookings and online availability.", addTables: "Add tables" },
 );
 export const seatKindMessages = defineMessages<SeatKind>(
 	{

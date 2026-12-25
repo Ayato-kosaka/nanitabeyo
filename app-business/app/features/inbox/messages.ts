@@ -181,7 +181,7 @@ export const kindMessages = defineMessages<AttentionKind>(
 		unassigned: "No table",
 		reseated: "Seating changed",
 		blocked: "Blocked table",
-		unregistered: "Not in the book",
+		unregistered: "Not registered",
 	},
 );
 
@@ -316,7 +316,7 @@ export const codeMessages = defineMessages(
 			"The table on the POS bill is not linked to a table here. Mark the guest as seated, then link the table in Settings > POS.",
 		reservation_ambiguous:
 			"Two or more bookings match the bill opened on the POS. Pick the one that arrived and mark it as seated.",
-		reservation_not_found: "No booking matches the bill on the POS. Check the book.",
+		reservation_not_found: "No booking matches the bill on the POS. Check Bookings.",
 		table_occupied: "The POS opened a bill on a table where another guest is seated. Check the table.",
 		reopen_but_table_taken: "The POS cancelled a payment, but the next guest is already seated. Check the table.",
 		not_applied: "The bill on the POS could not be applied. Check the booking.",
@@ -330,7 +330,7 @@ export const codeMessages = defineMessages(
 		voice_last_minute: "AI phone: a question about a last-minute booking",
 		voice_duplicate: "AI phone: a booking that may be a duplicate",
 		voice_dropped: "The call with AI phone was cut off",
-		voice_unconfirmed: "The booking made by AI phone could not be confirmed. Check the book.",
+		voice_unconfirmed: "The booking made by AI phone could not be confirmed. Check Bookings.",
 		voice_other: "AI phone: a message was left",
 		voice_change_request: "AI phone: the guest wants to change the booking. It was not changed.",
 		voice_cancel_request: "AI phone: the guest wants to cancel the booking. It was not cancelled.",

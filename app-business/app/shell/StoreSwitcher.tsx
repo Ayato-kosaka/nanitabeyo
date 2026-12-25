@@ -20,7 +20,7 @@ export function StoreSwitcher() {
 	// スマホでは店舗名を優先する。本人確認の状況は「店舗ページ」に出る
 	const status = store.status === "unverified" && (
 		<span className="shrink-0 max-md:hidden">
-			<Badge tone="warn">{t("verify")}</Badge>
+			<Badge tone="warn">{shell("unverified")}</Badge>
 		</span>
 	);
 

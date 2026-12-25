@@ -33,7 +33,7 @@ export const embedMessages = defineMessages(
 		name: "お名前",
 	},
 	{
-		ledger: "Reservations",
+		ledger: "Bookings",
 		opening: "Opening the ledger",
 		failedTitle: "Couldn't open the ledger",
 		expired: "This link has expired. Close it and open it again from the register.",

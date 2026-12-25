@@ -199,7 +199,7 @@ export const wizardMessages = defineMessages(
 		title: "Set up your store",
 		skip: "Later",
 		next: "Next",
-		openLedger: "Open the book",
+		openLedger: "Open bookings",
 		publish: "Publish",
 		publishedTitle: "Your store is live",
 	},

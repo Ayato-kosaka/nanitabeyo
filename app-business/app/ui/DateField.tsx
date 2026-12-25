@@ -130,6 +130,7 @@ export function DateField({
 	const locale = useLocale();
 	const [isOpen, setIsOpen] = useState(false);
 	const isSmall = size === "s";
+	const hasYear = value.slice(0, 4) !== today.slice(0, 4);
 	const step = (label: string, days: number, icon: ReactNode) =>
 		isSmall ? (
 			<button
@@ -146,7 +147,7 @@ export function DateField({
 		);
 	const arrow = { "aria-hidden": true, className: isSmall ? "size-4" : "size-5" } as const;
 	return (
-		<div className={cx("flex items-center", isSmall ? "gap-1.5 max-md:flex-1" : "gap-0.5")}>
+		<div className={cx("flex items-center", isSmall ? "gap-1.5 max-md:flex-1 max-md:flex-wrap" : "gap-0.5")}>
 			{step(t("previousDay"), -1, <ChevronLeft {...arrow} />)}
 			<Popover.Root open={isOpen} onOpenChange={setIsOpen}>
 				<Popover.Trigger
@@ -159,7 +160,12 @@ export function DateField({
 									size === "title" ? "text-title font-bold" : "text-body font-semibold",
 								)
 					}>
-					<CalendarDays aria-hidden className={cx("text-ink-3", isSmall ? "size-4" : "size-5")} strokeWidth={1.75} />
+					<CalendarDays
+						aria-hidden
+						strokeWidth={1.75}
+						// 年まで書く日は、幅 360px で「本日」のボタンが切れるため、絵柄を省く
+						className={cx("text-ink-3", isSmall ? "size-4" : "size-5", hasYear && "max-[23.75rem]:hidden")}
+					/>
 					{formatDate(value, locale, today)}
 				</Popover.Trigger>
 				<Popover.Portal>
