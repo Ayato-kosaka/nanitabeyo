@@ -43,7 +43,9 @@ jest.mock(
 );
 
 jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
-jest.mock("@/hooks/useHaptics", () => ({ useHaptics: () => ({ selectionChanged: jest.fn(), lightImpact: jest.fn() }) }));
+jest.mock("@/hooks/useHaptics", () => ({
+	useHaptics: () => ({ selectionChanged: jest.fn(), lightImpact: jest.fn() }),
+}));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 
 /**
@@ -59,9 +61,7 @@ jest.mock("@/features/dishMedia/hooks/useDishMediaBackgroundImageResources", () 
 			imageStates: {},
 			resetImageStates: jest.fn(),
 			getBackgroundImageState: (id: string) =>
-				useDishMediaEntriesStore.getState().entriesByMediaId[id]
-					? { status: "ready", image: {} }
-					: { status: "idle" },
+				useDishMediaEntriesStore.getState().entriesByMediaId[id] ? { status: "ready", image: {} } : { status: "idle" },
 		}),
 	};
 });

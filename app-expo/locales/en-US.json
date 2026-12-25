@@ -373,7 +373,7 @@
 		},
 		"imageLoadFailed": "Failed to load image",
 		"tapToReload": "Tap to reload",
-		"headerTitle": "Recommended Dishes for You",
+		"headerTitle": "Recommended for you",
 		"subCopy": "Tap on a dish you like to find restaurants",
 		"accessibility": {
 			"blockDishCategory": "Remove {{title}} from recommendations",
@@ -597,8 +597,7 @@
 		"buttons": {
 			"postReview": "Post Review",
 			"postPhotoVideoReview": "Post Photo/Video",
-			"searchNearby": "Search in this area",
-			"openInGoogle": "Open in Google"
+			"searchNearby": "Search in this area"
 		},
 		"actions": {
 			"selectDishCategory": "Select dish category",
@@ -738,6 +737,7 @@
 		"detail": {
 			"title": "Restaurant details",
 			"openInGoogleMaps": "Open in Google Maps",
+			"googleMaps": "Google Maps",
 			"share": "Share this restaurant",
 			"access": {
 				"copy": "Copy address",
@@ -773,14 +773,13 @@
 			"reviews": {
 				"empty": {
 					"title": "No posts yet",
-					"description": "Once you log a dish here as eaten, it shows up in this tab."
+					"description": "Once you log a dish here as eaten, it shows up here."
 				},
 				"error": {
 					"title": "Couldn't load the posts"
 				}
 			},
 			"menu": {
-				"title": "Menu",
 				"soldOut": "Sold out today",
 				"askPrice": "Ask the restaurant for the price",
 				"contains": "Allergens: {{list}}",
@@ -842,7 +841,19 @@
 				"title": "Restaurant info"
 			},
 			"conditions": "See terms",
-			"moreBenefits": "+{{n}} more"
+			"moreBenefits": "+{{n}} more",
+			"dishes": {
+				"title": "Dishes at this restaurant",
+				"count": "{{n}}",
+				"all": "All",
+				"priceList": "Price list",
+				"official": "Official",
+				"mediaCount": "{{n}} photos"
+			},
+			"loadFailed": {
+				"info": "Couldn't load the restaurant's details.",
+				"coupon": "Couldn't load the coupon."
+			}
 		},
 		"report": {
 			"action": "Report incorrect info",
@@ -1593,7 +1604,8 @@
 		"late": "Running late?",
 		"lateMinutes": "{{n}} min",
 		"lateSent": "We've told the restaurant you'll be about {{n}} minutes late.",
-		"lateChoose": "How late will you be? We'll pass this on to the restaurant.",
+		"lateChoose": "Choose how late you will be.",
+		"lateSend": "Tell the restaurant I'll be {{n}} min late",
 		"changeTitle": "Change your booking",
 		"changeNow": "Now",
 		"changeTo": "New",
@@ -1638,7 +1650,7 @@
 		"cancelledShort": "Cancelled",
 		"noShowShort": "No visit recorded",
 		"practiceShort": "Practice",
-		"waitingShort": "Waiting for a table",
+		"waitingShort": "On the waitlist",
 		"waitTimes": "{{from}}–{{to}}",
 		"remove": "Remove from list",
 		"wish": {
@@ -1662,11 +1674,11 @@
 			"amount_off": "{{amount}} off your bill",
 			"percent_off": "{{n}}% off your bill",
 			"minSpend": "Bill of {{amount}} or more (tax included)",
-			"minSpendShort": "(min. {{amount}})",
 			"firstVisit": "First-time guests only",
 			"onceOnly": "Once per person",
 			"reuse": "Can be used again after {{n}} days",
 			"period": "For visits {{from}} – {{to}}",
+			"until": "Until {{date}}",
 			"attachedNote": "Show this screen when you pay",
 			"used": "Used",
 			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used.",

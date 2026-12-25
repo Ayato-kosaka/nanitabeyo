@@ -108,15 +108,19 @@ describe('店のページが見る «いま予約できるか»', () => {
   });
 
   it('受けていない店・知らない店・変な鍵は、どれも 200 の off', async () => {
-    const off = async (path: string) => {
+    const off = async (path: string, more = {}) => {
       const reply = await call('get', path);
-      expect([reply.status, reply.data]).toEqual([200, { state: 'off' }]);
+      expect([reply.status, reply.data]).toEqual([
+        200,
+        { state: 'off', ...more },
+      ]);
     };
     await off(at('', randomUUID()));
     await off(at('', "a'b"));
     await off(at('', 'no-such-store'));
+    // 登録のある店舗だけ、当日の営業時間の計算に使う時間帯を返す
     await settings({ web_enabled: false });
-    await off(at());
+    await off(at(), { timeZone: 'Asia/Tokyo' });
     await settings({ web_enabled: true });
     await api.db.stores.update({
       where: { id: store.storeId },

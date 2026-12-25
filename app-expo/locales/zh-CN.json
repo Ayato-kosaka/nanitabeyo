@@ -597,8 +597,7 @@
 		"buttons": {
 			"postReview": "发布评论",
 			"postPhotoVideoReview": "发布照片/视频",
-			"searchNearby": "在此区域搜索",
-			"openInGoogle": "在 Google 中打开"
+			"searchNearby": "在此区域搜索"
 		},
 		"actions": {
 			"selectDishCategory": "选择菜品类别",
@@ -738,6 +737,7 @@
 		"detail": {
 			"title": "餐厅详情",
 			"openInGoogleMaps": "在 Google 地图中打开",
+			"googleMaps": "Google 地图",
 			"share": "分享这家餐厅",
 			"access": {
 				"copy": "复制地址",
@@ -780,7 +780,6 @@
 				}
 			},
 			"menu": {
-				"title": "菜单",
 				"soldOut": "今日售罄",
 				"askPrice": "价格请向餐厅确认",
 				"contains": "过敏原：{{list}}",
@@ -842,7 +841,19 @@
 				"title": "店铺信息"
 			},
 			"conditions": "查看条件",
-			"moreBenefits": "另{{n}}项"
+			"moreBenefits": "另{{n}}项",
+			"dishes": {
+				"title": "这家餐厅的菜品",
+				"count": "{{n}}道",
+				"all": "全部",
+				"priceList": "价格一览",
+				"official": "官方",
+				"mediaCount": "{{n}}张"
+			},
+			"loadFailed": {
+				"info": "无法加载餐厅信息。",
+				"coupon": "无法加载优惠券。"
+			}
 		},
 		"report": {
 			"action": "信息有误",
@@ -1593,7 +1604,8 @@
 		"late": "可能会迟到吗？",
 		"lateMinutes": "{{n}} 分钟",
 		"lateSent": "已告知餐厅您约晚 {{n}} 分钟到。",
-		"lateChoose": "大约会晚多久？会直接转告餐厅。",
+		"lateChoose": "请选择会晚多久。",
+		"lateSend": "告知餐厅会晚 {{n}} 分钟",
 		"changeTitle": "更改预订",
 		"changeNow": "目前",
 		"changeTo": "更改后",
@@ -1638,7 +1650,7 @@
 		"cancelledShort": "已取消",
 		"noShowShort": "没有到店记录",
 		"practiceShort": "练习用",
-		"waitingShort": "等候空位",
+		"waitingShort": "候补中",
 		"waitTimes": "{{from}}–{{to}}",
 		"remove": "从列表中移除",
 		"wish": {
@@ -1662,11 +1674,11 @@
 			"amount_off": "结账立减{{amount}}",
 			"percent_off": "结账优惠{{n}}%",
 			"minSpend": "消费满{{amount}}（含税）",
-			"minSpendShort": "（满{{amount}}）",
 			"firstVisit": "仅限首次到店",
 			"onceOnly": "每人限用1次",
 			"reuse": "上次使用后{{n}}天可再次使用",
 			"period": "到店日 {{from}}〜{{to}}",
+			"until": "{{date}}截止",
 			"attachedNote": "结账时请出示此页面",
 			"used": "已使用",
 			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。",

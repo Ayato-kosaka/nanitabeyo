@@ -62,9 +62,7 @@ import {
 const RESTAURANT_ID = "22222222-2222-4222-8222-222222222222";
 
 /** 値を伴う項目（`closed` 以外）。定数から引く */
-const FIELDS_WITH_VALUE = RESTAURANT_REPORT_FIELDS.filter(
-	(f) => !RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE.includes(f),
-);
+const FIELDS_WITH_VALUE = RESTAURANT_REPORT_FIELDS.filter((f) => !RESTAURANT_REPORT_FIELDS_WITHOUT_VALUE.includes(f));
 
 const findByTestID = (renderer: ReactTestRenderer, testID: string) =>
 	renderer.root.findAll((node) => node.props?.testID === testID)[0];
@@ -93,12 +91,7 @@ const renderSheet = (onClose = jest.fn()) => {
 	let renderer!: ReactTestRenderer;
 	act(() => {
 		renderer = TestRenderer.create(
-			<ReportRestaurantSheet
-				visible
-				restaurantId={RESTAURANT_ID}
-				restaurantName="エビデンス食堂"
-				onClose={onClose}
-			/>,
+			<ReportRestaurantSheet visible restaurantId={RESTAURANT_ID} restaurantName="エビデンス食堂" onClose={onClose} />,
 		);
 	});
 	return renderer;
@@ -131,7 +124,9 @@ describe("ReportRestaurantSheet", () => {
 	it("選択肢の並びは shared の定数と同じ順序", () => {
 		const renderer = renderSheet();
 		const rendered = renderer.root
-			.findAll((node) => typeof node.props?.testID === "string" && node.props.testID.startsWith("restaurant-report-field-"))
+			.findAll(
+				(node) => typeof node.props?.testID === "string" && node.props.testID.startsWith("restaurant-report-field-"),
+			)
 			.map((node) => node.props.testID.replace("restaurant-report-field-", ""));
 		// composite と host で同じ testID が 2 回見つかるので重複を落とす
 		expect([...new Set(rendered)]).toEqual([...RESTAURANT_REPORT_FIELDS]);

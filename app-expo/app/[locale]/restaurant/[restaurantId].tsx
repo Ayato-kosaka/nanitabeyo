@@ -58,10 +58,19 @@ export default function RestaurantDetailScreen() {
 	const [round, setRound] = useState(0);
 	const [restaurant, setRestaurant] = useState<RestaurantEntry | undefined>(undefined);
 	// #1666 営業時間。取れていない・持っていない店では null で、表示側が欄ごと出さない
-	const openingHours = useRestaurantOpeningHours(restaurantId);
+	const {
+		hours: openingHours,
+		hasFailed: hasHoursFailed,
+		reload: reloadHours,
+	} = useRestaurantOpeningHours(restaurantId);
 	// #2194 住所・電話・SNS と、店舗が自分で登録した内容。使っていない店舗では 1 件も問い合わせず null が返る
 	const profile = useRestaurantProfile(restaurantId);
 	const store = useStorePage(restaurantId, profile, fromPostId);
+	/** 取得できなかったものだけを、もう一度取得する */
+	const handleRetryParts = () => {
+		if (hasHoursFailed) reloadHours();
+		store.retry();
+	};
 
 	/**
 	 * #1386 【設計】戻る導線。履歴があれば back（出発点の地図・店舗選択がマウントされたまま
@@ -207,7 +216,6 @@ export default function RestaurantDetailScreen() {
 							onPress={handleShareRestaurant}
 							accessibilityRole="button"
 							accessibilityLabel={i18n.t("Restaurant.detail.share")}
-							hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
 							testID="restaurant-detail-share-button">
 							<Share2 size={22} color={colors.textPrimary} />
 						</TouchableOpacity>
@@ -242,7 +250,10 @@ export default function RestaurantDetailScreen() {
 					restaurantEntry={restaurant}
 					openingHours={openingHours}
 					profile={profile.profile}
-					store={store}
+					store={store.page}
+					isStorePending={store.isPending}
+					failure={store.hasCouponFailed ? "coupon" : store.hasFailed || hasHoursFailed ? "info" : null}
+					onRetry={handleRetryParts}
 					openCouponId={coupon}
 					onStoreAction={handleStoreAction}
 				/>
@@ -257,7 +268,8 @@ const createStyles = (c: Palette) =>
 			flex: 1,
 			backgroundColor: c.surface,
 		},
-		shareButton: { padding: 4 },
+		// ブラウザーでは hitSlop が効かない。見た目の位置を変えずに、押せる範囲を 48 にする
+		shareButton: { padding: 13, margin: -9 },
 		loadingContainer: {
 			flex: 1,
 			justifyContent: "center",

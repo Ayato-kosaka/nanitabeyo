@@ -44,7 +44,7 @@ export function BottomSheet({ title, onClose, children, footer, testID }: Props)
 						</BalancedText>
 						<TouchableOpacity
 							onPress={onClose}
-							hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+							style={styles.close}
 							accessibilityRole="button"
 							accessibilityLabel={i18n.t("Common.close")}
 							testID={testID ? `${testID}-close` : undefined}>
@@ -89,6 +89,8 @@ const createStyles = (c: Palette) =>
 			paddingBottom: 12,
 		},
 		title: { flex: 1, fontSize: 17, lineHeight: 24, fontWeight: "700", color: c.textPrimaryAlt },
+		// ブラウザーでは hitSlop が効かない。見た目の位置を変えずに、押せる範囲を 44 にする
+		close: { width: 44, height: 44, margin: -11, alignItems: "center", justifyContent: "center" },
 		body: { flexShrink: 1 },
 		footer: { paddingHorizontal: 16, paddingTop: 12 },
 	});

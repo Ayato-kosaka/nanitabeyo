@@ -598,8 +598,7 @@
 		"buttons": {
 			"postReview": "리뷰 게시",
 			"postPhotoVideoReview": "사진/동영상 게시",
-			"searchNearby": "이 지역에서 검색",
-			"openInGoogle": "Google에서 열기"
+			"searchNearby": "이 지역에서 검색"
 		},
 		"actions": {
 			"selectDishCategory": "요리 카테고리 선택",
@@ -738,6 +737,7 @@
 		"detail": {
 			"title": "매장 상세",
 			"openInGoogleMaps": "Google 지도에서 열기",
+			"googleMaps": "Google 지도",
 			"share": "이 매장 공유",
 			"access": {
 				"copy": "주소 복사",
@@ -773,14 +773,13 @@
 			"reviews": {
 				"empty": {
 					"title": "아직 게시물이 없습니다",
-					"description": "이 가게의 음식을 «먹었어요»로 기록하면 여기에 표시됩니다."
+					"description": "이 매장의 음식을 «먹었어요»로 기록하면 여기에 표시됩니다."
 				},
 				"error": {
 					"title": "게시물을 불러오지 못했습니다"
 				}
 			},
 			"menu": {
-				"title": "메뉴",
 				"soldOut": "오늘은 품절",
 				"askPrice": "가격은 매장에 확인해 주세요",
 				"contains": "알레르기: {{list}}",
@@ -842,7 +841,19 @@
 				"title": "매장 정보"
 			},
 			"conditions": "조건 보기",
-			"moreBenefits": "외 {{n}}건"
+			"moreBenefits": "외 {{n}}건",
+			"dishes": {
+				"title": "이 매장의 요리",
+				"count": "{{n}}개",
+				"all": "전체",
+				"priceList": "가격표",
+				"official": "공식",
+				"mediaCount": "{{n}}장"
+			},
+			"loadFailed": {
+				"info": "매장 정보를 불러오지 못했습니다.",
+				"coupon": "쿠폰을 불러오지 못했습니다."
+			}
 		},
 		"report": {
 			"action": "정보가 달라요",
@@ -1593,7 +1604,8 @@
 		"late": "늦을 것 같나요?",
 		"lateMinutes": "{{n}}분",
 		"lateSent": "{{n}}분 정도 늦는다고 매장에 전했습니다.",
-		"lateChoose": "얼마나 늦나요? 매장에 그대로 전해 드립니다.",
+		"lateChoose": "늦는 시간을 선택해 주세요.",
+		"lateSend": "{{n}}분 늦는다고 매장에 알리기",
 		"changeTitle": "예약 변경",
 		"changeNow": "지금 예약",
 		"changeTo": "변경 후",
@@ -1638,7 +1650,7 @@
 		"cancelledShort": "취소됨",
 		"noShowShort": "방문 기록 없음",
 		"practiceShort": "연습용",
-		"waitingShort": "빈자리 대기 중",
+		"waitingShort": "대기 중",
 		"waitTimes": "{{from}}~{{to}}",
 		"remove": "목록에서 지우기",
 		"wish": {
@@ -1662,11 +1674,11 @@
 			"amount_off": "결제 금액에서 {{amount}} 할인",
 			"percent_off": "결제 금액에서 {{n}}% 할인",
 			"minSpend": "결제 금액 {{amount}} 이상 (세금 포함)",
-			"minSpendShort": "({{amount}} 이상)",
 			"firstVisit": "첫 방문 고객 한정",
 			"onceOnly": "1인 1회 한정",
 			"reuse": "마지막 사용 후 {{n}}일이 지나면 다시 사용 가능",
 			"period": "방문일 {{from}}〜{{to}}",
+			"until": "{{date}}까지",
 			"attachedNote": "결제 시 이 화면을 보여 주세요",
 			"used": "사용함",
 			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다.",

@@ -24,7 +24,9 @@ jest.mock("@/hooks/useHaptics", () => ({
 	useHaptics: () => ({ lightImpact: jest.fn(), mediumImpact: jest.fn(), selectionChanged: jest.fn() }),
 }));
 jest.mock("@/hooks/useContentWidth", () => ({ useContentWidth: () => 390 }));
-jest.mock("@expo/react-native-action-sheet", () => ({ useActionSheet: () => ({ showActionSheetWithOptions: jest.fn() }) }));
+jest.mock("@expo/react-native-action-sheet", () => ({
+	useActionSheet: () => ({ showActionSheetWithOptions: jest.fn() }),
+}));
 jest.mock("../hooks/useDishMediaActions", () => ({
 	useDishMediaActions: () => ({ openInGoogleMaps: jest.fn(), shareRestaurant: jest.fn() }),
 }));
@@ -150,10 +152,9 @@ function render(ids: string[]) {
 
 // ホスト要素だけ数える（React 要素とホストの二重計上を避ける）
 const countCells = (renderer: ReactTestRenderer, id: string, state: "active" | "idle") =>
-	renderer.root.findAll(
-		(node) => typeof node.type === "string" && node.props?.testID === `cell:${id}:${state}`,
-		{ deep: true },
-	).length;
+	renderer.root.findAll((node) => typeof node.type === "string" && node.props?.testID === `cell:${id}:${state}`, {
+		deep: true,
+	}).length;
 
 describe("#1729 お店提案のカルーセル", () => {
 	beforeEach(() => {

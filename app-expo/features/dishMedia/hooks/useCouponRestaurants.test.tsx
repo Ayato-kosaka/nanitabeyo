@@ -46,7 +46,7 @@ describe("#2197 店舗ごとの特典の内容", () => {
 			],
 		});
 		const benefits = await read(["a", "b", "c"]);
-		expect(benefits.get("a")).toMatchObject({ benefit: "会計から10%引き", condition: "（￥5,000以上）" });
+		expect(benefits.get("a")).toMatchObject({ benefit: "会計から10%引き", condition: "会計￥5,000以上（税込）" });
 		expect(benefits.get("b")).toMatchObject({ benefit: "会計から￥500引き", condition: null });
 		// 必要な会計額を返さない版の API でも、内容は表示する
 		expect(benefits.get("c")).toEqual({ couponId: undefined, benefit: "初回限定 ビール1杯無料", condition: null });

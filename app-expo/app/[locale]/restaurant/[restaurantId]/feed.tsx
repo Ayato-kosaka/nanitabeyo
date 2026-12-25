@@ -1,7 +1,7 @@
 /*
 このファイルの責務
 - 店詳細のレビュー一覧（グリッド）から開くフィードを «画面» として提供する。
-- 表示開始位置（`initialIndex`）を URL パラメータで受け取る。
+- 表示開始位置（`initialIndex`）と、並べる料理（`dish`）を URL パラメータで受け取る。
 - ストアにエントリが無い着地（URL 直リンク / リロード）では自分で初回読み込みを行う。
 - 閉じる導線（× / ハードウェアバック / ブラウザバック）で店詳細へ帰す。
 
@@ -37,7 +37,12 @@ import { shallow } from "zustand/shallow";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function RestaurantFeedScreen() {
-	const { restaurantId, initialIndex } = useLocalSearchParams<{ restaurantId: string; initialIndex?: string }>();
+	const { restaurantId, initialIndex, dish } = useLocalSearchParams<{
+		restaurantId: string;
+		initialIndex?: string;
+		/** #2235 料理の一覧から開いた場合の `dishes.id`。その料理の投稿だけを並べる */
+		dish?: string;
+	}>();
 	const insets = useSafeAreaInsets();
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
@@ -111,10 +116,7 @@ export default function RestaurantFeedScreen() {
 			</View>
 
 			{ids.length > 0 ? (
-				<FeedDishMediaViewer
-					initialIndex={isNaN(startIndex) ? 0 : startIndex}
-					entriesKey={entriesKey}
-				/>
+				<FeedDishMediaViewer initialIndex={isNaN(startIndex) ? 0 : startIndex} entriesKey={entriesKey} dishId={dish} />
 			) : isLoading || (!hasFetchedInitial && !error) ? (
 				<View style={styles.centered} testID="restaurant-feed-loading">
 					<LoadingIndicator size="large" />

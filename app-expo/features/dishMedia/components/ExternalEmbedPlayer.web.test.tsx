@@ -45,9 +45,9 @@ describe("#1641 web の高速パス", () => {
 		const tree = render("not_playable");
 		expect(iframeCount(tree)).toBe(0);
 		// 代わりに «Instagram で見る» の導線へ落ちている
-		expect(
-			tree.root.findAllByProps({ testID: "external-embed-known-not-playable-instagram" }).length,
-		).toBeGreaterThan(0);
+		expect(tree.root.findAllByProps({ testID: "external-embed-known-not-playable-instagram" }).length).toBeGreaterThan(
+			0,
+		);
 	});
 
 	/*

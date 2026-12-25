@@ -598,8 +598,7 @@
 		"buttons": {
 			"postReview": "نشر مراجعة",
 			"postPhotoVideoReview": "نشر صورة/فيديو",
-			"searchNearby": "ابحث في هذه المنطقة",
-			"openInGoogle": "فتح في Google"
+			"searchNearby": "ابحث في هذه المنطقة"
 		},
 		"actions": {
 			"selectDishCategory": "اختر فئة الطبق",
@@ -738,6 +737,7 @@
 		"detail": {
 			"title": "تفاصيل المطعم",
 			"openInGoogleMaps": "الفتح في خرائط Google",
+			"googleMaps": "خرائط Google",
 			"share": "مشاركة هذا المطعم",
 			"access": {
 				"copy": "نسخ العنوان",
@@ -773,14 +773,13 @@
 			"reviews": {
 				"empty": {
 					"title": "لا توجد منشورات بعد",
-					"description": "بمجرد تسجيل طبق من هنا على أنه «تناولته»، سيظهر في هذا التبويب."
+					"description": "بمجرد تسجيل طبق من هنا على أنه «تناولته»، سيظهر هنا."
 				},
 				"error": {
 					"title": "تعذّر تحميل المنشورات"
 				}
 			},
 			"menu": {
-				"title": "قائمة الطعام",
 				"soldOut": "نفد اليوم",
 				"askPrice": "اسأل المطعم عن السعر",
 				"contains": "مسببات الحساسية: {{list}}",
@@ -842,7 +841,19 @@
 				"title": "معلومات المطعم"
 			},
 			"conditions": "عرض الشروط",
-			"moreBenefits": "+{{n}} أخرى"
+			"moreBenefits": "+{{n}} أخرى",
+			"dishes": {
+				"title": "أطباق هذا المطعم",
+				"count": "{{n}}",
+				"all": "الكل",
+				"priceList": "قائمة الأسعار",
+				"official": "رسمي",
+				"mediaCount": "{{n}} صور"
+			},
+			"loadFailed": {
+				"info": "تعذّر تحميل معلومات المطعم.",
+				"coupon": "تعذّر تحميل القسيمة."
+			}
 		},
 		"report": {
 			"action": "هذه المعلومة غير صحيحة",
@@ -1593,7 +1604,8 @@
 		"late": "هل ستتأخر؟",
 		"lateMinutes": "{{n}} دقيقة",
 		"lateSent": "أخبرنا المطعم أنك ستتأخر نحو {{n}} دقيقة.",
-		"lateChoose": "كم ستتأخر؟ سنخبر المطعم بذلك.",
+		"lateChoose": "اختر مدة التأخر.",
+		"lateSend": "إبلاغ المطعم بالتأخر {{n}} دقيقة",
 		"changeTitle": "تغيير الحجز",
 		"changeNow": "الآن:",
 		"changeTo": "الجديد:",
@@ -1638,7 +1650,7 @@
 		"cancelledShort": "ملغى",
 		"noShowShort": "لا يوجد سجل زيارة",
 		"practiceShort": "للتجربة",
-		"waitingShort": "في انتظار طاولة",
+		"waitingShort": "في قائمة الانتظار",
 		"waitTimes": "{{from}}–{{to}}",
 		"remove": "إزالة من القائمة",
 		"wish": {
@@ -1662,11 +1674,11 @@
 			"amount_off": "خصم {{amount}} من الفاتورة",
 			"percent_off": "خصم {{n}}% من الفاتورة",
 			"minSpend": "فاتورة بقيمة {{amount}} أو أكثر (شاملة الضريبة)",
-			"minSpendShort": "(حد أدنى {{amount}})",
 			"firstVisit": "للزوار لأول مرة فقط",
 			"onceOnly": "مرة واحدة لكل شخص",
 			"reuse": "يمكن استخدامها مجددًا بعد {{n}} يومًا",
 			"period": "للزيارات من {{from}} إلى {{to}}",
+			"until": "حتى {{date}}",
 			"attachedNote": "أظهر هذه الشاشة عند الدفع",
 			"used": "مستخدمة",
 			"outOfPeriod": "أصبح تاريخ زيارتك خارج فترة القسيمة، لذلك لا يمكن استخدامها.",

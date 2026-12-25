@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from "react";
-import { Text, TouchableOpacity, StyleSheet, View } from "react-native";
+import { Platform, Text, TouchableOpacity, StyleSheet, View } from "react-native";
 import { BalancedText } from "@/components/BalancedText";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -20,6 +20,7 @@ import { profileSavedDishCategoriesEntriesKey } from "@/features/profile/tabs/Sa
 import i18n from "@/lib/i18n";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 import { type DishCategoryImageResourceState } from "@/features/dishCategories/hooks/useDishCategoryImageResources";
+import { chipWidths } from "@/features/dishCategories/lib/chipWidths";
 import type { DishCategoriesTutorialTargetRefs } from "@/features/tutorial/types/spotlight";
 import { DishCategoryVisualCard } from "./DishCategoryVisualCard";
 import type { CardRect } from "./DishCategoryCardExpandTransition";
@@ -32,6 +33,15 @@ export type DishCategoryDeepDiveOption = {
 };
 
 export const DISH_CATEGORY_CARD_CTA_OVERHANG = 14;
+
+/** `DishCategoryVisualCard` の内側の余白 */
+const CARD_PADDING = 24;
+const CHIP_FONT_SIZE = 13;
+const CHIP_GAP = 8;
+/** チップの枠 1 と左右の余白 1 */
+const CHIP_INSET = 4;
+/** 3 件のチップの行の幅（カードの内側に対する割合）。通常の幅に収まらない言語だけ、上限まで広げる */
+const CHIP_ROW_RATIO = { usual: Platform.OS === "web" ? 0.76 : 0.94, max: 0.94 };
 
 export const DishCategoryCard = ({
 	item,
@@ -90,6 +100,15 @@ export const DishCategoryCard = ({
 
 	// #973【設計】3件表示時は折り返さず1行に収める。1〜2件は内容幅で主CTAより確実に小さく見せる
 	const isThreeDeepDiveChips = deepDiveOptions.length >= 3;
+	const chipRowOf = (ratio: number) => (cardWidth - CARD_PADDING * 2) * ratio - CHIP_GAP * (deepDiveOptions.length - 1);
+	const deepDiveChipWidths = isThreeDeepDiveChips
+		? chipWidths(
+				deepDiveOptions.map(({ label }) => label),
+				[chipRowOf(CHIP_ROW_RATIO.usual), chipRowOf(CHIP_ROW_RATIO.max)],
+				CHIP_FONT_SIZE,
+				CHIP_INSET,
+			)
+		: [];
 
 	/**
 	 * #1205 【修正】トピック保存/解除の多重実行を防ぐ同期ガード。
@@ -261,10 +280,13 @@ export const DishCategoryCard = ({
 												<View style={styles.deepDiveTitleLine} />
 											</View>
 											<View style={[styles.deepDiveChips, isThreeDeepDiveChips && styles.deepDiveChipsRow]}>
-												{deepDiveOptions.map((option) => (
+												{deepDiveOptions.map((option, index) => (
 													<TouchableOpacity
 														key={option.key}
-														style={[styles.deepDiveChip, isThreeDeepDiveChips && styles.deepDiveChipThird]}
+														style={[
+															styles.deepDiveChip,
+															isThreeDeepDiveChips && [styles.deepDiveChipThird, { width: deepDiveChipWidths[index] }],
+														]}
 														hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
 														onPress={(event) => {
 															event.stopPropagation();
@@ -438,14 +460,13 @@ const createStyles = (c: Palette) =>
 			maxWidth: "76%",
 			gap: 8,
 		},
-		// #973【設計】3件時は折り返さず1行に収める。flex:1による均等割りはWebでチップが
-		// 不当に縮み文字が視認できなくなる問題があったため、固定%幅＋定幅の行コンテナに戻した
+		// #973【設計】3件時は、`flex: 1` による均等割りにしない（Webでチップが縮み、文字が読めなくなった）。
+		// チップごとの幅は `chipWidths` が決め、行の幅はその合計になる。
+		// `maxWidth: undefined` は、Webでは上の 76% を打ち消さない
 		deepDiveChipsRow: {
 			flexWrap: "nowrap",
-			alignSelf: "center",
-			justifyContent: "space-between",
-			width: "94%",
-			maxWidth: undefined,
+			maxWidth: "100%",
+			gap: CHIP_GAP,
 		},
 		deepDiveChip: {
 			borderWidth: 1,
@@ -459,8 +480,6 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 		},
 		deepDiveChipThird: {
-			width: "31%",
-			// 「Tranquille」のような長い 1 語が、幅 360 でも途中で折れない余白にする
 			paddingHorizontal: 1,
 		},
 		deepDiveChipText: {
@@ -468,7 +487,7 @@ const createStyles = (c: Palette) =>
 			alignSelf: "stretch",
 			// 料理写真の上に載る文字なのでテーマで振らない
 			color: FixedColors.onMedia,
-			fontSize: 13,
+			fontSize: CHIP_FONT_SIZE,
 			fontWeight: "800",
 			textAlign: "center",
 			textShadowColor: "rgba(0, 0, 0, 0.7)",

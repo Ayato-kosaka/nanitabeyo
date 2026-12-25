@@ -12,6 +12,7 @@
 //   3. 空の面に **投稿ボタンを置かない**（#1629 でオーナーが «写真・動画を投稿» を
 //      この画面から外し、投稿は «食べたを記録» へ 1 本化すると決めている）
 import React from "react";
+import { View } from "react-native";
 import TestRenderer, { type ReactTestRenderer } from "react-test-renderer";
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key, locale: "ja-JP" } }));
@@ -96,15 +97,27 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 		expect(exists(renderer, "restaurant-reviews-empty")).toBe(false);
 	});
 
-	it("⚠️ メニューを先に開くかが決まっていないうちは出さない（#2235。空の表示が一瞬だけ見えるのを防ぐ）", () => {
+	it("⚠️ 何を並べるかが決まっていないうちは出さない（#2235。空の表示が一瞬だけ見えるのを防ぐ）", () => {
 		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
-		expect(exists(render({ isEmptyPending: true }), "restaurant-reviews-empty")).toBe(false);
+		expect(exists(render({ isPending: true }), "restaurant-reviews-empty")).toBe(false);
 	});
 
-	it("「メニュー」の行を表示している間は出さない（#2235）", () => {
+	it("登録した料理がある店舗では、投稿が 0 件でも出さない（#2235）", () => {
 		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: true, error: null };
-		const rows = [{ key: "menu", element: <React.Fragment /> }];
-		expect(exists(render({ rows }), "restaurant-reviews-empty")).toBe(false);
+		const dishRows = () => [{ key: "cards", element: <View testID="cards" /> }];
+		const renderer = render({ dishRows });
+		expect(exists(renderer, "cards")).toBe(true);
+		expect(exists(renderer, "restaurant-reviews-empty")).toBe(false);
+		expect(exists(render({ dishRows: () => [] }), "restaurant-reviews-empty")).toBe(true);
+	});
+
+	it("投稿を取得できなくても、登録した料理は表示し、その下に再試行を出す。押すと、ほかの内容も取得し直す（#2235）", () => {
+		mockStoreState = { ids: [], isLoading: false, hasFetchedInitial: false, error: "boom" };
+		const onRefresh = jest.fn();
+		const renderer = render({ dishRows: () => [{ key: "cards", element: <View testID="cards" /> }], onRefresh });
+		expect(exists(renderer, "cards")).toBe(true);
+		TestRenderer.act(() => renderer.root.findAllByProps({ testID: "restaurant-reviews-retry" })[0]!.props.onPress());
+		expect(onRefresh).toHaveBeenCalledTimes(1);
 	});
 
 	it("⚠️ 失敗したときは空と別の面を出す（通信が落ちただけなのに «投稿が無い» と読ませない）", () => {

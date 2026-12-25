@@ -212,6 +212,8 @@ describe("Palette（#1509 絶対条件: ライトの色を 1 つも変えない�
 		textSecondary: "#6B7280",
 		textSecondaryAlt: "#4B5563",
 		textTertiary: "#9CA3AF",
+		// #2235 クーポンの地。新しい画面だけで使う（既存の値は変えていない）
+		couponTint: "#FFF4D0",
 		// #1469 で追加（light は #1469 の画面に書かれていたリテラルの写し。出典は Palette.ts のコメント）
 		textSecondaryStrong: "#374151",
 		textMuted: "#666666",

@@ -26,7 +26,7 @@ const RESTAURANT_ID = "restaurant-1666";
 const seen: (unknown | null)[] = [];
 
 function Probe({ restaurantId }: { restaurantId?: string }) {
-	const hours = useRestaurantOpeningHours(restaurantId);
+	const { hours } = useRestaurantOpeningHours(restaurantId);
 	seen.push(hours);
 	return <Text>{hours ? "loaded" : "empty"}</Text>;
 }
@@ -57,9 +57,7 @@ describe("#1666 useRestaurantOpeningHours", () => {
 		このアプリは #1629 で «リクエストの洪水» による 40 秒問題を踏んでいる。
 		店舗詳細を開くたびに営業時間を無限に引くのは、同じ形の事故である。
 		*/
-		mockCallBackend.mockImplementation(() =>
-			Promise.resolve({ days: [], sources: [], fetchedAt: null }),
-		);
+		mockCallBackend.mockImplementation(() => Promise.resolve({ days: [], sources: [], fetchedAt: null }));
 		await render(RESTAURANT_ID);
 
 		expect(mockCallBackend).toHaveBeenCalledTimes(1);

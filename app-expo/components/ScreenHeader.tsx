@@ -57,7 +57,6 @@ export function ScreenHeader({
 				onPress={onPressBack}
 				accessibilityRole="button"
 				accessibilityLabel={i18n.t("Common.back")}
-				hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
 				testID={backTestID}>
 				<ChevronLeft size={24} color={colors.textPrimary} />
 			</TouchableOpacity>
@@ -91,9 +90,11 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "space-between",
 		},
+		// ブラウザーでは hitSlop が効かない。見た目の位置を変えずに、押せる範囲を 48 にする
 		backButton: {
-			padding: 4,
-			marginRight: 8,
+			padding: 12,
+			margin: -8,
+			marginRight: 0,
 		},
 		title: {
 			fontSize: 18,

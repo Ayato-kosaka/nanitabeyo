@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { Pressable, View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronRight, Gift } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import VideoPlayer from "../../../components/VideoPlayer";
@@ -38,10 +37,9 @@ import { type DishMediaBackgroundImageState } from "@/features/dishMedia/hooks/u
 import { getDishMediaBackgroundImageUri } from "@/features/dishMedia/utils/backgroundImage";
 // #1509 全画面メディアの上の文字・黒背景は「常に同じ見え方」が仕様のため、テーマ非追従の FixedColors を使う
 import { FixedColors } from "@/constants/Palette";
-import { mediaIconShadow, mediaTextShadow } from "@/constants/mediaStyles";
+import { mediaTextShadow } from "@/constants/mediaStyles";
 import { BalancedText } from "@/components/BalancedText";
-import { withWritingDirection } from "@/features/restaurant/lib/writingDirection";
-import { isRtlLocale } from "@/lib/rtlLocales";
+import { CouponTicket } from "@/features/booking/components/CouponTicket";
 
 interface DishMediaContentProps {
 	id: string;
@@ -407,7 +405,7 @@ export default function DishMediaContent({
 			{/* #2234 【設計】白い皿・木目のような明るい写真でも、上部と下部の文字を読めるようにする。
 			    文字を箱に入れると写真より目立つため、写真の側を暗くする。主役は写真なので、暗くするのは文字のある
 			    範囲だけにとどめ、カードの高さの 3 割以上は写真のまま残す。
-			    上側の高さは、見出しの下端（店舗名が 2 行の店舗・特典の無い店舗で変わる）に合わせる。
+			    上側の高さは、見出しの下端（店舗名が 2 行の店舗で変わる）に合わせる。
 			    右の操作列のために下側を高くしない。操作の文字は、影と太さで読めるようにする（ActionButtons） */}
 			<LinearGradient
 				pointerEvents="none"
@@ -470,33 +468,33 @@ export default function DishMediaContent({
 
 			{/* Top Header */}
 			<GestureDetector gesture={headerGesture}>
-				<View
-					style={styles.topHeader}
-					onLayout={measureHeader}
-					testID={isActive ? "dish-media-header-active" : "dish-media-header"}>
-					<BalancedText style={styles.menuName}>{getTitle(dishMediaEntry)}</BalancedText>
-					{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
+				<View style={styles.topHeader} testID={isActive ? "dish-media-header-active" : "dish-media-header"}>
+					{/* クーポン券は自分の地を持つため、写真を暗くする範囲（measureHeader）に含めない */}
+					<View onLayout={measureHeader}>
+						<BalancedText style={styles.menuName}>{getTitle(dishMediaEntry)}</BalancedText>
+						{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
 					    平均評価はレビュー数が少ないフェーズでは目安として機能しないため表示しない */}
-					{/* #1774 価格帯はここに出す。API は前から返していたが、**読む画面が無かった**。
+						{/* #1774 価格帯はここに出す。API は前から返していたが、**読む画面が無かった**。
 					    根拠（価格つきレビュー3件以上・通貨が定まる）が無ければ何も描かない。
 					    ⚠️ «3件未満なら» のような条件をここへ書かないこと。判定は
 					    shared/utils/priceBand.ts が唯一の置き場で、ここは値の有無だけを見る */}
-					{/* #2197 店舗から報酬や無料の提供を受けた投稿の「PR」。再生中は常に表示する（法令上の表示）。
+						{/* #2197 店舗から報酬や無料の提供を受けた投稿の「PR」。再生中は常に表示する（法令上の表示）。
 					    #2234 店舗名の位置が投稿ごとに変わらないよう、価格帯の行の先頭に置く */}
-					<GestureDetector gesture={prGesture}>
-						<View style={styles.priceRow}>
-							<PrButton sponsorship={dishMediaEntry.dish_media.sponsorship}>
-								<DishPriceBand
-									priceBand={dishMediaEntry.dish.priceBand}
-									style={styles.priceBandText}
-									testID="dish-media-price-band"
-								/>
-							</PrButton>
-						</View>
-					</GestureDetector>
-					{/* #2234 【設計】特典は、店舗名・価格帯と同じ «影つきの白い文字» で内容だけを書く。
-					    料理の写真が主役のため、箱や地色で目立たせず、1 行に収める。長い名称は省略し、必要な会計額は残す。
-					    名称・期間などの全文は、押して開くクーポンの一覧で読める */}
+						<GestureDetector gesture={prGesture}>
+							<View style={styles.priceRow}>
+								<PrButton sponsorship={dishMediaEntry.dish_media.sponsorship}>
+									<DishPriceBand
+										priceBand={dishMediaEntry.dish.priceBand}
+										style={styles.priceBandText}
+										testID="dish-media-price-band"
+									/>
+								</PrButton>
+							</View>
+						</GestureDetector>
+					</View>
+					{/* #2234 【設計】クーポンは、券の形と「クーポン」の語で示す。文字だけの 1 行では、価格帯の続きに見えて
+					    クーポンと分からない。写真を隠す面積を抑えるため、幅は内容に合わせる。
+					    期間などの全文は、押して開くクーポンの一覧で読める */}
 					{benefit !== undefined && (
 						<View style={styles.benefitRow} pointerEvents="box-none" testID="dish-media-benefit-row">
 							<GestureDetector gesture={benefitGesture}>
@@ -505,28 +503,17 @@ export default function DishMediaContent({
 									onPress={() => openRestaurant(benefit.couponId)}
 									disabled={!opensRestaurantFromHeader}
 									accessibilityRole="link"
-									accessibilityLabel={[benefit.benefit, benefit.condition].filter(Boolean).join(" ")}
+									accessibilityLabel={[i18n.t("Booking.coupon.title"), benefit.benefit, benefit.condition]
+										.filter(Boolean)
+										.join(" ")}
 									accessibilityHint={i18n.t("Restaurant.detail.conditions")}
 									testID={isActive ? "dish-media-benefit-active" : "dish-media-benefit"}>
-									<View style={styles.benefitIcon}>
-										<Gift size={14} color={FixedColors.onMedia} strokeWidth={2.25} />
-									</View>
-									<View
-										{...withWritingDirection(isRtlLocale(i18n.locale) ? "rtl" : "ltr", [
-											styles.benefitLine,
-											// 全角の括弧は、それ自体に余白がある
-											benefit.condition?.startsWith("（") !== true && styles.benefitSpace,
-										])}>
-										<Text style={[styles.benefitText, styles.benefitName]} numberOfLines={1}>
-											{benefit.benefit}
-										</Text>
-										{benefit.condition ? <Text style={styles.benefitText}>{benefit.condition}</Text> : null}
-									</View>
-									{opensRestaurantFromHeader && (
-										<View style={styles.benefitIcon}>
-											<ChevronRight size={14} color={FixedColors.onMedia} strokeWidth={2.5} />
-										</View>
-									)}
+									<CouponTicket
+										headline={benefit.benefit}
+										note={benefit.condition}
+										isOnMedia
+										isPressable={opensRestaurantFromHeader}
+									/>
 								</Pressable>
 							</GestureDetector>
 						</View>
@@ -568,8 +555,8 @@ export default function DishMediaContent({
  */
 const OVERLAY_CONTROLS_Z_INDEX = 6;
 const HEADER_TOP = 60;
-/** 見出しの高さ。測り終えるまでは、店舗名 1 行・価格帯・特典のある店舗の値を使う */
-const HEADER_HEIGHT = 78;
+/** 見出しの高さ。測り終えるまでは、店舗名 1 行・価格帯のある店舗の値を使う */
+const HEADER_HEIGHT = 56;
 /** 上側の濃淡を、見出しの下端から延ばす長さ */
 const TOP_SHADE_FADE = 47;
 
@@ -600,38 +587,12 @@ const styles = StyleSheet.create({
 	},
 	priceRow: { alignSelf: "flex-start" },
 	/*
-	押せる範囲は文字より広くとる。カードは 0.85 倍に縮小して表示されるため（DishMediaMap の PARALLAX_SCALE）、
-	高さ 52 が画面上の 44 になる。広げた分は負の余白で戻し、文字の位置と見出しの高さは変えない。
-	上は価格帯の行（PR の操作がある）に重ねず、下へ広げる。
+	カードは 0.85 倍に縮小して表示されるため（DishMediaMap の PARALLAX_SCALE）、画面上の 44 には高さ 52 が要る。
+	押せる範囲を下へ広げ、広げた分は負の余白で戻す。上は価格帯の行（PR の操作がある）に重ねない。
 	*/
-	benefitRow: { flexDirection: "row", marginBottom: -30, marginHorizontal: -10 },
-	benefit: {
-		flexDirection: "row",
-		alignItems: "center",
-		// 長い名称を見出しの幅で省略し、「>」を残す
-		flexShrink: 1,
-		gap: 4,
-		paddingTop: 4,
-		paddingBottom: 30,
-		paddingHorizontal: 10,
-	},
+	benefitRow: { flexDirection: "row", marginTop: 6, marginBottom: -16 },
+	benefit: { flexShrink: 1, paddingBottom: 16 },
 	benefitPressed: { opacity: 0.7 },
-	benefitLine: { flexDirection: "row", flexShrink: 1 },
-	benefitSpace: { gap: 4 },
-	benefitIcon: {
-		height: 18,
-		justifyContent: "center",
-		...mediaIconShadow,
-	},
-	// 価格帯（`DishPriceBand`）と同じ大きさ・太さ
-	benefitName: { flexShrink: 1 },
-	benefitText: {
-		fontSize: 13,
-		lineHeight: 18,
-		fontWeight: "600",
-		color: FixedColors.onMedia,
-		...mediaTextShadow,
-	},
 	// #1774 動画・写真の上に重なるので、menuName と同じ «白 + 影» で読めるようにする
 	priceBandText: {
 		color: FixedColors.onMedia,

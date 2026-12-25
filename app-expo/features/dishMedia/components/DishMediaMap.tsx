@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { MapPin } from "lucide-react-native";
 import { StyleSheet, View, Dimensions, Text } from "react-native";
 import { Carousel } from "react-native-reanimated-carousel";
 import MapView, { Region } from "@/components/MapView";
@@ -23,7 +24,7 @@ import i18n from "@/lib/i18n";
 import { useActionSheet } from "@expo/react-native-action-sheet";
 import type { StoreBenefits } from "../hooks/useCouponRestaurants";
 import { useDishMediaActions } from "../hooks/useDishMediaActions";
-import { PrimaryButton } from "@/components/PrimaryButton";
+import { SMALL_BUTTON_HEIGHT, SmallButton } from "@/components/SmallButton";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useDishMediaBackgroundImageResources } from "@/features/dishMedia/hooks/useDishMediaBackgroundImageResources";
@@ -50,8 +51,10 @@ const SNAP_THRESHOLD = 0.5;
 // #605 【設計】ハンドルの色（半透明白）
 // #1509 元表記は 8 桁 HEX "#FFFFFFFF"（alpha FF = 不透明）。FixedColors.onMedia（6 桁 #FFFFFF）と描画は完全に同一
 const HANDLE_COLOR = FixedColors.onMedia;
-// #638 【設計】フローティングボタンのマージン（右端からの距離）
-const FLOATING_BUTTON_MARGIN = 8;
+/** カードの上端。parallax がカードを縮小する分だけ、包む枠の上端より下になる */
+const CARD_TOP = (CAROUSEL_HEIGHT * (1 - PARALLAX_SCALE)) / 2;
+/** 「Google マップ」と、カードの上端の間隔。高さ 667 の端末でも、カードに重ならない */
+const FLOATING_BUTTON_GAP = 8;
 
 /*
 #1729 【設計】**件数が 2 以下のときは loop しない。**
@@ -520,14 +523,13 @@ export default function DishMediaMap({
 			<Animated.View style={[styles.carouselWrapper, animatedCarouselStyle]}>
 				{/* #638 【設計】Google マップで開くフローティングボタン（カード上部に配置） */}
 				<View style={styles.floatingButtonContainer} pointerEvents="box-none">
-					<PrimaryButton
-						label={i18n.t("Map.buttons.openInGoogle")}
+					<SmallButton
+						icon={MapPin}
+						label={i18n.t("Restaurant.detail.googleMaps")}
+						accessibilityLabel={i18n.t("Restaurant.detail.openInGoogleMaps")}
 						onPress={handleOpenInGoogleMaps}
-						// 地図の上に浮くボタン。地図タイルが常にライト配色のため、テーマで振らない（FixedColors 参照）
-						labelStyle={{ color: FixedColors.brandOnMap }}
-						colors={[FixedColors.brandTintOnMap, FixedColors.brandTintOnMap]}
-						shadowColor="transparent"
-						borderRadius={8}
+						isOnMap
+						testID="dish-media-map-google-maps"
 					/>
 				</View>
 
@@ -590,7 +592,7 @@ const styles = StyleSheet.create({
 	// #605 【設計】ドラッグハンドルコンテナ（タップ可能領域）
 	handleContainer: {
 		position: "absolute",
-		top: (CAROUSEL_HEIGHT * (1 - PARALLAX_SCALE)) / 2,
+		top: CARD_TOP,
 		height: HANDLE_HEIGHT,
 		width: "100%",
 		justifyContent: "center",
@@ -613,7 +615,8 @@ const styles = StyleSheet.create({
 	// #638 【設計】フローティングボタンコンテナ（カード上部に配置）
 	floatingButtonContainer: {
 		position: "absolute",
-		right: FLOATING_BUTTON_MARGIN,
+		top: CARD_TOP - FLOATING_BUTTON_GAP - SMALL_BUTTON_HEIGHT,
+		right: 16,
 		zIndex: 4,
 	},
 	carouselContainer: {

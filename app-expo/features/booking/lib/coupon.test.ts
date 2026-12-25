@@ -1,4 +1,4 @@
-import { couponTeaser, couponText, sortCoupons, type CouponTerms } from "@/features/booking/lib/coupon";
+import { couponNote, couponTeaser, couponText, sortCoupons, type CouponTerms } from "@/features/booking/lib/coupon";
 import { bookingFormat } from "@/features/booking/lib/format";
 import i18n from "@/lib/i18n";
 
@@ -50,16 +50,16 @@ it("初回限定の人に «〇日後に再利用可» と書かない。毎回�
 	expect(termsOf({ reuseDays: 0 })).toBeNull();
 });
 
-describe("#2234 店舗提案のカードの 1 行", () => {
+describe("#2234 店舗提案のカードのクーポン券", () => {
 	const teaserOf = (extra: object) => couponTeaser({ ...TERMS, ...extra }, bookingFormat("ja-JP"));
 
 	it("受け取れる内容と、利用に必要な会計額を書く。会計額の条件が無ければ、何も付けない", () => {
 		const beer = { benefitKind: "item", title: "ビール1杯無料" };
-		expect(teaserOf(beer)).toEqual({ benefit: "ビール1杯無料", condition: "（￥3,000以上）" });
+		expect(teaserOf(beer)).toEqual({ benefit: "ビール1杯無料", condition: "会計￥3,000以上（税込）" });
 		expect(teaserOf({ ...beer, minSpendMinor: 0 })).toEqual({ benefit: "ビール1杯無料", condition: null });
 		expect(teaserOf({ ...PERCENT, minSpendMinor: 5000 })).toEqual({
 			benefit: "会計から10.5%引き",
-			condition: "（￥5,000以上）",
+			condition: "会計￥5,000以上（税込）",
 		});
 		expect(teaserOf({ ...PERCENT, audience: "first_visit", minSpendMinor: 0 })).toEqual({
 			benefit: "初回限定 会計から10.5%引き",
@@ -85,16 +85,29 @@ it("いま使えるものを終了日の早い順に置き、始まる前のも�
 	expect(sorted.map(({ id }) => id)).toEqual(["soon", "long", "later"]);
 });
 
-describe("#2234 割引の文は、どの言語でも店舗提案のカードの 1 行に収まる", () => {
-	/** 幅 360 の画面で、左右の余白とアイコン 2 つを除いた文字の幅。文字は 13px */
-	const LINE = 292;
-	const SIZE = 13;
+describe("#2235 店舗詳細のクーポン券に書く、利用の条件", () => {
+	const noteOf = (extra: object, today = "2027-01-10") =>
+		couponNote({ ...TERMS, id: "c1", ...extra }, bookingFormat("ja-JP"), today);
+
+	it("必要な会計額と期限を書く。会計額の条件が無ければ、期限だけを書く", () => {
+		expect(noteOf({})).toBe("会計￥3,000以上（税込）・1/31まで");
+		expect(noteOf({ minSpendMinor: 0 })).toBe("1/31まで");
+	});
+
+	it("始まる前のクーポンでは、利用できる来店日の期間を書く（期限だけでは、すぐに利用できると読めるため）", () => {
+		expect(noteOf({ minSpendMinor: 0 }, "2026-12-25")).toBe("来店日 1月1日(金)〜1月31日(日)");
+	});
+});
+
+describe("#2234 割引の文は、どの言語でも店舗提案のクーポン券に、省略せずに収まる", () => {
+	/** 幅 360 の画面で、券の左の「クーポン」・矢印・余白を除いた幅。内容は 15px、条件は 11px で、それぞれ 2 行まで */
+	const LINE = 196;
 	// 結合文字は幅を持たない。全角は 1 文字分、空白とアラビア文字は字幅が狭い
-	const widthOf = (text: string) =>
+	const widthOf = (text: string, size: number) =>
 		[...text.replace(/\p{M}/gu, "")].reduce(
 			(sum, char) =>
 				sum +
-				SIZE *
+				size *
 					(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}：￥（）]/u.test(char)
 						? 1
 						: /\p{Script=Arabic}/u.test(char)
@@ -112,8 +125,9 @@ describe("#2234 割引の文は、どの言語でも店舗提案のカードの 
 	it.each(cases)("%o", ({ locale, ...extra }) => {
 		i18n.locale = locale;
 		const { benefit, condition } = couponTeaser({ ...TERMS, ...extra }, bookingFormat(locale))!;
-		const line = [benefit, condition].filter(Boolean).join(" ");
-		expect(line).not.toContain("missing");
-		expect({ line, isFit: widthOf(line) <= LINE }).toEqual({ line, isFit: true });
+		expect(`${benefit}${condition}`).not.toContain("missing");
+		// 2 行目は語の途中で改行しないため、2 行分より 1 割少なく見積もる
+		expect({ benefit, isFit: widthOf(benefit, 15) <= LINE * 1.8 }).toEqual({ benefit, isFit: true });
+		expect({ condition, isFit: widthOf(condition ?? "", 11) <= LINE * 1.8 }).toEqual({ condition, isFit: true });
 	});
 });

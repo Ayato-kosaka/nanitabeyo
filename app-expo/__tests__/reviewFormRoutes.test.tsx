@@ -124,7 +124,10 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 const DISH_MEDIA_ID = "dish-media-7";
 let mockStorePhoto = "";
 jest.mock("@/stores/useDishMediaEntriesStore", () => ({
-	selectEntryByMediaId: (id: string) => () => ({ dish_media: { id, isStorePhoto: id === mockStorePhoto } }),
+	selectEntryByMediaId: (id: string) => () => ({
+		dish_media: { id, isStorePhoto: id === mockStorePhoto },
+		dish: { id: id.startsWith("gyoza") ? "gyoza" : "ramen" },
+	}),
 	selectIdsByKey: () => () => ({ ids: [DISH_MEDIA_ID], isLoading: false, hasFetchedInitial: true }),
 	useDishMediaEntriesStore: {
 		getState: () => ({
@@ -325,6 +328,14 @@ describe("#1629 フィードに «レビューを書く» ボタンを出さな�
 		await render(<FeedDishMediaViewer initialIndex={0} entriesKey="mapReviews::restaurant-42" />);
 		const { customPages } = mockFeed.mock.lastCall[0];
 		expect(customPages.order(["store-photo", DISH_MEDIA_ID])).toEqual([DISH_MEDIA_ID]);
+	});
+
+	it("料理の一覧から開いた場合は、その料理の投稿だけを並べる（#2235）", async () => {
+		mockStorePhoto = "gyoza-store";
+		const entriesKey = "mapReviews::restaurant-42";
+		await render(<FeedDishMediaViewer initialIndex={0} entriesKey={entriesKey} dishId="gyoza" />);
+		const { customPages } = mockFeed.mock.lastCall[0];
+		expect(customPages.order(["gyoza-store", "ramen-1", "gyoza-1", "gyoza-2"])).toEqual(["gyoza-1", "gyoza-2"]);
 	});
 });
 

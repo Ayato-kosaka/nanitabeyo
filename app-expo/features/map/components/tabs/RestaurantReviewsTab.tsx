@@ -16,7 +16,12 @@ import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel"
 import { guestPosts } from "@/features/restaurant/lib/posts";
 import { BalancedText } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
-import { useDishMediaEntriesStore, selectIdsByKey, selectEntryByMediaId } from "@/stores/useDishMediaEntriesStore";
+import {
+	type NormalizedDishMediaEntry,
+	selectEntryByMediaId,
+	selectIdsByKey,
+	useDishMediaEntriesStore,
+} from "@/stores/useDishMediaEntriesStore";
 import { useRestaurantDishMediaFetcher } from "../../hooks/useRestaurantDishMediaFetcher";
 import { shallow } from "zustand/shallow";
 import { mapReviewsKey } from "../../constants";
@@ -36,22 +41,28 @@ interface RestaurantReviewsTabProps {
 	onItemPress: (index: number, dishMediaId: string) => void;
 	/** 一覧の先頭に置く、店舗のカード */
 	listHeader: React.ReactElement;
-	/** カードの下のタブ。スクロールしても上端に残す */
+	/** カードの下の見出し。スクロールしても上端に残す */
 	tabBar: React.ReactElement;
-	/** 「メニュー」のタブを表示している間の行。null のときは投稿を並べる */
-	rows?: readonly RestaurantListRow[] | null;
-	/** カードの行が多い店舗で、タブと 1 行目の間隔を詰める */
-	isDense?: boolean;
-	/** 投稿が無い店舗で、メニューを先に開くかが決まっていない間は true（空の表示を一瞬だけ出さない） */
-	isEmptyPending?: boolean;
+	/**
+	 * #2235 内容を登録している店舗だけ。投稿と登録した料理を 1 つの一覧にまとめた行を作る（`RestaurantDishes.tsx`）。
+	 * null のときは、見出しと投稿を並べる
+	 */
+	dishRows?: DishRows | null;
+	/** 何を並べるかがまだ決まらない。並べた後に順序が入れ替わらないように、読み込み中の表示にする */
+	isPending?: boolean;
+	/** 一覧の絞り込み。変わったら、一覧の先頭から見せる */
+	filterKey?: string | null;
+	/** 投稿の再試行・引き下げての更新と同時に行う処理 */
+	onRefresh?: () => void;
 }
 
 /** 一覧の 1 行 */
 export type RestaurantListRow = { key: string; element: React.ReactElement };
+export type DishRows = (posts: readonly NormalizedDishMediaEntry[], hasMorePosts: boolean) => RestaurantListRow[];
 
 const COLUMNS = 3;
-/** 店舗のカード（ListHeaderComponent）が 0、タブが 1 */
-const STICKY = [1];
+/** スクロールしても上端に残す行。見出し（基本形）と、メニューの絞り込み */
+const STICKY_KEYS = ["tabs", "menus"];
 
 /**
  * #1264 投稿が 1 件も無いときの面。
@@ -122,27 +133,28 @@ const createEmptyStyles = (c: Palette) =>
 	});
 
 /**
- * 店舗詳細の一覧。店舗のカード → タブ → 投稿の 3 列の格子（または「メニュー」の行）を、1 つのスクロールで流す。
+ * 店舗詳細の一覧。店舗のカード → 見出し → 投稿の 3 列の格子（登録のある店舗では料理の一覧）を、1 つのスクロールで流す。
  *
  * #454 【設計】useDishMediaEntriesStore の Pagination API を利用してレストランの料理メディアを取得する。
  * #2235 【設計】カードを固定のヘッダーに置くと、カードに触れてもスクロールできず、営業時間を開いた
- * 小さい画面では投稿まで到達できない。カードも一覧の中に入れ、タブだけを上端に残す。
+ * 小さい画面では投稿まで到達できない。カードも一覧の中に入れ、見出しだけを上端に残す。
  */
 export function RestaurantReviewsTab({
 	restaurantId,
 	onItemPress,
 	listHeader,
 	tabBar,
-	rows: otherRows = null,
-	isEmptyPending = false,
-	isDense = false,
+	dishRows = null,
+	isPending = false,
+	filterKey = null,
+	onRefresh,
 }: RestaurantReviewsTabProps) {
 	const { colors } = useAppTheme();
 	// #454 【設計】画面用途キー "mapReviews" でストアからデータ取得
 	const entriesKey = useMemo(() => mapReviewsKey(restaurantId), [restaurantId]);
 	const fetchInitialByKey = useDishMediaEntriesStore((s) => s.fetchInitialByKey);
 	const fetchMoreByKey = useDishMediaEntriesStore((s) => s.fetchMoreByKey);
-	const { ids, isLoading, hasFetchedInitial, error } = useDishMediaEntriesStore(
+	const { ids, isLoading, hasFetchedInitial, hasNextPage, error } = useDishMediaEntriesStore(
 		selectIdsByKey(entriesKey, "dish_media"),
 		shallow,
 	);
@@ -227,7 +239,8 @@ export function RestaurantReviewsTab({
 
 	const handleRefresh = useCallback(() => {
 		fetchInitialByKey(entriesKey, {}, fetcher);
-	}, [entriesKey, fetchInitialByKey, fetcher]);
+		onRefresh?.();
+	}, [entriesKey, fetchInitialByKey, fetcher, onRefresh]);
 
 	/**
 	 * #1264 空の面を出してよいのは «取り終えて 0 件だったとき» だけ。
@@ -235,53 +248,61 @@ export function RestaurantReviewsTab({
 	 * ⚠️ 条件を付けないと、開いた瞬間に «まだ投稿がありません» が一瞬出てから
 	 * タイルが現れる（取得できているのに «無い» と読ませる）。
 	 */
-	const postRows = useMemo((): RestaurantListRow[] => {
-		const posts = guestPosts(ids);
-		if (posts.length > 0) {
-			const rows: RestaurantListRow[] = [];
-			for (let start = 0; start < posts.length; start += COLUMNS) {
-				rows.push({
-					key: `posts-${posts[start]!}`,
-					element: (
-						<View style={styles.reviewsRow}>
-							{posts.slice(start, start + COLUMNS).map((id, column) => renderReviewItem(id, start + column))}
-						</View>
-					),
-				});
-			}
-			return rows;
-		}
-		if (error) return [{ key: "error", element: <ReviewsErrorState onRetry={handleRefresh} /> }];
-		if (hasFetchedInitial && !isLoading && !isEmptyPending) return [{ key: "empty", element: <ReviewsEmptyState /> }];
-		return [{ key: "loading", element: <LoadingIndicator size="large" /> }];
-	}, [ids, error, hasFetchedInitial, isLoading, isEmptyPending, renderReviewItem, handleRefresh]);
-
 	const data = useMemo((): RestaurantListRow[] => {
-		const [first, ...rest] = otherRows ?? postRows;
-		return [
-			{ key: "tabs", element: tabBar },
-			// タブと 1 行目の間隔。タブの側に付けると、上端に残っている間も余白が写真を隠す
-			...(first
-				? [
-						{
-							key: first.key,
-							element: <View style={isDense ? styles.firstRowDense : styles.firstRow}>{first.element}</View>,
-						},
-					]
-				: []),
-			...rest,
-		];
-	}, [otherRows, postRows, tabBar, isDense]);
+		const tabs = dishRows ? [] : [{ key: "tabs", element: tabBar }];
+		const loading = { key: "loading", element: <LoadingIndicator size="large" /> };
+		const failure = { key: "error", element: <ReviewsErrorState onRetry={handleRefresh} /> };
+		const posts = guestPosts(ids);
+		if (isPending) return [loading];
+		const isSettled = posts.length > 0 || Boolean(error) || (hasFetchedInitial && (dishRows !== null || !isLoading));
+		if (!isSettled) return [...tabs, loading];
 
-	// 下へ進んだ状態でタブを切り替えたら、切り替え先の先頭から見せる
+		if (dishRows) {
+			const state = useDishMediaEntriesStore.getState();
+			const entries = posts.flatMap((id) => selectEntryByMediaId(id)(state) ?? []);
+			const rows = dishRows(entries, hasNextPage);
+			// 投稿を取得できなくても、店舗が登録した料理は表示する
+			if (error) return [...rows, failure];
+			return rows.length > 0 ? rows : [{ key: "empty", element: <ReviewsEmptyState /> }];
+		}
+		const rows: RestaurantListRow[] = [];
+		for (let start = 0; start < posts.length; start += COLUMNS) {
+			rows.push({
+				key: `posts-${posts[start]!}`,
+				element: (
+					<View style={styles.reviewsRow}>
+						{posts.slice(start, start + COLUMNS).map((id, column) => renderReviewItem(id, start + column))}
+					</View>
+				),
+			});
+		}
+		const [first, ...rest] =
+			rows.length > 0 ? rows : [error ? failure : { key: "empty", element: <ReviewsEmptyState /> }];
+		// 見出しと 1 行目の間隔。見出しの側に付けると、上端に残っている間も余白が写真を隠す
+		return [...tabs, { key: first!.key, element: <View style={styles.firstRow}>{first!.element}</View> }, ...rest];
+	}, [
+		ids,
+		error,
+		hasFetchedInitial,
+		hasNextPage,
+		isLoading,
+		isPending,
+		dishRows,
+		tabBar,
+		renderReviewItem,
+		handleRefresh,
+	]);
+
+	// 下へ進んだ状態で絞り込みを変えたら、一覧の先頭から見せる
 	const listRef = useRef<FlatList<RestaurantListRow>>(null);
 	const headerHeight = useRef(0);
 	const offset = useRef(0);
-	const isShowingOther = otherRows !== null;
 	useEffect(() => {
 		if (offset.current > headerHeight.current)
 			listRef.current?.scrollToOffset({ offset: headerHeight.current, animated: false });
-	}, [isShowingOther]);
+	}, [filterKey]);
+	// 店舗のカード（ListHeaderComponent）が 0 のため、行の番号に 1 を足す
+	const sticky = data.findIndex(({ key }) => STICKY_KEYS.includes(key)) + 1;
 
 	return (
 		<FlatList
@@ -293,12 +314,12 @@ export function RestaurantReviewsTab({
 			ListHeaderComponent={
 				<View onLayout={({ nativeEvent }) => (headerHeight.current = nativeEvent.layout.height)}>{listHeader}</View>
 			}
-			stickyHeaderIndices={STICKY}
+			stickyHeaderIndices={sticky > 0 ? [sticky] : undefined}
 			contentContainerStyle={styles.reviewsContent}
 			showsVerticalScrollIndicator={false}
 			onScroll={({ nativeEvent }) => (offset.current = nativeEvent.contentOffset.y)}
 			scrollEventThrottle={16}
-			onEndReached={isShowingOther ? undefined : handleLoadMore}
+			onEndReached={handleLoadMore}
 			onEndReachedThreshold={0.5}
 			refreshControl={
 				<RefreshControl
@@ -319,7 +340,6 @@ const styles = StyleSheet.create({
 		paddingBottom: 24,
 	},
 	firstRow: { paddingTop: 24 },
-	firstRowDense: { paddingTop: 12 },
 	reviewsRow: {
 		flexDirection: "row",
 		gap: 1,

@@ -30,7 +30,7 @@ export function couponHeadline(coupon: CouponSummary, { money }: Pick<BookingFor
 	return audience === "first_visit" ? i18n.t("Booking.coupon.firstVisitBenefit", { benefit }) : benefit;
 }
 
-/** 店舗提案のカードの 1 行。「ビール1杯無料」と「（￥3,000以上）」に分けて持つ */
+/** 店舗提案のカードのクーポン券。「ビール1杯無料」と「会計￥3,000以上（税込）」に分けて持つ */
 export type CouponTeaser = { benefit: string; condition: string | null };
 
 /**
@@ -46,9 +46,26 @@ export function couponTeaser(coupon: CouponSummary, format: Pick<BookingFormat, 
 		benefit: couponHeadline(coupon, format),
 		condition:
 			minSpendMinor && currency
-				? i18n.t("Booking.coupon.minSpendShort", { amount: format.money(minSpendMinor, currency) })
+				? i18n.t("Booking.coupon.minSpend", { amount: format.money(minSpendMinor, currency) })
 				: null,
 	};
+}
+
+/** 店舗詳細のクーポン券に書く、必要な会計額と期限。始まる前のクーポンでは、利用できる来店日の期間を書く */
+export function couponNote(
+	{ minSpendMinor, currency, validFrom, validUntil }: PublicCoupon,
+	{ money, date, monthDay }: Pick<BookingFormat, "money" | "date" | "monthDay">,
+	today: string,
+): string {
+	const t = (key: string, values?: Record<string, string>) => i18n.t(`Booking.coupon.${key}`, values);
+	return [
+		minSpendMinor > 0 ? t("minSpend", { amount: money(minSpendMinor, currency) }) : null,
+		validFrom <= today
+			? t("until", { date: monthDay(validUntil) })
+			: t("period", { from: date(validFrom), to: date(validUntil) }),
+	]
+		.filter(Boolean)
+		.join(t("termSeparator"));
 }
 
 /** 「1組に／つき1つまで」と 2 行に分かれないようにする。U+2060 は、幅が無く、その位置での改行だけを禁じる文字 */

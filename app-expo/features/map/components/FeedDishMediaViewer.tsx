@@ -18,7 +18,7 @@
   重ねていた時代は、下のフィードを触った拍子に閉じれば入力が丸ごと消えていた
 - 手動 zIndex が 1 つも要らなくなる
 */
-import React from "react";
+import React, { useMemo } from "react";
 import DishMediaFeed from "@/features/dishMedia/components/DishMediaFeed";
 import { View } from "react-native";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
@@ -27,15 +27,19 @@ import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel"
 import { guestPosts } from "@/features/restaurant/lib/posts";
 import i18n from "@/lib/i18n";
 
-/** #2235 店舗がメニューに登録した写真は、格子と同じく並べない。独自のページは差し込まない */
-const POSTS_ONLY = { ids: [], order: guestPosts, render: () => null };
-
 type FeedDishMediaViewerProps = {
 	initialIndex: number;
 	entriesKey: string;
+	/** この料理の投稿だけを並べる。省略時はすべて */
+	dishId?: string;
 };
 
-export function FeedDishMediaViewer({ initialIndex, entriesKey }: FeedDishMediaViewerProps) {
+export function FeedDishMediaViewer({ initialIndex, entriesKey, dishId }: FeedDishMediaViewerProps) {
+	// #2235 店舗がメニューに登録した写真は、格子と同じく並べない。独自のページは差し込まない
+	const postsOnly = useMemo(
+		() => ({ ids: [], order: (ids: string[]) => guestPosts(ids, dishId), render: () => null }),
+		[dishId],
+	);
 	const frame = useSafeAreaFrame(); // Safe Area を除いたフレームの高さ
 
 	return (
@@ -45,7 +49,7 @@ export function FeedDishMediaViewer({ initialIndex, entriesKey }: FeedDishMediaV
 				getTitle={(item) => resolveDishCategoryLabel(item.dish.categoryLabels, i18n.locale)}
 				entriesKey={entriesKey}
 				idType="dish_media"
-				customPages={POSTS_ONLY}
+				customPages={postsOnly}
 			/>
 		</View>
 	);

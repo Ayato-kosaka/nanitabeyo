@@ -125,10 +125,8 @@ export const FixedColors = {
 	 * これも地図タイルの上に焼き込まれるので固定（暗い灰にすると «穴» に見える）。
 	 */
 	mapMarkerImagePlaceholder: "#E0E0E0",
-	/** 地図上のブランド色（ピンの縁・「Google マップで開く」の文字）。地図が常にライトなので固定 */
+	/** 地図上のブランド色（ピンの縁）。地図が常にライトなので固定 */
 	brandOnMap: "#F05537",
-	/** 地図上のブランド淡地（フローティングボタンのグラデ）。地図が常にライトなので固定 */
-	brandTintOnMap: "#FDEBE7",
 	/*
 	#1513 通知の «種別» を表すバッジの地色（いいね = 赤 / 保存 = 紫 / 投票 = 緑）。
 
@@ -232,6 +230,24 @@ export const FixedColors = {
 	myDishStatusGreen: "#2E7D32",
 	/** 上の 2 つと 1 組。どちらの塗りの上にも載る字・縁の色 */
 	myDishStatusOn: "#FFFFFF",
+	/*
+	#2234 / #2235 クーポンと「公式」を示す色。
+
+	`notificationLike` 等と同じ «識別子としての色» で、テーマで振らない。
+	黄色はクーポンだけ、この青は「公式」だけに使う。ほかの用途に使うと、見分ける手掛かりが無くなる。
+	文字との対比は、`couponFill` と `onCoupon` が 11.5:1、`officialFill` と `onMedia` が 7.0:1。
+	*/
+	/** クーポンの左側（「クーポン」の語）の地。右側の地は `Palette.couponTint` */
+	couponFill: "#FFC933",
+	/** クーポンの左右の境の破線 */
+	couponDash: "#C99700",
+	/** `couponFill` の上の文字・アイコン */
+	onCoupon: "#111827",
+	/** 写真の上に置くクーポンの、右側の地と補足の文字。写真の上ではテーマで変えない */
+	couponTintOnMedia: "#FFF4D0",
+	onCouponMuted: "#4B5563",
+	/** 店舗が登録した写真・動画に付ける「公式」の地 */
+	officialFill: "#2E4EC4",
 } as const;
 
 export interface Palette {
@@ -371,6 +387,8 @@ export interface Palette {
 	dialogMessage: string;
 	/** 濃い警告文字（`#B91C1C` 系統。ライトでは danger より濃いため分けてある） */
 	dangerEmphasis: string;
+	/** クーポンの右側（特典の内容）の地。文字は `textPrimaryAlt`、補足は `textSecondaryAlt` */
+	couponTint: string;
 	/** 注意喚起バナーの地（OS 通知が拒否されている等） */
 	warningTint: string;
 	/** 注意喚起バナーの本文 */
@@ -537,6 +555,7 @@ const light: Palette = {
 	dialogTitle: "#1C1B1F", // #1577 DialogProvider が直書きしていた値の写し（M3 onSurface）
 	dialogMessage: "#49454F", // 同上（M3 onSurfaceVariant）
 	dangerEmphasis: "#B91C1C", // #1469 MyDishesCalendarView.tsx footerErrorText
+	couponTint: "#FFF4D0",
 	warningTint: "#FEF3C7", // #1510 OS 通知拒否バナーの地
 	warningText: "#92400E", // 同バナーの本文（#FEF3C7 の上で AA 可）
 	warningAction: "#B45309", // 同バナーのリンク・アイコン
@@ -651,6 +670,7 @@ const dark: Palette = {
 	dialogTitle: "#E5E2E1", // schemes.dark.onSurface
 	dialogMessage: "#C4C7C7", // schemes.dark.onSurfaceVariant
 	dangerEmphasis: "#FF8A80", // danger と同値へ収束（暗面では明度を上げないと文字用途で AA を割る）
+	couponTint: "#3A3118",
 	warningTint: "#3A2E12", // 暗面へ混色した琥珀。明るい箱が浮かないようにする
 	warningText: "#FFD9A0", // #3A2E12 の上で AA を満たす明度まで上げる
 	warningAction: "#FFB86B",

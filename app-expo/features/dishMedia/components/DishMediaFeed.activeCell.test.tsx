@@ -201,9 +201,7 @@ describe("#1641 どのセルを «前面» と見なすか", () => {
 	it("並びが届いたら currentIndex は initialIndex に合う（0 番目を鳴らさない）", () => {
 		seed(["dm-1", "dm-2", "dm-3"]);
 		act(() => {
-			renderer = TestRenderer.create(
-				<DishMediaFeed entriesKey={ENTRIES_KEY} idType="dish_media" initialIndex={2} />,
-			);
+			renderer = TestRenderer.create(<DishMediaFeed entriesKey={ENTRIES_KEY} idType="dish_media" initialIndex={2} />);
 		});
 		layout(renderer!);
 

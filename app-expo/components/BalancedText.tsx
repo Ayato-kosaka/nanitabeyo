@@ -17,12 +17,15 @@ const wrapOnWeb = (textWrap: "balance" | "pretty") =>
 const WEB_BALANCE = wrapOnWeb("balance");
 const WEB_PROSE = wrapOnWeb("pretty");
 
+/** 右から左の言語では、改行の直後の数字が行の反対側に置かれる（「5 本盛り」が「本盛り 5」になる）ため、左から右の文字として始める */
+const LINE_START = "\n\u200e";
+
 /** 口コミ・料理の説明などの本文。最後の行に 1〜2 文字だけが残らないように改行する */
 export function ProseText({ style, ...props }: TextProps) {
 	return <Text {...BALANCE} {...props} style={[style, WEB_PROSE]} />;
 }
 
-/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、読点・空白・括弧・中黒・文節の位置で改行する */
+/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、行の長さが近くなるように、句読点・空白・括弧・中黒・文節の位置で改行する */
 export function BalancedText({
 	children,
 	style,
@@ -31,7 +34,7 @@ export function BalancedText({
 	const name = children ?? "";
 	const [width, setWidth] = useState(0);
 	const { fontSize = 14, letterSpacing = 0 } = StyleSheet.flatten(style) ?? {};
-	const text = width > 0 ? breakAtWord(name, width / fontSize, letterSpacing / fontSize) : name;
+	const text = width > 0 ? breakAtWord(name, width / fontSize, letterSpacing / fontSize, props.numberOfLines) : name;
 	return (
 		<Text
 			{...BALANCE}
@@ -40,7 +43,7 @@ export function BalancedText({
 			accessibilityLabel={text === name ? undefined : name}
 			style={[style, WEB_BALANCE]}
 			onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-			{text}
+			{text.replace(/\n(?=\d)/g, LINE_START)}
 		</Text>
 	);
 }

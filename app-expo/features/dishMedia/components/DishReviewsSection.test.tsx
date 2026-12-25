@@ -142,10 +142,7 @@ describe("DishReviewsSection の通報導線", () => {
 	});
 
 	it("自分のと他人のが混ざっていても、出るのは他人のぶんだけ", () => {
-		mockReviews = [
-			review({ id: "own-review", user_id: ME }),
-			review({ id: "other-review", user_id: SOMEONE_ELSE }),
-		];
+		mockReviews = [review({ id: "own-review", user_id: ME }), review({ id: "other-review", user_id: SOMEONE_ELSE })];
 
 		const renderer = render();
 

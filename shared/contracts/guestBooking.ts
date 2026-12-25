@@ -45,7 +45,8 @@ export const guestBookingInput = z.object({
 });
 export type GuestBookingInput = z.output<typeof guestBookingInput>;
 export type GuestBookingSummary =
-	| { state: "off" }
+	/** 受付なし。timeZone は、台帳に登録のある店舗だけ */
+	| { state: "off"; timeZone?: string }
 	| {
 			/** paused: 一時的に止めている（pausedUntilMs まで） */
 			state: "open" | "paused";

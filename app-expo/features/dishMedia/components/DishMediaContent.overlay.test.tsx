@@ -19,7 +19,7 @@
    片方だけを直して緑にしないこと。
 */
 import React from "react";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { locale: "ja-JP", t: (key: string) => key } }));
@@ -62,6 +62,8 @@ jest.mock("./ActionButtons", () => {
 	};
 });
 
+import { CouponTicket } from "@/features/booking/components/CouponTicket";
+import i18n from "@/lib/i18n";
 import DishMediaContent from "./DishMediaContent";
 import type { StoreBenefits } from "../hooks/useCouponRestaurants";
 import { useDishMediaEntriesStore, type NormalizedDishMediaEntry } from "@/stores/useDishMediaEntriesStore";
@@ -138,7 +140,7 @@ describe("#1629【41】お知らせの帯が投稿の操作を塞がない", () 
 });
 
 describe("#2234 料理を選んだ後の一覧で、特典の内容が分かる", () => {
-	const BEER = { couponId: "coupon-1", benefit: "ビール1杯無料", condition: "（￥3,000以上）" };
+	const BEER = { couponId: "coupon-1", benefit: "ビール1杯無料", condition: "会計￥3,000以上（税込）" };
 	const benefitsOf = (over: object = {}, restaurantId = "restaurant-1"): StoreBenefits =>
 		new Map([[restaurantId, { ...BEER, ...over }]]);
 	const lines = (tree: ReactTestRenderer) =>
@@ -148,27 +150,25 @@ describe("#2234 料理を選んだ後の一覧で、特典の内容が分かる"
 	const textsOf = (tree: ReactTestRenderer) => lines(tree)[0].findAllByType(Text);
 	const contentOf = (tree: ReactTestRenderer) => textsOf(tree).map(({ props }) => props.children);
 
-	it("クーポンがある店舗のカードにだけ、特典の内容と必要な会計額を表示する", () => {
-		expect(contentOf(render("completed", benefitsOf()))).toEqual(["ビール1杯無料", "（￥3,000以上）"]);
-		expect(contentOf(render("completed", benefitsOf({ condition: null })))).toEqual(["ビール1杯無料"]);
+	it("クーポンがある店舗のカードにだけ、「クーポン」の語・特典の内容・必要な会計額を表示する", () => {
+		const kind = i18n.t("Booking.coupon.title");
+		expect(contentOf(render("completed", benefitsOf()))).toEqual([kind, "ビール1杯無料", "会計￥3,000以上（税込）"]);
+		expect(contentOf(render("completed", benefitsOf({ condition: null })))).toEqual([kind, "ビール1杯無料"]);
 		expect(lines(render("completed", benefitsOf({}, "restaurant-2")))).toHaveLength(0);
 		expect(lines(render("completed"))).toHaveLength(0);
 	});
 
-	it("長い内容は 1 行に収め、必要な会計額は省略しない（全文は店舗詳細のクーポンの画面で読める）", () => {
+	it("長い内容は 2 行まで表示する（全文は店舗詳細のクーポンの画面で読める）", () => {
 		const benefit = "お誕生日の方にデザート盛り合わせと記念写真をプレゼント";
-		const [name, condition] = textsOf(render("completed", benefitsOf({ benefit })));
-		expect(name.props.numberOfLines).toBe(1);
-		expect(name.props.children).toBe(benefit);
-		expect(flattenStyle(name.props.style).flexShrink).toBe(1);
-		expect(flattenStyle(condition.props.style).flexShrink).toBeUndefined();
+		const [, name, condition] = textsOf(render("completed", benefitsOf({ benefit })));
+		expect(name.props).toMatchObject({ numberOfLines: 2, children: benefit });
+		expect(condition.props.numberOfLines).toBe(2);
 	});
 
-	it("箱や地色で囲まない（店舗名・価格帯と同じ、写真の上の文字だけにする）", () => {
-		const { style } = lines(render("completed", benefitsOf()))[0].props;
-		const flat = flattenStyle(style({ pressed: false }));
-		expect(flat.backgroundColor).toBeUndefined();
-		expect(flat.borderWidth).toBeUndefined();
+	it("読み上げでも、クーポンであることと内容が分かる", () => {
+		expect(lines(render("completed", benefitsOf()))[0].props.accessibilityLabel).toBe(
+			`${i18n.t("Booking.coupon.title")} ビール1杯無料 会計￥3,000以上（税込）`,
+		);
 	});
 
 	it("押すと、そのクーポンを開いた店舗詳細へ進む。押せる高さは、縮小したカードの上でも 44 ある", () => {
@@ -176,16 +176,13 @@ describe("#2234 料理を選んだ後の一覧で、特典の内容が分かる"
 		const [line] = lines(tree);
 		act(() => line.props.onPress());
 		expect(mockOpenRestaurant).toHaveBeenCalledWith("coupon-1");
-		const { paddingTop, paddingBottom, flexShrink } = flattenStyle(line.props.style({ pressed: false })) as Record<
-			string,
-			number
-		>;
+		const { paddingBottom, flexShrink } = flattenStyle(line.props.style({ pressed: false })) as Record<string, number>;
 		const row = flattenStyle(tree.root.findAllByProps({ testID: "dish-media-benefit-row" })[0].props.style);
-		const lineHeight = Number(flattenStyle(textsOf(tree)[0].props.style).lineHeight);
-		expect((paddingTop + lineHeight + paddingBottom) * 0.85).toBeGreaterThanOrEqual(44);
+		const ticket = flattenStyle(line.findByType(CouponTicket).findAllByType(View)[0].props.style);
+		expect((Number(ticket.minHeight) + paddingBottom) * 0.85).toBeGreaterThanOrEqual(44);
 		// 広げた分は、見出しの高さに加えない
 		expect(paddingBottom + Number(row.marginBottom)).toBe(0);
-		// 長い名称は見出しの幅で省略し、「>」を枠の外へ出さない
+		// 長い内容は見出しの幅で改行し、券を枠の外へ出さない
 		expect([row.flexDirection, flexShrink]).toEqual(["row", 1]);
 	});
 });

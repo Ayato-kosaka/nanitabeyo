@@ -130,7 +130,7 @@ export class GuestAvailability {
     const settings = await this.settingsOf(store);
     const nowMs = Date.now();
     const { state, ...reception } = receptionOf(store, settings, nowMs);
-    if (state === 'off') return { state };
+    if (state === 'off') return { state, timeZone: store.timeZone };
     const canSearch = state === 'open' && input.partySize !== undefined;
     return {
       state,

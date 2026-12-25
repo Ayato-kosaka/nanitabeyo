@@ -7,7 +7,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useBookingFormat } from "@/features/booking/lib/format";
-import { menuPriceText, photosOf } from "@/features/restaurant/lib/menuView";
+import { menuPriceText, photosOf } from "@/features/restaurant/lib/dishes";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useContentWidth } from "@/hooks/useContentWidth";
 import i18n from "@/lib/i18n";

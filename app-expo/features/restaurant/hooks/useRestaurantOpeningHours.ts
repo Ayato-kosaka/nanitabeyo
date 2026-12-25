@@ -13,48 +13,43 @@
 表示コンポーネントは受け取った値を描くだけにする。店の実体（`restaurantEntry`）が
 すでにそうなっているので、同じ形に揃うことになる。
 */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useLoad } from "@/features/booking/hooks/useLoad";
+import { isNotFound } from "@/features/booking/lib/problem";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useLogger } from "@/hooks/useLogger";
+import { toErrorLogMessage } from "@/lib/errorMessage";
 import type { GetRestaurantOpeningHoursResponse } from "@shared/api/v1/res";
 
-/**
- * 取れていないあいだ・取れなかったときは `null`。
- * 呼び出し側は «欄ごと出さない» ので、読み込み中の骨組みも出さない
- * （あるかどうか分からないものの場所を先に空けない）。
- */
-export function useRestaurantOpeningHours(
-	restaurantId: string | undefined,
-): GetRestaurantOpeningHoursResponse | null {
+export type OpeningHoursState = {
+	/**
+	 * 取れていないあいだ・取れなかったときは `null`。
+	 * 表示側は «欄ごと出さない» ので、読み込み中の骨組みも出さない
+	 * （あるかどうか分からないものの場所を先に空けない）。
+	 */
+	hours: GetRestaurantOpeningHoursResponse | null;
+	/** 通信・サーバーの問題で取れなかった。画面は、店舗のほかの情報の失敗とまとめて 1 か所に示す */
+	hasFailed: boolean;
+	reload: () => void;
+};
+
+export function useRestaurantOpeningHours(restaurantId: string | undefined): OpeningHoursState {
 	const { callBackend } = useAPICall();
 	const { logFrontendEvent } = useLogger();
-	const [hours, setHours] = useState<GetRestaurantOpeningHoursResponse | null>(null);
-
-	const load = useCallback(async () => {
-		if (!restaurantId) return;
-		try {
-			const response = await callBackend<Record<string, never>, GetRestaurantOpeningHoursResponse>(
-				`v1/restaurants/${restaurantId}/opening-hours`,
-				{ method: "GET", requestPayload: {} },
-			);
-			setHours(response);
-		} catch (error) {
-			/*
-			⚠️ 取れなくても画面を壊さない。営業時間は «あれば出す» 情報で、
-			   ここでスナックバーを出すと «店を開いただけでエラーが出る» ことになる。
-			   握り潰すのではなく、必ずログには残す（黙って消えると気づけない）。
-			*/
-			logFrontendEvent({
-				event_name: "restaurant_opening_hours_fetch_error",
-				error_level: "warn",
-				payload: { restaurant_id: restaurantId, error: error instanceof Error ? error.message : "Unknown" },
-			});
-		}
-	}, [callBackend, logFrontendEvent, restaurantId]);
-
+	const { data, error, isStale, reload } = useLoad(restaurantId ?? null, (signal) =>
+		callBackend<Record<string, never>, GetRestaurantOpeningHoursResponse>(
+			`v1/restaurants/${restaurantId}/opening-hours`,
+			{ method: "GET", requestPayload: {}, signal },
+		),
+	);
 	useEffect(() => {
-		load();
-	}, [load]);
+		if (error === null) return;
+		logFrontendEvent({
+			event_name: "restaurant_opening_hours_fetch_error",
+			error_level: "warn",
+			payload: { restaurant_id: restaurantId, error: toErrorLogMessage(error) },
+		});
+	}, [error, logFrontendEvent, restaurantId]);
 
-	return hours;
+	return { hours: isStale ? null : data, hasFailed: error !== null && !isNotFound(error), reload };
 }

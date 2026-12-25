@@ -37,19 +37,6 @@ jest.mock("@/features/maps/hooks/useMapsEmbedModal", () => ({
 	useMapsEmbedModal: () => ({ showMapsEmbedModal: jest.fn() }),
 }));
 jest.mock("@/features/restaurant/components/ReportRestaurantSheet", () => ({ ReportRestaurantSheet: () => null }));
-jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
-	const ReactActual = jest.requireActual("react");
-	return {
-		RestaurantReviewsTab: ({ listHeader, tabBar, rows }: Record<string, never>) =>
-			ReactActual.createElement(
-				ReactActual.Fragment,
-				null,
-				listHeader,
-				tabBar,
-				...((rows ?? []) as { element: React.ReactElement }[]).map(({ element }) => element),
-			),
-	};
-});
 const mockSetString = jest.fn(async (_text: string) => {});
 jest.mock("expo-clipboard", () => ({ setStringAsync: (text: string) => mockSetString(text) }));
 const mockOpenUrl = jest.fn(async (_url: string) => {});
@@ -145,18 +132,31 @@ const storeOf = (over: Partial<StorePage> = {}): StorePage => ({
 	news: [],
 	photos: [],
 	timeZone: null,
+	today: "2026-12-25",
 	onOpenPhoto: jest.fn(),
 	isSettled: true,
 	...over,
 });
 
 /** 投稿一覧が «取り終えた» 状態を作る */
-const seedPosts = (posts: { id: string; media_type: string; mediaUrl: string | null; thumbnailImageUrl: string }[]) => {
+type Post = {
+	id: string;
+	media_type: string;
+	mediaUrl: string | null;
+	thumbnailImageUrl: string;
+	isStorePhoto?: boolean;
+};
+const seedPosts = (posts: Post[]) => {
 	const key = mapReviewsKey(ID);
 	useDishMediaEntriesStore.setState({
 		mediaIdsByKey: { [key]: posts.map((post) => post.id) },
 		hasFetchedInitialByKey: { [key]: true },
-		entriesByMediaId: Object.fromEntries(posts.map((post) => [post.id, { dish_media: post }])),
+		entriesByMediaId: Object.fromEntries(
+			posts.map((post) => [
+				post.id,
+				{ dish_media: post, dish: { id: `dish-${post.id}`, categoryLabels: {}, reviewCount: 0 } },
+			]),
+		),
 	} as never);
 };
 
@@ -178,11 +178,12 @@ const press = async (testID: string) => {
 };
 const images = () =>
 	tree!.root.findAll((node) => (node.type as unknown) === "Image").map((node) => node.props.source.uri);
-const allText = () =>
-	tree!.root
+const textIn = (root: TestRenderer.ReactTestInstance) =>
+	root
 		.findAll((node) => (node.type as unknown) === "Text")
 		.map((node) => [node.props.children].flat().join(""))
-		.join("\n");
+		.filter(Boolean);
+const allText = () => textIn(tree!.root).join("\n");
 
 beforeEach(() => {
 	jest.clearAllMocks();
@@ -208,7 +209,8 @@ describe("#2235 店舗側の機能を使っていない店舗", () => {
 		const restaurantEntry = buildEntry({ imageUrls: { sm: "s", md: "https://cdn/store" } });
 		seedPosts([{ id: "p1", media_type: "image", mediaUrl: null, thumbnailImageUrl: "https://cdn/dish" }]);
 		await render({ restaurantEntry });
-		expect(images()).toEqual(["https://cdn/dish"]);
+		// 先頭がカードのサムネイル。続きは投稿の一覧
+		expect(images()[0]).toBe("https://cdn/dish");
 		await act(async () => tree?.unmount());
 
 		seedPosts([]);
@@ -226,11 +228,10 @@ describe("#2235 予約を受け付けている店舗", () => {
 		expect(onReserve).toHaveBeenCalledTimes(1);
 	});
 
-	it("特典は内容そのものを書き、押すと条件を表示する", async () => {
+	it("クーポンは、種別・内容・必要な会計額・期限を書き、押すと条件の全文を表示する", async () => {
 		await render({ store: storeOf({ coupons: [COUPON] as never }) });
-		expect(allText()).toContain("ビール1杯無料");
-		expect(allText()).not.toContain("クーポンあり");
-		expect(allText()).not.toContain("3,000");
+		const ticket = byId("restaurant-detail-benefit")[0]!;
+		expect(textIn(ticket)).toEqual([i18n.t("Booking.coupon.title"), "ビール1杯無料", expect.stringContaining("3,000")]);
 
 		await press("restaurant-detail-benefit");
 		expect(byId("restaurant-detail-coupons-sheet").length).toBeGreaterThan(0);
@@ -370,42 +371,54 @@ describe("#2235 店舗情報", () => {
 	});
 });
 
-describe("#2235 メニュー", () => {
-	it("品目がある店舗にだけタブを加え、押すと品目を並べる", async () => {
-		seedPosts([{ id: "p1", media_type: "image", mediaUrl: null, thumbnailImageUrl: "https://cdn/dish" }]);
+describe("#2235 この店舗の料理", () => {
+	const POST = { id: "p1", media_type: "image", mediaUrl: null, thumbnailImageUrl: "https://cdn/dish" };
+
+	it("登録した料理と利用者の投稿を 1 つの一覧に並べる。登録した料理だけに「公式」を付ける", async () => {
+		seedPosts([POST]);
 		await render({ store: storeOf({ menus: menusOf(PHOTO_ITEM, item("m2", "枝豆")) }) });
-		expect(byId("restaurant-menu-tile")).toHaveLength(0);
+		expect(byId("restaurant-menu-tile")).toHaveLength(1);
+		expect(byId("restaurant-review-tile")).toHaveLength(1);
+		expect(byId("restaurant-official-badge")).toHaveLength(1);
+		expect(byId("restaurant-detail-tab-posts")).toHaveLength(0);
+		expect(textIn(byId("restaurant-dishes-count")[0]!)).toEqual(["3"]);
 
-		await press("restaurant-detail-tab-menu");
-		expect(byId("restaurant-menu-tile").length).toBeGreaterThan(0);
+		// 写真の無い品目は、その下に続ける
 		expect(allText()).toContain("枝豆");
-
 		await press("restaurant-menu-line");
 		expect(byId("restaurant-menu-item-sheet").length).toBeGreaterThan(0);
 	});
 
-	it("投稿が 1 件も無く、メニューに料理の写真がある店舗では、メニューを先に開く", async () => {
+	it("店舗が登録した写真は、利用者の投稿として並べない", async () => {
+		seedPosts([{ ...POST, id: "s1", isStorePhoto: true }]);
 		await render({ store: storeOf({ menus: menusOf(PHOTO_ITEM) }) });
-		expect(byId("restaurant-menu-tile").length).toBeGreaterThan(0);
+		expect(byId("restaurant-menu-tile")).toHaveLength(1);
+		expect(byId("restaurant-review-tile")).toHaveLength(0);
 	});
 
-	it("店舗が登録した写真しか無い店舗も、投稿は 0 件とみなしてメニューを先に開く", async () => {
-		const photo = {
-			id: "s1",
-			media_type: "image",
-			mediaUrl: null,
-			thumbnailImageUrl: "https://cdn/s1",
-			isStorePhoto: true,
-		};
-		seedPosts([photo]);
-		await render({ store: storeOf({ menus: menusOf(PHOTO_ITEM) }) });
-		expect(byId("restaurant-menu-tile").length).toBeGreaterThan(0);
+	it("動画の投稿には、再生のアイコンを付ける", async () => {
+		seedPosts([{ ...POST, media_type: "video" }]);
+		await render({ store: storeOf() });
+		expect(byId("restaurant-video-icon")).toHaveLength(1);
+	});
+});
+
+describe("#2235 一部を取得できなかった場合", () => {
+	it.each([
+		["info", null, "info"],
+		["coupon", null, "info"],
+		["coupon", "c1", "coupon"],
+	] as const)("%s を取得できない（指定したクーポン: %s）場合は、案内と再試行を表示する", async (failure, id, text) => {
+		const onRetry = jest.fn();
+		await render({ failure, openCouponId: id, onRetry });
+		expect(textIn(byId("restaurant-detail-load-failure")[0]!)[0]).toBe(i18n.t(`Restaurant.detail.loadFailed.${text}`));
+		await press("restaurant-detail-load-retry");
+		expect(onRetry).toHaveBeenCalledTimes(1);
 	});
 
-	it("料理の写真が 1 枚も無いメニューは、先に開かない", async () => {
-		await render({ store: storeOf({ menus: menusOf(item("m2", "枝豆")) }) });
-		expect(byId("restaurant-detail-tab-menu")).toHaveLength(1);
-		expect(allText()).not.toContain("枝豆");
+	it("すべて取得できた場合は、案内を表示しない", async () => {
+		await render({ store: storeOf() });
+		expect(byId("restaurant-detail-load-failure")).toHaveLength(0);
 	});
 });
 
@@ -418,7 +431,7 @@ describe("#2194 閉店した店舗", () => {
 			store: storeOf({ onReserve: jest.fn(), coupons: [COUPON] as never, menus: menusOf(PHOTO_ITEM) }),
 		});
 		expect(byId("restaurant-detail-closed")).toHaveLength(1);
-		for (const id of ["footer", "reserve-button", "benefit", "tab-menu", "info"])
+		for (const id of ["footer", "reserve-button", "benefit", "info"])
 			expect(byId(`restaurant-detail-${id}`)).toHaveLength(0);
 		expect(byId("restaurant-opening-hours")).toHaveLength(0);
 	});

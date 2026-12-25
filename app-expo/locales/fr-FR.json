@@ -373,7 +373,7 @@
 		},
 		"imageLoadFailed": "Échec du chargement de l'image",
 		"tapToReload": "Appuyez pour recharger",
-		"headerTitle": "Plats Recommandés pour Vous",
+		"headerTitle": "Recommandés pour vous",
 		"subCopy": "Appuyez sur un plat que vous aimez pour trouver des restaurants",
 		"accessibility": {
 			"blockDishCategory": "Retirer {{title}} des recommandations",
@@ -598,8 +598,7 @@
 		"buttons": {
 			"postReview": "Publier un avis",
 			"postPhotoVideoReview": "Publier une Photo/Vidéo",
-			"searchNearby": "Rechercher dans cette zone",
-			"openInGoogle": "Ouvrir dans Google"
+			"searchNearby": "Rechercher dans cette zone"
 		},
 		"actions": {
 			"selectDishCategory": "Sélectionner la catégorie du plat",
@@ -738,6 +737,7 @@
 		"detail": {
 			"title": "Fiche du restaurant",
 			"openInGoogleMaps": "Ouvrir dans Google Maps",
+			"googleMaps": "Google Maps",
 			"share": "Partager ce restaurant",
 			"access": {
 				"copy": "Copier l’adresse",
@@ -773,14 +773,13 @@
 			"reviews": {
 				"empty": {
 					"title": "Aucune publication pour l’instant",
-					"description": "Dès que vous enregistrez un plat d’ici comme mangé, il apparaît dans cet onglet."
+					"description": "Dès que vous enregistrez un plat d’ici comme mangé, il apparaît ici."
 				},
 				"error": {
 					"title": "Impossible de charger les publications"
 				}
 			},
 			"menu": {
-				"title": "Carte",
 				"soldOut": "Épuisé aujourd’hui",
 				"askPrice": "Prix à demander au restaurant",
 				"contains": "Allergènes : {{list}}",
@@ -842,7 +841,19 @@
 				"title": "Infos sur le restaurant"
 			},
 			"conditions": "Voir les conditions",
-			"moreBenefits": "+{{n}} autres"
+			"moreBenefits": "+{{n}} autres",
+			"dishes": {
+				"title": "Plats de ce restaurant",
+				"count": "{{n}}",
+				"all": "Tous",
+				"priceList": "Liste des prix",
+				"official": "Officiel",
+				"mediaCount": "{{n}} photos"
+			},
+			"loadFailed": {
+				"info": "Impossible de charger les informations du restaurant.",
+				"coupon": "Impossible de charger le coupon."
+			}
 		},
 		"report": {
 			"action": "Information incorrecte",
@@ -1593,7 +1604,8 @@
 		"late": "En retard ?",
 		"lateMinutes": "{{n}} min",
 		"lateSent": "Nous avons prévenu le restaurant d’un retard d’environ {{n}} minutes.",
-		"lateChoose": "De combien ? Nous le transmettons au restaurant.",
+		"lateChoose": "Choisissez la durée du retard.",
+		"lateSend": "Signaler un retard de {{n}} min",
 		"changeTitle": "Modifier la réservation",
 		"changeNow": "Actuelle :",
 		"changeTo": "Nouvelle :",
@@ -1638,7 +1650,7 @@
 		"cancelledShort": "Annulée",
 		"noShowShort": "Visite non enregistrée",
 		"practiceShort": "Essai",
-		"waitingShort": "En attente d’une table",
+		"waitingShort": "Sur liste d’attente",
 		"waitTimes": "{{from}}–{{to}}",
 		"remove": "Retirer de la liste",
 		"wish": {
@@ -1662,11 +1674,11 @@
 			"amount_off": "−{{amount}} sur l’addition",
 			"percent_off": "−{{n}} % sur l’addition",
 			"minSpend": "Addition de {{amount}} ou plus (TTC)",
-			"minSpendShort": "(dès {{amount}})",
 			"firstVisit": "Première visite uniquement",
 			"onceOnly": "Une fois par personne",
 			"reuse": "Réutilisable après {{n}} jours",
 			"period": "Pour une visite du {{from}} au {{to}}",
+			"until": "Jusqu’au {{date}}",
 			"attachedNote": "Montrez cet écran au moment de payer",
 			"used": "Utilisé",
 			"outOfPeriod": "La nouvelle date de votre visite est en dehors de la période du coupon : il n’est plus utilisable.",

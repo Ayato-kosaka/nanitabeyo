@@ -1,13 +1,17 @@
 import { selectEntryByMediaId, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
 /**
- * 店舗がメニューに登録した写真か。
+ * 利用者の投稿だけを、元の順で返す。格子と、押した先の全画面の表示で同じ並び（同じ位置）になるように、どちらもこれを使う。
  *
- * #2235 【設計】店舗の投稿の一覧（API）には、この写真も混ざる。「みんなの投稿」には並べない。
- * 利用者の投稿と区別できず、同じ写真が「メニュー」にもあるため。店舗の公式動画は該当せず、これまでどおり並ぶ。
+ * #2235 【設計】店舗の投稿の一覧（API）には、店舗がメニューに登録した写真も混ざる。利用者の投稿と区別できず、
+ * 登録した料理のカードにも同じ写真があるため、並べない。店舗の公式動画は該当せず、投稿として並ぶ。
+ *
+ * @param dishId 指定した料理（`dishes.id`）の投稿だけにする
  */
-export const isStorePhoto = (dishMediaId: string): boolean =>
-	selectEntryByMediaId(dishMediaId)(useDishMediaEntriesStore.getState())?.dish_media.isStorePhoto === true;
-
-/** 「みんなの投稿」に並べる投稿。格子と、押した先の全画面の表示で同じ並び（同じ位置）になるように、どちらもこれを使う */
-export const guestPosts = (dishMediaIds: string[]): string[] => dishMediaIds.filter((id) => !isStorePhoto(id));
+export function guestPosts(dishMediaIds: string[], dishId?: string): string[] {
+	const state = useDishMediaEntriesStore.getState();
+	return dishMediaIds.filter((id) => {
+		const entry = selectEntryByMediaId(id)(state);
+		return !entry?.dish_media.isStorePhoto && (dishId === undefined || entry?.dish.id === dishId);
+	});
+}
