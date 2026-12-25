@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { ImageOff, RefreshCw } from "lucide-react-native";
+import { ProseText } from "@/components/BalancedText";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import i18n from "@/lib/i18n";
 import { type DishCategoryImageResourceState } from "@/features/dishCategories/hooks/useDishCategoryImageResources";
@@ -106,7 +107,7 @@ export function DishCategoryVisualCard({
 
 				<View style={styles.cardContent}>
 					<Text style={styles.cardTitle}>{title}</Text>
-					<Text style={styles.cardDescription}>{tagline}</Text>
+					<ProseText style={styles.cardDescription}>{tagline}</ProseText>
 					{bottomContent}
 				</View>
 			</View>

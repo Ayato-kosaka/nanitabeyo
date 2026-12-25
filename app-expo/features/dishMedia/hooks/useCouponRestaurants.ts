@@ -1,7 +1,7 @@
 import type { CouponRestaurants } from "@shared/contracts/coupons";
 import { useMemo } from "react";
 import { useLoad } from "@/features/booking/hooks/useLoad";
-import { type CouponSummary, couponHeadline } from "@/features/booking/lib/coupon";
+import { type CouponSummary, couponTeaser } from "@/features/booking/lib/coupon";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { useAPICall } from "@/hooks/useAPICall";
 
@@ -31,8 +31,10 @@ export function useCouponRestaurants(restaurantIds: readonly string[]): StoreBen
 	return useMemo(() => {
 		if (!data) return NO_BENEFITS;
 		const benefits = new Map<string, string>();
-		for (const item of data.items as readonly ({ restaurantId: string } & CouponSummary)[])
-			if (!benefits.has(item.restaurantId)) benefits.set(item.restaurantId, couponHeadline(item, format));
+		for (const item of data.items as readonly ({ restaurantId: string } & CouponSummary)[]) {
+			const benefit = benefits.has(item.restaurantId) ? null : couponTeaser(item, format);
+			if (benefit) benefits.set(item.restaurantId, benefit);
+		}
 		return benefits;
 	}, [data, format]);
 }

@@ -29,11 +29,26 @@ export function couponHeadline(coupon: CouponSummary, { money }: Pick<BookingFor
 }
 
 /**
- * クーポンの表示項目。店舗詳細・予約の選択・予約の詳細のどこでも、これをそのまま並べる。
+ * 店舗提案のカードに書く 1 行。条件と名称を書く場所が無いため、割引には、条件が別にあることを書き添える。
+ *
+ * 種類を返さない版の API では null（表示しない）。割引でも名称しか分からず、「平日限定のお会計割引クーポン」のように、
+ * 受け取れる内容の無い 1 行になるため。
+ */
+export function couponTeaser(coupon: CouponSummary, format: Pick<BookingFormat, "money">): string | null {
+	const { benefitKind, audience, title } = coupon;
+	if (!benefitKind) return null;
+	const benefit = couponHeadline(coupon, format);
+	const isBare = benefitKind !== "item" && audience !== "first_visit" && title !== benefit;
+	return isBare ? i18n.t("Booking.coupon.withConditions", { benefit }) : benefit;
+}
+
+/**
+ * クーポンの表示項目。店舗詳細・予約の選択・予約の詳細のどこでも、これを使う。
  *
  * - headline: 受け取れる内容
  * - name: 店舗が付けた名称。品の提供では headline と同じ文になるため null
- * - conditions: 条件。予約する前に 1 つ残らず表示する
+ * - terms: 利用の条件。1 行にまとめる
+ * - period: 利用できる来店日。日時を選ぶ前だけ必要になる
  */
 export function couponText(
 	coupon: CouponTerms & Pick<PublicCoupon, "title">,
@@ -42,9 +57,10 @@ export function couponText(
 	const { title, benefitKind, currency, minSpendMinor, perPartyLimit, audience, reuseDays } = coupon;
 	const { money, date } = format;
 	const t = (key: string, values?: Record<string, string | number>) => i18n.t(`Booking.coupon.${key}`, values);
-	const conditions = [
-		benefitKind === "item" ? t("item", { n: perPartyLimit }) : null,
+	const headline = couponHeadline(coupon, format);
+	const terms = [
 		minSpendMinor > 0 ? t("minSpend", { amount: money(minSpendMinor, currency) }) : null,
+		benefitKind === "item" ? t("item", { n: perPartyLimit }) : null,
 		audience === "first_visit"
 			? t("firstVisit")
 			: reuseDays >= ONCE_DAYS
@@ -52,9 +68,13 @@ export function couponText(
 				: reuseDays > 0
 					? t("reuse", { n: reuseDays })
 					: null,
-		t("period", { from: date(coupon.validFrom), to: date(coupon.validUntil) }),
 	].filter((line) => line !== null);
-	return { headline: couponHeadline(coupon, format), name: benefitKind === "item" ? null : title, conditions };
+	return {
+		headline,
+		name: benefitKind === "item" || title === headline ? null : title,
+		terms: terms.length > 0 ? terms.join(t("termSeparator")) : null,
+		period: t("period", { from: date(coupon.validFrom), to: date(coupon.validUntil) }),
+	};
 }
 
 /**

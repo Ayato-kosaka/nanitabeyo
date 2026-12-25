@@ -410,20 +410,25 @@ function ActionButtonsContent({
 						hitSlop={buttonHitSlop}
 						accessibilityRole="button"
 						accessibilityLabel={i18n.t("DishMediaContent.accessibility.viewRestaurant", { name: restaurant.name })}>
-						{restaurant.imageUrls?.sm ? (
-							<Image
-								source={{ uri: restaurant.imageUrls.sm, cacheKey: getCacheKeyForImage(restaurant.imageUrls.sm) }}
-								style={styles.restaurantAvatar}
-								// #937 【仕様】店舗名を伝える情報画像として alt/accessibilityLabel を付与する
-								alt={restaurant.name}
-								accessibilityLabel={restaurant.name}
-							/>
-						) : (
-							<Store size={28} color={FixedColors.onMedia} />
-						)}
+						{/* #2234 写真の中の丸い写真は、縁が無いと背景に紛れる。画像の無い店舗も同じ枠に収める */}
+						<View style={styles.restaurantAvatar}>
+							{restaurant.imageUrls?.sm ? (
+								<Image
+									source={{ uri: restaurant.imageUrls.sm, cacheKey: getCacheKeyForImage(restaurant.imageUrls.sm) }}
+									style={styles.restaurantImage}
+									// #937 【仕様】店舗名を伝える情報画像として alt/accessibilityLabel を付与する
+									alt={restaurant.name}
+									accessibilityLabel={restaurant.name}
+								/>
+							) : (
+								<Store size={24} color={FixedColors.onMedia} />
+							)}
+						</View>
 					</TouchableOpacity>
 					{/* #2234 丸い写真だけでは、店舗詳細を開くボタンであることが分からない */}
-					<Text style={styles.actionText}>{i18n.t("DishMediaContent.actions.storeDetail")}</Text>
+					<Text style={[styles.actionText, styles.restaurantLabel]}>
+						{i18n.t("DishMediaContent.actions.storeDetail")}
+					</Text>
 				</View>
 
 				<View style={styles.actionContainer}>
@@ -570,11 +575,19 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 16,
 	},
+	// 店舗提案のカードは 0.85 倍で表示される（DishMediaMap）。表示の直径を約 40 にする値
 	restaurantAvatar: {
-		width: 40,
-		height: 40,
-		borderRadius: 20,
+		width: 46,
+		height: 46,
+		borderRadius: 23,
+		borderWidth: 2,
+		borderColor: FixedColors.onMedia,
+		alignItems: "center",
+		justifyContent: "center",
+		overflow: "hidden",
 	},
+	restaurantImage: { width: "100%", height: "100%" },
+	restaurantLabel: { marginTop: 1 },
 	actionContainer: {
 		alignItems: "center",
 	},
@@ -585,13 +598,16 @@ const styles = StyleSheet.create({
 	},
 	actionText: {
 		fontSize: 13,
-		fontWeight: "500",
+		fontWeight: "600",
 		color: FixedColors.onMedia,
 		marginTop: 4,
 		letterSpacing: 0.2,
 		// #1375（5 巡目・デザインレビュー #6）左列（`DishMediaContent` の店名・料理名）と
-		// 同じ影を掛ける。明るい料理写真の上で右列だけ沈んでいた
+		// 同じ影を掛ける。明るい料理写真の上で右列だけ沈んでいた。
+		// #2234 一番上の「店舗詳細」は写真を暗くしていない所に掛かるため、影だけで読める濃さにする
 		...mediaTextShadow,
+		textShadowColor: FixedColors.shadow,
+		textShadowRadius: 3,
 	},
 	// #1375（5 巡目）記録済み。色の正は my-dishes と同じ（`features/myDishes/statusColors.ts`）ので、
 	// 一覧・カレンダー・地図で «食べた» を表している赤とここが必ず一致する

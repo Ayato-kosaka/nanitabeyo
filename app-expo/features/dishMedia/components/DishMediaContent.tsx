@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, Gift } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -251,6 +251,14 @@ export default function DishMediaContent({
 		dishMediaEntry.dish_media.mediaUrl,
 	]);
 
+	const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT);
+	const headerBottom = HEADER_TOP + headerHeight;
+	// 位置（layout.y）は使わない。ブラウザ版では、間に挟まる要素のために画面の上端からの値が返る
+	const measureHeader = useCallback(
+		({ nativeEvent: { layout } }: LayoutChangeEvent) => setHeaderHeight(layout.height),
+		[],
+	);
+
 	// #802 【設計】画像リソース取得に失敗した場合は skeleton を出し続けない。
 	// 既存実装でも画像ロード error 専用 UI はなく、loading 中のみ skeleton を表示していた。
 	// 新実装では ready の ImageRef がある場合だけ背景 Image を mount し、error 時は黒背景/背面背景にフォールバックする。
@@ -385,18 +393,20 @@ export default function DishMediaContent({
 			</GestureDetector>
 
 			{/* #2234 【設計】白い皿・木目のような明るい写真でも、上部と下部の文字を読めるようにする。
-			    文字を箱に入れると写真より目立つため、写真の側を上下だけ暗くする。
-			    下側の高さは、右の操作列の一番上の「店舗詳細」（下から約 250）まで届く値 */}
+			    文字を箱に入れると写真より目立つため、写真の側を暗くする。主役は写真なので、暗くするのは文字のある
+			    範囲だけにとどめ、カードの高さの 3 割以上は写真のまま残す。
+			    上側は、見出しの下端（店舗名が 2 行の店舗・特典の無い店舗で変わる）まで濃さを保ち、その下で消す。
+			    右の操作列のために下側を高くしない。操作の文字は、影と太さで読めるようにする（ActionButtons） */}
 			<LinearGradient
 				pointerEvents="none"
-				colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0.42)", "rgba(0,0,0,0)"]}
-				locations={[0, 0.55, 1]}
-				style={styles.topShade}
+				colors={["rgba(0,0,0,0.45)", "rgba(0,0,0,0.4)", "rgba(0,0,0,0)"]}
+				locations={[0, headerBottom / (headerBottom + TOP_SHADE_FADE), 1]}
+				style={[styles.topShade, { height: headerBottom + TOP_SHADE_FADE }]}
 			/>
 			<LinearGradient
 				pointerEvents="none"
-				colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.38)", "rgba(0,0,0,0.52)", "rgba(0,0,0,0.72)"]}
-				locations={[0, 0.35, 0.6, 1]}
+				colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.44)", "rgba(0,0,0,0.66)"]}
+				locations={[0, 0.3, 1]}
 				style={styles.bottomShade}
 			/>
 
@@ -448,7 +458,10 @@ export default function DishMediaContent({
 
 			{/* Top Header */}
 			<GestureDetector gesture={headerGesture}>
-				<View style={styles.topHeader} testID={isActive ? "dish-media-header-active" : "dish-media-header"}>
+				<View
+					style={styles.topHeader}
+					onLayout={measureHeader}
+					testID={isActive ? "dish-media-header-active" : "dish-media-header"}>
 					<BalancedText style={styles.menuName}>{getTitle(dishMediaEntry)}</BalancedText>
 					{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
 					    平均評価はレビュー数が少ないフェーズでは目安として機能しないため表示しない */}
@@ -470,13 +483,15 @@ export default function DishMediaContent({
 						</View>
 					</GestureDetector>
 					{/* #2234 【設計】特典は、店舗名・価格帯と同じ «影つきの白い文字» で内容だけを書く。
-					    料理の写真が主役のため、箱や地色で目立たせない。末尾を省略しない（内容が分からなくなる） */}
+					    料理の写真が主役のため、箱や地色で目立たせず、1 行に収める。全文は店舗詳細のクーポンで読める */}
 					{benefit !== undefined && (
 						<View style={styles.benefit} testID="dish-media-benefit">
 							<View style={styles.benefitIcon}>
 								<Gift size={14} color={FixedColors.onMedia} strokeWidth={2.25} />
 							</View>
-							<Text style={styles.benefitText}>{benefit}</Text>
+							<Text style={styles.benefitText} numberOfLines={1}>
+								{benefit}
+							</Text>
 							{opensRestaurantFromHeader && (
 								<View style={styles.benefitIcon}>
 									<ChevronRight size={14} color={FixedColors.onMedia} strokeWidth={2.5} />
@@ -520,6 +535,11 @@ export default function DishMediaContent({
  * «処理中» / «利用いただけません» のお知らせの帯（`zIndex: 5`）より必ず大きいこと。
  */
 const OVERLAY_CONTROLS_Z_INDEX = 6;
+const HEADER_TOP = 60;
+/** 見出しの高さ。測り終えるまでは、店舗名 1 行・価格帯・特典のある店舗の値を使う */
+const HEADER_HEIGHT = 78;
+/** 上側の濃淡が、見出しの下端から消えるまでの長さ */
+const TOP_SHADE_FADE = 60;
 
 const styles = StyleSheet.create({
 	container: {
@@ -528,14 +548,15 @@ const styles = StyleSheet.create({
 	},
 	topHeader: {
 		position: "absolute",
-		top: 60,
+		top: HEADER_TOP,
 		left: 16,
 		right: 16,
 		// #1629【41】ここは元から帯（zIndex 5）より上だった。下部の操作列だけが潜っていた
 		zIndex: 10,
 	},
-	topShade: { position: "absolute", top: 0, left: 0, right: 0, height: 240 },
-	bottomShade: { position: "absolute", bottom: 0, left: 0, right: 0, height: 400 },
+	topShade: { position: "absolute", top: 0, left: 0, right: 0 },
+	// 低い端末では、カードの高さの 4 割までに抑える
+	bottomShade: { position: "absolute", bottom: 0, left: 0, right: 0, height: 260, maxHeight: "40%" },
 	menuName: {
 		fontSize: 28,
 		fontWeight: "700",
@@ -548,8 +569,8 @@ const styles = StyleSheet.create({
 	priceRow: { alignSelf: "flex-start" },
 	benefit: {
 		flexDirection: "row",
-		alignItems: "flex-start",
-		gap: 5,
+		alignItems: "center",
+		gap: 4,
 		marginTop: 4,
 	},
 	benefitIcon: {

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { Flag, Heart } from "lucide-react-native";
+import { ProseText } from "@/components/BalancedText";
 import Stars from "@/components/Stars";
 import { formatLikeCount, sliceByUnitLimit } from "../utils/text";
 import { dateStringToTimestamp } from "@/lib/frontend-utils";
@@ -245,7 +246,7 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 							</View>
 							<View style={styles.commentContent}>
 								<View style={styles.commentTextContainer}>
-									<Text style={styles.commentText}>
+									<ProseText style={styles.commentText}>
 										{displayText}
 										{isTruncated && "...  "}
 										{isTruncated && (
@@ -257,7 +258,7 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 												<Text style={styles.seeMoreText}>{i18n.t("DishMediaContent.actions.seeMore")}</Text>
 											</TouchableOpacity>
 										)}
-									</Text>
+									</ProseText>
 								</View>
 								<View style={styles.commentActions}>
 									<TouchableOpacity

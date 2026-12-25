@@ -3,6 +3,7 @@ import TestRenderer from "react-test-renderer";
 import i18n from "@/lib/i18n";
 import { type StoreBenefits, useCouponRestaurants } from "@/features/dishMedia/hooks/useCouponRestaurants";
 
+const DESSERT = { title: "食後のデザート", benefitKind: "item" };
 const mockCallBackend = jest.fn();
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockCallBackend }) }));
@@ -27,7 +28,7 @@ beforeEach(() => {
 
 describe("#2197 店舗ごとの特典の内容", () => {
 	it("並んだ店舗をまとめて 1 回だけ問い合わせる（同じ店舗の投稿が 2 つあっても 1 店舗）", async () => {
-		mockCallBackend.mockResolvedValue({ items: [{ restaurantId: "b", title: "食後のデザート" }] });
+		mockCallBackend.mockResolvedValue({ items: [{ restaurantId: "b", ...DESSERT }] });
 		const benefits = await read(["b", "a", "b"]);
 		expect(mockCallBackend).toHaveBeenCalledTimes(1);
 		expect(mockCallBackend.mock.calls[0][1].requestPayload).toEqual({ ids: "a,b" });
@@ -44,8 +45,8 @@ describe("#2197 店舗ごとの特典の内容", () => {
 			],
 		});
 		const benefits = await read(["a", "b", "c"]);
-		expect(benefits.get("a")).toBe("会計から10%引き");
-		expect(benefits.get("b")).toMatch(/^会計から.*500.*引き$/);
+		expect(benefits.get("a")).toBe("会計から10%引き（条件あり）");
+		expect(benefits.get("b")).toMatch(/^会計から.*500.*引き（条件あり）$/);
 		expect(benefits.get("c")).toContain("ビール1杯無料");
 		expect(benefits.get("c")).not.toBe("ビール1杯無料");
 	});
@@ -53,8 +54,8 @@ describe("#2197 店舗ごとの特典の内容", () => {
 	it("同じ店舗に複数あるときは、先頭の 1 件だけを使う", async () => {
 		mockCallBackend.mockResolvedValue({
 			items: [
-				{ restaurantId: "a", title: "食後のデザート" },
-				{ restaurantId: "a", title: "ビール1杯無料" },
+				{ restaurantId: "a", ...DESSERT },
+				{ restaurantId: "a", title: "ビール1杯無料", benefitKind: "item" },
 			],
 		});
 		expect([...(await read(["a"]))]).toEqual([["a", "食後のデザート"]]);
@@ -63,6 +64,11 @@ describe("#2197 店舗ごとの特典の内容", () => {
 	it("店舗がまだ並んでいなければ、問い合わせない", async () => {
 		expect((await read([])).size).toBe(0);
 		expect(mockCallBackend).not.toHaveBeenCalled();
+	});
+
+	it("名称しか返さない版の API では表示しない（割引の内容が分からないため）", async () => {
+		mockCallBackend.mockResolvedValue({ items: [{ restaurantId: "a", title: "平日限定のお会計割引クーポン" }] });
+		expect((await read(["a"])).size).toBe(0);
 	});
 
 	it("取得できなければ、どの店舗にも表示しない", async () => {

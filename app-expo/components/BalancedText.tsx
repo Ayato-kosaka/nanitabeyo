@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Platform, StyleSheet, Text, type TextProps, type TextStyle } from "react-native";
-import { breakAtSpace } from "@/lib/balancedText";
+import { breakAtWord } from "@/lib/balancedText";
 
 // 空白の無い文字でも、最後の 1 文字だけが次の行に残らないようにする。改行の指定は OS ごとに異なる
 const BALANCE: TextProps = Platform.select<TextProps>({
@@ -8,9 +8,16 @@ const BALANCE: TextProps = Platform.select<TextProps>({
 	android: { textBreakStrategy: "balanced" },
 	default: {},
 });
-const WEB_BALANCE = (Platform.OS === "web" ? { textWrap: "balance" } : null) as TextStyle | null;
+const wrapOnWeb = (textWrap: "balance" | "pretty") => (Platform.OS === "web" ? { textWrap } : null) as TextStyle | null;
+const WEB_BALANCE = wrapOnWeb("balance");
+const WEB_PROSE = wrapOnWeb("pretty");
 
-/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、空白があればその位置で改行する */
+/** 口コミ・料理の説明などの本文。最後の行に 1〜2 文字だけが残らないように改行する */
+export function ProseText({ style, ...props }: TextProps) {
+	return <Text {...BALANCE} {...props} style={[style, WEB_PROSE]} />;
+}
+
+/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、空白・括弧・中黒の位置で改行する */
 export function BalancedText({
 	children,
 	style,
@@ -19,7 +26,7 @@ export function BalancedText({
 	const name = children ?? "";
 	const [width, setWidth] = useState(0);
 	const { fontSize = 14, letterSpacing = 0 } = StyleSheet.flatten(style) ?? {};
-	const text = width > 0 ? breakAtSpace(name, width / fontSize, letterSpacing / fontSize) : name;
+	const text = width > 0 ? breakAtWord(name, width / fontSize, letterSpacing / fontSize) : name;
 	return (
 		<Text
 			{...BALANCE}

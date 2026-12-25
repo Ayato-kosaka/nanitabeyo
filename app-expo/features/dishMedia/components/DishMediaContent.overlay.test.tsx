@@ -144,10 +144,10 @@ describe("#2234 料理を選んだ後の一覧で、特典の内容が分かる"
 		expect(lines(render("completed"))).toHaveLength(0);
 	});
 
-	it("長い内容も、末尾を省略しない", () => {
+	it("長い内容は 1 行に収め、料理の写真を覆わない（全文は店舗詳細のクーポンの画面で読める）", () => {
 		const long = "お誕生日の方にデザート盛り合わせと記念写真をプレゼント";
 		const tree = render("completed", new Map([["restaurant-1", long]]));
-		expect(lines(tree)[0].findByType(Text).props.numberOfLines).toBeUndefined();
+		expect(lines(tree)[0].findByType(Text).props.numberOfLines).toBe(1);
 		expect(textOf(tree)).toBe(long);
 	});
 

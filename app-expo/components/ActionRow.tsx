@@ -27,7 +27,8 @@ export function ActionRow({
 	onPress,
 	testID,
 }: {
-	icon: LucideIcon;
+	/** 省略すると、本文を左端にそろえる */
+	icon?: LucideIcon;
 	text: string;
 	/** 本文の右に添える短い値 */
 	note?: string;
@@ -60,7 +61,7 @@ export function ActionRow({
 			accessibilityState={{ disabled: isDisabled }}
 			accessibilityLabel={label}
 			testID={testID}>
-			<Icon size={20} color={isDanger ? colors.dangerEmphasis : colors.textSecondary} />
+			{Icon ? <Icon size={20} color={isDanger ? colors.dangerEmphasis : colors.textSecondary} /> : null}
 			<Text {...localeTextProps(i18n.locale, [styles.text, isDanger && styles.danger])}>{text}</Text>
 			{note ? <Text style={styles.note}>{note}</Text> : null}
 			<Action size={18} color={colors.textTertiary} />
