@@ -16,7 +16,7 @@
 
 ワーカーは `.github/workflows/` 配下へ push できない（GitHub App の権限不足でサーバ側が push 全体を拒否する）。
 仕組みと回避策（ワーカーが patch を出力し、リーダーが適用して commit）は
-[`.claude/skills/parallel-development/CORE.md`](../../.claude/skills/parallel-development/CORE.md) を参照。
+[`.claude/skills/parallel-development/CORE.md`](https://github.com/Ayato-kosaka/nanitabeyo/blob/81d47b25/.claude/skills/parallel-development/CORE.md) を参照。
 
 付与しない理由:
 

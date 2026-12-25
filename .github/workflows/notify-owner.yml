@@ -1,0 +1,61 @@
+# オーナーへの通知。github-actions[bot] が、チケットにメンション付きのコメントを投稿する。
+# 自分のアカウントによるメンションは通知されないため、オーナーの対応が必要な場合と、依頼が完了した場合は、この経路で連絡する。
+# 入力は公開され、取り消せない。起動には scripts/team/notify.mjs を使い、検査に合格した本文だけを渡す。
+name: notify-owner
+run-name: "オーナーへの通知 #${{ inputs.issue }}（${{ inputs.dedupe-key }}）"
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 子チケットの番号
+        required: true
+      body:
+        description: 本文（Markdown）。先頭に【判断】または【完了】を付ける
+        required: true
+      dedupe-key:
+        description: 出来事の識別子。同じ識別子の投稿がある場合は、投稿しない
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: notify-owner-${{ inputs.issue }}
+
+jobs:
+  notify:
+    name: 通知
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: 検査して投稿する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          ISSUE: ${{ inputs.issue }}
+          BODY: ${{ inputs.body }}
+          KEY: ${{ inputs.dedupe-key }}
+          CONFIDENTIAL_TERMS: ${{ secrets.CONFIDENTIAL_TERMS }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[0-9]+$ ]] || { echo "::error::issue は番号で指定する"; exit 1; }
+          [[ "$KEY" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "::error::dedupe-key は英数字と . _ : - だけで指定する"; exit 1; }
+          [[ "$BODY" == 【判断】* || "$BODY" == 【完了】* ]] || { echo "::error::本文の先頭に【判断】または【完了】を付ける"; exit 1; }
+          file="$RUNNER_TEMP/body.md"
+          marker="<!-- notify-owner:$KEY -->"
+          printf '%s' "$BODY" > "$file"
+          node scripts/team/check-public-text.mjs --notice "$file"
+          existing="$(gh api --paginate "repos/$REPO/issues/$ISSUE/comments" --jq '.[].body')"
+          if grep -qF -- "$marker" <<< "$existing"; then
+            echo "同じ識別子の投稿があるため、投稿しない" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '@%s\n\n%s\n\n%s\n' "$OWNER" "$BODY" "$marker" > "$file"
+          gh api "repos/$REPO/issues/$ISSUE/comments" -F body=@"$file" --jq .html_url >> "$GITHUB_STEP_SUMMARY"

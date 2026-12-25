@@ -1,0 +1,36 @@
+# 決着済みの事項
+
+<!-- paths を付けない。全担当に毎回読み込ませる。上限 60 行 -->
+オーナーが決定した事項である。**質問・提案・実装・委譲の前に照合する。** 却下は承認と同じ重みを持つ。
+
+- 追加する時点は、決定を受けたターンのうちとする。1 件 1 行。金額・取引先・戦略は書かず、非公開の決裁番号で示す。
+- 再び提案できるのは、「見直す条件」が発生した場合だけとし、変わった前提を先に示して 1 回だけ提案する。「なし」の行は提案しない。条件は、決定の理由から統括が設定したものである。
+- 「適用範囲」の外には適用しない。
+
+| 決定日 | 事項 | 決定 | 適用範囲 | 見直す条件 | 記録 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-08-28 | 地図の施設から店舗を登録する際の確認 | 店名・座標・住所・国の 4 項目を、ダイアログではなくページで確認する | 一般向けアプリの店舗登録 | 確認する項目の追加 | [#1671](https://github.com/Ayato-kosaka/nanitabeyo/issues/1671) |
+| 2026-08-31 | オープンデータに無い店舗の住所・電話・サイトの補完 | 保留。催促しない | 店舗データ全体 | オーナーからの指示 | [#1744](https://github.com/Ayato-kosaka/nanitabeyo/issues/1744) |
+| 2026-09-02 | 店舗の画像 | `dish_media` のサムネイルから表示する。無い店舗は無いままとする | 一般向けの全画面 | なし | [#1780](https://github.com/Ayato-kosaka/nanitabeyo/issues/1780) |
+| 2026-09-02 | `restaurants.google_place_id` の NULL 許可 | しない。外部 ID として扱う | DB | 依存の撤去の完了 | [#1318](https://github.com/Ayato-kosaka/nanitabeyo/issues/1318) |
+| 2026-09-02 | 外部依存の撤去の順序 | 代替の実装 → 切り替え → 撤去。代替が動作する前に、取得・表示を停止しない | 全ての外部サービス | なし | [#1264](https://github.com/Ayato-kosaka/nanitabeyo/issues/1264) |
+| 2026-09-03 | Google のレビューの保存 | 現状を維持する | 保存済みと新規の取得 | 規約の変更 | [#1264](https://github.com/Ayato-kosaka/nanitabeyo/issues/1264) |
+| 2026-09-03 | 一括取り込みでの写真の保存 | 現状を維持する。停止したのは POI の経路と新規店舗の 2 経路だけである | `bulk-import` | 規約の変更 | [#1780](https://github.com/Ayato-kosaka/nanitabeyo/issues/1780) |
+| 2026-09-03 | Google への依存を 0 にする期限 | 定めない | [#843](https://github.com/Ayato-kosaka/nanitabeyo/issues/843) のクローズの条件を含む | オーナーからの指示 | [#843](https://github.com/Ayato-kosaka/nanitabeyo/issues/843) |
+| 2026-09-04 | 課金される外部 API の CI での実行 | しない | 全 workflow と試験 | なし | [#1780](https://github.com/Ayato-kosaka/nanitabeyo/issues/1780) |
+| 2026-09-04 | 月額上限の設定を完了条件に含めるか | 含めない。コンソールの操作であり、担当側で設定も確認もできない | [#1781](https://github.com/Ayato-kosaka/nanitabeyo/issues/1781) | なし | [#1781](https://github.com/Ayato-kosaka/nanitabeyo/issues/1781) |
+| 2026-09-06 | Google Places の日次の取得枠の引き上げ | **しない。** 429 の件数・人数にかかわらず提案しない。対策は依存の解消（[#843](https://github.com/Ayato-kosaka/nanitabeyo/issues/843)）だけとする | Text Search を含む全 API | なし | [#1781](https://github.com/Ayato-kosaka/nanitabeyo/issues/1781) |
+| 2026-09-09 | 定期の通知 | 行動が必要な場合だけ通知する | 自動の報告と通知 | なし | [#1946](https://github.com/Ayato-kosaka/nanitabeyo/issues/1946) |
+| 2026-09-23 | 通知の経路と単位 | GitHub Actions の bot からのメンション。日単位ではなく、1 件ごと | オーナーへの全通知 | なし | [#1933](https://github.com/Ayato-kosaka/nanitabeyo/issues/1933) |
+| 2026-10-03 | 09-21 に発生した障害の契機の調査 | 継続しない。再発時に検知する仕組みへ変更済み | [#2006](https://github.com/Ayato-kosaka/nanitabeyo/issues/2006) | 同じ障害の再発の検知 | [#2006](https://github.com/Ayato-kosaka/nanitabeyo/issues/2006) |
+| 2026-12-24 | main へのマージ・リリース・migration・secrets の登録の承認 | 委譲済み。1 件ずつの承認を求めない | `CLAUDE.md` §6 の左の列 | オーナーからの指示 | `CLAUDE.md` §6 |
+| 2026-12-24 | 開発用 DB の配置 | 無料の組織に分ける。有料の組織に 2 つ目を置かない | 開発環境 | 無料の範囲の超過 | `docs/runbooks/split-development-database.md` |
+| 2026-12-24 | クーポンの影響範囲 | 検索・並び順に影響させない | 一般向けアプリ | なし | [#2194](https://github.com/Ayato-kosaka/nanitabeyo/issues/2194) |
+| 2026-12-24 | 予約・特典の追加に伴う一般向けアプリの改修 | 小幅にとどめ、既存の画面を作り直さない | [#2194](https://github.com/Ayato-kosaka/nanitabeyo/issues/2194) の案件だけ。同チケットのクローズまで | オーナーからの指示 | [#2232](https://github.com/Ayato-kosaka/nanitabeyo/issues/2232) |
+| 2026-12-24 | 店舗向けの主ボタンの色 | 一般向けアプリと同じブランド色とする | 店舗管理画面 | なし | `app-business/app/tokens.css` |
+| 2026-12-25 | 特典の表示 | 有無ではなく、内容（例: ビール1杯無料）を表示する | 全画面 | なし | [#2234](https://github.com/Ayato-kosaka/nanitabeyo/issues/2234) |
+| 2026-12-25 | 店舗の外観・内観の写真 | 登録は任意。画面の主役にせず、料理の後に置く | 一般向けアプリ、店舗管理画面 | なし | [#2249](https://github.com/Ayato-kosaka/nanitabeyo/issues/2249) |
+| 2026-12-25 | メニューの写真 | 投稿と同じ仕組みで `dish_media` に保存する。縦長、複数枚、料理カテゴリー必須 | メニューの登録と表示 | なし | [#2246](https://github.com/Ayato-kosaka/nanitabeyo/issues/2246) |
+| 2026-12-25 | 受け入れ資料 | 業務の流れの順。録画は 1.5 倍速。判断事項を含めない | オーナーへの提出資料 | なし | [#2230](https://github.com/Ayato-kosaka/nanitabeyo/issues/2230) |
+| 2026-12-25 | 店舗向けの料金体系・特典の条件・資金の累計の上限 | 決定済み。無条件の無償提供を提案しない | 店舗向けの料金・特典・計画 | 上限の超過の見込み、オーナーからの指示 | 非公開の決裁記録（`company` §3.3・§3.5） |
+| 2026-12-25 | 決裁資料・リポジトリの文書に書く内容 | 決定事項だけを書く。検討中の事項と変更点の一覧を書かない | 決裁資料、Google ドライブの資料、リポジトリの文書 | なし | `company` §3.4 |

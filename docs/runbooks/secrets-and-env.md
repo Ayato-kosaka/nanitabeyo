@@ -179,7 +179,7 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `BUSINESS_WEB_BASE_URL`          | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `PARTNER_WEBHOOK_ALLOW_LOCAL`    | 設定値          | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 
-## ② GitHub Actions だけが使う 25 個（API は読まない）
+## ② GitHub Actions だけが使う 26 個（API は読まない）
 
 CI 自身の資格情報である。**ここへ API の鍵を足しても、API には何も起きない。**
 
@@ -187,6 +187,7 @@ CI 自身の資格情報である。**ここへ API の鍵を足しても、API 
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ADMOB_APP_ADS_TXT`                      | firebase-hosting-deploy.yml                                                                                                                                                                                                                                           |
 | `CLAUDE_CODE_OAUTH_TOKEN`                | claude-worker.yml                                                                                                                                                                                                                                                     |
+| `CONFIDENTIAL_TERMS`                     | notify-owner.yml, team-guard.yml                                                                                                                                                                                                                                      |
 | `DEV_API_DATABASE_URL`                   | dev-environment-settings.yml                                                                                                                                                                                                                                          |
 | `DEV_BUSINESS_TOKEN_SECRET`              | dev-environment-settings.yml, dev-environment.yml                                                                                                                                                                                                                     |
 | `DEV_OWNER_EMAIL`                        | dev-environment.yml                                                                                                                                                                                                                                                   |

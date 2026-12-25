@@ -10,7 +10,7 @@ BigQuery の掘り方（手順・落とし穴）は FORENSICS.md、束ね方は 
 ## 1. Claude fallback は、日本の住所では本来通らない経路
 
 `api/src/v1/dish-categories/dish-categories.service.ts` の `getRecommendations` は、SQL 候補が
-0 件のとき `fallbackToClaude` へ落ちる（目印は `// #533 【フォールバック】候補0件の場合はClaude経路へ` と
+0 件のとき `fallbackToClaude` へ落ちる（コードの該当箇所のコメントは `// #533 【フォールバック】候補0件の場合はClaude経路へ` と
 `logger.log('FallbackToClaude', …, { reason: 'no_candidates' })`。同じ関数のスレート構成後と
 catch 節にも `fallbackToClaude` 呼び出しがある）。
 
@@ -129,7 +129,7 @@ Google Places Text Search の 429（日次クォータ枯渇）→ backend 500 �
 **クォータ枯渇を skip しても、同じ関数の他の失敗は別 fingerprint なので起票され続ける**
 （→ TRIAGE.md「`err/skip` は fingerprint 単位なので、思ったより狭く効く」）。
 
-#### ⚠️ ここで実装に踏み込んで差し戻された（2026-08-10）
+#### この箇所で実装に着手し、差し戻された（2026-08-10）
 
 「自社 API は 5xx をやめて 4xx へ寄せれば除外ルールに自然に乗る」という**教科書的には正しい整理**を
 実装に落とし、**22 ファイル / +1,785 行**を出して全面差し戻しになった。内訳は
@@ -228,7 +228,7 @@ impression が落ちれば、それを参照する view も落ちる。**この2
 
 E7 の正規表現の段は現状効かない（`external_api_logs` に `error_message` が無い）。→ FORENSICS.md 落とし穴。
 
-### ⚠️ 除外ルールが見るのは «トップレベルの» `payload.status` だけ
+### 除外ルールが見るのは 「トップレベルの」 `payload.status` だけ
 
 frontend の除外（E3 / E4）は `JSON_VALUE(payload, '$.status')` を読む。したがって
 **ステータスを入れ子にして記録している event は、除外対象のステータスでも起票される。**

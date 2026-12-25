@@ -1,0 +1,102 @@
+# PR・指示書・公開した文章を検査する。検査の内容は scripts/team/README.md を参照する。
+# main への反映を停止するには、ruleset の必須の検査に「PR の本文」「指示書」「差分の機密」を登録する。登録しない場合は、結果の表示だけとなる。
+name: team-guard
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: team-guard-${{ github.event_name }}-${{ github.event.comment.id || github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-body:
+    name: PR の本文
+    # リリースの統合（main → release/X.Y・web）は、検査済みの変更をまとめて反映するため、対象としない
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
+      && !startsWith(github.event.pull_request.base.ref, 'release/') && github.event.pull_request.base.ref != 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: 本文を、変更ファイル・子チケット・オーナーのコメントと照合
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          CONFIDENTIAL_TERMS: ${{ secrets.CONFIDENTIAL_TERMS }}
+        run: node scripts/team/assert-pr-body.mjs
+
+  instructions:
+    name: 指示書
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: 検査そのものの試験
+        run: node --test scripts/team/__tests__/*.test.mjs
+      - name: 行数・参照先・用語・決着済みの事項
+        run: node scripts/team/assert-instructions.mjs
+
+  # 以下の 2 件は、公開した後の検出であり、公開を防ぐものではない。検出した場合は、内容を削除し、認証情報は無効にする。
+  diff-text:
+    name: 差分の機密
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: 追加した行とコミットの文面を検査
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          CONFIDENTIAL_TERMS: ${{ secrets.CONFIDENTIAL_TERMS }}
+        run: node scripts/team/check-public-text.mjs --published --diff "$BASE"
+
+  published-text:
+    name: 公開した文章
+    if: github.event_name != 'pull_request' && github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: 本文を検査
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          TEXT: ${{ github.event.comment.body || github.event.issue.body }}
+          CONFIDENTIAL_TERMS: ${{ secrets.CONFIDENTIAL_TERMS }}
+        run: |
+          printf '%s\n%s\n' "$TITLE" "$TEXT" > "$RUNNER_TEMP/text.md"
+          node scripts/team/check-public-text.mjs --published --allow 金額 "$RUNNER_TEMP/text.md"
