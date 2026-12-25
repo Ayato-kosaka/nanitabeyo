@@ -172,19 +172,32 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	const one = ledgerOf("one");
 	const [booked] = Object.values(one.reservations);
 	const row = { ...booked!, guestName: "見本 九郎", partySize: 2 };
-	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row } } });
-	const namesOf = (id: string) => store.state.seats[id]!.map((seat) => store.state.tables[seat.tableId]!.name);
-	const [usual] = namesOf(row.id);
-	// 予約の時刻より前から、同じ卓を使用不可にしている
-	const nowMs = store.nowMs();
-	const startMs = Math.min(nowMs, row.startMs) - 60_000;
+	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row }, seats: {} } });
 	const { state } = store;
-	const blockId = crypto.randomUUID();
-	const tableId = state.seats[row.id]![0]!.tableId;
-	const endMs = Math.max(nowMs, row.startMs) + 60_000;
+	const namesOf = (id: string) => store.state.seats[id]!.map((seat) => store.state.tables[seat.tableId]!.name);
+	const table = Object.values(state.tables).find(({ name }) => name === "T1")!;
+	const seat = { ...one.seats[row.id]![0]!, tableId: table.id };
+	// 予約のお客様が早めに来店したが、前のお客様が同じ卓に滞在している
+	const seatedMs = store.nowMs() - 60 * 60_000;
+	const until = row.startMs - 10 * 60_000;
+	expect(until).toBeGreaterThan(store.nowMs());
+	const guest = {
+		...row,
+		id: crypto.randomUUID(),
+		guestName: "見本 十郎",
+		status: "seated" as const,
+		startMs: seatedMs,
+		endMs: until,
+		seatedMs,
+		arrivedMs: seatedMs,
+	};
 	store.state = {
 		...state,
-		blocks: { [blockId]: { id: blockId, tableId, startMs, endMs, seriesId: null, reason: null } },
+		reservations: { ...state.reservations, [guest.id]: guest },
+		seats: {
+			[row.id]: [seat],
+			[guest.id]: [{ ...seat, startMs: seatedMs, endMs: until }],
+		},
 	};
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
@@ -193,11 +206,10 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	const picker = page.getByRole("dialog", { name: "見本 九郎 様の卓を選択" });
 	await expect(picker).toBeVisible();
 	if (process.env.SHOTS) await page.screenshot({ path: `shots/reservation/${project.name}-seat-elsewhere.png` });
-	const other = usual === "T1" ? "T2" : "T1";
-	await picker.getByRole("button", { name: new RegExp(`^${other}\\s`) }).click();
+	await picker.getByRole("button", { name: /^T2\s/ }).click();
 	await expect(picker).toBeHidden();
-	await expect.poll(() => rowsOf(store)[0]!.status).toBe("seated");
-	expect(namesOf(row.id)).toEqual([other]);
+	await expect.poll(() => store.state.reservations[row.id]!.status).toBe("seated");
+	expect(namesOf(row.id)).toEqual(["T2"]);
 });
 
 test("予約一覧は、暗い配色の端末でも白い紙に収まる形で印刷できる", async ({ page }, { project }) => {
