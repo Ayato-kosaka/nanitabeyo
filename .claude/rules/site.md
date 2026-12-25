@@ -36,4 +36,4 @@ paths:
 
 ## 検査
 
-色の付いた面の割合（`screen-design` スキル §5）、幅 360 / 390 / 768 / 1440 の撮影、`check-public-text.mjs --style`、`design-judge` の判定。
+色の付いた面の割合（`measure-screen.mjs`。最初の画面で 40% 以上）、幅 360 / 390 / 768 / 1440 の撮影、`check-public-text.mjs --style`、`design-judge` の判定。

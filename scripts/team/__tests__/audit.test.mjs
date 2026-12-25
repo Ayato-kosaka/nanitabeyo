@@ -1,7 +1,20 @@
 // 指示書の審査で確認した不具合と、横断試験の入力。修正の前は、いずれも不合格になる。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answers, change, cli, fakeGh, fix, has, respond, runFlow, save } from "./helpers.mjs";
+import {
+	answers,
+	change,
+	cli,
+	compared,
+	comparison,
+	fakeGh,
+	fix,
+	gated,
+	has,
+	respond,
+	runFlow,
+	save,
+} from "./helpers.mjs";
 
 const pr = () => import("../lib/pr.mjs");
 const brief = () => import("../lib/brief.mjs");
@@ -188,18 +201,113 @@ test("画面の修正を、起動スクリプトで実行できる", async () =>
 test("判定役が画像を開いていない判定は、合格として扱わない", async () => {
 	const { result } = await runFlow(
 		{ mode: "sample", repo: "/r", briefs: [change()] },
-		respond({ blind: answers.blind({ opened: [] }) }),
+		respond({ blind: compared({}, { opened: [] }) }),
 	);
 	assert.deepEqual(result.passed, []);
 	assert.equal(result.results[0].status, "判定不能");
 });
 test("合否は、判定役の結論ではなく、項目の回答から計算する", async () => {
-	const items = answers.blind().items.map((x) => (x.item === "主役" ? { ...x, better: "B" } : x));
+	const items = answers.before().items.map((x) => (x.item === "主役" ? { ...x, result: "劣る" } : x));
 	const { result } = await runFlow(
 		{ mode: "sample", repo: "/r", briefs: [change()] },
-		respond({ blind: { ...answers.blind({ items }), verdict: "合格" } }),
+		respond({ before: { ...answers.before({ items }), verdict: "合格" } }),
 	);
 	assert.deepEqual(result.passed, []);
+});
+
+// 判定役の較正（2026-12-25）で確認した誤判定。修正の前は、合格済みの画面がすべて不合格になる
+const THREE = ["主役", "色", "完成度"];
+const judged = async (brief, over = {}, lost = {}) => {
+	const widths = brief.surface === "site" ? [390, 1440] : [1440];
+	const made = {
+		...answers.made,
+		comparisons: widths.map((w, i) => comparison(brief.reference_images.slice(i * 3, i * 3 + 3), w)),
+		metrics: { passed: true, output: "合格", color: brief.surface === "site" ? 0.5 : null },
+		...over,
+	};
+	const args = { mode: "sample", repo: "/r", rounds: 1, briefs: [brief] };
+	return (await runFlow(args, respond({ made, blind: compared(lost) }))).result.results[0];
+};
+test("較正: 3 項目以上で劣る基準画面が 2 枚以上ある分析と紹介サイトだけを、不合格とする", async () => {
+	for (const surface of ["analytics", "site"]) {
+		assert.equal((await judged(gated(surface))).status, "合格");
+		assert.equal((await judged(gated(surface), {}, { 1: THREE })).status, "合格");
+		assert.equal((await judged(gated(surface), {}, { 1: THREE, 2: ["主役", "色"] })).status, "合格");
+		const lost = await judged(gated(surface), {}, { 1: THREE, 2: THREE });
+		assert.equal(lost.status, "不合格");
+		has(lost.reasons, "基準画面に劣る");
+	}
+});
+test("較正: 本番の画面がある一般向けアプリでは、基準画面との差を改善点として提出物に含める", async () => {
+	const { result } = await runFlow(
+		{ mode: "sample", repo: "/r", briefs: [change()] },
+		respond({ blind: compared({ 1: THREE }) }),
+	);
+	assert.deepEqual(result.passed, [2235]);
+	assert.equal(result.results[0].page.改善点.length, 1);
+	const none = { commit: "cf7cfee8", none_reason: "新しい画面" };
+	const lost = await judged(
+		change({ baseline: none, reference_images: gated().reference_images }),
+		{},
+		{ 1: THREE, 3: THREE },
+	);
+	assert.equal(lost.status, "不合格", "新しい画面では、合否に含める");
+});
+test("較正: 左右を入れ替えると結果が変わる項目を、劣る項目に数えない", async () => {
+	const made = { ...answers.made, comparisons: [comparison(gated().reference_images, 1440)] };
+	const always = (opts, calls) => {
+		const v = compared()(opts, calls);
+		return { ...v, items: v.items.map((x) => ({ ...x, better: "A" })) };
+	};
+	const { result } = await runFlow(
+		{ mode: "sample", repo: "/r", rounds: 1, briefs: [gated()] },
+		respond({ made, blind: always }),
+	);
+	assert.deepEqual(result.passed, [2235]);
+});
+test("較正: 確認できない事項は、不合格の理由に含めず、提出物に含める", async () => {
+	const { result } = await runFlow(
+		{ mode: "sample", repo: "/r", briefs: [change()] },
+		respond({ before: answers.before({ unverifiable: ["動きは画像で確認できない"] }) }),
+	);
+	assert.deepEqual(result.passed, [2235]);
+	assert.deepEqual(result.results[0].page.確認できない事項, ["動きは画像で確認できない"]);
+});
+test("較正: 変更前の画像が無い画面では、項目の優劣の回答を求めない", async () => {
+	const brief = change({
+		baseline: { commit: "cf7cfee8", none_reason: "新しい画面" },
+		reference_images: gated().reference_images,
+	});
+	const made = { ...answers.made, comparisons: [comparison(brief.reference_images)] };
+	const { result, calls } = await runFlow(
+		{ mode: "sample", repo: "/r", briefs: [brief] },
+		respond({ made, before: answers.before({ items: [] }) }),
+	);
+	assert.deepEqual(result.passed, [2235]);
+	assert.match(calls.find((c) => c.label.includes("変更前")).prompt, /項目は空とする/);
+});
+test("較正: 比較画像の不足、使用していない基準画面、紹介サイトの色の計測の不足は、判定に進まない", async () => {
+	const [first] = comparison(gated().reference_images, 1440).blinds;
+	const one = { ...comparison([], 1440), blinds: [first] };
+	has((await judged(gated(), { comparisons: [one] })).reasons, "左右を入れ替えた比較画像が不足");
+	const five = gated("analytics", { reference_images: gated("site").reference_images.slice(0, 5) });
+	has((await judged(five)).reasons, "比較に使用していない基準画面");
+	for (const color of [0.149, null])
+		has((await judged(gated("site"), { metrics: { passed: true, output: "合格", color } })).reasons, "色の付いた面");
+});
+test("較正: 基準画面の不足と、確認する方法の無い受け入れ条件では、担当を起動しない", async () => {
+	const { checkBrief } = await brief();
+	const { reference_images: six } = gated("site");
+	assert.deepEqual(checkBrief(gated("site")), []);
+	has(checkBrief(gated("site", { reference_images: six.slice(0, 3) })), "reference_images");
+	has(checkBrief(gated("analytics", { reference_images: six.slice(0, 2) })), "reference_images");
+	has(checkBrief(gated("analytics", { reference_images: [six[0], six[0], six[0]] })), "reference_images");
+	for (const appearance of ["公開できる水準である", "基準画面に劣る点が無い", "洗練された印象にする"])
+		has(checkBrief(change({ acceptance: { ...change().acceptance, appearance } })), "確認する方法の無い条件");
+	assert.deepEqual(
+		checkBrief(change({ acceptance: { ...change().acceptance, appearance: "写真の高さが本番と同じ 320px 以上" } })),
+		[],
+	);
 });
 test("2 回続けて不合格の場合は、構成の異なる案を 2 つ以上求める", async () => {
 	const { calls } = await runFlow(

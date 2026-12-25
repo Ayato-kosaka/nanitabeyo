@@ -7,8 +7,28 @@ export const RULES = {
 	consumer: { dishInFirstView: true },
 	business: { dishInFirstView: false },
 	analytics: { dishInFirstView: false },
-	site: { dishInFirstView: false, distinct: true },
+	site: { dishInFirstView: false, distinct: true, colorFirst: 0.4 },
 };
+
+/** ページの中で実行する。画像の URL を受け取り、色の付いた面の割合を返す。
+ * 幅 360px に縮小し、RGB の最大値と最小値の差が 12 以上の画素を数える。最大値が 64 未満の画素（黒・紺）は含めない */
+export async function colorShare(url) {
+	const image = new Image();
+	image.src = url;
+	await image.decode();
+	const width = 360;
+	const height = Math.max(1, Math.round((image.naturalHeight * width) / image.naturalWidth));
+	const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+	context.imageSmoothingQuality = "high";
+	context.drawImage(image, 0, 0, width, height);
+	const { data } = context.getImageData(0, 0, width, height);
+	let colored = 0;
+	for (let i = 0; i < data.length; i += 4) {
+		const max = Math.max(data[i], data[i + 1], data[i + 2]);
+		if (max >= 64 && max - Math.min(data[i], data[i + 1], data[i + 2]) >= 12) colored++;
+	}
+	return Number((colored / (width * height)).toFixed(3));
+}
 
 /** ページの中で実行する。料理の画像は data-media="dish"（React Native では dataSet={{ media: "dish" }}）または testID dish-media-visual で識別する */
 export function measure(brand) {
@@ -69,6 +89,8 @@ export function checkMetrics(m, rule, { minDishShare = 0 } = {}) {
 		out.push('最初の画面に、料理の写真・動画が無い（または、識別子 data-media="dish" が付いていない）');
 	if (m.dishShare < minDishShare)
 		out.push(`最初の画面の料理の面積（${m.dishShare}）が、本番（${minDishShare}）を下回る`);
+	if (rule.colorFirst && !(m.color?.first >= rule.colorFirst))
+		out.push(`最初の画面の色の付いた面（${m.color?.first ?? "未計測"}）が、${rule.colorFirst} を下回る`);
 	if (m.overflow > 1) out.push(`横方向に ${m.overflow}px はみ出している`);
 	if (m.broken.length) out.push(`読み込めない画像がある: ${m.broken.join("、")}`);
 	if (m.small.length) out.push(`押す範囲が 32px 未満の操作がある: ${m.small.slice(0, 5).join("、")}`);

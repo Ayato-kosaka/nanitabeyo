@@ -39,6 +39,11 @@ const filled = (v) =>
 const flat = (v) =>
 	v == null ? "" : Array.isArray(v) || typeof v === "object" ? Object.values(v).map(flat).join("\n") : String(v);
 const arr = (v) => (v == null ? [] : [v].flat());
+/** 基準画面との比較を合否に含める画面。ほかの画面では、差を改善点として記録する（screen-design スキル §7） */
+const gated = (b) =>
+	b.kind === "画面の変更" && (["site", "analytics"].includes(b.surface) || !arr(b.baseline?.images).length);
+/** 画像または操作で確認する方法の無い受け入れ条件 */
+const VAGUE = /公開(できる|可能な)?(水準|品質|レベル)|基準画面.{0,12}(劣|同等|以上|匹敵)|洗練され|プロの(水準|品質)/;
 
 /** 種別と画面群から決まる項目を補う。記入済みの項目は変更しない。判定者と原則は、必須のものを加える */
 function withDefaults(b) {
@@ -128,9 +133,16 @@ function checkBrief(input) {
 			paths(b.baseline?.images) || (b.kind === "画面の変更" && filled(b.baseline?.none_reason)),
 			"baseline.images: 本番の画像を絶対パスで指定する。新しい画面では none_reason に理由を書く",
 		);
+		const references = gated(b) ? (b.surface === "site" ? 6 : 3) : 1;
 		need(
-			b.kind === "画面の修正" && !arr(b.reference_images).length ? true : paths(b.reference_images),
-			"reference_images: 基準画面の画像を絶対パスで 1 枚以上指定する",
+			b.kind === "画面の修正" && !arr(b.reference_images).length
+				? true
+				: paths(b.reference_images) && new Set(arr(b.reference_images)).size >= references,
+			"reference_images: 基準画面の画像を絶対パスで指定する。分析と新しい画面では 3 枚以上、紹介サイトでは幅 390 と 1440 で 3 枚ずつ、ほかは 1 枚以上とする",
+		);
+		need(
+			!VAGUE.test(flat([b.acceptance?.behavior, b.acceptance?.appearance])),
+			"acceptance: 「公開できる水準」「基準画面に劣らない」など、確認する方法の無い条件がある。確認する要素・位置・値を書く",
 		);
 		if (arr(b.reference_images).length)
 			need(
@@ -191,8 +203,28 @@ function checkBrief(input) {
 	return e;
 }
 /* brief-check:end */
-const REDESIGN_AFTER = 2; // CLAUDE.md §3「判定が 2 回続けて不合格の場合」と一致させる（試験で確認する）
+/* principles:start */
+const PRINCIPLE_TEXT = {
+	P1: "料理を先に提案し、その後に店舗を提案する。気分・要望の自由入力を設けない（店名による検索は対象外）",
+	P2: "選択肢は料理 6 件・店舗 5 件まで。星評価の一覧、件数の比較、無限スクロールを設けない",
+	P3: "主役は料理の写真・動画。最初の画面に料理を表示する。店舗名・ロゴ・店内の写真を主役にしない",
+	P4: "店舗の画像は、料理の投稿（`dish_media`）のサムネイルから表示する。無い店舗は無いままとする",
+	P5: "店舗の外観・内観の写真は任意とし、料理より後に置く",
+	P6: "店舗の提案に重ねる文字は、店舗名・価格帯・一言の口コミ・特典の内容まで。詳しい情報は後の画面に置く",
+	P7: "店舗の魅力は動画で伝える。SNS の投稿は公式の埋め込みで再生する",
+	P8: "表示順を販売しない。クーポンや新店の検索を目的としない。特典は「ビール1杯無料」のように内容を書く",
+	P9: "主要な操作は 1 画面に 1 つ。ブランド色 `#F05537` はその操作に使う",
+	P10: "根拠の無い情報と空の情報を表示しない。数字・実績・導入事例を作らない",
+	P11: "料理の写真は、登録元（利用者・店舗・SNS）を問わず `dish_media` に保存し、料理カテゴリーを必須とする",
+};
+/* principles:end */
+// 次の値は、CLAUDE.md §3、design-judge.md、screen-design スキル §7、lib/screen.mjs と一致させる（試験で確認する）
+const REDESIGN_AFTER = 2;
 const ITEMS = ["主役", "目的", "情報の順序", "操作", "写真・画像", "色", "文字・余白", "文言", "完成度"];
+const LOOK = ["主役", "情報の量と区画", "写真・図表", "色", "文字・余白", "完成度"];
+const LOST_ITEMS = 3;
+const LOST_SCREENS = 2;
+const COLOR_FIRST = 0.4;
 
 const input = typeof args === "string" ? JSON.parse(args) : (args ?? {});
 const { mode, repo } = input;
@@ -233,9 +265,14 @@ const AUDIT = obj({ verdict: pick("起動してよい", "差し戻し"), problem
 const MAKE = obj({
 	status: pick("提出", "差し戻し"),
 	preflight: obj({ missing: strs, conflicts: strs, images_opened: strs, rules_read: strs }),
-	comparisons: list({ width: { type: "number" }, state: str, three: str, blind: str, changed: pick("A", "B") }),
+	comparisons: list({
+		width: { type: "number" },
+		state: str,
+		three: str,
+		blinds: list({ reference: str, blind: str, changed: pick("A", "B") }),
+	}),
 	screenshots: strs,
-	metrics: obj({ passed: { type: "boolean" }, output: str }),
+	metrics: obj({ passed: { type: "boolean" }, output: str, color: { type: ["number", "null"] } }),
 	alternatives: list({ name: str, image: str }),
 	changed_files: strs,
 	commit: str,
@@ -244,7 +281,7 @@ const MAKE = obj({
 });
 const BLIND = obj({
 	opened: strs,
-	items: list({ item: pick(...ITEMS), better: pick("A", "B", "同等"), where: str, reason: str }),
+	items: list({ item: pick(...LOOK), better: pick("A", "B", "同等"), where: str, reason: str }),
 });
 const BEFORE = obj({
 	opened: strs,
@@ -252,6 +289,7 @@ const BEFORE = obj({
 	lost: strs,
 	violations: strs,
 	unresolved: strs,
+	unverifiable: strs,
 	weakest: strs,
 });
 const GAP = obj({ missing: strs, partial: strs, added: strs, unchecked: strs });
@@ -264,7 +302,7 @@ const bullet = (lines) => lines.map((l) => `- ${l}`).join("\n");
 
 function makePrompt(b, reasons, redesign) {
 	const compare = arr(b.reference_images).length
-		? `NB_PRIVATE_DIR=${input.private_dir ?? "<非公開フォルダ>"} node scripts/team/compare-screens.mjs --name ${b.issue}-<幅> --width <幅> --before <変更前> --reference <基準画面> --after <変更後> ${arr(
+		? `NB_PRIVATE_DIR=${input.private_dir ?? "<非公開フォルダ>"} node scripts/team/compare-screens.mjs --name ${b.issue}-<幅> --width <幅> --before <変更前> --reference <基準画面 1> --reference <基準画面 2> --after <変更後> ${arr(
 				b.reference_links,
 			)
 				.map((l) => `--link ${l}`)
@@ -275,8 +313,8 @@ function makePrompt(b, reasons, redesign) {
 		`着手の前に、次をすべて Read ツールで開き、開いたパスを images_opened と rules_read に書く。\n${bullet([...b.read, ...mustOpen(b)])}`,
 		"不足、または原則・決着済みの事項との矛盾がある場合は、コードを変更せず、status を「差し戻し」として列挙する。",
 		compare &&
-			`作成中は 30 分ごと、および提出の前に、比較画像を作成して開く。出力の three・blind・changed を comparisons に書く。\n${compare}`,
-		`提出の前に計測し、結果を metrics に書く。\nnode scripts/team/measure-screen.mjs --url <URL> --surface ${b.surface} --width <幅>\n料理の画像には識別子（data-media="dish" など）を付ける。料理を表示しない画面では --no-dish <理由> を付ける。`,
+			`作成中は 30 分ごと、および提出の前に、比較画像を作成して開く。--reference には、幅が同じ基準画面をすべて指定する。出力の three・blinds を comparisons に書く。\n${compare}`,
+		`提出の前に、比較する幅ごとに計測し、結果を metrics に書く。color は、紹介サイトでは出力の color.first の最小値、ほかの画面群では null とする。\nnode scripts/team/measure-screen.mjs --url <URL> --surface ${b.surface} --width <幅>\n料理の画像には識別子（data-media="dish" など）を付ける。料理を表示しない画面では --no-dish <理由> を付ける。`,
 		redesign &&
 			"判定が続けて不合格である。部分の修正を止め、**構成の異なる案を 2 つ以上**作成して比較し、最も良い案を提出する。各案の名称と画像を alternatives に書く。",
 		reasons.length && `前回の不合格の理由（すべて解消する）:\n${bullet(reasons)}`,
@@ -293,13 +331,28 @@ function unprepared(b, made, redesign) {
 	for (const r of b.read)
 		if (!made.preflight.rules_read.some((o) => o.includes(r))) out.push(`規則を開いていない: ${r}`);
 	if (!made.screenshots.length) out.push("変更後の画像が無い");
-	if (arr(b.reference_images).length && !made.comparisons.length) out.push("基準画面との比較画像が無い");
+	const references = arr(b.reference_images);
+	if (references.length && !made.comparisons.length) out.push("基準画面との比較画像が無い");
+	const swapped = (c, r) => ["A", "B"].every((side) => c.blinds.some((x) => x.reference === r && x.changed === side));
+	const needed = !references.length ? 0 : gated(b) ? 3 : 1;
+	for (const c of made.comparisons) {
+		const ready = references.filter((r) => swapped(c, r)).length;
+		if (ready < needed)
+			out.push(
+				`左右を入れ替えた比較画像が不足（${c.width}px・${c.state}）: ${ready} 枚。必要な基準画面は ${needed} 枚`,
+			);
+	}
+	for (const r of references)
+		if (made.comparisons.length && !made.comparisons.some((c) => swapped(c, r)))
+			out.push(`比較に使用していない基準画面がある: ${r}`);
 	if (!made.metrics.passed) out.push(`計測が不合格: ${made.metrics.output}`);
+	if (b.surface === "site" && !(made.metrics.color >= COLOR_FIRST))
+		out.push(`最初の画面の色の付いた面が ${COLOR_FIRST * 100}% 未満、または未計測: ${made.metrics.color}`);
 	if (redesign && made.alternatives.length < 2) out.push("構成の異なる案が 2 つ以上作成されていない");
 	return out;
 }
 /** 判定役を起動する。渡した画像をすべて開き、全項目に回答した場合だけ有効とし、無効な場合は 1 回だけ再判定する */
-async function judge(prompt, images, schema, label) {
+async function judge(prompt, images, schema, items, label) {
 	let invalid = "";
 	for (let i = 0; i < 2; i++) {
 		const v = await agent(prompt + (invalid && `\n\n前回の判定は無効である: ${invalid}`), {
@@ -310,7 +363,7 @@ async function judge(prompt, images, schema, label) {
 		});
 		if (!v) return null;
 		const closed = images.filter((p) => !v.opened.some((o) => o.includes(p)));
-		const absent = ITEMS.filter((n) => !v.items.some((x) => x.item === n));
+		const absent = items.filter((n) => !v.items.some((x) => x.item === n));
 		if (!closed.length && !absent.length) return v;
 		invalid = [...closed.map((p) => `画像を開いていない: ${p}`), ...absent.map((n) => `回答が無い: ${n}`)].join("、");
 	}
@@ -325,49 +378,74 @@ const PERSONA = {
 };
 const criteria = (b) => bullet([b.acceptance.appearance, b.acceptance.behavior].map(flat).filter(Boolean));
 
+/** 左右を入れ替えた 2 回の判定で、2 回とも変更後が劣る項目 */
+const losing = (rows) =>
+	LOOK.filter((item) =>
+		rows.every(({ changed, v }) => {
+			const { better } = v.items.find((x) => x.item === item);
+			return better !== "同等" && better !== changed;
+		}),
+	);
+
 /** 合否は、判定役の結論ではなく、項目の回答から計算する。null は判定不能 */
 async function verdict(b, made, round) {
 	const before = arr(b.baseline.images);
 	const after = made.screenshots;
 	const sample = arr(b.approved_sample?.image);
-	const [blind, regression] = await parallel([
+	const [compared, regression] = await parallel([
 		// 名称を伏せた比較。どちらが変更後であるかを伝えない
 		() =>
 			parallel(
-				made.comparisons.map((c) => async () => ({
-					c,
-					v: await judge(
-						`比較の方法: A と B の比較\n画像: ${c.blind}\n画面の目的: ${b.goal}\n1 枚の画像の左右に並んだ A と B を、次の項目ごとに比較する: ${ITEMS.join("、")}`,
-						[c.blind],
-						BLIND,
-						`基準との比較 #${b.issue}（${round} 回目、${c.width}px）`,
-					),
-				})),
+				made.comparisons.flatMap((c) =>
+					c.blinds.map((x, i) => async () => ({
+						at: `${c.width}px・${c.state}`,
+						...x,
+						v: await judge(
+							`比較の方法: A と B の比較\n画像: ${x.blind}\n画面群: ${b.surface}\n1 枚の画像の左右に並んだ A と B を、次の見た目の項目ごとに比較する: ${LOOK.join("、")}`,
+							[x.blind],
+							BLIND,
+							LOOK,
+							`基準との比較 #${b.issue}（${round} 回目、${c.width}px、${i + 1}）`,
+						),
+					})),
+				),
 			),
 		() =>
 			judge(
-				`比較の方法: 変更前と変更後の比較\n画面群: ${b.surface}\n画面の目的: ${b.goal}\n適用する原則: ${b.principles.join("、")}\n変更前（本番）の画像: ${before.length ? before.join("、") : `無し（${b.baseline.none_reason}）。変更後の画像だけで、原則と受け入れ条件を判定する`}\n変更後の画像: ${after.join("、")}${sample.length ? `\n合格した見本の画像: ${sample.join("、")}。構成と部品が見本と異なる点は、未達の受け入れ条件として挙げる` : ""}\n受け入れ条件:\n${criteria(b)}\n項目: ${ITEMS.join("、")}`,
+				`比較の方法: 変更前と変更後の比較\n画面群: ${b.surface}\n画面の目的: ${b.goal}\n適用する原則:\n${bullet(b.principles.map((p) => `${p}: ${PRINCIPLE_TEXT[p]}`))}\n変更前（本番）の画像: ${before.length ? before.join("、") : `無し（${b.baseline.none_reason}）。変更後の画像だけで、原則と受け入れ条件を判定する。項目は空とする`}\n変更後の画像: ${after.join("、")}${sample.length ? `\n合格した見本の画像: ${sample.join("、")}。構成と部品が見本と異なる点は、未達の受け入れ条件として挙げる` : ""}\n受け入れ条件:\n${criteria(b)}\n項目: ${ITEMS.join("、")}`,
 				[...before, ...after, ...sample],
 				BEFORE,
+				before.length ? ITEMS : [],
 				`変更前との比較 #${b.issue}（${round} 回目）`,
 			),
 	]);
-	if (!regression || blind.some((r) => !r?.v)) return null;
+	if (!regression || compared.some((r) => !r?.v)) return null;
 	const at = (x) => `${x.item}: ${x.where}。${x.reason}`;
-	return {
-		reasons: [
-			...blind.flatMap(({ c, v }) =>
-				v.items
-					.filter((x) => x.better !== "同等" && x.better !== c.changed)
-					.map((x) => `基準画面に劣る（${c.width}px・${c.state}）。${at(x)}`),
-			),
-			...regression.items.filter((x) => x.result === "劣る").map((x) => `変更前に劣る。${at(x)}`),
-			...regression.lost.map((x) => `変更前から失われた要素: ${x}`),
-			...regression.violations.map((x) => `原則の違反: ${x}`),
-			...regression.unresolved.map((x) => `受け入れ条件が未達: ${x}`),
-		],
-		weakest: regression.weakest,
-	};
+	const reasons = [];
+	const improvements = [];
+	for (const place of new Set(compared.map((r) => r.at))) {
+		const here = compared.filter((r) => r.at === place);
+		const behind = [...new Set(here.map((r) => r.reference))]
+			.map((reference) => {
+				const rows = here.filter((r) => r.reference === reference);
+				const items = losing(rows);
+				const details = rows[0].v.items.filter((x) => items.includes(x.item)).map(at);
+				return {
+					count: items.length,
+					text: `基準画面に劣る（${place}、${reference.split("/").pop()}。変更後は ${rows[0].changed}）。${details.join(" ")}`,
+				};
+			})
+			.filter((x) => x.count);
+		const failed = gated(b) && behind.filter((x) => x.count >= LOST_ITEMS).length >= LOST_SCREENS;
+		(failed ? reasons : improvements).push(...behind.map((x) => x.text));
+	}
+	reasons.push(
+		...regression.items.filter((x) => x.result === "劣る").map((x) => `変更前に劣る。${at(x)}`),
+		...regression.lost.map((x) => `変更前から失われた要素: ${x}`),
+		...regression.violations.map((x) => `原則の違反: ${x}`),
+		...regression.unresolved.map((x) => `受け入れ条件が未達: ${x}`),
+	);
+	return { reasons, notes: { improvements, unverifiable: regression.unverifiable, weakest: regression.weakest } };
 }
 
 const results = await pipeline(
@@ -399,16 +477,16 @@ const results = await pipeline(
 			if (made.status === "差し戻し")
 				return { issue: b.issue, status: "担当からの差し戻し", preflight: made.preflight, history };
 			reasons = unprepared(b, made, redesign);
-			let weakest = [];
+			let notes = {};
 			if (!reasons.length) {
 				const v = await verdict(b, made, round);
 				if (!v) return { issue: b.issue, status: "判定不能", made, history };
-				({ reasons, weakest } = v);
+				({ reasons, notes } = v);
 			}
-			history.push({ round, commit: made.commit, reasons });
+			history.push({ round, commit: made.commit, reasons, ...notes });
 			log(`#${b.issue} ${round} 回目: 不合格の理由 ${reasons.length} 件`);
 			if (!reasons.length)
-				return { issue: b.issue, status: "合格", verdict: `${b.issue}-${round} 合格`, weakest, made, history };
+				return { issue: b.issue, status: "合格", verdict: `${b.issue}-${round} 合格`, ...notes, made, history };
 		}
 		return { issue: b.issue, status: "不合格", reasons, made, history };
 	},
@@ -423,6 +501,8 @@ const results = await pipeline(
 					参考にした画面: arr(b.reference_links),
 					変更後: r.made.screenshots,
 					比較画像: r.made.comparisons.map((c) => c.three),
+					改善点: r.improvements,
+					確認できない事項: r.unverifiable,
 				},
 			};
 		if (mode === "fix") return r;
@@ -452,8 +532,9 @@ const results = await pipeline(
 const done = results.map((r, i) => r ?? { issue: briefs[i].issue, status: "異常終了" });
 const NEXT = {
 	sample:
-		"30 分以内に、page の画像を横に並べ、参考にした画面を付けた非公開のページを、1 画面ずつオーナーへ送る。合格を得るまで、同じ画面群のほかの画面に着手しない",
-	rollout: "判定の記録を保存し、完成版の比較のページをオーナーへ送る。合格のコメントを得てから、PR を main に反映する",
+		"30 分以内に、page の画像を横に並べ、参考にした画面と改善点を付けた非公開のページを、1 画面ずつオーナーへ送る。合格を得るまで、同じ画面群のほかの画面に着手しない",
+	rollout:
+		"判定の記録を保存し、改善点を付けた完成版の比較のページをオーナーへ送る。合格のコメントを得てから、PR を main に反映する",
 	fix: "変更前後の画像と、根拠のチケットを PR に記載する。オーナーへは事後に報告する",
 };
 return {

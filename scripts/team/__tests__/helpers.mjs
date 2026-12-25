@@ -36,6 +36,10 @@ export const change = (over = {}) => ({
 	workdir: "/w/2235",
 	...over,
 });
+/** 基準画面との比較を合否に含める画面（分析、紹介サイト）の委譲票 */
+export const gated = (surface = "analytics", over = {}) =>
+	change({ surface, reference_images: refs(surface === "site" ? 6 : 3), ...over });
+const refs = (n) => Array.from({ length: n }, (_, i) => `/p/ref${i + 1}.png`);
 /** 種別「画面の修正」の委譲票。オーナーの受け入れと合格済みの見本を含まない */
 export const fix = (over = {}) => ({
 	kind: "画面の修正",
@@ -51,7 +55,30 @@ export const fix = (over = {}) => ({
 });
 
 const ITEMS = ["主役", "目的", "情報の順序", "操作", "写真・画像", "色", "文字・余白", "文言", "完成度"];
-/** 担当の応答。A を変更後とし、判定役は渡された画像をすべて開く */
+export const LOOK = ["主役", "情報の量と区画", "写真・図表", "色", "文字・余白", "完成度"];
+/** 基準画面ごとに、左右を入れ替えた 2 枚の比較画像。ファイル名の末尾が、変更後の側を示す */
+export const comparison = (references, width = 390) => ({
+	width,
+	state: "通常",
+	three: `/c/${width}.png`,
+	blinds: references.flatMap((reference, i) =>
+		["A", "B"].map((changed) => ({ reference, blind: `/c/${width}-${i + 1}-${changed}.png`, changed })),
+	),
+});
+/** 比較画像の回答。lost は、基準画面の番号ごとの、変更後が劣る項目 */
+export const compared =
+	(lost = {}, over = {}) =>
+	(opts, calls) => {
+		const [image, no, changed] = calls.at(-1).prompt.match(/\/c\/\d+-(\d+)-([AB])\.png/);
+		const items = LOOK.map((item) => ({
+			item,
+			better: lost[no]?.includes(item) ? (changed === "A" ? "B" : "A") : "同等",
+			where: "上部",
+			reason: "比較した",
+		}));
+		return { opened: [image], items, ...over };
+	};
+/** 担当の応答。判定役は、渡された画像をすべて開く */
 export const answers = {
 	audit: { verdict: "起動してよい", problems: [], evidence: [] },
 	made: {
@@ -59,29 +86,25 @@ export const answers = {
 		preflight: {
 			missing: [],
 			conflicts: [],
-			images_opened: ["/p/before.png", "/p/ref.png", "/p/ok.png"],
-			rules_read: [".claude/rules/consumer-app.md"],
+			images_opened: ["/p/before.png", "/p/ref.png", "/p/ok.png", ...refs(6)],
+			rules_read: ["consumer-app.md", "business-app.md", "site.md"].map((f) => `.claude/rules/${f}`),
 		},
-		comparisons: [{ width: 390, state: "通常", three: "/c/x.png", blind: "/c/x-blind.png", changed: "A" }],
+		comparisons: [comparison(["/p/ref.png"])],
 		screenshots: ["/p/after.png"],
-		metrics: { passed: true, output: "合格" },
+		metrics: { passed: true, output: "合格", color: null },
 		alternatives: [],
 		changed_files: ["a.tsx"],
 		commit: "abcdef12",
 		conditions: [],
 		remaining: [],
 	},
-	blind: (over = {}) => ({
-		opened: ["/c/x-blind.png"],
-		items: ITEMS.map((item) => ({ item, better: "同等", where: "上部", reason: "差が無い" })),
-		...over,
-	}),
 	before: (over = {}) => ({
 		opened: ["/p/before.png", "/p/after.png", "/p/ok.png"],
 		items: ITEMS.map((item) => ({ item, result: "同等", where: "上部", reason: "差が無い" })),
 		lost: [],
 		violations: [],
 		unresolved: [],
+		unverifiable: [],
 		weakest: ["a", "b", "c"],
 		...over,
 	}),
@@ -90,8 +113,8 @@ export const answers = {
 };
 export const respond =
 	(over = {}) =>
-	(type, opts) => {
-		const a = { ...answers, blind: answers.blind(), before: answers.before(), ...over };
+	(type, opts, calls) => {
+		const a = { ...answers, blind: compared(), before: answers.before(), ...over };
 		const key =
 			{
 				"brief-auditor": "audit",
@@ -100,7 +123,7 @@ export const respond =
 				"spec-gap-reviewer": "gap",
 				"journey-critic": "journey",
 			}[type] ?? (/基準/.test(opts.label ?? "") ? "blind" : "before");
-		return typeof a[key] === "function" ? a[key](opts) : a[key];
+		return typeof a[key] === "function" ? a[key](opts, calls) : a[key];
 	};
 
 /** 起動スクリプトを、担当の応答を差し替えて実行する */

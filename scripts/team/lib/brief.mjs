@@ -21,6 +21,11 @@ const filled = (v) =>
 const flat = (v) =>
 	v == null ? "" : Array.isArray(v) || typeof v === "object" ? Object.values(v).map(flat).join("\n") : String(v);
 const arr = (v) => (v == null ? [] : [v].flat());
+/** 基準画面との比較を合否に含める画面。ほかの画面では、差を改善点として記録する（screen-design スキル §7） */
+const gated = (b) =>
+	b.kind === "画面の変更" && (["site", "analytics"].includes(b.surface) || !arr(b.baseline?.images).length);
+/** 画像または操作で確認する方法の無い受け入れ条件 */
+const VAGUE = /公開(できる|可能な)?(水準|品質|レベル)|基準画面.{0,12}(劣|同等|以上|匹敵)|洗練され|プロの(水準|品質)/;
 
 /** 種別と画面群から決まる項目を補う。記入済みの項目は変更しない。判定者と原則は、必須のものを加える */
 function withDefaults(b) {
@@ -110,9 +115,16 @@ function checkBrief(input) {
 			paths(b.baseline?.images) || (b.kind === "画面の変更" && filled(b.baseline?.none_reason)),
 			"baseline.images: 本番の画像を絶対パスで指定する。新しい画面では none_reason に理由を書く",
 		);
+		const references = gated(b) ? (b.surface === "site" ? 6 : 3) : 1;
 		need(
-			b.kind === "画面の修正" && !arr(b.reference_images).length ? true : paths(b.reference_images),
-			"reference_images: 基準画面の画像を絶対パスで 1 枚以上指定する",
+			b.kind === "画面の修正" && !arr(b.reference_images).length
+				? true
+				: paths(b.reference_images) && new Set(arr(b.reference_images)).size >= references,
+			"reference_images: 基準画面の画像を絶対パスで指定する。分析と新しい画面では 3 枚以上、紹介サイトでは幅 390 と 1440 で 3 枚ずつ、ほかは 1 枚以上とする",
+		);
+		need(
+			!VAGUE.test(flat([b.acceptance?.behavior, b.acceptance?.appearance])),
+			"acceptance: 「公開できる水準」「基準画面に劣らない」など、確認する方法の無い条件がある。確認する要素・位置・値を書く",
 		);
 		if (arr(b.reference_images).length)
 			need(

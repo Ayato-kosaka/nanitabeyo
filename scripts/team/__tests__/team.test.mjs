@@ -134,11 +134,19 @@ test("起動スクリプト: 検査の範囲は lib/brief.mjs と、見直しの
 	const flow = read(".claude/workflows/screen-change.js");
 	const times = Number(flow.match(/REDESIGN_AFTER = (\d+)/)[1]);
 	assert.match(read("CLAUDE.md"), new RegExp(`判定が ${times} 回続けて不合格`));
-	for (const item of flow.match(/const ITEMS = \[(.+)\]/)[1].match(/"([^"]+)"/g))
-		assert.ok(
-			read(".claude/agents/design-judge.md").includes(`| ${item.slice(1, -1)} |`),
-			`design-judge.md に項目 ${item} が無い`,
-		);
+	const [look, screen] = read(".claude/agents/design-judge.md").split("## 変更前と変更後の比較");
+	for (const [name, section] of [
+		["LOOK", look],
+		["ITEMS", screen],
+	])
+		for (const item of flow.match(new RegExp(`const ${name} = \\[(.+)\\]`))[1].match(/"([^"]+)"/g))
+			assert.ok(section.includes(`| ${item.slice(1, -1)} |`), `design-judge.md に項目 ${item} が無い`);
+	const value = (name) => Number(flow.match(new RegExp(`const ${name} = ([\\d.]+)`))[1]);
+	assert.equal(value("COLOR_FIRST"), RULES.site.colorFirst);
+	const skill = read(".claude/skills/screen-design/SKILL.md");
+	assert.ok(skill.includes(`6 項目中 ${value("LOST_ITEMS")} 項目以上で劣る基準画面が ${value("LOST_SCREENS")} 枚以上`));
+	assert.ok(skill.includes(`最初の画面で ${value("COLOR_FIRST") * 100}% 以上`));
+	for (const no of Object.values(PRINCIPLES).flat()) assert.match(flow, new RegExp(`\\t${no}: "`));
 });
 test("起動スクリプト: 不足のある委譲票では、担当を 1 件も起動しない", async () => {
 	const calls = [];
@@ -183,10 +191,11 @@ test("起動スクリプト: 判定役に、作成者の説明と、変更後の
 		respond({ made: { ...answers.made, remaining: ["作成者の説明"] } }),
 	);
 	const judges = calls.filter((c) => c.agentType === "design-judge");
-	assert.equal(judges.length, 2);
+	assert.equal(judges.length, 3);
 	for (const c of judges) assert.ok(!c.prompt.includes("作成者の説明"));
-	const blind = judges.find((c) => c.label.includes("基準"));
-	assert.ok(!/変更後|本番|\/p\/ref\.png|\/p\/after\.png/.test(blind.prompt), blind.prompt);
+	for (const c of judges.filter((c) => c.label.includes("基準")))
+		assert.ok(!/変更後|本番|\/p\/ref\.png|\/p\/after\.png/.test(c.prompt), c.prompt);
+	assert.match(judges.find((c) => c.label.includes("変更前")).prompt, /- P3: 主役は料理の写真・動画/);
 });
 test("起動スクリプト: 失われた要素が 1 件でもある場合は合格としない", async () => {
 	const { result } = await runFlow(
@@ -690,7 +699,10 @@ test("画面の計測: 主要な操作・料理の面積・はみ出しを判定
 	const m = { primary: ["予約する"], small: [], dishShare: 0.4, overflow: 0, broken: [] };
 	assert.deepEqual(checkMetrics(m, RULES.consumer, { minDishShare: 0.4 }), []);
 	has(checkMetrics({ ...m, primary: ["予約する", "電話する"] }, RULES.business), "2 件");
-	assert.deepEqual(checkMetrics({ ...m, primary: ["無料で始める", "無料で始める"] }, RULES.site), []);
+	const color = { first: 0.468, full: 0.2 };
+	assert.deepEqual(checkMetrics({ ...m, color, primary: ["無料で始める", "無料で始める"] }, RULES.site), []);
+	has(checkMetrics({ ...m, color: { first: 0.149, full: 0.5 } }, RULES.site), "色の付いた面");
+	has(checkMetrics(m, RULES.site), "未計測");
 	has(checkMetrics({ ...m, dishShare: 0 }, RULES.consumer), "料理の写真");
 	has(checkMetrics(m, RULES.consumer, { minDishShare: 0.5 }), "下回る");
 	has(checkMetrics({ ...m, overflow: 12 }, RULES.site), "はみ出し");
