@@ -169,6 +169,9 @@ export const API_ERROR_STATUS = {
 	/** 画像として読めない（壊れている・画像ではない） */
 	IMAGE_UNREADABLE: 422,
 	IMAGE_TOO_LARGE: 422,
+	/** 録音として読めない・長すぎる */
+	RECORDING_UNREADABLE: 422,
+	RECORDING_TOO_LARGE: 422,
 	/** SNS のアカウント名・URL として読めない */
 	SOCIAL_ACCOUNT_INVALID: 422,
 	/** 投稿に確認用コードが無いか、投稿したアカウントが違う。details.reason に理由 */

@@ -198,6 +198,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"campaign.outcome_removed": "投稿の募集の成果が集計から除外されました",
 	"campaign.outcome_restored": "投稿の募集の成果が集計に戻されました",
 	"campaign.settled": "投稿の募集の報酬と返金額が確定しました",
+	"booking_memo.transcribed": "予約のメモの録音を文字に変換しました",
+	"booking_memo.completed": "予約のメモの読み取りを補完しました",
 	"audit.exported": "操作履歴を書き出しました",
 };
 const NOUNS: Readonly<Record<string, string>> = {

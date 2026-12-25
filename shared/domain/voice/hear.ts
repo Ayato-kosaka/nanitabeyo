@@ -43,7 +43,7 @@ export type Hearing = {
 };
 
 export type HearContext = {
-	store: VoiceStore;
+	store: Pick<VoiceStore, "timeZone" | "dayEndHour" | "slotMinutes" | "seatTypes" | "courses" | "facts">;
 	nowMs: number;
 	asking: Asking["what"];
 	/** 会話でもう出ている日 */

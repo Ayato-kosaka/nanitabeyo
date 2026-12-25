@@ -12,7 +12,7 @@
  *   食べられないものが 1 つでもあれば «無い» にしない。
  */
 import type { Heard } from "./hearDate";
-import { foldName, isRefused, settle, toHiragana, type Mention, type Span, type SpeechText } from "./text";
+import { foldName, settle, toHiragana, type Mention, type Span, type SpeechText } from "./text";
 import type { VoiceCourse, VoiceSeatType, VoiceStore } from "./types";
 
 type Named = { id: string; name: string; aliases: readonly string[] };
@@ -47,8 +47,10 @@ function findNamed(plain: string, items: readonly Named[]): Found[] {
  * 席とコースの登録名が文のどこにあるか（値は ID）。名前の中の «2 名»«日曜» を人数や日付と読まないためと、
  * 復唱で正しい席を言ったかを確かめるために使う
  */
-export const nameMentions = (plain: string, store: VoiceStore): readonly Mention<string>[] =>
-	findNamed(plain, [...store.seatTypes, ...store.courses]);
+export const nameMentions = (
+	plain: string,
+	store: Pick<VoiceStore, "seatTypes" | "courses">,
+): readonly Mention<string>[] => findNamed(plain, [...store.seatTypes, ...store.courses]);
 
 export const ANY = "any";
 
