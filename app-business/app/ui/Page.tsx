@@ -4,6 +4,7 @@ import { Link, useBlocker } from "react-router";
 import { cx } from "../lib/cx";
 import { focusFirstInvalid } from "../lib/focusInvalid";
 import { useT } from "../lib/i18n";
+import { trackActionBar } from "./actionBar";
 import { Button } from "./Button";
 import { DemoBadge } from "./Feedback";
 import { ConfirmDialog } from "./Overlay";
@@ -134,7 +135,9 @@ export function SaveBar({
 	return (
 		<>
 			{isDirty && (
-				<div className="fixed inset-x-0 bottom-0 z-30 flex animate-sheet-up items-center justify-end gap-2 border-t border-line bg-surface px-gutter py-2.5 shadow-e2 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+				<div
+					ref={trackActionBar}
+					className="fixed inset-x-0 bottom-0 z-30 flex animate-sheet-up items-center justify-end gap-2 border-t border-line bg-surface px-gutter py-2.5 shadow-e2 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
 					<p className="flex-1 text-body text-ink-2" aria-live="polite">
 						{errorCount > 0 ? (
 							<button

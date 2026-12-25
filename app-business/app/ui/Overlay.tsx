@@ -3,6 +3,7 @@ import { AlertDialog, Dialog as RadixDialog } from "radix-ui";
 import { useRef, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
+import { trackActionBar } from "./actionBar";
 import { Button, IconButton } from "./Button";
 import { uiMessages } from "./messages";
 
@@ -86,7 +87,9 @@ export function Sheet({
 					</header>
 					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
 					{footer && (
-						<footer className="flex flex-wrap items-start justify-end gap-2 border-t border-line p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+						<footer
+							ref={trackActionBar}
+							className="flex flex-wrap items-start justify-end gap-2 border-t border-line p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
 							{footer}
 						</footer>
 					)}

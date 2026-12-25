@@ -53,34 +53,38 @@ export function Toaster() {
 			aria-live={toast?.tone === "failed" ? "assertive" : "polite"}
 			className={cx(
 				"no-print pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4",
-				"bottom-[calc(20px+env(safe-area-inset-bottom))] max-md:bottom-[calc(68px+env(safe-area-inset-bottom))]",
+				"bottom-[calc(20px+var(--action-bar-h,0px)+env(safe-area-inset-bottom))]",
+				"max-md:bottom-[calc(68px+var(--action-bar-h,0px)+env(safe-area-inset-bottom))]",
 				"toast-clear-of-actions",
 			)}>
 			{toast && (
 				<div
 					key={toast.id}
 					data-testid="toast"
-					className="pointer-events-auto flex max-w-[560px] animate-sheet-up items-center gap-1 rounded-m bg-toast py-1 pr-1 pl-4 text-on-toast shadow-e2">
-					<p className="py-2 text-body">{toast.message}</p>
-					{toast.action && (
+					// 通知の文と操作の文言が長い場合は、操作を次の行に送る。横に並べると、スマートフォンでは文が縦に長く折り返す
+					className="pointer-events-auto flex max-w-[560px] animate-sheet-up flex-wrap items-center justify-end gap-x-1 rounded-m bg-toast py-1 pr-1 pl-4 text-on-toast shadow-e2">
+					<p className="flex-1 basis-44 py-2 text-body">{toast.message}</p>
+					<span className="flex shrink-0 items-center gap-1">
+						{toast.action && (
+							<button
+								type="button"
+								onClick={() => {
+									const { onPress } = toast.action!;
+									dismissToast();
+									onPress();
+								}}
+								className="min-h-tap shrink-0 rounded-m px-3 text-body font-bold whitespace-nowrap text-toast-action">
+								{toast.action.label}
+							</button>
+						)}
 						<button
 							type="button"
-							onClick={() => {
-								const { onPress } = toast.action!;
-								dismissToast();
-								onPress();
-							}}
-							className="min-h-tap shrink-0 rounded-m px-3 text-body font-bold whitespace-nowrap text-toast-action">
-							{toast.action.label}
+							aria-label={t("close")}
+							onClick={dismissToast}
+							className="flex size-tap shrink-0 items-center justify-center rounded-m">
+							<X aria-hidden className="size-5" />
 						</button>
-					)}
-					<button
-						type="button"
-						aria-label={t("close")}
-						onClick={dismissToast}
-						className="flex size-tap shrink-0 items-center justify-center rounded-m">
-						<X aria-hidden className="size-5" />
-					</button>
+					</span>
 				</div>
 			)}
 		</div>
