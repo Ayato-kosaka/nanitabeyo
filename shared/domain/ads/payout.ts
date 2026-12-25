@@ -4,6 +4,7 @@
  *
  * 【設計】振込日・最低額・手数料は `ads.rule_versions` の行で決める。このファイルには書かない。
  */
+import { mulDiv } from "../money";
 import { toInstant, toServiceTime } from "../serviceDate";
 
 const TIME_ZONE = "Asia/Tokyo";
@@ -14,7 +15,11 @@ export type PayoutRule = {
 	payoutDay: number;
 	/** これに満たない報酬は、翌月へ繰り越す */
 	minPayoutMinor: number;
+	/** 振込手数料の見積もり（税込）。固定額と、銀行へ入金する額に対する率（1/10000） */
+	payoutFeeFixedMinor: number;
+	payoutFeeRateBp: number;
 };
+export type PayoutSplit = { feeMinor: number; netMinor: number };
 
 const monthStart = (date: string, offset: number) => {
 	const [year, month] = date.split("-").map(Number);
@@ -31,4 +36,16 @@ export function payoutPeriod(now: Date): { periodStart: string; closesAt: Date }
 /** 振込の予定日。締めた月（`periodStart`）を省くと、今月に確定する分の日になる */
 export function payoutDate(now: Date, payoutDay: number, periodStart = todayOf(now)): string {
 	return `${monthStart(periodStart, 1).slice(0, 8)}${String(payoutDay).padStart(2, "0")}`;
+}
+
+/**
+ * 報酬から振込手数料を引いた、銀行へ入金する額。最低額に満たないとき・引くと残らないときは null（翌月へ繰り越す）。
+ * 率は入金する額に掛かるので、割り戻して求める。
+ */
+export function payoutSplit(grossMinor: number, rule: Omit<PayoutRule, "payoutDay">): PayoutSplit | null {
+	const { minPayoutMinor, payoutFeeFixedMinor, payoutFeeRateBp } = rule;
+	const rest = grossMinor - payoutFeeFixedMinor;
+	if (grossMinor < minPayoutMinor || rest <= 0) return null;
+	const netMinor = mulDiv([rest, 10_000], 10_000 + payoutFeeRateBp);
+	return netMinor > 0 ? { feeMinor: grossMinor - netMinor, netMinor } : null;
 }

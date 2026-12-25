@@ -246,6 +246,17 @@ async function finish(id: string) {
   await api.get(AdsClock).tick();
 }
 
+const [year, month] = today.split('-').map(Number);
+const following = new Date(Date.UTC(year, month, 2)).toISOString().slice(0, 7);
+/** 翌月 2 日の朝になり、今月分の振込の一覧が作られたことにする */
+async function closeMonth(isFirst = true) {
+  if (isFirst) {
+    await api.db.payout_items.deleteMany();
+    await api.db.payout_batches.deleteMany();
+  }
+  await api.get(AdsClock).tick(toInstant(`${following}-02`, 600, TIME_ZONE));
+}
+
 describe('募集を作って、支払うまで', () => {
   it('始めていない店舗には 404、共用端末と店長より下の人は使えない。支払いはオーナーだけ', async () => {
     const other = await createTestStore(api);
@@ -675,24 +686,18 @@ describe('成果と精算', () => {
     expect((await support.act(`/campaigns/${id}/settle`)).status).toBe(404);
     ok(await operator.act(`/campaigns/${id}/settle`));
 
-    await api.db.payout_items.deleteMany();
-    await api.db.payout_batches.deleteMany();
-    const [year, month] = today.split('-').map(Number);
-    const following = new Date(Date.UTC(year, month, 2))
-      .toISOString()
-      .slice(0, 7);
-    const nextMonth = toInstant(`${following}-02`, 600, TIME_ZONE);
-    await api.get(AdsClock).tick(nextMonth);
-    await api.get(AdsClock).tick(nextMonth);
+    await closeMonth();
+    await closeMonth(false);
     const { items } = ok(
       await checker.call<PayoutBatches>('get', '/v1/admin/ads/payouts'),
     );
     expect(items).toHaveLength(1);
     const [batch] = items;
     expect(batch.status).toBe('draft');
+    expect(batch.grossMinor).toBe(batch.feeMinor + batch.netMinor);
     // 締めた月の翌月 15 日に振り込む
     expect(await creator.rewards()).toMatchObject({
-      nextPayoutMinor: 700,
+      nextPayout: { grossMinor: 700, feeMinor: 497, netMinor: 203 },
       nextPayoutOn: `${following}-15`,
       terms: { payoutDay: 15, minPayoutMinor: 100, creatorRateBp: 7000 },
     });
@@ -706,7 +711,59 @@ describe('成果と精算', () => {
     expect(await creator.rewards()).toMatchObject({
       unpaidMinor: 0,
       items: [{ state: 'paid', amountMinor: 700 }],
-      payouts: [{ status: 'paid', netMinor: 700 }],
+      nextPayout: null,
+      payouts: [
+        { status: 'paid', grossMinor: 700, feeMinor: 497, netMinor: 203 },
+      ],
+    });
+  });
+
+  it('最低額に満たない報酬・手数料を引くと残らない報酬・条件に同意し直していない人の報酬は、翌月へ繰り越す', async () => {
+    const earn = async (amount: number) => {
+      const creator = await createCreator();
+      await api.db.reward_ledger.create({
+        data: {
+          creator_user_id: creator.userId,
+          kind: 'confirmed',
+          amount_minor: amount,
+          idempotency_key: randomUUID(),
+        },
+      });
+      return creator;
+    };
+    const [small, unpayable, outdated, ready] = [
+      await earn(99),
+      await earn(495),
+      await earn(3000),
+      await earn(3000),
+    ];
+    await api.db.creator_accounts.update({
+      where: { user_id: outdated.userId },
+      data: { terms_version: '2025-01' },
+    });
+    await closeMonth();
+    const items = await api.db.payout_items.findMany({
+      where: {
+        creator_user_id: {
+          in: [small, unpayable, outdated, ready].map(({ userId }) => userId),
+        },
+      },
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      creator_user_id: ready.userId,
+      gross_minor: 3000n,
+      fee_minor: 509n,
+      net_minor: 2491n,
+    });
+    expect(await small.rewards()).toMatchObject({
+      unpaidMinor: 99,
+      nextPayout: null,
+    });
+    expect(await unpayable.rewards()).toMatchObject({ nextPayout: null });
+    expect(await outdated.rewards()).toMatchObject({
+      account: 'incomplete',
+      nextPayout: null,
     });
   });
 });

@@ -17,4 +17,6 @@ export const DEVELOPMENT_ADS_RULE = {
   hold_days: 14,
   min_payout_minor: 3000,
   payout_day: 15,
+  payout_fee_fixed_minor: 495,
+  payout_fee_rate_bp: 55,
 };

@@ -29,9 +29,16 @@ const rewardsOf = (extra: Partial<MyRewards> = {}): MyRewards => ({
 	account: "none",
 	currency: "JPY",
 	unpaidMinor: 0,
-	nextPayoutMinor: 0,
+	nextPayout: null,
 	nextPayoutOn: "2027-01-15",
-	terms: { creatorRateBp: 7000, capPerCreatorBp: 5000, payoutDay: 15, minPayoutMinor: 3000 },
+	terms: {
+		creatorRateBp: 7000,
+		capPerCreatorBp: 5000,
+		payoutDay: 15,
+		minPayoutMinor: 3000,
+		payoutFeeFixedMinor: 495,
+		payoutFeeRateBp: 55,
+	},
 	items: [],
 	payouts: [],
 	...extra,
@@ -83,7 +90,6 @@ describe("報酬の画面", () => {
 			rewardsOf({
 				account: "active",
 				unpaidMinor: 1200,
-				nextPayoutMinor: 1200,
 				items: [
 					{
 						campaignId: "c1",
@@ -103,6 +109,20 @@ describe("報酬の画面", () => {
 		// 振込日と最低額は、規則の版の値を表示する
 		expect(textsOf(root)).toMatch(/15.*3,000/);
 		expect(has(root, "rewards-post")).toBe(true);
+	});
+
+	it("最低額に満たない報酬は、入金がないことと翌月への繰越を知らせる", () => {
+		const root = open(rewardsOf({ account: "active", unpaidMinor: 2400 }));
+		expect(has(root, "rewards-carry")).toBe(true);
+		expect(has(open(rewardsOf({ account: "active" })), "rewards-carry")).toBe(false);
+	});
+
+	it("振り込む月は、確定額・手数料の見込み・入金の予定額・予定日を表示する", () => {
+		const nextPayout = { grossMinor: 3200, feeMinor: 510, netMinor: 2690 };
+		const root = open(rewardsOf({ account: "active", unpaidMinor: 3200, nextPayout }));
+		expect(has(root, "rewards-carry")).toBe(false);
+		for (const text of ["3,200", "510", "2,690"]) expect(textsOf(root)).toContain(text);
+		expect(textsOf(root)).toMatch(/1.*15|15.*1/);
 	});
 
 	it("振込の受け付けの前は、登録を終えた人に再度の登録を求めない", () => {

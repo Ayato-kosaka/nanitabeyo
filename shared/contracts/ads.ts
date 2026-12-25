@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 import { CAMPAIGN_STATUSES, MAX_FOCUS_ITEMS, type CampaignDemand, type CampaignStatus } from "../domain/ads/campaign";
-import type { PayoutRule } from "../domain/ads/payout";
+import type { PayoutRule, PayoutSplit } from "../domain/ads/payout";
 import type { InvalidReason, RewardKind, Settlement } from "../domain/ads/rewards";
 import { dateSchema, idSchema, optionalTextSchema, pageInput, queryList, textSchema } from "./common";
 
@@ -158,6 +158,9 @@ export type PayoutBatch = {
 	periodStart: string;
 	status: "draft" | "approved" | "processing" | "done" | "failed";
 	creators: number;
+	/** 報酬の額・投稿者が負担する振込手数料・銀行へ入金する額の合計 */
+	grossMinor: number;
+	feeMinor: number;
 	netMinor: number;
 	failed: number;
 	currency: string;
@@ -227,8 +230,8 @@ export type MyRewards = {
 	currency: string;
 	/** 確定した報酬のうち、まだ支払っていない額 */
 	unpaidMinor: number;
-	/** 次回の振込の対象になっている額 */
-	nextPayoutMinor: number;
+	/** 次回の振込。最低額に満たない・登録が済んでいないときは null で、報酬は翌月へ繰り越す */
+	nextPayout: (PayoutSplit & { grossMinor: number }) | null;
 	/** 次回の振込の予定日。条件が登録されていなければ null */
 	nextPayoutOn: string | null;
 	/** null なら、条件が登録されていないので、報酬の振込は始まっていない */

@@ -89,12 +89,15 @@ export const adsOpsMessages = defineMessages({
 	moreOutcomes: "ほか {n}件を表示",
 	// 振込
 	payoutsNone: "振込の一覧はまだありません",
-	payoutsNoneBody: "月末で締め、支払う報酬がある月のみ、翌月 1 日に作成します。",
+	payoutsNoneBody:
+		"月末で締め、振り込む報酬がある月のみ、翌月 1 日に作成します。最低額に満たない報酬は、翌月に繰り越します。",
 	payoutsOf: "報酬の振込の一覧",
 	month: "対象の月",
 	creators: "人数",
 	people: "{n}人",
-	total: "振込額",
+	payoutGross: "報酬確定額",
+	payoutFee: "振込手数料",
+	payoutNet: "銀行入金額",
 	payoutState: "状態",
 	payout_draft: "承認待ち",
 	payout_approved: "承認済み",
@@ -104,7 +107,8 @@ export const adsOpsMessages = defineMessages({
 	failed: "うち {n}人は未振込",
 	payoutApprove: "承認して振り込む",
 	payoutTitle: "{month} の報酬を振り込みますか？",
-	payoutBody: "{people} に合計 {amount} を振り込みます。この操作は取り消せません。",
+	payoutBody:
+		"{people} に合計 {amount} を振り込みます。報酬確定額 {gross} から、振込手数料 {fee} を差し引いた額です。この操作は取り消せません。",
 	payoutDemo: "お試しの環境のため、実際の振込は行いません。",
 	payoutDone: "振込を承認しました",
 	payoutOther: "精算を確定した担当者とは別の管理者が承認してください",

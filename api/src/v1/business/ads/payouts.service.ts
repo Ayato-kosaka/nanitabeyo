@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { PayoutBatch, PayoutBatches } from '@shared/contracts/ads';
-import { payoutPeriod } from '@shared/domain/ads/payout';
+import {
+  type PayoutBatch,
+  type PayoutBatches,
+  REWARD_TERMS_VERSION,
+} from '@shared/contracts/ads';
+import { payoutPeriod, payoutSplit } from '@shared/domain/ads/payout';
 import {
   type ActorContext,
   BusinessTransaction,
@@ -11,7 +15,7 @@ import {
 import { personOf } from '../media/photos.service';
 import { fromDateColumn, toDateColumn } from '../stores/store-values';
 import { AdsMoney } from './ads-money';
-import { readRule } from './campaign-rows';
+import { readRule, toPayoutRule } from './campaign-rows';
 
 const CURRENCY = 'JPY';
 const MAX_BATCHES = 24;
@@ -31,7 +35,10 @@ export class PayoutsService {
   async list(): Promise<PayoutBatches> {
     const rows = await this.transaction.db.$queryRaw<PayoutBatch[]>`
       SELECT bat.id, bat.period_start::text AS "periodStart", bat.status,
-        count(itm.id)::int AS creators, COALESCE(sum(itm.net_minor), 0)::double precision AS "netMinor",
+        count(itm.id)::int AS creators,
+        COALESCE(sum(itm.gross_minor), 0)::double precision AS "grossMinor",
+        COALESCE(sum(itm.fee_minor), 0)::double precision AS "feeMinor",
+        COALESCE(sum(itm.net_minor), 0)::double precision AS "netMinor",
         (count(*) FILTER (WHERE itm.status = 'failed'))::int AS failed, ${CURRENCY} AS currency,
         extract(epoch FROM bat.approved_at)::double precision * 1000 AS "approvedMs"
       FROM ads.payout_batches bat LEFT JOIN ads.payout_items itm ON itm.batch_id = bat.id
@@ -39,7 +46,10 @@ export class PayoutsService {
     return { items: rows, money: this.money.mode };
   }
 
-  /** 前月分の振込の一覧を作る。対象の投稿者が 1 人もいなければ作らない */
+  /**
+   * 前月分の振込の一覧を作る。最低額に満たない報酬は一覧に入れず、台帳に残して翌月へ繰り越す。
+   * 振込手数料は投稿者の負担なので、控除への同意（いまの版の条件）が済んだ人だけを対象にする。
+   */
   async draft(now = new Date()): Promise<boolean> {
     return this.transaction.run(async (tx) => {
       const rule = await readRule(tx);
@@ -56,24 +66,31 @@ export class PayoutsService {
         SELECT led.creator_user_id AS "creatorUserId",
           LEAST(sum(led.amount_minor), COALESCE(sum(led.amount_minor) FILTER (WHERE led.created_at < ${closesAt}), 0))::double precision AS "amountMinor"
         FROM ads.reward_ledger led
-        JOIN ads.creator_accounts acc ON acc.user_id = led.creator_user_id AND acc.status = 'active'
+        JOIN ads.creator_accounts acc ON acc.user_id = led.creator_user_id
+          AND acc.status = 'active' AND acc.terms_version = ${REWARD_TERMS_VERSION}
         WHERE led.currency = ${CURRENCY}
         GROUP BY led.creator_user_id`;
-      const minimum = Math.max(1, Number(rule.min_payout_minor));
-      const items = rows.filter(({ amountMinor }) => amountMinor >= minimum);
+      const payoutRule = toPayoutRule(rule);
+      const items = rows.flatMap(({ creatorUserId, amountMinor }) => {
+        const split = payoutSplit(amountMinor, payoutRule);
+        return split ? [{ creatorUserId, amountMinor, ...split }] : [];
+      });
       if (items.length === 0) return false;
       const batch = await tx.payout_batches.create({
         data: { period_start: toDateColumn(periodStart) },
         select: { id: true },
       });
       await tx.payout_items.createMany({
-        data: items.map(({ creatorUserId, amountMinor }) => ({
-          batch_id: batch.id,
-          creator_user_id: creatorUserId,
-          gross_minor: amountMinor,
-          net_minor: amountMinor,
-          idempotency_key: `${periodStart}:${creatorUserId}`,
-        })),
+        data: items.map(
+          ({ creatorUserId, amountMinor, feeMinor, netMinor }) => ({
+            batch_id: batch.id,
+            creator_user_id: creatorUserId,
+            gross_minor: amountMinor,
+            fee_minor: feeMinor,
+            net_minor: netMinor,
+            idempotency_key: `${periodStart}:${creatorUserId}`,
+          }),
+        ),
       });
       return true;
     });

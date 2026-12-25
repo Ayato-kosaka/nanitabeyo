@@ -9,7 +9,7 @@ import {
   type RewardItem,
   type RewardPayout,
 } from '@shared/contracts/ads';
-import { payoutDate } from '@shared/domain/ads/payout';
+import { payoutDate, payoutSplit } from '@shared/domain/ads/payout';
 import type { z } from 'zod';
 import { BusinessTransaction, conflict, type Tx } from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
@@ -163,19 +163,22 @@ export class CreatorsService {
     ]);
     const terms = rule && toRewardTerms(rule);
     const pending = payouts.find(({ status }) => status === 'pending');
-    const isPayable =
-      stateOf(account) === 'active' &&
-      sums.unpaidMinor >= Math.max(1, terms?.minPayoutMinor ?? 0);
+    const split =
+      terms && stateOf(account) === 'active'
+        ? payoutSplit(sums.unpaidMinor, terms)
+        : null;
     return {
       ...this.empty(),
       isAvailable: open > 0 || account !== null || sums.rows > 0,
       account: stateOf(account),
       unpaidMinor: sums.unpaidMinor,
-      nextPayoutMinor: pending
-        ? Number(pending.net_minor)
-        : isPayable
-          ? sums.unpaidMinor
-          : 0,
+      nextPayout: pending
+        ? {
+            grossMinor: Number(pending.gross_minor),
+            feeMinor: Number(pending.fee_minor),
+            netMinor: Number(pending.net_minor),
+          }
+        : split && { grossMinor: sums.unpaidMinor, ...split },
       nextPayoutOn:
         terms &&
         payoutDate(
@@ -203,7 +206,7 @@ export class CreatorsService {
       account: 'none',
       currency: CURRENCY,
       unpaidMinor: 0,
-      nextPayoutMinor: 0,
+      nextPayout: null,
       nextPayoutOn: null,
       terms: null,
       items: [],

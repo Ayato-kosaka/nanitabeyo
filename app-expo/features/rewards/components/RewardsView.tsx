@@ -33,7 +33,7 @@ export function RewardsView({
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
 	const format = useBookingFormat();
-	const { account, money, currency, items, payouts, terms } = rewards;
+	const { account, money, currency, items, payouts } = rewards;
 	const show = (minor: number) => format.money(minor, currency);
 	const isRegistered = account === "active" || (account === "incomplete" && money === "off");
 	return (
@@ -46,21 +46,7 @@ export function RewardsView({
 					{money === "off" ? (
 						<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.moneyOff")}</Text>
 					) : (
-						<>
-							<Facts
-								items={[
-									{ label: i18n.t("Rewards.next"), value: show(rewards.nextPayoutMinor) },
-									...(rewards.nextPayoutOn
-										? [{ label: i18n.t("Rewards.nextOn"), value: format.date(rewards.nextPayoutOn) }]
-										: []),
-								]}
-							/>
-							{terms ? (
-								<Text {...localeTextProps(locale, styles.note)}>
-									{i18n.t("Rewards.schedule", { day: terms.payoutDay, amount: show(terms.minPayoutMinor) })}
-								</Text>
-							) : null}
-						</>
+						<NextPayout rewards={rewards} format={format} show={show} />
 					)}
 				</Block>
 			) : null}
@@ -128,6 +114,50 @@ export function RewardsView({
 					))}
 				</View>
 			</Block>
+		</>
+	);
+}
+
+/** 次回の振込の内訳。最低額に満たないときは、入金がないことと繰越を先に知らせる */
+function NextPayout({
+	rewards: { account, terms, unpaidMinor, nextPayout, nextPayoutOn },
+	format,
+	show,
+}: {
+	rewards: MyRewards;
+	format: BookingFormat;
+	show: (minor: number) => string;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const { locale } = useLocale();
+	if (!terms) return null;
+	const about = (minor: number) => i18n.t("Rewards.about", { amount: show(minor) });
+	const minimum = show(terms.minPayoutMinor);
+	return (
+		<>
+			{!nextPayout && account === "active" && unpaidMinor > 0 ? (
+				<Text {...localeTextProps(locale, styles.carry)} testID="rewards-carry">
+					{i18n.t("Rewards.carry", { amount: minimum })}
+				</Text>
+			) : null}
+			<Facts
+				items={
+					nextPayout
+						? [
+								{ label: i18n.t("Rewards.confirmed"), value: show(nextPayout.grossMinor) },
+								{ label: i18n.t("Rewards.fee"), value: about(nextPayout.feeMinor) },
+								{ label: i18n.t("Rewards.net"), value: about(nextPayout.netMinor) },
+								...(nextPayoutOn ? [{ label: i18n.t("Rewards.nextOn"), value: format.date(nextPayoutOn) }] : []),
+							]
+						: [
+								{ label: i18n.t("Rewards.next"), value: show(0) },
+								{ label: i18n.t("Rewards.payable"), value: i18n.t("Rewards.payableFrom", { amount: minimum }) },
+							]
+				}
+			/>
+			<Text {...localeTextProps(locale, styles.note)}>
+				{[i18n.t("Rewards.schedule", { day: terms.payoutDay, amount: minimum }), i18n.t("Rewards.feeNote")].join("\n")}
+			</Text>
 		</>
 	);
 }
@@ -247,6 +277,7 @@ function monthOf(date: string, locale: string): string {
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		amount: { fontSize: 28, lineHeight: 36, fontWeight: "700", color: c.textPrimaryAlt },
+		carry: { fontSize: 15, lineHeight: 24, color: c.textPrimaryAlt },
 		strong: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textPrimaryAlt },
 		note: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
 		rules: { gap: 6 },

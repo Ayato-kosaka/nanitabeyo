@@ -28,8 +28,20 @@ export function Payouts() {
 		{ key: "month", header: t("month"), isTitle: true, cell: month },
 		{ key: "creators", header: t("creators"), align: "right", cell: ({ creators }) => t("people", { n: creators }) },
 		{
-			key: "total",
-			header: t("total"),
+			key: "gross",
+			header: t("payoutGross"),
+			align: "right",
+			cell: ({ grossMinor, currency }) => money(grossMinor, currency),
+		},
+		{
+			key: "fee",
+			header: t("payoutFee"),
+			align: "right",
+			cell: ({ feeMinor, currency }) => money(feeMinor, currency),
+		},
+		{
+			key: "net",
+			header: t("payoutNet"),
 			align: "right",
 			cell: ({ netMinor, currency }) => money(netMinor, currency),
 		},
@@ -74,6 +86,8 @@ export function Payouts() {
 								{t("payoutBody", {
 									people: t("people", { n: asking.creators }),
 									amount: money(asking.netMinor, asking.currency),
+									gross: money(asking.grossMinor, asking.currency),
+									fee: money(asking.feeMinor, asking.currency),
 								})}
 							</p>
 							{data.money === "fake" && <p className="font-semibold">{t("payoutDemo")}</p>}
