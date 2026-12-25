@@ -62,6 +62,7 @@ const DARK: typeof LIGHT = {
   done: ['#20252d', '#4b5563', '#b6bcc6'],
   blocked: ['#374151', '#6b7280', '#d1d5db'],
 };
+/** 暗い画面の色は :where で重ねる。詳細度を上げると、対象の予約の枠の色（.bar.target）まで上書きする */
 const tones = (palette: typeof LIGHT) =>
   Object.entries(palette)
     .map(
@@ -95,7 +96,7 @@ h1{margin:0;font-size:16px;font-weight:600}
 .empty{color:var(--sub);margin:0}
 ${tones(LIGHT)}
 :root[data-theme=dark]{--bg:var(--color-background-primary,#171b21);--ink:var(--color-text-primary,#f9fafb);--sub:var(--color-text-secondary,#b6bcc6);--grid:var(--color-border-tertiary,#374151);--now:#ff8a6b;--target:#ff8a6b}
-${tones(DARK).replace(/\./g, ':root[data-theme=dark] .')}
+${tones(DARK).replace(/\./g, ':where(:root[data-theme=dark]) .')}
 `;
 
 /** ページの中だけで動く。値は structuredContent.timeline の形（Timeline）を前提とし、違う形なら表示しない */
