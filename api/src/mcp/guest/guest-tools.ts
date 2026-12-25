@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
 import { Injectable } from '@nestjs/common';
+import { ClsService } from 'nestjs-cls';
 import * as z4 from 'zod4';
 import type {
   GuestAlternatives,
@@ -11,7 +12,6 @@ import type {
 import { phoneText } from '@shared/domain/phone';
 import { formatMinute, toInstant } from '@shared/domain/serviceDate';
 import { BusinessException } from '../../core/business/business-error';
-import { uuidFrom } from '../../core/business/content-hash';
 import {
   aiConfirmationCode,
   hashVisitor,
@@ -29,6 +29,7 @@ import {
   GuestStores,
 } from '../../v1/guest-booking/guest-stores';
 import { languageOf } from '../../v1/guest-booking/translate';
+import { issueCode, requireCode } from '../server/confirmation-code';
 import { RateLimits } from '../server/rate-limits';
 import {
   type Clock,
@@ -57,8 +58,8 @@ import {
   type ToolReply,
 } from '../server/tool-kit';
 
-/** 確認用コードを作り直す間隔。同じ内容の prepare_reservation は、この間は同じ仮押さえを返す */
-const HOLD_WINDOW = 10 * 60_000;
+/** 要求元の IP アドレスを、要求の処理の間だけ持つ場所 */
+export const CLIENT_ADDRESS = 'mcpClientAddress';
 /** 空席まで調べる店舗の数。1 店舗ごとに台帳を読む */
 const MAX_WITH_AVAILABILITY = 5;
 /** 位置だけで探すときの既定の範囲 */
@@ -78,7 +79,10 @@ const childCount = z4
   .describe('party_size のうち、お子様の人数');
 const courses = z4
   .array(
-    z4.object({ course_id: uuid, quantity: z4.number().int().min(1).max(200) }),
+    z4.strictObject({
+      course_id: uuid,
+      quantity: z4.number().int().min(1).max(200),
+    }),
   )
   .max(10)
   .optional()
@@ -142,6 +146,31 @@ type Contact = {
   language: string;
 };
 
+// ---- 結果のうち、次の操作に使う値 ----
+
+const restaurantOutput = z4.looseObject({
+  restaurant_id: z4.string().describe('ほかの道具に指定する店舗の ID'),
+  name: z4.string().nullable(),
+});
+const reservationOutput = z4.looseObject({
+  code: z4.string().describe('予約番号'),
+  status: z4.string(),
+  date: z4.string(),
+  time: z4.string(),
+  party_size: z4.number(),
+});
+const reservationToken = z4
+  .string()
+  .describe('予約の管理用の鍵。照会・確定・キャンセルに使う');
+const describedOutput = z4.looseObject({
+  reservation: reservationOutput,
+  reservation_token: reservationToken,
+  manage_url: z4
+    .string()
+    .nullable()
+    .describe('予約の確認・変更・キャンセルのページ'),
+});
+
 /**
  * #2281 利用者が AI サービスから予約するための道具。
  *
@@ -151,6 +180,7 @@ type Contact = {
  * - 確定と取消は 2 段階に分ける。1 段階目が返す確認用コードは «提示した内容» から作るため、
  *   お客様に提示していない内容・金額では、2 段階目が通らない。
  * - ログインは求めない。予約を見て取り消せるのは、予約ごとの管理用の鍵を持つ人だけ（予約ページと同じ）。
+ *   鍵は仮押さえの ID から決まる。ID を日時や連絡先から作ると、それらを知る第三者が同じ鍵を受け取れるため、乱数にする。
  */
 @Injectable()
 export class GuestTools {
@@ -160,6 +190,7 @@ export class GuestTools {
     private readonly booking: GuestBookingService,
     private readonly reservations: GuestReservationsService,
     private readonly limits: RateLimits,
+    private readonly cls: ClsService,
     private readonly logger: AppLoggerService,
   ) {}
 
@@ -187,7 +218,7 @@ export class GuestTools {
           'ネット予約を受け付けている店舗を、店名・地域・位置から検索する。date と party_size を指定すると、その日の空席の時刻も返す（先頭の 5 店舗まで）。',
         effect: 'read',
         input: z4
-          .object({
+          .strictObject({
             name: z4
               .string()
               .trim()
@@ -222,6 +253,7 @@ export class GuestTools {
               (input.latitude !== undefined && input.longitude !== undefined),
             '店名・地域・緯度と経度のいずれかを指定してください',
           ),
+        output: z4.looseObject({ restaurants: z4.array(restaurantOutput) }),
       },
       async (input, context) => {
         await this.take('read', context);
@@ -304,7 +336,29 @@ export class GuestTools {
         description:
           '店舗の予約の受付状況、受付できる人数と期間、コース、席の種類、予約時の質問、キャンセルの規約を返す。',
         effect: 'read',
-        input: z4.object({ restaurant_id: storeKey }),
+        input: z4.strictObject({ restaurant_id: storeKey }),
+        output: z4.looseObject({
+          restaurant: restaurantOutput.extend({
+            courses: z4.array(
+              z4.looseObject({
+                course_id: z4.string(),
+                name: z4.string().nullable(),
+              }),
+            ),
+            seat_types: z4.array(
+              z4.looseObject({
+                seat_type_id: z4.string(),
+                name: z4.string().nullable(),
+              }),
+            ),
+            questions: z4.array(
+              z4.looseObject({
+                question_id: z4.string().describe('answers の鍵'),
+                is_required: z4.boolean(),
+              }),
+            ),
+          }),
+        }),
       },
       async ({ restaurant_id: key }, context) => {
         await this.take('read', context);
@@ -326,7 +380,7 @@ export class GuestTools {
         description:
           '指定した店舗・日付・人数で予約できる時刻を返す。time を指定して空きが無い場合は、近い時刻・日・同じ事業者の別の店舗を返す。',
         effect: 'read',
-        input: z4.object({
+        input: z4.strictObject({
           restaurant_id: storeKey,
           date: dateInput,
           party_size: partyInput.describe('来店の人数（お子様を含む）'),
@@ -334,6 +388,10 @@ export class GuestTools {
           child_count: childCount,
           seat_type_id: seatType,
           courses,
+        }),
+        output: z4.looseObject({
+          date: z4.string(),
+          available: z4.array(z4.looseObject({ time: z4.string() })),
         }),
       },
       async (input, context) => {
@@ -396,9 +454,10 @@ export class GuestTools {
         name: 'prepare_reservation',
         title: '予約内容の確認',
         description:
-          '席を数分間仮押さえし、予約の内容・キャンセル料・規約と、確定に使う確認用コードを返す。この時点では予約は確定しない。返された内容をお客様に提示し、同意を得てから confirm_reservation を実行する。',
+          '席を数分間仮押さえし、予約の内容・キャンセル料・規約と、確定に使う確認用コードを返す。この時点では予約は確定しない。返された内容をお客様に提示し、同意を得てから confirm_reservation を実行する。内容を修正する場合は、previous_reservation_token に前回の値を指定する（指定しない場合は、別の予約として新しい席を仮押さえする）。',
         effect: 'write',
-        input: z4.object({
+        isIdempotent: false,
+        input: z4.strictObject({
           restaurant_id: storeKey,
           date: dateInput,
           time: timeInput,
@@ -415,18 +474,24 @@ export class GuestTools {
             .describe('内容を修正する場合、前回の仮押さえの reservation_token'),
           ...contactShape,
         }),
+        output: z4.looseObject({
+          reservation: reservationOutput,
+          reservation_token: reservationToken,
+          confirmation_code: z4
+            .string()
+            .describe('confirm_reservation に指定する確認用コード'),
+          agreed_policy_id: z4
+            .string()
+            .nullable()
+            .describe('confirm_reservation に指定する規約の版'),
+          hold_expires_at: z4.string().describe('仮押さえの期限'),
+        }),
       },
       async (input, context) => {
         const contact = contactOf(input);
         const caller = this.callerOf(contact, contact.language);
         await this.take('write', context, caller.visitor);
         const store = await this.stores.get(input.restaurant_id);
-        if (input.previous_reservation_token) {
-          await this.booking.releaseHold(
-            tokenOf(input.previous_reservation_token),
-            caller,
-          );
-        }
         const party = {
           startMs: toInstant(
             input.date,
@@ -436,10 +501,15 @@ export class GuestTools {
           partySize: input.party_size,
           childCount: input.child_count ?? 0,
           seatTypeId: input.seat_type_id ?? null,
-          courses: input.courses?.map(toCourse),
+          courses: (input.courses ?? []).map(toCourse),
           isShortStay: input.accepts_short_stay ?? false,
         };
-        const hold = await this.hold(store, party, caller);
+        const hold = await this.hold(
+          store,
+          party,
+          caller,
+          input.previous_reservation_token,
+        );
         const [reservation, clock] = await Promise.all([
           this.reservations.read(hold.token),
           this.clockOf(store),
@@ -480,7 +550,10 @@ export class GuestTools {
     );
   }
 
-  /** 同じ内容の送り直しでは、同じ仮押さえを返す。その仮押さえの期限が切れていれば、新しく押さえる */
+  /**
+   * 席を仮押さえする。前回の仮押さえがある場合は、席を手放さずに内容だけを変更する
+   * （変更を受け付けられなかった場合も、前回の仮押さえが残る）
+   */
   private async hold(
     store: GuestStore,
     party: {
@@ -488,37 +561,40 @@ export class GuestTools {
       partySize: number;
       childCount: number;
       seatTypeId: string | null;
-      courses: { courseId: string; quantity: number }[] | undefined;
+      courses: { courseId: string; quantity: number }[];
       isShortStay: boolean;
     },
     caller: GuestCaller,
+    previousToken: string | undefined,
   ) {
-    const request = {
-      ...party,
-      isFromStoreSite: false,
-      id: uuidFrom(
-        'ai-hold',
-        store.storeId,
-        caller.visitor,
-        party,
-        Math.floor(Date.now() / HOLD_WINDOW),
-      ),
-    };
+    const previous = previousToken
+      ? await this.previousHold(tokenOf(previousToken))
+      : null;
     try {
-      return await this.booking.hold(store.key, request, caller);
-    } catch (error) {
-      if (
-        !(error instanceof BusinessException) ||
-        error.code !== 'HOLD_EXPIRED'
-      ) {
-        throw withAlternatives(error);
+      if (previous?.storeId === store.storeId) {
+        const changed = await this.booking
+          .changeHold(previous.token, party, caller)
+          .catch(ignoreExpired);
+        if (changed) return changed;
       }
-      return this.booking.hold(
+      const hold = await this.booking.hold(
         store.key,
-        { ...request, id: randomUUID() },
+        { ...party, isFromStoreSite: false, id: randomUUID() },
         caller,
       );
+      if (previous) await this.booking.releaseHold(previous.token, caller);
+      return hold;
+    } catch (error) {
+      throw withAlternatives(error);
     }
+  }
+
+  /** 修正の対象の仮押さえ。期限切れなら null。確定済みの予約は、ここでは変更しない（2 件目を作らない） */
+  private async previousHold(token: string) {
+    const { status, storeId } = await this.reservations.read(token);
+    if (status === 'cancelled') return null;
+    if (status !== 'hold') throw alreadyConfirmed(token);
+    return { token, storeId };
   }
 
   // ---- 確定 ----
@@ -534,7 +610,7 @@ export class GuestTools {
           'prepare_reservation で提示した内容で、予約を確定する。お客様が内容・キャンセル料・規約に同意した場合にだけ実行する。連絡先と要望は prepare_reservation と同じ値を指定する。同じ内容で再度実行しても、予約は 1 件になる。',
         effect: 'write',
         hasTimeline: true,
-        input: z4.object({
+        input: z4.strictObject({
           reservation_token: token,
           confirmation_code: z4.string().max(100),
           agreed_policy_id: uuid.nullish(),
@@ -543,6 +619,7 @@ export class GuestTools {
             .describe('お客様が、予約の内容・キャンセル料・規約に同意したこと'),
           ...contactShape,
         }),
+        output: describedOutput,
       },
       async (input, context) => {
         const contact = contactOf(input);
@@ -558,23 +635,17 @@ export class GuestTools {
             'お客様に提示した内容と一致しません。prepare_reservation と同じ値を指定するか、prepare_reservation で内容を確認し直してください。',
           );
         }
-        const result = await this.booking.confirm(
-          key,
-          {
-            name: contact.name,
-            phoneE164: contact.phoneE164,
-            email: contact.email,
-            language: contact.language,
-            request: contact.request,
-            allergies: contact.allergies,
-            occasion: contact.occasion,
-            answers: contact.answers,
-            couponId: null,
-            agreedPolicyId: policyId,
-            marketingOptIn: false,
-          },
-          caller,
-        );
+        const content = {
+          ...contact,
+          couponId: null,
+          agreedPolicyId: policyId,
+          marketingOptIn: false,
+        };
+        const result = await this.booking.confirm(key, content, caller);
+        // 確定済みの予約への 2 回目の確定は 1 回目の結果が返る。内容が違えば、保存されていない
+        if (!(await this.booking.isSaved(key, content))) {
+          throw alreadyConfirmed(key);
+        }
         const { payment } = result;
         const headline = payment
           ? `カードの手続きが必要です。お客様ご自身で次のページを開き、${momentText(payment.expiresMs, await this.clockOf(shown))}までに手続きを完了してください。完了すると予約が確定します。\n${payment.url ?? ''}`
@@ -605,7 +676,8 @@ export class GuestTools {
           '予約の管理用の鍵を使い、予約の内容・状態・変更とキャンセルの可否を返す。予約の変更は、返される確認ページで行う。',
         effect: 'read',
         hasTimeline: true,
-        input: z4.object({ reservation_token: token }),
+        input: z4.strictObject({ reservation_token: token }),
+        output: describedOutput,
       },
       async (input, context) => {
         await this.take('read', context);
@@ -625,9 +697,7 @@ export class GuestTools {
   ): Promise<ToolReply> {
     const reservation = await this.reservations.read(key);
     const clock = await this.clockOfReservation(reservation);
-    const url = env.BUSINESS_WEB_BASE_URL
-      ? new URL(`/m/${key}`, env.BUSINESS_WEB_BASE_URL).toString()
-      : null;
+    const url = manageUrlOf(key);
     return {
       text: [
         headline,
@@ -663,7 +733,21 @@ export class GuestTools {
         description:
           '予約をキャンセルした場合の料金・返金と、キャンセルに使う確認用コードを返す。この時点ではキャンセルされない。',
         effect: 'read',
-        input: z4.object({ reservation_token: token }),
+        input: z4.strictObject({ reservation_token: token }),
+        output: z4.looseObject({
+          can_cancel: z4.boolean(),
+          reason: z4
+            .string()
+            .nullable()
+            .describe('キャンセルできない場合の理由'),
+          fee_minor: z4
+            .number()
+            .describe('cancel_reservation に指定するキャンセル料'),
+          confirmation_code: z4
+            .string()
+            .nullable()
+            .describe('cancel_reservation に指定する確認用コード。5 分間有効'),
+        }),
       },
       async (input, context) => {
         await this.take('read', context);
@@ -674,6 +758,7 @@ export class GuestTools {
         ]);
         const clock = await this.clockOfReservation(reservation);
         const { feeMinor, currency } = preview.fee;
+        const obstacle = cancelObstacle(reservation);
         const fee = moneyText(feeMinor, currency);
         const refund = moneyText(preview.refund.refundMinor, currency);
         const rows = [
@@ -692,24 +777,25 @@ export class GuestTools {
         ];
         return {
           text: [
-            reservation.canCancel
-              ? '次の予約をキャンセルした場合の内容です。まだキャンセルされていません。'
-              : `この予約は、ここからはキャンセルできません。${refuseBy('change_deadline_passed').text}`,
+            obstacle
+              ? obstacle.text
+              : '次の予約をキャンセルした場合の内容です。まだキャンセルされていません。',
             table(['項目', '内容'], rows),
-            ...(reservation.canCancel
-              ? [
-                  '内容とキャンセル料をお客様に提示し、同意を得てから cancel_reservation を実行してください。',
-                ]
-              : []),
+            ...(obstacle
+              ? []
+              : [
+                  '内容とキャンセル料をお客様に提示し、同意を得てから cancel_reservation を実行してください。確認用コードは 5 分間有効です。',
+                ]),
           ].join('\n\n'),
           data: {
-            can_cancel: reservation.canCancel,
+            can_cancel: obstacle === null,
+            reason: obstacle?.code ?? null,
             fee,
             fee_minor: feeMinor,
             refund,
-            confirmation_code: reservation.canCancel
-              ? cancelCodeOf(reservation, feeMinor)
-              : null,
+            confirmation_code: obstacle
+              ? null
+              : issueCode(cancelSummary(reservation, feeMinor)),
           },
         };
       },
@@ -724,7 +810,7 @@ export class GuestTools {
           'preview_cancellation で提示した内容で、予約をキャンセルする。キャンセル後は元に戻せない。お客様がキャンセルとキャンセル料に同意した場合にだけ実行する。',
         effect: 'destroy',
         hasTimeline: true,
-        input: z4.object({
+        input: z4.strictObject({
           reservation_token: token,
           confirmation_code: z4.string().max(100),
           fee_minor: z4
@@ -737,23 +823,24 @@ export class GuestTools {
             .describe('お客様が、キャンセルとキャンセル料に同意したこと'),
           reason: z4.string().trim().max(500).optional(),
         }),
+        output: describedOutput,
       },
       async (input, context) => {
         await this.take('write', context);
         const key = tokenOf(input.reservation_token);
         const reservation = await this.reservations.read(key);
         const { fee_minor: feeMinor } = input;
-        if (
-          !isSameText(
-            cancelCodeOf(reservation, feeMinor),
-            input.confirmation_code,
-          )
-        ) {
-          throw new ToolRefusal(
-            'confirmation_mismatch',
-            '確認用コードが一致しません。preview_cancellation で内容を確認し直してください。',
+        if (reservation.status === 'cancelled') {
+          return this.describe(
+            key,
+            'この予約は、すでにキャンセルされています。',
           );
         }
+        requireCode(
+          input.confirmation_code,
+          cancelSummary(reservation, feeMinor),
+          'preview_cancellation',
+        );
         await this.reservations.cancel(
           key,
           { reason: input.reason ?? null, shownFeeMinor: feeMinor },
@@ -779,12 +866,17 @@ export class GuestTools {
     };
   }
 
-  /** AI サービスが匿名の利用者 ID を知らせるときは、その人ごとに数える。値は偽れるので、席の上限はここに頼らない */
+  /**
+   * 回数の上限。相手が指定する識別子（openai/subject・連絡先）は変えられるため、IP アドレスごとの合計でも必ず数える。
+   * 席の仮押さえの件数は、予約の処理の側で店舗ごとに上限を持つ
+   */
   private async take(
     kind: 'read' | 'write',
     context: ServerContext,
     contact?: string,
   ): Promise<void> {
+    const address = this.cls.get<string | undefined>(CLIENT_ADDRESS) ?? '';
+    await this.limits.take(`address_${kind}`, hashVisitor(address));
     const subject = metaOf(context)['openai/subject'];
     if (typeof subject === 'string') {
       await this.limits.take(kind, `subject:${hashVisitor(subject)}`);
@@ -850,9 +942,74 @@ function languageFrom(context: ServerContext): string {
   return languageOf(typeof locale === 'string' ? locale : undefined);
 }
 
+const manageUrlOf = (token: string): string | null =>
+  env.BUSINESS_WEB_BASE_URL
+    ? new URL(`/m/${token}`, env.BUSINESS_WEB_BASE_URL).toString()
+    : null;
+
+const alreadyConfirmed = (token: string): ToolRefusal => {
+  const url = manageUrlOf(token);
+  return new ToolRefusal(
+    'already_confirmed',
+    `この予約は確定済みのため、内容を変更していません。変更は、${url ? `お客様ご自身で予約の確認ページから行ってください: ${url}` : '店舗へ電話してください。'}`,
+    { reservation_token: token, manage_url: url },
+  );
+};
+
+/** 期限切れの仮押さえは変更できないため、新しく押さえ直す */
+const ignoreExpired = (error: unknown): null => {
+  if (error instanceof BusinessException && error.code === 'HOLD_EXPIRED') {
+    return null;
+  }
+  throw error;
+};
+
+/** キャンセルできない理由。できるときは null */
+function cancelObstacle({
+  status,
+  canCancel,
+  changeDeadlineMs,
+}: GuestReservation): { code: string; text: string } | null {
+  if (canCancel) return null;
+  switch (status) {
+    case 'cancelled':
+      return {
+        code: 'already_cancelled',
+        text: 'この予約は、キャンセル済みです。',
+      };
+    case 'hold':
+      return {
+        code: 'not_confirmed',
+        text: 'この予約は、まだ確定していません。キャンセルの手続きは不要です。仮押さえは、期限を過ぎると解除されます。',
+      };
+    case 'requested':
+    case 'confirmed': {
+      const { code, text } = refuseBy(
+        Date.now() > changeDeadlineMs
+          ? 'change_deadline_passed'
+          : 'media_owned',
+      );
+      return {
+        code,
+        text: `この予約は、ここからはキャンセルできません。${text}`,
+      };
+    }
+    case 'no_show':
+      return {
+        code: 'already_closed',
+        text: 'この予約は、店舗で「無断キャンセル」として処理済みです。店舗へ電話してください。',
+      };
+    default:
+      return {
+        code: 'already_visited',
+        text: 'この予約は、来店済みのためキャンセルできません。',
+      };
+  }
+}
+
 /** 提示した内容の控え。予約・連絡先・規約の版のどれが違っても、別の値になる */
 const confirmationOf = (
-  reservation: Pick<GuestReservation, 'id' | 'startMs' | 'partySize'>,
+  reservation: GuestReservation,
   contact: Contact,
   policyId: string | null,
 ) =>
@@ -861,7 +1018,11 @@ const confirmationOf = (
       'confirm',
       reservation.id,
       reservation.startMs,
+      reservation.endMs,
       reservation.partySize,
+      reservation.childCount,
+      reservation.seatType?.id ?? null,
+      reservation.courses.map((course) => [course.courseId, course.quantity]),
       contact.name,
       contact.phoneE164,
       contact.email,
@@ -872,10 +1033,10 @@ const confirmationOf = (
       policyId,
     ]),
   );
-const cancelCodeOf = (
-  { id, startMs }: Pick<GuestReservation, 'id' | 'startMs'>,
+const cancelSummary = (
+  { id, startMs, partySize }: GuestReservation,
   feeMinor: number,
-) => aiConfirmationCode(JSON.stringify(['cancel', id, startMs, feeMinor]));
+) => ['cancel', id, startMs, partySize, feeMinor];
 
 /** 満席などで断られたときは、代わりの案も返す */
 function withAlternatives(error: unknown): unknown {

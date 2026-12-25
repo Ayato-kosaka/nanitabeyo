@@ -12,6 +12,7 @@ import type {
 import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import { dateText, externalText, STATUS_TEXT, todayOf } from '../server/texts';
 import {
+  isOverlapping,
   rangeOf,
   type Timeline,
   type TimelineBar,
@@ -43,9 +44,14 @@ export const stateText = (
     ? '到着済み'
     : STATUS_TEXT[reservation.status];
 
+type Span = Pick<TimelineBar, 'startMinute' | 'endMinute'>;
+
 /**
  * #2281 1 日分の台帳 → 卓と時間帯の図。
- * `targetId` を指定すると、その予約を強調し、その卓と時間の重なる卓だけを出す（登録・変更の結果）。
+ * `targetId` を指定すると、その予約を強調し、その前後の時間帯と、関係する卓だけを出す（登録・変更の結果）。
+ *
+ * 【設計】表示する時間帯は、対象の予約だけから先に決める。ほかの予約から決めると、昼と夜の両方に予約がある日や、
+ * 対象がキャンセル済みの場合に 1 日分の幅になり、対象の予約が画面の外に出る。
  */
 export function storeTimeline(
   state: LedgerState,
@@ -56,8 +62,25 @@ export function storeTimeline(
     timeZone: state.timeZone,
     dayEndHour: state.settings.dayEndHour,
   };
+  const spanOf = (startMs: number, endMs: number): Span => {
+    const startMinute = minuteOf(state, startMs);
+    return {
+      startMinute,
+      endMinute: startMinute + Math.round((endMs - startMs) / 60_000),
+    };
+  };
+  const target = targetId ? state.reservations[targetId] : undefined;
+  const occupied = target && occupiedRange(state, target);
+  const focus = occupied && spanOf(occupied.startMs, occupied.endMs);
+  const around = focus && rangeOf([focus]);
+
   const bars = new Map<string, TimelineBar[]>();
   const unassigned: TimelineBar[] = [];
+  const add = (tableId: string | null, bar: TimelineBar) => {
+    if (around && !isOverlapping(bar, around)) return;
+    if (tableId === null) unassigned.push(bar);
+    else bars.set(tableId, [...(bars.get(tableId) ?? []), bar]);
+  };
   const shown = reservationsOfDay(state).filter(
     (row) => TONE[row.status] !== null,
   );
@@ -65,42 +88,28 @@ export function storeTimeline(
     const seats = state.seats[row.id] ?? [];
     const range = occupiedRange(state, row);
     const guestName = externalText(row.guestName, 40);
-    const toBar = (startMs: number, endMs: number): TimelineBar => {
-      const startMinute = minuteOf(state, startMs);
-      return {
-        startMinute,
-        endMinute: startMinute + Math.round((endMs - startMs) / 60_000),
-        label: guestName ? `${guestName}様` : '',
-        // 幅の狭い画面では氏名が省略されるため、人数は 2 行目に置く
-        statusText: `${row.partySize}名・${stateText(row)}`,
-        tone: TONE[row.status]!,
-        isTarget: row.id === targetId,
-      };
-    };
-    if (seats.length === 0) {
-      unassigned.push(toBar(range.startMs, range.endMs));
-      continue;
-    }
+    const toBar = (startMs: number, endMs: number): TimelineBar => ({
+      ...spanOf(startMs, endMs),
+      label: guestName ? `${guestName}様` : '',
+      // 幅の狭い画面では氏名が省略されるため、人数は 2 行目に置く
+      statusText: `${row.partySize}名・${stateText(row)}`,
+      tone: TONE[row.status]!,
+      isTarget: row.id === targetId,
+    });
+    if (seats.length === 0) add(null, toBar(range.startMs, range.endMs));
     for (const seat of seats) {
-      const list = bars.get(seat.tableId) ?? [];
-      list.push(toBar(seat.startMs, seat.endMs));
-      bars.set(seat.tableId, list);
+      add(seat.tableId, toBar(seat.startMs, seat.endMs));
     }
   }
   for (const block of Object.values(state.blocks)) {
     if (!block.tableId) continue;
-    const startMinute = minuteOf(state, block.startMs);
-    const list = bars.get(block.tableId) ?? [];
-    list.push({
-      startMinute,
-      endMinute:
-        startMinute + Math.round((block.endMs - block.startMs) / 60_000),
+    add(block.tableId, {
+      ...spanOf(block.startMs, block.endMs),
       label: externalText(block.reason, 40) ?? '利用不可',
       statusText: '利用不可',
       tone: 'blocked',
       isTarget: false,
     });
-    bars.set(block.tableId, list);
   }
 
   const tables = Object.values(state.tables)
@@ -108,7 +117,7 @@ export function storeTimeline(
     .sort((a, b) => a.sortOrder - b.sortOrder || (a.name < b.name ? -1 : 1));
   const rows = [
     ...lanes('未配席', null, unassigned),
-    ...pickTables(tables, bars, targetId !== null).flatMap((table) =>
+    ...pickTables(tables, bars, focus).flatMap((table) =>
       lanes(
         externalText(table.name, 20) ?? '',
         `${table.minParty}〜${table.maxParty}名`,
@@ -116,18 +125,18 @@ export function storeTimeline(
       ),
     ),
   ];
-  const visible = targetId
+  const visible = target
     ? rows.filter((row) => row.label !== '未配席' || hasTarget(row.bars))
     : rows;
-  const allBars = visible.flatMap((row) => row.bars);
   const nowMs = Date.now();
   return {
     title: externalText(storeName, 100) ?? '',
     subtitle: `${dateText(state.serviceDate)}・予約 ${shown.length}件・${shown.reduce((sum, row) => sum + row.partySize, 0)}名`,
-    ...rangeOf(
-      targetId ? targetBars(allBars) : allBars,
-      openingOf(state, targetId),
-    ),
+    ...(around ??
+      rangeOf(
+        visible.flatMap((row) => row.bars),
+        openingOf(state),
+      )),
     nowMinute:
       todayOf(clock) === state.serviceDate ? minuteOf(state, nowMs) : null,
     rows: visible,
@@ -136,14 +145,9 @@ export function storeTimeline(
 
 const hasTarget = (bars: readonly TimelineBar[]) =>
   bars.some((bar) => bar.isTarget);
-const targetBars = (bars: readonly TimelineBar[]) => {
-  const found = bars.filter((bar) => bar.isTarget);
-  return found.length > 0 ? found : bars;
-};
 
-/** 1 日の図は営業時間の全体を出す。1 件の図は、その予約の前後だけを出す */
-function openingOf(state: LedgerState, targetId: string | null) {
-  if (targetId) return null;
+/** 1 日の図に出す、営業時間の全体 */
+function openingOf(state: LedgerState): Span | null {
   const periods = periodsFor(
     state.periods,
     state.serviceDate,
@@ -160,18 +164,25 @@ function openingOf(state: LedgerState, targetId: string | null) {
 function pickTables(
   tables: readonly LedgerTable[],
   bars: ReadonlyMap<string, readonly TimelineBar[]>,
-  isAroundTarget: boolean,
+  focus: Span | undefined,
 ): LedgerTable[] {
   const barsOf = (table: LedgerTable) => bars.get(table.id) ?? [];
-  if (isAroundTarget) {
-    const own = tables.filter((table) => hasTarget(barsOf(table)));
-    const others = tables.filter((table) => !hasTarget(barsOf(table)));
+  if (focus) {
+    // 対象の卓 → 対象と同じ時間に使用中の卓 → 前後に使用する卓 → 空いている卓
+    const rankOf = (table: LedgerTable) => {
+      const own = barsOf(table);
+      if (hasTarget(own)) return 0;
+      if (own.some((bar) => isOverlapping(bar, focus))) return 1;
+      return own.length > 0 ? 2 : 3;
+    };
+    const ranked = tables
+      .map((table) => ({ table, rank: rankOf(table) }))
+      .sort((a, b) => a.rank - b.rank);
+    const ownCount = ranked.filter(({ rank }) => rank === 0).length;
     const picked = new Set(
-      [
-        ...own,
-        ...others.filter((table) => barsOf(table).length > 0),
-        ...others,
-      ].slice(0, Math.max(own.length, MAX_ROWS_AROUND)),
+      ranked
+        .slice(0, Math.max(ownCount, MAX_ROWS_AROUND))
+        .map(({ table }) => table),
     );
     return tables.filter((table) => picked.has(table));
   }

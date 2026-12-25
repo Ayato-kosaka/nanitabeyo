@@ -27,12 +27,11 @@ export type Timeline = {
   rows: TimelineRow[];
 };
 
+type Span = Pick<TimelineBar, 'startMinute' | 'endMinute'>;
+
 const HOUR = 60;
 /** 図の左端と右端。予約の前後に 1 時間の余白を取り、1 時間単位にそろえる */
-export function rangeOf(
-  bars: readonly Pick<TimelineBar, 'startMinute' | 'endMinute'>[],
-  open: { startMinute: number; endMinute: number } | null = null,
-): Pick<Timeline, 'startMinute' | 'endMinute'> {
+export function rangeOf(bars: readonly Span[], open: Span | null = null): Span {
   const starts = bars.map((bar) => bar.startMinute - HOUR);
   const ends = bars.map((bar) => bar.endMinute + HOUR);
   const start = open
@@ -49,6 +48,10 @@ export function rangeOf(
     endMinute: Math.ceil(end / HOUR) * HOUR,
   };
 }
+
+/** 終わりと始まりが同じ時刻なら、重なりとみなさない */
+export const isOverlapping = (a: Span, b: Span): boolean =>
+  a.startMinute < b.endMinute && b.startMinute < a.endMinute;
 
 const STEP = 30;
 /**
@@ -73,10 +76,8 @@ export function timelineText(timeline: Timeline): string | null {
   const lines = rows.map((row) => {
     const line = Array.from({ length: cells }, (_, i) => {
       const from = startMinute + i * STEP;
-      const bar = row.bars.find(
-        ({ startMinute: start, endMinute: end }) =>
-          start < from + STEP && end > from,
-      );
+      const cell = { startMinute: from, endMinute: from + STEP };
+      const bar = row.bars.find((item) => isOverlapping(item, cell));
       if (!bar) return '.';
       return markOf(bar);
     }).join('');

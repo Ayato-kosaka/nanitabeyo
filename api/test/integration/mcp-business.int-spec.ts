@@ -66,6 +66,7 @@ describe.each(ERAS)('標準の仕様のクライアント（%s）', (era) => {
     const { tools } = await ai.client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_stores',
+      'get_store_options',
       'get_day_schedule',
       'find_store_availability',
       'search_store_reservations',
@@ -161,6 +162,287 @@ describe.each(ERAS)('標準の仕様のクライアント（%s）', (era) => {
   });
 });
 
+/** structuredContent を利用者の対話へ渡さない AI サービスが読めるもの。文章（content）だけ */
+const readText = (result: { text: string }): any =>
+  JSON.parse(result.text.slice(result.text.lastIndexOf('\n{') + 1));
+/** 途中の時刻を指定して実行する */
+const at = async <T>(ms: number, work: () => Promise<T>): Promise<T> => {
+  const now = jest.spyOn(Date, 'now').mockImplementation(() => ms);
+  try {
+    return await work();
+  } finally {
+    now.mockRestore();
+  }
+};
+const MINUTE = 60_000;
+const count = (where: object = {}) =>
+  api.db.reservations.count({ where: { store_id: store.storeId, ...where } });
+const cancel = async (id: string) => {
+  const closing = { reservation_id: id, kind: 'cancel' };
+  const preview = await ai.ok('preview_store_cancellation', closing);
+  const input = {
+    ...closing,
+    confirmation_code: preview.data.confirmation_code,
+  };
+  return { input, result: await ai.ok('cancel_store_reservation', input) };
+};
+
+describe('道具の形', () => {
+  beforeAll(() => connect());
+
+  it('文章だけを読む AI サービスでも、登録 → 変更 → キャンセルを完了できる', async () => {
+    const { reservation } = readText(
+      await ai.ok('create_store_reservation', booking()),
+    );
+    const id = { reservation_id: reservation.reservation_id };
+    await ai.ok('update_store_reservation', {
+      ...id,
+      version: reservation.version,
+      time: '19:00',
+    });
+    const closing = { ...id, kind: 'cancel' };
+    const { confirmation_code } = readText(
+      await ai.ok('preview_store_cancellation', closing),
+    );
+    await ai.ok('cancel_store_reservation', { ...closing, confirmation_code });
+    expect((await row(id.reservation_id)).status).toBe('cancelled');
+  });
+
+  it('すべての道具が結果の形を宣言し、定義に無い引数を断る', async () => {
+    const { tools } = await ai.client.listTools();
+    for (const tool of tools) {
+      expect(tool.outputSchema).toMatchObject({ type: 'object' });
+      expect(tool.inputSchema.additionalProperties).toBe(false);
+    }
+    const before = await count();
+    const refused = await ai.call('create_store_reservation', {
+      ...booking(),
+      guest_name: undefined,
+      name: '佐藤 一郎',
+      phone: '090-1234-5678',
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toMatch(/name.*phone/s);
+    expect(await count()).toBe(before);
+  });
+});
+
+describe('コース・席の種類・日時の指定', () => {
+  let course: { id: string };
+  beforeAll(async () => {
+    await connect();
+    course = await api.db.courses.create({
+      data: {
+        store_id: store.storeId,
+        name: '季節のコース',
+        price_amount: 6000,
+        duration_minutes: 90,
+      },
+    });
+  });
+
+  it('選択肢を取得し、コースと席の種類を指定して検索・登録・変更できる', async () => {
+    const { data } = await ai.ok('get_store_options');
+    expect(data).toMatchObject({
+      courses: [{ course_id: course.id, name: '季節のコース' }],
+      seat_types: [{ seat_type_id: store.seatTypeId, name: 'テーブル' }],
+      tables: [{ name: 'T1' }, { name: 'T2' }, { name: 'C1' }],
+    });
+    expect(data.now.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const choice = {
+      seat_type_id: store.seatTypeId,
+      courses: [{ course_id: course.id, quantity: 2 }],
+    };
+    const open = await ai.ok('find_store_availability', {
+      date: DATE,
+      party_size: 2,
+      time: '18:00',
+      ...choice,
+    });
+    expect(open.data.available.length).toBeGreaterThan(0);
+
+    const reservation = await create(choice);
+    // 滞在時間は、コースの設定に従う
+    expect(reservation).toMatchObject({
+      time: '18:00',
+      end_time: '19:30',
+      seat_type: 'テーブル',
+      courses: [{ name: '季節のコース', quantity: 2 }],
+    });
+    const updated = await ai.ok('update_store_reservation', {
+      reservation_id: reservation.reservation_id,
+      courses: [{ course_id: course.id, quantity: 1 }],
+    });
+    expect(updated.data.reservation.courses).toMatchObject([{ quantity: 1 }]);
+  });
+
+  it('過去の日時は、店舗の本日の日付を示して断り、記録として指定した場合だけ登録する', async () => {
+    const past = booking({ date: '2020-01-10' });
+    const refused = await ai.call('create_store_reservation', past);
+    expect(refused.code).toBe('past_date');
+    const { now } = (await ai.ok('get_store_options')).data;
+    expect(refused.text).toContain(now.date);
+    expect(await count({ start_at: { lt: new Date() } })).toBe(0);
+    await ai.ok('create_store_reservation', { ...past, allow_past: true });
+
+    const reservation = await create({ guest_name: '日付の変更' });
+    const moved = await ai.call('update_store_reservation', {
+      reservation_id: reservation.reservation_id,
+      date: '2020-01-10',
+    });
+    expect(moved.code).toBe('past_date');
+    const { stores } = (await ai.ok('list_stores')).data;
+    expect(stores[0].today).toBe(now.date);
+  });
+});
+
+describe('登録の再送', () => {
+  beforeEach(() => connect({}, 4));
+
+  it('10 分以内なら、時刻の区切りをまたいでも 1 件になる', async () => {
+    const window = 10 * MINUTE;
+    const edge = (Math.floor(Date.now() / window) + 1) * window;
+    const input = booking({ guest_name: '区切り' });
+    const first = await at(edge - 1500, () =>
+      ai.ok('create_store_reservation', input),
+    );
+    const again = await at(edge + 1000, () =>
+      ai.ok('create_store_reservation', input),
+    );
+    expect(first.data.already_registered).toBe(false);
+    expect(again.data.already_registered).toBe(true);
+    expect(again.text).toContain('すでに登録されています');
+    expect(again.text).not.toContain('予約を登録しました');
+    expect(await count()).toBe(1);
+    // 10 分を超えたら、別の予約として登録する
+    await at(edge + 11 * MINUTE, () =>
+      ai.ok('create_store_reservation', input),
+    );
+    expect(await count()).toBe(2);
+  });
+
+  it('キャンセル済みの予約と同じ内容を再登録しても、登録したとは表示しない', async () => {
+    const { reservation_id: id } = await create();
+    await cancel(id);
+    const refused = await ai.call('create_store_reservation', booking());
+    expect(refused.code).toBe('already_registered');
+    expect(refused.text).toContain('request_id');
+    expect(await count({ status: 'confirmed' })).toBe(0);
+    const again = await create({ request_id: '再登録' });
+    expect(again.status).toBe('confirmed');
+    expect(again.reservation_id).not.toBe(id);
+  });
+
+  it('同じ request_id では 1 件になり、内容が違う・キャンセル済みの場合は断る', async () => {
+    const input = booking({ request_id: '受付 1' });
+    const first = await ai.ok('create_store_reservation', input);
+    const again = await ai.ok('create_store_reservation', input);
+    const { reservation_id: id } = first.data.reservation;
+    expect(again.data).toMatchObject({
+      already_registered: true,
+      reservation: { reservation_id: id },
+    });
+    const changed = await ai.call('create_store_reservation', {
+      ...input,
+      guest_request: '車椅子で来店',
+    });
+    expect(changed.code).toBe('already_registered');
+    expect((await row(id)).guest_request).toBeNull();
+    await cancel(id);
+    const closed = await ai.call('create_store_reservation', input);
+    expect(closed.code).toBe('already_registered');
+    expect(await count()).toBe(1);
+  });
+
+  it('一度断られ、再実行で登録できたあとの再送に、最初の理由を返さない', async () => {
+    const other = store.newReservation({
+      tableIds: [store.tableIds[0]],
+      lockTable: true,
+    });
+    await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(other),
+    );
+    const input = booking({ table_names: ['T1'] });
+    const refused = await ai.call('create_store_reservation', input);
+    expect(refused.code).toBe('table_occupied');
+    await store.staff.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation({
+        type: 'reservation.action',
+        id: other.id,
+        action: 'cancel',
+      }),
+    );
+    const done = await ai.ok('create_store_reservation', input);
+    const again = await ai.ok('create_store_reservation', input);
+    expect(again.data).toMatchObject({
+      already_registered: true,
+      reservation: { reservation_id: done.data.reservation.reservation_id },
+    });
+  });
+
+  it('状態の変更とキャンセルの再送は、完了済みの結果を返す', async () => {
+    const { reservation_id: id } = await create();
+    const arrive = { reservation_id: id, change: 'arrive' };
+    await ai.ok('change_reservation_status', arrive);
+    expect((await ai.ok('change_reservation_status', arrive)).text).toContain(
+      'すでに',
+    );
+    // 来店日の前は着席にできないため、着席中の状態を直接用意する
+    await api.db.reservations.update({
+      where: { id },
+      data: { status: 'seated' },
+    });
+    for (const change of ['seat', 'arrive']) {
+      const again = await ai.ok('change_reservation_status', {
+        reservation_id: id,
+        change,
+      });
+      expect(again.data.reservation.status).toBe('seated');
+      expect(again.text).toContain('すでに');
+      expect(again.text).not.toContain('にしました');
+    }
+
+    const { reservation_id: other } = await create({ guest_name: '取消' });
+    const { input } = await cancel(other);
+    const resent = await ai.ok('cancel_store_reservation', input);
+    expect(resent.data.reservation.status).toBe('cancelled');
+    expect(resent.text).toContain('すでに');
+  });
+
+  it('キャンセルの確認用コードには期限があり、できない場合は理由を返す', async () => {
+    const { reservation_id: id } = await create();
+    const closing = { reservation_id: id, kind: 'cancel' };
+    const preview = await ai.ok('preview_store_cancellation', closing);
+    const input = {
+      ...closing,
+      confirmation_code: preview.data.confirmation_code,
+    };
+    const expired = await at(Date.now() + 6 * MINUTE, () =>
+      ai.call('cancel_store_reservation', input),
+    );
+    expect(expired.code).toBe('confirmation_expired');
+    const early = await ai.ok('preview_store_cancellation', {
+      ...closing,
+      kind: 'no_show',
+    });
+    expect(early.data).toMatchObject({
+      can_execute: false,
+      reason: 'before_start',
+      confirmation_code: null,
+    });
+    await ai.ok('cancel_store_reservation', input);
+    const done = await ai.ok('preview_store_cancellation', closing);
+    expect(done.data).toMatchObject({
+      can_execute: false,
+      reason: 'already_done',
+    });
+  });
+});
+
 describe('画面からの操作と同じ処理', () => {
   beforeAll(() => connect());
 
@@ -228,7 +510,7 @@ describe('同時の登録', () => {
     const reservation = await create();
     const closing = {
       reservation_id: reservation.reservation_id,
-      kind: 'no_show',
+      kind: 'cancel',
     };
     const preview = await ai.ok('preview_store_cancellation', closing);
     const reply = await store.staff.call(
@@ -336,7 +618,9 @@ describe('権限と範囲', () => {
     expect(plain.data.reservation.guest_phone).toBeNull();
     expect(JSON.stringify(plain)).not.toMatch(/1234-?5678|えび/);
     const guests = await ai.ok('search_guests', { name: '佐藤' });
-    expect(JSON.stringify(guests)).not.toMatch(/1234-?5678/);
+    expect(guests.data.guests).toHaveLength(1);
+    // 番号の一部も返さない
+    expect(JSON.stringify(guests)).not.toMatch(/5678/);
     expect(await audits('guest.contact_viewed')).toHaveLength(0);
 
     const allowed = await connectAsMember(api, store.manager, [store.storeId], {
@@ -354,6 +638,118 @@ describe('権限と範囲', () => {
     expect(viewed[0].actor_kind).toBe('ai');
     // 記録には連絡先そのものを残さない
     expect(inspect(viewed, { depth: 5 })).not.toMatch(/1234-?5678/);
+  });
+
+  it('閲覧を許可していない項目は、変更も断り、非表示の項目であることを知らせる', async () => {
+    await connect();
+    const secrets = {
+      guest_phone: '090-1234-5678',
+      guest_request: '窓側を希望',
+      staff_note: '常連のお客様',
+      allergies: ['えび'],
+    };
+    const created = await ai.ok('create_store_reservation', booking(secrets));
+    const { reservation_id: id } = created.data.reservation;
+    expect(created.data.reservation.hidden_fields).toEqual([
+      'guest_phone',
+      'guest_email',
+      'guest_request',
+      'allergies',
+      'staff_note',
+    ]);
+    expect(created.text).toMatch(/閲覧の権限がない項目.*アレルギー/);
+    for (const change of [
+      { allergies: ['そば'] },
+      { staff_note: '別のメモ' },
+      { guest_request: '通路側を希望' },
+      { guest_phone: '090-9999-9999' },
+      { guest_email: 'other@example.com' },
+    ]) {
+      const refused = await ai.call('update_store_reservation', {
+        reservation_id: id,
+        ...change,
+      });
+      expect(refused.code).toBe('hidden_field');
+    }
+    expect(await row(id)).toMatchObject({
+      guest_phone_e164: '+819012345678',
+      guest_email: null,
+      guest_request: '窓側を希望',
+      staff_note: '常連のお客様',
+      allergies: ['えび'],
+    });
+    const allowed = await connectAsMember(api, store.manager, [store.storeId], {
+      scopes: ['reservations:read', 'reservations:write', 'guests:contact'],
+    });
+    const changed = await allowed.ok('update_store_reservation', {
+      reservation_id: id,
+      allergies: ['えび', 'そば'],
+    });
+    expect(changed.data.reservation).toMatchObject({
+      allergies: ['えび', 'そば'],
+      hidden_fields: [],
+    });
+  });
+
+  it('台帳の画面から届く操作でも、閲覧の権限がない項目の変更を断る', async () => {
+    await connect();
+    const { reservation_id: id } = await create({ staff_note: '元のメモ' });
+    await api.db.role_permission_overrides.create({
+      data: {
+        organization_id: store.organizationId,
+        role: 'staff',
+        permission: 'guest:read_sensitive',
+        allowed: false,
+        updated_by: store.owner.userId,
+      },
+    });
+    const send = async (changes: object) => {
+      const reply = await store.staff.call(
+        'post',
+        store.path('/mutations'),
+        store.mutation({ type: 'reservation.update', id, changes }),
+      );
+      return reply.data.results[0].code;
+    };
+    expect(await send({ staffNote: '別のメモ' })).toBe('forbidden');
+    expect(await send({ allergies: [] })).toBe('forbidden');
+    expect((await row(id)).staff_note).toBe('元のメモ');
+    expect(await send({ partySize: 3 })).toBe('ok');
+  });
+
+  it('顧客に紐付かない予約でも、連絡先・アレルギー・メモの閲覧を記録する', async () => {
+    await connect();
+    const { reservation_id: withPhone } = await create({
+      guest_phone: '090-1234-5678',
+    });
+    const { reservation_id: withNote } = await create({
+      guest_name: '連絡先なし',
+      allergies: ['えび'],
+    });
+    const { reservation_id: plain } = await create({ guest_name: '項目なし' });
+    await api.db.reservations.updateMany({
+      where: { store_id: store.storeId },
+      data: { guest_id: null },
+    });
+    const allowed = await connectAsMember(api, store.manager, [store.storeId], {
+      scopes: ['reservations:read', 'reservations:write', 'guests:contact'],
+    });
+    for (const id of [withPhone, withNote, plain]) {
+      await allowed.ok('get_store_reservation', { reservation_id: id });
+    }
+    await allowed.ok('preview_store_cancellation', {
+      reservation_id: withPhone,
+      kind: 'cancel',
+    });
+    const viewed = [
+      ...(await audits('guest.contact_viewed')),
+      ...(await audits('guest.notes_viewed')),
+    ].map((log) => [log.target_type, log.target_id, log.detail]);
+    expect(viewed).toEqual([
+      ['reservation', withPhone, { fields: ['guest_phone'] }],
+      ['reservation', withPhone, { fields: ['guest_phone'] }],
+      ['reservation', withNote, { fields: ['allergies'] }],
+    ]);
   });
 
   it('お客様が入力した文章は、1 行の情報として返す', async () => {
@@ -430,4 +826,4 @@ it('短時間に続けて登録すると、画面の操作に影響する前に�
   }
   expect(codes.slice(0, 30)).toEqual(Array(30).fill(null));
   expect(codes.slice(30)).toEqual(['TOO_MANY_REQUESTS', 'TOO_MANY_REQUESTS']);
-});
+}, 90_000);

@@ -88,10 +88,15 @@ h1{margin:0;font-size:16px;font-weight:600}
 .hours span:first-child{transform:none}
 .hours span.last{transform:translateX(-100%)}
 .lane{height:48px;border-top:1px solid var(--grid);background:repeating-linear-gradient(to right,var(--grid) 0 1px,transparent 1px calc(100%/var(--hours)))}
-.bar{position:absolute;top:4px;bottom:4px;border:1px solid;border-radius:6px;padding:2px 8px;overflow:hidden;font-size:13px;line-height:1.35;white-space:nowrap;text-overflow:ellipsis}
-.bar b{font-weight:600;font-variant-numeric:tabular-nums}
+.bar{position:absolute;top:4px;bottom:4px;border:1px solid;border-radius:6px;padding:2px 8px;overflow:hidden;font-size:13px;line-height:1.35;white-space:nowrap}
+.bar p{margin:0;display:flex;flex-wrap:wrap;column-gap:4px;height:1.35em;overflow:hidden}
+.bar b{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.bar span{flex:1 1 2.5em;min-width:2.5em;overflow:hidden;text-overflow:ellipsis}
 .bar i{display:block;font-style:normal;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .bar.target{border:2px solid var(--target)}
+.bar.earlier,.bar.later{padding:2px 6px}
+.bar.earlier{border-left-style:dashed;border-top-left-radius:0;border-bottom-left-radius:0}
+.bar.later{border-right-style:dashed;border-top-right-radius:0;border-bottom-right-radius:0}
 .now{position:absolute;top:0;bottom:0;width:2px;background:var(--now);z-index:1}
 .empty{color:var(--sub);margin:0}
 ${tones(LIGHT)}
@@ -149,7 +154,8 @@ const SCRIPT = `
     }
     const chart = make('div', 'chart');
     chart.style.setProperty('--hours', hours);
-    chart.style.setProperty('--min', 100 + hours * 64 + 'px');
+    // 1 件の予約の前後（6 時間以内）は、スマートフォンの幅に収める。1 日の図は、文字を読める幅を優先して横に動かす
+    chart.style.setProperty('--min', (hours <= 6 ? 64 + hours * 46 : 100 + hours * 64) + 'px');
     const scale = make('div', 'hours');
     scale.setAttribute('aria-hidden', 'true');
     for (let i = 0; i <= hours; i++) {
@@ -163,12 +169,19 @@ const SCRIPT = `
       if (row.note) name.append(make('small', '', row.note));
       const lane = make('div', 'lane');
       for (const bar of row.bars) {
+        // 表示する時間帯をまたぐ予約は端で切り、続きがあることを破線で示す。時刻は元の値のまま表示する
+        const start = Math.max(from, bar.startMinute);
+        const end = Math.min(from + span, bar.endMinute);
+        if (end <= start) continue;
         const tone = TONES.includes(bar.tone) ? bar.tone : 'confirmed';
-        const node = make('div', 'bar ' + tone + (bar.isTarget ? ' target' : ''));
+        const node = make('div', ['bar', tone, bar.isTarget && 'target', start > bar.startMinute && 'earlier', end < bar.endMinute && 'later'].filter(Boolean).join(' '));
         const period = time(bar.startMinute) + '〜' + time(bar.endMinute);
-        node.style.left = at(bar.startMinute);
-        node.style.width = ((bar.endMinute - bar.startMinute) / span) * 100 + '%';
-        node.append(make('b', '', time(bar.startMinute)), document.createTextNode(' ' + bar.label), make('i', '', bar.statusText));
+        node.style.left = at(start);
+        node.style.width = ((end - start) / span) * 100 + '%';
+        // 時刻は必ず全部を表示する。名前は幅に合わせて省略し、2 文字分の幅が無ければ折り返して隠す
+        const line = make('p', '');
+        line.append(make('b', '', time(bar.startMinute)), make('span', '', bar.label));
+        node.append(line, make('i', '', bar.statusText));
         node.title = period + ' ' + bar.label + ' ' + bar.statusText;
         node.setAttribute('role', 'img');
         node.setAttribute('aria-label', row.label + ' ' + node.title);

@@ -5,13 +5,15 @@ import {
 } from '@modelcontextprotocol/server';
 import { All, Controller, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ClsService } from 'nestjs-cls';
 import { ThrottleAiService } from '../../core/business';
+import { clientIp } from '../../core/business/throttle';
 import { SkipResponseWrap } from '../../core/interceptors/response-wrap.interceptor';
 import { AppLoggerService } from '../../core/logger/logger.service';
 import { AiServiceGuard } from '../ai-service.guard';
 import { GUEST_PATH } from '../mcp.config';
 import { serveMcp } from '../server/mcp-http';
-import { GuestTools } from './guest-tools';
+import { CLIENT_ADDRESS, GuestTools } from './guest-tools';
 
 const INSTRUCTIONS = `飲食店の検索・空席の確認・予約・照会・キャンセルを行うサービスです。
 予約は 2 段階です。prepare_reservation で席を仮押さえし、返された内容・キャンセル料・規約をお客様に提示して、同意を得てから confirm_reservation を実行します。キャンセルも preview_cancellation で料金を提示してから cancel_reservation を実行します。
@@ -25,7 +27,11 @@ const INSTRUCTIONS = `飲食店の検索・空席の確認・予約・照会・�
 export class GuestMcpController {
   private readonly handler: McpHttpHandler;
 
-  constructor(tools: GuestTools, logger: AppLoggerService) {
+  constructor(
+    tools: GuestTools,
+    private readonly cls: ClsService,
+    logger: AppLoggerService,
+  ) {
     this.handler = createMcpHandler(
       () => {
         const server = new McpServer(
@@ -47,6 +53,7 @@ export class GuestMcpController {
   @All(GUEST_PATH)
   @ThrottleAiService()
   serve(@Req() request: Request, @Res() response: Response): Promise<void> {
+    this.cls.set(CLIENT_ADDRESS, clientIp(request));
     return serveMcp(this.handler, request, response);
   }
 }

@@ -22,6 +22,7 @@ import {
   unprocessable,
 } from '../../core/business';
 import type { BusinessException } from '../../core/business/business-error';
+import { contentHash } from '../../core/business/content-hash';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
 import { CouponUsesService } from '../business/coupons/coupon-uses.service';
 import { BookingPayments } from '../business/payments/booking-payments';
@@ -241,6 +242,39 @@ export class GuestBookingService {
       throw error;
     }
     return this.finish(store, row, input, caller);
+  }
+
+  /**
+   * #2281 予約に、この内容が保存されているか。確定済みの予約への confirm は、内容が違っても 1 回目の結果を返すため、
+   * 内容の修正を «確定した» と伝える前に、呼び出し元が確かめる
+   */
+  async isSaved(token: string, input: ContactInput): Promise<boolean> {
+    const { db } = this.transaction;
+    const { id } = await openByToken(db, token);
+    const saved = await db.reservations.findUniqueOrThrow({
+      where: { id },
+      select: {
+        guest_name: true,
+        guest_phone_e164: true,
+        guest_email: true,
+        guest_request: true,
+        allergies: true,
+        occasion: true,
+        answers: true,
+      },
+    });
+    return (
+      contentHash(saved) ===
+      contentHash({
+        guest_name: input.name,
+        guest_phone_e164: input.phoneE164 ?? null,
+        guest_email: input.email ?? null,
+        guest_request: input.request ?? null,
+        allergies: input.allergies,
+        occasion: input.occasion ?? null,
+        answers: input.answers,
+      })
+    );
   }
 
   /** 1 回で作る。AI・電話・«簡単な予約» */

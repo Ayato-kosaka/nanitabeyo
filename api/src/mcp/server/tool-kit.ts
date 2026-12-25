@@ -14,7 +14,12 @@ import { type Timeline, timelineText } from './timeline';
 import { TIMELINE_META } from './timeline-view';
 import { ERROR_TEXT, REASON_TEXT } from './tool-messages';
 
-/** 道具の結果。文章は、画面の拡張に対応していない AI サービスでも、これだけで意味が通るように書く */
+/**
+ * 道具の結果。
+ *
+ * 【設計】`text` はお客様に説明する文章、`data` は次の操作に使う値。AI サービスには structuredContent を対話へ
+ * 渡さないものがあるため、`data` は文章（content の 2 つ目）としても返す（標準の仕様の推奨）。図の値だけは除く。
+ */
 export type ToolReply = {
   text: string;
   data: Record<string, unknown>;
@@ -48,8 +53,15 @@ export type ToolSpec<Input extends StandardSchemaWithJSON> = {
   title: string;
   description: string;
   input: Input;
+  /**
+   * 結果の形。次の操作に使う値だけを必須にし、ほかは宣言しない（`looseObject`）。
+   * 宣言と一致しない結果は、処理が完了したあとでも «失敗» として返るため、必ず入る値だけを書く
+   */
+  output: z4.ZodObject;
   /** read: 読み取り / write: 登録・変更 / destroy: 取り消せない操作 */
   effect: 'read' | 'write' | 'destroy';
+  /** 同じ引数で再度実行しても、結果が変わらない。省略時は true */
+  isIdempotent?: boolean;
   hasTimeline?: boolean;
   scopeChallenge?: ScopeChallengeHandler;
 };
@@ -62,7 +74,7 @@ export type ToolSpec<Input extends StandardSchemaWithJSON> = {
 export function addTool<Input extends StandardSchemaWithJSON>(
   server: McpServer,
   logger: AppLoggerService,
-  { name, title, description, input, effect, ...spec }: ToolSpec<Input>,
+  { name, title, description, input, output, effect, ...spec }: ToolSpec<Input>,
   run: (
     input: StandardSchemaWithJSON.InferOutput<Input>,
     context: ServerContext,
@@ -74,11 +86,14 @@ export function addTool<Input extends StandardSchemaWithJSON>(
       title,
       description,
       inputSchema: input,
+      outputSchema: spec.hasTimeline
+        ? output.extend({ timeline: timelineOutput.optional() })
+        : output,
       annotations: {
         title,
         readOnlyHint: effect === 'read',
         destructiveHint: effect === 'destroy',
-        idempotentHint: true,
+        idempotentHint: spec.isIdempotent ?? true,
         // 予約は店舗とお客様へ通知される
         openWorldHint: effect !== 'read',
       },
@@ -98,10 +113,26 @@ export function addTool<Input extends StandardSchemaWithJSON>(
   );
 }
 
+/** 画面の部品（timeline-view.ts）だけが読む値 */
+const timelineOutput = z4
+  .looseObject({ title: z4.string(), rows: z4.array(z4.unknown()) })
+  .describe('予約を時間帯の図で表示するための値。図は画面に表示される');
+
+type TextBlock = Extract<CallToolResult['content'][number], { type: 'text' }>;
+/** 値の一覧。お客様に見せる文章ではないことを、annotations で伝える */
+const dataBlock = (data: Record<string, unknown>): TextBlock => ({
+  type: 'text',
+  text: JSON.stringify(data),
+  annotations: { audience: ['assistant'] },
+});
+
 function toResult({ text, data, timeline }: ToolReply): CallToolResult {
   const chart = timeline && timelineText(timeline);
   return {
-    content: [{ type: 'text', text: chart ? `${text}\n\n${chart}` : text }],
+    content: [
+      { type: 'text', text: chart ? `${text}\n\n${chart}` : text },
+      dataBlock(data),
+    ],
     structuredContent: { ...data, ...(timeline ? { timeline } : {}) },
   };
 }
@@ -121,7 +152,10 @@ function toFailure(
   }
   return {
     isError: true,
-    content: [{ type: 'text', text: `${text}（${code}）` }],
+    content: [
+      { type: 'text', text: `${text}（${code}）` },
+      ...(Object.keys(data).length > 0 ? [dataBlock(data)] : []),
+    ],
     structuredContent: { error: { code, message: text, ...data } },
   };
 }

@@ -196,6 +196,292 @@ describe('確定', () => {
   });
 });
 
+/** structuredContent を利用者の対話へ渡さない AI サービスが読めるもの。文章（content）だけ */
+const readText = (result: { text: string }): any =>
+  JSON.parse(result.text.slice(result.text.lastIndexOf('\n{') + 1));
+
+it('文章だけを読む AI サービスでも、確認 → 確定 → 照会 → キャンセルを完了できる', async () => {
+  const course = await api.db.courses.create({
+    data: { store_id: store.storeId, name: '季節のコース', price_amount: 6000 },
+  });
+  await api.db.guest_questions.create({
+    data: {
+      store_id: store.storeId,
+      label: '駐車場の利用',
+      kind: 'select',
+      is_required: true,
+      options: [{ value: 'y', label: '利用する' }],
+    },
+  });
+  const { restaurant } = readText(
+    await ai.ok('get_restaurant', { restaurant_id: store.storeId }),
+  );
+  expect(restaurant.courses[0].course_id).toBe(course.id);
+  const guest = contact({
+    answers: {
+      [restaurant.questions[0].question_id]:
+        restaurant.questions[0].options[0].value,
+    },
+  });
+  const prepared = readText(
+    await ai.ok('prepare_reservation', {
+      ...wanted({
+        seat_type_id: restaurant.seat_types[0].seat_type_id,
+        courses: [{ course_id: restaurant.courses[0].course_id, quantity: 2 }],
+      }),
+      ...guest,
+    }),
+  );
+  const confirmed = readText(
+    await ai.ok('confirm_reservation', confirmation(prepared, guest)),
+  );
+  const token = { reservation_token: confirmed.reservation_token };
+  expect(
+    readText(await ai.ok('get_reservation', token)).reservation.status,
+  ).toBe('confirmed');
+  const preview = readText(await ai.ok('preview_cancellation', token));
+  await ai.ok('cancel_reservation', {
+    ...token,
+    confirmation_code: preview.confirmation_code,
+    fee_minor: preview.fee_minor,
+    customer_agreed: true,
+  });
+  expect(await rows()).toMatchObject([{ status: 'cancelled' }]);
+});
+
+describe('仮押さえと内容の修正', () => {
+  const confirm = async (guest: object, extra: object = {}) =>
+    ai.ok('confirm_reservation', {
+      ...confirmation(await prepare(guest, extra), guest),
+    });
+
+  it('別の接続から同じ条件で実行しても、ほかの人の管理用の鍵は返らない', async () => {
+    const guest = contact({ request: '窓側を希望', allergies: ['えび'] });
+    const confirmed = await confirm(guest);
+    const other = await connectAiClient(api, '/mcp', {
+      ip: `203.0.115.${++visitor}`,
+    });
+    const again = await other.ok('prepare_reservation', {
+      ...wanted(),
+      ...guest,
+      request: undefined,
+      allergies: undefined,
+    });
+    expect(again.data.reservation_token).not.toBe(
+      confirmed.data.reservation_token,
+    );
+    expect(again.data.reservation.code).not.toBe(
+      confirmed.data.reservation.code,
+    );
+    expect(again.data.reservation.status).toBe('hold');
+    await other.close();
+  });
+
+  it('確定後に、同じ日時で要望を追加した予約・2 件目の予約を、省略せずに登録する', async () => {
+    const guest = contact();
+    await confirm(guest);
+    await confirm({
+      ...guest,
+      allergies: ['そば'],
+      request: '車椅子で来店',
+    });
+    const saved = await rows();
+    expect(saved.map((row) => row.status)).toEqual(['confirmed', 'confirmed']);
+    expect(saved).toContainEqual(
+      expect.objectContaining({
+        allergies: ['そば'],
+        guest_request: '車椅子で来店',
+      }),
+    );
+  });
+
+  it('前回の仮押さえを指定すると、席を手放さずに同じ予約を修正する', async () => {
+    const guest = contact();
+    const first = await prepare(guest);
+    const second = await prepare(guest, {
+      time: '19:00',
+      party_size: 3,
+      previous_reservation_token: first.reservation_token,
+    });
+    expect(await rows()).toMatchObject([{ status: 'hold', party_size: 3 }]);
+    expect(second.reservation).toMatchObject({ time: '19:00', party_size: 3 });
+    // 受け付けられない内容への修正では、元の仮押さえが残る
+    const refused = await ai.call('prepare_reservation', {
+      ...wanted({ time: '3:00' }),
+      ...guest,
+      previous_reservation_token: second.reservation_token,
+    });
+    expect(refused.isError).toBe(true);
+    expect(await rows()).toMatchObject([{ status: 'hold', party_size: 3 }]);
+    await ai.ok('confirm_reservation', confirmation(second, guest));
+  });
+
+  it('席の種類やコースを変更したあとは、変更前の確認用コードで確定できない', async () => {
+    const course = await api.db.courses.create({
+      data: { store_id: store.storeId, name: '季節のコース' },
+    });
+    const guest = contact();
+    const first = await prepare(guest);
+    await prepare(guest, {
+      courses: [{ course_id: course.id, quantity: 2 }],
+      previous_reservation_token: first.reservation_token,
+    });
+    const refused = await ai.call(
+      'confirm_reservation',
+      confirmation(first, guest),
+    );
+    expect(refused.code).toBe('confirmation_mismatch');
+  });
+
+  it('確定済みの予約を «前回の仮押さえ» に指定すると、2 件目を作らずに変更の手段を案内する', async () => {
+    const guest = contact();
+    const confirmed = await confirm(guest);
+    const refused = await ai.call('prepare_reservation', {
+      ...wanted({ time: '19:00' }),
+      ...guest,
+      previous_reservation_token: confirmed.data.reservation_token,
+    });
+    expect(refused.code).toBe('already_confirmed');
+    expect(refused.text).toContain('/m/nbm_');
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it('確定の再送は同じ予約を返し、確定後に内容を変えた確定は成功と表示しない', async () => {
+    const guest = contact();
+    const first = await prepare(guest);
+    const changed = { ...guest, request: '車椅子で来店' };
+    const second = await prepare(changed, {
+      previous_reservation_token: first.reservation_token,
+    });
+    const input = confirmation(first, guest);
+    const done = await ai.ok('confirm_reservation', input);
+    const again = await ai.ok('confirm_reservation', input);
+    expect(again.data.reservation.code).toBe(done.data.reservation.code);
+    const refused = await ai.call(
+      'confirm_reservation',
+      confirmation(second, changed),
+    );
+    expect(refused.code).toBe('already_confirmed');
+    expect(await rows()).toMatchObject([
+      { status: 'confirmed', guest_request: null },
+    ]);
+  });
+
+  it('キャンセルできない予約には、状態に応じた理由を返す', async () => {
+    const guest = contact();
+    const { data } = await confirm(guest);
+    const token = { reservation_token: data.reservation_token };
+    const reasonOf = async (change: object) => {
+      await api.db.reservations.updateMany({
+        where: { store_id: store.storeId },
+        data: change,
+      });
+      const preview = await ai.ok('preview_cancellation', token);
+      expect(preview.data).toMatchObject({
+        can_cancel: false,
+        confirmation_code: null,
+      });
+      return preview;
+    };
+    const cancelled = await reasonOf({ status: 'cancelled' });
+    expect(cancelled.data.reason).toBe('already_cancelled');
+    expect(cancelled.text).toContain('キャンセル済み');
+    expect(cancelled.text).not.toContain('締切');
+    expect((await reasonOf({ status: 'seated' })).data.reason).toBe(
+      'already_visited',
+    );
+    const late = await reasonOf({
+      status: 'confirmed',
+      start_at: new Date(Date.now() - 60_000),
+    });
+    expect(late.data.reason).toBe('change_deadline_passed');
+  });
+
+  it('キャンセルの再送は同じ結果を返し、確認用コードには期限がある', async () => {
+    const guest = contact();
+    const { data } = await confirm(guest);
+    const token = { reservation_token: data.reservation_token };
+    const preview = await ai.ok('preview_cancellation', token);
+    const input = {
+      ...token,
+      confirmation_code: preview.data.confirmation_code,
+      fee_minor: preview.data.fee_minor,
+      customer_agreed: true,
+    };
+    const now = jest.spyOn(Date, 'now');
+    try {
+      const at = Date.now();
+      now.mockImplementation(() => at + 6 * 60_000);
+      const expired = await ai.call('cancel_reservation', input);
+      expect(expired.code).toBe('confirmation_expired');
+    } finally {
+      now.mockRestore();
+    }
+    await ai.ok('cancel_reservation', input);
+    const again = await ai.ok('cancel_reservation', input);
+    expect(again.data.reservation.status).toBe('cancelled');
+  });
+});
+
+describe('回数の上限', () => {
+  const list = (ip: string, headers: Record<string, string> = {}) =>
+    fetchFrom(api, ip)(`${PUBLIC_URL}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...headers,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+  const inBatches = async <T>(
+    count: number,
+    run: (i: number) => Promise<T>,
+  ) => {
+    const all: T[] = [];
+    for (let from = 0; from < count; from += 30) {
+      all.push(
+        ...(await Promise.all(
+          Array.from({ length: Math.min(30, count - from) }, (_, i) =>
+            run(from + i),
+          ),
+        )),
+      );
+    }
+    return all;
+  };
+
+  it('Authorization を毎回変えても、同じ相手からの要求を制限する', async () => {
+    const codes = await inBatches(630, async (i) => {
+      const reply = await list('203.0.116.1', {
+        authorization: `Bearer changed-${i}`,
+      });
+      await reply.body?.cancel();
+      return reply.status;
+    });
+    expect(codes.slice(0, 600).every((status) => status === 200)).toBe(true);
+    expect(codes.at(-1)).toBe(429);
+  }, 90_000);
+
+  it('利用者の識別子の有無によらず、同じ相手からの読み取りを制限する', async () => {
+    const client = await connectAiClient(api, '/mcp', { ip: '203.0.116.2' });
+    const read = async (i: number) => {
+      const result = await client.client.callTool({
+        name: 'get_reservation',
+        arguments: { reservation_token: `nbm_${'A'.repeat(43)}` },
+        // 半分は識別子なし、半分は毎回変える
+        ...(i % 2 ? { _meta: { 'openai/subject': `changed-${i}` } } : {}),
+      });
+      return (result.structuredContent as any).error.code as string;
+    };
+    const codes = await inBatches(330, read);
+    expect(codes[0]).toBe('RESERVATION_NOT_FOUND');
+    expect(codes.at(-1)).toBe('TOO_MANY_REQUESTS');
+    expect(codes.at(-2)).toBe('TOO_MANY_REQUESTS');
+    await client.close();
+  }, 90_000);
+});
+
 describe('悪用への対策', () => {
   it('店舗が入力した文章は 1 行の情報として返し、道具の説明文には混ぜない', async () => {
     const attack =
@@ -292,15 +578,26 @@ describe('対話の画面上の表示', () => {
     expect(html).not.toMatch(/https?:\/\/|innerHTML|insertAdjacentHTML/);
   });
 
-  it('すべての道具に、題名と操作の種類がある', async () => {
+  it('すべての道具に、題名・操作の種類・結果の形がある', async () => {
     const { tools } = await ai.client.listTools();
     for (const tool of tools) {
       expect(tool.title).toBeTruthy();
+      expect(tool.outputSchema).toMatchObject({ type: 'object' });
+      // 定義に無い引数を、知らせずに破棄しない
+      expect(tool.inputSchema.additionalProperties).toBe(false);
       expect(tool.annotations).toMatchObject({
         readOnlyHint: expect.any(Boolean) as boolean,
         destructiveHint: tool.name === 'cancel_reservation',
+        // 仮押さえは、実行するたびに新しい席を押さえる
+        idempotentHint: tool.name !== 'prepare_reservation',
       });
     }
+    const refused = await ai.call('get_restaurant', {
+      restaurant_id: store.storeId,
+      restaurant_name: '誤った引数',
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('restaurant_name');
   });
 });
 
