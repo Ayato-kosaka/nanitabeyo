@@ -156,7 +156,7 @@ export const storeCopyPreviewInput = copyBase.refine(isTwoStores, sameStore);
 export const storeCopyInput = copyBase.extend({ revision: textSchema(100) }).refine(isTwoStores, sameStore);
 export type StoreCopyChange = {
 	part: StoreCopyPart;
-	/** 項目の名前（受付人数の上限 / コース名 / メニュー名） */
+	/** 項目の名前（受付人数の上限 / コース名 / 料理名） */
 	label: string;
 	/** add: 追加 / replace: 上書き / same: 変更なし / skip: 同じ名前があるためコピーしない */
 	kind: "add" | "replace" | "same" | "skip";

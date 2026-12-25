@@ -16,7 +16,7 @@ import type { TimeSlot } from "./dateTime";
 import { exampleOf, IMPORT_FIELDS, type ImportKind } from "./fields";
 import type { GuestRecord } from "./guests";
 import type { HoursDay } from "./hours";
-import { NO_MENU, NO_SECTION, type ImportedMenuItem } from "./menus";
+import { NO_SECTION, SERVING_SLOT_WORDS, type ImportedMenuItem } from "./menus";
 import { isAllergyFlag } from "./personFields";
 import { phoneForExport } from "./phone";
 import { HIDDEN_VALUE, isNoneText, needsQuoteMark, quoteItem, splitItems } from "./text";
@@ -253,7 +253,6 @@ export function menuSheet(rows: Iterable<MenuExportRow>, options: ExportOptions 
 		"menus",
 		[
 			["item_id", (row) => row.id],
-			["menu", (row) => row.menuName ?? NO_MENU],
 			["section", (row) => row.sectionName ?? NO_SECTION],
 			["name", (row) => row.name],
 			["name_en", (row) => row.nameEn],
@@ -275,7 +274,14 @@ export function menuSheet(rows: Iterable<MenuExportRow>, options: ExportOptions 
 			["may_contain", (row) => allergens(row.mayContain)],
 			["labels", (row) => joined(row.labels)],
 			["is_signature", (row) => row.isSignature],
-			["is_hidden", (row) => row.isHidden],
+			[
+				"serving_slots",
+				(row) =>
+					row.servingSlots.length === 0
+						? SERVING_SLOT_WORDS.all_day
+						: row.servingSlots.map((slot) => SERVING_SLOT_WORDS[slot]).join("、"),
+			],
+			["is_visible", (row) => (row.isPublished ? "○" : "×")],
 		],
 		rows,
 	);
@@ -323,7 +329,7 @@ const TEMPLATE_FIELDS: Readonly<Record<ImportKind, readonly string[]>> = {
 	future_reservations:
 		"date,time,party,children,name,name_kana,phone,email,course,table,allergies,guest_request,staff_note".split(","),
 	past_reservations: "date,time,party,name,name_kana,phone,status,course,table,bill,staff_note".split(","),
-	menus: "menu,section,name,name_en,description,price,takeout_price,tax,is_alcohol,allergens".split(","),
+	menus: "serving_slots,section,name,name_en,description,price,takeout_price,tax,is_alcohol,allergens".split(","),
 	hours: "store,day,range,range2,is_closed".split(","),
 };
 

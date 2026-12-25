@@ -4,11 +4,11 @@ import {
 	changePrice,
 	groupItems,
 	guestPrice,
-	menuStatusOf,
+	listingOf,
+	localized,
 	parsePastedMenu,
 	stockColumns,
 	stockOf,
-	toPublicMenu,
 	type MenuItem,
 	type MenuSection,
 } from "../menu";
@@ -17,7 +17,6 @@ import { parseStoreImagePath, storeImageOf, storeImagePath, withFocal } from "..
 const TAX = { standard: 1000, food: 800 };
 const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	id: "a",
-	menuId: "m",
 	sectionId: null,
 	name: "唐揚げ",
 	description: null,
@@ -28,7 +27,7 @@ const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	priceIncludesTax: true,
 	isAlcohol: false,
 	priceNote: null,
-	photos: [],
+	media: [],
 	allergenStatus: "unchecked",
 	allergens: [],
 	mayContain: [],
@@ -36,7 +35,10 @@ const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	labels: [],
 	isSignature: false,
 	stock: "available",
-	isHidden: false,
+	isPublished: true,
+	listedFrom: null,
+	listedUntil: null,
+	servingSlots: [],
 	serveFromMinute: null,
 	serveUntilMinute: null,
 	translations: {},
@@ -47,7 +49,7 @@ const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	...extra,
 });
 
-test("客に見せる値段は税込。持ち帰りは軽減、酒はどこでも標準の税率", () => {
+test("お客様に表示する価格は税込。持ち帰りは軽減税率、酒類は標準税率", () => {
 	const excluded = { priceIncludesTax: false, isAlcohol: false };
 	assert.equal(guestPrice(1000, { ...excluded, priceIncludesTax: true }, "takeout", TAX), 1000);
 	assert.equal(guestPrice(1000, excluded, "store", TAX), 1100);
@@ -58,7 +60,7 @@ test("客に見せる値段は税込。持ち帰りは軽減、酒はどこで�
 	assert.equal(guestPrice(null, excluded, "store", TAX), null);
 });
 
-test("まとめて値上げは、決めた単位へ丸める。値段の無い品には値段を付けない", () => {
+test("まとめて値上げは、決めた単位へ丸める。価格の無い料理には価格を付けない", () => {
 	assert.equal(changePrice(680, { kind: "rate", bp: 1000 }, 10), 750);
 	assert.equal(changePrice(680, { kind: "rate", bp: -500 }, 10), 650);
 	assert.equal(changePrice(680, { kind: "add", amount: 50 }), 730);
@@ -75,62 +77,43 @@ test("«今日だけ» の売り切れは営業日が変わると戻り、«戻�
 	assert.equal(stockOf(stockColumns("available", "2026-12-24"), "2026-12-24"), "available");
 });
 
-test("一度出して下げたメニューは «下書き» ではなく «前の版»", () => {
-	const menu = { isPublished: false, publishAtMs: null, lastPublishedMs: null };
-	assert.equal(menuStatusOf(menu), "draft");
-	assert.equal(menuStatusOf({ ...menu, publishAtMs: 1 }), "scheduled");
-	assert.equal(menuStatusOf({ ...menu, lastPublishedMs: 1 }), "past");
-	assert.equal(menuStatusOf({ ...menu, isPublished: true, lastPublishedMs: 1 }), "published");
+test("掲載中か: 公開中で、店舗の営業日が掲載期間に入っている（開始日と終了日を含む）", () => {
+	const item = { isPublished: true, listedFrom: "2026-12-24", listedUntil: "2026-12-26" };
+	assert.deepEqual(
+		["2026-12-23", "2026-12-24", "2026-12-26", "2026-12-27"].map((date) => listingOf(item, date)),
+		["upcoming", "listed", "listed", "ended"],
+	);
+	assert.equal(listingOf({ ...item, isPublished: false }, "2026-12-24"), "unpublished");
+	assert.equal(listingOf({ ...item, listedFrom: null, listedUntil: null }, "2030-01-01"), "listed");
 });
 
-test("客に見せる形: 隠した品と空の区分は出ない。無い訳は日本語のまま", () => {
+test("見出しへの分け方: 見出しの無い料理が先頭。削除された見出しを参照する料理も除かない", () => {
 	const sections: MenuSection[] = [
 		{ id: "s2", name: "飲み物", translations: {}, sortOrder: 1 },
-		{ id: "s1", name: "揚げ物", translations: { en: { name: "Fried" } }, sortOrder: 0 },
-		{ id: "s3", name: "空", translations: {}, sortOrder: 2 },
+		{ id: "s1", name: "揚げ物", translations: {}, sortOrder: 0 },
 	];
-	const menu = {
-		id: "m",
-		kind: "regular" as const,
-		name: "料理",
-		description: null,
-		validUntil: null,
-		translations: {},
-	};
-	const shown = toPublicMenu(
-		menu,
-		sections,
-		[
-			item({ id: "1", sectionId: "s1", sortOrder: 2 }),
-			item({
-				id: "2",
-				sectionId: "s1",
-				sortOrder: 1,
-				translations: { en: { name: "Squid" } },
-				stock: "today",
-				priceIncludesTax: false,
-				options: [{ kind: "size", name: "小", priceDelta: -100 }],
-			}),
-			item({ id: "3", sectionId: "s2", isHidden: true }),
-			// 消された区分を指したままの品も、落とさずに出す
-			item({ id: "4", sectionId: "gone" }),
-		],
-		TAX,
-		"en",
-	);
+	const groups = groupItems(sections, [
+		item({ id: "1", sectionId: "s1", sortOrder: 2 }),
+		item({ id: "2", sectionId: "s1", sortOrder: 1 }),
+		item({ id: "4", sectionId: "gone" }),
+	]);
 	assert.deepEqual(
-		shown.sections.map((section) => [section.name, section.items.map((row) => row.name)]),
+		groups.map((group) => [group.section?.name ?? null, group.items.map(({ id }) => id)]),
 		[
-			[null, ["唐揚げ"]],
-			["Fried", ["Squid", "唐揚げ"]],
+			[null, ["4"]],
+			["揚げ物", ["2", "1"]],
+			["飲み物", []],
 		],
 	);
-	assert.deepEqual(shown.sections[1].items[0].options, [{ kind: "size", name: "小", priceDelta: -110 }]);
-	assert.equal(shown.sections[1].items[0].isSoldOut, true);
-	assert.equal(groupItems(sections, []).length, 4);
 });
 
-test("貼り付けた文字を、区分と品に分ける", () => {
+test("翻訳の無い言語は日本語で表示する", () => {
+	const dish = { name: "烏賊", description: "塩焼き", translations: { en: { name: "Squid" } } };
+	assert.deepEqual(localized(dish, "en"), { name: "Squid", description: "塩焼き" });
+	assert.deepEqual(localized(dish, "fr"), { name: "烏賊", description: "塩焼き" });
+});
+
+test("貼り付けた文字を、見出しと料理に分ける", () => {
 	const text = [
 		"【焼き物】",
 		"ねぎま　１８０円",

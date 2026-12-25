@@ -84,8 +84,8 @@ export type CampaignList = {
 	isVerified: boolean;
 	/** 近くの店舗の予算の中央値。5 店舗に満たなければ null（どの店舗の額か分かってしまうため） */
 	market: { medianMinor: number; stores: number } | null;
-	/** 注目の料理として選べる、メニューの品 */
-	menuItems: { id: string; name: string; menuName: string }[];
+	/** 注目の料理として選べる、公開中の料理 */
+	menuItems: { id: string; name: string; sectionName: string | null }[];
 	today: string;
 	currency: string;
 };

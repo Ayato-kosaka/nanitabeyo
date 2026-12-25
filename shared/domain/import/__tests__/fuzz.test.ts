@@ -441,7 +441,6 @@ test("でたらめな顧客・予約・メニューを書き出して読むと�
 		const base = Math.floor(next() * 3000);
 		const item: MenuExportRow = {
 			id: `m${seed}`,
-			menuName: next() < 0.3 ? null : pick(["ランチ", "ディナー"]),
 			sectionName: next() < 0.5 ? null : "ドリンク",
 			name: pick(["見本ハイ", "見本の酒", "お茶", "カシスオレンジ"]),
 			nameEn: null,
@@ -458,11 +457,12 @@ test("でたらめな顧客・予約・メニューを書き出して読むと�
 			mayContain: [],
 			labels: some(),
 			isSignature: next() < 0.5,
-			isHidden: next() < 0.5,
+			servingSlots: pick([[], ["lunch"], ["dinner"], ["lunch", "dinner"]]),
+			isPublished: next() < 0.5,
 			sizes: oneLine().map((name, index) => ({ name, priceDelta: index * 100 })),
 		};
-		// 直前の品の区分・メニューが引き継がれないことも見る
-		const before = { ...item, id: "before", menuName: "ディナー", sectionName: "前菜", sizes: [] };
+		// 直前の料理の見出し・提供の時間帯が引き継がれないことも確かめる
+		const before = { ...item, id: "before", servingSlots: ["dinner" as const], sectionName: "前菜", sizes: [] };
 		const menu = openSheet(menuSheet([before, item]), "menus");
 		const [, { record: itemBack }] = convertMenus(menu.table, menu.map);
 		assert.ok(itemBack);

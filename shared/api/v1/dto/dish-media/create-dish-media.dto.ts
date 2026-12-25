@@ -125,4 +125,12 @@ export class CreateDishMediaDto {
 	@ArrayUnique()
 	@IsIn(SPONSOR_KINDS, { each: true })
 	sponsorKinds?: SponsorKind[];
+
+	/**
+	 * #2246 投稿者が選択した、店舗の料理。掲載が終了した料理と、料理の種類が異なる料理の指定は無視し、
+	 * 投稿はそのまま作る。関連付けた結果は応答の menuItem で返す
+	 */
+	@IsOptional()
+	@IsUUID()
+	menuItemId?: string;
 }

@@ -90,10 +90,12 @@ export const API_ERROR_STATUS = {
 	/** 同じ店の持ち主を、いま運営が確かめている */
 	OWNERSHIP_IN_DISPUTE: 409,
 	STEP_UP_NOT_APPLICABLE: 409,
-	/** 店のページと結び付いていない店（練習用・申請中）。メニューと写真を持てない */
+	/** 店舗ページと結び付いていない店舗（練習用・申請中）。料理と写真を登録できない */
 	STORE_NOT_LINKED: 409,
-	/** お客さんに出しているメニューは、消せない・種類を変えられない。先に下げる */
-	MENU_IS_PUBLISHED: 409,
+	/** 同じ名前の見出しがある */
+	SECTION_NAME_TAKEN: 409,
+	/** 投稿者がほかの料理を選択した投稿。店舗は変更できない */
+	LINKED_BY_AUTHOR: 409,
 	/** 予約に使われているコースは消せない。止めるだけにする */
 	COURSE_IN_USE: 409,
 	SECOND_FACTOR_SETUP_REQUIRED: 409,
@@ -165,11 +167,13 @@ export const API_ERROR_STATUS = {
 	PIN_LENGTH: 422,
 	PIN_TOO_SIMPLE: 422,
 	STAFF_PIN_WRONG: 422,
-	/** 出す品が 1 つも無いメニューは公開できない */
-	MENU_EMPTY: 422,
-	/** 料理カテゴリーが未設定の品目は公開できない。details.itemIds に対象の品目 */
+	/** 料理の種類が未設定の料理は公開できない。details.itemIds に対象の料理 */
 	MENU_NEEDS_CATEGORY: 422,
-	/** メニュー・写真などの数の上限 */
+	/** 料理と投稿の種類が異なる場合は、関連付けできない */
+	CATEGORY_MISMATCH: 422,
+	/** 登録できない動画。details.reason に理由（MENU_VIDEO_PROBLEMS） */
+	MENU_VIDEO_INVALID: 422,
+	/** 料理・写真などの数の上限 */
 	TOO_MANY_ROWS: 422,
 	/** 画像として読めない（壊れている・画像ではない） */
 	IMAGE_UNREADABLE: 422,
@@ -185,7 +189,7 @@ export const API_ERROR_STATUS = {
 	VIDEO_NOT_SUPPORTED: 422,
 	/** 投稿が削除されているか、非公開になっている */
 	VIDEO_UNAVAILABLE: 422,
-	/** 料理カテゴリーが決まっていない写真・動画。どの料理として表示するかが決まらない */
+	/** 料理の種類が決まっていない写真・動画。どの種類の料理として表示するかが決まらない */
 	DISH_CATEGORY_REQUIRED: 422,
 	/** 店からの質問への答えが足りない・違う。details.problems に全部入る */
 	ANSWERS_INVALID: 422,

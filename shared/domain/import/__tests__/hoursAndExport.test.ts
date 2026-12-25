@@ -340,8 +340,8 @@ test("どの項目も、自分の見出しと言葉で自分に当たる", () =>
 	for (const kind of IMPORT_KINDS)
 		for (const { id, label } of IMPORT_FIELDS[kind]) {
 			if (id === "extra") continue;
-			// 品名の列が無い表の «メニュー» は品名とみなすので、品名の列を並べて確かめる
-			const other = id === "menu" ? "品名" : "謎の列";
+			// 料理名の列が無い表では «提供の時間帯» の列を料理名とみなすため、料理名の列を並べて確かめる
+			const other = id === "serving_slots" ? "料理名" : "謎の列";
 			const [guess] = guessColumns(read(`${label},${other}\n,\nx,y\n`, { kind, headerRowNo: 1 }), kind);
 			assert.equal(guess.field, id, `${kind}: ${label}`);
 		}

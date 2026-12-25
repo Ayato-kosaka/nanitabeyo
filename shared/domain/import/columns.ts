@@ -151,7 +151,7 @@ function isBookingDate(header: string, headers: readonly string[]): boolean {
 	return BOOKING_DATE.test(text) && !isVisit(text) && headers.some((one) => isVisit(nfkc(one).toLowerCase()));
 }
 
-const isMenuColumn = ({ field }: { field: FieldDefinition }) => field.id === "menu";
+const isMenuColumn = ({ field }: { field: FieldDefinition }) => field.id === "serving_slots";
 
 export function guessColumns(table: ImportTable, kind: ImportKind, saved?: ColumnMap | null): readonly ColumnGuess[] {
 	const reused = saved && saved.kind === kind && saved.signature === headerSignature(table.headers) ? saved : null;
@@ -218,7 +218,7 @@ export function guessColumns(table: ImportTable, kind: ImportKind, saved?: Colum
 		byColumn.set(candidate.index, candidate);
 		usedFields.add(candidate.field.id);
 	}
-	// «メニュー,価格» の 2 列だけの表。品名の列がほかに無いなら、«メニュー» は «ランチ» «ディナー» ではなく品の名前
+	// «メニュー,価格» の 2 列だけの表。料理名の列がほかに無いなら、«メニュー» は «ランチ» «ディナー» ではなく料理の名前
 	const nameField = vocabulary.find(({ definition }) => definition.id === "name")?.definition;
 	const menu = kind === "menus" && !usedFields.has("name") ? [...byColumn.values()].find(isMenuColumn) : undefined;
 	if (menu && nameField) byColumn.set(menu.index, { ...menu, field: nameField, score: Math.min(menu.score, 0.85) });

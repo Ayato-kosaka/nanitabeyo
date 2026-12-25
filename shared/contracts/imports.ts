@@ -68,7 +68,6 @@ export const previewImportInput = z.object({
 	defaultStartMinute: z.number().int().min(0).max(2_159).nullable().default(null),
 	/** メニューの価格が税込か、ファイルに書かれていないときの答え */
 	priceIncludesTax: z.boolean().nullable().default(null),
-	defaultMenuName: z.string().trim().min(1).max(100).nullable().default(null),
 });
 export type PreviewImportInput = z.input<typeof previewImportInput>;
 export type ImportDecisions = z.output<typeof previewImportInput>;
@@ -123,14 +122,14 @@ export type ImportJob = {
 export type ImportJobDetail = ImportJob & {
 	/** 登録できなかった行。先頭の 100 件 */
 	failures: readonly { rowNo: number; code: string }[];
-	/** メニューの取り込みで、公開中・公開予約中のメニューに非公開で登録した（または非公開のまま残した）品目の数 */
-	hiddenItems: number;
+	/** 料理の取り込みで、非公開で登録した（または公開の条件を満たさず、非公開のまま残した）料理の数 */
+	unpublishedItems: number;
 };
 
 /** 取り込むと変わる 1 件。確認の画面に見本として出す */
 export type ImportSample = {
 	rowNo: number;
-	/** 登録する名前（顧客名・予約名・品名） */
+	/** 登録する名前（顧客名・予約名・料理名） */
 	title: string;
 	type: "create" | "update" | "skip";
 	skipReason: SkipReason | null;

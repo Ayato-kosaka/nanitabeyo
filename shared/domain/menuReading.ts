@@ -1,11 +1,11 @@
 /**
- * #2197 メニュー表の写真から読み取った品目の検査。
+ * #2197 メニュー表の写真から読み取った料理の検査。
  *
  * 【設計】
  * - 読み取りは «書いてある文字の書き写し» まで。価格の桁・税・重複は、読み取りの自己申告に頼らず
  *   同じメニューの中の値どうしで確かめる（自信ありげに 680 を 6800 と読むことがあるため）。
- * - 店舗に確認を求めるのは、ここで理由が付いた品目だけ。全部を見直させると、結局だれも見なくなる。
- * - アレルギーは読み取らない。追加した品目は必ず «未確認» から始まる。
+ * - 店舗に確認を求めるのは、ここで理由が付いた料理だけ。全件の見直しを求めると、確認されなくなる。
+ * - アレルギーは読み取らない。追加した料理は必ず «未確認» から始まる。
  */
 import { applyRate } from "./money";
 import type { TaxToday } from "./menu";
@@ -44,7 +44,7 @@ export const ROW_ISSUES = [
 	"duplicate",
 ] as const;
 export type RowIssue = (typeof ROW_ISSUES)[number];
-/** 店舗が見て直す 1 行 */
+/** 店舗が確認して修正する 1 行 */
 export type ReadingRow = {
 	id: string;
 	/** 何枚目の写真か（0 から） */
@@ -59,9 +59,9 @@ export type ReadingRow = {
 	issues: readonly RowIssue[];
 };
 
-/** 同じ見出しの品目の真ん中の価格から、これ以上離れていたら桁の読み違いを疑う */
+/** 同じ見出しの料理の中央の価格から、これ以上離れていたら桁の読み違いを疑う */
 const FAR_IN_SECTION = 6;
-/** 見出しの品目が少なく、メニュー全体と比べるとき。瓶や盛り合わせまで疑わない */
+/** 見出しの料理が少なく、メニュー全体と比べるとき。瓶や盛り合わせまで疑わない */
 const FAR_IN_MENU = 12;
 const ENOUGH = 4;
 
@@ -82,7 +82,7 @@ export function toReadingRows(
 	pages: readonly { page: number; reading: ReadPage }[],
 	tax: TaxToday,
 	newId: () => string,
-	/** 先に読み取った品目。写真を後から足したときも、重複と桁を全体で確かめる */
+	/** 先に読み取った料理。写真を後から追加したときも、重複と桁を全体で確かめる */
 	known: readonly ReadingRow[] = [],
 ): ReadingRow[] {
 	const rows = pages.flatMap(({ page, reading }) =>
@@ -99,7 +99,7 @@ export function toReadingRows(
 				section: item.section,
 				name: item.name,
 				description: item.description,
-				// 客に見せるのは税込なので、税込が書かれていればそちらを使う
+				// お客様に表示する価格は税込のため、税込が書かれていればそちらを使う
 				price: priceWithTax ?? price,
 				priceNote: item.priceNote,
 				isAlcohol: item.isAlcohol,
@@ -120,7 +120,7 @@ export function toReadingRows(
 	});
 }
 
-/** 桁を読み違えていそうな品目の ID */
+/** 桁を読み違えた疑いのある料理の ID */
 export function findOddPrices(rows: readonly Pick<ReadingRow, "id" | "section" | "price">[]): string[] {
 	const priced = rows.filter((row): row is typeof row & { price: number } => row.price !== null && row.price > 0);
 	const bySection = new Map<string | null, (typeof priced)[number][]>();

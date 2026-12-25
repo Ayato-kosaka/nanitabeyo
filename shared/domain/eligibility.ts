@@ -12,13 +12,13 @@ export const ELIGIBILITY_CHECKS = [
 	"verified",
 	/** 今後 need 日の営業時間（定休日を含む）が決まっている */
 	"hours_days",
-	/** 価格つきの公開メニューが need 品以上。need 品に満たない店舗は、全品に価格がある */
+	/** 公開中で価格のある料理が need 品以上。公開中の料理が need 品に満たない店舗は、全品に価格がある */
 	"menu_items",
-	/** 公開中のメニューの品目に付けた料理の写真が need 枚以上。店舗の外観・内観の写真は任意なので数えない */
+	/** 公開中の料理に付けた写真が need 枚以上。動画と、店舗の外観・内観の写真は数えない */
 	"photos",
 	/** 掲載情報の確認から need 日以内 */
 	"fresh_days",
-	/** 直近 windowDays 日の営業日のうち、need（1/10000）以上の日に POS のデータが届いた */
+	/** 直近 windowDays 日の営業日のうち、need（1/10000）以上の日に POS のデータを受信した */
 	"pos_days",
 ] as const;
 export type EligibilityCheckKey = (typeof ELIGIBILITY_CHECKS)[number];
@@ -54,9 +54,10 @@ export type StoreFacts = {
 	isVerified: boolean;
 	/** 今日から数えて、営業時間が決まっている連続の日数 */
 	hoursDays: number;
+	/** 公開中の料理 */
 	menuItems: number;
 	pricedMenuItems: number;
-	/** 公開中のメニューの料理の写真 */
+	/** 公開中の料理に付けた写真。動画は含めない */
 	photos: number;
 	/** 掲載情報を最後に確認してからの日数。一度も確認していなければ null */
 	freshDays: number | null;
@@ -86,7 +87,7 @@ export function judgeCheck(rule: EligibilityCheck, facts: StoreFacts): CheckResu
 		case "hours_days":
 			return atLeast(facts.hoursDays);
 		case "menu_items":
-			// 品数の少ない店舗が、いつまでも満たせないことを避ける
+			// 料理の少ない店舗が、条件を満たせない状態になることを避ける
 			return atLeast(facts.pricedMenuItems, facts.menuItems === 0 ? need : Math.min(need, facts.menuItems));
 		case "photos":
 			return atLeast(facts.photos);

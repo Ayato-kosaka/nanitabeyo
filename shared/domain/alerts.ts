@@ -196,7 +196,7 @@ const untilText = (iso: string | null | undefined) => {
 const by = (name: string | null | undefined) => (name ? `${name}さんが` : "");
 const person = (params: AlertParams) => (params.personName ? `${params.personName}さん` : "メンバー");
 const CONTENT_NAMES = {
-	menu_photo: "料理の写真",
+	menu_photo: "料理の写真・動画",
 	photo: "店舗の写真",
 	news: "お知らせ",
 	reply: "口コミへの返信",

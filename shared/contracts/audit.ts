@@ -5,6 +5,7 @@
  * 文をここに 1 つだけ置く。新しい操作の文を登録し忘れても、対象と動詞から文を作る。
  */
 import { z } from "zod";
+import type { StockState } from "../domain/menu";
 import type { BusinessRole } from "../domain/permissions";
 import { dateSchema, pageInput, textSchema } from "./common";
 
@@ -39,7 +40,7 @@ export const AUDIT_CATEGORIES = {
 		"integration",
 		"support",
 	],
-	menu: ["menu", "menu_item", "course", "photo", "video", "news", "coupon", "ad", "campaign"],
+	menu: ["menu_item", "menu_section", "course", "photo", "video", "news", "coupon", "ad", "campaign"],
 	money: [
 		"payment",
 		"refund",
@@ -192,6 +193,11 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"staff.reordered": "スタッフの表示順を変更しました",
 	"step_up.approved": "店長が操作を 1 回承認しました",
 	"permission.denied": "権限がなく、実行されませんでした",
+	"menu_item.stock_changed": "料理の販売状況を変更しました",
+	"menu_item.photo_read": "メニューの写真から料理を読み取りました",
+	"menu_item.translated": "メニューを自動で翻訳しました",
+	"menu_item.post_linked": "お客様の投稿を料理に関連付けました",
+	"menu_item.post_unlinked": "お客様の投稿と料理の関連付けを取り消しました",
 	"campaign.submitted": "投稿の募集を審査へ提出しました",
 	"campaign.withdrawn": "投稿の募集の審査への提出を取り下げました",
 	"campaign.canceled": "投稿の募集を中止しました",
@@ -230,8 +236,8 @@ const NOUNS: Readonly<Record<string, string>> = {
 	integration: "外部との連携",
 	api_key: "連携用のキー",
 	ai_connection: "AI サービスとの接続",
-	menu: "メニュー",
-	menu_item: "品",
+	menu_item: "料理",
+	menu_section: "メニューの見出し",
 	course: "コース",
 	photo: "写真",
 	video: "動画",
@@ -257,6 +263,7 @@ const VERBS: Readonly<Record<string, string>> = {
 	updated: "を変更しました",
 	changed: "を変更しました",
 	saved: "を保存しました",
+	copied: "を複製しました",
 	deleted: "を削除しました",
 	removed: "を削除しました",
 	published: "を公開しました",
@@ -308,6 +315,37 @@ const ROLE_NAMES: Readonly<Record<BusinessRole, string>> = {
 	staff: "スタッフ",
 	viewer: "閲覧のみ",
 };
+/** 料理の変更で履歴に残す項目（`PATCH menu-items` の項目名）。まとめて表示する項目には同じ名前を付ける */
+const MENU_ITEM_FIELDS: Readonly<Record<string, string>> = {
+	sectionId: "見出し",
+	name: "料理名",
+	description: "説明",
+	priceAmount: "価格",
+	takeoutPriceAmount: "価格",
+	deliveryPriceAmount: "価格",
+	priceIncludesTax: "価格",
+	priceNote: "価格",
+	isAlcohol: "酒類の区分",
+	media: "写真・動画",
+	allergenStatus: "アレルギー",
+	allergens: "アレルギー",
+	mayContain: "アレルギー",
+	labels: "表示するラベル",
+	isSignature: "看板メニュー",
+	listedFrom: "掲載期間",
+	listedUntil: "掲載期間",
+	servingSlots: "提供の時間帯",
+	serveFromMinute: "提供時間",
+	serveUntilMinute: "提供時間",
+	translations: "翻訳",
+	dishCategoryId: "料理の種類",
+	options: "サイズ・追加",
+};
+const STOCK_NAMES: Readonly<Record<StockState, string>> = {
+	available: "販売中",
+	today: "本日売り切れ",
+	until_back: "売り切れ（再開するまで）",
+};
 const roleName = (value: unknown) => ROLE_NAMES[value as BusinessRole] ?? String(value);
 const roleNames = (value: unknown) => (Array.isArray(value) ? value.map(roleName).join("・") : roleName(value));
 
@@ -326,6 +364,12 @@ export function auditNotes(entry: Pick<AuditLogEntry, "detail">): string[] {
 	if (typeof detail.removedCount === "number" && detail.removedCount > 0) {
 		notes.push(`権限を ${detail.removedCount}件削除`);
 	}
+	if (typeof detail.dishCount === "number" && detail.dishCount > 1) notes.push(`${detail.dishCount}品`);
+	if (Array.isArray(detail.fields)) {
+		notes.push([...new Set(detail.fields.flatMap((field) => MENU_ITEM_FIELDS[String(field)] ?? []))].join("・"));
+	}
+	const stock = STOCK_NAMES[detail.state as StockState];
+	if (stock) notes.push(stock);
 	if (typeof detail.service === "string") notes.push(detail.service);
 	if (typeof detail.rowCount === "number") notes.push(`${detail.rowCount}件`);
 	if (detail.includesGuests === true) notes.push("お客様の情報を含む");

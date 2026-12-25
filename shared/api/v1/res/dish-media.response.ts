@@ -129,7 +129,7 @@ export type DishMediaEntry = {
 	};
 	dish_media: Omit<SupabaseDishMedia, "owner_store_id"> & {
 		/**
-		 * #2247 店舗が、自店のメニューの品目に付けた写真か。利用者の投稿と区別できるように、
+		 * #2247 店舗が、自店の料理に登録した写真・動画か。利用者の投稿と区別できるように、
 		 * 表示するすべての場所で «店舗が登録した写真» と分かるようにする（景品表示法の表示のため）。
 		 */
 		isStorePhoto: boolean;
@@ -177,6 +177,11 @@ export type DishMediaEntry = {
 		 * `reasons` は表示の理由で、説明の文を選ぶために使う。
 		 */
 		sponsorship?: { sponsorName: string | null; reasons: PrReason[] } | null;
+		/**
+		 * #2246 関連付いている、店舗が登録した料理。関連付いていなければ null。
+		 * `GET /v1/dish-media/search`（店舗提案）だけが返す。ほかの応答には入らない。
+		 */
+		menuItem?: { id: string; name: string } | null;
 	};
 	dish_reviews: (SupabaseDishReviews & {
 		username: string;
@@ -212,6 +217,8 @@ export type QueryDishMediaByIdsResponse = {
 export type CreateDishMediaResponse = Omit<SupabaseDishMedia, "owner_store_id"> & {
 	/** #2280 アプリは投稿の直後、取り直さずにこの応答を表示する。«PR» を欠かさないため、付けた結果を返す */
 	sponsorship?: DishMediaEntry["dish_media"]["sponsorship"];
+	/** #2246 menuItemId を送った場合だけ入る。関連付けなかった場合は null */
+	menuItem?: { id: string; name: string } | null;
 	dishReview?: SupabaseDishReviews;
 };
 

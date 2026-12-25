@@ -79,6 +79,7 @@ export const NOTE_CODES = [
 	"table_unknown",
 	// メニュー
 	"section_carried",
+	"serving_slots_unknown",
 	"alcohol_guessed",
 	"alcohol_unclear",
 	"allergen_unknown",
@@ -123,7 +124,7 @@ export type ImportRow<R> = {
 	/** もう一度上げたときに同じ行だと分かるための鍵 */
 	key: string;
 	record: R | null;
-	/** 直す必要が無く、入れもしない行。by_store = 店が «この行は入れない» を選んだ / heading = 区分の見出しの行 / example = ひな形の見本の行 */
+	/** 直す必要が無く、入れもしない行。by_store = 店が «この行は入れない» を選んだ / heading = 見出しだけの行 / example = ひな形の見本の行 */
 	skipReason: RowSkipReason | null;
 	notes: readonly RowNote[];
 };
