@@ -113,17 +113,21 @@ for (const screen of SCREENS) {
 				guard,
 			}, info) => {
 				if (["error", "offline", "forbidden"].includes(state)) guard.allow(NETWORK_NOISE);
+				const isStorePage = screen.path.startsWith(store);
 				await openOrg(page, {
 					kind: ["one", "empty"].includes(state) ? (state as OrgKind) : "many",
 					permissions: state === "forbidden" ? [] : undefined,
 					isBroken: state === "error",
-					hasStore: screen.path.startsWith(store),
+					hasStore: isStorePage,
 					isOperator: screen.isOperator,
 					theme,
 				});
+				const ledgerArrival = state === "offline" && isStorePage ? page.waitForResponse(/\/snapshot\?/) : null;
 				await page.goto(screen.path);
 				if (state === "offline") {
 					await expect(shown(page, screen.see.many!)).toBeVisible({ timeout: 20_000 });
+					// 代用の店舗は切断後も応答する。台帳が後から届くと、画面は «接続中» と判断する。届いてから切断する
+					await (await ledgerArrival)?.finished();
 					await context.setOffline(true);
 				}
 				await expect(shown(page, text)).toBeVisible({ timeout: 20_000 });
