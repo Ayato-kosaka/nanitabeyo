@@ -124,6 +124,19 @@ it("メモの内容を入力欄に反映し、確信の低い項目を確認す�
 	expect(await current.booking.save()).toBe("saved");
 });
 
+it("要望か申し送りに入力した席とコースの記載を、「メモに記載のない項目」と表示しない", () => {
+	render(<Screen />);
+	for (const [text, shown] of [
+		["明日19時 4名 鈴木様 窓側希望", "コース・アレルギー"],
+		["明日19時 4名 鈴木様 個室不可", "コース・アレルギー・ご要望"],
+		["明日19時 4名 鈴木様 コース未定", "席の希望・アレルギー・ご要望"],
+		["明日19時 4名 鈴木様 折り返し不要", "コース・席の希望・アレルギー・ご要望"],
+	] as const) {
+		write(text);
+		expect(screen.getByText("メモに記載のない項目").nextElementSibling?.textContent).toBe(`電話番号・${shown}`);
+	}
+});
+
 it("読み取れなかった日時と人数は、入力欄の初期値のまま登録させない", () => {
 	render(<Screen />);
 	write("鈴木様");

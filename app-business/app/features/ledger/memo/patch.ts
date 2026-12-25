@@ -150,10 +150,17 @@ export function isSameName(a: string, b: string): boolean {
 /** 読み取れなければ、担当者が入力欄を確認するまで登録させない項目。初期値のまま登録されるのを防ぐ */
 const NEEDED: readonly MemoKey[] = ["date", "minute", "party"];
 
+/** 登録済みの席・コースとしては読み取れず、要望か申し送りに入る記載。«窓側希望»«個室不可»«コース未定» */
+const WRITTEN: Partial<Record<MemoKey, RegExp>> = {
+	course: /コース|プラン/,
+	seatTypeId: /席|窓側|窓際|個室|座敷|カウンター|テーブル|テラス|ソファ|喫煙|禁煙/,
+};
+
 export type MemoGroups = {
 	/** 確認が済むまで登録できない */
 	pending: readonly MemoKey[];
 	read: readonly MemoKey[];
+	/** メモに記載がない。または、記載はあるが使用できない（理由を示す） */
 	missing: readonly MemoKey[];
 };
 export function groupsOf(review: Review, confirmed: ReadonlySet<MemoKey>): MemoGroups {
@@ -161,9 +168,15 @@ export function groupsOf(review: Review, confirmed: ReadonlySet<MemoKey>): MemoG
 		!confirmed.has(key) && (review[key].state === "check" || (review[key].state === "missing" && NEEDED.includes(key)));
 	// 用件（変更・キャンセル）は、入力欄の項目ではない
 	const fields = MEMO_KEYS.filter((key) => key !== "purpose");
+	const texts = [review.request.state === "missing" ? "" : review.request.value, ...review.rest];
+	const isWritten = (key: MemoKey) => texts.some((text) => WRITTEN[key]?.test(text));
+	const isAbsent = (key: MemoKey) => {
+		const item = review[key];
+		return item.state === "missing" && (item.why !== null || !isWritten(key));
+	};
 	return {
 		pending: MEMO_KEYS.filter(isPending),
 		read: fields.filter((key) => review[key].state !== "missing" && !isPending(key)),
-		missing: fields.filter((key) => review[key].state === "missing" && !isPending(key) && !confirmed.has(key)),
+		missing: fields.filter((key) => isAbsent(key) && !isPending(key) && !confirmed.has(key)),
 	};
 }
