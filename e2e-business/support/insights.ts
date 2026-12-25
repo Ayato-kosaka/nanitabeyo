@@ -352,7 +352,8 @@ function dayReport(kind: string): DayReport {
 				]
 			: [],
 		declined: isMany ? { groups: 6, people: 21, recovered: 2 } : { groups: 0, people: 0, recovered: 0 },
-		unsettled: isMany ? { groups: 3, people: 8 } : { groups: 0, people: 0 },
+		// 来店の記録がない予約の案内は、営業が終わった日だけに出る（many は営業中）
+		unsettled: kind === "one" ? { groups: 1, people: 2 } : { groups: 0, people: 0 },
 		next: { date: addDays(TODAY, 1), groups: isMany ? 31 : 0, people: isMany ? 102 : 0 },
 		notes: isMany
 			? [{ id: id(700), body: "冷蔵庫の温度が上がりやすいため、営業後に点検してください。", authorName: "佐藤 健" }]

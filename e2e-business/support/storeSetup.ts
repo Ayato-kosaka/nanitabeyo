@@ -426,6 +426,7 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 		[`${base}/floor`]: () => floorOf(kind),
 		[`${base}/verification`]: () => verificationOf(kind),
 		[`${base}/booking-links`]: () => linksOf(kind),
+		[`${base}/support-grant`]: () => ({ grant: null }),
 		"/v1/admin/verifications": () => verificationsOf(kind),
 		"/v1/admin/change-requests": () => requestsOf(kind),
 		"/v1/admin/disputes": () => disputesOf(kind),
