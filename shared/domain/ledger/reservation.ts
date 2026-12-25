@@ -248,7 +248,6 @@ function checkGuestCreate(draft: Draft, command: ReservationCreate): void {
 		["staffNote", command.details?.staffNote],
 		["tags", command.details?.tags?.length],
 		["billAmount", command.details?.billAmount],
-		["confirmedMoves", command.confirmedMoves],
 	];
 	for (const [field, value] of storeOnly) check(!value, field);
 }
@@ -265,7 +264,7 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 	checkGuestCreate(draft, command);
 	// 確認した席の移動は、卓を自動で決める予約だけに付く。仮押さえは、押さえた後に席を戻せないので移さない
 	const isPlain = !command.hold && !command.isPrivateHire && !command.tableIds?.length;
-	check(!command.confirmedMoves || isPlain, "confirmedMoves");
+	check(!command.confirmedMoves || (isPlain && draft.canConfirm), "confirmedMoves");
 	checkDay(draft, command.startMs);
 	checkDayOpen(draft, command.override ?? null);
 	if (command.seatTypeId && !state.seatTypes.some((seatType) => seatType.id === command.seatTypeId)) {
@@ -286,7 +285,7 @@ export function createReservation(draft: Draft, command: ReservationCreate, opti
 		override: command.override ?? null,
 		ignoresLead: options.ignoresLead,
 		acceptsShortStay: command.acceptsShortStay,
-		asksToMove: !command.hold,
+		asksToMove: !command.hold && draft.canConfirm,
 		confirmedMoves: command.confirmedMoves,
 	};
 	const isChosen = !!command.tableIds && command.tableIds.length > 0;

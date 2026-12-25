@@ -103,6 +103,10 @@ export class Draft {
 	get isStaff(): boolean {
 		return this.ctx.channel === "staff";
 	}
+	/** 画面で操作しているスタッフか。店舗が使う AI・POS・定期処理は、内容を見て確認することができない（#2302） */
+	get canConfirm(): boolean {
+		return this.isStaff && ["member", "staff"].includes(this.ctx.actor.kind);
+	}
 	/** 店が客ともう約束している（あとから «入りません» と言えない） */
 	get isBinding(): boolean {
 		return this.ctx.isReplay === true || this.ctx.channel === "media";

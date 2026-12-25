@@ -185,6 +185,10 @@ test("ネット予約・AI の予約・仮押さえでは、確定の後に席�
 		refuse(frozen(), web("n", "19:00", 4), "full", ctx);
 		refuse(frozen(), web("n", "19:00", 4, { confirmedMoves: PROPOSAL }), "invalid_input", ctx);
 	}
+	// スタッフの権限で動く AI も、移す内容を見て確認したことにはならない
+	const ai = now("15:00", { actor: { kind: "store_ai", id: "m", name: "AI" } });
+	refuse(frozen(), ask(), "full", ai);
+	refuse(frozen(), confirmed(), "invalid_input", ai);
 	refuse(frozen(), phone("n", "19:00", 4, { hold: true }), "full", now("15:00"));
 	refuse(frozen(), confirmed(PROPOSAL, { hold: true }), "invalid_input", now("15:00"));
 	refuse(frozen(), confirmed(PROPOSAL, { tableIds: ["B"] }), "invalid_input", now("15:00"));
