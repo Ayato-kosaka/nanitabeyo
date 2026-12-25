@@ -24,6 +24,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dish_media_coverage_sql as sut  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+DISH_MEDIA = REPO_ROOT / "api/src/v1/dish-media"
+
+
+def expand_sql_constant(name: str) -> str:
+    """TypeScript の `Prisma.sql` の定数を、埋め込んだ定数まで展開した SQL にする。
+
+    掲載中の判定は store-photos.ts にあり（#2247）、usable-dish-media-filter.ts はそれを埋め込む。
+    片方のファイルだけを見ると、書き出した SQL と照合できない。
+    """
+    source = "\n".join(
+        (DISH_MEDIA / file).read_text(encoding="utf-8")
+        for file in ("store-photos.ts", "usable-dish-media-filter.ts")
+    )
+    constants = dict(
+        re.findall(r"export const (\w+) = Prisma\.sql`([^`]*)`", source)
+    )
+
+    def expand(text: str) -> str:
+        return re.sub(r"\$\{(\w+)\}", lambda m: expand(constants[m.group(1)]), text)
+
+    return expand(constants[name])
 
 
 class UsableDishMediaConditionsTest(unittest.TestCase):
@@ -40,10 +61,6 @@ class UsableDishMediaConditionsTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.sql = sut.usable_dish_media_select_sql()
-        self.source = (
-            REPO_ROOT
-            / "api/src/v1/dish-media/usable-dish-media-filter.ts"
-        ).read_text(encoding="utf-8")
 
     def test_conditions_come_from_the_generated_file(self) -> None:
         """条件は正本から書き出したファイルの中身がそのまま入っている。"""
@@ -59,11 +76,10 @@ class UsableDishMediaConditionsTest(unittest.TestCase):
         **Python 側だけを回したときにも気付ける**ようにここでも見る。
         本番を直してスナップショットを書き出し忘れたら、ここが赤くなる。
         """
-        for line in sut.usable_dish_media_conditions_sql().splitlines():
-            stripped = line.strip()
-            if not stripped:
-                continue
-            self.assertIn(stripped, self.source)
+        self.assertEqual(
+            sut.usable_dish_media_conditions_sql().split(),
+            expand_sql_constant("USABLE_DISH_MEDIA_CONDITIONS").split(),
+        )
 
     def test_category_matches_via_dishes_join(self) -> None:
         """5 条件目だけは WHERE ではなく JOIN で表現している（正本の断片には無い）。"""
