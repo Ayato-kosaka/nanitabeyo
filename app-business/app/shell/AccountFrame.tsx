@@ -63,7 +63,7 @@ export function AccountFrame({ children, hasNav = false }: { children: ReactNode
 					)}
 				</main>
 			</div>
-			{nav && <PhoneNav {...nav} addTo={canAdd ? `${root}/reservations/new` : undefined} />}
+			{nav && <PhoneNav {...nav} addTo={canAdd ? `${root}/ledger?new=1` : undefined} />}
 		</div>
 	);
 }

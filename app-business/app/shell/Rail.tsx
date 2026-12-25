@@ -145,13 +145,7 @@ function NavList({
 			</div>
 			{hasHelp && (
 				<div className={cx("shrink-0 border-t border-nav-line", isWide ? "pt-2" : "pt-1")}>
-					<NavLinkItem
-						{...help}
-						icon="help"
-						label={t(isWide ? "contact" : "help")}
-						isActive={false}
-						isWide={isWide}
-					/>
+					<NavLinkItem {...help} icon="help" label={t(isWide ? "contact" : "help")} isActive={false} isWide={isWide} />
 				</div>
 			)}
 		</>

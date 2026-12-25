@@ -91,3 +91,20 @@ test("キーボードだけで、入れて詳細を開いて閉じられる", as
 	await page.keyboard.press("ArrowDown");
 	await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.card)).not.toBe(first);
 });
+
+test("スマートフォン: 登録の画面は、表示中の画面と日付のまま下から開く", async ({ page }, { project }) => {
+	test.skip(project.name !== "phone", "下の移動はスマートフォンにだけある");
+	const ledger = new Ledger(page);
+	await ledger.open();
+	await page.getByRole("button", { name: "翌日" }).click();
+	await page.getByRole("link", { name: "フロア", exact: true }).click();
+	await expect(page).toHaveURL(/\/ledger\/floor\?date=/);
+	const { pathname, searchParams } = new URL(page.url());
+	await page.getByRole("link", { name: "予約登録" }).click();
+	const form = page.getByRole("dialog", { name: "予約の登録" });
+	await expect(form).toBeVisible();
+	await form.getByRole("button", { name: "閉じる" }).click();
+	await expect(form).toBeHidden();
+	const after = new URL(page.url());
+	expect([after.pathname, after.searchParams.get("date")]).toEqual([pathname, searchParams.get("date")]);
+});

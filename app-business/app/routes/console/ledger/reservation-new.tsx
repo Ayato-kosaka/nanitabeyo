@@ -5,7 +5,7 @@ import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { Button, Page } from "../../../ui";
 
-/** 1 枚の画面で予約を入れる。ホーム・スマホの下の «予約を入れる» から来る */
+/** 1 枚の画面で予約を登録する。ホームと、上部バーの «予約を登録する» から開く */
 export default function ReservationNewScreen() {
 	const t = useT(ledgerMessages);
 	const navigate = useNavigate();

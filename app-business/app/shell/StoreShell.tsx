@@ -31,7 +31,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
 	const t = useT(navMessages);
 	const { isDemo, store, can } = useStore();
 	useDeviceHeartbeat();
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
 	const screen = findScreen(pathname);
 	const today = useToday();
 	const { state } = useLedgerDay(today);
@@ -45,7 +45,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
 	const items = useNavItems();
 	const rail = useRail(screen?.section ?? null);
 	const nav = { items, activeSection: screen?.section ?? null, counts };
-	const addTo = can("reservation:write") ? `/app/${store.id}/reservations/new` : undefined;
+	const root = `/app/${store.id}`;
+	const canAdd = can("reservation:write");
 	// 主ボタンの «予約を登録する» がある画面では、上部バーに同じボタンを並べない
 	const hasOwnAdd = screen?.section === "home" || screen?.section === "ledger";
 	return (
@@ -58,7 +59,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
 				{t("skipToContent")}
 			</a>
 			{isDemo && <DemoStrip />}
-			<TopBar isRailOpen={rail.isOpen} attention={attention} addTo={hasOwnAdd ? undefined : addTo}>
+			<TopBar
+				isRailOpen={rail.isOpen}
+				attention={attention}
+				addTo={canAdd && !hasOwnAdd ? `${root}/reservations/new` : undefined}>
 				<div className="flex min-h-0 flex-1">
 					<Rail {...nav} isOpen={rail.isOpen} onToggle={rail.toggle} hasHelp={!isDemo} />
 					<div className="flex min-w-0 flex-1 flex-col">
@@ -73,11 +77,19 @@ export function StoreShell({ children }: { children: ReactNode }) {
 					</div>
 				</div>
 			</TopBar>
-			<PhoneNav {...nav} addTo={addTo} />
+			<PhoneNav {...nav} addTo={canAdd ? addOnPhone(root, pathname, search) : undefined} />
 			<StaffGate />
 			<ManagerGate />
 		</div>
 	);
+}
+
+/** スマートフォンでは、台帳の上に登録の画面を下から開く。台帳からは、表示中の画面と日付を引き継ぐ */
+function addOnPhone(root: string, pathname: string, search: string): string {
+	const ledger = `${root}/ledger`;
+	if (pathname !== ledger && !pathname.startsWith(`${ledger}/`)) return `${ledger}?new=1`;
+	const date = new URLSearchParams(search).get("date");
+	return `${pathname}?${new URLSearchParams({ ...(date && { date }), new: "1" })}`;
 }
 
 /** 画面の上に並べるタブ。1 枚だけの区分・外枠を自分で描く画面・ほかの画面から開く画面には出さない */

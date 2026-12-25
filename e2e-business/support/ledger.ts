@@ -34,7 +34,9 @@ export class Ledger {
 
 	async create(guest: { name: string; phone?: string; party?: number }): Promise<void> {
 		// スマホでは下の移動の真ん中、ほかは台帳の右上
-		const add = this.page.getByRole(this.isPhone ? "link" : "button", { name: "予約を登録する" });
+		const add = this.isPhone
+			? this.page.getByRole("link", { name: "予約登録" })
+			: this.page.getByRole("button", { name: "予約を登録する" });
 		await add.first().click();
 		const form = this.page.getByRole("dialog", { name: "予約の登録" });
 		await form.getByLabel("お名前").fill(guest.name);
