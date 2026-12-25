@@ -15,6 +15,7 @@ export type Asked = { date: string; minute: number; partySize: number };
  * 【設計】
  * - 人数と時刻は、登録画面で確認した内容をそのまま使う。電話を切った後に入力し直させると、記録されない
  * - 近い時刻を案内してから断られることがあるので、受けられる時刻に選択し直した後も、最後に受けられなかった時刻を残す
+ * - 受付の経路（電話・店頭）は入力欄が無く、分からない。«電話» と決めずに、店舗で入力したもの（staff）として残す
  * - 記録した後も登録画面は閉じない。id は新しい予約に付ける ID と同じ値なので、同じ画面で別の時刻に登録できれば、
  *   サーバーがこの記録を «その後に予約できた組» に数える。閉じて開き直すと、別の組として数える
  */
@@ -67,7 +68,7 @@ export function useDecline({
 	const record = () =>
 		target &&
 		send(async () => {
-			const { isFull } = await port.record({ id, ...target, source: "phone" });
+			const { isFull } = await port.record({ id, ...target, source: "staff" });
 			setRecorded({ ...target, isFull });
 		}, "declineFailed");
 	const cancel = () =>

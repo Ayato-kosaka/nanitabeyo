@@ -238,8 +238,8 @@ export class FakeStore {
 			source,
 			reason,
 			isFull,
-			// 同じ登録画面で予約できると、予約の ID がお断りの ID と同じ値になる
-			isRecovered: this.state.reservations[id] !== undefined,
+			// 同じ登録画面で予約できると、予約の ID がお断りの ID と同じ値になる。登録を元に戻した予約（deleted）は数えない
+			isRecovered: (this.state.reservations[id]?.status ?? "deleted") !== "deleted",
 			recordedMs,
 		}));
 		return { items: [...own, ...(date === TODAY ? this.pastDeclined : [])], hasMore: false };

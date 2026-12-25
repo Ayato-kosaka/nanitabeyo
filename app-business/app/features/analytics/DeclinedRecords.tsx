@@ -27,6 +27,7 @@ const messages = defineMessages(
 		party: "{time} {n}名",
 		noTime: "時刻の指定なし {n}名",
 		recorded: "{source}・{at} に記録",
+		recordedByStaff: "{at} に記録",
 		recovered: "その後に予約",
 		notCounted: "日報の件数の対象外",
 		cancel: "取り消す",
@@ -178,7 +179,10 @@ function Row({ entry, who, children }: { entry: DeclinedEntry; who: string; chil
 					{!entry.isFull && <Badge>{t("notCounted")}</Badge>}
 				</p>
 				<p className="text-note text-ink-2">{reason(declinedReasonKey(entry.reason))}</p>
-				<p className="text-note text-ink-3">{t("recorded", { source: source(entry.source), at })}</p>
+				<p className="text-note text-ink-3">
+					{/* 店舗の記録は受付の経路を聞いていない。以前の記録に残る «電話» も、確かめた値ではないので出さない */}
+					{entry.requestId ? t("recordedByStaff", { at }) : t("recorded", { source: source(entry.source), at })}
+				</p>
 			</div>
 			{children}
 		</li>

@@ -11,7 +11,7 @@ import { bucketsOf } from "./period";
 const messages = defineMessages(
 	{
 		title: "満席によるお断りと席の移動の推移",
-		note: "お断りした組数と、ほかの予約の席を移して受けた予約の件数です。席の移動で受けられる余地を確認できます。",
+		note: "お断りした組数と、ほかの予約の席を移して受けた予約の件数です。2 つの件数の推移を比較できます。",
 		declined: "満席によるお断り",
 		moved: "席を移して受けた予約",
 		movedSub: "このうち {groups}は、席割りの確定後にスタッフが確認して登録しました",
