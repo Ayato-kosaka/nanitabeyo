@@ -219,7 +219,7 @@ function DayCell({
 							</span>
 						)}
 						{words.slice(1).map((word) => (
-							<span key={word} className="truncate text-note font-semibold text-warn">
+							<span key={word} className="text-note leading-tight font-semibold text-balance text-warn">
 								{word}
 							</span>
 						))}

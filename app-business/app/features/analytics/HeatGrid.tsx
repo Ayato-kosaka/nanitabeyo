@@ -75,7 +75,9 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 						const day = weekdayNames(locale)[weekday]!;
 						return (
 							<tr key={weekday}>
-								<th scope="row" className="text-left text-note font-normal whitespace-nowrap text-ink-2 max-md:text-sub">
+								<th
+									scope="row"
+									className="text-left text-note font-normal whitespace-nowrap text-ink-2 max-md:text-sub">
 									{isPhone ? day : common("weekday", { day })}
 								</th>
 								{cells.map(({ hour, value }, index) => {
@@ -83,7 +85,7 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 									if (value === null) {
 										return (
 											<td key={hour} className={cx("p-0", gap)}>
-												<span className="block h-10 rounded-[3px] bg-(image:--hatch) max-md:h-7">
+												<span className="block h-10 rounded-[3px] bg-(image:--hatch) max-md:h-7 md:pointer-coarse:h-tap">
 													<span className="sr-only">{t("outside")}</span>
 												</span>
 											</td>
@@ -99,9 +101,13 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 												onFocus={() => setActive({ weekday, hour, value })}
 												onBlur={() => setActive(null)}
 												onClick={() => setActive({ weekday, hour, value })}
-												aria-label={t("slotText", { day: common("weekday", { day }), hour: common("hour", { n: hour }), value: textOf(value) })}
+												aria-label={t("slotText", {
+													day: common("weekday", { day }),
+													hour: common("hour", { n: hour }),
+													value: textOf(value),
+												})}
 												className={cx(
-													"relative flex h-10 w-full items-center justify-center rounded-[3px] after:absolute after:-inset-px max-md:h-7",
+													"relative flex h-10 w-full items-center justify-center rounded-[3px] after:absolute after:-inset-px max-md:h-7 md:pointer-coarse:h-tap",
 													level === 5 ? "text-(--on-heat-5)" : "text-ink",
 													isActive && "outline-2 -outline-offset-1 outline-ink",
 												)}

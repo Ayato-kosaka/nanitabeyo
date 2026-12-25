@@ -252,7 +252,14 @@ const Row = memo(function Row({
 					{row.lockKind !== "none" && !isGone && status !== "left" && (
 						<Lock aria-label={t("locked")} className="size-3.5 shrink-0" strokeWidth={2.5} />
 					)}
-					<span className={cx("truncate font-bold", isGone && "text-ink-3", nameClass(status))}>{name}</span>
+					<span
+						className={cx(
+							"min-w-0 leading-snug font-bold @min-[640px]:truncate",
+							isGone && "text-ink-3",
+							nameClass(status),
+						)}>
+						{name}
+					</span>
 				</button>
 				<p className="flex flex-wrap items-center gap-x-2 text-note text-ink-3">
 					<span className="@min-[640px]:hidden">

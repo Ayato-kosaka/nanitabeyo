@@ -10,8 +10,8 @@ const tab =
 	"focus-visible:-outline-offset-2 relative inline-flex min-h-tap shrink-0 items-center gap-1.5 text-data whitespace-nowrap before:absolute before:inset-x-0 before:bottom-0 before:h-0.5 after:absolute after:inset-y-0 after:-inset-x-4 max-md:after:-inset-x-2.5";
 const on = "font-bold text-ink-strong before:bg-link";
 const off = "text-ink-3 hover-fine:text-ink";
-/** 文字と文字の間。下線の幅は文字にそろえるので、余白はタブの外に取る */
-const strips = "flex gap-8 overflow-x-auto max-md:gap-5 [scrollbar-width:none]";
+/** 文字と文字の間。下線の幅は文字にそろえるので、余白はタブの外に取る。右の余白は、最後のタブの押せる範囲の分（無いと帯が横に動き、先頭のタブが切れる） */
+const strips = "flex gap-8 overflow-x-auto pr-4 max-md:gap-5 max-md:pr-2.5 [scrollbar-width:none]";
 
 export type TabItem<T extends string = string> = { value: T; label: string; count?: number };
 

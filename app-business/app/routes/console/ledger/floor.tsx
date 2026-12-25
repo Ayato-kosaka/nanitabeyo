@@ -7,7 +7,6 @@ import {
 	floorAt,
 	floorMessages,
 	ledgerMessages,
-	LedgerTools,
 	StatusTag,
 	statusMessages,
 	useGuestLabel,
@@ -78,16 +77,6 @@ export default function FloorScreen() {
 	const bookMinute = Math.ceil(minute / state.settings.slotMinutes) * state.settings.slotMinutes;
 	return (
 		<div className="flex h-full flex-col">
-			<LedgerTools>
-				<p className="flex gap-3 pr-1 text-note whitespace-nowrap text-ink-3 max-md:hidden">
-					<span className="max-lg:hidden">{t("usedCount", { n: used })}</span>
-					<span className="font-semibold text-ink">
-						{t("freeCount", {
-							n: floor.filter((item) => item.now.length === 0 && item.blockedUntilMs === null).length,
-						})}
-					</span>
-				</p>
-			</LedgerTools>
 			{(areas.length > 1 || loose.length > 0) && (
 				<div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-3 py-1.5">
 					{areas.length > 1 && (
@@ -154,6 +143,15 @@ export default function FloorScreen() {
 					onChange={(event) => setPicked({ date, minute: Number(event.target.value) })}
 					className="h-tap min-w-0 flex-1 accent-pick"
 				/>
+				{/* 件数は表示時刻の時点のもの。桁が変わっても、つまみの位置がずれない幅を取る */}
+				<p className="flex w-44 shrink-0 justify-end gap-3 text-note whitespace-nowrap text-ink-3 tabular-nums max-md:hidden">
+					<span>{t("usedCount", { n: used })}</span>
+					<span className="font-semibold text-ink">
+						{t("freeCount", {
+							n: floor.filter((item) => item.now.length === 0 && item.blockedUntilMs === null).length,
+						})}
+					</span>
+				</p>
 			</div>
 			<Dialog
 				isOpen={openedTable !== undefined}

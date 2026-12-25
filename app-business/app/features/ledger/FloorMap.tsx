@@ -19,6 +19,7 @@ export const floorMessages = defineMessages(
 		over: "{n}分超過",
 		until: "{time}まで",
 		next: "次の予約 {time}",
+		nextShort: "次 {time}",
 		nextSoon: "次まで{n}分",
 		seats: "{used}/{max}席",
 		others: "ほか{n}組",
@@ -68,6 +69,8 @@ export function FloorMap({
 	const rows = useMemo(() => tables.map((item) => item.table), [tables]);
 	const bounds = useMemo(() => boundsOf(rows), [rows]);
 	const scale = box ? scaleFor(rows, box) : null;
+	// 時刻が途中で切れる幅の卓が 1 つでもあれば、図の全体で短い語にそろえる
+	const isShort = scale !== null && rows.some((table) => table.width * scale < 110);
 	return (
 		<div
 			ref={ref}
@@ -85,6 +88,7 @@ export function FloorMap({
 							item={item}
 							atMs={atMs}
 							isLive={isLive}
+							isShort={isShort}
 							nowMs={nowMs}
 							isSelected={item.now.some((seat) => seat.reservation.id === selectedId)}
 							onPress={onPress}
@@ -107,6 +111,7 @@ function TableShape({
 	item,
 	atMs,
 	isLive,
+	isShort,
 	nowMs,
 	isSelected,
 	onPress,
@@ -116,6 +121,7 @@ function TableShape({
 	item: FloorTable;
 	atMs: number;
 	isLive: boolean;
+	isShort: boolean;
 	nowMs: number;
 	isSelected: boolean;
 	onPress: (table: FloorTable) => void;
@@ -144,7 +150,9 @@ function TableShape({
 	const mark = first && unsent.get(first.reservation.id);
 	const isWaiting = status === "confirmed" || status === "late" || status === "arrived";
 
-	const lines: { text: string; isStrong?: boolean; isAlert?: boolean }[] = [];
+	// 短い語にしたときも、読み上げには省略しない語を渡す
+	const nextAt = (startMs: number, short = isShort) => t(short ? "nextShort" : "next", { time: time(startMs) });
+	const lines: { text: string; spoken?: string; isStrong?: boolean; isAlert?: boolean }[] = [];
 	if (item.blockedUntilMs !== null && !first) {
 		lines.push({ text: item.blockReason || t("blocked") }, { text: t("until", { time: time(item.blockedUntilMs) }) });
 	} else if (table.isShared) {
@@ -153,7 +161,11 @@ function TableShape({
 			lines.push({
 				text: [nameOf(first), now.length > 1 && t("others", { n: now.length - 1 })].filter(Boolean).join(" "),
 			});
-		} else if (next) lines.push({ text: `${t("next", { time: time(next.startMs) })} ${nameOf(next)}` });
+		} else if (next)
+			lines.push({
+				text: `${nextAt(next.startMs)} ${nameOf(next)}`,
+				spoken: `${nextAt(next.startMs, false)} ${nameOf(next)}`,
+			});
 	} else if (first) {
 		lines.push({ text: nameOf(first), isStrong: true });
 		if (move)
@@ -168,7 +180,8 @@ function TableShape({
 		if (next) {
 			const isSoon = untilNext! <= SOON_MINUTES;
 			lines.push({
-				text: isSoon ? t("nextSoon", { n: untilNext! }) : t("next", { time: time(next.startMs) }),
+				text: isSoon ? t("nextSoon", { n: untilNext! }) : nextAt(next.startMs),
+				spoken: isSoon ? undefined : nextAt(next.startMs, false),
 				isStrong: isSoon,
 			});
 		}
@@ -178,7 +191,7 @@ function TableShape({
 			type="button"
 			data-table={table.id}
 			data-state={first ? status : item.blockedUntilMs !== null ? "blocked" : "free"}
-			aria-label={t("tableLabel", { table: table.name, what: lines.map((line) => line.text).join(" ") })}
+			aria-label={t("tableLabel", { table: table.name, what: lines.map((line) => line.spoken ?? line.text).join(" ") })}
 			aria-pressed={isSelected}
 			onClick={() => onPress(item)}
 			style={{ ...style, rotate: table.rotation ? `${table.rotation}deg` : undefined }}

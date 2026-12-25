@@ -157,12 +157,12 @@ export default function LedgerLayout() {
 			{/* 画面では選択中のタブが見出しを兼ねる。読み上げの見出し移動でも、どの表示かが分かるようにする */}
 			<h1 className="sr-only">{`${nav("ledger")}・${nav(VIEWS.find(([, path]) => isAt(path))?.[0] ?? "timeline")}`}</h1>
 			{!isWide && <TopBarSlot>{day}</TopBarSlot>}
-			<div className="no-print flex h-tool shrink-0 items-center gap-2 border-b border-line bg-surface pr-2 pl-3 xl:pr-4 xl:pl-4 max-md:pl-1">
+			<div className="no-print flex h-tool shrink-0 items-center gap-2 border-b border-line bg-surface pr-2 pl-3 xl:pr-4 xl:pl-4 max-[379px]:pl-1">
 				{/* 横に余裕がある画面では、日付と件数を台帳の行に置く。狭い画面では上部バーに移し、この行を 1 段に収める */}
 				{isWide && <div className="mr-4 -ml-2">{day}</div>}
 				<LinkTabs
 					label={nav("sectionNav")}
-					className="h-full min-w-0 self-stretch max-lg:gap-5! max-md:[&_a]:px-2"
+					className="h-full min-w-0 self-stretch max-lg:gap-5! max-md:flex-1 max-md:gap-2! max-md:[&_a]:px-1 max-[379px]:[&_a]:px-0.5!"
 					items={VIEWS.map(([label, path]) => ({
 						to: `${root}${path}${query}`,
 						label: nav(label),

@@ -445,12 +445,12 @@ const LaneRow = memo(function LaneRow({
 				data-lane-label
 				className={cx(
 					// 段の下線まで覆う。覆わないと、横へ送ったときに «いま» の線が下線のすき間から点で見える
-					"sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 items-center justify-between gap-1 border-r border-b border-r-grid-hour border-b-grid bg-surface px-2.5",
+					"sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 flex-wrap content-center items-center justify-between gap-x-1 border-r border-b border-r-grid-hour border-b-grid bg-surface px-2.5",
 					fit === "yes" && "outline-2 -outline-offset-2 outline-ink",
 					fit === "no" && "bg-surface-3 text-ink-3",
 				)}>
-				<span className="min-w-0 truncate font-bold">{table.name}</span>
-				<span className="shrink-0 text-sub text-ink-3">{t("party", { n: table.maxParty })}</span>
+				<span className="max-w-full truncate leading-tight font-bold">{table.name}</span>
+				<span className="shrink-0 text-sub leading-tight text-ink-3">{t("party", { n: table.maxParty })}</span>
 			</div>
 			{lane.cards.map((item) => (
 				<ReservationCard key={item.reservation.id} {...cardProps(item)} />

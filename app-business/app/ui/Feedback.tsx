@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { isApiError } from "../lib/api";
 import { cx } from "../lib/cx";
@@ -115,14 +116,18 @@ export function Notice({
 		neutral: "border-line bg-surface text-ink",
 		warn: "border-caution-line bg-warn-tint text-warn",
 		danger: "border-alert-line bg-danger-tint text-danger",
-		ok: "border-ok/30 bg-ok-tint text-ok",
+		// 完了や公開中は、対応の要らない知らせ。面に色を付けず、緑のアイコンだけで示す
+		ok: "border-line bg-surface text-ink",
 	};
 	return (
 		<div className={cx("flex flex-wrap items-start justify-between gap-3 rounded-m border px-3.5 py-3", tones[tone])}>
 			{/* 幅が足りなければ、文を縮めずにボタンを下へ送る */}
-			<div className="flex min-w-[min(100%,14rem)] flex-1 flex-col gap-0.5 text-body">
-				{title && <p className="font-bold">{title}</p>}
-				{children}
+			<div className="flex min-w-[min(100%,14rem)] flex-1 gap-2 text-body">
+				{tone === "ok" && <Check aria-hidden className="mt-[3px] size-4 shrink-0 text-ok" />}
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+					{title && <p className="font-bold">{title}</p>}
+					{children}
+				</div>
 			</div>
 			{action}
 		</div>

@@ -70,6 +70,8 @@ export function MetricStrip<T extends string>({
 							<span
 								className={cx(
 									"block truncate text-note leading-[18px]",
+									// 6 項目が並ぶ iPad の縦では、8 文字の指標名が途中で切れる
+									items.length > 5 && "@max-[740px]/strip:md:text-sub",
 									isSelected ? "font-bold text-ink" : "text-ink-2",
 								)}>
 								{item.label}
@@ -84,11 +86,10 @@ export function MetricStrip<T extends string>({
 									<span
 										className={cx(
 											"block font-bold whitespace-nowrap text-ink-strong",
-											isWide
-												? "max-md:text-value-2 max-md:leading-[38px]"
-												: "max-md:text-figure max-md:leading-[30px]",
+											isWide ? "max-md:text-value-2 max-md:leading-[38px]" : "max-md:text-figure max-md:leading-[30px]",
 											"md:text-value-m md:leading-[34px]",
-											item.value.length < 8 && "@min-[740px]/strip:md:text-value-2 @min-[740px]/strip:md:leading-[38px]",
+											item.value.length < 8 &&
+												"@min-[740px]/strip:md:text-value-2 @min-[740px]/strip:md:leading-[38px]",
 										)}>
 										{item.value}
 										<small className="ml-1 text-data font-normal text-ink-3">{item.unit}</small>
