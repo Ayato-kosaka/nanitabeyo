@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 
 /**
  * 提案の面。計算で出せる事実を 1 つと、対象の一覧と、次の操作を示す。
- * 結論の数字だけを大きくする。推測や、根拠の無い見込みは書かない。
+ * 主語・結論の数字・根拠の順に 1 文で書き、結論の数字だけを大きくする。推測や、根拠の無い見込みは書かない。
  */
 export function Suggestion({
 	title,
+	lead,
 	figure,
 	children,
 	items,
@@ -13,7 +14,9 @@ export function Suggestion({
 	actions,
 }: {
 	title: string;
-	/** 結論の数字（«52名»） */
+	/** 数字の前に置く主語（«12/27（日）の予約は»） */
+	lead: string;
+	/** 結論の数字（«33名»） */
 	figure: string;
 	/** 数字に続く文 */
 	children: ReactNode;
@@ -27,8 +30,7 @@ export function Suggestion({
 		<section className="flex min-w-0 flex-col rounded-l border border-link-line bg-link-tint p-[18px] max-md:p-4">
 			<h2 className="text-section font-bold text-ink">{title}</h2>
 			<p className="mt-3 text-data leading-[21px] text-ink-2">
-				<strong className="mr-1 text-figure leading-[26px] font-bold text-ink-strong">{figure}</strong>
-				{children}
+				{lead} <strong className="text-figure leading-[26px] font-bold text-ink-strong">{figure}</strong> {children}
 			</p>
 			<ul className="mt-3 rounded-l border border-link-line bg-surface px-3 py-1.5">
 				{items.map((item) => (

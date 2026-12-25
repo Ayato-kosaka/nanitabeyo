@@ -4,6 +4,8 @@ import type { AttentionKind } from "../inbox/attention";
 export const homeMessages = defineMessages(
 	{
 		title: "ホーム",
+		crumbToday: "本日の状況",
+		crumbDate: "{date}の状況",
 		lead: "{date}の予約は {groups}組 {people}名です。",
 		leadNone: "{date}の予約はありません。",
 		leadAttention: "対応が必要な項目が",
@@ -129,7 +131,9 @@ export const homeMessages = defineMessages(
 		by: "担当: {name}",
 		// 提案
 		suggestion: "おすすめの操作",
-		suggestionBody: "{date}の予約が、過去4週の同時点の平均より少ない状態です。",
+		suggestionLead: "{date}の予約は",
+		suggestionThan: "です。過去4週の同時点の平均より",
+		suggestionLess: "少ない状態です。",
 		suggestionDay: "{people}名（平均 {usual}名）",
 		suggestionMore: "ほか {n}日",
 		addCoupon: "クーポンを登録する",
@@ -143,6 +147,8 @@ export const homeMessages = defineMessages(
 	},
 	{
 		title: "Home",
+		crumbToday: "Today",
+		crumbDate: "{date}",
 		lead: "{groups} bookings, {people} guests on {date}.",
 		leadNone: "No bookings on {date}.",
 		leadAttention: "",
@@ -211,7 +217,7 @@ export const homeMessages = defineMessages(
 		freeBy: "In use until {end}",
 		startsIn: "In {n} min",
 		startsAfter: "In {n} h",
-		startsDays: "In {n} days",
+		startsDays: "In {n} d",
 		past: "Past booking",
 		received: "Received {time}",
 		answer: "Answer",
@@ -262,7 +268,9 @@ export const homeMessages = defineMessages(
 		yesterdayAt: "Yesterday {time}",
 		by: "By {name}",
 		suggestion: "Suggested action",
-		suggestionBody: "fewer guests booked on {date} than the average at this point over the last 4 weeks.",
+		suggestionLead: "On {date},",
+		suggestionThan: "are booked,",
+		suggestionLess: "fewer than the average at this point over the last 4 weeks.",
 		suggestionDay: "{people} (avg. {usual})",
 		suggestionMore: "{n} more days",
 		addCoupon: "Add a coupon",

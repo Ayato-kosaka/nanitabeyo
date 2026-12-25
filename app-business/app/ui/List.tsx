@@ -60,7 +60,8 @@ export function ListRow({
 	const body = (
 		<>
 			{leading}
-			<span className="flex min-w-0 flex-1 flex-col text-left">
+			{/* 1 行なら行の高さは変わらない。折り返したときだけ、罫線との間が空く */}
+			<span className={cx("flex min-w-0 flex-1 flex-col text-left", !description && "py-1.5")}>
 				<span className="text-body font-medium text-ink">{title}</span>
 				{description && <span className="text-sub text-ink-3">{description}</span>}
 			</span>

@@ -14,8 +14,6 @@ export const useSurface = () => useContext(SurfaceContext);
 export type Crumb = { label: string; to?: string };
 export type PageFrame = {
 	crumbs: readonly Crumb[];
-	/** 現在地の名称。省くと画面の題を使う */
-	current?: string;
 	tabs?: ReactNode;
 };
 export const PageFrameContext = createContext<PageFrame | null>(null);

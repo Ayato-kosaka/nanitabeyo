@@ -41,6 +41,11 @@ export function formatDateShort(date: string, locale: Locale = "ja"): string {
 	const { month, day } = parts(date);
 	return locale === "en" ? `${MONTHS_EN[month - 1]} ${day}` : `${month}/${day}（${WEEKDAYS[locale][dayOfWeek(date)]}）`;
 }
+/** 12/24。曜日を書く幅が無い列（変更履歴の日時など） */
+export function formatMonthDay(date: string, locale: Locale = "ja"): string {
+	const { month, day } = parts(date);
+	return locale === "en" ? `${MONTHS_EN[month - 1]} ${day}` : `${month}/${day}`;
+}
 export function formatMonth(date: string, locale: Locale = "ja"): string {
 	const { year, month } = parts(date);
 	if (locale === "en") return `${MONTHS_EN[month - 1]} ${year}`;
@@ -60,7 +65,8 @@ export function minuteOf(ms: number, serviceDate: string, timeZone: string, dayE
 export const formatTime = (ms: number, timeZone: string, dayEndHour = 29): string =>
 	formatMinute(toServiceTime(new Date(ms), timeZone, dayEndHour).minute);
 /** 日付と時刻を続けて書く。12/24（木）19:00 / Dec 24 19:00（全角のかっこの後ろは、空けなくても離れて見える） */
-export const joinDateTime = (date: string, time: string): string => (date.endsWith("）") ? date + time : `${date} ${time}`);
+export const joinDateTime = (date: string, time: string): string =>
+	date.endsWith("）") ? date + time : `${date} ${time}`;
 /** いま開いている営業日のことなら 19:00、ほかの日のことなら 12/24（木）19:00 */
 export function formatMoment(
 	ms: number,

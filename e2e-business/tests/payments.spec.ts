@@ -198,10 +198,7 @@ test("受取口座を開き、入金のタイミングと利用する店を変�
 	await page.goto("/app/org/payouts");
 	await press(page, "受取口座を開設する");
 	await expect(page.getByText(/決済会社の画面から戻りました/)).toBeVisible();
-	await page
-		.getByRole("radio", { name: "利用できる" })
-		.or(page.getByRole("button", { name: "利用できる" }))
-		.click();
+	await page.getByRole("radio", { name: "利用可" }).click();
 	await expect(page.getByRole("heading", { name: "カード決済を利用できます" })).toBeVisible();
 	await expect(page.getByText(/入金のタイミングが未設定です/)).toBeVisible();
 	await inspect(page, info.project.name, "account-unscheduled");

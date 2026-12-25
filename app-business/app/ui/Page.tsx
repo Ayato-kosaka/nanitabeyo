@@ -19,6 +19,7 @@ import { SurfaceContext, usePageFrame, type PageFrame } from "./surface";
  */
 export function Page({
 	title,
+	crumb,
 	lead,
 	backTo,
 	actions,
@@ -29,6 +30,8 @@ export function Page({
 	children,
 }: {
 	title: string;
+	/** 階層の末尾の名前。題と違うときだけ */
+	crumb?: string;
 	/** 題の下の 1 文。件数など、いまの状態を書く */
 	lead?: ReactNode;
 	/** 1 つ上の画面 */
@@ -49,7 +52,7 @@ export function Page({
 	const frame = usePageFrame();
 	return (
 		<div className="mx-auto flex min-h-full w-full max-w-[calc(1160px+2*var(--gutter))] flex-col px-gutter pt-[25px] pb-24 max-md:pt-3">
-			<Breadcrumb frame={frame} title={title} backTo={backTo} />
+			<Breadcrumb frame={frame} current={crumb ?? title} backTo={backTo} />
 			<header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4 max-md:pb-3">
 				{/* スマートフォンで操作のボタンが広いときは、題を縮めずにボタンを下へ送る */}
 				<div className="min-w-[min(100%,16rem)] flex-1">
@@ -83,15 +86,14 @@ export function Page({
 
 function Breadcrumb({
 	frame,
-	title,
+	current,
 	backTo,
 }: {
 	frame: PageFrame | null;
-	title: string;
+	current: string;
 	backTo?: { to: string; label: string };
 }) {
 	const t = useT(uiMessages);
-	const current = frame?.current ?? title;
 	// 区分の先頭の画面は、区分と同じ題を持つ。同じ語と同じ行き先を 2 つ並べない
 	const pathOf = (to?: string) => to?.split("?")[0];
 	const above = (frame?.crumbs ?? []).filter(({ to }) => !backTo || pathOf(to) !== pathOf(backTo.to));

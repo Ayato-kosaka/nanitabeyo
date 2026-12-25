@@ -2,7 +2,9 @@ import type { Page } from "@playwright/test";
 import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
 import type { ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
 import type { StoreHome } from "@shared/contracts/home";
+import type { InboxList } from "@shared/contracts/inbox";
 import type { ChangesPage, LedgerCalendar, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
+import type { SupportGrantState } from "@shared/contracts/ops";
 import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { applyChange } from "@shared/domain/ledger/patch";
 import { reconcile } from "@shared/domain/ledger/merge";
@@ -333,6 +335,12 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return options.isBroken ? fail(500, "INTERNAL") : ok(store.home(url.searchParams.get("date")));
 			case `GET ${base}/guests/lookup`:
 				return ok({ items: [] });
+			// ホームの «要対応の予約» は、台帳の外の項目もここから読む。中身のある受付管理は support/guests が答える
+			case `GET ${base}/inbox`:
+				return ok({ items: [], nextCursor: null, openCounts: {} } satisfies InboxList);
+			// 店舗の設定の «運営への画面の共有»。共有していない店舗
+			case `GET ${base}/support-grant`:
+				return ok({ grant: null } satisfies SupportGrantState);
 			case `POST ${base}/mutations`: {
 				if (store.needsSecondFactor) return fail(403, "SECOND_FACTOR_REQUIRED");
 				const body = request.postDataJSON() as { mutations: Mutation[] };

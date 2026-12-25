@@ -192,10 +192,11 @@ function Samples() {
 					side={
 						<Suggestion
 							title="おすすめの操作"
-							figure="52名"
+							lead="12/27（日）の予約は"
+							figure="33名"
 							items={[{ key: "1", label: "12/27（日）", value: "−21名" }]}
 							actions={<Button variant="action">クーポンを登録する</Button>}>
-							12/27（日）の予約が、過去 4 週の同時点の平均より少ない状態です。
+							です。過去4週の同時点の平均より <strong>21名</strong> 少ない状態です。
 						</Suggestion>
 					}
 				/>

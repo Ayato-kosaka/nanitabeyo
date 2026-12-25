@@ -3,7 +3,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { addDays, toServiceTime } from "@shared/domain/serviceDate";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatTime, joinDateTime } from "../../lib/time";
+import { formatDateShort, formatMonthDay, formatTime, joinDateTime } from "../../lib/time";
 import { Activity, EmptyState, ErrorState, Panel, SkeletonRows, TextLink, type ActivityTone } from "../../ui";
 import { sourceMessages, useGuestLabel } from "../ledger";
 import { linesOf } from "../ledger/detail/history";
@@ -65,7 +65,7 @@ export function ChangesPanel({
 		const time = formatTime(ms, timeZone, 24);
 		if (day === today) return t("todayAt", { time });
 		if (day === addDays(today, -1)) return t("yesterdayAt", { time });
-		return joinDateTime(formatDateShort(day, locale), time);
+		return joinDateTime(formatMonthDay(day, locale), time);
 	};
 	const noteOf = ({ kind, changes: fields, reservation }: HomeChange) => {
 		const lines = kind === "changed" ? linesOf(fields, state, locale) : [];

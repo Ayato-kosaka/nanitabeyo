@@ -157,7 +157,7 @@ export function Table<Row>({
 									.filter((column) => ![title, corner, action].includes(column) && !column.isHiddenOnPhone)
 									.map((column) => (
 										<div key={column.key} className="contents">
-											<dt className="text-ink-3">{column.header}</dt>
+											<dt className="whitespace-nowrap text-ink-3">{column.header}</dt>
 											<dd>{column.cell(row)}</dd>
 										</div>
 									))}

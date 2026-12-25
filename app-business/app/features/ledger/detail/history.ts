@@ -90,7 +90,7 @@ export function linesOf(
 		staffNote: ["fieldNote", text],
 		tags: ["fieldTags", words],
 		seatTypeId: ["fieldSeatType", (value) => state.seatTypes.find((type) => type.id === value)?.name ?? ""],
-		lateMinutes: ["fieldLate", text],
+		lateMinutes: ["fieldLate", (value) => (value ? `${text(value)}${locale === "en" ? " min" : "分"}` : "")],
 		billAmount: ["fieldBill", text],
 		cancelReason: ["fieldReason", text],
 		overrideReason: ["fieldReason", text],

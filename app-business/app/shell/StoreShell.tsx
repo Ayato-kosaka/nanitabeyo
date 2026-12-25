@@ -161,7 +161,7 @@ export function frameOf({
 	search?: string;
 }): PageFrame {
 	const home = { label: t("home"), to: root };
-	if (screen.section === "home") return { crumbs: [home], current: t("todayStatus") };
+	if (screen.section === "home") return { crumbs: [home] };
 	const tabs = stripOf(screen, access);
 	const { section, screen: first } = visibleSections(access).find((one) => one.section.key === screen.section) ?? {};
 	return {

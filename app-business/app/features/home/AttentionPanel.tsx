@@ -2,13 +2,14 @@ import type { InboxEntry } from "@shared/contracts/inbox";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { tableIdsOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
+import { toServiceTime } from "@shared/domain/serviceDate";
 import { ChevronDown, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDate, formatDateShort, formatMoment, formatTime, joinDateTime } from "../../lib/time";
+import { formatDate, formatDateShort, formatMonthDay, formatTime, joinDateTime } from "../../lib/time";
 import { useLedger } from "../../offline";
 import {
 	Badge,
@@ -270,11 +271,14 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 	const { store } = useStore();
 	const { attention, booking } = line;
 	const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
+	// 補足の行は、360px でも操作のボタンと並ぶ。曜日は来店日時にだけ書く
+	const moment = (ms: number) => {
+		const day = toServiceTime(new Date(ms), store.timeZone, store.dayEndHour).serviceDate;
+		return day === today ? clock(ms) : joinDateTime(formatMonthDay(day, locale), clock(ms));
+	};
 	if (!booking) {
 		const receivedMs = attention?.item?.createdMs;
-		return (
-			<Two top="—" bottom={receivedMs && t("received", { time: formatMoment(receivedMs, today, store, locale) })} />
-		);
+		return <Two top="—" bottom={receivedMs && t("received", { time: moment(receivedMs) })} />;
 	}
 	const top = attention
 		? joinDateTime(formatDateShort(booking.serviceDate, locale), clock(booking.startMs))
@@ -289,7 +293,7 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 		) : left <= 60 ? (
 			<Two top={top} tone="caution" bottom={t("answerLeft", { n: left })} />
 		) : (
-			<Two top={top} tone="caution" bottom={t("answerBy", { time: formatMoment(expires, today, store, locale) })} />
+			<Two top={top} tone="caution" bottom={t("answerBy", { time: moment(expires) })} />
 		);
 	}
 	if (attention?.kind === "occupied" && attention.seated) {

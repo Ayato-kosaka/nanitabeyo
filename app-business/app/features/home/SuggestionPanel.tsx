@@ -24,7 +24,8 @@ export function SuggestionPanel({ days }: { days: readonly WeakDay[] }) {
 	return (
 		<Suggestion
 			title={t("suggestion")}
-			figure={t("people", { n: worst.usualPeople - worst.people })}
+			lead={t("suggestionLead", { date: formatDateShort(worst.date, locale) })}
+			figure={t("people", { n: worst.people })}
 			items={days.slice(0, SHOWN).map((day) => ({
 				key: day.date,
 				label: formatDateShort(day.date, locale),
@@ -41,7 +42,9 @@ export function SuggestionPanel({ days }: { days: readonly WeakDay[] }) {
 					{can("analytics:read") && <LinkButton to={`${root}/analytics/reservations`}>{t("openAnalytics")}</LinkButton>}
 				</>
 			}>
-			{t("suggestionBody", { date: formatDateShort(worst.date, locale) })}
+			{t("suggestionThan")}{" "}
+			<strong className="font-bold text-ink-strong">{t("people", { n: worst.usualPeople - worst.people })}</strong>{" "}
+			{t("suggestionLess")}
 		</Suggestion>
 	);
 }

@@ -112,7 +112,7 @@ test("お試しの電話の番号を入れて、本人確認を送る", async ({
 	await page.goto(`${store}/verify`);
 	await expect(page.getByText("402913")).toBeVisible();
 	await inspect(page, info.project.name, "shop-verify/code");
-	await page.getByRole("textbox").fill("４０２９１３");
+	await page.getByRole("textbox", { name: "6桁の確認コード" }).fill("４０２９１３");
 	await press(page, "確認する");
 	await expect.poll(() => sent.at(-1)?.body).toEqual({ code: "402913" });
 });

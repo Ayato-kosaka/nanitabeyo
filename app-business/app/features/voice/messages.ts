@@ -166,7 +166,7 @@ export const outcomeMessages = defineMessages({
 	booked: "予約を登録",
 	requested: "リクエストを受付",
 	changed: "予約を変更",
-	cancelled: "予約を取消",
+	cancelled: "予約をキャンセル",
 	waitlisted: "キャンセル待ちに登録",
 	message: "伝言を受付",
 	transferred: "スタッフへ転送",
@@ -200,7 +200,7 @@ export const correctionMessages = defineMessages({
 export const purposeMessages = defineMessages({
 	create: "新しい予約",
 	change: "予約の変更",
-	cancel: "予約の取消",
+	cancel: "予約のキャンセル",
 	availability: "空席の確認",
 	waitlist: "キャンセル待ち",
 } satisfies Record<VoicePurpose, string>);

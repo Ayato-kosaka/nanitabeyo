@@ -96,6 +96,8 @@ function Bars({
 	const ticks = ticksOf(max, true);
 	const top = ticks.at(-1)!;
 	const peak = values.indexOf(max);
+	// 時間帯が多い日は、軸の文字を最も混む時間帯から等間隔に間引く。10 件までは 1180px でも全部入る
+	const labelStep = Math.ceil(hours.length / 10);
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<table className="sr-only">
@@ -133,17 +135,21 @@ function Bars({
 								)}>
 								{hour[unit]}
 							</span>
-							<span style={{ height: `${(hour[unit] / top) * 100}%` }} className="w-2.5 rounded-t-[2px] bg-(--chart)" />
+							<span
+								style={{ height: `${(hour[unit] / top) * 100}%` }}
+								// 時間帯が少ない日も棒の間が空きすぎず、多い日も隣と接しない幅
+								className="w-[45%] max-w-5 rounded-t-[2px] bg-(--chart)"
+							/>
 						</div>
 					))}
 				</div>
 			</div>
 			<div aria-hidden className="mt-2 ml-7 flex">
-				{hours.map((hour) => (
+				{hours.map((hour, index) => (
 					<span
 						key={hour.hour}
-						className="min-w-0 flex-1 text-center text-badge leading-4 whitespace-nowrap text-ink-3">
-						{t("hour", { n: String(hour.hour) })}
+						className="flex h-4 min-w-0 flex-1 justify-center text-badge leading-4 whitespace-nowrap text-ink-3">
+						{(index - peak) % labelStep === 0 && t("hour", { n: String(hour.hour) })}
 					</span>
 				))}
 			</div>

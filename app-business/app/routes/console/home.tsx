@@ -15,6 +15,7 @@ import { Button, DateField, ErrorState, FilterBar, LinkButton, Page, Panel, Skel
 /** #2242 店舗のホーム（本日の状況） */
 export default function HomeScreen() {
 	const t = useT(homeMessages);
+	const locale = useLocale();
 	const { store, can } = useStore();
 	const { date, today, setDate } = useLedgerDate();
 	const ledger = useLedger();
@@ -26,6 +27,7 @@ export default function HomeScreen() {
 	return (
 		<Page
 			title={t("title")}
+			crumb={date === today ? t("crumbToday") : t("crumbDate", { date: formatDate(date, locale) })}
 			lead={state ? <Lead state={state} today={today} /> : "\u00a0"}
 			updated={syncedMs ? formatTime(syncedMs, store.timeZone, 24) : undefined}
 			actions={
