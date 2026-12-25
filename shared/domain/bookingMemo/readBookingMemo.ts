@@ -613,9 +613,11 @@ function readRemarks(
 				company === null ? trimmed(raw, part.text, known.names) : trimmed(part.text, part.text, known.names);
 			if (wish !== null) requests.push(isFact ? wish : words);
 			else if (hasMore) rest.push(words);
-			// 時刻が書かれていない «夜»、来店の人数とは別の «コース4名»、登録に無いコース
+			// 時刻が書かれていない «夜»、人数が書かれていない数字、来店の人数とは別の «コース4名»、登録に無いコース
 			else if (
 				(!known.hasTime && /昼|夜|晩|朝|夕方|午前|午後|ランチ|ディナー/.test(text)) ||
+				// «鈴木 4 19時»。人数とは限らない数字
+				(!known.hasParty && /^\d{1,2}$/.test(text)) ||
 				(known.hasParty && new RegExp(COUNT_OF_COURSE.source).test(part.spoken)) ||
 				(known.courseWhy === "unknown_course" && (hearing.course.kind === "invalid" || priceOf(piece) !== null))
 			)
