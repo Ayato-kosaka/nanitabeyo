@@ -20,6 +20,7 @@ import {
 import {
 	DEFAULT_TIMEOUT,
 	LAUNCH_TIMEOUT,
+	elementAt,
 	existsNow,
 	multiTapWhenPresent,
 	tapWhenPresent,
@@ -60,6 +61,7 @@ export { by, device, element, waitFor, detoxExpect as expect };
 export {
 	DEFAULT_TIMEOUT,
 	LAUNCH_TIMEOUT,
+	elementAt,
 	existsNow,
 	multiTapWhenPresent,
 	tapWhenPresent,

@@ -27,7 +27,43 @@ def steps_in_missing_folder(document: dict) -> list[str]:
     return found
 
 
+def caches_without_install(document: dict) -> list[str]:
+    """条件付きでしかインストールしないのに、setup-node の `cache: pnpm` を常に指定している job。
+
+    インストールしなかった実行では保存するフォルダが無く、処理が終わったあとに失敗と判定される
+    （2026-12-24 の db-migrate。main のキャッシュが古い間は表に出ない）。
+    """
+    found = []
+    for job_name, job in (document.get("jobs") or {}).items():
+        steps = job.get("steps") or []
+        installs = [step for step in steps if "pnpm install" in str(step.get("run", ""))]
+        for step in steps:
+            if "actions/setup-node" not in str(step.get("uses", "")):
+                continue
+            if (step.get("with") or {}).get("cache") != "pnpm":
+                continue
+            if not any(install.get("if") in (None, step.get("if")) for install in installs):
+                found.append(f"{job_name}: {step.get('name')}")
+    return found
+
+
 class WorkflowStepOrderTest(unittest.TestCase):
+    def test_no_cache_without_install(self):
+        found = {}
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            steps = caches_without_install(yaml.safe_load(path.read_text(encoding="utf-8")))
+            if steps:
+                found[path.name] = steps
+        self.assertEqual({}, found, "`cache` を、インストールする条件と同じ式で切り替える")
+
+    def test_detects_a_cache_without_install(self):
+        node = {"name": "Node", "uses": "actions/setup-node@v4", "with": {"cache": "pnpm"}}
+        install = {"run": "pnpm install", "if": "inputs.x"}
+        job = {"jobs": {"a": {"steps": [node, install]}}}
+        self.assertEqual(["a: Node"], caches_without_install(job))
+        node["if"] = "inputs.x"
+        self.assertEqual([], caches_without_install(job))
+
     def test_no_step_runs_in_a_missing_folder(self):
         found = {}
         for path in sorted(WORKFLOWS.glob("*.yml")):

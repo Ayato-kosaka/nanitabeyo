@@ -64,7 +64,23 @@ export async function waitUntilVisible(
  * @param index 複数一致する場合に選ぶ添字。省略時は「一意であること」を要求する
  */
 function target(matcher: Detox.NativeMatcher, index?: number): Detox.NativeElement {
-	return index === undefined ? element(matcher) : element(matcher).atIndex(index);
+	return index === undefined ? element(matcher) : elementAt(matcher, index);
+}
+
+/**
+ * 複数一致する要素のうち `index` 番目を指す。**`element(matcher).atIndex(index)` を直接書かず、必ずこれを使うこと。**
+ *
+ * Android の Detox の `atIndex` は、渡したマッチャ自体を «index 番目» に書き換える
+ * （`src/android/core/NativeElement.js` の `this._matcher._call = …`）。同じマッチャを 2 回使うと
+ * «index 番目の中の index 番目» になり、0 番目以外は必ず "No views in hierarchy found" で失敗する
+ * （run 51645724462 の Android で、待機は成功しタップだけが失敗した）。複製を渡して元のマッチャを保つ。
+ *
+ * @param matcher 対象のマッチャ
+ * @param index 複数一致する場合に選ぶ添字
+ */
+export function elementAt(matcher: Detox.NativeMatcher, index: number): Detox.NativeElement {
+	const copy = Object.assign(Object.create(Object.getPrototypeOf(matcher)), matcher) as Detox.NativeMatcher;
+	return element(copy).atIndex(index);
 }
 
 /**
