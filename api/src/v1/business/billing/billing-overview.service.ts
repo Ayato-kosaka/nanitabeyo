@@ -28,7 +28,11 @@ import {
 import { addDays } from '@shared/domain/serviceDate';
 import { creditPeriodOf } from '@shared/domain/visitCredit';
 import { BusinessTransaction, notFound } from '../../../core/business';
-import { decodeCursor, encodeCursor } from '../guests/guest-search';
+import {
+  buildCursorFilter,
+  buildCursorOrderBy,
+  formatCompositeCursor,
+} from '../../../core/pagination/composite-cursor';
 import { isGatewayError } from '../payments/gateway/ask-gateway';
 import { fromDateColumn } from '../stores/store-values';
 import {
@@ -259,24 +263,22 @@ export class BillingOverviews {
     organizationId: string,
     input: { cursor?: string; limit: number },
   ): Promise<InvoiceList> {
-    const cursor = decodeCursor(input.cursor);
     const rows = await this.transaction.db.invoices.findMany({
       where: {
         organization_id: organizationId,
         status: { not: 'draft' },
-        ...(cursor
-          ? { period_start: { lt: new Date(`${String(cursor[0])}T00:00:00Z`) } }
-          : {}),
+        ...buildCursorFilter(input.cursor, 'period_start'),
       },
-      orderBy: { period_start: 'desc' },
+      orderBy: buildCursorOrderBy('period_start'),
       take: input.limit + 1,
     });
-    const items = rows.slice(0, input.limit).map(summaryOf);
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
     return {
-      items,
+      items: page.map(summaryOf),
       nextCursor:
-        rows.length > input.limit
-          ? encodeCursor([items.at(-1)!.periodStart, items.at(-1)!.id])
+        rows.length > input.limit && last
+          ? formatCompositeCursor(last.period_start, last.id)
           : null,
     };
   }
