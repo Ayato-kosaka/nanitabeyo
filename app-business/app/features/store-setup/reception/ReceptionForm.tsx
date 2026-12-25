@@ -292,8 +292,15 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 							/>
 						</Field>
 					</Section>
-					<Section title={t("freeze")} description={t("freezeHint")}>
-						<Field label={t("freezeAt")} className="max-w-60">
+					<Section
+						title={t("freeze")}
+						description={t("freezeHint")}
+						aside={
+							<LinkButton variant="quiet" to={`/app/${store.id}/seating`}>
+								{t("freezeMode")}
+							</LinkButton>
+						}>
+						<Field label={t("freezeAt")} hint={t("freezeAtHint")}>
 							<Select
 								value={String(draft.freezeMinutesBeforeOpen)}
 								onChange={(value) => set({ freezeMinutesBeforeOpen: Number(value) })}

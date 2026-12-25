@@ -57,7 +57,7 @@ export const staffMessages = defineMessages({
 	deviceNameHint: "置き場所の名前にすると分かりやすくなります。例 レジ横",
 	maxRole: "この端末で使える操作",
 	maxManager: "店長の操作まで",
-	maxManagerHint: "店長の暗証番号を入力すると、締めや予約の削除もできます。",
+	maxManagerHint: "店長の暗証番号を入力すると、席割りの確定や予約の削除もできます。",
 	maxStaff: "スタッフの操作まで",
 	maxStaffHint: "予約の受付と席の移動ができます。店長の操作はできません。",
 	maxViewer: "閲覧のみ",

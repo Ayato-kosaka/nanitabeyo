@@ -22,7 +22,7 @@ const changed = play(
 	reviewed,
 ).state;
 
-describe("締めの見比べ", () => {
+describe("席割りの変更点", () => {
 	it("変わった予約だけを、理由つきで時刻の順に並べる", () => {
 		const changes = changesOfDay(changed);
 		expect(changes.map((change) => [change.reservationId, change.kind, whyOf(change)])).toEqual([

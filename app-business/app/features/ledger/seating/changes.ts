@@ -1,4 +1,5 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import type { LedgerReasonDetails } from "@shared/domain/ledger/reasons";
 import { diffSinceReview, reservationsOfDay, snapshotOf, type SeatingChange } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 
@@ -107,6 +108,12 @@ export function revertOf({ kind, row, from, to }: Change): LedgerCommand[] {
 	}
 	return commands;
 }
+
+/** 前の卓を使っていて «戻す» を断る予約。先にこの予約を変更しないと戻せない */
+export const blockerOf = (reason: { code: string; details?: object }): string | null =>
+	reason.code === "table_occupied"
+		? ((reason.details as LedgerReasonDetails["table_occupied"]).reservationIds[0] ?? null)
+		: null;
 
 export type SplitCard = {
 	reservationId: string;
