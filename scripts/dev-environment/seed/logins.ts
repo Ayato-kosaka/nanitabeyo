@@ -7,7 +7,7 @@
  * | --- | --- |
  * | SEED_DATABASE_URL | 書き込む先の DB |
  * | SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY | ログインを作るプロジェクト |
- * | SEED_LOGIN_PASSWORD | 役割ごとの見本のログイン 4 つに共通のパスワード（12 文字以上） |
+ * | SEED_LOGIN_PASSWORD | 見本のログイン（会社の役割 4 つと投稿者 6 人）に共通のパスワード（12 文字以上） |
  * | OWNER_EMAIL | オーナーのメールアドレス。省くと、見本のログインだけを作る |
  * | OWNER_PASSWORD | オーナーのパスワード（12 文字以上）。省くと、Google かメールの 6 桁の番号で入る |
  *
@@ -20,7 +20,7 @@ import { VOICE_FEATURE } from "@shared/contracts/voice";
 import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { Client } from "pg";
 import { ensureLogin, required } from "./auth";
-import { MEMBERS, ORGANIZATION_ID } from "./ids";
+import { CREATORS, MEMBERS, ORGANIZATION_ID } from "./ids";
 
 const passwordOf = (name: string): string => {
 	const value = required(name);
@@ -55,6 +55,13 @@ async function main(): Promise<void> {
 			// 投稿の募集は店長以上が使う。無い人には、画面にも API にも出ない
 			if (role === "owner" || role === "manager") await allow(login.id, [ADS_FEATURE]);
 			console.log(`${login.isNew ? "作成しました" : "作成済みです"}: ${email}（${role}）`);
+		}
+		for (const { userId, name, email } of CREATORS) {
+			const login = await ensureLogin({ id: userId, email, name, password });
+			// 報酬・振込・通知は、store.ts が決まった ID で作っている。別の ID のログインでは何も表示されない
+			if (login.id !== userId)
+				throw new Error(`${email} は別の ID で作成済みです。Supabase で削除してから再実行してください`);
+			console.log(`${login.isNew ? "作成しました" : "作成済みです"}: ${email}（投稿者）`);
 		}
 		if (!ownerEmail) return;
 

@@ -1,5 +1,6 @@
 /**
  * #2197 見本の 3 店のメニュー・コース・店のページに、写真を付ける。使い方は ../README.md。
+ * #2280 募集中の見本の店舗には、見本の投稿者として投稿もする。一般向けの画面で «PR» を確認するため。
  *
  *   seed.sh photos <写真のフォルダ>
  *
@@ -18,9 +19,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CourseList } from "@shared/contracts/courses";
 import type { MenuDetail } from "@shared/contracts/menus";
+import type {
+	CreateDishResponse,
+	CreateUserUploadSignedUrlResponse,
+	QueryRestaurantDishMediaResponse,
+} from "@shared/v1/res";
 import type { CreatedPhoto, PhotoList, UploadedImage } from "@shared/contracts/storeMedia";
 import { required, signIn } from "./auth";
-import { MEMBERS, seedId } from "./ids";
+import { campaignIdOf, CREATORS, MEMBERS, postCategoryIdOf, seedId } from "./ids";
 import { itemId, menuId, MENUS, STORE_PHOTOS } from "./menu";
 import { type Shop, SHOPS } from "./shops";
 
@@ -97,13 +103,72 @@ async function addPhotos(shop: Shop, token: string): Promise<{ items: number; co
 	return done;
 }
 
+/** 参加・報酬を受け取らない・受け取りの登録なし。どれも «PR» と表示される */
+const POSTS = [
+	{ creator: CREATORS[0], photo: "d-sashimi", dish: "sashimi", isOptedOut: false },
+	{ creator: CREATORS[1], photo: "d-nabe", dish: "nabe", isOptedOut: true },
+	{ creator: CREATORS[5], photo: "d-yakitori", dish: "yakitori", isOptedOut: null },
+];
+
+/** 一般向けのアプリと同じ API で投稿する。«PR» の付いた投稿が既にあれば何もしない */
+async function addPosts({ key, restaurantId }: Shop, password: string): Promise<number> {
+	const base = `${required("API_BASE_URL").replace(/\/$/, "")}/v1`;
+	const clientOf = async (email: string) => {
+		const token = await signIn(email, password);
+		return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+			const response = await fetch(`${base}${path}`, {
+				method,
+				headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+				body: body === undefined ? undefined : JSON.stringify(body),
+			});
+			const text = await response.text();
+			if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${text.slice(0, 300)}`);
+			return JSON.parse(text).data as T;
+		};
+	};
+	const read = await clientOf(POSTS[0].creator.email);
+	const { data: posts } = await read<QueryRestaurantDishMediaResponse>(
+		"GET",
+		`/restaurants/${restaurantId}/dish-media`,
+	);
+	if (posts.some(({ dish_media }) => dish_media.sponsorship)) return 0;
+	for (const { creator, photo, dish, isOptedOut } of POSTS) {
+		const call = await clientOf(creator.email);
+		const { putUrl, objectPath } = await call<CreateUserUploadSignedUrlResponse>("POST", "/user-uploads/signed-url", {
+			mimeType: "image/webp",
+			baseFileName: photo,
+		});
+		const sent = await fetch(putUrl, {
+			method: "PUT",
+			headers: { "content-type": "image/webp" },
+			body: new Uint8Array(picture(photo)),
+		});
+		if (!sent.ok) throw new Error(`投稿の写真を送れません: ${sent.status}`);
+		const { id: dishId } = await call<CreateDishResponse>("POST", "/dishes", {
+			restaurantId,
+			dishCategoryId: postCategoryIdOf(dish),
+		});
+		await call("POST", "/dish-media", {
+			dishId,
+			mediaPath: objectPath,
+			thumbnailPath: objectPath,
+			mediaType: "image",
+			...(isOptedOut !== null && { campaign: { id: campaignIdOf(key, "active"), isOptedOut } }),
+		});
+	}
+	return POSTS.length;
+}
+
 async function main(): Promise<void> {
 	const [owner] = MEMBERS;
-	const token = await signIn(owner.email, required("SEED_LOGIN_PASSWORD"));
+	const password = required("SEED_LOGIN_PASSWORD");
+	const token = await signIn(owner.email, password);
 	for (const shop of SHOPS) {
 		const { items, courses, photos } = await addPhotos(shop, token);
 		console.log(`${shop.name}: 品 ${items}・コース ${courses}・店の写真 ${photos} に付けました`);
 	}
+	const [shop] = SHOPS;
+	console.log(`${shop.name}: 投稿の募集に ${await addPosts(shop, password)} 件投稿しました`);
 }
 
 main().catch((error: Error) => {

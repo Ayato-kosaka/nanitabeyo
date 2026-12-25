@@ -10,7 +10,6 @@ import { addDays } from "@shared/domain/serviceDate";
 import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
 import { hashSecret } from "../../../api/src/core/business/secrets";
-import { DEVELOPMENT_ADS_RULE } from "../../../api/test/integration/support/ads-rule";
 import { MEMBERS, ORGANIZATION_ID, randomOf, seedId } from "./ids";
 import type { Shop } from "./shops";
 
@@ -290,13 +289,8 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 	});
 }
 
-/** 広告の数字。投稿は一般向けの画面に出さない（消した扱い） */
-export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
-	const ruleId = seedId(`ads:rule:${DEVELOPMENT_ADS_RULE.version}`);
-	await tx.rule_versions.createMany({
-		data: { ...DEVELOPMENT_ADS_RULE, id: ruleId, valid_from: new Date("2026-01-02") },
-		skipDuplicates: true,
-	});
+/** 投稿ごとの日別の集計（分析の画面）。投稿は一般向けの画面に出さない（消した扱い） */
+export async function writePostMetrics(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
 	const categoryId = "seed-category";
 	await tx.dish_categories.createMany({
 		data: { id: categoryId, label_en: "Sample", labels: { ja: "見本" }, image_url: "", tags: [] },
@@ -320,37 +314,6 @@ export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordConte
 			deleted_at: new Date(nowMs),
 		})),
 		skipDuplicates: true,
-	});
-	const campaigns = [
-		{
-			title: "年末の宴会コースを知ってもらう",
-			message: "3 人以上の集まりで使える写真をお願いします",
-			status: "active",
-			from: -12,
-			to: 18,
-		},
-		{ title: "秋の新しいメニュー", message: null, status: "ended", from: -60, to: -20 },
-	].map(({ from, to, ...campaign }, index) => ({
-		...campaign,
-		id: seedId(`${shop.key}:campaign:${index}`),
-		store_id: shop.storeId,
-		restaurant_id: shop.restaurantId,
-		rule_version_id: ruleId,
-		budget_minor: 10_000,
-		charge_minor: 11_000,
-		starts_at: new Date(nowMs + from * DAY),
-		ends_at: new Date(nowMs + to * DAY),
-		created_by: owner.userId,
-	}));
-	await tx.campaigns.createMany({ data: campaigns });
-	await tx.campaign_posts.createMany({
-		data: campaigns.flatMap(({ id }) =>
-			posts.map((post, index) => ({
-				campaign_id: id,
-				dish_media_id: post,
-				creator_user_id: seedId(`user:creator:${index}`),
-			})),
-		),
 	});
 	const random = randomOf(`${shop.key}:metrics`);
 	// 前日までの 30 日分。当日はまだ集計していない
