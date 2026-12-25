@@ -49,6 +49,9 @@ export type SubmitResult =
 			reason: LedgerReason | { code: "permission_denied" | "not_loaded"; details: object; canOverride: false };
 	  };
 
+/** 断られた理由。台帳の決まりによるものに、権限と読み込み前を加えたもの */
+export type RefusalReason = Extract<SubmitResult, { ok: false }>["reason"];
+
 /** 送る前の下見。after は «送ったらこうなる» 台帳（どの卓に入るか・だれが動くか） */
 export type PreviewResult =
 	| { ok: true; warnings: readonly LedgerWarning[]; after: LedgerState }

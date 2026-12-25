@@ -21,4 +21,4 @@ export type { DayView, ReturnedChange, SeatMove, SyncNotice, UnsentKind } from "
 export { MAX_STOPS, mergeWindows, type StopWindow } from "./webStops";
 export { isShownOn, type NoteItem, type NotesView } from "./notes";
 export { GUEST_LIMIT, type GuestMatch, type LedgerReads, type ReservationLookup } from "./reads";
-export type { ConnectionStatus, MutationOutcome, PreviewResult, QueueItem, SubmitResult, SyncStatus } from "./types";
+export type { ConnectionStatus, MutationOutcome, PreviewResult, QueueItem, RefusalReason, SubmitResult, SyncStatus } from "./types";
