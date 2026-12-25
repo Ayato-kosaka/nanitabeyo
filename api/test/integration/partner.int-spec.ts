@@ -267,8 +267,9 @@ describe('接続と接続キー', () => {
   });
 
   it('上限を超えて呼ぶと 429 と、待つ秒数を返す', async () => {
+    // 上限は時間とともに戻る。混んだ台で処理に数秒かかっても、上限を超える件数にする
     const replies = await Promise.all(
-      Array.from({ length: 45 }, () => pos('get', '/v1/partner/connection')),
+      Array.from({ length: 150 }, () => pos('get', '/v1/partner/connection')),
     );
     expect(replies.some((reply) => reply.code === 'rate_limited')).toBe(true);
   });
