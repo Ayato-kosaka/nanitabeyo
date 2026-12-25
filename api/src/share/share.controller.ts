@@ -154,17 +154,18 @@ export class ShareController {
   }
 
   /**
-   * `preview_image_path` を、実際に取得できる URL へ変換する。
+   * 共有カードの画像を、実際に取得できる URL へ変換する。
    *
    * 署名が要るのは GCS オブジェクトのときだけ。判定は `share-image.ts` に集約している。
    */
   private async resolveImageUrl(record: ShareLinkRecord): Promise<string> {
-    const direct = toDirectImageUrl(record.preview_image_path);
+    const path = await this.shareLinks.previewImagePathOf(record);
+    const direct = toDirectImageUrl(path);
     if (direct) return direct;
 
     try {
       return await this.storage.generateSignedUrl(
-        record.preview_image_path,
+        path,
         OG_IMAGE_SIGNED_URL_TTL_SECONDS,
       );
     } catch (error) {

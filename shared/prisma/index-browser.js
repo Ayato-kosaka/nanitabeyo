@@ -257,7 +257,8 @@ exports.Prisma.Dish_mediaScalarFieldEnum = {
   media_processing_status: 'media_processing_status',
   thumbnail_processing_status: 'thumbnail_processing_status',
   render_type: 'render_type',
-  deleted_at: 'deleted_at'
+  deleted_at: 'deleted_at',
+  owner_store_id: 'owner_store_id'
 };
 
 exports.Prisma.Dish_media_analysis_resultsScalarFieldEnum = {

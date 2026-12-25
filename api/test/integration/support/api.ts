@@ -19,6 +19,8 @@ export type Reply<T = any> = {
   data: T;
   /** 失敗のときの code */
   code: string | null;
+  /** 転送（302 など）の先 */
+  location: string | null;
   body: any;
 };
 /** 1 人（または 1 台）ぶんの «API を呼ぶ人»。画面と同じ見出しを付ける */
@@ -77,6 +79,7 @@ export async function startTestApi(
           status: response.status,
           data: json?.success ? json.data : json,
           code: json?.errorCode ?? json?.code ?? null,
+          location: response.headers.location ?? null,
           body: json,
         };
       },

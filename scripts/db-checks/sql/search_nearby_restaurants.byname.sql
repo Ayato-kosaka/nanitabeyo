@@ -56,7 +56,7 @@ WITH
           (
             SELECT COUNT(*)::int
             FROM dishes d2
-            JOIN dish_media dm2 ON dm2.dish_id = d2.id AND dm2.deleted_at IS NULL
+            JOIN dish_media dm2 ON dm2.dish_id = d2.id AND dm2.deleted_at IS NULL AND dm2.owner_store_id IS NULL
             WHERE d2.restaurant_id = b.id
           ) AS post_count,
           bid.total_cents,

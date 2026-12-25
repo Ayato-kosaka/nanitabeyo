@@ -148,20 +148,14 @@ export function AddPostSheet({
 							}}
 						/>
 						{!isCategoryKnown && (
-							<div>
-								<CategoryField
-									value={category}
-									onChange={(next) => {
-										setCategory(next);
-										setIsCategoryMissing(false);
-									}}
-								/>
-								{isCategoryMissing && (
-									<p role="alert" className="pt-1.5 text-note font-semibold text-danger">
-										{t("needCategory")}
-									</p>
-								)}
-							</div>
+							<CategoryField
+								value={category}
+								error={isCategoryMissing ? t("needCategory") : null}
+								onChange={(next) => {
+									setCategory(next);
+									setIsCategoryMissing(false);
+								}}
+							/>
 						)}
 					</>
 				)}

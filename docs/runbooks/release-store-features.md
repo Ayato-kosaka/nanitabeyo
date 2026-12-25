@@ -1,6 +1,6 @@
 # 店の機能を本番へ出す順番
 
-2 つの便がある。**A** は一般向けアプリと web の店の画面（店詳細・情報の報告・営業時間）、
+2 つの便がある（API を前の版へ戻すときの手順は C）。**A** は一般向けアプリと web の店の画面（店詳細・情報の報告・営業時間）、
 **B** は店向けの web（`app-business`）を初めて出すとき。読者はリリースの担当者。
 どのブランチから出すかは [deploy-branches.md](../specs/deploy-branches.md) が正で、ここには書かない。
 
@@ -29,7 +29,7 @@ A6 営業時間のデータ ──▶ A7 DB: 古い列を消す（戻せない�
 | --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
 | A1  | **承認** | `20260924T0000_relax_restaurants_address_components.sql` **だけ**を流す                                                                                                                 | 新しい店の登録が全部失敗する          | 既定値を外す                                    |
 | A2  | **承認** | `20260924T0200_create_restaurant_reports.sql` **だけ**を流す。間の `T0100` は列を消すので**一緒に流さない**                                                                             | 「この情報が違う」の送信が 500        | 空の表を消す                                    |
-| A3  |          | `api-deploy.yml`（`target=production`）。«DB に足りているか» の検査が A1・A2 の漏れをここで止める                                                                                       | A5 の報告のボタンが見えるのに送れない | 前のリビジョンへ 100%                           |
+| A3  |          | `api-deploy.yml`（`target=production`）。«DB に足りているか» の検査が A1・A2 の漏れをここで止める                                                                                       | A5 の報告のボタンが見えるのに送れない | 前のリビジョンへ 100%（写真があれば C が先）    |
 | A4  |          | main を PR で `web` へ → `firebase-hosting-deploy.yml`（`target=production`）                                                                                                           | A6 で古い営業時間の見た目が出る       | 1 つ前の版で出し直す                            |
 | A5  |          | main を PR で `release/X.Y` へ → `audit-ota-inputs.sh` で配れる変更か確かめる → `eas-update.yml`（`channel=production`）                                                                | —                                     | 1 つ前の版で配り直す                            |
 | A6  | **承認** | 営業時間のデータを入れる。**入れる道具がまだ無い**（いまの 2 本は本番を拒否する）。できるまでこの段は飛ばす。入れると、時間外と分かった店が検索から外れる。前後 1 週間の 0 件率を比べる | —                                     | `source` が `osm` と `official_site` の行を消す |
@@ -75,10 +75,44 @@ gh workflow run restaurant-reports-file.yml --ref main -f target=production -f m
 | B5  |          | iPad の実機で、予約を入れる → 動かす → 来店 → 退店 → 電波を切って同じことをする、まで通す                                                                                     |
 | B6  | **承認** | 本番のサイト名とドメイン、公開する日。ここで業務の表を本番に作ることも 1 本ごとに決めてもらう                                                                                 |
 | B7  | **画面** | 本番のサイトを作る。GitHub の環境 `production` の Variables に `BUSINESS_HOSTING_SITE`（独自ドメインを付けたら `BUSINESS_WEB_URL` も）。B3 と同じ登録を本番のログインの設定へ |
-| B8  |          | DB → `api-deploy.yml`（`production`）→ `business-web-deploy.yml`（`production`）。出した直後に、配信の決まりと `@smoke` の通しが本物の URL へ走る                             |
+| B8  |          | DB → `api-deploy.yml`（`production`）→ `business-web-deploy.yml`（`production`）。出した直後に、配信の決まりと `@smoke` の通しが本物の URL へ走る。API を戻すときは C が先    |
 
 ほかの会社の画面に台帳を埋め込むときは、環境の変数 `BUSINESS_EMBED_ANCESTORS` に親ページのオリジンを入れて
 `business-web-deploy.yml` を流し直す。未設定なら、どこにも埋め込めない。
+
+## C. 店舗が登録した写真があるときに、API を前の版へ戻す
+
+`dish_media.owner_store_id` を参照しない版（[#2247](https://github.com/Ayato-kosaka/nanitabeyo/issues/2247) より前）は、
+店舗が登録した写真を、外部から取り込んだ写真として扱う。公開を停止したメニューや、非表示の品目の写真も表示される。
+そのため、**API の通信を前の版へ切り替える前に**、店舗の写真を一般向けの表示から外す。
+
+1. **画面** «外す SQL» を、Supabase の SQL Editor で実行する
+2. API の通信を前の版へ切り替える
+3. **画面** «外す SQL» をもう一度実行する（1 と 2 の間に登録された写真を外す。何度実行しても結果は変わらない）
+4. 新しい版へ戻すときは、API の通信を新しい版へ切り替える
+5. **画面** 切り替えの直後に «復元する SQL» を実行する。4 より先に実行すると、前の版が写真を表示する。
+   実行するまでの間に店舗が品目を保存すると、その品目から写真が外れる
+
+削除日時の `2000-01-01T00:00:00Z` は、この手順で外した写真の記録である。`now()` を使うと、運営が掲載を停止した写真や
+店舗が外した写真と区別できず、復元のときに再び掲載される。どちらの SQL も、行と画像を削除しない。
+
+<!-- sql:hide-store-photos -->
+
+```sql
+-- 外す SQL
+UPDATE public.dish_media
+SET deleted_at = '2000-01-01T00:00:00Z', updated_at = now(), lock_no = lock_no + 1
+WHERE owner_store_id IS NOT NULL AND deleted_at IS NULL;
+```
+
+<!-- sql:restore-store-photos -->
+
+```sql
+-- 復元する SQL
+UPDATE public.dish_media
+SET deleted_at = NULL, updated_at = now(), lock_no = lock_no + 1
+WHERE owner_store_id IS NOT NULL AND deleted_at = '2000-01-01T00:00:00Z';
+```
 
 ## 出したあと
 

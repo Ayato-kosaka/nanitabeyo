@@ -31,6 +31,10 @@ const MIN_SLOT_WIDTH = 24;
 // disabled にすると、選択した直後にフォーカスが外れ、キーボードの操作が先頭へ戻る
 const disabled = "aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 
+/** 計測（public/lp-measure.js）へ渡す */
+const record = (id: DemoAction | "undo") =>
+	document.dispatchEvent(new CustomEvent("lp", { detail: { name: "demo_action", id } }));
+
 export function DemoLedger() {
 	const [start] = useState(initialBoard);
 	const [steps, setSteps] = useState<readonly DemoStep[]>([]);
@@ -66,12 +70,14 @@ export function DemoLedger() {
 	}, [turn, movedId]);
 	const perform = (action: DemoAction) => {
 		if (steps.some((step) => step.action === action)) return;
+		record(action);
 		setSteps([...steps, apply(state, action, turn)]);
 		setTurn(turn + 1);
 		setIsUndone(false);
 	};
 	const goBack = () => {
 		if (!last) return;
+		record("undo");
 		const before = steps.slice(0, -1);
 		const restored = undo(last, turn);
 		// 1 つ前の操作の結果として表示を続ける。その操作で移動した予約の表示も戻る

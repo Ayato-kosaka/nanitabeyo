@@ -72,7 +72,7 @@ const combine = (heads: string, tails: string) =>
 const KANA_HEADS = `${combine(NAME_BASES, "カナ,かな,フリガナ,ふりがな,ヨミ,よみ,ヨミガナ,よみがな,読み")},カナ,かな,フリガナ,ふりがな,ヨミガナ,よみがな,読み`;
 
 const NOTE_WORDS =
-	"メモ,備考,備考欄,備考1,特記事項,店舗メモ,店内メモ,社内メモ,スタッフメモ,管理メモ,内部メモ,コメント,注意事項,その他,note,notes,memo,remarks,comment,comments";
+	"メモ,備考,備考欄,備考1,特記事項,特記,店舗メモ,店内メモ,社内メモ,スタッフメモ,管理メモ,内部メモ,コメント,注意事項,その他,note,notes,memo,remarks,comment,comments";
 
 const person: readonly FieldDefinition[] = [
 	{

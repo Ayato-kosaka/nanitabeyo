@@ -1,6 +1,7 @@
 import type { MenuDetail } from "@shared/contracts/menus";
 import { MENU_KINDS } from "@shared/domain/menu";
 import { useState } from "react";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useT } from "../../lib/i18n";
 import { Button, Checkbox, DateField, Field, FormStack, Input, Select, Sheet, showToast, Textarea } from "../../ui";
 import { useMenuActions } from "./api";
@@ -27,7 +28,7 @@ export function MenuInfoSheet({ detail, onClose }: { detail: MenuDetail; onClose
 	const isReversed = validFrom !== null && validUntil !== null && validFrom > validUntil;
 	const save = async () => {
 		setHasTried(true);
-		if (isNameMissing || isReversed) return;
+		if (isNameMissing || isReversed) return focusFirstInvalid("[role=dialog]");
 		const { kind, ...rest } = draft;
 		const result = await send("PATCH", `/menus/${menu.id}`, {
 			...rest,
@@ -83,7 +84,12 @@ export function MenuInfoSheet({ detail, onClose }: { detail: MenuDetail; onClose
 						onChange={(event) => set({ description: event.target.value })}
 					/>
 				</Field>
-				<div role="group" aria-label={t("infoPeriod")} className="flex flex-col gap-1">
+				<div
+					role="group"
+					aria-label={t("infoPeriod")}
+					tabIndex={-1}
+					data-invalid={isReversed}
+					className="flex flex-col gap-1 outline-none">
 					<span className="text-body font-semibold">{t("infoPeriod")}</span>
 					<p className="text-note text-ink-3">{t("infoPeriodHint")}</p>
 					{day("validFrom", "infoFrom")}

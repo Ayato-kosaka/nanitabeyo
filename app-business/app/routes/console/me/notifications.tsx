@@ -99,7 +99,7 @@ export default function MyNotificationsScreen() {
 									}
 									description={
 										<span className="flex flex-col">
-											{item.body && <span className="text-ink-2">{item.body}</span>}
+											{item.body && <span className="whitespace-pre-line text-ink-2">{item.body}</span>}
 											<span>{[when.dateTime(item.createdAt), item.storeName ?? item.organizationName].join("・")}</span>
 										</span>
 									}

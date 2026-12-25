@@ -13,7 +13,12 @@
 -- - 価格は店が入れた表示用の値。会計の正は POS 側で、ここではない。税率は payments.tax_rates から引き、
 --   «店内 / 持ち帰り / 配達» と «酒か» で決まる（店に税率を選ばせない）。
 -- - 言語ごとの文は translations に {"en": {"name": "", "description": ""}} の形で持つ。日本語は列が正。
--- - 公式 SNS 動画とのリンクは、既に投稿として取り込まれた `dish_media` を指す（動画の実体を二重に持たない）。
+-- - メニューの写真は、利用者の投稿と同じ `dish_media` に置き、restaurant_menu_item_media で品目と対応させる。
+--   品目の料理カテゴリーから dishes（店舗 × 料理カテゴリー）が決まり、店舗提案にそのまま表示される。
+--   店舗が登録した写真かどうかは dish_media.owner_store_id で判定する。表示してよいかは、メニューの公開・
+--   品目の非表示・品切れから読み取り時に判定し、dish_media には複製しない（usable-dish-media-filter.ts）。
+-- - 公式 SNS 動画とのリンクも同じ表で、既に投稿として取り込まれた `dish_media` を指す（実体を二重に持たない）。
+-- - restaurant_photos は店舗の外観・内観など、任意で登録するものだけを置く。料理の写真は置かない。
 -- ==============================================================================
 
 CREATE TABLE IF NOT EXISTS restaurant_menus (
@@ -71,6 +76,7 @@ CREATE TABLE IF NOT EXISTS restaurant_menu_items (
   -- 酒は持ち帰りでも税率が変わらない
   is_alcohol       boolean NOT NULL DEFAULT false,
   price_note       text NULL CHECK (price_note IS NULL OR char_length(price_note) <= 50),
+  -- 廃止。写真は restaurant_menu_item_media → dish_media に置く。どの版の API も使わなくなってから列を削除する
   image_path       text NULL,
   -- 空の一覧だけでは «入っていない» と «まだ調べていない» を区別できず、客の命に関わる。
   -- 店が確かめるまで unchecked のままにし、客には «お店に確認してください» と出す
@@ -91,7 +97,8 @@ CREATE TABLE IF NOT EXISTS restaurant_menu_items (
   serve_from_minute  integer NULL CHECK (serve_from_minute IS NULL OR serve_from_minute BETWEEN 0 AND 2160),
   serve_until_minute integer NULL CHECK (serve_until_minute IS NULL OR serve_until_minute BETWEEN 0 AND 2160),
   translations     jsonb NOT NULL DEFAULT '{}'::jsonb,
-  -- 一般向けの «料理カテゴリー» との対応。付いていると、その料理で探した人に店の写真で出せる
+  -- 一般向けの料理カテゴリー。写真を店舗提案に表示する料理は、これで決まる。未設定のまま持てるのは
+  -- 下書きだけで、公開は API が拒否する（取り込んだ下書きと、カテゴリーの統廃合のため NULL を許す）
   dish_category_id text NULL REFERENCES dish_categories(id) ON DELETE SET NULL,
   sort_order       integer NOT NULL DEFAULT 0,
   deleted_at       timestamptz NULL,
@@ -123,10 +130,11 @@ CREATE TABLE IF NOT EXISTS restaurant_menu_item_options (
 );
 CREATE INDEX IF NOT EXISTS idx_restaurant_menu_item_options_item ON restaurant_menu_item_options (menu_item_id, kind, sort_order);
 
--- 品と投稿（公式 SNS 動画・店の動画）のリンク
+-- 品目と dish_media の対応。店舗が登録した写真と、取り込んだ SNS 投稿
 CREATE TABLE IF NOT EXISTS restaurant_menu_item_media (
   menu_item_id   uuid NOT NULL REFERENCES restaurant_menu_items(id) ON DELETE CASCADE,
   dish_media_id  uuid NOT NULL REFERENCES dish_media(id) ON DELETE CASCADE,
+  -- 写真の表示順。0 が先頭
   sort_order     integer NOT NULL DEFAULT 0,
   linked_by      uuid NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
@@ -176,12 +184,12 @@ CREATE INDEX IF NOT EXISTS idx_restaurant_featured_media_restaurant
   ON restaurant_featured_media (restaurant_id, pinned_order) WHERE is_published;
 CREATE INDEX IF NOT EXISTS idx_restaurant_featured_media_media ON restaurant_featured_media (dish_media_id);
 
--- 店が登録した写真（外観・内観・料理など）
+-- 店舗の外観・内観など。登録は任意。料理の写真は dish_media に置く
 CREATE TABLE IF NOT EXISTS restaurant_photos (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id  uuid NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
   owner_store_id uuid NOT NULL,
-  kind           text NOT NULL DEFAULT 'interior' CHECK (kind IN ('cover', 'exterior', 'interior', 'food', 'menu', 'staff', 'other')),
+  kind           text NOT NULL DEFAULT 'interior' CHECK (kind IN ('cover', 'exterior', 'interior', 'staff', 'other')),
   image_path     text NOT NULL,
   width          integer NULL,
   height         integer NULL,
@@ -283,8 +291,8 @@ CREATE INDEX IF NOT EXISTS idx_restaurant_replies_review ON restaurant_replies (
 CREATE INDEX IF NOT EXISTS idx_restaurant_replies_restaurant ON restaurant_replies (restaurant_id);
 
 COMMENT ON TABLE restaurant_menus IS '店が登録したメニュー。画面は店舗向け、表示は一般向けの店ページ・予約ページ';
-COMMENT ON TABLE restaurant_menu_item_media IS '品と dish_media（公式 SNS 動画など）のリンク。動画の実体は dish_media 側';
-COMMENT ON TABLE restaurant_photos IS '店舗認証を通った店が登録した写真。ユーザー投稿の dish_media とは別';
+COMMENT ON TABLE restaurant_menu_item_media IS '品目と dish_media の対応。dish_media.owner_store_id があれば店舗が登録した写真、無ければ取り込んだ SNS 投稿など';
+COMMENT ON TABLE restaurant_photos IS '店舗が任意で登録する外観・内観などの写真。料理の写真は dish_media（owner_store_id あり）に置く';
 COMMENT ON TABLE restaurant_profiles IS '店が書いた紹介・設備・支払方法。オープンデータ由来の列は restaurants / restaurant_links 側';
 COMMENT ON TABLE restaurant_social_accounts IS '店の SNS の正。認証済みの店が保存したら、同じトランザクションで restaurant_links（source = owner）へ写す（一般向けのリンクはそちらを読む）';
 COMMENT ON TABLE restaurant_featured_media IS '店が自分のページに並べる投稿。social_account_id があれば公式。品とのリンクは restaurant_menu_item_media';
@@ -301,3 +309,26 @@ ALTER TABLE restaurant_photos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE restaurant_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE restaurant_news ENABLE ROW LEVEL SECURITY;
 ALTER TABLE restaurant_replies ENABLE ROW LEVEL SECURITY;
+
+-- ==============================================================================
+-- dish_media に、店舗が登録した写真の登録元を足す
+-- ==============================================================================
+-- user_id（投稿した利用者）とは別の列にする。店舗自身の写真を利用者の投稿と区別して表示するためと、
+-- 担当者の退会で写真が消えないようにするため。business.stores への外部キーを張らない理由は冒頭と同じ
+ALTER TABLE dish_media ADD COLUMN IF NOT EXISTS owner_store_id uuid NULL;
+ALTER TABLE dish_media DROP CONSTRAINT IF EXISTS dish_media_owner_check;
+ALTER TABLE dish_media ADD CONSTRAINT dish_media_owner_check
+  CHECK (user_id IS NULL OR owner_store_id IS NULL) NOT VALID;
+ALTER TABLE dish_media VALIDATE CONSTRAINT dish_media_owner_check;
+CREATE INDEX IF NOT EXISTS idx_dish_media_owner_store ON dish_media (owner_store_id) WHERE owner_store_id IS NOT NULL;
+COMMENT ON COLUMN dish_media.owner_store_id IS '店舗が登録した写真の登録元（business.stores.id）。NULL は利用者の投稿・SNS・Google の取り込み。user_id と両方は入らない';
+
+-- ==============================================================================
+-- この表を先に作った環境（開発）を、上の定義にそろえる
+-- ==============================================================================
+-- 料理・メニュー表の写真は、行と画像を残したまま «その他»・非公開にする
+ALTER TABLE restaurant_photos DROP CONSTRAINT IF EXISTS restaurant_photos_kind_check;
+UPDATE restaurant_photos SET kind = 'other', is_published = false WHERE kind IN ('food', 'menu');
+ALTER TABLE restaurant_photos ADD CONSTRAINT restaurant_photos_kind_check
+  CHECK (kind IN ('cover', 'exterior', 'interior', 'staff', 'other')) NOT VALID;
+ALTER TABLE restaurant_photos VALIDATE CONSTRAINT restaurant_photos_kind_check;

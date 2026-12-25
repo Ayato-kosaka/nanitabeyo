@@ -31,11 +31,22 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import type { Prisma } from '../../../../../shared/prisma/client';
 import { linkedRestaurant } from '../media/photos.service';
 import { lockMenus, MenuPublisher } from './menu-publisher';
 import { MenuReader, toSection } from './menu-reader';
 
 const YEAR_MS = 366 * 86_400_000;
+/** お客様に表示する品目のうち、料理カテゴリーが未設定のもの */
+export const UNCATEGORIZED = {
+  deleted_at: null,
+  is_hidden: false,
+  dish_category_id: null,
+} as const;
+/** 公開中か公開予約中のメニュー。ここに追加した品目は、公開の操作を経ずにお客様に表示される */
+export const PUBLISHED_OR_SCHEDULED = {
+  OR: [{ is_published: true }, { publish_at: { not: null } }],
+} satisfies Prisma.restaurant_menusWhereInput;
 
 /** #2197 メニュー・区分・公開。品は MenuItemsService */
 @Injectable()
@@ -265,6 +276,15 @@ export class MenusService {
         where: { menu_id: menuId, deleted_at: null, is_hidden: false },
       });
       if (shown === 0) throw unprocessable('MENU_EMPTY');
+      const uncategorized = await tx.restaurant_menu_items.findMany({
+        where: { ...UNCATEGORIZED, menu_id: menuId },
+        orderBy: { sort_order: 'asc' },
+        select: { id: true },
+      });
+      if (uncategorized.length > 0)
+        throw unprocessable('MENU_NEEDS_CATEGORY', undefined, {
+          itemIds: uncategorized.map((item) => item.id),
+        });
       if (publishAtMs === null || publishAtMs <= now) {
         return this.publisher.publishIn(
           tx,

@@ -167,6 +167,39 @@ test("卓が未定の予約をお通しするときは、卓を選択してそ�
 	expect(types(store)).toEqual(["reservation.action"]);
 });
 
+test("予約の卓を使用中のときは、通知から空いている卓を選択してお通しする", async ({ page }, { project }) => {
+	test.skip(project.name === "phone", "内容は同じため、幅の広い画面で確認する");
+	const one = ledgerOf("one");
+	const [booked] = Object.values(one.reservations);
+	const row = { ...booked!, guestName: "見本 九郎", partySize: 2 };
+	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row } } });
+	const namesOf = (id: string) => store.state.seats[id]!.map((seat) => store.state.tables[seat.tableId]!.name);
+	const [usual] = namesOf(row.id);
+	// 予約の時刻より前から、同じ卓を使用不可にしている
+	const nowMs = store.nowMs();
+	const startMs = Math.min(nowMs, row.startMs) - 60_000;
+	const { state } = store;
+	const blockId = crypto.randomUUID();
+	const tableId = state.seats[row.id]![0]!.tableId;
+	const endMs = Math.max(nowMs, row.startMs) + 60_000;
+	store.state = {
+		...state,
+		blocks: { [blockId]: { id: blockId, tableId, startMs, endMs, seriesId: null, reason: null } },
+	};
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await ledger.press("見本 九郎", "お通しする");
+	await page.getByTestId("toast").getByRole("button", { name: "卓を選択する" }).click();
+	const picker = page.getByRole("dialog", { name: "見本 九郎 様の卓を選択" });
+	await expect(picker).toBeVisible();
+	if (process.env.SHOTS) await page.screenshot({ path: `shots/reservation/${project.name}-seat-elsewhere.png` });
+	const other = usual === "T1" ? "T2" : "T1";
+	await picker.getByRole("button", { name: new RegExp(`^${other}\\s`) }).click();
+	await expect(picker).toBeHidden();
+	await expect.poll(() => rowsOf(store)[0]!.status).toBe("seated");
+	expect(namesOf(row.id)).toEqual([other]);
+});
+
 test("予約一覧は、暗い配色の端末でも白い紙に収まる形で印刷できる", async ({ page }, { project }) => {
 	test.skip(project.name === "phone", "印刷の内容は画面の幅によらない");
 	const store = await openStore(page, { theme: "dark" });

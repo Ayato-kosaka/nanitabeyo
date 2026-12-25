@@ -79,9 +79,10 @@ const envSchema = z.object({
     .string()
     .default('5000')
     .transform((v) => Number(v)),
+  // DB が戻ってから書き込みを再開するまでの、最も長い待ち時間になる
   PRISMA_OPEN_CAP_MS: z
     .string()
-    .default('120000')
+    .default('15000')
     .transform((v) => Number(v)),
   PRISMA_MAX_RETRIES: z
     .string()
@@ -191,7 +192,7 @@ const envSchema = z.object({
    */
   STATIC_MASTER_PUBLISH_DIR_PATH: z.string().optional(),
   /**
-   * #2194 店が上げた画像を、公開用のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
+   * #2194 画像を、GCS のバケットではなく手元のフォルダに置く（手元の起動・結合テスト用）。
    * 本番では効かない。`BUSINESS_MEDIA_BASE_URL` は画像の URL の前半（未設定なら公開用の CDN）。
    */
   BUSINESS_MEDIA_LOCAL_DIR: z.string().optional(),

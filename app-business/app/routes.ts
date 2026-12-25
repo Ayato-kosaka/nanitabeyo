@@ -13,6 +13,9 @@ export default [
 	route("flow", "routes/lp/flow.tsx"),
 	route("terms", "routes/lp/terms.tsx"),
 	route("privacy", "routes/lp/privacy.tsx"),
+	route("tokushoho", "routes/lp/tokushoho.tsx"),
+	route("robots.txt", "routes/lp/robots.ts"),
+	route("sitemap.xml", "routes/lp/sitemap.ts"),
 	route("404", "routes/not-found-static.tsx"),
 
 	// 入る前
@@ -123,11 +126,13 @@ export default [
 	route("ops", "routes/ops/layout.tsx", [
 		index("routes/ops/verifications.tsx"),
 		route("reviews", "routes/ops/reviews.tsx"),
+		route("contents", "routes/ops/contents.tsx"),
 		route("leads", "routes/ops/leads.tsx"),
 		route("ads", "routes/ops/ads.tsx"),
 		route("ads/:campaignId", "routes/ops/ad.tsx"),
 		route("billing", "routes/ops/billing.tsx"),
 		route("support", "routes/ops/support.tsx"),
+		route("shared", "routes/ops/shared.tsx"),
 		route("announcements", "routes/ops/announcements.tsx"),
 	]),
 

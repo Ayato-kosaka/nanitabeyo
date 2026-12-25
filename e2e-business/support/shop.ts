@@ -22,6 +22,9 @@ function idOf(n: number): string {
 }
 const SQUARE =
 	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b98a5a'/%3E%3C/svg%3E";
+/** 料理の写真は 9:16 で返る */
+const PORTRAIT =
+	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='16'%3E%3Crect width='9' height='16' fill='%23b98a5a'/%3E%3C/svg%3E";
 const image: StoreImage = {
 	path: `local/store-media/${idOf(1)}/${idOf(1)}/x50y50`,
 	focal: { x: 50, y: 50 },
@@ -43,7 +46,7 @@ const itemOf = (index: number, sectionId: string): MenuItem => ({
 	priceIncludesTax: true,
 	isAlcohol: false,
 	priceNote: null,
-	image: index % 2 === 0 ? image : null,
+	photos: index % 2 === 0 ? [{ id: idOf(20000 + index), thumbnailUrl: PORTRAIT, imageUrl: PORTRAIT }] : [],
 	allergenStatus: "unchecked",
 	allergens: [],
 	mayContain: [],
@@ -55,7 +58,7 @@ const itemOf = (index: number, sectionId: string): MenuItem => ({
 	serveFromMinute: null,
 	serveUntilMinute: null,
 	translations: {},
-	dishCategory: null,
+	dishCategory: index % 80 === 7 ? null : { id: "yakitori", name: "焼き鳥" },
 	options: [],
 	sortOrder: index,
 	lockNo: 0,
@@ -74,6 +77,7 @@ const menuOf = (n: number, part: Partial<MenuSummary>): MenuSummary => ({
 	itemCount: 200,
 	soldOutCount: 1,
 	unpricedCount: 22,
+	uncategorizedCount: 3,
 	allergenUncheckedCount: 200,
 	updatedMs: NOW_MS - DAY_MS,
 	lockNo: 0,
@@ -142,7 +146,7 @@ const courses = (count: number): CourseList => ({
 
 const photoOf = (index: number): StorePhoto => ({
 	id: idOf(3000 + index),
-	kind: index === 0 ? "exterior" : index % 3 === 0 ? "interior" : "food",
+	kind: index === 0 ? "exterior" : index % 3 === 0 ? "interior" : "staff",
 	image: { ...image, thumbUrl: `${SQUARE}#${index}` },
 	width: 1600,
 	height: 1200,

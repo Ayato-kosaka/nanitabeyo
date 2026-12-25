@@ -1,4 +1,5 @@
 import { MENU_ID } from "./shop";
+import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { ledgerOf, type LedgerKind } from "./store";
 import { CALL_ID } from "./voice";
@@ -340,6 +341,69 @@ export const SCREENS: readonly Screen[] = [
 			empty: /この期間の予約はありません/,
 			one: /1組/,
 			many: /612組/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "day-report",
+		path: "/reports/day",
+		see: {
+			empty: /この日の予約と来店はありません/,
+			one: /19時/,
+			many: /来店の記録がない予約が 3組あります/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "exports",
+		path: "/exports",
+		see: {
+			empty: /書き出しの履歴はまだありません/,
+			one: /月次の集計のため/,
+			many: /退会した担当者/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "ads",
+		path: "/ads",
+		features: [ADS_FEATURE],
+		see: {
+			empty: /募集はまだありません/,
+			one: /下書き/,
+			many: /お支払い待ち/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "ad-new",
+		path: "/ads/new",
+		features: [ADS_FEATURE],
+		see: {
+			empty: /公開中のメニューがありません/,
+			one: /季節の一品 1/,
+			many: /周辺 12店舗の予算の中央値/,
+			error: ERROR,
+			forbidden: FORBIDDEN,
+			offline: OFFLINE,
+		},
+	},
+	{
+		name: "ad",
+		path: "/ads/00000000-0000-4000-8000-000000000741",
+		features: [ADS_FEATURE],
+		see: {
+			empty: /審査へ提出してください/,
+			one: /参加した投稿はまだありません/,
+			many: /来店 1 件あたりの費用/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,

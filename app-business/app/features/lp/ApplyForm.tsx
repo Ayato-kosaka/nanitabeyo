@@ -52,7 +52,7 @@ const text = (props: ComponentProps<"input"> & Record<`data-${string}`, string>)
 
 export function ApplyForm() {
 	return (
-		<div className="mt-8 max-w-form">
+		<div>
 			<form
 				id="lead-form"
 				noValidate

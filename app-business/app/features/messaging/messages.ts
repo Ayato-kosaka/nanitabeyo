@@ -70,8 +70,8 @@ export const messagingMessages = defineMessages(
 		sending: "配信の設定",
 		broadcast: "一斉送信",
 		log: "送信履歴",
-		practiceTitle: "お試し中のため、お客様には届きません",
-		practiceBody: "メールと SMS は実際には送信せず、送信履歴だけを残します。",
+		practiceTitle: "お試し中のため、お客様には送信されません",
+		practiceBody: "メールと SMS は実際には送信せず、送信履歴のみを記録します。",
 		// 文面
 		kinds: "お知らせの種類",
 		channel: "送信方法",
@@ -94,7 +94,7 @@ export const messagingMessages = defineMessages(
 		saved: "保存しました。次の送信から反映されます",
 		test: "自分にテスト送信する",
 		tested: "{to}に送信しました",
-		testedPractice: "{to}への送信を記録しました（お試しのため届きません）",
+		testedPractice: "{to}への送信を記録しました（お試しのため、実際には送信されません）",
 		when: "送信日時",
 		status: "状態",
 		// 入力の誤り

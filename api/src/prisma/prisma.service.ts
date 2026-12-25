@@ -32,6 +32,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
   private circuitOpenUntil = 0;
   private consecutiveConnFails = 0;
+  private lastConnFailAt = -1;
 
   // シングルトンパターンで接続を再利用
   readonly prisma: PrismaClient;
@@ -174,9 +175,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private openCircuit() {
-    // 失敗回数に応じて開放時間を指数的に延ばす（ジッター付き）
+    // 続けて失敗した回数に応じて、控える時間を延ばす（ジッター付き）。2 回目の失敗が最短
     const base = Math.min(
-      env.PRISMA_OPEN_BASE_MS * 2 ** this.consecutiveConnFails,
+      env.PRISMA_OPEN_BASE_MS * 2 ** Math.max(0, this.consecutiveConnFails - 2),
       env.PRISMA_OPEN_CAP_MS,
     );
     const jitter = Math.floor(Math.random() * 1000);
@@ -238,6 +239,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       throw new Error('DB circuit open (temporarily unavailable)');
     }
 
+    const startedAt = performance.now();
     try {
       const schema = env.DB_SCHEMA;
       const res = await this.prisma.$transaction(
@@ -267,8 +269,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         // #2194 【バグ】ここで «未接続» と記録すると、戻す処理が無いため、一度の切断のあと
         // 再起動まで全ての書き込みが失敗する。切れた接続はプールが作り直すので、
         // 試行を控える時間（circuit）だけを設け、過ぎたら次の処理で接続を試みる。
-        // 1 回の切断で同時に失敗した処理は、まとめて 1 回と数える（控える時間が上限まで延びるため）
-        if (!this.isCircuitOpen()) {
+        // 前回の失敗より前に始まっていた処理は、同じ切断に巻き込まれたものであり、数えない。
+        // 数えると、DB がすぐ戻っても、処理中だった件数だけで全ての書き込みを断り始める
+        if (startedAt > this.lastConnFailAt) {
+          this.lastConnFailAt = performance.now();
           this.consecutiveConnFails++;
           if (this.consecutiveConnFails >= 2) this.openCircuit();
         }

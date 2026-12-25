@@ -7,7 +7,6 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { formatMinute } from "../../lib/time";
 import { Badge, Select } from "../../ui";
-import { StorePicture } from "../photos/StorePicture";
 import { menuMessages } from "./messages";
 import { money } from "./text";
 
@@ -80,9 +79,9 @@ function PublicItem({ item }: { item: PublicMenuItem }) {
 		),
 	].filter(Boolean);
 	return (
-		<li className="flex gap-3 py-2.5 [contain-intrinsic-size:auto_64px] [content-visibility:auto]">
+		<li className="flex gap-3 py-2.5 [contain-intrinsic-size:auto_120px] [content-visibility:auto]">
 			<div className={cx("flex min-w-0 flex-1 flex-col gap-0.5", item.isSoldOut && "text-ink-3")}>
-				<div className="flex items-baseline justify-between gap-3">
+				<div className="flex flex-wrap items-baseline justify-between gap-x-3">
 					<span className="text-body font-semibold">{item.name}</span>
 					<span className="shrink-0 text-body tabular-nums">{price}</span>
 				</div>
@@ -107,8 +106,17 @@ function PublicItem({ item }: { item: PublicMenuItem }) {
 					<p className="text-sub text-ink-3">{t("previewMayContain", { list: names(allergens.mayContain) })}</p>
 				)}
 			</div>
-			{item.image && (
-				<StorePicture image={item.image} className={cx("size-16 shrink-0 rounded-m", item.isSoldOut && "opacity-50")} />
+			{item.photos.length > 0 && (
+				<img
+					src={item.photos[0].thumbnailUrl}
+					alt=""
+					loading="lazy"
+					decoding="async"
+					className={cx(
+						"aspect-9/16 w-14 shrink-0 rounded-m bg-surface-2 object-cover",
+						item.isSoldOut && "opacity-50",
+					)}
+				/>
 			)}
 		</li>
 	);

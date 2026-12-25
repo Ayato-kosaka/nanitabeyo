@@ -456,6 +456,7 @@ export type Database = {
           media_path: string | null
           media_processing_status: string
           media_type: string
+          owner_store_id: string | null
           render_type: string
           thumbnail_path: string
           thumbnail_processing_status: string
@@ -472,6 +473,7 @@ export type Database = {
           media_path?: string | null
           media_processing_status: string
           media_type: string
+          owner_store_id?: string | null
           render_type?: string
           thumbnail_path: string
           thumbnail_processing_status: string
@@ -488,6 +490,7 @@ export type Database = {
           media_path?: string | null
           media_processing_status?: string
           media_type?: string
+          owner_store_id?: string | null
           render_type?: string
           thumbnail_path?: string
           thumbnail_processing_status?: string

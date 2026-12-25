@@ -6,6 +6,7 @@ import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { failureText } from "../../photos/failure";
 import { failureMessages } from "../../photos/messages";
+import { pickImages } from "../../photos/pick";
 import { sendImage } from "../../photos/upload";
 import { toDraftRow, type DraftRow } from "./draft";
 import { readingMessages } from "./messages";
@@ -48,6 +49,8 @@ export function useReading() {
 	const t = useT(readingMessages);
 	const failure = useT(failureMessages);
 	const [state, setState] = useState<Saved>(() => restore(store.id));
+	/** 直前に選択したうち、追加できなかった数 */
+	const [dropped, setDropped] = useState(0);
 	const files = useRef(new Map<string, File>());
 	const urls = useRef(new Set<string>());
 	useEffect(() => {
@@ -134,16 +137,15 @@ export function useReading() {
 		(chosen: Iterable<File>) => {
 			const used = state.photos.length;
 			const nextPage = Math.max(-1, ...state.photos.map((photo) => photo.page)) + 1;
-			const added = [...chosen]
-				.filter((file) => file.type.startsWith("image/"))
-				.slice(0, MAX_READING_PHOTOS - used)
-				.map((file, index): ReadingPhoto => {
-					const id = crypto.randomUUID();
-					const url = URL.createObjectURL(file);
-					files.current.set(id, file);
-					urls.current.add(url);
-					return { id, page: nextPage + index, url, state: "waiting", warnings: [] };
-				});
+			const picked = pickImages(chosen, MAX_READING_PHOTOS - used);
+			setDropped(picked.dropped);
+			const added = picked.images.map((file, index): ReadingPhoto => {
+				const id = crypto.randomUUID();
+				const url = URL.createObjectURL(file);
+				files.current.set(id, file);
+				urls.current.add(url);
+				return { id, page: nextPage + index, url, state: "waiting", warnings: [] };
+			});
 			if (added.length === 0) return;
 			setState((now) => ({ ...now, photos: [...now.photos, ...added] }));
 			void read(added);
@@ -152,6 +154,7 @@ export function useReading() {
 	);
 	return {
 		...state,
+		dropped,
 		isReading: state.photos.some((photo) => photo.state === "waiting" || photo.state === "reading"),
 		add,
 		retry: (photo: ReadingPhoto) => void read([photo]),
@@ -165,6 +168,7 @@ export function useReading() {
 			setState((now) => ({ ...now, rows: update(now.rows) })),
 		reset: () => {
 			files.current.clear();
+			setDropped(0);
 			setState(emptyState());
 		},
 	};

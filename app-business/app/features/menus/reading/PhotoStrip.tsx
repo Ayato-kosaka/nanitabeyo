@@ -3,6 +3,7 @@ import { ImagePlus, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { useT } from "../../../lib/i18n";
 import { Button, IconButton } from "../../../ui";
+import { photoMessages } from "../../photos/messages";
 import { readingMessages } from "./messages";
 import type { Reading } from "./useReading";
 
@@ -17,8 +18,14 @@ export function PickButton({
 	children: ReactNode;
 }) {
 	const t = useT(readingMessages);
+	const photoText = useT(photoMessages);
 	const input = useRef<HTMLInputElement>(null);
-	if (reading.photos.length >= MAX_READING_PHOTOS) return null;
+	const dropped = reading.dropped > 0 && (
+		<p role="alert" className="text-note font-semibold text-danger">
+			{photoText("dropped", { n: reading.dropped, max: MAX_READING_PHOTOS })}
+		</p>
+	);
+	if (reading.photos.length >= MAX_READING_PHOTOS) return dropped;
 	return (
 		<>
 			<input
@@ -40,6 +47,7 @@ export function PickButton({
 				onClick={() => input.current?.click()}>
 				{children}
 			</Button>
+			{dropped}
 		</>
 	);
 }

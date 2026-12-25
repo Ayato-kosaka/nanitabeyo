@@ -40,7 +40,7 @@ function readName(reader: RowReader, remarks: string[]): Pick<PersonFields, "nam
 	const parsed = parseName(rawName);
 	for (const fix of parsed.fixes) reader.note("fixed", "name", fix, rawName, parsed.name);
 	if (parsed.issue) reader.note("check", "name", parsed.issue, rawName, parsed.name);
-	if (parsed.rest) remarks.push(`名前の書き添え: ${parsed.rest}`);
+	if (parsed.rest) remarks.push(`名前の補足: ${parsed.rest}`);
 
 	const rawKana =
 		reader.get("name_kana") ||
@@ -83,7 +83,7 @@ function readPhone(reader: RowReader, options: PhoneOptions, remarks: string[]):
 			reader.note(PHONE_GUESSES.has(fix) ? "check" : "fixed", field, fix, raw, parsed.phones[0]?.e164 ?? null);
 		if (parsed.rest && !parsed.issue) {
 			reader.note("fixed", field, "phone_text_moved", raw, parsed.phones[0]?.e164 ?? null);
-			remarks.push(`電話の書き添え: ${parsed.rest}`);
+			remarks.push(`電話番号の補足: ${parsed.rest}`);
 		}
 		for (const phone of parsed.phones) if (!found.some(({ e164 }) => e164 === phone.e164)) found.push(phone);
 	}

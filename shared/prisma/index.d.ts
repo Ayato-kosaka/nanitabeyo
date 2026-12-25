@@ -493,6 +493,7 @@ export type import_jobs = $Result.DefaultSelection<Prisma.$import_jobsPayload>
  * Model inbound_events
  * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ * This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
  */
 export type inbound_events = $Result.DefaultSelection<Prisma.$inbound_eventsPayload>
 /**
@@ -33992,6 +33993,7 @@ export namespace Prisma {
     thumbnail_processing_status: string | null
     render_type: string | null
     deleted_at: Date | null
+    owner_store_id: string | null
   }
 
   export type Dish_mediaMaxAggregateOutputType = {
@@ -34009,6 +34011,7 @@ export namespace Prisma {
     thumbnail_processing_status: string | null
     render_type: string | null
     deleted_at: Date | null
+    owner_store_id: string | null
   }
 
   export type Dish_mediaCountAggregateOutputType = {
@@ -34026,6 +34029,7 @@ export namespace Prisma {
     thumbnail_processing_status: number
     render_type: number
     deleted_at: number
+    owner_store_id: number
     _all: number
   }
 
@@ -34055,6 +34059,7 @@ export namespace Prisma {
     thumbnail_processing_status?: true
     render_type?: true
     deleted_at?: true
+    owner_store_id?: true
   }
 
   export type Dish_mediaMaxAggregateInputType = {
@@ -34072,6 +34077,7 @@ export namespace Prisma {
     thumbnail_processing_status?: true
     render_type?: true
     deleted_at?: true
+    owner_store_id?: true
   }
 
   export type Dish_mediaCountAggregateInputType = {
@@ -34089,6 +34095,7 @@ export namespace Prisma {
     thumbnail_processing_status?: true
     render_type?: true
     deleted_at?: true
+    owner_store_id?: true
     _all?: true
   }
 
@@ -34193,6 +34200,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type: string
     deleted_at: Date | null
+    owner_store_id: string | null
     _count: Dish_mediaCountAggregateOutputType | null
     _avg: Dish_mediaAvgAggregateOutputType | null
     _sum: Dish_mediaSumAggregateOutputType | null
@@ -34229,6 +34237,7 @@ export namespace Prisma {
     thumbnail_processing_status?: boolean
     render_type?: boolean
     deleted_at?: boolean
+    owner_store_id?: boolean
     campaign_posts?: boolean | dish_media$campaign_postsArgs<ExtArgs>
     daily_metrics?: boolean | dish_media$daily_metricsArgs<ExtArgs>
     disclosures?: boolean | dish_media$disclosuresArgs<ExtArgs>
@@ -34264,6 +34273,7 @@ export namespace Prisma {
     thumbnail_processing_status?: boolean
     render_type?: boolean
     deleted_at?: boolean
+    owner_store_id?: boolean
     dishes?: boolean | dishesDefaultArgs<ExtArgs>
     users?: boolean | dish_media$usersArgs<ExtArgs>
   }, ExtArgs["result"]["dish_media"]>
@@ -34283,6 +34293,7 @@ export namespace Prisma {
     thumbnail_processing_status?: boolean
     render_type?: boolean
     deleted_at?: boolean
+    owner_store_id?: boolean
     dishes?: boolean | dishesDefaultArgs<ExtArgs>
     users?: boolean | dish_media$usersArgs<ExtArgs>
   }, ExtArgs["result"]["dish_media"]>
@@ -34302,9 +34313,10 @@ export namespace Prisma {
     thumbnail_processing_status?: boolean
     render_type?: boolean
     deleted_at?: boolean
+    owner_store_id?: boolean
   }
 
-  export type dish_mediaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "dish_id" | "user_id" | "media_path" | "media_type" | "thumbnail_path" | "created_at" | "updated_at" | "lock_no" | "video_duration_ms" | "media_processing_status" | "thumbnail_processing_status" | "render_type" | "deleted_at", ExtArgs["result"]["dish_media"]>
+  export type dish_mediaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "dish_id" | "user_id" | "media_path" | "media_type" | "thumbnail_path" | "created_at" | "updated_at" | "lock_no" | "video_duration_ms" | "media_processing_status" | "thumbnail_processing_status" | "render_type" | "deleted_at" | "owner_store_id", ExtArgs["result"]["dish_media"]>
   export type dish_mediaInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaign_posts?: boolean | dish_media$campaign_postsArgs<ExtArgs>
     daily_metrics?: boolean | dish_media$daily_metricsArgs<ExtArgs>
@@ -34370,6 +34382,7 @@ export namespace Prisma {
       thumbnail_processing_status: string
       render_type: string
       deleted_at: Date | null
+      owner_store_id: string | null
     }, ExtArgs["result"]["dish_media"]>
     composites: {}
   }
@@ -34824,6 +34837,7 @@ export namespace Prisma {
     readonly thumbnail_processing_status: FieldRef<"dish_media", 'String'>
     readonly render_type: FieldRef<"dish_media", 'String'>
     readonly deleted_at: FieldRef<"dish_media", 'DateTime'>
+    readonly owner_store_id: FieldRef<"dish_media", 'String'>
   }
     
 
@@ -236298,7 +236312,8 @@ export namespace Prisma {
     media_processing_status: 'media_processing_status',
     thumbnail_processing_status: 'thumbnail_processing_status',
     render_type: 'render_type',
-    deleted_at: 'deleted_at'
+    deleted_at: 'deleted_at',
+    owner_store_id: 'owner_store_id'
   };
 
   export type Dish_mediaScalarFieldEnum = (typeof Dish_mediaScalarFieldEnum)[keyof typeof Dish_mediaScalarFieldEnum]
@@ -240288,6 +240303,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFilter<"dish_media"> | string
     render_type?: StringFilter<"dish_media"> | string
     deleted_at?: DateTimeNullableFilter<"dish_media"> | Date | string | null
+    owner_store_id?: UuidNullableFilter<"dish_media"> | string | null
     campaign_posts?: Campaign_postsListRelationFilter
     daily_metrics?: Daily_metricsListRelationFilter
     disclosures?: DisclosuresListRelationFilter
@@ -240322,6 +240338,7 @@ export namespace Prisma {
     thumbnail_processing_status?: SortOrder
     render_type?: SortOrder
     deleted_at?: SortOrderInput | SortOrder
+    owner_store_id?: SortOrderInput | SortOrder
     campaign_posts?: campaign_postsOrderByRelationAggregateInput
     daily_metrics?: daily_metricsOrderByRelationAggregateInput
     disclosures?: disclosuresOrderByRelationAggregateInput
@@ -240360,6 +240377,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFilter<"dish_media"> | string
     render_type?: StringFilter<"dish_media"> | string
     deleted_at?: DateTimeNullableFilter<"dish_media"> | Date | string | null
+    owner_store_id?: UuidNullableFilter<"dish_media"> | string | null
     campaign_posts?: Campaign_postsListRelationFilter
     daily_metrics?: Daily_metricsListRelationFilter
     disclosures?: DisclosuresListRelationFilter
@@ -240394,6 +240412,7 @@ export namespace Prisma {
     thumbnail_processing_status?: SortOrder
     render_type?: SortOrder
     deleted_at?: SortOrderInput | SortOrder
+    owner_store_id?: SortOrderInput | SortOrder
     _count?: dish_mediaCountOrderByAggregateInput
     _avg?: dish_mediaAvgOrderByAggregateInput
     _max?: dish_mediaMaxOrderByAggregateInput
@@ -240419,6 +240438,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringWithAggregatesFilter<"dish_media"> | string
     render_type?: StringWithAggregatesFilter<"dish_media"> | string
     deleted_at?: DateTimeNullableWithAggregatesFilter<"dish_media"> | Date | string | null
+    owner_store_id?: UuidNullableWithAggregatesFilter<"dish_media"> | string | null
   }
 
   export type dish_media_analysis_resultsWhereInput = {
@@ -256976,6 +256996,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -257010,6 +257031,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -257040,6 +257062,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -257074,6 +257097,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -257106,6 +257130,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
   }
 
   export type dish_mediaUpdateManyMutationInput = {
@@ -257121,6 +257146,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type dish_mediaUncheckedUpdateManyInput = {
@@ -257138,6 +257164,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type dish_media_analysis_resultsCreateInput = {
@@ -275646,6 +275673,7 @@ export namespace Prisma {
     thumbnail_processing_status?: SortOrder
     render_type?: SortOrder
     deleted_at?: SortOrder
+    owner_store_id?: SortOrder
   }
 
   export type dish_mediaAvgOrderByAggregateInput = {
@@ -275668,6 +275696,7 @@ export namespace Prisma {
     thumbnail_processing_status?: SortOrder
     render_type?: SortOrder
     deleted_at?: SortOrder
+    owner_store_id?: SortOrder
   }
 
   export type dish_mediaMinOrderByAggregateInput = {
@@ -275685,6 +275714,7 @@ export namespace Prisma {
     thumbnail_processing_status?: SortOrder
     render_type?: SortOrder
     deleted_at?: SortOrder
+    owner_store_id?: SortOrder
   }
 
   export type dish_mediaSumOrderByAggregateInput = {
@@ -303767,6 +303797,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -303800,6 +303831,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -303845,6 +303877,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -303878,6 +303911,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -303907,6 +303941,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -303940,6 +303975,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -303985,6 +304021,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -304018,6 +304055,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -304047,6 +304085,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -304080,6 +304119,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -304157,6 +304197,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -304190,6 +304231,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -304235,6 +304277,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -304268,6 +304311,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -304352,6 +304396,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -304385,6 +304430,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -304459,6 +304505,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -304492,6 +304539,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -304560,6 +304608,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -304593,6 +304642,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -304847,6 +304897,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -304879,6 +304930,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -305108,6 +305160,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFilter<"dish_media"> | string
     render_type?: StringFilter<"dish_media"> | string
     deleted_at?: DateTimeNullableFilter<"dish_media"> | Date | string | null
+    owner_store_id?: UuidNullableFilter<"dish_media"> | string | null
   }
 
   export type dish_reviewsUpsertWithWhereUniqueWithoutDishesInput = {
@@ -305444,6 +305497,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -305477,6 +305531,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -305565,6 +305620,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -305598,6 +305654,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -308697,6 +308754,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -308729,6 +308787,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -309002,6 +309061,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutDish_mediaInput
@@ -309035,6 +309095,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -309143,6 +309204,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutDish_mediaNestedInput
@@ -309176,6 +309238,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -311351,6 +311414,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutDish_mediaInput
@@ -311384,6 +311448,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -311512,6 +311577,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutDish_mediaNestedInput
@@ -311545,6 +311611,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -311720,6 +311787,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     outcome_events?: outcome_eventsCreateNestedManyWithoutDish_mediaInput
@@ -311753,6 +311821,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     outcome_events?: outcome_eventsUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -311944,6 +312013,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     outcome_events?: outcome_eventsUpdateManyWithoutDish_mediaNestedInput
@@ -311977,6 +312047,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     outcome_events?: outcome_eventsUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -312095,6 +312166,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -312128,6 +312200,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -312405,6 +312478,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -312438,6 +312512,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -312889,6 +312964,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -312922,6 +312998,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -313030,6 +313107,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -313063,6 +313141,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -329531,6 +329610,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -329564,6 +329644,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -330694,6 +330775,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -330727,6 +330809,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -351987,6 +352070,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -352020,6 +352104,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -352144,6 +352229,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -352177,6 +352263,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -371311,6 +371398,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -371344,6 +371432,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -371507,6 +371596,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -371540,6 +371630,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -372035,6 +372126,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresCreateNestedManyWithoutDish_mediaInput
@@ -372068,6 +372160,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutDish_mediaInput
     daily_metrics?: daily_metricsUncheckedCreateNestedManyWithoutDish_mediaInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutDish_mediaInput
@@ -372239,6 +372332,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -372272,6 +372366,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -374600,6 +374695,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
   }
 
   export type dish_reviewsCreateManyDishesInput = {
@@ -374633,6 +374729,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -374665,6 +374762,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -374696,6 +374794,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type dish_reviewsUpdateWithoutDishesInput = {
@@ -376472,6 +376571,7 @@ export namespace Prisma {
     thumbnail_processing_status: string
     render_type?: string
     deleted_at?: Date | string | null
+    owner_store_id?: string | null
   }
 
   export type dish_media_likesCreateManyUsersInput = {
@@ -376526,6 +376626,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUpdateManyWithoutDish_mediaNestedInput
@@ -376558,6 +376659,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutDish_mediaNestedInput
     daily_metrics?: daily_metricsUncheckedUpdateManyWithoutDish_mediaNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutDish_mediaNestedInput
@@ -376589,6 +376691,7 @@ export namespace Prisma {
     thumbnail_processing_status?: StringFieldUpdateOperationsInput | string
     render_type?: StringFieldUpdateOperationsInput | string
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    owner_store_id?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type dish_media_likesUpdateWithoutUsersInput = {
