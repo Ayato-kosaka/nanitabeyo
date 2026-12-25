@@ -24,6 +24,7 @@ import {
 import { MIN_VIEWERS } from '@shared/domain/analytics';
 import type {
   campaigns,
+  Prisma,
   rule_versions,
 } from '../../../../../shared/prisma/client';
 import {
@@ -185,7 +186,13 @@ export class CampaignsService {
     return this.read(store, id);
   }
 
-  async submit(store: StoreContext, id: string, lockNo: number) {
+  /** 審査へ出す。広告の表示と依頼の条件への同意を、提出のたびに記録する */
+  async submit(
+    store: StoreContext,
+    id: string,
+    { lockNo, termsVersion }: { lockNo: number; termsVersion: string },
+    actor: ActorContext,
+  ) {
     return this.step(store, id, {
       action: 'submit',
       lockNo,
@@ -205,6 +212,11 @@ export class CampaignsService {
         if (demands.length > 0) {
           throw unprocessable('CAMPAIGN_HAS_DEMANDS', undefined, { demands });
         }
+      },
+      data: {
+        terms_version: termsVersion,
+        terms_agreed_by: personOf(actor),
+        terms_agreed_at: new Date(),
       },
     });
   }
@@ -371,7 +383,14 @@ export class CampaignsService {
   private async step(
     store: StoreContext,
     id: string,
-    { check, ...step }: Step & { check?: (row: Campaign) => void },
+    {
+      check,
+      data,
+      ...step
+    }: Step & {
+      check?: (row: Campaign) => void;
+      data?: Prisma.campaignsUncheckedUpdateInput;
+    },
   ): Promise<CampaignDetail> {
     await this.transaction.run(async (tx) => {
       const row = await this.lock(tx, store.storeId, id);
@@ -380,6 +399,7 @@ export class CampaignsService {
       await tx.campaigns.update({
         where: { id },
         data: {
+          ...data,
           status: step.to,
           updated_at: new Date(),
           lock_no: { increment: 1 },

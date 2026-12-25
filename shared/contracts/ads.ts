@@ -39,6 +39,12 @@ export const createCampaignInput = z.intersection(campaignInput, z.object({ id: 
 export const updateCampaignInput = z.intersection(campaignInput, z.object({ lockNo }));
 /** 状態だけを変える操作（審査へ出す・取り下げる・支払う・止める・再開する） */
 export const campaignStepInput = z.object({ lockNo });
+/**
+ * 店舗が審査への提出のときに同意する、広告の表示と依頼の条件の版。
+ * 内容（店舗向けの画面の `agree*` の文言）を変えたら上げる。古い画面からの提出は断り、同意を取り直す。
+ */
+export const CAMPAIGN_TERMS_VERSION = "2026-12";
+export const campaignSubmitInput = z.object({ lockNo, termsVersion: z.literal(CAMPAIGN_TERMS_VERSION) });
 export type CampaignInput = z.output<typeof campaignInput>;
 
 /** いまの規則。画面で、支払う額と報酬の上限を計算するために使う */

@@ -11,7 +11,10 @@ import type {
   PayoutBatches,
   RestaurantCampaign,
 } from '@shared/contracts/ads';
-import { REWARD_TERMS_VERSION } from '@shared/contracts/ads';
+import {
+  CAMPAIGN_TERMS_VERSION,
+  REWARD_TERMS_VERSION,
+} from '@shared/contracts/ads';
 import type { SponsorKind } from '@shared/domain/ads/disclosure';
 import { ADS_FEATURE } from '@shared/domain/ads/feature';
 import { addDays, toInstant } from '@shared/domain/serviceDate';
@@ -100,7 +103,14 @@ const ok = <T>(reply: { status: number; data: T; body: unknown }): T => {
   return reply.data;
 };
 const step = async (id: string, name: string, call = store.owner.call) =>
-  post(`/${id}/${name}`, { lockNo: (await read(id)).lockNo }, call);
+  post(
+    `/${id}/${name}`,
+    {
+      lockNo: (await read(id)).lockNo,
+      ...(name === 'submit' && { termsVersion: CAMPAIGN_TERMS_VERSION }),
+    },
+    call,
+  );
 
 async function createOperator(role: 'admin' | 'support' = 'admin') {
   const user = createTestUser();
@@ -314,7 +324,28 @@ describe('募集を作って、支払うまで', () => {
     expect((await step(id, 'pay')).body).toMatchObject({
       code: 'CAMPAIGN_NOT_IN_STATE',
     });
+    // 広告の表示と依頼の条件に同意しない提出・古い版の提出は断る
+    const { lockNo } = await read(id);
+    for (const terms of [{}, { termsVersion: '2020-01' }]) {
+      expect((await post(`/${id}/submit`, { lockNo, ...terms })).status).toBe(
+        400,
+      );
+    }
     ok(await step(id, 'submit'));
+    expect(
+      await api.db.campaigns.findUniqueOrThrow({
+        where: { id },
+        select: {
+          terms_version: true,
+          terms_agreed_by: true,
+          terms_agreed_at: true,
+        },
+      }),
+    ).toEqual({
+      terms_version: CAMPAIGN_TERMS_VERSION,
+      terms_agreed_by: store.owner.userId,
+      terms_agreed_at: expect.any(Date) as Date,
+    });
     const waiting = ok(
       await operator.call<AdminCampaignList>(
         'get',
