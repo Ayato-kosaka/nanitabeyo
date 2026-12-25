@@ -431,8 +431,10 @@ describe('募集を作って、支払うまで', () => {
 });
 
 describe('投稿者の参加と PR', () => {
-  it('18 歳以上で日本に住む人だけが登録でき、登録した人の投稿だけが PR と報酬の対象になる', async () => {
+  it('18 歳以上で日本に住む人だけが登録でき、登録した人の投稿だけが報酬の対象になる。募集中の店舗への投稿は、すべて PR になる', async () => {
     const operator = await createOperator();
+    const bystander = createTestUser();
+    const before = await createPost(bystander.userId);
     const { id } = await openCampaign(operator);
     const guest = api.caller({});
     const open = ok(await guest<OpenCampaignList>('get', '/v1/post-campaigns'));
@@ -457,8 +459,12 @@ describe('投稿者の参加と PR', () => {
       campaign: { id },
       account: 'none',
     });
-    // 店舗の関係者は対象外なので、投稿の画面でも案内しない
-    expect((await offerTo(store.owner)).campaign).toBeNull();
+    // 店舗の関係者は報酬の対象外だが、PR と表示されるので案内はする
+    expect(await offerTo(store.owner)).toMatchObject({
+      campaign: { id },
+      isStoreMember: true,
+    });
+    expect((await offerTo(newcomer)).isStoreMember).toBe(false);
     for (const wrong of [{ isAdult: false }, { residentCountry: 'US' }]) {
       const reply = await callOf(newcomer)(
         'post',
@@ -488,15 +494,30 @@ describe('投稿者の参加と PR', () => {
     const byOwner = await createPost(store.owner.userId, join);
     const declared = await createPost(newcomer.userId, undefined, true);
     const plain = await createPost(newcomer.userId);
-    const sponsors = await api
-      .get(PostDisclosures)
-      .of([joined, optedOut, unregistered, byOwner, declared, plain]);
-    expect([...sponsors.keys()].sort()).toEqual([joined, declared].sort());
-    expect(sponsors.get(joined)).toEqual({ sponsorName: '募集する店' });
+    const during = [joined, optedOut, unregistered, byOwner, declared, plain];
+    const sponsors = await api.get(PostDisclosures).of([before, ...during]);
+    expect([...sponsors.keys()].sort()).toEqual([...during].sort());
+    expect(sponsors.get(optedOut)).toEqual({ sponsorName: '募集する店' });
+    // 判定の根拠を残す
+    const records = await api.db.disclosures.findMany({
+      where: { campaign_id: id, reason: 'campaign' },
+    });
+    const basisOf = (post: string) =>
+      records.find(({ dish_media_id }) => dish_media_id === post)?.basis;
+    expect(basisOf(joined)).toEqual({ participation: 'joined' });
+    expect(basisOf(optedOut)).toEqual({ participation: 'opted_out' });
+    expect(basisOf(unregistered)).toEqual({ participation: 'unregistered' });
+    expect(basisOf(byOwner)).toEqual({ participation: 'store_member' });
+    expect(basisOf(plain)).toEqual({ participation: 'unregistered' });
     expect((await read(id)).posts).toBe(1);
     expect((await creator.rewards()).items).toMatchObject([
       { dishMediaId: joined, state: 'running', amountMinor: null },
     ]);
+    // 募集の終了後の投稿は対象にしない。終了前の投稿の表示は残る
+    await finish(id);
+    const after = await createPost(bystander.userId);
+    const later = await api.get(PostDisclosures).of([after, joined, plain]);
+    expect([...later.keys()].sort()).toEqual([joined, plain].sort());
   });
 
   it('募集の一覧は終了日の近い順に並び、広告原資の額では変わらない', async () => {

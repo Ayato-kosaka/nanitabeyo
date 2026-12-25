@@ -13,10 +13,13 @@ type NewPost = { id: string; dishId: string; creatorUserId: string };
  * #2197 投稿の «PR» の表示と、募集への参加（正本）。
  *
  * 【設計】
+ * - 募集中の店舗への投稿は、参加の有無・登録の有無・店舗の関係者かどうかによらず、すべて «PR» とする。
+ *   報酬を受け取らない投稿も、広告費を支払っている店舗の投稿であることは変わらない。判定の根拠は basis に残す。
  * - 参加と «PR» は、投稿と同じトランザクションで書く。片方だけ残ると «報酬はあるが PR と出ない投稿» になる。
- * - «PR» は募集が終わっても消さない。機能フラグでも消えない。
+ * - «PR» は募集が終わっても消さない。機能フラグでも消えない。募集の前と後の投稿には付けない。
  * - 参加できるのは、投稿の画面で募集を案内され、受け取りの登録を済ませた人だけ。
- *   店舗の関係者は対象にしない（自分の店舗の広告費を、自分で受け取れてしまう）。
+ *   店舗の関係者は参加できない（自分の店舗の広告費を、自分で受け取れてしまう）。
+ * - SNS の投稿を取り込んだものは対象にしない。このアプリの利用者が、募集に応じて投稿したものではない。
  */
 @Injectable()
 export class PostDisclosures {
@@ -27,9 +30,9 @@ export class PostDisclosures {
     post: NewPost,
     input: { campaign?: PostCampaignInput; isSponsored?: boolean },
   ): Promise<void> {
-    if (!input.campaign && !input.isSponsored) return;
     if (!(await hasBusinessStores(tx))) return;
     if (input.campaign) await this.join(tx, post, input.campaign);
+    await this.markCampaign(tx, post);
     if (!input.isSponsored) return;
     await tx.$executeRaw`
       INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id)
@@ -55,24 +58,39 @@ export class PostDisclosures {
     { id: campaignId, isOptedOut }: PostCampaignInput,
   ): Promise<void> {
     await tx.$executeRaw`
-      WITH joined AS (
-        INSERT INTO ads.campaign_posts (campaign_id, dish_media_id, creator_user_id, is_opted_out, notified_at)
-        SELECT cam.id, ${id}::uuid, ${creatorUserId}::uuid, ${isOptedOut}, now()
-        FROM ads.campaigns cam
-        JOIN business.stores sto ON sto.id = cam.store_id
-        JOIN dishes dsh ON dsh.id = ${dishId}::uuid AND dsh.restaurant_id = cam.restaurant_id
-        WHERE cam.id = ${campaignId}::uuid AND cam.status = 'active' AND now() >= cam.starts_at AND now() < cam.ends_at
-          AND (${isOptedOut} OR EXISTS (SELECT 1 FROM ads.creator_accounts acc
-            WHERE acc.user_id = ${creatorUserId}::uuid AND acc.status = 'active'))
-          AND NOT EXISTS (SELECT 1 FROM business.members mem
-            WHERE mem.organization_id = sto.organization_id AND mem.user_id = ${creatorUserId}::uuid AND mem.status = 'active')
-        ON CONFLICT DO NOTHING
-        RETURNING campaign_id, dish_media_id, is_opted_out
-      )
-      INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id, campaign_id)
-      SELECT jnd.dish_media_id, 'campaign', cam.restaurant_id, cam.id
-      FROM joined jnd JOIN ads.campaigns cam ON cam.id = jnd.campaign_id
-      WHERE NOT jnd.is_opted_out
+      INSERT INTO ads.campaign_posts (campaign_id, dish_media_id, creator_user_id, is_opted_out, notified_at)
+      SELECT cam.id, ${id}::uuid, ${creatorUserId}::uuid, ${isOptedOut}, now()
+      FROM ads.campaigns cam
+      JOIN business.stores sto ON sto.id = cam.store_id
+      JOIN dishes dsh ON dsh.id = ${dishId}::uuid AND dsh.restaurant_id = cam.restaurant_id
+      WHERE cam.id = ${campaignId}::uuid AND cam.status = 'active' AND now() >= cam.starts_at AND now() < cam.ends_at
+        AND (${isOptedOut} OR EXISTS (SELECT 1 FROM ads.creator_accounts acc
+          WHERE acc.user_id = ${creatorUserId}::uuid AND acc.status = 'active'))
+        AND NOT EXISTS (SELECT 1 FROM business.members mem
+          WHERE mem.organization_id = sto.organization_id AND mem.user_id = ${creatorUserId}::uuid AND mem.status = 'active')
+      ON CONFLICT DO NOTHING`;
+  }
+
+  /** 募集中の店舗への投稿に «PR» を付ける。同じ店舗の募集は期間が重ならないので、該当は 1 件以下 */
+  private async markCampaign(
+    tx: Tx,
+    { id, dishId, creatorUserId }: NewPost,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id, campaign_id, basis)
+      SELECT ${id}::uuid, 'campaign', cam.restaurant_id, cam.id, jsonb_build_object('participation', CASE
+        WHEN EXISTS (SELECT 1 FROM business.members mem WHERE mem.organization_id = sto.organization_id
+          AND mem.user_id = ${creatorUserId}::uuid AND mem.status = 'active') THEN 'store_member'
+        WHEN pst.is_opted_out THEN 'opted_out'
+        WHEN pst.campaign_id IS NOT NULL THEN 'joined'
+        WHEN EXISTS (SELECT 1 FROM ads.creator_accounts acc
+          WHERE acc.user_id = ${creatorUserId}::uuid AND acc.status = 'active') THEN 'not_selected'
+        ELSE 'unregistered' END)
+      FROM ads.campaigns cam
+      JOIN business.stores sto ON sto.id = cam.store_id
+      JOIN dishes dsh ON dsh.id = ${dishId}::uuid AND dsh.restaurant_id = cam.restaurant_id
+      LEFT JOIN ads.campaign_posts pst ON pst.campaign_id = cam.id AND pst.dish_media_id = ${id}::uuid
+      WHERE cam.status = 'active' AND now() >= cam.starts_at AND now() < cam.ends_at
       ON CONFLICT (dish_media_id, reason) WHERE revoked_at IS NULL DO NOTHING`;
   }
 }

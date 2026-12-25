@@ -33,7 +33,7 @@ export function usePostDisclosure(
 	const [isOptedOut, setIsOptedOut] = useState(false);
 	const [isSponsored, setIsSponsored] = useState(false);
 	const offer = isReady ? data : null;
-	const canEarn = offer?.campaign != null && offer.account === "active";
+	const canEarn = offer?.campaign != null && offer.account === "active" && !offer.isStoreMember;
 	const campaignId = canEarn ? offer.campaign!.id : null;
 	const input = useMemo<PostDisclosureInput>(
 		() =>
@@ -47,6 +47,11 @@ export function usePostDisclosure(
 	);
 	return { offer, canEarn, isOptedOut, setIsOptedOut, isSponsored, setIsSponsored, input };
 }
+
+const noteOf = ({ account, isStoreMember }: RestaurantCampaign) => {
+	if (isStoreMember) return "joinMember";
+	return account === "active" ? "joinBody" : "joinUnregistered";
+};
 
 /** 店舗を選んだ後、撮影の前に表示する案内。募集中の店舗であることと、店舗の広告原資の総額を示す */
 export function PostCampaignNotice({ offer }: { offer: RestaurantCampaign | null }) {
@@ -71,9 +76,7 @@ export function PostCampaignNotice({ offer }: { offer: RestaurantCampaign | null
 					{i18n.t("Rewards.joinFocus", { items: campaign.focusItems.join(i18n.t("Booking.listSeparator")) })}
 				</Text>
 			) : null}
-			<Text style={styles.body}>
-				{i18n.t(offer.account === "active" ? "Rewards.joinBody" : "Rewards.joinUnregistered")}
-			</Text>
+			<Text style={styles.body}>{i18n.t(`Rewards.${noteOf(offer)}`)}</Text>
 			<Text style={styles.note}>{i18n.t("Rewards.budgetNote")}</Text>
 		</View>
 	);

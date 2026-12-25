@@ -77,7 +77,10 @@ export class CreatorsService {
     };
   }
 
-  /** 投稿の画面で案内する募集。参加できない店舗の関係者には案内しない（post-disclosures.ts と同じ条件） */
+  /**
+   * 投稿の画面で案内する募集。店舗の関係者は報酬の対象外だが、投稿に «PR» と表示されるので案内する
+   *（post-disclosures.ts と同じ条件）
+   */
   async ofRestaurant(
     restaurantId: string,
     userId: string,
@@ -85,7 +88,8 @@ export class CreatorsService {
     const {
       items: [campaign],
     } = await this.open(restaurantId);
-    if (!campaign) return { campaign: null, account: 'none' };
+    if (!campaign)
+      return { campaign: null, account: 'none', isStoreMember: false };
     const { db } = this.transaction;
     const [account, memberships] = await Promise.all([
       this.account(userId),
@@ -100,8 +104,9 @@ export class CreatorsService {
       }),
     ]);
     return {
-      campaign: memberships > 0 ? null : campaign,
+      campaign,
       account: stateOf(account),
+      isStoreMember: memberships > 0,
     };
   }
 

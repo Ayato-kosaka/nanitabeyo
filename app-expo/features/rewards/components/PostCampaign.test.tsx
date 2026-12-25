@@ -1,7 +1,7 @@
 /**
  * #2197 投稿の画面での、募集への参加と自己申告。
  *
- * - 募集の id を送るのは、受け取りの登録があり、画面に案内を表示した投稿だけ（案内を見ないまま PR と表示しない）
+ * - 募集の id を送るのは、受け取りの登録があり、画面に案内を表示した投稿だけ（案内を見ないまま参加にしない）
  * - 案内は、撮影・選択の前から表示し、店舗の広告原資の総額を示す
  * - 報酬を受け取らないことを選べる
  * - 案内を読み込めないときも、投稿は通常どおりできる
@@ -28,6 +28,7 @@ jest.mock("@/features/rewards/hooks/useRewardsApi", () => {
 
 const offer = (extra: Partial<RestaurantCampaign> = {}): RestaurantCampaign => ({
 	account: "active",
+	isStoreMember: false,
 	campaign: {
 		id: "campaign-1",
 		restaurantId: "restaurant-1",
@@ -91,6 +92,14 @@ it("登録が無い人には案内だけを表示し、募集の id を送らな
 	expect(latest.input).toEqual({});
 	act(() => latest.setIsSponsored(true));
 	expect(latest.input).toEqual({ isSponsored: true });
+});
+
+it("店舗の関係者には、PR と表示されることだけを案内し、報酬の受け取りを選ばせない", async () => {
+	mockOf.mockResolvedValue(offer({ isStoreMember: true }));
+	const root = await open();
+	expect(has(root, "post-campaign")).toBe(true);
+	expect(has(root, "post-campaign-toggle")).toBe(false);
+	expect(latest.input).toEqual({});
 });
 
 it("案内を読み込めないときは、通常の投稿として扱う", async () => {

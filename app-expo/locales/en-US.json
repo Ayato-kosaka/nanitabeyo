@@ -1700,8 +1700,8 @@
 	"Rewards": {
 		"prLabel": "Sponsored",
 		"prHint": "Explains this label",
-		"prBody": "The creator may be paid from {{store}}'s advertising budget, or may have received free items or a discount. This does not affect search results or ranking.",
-		"prBodyUnknown": "The creator may be paid by the restaurant, or may have received free items or a discount. This does not affect search results or ranking.",
+		"prBody": "This post is part of a campaign paid for by {{store}}, or its creator received a reward, free items, a discount or an invitation. This does not affect search results or ranking.",
+		"prBodyUnknown": "The creator received a reward, free items, a discount or an invitation from the restaurant. This does not affect search results or ranking.",
 		"title": "Campaigns and rewards",
 		"failed": "Couldn't load this. Please try again later.",
 		"guest": "Log in to see campaigns and your rewards",
@@ -1741,7 +1741,7 @@
 		"payout_failed": "Payout failed",
 		"open": "Restaurants with open campaigns",
 		"rules": "Reward terms",
-		"rulePr": "Posts in a campaign always show “Sponsored”, even after the campaign ends.",
+		"rulePr": "Every post about a restaurant with an open campaign shows “Sponsored”, whether or not you receive rewards, even after the campaign ends.",
 		"ruleAmount": "Rewards depend on the map opens, reservations and visits that come from your post, and are confirmed after the campaign ends. There is no reward without results.",
 		"ruleFree": "Share your honest opinion and rating. A low rating does not change your reward.",
 		"ruleInvalid": "Results from your own actions, posts by restaurant staff and fraudulent results are not counted. Rewards may be reversed if fraud is found later.",
@@ -1751,9 +1751,10 @@
 		"budgetNote": "The ad budget is the total the restaurant is spending on this campaign, not the reward for one post. Rewards depend on results, and there is no reward without results.",
 		"joinFocus": "Dishes to feature: {{items}}",
 		"joinBody": "This post is eligible for rewards and will show “Sponsored”. Please share your honest opinion and rating.",
-		"joinUnregistered": "To receive rewards, register under “Campaigns and rewards” on your profile page.",
+		"joinUnregistered": "This post will show “Sponsored”. To receive rewards, register under “Campaigns and rewards” on your profile page.",
+		"joinMember": "This post will show “Sponsored”. Posts by the restaurant’s own team are not eligible for rewards.",
 		"joinToggle": "Receive rewards",
-		"joinOff": "Not eligible for rewards. “Sponsored” will not be shown.",
+		"joinOff": "Not eligible for rewards. “Sponsored” is still shown.",
 		"declare": "I received free items or a discount from the restaurant",
 		"declareNote": "Turn this on if it applies. Your post will show “Sponsored”."
 	}

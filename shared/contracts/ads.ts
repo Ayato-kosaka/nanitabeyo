@@ -186,8 +186,12 @@ export type OpenCampaign = {
 	currency: string;
 };
 export type OpenCampaignList = { items: OpenCampaign[] };
-/** 投稿の画面で案内する募集と、本人の登録の状態。店舗の関係者は対象外のため、campaign は null になる */
-export type RestaurantCampaign = { campaign: OpenCampaign | null; account: RewardAccountState };
+/** 投稿の画面で案内する募集と、本人の登録の状態。店舗の関係者は報酬の対象外だが、投稿には «PR» と表示する */
+export type RestaurantCampaign = {
+	campaign: OpenCampaign | null;
+	account: RewardAccountState;
+	isStoreMember: boolean;
+};
 
 /** 投稿するときに送る、参加する募集。`isOptedOut` は «報酬を受け取らない» を選んだとき */
 export type PostCampaignInput = { id: string; isOptedOut: boolean };
