@@ -348,7 +348,7 @@ function Posts({
 										aria-label={t("sortBy", { column: t(column) })}
 										onClick={() => onSort(column)}
 										className={cx(
-											"relative inline-flex min-h-9 items-center gap-1 after:absolute after:-inset-x-1.5 after:-inset-y-1 hover-fine:text-ink",
+											"relative inline-flex min-h-9 items-center gap-1 after:absolute after:-inset-x-2.5 after:-inset-y-1 hover-fine:text-ink",
 											column === sort && "font-bold text-ink",
 										)}>
 										{t(column)}

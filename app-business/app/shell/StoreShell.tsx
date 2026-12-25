@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { attentionOf } from "../features/inbox/attention";
+import { cx } from "../lib/cx";
 import { useT, type Translate } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { navMessages, permissionMessages } from "../nav/messages";
@@ -174,7 +175,8 @@ export function frameOf({
 		tabs: tabs.length > 0 && (
 			<LinkTabs
 				label={t("sectionNav")}
-				className="no-print mb-4 h-tap shrink-0 border-b border-line"
+				// 10 項目ある店舗の設定も、1440px で端が切れずに並ぶ間隔にする
+				className={cx("no-print mb-4 h-tap shrink-0 border-b border-line", tabs.length > 9 && "md:gap-7")}
 				items={tabs.map((tab) => ({
 					to: screenPath(tab, storeId) + (screen.section === "insights" ? sharedFilters(search) : ""),
 					label: t(tab.label),
