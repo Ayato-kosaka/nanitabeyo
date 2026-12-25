@@ -37,14 +37,15 @@ function Screen({ draft: initial = {} }: { draft?: Partial<BookingDraft> }) {
 	const { booking, memo } = useBookingMemo({
 		date,
 		setDate,
-		day: { state },
+		// 通信の切断中は、開いたことの無い日の台帳が端末に無い
+		day: line.connection !== "online" && date !== DAY ? { state: null, error: new Error("offline") } : { state },
 		today: DAY,
 		nowMs: toInstant(DAY, 15 * 60, "Asia/Tokyo").getTime(),
 		guest: null,
 		change: (patch: Partial<BookingDraft>) => setDraft((now) => ({ ...now, ...patch })),
 		blockedReason: null,
 		save,
-		view: { state, draft, ...seating },
+		view: line.connection !== "online" && date !== DAY ? null : { state, draft, ...seating },
 	} as unknown as NewBooking);
 	current = { date, draft, booking };
 	return <MemoInput memo={memo} booking={booking} />;
@@ -317,4 +318,17 @@ it("空席が無ければ前後の時刻を読み取りの結果のすぐ下に�
 	fireEvent.click(result.getByRole("button", { name: "18:30" }));
 	expect(current.draft.minute).toBe(18 * 60 + 30);
 	expect(current.booking.blockedReason).toBeNull();
+});
+
+it("切断中に端末に台帳が無い日へ変わっても読み取りを続けられ、登録できない理由を表示する", () => {
+	line.connection = "line_down";
+	const view = render(<Screen draft={{ allergies: ["そば"] }} />);
+	write("明日19時 4名 鈴木様");
+	expect(screen.getByText("この日の台帳を読み込めないため、登録できません")).toBeVisible();
+	write("明日19時 5名 鈴木様 えびアレルギー");
+	expect(current.draft).toMatchObject({ partySize: 5, allergies: ["そば", "えび"] });
+	line.connection = "online";
+	view.rerender(<Screen />);
+	expect(screen.queryByText("この日の台帳を読み込めないため、登録できません")).toBeNull();
+	expect(current.draft).toMatchObject({ name: "鈴木", minute: 19 * 60, partySize: 5 });
 });

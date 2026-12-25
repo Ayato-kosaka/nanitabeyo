@@ -92,6 +92,27 @@ test("通信が切断されていても、メモを読み取って登録でき�
 	expect(created(store)).toHaveLength(1);
 });
 
+test("切断中に端末に台帳が無い日を読み取った場合は、理由を表示し、接続の回復後に入力した内容で登録できる", async ({
+	page,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "one" });
+	const form = await openForm(page, store.root);
+	store.isCut = true;
+	await read(form, "明日20時 2名 御手洗様 090-0000-7716");
+	const reason = form.getByText("この日の台帳を読み込めないため、登録できません");
+	await expect(reason).toBeVisible({ timeout: 20_000 });
+	expect(created(store)).toHaveLength(0);
+
+	store.isCut = false;
+	await expect(reason).toBeHidden({ timeout: 40_000 });
+	await expect(form.getByLabel("お名前", { exact: true })).toHaveValue("御手洗");
+	await save(form).click();
+	await expect.poll(() => created(store).length).toBe(1);
+	expect(created(store)[0]).toMatchObject({ startMs: Date.parse("2026-12-25T20:00:00+09:00"), partySize: 2 });
+});
+
 test("録音した内容を文章に変換し、氏名と電話番号も確認してから登録する", async ({ page }) => {
 	// 端末のマイクの代わりに、画面の中で作った音を録音する
 	await page.addInitScript(() => {

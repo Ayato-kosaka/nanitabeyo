@@ -36,10 +36,12 @@ export function useBookingMemo(source: NewBooking) {
 	const latestText = useRef(text);
 	const latestDraft = useRef(source.view?.draft);
 	useEffect(() => {
-		latestDraft.current = source.view?.draft;
+		if (source.view) latestDraft.current = source.view.draft;
 	});
 
-	const { state } = source.day;
+	// 通信の切断中に、端末に台帳が無い日へ変わっても読み取れるよう、直前の日の店舗の設定を使う
+	const [state, setState] = useState(source.day.state);
+	if (source.day.state && source.day.state !== state) setState(source.day.state);
 	/** 補完の応答を待つ間に確認された項目も見分けられるよう、最新の値を持つ */
 	const latestConfirmed = useRef(confirmed);
 	const mark = useCallback((keys: Iterable<MemoKey>) => {
@@ -143,6 +145,7 @@ export function useBookingMemo(source: NewBooking) {
 			text,
 			write,
 			read: () => void read(),
+			canRead: state !== null,
 			hear,
 			result: memo,
 			groups,

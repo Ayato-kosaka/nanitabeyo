@@ -60,7 +60,7 @@ export function MemoInput({ memo, booking }: { memo: BookingMemoControl; booking
 							setIsCut(false);
 							memo.read();
 						}}
-						disabledReason={memo.text.trim() === "" ? t("empty") : booking.day.state ? null : t("loadingDay")}>
+						disabledReason={memo.text.trim() === "" ? t("empty") : memo.canRead ? null : t("loadingDay")}>
 						{t("read")}
 					</Button>
 				</div>
@@ -188,6 +188,11 @@ function MemoResult({ memo, booking }: { memo: BookingMemoControl; booking: NewB
 						))}
 					</ul>
 				</section>
+			)}
+			{booking.day.error && !booking.day.state && (
+				<Notice tone="warn" title={t("noLedger")}>
+					{t("noLedgerBody")}
+				</Notice>
 			)}
 			{filled > 0 && <NoSeat booking={booking} />}
 			<dl className="flex flex-col gap-2 text-note">

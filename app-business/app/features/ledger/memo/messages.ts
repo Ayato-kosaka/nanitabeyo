@@ -23,6 +23,8 @@ export const memoMessages = defineMessages(
 		missing: "メモに記載のない項目",
 		notRead: "読み取れませんでした。入力欄の値：{value}",
 		rest: "申し送りに入力した内容",
+		noLedger: "この日の台帳を読み込めないため、登録できません",
+		noLedgerBody: "接続が回復すると登録できます。入力した内容は、この画面を閉じるまで保持されます。",
 		noSeatTitle: "空席の状況",
 		noSeat: "{time}に{n}名で登録できる空席がありません",
 		// 項目
