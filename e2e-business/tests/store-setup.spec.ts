@@ -195,9 +195,12 @@ test("満席時の短い滞在時間と、席割りを確定する時刻を設�
 			.filter({ visible: true })
 			.first(),
 	).toBeVisible();
-	// 画面の下端の「保存する」の帯に、欄の一部が隠れない位置で見る
 	await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
-	await inspect(page, info.project.name, "shop-reception/short-stay");
+	await shoot(page, info.project.name, "shop-reception/short-stay");
+	// 欄の一部が上の帯に隠れていると、押す範囲が小さいと判定される。先頭に戻してから見る
+	await page.getByRole("heading", { level: 1 }).scrollIntoViewIfNeeded();
+	await expectTidy(page);
+	await expectAccessible(page);
 	// 通常の滞在時間を短くして逆転したら、案内を外す
 	const first = page.getByRole("combobox", { name: "1行目の満席時の滞在" });
 	await expect(first).toHaveValue("90");
