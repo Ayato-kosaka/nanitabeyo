@@ -285,3 +285,17 @@ export async function createTestRestaurant(
     VALUES (${id}::uuid, ${id}, ${name}, 'ja', 35.7, 139.8, '東京都')`;
   return id;
 }
+
+/** 店舗ページの公開・非公開。本人確認の承認と、画面の «一時的に非公開にする» が書く行と同じ */
+export async function setPageVisibility(
+  api: TestApi,
+  { storeId, restaurantId }: { storeId: string; restaurantId: string },
+  isPublished: boolean,
+): Promise<void> {
+  const owner = { restaurant_id: restaurantId, owner_store_id: storeId };
+  await api.db.restaurant_profiles.upsert({
+    where: { restaurant_id_owner_store_id: owner },
+    create: { ...owner, is_published: isPublished, updated_by: randomUUID() },
+    update: { is_published: isPublished },
+  });
+}

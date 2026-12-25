@@ -146,6 +146,21 @@ export class ShareLinksService {
   }
 
   /**
+   * 共有カードの画像の場所。
+   *
+   * `preview_image_path` は作成時に確定する。その後に投稿が削除された場合や、店舗の写真の掲載が
+   * 終了した場合に画像だけが残らないよう、表示のたびに確かめて既定の画像に切り替える（#2247）。
+   */
+  async previewImagePathOf(record: ShareLinkRecord): Promise<string> {
+    if (
+      record.target_type === 'dish_media' &&
+      !(await this.resolvers.findVisibleDishMedia(record.target_id))
+    )
+      return `/og/${resolvePublicLocale(record.preview_locale)}.jpg`;
+    return record.preview_image_path;
+  }
+
+  /**
    * アプリ用の resolve。
    *
    * path を返さないのは、サーバが返した文字列をそのまま `router.push` させると、

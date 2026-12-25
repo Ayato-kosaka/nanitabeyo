@@ -14,6 +14,7 @@ import { createTestUser, type TestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
+  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -72,6 +73,7 @@ beforeAll(async () => {
       verified_at: new Date(),
     },
   });
+  await setPageVisibility(api, { storeId: store.storeId, restaurantId }, true);
 });
 afterAll(() => api.close());
 

@@ -88,6 +88,36 @@ export class ShareLinkTargetResolvers {
   /* ------------------------------------------------------------------ */
 
   /**
+   * 共有カードに表示してよい投稿。作成時と、画像を表示するとき（`previewImagePathOf`）の両方で使う。
+   *
+   * #1513 論理削除済みの投稿は共有カードにも出さない。
+   * #1511 退会したユーザーの投稿も同様に出さない。
+   * #2247 掲載を終了した店舗の写真も出さない。
+   * 共有リンクは «詳細の入口» であり、ここを塞がないと SNS のプレビューにだけ
+   * 消えたはずの投稿が残り続ける（アプリを開けば 404 なのに、カードだけ生きている状態）。
+   * 複合条件を書くため `findUnique` ではなく `findFirst` を使う
+   */
+  async findVisibleDishMedia(id: string) {
+    const media = await this.prisma.dish_media.findFirst({
+      where: { id, deleted_at: null, ...NOT_AUTHORED_BY_DELETED_USER },
+      select: {
+        id: true,
+        owner_store_id: true,
+        thumbnail_path: true,
+        dishes: {
+          select: {
+            category_id: true,
+            restaurants: { select: { name: true } },
+          },
+        },
+      },
+    });
+    if (!media) return null;
+    const unlisted = await findUnlistedStorePhotoIds(this.prisma, [media]);
+    return unlisted.has(media.id) ? null : media;
+  }
+
+  /**
    * 投稿共有。既存の `/{locale}/posts?ids=a,b,c` と同じ集合を受ける。
    *
    * **先頭の ID が OGP の対象**になる。共有した本人が見ていた投稿が先頭に来るので、
@@ -113,34 +143,8 @@ export class ShareLinkTargetResolvers {
     // 同じ ID を並べて上限を回避されないよう、重複は落としたうえで順序は保つ
     const uniqueIds = [...new Set(ids)];
 
-    // #1513 論理削除済みの投稿は共有カードにも出さない。
-    // #1511 退会したユーザーの投稿も同様に出さない。
-    // 共有リンクは «詳細の入口» であり、ここを塞がないと SNS のプレビューにだけ
-    // 消えたはずの投稿が残り続ける（アプリを開けば 404 なのに、カードだけ生きている状態）。
-    // 複合条件を書くため `findUnique` ではなく `findFirst` を使う
-    const head = await this.prisma.dish_media.findFirst({
-      where: {
-        id: uniqueIds[0],
-        deleted_at: null,
-        ...NOT_AUTHORED_BY_DELETED_USER,
-      },
-      select: {
-        id: true,
-        owner_store_id: true,
-        thumbnail_path: true,
-        dishes: {
-          select: {
-            category_id: true,
-            restaurants: { select: { name: true } },
-          },
-        },
-      },
-    });
-
-    if (
-      !head ||
-      (await findUnlistedStorePhotoIds(this.prisma, [head])).has(head.id)
-    ) {
+    const head = await this.findVisibleDishMedia(uniqueIds[0]);
+    if (!head) {
       // 「どの ID が無いか」は返さない。総当たりで存在判定させないため
       throw new NotFoundException('share target not found');
     }

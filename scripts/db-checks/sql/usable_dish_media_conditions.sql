@@ -26,12 +26,12 @@ AND dm.deleted_at IS NULL
       AND rm.owner_store_id = dm.owner_store_id
       AND rm.is_published
       AND rm.deleted_at IS NULL
+      AND (rm.valid_from IS NULL OR rm.valid_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rm.valid_until IS NULL OR rm.valid_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
     JOIN restaurant_profiles rp ON rp.restaurant_id = rm.restaurant_id
       AND rp.owner_store_id = rm.owner_store_id
       AND rp.is_published
     WHERE rmim.dish_media_id = dm.id
       AND rmi.is_available
       AND (rmi.sold_out_on IS NULL OR rmi.sold_out_on < ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-      AND (rm.valid_from IS NULL OR rm.valid_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-      AND (rm.valid_until IS NULL OR rm.valid_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
   ))

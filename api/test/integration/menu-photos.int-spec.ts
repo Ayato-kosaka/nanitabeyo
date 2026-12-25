@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type {
   DishCategoryChoice,
   ItemsResult,
@@ -10,16 +12,23 @@ import type { Page } from '@shared/contracts/common';
 import type { OpsContent } from '@shared/contracts/ops';
 import type { UploadedMenuPhoto } from '@shared/contracts/storeMedia';
 import { addDays } from '@shared/domain/serviceDate';
-import type { DishMediaEntry, SearchDishMediaResponse } from '@shared/v1/res';
+import type {
+  DishMediaEntry,
+  QueryMeDishMapPinsResponse,
+  QueryMyDishesResponse,
+  SearchDishMediaResponse,
+} from '@shared/v1/res';
 import sharp = require('sharp');
 import { CloudTasksService } from '../../src/core/cloud-tasks/cloud-tasks.service';
 import { ResizeImageService } from '../../src/internal/resize-image/resize-image.service';
-import { startTestApi, type TestApi } from './support/api';
+import { stopMenuPhoto } from '../../src/v1/business/menus/menu-photos.service';
+import { startTestApi, type Caller, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
   passSecondFactor,
+  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -76,21 +85,21 @@ async function openShop(): Promise<Shop> {
 }
 let shopCount = 0;
 const setListed = ({ store, restaurantId }: Shop, isPublished: boolean) =>
-  api.db.restaurant_profiles.upsert({
-    where: {
-      restaurant_id_owner_store_id: {
-        restaurant_id: restaurantId,
-        owner_store_id: store.storeId,
-      },
-    },
-    create: {
-      restaurant_id: restaurantId,
-      owner_store_id: store.storeId,
-      is_published: isPublished,
-      updated_by: randomUUID(),
-    },
-    update: { is_published: isPublished },
+  setPageVisibility(api, { storeId: store.storeId, restaurantId }, isPublished);
+
+/** メニューの掲載期間を、今日から何日後か（負なら前）で決める */
+const setPeriod = (
+  menuId: string,
+  { from, until }: { from?: number; until?: number },
+) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const day = (offset?: number) =>
+    offset === undefined ? null : new Date(addDays(today, offset));
+  return api.db.restaurant_menus.update({
+    where: { id: menuId },
+    data: { valid_from: day(from), valid_until: day(until) },
   });
+};
 
 const jpeg = (width: number, height: number, background = '#a33') =>
   sharp({ create: { width, height, channels: 3, background } })
@@ -199,6 +208,75 @@ const inDetail = async (restaurantId: string) =>
     )
   ).data.data;
 
+/** 店舗の代表画像（一覧・地図・店舗ページで使う縮小画像）のファイル */
+const coverOf = async (restaurantId: string) =>
+  fileOf(
+    (
+      await visitor()<{ restaurant: { imageUrls?: { sm: string } } }>(
+        'get',
+        `/v1/restaurants/${restaurantId}`,
+      )
+    ).data.restaurant.imageUrls?.sm ?? null,
+  );
+const fileOf = (url: string | null) => url && new URL(url).pathname;
+
+async function createReader(): Promise<{ userId: string; call: Caller }> {
+  const user = createTestUser();
+  await api.db.users.create({
+    data: {
+      id: user.userId,
+      username: `u${user.userId.slice(0, 8)}`,
+      preferred_locale: 'ja',
+    },
+  });
+  return {
+    userId: user.userId,
+    call: api.caller({ authorization: `Bearer ${user.token}` }),
+  };
+}
+/** 利用者の投稿（`userId` が null なら、外部から取り込んだ写真）を、表示回数つきで作る */
+async function createPost(
+  restaurantId: string,
+  { userId, impressions = 0 }: { userId: string | null; impressions?: number },
+): Promise<string> {
+  const category = { restaurant_id: restaurantId, category_id: 'Q1' };
+  const dish = await api.db.dishes.upsert({
+    where: { restaurant_id_category_id: category },
+    create: category,
+    update: {},
+  });
+  const post = await api.db.dish_media.create({
+    data: {
+      dish_id: dish.id,
+      user_id: userId,
+      media_type: 'image',
+      media_path: 'test/post.webp',
+      thumbnail_path: 'test/post-256.webp',
+      media_processing_status: 'completed',
+      thumbnail_processing_status: 'completed',
+      created_at: new Date('2026-01-01'),
+      dish_media_analysis_results: { create: { impr_total: impressions } },
+    },
+  });
+  return post.id;
+}
+/** 写真のある店舗と同じ場所に、投稿が 1 件ずつある店舗を作る */
+async function neighbours(shop: Shop, count: number, impressions: number) {
+  const { userId } = await createReader();
+  const { latitude, longitude } = await api.db.restaurants.findUniqueOrThrow({
+    where: { id: shop.restaurantId },
+    select: { latitude: true, longitude: true },
+  });
+  const posts: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const id = await createTestRestaurant(api, `近くの店 ${index}`);
+    await api.db.$executeRaw`
+      UPDATE restaurants SET latitude = ${latitude}, longitude = ${longitude} WHERE id = ${id}::uuid`;
+    posts.push(await createPost(id, { userId, impressions }));
+  }
+  return { userId, posts };
+}
+
 describe('登録した写真が、一般向けの店舗提案に出る', () => {
   it('縦長に切り抜いた複数の写真が、料理カテゴリーの料理として登録され、公開と縮小の後に出る', async () => {
     const { store, restaurantId } = await openShop();
@@ -296,7 +374,7 @@ describe('登録した写真が、一般向けの店舗提案に出る', () => {
 });
 
 describe('提供していない料理の写真は出ない', () => {
-  it('品切れ・非表示・メニューの非公開・掲載の停止・品目の削除で消え、戻すと出る', async () => {
+  it('品切れ・非表示・メニューの非公開・掲載の停止・掲載期間の外で消え、戻すと出る', async () => {
     const shop = await shopWithPhoto();
     const { store, restaurantId, menuId, itemId, photoId } = shop;
     const stock = (state: string) =>
@@ -318,6 +396,16 @@ describe('提供していない料理の写真は出ない', () => {
         () => publish(store, menuId),
       ],
       ['掲載の停止', () => setListed(shop, false), () => setListed(shop, true)],
+      [
+        '掲載期間の開始前',
+        () => setPeriod(menuId, { from: 3 }),
+        () => setPeriod(menuId, {}),
+      ],
+      [
+        '掲載期間の終了後',
+        () => setPeriod(menuId, { until: -3 }),
+        () => setPeriod(menuId, {}),
+      ],
     ];
     for (const [name, stop, resume] of cases) {
       await stop();
@@ -336,14 +424,113 @@ describe('提供していない料理の写真は出ない', () => {
     }
   });
 
-  it('掲載期間の外のメニューの写真は、提案に出ない', async () => {
-    const { restaurantId, menuId } = await shopWithPhoto();
-    const today = new Date().toISOString().slice(0, 10);
-    await api.db.restaurant_menus.update({
-      where: { id: menuId },
-      data: { valid_from: new Date(addDays(today, 3)) },
+  it('保存した一覧と地図では、掲載していない写真を «削除された投稿» として返し、画像を返さない', async () => {
+    const shop = await shopWithPhoto();
+    const { store, restaurantId, menuId, itemId, photoId } = shop;
+    const { dish_id: dishId } = await api.db.dish_media.findUniqueOrThrow({
+      where: { id: photoId },
     });
-    expect(await suggested(restaurantId)).toEqual([]);
+    // 保存した人と、写真を見て «食べた» を記録した人
+    const saver = await createReader();
+    const eater = await createReader();
+    await api.db.reactions.create({
+      data: {
+        user_id: saver.userId,
+        target_type: 'dish_media',
+        target_id: photoId,
+        action_type: 'save',
+        created_at: new Date(),
+        created_version: 'test',
+        lock_no: 0,
+      },
+    });
+    await api.db.dish_reviews.create({
+      data: {
+        dish_id: dishId,
+        user_id: eater.userId,
+        rating: 5,
+        comment: 'おいしい',
+        original_language_code: 'ja',
+        created_dish_media_id: photoId,
+      },
+    });
+    const seen = async ({ call }: { call: Caller }) => {
+      const pins = await call<QueryMeDishMapPinsResponse>(
+        'get',
+        '/v1/users/me/dishes/map-pins',
+      );
+      const list = await call<QueryMyDishesResponse>(
+        'get',
+        '/v1/users/me/dishes',
+      );
+      expect([pins.status, list.status]).toEqual([200, 200]);
+      const [pin] = pins.data.data;
+      const [row] = list.data.data;
+      return {
+        pin: [pin?.representativeThumbnailUrl !== null, pin?.isOwnMediaDeleted],
+        list: [row?.dishMedia !== null, row?.isOwnMediaDeleted],
+        oldest: list.data.meta.oldestOccurredAt !== null,
+        restaurantId: pin?.restaurant.id,
+      };
+    };
+    const shown = {
+      pin: [true, false],
+      list: [true, false],
+      oldest: true,
+      restaurantId,
+    };
+    const removed = { ...shown, pin: [false, true], list: [false, true] };
+    const cases: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+      [
+        '非表示',
+        () => setItem(store, itemId, { isHidden: true }),
+        () => setItem(store, itemId, { isHidden: false }),
+      ],
+      [
+        'メニューの非公開',
+        () =>
+          store.manager.call('post', store.path(`/menus/${menuId}/unpublish`)),
+        () => publish(store, menuId),
+      ],
+      ['掲載の停止', () => setListed(shop, false), () => setListed(shop, true)],
+      [
+        '掲載期間の外',
+        () => setPeriod(menuId, { until: -3 }),
+        () => setPeriod(menuId, {}),
+      ],
+    ];
+    for (const [name, stop, resume] of cases) {
+      await stop();
+      expect([name, await seen(saver)]).toEqual([name, removed]);
+      expect([name, await seen(eater)]).toEqual([name, removed]);
+      await resume();
+      expect([name, await seen(saver)]).toEqual([name, shown]);
+      expect([name, await seen(eater)]).toEqual([name, shown]);
+    }
+  });
+
+  it('共有したリンクの画像も、掲載していない間は既定の画像になる', async () => {
+    const shop = await shopWithPhoto();
+    const { store, itemId, photoId } = shop;
+    const made = await visitor()<{ url: string }>('post', '/v1/share-links', {
+      target: { type: 'dish_media', params: { ids: [photoId] } },
+      locale: 'ja-JP',
+    });
+    expect(made.status).toBe(201);
+    const image = async () => {
+      const { pathname } = new URL(made.data.url);
+      const reply = await api.caller()('get', `${pathname}/og-image`);
+      expect(reply.status).toBe(302);
+      return new URL(reply.location as string).pathname;
+    };
+    const original = await image();
+    expect(original).not.toBe('/og/ja-JP.jpg');
+    await setItem(store, itemId, { isHidden: true });
+    expect(await image()).toBe('/og/ja-JP.jpg');
+    await setItem(store, itemId, { isHidden: false });
+    expect(await image()).toBe(original);
+    await setListed(shop, false);
+    expect(await image()).toBe('/og/ja-JP.jpg');
   });
 
   it('品目から外した写真は、保存した人には «削除された投稿» と表示される', async () => {
@@ -363,14 +550,18 @@ describe('提供していない料理の写真は出ない', () => {
 });
 
 describe('運営の審査', () => {
-  it('料理の写真も審査の一覧に出て、掲載を停止すると一般向けから消える。店舗は同じ写真を戻せない', async () => {
-    const { store, restaurantId, itemId, photoId } = await shopWithPhoto();
+  async function createOperator(): Promise<Caller> {
     const user = createTestUser();
     await api.db.operators.create({
       data: { user_id: user.userId, role: 'support' },
     });
     await passSecondFactor(api, user);
-    const operator = api.caller({ authorization: `Bearer ${user.token}` });
+    return api.caller({ authorization: `Bearer ${user.token}` });
+  }
+
+  it('料理の写真も審査の一覧に出て、掲載を停止すると一般向けから消える。店舗は同じ写真を戻せない', async () => {
+    const { store, restaurantId, itemId, photoId } = await shopWithPhoto();
+    const operator = await createOperator();
     const listed = async () =>
       (
         await operator<Page<OpsContent>>(
@@ -392,6 +583,107 @@ describe('運営の審査', () => {
     expect((await opened(photoId)).notFound).toEqual([photoId]);
     const again = await setItem(store, itemId, { photos: [{ id: photoId }] });
     expect(again.status).toBe(404);
+  });
+
+  it('停止した写真は、同じ画像の送り直しでも、別の料理の複製からも、再び掲載できない', async () => {
+    const { store, restaurantId } = await openShop();
+    const menuId = await newMenu(store);
+    const input = await uploaded(store);
+    const { data } = await addItem(store, menuId, { photos: [input] });
+    const [item] = data.items;
+    const [photo] = item.photos;
+    // 別の料理の品目が同じ写真を使うと、写真は料理ごとの行になる
+    const other = await addItem(store, menuId, {
+      name: '焼き鳥',
+      dishCategoryId: 'Q2',
+      photos: [{ id: photo.id }],
+    });
+    const [otherItem] = other.data.items.filter((row) => row.name === '焼き鳥');
+    const [copy] = otherItem.photos;
+    expect(copy.id).not.toBe(photo.id);
+    await publish(store, menuId);
+    await runResizes();
+    expect(idsOf(await suggested(restaurantId, 'Q2'))).toEqual([copy.id]);
+
+    const operator = await createOperator();
+    const stopped = await operator(
+      'post',
+      `/v1/admin/contents/menu_photo/${photo.id}/unpublish`,
+      { reason: '使用の許諾が無い画像のため' },
+    );
+    expect(stopped.status).toBe(204);
+    expect(await suggested(restaurantId, 'Q1')).toEqual([]);
+    expect(await suggested(restaurantId, 'Q2')).toEqual([]);
+
+    const attempts: [string, MenuPhotoInput[]][] = [
+      ['同じ画像の送り直し', [input]],
+      ['停止した写真', [{ id: photo.id }]],
+      ['複製した写真', [{ id: copy.id }]],
+    ];
+    for (const [name, photos] of attempts) {
+      const replied = await setItem(store, item.id, { photos });
+      expect([name, replied.status]).toEqual([name, 404]);
+      const added = await addItem(store, menuId, {
+        name: '新しい品目',
+        dishCategoryId: 'Q2',
+        photos,
+      });
+      expect([name, added.status]).toEqual([name, 404]);
+    }
+    expect(await suggested(restaurantId, 'Q1')).toEqual([]);
+    expect(await suggested(restaurantId, 'Q2')).toEqual([]);
+    // 停止していない写真は、これまでどおり登録できる
+    const fresh = await setItem(store, item.id, {
+      photos: [await uploaded(store)],
+    });
+    expect(fresh.status).toBe(200);
+  });
+});
+
+describe('API を前の版へ戻す手順', () => {
+  /** 手順書に書いた SQL をそのまま実行する。手順書だけが変わって、動かない SQL が残ることを防ぐ */
+  const runbook = readFileSync(
+    join(__dirname, '../../../docs/runbooks/release-store-features.md'),
+    'utf8',
+  );
+  const run = async (name: string) => {
+    const sql = runbook.match(
+      new RegExp(`<!-- sql:${name} -->\\s*\`\`\`sql\\n([\\s\\S]*?)\`\`\``),
+    )?.[1];
+    expect([name, sql]).toEqual([name, expect.any(String)]);
+    return api.db.$executeRawUnsafe(
+      (sql as string).replace('public.', `${process.env.DB_SCHEMA ?? 'dev'}.`),
+    );
+  };
+
+  it('店舗の写真だけを一般向けから外し、復元しても、運営が停止した写真と店舗が外した写真は戻らない', async () => {
+    const shop = await shopWithPhoto();
+    const { store, restaurantId, menuId, photoId } = shop;
+    const add = async () => {
+      const { data } = await addItem(store, menuId, {
+        photos: [await uploaded(store)],
+      });
+      return data.items.at(-1) as ItemsResult['items'][number];
+    };
+    const [stopped, removed] = [await add(), await add()];
+    await runResizes();
+    await stopMenuPhoto(api.db, stopped.photos[0].id);
+    await setItem(store, removed.id, { photos: [] });
+    const { userId } = await createReader();
+    const postId = await createPost(restaurantId, { userId });
+    const photoIds = [photoId, stopped.photos[0].id, removed.photos[0].id];
+    const shown = async () =>
+      idsOf((await opened([postId, ...photoIds].join())).items).sort();
+    const before = await shown();
+    expect(before).toEqual([photoId, postId].sort());
+
+    await run('hide-store-photos');
+    expect(await shown()).toEqual([postId]);
+    // 切り替えの前後で 2 回実行しても、結果は変わらない
+    expect(await run('hide-store-photos')).toBe(0);
+
+    await run('restore-store-photos');
+    expect(await shown()).toEqual(before);
   });
 });
 
@@ -426,6 +718,51 @@ describe('利用者の投稿を優先する', () => {
       id: post.id,
       isStorePhoto: false,
     });
+  });
+
+  it('店舗が写真を足しても、同じ店舗は 2 件並ばず、ほかの店舗の投稿も減らない', async () => {
+    const shop = await shopWithPhoto();
+    const { restaurantId } = shop;
+    const { userId, posts } = await neighbours(shop, 4, 200);
+    const own = await createPost(restaurantId, { userId, impressions: 200 });
+    const expected = [own, ...posts].sort();
+    for (let run = 0; run < 20; run += 1)
+      expect(idsOf(await suggested(restaurantId)).sort()).toEqual(expected);
+  });
+
+  it('外部から取り込んだ写真しか無い料理では、店舗の写真 1 件だけが出る', async () => {
+    const shop = await shopWithPhoto();
+    const { restaurantId, photoId } = shop;
+    const { posts } = await neighbours(shop, 2, 200);
+    await createPost(restaurantId, { userId: null, impressions: 200 });
+    for (let run = 0; run < 5; run += 1)
+      expect(idsOf(await suggested(restaurantId)).sort()).toEqual(
+        [photoId, ...posts].sort(),
+      );
+  });
+
+  it('写真を 100 枚以上登録しても、ほかの店舗の投稿が候補から外れない', async () => {
+    const shop = await shopWithPhoto();
+    const { restaurantId, itemId, photoId } = shop;
+    const { posts } = await neighbours(shop, 4, 50);
+    const photo = await api.db.dish_media.findUniqueOrThrow({
+      where: { id: photoId },
+    });
+    const extra = Array.from({ length: 110 }, () => randomUUID());
+    await api.db.dish_media.createMany({
+      data: extra.map((id) => ({ ...photo, id })),
+    });
+    await api.db.restaurant_menu_item_media.createMany({
+      data: extra.map((id, index) => ({
+        menu_item_id: itemId,
+        dish_media_id: id,
+        sort_order: index + 1,
+        linked_by: randomUUID(),
+      })),
+    });
+    const shown = idsOf(await suggested(restaurantId));
+    expect(shown).toHaveLength(5);
+    expect(shown).toEqual(expect.arrayContaining(posts));
   });
 });
 
@@ -521,6 +858,75 @@ describe('料理カテゴリーは必須', () => {
 });
 
 describe('写真の並べ替えと使い回し', () => {
+  it('先頭にした写真が、店舗提案・店舗詳細・店舗の代表画像に出る', async () => {
+    const { store, restaurantId } = await openShop();
+    const menuId = await newMenu(store);
+    const { data } = await addItem(store, menuId, {
+      photos: [
+        await uploaded(store),
+        await uploaded(store),
+        await uploaded(store),
+      ],
+    });
+    const [item] = data.items;
+    const ids = item.photos.map((photo) => photo.id);
+    await publish(store, menuId);
+    await runResizes();
+    for (const first of ids) {
+      const order = [first, ...ids.filter((id) => id !== first)];
+      const { status } = await setItem(store, item.id, {
+        photos: order.map((id) => ({ id })),
+      });
+      expect(status).toBe(200);
+      const [detail, ...rest] = await inDetail(restaurantId);
+      expect(rest).toEqual([]);
+      expect({
+        suggested: idsOf(await suggested(restaurantId)),
+        detail: detail.dish_media.id,
+        cover: await coverOf(restaurantId),
+      }).toEqual({
+        suggested: [first],
+        detail: first,
+        cover: fileOf(detail.dish_media.thumbnailImageUrl),
+      });
+    }
+  });
+
+  it('店舗詳細を 1 件ずつ読み込んでも、料理が抜けたり重なったりしない', async () => {
+    const { store, restaurantId } = await openShop();
+    const menuId = await newMenu(store);
+    // 先頭の写真が使えない料理は、2 枚目が代表になる（並びの値が料理ごとに変わる）
+    const first = await addItem(store, menuId, {
+      photos: [await uploaded(store), await uploaded(store)],
+    });
+    await addItem(store, menuId, {
+      name: '焼き鳥',
+      dishCategoryId: 'Q2',
+      photos: [await uploaded(store)],
+    });
+    await publish(store, menuId);
+    await runResizes();
+    await api.db.dish_media.update({
+      where: { id: first.data.items[0].photos[0].id },
+      data: { media_processing_status: 'failed' },
+    });
+    const dishes: string[] = [];
+    let cursor = '';
+    for (let page = 0; page < 5; page += 1) {
+      const { data } = await visitor()<{
+        data: DishMediaEntry[];
+        nextCursor: string | null;
+      }>(
+        'get',
+        `/v1/restaurants/${restaurantId}/dish-media?limit=1${cursor && `&cursor=${encodeURIComponent(cursor)}`}`,
+      );
+      dishes.push(...data.data.map((entry) => entry.dish.category_id));
+      if (!data.nextCursor) break;
+      cursor = data.nextCursor;
+    }
+    expect(dishes).toEqual(['Q2', 'Q1']);
+  });
+
   it('送った順に並び、同じ写真の送り直しで増えない', async () => {
     const { store } = await openShop();
     const menuId = await newMenu(store);

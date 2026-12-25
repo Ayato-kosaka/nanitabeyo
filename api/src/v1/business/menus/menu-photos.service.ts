@@ -124,7 +124,7 @@ export class MenuPhotosService {
   ): Promise<Photo[]> {
     if (targets.length === 0) return [];
     // 同じ写真を複数の品目が使う。付け外しが同時に来ても、使用中の写真を削除しない
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`menu-photos:${store.storeId}`}, 0))`;
+    await lockPhotos(tx, store.storeId);
     const rows = await tx.restaurant_menu_items.findMany({
       where: { id: { in: targets.map((target) => target.itemId) } },
       select: {
@@ -203,17 +203,19 @@ export class MenuPhotosService {
     input: MenuPhotoInput,
   ): Promise<Photo> {
     const { select } = STORE_PHOTOS.select.dish_media;
+    let chosen: Photo | null = null;
     let path: string | null | undefined;
     if ('id' in input) {
-      const chosen = await this.findChosen(tx, store.storeId, input.id);
-      if (chosen?.dish_id === dishId) return chosen;
+      chosen = await this.findChosen(tx, store.storeId, input.id);
       path = chosen?.media_path;
     } else if (isOwnUpload(store.storeId, input.uploadPath)) {
       path = input.uploadPath;
     } else {
       throw unprocessable('IMAGE_UNREADABLE', 'photo does not belong to store');
     }
-    if (!path) throw notFound('NOT_FOUND');
+    if (!path || (await this.isStopped(tx, store.storeId, path)))
+      throw notFound('NOT_FOUND');
+    if (chosen?.dish_id === dishId) return chosen;
     // 送り直しや、別の料理から戻したときに、同じ写真を 2 枚にしない
     const copies = await tx.dish_media.findMany({
       where: {
@@ -253,9 +255,29 @@ export class MenuPhotosService {
   }
 
   /**
-   * 店舗が選んだ登録済みの写真。品目から外した直後に «元に戻す» を押したときは、削除も取り消す。
-   * 運営が掲載を停止した写真は、品目との対応が残ったまま削除されている。それは戻さない。
+   * 運営が掲載を停止した画像か。停止した行は、品目との対応が残ったまま削除されている（`stopMenuPhoto`）。
+   *
+   * 【設計】行の ID ではなく画像（`media_path`）で判定する。ID だけで判定すると、送信済みの画像の
+   * 送り直しや、別の料理に登録した複製から、停止した画像を再び掲載できる。
    */
+  private async isStopped(
+    tx: Tx,
+    storeId: string,
+    path: string,
+  ): Promise<boolean> {
+    const stopped = await tx.dish_media.findFirst({
+      where: {
+        owner_store_id: storeId,
+        media_path: path,
+        deleted_at: { not: null },
+        restaurant_menu_item_media: { some: {} },
+      },
+      select: { id: true },
+    });
+    return stopped !== null;
+  }
+
+  /** 店舗が選んだ登録済みの写真。品目から外した直後に «元に戻す» を押したときは、削除も取り消す */
   private async findChosen(
     tx: Tx,
     storeId: string,
@@ -331,6 +353,37 @@ export class MenuPhotosService {
       },
     });
   }
+}
+
+/** 同じ店舗の写真への変更を、1 つずつ順に行う */
+const lockPhotos = (tx: Tx, storeId: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`menu-photos:${storeId}`}, 0))`;
+
+/**
+ * 運営による掲載の停止。登録した店舗の ID を返し、すでに掲載していなければ null を返す。
+ *
+ * 【設計】同じ画像を別の料理にも登録していると、行は料理ごとに分かれる。1 行だけを停止すると残りが
+ * 表示され続けるため、同じ画像の行をすべて停止する。品目との対応は残し、停止の記録として使う（`isStopped`）。
+ */
+export async function stopMenuPhoto(
+  tx: Tx,
+  id: string,
+): Promise<string | null> {
+  const photo = await tx.dish_media.findFirst({
+    where: { id, owner_store_id: { not: null }, deleted_at: null },
+    select: { owner_store_id: true, media_path: true },
+  });
+  if (!photo?.owner_store_id) return null;
+  await lockPhotos(tx, photo.owner_store_id);
+  const { count } = await tx.dish_media.updateMany({
+    where: { ...photo, deleted_at: null },
+    data: {
+      deleted_at: new Date(),
+      updated_at: new Date(),
+      lock_no: { increment: 1 },
+    },
+  });
+  return count > 0 ? photo.owner_store_id : null;
 }
 
 const uploadDirectory = (storeId: string) =>
