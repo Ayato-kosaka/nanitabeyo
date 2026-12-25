@@ -253,6 +253,8 @@ export class LedgerStore {
 			actor: this.options.actor(),
 			mutationId,
 			history: this.history,
+			// 登録した後に重ね直すとき（overlay）は見ない。通信が切れても、確認して登録した移動を画面から消さない
+			isOffline: this.status.get().connection !== "online",
 		});
 	}
 

@@ -142,7 +142,8 @@ test("締め: 未配置が残っていれば聞く。締めたあとは今ある
 	assert.equal(refuse(loose, { type: "day.freeze" }, "unassigned_remaining").canOverride, true);
 	const frozen = run(base, { type: "day.freeze" }).state;
 	assert.equal(frozen.day?.state, "frozen");
-	refuse(frozen, phone("b", "19:00", 4), "full");
+	// 席を移せば入るが、確認なしには移さない（#2302）
+	refuse(frozen, phone("b", "19:00", 4), "moves_unconfirmed");
 	assert.deepEqual(tablesOf(run(frozen, phone("b", "19:00", 2)).state, "b"), ["T2"]);
 	assert.deepEqual(tablesOf(run(base, phone("b", "19:00", 4)).state, "b"), ["T4"]);
 	// 店の人が «動かす» と決めれば、締めたあとでも動く

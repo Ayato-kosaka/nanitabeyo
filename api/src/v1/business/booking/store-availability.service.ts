@@ -57,6 +57,8 @@ export class StoreAvailabilityService {
       channel: 'staff',
       exceptReservationId,
       durationMinutes: input.durationMinutes,
+      // 席の移動を確認して登録できるのは、新しい予約だけ
+      proposesMoves: !exceptReservationId,
     };
     const result = await this.availability.judgeDay(state, party, options);
     if (minute === undefined) {

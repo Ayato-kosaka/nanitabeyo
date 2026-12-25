@@ -1,4 +1,5 @@
-import { conflictsAt } from "@shared/domain/ledger/select";
+import type { MoveProposal } from "@shared/domain/availability";
+import { conflictsAt, slotsOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { canPlace } from "../../features/ledger/tableSet";
 
@@ -34,4 +35,16 @@ export function findMovable(state: LedgerState, nowMs: number): { row: Reservati
 		if (free && taken) return { row, free: free.id, taken: taken.id };
 	}
 	throw new Error("動かせる予約が無い");
+}
+
+/** 席割りの確定後で、ほかの予約の席を移せば入る時刻と人数（#2302） */
+export function findMoveProposal(
+	state: LedgerState,
+	nowMs: number,
+): { startMs: number; partySize: number; proposal: MoveProposal } {
+	for (let partySize = 2; partySize <= 8; partySize++) {
+		const { slots } = slotsOf(state, { nowMs, channel: "staff", partySize, proposesMoves: true });
+		for (const { startMs, moveProposal: proposal } of slots) if (proposal) return { startMs, partySize, proposal };
+	}
+	throw new Error("席を移せば入る時刻が無い");
 }

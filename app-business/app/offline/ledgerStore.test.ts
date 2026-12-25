@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newReservationCode } from "../features/ledger/booking/newReservationCode";
 import { ApiError } from "../lib/api";
 import { DemoServer, setDemoCut } from "./demo/localTransport";
-import { findMovable, findRoom } from "./demo/testing";
+import { findMovable, findMoveProposal, findRoom } from "./demo/testing";
 import { LedgerDisk, removeAllDisks, removeLostDisks, removeOtherDisks } from "./disk";
 import { LedgerStore, type LedgerStoreOptions, type SyncNotice } from "./ledgerStore";
 import type { LedgerTransport } from "./types";
@@ -203,6 +203,42 @@ describe("通信が切れたとき", () => {
 		const { state } = await server.transport.snapshot(server.today());
 		expect(state.reservations[command.id]?.status).toBe("left");
 		expect(tablesOf(state, command.id)).toEqual([room.tableIds[1]]);
+	});
+
+	it("席割りの確定後の席の移動は、つながっている間だけ受け付ける", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
+		await store.settled();
+		const { state } = store.read(server.today());
+		expect(state?.day?.state).toBe("frozen");
+		const { startMs, partySize, proposal } = findMoveProposal(state!, server.nowMs());
+		const command = { ...create(null), startMs, partySize };
+		const confirmed = { ...command, confirmedMoves: proposal };
+		const codeOf = (next: LedgerCommand) => {
+			const result = store.preview(next, server.today());
+			return result.ok ? "ok" : result.reason.code;
+		};
+		expect([codeOf(command), codeOf(confirmed)]).toEqual(["moves_unconfirmed", "ok"]);
+		setDemoCut(true);
+		await store.requestSync();
+		await store.settled();
+		expect(store.status.get().connection).toBe("line_down");
+		expect([codeOf(command), codeOf(confirmed)]).toEqual(["full", "moves_offline"]);
+
+		await online(store);
+		expect(store.submit(confirmed, server.today()).ok).toBe(true);
+		const expectMoved = (after: LedgerState | null) => {
+			for (const { reservationId, to } of proposal.moves) expect(tablesOf(after, reservationId)).toEqual(to);
+			expect(tablesOf(after, command.id)).toEqual(proposal.tableIds);
+		};
+		// 送り終える前に通信が切れても、確認して登録した移動は画面に残り、つながった後にサーバーも同じ卓になる
+		setDemoCut(true);
+		await store.settled();
+		expect(store.status.get()).toMatchObject({ connection: "line_down", pendingCount: 1 });
+		expectMoved(store.read(server.today()).state);
+		await online(store);
+		expectMoved((await server.transport.snapshot(server.today())).state);
 	});
 
 	it("画面を閉じて開き直しても、送っていない操作と台帳が残っている", async () => {

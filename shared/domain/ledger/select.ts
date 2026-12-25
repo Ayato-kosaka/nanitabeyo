@@ -14,10 +14,19 @@ import {
 	type AvailabilityResult,
 	type AvailabilityRules,
 	type BookingChannel,
+	type MoveProposal,
+	type ProposedMove,
 	type StartJudgement,
 } from "../availability";
 import { isOccupying } from "../reservationStatus";
-import { DEFAULT_SEATING_LIMITS, SeatingPlan, type SeatingBooking, type SeatingLimits } from "../seating";
+import {
+	DEFAULT_SEATING_LIMITS,
+	SeatingPlan,
+	type SeatingBooking,
+	type SeatingLimits,
+	type SeatingMove,
+	type SeatingRequest,
+} from "../seating";
 import { toServiceTime } from "../serviceDate";
 import type { CourseOrder } from "./commands";
 import type {
@@ -88,11 +97,33 @@ export function isAutoMovable(state: LedgerState, r: Reservation, nowMs: number)
 	);
 }
 
+/** 席割りの確定後に移せるのは、来店のこの時間前までの予約（#2302） */
+const CONFIRMED_MOVE_MINUTES = 60;
+/**
+ * #2302 【設計】席割りの確定後でも、スタッフが確認すれば移せる予約か。
+ * 確定後は、印刷した一覧と準備した席に合わせて営業しているので、確認なしに移す isAutoMovable とは分ける。
+ * 店舗に到着した客と、来店の直前の予約は、案内する席をもう伝えていることがあるので移さない
+ */
+export function isMovableOnConfirm(state: LedgerState, r: Reservation, nowMs: number): boolean {
+	const minutes = Math.max(CONFIRMED_MOVE_MINUTES, state.settings.lockMinutesBeforeStart);
+	return (
+		isReleasable(state, r) &&
+		state.day?.state === "frozen" &&
+		state.settings.autoAssignEnabled &&
+		r.arrivedMs === null &&
+		r.startMs - nowMs >= minutes * MINUTE
+	);
+}
+
 export type PlanOptions = {
 	nowMs: number;
 	exceptIds?: ReadonlySet<string>;
 	/** 誰も動かさない前提で見る */
 	isFrozen?: boolean;
+	/** 席割りの確定後に、スタッフの確認を条件として移せる予約を動かして見る（#2302） */
+	asksToMove?: boolean;
+	/** スタッフが確認した移動。この予約だけを、この卓へだけ動かせる（#2302） */
+	confirmedMoves?: readonly ProposedMove[];
 	/** 卓がまだ決まっていない予約のぶんも席を取っておく。忘れると、未配置の数だけ売りすぎる */
 	countsUnassigned?: boolean;
 	/** いまある予約と重ならない «押さえ» を足す */
@@ -170,6 +201,13 @@ export type LedgerPlan = {
 };
 
 export function buildPlan(state: LedgerState, options: PlanOptions): LedgerPlan {
+	const { nowMs } = options;
+	const confirmed = new Map(options.confirmedMoves?.map((move) => [move.reservationId, move.to]));
+	const isMovable = (r: Reservation) => {
+		if (options.isFrozen) return false;
+		if (options.confirmedMoves) return confirmed.has(r.id) && isMovableOnConfirm(state, r, nowMs);
+		return options.asksToMove ? isMovableOnConfirm(state, r, nowMs) : isAutoMovable(state, r, nowMs);
+	};
 	const bookings: SeatingBooking[] = [];
 	const unassigned: Reservation[] = [];
 	for (const r of Object.values(state.reservations)) {
@@ -179,8 +217,11 @@ export function buildPlan(state: LedgerState, options: PlanOptions): LedgerPlan 
 			if (options.countsUnassigned && !r.isPrivateHire) unassigned.push(r);
 			continue;
 		}
-		const isFixed = options.isFrozen || !isAutoMovable(state, r, options.nowMs);
-		bookings.push({ ...seatingItem(state, r, occupiedRange(state, r), isFixed), tableIds });
+		const item = seatingItem(state, r, occupiedRange(state, r), !isMovable(r));
+		const to = confirmed.get(r.id);
+		const { allowedTableIds: allowed } = item;
+		const allowedTableIds = to ? new Set(to.filter((id) => !allowed || allowed.has(id))) : allowed;
+		bookings.push({ ...item, allowedTableIds, tableIds });
 	}
 	const plan = new SeatingPlan({
 		tables: activeTables(state),
@@ -280,8 +321,42 @@ export type PlacementQuery = {
 	ignoresLead?: boolean;
 	isTableChosen?: boolean;
 	keepsStart?: boolean;
+	/**
+	 * 満席のときに、確認すれば受けられる席の移動の案も探す（#2302）。スタッフが予約を登録する画面だけが指定する。
+	 * 席割りの確定前の日と、店の端末がすべて切れている間は、指定しても案を出さない
+	 */
+	proposesMoves?: boolean;
+	/** スタッフが確認した席の移動。この移動だけを行う前提で判定する */
+	confirmedMoves?: MoveProposal;
 	limits?: SeatingLimits;
 };
+
+/** 配席の結果を、画面で確認してもらう形にする。まだ卓の無い予約のために取っておいた席の移動は、書くものが無いので除く */
+export const proposedMovesOf = (
+	state: LedgerState,
+	moves: readonly SeatingMove[],
+	virtualIds: ReadonlySet<string>,
+): ProposedMove[] =>
+	moves.flatMap(({ bookingId, from, to }) => {
+		if (virtualIds.has(bookingId)) return [];
+		const { startMs, partySize } = state.reservations[bookingId];
+		return [{ reservationId: bookingId, startMs, partySize, from, to }];
+	});
+
+/** 席の移動の案を探す関数。1 日ぶんの空席を調べる間は、移せる予約を動かす配席を 1 つだけ作って使い回す */
+function moveFinder(state: LedgerState, input: PlacementQuery): AvailabilityDay["proposeMoves"] {
+	const isAllowed = input.proposesMoves && input.channel === "staff" && !input.isStoreOffline;
+	if (!isAllowed || state.day?.state !== "frozen") return undefined;
+	const exceptIds = input.exceptId ? new Set([input.exceptId]) : undefined;
+	let movable: LedgerPlan | undefined;
+	return (request: SeatingRequest) => {
+		movable ??= buildPlan(state, { nowMs: input.nowMs, exceptIds, countsUnassigned: true, asksToMove: true });
+		const placed = movable.plan.tryPlace(request, input.limits);
+		if (!placed.ok) return null;
+		const moves = proposedMovesOf(state, placed.moves, movable.virtualIds);
+		return moves.length > 0 ? { tableIds: placed.tableIds, moves } : null;
+	};
+}
 
 type Prepared = {
 	rules: AvailabilityRules;
@@ -294,7 +369,13 @@ type Prepared = {
 
 function prepare(state: LedgerState, input: PlacementQuery): Prepared {
 	const exceptIds = input.exceptId ? new Set([input.exceptId]) : undefined;
-	const { plan, virtualIds } = buildPlan(state, { nowMs: input.nowMs, exceptIds, countsUnassigned: true });
+	const { confirmedMoves: confirmed } = input;
+	const { plan, virtualIds } = buildPlan(state, {
+		nowMs: input.nowMs,
+		exceptIds,
+		countsUnassigned: true,
+		confirmedMoves: confirmed?.moves,
+	});
 	const courses = (input.courses ?? []).flatMap((order) => {
 		const course = state.courses[order.courseId];
 		return course ? [{ course, quantity: order.quantity }] : [];
@@ -319,9 +400,11 @@ function prepare(state: LedgerState, input: PlacementQuery): Prepared {
 			courseQuantity: only?.quantity,
 			isPrivateHire: input.isPrivateHire,
 			durationMinutes: input.durationMinutes,
-			allowedTableIds: isWebOnly
-				? new Set(tables.filter((table) => table.isWebSellable).map((table) => table.id))
-				: undefined,
+			allowedTableIds: confirmed
+				? new Set(confirmed.tableIds)
+				: isWebOnly
+					? new Set(tables.filter((table) => table.isWebSellable).map((table) => table.id))
+					: undefined,
 			isTableChosen: input.isTableChosen,
 			keepsStart: input.keepsStart,
 		},
@@ -335,6 +418,7 @@ function prepare(state: LedgerState, input: PlacementQuery): Prepared {
 			privateHires: hires.map((r) => occupiedRange(state, r)),
 			courseSoldCount: only ? soldCount(state, only.course.id, input.exceptId) : undefined,
 			plan,
+			proposeMoves: moveFinder(state, input),
 		},
 		virtualIds,
 		courses: courses.length > 1 ? courses : [],

@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto';
+import type {
+  ReservationHistory,
+  StoreAvailability,
+} from '@shared/contracts/booking';
 import type { MutationsResult } from '@shared/contracts/ledger';
 import type {
   SeatingDay,
   SeatingRun,
   SeatingRuns,
 } from '@shared/contracts/seating';
+import type { BookingChannel, MoveProposal } from '@shared/domain/availability';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import {
   LedgerClock,
+  LedgerRepository,
   LedgerWriter,
   OutboxDispatcher,
 } from '../../src/core/ledger';
@@ -242,5 +248,161 @@ describe('毎日の締め', () => {
       state: 'frozen',
       frozenMs: expect.any(Number),
     });
+  });
+});
+
+describe('席割りの確定後に、確認して席を移す（#2302）', () => {
+  /** 4 名卓は T1 だけにして、2 名の予約を置く。4 名は、2 名をカウンター席へ移さないと入らない */
+  let seated: string;
+  let proposal: MoveProposal;
+  beforeEach(async () => {
+    const [t1, t2, c1] = store.tableIds;
+    await api.db.tables.update({ where: { id: t2 }, data: { max_party: 1 } });
+    seated = await book(2, { tableIds: [t1], lockTable: false });
+    await api
+      .get(LedgerClock)
+      .run({ storeId: store.storeId, serviceDate: DATE }, store.at(16) + 1_000);
+    expect((await readDay()).state).toBe('frozen');
+    proposal = {
+      tableIds: [t1],
+      moves: [
+        {
+          reservationId: seated,
+          startMs: store.at(18),
+          partySize: 2,
+          from: [t1],
+          to: [c1],
+        },
+      ],
+    };
+  });
+  const request = (extra: object = {}) =>
+    store.newReservation({ partySize: 4, startMs: store.at(18), ...extra });
+  const post = async (command: LedgerCommand, extra: object = {}) => {
+    const reply = await store.staff.call<MutationsResult>(
+      'post',
+      store.path('/mutations'),
+      store.mutation(command, extra),
+    );
+    await settle();
+    return reply.data.results[0];
+  };
+
+  it('空席の問い合わせと登録の返事が、移す予約と卓を同じ内容で示す。確認するまで何も変えない', async () => {
+    const { data } = await store.staff.call<StoreAvailability>(
+      'get',
+      store.path(`/availability?date=${DATE}&partySize=4&minute=1080`),
+    );
+    const slotAt = (minute: number) =>
+      data.slots.find((slot) => slot.minute === minute);
+    expect(slotAt(1080)).toMatchObject({
+      isAvailable: false,
+      reason: 'full',
+      moveProposal: proposal,
+    });
+    expect(slotAt(1200)).toMatchObject({
+      isAvailable: true,
+      moveProposal: null,
+    });
+
+    const command = request();
+    expect(await post(command)).toMatchObject({
+      outcome: 'rejected',
+      code: 'moves_unconfirmed',
+      reason: { canOverride: false, details: { moveProposal: proposal } },
+    });
+    expect(await tablesOf(seated)).toEqual(proposal.moves[0].from);
+    const { reservations } = await store.readLedger();
+    expect(reservations[command.id]).toBeUndefined();
+  });
+
+  it('確認して登録すると、移した内容が予約の履歴と、席割りの変更の一覧に残る', async () => {
+    const command = request({ confirmedMoves: proposal });
+    expect(await post(command)).toMatchObject({ outcome: 'applied' });
+    expect(await tablesOf(command.id)).toEqual(proposal.tableIds);
+    expect(await tablesOf(seated)).toEqual(proposal.moves[0].to);
+    const { data } = await store.staff.call<ReservationHistory>(
+      'get',
+      store.path(`/reservations/${seated}/events`),
+    );
+    expect(data.items[0]).toMatchObject({
+      kind: 'table_moved',
+      actor: { kind: 'member' },
+    });
+    expect((await readDay()).changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reservationId: seated, kind: 'moved' }),
+        expect.objectContaining({ reservationId: command.id, kind: 'added' }),
+      ]),
+    );
+  });
+
+  it('確認している間に席割りが変わったら登録せず、案を出し直す', async () => {
+    await send({
+      type: 'reservation.update',
+      id: seated,
+      changes: { startMs: store.at(18, 30) },
+    });
+    const stale = await post(request({ confirmedMoves: proposal }));
+    const renewed = {
+      ...proposal,
+      moves: [{ ...proposal.moves[0], startMs: store.at(18, 30) }],
+    };
+    expect(stale).toMatchObject({
+      outcome: 'rejected',
+      code: 'moves_changed',
+      reason: { details: { moveProposal: renewed, isOpen: false } },
+    });
+    expect(await tablesOf(seated)).toEqual(proposal.moves[0].from);
+    expect(await post(request({ confirmedMoves: renewed }))).toMatchObject({
+      outcome: 'applied',
+    });
+  });
+
+  it('予約ページ・AI の予約には案を出さず、確認が付いていても受け付けない', async () => {
+    const write = (channel: BookingChannel, extra: object = {}) =>
+      api.get(LedgerWriter).write({
+        storeId: store.storeId,
+        serviceDate: DATE,
+        mutationId: randomUUID(),
+        command: request({ source: 'store_page', ...extra }),
+        channel,
+        actor: { kind: 'system', job: 'test' },
+      });
+    for (const channel of ['web', 'ai'] as const) {
+      expect(await write(channel)).toMatchObject({
+        outcome: 'rejected',
+        code: 'full',
+      });
+      expect(await write(channel, { confirmedMoves: proposal })).toMatchObject({
+        outcome: 'rejected',
+        code: 'invalid_input',
+      });
+    }
+    expect(await tablesOf(seated)).toEqual(proposal.moves[0].from);
+  });
+
+  it('通信が切れていて後から届いた登録では席を移さず、未配置で残す', async () => {
+    const details = { guestName: '鈴木' };
+    const command = request({ confirmedMoves: proposal, details });
+    const late = await post(command, { occurredMs: Date.now() - 10 * 60_000 });
+    expect(late).toMatchObject({ outcome: 'conflict', code: 'unassigned' });
+    expect(await tablesOf(seated)).toEqual(proposal.moves[0].from);
+    expect(await tablesOf(command.id)).toEqual([]);
+  });
+
+  it('店舗の端末がすべて切れている間は、案を出さない', async () => {
+    const isStoreOffline = jest
+      .spyOn(api.get(LedgerRepository), 'isStoreOffline')
+      .mockResolvedValue(true);
+    try {
+      expect(await post(request())).toMatchObject({ code: 'full' });
+      expect(await post(request({ confirmedMoves: proposal }))).toMatchObject({
+        outcome: 'rejected',
+        code: 'moves_offline',
+      });
+    } finally {
+      isStoreOffline.mockRestore();
+    }
   });
 });

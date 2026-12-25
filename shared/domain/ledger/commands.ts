@@ -8,6 +8,7 @@
  *   端末の申告で «店の人» を名乗れないようにするため。
  * - 既にある行を変える操作は base（何を見て押したか）を付ける。古くなった操作の扱いは merge.ts。
  */
+import type { MoveProposal } from "../availability";
 import type { BusinessPermission } from "../permissions";
 import type { ReservationAction } from "../reservationStatus";
 import type { CancelledBy, LedgerSettings, LockKind, ReservationSource, WaitlistEntry } from "./types";
@@ -84,6 +85,8 @@ export type ReservationCreate = {
 	tableIds?: readonly string[] | null;
 	onConflict?: OnConflict;
 	lockTable?: boolean;
+	/** 席割りの確定後に、スタッフが確認した席の移動（#2302）。判定が返した moveProposal をそのまま入れる */
+	confirmedMoves?: MoveProposal | null;
 	sourceMedia?: string | null;
 	externalId?: string | null;
 	sourceDishMediaId?: string | null;

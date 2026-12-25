@@ -44,6 +44,8 @@ export type LedgerContext = {
 	isReplay?: boolean;
 	/** 店の端末がすべて切れている間の、店の外からの操作 */
 	isStoreOffline?: boolean;
+	/** サーバーと通信できない端末で押した操作。席割りの確定後の席の移動だけを断る（#2302） */
+	isOffline?: boolean;
 	/** batch.undo のとき: その batch の履歴（古い順） */
 	batchEvents?: readonly LedgerEvent[];
 	/** merge.ts が使う: 変えようとしている予約の、base より後の履歴（古い順） */

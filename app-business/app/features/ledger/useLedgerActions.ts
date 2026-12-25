@@ -33,6 +33,8 @@ export function withOverride(command: LedgerCommand, reason: string): LedgerComm
 	}
 }
 
+const isBooking = ({ type }: LedgerCommand) => type === "reservation.create" || type === "waitlist.book";
+
 /**
  * 台帳を変えて、結果を知らせる（«元に戻す» つき / できない理由と次の一手つき）。
  * 画面から台帳を変えるときは、原則これを使う。返り値は入ったかどうか。
@@ -46,10 +48,11 @@ export function useLedgerActions(serviceDate: string) {
 
 	/** 席を空けるために動いた予約。«だれがどこへ» を言わないと、勝手に動いたように見える */
 	const madeRoomText = useCallback(
-		(mutationId: string, state: LedgerState | null): string =>
+		(command: LedgerCommand, mutationId: string, state: LedgerState | null): string =>
 			ledger
 				.eventsOf(mutationId)
-				.filter((event) => event.kind === "table_moved" && event.actor.kind === "auto_assign")
+				// 確認して登録した移動はスタッフの操作として残る（#2302）。新しい予約の登録で移るのは、必ずほかの予約
+				.filter(({ kind, actor }) => kind === "table_moved" && (actor.kind === "auto_assign" || isBooking(command)))
 				.slice(0, 2)
 				.map((event) => {
 					const row = state?.reservations[event.entityId];
@@ -88,7 +91,7 @@ export function useLedgerActions(serviceDate: string) {
 			if (result.ok) {
 				const warning = result.warnings[0];
 				const done = typeof words.done === "function" ? state && words.done(state) : words.done;
-				const message = [done, madeRoomText(result.mutationId, state), warning && reasonText(warning, state)]
+				const message = [done, madeRoomText(command, result.mutationId, state), warning && reasonText(warning, state)]
 					.filter(Boolean)
 					.join("。");
 				if (message) {

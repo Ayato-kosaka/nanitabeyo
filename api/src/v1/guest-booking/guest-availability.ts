@@ -45,6 +45,8 @@ export type AskOptions = {
   channel?: 'web' | 'staff';
   /** 滞在の長さを決めてあるとき（店の人だけ） */
   durationMinutes?: number;
+  /** 席割りの確定後に、席の移動を確認すれば受けられる時刻も答える（店の人だけ。#2302） */
+  proposesMoves?: boolean;
 };
 type Reception = {
   state: 'open' | 'paused' | 'off';
@@ -502,6 +504,7 @@ export class GuestAvailability {
       seatTypeId: party.seatTypeId,
       courses: party.courses,
       exceptId: options.exceptReservationId,
+      proposesMoves: options.proposesMoves,
       isStoreOffline: await this.ledger.isStoreOffline(
         this.transaction.db,
         state,

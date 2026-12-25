@@ -432,7 +432,7 @@ export class LedgerWriter {
       newId: idsFrom(input.mutationId),
       isReplay: input.isReplay ?? false,
       isStoreOffline:
-        input.channel !== 'staff' &&
+        (input.channel !== 'staff' || mayAskToMove(command, state)) &&
         (await this.ledger.isStoreOffline(tx, state, input.nowMs)),
       batchEvents,
       history: target
@@ -541,6 +541,11 @@ const plausibleMs = (occurredMs: number | undefined, nowMs: number): number =>
   occurredMs < nowMs - OLDEST_MS
     ? nowMs
     : occurredMs;
+
+/** 席割りの確定後の、席の移動の案を出しうる操作か（#2302）。それ以外のスタッフの操作では、端末の接続を調べない */
+const mayAskToMove = (command: LedgerCommand, state: LedgerState): boolean =>
+  state.day?.state === 'frozen' &&
+  (command.type === 'reservation.create' || command.type === 'waitlist.book');
 
 function behindBy(command: LedgerCommand, lockNo: number | undefined): number {
   const base = 'base' in command ? command.base : undefined;

@@ -4,7 +4,7 @@ import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
 import { slotsOf } from "../select";
 import type { LedgerState } from "../types";
-import { hm, phone, staff, store, system, table } from "./fixture";
+import { hm, phone, play, staff, store, system, table } from "./fixture";
 
 /** 1 卓に 3 組の夜。17 時から 24 時まで 3 回転し、19 時台は空きがほとんど無い（組み直しの探索が毎回走る） */
 function bigStore(count = 100): LedgerState {
@@ -63,18 +63,26 @@ test("100 卓・300 予約の 1 日でも、1 回の判定が遅くならない"
 
 test("60 卓・100 卓の混んだ日でも、1 日ぶんの空席の一覧が遅くならない", () => {
 	const lines: string[] = [];
-	for (const count of [60, 100]) {
-		const state = bigStore(count);
+	for (const [count, isFrozen] of [
+		[60, false],
+		[100, false],
+		// 席割りの確定後は、満席の時刻ごとに、席の移動の案も探す（#2302）
+		[60, true],
+		[100, true],
+	] as const) {
+		const open = bigStore(count);
+		const state = isFrozen ? play(open, [{ type: "day.freeze" }, system({ nowMs: hm("12:00") })]) : open;
+		const asker = isFrozen ? ({ channel: "staff", proposesMoves: true } as const) : ({ channel: "web" } as const);
 		const times: number[] = [];
 		for (let i = 0; i < 40; i++) {
 			const start = performance.now();
-			const { slots } = slotsOf(state, { nowMs: hm("12:00"), channel: "web", partySize: 2 + (i % 5) });
+			const { slots } = slotsOf(state, { nowMs: hm("12:00"), ...asker, partySize: 2 + (i % 5) });
 			times.push(performance.now() - start);
 			assert.ok(slots.length > 0);
 		}
 		times.sort((a, b) => a - b);
 		lines.push(
-			`${count} 卓・予約 ${Object.keys(state.reservations).length}: 中央 ${times[20].toFixed(1)}ms / 95% ${times[37].toFixed(1)}ms / 最大 ${times[39].toFixed(1)}ms`,
+			`${count} 卓・予約 ${Object.keys(state.reservations).length}${isFrozen ? "・確定後" : ""}: 中央 ${times[20].toFixed(1)}ms / 95% ${times[37].toFixed(1)}ms / 最大 ${times[39].toFixed(1)}ms`,
 		);
 		assert.ok(times[20] < 200, lines[lines.length - 1]);
 	}

@@ -1,6 +1,16 @@
 import { renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { demoLedger } from "./demo/seed";
 import { useReasonText } from "./reasonText";
+
+it("席の移動の確認を求めるときは、移すお客様のお名前と時刻を伝える", () => {
+	const { result } = renderHook(() => useReasonText());
+	const state = demoLedger("standard", { serviceDate: "2026-12-24", nowMs: Date.parse("2026-12-24T08:00:00Z") });
+	const { id: reservationId, startMs, partySize } = Object.values(state.reservations).find((row) => row.guestName)!;
+	const moveProposal = { tableIds: ["x"], moves: [{ reservationId, startMs, partySize, from: ["x"], to: ["y"] }] };
+	const text = result.current({ code: "moves_unconfirmed", details: { moveProposal } }, state);
+	expect(text).toMatch(/様（\d+:\d\d）の席を移すと受けられます/);
+});
 
 it("グルメサイトの予約は、店舗の判断で進められる変更と、できない操作とで、伝える内容を分ける", () => {
 	const { result } = renderHook(() => useReasonText());

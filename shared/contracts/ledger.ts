@@ -61,6 +61,15 @@ const base = z
 	.object({ lockNo: z.number().int().min(0), values: changes.extend({ tableIds: tableIds.optional() }).optional() })
 	.optional();
 
+/** 席割りの確定後に、スタッフが確認した席の移動（#2302） */
+const confirmedMoves = z.object({
+	tableIds: tableIds.min(1),
+	moves: z
+		.array(z.object({ reservationId: id, startMs: ms, partySize, from: tableIds.min(1), to: tableIds.min(1) }))
+		.min(1)
+		.max(20),
+});
+
 const reservation = z.object({
 	id,
 	code: z.string().regex(/^[0-9A-Z-]{3,12}$/),
@@ -78,6 +87,7 @@ const reservation = z.object({
 	tableIds: tableIds.nullable().optional(),
 	onConflict,
 	lockTable: z.boolean().optional(),
+	confirmedMoves: confirmedMoves.nullable().optional(),
 	sourceMedia: optionalText(100).optional(),
 	externalId: optionalText(200).optional(),
 	sourceDishMediaId: id.nullable().optional(),
