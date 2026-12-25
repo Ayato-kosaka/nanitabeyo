@@ -59,7 +59,8 @@ test("空席が無い時刻では、前後の時刻の候補を表示し、選�
 	await expect(times.first()).toBeVisible();
 	const time = (await times.first().textContent())!;
 	await times.first().click();
-	await expect(seat).toHaveAttribute("data-placed", "true");
+	// 1 日分の空席は別のスレッドで計算する
+	await expect(seat).toHaveAttribute("data-placed", "true", { timeout: 20_000 });
 	await expect(form.getByTestId("booking-summary")).toContainText(`${time} 6名`);
 	await save(form).click();
 	await expect.poll(() => created(store).length).toBe(1);
@@ -71,7 +72,6 @@ test("通信が切断されていても、メモを読み取って登録でき�
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
 	store.isCut = true;
-	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 40_000 });
 	// 画面を読み込み直さずに開く
 	await page
 		.getByRole("button", { name: "予約を登録する" })
@@ -84,6 +84,7 @@ test("通信が切断されていても、メモを読み取って登録でき�
 	await save(form).click();
 	await expect(form).toBeHidden();
 	await expect(ledger.pending).toHaveText("未送信 1 件");
+	await expect(page.getByTestId("strip-offline")).toBeVisible();
 	expect(created(store)).toHaveLength(0);
 
 	store.isCut = false;

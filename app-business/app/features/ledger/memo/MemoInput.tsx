@@ -52,7 +52,7 @@ export function MemoInput({ memo, booking }: { memo: BookingMemoControl; booking
 			</Field>
 			<VoiceStatus voice={voice} isSample={memo.recording === "sample"} />
 			{!isRecording && (
-				<div className="flex flex-wrap gap-2 *:flex-1">
+				<div className="flex flex-wrap items-start gap-2 *:flex-1">
 					{memo.recording !== "off" && <RecordButton voice={voice} />}
 					<Button
 						size="l"
