@@ -65,7 +65,8 @@ export const contentMessages = defineMessages({
 	publishedOn: "{date} 公開",
 });
 export const contentKindNames = defineMessages<OpsContentKind>({
-	photo: "写真",
+	menu_photo: "料理の写真",
+	photo: "店舗の写真",
 	news: "お知らせ",
 	reply: "口コミへの返信",
 });

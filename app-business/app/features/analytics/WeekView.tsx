@@ -296,7 +296,7 @@ function ActionCard({ action }: { action: WeekAction }) {
 			case "publish_menu":
 				return { title: t("publish_menu"), body: t("publish_menu_body"), path: "menus" };
 			case "add_photos":
-				return { title: t("add_photos"), body: t("add_photos_body", { n: item.photoCount }), path: "photos" };
+				return { title: t("add_photos"), body: t("add_photos_body", { n: item.photoCount }), path: "menus" };
 			case "none":
 				return { title: t("nothing"), body: t("nothing_body"), path: null };
 		}

@@ -57,7 +57,7 @@ export function UploadSheet({
 	const { store } = useStore();
 	const input = useRef<HTMLInputElement>(null);
 	const [picked, setPicked] = useState<Picked[]>(() => toPicked(initialFiles));
-	const [kind, setKind] = useState<PhotoKind>(initialKind && initialKind !== "cover" ? initialKind : "food");
+	const [kind, setKind] = useState<PhotoKind>(initialKind && initialKind !== "cover" ? initialKind : "interior");
 	const [isAllowed, setIsAllowed] = useState(false);
 	const [hasTried, setHasTried] = useState(false);
 	const [isSending, setIsSending] = useState(false);

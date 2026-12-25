@@ -191,7 +191,7 @@ export class PhotosService {
     return row;
   }
 
-  /** 同じ画像を、代表の 1 枚・品・コース・お知らせがまだ使っていれば残す */
+  /** 同じ画像を、代表の 1 枚・コース・お知らせがまだ使っていれば残す */
   private async removeFiles(path: string): Promise<void> {
     const parsed = parseStoreImagePath(path);
     if (!parsed) return;
@@ -201,8 +201,6 @@ export class PhotosService {
     >`
       SELECT EXISTS (SELECT 1 FROM restaurant_photos
           WHERE owner_store_id = ${storeId}::uuid AND starts_with(image_path, ${directory}))
-        OR EXISTS (SELECT 1 FROM restaurant_menu_items item JOIN restaurant_menus menu ON menu.id = item.menu_id
-          WHERE menu.owner_store_id = ${storeId}::uuid AND starts_with(item.image_path, ${directory}))
         OR EXISTS (SELECT 1 FROM restaurant_news
           WHERE owner_store_id = ${storeId}::uuid AND starts_with(image_path, ${directory}))
         OR EXISTS (SELECT 1 FROM booking.courses, unnest(image_paths) AS used(path)
@@ -230,7 +228,9 @@ const lockPhotos = (tx: Tx, storeId: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`photos:${storeId}`}, 0))`;
 
 /** 写真とメニューは店舗マスターの行に付く。まだ結び付いていない店は持てない */
-export function linkedRestaurant(store: StoreContext): string {
+export function linkedRestaurant(
+  store: Pick<StoreContext, 'restaurantId'>,
+): string {
   if (!store.restaurantId) throw conflict('STORE_NOT_LINKED');
   return store.restaurantId;
 }

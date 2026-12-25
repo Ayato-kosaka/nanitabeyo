@@ -22,6 +22,14 @@ import { Button, IconButton } from "../../ui";
 import { photoMessages } from "./messages";
 import { StorePicture } from "./StorePicture";
 
+/** 並べ替えの操作。タッチでは少し押し続けてから動く（画面を送る操作と取り違えない） */
+export const useSortSensors = () =>
+	useSensors(
+		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+	);
+
 /** 写真の並べ替え。客のページに出る順。つまんでも、矢印でも動かせる */
 export function ReorderPhotos({
 	photos,
@@ -33,11 +41,7 @@ export function ReorderPhotos({
 	onDone: () => void;
 }) {
 	const t = useT(photoMessages);
-	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-		useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
-		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-	);
+	const sensors = useSortSensors();
 	const move = (from: number, to: number) => {
 		if (from !== to && to >= 0 && to < photos.length) void onReorder(arrayMove([...photos], from, to));
 	};
