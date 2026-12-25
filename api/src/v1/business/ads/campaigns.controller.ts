@@ -3,6 +3,7 @@ import {
   type CampaignDetail,
   type CampaignList,
   campaignStepInput,
+  campaignSubmitInput,
   createCampaignInput,
   updateCampaignInput,
 } from '@shared/contracts/ads';
@@ -71,10 +72,11 @@ export class CampaignsController {
   })
   submit(
     @CurrentStore() store: StoreContext,
+    @CurrentActor() actor: ActorContext,
     @IdParam('id') id: string,
-    @ZodBody(campaignStepInput) { lockNo }: Step,
+    @ZodBody(campaignSubmitInput) input: z.output<typeof campaignSubmitInput>,
   ): Promise<CampaignDetail> {
-    return this.campaigns.submit(store, id, lockNo);
+    return this.campaigns.submit(store, id, input, actor);
   }
 
   @Post(':id/withdraw')

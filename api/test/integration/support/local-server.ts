@@ -16,6 +16,7 @@ import {
   SECRET_VERSION,
 } from '../../../src/core/business/secrets';
 import { PracticeStore } from '../../../src/core/ledger';
+import { DEVELOPMENT_ADS_RULE } from './ads-rule';
 import { createTestUser } from './auth';
 import { isVerbose, onlyLevels } from './quiet';
 
@@ -161,7 +162,7 @@ async function seed(app: NestExpressApplication): Promise<void> {
           });
         }
       }
-      // 投稿の募集。配分と金額は、動作確認のための仮の値
+      // 投稿の募集
       await tx.feature_flags.createMany({
         data: STORES.map((store) => ({
           flag: ADS_FEATURE,
@@ -169,16 +170,7 @@ async function seed(app: NestExpressApplication): Promise<void> {
         })),
       });
       await tx.rule_versions.create({
-        data: {
-          version: 9002,
-          platform_rate_bp: 2000,
-          creator_rate_bp: 8000,
-          surcharge_bp: 1000,
-          weights: { map_open: 1, reservation: 5, visit: 10 },
-          min_budget_minor: 1000,
-          attribution_days: 14,
-          hold_days: 14,
-        },
+        data: DEVELOPMENT_ADS_RULE,
       });
       await tx.operators.create({
         data: { user_id: PEOPLE[0].userId, role: 'admin' },

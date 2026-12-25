@@ -5,11 +5,26 @@ CREATE TEMP TABLE seed_stores ON COMMIT DROP AS
   SELECT id, restaurant_id FROM business.stores WHERE organization_id = :organization;
 
 DELETE FROM voice.calls WHERE store_id IN (SELECT id FROM seed_stores);
+-- 見本の店舗の募集に参加した投稿者。振込は店舗に結び付かないので、報酬の行を消す前に、そこからたどる。
+-- 確定の行だけを消して振込の行を残すと、その人の報酬の残高がマイナスになる
+CREATE TEMP TABLE seed_creators ON COMMIT DROP AS
+  SELECT DISTINCT creator_user_id AS id FROM ads.campaign_posts
+  WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
+DELETE FROM notifications WHERE target_table = 'ads_rewards' AND id IN (
+  SELECT notification_id FROM notification_recipients WHERE recipient_id IN (SELECT id FROM seed_creators));
+DELETE FROM ads.creator_consents WHERE creator_user_id IN (SELECT id FROM seed_creators);
+-- 承認前の振込の一覧は報酬から作り直せるので、全体を消す
+DELETE FROM ads.payout_items WHERE creator_user_id IN (SELECT id FROM seed_creators)
+  OR batch_id IN (SELECT id FROM ads.payout_batches WHERE status = 'draft');
+DELETE FROM ads.payout_batches WHERE id NOT IN (SELECT batch_id FROM ads.payout_items);
+DELETE FROM ads.reward_ledger WHERE campaign_id IS NULL AND creator_user_id IN (SELECT id FROM seed_creators);
 DELETE FROM ads.settlements WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM ads.reward_ledger WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM ads.daily_metrics WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
 DELETE FROM ads.daily_store_metrics WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
 DELETE FROM ads.outcome_events WHERE restaurant_id IN (SELECT restaurant_id FROM seed_stores);
+DELETE FROM ads.disclosures WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores))
+  AND dish_media_id IN (SELECT id FROM dish_media WHERE media_path LIKE 'seed/%');
 DELETE FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM ads.coupon_redemptions WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM ads.coupons WHERE store_id IN (SELECT id FROM seed_stores);

@@ -289,25 +289,8 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 	});
 }
 
-/** 広告の数字。投稿は一般向けの画面に出さない（消した扱い）。配分と金額は、動作確認のための仮の値 */
-export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
-	const ruleId = seedId("ads:rule:9002");
-	await tx.rule_versions.createMany({
-		data: {
-			id: ruleId,
-			version: 9002,
-			platform_rate_bp: 2_000,
-			creator_rate_bp: 8_000,
-			surcharge_bp: 1_000,
-			weights: { map_open: 1, reservation: 5, visit: 10 },
-			cap_per_creator_bp: 5_000,
-			min_budget_minor: 1_000,
-			attribution_days: 14,
-			hold_days: 14,
-			valid_from: new Date("2026-01-02"),
-		},
-		skipDuplicates: true,
-	});
+/** 投稿ごとの日別の集計（分析の画面）。投稿は一般向けの画面に出さない（消した扱い） */
+export async function writePostMetrics(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
 	const categoryId = "seed-category";
 	await tx.dish_categories.createMany({
 		data: { id: categoryId, label_en: "Sample", labels: { ja: "見本" }, image_url: "", tags: [] },
@@ -331,37 +314,6 @@ export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordConte
 			deleted_at: new Date(nowMs),
 		})),
 		skipDuplicates: true,
-	});
-	const campaigns = [
-		{
-			title: "年末の宴会コースを知ってもらう",
-			message: "3 人以上の集まりで使える写真をお願いします",
-			status: "active",
-			from: -12,
-			to: 18,
-		},
-		{ title: "秋の新しいメニュー", message: null, status: "ended", from: -60, to: -20 },
-	].map(({ from, to, ...campaign }, index) => ({
-		...campaign,
-		id: seedId(`${shop.key}:campaign:${index}`),
-		store_id: shop.storeId,
-		restaurant_id: shop.restaurantId,
-		rule_version_id: ruleId,
-		budget_minor: 10_000,
-		charge_minor: 11_000,
-		starts_at: new Date(nowMs + from * DAY),
-		ends_at: new Date(nowMs + to * DAY),
-		created_by: owner.userId,
-	}));
-	await tx.campaigns.createMany({ data: campaigns });
-	await tx.campaign_posts.createMany({
-		data: campaigns.flatMap(({ id }) =>
-			posts.map((post, index) => ({
-				campaign_id: id,
-				dish_media_id: post,
-				creator_user_id: seedId(`user:creator:${index}`),
-			})),
-		),
 	});
 	const random = randomOf(`${shop.key}:metrics`);
 	// 前日までの 30 日分。当日はまだ集計していない

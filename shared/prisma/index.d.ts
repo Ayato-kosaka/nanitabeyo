@@ -327,6 +327,11 @@ export type coupons = $Result.DefaultSelection<Prisma.$couponsPayload>
  */
 export type creator_accounts = $Result.DefaultSelection<Prisma.$creator_accountsPayload>
 /**
+ * Model creator_consents
+ * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+ */
+export type creator_consents = $Result.DefaultSelection<Prisma.$creator_consentsPayload>
+/**
  * Model daily_metrics
  * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
  */
@@ -1792,6 +1797,16 @@ export class PrismaClient<
     * ```
     */
   get creator_accounts(): Prisma.creator_accountsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.creator_consents`: Exposes CRUD operations for the **creator_consents** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more Creator_consents
+    * const creator_consents = await prisma.creator_consents.findMany()
+    * ```
+    */
+  get creator_consents(): Prisma.creator_consentsDelegate<ExtArgs, ClientOptions>;
 
   /**
    * `prisma.daily_metrics`: Exposes CRUD operations for the **daily_metrics** model.
@@ -3575,6 +3590,7 @@ export namespace Prisma {
     coupon_redemptions: 'coupon_redemptions',
     coupons: 'coupons',
     creator_accounts: 'creator_accounts',
+    creator_consents: 'creator_consents',
     daily_metrics: 'daily_metrics',
     disclosures: 'disclosures',
     guest_passes: 'guest_passes',
@@ -3720,7 +3736,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics"
+      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "creator_consents" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -7347,6 +7363,80 @@ export namespace Prisma {
           count: {
             args: Prisma.creator_accountsCountArgs<ExtArgs>
             result: $Utils.Optional<Creator_accountsCountAggregateOutputType> | number
+          }
+        }
+      }
+      creator_consents: {
+        payload: Prisma.$creator_consentsPayload<ExtArgs>
+        fields: Prisma.creator_consentsFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.creator_consentsFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.creator_consentsFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>
+          }
+          findFirst: {
+            args: Prisma.creator_consentsFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.creator_consentsFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>
+          }
+          findMany: {
+            args: Prisma.creator_consentsFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>[]
+          }
+          create: {
+            args: Prisma.creator_consentsCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>
+          }
+          createMany: {
+            args: Prisma.creator_consentsCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.creator_consentsCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>[]
+          }
+          delete: {
+            args: Prisma.creator_consentsDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>
+          }
+          update: {
+            args: Prisma.creator_consentsUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>
+          }
+          deleteMany: {
+            args: Prisma.creator_consentsDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.creator_consentsUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.creator_consentsUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>[]
+          }
+          upsert: {
+            args: Prisma.creator_consentsUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$creator_consentsPayload>
+          }
+          aggregate: {
+            args: Prisma.Creator_consentsAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateCreator_consents>
+          }
+          groupBy: {
+            args: Prisma.creator_consentsGroupByArgs<ExtArgs>
+            result: $Utils.Optional<Creator_consentsGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.creator_consentsCountArgs<ExtArgs>
+            result: $Utils.Optional<Creator_consentsCountAggregateOutputType> | number
           }
         }
       }
@@ -17111,6 +17201,7 @@ export namespace Prisma {
     coupon_redemptions?: coupon_redemptionsOmit
     coupons?: couponsOmit
     creator_accounts?: creator_accountsOmit
+    creator_consents?: creator_consentsOmit
     daily_metrics?: daily_metricsOmit
     disclosures?: disclosuresOmit
     guest_passes?: guest_passesOmit
@@ -18285,10 +18376,14 @@ export namespace Prisma {
 
   export type Rule_versionsCountOutputType = {
     campaigns: number
+    creator_accounts: number
+    creator_consents: number
   }
 
   export type Rule_versionsCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaigns?: boolean | Rule_versionsCountOutputTypeCountCampaignsArgs
+    creator_accounts?: boolean | Rule_versionsCountOutputTypeCountCreator_accountsArgs
+    creator_consents?: boolean | Rule_versionsCountOutputTypeCountCreator_consentsArgs
   }
 
   // Custom InputTypes
@@ -18307,6 +18402,20 @@ export namespace Prisma {
    */
   export type Rule_versionsCountOutputTypeCountCampaignsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: campaignsWhereInput
+  }
+
+  /**
+   * Rule_versionsCountOutputType without action
+   */
+  export type Rule_versionsCountOutputTypeCountCreator_accountsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: creator_accountsWhereInput
+  }
+
+  /**
+   * Rule_versionsCountOutputType without action
+   */
+  export type Rule_versionsCountOutputTypeCountCreator_consentsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: creator_consentsWhereInput
   }
 
 
@@ -72212,6 +72321,9 @@ export namespace Prisma {
     created_at: Date | null
     updated_at: Date | null
     lock_no: number | null
+    terms_version: string | null
+    terms_agreed_by: string | null
+    terms_agreed_at: Date | null
   }
 
   export type CampaignsMaxAggregateOutputType = {
@@ -72234,6 +72346,9 @@ export namespace Prisma {
     created_at: Date | null
     updated_at: Date | null
     lock_no: number | null
+    terms_version: string | null
+    terms_agreed_by: string | null
+    terms_agreed_at: Date | null
   }
 
   export type CampaignsCountAggregateOutputType = {
@@ -72257,6 +72372,9 @@ export namespace Prisma {
     created_at: number
     updated_at: number
     lock_no: number
+    terms_version: number
+    terms_agreed_by: number
+    terms_agreed_at: number
     _all: number
   }
 
@@ -72293,6 +72411,9 @@ export namespace Prisma {
     created_at?: true
     updated_at?: true
     lock_no?: true
+    terms_version?: true
+    terms_agreed_by?: true
+    terms_agreed_at?: true
   }
 
   export type CampaignsMaxAggregateInputType = {
@@ -72315,6 +72436,9 @@ export namespace Prisma {
     created_at?: true
     updated_at?: true
     lock_no?: true
+    terms_version?: true
+    terms_agreed_by?: true
+    terms_agreed_at?: true
   }
 
   export type CampaignsCountAggregateInputType = {
@@ -72338,6 +72462,9 @@ export namespace Prisma {
     created_at?: true
     updated_at?: true
     lock_no?: true
+    terms_version?: true
+    terms_agreed_by?: true
+    terms_agreed_at?: true
     _all?: true
   }
 
@@ -72448,6 +72575,9 @@ export namespace Prisma {
     created_at: Date
     updated_at: Date
     lock_no: number
+    terms_version: string | null
+    terms_agreed_by: string | null
+    terms_agreed_at: Date | null
     _count: CampaignsCountAggregateOutputType | null
     _avg: CampaignsAvgAggregateOutputType | null
     _sum: CampaignsSumAggregateOutputType | null
@@ -72490,6 +72620,9 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
     campaign_posts?: boolean | campaigns$campaign_postsArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
@@ -72521,6 +72654,9 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -72547,6 +72683,9 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -72573,9 +72712,12 @@ export namespace Prisma {
     created_at?: boolean
     updated_at?: boolean
     lock_no?: boolean
+    terms_version?: boolean
+    terms_agreed_by?: boolean
+    terms_agreed_at?: boolean
   }
 
-  export type campaignsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "restaurant_id" | "rule_version_id" | "title" | "message" | "focus_menu_item_ids" | "status" | "budget_minor" | "charge_minor" | "currency" | "starts_at" | "ends_at" | "review_note" | "reviewed_by" | "reviewed_at" | "created_by" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["campaigns"]>
+  export type campaignsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "restaurant_id" | "rule_version_id" | "title" | "message" | "focus_menu_item_ids" | "status" | "budget_minor" | "charge_minor" | "currency" | "starts_at" | "ends_at" | "review_note" | "reviewed_by" | "reviewed_at" | "created_by" | "created_at" | "updated_at" | "lock_no" | "terms_version" | "terms_agreed_by" | "terms_agreed_at", ExtArgs["result"]["campaigns"]>
   export type campaignsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaign_posts?: boolean | campaigns$campaign_postsArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
@@ -72629,6 +72771,9 @@ export namespace Prisma {
       created_at: Date
       updated_at: Date
       lock_no: number
+      terms_version: string | null
+      terms_agreed_by: string | null
+      terms_agreed_at: Date | null
     }, ExtArgs["result"]["campaigns"]>
     composites: {}
   }
@@ -73079,6 +73224,9 @@ export namespace Prisma {
     readonly created_at: FieldRef<"campaigns", 'DateTime'>
     readonly updated_at: FieldRef<"campaigns", 'DateTime'>
     readonly lock_no: FieldRef<"campaigns", 'Int'>
+    readonly terms_version: FieldRef<"campaigns", 'String'>
+    readonly terms_agreed_by: FieldRef<"campaigns", 'String'>
+    readonly terms_agreed_at: FieldRef<"campaigns", 'DateTime'>
   }
     
 
@@ -76143,6 +76291,7 @@ export namespace Prisma {
     terms_agreed_at: Date | null
     created_at: Date | null
     updated_at: Date | null
+    terms_rule_version_id: string | null
   }
 
   export type Creator_accountsMaxAggregateOutputType = {
@@ -76158,6 +76307,7 @@ export namespace Prisma {
     terms_agreed_at: Date | null
     created_at: Date | null
     updated_at: Date | null
+    terms_rule_version_id: string | null
   }
 
   export type Creator_accountsCountAggregateOutputType = {
@@ -76173,6 +76323,7 @@ export namespace Prisma {
     terms_agreed_at: number
     created_at: number
     updated_at: number
+    terms_rule_version_id: number
     _all: number
   }
 
@@ -76190,6 +76341,7 @@ export namespace Prisma {
     terms_agreed_at?: true
     created_at?: true
     updated_at?: true
+    terms_rule_version_id?: true
   }
 
   export type Creator_accountsMaxAggregateInputType = {
@@ -76205,6 +76357,7 @@ export namespace Prisma {
     terms_agreed_at?: true
     created_at?: true
     updated_at?: true
+    terms_rule_version_id?: true
   }
 
   export type Creator_accountsCountAggregateInputType = {
@@ -76220,6 +76373,7 @@ export namespace Prisma {
     terms_agreed_at?: true
     created_at?: true
     updated_at?: true
+    terms_rule_version_id?: true
     _all?: true
   }
 
@@ -76308,6 +76462,7 @@ export namespace Prisma {
     terms_agreed_at: Date | null
     created_at: Date
     updated_at: Date
+    terms_rule_version_id: string | null
     _count: Creator_accountsCountAggregateOutputType | null
     _min: Creator_accountsMinAggregateOutputType | null
     _max: Creator_accountsMaxAggregateOutputType | null
@@ -76340,6 +76495,8 @@ export namespace Prisma {
     terms_agreed_at?: boolean
     created_at?: boolean
     updated_at?: boolean
+    terms_rule_version_id?: boolean
+    rule_versions?: boolean | creator_accounts$rule_versionsArgs<ExtArgs>
   }, ExtArgs["result"]["creator_accounts"]>
 
   export type creator_accountsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -76355,6 +76512,8 @@ export namespace Prisma {
     terms_agreed_at?: boolean
     created_at?: boolean
     updated_at?: boolean
+    terms_rule_version_id?: boolean
+    rule_versions?: boolean | creator_accounts$rule_versionsArgs<ExtArgs>
   }, ExtArgs["result"]["creator_accounts"]>
 
   export type creator_accountsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -76370,6 +76529,8 @@ export namespace Prisma {
     terms_agreed_at?: boolean
     created_at?: boolean
     updated_at?: boolean
+    terms_rule_version_id?: boolean
+    rule_versions?: boolean | creator_accounts$rule_versionsArgs<ExtArgs>
   }, ExtArgs["result"]["creator_accounts"]>
 
   export type creator_accountsSelectScalar = {
@@ -76385,13 +76546,25 @@ export namespace Prisma {
     terms_agreed_at?: boolean
     created_at?: boolean
     updated_at?: boolean
+    terms_rule_version_id?: boolean
   }
 
-  export type creator_accountsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"user_id" | "is_adult_confirmed" | "resident_country" | "payout_method" | "provider_account_id" | "payout_details_encrypted" | "status" | "invoice_registration_number" | "terms_version" | "terms_agreed_at" | "created_at" | "updated_at", ExtArgs["result"]["creator_accounts"]>
+  export type creator_accountsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"user_id" | "is_adult_confirmed" | "resident_country" | "payout_method" | "provider_account_id" | "payout_details_encrypted" | "status" | "invoice_registration_number" | "terms_version" | "terms_agreed_at" | "created_at" | "updated_at" | "terms_rule_version_id", ExtArgs["result"]["creator_accounts"]>
+  export type creator_accountsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    rule_versions?: boolean | creator_accounts$rule_versionsArgs<ExtArgs>
+  }
+  export type creator_accountsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    rule_versions?: boolean | creator_accounts$rule_versionsArgs<ExtArgs>
+  }
+  export type creator_accountsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    rule_versions?: boolean | creator_accounts$rule_versionsArgs<ExtArgs>
+  }
 
   export type $creator_accountsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "creator_accounts"
-    objects: {}
+    objects: {
+      rule_versions: Prisma.$rule_versionsPayload<ExtArgs> | null
+    }
     scalars: $Extensions.GetPayloadResult<{
       user_id: string
       is_adult_confirmed: boolean
@@ -76405,6 +76578,7 @@ export namespace Prisma {
       terms_agreed_at: Date | null
       created_at: Date
       updated_at: Date
+      terms_rule_version_id: string | null
     }, ExtArgs["result"]["creator_accounts"]>
     composites: {}
   }
@@ -76799,6 +76973,7 @@ export namespace Prisma {
    */
   export interface Prisma__creator_accountsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
+    rule_versions<T extends creator_accounts$rule_versionsArgs<ExtArgs> = {}>(args?: Subset<T, creator_accounts$rule_versionsArgs<ExtArgs>>): Prisma__rule_versionsClient<$Result.GetResult<Prisma.$rule_versionsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -76840,6 +77015,7 @@ export namespace Prisma {
     readonly terms_agreed_at: FieldRef<"creator_accounts", 'DateTime'>
     readonly created_at: FieldRef<"creator_accounts", 'DateTime'>
     readonly updated_at: FieldRef<"creator_accounts", 'DateTime'>
+    readonly terms_rule_version_id: FieldRef<"creator_accounts", 'String'>
   }
     
 
@@ -76856,6 +77032,10 @@ export namespace Prisma {
      * Omit specific fields from the creator_accounts
      */
     omit?: creator_accountsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
     /**
      * Filter, which creator_accounts to fetch.
      */
@@ -76875,6 +77055,10 @@ export namespace Prisma {
      */
     omit?: creator_accountsOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+    /**
      * Filter, which creator_accounts to fetch.
      */
     where: creator_accountsWhereUniqueInput
@@ -76892,6 +77076,10 @@ export namespace Prisma {
      * Omit specific fields from the creator_accounts
      */
     omit?: creator_accountsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
     /**
      * Filter, which creator_accounts to fetch.
      */
@@ -76941,6 +77129,10 @@ export namespace Prisma {
      */
     omit?: creator_accountsOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+    /**
      * Filter, which creator_accounts to fetch.
      */
     where?: creator_accountsWhereInput
@@ -76989,6 +77181,10 @@ export namespace Prisma {
      */
     omit?: creator_accountsOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+    /**
      * Filter, which creator_accounts to fetch.
      */
     where?: creator_accountsWhereInput
@@ -77032,6 +77228,10 @@ export namespace Prisma {
      */
     omit?: creator_accountsOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+    /**
      * The data needed to create a creator_accounts.
      */
     data: XOR<creator_accountsCreateInput, creator_accountsUncheckedCreateInput>
@@ -77065,6 +77265,10 @@ export namespace Prisma {
      */
     data: creator_accountsCreateManyInput | creator_accountsCreateManyInput[]
     skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsIncludeCreateManyAndReturn<ExtArgs> | null
   }
 
   /**
@@ -77079,6 +77283,10 @@ export namespace Prisma {
      * Omit specific fields from the creator_accounts
      */
     omit?: creator_accountsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
     /**
      * The data needed to update a creator_accounts.
      */
@@ -77131,6 +77339,10 @@ export namespace Prisma {
      * Limit how many creator_accounts to update.
      */
     limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsIncludeUpdateManyAndReturn<ExtArgs> | null
   }
 
   /**
@@ -77145,6 +77357,10 @@ export namespace Prisma {
      * Omit specific fields from the creator_accounts
      */
     omit?: creator_accountsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
     /**
      * The filter to search for the creator_accounts to update in case it exists.
      */
@@ -77172,6 +77388,10 @@ export namespace Prisma {
      */
     omit?: creator_accountsOmit<ExtArgs> | null
     /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+    /**
      * Filter which creator_accounts to delete.
      */
     where: creator_accountsWhereUniqueInput
@@ -77192,6 +77412,25 @@ export namespace Prisma {
   }
 
   /**
+   * creator_accounts.rule_versions
+   */
+  export type creator_accounts$rule_versionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the rule_versions
+     */
+    select?: rule_versionsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the rule_versions
+     */
+    omit?: rule_versionsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: rule_versionsInclude<ExtArgs> | null
+    where?: rule_versionsWhereInput
+  }
+
+  /**
    * creator_accounts without action
    */
   export type creator_accountsDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -77203,6 +77442,1094 @@ export namespace Prisma {
      * Omit specific fields from the creator_accounts
      */
     omit?: creator_accountsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model creator_consents
+   */
+
+  export type AggregateCreator_consents = {
+    _count: Creator_consentsCountAggregateOutputType | null
+    _min: Creator_consentsMinAggregateOutputType | null
+    _max: Creator_consentsMaxAggregateOutputType | null
+  }
+
+  export type Creator_consentsMinAggregateOutputType = {
+    id: string | null
+    creator_user_id: string | null
+    terms_version: string | null
+    rule_version_id: string | null
+    is_adult_confirmed: boolean | null
+    resident_country: string | null
+    agreed_at: Date | null
+  }
+
+  export type Creator_consentsMaxAggregateOutputType = {
+    id: string | null
+    creator_user_id: string | null
+    terms_version: string | null
+    rule_version_id: string | null
+    is_adult_confirmed: boolean | null
+    resident_country: string | null
+    agreed_at: Date | null
+  }
+
+  export type Creator_consentsCountAggregateOutputType = {
+    id: number
+    creator_user_id: number
+    terms_version: number
+    rule_version_id: number
+    is_adult_confirmed: number
+    resident_country: number
+    agreed_at: number
+    _all: number
+  }
+
+
+  export type Creator_consentsMinAggregateInputType = {
+    id?: true
+    creator_user_id?: true
+    terms_version?: true
+    rule_version_id?: true
+    is_adult_confirmed?: true
+    resident_country?: true
+    agreed_at?: true
+  }
+
+  export type Creator_consentsMaxAggregateInputType = {
+    id?: true
+    creator_user_id?: true
+    terms_version?: true
+    rule_version_id?: true
+    is_adult_confirmed?: true
+    resident_country?: true
+    agreed_at?: true
+  }
+
+  export type Creator_consentsCountAggregateInputType = {
+    id?: true
+    creator_user_id?: true
+    terms_version?: true
+    rule_version_id?: true
+    is_adult_confirmed?: true
+    resident_country?: true
+    agreed_at?: true
+    _all?: true
+  }
+
+  export type Creator_consentsAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which creator_consents to aggregate.
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of creator_consents to fetch.
+     */
+    orderBy?: creator_consentsOrderByWithRelationInput | creator_consentsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: creator_consentsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` creator_consents from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` creator_consents.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned creator_consents
+    **/
+    _count?: true | Creator_consentsCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: Creator_consentsMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: Creator_consentsMaxAggregateInputType
+  }
+
+  export type GetCreator_consentsAggregateType<T extends Creator_consentsAggregateArgs> = {
+        [P in keyof T & keyof AggregateCreator_consents]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateCreator_consents[P]>
+      : GetScalarType<T[P], AggregateCreator_consents[P]>
+  }
+
+
+
+
+  export type creator_consentsGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: creator_consentsWhereInput
+    orderBy?: creator_consentsOrderByWithAggregationInput | creator_consentsOrderByWithAggregationInput[]
+    by: Creator_consentsScalarFieldEnum[] | Creator_consentsScalarFieldEnum
+    having?: creator_consentsScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: Creator_consentsCountAggregateInputType | true
+    _min?: Creator_consentsMinAggregateInputType
+    _max?: Creator_consentsMaxAggregateInputType
+  }
+
+  export type Creator_consentsGroupByOutputType = {
+    id: string
+    creator_user_id: string
+    terms_version: string
+    rule_version_id: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at: Date
+    _count: Creator_consentsCountAggregateOutputType | null
+    _min: Creator_consentsMinAggregateOutputType | null
+    _max: Creator_consentsMaxAggregateOutputType | null
+  }
+
+  type GetCreator_consentsGroupByPayload<T extends creator_consentsGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<Creator_consentsGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof Creator_consentsGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], Creator_consentsGroupByOutputType[P]>
+            : GetScalarType<T[P], Creator_consentsGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type creator_consentsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    creator_user_id?: boolean
+    terms_version?: boolean
+    rule_version_id?: boolean
+    is_adult_confirmed?: boolean
+    resident_country?: boolean
+    agreed_at?: boolean
+    rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["creator_consents"]>
+
+  export type creator_consentsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    creator_user_id?: boolean
+    terms_version?: boolean
+    rule_version_id?: boolean
+    is_adult_confirmed?: boolean
+    resident_country?: boolean
+    agreed_at?: boolean
+    rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["creator_consents"]>
+
+  export type creator_consentsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    creator_user_id?: boolean
+    terms_version?: boolean
+    rule_version_id?: boolean
+    is_adult_confirmed?: boolean
+    resident_country?: boolean
+    agreed_at?: boolean
+    rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["creator_consents"]>
+
+  export type creator_consentsSelectScalar = {
+    id?: boolean
+    creator_user_id?: boolean
+    terms_version?: boolean
+    rule_version_id?: boolean
+    is_adult_confirmed?: boolean
+    resident_country?: boolean
+    agreed_at?: boolean
+  }
+
+  export type creator_consentsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "creator_user_id" | "terms_version" | "rule_version_id" | "is_adult_confirmed" | "resident_country" | "agreed_at", ExtArgs["result"]["creator_consents"]>
+  export type creator_consentsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
+  }
+  export type creator_consentsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
+  }
+  export type creator_consentsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    rule_versions?: boolean | rule_versionsDefaultArgs<ExtArgs>
+  }
+
+  export type $creator_consentsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "creator_consents"
+    objects: {
+      rule_versions: Prisma.$rule_versionsPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      creator_user_id: string
+      terms_version: string
+      rule_version_id: string
+      is_adult_confirmed: boolean
+      resident_country: string
+      agreed_at: Date
+    }, ExtArgs["result"]["creator_consents"]>
+    composites: {}
+  }
+
+  type creator_consentsGetPayload<S extends boolean | null | undefined | creator_consentsDefaultArgs> = $Result.GetResult<Prisma.$creator_consentsPayload, S>
+
+  type creator_consentsCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<creator_consentsFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: Creator_consentsCountAggregateInputType | true
+    }
+
+  export interface creator_consentsDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['creator_consents'], meta: { name: 'creator_consents' } }
+    /**
+     * Find zero or one Creator_consents that matches the filter.
+     * @param {creator_consentsFindUniqueArgs} args - Arguments to find a Creator_consents
+     * @example
+     * // Get one Creator_consents
+     * const creator_consents = await prisma.creator_consents.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends creator_consentsFindUniqueArgs>(args: SelectSubset<T, creator_consentsFindUniqueArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one Creator_consents that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {creator_consentsFindUniqueOrThrowArgs} args - Arguments to find a Creator_consents
+     * @example
+     * // Get one Creator_consents
+     * const creator_consents = await prisma.creator_consents.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends creator_consentsFindUniqueOrThrowArgs>(args: SelectSubset<T, creator_consentsFindUniqueOrThrowArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Creator_consents that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {creator_consentsFindFirstArgs} args - Arguments to find a Creator_consents
+     * @example
+     * // Get one Creator_consents
+     * const creator_consents = await prisma.creator_consents.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends creator_consentsFindFirstArgs>(args?: SelectSubset<T, creator_consentsFindFirstArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first Creator_consents that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {creator_consentsFindFirstOrThrowArgs} args - Arguments to find a Creator_consents
+     * @example
+     * // Get one Creator_consents
+     * const creator_consents = await prisma.creator_consents.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends creator_consentsFindFirstOrThrowArgs>(args?: SelectSubset<T, creator_consentsFindFirstOrThrowArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more Creator_consents that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {creator_consentsFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all Creator_consents
+     * const creator_consents = await prisma.creator_consents.findMany()
+     * 
+     * // Get first 10 Creator_consents
+     * const creator_consents = await prisma.creator_consents.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const creator_consentsWithIdOnly = await prisma.creator_consents.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends creator_consentsFindManyArgs>(args?: SelectSubset<T, creator_consentsFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a Creator_consents.
+     * @param {creator_consentsCreateArgs} args - Arguments to create a Creator_consents.
+     * @example
+     * // Create one Creator_consents
+     * const Creator_consents = await prisma.creator_consents.create({
+     *   data: {
+     *     // ... data to create a Creator_consents
+     *   }
+     * })
+     * 
+     */
+    create<T extends creator_consentsCreateArgs>(args: SelectSubset<T, creator_consentsCreateArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many Creator_consents.
+     * @param {creator_consentsCreateManyArgs} args - Arguments to create many Creator_consents.
+     * @example
+     * // Create many Creator_consents
+     * const creator_consents = await prisma.creator_consents.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends creator_consentsCreateManyArgs>(args?: SelectSubset<T, creator_consentsCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many Creator_consents and returns the data saved in the database.
+     * @param {creator_consentsCreateManyAndReturnArgs} args - Arguments to create many Creator_consents.
+     * @example
+     * // Create many Creator_consents
+     * const creator_consents = await prisma.creator_consents.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many Creator_consents and only return the `id`
+     * const creator_consentsWithIdOnly = await prisma.creator_consents.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends creator_consentsCreateManyAndReturnArgs>(args?: SelectSubset<T, creator_consentsCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a Creator_consents.
+     * @param {creator_consentsDeleteArgs} args - Arguments to delete one Creator_consents.
+     * @example
+     * // Delete one Creator_consents
+     * const Creator_consents = await prisma.creator_consents.delete({
+     *   where: {
+     *     // ... filter to delete one Creator_consents
+     *   }
+     * })
+     * 
+     */
+    delete<T extends creator_consentsDeleteArgs>(args: SelectSubset<T, creator_consentsDeleteArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one Creator_consents.
+     * @param {creator_consentsUpdateArgs} args - Arguments to update one Creator_consents.
+     * @example
+     * // Update one Creator_consents
+     * const creator_consents = await prisma.creator_consents.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends creator_consentsUpdateArgs>(args: SelectSubset<T, creator_consentsUpdateArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more Creator_consents.
+     * @param {creator_consentsDeleteManyArgs} args - Arguments to filter Creator_consents to delete.
+     * @example
+     * // Delete a few Creator_consents
+     * const { count } = await prisma.creator_consents.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends creator_consentsDeleteManyArgs>(args?: SelectSubset<T, creator_consentsDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Creator_consents.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {creator_consentsUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many Creator_consents
+     * const creator_consents = await prisma.creator_consents.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends creator_consentsUpdateManyArgs>(args: SelectSubset<T, creator_consentsUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Creator_consents and returns the data updated in the database.
+     * @param {creator_consentsUpdateManyAndReturnArgs} args - Arguments to update many Creator_consents.
+     * @example
+     * // Update many Creator_consents
+     * const creator_consents = await prisma.creator_consents.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more Creator_consents and only return the `id`
+     * const creator_consentsWithIdOnly = await prisma.creator_consents.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends creator_consentsUpdateManyAndReturnArgs>(args: SelectSubset<T, creator_consentsUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one Creator_consents.
+     * @param {creator_consentsUpsertArgs} args - Arguments to update or create a Creator_consents.
+     * @example
+     * // Update or create a Creator_consents
+     * const creator_consents = await prisma.creator_consents.upsert({
+     *   create: {
+     *     // ... data to create a Creator_consents
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the Creator_consents we want to update
+     *   }
+     * })
+     */
+    upsert<T extends creator_consentsUpsertArgs>(args: SelectSubset<T, creator_consentsUpsertArgs<ExtArgs>>): Prisma__creator_consentsClient<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of Creator_consents.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {creator_consentsCountArgs} args - Arguments to filter Creator_consents to count.
+     * @example
+     * // Count the number of Creator_consents
+     * const count = await prisma.creator_consents.count({
+     *   where: {
+     *     // ... the filter for the Creator_consents we want to count
+     *   }
+     * })
+    **/
+    count<T extends creator_consentsCountArgs>(
+      args?: Subset<T, creator_consentsCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], Creator_consentsCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a Creator_consents.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {Creator_consentsAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends Creator_consentsAggregateArgs>(args: Subset<T, Creator_consentsAggregateArgs>): Prisma.PrismaPromise<GetCreator_consentsAggregateType<T>>
+
+    /**
+     * Group by Creator_consents.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {creator_consentsGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends creator_consentsGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: creator_consentsGroupByArgs['orderBy'] }
+        : { orderBy?: creator_consentsGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, creator_consentsGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetCreator_consentsGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the creator_consents model
+   */
+  readonly fields: creator_consentsFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for creator_consents.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__creator_consentsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    rule_versions<T extends rule_versionsDefaultArgs<ExtArgs> = {}>(args?: Subset<T, rule_versionsDefaultArgs<ExtArgs>>): Prisma__rule_versionsClient<$Result.GetResult<Prisma.$rule_versionsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the creator_consents model
+   */
+  interface creator_consentsFieldRefs {
+    readonly id: FieldRef<"creator_consents", 'String'>
+    readonly creator_user_id: FieldRef<"creator_consents", 'String'>
+    readonly terms_version: FieldRef<"creator_consents", 'String'>
+    readonly rule_version_id: FieldRef<"creator_consents", 'String'>
+    readonly is_adult_confirmed: FieldRef<"creator_consents", 'Boolean'>
+    readonly resident_country: FieldRef<"creator_consents", 'String'>
+    readonly agreed_at: FieldRef<"creator_consents", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * creator_consents findUnique
+   */
+  export type creator_consentsFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * Filter, which creator_consents to fetch.
+     */
+    where: creator_consentsWhereUniqueInput
+  }
+
+  /**
+   * creator_consents findUniqueOrThrow
+   */
+  export type creator_consentsFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * Filter, which creator_consents to fetch.
+     */
+    where: creator_consentsWhereUniqueInput
+  }
+
+  /**
+   * creator_consents findFirst
+   */
+  export type creator_consentsFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * Filter, which creator_consents to fetch.
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of creator_consents to fetch.
+     */
+    orderBy?: creator_consentsOrderByWithRelationInput | creator_consentsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for creator_consents.
+     */
+    cursor?: creator_consentsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` creator_consents from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` creator_consents.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of creator_consents.
+     */
+    distinct?: Creator_consentsScalarFieldEnum | Creator_consentsScalarFieldEnum[]
+  }
+
+  /**
+   * creator_consents findFirstOrThrow
+   */
+  export type creator_consentsFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * Filter, which creator_consents to fetch.
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of creator_consents to fetch.
+     */
+    orderBy?: creator_consentsOrderByWithRelationInput | creator_consentsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for creator_consents.
+     */
+    cursor?: creator_consentsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` creator_consents from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` creator_consents.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of creator_consents.
+     */
+    distinct?: Creator_consentsScalarFieldEnum | Creator_consentsScalarFieldEnum[]
+  }
+
+  /**
+   * creator_consents findMany
+   */
+  export type creator_consentsFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * Filter, which creator_consents to fetch.
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of creator_consents to fetch.
+     */
+    orderBy?: creator_consentsOrderByWithRelationInput | creator_consentsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing creator_consents.
+     */
+    cursor?: creator_consentsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` creator_consents from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` creator_consents.
+     */
+    skip?: number
+    distinct?: Creator_consentsScalarFieldEnum | Creator_consentsScalarFieldEnum[]
+  }
+
+  /**
+   * creator_consents create
+   */
+  export type creator_consentsCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * The data needed to create a creator_consents.
+     */
+    data: XOR<creator_consentsCreateInput, creator_consentsUncheckedCreateInput>
+  }
+
+  /**
+   * creator_consents createMany
+   */
+  export type creator_consentsCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many creator_consents.
+     */
+    data: creator_consentsCreateManyInput | creator_consentsCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * creator_consents createManyAndReturn
+   */
+  export type creator_consentsCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * The data used to create many creator_consents.
+     */
+    data: creator_consentsCreateManyInput | creator_consentsCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * creator_consents update
+   */
+  export type creator_consentsUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * The data needed to update a creator_consents.
+     */
+    data: XOR<creator_consentsUpdateInput, creator_consentsUncheckedUpdateInput>
+    /**
+     * Choose, which creator_consents to update.
+     */
+    where: creator_consentsWhereUniqueInput
+  }
+
+  /**
+   * creator_consents updateMany
+   */
+  export type creator_consentsUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update creator_consents.
+     */
+    data: XOR<creator_consentsUpdateManyMutationInput, creator_consentsUncheckedUpdateManyInput>
+    /**
+     * Filter which creator_consents to update
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * Limit how many creator_consents to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * creator_consents updateManyAndReturn
+   */
+  export type creator_consentsUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * The data used to update creator_consents.
+     */
+    data: XOR<creator_consentsUpdateManyMutationInput, creator_consentsUncheckedUpdateManyInput>
+    /**
+     * Filter which creator_consents to update
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * Limit how many creator_consents to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * creator_consents upsert
+   */
+  export type creator_consentsUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * The filter to search for the creator_consents to update in case it exists.
+     */
+    where: creator_consentsWhereUniqueInput
+    /**
+     * In case the creator_consents found by the `where` argument doesn't exist, create a new creator_consents with this data.
+     */
+    create: XOR<creator_consentsCreateInput, creator_consentsUncheckedCreateInput>
+    /**
+     * In case the creator_consents was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<creator_consentsUpdateInput, creator_consentsUncheckedUpdateInput>
+  }
+
+  /**
+   * creator_consents delete
+   */
+  export type creator_consentsDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    /**
+     * Filter which creator_consents to delete.
+     */
+    where: creator_consentsWhereUniqueInput
+  }
+
+  /**
+   * creator_consents deleteMany
+   */
+  export type creator_consentsDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which creator_consents to delete
+     */
+    where?: creator_consentsWhereInput
+    /**
+     * Limit how many creator_consents to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * creator_consents without action
+   */
+  export type creator_consentsDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
   }
 
 
@@ -85311,6 +86638,9 @@ export namespace Prisma {
     attribution_days: number | null
     hold_days: number | null
     min_payout_minor: number | null
+    payout_day: number | null
+    payout_fee_fixed_minor: number | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsSumAggregateOutputType = {
@@ -85324,6 +86654,9 @@ export namespace Prisma {
     attribution_days: number | null
     hold_days: number | null
     min_payout_minor: bigint | null
+    payout_day: number | null
+    payout_fee_fixed_minor: bigint | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsMinAggregateOutputType = {
@@ -85340,6 +86673,9 @@ export namespace Prisma {
     min_payout_minor: bigint | null
     valid_from: Date | null
     created_at: Date | null
+    payout_day: number | null
+    payout_fee_fixed_minor: bigint | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsMaxAggregateOutputType = {
@@ -85356,6 +86692,9 @@ export namespace Prisma {
     min_payout_minor: bigint | null
     valid_from: Date | null
     created_at: Date | null
+    payout_day: number | null
+    payout_fee_fixed_minor: bigint | null
+    payout_fee_rate_bp: number | null
   }
 
   export type Rule_versionsCountAggregateOutputType = {
@@ -85373,6 +86712,9 @@ export namespace Prisma {
     min_payout_minor: number
     valid_from: number
     created_at: number
+    payout_day: number
+    payout_fee_fixed_minor: number
+    payout_fee_rate_bp: number
     _all: number
   }
 
@@ -85388,6 +86730,9 @@ export namespace Prisma {
     attribution_days?: true
     hold_days?: true
     min_payout_minor?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsSumAggregateInputType = {
@@ -85401,6 +86746,9 @@ export namespace Prisma {
     attribution_days?: true
     hold_days?: true
     min_payout_minor?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsMinAggregateInputType = {
@@ -85417,6 +86765,9 @@ export namespace Prisma {
     min_payout_minor?: true
     valid_from?: true
     created_at?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsMaxAggregateInputType = {
@@ -85433,6 +86784,9 @@ export namespace Prisma {
     min_payout_minor?: true
     valid_from?: true
     created_at?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
   }
 
   export type Rule_versionsCountAggregateInputType = {
@@ -85450,6 +86804,9 @@ export namespace Prisma {
     min_payout_minor?: true
     valid_from?: true
     created_at?: true
+    payout_day?: true
+    payout_fee_fixed_minor?: true
+    payout_fee_rate_bp?: true
     _all?: true
   }
 
@@ -85554,6 +86911,9 @@ export namespace Prisma {
     min_payout_minor: bigint
     valid_from: Date
     created_at: Date
+    payout_day: number
+    payout_fee_fixed_minor: bigint
+    payout_fee_rate_bp: number
     _count: Rule_versionsCountAggregateOutputType | null
     _avg: Rule_versionsAvgAggregateOutputType | null
     _sum: Rule_versionsSumAggregateOutputType | null
@@ -85590,7 +86950,12 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
     campaigns?: boolean | rule_versions$campaignsArgs<ExtArgs>
+    creator_accounts?: boolean | rule_versions$creator_accountsArgs<ExtArgs>
+    creator_consents?: boolean | rule_versions$creator_consentsArgs<ExtArgs>
     _count?: boolean | Rule_versionsCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["rule_versions"]>
 
@@ -85609,6 +86974,9 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
   }, ExtArgs["result"]["rule_versions"]>
 
   export type rule_versionsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -85626,6 +86994,9 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
   }, ExtArgs["result"]["rule_versions"]>
 
   export type rule_versionsSelectScalar = {
@@ -85643,11 +87014,16 @@ export namespace Prisma {
     min_payout_minor?: boolean
     valid_from?: boolean
     created_at?: boolean
+    payout_day?: boolean
+    payout_fee_fixed_minor?: boolean
+    payout_fee_rate_bp?: boolean
   }
 
-  export type rule_versionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "version" | "platform_rate_bp" | "creator_rate_bp" | "surcharge_bp" | "weights" | "cap_per_outcome_minor" | "cap_per_creator_bp" | "min_budget_minor" | "attribution_days" | "hold_days" | "min_payout_minor" | "valid_from" | "created_at", ExtArgs["result"]["rule_versions"]>
+  export type rule_versionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "version" | "platform_rate_bp" | "creator_rate_bp" | "surcharge_bp" | "weights" | "cap_per_outcome_minor" | "cap_per_creator_bp" | "min_budget_minor" | "attribution_days" | "hold_days" | "min_payout_minor" | "valid_from" | "created_at" | "payout_day" | "payout_fee_fixed_minor" | "payout_fee_rate_bp", ExtArgs["result"]["rule_versions"]>
   export type rule_versionsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     campaigns?: boolean | rule_versions$campaignsArgs<ExtArgs>
+    creator_accounts?: boolean | rule_versions$creator_accountsArgs<ExtArgs>
+    creator_consents?: boolean | rule_versions$creator_consentsArgs<ExtArgs>
     _count?: boolean | Rule_versionsCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type rule_versionsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -85657,6 +87033,8 @@ export namespace Prisma {
     name: "rule_versions"
     objects: {
       campaigns: Prisma.$campaignsPayload<ExtArgs>[]
+      creator_accounts: Prisma.$creator_accountsPayload<ExtArgs>[]
+      creator_consents: Prisma.$creator_consentsPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -85673,6 +87051,9 @@ export namespace Prisma {
       min_payout_minor: bigint
       valid_from: Date
       created_at: Date
+      payout_day: number
+      payout_fee_fixed_minor: bigint
+      payout_fee_rate_bp: number
     }, ExtArgs["result"]["rule_versions"]>
     composites: {}
   }
@@ -86068,6 +87449,8 @@ export namespace Prisma {
   export interface Prisma__rule_versionsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     campaigns<T extends rule_versions$campaignsArgs<ExtArgs> = {}>(args?: Subset<T, rule_versions$campaignsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$campaignsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    creator_accounts<T extends rule_versions$creator_accountsArgs<ExtArgs> = {}>(args?: Subset<T, rule_versions$creator_accountsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$creator_accountsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    creator_consents<T extends rule_versions$creator_consentsArgs<ExtArgs> = {}>(args?: Subset<T, rule_versions$creator_consentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$creator_consentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -86111,6 +87494,9 @@ export namespace Prisma {
     readonly min_payout_minor: FieldRef<"rule_versions", 'BigInt'>
     readonly valid_from: FieldRef<"rule_versions", 'DateTime'>
     readonly created_at: FieldRef<"rule_versions", 'DateTime'>
+    readonly payout_day: FieldRef<"rule_versions", 'Int'>
+    readonly payout_fee_fixed_minor: FieldRef<"rule_versions", 'BigInt'>
+    readonly payout_fee_rate_bp: FieldRef<"rule_versions", 'Int'>
   }
     
 
@@ -86520,6 +87906,54 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: CampaignsScalarFieldEnum | CampaignsScalarFieldEnum[]
+  }
+
+  /**
+   * rule_versions.creator_accounts
+   */
+  export type rule_versions$creator_accountsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_accounts
+     */
+    select?: creator_accountsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_accounts
+     */
+    omit?: creator_accountsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_accountsInclude<ExtArgs> | null
+    where?: creator_accountsWhereInput
+    orderBy?: creator_accountsOrderByWithRelationInput | creator_accountsOrderByWithRelationInput[]
+    cursor?: creator_accountsWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: Creator_accountsScalarFieldEnum | Creator_accountsScalarFieldEnum[]
+  }
+
+  /**
+   * rule_versions.creator_consents
+   */
+  export type rule_versions$creator_consentsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the creator_consents
+     */
+    select?: creator_consentsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the creator_consents
+     */
+    omit?: creator_consentsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: creator_consentsInclude<ExtArgs> | null
+    where?: creator_consentsWhereInput
+    orderBy?: creator_consentsOrderByWithRelationInput | creator_consentsOrderByWithRelationInput[]
+    cursor?: creator_consentsWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: Creator_consentsScalarFieldEnum | Creator_consentsScalarFieldEnum[]
   }
 
   /**
@@ -236814,7 +238248,10 @@ export namespace Prisma {
     created_by: 'created_by',
     created_at: 'created_at',
     updated_at: 'updated_at',
-    lock_no: 'lock_no'
+    lock_no: 'lock_no',
+    terms_version: 'terms_version',
+    terms_agreed_by: 'terms_agreed_by',
+    terms_agreed_at: 'terms_agreed_at'
   };
 
   export type CampaignsScalarFieldEnum = (typeof CampaignsScalarFieldEnum)[keyof typeof CampaignsScalarFieldEnum]
@@ -236876,10 +238313,24 @@ export namespace Prisma {
     terms_version: 'terms_version',
     terms_agreed_at: 'terms_agreed_at',
     created_at: 'created_at',
-    updated_at: 'updated_at'
+    updated_at: 'updated_at',
+    terms_rule_version_id: 'terms_rule_version_id'
   };
 
   export type Creator_accountsScalarFieldEnum = (typeof Creator_accountsScalarFieldEnum)[keyof typeof Creator_accountsScalarFieldEnum]
+
+
+  export const Creator_consentsScalarFieldEnum: {
+    id: 'id',
+    creator_user_id: 'creator_user_id',
+    terms_version: 'terms_version',
+    rule_version_id: 'rule_version_id',
+    is_adult_confirmed: 'is_adult_confirmed',
+    resident_country: 'resident_country',
+    agreed_at: 'agreed_at'
+  };
+
+  export type Creator_consentsScalarFieldEnum = (typeof Creator_consentsScalarFieldEnum)[keyof typeof Creator_consentsScalarFieldEnum]
 
 
   export const Daily_metricsScalarFieldEnum: {
@@ -237002,7 +238453,10 @@ export namespace Prisma {
     hold_days: 'hold_days',
     min_payout_minor: 'min_payout_minor',
     valid_from: 'valid_from',
-    created_at: 'created_at'
+    created_at: 'created_at',
+    payout_day: 'payout_day',
+    payout_fee_fixed_minor: 'payout_fee_fixed_minor',
+    payout_fee_rate_bp: 'payout_fee_rate_bp'
   };
 
   export type Rule_versionsScalarFieldEnum = (typeof Rule_versionsScalarFieldEnum)[keyof typeof Rule_versionsScalarFieldEnum]
@@ -242978,6 +244432,9 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"campaigns"> | Date | string
     updated_at?: DateTimeFilter<"campaigns"> | Date | string
     lock_no?: IntFilter<"campaigns"> | number
+    terms_version?: StringNullableFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"campaigns"> | Date | string | null
     campaign_posts?: Campaign_postsListRelationFilter
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
     rule_versions?: XOR<Rule_versionsScalarRelationFilter, rule_versionsWhereInput>
@@ -243008,6 +244465,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrderInput | SortOrder
+    terms_agreed_by?: SortOrderInput | SortOrder
+    terms_agreed_at?: SortOrderInput | SortOrder
     campaign_posts?: campaign_postsOrderByRelationAggregateInput
     restaurants?: restaurantsOrderByWithRelationInput
     rule_versions?: rule_versionsOrderByWithRelationInput
@@ -243041,6 +244501,9 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"campaigns"> | Date | string
     updated_at?: DateTimeFilter<"campaigns"> | Date | string
     lock_no?: IntFilter<"campaigns"> | number
+    terms_version?: StringNullableFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"campaigns"> | Date | string | null
     campaign_posts?: Campaign_postsListRelationFilter
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
     rule_versions?: XOR<Rule_versionsScalarRelationFilter, rule_versionsWhereInput>
@@ -243071,6 +244534,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrderInput | SortOrder
+    terms_agreed_by?: SortOrderInput | SortOrder
+    terms_agreed_at?: SortOrderInput | SortOrder
     _count?: campaignsCountOrderByAggregateInput
     _avg?: campaignsAvgOrderByAggregateInput
     _max?: campaignsMaxOrderByAggregateInput
@@ -243102,6 +244568,9 @@ export namespace Prisma {
     created_at?: DateTimeWithAggregatesFilter<"campaigns"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"campaigns"> | Date | string
     lock_no?: IntWithAggregatesFilter<"campaigns"> | number
+    terms_version?: StringNullableWithAggregatesFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableWithAggregatesFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableWithAggregatesFilter<"campaigns"> | Date | string | null
   }
 
   export type coupon_redemptionsWhereInput = {
@@ -243353,6 +244822,8 @@ export namespace Prisma {
     terms_agreed_at?: DateTimeNullableFilter<"creator_accounts"> | Date | string | null
     created_at?: DateTimeFilter<"creator_accounts"> | Date | string
     updated_at?: DateTimeFilter<"creator_accounts"> | Date | string
+    terms_rule_version_id?: UuidNullableFilter<"creator_accounts"> | string | null
+    rule_versions?: XOR<Rule_versionsNullableScalarRelationFilter, rule_versionsWhereInput> | null
   }
 
   export type creator_accountsOrderByWithRelationInput = {
@@ -243368,6 +244839,8 @@ export namespace Prisma {
     terms_agreed_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+    terms_rule_version_id?: SortOrderInput | SortOrder
+    rule_versions?: rule_versionsOrderByWithRelationInput
   }
 
   export type creator_accountsWhereUniqueInput = Prisma.AtLeast<{
@@ -243386,6 +244859,8 @@ export namespace Prisma {
     terms_agreed_at?: DateTimeNullableFilter<"creator_accounts"> | Date | string | null
     created_at?: DateTimeFilter<"creator_accounts"> | Date | string
     updated_at?: DateTimeFilter<"creator_accounts"> | Date | string
+    terms_rule_version_id?: UuidNullableFilter<"creator_accounts"> | string | null
+    rule_versions?: XOR<Rule_versionsNullableScalarRelationFilter, rule_versionsWhereInput> | null
   }, "user_id" | "provider_account_id">
 
   export type creator_accountsOrderByWithAggregationInput = {
@@ -243401,6 +244876,7 @@ export namespace Prisma {
     terms_agreed_at?: SortOrderInput | SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+    terms_rule_version_id?: SortOrderInput | SortOrder
     _count?: creator_accountsCountOrderByAggregateInput
     _max?: creator_accountsMaxOrderByAggregateInput
     _min?: creator_accountsMinOrderByAggregateInput
@@ -243422,6 +244898,72 @@ export namespace Prisma {
     terms_agreed_at?: DateTimeNullableWithAggregatesFilter<"creator_accounts"> | Date | string | null
     created_at?: DateTimeWithAggregatesFilter<"creator_accounts"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"creator_accounts"> | Date | string
+    terms_rule_version_id?: UuidNullableWithAggregatesFilter<"creator_accounts"> | string | null
+  }
+
+  export type creator_consentsWhereInput = {
+    AND?: creator_consentsWhereInput | creator_consentsWhereInput[]
+    OR?: creator_consentsWhereInput[]
+    NOT?: creator_consentsWhereInput | creator_consentsWhereInput[]
+    id?: UuidFilter<"creator_consents"> | string
+    creator_user_id?: UuidFilter<"creator_consents"> | string
+    terms_version?: StringFilter<"creator_consents"> | string
+    rule_version_id?: UuidFilter<"creator_consents"> | string
+    is_adult_confirmed?: BoolFilter<"creator_consents"> | boolean
+    resident_country?: StringFilter<"creator_consents"> | string
+    agreed_at?: DateTimeFilter<"creator_consents"> | Date | string
+    rule_versions?: XOR<Rule_versionsScalarRelationFilter, rule_versionsWhereInput>
+  }
+
+  export type creator_consentsOrderByWithRelationInput = {
+    id?: SortOrder
+    creator_user_id?: SortOrder
+    terms_version?: SortOrder
+    rule_version_id?: SortOrder
+    is_adult_confirmed?: SortOrder
+    resident_country?: SortOrder
+    agreed_at?: SortOrder
+    rule_versions?: rule_versionsOrderByWithRelationInput
+  }
+
+  export type creator_consentsWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: creator_consentsWhereInput | creator_consentsWhereInput[]
+    OR?: creator_consentsWhereInput[]
+    NOT?: creator_consentsWhereInput | creator_consentsWhereInput[]
+    creator_user_id?: UuidFilter<"creator_consents"> | string
+    terms_version?: StringFilter<"creator_consents"> | string
+    rule_version_id?: UuidFilter<"creator_consents"> | string
+    is_adult_confirmed?: BoolFilter<"creator_consents"> | boolean
+    resident_country?: StringFilter<"creator_consents"> | string
+    agreed_at?: DateTimeFilter<"creator_consents"> | Date | string
+    rule_versions?: XOR<Rule_versionsScalarRelationFilter, rule_versionsWhereInput>
+  }, "id">
+
+  export type creator_consentsOrderByWithAggregationInput = {
+    id?: SortOrder
+    creator_user_id?: SortOrder
+    terms_version?: SortOrder
+    rule_version_id?: SortOrder
+    is_adult_confirmed?: SortOrder
+    resident_country?: SortOrder
+    agreed_at?: SortOrder
+    _count?: creator_consentsCountOrderByAggregateInput
+    _max?: creator_consentsMaxOrderByAggregateInput
+    _min?: creator_consentsMinOrderByAggregateInput
+  }
+
+  export type creator_consentsScalarWhereWithAggregatesInput = {
+    AND?: creator_consentsScalarWhereWithAggregatesInput | creator_consentsScalarWhereWithAggregatesInput[]
+    OR?: creator_consentsScalarWhereWithAggregatesInput[]
+    NOT?: creator_consentsScalarWhereWithAggregatesInput | creator_consentsScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"creator_consents"> | string
+    creator_user_id?: UuidWithAggregatesFilter<"creator_consents"> | string
+    terms_version?: StringWithAggregatesFilter<"creator_consents"> | string
+    rule_version_id?: UuidWithAggregatesFilter<"creator_consents"> | string
+    is_adult_confirmed?: BoolWithAggregatesFilter<"creator_consents"> | boolean
+    resident_country?: StringWithAggregatesFilter<"creator_consents"> | string
+    agreed_at?: DateTimeWithAggregatesFilter<"creator_consents"> | Date | string
   }
 
   export type daily_metricsWhereInput = {
@@ -243998,7 +245540,12 @@ export namespace Prisma {
     min_payout_minor?: BigIntFilter<"rule_versions"> | bigint | number
     valid_from?: DateTimeFilter<"rule_versions"> | Date | string
     created_at?: DateTimeFilter<"rule_versions"> | Date | string
+    payout_day?: IntFilter<"rule_versions"> | number
+    payout_fee_fixed_minor?: BigIntFilter<"rule_versions"> | bigint | number
+    payout_fee_rate_bp?: IntFilter<"rule_versions"> | number
     campaigns?: CampaignsListRelationFilter
+    creator_accounts?: Creator_accountsListRelationFilter
+    creator_consents?: Creator_consentsListRelationFilter
   }
 
   export type rule_versionsOrderByWithRelationInput = {
@@ -244016,7 +245563,12 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
     campaigns?: campaignsOrderByRelationAggregateInput
+    creator_accounts?: creator_accountsOrderByRelationAggregateInput
+    creator_consents?: creator_consentsOrderByRelationAggregateInput
   }
 
   export type rule_versionsWhereUniqueInput = Prisma.AtLeast<{
@@ -244037,7 +245589,12 @@ export namespace Prisma {
     min_payout_minor?: BigIntFilter<"rule_versions"> | bigint | number
     valid_from?: DateTimeFilter<"rule_versions"> | Date | string
     created_at?: DateTimeFilter<"rule_versions"> | Date | string
+    payout_day?: IntFilter<"rule_versions"> | number
+    payout_fee_fixed_minor?: BigIntFilter<"rule_versions"> | bigint | number
+    payout_fee_rate_bp?: IntFilter<"rule_versions"> | number
     campaigns?: CampaignsListRelationFilter
+    creator_accounts?: Creator_accountsListRelationFilter
+    creator_consents?: Creator_consentsListRelationFilter
   }, "id" | "version">
 
   export type rule_versionsOrderByWithAggregationInput = {
@@ -244055,6 +245612,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
     _count?: rule_versionsCountOrderByAggregateInput
     _avg?: rule_versionsAvgOrderByAggregateInput
     _max?: rule_versionsMaxOrderByAggregateInput
@@ -244080,6 +245640,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntWithAggregatesFilter<"rule_versions"> | bigint | number
     valid_from?: DateTimeWithAggregatesFilter<"rule_versions"> | Date | string
     created_at?: DateTimeWithAggregatesFilter<"rule_versions"> | Date | string
+    payout_day?: IntWithAggregatesFilter<"rule_versions"> | number
+    payout_fee_fixed_minor?: BigIntWithAggregatesFilter<"rule_versions"> | bigint | number
+    payout_fee_rate_bp?: IntWithAggregatesFilter<"rule_versions"> | number
   }
 
   export type settlementsWhereInput = {
@@ -259949,6 +261512,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -259979,6 +261545,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -260003,6 +261572,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -260033,6 +261605,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -260060,6 +261635,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type campaignsUpdateManyMutationInput = {
@@ -260080,6 +261658,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type campaignsUncheckedUpdateManyInput = {
@@ -260103,6 +261684,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type coupon_redemptionsCreateInput = {
@@ -260384,6 +261968,7 @@ export namespace Prisma {
     terms_agreed_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
+    rule_versions?: rule_versionsCreateNestedOneWithoutCreator_accountsInput
   }
 
   export type creator_accountsUncheckedCreateInput = {
@@ -260399,6 +261984,7 @@ export namespace Prisma {
     terms_agreed_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
+    terms_rule_version_id?: string | null
   }
 
   export type creator_accountsUpdateInput = {
@@ -260414,6 +262000,7 @@ export namespace Prisma {
     terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    rule_versions?: rule_versionsUpdateOneWithoutCreator_accountsNestedInput
   }
 
   export type creator_accountsUncheckedUpdateInput = {
@@ -260429,6 +262016,7 @@ export namespace Prisma {
     terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    terms_rule_version_id?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type creator_accountsCreateManyInput = {
@@ -260444,6 +262032,7 @@ export namespace Prisma {
     terms_agreed_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
+    terms_rule_version_id?: string | null
   }
 
   export type creator_accountsUpdateManyMutationInput = {
@@ -260474,6 +262063,76 @@ export namespace Prisma {
     terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    terms_rule_version_id?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type creator_consentsCreateInput = {
+    id?: string
+    creator_user_id: string
+    terms_version: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at?: Date | string
+    rule_versions: rule_versionsCreateNestedOneWithoutCreator_consentsInput
+  }
+
+  export type creator_consentsUncheckedCreateInput = {
+    id?: string
+    creator_user_id: string
+    terms_version: string
+    rule_version_id: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at?: Date | string
+  }
+
+  export type creator_consentsUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    rule_versions?: rule_versionsUpdateOneRequiredWithoutCreator_consentsNestedInput
+  }
+
+  export type creator_consentsUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    rule_version_id?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_consentsCreateManyInput = {
+    id?: string
+    creator_user_id: string
+    terms_version: string
+    rule_version_id: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at?: Date | string
+  }
+
+  export type creator_consentsUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_consentsUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    rule_version_id?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type daily_metricsCreateInput = {
@@ -261079,7 +262738,12 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
     campaigns?: campaignsCreateNestedManyWithoutRule_versionsInput
+    creator_accounts?: creator_accountsCreateNestedManyWithoutRule_versionsInput
+    creator_consents?: creator_consentsCreateNestedManyWithoutRule_versionsInput
   }
 
   export type rule_versionsUncheckedCreateInput = {
@@ -261097,7 +262761,12 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
     campaigns?: campaignsUncheckedCreateNestedManyWithoutRule_versionsInput
+    creator_accounts?: creator_accountsUncheckedCreateNestedManyWithoutRule_versionsInput
+    creator_consents?: creator_consentsUncheckedCreateNestedManyWithoutRule_versionsInput
   }
 
   export type rule_versionsUpdateInput = {
@@ -261115,7 +262784,12 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
     campaigns?: campaignsUpdateManyWithoutRule_versionsNestedInput
+    creator_accounts?: creator_accountsUpdateManyWithoutRule_versionsNestedInput
+    creator_consents?: creator_consentsUpdateManyWithoutRule_versionsNestedInput
   }
 
   export type rule_versionsUncheckedUpdateInput = {
@@ -261133,7 +262807,12 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
     campaigns?: campaignsUncheckedUpdateManyWithoutRule_versionsNestedInput
+    creator_accounts?: creator_accountsUncheckedUpdateManyWithoutRule_versionsNestedInput
+    creator_consents?: creator_consentsUncheckedUpdateManyWithoutRule_versionsNestedInput
   }
 
   export type rule_versionsCreateManyInput = {
@@ -261151,6 +262830,9 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
   }
 
   export type rule_versionsUpdateManyMutationInput = {
@@ -261168,6 +262850,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
   }
 
   export type rule_versionsUncheckedUpdateManyInput = {
@@ -261185,6 +262870,9 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
   }
 
   export type settlementsCreateInput = {
@@ -277555,6 +279243,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrder
+    terms_agreed_by?: SortOrder
+    terms_agreed_at?: SortOrder
   }
 
   export type campaignsAvgOrderByAggregateInput = {
@@ -277583,6 +279274,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrder
+    terms_agreed_by?: SortOrder
+    terms_agreed_at?: SortOrder
   }
 
   export type campaignsMinOrderByAggregateInput = {
@@ -277605,6 +279299,9 @@ export namespace Prisma {
     created_at?: SortOrder
     updated_at?: SortOrder
     lock_no?: SortOrder
+    terms_version?: SortOrder
+    terms_agreed_by?: SortOrder
+    terms_agreed_at?: SortOrder
   }
 
   export type campaignsSumOrderByAggregateInput = {
@@ -277807,6 +279504,11 @@ export namespace Prisma {
     not?: NestedBytesNullableFilter<$PrismaModel> | Bytes | null
   }
 
+  export type Rule_versionsNullableScalarRelationFilter = {
+    is?: rule_versionsWhereInput | null
+    isNot?: rule_versionsWhereInput | null
+  }
+
   export type creator_accountsCountOrderByAggregateInput = {
     user_id?: SortOrder
     is_adult_confirmed?: SortOrder
@@ -277820,6 +279522,7 @@ export namespace Prisma {
     terms_agreed_at?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+    terms_rule_version_id?: SortOrder
   }
 
   export type creator_accountsMaxOrderByAggregateInput = {
@@ -277835,6 +279538,7 @@ export namespace Prisma {
     terms_agreed_at?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+    terms_rule_version_id?: SortOrder
   }
 
   export type creator_accountsMinOrderByAggregateInput = {
@@ -277850,6 +279554,7 @@ export namespace Prisma {
     terms_agreed_at?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+    terms_rule_version_id?: SortOrder
   }
 
   export type BytesNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -277860,6 +279565,36 @@ export namespace Prisma {
     _count?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedBytesNullableFilter<$PrismaModel>
     _max?: NestedBytesNullableFilter<$PrismaModel>
+  }
+
+  export type creator_consentsCountOrderByAggregateInput = {
+    id?: SortOrder
+    creator_user_id?: SortOrder
+    terms_version?: SortOrder
+    rule_version_id?: SortOrder
+    is_adult_confirmed?: SortOrder
+    resident_country?: SortOrder
+    agreed_at?: SortOrder
+  }
+
+  export type creator_consentsMaxOrderByAggregateInput = {
+    id?: SortOrder
+    creator_user_id?: SortOrder
+    terms_version?: SortOrder
+    rule_version_id?: SortOrder
+    is_adult_confirmed?: SortOrder
+    resident_country?: SortOrder
+    agreed_at?: SortOrder
+  }
+
+  export type creator_consentsMinOrderByAggregateInput = {
+    id?: SortOrder
+    creator_user_id?: SortOrder
+    terms_version?: SortOrder
+    rule_version_id?: SortOrder
+    is_adult_confirmed?: SortOrder
+    resident_country?: SortOrder
+    agreed_at?: SortOrder
   }
 
   export type daily_metricsRestaurant_idDateDish_media_idCompoundUniqueInput = {
@@ -278226,6 +279961,26 @@ export namespace Prisma {
     amount_minor?: SortOrder
   }
 
+  export type Creator_accountsListRelationFilter = {
+    every?: creator_accountsWhereInput
+    some?: creator_accountsWhereInput
+    none?: creator_accountsWhereInput
+  }
+
+  export type Creator_consentsListRelationFilter = {
+    every?: creator_consentsWhereInput
+    some?: creator_consentsWhereInput
+    none?: creator_consentsWhereInput
+  }
+
+  export type creator_accountsOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type creator_consentsOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type rule_versionsCountOrderByAggregateInput = {
     id?: SortOrder
     version?: SortOrder
@@ -278241,6 +279996,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsAvgOrderByAggregateInput = {
@@ -278254,6 +280012,9 @@ export namespace Prisma {
     attribution_days?: SortOrder
     hold_days?: SortOrder
     min_payout_minor?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsMaxOrderByAggregateInput = {
@@ -278270,6 +280031,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsMinOrderByAggregateInput = {
@@ -278286,6 +280050,9 @@ export namespace Prisma {
     min_payout_minor?: SortOrder
     valid_from?: SortOrder
     created_at?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type rule_versionsSumOrderByAggregateInput = {
@@ -278299,6 +280066,9 @@ export namespace Prisma {
     attribution_days?: SortOrder
     hold_days?: SortOrder
     min_payout_minor?: SortOrder
+    payout_day?: SortOrder
+    payout_fee_fixed_minor?: SortOrder
+    payout_fee_rate_bp?: SortOrder
   }
 
   export type settlementsCountOrderByAggregateInput = {
@@ -289340,8 +291110,38 @@ export namespace Prisma {
     deleteMany?: coupon_redemptionsScalarWhereInput | coupon_redemptionsScalarWhereInput[]
   }
 
+  export type rule_versionsCreateNestedOneWithoutCreator_accountsInput = {
+    create?: XOR<rule_versionsCreateWithoutCreator_accountsInput, rule_versionsUncheckedCreateWithoutCreator_accountsInput>
+    connectOrCreate?: rule_versionsCreateOrConnectWithoutCreator_accountsInput
+    connect?: rule_versionsWhereUniqueInput
+  }
+
   export type NullableBytesFieldUpdateOperationsInput = {
     set?: Bytes | null
+  }
+
+  export type rule_versionsUpdateOneWithoutCreator_accountsNestedInput = {
+    create?: XOR<rule_versionsCreateWithoutCreator_accountsInput, rule_versionsUncheckedCreateWithoutCreator_accountsInput>
+    connectOrCreate?: rule_versionsCreateOrConnectWithoutCreator_accountsInput
+    upsert?: rule_versionsUpsertWithoutCreator_accountsInput
+    disconnect?: rule_versionsWhereInput | boolean
+    delete?: rule_versionsWhereInput | boolean
+    connect?: rule_versionsWhereUniqueInput
+    update?: XOR<XOR<rule_versionsUpdateToOneWithWhereWithoutCreator_accountsInput, rule_versionsUpdateWithoutCreator_accountsInput>, rule_versionsUncheckedUpdateWithoutCreator_accountsInput>
+  }
+
+  export type rule_versionsCreateNestedOneWithoutCreator_consentsInput = {
+    create?: XOR<rule_versionsCreateWithoutCreator_consentsInput, rule_versionsUncheckedCreateWithoutCreator_consentsInput>
+    connectOrCreate?: rule_versionsCreateOrConnectWithoutCreator_consentsInput
+    connect?: rule_versionsWhereUniqueInput
+  }
+
+  export type rule_versionsUpdateOneRequiredWithoutCreator_consentsNestedInput = {
+    create?: XOR<rule_versionsCreateWithoutCreator_consentsInput, rule_versionsUncheckedCreateWithoutCreator_consentsInput>
+    connectOrCreate?: rule_versionsCreateOrConnectWithoutCreator_consentsInput
+    upsert?: rule_versionsUpsertWithoutCreator_consentsInput
+    connect?: rule_versionsWhereUniqueInput
+    update?: XOR<XOR<rule_versionsUpdateToOneWithWhereWithoutCreator_consentsInput, rule_versionsUpdateWithoutCreator_consentsInput>, rule_versionsUncheckedUpdateWithoutCreator_consentsInput>
   }
 
   export type dish_mediaCreateNestedOneWithoutDaily_metricsInput = {
@@ -289559,11 +291359,39 @@ export namespace Prisma {
     connect?: campaignsWhereUniqueInput | campaignsWhereUniqueInput[]
   }
 
+  export type creator_accountsCreateNestedManyWithoutRule_versionsInput = {
+    create?: XOR<creator_accountsCreateWithoutRule_versionsInput, creator_accountsUncheckedCreateWithoutRule_versionsInput> | creator_accountsCreateWithoutRule_versionsInput[] | creator_accountsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_accountsCreateOrConnectWithoutRule_versionsInput | creator_accountsCreateOrConnectWithoutRule_versionsInput[]
+    createMany?: creator_accountsCreateManyRule_versionsInputEnvelope
+    connect?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+  }
+
+  export type creator_consentsCreateNestedManyWithoutRule_versionsInput = {
+    create?: XOR<creator_consentsCreateWithoutRule_versionsInput, creator_consentsUncheckedCreateWithoutRule_versionsInput> | creator_consentsCreateWithoutRule_versionsInput[] | creator_consentsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_consentsCreateOrConnectWithoutRule_versionsInput | creator_consentsCreateOrConnectWithoutRule_versionsInput[]
+    createMany?: creator_consentsCreateManyRule_versionsInputEnvelope
+    connect?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+  }
+
   export type campaignsUncheckedCreateNestedManyWithoutRule_versionsInput = {
     create?: XOR<campaignsCreateWithoutRule_versionsInput, campaignsUncheckedCreateWithoutRule_versionsInput> | campaignsCreateWithoutRule_versionsInput[] | campaignsUncheckedCreateWithoutRule_versionsInput[]
     connectOrCreate?: campaignsCreateOrConnectWithoutRule_versionsInput | campaignsCreateOrConnectWithoutRule_versionsInput[]
     createMany?: campaignsCreateManyRule_versionsInputEnvelope
     connect?: campaignsWhereUniqueInput | campaignsWhereUniqueInput[]
+  }
+
+  export type creator_accountsUncheckedCreateNestedManyWithoutRule_versionsInput = {
+    create?: XOR<creator_accountsCreateWithoutRule_versionsInput, creator_accountsUncheckedCreateWithoutRule_versionsInput> | creator_accountsCreateWithoutRule_versionsInput[] | creator_accountsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_accountsCreateOrConnectWithoutRule_versionsInput | creator_accountsCreateOrConnectWithoutRule_versionsInput[]
+    createMany?: creator_accountsCreateManyRule_versionsInputEnvelope
+    connect?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+  }
+
+  export type creator_consentsUncheckedCreateNestedManyWithoutRule_versionsInput = {
+    create?: XOR<creator_consentsCreateWithoutRule_versionsInput, creator_consentsUncheckedCreateWithoutRule_versionsInput> | creator_consentsCreateWithoutRule_versionsInput[] | creator_consentsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_consentsCreateOrConnectWithoutRule_versionsInput | creator_consentsCreateOrConnectWithoutRule_versionsInput[]
+    createMany?: creator_consentsCreateManyRule_versionsInputEnvelope
+    connect?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
   }
 
   export type campaignsUpdateManyWithoutRule_versionsNestedInput = {
@@ -289580,6 +291408,34 @@ export namespace Prisma {
     deleteMany?: campaignsScalarWhereInput | campaignsScalarWhereInput[]
   }
 
+  export type creator_accountsUpdateManyWithoutRule_versionsNestedInput = {
+    create?: XOR<creator_accountsCreateWithoutRule_versionsInput, creator_accountsUncheckedCreateWithoutRule_versionsInput> | creator_accountsCreateWithoutRule_versionsInput[] | creator_accountsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_accountsCreateOrConnectWithoutRule_versionsInput | creator_accountsCreateOrConnectWithoutRule_versionsInput[]
+    upsert?: creator_accountsUpsertWithWhereUniqueWithoutRule_versionsInput | creator_accountsUpsertWithWhereUniqueWithoutRule_versionsInput[]
+    createMany?: creator_accountsCreateManyRule_versionsInputEnvelope
+    set?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    disconnect?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    delete?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    connect?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    update?: creator_accountsUpdateWithWhereUniqueWithoutRule_versionsInput | creator_accountsUpdateWithWhereUniqueWithoutRule_versionsInput[]
+    updateMany?: creator_accountsUpdateManyWithWhereWithoutRule_versionsInput | creator_accountsUpdateManyWithWhereWithoutRule_versionsInput[]
+    deleteMany?: creator_accountsScalarWhereInput | creator_accountsScalarWhereInput[]
+  }
+
+  export type creator_consentsUpdateManyWithoutRule_versionsNestedInput = {
+    create?: XOR<creator_consentsCreateWithoutRule_versionsInput, creator_consentsUncheckedCreateWithoutRule_versionsInput> | creator_consentsCreateWithoutRule_versionsInput[] | creator_consentsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_consentsCreateOrConnectWithoutRule_versionsInput | creator_consentsCreateOrConnectWithoutRule_versionsInput[]
+    upsert?: creator_consentsUpsertWithWhereUniqueWithoutRule_versionsInput | creator_consentsUpsertWithWhereUniqueWithoutRule_versionsInput[]
+    createMany?: creator_consentsCreateManyRule_versionsInputEnvelope
+    set?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    disconnect?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    delete?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    connect?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    update?: creator_consentsUpdateWithWhereUniqueWithoutRule_versionsInput | creator_consentsUpdateWithWhereUniqueWithoutRule_versionsInput[]
+    updateMany?: creator_consentsUpdateManyWithWhereWithoutRule_versionsInput | creator_consentsUpdateManyWithWhereWithoutRule_versionsInput[]
+    deleteMany?: creator_consentsScalarWhereInput | creator_consentsScalarWhereInput[]
+  }
+
   export type campaignsUncheckedUpdateManyWithoutRule_versionsNestedInput = {
     create?: XOR<campaignsCreateWithoutRule_versionsInput, campaignsUncheckedCreateWithoutRule_versionsInput> | campaignsCreateWithoutRule_versionsInput[] | campaignsUncheckedCreateWithoutRule_versionsInput[]
     connectOrCreate?: campaignsCreateOrConnectWithoutRule_versionsInput | campaignsCreateOrConnectWithoutRule_versionsInput[]
@@ -289592,6 +291448,34 @@ export namespace Prisma {
     update?: campaignsUpdateWithWhereUniqueWithoutRule_versionsInput | campaignsUpdateWithWhereUniqueWithoutRule_versionsInput[]
     updateMany?: campaignsUpdateManyWithWhereWithoutRule_versionsInput | campaignsUpdateManyWithWhereWithoutRule_versionsInput[]
     deleteMany?: campaignsScalarWhereInput | campaignsScalarWhereInput[]
+  }
+
+  export type creator_accountsUncheckedUpdateManyWithoutRule_versionsNestedInput = {
+    create?: XOR<creator_accountsCreateWithoutRule_versionsInput, creator_accountsUncheckedCreateWithoutRule_versionsInput> | creator_accountsCreateWithoutRule_versionsInput[] | creator_accountsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_accountsCreateOrConnectWithoutRule_versionsInput | creator_accountsCreateOrConnectWithoutRule_versionsInput[]
+    upsert?: creator_accountsUpsertWithWhereUniqueWithoutRule_versionsInput | creator_accountsUpsertWithWhereUniqueWithoutRule_versionsInput[]
+    createMany?: creator_accountsCreateManyRule_versionsInputEnvelope
+    set?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    disconnect?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    delete?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    connect?: creator_accountsWhereUniqueInput | creator_accountsWhereUniqueInput[]
+    update?: creator_accountsUpdateWithWhereUniqueWithoutRule_versionsInput | creator_accountsUpdateWithWhereUniqueWithoutRule_versionsInput[]
+    updateMany?: creator_accountsUpdateManyWithWhereWithoutRule_versionsInput | creator_accountsUpdateManyWithWhereWithoutRule_versionsInput[]
+    deleteMany?: creator_accountsScalarWhereInput | creator_accountsScalarWhereInput[]
+  }
+
+  export type creator_consentsUncheckedUpdateManyWithoutRule_versionsNestedInput = {
+    create?: XOR<creator_consentsCreateWithoutRule_versionsInput, creator_consentsUncheckedCreateWithoutRule_versionsInput> | creator_consentsCreateWithoutRule_versionsInput[] | creator_consentsUncheckedCreateWithoutRule_versionsInput[]
+    connectOrCreate?: creator_consentsCreateOrConnectWithoutRule_versionsInput | creator_consentsCreateOrConnectWithoutRule_versionsInput[]
+    upsert?: creator_consentsUpsertWithWhereUniqueWithoutRule_versionsInput | creator_consentsUpsertWithWhereUniqueWithoutRule_versionsInput[]
+    createMany?: creator_consentsCreateManyRule_versionsInputEnvelope
+    set?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    disconnect?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    delete?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    connect?: creator_consentsWhereUniqueInput | creator_consentsWhereUniqueInput[]
+    update?: creator_consentsUpdateWithWhereUniqueWithoutRule_versionsInput | creator_consentsUpdateWithWhereUniqueWithoutRule_versionsInput[]
+    updateMany?: creator_consentsUpdateManyWithWhereWithoutRule_versionsInput | creator_consentsUpdateManyWithWhereWithoutRule_versionsInput[]
+    deleteMany?: creator_consentsScalarWhereInput | creator_consentsScalarWhereInput[]
   }
 
   export type campaignsCreateNestedOneWithoutSettlementsInput = {
@@ -306850,6 +308734,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
     stores: storesCreateNestedOneWithoutCampaignsInput
@@ -306878,6 +308765,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -307922,6 +309812,9 @@ export namespace Prisma {
     created_at?: DateTimeFilter<"campaigns"> | Date | string
     updated_at?: DateTimeFilter<"campaigns"> | Date | string
     lock_no?: IntFilter<"campaigns"> | number
+    terms_version?: StringNullableFilter<"campaigns"> | string | null
+    terms_agreed_by?: UuidNullableFilter<"campaigns"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"campaigns"> | Date | string | null
   }
 
   export type daily_metricsUpsertWithWhereUniqueWithoutRestaurantsInput = {
@@ -309009,6 +310902,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
     stores: storesCreateNestedOneWithoutCampaignsInput
@@ -309038,6 +310934,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
     settlements?: settlementsUncheckedCreateNestedOneWithoutCampaignsInput
@@ -309146,6 +311045,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
     stores?: storesUpdateOneRequiredWithoutCampaignsNestedInput
@@ -309175,6 +311077,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
     settlements?: settlementsUncheckedUpdateOneWithoutCampaignsNestedInput
@@ -309379,6 +311284,11 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
+    creator_accounts?: creator_accountsCreateNestedManyWithoutRule_versionsInput
+    creator_consents?: creator_consentsCreateNestedManyWithoutRule_versionsInput
   }
 
   export type rule_versionsUncheckedCreateWithoutCampaignsInput = {
@@ -309396,6 +311306,11 @@ export namespace Prisma {
     min_payout_minor?: bigint | number
     valid_from?: Date | string
     created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
+    creator_accounts?: creator_accountsUncheckedCreateNestedManyWithoutRule_versionsInput
+    creator_consents?: creator_consentsUncheckedCreateNestedManyWithoutRule_versionsInput
   }
 
   export type rule_versionsCreateOrConnectWithoutCampaignsInput = {
@@ -309824,6 +311739,11 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
+    creator_accounts?: creator_accountsUpdateManyWithoutRule_versionsNestedInput
+    creator_consents?: creator_consentsUpdateManyWithoutRule_versionsNestedInput
   }
 
   export type rule_versionsUncheckedUpdateWithoutCampaignsInput = {
@@ -309841,6 +311761,11 @@ export namespace Prisma {
     min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
     valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
+    creator_accounts?: creator_accountsUncheckedUpdateManyWithoutRule_versionsNestedInput
+    creator_consents?: creator_consentsUncheckedUpdateManyWithoutRule_versionsNestedInput
   }
 
   export type storesUpsertWithoutCampaignsInput = {
@@ -311401,6 +313326,214 @@ export namespace Prisma {
     voice_settings?: voice_settingsUncheckedUpdateOneWithoutStoresNestedInput
   }
 
+  export type rule_versionsCreateWithoutCreator_accountsInput = {
+    id?: string
+    version: number
+    platform_rate_bp: number
+    creator_rate_bp: number
+    surcharge_bp?: number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: bigint | number | null
+    cap_per_creator_bp?: number | null
+    min_budget_minor?: bigint | number
+    attribution_days?: number
+    hold_days?: number
+    min_payout_minor?: bigint | number
+    valid_from?: Date | string
+    created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
+    campaigns?: campaignsCreateNestedManyWithoutRule_versionsInput
+    creator_consents?: creator_consentsCreateNestedManyWithoutRule_versionsInput
+  }
+
+  export type rule_versionsUncheckedCreateWithoutCreator_accountsInput = {
+    id?: string
+    version: number
+    platform_rate_bp: number
+    creator_rate_bp: number
+    surcharge_bp?: number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: bigint | number | null
+    cap_per_creator_bp?: number | null
+    min_budget_minor?: bigint | number
+    attribution_days?: number
+    hold_days?: number
+    min_payout_minor?: bigint | number
+    valid_from?: Date | string
+    created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
+    campaigns?: campaignsUncheckedCreateNestedManyWithoutRule_versionsInput
+    creator_consents?: creator_consentsUncheckedCreateNestedManyWithoutRule_versionsInput
+  }
+
+  export type rule_versionsCreateOrConnectWithoutCreator_accountsInput = {
+    where: rule_versionsWhereUniqueInput
+    create: XOR<rule_versionsCreateWithoutCreator_accountsInput, rule_versionsUncheckedCreateWithoutCreator_accountsInput>
+  }
+
+  export type rule_versionsUpsertWithoutCreator_accountsInput = {
+    update: XOR<rule_versionsUpdateWithoutCreator_accountsInput, rule_versionsUncheckedUpdateWithoutCreator_accountsInput>
+    create: XOR<rule_versionsCreateWithoutCreator_accountsInput, rule_versionsUncheckedCreateWithoutCreator_accountsInput>
+    where?: rule_versionsWhereInput
+  }
+
+  export type rule_versionsUpdateToOneWithWhereWithoutCreator_accountsInput = {
+    where?: rule_versionsWhereInput
+    data: XOR<rule_versionsUpdateWithoutCreator_accountsInput, rule_versionsUncheckedUpdateWithoutCreator_accountsInput>
+  }
+
+  export type rule_versionsUpdateWithoutCreator_accountsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    version?: IntFieldUpdateOperationsInput | number
+    platform_rate_bp?: IntFieldUpdateOperationsInput | number
+    creator_rate_bp?: IntFieldUpdateOperationsInput | number
+    surcharge_bp?: IntFieldUpdateOperationsInput | number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cap_per_creator_bp?: NullableIntFieldUpdateOperationsInput | number | null
+    min_budget_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    attribution_days?: IntFieldUpdateOperationsInput | number
+    hold_days?: IntFieldUpdateOperationsInput | number
+    min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUpdateManyWithoutRule_versionsNestedInput
+    creator_consents?: creator_consentsUpdateManyWithoutRule_versionsNestedInput
+  }
+
+  export type rule_versionsUncheckedUpdateWithoutCreator_accountsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    version?: IntFieldUpdateOperationsInput | number
+    platform_rate_bp?: IntFieldUpdateOperationsInput | number
+    creator_rate_bp?: IntFieldUpdateOperationsInput | number
+    surcharge_bp?: IntFieldUpdateOperationsInput | number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cap_per_creator_bp?: NullableIntFieldUpdateOperationsInput | number | null
+    min_budget_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    attribution_days?: IntFieldUpdateOperationsInput | number
+    hold_days?: IntFieldUpdateOperationsInput | number
+    min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUncheckedUpdateManyWithoutRule_versionsNestedInput
+    creator_consents?: creator_consentsUncheckedUpdateManyWithoutRule_versionsNestedInput
+  }
+
+  export type rule_versionsCreateWithoutCreator_consentsInput = {
+    id?: string
+    version: number
+    platform_rate_bp: number
+    creator_rate_bp: number
+    surcharge_bp?: number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: bigint | number | null
+    cap_per_creator_bp?: number | null
+    min_budget_minor?: bigint | number
+    attribution_days?: number
+    hold_days?: number
+    min_payout_minor?: bigint | number
+    valid_from?: Date | string
+    created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
+    campaigns?: campaignsCreateNestedManyWithoutRule_versionsInput
+    creator_accounts?: creator_accountsCreateNestedManyWithoutRule_versionsInput
+  }
+
+  export type rule_versionsUncheckedCreateWithoutCreator_consentsInput = {
+    id?: string
+    version: number
+    platform_rate_bp: number
+    creator_rate_bp: number
+    surcharge_bp?: number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: bigint | number | null
+    cap_per_creator_bp?: number | null
+    min_budget_minor?: bigint | number
+    attribution_days?: number
+    hold_days?: number
+    min_payout_minor?: bigint | number
+    valid_from?: Date | string
+    created_at?: Date | string
+    payout_day?: number
+    payout_fee_fixed_minor?: bigint | number
+    payout_fee_rate_bp?: number
+    campaigns?: campaignsUncheckedCreateNestedManyWithoutRule_versionsInput
+    creator_accounts?: creator_accountsUncheckedCreateNestedManyWithoutRule_versionsInput
+  }
+
+  export type rule_versionsCreateOrConnectWithoutCreator_consentsInput = {
+    where: rule_versionsWhereUniqueInput
+    create: XOR<rule_versionsCreateWithoutCreator_consentsInput, rule_versionsUncheckedCreateWithoutCreator_consentsInput>
+  }
+
+  export type rule_versionsUpsertWithoutCreator_consentsInput = {
+    update: XOR<rule_versionsUpdateWithoutCreator_consentsInput, rule_versionsUncheckedUpdateWithoutCreator_consentsInput>
+    create: XOR<rule_versionsCreateWithoutCreator_consentsInput, rule_versionsUncheckedCreateWithoutCreator_consentsInput>
+    where?: rule_versionsWhereInput
+  }
+
+  export type rule_versionsUpdateToOneWithWhereWithoutCreator_consentsInput = {
+    where?: rule_versionsWhereInput
+    data: XOR<rule_versionsUpdateWithoutCreator_consentsInput, rule_versionsUncheckedUpdateWithoutCreator_consentsInput>
+  }
+
+  export type rule_versionsUpdateWithoutCreator_consentsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    version?: IntFieldUpdateOperationsInput | number
+    platform_rate_bp?: IntFieldUpdateOperationsInput | number
+    creator_rate_bp?: IntFieldUpdateOperationsInput | number
+    surcharge_bp?: IntFieldUpdateOperationsInput | number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cap_per_creator_bp?: NullableIntFieldUpdateOperationsInput | number | null
+    min_budget_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    attribution_days?: IntFieldUpdateOperationsInput | number
+    hold_days?: IntFieldUpdateOperationsInput | number
+    min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUpdateManyWithoutRule_versionsNestedInput
+    creator_accounts?: creator_accountsUpdateManyWithoutRule_versionsNestedInput
+  }
+
+  export type rule_versionsUncheckedUpdateWithoutCreator_consentsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    version?: IntFieldUpdateOperationsInput | number
+    platform_rate_bp?: IntFieldUpdateOperationsInput | number
+    creator_rate_bp?: IntFieldUpdateOperationsInput | number
+    surcharge_bp?: IntFieldUpdateOperationsInput | number
+    weights?: JsonNullValueInput | InputJsonValue
+    cap_per_outcome_minor?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+    cap_per_creator_bp?: NullableIntFieldUpdateOperationsInput | number | null
+    min_budget_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    attribution_days?: IntFieldUpdateOperationsInput | number
+    hold_days?: IntFieldUpdateOperationsInput | number
+    min_payout_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    valid_from?: DateTimeFieldUpdateOperationsInput | Date | string
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    payout_day?: IntFieldUpdateOperationsInput | number
+    payout_fee_fixed_minor?: BigIntFieldUpdateOperationsInput | bigint | number
+    payout_fee_rate_bp?: IntFieldUpdateOperationsInput | number
+    campaigns?: campaignsUncheckedUpdateManyWithoutRule_versionsNestedInput
+    creator_accounts?: creator_accountsUncheckedUpdateManyWithoutRule_versionsNestedInput
+  }
+
   export type dish_mediaCreateWithoutDaily_metricsInput = {
     id?: string
     media_path?: string | null
@@ -311735,6 +313868,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -311764,6 +313900,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
     settlements?: settlementsUncheckedCreateNestedOneWithoutCampaignsInput
@@ -311955,6 +314094,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -311984,6 +314126,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
     settlements?: settlementsUncheckedUpdateOneWithoutCampaignsNestedInput
@@ -312912,6 +315057,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -312941,6 +315089,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     settlements?: settlementsUncheckedCreateNestedOneWithoutCampaignsInput
@@ -313049,6 +315200,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -313078,6 +315232,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     settlements?: settlementsUncheckedUpdateOneWithoutCampaignsNestedInput
@@ -313176,6 +315333,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     stores: storesCreateNestedOneWithoutCampaignsInput
@@ -313204,6 +315364,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -313217,6 +315380,74 @@ export namespace Prisma {
 
   export type campaignsCreateManyRule_versionsInputEnvelope = {
     data: campaignsCreateManyRule_versionsInput | campaignsCreateManyRule_versionsInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type creator_accountsCreateWithoutRule_versionsInput = {
+    user_id: string
+    is_adult_confirmed?: boolean
+    resident_country?: string | null
+    payout_method?: string
+    provider_account_id?: string | null
+    payout_details_encrypted?: Bytes | null
+    status?: string
+    invoice_registration_number?: string | null
+    terms_version?: string | null
+    terms_agreed_at?: Date | string | null
+    created_at?: Date | string
+    updated_at?: Date | string
+  }
+
+  export type creator_accountsUncheckedCreateWithoutRule_versionsInput = {
+    user_id: string
+    is_adult_confirmed?: boolean
+    resident_country?: string | null
+    payout_method?: string
+    provider_account_id?: string | null
+    payout_details_encrypted?: Bytes | null
+    status?: string
+    invoice_registration_number?: string | null
+    terms_version?: string | null
+    terms_agreed_at?: Date | string | null
+    created_at?: Date | string
+    updated_at?: Date | string
+  }
+
+  export type creator_accountsCreateOrConnectWithoutRule_versionsInput = {
+    where: creator_accountsWhereUniqueInput
+    create: XOR<creator_accountsCreateWithoutRule_versionsInput, creator_accountsUncheckedCreateWithoutRule_versionsInput>
+  }
+
+  export type creator_accountsCreateManyRule_versionsInputEnvelope = {
+    data: creator_accountsCreateManyRule_versionsInput | creator_accountsCreateManyRule_versionsInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type creator_consentsCreateWithoutRule_versionsInput = {
+    id?: string
+    creator_user_id: string
+    terms_version: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at?: Date | string
+  }
+
+  export type creator_consentsUncheckedCreateWithoutRule_versionsInput = {
+    id?: string
+    creator_user_id: string
+    terms_version: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at?: Date | string
+  }
+
+  export type creator_consentsCreateOrConnectWithoutRule_versionsInput = {
+    where: creator_consentsWhereUniqueInput
+    create: XOR<creator_consentsCreateWithoutRule_versionsInput, creator_consentsUncheckedCreateWithoutRule_versionsInput>
+  }
+
+  export type creator_consentsCreateManyRule_versionsInputEnvelope = {
+    data: creator_consentsCreateManyRule_versionsInput | creator_consentsCreateManyRule_versionsInput[]
     skipDuplicates?: boolean
   }
 
@@ -313234,6 +315465,70 @@ export namespace Prisma {
   export type campaignsUpdateManyWithWhereWithoutRule_versionsInput = {
     where: campaignsScalarWhereInput
     data: XOR<campaignsUpdateManyMutationInput, campaignsUncheckedUpdateManyWithoutRule_versionsInput>
+  }
+
+  export type creator_accountsUpsertWithWhereUniqueWithoutRule_versionsInput = {
+    where: creator_accountsWhereUniqueInput
+    update: XOR<creator_accountsUpdateWithoutRule_versionsInput, creator_accountsUncheckedUpdateWithoutRule_versionsInput>
+    create: XOR<creator_accountsCreateWithoutRule_versionsInput, creator_accountsUncheckedCreateWithoutRule_versionsInput>
+  }
+
+  export type creator_accountsUpdateWithWhereUniqueWithoutRule_versionsInput = {
+    where: creator_accountsWhereUniqueInput
+    data: XOR<creator_accountsUpdateWithoutRule_versionsInput, creator_accountsUncheckedUpdateWithoutRule_versionsInput>
+  }
+
+  export type creator_accountsUpdateManyWithWhereWithoutRule_versionsInput = {
+    where: creator_accountsScalarWhereInput
+    data: XOR<creator_accountsUpdateManyMutationInput, creator_accountsUncheckedUpdateManyWithoutRule_versionsInput>
+  }
+
+  export type creator_accountsScalarWhereInput = {
+    AND?: creator_accountsScalarWhereInput | creator_accountsScalarWhereInput[]
+    OR?: creator_accountsScalarWhereInput[]
+    NOT?: creator_accountsScalarWhereInput | creator_accountsScalarWhereInput[]
+    user_id?: UuidFilter<"creator_accounts"> | string
+    is_adult_confirmed?: BoolFilter<"creator_accounts"> | boolean
+    resident_country?: StringNullableFilter<"creator_accounts"> | string | null
+    payout_method?: StringFilter<"creator_accounts"> | string
+    provider_account_id?: StringNullableFilter<"creator_accounts"> | string | null
+    payout_details_encrypted?: BytesNullableFilter<"creator_accounts"> | Bytes | null
+    status?: StringFilter<"creator_accounts"> | string
+    invoice_registration_number?: StringNullableFilter<"creator_accounts"> | string | null
+    terms_version?: StringNullableFilter<"creator_accounts"> | string | null
+    terms_agreed_at?: DateTimeNullableFilter<"creator_accounts"> | Date | string | null
+    created_at?: DateTimeFilter<"creator_accounts"> | Date | string
+    updated_at?: DateTimeFilter<"creator_accounts"> | Date | string
+    terms_rule_version_id?: UuidNullableFilter<"creator_accounts"> | string | null
+  }
+
+  export type creator_consentsUpsertWithWhereUniqueWithoutRule_versionsInput = {
+    where: creator_consentsWhereUniqueInput
+    update: XOR<creator_consentsUpdateWithoutRule_versionsInput, creator_consentsUncheckedUpdateWithoutRule_versionsInput>
+    create: XOR<creator_consentsCreateWithoutRule_versionsInput, creator_consentsUncheckedCreateWithoutRule_versionsInput>
+  }
+
+  export type creator_consentsUpdateWithWhereUniqueWithoutRule_versionsInput = {
+    where: creator_consentsWhereUniqueInput
+    data: XOR<creator_consentsUpdateWithoutRule_versionsInput, creator_consentsUncheckedUpdateWithoutRule_versionsInput>
+  }
+
+  export type creator_consentsUpdateManyWithWhereWithoutRule_versionsInput = {
+    where: creator_consentsScalarWhereInput
+    data: XOR<creator_consentsUpdateManyMutationInput, creator_consentsUncheckedUpdateManyWithoutRule_versionsInput>
+  }
+
+  export type creator_consentsScalarWhereInput = {
+    AND?: creator_consentsScalarWhereInput | creator_consentsScalarWhereInput[]
+    OR?: creator_consentsScalarWhereInput[]
+    NOT?: creator_consentsScalarWhereInput | creator_consentsScalarWhereInput[]
+    id?: UuidFilter<"creator_consents"> | string
+    creator_user_id?: UuidFilter<"creator_consents"> | string
+    terms_version?: StringFilter<"creator_consents"> | string
+    rule_version_id?: UuidFilter<"creator_consents"> | string
+    is_adult_confirmed?: BoolFilter<"creator_consents"> | boolean
+    resident_country?: StringFilter<"creator_consents"> | string
+    agreed_at?: DateTimeFilter<"creator_consents"> | Date | string
   }
 
   export type campaignsCreateWithoutSettlementsInput = {
@@ -313254,6 +315549,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -313283,6 +315581,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -313322,6 +315623,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -313351,6 +315655,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -346718,6 +349025,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsCreateNestedManyWithoutCampaignsInput
     restaurants: restaurantsCreateNestedOneWithoutCampaignsInput
     rule_versions: rule_versionsCreateNestedOneWithoutCampaignsInput
@@ -346746,6 +349056,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
     campaign_posts?: campaign_postsUncheckedCreateNestedManyWithoutCampaignsInput
     disclosures?: disclosuresUncheckedCreateNestedManyWithoutCampaignsInput
     reward_ledger?: reward_ledgerUncheckedCreateNestedManyWithoutCampaignsInput
@@ -375021,6 +377334,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type daily_metricsCreateManyRestaurantsInput = {
@@ -375353,6 +377669,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
     stores?: storesUpdateOneRequiredWithoutCampaignsNestedInput
@@ -375381,6 +377700,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -375407,6 +377729,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type daily_metricsUpdateWithoutRestaurantsInput = {
@@ -377075,6 +379400,33 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
+  }
+
+  export type creator_accountsCreateManyRule_versionsInput = {
+    user_id: string
+    is_adult_confirmed?: boolean
+    resident_country?: string | null
+    payout_method?: string
+    provider_account_id?: string | null
+    payout_details_encrypted?: Bytes | null
+    status?: string
+    invoice_registration_number?: string | null
+    terms_version?: string | null
+    terms_agreed_at?: Date | string | null
+    created_at?: Date | string
+    updated_at?: Date | string
+  }
+
+  export type creator_consentsCreateManyRule_versionsInput = {
+    id?: string
+    creator_user_id: string
+    terms_version: string
+    is_adult_confirmed: boolean
+    resident_country: string
+    agreed_at?: Date | string
   }
 
   export type campaignsUpdateWithoutRule_versionsInput = {
@@ -377095,6 +379447,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     stores?: storesUpdateOneRequiredWithoutCampaignsNestedInput
@@ -377123,6 +379478,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -377149,6 +379507,81 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type creator_accountsUpdateWithoutRule_versionsInput = {
+    user_id?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: NullableStringFieldUpdateOperationsInput | string | null
+    payout_method?: StringFieldUpdateOperationsInput | string
+    provider_account_id?: NullableStringFieldUpdateOperationsInput | string | null
+    payout_details_encrypted?: NullableBytesFieldUpdateOperationsInput | Bytes | null
+    status?: StringFieldUpdateOperationsInput | string
+    invoice_registration_number?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_accountsUncheckedUpdateWithoutRule_versionsInput = {
+    user_id?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: NullableStringFieldUpdateOperationsInput | string | null
+    payout_method?: StringFieldUpdateOperationsInput | string
+    provider_account_id?: NullableStringFieldUpdateOperationsInput | string | null
+    payout_details_encrypted?: NullableBytesFieldUpdateOperationsInput | Bytes | null
+    status?: StringFieldUpdateOperationsInput | string
+    invoice_registration_number?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_accountsUncheckedUpdateManyWithoutRule_versionsInput = {
+    user_id?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: NullableStringFieldUpdateOperationsInput | string | null
+    payout_method?: StringFieldUpdateOperationsInput | string
+    provider_account_id?: NullableStringFieldUpdateOperationsInput | string | null
+    payout_details_encrypted?: NullableBytesFieldUpdateOperationsInput | Bytes | null
+    status?: StringFieldUpdateOperationsInput | string
+    invoice_registration_number?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_consentsUpdateWithoutRule_versionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_consentsUncheckedUpdateWithoutRule_versionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type creator_consentsUncheckedUpdateManyWithoutRule_versionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    creator_user_id?: StringFieldUpdateOperationsInput | string
+    terms_version?: StringFieldUpdateOperationsInput | string
+    is_adult_confirmed?: BoolFieldUpdateOperationsInput | boolean
+    resident_country?: StringFieldUpdateOperationsInput | string
+    agreed_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type tablesCreateManyAreasInput = {
@@ -383571,6 +386004,9 @@ export namespace Prisma {
     created_at?: Date | string
     updated_at?: Date | string
     lock_no?: number
+    terms_version?: string | null
+    terms_agreed_by?: string | null
+    terms_agreed_at?: Date | string | null
   }
 
   export type coupon_redemptionsCreateManyStoresInput = {
@@ -384668,6 +387104,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUpdateManyWithoutCampaignsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutCampaignsNestedInput
     rule_versions?: rule_versionsUpdateOneRequiredWithoutCampaignsNestedInput
@@ -384696,6 +387135,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     campaign_posts?: campaign_postsUncheckedUpdateManyWithoutCampaignsNestedInput
     disclosures?: disclosuresUncheckedUpdateManyWithoutCampaignsNestedInput
     reward_ledger?: reward_ledgerUncheckedUpdateManyWithoutCampaignsNestedInput
@@ -384722,6 +387164,9 @@ export namespace Prisma {
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
+    terms_version?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_by?: NullableStringFieldUpdateOperationsInput | string | null
+    terms_agreed_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type coupon_redemptionsUpdateWithoutStoresInput = {

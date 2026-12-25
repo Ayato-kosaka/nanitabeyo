@@ -1,4 +1,5 @@
 import type { DishMediaEntry } from "@shared/api/v1/res";
+import type { PrReason } from "@shared/domain/ads/disclosure";
 import { ChevronDown } from "lucide-react-native";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
@@ -8,7 +9,7 @@ import i18n from "@/lib/i18n";
 type Sponsorship = DishMediaEntry["dish_media"]["sponsorship"];
 
 /**
- * #2197 お店から報酬や無料の提供を受けた投稿の「PR」の表示。
+ * #2197 店舗から報酬や無償の提供を受けた投稿の「PR」の表示。
  *
  * 【設計】
  * - 投稿を表示するすべての画面でこれを使う。募集の終了後も、機能フラグでも消さない（法令上の表示のため）。
@@ -29,11 +30,21 @@ export function PrBadge({ sponsorship, style }: { sponsorship: Sponsorship; styl
 export const labelWithPr = (sponsorship: Sponsorship, label: string): string =>
 	sponsorship ? `${i18n.t("Rewards.prLabel")} ${label}` : label;
 
+/** 表示の理由。理由ごとに 1 文で示す。理由の無い応答（古い API）には、どの理由にも当てはまる文を使う */
+function noteOf({ sponsorName, reasons }: NonNullable<Sponsorship>): string {
+	const store = sponsorName ?? i18n.t("Rewards.prStore");
+	const known: readonly PrReason[] = reasons?.length ? reasons : ["operator"];
+	return [
+		...known.map((reason) => i18n.t(`Rewards.prReason.${reason}`, { store })),
+		i18n.t("Rewards.prRanking"),
+		i18n.t("Rewards.prSetting"),
+	].join("\n");
+}
+
 /** 全画面で再生中の表示。選択すると、何の表示かをその場で説明する（再生は止めない） */
 export function PrButton({ sponsorship }: { sponsorship: Sponsorship }) {
 	const [isOpen, setIsOpen] = useState(false);
 	if (!sponsorship) return null;
-	const { sponsorName } = sponsorship;
 	const label = i18n.t("Rewards.prLabel");
 	return (
 		<View style={styles.block}>
@@ -51,9 +62,7 @@ export function PrButton({ sponsorship }: { sponsorship: Sponsorship }) {
 			</Pressable>
 			{isOpen ? (
 				<View style={styles.note} accessibilityLiveRegion="polite" testID="pr-note">
-					<Text style={styles.noteText}>
-						{sponsorName ? i18n.t("Rewards.prBody", { store: sponsorName }) : i18n.t("Rewards.prBodyUnknown")}
-					</Text>
+					<Text style={styles.noteText}>{noteOf(sponsorship)}</Text>
 				</View>
 			) : null}
 		</View>

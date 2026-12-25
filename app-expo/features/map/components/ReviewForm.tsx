@@ -51,7 +51,11 @@ import { ExistingDishMediaPicker } from "./ExistingDishMediaPicker";
 import { DishCategoryStep } from "./DishCategoryStep";
 import { Image } from "expo-image";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
-import { PostDisclosureFields, usePostDisclosure } from "@/features/rewards/components/PostCampaign";
+import {
+	PostCampaignNotice,
+	PostDisclosureFields,
+	usePostDisclosure,
+} from "@/features/rewards/components/PostCampaign";
 import { useProfileStore } from "@/features/profile/stores/useProfileStore";
 import { useEnsureOwnProfileLoaded } from "@/features/profile/hooks/useEnsureOwnProfileLoaded";
 import { mapReviewsKey } from "../constants";
@@ -976,8 +980,16 @@ export function ReviewForm({
 
 	// #2197 写真や動画を新しく投稿するときだけ、投稿の募集への参加と «無料の提供を受けた» の申告を受け付ける
 	const isNewPost = !effectivePrefilledMedia && mediaState.status === "success";
-	const disclosure = usePostDisclosure(restaurant?.id, isNewPost);
-	const disclosureInput = disclosure.input;
+	// #2280 募集中の店舗であることは、撮影・選択の前から案内する。写真なしの記録に決めた後は出さない
+	const canPost = !effectivePrefilledMedia && !(hasDecidedMedia && mediaState.status === "none");
+	const {
+		input: disclosureInput,
+		offer: campaignOffer,
+		...disclosure
+	} = usePostDisclosure(restaurant?.id, {
+		canPost,
+		isNewPost,
+	});
 
 	const handleSubmit = useCallback(async () => {
 		// #1398 B4 写真なし（status: "none"）も投稿できる。`isValid`（価格>0 / コメント / ★>0 /
@@ -1117,6 +1129,7 @@ export function ReviewForm({
 				createdDishReviewFromMedia = createDishMediaResponse.dishReview ?? null;
 				dish_media = {
 					...createDishMediaResponse,
+					isStorePhoto: false,
 					isMine: true,
 					isSaved: false,
 					isLiked: false,
@@ -1351,6 +1364,12 @@ export function ReviewForm({
 				    «写真を撮る / ライブラリ / このお店の写真から選ぶ / スキップ» を積むと
 				    `mediaHeight` に収まらず、上の見出しと下のスキップが切れた（撮って気づいた）。
 				    auto では従来どおり «プレビュー 1 枚» なので固定のままでよい */}
+				{/* 受け付けの停止中も投稿に «PR» と表示されるので、募集の有無ではなく isSponsored で判断する */}
+				{canPost && campaignOffer?.isSponsored ? (
+					<View style={styles.campaignNotice}>
+						<PostCampaignNotice offer={campaignOffer} />
+					</View>
+				) : null}
 				{/* 1 歩目: 料理カテゴリー。決まるまで写真も他の入力も出さない（DishCategoryStep のヘッダ参照） */}
 				{needsDishCategoryFirst ? (
 					<View style={styles.dishCategoryStepContainer}>
@@ -1864,6 +1883,7 @@ const createStyles = (c: Palette) =>
 		scrollContent: {
 			paddingBottom: 64,
 		},
+		campaignNotice: { paddingHorizontal: 16, paddingTop: 16 },
 		// #1629 写真の上へ移した料理カテゴリー行。左右の余白は formContainer と揃える
 		dishCategoryRowAbovePhoto: {
 			paddingHorizontal: 16,

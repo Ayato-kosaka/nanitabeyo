@@ -1,4 +1,6 @@
 import {
+	ArrayUnique,
+	IsArray,
 	IsBoolean,
 	IsIn,
 	IsInt,
@@ -11,6 +13,7 @@ import {
 	ValidateIf,
 	ValidateNested,
 } from "class-validator";
+import { SPONSOR_KINDS, type SponsorKind } from "../../../../domain/ads/disclosure";
 import { CurrencyCodeWithPrice } from "../../currency-code";
 import { Type } from "class-transformer";
 
@@ -59,7 +62,7 @@ export class CreateDishMediaCampaignDto {
 	@IsUUID()
 	id!: string;
 
-	/** «報酬を受け取らない» を選んだとき true。PR と表示せず、報酬の対象にもしない */
+	/** «報酬を受け取らない» を選んだとき true。報酬の対象にしない。PR の表示は変わらない */
 	@IsBoolean()
 	isOptedOut!: boolean;
 }
@@ -116,8 +119,10 @@ export class CreateDishMediaDto {
 	@Type(() => CreateDishMediaCampaignDto)
 	campaign?: CreateDishMediaCampaignDto;
 
-	/** #2197 投稿者が «店舗から無料の提供や割引を受けた» と申告したとき true。PR と表示する */
+	/** #2197 投稿者の申告（金銭・無償の提供・招待・依頼や指示）。1 つでもあれば PR と表示する */
 	@IsOptional()
-	@IsBoolean()
-	isSponsored?: boolean;
+	@IsArray()
+	@ArrayUnique()
+	@IsIn(SPONSOR_KINDS, { each: true })
+	sponsorKinds?: SponsorKind[];
 }

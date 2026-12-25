@@ -11,7 +11,8 @@
  */
 import { z } from "zod";
 import { CAMPAIGN_STATUSES, MAX_FOCUS_ITEMS, type CampaignDemand, type CampaignStatus } from "../domain/ads/campaign";
-import type { InvalidReason, RewardKind, Settlement } from "../domain/ads/rewards";
+import type { PayoutRule, PayoutSplit } from "../domain/ads/payout";
+import type { InvalidReason, RewardKind, RewardWeights, Settlement } from "../domain/ads/rewards";
 import { dateSchema, idSchema, optionalTextSchema, pageInput, queryList, textSchema } from "./common";
 
 const lockNo = z.number().int().min(0);
@@ -38,6 +39,12 @@ export const createCampaignInput = z.intersection(campaignInput, z.object({ id: 
 export const updateCampaignInput = z.intersection(campaignInput, z.object({ lockNo }));
 /** 状態だけを変える操作（審査へ出す・取り下げる・支払う・止める・再開する） */
 export const campaignStepInput = z.object({ lockNo });
+/**
+ * 店舗が審査への提出のときに同意する、広告の表示と依頼の条件の版。
+ * 内容（店舗向けの画面の `agree*` の文言）を変えたら上げる。古い画面からの提出は断り、同意を取り直す。
+ */
+export const CAMPAIGN_TERMS_VERSION = "2026-12-25";
+export const campaignSubmitInput = z.object({ lockNo, termsVersion: z.literal(CAMPAIGN_TERMS_VERSION) });
 export type CampaignInput = z.output<typeof campaignInput>;
 
 /** いまの規則。画面で、支払う額と報酬の上限を計算するために使う */
@@ -45,6 +52,8 @@ export type CampaignRule = {
 	version: number;
 	creatorRateBp: number;
 	surchargeBp: number;
+	/** 投稿者 1 名が受け取れる割合の上限（分配の総額に対する割合）。超えた分は、ほかの投稿者へ配分し直す */
+	capPerCreatorBp: number | null;
 	minBudgetMinor: number;
 	attributionDays: number;
 	/** 成果として数える種類（点が 0 でないもの） */
@@ -106,8 +115,8 @@ export type CampaignDetail = CampaignSummary & {
 	/** 始まる前は null */
 	figures: CampaignFigures | null;
 	postList: CampaignPost[];
-	/** 精算の結果。確定してから出す */
-	settlement: { distributedMinor: number; refundMinor: number; confirmedMs: number } | null;
+	/** 精算の結果。確定してから出す。確定の後に成果を除外した場合は、変更後の額と、変更した日時を送る */
+	settlement: { distributedMinor: number; refundMinor: number; confirmedMs: number; adjustedMs: number | null } | null;
 	/** 精算する予定の日 */
 	settlesOn: string;
 	today: string;
@@ -144,7 +153,7 @@ export type AdminCampaignDetail = AdminCampaign & {
 	outcomes: AdminOutcome[];
 	/** 精算を確定できるようになる日 */
 	settlesOn: string;
-	/** いま確定した場合の結果 */
+	/** 確定する前は、いま確定した場合の結果。確定した後は、確定時の内容から、除外した成果の分を減らした結果 */
 	preview: Pick<Settlement, "poolMinor" | "distributedMinor" | "refundMinor"> & {
 		posts: { dishMediaId: string; dishName: string; points: number; amountMinor: number }[];
 	};
@@ -155,8 +164,14 @@ export type PayoutBatch = {
 	id: string;
 	/** 締めた月の初日 */
 	periodStart: string;
+	/** approved は承認済みで、振込予定日を待っている */
 	status: "draft" | "approved" | "processing" | "done" | "failed";
+	/** 振込予定日 */
+	payoutOn: string;
 	creators: number;
+	/** 報酬の額・投稿者が負担する振込手数料・銀行へ入金する額の合計 */
+	grossMinor: number;
+	feeMinor: number;
 	netMinor: number;
 	failed: number;
 	currency: string;
@@ -166,7 +181,7 @@ export type PayoutBatches = { items: PayoutBatch[]; money: AdsMoneyMode };
 
 // ---- 投稿者 ----
 
-/** 店舗を選んだとき・募集の一覧で見せる内容。報酬の金額は約束になるため送らない */
+/** 店舗を選んだとき・募集の一覧で見せる内容。投稿者ごとの見込み額は約束になるため送らず、店舗の総額だけを示す */
 export type OpenCampaign = {
 	id: string;
 	restaurantId: string;
@@ -175,20 +190,37 @@ export type OpenCampaign = {
 	message: string | null;
 	focusItems: string[];
 	endsOn: string;
+	/** 店舗がこの募集に使う広告原資の総額 */
+	budgetMinor: number;
+	currency: string;
 };
 export type OpenCampaignList = { items: OpenCampaign[] };
-/** 投稿の画面で案内する募集と、本人の登録の状態。店舗の関係者は対象外のため、campaign は null になる */
-export type RestaurantCampaign = { campaign: OpenCampaign | null; account: RewardAccountState };
+/** 投稿の画面で案内する募集と、本人の登録の状態。店舗の関係者は報酬の対象外だが、投稿には «PR» と表示する */
+export type RestaurantCampaign = {
+	/** 参加できる募集。受け付けの停止中は null */
+	campaign: OpenCampaign | null;
+	/** いま投稿すると «PR» と表示されるか。募集の期間中は、受け付けの停止中も true */
+	isSponsored: boolean;
+	account: RewardAccountState;
+	isStoreMember: boolean;
+};
 
 /** 投稿するときに送る、参加する募集。`isOptedOut` は «報酬を受け取らない» を選んだとき */
 export type PostCampaignInput = { id: string; isOptedOut: boolean };
 
-export const REWARD_TERMS_VERSION = "2026-12";
+/**
+ * 投稿者が登録のときに同意する «報酬の条件» の版。
+ * 条件の文言を変えたら上げる。数値（分配率・振込日・手数料など）の変更は、規則の版の比較で判定する。
+ * どちらが変わっても、同意し直すまで、報酬は翌月へ繰り越す。
+ */
+export const REWARD_TERMS_VERSION = "2026-12-25-2";
 export const rewardAccountInput = z.object({
 	/** 18 歳以上であること・日本に住んでいることを、本人が確認する。どちらも true でなければ登録できない */
 	isAdult: z.literal(true),
 	residentCountry: z.literal("JP"),
 	termsVersion: z.literal(REWARD_TERMS_VERSION),
+	/** 画面に表示した条件の、規則の版。登録までに変わっていたら断り、新しい条件を表示し直す */
+	ruleVersion: z.number().int(),
 });
 export type RewardAccountState = "none" | "incomplete" | "active" | "suspended";
 export type RewardItem = {
@@ -202,6 +234,8 @@ export type RewardItem = {
 	counts: Record<RewardKind, number>;
 	/** 確定するまで null（見込みの額は変わるので見せない） */
 	amountMinor: number | null;
+	/** 確定した後に取り消した額 */
+	reversedMinor: number;
 };
 export type RewardPayout = {
 	periodStart: string;
@@ -211,6 +245,17 @@ export type RewardPayout = {
 	netMinor: number;
 	status: "pending" | "paid" | "failed";
 };
+/** 規則の版で変わる条件。画面の文言に数値を固定しない */
+export type RewardTerms = PayoutRule & {
+	/** 規則の版。登録のときに送り返す */
+	ruleVersion: number;
+	/** 広告原資のうち、投稿者に分配する割合の上限 */
+	creatorRateBp: number;
+	/** 投稿者 1 名が受け取れる割合の上限（分配の総額に対する割合）。超えた分は、ほかの投稿者へ配分し直す */
+	capPerCreatorBp: number | null;
+	/** 成果 1 件あたりの点数。報酬は、点数の割合で分配する */
+	weights: RewardWeights;
+};
 export type MyRewards = {
 	/** 投稿の募集を利用できる利用者か。false なら画面の入口を出さない */
 	isAvailable: boolean;
@@ -219,11 +264,12 @@ export type MyRewards = {
 	currency: string;
 	/** 確定した報酬のうち、まだ支払っていない額 */
 	unpaidMinor: number;
-	/** 次回の振込の対象になっている額 */
-	nextPayoutMinor: number;
-	/** 次回の振込の予定日 */
-	nextPayoutOn: string;
-	minPayoutMinor: number;
+	/** 次回の振込。最低額に満たない・登録が済んでいないときは null で、報酬は翌月へ繰り越す */
+	nextPayout: (PayoutSplit & { grossMinor: number }) | null;
+	/** 次回の振込の予定日。条件が登録されていないとき・予定日を過ぎても手続きが済んでいないときは null */
+	nextPayoutOn: string | null;
+	/** null なら、条件が登録されていないので、報酬の振込は始まっていない */
+	terms: RewardTerms | null;
 	items: RewardItem[];
 	payouts: RewardPayout[];
 };

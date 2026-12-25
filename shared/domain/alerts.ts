@@ -50,6 +50,7 @@ export const ALERTS = {
 	// 会社とログイン（通知の一覧にも出す。停止できると、乗っ取りに気づけない）
 	"store.review": rule("account", "owners", true, "always"),
 	"campaign.reviewed": rule("account", "owners", true, "always"),
+	"campaign.settled": rule("account", "owners", true, "always"),
 	"member.changed": rule("account", "both", true, "always"),
 	"owner_transfer.changed": rule("account", "both", true, "always"),
 	"login.new_device": rule("account", "person", true, "always"),
@@ -108,6 +109,8 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"store.verification_revoked": "store.review",
 	"campaign.approved": "campaign.reviewed",
 	"campaign.rejected": "campaign.reviewed",
+	"campaign.settled": "campaign.settled",
+	"campaign.adjusted": "campaign.settled",
 	"member.role_changed": "member.changed",
 	"member.suspended": "member.changed",
 	"member.removed": "member.changed",
@@ -220,6 +223,14 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 		title: "投稿の募集が差し戻されました",
 		body: `${p.storeName ?? "店舗"}の募集の画面で理由をご確認のうえ、内容を変更して再度ご提出ください。`,
 	}),
+	"campaign.settled": (p) => ({
+		title: "投稿の募集の精算が確定しました",
+		body: `${p.storeName ?? "店舗"}の募集の画面で、成果・投稿者への報酬・返金額をご確認ください。`,
+	}),
+	"campaign.adjusted": (p) => ({
+		title: "投稿の募集の返金額が変わりました",
+		body: `精算の確定後に対象外の成果が見つかったため、該当する額を追加で返金します。${p.storeName ?? "店舗"}の募集の画面で、投稿者への報酬と返金額をご確認ください。`,
+	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
 		body: `${by(p.actorName)}変更しました。`,
@@ -312,6 +323,7 @@ export function alertPath(
 			if (storeId && params.contentKind) return `/app/${storeId}/${CONTENT_PATHS[params.contentKind]}`;
 			return storeId ? `/app/${storeId}/setup` : "/app/org";
 		case "campaign.reviewed":
+		case "campaign.settled":
 			return storeId ? `/app/${storeId}/ads` : "/app";
 		case "member.changed":
 		case "owner_transfer.changed":

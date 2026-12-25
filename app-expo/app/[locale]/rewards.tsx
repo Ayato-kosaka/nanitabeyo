@@ -14,7 +14,7 @@ import { BookingDirection } from "@/features/booking/components/BookingFrame";
 import { useLeave } from "@/features/booking/hooks/useLeave";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { RewardsView } from "@/features/rewards/components/RewardsView";
-import { rewardsProblem, useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
+import { isTermsChanged, rewardsProblem, useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useLocale } from "@/hooks/useLocale";
 import { isGuestUser } from "@/lib/authGuest";
@@ -43,13 +43,14 @@ export default function RewardsScreen() {
 		mine.reload();
 		open.reload();
 	};
-	const register = async () => {
+	const register = async (ruleVersion: number) => {
 		setIsRegistering(true);
 		try {
-			setRegistered(await api.register());
+			setRegistered(await api.register(ruleVersion));
 			showSnackbar(i18n.t("Rewards.registered"));
 		} catch (error) {
 			showSnackbar(rewardsProblem(error));
+			if (isTermsChanged(error)) reload();
 		} finally {
 			setIsRegistering(false);
 		}
@@ -99,10 +100,13 @@ export default function RewardsScreen() {
 					rewards={rewards}
 					campaigns={open.data?.items ?? null}
 					isRegistering={isRegistering}
-					onRegister={() => void register()}
+					onRegister={(ruleVersion) => void register(ruleVersion)}
 					onOpenPost={(id) => router.push({ pathname: "/[locale]/post/[id]", params: { locale, id } })}
 					onOpenRestaurant={(restaurantId) =>
 						router.push({ pathname: "/[locale]/restaurant/[restaurantId]", params: { locale, restaurantId } })
+					}
+					onWritePost={(restaurantId) =>
+						router.push({ pathname: "/[locale]/restaurant/[restaurantId]/review", params: { locale, restaurantId } })
 					}
 				/>
 			</ScrollView>

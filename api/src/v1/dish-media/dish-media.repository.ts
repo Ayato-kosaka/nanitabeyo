@@ -141,11 +141,17 @@ export class DishMediaRepository {
     tx: Prisma.TransactionClient,
     { location, radius, categoryId, limit = 5, timeSlot }: SearchDishMediaDto,
     userId: string,
+    /** #2280 候補から除く投稿。順位の計算には使わない */
+    excludedIds: readonly string[] = [],
   ): Promise<string[]> {
     // Haversine 距離 (PostgreSQL + PostGIS) の簡易例
     // RAW を使うときはバインド変数で SQL Injection を防止
     const [userLat, userLon] = location.split(',').map(Number);
     const pageSeed = crypto.randomUUID(); // ランダム順序を毎回ランダムにしたい。
+    const excluded =
+      excludedIds.length > 0
+        ? Prisma.sql` AND NOT (dm.id = ANY(${[...excludedIds]}::uuid[]))`
+        : Prisma.empty;
 
     /*
       #288 / #1666 【設計】「選んだ timeSlot の窓に営業しているか」を3値（open/closed/unknown）
@@ -292,7 +298,7 @@ export class DishMediaRepository {
            候補集合から除外する。closedRestaurantIds は JS 側で3値判定を済ませた結果
            （shared/utils/openingHours.ts）。「分からない」店（大多数）と timeSlot 未指定時は
            ここに入らないので無条件で候補に残る。 */
-        AND NOT (d.restaurant_id = ANY(${closedRestaurantIds}::uuid[]))
+        AND NOT (d.restaurant_id = ANY(${closedRestaurantIds}::uuid[]))${excluded}
     ),
     -- 距離計算
     geo AS (

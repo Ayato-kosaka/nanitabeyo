@@ -20,17 +20,18 @@ import { hashPin, SECRET_VERSION } from "../../../api/src/core/business/secrets"
 import { LedgerRepository, PracticeStore } from "../../../api/src/core/ledger";
 import { PrismaService } from "../../../api/src/prisma/prisma.service";
 import { onlyLevels } from "../../../api/test/integration/support/quiet";
+import { writeCampaigns } from "./ads";
 import { writeCalls } from "./calls";
 import { createDays, TIME_ZONE } from "./days";
 import { GUESTS, openGuestBook } from "./guests";
 import { MEMBERS, ORGANIZATION_ID, seedId } from "./ids";
 import { writePaymentAccount, writePayments } from "./payments";
 import {
-	writeAds,
 	writeChannel,
 	writeCompanyRecords,
 	writeCoupons,
 	writeMessages,
+	writePostMetrics,
 	writeStoreRecords,
 	type RecordContext,
 } from "./records";
@@ -41,6 +42,9 @@ const DAY = 86_400_000;
 const [owner] = MEMBERS;
 /** 見本の暗証番号。架空の店だけのもので、README にも書いてある */
 const PIN = { manager: "481592", staff: "4815" };
+
+/** 居酒屋だけは、精算と振込まで終えた募集の来店を台帳から数えるので、その募集の開始日（最も古くて 117 日前）を含める */
+const daysBefore = (shop: Shop) => (shop.key === "izakaya" ? 120 : 30);
 
 const { values: args } = parseArgs({ options: { today: { type: "string" }, now: { type: "string" } } });
 const nowMs = args.now ? Date.parse(args.now) : Date.now();
@@ -88,7 +92,7 @@ async function writeCompany(tx: Tx): Promise<void> {
 			representative_name: owner.name,
 			address: "東京都千代田区見本町 1-1",
 			created_by: owner.userId,
-			created_at: new Date(nowMs - 60 * DAY),
+			created_at: new Date(nowMs - 160 * DAY),
 		},
 		skipDuplicates: true,
 	});
@@ -120,12 +124,12 @@ async function writeRoles(tx: Tx): Promise<void> {
 
 async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 	await writeRestaurant(tx, shop);
-	const opened = new Date(nowMs - 50 * DAY);
+	const opened = new Date(nowMs - 150 * DAY);
 	const store = {
 		restaurant_id: shop.restaurantId,
 		display_name: shop.name,
 		verification_status: "verified",
-		verified_at: new Date(nowMs - 59 * DAY),
+		verified_at: new Date(nowMs - 159 * DAY),
 		slug: shop.slug,
 		status: "active",
 		setup_steps: Object.fromEntries(SETUP_STEPS.map((step) => [step, "done"])),
@@ -138,7 +142,7 @@ async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 			...store,
 			id: shop.storeId,
 			organization_id: ORGANIZATION_ID,
-			created_at: new Date(nowMs - 60 * DAY),
+			created_at: new Date(nowMs - 160 * DAY),
 			store_settings: { create: {} },
 			store_sync: { create: {} },
 		},
@@ -198,7 +202,7 @@ async function main(): Promise<void> {
 	say(`営業日 ${today} を「今日」として作ります`);
 	const guests = openGuestBook();
 	const made = SHOPS.map((shop) => {
-		const result = createDays(shop, guests, { today, nowMs, daysBefore: 30, daysAfter: 14 });
+		const result = createDays(shop, guests, { today, nowMs, daysBefore: daysBefore(shop), daysAfter: 14 });
 		say(
 			`  ${shop.name}: ${result.days.length} 日・予約 ${result.days.reduce((sum, day) => sum + Object.keys(day.reservations).length, 0)} 件`,
 		);
@@ -243,7 +247,7 @@ async function main(): Promise<void> {
 					say(`  ${shop.name}: 料理カテゴリーが見つかりません: ${uncategorized.join("・")}`);
 				await writePayments(tx, shop, days, nowMs);
 				await writeCoupons(tx, shop, context);
-				await writeAds(tx, shop, context);
+				await writePostMetrics(tx, shop, context);
 				await writeCalls(tx, shop, context);
 				await writeMessages(tx, shop, context);
 				if (shop.key === "izakaya") await writeChannel(tx, shop, nowMs);
@@ -254,6 +258,8 @@ async function main(): Promise<void> {
 					select: { store_id: true },
 				});
 			}
+			// 投稿者の報酬と振込は店舗をまたぐので、全店の台帳を書いた後に作る
+			await writeCampaigns(tx, SHOPS, { nowMs, today, days: new Map(made.map(({ shop, days }) => [shop.key, days])) });
 			await countVisits(tx);
 			await writeCompanyRecords(tx, SHOPS, nowMs);
 		},

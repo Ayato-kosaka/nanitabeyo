@@ -31,6 +31,7 @@ import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuIte
 import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
 import { setHapticsEnabled } from "@/features/settings/hapticsSettingsStore";
 import { useHapticsEnabled } from "@/features/settings/hooks/useHapticsEnabled";
+import { setIncludesSponsored, useIncludesSponsored } from "@/features/settings/sponsoredPostsStore";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
@@ -48,6 +49,7 @@ export default function DeviceSettingsScreen() {
 	const { locale } = useLocale();
 
 	const hapticsEnabled = useHapticsEnabled();
+	const includesSponsored = useIncludesSponsored();
 
 	// #949 【設計】Stack push 画面のため、戻る導線は ScreenHeader が持つ。
 	// 履歴が無い着地（web の直リンク / ディープリンクのコールドロード）だけは戻る先が
@@ -104,6 +106,19 @@ export default function DeviceSettingsScreen() {
 		[lightImpact, logFrontendEvent],
 	);
 
+	const handleToggleSponsored = useCallback(
+		(next: boolean) => {
+			lightImpact();
+			void setIncludesSponsored(next);
+			logFrontendEvent({
+				event_name: "settings_sponsored_posts_toggled",
+				error_level: "log",
+				payload: { isIncluded: next },
+			});
+		},
+		[lightImpact, logFrontendEvent],
+	);
+
 	return (
 		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
@@ -150,7 +165,17 @@ export default function DeviceSettingsScreen() {
 							accessibilityRole="link"
 						/>
 					</Card>
-
+					{/* #2280 «PR» の表示がある投稿を除く設定 */}
+					<Card style={styles.card}>
+						<SettingsToggleItem
+							label={i18n.t("Settings.sponsoredPosts.title")}
+							description={i18n.t("Settings.sponsoredPosts.description")}
+							value={includesSponsored}
+							onValueChange={handleToggleSponsored}
+							isLast
+							testID="settings-sponsored-posts"
+						/>
+					</Card>
 				</ScrollView>
 			</SafeAreaView>
 		</LinearGradient>

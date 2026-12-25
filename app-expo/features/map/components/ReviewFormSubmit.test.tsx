@@ -116,6 +116,7 @@ const mockShowSnackbar = jest.fn();
 const mockDisclosure: { input: object } = { input: {} };
 jest.mock("@/features/rewards/components/PostCampaign", () => ({
 	usePostDisclosure: () => mockDisclosure,
+	PostCampaignNotice: () => null,
 	PostDisclosureFields: () => null,
 }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));
@@ -541,14 +542,24 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 	});
 
 	it("募集への参加と «無料の提供を受けた» の申告を、投稿の API に渡す", async () => {
-		mockDisclosure.input = { campaign: { id: "campaign-1", isOptedOut: false }, isSponsored: true };
+		mockDisclosure.input = { campaign: { id: "campaign-1", isOptedOut: false }, sponsorKinds: ["gift"] };
 		try {
 			await mountWithNewPhoto();
 			mockCallBackend.mockResolvedValueOnce({ id: "dish-1", restaurant_id: "restaurant-1", category_id: "c-1" });
-			mockCallBackend.mockResolvedValueOnce({ id: "dish-media-1", dish_id: "dish-1", dishReview: { id: "r-1" } });
+			const sponsorship = { sponsorName: "テスト飯店", reasons: ["campaign", "gift"] };
+			mockCallBackend.mockResolvedValueOnce({
+				id: "dish-media-1",
+				dish_id: "dish-1",
+				sponsorship,
+				dishReview: { id: "r-1" },
+			});
 			pressSubmit();
 			await act(async () => {});
 			expect(payloadOf("v1/dish-media")).toMatchObject(mockDisclosure.input);
+			// 投稿の直後の画面にも «PR» を表示する
+			expect(mockUpsertDishMediaEntries).toHaveBeenLastCalledWith([
+				expect.objectContaining({ dish_media: expect.objectContaining({ sponsorship }) }),
+			]);
 		} finally {
 			mockDisclosure.input = {};
 		}

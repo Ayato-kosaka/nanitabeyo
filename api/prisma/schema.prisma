@@ -31,7 +31,7 @@ model backend_event_logs {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model config {
-  key         String  @id
+  key         String   @id
   value       String
   description String?
   updated_at  DateTime @default(now()) @db.Timestamptz(6)
@@ -874,11 +874,11 @@ model user_notification_preferences {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model user_roles {
-  user_id String @db.Uuid
-  role_id String @db.Uuid
+  user_id    String   @db.Uuid
+  role_id    String   @db.Uuid
   updated_at DateTime @default(now()) @db.Timestamptz(6)
   updated_by String   @default(dbgenerated("CURRENT_USER"))
-  roles   roles  @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  roles      roles    @relation(fields: [role_id], references: [id], onDelete: Cascade)
 
   @@id([user_id, role_id])
   @@index([role_id], map: "idx_user_roles_role_id")
@@ -949,6 +949,9 @@ model campaigns {
   created_at          DateTime         @default(now()) @db.Timestamptz(6)
   updated_at          DateTime         @default(now()) @db.Timestamptz(6)
   lock_no             Int              @default(0)
+  terms_version       String?
+  terms_agreed_by     String?          @db.Uuid
+  terms_agreed_at     DateTime?        @db.Timestamptz(6)
   campaign_posts      campaign_posts[]
   restaurants         restaurants      @relation(fields: [restaurant_id], references: [id], onUpdate: NoAction)
   rule_versions       rule_versions    @relation(fields: [rule_version_id], references: [id], onUpdate: NoAction)
@@ -1017,19 +1020,36 @@ model coupons {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model creator_accounts {
-  user_id                     String    @id @db.Uuid
-  is_adult_confirmed          Boolean   @default(false)
-  resident_country            String?   @db.Char(2)
-  payout_method               String    @default("bank_transfer")
-  provider_account_id         String?   @unique
+  user_id                     String         @id @db.Uuid
+  is_adult_confirmed          Boolean        @default(false)
+  resident_country            String?        @db.Char(2)
+  payout_method               String         @default("bank_transfer")
+  provider_account_id         String?        @unique
   payout_details_encrypted    Bytes?
-  status                      String    @default("incomplete")
+  status                      String         @default("incomplete")
   invoice_registration_number String?
   terms_version               String?
-  terms_agreed_at             DateTime? @db.Timestamptz(6)
-  created_at                  DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at                  DateTime  @default(now()) @db.Timestamptz(6)
+  terms_agreed_at             DateTime?      @db.Timestamptz(6)
+  created_at                  DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime       @default(now()) @db.Timestamptz(6)
+  terms_rule_version_id       String?        @db.Uuid
+  rule_versions               rule_versions? @relation(fields: [terms_rule_version_id], references: [id], onUpdate: NoAction, onDelete: Restrict)
 
+  @@schema("ads")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model creator_consents {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  creator_user_id    String        @db.Uuid
+  terms_version      String
+  rule_version_id    String        @db.Uuid
+  is_adult_confirmed Boolean
+  resident_country   String        @db.Char(2)
+  agreed_at          DateTime      @default(now()) @db.Timestamptz(6)
+  rule_versions      rule_versions @relation(fields: [rule_version_id], references: [id], onUpdate: NoAction)
+
+  @@index([creator_user_id, agreed_at(sort: Desc)], map: "idx_ads_creator_consents_creator")
   @@schema("ads")
 }
 
@@ -1168,21 +1188,26 @@ model reward_ledger {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model rule_versions {
-  id                    String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  version               Int         @unique
-  platform_rate_bp      Int
-  creator_rate_bp       Int
-  surcharge_bp          Int         @default(0)
-  weights               Json        @default("{}")
-  cap_per_outcome_minor BigInt?
-  cap_per_creator_bp    Int?
-  min_budget_minor      BigInt      @default(0)
-  attribution_days      Int         @default(30)
-  hold_days             Int         @default(30)
-  min_payout_minor      BigInt      @default(0)
-  valid_from            DateTime    @default(now()) @db.Timestamptz(6)
-  created_at            DateTime    @default(now()) @db.Timestamptz(6)
-  campaigns             campaigns[]
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version                Int                @unique
+  platform_rate_bp       Int
+  creator_rate_bp        Int
+  surcharge_bp           Int                @default(0)
+  weights                Json               @default("{}")
+  cap_per_outcome_minor  BigInt?
+  cap_per_creator_bp     Int?
+  min_budget_minor       BigInt             @default(0)
+  attribution_days       Int                @default(30)
+  hold_days              Int                @default(30)
+  min_payout_minor       BigInt             @default(0)
+  valid_from             DateTime           @default(now()) @db.Timestamptz(6)
+  created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  payout_day             Int                @default(15)
+  payout_fee_fixed_minor BigInt             @default(0)
+  payout_fee_rate_bp     Int                @default(0)
+  campaigns              campaigns[]
+  creator_accounts       creator_accounts[]
+  creator_consents       creator_consents[]
 
   @@schema("ads")
 }

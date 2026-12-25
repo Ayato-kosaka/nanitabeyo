@@ -9,6 +9,8 @@ export type AdsTick = {
   expired: number;
   settling: number;
   hasPayouts: boolean;
+  /** 振込を実行した一覧の数 */
+  transferred: number;
 };
 
 /** #2197 時刻で進む状態をまとめて進める。間が空いても、次の 1 回で追いつく */
@@ -21,7 +23,12 @@ export class AdsClock {
 
   async tick(now = new Date()): Promise<AdsTick> {
     const moved = await this.transaction.run((tx) => this.move(tx, now));
-    return { ...moved, hasPayouts: await this.payouts.draft(now) };
+    const hasPayouts = await this.payouts.draft(now);
+    return {
+      ...moved,
+      hasPayouts,
+      transferred: await this.payouts.transferDue(now),
+    };
   }
 
   private async move(tx: Tx, now: Date) {

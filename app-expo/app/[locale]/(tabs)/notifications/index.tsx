@@ -28,6 +28,8 @@ import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { BookingNoticeRow } from "@/features/booking/components/BookingNoticeRow";
 import { noticeHref } from "@/features/booking/lib/noticeLink";
+import { RewardNoticeRow } from "@/features/rewards/components/RewardNoticeRow";
+import { isRewardNoticeKind } from "@shared/domain/ads/notice";
 import { isGuestNoticeKind, RESERVATION_NOTICE } from "@shared/domain/guestNotice";
 
 /**
@@ -215,6 +217,20 @@ export default function NotificationsScreen() {
 							lightImpact();
 							const reservationId = target_table === RESERVATION_NOTICE ? target_id : null;
 							router.push(noticeHref({ kind, reservationId, restaurantId: booking.restaurantId }, locale));
+						}}
+					/>
+				);
+			}
+			// #2280 報酬の通知にも相手はいない。報酬の画面を開く
+			if (isRewardNoticeKind(kind)) {
+				return (
+					<RewardNoticeRow
+						kind={kind}
+						createdAt={item.notification.created_at}
+						locale={locale}
+						onPress={() => {
+							lightImpact();
+							router.push({ pathname: "/[locale]/rewards", params: { locale } });
 						}}
 					/>
 				);

@@ -194,7 +194,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"permission.denied": "権限がなく、実行されませんでした",
 	"campaign.submitted": "投稿の募集を審査へ提出しました",
 	"campaign.withdrawn": "投稿の募集の審査への提出を取り下げました",
-	"campaign.canceled": "投稿の募集を取りやめました",
+	"campaign.canceled": "投稿の募集を中止しました",
 	"campaign.paid": "投稿の募集の費用を支払いました",
 	"campaign.ended": "投稿の募集を期限より前に終了しました",
 	"campaign.approved": "投稿の募集が審査で承認されました",
@@ -202,6 +202,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"campaign.outcome_removed": "投稿の募集の成果が集計から除外されました",
 	"campaign.outcome_restored": "投稿の募集の成果が集計に戻されました",
 	"campaign.settled": "投稿の募集の報酬と返金額が確定しました",
+	"campaign.adjusted": "投稿の募集の成果を確定後に除外したため、追加で返金しました",
 	"audit.exported": "操作履歴を書き出しました",
 };
 const NOUNS: Readonly<Record<string, string>> = {

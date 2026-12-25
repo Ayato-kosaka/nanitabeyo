@@ -1,3 +1,4 @@
+import type { REWARD_NOTICE, RewardNoticeKind } from "../../../../domain/ads/notice";
 import type {
 	GuestNoticeFacts,
 	GuestNoticeKind,
@@ -13,13 +14,14 @@ import { UserProfile } from "../users.response";
  * 通知レスポンス（SupabaseNotifications から actionType と targetTable を抽出）
  */
 export type NotificationResponse = Omit<SupabaseNotifications, "action_type" | "target_table"> & {
-	action_type: "like" | "save" | "vote" | GuestNoticeKind;
+	action_type: "like" | "save" | "vote" | GuestNoticeKind | RewardNoticeKind;
 	target_table:
 		| "dish_media"
 		| "dish_reviews"
 		| "dish_category_group_vote_sessions"
 		| typeof RESERVATION_NOTICE
-		| typeof WAITLIST_NOTICE;
+		| typeof WAITLIST_NOTICE
+		| typeof REWARD_NOTICE;
 };
 
 /**

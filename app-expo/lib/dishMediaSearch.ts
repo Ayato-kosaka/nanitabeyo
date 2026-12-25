@@ -3,6 +3,7 @@ import type { BulkImportDishesResponse, DishMediaEntry, SearchDishMediaResponse 
 import { getRemoteConfig } from "@/lib/remoteConfig";
 import { DEFAULT_PRICE_LEVELS, DEFAULT_SEARCH_RADIUS } from "@/features/dishCategories/constants";
 import { isNoPriceLevelsSelected } from "@/features/search/constants";
+import { loadIncludesSponsored } from "@/features/settings/sponsoredPostsStore";
 
 type CallBackend = <TRequest extends Record<string, any> | FormData, R>(
 	endpointName: string,
@@ -62,6 +63,7 @@ export async function createDishItemsForCategory({
 	timeSlot?: SearchDishMediaDto["timeSlot"];
 	searchResultRestaurantsNumber?: number;
 }): Promise<DishMediaEntry[]> {
+	const includesSponsored = await loadIncludesSponsored();
 	// まず既存の dish_media を検索する。0 件の時だけ import に進む。
 	const dishItems = await callBackend<SearchDishMediaDto, SearchDishMediaResponse>("v1/dish-media/search", {
 		method: "GET",
@@ -74,6 +76,8 @@ export async function createDishItemsForCategory({
 			// (端末言語)を優先し、在庫が薄い分を検索地点の言語で埋める。
 			preferredLanguageCodes: buildPreferredLanguageCodes(viewerLanguageCode, searchLocationLanguageCode),
 			timeSlot,
+			// #2280 設定「広告を含む」がオフのときだけ送る。並び順は変わらない
+			...(includesSponsored ? {} : { excludesSponsored: true }),
 		},
 	});
 

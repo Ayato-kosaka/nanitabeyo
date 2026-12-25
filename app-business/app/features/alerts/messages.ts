@@ -81,6 +81,7 @@ export const alertEventMessages = defineMessages<AlertEvent>({
 	"info.correction": "店舗情報への修正依頼",
 	"store.review": "店舗の確認の結果",
 	"campaign.reviewed": "投稿の募集の審査の結果",
+	"campaign.settled": "投稿の募集の精算と返金",
 	"member.changed": "メンバーの変更",
 	"owner_transfer.changed": "オーナーの移譲",
 	"login.new_device": "新しい端末からのログイン",
