@@ -20,6 +20,7 @@ import type { PartyWhy, PartyWords } from "../voice/hearParty";
 import { minutesOf, resolveTime } from "../voice/hearTime";
 import { ANY, NO_COURSE } from "../voice/hearWishes";
 import { spokenCourses, spokenSeatTypes } from "../voice/spokenNames";
+import { toHiragana } from "../voice/text";
 import type { TimeWords } from "../voice/types";
 import { foodRecords, mentionsFood, withoutFood, type FoodRecord } from "./memoFood";
 import { memoNames, type MemoName } from "./memoName";
@@ -159,6 +160,8 @@ type Part = {
 	isFact: boolean;
 	/** 項目として読めた範囲を除いて、意味のある言葉が残ったか */
 	hasMore: boolean;
+	/** 抜き出した希望。前に別の用件があるか、希望に付いた数が除かれていれば null（元の文のまま示す） */
+	wish: string | null;
 	purpose: MemoPurpose | null;
 	company: string | null;
 };
@@ -230,6 +233,9 @@ function readPart(
 		isUntil ||
 		(party.kind === "value" && party.value.kind === "delta");
 	const kinds = FACT_KINDS.filter((key) => hearing[key].kind !== "none").length;
+	const { wish } = hearing;
+	const beforeWish = wish === null ? "" : left.slice(0, plain.indexOf(toHiragana(wish.slice(0, 2))));
+	const isBlank = (words: string) => words.replace(FILLER, "") === "";
 	const isLabelled = label !== null && label !== "name";
 	return {
 		piece,
@@ -238,7 +244,12 @@ function readPart(
 		hearing,
 		hasTimeRange,
 		hasMore,
-		isFact: !hasMore || isLabelled || (hearing.wish !== null && kinds >= 2),
+		wish: wish !== null && isBlank(beforeWish) && text.includes(wish) ? wish : null,
+		// 希望の前に別の用件があれば、日付と時刻もその用件のものかもしれない
+		isFact:
+			!hasMore ||
+			isLabelled ||
+			(wish !== null && kinds >= 2 && isBlank(beforeWish.replace(/できれば|可能(?:なら|であれば)/, ""))),
 		purpose,
 		company,
 	};
@@ -618,7 +629,7 @@ function readRemarks(
 			const wish = label === "seat" || label === null ? hearing.wish : null;
 			const words =
 				company === null ? trimmed(raw, part.text, known.names) : trimmed(part.text, part.text, known.names);
-			if (wish !== null) requests.push(isFact ? wish : words);
+			if (wish !== null) requests.push(isFact ? (part.wish ?? words) : words);
 			else if (hasMore) rest.push(words);
 			// 時刻が書かれていない «夜»、人数が書かれていない数字、来店の人数とは別の «コース4名»、登録に無いコース
 			else if (
