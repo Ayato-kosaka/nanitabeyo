@@ -90,7 +90,7 @@ export default function ResultScreen() {
 		const state = useDishMediaEntriesStore.getState();
 		return ids.flatMap((id) => selectEntryByMediaId(id)(state)?.restaurant.id ?? []);
 	}, [ids]);
-	const couponTitles = useCouponRestaurants(restaurantIds);
+	const storeBenefits = useCouponRestaurants(restaurantIds);
 	const initialLocation = useMemo(() => {
 		if (typeof location === "string") {
 			try {
@@ -241,7 +241,7 @@ export default function ResultScreen() {
 				initialLocation={initialLocation}
 				entriesKey={entriesKey || ""} // #633 【設計】entriesKey を使用（防御的に空文字列を渡す）
 				idType={idType}
-				couponTitles={couponTitles}
+				storeBenefits={storeBenefits}
 			/>
 
 			{/* #420 【仕様】店舗5件のローディング画面 - 必要データ（リスト＋サムネイル最低1枚）事前読み込み未完了の場合のみ表示 */}

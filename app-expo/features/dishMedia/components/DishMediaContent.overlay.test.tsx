@@ -19,6 +19,7 @@
    片方だけを直して緑にしないこと。
 */
 import React from "react";
+import { Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
@@ -84,7 +85,7 @@ const flattenStyle = (style: unknown): Record<string, unknown> => {
 	return (style ?? {}) as Record<string, unknown>;
 };
 
-function render(status: string, couponTitles?: ReadonlyMap<string, string>) {
+function render(status: string, storeBenefits?: ReadonlyMap<string, string>) {
 	useDishMediaEntriesStore.setState({
 		entriesByMediaId: { [MEDIA_ID]: entry(status) },
 		mediaIdsByKey: {},
@@ -102,7 +103,7 @@ function render(status: string, couponTitles?: ReadonlyMap<string, string>) {
 				entriesKey="test"
 				idType="dish_media"
 				backgroundImageState={{ status: "ready", image: {} as never }}
-				couponTitles={couponTitles}
+				storeBenefits={storeBenefits}
 			/>,
 		);
 	});
@@ -132,15 +133,27 @@ describe("#1629【41】お知らせの帯が投稿の操作を塞がない", () 
 	});
 });
 
-describe("#2197 料理を選んだ後の一覧で、クーポンがある店が分かる", () => {
-	const labels = (tree: ReactTestRenderer) =>
-		tree.root.findAllByProps({ testID: "dish-media-coupon" }, { deep: false });
+describe("#2234 料理を選んだ後の一覧で、特典の内容が分かる", () => {
+	const lines = (tree: ReactTestRenderer) =>
+		tree.root.findAllByProps({ testID: "dish-media-benefit" }, { deep: false });
+	const textOf = (tree: ReactTestRenderer) => lines(tree)[0].findByType(Text).props.children;
 
-	it("クーポンがある店のカードにだけ表示する", () => {
-		const shown = labels(render("completed", new Map([["restaurant-1", "食後のデザート"]])));
-		expect(shown).toHaveLength(1);
-		expect(shown[0].props.accessibilityLabel).toBe("Booking.coupon.available 食後のデザート");
-		expect(labels(render("completed", new Map([["restaurant-2", "食後のデザート"]])))).toHaveLength(0);
-		expect(labels(render("completed"))).toHaveLength(0);
+	it("クーポンがある店舗のカードにだけ、特典の内容を表示する", () => {
+		expect(textOf(render("completed", new Map([["restaurant-1", "ビール1杯無料"]])))).toBe("ビール1杯無料");
+		expect(lines(render("completed", new Map([["restaurant-2", "ビール1杯無料"]])))).toHaveLength(0);
+		expect(lines(render("completed"))).toHaveLength(0);
+	});
+
+	it("長い内容も、末尾を省略しない", () => {
+		const long = "お誕生日の方にデザート盛り合わせと記念写真をプレゼント";
+		const tree = render("completed", new Map([["restaurant-1", long]]));
+		expect(lines(tree)[0].findByType(Text).props.numberOfLines).toBeUndefined();
+		expect(textOf(tree)).toBe(long);
+	});
+
+	it("箱や地色で囲まない（店舗名・価格帯と同じ、写真の上の文字だけにする）", () => {
+		const style = flattenStyle(lines(render("completed", new Map([["restaurant-1", "ビール1杯無料"]])))[0].props.style);
+		expect(style.backgroundColor).toBeUndefined();
+		expect(style.borderWidth).toBeUndefined();
 	});
 });

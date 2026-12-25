@@ -21,7 +21,7 @@ import {
 import { shallow } from "zustand/shallow";
 import i18n from "@/lib/i18n";
 import { useActionSheet } from "@expo/react-native-action-sheet";
-import type { CouponTitles } from "../hooks/useCouponRestaurants";
+import type { StoreBenefits } from "../hooks/useCouponRestaurants";
 import { useDishMediaActions } from "../hooks/useDishMediaActions";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
@@ -89,7 +89,7 @@ interface DishMediaMapProps {
 	// ID の種類（dish_media / dish_reviews）
 	idType: IdType;
 	/** #2197 クーポンがある店。カードに表示するだけで、並びには使わない */
-	couponTitles?: CouponTitles;
+	storeBenefits?: StoreBenefits;
 }
 
 export default function DishMediaMap({
@@ -99,7 +99,7 @@ export default function DishMediaMap({
 	getTitle,
 	entriesKey,
 	idType,
-	couponTitles,
+	storeBenefits,
 }: DishMediaMapProps) {
 	// #958 【修正】web の中央カラム内では window 実幅でカルーセルを描画するとカードが
 	// カラムからはみ出すため、カラム幅(native では画面幅)を基準にする
@@ -451,12 +451,12 @@ export default function DishMediaMap({
 						// 探している段階で記録する人は居ない（オーナー判断）。記録の入口は
 						// my-dishes（保存後の棚）と店舗フィード側にある
 						showRecordEaten={false}
-						couponTitles={couponTitles}
+						storeBenefits={storeBenefits}
 					/>
 				</ErrorBoundary>
 			</View>
 		),
-		[currentIndex, getTitle, entriesKey, idType, handleCardPress, getBackgroundImageState, couponTitles],
+		[currentIndex, getTitle, entriesKey, idType, handleCardPress, getBackgroundImageState, storeBenefits],
 	);
 
 	// #638 【設計】現在選択中のエントリーを取得

@@ -30,10 +30,12 @@ interface DishReviewsSectionProps {
 	idType: IdType;
 	paddingRight: number;
 	carouselRef: React.RefObject<any> | undefined;
+	/** #2247 店舗がメニューに登録した写真か。項目を返さない版の API では undefined */
+	isStorePhoto?: boolean;
 }
 
 // コメントの表示のみを担当。状態変更は親側のコールバックに委譲
-export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: DishReviewsSectionProps) {
+export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isStorePhoto }: DishReviewsSectionProps) {
 	const { callBackend } = useAPICall();
 	const { logFrontendEvent } = useLogger();
 	const { lightImpact } = useHaptics();
@@ -210,6 +212,12 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef }: Di
 
 	return (
 		<LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]} style={styles.commentsGradient}>
+			{/* #2234 【設計】利用者の投稿と区別するための表示。料理の写真を妨げないよう、下端のグラデーションの上に小さく置く */}
+			{isStorePhoto === true && (
+				<Text style={[styles.storePhoto, { paddingRight }]} testID="dish-media-store-photo">
+					{i18n.t("DishMediaContent.storePhoto")}
+				</Text>
+			)}
 			<ScrollView
 				ref={scrollViewRef}
 				style={[styles.commentsContainer, { paddingRight }]}
@@ -322,6 +330,14 @@ const styles = StyleSheet.create({
 		left: 0,
 		right: 0,
 		maxHeight: 200,
+	},
+	storePhoto: {
+		paddingLeft: 16,
+		paddingTop: 12,
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: "500",
+		color: FixedColors.onMediaMuted,
 	},
 	commentsContainer: {
 		paddingHorizontal: 16,

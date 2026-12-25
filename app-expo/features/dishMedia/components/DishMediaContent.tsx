@@ -1,13 +1,13 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { TicketPercent } from "lucide-react-native";
+import { Gift } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import VideoPlayer from "../../../components/VideoPlayer";
 import { ExternalEmbedPlayer } from "./ExternalEmbedPlayer";
 import { ActionButtons } from "./ActionButtons";
 import { DishReviewsSection } from "./DishReviewsSection";
-import type { CouponTitles } from "../hooks/useCouponRestaurants";
+import type { StoreBenefits } from "../hooks/useCouponRestaurants";
 import { useMediaTracking } from "../hooks/useMediaTracking";
 import i18n from "@/lib/i18n";
 // #1629 / #1779 `dishes.name` は廃止。カテゴリの表記を locale で引く。
@@ -63,8 +63,8 @@ interface DishMediaContentProps {
 	 * 既定 true = 単体で使う `DishMediaMap` のカルーセルは今までどおり。
 	 */
 	isNearActive?: boolean;
-	/** #2197 クーポンがある店（店の ID → クーポンの名前） */
-	couponTitles?: CouponTitles;
+	/** #2234 店舗の ID → 特典の内容（「ビール1杯無料」など） */
+	storeBenefits?: StoreBenefits;
 }
 
 export default function DishMediaContent({
@@ -80,7 +80,7 @@ export default function DishMediaContent({
 	backgroundImageState,
 	showRecordEaten,
 	isNearActive = true,
-	couponTitles,
+	storeBenefits,
 }: DishMediaContentProps) {
 	// #940 【修正】entry 未取得時に throw する前に理由を記録する。throw 自体は残す
 	// (このコンポーネントは entry の存在を前提に構築されており、無ければ描画できないため)。
@@ -171,7 +171,7 @@ export default function DishMediaContent({
 		}
 	}, [bgUri]); // #630 bgUri 変更時のみチェック（他の値はログ用コンテキストのみ）
 
-	const couponTitle = couponTitles?.get(dishMediaEntry.restaurant.id);
+	const benefit = storeBenefits?.get(dishMediaEntry.restaurant.id);
 
 	// 【設計】メディア処理状況のポーリング
 	useEffect(() => {
@@ -418,17 +418,17 @@ export default function DishMediaContent({
 							style={styles.priceBandText}
 							testID="dish-media-price-band"
 						/>
-						{couponTitle !== undefined && (
-							<View
-								style={styles.coupon}
-								accessible
-								accessibilityLabel={`${i18n.t("Booking.coupon.available")} ${couponTitle}`}
-								testID="dish-media-coupon">
-								<TicketPercent size={14} color={FixedColors.onMedia} />
-								<Text style={styles.couponText}>{i18n.t("Booking.coupon.available")}</Text>
-							</View>
-						)}
 					</View>
+					{/* #2234 【設計】特典は、店舗名・価格帯と同じ «影つきの白い文字» で内容だけを書く。
+					    料理の写真が主役のため、箱や地色で目立たせない。末尾を省略しない（内容が分からなくなる） */}
+					{benefit !== undefined && (
+						<View style={styles.benefit} testID="dish-media-benefit">
+							<View style={styles.benefitIcon}>
+								<Gift size={15} color={FixedColors.onMedia} strokeWidth={2.25} />
+							</View>
+							<Text style={styles.benefitText}>{benefit}</Text>
+						</View>
+					)}
 				</View>
 				<View style={styles.headerRight}></View>
 			</View>
@@ -438,6 +438,7 @@ export default function DishMediaContent({
 				idType={idType}
 				paddingRight={Math.max(16, rightActionsWidth + insets.right + 8)}
 				carouselRef={carouselRef}
+				isStorePhoto={dishMediaEntry.dish_media.isStorePhoto}
 			/>
 
 			{/* Action Buttons */}
@@ -506,24 +507,27 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 12,
 	},
-	// #1774 動画・写真の上に重なるので、menuName と同じ «白 + 影» で読めるようにする
-	coupon: {
+	benefit: {
 		flexDirection: "row",
-		alignItems: "center",
-		gap: 4,
-		paddingHorizontal: 8,
-		paddingVertical: 4,
-		borderRadius: 4,
-		borderWidth: 1,
-		borderColor: FixedColors.badgeBorder,
-		backgroundColor: FixedColors.badgeBackground,
+		alignItems: "flex-start",
+		gap: 5,
+		marginTop: 4,
 	},
-	couponText: {
-		fontSize: 13,
-		lineHeight: 18,
-		fontWeight: "600",
+	benefitIcon: {
+		height: 20,
+		justifyContent: "center",
+	},
+	benefitText: {
+		flexShrink: 1,
+		fontSize: 14,
+		lineHeight: 20,
+		fontWeight: "700",
 		color: FixedColors.onMedia,
+		textShadowColor: "rgba(0, 0, 0, 0.5)",
+		textShadowOffset: { width: 0, height: 1 },
+		textShadowRadius: 3,
 	},
+	// #1774 動画・写真の上に重なるので、menuName と同じ «白 + 影» で読めるようにする
 	priceBandText: {
 		color: FixedColors.onMedia,
 		textShadowColor: "rgba(0, 0, 0, 0.5)",

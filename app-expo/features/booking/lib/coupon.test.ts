@@ -22,10 +22,10 @@ beforeEach(() => {
 
 it("割引と、使う前に知っておく条件を 1 つ残らず書く", () => {
 	expect(textOf()).toEqual({
-		benefit: "会計から￥500割引",
+		benefit: "会計から￥500引き",
 		conditions: ["会計￥3,000以上（税込）", "前回のご利用から30日後に再利用可", "来店日 1月1日(金)〜1月31日(日)"],
 	});
-	expect(textOf({ benefitKind: "percent_off", benefitMinor: null, percentBp: 1050 }).benefit).toBe("会計から10.5%割引");
+	expect(textOf({ benefitKind: "percent_off", benefitMinor: null, percentBp: 1050 }).benefit).toBe("会計から10.5%引き");
 	expect(textOf({ benefitKind: "item", perPartyLimit: 4 }).benefit).toBe("無料提供（1組につき4つまで）");
 });
 
