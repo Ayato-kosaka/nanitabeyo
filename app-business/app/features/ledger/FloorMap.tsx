@@ -41,7 +41,10 @@ export const floorMessages = defineMessages(
 	{ free: "Open", left: "{n} min left", over: "{n} min over", now: "Now" },
 );
 
-/** 店の配置図。卓の形と位置は実物の比率。中は «卓・だれ・あと何分» の 3 行まで */
+/** «お名前 人数» 1 組ぶんの幅の目安 */
+const NAME_WIDTH = 92;
+
+/** 店の配置図。卓の形と位置は実物の比率。中は左上から «卓と人数・お名前・残り時間» の順に置く */
 export function FloorMap({
 	state,
 	tables,
@@ -80,7 +83,7 @@ export function FloorMap({
 			data-testid="floor-map"
 			className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-canvas">
 			{scale !== null && (
-				<div className="relative mx-auto" style={{ width: bounds.width * scale.x, height: bounds.height * scale.y }}>
+				<div className="relative" style={{ width: bounds.width * scale, height: bounds.height * scale }}>
 					{tables.map((item) => (
 						<TableShape
 							key={item.table.id}
@@ -133,11 +136,10 @@ function TableShape({
 	const visual = first && visualStatusOf(first.reservation, nowMs, state.settings);
 	// 先の時刻を見ているときは、まだ来ていない組を «着席中» の色にしない
 	const status: VisualStatus | null = first ? visual!.status : null;
-	const nameOf = (seat: FloorSeat) => {
-		// 図の中は狭い。姓だけで分かる（全部の名前は押すと出る）
-		const name = seat.reservation.guestName?.split(/[\s　]/)[0];
-		return `${name || ledger(seat.reservation.source === "walk_in" ? "walkInShort" : "noName")} ${ledger("party", { n: seat.reservation.partySize })}`;
-	};
+	// 図の中は狭い。姓だけで分かる（全部の名前は押すと出る）
+	const nameOf = ({ reservation }: FloorSeat) =>
+		reservation.guestName?.split(/[\s　]/)[0] || ledger(reservation.source === "walk_in" ? "walkInShort" : "noName");
+	const withParty = (seat: FloorSeat) => `${nameOf(seat)} ${ledger("party", { n: seat.reservation.partySize })}`;
 	const remaining = first ? minutesUntil(first.endMs, atMs) : null;
 	const untilNext = next ? minutesUntil(next.startMs, atMs) : null;
 	const covers = now.reduce((sum, seat) => sum + seat.reservation.partySize, 0);
@@ -146,37 +148,41 @@ function TableShape({
 	const isWaiting = status === "confirmed" || status === "late" || status === "arrived";
 
 	// 離れて見る端末でも読めるように、卓が大きいときは字も大きくする
-	const isLarge = style.width >= 150 && style.height >= 92;
+	const isLarge = style.width >= 150 && style.height >= 100;
+	const isRound = table.shape === "round";
+	/** 同じ卓に、相席ではない 2 組が着席している。片方の退店が登録されていない */
+	const isClashing = !table.isShared && now.length > 1;
 	// 短い語にしたときも、読み上げには省略しない語を渡す
 	const nextAt = (startMs: number, short = isShort) => t(short ? "nextShort" : "next", { time: time(startMs) });
+	/** 右上に出す人数。相席の卓は、使用中の席の数 */
+	const size = table.isShared
+		? t("seats", { used: covers, max: table.maxParty })
+		: first && ledger("party", { n: covers });
 	const lines: { text: string; spoken?: string; isStrong?: boolean; isAlert?: boolean }[] = [];
+	const push = (line: (typeof lines)[number] | false) => line && lines.push(line);
 	if (item.blockedUntilMs !== null && !first) {
 		lines.push({ text: item.blockReason || t("blocked") }, { text: t("until", { time: time(item.blockedUntilMs) }) });
-	} else if (table.isShared) {
-		lines.push({ text: t("seats", { used: covers, max: table.maxParty }), isStrong: true });
-		if (first) {
-			lines.push({
-				text: [nameOf(first), now.length > 1 && t("others", { n: now.length - 1 })].filter(Boolean).join(" "),
-			});
-		} else if (next)
-			lines.push({
-				text: `${nextAt(next.startMs)} ${nameOf(next)}`,
-				spoken: `${nextAt(next.startMs, false)} ${nameOf(next)}`,
-			});
 	} else if (first) {
-		lines.push({ text: nameOf(first), isStrong: true });
-		if (move)
-			lines.push({ text: ledger("movedFrom", { table: tableNames(state, move.from) || ledger("unassigned") }) });
-		else if (isLive && isWaiting) {
+		// 横に長いカウンターには、入る組数までお名前を並べる
+		const shown = Math.max(1, Math.min(now.length, Math.floor((style.width - 60) / NAME_WIDTH)));
+		const others = now.length - shown;
+		const named = (seat: FloorSeat) => (now.length > 1 ? withParty(seat) : nameOf(seat));
+		push({ text: now.slice(0, shown).map(named).join("・"), isStrong: !table.isShared });
+		push(others > 0 && { text: t("others", { n: others }), isStrong: isClashing, isAlert: isClashing });
+		if (table.isShared || isClashing) {
+			// 組ごとに残り時間が違うため、1 つの数字にまとめない
+		} else if (move) {
+			push({ text: ledger("movedFrom", { table: tableNames(state, move.from) || ledger("unassigned") }) });
+		} else if (isLive && isWaiting) {
 			const text = statusText(first.reservation, nowMs, state.settings);
-			lines.push({ text: status === "confirmed" ? `${time(first.reservation.startMs)} ${text}` : text });
-		} else if (remaining! < 0) lines.push({ text: t("over", { n: -remaining! }), isAlert: true });
-		else lines.push({ text: t("left", { n: remaining! }), isStrong: remaining! <= 15 });
+			push({ text: status === "confirmed" ? `${time(first.reservation.startMs)} ${text}` : text });
+		} else if (remaining! < 0) push({ text: t("over", { n: -remaining! }), isAlert: true });
+		else push({ text: t("left", { n: remaining! }), isStrong: remaining! <= 15 });
 	} else {
-		lines.push({ text: t("free") });
+		push({ text: t("free") });
 		if (next) {
 			const isSoon = untilNext! <= SOON_MINUTES;
-			lines.push({
+			push({
 				text: isSoon ? t("nextSoon", { n: untilNext! }) : nextAt(next.startMs),
 				spoken: isSoon ? undefined : nextAt(next.startMs, false),
 				isStrong: isSoon,
@@ -188,15 +194,19 @@ function TableShape({
 			type="button"
 			data-table={table.id}
 			data-state={first ? status : item.blockedUntilMs !== null ? "blocked" : "free"}
-			aria-label={t("tableLabel", { table: table.name, what: lines.map((line) => line.spoken ?? line.text).join(" ") })}
+			aria-label={t("tableLabel", {
+				table: table.name,
+				what: [size, ...lines.map((line) => line.spoken ?? line.text)].filter(Boolean).join(" "),
+			})}
 			aria-pressed={isSelected}
 			onClick={() => onPress(item)}
 			style={{ ...style, rotate: table.rotation ? `${table.rotation}deg` : undefined }}
 			className={cx(
-				"absolute flex touch-manipulation items-center justify-center gap-y-0.5 overflow-hidden border-[1.5px] px-1.5 text-center leading-tight",
-				// 横に長いカウンターは、1 行に並べたほうが読める
-				style.width > style.height * 3 ? "gap-x-3" : "flex-col",
-				table.shape === "round" ? "rounded-full" : "rounded-m",
+				"absolute flex touch-manipulation flex-col gap-y-px overflow-hidden border-[1.5px] leading-tight",
+				// 円卓は角が無いため、中央にそろえる
+				isRound
+					? "items-center justify-center rounded-full px-2 text-center"
+					: cx("items-stretch rounded-m text-left", isLarge ? "px-3 py-2.5" : "px-2 py-1.5"),
 				first
 					? cardClass[status!]
 					: item.blockedUntilMs !== null
@@ -206,12 +216,15 @@ function TableShape({
 			)}>
 			<span
 				className={cx(
-					"max-w-full truncate leading-tight font-bold",
+					"flex max-w-full items-baseline justify-between gap-x-1.5 leading-tight font-bold",
 					isLarge ? "text-title" : "text-body",
 					!first && "text-ink-2",
 				)}>
-				{table.name}
-				{mark && <span className="ml-1 text-badge">{ledger(mark === "new" ? "unsentNew" : "unsentChanged")}</span>}
+				<span className="min-w-0 truncate">
+					{table.name}
+					{mark && <span className="ml-1 text-badge">{ledger(mark === "new" ? "unsentNew" : "unsentChanged")}</span>}
+				</span>
+				{size && <span className={cx("shrink-0", isLarge ? "text-section" : "text-note")}>{size}</span>}
 			</span>
 			{lines.map((line, index) => (
 				<span
@@ -221,7 +234,7 @@ function TableShape({
 						isLarge ? "text-body" : "text-note",
 						line.isStrong && "font-bold text-current",
 						line.isAlert && "font-bold text-danger",
-						line.isStrong && !first && "text-ink",
+						line.isStrong && !line.isAlert && !first && "text-ink",
 					)}>
 					{line.text}
 				</span>

@@ -39,7 +39,7 @@ export const voiceMessages = defineMessages(
 		flagged: "通報済み（運営が確認中）",
 		// 返信
 		replyTitle: "口コミに返信",
-		replyHint: "{n} / {max} 文字",
+		replyHint: "{n} / {max}文字",
 		replyNote:
 			"返信は店舗ページで公開され、すべての利用者が閲覧できます。お客様の個人情報や予約の内容は記載しないでください。",
 		replyPreview: "お客様への表示",

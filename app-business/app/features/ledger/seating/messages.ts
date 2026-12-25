@@ -72,7 +72,7 @@ export const seatingMessages = defineMessages(
 		modeManualBody: "開店の {n}分前に「配席の確認」を通知します。",
 		modeDone: "配席の確定方法を変更しました。ほかの日にも適用されます。",
 		modeNote: "店舗の設定です。ほかの日にも適用されます。",
-		empty: "この日の予約はありません",
+		empty: "{date}の予約はありません",
 		emptyBody: "予約を登録すると、この画面で配席を確認できます。",
 	},
 	{ title: "Seating plan" },

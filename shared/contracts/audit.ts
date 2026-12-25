@@ -190,7 +190,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"staff.left": "スタッフを退職にしました",
 	"staff.returned": "スタッフを復帰しました",
 	"staff.reordered": "スタッフの表示順を変更しました",
-	"step_up.approved": "店長が操作を 1 回承認しました",
+	"step_up.approved": "店長が操作を 1回承認しました",
 	"permission.denied": "権限がなく、実行されませんでした",
 	"campaign.submitted": "投稿の募集を審査へ提出しました",
 	"campaign.withdrawn": "投稿の募集の審査への提出を取り下げました",

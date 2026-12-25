@@ -210,6 +210,62 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	expect(namesOf(row.id)).toEqual([other]);
 });
 
+test("席の重複は、ホームの要対応から退店を登録すると一覧から消え、件数が 1 件減る", async ({ page }) => {
+	const one = ledgerOf("one");
+	const [booked] = Object.values(one.reservations);
+	const [seat] = one.seats[booked!.id]!;
+	const store = await openStore(page, { ledger: one });
+	const nowMs = store.nowMs();
+	// 退店の登録が漏れたまま、同じ卓に次の組も着席している
+	const seated = (id: string, name: string, minutesAgo: number) => {
+		const span = { startMs: nowMs - minutesAgo * 60_000, endMs: nowMs + 60 * 60_000 };
+		const row = {
+			...booked!,
+			...span,
+			id,
+			code: id.slice(0, 6),
+			externalId: null,
+			guestName: name,
+			status: "seated" as const,
+			arrivedMs: span.startMs,
+			seatedMs: span.startMs,
+		};
+		return { row, seat: { ...seat!, ...span, isBlocking: true } };
+	};
+	const [first, next] = [
+		seated(crypto.randomUUID(), "見本 十一郎", 120),
+		seated(crypto.randomUUID(), "見本 十二郎", 10),
+	];
+	const item = {
+		id: crypto.randomUUID(),
+		kind: "overlap" as const,
+		reservationId: next.row.id,
+		status: "open" as const,
+		payload: { code: "overlapped", reservationIds: [first.row.id] },
+		handledBy: null,
+		handledName: null,
+		handledMs: null,
+		createdMs: nowMs - 10 * 60_000,
+	};
+	store.state = {
+		...store.state,
+		reservations: { [first.row.id]: first.row, [next.row.id]: next.row },
+		seats: { [first.row.id]: [first.seat], [next.row.id]: [next.seat] },
+		inbox: { [item.id]: item },
+	};
+	const count = page.getByRole("group", { name: "要対応", exact: true });
+	await page.goto(store.root);
+	await expect(count).toContainText("1件");
+	await page.getByRole("link", { name: "見本 十一郎 様の退店を登録する" }).click();
+	const ledger = new Ledger(page, store.root);
+	await expect(ledger.panel).toContainText("見本 十一郎");
+	await ledger.panel.getByRole("button", { name: "退店する", exact: true }).click();
+	await expect.poll(() => store.state.inbox[item.id]!.status).toBe("done");
+	await page.goto(store.root);
+	await expect(count).toContainText("0件");
+	await expect(page.getByRole("link", { name: /の退店を登録する$/ })).toHaveCount(0);
+});
+
 test("予約一覧は、暗い配色の端末でも白い紙に収まる形で印刷できる", async ({ page }, { project }) => {
 	test.skip(project.name === "phone", "印刷の内容は画面の幅によらない");
 	const store = await openStore(page, { theme: "dark" });

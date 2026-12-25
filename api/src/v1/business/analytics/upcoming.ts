@@ -27,7 +27,9 @@ export async function readUpcoming(
   day: StoreDay,
   nowMs: number,
 ): Promise<UpcomingDay[]> {
-  const now = sql`to_timestamp(${nowMs}::double precision / 1000)`;
+  // ホームと週間レポートは別の時刻に読む。比べる時点を正時にそろえ、同じ時間帯に開いた 2 つの画面で違う増減を出さない
+  const hourMs = 3_600_000;
+  const now = sql`to_timestamp(${Math.floor(nowMs / hourMs) * hourMs}::double precision / 1000)`;
   const today = dateSql(day.today);
   const [rows, calendar, since] = await Promise.all([
     db.$queryRaw<(Groups & { date: string; pastPeople: number })[]>`
@@ -40,8 +42,9 @@ export async function readUpcoming(
       LEFT JOIN booking.reservations res ON res.store_id = ${storeId}::uuid
         AND res.service_date = cal.day::date - wks.back * 7
         AND ${COUNTED}
-        AND res.created_at <= ${now} - make_interval(days => wks.back * 7)
-        AND (res.cancelled_at IS NULL OR res.cancelled_at > ${now} - make_interval(days => wks.back * 7))
+        AND (wks.back = 0 OR res.created_at <= ${now} - make_interval(days => wks.back * 7))
+        AND (res.cancelled_at IS NULL OR (wks.back > 0
+          AND res.cancelled_at > ${now} - make_interval(days => wks.back * 7)))
       GROUP BY cal.day ORDER BY cal.day`,
     readCalendar(db, ledger, storeId, [
       { from: day.today, to: addDays(day.today, WEEK_DAYS - 1) },

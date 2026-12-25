@@ -56,6 +56,7 @@ export default function ListScreen() {
 			<div className="flex items-center gap-3 border-b border-line px-4 py-2 max-md:flex-col max-md:items-stretch">
 				<SearchField label={t("search")} value={query} onChange={setQuery} className="md:w-72" />
 				<ChipGroup
+					look="filter"
 					label={t("filter")}
 					value={query.trim() ? null : filter}
 					onChange={(next) => {

@@ -194,9 +194,9 @@ function Samples() {
 							title="おすすめの操作"
 							lead="12/27（日）の予約は"
 							figure="33名"
-							items={[{ key: "1", label: "12/27（日）", value: "−21名" }]}
+							items={[{ key: "1", label: "12/27（日）", value: "−21名", isMarked: true }]}
 							actions={<Button variant="action">クーポンを登録する</Button>}>
-							です。過去4週の同時点の平均より <strong>21名</strong> 少ない状態です。
+							です。過去4週の同時点の平均より <strong>21名</strong> 少なくなっています。
 						</Suggestion>
 					}
 				/>
@@ -205,18 +205,18 @@ function Samples() {
 						items={[
 							{ label: "最初の来店", value: "17:00", note: "2組 5名" },
 							{ label: "最も混む時間帯", value: "19時台", note: "62名" },
-							{ label: "終了予定", value: "23:30" },
+							{ label: "最後の退店予定", value: "23:30" },
 						]}
 					/>
 				</Panel>
-				<Section title="ボタンと通知" description="主ボタンは 1 画面に 1 つ。操作できないときは理由を表示します。">
+				<Section title="ボタンと通知" description="主ボタンは 1画面に1つ。操作できないときは理由を表示します。">
 					<Row>
 						<Button variant="primary">予約を登録する</Button>
 						<Button>卓を変更する</Button>
 						<Button variant="quiet">戻る</Button>
 						<Button variant="danger">予約をキャンセルする</Button>
 						<Button isBusy>保存する</Button>
-						<Button variant="primary" disabledReason="卓を 1 つ以上登録すると公開できます">
+						<Button variant="primary" disabledReason="卓を 1つ以上登録すると公開できます">
 							公開する
 						</Button>
 					</Row>
@@ -277,7 +277,7 @@ function Samples() {
 							<DateField value={date} today="2026-12-24" onChange={setDate} />
 						</Field>
 						<Field label="予約メモ" showOptional>
-							<Textarea defaultValue="奥の席をご希望。ベビーカー 1 台" />
+							<Textarea defaultValue="奥の席をご希望。ベビーカー 1台" />
 						</Field>
 						<Field label="顧客の検索">
 							<Combobox
@@ -285,7 +285,7 @@ function Samples() {
 								onTextChange={setGuest}
 								items={["長谷川 奈津子", "長谷部 誠一郎"]
 									.filter((name) => name.includes(guest))
-									.map((name) => ({ value: name, label: name, description: "来店 3 回" }))}
+									.map((name) => ({ value: name, label: name, description: "来店 3回" }))}
 								onSelect={(item) => setGuest(item.label)}
 								createLabel={`${guest} を新規の顧客として登録する`}
 								onCreate={noop}
@@ -339,7 +339,7 @@ function Samples() {
 							items={[
 								{ label: "時刻", value: "19:00〜21:00" },
 								{ label: "電話", value: "080-0000-4821" },
-								{ label: "ご要望", value: "できれば静かな席を。車いすで 1 名" },
+								{ label: "ご要望", value: "できれば静かな席を。車いすで 1名" },
 							]}
 						/>
 					</Tabs>
@@ -374,14 +374,14 @@ function Samples() {
 						<DemoBadge />
 					</Row>
 				</Section>
-				<Section title="予約のカード" description="ステータスを、色・枠・文字の 3 つで示します。">
+				<Section title="予約のカード" description="ステータスを、色・枠・文字の 3つで示します。">
 					<div className="flex flex-wrap gap-3">
 						{STATUSES.map((status, index) => (
 							<StatusSample key={status} status={status} reservation={reservations[index]!} />
 						))}
 					</div>
 				</Section>
-				<Section title="お知らせと、0 件・エラー・読み込み">
+				<Section title="お知らせと、0件・エラー・読み込み">
 					<Notice>練習用の店舗です。お客様には公開されません。</Notice>
 					<Notice tone="ok">T5 に配席できます（19:00〜21:00）</Notice>
 					<Notice tone="warn">19:00 は満席です</Notice>

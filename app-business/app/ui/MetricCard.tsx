@@ -40,7 +40,7 @@ export const Arrow = ({ isUp }: { isUp: boolean }) => (
 );
 
 /**
- * 指標 1 つのカード。名称と丸いラベル → 値と単位 → 補足と推移 → リンク。
+ * 指標 1 つのカード。名称と丸いラベル → 値と単位 → 左に補足（2 行まで）・右に小さいグラフ → リンク。どのカードも同じ配置にする。
  *
  * 【設計】通常はリンクだけが押せる（カード全体を押せる形にすると、中のリンクと押す場所が重なる）。
  * グラフを切り替えるカードは onSelect を渡す。そのときはカード全体が 1 つのボタンになり、リンクは置けない。
@@ -52,7 +52,9 @@ export function MetricCard({
 	pill,
 	note,
 	trend,
-	chart,
+	graph,
+	detail,
+	isWideOnPhone,
 	tone = "neutral",
 	link,
 	retry,
@@ -65,10 +67,14 @@ export function MetricCard({
 	unit?: string;
 	pill?: ReactNode;
 	note?: ReactNode;
-	/** 折れ線。スマートフォンでは出さない */
+	/** 折れ線。スマートフォンでは、2 列分の幅を使うカードにだけ出す */
 	trend?: readonly number[];
-	/** 折れ線より多くの値を読むグラフ。補足（2 行まで）は値の右へ移し、この行の幅いっぱいに置く。スマートフォンでは出さない */
-	chart?: ReactNode;
+	/** 折れ線の代わりに置く小さいグラフ（幅は GRAPH_WIDTH）。スマートフォンでは出さない */
+	graph?: ReactNode;
+	/** スマートフォンだけで、補足の下の幅いっぱいに置く詳しいグラフ */
+	detail?: ReactNode;
+	/** スマートフォンで、2 列分の幅を使う */
+	isWideOnPhone?: boolean;
 	tone?: MetricTone;
 	/** 値を取得できなかったとき、リンクの代わりに出す操作 */
 	retry?: { label: string; onClick: () => void } | null;
@@ -110,26 +116,31 @@ export function MetricCard({
 						</span>
 						{unit && <span className="text-section text-ink-3 max-md:text-sub">{unit}</span>}
 					</span>
-					{chart && (
-						<span className="text-right text-sub leading-[18px] whitespace-nowrap text-ink-3 max-md:hidden">
-							{note}
-						</span>
-					)}
 					{/* スマートフォンでは、4 枚とも値の右に置く */}
 					{mark && <span className="flex md:hidden">{mark}</span>}
 				</span>
 			)}
-			{chart && !isLoading && <span className="mt-1 flex max-md:hidden">{chart}</span>}
 			<span
 				className={cx(
-					"mt-3.5 flex min-h-7 items-center justify-between gap-3 max-md:mt-1 max-md:min-h-5",
-					chart && !isLoading && "md:hidden",
+					"mt-2.5 flex items-center justify-between gap-3 max-md:mt-1",
+					// 補足が 1 行のカードと 2 行のカードで、リンクの位置と、読み込みの前後の高さを変えない
+					select.onSelect ? "min-h-7 max-md:min-h-5" : "min-h-10",
 				)}>
-				<span className="text-sub leading-5 text-ink-3">
+				<span className="min-w-0 text-sub leading-5 text-ink-3 [font-feature-settings:'palt']">
 					{isLoading ? <span aria-hidden className="block h-3 w-28 rounded-s bg-surface-2" /> : note}
 				</span>
-				{trend?.some((one) => one > 0) && !isLoading && <Trend values={trend} className={color || "text-ink-4"} />}
+				{!isLoading &&
+					(graph ? (
+						<span style={{ width: GRAPH_WIDTH }} className="shrink-0 max-md:hidden">
+							{graph}
+						</span>
+					) : (
+						trend?.some((one) => one > 0) && (
+							<Trend values={trend} className={cx(color || "text-ink-4", !isWideOnPhone && "max-md:hidden")} />
+						)
+					))}
 			</span>
+			{detail && !isLoading && <span className="mt-2 flex md:hidden">{detail}</span>}
 		</>
 	);
 	const frame = cx(
@@ -137,6 +148,7 @@ export function MetricCard({
 		"flex min-w-0 flex-col px-[18px] py-4 text-left max-md:px-3 max-md:py-3 max-[23.75rem]:px-2.5",
 		tone === "alert" && "border-alert-line!",
 		tone === "caution" && "border-caution-line!",
+		isWideOnPhone && "max-md:col-span-2",
 	);
 	if (select.onSelect) {
 		return (
@@ -174,7 +186,8 @@ export function MetricCard({
 	);
 }
 
-const [WIDTH, HEIGHT] = [88, 22];
+export const GRAPH_WIDTH = 88;
+const [WIDTH, HEIGHT] = [GRAPH_WIDTH, 22];
 /** 推移の折れ線。目盛りは付けない（向きだけを示し、値は隣に文字で書く） */
 function Trend({ values, className }: { values: readonly number[]; className: string }) {
 	if (values.length < 2) return null;
@@ -192,7 +205,7 @@ function Trend({ values, className }: { values: readonly number[]; className: st
 			width={WIDTH}
 			height={HEIGHT}
 			viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-			className={cx("shrink-0 self-end max-md:hidden", className)}>
+			className={cx("shrink-0", className)}>
 			<path d={`${line}L${WIDTH} ${HEIGHT}L0 ${HEIGHT}Z`} fill="currentColor" fillOpacity={0.06} />
 			<path d={line} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
 		</svg>

@@ -7,6 +7,8 @@ import {
   type MessageKind,
   messageLanguageOf,
 } from '@shared/domain/messaging';
+import { isNoticeOver } from '@shared/domain/ledger/settled';
+import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import type { messages } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import {
@@ -325,7 +327,7 @@ export class MessageDeliveryService implements OnModuleInit {
     });
   }
 
-  /** 受信箱に «電話してください» を置く */
+  /** 受信箱に «電話してください» を置く。来店の前の連絡は、来店したか取り消された後なら置かない */
   private async askToCall(
     storeId: string,
     messageId: string,
@@ -335,6 +337,21 @@ export class MessageDeliveryService implements OnModuleInit {
       const row = await tx.messages.findUniqueOrThrow({
         where: { id: messageId },
       });
+      const booked =
+        row.reservation_id &&
+        (await tx.reservations.findUnique({
+          where: { id: row.reservation_id },
+          select: { status: true, arrived_at: true },
+        }));
+      if (
+        booked &&
+        isNoticeOver(row.kind, {
+          status: booked.status as ReservationStatus,
+          arrivedMs: booked.arrived_at?.getTime() ?? null,
+        })
+      ) {
+        return null;
+      }
       return this.writer.addInboxItem(tx, storeId, {
         kind: 'delivery_failed',
         reservationId: row.reservation_id,
@@ -347,7 +364,7 @@ export class MessageDeliveryService implements OnModuleInit {
         },
       });
     });
-    this.writer.announce(storeId, seq);
+    if (seq !== null) this.writer.announce(storeId, seq);
   }
 
   /** この予約について最後に知らせた内容と、これまでの通数 */

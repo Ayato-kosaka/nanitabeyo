@@ -19,7 +19,7 @@ import { MergeDialog } from "./MergeDialog";
 import { isResendable } from "../messaging/resendable";
 import { inboxMessages, kindMessages } from "./messages";
 import { registerPath } from "./registerPath";
-import { kindOf } from "./sections";
+import { clashOf, isInHouse, kindOf } from "./sections";
 import { useAnswer } from "./useAnswer";
 import { useEntryNote, useEntryText } from "./useEntryText";
 
@@ -71,7 +71,9 @@ export function InboxRow({
 	const { answer, isAnswering } = useAnswer(date);
 	const root = `/app/${store.id}`;
 	const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
-	const texts = [...entries.map(entryText), ...entries.map(entryNote)].filter((text) => text !== null);
+	const texts = [...entries.map((one) => entryText(one, attention?.count)), ...entries.map(entryNote)].filter(
+		(text) => text !== null,
+	);
 	const duplicate = entries.find((one) => one.kind === "duplicate" && one.others.length > 0);
 	const others = [...new Map(entries.flatMap((one) => one.others.map((other) => [other.id, other]))).values()];
 	const isOpen = entry.status === "open";
@@ -93,17 +95,31 @@ export function InboxRow({
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
 	const canResend = entry.kind === "delivery_failed" && isResendable(entry.payload.messageKind) && canWrite;
-	const canMerge = duplicate && canPress("reservation:cancel");
+	const canMerge = duplicate && canPress("reservation:cancel") && !isOffline && !isDemo;
+	const isMergeFirst = isOpen && !!canMerge && entry === duplicate;
 	const kind = kindOf(entry);
-	const inLedger = reservation && `${root}/ledger?date=${reservation.serviceDate}&r=${reservation.id}`;
+	// 重複の可能性がある予約に未配席も重なっているときは、統合を先に、卓の選択を次に並べる
+	const seatKind = entries.map(kindOf).find((one) => ["unassigned", "overlap", "blocked"].includes(one));
+	const ledgerOf = (one: InboxReservation) => `${root}/ledger?date=${one.serviceDate}&r=${one.id}`;
+	const clashing = entries.find((one) => kindOf(one) === "overlap");
+	const clash = clashing ? clashOf(clashing) : null;
+	// どちらの組も着席中のときは、先に来店した組の面を開き、退店を登録する
+	const isBothSeated = !!clash && !!reservation && isInHouse(clash.other) && isInHouse(reservation);
+	const canSeat = isOpen && reservation && can("seating:write");
 	const next =
-		isOpen && inLedger && can("seating:write") && kind === "unassigned"
-			? { to: inLedger, label: t("pickTable") }
-			: isOpen && inLedger && can("seating:write") && (kind === "overlap" || kind === "blocked")
-				? { to: inLedger, label: t("changeTable") }
-				: isOpen && kind === "unregistered" && canWrite
-					? { to: registerPath(store.id, entry, store), label: t("register") }
-					: null;
+		isOpen && isBothSeated && canWrite
+			? { to: ledgerOf(clash.other), label: t("leave"), name: t("leaveOf", { name: guestLabel(clash.other) }) }
+			: canSeat && seatKind === "unassigned"
+				? { to: ledgerOf(reservation), label: t("pickTable") }
+				: canSeat && seatKind
+					? {
+							to: ledgerOf(reservation),
+							label: t("changeTable"),
+							name: t("changeTableOf", { name: guestLabel(reservation) }),
+						}
+					: isOpen && kind === "unregistered" && canWrite
+						? { to: registerPath(store.id, entry, store), label: t("register") }
+						: null;
 	// 「店舗情報の修正依頼」も同じ種別で届く。グルメサイトとの食い違いとは、開く画面が違う
 	const isStoreReport = entry.payload.code === "store_report";
 	// 顧客を削除するか、依頼を取り下げると、自動で対応済みになる。確認しただけでは消えない
@@ -172,7 +188,7 @@ export function InboxRow({
 					) : (
 						<Kinds attention={attention} />
 					)}
-					<Received ms={entry.createdMs} nowMs={nowMs} />
+					<Received ms={entry.createdMs} />
 					{reservation && <SourceName reservation={reservation} />}
 					{entry.assignee && (
 						<span className="font-semibold text-ink-2">{t("assignee", { name: entry.assignee.name })}</span>
@@ -215,17 +231,24 @@ export function InboxRow({
 			<div className="flex shrink-0 flex-wrap items-start gap-2 max-lg:[&>*:not([data-quiet])]:flex-1">
 				{isAsking && reservation && (
 					<>
-						<Button isBusy={isAnswering} onClick={() => void answer(reservation, "decline")}>
+						<Button isBusy={isAnswering} className="lg:mr-2" onClick={() => void answer(reservation, "decline")}>
 							{t("decline")}
 						</Button>
-						<Button isBusy={isAnswering} onClick={() => void answer(reservation, "confirm")}>
+						<Button variant="action" isBusy={isAnswering} onClick={() => void answer(reservation, "confirm")}>
 							{t("accept")}
 						</Button>
 					</>
 				)}
-				{next && <LinkButton to={next.to}>{next.label}</LinkButton>}
+				{next && (
+					<LinkButton to={next.to} variant={isMergeFirst ? "secondary" : "action"} aria-label={next.name}>
+						{next.label}
+					</LinkButton>
+				)}
 				{isOpen && isCalling && (
-					<Button icon={<Phone aria-hidden className="size-5" />} onClick={() => location.assign(`tel:${phone}`)}>
+					<Button
+						variant={next || isMergeFirst ? "secondary" : "action"}
+						icon={<Phone aria-hidden className="size-5" />}
+						onClick={() => location.assign(`tel:${phone}`)}>
 						{t("call")}
 					</Button>
 				)}
@@ -234,7 +257,14 @@ export function InboxRow({
 						{t("resend")}
 					</Button>
 				)}
-				{isOpen && canMerge && !isOffline && !isDemo && <Button onClick={() => setOpen("merge")}>{t("merge")}</Button>}
+				{isOpen && canMerge && (
+					<Button
+						variant={isMergeFirst ? "action" : "secondary"}
+						className={isMergeFirst ? "order-first" : undefined}
+						onClick={() => setOpen("merge")}>
+						{t("merge")}
+					</Button>
+				)}
 				{link && !isAsking && (
 					<span data-quiet className="flex min-h-tap items-center px-1">
 						<TextLink to={link.to}>{link.label}</TextLink>
@@ -262,21 +292,17 @@ export function InboxRow({
 	);
 }
 
-function Received({ ms, nowMs }: { ms: number; nowMs: number }) {
+/** 受信した日時。経過時間とは混ぜず、本日は時刻、ほかの日は日付と時刻で書く */
+function Received({ ms }: { ms: number }) {
 	const t = useT(inboxMessages);
 	const locale = useLocale();
 	const { store } = useStore();
-	const minutes = Math.floor((nowMs - ms) / 60_000);
-	const date = new Date(ms).toLocaleDateString("sv-SE", { timeZone: store.timeZone });
+	const dayOf = (at: number) => new Date(at).toLocaleDateString("sv-SE", { timeZone: store.timeZone });
+	const time = formatTime(ms, store.timeZone, 24);
+	const isToday = dayOf(ms) === dayOf(useNow());
 	return (
 		<time dateTime={new Date(ms).toISOString()}>
-			{minutes < 1
-				? t("justNow")
-				: minutes < 60
-					? t("minutesAgo", { n: minutes })
-					: minutes < 18 * 60
-						? formatTime(ms, store.timeZone, 24)
-						: joinDateTime(formatDateShort(date, locale), formatTime(ms, store.timeZone, 24))}
+			{t("received", { time: isToday ? time : joinDateTime(formatDateShort(dayOf(ms), locale), time) })}
 		</time>
 	);
 }

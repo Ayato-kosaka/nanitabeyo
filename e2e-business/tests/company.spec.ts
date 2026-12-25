@@ -35,7 +35,7 @@ const SCREENS: readonly {
 	{
 		name: "org-owner",
 		path: "/app/org/members",
-		see: { many: /オーナーの移譲が進んでいます/, one: /オーナーが 1 名のみです/ },
+		see: { many: /オーナーの移譲が進んでいます/, one: /オーナーが 1名のみです/ },
 	},
 	{
 		name: "org-sso",

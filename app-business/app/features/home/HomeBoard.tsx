@@ -4,9 +4,9 @@ import { useMemo, type ReactNode } from "react";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDate } from "../../lib/time";
+import { useIsPhone, useMediaQuery } from "../../lib/useMediaQuery";
 import { useNotesOfDay } from "../../offline";
 import { EmptyState, LinkButton, MainAndSide, Panel } from "../../ui";
-import type { AttentionKind } from "../inbox/sections";
 import { useAttention } from "../inbox/useAttention";
 import { NotesSection } from "../ledger/notes/NotesStrip";
 import { ArrivalsPanel, AttentionPanel, NextArrivals } from "./AttentionPanel";
@@ -15,17 +15,25 @@ import { ChangesPanel } from "./ChangesPanel";
 import { HomeCards } from "./HomeCards";
 import { HoursPanel } from "./HoursPanel";
 import { homeMessages } from "./messages";
+import { SetupPanel } from "./SetupPanel";
 import { SuggestionPanel, weakDaysOf } from "./SuggestionPanel";
 import { careOf, coursesOf, isClosedDay, summaryOf, upcomingOf, visitsOf } from "./today";
 import type { useStoreHome } from "./useStoreHome";
+import { useTableOf } from "./useTableOf";
 
 /** 要対応の予約と来店予定を合わせた行数。要対応が少ない日は、残りの行に来店予定を出す */
 const ROWS = 8;
 const MIN_ROOM = 3;
-/** 来店時刻を過ぎて、来店の登録が無い予約の種別 */
-const LATE = new Set<AttentionKind>(["late", "unattended"]);
-/** 副の列に出す «次の来店» の組数。隣の表が短いときは減らす */
-const nextCount = (attention: number) => (attention > 9 ? 5 : 3);
+/** 要対応がこの件数までの日は、表の下に «本日のコース» を置き、副の列と高さをそろえる */
+const SHORT_TABLE = 8;
+/** 副の列に出す «次の来店» の組数。隣の表の高さに合わせる（9 件の表は、コースも並ぶ副の列より短い） */
+const nextCount = (attention: number) => (attention === SHORT_TABLE + 1 ? 3 : 5);
+
+const CHANGES = 8;
+/** 変更履歴の件数。副の列に «おすすめの操作» と連絡事項が並ぶ日は、その高さまで件数を増やし、履歴の下に空白を残さない */
+const changeRows = (notes: number, isTouch: boolean) =>
+	// 指で操作する端末ではボタンが高くなり、副の列が 1 件分ほど伸びる
+	CHANGES + Math.min(4, Math.max(0, Math.round((isTouch ? 2 : 1.4) * (notes - 1))));
 
 /**
  * #2242 開店前と営業中に 1 枚で確認する画面。
@@ -55,38 +63,43 @@ export function HomeBoard({
 		const listed = new Set(attention.map((one) => one.row?.id));
 		return (isPast ? visitsOf(state) : upcomingOf(state)).filter((row) => !listed.has(row.id));
 	}, [state, attention, isPast]);
-	// 要対応に出した予約も、来店の順番には入れる。来店時刻を過ぎた未到着の予約だけは、要対応で扱う
+	// 要対応に出した予約も、来店の順番には入れる。来店時刻を過ぎた予約と、来店済みで席を待つ予約は、要対応で扱う
 	const next = useMemo(() => {
-		const late = new Set(attention.filter((one) => one.kinds.some((kind) => LATE.has(kind))).map((one) => one.row?.id));
+		const past = new Set(attention.filter((one) => one.isOverdue || one.isWaiting).map((one) => one.row?.id));
 		return upcomingOf(state)
-			.filter((row) => !late.has(row.id))
+			.filter((row) => !past.has(row.id))
 			.slice(0, nextCount(attention.length));
 	}, [state, attention]);
+	const tableOf = useTableOf(state, minute, attention);
+	const isPhone = useIsPhone();
+	const isTouch = useMediaQuery("(pointer: coarse)");
 	const room = ROWS - Math.min(ROWS, attention.length);
 	const care = useMemo(() => careOf(state), [state]);
 	const courses = useMemo(() => coursesOf(state), [state]);
-	const hasNotes = Boolean(useNotesOfDay(state.serviceDate).items?.length);
+	const noteCount = useNotesOfDay(state.serviceDate).items?.length ?? 0;
+	const hasNotes = noteCount > 0;
 	const home = remote.home.data;
 	const weak = weakDaysOf(home?.upcoming ?? []);
 	const hasTables = Object.values(state.tables).some((table) => table.isActive);
-	const isEmpty = summary.groups === 0 && attention.length === 0 && upcoming.length === 0;
+	const hasVisits = summary.groups + summary.walkIns.groups > 0;
+	/** 1 組も来店していない間は、来店の前に把握すること（注意が必要な予約・コース・連絡事項）を、要対応の直後に置く */
+	const isBefore = isToday && summary.arrived + summary.walkIns.groups === 0;
+	const isEmpty = !hasVisits && attention.length === 0 && upcoming.length === 0;
+	const cards = { state, today, summary, attention, remote };
+	const setup = <SetupPanel hasTables={hasTables} isWebOpen={state.settings.webEnabled} />;
+	const ahead = isPhone && <HomeCards part="ahead" {...cards} />;
+	const carePanel = care.length > 0 && <CarePanel state={state} rows={care} tableOf={tableOf} />;
+	const notes = hasNotes && <NotesSection state={state} />;
+	const hasNext = isToday && hasVisits && room < MIN_ROOM && next.length > 0;
+	const isCoursesInMain = isBefore ? isPhone : hasNext && !isPhone && attention.length <= SHORT_TABLE;
+	const coursesPanel = courses.length > 0 && (
+		<CoursesPanel courses={courses} isToday={isToday} className={isCoursesInMain ? "last:flex-1" : undefined} />
+	);
 	return (
 		<>
-			<HomeCards state={state} today={today} summary={summary} attention={attention} remote={remote} />
+			<HomeCards part={isPhone ? "day" : undefined} {...cards} />
 			{!hasTables ? (
-				<Panel>
-					<EmptyState
-						title={t("tables")}
-						body={t("tablesBody")}
-						action={
-							can("floor:write") && (
-								<LinkButton to={`/app/${store.id}/settings/floor`} variant="action">
-									{t("tablesAdd")}
-								</LinkButton>
-							)
-						}
-					/>
-				</Panel>
+				setup
 			) : isEmpty && isClosedDay(state) ? (
 				<Panel>
 					<EmptyState
@@ -103,7 +116,7 @@ export function HomeBoard({
 			) : isEmpty ? (
 				<Panel>
 					<EmptyState
-						title={t("none")}
+						title={t("none", { date: formatDate(state.serviceDate, locale, today) })}
 						body={isPast ? undefined : t("noneBody")}
 						action={
 							!isPast &&
@@ -127,38 +140,47 @@ export function HomeBoard({
 									today={today}
 									rows={upcoming}
 									limit={room}
+									tableOf={tableOf}
 									lead={attention.length === 0 && !isPast ? t("arrivalsLead") : undefined}
 								/>
 							)}
+							{isBefore && carePanel}
+							{isCoursesInMain && coursesPanel}
+							{isBefore && isPhone && notes}
+							{ahead}
 						</Stack>
 					}
 					side={
-						summary.groups > 0 && (
+						hasVisits && (
 							<Stack>
 								<HoursPanel state={state} nowMs={minute} today={today} />
-								{isToday && room < MIN_ROOM && next.length > 0 && <NextArrivals state={state} rows={next} />}
-								{courses.length > 0 && <CoursesPanel courses={courses} />}
+								{hasNext && <NextArrivals state={state} rows={next} tableOf={tableOf} />}
+								{!isCoursesInMain && coursesPanel}
+								{isBefore && !isPhone && notes}
 							</Stack>
 						)
 					}
 				/>
 			)}
-			{care.length > 0 && <CarePanel state={state} rows={care} />}
+			{(!hasTables || isEmpty) && ahead}
+			{hasTables && store.status === "unverified" && setup}
+			{!isBefore && carePanel}
 			<MainAndSide
 				main={
 					<ChangesPanel
 						state={state}
 						nowMs={minute}
 						changes={changesOf(home, remote.home.isPlaceholderData)}
+						limit={weak.length > 0 && !isBefore && !isPhone ? changeRows(noteCount, isTouch) : CHANGES}
 						error={home ? null : remote.home.error}
 						onRetry={() => void remote.home.refetch()}
 					/>
 				}
 				side={
-					(weak.length > 0 || hasNotes) && (
+					(weak.length > 0 || (hasNotes && !isBefore)) && (
 						<Stack>
-							{weak.length > 0 && <SuggestionPanel days={weak} />}
-							{hasNotes && <NotesSection state={state} />}
+							{weak.length > 0 && <SuggestionPanel days={home!.upcoming} weak={weak} />}
+							{!isBefore && notes}
 						</Stack>
 					)
 				}

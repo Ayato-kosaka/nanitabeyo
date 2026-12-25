@@ -108,7 +108,7 @@ export const wizardMessages = defineMessages(
 		waiting: "確認中",
 		skip: "後で設定する",
 		next: "次へ",
-		openLedger: "台帳を開く",
+		openLedger: "予約台帳を開く",
 		editMore: "詳しく設定する",
 		demoStore: "練習用",
 		noPermission: "この店舗の設定は、オーナーまたは店長のみ変更できます。",

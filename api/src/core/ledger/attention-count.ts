@@ -10,11 +10,13 @@ const { sql } = Prisma;
  * 【設計】店舗を開いた後の画面は、端末の台帳から同じ件数を計算する（app-business の attentionOf）。条件を変えるときは両方を直す。
  * 1 組の予約は 1 件と数え、未対応の項目と、本日の承認待ち・未配席・未到着・卓が使用中を合わせる。
  * 配席を確認したあとの変更は、何件あっても 1 件と数える（shared の diffSinceReview と同じ比べ方）。
+ * 本日の配席の確認は、自動配席が卓を変更する可能性のある予約（shared の isAutoMovable）が残っているときだけ数える。
  */
 export const attentionCount = (storeId: Prisma.Sql): Prisma.Sql => sql`(
   WITH shop AS (
     SELECT one.id, ((now() AT TIME ZONE one.timezone) - make_interval(hours => COALESCE(cfg.day_end_hour, 29) - 24))::date AS today,
-      COALESCE(cfg.late_alert_minutes, 15) AS late_minutes
+      COALESCE(cfg.late_alert_minutes, 15) AS late_minutes,
+      COALESCE(cfg.auto_assign_enabled, true) AS is_auto, COALESCE(cfg.lock_minutes_before_start, 0) AS lock_minutes
     FROM business.stores one LEFT JOIN booking.store_settings cfg ON cfg.store_id = one.id
     WHERE one.id = ${storeId}
   ), rows AS (
@@ -23,6 +25,12 @@ export const attentionCount = (storeId: Prisma.Sql): Prisma.Sql => sql`(
   ), open_items AS (
     SELECT item.id, item.reservation_id, item.kind FROM booking.inbox_items item
     WHERE item.store_id = ${storeId} AND item.status = 'open' AND item.kind <> ALL(${[...INBOX_NOTICE_KINDS]})
+      AND NOT (item.kind = 'freeze_confirm' AND item.payload->>'serviceDate' = (SELECT today::text FROM shop) AND NOT EXISTS (
+        SELECT 1 FROM rows, shop WHERE shop.is_auto AND rows.status IN ('hold', 'requested', 'confirmed')
+          AND rows.lock_kind <> 'table' AND NOT rows.is_private_hire
+          AND rows.start_at > now() + make_interval(mins => shop.lock_minutes)
+          AND NOT EXISTS (SELECT 1 FROM booking.service_days day
+            WHERE day.store_id = shop.id AND day.service_date = shop.today AND day.state IN ('frozen', 'closed'))))
   )
   SELECT count(*)::int FROM (
     SELECT COALESCE(reservation_id, id) FROM open_items

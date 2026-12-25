@@ -18,7 +18,10 @@ export type HomeChange = {
 	reservation: Pick<
 		Reservation,
 		"id" | "serviceDate" | "startMs" | "partySize" | "guestName" | "source" | "sourceMedia"
-	>;
+	> & {
+		/** いまの卓の名称。配席を解除したあとに再び配席されていれば、その卓。未配席なら空 */
+		tables: readonly string[];
+	};
 };
 
 /** #2242 ホームのうち、端末の台帳（その日の写し）に入っていない値 */

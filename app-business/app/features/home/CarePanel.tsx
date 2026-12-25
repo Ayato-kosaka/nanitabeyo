@@ -1,19 +1,26 @@
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
-import { tableIdsOf } from "@shared/domain/ledger/select";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatTime } from "../../lib/time";
 import { Badge, List, ListRow, Panel, TextLink } from "../../ui";
-import { ledgerMessages, tableNames, useGuestLabel } from "../ledger";
+import { AllergyTag, useGuestLabel } from "../ledger";
 import { homeMessages } from "./messages";
-import { isLargeParty } from "./today";
+import { hasCome, isLargeParty, type CourseCount } from "./today";
+import type { TableOf } from "./useTableOf";
 
 const SHOWN = 8;
 
 /** 事前に把握する必要がある予約（アレルギー・記念日・団体・メモ） */
-export function CarePanel({ state, rows }: { state: LedgerState; rows: readonly Reservation[] }) {
+export function CarePanel({
+	state,
+	rows,
+	tableOf,
+}: {
+	state: LedgerState;
+	rows: readonly Reservation[];
+	tableOf: TableOf;
+}) {
 	const t = useT(homeMessages);
-	const shared = useT(ledgerMessages);
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
 	const kinds = [
@@ -45,11 +52,8 @@ export function CarePanel({ state, rows }: { state: LedgerState; rows: readonly 
 								<span>
 									{guestLabel(row)} {t("people", { n: row.partySize })}
 								</span>
-								{row.allergies.length > 0 && (
-									<span className="rounded-s border border-allergy bg-allergy-bg px-1.5 py-0.5 text-sub font-bold text-allergy">
-										{shared("allergyLabel", { items: row.allergies.join("・") })}
-									</span>
-								)}
+								<AllergyTag items={row.allergies} />
+								{hasCome(row) && <span className="text-sub text-ink-3">{t("arrivedMark")}</span>}
 								{row.occasion && <Badge>{row.occasion}</Badge>}
 								{row.isPrivateHire ? (
 									<Badge>{t("privateHire")}</Badge>
@@ -59,11 +63,7 @@ export function CarePanel({ state, rows }: { state: LedgerState; rows: readonly 
 							</span>
 						}
 						description={row.staffNote || undefined}
-						trailing={
-							<span className="shrink-0 text-data text-ink-2">
-								{tableNames(state, tableIdsOf(state, row.id)) || shared("unassigned")}
-							</span>
-						}
+						trailing={<span className="shrink-0 text-data text-ink-2">{tableOf(row)}</span>}
 					/>
 				))}
 			</List>
@@ -71,17 +71,38 @@ export function CarePanel({ state, rows }: { state: LedgerState; rows: readonly 
 	);
 }
 
-/** コースごとの人数。仕込みの量を決めるために使う */
-export function CoursesPanel({ courses }: { courses: readonly { name: string; count: number }[] }) {
+/** コースごとの数。仕込みの量を決めるために、1 日の合計と、まだ来店していない組の分を分けて示す */
+export function CoursesPanel({
+	courses,
+	isToday,
+	className,
+}: {
+	courses: readonly CourseCount[];
+	isToday: boolean;
+	className?: string;
+}) {
 	const t = useT(homeMessages);
+	const sum = (key: "count" | "toCome") => courses.reduce((total, course) => total + course[key], 0);
 	return (
-		<Panel title={t("course")}>
+		<Panel
+			className={className}
+			title={t(isToday ? "courseToday" : "course")}
+			description={[t("courseTotal", { n: sum("count") }), isToday && t("courseToCome", { n: sum("toCome") })]
+				.filter(Boolean)
+				.join("・")}>
 			<List label={t("course")}>
 				{courses.map((course) => (
 					<ListRow
 						key={course.name}
 						title={course.name}
-						trailing={<span className="shrink-0 text-data font-bold">{t("courseCount", { n: course.count })}</span>}
+						trailing={
+							<span className="flex shrink-0 items-baseline gap-2.5">
+								{isToday && course.toCome > 0 && course.toCome < course.count && (
+									<span className="text-sub text-ink-3">{t("courseToCome", { n: course.toCome })}</span>
+								)}
+								<span className="text-data font-bold">{t("courseCount", { n: course.count })}</span>
+							</span>
+						}
 					/>
 				))}
 			</List>

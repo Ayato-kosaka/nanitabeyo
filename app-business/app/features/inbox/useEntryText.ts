@@ -11,12 +11,13 @@ import { reasonMessages } from "../../offline/reasonText";
 import { sourceMessages, useGuestLabel } from "../ledger";
 import { messageErrorMessages, messageKindMessages } from "../messaging/messages";
 import { codeMessages, fieldMessages } from "./messages";
+import { clashOf, isInHouse } from "./sections";
 
 const has = <T extends object>(names: T, key: unknown): key is keyof T => typeof key === "string" && key in names;
 
-/** «何が起きていて、何をすればよいか» の 1 文。新しい予約のように見れば分かるものは null */
 export type EntrySource = Pick<InboxEntry, "kind" | "payload" | "reservation" | "others">;
-export function useEntryText(): (entry: EntrySource) => string | null {
+/** «何が起きていて、何をすればよいか» の 1 文。新しい予約のように見れば分かるものは null。count は対象の組数（分かるときだけ） */
+export function useEntryText(): (entry: EntrySource, count?: number) => string | null {
 	const t = useT(codeMessages);
 	const field = useT(fieldMessages);
 	const reason = useT(reasonMessages);
@@ -26,7 +27,7 @@ export function useEntryText(): (entry: EntrySource) => string | null {
 	const locale = useLocale();
 	const { store } = useStore();
 	return useCallback(
-		({ kind, payload, reservation, others }) => {
+		({ kind, payload, reservation, others }, count) => {
 			const { code } = payload;
 			const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
 			// 項目を受信したあとに日時や人数が変わっていることがある。読めていれば、いまの予約の値を使う
@@ -55,6 +56,7 @@ export function useEntryText(): (entry: EntrySource) => string | null {
 								: "cancelledByGuest",
 					);
 				case "ready_to_freeze":
+					if (count) return t("ready_to_freeze_of", { n: count });
 					return t("ready_to_freeze", {
 						date: typeof payload.serviceDate === "string" ? formatDate(payload.serviceDate, locale) : "",
 					});
@@ -64,10 +66,19 @@ export function useEntryText(): (entry: EntrySource) => string | null {
 					return isFull ? t("unassigned_at", { time, n: party }) : reason(payload.reason as "full", { party, time });
 				}
 				case "overlapped": {
-					const table = other?.tables.find((name) => reservation?.tables.includes(name));
-					return other && table
-						? t("overlapped_with", { table, time: clock(other.startMs), name: guestLabel(other) })
-						: t("overlapped");
+					const clash = clashOf({ reservation, others });
+					if (!clash || !reservation) return t("overlapped");
+					const key = !isInHouse(clash.other)
+						? "overlapped_with"
+						: isInHouse(reservation)
+							? "overlapped_seated"
+							: "overlapped_in_use";
+					return t(key, {
+						table: clash.table,
+						time: clock(clash.other.startMs),
+						name: guestLabel(clash.other),
+						guest: guestLabel(reservation),
+					});
 				}
 				case "same_phone":
 					return other

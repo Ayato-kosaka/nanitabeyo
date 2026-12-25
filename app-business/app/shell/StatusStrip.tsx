@@ -18,7 +18,7 @@ function Strip({ children, action, testId }: { children: ReactNode; action?: Rea
 		<div
 			role="status"
 			data-testid={testId}
-			className="no-print flex min-h-10 items-center gap-x-3 border-b border-line-strong bg-surface-3 px-4 text-note text-ink">
+			className="no-print flex min-h-10 items-center gap-x-3 border-b border-line-strong bg-surface-3 px-gutter text-note text-ink">
 			<p className="flex min-w-0 flex-1 flex-wrap gap-x-3 py-1.5">{children}</p>
 			{action}
 		</div>

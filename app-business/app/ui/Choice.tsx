@@ -22,12 +22,15 @@ export function Select<T extends string>({
 	onChange,
 	placeholder,
 	className,
+	look = "field",
 	...rest
 }: Omit<ComponentProps<"select">, "value" | "onChange" | "children"> & {
 	options: readonly Option<T>[];
 	value: T | null;
 	onChange: (value: T) => void;
 	placeholder?: string;
+	/** field = 入力の項目、filter = 一覧の条件（検索欄・条件のボタンと同じ薄い枠） */
+	look?: "field" | "filter";
 }) {
 	return (
 		<div className={cx("relative", className)}>
@@ -36,7 +39,7 @@ export function Select<T extends string>({
 				{...useFieldProps(rest)}
 				value={value ?? ""}
 				onChange={(event) => onChange(event.target.value as T)}
-				className={cx(controlClass, "appearance-none pr-8")}>
+				className={cx(controlClass, "appearance-none pr-8", look === "filter" && "border-line-btn!")}>
 				{(placeholder !== undefined || value === null) && (
 					<option value="" disabled>
 						{placeholder ?? ""}

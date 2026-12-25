@@ -800,7 +800,7 @@ describe('安全・端末・名簿', () => {
     const count = async () => (await read()).openInboxCount;
     const [one, two] = store.tableIds;
     const seated = await book('seated', -3600_000, one);
-    const later = await book('confirmed', 3600_000, two);
+    const later = await book('confirmed', 2 * 3600_000, two);
     expect(await count()).toBe(0);
     // 15 分以内に来店する予約の卓を、前の予約が使用している
     const next = await book('confirmed', 10 * 60_000, one);
@@ -821,10 +821,28 @@ describe('安全・端末・名簿', () => {
     expect(await count()).toBe(1);
     // 配席の確認そのものが未対応のときは、二重に数えない
     await review(seated);
-    await api.db.inbox_items.create({
+    const item = await api.db.inbox_items.create({
       data: { store_id: store.storeId, kind: 'freeze_confirm' },
     });
     expect(await count()).toBe(2);
+
+    // 本日の配席の確認は、自動配席が卓を変更する予約が残っているときだけ数える
+    await review({ ...all, ...gone });
+    await api.db.inbox_items.update({
+      where: { id: item.id },
+      data: { payload: { serviceDate } },
+    });
+    expect(await count()).toBe(1);
+    await api.db.service_days.updateMany({
+      where: { store_id: store.storeId },
+      data: { state: 'open' },
+    });
+    expect(await count()).toBe(2);
+    await api.db.reservations.updateMany({
+      where: { id: { in: Object.keys({ ...later, ...next }) } },
+      data: { lock_kind: 'table' },
+    });
+    expect(await count()).toBe(1);
   });
 });
 

@@ -2,6 +2,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { Link } from "react-router";
 import { useStore } from "../../../lib/store";
 import { useT } from "../../../lib/i18n";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { useNotesOfDay, type NoteItem } from "../../../offline";
 import { Badge, List, Section, TextLink } from "../../../ui";
 import { notesMessages } from "./messages";
@@ -15,6 +16,7 @@ export function NotesStrip({ date }: { date: string }) {
 	const t = useT(notesMessages);
 	const { store } = useStore();
 	const { items } = useNotesOfDay(date);
+	const isPhone = useIsPhone();
 	const notes = unreadOf(items).filter((note) => note.isPinned);
 	const note = notes[0];
 	if (!note) return null;
@@ -22,20 +24,21 @@ export function NotesStrip({ date }: { date: string }) {
 		<div
 			data-testid="notes-strip"
 			role="status"
-			className="no-print flex min-h-12 items-center gap-x-3 border-b border-line bg-warn-tint px-4 py-1">
+			className="no-print flex min-h-12 items-center gap-x-3 border-b border-line bg-warn-tint px-4 py-1 max-md:h-11 max-md:min-h-0 max-md:py-0 max-md:pr-2">
 			<p className="shrink-0 text-note font-bold text-warn max-md:sr-only">{t("title")}</p>
 			<Link
 				to={`/app/${store.id}/notes?date=${date}`}
 				className="flex min-h-tap min-w-0 flex-1 items-center text-note font-semibold hover-fine:underline">
-				{/* 読まずに確認済みにしないよう、幅の狭い画面では行を増やして最後まで表示する */}
-				<span className="line-clamp-2 max-md:line-clamp-6">{note.body}</span>
+				{/* スマートフォンでは台帳の高さを優先して 1 行に省略する。全文は、押して開く連絡事項の画面で読む */}
+				<span className="line-clamp-2 max-md:line-clamp-1 max-md:[overflow-wrap:anywhere]">{note.body}</span>
 			</Link>
 			{notes.length > 1 && (
 				<span className="shrink-0 text-note whitespace-nowrap max-md:hidden">
 					{t("stripMore", { n: notes.length - 1 })}
 				</span>
 			)}
-			<ReadButton note={note} />
+			{/* 帯と同じ高さの枠を重ねないよう、スマートフォンでは文字だけの操作にする */}
+			<ReadButton note={note} size={isPhone ? "s" : undefined} isInline={isPhone} />
 		</div>
 	);
 }

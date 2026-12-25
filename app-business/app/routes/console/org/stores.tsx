@@ -72,7 +72,7 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 			rows={rows}
 			rowKey={({ store }) => store.id}
 			rowLabel={({ store }) => t("openStore", { name: store.name })}
-			onRowClick={({ store }) => void navigate(`/app/${store.id}/ledger`)}
+			onRowClick={({ store }) => void navigate(`/app/${store.id}`)}
 			columns={[
 				{
 					key: "store",
@@ -101,7 +101,7 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 						const items = row ? text.attention(row, { isUnderHeading: true }) : [];
 						if (items.length === 0) return <span className="text-ink-3">{t("nothing")}</span>;
 						return (
-							<span className="flex flex-col font-semibold text-warn">
+							<span className="flex flex-col font-semibold text-alert">
 								{items.map((item) => (
 									<span key={item}>{item}</span>
 								))}

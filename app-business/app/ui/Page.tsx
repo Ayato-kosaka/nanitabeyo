@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useBlocker } from "react-router";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
+import { BottomBar } from "./BottomBar";
 import { Button } from "./Button";
 import { DemoBadge } from "./Feedback";
 import { ConfirmDialog } from "./Overlay";
@@ -89,8 +90,8 @@ export function Page({
 				)}
 			</header>
 			{frame?.tabs}
-			{toolbar && <div className="pb-4 empty:hidden">{toolbar}</div>}
 			<SurfaceContext value="page">
+				{toolbar && <div className="pb-4 empty:hidden">{toolbar}</div>}
 				<FormPageContext value={width === "form"}>
 					<div className="flex w-full min-w-0 flex-1 flex-col gap-5">{children}</div>
 				</FormPageContext>
@@ -190,7 +191,7 @@ export function SaveBar({
 	return (
 		<>
 			{isDirty && (
-				<div className="fixed inset-x-0 bottom-0 z-30 flex animate-sheet-up items-center justify-end gap-2 border-t border-line bg-surface px-gutter py-2.5 shadow-e2 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+				<BottomBar isRaised className="justify-end">
 					<p className="flex-1 text-body text-ink-2" aria-live="polite">
 						{errorCount > 0 ? (
 							<button
@@ -209,7 +210,7 @@ export function SaveBar({
 					<Button variant="primary" isBusy={isSaving} onClick={onSave}>
 						{isSaving ? t("saving") : (saveLabel ?? t("save"))}
 					</Button>
-				</div>
+				</BottomBar>
 			)}
 			<ConfirmDialog
 				isOpen={blocker.state === "blocked"}

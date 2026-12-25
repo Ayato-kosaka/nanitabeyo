@@ -19,7 +19,7 @@ const ROWS: readonly [section: number, name: string, price: number | null, extra
 	[2, "鶏の唐揚げ", 680, { labels: ["popular"] }],
 	[2, "いかの一夜干し", 720],
 	[2, "フライドポテト", 480],
-	[3, "鯛の土鍋ごはん", 1680, { description: "炊き上がりまで 30 分ほど" }],
+	[3, "鯛の土鍋ごはん", 1680, { description: "炊き上がりまで 30分ほど" }],
 	[3, "焼きおにぎり", 320],
 	[4, "生ビール", 580, { isAlcohol: true }],
 	[4, "レモンサワー", 460, { isAlcohol: true }],

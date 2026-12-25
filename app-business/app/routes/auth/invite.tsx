@@ -85,7 +85,7 @@ function Invite() {
 			const { storeId } = await apiFetch<InvitationAccepted>(`${path}/accept`, { method: "POST" });
 			// 前に読んだ「まだ店が無い」を捨てる。残すと、参加した直後に「店を登録する」が出る
 			client.clear();
-			void navigate(storeId ? `/app/${storeId}/ledger` : "/app", { replace: true });
+			void navigate(storeId ? `/app/${storeId}` : "/app", { replace: true });
 		} catch (error) {
 			setFailure(error);
 		} finally {

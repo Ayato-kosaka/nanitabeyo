@@ -18,9 +18,9 @@ import {
 } from "../../../features/ledger";
 import { buildAxis, ZOOMS, zoomsFor } from "../../../features/ledger/geometry";
 import { cx } from "../../../lib/cx";
-import { useT } from "../../../lib/i18n";
+import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { formatTime } from "../../../lib/time";
+import { formatDate, formatTime } from "../../../lib/time";
 import { useLedgerDay, useNow } from "../../../offline";
 import { EmptyState, IconButton, LinkButton } from "../../../ui";
 
@@ -33,6 +33,7 @@ const readZoom = (fallback: number) => {
 /** 台帳のタイムライン。縦が卓、横が時刻 */
 export default function TimelineScreen() {
 	const t = useT(ledgerMessages);
+	const locale = useLocale();
 	const statusText = useT(statusMessages);
 	const { store, can } = useStore();
 	const { date, today } = useLedgerDate();
@@ -116,7 +117,7 @@ export default function TimelineScreen() {
 		<div className="flex h-full flex-col">
 			<LedgerTools>
 				{!isPhone && (
-					<div className="flex">
+					<div className="flex max-[800px]:hidden">
 						<IconButton label={t("zoomOut")} disabled={level === 0} onClick={() => zoomBy(-1)}>
 							<Minus aria-hidden className="size-5" />
 						</IconButton>
@@ -126,7 +127,11 @@ export default function TimelineScreen() {
 					</div>
 				)}
 			</LedgerTools>
-			{isEmpty && <p className="border-b border-line bg-surface px-4 py-3 text-ink-2">{t("emptyDay")}</p>}
+			{isEmpty && (
+				<p className="border-b border-line bg-surface px-4 py-3 text-ink-2">
+					{t("emptyDay", { date: formatDate(date, locale) })}
+				</p>
+			)}
 			<div className="min-h-0 flex-1">
 				<Timeline
 					state={state}

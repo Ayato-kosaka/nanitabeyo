@@ -43,7 +43,8 @@ export function TopBar({
 	children: ReactNode;
 }) {
 	const t = useT(navMessages);
-	const { store } = useStore();
+	const { store, can } = useStore();
+	const canSeeInbox = can("reservation:read");
 	const [slot, setSlot] = useState<HTMLElement | null>(null);
 	const root = `/app/${store.id}`;
 	return (
@@ -63,7 +64,7 @@ export function TopBar({
 				/>
 				<div className="ml-auto flex h-bar shrink-0 items-center gap-1.5 pr-2 md:pr-4 xl:gap-2 xl:pr-7">
 					<ReceptionMenu />
-					{attention !== null && (
+					{canSeeInbox && (
 						<Link
 							to={`${root}/inbox`}
 							data-testid="attention-count"
@@ -71,19 +72,16 @@ export function TopBar({
 								"inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note whitespace-nowrap hover-fine:bg-surface-2 max-md:hidden",
 								// 台帳の日付と組数が入る幅では省く。左の移動の「受付管理」に同じ件数がある
 								"max-lg:group-has-[[data-bar-slot]>*]/bar:hidden",
-								attention > 0 ? "font-bold text-alert" : "text-ink-3",
+								attention ? "font-bold text-alert" : "text-ink-3",
 							)}>
-							{attention > 0 ? t("attention", { n: attention }) : t("attentionNone")}
+							{t(attention === null ? "attentionUnknown" : attention > 0 ? "attention" : "attentionNone", {
+								n: attention ?? 0,
+							})}
 						</Link>
 					)}
 					{addTo && (
-						<LinkButton to={addTo} className="max-md:hidden max-xl:hidden">
+						<LinkButton to={addTo} className="max-md:hidden">
 							{t("newReservation")}
-						</LinkButton>
-					)}
-					{addTo && (
-						<LinkButton to={addTo} aria-label={t("newReservation")} className="max-md:hidden xl:hidden">
-							{t("addReservation")}
 						</LinkButton>
 					)}
 					<OperatorButton />

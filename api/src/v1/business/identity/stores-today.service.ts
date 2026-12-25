@@ -46,7 +46,8 @@ export class StoresTodayService {
         WHERE s.id = ANY(${ids}::uuid[])
       ) t
       CROSS JOIN LATERAL (
-        SELECT count(*)::int AS groups, COALESCE(sum(v.party_size), 0)::int AS covers,
+        SELECT count(*) FILTER (WHERE v.source <> 'walk_in')::int AS groups,
+          COALESCE(sum(v.party_size) FILTER (WHERE v.source <> 'walk_in'), 0)::int AS covers,
           count(*) FILTER (WHERE v.status IN ('requested', 'confirmed'))::int AS upcoming
         FROM booking.reservations v
         WHERE v.store_id = t.id AND v.service_date = t.service_date

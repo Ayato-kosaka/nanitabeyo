@@ -63,6 +63,9 @@ export function EmbedLedger() {
 				{summary && (
 					<p className="whitespace-nowrap text-ink-3 max-sm:hidden">
 						{t("summary", { groups: summary.groups, covers: summary.covers })}
+						{summary.walkIns.groups > 0 && (
+							<span className="ml-2.5 max-lg:sr-only">{t("walkInSummary", summary.walkIns)}</span>
+						)}
 					</p>
 				)}
 				<div ref={setSlot} className="ml-auto flex items-center gap-2 max-lg:hidden" />

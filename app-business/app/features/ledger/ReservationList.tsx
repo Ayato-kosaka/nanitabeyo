@@ -1,17 +1,18 @@
 import { permissionFor } from "@shared/domain/ledger/commands";
-import { isBooked } from "@shared/domain/ledger/calendar";
+import { headcountOf, isBooked, isWalkIn } from "@shared/domain/ledger/calendar";
 import { isFromMedia, minuteOf, reservationsOfDay } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { availableActions, type ReservationAction } from "@shared/domain/reservationStatus";
 import { Lock } from "lucide-react";
 import { memo, useMemo } from "react";
 import { cx } from "../../lib/cx";
-import { defineMessages, useT } from "../../lib/i18n";
+import { defineMessages, useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatMinute } from "../../lib/time";
+import { formatDate, formatMinute } from "../../lib/time";
 import { useUnsent, type UnsentKind } from "../../offline";
 import { actionMessages } from "../../offline/commandText";
 import { Button, EmptyState } from "../../ui";
+import { AllergyTag } from "./AllergyTag";
 import { ledgerMessages, sourceMessages } from "./messages";
 import { nameClass, tagClass, visualStatusOf, type VisualStatus } from "./statusStyle";
 import { tableNames } from "./tableSet";
@@ -32,14 +33,24 @@ export const listMessages = defineMessages(
 		search: "お名前・電話番号・予約番号",
 		nothingFound: "該当する予約はありません",
 		nothingFoundBody: "絞り込みを「すべて」に戻すか、別の条件で検索してください。",
-		emptyDay: "この日の予約はありません",
+		emptyDay: "{date}の予約はありません",
 		emptyDayBody: "電話で受けた予約は「予約を登録する」から登録できます。",
 		periodTotal: "{groups}組 {covers}名",
 		apart: "（ほか{parts}）",
+		apartWalkIn: "ウォークイン {total}",
 		apartHold: "仮予約 {total}",
 		apartGone: "キャンセル {total}",
 		otherHours: "営業時間外",
 		list: "予約の一覧",
+		colTime: "時刻",
+		colName: "お名前",
+		colParty: "人数",
+		colTables: "卓",
+		colCourse: "コース",
+		colNotes: "アレルギー・予約メモ",
+		colSource: "予約経路",
+		colStatus: "ステータス",
+		colAction: "操作",
 		openOf: "{name}の詳細を表示する",
 	},
 	{
@@ -49,12 +60,34 @@ export const listMessages = defineMessages(
 		done: "Left",
 		gone: "Cancelled",
 		search: "Name, phone, code",
+		colTime: "Time",
+		colName: "Name",
+		colParty: "Guests",
+		colTables: "Table",
+		colCourse: "Course",
+		colNotes: "Allergies, notes",
+		colSource: "Booked via",
+		colStatus: "Status",
+		colAction: "Action",
 		periodTotal: "{groups} groups, {covers} guests",
 		apart: " (plus {parts})",
+		apartWalkIn: "walk-in {total}",
 		apartHold: "on hold {total}",
 		apartGone: "cancelled {total}",
 	},
 );
+
+/**
+ * 列の幅。見出しの行と予約の行で同じものを使う。
+ * 狭い幅ではコース・メモをお名前の下に置き、1000px 以上では独立した列にする（お名前と人数の間を空けない）。
+ */
+const COLUMNS = cx(
+	"@min-[640px]:grid-cols-[56px_minmax(0,1fr)_44px_minmax(56px,120px)_88px_132px]",
+	"@min-[1000px]:grid-cols-[56px_minmax(150px,1.1fr)_44px_minmax(64px,120px)_minmax(0,1.2fr)_minmax(0,1.5fr)_104px_96px_124px]",
+);
+/** お名前の下に出している間の表示と、独立した列の表示 */
+const UNDER_NAME = "@min-[1000px]:hidden";
+const OWN_COLUMN = "@max-[999px]:hidden";
 
 /** 一覧でその場で押せる 1 つ。迷わせないように、いちばん多い手だけを出す */
 const QUICK: Partial<Record<Reservation["status"], ReservationAction>> = {
@@ -137,6 +170,7 @@ export function ReservationList({
 	onReset: () => void;
 }) {
 	const t = useT(listMessages);
+	const locale = useLocale();
 	const { canPress } = useStore();
 	const unsent = useUnsent();
 	const statusText = useStatusText();
@@ -149,7 +183,10 @@ export function ReservationList({
 		return groupByPeriod(state, rows, t("otherHours"));
 	}, [all, state, filter, query, t]);
 
-	if (all.length === 0) return <EmptyState title={t("emptyDay")} body={t("emptyDayBody")} />;
+	if (all.length === 0)
+		return (
+			<EmptyState title={t("emptyDay", { date: formatDate(state.serviceDate, locale) })} body={t("emptyDayBody")} />
+		);
 	if (groups.length === 0) {
 		return (
 			<EmptyState
@@ -159,15 +196,16 @@ export function ReservationList({
 			/>
 		);
 	}
-	const countOf = (rows: readonly Reservation[]) =>
-		t("periodTotal", { groups: rows.length, covers: rows.reduce((sum, row) => sum + row.partySize, 0) });
-	/** 予約の組数と人数。仮予約とキャンセルは、行には出すが合計に含めず、括弧の中に分けて書く */
+	const countOf = (rows: readonly Reservation[]) => t("periodTotal", headcountOf(rows));
+	/** 予約の組数と人数。ウォークイン・仮予約・キャンセルは、行には出すが合計に含めず、括弧の中に分けて書く */
 	const totalOf = (rows: readonly Reservation[]) => {
-		const booked = rows.filter((row) => isBooked(row.status));
+		const booked = rows.filter((row) => isBooked(row.status) && !isWalkIn(row));
 		if (booked.length === 0) return countOf(rows);
+		const walkIns = rows.filter((row) => isBooked(row.status) && isWalkIn(row));
 		const hold = rows.filter((row) => row.status === "hold");
 		const gone = rows.filter((row) => row.status === "cancelled" || row.status === "no_show");
 		const parts = [
+			walkIns.length > 0 && t("apartWalkIn", { total: countOf(walkIns) }),
 			hold.length > 0 && t("apartHold", { total: countOf(hold) }),
 			gone.length > 0 && t("apartGone", { total: countOf(gone) }),
 		].filter(Boolean);
@@ -187,9 +225,26 @@ export function ReservationList({
 	};
 	return (
 		<div aria-label={t("list")} role="region" className="@container bg-surface pb-24">
+			{/* 行の操作の名前は、行の中のボタンが読み上げる */}
+			<div
+				aria-hidden
+				className={cx(
+					"sticky top-0 z-10 hidden h-10 items-center gap-x-3 border-b border-line bg-canvas px-4 text-sub font-medium whitespace-nowrap text-ink-3 @min-[640px]:grid",
+					COLUMNS,
+				)}>
+				<span>{t("colTime")}</span>
+				<span>{t("colName")}</span>
+				<span>{t("colParty")}</span>
+				<span>{t("colTables")}</span>
+				<span className={OWN_COLUMN}>{t("colCourse")}</span>
+				<span className={OWN_COLUMN}>{t("colNotes")}</span>
+				<span className={OWN_COLUMN}>{t("colSource")}</span>
+				<span>{t("colStatus")}</span>
+				<span className="text-right">{t("colAction")}</span>
+			</div>
 			{groups.map((group, index) => (
 				<section key={`${group.key}:${index}`} aria-label={group.title}>
-					<h2 className="sticky top-0 z-10 flex h-9 items-center gap-3 border-b border-line bg-surface-2 px-4 text-note font-bold">
+					<h2 className="sticky top-0 z-10 flex h-9 @min-[640px]:top-10 items-center gap-3 border-b border-line bg-surface-2 px-4 text-note font-bold">
 						{group.title}
 						<span className="font-normal text-ink-3">{totalOf(group.rows)}</span>
 					</h2>
@@ -251,14 +306,19 @@ const Row = memo(function Row({
 	const action = useT(actionMessages);
 	const name = useGuestLabel()(row);
 	const isGone = status === "cancelled" || status === "no_show";
-	const facts = [...new Set([courses, ...row.tags, row.occasion])].filter(Boolean).join("・");
+	const notes = [...new Set([row.occasion, ...row.tags, row.staffNote])].filter(Boolean).join("・");
+	const facts = [courses, notes].filter(Boolean).join("・");
+	const unsentMark = unsent && (
+		<span className="rounded-[3px] border border-line-strong px-1 text-sub font-bold text-ink-2">
+			{t(unsent === "new" ? "unsentNew" : "unsentChanged")}
+		</span>
+	);
 	return (
 		<li
 			data-row={row.id}
 			className={cx(
 				"relative grid min-h-14 grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line px-4 py-1.5",
-				"@min-[640px]:grid-cols-[56px_minmax(0,1fr)_44px_minmax(56px,104px)_88px_132px]",
-				"@min-[880px]:grid-cols-[56px_minmax(0,1fr)_44px_minmax(56px,120px)_104px_88px_132px]",
+				COLUMNS,
 				isSelected ? "bg-surface-2" : "hover-fine:bg-surface-2",
 			)}>
 			<span className={cx("text-section font-bold tabular-nums", isGone && "text-ink-3")}>{time}</span>
@@ -287,24 +347,23 @@ const Row = memo(function Row({
 						{t("party", { n: row.partySize })}・{tables || (isGone ? statusText : t("unassigned"))}
 					</span>
 					{quick && !isGone && <span className="font-semibold text-ink-2 @min-[640px]:hidden">{statusText}</span>}
-					{row.allergies.length > 0 && (
-						<span className="rounded-[3px] border border-allergy bg-allergy-bg px-1 text-sub font-bold text-allergy">
-							{t("allergyLabel", { items: row.allergies.join("・") })}
-						</span>
-					)}
-					{unsent && (
-						<span className="rounded-[3px] border border-line-strong px-1 text-sub font-bold text-ink-2">
-							{t(unsent === "new" ? "unsentNew" : "unsentChanged")}
-						</span>
-					)}
-					{facts && <span className="truncate @max-[639px]:hidden">{facts}</span>}
+					<span className={cx("contents", UNDER_NAME)}>
+						<AllergyTag items={row.allergies} />
+					</span>
+					{unsentMark}
+					{facts && <span className={cx("truncate @max-[639px]:hidden", UNDER_NAME)}>{facts}</span>}
 				</p>
 			</div>
 			<span className="font-semibold @max-[639px]:hidden">{t("party", { n: row.partySize })}</span>
 			<span className={cx("truncate font-semibold @max-[639px]:hidden", !tables && !isGone && "text-warn")}>
 				{tables || (isGone ? "" : t("unassigned"))}
 			</span>
-			<span className="truncate text-note text-ink-3 @max-[879px]:hidden">{source(row.source)}</span>
+			<span className={cx("truncate text-note text-ink-2", OWN_COLUMN)}>{courses}</span>
+			<span className={cx("flex min-w-0 flex-wrap items-center gap-x-2 text-note text-ink-2", OWN_COLUMN)}>
+				<AllergyTag items={row.allergies} />
+				{notes && <span className="max-w-full truncate">{notes}</span>}
+			</span>
+			<span className={cx("truncate text-note text-ink-3", OWN_COLUMN)}>{row.sourceMedia ?? source(row.source)}</span>
 			<span className={cx(quick && "@max-[639px]:hidden")}>
 				<StatusTag status={status} text={statusText} />
 			</span>

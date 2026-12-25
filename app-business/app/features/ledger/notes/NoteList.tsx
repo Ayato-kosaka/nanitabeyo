@@ -1,7 +1,8 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { Check, Ellipsis } from "lucide-react";
 import { useState } from "react";
-import { useT } from "../../../lib/i18n";
+import { cx } from "../../../lib/cx";
+import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatDateShort, formatMoment } from "../../../lib/time";
 import { useNotes, type NoteItem } from "../../../offline";
@@ -114,19 +115,30 @@ export function NoteFacts({
 	periods: LedgerState["periods"];
 }) {
 	const t = useT(notesMessages);
+	const locale = useLocale();
 	// 書いた日時は、営業日ではなく暦の日時で示す（27:34 ではなく翌日の 3:34）
-	const at = (ms: number) => formatMoment(ms, date, { timeZone, dayEndHour: 24 });
+	const at = (ms: number) => formatMoment(ms, date, { timeZone, dayEndHour: 24 }, locale);
 	const when = at(note.createdMs);
 	const facts = [
 		note.authorName ? t("wroteAt", { name: note.authorName, when }) : t("wroteAtUnnamed", { when }),
 		note.updatedMs > note.createdMs && t("edited", { when: at(note.updatedMs) }),
 		periods.find((period) => period.id === note.servicePeriodId)?.name,
-		note.showUntil && note.showUntil !== note.serviceDate && t("shownUntil", { date: formatDateShort(note.showUntil) }),
+		note.showUntil &&
+			note.showUntil !== note.serviceDate &&
+			t("shownUntil", { date: formatDateShort(note.showUntil, locale) }),
 	];
 	return <>{facts.filter(Boolean).join("・")}</>;
 }
 
-export function ReadButton({ note, size }: { note: NoteItem; size?: ButtonProps["size"] }) {
+export function ReadButton({
+	note,
+	size,
+	isInline,
+}: {
+	note: NoteItem;
+	size?: ButtonProps["size"];
+	isInline?: boolean;
+}) {
 	const t = useT(notesMessages);
 	const { can } = useStore();
 	const notes = useNotes();
@@ -145,7 +157,11 @@ export function ReadButton({ note, size }: { note: NoteItem; size?: ButtonProps[
 		if (reader) await notes.markRead(note.id, reader.name);
 	};
 	return (
-		<Button size={size} className="shrink-0" onClick={() => void read()}>
+		<Button
+			size={size}
+			variant={isInline ? "quiet" : undefined}
+			className={cx("shrink-0", isInline && "px-2! text-link!")}
+			onClick={() => void read()}>
 			{t("markRead")}
 		</Button>
 	);

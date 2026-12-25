@@ -1,4 +1,5 @@
 /** 台帳の部品。リスト・フロア・組み込み（embed）・予約の画面もここから使う */
+export { AllergyTag } from "./AllergyTag";
 export { bookedOf, seatingTodo } from "./booked";
 export { floorAt, type FloorTable } from "./floor";
 export { FloorMap, floorMessages } from "./FloorMap";

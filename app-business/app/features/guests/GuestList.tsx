@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import {
 	Button,
 	ChipGroup,
@@ -35,6 +36,8 @@ const COUNT_LIMIT = 1000;
 export function GuestListView() {
 	const t = useT(guestMessages);
 	const filterName = useT(filterMessages);
+	const filters = (["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }));
+	const isPhone = useIsPhone();
 	const sortName = useT(sortMessages);
 	const { store, can, isDemo } = useStore();
 	const navigate = useNavigate();
@@ -117,10 +120,25 @@ export function GuestListView() {
 			<div className="flex flex-col gap-3">
 				<FilterBar className="px-3 py-2">
 					<SearchField label={t("search")} value={text} onChange={setText} className="min-w-[min(100%,20rem)] flex-1" />
+					{/* 9 件の選択肢を並べると、スマートフォンでは 4 段になり、顧客の一覧が画面の外へ下がる */}
+					{isPhone && (
+						<Select
+							className="w-full"
+							look="filter"
+							aria-label={t("filter")}
+							value={filter ?? "all"}
+							onChange={(next) => change({ filter: next === "all" ? null : next })}
+							options={filters.map(({ value, label }) => ({
+								value,
+								label: value === "all" ? t("filterAll", { label }) : label,
+							}))}
+						/>
+					)}
 					{!isComparing && (
 						<div className="flex gap-2 max-md:w-full max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1">
 							{first && first.tags.length > 0 && (
 								<Select
+									look="filter"
 									aria-label={t("tag")}
 									value={tag ?? ""}
 									onChange={(next) => change({ tag: next || null })}
@@ -131,6 +149,7 @@ export function GuestListView() {
 								/>
 							)}
 							<Select
+								look="filter"
 								aria-label={t("sort")}
 								value={sort}
 								onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
@@ -139,16 +158,15 @@ export function GuestListView() {
 						</div>
 					)}
 				</FilterBar>
-				<div className="-mx-gutter overflow-x-auto px-gutter">
+				{!isPhone && (
 					<ChipGroup<GuestFilter | "all">
 						label={t("filter")}
 						look="filter"
-						className="max-md:flex-nowrap!"
 						value={filter ?? "all"}
 						onChange={(next) => change({ filter: next === "all" ? null : next })}
-						options={(["all", ...GUEST_FILTERS] as const).map((value) => ({ value, label: filterName(value) }))}
+						options={filters}
 					/>
-				</div>
+				)}
 				{isComparing ? (
 					<DuplicateGroups />
 				) : (
@@ -199,11 +217,17 @@ export function GuestListView() {
 									}
 									onRowClick={(guest) => void navigate(`/app/${store.id}/guests/${guest.id}`)}
 									columns={[
-										{ key: "name", header: t("name"), isTitle: true, cell: (guest) => <NameCell guest={guest} /> },
+										{
+											key: "name",
+											header: t("name"),
+											isTitle: true,
+											width: "31%",
+											cell: (guest) => <NameCell guest={guest} />,
+										},
 										{
 											key: "phone",
 											header: t("phone"),
-											width: "96px",
+											width: "15%",
 											cell: (guest) =>
 												guest.phoneLast4 ? (
 													t("phoneLast4", { digits: guest.phoneLast4 })
@@ -215,13 +239,13 @@ export function GuestListView() {
 											key: "visits",
 											header: t("visits"),
 											align: "right",
-											width: "88px",
+											width: "11%",
 											cell: (guest) => t("visitCount", { n: guest.visitCount }),
 										},
 										{
 											key: "last",
 											header: t("lastVisit"),
-											width: "168px",
+											width: "19%",
 											cell: (guest) =>
 												guest.lastVisitMs === null ? <Muted>{t("never")}</Muted> : ofMs(guest.lastVisitMs, true),
 										},

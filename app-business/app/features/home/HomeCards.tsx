@@ -1,5 +1,5 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -8,19 +8,28 @@ import { Arrow, MetricCard, MetricCards, Pill } from "../../ui";
 import type { Attention } from "../inbox/attention";
 import { homeMessages } from "./messages";
 import { weakDaysOf } from "./SuggestionPanel";
-import type { DaySummary } from "./today";
+import { hoursOf, peakOf, type DaySummary } from "./today";
 import { firstFull, type useStoreHome } from "./useStoreHome";
-import { WeekBars } from "./WeekBars";
+import { WeekBars, WeekTrend } from "./WeekBars";
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
+/**
+ * その日の予約・要対応・今後 7 日間・掲載の 4 枚。
+ *
+ * 【設計】スマートフォンでは «その日» の 2 枚と «今後» の 2 枚に分け、間に要対応の予約を置く。
+ * 4 枚を先に並べると、対応する予約が最初の画面に 1 件も入らない。
+ */
 export function HomeCards({
+	part,
 	state,
 	today,
 	summary,
 	attention,
 	remote: { home, calendar },
 }: {
+	/** 省くと 4 枚とも出す */
+	part?: "day" | "ahead";
 	state: LedgerState;
 	today: string;
 	summary: DaySummary;
@@ -44,6 +53,9 @@ export function HomeCards({
 		home.isError && !home.data && !isOffline ? { label: t("reload"), onClick: () => void home.refetch() } : null;
 
 	const due = attention.filter((one) => one.isDueToday).length;
+	const overdue = isToday ? attention.filter((one) => one.isOverdue).length : 0;
+	const load = useMemo(() => hoursOf(state), [state]);
+	const peak = load && peakOf(load.hours, "inHouse");
 	const upcoming = home.data?.upcoming ?? [];
 	const people = sum(upcoming.map((one) => one.people));
 	const usual = upcoming.every((one) => one.usualPeople !== null) ? sum(upcoming.map((one) => one.usualPeople!)) : null;
@@ -51,7 +63,7 @@ export function HomeCards({
 	const weakDays = weakDaysOf(upcoming);
 	const [weak] = weakDays;
 	const closed = upcoming.find((one) => one.isClosed);
-	// 人数と休業日はグラフに書いてある。言葉では、対応を考える日を 1 つだけ示す
+	// 対応を考える日を 1 つだけ示す
 	const weekNote = full
 		? t("full", { date: short(full) })
 		: weak
@@ -66,30 +78,34 @@ export function HomeCards({
 			})
 		: "";
 	const canAnalyze = can("analytics:read");
-	return (
-		<MetricCards label={t("metrics")}>
+	const dayCards = (
+		<>
 			<MetricCard
-				label={isToday ? t("booked") : t(isPast ? "visitedOn" : "bookedOn", { date })}
+				label={isToday ? t("booked") : t("bookedOn", { date })}
 				value={summary.groups.toLocaleString("en-US")}
 				unit={t("groupsUnit")}
 				pill={<Pill>{t("people", { n: summary.people })}</Pill>}
 				note={
-					isPast ? (
+					<>
 						<span className="flex flex-wrap gap-x-2.5">
-							<span className="whitespace-nowrap">{t("visitedBooked", { n: summary.groups - summary.walkIns })}</span>
-							<span className="whitespace-nowrap">{t("visitedWalkIns", { n: summary.walkIns })}</span>
-						</span>
-					) : (
-						<>
-							<span className="flex flex-wrap gap-x-2.5">
-								<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>
+							<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>
+							{!isPast && (
 								<span className={cx("whitespace-nowrap", summary.unassigned > 0 && "font-medium text-alert")}>
 									{t("unassigned", { n: summary.unassigned })}
 								</span>
+							)}
+						</span>
+						{summary.walkIns.groups > 0 && <span className="block">{t("walkIns", summary.walkIns)}</span>}
+						{/* 1024px 以上では、隣の «時間帯別の予約» が最初の画面に入る */}
+						{peak && (
+							<span className="mt-1 block lg:hidden">
+								{t("busiest")}{" "}
+								<span className="font-medium whitespace-nowrap text-ink-2">
+									{t("busiestAt", { hour: t("hourSlot", { n: String(peak.hour) }), n: peak.inHouse })}
+								</span>
 							</span>
-							{summary.walkIns > 0 && <span className="block">{t("walkIns", { n: summary.walkIns })}</span>}
-						</>
-					)
+						)}
+					</>
 				}
 				link={{ to: `${root}/ledger${day}`, label: t("openLedger") }}
 			/>
@@ -112,20 +128,30 @@ export function HomeCards({
 						t("dueNone")
 					) : (
 						<>
-							{t("dueToday")} <strong className="font-bold text-alert">{t("dueCount", { n: due })}</strong>{" "}
-							{t("dueTodayEnd")}
+							<span className="block">
+								{t("dueToday")} <strong className="font-bold text-alert">{t("dueCount", { n: due })}</strong>{" "}
+								{t("dueTodayEnd")}
+							</span>
+							{overdue > 0 && <span className="block font-medium text-alert">{t("overdue", { n: overdue })}</span>}
 						</>
 					)
 				}
 				link={{ to: `${root}/inbox`, label: t("openInbox") }}
 			/>
+		</>
+	);
+	const weakOnes = new Set(weakDays.map((one) => one.date));
+	const aheadCards = (
+		<>
 			<MetricCard
 				label={t("week")}
+				isWideOnPhone
 				isLoading={home.isPending}
 				value={home.data ? people.toLocaleString("en-US") : "—"}
 				unit={home.data && t("peopleUnit")}
 				pill={home.data && <Change value={people} base={usual} />}
-				chart={home.data && <WeekBars days={upcoming} weak={new Set(weakDays.map((one) => one.date))} />}
+				graph={home.data && <WeekTrend days={upcoming} weak={weakOnes} />}
+				detail={home.data && <WeekBars days={upcoming} weak={weakOnes} />}
 				note={!home.data ? missing : <Lines>{[t(usual === null ? "usualShort" : "vsUsual"), weekNote]}</Lines>}
 				retry={retry}
 				link={{ to: `${root}/ledger/calendar`, label: t("openCalendar") }}
@@ -134,6 +160,7 @@ export function HomeCards({
 				(home.data && !discovery ? (
 					<MetricCard
 						label={t("shown")}
+						isWideOnPhone
 						value="—"
 						note={t("notLinked")}
 						link={can("store_profile:write") ? { to: `${root}/page`, label: t("openPage") } : undefined}
@@ -141,6 +168,7 @@ export function HomeCards({
 				) : (
 					<MetricCard
 						label={t("shown")}
+						isWideOnPhone
 						isLoading={home.isPending}
 						value={discovery ? discovery.impressions.toLocaleString("en-US") : "—"}
 						unit={discovery ? t("timesUnit") : undefined}
@@ -150,8 +178,13 @@ export function HomeCards({
 							discovery ? (
 								<Lines>
 									{[
-										`${span}${discovery.previousImpressions === null ? "" : `・${t("vsLastWeek")}`}`,
-										t("pageViews", { n: discovery.pageViews }),
+										[
+											discovery.previousImpressions !== null && t("vsLastWeek"),
+											t("pageViews", { n: discovery.pageViews }),
+										]
+											.filter(Boolean)
+											.join("・"),
+										span,
 									]}
 								</Lines>
 							) : (
@@ -162,6 +195,12 @@ export function HomeCards({
 						link={{ to: `${root}/analytics/discovery`, label: t("openDiscovery") }}
 					/>
 				))}
+		</>
+	);
+	return (
+		<MetricCards label={t(part === "ahead" ? "metricsAhead" : "metrics")}>
+			{part !== "ahead" && dayCards}
+			{part !== "day" && aheadCards}
 		</MetricCards>
 	);
 }

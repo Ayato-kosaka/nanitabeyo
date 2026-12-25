@@ -2,6 +2,7 @@
 export { Button, IconButton, LinkButton, type ButtonProps } from "./Button";
 export { Checkbox, RadioList, Select, Switch, type Option } from "./Choice";
 export { Activity, ActivityLegend, type ActivityItem, type ActivityTone } from "./Activity";
+export { BottomBar } from "./BottomBar";
 export { Badge, ChipGroup, ChipMultiGroup, type BadgeTone } from "./Chip";
 export { DateField, MonthGrid, TimeField } from "./DateField";
 export { Field, Input, InputWithUnit, Textarea, controlClass, useFieldProps } from "./Field";
@@ -18,7 +19,7 @@ export { PageTitle } from "./PageTitle";
 export { PinPad } from "./PinPad";
 export { Combobox, SearchField, useDebounced, type ComboboxItem } from "./Search";
 export { Suggestion } from "./Suggestion";
-export { FRAME, PageFrameContext, SurfaceContext, useSurface, type Crumb, type PageFrame } from "./surface";
+export { CHOSEN, FRAME, PageFrameContext, SurfaceContext, useSurface, type Crumb, type PageFrame } from "./surface";
 export { Slider } from "./Slider";
 export { Stepper } from "./Stepper";
 export { LinkTabs, Tabs, type TabItem } from "./Tabs";

@@ -22,7 +22,7 @@ async function inspect(page: Page, project: string, shot: string) {
 }
 
 type State = GuestKind | "error" | "offline" | "forbidden";
-const ERROR = "システムの障害です";
+const ERROR = "システムの障害のため";
 const OFFLINE = "インターネットに接続されていません";
 const FORBIDDEN = /権限/;
 const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [

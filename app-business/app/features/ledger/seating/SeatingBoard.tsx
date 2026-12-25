@@ -102,6 +102,7 @@ export function useSeatingLead(state: LedgerState): string {
 
 export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: number }) {
 	const t = useT(seatingMessages);
+	const locale = useLocale();
 	const { store, can } = useStore();
 	const isPhone = useIsPhone();
 	const { connection } = useSyncStatus();
@@ -114,14 +115,12 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 	const minutes = state.settings.freezeMinutesBeforeOpen;
 	const isEmpty = !reservationsOfDay(state).some((row) => isOccupying(row.status)) && changes.length === 0;
 	const canFreeze = can("seating:freeze");
-	const timeline = (
-		<TextLink to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>{t("timeline")}</TextLink>
-	);
+	const timeline = <TextLink to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>{t("timeline")}</TextLink>;
 	const isFrozen = state.day?.state === "frozen";
 	return (
 		<>
 			{isEmpty ? (
-				<EmptyState title={t("empty")} body={t("emptyBody")} />
+				<EmptyState title={t("empty", { date: formatDate(state.serviceDate, locale) })} body={t("emptyBody")} />
 			) : (
 				<>
 					<LooseList state={state} nowMs={nowMs} />
@@ -163,7 +162,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 				</>
 			)}
 			{canFreeze && (
-				<Section title={t("mode")} description={t("modeNote")} className="max-w-[640px]">
+				<Section title={t("mode")} description={t("modeNote")}>
 					<RadioList
 						label={t("mode")}
 						value={state.settings.freezeMode}

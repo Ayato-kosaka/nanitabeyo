@@ -8,6 +8,7 @@ import { IconButton } from "./Button";
 import { Select, type Option } from "./Choice";
 import { filterButton } from "./FilterBar";
 import { uiMessages } from "./messages";
+import { CHOSEN } from "./surface";
 
 const monthStart = (date: string) => `${date.slice(0, 7)}-01`;
 const addMonths = (date: string, count: number) => {
@@ -95,10 +96,10 @@ export function MonthGrid({
 							aria-current={date === today ? "date" : undefined}
 							onClick={() => onSelect(date)}
 							className={cx(
-								"flex min-h-tap min-w-tap flex-col items-center justify-center rounded-m text-body",
+								"flex min-h-tap min-w-tap flex-col items-center justify-center rounded-m border border-transparent text-body",
 								"hover-fine:bg-surface-2 disabled:text-ink-disabled",
 								isOutside && !isSelected && "text-ink-3",
-								isSelected && "bg-pick font-bold text-on-pick hover-fine:bg-pick",
+								isSelected && cx(CHOSEN, "border-link!"),
 								date === today && !isSelected && "font-bold underline underline-offset-4",
 							)}>
 							{Number(date.slice(8))}

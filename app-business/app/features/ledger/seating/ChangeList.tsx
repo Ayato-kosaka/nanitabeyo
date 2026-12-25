@@ -100,7 +100,8 @@ function ChangeRow({
 				</span>
 				<span className="truncate text-note text-ink-3 @max-[760px]:hidden">{t(whyOf(change))}</span>
 			</button>
-			<span className="flex gap-2 @max-[560px]:ml-auto @max-[560px]:pb-1">
+			{/* 元に戻せない行でも幅を変えない。行ごとに変わると、左の列の位置がそろわない */}
+			<span className="flex justify-end gap-2 @max-[560px]:ml-auto @max-[560px]:pb-1 @min-[560px]:w-44">
 				{commands.length > 0 && (
 					<Button aria-label={t("revertLabel", { name })} onClick={() => void revert()}>
 						{t("revert")}

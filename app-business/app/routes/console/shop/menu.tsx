@@ -259,6 +259,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 								<div className="flex flex-wrap gap-2">
 									<SearchField label={t("search")} value={text} onChange={setText} className="min-w-48 flex-1" />
 									<Select
+										look="filter"
 										aria-label={t("filterLabel")}
 										className="w-52 max-sm:w-full"
 										options={(Object.keys(FILTERS) as Filter[]).map((value) => ({

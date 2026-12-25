@@ -1,4 +1,5 @@
 import type { HomeChange } from "@shared/contracts/home";
+import { tableIdsOf } from "@shared/domain/ledger/select";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { addDays, toServiceTime } from "@shared/domain/serviceDate";
 import { useLocale, useT } from "../../lib/i18n";
@@ -14,7 +15,7 @@ import {
 	TextLink,
 	type ActivityTone,
 } from "../../ui";
-import { sourceMessages, useGuestLabel } from "../ledger";
+import { sourceMessages, tableNames, useGuestLabel } from "../ledger";
 import { linesOf } from "../ledger/detail/history";
 import { detailMessages } from "../ledger/detail/messages";
 import { changeMessages, homeMessages } from "./messages";
@@ -50,7 +51,8 @@ const sentenceOf = ({ kind, actor }: HomeChange): Sentence =>
 export function ChangesPanel({
 	state,
 	nowMs,
-	changes,
+	changes: all,
+	limit,
 	error,
 	onRetry,
 }: {
@@ -58,6 +60,7 @@ export function ChangesPanel({
 	nowMs: number;
 	/** 読み終えるまでは null */
 	changes: readonly HomeChange[] | null;
+	limit: number;
 	error: unknown;
 	onRetry: () => void;
 }) {
@@ -69,6 +72,7 @@ export function ChangesPanel({
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
 	const { timeZone, settings } = state;
+	const changes = all && all.slice(0, limit);
 
 	// 記録した日時は、営業日ではなく暦の日時で書く（25:10 ではなく翌日の 1:10）
 	const dayOf = (ms: number) => toServiceTime(new Date(ms), timeZone, 24).serviceDate;
@@ -79,6 +83,12 @@ export function ChangesPanel({
 		if (day === today) return t("todayAt", { time });
 		if (day === addDays(today, -1)) return t("yesterdayAt", { time });
 		return joinDateTime(formatMonthDay(day, locale), time);
+	};
+	/** 配席を解除した記録には、いまの卓を添える。自動で再び配席された記録は、履歴に出さないため */
+	const tableOf = ({ id, tables }: HomeChange["reservation"]) => {
+		const own = state.reservations[id];
+		const names = own ? tableNames(state, tableIdsOf(state, id)) : tables.join("+");
+		return names ? t("tableNow", { table: names }) : t("tableNone");
 	};
 	const noteOf = ({ kind, changes: fields, reservation }: HomeChange) => {
 		const lines = kind === "changed" ? linesOf(fields, state, locale) : [];
@@ -100,7 +110,10 @@ export function ChangesPanel({
 			),
 			t("people", { n: reservation.partySize }),
 			reservation.sourceMedia ?? source(reservation.source),
-		].join("・");
+			kind === "table_unassigned" && tableOf(reservation),
+		]
+			.filter(Boolean)
+			.join("・");
 	};
 	return (
 		<Panel

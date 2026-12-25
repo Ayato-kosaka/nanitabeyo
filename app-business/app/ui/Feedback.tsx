@@ -64,14 +64,24 @@ export function SkeletonRows({ count = 6 }: { count?: number }) {
 	);
 }
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+/** 読み込めなかった画面。題に «できないこと»、本文に次の操作を書く */
+export function ErrorState({
+	error,
+	onRetry,
+	title,
+}: {
+	error: unknown;
+	onRetry?: () => void;
+	/** 何が表示できないか。省くと、画面全体を指す文にする */
+	title?: string;
+}) {
 	const t = useT(uiMessages);
 	const isOffline = isApiError(error) && error.kind === "offline";
 	const isServer =
 		isApiError(error) && (error.kind === "server" || error.kind === "timeout" || error.kind === "maintenance");
 	return (
 		<EmptyState
-			title={t("errorTitle")}
+			title={title ?? t("errorTitle")}
 			body={
 				isOffline
 					? t("errorOffline")

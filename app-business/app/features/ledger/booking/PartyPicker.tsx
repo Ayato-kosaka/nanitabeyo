@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
-import { Stepper } from "../../../ui";
+import { CHOSEN, Stepper } from "../../../ui";
 import { bookingMessages } from "./messages";
 
 const QUICK = [1, 2, 3, 4, 5, 6, 7];
@@ -13,16 +13,12 @@ export function PartyPicker({ value, onChange }: { value: number; onChange: (val
 	const isStepper = isMany || value > QUICK.length;
 	const cell = (isOn: boolean) =>
 		cx(
-			"min-h-tap border-l border-line-input text-section font-bold first:border-l-0",
-			// 橙は «予約を入れる» だけに使う。選んだ印まで橙にすると、次に押す所が分からなくなる
-			isOn ? "bg-pick text-on-pick" : "bg-surface text-ink hover-fine:bg-surface-2",
+			"relative -ml-px min-h-tap border text-section first:ml-0 first:rounded-l-m last:rounded-r-m",
+			isOn ? cx("z-1", CHOSEN) : "border-line-input bg-surface font-medium text-ink hover-fine:bg-surface-2",
 		);
 	return (
 		<div className="flex flex-col gap-2">
-			<div
-				role="group"
-				aria-label={t("partySize")}
-				className="grid grid-cols-8 overflow-hidden rounded-m border border-line-input">
+			<div role="group" aria-label={t("partySize")} className="grid grid-cols-8">
 				{QUICK.map((count) => (
 					<button
 						key={count}

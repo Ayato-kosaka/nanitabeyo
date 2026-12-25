@@ -78,9 +78,10 @@ export default function FloorScreen() {
 	return (
 		<div className="flex h-full flex-col">
 			{(areas.length > 1 || loose.length > 0) && (
-				<div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-3 py-1.5">
+				<div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-4 py-1.5">
 					{areas.length > 1 && (
 						<ChipGroup
+							look="filter"
 							label={t("areas")}
 							value={area?.id ?? null}
 							onChange={setAreaId}

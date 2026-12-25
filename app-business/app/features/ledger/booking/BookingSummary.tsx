@@ -13,7 +13,7 @@ export function BookingSummary({ booking }: { booking: NewBooking }) {
 	const { view } = booking;
 	if (!view) return null;
 	return (
-		<p data-testid="booking-summary" className="basis-full px-1 font-semibold">
+		<p data-testid="booking-summary" className="basis-full font-semibold">
 			{t("summary", {
 				date: formatDate(booking.date, locale),
 				time: formatMinute(view.draft.minute),

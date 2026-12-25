@@ -1,9 +1,9 @@
 import { seatingTodo, visualStatusOf } from "../ledger";
-import { reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
+import { conflictsAt, isAutoMovable, occupiedRange, reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
 import type { InboxItem, InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import type { BadgeTone } from "../../ui";
-import { kindOf, SECTIONS, type AttentionKind } from "./sections";
+import { idsIn, isInHouse, kindOf, SECTIONS, type AttentionKind } from "./sections";
 
 export type Attention = {
 	key: string;
@@ -13,14 +13,18 @@ export type Attention = {
 	items: readonly InboxItem[];
 	/** 対象の予約。その日の台帳に無い予約（ほかの日の予約）は null */
 	row: Reservation | null;
-	/** occupied のとき、卓を使用中の予約と、その卓 */
+	/** occupied と、どちらの組も着席中の overlap のとき、先に卓を使用している予約と、その卓 */
 	seated?: { row: Reservation; tableId: string };
-	/** reseated のとき、確認後に変わった予約の件数 */
+	/** reseated は確認後に変わった予約の件数、freeze_confirm は卓が未確定の予約の組数 */
 	count?: number;
 	/** いつまでに対応するか。承認待ちは回答期限、来店の前に対応するものは来店時刻。時刻が決まっていなければ null */
 	dueMs: number | null;
 	/** 本日の営業日が終わるまでに対応するもの。期限を過ぎたものも含む */
 	isDueToday: boolean;
+	/** 対応する時刻を過ぎたもの */
+	isOverdue: boolean;
+	/** 来店済みで、席の用意を待っている */
+	isWaiting: boolean;
 };
 
 const MINUTE = 60_000;
@@ -41,7 +45,8 @@ export type StartOf = (reservationId: string) => number | null | undefined;
  * 【設計】
  * - 受信した項目（承認待ち・席の重複・通知の未達など）と、その日の台帳から分かるもの（未到着・使用中・未配席）を合わせる
  * - 1 組の予約は 1 件と数える。同じ予約に項目が 2 つあれば、種別を並べて 1 行にする
- * - 本日期限（期限を過ぎたものを含む）→ 明日以降・期限なしの順に、それぞれ期限の早い順に並べる
+ * - 対応する時刻を過ぎたもの → 本日中 → 明日以降・期限なしの順に、それぞれ期限の早い順に並べる。来店済みで待っている組は先頭に置く
+ * - 席の重複のうち、相手が着席中のものは «卓が使用中» として扱う（行う操作が同じため）
  * - 店舗を開く前の一覧と切り替えは、API が同じ条件で数える（api の attention-count.ts）。条件を変えるときは両方を直す
  * - 権限によって件数を変えない。閲覧のみの担当者にも、店長が見る件数と同じ件数を出す
  * - 本日以外の日付では、その日の予約に関するものだけに限る
@@ -56,12 +61,19 @@ export function attentionOf(
 	const found: Found[] = [];
 	for (const item of inboxAttention(state)) {
 		const row = own.get(item.reservationId ?? "") ?? null;
-		if (isToday || row) found.push({ kind: kindOf(item), item, row });
+		if (item.kind === "freeze_confirm" && item.payload.serviceDate === state.serviceDate) {
+			const count = unsettledOf(state, nowMs).length;
+			if (count > 0) found.push({ kind: "freeze_confirm", item, row: null, count });
+			continue;
+		}
+		if (!isToday && !row) continue;
+		const seated = item.kind === "overlap" && row ? keeperOf(state, item, row) : undefined;
+		found.push({ kind: seated && !isInHouse(row!) ? "occupied" : kindOf(item), item, row, seated });
 	}
 	const reported = (row: Reservation, ...kinds: AttentionKind[]) =>
 		found.some((one) => one.row?.id === row.id && kinds.includes(one.kind));
 
-	const seated = rows.filter((row) => row.status === "seated" || row.status === "paid");
+	const seated = rows.filter(isInHouse);
 	const blocked = new Set<string>();
 	for (const row of rows) {
 		if (row.status === "requested" && !reported(row, "request")) found.push({ kind: "request", item: null, row });
@@ -71,7 +83,7 @@ export function attentionOf(
 		const before = tableId && usedBy(tableId);
 		if (!before) continue;
 		blocked.add(row.id);
-		found.push({ kind: "occupied", item: null, row, seated: { row: before, tableId } });
+		if (!reported(row, "occupied")) found.push({ kind: "occupied", item: null, row, seated: { row: before, tableId } });
 	}
 	for (const row of rows) {
 		// 卓が空かずに待たせている予約は «未到着» ではない
@@ -96,25 +108,56 @@ export function attentionOf(
 		.map(([key, group]): Attention => {
 			const sorted = group.toSorted((a, b) => rankOf(a.kind) - rankOf(b.kind));
 			const dues = sorted.map((one) => dueOf(one, startOf)).filter((ms) => ms !== null);
+			const { row } = sorted[0]!;
+			const isWaiting = !!row && isLeftWaiting(row) && sorted.some((one) => NEEDS_TABLE.has(one.kind));
+			// 予約の時刻より早く来店した組も、来店した時刻から待っている
+			if (isWaiting) dues.push(row.arrivedMs!);
 			const dueMs = dues.length > 0 ? Math.min(...dues) : null;
 			return {
 				key,
 				kinds: [...new Set(sorted.map((one) => one.kind))],
 				items: sorted.flatMap((one) => one.item ?? []),
-				row: sorted[0]!.row,
+				row,
 				seated: sorted.find((one) => one.seated)?.seated,
 				count: sorted.find((one) => one.count)?.count,
 				dueMs,
 				isDueToday: dueMs === null ? sorted.some((one) => isUrgent(one, isToday)) : dateOf(dueMs) <= today,
+				isOverdue: dueMs !== null && dueMs <= nowMs,
+				isWaiting,
 			};
 		})
 		.sort(
 			(a, b) =>
+				Number(b.isWaiting) - Number(a.isWaiting) ||
+				Number(b.isOverdue) - Number(a.isOverdue) ||
 				Number(b.isDueToday) - Number(a.isDueToday) ||
 				(a.dueMs ?? Infinity) - (b.dueMs ?? Infinity) ||
 				rankOf(a.kinds[0]!) - rankOf(b.kinds[0]!) ||
 				receivedOf(a) - receivedOf(b),
 		);
+}
+
+/** 来店の登録はあるが、まだ着席していない */
+const isLeftWaiting = (row: Reservation) => row.status === "confirmed" && row.arrivedMs !== null;
+/** 卓が決まるか空くまで、お客様を案内できない種別 */
+const NEEDS_TABLE = new Set<AttentionKind>(["occupied", "overlap", "blocked", "unassigned"]);
+
+/** 確定するまで、自動配席が卓を変更する可能性のある予約 */
+export const unsettledOf = (state: LedgerState, nowMs: number): Reservation[] =>
+	reservationsOfDay(state).filter(
+		(row) => ["hold", "requested", "confirmed"].includes(row.status) && isAutoMovable(state, row, nowMs),
+	);
+
+/** 席の重複の相手のうち、同じ卓に着席中の予約 */
+function keeperOf(state: LedgerState, item: InboxItem, row: Reservation): Attention["seated"] {
+	const tables = tableIdsOf(state, row.id);
+	const found = conflictsAt(state, tables, occupiedRange(state, row), row.partySize, new Set([row.id])).reservationIds;
+	for (const id of idsIn(item.payload, "reservationIds")) {
+		const other = state.reservations[id];
+		const tableId = tableIdsOf(state, id).find((one) => tables.includes(one));
+		if (other && tableId && isInHouse(other) && found.includes(id)) return { row: other, tableId };
+	}
+	return undefined;
 }
 
 type Found = {
@@ -160,15 +203,16 @@ const isUrgent = ({ kind, item }: Found, isToday: boolean) =>
 const RANK: Partial<Record<AttentionKind, number>> = {
 	request: 0,
 	occupied: 1,
-	unassigned: 2,
-	overlap: 2,
-	blocked: 2,
-	late: 3,
-	unattended: 3,
-	unregistered: 4,
-	delivery_failed: 5,
-	payment: 6,
-	duplicate: 7,
+	// 重複した予約を統合すると、卓を選ぶ必要が無くなることがある
+	duplicate: 2,
+	unassigned: 3,
+	overlap: 3,
+	blocked: 3,
+	late: 4,
+	unattended: 4,
+	unregistered: 5,
+	delivery_failed: 6,
+	payment: 7,
 };
 const rankOf = (kind: AttentionKind) => RANK[kind] ?? 8;
 const receivedOf = ({ items }: Attention) => items[0]?.createdMs ?? 0;

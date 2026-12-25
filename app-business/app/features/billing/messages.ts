@@ -62,7 +62,7 @@ export const billingMessages = defineMessages(
 		check_verified: "店舗の本人確認が完了している",
 		check_hours_days: "今後 {n}日間の営業時間が登録されている",
 		check_menu_items: "価格を記載したメニューが {n}品以上ある",
-		check_photos: "写真が {n} 枚以上ある",
+		check_photos: "写真が {n}枚以上ある",
 		check_fresh_days: "店舗情報を {n}日以内に更新または確認している",
 		check_pos_days: "レジ（POS）から会計データを継続して受信している",
 		now_hours_days: "現在 {n}日分",

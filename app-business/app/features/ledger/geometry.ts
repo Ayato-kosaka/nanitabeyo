@@ -21,7 +21,8 @@ export function zoomsFor(space: number, axis: Pick<Axis, "startMinute" | "endMin
 }
 export const LANE_HEIGHT = 52;
 export const CARD_HEIGHT = 44;
-export const HEAD_HEIGHT = 32;
+/** 時刻の見出し。上の段に «19:00 33名»、下の段に現在時刻を置く。同じ段に置くと、人数に重なって読めない */
+export const HEAD_HEIGHT = 40;
 export const LABEL_WIDTH = 96;
 const UNASSIGNED_ROWS = 2;
 
@@ -63,6 +64,14 @@ export const xOfMinute = (axis: Axis, minute: number) => ((minute - axis.startMi
 export const xOf = (axis: Axis, ms: number) => xOfMinute(axis, minuteAt(axis, ms));
 export const axisWidth = (axis: Axis) => xOfMinute(axis, axis.endMinute);
 export const msOfMinute = (axis: Axis, minute: number) => axis.zeroMs + minute * MINUTE;
+/**
+ * 開いたときに左端に置く時刻。必ず正時にする（途中から始めると、見出しの «19:00» が欠ける）。
+ * 幅の広い画面では 1 時間前から、狭い画面では現在の時刻を含む 1 時間から見せ、これからの予約の幅を残す。
+ */
+export const startMinuteFor = (axis: Axis, nowMs: number, space: number): number => {
+	const hourWidth = (60 / SLOT_MINUTES) * axis.slotWidth;
+	return Math.max(axis.startMinute, floorTo(minuteAt(axis, nowMs) - (space >= hourWidth * 4 ? 60 : 15), 60));
+};
 /** 指の位置 → 刻みに揃えた分 */
 export function minuteOfX(axis: Axis, x: number, step: number): number {
 	const minute = axis.startMinute + (x / axis.slotWidth) * SLOT_MINUTES;

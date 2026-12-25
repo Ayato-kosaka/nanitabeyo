@@ -1,5 +1,5 @@
 import type { StoreHome } from "@shared/contracts/home";
-import type { CalendarDay } from "@shared/domain/ledger/calendar";
+import { isFull, type CalendarDay } from "@shared/domain/ledger/calendar";
 import { addDays } from "@shared/domain/serviceDate";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -71,4 +71,4 @@ const demoHome = (today: string, days: readonly CalendarDay[], generatedMs: numb
 
 /** 満席の時間帯がある日のうち、いちばん近いもの */
 export const firstFull = (days: readonly CalendarDay[]): string | null =>
-	days.find(({ tables, periods }) => tables > 0 && periods.some((period) => period.freeTables === 0))?.date ?? null;
+	days.find(({ tables, periods }) => tables > 0 && periods.some(isFull))?.date ?? null;

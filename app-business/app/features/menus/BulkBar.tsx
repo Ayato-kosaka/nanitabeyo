@@ -2,7 +2,7 @@ import type { MenuItemChange } from "@shared/contracts/menus";
 import { MENU_LABELS, STOCK_STATES, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
-import { Button, Menu } from "../../ui";
+import { BottomBar, Button, Menu } from "../../ui";
 import type { useMenuEditor } from "./api";
 import { menuMessages } from "./messages";
 import { PriceChangeDialog } from "./PriceChangeDialog";
@@ -30,7 +30,7 @@ export function BulkBar({
 			)
 			.then((result) => result.ok && onDone());
 	return (
-		<div className="fixed inset-x-0 bottom-0 z-30 flex animate-sheet-up flex-wrap items-center gap-2 border-t border-line bg-surface px-gutter py-2.5 shadow-e2 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+		<BottomBar isRaised className="flex-wrap">
 			<p aria-live="polite" className="flex-1 text-body font-semibold max-md:basis-1/2">
 				{t("selected", { n: items.length })}
 			</p>
@@ -119,6 +119,6 @@ export function BulkBar({
 			{isPricing && (
 				<PriceChangeDialog items={items} onClose={() => setIsPricing(false)} onApply={(setOf) => apply(setOf)} />
 			)}
-		</div>
+		</BottomBar>
 	);
 }

@@ -41,7 +41,7 @@ export function SyncNotices() {
 	return (
 		<>
 			{rejected.length > 0 && (
-				<div className="no-print flex min-h-10 items-center gap-3 border-b border-danger bg-danger-tint px-4 text-note font-semibold text-danger">
+				<div className="no-print flex min-h-10 items-center gap-3 border-b border-danger bg-danger-tint px-gutter text-note font-semibold text-danger">
 					<p className="flex-1">{t("rejected", { n: rejected.length })}</p>
 					<button
 						type="button"
@@ -87,7 +87,7 @@ function RejectedRow({ item }: { item: QueueItem }) {
 					</p>
 				)}
 				<p className="text-note text-ink-3">
-					{formatDateShort(item.serviceDate)} {formatTime(item.occurredMs, store.timeZone, store.dayEndHour)}{" "}
+					{formatDateShort(item.serviceDate, locale)} {formatTime(item.occurredMs, store.timeZone, store.dayEndHour)}{" "}
 					{item.actor.name}
 				</p>
 				{item.outcome?.reason && (

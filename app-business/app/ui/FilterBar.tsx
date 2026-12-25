@@ -20,7 +20,12 @@ export function FilterBar({
 }) {
 	const t = useT(uiMessages);
 	return (
-		<div className={cx(FRAME, "no-print flex min-h-[52px] flex-wrap items-center gap-2 px-3 py-1.5", className)}>
+		<div
+			className={cx(
+				FRAME,
+				"no-print flex min-h-[52px] flex-wrap items-center gap-2 px-3 py-1.5 pointer-coarse:py-2.5",
+				className,
+			)}>
 			{children}
 			{(onClear || aside) && (
 				<div className="ml-auto flex flex-wrap items-center gap-2">

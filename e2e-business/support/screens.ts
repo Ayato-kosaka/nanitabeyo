@@ -36,7 +36,7 @@ export const SCREENS: readonly Screen[] = [
 		path: "/ledger",
 		see: {
 			no_tables: /卓/,
-			empty: /この日の予約はありません/,
+			empty: /日（.）の予約はありません/,
 			one: /1組/,
 			many: /\d{2}組/,
 			error: ERROR,
@@ -156,8 +156,8 @@ export const SCREENS: readonly Screen[] = [
 		name: "home",
 		path: "",
 		see: {
-			no_tables: /卓を登録すると、予約を受け付けられます/,
-			empty: /この日の予約はありません/,
+			no_tables: /卓名と定員を登録すると、予約を登録できます/,
+			empty: /日（.）の予約はありません/,
 			one: /来店予定/,
 			many: /注意が必要な予約/,
 			error: ERROR,
@@ -169,7 +169,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "ledger-list",
 		path: "/ledger/list",
 		see: {
-			empty: /この日の予約はありません/,
+			empty: /日（.）の予約はありません/,
 			one: /1組/,
 			many: /来店前・着席中/,
 			error: ERROR,
@@ -220,7 +220,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "seating",
 		path: "/seating",
 		see: {
-			empty: /この日の予約はありません/,
+			empty: /日（.）の予約はありません/,
 			one: /配席は未確認です/,
 			many: /変更点/,
 			error: ERROR,

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useLedger, useReasonText } from "../../offline";
-import { Button, ChipGroup, Dialog } from "../../ui";
+import { Button, ChipGroup, CHOSEN, Dialog } from "../../ui";
 import { ledgerMessages } from "./messages";
 import { tableNames, tableSetFor } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
@@ -212,7 +212,7 @@ function ManyTables({ state, reservation, plan, onPick }: ChoicesProps) {
 									onClick={() => setPicked((ids) => (isOn ? ids.filter((id) => id !== table.id) : [...ids, table.id]))}
 									className={cx(
 										"flex min-h-14 w-full flex-col items-center justify-center rounded-m border px-1",
-										isOn ? "border-pick bg-pick text-on-pick" : "border-line-input hover-fine:bg-surface-2",
+										isOn ? CHOSEN : "border-line-input hover-fine:bg-surface-2",
 									)}>
 									<span className="font-bold [overflow-wrap:anywhere]">{table.name}</span>
 									<span className={cx("text-sub", !isOn && "text-ink-3")}>{t("seats", { n: table.maxParty })}</span>

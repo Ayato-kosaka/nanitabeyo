@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { isApiError } from "../../lib/api";
 import type { Change } from "./format";
-import { FRAME, filterButton, Page, TextLink } from "../../ui";
+import { CHOSEN, FRAME, filterButton, Page, TextLink } from "../../ui";
 import { analyticsMessages } from "./messages";
 
 /**
@@ -101,14 +101,9 @@ export const SmallLink = ({ to, children }: { to: string | null; children: React
 export function Delta({ change, className }: { change: Change | null; className?: string }) {
 	const t = useT(analyticsMessages);
 	if (!change) return null;
-	const { direction, tone, text } = change;
+	const { direction, isBad, text } = change;
 	return (
-		<span
-			className={cx(
-				"whitespace-nowrap",
-				tone === "flat" ? "text-ink-3" : tone === "good" ? "font-bold text-good" : "font-bold text-bad",
-				className,
-			)}>
+		<span className={cx("whitespace-nowrap", isBad ? "font-bold text-bad" : "text-ink-3", className)}>
 			{direction !== 0 && (
 				<svg aria-hidden viewBox="0 0 8 6" className="mr-1 inline-block h-1.5 w-2 align-[1px]">
 					<path fill="currentColor" d={direction > 0 ? "M4 0 8 6H0z" : "M4 6 0 0h8z"} />
@@ -127,12 +122,18 @@ export const Headline = ({ value, unit, children }: { value: string; unit: strin
 			{value}
 			<small className="ml-1 text-data font-normal text-ink-3">{unit}</small>
 		</span>
-		{children && <span className="flex flex-wrap gap-x-2 text-sub text-ink-3">{children}</span>}
+		{children && <span className="flex flex-wrap items-center gap-x-2 text-sub text-ink-3">{children}</span>}
 	</div>
 );
 
 /** 名前と値の行 */
-export const Facts = ({ rows, className }: { rows: readonly { name: string; value: string }[]; className?: string }) => (
+export const Facts = ({
+	rows,
+	className,
+}: {
+	rows: readonly { name: string; value: string }[];
+	className?: string;
+}) => (
 	<dl className={className}>
 		{rows.map(({ name, value }) => (
 			<div key={name} className="flex justify-between gap-3 leading-8">
@@ -245,7 +246,7 @@ export function Segment<T extends string>({
 	onChange: (value: T) => void;
 }) {
 	return (
-		<div role="group" aria-label={label} className="inline-flex shrink-0 rounded-m border border-line-btn">
+		<div role="group" aria-label={label} className="inline-flex shrink-0">
 			{options.map((option) => (
 				<button
 					key={option.value}
@@ -253,8 +254,8 @@ export function Segment<T extends string>({
 					aria-pressed={option.value === value}
 					onClick={() => onChange(option.value)}
 					className={cx(
-						"relative h-8 border-line-btn px-3.5 text-note not-last:border-r first:rounded-l-[5px] last:rounded-r-[5px] after:absolute after:inset-x-0 after:-inset-y-1.5 max-md:px-3",
-						option.value === value ? "bg-segment font-bold text-ink" : "text-ink-2 hover-fine:bg-quiet",
+						"relative -ml-px h-8 border px-3.5 text-note first:ml-0 first:rounded-l-m last:rounded-r-m after:absolute after:inset-x-0 after:-inset-y-1.5 max-md:px-3",
+						option.value === value ? cx("z-1", CHOSEN) : "border-line-btn bg-surface text-ink-2 hover-fine:bg-quiet",
 					)}>
 					{option.label}
 				</button>

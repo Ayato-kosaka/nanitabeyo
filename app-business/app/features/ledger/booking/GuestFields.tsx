@@ -80,7 +80,11 @@ export function GuestFields({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<Field label={t("phone")} hint={isPassive ? undefined : t("phoneHint")} error={errors.phone}>
+			<Field
+				label={t("phone")}
+				hint={isPassive ? undefined : t("phoneHint")}
+				error={errors.phone}
+				showOptional={!isPassive}>
 				<Combobox
 					inputMode="tel"
 					text={draft.phone}
@@ -94,7 +98,7 @@ export function GuestFields({
 					onSelect={(item) => pick(byPhone.data, item.value)}
 				/>
 			</Field>
-			<Field label={t("name")} hint={isPassive ? undefined : t("nameHint")} error={errors.name}>
+			<Field label={t("name")} hint={isPassive ? undefined : t("nameHint")} error={errors.name} isRequired={!isPassive}>
 				<Combobox
 					text={draft.name}
 					onTextChange={(name) => {

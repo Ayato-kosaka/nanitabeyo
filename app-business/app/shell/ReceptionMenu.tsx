@@ -19,21 +19,32 @@ export function ReceptionMenu() {
 	const { store, can } = useStore();
 	const today = useToday();
 	const now = useNow();
-	const { state } = useLedgerDay(today);
+	const { state, error } = useLedgerDay(today);
 	const submit = useSubmit();
 	const reasonText = useReasonText();
 	const { connection, syncedMs } = useSyncStatus();
-	if (!state) return null;
+	if (!state) {
+		// 読み込み中と取得できない間も場所を空けない。何も出さないと、受付中なのか停止中なのかを確かめられない
+		return (
+			<span className="flex shrink-0 items-center gap-1.5 px-2 text-note text-ink-3 max-md:hidden">
+				<span aria-hidden className="size-2 shrink-0 rounded-full bg-line-input" />
+				{t(error ? "receptionUnknown" : "receptionLoading")}
+			</span>
+		);
+	}
 	const { webEnabled, webPausedUntilMs } = state.settings;
 	const isPaused = webEnabled && webPausedUntilMs !== null && webPausedUntilMs > now;
 	// 接続が切れている間は、最後に受け取った状態しか分からない。その時刻を添え、色を灰にする
 	const stale = connection !== "online" && syncedMs !== null;
 	const asOf = stale ? t("receptionAsOf", { time: formatTime(syncedMs, store.timeZone, store.dayEndHour) }) : "";
-	const label = !webEnabled
-		? t("receptionOff")
-		: isPaused
-			? t("receptionUntil", { time: formatTime(webPausedUntilMs, store.timeZone, store.dayEndHour) })
-			: t("receptionOn");
+	const until = isPaused ? formatTime(webPausedUntilMs, store.timeZone, store.dayEndHour) : null;
+	const label = !webEnabled ? t("receptionOff") : until ? t("receptionUntil", { time: until }) : t("receptionOn");
+	// 時刻を指定した停止と、設定による停止を、狭い画面でも区別できるようにする
+	const [upper, lower] = !webEnabled
+		? [t("receptionTitleShort"), t("receptionOffShort")]
+		: until
+			? [t("receptionOffShort"), t("receptionUntilShort", { time: until })]
+			: [t("receptionTitleShort"), t("receptionOnShort")];
 	const mark = (
 		<span
 			aria-hidden
@@ -43,7 +54,7 @@ export function ReceptionMenu() {
 			)}
 		/>
 	);
-	// スマートフォンと、台帳の日付が並ぶ iPad の縦では、短い表記にする。読み上げは、いつも全文にする
+	// スマートフォンと、台帳の日付が並ぶ iPad の縦では、2 段の短い表記にする。読み上げは、いつも全文にする
 	const text = (
 		<>
 			<span className="text-note whitespace-nowrap text-ink-2 max-md:sr-only max-lg:group-has-[[data-bar-slot]>*]/bar:sr-only">
@@ -52,16 +63,19 @@ export function ReceptionMenu() {
 			</span>
 			<span
 				aria-hidden
-				className="text-note whitespace-nowrap text-ink-2 md:hidden md:max-lg:group-has-[[data-bar-slot]>*]/bar:inline">
-				{t(webEnabled && !isPaused ? "receptionOnShort" : "receptionOffShort")}
-				{asOf}
+				className="flex flex-col text-left text-sub leading-[15px] whitespace-nowrap text-ink-3 md:hidden md:max-lg:group-has-[[data-bar-slot]>*]/bar:flex">
+				<span className={cx(until && "font-medium text-ink-2")}>{upper}</span>
+				<span className={cx("font-medium text-ink-2", until && "tabular-nums")}>
+					{lower}
+					{asOf}
+				</span>
 			</span>
 		</>
 	);
 	const resume = (
 		<>
 			<span className="max-md:hidden">{t("resumeReception")}</span>
-			<span className="md:hidden">{t("resumeShort")}</span>
+			<span className="text-left leading-[15px] whitespace-pre md:hidden">{t("resumeShort")}</span>
 		</>
 	);
 	if (!webEnabled || !can("reception:pause")) {

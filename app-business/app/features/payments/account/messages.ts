@@ -3,7 +3,7 @@ import { defineMessages } from "../../../lib/i18n";
 export const accountMessages = defineMessages(
 	{
 		title: "受取口座と入金",
-		lead: "お客様のカード決済は、店舗の口座に直接入金されます。会社で 1 つ開設すると、すべての店舗で利用できます。",
+		lead: "お客様のカード決済は、店舗の口座に直接入金されます。会社で 1つ開設すると、すべての店舗で利用できます。",
 		status_none: "未開設",
 		status_pending: "入力中",
 		status_in_review: "審査中",
@@ -11,9 +11,9 @@ export const accountMessages = defineMessages(
 		status_restricted: "新しいカード決済を停止しています",
 		status_disconnected: "決済会社との接続が解除されています",
 		body_none:
-			"口座を開設すると、コース予約でカードの登録を求めたり、無断キャンセルのキャンセル料を請求したりできます。入力は決済会社の画面で行い、10 分ほどで終わります。",
+			"口座を開設すると、コース予約でカードの登録を求めたり、無断キャンセルのキャンセル料を請求したりできます。入力は決済会社の画面で行い、10分ほどで終わります。",
 		body_pending: "下記の項目を決済会社の画面で入力すると、審査に進みます。途中まで入力した内容は保存されています。",
-		body_in_review: "決済会社が内容を確認しています。通常 2〜3 営業日で完了し、この画面に結果が表示されます。",
+		body_in_review: "決済会社が内容を確認しています。通常 2〜3営業日で完了し、この画面に結果が表示されます。",
 		body_active: "「決済・キャンセル規定」の条件に合う予約で、カードの登録を求めます。",
 		body_restricted:
 			"決済会社が追加の確認を求めています。新しい予約はカードなしで受け付けています。返金は通常どおり行えます。",
@@ -39,7 +39,7 @@ export const accountMessages = defineMessages(
 
 		settings: "入金の設定",
 		schedule: "入金のタイミング",
-		scheduleHint: "お客様の決済から 2〜4 営業日後に、銀行へ入金できるようになります。",
+		scheduleHint: "お客様の決済から 2〜4営業日後に、銀行へ入金できるようになります。",
 		schedule_none: "未設定（手動で入金）",
 		scheduleNeeded: "入金のタイミングが未設定です。設定するまで、売上は自動では銀行へ入金されません。",
 		scheduleChoose: "入金のタイミングを設定する",
@@ -51,8 +51,8 @@ export const accountMessages = defineMessages(
 		scheduleHint_monthly: "毎月末日に、入金できる残高を全額入金します。",
 		scheduleSaved: "入金のタイミングを変更しました",
 		stores: "この口座を利用する店舗",
-		storesAll: "すべての店舗（{n} 店舗）",
-		storesSome: "{all} 店舗のうち {n} 店舗",
+		storesAll: "すべての店舗（{n}店舗）",
+		storesSome: "{all}店舗のうち {n}店舗",
 		storesNone: "利用する店舗がありません",
 		storesHint: "対象から外した店舗では、新しい予約でカードの登録を求めません。登録済みのカードはそのまま有効です。",
 		storesSaved: "利用する店舗を変更しました",

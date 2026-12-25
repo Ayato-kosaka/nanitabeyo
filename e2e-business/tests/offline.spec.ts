@@ -28,11 +28,11 @@ test("お試しの店で、通信を切って一回りして、戻すと全部�
 	await context.setOffline(true);
 	const table = await serveGuest(ledger);
 	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 10_000 });
-	await expect(ledger.pending).toHaveText("未送信 4 件");
+	await expect(ledger.pending).toHaveText("未送信 4件");
 
 	await context.setOffline(false);
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
-	await expect(ledger.toast("4 件を送信しました")).toBeVisible();
+	await expect(ledger.toast("4件を送信しました")).toBeVisible();
 	await page.reload();
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
 	expect(await ledger.tableOf(GUEST.name)).toBe(table);
@@ -48,7 +48,7 @@ test("本物の店でも、通信が切れている間の操作が、押した�
 	// 切れたまま開き直しても、送っていない操作は端末に残っている
 	await page.reload();
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left", { timeout: 20_000 });
-	await expect(ledger.pending).toHaveText("未送信 4 件", { timeout: 10_000 });
+	await expect(ledger.pending).toHaveText("未送信 4件", { timeout: 10_000 });
 	expect(store.received).toEqual([]);
 
 	store.isCut = false;
@@ -120,7 +120,7 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 	// 電話で予約を受けた
 	await ledger.create(GUEST);
 	const phoneTable = await ledger.tableOf(GUEST.name);
-	await expect(ledger.pending).toHaveText("未送信 3 件");
+	await expect(ledger.pending).toHaveText("未送信 3件");
 
 	// 同じ時刻に、別の端末が電話予約と同じ卓を使用不可にした
 	const tableId = Object.values(store.state.tables).find((item) => item.name === phoneTable)!.id;
@@ -164,7 +164,7 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	const rowOf = () => Object.values(store.state.reservations).find((row) => row.guestName === GUEST.name);
 	store.isCut = true;
 	await ledger.create(GUEST);
-	await expect(ledger.pending).toHaveText("未送信 1 件");
+	await expect(ledger.pending).toHaveText("未送信 1件");
 
 	// 切断中に、別の端末がすべての卓を 21:30 まで使用不可にした
 	const startMs = Math.floor(store.nowMs() / 60_000) * 60_000;

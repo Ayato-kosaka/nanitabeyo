@@ -3,6 +3,15 @@ import { expect, type Page } from "@playwright/test";
 
 /** WCAG 2.2 の AA まで。色の組み合わせは、明暗のどちらでも見る */
 export async function expectAccessible(page: Page): Promise<void> {
+	// 横から出る面は、動いている間は半透明の幕と重なり、配色の検査に当たる。表示が終わってから検査する
+	await page.evaluate(() =>
+		Promise.all(
+			document
+				.getAnimations()
+				.filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+				.map((animation) => animation.finished.catch(() => {})),
+		),
+	);
 	const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
 	// メニューが開いている間は、後ろへ移れないようにして隠している。axe は窓（dialog）しか見分けない
 	if (await page.getByRole("menu").isVisible()) axe.disableRules("aria-hidden-focus");

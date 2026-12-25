@@ -48,7 +48,7 @@ export function SearchField({
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 				onKeyDown={(event) => event.key === "Escape" && onChange("")}
-				className={cx(controlClass, "pr-11 pl-9")}
+				className={cx(controlClass, "border-line-btn! pr-11 pl-9")}
 			/>
 			{value !== "" && (
 				<button

@@ -207,7 +207,7 @@ test("運営: 保留中の還元を判定し、完了していない請求を確
 	const { sent } = await openOpsBilling(page);
 	await page.goto("/ops/billing");
 	await expect(page.getByText(/単価が設定されていない従量項目があります/)).toBeVisible();
-	await expect(page.getByText(/確定から 17 日が経過しました/)).toBeVisible();
+	await expect(page.getByText(/確定から 17日が経過しました/)).toBeVisible();
 	await inspect(page, info.project.name, "ops");
 	await press(page, "対象外にする");
 	await page.getByRole("alertdialog").getByRole("button", { name: "対象外にする" }).click();

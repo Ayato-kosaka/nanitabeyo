@@ -57,7 +57,7 @@ test("店長の操作は、店長の番号で 1 回だけ通る。押してい�
 	// 店長は途中から来る。何を許すのかが、窓だけで分かること
 	await expect(approval).toContainText("誤登録として削除する");
 	await typePin(approval, "000000");
-	await expect(approval.getByRole("alert")).toContainText("あと 2 回");
+	await expect(approval.getByRole("alert")).toContainText("あと 2回");
 	await typePin(approval, pinOf(manager!));
 	await expect(approval).toBeHidden();
 
@@ -76,7 +76,7 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	await expected(ledger).click();
 	await ledger.panel.getByRole("button", { name: "着席する", exact: true }).click();
 	const factor = page.getByRole("dialog", { name: "二段階認証" });
-	const code = factor.getByLabel("6 桁のコード");
+	const code = factor.getByLabel("6桁のコード");
 	await code.fill("000000");
 	await factor.getByRole("button", { name: "確認する" }).click();
 	await expect(factor).toContainText("コードが正しくありません");

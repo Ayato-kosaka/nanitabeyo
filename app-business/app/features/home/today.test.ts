@@ -1,7 +1,19 @@
+import type { Slot } from "@shared/domain/availability";
 import { describe, expect, it } from "vitest";
 import { attentionOf } from "../inbox/attention";
 import { hm, phone, play } from "../ledger/testing";
-import { careOf, coursesOf, hoursOf, isClosedDay, peakOf, periodsOf, summaryOf, upcomingOf, visitsOf } from "./today";
+import {
+	careOf,
+	coursesOf,
+	hoursOf,
+	isClosedDay,
+	openTimesOf,
+	peakOf,
+	periodsOf,
+	summaryOf,
+	upcomingOf,
+	visitsOf,
+} from "./today";
 
 const now = { isToday: true };
 const kinds = (
@@ -41,7 +53,13 @@ describe("その日の予約", () => {
 	]);
 
 	it("キャンセルした予約を、組数・人数・来店予定に入れない", () => {
-		expect(summaryOf(state)).toEqual({ groups: 3, people: 10, arrived: 0, unassigned: 0, walkIns: 0 });
+		expect(summaryOf(state)).toEqual({
+			groups: 3,
+			people: 10,
+			arrived: 0,
+			unassigned: 0,
+			walkIns: { groups: 0, people: 0 },
+		});
 		expect(upcomingOf(state).map((row) => row.id)).toEqual(["a", "b", "c"]);
 		expect(coursesOf(state)).toEqual([]);
 	});
@@ -52,8 +70,17 @@ describe("その日の予約", () => {
 		expect(periodsOf(seated)).toMatchObject([{ groups: 3, people: 10, inHouse: 1, toCome: 2 }]);
 	});
 
-	it("注意が必要な予約は、アレルギー・記念日・団体・メモのある、退店前の予約だけ", () => {
+	it("ウォークインは予約の組数・人数・来店済みに含めず、分けて数える。在席人数には含める", () => {
+		const walkIn = play([{ type: "walk_in.seat", id: "w", code: "w", partySize: 4 }], state, hm("17:30")).state;
+		expect(summaryOf(walkIn)).toMatchObject({ groups: 3, people: 10, arrived: 0, walkIns: { groups: 1, people: 4 } });
+		expect(periodsOf(walkIn)).toMatchObject([{ groups: 3, people: 10 }]);
+		expect(hoursOf(walkIn)!.hours[0]).toMatchObject({ hour: 17, people: 4, inHouse: 4 });
+	});
+
+	it("注意が必要な予約は、アレルギー・記念日・団体・メモのある、退店前の予約だけ。来店済みの組は後に置く", () => {
 		expect(careOf(state).map((row) => row.id)).toEqual(["a", "c"]);
+		const seated = play([{ type: "reservation.action", id: "a", action: "seat" }], state, hm("18:00")).state;
+		expect(careOf(seated).map((row) => row.id)).toEqual(["c", "a"]);
 	});
 
 	it("過ぎた日の表には、来店済みの予約も時刻順に並べる", () => {
@@ -82,7 +109,8 @@ describe("その日の予約", () => {
 		expect(peakOf(load.hours, "people").hour).toBe(18);
 		// 最初の時刻に来店する組を、すべて合計する
 		expect(load.first).toMatchObject({ groups: 2, people: 5 });
-		expect(load.endMs).toBeGreaterThan(hm("20:00"));
+		expect(load.last).toMatchObject({ groups: 1, people: 6 });
+		expect(load.last.endMs).toBeGreaterThan(hm("20:00"));
 		const tables = Object.values(day.tables).filter((table) => table.isActive);
 		expect(load.seats).toBe(tables.reduce((sum, table) => sum + table.maxParty, 0));
 		expect(load.hours[0]!.freeTables).toBeLessThan(tables.length);
@@ -92,6 +120,31 @@ describe("その日の予約", () => {
 	it("営業する時間帯が無い日は、休業日とする", () => {
 		expect(isClosedDay(state)).toBe(false);
 		expect(isClosedDay({ ...state, periods: [] })).toBe(true);
+	});
+});
+
+describe("2 名の予約を受けられる時刻", () => {
+	const slots = (...open: boolean[]) =>
+		open.map((isAvailable, index) => ({ isAvailable, startMs: hm("18:00") + index * 15 * 60_000 }) as Slot);
+	const at = (text: string) => ({ startMs: hm(text) });
+
+	it("残りの時刻がすべて受付できる・すべて受付できない・途中から受付できるを区別する", () => {
+		expect(openTimesOf(slots(true, true), hm("17:00"))).toEqual({ kind: "all" });
+		expect(openTimesOf(slots(false, false), hm("17:00"))).toEqual({ kind: "none" });
+		expect(openTimesOf(slots(false, false, true, true), hm("17:00"))).toEqual({ kind: "from", ...at("18:30") });
+		// 過ぎた時刻は、受付の可否に数えない
+		expect(openTimesOf(slots(false, true, true), hm("18:05"))).toEqual({ kind: "all" });
+		expect(openTimesOf(slots(true), hm("18:00"))).toBeNull();
+	});
+
+	it("受付できる時刻が途切れるときは、範囲ごとに示す", () => {
+		expect(openTimesOf(slots(true, true, false, true, false), hm("17:00"))).toEqual({
+			kind: "ranges",
+			ranges: [
+				{ ...at("18:00"), endMs: hm("18:15") },
+				{ ...at("18:45"), endMs: hm("18:45") },
+			],
+		});
 	});
 });
 

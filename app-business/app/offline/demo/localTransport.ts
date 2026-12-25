@@ -409,7 +409,7 @@ function demoNotes(today: string, nowMs: number): HandoverNote[] {
 			id: "demo-note-2",
 			serviceDate: addDays(today, -1),
 			showUntil: addDays(today, 2),
-			body: "T4 の椅子 1 脚が修理中です。4 名でご案内する場合は、倉庫の予備の椅子を使用してください。",
+			body: "T4 の椅子 1脚が修理中です。4名でご案内する場合は、倉庫の予備の椅子を使用してください。",
 			isPinned: false,
 			authorName: DEMO_STAFF[1]!.name,
 			createdMs: nowMs - 22 * hour,

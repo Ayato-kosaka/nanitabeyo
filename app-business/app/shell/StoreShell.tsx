@@ -128,7 +128,7 @@ export function frameOf({
 			<LinkTabs
 				label={t("sectionNav")}
 				// 10 項目ある店舗の設定も、1440px で端が切れずに並ぶ間隔にする
-				className={cx("no-print mb-4 h-tap shrink-0 border-b border-line", tabs.length > 9 && "md:gap-7")}
+				className={cx("no-print mb-4 shrink-0 border-b border-line", tabs.length > 9 && "md:gap-7")}
 				items={tabs.map((tab) => ({
 					to: screenPath(tab, storeId) + (screen.section === "insights" ? sharedFilters(search) : ""),
 					label: t(tab.label),

@@ -92,7 +92,7 @@ export const paymentMessages = defineMessages(
 		refund_adjustment: "金額の訂正",
 		refund_party_reduced: "人数の減少",
 		refundConfirm: "{amount}を返金する",
-		refundNote: "お客様のカードに反映されるまで 5〜10 日ほどかかります。返金は取り消せません。",
+		refundNote: "お客様のカードに反映されるまで 5〜10日ほどかかります。返金は取り消せません。",
 		refunded: "{amount}の返金を受け付けました",
 
 		linkTitle: "お客様の支払い画面",

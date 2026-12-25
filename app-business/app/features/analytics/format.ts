@@ -13,13 +13,14 @@ export type Change = {
 	/** 増減の大きさ。向きは direction（▲▼）で示す */
 	text: string;
 	direction: 1 | -1 | 0;
-	tone: "good" | "bad" | "flat";
+	/** 基準を超えて悪化した率（無断キャンセル率など）。通常の増減には色を付けない */
+	isBad: boolean;
 };
 
 /** 比べる値がこれより少ない件数は、割合にすると «2 組 → 4 組» が 100% になるので、差を実数で書く */
 const FEW = 20;
-/** 偶然の範囲の差に色を付けない（率はポイント、件数の少ないものは実数、ほかは割合） */
-const FLAT = { points: 0.5, count: 2, share: 0.03 };
+/** 率がこれ以上（ポイント）悪化したときだけ、赤で示す */
+const BAD_POINTS = 1;
 
 export type Figures = ReturnType<typeof useFigures>;
 /** 数と単位・増減の書き方。どの画面でも同じ桁区切りと言い方にする */
@@ -74,15 +75,16 @@ export function useFigures(currency: string | null = null) {
 				const isShare = unit !== "percent" && (unit === "money" || previous >= FEW);
 				if (previous === 0 && unit === "money") return null;
 				const share = isShare ? size / previous : 0;
-				const [body, isSame, isFlat] =
+				const [body, isSame] =
 					unit === "percent"
-						? [t("points", { n: number(size, 1) }), size < 0.05, size < FLAT.points]
+						? [t("points", { n: number(size, 1) }), size < 0.05]
 						: isShare
-							? [`${number(share * 100, 1)}%`, share < 0.0005, share < FLAT.share]
-							: [text(unit, size), size === 0, size < FLAT.count];
-				if (isSame) return { text: t("same"), direction: 0, tone: "flat" };
+							? [`${number(share * 100, 1)}%`, share < 0.0005]
+							: [text(unit, size), size === 0];
+				if (isSame) return { text: t("same"), direction: 0, isBad: false };
 				const direction = difference > 0 ? 1 : -1;
-				return { text: body, direction, tone: isFlat ? "flat" : direction > 0 === isGoodUp ? "good" : "bad" };
+				const isWorse = direction > 0 !== isGoodUp;
+				return { text: body, direction, isBad: isWorse && unit === "percent" && size >= BAD_POINTS };
 			},
 		};
 	}, [t, locale, currency]);

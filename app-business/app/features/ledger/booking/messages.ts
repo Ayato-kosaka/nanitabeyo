@@ -51,6 +51,9 @@ export const bookingMessages = defineMessages(
 		remove: "{name}を削除する",
 		// ほかに聞くこと
 		more: "コース・席種・記念日など",
+		moreOptional: "すべて任意",
+		groupWhen: "日時・人数・卓",
+		groupGuest: "お客様",
 		moreCount: "{n}件入力済み",
 		course: "コース",
 		addCourse: "コースを追加する",

@@ -113,7 +113,7 @@ export function InboxView({
 /** 受付管理の 1 行。同じ予約の項目は 1 行にまとめる */
 export type InboxGroup = {
 	key: string;
-	attention: Pick<Attention, "kinds" | "isDueToday">;
+	attention: Pick<Attention, "kinds" | "isDueToday" | "count">;
 	entries: readonly [InboxEntry, ...InboxEntry[]];
 };
 const singleOf = (entry: InboxEntry): InboxGroup => ({

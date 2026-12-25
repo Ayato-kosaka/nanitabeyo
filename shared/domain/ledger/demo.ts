@@ -11,6 +11,7 @@
 import { nearestAvailable, type BookingChannel } from "../availability";
 import { japaneseHolidayName } from "../holidays";
 import { addDays, dayOfWeek, toInstant } from "../serviceDate";
+import { TABLE_GAP, tableSizeOf } from "../tableSize";
 import { dueCommands } from "./clock";
 import type { CourseOrder, LedgerCommand, ReservationDetails } from "./commands";
 import { decide, type LedgerContext } from "./decide";
@@ -115,65 +116,68 @@ const seatTypeIds = {
 	room: demoId("seat:room"),
 	terrace: demoId("seat:terrace"),
 };
+/** 卓を 1 段ずつ左から並べる。大きさは、店舗の設定で卓を追加したときと同じ */
+const row = (posY: number, items: readonly Omit<TableInput, "posX" | "posY" | "width" | "height">[]): TableInput[] => {
+	let posX = 0;
+	return items.map((item) => {
+		const table = { ...item, posX, posY, ...tableSizeOf(item.maxParty, item.shape) };
+		posX += table.width + TABLE_GAP;
+		return table;
+	});
+};
 const tableInputs: readonly TableInput[] = [
-	{ name: "T1", minParty: 1, maxParty: 2, posX: 60, posY: 60, width: 110, height: 90 },
-	{ name: "T2", minParty: 1, maxParty: 2, posX: 230, posY: 60, width: 110, height: 90 },
-	{ name: "T3", minParty: 1, maxParty: 2, posX: 400, posY: 60, width: 110, height: 90 },
-	{ name: "T4", minParty: 1, maxParty: 4, posX: 60, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T5", minParty: 1, maxParty: 4, posX: 260, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T6", minParty: 1, maxParty: 4, posX: 460, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T7", minParty: 1, maxParty: 4, posX: 660, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T8", minParty: 3, maxParty: 6, posX: 60, posY: 440, width: 210, height: 130, priority: 110 },
-	{ name: "T9", minParty: 3, maxParty: 6, posX: 340, posY: 440, width: 210, height: 130, priority: 110 },
-	{
-		name: "C",
-		minParty: 1,
-		maxParty: 7,
-		posX: 640,
-		posY: 60,
-		width: 440,
-		height: 70,
-		seatTypeId: seatTypeIds.counter,
-		isShared: true,
-		shape: "counter",
-		priority: 300,
-	},
-	...["G1", "G2"].map((name, i) => ({
-		name,
-		minParty: 1,
-		maxParty: 4,
-		posX: 900,
-		posY: 230 + i * 210,
-		width: 130,
-		height: 130,
-		seatTypeId: seatTypeIds.terrace,
-		shape: "round" as const,
-		priority: 200,
-	})),
-	{
-		name: "個室A",
-		minParty: 4,
-		maxParty: 10,
-		posX: 80,
-		posY: 80,
-		width: 360,
-		height: 200,
-		seatTypeId: seatTypeIds.room,
-		areaId: areaIds.room,
-		priority: 400,
-	},
-	{
-		name: "個室B",
-		minParty: 2,
-		maxParty: 6,
-		posX: 540,
-		posY: 80,
-		width: 260,
-		height: 200,
-		seatTypeId: seatTypeIds.room,
-		areaId: areaIds.room,
-		priority: 400,
-	},
+	...row(
+		90,
+		["T1", "T2", "T3"].map((name) => ({ name, minParty: 1, maxParty: 2 })),
+	),
+	...row(
+		200,
+		["T4", "T5", "T6", "T7"].map((name) => ({ name, minParty: 1, maxParty: 4, earlyMinParty: 2 })),
+	),
+	...row(
+		310,
+		["T8", "T9"].map((name) => ({ name, minParty: 3, maxParty: 6, priority: 110 })),
+	),
+	...row(0, [
+		{
+			name: "C",
+			minParty: 1,
+			maxParty: 7,
+			seatTypeId: seatTypeIds.counter,
+			isShared: true,
+			shape: "counter",
+			priority: 300,
+		},
+	]),
+	...row(
+		420,
+		["G1", "G2"].map((name) => ({
+			name,
+			minParty: 1,
+			maxParty: 4,
+			seatTypeId: seatTypeIds.terrace,
+			shape: "round" as const,
+			priority: 200,
+		})),
+	),
+	...row(0, [
+		{
+			name: "個室A",
+			minParty: 4,
+			maxParty: 10,
+			seatTypeId: seatTypeIds.room,
+			areaId: areaIds.room,
+			priority: 400,
+		},
+		{
+			name: "個室B",
+			minParty: 2,
+			maxParty: 6,
+			seatTypeId: seatTypeIds.room,
+			areaId: areaIds.room,
+			priority: 400,
+		},
+	]),
 ];
 const demoTables: readonly LedgerTable[] = tableInputs.map((input, sortOrder) => ({
 	id: demoId(`table:${input.name}`),
@@ -285,7 +289,7 @@ export function emptyDemoStore(options: Pick<DemoOptions, "serviceDate" | "timeZ
 			{ minParty: 3, maxParty: 20, servicePeriodId: null, durationMinutes: 120, shortMinutes: 90 },
 		],
 		areas: [
-			{ id: areaIds.hall, name: "ホール", width: 1200, height: 800, sortOrder: 0 },
+			{ id: areaIds.hall, name: "ホール", width: 1200, height: 600, sortOrder: 0 },
 			{ id: areaIds.room, name: "個室", width: 1000, height: 400, sortOrder: 1 },
 		],
 		seatTypes: [
@@ -663,7 +667,7 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 				takenByStaffId: door ? null : oneOf(shop.staff).id,
 				...said,
 			},
-			sourceMedia: wish.source === "site_controller" ? "グルメサイト" : null,
+			sourceMedia: wish.source === "site_controller" ? "お試しサイト A" : null,
 			externalId: wish.source === "site_controller" ? `demo-${index}` : null,
 		});
 		steps.push({

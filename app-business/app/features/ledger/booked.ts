@@ -1,14 +1,17 @@
-import { isBooked } from "@shared/domain/ledger/calendar";
+import { headcountOf, isBooked, isWalkIn, type Headcount } from "@shared/domain/ledger/calendar";
 import { diffSinceReview, reservationsOfDay } from "@shared/domain/ledger/select";
 import type { LedgerState } from "@shared/domain/ledger/types";
 
 /**
- * 上の帯に出す «今日の入り»。これから来る組と、もう来た組の合計。
- * 締めの集計（summarizeDay）は «来た組» だけを数えるので、開店前に見ると 0 組になる。
+ * その日の予約の組数と人数。来店前と来店済みの合計。ウォークインは walkIns に分ける。
+ * 締めの集計（summarizeDay）は来店済みの組だけを数えるので、開店前に見ると 0 組になる。
  */
-export function bookedOf(state: LedgerState): { groups: number; covers: number } {
+export function bookedOf(state: LedgerState): Headcount & { walkIns: Headcount } {
 	const rows = reservationsOfDay(state).filter((row) => isBooked(row.status));
-	return { groups: rows.length, covers: rows.reduce((sum, row) => sum + row.partySize, 0) };
+	return {
+		...headcountOf(rows.filter((row) => !isWalkIn(row))),
+		walkIns: headcountOf(rows.filter(isWalkIn)),
+	};
 }
 
 /** 席割りで手を入れる所。卓の決まっていない予約と、前に確かめたあとに変わった所 */

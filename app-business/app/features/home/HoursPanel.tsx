@@ -1,3 +1,4 @@
+import { isFull } from "@shared/domain/ledger/calendar";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { useMemo, useState } from "react";
 import { cx } from "../../lib/cx";
@@ -5,33 +6,51 @@ import { useT } from "../../lib/i18n";
 import { formatTime } from "../../lib/time";
 import { FilterButton, KeyFigures, Menu, Panel } from "../../ui";
 import { ticksOf } from "../analytics/scale";
+import { floorAt } from "../ledger/floor";
 import { homeMessages } from "./messages";
-import { hoursOf, peakOf, periodsOf, type HourLoad, type HourUnit } from "./today";
+import { hoursOf, peakOf, periodsOf, summaryOf, type HourLoad, type HourUnit, type OpenTimes } from "./today";
+import { USUAL_PARTY, useOpenTimes } from "./useOpenTimes";
 
+/** 受付できる時刻が途切れるときに書く範囲の数。これより多いときは «ほか» とする */
+const SHOWN_RANGES = 2;
+const SHOWN_SHARED = 2;
 const UNITS = { inHouse: "hoursInHouse", people: "hoursPeople", groups: "hoursGroups" } as const;
 
 /**
  * 1 時間ごとの在席人数。営業時間帯では色分けせず、最も多い時間帯だけに値を書く。
  *
  * 【設計】既定は来店人数ではなく在席人数（滞在中の予約を含む）。来店人数だけでは、席がいつ埋まるかが分からない。
- * 人数が席数に届かなくても卓は埋まるので、時刻の下に «空いている卓の数» を並べる。
+ * 人数が席数に届かなくても卓は埋まるので、時刻の下に «だれも使用していない卓の数» を並べる（フロアの空席と同じ数え方）。
+ * 空卓があっても、滞在時間を通して使えなければ予約は受けられない。受付できる時刻は、予約の登録と同じ計算で別に書く。
  */
 export function HoursPanel({ state, nowMs, today }: { state: LedgerState; nowMs: number; today: string }) {
 	const t = useT(homeMessages);
 	const [unit, setUnit] = useState<HourUnit>("inHouse");
 	const { timeZone, settings, serviceDate } = state;
-	const load = useMemo(() => hoursOf(state), [state]);
-	const periods = useMemo(() => periodsOf(state), [state]);
-	if (!load) return null;
 	const isPast = serviceDate < today;
+	const load = useMemo(() => hoursOf(state, isPast ? undefined : nowMs), [state, isPast, nowMs]);
+	const periods = useMemo(() => periodsOf(state), [state]);
+	const { walkIns } = useMemo(() => summaryOf(state), [state]);
+	const openTimes = useOpenTimes(isPast ? null : state, nowMs);
+	if (!load) return null;
 	const clock = (ms: number) => formatTime(ms, timeZone, settings.dayEndHour);
-	const { first, endMs, hours, seats } = load;
+	const { first, last, hours, seats } = load;
 	const peak = peakOf(hours, unit);
 	const slot = (hour: number) => t("hourSlot", { n: String(hour) });
 	// 過ぎた時間の空席は、案内に使わない
 	const isOpen = (hour: HourLoad) => !isPast && hour.endMs > nowMs;
-	const ahead = hours.filter(isOpen);
-	const free = ahead.filter((hour) => hour.freeTables > 0);
+	const openText = (open: OpenTimes) => {
+		const n = USUAL_PARTY;
+		if (open.kind === "all") return t("openAll", { n });
+		if (open.kind === "none") return t("openNone", { n });
+		if (open.kind === "from") return t("openFrom", { n, time: clock(open.startMs) });
+		const shown = open.ranges
+			.slice(0, SHOWN_RANGES)
+			.map(({ startMs, endMs }) => (startMs === endMs ? clock(startMs) : `${clock(startMs)}〜${clock(endMs)}`));
+		if (open.ranges.length > SHOWN_RANGES) shown.push(t("openMore"));
+		return t("openRanges", { n, ranges: shown.join("・") });
+	};
+	const now = serviceDate === today ? spaceNow(state, nowMs) : null;
 	return (
 		<Panel
 			className="flex-1"
@@ -65,18 +84,21 @@ export function HoursPanel({ state, nowMs, today }: { state: LedgerState; nowMs:
 								{serviceDate === today && period.inHouse + period.toCome === 0 && `（${t("done")}）`}
 							</li>
 						))}
+						{walkIns.groups > 0 && <li className="whitespace-nowrap">{t("walkIns", walkIns)}</li>}
 					</ul>
-					{ahead.length > 0 && (
-						<p>
-							{free.length === ahead.length ? (
-								t("neverFull")
-							) : free.length === 0 ? (
-								t("alwaysFull")
-							) : (
-								<>
-									{t("freeHours")} <span className="text-ink-2">{free.map((hour) => slot(hour.hour)).join("・")}</span>
-								</>
-							)}
+					{now && (
+						<p className="w-full">
+							{[
+								t("freeNow", { n: now.freeTables }),
+								...now.shared.map(({ table, n }) => t("sharedLeft", { table, n })),
+							].join("・")}
+						</p>
+					)}
+					{openTimes && (
+						<p
+							data-testid="open-times"
+							className={cx("w-full font-medium", openTimes.kind === "none" ? "text-alert" : "text-ink-2")}>
+							{openText(openTimes)}
 						</p>
 					)}
 				</>
@@ -101,12 +123,30 @@ export function HoursPanel({ state, nowMs, today }: { state: LedgerState; nowMs:
 									value: slot(peak.hour),
 									note: `${t("groups", { n: peak.groups })} ${t("people", { n: peak.people })}`,
 								},
-						{ label: t(isPast ? "lastLeave" : "end"), value: clock(endMs), note: t("endNote") },
+						{
+							label: t(isPast ? "lastLeave" : "end"),
+							value: clock(last.endMs),
+							note: `${t("groups", { n: last.groups })} ${t("people", { n: last.people })}`,
+						},
 					]}
 				/>
 			</div>
 		</Panel>
 	);
+}
+
+/** いまの空き。フロアの «空席» と同じ数。一部だけ使用中の相席の卓は、残りの席の数を別に出す */
+function spaceNow(state: LedgerState, nowMs: number) {
+	const tables = floorAt(state, nowMs);
+	const shared = tables.flatMap(({ table, now, blockedUntilMs }) => {
+		const n = table.maxParty - now.reduce((sum, seat) => sum + seat.reservation.partySize, 0);
+		return table.isShared && now.length > 0 && blockedUntilMs === null && n > 0 ? [{ table: table.name, n }] : [];
+	});
+	return {
+		freeTables: tables.filter(({ now, blockedUntilMs }) => now.length === 0 && blockedUntilMs === null).length,
+		// 相席の卓が多い店舗では、卓ごとに並べると長くなる
+		shared: shared.slice(0, SHOWN_SHARED),
+	};
 }
 
 /** 棒グラフ。目盛線は横だけ。値は最大の棒と、指した棒に出す。読み上げには表を渡す */
@@ -146,7 +186,15 @@ function Bars({
 							<td>{t(unit === "groups" ? "groups" : "people", { n: hour[unit] })}</td>
 							{hasFree && (
 								<td>
-									{isOpen(hour) && (hour.freeTables > 0 ? t("freeTables", { n: hour.freeTables }) : t("fullTables"))}
+									{isOpen(hour) &&
+										(isFull(hour)
+											? t("fullTables")
+											: [
+													t("freeTables", { n: hour.freeTables }),
+													hour.freeSeats > 0 && t("freeSeats", { n: hour.freeSeats }),
+												]
+													.filter(Boolean)
+													.join(" "))}
 								</td>
 							)}
 						</tr>
@@ -210,16 +258,8 @@ function Bars({
 					{hours.map((hour) => (
 						<span
 							key={hour.hour}
-							className={cx(
-								cell,
-								"tabular-nums",
-								!isOpen(hour)
-									? "text-ink-4"
-									: hour.freeTables === 0
-										? "font-bold text-alert"
-										: "font-medium text-ink-2",
-							)}>
-							{!isOpen(hour) ? "—" : hour.freeTables === 0 ? t("fullTables") : hour.freeTables}
+							className={cx(cell, "tabular-nums", isFull(hour) ? "font-bold text-alert" : "font-medium text-ink-2")}>
+							{isOpen(hour) && (isFull(hour) ? t("fullTables") : hour.freeTables)}
 						</span>
 					))}
 				</div>

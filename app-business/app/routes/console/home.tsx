@@ -45,17 +45,21 @@ export default function HomeScreen() {
 						{date === today && (
 							// 読み込みを待つ間も場所を空けておく。後から足すと、隣のボタンが動いて押し間違える
 							<Button
-								disabledReason={state ? undefined : t("notReady")}
+								disabledReason={state ? undefined : t(error ? "cannotAdd" : "notReady")}
 								hideReason
 								onClick={() => setIsSeating(true)}
 								className="max-md:flex-1">
 								{t("addWalkIn")}
 							</Button>
 						)}
-						{/* スマートフォンでは、画面の下の «予約登録» が同じ操作になる。休業日には、予約の登録を勧めない */}
-						{!isClosed && (
+						{/* スマートフォンでは、画面の下の «予約登録» が同じ操作になる。休業日を表示しているときは、本日の日付で開く */}
+						{!state && error ? (
+							<Button variant="primary" disabledReason={t("cannotAdd")} hideReason className="max-md:hidden">
+								{t("add")}
+							</Button>
+						) : (
 							<LinkButton
-								to={`/app/${store.id}/reservations/new?date=${date}`}
+								to={`/app/${store.id}/reservations/new${isClosed ? "" : `?date=${date}`}`}
 								variant="primary"
 								className="max-md:hidden">
 								{t("add")}
@@ -83,7 +87,7 @@ export default function HomeScreen() {
 			{state ? (
 				<Board state={state} today={today} remote={remote} />
 			) : error ? (
-				<ErrorState error={error} onRetry={() => void ledger.load(date)} />
+				<ErrorState title={t("cannotLoad")} error={error} onRetry={() => void ledger.load(date)} />
 			) : (
 				<HomeSkeleton date={date} today={today} />
 			)}
@@ -98,13 +102,13 @@ function Lead({ state, today }: { state: LedgerState; today: string }) {
 	const locale = useLocale();
 	const { can } = useStore();
 	const minute = Math.floor(useNow() / 60_000) * 60_000;
-	const { groups, people } = useMemo(() => summaryOf(state), [state]);
+	const { groups, people, walkIns } = useMemo(() => summaryOf(state), [state]);
 	const count = useMemo(
 		() => attentionOf(state, minute, { isToday: state.serviceDate === today }).length,
 		[state, minute, today],
 	);
 	const date = formatDate(state.serviceDate, locale, today);
-	const isPast = state.serviceDate < today;
+	const walkIn = { walkGroups: walkIns.groups, walkPeople: walkIns.people };
 	const isClosed = useMemo(() => isClosedDay(state), [state]);
 	return (
 		<>
@@ -114,10 +118,11 @@ function Lead({ state, today }: { state: LedgerState; today: string }) {
 					{groups > 0 ? t("leadClosedBooked", { groups, people }) : t("leadClosedNone")}
 				</>
 			) : groups > 0 ? (
-				t(isPast ? "leadPast" : "lead", { date, groups, people })
+				t(walkIns.groups > 0 ? "leadBoth" : "lead", { date, groups, people, ...walkIn })
 			) : (
-				t(isPast ? "leadPastNone" : "leadNone", { date })
+				t("leadNone", { date })
 			)}
+			{walkIns.groups > 0 && (isClosed || groups === 0) && t("leadWalkIns", walkIn)}
 			{count > 0 && (
 				<>
 					{t("leadAttention")}

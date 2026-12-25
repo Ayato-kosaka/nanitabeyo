@@ -15,7 +15,7 @@ import { Button, EmptyState, LinkButton, List, ListRow, Menu, Panel, Table, Text
 import type { Attention } from "../inbox/attention";
 import { Kinds } from "../inbox/Kinds";
 import { inboxMessages } from "../inbox/messages";
-import { entryFromLedger, kindOf } from "../inbox/sections";
+import { entryFromLedger, isInHouse, kindOf } from "../inbox/sections";
 import { registerPath } from "../inbox/registerPath";
 import { useAnswer } from "../inbox/useAnswer";
 import { useEntryText } from "../inbox/useEntryText";
@@ -24,12 +24,14 @@ import {
 	sourceMessages,
 	StatusTag,
 	tableNames,
+	AllergyTag,
 	useGuestLabel,
 	useLedgerActions,
 	useStatusText,
 	visualStatusOf,
 } from "../ledger";
 import { homeMessages } from "./messages";
+import type { TableOf } from "./useTableOf";
 
 /** 10 件までは全件を出す。残りだけのために画面を移らせない */
 const SHOWN = 10;
@@ -55,6 +57,7 @@ type Booking = Pick<
 	| "source"
 	| "sourceMedia"
 	| "requestExpiresMs"
+	| "allergies"
 > & { status: Reservation["status"]; tables: string };
 
 type Shared = { state: LedgerState; nowMs: number; today: string };
@@ -79,7 +82,8 @@ export function AttentionPanel({
 		return { key: one.key, attention: one, booking: bookingOf(state, one, own), entries: own };
 	});
 	const limit = title ? lines.length : SHOWN;
-	const due = lines.filter((line) => line.attention!.isDueToday).length;
+	const partOf = ({ isOverdue, isDueToday }: Attention) =>
+		isOverdue ? "groupOverdue" : isDueToday ? "groupToday" : "groupLater";
 	return (
 		<LinesPanel
 			{...shared}
@@ -97,7 +101,7 @@ export function AttentionPanel({
 			groupOf={
 				state.serviceDate === today
 					? ({ attention: one }) =>
-							one!.isDueToday ? t("groupToday", { n: due }) : t("groupLater", { n: lines.length - due })
+							t(partOf(one!), { n: attention.filter((other) => partOf(other) === partOf(one!)).length })
 					: undefined
 			}
 			first={{
@@ -116,8 +120,9 @@ export function ArrivalsPanel({
 	rows,
 	limit,
 	lead,
+	tableOf,
 	...shared
-}: Shared & { rows: readonly Reservation[]; limit: number; lead?: string }) {
+}: Shared & { rows: readonly Reservation[]; limit: number; lead?: string; tableOf: TableOf }) {
 	const t = useT(homeMessages);
 	const locale = useLocale();
 	const { store } = useStore();
@@ -135,7 +140,12 @@ export function ArrivalsPanel({
 			}
 			description={lead ?? t("arrivalsOrder")}
 			to={`/app/${store.id}/ledger/list?date=${state.serviceDate}`}
-			lines={rows.map((row) => ({ key: row.id, attention: null, booking: ofRow(state, row), entries: [] }))}
+			lines={rows.map((row) => ({
+				key: row.id,
+				attention: null,
+				booking: { ...row, tables: tableOf(row) },
+				entries: [],
+			}))}
 			limit={limit}
 			last={{
 				key: "status",
@@ -149,9 +159,16 @@ export function ArrivalsPanel({
 }
 
 /** 要対応の件数が多い日に、副の列へ置く «次の来店»。来店の近い順に数組だけ出し、残りは台帳で見る */
-export function NextArrivals({ state, rows }: { state: LedgerState; rows: readonly Reservation[] }) {
+export function NextArrivals({
+	state,
+	rows,
+	tableOf,
+}: {
+	state: LedgerState;
+	rows: readonly Reservation[];
+	tableOf: TableOf;
+}) {
 	const t = useT(homeMessages);
-	const shared = useT(ledgerMessages);
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
 	return (
@@ -167,16 +184,15 @@ export function NextArrivals({ state, rows }: { state: LedgerState; rows: readon
 							</span>
 						}
 						title={
-							<span className="text-data">
-								{guestLabel(row)}{" "}
-								<span className="font-normal whitespace-nowrap text-ink-3">{t("people", { n: row.partySize })}</span>
+							<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-data">
+								<span>
+									{guestLabel(row)}{" "}
+									<span className="font-normal whitespace-nowrap text-ink-3">{t("people", { n: row.partySize })}</span>
+								</span>
+								<AllergyTag items={row.allergies} />
 							</span>
 						}
-						trailing={
-							<span className="shrink-0 text-data text-ink-2">
-								{tableNames(state, tableIdsOf(state, row.id)) || shared("unassigned")}
-							</span>
-						}
+						trailing={<span className="shrink-0 text-data text-ink-2">{tableOf(row)}</span>}
 					/>
 				))}
 			</List>
@@ -218,7 +234,7 @@ function LinesPanel({
 		{
 			key: "when",
 			header: t("when"),
-			cell: (line) => <When line={line} nowMs={nowMs} today={today} />,
+			cell: (line) => <When line={line} state={state} nowMs={nowMs} today={today} />,
 		},
 		{
 			key: "guest",
@@ -300,7 +316,7 @@ function Status({ line: { booking }, state, nowMs }: { line: Line; state: Ledger
 }
 
 /** 来店日時と、いつまでに対応するか */
-function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string }) {
+function When({ line, state, nowMs, today }: { line: Line } & Shared) {
 	const t = useT(homeMessages);
 	const locale = useLocale();
 	const { store } = useStore();
@@ -321,6 +337,18 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 	const day = dayOf(startMs);
 	const top = attention ? joinDateTime(formatDateShort(day, locale), clock(startMs)) : clock(startMs);
 	const tone = attention?.isDueToday ? "alert" : "caution";
+	const span = (ms: number) => {
+		const minutes = Math.floor(ms / MINUTE);
+		const [h, n] = [Math.floor(minutes / 60), minutes % 60];
+		return t(minutes < 1 ? "spanUnder" : h === 0 ? "spanMinutes" : n === 0 ? "spanHours" : "spanLong", { h, n });
+	};
+	const row = booking && state.reservations[booking.id];
+	if (attention?.isWaiting && row?.arrivedMs) {
+		return <Two top={top} tone="alert" bottom={t("waitingFor", { time: span(nowMs - row.arrivedMs) })} />;
+	}
+	if (attention && row?.seatedMs && isInHouse(row)) {
+		return <Two top={top} bottom={t("inUseFor", { time: span(nowMs - row.seatedMs) })} />;
+	}
 	const expires = booking?.requestExpiresMs;
 	if (attention?.kinds[0] === "request" && expires) {
 		const left = Math.ceil((expires - nowMs) / MINUTE);
@@ -342,31 +370,21 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 		return <Two top={top} tone={tone} bottom={t("dueBy", { time: formatDateShort(dayOf(attention.dueMs), locale) })} />;
 	}
 	if (day < today) return <Two top={top} bottom={attention && t("past")} />;
-	const past = Math.floor((nowMs - startMs) / MINUTE);
-	if (day === today && past > 0) {
-		return (
-			<Two
-				top={top}
-				tone="alert"
-				bottom={
-					past < 60
-						? t("lateBy", { n: past })
-						: t(past % 60 === 0 ? "lateHours" : "lateLong", { h: Math.floor(past / 60), n: past % 60 })
-				}
-			/>
-		);
+	const past = nowMs - startMs;
+	if (day === today && past >= MINUTE) {
+		const isLate = attention?.kinds.some((kind) => kind === "late" || kind === "unattended");
+		return <Two top={top} tone="alert" bottom={t(isLate ? "lateBy" : "overBy", { time: span(past) })} />;
 	}
-	const hours = Math.floor(-past / 60);
-	const minutes = -past % 60;
+	const days = daysBetween(today, day);
 	return (
 		<Two
 			top={top}
 			bottom={
-				day !== today
-					? t("startsDays", { n: daysBetween(today, day) })
-					: hours < 1
-						? t("startsIn", { n: minutes })
-						: t(minutes === 0 ? "startsAfter" : "startsAfterMinutes", { h: hours, n: minutes })
+				days > 1
+					? t("startsDays", { n: days })
+					: days === 1
+						? t("tomorrow")
+						: t("startsIn", { time: span(Math.max(0, -past)) })
 			}
 		/>
 	);
@@ -383,9 +401,11 @@ function Guest({ line, state, nowMs, today }: { line: Line } & Shared) {
 	const reasons = useReasons(line, { state, nowMs, today });
 	const source = useSource(line);
 	const party = booking?.partySize ?? numberOf(entries[0]?.payload.partySize);
+	const row = booking && state.reservations[booking.id];
 	const about = [
 		party && t("people", { n: party }),
 		booking && (booking.tables || (attention?.kinds.includes("unassigned") ? null : shared("unassigned"))),
+		attention && row?.status === "confirmed" && row.arrivedMs !== null && t("arrivedMark"),
 	].filter(Boolean);
 	return (
 		<>
@@ -410,6 +430,7 @@ function Guest({ line, state, nowMs, today }: { line: Line } & Shared) {
 							</span>
 						)}
 					</span>
+					{booking && <AllergyTag items={booking.allergies} />}
 				</span>
 			)}
 			{reasons.map((reason) => (
@@ -439,13 +460,15 @@ function useReasons({ attention, entries, booking }: Line, { state, nowMs, today
 				? inbox("replyOver")
 				: inbox("replyBy", { time: formatMoment(expires, today, store, locale) });
 		}
-		if (received.length > 0) return received.flatMap((entry) => textOf(entry) ?? []);
+		if (received.length > 0) return received.flatMap((entry) => textOf(entry, attention.count) ?? []);
 		if (kind === "occupied" && attention.seated) {
 			const { row, tableId } = attention.seated;
 			return t("occupiedBy", {
 				table: state.tables[tableId]?.name ?? "",
+				time: formatTime(row.startMs, store.timeZone, store.dayEndHour),
 				name: guestLabel(row),
 				end: formatTime(row.endMs, store.timeZone, store.dayEndHour),
+				guest: booking ? guestLabel(booking) : "",
 			});
 		}
 		if (kind === "late") return t("lateReason");
@@ -523,8 +546,28 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 		);
 	}
 	if (inLedger && canSeat && kind === "unassigned") return <RowLink to={inLedger}>{t("pickTable")}</RowLink>;
+	if (kind === "overlap" && attention?.seated && canWrite) {
+		// どちらの組も着席中。先に来店した組の面を開き、退店を登録する
+		const { row } = attention.seated;
+		return (
+			<RowLink
+				to={`${root}/ledger?date=${row.serviceDate}&r=${row.id}`}
+				label={t("leaveOf", { name: guestLabel(row) })}>
+				{t("leave")}
+			</RowLink>
+		);
+	}
 	if (inLedger && canSeat && (kind === "occupied" || kind === "overlap" || kind === "blocked")) {
-		return <RowLink to={inLedger}>{t("changeTable")}</RowLink>;
+		// 通知の未達が重なっている予約には、電話の操作も並べる
+		const calls = attention!.kinds.includes("delivery_failed") && phone;
+		return (
+			<span className="flex w-max min-w-[112px] gap-1.5">
+				{calls && <Call phone={phone} name={guestLabel(booking)} />}
+				<RowLink to={inLedger} label={t("changeTableOf", { name: guestLabel(booking) })} className="flex-1">
+					{t("changeTable")}
+				</RowLink>
+			</span>
+		);
 	}
 	if (kind === "delivery_failed" && phone) {
 		return (
@@ -539,6 +582,9 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 	}
 	if (kind === "unregistered" && canWrite)
 		return <RowLink to={registerPath(store.id, entry, store)}>{t("register")}</RowLink>;
+	if (kind === "duplicate" && entry) {
+		return <RowLink to={`${root}/inbox?item=${entry.id}`}>{t("checkDuplicate")}</RowLink>;
+	}
 	if (kind === "payment" && reservation) return <RowLink to={reservation}>{t("checkFee")}</RowLink>;
 	if (kind === "reseated" || kind === "freeze_confirm") {
 		return (
@@ -560,8 +606,19 @@ const CALL = cx(
 );
 /** 操作の列の幅。最も長い «台帳に登録する» が入る */
 const FULL = "w-[112px]";
-const RowLink = ({ to, children }: { to: string; children: string }) => (
-	<LinkButton to={to} size="s" className={cx(ROW_BUTTON, FULL, "px-1.5!")}>
+const RowLink = ({
+	to,
+	label,
+	className = FULL,
+	children,
+}: {
+	to: string;
+	/** 対象のお客様を含む、操作の名称（読み上げに使う） */
+	label?: string;
+	className?: string;
+	children: string;
+}) => (
+	<LinkButton to={to} aria-label={label} size="s" className={cx(ROW_BUTTON, className, "px-1.5!")}>
 		{children}
 	</LinkButton>
 );

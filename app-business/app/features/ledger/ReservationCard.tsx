@@ -18,6 +18,7 @@ export const ReservationCard = memo(function ReservationCard({
 	status,
 	lateMinutes,
 	timeLabel,
+	seatedLabel,
 	tableLabel,
 	left,
 	top,
@@ -32,6 +33,8 @@ export const ReservationCard = memo(function ReservationCard({
 	status: VisualStatus;
 	lateMinutes: number;
 	timeLabel: string;
+	/** 実際に着席した時刻。予約の時刻と違うときだけ */
+	seatedLabel?: string;
 	/** 読み上げと、つなげた卓の札に出す卓の名前 */
 	tableLabel: string;
 	left?: number;
@@ -94,7 +97,7 @@ export const ReservationCard = memo(function ReservationCard({
 				</span>
 				<span className="block truncate text-sub leading-tight">
 					{mark && <span className="mr-1.5 rounded-[3px] border border-current px-1 text-badge font-bold">{mark}</span>}
-					{timeLabel}
+					{seatedLabel ? `${seatedLabel}〜` : timeLabel}
 					<span className="ml-2 font-semibold">{moved ?? statusText}</span>
 					{tableLabel.includes("+") && <span className="ml-2">{tableLabel}</span>}
 				</span>

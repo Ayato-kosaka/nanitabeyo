@@ -6,11 +6,11 @@ import type {
 	FloorTable,
 	StoreFloor,
 } from "@shared/contracts/stores";
+import { TABLE_GAP, tableSizeOf } from "@shared/domain/tableSize";
 
 /** 配置図の升目。指で置いても、隣の卓とそろう */
 export const GRID = 10;
 export const NEW_AREA = { width: 1200, height: 700 };
-const GAP = 30;
 const MARGIN = 40;
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -60,21 +60,12 @@ export function placeNew(
 	while (boxes.length < count) {
 		for (let x = MARGIN; x + size.width <= area.width - MARGIN && boxes.length < count; x += GRID) {
 			const box = { x, y, ...size };
-			if (![...taken, ...boxes].some((other) => isOverlapping(box, other, GAP))) boxes.push(box);
+			if (![...taken, ...boxes].some((other) => isOverlapping(box, other, TABLE_GAP))) boxes.push(box);
 		}
 		y += GRID;
 	}
 	const bottom = Math.max(...boxes.map((box) => box.y + box.height)) + MARGIN;
 	return { boxes, height: Math.max(area.height, Math.ceil(bottom / 100) * 100) };
-}
-
-/** 人数から決める、卓の大きさ */
-export function sizeFor(maxParty: number, shape: FloorTable["shape"]): Pick<Box, "width" | "height"> {
-	if (shape === "counter") return { width: Math.min(1000, Math.max(120, maxParty * 60)), height: 70 };
-	if (maxParty <= 2) return { width: 110, height: 90 };
-	if (maxParty <= 4) return { width: 130, height: 130 };
-	if (maxParty <= 6) return { width: 180, height: 130 };
-	return { width: 230, height: 130 };
 }
 
 /** «T1, T2» の続きの番号。店が付けた名前とぶつからない所から始める */
@@ -99,7 +90,7 @@ export type NewTables = {
 export function addTables(floor: StoreFloor, areaId: string, input: NewTables): { floor: StoreFloor; ids: string[] } {
 	const area = floor.areas.find((item) => item.id === areaId)!;
 	const inArea = floor.tables.filter((table) => table.areaId === areaId && table.isActive).map(boxOf);
-	const size = sizeFor(input.maxParty, input.shape);
+	const size = tableSizeOf(input.maxParty, input.shape);
 	const { boxes, height } = placeNew(input.count, size, [...inArea, ...area.decorations], area);
 	const names =
 		input.count === 1 && input.prefix !== "" && !floor.tables.some((table) => table.name === input.prefix)

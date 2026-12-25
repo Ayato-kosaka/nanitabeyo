@@ -74,6 +74,9 @@ export default function LedgerLayout() {
 	const [sheet, setSheet] = useState<"walk_in" | "move_many" | null>(null);
 	const isToday = date === today;
 	const isWide = useMediaQuery("(min-width: 80rem)");
+	// 1280px のノートパソコンでは、4 つのタブと操作を切らずに 1 段へ収めるため、件数の内訳を減らす
+	const hasRoom = useMediaQuery("(min-width: 90rem)");
+	const hasSpace = useMediaQuery("(min-width: 100rem)");
 	const waiting = useMemo(() => (state && isToday ? queueOf(state).length : 0), [state, isToday]);
 	const screen = (key: string, label: string, icon: ReactNode, description?: string): MenuItem => ({
 		key,
@@ -141,7 +144,11 @@ export default function LedgerLayout() {
 						date !== today && "max-md:hidden",
 					)}>
 					{t("summary", { groups: summary.groups, covers: summary.covers })}
-					{isWide && seating && seating.loose > 0 && (
+					{summary.walkIns.groups > 0 && (
+						// 組数と人数は予約だけの数。横に余裕の無い画面では、ウォークインの数を «リスト» の見出しで読む
+						<span className={cx("ml-2.5", !hasSpace && "sr-only")}>{t("walkInSummary", summary.walkIns)}</span>
+					)}
+					{hasRoom && seating && seating.loose > 0 && (
 						<Link
 							to={seatingLink}
 							className="relative ml-2 font-bold text-alert after:absolute after:-inset-x-1 after:-inset-y-2 hover-fine:underline">
@@ -159,10 +166,10 @@ export default function LedgerLayout() {
 			{!isWide && <TopBarSlot>{day}</TopBarSlot>}
 			<div className="no-print flex h-tool shrink-0 items-center gap-2 border-b border-line bg-surface pr-2 pl-3 xl:pr-4 xl:pl-4 max-[379px]:pl-3.5">
 				{/* 横に余裕がある画面では、日付と件数を台帳の行に置く。狭い画面では上部バーに移し、この行を 1 段に収める */}
-				{isWide && <div className="mr-4 -ml-2">{day}</div>}
+				{isWide && <div className="mr-2 -ml-2 min-[100rem]:mr-4">{day}</div>}
 				<LinkTabs
 					label={nav("sectionNav")}
-					className="h-full min-w-0 self-stretch max-lg:gap-5! max-md:flex-1 max-md:gap-2! max-md:[&_a]:px-1 max-[379px]:[&_a]:px-0.5!"
+					className="h-full min-w-0 self-stretch gap-6! max-[90rem]:gap-4! max-md:flex-1 max-md:gap-2! max-md:[&_a]:px-1 max-[379px]:[&_a]:px-0.5!"
 					items={VIEWS.map(([label, path]) => ({
 						to: `${root}${path}${query}`,
 						label: nav(label),
@@ -171,7 +178,7 @@ export default function LedgerLayout() {
 				/>
 				<div ref={setSlot} className="ml-auto flex items-center gap-2 max-md:hidden" />
 				{seating && !isCalendar && (
-					<LinkButton to={seatingLink} variant="quiet" className="px-3 max-md:hidden">
+					<LinkButton to={seatingLink} variant="quiet" className="px-3 max-lg:px-1.5 max-md:hidden">
 						{t("seatingEntry")}
 						{(seating.isWaiting || seatingCount > 0) && (
 							<span className="rounded-full bg-warn-tint px-2 text-note font-bold text-warn">
@@ -185,7 +192,11 @@ export default function LedgerLayout() {
 						{walkIn("entryShort")}
 						{waiting > 0 && (
 							<span className="rounded-full bg-surface-3 px-2 text-note font-bold">
-								{t("waitingShort", { n: waiting })}
+								{hasRoom ? (
+									t("waitingShort", { n: waiting })
+								) : (
+									<span aria-label={t("waitingShort", { n: waiting })}>{waiting}</span>
+								)}
 							</span>
 						)}
 					</Button>
@@ -194,11 +205,9 @@ export default function LedgerLayout() {
 					<Button
 						variant="primary"
 						className="max-md:hidden max-lg:px-3"
-						aria-label={nav("newReservation")}
 						onClick={() => open()}
-						icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
-						<span className="lg:hidden">{nav("addReservation")}</span>
-						<span className="max-lg:hidden">{nav("newReservation")}</span>
+						icon={<Plus aria-hidden className="size-4 max-lg:hidden" strokeWidth={2.5} />}>
+						{nav("newReservation")}
 					</Button>
 				)}
 				<Menu

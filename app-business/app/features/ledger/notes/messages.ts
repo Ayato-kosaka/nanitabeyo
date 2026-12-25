@@ -51,6 +51,8 @@ export const notesMessages = defineMessages(
 		lead: "Daily notes shared with all staff.",
 		none: "No notes for this day",
 		unsent: "Not sent",
+		wroteAt: "{name}, {when}",
+		wroteAtUnnamed: "{when}",
 		edited: "edited {when}",
 		shownUntil: "shown until {date}",
 		readByMe: "Read",

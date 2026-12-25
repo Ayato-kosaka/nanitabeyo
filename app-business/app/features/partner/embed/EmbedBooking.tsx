@@ -10,7 +10,7 @@ import { useStore } from "../../../lib/store";
 import { formatDate, formatMinute, joinDateTime } from "../../../lib/time";
 import { permissionMessages } from "../../../nav/messages";
 import { useIsSending, useLedger, useLedgerDay, useSyncStatus } from "../../../offline";
-import { Button, Facts, LinkButton, NoPermission, Page } from "../../../ui";
+import { BottomBar, Button, Facts, LinkButton, NoPermission, Page } from "../../../ui";
 import { BookingFields, BookingSummary, ledgerMessages, tableNames, useLedgerDate, useNewBooking } from "../../ledger";
 import { CloseButton, useOpenSession } from "./EmbedFrame";
 import { onHostMessage } from "./host";
@@ -88,7 +88,7 @@ function BookingForm() {
 				}}>
 				<BookingFields booking={booking} onOpenReservation={open} isWide />
 				{booking.view && !booking.needsTables && (
-					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5">
+					<BottomBar hasNav={false} className="flex-wrap gap-x-4! gap-y-1!">
 						<div className="min-w-0 flex-1 max-sm:basis-full">
 							<BookingSummary booking={booking} />
 						</div>
@@ -101,7 +101,7 @@ function BookingForm() {
 							disabledReason={connection === "online" ? booking.blockedReason : own("needsConnection")}>
 							{booking.saveLabel}
 						</Button>
-					</div>
+					</BottomBar>
 				)}
 			</form>
 		</Page>

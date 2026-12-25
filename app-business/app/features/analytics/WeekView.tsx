@@ -8,6 +8,7 @@ import { useStore } from "../../lib/store";
 import { addDays, formatDate, formatDateShort, weekdayNames } from "../../lib/time";
 import { useToday } from "../../offline";
 import { useIsPhone } from "../../lib/useMediaQuery";
+import { Pill } from "../../ui";
 import { ChannelTable } from "./ChannelTable";
 import { ChartPanel, Key } from "./ChartPanel";
 import { CompareMenu, DateStepper, FilterBar, useFilters } from "./Filters";
@@ -102,7 +103,11 @@ export function WeekView() {
 			<Frame title={t("title")} lead={t("lead")} updated={!!report && stamp(report.generatedMs)}>
 				<FilterBar
 					more={
-						<CompareMenu value={compare} names={names} onChange={(next) => set({ compare: next === "previous" ? null : next })} />
+						<CompareMenu
+							value={compare}
+							names={names}
+							onChange={(next) => set({ compare: next === "previous" ? null : next })}
+						/>
 					}
 					aside={
 						<>
@@ -135,7 +140,15 @@ export function WeekView() {
 							<MetricStrip items={items} value={metric} onChange={(id) => set({ metric: id })} isLoading={isLoading} />
 							<ChartPanel
 								label={label}
-								points={factPoints(metric, days, previous, "day", locale, { month: String, week: String }, report?.recordedFrom ?? null)}
+								points={factPoints(
+									metric,
+									days,
+									previous,
+									"day",
+									locale,
+									{ month: String, week: String },
+									report?.recordedFrom ?? null,
+								)}
 								style={FACT_STYLES[metric]}
 								figures={figures}
 								height={300}
@@ -275,7 +288,10 @@ function Upcoming({ days, weak }: { days: WeekReport["upcoming"]; weak: WeekActi
 					t("noUsual")
 				) : (
 					<>
-						<Delta change={figures.change(FACT_STYLES.people, total, usual)} />
+						<Pill>
+							<Delta change={figures.change(FACT_STYLES.people, total, usual)} />
+						</Pill>
+						<span>{t("vsUsual")}</span>
 						<span>{t("usual", { people: people(usual) })}</span>
 					</>
 				)}

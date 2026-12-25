@@ -46,6 +46,21 @@ export function kindOf({ kind, payload }: Pick<InboxItem, "kind" | "payload">): 
 	return kind;
 }
 
+/** 着席中の組。席の重複では、この組を動かさずに相手の卓を変更する */
+export const isInHouse = ({ status }: Pick<InboxReservation, "status">): boolean =>
+	status === "seated" || status === "paid";
+/** 席の重複の相手。同じ卓の組のうち、着席中の組を先に選ぶ */
+export function clashOf({
+	reservation,
+	others,
+}: Pick<InboxEntry, "reservation" | "others">): { other: InboxReservation; table: string } | null {
+	const tableOf = (other: InboxReservation) => other.tables.find((name) => reservation?.tables.includes(name));
+	const same = others.filter((other) => tableOf(other));
+	const other =
+		same.find(isInHouse) ?? same.find(({ status }) => ["hold", "requested", "confirmed"].includes(status)) ?? same[0];
+	return other ? { other, table: tableOf(other)! } : null;
+}
+
 export const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
 
 export const idsIn = (payload: InboxItem["payload"], key: string): readonly string[] => {
@@ -115,6 +130,18 @@ export function withLocal(entry: InboxEntry, states: readonly LedgerState[]): In
 	const holder = states.find((state) => state.reservations[entry.reservationId ?? ""]);
 	return {
 		...entry,
+		// 相手の組が着席・退店したことも、読み直しを待たずに反映する
+		others: entry.others.map((other) => {
+			const state = states.find((one) => one.reservations[other.id]);
+			return state
+				? {
+						...reservationOf(state, state.reservations[other.id]!),
+						guestId: other.guestId,
+						guestRequest: other.guestRequest,
+						allergies: other.allergies,
+					}
+				: other;
+		}),
 		...(item && {
 			status: item.status,
 			handledBy: item.handledBy,

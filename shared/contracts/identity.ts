@@ -64,7 +64,7 @@ export type StoreToday = {
 	storeId: string;
 	/** その店の「今日」（営業日） */
 	serviceDate: string;
-	/** 取り消し・来なかった組を除いた、今日の組と人数 */
+	/** 取り消し・来なかった組とウォークインを除いた、今日の予約の組数と人数 */
 	groupCount: number;
 	coverCount: number;
 	/** まだ来ていない組 */

@@ -181,7 +181,7 @@ export const doubtMessages = defineMessages({
 	uncertain: "予約が登録されたか確認できていません",
 	name: "お名前の聞き取りに誤りがある可能性があります",
 	misread: "復唱に誤りがあり、AI が言い直しました",
-	corrected: "お客様から 2 回以上の訂正がありました",
+	corrected: "お客様から 2回以上の訂正がありました",
 } satisfies Record<CallDoubt, string>);
 
 export const correctionMessages = defineMessages({

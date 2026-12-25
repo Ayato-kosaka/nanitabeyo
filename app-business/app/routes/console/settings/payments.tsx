@@ -27,7 +27,6 @@ export default function PaymentPolicyScreen() {
 			toolbar={
 				<LinkTabs
 					label={t("tabs")}
-					className="h-tool"
 					items={[
 						{ to: base, label: t("tabRules"), isActive: !isMoney },
 						{ to: `${base}?tab=money`, label: t("tabMoney"), isActive: isMoney },

@@ -15,7 +15,7 @@ import { dateSql, readStoreDay } from './store-day';
 import { readUpcoming } from './upcoming';
 
 const { sql } = Prisma;
-const MAX_CHANGES = 8;
+const MAX_CHANGES = 12;
 /** 店舗全体の履歴を探す範囲。過ぎた予約の会計などは、変更の履歴としては読まない */
 const RECENT_DAYS = 7;
 /** 読む変更。会計・退店・席の微調整は、台帳を見れば分かる */
@@ -53,6 +53,7 @@ type ChangeRow = {
   guestName: string | null;
   source: ReservationSource;
   sourceMedia: string | null;
+  tables: string[];
 };
 
 /** #2242 ホームのうち、その日の台帳の写しに入っていない値 */
@@ -74,7 +75,13 @@ export class StoreHomeService {
       this.discovery(store, day.today),
       this.changes(store, day.today, date),
     ]);
-    return { today: day.today, upcoming, discovery, changes, generatedMs: nowMs };
+    return {
+      today: day.today,
+      upcoming,
+      discovery,
+      changes,
+      generatedMs: nowMs,
+    };
   }
 
   /** 昨日までの 7 日。今日の分は途中なので、前の 7 日と比べられない */
@@ -107,6 +114,7 @@ export class StoreHomeService {
    *
    * 【設計】履歴の表には «店舗ごとの新しい順» の索引が無いので、対象の予約を営業日で絞ってから、
    * 予約ごとの索引（reservation_id, id）で引く。自動の配席は、予約の変更として数えない。
+   * 配席を解除した予約がその後に自動で配席されていることがあるため、いまの卓の名称を添える。
    * 元に戻した記録には «どの操作を戻したか» が無い。前後の値がちょうど逆の、直前の操作を対にして除く。
    */
   private async changes(
@@ -123,7 +131,11 @@ export class StoreHomeService {
         (extract(epoch FROM evt.occurred_at) * 1000)::double precision AS "occurredMs",
         evt.changes - 'row' AS changes, res.id AS "reservationId", res.service_date::text AS "serviceDate",
         (extract(epoch FROM res.start_at) * 1000)::double precision AS "startMs",
-        res.party_size::int AS "partySize", res.guest_name AS "guestName", res.source, res.source_media AS "sourceMedia"
+        res.party_size::int AS "partySize", res.guest_name AS "guestName", res.source, res.source_media AS "sourceMedia",
+        ARRAY(
+          SELECT tbl.name FROM booking.reservation_tables seat JOIN booking.tables tbl ON tbl.id = seat.table_id
+          WHERE seat.reservation_id = res.id ORDER BY tbl.sort_order
+        ) AS tables
       FROM booking.reservations res
       CROSS JOIN LATERAL (
         SELECT * FROM (
@@ -163,6 +175,7 @@ export class StoreHomeService {
         guestName: canReadGuest ? row.guestName : null,
         source: row.source,
         sourceMedia: row.sourceMedia,
+        tables: row.tables,
       },
     }));
   }

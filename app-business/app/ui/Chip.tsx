@@ -2,22 +2,16 @@ import { ToggleGroup } from "radix-ui";
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import type { Option } from "./Choice";
+import { CHOSEN_ON, SOFT } from "./surface";
 
 const chip = cx(
 	"inline-flex min-h-tap items-center justify-center gap-1.5 rounded-m border border-line-input bg-surface px-3.5 text-body text-ink whitespace-nowrap",
 	"hover-fine:bg-surface-2",
-	// 選んだものは «濃い枠 + 太字 + 薄い地»。色の違いだけで見せない
-	"data-[state=on]:border-2 data-[state=on]:border-link data-[state=on]:bg-link-tint data-[state=on]:px-[13px] data-[state=on]:font-bold",
+	CHOSEN_ON,
 	"disabled:border-line disabled:bg-surface-2 disabled:text-ink-disabled",
 );
 
-/** 一覧の絞り込み。入力欄やボタンと見分けられるように、枠を付けず灰の地にする。選択中だけ青にする */
-const soft = cx(
-	"inline-flex min-h-control-s items-center justify-center rounded-m bg-surface-2 px-3 text-data font-medium text-ink-2 whitespace-nowrap",
-	"hover-fine:bg-line",
-	"data-[state=on]:bg-link data-[state=on]:font-bold data-[state=on]:text-on-link",
-	"disabled:text-ink-disabled",
-);
+const soft = cx(SOFT, CHOSEN_ON);
 
 /** 1 つだけ選ぶ（席の種類・時間帯など） */
 export function ChipGroup<T extends string>({
@@ -33,7 +27,7 @@ export function ChipGroup<T extends string>({
 	value: T | null;
 	onChange: (value: T) => void;
 	className?: string;
-	/** field = 入力の項目（枠つき）、filter = 一覧の絞り込み（枠なし） */
+	/** field = 入力の項目、filter = 一覧の絞り込み（条件の行と同じ小さい形） */
 	look?: "field" | "filter";
 }) {
 	return (

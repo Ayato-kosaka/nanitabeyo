@@ -54,6 +54,7 @@ export function OrgPage({
 			toolbar={
 				organizations.length > 1 && (
 					<Select
+						look="filter"
 						aria-label={t("chooseOrg")}
 						className="max-w-80 pb-3"
 						value={current.id}

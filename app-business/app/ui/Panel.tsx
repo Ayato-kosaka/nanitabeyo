@@ -48,7 +48,13 @@ export function Panel({
 				</div>
 			)}
 			<SurfaceContext value="panel">
-				<div className={cx("panel-body min-w-0 flex-1", isSplit && "lg:[&>:not([data-flush])]:max-w-[640px]")}>
+				<div
+					className={cx(
+						"panel-body min-w-0 flex-1",
+						isSplit && "lg:[&>:not([data-flush])]:max-w-[640px]",
+						// 見出しの無い面では、表の見出し行の地が上の角の線に重なる
+						!title && !aside && "overflow-hidden rounded-[inherit]",
+					)}>
 					{children}
 				</div>
 			</SurfaceContext>
