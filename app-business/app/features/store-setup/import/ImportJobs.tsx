@@ -86,7 +86,7 @@ export function JobResult({ id }: { id: string }) {
 	const { store } = useStore();
 	const job = useSettingsQuery<ImportJobDetail>(store.id, `/imports/${id}`);
 	if (job.data?.status !== "done") return null;
-	const { summary, failedRows, failures, kind } = job.data;
+	const { summary, failedRows, failures, hiddenItems, kind } = job.data;
 	const { to, label } = DESTINATIONS[kind];
 	return (
 		<div className="flex flex-col gap-3 pb-8">
@@ -96,6 +96,7 @@ export function JobResult({ id }: { id: string }) {
 				action={<LinkButton to={`/app/${store.id}/${to}`}>{t(label)}</LinkButton>}>
 				{summary && <p>{t("resultCounts", { ...countsOf(summary) })}</p>}
 			</Notice>
+			{hiddenItems > 0 && <Notice tone="warn">{t("hiddenItems", { count: hiddenItems })}</Notice>}
 			{failedRows > 0 && (
 				<Notice tone="danger" title={t("failedRows", { count: failedRows })}>
 					<p>

@@ -27,7 +27,13 @@ import { DishCategoryVariantsService } from '../../dish-category-variants/dish-c
 import { linkedRestaurant } from '../media/photos.service';
 import { MenuPhotosService } from './menu-photos.service';
 import { MenuReader, toCategoryChoice } from './menu-reader';
-import { isRenamed, MenusService, touch, UNCATEGORIZED } from './menus.service';
+import {
+  isRenamed,
+  MenusService,
+  PUBLISHED_OR_SCHEDULED,
+  touch,
+  UNCATEGORIZED,
+} from './menus.service';
 
 /** 1 メニューの品の数 */
 const MAX_ITEMS = 1000;
@@ -360,10 +366,7 @@ async function assertCategorized(
       ...UNCATEGORIZED,
       id: { in: [...ids] },
       restaurant_menus: {
-        is: {
-          owner_store_id: storeId,
-          OR: [{ is_published: true }, { publish_at: { not: null } }],
-        },
+        is: { owner_store_id: storeId, ...PUBLISHED_OR_SCHEDULED },
       },
     },
     select: { id: true },

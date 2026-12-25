@@ -33,7 +33,7 @@ import {
 } from '../../../../core/business';
 import { ImportFiles, notAccepted } from './import-files';
 import { ImportPlanner } from './import-planner';
-import type { JobSummary } from './import-rows';
+import { HIDDEN_ROW, type JobSummary } from './import-rows';
 import { ImportRunner } from './import-runner';
 
 const DAY_MS = 86_400_000;
@@ -92,14 +92,21 @@ export class ImportsService {
 
   async get(store: StoreContext, id: string): Promise<ImportJobDetail> {
     const row = await this.find(store, id);
-    const failures = await this.transaction.db.import_rows.findMany({
-      where: { job_id: id, outcome: 'error' },
-      orderBy: { row_no: 'asc' },
-      take: 100,
-      select: { row_no: true, issues: true },
-    });
+    const { db } = this.transaction;
+    const [failures, hiddenItems] = await Promise.all([
+      db.import_rows.findMany({
+        where: { job_id: id, outcome: 'error' },
+        orderBy: { row_no: 'asc' },
+        take: 100,
+        select: { row_no: true, issues: true },
+      }),
+      db.import_rows.count({
+        where: { job_id: id, issues: { array_contains: HIDDEN_ROW } },
+      }),
+    ]);
     return {
       ...(await this.toJob(row)),
+      hiddenItems,
       failures: failures.map((failure) => ({
         rowNo: failure.row_no,
         code: (failure.issues as { code: string }[])[0]?.code ?? 'WRITE_FAILED',

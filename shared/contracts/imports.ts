@@ -123,6 +123,8 @@ export type ImportJob = {
 export type ImportJobDetail = ImportJob & {
 	/** 登録できなかった行。先頭の 100 件 */
 	failures: readonly { rowNo: number; code: string }[];
+	/** メニューの取り込みで、公開中・公開予約中のメニューに非公開で登録した（または非公開のまま残した）品目の数 */
+	hiddenItems: number;
 };
 
 /** 取り込むと変わる 1 件。確認の画面に見本として出す */

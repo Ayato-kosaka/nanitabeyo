@@ -110,7 +110,8 @@ export const importMessages = defineMessages({
 	sampleUpdate: "変更",
 	futureNote:
 		"予約はすべて「確定」で台帳に登録し、テーブルは自動で割り当てます。空きがない予約は、テーブルが未定の予約として登録します。お客様への連絡は送信しません。",
-	menuNote: "メニューは非公開で登録します。内容を確認してから、メニューの画面で公開してください。",
+	menuNote:
+		"新しいメニューは、非公開で登録します。公開中または公開予約中のメニューに追加する品目も、非公開で登録します。内容を確認してから、メニューの画面で公開してください。登録済みの品目の変更は、公開中のメニューにすぐに反映されます。",
 	allergyNote: "アレルギーの情報を含みます。登録後に、ご本人へ内容を確認してください。",
 
 	askTitle: "同じお客様かどうかの確認",
@@ -140,6 +141,8 @@ export const importMessages = defineMessages({
 	progress: "{done} / {total}件",
 	resultCounts: "新規{create}件・変更{updated}件・登録しない{skip}件",
 	failedRows: "{count}行を登録できませんでした。",
+	hiddenItems:
+		"公開中または公開予約中のメニューの{count}品を、非公開にしています。メニューの画面で内容と料理カテゴリを確認してから、公開してください。",
 	failedStop: "処理が途中で停止しました。登録済みの行は重複しません。",
 	resume: "再開する",
 	discard: "削除する",
