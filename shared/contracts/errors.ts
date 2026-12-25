@@ -202,6 +202,10 @@ export const API_ERROR_STATUS = {
 	/** この予約の状態では送る知らせが無い（着席した・もう過ぎた） */
 	MESSAGE_NOT_SENDABLE: 422,
 	MESSAGE_NO_CONTACT: 422,
+	/** テスト送信を、送信サービスが受け付けなかった。details.reason に理由（shared/contracts/messaging.ts の MESSAGE_ERRORS） */
+	MESSAGE_REFUSED: 422,
+	/** テスト送信の 1 日の上限 */
+	MESSAGE_TEST_LIMIT_REACHED: 429,
 	/** ほかの端末か送り直しで、通話が先へ進んでいた。いまの会話を読み直す */
 	VOICE_CALL_MOVED_ON: 409,
 	/** 音声モデルを使ってよい量（1 日の件数・1 か月の分数と費用）の上限 */

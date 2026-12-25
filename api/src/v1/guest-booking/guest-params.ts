@@ -1,8 +1,6 @@
 import { Param } from '@nestjs/common';
-import {
-  guestStoreKeySchema,
-  guestTokenSchema,
-} from '@shared/contracts/guestBooking';
+import { guestStoreKeySchema } from '@shared/contracts/guestBooking';
+import { type GuestLinkKind, linkKindOf } from '@shared/domain/guestLink';
 import { notFound } from '../../core/business';
 
 export const isStoreKey = (value: string) =>
@@ -18,14 +16,12 @@ export const StoreKey = () =>
   });
 
 /** `:token`。形の違う鍵で DB を引かない。種類（予約・待ち）の取り違えもここで止まる */
-const token = (prefix: 'nbm_' | 'nbw_') =>
+const token = (kind: GuestLinkKind) =>
   Param('token', {
     transform: (value: string) => {
-      const isValid =
-        value.startsWith(prefix) && guestTokenSchema.safeParse(value).success;
-      if (isValid) return value;
+      if (linkKindOf(value) === kind) return value;
       throw notFound('RESERVATION_NOT_FOUND');
     },
   });
-export const ManageToken = () => token('nbm_');
-export const WaitToken = () => token('nbw_');
+export const ManageToken = () => token('m');
+export const WaitToken = () => token('w');

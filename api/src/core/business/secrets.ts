@@ -7,6 +7,7 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
+import { type GuestLinkKind, LINK_CODE_LENGTH } from '@shared/domain/guestLink';
 import { env } from '../config/env';
 import { unavailable } from './business-error';
 
@@ -44,6 +45,7 @@ function keyFor(
     | 'second-factor'
     | 'pay-link'
     | 'guest-link'
+    | 'guest-link-code'
     | 'visitor'
     | 'store-verification'
     | 'partner-webhook'
@@ -76,6 +78,24 @@ export const hashRecoveryCode = (userId: string, code: string) =>
  */
 export const guestLinkToken = (kind: 'm' | 'w', id: string) =>
   `nb${kind}_${createHmac('sha256', keyFor('guest-link')).update(`${kind}:${id}`).digest('base64url')}`;
+
+const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+/**
+ * 通知の URL に使う短いコード（形は shared/domain/guestLink.ts）。長い形と同じく ID から作る。
+ * 長い形の先頭を切り出さずに別の用途の値にするのは、短いコードから長い形を推測できないようにするため
+ */
+export function guestLinkCode(kind: GuestLinkKind, id: string): string {
+  const digest = createHmac('sha256', keyFor('guest-link-code'))
+    .update(`${kind}:${id}`)
+    .digest('hex');
+  let rest = BigInt(`0x${digest}`);
+  let code = '';
+  for (let i = 0; i < LINK_CODE_LENGTH; i++) {
+    code += BASE62[Number(rest % 62n)];
+    rest /= 62n;
+  }
+  return `${kind}${code}`;
+}
 
 /**
  * 店の本人確認と、知らせの届け先の確かめに使う 6 桁。DB にはハッシュだけを置く。

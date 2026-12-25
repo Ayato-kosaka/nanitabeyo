@@ -17,7 +17,7 @@ import {
   type StoreContext,
 } from '../../../core/business';
 import { GuestsService } from '../guests/guests.service';
-import { linkOf, MessageComposer } from './message-composer';
+import { MessageComposer, sampleLink } from './message-composer';
 
 export const BROADCAST = 'broadcast';
 const MAX_DRAFTS = 50;
@@ -60,7 +60,7 @@ export class BroadcastsService {
     return {
       items: rows.map(toDraft),
       tags,
-      footer: broadcastFooter(sender, linkOf('sample')),
+      footer: broadcastFooter(sender, sampleLink()),
       missing: missingForBroadcast(sender),
       isStoreOnly: stores > 1,
       isSendable: IS_SENDABLE,

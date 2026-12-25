@@ -264,6 +264,25 @@ const envSchema = z.object({
   VONAGE_APPLICATION_ID: z.string().optional(),
   VONAGE_PRIVATE_KEY_BASE64: z.string().optional(),
   VONAGE_SIGNATURE_SECRET: z.string().min(32).optional(),
+  /**
+   * #2267 お客様への通知のメール（Resend）。3 つがそろったときだけ、実際に送信する（不足は起動時のログに出る）。
+   * 送信元は、送信サービスで認証したドメインのアドレス（例: `notify@example.com`）
+   */
+  RESEND_API_KEY: z.string().optional(),
+  MESSAGE_EMAIL_FROM: z.string().optional(),
+  RESEND_WEBHOOK_SECRET: z.string().optional(),
+  /** #2267 お客様への通知の SMS（Vonage）。4 つがそろったときだけ、実際に送信する。電話の受付の設定とは別に登録する */
+  SMS_VONAGE_APPLICATION_ID: z.string().optional(),
+  SMS_VONAGE_PRIVATE_KEY_BASE64: z.string().optional(),
+  SMS_VONAGE_FROM: z.string().optional(),
+  SMS_VONAGE_SIGNATURE_SECRET: z.string().optional(),
+  /**
+   * #2267 実際に送信してよい宛先（カンマ区切り。メールアドレス・`@ドメイン`・`+81` で始まる電話番号）。
+   * 本番以外では、未設定ならどの宛先にも送信しない。本番では、設定したときだけ宛先を限定する
+   */
+  MESSAGE_ALLOWED_RECIPIENTS: z.string().optional(),
+  /** #2267 通知に記載する URL の短いドメイン（例: `https://example.jp`）。未設定なら BUSINESS_WEB_BASE_URL */
+  GUEST_LINK_BASE_URL: z.string().url().optional(),
   /** #2194 POS への通知を localhost にも送る（手元の模擬の POS と試験で使う）。本番では効かない */
   PARTNER_WEBHOOK_ALLOW_LOCAL: z.enum(['true', 'false']).optional(),
   /** #2282 予約のメモの録音を文字に変換する相手。`sample` は見本の結果を返す（動作確認用。本番では効かない） */

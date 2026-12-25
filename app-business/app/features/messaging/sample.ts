@@ -1,4 +1,10 @@
-import { messageVars, type MessageKind, type MessageLanguage, type MessageVars } from "@shared/domain/messaging";
+import {
+	messageVars,
+	type MessageChannel,
+	type MessageKind,
+	type MessageLanguage,
+	type MessageVars,
+} from "@shared/domain/messaging";
 import type { MessageSettings } from "@shared/contracts/messaging";
 import { addDays, toInstant } from "@shared/domain/serviceDate";
 
@@ -22,24 +28,27 @@ const START_MINUTE = 19 * 60;
 export function sampleVars(
 	kind: MessageKind,
 	language: MessageLanguage,
-	store: MessageSettings["store"] & { timeZone: string },
-	today: string,
+	channel: MessageChannel,
+	{ store, sampleUrl }: Pick<MessageSettings, "store" | "sampleUrl">,
+	{ timeZone, today }: { timeZone: string; today: string },
 ): MessageVars {
-	const startMs = toInstant(addDays(today, 1), START_MINUTE, store.timeZone).getTime();
+	const startMs = toInstant(addDays(today, 1), START_MINUTE, timeZone).getTime();
 	return messageVars(
 		{
 			guestName: NAMES[language],
 			storeName: store.name,
 			storePhone: store.phone,
 			storeAddress: store.address,
-			timeZone: store.timeZone,
+			timeZone,
 			startMs,
 			partySize: 4,
 			courseNames: kind === "waitlist_open" || kind === "walk_in_ready" ? [] : [COURSES[language]],
 			code: "7K2M9P",
-			url: `${location.origin}/m/…`,
+			// 実際の通知と同じ長さの URL。SMS の文字数と通数を、実際と一致させる
+			url: sampleUrl ?? `${location.origin}/m/…`,
 			deadlineMs: startMs - 60 * 60_000,
 		},
 		language,
+		channel,
 	);
 }

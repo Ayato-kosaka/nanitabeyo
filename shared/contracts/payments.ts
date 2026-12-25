@@ -237,9 +237,6 @@ export type PaymentList = Page<PaymentListItem> & { todoCount: number; isMock: b
 
 // ==== 客のカードの画面（/pay/:token） ====
 
-/** 請求の入口の鍵。DB にはハッシュだけを置く */
-export const payTokenSchema = z.string().regex(/^nbp_[A-Za-z0-9_-]{43}$/);
-
 /** booking: 予約の手続きの途中 / card: 戻した予約へカードを登録し直す / fee: キャンセル料の支払い */
 export type PayPurpose = "booking" | "card" | "fee";
 /**

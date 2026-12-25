@@ -1,3 +1,4 @@
+import { isLinkCode } from '@shared/domain/guestLink';
 import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
 
 /**
@@ -29,7 +30,9 @@ const hideSecretSegments = (path: string) =>
   path
     .split('/')
     .map((segment) =>
-      segment.length > 24 && !UUID.test(segment) ? ':secret' : segment,
+      isLinkCode(segment) || (segment.length > 24 && !UUID.test(segment))
+        ? ':secret'
+        : segment,
     )
     .join('/');
 

@@ -18,7 +18,7 @@ import {
 	type BadgeTone,
 } from "../../ui";
 import { useGuestLabel } from "../ledger";
-import { isResendable } from "./resendable";
+import { isResendable, resendKindOf } from "./resendable";
 import { useDateText } from "../guests/format";
 import { useReadPages, useSend } from "../guests/request";
 import {
@@ -34,6 +34,7 @@ const TONE: Record<MessageStatus, BadgeTone> = {
 	sent: "ok",
 	delivered: "ok",
 	bounced: "danger",
+	complained: "warn",
 	failed: "danger",
 	skipped: "warn",
 };
@@ -138,7 +139,11 @@ function RecordSheet({ row, when, onClose }: { row: MessageRecord; when: string;
 	const { reservation } = row;
 	const canResend = reservation !== null && can("reservation:write") && isResendable(row.kind);
 	const resend = async () => {
-		const sent = await send("POST", "/messages/send", { reservationId: reservation!.id, requestId });
+		const sent = await send("POST", "/messages/send", {
+			reservationId: reservation!.id,
+			requestId,
+			...resendKindOf(row.kind),
+		});
 		if (sent.ok) {
 			showToast({ message: t("resent") });
 			onClose();

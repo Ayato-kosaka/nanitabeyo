@@ -9,6 +9,7 @@ import type {
   GuestReservation,
   GuestSlotTime,
 } from '@shared/contracts/guestBooking';
+import { linkKindOf } from '@shared/domain/guestLink';
 import { phoneText } from '@shared/domain/phone';
 import { formatMinute, toInstant } from '@shared/domain/serviceDate';
 import { BusinessException } from '../../core/business/business-error';
@@ -94,7 +95,7 @@ const token = z4
   .string()
   .max(500)
   .describe(
-    '予約の管理用の鍵（nbm_ で始まる文字列）。予約の確認ページの URL でもよい',
+    '予約の確認ページの URL、または予約の登録時に返された管理用の値（nbm_ で始まる文字列）',
   );
 
 const contactShape = {
@@ -925,14 +926,18 @@ function contactOf(input: ContactFields): Contact {
 }
 
 function tokenOf(text: string): string {
-  const found = /nbm_[A-Za-z0-9_-]{43}/.exec(text);
-  if (!found) {
+  // メール・SMS の URL は短い形（12 字）。通常の英単語と区別するため、/m/ の後か、単独の場合だけを対象にする
+  const token =
+    /nbm_[A-Za-z0-9_-]{43}/.exec(text)?.[0] ??
+    /\/m\/([A-Za-z0-9]+)/.exec(text)?.[1] ??
+    text.trim();
+  if (linkKindOf(token) !== 'm') {
     throw new ToolRefusal(
       'invalid_token',
-      '予約の管理用の鍵を読み取れません。nbm_ で始まる文字列か、予約の確認ページの URL を指定してください。',
+      '予約を特定できません。予約の確認ページの URL、または nbm_ で始まる文字列を指定してください。',
     );
   }
-  return found[0];
+  return token;
 }
 
 const metaOf = (context: ServerContext): Record<string, unknown> =>

@@ -218,6 +218,24 @@ test("文面を編集する: 必須の項目を消すと保存できず、プレ
 		});
 });
 
+test("SMS の文面: 文字数と通数を確認し、指定した携帯電話番号へテスト送信する", async ({ page }, info) => {
+	const { sent } = await openGuests(page, { kind: "one" });
+	await page.goto(`${root}/settings/messages?by=sms`);
+	// 見本の URL は、実際の通知と同じ長さになる
+	await expect(page.getByText(/^\d+字（SMS \d+通分）$/)).toBeVisible();
+	await expect(page.getByText("/m/m00000000000")).toBeVisible();
+	await press(page, "テスト送信する");
+	await expect(page.getByText("国内の携帯電話番号を入力してください", { exact: true })).toBeVisible();
+	await inspect(page, info.project.name, "messages-test-sms");
+	expect(sent).toEqual([]);
+	await page.getByLabel("テスト送信の宛先").fill("090-0000-0000");
+	await press(page, "テスト送信する");
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({ path: "/messages/test", body: { channel: "sms", to: "+819000000000" } });
+	await expect(page.getByText("+819000000000への送信を記録しました")).toBeVisible();
+});
+
 test("送信履歴: 未達だけに絞り、1 件を開いて再送する", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/settings/messages?show=log`);

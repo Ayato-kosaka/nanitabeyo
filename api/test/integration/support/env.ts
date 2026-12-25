@@ -43,6 +43,16 @@ const FIXED: Readonly<Record<string, string>> = {
   CORS_ORIGIN: 'http://localhost:8081',
   // 後から行う処理（画像の縮小など）を自分で受ける。テストはポートを決めないので、届かない
   CLOUD_RUN_URL: `http://localhost${process.env.PORT ? `:${process.env.PORT}` : ''}`,
+  // 通知は、送信サービスの鍵がある環境でも、必ず練習用の送信にする（実際の送信の試験は delivery-env.ts）
+  RESEND_API_KEY: '',
+  MESSAGE_EMAIL_FROM: '',
+  RESEND_WEBHOOK_SECRET: '',
+  SMS_VONAGE_APPLICATION_ID: '',
+  SMS_VONAGE_PRIVATE_KEY_BASE64: '',
+  SMS_VONAGE_FROM: '',
+  SMS_VONAGE_SIGNATURE_SECRET: '',
+  MESSAGE_ALLOWED_RECIPIENTS: '',
+  GUEST_LINK_BASE_URL: '',
   // 外へは 1 つも出さない。使われたら必ず失敗する値にしておく
   GOOGLE_PLACE_API_KEY: 'unused',
   GOOGLE_API_KEY: 'unused',

@@ -201,6 +201,7 @@ export class FakeStore {
 			courses: this.state.courseLines[id] ?? [],
 			guest: null,
 			takenByName: null,
+			messages: [],
 			seq: this.seq,
 		};
 	}

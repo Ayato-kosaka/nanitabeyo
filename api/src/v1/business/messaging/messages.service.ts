@@ -9,32 +9,48 @@ import type {
   SaveTemplateInput,
   SendMessageInput,
   TemplateKey,
+  TestMessageInput,
+  TestMessageResult,
 } from '@shared/contracts/messaging';
 import {
   checkText,
   chooseChannel,
   defaultText,
+  maskRecipient,
   type MessageKind,
-  type MessageLanguage,
   messageVars,
   renderMessage,
 } from '@shared/domain/messaging';
 import {
   AuditService,
   BusinessTransaction,
+  forbidden,
   notFound,
   type StoreContext,
+  tooManyRequests,
   type Tx,
   unprocessable,
 } from '../../../core/business';
-import { OutboxDispatcher } from '../../../core/ledger';
+import { uuidFrom } from '../../../core/business/content-hash';
+import { LedgerWriter, OutboxDispatcher } from '../../../core/ledger';
+import { GuestChangesService } from '../guests/guest-changes.service';
 import { BROADCAST } from './broadcasts.service';
 import { digestOf, stateKindOf } from './message-choice';
-import { linkOf, MessageComposer, readContents } from './message-composer';
+import {
+  type Contents,
+  hasLinkBase,
+  MessageComposer,
+  readContents,
+  sampleLink,
+} from './message-composer';
 import { MessageDeliveryService } from './message-delivery.service';
-import { MessageSender } from './message-sender';
+import { toSummary } from './message-record';
+import { MessageSender, sendForScreen } from './message-sender';
 
 const HOUR = 3_600_000;
+/** 1 店舗が 1 日にテスト送信できる数。店舗名の差出人で、任意の宛先へ大量に送信されることを防ぐ */
+const MAX_TESTS_PER_DAY = 30;
+const TEST_SENT = 'message_template.test_sent';
 
 /** #2194 文の編集・送った記録・送り直し */
 @Injectable()
@@ -46,6 +62,8 @@ export class MessagesService {
     private readonly dispatcher: OutboxDispatcher,
     private readonly sender: MessageSender,
     private readonly audit: AuditService,
+    private readonly writer: LedgerWriter,
+    private readonly guests: GuestChangesService,
   ) {}
 
   async settings({ storeId }: StoreContext): Promise<MessageSettings> {
@@ -78,6 +96,8 @@ export class MessagesService {
       replyToEmail: settings.reply_to_email,
       store: { name: store.name, phone: store.phone, address: store.address },
       isPractice: this.sender.isPractice,
+      practiceChannels: this.sender.practiceChannels,
+      sampleUrl: hasLinkBase() ? sampleLink() : null,
     };
   }
 
@@ -143,48 +163,89 @@ export class MessagesService {
     });
   }
 
-  /** 見本の予約で、押した人のメールへ 1 通送る */
+  /**
+   * 見本の予約の内容で 1 通送信する。
+   *
+   * 【設計】宛先を指定できるため、店舗名を使った迷惑な送信に悪用されないよう、1 日の回数を DB で数え、だれが
+   * どの経路で送信したかを操作の履歴に残す。メールは、件名でテスト送信であることが分かるようにする
+   * （SMS は、通数が実際の通知と変わらないよう、文を加えない）
+   */
   async sendTest(
-    { storeId }: StoreContext,
+    store: StoreContext,
     to: string,
-    input: { kind: MessageKind; language: MessageLanguage } & SaveTemplateInput,
-  ): Promise<void> {
-    const { kind, language } = input;
-    const custom = { subject: input.subject, body: input.body };
-    const problems = checkText(kind, 'email', custom);
+    input: TestMessageInput,
+  ): Promise<TestMessageResult> {
+    const { kind, channel, language } = input;
+    const custom = {
+      subject: channel === 'email' ? input.subject : null,
+      body: input.body,
+    };
+    const problems = checkText(kind, channel, custom);
     if (problems.length > 0) {
       throw unprocessable('MESSAGE_TEXT_INVALID', undefined, { problems });
     }
-    const store = await this.composer.readStore(storeId);
+    const info = await this.composer.readStore(store.storeId);
     const startMs = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR;
     const text = renderMessage(
-      { kind, channel: 'email', language },
+      { kind, channel, language },
       messageVars(
         {
           guestName: null,
-          storeName: store.name,
-          storePhone: store.phone,
-          storeAddress: store.address,
-          timeZone: store.timeZone,
+          storeName: info.name,
+          storePhone: info.phone,
+          storeAddress: info.address,
+          timeZone: info.timeZone,
           startMs,
           partySize: 2,
           courseNames: [],
           code: 'SAMPLE',
-          url: linkOf('sample'),
+          url: sampleLink(),
           deadlineMs: startMs - HOUR,
         },
         language,
+        channel,
       ),
       custom,
     );
-    await this.sender.send({
-      id: randomUUID(),
-      storeId,
-      channel: 'email',
+    const id = randomUUID();
+    await this.countTest(store, { id, channel, language, kind, to });
+    await sendForScreen(this.sender, {
+      id,
+      storeId: store.storeId,
+      channel,
       to,
-      fromName: store.name,
-      replyTo: store.replyTo,
-      ...text,
+      fromName: info.name,
+      replyTo: info.replyTo,
+      subject: text.subject && `【テスト送信】${text.subject}`,
+      body: text.body,
+    });
+    return { to, isPractice: this.sender.isPracticeTo(channel, to) };
+  }
+
+  private async countTest(
+    store: StoreContext,
+    test: Pick<TestMessageInput, 'channel' | 'language' | 'kind'> & {
+      id: string;
+      to: string;
+    },
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('message-test:' || ${store.storeId}, 0))`;
+      const count = await tx.audit_logs.count({
+        where: {
+          store_id: store.storeId,
+          action: TEST_SENT,
+          created_at: { gt: new Date(Date.now() - 24 * HOUR) },
+        },
+      });
+      if (count >= MAX_TESTS_PER_DAY) {
+        throw tooManyRequests('MESSAGE_TEST_LIMIT_REACHED');
+      }
+      const { to, ...detail } = test;
+      await this.record(tx, store, TEST_SENT, {
+        ...detail,
+        to: maskRecipient(test.channel, to),
+      });
     });
   }
 
@@ -222,8 +283,11 @@ export class MessagesService {
       items: items.map((row) => {
         const target = byId.get(row.reservation_id ?? '');
         return {
-          ...toRecord(row),
+          ...toSummary(row),
+          language: row.language as MessageRecord['language'],
+          subject: row.subject,
           body: canReadContact ? row.body : null,
+          segments: row.segments,
           reservation: target
             ? {
                 id: target.id,
@@ -239,35 +303,102 @@ export class MessagesService {
     };
   }
 
-  /** いまの内容で、もう 1 通送る。店の人が押したので待たせずに送り始める */
+  /**
+   * 現在の予約の内容で、もう 1 通送信する。店舗の担当者の操作のため、待たずに送信を始める。
+   *
+   * 【設計】宛先の修正は «予約 → 顧客 → 送信» の順に別々に確定させる。どの段階も同じ requestId の 2 回目では
+   * 何も変わらないため、途中で失敗しても、同じ内容で再度実行すれば残りだけが行われる
+   */
   async sendNow(store: StoreContext, input: SendMessageInput): Promise<void> {
-    const { storeId } = store;
+    const { contact, reservationId } = input;
+    if (contact) {
+      if (!store.permissions.has('guest:read_contact')) {
+        throw forbidden('PERMISSION_DENIED');
+      }
+      const row = await readContents(this.transaction.db, reservationId);
+      // 送信できないと分かっている場合は、連絡先も変更しない
+      this.planOf(store, row && { ...row, ...columnsOf(contact) }, input);
+      await this.saveContact(store, reservationId, contact, input.requestId);
+    }
     const isQueued = await this.transaction.run(async (tx) => {
-      const row = await readContents(tx, input.reservationId);
-      if (row?.store_id !== storeId) throw notFound('RESERVATION_NOT_FOUND');
-      const isPast = row.start_at.getTime() <= Date.now();
-      const canRemind = row.status === 'confirmed';
-      const kind =
-        input.kind === 'reminder'
-          ? canRemind && 'reminder'
-          : stateKindOf(row, null);
-      if (!kind || isPast) throw unprocessable('MESSAGE_NOT_SENDABLE');
-      const contact = {
-        email: row.guest_email,
-        phoneE164: row.guest_phone_e164,
-      };
-      if (!chooseChannel(contact)) throw unprocessable('MESSAGE_NO_CONTACT');
+      const row = await readContents(tx, reservationId);
+      const plan = this.planOf(store, row, input);
       const id = await this.delivery.queue(tx, {
-        storeId,
-        kind,
-        reservationId: row.id,
-        contact,
-        language: row.guest_language,
-        dedupeKey: `manual:${input.requestId}:${digestOf(row)}`,
+        storeId: store.storeId,
+        reservationId,
+        ...plan,
       });
       return id !== null;
     });
     if (isQueued) this.dispatcher.kick();
+  }
+
+  /** 送信する種類・宛先・経路を決める。送信できない場合は理由を返す */
+  private planOf(
+    { storeId }: StoreContext,
+    row: Contents | null,
+    input: SendMessageInput,
+  ) {
+    if (row?.store_id !== storeId) throw notFound('RESERVATION_NOT_FOUND');
+    const isPast = row.start_at.getTime() <= Date.now();
+    const canRemind = row.status === 'confirmed';
+    const kind =
+      input.kind === 'reminder'
+        ? canRemind && 'reminder'
+        : stateKindOf(row, null);
+    if (!kind || isPast) throw unprocessable('MESSAGE_NOT_SENDABLE');
+    const contact = {
+      email: row.guest_email,
+      phoneE164: row.guest_phone_e164,
+    };
+    const target = chooseChannel(contact, input.channel);
+    // 指定した経路の宛先が無い場合に、別の経路へ送信しない
+    if (!target || (input.channel && target.channel !== input.channel)) {
+      throw unprocessable('MESSAGE_NO_CONTACT');
+    }
+    return {
+      kind,
+      contact,
+      channel: input.channel,
+      language: row.guest_language,
+      dedupeKey: `manual:${input.requestId}:${digestOf(row)}`,
+    } as const;
+  }
+
+  private async saveContact(
+    store: StoreContext,
+    reservationId: string,
+    contact: NonNullable<SendMessageInput['contact']>,
+    requestId: string,
+  ): Promise<void> {
+    const row = await this.transaction.db.reservations.findUniqueOrThrow({
+      where: { id: reservationId },
+      select: { service_date: true, guest_id: true },
+    });
+    if (row.guest_id && !store.permissions.has('guest:write')) {
+      throw forbidden('PERMISSION_DENIED');
+    }
+    const { outcome } = await this.writer.write({
+      storeId: store.storeId,
+      mutationId: uuidFrom('message_contact', store.storeId, requestId),
+      serviceDate: row.service_date.toISOString().slice(0, 10),
+      command: {
+        type: 'reservation.update',
+        id: reservationId,
+        changes: {
+          ...(contact.email === undefined ? {} : { guestEmail: contact.email }),
+          ...(contact.phoneE164 === undefined
+            ? {}
+            : { guestPhoneE164: contact.phoneE164 }),
+        },
+      },
+      channel: 'staff',
+    });
+    if (outcome === 'rejected') throw unprocessable('MESSAGE_NOT_SENDABLE');
+    // 顧客にまだ結び付いていない予約は、結び付けるときに、修正した連絡先が使われる（guest-linker.service.ts）
+    if (row.guest_id) {
+      await this.guests.correctContact(store, row.guest_id, contact);
+    }
   }
 
   private record(
@@ -286,18 +417,10 @@ export class MessagesService {
   }
 }
 
-type Row = Awaited<
-  ReturnType<BusinessTransaction['db']['messages']['findMany']>
->[number];
-const toRecord = (row: Row) => ({
-  id: row.id,
-  kind: row.kind as MessageRecord['kind'],
-  channel: row.channel as MessageRecord['channel'],
-  language: row.language as MessageRecord['language'],
-  recipient: row.recipient_masked,
-  status: row.status as MessageRecord['status'],
-  error: row.error_code as MessageRecord['error'],
-  subject: row.subject,
-  createdMs: row.created_at.getTime(),
-  sentMs: row.sent_at?.getTime() ?? null,
+const columnsOf = ({
+  email,
+  phoneE164,
+}: NonNullable<SendMessageInput['contact']>) => ({
+  ...(email === undefined ? {} : { guest_email: email }),
+  ...(phoneE164 === undefined ? {} : { guest_phone_e164: phoneE164 }),
 });

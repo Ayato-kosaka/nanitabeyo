@@ -7,7 +7,8 @@ import type {
 import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import type { Prisma } from '../../../../shared/prisma/client';
 import { type Tx, notFound } from '../../core/business';
-import { guestLinkToken, hashSecret } from '../../core/business/secrets';
+import { whereOfGuestLink } from '../../core/business/guest-links';
+import { guestLinkToken } from '../../core/business/secrets';
 import type { GuestStore } from './guest-stores';
 
 const MINUTE = 60_000;
@@ -60,7 +61,7 @@ export async function openByToken(
   token: string,
 ): Promise<GuestReservationRow> {
   const row = await tx.reservations.findFirst({
-    where: { manage_token_hash: hashSecret(token) },
+    where: await whereOfGuestLink(tx, token, 'manage_token_hash'),
     select: GUEST_RESERVATION_SELECT,
   });
   if (!row || row.status === 'deleted') throw notFound('RESERVATION_NOT_FOUND');

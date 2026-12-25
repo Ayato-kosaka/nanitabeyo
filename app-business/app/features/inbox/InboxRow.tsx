@@ -12,7 +12,7 @@ import { sourceMessages, tableNames, useGuestLabel, useLedgerActions } from "../
 import { useSend } from "../guests/request";
 import { AssignDialog } from "./AssignDialog";
 import { MergeDialog } from "./MergeDialog";
-import { isResendable } from "../messaging/resendable";
+import { isResendable, resendKindOf } from "../messaging/resendable";
 import { inboxMessages, kindMessages } from "./messages";
 import { useEntryText } from "./useEntryText";
 
@@ -90,7 +90,11 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 		setIsAnswering(false);
 	};
 	const resend = async (row: InboxReservation) => {
-		const sent = await send("POST", "/messages/send", { reservationId: row.id, requestId: crypto.randomUUID() });
+		const sent = await send("POST", "/messages/send", {
+			reservationId: row.id,
+			requestId: crypto.randomUUID(),
+			...resendKindOf(entry.payload.messageKind),
+		});
 		if (sent.ok) {
 			showToast({ message: t("resent") });
 			void runInbox({ type: "inbox.resolve", id: entry.id });

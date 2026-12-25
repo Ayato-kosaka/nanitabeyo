@@ -15,6 +15,7 @@ import type {
 	MessageList,
 	MessageRecord,
 	MessageSettings,
+	TestMessageResult,
 } from "@shared/contracts/messaging";
 import type { InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { broadcastFooter, maskRecipient, messageVars, renderMessage, type MessageKind } from "@shared/domain/messaging";
@@ -272,6 +273,8 @@ const settingsOf = (kind: GuestKind): MessageSettings => ({
 	replyToEmail: kind === "many" ? "info@example.com" : null,
 	store: STORE,
 	isPractice: true,
+	practiceChannels: ["email", "sms"],
+	sampleUrl: "https://example.com/m/m00000000000",
 });
 const broadcastsOf = (kind: GuestKind): BroadcastList => ({
 	items:
@@ -340,6 +343,9 @@ const record = (n: number, row: Reservation, input: Partial<MessageRecord> & { k
 		...renderMessage({ kind, channel: "email", language: "ja" }, vars),
 		createdMs: NOW - n * 3_600_000,
 		sentMs: NOW - n * 3_600_000,
+		resultMs: null,
+		segments: null,
+		isPractice: true,
 		reservation: {
 			id: row.id,
 			code: row.code,
@@ -577,7 +583,10 @@ export async function openGuests(
 		if (path === "/messages/templates" || path === "/messages/settings") return ok(settingsOf(kind));
 		if (path === "/messages/broadcasts") return ok(broadcastsOf(kind));
 		if (path === "/messages/broadcasts/audience") return ok(COUNT);
-		if (path === "/messages/test") return ok({ to: "owner@example.com" });
+		if (path === "/messages/test") {
+			const { to = "owner@example.com" } = press.body as { to?: string };
+			return ok({ to, isPractice: true } satisfies TestMessageResult);
+		}
 		if (path === "/messages") {
 			const status = url.searchParams.get("status")?.split(",");
 			const all = kind === "empty" ? [] : kind === "one" ? LOG.slice(0, 1) : LOG;

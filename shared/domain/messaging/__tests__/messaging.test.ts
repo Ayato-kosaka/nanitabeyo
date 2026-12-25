@@ -5,6 +5,8 @@ import {
 	chooseChannel,
 	defaultText,
 	formatMessageTime,
+	formatShortTime,
+	isTextable,
 	maskRecipient,
 	MESSAGE_CHANNELS,
 	MESSAGE_KINDS,
@@ -37,7 +39,7 @@ test("既定の文は、どの種類・言語でも保存の検査を通り、�
 			for (const language of MESSAGE_LANGUAGES) {
 				const where = `${kind}/${channel}/${language}`;
 				assert.deepEqual(checkText(kind, channel, defaultText(kind, channel, language)), [], where);
-				const text = renderMessage({ kind, channel, language }, messageVars(facts, language));
+				const text = renderMessage({ kind, channel, language }, messageVars(facts, language, channel));
 				assert.doesNotMatch(`${text.subject ?? ""}\n${text.body}`, /[{}]|undefined|null/, where);
 				if (channel === "sms") assert.ok(smsSize(text.body).segments <= 3, where);
 			}
@@ -79,11 +81,67 @@ test("時刻は店の時刻で、客の言語で書く", () => {
 	assert.equal(formatMessageTime(Date.parse("2026-12-24T15:30:00Z"), "Asia/Tokyo", "ja"), "12月25日(金) 0:30");
 });
 
+test("SMS の日時は短い書き方にする。言語ごとの曜日を使い、英語は月を文字で書く", () => {
+	const at = facts.startMs!;
+	assert.equal(formatShortTime(at, "Asia/Tokyo", "ja"), "12/24(木)19:00");
+	assert.equal(formatShortTime(at, "Asia/Tokyo", "zh-Hant"), "12/24(四)19:00");
+	assert.equal(formatShortTime(at, "Asia/Tokyo", "zh-Hans"), "12/24(四)19:00");
+	assert.equal(formatShortTime(at, "Asia/Tokyo", "ko"), "12/24(목)19:00");
+	assert.equal(formatShortTime(at, "Asia/Tokyo", "en"), "Dec 24 19:00");
+	assert.equal(formatShortTime(Date.parse("2027-01-04T15:05:00Z"), "Asia/Tokyo", "ja"), "1/5(火)0:05");
+});
+
+test("#2267 既定の SMS は、店舗名が 10 字、人数と月日が 2 桁でも 1 通に収まる", () => {
+	const longest: MessageFacts = {
+		...facts,
+		storeName: "見本食堂みほん丸の内",
+		// 短い URL。ドメイン 14 字 + 予約は /m/、支払いは /pay/ + コード 12 字
+		url: "https://aa.example.com/m/mAbCdEf01234",
+		partySize: 10,
+		amount: "¥10,000",
+	};
+	assert.equal(longest.storeName.length, 10);
+	for (const kind of MESSAGE_KINDS) {
+		for (const language of MESSAGE_LANGUAGES) {
+			// 英語の空席のお知らせだけは、返信の期限を書くと収まらない（店舗名が英数字なら 1 通）
+			const isException = kind === "waitlist_open" && language === "en";
+			const url = kind === "payment_request" ? "https://aa.example.com/pay/pAbCdEf01234" : longest.url;
+			const { body } = renderMessage(
+				{ kind, channel: "sms", language },
+				messageVars({ ...longest, url }, language, "sms"),
+			);
+			const { length, segments } = smsSize(body);
+			assert.equal(segments, isException ? 2 : 1, `${kind}/${language}: ${length} 字\n${body}`);
+		}
+	}
+	const latin = messageVars({ ...longest, storeName: "Sample Dining Marunouchi" }, "en", "sms");
+	const { body } = renderMessage({ kind: "waitlist_open", channel: "sms", language: "en" }, latin);
+	assert.equal(smsSize(body).segments, 1);
+});
+
+test("電話番号を登録していない店舗の SMS に、空の行を残さない", () => {
+	const vars = messageVars({ ...facts, storePhone: null }, "ja", "sms");
+	const { body } = renderMessage({ kind: "cancelled", channel: "sms", language: "ja" }, vars);
+	assert.equal(body, "見本食堂\n12/24(木)19:00 4名のご予約を取り消しました。");
+});
+
+test("SMS は国内の携帯電話だけに送信する", () => {
+	for (const phone of ["+816012345678", "+817012345678", "+818012345678", "+819012345678"]) {
+		assert.equal(isTextable(phone), true, phone);
+	}
+	for (const phone of ["+81300000000", "+815012345678", "+12025550123", "+886912345678", "+8190123456789", "", null]) {
+		assert.equal(isTextable(phone), false, String(phone));
+	}
+});
+
 test("送り先: メールが先、無ければ携帯。固定電話だけの客には送らない。記録では伏せる", () => {
 	assert.equal(chooseChannel({ email: "a@example.com", phoneE164: "+819000000000" })?.channel, "email");
 	assert.equal(chooseChannel({ email: null, phoneE164: "+819000000000" })?.channel, "sms");
 	assert.equal(chooseChannel({ email: null, phoneE164: "+81300000000" }), null);
 	assert.equal(chooseChannel({ email: null, phoneE164: null }), null);
+	const both = { email: "a@example.com", phoneE164: "+819000000000" };
+	assert.deepEqual(chooseChannel(both, "sms"), { channel: "sms", to: "+819000000000" });
+	assert.equal(chooseChannel({ email: "a@example.com", phoneE164: "+81300000000" }, "sms")?.channel, "email");
 	assert.equal(maskRecipient("email", "hanako@example.com"), "h***@example.com");
 	assert.equal(maskRecipient("sms", "+819000001234"), "…1234");
 });
@@ -95,8 +153,24 @@ test("言語の書き方の違いを 5 つに寄せる", () => {
 });
 
 test("SMS の通数。絵文字や日本語が 1 字入ると 70 字で数える", () => {
-	assert.deepEqual(smsSize("a".repeat(160)), { length: 160, segments: 1 });
-	assert.deepEqual(smsSize("a".repeat(161)), { length: 161, segments: 2 });
-	assert.deepEqual(smsSize("あ".repeat(70)), { length: 70, segments: 1 });
-	assert.deepEqual(smsSize("あ".repeat(71)), { length: 71, segments: 2 });
+	const cases: [string, number, number, number][] = [
+		["", 0, 0, 160],
+		["a".repeat(160), 160, 1, 160],
+		["a".repeat(161), 161, 2, 306],
+		["a".repeat(306), 306, 2, 306],
+		["a".repeat(307), 307, 3, 459],
+		["あ".repeat(70), 70, 1, 70],
+		["あ".repeat(71), 71, 2, 134],
+		["あ".repeat(134), 134, 2, 134],
+		["あ".repeat(135), 135, 3, 201],
+		// 日本語が 1 字でも入ると、英数字も 70 字で数える
+		[`${"a".repeat(70)}あ`, 71, 2, 134],
+		// 改行は 1 字、英数字だけの SMS の一部の記号は 2 字、絵文字は 2 字
+		["a\nb", 3, 1, 160],
+		["a{b}", 6, 1, 160],
+		["🍣", 2, 1, 70],
+	];
+	for (const [text, length, segments, limit] of cases) {
+		assert.deepEqual(smsSize(text), { length, segments, limit }, JSON.stringify(text.slice(0, 12)));
+	}
 });
