@@ -5,11 +5,11 @@ import type { Locator } from "@playwright/test";
 
 /** 店に置く共用の端末。押す人は番号で切り替わり、店長の操作は «この 1 回だけ» 許してもらう */
 const [manager, hall] = ROSTER;
-/** すぐにお通しできる予約（卓が決まっていて、その卓にいまだれもいない） */
+/** すぐにお通しできる予約（卓が決まっていて、その卓にいまのお客様も、到着が遅れているお客様もいない） */
 const expected = (ledger: Ledger) =>
 	ledger.timeline
 		.locator("[data-lane]")
-		.filter({ hasNot: ledger.page.locator("[data-status=seated], [data-status=paid]") })
+		.filter({ hasNot: ledger.page.locator("[data-status=seated], [data-status=paid], [data-status=late]") })
 		.locator("[data-card][data-status=confirmed]")
 		.first();
 const typePin = async (dialog: Locator, pin: string) => {
