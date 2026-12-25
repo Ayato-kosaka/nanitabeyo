@@ -8,8 +8,8 @@ const percentOf = (rateBp: number) => `${rateBp / 100}%`;
 /**
  * 支払額の内訳と、広告原資の使途。作成・詳細・支払いの確認で同じ内容を表示する。
  *
- * 【設計】率は規則の版の値を差し込む。1 名あたりの上限により全額を分配しないことがあるため、
- * 投稿者への分配には «最大» を付け、余った額を店舗へ返金することを併記する。
+ * 【設計】率は規則の版の値を差し込む。1 名あたりの上限を超えた分は、ほかの投稿者へ再配分する。それでも残る額が
+ * あるため、投稿者への分配には «最大» を付け、残った額を店舗へ返金する条件を併記する。
  */
 export function Cost({
 	budgetMinor,
@@ -45,10 +45,8 @@ export function Cost({
 			<ul className="flex list-disc flex-col gap-1.5 pl-5 text-note text-ink-2">
 				<li>{t("shareNote", rates)}</li>
 				<li>{t("feeNote")}</li>
-				<li>
-					{capPerCreatorBp !== null && t("capNote", { cap: percentOf(capPerCreatorBp) })}
-					{t("refundNote")}
-				</li>
+				{capPerCreatorBp !== null && <li>{t("capNote", { cap: percentOf(capPerCreatorBp) })}</li>}
+				<li>{t("refundNote")}</li>
 			</ul>
 		</div>
 	);

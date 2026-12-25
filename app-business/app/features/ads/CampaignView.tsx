@@ -323,12 +323,13 @@ function Results({
 	const spent = settlement ? chargeMinor - settlement.refundMinor : chargeMinor;
 	const { date } = useAdsText();
 	const { store } = useStore();
+	const dayOf = (ms: number) => date(new Date(ms).toLocaleDateString("sv-SE", { timeZone: store.timeZone }));
 	const columns: Column<CampaignPost>[] = [
 		{ key: "dish", header: t("dish"), isTitle: true, cell: (post) => post.dishName },
 		{
 			key: "posted",
 			header: t("postedOn"),
-			cell: (post) => date(new Date(post.createdMs).toLocaleDateString("sv-SE", { timeZone: store.timeZone })),
+			cell: (post) => dayOf(post.createdMs),
 		},
 		...REWARD_KINDS.map((kind) => ({
 			key: kind,
@@ -345,6 +346,9 @@ function Results({
 						<Figure label={t("distributed")} value={show(settlement.distributedMinor)} />
 						<Figure label={t("refund")} value={show(settlement.refundMinor)} />
 					</Figures>
+					{settlement.adjustedMs !== null && (
+						<p className="text-note text-ink-2">{t("adjusted", { date: dayOf(settlement.adjustedMs) })}</p>
+					)}
 				</Section>
 			)}
 			<Section title={t("results")} description={t("resultsNote")}>

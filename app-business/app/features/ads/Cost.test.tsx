@@ -29,8 +29,9 @@ describe("支払額の内訳", () => {
 		expect(other).not.toContain("70%");
 	});
 
-	it("1 名あたりの上限で余った額と、成果が 0 件の場合の返金を説明する", () => {
-		expect(textOf()).toMatch(/1 名.*50%.*返金/);
+	it("1 名あたりの上限を超えた分の再配分と、返金の条件・返金しない額を説明する", () => {
+		expect(textOf()).toMatch(/1 名.*50%.*再配分.*返金/);
+		expect(textOf()).toMatch(/成果が 0 件の場合は、支払額の全額を返金.*サービスの運営費とサービス利用料は返金しません/);
 		expect(textOf({ capPerCreatorBp: null })).not.toContain("50%");
 		expect(textOf({ capPerCreatorBp: null })).toContain("返金");
 	});
