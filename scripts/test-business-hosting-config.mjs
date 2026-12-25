@@ -45,6 +45,18 @@ test("本番は、本番の API を向き、開発用の道を持たず、開発
 	assert.ok(text(renderSite(base, options)).includes("api-development"), "元の定義を書き換えていない");
 });
 
+test("通話の音声は、同じ環境の API へだけつなげる。埋め込みの画面からはつなげない", () => {
+	for (const [settings, service] of [
+		[options, "api-development"],
+		[production, "api-production"],
+	]) {
+		const lines = renderSite(base, settings).headers.flatMap(({ source, headers }) =>
+			headers.flatMap(({ value }) => (value.match(/wss:\/\/api-[^ ;]+/g) ?? []).map((line) => [source, line])),
+		);
+		assert.deepEqual(lines, [["!/@(embed|v1)/**", `wss://${service}-386582543095.asia-northeast1.run.app`]]);
+	}
+});
+
 test("値の形が違うものを CSP へ混ぜない", () => {
 	for (const supabaseUrl of [
 		"",
