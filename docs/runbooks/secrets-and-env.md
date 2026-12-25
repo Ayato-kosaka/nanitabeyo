@@ -104,7 +104,7 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 
 > 🤖 この節は `node ./scripts/assert-env-store-map.mjs --write` が生成する。**手で編集しない**（CI が落ちる）。
 
-## ① API が起動時に読む 81 個（`api/src/core/config/env.ts`）
+## ① API が起動時に読む 82 個（`api/src/core/config/env.ts`）
 
 GitHub 側に登録しても、下の «置き場» が Cloud Run のものは **届かない**。
 `api-deploy.yml` が橋渡ししているのは 2 個だけである。
@@ -192,6 +192,7 @@ GitHub 側に登録しても、下の «置き場» が Cloud Run のものは *
 | `VONAGE_PRIVATE_KEY_BASE64` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `VONAGE_SIGNATURE_SECRET` | 🔑 シークレット | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 | `PARTNER_WEBHOOK_ALLOW_LOCAL` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
+| `BOOKING_MEMO_TRANSCRIBER` | 設定値 | **Cloud Run（GCP コンソールで手入力）** | 起動する（その機能だけ縮退） |
 
 ## ② GitHub Actions だけが使う 25 個（API は読まない）
 
