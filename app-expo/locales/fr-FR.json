@@ -138,9 +138,10 @@
 			"searchFailed": "La recherche a échoué"
 		},
 		"googleMapsFallback": {
-			"message": "Vous pouvez consulter sur Google Maps les restaurants correspondant à vos critères.",
 			"confirm": "Ouvrir Google Maps",
-			"cancel": "Fermer"
+			"cancel": "Fermer",
+			"empty": "Aucun restaurant proposant « {{dish}} » n’a été trouvé à proximité. Choisissez un autre plat ou consultez Google Maps.",
+			"chooseOther": "Choisir un autre plat"
 		},
 		"unsupportedRegion": {
 			"title": "Disponible uniquement au Japon",
@@ -735,7 +736,7 @@
 		"everybodyPostsTitle": "Publications de tous",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "Détails",
+			"title": "Fiche du restaurant",
 			"openInGoogleMaps": "Ouvrir dans Google Maps",
 			"share": "Partager ce restaurant",
 			"access": {
@@ -1459,6 +1460,7 @@
 		"loading": "Chargement",
 		"change": "Modifier",
 		"call": "Appeler",
+		"callToBook": "Réserver par téléphone",
 		"optional": "Facultatif",
 		"required": "Obligatoire",
 		"people": "{{n}} personnes",
@@ -1495,7 +1497,8 @@
 		"dayFullTitle": "Complet le {{date}}",
 		"dayClosedTitle": "Le restaurant est fermé le {{date}}",
 		"dayNoneTitle": "Aucun horaire disponible pour le moment le {{date}}",
-		"slotGoneTitle": "{{time}} n’est plus disponible",
+		"slotGoneTitle": "{{time}} est désormais complet. Choisissez une autre heure.",
+		"slotNoneTitle": "{{time}} n’est pas disponible. Choisissez une autre heure.",
 		"altTimes": "Disponible à ces heures",
 		"altDays": "Disponible d’autres jours",
 		"altSeats": "Disponible à d’autres places",
@@ -1583,7 +1586,6 @@
 		"code": "N° de réservation",
 		"calendar": "Ajouter au calendrier",
 		"calendarNote": "N° de réservation : {{code}}",
-		"map": "Voir la carte",
 		"changeTime": "Modifier la date, l’heure ou le nombre",
 		"cancel": "Annuler la réservation",
 		"selfUntil": "Vous pouvez modifier ou annuler ici jusqu’au {{deadline}}. Ensuite, appelez le restaurant.",
@@ -1599,6 +1601,8 @@
 		"changePick": "Choisissez une nouvelle date, un horaire ou un nombre de personnes",
 		"changed": "Réservation modifiée",
 		"cancelFree": "Aucuns frais d’annulation.",
+		"feeFree": "Gratuit",
+		"feeFreeUntil": "Gratuit jusqu’au {{time}}.",
 		"cancelNext": "Après {{time}}, ce sera {{fee}}.",
 		"cancelRefund": "Nous vous remboursons {{amount}} sur la somme versée.",
 		"cancelFeeChanged": "Les frais d’annulation ont changé. Vérifiez-les à nouveau.",
@@ -1628,13 +1632,14 @@
 		"listWaiting": "Liste d’attente",
 		"listEmpty": "Aucune réservation",
 		"listEmptyNote": "Réservez depuis la page d’un restaurant, elle apparaîtra ici.",
-		"listEmptyAction": "Trouver un restaurant",
+		"listEmptyAction": "Trouver un plat",
 		"listStale": "Vous êtes hors ligne. Voici le dernier contenu chargé.",
 		"requestedShort": "En attente du restaurant",
 		"cancelledShort": "Annulée",
 		"noShowShort": "Visite non enregistrée",
 		"practiceShort": "Essai",
 		"waitingShort": "En attente d’une table",
+		"waitTimes": "{{from}}–{{to}}",
 		"remove": "Retirer de la liste",
 		"wish": {
 			"shrimp": "Crevette",
@@ -1657,6 +1662,7 @@
 			"amount_off": "−{{amount}} sur l’addition",
 			"percent_off": "−{{n}} % sur l’addition",
 			"minSpend": "Addition de {{amount}} ou plus (TTC)",
+			"minSpendShort": "(dès {{amount}})",
 			"firstVisit": "Première visite uniquement",
 			"onceOnly": "Une fois par personne",
 			"reuse": "Réutilisable après {{n}} jours",
@@ -1668,8 +1674,7 @@
 			"book": "Réserver avec ce coupon",
 			"using": "Offre utilisée : {{benefit}}",
 			"notOnDate": "Non valable à cette date",
-			"choose": "Indiquez si vous souhaitez utiliser un coupon",
-			"withConditions": "{{benefit}} (conditions)",
+			"pickDate": "Choisir le {{date}}",
 			"termSeparator": " · "
 		},
 		"visitTitle": "Venez-vous toujours ?",
@@ -1680,7 +1685,7 @@
 		"review": "Publier des photos ou un avis",
 		"wishes": "Allergies et demandes",
 		"cancelFeeTitle": "Frais d’annulation",
-		"requiredEither": "L’un des deux requis",
+		"requiredEither": "Téléphone ou e-mail",
 		"policyText": "Politique d’annulation",
 		"toStore": "Retour à la fiche du restaurant",
 		"summaryTitle": "Votre réservation",
@@ -1695,9 +1700,8 @@
 		"feeOfCourse": "{{n}} % du prix du menu ({{base}})",
 		"feeOf": "{{n}} % de {{base}}",
 		"feeCollect": "Le restaurant les vérifiera avant de débiter votre carte enregistrée.",
-		"cancelPay": "Payer {{fee}} et annuler",
-		"waitAdded": "Vous êtes sur la liste d’attente. Si une table se libère, vous recevrez un avis dans « Notifications », dans l’application.",
-		"pausedShort": "Les réservations en ligne sont en pause"
+		"cancelPay": "Accepter les frais de {{fee}} et annuler",
+		"waitAdded": "Vous êtes sur la liste d’attente. Si une table se libère, vous recevrez un avis dans « Notifications », dans l’application."
 	},
 	"Rewards": {
 		"prLabel": "Sponsorisé",

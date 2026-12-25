@@ -138,9 +138,10 @@
 			"searchFailed": "Search failed"
 		},
 		"googleMapsFallback": {
-			"message": "You can view restaurants matching your criteria on Google Maps.",
 			"confirm": "Open Google Maps",
-			"cancel": "Close"
+			"cancel": "Close",
+			"empty": "We couldn't find any restaurants serving {{dish}} nearby. Try another dish, or check Google Maps.",
+			"chooseOther": "Try another dish"
 		},
 		"unsupportedRegion": {
 			"title": "Available in Japan only",
@@ -735,7 +736,7 @@
 		"everybodyPostsTitle": "Everyone’s posts",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "Details",
+			"title": "Restaurant details",
 			"openInGoogleMaps": "Open in Google Maps",
 			"share": "Share this restaurant",
 			"access": {
@@ -1459,6 +1460,7 @@
 		"loading": "Loading",
 		"change": "Change",
 		"call": "Call",
+		"callToBook": "Book by phone",
 		"optional": "Optional",
 		"required": "Required",
 		"people": "{{n}} people",
@@ -1495,7 +1497,8 @@
 		"dayFullTitle": "{{date}} is fully booked",
 		"dayClosedTitle": "The restaurant is closed on {{date}}",
 		"dayNoneTitle": "No times can be booked right now on {{date}}",
-		"slotGoneTitle": "{{time}} isn't available",
+		"slotGoneTitle": "{{time}} is now fully booked. Please choose another time.",
+		"slotNoneTitle": "{{time}} isn't available. Please choose another time.",
 		"altTimes": "Available at these times",
 		"altDays": "Available on other days",
 		"altSeats": "Available with other seating",
@@ -1583,7 +1586,6 @@
 		"code": "Booking number",
 		"calendar": "Add to calendar",
 		"calendarNote": "Booking number: {{code}}",
-		"map": "Open map",
 		"changeTime": "Change date, time or party",
 		"cancel": "Cancel booking",
 		"selfUntil": "You can change or cancel here until {{deadline}}. After that, please call the restaurant.",
@@ -1599,6 +1601,8 @@
 		"changePick": "Choose a new date, time or party size",
 		"changed": "Your booking has been changed",
 		"cancelFree": "There's no cancellation fee.",
+		"feeFree": "Free",
+		"feeFreeUntil": "Free until {{time}}.",
 		"cancelNext": "After {{time}} it becomes {{fee}}.",
 		"cancelRefund": "We'll refund {{amount}} of what you've paid.",
 		"cancelFeeChanged": "The cancellation fee has changed. Please check it again.",
@@ -1628,13 +1632,14 @@
 		"listWaiting": "Waitlist",
 		"listEmpty": "No bookings yet",
 		"listEmptyNote": "Book a table from a restaurant page and it will show up here.",
-		"listEmptyAction": "Find a restaurant",
+		"listEmptyAction": "Find a dish",
 		"listStale": "You're offline. This is what we loaded last time.",
 		"requestedShort": "Waiting for the restaurant",
 		"cancelledShort": "Cancelled",
 		"noShowShort": "No visit recorded",
 		"practiceShort": "Practice",
 		"waitingShort": "Waiting for a table",
+		"waitTimes": "{{from}}–{{to}}",
 		"remove": "Remove from list",
 		"wish": {
 			"shrimp": "Shrimp",
@@ -1657,6 +1662,7 @@
 			"amount_off": "{{amount}} off your bill",
 			"percent_off": "{{n}}% off your bill",
 			"minSpend": "Bill of {{amount}} or more (tax included)",
+			"minSpendShort": "(min. {{amount}})",
 			"firstVisit": "First-time guests only",
 			"onceOnly": "Once per person",
 			"reuse": "Can be used again after {{n}} days",
@@ -1668,8 +1674,7 @@
 			"book": "Book with this coupon",
 			"using": "Using: {{benefit}}",
 			"notOnDate": "Not available on this date",
-			"choose": "Choose whether to use a coupon",
-			"withConditions": "{{benefit}} (terms apply)",
+			"pickDate": "Choose {{date}}",
 			"termSeparator": " · "
 		},
 		"visitTitle": "Are you still coming?",
@@ -1680,7 +1685,7 @@
 		"review": "Post photos or a review",
 		"wishes": "Allergies and requests",
 		"cancelFeeTitle": "Cancellation fee",
-		"requiredEither": "Either required",
+		"requiredEither": "Phone or email",
 		"policyText": "Cancellation policy",
 		"toStore": "Back to restaurant details",
 		"summaryTitle": "Your booking",
@@ -1695,9 +1700,8 @@
 		"feeOfCourse": "{{n}}% of the menu price ({{base}})",
 		"feeOf": "{{n}}% of {{base}}",
 		"feeCollect": "The restaurant will review it, then charge your saved card.",
-		"cancelPay": "Pay {{fee}} and cancel",
-		"waitAdded": "You're on the waitlist. If a table opens up, we'll notify you under “Notifications” in the app.",
-		"pausedShort": "Online booking is paused"
+		"cancelPay": "Agree to the {{fee}} fee and cancel",
+		"waitAdded": "You're on the waitlist. If a table opens up, we'll notify you under “Notifications” in the app."
 	},
 	"Rewards": {
 		"prLabel": "Sponsored",

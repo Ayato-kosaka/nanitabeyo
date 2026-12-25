@@ -138,9 +138,10 @@
 			"searchFailed": "検索に失敗しました"
 		},
 		"googleMapsFallback": {
-			"message": "条件に合うお店を Googleマップ上でご確認頂けます。",
 			"confirm": "Google マップで開く",
-			"cancel": "閉じる"
+			"cancel": "閉じる",
+			"empty": "近くに「{{dish}}」の店舗が見つかりませんでした。ほかの料理を選ぶか、Google マップで確認してください。",
+			"chooseOther": "ほかの料理を選ぶ"
 		},
 		"unsupportedRegion": {
 			"title": "日本国内のみ対応しています",
@@ -373,7 +374,7 @@
 		"imageLoadFailed": "画像を読み込めませんでした",
 		"tapToReload": "タップして再読み込み",
 		"headerTitle": "あなたにおすすめの料理",
-		"subCopy": "いいかも！と思った料理をタップしてお店を見つけよう",
+		"subCopy": "いいかも！と思った料理をタップして\nお店を見つけよう",
 		"accessibility": {
 			"blockDishCategory": "{{title}}をおすすめから除外",
 			"saveDishCategory": "{{title}}を保存",
@@ -772,7 +773,7 @@
 			"reviews": {
 				"empty": {
 					"title": "まだ投稿がありません",
-					"description": "この店の料理を「食べた」に記録すると、ここに出ます。"
+					"description": "この店の料理を「食べた」に記録すると、ここに表示されます。"
 				},
 				"error": {
 					"title": "投稿を読み込めませんでした"
@@ -1459,6 +1460,7 @@
 		"loading": "読み込み中",
 		"change": "変更",
 		"call": "電話する",
+		"callToBook": "電話で予約する",
 		"optional": "任意",
 		"required": "必須",
 		"people": "{{n}}名",
@@ -1473,7 +1475,7 @@
 		"bookTitle": "予約する",
 		"offTitle": "ネット予約は受け付けていません",
 		"offBody": "ご予約は、店舗へ直接ご連絡ください。",
-		"pausedTitle": "現在、ネット予約を停止しています",
+		"pausedTitle": "ネット予約は停止中です",
 		"pausedUntil": "{{time}}ごろに受付を再開します。",
 		"pausedBody": "お急ぎの場合は、店舗へお電話ください。",
 		"party": "人数",
@@ -1495,7 +1497,8 @@
 		"dayFullTitle": "{{date}}は満席です",
 		"dayClosedTitle": "{{date}}は休業日です",
 		"dayNoneTitle": "{{date}}に予約できる時刻はありません",
-		"slotGoneTitle": "{{time}}は満席です",
+		"slotGoneTitle": "{{time}}は満席になりました。ほかの時刻をお選びください。",
+		"slotNoneTitle": "{{time}}は予約できません。ほかの時刻をお選びください。",
 		"altTimes": "この時刻なら予約できます",
 		"altDays": "ほかの日なら予約できます",
 		"altSeats": "ほかの席なら予約できます",
@@ -1583,7 +1586,6 @@
 		"code": "予約番号",
 		"calendar": "カレンダーに追加",
 		"calendarNote": "予約番号: {{code}}",
-		"map": "地図を見る",
 		"changeTime": "日時・人数を変更する",
 		"cancel": "予約をキャンセルする",
 		"selfUntil": "{{deadline}}まで、変更・キャンセルできます。以降は、店舗へお電話ください。",
@@ -1599,6 +1601,8 @@
 		"changePick": "変更する日時または人数を選んでください",
 		"changed": "予約を変更しました",
 		"cancelFree": "キャンセル料はかかりません。",
+		"feeFree": "無料",
+		"feeFreeUntil": "{{time}}まで無料です。",
 		"cancelNext": "{{time}}を過ぎると {{fee}} になります。",
 		"cancelRefund": "お支払い済みの金額から {{amount}} を返金します。",
 		"cancelFeeChanged": "キャンセル料が変わりました。もう一度ご確認ください。",
@@ -1627,14 +1631,15 @@
 		"listPast": "これまで",
 		"listWaiting": "キャンセル待ち",
 		"listEmpty": "予約はまだありません",
-		"listEmptyNote": "店舗のページから予約すると、ここに表示されます。",
-		"listEmptyAction": "店舗を探す",
+		"listEmptyNote": "店舗のページから予約すると、\nここに表示されます。",
+		"listEmptyAction": "料理を探す",
 		"listStale": "接続できないため、前回読み込んだ内容を表示しています。",
 		"requestedShort": "店舗の確認待ち",
 		"cancelledShort": "キャンセル済み",
 		"noShowShort": "来店の記録なし",
 		"practiceShort": "練習用",
-		"waitingShort": "登録済み",
+		"waitingShort": "空席待ち",
+		"waitTimes": "{{from}}〜{{to}}",
 		"remove": "一覧から削除する",
 		"wish": {
 			"shrimp": "えび",
@@ -1657,6 +1662,7 @@
 			"amount_off": "会計から{{amount}}引き",
 			"percent_off": "会計から{{n}}%引き",
 			"minSpend": "会計{{amount}}以上（税込）",
+			"minSpendShort": "（{{amount}}以上）",
 			"firstVisit": "初めて来店する方限定",
 			"onceOnly": "お一人様1回限り",
 			"reuse": "前回のご利用から{{n}}日後に再利用可",
@@ -1668,8 +1674,7 @@
 			"book": "このクーポンで予約する",
 			"using": "{{benefit}}を利用",
 			"notOnDate": "この日は利用できません",
-			"choose": "クーポンを利用するかどうかを選択してください",
-			"withConditions": "{{benefit}}（条件あり）",
+			"pickDate": "{{date}}を選ぶ",
 			"termSeparator": "・"
 		},
 		"visitTitle": "ご来店の予定",
@@ -1695,9 +1700,8 @@
 		"feeOfCourse": "コース料金 {{base}} の {{n}}%",
 		"feeOf": "{{base}} の {{n}}%",
 		"feeCollect": "店舗が確認したうえで、ご登録のカードに請求します。",
-		"cancelPay": "{{fee}} を支払ってキャンセルする",
-		"waitAdded": "キャンセル待ちに登録しました。空席が出た場合は、アプリの「お知らせ」に通知します。",
-		"pausedShort": "ネット予約は停止中です"
+		"cancelPay": "キャンセル料 {{fee}} に同意してキャンセルする",
+		"waitAdded": "キャンセル待ちに登録しました。空席が出た場合は、アプリの「お知らせ」に通知します。"
 	},
 	"Rewards": {
 		"prLabel": "PR",

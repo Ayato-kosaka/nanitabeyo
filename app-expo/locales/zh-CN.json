@@ -138,9 +138,10 @@
 			"searchFailed": "搜索失败"
 		},
 		"googleMapsFallback": {
-			"message": "您可以在 Google 地图上查看符合条件的餐厅。",
 			"confirm": "打开 Google 地图",
-			"cancel": "关闭"
+			"cancel": "关闭",
+			"empty": "附近没有找到供应“{{dish}}”的餐厅。请选择其他料理，或在 Google 地图上查看。",
+			"chooseOther": "选择其他料理"
 		},
 		"unsupportedRegion": {
 			"title": "仅支持日本境内",
@@ -1459,6 +1460,7 @@
 		"loading": "加载中",
 		"change": "更改",
 		"call": "拨打电话",
+		"callToBook": "电话订位",
 		"optional": "选填",
 		"required": "必填",
 		"people": "{{n}} 位",
@@ -1495,7 +1497,8 @@
 		"dayFullTitle": "{{date}} 已满",
 		"dayClosedTitle": "{{date}} 休息",
 		"dayNoneTitle": "{{date}} 目前没有可订的时间",
-		"slotGoneTitle": "{{time}} 已无座位",
+		"slotGoneTitle": "{{time}} 已满座，请选择其他时间。",
+		"slotNoneTitle": "{{time}} 无法预订，请选择其他时间。",
 		"altTimes": "这些时间还有座位",
 		"altDays": "其他日期还有座位",
 		"altSeats": "其他座位还有空位",
@@ -1583,7 +1586,6 @@
 		"code": "预订编号",
 		"calendar": "添加到日历",
 		"calendarNote": "预订编号：{{code}}",
-		"map": "查看地图",
 		"changeTime": "更改日期时间或人数",
 		"cancel": "取消预订",
 		"selfUntil": "{{deadline}} 前可在此更改或取消。之后请致电餐厅。",
@@ -1599,6 +1601,8 @@
 		"changePick": "请选择要更改的日期、时间或人数",
 		"changed": "预订已更改",
 		"cancelFree": "不收取消费用。",
+		"feeFree": "免费",
+		"feeFreeUntil": "{{time}} 前免费。",
 		"cancelNext": "{{time}} 之后为 {{fee}}。",
 		"cancelRefund": "将退还您已付款中的 {{amount}}。",
 		"cancelFeeChanged": "取消费用已变更，请再次确认。",
@@ -1628,13 +1632,14 @@
 		"listWaiting": "候补",
 		"listEmpty": "还没有预订",
 		"listEmptyNote": "在餐厅页面点“预订”后，会显示在这里。",
-		"listEmptyAction": "找餐厅",
+		"listEmptyAction": "找美食",
 		"listStale": "当前未联网，显示的是上次加载的内容。",
 		"requestedShort": "等待餐厅回复",
 		"cancelledShort": "已取消",
 		"noShowShort": "没有到店记录",
 		"practiceShort": "练习用",
-		"waitingShort": "正在等空位",
+		"waitingShort": "等候空位",
+		"waitTimes": "{{from}}–{{to}}",
 		"remove": "从列表中移除",
 		"wish": {
 			"shrimp": "虾",
@@ -1657,6 +1662,7 @@
 			"amount_off": "结账立减{{amount}}",
 			"percent_off": "结账优惠{{n}}%",
 			"minSpend": "消费满{{amount}}（含税）",
+			"minSpendShort": "（满{{amount}}）",
 			"firstVisit": "仅限首次到店",
 			"onceOnly": "每人限用1次",
 			"reuse": "上次使用后{{n}}天可再次使用",
@@ -1668,8 +1674,7 @@
 			"book": "使用此优惠券预订",
 			"using": "使用：{{benefit}}",
 			"notOnDate": "该日期不可使用",
-			"choose": "请选择是否使用优惠券",
-			"withConditions": "{{benefit}}（有使用条件）",
+			"pickDate": "选择{{date}}",
 			"termSeparator": " · "
 		},
 		"visitTitle": "确认到店",
@@ -1680,7 +1685,7 @@
 		"review": "发布照片或评价",
 		"wishes": "过敏及特殊要求",
 		"cancelFeeTitle": "取消费用",
-		"requiredEither": "二选一必填",
+		"requiredEither": "电话或邮箱必填",
 		"policyText": "取消政策",
 		"toStore": "返回餐厅详情",
 		"summaryTitle": "您的预订",
@@ -1695,9 +1700,8 @@
 		"feeOfCourse": "套餐费用 {{base}} 的 {{n}}%",
 		"feeOf": "{{base}} 的 {{n}}%",
 		"feeCollect": "餐厅确认后，将从您登记的信用卡扣款。",
-		"cancelPay": "支付 {{fee}} 并取消",
-		"waitAdded": "已登记候补。有空位时，会在应用的“通知”中告知您。",
-		"pausedShort": "在线订位暂停中"
+		"cancelPay": "同意支付 {{fee}} 取消费并取消",
+		"waitAdded": "已登记候补。有空位时，会在应用的“通知”中告知您。"
 	},
 	"Rewards": {
 		"prLabel": "广告",

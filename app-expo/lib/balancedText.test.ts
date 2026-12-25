@@ -20,6 +20,14 @@ describe("#2234 店舗名・料理名は、語の途中で改行しない", () =
 		expect(breakAtWord("焼き鳥（もも・かわ・つくね）", 9)).toBe("焼き鳥（もも・\nかわ・つくね）");
 	});
 
+	it("区切りの文字が無い料理名は、助詞の直後、その次にひらがなとの境目で分ける", () => {
+		expect(breakAtWord("半熟卵のポテトサラダ", 7)).toBe("半熟卵の\nポテトサラダ");
+		expect(breakAtWord("旬の串焼きと鶏白湯鍋のコース", 10)).toBe("旬の串焼きと\n鶏白湯鍋のコース");
+		expect(breakAtWord("炙りしめ鯖棒寿司", 5)).toBe("炙りしめ\n鯖棒寿司");
+		expect(breakAtWord("刺身盛り合わせ特選", 8)).toBe("刺身盛り合わせ\n特選");
+		expect(breakAtWord("特製焼き鳥丼", 4)).toBe("特製焼き鳥丼");
+	});
+
 	it("日本語を含まない名称は、OS の改行に任せる", () => {
 		expect(breakAtWord("Yakitori & Natural Wine TORI NO SU Shibuya", 12)).toBe(
 			"Yakitori & Natural Wine TORI NO SU Shibuya",

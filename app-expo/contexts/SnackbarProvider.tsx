@@ -8,6 +8,7 @@ import { Snackbar } from "react-native-paper";
 import { FullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/contexts/ThemeProvider";
+import { WEB_PHRASE } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
 
 /** #936 【仕様】Undo等の任意アクションボタン。onPress後は自動でスナックバーを閉じる */
@@ -117,7 +118,7 @@ export const SnackbarProvider = ({ children }: { children: ReactNode }) => {
 					visible={visible}
 					onDismiss={() => setVisible(false)}
 					duration={duration}
-					style={[styles.snackbar, { bottom: bottomOffset }]}
+					style={[styles.snackbar, WEB_PHRASE, { bottom: bottomOffset }]}
 					testID="global-snackbar"
 					// #936 【仕様】スクリーンリーダーにメッセージ表示を自動通知する(Web は aria-live="polite" に対応)
 					accessibilityLiveRegion="polite"

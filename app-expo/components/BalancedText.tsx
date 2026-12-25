@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, StyleSheet, Text, type TextProps, type TextStyle } from "react-native";
+import { Platform, StyleSheet, Text, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import { breakAtWord } from "@/lib/balancedText";
 
 // 空白の無い文字でも、最後の 1 文字だけが次の行に残らないようにする。改行の指定は OS ごとに異なる
@@ -8,7 +8,12 @@ const BALANCE: TextProps = Platform.select<TextProps>({
 	android: { textBreakStrategy: "balanced" },
 	default: {},
 });
-const wrapOnWeb = (textWrap: "balance" | "pretty") => (Platform.OS === "web" ? { textWrap } : null) as TextStyle | null;
+/** ブラウザーの改行の規則。「キ／ャンセル」のように語の途中で分けず、文節で改行する。内側の文字にも引き継がれる */
+export const WEB_PHRASE = (Platform.OS === "web" ? { lineBreak: "strict", wordBreak: "auto-phrase" } : null) as
+	| (TextStyle & ViewStyle)
+	| null;
+const wrapOnWeb = (textWrap: "balance" | "pretty") =>
+	(Platform.OS === "web" ? { ...WEB_PHRASE, textWrap } : null) as TextStyle | null;
 const WEB_BALANCE = wrapOnWeb("balance");
 const WEB_PROSE = wrapOnWeb("pretty");
 
@@ -17,7 +22,7 @@ export function ProseText({ style, ...props }: TextProps) {
 	return <Text {...BALANCE} {...props} style={[style, WEB_PROSE]} />;
 }
 
-/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、空白・括弧・中黒の位置で改行する */
+/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、空白・括弧・中黒・文節の位置で改行する */
 export function BalancedText({
 	children,
 	style,

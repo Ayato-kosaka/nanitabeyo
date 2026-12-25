@@ -1,4 +1,5 @@
 import i18n from "@/lib/i18n";
+import { WEB_PHRASE } from "@/components/BalancedText";
 // #1577 ダイアログは «画面の面» として開くので、テーマに追従させる。
 // 直書きのままだと暗い画面の上に白いダイアログが浮く。
 import { FixedColors, type Palette } from "@/constants/Palette";
@@ -899,7 +900,7 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
 								  入るため、「この操作は取り消せません。」のような一部分では絶対に一致しない。
 								  実際 e2e-mobile の tests/authenticated/account-delete.test.ts はそれで落ち続けていた。
 								*/}
-								<Paragraph style={styles.message} testID="dialog-message">
+								<Paragraph style={[styles.message, WEB_PHRASE]} testID="dialog-message">
 									{cur?.message ?? ""}
 								</Paragraph>
 
@@ -970,7 +971,7 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
 									mode={isOk || isCancel ? "contained" : (a.mode ?? "text")}
 									buttonColor={isOk ? colors.brand : isCancel ? colors.surfaceMuted : undefined}
 									textColor={isOk ? FixedColors.onFilled : isCancel ? colors.textSecondary : undefined}
-									style={isOk || isCancel ? styles.actionButton : undefined}
+									style={[styles.actionSpacing, (isOk || isCancel) && styles.actionButton]}
 									contentStyle={isOk || isCancel ? styles.actionButtonContent : undefined}
 									labelStyle={[styles.actionButtonLabel, isOk && styles.confirmButtonLabel]}
 									onPress={onPress}
@@ -1020,10 +1021,15 @@ const createStyles = (colors: Palette) =>
 			color: colors.dialogMessage,
 		},
 		actions: {
-			gap: 4,
+			// 操作が 1 行に収まらない幅・言語では、枠の外へはみ出させず行を分ける
+			flexWrap: "wrap",
+			columnGap: 12,
+			rowGap: 8,
 			paddingHorizontal: 24,
 			paddingBottom: 20,
 		},
+		// paper が最後以外の操作に付ける右の余白を使わず、行を分けたときも右端をそろえる
+		actionSpacing: { marginRight: 0 },
 		actionButton: {
 			borderRadius: 16,
 		},

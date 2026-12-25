@@ -138,9 +138,10 @@
 			"searchFailed": "खोज विफल हुई"
 		},
 		"googleMapsFallback": {
-			"message": "आप अपनी शर्तों से मेल खाने वाले रेस्तरां Google Maps पर देख सकते हैं।",
 			"confirm": "Google Maps खोलें",
-			"cancel": "बंद करें"
+			"cancel": "बंद करें",
+			"empty": "आस-पास «{{dish}}» वाला कोई रेस्तरां नहीं मिला। कोई दूसरा व्यंजन चुनें या Google Maps पर देखें।",
+			"chooseOther": "दूसरा व्यंजन चुनें"
 		},
 		"unsupportedRegion": {
 			"title": "फ़िलहाल केवल जापान में उपलब्ध",
@@ -735,7 +736,7 @@
 		"everybodyPostsTitle": "सबकी पोस्ट",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "विवरण",
+			"title": "रेस्तरां का विवरण",
 			"openInGoogleMaps": "Google मैप्स में खोलें",
 			"share": "यह रेस्तराँ शेयर करें",
 			"access": {
@@ -1459,6 +1460,7 @@
 		"loading": "लोड हो रहा है",
 		"change": "बदलें",
 		"call": "कॉल करें",
+		"callToBook": "फोन पर बुक करें",
 		"optional": "वैकल्पिक",
 		"required": "ज़रूरी",
 		"people": "{{n}} लोग",
@@ -1495,7 +1497,8 @@
 		"dayFullTitle": "{{date}} को सब भरा हुआ है",
 		"dayClosedTitle": "{{date}} को रेस्तरां बंद है",
 		"dayNoneTitle": "{{date}} के लिए अभी कोई समय नहीं है",
-		"slotGoneTitle": "{{time}} उपलब्ध नहीं है",
+		"slotGoneTitle": "{{time}} की सभी सीटें बुक हो गई हैं। कृपया दूसरा समय चुनें।",
+		"slotNoneTitle": "{{time}} पर बुकिंग नहीं हो सकती। कृपया दूसरा समय चुनें।",
 		"altTimes": "इन समयों पर मिल सकता है",
 		"altDays": "दूसरे दिनों में मिल सकता है",
 		"altSeats": "दूसरी सीट पर मिल सकता है",
@@ -1583,7 +1586,6 @@
 		"code": "बुकिंग नंबर",
 		"calendar": "कैलेंडर में जोड़ें",
 		"calendarNote": "बुकिंग नंबर: {{code}}",
-		"map": "नक्शा देखें",
 		"changeTime": "तारीख, समय या लोग बदलें",
 		"cancel": "बुकिंग रद्द करें",
 		"selfUntil": "{{deadline}} तक यहां बदल या रद्द कर सकते हैं। उसके बाद रेस्तरां को कॉल करें।",
@@ -1599,6 +1601,8 @@
 		"changePick": "नई तारीख, समय या लोगों की संख्या चुनें",
 		"changed": "बुकिंग बदल दी गई",
 		"cancelFree": "रद्द करने का कोई शुल्क नहीं है।",
+		"feeFree": "निःशुल्क",
+		"feeFreeUntil": "{{time}} तक निःशुल्क।",
 		"cancelNext": "{{time}} के बाद {{fee}} लगेंगे।",
 		"cancelRefund": "जमा राशि में से {{amount}} लौटाए जाएंगे।",
 		"cancelFeeChanged": "रद्द करने का शुल्क बदल गया है। फिर से देखें।",
@@ -1628,13 +1632,14 @@
 		"listWaiting": "प्रतीक्षा सूची",
 		"listEmpty": "अभी कोई बुकिंग नहीं है",
 		"listEmptyNote": "रेस्तरां के पेज से बुक करने पर यहां दिखेगी।",
-		"listEmptyAction": "रेस्तरां खोजें",
+		"listEmptyAction": "व्यंजन खोजें",
 		"listStale": "इंटरनेट नहीं है। यह पिछली बार लोड हुई जानकारी है।",
 		"requestedShort": "जवाब का इंतज़ार",
 		"cancelledShort": "रद्द",
 		"noShowShort": "आने का रिकॉर्ड नहीं",
 		"practiceShort": "अभ्यास",
-		"waitingShort": "टेबल का इंतज़ार",
+		"waitingShort": "सीट की प्रतीक्षा में",
+		"waitTimes": "{{from}}–{{to}}",
 		"remove": "सूची से हटाएं",
 		"wish": {
 			"shrimp": "झींगा",
@@ -1657,6 +1662,7 @@
 			"amount_off": "बिल पर {{amount}} की छूट",
 			"percent_off": "बिल पर {{n}}% की छूट",
 			"minSpend": "{{amount}} या उससे ज्यादा का बिल (टैक्स सहित)",
+			"minSpendShort": "(न्यूनतम {{amount}})",
 			"firstVisit": "सिर्फ पहली बार आने वालों के लिए",
 			"onceOnly": "हर व्यक्ति के लिए एक बार",
 			"reuse": "{{n}} दिन बाद फिर इस्तेमाल कर सकते हैं",
@@ -1668,8 +1674,7 @@
 			"book": "इस कूपन के साथ बुक करें",
 			"using": "उपयोग: {{benefit}}",
 			"notOnDate": "इस तारीख को उपलब्ध नहीं",
-			"choose": "चुनें कि कूपन का उपयोग करना है या नहीं",
-			"withConditions": "{{benefit}} (शर्तें लागू)",
+			"pickDate": "{{date}} चुनें",
 			"termSeparator": " · "
 		},
 		"visitTitle": "क्या आप आ रहे हैं?",
@@ -1680,7 +1685,7 @@
 		"review": "फ़ोटो या समीक्षा पोस्ट करें",
 		"wishes": "एलर्जी और अनुरोध",
 		"cancelFeeTitle": "रद्द करने का शुल्क",
-		"requiredEither": "कोई एक ज़रूरी",
+		"requiredEither": "फ़ोन या ईमेल",
 		"policyText": "रद्द करने की नीति",
 		"toStore": "रेस्टोरेंट विवरण पर वापस जाएं",
 		"summaryTitle": "आपकी बुकिंग",
@@ -1695,9 +1700,8 @@
 		"feeOfCourse": "मेन्यू की कीमत {{base}} का {{n}}%",
 		"feeOf": "{{base}} का {{n}}%",
 		"feeCollect": "रेस्टोरेंट जाँच के बाद इसे आपके सहेजे गए कार्ड से लेगा।",
-		"cancelPay": "{{fee}} देकर रद्द करें",
-		"waitAdded": "आप प्रतीक्षा सूची में हैं। टेबल खाली होने पर ऐप की “सूचनाएँ” में बताएंगे।",
-		"pausedShort": "ऑनलाइन बुकिंग अभी रुकी हुई है"
+		"cancelPay": "{{fee}} शुल्क से सहमत होकर रद्द करें",
+		"waitAdded": "आप प्रतीक्षा सूची में हैं। टेबल खाली होने पर ऐप की “सूचनाएँ” में बताएंगे।"
 	},
 	"Rewards": {
 		"prLabel": "प्रायोजित",

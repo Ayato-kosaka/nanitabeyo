@@ -138,9 +138,10 @@
 			"searchFailed": "فشل البحث"
 		},
 		"googleMapsFallback": {
-			"message": "يمكنك الاطلاع على المطاعم التي تطابق شروطك على خرائط Google.",
 			"confirm": "فتح خرائط Google",
-			"cancel": "إغلاق"
+			"cancel": "إغلاق",
+			"empty": "لم نعثر على مطاعم قريبة تقدم «{{dish}}». جرّب طبقًا آخر أو ابحث على خرائط Google.",
+			"chooseOther": "اختيار طبق آخر"
 		},
 		"unsupportedRegion": {
 			"title": "الدعم متاح داخل اليابان فقط",
@@ -735,7 +736,7 @@
 		"everybodyPostsTitle": "منشورات الجميع",
 		"characterCount": "{{current}}/{{max}}",
 		"detail": {
-			"title": "التفاصيل",
+			"title": "تفاصيل المطعم",
 			"openInGoogleMaps": "الفتح في خرائط Google",
 			"share": "مشاركة هذا المطعم",
 			"access": {
@@ -1459,6 +1460,7 @@
 		"loading": "جارٍ التحميل",
 		"change": "تغيير",
 		"call": "اتصال",
+		"callToBook": "الحجز عبر الهاتف",
 		"optional": "اختياري",
 		"required": "مطلوب",
 		"people": "{{n}} أشخاص",
@@ -1495,7 +1497,8 @@
 		"dayFullTitle": "يوم {{date}} محجوز بالكامل",
 		"dayClosedTitle": "المطعم مغلق يوم {{date}}",
 		"dayNoneTitle": "لا توجد أوقات متاحة الآن يوم {{date}}",
-		"slotGoneTitle": "الساعة {{time}} غير متاحة",
+		"slotGoneTitle": "اكتمل الحجز للساعة {{time}}. يرجى اختيار وقت آخر.",
+		"slotNoneTitle": "لا يمكن الحجز في الساعة {{time}}. يرجى اختيار وقت آخر.",
 		"altTimes": "متاح في هذه الأوقات",
 		"altDays": "متاح في أيام أخرى",
 		"altSeats": "متاح في مقاعد أخرى",
@@ -1583,7 +1586,6 @@
 		"code": "رقم الحجز",
 		"calendar": "أضف إلى التقويم",
 		"calendarNote": "رقم الحجز: {{code}}",
-		"map": "عرض الخريطة",
 		"changeTime": "تغيير التاريخ أو الوقت أو العدد",
 		"cancel": "إلغاء الحجز",
 		"selfUntil": "يمكنك التغيير أو الإلغاء من هنا حتى {{deadline}}. بعد ذلك، اتصل بالمطعم.",
@@ -1599,6 +1601,8 @@
 		"changePick": "اختر تاريخًا أو وقتًا أو عدد أشخاص جديدًا",
 		"changed": "تم تغيير الحجز",
 		"cancelFree": "لا توجد رسوم إلغاء.",
+		"feeFree": "مجانًا",
+		"feeFreeUntil": "مجانًا حتى {{time}}.",
 		"cancelNext": "بعد {{time}} تصبح {{fee}}.",
 		"cancelRefund": "سنعيد إليك {{amount}} مما دفعته.",
 		"cancelFeeChanged": "تغيرت رسوم الإلغاء. راجعها مرة أخرى.",
@@ -1628,13 +1632,14 @@
 		"listWaiting": "قائمة الانتظار",
 		"listEmpty": "لا توجد حجوزات بعد",
 		"listEmptyNote": "احجز من صفحة أي مطعم وسيظهر الحجز هنا.",
-		"listEmptyAction": "ابحث عن مطعم",
+		"listEmptyAction": "ابحث عن طبق",
 		"listStale": "أنت غير متصل. هذا آخر ما تم تحميله.",
 		"requestedShort": "بانتظار رد المطعم",
 		"cancelledShort": "ملغى",
 		"noShowShort": "لا يوجد سجل زيارة",
 		"practiceShort": "للتجربة",
-		"waitingShort": "بانتظار طاولة",
+		"waitingShort": "في انتظار طاولة",
+		"waitTimes": "{{from}}–{{to}}",
 		"remove": "إزالة من القائمة",
 		"wish": {
 			"shrimp": "روبيان",
@@ -1657,6 +1662,7 @@
 			"amount_off": "خصم {{amount}} من الفاتورة",
 			"percent_off": "خصم {{n}}% من الفاتورة",
 			"minSpend": "فاتورة بقيمة {{amount}} أو أكثر (شاملة الضريبة)",
+			"minSpendShort": "(حد أدنى {{amount}})",
 			"firstVisit": "للزوار لأول مرة فقط",
 			"onceOnly": "مرة واحدة لكل شخص",
 			"reuse": "يمكن استخدامها مجددًا بعد {{n}} يومًا",
@@ -1668,8 +1674,7 @@
 			"book": "احجز بهذه القسيمة",
 			"using": "سيُستخدم: {{benefit}}",
 			"notOnDate": "غير متاح في هذا التاريخ",
-			"choose": "اختر ما إذا كنت تريد استخدام قسيمة",
-			"withConditions": "{{benefit}} (تطبق شروط)",
+			"pickDate": "اختيار {{date}}",
 			"termSeparator": " · "
 		},
 		"visitTitle": "هل ما زلت تنوي الحضور؟",
@@ -1680,7 +1685,7 @@
 		"review": "نشر صور أو تقييم",
 		"wishes": "الحساسية والطلبات",
 		"cancelFeeTitle": "رسوم الإلغاء",
-		"requiredEither": "أحدهما مطلوب",
+		"requiredEither": "الهاتف أو البريد",
 		"policyText": "سياسة الإلغاء",
 		"toStore": "العودة إلى تفاصيل المطعم",
 		"summaryTitle": "حجزك",
@@ -1695,9 +1700,8 @@
 		"feeOfCourse": "{{n}}% من سعر القائمة ({{base}})",
 		"feeOf": "{{n}}% من {{base}}",
 		"feeCollect": "سيراجعها المطعم ثم يخصمها من بطاقتك المسجّلة.",
-		"cancelPay": "ادفع {{fee}} وألغِ الحجز",
-		"waitAdded": "تمت إضافتك إلى قائمة الانتظار. إذا توفرت طاولة فسنبلغك في «الإشعارات» داخل التطبيق.",
-		"pausedShort": "الحجز عبر الإنترنت متوقف مؤقتًا"
+		"cancelPay": "الموافقة على رسوم {{fee}} والإلغاء",
+		"waitAdded": "تمت إضافتك إلى قائمة الانتظار. إذا توفرت طاولة فسنبلغك في «الإشعارات» داخل التطبيق."
 	},
 	"Rewards": {
 		"prLabel": "إعلان ممول",
