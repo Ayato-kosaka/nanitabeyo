@@ -28,7 +28,7 @@ export function SlotList({
 	const t = useT(holidayMessages);
 	const last = slots.at(-1);
 	return (
-		<div className="flex flex-col gap-2">
+		<div tabIndex={-1} data-invalid={hasError} className="flex flex-col gap-2 outline-none">
 			{slots.map((slot, index) => (
 				<div key={index} className="flex items-center gap-1.5">
 					<TimeField

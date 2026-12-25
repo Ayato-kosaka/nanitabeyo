@@ -54,7 +54,7 @@ export function AllergyField({
 		</div>
 	);
 	return (
-		<div className="flex flex-col gap-3">
+		<div tabIndex={-1} data-invalid={Boolean(error)} className="flex flex-col gap-3 outline-none">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3">
 				<span className="text-body font-semibold">{t("allergy")}</span>
 				{checkedMs !== null && draft.allergenStatus !== "unchecked" && (

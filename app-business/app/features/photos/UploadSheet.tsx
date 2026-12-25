@@ -8,11 +8,13 @@ import {
 import { Check, ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { storePath } from "../../lib/api";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { Button, Checkbox, ChipGroup, FormStack, IconButton, Notice, Select, Sheet, showToast } from "../../ui";
 import { failureText } from "./failure";
 import { failureMessages, photoMessages } from "./messages";
+import { pickImages } from "./pick";
 import { sendImage } from "./upload";
 
 type Picked = {
@@ -28,17 +30,14 @@ type Picked = {
 /** 細い回線で全部を同時に送ると、どれも終わらないまま時間切れになる */
 const PARALLEL = 2;
 
-const toPicked = (files: Iterable<File>): Picked[] =>
-	[...files]
-		.filter((file) => file.type.startsWith("image/"))
-		.map((file) => ({
-			id: crypto.randomUUID(),
-			file,
-			url: URL.createObjectURL(file),
-			kind: null,
-			state: "waiting",
-			warnings: [],
-		}));
+const toPicked = (file: File): Picked => ({
+	id: crypto.randomUUID(),
+	file,
+	url: URL.createObjectURL(file),
+	kind: null,
+	state: "waiting",
+	warnings: [],
+});
 
 /** 写真をまとめて足す。1 枚ずつ送るので、途中で切れても届いた分は残り、残りだけ送り直せる */
 export function UploadSheet({
@@ -56,7 +55,10 @@ export function UploadSheet({
 	const failure = useT(failureMessages);
 	const { store } = useStore();
 	const input = useRef<HTMLInputElement>(null);
-	const [picked, setPicked] = useState<Picked[]>(() => toPicked(initialFiles));
+	const [first] = useState(() => pickImages(initialFiles, MAX_PHOTOS));
+	const [picked, setPicked] = useState<Picked[]>(() => first.images.map(toPicked));
+	/** 直前に選択したうち、追加できなかった数 */
+	const [dropped, setDropped] = useState(first.dropped);
 	const [kind, setKind] = useState<PhotoKind>(initialKind && initialKind !== "cover" ? initialKind : "interior");
 	const [isAllowed, setIsAllowed] = useState(false);
 	const [hasTried, setHasTried] = useState(false);
@@ -77,7 +79,7 @@ export function UploadSheet({
 
 	const send = async () => {
 		setHasTried(true);
-		if (!isAllowed) return;
+		if (!isAllowed) return focusFirstInvalid("[role=dialog]");
 		setIsSending(true);
 		const queue = [...rest];
 		let failed = 0;
@@ -130,8 +132,9 @@ export function UploadSheet({
 					aria-label={t("choose")}
 					className="hidden"
 					onChange={(event) => {
-						const added = toPicked(event.target.files ?? []);
-						setPicked((all) => [...all, ...added].slice(0, MAX_PHOTOS));
+						const added = pickImages(event.target.files ?? [], MAX_PHOTOS - picked.length);
+						setDropped(added.dropped);
+						setPicked((all) => [...all, ...added.images.map(toPicked)]);
 						event.target.value = "";
 					}}
 				/>
@@ -143,6 +146,7 @@ export function UploadSheet({
 						{t("choose")}
 					</Button>
 				)}
+				{!isSending && dropped > 0 && <Notice tone="danger">{t("dropped", { n: dropped, max: MAX_PHOTOS })}</Notice>}
 				{isSending && (
 					<div className="flex flex-col gap-1.5">
 						<p role="status" className="text-body font-semibold">
@@ -209,7 +213,7 @@ export function UploadSheet({
 								}}
 							/>
 						</div>
-						<div>
+						<div tabIndex={-1} data-invalid={hasTried && !isAllowed} className="outline-none">
 							<Checkbox
 								label={t("consent")}
 								description={t("consentBody")}
