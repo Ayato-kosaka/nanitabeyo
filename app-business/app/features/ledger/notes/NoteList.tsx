@@ -5,7 +5,7 @@ import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatDateShort, formatMoment } from "../../../lib/time";
 import { useNotes, type NoteItem } from "../../../offline";
-import { Badge, Button, ConfirmDialog, IconButton, List, Menu, showToast } from "../../../ui";
+import { Badge, Button, type ButtonProps, ConfirmDialog, IconButton, List, Menu, showToast } from "../../../ui";
 import { notesMessages } from "./messages";
 import { NoteForm } from "./NoteForm";
 import { useNoteAuthor } from "./useNoteAuthor";
@@ -126,7 +126,7 @@ export function NoteFacts({
 	return <>{facts.filter(Boolean).join("・")}</>;
 }
 
-export function ReadButton({ note }: { note: NoteItem }) {
+export function ReadButton({ note, size }: { note: NoteItem; size?: ButtonProps["size"] }) {
 	const t = useT(notesMessages);
 	const { can } = useStore();
 	const notes = useNotes();
@@ -144,5 +144,9 @@ export function ReadButton({ note }: { note: NoteItem }) {
 		const reader = await askAuthor();
 		if (reader) await notes.markRead(note.id, reader.name);
 	};
-	return <Button onClick={() => void read()}>{t("markRead")}</Button>;
+	return (
+		<Button size={size} className="shrink-0" onClick={() => void read()}>
+			{t("markRead")}
+		</Button>
+	);
 }

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { attentionOf } from "../features/inbox/attention";
 import { useT } from "../lib/i18n";
@@ -14,6 +14,7 @@ import { StaffGate } from "./StaffGate";
 import { DemoStrip, StatusStrip } from "./StatusStrip";
 import { SyncNotices } from "./SyncNotices";
 import { TopBar } from "./TopBar";
+import { useScreenChange } from "./useScreenChange";
 
 /**
  * 上部バー・左の移動・知らせの帯・スマートフォンの下の移動。中身だけが画面ごとに替わる。
@@ -24,13 +25,15 @@ export function StoreFrame({ title, children }: { title: string; children: React
 	const { isDemo, store, can } = useStore();
 	const { pathname, search } = useLocation();
 	const screen = findScreen(pathname);
+	const main = useRef<HTMLElement>(null);
+	useScreenChange(main);
 	const today = useToday();
 	const { state } = useLedgerDay(today);
 	// 時計は 1 秒ごとに動く。件数は 1 分ごとに数え直せば足りる
 	const minute = Math.floor(useNow() / 60_000) * 60_000;
 	const attention = useMemo(
-		() => (state ? attentionOf(state, minute, { isToday: true, canSeat: can("seating:write") }).length : null),
-		[state, minute, can],
+		() => (state ? attentionOf(state, minute, { isToday: true }).length : null),
+		[state, minute],
 	);
 	const counts = useMemo(() => ({ inbox: attention ?? 0 }), [attention]);
 	const items = useNavItems();
@@ -60,6 +63,7 @@ export function StoreFrame({ title, children }: { title: string; children: React
 						<StatusStrip />
 						<SyncNotices />
 						<main
+							ref={main}
 							id="main"
 							tabIndex={-1}
 							className="relative min-h-0 flex-1 overflow-y-auto pb-nav outline-none md:pb-0">

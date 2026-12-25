@@ -87,7 +87,7 @@ test("予約の内容", async ({ page }) => {
 	await open(page, "ledger", IPAD);
 	await cards(page);
 	await page.locator("[data-card]").filter({ hasText: "清水 由美" }).first().dispatchEvent("click");
-	await page.getByText("子ども椅子").waitFor();
+	await page.getByText("お子様用椅子").waitFor();
 	await save(page, "detail", { x: 800, y: 106, width: 380, height: 372 });
 });
 

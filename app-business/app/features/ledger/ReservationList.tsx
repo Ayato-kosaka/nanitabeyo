@@ -182,7 +182,7 @@ export function ReservationList({
 			nowMs: nowMs ?? row.startMs,
 			isFromMedia: isFromMedia(row),
 		}).includes(action);
-		// これからの日の «お通しする» は、押し間違いにしかならない
+		// これからの日の «着席する» は、押し間違いにしかならない
 		return isAllowed && (action !== "seat" || nowMs !== null) ? action : null;
 	};
 	return (
@@ -285,8 +285,8 @@ const Row = memo(function Row({
 				<p className="flex flex-wrap items-center gap-x-2 text-note text-ink-3">
 					<span className="@min-[640px]:hidden">
 						{t("party", { n: row.partySize })}・{tables || (isGone ? statusText : t("unassigned"))}
-						{quick && !isGone && <span className="ml-2 font-semibold text-ink-2">{statusText}</span>}
 					</span>
+					{quick && !isGone && <span className="font-semibold text-ink-2 @min-[640px]:hidden">{statusText}</span>}
 					{row.allergies.length > 0 && (
 						<span className="rounded-[3px] border border-allergy bg-allergy-bg px-1 text-sub font-bold text-allergy">
 							{t("allergyLabel", { items: row.allergies.join("・") })}

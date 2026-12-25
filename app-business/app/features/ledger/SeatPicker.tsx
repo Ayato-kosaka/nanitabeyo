@@ -5,18 +5,18 @@ import type { ReservationAction } from "@shared/domain/reservationStatus";
 import { useCallback, useMemo } from "react";
 import { useT } from "../../lib/i18n";
 import { useNow } from "../../offline";
-import { actionMessages } from "../../offline/commandText";
+import { actionDoneMessages } from "../../offline/commandText";
 import { ledgerMessages } from "./messages";
 import { tableNames } from "./tableSet";
 import { TablePicker, type TablePlan } from "./TablePicker";
 import { useGuestLabel } from "./useGuestLabel";
 import { useLedgerActions } from "./useLedgerActions";
 
-/** 卓が未定の予約。お通しするには、先に卓の選択が必要 */
+/** 卓が未定の予約。着席させるには、先に卓の選択が必要 */
 export const needsTable = (state: LedgerState, reservation: Reservation) =>
 	(state.seats[reservation.id] ?? []).length === 0;
 
-/** 予約の卓ではお通しできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用不可など） */
+/** 予約の卓では着席にできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用不可など） */
 const TABLE_REASONS: ReadonlySet<string> = new Set<LedgerReasonCode>([
 	"table_occupied",
 	"table_blocked",
@@ -25,7 +25,7 @@ const TABLE_REASONS: ReadonlySet<string> = new Set<LedgerReasonCode>([
 	"tables_not_joinable",
 ]);
 
-/** お通しできなかったときの通知に、別の卓の選択へ進むボタンを付ける */
+/** 着席にできなかったときの通知に、別の卓の選択へ進むボタンを付ける */
 export function useAnotherTable() {
 	const t = useT(ledgerMessages);
 	return useCallback(
@@ -35,7 +35,7 @@ export function useAnotherTable() {
 	);
 }
 
-/** お通しする卓を選択してもらう。選択すると、そのままお通しする */
+/** 着席する卓を選択する。選択すると、そのまま着席中に変わる */
 export function SeatPicker({
 	state,
 	reservation,
@@ -47,11 +47,11 @@ export function SeatPicker({
 	isOpen: boolean;
 	onClose: () => void;
 }) {
-	const action = useT(actionMessages);
+	const actionDone = useT(actionDoneMessages);
 	const name = useGuestLabel()(reservation);
 	const { run } = useLedgerActions(state.serviceDate);
 	const nowMs = useNow();
-	// お通しすると、現在の時刻から卓を使用する。予約の時刻の空きで判定すると、滞在中のお客様と重なる卓を案内する
+	// 着席中に変えると、現在の時刻から卓を使用する。予約の時刻の空きで判定すると、滞在中のお客様と重なる卓を案内する
 	const plan = useMemo<TablePlan>(
 		() => ({
 			range: {
@@ -70,7 +70,7 @@ export function SeatPicker({
 	);
 	const seat = (command: LedgerCommand, tableIds: readonly string[]) => {
 		onClose();
-		void run(command, { done: `${name}: ${action("seat")}（${tableNames(state, tableIds)}）` });
+		void run(command, { done: actionDone("seat", { name: `${name}（${tableNames(state, tableIds)}）` }) });
 	};
 	return (
 		<TablePicker state={state} reservation={reservation} plan={plan} isOpen={isOpen} onClose={onClose} onPick={seat} />

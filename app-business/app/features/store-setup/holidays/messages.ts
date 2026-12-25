@@ -18,7 +18,7 @@ export const holidayMessages = defineMessages(
 		groups: "{n}組",
 		dayLabel: "{date}{holiday} {hours}{groups}",
 		upcoming: "今後の予定",
-		upcomingEmpty: "臨時休業と特別営業の予定はありません。",
+		upcomingEmpty: "休業日と特別営業の予定はありません。",
 		holidayRule: "祝日の営業",
 		holidayRuleSaved: "祝日の営業を変更しました",
 		asWeekday: "曜日どおり",

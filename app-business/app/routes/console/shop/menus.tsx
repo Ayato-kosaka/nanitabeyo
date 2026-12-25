@@ -215,7 +215,7 @@ function MenuRow({
 					<Badge>{t(`kind_${menu.kind}`)}</Badge>
 					<span>{t("items", { n: menu.itemCount })}</span>
 					{menu.soldOutCount > 0 && (
-						<span className="font-semibold text-danger">{t("soldOut", { n: menu.soldOutCount })}</span>
+						<span className="font-semibold text-warn">{t("soldOut", { n: menu.soldOutCount })}</span>
 					)}
 					{menu.unpricedCount > 0 && <span>{t("unpriced", { n: menu.unpricedCount })}</span>}
 				</span>

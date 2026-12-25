@@ -69,16 +69,32 @@ function undoEvent(draft: Draft, event: LedgerEvent): string[] {
 	if (created) return undoInsert(draft, event);
 	if (event.changes.row) return undoDelete(draft, event);
 	if (event.entity === "reservation") return undoReservation(draft, event);
+	if (event.entity === "inbox") return undoInbox(draft, event);
 	const current = table === "service_days" ? draft.state.day : rowsOf(draft, event.entity)[id];
 	if (!current) return ["row"];
 	return restore(current as unknown as Record<string, unknown>, event, (set) => draft.update(table, id, set as never));
 }
 
+/**
+ * 片付けた知らせを、未対応に戻す。
+ *
+ * 【設計】食い違いは状態だけで見る。担当者の氏名と時刻は、端末の写しと API の行で値が異なることがあり、
+ * 含めると «だれも変えていない» のに元に戻せなくなる。写しに無い知らせは、API が自分の行で戻す。
+ */
+function undoInbox(draft: Draft, event: LedgerEvent): string[] {
+	const item = draft.state.inbox[event.entityId];
+	if (!item) return [];
+	const { status } = event.changes;
+	if (status && item.status !== status.to) return ["status"];
+	const before = Object.entries(event.changes).map(([field, change]) => [field, change.from]);
+	draft.update("inbox_items", item.id, Object.fromEntries(before));
+	return [];
+}
+
 function rowsOf(draft: Draft, entity: LedgerEntity): Readonly<Record<string, object | undefined>> {
 	if (entity === "table_block") return draft.state.blocks;
 	if (entity === "waitlist") return draft.state.waitlist;
-	if (entity === "staff_section") return draft.state.sections;
-	return draft.state.inbox;
+	return draft.state.sections;
 }
 
 function restore(

@@ -377,6 +377,7 @@ function Guest({ line, state, nowMs, today }: { line: Line } & Shared) {
 	const { store } = useStore();
 	const { attention, booking, entries } = line;
 	const reasons = useReasons(line, { state, nowMs, today });
+	const source = useSource(line);
 	const party = booking?.partySize ?? numberOf(entries[0]?.payload.partySize);
 	const about = [
 		party && t("people", { n: party }),
@@ -398,10 +399,12 @@ function Guest({ line, state, nowMs, today }: { line: Line } & Shared) {
 					<span className="text-sub leading-5 font-normal whitespace-nowrap text-ink-3">
 						{about.join("・")}
 						{/* 予約経路の列を出さない幅では、ここに書く */}
-						<span className="xl:hidden">
-							{about.length > 0 && "・"}
-							<Source line={line} />
-						</span>
+						{source && (
+							<span className="xl:hidden">
+								{about.length > 0 && "・"}
+								{source}
+							</span>
+						)}
 					</span>
 				</span>
 			)}
@@ -448,15 +451,15 @@ function useReasons({ attention, entries, booking }: Line, { state, nowMs, today
 	});
 }
 
-function Source({ line: { booking, entries } }: { line: Pick<Line, "booking" | "entries"> }) {
+/** 予約経路。連携先の名称を受信していない項目では null */
+function useSource({ booking, entries }: Pick<Line, "booking" | "entries">): string | null {
 	const source = useT(sourceMessages);
 	const media = entries[0]?.payload.media;
-	return (
-		<span className="whitespace-nowrap">
-			{booking ? (booking.sourceMedia ?? source(booking.source)) : typeof media === "string" ? media : "—"}
-		</span>
-	);
+	return booking ? (booking.sourceMedia ?? source(booking.source)) : typeof media === "string" ? media : null;
 }
+const Source = ({ line }: { line: Pick<Line, "booking" | "entries"> }) => (
+	<span className="whitespace-nowrap">{useSource(line) ?? "—"}</span>
+);
 
 /** 種別ごとに、次に行う操作を 1 つだけ出す。ボタンの幅は、どの行も同じにする */
 function Action({ line, state, today }: { line: Line; state: LedgerState; today: string }) {
@@ -482,7 +485,7 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 				label={t("answering")}
 				align="end"
 				trigger={
-					<Button size="s" isBusy={isAnswering} className={cx(ROW_BUTTON, FULL)}>
+					<Button size="s" isBusy={isAnswering} className={cx(ROW_BUTTON, FULL, "px-1.5!")}>
 						{t("answer")}
 						<ChevronDown aria-hidden className="-mr-0.5 size-3.5 text-ink-3" />
 					</Button>
@@ -521,7 +524,10 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 	}
 	if (kind === "delivery_failed" && phone) {
 		return (
-			<a href={`tel:${phone}`} aria-label={t("call", { name: guestLabel(booking!) })} className={cx(CALL, FULL)}>
+			<a
+				href={`tel:${phone}`}
+				aria-label={t("call", { name: guestLabel(booking!) })}
+				className={cx(CALL, FULL, "px-1.5")}>
 				<Phone aria-hidden className="size-3.5 text-ink-2" />
 				{t("callShort")}
 			</a>
@@ -549,9 +555,9 @@ const CALL = cx(
 	"inline-flex min-h-control-s items-center justify-center gap-1.5 rounded-m border border-line-btn bg-surface text-sub font-semibold text-ink hover-fine:border-line-input hover-fine:bg-quiet",
 );
 /** 操作の列の幅。最も長い «台帳に登録する» が入る */
-const FULL = "w-[112px] px-1.5!";
+const FULL = "w-[112px]";
 const RowLink = ({ to, children }: { to: string; children: string }) => (
-	<LinkButton to={to} size="s" className={cx(ROW_BUTTON, FULL)}>
+	<LinkButton to={to} size="s" className={cx(ROW_BUTTON, FULL, "px-1.5!")}>
 		{children}
 	</LinkButton>
 );

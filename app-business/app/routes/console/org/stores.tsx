@@ -98,7 +98,7 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 					key: "attention",
 					header: t("colAttention"),
 					cell: ({ today: row }) => {
-						const items = row ? text.attention(row) : [];
+						const items = row ? text.attention(row, { isUnderHeading: true }) : [];
 						if (items.length === 0) return <span className="text-ink-3">{t("nothing")}</span>;
 						return (
 							<span className="flex flex-col font-semibold text-warn">

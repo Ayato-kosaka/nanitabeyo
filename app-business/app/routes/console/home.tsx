@@ -2,7 +2,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { HomeBoard, homeMessages, isClosedDay, summaryOf, useStoreHome } from "../../features/home";
+import { HomeBoard, homeMessages, HomeSkeleton, isClosedDay, summaryOf, useStoreHome } from "../../features/home";
 import { attentionOf } from "../../features/inbox/attention";
 import { useLedgerDate } from "../../features/ledger";
 import { SeatNowSheet } from "../../features/ledger/walkin/SeatNowSheet";
@@ -11,7 +11,7 @@ import { useStore } from "../../lib/store";
 import { useIsPhone } from "../../lib/useMediaQuery";
 import { formatDate, formatTime } from "../../lib/time";
 import { useLedger, useLedgerDay, useNow, useSyncStatus } from "../../offline";
-import { Badge, Button, DateField, ErrorState, FilterBar, LinkButton, Page, Panel, SkeletonRows } from "../../ui";
+import { Badge, Button, DateField, ErrorState, FilterBar, LinkButton, Page } from "../../ui";
 
 /** #2242 店舗のホーム（本日の状況） */
 export default function HomeScreen() {
@@ -32,7 +32,7 @@ export default function HomeScreen() {
 			title={t("title")}
 			crumb={date === today ? t("crumbToday") : t("crumbDate", { date: formatDate(date, locale, today) })}
 			lead={state ? <Lead state={state} today={today} /> : "\u00a0"}
-			updated={syncedMs ? formatTime(syncedMs, store.timeZone, 24) : undefined}
+			updated={state && syncedMs ? formatTime(syncedMs, store.timeZone, 24) : undefined}
 			actions={
 				canWrite && (
 					<>
@@ -79,9 +79,7 @@ export default function HomeScreen() {
 			) : error ? (
 				<ErrorState error={error} onRetry={() => void ledger.load(date)} />
 			) : (
-				<Panel>
-					<SkeletonRows count={8} />
-				</Panel>
+				<HomeSkeleton date={date} today={today} />
 			)}
 			{isSeating && state && <WalkIn state={state} onClose={() => setIsSeating(false)} />}
 		</Page>
@@ -96,8 +94,8 @@ function Lead({ state, today }: { state: LedgerState; today: string }) {
 	const minute = Math.floor(useNow() / 60_000) * 60_000;
 	const { groups, people } = useMemo(() => summaryOf(state), [state]);
 	const count = useMemo(
-		() => attentionOf(state, minute, { isToday: state.serviceDate === today, canSeat: can("seating:write") }).length,
-		[state, minute, today, can],
+		() => attentionOf(state, minute, { isToday: state.serviceDate === today }).length,
+		[state, minute, today],
 	);
 	const date = formatDate(state.serviceDate, locale, today);
 	const isPast = state.serviceDate < today;
@@ -121,6 +119,7 @@ function Lead({ state, today }: { state: LedgerState; today: string }) {
 					{t("leadAttentionEnd")}
 				</>
 			)}
+			{!can("reservation:write") && <span className="block">{t("leadReadOnly")}</span>}
 		</>
 	);
 }

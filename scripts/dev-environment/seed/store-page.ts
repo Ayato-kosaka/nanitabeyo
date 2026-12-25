@@ -61,8 +61,8 @@ export async function writeStorePage(tx: Tx, shop: Shop, nowMs: number): Promise
 				title: "年末年始の営業時間",
 				body:
 					shop.key === "hall"
-						? "年末年始も休まず、11 時から 23 時まで営業します。"
-						: "12 月 31 日から 1 月 2 日までお休みです。年始は 1 月 3 日から営業します。",
+						? "年末年始も休まず、11時から23時まで営業します。"
+						: "12月31日から1月2日までお休みです。年始は1月3日から営業します。",
 			},
 			{ title: "新しいメニューを始めました", body: "冬の鍋と、あたたかい飲み物を足しました。" },
 		].map((news, index) => ({

@@ -90,12 +90,24 @@ export function Button({
 		</button>
 	);
 	if (!disabledReason) return button;
+	const reason = (
+		<span id={reasonId} className={hideReason ? "sr-only" : "text-sub text-ink-3"}>
+			{disabledReason}
+		</span>
+	);
+	// 理由を画面に出さないときは包まない。包むと、押せるようになったときにボタンの幅が変わる
+	if (hideReason) {
+		return (
+			<>
+				{button}
+				{reason}
+			</>
+		);
+	}
 	return (
 		<span className={cx("inline-flex flex-col gap-1", isFullWidth && "w-full")}>
 			{button}
-			<span id={reasonId} className={hideReason ? "sr-only" : "text-sub text-ink-3"}>
-				{disabledReason}
-			</span>
+			{reason}
 		</span>
 	);
 }

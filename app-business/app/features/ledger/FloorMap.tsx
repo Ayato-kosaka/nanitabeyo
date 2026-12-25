@@ -131,12 +131,12 @@ function TableShape({
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const first = now[0];
 	const visual = first && visualStatusOf(first.reservation, nowMs, state.settings);
-	// 先の時刻を見ているときは、まだ来ていない組を «来店中» の色にしない
+	// 先の時刻を見ているときは、まだ来ていない組を «着席中» の色にしない
 	const status: VisualStatus | null = first ? visual!.status : null;
 	const nameOf = (seat: FloorSeat) => {
 		// 図の中は狭い。姓だけで分かる（全部の名前は押すと出る）
 		const name = seat.reservation.guestName?.split(/[\s　]/)[0];
-		return `${name || ledger("noName")} ${ledger("party", { n: seat.reservation.partySize })}`;
+		return `${name || ledger(seat.reservation.source === "walk_in" ? "walkInShort" : "noName")} ${ledger("party", { n: seat.reservation.partySize })}`;
 	};
 	const remaining = first ? minutesUntil(first.endMs, atMs) : null;
 	const untilNext = next ? minutesUntil(next.startMs, atMs) : null;

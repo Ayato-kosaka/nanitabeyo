@@ -24,6 +24,18 @@ export type ActivityItem = {
 	by?: string;
 };
 
+/** 点の色の凡例。履歴の面の最下段に置く */
+export const ActivityLegend = ({ items }: { items: readonly { tone: ActivityTone; label: string }[] }) => (
+	<ul className="flex flex-wrap gap-x-4 gap-y-1">
+		{items.map((item) => (
+			<li key={item.tone} className="flex items-center gap-1.5">
+				<span aria-hidden className={cx("size-2 rounded-full", DOTS[item.tone])} />
+				{item.label}
+			</li>
+		))}
+	</ul>
+);
+
 /** 履歴。日時・色の点・主文と補足・担当者。色の意味は、必ず主文の文字にも書く */
 export function Activity({ label, items }: { label: string; items: readonly ActivityItem[] }) {
 	return (

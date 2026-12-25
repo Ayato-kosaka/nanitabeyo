@@ -77,9 +77,11 @@ export function HomeCards({
 						t("visitKinds", { booked: summary.groups - summary.walkIns, walkIns: summary.walkIns })
 					) : (
 						<>
-							<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>・
-							<span className={cx("whitespace-nowrap", summary.unassigned > 0 && "font-medium text-alert")}>
-								{t("unassigned", { n: summary.unassigned })}
+							<span className="flex flex-wrap gap-x-2.5">
+								<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>
+								<span className={cx("whitespace-nowrap", summary.unassigned > 0 && "font-medium text-alert")}>
+									{t("unassigned", { n: summary.unassigned })}
+								</span>
 							</span>
 							{summary.walkIns > 0 && <span className="block">{t("walkIns", { n: summary.walkIns })}</span>}
 						</>

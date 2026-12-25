@@ -12,7 +12,7 @@ const OFFLINE = "インターネットに接続されていません";
 const FORBIDDEN = /権限|この画面を利用できません/;
 const REST = { error: ERROR, offline: OFFLINE, forbidden: FORBIDDEN };
 const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [
-	{ name: "shop-page", path: `${store}/page`, see: { full: "申請状況", bare: "未登録の項目", ...REST } },
+	{ name: "shop-page", path: `${store}/page`, see: { full: "申請状況", bare: "登録状況", ...REST } },
 	{ name: "shop-basic", path: `${store}/page/basic`, see: { full: "連絡先", bare: "連絡先", ...REST } },
 	{ name: "shop-hours", path: `${store}/page/hours`, see: { full: "11:30", bare: "曜日ごとの時間", ...REST } },
 	{ name: "shop-calendar", path: `${store}/page/calendar`, see: { full: "年末年始", bare: "祝日の営業", ...REST } },

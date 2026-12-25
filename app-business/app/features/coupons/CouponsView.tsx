@@ -59,7 +59,7 @@ export function CouponsView() {
 			) : list.coupons.length === 0 ? (
 				<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={createButton} />
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-4">
+				<div className="flex flex-col gap-4">
 					{!list.isShownToGuests ? (
 						<Notice
 							tone="warn"

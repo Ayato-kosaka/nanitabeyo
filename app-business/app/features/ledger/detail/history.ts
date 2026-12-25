@@ -46,7 +46,7 @@ export function entriesOf(
 	);
 }
 
-/** 人が読む項目だけを、読む順に。時計の記録（お通しした時刻など）は «お通しした» の時刻で分かる */
+/** 人が読む項目だけを、読む順に。時計の記録（着席の時刻など）は «着席» の時刻で分かる */
 export function linesOf(
 	changes: Readonly<Record<string, FieldChange>>,
 	state: LedgerState,

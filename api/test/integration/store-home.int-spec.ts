@@ -139,6 +139,36 @@ describe('ホーム', () => {
     ]);
   });
 
+  it('元に戻した操作は、戻した記録だけを返す', async () => {
+    const swap = (from: string, to: string) => ({ status: { from, to } });
+    // 着席 → 元に戻す
+    const seated = await booked(today, [
+      { kind: 'created', minute: 1 },
+      { kind: 'seated', minute: 2, changes: swap('confirmed', 'seated') },
+      // 卓を使う時間は、戻すときに計算し直すため、前後の値が逆にならないことがある
+      {
+        kind: 'undone',
+        minute: 3,
+        changes: { ...swap('seated', 'confirmed'), endMs: { from: 9, to: 7 } },
+      },
+    ]);
+    // キャンセル → 元に戻す → もう一度キャンセル
+    const cancelled = await booked(today, [
+      { kind: 'cancelled', minute: 4, changes: swap('confirmed', 'cancelled') },
+      { kind: 'undone', minute: 5, changes: swap('cancelled', 'confirmed') },
+      { kind: 'cancelled', minute: 6, changes: swap('confirmed', 'cancelled') },
+    ]);
+    const { changes } = await home();
+    expect(
+      changes.map(({ kind, reservation }) => [kind, reservation.id]),
+    ).toEqual([
+      ['cancelled', cancelled],
+      ['undone', cancelled],
+      ['undone', seated],
+      ['created', seated],
+    ]);
+  });
+
   it('お客様の情報を見る権限が無い担当者には、氏名とメモを伏せる', async () => {
     await booked(today, [
       {

@@ -4,7 +4,16 @@ import { addDays, toServiceTime } from "@shared/domain/serviceDate";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMonthDay, formatTime, joinDateTime } from "../../lib/time";
-import { Activity, EmptyState, ErrorState, Panel, SkeletonRows, TextLink, type ActivityTone } from "../../ui";
+import {
+	Activity,
+	ActivityLegend,
+	EmptyState,
+	ErrorState,
+	Panel,
+	SkeletonRows,
+	TextLink,
+	type ActivityTone,
+} from "../../ui";
 import { sourceMessages, useGuestLabel } from "../ledger";
 import { linesOf } from "../ledger/detail/history";
 import { detailMessages } from "../ledger/detail/messages";
@@ -97,7 +106,19 @@ export function ChangesPanel({
 		<Panel
 			title={t("changes")}
 			description={t("changesLead")}
-			aside={<TextLink to={`/app/${store.id}/ledger/list?date=${state.serviceDate}`}>{t("openList")}</TextLink>}>
+			aside={<TextLink to={`/app/${store.id}/ledger/list?date=${state.serviceDate}`}>{t("openList")}</TextLink>}
+			footer={
+				!!changes?.length && (
+					<ActivityLegend
+						items={[
+							{ tone: "ok", label: t("toneOk") },
+							{ tone: "info", label: t("toneInfo") },
+							{ tone: "alert", label: t("toneAlert") },
+							{ tone: "neutral", label: t("toneNeutral") },
+						]}
+					/>
+				)
+			}>
 			{changes === null ? (
 				error ? (
 					<ErrorState error={error} onRetry={onRetry} />

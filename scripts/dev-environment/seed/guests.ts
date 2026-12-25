@@ -118,7 +118,7 @@ const NOTES = [
 	"入口に近い静かな席を好まれます",
 	"領収書は会社名で。但し書きは「飲食代」",
 	"お酒は召し上がりません。お茶を先にお出しする",
-	"お子さまが 2 人。小上がりを使われることが多い",
+	"お子様が2人。小上がりを使われることが多い",
 	"前に焼き加減で指摘あり。よく焼きで",
 	"駐車場の案内が要ります",
 ];
@@ -167,10 +167,10 @@ function createGuests(): SeedGuest[] {
 			allergies: random() < 0.13 ? [...oneOf(ALLERGIES, random)] : [],
 			preferences: hasNote && random() < 0.6 ? oneOf(PREFERENCES, random) : null,
 			note: hasNote ? oneOf(NOTES, random) : null,
-			tags: isVip ? ["お得意様"] : random() < 0.08 ? [oneOf(["法人", "近所", "ワイン会", "子ども連れ"], random)] : [],
+			tags: isVip ? ["お得意様"] : random() < 0.08 ? [oneOf(["法人", "近所", "ワイン会", "お子様連れ"], random)] : [],
 			isVip,
 			isBlocked,
-			blockedReason: isBlocked ? "連絡なしの来店なしが 3 回続いたため" : null,
+			blockedReason: isBlocked ? "連絡なしの来店なしが3回続いたため" : null,
 			marketingOptIn: random() < 0.35,
 			language: visitor?.[1] ?? "ja",
 			home: (["izakaya", "izakaya", "bistro", "hall"] as const)[index % 4],
@@ -234,9 +234,7 @@ export function openGuestBook(): GuestBook {
 		newcomers,
 		pick(shop, serviceDate, random) {
 			const recent = addDays(serviceDate, -SHORTEST_GAP);
-			const free = GUESTS.filter(
-				(guest) => guest.weight > 0 && (lastOn.get(`${shop}:${guest.id}`) ?? "") <= recent,
-			);
+			const free = GUESTS.filter((guest) => guest.weight > 0 && (lastOn.get(`${shop}:${guest.id}`) ?? "") <= recent);
 			let rest = random() * free.reduce((sum, guest) => sum + weightOf(guest, shop), 0);
 			const guest = free.find((item) => (rest -= weightOf(item, shop)) < 0) ?? free[free.length - 1];
 			lastOn.set(`${shop}:${guest.id}`, serviceDate);

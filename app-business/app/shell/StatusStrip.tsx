@@ -58,7 +58,7 @@ export function StatusStrip() {
 				{status.syncedMs !== null && (
 					<span>{t("asOf", { time: formatTime(status.syncedMs, store.timeZone, store.dayEndHour) })}</span>
 				)}
-				<span className="max-lg:hidden">{t("keepWorking")}</span>
+				<span>{t("keepWorking")}</span>
 			</Strip>
 		);
 	}

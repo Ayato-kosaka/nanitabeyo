@@ -4,7 +4,7 @@ import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { formatTime } from "../lib/time";
-import { useLedgerDay, useNow, useReasonText, useSubmit, useToday } from "../offline";
+import { useLedgerDay, useNow, useReasonText, useSubmit, useSyncStatus, useToday } from "../offline";
 import { Menu, showToast, Triangle } from "../ui";
 import { uiMessages } from "../ui/messages";
 import { shellMessages } from "./messages";
@@ -22,9 +22,13 @@ export function ReceptionMenu() {
 	const { state } = useLedgerDay(today);
 	const submit = useSubmit();
 	const reasonText = useReasonText();
+	const { connection, syncedMs } = useSyncStatus();
 	if (!state) return null;
 	const { webEnabled, webPausedUntilMs } = state.settings;
 	const isPaused = webEnabled && webPausedUntilMs !== null && webPausedUntilMs > now;
+	// 接続が切れている間は、最後に受け取った状態しか分からない。その時刻を添え、色を灰にする
+	const stale = connection !== "online" && syncedMs !== null;
+	const asOf = stale ? t("receptionAsOf", { time: formatTime(syncedMs, store.timeZone, store.dayEndHour) }) : "";
 	const label = !webEnabled
 		? t("receptionOff")
 		: isPaused
@@ -33,7 +37,10 @@ export function ReceptionMenu() {
 	const mark = (
 		<span
 			aria-hidden
-			className={cx("size-2 shrink-0 rounded-full", isPaused ? "bg-warn-line" : webEnabled ? "bg-ok" : "bg-line-input")}
+			className={cx(
+				"size-2 shrink-0 rounded-full",
+				stale ? "bg-line-input" : isPaused ? "bg-warn-line" : webEnabled ? "bg-ok" : "bg-line-input",
+			)}
 		/>
 	);
 	// スマートフォンと、台帳の日付が並ぶ iPad の縦では、短い表記にする。読み上げは、いつも全文にする
@@ -41,11 +48,13 @@ export function ReceptionMenu() {
 		<>
 			<span className="text-note whitespace-nowrap text-ink-2 max-md:sr-only max-lg:group-has-[[data-bar-slot]>*]/bar:sr-only">
 				{label}
+				{asOf}
 			</span>
 			<span
 				aria-hidden
 				className="text-note whitespace-nowrap text-ink-2 md:hidden md:max-lg:group-has-[[data-bar-slot]>*]/bar:inline">
 				{t(webEnabled && !isPaused ? "receptionOnShort" : "receptionOffShort")}
+				{asOf}
 			</span>
 		</>
 	);

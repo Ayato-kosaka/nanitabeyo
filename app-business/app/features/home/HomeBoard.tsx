@@ -22,7 +22,7 @@ import type { useStoreHome } from "./useStoreHome";
 const ROWS = 8;
 const MIN_ROOM = 3;
 /** 副の列に出す «次の来店» の組数。隣の表が短いときは減らす */
-const nextCount = (attention: number) => (attention > 8 ? 5 : 3);
+const nextCount = (attention: number) => (attention > 9 ? 5 : 3);
 
 /**
  * #2242 開店前と営業中に 1 枚で確認する画面。

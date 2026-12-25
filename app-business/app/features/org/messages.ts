@@ -19,7 +19,7 @@ export const orgMessages = defineMessages(
 		needRole: "役割を 1 つ以上選択してください",
 		sameScope: "同じ店舗に役割が 2 つ設定されています。1 つにしてください",
 		// 店の一覧
-		storesTitle: "店舗の一覧",
+		storesTitle: "店舗一覧",
 		storesLead: "全店舗の本日の予約状況と、要対応の項目を確認できます。",
 		addStore: "店舗を追加する",
 		colStore: "店舗",
@@ -31,6 +31,7 @@ export const orgMessages = defineMessages(
 		groupsCovers: "{groups}組 {covers}名",
 		noGroups: "予約はありません",
 		attentionCount: "要対応 {n}件",
+		attentionOnly: "{n}件",
 		unsent: "未送信の操作がある端末 {n}台",
 		nothing: "なし",
 		webOn: "受付中",

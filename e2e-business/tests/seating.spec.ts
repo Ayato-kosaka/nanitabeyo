@@ -60,7 +60,7 @@ test("ホームで 未到着の組を着席にすると、要対応から消え�
 	const late = todos.getByRole("row").or(todos.getByRole("listitem")).filter({ hasText: "未到着" });
 	await expect(late.first()).toBeVisible({ timeout: 20_000 });
 	const before = await late.count();
-	await late.first().getByRole("button", { name: "着席" }).click();
+	await late.first().getByRole("button", { name: "着席する" }).click();
 	await expect(page.getByTestId("toast").filter({ hasText: "着席中に変更しました" })).toBeVisible();
 	await expect(late).toHaveCount(before - 1);
 });

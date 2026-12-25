@@ -3,7 +3,7 @@ import { attentionOf } from "../inbox/attention";
 import { hm, phone, play } from "../ledger/testing";
 import { careOf, coursesOf, hoursOf, isClosedDay, peakOf, periodsOf, summaryOf, upcomingOf, visitsOf } from "./today";
 
-const now = { isToday: true, canSeat: true };
+const now = { isToday: true };
 const kinds = (
 	...[state, nowMs, options = now]: [...Parameters<typeof attentionOf>] | [Parameters<typeof attentionOf>[0], number]
 ) => attentionOf(state, nowMs, options).map((one) => one.kinds.join("+"));

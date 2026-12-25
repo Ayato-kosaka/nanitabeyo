@@ -1,7 +1,7 @@
 /** 店向けの画面の部品。ここから import する（1 つずつのファイルを直接読まない） */
 export { Button, IconButton, LinkButton, type ButtonProps } from "./Button";
 export { Checkbox, RadioList, Select, Switch, type Option } from "./Choice";
-export { Activity, type ActivityItem, type ActivityTone } from "./Activity";
+export { Activity, ActivityLegend, type ActivityItem, type ActivityTone } from "./Activity";
 export { Badge, ChipGroup, ChipMultiGroup, type BadgeTone } from "./Chip";
 export { DateField, MonthGrid, TimeField } from "./DateField";
 export { Field, Input, InputWithUnit, Textarea, controlClass, useFieldProps } from "./Field";

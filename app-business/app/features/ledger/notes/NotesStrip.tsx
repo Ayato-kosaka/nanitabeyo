@@ -68,21 +68,21 @@ export function NotesSection({ state }: { state: LedgerState }) {
 						<li
 							key={note.id}
 							data-testid="home-note"
-							className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2.5 text-data max-md:px-4">
-							<div className="min-w-[min(100%,15rem)] flex-1">
-								<p className="line-clamp-3 [overflow-wrap:anywhere]">
-									{note.isPinned && (
-										<span className="mr-2 inline-block align-text-bottom">
-											<Badge tone="warn">{t("pinned")}</Badge>
-										</span>
-									)}
-									{note.body}
-								</p>
-								<p className="text-note text-ink-3">
+							className="flex flex-col gap-1.5 px-[18px] py-3 text-data max-md:px-4">
+							<p className="line-clamp-3 [overflow-wrap:anywhere]">
+								{note.isPinned && (
+									<span className="mr-2 inline-block align-text-bottom">
+										<Badge tone="warn">{t("pinned")}</Badge>
+									</span>
+								)}
+								{note.body}
+							</p>
+							<div className="flex items-center justify-between gap-3">
+								<p className="min-w-0 text-sub text-ink-3">
 									<NoteFacts note={note} date={state.serviceDate} timeZone={state.timeZone} periods={state.periods} />
 								</p>
+								{!note.isReadByMe && <ReadButton note={note} size="s" />}
 							</div>
-							{!note.isReadByMe && <ReadButton note={note} />}
 						</li>
 					))}
 				</List>

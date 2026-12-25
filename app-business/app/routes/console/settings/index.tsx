@@ -31,7 +31,7 @@ const messages = defineMessages(
 		page: "お客様への表示・店名と住所の変更",
 		"page/basic": "電話・紹介文・支払い方法・設備",
 		"page/hours": "曜日ごとの時間・ラストオーダー・祝日",
-		"page/calendar": "臨時休業・特別営業の時間",
+		"page/calendar": "休業日・特別営業の時間",
 		links: "予約ページの URL と QR コード",
 	},
 	{ search: "Search settings", emptyTitle: "No settings available for your role" },

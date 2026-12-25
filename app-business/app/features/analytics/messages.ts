@@ -84,7 +84,7 @@ export const analyticsMessages = defineMessages(
 		month: "月",
 		fromDay: "{date}〜",
 		weekend: "土・日",
-		closed: "定休日",
+		closed: "休業日",
 		date: "日付",
 		posts: "投稿",
 		posted: "{names}を投稿",

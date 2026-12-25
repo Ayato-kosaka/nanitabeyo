@@ -42,12 +42,14 @@ export type StartOf = (reservationId: string) => number | null | undefined;
  * - 受信した項目（承認待ち・席の重複・通知の未達など）と、その日の台帳から分かるもの（未到着・使用中・未配席）を合わせる
  * - 1 組の予約は 1 件と数える。同じ予約に項目が 2 つあれば、種別を並べて 1 行にする
  * - 本日期限（期限を過ぎたものを含む）→ 明日以降・期限なしの順に、それぞれ期限の早い順に並べる
+ * - 店舗を開く前の一覧と切り替えは、API が同じ条件で数える（api の attention-count.ts）。条件を変えるときは両方を直す
+ * - 権限によって件数を変えない。閲覧のみの担当者にも、店長が見る件数と同じ件数を出す
  * - 本日以外の日付では、その日の予約に関するものだけに限る
  */
 export function attentionOf(
 	state: LedgerState,
 	nowMs: number,
-	{ isToday, canSeat, startOf }: { isToday: boolean; canSeat: boolean; startOf?: StartOf },
+	{ isToday, startOf }: { isToday: boolean; startOf?: StartOf },
 ): Attention[] {
 	const rows = reservationsOfDay(state);
 	const own = new Map(rows.map((row) => [row.id, row]));
@@ -64,8 +66,9 @@ export function attentionOf(
 	for (const row of rows) {
 		if (row.status === "requested" && !reported(row, "request")) found.push({ kind: "request", item: null, row });
 		if (row.status !== "confirmed" || row.startMs - nowMs > OCCUPIED_AHEAD_MS) continue;
-		const tableId = tableIdsOf(state, row.id).find((id) => !state.tables[id]?.isShared);
-		const before = tableId && seated.find((other) => tableIdsOf(state, other.id).includes(tableId));
+		const usedBy = (id: string) => seated.find((other) => tableIdsOf(state, other.id).includes(id));
+		const tableId = tableIdsOf(state, row.id).find((id) => !state.tables[id]?.isShared && usedBy(id));
+		const before = tableId && usedBy(tableId);
 		if (!before) continue;
 		blocked.add(row.id);
 		found.push({ kind: "occupied", item: null, row, seated: { row: before, tableId } });
@@ -78,7 +81,7 @@ export function attentionOf(
 		if (isLoose && !reported(row, "request", "unassigned")) found.push({ kind: "unassigned", item: null, row });
 	}
 	const { changed } = seatingTodo(state);
-	if (canSeat && changed > 0 && !found.some((one) => one.kind === "freeze_confirm")) {
+	if (changed > 0 && !found.some((one) => one.kind === "freeze_confirm")) {
 		found.push({ kind: "reseated", item: null, row: null, count: changed });
 	}
 

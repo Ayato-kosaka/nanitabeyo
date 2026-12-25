@@ -6,15 +6,15 @@ import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 
 const GUEST = { name: "御手洗 由紀子", phone: "090-0000-7716" };
 
-/** 入れる → 動かす → お通しする → 帰す。通信が無い間も、ふだんと同じように押せること */
+/** 入れる → 動かす → 着席 → 退店。通信が無い間も、ふだんと同じように押せること */
 async function serveGuest(ledger: Ledger) {
 	await ledger.create(GUEST);
 	const to = await ledger.emptyTable();
 	await ledger.changeTable(GUEST.name, to);
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
-	await ledger.press(GUEST.name, "着席");
+	await ledger.press(GUEST.name, "着席する");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
-	await ledger.press(GUEST.name, "退店");
+	await ledger.press(GUEST.name, "退店する");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
 	await ledger.closePanel();
 	return to;
@@ -107,7 +107,7 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 
 	store.isCut = true;
 	// 予約のお客様が来店した
-	await ledger.press(booked!.guestName!, "着席");
+	await ledger.press(booked!.guestName!, "着席する");
 	await ledger.closePanel();
 	// ウォークインのお客様を案内した
 	await page.getByRole("button", { name: "その他の操作" }).click();

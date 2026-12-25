@@ -1,7 +1,6 @@
 import type { InboxEntry } from "@shared/contracts/inbox";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { useMemo } from "react";
-import { useStore } from "../../lib/store";
 import { attentionOf, type Attention } from "./attention";
 import { useOpenEntries } from "./useInbox";
 
@@ -11,7 +10,6 @@ export function useAttention(
 	nowMs: number,
 	isToday: boolean,
 ): { attention: readonly Attention[]; entries: ReadonlyMap<string, InboxEntry> } {
-	const { can } = useStore();
 	const entries = useOpenEntries();
 	// entries は描画のたびに作り直される。時刻が変わったときだけ数え直す
 	const starts = JSON.stringify(
@@ -20,7 +18,7 @@ export function useAttention(
 	const attention = useMemo(() => {
 		if (!state) return [];
 		const startOf = new Map<string, number>(JSON.parse(starts) as [string, number][]);
-		return attentionOf(state, nowMs, { isToday, canSeat: can("seating:write"), startOf: (id) => startOf.get(id) });
-	}, [state, nowMs, isToday, can, starts]);
+		return attentionOf(state, nowMs, { isToday, startOf: (id) => startOf.get(id) });
+	}, [state, nowMs, isToday, starts]);
 	return { attention, entries };
 }

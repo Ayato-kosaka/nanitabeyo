@@ -17,7 +17,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ path: "page/hours", title: "ラストオーダー", words: "LO L.O. エルオー 注文 締め切り" },
 	{ path: "page/hours", title: "最終入店", words: "最終受付 最後の入店 ラストイン" },
 	{ path: "page/hours", title: "祝日の営業", words: "休日 連休 祭日" },
-	{ path: "page/calendar", title: "臨時休業", words: "臨時の休み 休業日 年末年始 お盆 貸切 夏休み" },
+	{ path: "page/calendar", title: "休業日", words: "臨時休業 臨時の休み 休業日 年末年始 お盆 貸切 夏休み" },
 	{ path: "page/calendar", title: "特別営業の時間", words: "特別な日 時短 延長 イベント" },
 	{ path: "settings/floor", title: "卓名と人数", words: "テーブル 席数 定員 増やす 減らす" },
 	{ path: "settings/floor", title: "配置図", words: "レイアウト フロア 並び 場所 2階" },

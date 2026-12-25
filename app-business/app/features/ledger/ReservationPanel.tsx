@@ -10,7 +10,7 @@ import { useT } from "../../lib/i18n";
 import { formatPhone } from "../../lib/phone";
 import { useStore } from "../../lib/store";
 import { formatTime } from "../../lib/time";
-import { actionMessages } from "../../offline/commandText";
+import { actionDoneMessages, actionMessages } from "../../offline/commandText";
 import {
 	Button,
 	ChipGroup,
@@ -278,6 +278,7 @@ export function ReservationActions({
 }) {
 	const t = useT(ledgerMessages);
 	const action = useT(actionMessages);
+	const actionDone = useT(actionDoneMessages);
 	const { can, canPress, store } = useStore();
 	const { run } = useLedgerActions(state.serviceDate);
 	const today = useToday();
@@ -302,14 +303,14 @@ export function ReservationActions({
 			}),
 		[reservation, nowMs],
 	)
-		// 先の日の予約に «お通しする» を出しても、押し間違いにしかならない
+		// 先の日の予約に «着席する» を出しても、押し間違いにしかならない
 		.filter((key) => key !== "seat" || reservation.serviceDate <= today)
 		.filter((key) => canPress(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
 	const press = (key: ReservationAction) => {
 		if (key === "cancel") return setIsCancelling(true);
 		if (key === "seat" && needsTable(state, reservation)) return setIsSeating(true);
 		void run(commandOf(key), {
-			done: `${name}: ${action(key)}`,
+			done: actionDone(key, { name }),
 			alternative: anotherTable(key, () => setIsSeating(true)),
 		});
 	};
@@ -422,7 +423,7 @@ export function ReservationActions({
 					setIsCancelling(false);
 					void run(
 						{ type: "reservation.action", id: reservation.id, action: "cancel", cancelledBy, base },
-						{ done: `${name}: ${action("cancel")}` },
+						{ done: actionDone("cancel", { name }) },
 					);
 				}}
 			/>

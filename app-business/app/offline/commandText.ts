@@ -11,11 +11,11 @@ export const actionMessages = defineMessages<ReservationAction>(
 		submit: "承認待ちにする",
 		confirm: "承認する",
 		decline: "お断りする",
-		seat: "着席",
-		pay: "会計済み",
-		leave: "退店",
+		seat: "着席する",
+		pay: "会計済みにする",
+		leave: "退店する",
 		cancel: "予約をキャンセルする",
-		no_show: "無断キャンセル",
+		no_show: "無断キャンセルにする",
 		delete: "誤登録として削除する",
 		undo_seat: "着席を取り消す",
 		undo_pay: "会計済みを取り消す",
@@ -31,6 +31,35 @@ export const actionMessages = defineMessages<ReservationAction>(
 		leave: "Left",
 		cancel: "Cancel",
 		no_show: "No-show",
+	},
+);
+
+/** 操作が終わったときの知らせ。ボタンの名前のままでは、押す前か終わった後かが分からない */
+export const actionDoneMessages = defineMessages<ReservationAction>(
+	{
+		submit: "{name}の予約を承認待ちに変更しました",
+		confirm: "{name}の予約を承認しました",
+		decline: "{name}の予約をお断りしました",
+		seat: "{name}を着席中に変更しました",
+		pay: "{name}を会計済みに変更しました",
+		leave: "{name}の退店を登録しました",
+		cancel: "{name}の予約をキャンセルしました",
+		no_show: "{name}を無断キャンセルとして登録しました",
+		delete: "{name}の予約を削除しました",
+		undo_seat: "{name}の着席を取り消しました",
+		undo_pay: "{name}の会計済みを取り消しました",
+		undo_leave: "{name}の退店を取り消しました",
+		undo_no_show: "{name}の無断キャンセルを取り消しました",
+		restore: "{name}のキャンセルを取り消しました",
+	},
+	{
+		confirm: "Booking for {name} accepted",
+		decline: "Booking for {name} declined",
+		seat: "{name} seated",
+		pay: "{name} marked as paid",
+		leave: "{name} marked as left",
+		cancel: "Booking for {name} cancelled",
+		no_show: "{name} marked as a no-show",
 	},
 );
 

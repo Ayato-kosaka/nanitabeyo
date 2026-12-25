@@ -16,6 +16,10 @@ import type { Shop } from "./shops";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** 日本時間の日時 */
+const jst = (date: string, hour: number, minute = 0) =>
+	Date.parse(`${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+09:00`);
+const dayText = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
 const [owner, manager] = MEMBERS;
 export type RecordContext = { nowMs: number; today: string; days: readonly LedgerState[]; phone: string };
 
@@ -90,22 +94,30 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 export async function writeStoreRecords(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
 	const { storeId, key } = shop;
 	const id = (name: string) => seedId(`${key}:${name}`);
-	const note = (index: number, date: string, body: string, isPinned = false, showUntil: string | null = null) => ({
+	const note = (index: number, date: string, body: string, writtenMs: number, showUntil: string | null = null) => ({
 		id: id(`note:${index}`),
 		store_id: storeId,
 		service_date: new Date(date),
 		show_until: showUntil && new Date(showUntil),
 		body,
-		is_pinned: isPinned,
+		is_pinned: index === 0,
 		author_name: shop.staff[index % shop.staff.length].name,
 		created_by: shop.staff[index % shop.staff.length].id,
-		created_at: new Date(nowMs - (index + 1) * 3 * HOUR),
+		created_at: new Date(writtenMs),
+		updated_at: new Date(writtenMs),
 	});
+	const lastNight = (minute: number) => jst(addDays(today, -1), 22, minute);
 	await tx.handover_notes.createMany({
 		data: [
-			note(0, today, "19時台は満席です。ウォークインのお客様には、21時以降をご案内してください。", true),
-			note(1, today, "生ビールの樽は18時に交換します。予備は1本です。"),
-			note(2, addDays(today, -1), "年末の仕込みは28日の朝に始めます。シフトを確認してください。", false, addDays(today, 4)),
+			note(0, today, "混雑時のウォークインのお客様には、待ち時間をお伝えしてから受け付けてください。", lastNight(50)),
+			note(1, today, "生ビールの樽は18時に交換します。予備は1本です。", lastNight(40)),
+			note(
+				2,
+				addDays(today, -1),
+				`${dayText(addDays(today, 3))}の仕込みは朝9時に始めます。シフトを確認してください。`,
+				lastNight(10),
+				addDays(today, 4),
+			),
 		],
 	});
 
@@ -153,7 +165,7 @@ export async function writeStoreRecords(tx: Tx, shop: Shop, { nowMs, today }: Re
 }
 
 /** サイトコントローラーとのつなぎ（お試し）。来月のプランだけ、対応づけが済んでいない */
-export async function writeChannel(tx: Tx, shop: Shop, nowMs: number): Promise<void> {
+export async function writeChannel(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
 	const connectionId = seedId(`${shop.key}:channel`);
 	await tx.channel_connections.create({
 		data: {
@@ -195,10 +207,9 @@ export async function writeChannel(tx: Tx, shop: Shop, nowMs: number): Promise<v
 			payload: {
 				code: "channel_rejected",
 				connectionId,
-				externalId: "seed-rejected",
-				reason: "NO_TABLE",
-				media: "グルメサイト",
-				startMs: nowMs + 26 * HOUR,
+				externalId: "482731",
+				reason: "full",
+				startMs: jst(addDays(today, 1), 19),
 				partySize: 9,
 			},
 			created_at: new Date(nowMs - 50 * 60_000),
@@ -212,7 +223,7 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 	const dates = { valid_from: new Date(addDays(today, -40)), valid_until: new Date(addDays(today, 60)) };
 	const coupons = [
 		{
-			title: "最初の 1 杯をサービス",
+			title: "最初の1杯をサービス",
 			benefit_kind: "item",
 			benefit_minor: 500,
 			min_spend_minor: 3000,
@@ -220,7 +231,7 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 			...dates,
 		},
 		{
-			title: "はじめての方は会計から 10% 引き",
+			title: "はじめての方は会計から10%引き",
 			benefit_kind: "percent_off",
 			percent_bp: 1000,
 			min_spend_minor: 4000,
@@ -228,7 +239,7 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 			...dates,
 		},
 		{
-			title: "平日のデザート 1 品",
+			title: "平日のデザート1品",
 			benefit_kind: "item",
 			benefit_minor: 400,
 			min_spend_minor: 2000,
@@ -295,7 +306,7 @@ export async function writeAds(tx: Tx, shop: Shop, { nowMs }: RecordContext): Pr
 	const campaigns = [
 		{
 			title: "年末の宴会コースを知ってもらう",
-			message: "3 人以上の集まりで使える写真をお願いします",
+			message: "3人以上の集まりで使える写真をお願いします",
 			status: "active",
 			from: -12,
 			to: 18,

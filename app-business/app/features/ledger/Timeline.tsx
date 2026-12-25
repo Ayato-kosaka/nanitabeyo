@@ -76,7 +76,7 @@ export function Timeline({ state, nowMs, slotWidth, onSpace, selectedId, onOpen,
 	const ledger = useLedger();
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const axis = useMemo(() => buildAxis(state, slotWidth), [state, slotWidth]);
-	const { lanes, unassigned } = useMemo(() => buildLanes(state), [state]);
+	const { lanes, unassigned } = useMemo(() => buildLanes(state, axis), [state, axis]);
 	const tops = useMemo(() => laneTops(lanes), [lanes]);
 	const lanesHeight = tops.at(-1)!;
 	const bandHeight = unassigned.rows > 0 ? laneHeight(unassigned.rows) : 0;

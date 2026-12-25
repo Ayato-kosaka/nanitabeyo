@@ -20,7 +20,7 @@ export function Pill({ tone = "neutral", children }: { tone?: MetricTone; childr
 	return (
 		<span
 			className={cx(
-				"inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-sub font-medium whitespace-nowrap max-md:h-5 max-md:gap-0.5 max-md:px-1.5 max-md:text-badge max-[380px]:px-1",
+				"inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-sub font-medium whitespace-nowrap max-md:h-5 max-md:gap-0.5 max-md:px-1.5 max-md:text-badge max-[23.75rem]:px-1",
 				tone === "alert"
 					? "bg-danger-tint text-danger"
 					: tone === "caution"
@@ -99,11 +99,11 @@ export function MetricCard({
 			{isLoading ? (
 				<span aria-hidden className="mt-5 mb-[7px] h-7 w-24 rounded-s bg-surface-2 max-md:mt-2 max-md:mb-1" />
 			) : (
-				<span className="mt-[11px] flex items-center justify-between gap-2 max-md:mt-0.5 max-md:flex-wrap max-md:justify-start max-md:gap-x-1.5 max-md:gap-y-0.5 max-[380px]:gap-x-0.5">
+				<span className="mt-[11px] flex items-center justify-between gap-2 max-md:mt-0.5 max-md:flex-wrap max-md:justify-start max-md:gap-x-1.5 max-md:gap-y-0.5 max-[23.75rem]:gap-x-0.5">
 					<span className="flex items-baseline gap-1 whitespace-nowrap">
 						<span
 							className={cx(
-								"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px] max-[380px]:text-[21px]",
+								"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px] max-[23.75rem]:text-[21px]",
 								color || "text-ink-strong",
 							)}>
 							{value}
@@ -134,7 +134,7 @@ export function MetricCard({
 	);
 	const frame = cx(
 		FRAME,
-		"flex min-w-0 flex-col px-[18px] py-4 text-left max-md:px-3 max-md:py-3 max-[380px]:px-2.5",
+		"flex min-w-0 flex-col px-[18px] py-4 text-left max-md:px-3 max-md:py-3 max-[23.75rem]:px-2.5",
 		tone === "alert" && "border-alert-line!",
 		tone === "caution" && "border-caution-line!",
 	);

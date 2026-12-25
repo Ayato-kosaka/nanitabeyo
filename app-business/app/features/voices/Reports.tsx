@@ -26,7 +26,7 @@ export function Reports() {
 	const waiting = reports.data.reports.filter((report) => report.answer === null);
 	const answered = reports.data.reports.filter((report) => report.answer !== null);
 	return (
-		<div className="flex max-w-[860px] flex-col gap-4">
+		<div className="flex flex-col gap-4">
 			{waiting.length === 0 ? (
 				<EmptyState title={t("reportsEmptyTitle")} body={t("reportsEmptyBody")} />
 			) : (

@@ -97,7 +97,11 @@ const seatRange = (reservation: Reservation, seat: SeatAssignment | undefined) =
 	endMs: seat?.endMs ?? reservation.endMs,
 });
 
-export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: UnassignedLane } {
+/** 時刻の軸を渡すと、前日から続く予約のうち、軸の始まりまでに終わるものを除く。見えない予約を読み上げない */
+export function buildLanes(state: LedgerState, axis?: Axis): { lanes: Lane[]; unassigned: UnassignedLane } {
+	const isOutside = (range: { startMs: number; endMs: number }) =>
+		axis !== undefined &&
+		(minuteAt(axis, range.endMs) <= axis.startMinute || minuteAt(axis, range.startMs) >= axis.endMinute);
 	const byTable = new Map<string, Omit<CardItem, "row">[]>();
 	const waiting: Omit<CardItem, "row">[] = [];
 	for (const reservation of Object.values(state.reservations)) {
@@ -111,6 +115,7 @@ export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: Una
 			continue;
 		}
 		for (const seat of seats) {
+			if (isOutside(seatRange(reservation, seat))) continue;
 			const cards = byTable.get(seat.tableId) ?? [];
 			cards.push({ reservation, ...seatRange(reservation, seat), tableCount: seats.length });
 			byTable.set(seat.tableId, cards);

@@ -27,7 +27,7 @@ export const pageMessages = defineMessages(
 		hideBody: "紹介文・写真・メニューなど、店舗が登録した内容が表示されなくなります。ネット予約は停止しません。",
 		hidden: "店舗ページを非公開にしました",
 		shown: "店舗ページを公開しました",
-		todo: "未登録の項目",
+		todo: "登録状況",
 		todoDone: "すべて登録されています",
 		todoCount: "10項目のうち{n}項目を登録済み",
 		fill: "登録する",

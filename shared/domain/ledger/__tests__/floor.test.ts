@@ -5,7 +5,7 @@ import { dueCommands } from "../clock";
 import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
 import { diffSinceReview, summarizeDay } from "../select";
-import type { LedgerEvent, LedgerState } from "../types";
+import type { InboxItem, LedgerEvent, LedgerState } from "../types";
 import { act, guest, hm, openInbox, phone, play, refuse, run, staff, store, table, tablesOf, web } from "./fixture";
 
 const assign = (reservationId: string, tableIds: string[], extra: object = {}): LedgerCommand =>
@@ -408,6 +408,31 @@ test("戻す前に別の人が変えていたら、その項目を返す。parti
 		"table_occupied",
 		staff({ batchEvents: cancelled.events }),
 	);
+});
+
+test("着席で片付いた知らせは、担当者の氏名が API の行と違っていても、着席と一緒に戻る", () => {
+	const booked = play(store(), phone("a", "19:00", 2, { tableIds: ["T1"] }));
+	const overlap: InboxItem = {
+		id: "i",
+		kind: "overlap",
+		reservationId: "a",
+		payload: { code: "table_blocked" },
+		status: "open",
+		handledBy: null,
+		handledName: null,
+		handledMs: null,
+		createdMs: hm("17:00"),
+	};
+	const base = { ...booked, inbox: { i: overlap } };
+	const ctx = staff({ nowMs: hm("19:00") });
+	const seated = run(base, act("a", "seat"), ctx);
+	assert.equal(seated.state.inbox.i.status, "done");
+	const undo: LedgerCommand = { type: "batch.undo", batchId: ctx.batchId };
+	const back = (inbox: LedgerState["inbox"]) =>
+		run({ ...seated.state, inbox }, undo, staff({ nowMs: hm("19:01"), batchEvents: seated.events })).state;
+	const renamed = back({ i: { ...seated.state.inbox.i, handledBy: "member-1", handledName: "別の表記" } });
+	assert.deepEqual([renamed.reservations.a.status, renamed.inbox.i], ["confirmed", overlap]);
+	assert.equal(back({}).reservations.a.status, "confirmed");
 });
 
 test("AI がまとめて変えた 5 件も、1 回で全部戻る", () => {

@@ -95,7 +95,8 @@ export const POSTS = {
 	],
 } as const satisfies Record<string, readonly SeedPost[]>;
 
-export const postIdOf = (store: Pick<InsightStore, "key">, photo: string): string => seedId(`${store.key}:post:${photo}`);
+export const postIdOf = (store: Pick<InsightStore, "key">, photo: string): string =>
+	seedId(`${store.key}:post:${photo}`);
 
 /** 曜日ごとの見られやすさ（0 = 日曜）と、時刻ごとの割合（5 時台から翌 4 時台）。昼食と夕食を探す時間に増える */
 const BY_WEEKDAY = [1.15, 0.8, 0.85, 0.92, 1, 1.28, 1.32];
@@ -319,10 +320,22 @@ async function writeDeclined(tx: Tx, store: InsightStore, { nowMs, days }: Insig
 
 /** 閉店の後に書く連絡事項。日報に、書いた時刻と担当者が並ぶ */
 const NOTES = [
-	["21時まで団体のお客様が延長されました。奥の卓の片付けは22時に終わっています。", "生ビールの樽の残りが1本です。明日の昼に発注します。"],
-	["19時台に2組の到着が15分以上遅れました。どちらも電話で連絡済みです。", "もつ煮込みは21時に提供を終了しました。明日は仕込みを1.5倍に増やします。"],
-	["アレルギーのお申し出が2組ありました。厨房への伝達に問題はありません。", "入口の照明が1か所切れています。電球は倉庫にあります。"],
-	["雨のため、ウォークインは通常の半分ほどでした。", "明日は18時30分から12名の団体です。個室は17時までに準備してください。"],
+	[
+		"21時まで団体のお客様が延長されました。奥の卓の片付けは22時に終わっています。",
+		"生ビールの樽の残りが1本です。明日の昼に発注します。",
+	],
+	[
+		"19時台に2組の到着が15分以上遅れました。どちらも電話で連絡済みです。",
+		"もつ煮込みは21時に提供を終了しました。明日は仕込みを1.5倍に増やします。",
+	],
+	[
+		"アレルギーのお申し出が2組ありました。厨房への伝達に問題はありません。",
+		"入口の照明が1か所切れています。電球は倉庫にあります。",
+	],
+	[
+		"雨のため、ウォークインは通常の半分ほどでした。",
+		"明日は18時30分から12名の団体です。個室は17時までに準備してください。",
+	],
 ];
 async function writeNotes(tx: Tx, store: InsightStore, { days, today, nowMs }: InsightContext): Promise<void> {
 	const past = days.filter(({ serviceDate }) => serviceDate < today).slice(-14);

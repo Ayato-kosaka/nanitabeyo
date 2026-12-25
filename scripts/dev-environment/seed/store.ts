@@ -254,6 +254,9 @@ async function main(): Promise<void> {
 				const { storeId } = shop;
 				await practice.write(tx, storeId, days, shop.staff);
 				await ledger.writeEvents(tx, storeId, null, events);
+				// 記録した時刻を操作の時刻に合わせる。投入した時刻のままだと、全件が「オフライン中の操作」と表示される
+				await tx.$executeRaw`
+					UPDATE booking.reservation_events SET created_at = occurred_at WHERE store_id = ${storeId}::uuid`;
 				for (const [index, { id }] of shop.staff.entries()) {
 					await tx.staff.update({
 						where: { id },
@@ -287,7 +290,7 @@ async function main(): Promise<void> {
 				await writeAds(tx, shop, context);
 				await writeCalls(tx, shop, context);
 				await writeMessages(tx, shop, context);
-				if (shop.key === "izakaya") await writeChannel(tx, shop, nowMs);
+				if (shop.key === "izakaya") await writeChannel(tx, shop, context);
 				// 開いている端末に「初めから読み直す」を伝える。番号を戻すと、前の中身を持ったまま気づけない
 				await tx.store_sync.update({
 					where: { store_id: storeId },

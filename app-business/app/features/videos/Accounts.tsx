@@ -43,7 +43,7 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 			showToast({ message: t("accountRemoved", { name: nameOf(account) }) });
 	};
 	return (
-		<div className="flex max-w-[720px] flex-col gap-4">
+		<div className="flex flex-col gap-4">
 			{accounts.length === 0 ? (
 				<EmptyState
 					title={t("accountsEmptyTitle")}

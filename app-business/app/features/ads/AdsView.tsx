@@ -25,7 +25,7 @@ export function AdsView() {
 			) : !list ? (
 				<SkeletonRows />
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-5">
+				<div className="flex flex-col gap-5">
 					{!list.isVerified && (
 						<Notice
 							tone="warn"

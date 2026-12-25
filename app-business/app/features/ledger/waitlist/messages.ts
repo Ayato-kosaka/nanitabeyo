@@ -35,7 +35,7 @@ export const waitlistMessages = defineMessages(
 		called1: "{who}を呼び出しました",
 		calledSend: "{who}を呼び出しました。登録された連絡先へ通知します。",
 		calledSendLater: "{who}を呼び出しました。通知は、接続の回復後に送信します。",
-		seat: "着席",
+		seat: "着席する",
 		leave: "受付を取り消す",
 		left: "{who}の受付を取り消しました",
 		offer: "空席を案内する",

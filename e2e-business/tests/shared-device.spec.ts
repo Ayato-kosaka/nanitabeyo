@@ -5,7 +5,7 @@ import type { Locator } from "@playwright/test";
 
 /** 店に置く共用の端末。押す人は番号で切り替わり、店長の操作は «この 1 回だけ» 許してもらう */
 const [manager, hall] = ROSTER;
-/** すぐにお通しできる予約（卓が決まっていて、その卓にいまだれもいない） */
+/** すぐに着席にできる予約（卓が決まっていて、その卓にいまだれもいない） */
 const expected = (ledger: Ledger) =>
 	ledger.timeline
 		.locator("[data-lane]")
@@ -24,7 +24,7 @@ test("見るだけなら聞かず、押したときに «だれ？» を聞い�
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 
 	await expected(ledger).click();
-	await ledger.panel.getByRole("button", { name: "着席", exact: true }).click();
+	await ledger.panel.getByRole("button", { name: "着席する", exact: true }).click();
 	const who = page.getByRole("dialog", { name: "操作する担当者を選択してください" });
 	await who.getByRole("button", { name: hall!.name }).click();
 	const pad = page.getByRole("dialog", { name: `${hall!.name}さんの暗証番号` });
@@ -74,7 +74,7 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
 	await expected(ledger).click();
-	await ledger.panel.getByRole("button", { name: "着席", exact: true }).click();
+	await ledger.panel.getByRole("button", { name: "着席する", exact: true }).click();
 	const factor = page.getByRole("dialog", { name: "二段階認証" });
 	const code = factor.getByLabel("6 桁のコード");
 	await code.fill("000000");

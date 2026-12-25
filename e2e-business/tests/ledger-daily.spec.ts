@@ -36,7 +36,7 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	await expect(row).toContainText("1番");
 	await row.getByRole("button", { name: "呼び出す" }).click();
 	await expect(row).toContainText("呼び出し済み");
-	await row.getByRole("button", { name: "着席" }).click();
+	await row.getByRole("button", { name: "着席する" }).click();
 	await page
 		.getByRole("dialog", { name: /1番 見本 四郎 様の着席の登録/ })
 		.getByRole("button", { name: /に着席$/ })
@@ -150,7 +150,7 @@ test("1 組を離れた 2 卓に分け、使用中の卓は残りの席数の範
 	await expect.poll(() => [seatsOf("見本 六郎"), seatsOf("見本 七郎")]).toEqual([["T8"], ["T8"]]);
 });
 
-test("卓が未定の予約をお通しするときは、卓を選択してそのまま案内する", async ({ page }, { project }) => {
+test("卓が未定の予約を着席にするときは、卓を選択してそのまま着席中に変わる", async ({ page }, { project }) => {
 	test.skip(project.name === "phone", "内容は同じため、幅の広い画面で確認する");
 	const one = ledgerOf("one");
 	const [booked] = Object.values(one.reservations);
@@ -158,7 +158,7 @@ test("卓が未定の予約をお通しするときは、卓を選択してそ�
 	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row }, seats: {} } });
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
-	await ledger.press("見本 八郎", "着席");
+	await ledger.press("見本 八郎", "着席する");
 	const picker = page.getByRole("dialog", { name: "見本 八郎 様の卓の選択" });
 	await picker.getByRole("button", { name: /^T1\s/ }).click();
 	await expect(picker).toBeHidden();
@@ -167,7 +167,7 @@ test("卓が未定の予約をお通しするときは、卓を選択してそ�
 	expect(types(store)).toEqual(["reservation.action"]);
 });
 
-test("予約の卓を使用中のときは、通知から空いている卓を選択してお通しする", async ({ page }, { project }) => {
+test("予約の卓を使用中のときは、通知から空いている卓を選択して着席にする", async ({ page }, { project }) => {
 	test.skip(project.name === "phone", "内容は同じため、幅の広い画面で確認する");
 	const one = ledgerOf("one");
 	const [booked] = Object.values(one.reservations);
@@ -198,7 +198,7 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	};
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
-	await ledger.press("見本 九郎", "着席");
+	await ledger.press("見本 九郎", "着席する");
 	await page.getByTestId("toast").getByRole("button", { name: "卓を選択する" }).click();
 	const picker = page.getByRole("dialog", { name: "見本 九郎 様の卓の選択" });
 	await expect(picker).toBeVisible();

@@ -3,7 +3,7 @@ import { expect, test } from "../support/test";
 
 const GUEST = { name: "二階堂 早苗", phone: "090-0000-4821" };
 
-test("予約を入れて、動かして、お通しして、帰すまで @smoke", async ({ page }, { project }) => {
+test("予約を入れて、動かして、着席から退店まで @smoke", async ({ page }, { project }) => {
 	const ledger = new Ledger(page);
 	await ledger.open();
 	await ledger.makeRoom(2);
@@ -26,11 +26,11 @@ test("予約を入れて、動かして、お通しして、帰すまで @smoke"
 	await move();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
 
-	await ledger.press(GUEST.name, "着席");
+	await ledger.press(GUEST.name, "着席する");
 	await expect(page.getByTestId("panel-status")).toHaveText("着席中");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
 
-	await ledger.press(GUEST.name, "退店");
+	await ledger.press(GUEST.name, "退店する");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
 
 	// 読み直しても残っている
