@@ -81,7 +81,9 @@ export function readBookingMemo(input: string, ctx: MemoContext): BookingMemo {
 
 	const facts = join(
 		(part) => part.isFact,
-		(part) => part.spoken.replace(COUNT_OF_COURSE, "$1"),
+		// 空白で区切った «4名 キャンセル» をつないで、4 名の取り消しと読まない
+		(part) =>
+			(part.purpose === "cancel" ? part.spoken.replace(CANCEL, "") : part.spoken).replace(COUNT_OF_COURSE, "$1"),
 	);
 	const inRemarks = [
 		...parts.filter((part) => !part.isFact).map((part) => part.spoken),
@@ -179,6 +181,7 @@ const ONLY_FILLER = new RegExp(FILLERS.slice(0, -2).join("|"), "g");
 const FACT_KINDS = ["date", "time", "party"] as const;
 /** «コース4名»。来店の人数ではなく、コースの数 */
 const COUNT_OF_COURSE = /((?:コース|\d品)(?:が|は|を|×|x)?)\d{1,3}(?:名|人|つ|個)様?/g;
+const CANCEL = /キャンセル|取り?消し?/g;
 /** 決まっていない・以前の話・打ち消し。この文の席やコースは、希望とは限らない */
 const IS_CONDITIONAL =
 	/なければ|無ければ|あれば|空いて|空けば|できれば|可能なら|前回|以前|いつも|相談|確認|たら|不可|[?]/;
@@ -282,7 +285,7 @@ function joinChildren(text: string): string {
 function purposeOf({ purpose }: Hearing, text: string): MemoPurpose | null {
 	if (IS_HEDGED.test(text)) return null;
 	if (purpose === "cancel") return "cancel";
-	return purpose === "change" && /変更|変え|ずらし|増え|増や|減/.test(text) ? "change" : null;
+	return purpose === "change" && /変更|変え|ずらし|増え|増や|減|キャンセル|取り?消/.test(text) ? "change" : null;
 }
 
 function readPurpose(parts: readonly Part[], party: MemoRead<MemoParty>): MemoRead<MemoPurpose> {
