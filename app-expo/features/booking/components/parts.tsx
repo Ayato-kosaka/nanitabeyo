@@ -11,6 +11,7 @@ import {
 	type TextInputProps,
 	type ViewStyle,
 } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import { Card } from "@/components/Card";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -38,7 +39,7 @@ export function CheckBadge({ size = 16 }: { size?: 16 | 20 }) {
 
 /** either は、同じ表示のある項目のどれか 1 つを入力すればよい */
 type Requirement = "required" | "either";
-function Required({ value }: { value: Requirement }) {
+export function Required({ value }: { value: Requirement }) {
 	const styles = useThemedStyles(createStyles);
 	return (
 		<View style={styles.required}>
@@ -51,9 +52,9 @@ function Required({ value }: { value: Requirement }) {
 export function FieldError({ children }: { children: string }) {
 	const styles = useThemedStyles(createStyles);
 	return (
-		<Text style={styles.fieldError} accessibilityLiveRegion="polite" accessibilityRole="alert">
+		<ProseText style={styles.fieldError} accessibilityLiveRegion="polite" accessibilityRole="alert">
 			{children}
-		</Text>
+		</ProseText>
 	);
 }
 
@@ -62,6 +63,7 @@ export function Block({
 	icon: Icon,
 	title,
 	aside,
+	note,
 	children,
 	onLayout,
 	testID,
@@ -70,6 +72,8 @@ export function Block({
 	title: string;
 	/** 見出しの右端に置く補足、または操作 */
 	aside?: ReactNode;
+	/** 見出しの直下に書く説明 */
+	note?: string;
 	children: ReactNode;
 	onLayout?: (event: LayoutChangeEvent) => void;
 	testID?: string;
@@ -86,6 +90,7 @@ export function Block({
 				</Text>
 				{typeof aside === "string" ? <Text style={styles.aside}>{aside}</Text> : aside}
 			</View>
+			{note ? <ProseText {...localeTextProps(locale, styles.blockNote)}>{note}</ProseText> : null}
 			{children}
 		</View>
 	);
@@ -107,6 +112,7 @@ export function Panel({ children, testID }: { children: ReactNode; testID?: stri
 export function Chip({
 	label,
 	note,
+	isNoteStrong,
 	onPress,
 	isSelected,
 	isDisabled,
@@ -118,6 +124,8 @@ export function Chip({
 }: {
 	label: string;
 	note?: string | null;
+	/** 「残りわずか」のように、選ぶ前に気づいてほしい補足 */
+	isNoteStrong?: boolean;
 	onPress: () => void;
 	isSelected?: boolean;
 	isDisabled?: boolean;
@@ -151,8 +159,37 @@ export function Chip({
 				style,
 			]}>
 			<Text style={[styles.chipLabel, isSelected && styles.chipLabelSelected]}>{label}</Text>
-			{note ? <Text style={styles.chipNote}>{note}</Text> : null}
+			{note ? <Text style={[styles.chipNote, isNoteStrong && styles.chipNoteStrong]}>{note}</Text> : null}
 			{isSelected ? <CheckBadge /> : null}
+		</Pressable>
+	);
+}
+
+/** 目立たせない操作（電話・キャンセル・取り消し）。押せる高さは 44 */
+export function TextLink({
+	label,
+	tone,
+	onPress,
+	testID,
+}: {
+	label: string;
+	tone?: "danger";
+	onPress: () => void;
+	testID: string;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const { lightImpact } = useHaptics();
+	return (
+		<Pressable
+			onPress={() => {
+				lightImpact();
+				onPress();
+			}}
+			accessibilityRole="button"
+			accessibilityLabel={label}
+			style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+			testID={testID}>
+			<Text style={[styles.linkText, tone === "danger" && styles.linkDanger]}>{label}</Text>
 		</Pressable>
 	);
 }
@@ -220,7 +257,7 @@ export function Notice({
 			accessibilityRole={tone === "danger" ? "alert" : undefined}
 			testID={testID}>
 			{typeof children === "string" ? (
-				<Text style={[styles.noticeText, tone === "danger" && styles.dangerText]}>{children}</Text>
+				<ProseText style={[styles.noticeText, tone === "danger" && styles.dangerText]}>{children}</ProseText>
 			) : (
 				children
 			)}
@@ -255,7 +292,7 @@ export function Field({
 			</View>
 			{children}
 			{error ? <FieldError>{error}</FieldError> : null}
-			{hint ? <Text style={styles.hint}>{hint}</Text> : null}
+			{hint ? <ProseText style={styles.hint}>{hint}</ProseText> : null}
 		</View>
 	);
 }
@@ -273,15 +310,41 @@ export function Input({ hasError, style, ...props }: TextInputProps & { hasError
 }
 
 /** 名前と中身の組。中身が無い行は渡さない */
-export function Facts({ items }: { items: readonly { label: string; value: string; isStrong?: boolean }[] }) {
+export type Fact = {
+	label: string;
+	value: string;
+	/** 値の下に添える補足 */
+	note?: string;
+	/** 日時 */
+	isStrong?: boolean;
+	/** 店舗で提示する内容など、ほかの項目より目立たせるもの */
+	isBold?: boolean;
+	testID?: string;
+};
+export function Facts({ items }: { items: readonly Fact[] }) {
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
 	return (
 		<View style={styles.facts}>
-			{items.map(({ label, value, isStrong }) => (
-				<View key={label} style={styles.fact} accessible accessibilityLabel={`${label} ${value}`}>
+			{items.map(({ label, value, note, isStrong, isBold, testID }) => (
+				<View
+					key={label}
+					style={styles.fact}
+					accessible
+					accessibilityLabel={[label, value, note].filter(Boolean).join(" ")}
+					testID={testID}>
 					<Text {...localeTextProps(locale, styles.factLabel)}>{label}</Text>
-					<Text {...localeTextProps(locale, [styles.factValue, isStrong && styles.factStrong])}>{value}</Text>
+					<View style={styles.factBody}>
+						<Text
+							{...localeTextProps(locale, [
+								styles.factValue,
+								isStrong && styles.factStrong,
+								isBold && styles.factBold,
+							])}>
+							{value}
+						</Text>
+						{note ? <ProseText {...localeTextProps(locale, styles.factNote)}>{note}</ProseText> : null}
+					</View>
 				</View>
 			))}
 		</View>
@@ -308,6 +371,8 @@ const createStyles = (c: Palette) =>
 		block: { gap: 16 },
 		blockHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
 		blockTitle: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
+		// 見出しとの間隔を詰めて、見出しの説明であることを示す
+		blockNote: { marginTop: -10, fontSize: 13, lineHeight: 19, color: c.textSecondary },
 		aside: { fontSize: 13, color: c.textSecondary },
 		required: { backgroundColor: c.dangerTint, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
 		requiredText: { fontSize: 10, fontWeight: "600", color: c.danger },
@@ -328,10 +393,15 @@ const createStyles = (c: Palette) =>
 		chipLabel: { fontSize: 14, lineHeight: 19, fontWeight: "600", color: c.textStrong },
 		chipLabelSelected: { fontWeight: "800" },
 		chipNote: { fontSize: 10, lineHeight: 13, color: c.textSecondary },
+		chipNoteStrong: { fontWeight: "600", color: c.warningText },
 		pressed: { opacity: 0.6 },
+		// 文字の幅だけを押せる範囲にする
+		link: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+		linkText: { fontSize: 13, lineHeight: 19, color: c.textSecondary, textDecorationLine: "underline" },
+		linkDanger: { color: c.dangerEmphasis },
 		disabled: { opacity: 0.5 },
 		secondary: {
-			minHeight: 48,
+			minHeight: 44,
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "center",
@@ -370,6 +440,9 @@ const createStyles = (c: Palette) =>
 		facts: { gap: 10 },
 		fact: { flexDirection: "row", gap: 12 },
 		factLabel: { width: 88, fontSize: 13, lineHeight: 22, color: c.textSecondary },
-		factValue: { flex: 1, fontSize: 15, lineHeight: 22, color: c.textPrimaryAlt },
+		factBody: { flex: 1, gap: 2 },
+		factValue: { fontSize: 15, lineHeight: 22, color: c.textPrimaryAlt },
 		factStrong: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
+		factBold: { fontWeight: "600" },
+		factNote: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
 	});

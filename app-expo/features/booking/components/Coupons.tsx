@@ -2,6 +2,7 @@ import type { AttachedCoupon, PublicCoupon } from "@shared/contracts/coupons";
 import { CalendarCheck, Gift } from "lucide-react-native";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import { BottomSheet } from "@/components/BottomSheet";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -21,7 +22,7 @@ function CouponLines({ coupon, isLarge }: { coupon: PublicCoupon; isLarge?: bool
 		<View style={styles.lines}>
 			<Text {...localeTextProps(i18n.locale, [styles.headline, isLarge && styles.headlineLarge])}>{headline}</Text>
 			{name ? <Text {...localeTextProps(i18n.locale, styles.name)}>{name}</Text> : null}
-			{terms ? <Text {...localeTextProps(i18n.locale, styles.note)}>{terms}</Text> : null}
+			{terms ? <ProseText {...localeTextProps(i18n.locale, styles.note)}>{terms}</ProseText> : null}
 			<Text {...localeTextProps(i18n.locale, styles.note)}>{period}</Text>
 		</View>
 	);

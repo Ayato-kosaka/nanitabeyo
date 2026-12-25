@@ -1,7 +1,7 @@
 import type { GuestBookingPage } from "@shared/contracts/guestBooking";
 import { CalendarOff, Phone, type LucideIcon } from "lucide-react-native";
 import React, { type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { BalancedText } from "@/components/BalancedText";
 import { RetryButton } from "@/components/RetryButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -14,9 +14,9 @@ import { SecondaryButton } from "@/features/booking/components/parts";
 import { StoreLine } from "@/features/booking/components/StoreLine";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
+import { useDayWidth } from "@/features/booking/hooks/useDayWidth";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem } from "@/features/booking/lib/problem";
-import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
 type Frame = { title: string; onBack: () => void; testID: string };
@@ -89,6 +89,7 @@ export function MissingBody({
 /** 読み込み中。予約の画面と同じ位置に、店舗・人数・日付・時刻の形を置く。画面名と戻る操作は先に表示する */
 export function BookingLoading({ title, onBack, testID }: Frame) {
 	const styles = useThemedStyles(createStyles);
+	const dayWidth = useDayWidth();
 	const chips = (count: number, width: number, height: number) => (
 		<View style={styles.chips}>
 			{Array.from({ length: count }, (_, index) => (
@@ -110,7 +111,7 @@ export function BookingLoading({ title, onBack, testID }: Frame) {
 				</View>
 				<View style={styles.block}>
 					<SkeletonShimmer width={72} height={20} borderRadius={6} />
-					{chips(6, 66, 76)}
+					{chips(6, dayWidth, 76)}
 				</View>
 				<View style={styles.block}>
 					<SkeletonShimmer width={72} height={20} borderRadius={6} />
@@ -202,13 +203,13 @@ export function BookingClosed({
 					<StoreLine api={api} storeName={page.storeName} restaurantId={page.restaurantId} />
 					<View style={styles.closed} testID={`${testID}-closed`}>
 						<CalendarOff size={32} color={colors.textTertiary} />
-						<Text {...localeTextProps(i18n.locale, styles.stateTitle)} accessibilityRole="header">
+						<BalancedText style={[styles.stateTitle, styles.centered]} accessibilityRole="header">
 							{i18n.t(isPaused ? "Booking.pausedTitle" : "Booking.offTitle")}
-						</Text>
+						</BalancedText>
 						{notes.map((note) => (
-							<Text key={note} {...localeTextProps(i18n.locale, styles.stateText)}>
+							<BalancedText key={note} style={[styles.stateText, styles.centered]}>
 								{note}
-							</Text>
+							</BalancedText>
 						))}
 					</View>
 				</>
@@ -246,5 +247,5 @@ const createStyles = (c: Palette) =>
 		stateAction: { marginTop: 8 },
 		failure: { fontSize: 14, lineHeight: 22, color: c.textPrimaryAlt },
 		centered: { textAlign: "center" },
-		closed: { alignItems: "flex-start", gap: 8, paddingVertical: 8 },
+		closed: { alignItems: "center", gap: 8, paddingHorizontal: 24, paddingVertical: 48 },
 	});

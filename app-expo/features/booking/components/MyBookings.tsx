@@ -19,11 +19,14 @@ import i18n from "@/lib/i18n";
 /** 予約の一覧。キャンセル待ち → これから → これまで */
 export function MyBookings({
 	api,
+	isWaitAdded = false,
 	onOpen,
 	onAccepted,
 	onSearch,
 }: {
 	api: BookingApi;
+	/** キャンセル待ちに登録した直後 */
+	isWaitAdded?: boolean;
 	onOpen: (id: string) => void;
 	onAccepted: (result: GuestCreateResult) => void;
 	onSearch: () => void;
@@ -85,6 +88,9 @@ export function MyBookings({
 				<RefreshControl refreshing={isLoading && round > 0} onRefresh={reload} tintColor={colors.textSecondary} />
 			}
 			testID="bookings-list">
+			{isWaitAdded && waits.length > 0 ? (
+				<Notice testID="bookings-wait-added">{i18n.t("Booking.waitAdded")}</Notice>
+			) : null}
 			{error ? <Notice>{i18n.t("Booking.listStale")}</Notice> : null}
 			{waits.length > 0 ? (
 				<Block icon={Hourglass} title={i18n.t("Booking.listWaiting")}>

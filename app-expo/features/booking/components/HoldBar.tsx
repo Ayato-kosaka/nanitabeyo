@@ -6,6 +6,7 @@ import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useNow } from "@/features/booking/hooks/useNow";
 import { useBookingFormat } from "@/features/booking/lib/format";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
 /**
@@ -14,6 +15,7 @@ import i18n from "@/lib/i18n";
  */
 export function HoldBar({
 	summary,
+	choice,
 	benefit,
 	expiresMs,
 	onChange,
@@ -21,8 +23,10 @@ export function HoldBar({
 	isExtending,
 }: {
 	summary: string;
-	/** 選んだ特典（「ビール1杯無料」） */
-	benefit: string | null;
+	/** 選んだコースと席（「旬の串焼きコース・テーブル席」）。選ぶ画面では null */
+	choice: string | null;
+	/** 選んだ特典。`name` は、割引に店舗が付けた名称（「平日限定のお会計割引クーポン」） */
+	benefit: { headline: string; name: string | null } | null;
 	expiresMs: number;
 	onChange: () => void;
 	onExtend: () => void;
@@ -48,9 +52,14 @@ export function HoldBar({
 					<Text style={styles.linkText}>{i18n.t("Booking.change")}</Text>
 				</Pressable>
 			</View>
+			{choice ? (
+				<Text {...localeTextProps(i18n.locale, styles.detail)} testID="booking-hold-choice">
+					{choice}
+				</Text>
+			) : null}
 			{benefit ? (
-				<Text style={styles.benefit} testID="booking-hold-benefit">
-					{i18n.t("Booking.coupon.using", { benefit })}
+				<Text {...localeTextProps(i18n.locale, styles.detail)} testID="booking-hold-benefit">
+					{[i18n.t("Booking.coupon.using", { benefit: benefit.headline }), benefit.name].filter(Boolean).join("\n")}
 				</Text>
 			) : null}
 			{!isOver ? (
@@ -87,7 +96,7 @@ const createStyles = (c: Palette) =>
 		},
 		row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
 		summary: { flex: 1, fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
-		benefit: { fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
+		detail: { fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
 		left: { flexShrink: 1, fontSize: 13, lineHeight: 20, color: c.textSecondary },
 		leftShort: { fontWeight: "700", color: c.warningText },
 		link: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },

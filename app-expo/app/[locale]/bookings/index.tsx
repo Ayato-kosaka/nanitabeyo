@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -16,6 +16,7 @@ import i18n from "@/lib/i18n";
 export default function BookingsScreen() {
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
+	const { waiting } = useLocalSearchParams<{ waiting?: string }>();
 	const api = useBookingApi();
 	const leave = useLeave({ pathname: "/[locale]/(tabs)/profile", params: { locale } });
 	useAndroidHardwareBack(leave);
@@ -27,6 +28,7 @@ export default function BookingsScreen() {
 			<BookingDirection>
 				<MyBookings
 					api={api}
+					isWaitAdded={waiting === "1"}
 					onOpen={(id) => open(id)}
 					onAccepted={({ id }) => open(id, "1")}
 					onSearch={() => router.navigate({ pathname: "/[locale]/(tabs)/search", params: { locale } })}

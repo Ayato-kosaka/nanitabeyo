@@ -2,6 +2,7 @@ import type { GuestReservation } from "@shared/contracts/guestBooking";
 import { ReceiptText } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import { RetryButton } from "@/components/RetryButton";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import type { Palette } from "@/constants/Palette";
@@ -12,6 +13,7 @@ import { StoreLine } from "@/features/booking/components/StoreLine";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
+import { bookedTotal } from "@/features/booking/lib/coursePrice";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem, errorCodeOf } from "@/features/booking/lib/problem";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
@@ -63,6 +65,16 @@ export function CancelStep({
 		}
 	};
 	const money = (amount: number) => format.money(amount, quote?.fee.currency ?? "JPY");
+	/** 支払い済みの分では足りず、登録のカードへ請求が発生する */
+	const isCharged = quote !== null && quote.fee.feeMinor > 0 && quote.refund.uncollectedMinor > 0;
+	/** 料金の根拠。上限額が適用された場合は、割合で説明できないため表示しない */
+	const basis =
+		quote && quote.fee.feeMinor > 0 && quote.fee.rateBp > 0 && !quote.fee.isCapped
+			? i18n.t(bookedTotal(booking.courses)?.total === quote.fee.baseMinor ? "Booking.feeOfCourse" : "Booking.feeOf", {
+					base: money(quote.fee.baseMinor),
+					n: quote.fee.rateBp / 100,
+				})
+			: null;
 	return (
 		<BookingFrame
 			title={i18n.t("Booking.cancelHeader")}
@@ -76,7 +88,11 @@ export function CancelStep({
 						</Notice>
 					) : null}
 					<SubmitButton
-						label={i18n.t("Booking.cancelConfirm")}
+						label={
+							isCharged
+								? i18n.t("Booking.cancelPay", { fee: money(quote.fee.feeMinor) })
+								: i18n.t("Booking.cancelConfirm")
+						}
 						onPress={() => void cancel()}
 						isBusy={isBusy}
 						isDisabled={quote === null}
@@ -104,7 +120,7 @@ export function CancelStep({
 						<View style={styles.fee} accessibilityLiveRegion="polite">
 							{error ? (
 								<Notice tone="danger">
-									<Text style={styles.problem}>{bookingProblem(error)}</Text>
+									<ProseText style={styles.problem}>{bookingProblem(error)}</ProseText>
 									<RetryButton onPress={reload} testID="booking-cancel-fee-retry" />
 								</Notice>
 							) : !quote ? (
@@ -114,18 +130,23 @@ export function CancelStep({
 									<Text style={[styles.amount, quote.fee.feeMinor > 0 && styles.charged]} testID="booking-cancel-fee">
 										{quote.fee.feeMinor > 0 ? money(quote.fee.feeMinor) : i18n.t("Booking.cancelFree")}
 									</Text>
+									{basis || isCharged ? (
+										<ProseText {...localeTextProps(i18n.locale, styles.text)} testID="booking-cancel-basis">
+											{[basis, isCharged ? i18n.t("Booking.feeCollect") : null].filter(Boolean).join("\n")}
+										</ProseText>
+									) : null}
 									{quote.refund.refundMinor > 0 ? (
-										<Text {...localeTextProps(i18n.locale, styles.text)}>
+										<ProseText {...localeTextProps(i18n.locale, styles.text)}>
 											{i18n.t("Booking.cancelRefund", { amount: money(quote.refund.refundMinor) })}
-										</Text>
+										</ProseText>
 									) : null}
 									{quote.next ? (
-										<Text {...localeTextProps(i18n.locale, styles.text)}>
+										<ProseText {...localeTextProps(i18n.locale, styles.text)}>
 											{i18n.t("Booking.cancelNext", {
 												time: format.moment(quote.next.fromMs, booking.timeZone),
 												fee: money(quote.next.feeMinor),
 											})}
-										</Text>
+										</ProseText>
 									) : null}
 								</>
 							)}

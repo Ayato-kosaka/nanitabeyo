@@ -1,15 +1,17 @@
 import type { GuestReservation } from "@shared/contracts/guestBooking";
 import { USUAL_MINUTE } from "@shared/domain/guestBooking";
-import { CalendarDays, Clock } from "lucide-react-native";
+import { Clock } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import { RetryButton } from "@/components/RetryButton";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
-import { Alternatives } from "@/features/booking/components/Alternatives";
+import { Alternatives, hasNoAlternative } from "@/features/booking/components/Alternatives";
 import { BookingFrame } from "@/features/booking/components/BookingFrame";
 import { LoadFailure } from "@/features/booking/components/BookingStates";
-import { DayStrip } from "@/features/booking/components/DayStrip";
+import { CallStore } from "@/features/booking/components/CallStore";
+import { DayPicker } from "@/features/booking/components/DayPicker";
 import { Block, Notice } from "@/features/booking/components/parts";
 import { StoreLine } from "@/features/booking/components/StoreLine";
 import { PartyPicker } from "@/features/booking/components/PartyPicker";
@@ -62,6 +64,17 @@ export function ChangeStep({
 	// 時刻を変えずに人数だけ変える人のために、いまの時刻は最初から選んである
 	const picked = isOpen || (startMs === booking.startMs && isSameParty) ? startMs : null;
 	const isSame = picked === booking.startMs && isSameParty;
+	const found = near.isStale ? null : near.data?.alternatives;
+	// 予約の変更では、ほかの店舗・ほかの席・キャンセル待ちへは移れない。
+	// 人数を変えていなければ、現在と同じ日時も候補から除く（選んでも何も変わらない）
+	const isOther = (slot: { startMs: number }) => !isSameParty || slot.startMs !== booking.startMs;
+	const others = found && {
+		times: found.times.filter(isOther),
+		days: found.days.filter(isOther),
+		seatTypes: [],
+		stores: [],
+		canWait: false,
+	};
 	const textOf = (ms: number, people: number) =>
 		`${format.dateTime(ms, booking.timeZone)}${i18n.t("Booking.listSeparator")}${format.people(people)}`;
 	const pickAlternative = (ms: number) => {
@@ -130,22 +143,20 @@ export function ChangeStep({
 							max={Math.max(store.maxParty, booking.partySize)}
 							onChange={setParty}
 						/>
-						<Block icon={CalendarDays} title={i18n.t("Booking.date")}>
-							<DayStrip
-								api={api}
-								storeKey={storeKey}
-								party={party}
-								firstDate={store.firstDate < now.date ? store.firstDate : now.date}
-								lastDate={store.lastDate > now.date ? store.lastDate : now.date}
-								value={date}
-								keepOpen={now.date}
-								onChange={setDate}
-							/>
-						</Block>
+						<DayPicker
+							api={api}
+							storeKey={storeKey}
+							party={party}
+							firstDate={store.firstDate < now.date ? store.firstDate : now.date}
+							lastDate={store.lastDate > now.date ? store.lastDate : now.date}
+							value={date}
+							keepOpen={now.date}
+							onChange={setDate}
+						/>
 						<Block icon={Clock} title={i18n.t("Booking.time")} aside={format.date(date)}>
 							{slots.error ? (
 								<Notice tone="danger">
-									<Text style={styles.problem}>{bookingProblem(slots.error)}</Text>
+									<ProseText style={styles.problem}>{bookingProblem(slots.error)}</ProseText>
 									<RetryButton onPress={slots.reload} />
 								</Notice>
 							) : day === null ? (
@@ -155,10 +166,16 @@ export function ChangeStep({
 									<Text style={styles.emptyTitle}>
 										{i18n.t(`Booking.${emptyTitleOf(day)}`, { date: format.date(date) })}
 									</Text>
-									{near.data?.alternatives ? (
-										// 予約の変更で別の店・別の席・キャンセル待ちへは移れない
-										<Alternatives alternatives={near.data.alternatives} isBusy={isBusy} onPickTime={pickAlternative} />
-									) : null}
+									{!others ? null : hasNoAlternative(others) ? (
+										<>
+											<ProseText style={styles.none} testID="booking-change-none">
+												{i18n.t(store.storePhone ? "Booking.nearNoneCall" : "Booking.nearNone")}
+											</ProseText>
+											{store.storePhone ? <CallStore phone={store.storePhone} /> : null}
+										</>
+									) : (
+										<Alternatives alternatives={others} isBusy={isBusy} onPickTime={pickAlternative} />
+									)}
 								</View>
 							) : (
 								<TimeGrid
@@ -182,5 +199,6 @@ const createStyles = (c: Palette) =>
 		next: { fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center", color: c.textPrimaryAlt },
 		empty: { gap: 16 },
 		emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
+		none: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
 	});

@@ -20,7 +20,7 @@ import i18n from "@/lib/i18n";
  * #2194 アプリの中の予約。
  *
  * 店のページの «予約する» と空き時刻から入る（`?date=&time=&party=`。ブラウザの予約ページと同じ名前）。
- * `coupon` は、店舗詳細で「この特典で予約する」を押した特典。
+ * `coupon` は、店舗詳細で「このクーポンで予約する」を押した特典。
  * `pick=1` は 時刻を押して来たことを表す。その時刻をすぐ押さえて、次の画面から始める。
  * 中身は features/booking。ここは店の情報を取り、前後の画面へつなぐだけ。
  */
@@ -64,7 +64,7 @@ export default function ReserveScreen() {
 			onBooked={({ id }) =>
 				router.replace({ pathname: "/[locale]/bookings/[bookingId]", params: { locale, bookingId: id, isNew: "1" } })
 			}
-			onWaiting={() => router.replace({ pathname: "/[locale]/bookings", params: { locale } })}
+			onWaiting={() => router.replace({ pathname: "/[locale]/bookings", params: { locale, waiting: "1" } })}
 			onOtherStore={(store, date, partySize) =>
 				router.push({
 					pathname: "/[locale]/restaurant/[restaurantId]/reserve",

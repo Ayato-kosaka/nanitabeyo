@@ -4,6 +4,7 @@ import {
 	bookingSteps,
 	clampParty,
 	couponsOn,
+	coursesForParty,
 	USUAL_MINUTE,
 	type BookingStep,
 	type readBookingLink,
@@ -23,6 +24,7 @@ import * as Crypto from "expo-crypto";
 import { Gift } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import type { Palette } from "@/constants/Palette";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -42,12 +44,14 @@ import { useHold, type HeldSeat, type HoldChoice } from "@/features/booking/hook
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useNow } from "@/features/booking/hooks/useNow";
 import { deviceRegion, languageOf } from "@/features/booking/lib/contact";
-import { couponHeadline, couponText, sortCoupons } from "@/features/booking/lib/coupon";
+import { couponText, sortCoupons } from "@/features/booking/lib/coupon";
+import { quantityOf } from "@/features/booking/lib/coursePrice";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem, errorCodeOf, isNotFound } from "@/features/booking/lib/problem";
 import { waitRange } from "@/features/booking/lib/waitRange";
 import { loadLastContact, saveLastContact } from "@/features/booking/stores/lastContact";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
@@ -55,7 +59,7 @@ import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
 
 type Step = BookingStep | "wait";
-const TITLES = { time: "bookTitle", course: "courseTitle", contact: "contactTitle", wait: "waitTitle" } as const;
+const TITLES = { time: "bookTitle", contact: "contactTitle", wait: "waitTitle" } as const;
 const COUPON_REFUSED = "COUPON_NOT_USABLE";
 /** 席を確保した直後に、クーポンの一覧を待つ上限。取得が遅くても、予約の手続きは止めない */
 const COUPON_WAIT_MS = 3000;
@@ -200,13 +204,13 @@ export function ReserveFlow({
 		}
 	};
 
+	const course = page.courses.find(({ id }) => id === courseId) ?? null;
 	const choiceOf = (startMs: number, isShortStay = false): HoldChoice => {
-		const course = page.courses.find(({ id }) => id === courseId);
 		return {
 			startMs,
 			...party,
 			seatTypeId,
-			courses: course ? [{ courseId: course.id, quantity: course.priceUnit === "person" ? party.partySize : 1 }] : [],
+			courses: course ? [{ courseId: course.id, quantity: quantityOf(course.priceUnit, party.partySize) }] : [],
 			isShortStay,
 		};
 	};
@@ -375,21 +379,27 @@ export function ReserveFlow({
 	const notice =
 		problem === null ? null : (
 			<Notice tone="danger" testID="booking-problem">
-				<Text style={styles.problem}>{bookingProblem(problem)}</Text>
+				<ProseText style={styles.problem}>{bookingProblem(problem)}</ProseText>
 				{step === "course" && isTimeProblem ? (
 					<SecondaryButton label={i18n.t("Booking.otherTime")} onPress={() => go("time")} />
 				) : null}
 			</Notice>
 		);
 	const isHolding = hold !== null && (step === "course" || step === "contact");
+	const separator = i18n.t("Booking.listSeparator");
+	// 選ぶ画面の名前には、その画面に出ているものだけを並べる
 	const title =
 		step !== "course"
-			? TITLES[step]
-			: !hasCourseChoice
-				? "coupon.title"
-				: page.courses.length === 0
-					? "seatTitle"
-					: TITLES.course;
+			? i18n.t(`Booking.${TITLES[step]}`)
+			: [
+					coursesForParty(page.courses, party.partySize).length > 0 ? i18n.t("Booking.course") : null,
+					page.seatTypes.length > 1 ? i18n.t("Booking.seat") : null,
+					coupons.length > 0 ? i18n.t("Booking.coupon.title") : null,
+				]
+					.filter(Boolean)
+					.join(separator);
+	const seat = page.seatTypes.find(({ id }) => id === seatTypeId);
+	const chosenText = [course?.name, seat?.name].filter(Boolean).join(separator);
 	// 店舗詳細で選んだ特典を、選んでいる日に利用できるか
 	const carried =
 		typeof chosenCouponId === "string" ? offered.data?.items.find(({ id }) => id === chosenCouponId) : undefined;
@@ -427,7 +437,7 @@ export function ReserveFlow({
 
 	return (
 		<BookingFrame
-			title={i18n.t(`Booking.${title}`)}
+			title={title}
 			onBack={back}
 			scrollKey={step}
 			testID="reserve-screen"
@@ -442,8 +452,10 @@ export function ReserveFlow({
 			bar={
 				isHolding ? (
 					<HoldBar
-						summary={`${format.dateTime(hold.startMs, page.timeZone)}${i18n.t("Booking.listSeparator")}${format.people(hold.partySize)}`}
-						benefit={coupon && couponHeadline(coupon, format)}
+						summary={`${format.dateTime(hold.startMs, page.timeZone)}${separator}${format.people(hold.partySize)}`}
+						// 選ぶ画面では、同じ内容が下に出ている
+						choice={step === "contact" ? chosenText || null : null}
+						benefit={coupon && couponText(coupon, format)}
 						expiresMs={hold.expiresMs}
 						onChange={() => go("time")}
 						onExtend={() => void run(extend)}
@@ -467,7 +479,7 @@ export function ReserveFlow({
 						{isHolding && isOver ? (
 							<Notice testID="booking-hold-over">
 								<Text style={styles.overTitle}>{i18n.t("Booking.holdOverTitle")}</Text>
-								<Text style={styles.over}>{i18n.t("Booking.holdOverBody")}</Text>
+								<ProseText style={styles.over}>{i18n.t("Booking.holdOverBody")}</ProseText>
 								<SecondaryButton
 									label={i18n.t("Booking.holdAgain")}
 									onPress={() => void holdAgain()}
@@ -527,6 +539,7 @@ export function ReserveFlow({
 							<ContactStep
 								page={page}
 								hold={hold}
+								course={course}
 								contact={contact}
 								errors={errors}
 								onChange={(patch) => setContact((before) => ({ ...before, ...patch }))}
@@ -535,8 +548,7 @@ export function ReserveFlow({
 						) : null}
 						{step === "wait" && date ? (
 							<WaitStep
-								date={date}
-								partySize={party.partySize}
+								summary={`${format.date(date)}${separator}${format.people(party.partySize)}`}
 								range={range}
 								onRange={setChosenRange}
 								contact={contact}
@@ -556,21 +568,23 @@ export function ReserveFlow({
 function CouponNote({ coupon, isUsable }: { coupon: PublicCoupon; isUsable: boolean }) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
-	const { headline, conditions } = couponText(coupon, useBookingFormat());
+	const { headline, name, period } = couponText(coupon, useBookingFormat());
 	if (isUsable)
 		return (
 			<View style={styles.coupon} testID="booking-coupon-usable">
-				<Gift size={16} color={colors.textSecondary} />
-				<Text style={styles.couponText}>{i18n.t("Booking.coupon.using", { benefit: headline })}</Text>
+				<Gift size={16} color={colors.textSecondary} style={styles.couponIcon} />
+				<Text {...localeTextProps(i18n.locale, styles.couponText)}>
+					{[i18n.t("Booking.coupon.using", { benefit: headline }), name].filter(Boolean).join("\n")}
+				</Text>
 			</View>
 		);
 	return (
 		<Notice testID="booking-coupon-unusable">
 			<View>
 				<Text style={styles.overTitle}>{headline}</Text>
+				{name ? <Text style={styles.over}>{name}</Text> : null}
 				<Text style={styles.over}>{i18n.t("Booking.coupon.notOnDate")}</Text>
-				{/* 最後の条件が、利用できる来店日 */}
-				<Text style={styles.over}>{conditions[conditions.length - 1]}</Text>
+				<Text style={styles.over}>{period}</Text>
 			</View>
 		</Notice>
 	);
@@ -578,7 +592,8 @@ function CouponNote({ coupon, isUsable }: { coupon: PublicCoupon; isUsable: bool
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		coupon: { flexDirection: "row", alignItems: "center", gap: 6 },
+		coupon: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+		couponIcon: { marginTop: 2 },
 		couponText: { flex: 1, fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
 		overTitle: { fontSize: 15, fontWeight: "700", color: c.warningText },

@@ -4,6 +4,12 @@ import { useCallback, useState } from "react";
 import { errorCodeOf, isNotFound } from "@/features/booking/lib/problem";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 
+/**
+ * 仮押さえの分数。画面の説明に書く。
+ * 正本は台帳の `GUEST_HOLD_MINUTES`。取り込むと台帳の計算一式まで配布物に入るため、ここに置いてテストで一致を確かめる
+ */
+export const HOLD_MINUTES = 10;
+
 export type HoldChoice = Pick<
 	GuestHoldInput,
 	"startMs" | "partySize" | "childCount" | "seatTypeId" | "courses" | "isShortStay"

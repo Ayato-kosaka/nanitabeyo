@@ -27,6 +27,8 @@ export type BookingFormat = {
 	date: (date: string) => string;
 	/** 12/31。狭い所で日付だけを示す */
 	monthDay: (date: string) => string;
+	/** 2027年1月 */
+	month: (date: string) => string;
 	/** 金 */
 	weekday: (date: string) => string;
 	/** 25。月の変わり目と先頭だけ 12/25 */
@@ -61,6 +63,7 @@ export function bookingFormat(locale: string): BookingFormat {
 		split,
 		monthDay: (value) =>
 			formatOf(value, locale, { month: "numeric", day: "numeric" }, value.slice(5).replace("-", "/")),
+		month: (value) => formatOf(value, locale, { year: "numeric", month: "long" }, value.slice(0, 7).replace("-", "/")),
 		weekday: (value) => formatOf(value, locale, { weekday: "short" }, ""),
 		day: (value, withMonth) => {
 			const [, month, day] = value.split("-").map(Number);

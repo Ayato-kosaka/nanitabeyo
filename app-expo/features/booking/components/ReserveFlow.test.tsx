@@ -329,6 +329,28 @@ it("クーポンの一覧の応答が遅くても、席を確保したら次へ�
 	expect(flow.has("booking-submit")).toBe(true);
 });
 
+it("コースを選ぶと、確定の直前に、コース名・人数分の合計を表示する", async () => {
+	const course = {
+		id: "c1",
+		name: "季節のコース",
+		description: null,
+		priceAmount: 4500,
+		priceCurrency: "JPY",
+		priceUnit: "person" as const,
+		durationMinutes: 120,
+		minParty: 1,
+		maxParty: 8,
+		imageUrls: [],
+	};
+	flow = setUp(PICKED, { page: { courses: [course] } });
+	await flow.start();
+	await flow.press("booking-course-c1");
+	flow.calls.changeHold.mockResolvedValue({ ...(await flow.calls.hold.mock.results[0]!.value) });
+	await flow.press("booking-next");
+	expect(words("booking-hold-choice")).toContain("季節のコース");
+	expect(words("booking-order")).toMatch(/季節のコース[\s\S]*9,000/);
+});
+
 it("クーポンを読めなくても、予約はできる。クーポンの無い店では何も出さない", async () => {
 	flow = setUp(PICKED, { api: { coupons: jest.fn().mockRejectedValue(refusal("NOT_FOUND", 404)) } });
 	await flow.start();

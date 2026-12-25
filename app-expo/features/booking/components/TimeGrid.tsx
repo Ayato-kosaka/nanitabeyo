@@ -67,6 +67,7 @@ export function TimeGrid({
 								key={slot.startMs}
 								label={clock(slot.minute)}
 								note={slot.note}
+								isNoteStrong={slot.isFew && !slot.isShortStay}
 								isSelected={slot.startMs === chosenMs}
 								isDisabled={isBusy}
 								role={chosenMs === undefined ? "button" : "radio"}

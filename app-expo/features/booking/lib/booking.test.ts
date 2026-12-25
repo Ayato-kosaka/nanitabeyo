@@ -1,3 +1,7 @@
+import { GUEST_HOLD_MINUTES } from "@shared/domain/ledger/reservation";
+import { HOLD_MINUTES } from "@/features/booking/hooks/useHold";
+import { bookedTotal, coursePrice } from "@/features/booking/lib/coursePrice";
+import { weeksOf } from "@/features/booking/lib/day";
 import { bookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem } from "@/features/booking/lib/problem";
 import { canSayLate, headingOf, isUpcoming, noteKeyOf } from "@/features/booking/lib/status";
@@ -80,4 +84,32 @@ describe("bookingProblem", () => {
 		expect(of({ status: 429 })).toBe(i18n.t("Booking.errorBusy"));
 		expect(of({ status: 503 })).toBe(i18n.t("Booking.errorServer"));
 	});
+});
+
+it("画面で案内する «席を確保する時間» は、API が押さえる時間と同じ", () => {
+	expect(HOLD_MINUTES).toBe(GUEST_HOLD_MINUTES);
+});
+
+describe("コースの料金", () => {
+	const person = { priceAmount: 4500, priceCurrency: "JPY", priceUnit: "person" as const };
+	it("1 名単位は人数分、1 組単位は 1 つ。価格の無いコースは示さない", () => {
+		expect(coursePrice(person, 4)).toMatchObject({ quantity: 4, total: 18000 });
+		expect(coursePrice({ ...person, priceUnit: "group" }, 4)).toMatchObject({ quantity: 1, total: 4500 });
+		expect(coursePrice({ ...person, priceAmount: null }, 4)).toBeNull();
+	});
+
+	it("価格の無いコースが混ざる予約では、合計を示さない", () => {
+		const line = { courseId: "c", name: "コース", quantity: 2, unitAmount: 4500, currency: "JPY" };
+		expect(bookedTotal([line, { ...line, quantity: 1 }] as never)).toEqual({ total: 13500, currency: "JPY" });
+		expect(bookedTotal([line, { ...line, unitAmount: null }] as never)).toBeNull();
+		expect(bookedTotal([])).toBeNull();
+	});
+});
+
+it("月のカレンダーは、日曜始まりの 7 列に置く", () => {
+	const weeks = weeksOf("2027-01");
+	expect(weeks.every((week) => week.length === 7)).toBe(true);
+	// 2027-01-01 は金曜
+	expect(weeks[0]).toEqual([null, null, null, null, null, "2027-01-01", "2027-01-02"]);
+	expect(weeks.flat().filter(Boolean)).toHaveLength(31);
 });

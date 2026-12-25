@@ -178,12 +178,66 @@ describe("予約の内容と操作", () => {
 		expect(has("booking-photo")).toBe(false);
 	});
 
+	it("状態の見出しは、確定した直後と、終わった後だけ大きく出す。確定している間は、カードの中に小さく出す", async () => {
+		const isHeader = () =>
+			screen!.root.findAllByProps({ testID: "booking-status", accessibilityRole: "header" }).length > 0;
+		await open(bookingOf(), { isNew: true });
+		expect(isHeader()).toBe(true);
+		await open(bookingOf());
+		expect(has("booking-status")).toBe(true);
+		expect(isHeader()).toBe(false);
+		await open(bookingOf({ status: "cancelled" }));
+		expect(isHeader()).toBe(true);
+	});
+
+	it("コースの合計額を、人数と一緒に表示する", async () => {
+		await open(bookingOf({ courses: [course] }));
+		const texts = screen!.root
+			.findAll(({ props }) => typeof props.children === "string")
+			.map(({ props }) => props.children);
+		expect(texts.some((text) => /9,000/.test(text))).toBe(true);
+	});
+
 	it("変更・キャンセルの期限を過ぎたら、その操作を外し、電話だけを残す", async () => {
 		const actions = () => ["change", "cancel", "call"].filter((name) => has(`booking-${name}`));
 		await open(bookingOf({ storePhone: "+81300001234" }));
 		expect(actions()).toEqual(["change", "cancel", "call"]);
 		await open(bookingOf({ storePhone: "+81300001234", canChange: false, canCancel: false }));
 		expect(actions()).toEqual(["call"]);
+	});
+});
+
+describe("日時の変更", () => {
+	const START = Date.UTC(2027, 0, 10, 9, 0);
+	const dayOf = (date: string, startMs: number) => ({ date, startMs, minute: 1080 });
+	const full = (days: object[]) => ({
+		date: "2027-01-10",
+		dayReason: "full",
+		slots: [],
+		alternatives: { times: [], days, seatTypes: [], stores: [], canWait: true },
+	});
+	const openChange = async (days: object[]) => {
+		const store = { minParty: 1, maxParty: 8, firstDate: "2027-01-09", lastDate: "2027-02-08", courses: [] };
+		Object.assign(api, {
+			page: () => Promise.resolve({ ...store, storePhone: "+81300001234" }),
+			calendar: () => Promise.resolve({ days: [] }),
+			changeSlots: () => Promise.resolve(full(days)),
+		});
+		await open(bookingOf({ startMs: START, serviceDate: "2027-01-10" }));
+		await act(async () => {
+			screen!.root
+				.findAll((node) => node.props.testID === "booking-change" && typeof node.props.onPress === "function")
+				.at(-1)!
+				.props.onPress({});
+		});
+		await act(async () => {});
+	};
+
+	it("近い日の候補に、いまの予約と同じ日時を含めない。ほかに無ければ、電話を案内する", async () => {
+		await openChange([dayOf("2027-01-10", START)]);
+		expect(has("booking-change-none")).toBe(true);
+		await openChange([dayOf("2027-01-10", START), dayOf("2027-01-12", START + 48 * HOUR)]);
+		expect(has("booking-change-none")).toBe(false);
 	});
 });
 
@@ -259,6 +313,20 @@ describe("キャンセルの確定", () => {
 		await press("booking-cancel-fee-retry");
 		expect(fee()).toMatch(/3,000/);
 		expect(canConfirm()).toBe(true);
+	});
+
+	it("登録のカードへ請求が発生する場合だけ、確定のボタンに金額を書く", async () => {
+		const labels = () => JSON.stringify(button().map(({ props }) => props.accessibilityLabel ?? props.label ?? null));
+		const charged = { feeMinor: 9000, rateBp: 5000, baseMinor: 18000, isCapped: false, currency: "JPY" };
+		cancelPreview.mockResolvedValue({ fee: charged, refund: { refundMinor: 0, uncollectedMinor: 9000 }, next: null });
+		await open(bookingOf(), { reply: "cancel" });
+		expect(has("booking-cancel-basis")).toBe(true);
+		expect(labels()).toMatch(/Booking\.cancelPay|9,000/);
+
+		// 支払い済みの分から差し引く場合は、新たに支払う額が無い
+		cancelPreview.mockResolvedValue({ fee: charged, refund: { refundMinor: 9000, uncollectedMinor: 0 }, next: null });
+		await open(bookingOf(), { reply: "cancel" });
+		expect(labels()).not.toMatch(/Booking\.cancelPay|9,000/);
 	});
 
 	it("金額が変わったと断られたら、新しい金額を表示するまで確定できない", async () => {

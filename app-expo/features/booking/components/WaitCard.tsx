@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
-import { Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { Notice, SecondaryButton, TextLink } from "@/features/booking/components/parts";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
@@ -120,12 +120,7 @@ export function WaitCard({
 					</View>
 				</View>
 			) : (
-				<SecondaryButton
-					tone="danger"
-					label={i18n.t("Booking.waitLeave")}
-					onPress={() => setIsLeaving(true)}
-					testID="waiting-leave"
-				/>
+				<TextLink label={i18n.t("Booking.waitLeave")} onPress={() => setIsLeaving(true)} testID="waiting-leave" />
 			)}
 		</View>
 	);

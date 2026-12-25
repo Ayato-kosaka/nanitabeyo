@@ -7,6 +7,10 @@ import { Chip, SecondaryButton } from "@/features/booking/components/parts";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import i18n from "@/lib/i18n";
 
+/** 候補が 1 つも無いか。キャンセル待ちは、候補が無くても登録できる */
+export const hasNoAlternative = ({ times, days, seatTypes, stores }: GuestAlternatives): boolean =>
+	times.length + days.length + seatTypes.length + stores.length === 0;
+
 /** 満席のときの候補。近い時刻 → 近い日 → ほかの席 → 系列の店舗 → キャンセル待ち の順に表示する */
 export function Alternatives({
 	alternatives: { times, days, seatTypes, stores, canWait },
@@ -41,6 +45,7 @@ export function Alternatives({
 						key={slot.startMs}
 						label={clock(slot.minute)}
 						note={slot.isFew ? i18n.t("Booking.slotFew") : null}
+						isNoteStrong
 						isDisabled={isBusy}
 						onPress={() => onPickTime(slot.startMs)}
 					/>

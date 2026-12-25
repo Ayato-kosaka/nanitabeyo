@@ -1,19 +1,21 @@
 import type { GuestAlternatives, GuestBookingPage, GuestSlots } from "@shared/contracts/guestBooking";
 import { USUAL_MINUTE } from "@shared/domain/guestBooking";
 import { addDays } from "@shared/domain/serviceDate";
-import { CalendarDays, Clock } from "lucide-react-native";
+import { Clock } from "lucide-react-native";
 import React, { useEffect, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ProseText } from "@/components/BalancedText";
 import { RetryButton } from "@/components/RetryButton";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Alternatives } from "@/features/booking/components/Alternatives";
 import { CallStore } from "@/features/booking/components/CallStore";
-import { DayStrip } from "@/features/booking/components/DayStrip";
+import { DayPicker } from "@/features/booking/components/DayPicker";
 import { Block, Notice } from "@/features/booking/components/parts";
 import { PartyPicker } from "@/features/booking/components/PartyPicker";
 import { hasOpenSlot, isOpenSlot, TimeGrid, TimeGridSkeleton } from "@/features/booking/components/TimeGrid";
 import type { BookingApi, PartyChoice } from "@/features/booking/hooks/useBookingApi";
+import { HOLD_MINUTES } from "@/features/booking/hooks/useHold";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem } from "@/features/booking/lib/problem";
@@ -104,28 +106,38 @@ export function TimeStep({
 		api.slots(page.key, party, date!, USUAL_MINUTE, signal),
 	);
 	const alternatives = day?.alternatives ?? (near.isStale ? null : near.data?.alternatives) ?? null;
+	// 選べる時刻が無い日には、選んだ後の説明を出さない
+	const isPickable = slots.error === null && !isEmpty;
 	const canWait = page.isWaitlistOpen && (alternatives?.canWait ?? false);
 
 	return (
 		<>
 			<PartyPicker {...party} min={page.minParty} max={page.maxParty} onChange={onParty} />
-			<Block icon={CalendarDays} title={i18n.t("Booking.date")}>
-				<DayStrip
-					api={api}
-					storeKey={page.key}
-					party={party}
-					firstDate={page.firstDate}
-					lastDate={page.lastDate}
-					value={date}
-					onChange={onDate}
-				/>
+			<DayPicker
+				api={api}
+				storeKey={page.key}
+				party={party}
+				firstDate={page.firstDate}
+				lastDate={page.lastDate}
+				value={date}
+				onChange={onDate}>
 				{couponNote}
-			</Block>
-			<Block icon={Clock} title={i18n.t("Booking.time")} aside={date ? format.date(date) : undefined}>
+			</DayPicker>
+			<Block
+				icon={Clock}
+				title={i18n.t("Booking.time")}
+				aside={date ? format.date(date) : undefined}
+				note={
+					isPickable
+						? page.confirmMode === "request"
+							? i18n.t("Booking.requestNote")
+							: i18n.t("Booking.timeHint", { n: HOLD_MINUTES })
+						: undefined
+				}>
 				{problem}
 				{slots.error ? (
 					<Notice tone="danger">
-						<Text style={styles.problem}>{bookingProblem(slots.error)}</Text>
+						<ProseText style={styles.problem}>{bookingProblem(slots.error)}</ProseText>
 						<RetryButton onPress={slots.reload} testID="booking-slots-retry" />
 					</Notice>
 				) : day === null || date === null || isTaking ? (
@@ -152,17 +164,12 @@ export function TimeStep({
 							</>
 						) : null}
 						{!isEmpty ? (
-							<>
-								<TimeGrid
-									slots={day.slots}
-									chosenMs={chosenMs}
-									isBusy={isBusy}
-									onPick={(pick) => onPick(pick.startMs, pick.isShortStay)}
-								/>
-								<Text style={styles.hint}>
-									{i18n.t(page.confirmMode === "request" ? "Booking.requestNote" : "Booking.timeHint")}
-								</Text>
-							</>
+							<TimeGrid
+								slots={day.slots}
+								chosenMs={chosenMs}
+								isBusy={isBusy}
+								onPick={(pick) => onPick(pick.startMs, pick.isShortStay)}
+							/>
 						) : page.storePhone ? (
 							<CallStore phone={page.storePhone} />
 						) : null}
@@ -177,6 +184,5 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		times: { gap: 18 },
 		emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
-		hint: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
 	});
