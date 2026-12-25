@@ -10,6 +10,7 @@ import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerEvent, LedgerState, PatchOp } from "@shared/domain/ledger/types";
 import { permissionFor } from "@shared/domain/ledger/commands";
 import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from "@shared/domain/permissions";
+import { aiData } from "./aiAccess";
 import { DailyData } from "./daily";
 import { insightsData } from "./insights";
 import { shopData } from "./shop";
@@ -68,7 +69,7 @@ export const SECOND_FACTOR_CODE = "246813";
 export const pinOf = (member: StaffMember) => "7".repeat(member.pinLength);
 
 const readData = (kind: string, path: string) =>
-	shopData(kind, path) ?? voiceData(kind, path) ?? insightsData(kind, path);
+	shopData(kind, path) ?? voiceData(kind, path) ?? insightsData(kind, path) ?? aiData(kind, path);
 
 export class FakeStore {
 	readonly root = `/app/${STORE_ID}`;

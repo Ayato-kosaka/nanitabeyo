@@ -274,6 +274,8 @@ export const SCREENS: readonly Screen[] = [
 		permission: "booking_settings:write",
 	},
 	{ ...store, path: "settings/pos", section: "settings", label: "pos", permission: "integration:write" },
+	// 接続の追加には ai_connection:create が必要。役割が下がった後も、自分の接続を確認して解除できるようにする
+	{ ...store, path: "settings/ai", section: "settings", label: "aiAccess", permission: "reservation:read" },
 	{ ...voice, path: "settings/voice", section: "settings", label: "voiceSettings", permission: "voice:settings" },
 	{ ...store, path: "settings/import", section: "settings", label: "dataImport", permission: "data:import" },
 

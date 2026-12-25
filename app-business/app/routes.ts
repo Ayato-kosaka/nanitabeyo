@@ -25,6 +25,7 @@ export default [
 	layout("routes/console/session-layout.tsx", [
 		route("app", "routes/console/choose-store.tsx"),
 		route("app/start", "routes/console/start.tsx"),
+		route("app/ai-connect", "routes/console/ai-connect.tsx"),
 		route("app/me", "routes/console/me/settings.tsx"),
 		route("app/help", "routes/console/me/help.tsx"),
 		route("app/notifications", "routes/console/me/notifications.tsx"),
@@ -97,6 +98,7 @@ export default [
 				route("payments", "routes/console/settings/payments.tsx"),
 				route("integrations", "routes/console/settings/integrations.tsx"),
 				route("pos", "routes/console/settings/pos.tsx"),
+				route("ai", "routes/console/settings/ai.tsx"),
 				route("voice", "routes/console/settings/voice.tsx"),
 				route("import", "routes/console/settings/import.tsx"),
 			]),
