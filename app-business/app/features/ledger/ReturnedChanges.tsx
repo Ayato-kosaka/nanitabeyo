@@ -104,10 +104,10 @@ function ReturnedItem({ state, row, change }: { state: LedgerState; row: Reserva
 		() => (isLost ? { ...draftOf(state, row, ""), durationMinutes: null } : null),
 		[isLost, state, row],
 	);
-	const ready = useDaySlots(state, draft, nowMs, row.id);
+	const ready = useDaySlots(state, draft, nowMs, { exceptId: row.id });
 	const nearby = useMemo(() => {
 		if (!isLost || !ready) return [];
-		return placementOf(ready.state, ready.draft, ready.nowMs, row.id)
+		return placementOf(ready.state, ready.draft, ready.nowMs, { exceptId: row.id })
 			.alternatives.flatMap((way) => (way.kind === "time" ? [way.minute] : []))
 			.slice(0, 2);
 	}, [isLost, ready, row.id]);

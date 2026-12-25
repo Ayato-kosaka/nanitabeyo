@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
-import type { ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
+import type { RecordDeclinedInput, ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
 import type { ChangesPage, LedgerCalendar, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
 import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { applyChange } from "@shared/domain/ledger/patch";
 import { reconcile } from "@shared/domain/ledger/merge";
 import { calendarDayOf } from "@shared/domain/ledger/calendar";
+import { declinedReasonOf } from "@shared/domain/ledger/declined";
 import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerEvent, LedgerState, PatchOp } from "@shared/domain/ledger/types";
 import { permissionFor } from "@shared/domain/ledger/commands";
@@ -74,6 +75,10 @@ export class FakeStore {
 	readonly root = `/app/${STORE_ID}`;
 	state: LedgerState;
 	readonly received: Mutation[] = [];
+	/** お断りの記録。同じ id は 1 件のまま（#2303） */
+	readonly declined = new Map<string, RecordDeclinedInput>();
+	/** お断りの API だけが 500 を返す */
+	isDeclinedBroken = false;
 	private readonly log: { seq: number; patch: readonly PatchOp[] }[] = [];
 	private readonly events: LedgerEvent[] = [];
 	private seq = 1;
@@ -340,7 +345,19 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return ok({ newKey: null, serverTimeMs: store.nowMs() });
 			case "POST /v1/logs/frontend/batch":
 				return ok(null);
+			case `POST ${base}/declined-requests`: {
+				if (store.isDeclinedBroken) return fail(500, "INTERNAL");
+				const input = request.postDataJSON() as RecordDeclinedInput;
+				store.declined.set(input.id, input);
+				return ok({ id: input.id, ...declinedReasonOf(store.snapshot(input.date).state, input, store.nowMs()) });
+			}
 			default: {
+				const [, declinedId] = url.pathname.match(`^${base}/declined-requests/([^/]+)$`) ?? [];
+				if (declinedId && request.method() === "DELETE") {
+					if (store.isDeclinedBroken) return fail(500, "INTERNAL");
+					store.declined.delete(declinedId);
+					return route.fulfill({ status: 204 });
+				}
 				const [, id, events] = url.pathname.match(`^${base}/reservations/([^/]+)(/events)?$`) ?? [];
 				if (id && request.method() === "GET") {
 					if (events) return ok(store.history(id));

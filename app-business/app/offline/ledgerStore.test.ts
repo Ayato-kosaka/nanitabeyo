@@ -241,6 +241,29 @@ describe("通信が切れたとき", () => {
 		expectMoved((await server.transport.snapshot(server.today())).state);
 	});
 
+	it("確認した後にほかの端末が席割りを変えていたら、断られた操作と新しい案を返す（#2302）", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
+		await store.settled();
+		const { state } = store.read(server.today());
+		const { startMs, partySize, proposal } = findMoveProposal(state!, server.nowMs());
+		const moved = state!.reservations[proposal.moves[0]!.reservationId]!;
+		// ほかの端末の変更が届く前に登録する
+		const other = server.actAsOther(
+			{ type: "seating.lock", reservationId: moved.id, lock: "table", base: { lockNo: moved.lockNo } },
+			server.today(),
+		);
+		const result = store.submit({ ...create(null), startMs, partySize, confirmedMoves: proposal }, server.today());
+		expect(result.ok).toBe(true);
+		expect((await other).outcome).toBe("applied");
+		const refused = await store.refusedBy(result.ok ? result.mutationId : "");
+		expect(refused?.outcome?.reason?.code).toBe("moves_changed");
+		// 受け付けられた操作と、答えがまだ届いていない操作は «断られた» に数えない
+		const plain = store.submit(create(), server.today());
+		expect(await store.refusedBy(plain.ok ? plain.mutationId : "")).toBeNull();
+	});
+
 	it("画面を閉じて開き直しても、送っていない操作と台帳が残っている", async () => {
 		const first = openStore();
 		await first.load(server.today());
@@ -561,5 +584,21 @@ describe("写しに入っていない物を読む", () => {
 		const phone = command.details!.guestPhoneE164!;
 		const found = await server.reads.findGuests(`0${phone.slice(3)}`);
 		expect(found).toMatchObject([{ name: "弓削 沙織", phoneE164: phone, allergies: ["そば"] }]);
+	});
+});
+
+describe("お試しの店舗のお断りの記録（#2303）", () => {
+	it("理由を台帳から決め、同じ id は 1 件のまま。取り消しは何度送っても成功する", async () => {
+		const { state } = await server.transport.snapshot(server.today());
+		const id = crypto.randomUUID();
+		const ask = { id, date: server.today(), minute: 19 * 60, source: "phone" as const };
+		const big = Math.max(...Object.values(state.tables).map((table) => table.maxParty)) * 10;
+		expect(await server.declined.record({ ...ask, partySize: Math.min(99, big) })).toMatchObject({ id, isFull: true });
+		// 営業時間の外は «満席» に数えない
+		expect(await server.declined.record({ ...ask, minute: 5 * 60, partySize: 2 })).toMatchObject({ isFull: false });
+		await server.declined.cancel(id);
+		await server.declined.cancel(id);
+		setDemoCut(true);
+		await expect(server.declined.record({ ...ask, partySize: 2 })).rejects.toBeInstanceOf(ApiError);
 	});
 });

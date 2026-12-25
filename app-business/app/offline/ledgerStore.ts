@@ -349,6 +349,15 @@ export class LedgerStore {
 		await this.disk.deleteQueueItems([mutationId]).catch(() => {});
 	}
 
+	/**
+	 * 送った操作へのサーバーの答えを待つ。断られたら、その操作を返す。
+	 * 通信が切れて答えが届かないときは、送信待ちに残っているので «断られていない» と答える
+	 */
+	async refusedBy(mutationId: string): Promise<QueueItem | null> {
+		await this.settled();
+		return this.rejected.get().find((item) => item.mutationId === mutationId) ?? null;
+	}
+
 	// ---- 送る・取り込む ----
 
 	/** 同時に 1 つだけ動く。動いている間に頼まれたら、終わってからもう 1 回だけ動く */

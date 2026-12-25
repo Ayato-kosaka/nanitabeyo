@@ -3,7 +3,7 @@ import type { LedgerState, SeatAssignment } from "@shared/domain/ledger/types";
 import { useCallback } from "react";
 import { useT } from "../../lib/i18n";
 import { type RefusalReason, useLedger, useReasonText, useSubmit } from "../../offline";
-import { showToast } from "../../ui";
+import { dismissToast, showToast } from "../../ui";
 import { ledgerMessages } from "./messages";
 import { tableNames } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
@@ -15,6 +15,10 @@ type Words = {
 	overrideLabel?: string;
 	/** 断られたときの代わりの手。null なら出さない */
 	alternative?: (command: LedgerCommand, reason: RefusalReason) => { label: string; onPress: () => void } | null;
+	/** サーバーが受け付けるまで待ってから知らせる。手元の台帳だけでは決められない操作（確認した席の移動）に使う */
+	waitsForServer?: boolean;
+	/** 断られた理由を、呼び出した画面が自分で示すとき true を返す（知らせは出さない） */
+	onRefused?: (reason: RefusalReason) => boolean;
 };
 
 /** 理由を付けて押し直す形にする。押し直せない操作は null */
@@ -87,6 +91,15 @@ export function useLedgerActions(serviceDate: string) {
 		async (command: LedgerCommand, words: Words = {}): Promise<boolean> => {
 			const result = await submit(command, serviceDate);
 			if (!result) return false;
+			const refused = result.ok && words.waitsForServer ? await ledger.refusedBy(result.mutationId) : null;
+			if (refused) {
+				const reason = refused.outcome?.reason;
+				if (!reason || !words.onRefused?.(reason)) return false;
+				// 呼び出した画面が理由と次の操作を示すので、送れなかった操作としては残さない
+				dismissToast();
+				void ledger.dismissRejected(refused.mutationId);
+				return false;
+			}
 			const { state } = ledger.read(serviceDate);
 			if (result.ok) {
 				const warning = result.warnings[0];
@@ -99,6 +112,7 @@ export function useLedgerActions(serviceDate: string) {
 				}
 				return true;
 			}
+			if (words.onRefused?.(result.reason)) return false;
 			const forced = result.reason.canOverride ? withOverride(command, t("overrideReason")) : null;
 			const action = forced
 				? { label: words.overrideLabel ?? t("forceAnyway"), onPress: () => void run(forced, words) }

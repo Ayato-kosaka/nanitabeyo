@@ -3,10 +3,13 @@ import { useStore } from "../../../lib/store";
 import { Button, DateField, EmptyState, ErrorState, Field, LinkButton, Notice, SkeletonRows } from "../../../ui";
 import { useLedger } from "../../../offline";
 import { COMMON_ALLERGENS, ledgerMessages } from "../messages";
+import { DeclineRow } from "./DeclineRow";
 import { GuestFields } from "./GuestFields";
 import { bookingMessages } from "./messages";
 import { MoreFields } from "./MoreFields";
+import { MoveReviewDialog } from "./MoveReviewDialog";
 import { PartyPicker } from "./PartyPicker";
+import { fitOf } from "./placement";
 import { SeatResult } from "./SeatResult";
 import { TimeGrid } from "./TimeGrid";
 import type { NewBooking } from "./useNewBooking";
@@ -58,6 +61,11 @@ export function BookingFields({
 		);
 	}
 	const { state, draft } = view;
+	const pickMinute = (minute: number) => {
+		const slot = view.placement.slots.find((one) => one.minute === minute);
+		// 席の移動は、卓を «おまかせ» にしたときだけ計算する。台帳の卓から開いた画面でも、時刻を選んだら案を出す
+		change(slot && fitOf(slot) === "move" ? { minute, tableId: null } : { minute });
+	};
 	return (
 		<div className={isWide ? "grid gap-x-10 gap-y-5 lg:grid-cols-2" : "flex flex-col gap-5"}>
 			<div className="flex flex-col gap-5">
@@ -70,7 +78,7 @@ export function BookingFields({
 						state={state}
 						slots={view.placement.slots}
 						value={draft.minute}
-						onChange={(minute) => change({ minute })}
+						onChange={pickMinute}
 						fromMs={date === today ? booking.nowMs - state.settings.slotMinutes * 60_000 : 0}
 					/>
 				</Field>
@@ -81,8 +89,10 @@ export function BookingFields({
 					preview={view.preview}
 					reservationId={booking.id}
 					offline={view.offline}
-					onChange={change}
-				/>
+					onChange={change}>
+					<DeclineRow decline={booking.decline} />
+				</SeatResult>
+				{booking.review && <MoveReviewDialog state={state} review={booking.review} />}
 			</div>
 			<div className="flex flex-col gap-5">
 				<GuestFields

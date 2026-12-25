@@ -18,6 +18,7 @@ import { useStore } from "../lib/store";
 import { defineMessages, useT } from "../lib/i18n";
 import { showToast } from "../ui";
 import { useCommandText } from "./commandText";
+import { httpDeclined, type DeclinedPort } from "./declined";
 import { demoServer } from "./demo/localTransport";
 import { LedgerDisk, removeOtherDisks, type Disk } from "./disk";
 import { httpTransport, mutationsPath } from "./httpTransport";
@@ -126,6 +127,11 @@ export function useNotes(): NotesStore {
 export function useWebStops(): WebStopsPort {
 	const { store, isDemo } = useStore();
 	return useMemo(() => (isDemo ? demoServer(store.id).webStops : httpWebStops(store.id)), [store.id, isDemo]);
+}
+/** お断りの記録を書き込む先（#2303） */
+export function useDeclined(): DeclinedPort {
+	const { store, isDemo } = useStore();
+	return useMemo(() => (isDemo ? demoServer(store.id).declined : httpDeclined(store.id)), [store.id, isDemo]);
 }
 /** その日の申し送り。開いた時点で読み込みが始まる */
 export function useNotesOfDay(serviceDate: string): NotesView {

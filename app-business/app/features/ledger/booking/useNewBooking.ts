@@ -20,10 +20,12 @@ import { useLedgerActions, withOverride } from "../useLedgerActions";
 import type { NewReservationDraft } from "../useLedgerDate";
 import { createCommandOf, emptyDraft, type BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
+import { reviewOf, type MoveReview } from "./moveReview";
 import { newReservationCode } from "./newReservationCode";
-import { offlineAnswer, placementOf, seatsAfter, type OfflineAnswer, type Placement } from "./placement";
+import { offlineAnswer, placementOf, proposalOf, seatsAfter, type OfflineAnswer, type Placement } from "./placement";
 import { defaultMinute } from "./defaultMinute";
 import { useDaySlots } from "./useDaySlots";
+import { useDecline, type Asked } from "./useDecline";
 
 export type BookingView = {
 	state: LedgerState;
@@ -31,14 +33,20 @@ export type BookingView = {
 	placement: Placement;
 	preview: PreviewResult;
 	seatedAt: readonly string[];
+	/** この答えを計算した条件。打った直後は、入力欄（draft）より 1 つ前の値のことがある */
+	asked: Asked;
 	offline: OfflineAnswer | null;
 	duplicate: { id: string; who: string } | null;
 };
 
 /**
  * 予約を 1 件入れる。右から出る面（台帳の上）と、1 枚の画面（ホームや顧客から）が同じ中身を使う。
+ * 登録とお断りは確認の画面や «元に戻す» を挟むので、終わったことは返り値ではなく on〜 で知らせる。
  */
-export function useNewBooking(preset: NewReservationDraft & { date: string; guest?: GuestMatch | null }) {
+export function useNewBooking(
+	preset: NewReservationDraft & { date: string; guest?: GuestMatch | null },
+	{ onSaved, onDeclined }: { onSaved: (id: string, date: string) => void; onDeclined: (date: string) => void },
+) {
 	const t = useT(bookingMessages);
 	const shared = useT(ledgerMessages);
 	const locale = useLocale();
@@ -58,6 +66,7 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 	const [guest, setGuest] = useState<GuestMatch | null>(preset.guest ?? null);
 	const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
 	const [isBusy, setIsBusy] = useState(false);
+	const [review, setReview] = useState<MoveReview | null>(null);
 
 	const presetTable = preset.tableId ? state?.tables[preset.tableId] : undefined;
 	const [patch, setPatch] = useState<Partial<BookingDraft>>(() => (preset.guest ? guestPatch({}, preset.guest) : {}));
@@ -74,17 +83,19 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [isLoaded, date, picked, patch]);
 	// 1 日分の空きは別のスレッドで計算する。計算している間は、1 つ前の結果を表示したままにする
-	const ready = useDaySlots(state, useDeferredValue(draft), nowMs);
+	const proposesMoves = connection === "online";
+	const ready = useDaySlots(state, useDeferredValue(draft), nowMs, { proposesMoves });
 	const isTimed = picked?.date === date;
 	// 最初の時刻は、日ごとに 1 回だけ決める。ほかの人が予約を入れるたびに動くと、読み上げた時刻と違ってしまう
 	if (ready && !isTimed && ready.state === state) {
-		const minute = preset.minute ?? defaultMinute(ready.state, ready.nowMs, date === today, ready.draft);
+		const minute =
+			preset.minute ?? defaultMinute(ready.state, ready.nowMs, date === today, ready.draft, { proposesMoves });
 		setPicked({ date, minute });
 	}
 	const view = useMemo((): Omit<BookingView, "draft" | "duplicate"> | null => {
 		if (!ready || !isLoaded || !picked) return null;
 		const { state, draft, nowMs } = ready;
-		const placement = placementOf(state, draft, nowMs);
+		const placement = placementOf(state, draft, nowMs, { proposesMoves });
 		const command = createCommandOf(state, draft, placement.chosen, ids);
 		const preview = ledger.preview(command, state.serviceDate);
 		const seatedAt = seatsAfter(preview, ids.id);
@@ -93,6 +104,7 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 			placement,
 			preview,
 			seatedAt,
+			asked: { date: state.serviceDate, minute: draft.minute, partySize: draft.partySize },
 			offline:
 				connection === "online"
 					? null
@@ -103,7 +115,16 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 							nowMs,
 						),
 		};
-	}, [ready, isLoaded, picked, ledger, ids, connection, asOfMs]);
+	}, [ready, isLoaded, picked, ledger, ids, connection, proposesMoves, asOfMs]);
+	const isPlaced = view !== null && view.preview.ok && view.seatedAt.length > 0;
+	const needsReview = view !== null && proposalOf(view.preview) !== null;
+	const decline = useDecline({
+		id: ids.id,
+		asked: view?.asked ?? null,
+		slots: view?.placement.slots ?? [],
+		isPlaced,
+		onDeclined,
+	});
 
 	const change = useCallback((next: Partial<BookingDraft>) => {
 		setPatch((current) => {
@@ -144,8 +165,35 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 			: undefined;
 
 	const isForced = view !== null && !view.preview.ok;
-	const save = async (): Promise<string | null> => {
-		if (!state || !draft || !isTimed) return null;
+	const register = async (command: ReservationCreate, isReopened: boolean) => {
+		setIsBusy(true);
+		const isSaved = await run(command, {
+			done: (after) => {
+				const tables = tableNames(
+					after,
+					(after.seats[ids.id] ?? []).map((seat) => seat.tableId),
+				);
+				const day_ = date === preset.date ? "" : formatDateShort(date, locale);
+				return t("created", {
+					name: command.details?.guestName ?? "",
+					to: [day_, tables || shared("unassigned")].filter(Boolean).join(" "),
+				});
+			},
+			// ほかの端末の変更が届く前に確認していることがある。受け付けられてから «登録しました» と知らせる
+			waitsForServer: Boolean(command.confirmedMoves),
+			onRefused: (reason) => {
+				const next = reviewOf(command, reason, isReopened);
+				setReview(next);
+				return next !== null;
+			},
+		});
+		setIsBusy(false);
+		if (!isSaved) return;
+		setReview(null);
+		onSaved(ids.id, date);
+	};
+	const save = async (): Promise<void> => {
+		if (!state || !draft || !isTimed) return;
 		const nextErrors = {
 			name: draft.name.trim() === "" ? t("nameRequired") : undefined,
 			phone:
@@ -156,33 +204,20 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 						: undefined,
 		};
 		setErrors(nextErrors);
-		if (nextErrors.name || nextErrors.phone) return null;
+		if (nextErrors.name || nextErrors.phone) return;
 		// 打ってすぐ押しても、いまの入力で判定する（表示は少し遅れて追いつく）
-		const { chosen } = placementOf(state, draft, nowMs);
+		const { chosen } = placementOf(state, draft, nowMs, { proposesMoves });
 		let command: ReservationCreate = createCommandOf(state, draft, chosen, ids);
 		const judged = ledger.preview(command, date);
 		// 「確認のうえ登録する」と表示したボタンを押したので、もう一度は聞かない
 		if (!judged.ok && judged.reason.canOverride) {
 			// 理由をまだ表示していない（計算の途中で押した）ときは、表示されてから選択してもらう
-			if (!isForced) return null;
+			if (!isForced) return;
 			command = (withOverride(command, shared("overrideReason")) as ReservationCreate | null) ?? command;
 		}
-		setIsBusy(true);
-		const isSaved = await run(command, {
-			done: (after) => {
-				const tables = tableNames(
-					after,
-					(after.seats[ids.id] ?? []).map((seat) => seat.tableId),
-				);
-				const day_ = date === preset.date ? "" : formatDateShort(date, locale);
-				return t("created", {
-					name: draft.name.trim(),
-					to: [day_, tables || shared("unassigned")].filter(Boolean).join(" "),
-				});
-			},
-		});
-		setIsBusy(false);
-		return isSaved ? ids.id : null;
+		const next = judged.ok ? null : reviewOf(command, judged.reason, false);
+		if (next) setReview(next);
+		else await register(command, false);
 	};
 
 	return {
@@ -203,18 +238,35 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 		/** 日付を変更した直後は、その日の空きが分かるまで登録できない */
 		isBusy: isBusy || !isTimed,
 		save,
+		decline,
+		/** 席の移動の確認（#2302）。開いていなければ null */
+		review: review && {
+			...review,
+			isBusy,
+			// 送っている間に閉じると、登録できたかが分からないまま入力の画面に戻る
+			close: () => !isBusy && setReview(null),
+			confirm: () =>
+				void register(
+					{ ...review.command, confirmedMoves: review.change === "open" ? undefined : review.proposal },
+					true,
+				),
+		},
 		/** 卓が 1 つも無い店。空きを答えられないので、先に卓を登録してもらう */
 		needsTables: state !== null && Object.keys(state.tables).length === 0,
 		/** 規則で断られ、店の判断でも超えられない */
 		blockedReason:
-			view && !view.preview.ok && !view.preview.reason.canOverride ? reasonText(view.preview.reason, state) : null,
-		saveLabel: isForced
-			? t("saveAnyway")
-			: view && view.offline && view.offline !== "confirm"
-				? t(view.offline === "callback" ? "saveCallback" : "saveTentative")
-				: view && view.seatedAt.length === 0
-					? t("saveWait")
-					: t("save"),
+			view && !view.preview.ok && !view.preview.reason.canOverride && !needsReview
+				? reasonText(view.preview.reason, state)
+				: null,
+		saveLabel: needsReview
+			? t("reviewMoves")
+			: isForced
+				? t("saveAnyway")
+				: view && view.offline && view.offline !== "confirm"
+					? t(view.offline === "callback" ? "saveCallback" : "saveTentative")
+					: view && view.seatedAt.length === 0
+						? t("saveWait")
+						: t("save"),
 		view: view &&
 			draft && {
 				...view,

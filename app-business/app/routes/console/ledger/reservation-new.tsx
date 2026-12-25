@@ -17,23 +17,21 @@ export default function ReservationNewScreen() {
 		const at = params.get("at");
 		return { date, tableId: params.get("table"), minute: at && /^\d+$/.test(at) ? Number(at) : null };
 	});
-	const booking = useNewBooking(preset);
-	const open = (id: string) => void navigate(`/app/${store.id}/ledger?date=${booking.date}&r=${id}`, { replace: true });
-	const save = async () => {
-		const id = await booking.save();
-		if (id) open(id);
-	};
+	const ledgerOf = (day: string) => `/app/${store.id}/ledger?date=${day}`;
+	const open = (id: string, day: string) => void navigate(`${ledgerOf(day)}&r=${id}`, { replace: true });
+	const booking = useNewBooking(preset, {
+		onSaved: open,
+		onDeclined: (day) => void navigate(ledgerOf(day), { replace: true }),
+	});
 	return (
-		<Page
-			title={t("newTitle")}
-			backTo={{ to: `/app/${store.id}/ledger?date=${booking.date}`, label: t("backToLedger") }}>
+		<Page title={t("newTitle")} backTo={{ to: ledgerOf(booking.date), label: t("backToLedger") }}>
 			<form
 				className="pb-24"
 				onSubmit={(event) => {
 					event.preventDefault();
-					void save();
+					void booking.save();
 				}}>
-				<BookingFields booking={booking} onOpenReservation={open} isWide />
+				<BookingFields booking={booking} onOpenReservation={(id) => open(id, booking.date)} isWide />
 				{booking.view && !booking.needsTables && (
 					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
 						<div className="min-w-0 flex-1 max-md:basis-full">

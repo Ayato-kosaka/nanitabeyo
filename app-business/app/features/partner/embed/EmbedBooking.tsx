@@ -50,7 +50,11 @@ function BookingForm() {
 			minute: start?.minute ?? (at && /^\d+$/.test(at) ? Number(at) : null),
 		};
 	});
-	const booking = useNewBooking(preset);
+	const [saved, setSaved] = useState<{ id: string; date: string } | null>(null);
+	const booking = useNewBooking(preset, {
+		onSaved: (id, day) => setSaved({ id, date: day }),
+		onDeclined: (day) => void navigate(`/embed/ledger?date=${day}`),
+	});
 	const { change } = booking;
 	useEffect(() => {
 		const fill = ({ phone, partySize }: Pick<EmbedContext, "phone" | "partySize">) =>
@@ -61,7 +65,6 @@ function BookingForm() {
 		});
 	}, [change, preset, session.parentOrigin]);
 
-	const [saved, setSaved] = useState<{ id: string; date: string } | null>(null);
 	const isSending = useIsSending(saved?.id ?? "");
 	const ledger = useLedger();
 	const rejected = useExternalStore(ledger.rejected);
@@ -71,10 +74,8 @@ function BookingForm() {
 		if (saved && rejected.length > 0 && !wasRejected.current) setSaved(null);
 		wasRejected.current = rejected.length > 0;
 	}, [saved, rejected]);
-	const save = async () => {
-		if (connection !== "online") return;
-		const id = await booking.save();
-		if (id) setSaved({ id, date: booking.date });
+	const save = () => {
+		if (connection === "online") void booking.save();
 	};
 	if (saved && !isSending) return <Saved {...saved} />;
 	const open = (id: string) => void navigate(`/embed/reservations/${id}?date=${booking.date}`);
@@ -84,7 +85,7 @@ function BookingForm() {
 				className="pb-24"
 				onSubmit={(event) => {
 					event.preventDefault();
-					void save();
+					save();
 				}}>
 				<BookingFields booking={booking} onOpenReservation={open} isWide />
 				{booking.view && !booking.needsTables && (

@@ -1,13 +1,15 @@
 import Dexie, { type EntityTable } from "dexie";
 import { dueCommands } from "@shared/domain/ledger/clock";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import type { HandoverNote } from "@shared/contracts/booking";
+import type { HandoverNote, RecordDeclinedInput } from "@shared/contracts/booking";
+import { declinedReasonOf } from "@shared/domain/ledger/declined";
 import type { LedgerActor, LedgerEvent, LedgerState } from "@shared/domain/ledger/types";
 import { DEMO_STAFF } from "@shared/domain/ledger/demo";
 import { addDays, toInstant, toServiceTime } from "@shared/domain/serviceDate";
 import { ApiError } from "../../lib/api";
 import { createExternalStore, useExternalStore } from "../../lib/externalStore";
 import { calendarDayOf, type CalendarDay } from "@shared/domain/ledger/calendar";
+import type { DeclinedPort } from "../declined";
 import { applyChange, borrowReservations, decideOnServer, reservationIdsOf, toFullRows } from "../engine";
 import { isShownOn, sortNotes, type NotesPort } from "../notes";
 import type { LedgerReads } from "../reads";
@@ -327,6 +329,25 @@ export class DemoServer {
 					]);
 				});
 				this.signal();
+			}),
+	};
+	private async declinedRows(): Promise<Record<string, RecordDeclinedInput>> {
+		return ((await this.database.meta.get("declined"))?.value as Record<string, RecordDeclinedInput> | undefined) ?? {};
+	}
+	/** お断りの記録。台帳の行は変わらないので、番号は進めない */
+	readonly declined: DeclinedPort = {
+		record: (input) =>
+			this.inOrder(async () => {
+				await this.arrive();
+				const answer = { id: input.id, ...declinedReasonOf(await this.day(input.date), input, this.nowMs()) };
+				await this.database.meta.put({ key: "declined", value: { ...(await this.declinedRows()), [input.id]: input } });
+				return answer;
+			}),
+		cancel: (id) =>
+			this.inOrder(async () => {
+				await this.arrive();
+				const { [id]: _removed, ...rows } = await this.declinedRows();
+				await this.database.meta.put({ key: "declined", value: rows });
 			}),
 	};
 	private changeNote(id: string, change: (note: HandoverNote) => HandoverNote): Promise<HandoverNote> {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { LedgerState } from "@shared/domain/ledger/types";
-import { hm, phone, play, tableId } from "../testing";
+import { demoLedger } from "../../../offline/demo/seed";
+import { findMoveProposal } from "../../../offline/demo/testing";
+import { DAY, hm, phone, play, tableId } from "../testing";
 import { changesOf, draftOf, emptyDraft } from "./draft";
-import { offlineAnswer, placementOf } from "./placement";
+import { reviewOf } from "./moveReview";
+import { fitOf, offlineAnswer, placementOf } from "./placement";
 
 const NOON = hm("12:00");
 const at = (hour: number, partySize = 2) => emptyDraft({ minute: hour * 60, partySize, tableId: null });
@@ -49,6 +52,56 @@ describe("電話を受けながら入れる", () => {
 			tables: { ...state.tables, [table]: { ...state.tables[table]!, isWebSellable: false } },
 		};
 		expect(answer(1, NOON - 60_000, inHouse)).toBe("confirm");
+	});
+});
+
+describe("席割りの確定後の席の移動（#2302）", () => {
+	it("移せば入る時刻を «席の移動» とし、調べない画面では満席のままにする", () => {
+		// お試しの店舗の 1 日を、来店の始まる前に確定する
+		const { state } = play(
+			[{ type: "day.freeze", override: "確認済み" }],
+			demoLedger("standard", { serviceDate: DAY, nowMs: NOON }),
+		);
+		const { startMs, partySize, proposal } = findMoveProposal(state, NOON);
+		const wanted = { ...at(0, partySize), minute: (startMs - hm("00:00")) / 60_000 };
+		expect(fitOf(placementOf(state, wanted, NOON).judged)).not.toBe("move");
+		const { judged, slots } = placementOf(state, wanted, NOON, { proposesMoves: true });
+		expect(judged.moveProposal).toEqual(proposal);
+		expect(fitOf(slots.find((slot) => slot.minute === wanted.minute)!)).toBe("move");
+	});
+	it("空き → 席の移動 → 短い滞在 → 満席 の順に示す", () => {
+		const moveProposal = { tableIds: ["a"], moves: [] };
+		const shortStay = { durationMinutes: 90 } as never;
+		expect(fitOf({ isAvailable: true, shortStay, moveProposal })).toBe("open");
+		expect(fitOf({ isAvailable: false, shortStay, moveProposal })).toBe("move");
+		expect(fitOf({ isAvailable: false, shortStay, moveProposal: null })).toBe("short");
+		expect(fitOf({ isAvailable: false, shortStay: null, moveProposal: null })).toBe("full");
+	});
+
+	const command = {
+		...(phone("new", "19:00", 4) as Extract<ReturnType<typeof phone>, { type: "reservation.create" }>),
+		confirmedMoves: { tableIds: ["old"], moves: [] },
+	};
+	const proposal = { tableIds: ["a"], moves: [] };
+	const refused = (code: string, details: object = {}) => ({ code, details, canOverride: false }) as never;
+	it("状態が変わっていたら、断られた理由に入っている新しい案で確認し直す", () => {
+		const plain = { ...command, confirmedMoves: undefined };
+		expect(reviewOf(command, refused("moves_unconfirmed", { moveProposal: proposal }), false)).toEqual({
+			command: plain,
+			proposal,
+			change: null,
+		});
+		const changed = (moveProposal: typeof proposal | null, isOpen: boolean) =>
+			reviewOf(command, refused("moves_changed", { moveProposal, isOpen }), true);
+		expect(changed(proposal, false)).toMatchObject({ proposal, change: "updated" });
+		expect(changed(null, true)).toMatchObject({ proposal: null, change: "open" });
+		expect(changed(null, false)).toMatchObject({ proposal: null, change: "gone" });
+		expect(reviewOf(command, refused("moves_offline"), true)).toMatchObject({ change: "offline" });
+	});
+	it("席の移動と関係のない理由では、確認の画面を開かない", () => {
+		expect(reviewOf(command, refused("full"), false)).toBeNull();
+		expect(reviewOf(command, refused("full"), true)).toMatchObject({ change: "gone" });
+		expect(reviewOf(command, refused("closed_day"), true)).toBeNull();
 	});
 });
 

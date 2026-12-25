@@ -1,4 +1,5 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
+import type { ReactNode } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatMinute, formatTime } from "../../../lib/time";
 import { useReasonText, type PreviewResult } from "../../../offline";
@@ -8,7 +9,8 @@ import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
 import type { BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
-import { othersMoved, seatsAfter, type Alternative, type OfflineAnswer, type Placement } from "./placement";
+import { MoveTable } from "./MoveTable";
+import { othersMoved, proposalOf, seatsAfter, type Alternative, type OfflineAnswer, type Placement } from "./placement";
 
 const AUTO = "auto";
 const LONGEST_STAY = 360;
@@ -23,6 +25,7 @@ export function SeatResult({
 	reservationId,
 	onChange,
 	isTableHidden = false,
+	children,
 }: {
 	state: LedgerState;
 	draft: BookingDraft;
@@ -35,6 +38,8 @@ export function SeatResult({
 	onChange: (patch: Partial<BookingDraft>) => void;
 	/** 卓を別の所で選ばせる画面（直すとき） */
 	isTableHidden?: boolean;
+	/** 答えのすぐ下に続ける操作。卓と滞在の欄より先に読む */
+	children?: ReactNode;
 }) {
 	const t = useT(bookingMessages);
 	const shared = useT(ledgerMessages);
@@ -44,6 +49,7 @@ export function SeatResult({
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const seatedAt = seatsAfter(preview, reservationId);
 	const isPlaced = preview.ok && seatedAt.length > 0;
+	const proposal = proposalOf(preview);
 	const endMs = (preview.ok && preview.after.reservations[reservationId]?.endMs) || placement.endMs;
 	// 席を空けるために動く予約。保存してから驚かせない
 	const moves = othersMoved(state, preview, reservationId).map(({ row, from, to }) =>
@@ -58,6 +64,11 @@ export function SeatResult({
 		: judged.reason && !isPlaced
 			? reasonText({ code: judged.reason, details: { partySize: draft.partySize, startMs } }, state)
 			: null;
+	const range = t("willSeatTime", {
+		from: time(startMs),
+		to: time(endMs),
+		n: Math.round((endMs - startMs) / 60_000),
+	});
 	const apply = (way: Alternative) => {
 		if (way.kind === "time") onChange({ minute: way.minute, tableId: null });
 		else if (way.kind === "stay") onChange({ durationMinutes: way.durationMinutes, tableId: null });
@@ -84,18 +95,25 @@ export function SeatResult({
 					title={
 						isPlaced
 							? t(offline ? "offlineSeat" : "willSeat", { table: tableNames(state, seatedAt) })
-							: preview.ok
-								? t("willWait")
-								: (reason ?? undefined)
+							: proposal
+								? t("needsMoves", { table: tableNames(state, proposal.tableIds) })
+								: preview.ok
+									? t("willWait")
+									: (reason ?? undefined)
 					}>
 					{isPlaced ? (
 						<>
-							{t("willSeatTime", { from: time(startMs), to: time(endMs), n: Math.round((endMs - startMs) / 60_000) })}
+							{range}
 							{moves.map((text) => (
 								<span key={text} className="block">
 									{text}
 								</span>
 							))}
+						</>
+					) : proposal ? (
+						<>
+							{range}
+							<MoveTable state={state} moves={proposal.moves} />
 						</>
 					) : preview.ok ? (
 						reason
@@ -112,6 +130,7 @@ export function SeatResult({
 					</div>
 				)}
 			</div>
+			{children}
 			<div className="grid grid-cols-2 gap-3">
 				{!isTableHidden && (
 					<Field label={t("table")}>

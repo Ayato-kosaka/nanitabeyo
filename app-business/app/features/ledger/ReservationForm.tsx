@@ -25,12 +25,8 @@ export function ReservationForm({
 }) {
 	const t = useT(bookingMessages);
 	const ui = useT(uiMessages);
-	const booking = useNewBooking({ ...draft, date });
+	const booking = useNewBooking({ ...draft, date }, { onSaved: onCreated, onDeclined: onClose });
 	const canSave = booking.view !== null && !booking.needsTables;
-	const save = async () => {
-		const id = await booking.save();
-		if (id) onCreated(id, booking.date);
-	};
 	return (
 		<Sheet
 			isOpen
@@ -49,7 +45,7 @@ export function ReservationForm({
 							className="flex-1"
 							isBusy={booking.isBusy}
 							disabledReason={booking.blockedReason}
-							onClick={() => void save()}>
+							onClick={() => void booking.save()}>
 							{booking.saveLabel}
 						</Button>
 					)}
@@ -58,7 +54,7 @@ export function ReservationForm({
 			<form
 				onSubmit={(event) => {
 					event.preventDefault();
-					void save();
+					void booking.save();
 				}}>
 				<BookingFields booking={booking} onOpenReservation={(id) => onOpenReservation(id, booking.date)} />
 				{/* Enter で送れるように。見えるボタンは下に固定してある */}
