@@ -25,6 +25,7 @@ const messages = defineMessages(
 		lead: "オフラインの間に登録した予約を、ほかの予約と統合しました。",
 		moved: "{from} → {to}",
 		movedBecause: "先に登録された予約があったため",
+		notMovedBecause: "席の移動を伴う登録が、確認した内容のとおりに受け付けられなかったため",
 		unassigned: "席を確保できていません",
 		wayTime: "{time} に空席があります",
 		wayTable: "卓を選択する",
@@ -64,7 +65,7 @@ export function ReturnedChanges() {
 					<Button
 						variant="primary"
 						onClick={() => {
-							for (const change of changes) ledger.dismissReturned(change.mutationId);
+							for (const change of changes) ledger.dismissReturned(change);
 							close();
 						}}>
 						{t("allOk")}
@@ -111,7 +112,7 @@ function ReturnedItem({ state, row, change }: { state: LedgerState; row: Reserva
 			.alternatives.flatMap((way) => (way.kind === "time" ? [way.minute] : []))
 			.slice(0, 2);
 	}, [isLost, ready, row.id]);
-	const done = () => ledger.dismissReturned(change.mutationId);
+	const done = () => ledger.dismissReturned(change);
 	const names = (ids: readonly string[]) => tableNames(state, ids) || shared("unassigned");
 	const time = formatTime(row.startMs, state.timeZone, state.settings.dayEndHour);
 	const phone = can("guest:read_contact") ? row.guestPhoneE164 : null;
@@ -126,7 +127,9 @@ function ReturnedItem({ state, row, change }: { state: LedgerState; row: Reserva
 			) : (
 				<p className="text-ink-2">
 					{t("moved", { from: names(change.from), to: names(change.to) })}
-					<span className="ml-2 text-note text-ink-3">{t("movedBecause")}</span>
+					<span className="ml-2 text-note text-ink-3">
+						{t(change.kind === "not_moved" ? "notMovedBecause" : "movedBecause")}
+					</span>
 				</p>
 			)}
 			<div className="flex flex-wrap gap-2">

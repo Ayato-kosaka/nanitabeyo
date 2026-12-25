@@ -10,8 +10,7 @@ export const bookingMessages = defineMessages(
 		timeOther: "ほかの時刻",
 		choose: "選択する",
 		timeShort: "{n}分まで",
-		timeMove: "席の移動",
-		timeMoveLong: "席の移動が必要",
+		timeMove: "席の移動が必要",
 		timeFull: "満席",
 		timeChoice: "{time} {state}",
 		timeOpen: "空き",
@@ -43,6 +42,9 @@ export const bookingMessages = defineMessages(
 		movesOpen: "席割りが変わり、ほかの予約の席を移さずに登録できるようになりました。",
 		movesGone: "席割りが変わったため、この時刻は席を移しても入りません。ほかの時刻を選択してください。",
 		movesOffline: "通信が切れているため、席を移して登録できません。接続の回復後に、再度確認してください。",
+		movesUnanswered:
+			"通信が切れたため、席を移して登録できたかを確認できません。接続の回復後に確認してください。この画面を開いたままにすると、回復後に結果を表示します。",
+		registering: "登録しています",
 		// お断り
 		declineNote: "ご希望に沿えない場合",
 		decline: "{time} {n}名のお断りを記録する",
@@ -117,6 +119,12 @@ export const bookingMessages = defineMessages(
 		saveTentative: "仮受付で登録する",
 		saveCallback: "折り返しで受け付ける",
 		created: "{name} 様の予約を登録しました（{to}）",
+		createdTentative:
+			"{name} 様の予約を仮受付で登録しました（{to}）。予約は未確定です。接続の回復後に、席を確認してください",
+		createdCallback:
+			"{name} 様の予約を折り返しで受け付けました（{to}）。予約は未確定です。接続の回復後に席を確認し、折り返してください",
+		unconfirmed:
+			"{name} 様の予約は未確定です。通信が切れたため、登録できたかを確認できません。接続の回復後に、席を確認してください",
 		nameRequired: "お名前を入力してください",
 		badPhone: "電話番号の桁が足りません",
 		callbackPhone: "折り返し先の電話番号を入力してください",

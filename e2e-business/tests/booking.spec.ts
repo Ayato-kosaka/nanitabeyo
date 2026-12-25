@@ -70,6 +70,9 @@ test("切れている間は、電話でどう答えるかを出して、仮で�
 	await expect(form.getByTestId("seat-result")).toContainText("仮で受けられます");
 	await form.getByLabel("お名前").fill("久遠寺 透子");
 	await form.getByRole("button", { name: "仮受付で登録する" }).click();
+	await expect(page.getByTestId("toast")).toContainText(
+		/久遠寺 透子 様の予約を仮受付で登録しました（.+）。予約は未確定です/,
+	);
 	await expect(page.locator("[data-card]", { hasText: "久遠寺 透子" })).toContainText("仮受付");
 
 	store.isCut = false;

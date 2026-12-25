@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { Button, DateField, EmptyState, ErrorState, Field, LinkButton, Notice, SkeletonRows } from "../../../ui";
@@ -31,6 +32,14 @@ export function BookingFields({
 	const { store, can } = useStore();
 	const ledger = useLedger();
 	const { view, date, today, day, change } = booking;
+	const result = useRef<HTMLDivElement>(null);
+	/** 押した時刻。その時刻の答えが出たら、答えが見える位置まで動かす */
+	const pressed = useRef<number | null>(null);
+	useEffect(() => {
+		if (pressed.current === null || view?.asked.minute !== pressed.current) return;
+		pressed.current = null;
+		result.current?.scrollIntoView({ block: "nearest" });
+	}, [view]);
 	const dateField = (
 		<div className="-ml-2.5">
 			<DateField value={date} today={today} onChange={booking.setDate} size="title" />
@@ -61,6 +70,7 @@ export function BookingFields({
 	}
 	const { state, draft } = view;
 	const pickMinute = (minute: number) => {
+		pressed.current = minute;
 		const slot = view.placement.slots.find((one) => one.minute === minute);
 		// 席の移動は、卓を «おまかせ» にしたときだけ計算する。台帳の卓から開いた画面でも、時刻を選んだら案を出す
 		change(slot && fitOf(slot) === "move" ? { minute, tableId: null } : { minute });
@@ -81,15 +91,24 @@ export function BookingFields({
 						fromMs={date === today ? booking.nowMs - state.settings.slotMinutes * 60_000 : 0}
 					/>
 				</Field>
-				<SeatResult
-					state={state}
-					draft={draft}
-					placement={view.placement}
-					preview={view.preview}
-					reservationId={booking.id}
-					offline={view.offline}
-					onChange={change}
-				/>
+				{/* スマートフォンでは、時刻の一覧の下にある答えが、画面の下部に固定した操作の欄に隠れる */}
+				<div
+					ref={result}
+					className={
+						isWide
+							? "scroll-mt-20 scroll-mb-[calc(var(--action-bar-h,72px)+16px)] max-md:scroll-mb-[calc(var(--action-bar-h,72px)+72px+env(safe-area-inset-bottom))]"
+							: "scroll-my-3"
+					}>
+					<SeatResult
+						state={state}
+						draft={draft}
+						placement={view.placement}
+						preview={view.preview}
+						reservationId={booking.id}
+						offline={view.offline}
+						onChange={change}
+					/>
+				</div>
 				{booking.review && <MoveReviewDialog state={state} review={booking.review} />}
 			</div>
 			<div className="flex flex-col gap-5">

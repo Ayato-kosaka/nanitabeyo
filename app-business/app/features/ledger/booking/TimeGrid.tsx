@@ -62,7 +62,7 @@ export function TimeGrid({
 									: fit === "short"
 										? t("timeShort", { n: slot.shortStay!.durationMinutes })
 										: t("timeFull");
-						const spoken = fit === "open" ? t("timeOpen") : fit === "move" ? t("timeMoveLong") : note;
+						const spoken = fit === "open" ? t("timeOpen") : note;
 						return (
 							<button
 								key={slot.minute}
@@ -72,7 +72,7 @@ export function TimeGrid({
 								aria-label={t("timeChoice", { time: formatMinute(slot.minute), state: spoken })}
 								onClick={() => onChange(slot.minute)}
 								className={cx(
-									"flex min-h-12 flex-col items-center justify-center rounded-m border leading-tight tabular-nums",
+									"flex min-h-12 flex-col items-center justify-center rounded-m border py-1 leading-tight tabular-nums",
 									isOn
 										? "border-ink bg-ink text-canvas"
 										: fit === "open"
@@ -84,7 +84,8 @@ export function TimeGrid({
 								<span className={cx(fit === "open" || fit === "move" || isOn ? "font-bold" : "font-normal")}>
 									{formatMinute(slot.minute)}
 								</span>
-								{note && <span className="text-sub">{note}</span>}
+								{/* 幅の狭い画面では 2 行になる。1 文字だけの行を作らない */}
+								{note && <span className="px-0.5 text-center text-sub text-balance">{note}</span>}
 							</button>
 						);
 					})}

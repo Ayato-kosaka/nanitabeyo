@@ -9,13 +9,15 @@ import type { RefusalReason } from "../../../offline";
  * - 確認を始めた時点の予約の内容（command）と案（proposal）を持ち、押したときはこの 2 つだけを送る。
  *   台帳が変わるたびに案を差し替えると、押す直前に中身が入れ替わり、見ていない移動を確認したことになる
  * - 状態が変わっていたら台帳の規則が断るので、その答えに入っている新しい案で確認をやり直す
+ * - 送信した後に通信が切れたら（unanswered）、席を移したかどうかはサーバーの答えが届くまで分からない。
+ *   画面を閉じずに未確定であることを示し、答えが届いたら、その内容で閉じるか確認をやり直す
  */
 export type MoveReview = {
 	command: ReservationCreate;
 	/** 確認してもらう席の移動。席を移す必要が無くなったとき・移しても入らなくなったときは null */
 	proposal: MoveProposal | null;
 	/** 確認を始めた後に変わったこと。初めて開いたときは null */
-	change: "taken" | "updated" | "open" | "gone" | "offline" | null;
+	change: "taken" | "updated" | "open" | "gone" | "offline" | "unanswered" | null;
 };
 
 /**

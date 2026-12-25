@@ -75,10 +75,14 @@ test("席を移せば入る時刻を区別して示し、移す予約と前後�
 	const form = await openForm(page, store, found);
 	const time = form.getByRole("button", { name: `${clock(found.minute)} 席の移動が必要`, exact: true });
 	await expect(time).toHaveAttribute("aria-pressed", "true");
+	await expect(time).toContainText("席の移動が必要");
 	const table = namesOf(found.state, found.proposal.tableIds);
 	const result = form.getByTestId("seat-result");
 	await expect(result).toContainText(`${table} に入ります（席の移動が必要）`);
 	await expect(rowsIn(result)).toHaveCount(found.proposal.moves.length);
+	// 時刻を選んだ直後に、スクロールしなくても移す予約の内訳が見える
+	await expect(rowsIn(result).last()).toBeInViewport({ ratio: 1 });
+	await shoot(page, "form-picked");
 	await form.getByLabel("お名前").fill("久遠寺 透子");
 	await inspect(page, "form");
 
@@ -118,9 +122,14 @@ test("席を移せば入る時刻を区別して示し、移す予約と前後�
 	const changes = page.getByTestId("seating-changes").getByRole("listitem");
 	const moved = changes.filter({ hasText: nameOf(found, move.reservationId) });
 	await expect(moved).toBeVisible({ timeout: 20_000 });
-	await expect(moved).toContainText("席を空けるためスタッフが移動");
+	await expect(moved).toContainText("席を空けるため移動");
 	await expect(page.getByRole("link", { name: "予約一覧を印刷する" })).toBeVisible();
-	await expect(changes.filter({ hasText: "久遠寺 透子" })).toBeVisible();
+	const added = changes.filter({ hasText: "久遠寺 透子" });
+	await expect(added).toBeVisible();
+	// 「戻す」が無い行（追加）でも、種別の列の位置がほかの行とそろう
+	const columnOf = async (row: Locator, label: string) =>
+		(await row.getByText(label, { exact: true }).boundingBox())!.x;
+	expect(await columnOf(added, "追加")).toBeCloseTo(await columnOf(moved, "移動"), 0);
 	await moved.scrollIntoViewIfNeeded();
 	await inspect(page, "changes");
 });
@@ -219,6 +228,9 @@ test("通信の切断中に登録し、席の移動が必要になった予約�
 	store.isCut = true;
 	await form.getByRole("button", { name: /^(予約を登録する|仮受付で登録する|折り返しで受け付ける)$/ }).click();
 	await expect(form).toBeHidden({ timeout: 40_000 });
+	// サーバーの回答が届いていないため、登録の完了ではなく、未確定であることを通知する
+	await expect(page.getByTestId("toast")).toContainText(/久遠寺 透子 様の予約.*未確定です/);
+	await expect(created(page)).toHaveCount(0);
 	expect(store.apply(found.other).outcome).toBe("applied");
 	store.isCut = false;
 
@@ -233,7 +245,8 @@ test("通信の切断中に登録し、席の移動が必要になった予約�
 	await list.getByRole("button", { name: "内容を引き継いで登録し直す" }).click();
 
 	const main = page.getByRole("main");
-	await expect(main.getByLabel("お名前")).toHaveValue("久遠寺 透子");
+	// 台帳の札の読み上げ（「お名前なし 2名…」）と一致しないように、入力欄だけを探す
+	await expect(main.locator("form").getByLabel("お名前")).toHaveValue("久遠寺 透子");
 	await expect(main.getByLabel("電話番号")).toHaveValue("090-1234-5678");
 	await expect(main.getByTestId("seat-result")).toContainText("席の移動が必要");
 	await expect(page.getByTestId("toast")).toBeHidden();
@@ -245,6 +258,116 @@ test("通信の切断中に登録し、席の移動が必要になった予約�
 	expect(ids.size).toBe(1);
 	expect(seatsOf(store, [...ids][0]!).length).toBeGreaterThan(0);
 	await expect(page.getByText(/送信できなかった操作/)).toHaveCount(0);
+});
+
+/** 席の移動を確認し、登録を押したときに通信が切れた状態 */
+async function cutOnConfirm(page: Page) {
+	const found = changeable();
+	const store = await openStore(page, { ledger: found.state });
+	const form = await openForm(page, store, found);
+	await form.getByLabel("お名前").fill("久遠寺 透子");
+	await form.getByRole("button", { name: "席の移動を確認する" }).click();
+	const review = reviewOf(page);
+	store.isCut = true;
+	await review.getByRole("button", { name: "席を移して登録する" }).click();
+	await expect(review.getByRole("alert")).toContainText("席を移して登録できたかを確認できません", { timeout: 20_000 });
+	return { found, store, form, review };
+}
+const created = (page: Page) => page.getByTestId("toast").filter({ hasText: "予約を登録しました" });
+
+test("確認した席の移動の送信中に通信が切れた場合は、完了を通知せず、回復後の結果を確認画面で示す（#2302）@smoke", async ({
+	page,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const { found, store, form, review } = await cutOnConfirm(page);
+	await expect(created(page)).toHaveCount(0);
+	expect(creates(store)).toHaveLength(0);
+	// 登録できたかが分からない間は、同じ予約をもう一度送る操作を出さない
+	await expect(review.getByRole("button", { name: "席を移して登録する" })).toHaveCount(0);
+	await inspect(page, "review-unanswered");
+
+	store.isCut = false;
+	await expect(form).toBeHidden({ timeout: 40_000 });
+	await expect(created(page)).toContainText(namesOf(found.state, found.proposal.tableIds));
+	const { reservationId, to } = found.proposal.moves[0]!;
+	expect(seatsOf(store, reservationId)).toEqual(to);
+	expect(creates(store)).toHaveLength(1);
+});
+
+test("通信の切断が長く、席の移動が行われなかった場合は、席を確保できなかった予約として示す（#2302）", async ({
+	page,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const { found, store, form, review } = await cutOnConfirm(page);
+	// 結果を待たずに閉じても、未確定であることを通知する
+	await review.getByRole("button", { name: "閉じる" }).last().click();
+	await expect(form).toBeHidden();
+	await expect(page.getByTestId("toast")).toContainText("久遠寺 透子 様の予約は未確定です");
+	await inspect(page, "ledger-unconfirmed");
+
+	store.elapse(60_000);
+	store.isCut = false;
+	const strip = page.getByTestId("returned-strip");
+	await expect(strip).toContainText("席を確保できなかった予約が 1件 あります", { timeout: 40_000 });
+	await expect(created(page)).toHaveCount(0);
+	await strip.getByRole("button", { name: "確認する" }).click();
+	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
+	await expect(list.getByRole("listitem").filter({ hasText: "久遠寺 透子" })).toContainText("席を確保できていません");
+	const { reservationId, from, to } = found.proposal.moves[0]!;
+	const kept = list.getByRole("listitem").filter({ hasText: nameOf(found, reservationId) });
+	await expect(kept).toContainText(`${namesOf(found.state, to)} → ${namesOf(found.state, from)}`);
+	await inspect(page, "returned");
+	expect(seatsOf(store, reservationId)).toEqual(from);
+});
+
+test("登録の結果を待つ間は、確認画面を閉じる操作を無効にし、処理中であることを示す", async ({ page }) => {
+	const found = changeable();
+	const store = await openStore(page, { ledger: found.state });
+	const form = await openForm(page, store, found);
+	await form.getByLabel("お名前").fill("久遠寺 透子");
+	await form.getByRole("button", { name: "席の移動を確認する" }).click();
+	const review = reviewOf(page);
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route("**/mutations", async (route) => {
+		await held;
+		await route.fallback();
+	});
+	await review.getByRole("button", { name: "席を移して登録する" }).click();
+	await expect(review.getByRole("button", { name: "登録しています" })).toBeVisible();
+	await expect(review.getByRole("button", { name: "戻る" })).toHaveAttribute("aria-disabled", "true");
+	await expect(review.getByRole("button", { name: "閉じる" })).toBeDisabled();
+	await page.keyboard.press("Escape");
+	await expect(review).toBeVisible();
+	await inspect(page, "review-sending");
+	answer();
+	await expect(form).toBeHidden();
+	await expect(created(page)).toBeVisible();
+});
+
+test("高さの低い画面でも、確認画面の操作のボタンがすべて表示される", async ({ page }) => {
+	const found = changeable();
+	const store = await openStore(page, { ledger: found.state });
+	const form = await openForm(page, store, found);
+	await form.getByLabel("お名前").fill("久遠寺 透子");
+	await form.getByRole("button", { name: "席の移動を確認する" }).click();
+	const review = reviewOf(page);
+	const { width } = page.viewportSize()!;
+	for (const [name, size] of [
+		["landscape", { width: 844, height: 390 }],
+		["short", { width, height: 420 }],
+	] as const) {
+		await page.setViewportSize(size);
+		for (const label of ["戻る", "席を移して登録する"]) {
+			await expect(review.getByRole("button", { name: label })).toBeInViewport({ ratio: 1 });
+		}
+		// 本文は中でスクロールして最後まで読める
+		await review.getByText("登録後は、「席割り」の変更点に表示します").scrollIntoViewIfNeeded();
+		await expect(review.getByText("登録後は、「席割り」の変更点に表示します")).toBeInViewport({ ratio: 1 });
+		await inspect(page, `review-${name}`);
+	}
 });
 
 test("ほかの予約の取消で席が空いた場合は、席を移さない登録に切り替える", async ({ page }) => {
@@ -308,7 +431,7 @@ test("受けられない時刻のご希望を、1 回の操作でお断りとし
 	await expect(decline).not.toContainText("記録できませんでした");
 	await expect(form).toBeVisible();
 	expect([...store.declined.values()]).toEqual([
-		expect.objectContaining({ date: TODAY, minute: 1200, partySize: 4, source: "phone" }),
+		expect.objectContaining({ date: TODAY, minute: 1200, partySize: 4, source: "staff" }),
 	]);
 	await inspect(page, "decline-done");
 	await decline.getByRole("button", { name: "記録を取り消す" }).click();
@@ -351,6 +474,9 @@ test("日報からお断りの記録を 1 件ずつ確認し、誤って記録�
 	await expect(staff).toHaveCount(4);
 	await expect(automatic).toHaveCount(3);
 	await expect(staff.filter({ hasText: "23:00 2名" })).toContainText("日報の件数の対象外");
+	// 店舗の記録では受付の経路を確認していないため、電話と断定しない
+	await expect(staff.filter({ hasText: "電話" })).toHaveCount(0);
+	await expect(automatic.filter({ hasText: "店舗ページ" }).first()).toBeVisible();
 	await expect(automatic.getByRole("button")).toHaveCount(0);
 	await inspect(page, "declined-records");
 

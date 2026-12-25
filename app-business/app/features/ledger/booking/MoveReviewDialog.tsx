@@ -18,6 +18,7 @@ const CHANGE_TEXT = {
 	open: "movesOpen",
 	gone: "movesGone",
 	offline: "movesOffline",
+	unanswered: "movesUnanswered",
 } as const;
 
 /**
@@ -33,6 +34,7 @@ export function MoveReviewDialog({ state, review }: { state: LedgerState; review
 	const ledger = useLedger();
 	const { command, proposal, change, isBusy, close, confirm } = review;
 	const isOpen = change === "open";
+	const isUnanswered = change === "unanswered";
 	const tableIds = isOpen
 		? seatsAfter(ledger.preview(command, state.serviceDate), command.id)
 		: (proposal?.tableIds ?? []);
@@ -41,17 +43,25 @@ export function MoveReviewDialog({ state, review }: { state: LedgerState; review
 			isOpen
 			onClose={close}
 			title={t("movesTitle")}
+			// 送信の結果が分かる前に閉じると、登録できたかを確認できない
+			isLocked={isBusy}
 			footer={
-				<>
-					<Button size="l" onClick={close}>
-						{ui("back")}
+				isUnanswered ? (
+					<Button size="l" className="flex-1" onClick={close}>
+						{ui("close")}
 					</Button>
-					{(proposal || isOpen) && (
-						<Button size="l" variant="primary" className="flex-1" isBusy={isBusy} onClick={confirm}>
-							{t(isOpen ? "save" : "saveMoves")}
+				) : (
+					<>
+						<Button size="l" isBusy={isBusy} onClick={close}>
+							{ui("back")}
 						</Button>
-					)}
-				</>
+						{(proposal || isOpen) && (
+							<Button size="l" variant="primary" className="flex-1" isBusy={isBusy} onClick={confirm}>
+								{t(isBusy ? "registering" : isOpen ? "save" : "saveMoves")}
+							</Button>
+						)}
+					</>
+				)
 			}>
 			{change && (
 				<div role="alert">

@@ -22,6 +22,8 @@ type Words = {
 	waitsForServer?: () => boolean;
 	/** 断られた理由を、呼び出した画面が自分で示すとき true を返す（知らせは出さない） */
 	onRefused?: (reason: RefusalReason) => boolean;
+	/** waitsForServer の間に通信が切れ、受け付けられたかが分からない。画面は未確定であることを示す。答えが届くまで run は続く */
+	onUnanswered?: () => void;
 };
 
 /** 理由を付けて押し直す形にする。押し直せない操作は null */
@@ -108,12 +110,22 @@ export function useLedgerActions(serviceDate: string) {
 			}
 			const { waitsForServer: isStillOpen } = words;
 			if (isStillOpen) {
-				const isRefused = await ledger.isRefused(result.mutationId, ({ outcome }) => {
-					if (!outcome?.reason || !isStillOpen()) return false;
-					explain(outcome.reason);
-					return true;
+				let isLate = false;
+				const isRefused = await ledger.isRefused(result.mutationId, {
+					tell: ({ outcome }) => {
+						if (!outcome?.reason || !isStillOpen()) return false;
+						explain(outcome.reason);
+						return true;
+					},
+					onUnanswered: () => {
+						isLate = true;
+						words.onUnanswered?.();
+					},
 				});
 				if (isRefused) return false;
+				// 接続の回復後に席が変わった予約は、台帳の上部の帯が示す。元の内容で完了を通知しない
+				const isChanged = ledger.returned.get().some(({ mutationId }) => mutationId === result.mutationId);
+				if (isLate && (isChanged || !isStillOpen())) return true;
 			}
 			const { state } = ledger.read(serviceDate);
 			const warning = result.warnings[0];

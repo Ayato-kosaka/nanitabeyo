@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { ReservationCreate } from "@shared/domain/ledger/commands";
 import type { LedgerState } from "@shared/domain/ledger/types";
+import { showToast } from "../../../ui";
 import { focusFirstInvalid } from "../../../lib/focusInvalid";
 import { formatDateShort, formatTime } from "../../../lib/time";
 import { useLocale, useT } from "../../../lib/i18n";
@@ -79,6 +80,8 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 	const [review, setReview] = useState<MoveReview | null>(null);
 	const isBusy = held !== null;
 	const isShown = useRef(true);
+	/** 登録できたかが分からないまま、台帳へ移った。この後に届いた答えは、台帳の上部の帯と通知が示す */
+	const hasLeft = useRef(false);
 	useEffect(() => {
 		isShown.current = true;
 		return () => void (isShown.current = false);
@@ -185,12 +188,27 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 			: undefined;
 
 	const isForced = view !== null && !view.preview.ok;
+	const leaveUnconfirmed = (command: ReservationCreate) => {
+		hasLeft.current = true;
+		setReview(null);
+		setHeld(null);
+		showToast({
+			message: t("unconfirmed", { name: command.details?.guestName ?? "" }),
+			durationMs: 12_000,
+		});
+		onSaved(ids.id, date);
+	};
 	const register = async (command: ReservationCreate, stage: ReviewStage) => {
 		if (!state) return;
 		setHeld({ state, view });
+		hasLeft.current = false;
+		const isOpen = () => isShown.current && !hasLeft.current;
 		// 席割りの確定後は、席を移すかどうかをサーバーの最新の台帳で決める。空席に見えても、ほかの端末が先に使っていると、
 		// 席の移動の確認が必要になる。画面を閉じてから断られると確認できないため、受け付けられるまで待つ
 		const isFrozen = state.day?.state === "frozen" && connection === "online";
+		// 通信が切れている間の仮受付と折り返しは、席が決まっていない。登録の完了だけを通知すると、確定した予約と区別できない
+		const offline = view?.offline ?? "confirm";
+		const created = { confirm: "created", tentative: "createdTentative", callback: "createdCallback" } as const;
 		const isSaved = await run(command, {
 			done: (after) => {
 				const tables = tableNames(
@@ -198,12 +216,17 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 					(after.seats[ids.id] ?? []).map((seat) => seat.tableId),
 				);
 				const day_ = date === preset.date ? "" : formatDateShort(date, locale);
-				return t("created", {
+				return t(created[offline], {
 					name: command.details?.guestName ?? "",
 					to: [day_, tables || shared("unassigned")].filter(Boolean).join(" "),
 				});
 			},
-			waitsForServer: isFrozen || command.confirmedMoves ? () => isShown.current : undefined,
+			waitsForServer: isFrozen || command.confirmedMoves ? isOpen : undefined,
+			onUnanswered: () => {
+				if (!isOpen()) return;
+				if (command.confirmedMoves) setReview((current) => current && { ...current, change: "unanswered" });
+				else leaveUnconfirmed(command);
+			},
 			onRefused: (reason) => {
 				const next = reviewOf(command, reason, stage);
 				setReview(next);
@@ -211,7 +234,7 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 			},
 		});
 		// 待っている間に別の画面へ移っていたら、台帳へ戻さない
-		if (!isShown.current) return;
+		if (!isOpen()) return;
 		setHeld(null);
 		if (!isSaved) return;
 		setReview(null);
@@ -270,9 +293,13 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 		/** 席の移動の確認（#2302）。開いていなければ null */
 		review: review && {
 			...review,
-			isBusy,
-			// 送っている間に閉じると、登録できたかが分からないまま入力の画面に戻る
-			close: () => !isBusy && setReview(null),
+			isBusy: isBusy && review.change !== "unanswered",
+			// 送っている間に閉じると、登録できたかが分からないまま入力の画面に戻る。答えが届かないときは、入力の画面ではなく
+			// 台帳へ移る（同じ予約を、もう一度登録する操作をさせない）
+			close: () => {
+				if (review.change === "unanswered") leaveUnconfirmed(review.command);
+				else if (!isBusy) setReview(null);
+			},
 			confirm: () =>
 				void register(
 					{ ...review.command, confirmedMoves: review.change === "open" ? undefined : review.proposal },
