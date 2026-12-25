@@ -855,6 +855,7 @@ describe('成果と精算', () => {
       where: { user_id: outdated.userId },
       data: { terms_version: '2025-01' },
     });
+    expect((await outdated.rewards()).account).toBe('incomplete');
     await closeMonth();
     const items = await api.db.payout_items.findMany({
       where: {
@@ -879,5 +880,28 @@ describe('成果と精算', () => {
       account: 'incomplete',
       nextPayout: null,
     });
+    // 登録し直すと、同意した版と日時を記録し、報酬の受け取りに戻る
+    const before = await api.db.creator_accounts.findUniqueOrThrow({
+      where: { user_id: outdated.userId },
+    });
+    const again = ok(
+      await outdated.call<MyRewards>('post', '/v1/users/me/reward-account', {
+        isAdult: true,
+        residentCountry: 'JP',
+        termsVersion: REWARD_TERMS_VERSION,
+      }),
+    );
+    expect(again).toMatchObject({
+      account: 'active',
+      nextPayout: { grossMinor: 3000 },
+    });
+    const after = await api.db.creator_accounts.findUniqueOrThrow({
+      where: { user_id: outdated.userId },
+    });
+    expect(after.terms_version).toBe(REWARD_TERMS_VERSION);
+    expect(after.terms_agreed_at!.getTime()).toBeGreaterThan(
+      before.terms_agreed_at!.getTime(),
+    );
+    expect(after.provider_account_id).toBe(before.provider_account_id);
   });
 });

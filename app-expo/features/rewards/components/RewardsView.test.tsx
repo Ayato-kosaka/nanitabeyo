@@ -125,6 +125,23 @@ describe("報酬の画面", () => {
 		expect(textsOf(root)).toMatch(/1.*15|15.*1/);
 	});
 
+	it("登録の前に、分配率・1 名の上限・余った額の扱い・振込日・最低額・手数料を、規則の値で示す", () => {
+		const shown = textsOf(open(rewardsOf()));
+		for (const text of ["70%", "50%", "15日", "3,000", "495", "0.55%"]) expect(shown).toContain(text);
+		const { terms } = rewardsOf();
+		const other = textsOf(open(rewardsOf({ terms: { ...terms!, creatorRateBp: 6500, capPerCreatorBp: null } })));
+		expect(other).toContain("65%");
+		expect(other).not.toMatch(/70%|50%/);
+		// 条件が登録されていない環境では、数値を示さない
+		expect(textsOf(open(rewardsOf({ terms: null })))).not.toContain("%");
+	});
+
+	it("条件が変わった人には、再度の同意を求める", () => {
+		const root = open(rewardsOf({ account: "incomplete" }));
+		expect(has(root, "rewards-register")).toBe(true);
+		expect(textsOf(root)).toContain("条件を変更");
+	});
+
 	it("募集中の店舗には、広告原資の総額と終了日を表示する", () => {
 		const campaign = {
 			id: "c1",

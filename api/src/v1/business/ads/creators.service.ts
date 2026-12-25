@@ -124,20 +124,28 @@ export class CreatorsService {
     await this.transaction.run(async (tx) => {
       const found = await tx.creator_accounts.findUnique({
         where: { user_id: userId },
-        select: { status: true },
+        select: {
+          status: true,
+          terms_version: true,
+          provider_account_id: true,
+        },
       });
       // 停止は、本人の登録し直しでは解けない
       if (found?.status === 'suspended')
         throw conflict('CAMPAIGN_NOT_IN_STATE');
-      if (found?.status === 'active') return;
-      const provider = this.money.registerCreator();
+      // 送り直し。条件が変わった後の登録は、同意の版と日時を記録し直す
+      if (stateOf(found) === 'active') return;
+      const providerAccountId =
+        found?.provider_account_id ??
+        this.money.registerCreator()?.accountId ??
+        null;
       const values = {
         is_adult_confirmed: input.isAdult,
         resident_country: input.residentCountry,
         terms_version: input.termsVersion,
         terms_agreed_at: new Date(),
-        status: provider ? 'active' : 'incomplete',
-        provider_account_id: provider?.accountId ?? null,
+        status: providerAccountId ? 'active' : 'incomplete',
+        provider_account_id: providerAccountId,
         updated_at: new Date(),
       };
       await tx.creator_accounts.upsert({

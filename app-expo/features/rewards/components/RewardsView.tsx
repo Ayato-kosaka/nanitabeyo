@@ -1,4 +1,4 @@
-import type { MyRewards, OpenCampaign, RewardItem } from "@shared/contracts/ads";
+import type { MyRewards, OpenCampaign, RewardItem, RewardTerms } from "@shared/contracts/ads";
 import { ChevronRight } from "lucide-react-native";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -13,6 +13,16 @@ import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
 const RULES = ["rulePr", "ruleAmount", "ruleFree", "ruleInvalid", "ruleDelete"] as const;
+const percent = (bp: number) => `${bp / 100}%`;
+/** 条件のうち、規則の版で値が変わるもの。文言に数値を固定しない */
+const termRules = (terms: RewardTerms, show: (minor: number) => string) => [
+	i18n.t("Rewards.ruleShare", { rate: percent(terms.creatorRateBp) }),
+	...(terms.capPerCreatorBp === null ? [] : [i18n.t("Rewards.ruleCap", { cap: percent(terms.capPerCreatorBp) })]),
+	i18n.t("Rewards.ruleRest"),
+	i18n.t("Rewards.schedule", { day: terms.payoutDay, amount: show(terms.minPayoutMinor) }),
+	i18n.t("Rewards.ruleCarry", { amount: show(terms.minPayoutMinor) }),
+	i18n.t("Rewards.ruleFee", { fixed: show(terms.payoutFeeFixedMinor), rate: percent(terms.payoutFeeRateBp) }),
+];
 
 /** 報酬の画面の中身。未払いの報酬 → 登録 → 参加した投稿 → 振込の履歴 → 募集中のお店 → 条件 */
 export function RewardsView({
@@ -33,7 +43,7 @@ export function RewardsView({
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
 	const format = useBookingFormat();
-	const { account, money, currency, items, payouts } = rewards;
+	const { account, money, currency, items, payouts, terms } = rewards;
 	const show = (minor: number) => format.money(minor, currency);
 	const isRegistered = account === "active" || (account === "incomplete" && money === "off");
 	return (
@@ -50,7 +60,9 @@ export function RewardsView({
 					)}
 				</Block>
 			) : null}
-			{!isRegistered && account !== "suspended" ? <Register isBusy={isRegistering} onRegister={onRegister} /> : null}
+			{!isRegistered && account !== "suspended" ? (
+				<Register isAgain={account === "incomplete"} isBusy={isRegistering} onRegister={onRegister} />
+			) : null}
 			<Block title={i18n.t("Rewards.posts")} testID="rewards-posts">
 				{items.length === 0 ? (
 					<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.postsEmpty")}</Text>
@@ -115,9 +127,9 @@ export function RewardsView({
 				</Block>
 			) : null}
 			<Block title={i18n.t("Rewards.rules")}>
-				<View style={styles.rules}>
-					{RULES.map((key) => (
-						<Text key={key} {...localeTextProps(locale, styles.note)}>{`・${i18n.t(`Rewards.${key}`)}`}</Text>
+				<View style={styles.rules} testID="rewards-rules">
+					{[...RULES.map((key) => i18n.t(`Rewards.${key}`)), ...(terms ? termRules(terms, show) : [])].map((rule) => (
+						<Text key={rule} {...localeTextProps(locale, styles.note)}>{`・${rule}`}</Text>
 					))}
 				</View>
 			</Block>
@@ -170,7 +182,16 @@ function NextPayout({
 }
 
 /** 受け取りの登録。年齢と居住地は本人の申告で、どちらも必要 */
-function Register({ isBusy, onRegister }: { isBusy: boolean; onRegister: () => void }) {
+function Register({
+	isAgain,
+	isBusy,
+	onRegister,
+}: {
+	/** 登録の後に条件が変わった人 */
+	isAgain: boolean;
+	isBusy: boolean;
+	onRegister: () => void;
+}) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const { locale } = useLocale();
@@ -178,7 +199,9 @@ function Register({ isBusy, onRegister }: { isBusy: boolean; onRegister: () => v
 	const isReady = Object.values(checks).every(Boolean);
 	return (
 		<Block title={i18n.t("Rewards.registerTitle")} testID="rewards-register">
-			<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.registerBody")}</Text>
+			<Text {...localeTextProps(locale, styles.note)}>
+				{i18n.t(isAgain ? "Rewards.agreeAgain" : "Rewards.registerBody")}
+			</Text>
 			<View>
 				{(["isAdult", "isResident", "isAgreed"] as const).map((key, index) => (
 					<SettingsToggleItem

@@ -202,7 +202,11 @@ export type RestaurantCampaign = {
 /** 投稿するときに送る、参加する募集。`isOptedOut` は «報酬を受け取らない» を選んだとき */
 export type PostCampaignInput = { id: string; isOptedOut: boolean };
 
-export const REWARD_TERMS_VERSION = "2026-12";
+/**
+ * 投稿者が登録のときに同意する «報酬の条件» の版。
+ * 条件の文言・分配率・振込日・最低額・手数料のどれかを変えたら上げる。同意し直すまで、報酬は翌月へ繰り越す。
+ */
+export const REWARD_TERMS_VERSION = "2026-12-25";
 export const rewardAccountInput = z.object({
 	/** 18 歳以上であること・日本に住んでいることを、本人が確認する。どちらも true でなければ登録できない */
 	isAdult: z.literal(true),
