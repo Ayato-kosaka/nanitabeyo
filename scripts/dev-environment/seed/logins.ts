@@ -36,6 +36,14 @@ async function main(): Promise<void> {
 	const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
 	url.searchParams.delete("sslmode");
 	const db = new Client({ connectionString: url.toString(), ssl: isLocal ? false : { rejectUnauthorized: false } });
+	const allow = async (userId: string, flags: readonly string[]): Promise<void> => {
+		for (const flag of flags) {
+			await db.query("INSERT INTO business.feature_flags (flag, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
+				flag,
+				userId,
+			]);
+		}
+	};
 	await db.connect();
 	try {
 		const { rowCount } = await db.query("SELECT 1 FROM business.organizations WHERE id = $1", [ORGANIZATION_ID]);
@@ -44,6 +52,8 @@ async function main(): Promise<void> {
 		for (const { id, userId, role, name, email } of MEMBERS) {
 			const login = await ensureLogin({ id: userId, email, name, password });
 			await db.query("UPDATE business.members SET user_id = $2 WHERE id = $1 AND user_id <> $2", [id, login.id]);
+			// 投稿の募集は店長以上が使う。無い人には、画面にも API にも出ない
+			if (role === "owner" || role === "manager") await allow(login.id, [ADS_FEATURE]);
 			console.log(`${login.isNew ? "作成しました" : "作成済みです"}: ${email}（${role}）`);
 		}
 		if (!ownerEmail) return;
@@ -65,12 +75,7 @@ async function main(): Promise<void> {
 			"INSERT INTO business.operators (user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'",
 			[owner.id],
 		);
-		for (const flag of [VOICE_FEATURE, ADS_FEATURE]) {
-			await db.query("INSERT INTO business.feature_flags (flag, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
-				flag,
-				owner.id,
-			]);
-		}
+		await allow(owner.id, [VOICE_FEATURE, ADS_FEATURE]);
 		await db.query("COMMIT");
 		console.log(
 			`${owner.isNew ? "作成しました" : "作成済みです"}: オーナーのログイン（会社のオーナー・運営・電話 AI と投稿の募集の試用）`,
