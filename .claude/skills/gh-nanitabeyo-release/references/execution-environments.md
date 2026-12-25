@@ -47,7 +47,7 @@ git fetch --unshallow --prune origin
 
 MCPを使う場合も、スキル本体の不変ルール（並列実行しない、失敗時は後続停止、Actions greenを外部systemの成功と言い換えない）はそのまま適用する。
 
-### ⚠️ MCPでmergeしたcommitはlocalに存在しない
+### MCPでmergeしたcommitはlocalに存在しない
 
 `merge_pull_request`はGitHub側でmerge commitを作るだけで、**localのrefは一切動かない**。カスケードのように「前段のmerge commitを次段でmergeする」流れでは、次のmergeの前に必ず`git fetch --prune origin`を実行する。
 

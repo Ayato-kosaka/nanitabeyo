@@ -72,7 +72,7 @@ ORDER BY q.quick_score DESC, l.leisurely_score DESC, c.label_ja
 - rubric の定義・スコア基準・軸の独立性などは妥当
 - 一部カテゴリの当てはめだけが rubric からズレている
 - → rubric ドキュメントは（必要なら該当カテゴリの記載例だけ）修正し、
-  データは `APPLY.md` の manual correction で直す
+  データは `APPLY.md` の manual correction で修正する
 
 ### Case B: 判定基準自体が広すぎる/狭すぎる
 
@@ -81,7 +81,7 @@ ORDER BY q.quick_score DESC, l.leisurely_score DESC, c.label_ja
 - → まず rubric ドキュメントの定義・アンカー例・境界を修正する。
   必要なら該当 feature を LLM で再採点する（`1_1〜3_1` の通常パイプライン）。
   manual correction は「rubric 修正後、再採点を待たずに明らかな誤りだけを
-  速やかに直す」用途に限定し、rubric 修正そのものの代替にはしない。
+  速やかに修正する」用途に限定し、rubric 修正そのものの代替にはしない。
 
 判断に迷う場合は、影響範囲（該当する可能性のあるカテゴリ数）で決める。
 数件（目安: 5件未満）に閉じるなら Case A、
