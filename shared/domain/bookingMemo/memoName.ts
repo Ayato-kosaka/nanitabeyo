@@ -9,7 +9,7 @@
  * - 敬称も見出しも無いときは、よくある名字に一致した場合だけ候補とし、必ず確認の対象にする。
  */
 import { hearName, nameSpan } from "../voice/hearContact";
-import { isKnownKanaSurname, readingsOf, surnameAtStart } from "../voice/surnames";
+import { isKnownKanaSurname, surnameAtStart } from "../voice/surnames";
 import { readSpeech } from "../voice/text";
 import { HONORIFIC, isKnownSurname, NAME_CHAR, type MemoPiece } from "./memoText";
 import type { MemoWhy } from "./types";

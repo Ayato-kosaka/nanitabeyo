@@ -62,6 +62,9 @@ export type CommandBase = {
 export const ON_CONFLICT = ["reject", "displace", "overlap", "force"] as const;
 export type OnConflict = (typeof ON_CONFLICT)[number];
 
+/** アレルギー 1 件に登録できる文字数 */
+export const MAX_ALLERGY_LENGTH = 100;
+
 export type ReservationCreate = {
 	type: "reservation.create";
 	id: string;

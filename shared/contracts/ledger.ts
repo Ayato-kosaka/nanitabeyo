@@ -7,7 +7,7 @@
 import { z } from "zod";
 import type { CalendarDay } from "../domain/ledger/calendar";
 import { ACTOR_KINDS, LOCK_KINDS, RESERVATION_SOURCES, type LedgerState, type PatchOp } from "../domain/ledger/types";
-import { ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
+import { MAX_ALLERGY_LENGTH, ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
 import type { LedgerReason, LedgerWarning } from "../domain/ledger/reasons";
 import { RESERVATION_ACTIONS } from "../domain/reservationStatus";
 import { addDays } from "../domain/serviceDate";
@@ -33,7 +33,7 @@ const details = z.object({
 	guestEmail: z.string().email().max(254).nullable(),
 	guestLanguage: text(20),
 	guestRequest: optionalText(2000),
-	allergies: z.array(text(100)).max(50),
+	allergies: z.array(text(MAX_ALLERGY_LENGTH)).max(50),
 	occasion: optionalText(100),
 	staffNote: optionalText(2000),
 	tags: z.array(text(50)).max(50),

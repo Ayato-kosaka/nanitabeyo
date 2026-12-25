@@ -9,6 +9,7 @@
  *   日付や人数は、ほかに記載が無いときの候補にとどめ、文は書かれたまま担当者へ示す。読み取れなかった言葉を捨てない。
  * - 結果は入力欄の下書きにしかならない。登録するかどうかは担当者が決める。
  */
+import { MAX_ALLERGY_LENGTH } from "../ledger/commands";
 import { periodsFor, type ServicePeriod } from "../availability";
 import { japaneseHolidayName } from "../holidays";
 import { addDays, dayOfWeek } from "../serviceDate";
@@ -564,9 +565,13 @@ function foodsOf(pieces: readonly MemoPiece[], hearItems: (text: string) => read
 	return [pieces, ...inNotes].flatMap((group) => foodRecords(group, hearItems));
 }
 
+/** 予約に登録できる長さに収める。全文は申し送りに残す */
+const shortened = (item: string) =>
+	item.length > MAX_ALLERGY_LENGTH ? `${item.slice(0, MAX_ALLERGY_LENGTH - 1)}…` : item;
+
 function readAllergies(records: readonly FoodRecord[]): MemoRead<readonly string[]> {
 	if (records.length === 0) return missing();
-	const items = [...new Set(records.flatMap((record) => record.items))];
+	const items = [...new Set(records.flatMap((record) => record.items.map(shortened)))];
 	const has = (kind: FoodRecord["kind"]) => records.some((record) => record.kind === kind);
 	if (has("severe")) return check(items, "severe");
 	if (has("items")) return check(items, "allergy");
@@ -635,7 +640,7 @@ function trimmed(raw: string, text: string, names: readonly MemoName[]): string 
 
 /** 品名のほかに書かれていること（«1名えびアレルギー» の人数、重い症状） */
 function hasMoreThanFood({ text }: MemoPiece, { kind, items }: FoodRecord): boolean {
-	if (kind === "unclear") return false;
+	if (kind === "unclear") return items.some((item) => shortened(item) !== item);
 	if (kind === "none") return !/^(?:アレルギー|特に|とくに|なし|無|ない|あり?ません|ございません)/.test(text);
 	if (kind === "severe") return true;
 	const left = items

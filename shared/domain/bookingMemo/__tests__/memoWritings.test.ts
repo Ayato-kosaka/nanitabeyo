@@ -9,6 +9,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { completionRequestOf, readBookingMemo, type BookingMemo, type MemoContext, type MemoKey } from "..";
+import { MAX_ALLERGY_LENGTH } from "../../ledger/commands";
 import { formatMinute, toInstant } from "../../serviceDate";
 import { SAMPLE_STORE } from "../../voice/sampleStore";
 
@@ -219,6 +220,15 @@ test("アレルギーの記載は、書き方によらず必ず確認の対象�
 		"そばアレルギーなし",
 	])
 		assert.ok(read(`明日19時 4名 鈴木様 ${words}`).rest.includes(words), words);
+});
+
+test("長いアレルギーの記載は、登録できる長さに収め、全文を申し送りに残す", () => {
+	const written = `アレルギー:${"確認中のため当日にご本人へ伺う件".repeat(9)}`;
+	const memo = read(`明日19時 4名 ${written}`);
+	const items = memo.allergies.state === "check" ? memo.allergies.value : [];
+	assert.equal(items.length, 1);
+	assert.equal(items[0].length, MAX_ALLERGY_LENGTH);
+	assert.deepEqual(memo.rest, [written]);
 });
 
 test("アレルギーや苦手な食材が人数の直後に続いても、人数を失わない", () => {
