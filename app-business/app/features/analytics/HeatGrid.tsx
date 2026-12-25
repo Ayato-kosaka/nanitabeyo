@@ -1,5 +1,5 @@
 import type { ReservationReport } from "@shared/contracts/analytics";
-import { useState } from "react";
+import { useState, type PointerEvent } from "react";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { weekdayNames } from "../../lib/time";
@@ -52,9 +52,17 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 	const textOf = (value: number) => `${figures.number(value, digits)}${common(`unit_${unit}`)}`;
 	// 昼と夜の間など、店舗が閉まっている時間は、列の間を空けて示す
 	const gapBefore = (index: number) => index > 0 && hours[index]! - hours[index - 1]! > 1;
+	// スマートフォンでは升が指より小さい。升を 1 つずつ押させず、指の下の升の値を続けて示す
+	const follow = ({ clientX, clientY }: PointerEvent) => {
+		const slot = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("[data-slot]")?.dataset.slot;
+		if (!slot) return;
+		const [weekday, hour, value] = slot.split(",").map(Number);
+		setActive({ weekday: weekday!, hour: hour!, value: value! });
+	};
 	return (
 		<>
-			<table className="w-full table-fixed border-separate border-spacing-[2px] text-sub max-md:text-badge">
+			{/* 縦は画面の送りに使い、横のなぞりだけを受け取る。touch-action は tbody には効かない */}
+			<table className="w-full table-fixed border-separate border-spacing-[2px] text-sub max-md:touch-pan-y max-md:text-badge max-md:select-none">
 				<caption className="sr-only">{t("slots")}</caption>
 				<thead>
 					<tr>
@@ -70,7 +78,8 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 						))}
 					</tr>
 				</thead>
-				<tbody onPointerLeave={() => setActive(null)}>
+				<tbody
+					{...(isPhone ? { onPointerDown: follow, onPointerMove: follow } : { onPointerLeave: () => setActive(null) })}>
 					{rows.map(({ weekday, cells }) => {
 						const day = weekdayNames(locale)[weekday]!;
 						return (
@@ -93,6 +102,23 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 									}
 									const level = heatLevel(value, step);
 									const isActive = active?.weekday === weekday && active.hour === hour;
+									const look = {
+										className: cx(
+											"relative flex h-10 w-full items-center justify-center rounded-[3px] after:absolute after:-inset-px max-md:h-7 md:pointer-coarse:h-tap",
+											level === 5 ? "text-(--on-heat-5)" : "text-ink",
+											isActive && "outline-2 -outline-offset-1 outline-ink",
+										),
+										style: { backgroundColor: `var(--heat-${level})` },
+									};
+									if (isPhone) {
+										return (
+											<td key={hour} data-slot={`${weekday},${hour},${value}`} className={cx("p-0", gap)}>
+												<span {...look}>
+													<span className="sr-only">{textOf(value)}</span>
+												</span>
+											</td>
+										);
+									}
 									return (
 										<td key={hour} className={cx("p-0", gap)}>
 											<button
@@ -106,15 +132,8 @@ export function HeatGrid({ report, show, figures }: { report: ReservationReport;
 													hour: common("hour", { n: hour }),
 													value: textOf(value),
 												})}
-												className={cx(
-													"relative flex h-10 w-full items-center justify-center rounded-[3px] after:absolute after:-inset-px max-md:h-7 md:pointer-coarse:h-tap",
-													level === 5 ? "text-(--on-heat-5)" : "text-ink",
-													isActive && "outline-2 -outline-offset-1 outline-ink",
-												)}
-												style={{ backgroundColor: `var(--heat-${level})` }}>
-												<span aria-hidden className="max-md:hidden">
-													{value > 0 && value < 0.5 ? t("lessThanOne") : figures.number(value)}
-												</span>
+												{...look}>
+												<span aria-hidden>{value > 0 && value < 0.5 ? t("lessThanOne") : figures.number(value)}</span>
 											</button>
 										</td>
 									);
