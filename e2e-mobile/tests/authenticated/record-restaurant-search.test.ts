@@ -36,6 +36,11 @@ describeAuthenticated("食べたを記録の店名検索 @authenticated", () => 
 	const myDishes = new MyDishesScreen();
 
 	beforeEach(async () => {
+		// #1579 iOS シミュレータの既定の現在地はサンフランシスコである。店名検索は現在地から
+		// 半径 1,500km を対象にするため、既定のままでは日本の店舗が 1 件も返らない
+		// （実測: https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/51637052430 ）。
+		// 現在地を取得できないときにアプリが使う地点（add-record.tsx の regionRef）と同じ東京駅に固定する。
+		if (device.getPlatform() === "ios") await device.setLocation(35.6812, 139.7671);
 		await launchAppWithSession({ as: "authenticated" });
 	});
 
@@ -69,9 +74,8 @@ describeAuthenticated("食べたを記録の店名検索 @authenticated", () => 
 	 *
 	 * ## 何を見るか
 	 *
-	 * dev の 62 万店はパイプライン製で `image_url` を持たない（#1780 で新規保存も
-	 * やめた）。したがって検索結果はほぼ全部が «画像の無い店» になり、
-	 * `RestaurantAvatar` の受け皿（`...-image-placeholder`）が描かれるはずである。
+	 * 画像を持たない店舗を店名で検索し、結果の行に `RestaurantAvatar` の代替アイコン
+	 * （`...-image-placeholder`）が表示されることを確認する。
 	 *
 	 * ⚠️ **この画面は Google を叩かない。** 店名検索は自社の
 	 * `GET /v1/restaurants/search`（#1416）で、Autocomplete も Text Search も
@@ -89,28 +93,24 @@ describeAuthenticated("食べたを記録の店名検索 @authenticated", () => 
 		await waitUntilVisible(searchInput, DEFAULT_TIMEOUT);
 
 		/*
-		  ⚠️ **語の選び方に意味がある。「ラーメン」ではいけない。**
+		  ⚠️ **検索する店舗名は、開発環境の初期データに含まれる架空の店舗から選ぶ。**
 
-		  当初は «dev の 62 万店はパイプライン製で画像を持たないから、何で検索しても
-		  画像なしが並ぶ» と考えたが、**実測で外れた**（run 33957116422 の
-		  スクリーンショットは «ラーメン» の結果 4 件が全部 画像あり）。
-		  店名検索は投稿のある店＝画像を持つ店を上位に返す。
+		  実在の店舗名に依存すると、開発環境のデータを入れ替えたときに検索結果が変わる。
+		  2026-12-24 に開発用の DB を分けた際、複製の対象は 10 地域の店舗とレビューの多い店舗に限られ
+		  （`scripts/dev-environment/copy-consumer-data.sh`）、それまで指定していた店舗名が
+		  0 件になった（run 51663991383 の画面は «No matching restaurants found»）。
 
-		  「8番ラーメン」は `scripts/db-checks/find_image_less_restaurant.py` が
-		  **image_url も dish_media も持たない**ことを dev で確認した店（14 店舗以上）。
+		  «見本酒場 駅前店» は `scripts/dev-environment/seed/shops.ts` が登録する店舗で、
+		  `restaurants.image_path` も、代わりに使われる投稿の写真も持たない。
+		  店舗の写真を登録しても、登録先は `restaurant_photos` なので、この画面の表示は変わらない。
 		*/
-		await element(searchInput).replaceText("8番ラーメン");
+		await element(searchInput).replaceText("見本酒場");
 
 		/*
 		  ⚠️ **結果が返るまで待つ。** ここを待たずに撮ると «検索中...» が写る
-		     （上のテストで実際にそうなった）。1 件目の受け皿が見えたら描画済みとみなす。
-		     dev のデータが変わって画像を持ってしまったら、ここで落ちて気付ける
-		     （そのときは上のスクリプトで別の店を探し直す）。
+		     （上のテストで実際にそうなった）。1 件目の代替アイコンが見えたら描画済みとみなす。
 		*/
-		await waitUntilVisible(
-			by.id("sns-import-eaten-restaurant-search-result-0-image-placeholder"),
-			DEFAULT_TIMEOUT,
-		);
+		await waitUntilVisible(by.id("sns-import-eaten-restaurant-search-result-0-image-placeholder"), DEFAULT_TIMEOUT);
 		await device.takeScreenshot("record-restaurant-search-no-image-placeholder");
 	});
 });

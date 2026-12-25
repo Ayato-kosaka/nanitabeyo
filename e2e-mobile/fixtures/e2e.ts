@@ -17,6 +17,7 @@ import {
 	type E2ESession,
 	type SessionOwner,
 } from "../utils/sessionEnv";
+import { disableAndroidSoftKeyboard } from "../utils/softKeyboard";
 import {
 	DEFAULT_TIMEOUT,
 	LAUNCH_TIMEOUT,
@@ -197,6 +198,7 @@ export async function launchAppWithSession(
 		await device.resetAppState();
 	}
 
+	disableAndroidSoftKeyboard();
 	await device.launchApp({
 		newInstance: true,
 		url,
@@ -242,6 +244,7 @@ export async function launchAppWithoutSession(opts: LaunchOptions = {}): Promise
 		await device.resetAppState();
 	}
 
+	disableAndroidSoftKeyboard();
 	await device.launchApp({
 		newInstance: true,
 		url,

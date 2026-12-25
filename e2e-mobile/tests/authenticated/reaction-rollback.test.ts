@@ -4,7 +4,7 @@ import { describeAuthenticated, device, launchAppWithSession, visibleNow, waitUn
 import { ResultScreen } from "../../screens/ResultScreen";
 import { SearchScreen } from "../../screens/SearchScreen";
 import { DishCategoriesScreen } from "../../screens/DishCategoriesScreen";
-import { disableNetwork, enableNetwork, isNetworkControlAvailable } from "../../utils/network";
+import { connectViaWifiOnly, disableNetwork, enableNetwork, isNetworkControlAvailable } from "../../utils/network";
 
 /**
  * ↩️ いいね / 保存の楽観更新が API 失敗時にロールバックされることのテスト（DAT-01 / #1501）
@@ -42,7 +42,8 @@ import { disableNetwork, enableNetwork, isNetworkControlAvailable } from "../../
  *
  * の 2 点を組で検証する。1 だけ・2 だけでは証拠にならない。
  *
- * ⚠️ 楽観更新の「一瞬反転している状態」は観測点にしない。通信断による失敗は即座に返るため、
+ * ⚠️ 楽観更新の「一瞬反転している状態」は観測点にしない。通信断による失敗は即座に返るため
+ * （アプリを `connectViaWifiOnly()` の後に起動した場合。理由は utils/network.ts）、
  * Detox は原理的にその窓を取り逃がす（tests/smoke/share-link.test.ts で 2 度 CI を赤くした教訓）。
  * 反転そのものは e2e-web 側（リクエストを保留して assert できる）で担保している。
  */
@@ -57,8 +58,10 @@ describeAuthenticated("いいね / 保存の失敗時ロールバック", () => 
 	// #1031 【バグ】beforeAll だと前のテストが残した画面状態を次が引き継ぎ、タップがオーバーレイに阻まれる。
 	// ログイン済みセッションの注入は匿名クォータを消費しないため、毎回「起動 → 検索 → 結果フィード」をやり直す
 	beforeEach(async () => {
-		await launchAppWithSession({ as: "authenticated" });
 		networkControllable = isNetworkControlAvailable();
+		// アプリの接続を Wi-Fi 上に限定する。起動した後では、確立済みの接続を移せない
+		if (networkControllable) await connectViaWifiOnly();
+		await launchAppWithSession({ as: "authenticated" });
 		if (!networkControllable) return;
 
 		await search.expectLoaded();
@@ -87,7 +90,7 @@ describeAuthenticated("いいね / 保存の失敗時ロールバック", () => 
 	 */
 	async function goOffline(): Promise<void> {
 		await device.disableSynchronization();
-		disableNetwork();
+		await disableNetwork();
 	}
 
 	/** iOS / adb 不在で skip するときの共通メッセージ */

@@ -83,7 +83,7 @@ describeJapaneseLocale("実体未着の料理メディアは結果フィード�
 		// `-active` を出すので一意に指せる（index は要らない）。
 		//
 		// ⚠️ 可視率は **既定の 75% ではなく実測にもとづく 60%** を要求する。
-		// このボタンの `getGlobalVisibleRect()` は **74%** しか無い（#1963）。
+		// このボタンの可視率は **74%** になる（カードを 0.85 倍で表示しているため。#1963）。
 		// ここが見たいのは «カードが描けていること» なので 60% で目的を満たす。
 		await waitUntilVisible(result.likeButton, DEFAULT_TIMEOUT, undefined, CARD_ACTION_VISIBLE_PERCENT);
 
