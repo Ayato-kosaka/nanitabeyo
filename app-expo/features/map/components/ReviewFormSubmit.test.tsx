@@ -116,6 +116,7 @@ const mockShowSnackbar = jest.fn();
 const mockDisclosure: { input: object } = { input: {} };
 jest.mock("@/features/rewards/components/PostCampaign", () => ({
 	usePostDisclosure: () => mockDisclosure,
+	PostCampaignNotice: () => null,
 	PostDisclosureFields: () => null,
 }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: mockShowSnackbar }) }));

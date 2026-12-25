@@ -99,12 +99,19 @@ export function RewardsView({
 							<Row
 								key={campaign.id}
 								title={campaign.restaurantName}
-								lines={[campaign.title, i18n.t("Rewards.until", { date: format.date(campaign.endsOn) })]}
+								lines={[
+									campaign.title,
+									i18n.t("Rewards.budget", {
+										amount: format.money(campaign.budgetMinor, campaign.currency),
+										date: format.date(campaign.endsOn),
+									}),
+								]}
 								onPress={() => onOpenRestaurant(campaign.restaurantId)}
 								testID="rewards-campaign"
 							/>
 						))}
 					</View>
+					<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.budgetNote")}</Text>
 				</Block>
 			) : null}
 			<Block title={i18n.t("Rewards.rules")}>

@@ -5,7 +5,7 @@
  * - 登録も報酬も無い人には、未払い報酬の額を見せない
  * - «PR» は、対価を受けた投稿にだけ表示し、選択すると理由を説明する
  */
-import type { MyRewards } from "@shared/contracts/ads";
+import type { MyRewards, OpenCampaign } from "@shared/contracts/ads";
 import { act } from "react";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
 import { PrBadge, PrButton } from "@/components/PrBadge";
@@ -50,11 +50,11 @@ const render = (element: React.ReactElement) => {
 	});
 	return tree.root;
 };
-const open = (rewards: MyRewards, onRegister = jest.fn()) =>
+const open = (rewards: MyRewards, onRegister = jest.fn(), campaigns: OpenCampaign[] = []) =>
 	render(
 		<RewardsView
 			rewards={rewards}
-			campaigns={[]}
+			campaigns={campaigns}
 			isRegistering={false}
 			onRegister={onRegister}
 			onOpenPost={jest.fn()}
@@ -123,6 +123,22 @@ describe("報酬の画面", () => {
 		expect(has(root, "rewards-carry")).toBe(false);
 		for (const text of ["3,200", "510", "2,690"]) expect(textsOf(root)).toContain(text);
 		expect(textsOf(root)).toMatch(/1.*15|15.*1/);
+	});
+
+	it("募集中の店舗には、広告原資の総額と終了日を表示する", () => {
+		const campaign = {
+			id: "c1",
+			restaurantId: "r1",
+			restaurantName: "見本酒場",
+			title: "冬の鍋",
+			message: null,
+			focusItems: [],
+			endsOn: "2027-01-30",
+			budgetMinor: 10_000,
+			currency: "JPY",
+		};
+		const root = open(rewardsOf(), jest.fn(), [campaign]);
+		expect(textsOf(root)).toContain("10,000");
 	});
 
 	it("振込の受け付けの前は、登録を終えた人に再度の登録を求めない", () => {

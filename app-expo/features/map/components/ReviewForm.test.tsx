@@ -136,8 +136,14 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 	useDishCategorySearch: () => ({ createDishCategoryVariant: jest.fn() }),
 }));
 jest.mock("@/hooks/useFileUploader", () => ({ useFileUploader: () => ({ uploadFile: jest.fn() }) }));
+// 募集の案内の中身は features/rewards の試験で見る。ここでは、いつ表示するかだけを見る
+const mockCampaignOffer: { value: object | null } = { value: null };
 jest.mock("@/features/rewards/components/PostCampaign", () => ({
-	usePostDisclosure: () => ({ input: {} }),
+	usePostDisclosure: () => ({ input: {}, offer: mockCampaignOffer.value }),
+	PostCampaignNotice: () => {
+		const { createElement } = jest.requireActual<typeof import("react")>("react");
+		return createElement("campaign-notice", { testID: "post-campaign" });
+	},
 	PostDisclosureFields: () => null,
 }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
@@ -699,6 +705,21 @@ describe("#1375 ReviewForm のメディア選択モード", () => {
 		expect(selectMedia).not.toHaveBeenCalled();
 		expect(tree.root.findAllByProps({ testID: "review-add-photo-placeholder" }).length).toBeGreaterThan(0);
 		expect(tree.root.findAllByProps({ testID: "review-comment-input" })).toHaveLength(0);
+	});
+
+	it("募集中の店舗であることを、料理と写真を選ぶ前から案内する。写真なしに決めた後は出さない", () => {
+		const isShown = () => tree.root.findAll((node) => node.props?.testID === "post-campaign").length > 0;
+		mount({ mediaPickerMode: "manual", allowNoMedia: true });
+		expect(isShown()).toBe(false);
+		act(() => tree.unmount());
+		mockCampaignOffer.value = { account: "active", campaign: { id: "campaign-1" } };
+		mount({ mediaPickerMode: "manual", allowNoMedia: true });
+		expect(isShown()).toBe(true);
+		chooseDishCategory();
+		expect(isShown()).toBe(true);
+		act(() => pressableWithTestID("review-skip-photo").props.onPress());
+		expect(isShown()).toBe(false);
+		mockCampaignOffer.value = null;
 	});
 
 	it("写真を «選ばない» と決めると、そこで初めて入力欄が出る", () => {

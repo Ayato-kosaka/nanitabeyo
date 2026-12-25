@@ -440,9 +440,11 @@ describe('投稿者の参加と PR', () => {
       restaurantId,
       restaurantName: '募集する店',
       endsOn: addDays(today, 14),
+      // 店舗の総額だけを示す。分配の上限や、投稿者ごとの見込み額は送らない
+      budgetMinor: BUDGET,
+      currency: 'JPY',
     });
-    // 額は約束になるので、投稿者には送らない
-    expect(JSON.stringify(open)).not.toContain(String(BUDGET));
+    expect(JSON.stringify(open)).not.toMatch(/poolMinor|chargeMinor|Rate/);
     const newcomer = createTestUser();
     const offerTo = async (user: TestUser) =>
       ok(
@@ -494,6 +496,26 @@ describe('投稿者の参加と PR', () => {
     expect((await read(id)).posts).toBe(1);
     expect((await creator.rewards()).items).toMatchObject([
       { dishMediaId: joined, state: 'running', amountMinor: null },
+    ]);
+  });
+
+  it('募集の一覧は終了日の近い順に並び、広告原資の額では変わらない', async () => {
+    const operator = await createOperator();
+    const small = await openCampaign(operator);
+    ({ created: store, id: restaurantId } = await openStore());
+    const large = await openCampaign(operator, {
+      budgetMinor: BUDGET * 10,
+      endsOn: addDays(today, 20),
+    });
+    await start(large.id);
+    const guest = api.caller({});
+    const { items } = ok(
+      await guest<OpenCampaignList>('get', '/v1/post-campaigns'),
+    );
+    const mine = items.filter(({ id }) => [small.id, large.id].includes(id));
+    expect(mine.map(({ budgetMinor }) => budgetMinor)).toEqual([
+      BUDGET,
+      BUDGET * 10,
     ]);
   });
 

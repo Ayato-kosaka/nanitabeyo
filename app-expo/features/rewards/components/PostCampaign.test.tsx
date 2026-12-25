@@ -2,13 +2,18 @@
  * #2197 投稿の画面での、募集への参加と自己申告。
  *
  * - 募集の id を送るのは、受け取りの登録があり、画面に案内を表示した投稿だけ（案内を見ないまま PR と表示しない）
+ * - 案内は、撮影・選択の前から表示し、店舗の広告原資の総額を示す
  * - 報酬を受け取らないことを選べる
  * - 案内を読み込めないときも、投稿は通常どおりできる
  */
 import type { RestaurantCampaign } from "@shared/contracts/ads";
 import { act } from "react";
 import TestRenderer from "react-test-renderer";
-import { PostDisclosureFields, usePostDisclosure } from "@/features/rewards/components/PostCampaign";
+import {
+	PostCampaignNotice,
+	PostDisclosureFields,
+	usePostDisclosure,
+} from "@/features/rewards/components/PostCampaign";
 
 jest.mock("@/hooks/useHaptics", () => ({
 	useHaptics: () => ({ selectionChanged: jest.fn(), lightImpact: jest.fn(), mediumImpact: jest.fn() }),
@@ -31,13 +36,20 @@ const offer = (extra: Partial<RestaurantCampaign> = {}): RestaurantCampaign => (
 		message: "鍋の写真を投稿してください。",
 		focusItems: ["牡蠣の土手鍋"],
 		endsOn: "2027-01-30",
+		budgetMinor: 10_000,
+		currency: "JPY",
 	},
 	...extra,
 });
 let latest!: ReturnType<typeof usePostDisclosure>;
-function Harness({ isNewPost = true }: { isNewPost?: boolean }) {
-	latest = usePostDisclosure("restaurant-1", isNewPost);
-	return isNewPost ? <PostDisclosureFields {...latest} /> : null;
+function Harness({ canPost = true, isNewPost = true }: { canPost?: boolean; isNewPost?: boolean }) {
+	latest = usePostDisclosure("restaurant-1", { canPost, isNewPost });
+	return (
+		<>
+			<PostCampaignNotice offer={latest.offer} />
+			{isNewPost ? <PostDisclosureFields {...latest} /> : null}
+		</>
+	);
 }
 const open = async (element = <Harness />) => {
 	let tree!: TestRenderer.ReactTestRenderer;
@@ -62,6 +74,15 @@ it("受け取りの登録がある人は募集に参加し、報酬を受け取�
 	expect(latest.input).toEqual({ campaign: { id: "campaign-1", isOptedOut: true } });
 });
 
+it("写真を選ぶ前から案内し、店舗の広告原資の総額を表示する。選ぶまでは何も送らない", async () => {
+	mockOf.mockResolvedValue(offer());
+	const root = await open(<Harness isNewPost={false} />);
+	expect(has(root, "post-campaign")).toBe(true);
+	const [budget] = root.findAllByProps({ testID: "post-campaign-budget" });
+	expect([budget!.props.children].flat().join("")).toContain("10,000");
+	expect(latest.input).toEqual({});
+});
+
 it("登録が無い人には案内だけを表示し、募集の id を送らない。無料の提供の申告はできる", async () => {
 	mockOf.mockResolvedValue(offer({ account: "none" }));
 	const root = await open();
@@ -80,7 +101,7 @@ it("案内を読み込めないときは、通常の投稿として扱う", asyn
 });
 
 it("既存の写真を使う記録と、ログインしていない人では、募集を問い合わせない", async () => {
-	await open(<Harness isNewPost={false} />);
+	await open(<Harness canPost={false} isNewPost={false} />);
 	mockUser.value = null;
 	await open();
 	expect(mockOf).not.toHaveBeenCalled();

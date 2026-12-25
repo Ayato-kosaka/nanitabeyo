@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { useBookingFormat } from "@/features/booking/lib/format";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
 import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
@@ -15,12 +16,16 @@ export type PostDisclosureInput = { campaign?: PostCampaignInput; isSponsored?: 
 /**
  * 新しい写真・動画を投稿するときの、募集への参加と自己申告。
  *
- * 【設計】案内を見ないまま PR と表示されることが無いよう、募集の id は、この画面に案内を出した投稿だけが送る。
+ * 【設計】案内を見ないまま参加することが無いよう、募集の id は、この画面に案内を出した投稿だけが送る。
+ * 案内は、撮影・選択の前から表示する（`canPost`）。送るのは、新しい写真・動画がある投稿だけ（`isNewPost`）。
  */
-export function usePostDisclosure(restaurantId: string | undefined, isNewPost: boolean) {
+export function usePostDisclosure(
+	restaurantId: string | undefined,
+	{ canPost, isNewPost }: { canPost: boolean; isNewPost: boolean },
+) {
 	const { user } = useAuth();
 	const api = useRewardsApi();
-	const isReady = isNewPost && restaurantId !== undefined && user !== null && !isGuestUser(user);
+	const isReady = canPost && restaurantId !== undefined && user !== null && !isGuestUser(user);
 	// 読めないときは案内を出さず、通常の投稿として扱う
 	const { data } = useLoad(isReady ? `campaign:${restaurantId}` : null, (signal) =>
 		api.ofRestaurant(restaurantId!, signal),
@@ -31,50 +36,68 @@ export function usePostDisclosure(restaurantId: string | undefined, isNewPost: b
 	const canEarn = offer?.campaign != null && offer.account === "active";
 	const campaignId = canEarn ? offer.campaign!.id : null;
 	const input = useMemo<PostDisclosureInput>(
-		() => ({
-			...(campaignId && { campaign: { id: campaignId, isOptedOut } }),
-			...(isSponsored && { isSponsored }),
-		}),
-		[campaignId, isOptedOut, isSponsored],
+		() =>
+			isNewPost
+				? {
+						...(campaignId && { campaign: { id: campaignId, isOptedOut } }),
+						...(isSponsored && { isSponsored }),
+					}
+				: {},
+		[isNewPost, campaignId, isOptedOut, isSponsored],
 	);
 	return { offer, canEarn, isOptedOut, setIsOptedOut, isSponsored, setIsSponsored, input };
 }
 
+/** 店舗を選んだ後、撮影の前に表示する案内。募集中の店舗であることと、店舗の広告原資の総額を示す */
+export function PostCampaignNotice({ offer }: { offer: RestaurantCampaign | null }) {
+	const styles = useThemedStyles(createStyles);
+	const format = useBookingFormat();
+	const campaign = offer?.campaign;
+	if (!campaign) return null;
+	return (
+		<View style={styles.card} testID="post-campaign">
+			<Text style={styles.title} accessibilityRole="header">
+				{i18n.t("Rewards.joinTitle")}
+			</Text>
+			<Text style={styles.budget} testID="post-campaign-budget">
+				{i18n.t("Rewards.budget", {
+					amount: format.money(campaign.budgetMinor, campaign.currency),
+					date: format.date(campaign.endsOn),
+				})}
+			</Text>
+			{campaign.message ? <Text style={styles.message}>{campaign.message}</Text> : null}
+			{campaign.focusItems.length > 0 ? (
+				<Text style={styles.body}>
+					{i18n.t("Rewards.joinFocus", { items: campaign.focusItems.join(i18n.t("Booking.listSeparator")) })}
+				</Text>
+			) : null}
+			<Text style={styles.body}>
+				{i18n.t(offer.account === "active" ? "Rewards.joinBody" : "Rewards.joinUnregistered")}
+			</Text>
+			<Text style={styles.note}>{i18n.t("Rewards.budgetNote")}</Text>
+		</View>
+	);
+}
+
+/** 投稿の直前に確認する、報酬の受け取りの選択と、無償の提供などの申告 */
 export function PostDisclosureFields({
-	offer,
 	canEarn,
 	isOptedOut,
 	setIsOptedOut,
 	isSponsored,
 	setIsSponsored,
-}: Omit<ReturnType<typeof usePostDisclosure>, "input"> & { offer: RestaurantCampaign | null }) {
+}: Omit<ReturnType<typeof usePostDisclosure>, "input" | "offer">) {
 	const styles = useThemedStyles(createStyles);
-	const campaign = offer?.campaign;
 	return (
 		<View style={styles.fields} testID="post-disclosure">
-			{campaign ? (
-				<View style={styles.card} testID="post-campaign">
-					<Text style={styles.title} accessibilityRole="header">
-						{i18n.t("Rewards.joinTitle")}
-					</Text>
-					{campaign.message ? <Text style={styles.message}>{campaign.message}</Text> : null}
-					{campaign.focusItems.length > 0 ? (
-						<Text style={styles.body}>
-							{i18n.t("Rewards.joinFocus", { items: campaign.focusItems.join(i18n.t("Booking.listSeparator")) })}
-						</Text>
-					) : null}
-					<Text style={styles.body}>{i18n.t(canEarn ? "Rewards.joinBody" : "Rewards.joinUnregistered")}</Text>
-					{canEarn ? (
-						<SettingsToggleItem
-							label={i18n.t("Rewards.joinToggle")}
-							description={isOptedOut ? i18n.t("Rewards.joinOff") : undefined}
-							value={!isOptedOut}
-							onValueChange={(isOn) => setIsOptedOut(!isOn)}
-							isLast
-							testID="post-campaign-toggle"
-						/>
-					) : null}
-				</View>
+			{canEarn ? (
+				<SettingsToggleItem
+					label={i18n.t("Rewards.joinToggle")}
+					description={isOptedOut ? i18n.t("Rewards.joinOff") : undefined}
+					value={!isOptedOut}
+					onValueChange={(isOn) => setIsOptedOut(!isOn)}
+					testID="post-campaign-toggle"
+				/>
 			) : null}
 			<SettingsToggleItem
 				label={i18n.t("Rewards.declare")}
@@ -90,9 +113,11 @@ export function PostDisclosureFields({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		fields: { gap: 8 },
+		fields: {},
 		card: { gap: 6, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: c.borderNeutral },
 		title: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
 		message: { fontSize: 14, lineHeight: 21, color: c.textPrimaryAlt },
+		budget: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textPrimaryAlt },
 		body: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
+		note: { fontSize: 12, lineHeight: 18, color: c.textSecondary },
 	});

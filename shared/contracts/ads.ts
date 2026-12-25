@@ -172,7 +172,7 @@ export type PayoutBatches = { items: PayoutBatch[]; money: AdsMoneyMode };
 
 // ---- 投稿者 ----
 
-/** 店舗を選んだとき・募集の一覧で見せる内容。報酬の金額は約束になるため送らない */
+/** 店舗を選んだとき・募集の一覧で見せる内容。投稿者ごとの見込み額は約束になるため送らず、店舗の総額だけを示す */
 export type OpenCampaign = {
 	id: string;
 	restaurantId: string;
@@ -181,6 +181,9 @@ export type OpenCampaign = {
 	message: string | null;
 	focusItems: string[];
 	endsOn: string;
+	/** 店舗がこの募集に使う広告原資の総額 */
+	budgetMinor: number;
+	currency: string;
 };
 export type OpenCampaignList = { items: OpenCampaign[] };
 /** 投稿の画面で案内する募集と、本人の登録の状態。店舗の関係者は対象外のため、campaign は null になる */

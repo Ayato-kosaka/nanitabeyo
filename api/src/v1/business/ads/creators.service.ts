@@ -36,7 +36,7 @@ export class CreatorsService {
     private readonly money: AdsMoney,
   ) {}
 
-  /** 募集中のもの。並び順は終わりの近い順だけで、予算の額では変えない */
+  /** 募集中のもの。並び順は終了日の近い順だけで、広告原資の額では変えない */
   async open(restaurantId?: string): Promise<OpenCampaignList> {
     const { db } = this.transaction;
     if (!(await hasBusinessStores(db))) return { items: [] };
@@ -71,6 +71,8 @@ export class CreatorsService {
           .filter(({ id }) => row.focus_menu_item_ids.includes(id))
           .map(({ name }) => name),
         endsOn: lastDateOf(row.ends_at, row.stores.timezone),
+        budgetMinor: Number(row.budget_minor),
+        currency: row.currency,
       })),
     };
   }
