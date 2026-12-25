@@ -76,46 +76,62 @@ export function ContactStep({
 				/>
 			) : null}
 			<OrderSummary course={course} partySize={hold.partySize} />
-			<LegalLine />
 		</>
 	);
 }
 
-/** 確定のボタンを押す直前に、何を予約するのかと金額を示す */
+/** 何を予約するのか。合計額は、確定のボタンの直上に示す（`SubmitNote`） */
 function OrderSummary({ course, partySize }: { course: GuestCourse | null; partySize: number }) {
 	const styles = useThemedStyles(createStyles);
 	const { money } = useBookingFormat();
 	const price = course && coursePrice(course, partySize);
-	const row = (label: string, value: string | null, isTotal?: boolean) => (
+	const priceText =
+		price &&
+		(course.priceUnit === "person"
+			? i18n.t("Booking.unitPrice", { price: money(price.unitAmount, price.currency), n: price.quantity })
+			: i18n.t("Booking.priceGroup", { price: money(price.unitAmount, price.currency) }));
+	return (
+		<Block icon={ReceiptText} title={i18n.t("Booking.summaryTitle")} testID="booking-order">
+			{course ? (
+				<OrderRow label={course.name} value={priceText} />
+			) : (
+				<Text {...localeTextProps(i18n.locale, styles.text)}>{i18n.t("Booking.seatOnly")}</Text>
+			)}
+		</Block>
+	);
+}
+
+function OrderRow({ label, value, isTotal }: { label: string; value: string | null; isTotal?: boolean }) {
+	const styles = useThemedStyles(createStyles);
+	return (
 		<View style={styles.orderRow}>
 			<Text {...localeTextProps(i18n.locale, styles.orderLabel)}>{label}</Text>
 			{value ? <Text style={[styles.orderValue, isTotal && styles.orderTotal]}>{value}</Text> : null}
 		</View>
 	);
+}
+
+/**
+ * 確定のボタンの直上に固定する、合計額と規約への同意の文。
+ *
+ * #2236 【設計】ボタンは画面の下に固定しているため、入力の後ろに置くと、金額と同意の文を見ないまま確定できる。
+ */
+export function SubmitNote({ course, partySize }: { course: GuestCourse | null; partySize: number }) {
+	const { money } = useBookingFormat();
+	const price = course && coursePrice(course, partySize);
 	return (
-		<Block icon={ReceiptText} title={i18n.t("Booking.summaryTitle")} testID="booking-order">
-			{!course ? (
-				<Text {...localeTextProps(i18n.locale, styles.text)}>{i18n.t("Booking.seatOnly")}</Text>
-			) : (
-				<View style={styles.order}>
-					{row(
-						course.name,
-						!price
-							? null
-							: course.priceUnit === "person"
-								? i18n.t("Booking.unitPrice", { price: money(price.unitAmount, price.currency), n: price.quantity })
-								: i18n.t("Booking.priceGroup", { price: money(price.unitAmount, price.currency) }),
-					)}
-					{price
-						? row(
-								i18n.t("Booking.total"),
-								i18n.t("Booking.taxIncluded", { price: money(price.total, price.currency) }),
-								true,
-							)
-						: null}
+		<>
+			{price ? (
+				<View testID="booking-total">
+					<OrderRow
+						label={i18n.t("Booking.total")}
+						value={i18n.t("Booking.taxIncluded", { price: money(price.total, price.currency) })}
+						isTotal
+					/>
 				</View>
-			)}
-		</Block>
+			) : null}
+			<LegalLine />
+		</>
 	);
 }
 
@@ -169,13 +185,13 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		person: { gap: 20 },
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		order: { gap: 8 },
 		orderRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
 		orderLabel: { flexShrink: 1, fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		orderValue: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
+		// 「￥6,000 × 2名」のような式を、途中で改行しない
+		orderValue: { flexShrink: 0, fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
 		orderTotal: { fontSize: 16, lineHeight: 23, fontWeight: "700", color: c.textStrong },
 		policyToggle: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, marginVertical: -11 },
 		policyLabel: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong, textDecorationLine: "underline" },
-		legal: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
+		legal: { fontSize: 12, lineHeight: 18, color: c.textSecondary },
 		link: { color: c.textPrimaryAlt, textDecorationLine: "underline" },
 	});

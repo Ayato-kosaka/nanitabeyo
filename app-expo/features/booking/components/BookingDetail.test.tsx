@@ -5,6 +5,7 @@
  * - 予約した直後の人に «来店の予定» を尋ねない
  * - カードの手続きは、アプリでは予約に続けて 1 回だけ開く
  * - キャンセル料を表示するまで、キャンセルは確定できない
+ * - 遅刻の連絡は、時間を選択しただけでは送信しない
  */
 import type { GuestReservation } from "@shared/contracts/guestBooking";
 import type { ReminderReply } from "@shared/domain/guestNotice";
@@ -92,7 +93,9 @@ const reconfirm = jest.fn(() => Promise.resolve());
 const cancel = jest.fn();
 const cancelPreview = jest.fn();
 const coupon = jest.fn();
+const late = jest.fn(() => Promise.resolve());
 const api = {
+	late,
 	reconfirm,
 	cancel,
 	cancelPreview,
@@ -395,5 +398,33 @@ describe("予約に付いたクーポン（#2236）", () => {
 		coupon.mockResolvedValue(attached(state, reason));
 		await open(bookingOf());
 		expect(has("booking-coupon")).toBe(isShown);
+	});
+});
+
+describe("遅刻の連絡", () => {
+	const press = (testID: string) =>
+		act(async () => {
+			const [button] = screen!.root.findAll(
+				({ props }) => props.testID === testID && typeof props.onPress === "function",
+			);
+			button!.props.onPress();
+		});
+	const today = { startMs: Date.now() + HOUR / 2, endMs: Date.now() + 2 * HOUR, canChange: false, canCancel: false };
+
+	it("時間を選択しただけでは送信しない。選び直した後、ボタンを押すと 1 回だけ送信する", async () => {
+		await open(bookingOf(today));
+		expect(has("booking-late-send")).toBe(false);
+		await press("booking-late-10");
+		await press("booking-late-20");
+		expect(late).not.toHaveBeenCalled();
+		await press("booking-late-send");
+		expect(late.mock.calls).toEqual([["t", 20]]);
+		expect(has("booking-late-send")).toBe(false);
+	});
+
+	it("送信済みの時間を選択しても、同じ連絡を繰り返し送信できない", async () => {
+		await open(bookingOf({ ...today, lateMinutes: 10 }));
+		await press("booking-late-10");
+		expect(has("booking-late-send")).toBe(false);
 	});
 });

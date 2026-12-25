@@ -50,7 +50,8 @@ export const manageMessages = defineMessages(
 		late: "遅れる場合",
 		lateMinutes: "{n}分",
 		lateSent: "{n}分ほど遅れると、お店に連絡しました。",
-		lateChoose: "遅れる時間を選択すると、お店に連絡します。",
+		lateChoose: "遅れる時間を選択してください。",
+		lateSend: "{n}分遅れるとお店に連絡する",
 
 		changeTitle: "日時・人数の変更",
 		changeNow: "現在の予約",
@@ -137,7 +138,8 @@ export const manageMessages = defineMessages(
 		late: "Running late?",
 		lateMinutes: "{n} min",
 		lateSent: "We've told the restaurant you'll be about {n} minutes late.",
-		lateChoose: "How late will you be? We'll pass this on to the restaurant.",
+		lateChoose: "Choose how late you will be.",
+		lateSend: "Tell the restaurant I'll be {n} min late",
 
 		changeTitle: "Change your booking",
 		changeNow: "Now",
@@ -225,7 +227,8 @@ export const manageMessages = defineMessages(
 			late: "可能會遲到嗎？",
 			lateMinutes: "{n} 分鐘",
 			lateSent: "已告知餐廳您約晚 {n} 分鐘到。",
-			lateChoose: "大約會晚多久？會直接轉告餐廳。",
+			lateChoose: "請選擇會晚多久。",
+			lateSend: "告知餐廳會晚 {n} 分鐘",
 
 			changeTitle: "變更訂位",
 			changeNow: "目前",
@@ -312,7 +315,8 @@ export const manageMessages = defineMessages(
 			late: "可能会迟到吗？",
 			lateMinutes: "{n} 分钟",
 			lateSent: "已告知餐厅您约晚 {n} 分钟到。",
-			lateChoose: "大约会晚多久？会直接转告餐厅。",
+			lateChoose: "请选择会晚多久。",
+			lateSend: "告知餐厅会晚 {n} 分钟",
 
 			changeTitle: "更改预订",
 			changeNow: "目前",
@@ -399,7 +403,8 @@ export const manageMessages = defineMessages(
 			late: "늦을 것 같나요?",
 			lateMinutes: "{n}분",
 			lateSent: "{n}분 정도 늦는다고 매장에 전했습니다.",
-			lateChoose: "얼마나 늦나요? 매장에 그대로 전해 드립니다.",
+			lateChoose: "늦는 시간을 선택해 주세요.",
+			lateSend: "{n}분 늦는다고 매장에 알리기",
 
 			changeTitle: "예약 변경",
 			changeNow: "지금 예약",

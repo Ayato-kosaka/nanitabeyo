@@ -59,6 +59,9 @@ async function shoot(page: Page, name: string): Promise<void> {
 	await test.info().attach(name, { body, contentType: "image/png" });
 	await page.setViewportSize(size);
 }
+/** 1 行に収まらない名称には、文節の位置で改行が入る。改行の位置によらず一致させる */
+const nameOf = (name: string) =>
+	new RegExp([...name].map((char) => char.replace(/[.*+?^${}()|[\]\\]/, "\\$&")).join("\\s*"));
 /** どの幅・言語でも、横にはみ出さない */
 const expectNoOverflow = async (page: Page) =>
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -153,6 +156,22 @@ test("予約の途中で戻ると 1 段階ずつ戻り、入力を保持する�
 	await expect.poll(() => releases().length).toBe(1);
 });
 
+test("連絡先の画面で再読み込みした後も、戻る操作は 1 回で効く", async ({ page }) => {
+	await mockBooking(page, { hasPhotos: true });
+	await page.goto(storePath());
+	await openReserve(page);
+	await pickTime(page);
+	await last(page, "booking-next").click();
+	await expect(last(page, "booking-submit")).toBeVisible();
+
+	// 確保した席は引き継がないため、日時の選択からやり直す
+	await page.reload();
+	await expect(last(page, "booking-days")).toBeVisible({ timeout: 30_000 });
+	await page.waitForTimeout(1_000);
+	await page.goBack();
+	await expect(page).toHaveURL(new RegExp(`/restaurant/${BOOKING_RESTAURANT_ID}$`));
+});
+
 test("ネット予約の停止中は、理由と「電話で予約する」を表示する", async ({ page }) => {
 	await mockBooking(page, { hasPhotos: true, isPaused: true });
 	await page.goto(storePath());
@@ -171,7 +190,7 @@ test("店舗提案の特典の行は条件の中身を書き、押すとクー�
 	await page.goto(`/ja-JP/search/dish-categories?searchParams=${encodeURIComponent(JSON.stringify(SEARCH))}`);
 	await page.getByTestId("dish-categories-choose-button").first().click({ timeout: 30_000 });
 	const benefit = page.getByTestId("dish-media-benefit-active");
-	await expect(benefit).toHaveText("ビール1杯無料（￥3,000以上）", { timeout: 30_000 });
+	await expect(benefit).toHaveText("クーポンビール1杯無料会計￥3,000以上（税込）", { timeout: 30_000 });
 	expect((await benefit.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
 
 	await benefit.click();
@@ -277,7 +296,7 @@ for (const { name, scene, locale, isDark, width } of LOOKS) {
 		await mockBooking(page, scene);
 		await page.goto(storePath(locale));
 		await expect(last(page, "restaurant-detail-reserve-button")).toBeVisible({ timeout: 30_000 });
-		await expect(page.getByText(scene.storeName ?? STORE_NAME).first()).toBeVisible();
+		await expect(page.getByText(nameOf(scene.storeName ?? STORE_NAME)).first()).toBeVisible();
 		await expectNoOverflow(page);
 		await shoot(page, `look-${name}-store`);
 		await page.goto(`${storePath(locale)}/reserve`);

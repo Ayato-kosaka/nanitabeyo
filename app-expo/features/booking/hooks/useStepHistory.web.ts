@@ -13,6 +13,13 @@ const entryOf = () => window.history.state as Entry;
  */
 const stamp = (steps: readonly string[]) =>
 	window.history.replaceState({ ...entryOf(), bookingSteps: steps }, "", window.location.href);
+/**
+ * 途中の画面で再読み込みされた場合の、再読み込みの前の履歴。
+ *
+ * #2236 【バグ】再読み込みの後は最初の画面を表示するが、履歴には途中の画面が残り、次の「戻る」を押しても何も変わらなかった。
+ * expo-router は起動の直後に履歴の中身を書き直すため、このファイルを読み込んだ時点で控える。使うのは 1 回だけ
+ */
+let reloaded = typeof window === "undefined" ? null : { entry: entryOf(), href: window.location.href };
 /** popstate が届かない場合に、手続きを止めない上限 */
 const REWIND_MS = 500;
 
@@ -67,7 +74,7 @@ export function useStepHistory<S extends string>({
 	useEffect(() => {
 		isLeft.current = false;
 		// 途中の画面から始める場合（通知の「キャンセルする」など）も、最初の画面へ戻れるようにする
-		push([now.current[0]], now.current);
+		const begin = () => push([now.current[0]], now.current);
 		const onPop = (event: PopStateEvent) => {
 			// `history.state` は、先に動く expo-router の処理が書き直した後の値になる（Chrome は capture を優先しない）
 			const entry = event.state as Entry;
@@ -83,11 +90,24 @@ export function useStepHistory<S extends string>({
 			else show(next);
 		};
 		window.addEventListener("popstate", onPop, { capture: true });
+		const { entry, href } = reloaded ?? {};
+		reloaded = null;
+		const leftover = href === window.location.href ? (entry?.bookingSteps?.length ?? 1) - 1 : 0;
+		if (leftover > 0) {
+			const id = entryOf()?.id;
+			routeId.current = entry?.id;
+			void rewind(leftover).then(() => {
+				if (isLeft.current) return;
+				// 移った先の履歴には、再読み込みの前の識別子が残っている
+				window.history.replaceState({ ...entryOf(), id }, "", window.location.href);
+				begin();
+			});
+		} else begin();
 		return () => {
 			isLeft.current = true;
 			window.removeEventListener("popstate", onPop, { capture: true });
 		};
-	}, [navigation, push, show]);
+	}, [navigation, push, rewind, show]);
 
 	const open = useCallback(
 		(...steps: S[]) => {

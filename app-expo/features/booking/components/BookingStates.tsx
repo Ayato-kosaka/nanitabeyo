@@ -173,14 +173,16 @@ export function BookingClosed({
 	const call = useCallStore();
 	const isPaused = page.state === "paused";
 	// 電話番号の無い店舗では、電話を案内しない
-	const notes = isPaused
-		? [
-				page.pausedUntilMs === null
-					? null
-					: i18n.t("Booking.pausedUntil", { time: format.moment(page.pausedUntilMs, page.timeZone) }),
-				page.storePhone ? i18n.t("Booking.pausedBody") : null,
-			].filter((note) => note !== null)
-		: [i18n.t("Booking.offBody")];
+	const notes = (
+		isPaused
+			? [
+					page.pausedUntilMs === null
+						? null
+						: i18n.t("Booking.pausedUntil", { time: format.moment(page.pausedUntilMs, page.timeZone) }),
+					page.storePhone ? i18n.t("Booking.pausedBody") : null,
+				]
+			: [page.storePhone ? i18n.t("Booking.offBody") : null]
+	).filter((note) => note !== null);
 	return (
 		<BookingFrame
 			title={title}

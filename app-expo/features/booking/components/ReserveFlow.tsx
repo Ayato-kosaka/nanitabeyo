@@ -29,7 +29,7 @@ import { useAuth } from "@/contexts/AuthProvider";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { BookingFrame } from "@/features/booking/components/BookingFrame";
 import { firstError, type Focus } from "@/features/booking/components/ContactForm";
-import { ContactStep, needsAgreement, submitLabelOf } from "@/features/booking/components/ContactStep";
+import { ContactStep, needsAgreement, SubmitNote, submitLabelOf } from "@/features/booking/components/ContactStep";
 import { CouponPicker } from "@/features/booking/components/Coupons";
 import { CourseStep } from "@/features/booking/components/CourseStep";
 import { HoldBar } from "@/features/booking/components/HoldBar";
@@ -408,13 +408,16 @@ export function ReserveFlow({
 			/>
 		),
 		contact: hold ? (
-			<SubmitButton
-				label={submitLabelOf(hold)}
-				onPress={submit}
-				isBusy={isBusy}
-				isDisabled={isOver}
-				testID="booking-submit"
-			/>
+			<>
+				<SubmitNote course={course} partySize={hold.partySize} />
+				<SubmitButton
+					label={submitLabelOf(hold)}
+					onPress={submit}
+					isBusy={isBusy}
+					isDisabled={isOver}
+					testID="booking-submit"
+				/>
+			</>
 		) : null,
 		wait: (
 			<SubmitButton

@@ -99,6 +99,12 @@ const createStyles = (c: Palette) =>
 		detail: { fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
 		left: { flexShrink: 1, fontSize: 13, lineHeight: 20, color: c.textSecondary },
 		leftShort: { fontWeight: "700", color: c.warningText },
-		link: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+		link: {
+			minWidth: 44,
+			minHeight: 44,
+			justifyContent: "center",
+			alignItems: "flex-end",
+			paddingHorizontal: 4,
+		},
 		linkText: { fontSize: 14, fontWeight: "600", color: c.brand },
 	});

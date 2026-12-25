@@ -431,7 +431,9 @@ it("コースを選ぶと、確定の直前に、コース名・人数分の合�
 	flow.calls.changeHold.mockResolvedValue({ ...(await flow.calls.hold.mock.results[0]!.value) });
 	await flow.press("booking-next");
 	expect(words("booking-hold-choice")).toContain("季節のコース");
-	expect(words("booking-order")).toMatch(/季節のコース[\s\S]*9,000/);
+	expect(words("booking-order")).toContain("季節のコース");
+	// 合計額と規約への同意の文は、画面の下に固定したボタンの直上に置く
+	expect(words("booking-total")).toContain("9,000");
 });
 
 it("クーポンを読めなくても、予約はできる。クーポンの無い店では何も出さない", async () => {

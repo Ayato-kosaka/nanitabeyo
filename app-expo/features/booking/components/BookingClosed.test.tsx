@@ -74,3 +74,10 @@ it("アラビア語では、電話番号の前に、左から右の順に固定�
 	i18n.locale = "ja-JP";
 	expect(textOf({ storePhone: "+81300001234" })).not.toContain("\u200e");
 });
+
+it("受け付けていない店舗に電話番号が無い場合は、店舗への連絡を案内しない（連絡する手段が画面に無いため）", () => {
+	i18n.locale = "ja-JP";
+	expect(textOf({ state: "off" })).toContain("ネット予約は受け付けていません");
+	expect(textOf({ state: "off" })).not.toContain("ご連絡ください");
+	expect(textOf({ state: "off", storePhone: "+81300001234" })).toContain("店舗へ直接ご連絡ください");
+});
