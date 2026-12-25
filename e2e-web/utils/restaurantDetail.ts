@@ -145,6 +145,7 @@ function buildProfile(withPhone: boolean): GetRestaurantProfileResponse {
 		links: [],
 		mapCenter: { lat: 35.681236, lng: 139.767125 },
 		isManagedByStore: false,
+		isClosed: false,
 	};
 }
 

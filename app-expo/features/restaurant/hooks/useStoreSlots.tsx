@@ -147,6 +147,7 @@ export function useStoreSlots(
 		lightImpact,
 		logFrontendEvent,
 		router,
+		setPicked,
 		styles.paused,
 	]);
 	return { slots, isSettled: managedId === null || !booking.isLoading };

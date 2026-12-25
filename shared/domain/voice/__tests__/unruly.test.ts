@@ -73,7 +73,7 @@ test("モデルがでたらめに動いても、はっきりした «はい» �
 			writes,
 		} = setUp({
 			bookings: [bookingOf("mine", "2027-01-15", MINE, "サトウ"), bookingOf("others", "2027-01-16", OTHERS, "スズキ")],
-			faults: chance(0.2) ? [pick(["request_lost", "response_lost"] as const)] : [],
+			faults: chance(0.2) ? [pick(["request_lost", "answer_lost"] as const)] : [],
 		});
 		let session: VoiceSession = first;
 		/** 復唱の ID → モデルに渡した文 */

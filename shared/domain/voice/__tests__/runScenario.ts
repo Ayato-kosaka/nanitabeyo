@@ -92,7 +92,7 @@ export const promisesOf = (session: VoiceSession, ledger: LedgerView): string[] 
 		requested: ledger.reservations().filter((r) => r.status === "requested").length + ledger.changeRequests().length,
 	});
 
-export async function play(scenario: Scenario, hooks: PlayHooks = {}): Promise<Played> {
+export async function play(scenario: Scenario, hooks: PlayHooks = {}): Promise<Played & { ledger: MockLedger }> {
 	const { store, ledger, writes, clock, env, session: first } = setUp(scenario);
 	let session = first;
 	const replies: string[] = [];

@@ -298,6 +298,7 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 			links: [],
 			mapCenter: { lat: 35.681236, lng: 139.767125 },
 			isManagedByStore: !isPlain,
+			isClosed: false,
 		};
 		return route.fulfill({ json: { success: true, data } });
 	});
