@@ -43,7 +43,7 @@ export type OpenedFile = {
 	unclosedQuoteRowNos: readonly number[];
 	brokenChars: number;
 };
-export type Answers = Pick<PreviewImportInput, "defaultStartMinute" | "priceIncludesTax" | "defaultMenuName">;
+export type Answers = Pick<PreviewImportInput, "defaultStartMinute" | "priceIncludesTax">;
 export type CheckInput = {
 	kind: ImportTarget;
 	columns: readonly { index: number; field: string | null }[];
@@ -144,7 +144,6 @@ export class ImportSheet {
 		if (kind === "menus")
 			return convertMenus(table, map, {
 				priceIncludesTax: answers.priceIncludesTax ?? null,
-				defaultMenuName: answers.defaultMenuName ?? null,
 				edits,
 			});
 		return convertReservations(table, map, {

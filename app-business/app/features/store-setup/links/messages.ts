@@ -34,7 +34,7 @@ export const linkMessages = defineMessages(
 		resume: "再開する",
 		stopHint: "停止しても予約はできますが、件数を集計しません。",
 		restaurantPage: "「なに食べよ」の店舗ページ",
-		restaurantPageHint: "写真・メニュー・口コミも掲載されるページです。",
+		restaurantPageHint: "写真・料理・口コミも掲載されるページです。",
 		showQr: "QR",
 		sheetNote: "印刷の前に、スマートフォンで読み取れることを確認してください。",
 	},

@@ -98,7 +98,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 				file: result.file,
 				columns: result.file.columns,
 				edits: {},
-				answers: { defaultStartMinute: context.defaultStartMinute, priceIncludesTax: null, defaultMenuName: null },
+				answers: { defaultStartMinute: context.defaultStartMinute, priceIncludesTax: null },
 				step: "columns",
 			});
 		} catch {

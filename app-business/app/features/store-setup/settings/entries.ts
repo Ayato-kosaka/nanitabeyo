@@ -57,11 +57,15 @@ export const ENTRIES: readonly Entry[] = [
 	{ path: "voices", title: "店舗情報の修正依頼への回答", words: "間違い 誤り 報告 訂正" },
 	{
 		path: "menus",
-		title: "メニューと価格",
-		words: "料理 写真 画像 カテゴリ ドリンク 値段 品 追加 アレルギー 翻訳 英語",
+		title: "料理と価格",
+		words: "メニュー 写真 動画 画像 見出し カテゴリ ドリンク 値段 品 追加 アレルギー 翻訳 英語 公開 掲載",
 	},
 	{ path: "menus", title: "売り切れの設定", words: "品切れ 欠品 終了 今日だけ" },
-	{ path: "menus/import", title: "メニュー表の写真からの登録", words: "読み取り 撮影 インポート 取り込み AI" },
+	{
+		path: "menus/import",
+		title: "料理をまとめて登録",
+		words: "メニュー表 写真 読み取り 撮影 貼り付け PDF CSV 表計算 インポート 取り込み AI",
+	},
 	{ path: "courses", title: "コースと飲み放題", words: "宴会 プラン 放題 最少人数" },
 	{ path: "coupons", title: "クーポン", words: "特典 割引 サービス" },
 	{ path: "org/members", title: "メンバーの招待と役割", words: "権限 ログイン 追加 退職 店長 スタッフ アカウント" },
