@@ -74,9 +74,11 @@ export function GuestFields({
 	// 番号を全部打って 1 人に決まったら、選ぶ手間を省いて出す。名前を先に聞いて打っていたら触らない
 	const only = toE164(draft.phone) && byPhone.data?.length === 1 ? byPhone.data[0]! : null;
 	const isBlank = draft.name.trim() === "";
+	// «別の方» で解除したお客様を、同じ電話番号からもう一度選択しない
+	const [declinedId, setDeclinedId] = useState<string | null>(null);
 	useEffect(() => {
-		if (only && isBlank && guest === null && !isPassive) onPick(only);
-	}, [only, isBlank, guest, onPick, isPassive]);
+		if (only && only.id !== declinedId && isBlank && guest === null && !isPassive) onPick(only);
+	}, [only, declinedId, isBlank, guest, onPick, isPassive]);
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -120,7 +122,12 @@ export function GuestFields({
 							</p>
 						)}
 					</div>
-					<IconButton label={t("otherGuest")} onClick={() => onPick(null)}>
+					<IconButton
+						label={t("otherGuest")}
+						onClick={() => {
+							setDeclinedId(guest.id);
+							onPick(null);
+						}}>
 						<X aria-hidden className="size-5" />
 					</IconButton>
 				</div>

@@ -2,7 +2,8 @@ import type { CourseOrder, ReservationChanges, ReservationCreate } from "@shared
 import { minuteOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { toInstant } from "@shared/domain/serviceDate";
-import { toE164 } from "../../../lib/phone";
+import { formatPhone, toE164 } from "../../../lib/phone";
+import type { GuestMatch } from "../../../offline";
 
 /** 予約の入力欄の中身。新しく入れるときも、直すときも同じ形 */
 export type BookingDraft = {
@@ -40,6 +41,17 @@ export const emptyDraft = (seat: Pick<BookingDraft, "partySize" | "minute" | "ta
 	staffNote: "",
 	tags: [],
 });
+
+/** 顧客台帳のお客様を入力欄に反映する。すでに入力したアレルギーとタグは残す */
+export function guestPatch(current: Partial<BookingDraft>, guest: GuestMatch): Partial<BookingDraft> {
+	return {
+		guestId: guest.id,
+		name: guest.name || (current.name ?? ""),
+		phone: guest.phoneE164 ? formatPhone(guest.phoneE164) : (current.phone ?? ""),
+		allergies: [...new Set([...(current.allergies ?? []), ...guest.allergies])],
+		tags: [...new Set([...(current.tags ?? []), ...guest.tags])],
+	};
+}
 
 const textOrNull = (value: string) => value.trim() || null;
 

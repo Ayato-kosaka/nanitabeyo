@@ -3,7 +3,7 @@ import type { ReservationCreate } from "@shared/domain/ledger/commands";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { formatDateShort, formatTime } from "../../../lib/time";
 import { useLocale, useT } from "../../../lib/i18n";
-import { formatPhone, toE164 } from "../../../lib/phone";
+import { toE164 } from "../../../lib/phone";
 import {
 	useLedger,
 	useLedgerDay,
@@ -18,7 +18,7 @@ import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useLedgerActions, withOverride } from "../useLedgerActions";
 import type { NewReservationDraft } from "../useLedgerDate";
-import { createCommandOf, emptyDraft, type BookingDraft } from "./draft";
+import { createCommandOf, emptyDraft, guestPatch, type BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
 import { newReservationCode } from "./newReservationCode";
 import { offlineAnswer, placementOf, seatsAfter, type OfflineAnswer, type Placement } from "./placement";
@@ -226,16 +226,5 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 	};
 }
 export type NewBooking = ReturnType<typeof useNewBooking>;
-
-/** 名簿の人を写す。いま聞いて打ったアレルギーと札は消さない */
-function guestPatch(current: Partial<BookingDraft>, guest: GuestMatch): Partial<BookingDraft> {
-	return {
-		guestId: guest.id,
-		name: guest.name || (current.name ?? ""),
-		phone: guest.phoneE164 ? formatPhone(guest.phoneE164) : (current.phone ?? ""),
-		allergies: [...new Set([...(current.allergies ?? []), ...guest.allergies])],
-		tags: [...new Set([...(current.tags ?? []), ...guest.tags])],
-	};
-}
 
 const timeText = (state: LedgerState, ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
