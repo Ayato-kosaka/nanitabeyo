@@ -5,6 +5,9 @@ export const pageMessages = defineMessages(
 	{
 		lead: "お客様に表示される店舗のページです。",
 		statePublic: "公開中",
+		stateClosed: "閉店",
+		stateClosedHint:
+			"閉店として登録されているため、内容の変更とネット予約の受付はできません。営業を再開する場合は、「閉店の届け出を取り消す」から申請してください。",
 		stateHidden: "非公開",
 		stateDemo: "練習用の店舗",
 		stateDemoHint: "入力した内容は、お客様に表示されません。",

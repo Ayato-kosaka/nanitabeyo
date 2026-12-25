@@ -2,7 +2,10 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { ClsService } from 'nestjs-cls';
-import type { BusinessPermission } from '@shared/domain/permissions';
+import {
+  isAllowedAfterClosing,
+  type BusinessPermission,
+} from '@shared/domain/permissions';
 import { JWT_STRATEGY } from '../auth/auth.constants';
 import type { RequestUser } from '../auth/auth.types';
 import { CLS_KEY_REQUEST_ID, CLS_KEY_USER_ID } from '../cls/cls.constants';
@@ -203,7 +206,7 @@ export class BusinessAccessGuard implements CanActivate {
     if (
       access.store.status === 'closed' &&
       !rule.allowsClosedStore &&
-      !isReading(rule.permission)
+      !isAllowedAfterClosing(rule.permission)
     ) {
       throw conflict('STORE_CLOSED');
     }

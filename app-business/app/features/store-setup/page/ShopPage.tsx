@@ -42,6 +42,16 @@ export function ShopPage({ page }: { page: StorePage }) {
 	// 閉店した店舗で行えるのは、営業再開の申請だけ
 	const isClosed = store.status === "closed";
 	const canWrite = can("store_profile:write") && !isClosed;
+	const openPageLink = page.publicPath && (
+		<a
+			href={storePageUrl(page.publicPath)}
+			target="_blank"
+			rel="noreferrer"
+			className="inline-flex min-h-tap items-center gap-1.5 text-body font-semibold underline underline-offset-4">
+			{t("openPage")}
+			<ExternalLink aria-hidden className="size-4" />
+		</a>
+	);
 	const day = (iso: string) => formatDate(dateOf(iso, store.timeZone), locale);
 	const doneCount = page.items.filter((row) => row.isDone).length;
 	const todo = page.items.filter((row) => !row.isDone);
@@ -77,22 +87,12 @@ export function ShopPage({ page }: { page: StorePage }) {
 							{t("disputeBody", { date: day(page.disputeRespondBy) })}
 						</StateNotice>
 					)}
-					{page.isPublic ? (
-						<StateNotice
-							tone="ok"
-							title={t("statePublic")}
-							action={
-								page.publicPath && (
-									<a
-										href={storePageUrl(page.publicPath)}
-										target="_blank"
-										rel="noreferrer"
-										className="inline-flex min-h-tap items-center gap-1.5 text-body font-semibold underline underline-offset-4">
-										{t("openPage")}
-										<ExternalLink aria-hidden className="size-4" />
-									</a>
-								)
-							}>
+					{isClosed ? (
+						<StateNotice tone="warn" title={t("stateClosed")} action={page.isPublic && openPageLink}>
+							{t("stateClosedHint")}
+						</StateNotice>
+					) : page.isPublic ? (
+						<StateNotice tone="ok" title={t("statePublic")} action={openPageLink}>
 							{page.infoConfirmedAt ? t("confirmedAt", { date: day(page.infoConfirmedAt) }) : t("neverConfirmed")}
 						</StateNotice>
 					) : page.isDemo ? (
@@ -140,7 +140,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 								<li key={row.item} className="flex min-h-13 items-center gap-3 py-1">
 									<Icon aria-hidden className={cx("size-5 shrink-0", row.isDone ? "text-ok" : "text-ink-3")} />
 									<span className={cx("flex-1 text-body", !row.isDone && "font-semibold")}>{item(row.item)}</span>
-									{!row.isDone && (
+									{!row.isDone && canWrite && (
 										<LinkButton
 											aria-label={`${item(row.item)}: ${t("fill")}`}
 											to={`/app/${store.id}/${ITEM_PATHS[row.item]}`}>
