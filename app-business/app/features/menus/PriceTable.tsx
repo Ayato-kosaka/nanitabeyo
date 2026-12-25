@@ -1,27 +1,30 @@
-import type { MenuDetail } from "@shared/contracts/menus";
+import type { MenuCatalog } from "@shared/contracts/menus";
 import { groupItems, type MenuItem } from "@shared/domain/menu";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, SaveBar } from "../../ui";
 import { AmountInput } from "./AmountInput";
-import type { useMenuEditor } from "./api";
+import type { MenuEditor } from "./api";
+import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
+import { Panel } from "./Panel";
 
-/** 値段だけを上から続けて打つ。値上げの日に、1 品ずつ開いて閉じてを 100 回させない */
+/** 価格だけを上から続けて入力する。価格の改定の日に、料理を 1 品ずつ開かずに済ませる */
 export function PriceTable({
-	detail,
+	catalog,
 	items,
 	editor,
 	onDone,
 }: {
-	detail: MenuDetail;
+	catalog: MenuCatalog;
 	items: readonly MenuItem[];
-	editor: ReturnType<typeof useMenuEditor>;
+	editor: MenuEditor;
 	onDone: () => void;
 }) {
-	const t = useT(menuMessages);
+	const t = useT(listMessages);
+	const common = useT(menuMessages);
 	const [prices, setPrices] = useState<ReadonlyMap<string, number | null>>(new Map());
-	const edits = detail.items.flatMap((item) => {
+	const edits = catalog.items.flatMap((item) => {
 		const priceAmount = prices.get(item.id);
 		return priceAmount === undefined || priceAmount === item.priceAmount ? [] : [{ item, set: { priceAmount } }];
 	});
@@ -37,18 +40,20 @@ export function PriceTable({
 					{t("pricesDone")}
 				</Button>
 			</div>
-			{groupItems(detail.sections, items).map(
+			{groupItems(catalog.sections, items).map(
 				(group) =>
 					group.items.length > 0 && (
-						<section key={group.section?.id ?? "none"} className="pb-6">
-							{group.section && <h2 className="pb-1 text-section font-bold">{group.section.name}</h2>}
-							<ul className="divide-y divide-line border-y border-line">
+						<Panel
+							key={group.section?.id ?? "none"}
+							title={group.section?.name ?? (catalog.sections.length > 0 ? t("noSection") : undefined)}
+							isFlush>
+							<ul className="divide-y divide-line">
 								{group.items.map((item) => (
-									<li key={item.id} className="flex items-center justify-between gap-3 py-1.5">
+									<li key={item.id} className="flex items-center justify-between gap-3 px-[18px] py-1.5 max-md:px-4">
 										<span className="min-w-0 flex-1 text-body font-semibold">{item.name}</span>
 										<AmountInput
-											aria-label={`${item.name} ${t("price")}`}
-											unit={t("yen")}
+											aria-label={`${item.name} ${common("price")}`}
+											unit={common("yen")}
 											className="w-36 shrink-0"
 											placeholder={item.priceNote ?? undefined}
 											value={prices.has(item.id) ? (prices.get(item.id) ?? null) : item.priceAmount}
@@ -57,7 +62,7 @@ export function PriceTable({
 									</li>
 								))}
 							</ul>
-						</section>
+						</Panel>
 					),
 			)}
 			<SaveBar

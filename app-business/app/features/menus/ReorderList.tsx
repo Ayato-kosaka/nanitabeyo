@@ -1,4 +1,4 @@
-import type { MenuDetail } from "@shared/contracts/menus";
+import type { MenuCatalog } from "@shared/contracts/menus";
 import { groupItems, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -8,27 +8,27 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { IconButton } from "../../ui";
 import { useSortSensors } from "../photos/ReorderPhotos";
-import type { useMenuEditor } from "./api";
-import { menuMessages } from "./messages";
+import type { MenuEditor } from "./api";
+import { listMessages } from "./listMessages";
 
 type Line = { id: string } & ({ section: MenuSection } | { item: MenuItem });
 const isSection = (line: Line): line is Line & { section: MenuSection } => "section" in line;
 
 /**
- * 並べ替え。見出しと品を 1 本の列にして、上にある見出しの区分へ入れる。
+ * 並べ替え。見出しと料理を 1 列に並べ、料理は直前の見出しに入れる。
  *
- * 【設計】区分ごとに別々の箱にすると、品 200 の店で «遠くの区分へ動かす» ができない。
- * つまんで動かすのが難しい人と端末のために、同じことが矢印でもできる。
+ * 【設計】見出しごとに別の一覧にすると、料理が多い店舗で «離れた見出しへ移動する» 操作ができない。
+ * ドラッグが難しい場合のために、同じ操作を矢印のボタンでも行える。
  */
-export function ReorderList({ detail, editor }: { detail: MenuDetail; editor: ReturnType<typeof useMenuEditor> }) {
-	const t = useT(menuMessages);
+export function ReorderList({ catalog, editor }: { catalog: MenuCatalog; editor: MenuEditor }) {
+	const t = useT(listMessages);
 	const lines = useMemo(
 		() =>
-			groupItems(detail.sections, detail.items).flatMap((group): Line[] => [
+			groupItems(catalog.sections, catalog.items).flatMap((group): Line[] => [
 				...(group.section ? [{ id: group.section.id, section: group.section }] : []),
 				...group.items.map((item) => ({ id: item.id, item })),
 			]),
-		[detail.sections, detail.items],
+		[catalog.sections, catalog.items],
 	);
 	const sensors = useSortSensors();
 	const save = (next: readonly Line[]) => {
@@ -57,10 +57,10 @@ export function ReorderList({ detail, editor }: { detail: MenuDetail; editor: Re
 	};
 	const arrows = (name: string, onUp: (() => void) | null, onDown: (() => void) | null) => (
 		<>
-			<IconButton label={`${name} ${t("moveUp")}`} disabled={!onUp} onClick={() => onUp?.()}>
+			<IconButton label={t("moveUp", { name })} disabled={!onUp} onClick={() => onUp?.()}>
 				<ChevronUp aria-hidden className="size-5" />
 			</IconButton>
-			<IconButton label={`${name} ${t("moveDown")}`} disabled={!onDown} onClick={() => onDown?.()}>
+			<IconButton label={t("moveDown", { name })} disabled={!onDown} onClick={() => onDown?.()}>
 				<ChevronDown aria-hidden className="size-5" />
 			</IconButton>
 		</>
@@ -68,7 +68,7 @@ export function ReorderList({ detail, editor }: { detail: MenuDetail; editor: Re
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
 			<SortableContext items={lines.map((line) => line.id)} strategy={verticalListSortingStrategy}>
-				<ul className="border-y border-line">
+				<ul className="overflow-hidden rounded-l border border-line">
 					{lines.map((line, index) => (
 						<Row key={line.id} line={line}>
 							{isSection(line)

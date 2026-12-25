@@ -185,24 +185,31 @@ export const SCREENS: readonly Screen[] = [
 	{ ...store, path: "voices", section: "shop", label: "voices", permission: "store_profile:write" },
 	{ ...store, path: "links", section: "shop", label: "links", permission: "booking_settings:write" },
 	{ ...store, path: "verify", section: "shop", label: "verify", permission: "store:verify", isHiddenFromTabs: true },
-	// 売り切れは、ホールと厨房の共用端末から押す。直すのは自分のログインだけ（features/menus/api.ts）
+	// 売り切れの切り替えは、ホールと厨房の共用端末でも行う。編集は本人のログインに限る（features/menus/api.ts）
 	{
 		...store,
 		path: "menus",
 		section: "menus",
-		label: "menus",
+		label: "dishes",
 		permission: "menu:sold_out",
 		isOnSharedDevice: true,
 	},
 	{ ...store, path: "courses", section: "menus", label: "courses", permission: "menu:write" },
-	{ ...store, path: "menus/import", section: "menus", label: "menuImport", permission: "menu:write" },
 	{
 		...store,
-		path: "menus/:menuId",
+		path: "menus/import",
 		section: "menus",
-		label: "menu",
-		permission: "menu:sold_out",
-		isOnSharedDevice: true,
+		label: "dishImport",
+		permission: "menu:write",
+		isHiddenFromTabs: true,
+	},
+	{ ...store, path: "menus/new", section: "menus", label: "newDish", permission: "menu:write", isHiddenFromTabs: true },
+	{
+		...store,
+		path: "menus/:itemId",
+		section: "menus",
+		label: "dish",
+		permission: "menu:write",
 		isHiddenFromTabs: true,
 	},
 

@@ -1,0 +1,23 @@
+import type { TaxToday } from "@shared/domain/menu";
+import { describe, expect, it } from "vitest";
+import { guestDishOf, priceText } from "./guestView";
+import { emptyDraft, type ItemDraft } from "./itemDraft";
+
+const tax: TaxToday = { standard: 1000, food: 800 };
+const t = ((key: string, vars?: { price?: string }) => (vars?.price ? `${vars.price}から` : key)) as Parameters<
+	typeof priceText
+>[1];
+const text = (part: Partial<ItemDraft>) =>
+	priceText(guestDishOf({ ...emptyDraft(null), name: "天丼", ...part }, { tax, item: null, language: "ja" }).price, t);
+
+describe("お客様への表示の価格", () => {
+	it("税抜で入力した価格は、税込で表示する", () => {
+		expect(text({ priceAmount: 1000, priceIncludesTax: false })).toContain("1,100");
+		expect(text({ priceAmount: 1000, priceIncludesTax: true })).toContain("1,000");
+	});
+	it("価格がなければ補足を、長い補足は «条件あり» を、どちらもなければ確認の案内を表示する", () => {
+		expect(text({ priceNote: "時価" })).toBe("時価");
+		expect(text({ priceNote: "2 名様から、前日までに要予約" })).toBe("previewConditions");
+		expect(text({})).toBe("previewAskPrice");
+	});
+});

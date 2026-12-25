@@ -1,0 +1,46 @@
+/** #2246 お客様への表示を、入力途中の値から作る。価格と名前の規則は shared/domain/dishCards.ts が正本 */
+import type { Translate } from "../../lib/i18n";
+import type { GuestDish, GuestPrice } from "@shared/domain/dishCards";
+import { toGuestDish } from "@shared/domain/dishCards";
+import type { MenuItem, TaxToday } from "@shared/domain/menu";
+import type { ItemDraft } from "./itemDraft";
+import type { menuMessages } from "./messages";
+import { money } from "./text";
+
+type T = Translate<keyof (typeof menuMessages)["ja"]>;
+
+/** 補足がこの長さを超える場合は、1 枚の中では «条件あり» とする */
+const MAX_NOTE = 12;
+
+export function guestDishOf(
+	draft: ItemDraft,
+	{ tax, item, language }: { tax: TaxToday; /** 登録済みの料理 */ item: MenuItem | null; language: string },
+): GuestDish {
+	const { media: _media, options, priceNote, description, ...values } = draft;
+	return toGuestDish(
+		{
+			...values,
+			id: item?.id ?? "",
+			description: description.trim() || null,
+			priceNote: priceNote.trim() || null,
+			priceCurrency: item?.priceCurrency ?? "JPY",
+			media: [],
+			allergenCheckedMs: null,
+			stock: item?.stock ?? "available",
+			options: options
+				.filter((option) => option.name.trim() !== "")
+				.map((option) => ({ ...option, priceDelta: option.priceDelta ?? 0 })),
+			sortOrder: 0,
+			lockNo: 0,
+			dishCategory: draft.dishCategory ?? { id: "", name: "" },
+		},
+		{ tax, language },
+	);
+}
+
+/** 1 枚の中の価格。金額が無ければ補足（時価など）、それも無ければ店舗への確認を案内する */
+export function priceText({ amount, currency, isFrom, note }: GuestPrice, t: T): string {
+	if (amount !== null) return isFrom ? t("previewFrom", { price: money(amount, currency) }) : money(amount, currency);
+	if (!note) return t("previewAskPrice");
+	return note.length > MAX_NOTE ? t("previewConditions") : note;
+}

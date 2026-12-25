@@ -5,7 +5,7 @@ import { InputWithUnit } from "../../ui";
 const MAX_AMOUNT = 9_999_999;
 const withCommas = (value: number | null) => (value === null ? "" : value.toLocaleString("ja-JP"));
 
-/** 金額の欄。全角でもコンマ入りでも打てて、離れると 1,480 の形にそろう */
+/** 金額の欄。全角でもコンマ付きでも入力でき、欄を離れると 1,480 の形に整える */
 export function AmountInput({
 	value,
 	onChange,

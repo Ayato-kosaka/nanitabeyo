@@ -7,15 +7,14 @@ import { menuMessages } from "./messages";
 
 type Row = ItemDraft["options"][number];
 
-/** 大きさ（大盛り・小）と追加（味玉・チーズ）。値段は «品の値段との差» で持つ */
+/** サイズ（大盛り・小）と追加（味玉・チーズ）。金額は «料理の価格との差» で持つ */
 export function OptionsField({ options, onChange }: { options: readonly Row[]; onChange: (options: Row[]) => void }) {
 	const t = useT(menuMessages);
 	const update = (index: number, part: Partial<Row>) =>
 		onChange(options.map((row, at) => (at === index ? { ...row, ...part } : row)));
 	return (
 		<div role="group" aria-label={t("options")} className="flex flex-col gap-2">
-			<span className="text-body font-semibold">{t("options")}</span>
-			<p className="-mt-1 text-note text-ink-3">{t("optionsHint")}</p>
+			<p className="text-note text-ink-3">{t("optionsHint")}</p>
 			{options.map((row, index) => {
 				const n = index + 1;
 				const isLower = (row.priceDelta ?? 0) < 0;

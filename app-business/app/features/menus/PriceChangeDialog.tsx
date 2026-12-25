@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Dialog, Field, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
+import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { money } from "./text";
 
@@ -32,7 +33,7 @@ function toChange(how: How, value: number): PriceChange {
 	}
 }
 
-/** まとめて値上げ・値下げ。押す前に «変えたあと» の値段を実際の品で見せる */
+/** 一括の値上げ・値下げ。確定する前に、変更後の価格を実際の料理で表示する */
 export function PriceChangeDialog({
 	items,
 	onClose,
@@ -42,7 +43,8 @@ export function PriceChangeDialog({
 	onClose: () => void;
 	onApply: (setOf: (item: MenuItem) => MenuItemChange) => void;
 }) {
-	const t = useT(menuMessages);
+	const t = useT(listMessages);
+	const common = useT(menuMessages);
 	const [channel, setChannel] = useState<keyof typeof CHANNELS>("priceStore");
 	const [how, setHow] = useState<How>("up");
 	const [value, setValue] = useState<number | null>(null);
@@ -59,16 +61,15 @@ export function PriceChangeDialog({
 			onClose={onClose}
 			title={t("priceChangeTitle", { n: items.length })}
 			footer={
-				changing.length > 0 && (
-					<Button
-						variant="primary"
-						onClick={() => {
-							onApply((item) => ({ [field]: nextOf(item) }));
-							onClose();
-						}}>
-						{t("priceApply", { n: changing.length })}
-					</Button>
-				)
+				<Button
+					variant="primary"
+					disabledReason={changing.length > 0 ? undefined : t(value === null ? "priceNeedValue" : "priceNoChange")}
+					onClick={() => {
+						onApply((item) => ({ [field]: nextOf(item) }));
+						onClose();
+					}}>
+					{t("priceApply", { n: changing.length || items.length })}
+				</Button>
 			}>
 			<ChipGroup
 				label={t("priceWhich")}
@@ -82,7 +83,7 @@ export function PriceChangeDialog({
 				</Field>
 				<Field label={t(isRate ? "rate" : "amount")}>
 					<AmountInput
-						unit={isRate ? "%" : t("yen")}
+						unit={isRate ? "%" : common("yen")}
 						max={isRate ? 100 : undefined}
 						value={value}
 						onChange={setValue}
@@ -106,7 +107,7 @@ export function PriceChangeDialog({
 							<li key={item.id} className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-body">
 								<span className="min-w-0 truncate">{item.name}</span>
 								<span className="shrink-0 tabular-nums">
-									<span className="text-ink-3">{item[field] === null ? t("noPrice") : money(item[field])} → </span>
+									<span className="text-ink-3">{item[field] === null ? common("noPrice") : money(item[field])} → </span>
 									<strong>{money(nextOf(item) ?? 0)}</strong>
 								</span>
 							</li>

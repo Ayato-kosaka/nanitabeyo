@@ -1,14 +1,14 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** たまにしか使わない項目をたたんでおく。閉じたままでも、何が入っているかは summary で分かる */
+/** 使用頻度の低い項目を閉じておく。閉じた状態でも、設定した内容は summary で確認できる */
 export function Disclosure({ title, summary, children }: { title: string; summary?: ReactNode; children: ReactNode }) {
 	return (
 		<details className="group border-t border-line">
 			<summary className="flex min-h-14 list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="text-body font-semibold">{title}</span>
-					{summary && <span className="text-note text-ink-3">{summary}</span>}
+					{summary && <span className="line-clamp-2 text-note text-ink-3">{summary}</span>}
 				</span>
 				<ChevronDown aria-hidden className="size-5 shrink-0 text-ink-3 group-open:rotate-180" />
 			</summary>
