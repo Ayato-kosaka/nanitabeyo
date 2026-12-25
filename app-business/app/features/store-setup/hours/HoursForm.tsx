@@ -196,14 +196,17 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 								/>
 							</Field>
 						) : (
-							<>
+							<div
+								tabIndex={-1}
+								data-invalid={hasTried && isMissingPeriod}
+								className="flex flex-col gap-3 outline-none">
 								<PeriodsEditor periods={periods} hasTried={hasTried} onChange={setPeriods} />
 								{hasTried && isMissingPeriod && (
 									<p role="alert" className="text-note font-semibold text-danger">
 										{t("needPeriod")}
 									</p>
 								)}
-							</>
+							</div>
 						)}
 					</Section>
 				</div>

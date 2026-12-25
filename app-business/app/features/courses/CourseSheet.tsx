@@ -1,5 +1,6 @@
 import { MAX_COURSE_IMAGES, type CourseList, type StoreCourse } from "@shared/contracts/courses";
 import { useRef, useState } from "react";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatMinute, weekdayNames } from "../../lib/time";
@@ -73,7 +74,7 @@ export function CourseSheet({
 	const save = async () => {
 		setHasTried(true);
 		if (Object.keys(problems).length > 0) {
-			requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+			focusFirstInvalid("[role=dialog]");
 			return;
 		}
 		if (course && !isDirty) return onClose();
@@ -142,7 +143,12 @@ export function CourseSheet({
 							onChange={(event) => set({ description: event.target.value })}
 						/>
 					</Field>
-					<div role="group" aria-label={t("partyRange")} className="flex flex-col gap-1.5">
+					<div
+						role="group"
+						aria-label={t("partyRange")}
+						tabIndex={-1}
+						data-invalid={Boolean(hasTried && problems.maxParty)}
+						className="flex flex-col gap-1.5 outline-none">
 						<div className="flex flex-wrap gap-x-6 gap-y-3">
 							<Field label={t("partyMin")}>
 								<Stepper value={draft.minParty} min={1} unit={t("people")} onChange={(minParty) => set({ minParty })} />
@@ -307,7 +313,12 @@ export function CourseSheet({
 								value={draft.seatTypeIds}
 								onChange={(seatTypeIds) => set({ seatTypeIds })}
 							/>
-							<div role="group" aria-label={t("period")} className="flex flex-col gap-1">
+							<div
+								role="group"
+								aria-label={t("period")}
+								tabIndex={-1}
+								data-invalid={Boolean(hasTried && problems.availableUntil)}
+								className="flex flex-col gap-1 outline-none">
 								<span className="text-body font-semibold">{t("period")}</span>
 								{day("availableFrom", "from")}
 								{day("availableUntil", "until")}

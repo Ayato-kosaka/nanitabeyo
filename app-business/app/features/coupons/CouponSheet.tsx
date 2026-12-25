@@ -2,6 +2,7 @@ import type { CouponView } from "@shared/contracts/coupons";
 import { COUPON_AUDIENCES, COUPON_BENEFITS, type CouponProblem } from "@shared/domain/coupon";
 import { formatMoney } from "@shared/domain/paymentPolicy";
 import { useRef, useState } from "react";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useLocale, useT } from "../../lib/i18n";
 import {
 	Button,
@@ -63,13 +64,7 @@ export function CouponSheet({
 	const save = async () => {
 		setHasTried(true);
 		if (problems.length > 0) {
-			requestAnimationFrame(() => {
-				const first = document.querySelector<HTMLElement>(
-					"[role=dialog] [aria-invalid=true], [role=dialog] [data-invalid=true]",
-				);
-				first?.focus();
-				first?.scrollIntoView({ block: "center" });
-			});
+			focusFirstInvalid("[role=dialog]");
 			return;
 		}
 		if (coupon && !isDirty) return onClose();

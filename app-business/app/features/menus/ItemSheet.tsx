@@ -2,6 +2,7 @@ import type { MenuDetail, NewMenuItem } from "@shared/contracts/menus";
 import { guestPrice, MENU_LABELS, STOCK_STATES, type MenuItem } from "@shared/domain/menu";
 import { useRef, useState } from "react";
 import { isApiError } from "../../lib/api";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useT } from "../../lib/i18n";
 import {
 	Button,
@@ -68,7 +69,7 @@ export function ItemSheet({
 	const isValid = () => {
 		setHasTried(true);
 		if (Object.keys(problems).length === 0) return true;
-		requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
+		focusFirstInvalid("[role=dialog]");
 		return false;
 	};
 

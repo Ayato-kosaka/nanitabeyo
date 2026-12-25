@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { CalendarDay, CalendarEntry, ReservationImpact, CalendarSaveInput } from "@shared/contracts/stores";
+import { focusFirstInvalid } from "../../../lib/focusInvalid";
 import { useLocale, useT } from "../../../lib/i18n";
 import { formatDate } from "../../../lib/time";
 import {
@@ -118,7 +119,7 @@ export function SpecialDaySheet({
 	const next = async () => {
 		setHasTried(true);
 		setError(null);
-		if (rangeError || isBadSlots) return;
+		if (rangeError || isBadSlots) return focusFirstInvalid("[role=dialog]");
 		const result = await send<ReservationImpact>("POST", "/special-days/impact", change, { isReadOnly: true });
 		if (!result.ok) setError(result.error);
 		else if (result.data.count === 0) await save(0);

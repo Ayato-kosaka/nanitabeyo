@@ -2,6 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Link, useBlocker } from "react-router";
 import { cx } from "../lib/cx";
+import { focusFirstInvalid } from "../lib/focusInvalid";
 import { useT } from "../lib/i18n";
 import { Button } from "./Button";
 import { DemoBadge } from "./Feedback";
@@ -138,7 +139,7 @@ export function SaveBar({
 						{errorCount > 0 ? (
 							<button
 								type="button"
-								onClick={() => document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus()}
+								onClick={() => focusFirstInvalid("main")}
 								className="min-h-tap text-left font-semibold text-danger underline underline-offset-4">
 								{t("fixErrors", { n: errorCount })}
 							</button>
