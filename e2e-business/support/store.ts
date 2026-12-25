@@ -15,7 +15,7 @@ import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from 
 import { aiData } from "./aiAccess";
 import { DailyData } from "./daily";
 import { insightsData } from "./insights";
-import { shopData } from "./shop";
+import { billingOf, shopData } from "./shop";
 import { TODAY } from "./test";
 import { voiceData } from "./voice";
 
@@ -355,6 +355,10 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 					if (events) return ok(store.history(id));
 					const detail = store.detail(id);
 					return detail ? ok(detail) : fail(404, "NOT_FOUND");
+				}
+				// 料理の一覧は、割引の条件に必要な数を請求の概要から表示する
+				if (/^\/v1\/business\/organizations\/[^/]+\/billing$/.test(url.pathname)) {
+					return options.isBroken ? fail(500, "INTERNAL") : ok(billingOf(STORE_ID));
 				}
 				if (url.pathname.startsWith(base)) {
 					const body: unknown = request.postData() ? request.postDataJSON() : null;
