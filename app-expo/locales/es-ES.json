@@ -1755,7 +1755,13 @@
 		"joinMember": "Esta publicación mostrará «Patrocinado». Las publicaciones del equipo del restaurante no reciben recompensas.",
 		"joinToggle": "Recibir recompensa",
 		"joinOff": "No recibirá recompensa. «Patrocinado» se mostrará igualmente.",
-		"declare": "He recibido productos gratis o un descuento del restaurante",
-		"declareNote": "Actívalo si es tu caso. La publicación mostrará «Patrocinado»."
+		"declare": "¿Recibiste algo del restaurante?",
+		"declareNote": "Selecciona todas las opciones que correspondan. Si eliges alguna, la publicación mostrará «Patrocinado».",
+		"sponsorKind": {
+			"payment": "Dinero",
+			"gift": "Productos gratis o descuento",
+			"invitation": "Invitación",
+			"instruction": "Encargo o instrucciones para publicar"
+		}
 	}
 }

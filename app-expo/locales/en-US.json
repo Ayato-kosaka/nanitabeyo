@@ -1755,7 +1755,13 @@
 		"joinMember": "This post will show “Sponsored”. Posts by the restaurant’s own team are not eligible for rewards.",
 		"joinToggle": "Receive rewards",
 		"joinOff": "Not eligible for rewards. “Sponsored” is still shown.",
-		"declare": "I received free items or a discount from the restaurant",
-		"declareNote": "Turn this on if it applies. Your post will show “Sponsored”."
+		"declare": "Did you receive anything from the restaurant?",
+		"declareNote": "Select all that apply. If you select any, your post will show “Sponsored”.",
+		"sponsorKind": {
+			"payment": "Payment",
+			"gift": "Free items or a discount",
+			"invitation": "An invitation",
+			"instruction": "A request or instructions to post"
+		}
 	}
 }

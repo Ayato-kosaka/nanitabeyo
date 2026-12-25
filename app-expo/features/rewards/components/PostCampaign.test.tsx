@@ -84,14 +84,21 @@ it("写真を選ぶ前から案内し、店舗の広告原資の総額を表示�
 	expect(latest.input).toEqual({});
 });
 
-it("登録が無い人には案内だけを表示し、募集の id を送らない。無料の提供の申告はできる", async () => {
+it("登録が無い人には案内だけを表示し、募集の id を送らない。金銭・無償の提供・招待・依頼の申告はできる", async () => {
 	mockOf.mockResolvedValue(offer({ account: "none" }));
 	const root = await open();
 	expect(has(root, "post-campaign")).toBe(true);
 	expect(has(root, "post-campaign-toggle")).toBe(false);
 	expect(latest.input).toEqual({});
-	act(() => latest.setIsSponsored(true));
-	expect(latest.input).toEqual({ isSponsored: true });
+	const press = (kind: string) =>
+		act(() => root.findAllByProps({ testID: `post-sponsor-${kind}` })[0]!.props.onPress());
+	press("gift");
+	press("instruction");
+	expect(latest.input).toEqual({ sponsorKinds: ["gift", "instruction"] });
+	press("gift");
+	expect(latest.input).toEqual({ sponsorKinds: ["instruction"] });
+	press("instruction");
+	expect(latest.input).toEqual({});
 });
 
 it("店舗の関係者には、PR と表示されることだけを案内し、報酬の受け取りを選ばせない", async () => {

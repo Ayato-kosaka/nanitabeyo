@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ModuleRef } from '@nestjs/core';
+import { CreateDishMediaDto } from '@shared/api/v1/dto';
 import type {
   AdminCampaignDetail,
   AdminCampaignList,
@@ -11,8 +12,11 @@ import type {
   RestaurantCampaign,
 } from '@shared/contracts/ads';
 import { REWARD_TERMS_VERSION } from '@shared/contracts/ads';
+import type { SponsorKind } from '@shared/domain/ads/disclosure';
 import { ADS_FEATURE } from '@shared/domain/ads/feature';
 import { addDays, toInstant } from '@shared/domain/serviceDate';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { CloudTasksService } from '../../src/core/cloud-tasks/cloud-tasks.service';
 import { ShareController } from '../../src/share/share.controller';
 import { AdsClock } from '../../src/v1/business/ads/ads-clock.service';
@@ -161,7 +165,7 @@ async function createCreator() {
 async function createPost(
   creatorUserId: string,
   campaign?: { id: string; isOptedOut: boolean },
-  isSponsored = false,
+  sponsorKinds: SponsorKind[] = [],
 ) {
   await api.db.users.upsert({
     where: { id: creatorUserId },
@@ -196,7 +200,7 @@ async function createPost(
       .attach(
         tx,
         { id: media.id, dishId: dish.id, creatorUserId },
-        { campaign, isSponsored },
+        { campaign, sponsorKinds },
       ),
   );
   return media.id;
@@ -492,7 +496,7 @@ describe('投稿者の参加と PR', () => {
     });
     const unregistered = await createPost(newcomer.userId, join);
     const byOwner = await createPost(store.owner.userId, join);
-    const declared = await createPost(newcomer.userId, undefined, true);
+    const declared = await createPost(newcomer.userId, undefined, ['gift']);
     const plain = await createPost(newcomer.userId);
     const during = [joined, optedOut, unregistered, byOwner, declared, plain];
     const sponsors = await api.get(PostDisclosures).of([before, ...during]);
@@ -584,6 +588,42 @@ describe('投稿者の参加と PR', () => {
       .resolve(ShareController, undefined, { strict: false });
     const html = await share.getSharePage(token);
     expect(html).toContain('<title>[PR] ');
+  });
+});
+
+describe('投稿者の申告', () => {
+  it('募集の無い店舗への投稿も、申告した区分を記録して PR と表示する。定義に無い区分は断る', async () => {
+    const { userId } = createTestUser();
+    const declared = await createPost(userId, undefined, [
+      'invitation',
+      'instruction',
+    ]);
+    const plain = await createPost(userId);
+    const sponsors = await api.get(PostDisclosures).of([declared, plain]);
+    expect([...sponsors]).toEqual([[declared, { sponsorName: '募集する店' }]]);
+    expect(
+      await api.db.disclosures.findMany({
+        where: { dish_media_id: declared },
+        select: { reason: true, basis: true },
+      }),
+    ).toEqual([
+      {
+        reason: 'self_declared',
+        basis: { kinds: ['invitation', 'instruction'] },
+      },
+    ]);
+    const dto = (sponsorKinds: unknown) =>
+      validateSync(
+        plainToInstance(CreateDishMediaDto, {
+          dishId: randomUUID(),
+          mediaPath: 'a.jpg',
+          thumbnailPath: 'a.jpg',
+          mediaType: 'image',
+          sponsorKinds,
+        }),
+      ).map(({ property }) => property);
+    expect(dto(['payment', 'gift'])).toEqual([]);
+    expect(dto(['unknown'])).toEqual(['sponsorKinds']);
   });
 });
 

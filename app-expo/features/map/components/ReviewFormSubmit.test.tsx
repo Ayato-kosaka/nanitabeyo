@@ -542,7 +542,7 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 	});
 
 	it("募集への参加と «無料の提供を受けた» の申告を、投稿の API に渡す", async () => {
-		mockDisclosure.input = { campaign: { id: "campaign-1", isOptedOut: false }, isSponsored: true };
+		mockDisclosure.input = { campaign: { id: "campaign-1", isOptedOut: false }, sponsorKinds: ["gift"] };
 		try {
 			await mountWithNewPhoto();
 			mockCallBackend.mockResolvedValueOnce({ id: "dish-1", restaurant_id: "restaurant-1", category_id: "c-1" });

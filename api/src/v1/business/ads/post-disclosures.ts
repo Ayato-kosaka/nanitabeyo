@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PostCampaignInput } from '@shared/contracts/ads';
+import type { SponsorKind } from '@shared/domain/ads/disclosure';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
 
@@ -28,15 +29,16 @@ export class PostDisclosures {
   async attach(
     tx: Tx,
     post: NewPost,
-    input: { campaign?: PostCampaignInput; isSponsored?: boolean },
+    input: { campaign?: PostCampaignInput; sponsorKinds?: SponsorKind[] },
   ): Promise<void> {
     if (!(await hasBusinessStores(tx))) return;
     if (input.campaign) await this.join(tx, post, input.campaign);
     await this.markCampaign(tx, post);
-    if (!input.isSponsored) return;
+    if (!input.sponsorKinds?.length) return;
+    const basis = JSON.stringify({ kinds: input.sponsorKinds });
     await tx.$executeRaw`
-      INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id)
-      SELECT ${post.id}::uuid, 'self_declared', dsh.restaurant_id FROM dishes dsh WHERE dsh.id = ${post.dishId}::uuid
+      INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id, basis)
+      SELECT ${post.id}::uuid, 'self_declared', dsh.restaurant_id, ${basis}::jsonb FROM dishes dsh WHERE dsh.id = ${post.dishId}::uuid
       ON CONFLICT (dish_media_id, reason) WHERE revoked_at IS NULL DO NOTHING`;
   }
 

@@ -1755,7 +1755,13 @@
 		"joinMember": "Cette publication affichera « Sponsorisé ». Les publications de l’équipe du restaurant ne sont pas récompensées.",
 		"joinToggle": "Recevoir une récompense",
 		"joinOff": "Aucune récompense. « Sponsorisé » reste affiché.",
-		"declare": "J’ai reçu des produits gratuits ou une remise du restaurant",
-		"declareNote": "Activez cette option si c’est le cas. La publication affichera « Sponsorisé »."
+		"declare": "Avez-vous reçu quelque chose du restaurant ?",
+		"declareNote": "Sélectionnez tout ce qui s’applique. Au moindre choix, la publication affichera « Sponsorisé ».",
+		"sponsorKind": {
+			"payment": "Paiement",
+			"gift": "Produits gratuits ou remise",
+			"invitation": "Invitation",
+			"instruction": "Demande ou consignes de publication"
+		}
 	}
 }

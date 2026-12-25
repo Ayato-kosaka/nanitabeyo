@@ -219,7 +219,7 @@ export class DishMediaService {
         await this.disclosures.attach(
           tx,
           { id: media.id, dishId: media.dish_id, creatorUserId: creatorId },
-          { campaign: dto.campaign, isSponsored: dto.isSponsored },
+          { campaign: dto.campaign, sponsorKinds: dto.sponsorKinds },
         );
         return { media, review: dishReview };
       },

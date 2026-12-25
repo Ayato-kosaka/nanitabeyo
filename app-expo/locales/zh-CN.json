@@ -1755,7 +1755,13 @@
 		"joinMember": "此投稿将显示“广告”。店铺相关人员的投稿不计入报酬。",
 		"joinToggle": "领取报酬",
 		"joinOff": "不计入报酬，但仍会显示“广告”",
-		"declare": "我从餐厅获得了免费提供或折扣",
-		"declareNote": "如符合请开启。投稿将显示“广告”。"
+		"declare": "申报从店铺获得的内容及委托",
+		"declareNote": "请选择所有符合的项目。只要选择其中一项，投稿就会显示“广告”。",
+		"sponsorKind": {
+			"payment": "收取金钱",
+			"gift": "免费提供、折扣",
+			"invitation": "邀请",
+			"instruction": "委托或指示发布投稿"
+		}
 	}
 }
