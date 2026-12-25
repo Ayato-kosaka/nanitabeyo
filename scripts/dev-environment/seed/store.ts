@@ -49,7 +49,15 @@ const daysBefore = (shop: Shop) => (shop.key === "izakaya" ? 120 : 30);
 const { values: args } = parseArgs({ options: { today: { type: "string" }, now: { type: "string" } } });
 const nowMs = args.now ? Date.parse(args.now) : Date.now();
 if (Number.isNaN(nowMs)) throw new Error("--now の書き方が違います（例: 2026-12-24T18:30:00+09:00）");
-const today = args.today ?? toServiceTime(new Date(nowMs), TIME_ZONE, 29).serviceDate;
+const { serviceDate: executedOn } = toServiceTime(new Date(nowMs), TIME_ZONE, 29);
+const today = args.today ?? executedOn;
+/** 投稿の募集の成果は現在時刻までの分を作る。当日とみなす日がこれより離れると、期間中の成果を用意できない */
+const MAX_DAYS_APART = 14;
+if (Math.abs(Date.parse(today) - Date.parse(executedOn)) > MAX_DAYS_APART * DAY) {
+	throw new Error(
+		`--today は、実行日（${executedOn}）の前後 ${MAX_DAYS_APART} 日以内で指定してください。それより離れた日を当日とする場合は、--now でその日の時刻も指定します`,
+	);
+}
 
 // 問い合わせのたびに出る開発用のログは、何千行にもなるので出さない
 console.log = () => undefined;
