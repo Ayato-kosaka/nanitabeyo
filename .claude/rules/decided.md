@@ -27,7 +27,7 @@
 | 2026-12-24 | main へのマージ・リリース・migration・secrets の登録の承認 | 委譲済み。1 件ずつの承認を求めない | `CLAUDE.md` §6 の「実行」の区分 | オーナーからの指示 | `CLAUDE.md` §6 |
 | 2026-12-24 | 開発用 DB の配置 | 無料の組織に分ける。有料の組織に 2 つ目を置かない | 開発環境 | 無料の範囲の超過 | `docs/runbooks/split-development-database.md` |
 | 2026-12-24 | クーポンの影響範囲 | 検索・並び順に影響させない | 一般向けアプリ | なし | [#2194](https://github.com/Ayato-kosaka/nanitabeyo/issues/2194) |
-| 2026-12-24 | 予約・特典の追加に伴う一般向けアプリの改修 | 小幅にとどめ、既存の画面を作り直さない | [#2194](https://github.com/Ayato-kosaka/nanitabeyo/issues/2194) の案件だけ。同チケットのクローズまで | オーナーからの指示 | [#2232](https://github.com/Ayato-kosaka/nanitabeyo/issues/2232) |
+| 2026-12-24 | 予約・特典の追加に伴う一般向けアプリの改修 | 小幅にとどめ、既存の画面を再構築しない | [#2194](https://github.com/Ayato-kosaka/nanitabeyo/issues/2194) の案件だけ。同チケットのクローズまで | オーナーからの指示 | [#2232](https://github.com/Ayato-kosaka/nanitabeyo/issues/2232) |
 | 2026-12-24 | 店舗向けの主ボタンの色 | 一般向けアプリと同じブランド色とする | 店舗管理画面 | なし | `app-business/app/tokens.css` |
 | 2026-12-25 | 特典の表示 | 有無ではなく、内容（例: ビール1杯無料）を表示する | 全画面 | なし | [#2234](https://github.com/Ayato-kosaka/nanitabeyo/issues/2234) |
 | 2026-12-25 | 店舗の外観・内観の写真 | 登録は任意。画面の主役にせず、料理の後に置く | 一般向けアプリ、店舗管理画面 | なし | [#2249](https://github.com/Ayato-kosaka/nanitabeyo/issues/2249) |

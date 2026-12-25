@@ -128,7 +128,7 @@ WHERE timestamp >= TIMESTAMP '{{WINDOW_START}}'
 
 **「現行コードを読んでも、このエラーが出る経路が無い」に当たったら、コードを疑う前に
 `created_commit_id` の分布を見る。** native アプリはユーザーが更新するまで旧ビルドが動き続けるので、
-**既に直したバグがログに出続ける**。
+**既に修正したバグがログに出続ける**。
 
 ```sql
 SELECT
@@ -162,16 +162,16 @@ kind=null       commit 2f159544 / 24e95bcf /
 それ以前の `current_location_fetch_failed` の payload は `{ error: String(error) }` だけだった
 （`git show fca177bb^:app-expo/hooks/useLocationSearch.ts`）。
 
-**正しい処置は `err/skip` + close。現行コードを直すことではない。**
+**正しい処置は `err/skip` + close。現行コードの修正ではない。**
 本文には必ず commit id を根拠として残す（`err/skip` は恒久無視なので、後から辿れる必要がある）。
 
 **見分け方**: 件数の commit 分布が「現行ビルドで 0、旧ビルドだけ」になっているか。
 現行ビルドにも出ているなら旧ビルド残存ではなく、現に生きているバグ。
 
-## 6-2. 直したのに件数が減らないときは、コードより先に「届いたか」を見る
+## 6-2. 修正したのに件数が減らないときは、コードより先に、配信されたかを確認する
 
 §6 の逆向き。**マージは配信ではない。** native アプリはユーザーが更新するか
-`eas-update`（OTA）が流れるまで古いバンドルのままなので、「直したはずなのに毎日同じ件数」は
+`eas-update`（OTA）が流れるまで古いバンドルのままなので、「修正したはずなのに毎日同じ件数」は
 **修正が端末に載っていないだけ**であることが多い。コードを読み直す前に 2 行で決着する。
 
 ```bash
@@ -187,7 +187,7 @@ git merge-base --is-ancestor <修正のSHA> <ログのSHA> && echo 届いてい�
 実例（2026-09-10 / [#1958](https://github.com/Ayato-kosaka/nanitabeyo/issues/1958)）:
 `previous_session_terminated` は修正（`ecaa3787` / 09-09 マージ）の後も 1 日 100 件前後で横ばいだった。
 ログの `created_commit_id` は全件 `e34d73c7`（09-06 の main）で、最後の `eas-update` もその commit。
-**コードは直っており、配信されていないだけ**だった。Issue は close せず open のまま残し、
+**コードは修正済みで、配信されていないだけ**だった。Issue は close せず open のまま残し、
 「配信後 1 日ぶんの実測で 0 件になったら close」と書いた。
 
 **配信の状況は、対象ごとに確認する。** 配信の経路が 4 つあり、進み方がまったく違う。

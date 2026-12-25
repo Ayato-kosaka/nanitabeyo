@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // 公開する文章（Issue・PR・コミット・Actions の入力）と、オーナーへの連絡を、送信の前に検査する。
 //   check-public-text.mjs [--style] [--allow <種類>] <ファイル> [...]   機密（--style で用語も検査する）
+//   （短い文面は、<ファイル> に - を指定し、標準入力で渡す）
 //   check-public-text.mjs --notice <ファイル>                         連絡の様式と、番号の説明
 //   check-public-text.mjs --diff [比較元]                             差分の追加行と、コミットの文面
 // --allow の種類: 認証情報・非公開の資料の URL・電話番号・メールアドレス・金額。チャットで送る連絡では「非公開の資料の URL」を許可する。
 // 機密の語は PRIVATE_TERMS_FILE、または $NB_PRIVATE_DIR/confidential-terms.txt から読み、検出しても表示しない。一覧が無い場合は、警告を表示して残りの項目を検査する。
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { checkNotice, findPrivate, findPrivateInDiff, findStyle, loadTerms } from "./lib/text.mjs";
+import { STYLE_NOTES, checkNotice, findPrivate, findPrivateInDiff, findStyle, loadTerms } from "./lib/text.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -42,12 +43,13 @@ if (flag("diff")) {
 	secret("コミットの文面", findPrivate(git("log", "--format=%B", `${base}..HEAD`), terms, ["金額", ...allow]));
 }
 for (const file of files) {
-	const text = readFileSync(file, "utf8");
+	const text = readFileSync(file === "-" ? 0 : file, "utf8");
 	secret(file, findPrivate(text, terms, allow));
 	if (flag("style") || flag("notice"))
 		problems.push(...findStyle(text).map((f) => `${file}:${f.line} 「${f.word}」 → ${f.use}`));
 	if (flag("notice")) problems.push(...checkNotice(text).map((p) => `${file}: ${p}`));
 }
+if (flag("style") || flag("notice")) console.log(`目視で確認する語:\n- ${STYLE_NOTES.join("\n- ")}`);
 if (problems.length) {
 	console.error(`${problems.join("\n")}\n不合格: ${problems.length} 件`);
 	process.exit(1);

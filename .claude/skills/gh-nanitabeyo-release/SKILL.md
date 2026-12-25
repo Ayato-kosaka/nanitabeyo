@@ -13,7 +13,7 @@ description: nanitabeyoのリリース担当者として、mainから新しいre
 - **production workflowをdispatchする前に、毎回[docs/specs/deploy-branches.md](../../../docs/specs/deploy-branches.md)を開いて面ごとの`--ref`を確認する。** 面によってデプロイ元ブランチが違う（native/OTAは`release/X.Y`、webは`web`、API/DBは`main`）。記憶や「前回と同じ」で決めない。
 - `gh`が無い、cloneがshallowなど実行環境が標準と異なる場合は[references/execution-environments.md](references/execution-environments.md)を読む。
 - OTA判定または旧releaseへの展開では[references/ota-safety-rules.md](references/ota-safety-rules.md)を最後まで読み、すべてのsource/target組で`scripts/audit-ota-inputs.sh`を実行する。
-- production workflowの実行前に、対象SHAを含むGo/No-Go表をRelease Controlへ記録し、No-Go条件が0件であることを確認する。**停止するのは、CLAUDE.md §6の「承認」に当たる工程（EAS Build、データが消える・戻せない変更、ストアでの公開）と、オーナーがまだ見ていない画面の変更を利用者へ配信する工程だけとする。**
+- production workflowの実行前に、対象SHAを含むGo/No-Go表をRelease Controlへ記録し、No-Go条件が0件であることを確認する。**停止するのは、CLAUDE.md §6の「承認」に当たる工程（EAS Build、データが消える・戻せない変更、ストアでの公開）と、同§6で「オーナーが見た後に行う」と定めた配信のうち、オーナーがまだ見ていないものだけとする。**
 
 ## 不変ルール
 
