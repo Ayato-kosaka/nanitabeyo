@@ -4,6 +4,8 @@ import {
   type AttendanceOutlook,
   type AvailabilityInput,
   availabilityInput,
+  type DeclinedEntries,
+  declinedEntriesInput,
   declinedInput,
   type DeclinedRecord,
   type DeclinedSummary,
@@ -117,6 +119,17 @@ export class ReservationsController {
     @IdParam('id') id: string,
   ): Promise<void> {
     return this.availability.cancelDeclined(store, id);
+  }
+
+  /** #2303 日報から開く、その日のお断りの記録 */
+  @Get('declined-requests/records')
+  @RequireBusinessPermission('reservation:read')
+  declinedEntries(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(declinedEntriesInput)
+    { date }: z.output<typeof declinedEntriesInput>,
+  ): Promise<DeclinedEntries> {
+    return this.availability.declinedEntries(store, date);
   }
 
   @Get('declined-requests')

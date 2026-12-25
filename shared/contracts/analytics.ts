@@ -216,7 +216,8 @@ export type DayReport = {
 	stay: ReservationReport["stay"];
 	/** 来店した組が利用したコース */
 	courses: readonly { name: string; quantity: number; groups: number }[];
-	declined: Groups & { recovered: number };
+	/** 満席によるお断り。others は、営業時間外など «満席» に数えない理由で断った組（#2303） */
+	declined: Groups & { recovered: number; others: number };
 	/** 席を移して受けた予約（#2303） */
 	moved: Groups & { confirmed: number };
 	/** 来店と無断キャンセルのどちらの記録も無い予約。残っている間は、この日の数値が確定しない */

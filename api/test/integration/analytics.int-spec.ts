@@ -297,7 +297,7 @@ describe('日報', () => {
         { hour: 25, groups: 1, people: 2 },
       ],
       courses: [{ name: '季節のコース', quantity: 4, groups: 1 }],
-      declined: { groups: 1 },
+      declined: { groups: 1, others: 1 },
       unsettled: { groups: 1, people: 5 },
       next: { groups: 1, people: 6 },
       sales: { amount: 20000, currency: 'JPY', groups: 1 },

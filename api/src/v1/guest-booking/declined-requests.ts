@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { DeclinedEntries, DeclinedEntry } from '@shared/contracts/booking';
 import type { GuestAlternatives } from '@shared/contracts/guestBooking';
+import { isFullReason } from '@shared/domain/ledger/declined';
 import type { LedgerReasonCode } from '@shared/domain/ledger/reasons';
 import type { ReservationSource } from '@shared/domain/ledger/types';
 import { BusinessTransaction, type Tx } from '../../core/business';
@@ -21,6 +23,8 @@ export type DeclinedRequest = {
 /** 同じ人が探し直している間 */
 const SAME_VISIT_MS = 60 * 60_000;
 const MAX_VISITORS = 5_000;
+/** 日報の 1 日分の記録 */
+const MAX_ENTRIES = 200;
 
 /**
  * #2194 断った予約の数。日・時刻・人数・理由・代わりに案内したものだけを残し、客が誰かは持たない。
@@ -104,6 +108,26 @@ export class DeclinedRequests {
     await this.transaction.db.$executeRaw`
       DELETE FROM booking.declined_requests
       WHERE store_id = ${storeId}::uuid AND request_id = ${id}::uuid`;
+  }
+
+  /** 日報から開く、その日の記録。取り消せるもの（店舗の記録）が件数の上限で落ちないように、先に並べる */
+  async entriesOf(storeId: string, date: string): Promise<DeclinedEntries> {
+    const rows = await this.transaction.db.$queryRaw<
+      Omit<DeclinedEntry, 'isFull'>[]
+    >`
+      SELECT dec.id::text AS id, dec.request_id AS "requestId", dec.start_minute AS minute, dec.party_size AS "partySize",
+        dec.source, dec.reason, dec.recovered_reservation_id IS NOT NULL AS "isRecovered",
+        floor(extract(epoch FROM dec.created_at) * 1000)::double precision AS "recordedMs"
+      FROM booking.declined_requests dec
+      WHERE dec.store_id = ${storeId}::uuid AND dec.service_date = ${date}::date
+      ORDER BY dec.request_id IS NULL, dec.created_at DESC, dec.id DESC
+      LIMIT ${MAX_ENTRIES + 1}`;
+    return {
+      items: rows
+        .slice(0, MAX_ENTRIES)
+        .map((row) => ({ ...row, isFull: isFullReason(row.reason) })),
+      hasMore: rows.length > MAX_ENTRIES,
+    };
   }
 
   /** 断ったあと、同じ登録画面で予約できた。台帳の変更と同じトランザクションで呼ばれる */

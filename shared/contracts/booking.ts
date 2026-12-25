@@ -245,6 +245,31 @@ export type DeclinedRecord = {
 	/** 日報と分析の «満席によるお断り» に数えるか。営業時間の外などの理由では数えない */
 	isFull: boolean;
 };
+/**
+ * `GET .../declined-requests/records?date=`。日報から開く、その日のお断りの記録（#2303）。
+ * 店舗で記録したもの（requestId がある）が先、そのあとネット予約などの自動の記録。それぞれ新しい順
+ */
+export const declinedEntriesInput = z.object({ date: dateSchema });
+export type DeclinedEntry = {
+	id: string;
+	/** 店舗で記録したものだけにある。取り消し（`DELETE .../declined-requests/:id`）に使う */
+	requestId: string | null;
+	/** その日の 0 時からの分。時刻を聞く前に断ったものは null */
+	minute: number | null;
+	partySize: number;
+	source: Reservation["source"];
+	reason: LedgerReasonCode;
+	/** 日報と分析の «満席によるお断り» に数えているか */
+	isFull: boolean;
+	/** そのあと、別の時刻・別の店で予約できた */
+	isRecovered: boolean;
+	recordedMs: number;
+};
+export type DeclinedEntries = {
+	items: readonly DeclinedEntry[];
+	/** 自動の記録が多く、古いものを省いた */
+	hasMore: boolean;
+};
 export const declinedInput = z
 	.object({ from: dateSchema, to: dateSchema })
 	.refine((input) => isWithin(input.from, input.to, 366), rangeProblem);

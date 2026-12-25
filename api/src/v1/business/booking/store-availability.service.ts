@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   AvailabilityInput,
+  DeclinedEntries,
   declinedInput,
   DeclinedRecord,
   DeclinedSummary,
@@ -135,6 +136,13 @@ export class StoreAvailabilityService {
 
   async cancelDeclined({ storeId }: StoreContext, id: string): Promise<void> {
     await this.declinedRequests.cancelByStaff(storeId, id);
+  }
+
+  declinedEntries(
+    { storeId }: StoreContext,
+    date: string,
+  ): Promise<DeclinedEntries> {
+    return this.declinedRequests.entriesOf(storeId, date);
   }
 
   async declined(

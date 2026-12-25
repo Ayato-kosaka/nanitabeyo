@@ -8,7 +8,8 @@ import { toInstant } from "../serviceDate";
 import { judgePlacement } from "./select";
 import type { LedgerState } from "./types";
 
-const isFullReason = (reason: string) => (FULL_REASONS as readonly string[]).includes(reason);
+/** 日報と分析の «満席によるお断り» に数える理由か */
+export const isFullReason = (reason: string) => (FULL_REASONS as readonly string[]).includes(reason);
 
 export function declinedReasonOf(
 	state: LedgerState,

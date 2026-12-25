@@ -35,13 +35,13 @@ const messages = defineMessages(
  * #2303 満席で断った組と、席を移して受けた組の、期間ごとの推移。
  * 期間の長さに合わせて 1 日・7 日・28 日ごとにまとめる（ほかのグラフと同じ区切り）
  */
-export function SeatingTrend({ report: { moved, seatingDays } }: { report: ReservationReport }) {
+export function SeatingTrend({ report: { declined, moved, seatingDays } }: { report: ReservationReport }) {
 	const t = useT(messages);
 	const common = useT(analyticsMessages);
 	const locale = useLocale();
 	const { count, change } = useNumbers();
 	const trends = [
-		{ key: "declined", total: seatingDays.reduce((total, day) => total + day.declined, 0), before: null, note: null },
+		{ key: "declined", total: declined.groups, before: declined.previousGroups, note: null },
 		{
 			key: "moved",
 			total: moved.groups,
