@@ -3,7 +3,7 @@
  * 候補の店舗提案用 dish-media キャッシュ状態を解釈する。
  *
  * found は既存キャッシュをそのまま開き、not_searched は共有 search helper で検索してから cache する。
- * 0件だった場合は Google Maps fallback を共通 hook で出す。
+ * 0件だった場合と検索に失敗した場合の案内は、共通の hook で出す。
  */
 import { useCallback, useState } from "react";
 import type {
@@ -15,9 +15,10 @@ import type { DishMediaEntry } from "@shared/api/v1/res";
 import { useAPICall } from "@/hooks/useAPICall";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
-import { useGoogleMapsFallback } from "@/features/search/hooks/useGoogleMapsFallback";
+import { type GoogleMapsFallbackReason, useGoogleMapsFallback } from "@/features/search/hooks/useGoogleMapsFallback";
 import { createDishItemsForCategory } from "@/lib/dishMediaSearch";
 import { toErrorLogMessage } from "@/lib/errorMessage";
+import { isOffline } from "@/lib/isOffline";
 
 type UseCandidateDishMediaCacheParams = {
 	cacheCandidateDishMedia: (
@@ -46,6 +47,14 @@ export function useCandidateDishMediaCache({
 				error_level: "log",
 				payload: { candidateId: candidate.id, status: candidate.dishMediaSearchStatus },
 			});
+			const notice = (reason: GoogleMapsFallbackReason) =>
+				showGoogleMapsFallbackDialog({
+					reason,
+					category: candidate.displayName,
+					location: searchContext?.location ?? null,
+					locale,
+					onRetry: () => void openCandidateDishMedia(candidate),
+				});
 			if (candidate.dishMediaSearchStatus === "found") {
 				logFrontendEvent({
 					event_name: "dish_category_group_vote_candidate_dish_media_open_cached",
@@ -63,13 +72,7 @@ export function useCandidateDishMediaCache({
 					payload: { candidateId: candidate.id },
 				});
 				if (searchContext) {
-					showGoogleMapsFallbackDialog({
-						// 候補の保存済みステータスが empty。サーバが «0 件» と答えている
-						reason: "empty",
-						category: candidate.displayName,
-						location: searchContext.location,
-						locale,
-					});
+					notice("empty");
 				}
 				return;
 			}
@@ -108,13 +111,7 @@ export function useCandidateDishMediaCache({
 
 				// cache API は同時更新に負けた場合も永続化済みの候補を返すため、ローカル検索結果ではなくレスポンスを真実にする。
 				if (cacheResponse.dishMediaSearchStatus === "empty") {
-					showGoogleMapsFallbackDialog({
-						// cache API のレスポンスが empty。サーバが «0 件» と答えている
-						reason: "empty",
-						category: candidate.displayName,
-						location: searchContext.location,
-						locale,
-					});
+					notice("empty");
 					return;
 				}
 
@@ -130,13 +127,7 @@ export function useCandidateDishMediaCache({
 						error: toErrorLogMessage(error),
 					},
 				});
-				showGoogleMapsFallbackDialog({
-					// #843 catch 節。取得に失敗しているので «0 件» ではない（Places の日次上限 429 など）
-					reason: "fetch_failed",
-					category: candidate.displayName,
-					location: searchContext.location,
-					locale,
-				});
+				notice(isOffline(error) ? "offline" : "fetch_failed");
 			} finally {
 				setLoadingCandidateId(null);
 			}

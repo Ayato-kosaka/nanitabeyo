@@ -53,7 +53,7 @@ import { useGoogleMapsFallback } from "./useGoogleMapsFallback";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type ShowDialogOptions = { onConfirm: () => void };
+type ShowDialogOptions = { onCancel: () => void };
 
 function renderHook(): ReturnType<typeof useGoogleMapsFallback> {
 	let captured!: ReturnType<typeof useGoogleMapsFallback>;
@@ -90,15 +90,16 @@ describe("#1810 useGoogleMapsFallback: トークン取得の成否でルート�
 
 		act(() => {
 			hook.showGoogleMapsFallbackDialog({
-			reason: "empty",
+				reason: "empty",
 				category: "ラーメン",
 				location: { latitude: 35.6, longitude: 139.7 },
 				locale: "ja-JP",
+				onRetry: jest.fn(),
 			});
 		});
 		const options = mockShowDialog.mock.calls[0][1] as ShowDialogOptions;
 		act(() => {
-			options.onConfirm();
+			options.onCancel();
 		});
 		await flush();
 
@@ -113,15 +114,16 @@ describe("#1810 useGoogleMapsFallback: トークン取得の成否でルート�
 
 		act(() => {
 			hook.showGoogleMapsFallbackDialog({
-			reason: "empty",
+				reason: "empty",
 				category: "ラーメン",
 				location: { latitude: 35.6, longitude: 139.7 },
 				locale: "ja-JP",
+				onRetry: jest.fn(),
 			});
 		});
 		const options = mockShowDialog.mock.calls[0][1] as ShowDialogOptions;
 		act(() => {
-			options.onConfirm();
+			options.onCancel();
 		});
 		await flush();
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { X, Share2 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,7 +21,7 @@ import { useCouponRestaurants } from "@/features/dishMedia/hooks/useCouponRestau
 import { useDishMediaActions } from "@/features/dishMedia/hooks/useDishMediaActions";
 import i18n from "@/lib/i18n";
 import { useLocale } from "@/hooks/useLocale";
-import { googleMapsFallbackReasonFor, useGoogleMapsFallback } from "@/features/search/hooks/useGoogleMapsFallback";
+import { useNoStoresNotice } from "@/features/search/hooks/useNoStoresNotice";
 import { FixedColors } from "@/constants/Palette";
 import { useAppTheme } from "@/contexts/ThemeProvider";
 
@@ -42,8 +42,6 @@ export default function ResultScreen() {
 	const { logFrontendEvent } = useLogger();
 	const { shareRestaurant } = useDishMediaActions({ source: "search_result_screen" });
 	const { locale } = useLocale();
-	const { showGoogleMapsFallbackDialog } = useGoogleMapsFallback({ source: "search_result_screen" });
-	const shownGoogleMapsFallbackKeyRef = useRef<string | null>(null);
 	// #1629 画面の地がライト固定のグラデーション直書きだったのでテーマのトークンへ移した
 	const { colors } = useAppTheme();
 
@@ -82,10 +80,7 @@ export default function ResultScreen() {
 		// `idType` はモジュール定数（26 行目）なので依存に含めない
 		[entriesKey],
 	);
-	// #843 【修正】`error` も読む。これまで `{ ids, isLoading }` だけを取り出していたため、
-	// **取得が失敗して 0 件になったのか、本当に 0 件だったのかが区別できていなかった**
-	// （selector は最初から `error` を返していた）。区別は下の退避導線のログに乗せる。
-	const { ids, isLoading, error } = useDishMediaEntriesStore(selector, shallow);
+	const { ids, isLoading } = useDishMediaEntriesStore(selector, shallow);
 	const restaurantIds = useMemo(() => {
 		const state = useDishMediaEntriesStore.getState();
 		return ids.flatMap((id) => selectEntryByMediaId(id)(state)?.restaurant.id ?? []);
@@ -119,41 +114,15 @@ export default function ResultScreen() {
 		});
 	}, [entriesKey, logFrontendEvent]);
 
-	useEffect(() => {
-		// #828 【設計】0件確定後の退避導線は、取得元ではなく検索結果画面の責務として扱う。
-		if (!entriesKey || isLoading || ids.length > 0 || !initialLocation || !category) return;
-
-		// 同じ0件結果の再レンダーでは重複表示せず、新しい検索条件では再度 fallback を出す。
-		const fallbackKey = `${entriesKey}:${category}:${typeof location === "string" ? location : ""}`;
-		if (shownGoogleMapsFallbackKeyRef.current === fallbackKey) return;
-		shownGoogleMapsFallbackKeyRef.current = fallbackKey;
-
-		showGoogleMapsFallbackDialog({
-			// #843 【修正】`ids.length === 0` は «無かった» と «取れなかった» の両方で立つ。
-			// `errorByKey` は `handleAsyncAction` の catch が **isLoading を false にする前に**
-			// 立てているので（.catch → .finally の順）、ここで読めば取り違えない。
-			reason: googleMapsFallbackReasonFor(error),
-			entriesKey,
-			category,
-			location: initialLocation,
-			locale,
-		});
-
-		// #828 【設計】表示できる店舗がない場合、料理候補画面へ戻す。
-		// iOS で、react-native-paper の Portal.Host が transparentModal より下にあるため、この位置。
-		handleClose();
-	}, [
-		category,
-		entriesKey,
-		error,
-		ids.length,
-		initialLocation,
-		isLoading,
-		locale,
-		location,
-		handleClose,
-		showGoogleMapsFallbackDialog,
-	]);
+	const reopen = useCallback(
+		() =>
+			router.push({
+				pathname: "/[locale]/(tabs)/search/result",
+				params: { locale, entriesKey, location, category, dishImageUrl },
+			}),
+		[category, dishImageUrl, entriesKey, locale, location],
+	);
+	useNoStoresNotice({ entriesKey, source: "search_result_screen", leave: handleClose, reopen });
 
 	const handleCloseWithHaptic = () => {
 		lightImpact();

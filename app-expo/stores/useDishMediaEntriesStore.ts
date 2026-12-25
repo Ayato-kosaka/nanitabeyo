@@ -2,6 +2,7 @@ import i18n from "@/lib/i18n";
 // #1561 API の本文の形を信じない（lib/apiList.ts のヘッダ参照）
 import { asApiList } from "@/lib/apiList";
 import { toErrorLogMessage } from "@/lib/errorMessage";
+import { isOffline } from "@/lib/isOffline";
 import type { DishMediaEntry } from "@shared/api/v1/res";
 import { createWithEqualityFn } from "zustand/traditional";
 
@@ -85,6 +86,8 @@ export type DishMediaEntriesStore = {
 	 * 画面用途キーごとのエラーメッセージ。
 	 */
 	errorByKey: Record<string, string | null>;
+	/** #2234 `errorByKey` の失敗が、端末の接続によるものか */
+	isOfflineByKey: Record<string, boolean>;
 
 	/**
 	 * 画面用途キーごとに初回取得が完了したかどうかを管理するフラグ。
@@ -185,7 +188,6 @@ export type DishMediaEntriesStore = {
 	 */
 	clearByKey: (key?: string) => void;
 
-
 	// ------ カーソルページネーション API ------
 
 	/**
@@ -253,6 +255,7 @@ export const selectIdsByKey =
 		ids: string[];
 		isLoading: boolean;
 		error: string | null;
+		isOffline: boolean;
 		hasFetchedInitial: boolean;
 		hasNextPage: boolean;
 		isLoadingMore: boolean;
@@ -262,6 +265,7 @@ export const selectIdsByKey =
 			ids,
 			isLoading: state.isLoadingByKey[key] ?? false,
 			error: state.errorByKey[key] ?? null,
+			isOffline: state.isOfflineByKey[key] ?? false,
 			hasFetchedInitial: state.hasFetchedInitialByKey[key] ?? false,
 			hasNextPage: (state.nextCursorByKey[key] ?? null) !== null,
 			isLoadingMore: state.isLoadingMoreByKey[key] ?? false,
@@ -324,6 +328,7 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 	deletedIds: {},
 	isLoadingByKey: {},
 	errorByKey: {},
+	isOfflineByKey: {},
 	hasFetchedInitialByKey: {},
 	nextCursorByKey: {},
 	isLoadingMoreByKey: {},
@@ -510,6 +515,7 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 					reviewIdsByKey: {},
 					isLoadingByKey: {},
 					errorByKey: {},
+					isOfflineByKey: {},
 					hasFetchedInitialByKey: {},
 					nextCursorByKey: {},
 					isLoadingMoreByKey: {},
@@ -521,6 +527,7 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 			const nextReviewIdsByKey = { ...state.reviewIdsByKey };
 			const nextIsLoadingByKey = { ...state.isLoadingByKey };
 			const nextErrorByKey = { ...state.errorByKey };
+			const nextIsOfflineByKey = { ...state.isOfflineByKey };
 			const nextHasFetchedInitialByKey = { ...state.hasFetchedInitialByKey };
 			const nextNextCursorByKey = { ...state.nextCursorByKey };
 			const nextIsLoadingMoreByKey = { ...state.isLoadingMoreByKey };
@@ -529,6 +536,7 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 			delete nextReviewIdsByKey[key];
 			delete nextIsLoadingByKey[key];
 			delete nextErrorByKey[key];
+			delete nextIsOfflineByKey[key];
 			delete nextHasFetchedInitialByKey[key];
 			delete nextNextCursorByKey[key];
 			delete nextIsLoadingMoreByKey[key];
@@ -589,6 +597,7 @@ export const useDishMediaEntriesStore = createWithEqualityFn<DishMediaEntriesSto
 				reviewIdsByKey: nextReviewIdsByKey,
 				isLoadingByKey: nextIsLoadingByKey,
 				errorByKey: nextErrorByKey,
+				isOfflineByKey: nextIsOfflineByKey,
 				hasFetchedInitialByKey: nextHasFetchedInitialByKey,
 				nextCursorByKey: nextNextCursorByKey,
 				isLoadingMoreByKey: nextIsLoadingMoreByKey,
@@ -755,6 +764,7 @@ const handleAsyncAction = <T>(
 					...state.errorByKey,
 					[key]: i18n.t("Profile.tabError.failedToLoad", { error: errorMessage }),
 				},
+				isOfflineByKey: { ...state.isOfflineByKey, [key]: isOffline(err) },
 			}));
 		})
 		.finally(() => {

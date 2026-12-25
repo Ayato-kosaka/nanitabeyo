@@ -39,7 +39,11 @@ export default function SavedTopicLocationScreen() {
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
 	const { locale } = useLocale();
-	const { dishCategoryId, dishCategoryLabelEn } = useLocalSearchParams<{ dishCategoryId?: string; dishCategoryLabelEn?: string }>();
+	const { dishCategoryId, dishCategoryLabelEn, dishCategoryName } = useLocalSearchParams<{
+		dishCategoryId?: string;
+		dishCategoryLabelEn?: string;
+		dishCategoryName?: string;
+	}>();
 
 	const handleBack = useCallback(() => {
 		lightImpact();
@@ -70,7 +74,11 @@ export default function SavedTopicLocationScreen() {
 					onPressBack={handleBack}
 					testID="saved-dish-category-location-screen"
 				/>
-				<SavedDishCategoryLocationSearch dishCategoryId={dishCategoryId} dishCategoryLabelEn={dishCategoryLabelEn} />
+				<SavedDishCategoryLocationSearch
+					dishCategoryId={dishCategoryId}
+					dishCategoryLabelEn={dishCategoryLabelEn}
+					dishCategoryName={dishCategoryName}
+				/>
 			</SafeAreaView>
 		</LinearGradient>
 	);

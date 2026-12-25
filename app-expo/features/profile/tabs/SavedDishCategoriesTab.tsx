@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from "react";
 import { asApiList } from "@/lib/apiList";
 import { router } from "expo-router";
+import { savedDishCategoryName } from "@/features/profile/lib/savedDishCategoryName";
 import { SaveDishCategoryTab } from "./save/SaveDishCategoryTab";
 import i18n from "@/lib/i18n";
 import { useAPICall } from "@/hooks/useAPICall";
@@ -64,19 +65,23 @@ export function SavedDishCategoriesTab() {
 	// #472 【設計】リフレッシュハンドラ（初期データを再取得）
 	const handleRefresh = useCallback(async () => {
 		const { fetchInitialByKey } = useDishCategoriesStore.getState();
-		await fetchInitialByKey(profileSavedDishCategoriesEntriesKey, {} as QueryMeSavedDishCategoriesDto, async ({ cursor }) => {
-			const response = await callBackend<QueryMeSavedDishCategoriesDto, QueryMeSavedDishCategoriesResponse>(
-				"v1/users/me/saved-dish-categories",
-				{
-					method: "GET",
-					requestPayload: cursor ? { cursor } : {},
-				},
-			);
-			return {
-				data: asApiList(response.data),
-				nextCursor: response.nextCursor,
-			};
-		});
+		await fetchInitialByKey(
+			profileSavedDishCategoriesEntriesKey,
+			{} as QueryMeSavedDishCategoriesDto,
+			async ({ cursor }) => {
+				const response = await callBackend<QueryMeSavedDishCategoriesDto, QueryMeSavedDishCategoriesResponse>(
+					"v1/users/me/saved-dish-categories",
+					{
+						method: "GET",
+						requestPayload: cursor ? { cursor } : {},
+					},
+				);
+				return {
+					data: asApiList(response.data),
+					nextCursor: response.nextCursor,
+				};
+			},
+		);
 	}, [callBackend]);
 
 	// #472 【設計】追加ページ取得ハンドラ
@@ -84,19 +89,23 @@ export function SavedDishCategoriesTab() {
 		if (!hasNextPage || isLoadingMore) return;
 
 		const { fetchMoreByKey } = useDishCategoriesStore.getState();
-		await fetchMoreByKey(profileSavedDishCategoriesEntriesKey, {} as QueryMeSavedDishCategoriesDto, async ({ cursor }) => {
-			const response = await callBackend<QueryMeSavedDishCategoriesDto, QueryMeSavedDishCategoriesResponse>(
-				"v1/users/me/saved-dish-categories",
-				{
-					method: "GET",
-					requestPayload: cursor ? { cursor } : {},
-				},
-			);
-			return {
-				data: asApiList(response.data),
-				nextCursor: response.nextCursor,
-			};
-		});
+		await fetchMoreByKey(
+			profileSavedDishCategoriesEntriesKey,
+			{} as QueryMeSavedDishCategoriesDto,
+			async ({ cursor }) => {
+				const response = await callBackend<QueryMeSavedDishCategoriesDto, QueryMeSavedDishCategoriesResponse>(
+					"v1/users/me/saved-dish-categories",
+					{
+						method: "GET",
+						requestPayload: cursor ? { cursor } : {},
+					},
+				);
+				return {
+					data: asApiList(response.data),
+					nextCursor: response.nextCursor,
+				};
+			},
+		);
 	}, [callBackend, hasNextPage, isLoadingMore]);
 
 	// #1369 【設計】カードを押したら «地点検索の画面» へ push する（旧: 同画面内の BlurModal を open）。
@@ -119,7 +128,12 @@ export function SavedDishCategoriesTab() {
 
 			router.push({
 				pathname: "/[locale]/(tabs)/profile/saved-dish-category-location",
-				params: { locale, dishCategoryId: item.id, dishCategoryLabelEn: item.label_en },
+				params: {
+					locale,
+					dishCategoryId: item.id,
+					dishCategoryLabelEn: item.label_en,
+					dishCategoryName: savedDishCategoryName(item, locale),
+				},
 			});
 		},
 		[lightImpact, locale, logFrontendEvent],

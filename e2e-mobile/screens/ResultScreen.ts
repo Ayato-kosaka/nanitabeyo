@@ -103,10 +103,11 @@ export class ResultScreen {
 	/** 通報の送信失敗時に出るメッセージ（migration 未適用のときはここが出る） */
 	readonly reportError = by.id("report-error");
 	/**
-	 * #1156 検索結果 0 件のときに出る Google Maps 退避ダイアログの「閉じる」。
-	 * DialogProvider の既定 2 ボタンに付く安定 testID で、i18n のラベルに依存しない。
+	 * #2234 店舗を表示できないときの案内のダイアログの、主の操作。該当する店舗が無いときは
+	 * 「ほかの料理を選ぶ」、取得に失敗したときは「再試行」になる。
+	 * DialogProvider の既定 2 ボタンに付く testID で、i18n のラベルに依存しない（#1156）。
 	 */
-	readonly googleMapsFallbackCancelButton = by.id("dialog-action-cancel");
+	readonly noStoresPrimaryButton = by.id("dialog-action-ok");
 	/**
 	 * #1501 いいね / 保存の API が失敗したときに出るグローバルスナックバー
 	 * （SnackbarProvider の `global-snackbar`。SearchScreen も同じ testID を観測点にしている）。
@@ -173,7 +174,7 @@ export class ResultScreen {
 		await waitUntil(
 			async () => {
 				// 退避ダイアログは終着状態（この後の遷移で消えたりしない）なので先に見る。
-				if (await visibleNow(this.googleMapsFallbackCancelButton, 1_000)) {
+				if (await visibleNow(this.noStoresPrimaryButton, 1_000)) {
 					outcome = "fallback";
 					return true;
 				}
@@ -182,7 +183,7 @@ export class ResultScreen {
 				// 0 件確定の瞬間にだけ現れる「一瞬だけ閉じるボタンが見える」窓を除外する。
 				await new Promise((resolve) => setTimeout(resolve, ResultScreen.SETTLE_MS));
 
-				if (await visibleNow(this.googleMapsFallbackCancelButton, 1_000)) {
+				if (await visibleNow(this.noStoresPrimaryButton, 1_000)) {
 					outcome = "fallback";
 					return true;
 				}
@@ -200,14 +201,14 @@ export class ResultScreen {
 	}
 
 	/**
-	 * 0 件時の Google Maps 退避ダイアログを「閉じる」で閉じる。
+	 * 0 件時の案内のダイアログを「ほかの料理を選ぶ」で閉じる。
 	 *
-	 * `dialog-action-cancel` は DialogProvider の既定 2 ボタンに付いている安定 testID で、
-	 * ラベル（i18n）に依存しない。
+	 * 副の操作（`dialog-action-cancel`）は地図を開くため、閉じる目的では使わない（#2234）。
+	 * 取得に失敗したときは「再試行」になり、料理の選択へ戻らないため、後続の検証で失敗として検出できる。
 	 */
 	async dismissGoogleMapsFallback(): Promise<void> {
-		await tapWhenVisible(this.googleMapsFallbackCancelButton);
-		await waitUntilNotVisible(this.googleMapsFallbackCancelButton);
+		await tapWhenVisible(this.noStoresPrimaryButton);
+		await waitUntilNotVisible(this.noStoresPrimaryButton);
 	}
 
 	/** 結果画面を閉じてトピック画面へ戻る */

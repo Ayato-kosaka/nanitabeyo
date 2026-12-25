@@ -90,7 +90,8 @@ export async function stubEmptyDishMediaResults(context: BrowserContext): Promis
 				"access-control-allow-origin": origin,
 				"access-control-allow-credentials": "true",
 			},
-			body: "[]",
+			// 応答の封筒を外すと «0 件» ではなく «サーバーの失敗» になり、別の案内が出る
+			body: JSON.stringify({ success: true, data: [] }),
 		});
 	};
 

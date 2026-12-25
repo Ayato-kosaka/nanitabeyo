@@ -406,7 +406,7 @@ function ActionButtonsContent({
 					<TouchableOpacity
 						testID={`dish-action-restaurant${activeSuffix}`}
 						style={styles.actionButton}
-						onPress={handleViewRestaurant}
+						onPress={() => handleViewRestaurant()}
 						hitSlop={buttonHitSlop}
 						accessibilityRole="button"
 						accessibilityLabel={i18n.t("DishMediaContent.accessibility.viewRestaurant", { name: restaurant.name })}>

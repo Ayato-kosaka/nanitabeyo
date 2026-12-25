@@ -81,7 +81,7 @@ test.describe("検索 0 件の退避導線 (#1121 / #1810)", () => {
 
 		const { fallbackDialog } = await openFallbackDialog(appPage);
 
-		await fallbackDialog.confirmButton.click();
+		await fallbackDialog.mapsButton.click();
 
 		/*
 		アプリ内地図の本体（`features/maps/components/MapsEmbedModal.tsx`）が出るまで待つ。
@@ -95,6 +95,17 @@ test.describe("検索 0 件の退避導線 (#1121 / #1810)", () => {
 
 		// 主経路では別タブを開かない（外部ブラウザへ逃がすのは縮退のときだけ）
 		expect(openedPages).toHaveLength(0);
+	});
+
+	// ─ #2234 主の操作。料理の選択へ戻り、別の料理を選べる ──────────────────────
+	test("「ほかの料理を選ぶ」で、料理の選択の画面へ戻る", async ({ appPage }) => {
+		await stubEmptyDishMediaResults(appPage.context());
+		const { dishCategoriesPage, fallbackDialog } = await openFallbackDialog(appPage);
+
+		await fallbackDialog.chooseOtherButton.click();
+
+		await expect(fallbackDialog.message).toHaveCount(0);
+		await expect(dishCategoriesPage.headerTitle.last()).toBeVisible();
 	});
 
 	// ─ 縮退: 鍵が無いときは従来どおり別タブの Google マップ ────────────────────
@@ -127,7 +138,7 @@ test.describe("検索 0 件の退避導線 (#1121 / #1810)", () => {
 			// 押下**前**の URL を控える。期待値を決め打ちせず「押す前後で変わらないこと」で判定する
 			const urlBeforeClick = appPage.url();
 
-			const [newPage] = await Promise.all([context.waitForEvent("page"), fallbackDialog.confirmButton.click()]);
+			const [newPage] = await Promise.all([context.waitForEvent("page"), fallbackDialog.mapsButton.click()]);
 
 			// window.open 直後は about:blank のことがあるため、URL が確定するまで待ってから検証する
 			await newPage.waitForURL(GOOGLE_MAPS_SEARCH_URL, { timeout: 15_000 });

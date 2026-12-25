@@ -22,7 +22,9 @@ import React from "react";
 import { Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
-jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
+jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { locale: "ja-JP", t: (key: string) => key } }));
+const mockOpenRestaurant = jest.fn();
+jest.mock("../hooks/useOpenRestaurant", () => ({ useOpenRestaurant: () => mockOpenRestaurant }));
 jest.mock("@/hooks/useLogger", () => ({ useLogger: () => ({ logFrontendEvent: jest.fn() }) }));
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: jest.fn() }) }));
 jest.mock("../hooks/useMediaTracking", () => ({
@@ -61,6 +63,7 @@ jest.mock("./ActionButtons", () => {
 });
 
 import DishMediaContent from "./DishMediaContent";
+import type { StoreBenefits } from "../hooks/useCouponRestaurants";
 import { useDishMediaEntriesStore, type NormalizedDishMediaEntry } from "@/stores/useDishMediaEntriesStore";
 
 const MEDIA_ID = "dm-unavailable";
@@ -85,7 +88,7 @@ const flattenStyle = (style: unknown): Record<string, unknown> => {
 	return (style ?? {}) as Record<string, unknown>;
 };
 
-function render(status: string, storeBenefits?: ReadonlyMap<string, string>) {
+function render(status: string, storeBenefits?: StoreBenefits) {
 	useDishMediaEntriesStore.setState({
 		entriesByMediaId: { [MEDIA_ID]: entry(status) },
 		mediaIdsByKey: {},
@@ -104,6 +107,7 @@ function render(status: string, storeBenefits?: ReadonlyMap<string, string>) {
 				idType="dish_media"
 				backgroundImageState={{ status: "ready", image: {} as never }}
 				storeBenefits={storeBenefits}
+				opensRestaurantFromHeader
 			/>,
 		);
 	});
@@ -134,26 +138,54 @@ describe("#1629【41】お知らせの帯が投稿の操作を塞がない", () 
 });
 
 describe("#2234 料理を選んだ後の一覧で、特典の内容が分かる", () => {
+	const BEER = { couponId: "coupon-1", benefit: "ビール1杯無料", condition: "（￥3,000以上）" };
+	const benefitsOf = (over: object = {}, restaurantId = "restaurant-1"): StoreBenefits =>
+		new Map([[restaurantId, { ...BEER, ...over }]]);
 	const lines = (tree: ReactTestRenderer) =>
-		tree.root.findAllByProps({ testID: "dish-media-benefit" }, { deep: false });
-	const textOf = (tree: ReactTestRenderer) => lines(tree)[0].findByType(Text).props.children;
+		tree.root.findAll((node) => node.props.testID === "dish-media-benefit-active" && node.props.onPress, {
+			deep: false,
+		});
+	const textsOf = (tree: ReactTestRenderer) => lines(tree)[0].findAllByType(Text);
+	const contentOf = (tree: ReactTestRenderer) => textsOf(tree).map(({ props }) => props.children);
 
-	it("クーポンがある店舗のカードにだけ、特典の内容を表示する", () => {
-		expect(textOf(render("completed", new Map([["restaurant-1", "ビール1杯無料"]])))).toBe("ビール1杯無料");
-		expect(lines(render("completed", new Map([["restaurant-2", "ビール1杯無料"]])))).toHaveLength(0);
+	it("クーポンがある店舗のカードにだけ、特典の内容と必要な会計額を表示する", () => {
+		expect(contentOf(render("completed", benefitsOf()))).toEqual(["ビール1杯無料", "（￥3,000以上）"]);
+		expect(contentOf(render("completed", benefitsOf({ condition: null })))).toEqual(["ビール1杯無料"]);
+		expect(lines(render("completed", benefitsOf({}, "restaurant-2")))).toHaveLength(0);
 		expect(lines(render("completed"))).toHaveLength(0);
 	});
 
-	it("長い内容は 1 行に収め、料理の写真を覆わない（全文は店舗詳細のクーポンの画面で読める）", () => {
-		const long = "お誕生日の方にデザート盛り合わせと記念写真をプレゼント";
-		const tree = render("completed", new Map([["restaurant-1", long]]));
-		expect(lines(tree)[0].findByType(Text).props.numberOfLines).toBe(1);
-		expect(textOf(tree)).toBe(long);
+	it("長い内容は 1 行に収め、必要な会計額は省略しない（全文は店舗詳細のクーポンの画面で読める）", () => {
+		const benefit = "お誕生日の方にデザート盛り合わせと記念写真をプレゼント";
+		const [name, condition] = textsOf(render("completed", benefitsOf({ benefit })));
+		expect(name.props.numberOfLines).toBe(1);
+		expect(name.props.children).toBe(benefit);
+		expect(flattenStyle(name.props.style).flexShrink).toBe(1);
+		expect(flattenStyle(condition.props.style).flexShrink).toBeUndefined();
 	});
 
 	it("箱や地色で囲まない（店舗名・価格帯と同じ、写真の上の文字だけにする）", () => {
-		const style = flattenStyle(lines(render("completed", new Map([["restaurant-1", "ビール1杯無料"]])))[0].props.style);
-		expect(style.backgroundColor).toBeUndefined();
-		expect(style.borderWidth).toBeUndefined();
+		const { style } = lines(render("completed", benefitsOf()))[0].props;
+		const flat = flattenStyle(style({ pressed: false }));
+		expect(flat.backgroundColor).toBeUndefined();
+		expect(flat.borderWidth).toBeUndefined();
+	});
+
+	it("押すと、そのクーポンを開いた店舗詳細へ進む。押せる高さは、縮小したカードの上でも 44 ある", () => {
+		const tree = render("completed", benefitsOf());
+		const [line] = lines(tree);
+		act(() => line.props.onPress());
+		expect(mockOpenRestaurant).toHaveBeenCalledWith("coupon-1");
+		const { paddingTop, paddingBottom, flexShrink } = flattenStyle(line.props.style({ pressed: false })) as Record<
+			string,
+			number
+		>;
+		const row = flattenStyle(tree.root.findAllByProps({ testID: "dish-media-benefit-row" })[0].props.style);
+		const lineHeight = Number(flattenStyle(textsOf(tree)[0].props.style).lineHeight);
+		expect((paddingTop + lineHeight + paddingBottom) * 0.85).toBeGreaterThanOrEqual(44);
+		// 広げた分は、見出しの高さに加えない
+		expect(paddingBottom + Number(row.marginBottom)).toBe(0);
+		// 長い名称は見出しの幅で省略し、「>」を枠の外へ出さない
+		expect([row.flexDirection, flexShrink]).toEqual(["row", 1]);
 	});
 });

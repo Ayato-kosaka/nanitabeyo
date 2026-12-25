@@ -7,6 +7,8 @@ import DishMediaMap from "@/features/dishMedia/components/DishMediaMap";
 import { LinearGradient } from "expo-linear-gradient";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLogger } from "@/hooks/useLogger";
+import { useNoStoresNotice } from "@/features/search/hooks/useNoStoresNotice";
+import { useLocale } from "@/hooks/useLocale";
 import { RestaurantLoading } from "@/features/dishMedia/components/RestaurantLoading";
 import { DishMediaEntriesStore, selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { shallow } from "zustand/shallow";
@@ -14,6 +16,7 @@ import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 const idType = "dish_media" as const;
+const leave = () => router.back();
 export default function ProfileSearchResultScreen() {
 	const { entriesKey } = useLocalSearchParams<{ entriesKey: string }>();
 	const insets = useSafeAreaInsets();
@@ -22,6 +25,7 @@ export default function ProfileSearchResultScreen() {
 		[entriesKey],
 	);
 	const { isLoading } = useDishMediaEntriesStore(selector, shallow);
+	const { locale } = useLocale();
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
 	const { colors } = useAppTheme();
@@ -38,6 +42,17 @@ export default function ProfileSearchResultScreen() {
 			},
 		});
 	}, [entriesKey, logFrontendEvent]);
+
+	// #2234 【バグ】表示できる店舗が無い場合に、店舗の無い地図だけを表示し、理由も操作も示していなかった
+	const reopen = useCallback(
+		() => router.push({ pathname: "/[locale]/(tabs)/profile/search-results", params: { locale, entriesKey } }),
+		[entriesKey, locale],
+	);
+	const chooseOther = useCallback(
+		() => router.dismissTo({ pathname: "/[locale]/(tabs)/profile/saved-dish-categories", params: { locale } }),
+		[locale],
+	);
+	useNoStoresNotice({ entriesKey, source: "profile_search_result_screen", leave, reopen, chooseOther });
 
 	const handleCloseWithHaptic = () => {
 		lightImpact();

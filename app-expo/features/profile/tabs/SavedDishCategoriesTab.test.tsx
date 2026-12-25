@@ -57,7 +57,7 @@ import { SavedDishCategoriesTab } from "./SavedDishCategoriesTab";
 const dishCategory: DishCategory = {
 	id: "cat-1",
 	image_url: "https://example.com/ramen.png",
-	labels: { "ja-JP": "ラーメン" },
+	labels: { ja: "ラーメン" },
 	label_en: "ramen",
 } as DishCategory;
 
@@ -87,7 +87,7 @@ describe("#1369 保存料理カテゴリのカードから地点検索へ", () =
 		expect(mockRouterPush).toHaveBeenCalledWith({
 			pathname: "/[locale]/(tabs)/profile/saved-dish-category-location",
 			// label_en は遷移先が推薦 API へ渡す検索語。id だけにすると画面は開くが検索が成立しない
-			params: { locale: "ja-JP", dishCategoryId: "cat-1", dishCategoryLabelEn: "ramen" },
+			params: { locale: "ja-JP", dishCategoryId: "cat-1", dishCategoryLabelEn: "ramen", dishCategoryName: "ラーメン" },
 		});
 	});
 });

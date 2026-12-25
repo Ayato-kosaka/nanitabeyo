@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { Text, TouchableOpacity, StyleSheet, View } from "react-native";
+import { BalancedText } from "@/components/BalancedText";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { router } from "expo-router";
@@ -10,7 +11,11 @@ import { useLogger } from "@/hooks/useLogger";
 import { useLocale } from "@/hooks/useLocale";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { toggleReaction } from "@/lib/reactions";
-import { DishCategoriesStore, selectIsDishCategorySaved, useDishCategoriesStore } from "@/stores/useDishCategoriesStore";
+import {
+	DishCategoriesStore,
+	selectIsDishCategorySaved,
+	useDishCategoriesStore,
+} from "@/stores/useDishCategoriesStore";
 import { profileSavedDishCategoriesEntriesKey } from "@/features/profile/tabs/SavedDishCategoriesTab";
 import i18n from "@/lib/i18n";
 import { toErrorLogMessage } from "@/lib/errorMessage";
@@ -63,7 +68,10 @@ export const DishCategoryCard = ({
 	 * 非表示カードにも同じrefを渡すと、Carouselの事前描画・再利用により
 	 * 画面外カードの座標で上書きされるため、親画面でactive indexを判定する。
 	 */
-	tutorialTargetRefs?: Pick<DishCategoriesTutorialTargetRefs, "swipeArea" | "selectCta" | "deepDive" | "dishCategoryActions">;
+	tutorialTargetRefs?: Pick<
+		DishCategoriesTutorialTargetRefs,
+		"swipeArea" | "selectCta" | "deepDive" | "dishCategoryActions"
+	>;
 }) => {
 	const styles = useThemedStyles(createStyles);
 	// #1007 【設計】isSaved をローカル useState ではなく useDishCategoriesStore の savedByTopicId から
@@ -110,7 +118,8 @@ export const DishCategoryCard = ({
 		const willSave = !isSaved;
 		lightImpact();
 
-		const { setDishCategorySaved, updateDishCategoryIdsByKey, upsertDishCategories } = useDishCategoriesStore.getState();
+		const { setDishCategorySaved, updateDishCategoryIdsByKey, upsertDishCategories } =
+			useDishCategoriesStore.getState();
 		setDishCategorySaved(item.categoryId, willSave);
 
 		try {
@@ -151,7 +160,9 @@ export const DishCategoryCard = ({
 					},
 				});
 			} else {
-				updateDishCategoryIdsByKey(profileSavedDishCategoriesEntriesKey, (prev) => prev.filter((id) => id !== item.categoryId));
+				updateDishCategoryIdsByKey(profileSavedDishCategoriesEntriesKey, (prev) =>
+					prev.filter((id) => id !== item.categoryId),
+				);
 			}
 		} catch (error) {
 			// #954 【仕様】保存APIが失敗した場合、見た目だけ切り替わったままにせず表示を元に戻す
@@ -260,7 +271,7 @@ export const DishCategoryCard = ({
 															onDeepDive?.(item, option);
 														}}
 														activeOpacity={0.8}>
-														<Text style={styles.deepDiveChipText}>{option.label}</Text>
+														<BalancedText style={styles.deepDiveChipText}>{option.label}</BalancedText>
 													</TouchableOpacity>
 												))}
 											</View>
@@ -284,7 +295,9 @@ export const DishCategoryCard = ({
 										accessibilityRole="button"
 										accessibilityState={{ selected: isSaved }}
 										accessibilityLabel={i18n.t(
-											isSaved ? "DishCategories.accessibility.unsaveDishCategory" : "DishCategories.accessibility.saveDishCategory",
+											isSaved
+												? "DishCategories.accessibility.unsaveDishCategory"
+												: "DishCategories.accessibility.saveDishCategory",
 											{ title: item.title },
 										)}>
 										<Bookmark
@@ -301,7 +314,9 @@ export const DishCategoryCard = ({
 											void handleBlock();
 										}}
 										accessibilityRole="button"
-										accessibilityLabel={i18n.t("DishCategories.accessibility.blockDishCategory", { title: item.title })}>
+										accessibilityLabel={i18n.t("DishCategories.accessibility.blockDishCategory", {
+											title: item.title,
+										})}>
 										<Ban size={18} color={FixedColors.onMedia} />
 									</TouchableOpacity>
 								</View>
@@ -445,9 +460,12 @@ const createStyles = (c: Palette) =>
 		},
 		deepDiveChipThird: {
 			width: "31%",
-			paddingHorizontal: 6,
+			// 「Tranquille」のような長い 1 語が、幅 360 でも途中で折れない余白にする
+			paddingHorizontal: 1,
 		},
 		deepDiveChipText: {
+			// 改行の位置は、文字の幅ではなくチップの内側の幅から決める
+			alignSelf: "stretch",
 			// 料理写真の上に載る文字なのでテーマで振らない
 			color: FixedColors.onMedia,
 			fontSize: 13,

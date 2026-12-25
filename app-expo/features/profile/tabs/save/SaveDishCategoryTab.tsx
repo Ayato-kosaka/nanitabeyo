@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import i18n from "@/lib/i18n";
 import type { QueryMeSavedDishCategoriesResponse } from "@shared/api/v1/res";
 import { useLocale } from "@/hooks/useLocale";
+import { savedDishCategoryName } from "@/features/profile/lib/savedDishCategoryName";
 import { useContentWidth } from "@/hooks/useContentWidth";
 import { wikimediaThumbFromOriginal } from "@/lib/wikimedia";
 import { DishCategory, selectDishCategoryById, useDishCategoriesStore } from "@/stores/useDishCategoriesStore";
@@ -60,7 +61,7 @@ export function SaveDishCategoryTab({
 		({ item, index }: { item: { id: string }; index: number }) => {
 			const dishCategory = selectDishCategoryById(item.id)(useDishCategoriesStore.getState());
 			if (!dishCategory) return <View />;
-			const dishCategoryLabel = (dishCategory.labels as { [key: string]: string })[locale.split("-")[0]] ?? dishCategory.label_en;
+			const dishCategoryLabel = savedDishCategoryName(dishCategory, locale);
 			return (
 				<ImageCard
 					item={{

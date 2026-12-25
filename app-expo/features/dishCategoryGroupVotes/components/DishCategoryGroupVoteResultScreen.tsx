@@ -36,6 +36,7 @@ import { DishCategoryGroupVoteComments } from "./DishCategoryGroupVoteComments";
 import { DishCategoryGroupVoteCandidateDetailModal } from "./DishCategoryGroupVoteCandidateDetailModal";
 import { DishCategoryGroupVoteInlineOverlay } from "./DishCategoryGroupVoteInlineOverlay";
 import { DishCategoryGroupVoteResultHeader } from "./DishCategoryGroupVoteResultHeader";
+import { startDishSearch } from "@/features/dishMedia/lib/dishSearch";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 
@@ -157,23 +158,20 @@ export function DishCategoryGroupVoteResultScreen({ shareToken }: Props) {
 		searchContext: detail?.session.searchContext,
 		onOpenCachedDishMedia: (candidate, dishMediaIds) => {
 			const entriesKey = `dish-category-group-votes:${shareToken}:${candidate.id}`;
-			const { mediaIdsByKey, isLoadingByKey, upsertDishMediaEntries, updateMediaIdsByKeyAsync } =
-				useDishMediaEntriesStore.getState();
-
-			if (mediaIdsByKey[entriesKey] === undefined && !isLoadingByKey[entriesKey]) {
-				const fetchIds = async () => {
+			startDishSearch(entriesKey, {
+				dishName: candidate.displayName,
+				location: detail?.session.searchContext.location ?? null,
+				fetchIds: async () => {
 					const response = await callBackend<QueryDishMediaByIdsDto, QueryDishMediaByIdsResponse>("v1/dish-media", {
 						method: "GET",
 						requestPayload: {
 							ids: dishMediaIds,
 						},
 					});
-					upsertDishMediaEntries(response.items);
+					useDishMediaEntriesStore.getState().upsertDishMediaEntries(response.items);
 					return response.items.map((item) => String(item.dish_media.id));
-				};
-
-				updateMediaIdsByKeyAsync(entriesKey, fetchIds(), (_, fetchedIds) => fetchedIds);
-			}
+				},
+			});
 
 			// #1122 モーダルのクローズ完了を待ってから遷移する(上の設計コメント参照)
 			navigateAfterCandidateDetailClosed(candidate.id, () => {

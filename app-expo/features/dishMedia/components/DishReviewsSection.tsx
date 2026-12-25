@@ -240,7 +240,7 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 								<Text style={styles.commentUsername}>{review.username}</Text>
 								{/* #956 【仕様】投稿者が付けた星をコメントごとに表示する。
 								    色はデフォルトの金だと動画の上で悪目立ちするため、
-								    タイムスタンプと同じ `onMediaMuted` に合わせる */}
+								    本文より弱い `onMediaMuted` にする */}
 								<Stars rating={review.rating} size={11} color={FixedColors.onMediaMuted} onMedia />
 								<Text style={styles.commentTimestamp}>{dateStringToTimestamp(review.created_at)}</Text>
 							</View>
@@ -286,7 +286,6 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 										<TouchableOpacity
 											style={styles.commentReportButton}
 											onPress={() => handleReportPress(review.id, review.username)}
-											hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
 											accessibilityRole="button"
 											accessibilityLabel={i18n.t("Report.accessibility.openReview", {
 												name: review.username,
@@ -324,7 +323,7 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 /*
 #1629 このセクションは全画面のメディア（写真・動画）の上に、下端の黒いグラデーションと
 一緒に載る。だからテーマで振らない（振ると、ライトのときにメディアの上へ黒い文字が出て
-何も読めなくなる）。本文・ユーザー名は `onMedia`、日時・いいね数・星・通報は一段弱い
+何も読めなくなる）。本文・ユーザー名・日時は `onMedia`、いいね数・星・通報は一段弱い
 `onMediaMuted`、いいね済みのハートは `likeActive`。
 */
 const styles = StyleSheet.create({
@@ -371,7 +370,8 @@ const styles = StyleSheet.create({
 	},
 	commentTimestamp: {
 		fontSize: 12,
-		color: FixedColors.onMediaMuted,
+		// 11〜12px の文字は、写真の上では弱めると読めない（#2234）
+		color: FixedColors.onMedia,
 		fontWeight: "500",
 		...mediaTextShadow,
 	},
@@ -401,8 +401,14 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		width: 18,
 	},
+	// #2234 【設計】見た目を変えずに、押せる範囲だけを広げる（幅 44・高さ 43 と 35）。web では hitSlop が枠の外に効かない。
+	// 上は投稿者名の行、下は次の口コミとの間までで、隣の口コミのボタンとは重ならない
 	commentLikeButton: {
-		paddingVertical: 4,
+		paddingTop: 25,
+		marginTop: -21,
+		paddingBottom: 4,
+		paddingHorizontal: 15,
+		marginHorizontal: -15,
 	},
 	commentLikeCount: {
 		fontSize: 12,
@@ -410,6 +416,11 @@ const styles = StyleSheet.create({
 		fontWeight: "500",
 	},
 	commentReportButton: {
-		paddingTop: 6,
+		paddingTop: 10,
+		marginTop: -4,
+		paddingBottom: 12,
+		marginBottom: -12,
+		paddingHorizontal: 15.5,
+		marginHorizontal: -15.5,
 	},
 });

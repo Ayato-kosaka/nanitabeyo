@@ -44,6 +44,7 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import { useScreenTrace } from "@/hooks/useScreenTrace";
+import { startDishSearch } from "@/features/dishMedia/lib/dishSearch";
 import { makeDishMediaEntriesKey } from "@/features/dishMedia/utils/dishMediaEntriesKey";
 import { ProseText } from "@/components/BalancedText";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -273,10 +274,6 @@ export default function DishCategoriesScreen() {
 			isSelectingDishCategoryRef.current = true;
 			setIsSelectingDishCategory(true);
 
-			// #633 【設計】SavedDishCategoriesTab と同じパターンで entriesKey 駆動のオンデマンド取得
-			const { mediaIdsByKey, isLoadingByKey, upsertDishMediaEntries, updateMediaIdsByKeyAsync } =
-				useDishMediaEntriesStore.getState();
-
 			// #633 【設計】entriesKey を生成（検索条件から一意のキーを作成）
 			const entriesKey = makeDishMediaEntriesKey({
 				categoryId: dishCategory.categoryId,
@@ -294,9 +291,10 @@ export default function DishCategoriesScreen() {
 				timeSlot: params.timeSlot,
 			});
 
-			// #633 【設計】未取得 & 非ロード中の場合のみ fetch（重複実行を防止）
-			if (mediaIdsByKey[entriesKey] === undefined && !isLoadingByKey[entriesKey]) {
-				const getIds = async () => {
+			startDishSearch(entriesKey, {
+				dishName: dishCategory.category,
+				location: params.location,
+				fetchIds: async () => {
 					const dishItems = await createDishItemsPromise(
 						dishCategory.categoryId,
 						dishCategory.category,
@@ -307,11 +305,10 @@ export default function DishCategoriesScreen() {
 						params.priceLevels,
 						params.timeSlot,
 					);
-					upsertDishMediaEntries(dishItems);
+					useDishMediaEntriesStore.getState().upsertDishMediaEntries(dishItems);
 					return dishItems.map((item) => String(item.dish_media.id));
-				};
-				updateMediaIdsByKeyAsync(entriesKey, getIds(), (_, fetched) => fetched);
-			}
+				},
+			});
 
 			// #1484 【設計】遷移そのものは拡大アニメーション完了後に行う（handleExpandComplete参照）。
 			// フェッチ開始はここまでの処理で既に走っており、遷移の遅延では待たされない。

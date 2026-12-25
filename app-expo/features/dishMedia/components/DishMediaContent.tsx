@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { Pressable, View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronRight, Gift } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +40,8 @@ import { getDishMediaBackgroundImageUri } from "@/features/dishMedia/utils/backg
 import { FixedColors } from "@/constants/Palette";
 import { mediaIconShadow, mediaTextShadow } from "@/constants/mediaStyles";
 import { BalancedText } from "@/components/BalancedText";
+import { withWritingDirection } from "@/features/restaurant/lib/writingDirection";
+import { isRtlLocale } from "@/lib/rtlLocales";
 
 interface DishMediaContentProps {
 	id: string;
@@ -67,9 +69,12 @@ interface DishMediaContentProps {
 	 * 既定 true = 単体で使う `DishMediaMap` のカルーセルは今までどおり。
 	 */
 	isNearActive?: boolean;
-	/** #2234 店舗の ID → 特典の内容（「ビール1杯無料」など） */
+	/** #2234 店舗の ID → 特典の内容（「ビール1杯無料」「（￥3,000以上）」など） */
 	storeBenefits?: StoreBenefits;
-	/** #2234 上部の店舗名・価格帯・特典を押すと、店舗詳細を開くか。店舗名を見出しに出す画面だけで指定する */
+	/**
+	 * #2234 上部を押すと店舗詳細を開くか。店舗名を見出しに出す画面だけで指定する。
+	 * 特典の行を押した場合は、そのクーポンの内容を開いた状態にする
+	 */
 	opensRestaurantFromHeader?: boolean;
 }
 
@@ -311,8 +316,15 @@ export default function DishMediaContent({
 	}, [onCardPress, dishMediaEntry, pressed, buttonsGesture, embedButtonGesture]);
 
 	// #2234 店舗名のまとまりを押す操作。横方向の切り替えと競合しないよう、カードを押す操作と同じ距離で打ち切る。
-	// PR の表示は、同じ場所で別の操作（説明の開閉）を持つため優先する
+	// PR の表示（説明の開閉）と特典の行（クーポンを開く）は、同じ場所で別の操作を持つため優先する
 	const prGesture = useMemo(
+		() =>
+			Gesture.Tap()
+				.maxDistance(9999)
+				.onBegin(() => {}),
+		[],
+	);
+	const benefitGesture = useMemo(
 		() =>
 			Gesture.Tap()
 				.maxDistance(9999)
@@ -324,11 +336,11 @@ export default function DishMediaContent({
 			Gesture.Tap()
 				.enabled(opensRestaurantFromHeader)
 				.maxDistance(10)
-				.requireExternalGestureToFail(prGesture)
+				.requireExternalGestureToFail(prGesture, benefitGesture)
 				.onEnd(() => {
 					runOnJS(openRestaurant)();
 				}),
-		[opensRestaurantFromHeader, openRestaurant, prGesture],
+		[opensRestaurantFromHeader, openRestaurant, prGesture, benefitGesture],
 	);
 
 	return (
@@ -395,12 +407,12 @@ export default function DishMediaContent({
 			{/* #2234 【設計】白い皿・木目のような明るい写真でも、上部と下部の文字を読めるようにする。
 			    文字を箱に入れると写真より目立つため、写真の側を暗くする。主役は写真なので、暗くするのは文字のある
 			    範囲だけにとどめ、カードの高さの 3 割以上は写真のまま残す。
-			    上側は、見出しの下端（店舗名が 2 行の店舗・特典の無い店舗で変わる）まで濃さを保ち、その下で消す。
+			    上側の高さは、見出しの下端（店舗名が 2 行の店舗・特典の無い店舗で変わる）に合わせる。
 			    右の操作列のために下側を高くしない。操作の文字は、影と太さで読めるようにする（ActionButtons） */}
 			<LinearGradient
 				pointerEvents="none"
-				colors={["rgba(0,0,0,0.45)", "rgba(0,0,0,0.4)", "rgba(0,0,0,0)"]}
-				locations={[0, headerBottom / (headerBottom + TOP_SHADE_FADE), 1]}
+				colors={["rgba(0,0,0,0.3)", "rgba(0,0,0,0.28)", "rgba(0,0,0,0)"]}
+				locations={[0, 0.6, 1]}
 				style={[styles.topShade, { height: headerBottom + TOP_SHADE_FADE }]}
 			/>
 			<LinearGradient
@@ -483,20 +495,40 @@ export default function DishMediaContent({
 						</View>
 					</GestureDetector>
 					{/* #2234 【設計】特典は、店舗名・価格帯と同じ «影つきの白い文字» で内容だけを書く。
-					    料理の写真が主役のため、箱や地色で目立たせず、1 行に収める。全文は店舗詳細のクーポンで読める */}
+					    料理の写真が主役のため、箱や地色で目立たせず、1 行に収める。長い名称は省略し、必要な会計額は残す。
+					    名称・期間などの全文は、押して開くクーポンの一覧で読める */}
 					{benefit !== undefined && (
-						<View style={styles.benefit} testID="dish-media-benefit">
-							<View style={styles.benefitIcon}>
-								<Gift size={14} color={FixedColors.onMedia} strokeWidth={2.25} />
-							</View>
-							<Text style={styles.benefitText} numberOfLines={1}>
-								{benefit}
-							</Text>
-							{opensRestaurantFromHeader && (
-								<View style={styles.benefitIcon}>
-									<ChevronRight size={14} color={FixedColors.onMedia} strokeWidth={2.5} />
-								</View>
-							)}
+						<View style={styles.benefitRow} pointerEvents="box-none" testID="dish-media-benefit-row">
+							<GestureDetector gesture={benefitGesture}>
+								<Pressable
+									style={({ pressed }) => [styles.benefit, pressed && styles.benefitPressed]}
+									onPress={() => openRestaurant(benefit.couponId)}
+									disabled={!opensRestaurantFromHeader}
+									accessibilityRole="link"
+									accessibilityLabel={[benefit.benefit, benefit.condition].filter(Boolean).join(" ")}
+									accessibilityHint={i18n.t("Restaurant.detail.conditions")}
+									testID={isActive ? "dish-media-benefit-active" : "dish-media-benefit"}>
+									<View style={styles.benefitIcon}>
+										<Gift size={14} color={FixedColors.onMedia} strokeWidth={2.25} />
+									</View>
+									<View
+										{...withWritingDirection(isRtlLocale(i18n.locale) ? "rtl" : "ltr", [
+											styles.benefitLine,
+											// 全角の括弧は、それ自体に余白がある
+											benefit.condition?.startsWith("（") !== true && styles.benefitSpace,
+										])}>
+										<Text style={[styles.benefitText, styles.benefitName]} numberOfLines={1}>
+											{benefit.benefit}
+										</Text>
+										{benefit.condition ? <Text style={styles.benefitText}>{benefit.condition}</Text> : null}
+									</View>
+									{opensRestaurantFromHeader && (
+										<View style={styles.benefitIcon}>
+											<ChevronRight size={14} color={FixedColors.onMedia} strokeWidth={2.5} />
+										</View>
+									)}
+								</Pressable>
+							</GestureDetector>
 						</View>
 					)}
 				</View>
@@ -538,8 +570,8 @@ const OVERLAY_CONTROLS_Z_INDEX = 6;
 const HEADER_TOP = 60;
 /** 見出しの高さ。測り終えるまでは、店舗名 1 行・価格帯・特典のある店舗の値を使う */
 const HEADER_HEIGHT = 78;
-/** 上側の濃淡が、見出しの下端から消えるまでの長さ */
-const TOP_SHADE_FADE = 60;
+/** 上側の濃淡を、見出しの下端から延ばす長さ */
+const TOP_SHADE_FADE = 47;
 
 const styles = StyleSheet.create({
 	container: {
@@ -555,8 +587,8 @@ const styles = StyleSheet.create({
 		zIndex: 10,
 	},
 	topShade: { position: "absolute", top: 0, left: 0, right: 0 },
-	// 低い端末では、カードの高さの 4 割までに抑える
-	bottomShade: { position: "absolute", bottom: 0, left: 0, right: 0, height: 260, maxHeight: "40%" },
+	// 低い端末では、カードの高さの 45% までに抑える。これより低くすると、口コミ 2 件の投稿日が明るい写真で読めない
+	bottomShade: { position: "absolute", bottom: 0, left: 0, right: 0, height: 260, maxHeight: "45%" },
 	menuName: {
 		fontSize: 28,
 		fontWeight: "700",
@@ -567,20 +599,33 @@ const styles = StyleSheet.create({
 		lineHeight: 34,
 	},
 	priceRow: { alignSelf: "flex-start" },
+	/*
+	押せる範囲は文字より広くとる。カードは 0.85 倍に縮小して表示されるため（DishMediaMap の PARALLAX_SCALE）、
+	高さ 52 が画面上の 44 になる。広げた分は負の余白で戻し、文字の位置と見出しの高さは変えない。
+	上は価格帯の行（PR の操作がある）に重ねず、下へ広げる。
+	*/
+	benefitRow: { flexDirection: "row", marginBottom: -30, marginHorizontal: -10 },
 	benefit: {
 		flexDirection: "row",
 		alignItems: "center",
+		// 長い名称を見出しの幅で省略し、「>」を残す
+		flexShrink: 1,
 		gap: 4,
-		marginTop: 4,
+		paddingTop: 4,
+		paddingBottom: 30,
+		paddingHorizontal: 10,
 	},
+	benefitPressed: { opacity: 0.7 },
+	benefitLine: { flexDirection: "row", flexShrink: 1 },
+	benefitSpace: { gap: 4 },
 	benefitIcon: {
 		height: 18,
 		justifyContent: "center",
 		...mediaIconShadow,
 	},
 	// 価格帯（`DishPriceBand`）と同じ大きさ・太さ
+	benefitName: { flexShrink: 1 },
 	benefitText: {
-		flexShrink: 1,
 		fontSize: 13,
 		lineHeight: 18,
 		fontWeight: "600",
