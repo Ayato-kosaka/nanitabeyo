@@ -105,11 +105,9 @@ export class StorePagesService {
         },
       ];
     });
-    // 代表を選んでいない店は、先頭の写真（文字だけのメニュー表は除く）で埋める
+    // 代表を選んでいない店は、先頭の写真で埋める
     const cover =
-      photos.find((photo) => photo.kind === 'cover') ??
-      photos.find((photo) => photo.kind !== 'menu') ??
-      null;
+      photos.find((photo) => photo.kind === 'cover') ?? photos[0] ?? null;
     return {
       cover,
       photos: photos.filter(

@@ -62,7 +62,9 @@ export class ImportPlanner {
 
   async context(
     store: ImportStore,
-  ): Promise<Omit<ImportContext, 'lastColumnMaps' | 'canImportMenus'>> {
+  ): Promise<
+    Omit<ImportContext, 'lastColumnMaps' | 'canImportMenus' | 'isPractice'>
+  > {
     const { db } = this.transaction;
     const [settings, courses, tables, areaCode] = await Promise.all([
       db.store_settings.findUniqueOrThrow({

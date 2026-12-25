@@ -37,8 +37,9 @@ const FIXED: Readonly<Record<string, string>> = {
   BUSINESS_MEDIA_LOCAL_DIR: join(tmpdir(), `${databaseName()}-media`),
   BUSINESS_MEDIA_BASE_URL: `http://localhost:${process.env.PORT ?? 3310}/v1/store-media`,
   CORS_ORIGIN: 'http://localhost:8081',
+  // 後から行う処理（画像の縮小など）を自分で受ける。テストはポートを決めないので、届かない
+  CLOUD_RUN_URL: `http://localhost${process.env.PORT ? `:${process.env.PORT}` : ''}`,
   // 外へは 1 つも出さない。使われたら必ず失敗する値にしておく
-  CLOUD_RUN_URL: 'http://localhost',
   GOOGLE_PLACE_API_KEY: 'unused',
   GOOGLE_API_KEY: 'unused',
   GOOGLE_API_ORIGIN: process.env.GOOGLE_API_ORIGIN ?? 'http://google.invalid',

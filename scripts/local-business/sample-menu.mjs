@@ -53,11 +53,28 @@ async function imagePath(name) {
 	if (!uploaded.has(name)) uploaded.set(name, (await call("POST", "/media/images", bytes, "image/webp")).image.path);
 	return uploaded.get(name);
 }
+/** 料理の写真。縦長に切り抜かれて、品目の料理カテゴリーの投稿になる */
+async function menuPhotos(names) {
+	const photos = [];
+	for (const name of [names].flat()) {
+		const bytes = name && picture(name);
+		if (!bytes) continue;
+		const { uploadPath } = await call("POST", "/media/menu-photos", bytes, "image/webp");
+		photos.push({ uploadPath });
+	}
+	return photos;
+}
+/** 品目名から決まらない料理は、画面と同じ検索で選ぶ */
+async function categoryId(word) {
+	const [found] = await call("GET", `/dish-categories?q=${encodeURIComponent(word)}`);
+	if (!found) throw new Error(`料理カテゴリーがありません: ${word}（api.sh --reset で DB を作り直してください）`);
+	return found.id;
+}
 
 const listed = (allergens, mayContain = []) => ({ allergenStatus: "listed", allergens, mayContain });
 const drink = { isAlcohol: true, allergenStatus: "none", allergens: [], mayContain: [] };
 const en = (name) => ({ translations: { en: { name } } });
-/** [名前, 値段, 写真, ほか] */
+/** [名前, 値段, 写真（複数は配列）, ほか]。category は、名前から決まらない料理カテゴリーを探す言葉 */
 const GRAND = {
 	おすすめ: [
 		[
@@ -65,6 +82,7 @@ const GRAND = {
 			1480,
 			"d-sashimi",
 			{
+				category: "刺身",
 				description: "その日に入った魚を 5 種。わさびは静岡のもの",
 				isSignature: true,
 				labels: ["recommended"],
@@ -85,7 +103,7 @@ const GRAND = {
 		["鶏とつくねの寄せ鍋", 2480, "d-nabe", { priceNote: "2 名様から", description: "しめは雑炊かうどん" }],
 	],
 	"前菜・サラダ": [
-		["前菜の盛り合わせ", 980, "d-zensai", { ...en("Assorted appetizers") }],
+		["前菜の盛り合わせ", 980, "d-zensai", { category: "前菜", ...en("Assorted appetizers") }],
 		["ポテトサラダ", 480, "d-potato-salad", { description: "燻製の卵をのせて", ...listed(["egg", "milk"], ["wheat"]) }],
 		["だし巻き玉子", 620, "d-dashimaki", { ...listed(["egg", "soybean", "wheat"]), ...en("Rolled dashi omelette") }],
 		["冷やしトマト", 380, null, { labels: ["vegan"], allergenStatus: "none", allergens: [], mayContain: [] }],
@@ -95,7 +113,7 @@ const GRAND = {
 			"焼き鳥の盛り合わせ",
 			1080,
 			"d-yakitori",
-			{ description: "塩とたれを半分ずつ", labels: ["popular"], ...en("Assorted yakitori") },
+			{ category: "焼き鳥", description: "塩とたれを半分ずつ", labels: ["popular"], ...en("Assorted yakitori") },
 		],
 		["ねぎま", 190, null],
 		["つくね", 220, null, { description: "卵黄をからめてどうぞ", ...listed(["egg", "chicken", "soybean", "wheat"]) }],
@@ -107,7 +125,7 @@ const GRAND = {
 		[
 			"鶏の唐揚げ",
 			680,
-			"d-karaage",
+			["d-karaage", "d-yakitori", "d-nabe"],
 			{
 				description: "にんにく醤油に一晩漬けています",
 				isSignature: true,
@@ -120,7 +138,7 @@ const GRAND = {
 				...en("Fried chicken"),
 			},
 		],
-		["いかの一夜干しの天ぷら、すだちと藻塩を添えて", 780, null],
+		["いかの一夜干しの天ぷら、すだちと藻塩を添えて", 780, null, { category: "天ぷら" }],
 		["フライドポテト", 480, null, { options: [{ kind: "size", name: "小", priceDelta: -150 }] }],
 	],
 	"ごはん・麺": [
@@ -159,18 +177,21 @@ async function addMenu(kind, name, sections, { publish } = {}) {
 	const detail = await call("GET", `/menus/${id}`);
 	const items = [];
 	for (const section of detail.sections) {
-		for (const [itemName, priceAmount, photo, extra] of sections[section.name]) {
-			items.push({
+		const added = [];
+		for (const [itemName, priceAmount, photo, { category, ...extra } = {}] of sections[section.name]) {
+			added.push({
 				id: randomUUID(),
 				sectionId: section.id,
 				name: itemName,
 				priceAmount,
-				imagePath: await imagePath(photo),
+				photos: await menuPhotos(photo),
+				...(category && { dishCategoryId: await categoryId(category) }),
 				...extra,
 			});
 		}
+		await call("POST", `/menus/${id}/items`, { items: added });
+		items.push(...added);
 	}
-	await call("POST", `/menus/${id}/items`, { items });
 	if (publish) await call("POST", `/menus/${id}/publish`, publish);
 	return items;
 }
@@ -237,7 +258,6 @@ const PHOTOS = [
 	["s-izakaya-out", "exterior", "夕方の店の前"],
 	["s-izakaya-in", "interior", "カウンターと奥のテーブル"],
 	["s-bistro-in", "interior", null],
-	...["d-sashimi", "d-karaage", "d-yakitori", "d-nabe", "d-beer"].map((name) => [name, "food", null]),
 ];
 let cover = null;
 for (const [name, kind, caption] of PHOTOS) {

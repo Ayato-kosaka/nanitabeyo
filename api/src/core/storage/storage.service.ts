@@ -11,6 +11,7 @@ import {
 import { getExt, buildFileName, buildFullPath } from './storage.utils';
 import { CloudTasksService } from '../cloud-tasks/cloud-tasks.service';
 import * as crypto from 'crypto';
+import { toLocalUrl } from './local-storage-client';
 
 @Injectable()
 export class StorageService {
@@ -366,11 +367,18 @@ export class StorageService {
     // ---- validate & normalize URL -----------------------------------------
     const u = new URL(url);
     assertHttps(u, 'url');
+    const local = toLocalUrl(u);
+    if (local) return local;
 
     const ttl = opts?.ttlSeconds !== undefined ? opts.ttlSeconds : 24 * 60 * 60;
     if (ttl <= 0) throw new Error('ttlSeconds must be > 0');
 
-    const expires = makeExpires(ttl);
+    // #2194 【性能】期限を 1 時間ごとの区切りへ切り上げる。秒ごとに違う URL にすると、
+    // 写真 200 枚のメニューを開き直すたびに、同じ画像を全部取り直すことになる
+    const expires =
+      opts?.ttlSeconds === undefined
+        ? Math.ceil(makeExpires(ttl) / 3600) * 3600
+        : makeExpires(ttl);
     const keyName = env.CDN_KEY_NAME;
     const keySecretB64url = env.CDN_KEY_SECRET_B64; // 登録済み Key の「RAW 16byte」を想定
 

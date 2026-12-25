@@ -24,6 +24,9 @@ import {
   publishAlert,
   type Tx,
 } from '../../../core/business';
+import { StorageService } from '../../../core/storage/storage.service';
+import { buildCdnUrlFromPath } from '../../dish-media/dish-media-thumbnail';
+import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-photos';
 import {
   afterCursor,
   VideosService,
@@ -46,7 +49,11 @@ type ContentRow = {
 const DAY_MS = 86_400_000;
 /** 店舗が掲載しているもの。お客様に表示していない下書き・閉店した店舗・練習用の店舗は含めない */
 const PUBLISHED = Prisma.sql`
-  SELECT 'photo' AS kind, id, owner_store_id, caption AS title, NULL AS body, image_path, created_at AS at
+  SELECT 'menu_photo' AS kind, dm.id, dm.owner_store_id, (SELECT rmi.name ${LISTED_MENU_ITEM_OF_DM} LIMIT 1) AS title,
+    NULL AS body, dm.media_path AS image_path, dm.created_at AS at
+  FROM dish_media dm WHERE dm.owner_store_id IS NOT NULL AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})
+  UNION ALL
+  SELECT 'photo', id, owner_store_id, caption, NULL, image_path, created_at
   FROM restaurant_photos WHERE is_published
   UNION ALL
   SELECT 'news', id, owner_store_id, title, body, image_path, updated_at
@@ -69,6 +76,7 @@ export class ContentsService {
     private readonly transaction: BusinessTransaction,
     private readonly videos: VideosService,
     private readonly audit: AuditService,
+    private readonly storage: StorageService,
   ) {}
 
   async published(
@@ -94,7 +102,7 @@ export class ContentsService {
         storeName: row.store_name,
         title: row.title,
         body: row.body,
-        imageUrl: toStoreImage(row.image_path)?.fullUrl ?? null,
+        imageUrl: this.imageUrlOf(row),
         publishedMs: row.at.getTime(),
       })),
       nextCursor:
@@ -140,6 +148,12 @@ export class ContentsService {
     });
   }
 
+  /** 料理の写真は一般向けの投稿と同じ場所に、ほかの画像は店舗の画像の場所にある */
+  private imageUrlOf({ kind, image_path: path }: ContentRow): string | null {
+    if (kind !== 'menu_photo') return toStoreImage(path)?.fullUrl ?? null;
+    return path && this.storage.generateCdnSignedURL(buildCdnUrlFromPath(path));
+  }
+
   /** 公開を止めて、掲載していた店舗の ID を返す。すでに止まっているものは、ほかの担当者が先に対応している */
   private async hide(
     tx: Tx,
@@ -147,15 +161,20 @@ export class ContentsService {
     id: string,
   ): Promise<string> {
     const [row] =
-      kind === 'photo'
-        ? await tx.$queryRaw<{ store_id: string }[]>`
+      kind === 'menu_photo'
+        ? // 品目からも外れる。保存した利用者には «削除された投稿» と表示する
+          await tx.$queryRaw<{ store_id: string }[]>`
+          UPDATE dish_media SET deleted_at = now(), updated_at = now(), lock_no = lock_no + 1
+          WHERE id = ${id}::uuid AND owner_store_id IS NOT NULL AND deleted_at IS NULL RETURNING owner_store_id AS store_id`
+        : kind === 'photo'
+          ? await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_photos SET is_published = false
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
-        : kind === 'news'
-          ? await tx.$queryRaw<{ store_id: string }[]>`
+          : kind === 'news'
+            ? await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_news SET is_published = false, updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
-          : await tx.$queryRaw<{ store_id: string }[]>`
+            : await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_replies SET is_published = false, updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`;
     if (!row) throw conflict('EDITED_BY_OTHERS');

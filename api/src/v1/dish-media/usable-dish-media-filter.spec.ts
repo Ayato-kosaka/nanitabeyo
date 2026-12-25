@@ -25,7 +25,7 @@ const FILTER_SOURCE = readFileSync(
 );
 
 describe('#1798 usable-dish-media-filter の定義そのもの', () => {
-  it('4条件（論理削除 / 退会 / 実体到達 / 再生可否）を全て含む', () => {
+  it('5条件（論理削除 / 退会 / 実体到達 / 再生可否 / 店舗の写真の掲載状態）を全て含む', () => {
     expect(FILTER_SOURCE).toContain('dm.deleted_at IS NULL');
     expect(FILTER_SOURCE).toMatch(
       /NOT EXISTS \(\s*SELECT 1 FROM users u\s*WHERE u\.id = dm\.user_id\s*AND u\.deleted_at IS NOT NULL/,
@@ -33,6 +33,9 @@ describe('#1798 usable-dish-media-filter の定義そのもの', () => {
     expect(FILTER_SOURCE).toContain("dm.media_processing_status = 'completed'");
     expect(FILTER_SOURCE).toMatch(
       /NOT EXISTS \(\s*SELECT 1 FROM dish_media_external_embeddings dmee\s*WHERE dmee\.dish_media_id = dm\.id\s*AND dmee\.playback_status = 'not_playable'/,
+    );
+    expect(FILTER_SOURCE).toMatch(
+      /dm\.owner_store_id IS NULL\s*OR EXISTS \(\s*SELECT 1\s*\$\{LISTED_MENU_ITEM_OF_DM\}/,
     );
   });
 });

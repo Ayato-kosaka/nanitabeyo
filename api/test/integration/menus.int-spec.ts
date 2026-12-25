@@ -59,6 +59,7 @@ async function newMenu(
     id: randomUUID(),
     name,
     priceAmount: 1000,
+    dishCategoryId: 'Q1',
   }));
   if (items.length > 0) {
     const reply = await target.manager.call(
@@ -132,7 +133,13 @@ describe('品を入れて、お客さんに出す', () => {
             options: [{ kind: 'size', name: '大', priceDelta: 200 }],
             translations: { en: { name: 'Fried chicken', description: '' } },
           },
-          { id: beer, name: '生ビール', priceNote: '時価', isAlcohol: true },
+          {
+            id: beer,
+            name: '生ビール',
+            priceNote: '時価',
+            isAlcohol: true,
+            dishCategoryId: 'Q2',
+          },
           { id: hidden, name: 'まかない', priceAmount: 100, isHidden: true },
         ],
       },
@@ -522,7 +529,11 @@ describe('品を直す', () => {
           {
             id: mine.itemIds[0],
             set: {
-              imagePath: `test/store-media/${other.store.storeId}/${randomUUID()}/x50y50`,
+              photos: [
+                {
+                  uploadPath: `test/store-uploads/${other.store.storeId}/${randomUUID()}.webp`,
+                },
+              ],
             },
           },
         ],

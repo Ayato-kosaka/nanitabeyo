@@ -66,9 +66,9 @@ export type SharedStoreView = SharedStore & {
 
 // ==== 掲載内容の審査 ====
 
-export const OPS_CONTENT_KINDS = ["photo", "news", "reply"] as const;
+export const OPS_CONTENT_KINDS = ["menu_photo", "photo", "news", "reply"] as const;
 export type OpsContentKind = (typeof OPS_CONTENT_KINDS)[number];
-/** `GET /v1/admin/contents`。店舗が公開中の写真・お知らせ・口コミへの返信を、新しい順に返す */
+/** `GET /v1/admin/contents`。店舗が公開中の料理と店舗の写真・お知らせ・口コミへの返信を、新しい順に返す */
 export const opsContentInput = pageInput.extend({ kind: z.enum(OPS_CONTENT_KINDS).optional() });
 export type OpsContent = {
 	kind: OpsContentKind;

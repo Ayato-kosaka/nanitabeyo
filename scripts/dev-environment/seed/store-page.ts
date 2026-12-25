@@ -78,13 +78,49 @@ export async function writeStorePage(tx: Tx, shop: Shop, nowMs: number): Promise
 	});
 }
 
-/** 前に付けた写真を残したまま、メニューを作り直す */
+/** 品目に登録した料理の写真。メニューを作り直した後に、同じ品目へ戻す */
+export type MenuPhotos = readonly {
+	menu_item_id: string;
+	dish_media_id: string;
+	sort_order: number;
+	linked_by: string;
+	category_id: string;
+}[];
+export const readMenuPhotos = (tx: Tx, storeIds: readonly string[]): Promise<MenuPhotos> =>
+	tx.$queryRaw<MenuPhotos>`
+		SELECT link.menu_item_id, link.dish_media_id, link.sort_order, link.linked_by, dish.category_id
+		FROM restaurant_menu_item_media link
+		JOIN dish_media media ON media.id = link.dish_media_id AND media.deleted_at IS NULL
+		JOIN dishes dish ON dish.id = media.dish_id
+		WHERE media.owner_store_id = ANY(${storeIds}::uuid[])`;
+
+const wordsOf = (item: SeedItem): readonly string[] => item.category ?? [item.name];
+
+/** 料理カテゴリーの一覧は開発用の DB にあるものを使う。見つからない品目は、未設定のまま登録する */
+async function findCategories(tx: Tx, items: readonly SeedItem[]): Promise<(item: SeedItem) => string | null> {
+	const rows = await tx.dish_category_variants.findMany({
+		where: { surface_form: { in: items.flatMap(wordsOf) } },
+		select: { surface_form: true, dish_category_id: true },
+	});
+	const byWord = new Map(rows.map((row) => [row.surface_form, row.dish_category_id]));
+	return (item) => wordsOf(item).flatMap((word) => byWord.get(word) ?? [])[0] ?? null;
+}
+
+/** 前に登録した写真を残したまま、メニューを作り直す。料理カテゴリーが見つからなかった品目の名前を返す */
 export async function writeMenus(
 	tx: Tx,
 	shop: Shop,
-	context: { nowMs: number; today: string; imagePaths: ReadonlyMap<string, string> },
-): Promise<void> {
-	const { nowMs, today, imagePaths } = context;
+	context: { nowMs: number; today: string; photos: MenuPhotos },
+): Promise<string[]> {
+	const { nowMs, today, photos } = context;
+	const categoryOf = await findCategories(
+		tx,
+		MENUS[shop.key].flatMap((menu) => Object.values(menu.sections).flat()),
+	);
+	// 写真は料理カテゴリーの料理（dishes）に属する。写真のある品目は、登録済みのカテゴリーのままにする
+	const photographed = new Map(photos.map((photo) => [photo.menu_item_id, photo.category_id]));
+	const written = new Set<string>();
+	const uncategorized: string[] = [];
 	const checkedAt = new Date(nowMs - 20 * DAY);
 	const owned = { restaurant_id: shop.restaurantId };
 	for (const [menuIndex, menu] of MENUS[shop.key].entries()) {
@@ -114,6 +150,9 @@ export async function writeMenus(
 					const id = itemId(shop, menu.name, sectionName, item.name);
 					const { allergens = [] } = item;
 					const status = allergens.length > 0 ? "listed" : item.hasNoAllergens ? "none" : "unchecked";
+					const categoryId = photographed.get(id) ?? categoryOf(item);
+					written.add(id);
+					if (!categoryId) uncategorized.push(item.name);
 					return {
 						...owned,
 						id,
@@ -132,11 +171,15 @@ export async function writeMenus(
 						allergens: [...allergens],
 						allergen_checked_at: status === "unchecked" ? null : checkedAt,
 						translations: item.en ? { en: { name: item.en } } : {},
-						image_path: imagePaths.get(id) ?? null,
+						dish_category_id: categoryId,
 						sort_order: index,
 					};
 				}),
 			});
 		}
 	}
+	await tx.restaurant_menu_item_media.createMany({
+		data: photos.filter((photo) => written.has(photo.menu_item_id)).map(({ category_id: _category, ...link }) => link),
+	});
+	return uncategorized;
 }

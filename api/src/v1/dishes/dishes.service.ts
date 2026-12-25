@@ -587,6 +587,7 @@ export class DishesService {
           id: dishMediaId,
           dish_id: dish.id,
           user_id: null, // Google からのインポートなので null
+          owner_store_id: null,
           media_path: mediaPath,
           // #1395 この経路は Google の写真を自ストレージへ保存するので常に 'stored'。
           // 'external_embed' は SNS の公式埋め込み（#1399 の取り込み）だけが使う
@@ -818,6 +819,7 @@ export class DishesService {
             // #819 mediaUrl は全画面の表示上限（1,024px）、thumbnail は dish_media が焼いている 256px に合わせる
             mediaUrl: withGooglePhotoWidth(photoMedia!.photoUri, 1024),
             thumbnailImageUrl: withGooglePhotoWidth(photoMedia!.photoUri, 256),
+            isStorePhoto: false,
             isMine: false, // インポートなので自分のものではない
             isSaved: false, // 初期状態では保存されていない
             isLiked: false, // 初期状態ではいいねされていない

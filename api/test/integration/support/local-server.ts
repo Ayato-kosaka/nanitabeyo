@@ -45,6 +45,30 @@ const DEVICE = {
   key: `${DEVICE_TOKEN_PREFIX}local-not-a-real-key`,
 };
 const PIN = { manager: '481592', staff: '4815' };
+/** 料理カテゴリーの見本: [日本語, 英語, 検索に使うほかの表記] */
+const DISH_CATEGORIES: readonly [string, string, ...string[]][] = [
+  ['刺身', 'Sashimi', 'お造り'],
+  ['焼き鳥', 'Yakitori', 'ねぎま', 'つくね', 'せせり', 'とりかわ'],
+  ['唐揚げ', 'Karaage', 'からあげ'],
+  ['天ぷら', 'Tempura', 'てんぷら'],
+  ['焼き魚', 'Grilled fish'],
+  ['寄せ鍋', 'Hot pot', '鍋', '土手鍋'],
+  ['もつ煮込み', 'Motsunikomi'],
+  ['前菜', 'Appetizer', '冷やしトマト', 'ししとう'],
+  ['ポテトサラダ', 'Potato salad'],
+  ['だし巻き卵', 'Dashimaki', 'だし巻き玉子'],
+  ['フライドポテト', 'French fries'],
+  ['焼きおにぎり', 'Grilled rice ball'],
+  ['土鍋ごはん', 'Clay pot rice'],
+  ['パスタ', 'Pasta'],
+  ['ステーキ', 'Steak'],
+  ['定食', 'Set meal'],
+  ['クレームブリュレ', 'Crème brûlée'],
+  ['ビール', 'Beer'],
+  ['レモンサワー', 'Lemon sour'],
+  ['ハイボール', 'Highball'],
+  ['ウーロン茶', 'Oolong tea'],
+];
 
 async function seed(app: NestExpressApplication): Promise<void> {
   const practice = app.get(PracticeStore);
@@ -59,6 +83,23 @@ async function seed(app: NestExpressApplication): Promise<void> {
         skipDuplicates: true,
       });
       if (count === 0) return;
+      for (const [index, [ja, en, ...others]] of DISH_CATEGORIES.entries()) {
+        await tx.dish_categories.create({
+          data: {
+            id: `local-${index + 1}`,
+            label_en: en,
+            image_url: '',
+            labels: { ja, en },
+            tags: [],
+            dish_category_variants: {
+              create: [ja, ...others].map((surface_form) => ({
+                surface_form,
+              })),
+            },
+          },
+          select: { id: true },
+        });
+      }
       for (const { role, name, userId } of PEOPLE) {
         await tx.members.create({
           data: {
@@ -90,6 +131,17 @@ async function seed(app: NestExpressApplication): Promise<void> {
             store_sync: { create: {} },
           },
         });
+        // 本人確認が済んだ店舗は掲載中（publishAll と同じ状態）。無いと、品目の写真が一般向けに出ない
+        if (store.restaurantId) {
+          await tx.restaurant_profiles.create({
+            data: {
+              restaurant_id: store.restaurantId,
+              owner_store_id: store.id,
+              is_published: true,
+              updated_by: PEOPLE[0].userId,
+            },
+          });
+        }
         await practice.fill(tx, store.id);
         const staff = await tx.staff.findMany({
           where: { store_id: store.id },

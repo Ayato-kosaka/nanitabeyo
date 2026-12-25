@@ -79,8 +79,10 @@ const NESTED_EXCLUSIONS: Readonly<Record<string, string>> = {
   // 復活させるのか作り直すのかは、その削除経路の仕様と一緒に決める必要がある。
   'src/v1/dishes/dishes.repository.ts:240':
     '#829 Google 取り込みの再利用探索（completed）。user_id: null の行は削除されない',
-  'src/v1/dishes/dishes.repository.ts:286':
+  'src/v1/dishes/dishes.repository.ts:287':
     '#829 Google 取り込みの再利用探索（未完了）。user_id: null の行は削除されない',
+  'src/v1/business/menus/menu-photos.service.ts:41':
+    '#2247 品目に付けた写真。対になる where（同じ定数の先頭）で deleted_at を絞っている',
 };
 
 /**

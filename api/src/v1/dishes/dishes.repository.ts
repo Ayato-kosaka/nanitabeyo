@@ -243,6 +243,7 @@ export class DishesRepository {
             // ユーザー投稿を bulk-import の結果として返すと、投稿者以外の画面に
             // isMine/isSaved/isLiked が壊れた状態で出てしまう。
             user_id: null,
+            owner_store_id: null, // #2247 店舗が登録した写真と取り違えない
             media_processing_status: 'completed',
             thumbnail_processing_status: 'completed',
           },
@@ -286,6 +287,7 @@ export class DishesRepository {
           dish_media: {
             where: {
               user_id: null,
+              owner_store_id: null, // #2247 店舗が登録した写真と取り違えない
               // #829 【設計】failed も必ず lookup 対象に含める。
               //
               // failed を除外すると、その place は新規作成パスへ落ちて決定論 ID が

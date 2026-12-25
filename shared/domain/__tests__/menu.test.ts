@@ -28,7 +28,7 @@ const item = (extra: Partial<MenuItem> = {}): MenuItem => ({
 	priceIncludesTax: true,
 	isAlcohol: false,
 	priceNote: null,
-	image: null,
+	photos: [],
 	allergenStatus: "unchecked",
 	allergens: [],
 	mayContain: [],
