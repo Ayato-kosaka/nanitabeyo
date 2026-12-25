@@ -56,7 +56,8 @@ test("切れている間は締められず、理由が見える", async ({ page,
 test("ホームで 未到着の組を着席にすると、要対応から消える", async ({ page }) => {
 	await page.goto("/app/demo");
 	const todos = page.locator("section").filter({ has: page.getByRole("heading", { name: "要対応の予約" }) });
-	const late = todos.getByRole("row").filter({ hasText: "未到着" });
+	// 狭い画面では、表が 1 件ずつの一覧に変わる
+	const late = todos.getByRole("row").or(todos.getByRole("listitem")).filter({ hasText: "未到着" });
 	await expect(late.first()).toBeVisible({ timeout: 20_000 });
 	const before = await late.count();
 	await late.first().getByRole("button", { name: "着席" }).click();
