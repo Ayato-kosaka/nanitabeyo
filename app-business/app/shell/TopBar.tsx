@@ -48,7 +48,7 @@ export function TopBar({
 	const root = `/app/${store.id}`;
 	return (
 		<SlotContext value={slot}>
-			<header className="no-print z-20 flex shrink-0 flex-wrap items-center border-b border-line bg-surface md:h-bar md:flex-nowrap">
+			<header className="group/bar no-print z-20 flex shrink-0 flex-wrap items-center border-b border-line bg-surface md:h-bar md:flex-nowrap">
 				<Link to={root} aria-label={t("home")} className="flex h-full w-rail shrink-0 items-center max-md:hidden">
 					<Brand isWide={isRailOpen} className="w-full max-xl:justify-center max-xl:px-0 max-xl:[&>:not(img)]:hidden" />
 				</Link>
@@ -58,6 +58,7 @@ export function TopBar({
 				<GuestSearch to={`${root}/guests`} />
 				<div
 					ref={setSlot}
+					data-bar-slot
 					className="min-w-0 items-center max-md:order-last max-md:w-full max-md:border-t max-md:border-line max-md:pr-2 max-md:pl-4 max-md:empty:hidden md:flex md:pl-3"
 				/>
 				<div className="ml-auto flex h-bar shrink-0 items-center gap-1.5 pr-2 md:pr-4 xl:gap-2 xl:pr-7">
@@ -68,6 +69,8 @@ export function TopBar({
 							data-testid="attention-count"
 							className={cx(
 								"inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note whitespace-nowrap hover-fine:bg-surface-2 max-md:hidden",
+								// 台帳の日付と組数が入る幅では省く。左の移動の「受付管理」に同じ件数がある
+								"max-lg:group-has-[[data-bar-slot]>*]/bar:hidden",
 								attention > 0 ? "font-bold text-alert" : "text-ink-3",
 							)}>
 							{attention > 0 ? t("attention", { n: attention }) : t("attentionNone")}

@@ -124,7 +124,7 @@ export const kindMessages = defineMessages<InboxKind>(
 		waitlist: "キャンセル待ち",
 		unattended: "来店の登録なし",
 		web_guard: "ネット予約の受付",
-		correction: "グルメサイト",
+		correction: "グルメサイト連携",
 		ai_proposal: "AI の提案",
 	},
 	{

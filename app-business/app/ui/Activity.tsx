@@ -37,7 +37,7 @@ export function Activity({ label, items }: { label: string; items: readonly Acti
 						aria-hidden
 						className={cx("mt-1.5 size-2 rounded-full max-md:col-start-1 max-md:row-start-1", DOTS[item.tone])}
 					/>
-					<span className="min-w-0">
+					<span className="min-w-0 max-md:col-start-2">
 						<span className="block text-data leading-5 text-ink">
 							{item.to ? (
 								<Link
@@ -53,7 +53,12 @@ export function Activity({ label, items }: { label: string; items: readonly Acti
 						{item.note && <span className="mt-0.5 block text-sub leading-[18px] text-ink-3">{item.note}</span>}
 					</span>
 					{item.by && (
-						<span className="text-right text-sub leading-5 whitespace-nowrap text-ink-3 max-md:col-start-2 max-md:text-left">
+						<span
+							className={cx(
+								"text-right text-sub leading-5 whitespace-nowrap text-ink-3 max-md:col-start-2 max-md:text-left",
+								// スマホでは補足の真下に並ぶため、補足に含まれる経路を繰り返さない
+								typeof item.note === "string" && item.note.endsWith(item.by) && "max-md:hidden",
+							)}>
 							{item.by}
 						</span>
 					)}

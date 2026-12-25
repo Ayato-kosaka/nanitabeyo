@@ -1,5 +1,5 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import type { LedgerReason, LedgerReasonCode } from "@shared/domain/ledger/reasons";
+import type { LedgerReasonCode } from "@shared/domain/ledger/reasons";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import type { ReservationAction } from "@shared/domain/reservationStatus";
 import { useCallback, useMemo } from "react";

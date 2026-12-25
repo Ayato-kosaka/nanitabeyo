@@ -67,7 +67,7 @@ export default function SettingsIndexScreen() {
 	}
 	return (
 		<Page title={nav("settings")} width="form">
-			<SearchField label={t("search")} value={text} onChange={setText} className="mb-6" />
+			<SearchField label={t("search")} value={text} onChange={setText} />
 			{isSearching && (
 				<Section title={found.length > 0 ? t("found") : undefined}>
 					<div aria-live="polite">

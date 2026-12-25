@@ -6,7 +6,7 @@ import { useT, useLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMoment, formatTime, joinDateTime } from "../../lib/time";
 import { useNow } from "../../offline";
-import { Badge, Button, IconButton, LinkButton, Menu, showToast, type MenuItem } from "../../ui";
+import { Badge, Button, IconButton, Menu, showToast, TextLink, type MenuItem } from "../../ui";
 import { sourceMessages, useGuestLabel, useLedgerActions } from "../ledger";
 import { useSend } from "../guests/request";
 import { AssignDialog } from "./AssignDialog";
@@ -180,9 +180,9 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 				)}
 				{isOpen && canMerge && !isOffline && !isDemo && <Button onClick={() => setOpen("merge")}>{t("merge")}</Button>}
 				{link && !isAsking && (
-					<LinkButton to={link.to} variant="quiet" className="underline underline-offset-4">
-						{link.label}
-					</LinkButton>
+					<span data-quiet className="flex min-h-tap items-center px-1">
+						<TextLink to={link.to}>{link.label}</TextLink>
+					</span>
 				)}
 				{isOpen && !isAsking && !isEraseRequest && canWrite && <Button onClick={resolve}>{t("seen")}</Button>}
 				{more.length > 0 && canWrite && (

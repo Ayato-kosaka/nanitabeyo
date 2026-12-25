@@ -39,7 +39,7 @@ export function MessagingView() {
 			{settings ? (
 				<>
 					{settings.isPractice && (
-						<div className="pb-5">
+						<div>
 							<Notice tone="warn" title={t("practiceTitle")}>
 								<p>{t("practiceBody")}</p>
 							</Notice>

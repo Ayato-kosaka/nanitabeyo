@@ -191,7 +191,7 @@ function DayCell({
 					<span
 						className={cx(
 							"text-body font-bold",
-							isToday && "flex size-7 items-center justify-center rounded-full bg-ink text-canvas",
+							isToday && "flex size-7 items-center justify-center rounded-full bg-pick text-on-pick",
 						)}>
 						{Number(date.slice(8))}
 					</span>

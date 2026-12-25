@@ -122,7 +122,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 					)}
 				</>
 			}>
-			<div className="flex flex-col gap-4 pb-6 empty:hidden">
+			<div className="flex flex-col gap-4 empty:hidden">
 				{guest.allergies.length > 0 && (
 					<p className="rounded-m border-[1.5px] border-allergy bg-allergy-bg px-3.5 py-2.5 text-allergy">
 						<span className="text-sub font-semibold">{t("allergy")}</span>
@@ -139,7 +139,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 					<SamePeople guest={guest} canMerge={canPress("guest:merge")} onMerge={setMerging} />
 				)}
 			</div>
-			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+			<div className="grid items-start gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
 				<div className="flex min-w-0 flex-col gap-5 lg:order-2">
 					<Caution guest={guest} />
 					<Contact guest={guest} />

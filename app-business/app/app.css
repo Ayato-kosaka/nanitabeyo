@@ -145,11 +145,13 @@
 	--ease-out: var(--ease);
 
 	--spacing-tap: var(--tap);
+	--spacing-stepper: var(--stepper);
 	--spacing-gutter: var(--gutter);
 	--spacing-section: var(--section);
 	--spacing-rail: var(--rail-w);
 	--spacing-rail-open: var(--rail-open-w);
 	--spacing-control-s: var(--control-s);
+	--spacing-control-l: var(--control-l);
 	--spacing-bar: var(--bar-h);
 	--spacing-tool: var(--tool-h);
 	--spacing-nav: var(--nav-h);

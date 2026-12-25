@@ -144,7 +144,7 @@ export const ledgerMessages = defineMessages(
 
 export const sourceMessages = defineMessages(
 	{
-		phone: "電話番号",
+		phone: "電話",
 		walk_in: "ウォークイン",
 		store_page: "店舗ページ",
 		store_site: "店舗の公式サイト",

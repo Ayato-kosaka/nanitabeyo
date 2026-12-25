@@ -35,6 +35,7 @@
 	--info: var(--ink-2);
 	--info-tint: var(--surface-2);
 	--control-s: var(--tap);
+	--control-l: 52px;
 	/* 選択欄（チェック・ラジオ・切り替え）の色と大きさ */
 	--pick: var(--cta);
 	--on-pick: var(--on-cta);
@@ -98,6 +99,8 @@
 	--t-slow: 300ms;
 	--ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
 	--tap: 44px;
+	/* 数の増減の欄。中のボタンを --tap の大きさに保つため、枠の分だけ高い */
+	--stepper: calc(var(--tap) + 2px);
 	color-scheme: light;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -319,7 +322,9 @@
 @media (min-width: 1280px) and (pointer: fine) {
 	[data-face="ledger"] {
 		--tap: 32px;
+		--stepper: 32px;
 		--control-s: 30px;
+		--control-l: 40px;
 		--mark: 18px;
 		--fs-note: 12px;
 		--fs-data: 13px;

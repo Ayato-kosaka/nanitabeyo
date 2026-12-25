@@ -48,12 +48,12 @@ function Settings({ storeId, settings }: { storeId: string; settings: AlertSetti
 	return (
 		<>
 			{settings.isPractice && (
-				<div className="pb-5">
+				<div>
 					<Notice tone="warn">{t("practice")}</Notice>
 				</div>
 			)}
 			{unreachable.length > 0 && (
-				<div role="status" className="pb-5">
+				<div role="status">
 					<Notice tone="danger" title={t("unreachable")}>
 						<p>
 							{unreachable

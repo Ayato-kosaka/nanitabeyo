@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { createExternalStore, useExternalStore } from "../lib/externalStore";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import type { SectionKey } from "../nav/screens";
 
 /**
@@ -25,9 +26,10 @@ const stores = { ledger: createExternalStore(read("ledger")), other: createExter
 export function useRail(section: SectionKey | null): { isOpen: boolean; toggle: () => void } {
 	const place: Place = section === "ledger" ? "ledger" : "other";
 	const isOpen = useExternalStore(stores[place]);
+	const isWide = useMediaQuery("(min-width: 80rem)");
 	return useMemo(
 		() => ({
-			isOpen,
+			isOpen: isOpen && isWide,
 			toggle: () => {
 				stores[place].set(!isOpen);
 				try {
@@ -37,6 +39,6 @@ export function useRail(section: SectionKey | null): { isOpen: boolean; toggle: 
 				}
 			},
 		}),
-		[isOpen, place],
+		[isOpen, isWide, place],
 	);
 }

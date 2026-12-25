@@ -75,17 +75,17 @@ function Account({
 	return (
 		<>
 			{from === "expired" && (
-				<div className="pb-5">
+				<div>
 					<Notice tone="warn">{t("fromExpired")}</Notice>
 				</div>
 			)}
 			{from === "done" && isMoving(status) && (
-				<div className="pb-5">
+				<div>
 					<Notice>{t("fromDone")}</Notice>
 				</div>
 			)}
 			{error && (
-				<div role="alert" className="pb-5">
+				<div role="alert">
 					<Notice tone="danger">{error}</Notice>
 				</div>
 			)}

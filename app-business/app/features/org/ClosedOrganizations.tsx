@@ -30,7 +30,7 @@ export function ClosedOrganizations() {
 		} else if (result.error) showToast({ message: result.error, tone: "failed" });
 	};
 	return (
-		<Section title={t("closedTitle")} className="pt-8">
+		<Section title={t("closedTitle")}>
 			<List label={t("closedTitle")}>
 				{closed.data.map((item) => (
 					<ActionRow

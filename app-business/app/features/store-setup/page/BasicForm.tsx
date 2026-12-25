@@ -130,7 +130,7 @@ export function BasicForm({ page }: { page: StorePage }) {
 			{writer.isConflict && <ConflictNotice onTakeTheirs={writer.takeTheirs} onKeepMine={writer.keepMine} />}
 			<FormError text={writer.errorText} />
 			{!page.isVerified && (
-				<div className="pb-5">
+				<div>
 					<Notice>{page.isDemo ? t("demo") : t("notPublic")}</Notice>
 				</div>
 			)}

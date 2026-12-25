@@ -17,7 +17,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 const SIZES: Record<ButtonSize, string> = {
 	s: "min-h-control-s px-2.5 text-sub",
 	m: "min-h-tap px-3.5 text-button",
-	l: "min-h-[52px] px-5 text-section",
+	l: "min-h-control-l px-5 text-section",
 };
 const BASE =
 	"inline-flex items-center justify-center gap-2 rounded-m whitespace-nowrap select-none transition-colors duration-(--t-fast)";

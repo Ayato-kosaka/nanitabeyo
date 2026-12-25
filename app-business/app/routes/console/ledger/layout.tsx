@@ -162,7 +162,7 @@ export default function LedgerLayout() {
 				{isWide && <div className="mr-4 -ml-2">{day}</div>}
 				<LinkTabs
 					label={nav("sectionNav")}
-					className="h-full min-w-0 self-stretch max-md:[&_a]:px-2"
+					className="h-full min-w-0 self-stretch max-lg:[&_a]:px-1.5 max-md:[&_a]:px-2"
 					items={VIEWS.map(([label, path]) => ({
 						to: `${root}${path}${query}`,
 						label: nav(label),
@@ -193,10 +193,12 @@ export default function LedgerLayout() {
 				{canWrite && (
 					<Button
 						variant="primary"
-						className="max-md:hidden"
+						className="max-md:hidden max-lg:px-3"
+						aria-label={nav("newReservation")}
 						onClick={() => open()}
 						icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
-						{nav("newReservation")}
+						<span className="lg:hidden">{nav("addReservation")}</span>
+						<span className="max-lg:hidden">{nav("newReservation")}</span>
 					</Button>
 				)}
 				<Menu

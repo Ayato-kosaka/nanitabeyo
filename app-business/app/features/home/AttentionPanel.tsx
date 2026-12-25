@@ -24,8 +24,9 @@ import {
 } from "../../ui";
 import type { Attention } from "../inbox/attention";
 import { kindMessages } from "../inbox/messages";
-import { KIND_TONE } from "../inbox/sections";
+import { entryFromLedger, KIND_TONE } from "../inbox/sections";
 import { useAnswer } from "../inbox/useAnswer";
+import { useEntryText } from "../inbox/useEntryText";
 import { useOpenEntries } from "../inbox/useInbox";
 import {
 	ledgerMessages,
@@ -80,7 +81,9 @@ export function AttentionPanel({
 			{...shared}
 			title={title ?? t("todo")}
 			description={
-				title ? t("todoAll", { n: lines.length }) : t("todoTop", { shown: Math.min(SHOWN, lines.length), n: lines.length })
+				title
+					? t("todoAll", { n: lines.length })
+					: t("todoTop", { shown: Math.min(SHOWN, lines.length), n: lines.length })
 			}
 			to={title ? undefined : `/app/${store.id}/inbox`}
 			lines={lines}
@@ -154,8 +157,8 @@ function LinesPanel({
 			header: t("when"),
 			cell: (line) => <When line={line} state={state} nowMs={nowMs} today={today} />,
 		},
-		{ key: "guest", header: t("guest"), isTitle: true, cell: (line) => <Guest line={line} /> },
-		{ key: "source", header: t("source"), cell: (line) => <Source line={line} /> },
+		{ key: "guest", header: t("guest"), isTitle: true, cell: (line) => <Guest line={line} state={state} /> },
+		{ key: "source", header: t("source"), isHiddenOnTablet: true, cell: (line) => <Source line={line} /> },
 		last,
 		{
 			key: "action",
@@ -194,7 +197,11 @@ const ofRow = (state: LedgerState, row: Reservation): Booking => ({
 	...row,
 	tables: tableNames(state, tableIdsOf(state, row.id)),
 });
-function bookingOf(state: LedgerState, { row, item }: Attention, entries: ReadonlyMap<string, InboxEntry>): Booking | null {
+function bookingOf(
+	state: LedgerState,
+	{ row, item }: Attention,
+	entries: ReadonlyMap<string, InboxEntry>,
+): Booking | null {
 	if (row) return ofRow(state, row);
 	const other = item && entries.get(item.id)?.reservation;
 	return other ? { ...other, tables: other.tables.join("・") } : null;
@@ -206,11 +213,11 @@ const Two = ({ top, bottom, tone }: { top: ReactNode; bottom?: ReactNode; tone?:
 		{bottom && (
 			<span
 				className={cx(
-					"block text-sub leading-5 whitespace-nowrap",
+					"block text-sub leading-5 font-normal whitespace-nowrap",
 					tone === "alert"
-						? "font-medium text-alert"
+						? "font-medium! text-alert"
 						: tone === "caution"
-							? "font-medium text-caution-ink"
+							? "font-medium! text-caution-ink"
 							: "text-ink-3",
 				)}>
 				{bottom}
@@ -258,10 +265,7 @@ function When({ line, state, nowMs, today }: { line: Line; state: LedgerState; n
 	if (!booking) {
 		const receivedMs = attention?.item?.createdMs;
 		return (
-			<Two
-				top={formatDate(state.serviceDate, locale)}
-				bottom={receivedMs && t("received", { time: formatMoment(receivedMs, today, store, locale) })}
-			/>
+			<Two top="—" bottom={receivedMs && t("received", { time: formatMoment(receivedMs, today, store, locale) })} />
 		);
 	}
 	const top = attention
@@ -308,12 +312,24 @@ function When({ line, state, nowMs, today }: { line: Line; state: LedgerState; n
 }
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
-function Guest({ line: { attention, booking } }: { line: Line }) {
+function Guest({ line: { attention, booking }, state }: { line: Line; state: LedgerState }) {
 	const t = useT(homeMessages);
 	const shared = useT(ledgerMessages);
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
-	if (!booking) return <Two top={attention?.count ? t("reseatedCount", { n: attention.count }) : "—"} />;
+	const textOf = useEntryText();
+	if (!booking) {
+		// 特定の予約に結び付かない項目（連携・配席）は、対応の内容を書く
+		return (
+			<span className="line-clamp-2 max-w-60 text-sub leading-[18px] font-normal text-ink-2">
+				{attention?.count
+					? t("reseatedCount", { n: attention.count })
+					: attention?.item
+						? textOf(entryFromLedger(state, attention.item))
+						: "—"}
+			</span>
+		);
+	}
 	return (
 		<Two
 			top={
@@ -323,12 +339,20 @@ function Guest({ line: { attention, booking } }: { line: Line }) {
 					{guestLabel(booking)}
 				</Link>
 			}
-			bottom={[t("people", { n: booking.partySize }), booking.tables || shared("unassigned")].join("・")}
+			bottom={
+				<>
+					{[t("people", { n: booking.partySize }), booking.tables || shared("unassigned")].join("・")}
+					{/* 予約経路の列を出さない幅では、ここに書く */}
+					<span className="max-md:hidden xl:hidden">
+						・<Source line={{ booking }} />
+					</span>
+				</>
+			}
 		/>
 	);
 }
 
-function Source({ line: { booking } }: { line: Line }) {
+function Source({ line: { booking } }: { line: Pick<Line, "booking"> }) {
 	const source = useT(sourceMessages);
 	return <span className="whitespace-nowrap">{booking ? (booking.sourceMedia ?? source(booking.source)) : "—"}</span>;
 }
@@ -373,8 +397,7 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 	}
 	if (booking && (kind === "late" || !kind)) {
 		const seat: LedgerCommand = { type: "reservation.action", id: booking.id, action: "seat" };
-		const canSeatNow =
-			canWrite && booking.serviceDate === today && ledger.preview(seat, state.serviceDate).ok;
+		const canSeatNow = canWrite && booking.serviceDate === today && ledger.preview(seat, state.serviceDate).ok;
 		const phone = kind === "late" && can("guest:read_contact") ? booking.guestPhoneE164 : null;
 		return (
 			<span className="flex items-center justify-end gap-1.5">

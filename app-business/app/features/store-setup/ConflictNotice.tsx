@@ -15,7 +15,7 @@ const messages = defineMessages(
 export function ConflictNotice({ onTakeTheirs, onKeepMine }: { onTakeTheirs: () => void; onKeepMine: () => void }) {
 	const t = useT(messages);
 	return (
-		<div role="alert" className="pb-5">
+		<div role="alert">
 			<Notice tone="warn" title={t("title")}>
 				<p>{t("body")}</p>
 				<div className="flex flex-wrap gap-2 pt-2">

@@ -5,7 +5,7 @@ import { useT } from "../lib/i18n";
 import { useFieldProps } from "./Field";
 import { uiMessages } from "./messages";
 
-/** 数の増減（人数・個数・分）。電話を受けながら片手で押す前提で、押す所を 44 以上に取る */
+/** 数の増減（人数・個数・分）。電話を受けながら片手で押す前提で、指で押す端末では、押す所を 44 以上に取る */
 export function Stepper({
 	label,
 	value,
@@ -32,13 +32,13 @@ export function Stepper({
 	const [draft, setDraft] = useState<string | null>(null);
 	const clamp = (next: number) => Math.min(max, Math.max(min, next));
 	const button =
-		"flex size-tap shrink-0 items-center justify-center text-ink hover-fine:bg-surface-2 active:bg-surface-2 disabled:text-ink-disabled disabled:hover-fine:bg-transparent";
+		"flex w-tap shrink-0 items-center justify-center text-ink hover-fine:bg-surface-2 active:bg-surface-2 disabled:text-ink-disabled disabled:hover-fine:bg-transparent";
 	return (
 		<div
 			role="group"
 			aria-label={label}
 			className={cx(
-				"inline-flex h-[46px] w-fit items-stretch overflow-hidden rounded-m border border-line-input bg-surface",
+				"inline-flex h-stepper w-fit items-stretch overflow-hidden rounded-m border border-line-input bg-surface",
 				className,
 			)}>
 			<button

@@ -223,7 +223,7 @@ function Importer({ context, jobs }: { context: ImportContext; jobs: readonly Im
 	const needsTax = target === "menus" && draft.answers.priceIncludesTax === null && checked?.needsTaxAnswer === true;
 	return (
 		<>
-			<header ref={header} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pb-5">
+			<header ref={header} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 				<div className="min-w-0">
 					<p className="text-note tabular-nums text-ink-3">{t("stepOf", { step: at + 1 })}</p>
 					<h2 className="text-section font-bold">{t(STEP_TITLES[draft.step])}</h2>

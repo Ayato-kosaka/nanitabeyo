@@ -74,8 +74,12 @@ export function MetricCard({
 			<span className="flex min-h-6 items-center justify-between gap-2 max-md:flex-wrap">
 				<span
 					className={cx(
-						"text-sub font-medium",
-						tone === "alert" ? "text-alert" : tone === "caution" ? "text-caution-ink" : "text-ink-3",
+						"text-sub",
+						tone === "alert"
+							? "font-bold text-alert"
+							: tone === "caution"
+								? "font-bold text-caution-ink"
+								: "font-medium text-ink-3",
 					)}>
 					{label}
 				</span>
@@ -92,7 +96,7 @@ export function MetricCard({
 						)}>
 						{value}
 					</span>
-					{unit && <span className="text-body text-ink-3">{unit}</span>}
+					{unit && <span className="text-section text-ink-3">{unit}</span>}
 				</span>
 			)}
 			<span className="mt-[13px] flex min-h-7 items-center justify-between gap-3 max-md:mt-1.5 max-md:min-h-5">
@@ -167,17 +171,21 @@ function Trend({ values, className }: { values: readonly number[]; className: st
 }
 
 /** グラフの下の要点。破線で区切り、名称・値・補足を 3 つまで並べる */
-export function KeyFigures({ items }: { items: readonly { label: string; value: string; unit?: string; note?: ReactNode }[] }) {
+export function KeyFigures({
+	items,
+}: {
+	items: readonly { label: string; value: string; unit?: string; note?: ReactNode }[];
+}) {
 	return (
-		<dl className="grid grid-cols-3 gap-3 border-t border-dashed border-line pt-4">
+		<dl className="grid grid-cols-3 gap-3 border-t border-dashed border-line pt-[18px]">
 			{items.map((item) => (
 				<div key={item.label} className="min-w-0">
 					<dt className="text-sub leading-[18px] text-ink-3">{item.label}</dt>
-					<dd className="leading-6 whitespace-nowrap">
+					<dd className="mt-0.5 leading-6 whitespace-nowrap">
 						<span className="text-point font-bold text-ink-strong">{item.value}</span>
 						{item.unit && <span className="ml-0.5 text-sub text-ink-3">{item.unit}</span>}
 					</dd>
-					{item.note && <dd className="text-sub leading-[18px] text-ink-3">{item.note}</dd>}
+					{item.note && <dd className="mt-0.5 text-sub leading-[18px] text-ink-3">{item.note}</dd>}
 				</div>
 			))}
 		</dl>

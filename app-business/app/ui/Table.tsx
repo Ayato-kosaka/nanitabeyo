@@ -20,6 +20,8 @@ export type Column<Row> = {
 	isAction?: boolean;
 	/** スマホでは出さない */
 	isHiddenOnPhone?: boolean;
+	/** iPad では出さない（ほかの列に同じ値を書く） */
+	isHiddenOnTablet?: boolean;
 	width?: string;
 };
 export type Sort = { key: string; direction: "asc" | "desc" };
@@ -74,7 +76,10 @@ export function Table<Row>({
 									scope="col"
 									style={{ width: column.width }}
 									aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
-									className="px-3 text-sub font-medium whitespace-nowrap text-ink-3 first:pl-[18px] last:pr-[18px]">
+									className={cx(
+										"px-3 text-sub font-medium whitespace-nowrap text-ink-3 first:pl-[18px] last:pr-[18px]",
+										column.isHiddenOnTablet && "max-xl:hidden",
+									)}>
 									{column.isSortable && onSortChange ? (
 										<button
 											type="button"
@@ -105,6 +110,7 @@ export function Table<Row>({
 									className={cx(
 										"h-[49px] px-3 py-2.5 leading-5 first:pl-[18px] last:pr-[18px]",
 										column.align === "right" && "text-right tabular-nums",
+										column.isHiddenOnTablet && "max-xl:hidden",
 									)}>
 									{onRowClick && index === 0 ? (
 										// 行全体を押せるようにしつつ、読み上げとキーボードには 1 つのボタンとして見せる
@@ -124,7 +130,9 @@ export function Table<Row>({
 					))}
 				</tbody>
 			</table>
-			<ul aria-label={caption} className={cx("divide-y divide-line-row md:hidden", surface === "plain" && "border-y border-line-row")}>
+			<ul
+				aria-label={caption}
+				className={cx("divide-y divide-line-row md:hidden", surface === "plain" && "border-y border-line-row")}>
 				{rows.map((row) => (
 					<li key={rowKey(row)} className={cx("relative py-3", surface !== "plain" && "px-4")}>
 						<div className="flex items-start justify-between gap-3">
@@ -143,17 +151,19 @@ export function Table<Row>({
 							</div>
 							{corner?.cell(row)}
 						</div>
-						<dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-note">
-							{columns
-								.filter((column) => ![title, corner, action].includes(column) && !column.isHiddenOnPhone)
-								.map((column) => (
-									<div key={column.key} className="contents">
-										<dt className="text-ink-3">{column.header}</dt>
-										<dd>{column.cell(row)}</dd>
-									</div>
-								))}
-						</dl>
-						{action && <div className="relative mt-2 flex justify-end empty:hidden">{action.cell(row)}</div>}
+						<div className="mt-1 flex items-end justify-between gap-3">
+							<dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-note">
+								{columns
+									.filter((column) => ![title, corner, action].includes(column) && !column.isHiddenOnPhone)
+									.map((column) => (
+										<div key={column.key} className="contents">
+											<dt className="text-ink-3">{column.header}</dt>
+											<dd>{column.cell(row)}</dd>
+										</div>
+									))}
+							</dl>
+							{action && <div className="relative shrink-0 empty:hidden">{action.cell(row)}</div>}
+						</div>
 					</li>
 				))}
 			</ul>

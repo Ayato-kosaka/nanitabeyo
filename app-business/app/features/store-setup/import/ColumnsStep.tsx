@@ -58,7 +58,7 @@ export function ColumnsStep({
 	const headerValue = reading.headerRowNo === undefined ? "auto" : String(reading.headerRowNo ?? "none");
 	return (
 		<>
-			<div className="flex flex-col gap-3 pb-5 empty:hidden">
+			<div className="flex flex-col gap-3 empty:hidden">
 				{other && (
 					<Notice
 						tone="warn"

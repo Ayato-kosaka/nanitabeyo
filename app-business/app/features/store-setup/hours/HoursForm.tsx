@@ -114,7 +114,7 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
 				<div className="flex min-w-0 flex-col gap-5">
 					{draft.source !== "owner" && draft.source !== "none" && !isEmptyWeek(saved.week) && (
-						<div className="pb-5">
+						<div>
 							<Notice>{t("source", { source: source(draft.source) })}</Notice>
 						</div>
 					)}

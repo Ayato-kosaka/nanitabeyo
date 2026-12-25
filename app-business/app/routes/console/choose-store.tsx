@@ -106,7 +106,11 @@ export default function ChooseStoreScreen() {
 						</List>
 					</div>
 				)}
-				{me.data && !isDevice && <ClosedOrganizations />}
+				{me.data && !isDevice && (
+					<div className="pt-8 empty:hidden">
+						<ClosedOrganizations />
+					</div>
+				)}
 			</div>
 		</AccountFrame>
 	);

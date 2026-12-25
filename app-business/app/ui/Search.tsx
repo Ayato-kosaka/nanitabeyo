@@ -35,7 +35,7 @@ export function SearchField({
 		<div role="search" className={cx("relative", className)}>
 			<SearchIcon
 				aria-hidden
-				className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-ink-3"
+				className="pointer-events-none absolute top-0 left-3 h-tap w-4 text-ink-3"
 				strokeWidth={1.75}
 			/>
 			<input

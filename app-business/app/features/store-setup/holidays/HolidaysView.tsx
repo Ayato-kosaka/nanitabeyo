@@ -70,7 +70,7 @@ export function HolidaysView({
 	return (
 		<>
 			<FormError text={error} />
-			<div className="grid gap-x-4 gap-y-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+			<div className="grid items-start gap-x-4 gap-y-5 xl:grid-cols-[minmax(0,1fr)_340px]">
 				<Section>
 					<Legend />
 					<div className="grid gap-x-8 gap-y-6 md:grid-cols-2">

@@ -81,7 +81,7 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 		<>
 			{writer.isConflict && <ConflictNotice onTakeTheirs={writer.takeTheirs} onKeepMine={writer.keepMine} />}
 			{missing ? (
-				<div role="alert" className="pb-5">
+				<div role="alert">
 					<Notice
 						tone="danger"
 						title={t("notReady", { items: missing.map((key) => check(key as "verified")).join("、") })}

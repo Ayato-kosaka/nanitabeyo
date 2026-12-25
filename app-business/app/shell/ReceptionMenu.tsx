@@ -71,7 +71,7 @@ export function ReceptionMenu() {
 		return (
 			<span className="flex shrink-0 items-center gap-1.5 px-2">
 				{mark}
-				<span className="max-md:sr-only">{text}</span>
+				<span className="max-md:sr-only max-lg:group-has-[[data-bar-slot]>*]/bar:sr-only">{text}</span>
 				<button type="button" onClick={() => void pause(null)} className={RESUME}>
 					{t("resumeReception")}
 				</button>

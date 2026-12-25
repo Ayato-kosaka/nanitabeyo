@@ -71,7 +71,7 @@ export function TimeGrid({
 								className={cx(
 									"flex min-h-12 flex-col items-center justify-center rounded-m border leading-tight tabular-nums",
 									isOn
-										? "border-ink bg-ink text-canvas"
+										? "border-pick bg-pick text-on-pick"
 										: fit === "open"
 											? "border-line-input bg-surface text-ink hover-fine:bg-surface-2"
 											: "border-line bg-surface-2 text-ink-3 hover-fine:bg-surface-3",

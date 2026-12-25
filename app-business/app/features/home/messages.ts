@@ -6,7 +6,7 @@ export const homeMessages = defineMessages(
 		title: "ホーム",
 		lead: "{date}の予約は {groups}組 {people}名です。",
 		leadNone: "{date}の予約はありません。",
-		leadAttention: "要対応の項目が",
+		leadAttention: "対応が必要な項目が",
 		leadAttentionCount: "{n}件",
 		leadAttentionEnd: "あります。",
 		add: "予約を登録する",
@@ -318,7 +318,9 @@ export const changeMessages = defineMessages(
 );
 
 /** 台帳の状態から出した種別。受信した項目の種別は、受付管理と同じ語を使う */
-export const attentionMessages = defineMessages<Extract<AttentionKind, "late" | "occupied" | "unassigned" | "reseated">>(
+export const attentionMessages = defineMessages<
+	Extract<AttentionKind, "late" | "occupied" | "unassigned" | "reseated">
+>(
 	{
 		late: "未到着",
 		occupied: "卓が使用中",

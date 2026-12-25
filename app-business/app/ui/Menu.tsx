@@ -75,7 +75,7 @@ export function Menu({
 											</span>
 										)}
 									</span>
-									{item.isChecked && <span aria-hidden className="size-2 rounded-full bg-ink" />}
+									{item.isChecked && <span aria-hidden className="size-2 rounded-full bg-pick" />}
 								</DropdownMenu.Item>
 							))}
 						</DropdownMenu.Group>

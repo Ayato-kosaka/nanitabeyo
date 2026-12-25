@@ -80,7 +80,7 @@ export default function FloorScreen() {
 		<div className="flex h-full flex-col">
 			<LedgerTools>
 				<p className="flex gap-3 pr-1 text-note whitespace-nowrap text-ink-3 max-md:hidden">
-					<span>{t("usedCount", { n: used })}</span>
+					<span className="max-lg:hidden">{t("usedCount", { n: used })}</span>
 					<span className="font-semibold text-ink">
 						{t("freeCount", {
 							n: floor.filter((item) => item.now.length === 0 && item.blockedUntilMs === null).length,

@@ -84,7 +84,7 @@ export function Checkbox({
 					"after:absolute after:-inset-[11px] after:content-['']",
 					"data-[state=checked]:border-pick data-[state=checked]:bg-pick disabled:bg-surface-3",
 				)}>
-				<RadixCheckbox.Indicator>
+				<RadixCheckbox.Indicator className="flex size-full items-center justify-center">
 					<Check aria-hidden className="size-2/3 text-on-pick" strokeWidth={3} />
 				</RadixCheckbox.Indicator>
 			</RadixCheckbox.Root>
