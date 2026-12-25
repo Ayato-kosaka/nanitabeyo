@@ -517,9 +517,10 @@ const priceOf = ({ label, text }: MemoPiece): number | null => {
 	return found ? Number(found[1]) : null;
 };
 
+const SEAT_ONLY_OR = /席のみ(?:か|または|or)|(?:か|または|or)席のみ/;
+
 function readCourse({ course }: Hearing, lines: readonly MemoLine[], { store }: MemoContext): MemoRead<string | null> {
 	const idOf = (id: string) => (id === NO_COURSE ? null : id);
-	if (course.kind === "value") return sure(idOf(course.value));
 	if (course.kind === "ambiguous") {
 		const options = course.options.map(idOf);
 		return check(options[0], course.why === "several" ? "several" : "course_unclear", options);
@@ -530,6 +531,13 @@ function readCourse({ course }: Hearing, lines: readonly MemoLine[], { store }: 
 		.map(priceOf)
 		.find((amount) => amount !== null);
 	const priced = store.courses.filter(({ priceAmount }) => priceAmount !== null && priceAmount === price);
+	if (course.kind === "value") {
+		if (course.value !== NO_COURSE) return sure(course.value);
+		// «席のみか5000円コース» のように、コースの可能性も書かれている
+		if (priced.length > 0) return check(null, "several", [null, ...priced.map(({ id }) => id)]);
+		const isUndecided = lines.some(({ pieces }) => pieces.some(({ text }) => SEAT_ONLY_OR.test(text)));
+		return isUndecided ? check(null, "course_unclear", [null]) : sure(null);
+	}
 	if (priced.length > 0) {
 		const options = priced.map(({ id }) => id);
 		return check(options[0], "by_price", options);
