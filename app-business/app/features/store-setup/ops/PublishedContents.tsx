@@ -12,6 +12,7 @@ import {
 	EmptyState,
 	ErrorState,
 	Field,
+	List,
 	showToast,
 	SkeletonRows,
 	Textarea,
@@ -57,7 +58,7 @@ export function PublishedContents() {
 			) : items.length === 0 ? (
 				<EmptyState title={t("nonePublished")} />
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{items.map((item) => (
 						<li key={`${item.kind}:${item.id}`} className="flex flex-wrap items-start gap-4 py-4">
 							{item.imageUrl && (
@@ -86,7 +87,7 @@ export function PublishedContents() {
 							<Button onClick={() => setStopping(item)}>{t("stop")}</Button>
 						</li>
 					))}
-				</ul>
+				</List>
 			)}
 			{contents.hasNextPage && (
 				<Button

@@ -28,7 +28,7 @@ import { httpWebStops, type WebStopsPort } from "./webStops";
 import type { SubmitResult, SyncStatus } from "./types";
 
 const messages = defineMessages(
-	{ noteRefused: "申し送りを保存できませんでした。内容を確認して、再度登録してください" },
+	{ noteRefused: "連絡事項を保存できませんでした。内容を確認して、再度登録してください" },
 	{ noteRefused: "The note couldn't be saved" },
 );
 
@@ -178,7 +178,7 @@ export function useSubmit(): (command: LedgerCommand, serviceDate: string) => Pr
 	return useCallback(
 		async (command, serviceDate) => {
 			if (!(await latest.current.requireOperator())) return null;
-			// まだ開いていない日の予約（受付箱・顧客の画面から操作したとき）は、その日の台帳を読んでから判定する
+			// まだ開いていない日の予約（受付管理・顧客の画面から操作したとき）は、その日の台帳を読んでから判定する
 			if (!ledger.read(serviceDate).state) await ledger.load(serviceDate);
 			const { store, isDemo, needsManager } = latest.current;
 			const permission = permissionFor(command);

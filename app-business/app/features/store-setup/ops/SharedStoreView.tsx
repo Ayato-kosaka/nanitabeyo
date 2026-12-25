@@ -3,7 +3,7 @@ import { formatMinute } from "@shared/domain/serviceDate";
 import { useT } from "../../../lib/i18n";
 import { formatPhone } from "../../../lib/phone";
 import { formatTime, weekdayNames } from "../../../lib/time";
-import { Badge, DateField, EmptyState, Facts, Field, Notice, Section } from "../../../ui";
+import { Badge, DateField, EmptyState, Facts, Field, List, Notice, Section } from "../../../ui";
 import { sourceMessages } from "../../ledger/messages";
 import { statusMessages } from "../../ledger/statusStyle";
 import { useWhen } from "../../org/when";
@@ -25,8 +25,8 @@ export function SharedStoreView({
 	const date = (ms: number) => when.dateTime(new Date(ms).toISOString());
 	const people = store.reservations.reduce((sum, item) => sum + item.partySize, 0);
 	return (
-		<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-			<div>
+		<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+			<div className="flex min-w-0 flex-col gap-5">
 				<Section>
 					<Notice title={t("left", { n: Math.max(0, Math.ceil((store.expiresMs - Date.now()) / 60_000)) })}>
 						<p>{t("readOnly")}</p>
@@ -84,11 +84,11 @@ export function SharedStoreView({
 				{store.reservations.length === 0 ? (
 					<EmptyState title={t("noReservations")} />
 				) : (
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{store.reservations.map((item) => (
 							<Reservation key={item.id} item={item} timeZone={store.timeZone} />
 						))}
-					</ul>
+					</List>
 				)}
 			</Section>
 		</div>

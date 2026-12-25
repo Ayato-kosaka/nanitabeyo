@@ -7,7 +7,7 @@ import { useStore } from "../../lib/store";
 import { useLedger, useToday } from "../../offline";
 import { showToast } from "../../ui";
 
-/** 顧客・受付箱・文面・連携の読み書き。鍵は «店 → 担当の名前 → 道» で、書いたあとは担当の名前でまとめて読み直す */
+/** 顧客・受付管理・文面・連携の読み書き。鍵は «店 → 担当の名前 → 道» で、書いたあとは担当の名前でまとめて読み直す */
 export type Area = "guests" | "inbox" | "messages" | "channels";
 
 /** お試しの店には API が無い。端末の中の見本が同じ道で答えるので、画面は «お試しか» で分かれない */
@@ -83,13 +83,13 @@ export function useRefresh() {
 const messages = defineMessages(
 	{
 		denied: "この操作を行う権限がありません。店長またはオーナーに依頼してください",
-		editedByOthers: "ほかのスタッフが先に変更しました。最新の内容を表示しています",
+		editedByOthers: "ほかの担当者が先に変更しました。最新の内容を表示しています",
 		gone: "見つかりませんでした。削除または統合された可能性があります",
-		blockedByUpcoming: "来店前の予約があるため削除できません。先に予約を取り消してください",
+		blockedByUpcoming: "来店前の予約があるため削除できません。先に予約をキャンセルしてください",
 		nameMismatch: "名前が一致しません。画面に表示されているとおりに入力してください",
-		notSendable: "現在の予約の状態では送信できません",
+		notSendable: "現在の予約のステータスでは送信できません",
 		noContact: "連絡先が登録されていないため、送信できません",
-		notMergeable: "支払い済みまたは来店済みの予約は統合できません。予約を開いて、不要な方を取り消してください",
+		notMergeable: "着席中・会計済み・退店済みの予約は統合できません。予約を開き、不要な予約をキャンセルしてください",
 		alreadyConnected: "すでに連携しています",
 		notConnected: "連携が解除されています。画面を再読み込みしてください",
 		channelDown: "グルメサイトと通信できないため、照合できませんでした。しばらくしてから、再度お試しください",

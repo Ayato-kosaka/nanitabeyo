@@ -4,7 +4,7 @@ import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatTime } from "../../../lib/time";
-import { Button, LinkButton } from "../../../ui";
+import { Button, LinkButton, List } from "../../../ui";
 import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
@@ -27,10 +27,7 @@ export function ChangeList({
 }) {
 	const t = useT(seatingMessages);
 	return (
-		<ul
-			aria-label={t("changes")}
-			data-testid="seating-changes"
-			className="@container divide-y divide-line border-y border-line">
+		<List label={t("changes")} testId="seating-changes" className="@container">
 			{changes.map((change) => (
 				<ChangeRow
 					key={change.reservationId}
@@ -40,7 +37,7 @@ export function ChangeList({
 					onSelect={() => onSelect(change.reservationId === selectedId ? null : change.reservationId)}
 				/>
 			))}
-		</ul>
+		</List>
 	);
 }
 

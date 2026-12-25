@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  Groups,
-  WeekReport,
-  WeekReportInput,
-} from '@shared/contracts/analytics';
+import type { WeekReport, WeekReportInput } from '@shared/contracts/analytics';
 import {
   compareSpan,
   isRecorded,
@@ -24,17 +20,14 @@ import {
 import { LedgerRepository } from '../../../core/ledger';
 import { DiscoveryReportService } from './discovery-report.service';
 import { MetricsRollup } from './metrics-rollup.service';
-import { BOOKED } from './report-queries';
 import {
   type ReservationFacts,
   ReservationFactsService,
 } from './reservation-facts.service';
-import { readCalendar } from './store-calendar';
 import { dateSql, readStoreDay, type StoreDay } from './store-day';
+import { readUpcoming } from './upcoming';
 
 const { sql } = Prisma;
-/** «いつもの数» を出すのに使う週の数 */
-const USUAL_WEEKS = 4;
 const TOP_DISHES = 5;
 
 /** #2194 直近 7 日のまとめ */
@@ -62,29 +55,16 @@ export class WeekReportService {
     }
     const span = weekEnding(to ?? yesterday);
     const isLatest = span.to === yesterday;
-    const ahead = { from: day.today, to: addDays(day.today, WEEK_DAYS - 1) };
     await this.metrics.refreshQuietly(store);
 
-    const [facts, coming, calendar, dishes] = await Promise.all([
+    const [facts, upcoming, dishes] = await Promise.all([
       this.facts.read(store, { span, compare: compareSpan(span, compare) }),
-      this.coming(db, storeId, day, nowMs),
-      readCalendar(db, this.ledger, storeId, [ahead]),
+      readUpcoming(db, this.ledger, storeId, day, nowMs),
       restaurantId === null
         ? null
         : this.discoveries.topDishes(restaurantId, span, TOP_DISHES),
     ]);
     const { series, recordedFrom: since } = facts;
-    const hasUsual = isRecorded(
-      { from: addDays(day.today, -USUAL_WEEKS * WEEK_DAYS), to: day.today },
-      since,
-    );
-    const upcoming = coming.map(({ date, groups, people, pastPeople }) => ({
-      date,
-      isClosed: calendar.isClosedOn(date) && groups === 0,
-      groups,
-      people,
-      usualPeople: hasUsual ? Math.round(pastPeople / USUAL_WEEKS) : null,
-    }));
     const total = totalFacts(series.days);
     return {
       from: span.from,
@@ -118,28 +98,6 @@ export class WeekReportService {
       generatedMs: nowMs,
       hidden: store.permissions.has('analytics:read_sales') ? [] : ['sales'],
     };
-  }
-
-  /**
-   * 今日からの 7 日の予約と、過去 4 週の «同じ時点で入っていた予約» の合計。
-   * 過ぎた週の最終的な数と比べると、これから入る分だけ必ず少なく見えるので、その時点の数を復元する。
-   */
-  private coming(db: Tx, storeId: string, day: StoreDay, nowMs: number) {
-    const now = sql`to_timestamp(${nowMs}::double precision / 1000)`;
-    const today = dateSql(day.today);
-    return db.$queryRaw<(Groups & { date: string; pastPeople: number })[]>`
-      SELECT cal.day::date::text AS date,
-        (count(res.id) FILTER (WHERE wks.back = 0))::int AS groups,
-        COALESCE(sum(res.party_size) FILTER (WHERE wks.back = 0), 0)::int AS people,
-        COALESCE(sum(res.party_size) FILTER (WHERE wks.back > 0), 0)::int AS "pastPeople"
-      FROM generate_series(${today}, ${today} + ${WEEK_DAYS - 1}::int, interval '1 day') AS cal(day)
-      CROSS JOIN generate_series(0, ${USUAL_WEEKS}::int) AS wks(back)
-      LEFT JOIN booking.reservations res ON res.store_id = ${storeId}::uuid
-        AND res.service_date = cal.day::date - wks.back * 7
-        AND ${BOOKED} AND res.source <> 'walk_in'
-        AND res.confirmed_at <= ${now} - make_interval(days => wks.back * 7)
-        AND (res.cancelled_at IS NULL OR res.cancelled_at > ${now} - make_interval(days => wks.back * 7))
-      GROUP BY cal.day ORDER BY cal.day`;
   }
 
   private async situation(db: Tx, store: StoreContext, day: StoreDay) {

@@ -2,22 +2,27 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 import { cx } from "../lib/cx";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
-export type ButtonSize = "m" | "l";
+export type ButtonVariant = "primary" | "action" | "secondary" | "quiet" | "danger";
+export type ButtonSize = "s" | "m" | "l";
 
-/** 主（primary）は 1 画面に 1 つ。同じ見た目の主を 2 つ並べない */
+/** 主（primary）は 1 画面に 1 つ。同じ見た目の主を 2 つ並べない。action は、提案の面と画面の中の補助の操作に使う */
 const VARIANTS: Record<ButtonVariant, string> = {
 	primary: "bg-cta text-on-cta font-bold hover-fine:bg-cta-press active:bg-cta-press",
-	secondary: "bg-surface text-ink font-semibold border border-line-input hover-fine:bg-surface-2 active:bg-surface-2",
+	action: "bg-link text-on-link font-bold hover-fine:bg-link-press active:bg-link-press",
+	secondary:
+		"bg-surface text-ink font-semibold border border-line-btn hover-fine:border-line-input hover-fine:bg-quiet active:bg-surface-2",
 	quiet: "text-ink font-semibold hover-fine:bg-surface-2 active:bg-surface-2",
 	danger: "bg-danger text-on-danger font-bold hover-fine:bg-danger-press active:bg-danger-press",
 };
 const SIZES: Record<ButtonSize, string> = {
-	m: "min-h-tap px-4 text-body",
+	s: "min-h-control-s px-2.5 text-sub",
+	m: "min-h-tap px-3.5 text-button",
 	l: "min-h-[52px] px-5 text-section",
 };
 const BASE =
 	"inline-flex items-center justify-center gap-2 rounded-m whitespace-nowrap select-none transition-colors duration-(--t-fast)";
+/** 主ボタンの白文字は、地との明るさの比が 3.47。14px の太字より小さくしない */
+const MAIN = "text-section!";
 const DISABLED = "!bg-surface-2 !text-ink-3 !border-line !border";
 
 type Shared = { variant?: ButtonVariant; size?: ButtonSize; isFullWidth?: boolean; icon?: ReactNode };
@@ -69,6 +74,7 @@ export function Button({
 				BASE,
 				VARIANTS[variant],
 				SIZES[size],
+				variant === "primary" && MAIN,
 				isFullWidth && "w-full",
 				disabledReason && DISABLED,
 				isBusy && "opacity-70",
@@ -101,7 +107,15 @@ export function LinkButton({
 	return (
 		<Link
 			{...rest}
-			className={cx(BASE, VARIANTS[variant], SIZES[size], isFullWidth && "w-full", "no-underline", className)}>
+			className={cx(
+				BASE,
+				VARIANTS[variant],
+				SIZES[size],
+				variant === "primary" && MAIN,
+				isFullWidth && "w-full",
+				"no-underline",
+				className,
+			)}>
 			{icon}
 			{children}
 		</Link>

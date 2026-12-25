@@ -175,9 +175,9 @@ test("解約: 会社名を入力するまで進めない", async ({ page }, info
 test("データを書き出すと、目的を入力したうえで zip が保存される", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto("/app/org/leave");
-	await press(page, "データを書き出す");
+	await press(page, "データをダウンロードする");
 	const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
-	await dialog.getByLabel(/書き出しの目的/).fill("乗り換えのため");
+	await dialog.getByLabel(/ダウンロードの目的/).fill("乗り換えのため");
 	await inspect(page, info.project.name, "org-leave/export");
 	const download = page.waitForEvent("download");
 	await dialog.getByRole("button", { name: "書き出す", exact: true }).click();
@@ -220,11 +220,11 @@ test("店舗の設定をコピーする前に、変更される内容を一覧�
 test("通知の宛先を追加し、確認コードを入力する", async ({ page }, info) => {
 	const { sent } = await openOrg(page);
 	await page.goto(`${store}/settings/notifications`);
-	await press(page, "宛先を追加する");
+	await press(page, "宛先の追加");
 	const sheet = page.getByRole("dialog");
 	await sheet.getByLabel("メールアドレス").fill("kitchen");
 	await sheet.getByRole("button", { name: "追加する", exact: true }).click();
-	await expect(sheet.getByText("メールアドレスの形式で入力してください")).toBeVisible();
+	await expect(sheet.getByText("メールアドレスの形式が正しくありません。例: info@example.com")).toBeVisible();
 	await sheet.getByLabel("メールアドレス").fill("kitchen@example.com");
 	await inspect(page, info.project.name, "store-alerts/add");
 	await sheet.getByRole("button", { name: "追加する", exact: true }).click();

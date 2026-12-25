@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, EmptyState, ErrorState, Sheet, showToast, SkeletonRows } from "../../ui";
+import { Button, EmptyState, ErrorState, List, Sheet, showToast, SkeletonRows } from "../../ui";
 import { useMenuActions } from "./api";
 import { menuMessages } from "./messages";
 import { useWhen } from "./text";
@@ -33,7 +33,7 @@ export function DeletedItemsSheet({ menuId, onClose }: { menuId: string; onClose
 			) : deleted.data.length === 0 ? (
 				<EmptyState title={t("deletedEmpty")} />
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{deleted.data.map((item) => (
 						<li key={item.id} className="flex min-h-14 items-center gap-3 py-2">
 							<div className="flex min-w-0 flex-1 flex-col">
@@ -45,7 +45,7 @@ export function DeletedItemsSheet({ menuId, onClose }: { menuId: string; onClose
 							</Button>
 						</li>
 					))}
-				</ul>
+				</List>
 			)}
 		</Sheet>
 	);

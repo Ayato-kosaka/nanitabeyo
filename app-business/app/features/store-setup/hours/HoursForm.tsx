@@ -111,8 +111,8 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 		<>
 			{writer.isConflict && <ConflictNotice onTakeTheirs={discard} onKeepMine={writer.keepMine} />}
 			<FormError text={writer.errorText} />
-			<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-				<div>
+			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+				<div className="flex min-w-0 flex-col gap-5">
 					{draft.source !== "owner" && draft.source !== "none" && !isEmptyWeek(saved.week) && (
 						<div className="pb-5">
 							<Notice>{t("source", { source: source(draft.source) })}</Notice>
@@ -207,7 +207,7 @@ export function HoursForm({ storeId, saved }: { storeId: string; saved: StoreHou
 						)}
 					</Section>
 				</div>
-				<div className="lg:sticky lg:top-16 lg:self-start">
+				<div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-4 lg:self-start">
 					{impactInput && <ImpactSection impacts={impactsOf(preview)} />}
 					<Section title={t("picture")}>
 						<WeekPicture week={draft.week} />

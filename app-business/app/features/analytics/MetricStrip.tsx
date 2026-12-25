@@ -38,7 +38,7 @@ export function MetricStrip<T extends string>({
 				aria-label={t("metrics")}
 				aria-busy={isLoading}
 				className={cx(
-					"grid grid-cols-2 overflow-hidden bg-quiet md:grid-flow-col md:rounded-t-l",
+					"grid grid-cols-2 overflow-hidden rounded-t-l bg-quiet md:grid-flow-col md:rounded-t-l",
 					// 金額は桁が多いので、5 件のときは «売上» の幅を広く取る
 					isOdd ? "md:grid-cols-[1fr_1.42fr_1fr_1.08fr_1.1fr]" : "md:auto-cols-fr md:grid-cols-none",
 				)}>
@@ -64,7 +64,7 @@ export function MetricStrip<T extends string>({
 							{isSelected && (
 								<span
 									aria-hidden
-									className="absolute bg-(--chart) max-md:inset-y-0 max-md:left-0 max-md:w-1 md:inset-x-0 md:top-0 md:h-[3px]"
+									className="absolute bg-link max-md:inset-y-0 max-md:left-0 max-md:w-1 md:inset-x-0 md:top-0 md:h-0.5"
 								/>
 							)}
 							<span
@@ -83,15 +83,15 @@ export function MetricStrip<T extends string>({
 								<>
 									<span
 										className={cx(
-											"block whitespace-nowrap",
+											"block font-bold whitespace-nowrap text-ink-strong",
 											isWide
-												? "max-md:text-value max-md:leading-[38px]"
+												? "max-md:text-value-2 max-md:leading-[38px]"
 												: "max-md:text-figure max-md:leading-[30px]",
 											"md:text-value-m md:leading-[34px]",
-											item.value.length < 10 && "@min-[740px]/strip:md:text-value @min-[740px]/strip:md:leading-[38px]",
+											item.value.length < 8 && "@min-[740px]/strip:md:text-value-2 @min-[740px]/strip:md:leading-[38px]",
 										)}>
 										{item.value}
-										<small className="ml-0.5 text-data">{item.unit}</small>
+										<small className="ml-1 text-data font-normal text-ink-3">{item.unit}</small>
 									</span>
 									<span className="flex flex-wrap gap-x-2 text-sub leading-[18px] text-ink-3 md:flex-col">
 										<Delta change={item.change} />

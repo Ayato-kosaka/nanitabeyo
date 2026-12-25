@@ -15,7 +15,7 @@ for (const theme of ["light", "dark"] as const) {
 		const look = (name: string) => check(page, info, `${name}${theme === "dark" ? "-dark" : ""}`);
 
 		await ledger.open("?new=1");
-		const form = page.getByRole("dialog", { name: "予約を登録する" });
+		const form = page.getByRole("dialog", { name: "予約の登録" });
 		await form.getByLabel("お名前").fill("西園寺 ヴィクトリア 麻里子");
 		await look("form");
 		await page.keyboard.press("Escape");

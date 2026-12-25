@@ -108,14 +108,6 @@ export default function TimelineScreen() {
 	return (
 		<div className="flex h-full flex-col">
 			<LedgerTools>
-				<ul className="flex items-center gap-3 pr-1 text-sub text-ink-3 max-[1400px]:hidden">
-					{LEGEND.map((status) => (
-						<li key={status} className="flex items-center gap-1.5 whitespace-nowrap">
-							<span aria-hidden className={cx("size-3.5 rounded-[3px] border-[1.5px]", cardClass[status])} />
-							{status === "late" ? t("lateLegend") : statusText(status)}
-						</li>
-					))}
-				</ul>
 				{!isPhone && (
 					<div className="flex">
 						<IconButton label={t("zoomOut")} disabled={zoom === ZOOMS[0]} onClick={() => zoomBy(-1)}>
@@ -139,6 +131,16 @@ export default function TimelineScreen() {
 					onMove={can("seating:write") ? onMove : undefined}
 				/>
 			</div>
+			<ul
+				aria-label={t("legend")}
+				className="no-print flex h-8 shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-sub text-ink-3 max-md:hidden">
+				{LEGEND.map((status) => (
+					<li key={status} className="flex items-center gap-1.5 whitespace-nowrap">
+						<span aria-hidden className={cx("size-3 rounded-[3px] border-[1.5px]", cardClass[status])} />
+						{status === "late" ? t("lateLegend") : statusText(status)}
+					</li>
+				))}
+			</ul>
 		</div>
 	);
 }

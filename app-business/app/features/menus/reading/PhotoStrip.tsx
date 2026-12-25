@@ -2,7 +2,7 @@ import { MAX_READING_PHOTOS } from "@shared/contracts/menuReading";
 import { ImagePlus, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { useT } from "../../../lib/i18n";
-import { Button, IconButton } from "../../../ui";
+import { Button, IconButton, List } from "../../../ui";
 import { readingMessages } from "./messages";
 import type { Reading } from "./useReading";
 
@@ -65,7 +65,7 @@ export function PhotoStrip({ reading }: { reading: Reading }) {
 					<p className="text-note text-ink-3">{t("readingHint")}</p>
 				</div>
 			)}
-			<ul className="divide-y divide-line border-y border-line">
+			<List>
 				{photos.map((photo) => {
 					const n = photo.page + 1;
 					return (
@@ -99,7 +99,7 @@ export function PhotoStrip({ reading }: { reading: Reading }) {
 						</li>
 					);
 				})}
-			</ul>
+			</List>
 		</section>
 	);
 }

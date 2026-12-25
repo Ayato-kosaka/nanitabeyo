@@ -24,8 +24,8 @@ test("見るだけなら聞かず、押したときに «だれ？» を聞い�
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 
 	await expected(ledger).click();
-	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
-	const who = page.getByRole("dialog", { name: "操作する方を選択してください" });
+	await ledger.panel.getByRole("button", { name: "着席", exact: true }).click();
+	const who = page.getByRole("dialog", { name: "操作する担当者を選択してください" });
 	await who.getByRole("button", { name: hall!.name }).click();
 	const pad = page.getByRole("dialog", { name: `${hall!.name}さんの暗証番号` });
 	await typePin(pad, "0000");
@@ -74,7 +74,7 @@ test("6 桁を求められたら窓を出し、通ったら同じ操作をその
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
 	await expected(ledger).click();
-	await ledger.panel.getByRole("button", { name: "お通しする", exact: true }).click();
+	await ledger.panel.getByRole("button", { name: "着席", exact: true }).click();
 	const factor = page.getByRole("dialog", { name: "二段階認証" });
 	const code = factor.getByLabel("6 桁のコード");
 	await code.fill("000000");

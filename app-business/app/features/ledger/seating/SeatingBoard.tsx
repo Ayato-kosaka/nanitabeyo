@@ -7,9 +7,9 @@ import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatDate } from "../../../lib/time";
 import { useSyncStatus } from "../../../offline";
-import { Button, ConfirmDialog, EmptyState, LinkButton, Notice, RadioList, Section } from "../../../ui";
+import { Button, ConfirmDialog, EmptyState, LinkButton, Notice, RadioList, Section, TextLink } from "../../../ui";
 import { useLedgerActions } from "../useLedgerActions";
-import { useIsPhone } from "../useMediaQuery";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { useMoment } from "../useMoment";
 import { ChangeList } from "./ChangeList";
 import { changesOfDay, splitsOf, unchangedCount } from "./changes";
@@ -115,9 +115,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 	const isEmpty = !reservationsOfDay(state).some((row) => isOccupying(row.status)) && changes.length === 0;
 	const canFreeze = can("seating:freeze");
 	const timeline = (
-		<LinkButton variant="quiet" to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>
-			{t("timeline")}
-		</LinkButton>
+		<TextLink to={`/app/${store.id}/ledger?date=${state.serviceDate}`}>{t("timeline")}</TextLink>
 	);
 	const isFrozen = state.day?.state === "frozen";
 	return (
@@ -129,7 +127,7 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 					<LooseList state={state} nowMs={nowMs} />
 					{isFrozen && (
 						// 席割りが決まってから印刷する。決まる前の紙は、卓の欄が古くなる
-						<div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-m border border-line-strong px-4 py-3">
+						<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-l border border-line bg-surface px-[18px] py-3 max-md:px-4">
 							<p className="min-w-0 flex-1 basis-60">{t("printLead")}</p>
 							<LinkButton to={`/app/${store.id}/print?date=${state.serviceDate}&for=hall`}>{t("printOpen")}</LinkButton>
 						</div>

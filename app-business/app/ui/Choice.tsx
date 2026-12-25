@@ -36,7 +36,7 @@ export function Select<T extends string>({
 				{...useFieldProps(rest)}
 				value={value ?? ""}
 				onChange={(event) => onChange(event.target.value as T)}
-				className={cx(controlClass, "appearance-none pr-10")}>
+				className={cx(controlClass, "appearance-none pr-8")}>
 				{(placeholder !== undefined || value === null) && (
 					<option value="" disabled>
 						{placeholder ?? ""}
@@ -50,7 +50,7 @@ export function Select<T extends string>({
 			</select>
 			<ChevronDown
 				aria-hidden
-				className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-ink-3"
+				className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-3"
 			/>
 		</div>
 	);
@@ -80,12 +80,12 @@ export function Checkbox({
 				aria-describedby={description ? `${id}-d` : undefined}
 				// 見た目は 24、指で押せる範囲は 44（inset は枠線の内側の 22 から数える）
 				className={cx(
-					"relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-s border border-line-input bg-surface",
+					"relative mt-0.5 flex size-(--mark) shrink-0 items-center justify-center rounded-s border border-line-input bg-surface",
 					"after:absolute after:-inset-[11px] after:content-['']",
-					"data-[state=checked]:border-cta data-[state=checked]:bg-cta disabled:bg-surface-3",
+					"data-[state=checked]:border-pick data-[state=checked]:bg-pick disabled:bg-surface-3",
 				)}>
 				<RadixCheckbox.Indicator>
-					<Check aria-hidden className="size-4 text-on-cta" strokeWidth={3} />
+					<Check aria-hidden className="size-2/3 text-on-pick" strokeWidth={3} />
 				</RadixCheckbox.Indicator>
 			</RadixCheckbox.Root>
 			<label htmlFor={id} className="flex flex-col pt-0.5">
@@ -135,7 +135,7 @@ export function Switch({
 				className={cx(
 					"relative h-7 w-12 shrink-0 rounded-full border border-line-input bg-surface-3 transition-colors duration-(--t-fast)",
 					"after:absolute after:-inset-[9px] after:content-['']",
-					"data-[state=checked]:border-cta data-[state=checked]:bg-cta disabled:opacity-50",
+					"data-[state=checked]:border-pick data-[state=checked]:bg-pick disabled:opacity-50",
 				)}>
 				<RadixSwitch.Thumb className="block size-5 translate-x-[3px] rounded-full bg-surface shadow-e1 transition-transform duration-(--t-fast) data-[state=checked]:translate-x-[23px]" />
 			</RadixSwitch.Root>
@@ -174,8 +174,8 @@ export function RadioList<T extends string>({
 						id={`${id}-${option.value}`}
 						value={option.value}
 						disabled={Boolean(option.disabledReason)}
-						className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-input bg-surface data-[state=checked]:border-2 data-[state=checked]:border-cta disabled:bg-surface-3">
-						<RadixRadio.Indicator className="size-3 rounded-full bg-cta" />
+						className="flex size-(--mark) shrink-0 items-center justify-center rounded-full border border-line-input bg-surface data-[state=checked]:border-2 data-[state=checked]:border-pick disabled:bg-surface-3">
+						<RadixRadio.Indicator className="size-1/2 rounded-full bg-pick" />
 					</RadixRadio.Item>
 					<span className="flex flex-col">
 						<span className="text-body font-semibold text-ink">{option.label}</span>

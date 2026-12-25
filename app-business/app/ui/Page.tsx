@@ -7,12 +7,14 @@ import { Button } from "./Button";
 import { DemoBadge } from "./Feedback";
 import { ConfirmDialog } from "./Overlay";
 import { uiMessages } from "./messages";
+import { SurfaceContext, usePageFrame, type PageFrame } from "./surface";
 
 /**
  * 管理画面の 1 枚の骨組み。台帳以外の全画面がこれを使う（題の位置・余白・幅を画面ごとに決めない）。
+ * 上から、上の階層 → 題と 1 文 → 区分のタブ → 条件 → 中身。
  *
  * ```tsx
- * <Page title="顧客" actions={<Button variant="primary">顧客を足す</Button>}>…</Page>
+ * <Page title="顧客" actions={<Button variant="primary">顧客を登録する</Button>}>…</Page>
  * ```
  */
 export function Page({
@@ -20,81 +22,117 @@ export function Page({
 	lead,
 	backTo,
 	actions,
+	updated,
 	isDemo,
 	width = "wide",
 	toolbar,
 	children,
 }: {
 	title: string;
+	/** 題の下の 1 文。件数など、いまの状態を書く */
 	lead?: ReactNode;
-	/** 上の階層。題の左に «戻る» が出る */
+	/** 1 つ上の画面 */
 	backTo?: { to: string; label: string };
 	/** 主ボタンは 1 つだけ。右端に置く */
 	actions?: ReactNode;
+	/** 値を取得した日時 */
+	updated?: string;
 	/** 本物につながっていない画面 */
 	isDemo?: boolean;
 	/** form = 入力の画面（640）、wide = 一覧と表 */
 	width?: "form" | "wide";
-	/** 題の下の帯（タブ・絞り込み） */
+	/** 題の下の行（タブ・絞り込み） */
 	toolbar?: ReactNode;
 	children: ReactNode;
 }) {
+	const t = useT(uiMessages);
+	const frame = usePageFrame();
 	return (
-		<div className="flex min-h-full flex-col">
-			<header className="border-b border-line bg-surface px-gutter pt-3">
-				{backTo && (
-					<Link
-						to={backTo.to}
-						className="relative -ml-1 inline-flex min-h-8 items-center gap-0.5 pr-2 text-note font-semibold text-ink-3 after:absolute after:-inset-y-1.5 after:inset-x-0 hover-fine:text-ink">
-						<ChevronLeft aria-hidden className="size-4" />
-						{backTo.label}
-					</Link>
-				)}
-				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-					{/* スマートフォンで操作のボタンが広いときは、題を縮めずにボタンを下へ送る */}
-					<div className="flex min-w-[min(100%,14rem)] flex-1 flex-col">
-						<div className="flex min-h-tap items-center gap-2.5">
-							<h1 className="text-title leading-title font-bold">{title}</h1>
-							{isDemo && <DemoBadge />}
-						</div>
-						{lead && <p className="max-w-[60ch] text-body text-ink-3">{lead}</p>}
+		<div className="mx-auto flex min-h-full w-full max-w-[calc(1160px+2*var(--gutter))] flex-col px-gutter pt-[25px] pb-24 max-md:pt-3">
+			<Breadcrumb frame={frame} title={title} backTo={backTo} />
+			<header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4 max-md:pb-3">
+				{/* スマートフォンで操作のボタンが広いときは、題を縮めずにボタンを下へ送る */}
+				<div className="min-w-[min(100%,16rem)] flex-1">
+					<div className="flex items-center gap-2.5">
+						<h1 className="text-page leading-[36px] font-bold text-ink-strong max-md:leading-[30px]">{title}</h1>
+						{isDemo && <DemoBadge />}
 					</div>
-					{actions && <div className="flex items-start gap-2">{actions}</div>}
+					{lead && <p className="mt-[3px] max-w-[72ch] text-data text-ink-3">{lead}</p>}
 				</div>
-				{toolbar}
+				{(actions || updated) && (
+					<div className="flex max-w-full flex-col items-end gap-1.5 max-md:w-full max-md:items-start">
+						{actions && <div className="flex max-w-full flex-wrap items-start gap-2">{actions}</div>}
+						{updated && (
+							<p className="text-sub whitespace-nowrap text-ink-3">
+								{t("updated")} <span className="text-ink-2">{updated}</span>
+							</p>
+						)}
+					</div>
+				)}
 			</header>
-			<div className={cx("w-full flex-1 px-gutter py-5 pb-24", width === "form" && "max-w-[672px]")}>{children}</div>
+			{frame?.tabs}
+			{toolbar && <div className="pb-4 empty:hidden">{toolbar}</div>}
+			<SurfaceContext value="page">
+				<div className={cx("flex w-full min-w-0 flex-1 flex-col gap-5", width === "form" && "max-w-[672px]")}>
+					{children}
+				</div>
+			</SurfaceContext>
 		</div>
 	);
 }
 
-/** 画面の中のひとまとまり。枠で囲まず、見出しと余白で分ける */
-export function Section({
+function Breadcrumb({
+	frame,
 	title,
-	description,
-	aside,
-	children,
-	className,
+	backTo,
 }: {
-	title?: string;
-	description?: ReactNode;
-	aside?: ReactNode;
-	children: ReactNode;
-	className?: string;
+	frame: PageFrame | null;
+	title: string;
+	backTo?: { to: string; label: string };
 }) {
+	const t = useT(uiMessages);
+	const current = frame?.current ?? title;
+	// 区分の先頭の画面は、区分と同じ題を持つ。同じ語と同じ行き先を 2 つ並べない
+	const pathOf = (to?: string) => to?.split("?")[0];
+	const above = (frame?.crumbs ?? []).filter(({ to }) => !backTo || pathOf(to) !== pathOf(backTo.to));
+	const crumbs = [...above, ...(backTo ? [backTo] : [])].filter(({ label }) => label !== current);
 	return (
-		<section className={cx("flex flex-col gap-3 pb-8", className)}>
-			{(title || aside) && (
-				<div className="flex flex-wrap items-end justify-between gap-3">
-					<div className="min-w-[min(100%,14rem)] flex-1">
-						{title && <h2 className="text-section font-bold">{title}</h2>}
-						{description && <p className="text-note text-ink-3">{description}</p>}
-					</div>
-					{aside}
-				</div>
+		<>
+			{backTo && (
+				<Link
+					to={backTo.to}
+					className={cx(
+						"no-print -ml-1.5 inline-flex min-h-tap items-center gap-0.5 self-start pr-2 text-note font-semibold text-link",
+						frame && "md:hidden",
+					)}>
+					<ChevronLeft aria-hidden className="size-4" />
+					{backTo.label}
+				</Link>
 			)}
-			{children}
-		</section>
+			{frame && (
+				<nav aria-label={t("breadcrumb")} className="no-print pb-[7px] text-sub leading-[18px] max-md:hidden">
+					<ol className="flex flex-wrap items-center gap-x-1.5">
+						{crumbs.map((crumb) => (
+							<li key={crumb.label} className="flex items-center gap-1.5 text-ink-3">
+								{crumb.to ? (
+									<Link to={crumb.to} className="relative after:absolute after:-inset-x-1 after:-inset-y-2 hover-fine:text-link">
+										{crumb.label}
+									</Link>
+								) : (
+									crumb.label
+								)}
+								<span aria-hidden className="text-line-strong">
+									/
+								</span>
+							</li>
+						))}
+						<li aria-current="page" className="text-ink-2">
+							{current}
+						</li>
+					</ol>
+				</nav>
+			)}
+		</>
 	);
 }
 

@@ -1,6 +1,6 @@
 import { CalendarOff, Ellipsis, Footprints, ListOrdered, MoveRight, NotebookPen, Plus, Printer } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
 	bookedOf,
 	ledgerMessages,
@@ -22,6 +22,7 @@ import { SeatNowSheet } from "../../../features/ledger/walkin/SeatNowSheet";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
+import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { navMessages } from "../../../nav/messages";
 import { useLedger, useLedgerDay, useNow } from "../../../offline";
 import { TopBarSlot } from "../../../shell/TopBar";
@@ -72,6 +73,7 @@ export default function LedgerLayout() {
 	const navigate = useNavigate();
 	const [sheet, setSheet] = useState<"walk_in" | "move_many" | null>(null);
 	const isToday = date === today;
+	const isWide = useMediaQuery("(min-width: 80rem)");
 	const waiting = useMemo(() => (state && isToday ? queueOf(state).length : 0), [state, isToday]);
 	const screen = (key: string, label: string, icon: ReactNode, description?: string): MenuItem => ({
 		key,
@@ -125,26 +127,39 @@ export default function LedgerLayout() {
 			],
 		},
 	].filter((group) => group.items.length > 0);
+	const day = (
+		<div className="flex items-center gap-1 max-md:justify-between">
+			<div className="shrink-0">
+				<DateField value={date} today={today} onChange={setDate} size="title" />
+			</div>
+			{summary && (
+				<p
+					data-testid="day-summary"
+					// スマホで «今日» のボタンが出ている日は、横に入りきらない。組数は一覧の見出しにもある
+					className={cx(
+						"px-1 whitespace-nowrap text-ink-3 max-[359px]:hidden xl:text-ink",
+						date !== today && "max-md:hidden",
+					)}>
+					{t("summary", { groups: summary.groups, covers: summary.covers })}
+					{isWide && seating && seating.loose > 0 && (
+						<Link
+							to={seatingLink}
+							className="relative ml-2 font-bold text-alert after:absolute after:-inset-x-1 after:-inset-y-2 hover-fine:underline">
+							{t("looseCount", { n: seating.loose })}
+						</Link>
+					)}
+				</p>
+			)}
+		</div>
+	);
 	return (
 		<div className="relative flex h-full min-h-0 flex-col">
 			{/* 画面では選択中のタブが見出しを兼ねる。読み上げの見出し移動でも、どの表示かが分かるようにする */}
 			<h1 className="sr-only">{`${nav("ledger")}・${nav(VIEWS.find(([, path]) => isAt(path))?.[0] ?? "timeline")}`}</h1>
-			<TopBarSlot>
-				<div className="flex items-center gap-1 max-md:justify-between">
-					<div className="shrink-0">
-						<DateField value={date} today={today} onChange={setDate} size="title" />
-					</div>
-					{summary && (
-						<p
-							data-testid="day-summary"
-							// スマホで «今日» のボタンが出ている日は、横に入りきらない。組数は一覧の見出しにもある
-							className={cx("px-1 whitespace-nowrap text-ink-3 max-[359px]:hidden", date !== today && "max-md:hidden")}>
-							{t("summary", { groups: summary.groups, covers: summary.covers })}
-						</p>
-					)}
-				</div>
-			</TopBarSlot>
-			<div className="no-print flex h-tool shrink-0 items-center gap-2 border-b border-line bg-surface pr-2 pl-1">
+			{!isWide && <TopBarSlot>{day}</TopBarSlot>}
+			<div className="no-print flex h-tool shrink-0 items-center gap-2 border-b border-line bg-surface pr-2 pl-3 xl:pr-4 xl:pl-4 max-md:pl-1">
+				{/* 横に余裕がある画面では、日付と件数を台帳の行に置く。狭い画面では上部バーに移し、この行を 1 段に収める */}
+				{isWide && <div className="mr-4 -ml-2">{day}</div>}
 				<LinkTabs
 					label={nav("sectionNav")}
 					className="h-full min-w-0 self-stretch max-md:[&_a]:px-2"
@@ -181,7 +196,7 @@ export default function LedgerLayout() {
 						className="max-md:hidden"
 						onClick={() => open()}
 						icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
-						{t("newTitle")}
+						{nav("newReservation")}
 					</Button>
 				)}
 				<Menu

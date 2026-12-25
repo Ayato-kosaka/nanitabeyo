@@ -2,7 +2,17 @@ import type { ReportAnswer, StoreReport } from "@shared/contracts/voices";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, ConfirmDialog, EmptyState, ErrorState, LinkButton, Section, showToast, SkeletonRows } from "../../ui";
+import {
+	Button,
+	ConfirmDialog,
+	EmptyState,
+	ErrorState,
+	LinkButton,
+	List,
+	Section,
+	showToast,
+	SkeletonRows,
+} from "../../ui";
 import { voiceMessages } from "./messages";
 import { useDay, useReports, useVoiceActions } from "./useVoices";
 
@@ -22,20 +32,20 @@ export function Reports() {
 			) : (
 				<>
 					<p className="text-body text-ink-3">{t("reportsNote")}</p>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{waiting.map((report) => (
 							<Waiting key={report.id} report={report} />
 						))}
-					</ul>
+					</List>
 				</>
 			)}
 			{answered.length > 0 && (
 				<Section title={t("answeredTitle")}>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{answered.map((report) => (
 							<Answered key={report.id} report={report} />
 						))}
-					</ul>
+					</List>
 				</Section>
 			)}
 		</div>

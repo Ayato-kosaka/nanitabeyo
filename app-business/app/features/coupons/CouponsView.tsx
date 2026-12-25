@@ -5,19 +5,20 @@ import { useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
 import {
 	Badge,
+	type BadgeTone,
 	Button,
 	EmptyState,
 	ErrorState,
 	IconButton,
 	LinkButton,
+	List,
 	Menu,
+	type MenuItem,
 	Notice,
 	Page,
 	showToast,
 	SkeletonRows,
 	Tabs,
-	type BadgeTone,
-	type MenuItem,
 } from "../../ui";
 import { useStoreLink } from "../analytics/format";
 import { CouponSheet } from "./CouponSheet";
@@ -89,7 +90,7 @@ export function CouponsView() {
 						{tab === "uses" ? (
 							<CouponUsesList />
 						) : (
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{list.coupons.map((coupon) => (
 									<CouponRow
 										key={coupon.id}
@@ -99,7 +100,7 @@ export function CouponsView() {
 										onCopy={() => setOpened({ coupon: null, draft: copyOf(coupon, list.today) })}
 									/>
 								))}
-							</ul>
+							</List>
 						)}
 					</Tabs>
 				</div>

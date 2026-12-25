@@ -2,7 +2,7 @@ import { MAX_ITEMS_PER_REQUEST, type MenuDetail, type NewMenuItem } from "@share
 import { parsePastedMenu } from "@shared/domain/menu";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useT } from "../../lib/i18n";
-import { Button, ChipGroup, Field, FormStack, Sheet, showToast, Textarea } from "../../ui";
+import { Button, ChipGroup, Field, FormStack, List, Sheet, showToast, Textarea } from "../../ui";
 import type { useMenuEditor } from "./api";
 import { menuMessages } from "./messages";
 import { money } from "./text";
@@ -98,7 +98,7 @@ export function PasteSheet({
 						</h3>
 						{unpriced > 0 && <p className="text-note text-warn">{t("pasteUnpriced", { n: unpriced })}</p>}
 						<p className="text-note text-ink-3">{t("pasteAllergy")}</p>
-						<ul className="divide-y divide-line border-y border-line">
+						<List>
 							{lines.map((line, index) =>
 								line.kind === "section" ? (
 									<li key={index} className="bg-surface-2 px-2 py-1.5 text-body font-bold">
@@ -113,7 +113,7 @@ export function PasteSheet({
 									</li>
 								),
 							)}
-						</ul>
+						</List>
 					</section>
 				)}
 			</FormStack>

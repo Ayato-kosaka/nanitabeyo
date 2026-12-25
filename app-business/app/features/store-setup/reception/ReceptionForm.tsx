@@ -91,8 +91,8 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 			) : (
 				<FormError text={writer.errorText} />
 			)}
-			<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-				<div className="max-w-form">
+			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+				<div className="flex min-w-0 flex-col gap-5">
 					<Section title={t("web")}>
 						<Switch
 							label={t("webEnabled")}

@@ -36,11 +36,11 @@ export class Ledger {
 		// スマホでは下の移動の真ん中、ほかは台帳の右上
 		const add = this.page.getByRole(this.isPhone ? "link" : "button", { name: "予約を登録する" });
 		await add.first().click();
-		const form = this.page.getByRole("dialog", { name: "予約を登録する" });
+		const form = this.page.getByRole("dialog", { name: "予約の登録" });
 		await form.getByLabel("お名前").fill(guest.name);
 		if (guest.phone) await form.getByLabel("電話番号").fill(guest.phone);
 		if (guest.party) await form.getByRole("button", { name: `${guest.party}名`, exact: true }).click();
-		await form.getByRole("button", { name: /^(予約を登録する|仮受付で登録する|折り返しで受け付ける)$/ }).click();
+		await form.getByRole("button", { name: /^(予約を登録する|仮予約で登録する|折り返し連絡として登録する)$/ }).click();
 		await expect(form).toBeHidden();
 		await expect(this.card(guest.name)).toBeVisible();
 	}
@@ -84,10 +84,10 @@ export class Ledger {
 			const before = await live.count();
 			await card.click();
 			await this.panel.getByRole("button", { name: "その他" }).click();
-			await this.page.getByRole("menuitem", { name: "取り消す" }).click();
+			await this.page.getByRole("menuitem", { name: "予約をキャンセルする" }).click();
 			await this.page
 				.getByRole("dialog", { name: /取り消/ })
-				.getByRole("button", { name: "取り消す" })
+				.getByRole("button", { name: "予約をキャンセルする" })
 				.click();
 			await expect(live).toHaveCount(before - 1);
 			await this.closePanel();

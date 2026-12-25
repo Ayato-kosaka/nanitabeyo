@@ -7,7 +7,7 @@ import { useExternalStore } from "../../../lib/externalStore";
 import { useLocale, useT } from "../../../lib/i18n";
 import { formatPhone } from "../../../lib/phone";
 import { useStore } from "../../../lib/store";
-import { formatDate, formatMinute } from "../../../lib/time";
+import { formatDate, formatMinute, joinDateTime } from "../../../lib/time";
 import { permissionMessages } from "../../../nav/messages";
 import { useIsSending, useLedger, useLedgerDay, useSyncStatus } from "../../../offline";
 import { Button, Facts, LinkButton, NoPermission, Page } from "../../../ui";
@@ -129,7 +129,7 @@ function Saved({ id, date }: { id: string; date: string }) {
 						items={[
 							{
 								label: own("when"),
-								value: `${formatDate(date, locale)} ${formatMinute(minuteOf(state, row.startMs))}`,
+								value: joinDateTime(formatDate(date, locale), formatMinute(minuteOf(state, row.startMs))),
 							},
 							{ label: own("party"), value: t("party", { n: row.partySize }) },
 							{ label: own("tables"), value: tables || t("unassigned") },

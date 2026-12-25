@@ -49,6 +49,8 @@ const weekdayCompareInput = z.enum(["previous", "last_year", "none"]).default("p
 /** `analytics:read_sales` が無いときに伏せた項目 */
 export type AnalyticsHidden = "sales";
 export type Groups = { groups: number; people: number };
+/** 1 日ぶんの予約。usualPeople は、過去 4 週の同じ時点で入っていた人数の平均。記録が足りなければ null */
+export type UpcomingDay = Groups & { date: string; isClosed: boolean; usualPeople: number | null };
 
 /** 1 営業日ぶんの値。指標・グラフ・合計はすべてこの配列から計算する（計算式は domain/analytics の FACT_METRICS） */
 export type DayFacts = VisitFacts & {
@@ -101,8 +103,8 @@ export type WeekReport = FactSeries & {
 	/** 会計額の通貨 */
 	currency: string | null;
 	channels: readonly Breakdown[];
-	/** 今日からの 7 日に入っている予約。usual は、過去 4 週の同じ時点で入っていた数の平均。記録が足りなければ null */
-	upcoming: readonly (Groups & { date: string; isClosed: boolean; usualPeople: number | null })[];
+	/** 今日からの 7 日に入っている予約 */
+	upcoming: readonly UpcomingDay[];
 	/** この週に表示の多かった料理。店のページと結び付いていない店舗は null */
 	dishes: readonly WeekDish[] | null;
 	/** 条件を満たす対応を、優先の高い順に。終わった週を見ているときは空 */

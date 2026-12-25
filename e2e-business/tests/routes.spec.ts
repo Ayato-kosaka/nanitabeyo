@@ -84,7 +84,7 @@ test("ログインの奥の段と、入れ間違い", async ({ page, guard }) =>
 	await press("店舗の共用端末を登録する");
 	await look("端末の登録");
 	await press("戻る");
-	await press("初めての方は、店舗を登録する");
+	await press("店舗を新規登録する");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("店舗の登録");
 	await look("登録");
 });

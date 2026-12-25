@@ -22,7 +22,7 @@ import type { BusinessPermission } from "@shared/domain/permissions";
 import { ledgerOf, openStore, STORE_ID, type FakeStore, type LedgerKind } from "./store";
 import { TODAY } from "./test";
 
-/** 顧客・受付箱・文面・連携の画面の相手。`openStore` に口を重ねる。名前と文は、わざと長いものを混ぜておく */
+/** 顧客・受付管理・文面・連携の画面の相手。`openStore` に口を重ねる。名前と文は、わざと長いものを混ぜておく */
 export type GuestKind = Extract<LedgerKind, "empty" | "one" | "many">;
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -199,7 +199,7 @@ const ENTRIES: readonly InboxEntry[] = [
 	{
 		...entry(1, "request", NEXT, { code: "needs_reply" }),
 		reservationId: id(499),
-		// 明日の予約。端末の台帳には無いので、受付箱の答えだけで出る
+		// 明日の予約。端末の台帳には無いので、受付管理の答えだけで出る
 		reservation: {
 			...toInbox(NEXT),
 			id: id(499),
@@ -212,7 +212,7 @@ const ENTRIES: readonly InboxEntry[] = [
 	entry(2, "delivery_failed", LONG, { code: "call_guest", messageKind: "changed", reason: "address_unknown" }),
 	{ ...entry(3, "duplicate", NEXT, { code: "same_phone", reservationIds: [LONG.id] }), others: [toInbox(LONG)] },
 	entry(4, "payment", LONG, { code: "fee_decision" }),
-	entry(5, "correction", null, { code: "channel_rejected", media: "お試しサイト A", reason: "past_start" }),
+	entry(5, "correction", null, { code: "channel_rejected", media: "テスト用サイト A", reason: "past_start" }),
 	entry(6, "correction", null, { code: "channel_mismatch", mismatchCount: 2 }),
 	entry(7, "correction", null, {
 		code: "guest_erase_requested",
@@ -232,7 +232,7 @@ const ENTRIES: readonly InboxEntry[] = [
 ];
 const entriesOf = (kind: GuestKind) =>
 	kind === "empty" ? [] : kind === "one" ? [entry(10, "new", NEXT, { code: "booked" })] : ENTRIES;
-/** 受付箱の操作は端末の台帳で判定してから送る。同じものを台帳にも置く */
+/** 受付管理の操作は端末の台帳で判定してから送る。同じものを台帳にも置く */
 const ledgerWithInbox = (kind: GuestKind): LedgerState => ({
 	...ledgerOf(kind),
 	inbox: Object.fromEntries(entriesOf(kind).map((item) => [item.id, item])),
@@ -364,7 +364,7 @@ const overviewOf = (kind: GuestKind): ChannelOverview => ({
 			: {
 					id: id(800),
 					adapter: "practice",
-					adapterName: "お試しのグルメサイト",
+					adapterName: "テスト用のグルメサイト",
 					mode: "mock",
 					status: kind === "many" ? "error" : "active",
 					createdMs: NOW - 10 * DAY,
@@ -405,7 +405,7 @@ const overviewOf = (kind: GuestKind): ChannelOverview => ({
 					waitingOutbound: kind === "many" ? 3 : 0,
 					unmapped: kind === "many" ? 1 : 0,
 				},
-	adapters: [{ code: "practice", name: "お試しのグルメサイト", mode: "mock" }],
+	adapters: [{ code: "practice", name: "テスト用のグルメサイト", mode: "mock" }],
 });
 const mappingsOf = (kind: GuestKind): ChannelMappings => ({
 	items: [
@@ -454,7 +454,7 @@ const siteOf = (kind: GuestKind): PracticeSite => ({
 					externalId: `P-${index}`,
 					revision: 1,
 					status: "booked",
-					media: "お試しサイト A",
+					media: "テスト用サイト A",
 					startMs: row.startMs,
 					partySize: row.partySize,
 					childCount: 0,
@@ -510,7 +510,7 @@ const eventsOf = (kind: GuestKind): ChannelEvents => ({
 					revision: 1,
 					status: "booked",
 					isChange: n === 1,
-					media: "お試しサイト A",
+					media: "テスト用サイト A",
 					startMs: NEXT.startMs,
 					partySize: 2,
 					reservationId: result === "failed" ? null : NEXT.id,

@@ -12,7 +12,7 @@ import {
 } from "@shared/domain/storeHours";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
-import { Button, IconButton, Menu, Select, showToast, Switch } from "../../../ui";
+import { Button, IconButton, List, Menu, Select, showToast, Switch } from "../../../ui";
 import { DAY_NAMES, DAY_ORDER, hoursMessages, problemMessages } from "./messages";
 
 const STEP = 15;
@@ -50,7 +50,7 @@ export function WeekEditor({ week, onChange }: { week: WeekHours; onChange: (wee
 		showToast({ message: t("copied", { to }), action: { label: "元に戻す", onPress: () => onChange(before) } });
 	};
 	return (
-		<ul className="divide-y divide-line border-y border-line">
+		<List>
 			{DAY_ORDER.map((day) => {
 				const slots = week[day]!;
 				const name = `${DAY_NAMES[day]}曜`;
@@ -146,7 +146,7 @@ export function WeekEditor({ week, onChange }: { week: WeekHours; onChange: (wee
 					</li>
 				);
 			})}
-		</ul>
+		</List>
 	);
 }
 

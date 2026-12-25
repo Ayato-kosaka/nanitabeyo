@@ -18,16 +18,16 @@ export type VisualStatus =
 
 export const statusMessages = defineMessages<VisualStatus>(
 	{
-		hold: "仮",
+		hold: "仮予約",
 		requested: "承認待ち",
 		confirmed: "来店前",
-		arrived: "到着",
+		arrived: "到着済み",
 		late: "{n}分遅れ",
-		seated: "来店中",
+		seated: "着席中",
 		paid: "会計済み",
-		left: "退店",
-		no_show: "無断",
-		cancelled: "取消",
+		left: "退店済み",
+		no_show: "無断キャンセル",
+		cancelled: "キャンセル",
 		deleted: "誤登録",
 	},
 	{

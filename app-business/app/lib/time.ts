@@ -59,7 +59,9 @@ export function minuteOf(ms: number, serviceDate: string, timeZone: string, dayE
 /** 19:00 / 25:30 */
 export const formatTime = (ms: number, timeZone: string, dayEndHour = 29): string =>
 	formatMinute(toServiceTime(new Date(ms), timeZone, dayEndHour).minute);
-/** いま開いている営業日のことなら 19:00、ほかの日のことなら 12/24（木） 19:00 */
+/** 日付と時刻を続けて書く。12/24（木）19:00 / Dec 24 19:00（全角のかっこの後ろは、空けなくても離れて見える） */
+export const joinDateTime = (date: string, time: string): string => (date.endsWith("）") ? date + time : `${date} ${time}`);
+/** いま開いている営業日のことなら 19:00、ほかの日のことなら 12/24（木）19:00 */
 export function formatMoment(
 	ms: number,
 	serviceDate: string,
@@ -68,7 +70,7 @@ export function formatMoment(
 ): string {
 	const time = toServiceTime(new Date(ms), shop.timeZone, shop.dayEndHour);
 	const text = formatMinute(time.minute);
-	return time.serviceDate === serviceDate ? text : `${formatDateShort(time.serviceDate, locale)} ${text}`;
+	return time.serviceDate === serviceDate ? text : joinDateTime(formatDateShort(time.serviceDate, locale), text);
 }
 
 export { addDays, dayOfWeek, formatMinute };

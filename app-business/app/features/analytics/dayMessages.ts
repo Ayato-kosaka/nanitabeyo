@@ -3,6 +3,7 @@ import { defineMessages } from "../../lib/i18n";
 export const dayMessages = defineMessages(
 	{
 		title: "日報",
+		lead: "営業日ごとの実績と、翌営業日の予約状況を確認します。",
 		earlier: "前の営業日",
 		later: "次の営業日",
 		calendar: "{date} 表示する日付を選択する",
@@ -46,6 +47,7 @@ export const dayMessages = defineMessages(
 	},
 	{
 		title: "Daily report",
+		lead: "Results for each business day, and bookings for the next one.",
 		earlier: "Previous business day",
 		later: "Next business day",
 		calendar: "{date}, choose a date",

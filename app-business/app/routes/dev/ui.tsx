@@ -252,7 +252,7 @@ function Samples() {
 							},
 						]}
 					/>
-					<List label="受付箱">
+					<List label="受付管理">
 						<ListRow
 							title="長谷川 様から変更の希望"
 							description="12月26日（土）19:00 → 19:30"

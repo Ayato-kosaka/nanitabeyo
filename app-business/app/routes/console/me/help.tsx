@@ -34,7 +34,7 @@ export default function HelpScreen() {
 	const [params, setParams] = useSearchParams();
 	const threadId = params.get("thread");
 	return (
-		<AccountFrame>
+		<AccountFrame hasNav>
 			{threadId ? <Thread id={threadId} /> : <Help onOpen={(id) => setParams({ thread: id })} />}
 		</AccountFrame>
 	);

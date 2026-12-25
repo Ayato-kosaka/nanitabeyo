@@ -1,5 +1,6 @@
 import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
 import type { InboxItem, InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
+import type { BadgeTone } from "../../ui";
 
 /** 上から順に出す。待たせている人がいるもの → 放っておくと困るもの → 知らせだけのもの */
 export const SECTIONS = {
@@ -22,6 +23,20 @@ export const SECTIONS = {
 	news: ["new", "changed", "cancelled", "waitlist"],
 } as const satisfies Record<string, readonly InboxKind[]>;
 export type SectionKey = keyof typeof SECTIONS;
+/** 種別のラベルの色。受付管理とホームで同じにする */
+export const KIND_TONE: Partial<Record<InboxKind, BadgeTone>> = {
+	request: "warn",
+	delivery_failed: "danger",
+	overlap: "danger",
+	correction: "danger",
+	offline_conflict: "warn",
+	duplicate: "warn",
+	payment: "warn",
+	risk: "warn",
+	new: "ok",
+	cancelled: "neutral",
+};
+
 export const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
 
 export const idsIn = (payload: InboxItem["payload"], key: string): readonly string[] => {

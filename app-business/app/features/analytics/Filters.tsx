@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
-import { MonthGrid, Triangle } from "../../ui";
+import { FilterBar as Bar, FilterButton, filterButton, MonthGrid } from "../../ui";
 import { spanText } from "./format";
 import { analyticsMessages } from "./messages";
 import { COMPARE_CHOICES, PERIOD_PRESETS, presetSpan, type CompareChoice, type Period } from "./period";
@@ -44,46 +44,20 @@ export const FilterBar = ({
 	/** 先頭の期間。スマートフォンでは 1 行目の全幅になる */
 	children: ReactNode;
 	more?: ReactNode;
-	/** 右端の更新時刻と印刷・ダウンロード。スマートフォンでは出さない */
+	/** 右端の印刷・ダウンロード。スマートフォンでは出さない */
 	aside: ReactNode;
 }) => (
-	<div className="flex flex-wrap items-center gap-2 py-4 max-md:px-4 max-md:py-3">
+	<Bar aside={<div className="flex items-center gap-2 max-md:hidden">{aside}</div>}>
 		<div className="max-md:w-full">{children}</div>
-		{more && (
-			<div className="contents max-md:-mx-4 max-md:-my-1 max-md:flex max-md:w-[calc(100%+2rem)] max-md:gap-2 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none]">
-				{more}
-			</div>
-		)}
-		<div className="ml-auto flex items-center gap-4 max-md:hidden">{aside}</div>
-	</div>
-);
-export const Updated = ({ children }: { children: ReactNode }) => (
-	<span className="text-sub whitespace-nowrap text-ink-3 max-lg:hidden">{children}</span>
+		{more}
+	</Bar>
 );
 
-const BUTTON =
-	"relative inline-flex h-10 shrink-0 items-center gap-2 rounded-m border border-line-btn bg-surface px-3.5 text-data whitespace-nowrap text-ink after:absolute after:inset-x-0 after:-inset-y-0.5 hover-fine:border-ink-3 hover-fine:bg-quiet";
-const MAIN = "max-md:h-tap max-md:w-full max-md:justify-between";
-/** 見た目は 36px。指で押せる範囲は、上下に広げて 44px */
-const COMPACT = "max-md:h-9 max-md:px-2.5 max-md:text-note max-md:after:-inset-y-1";
-const MENU = "z-50 min-w-60 rounded-m bg-surface py-2 text-data shadow-e2";
+const MAIN = "max-md:w-full max-md:justify-between";
+const MENU = "z-50 min-w-60 rounded-m border border-line bg-surface py-2 text-data shadow-e2";
 const ITEM =
 	"relative flex min-h-tap w-full cursor-pointer items-center justify-between gap-3 pr-4 pl-10 text-left outline-none data-[highlighted]:bg-surface-2";
 
-function ButtonBody({ label, value }: { label?: string; value: string }) {
-	return (
-		<>
-			{label && (
-				<span className="flex items-center gap-2 text-ink-3">
-					{label}
-					<span aria-hidden className="h-3.5 w-px bg-line-strong" />
-				</span>
-			)}
-			<strong>{value}</strong>
-			<Triangle />
-		</>
-	);
-}
 const Check = () => (
 	<svg aria-hidden viewBox="0 0 12 12" className="absolute left-3.5 size-3.5 text-ink">
 		<path d="M1.500 6.500 4.500 9.500 10.500 2.500" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -110,8 +84,12 @@ export function FilterMenu<T extends string>({
 }) {
 	return (
 		<DropdownMenu.Root modal={false}>
-			<DropdownMenu.Trigger className={cx(BUTTON, COMPACT, isSet && "border-(--chart) bg-filter-on")}>
-				<ButtonBody label={label} value={shown ?? choices.find((choice) => choice.value === value)?.label ?? ""} />
+			<DropdownMenu.Trigger asChild>
+				<FilterButton
+					label={label}
+					value={shown ?? choices.find((choice) => choice.value === value)?.label ?? ""}
+					isSet={isSet}
+				/>
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content align="start" sideOffset={4} collisionPadding={8} className={cx(MENU, "max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto")}>
@@ -149,8 +127,8 @@ export function PeriodMenu({
 	const [isOpen, setIsOpen] = useState(false);
 	return (
 		<Popover.Root open={isOpen} onOpenChange={setIsOpen}>
-			<Popover.Trigger className={cx(BUTTON, MAIN)}>
-				<ButtonBody label={t(value.preset ?? "custom")} value={spanText(value, locale)} />
+			<Popover.Trigger asChild>
+				<FilterButton label={t(value.preset ?? "custom")} value={spanText(value, locale)} className={MAIN} />
 			</Popover.Trigger>
 			<Popover.Portal>
 				<Popover.Content align="start" sideOffset={4} collisionPadding={8} className={cx(MENU, "w-80")}>
@@ -257,13 +235,13 @@ export function DateStepper({
 	const [isOpen, setIsOpen] = useState(false);
 	return (
 		<div className="inline-flex max-md:flex">
-			<button type="button" aria-label={earlier} onClick={onEarlier} className={cx(BUTTON, STEP, "rounded-r-none")}>
+			<button type="button" aria-label={earlier} onClick={onEarlier} className={cx(filterButton, STEP, "rounded-r-none!")}>
 				<Chevron className="-rotate-45" />
 			</button>
 			<Popover.Root open={isOpen} onOpenChange={setIsOpen}>
 				<Popover.Trigger
 					aria-label={calendarLabel}
-					className={cx(BUTTON, "-ml-px justify-center rounded-none font-bold max-md:h-tap max-md:flex-1")}>
+					className={cx(filterButton, "-ml-px justify-center rounded-none! font-medium max-md:flex-1")}>
 					{label}
 				</Popover.Trigger>
 				<Popover.Portal>
@@ -271,7 +249,7 @@ export function DateStepper({
 						align="start"
 						sideOffset={4}
 						collisionPadding={8}
-						className="z-50 w-[340px] rounded-m bg-surface p-3 shadow-e2">
+						className="z-50 w-[340px] rounded-l border border-line bg-surface p-3 shadow-e2">
 						<MonthGrid
 							value={value}
 							today={today}
@@ -289,15 +267,15 @@ export function DateStepper({
 				aria-label={later}
 				disabled={!onLater}
 				onClick={onLater}
-				className={cx(BUTTON, STEP, "-ml-px rounded-l-none disabled:cursor-default disabled:text-ink-disabled")}>
+				className={cx(filterButton, STEP, "-ml-px rounded-l-none! disabled:cursor-default disabled:text-ink-disabled")}>
 				<Chevron className="rotate-135" />
 			</button>
 		</div>
 	);
 }
-const STEP = "px-[13px] max-md:h-tap";
+const STEP = "min-w-control-s justify-center px-0!";
 const Chevron = ({ className }: { className: string }) => (
-	<span aria-hidden className={cx("block size-2 border-t-2 border-l-2 border-current", className)} />
+	<span aria-hidden className={cx("block size-[7px] border-t-[1.5px] border-l-[1.5px] border-current", className)} />
 );
 
 /** 比較の選択肢。画面によって «前期間» «前週» «前週同曜日» と呼び分ける */

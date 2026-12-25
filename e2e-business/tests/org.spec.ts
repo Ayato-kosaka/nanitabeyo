@@ -41,7 +41,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		path: "/app/org/groups",
 		see: {
 			many: "焼鳥と土鍋の店",
-			empty: "店舗グループはまだありません",
+			empty: "店舗グループはありません",
 			error: "表示できませんでした",
 			forbidden: /権限/,
 		},
@@ -57,7 +57,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		see: {
 			many: "権限がなく、実行されませんでした",
 			one: "メンバーの役割を変更しました",
-			empty: "操作の記録はまだありません",
+			empty: "操作の記録はありません",
 			error: "表示できませんでした",
 			offline: "インターネットに接続されていません",
 		},
@@ -68,7 +68,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		see: {
 			many: "暗証番号がロック中",
 			one: "早乙女",
-			empty: "スタッフはまだ登録されていません",
+			empty: "登録されているスタッフはありません",
 			error: "表示できませんでした",
 			forbidden: /権限/,
 		},
@@ -76,7 +76,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "store-devices",
 		path: `${store}/settings/staff?tab=devices`,
-		see: { many: "未送信の操作 4件", one: "レジ横の iPad", empty: "店舗の端末はまだ登録されていません" },
+		see: { many: "未送信の操作 4件", one: "レジ横の iPad", empty: "登録されている店舗の端末はありません" },
 	},
 	{
 		name: "store-logins",
@@ -192,7 +192,7 @@ test("役割でできることを変えると、対象の人を見せてから�
 	if (isShooting)
 		await page.screenshot({ path: `shots/org-roles/${info.project.name}-savebar.png`, animations: "disabled" });
 	await press(page, "保存する");
-	await expect(page.getByText("スタッフ: メンバー 28人・店舗の端末 24人")).toBeVisible();
+	await expect(page.getByText("スタッフ: メンバー 28名・店舗の端末 24名")).toBeVisible();
 	await inspect(page, info.project.name, "org-roles/confirm");
 	await press(page, "変更する");
 	await expect.poll(() => sent.map((row) => row.path)).toEqual([`/v1/business/organizations/${ORG_ID}/roles/staff`]);
@@ -245,17 +245,17 @@ test("操作の履歴を、理由を入れて書き出す窓", async ({ page }, 
 	await openOrg(page);
 	await page.goto("/app/org/audit");
 	await press(page, "書き出す");
-	await press(page, "CSV を作成する");
-	await expect(page.getByText("理由を入力してください")).toBeVisible();
+	await press(page, "CSV をダウンロードする");
+	await expect(page.getByText("ダウンロードの理由を入力してください")).toBeVisible();
 	await inspect(page, info.project.name, "org-audit/export");
 	await page
 		.getByRole("dialog")
-		.getByLabel(/書き出す理由/)
+		.getByLabel(/ダウンロードの理由/)
 		.fill("社内の確認のため");
 	const download = page.waitForEvent("download");
-	await press(page, "CSV を作成する");
+	await press(page, "CSV をダウンロードする");
 	expect((await download).suggestedFilename()).toBe("audit_20261224.csv");
-	await expect(page.getByText("1件を書き出しました")).toBeVisible();
+	await expect(page.getByText("1件をダウンロードしました")).toBeVisible();
 });
 
 test("店舗グループと、暗証番号の設定", async ({ page }, info) => {

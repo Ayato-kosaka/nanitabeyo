@@ -17,13 +17,14 @@ import {
 	ErrorState,
 	IconButton,
 	LinkButton,
+	List,
 	Menu,
+	type MenuItem,
 	Notice,
 	Page,
 	Section,
 	showToast,
 	SkeletonRows,
-	type MenuItem,
 } from "../../../ui";
 
 export default function MenusScreen() {
@@ -122,11 +123,11 @@ function Groups({ list, canEdit }: { list: MenuList; canEdit: boolean }) {
 						key={status}
 						title={t(`status_${status}`)}
 						description={status === "past" ? t("past_hint") : undefined}>
-						<ul className="divide-y divide-line border-y border-line">
+						<List>
 							{menus.map((menu) => (
 								<MenuRow key={menu.id} menu={menu} menus={menus} all={list.menus} canEdit={canEdit} />
 							))}
-						</ul>
+						</List>
 					</Section>
 				);
 			})}

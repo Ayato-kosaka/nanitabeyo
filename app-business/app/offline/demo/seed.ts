@@ -33,7 +33,7 @@ function withChangesAfterReview(state: LedgerState): LedgerState {
 		});
 		return result.ok ? result.state : null;
 	};
-	const reviewed = apply(state, { type: "day.freeze", override: "お試し" }, REVIEWED_MINUTE);
+	const reviewed = apply(state, { type: "day.freeze", override: "デモ" }, REVIEWED_MINUTE);
 	let current = reviewed && apply(reviewed, { type: "day.unfreeze" }, REVIEWED_MINUTE);
 	if (!current) return state;
 	const rows = reservationsOfDay(state).filter(

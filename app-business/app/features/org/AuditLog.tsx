@@ -26,6 +26,7 @@ import {
 	ErrorState,
 	Field,
 	Input,
+	List,
 	Notice,
 	Select,
 	showToast,
@@ -153,13 +154,13 @@ export function AuditLog({
 					{days.map((day) => (
 						<section key={day}>
 							<h2 className="pb-1.5 text-section font-bold">{formatDate(day, locale)}</h2>
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{entries
 									.filter((entry) => dateOf(entry.at, timeZone) === day)
 									.map((entry) => (
 										<Entry key={entry.id} entry={entry} timeZone={timeZone} isStoreShown={stores.length > 1} />
 									))}
-							</ul>
+							</List>
 						</section>
 					))}
 					{logs.hasNextPage && (

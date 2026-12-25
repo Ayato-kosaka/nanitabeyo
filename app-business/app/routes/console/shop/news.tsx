@@ -8,18 +8,19 @@ import { useNews } from "../../../features/news/useNews";
 import { StorePicture } from "../../../features/photos/StorePicture";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { formatDateShort, formatMinute } from "../../../lib/time";
+import { formatDateShort, formatMinute, joinDateTime } from "../../../lib/time";
 import {
 	Badge,
+	type BadgeTone,
 	Button,
 	EmptyState,
 	ErrorState,
 	LinkButton,
+	List,
 	Notice,
 	Page,
 	Section,
 	SkeletonRows,
-	type BadgeTone,
 } from "../../../ui";
 
 const TONES: Readonly<Record<NewsStatus, BadgeTone>> = {
@@ -65,11 +66,11 @@ export default function NewsScreen() {
 							return (
 								rows.length > 0 && (
 									<Section key={status} title={t(`status_${status}`)}>
-										<ul className="divide-y divide-line border-y border-line">
+										<List>
 											{rows.map((row) => (
 												<NewsRow key={row.id} news={row} status={status} onOpen={() => setOpened(row)} />
 											))}
-										</ul>
+										</List>
 									</Section>
 								)
 							);
@@ -95,7 +96,7 @@ function NewsRow({ news, status, onOpen }: { news: StoreNews; status: NewsStatus
 	const { store } = useStore();
 	const when = (ms: number, isEnd = false) => {
 		const { date, minute } = toMoment(ms, store.timeZone, isEnd);
-		return `${formatDateShort(date, locale)} ${formatMinute(minute)}`;
+		return joinDateTime(formatDateShort(date, locale), formatMinute(minute));
 	};
 	return (
 		<li>

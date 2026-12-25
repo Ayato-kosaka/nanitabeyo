@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { StoreFloor } from "@shared/contracts/stores";
 import { useT } from "../../../lib/i18n";
 import { Button, ChipGroup, Field, List, SaveBar, Section, Sheet, Stepper } from "../../../ui";
-import { useMediaQuery } from "../../ledger/useMediaQuery";
+import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { ConflictNotice } from "../ConflictNotice";
 import { ImpactSection } from "../impact/ImpactList";
 import { floorImpacts } from "../impact/rules";
@@ -268,7 +268,7 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 					</Button>
 				)}
 			</div>
-			<div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
 				<div className="flex min-w-0 flex-col gap-2">
 					<p className="flex flex-wrap gap-x-3 text-note text-ink-3" aria-live="polite">
 						{(isPickingMany || shownView === "map") && <span>{t(isPickingMany ? "pickManyHint" : "dragHint")}</span>}

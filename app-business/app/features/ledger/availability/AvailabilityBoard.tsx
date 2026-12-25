@@ -34,7 +34,7 @@ export function AvailabilityBoard({ state, nowMs, isToday }: { state: LedgerStat
 	}
 	return (
 		<>
-			<div className={cx("grid gap-x-10", isToday && "lg:grid-cols-2")}>
+			<div className={cx("grid gap-x-4 gap-y-5", isToday && "lg:grid-cols-2")}>
 				{isToday && <ReceptionNow state={state} nowMs={minute} />}
 				<WebStops state={state} nowMs={minute} />
 			</div>
@@ -142,31 +142,31 @@ function SlotTable({
 	const t = useT(availabilityMessages);
 	return (
 		// 席種が多い店では横に送る。時刻の列は左に残す
-		<div className="overflow-x-auto rounded-m border border-line" tabIndex={0} role="region" aria-label={caption}>
+		<div data-flush className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
 			<table data-testid="slots" className="w-full border-collapse text-left">
-				<caption className="border-b border-line bg-surface-2 px-3 py-2 text-left font-bold">{caption}</caption>
+				<caption className="border-b border-line-row px-[18px] py-2.5 text-left font-bold max-md:px-4">{caption}</caption>
 				<thead>
-					<tr className="border-b border-line text-note text-ink-3">
-						<th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-2 font-semibold">
+					<tr className="border-b border-line bg-surface-2 text-sub text-ink-3">
+						<th scope="col" className="sticky left-0 z-10 bg-surface-2 py-2.5 pr-3 pl-[18px] font-semibold max-md:pl-4">
 							{t("time")}
 						</th>
-						<th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">
+						<th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">
 							{t("booked")}
 						</th>
-						<th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">
+						<th scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">
 							{t("web")}
 						</th>
 						{columns.map((column) => (
-							<th key={column.id} scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">
+							<th key={column.id} scope="col" className="px-3 py-2.5 font-semibold whitespace-nowrap">
 								{column.name ?? t("total")}
 							</th>
 						))}
 					</tr>
 				</thead>
-				<tbody className="divide-y divide-line">
+				<tbody className="divide-y divide-line-row">
 					{rows.map((row) => (
 						<tr key={row.minute}>
-							<th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2.5 font-bold">
+							<th scope="row" className="sticky left-0 z-10 bg-surface py-2.5 pr-3 pl-[18px] font-bold max-md:pl-4">
 								{formatMinute(row.minute)}
 							</th>
 							<td className="px-3 py-2.5 whitespace-nowrap text-ink-2">

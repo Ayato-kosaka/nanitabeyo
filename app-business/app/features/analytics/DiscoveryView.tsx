@@ -9,9 +9,9 @@ import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { useToday } from "../../offline";
-import { useIsPhone } from "../ledger/useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import { ChartPanel } from "./ChartPanel";
-import { CompareMenu, FilterBar, FilterMenu, PeriodMenu, Updated, useFilters } from "./Filters";
+import { CompareMenu, FilterBar, FilterMenu, PeriodMenu, useFilters } from "./Filters";
 import { shortDay, shortSpan, spanText, useFigures, useStamp, useStoreLink, type Figures } from "./format";
 import { analyticsMessages, discoveryMessages } from "./messages";
 import { DISCOVERY_METRICS, DISCOVERY_STYLES, discoveryOf, sumOf, type DiscoveryMetric } from "./metrics";
@@ -94,14 +94,13 @@ export function DiscoveryView() {
 		})) ?? [];
 	const posted = marks.filter(({ date }) => date >= period.from && date <= period.to);
 	return (
-		<Frame title={t("title")}>
+		<Frame title={t("title")} lead={t("lead")} updated={!!report?.updatedMs && stamp(report.updatedMs)}>
 			<FilterBar
 				more={
 					<CompareMenu value={choice} names={names} onChange={(next) => set({ compare: next === "previous" ? null : next })} />
 				}
 				aside={
 					<>
-						{report?.updatedMs && <Updated>{common("updated", { at: stamp(report.updatedMs) })}</Updated>}
 						{exports && (
 							<ActionLink to={`${exports}?from=${period.from}&to=${period.to}`}>{common("export")}</ActionLink>
 						)}

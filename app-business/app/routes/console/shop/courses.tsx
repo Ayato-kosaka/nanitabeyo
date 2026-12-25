@@ -16,12 +16,13 @@ import {
 	EmptyState,
 	ErrorState,
 	IconButton,
+	List,
 	Menu,
+	type MenuItem,
 	Page,
 	Section,
 	showToast,
 	SkeletonRows,
-	type MenuItem,
 } from "../../../ui";
 
 export default function CoursesScreen() {
@@ -55,7 +56,7 @@ export default function CoursesScreen() {
 						if (rows.length === 0) return null;
 						return (
 							<Section key={key} title={t(key)} description={isActive ? undefined : t("pausedBody")}>
-								<ul className="divide-y divide-line border-y border-line">
+								<List>
 									{rows.map((course) => (
 										<CourseRow
 											key={course.id}
@@ -66,7 +67,7 @@ export default function CoursesScreen() {
 											onOpen={() => setOpened(course.id)}
 										/>
 									))}
-								</ul>
+								</List>
 							</Section>
 						);
 					})}

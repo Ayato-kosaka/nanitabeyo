@@ -4,35 +4,47 @@ import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { isApiError } from "../../lib/api";
 import type { Change } from "./format";
+import { FRAME, filterButton, Page, TextLink } from "../../ui";
 import { analyticsMessages } from "./messages";
 
 /**
  * #2242 分析の画面を組む部品。
  *
  * 【設計】
- * - 白い面を灰色の地に並べ、枠線と影は付けない。影はメニューとツールチップだけ。
+ * - 題・パンくず・区分のタブ・面の枠は、ほかの画面と同じ部品（ui/Page・ui/surface）を使う。
  * - 2/3 と 1/3 の並びを基本にし、左に «推移»、右に «いま対応するもの» を置く。
- * - スマートフォンは面を全幅にして、8px の地の帯で区切る。
  */
-export const Frame = ({ title, children }: { title: string; children: ReactNode }) => (
-	<div className="max-w-[1440px] px-gutter pb-12 text-data max-md:px-0 max-md:pb-6 print:hidden">
-		<h1 className="sr-only">{title}</h1>
-		{children}
+export const Frame = ({
+	title,
+	lead,
+	updated,
+	children,
+}: {
+	title: string;
+	lead?: ReactNode;
+	/** 集計した日時 */
+	updated?: string | false;
+	children: ReactNode;
+}) => (
+	<div className="min-h-full text-data print:hidden">
+		<Page title={title} lead={lead} updated={updated || undefined}>
+			{children}
+		</Page>
 	</div>
 );
 
 /** 左 2/3・右 1/3。iPad を縦に持つ幅では、指標が入らないので縦に積む */
 export const Split = ({ children }: { children: ReactNode }) => (
-	<div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 max-md:mb-0 max-md:gap-0 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
+	<div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
 		{children}
 	</div>
 );
 export const Thirds = ({ children }: { children: ReactNode }) => (
-	<div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 max-md:mb-0 max-md:gap-0 lg:grid-cols-3">{children}</div>
+	<div className="mb-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">{children}</div>
 );
 /** 1/3 の列に面を 2 枚積む。下の面で高さをそろえる */
 export const Stack = ({ children }: { children: ReactNode }) => (
-	<div className="flex min-w-0 flex-col gap-4 max-md:gap-0 [&>section:last-child]:flex-1">{children}</div>
+	<div className="flex min-w-0 flex-col gap-4 [&>section:last-child]:flex-1">{children}</div>
 );
 
 export function Panel({
@@ -48,11 +60,15 @@ export function Panel({
 	children: ReactNode;
 }) {
 	return (
-		<section className={cx("min-w-0 rounded-l bg-surface max-md:mb-2 max-md:rounded-none", className)}>
+		<section className={cx(FRAME, "min-w-0", className)}>
 			{title && (
-				<div className="flex items-center justify-between gap-3 px-6 pt-5 max-md:px-4">
-					<h2 className="text-section leading-6 font-bold">{title}</h2>
-					{aside}
+				<div
+					className={cx(
+						"flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-[18px] py-1.5 max-md:px-4",
+						aside ? "min-h-14" : "min-h-[49px]",
+					)}>
+					<h2 className="text-section font-bold text-ink">{title}</h2>
+					{aside && <div className="flex min-w-0 flex-wrap items-center gap-2">{aside}</div>}
 				</div>
 			)}
 			{children}
@@ -60,22 +76,12 @@ export function Panel({
 	);
 }
 export const PanelBody = ({ className, children }: { className?: string; children: ReactNode }) => (
-	<div className={cx("px-6 pt-3 pb-5 max-md:px-4", className)}>{children}</div>
+	<div className={cx("px-[18px] pt-3.5 pb-4 max-md:px-4", className)}>{children}</div>
 );
 
 /** 見出しの右の «◯◯を開く» */
 export const PanelLink = ({ to, children }: { to: string | null; children: ReactNode }) =>
-	to && (
-		<Link
-			to={to}
-			className="-my-1 inline-flex min-h-8 shrink-0 items-center text-note whitespace-nowrap text-ink-2 hover-fine:text-ink hover-fine:underline pointer-coarse:-my-2.5 pointer-coarse:min-h-tap">
-			{children}
-			<Arrow />
-		</Link>
-	);
-const Arrow = () => (
-	<span aria-hidden className="mr-0.5 ml-1 inline-block size-1.5 rotate-45 border-t-[1.5px] border-r-[1.5px] border-current" />
-);
+	to && <TextLink to={to}>{children}</TextLink>;
 
 /** 根拠の数値の直下に置く助言。1 つの面に 1 件まで。赤は、数値が悪いときだけ */
 export const Advice = ({ text, action, isBad }: { text: ReactNode; action?: ReactNode; isBad?: boolean }) => (
@@ -86,12 +92,10 @@ export const Advice = ({ text, action, isBad }: { text: ReactNode; action?: Reac
 );
 export const SmallLink = ({ to, children }: { to: string | null; children: ReactNode }) =>
 	to && (
-		<Link to={to} className={cx(SMALL, "text-sub")}>
+		<Link to={to} className={filterButton}>
 			{children}
 		</Link>
 	);
-const SMALL =
-	"relative inline-flex h-8 shrink-0 items-center rounded-m border border-line-btn bg-surface px-3 font-bold whitespace-nowrap text-ink after:absolute after:inset-x-0 after:-inset-y-1.5 hover-fine:bg-quiet pointer-coarse:h-9";
 
 /** 増減。色は向きではなく、店舗にとっての良否。▲▼ と読み上げの文字を必ず併記する */
 export function Delta({ change, className }: { change: Change | null; className?: string }) {
@@ -119,9 +123,9 @@ export function Delta({ change, className }: { change: Change | null; className?
 /** 面の先頭の、合計とその比べ方 */
 export const Headline = ({ value, unit, children }: { value: string; unit: string; children?: ReactNode }) => (
 	<div className="mb-2 flex flex-wrap items-baseline gap-x-3">
-		<span className="text-value leading-[38px] whitespace-nowrap max-xl:text-value-m max-xl:leading-[34px]">
+		<span className="text-value-2 leading-[38px] font-bold whitespace-nowrap text-ink-strong max-xl:text-value-m max-xl:leading-[34px]">
 			{value}
-			<small className="ml-0.5 text-data">{unit}</small>
+			<small className="ml-1 text-data font-normal text-ink-3">{unit}</small>
 		</span>
 		{children && <span className="flex flex-wrap gap-x-2 text-sub text-ink-3">{children}</span>}
 	</div>
@@ -159,21 +163,19 @@ export const shareOf = (value: number, all: readonly number[]) => value / Math.m
 
 /** 分析の表。1 列目は左寄せ、ほかは右寄せの等幅の数字 */
 export const TABLE =
-	"w-full border-collapse text-data [&_td]:h-12 [&_td]:border-b [&_td]:border-line [&_td]:px-3 [&_td]:text-right [&_td]:whitespace-nowrap max-md:[&_td]:h-11 [&_td:first-child]:pl-0 [&_td:first-child]:text-left [&_td:last-child]:pr-0 [&_th]:h-9 [&_th]:border-b [&_th]:border-line-strong [&_th]:px-3 [&_th]:text-right [&_th]:text-sub [&_th]:font-normal [&_th]:whitespace-nowrap [&_th]:text-ink-3 [&_th:first-child]:pl-0 [&_th:first-child]:text-left [&_th:last-child]:pr-0 [&_tbody_tr:last-child_td]:border-b-0";
+	"w-full border-collapse text-data [&_td]:h-12 [&_td]:border-b [&_td]:border-line-row [&_td]:px-3 [&_td]:text-right [&_td]:whitespace-nowrap max-md:[&_td]:h-11 [&_td:first-child]:pl-0 [&_td:first-child]:text-left [&_td:last-child]:pr-0 [&_th]:h-9 [&_th]:border-b [&_th]:border-line [&_th]:px-3 [&_th]:text-right [&_th]:text-sub [&_th]:font-normal [&_th]:whitespace-nowrap [&_th]:text-ink-3 [&_th:first-child]:pl-0 [&_th:first-child]:text-left [&_th:last-child]:pr-0 [&_tbody_tr:last-child_td]:border-b-0";
 
 export const Note = ({ children, className }: { children: ReactNode; className?: string }) => (
 	<p className={cx("text-sub text-ink-3", className)}>{children}</p>
 );
 
-const ACTION =
-	"relative inline-flex h-10 items-center gap-2 rounded-m border border-line-btn bg-surface px-3.5 text-data whitespace-nowrap text-ink after:absolute after:inset-x-0 after:-inset-y-0.5 hover-fine:bg-quiet";
 export const ActionButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-	<button type="button" onClick={onClick} className={ACTION}>
+	<button type="button" onClick={onClick} className={filterButton}>
 		{children}
 	</button>
 );
-export const ActionLink = ({ to, className, children }: { to: string; className?: string; children: ReactNode }) => (
-	<Link to={to} className={cx(ACTION, className)}>
+export const ActionLink = ({ to, children }: { to: string; children: ReactNode }) => (
+	<Link to={to} className={filterButton}>
 		{children}
 	</Link>
 );
@@ -251,7 +253,7 @@ export function Segment<T extends string>({
 					aria-pressed={option.value === value}
 					onClick={() => onChange(option.value)}
 					className={cx(
-						"relative h-8 border-line-btn px-3.5 text-note not-last:border-r first:rounded-l-[7px] last:rounded-r-[7px] after:absolute after:inset-x-0 after:-inset-y-1.5 max-md:px-3",
+						"relative h-8 border-line-btn px-3.5 text-note not-last:border-r first:rounded-l-[5px] last:rounded-r-[5px] after:absolute after:inset-x-0 after:-inset-y-1.5 max-md:px-3",
 						option.value === value ? "bg-segment font-bold text-ink" : "text-ink-2 hover-fine:bg-quiet",
 					)}>
 					{option.label}

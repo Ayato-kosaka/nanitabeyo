@@ -53,7 +53,7 @@ export default function MyNotificationsScreen() {
 		void navigate(item.path);
 	};
 	return (
-		<AccountFrame>
+		<AccountFrame hasNav>
 			<Page
 				title={t("title")}
 				lead={t("lead")}

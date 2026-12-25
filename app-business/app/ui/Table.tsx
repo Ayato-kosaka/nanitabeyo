@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { uiMessages } from "./messages";
+import { FRAME, useSurface } from "./surface";
 
 export type Column<Row> = {
 	key: string;
@@ -13,6 +14,10 @@ export type Column<Row> = {
 	isSortable?: boolean;
 	/** スマホの 1 枚の札で、見出しにする列（1 つだけ） */
 	isTitle?: boolean;
+	/** スマホで、見出しの右端に置く列（種別・状態のラベル） */
+	isCorner?: boolean;
+	/** スマホで、札の下端に項目名なしで置く列（操作のボタン） */
+	isAction?: boolean;
 	/** スマホでは出さない */
 	isHiddenOnPhone?: boolean;
 	width?: string;
@@ -47,14 +52,19 @@ export function Table<Row>({
 	empty?: ReactNode;
 }) {
 	const t = useT(uiMessages);
+	const surface = useSurface();
 	if (rows.length === 0 && empty) return <>{empty}</>;
 	const title = columns.find((column) => column.isTitle) ?? columns[0]!;
+	const corner = columns.find((column) => column.isCorner);
+	const action = columns.find((column) => column.isAction);
 	return (
-		<>
-			<table className="w-full border-collapse max-md:hidden">
+		<div
+			data-flush={surface === "panel" || undefined}
+			className={cx("min-w-0", surface === "page" && cx(FRAME, "overflow-hidden"))}>
+			<table className="w-full border-collapse text-data max-md:hidden">
 				<caption className="sr-only">{caption}</caption>
 				<thead>
-					<tr className="border-b border-line-strong">
+					<tr className="border-b border-line bg-canvas">
 						{columns.map((column) => {
 							const direction = sort?.key === column.key ? sort.direction : null;
 							const align = column.align === "right" ? "justify-end text-right" : "justify-start text-left";
@@ -64,14 +74,14 @@ export function Table<Row>({
 									scope="col"
 									style={{ width: column.width }}
 									aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
-									className="px-3 text-sub font-semibold text-ink-3">
+									className="px-3 text-sub font-medium whitespace-nowrap text-ink-3 first:pl-[18px] last:pr-[18px]">
 									{column.isSortable && onSortChange ? (
 										<button
 											type="button"
 											onClick={() =>
 												onSortChange({ key: column.key, direction: direction === "desc" ? "asc" : "desc" })
 											}
-											className={cx("flex min-h-tap w-full items-center gap-1", align)}>
+											className={cx("flex min-h-10 w-full items-center gap-1 pointer-coarse:min-h-tap", align)}>
 											{column.header}
 											{direction === "asc" && <ArrowUp aria-label={t("sortAsc")} className="size-3.5" />}
 											{direction === "desc" && <ArrowDown aria-label={t("sortDesc")} className="size-3.5" />}
@@ -88,18 +98,21 @@ export function Table<Row>({
 					{rows.map((row) => (
 						<tr
 							key={rowKey(row)}
-							className={cx("relative border-b border-line", onRowClick && "hover-fine:bg-surface-2")}>
+							className={cx("relative border-b border-line-row last:border-b-0", onRowClick && "hover-fine:bg-quiet")}>
 							{columns.map((column, index) => (
 								<td
 									key={column.key}
-									className={cx("h-14 px-3 py-2 text-body", column.align === "right" && "text-right")}>
+									className={cx(
+										"h-[49px] px-3 py-2.5 leading-5 first:pl-[18px] last:pr-[18px]",
+										column.align === "right" && "text-right tabular-nums",
+									)}>
 									{onRowClick && index === 0 ? (
 										// 行全体を押せるようにしつつ、読み上げとキーボードには 1 つのボタンとして見せる
 										<button
 											type="button"
 											onClick={() => onRowClick(row)}
 											aria-label={rowLabel?.(row)}
-											className="text-left font-semibold after:absolute after:inset-0 after:content-['']">
+											className="text-left font-medium after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-link">
 											{column.cell(row)}
 										</button>
 									) : (
@@ -111,25 +124,28 @@ export function Table<Row>({
 					))}
 				</tbody>
 			</table>
-			<ul aria-label={caption} className="divide-y divide-line border-y border-line md:hidden">
+			<ul aria-label={caption} className={cx("divide-y divide-line-row md:hidden", surface === "plain" && "border-y border-line-row")}>
 				{rows.map((row) => (
-					<li key={rowKey(row)} className="relative py-3">
-						<div className="font-semibold">
-							{onRowClick ? (
-								<button
-									type="button"
-									aria-label={rowLabel?.(row)}
-									onClick={() => onRowClick(row)}
-									className="text-left after:absolute after:inset-0 after:content-['']">
-									{title.cell(row)}
-								</button>
-							) : (
-								title.cell(row)
-							)}
+					<li key={rowKey(row)} className={cx("relative py-3", surface !== "plain" && "px-4")}>
+						<div className="flex items-start justify-between gap-3">
+							<div className="min-w-0 font-semibold">
+								{onRowClick ? (
+									<button
+										type="button"
+										aria-label={rowLabel?.(row)}
+										onClick={() => onRowClick(row)}
+										className="text-left after:absolute after:inset-0 after:content-['']">
+										{title.cell(row)}
+									</button>
+								) : (
+									title.cell(row)
+								)}
+							</div>
+							{corner?.cell(row)}
 						</div>
 						<dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-note">
 							{columns
-								.filter((column) => column !== title && !column.isHiddenOnPhone)
+								.filter((column) => ![title, corner, action].includes(column) && !column.isHiddenOnPhone)
 								.map((column) => (
 									<div key={column.key} className="contents">
 										<dt className="text-ink-3">{column.header}</dt>
@@ -137,9 +153,10 @@ export function Table<Row>({
 									</div>
 								))}
 						</dl>
+						{action && <div className="relative mt-2 flex justify-end empty:hidden">{action.cell(row)}</div>}
 					</li>
 				))}
 			</ul>
-		</>
+		</div>
 	);
 }

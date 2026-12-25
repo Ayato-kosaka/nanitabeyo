@@ -14,7 +14,17 @@ import { PERMISSION_GROUPS } from "../../../features/org/permissionGroups";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { permissionMessages, roleMessages } from "../../../nav/messages";
-import { Button, Checkbox, ChipGroup, ConfirmDialog, ErrorState, SaveBar, showToast, SkeletonRows } from "../../../ui";
+import {
+	Button,
+	Checkbox,
+	ChipGroup,
+	ConfirmDialog,
+	ErrorState,
+	List,
+	SaveBar,
+	showToast,
+	SkeletonRows,
+} from "../../../ui";
 
 export default function OrgRolesScreen() {
 	const t = useT(orgMessages);
@@ -175,7 +185,7 @@ function Roles({ organization }: { organization: Organization }) {
 				{PERMISSION_GROUPS.map((group) => (
 					<section key={group.label}>
 						<h2 className="pb-1 text-section font-bold">{group.label}</h2>
-						<ul className="divide-y divide-line border-y border-line">
+						<List>
 							{group.permissions.map((permission) => (
 								<li key={permission} className="flex items-center justify-between gap-3">
 									<span className={cx("py-2 text-body", !grantedOf(selected).has(permission) && "text-ink-3")}>
@@ -184,7 +194,7 @@ function Roles({ organization }: { organization: Organization }) {
 									{cell(selected, permission)}
 								</li>
 							))}
-						</ul>
+						</List>
 					</section>
 				))}
 			</div>

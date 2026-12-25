@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatTime } from "../../lib/time";
-import { Badge, Button, ErrorState, Section, SkeletonRows, type BadgeTone } from "../../ui";
+import { Badge, type BadgeTone, Button, ErrorState, List, Section, SkeletonRows } from "../../ui";
 import { sourceMessages, statusMessages } from "../ledger";
 import { useDateText, useMoney } from "./format";
 import { guestMessages } from "./messages";
@@ -31,11 +31,11 @@ export function VisitList({ guestId }: { guestId: string }) {
 				<p className="text-body text-ink-3">{t("visitsEmpty")}</p>
 			) : (
 				<>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{rows.map((visit) => (
 							<Visit key={visit.reservationId} visit={visit} />
 						))}
-					</ul>
+					</List>
 					{visits.hasNextPage && (
 						<Button
 							className="self-center"

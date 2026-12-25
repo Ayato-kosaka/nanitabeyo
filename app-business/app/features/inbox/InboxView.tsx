@@ -1,17 +1,35 @@
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { useLedger, useSubmit } from "../../offline";
-import { Button, EmptyState, ErrorState, LinkTabs, Notice, Page, showToast, SkeletonRows } from "../../ui";
+import {
+	Button,
+	EmptyState,
+	ErrorState,
+	LinkTabs,
+	List,
+	Notice,
+	Page,
+	Panel,
+	showToast,
+	SkeletonRows,
+} from "../../ui";
 import { ledgerMessages } from "../ledger";
 import { InboxRow } from "./InboxRow";
 import { inboxMessages } from "./messages";
 import { SECTION_KEYS } from "./sections";
 import { useInbox, type InboxPart } from "./useInbox";
 
-/** 受付箱。店が «見た» にするまで残る。待たせている人がいるものを上に出す */
-export function InboxView() {
+/** 受付管理。店舗が «確認済み» にするまで残る。お客様を待たせているものを上に出す */
+export function InboxView({
+	ledger,
+	ledgerCount,
+}: {
+	/** 本日の台帳から分かる要対応の表 */
+	ledger: ReactNode;
+	ledgerCount: number;
+}) {
 	const t = useT(inboxMessages);
 	const { store, isDemo } = useStore();
 	const [params] = useSearchParams();
@@ -19,7 +37,8 @@ export function InboxView() {
 	const isDoneShown = params.get("show") === "done";
 	const root = `/app/${store.id}/inbox`;
 	const parts = SECTION_KEYS.map((key) => [key, open[key]] as const);
-	const openCount = parts.reduce((sum, [, part]) => sum + part.count, 0);
+	// 件数は «要対応» と同じ数え方。新しい予約の通知は、一覧に出すが数えない
+	const openCount = ledgerCount + open.reply.count + open.check.count;
 	const failed = parts.find(([, part]) => part.error)?.[1];
 	const isPending = parts.some(([, part]) => part.isPending);
 	return (
@@ -36,11 +55,7 @@ export function InboxView() {
 					]}
 				/>
 			}>
-			{isOffline && (
-				<div className="pb-4">
-					<Notice>{t(isDoneShown ? "offlineDone" : "offline")}</Notice>
-				</div>
-			)}
+			{isOffline && <Notice>{t(isDoneShown ? "offlineDone" : "offline")}</Notice>}
 			{isDoneShown ? (
 				done.error ? (
 					<ErrorState error={done.error} onRetry={done.retry} />
@@ -49,31 +64,31 @@ export function InboxView() {
 				) : done.entries.length === 0 ? (
 					<EmptyState title={t("emptyDone")} body={t("emptyDoneBody")} />
 				) : (
-					<Part part={done} today={today} isOffline={isOffline} label={t("done")} />
+					<Panel>
+						<Part part={done} today={today} isOffline={isOffline} label={t("done")} />
+					</Panel>
 				)
 			) : failed ? (
 				<ErrorState error={failed.error} onRetry={() => parts.forEach(([, part]) => part.retry())} />
 			) : isPending ? (
 				<SkeletonRows />
-			) : openCount === 0 ? (
+			) : openCount + open.news.count === 0 ? (
 				<EmptyState title={t("emptyOpen")} body={t("emptyOpenBody")} />
 			) : (
-				<div className="flex flex-col gap-8">
+				<>
+					{ledger}
 					{parts
 						.filter(([, part]) => part.entries.length > 0 || part.hasMore)
 						.map(([key, part]) => (
-							<section key={key}>
-								<div className="flex min-h-tap flex-wrap items-center justify-between gap-2">
-									<h2 className="text-section font-bold">
-										{t(key)}
-										<span className="ml-2 font-normal text-ink-3">{part.count}</span>
-									</h2>
-									{key === "news" && part.entries.length > 1 && <SeenAll part={part} today={today} />}
-								</div>
+							<Panel
+								key={key}
+								title={t(key)}
+								description={t("count", { n: part.count })}
+								aside={key === "news" && part.entries.length > 1 && <SeenAll part={part} today={today} />}>
 								<Part part={part} today={today} isOffline={isOffline} label={t(key)} />
-							</section>
+							</Panel>
 						))}
-				</div>
+				</>
 			)}
 		</Page>
 	);
@@ -93,13 +108,13 @@ function Part({
 	const t = useT(inboxMessages);
 	return (
 		<>
-			<ul aria-label={label} className="divide-y divide-line border-y border-line">
+			<List label={label}>
 				{part.entries.map((entry) => (
 					<InboxRow key={entry.id} entry={entry} today={today} isOffline={isOffline} />
 				))}
-			</ul>
+			</List>
 			{part.hasMore && (
-				<div className="flex justify-center pt-4">
+				<div className="flex justify-center py-3">
 					<Button isBusy={part.isLoadingMore} onClick={part.loadMore}>
 						{t("more")}
 					</Button>

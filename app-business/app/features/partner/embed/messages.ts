@@ -21,7 +21,7 @@ export const embedMessages = defineMessages(
 		needsConnection: "オフラインのため登録できません。入力した内容はこのまま残ります",
 		rejectedTitle: "変更できませんでした",
 		confirm: "確認しました",
-		conflict: "予約は登録されましたが、卓の確認が必要です。台帳の受付箱で確認してください",
+		conflict: "予約は登録されましたが、卓の確認が必要です。台帳の受付管理で確認してください",
 		viewSwitch: "表示の切り替え",
 		saving: "登録しています",
 		savedTitle: "予約を登録しました",

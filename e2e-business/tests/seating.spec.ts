@@ -6,14 +6,14 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 	const changes = page.getByTestId("seating-changes").getByRole("listitem");
 	await expect(changes.first()).toBeVisible({ timeout: 20_000 });
 	const before = await changes.count();
-	const cancelled = changes.filter({ hasText: "取消" }).first();
+	const cancelled = changes.filter({ hasText: "キャンセル" }).first();
 	await cancelled.getByRole("button", { name: /前の席割りに戻す/ }).click();
 	await expect(page.getByTestId("toast").filter({ hasText: "前の席割りに戻しました" })).toBeVisible();
 	await expect(changes).toHaveCount(before - 1);
 
-	await page.getByRole("button", { name: "この席割りで締める" }).click();
+	await page.getByRole("button", { name: "この配席で確定する" }).click();
 	const ask = page.getByRole("alertdialog");
-	if (await ask.isVisible().catch(() => false)) await ask.getByRole("button", { name: "残したまま締める" }).click();
+	if (await ask.isVisible().catch(() => false)) await ask.getByRole("button", { name: "未配席のまま確定する" }).click();
 	await expect(page.getByText("確認後に変更された予約はありません")).toBeVisible();
 
 	// 締めたあとに入った予約だけが、次に見る物になる
@@ -29,7 +29,7 @@ test("変更点だけを見て、1 件を戻し、残りをまとめて確認済
 	await expect(changes).toContainText("久遠寺 透子");
 	await page.getByRole("button", { name: "1件を一括で確認済みにする" }).click();
 	await expect(changes).toHaveCount(0);
-	await expect(page.getByRole("button", { name: "締めを解除する" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "配席の確定を解除する" })).toBeVisible();
 });
 
 test("自動配席の案は、押すまで当てない。押すと卓未定が無くなる", async ({ page }) => {
@@ -45,19 +45,19 @@ test("切れている間は締められず、理由が見える", async ({ page,
 	guard.allow(NETWORK_NOISE);
 	const store = await openStore(page);
 	await page.goto(`${store.root}/seating`);
-	await expect(page.getByRole("button", { name: "この席割りで締める" })).toBeEnabled({ timeout: 20_000 });
+	await expect(page.getByRole("button", { name: "この配席で確定する" })).toBeEnabled({ timeout: 20_000 });
 	store.isCut = true;
 	await context.setOffline(true);
-	await expect(page.getByText("オフラインの間は締められません").first()).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText("オフラインの場合は、配席を確定できません。接続が回復してから操作してください。").first()).toBeVisible({ timeout: 20_000 });
 });
 
-test("ホームで «まだ来ていない» 組をお通しすると、対応が必要な項目から消える", async ({ page }) => {
+test("ホームで 未到着の組を着席にすると、要対応から消える", async ({ page }) => {
 	await page.goto("/app/demo");
-	const todos = page.getByTestId("todos");
+	const todos = page.getByRole("region", { name: "要対応" });
 	const late = todos.getByRole("listitem").filter({ hasText: "が未到着です" });
 	await expect(late.first()).toBeVisible({ timeout: 20_000 });
 	const before = await late.count();
-	await late.first().getByRole("button", { name: "お通しする" }).click();
-	await expect(page.getByTestId("toast").filter({ hasText: "お通ししました" })).toBeVisible();
+	await late.first().getByRole("button", { name: "着席" }).click();
+	await expect(page.getByTestId("toast").filter({ hasText: "着席中に変更しました" })).toBeVisible();
 	await expect(late).toHaveCount(before - 1);
 });

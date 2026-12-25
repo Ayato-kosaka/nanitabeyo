@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
-import { useIsPhone } from "../ledger/useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import type { Figures, MetricStyle } from "./format";
 import { analyticsMessages } from "./messages";
 import { ActionLink, Delta, Failure, Message, Note, Segment, TABLE, type FailureProps } from "./parts";
@@ -57,7 +57,7 @@ export function ChartPanel({
 	const hasPast = pastHead !== null;
 	const isOff = isLoading || !!failure || !!empty;
 	return (
-		<div className="px-6 pt-4 pb-5 max-md:px-4 max-md:pt-3 max-md:pb-4">
+		<div className="px-[18px] pt-4 pb-4 max-md:px-4 max-md:pt-3">
 			<div
 				className={cx(
 					"mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2",

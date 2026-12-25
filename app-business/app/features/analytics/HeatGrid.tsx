@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { weekdayNames } from "../../lib/time";
-import { useIsPhone } from "../ledger/useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import { WEEK_ORDER } from "./BreakdownTable";
 import type { Figures } from "./format";
 import { analyticsMessages, reservationStatsMessages } from "./messages";

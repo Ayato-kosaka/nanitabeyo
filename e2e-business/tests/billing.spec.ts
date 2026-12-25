@@ -41,7 +41,7 @@ for (const theme of ["light", "dark"] as const) {
 			"href",
 			`/app/${STORE_ID}/settings/pos`,
 		);
-		await expect(page.getByText("あと 1 組で上限に達します。")).toBeVisible();
+		await expect(page.getByText("残り 1組で上限に達します。")).toBeVisible();
 		await inspect(page, info.project.name, `one${theme === "dark" ? "-dark" : ""}`);
 	});
 }
@@ -71,7 +71,7 @@ const STATES = {
 	offline: "インターネットに接続されていません",
 	forbidden: /権限/,
 	"read-only": "お支払い方法と請求書の宛名の変更は、オーナーのみ行えます。",
-	hold: "請求の内容を運営で確認しています。確認が終わるまで、請求は確定しません。",
+	hold: "請求の内容を運営が確認しています。確認が完了するまで、請求は確定しません。",
 	free: "現時点の見込みは 0円です。0円の月は請求しません。",
 } as const;
 for (const [state, see] of Object.entries(STATES)) {
@@ -124,7 +124,7 @@ test("未払い: 理由と期限を示し、カードを変更すると帯が消
 	await press(page, "再度支払う");
 	await expect(page.getByText("お支払いを完了できませんでした。カードを確認してください。").first()).toBeVisible();
 	await press(page, "カードを変更する");
-	await expect(page.getByRole("dialog", { name: "お支払い用のカードを登録" })).toBeVisible();
+	await expect(page.getByRole("dialog", { name: "お支払い用カードの登録" })).toBeVisible();
 	await inspect(page, info.project.name, "card");
 	await press(page, "このカードを登録する");
 	await expect(page.getByText("カードを登録しました").first()).toBeVisible();
@@ -184,7 +184,7 @@ test("請求書: 適格請求書に必要な記載がそろい、印刷では画
 	}
 	await inspect(page, info.project.name, "invoice");
 	await page.emulateMedia({ media: "print" });
-	await expect(page.getByRole("button", { name: "印刷・PDF で保存する" })).toBeHidden();
+	await expect(page.getByRole("button", { name: "印刷または PDF で保存する" })).toBeHidden();
 	await expect(page.getByRole("link", { name: "メンバー" })).toBeHidden();
 	await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
 	await expect(invoice).toBeVisible();
@@ -253,7 +253,7 @@ for (const state of ["empty", "error"] as const) {
 		if (state === "error") guard.allow(NETWORK_NOISE);
 		await openOpsBilling(page, { isEmpty: state === "empty", isBroken: state === "error" });
 		await page.goto("/ops/billing");
-		const see = state === "empty" ? "対応が必要な請求はありません" : "表示できませんでした";
+		const see = state === "empty" ? "要対応の請求はありません" : "表示できませんでした";
 		await expect(page.getByText(see)).toBeVisible({ timeout: 20_000 });
 		await inspect(page, info.project.name, `ops-${state}`);
 	});

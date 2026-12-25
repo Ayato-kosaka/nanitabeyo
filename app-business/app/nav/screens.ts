@@ -66,8 +66,8 @@ export const SECTIONS: readonly Section[] = [
 	{ key: "guests", label: "guests", group: "daily" },
 	{ key: "shop", label: "shop", group: "shop" },
 	{ key: "menus", label: "menus", group: "shop" },
+	{ key: "promotion", label: "promotion", group: "shop" },
 	{ key: "insights", label: "insights", group: "numbers" },
-	{ key: "promotion", label: "promotion", group: "numbers" },
 	{ key: "settings", label: "settings", group: "setup" },
 	{ key: "org", label: "org", group: "setup" },
 ];

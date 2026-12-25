@@ -20,7 +20,7 @@ export default function MySettingsScreen() {
 	// 共用端末には本人のアカウントが無い。店の外の画面から開かれたときは、端末の設定だけを出す
 	const isPerson = session.status === "signed_in" && session.via !== "device";
 	return (
-		<AccountFrame>
+		<AccountFrame hasNav>
 			<Page title={t("account")} width="form">
 				<LineDown />
 				{isPerson && (

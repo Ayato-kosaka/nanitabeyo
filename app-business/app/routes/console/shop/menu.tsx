@@ -28,14 +28,15 @@ import {
 	ErrorState,
 	IconButton,
 	LinkButton,
+	List,
 	Menu,
+	type MenuItem as Operation,
 	Page,
 	SearchField,
 	Select,
 	Sheet,
 	showToast,
 	SkeletonRows,
-	type MenuItem as Operation,
 } from "../../../ui";
 
 const FILTERS = {
@@ -304,7 +305,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 												{group.items.length === 0 ? (
 													<p className="border-t border-line py-3 text-body text-ink-3">{t("emptySection")}</p>
 												) : (
-													<ul className="divide-y divide-line border-y border-line">
+													<List>
 														{group.items.map((item) => (
 															<ItemRow
 																key={item.id}
@@ -318,7 +319,7 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 																onStock={pressStock}
 															/>
 														))}
-													</ul>
+													</List>
 												)}
 											</section>
 										),

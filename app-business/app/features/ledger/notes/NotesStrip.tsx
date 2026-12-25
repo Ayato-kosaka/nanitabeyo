@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useStore } from "../../../lib/store";
 import { useT } from "../../../lib/i18n";
 import { useNotesOfDay, type NoteItem } from "../../../offline";
-import { Badge, LinkButton, Section } from "../../../ui";
+import { Badge, List, Section, TextLink } from "../../../ui";
 import { notesMessages } from "./messages";
 import { NoteFacts, ReadButton } from "./NoteList";
 
@@ -49,18 +49,21 @@ export function NotesSection({ state }: { state: LedgerState }) {
 	const { items } = useNotesOfDay(state.serviceDate);
 	const notes = items ?? [];
 	if (notes.length === 0) return null;
-	const shop = { timeZone: state.timeZone, dayEndHour: state.settings.dayEndHour };
 	return (
 		<Section
+			className="flex-1"
 			title={t("title")}
 			aside={
-				<LinkButton variant="quiet" to={`/app/${store.id}/notes?date=${state.serviceDate}`}>
+				<TextLink to={`/app/${store.id}/notes?date=${state.serviceDate}`}>
 					{notes.length > SHOWN ? t("stripMore", { n: notes.length - SHOWN }) : t("openAll")}
-				</LinkButton>
+				</TextLink>
 			}>
-			<ul aria-label={t("title")} data-testid="home-notes" className="divide-y divide-line border-y border-line">
+			<List label={t("title")}>
 				{notes.slice(0, SHOWN).map((note) => (
-					<li key={note.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+					<li
+						key={note.id}
+						data-testid="home-note"
+						className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2.5 text-data max-md:px-4">
 						<div className="min-w-[min(100%,15rem)] flex-1">
 							<p className="line-clamp-3 [overflow-wrap:anywhere]">
 								{note.isPinned && (
@@ -71,13 +74,13 @@ export function NotesSection({ state }: { state: LedgerState }) {
 								{note.body ?? t("hidden")}
 							</p>
 							<p className="text-note text-ink-3">
-								<NoteFacts note={note} date={state.serviceDate} shop={shop} periods={state.periods} />
+								<NoteFacts note={note} date={state.serviceDate} timeZone={state.timeZone} periods={state.periods} />
 							</p>
 						</div>
 						{!note.isReadByMe && <ReadButton note={note} />}
 					</li>
 				))}
-			</ul>
+			</List>
 		</Section>
 	);
 }

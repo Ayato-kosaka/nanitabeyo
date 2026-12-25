@@ -19,6 +19,7 @@ import {
 	ErrorState,
 	Input,
 	LinkButton,
+	List,
 	Notice,
 	Page,
 	Section,
@@ -172,8 +173,8 @@ function Rows({ reading }: { reading: Reading }) {
 		<p className="text-note text-ink-3">{t("photoGone")}</p>
 	);
 	return (
-		<div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,400px)]">
-			<div className="min-w-0">
+		<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,400px)]">
+			<div className="flex min-w-0 flex-col gap-5">
 				{doubted.length > 0 && (
 					<Section
 						title={t("checkTitle")}
@@ -183,7 +184,7 @@ function Rows({ reading }: { reading: Reading }) {
 								{left > 0 ? t("checkLeft", { n: left }) : t("checkDone")}
 							</p>
 						}>
-						<ul className="divide-y divide-line border-y border-line">{doubted.map(editor)}</ul>
+						<List>{doubted.map(editor)}</List>
 					</Section>
 				)}
 				<Section title={t("tax")} description={t("taxHint")}>
@@ -215,7 +216,7 @@ function Rows({ reading }: { reading: Reading }) {
 												}
 											/>
 										)}
-										<ul className="divide-y divide-line border-y border-line">{group.rows.map(editor)}</ul>
+										<List>{group.rows.map(editor)}</List>
 									</div>
 								),
 						)}

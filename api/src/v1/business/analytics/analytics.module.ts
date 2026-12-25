@@ -12,12 +12,14 @@ import { ReservationFactsService } from './reservation-facts.service';
 import { ReservationReportService } from './reservation-report.service';
 import { StoreActionsController } from './store-actions.controller';
 import { StoreActionsService } from './store-actions.service';
+import { StoreHomeController } from './store-home.controller';
+import { StoreHomeService } from './store-home.service';
 import { WeekReportService } from './week-report.service';
 
 /** #2194 計測（行動・予約・来店）と、分析の画面 */
 @Module({
   imports: [AuthModule, LedgerCoreModule, LoggerModule, StorageModule],
-  controllers: [AnalyticsController, StoreActionsController],
+  controllers: [AnalyticsController, StoreActionsController, StoreHomeController],
   providers: [
     WeekReportService,
     DiscoveryReportService,
@@ -26,6 +28,7 @@ import { WeekReportService } from './week-report.service';
     DayReportService,
     MetricsRollup,
     StoreActionsService,
+    StoreHomeService,
   ],
   exports: [MetricsRollup],
 })

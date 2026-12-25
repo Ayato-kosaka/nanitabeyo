@@ -33,7 +33,11 @@ export function SearchField({
 	const t = useT(uiMessages);
 	return (
 		<div role="search" className={cx("relative", className)}>
-			<SearchIcon aria-hidden className="absolute top-3 left-3 size-5 text-ink-3" />
+			<SearchIcon
+				aria-hidden
+				className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-ink-3"
+				strokeWidth={1.75}
+			/>
 			<input
 				type="text"
 				inputMode="search"
@@ -44,7 +48,7 @@ export function SearchField({
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 				onKeyDown={(event) => event.key === "Escape" && onChange("")}
-				className={cx(controlClass, "pr-11 pl-10")}
+				className={cx(controlClass, "pr-11 pl-9")}
 			/>
 			{value !== "" && (
 				<button
@@ -52,7 +56,7 @@ export function SearchField({
 					aria-label={t("clear")}
 					onClick={() => onChange("")}
 					className="absolute top-0 right-0 flex size-tap items-center justify-center text-ink-3">
-					<X aria-hidden className="size-5" />
+					<X aria-hidden className="size-4" />
 				</button>
 			)}
 		</div>

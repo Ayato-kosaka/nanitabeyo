@@ -5,6 +5,7 @@ import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { Button, IconButton } from "./Button";
 import { uiMessages } from "./messages";
+import { SurfaceContext } from "./surface";
 
 /**
  * 開いたら面そのものに合わせ、閉じたら押した所へ戻す。
@@ -84,7 +85,9 @@ export function Sheet({
 							</IconButton>
 						</RadixDialog.Close>
 					</header>
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
+					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+						<SurfaceContext value="plain">{children}</SurfaceContext>
+					</div>
 					{footer && (
 						<footer className="flex flex-wrap items-start justify-end gap-2 border-t border-line p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
 							{footer}
@@ -132,7 +135,7 @@ export function Dialog({
 							</IconButton>
 						</RadixDialog.Close>
 					</div>
-					{children}
+					<SurfaceContext value="plain">{children}</SurfaceContext>
 					{footer && <div className="flex flex-wrap justify-end gap-2 pt-1">{footer}</div>}
 				</RadixDialog.Content>
 			</RadixDialog.Portal>

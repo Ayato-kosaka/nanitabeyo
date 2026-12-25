@@ -48,7 +48,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "menus",
 		path: "/menus",
 		see: {
-			empty: /メニューはまだありません/,
+			empty: /メニューはありません/,
 			one: /公開中/,
 			many: /売り切れ 1/,
 			error: ERROR,
@@ -60,7 +60,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "menu",
 		path: `/menus/${MENU_ID}`,
 		see: {
-			empty: /品目はまだありません/,
+			empty: /品目はありません/,
 			one: /1品/,
 			many: /10品/,
 			error: ERROR,
@@ -72,7 +72,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "courses",
 		path: "/courses",
 		see: {
-			empty: /コースはまだありません/,
+			empty: /コースはありません/,
 			one: /受付中/,
 			many: /受付停止中/,
 			error: ERROR,
@@ -156,10 +156,10 @@ export const SCREENS: readonly Screen[] = [
 		name: "home",
 		path: "",
 		see: {
-			no_tables: /卓を登録すると、予約を受けられます/,
-			empty: /この日の予約はまだありません/,
+			no_tables: /卓を登録すると、予約を受け付けられます/,
+			empty: /この日の予約はありません/,
 			one: /来店予定/,
-			many: /注意が必要なご予約/,
+			many: /注意が必要な予約/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -168,12 +168,12 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "ledger-list",
 		path: "/ledger/list",
-		see: { empty: /まだ/, one: /1組/, many: /来店前・来店中/, error: ERROR, forbidden: FORBIDDEN, offline: OFFLINE },
+		see: { empty: /まだ/, one: /1組/, many: /来店前・着席中/, error: ERROR, forbidden: FORBIDDEN, offline: OFFLINE },
 	},
 	{
 		name: "floor",
 		path: "/ledger/floor",
-		see: { no_tables: /卓がまだありません/, empty: /^空き$/, many: /^残り\d+分$/, error: ERROR, forbidden: FORBIDDEN },
+		see: { no_tables: /卓が登録されていません/, empty: /^空き$/, many: /^残り\d+分$/, error: ERROR, forbidden: FORBIDDEN },
 	},
 	{
 		name: "calendar",
@@ -184,7 +184,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "reservation-new",
 		path: "/reservations/new",
 		see: {
-			no_tables: /卓がまだありません/,
+			no_tables: /卓が登録されていません/,
 			empty: /に入ります/,
 			many: /に入ります|満席|空き/,
 			forbidden: FORBIDDEN,
@@ -196,7 +196,7 @@ export const SCREENS: readonly Screen[] = [
 		path: `/reservations/${DETAILED.id}`,
 		allows: /404 \(Not Found\)/,
 		see: {
-			empty: /この予約は見つかりません/,
+			empty: /該当する予約はありません/,
 			many: /変更履歴/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -207,19 +207,19 @@ export const SCREENS: readonly Screen[] = [
 		name: "seating",
 		path: "/seating",
 		see: {
-			empty: /この日の予約はまだありません/,
+			empty: /この日の予約はありません/,
 			one: /まだ確認していません/,
 			many: /変更点/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
-			offline: /オフラインの間は締められません/,
+			offline: /オフラインの場合は、配席を確定できません。接続が回復してから操作してください。/,
 		},
 	},
 	{
 		name: "waitlist",
 		path: "/waitlist?tab=walk_in",
 		see: {
-			empty: /店頭でお待ちのお客様はいません/,
+			empty: /店頭の順番待ちはありません/,
 			many: /ごろ案内できる見込みです/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -229,13 +229,13 @@ export const SCREENS: readonly Screen[] = [
 	{
 		name: "waitlist-cancellation",
 		path: "/waitlist?tab=cancellation",
-		see: { empty: /キャンセル待ちのお客様はいません/, many: /希望の時間帯|に空席があります/ },
+		see: { empty: /キャンセル待ちはありません/, many: /希望の時間帯|に空席があります/ },
 	},
 	{
 		name: "notes",
 		path: "/notes",
 		see: {
-			empty: /この日の申し送りはありません/,
+			empty: /この日の連絡事項はありません/,
 			one: /確認済み 1名/,
 			many: /12\/27（日） まで表示/,
 			error: ERROR,
@@ -271,7 +271,7 @@ export const SCREENS: readonly Screen[] = [
 		path: "/calls",
 		features: [VOICE_FEATURE],
 		see: {
-			empty: /まだ通話がありません/,
+			empty: /通話の記録はありません/,
 			one: /予約を登録/,
 			many: /営業の電話/,
 			error: ERROR,
@@ -314,9 +314,9 @@ export const SCREENS: readonly Screen[] = [
 		name: "analytics-week",
 		path: "/analytics",
 		see: {
-			empty: /来店の記録はまだありません/,
-			one: /来店人数は 2名でした/,
-			many: /前の週より 14名増えました/,
+			empty: /この期間の来店記録はありません/,
+			one: /来店人数は 2名です/,
+			many: /前週より 14名増えました/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -328,7 +328,7 @@ export const SCREENS: readonly Screen[] = [
 		see: {
 			empty: /店舗ページと連携していません/,
 			one: /この期間の実績/,
-			many: /5 人未満/,
+			many: /5名未満/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -362,7 +362,7 @@ export const SCREENS: readonly Screen[] = [
 		name: "exports",
 		path: "/exports",
 		see: {
-			empty: /書き出しの履歴はまだありません/,
+			empty: /ダウンロードの履歴はありません/,
 			one: /月次の集計のため/,
 			many: /退会した担当者/,
 			error: ERROR,
@@ -375,7 +375,7 @@ export const SCREENS: readonly Screen[] = [
 		path: "/ads",
 		features: [ADS_FEATURE],
 		see: {
-			empty: /募集はまだありません/,
+			empty: /募集はありません/,
 			one: /下書き/,
 			many: /お支払い待ち/,
 			error: ERROR,
@@ -402,8 +402,8 @@ export const SCREENS: readonly Screen[] = [
 		features: [ADS_FEATURE],
 		see: {
 			empty: /審査へ提出してください/,
-			one: /参加した投稿はまだありません/,
-			many: /来店 1 件あたりの費用/,
+			one: /参加した投稿はありません/,
+			many: /来店1件あたりの費用/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -413,8 +413,8 @@ export const SCREENS: readonly Screen[] = [
 		name: "coupons",
 		path: "/coupons",
 		see: {
-			empty: /クーポンはまだありません/,
-			one: /クーポンは来店客に表示されていません/,
+			empty: /クーポンはありません/,
+			one: /クーポンはお客様に表示されていません/,
 			many: /利用済み 1,310組/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
@@ -426,8 +426,8 @@ export const SCREENS: readonly Screen[] = [
 		path: "/coupons?tab=uses",
 		see: {
 			// クーポンが 0 件のときは、タブを出さずに作成の案内を出す
-			empty: /クーポンはまだありません/,
-			one: /クーポンの利用はまだありません/,
+			empty: /クーポンはありません/,
+			one: /クーポンの利用はありません/,
 			many: /会計額の条件を満たしたか確認してください/,
 			error: ERROR,
 			forbidden: FORBIDDEN,

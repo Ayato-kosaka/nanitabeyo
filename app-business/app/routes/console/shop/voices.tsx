@@ -7,7 +7,18 @@ import { useVoices, useVoiceSummary, VOICE_FILTERS, type VoiceFilter } from "../
 import { Stars, VoiceRow } from "../../../features/voices/VoiceRow";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { Button, ChipGroup, EmptyState, ErrorState, LinkButton, Notice, Page, SkeletonRows, Tabs } from "../../../ui";
+import {
+	Button,
+	ChipGroup,
+	EmptyState,
+	ErrorState,
+	LinkButton,
+	List,
+	Notice,
+	Page,
+	SkeletonRows,
+	Tabs,
+} from "../../../ui";
 
 type Tab = "voices" | "reports";
 
@@ -100,11 +111,11 @@ function Voices({ summary }: { summary: VoiceSummary }) {
 				)
 			) : (
 				<>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{rows.map((voice) => (
 							<VoiceRow key={`${voice.kind}-${voice.id}`} voice={voice} canPublish={summary.canPublish} />
 						))}
-					</ul>
+					</List>
 					{voices.hasNextPage && (
 						<Button className="w-fit" isBusy={voices.isFetchingNextPage} onClick={() => void voices.fetchNextPage()}>
 							{t("more")}

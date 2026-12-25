@@ -22,6 +22,23 @@
 	--line: #e5e7eb;
 	--line-strong: #c4c9d1;
 	--line-input: #8a9099;
+	/* 管理画面で細かく分ける役割。ほかの面では、近い役割と同じ値になる */
+	--ink-strong: var(--ink);
+	--ink-4: var(--ink-3);
+	--line-row: var(--line);
+	--line-btn: var(--line-input);
+	--link: var(--ink);
+	--link-press: var(--ink);
+	--on-link: #ffffff;
+	--link-tint: var(--surface-2);
+	--link-line: var(--line-strong);
+	--info: var(--ink-2);
+	--info-tint: var(--surface-2);
+	--control-s: var(--tap);
+	/* 選択欄（チェック・ラジオ・切り替え）の色と大きさ */
+	--pick: var(--cta);
+	--on-pick: var(--on-cta);
+	--mark: 24px;
 	/* 差し色。1 画面に 1 か所 */
 	--brand: #f05537;
 	--brand-strong: #c8401f;
@@ -60,6 +77,8 @@
 	--fs-body: 15px;
 	--fs-section: 16px;
 	--fs-title: 18px;
+	--fs-button: 15px;
+	--fs-input: 16px;
 	--fs-figure: 22px;
 	--fs-h3: 18px;
 	--fs-h2: 24px;
@@ -102,6 +121,7 @@
 	--fs-hero: min(36px, 9vw);
 	--fs-h2: 26px;
 	--fs-body: 16px;
+	--fs-button: 16px;
 	--fs-figure: 44px;
 	--fs-note: 12px;
 	--lh-body: 1.8;
@@ -124,27 +144,92 @@
 	--gutter: 16px;
 	--fs-title: 20px;
 	--fs-body: 16px;
+	--fs-button: 16px;
 	--lh-body: 1.6;
 }
 
-/* ===== 台帳と管理画面（iPad 横・長時間）。遅れ・無断・アレルギーは色だけに頼らず、文字とアイコンでも示す ===== */
+/*
+ * ===== 台帳と管理画面。遅れ・無断・アレルギーは色だけに頼らず、文字とアイコンでも示す =====
+ * #2242 【設計】
+ * - 面は白と薄い灰だけ。線は 2 段階（枠 --line と、行の区切り --line-row）。影は重なっているものにだけ付ける
+ * - 文字は濃さ 6 段階で優先順位を示し、大きさは 12〜14px と、値の 24〜36px の 2 群に分ける
+ * - 青は操作と選択、赤と橙は対応が必要なもの。増減は灰
+ * - 押せる高さは、1280px 以上でマウスの端末だけ 32px。それ以外は 44px
+ */
 [data-face="ledger"] {
-	/* 地と文字は青みのない灰色にする。青は «数値の系列» と «選択中» だけに使う */
-	--ink: #1a1a1a;
-	--ink-2: #4a4a4a;
-	--ink-3: #666666;
-	--bg: #f4f4f4;
-	--surface-2: #f4f4f4;
-	--surface-3: #e6e6e6;
-	--line: #ededed;
-	--line-strong: #d6d6d6;
-	--line-input: #8c8c8c;
-	--e2: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.14);
+	--ink-strong: #171b27;
+	--ink: #2a3040;
+	--ink-2: #404757;
+	--ink-3: #5f6777;
+	/* 白地での明るさの比は 3.05。パンくずの区切り・軸など、読めなくても困らないものと 24px 以上にだけ使う */
+	--ink-4: #8c94a3;
+	--ink-disabled: #8c94a3;
+	--bg: #f7f8fa;
+	--surface-2: #f0f2f6;
+	--surface-3: #e3e6ec;
+	--line: #e3e6ec;
+	--line-row: #f0f2f6;
+	--line-strong: #cfd4de;
+	--line-input: #b3bac7;
+	--e2: 0 1px 2px rgba(23, 27, 39, 0.08), 0 8px 24px rgba(23, 27, 39, 0.14);
+	--scrim: rgba(23, 27, 39, 0.5);
+	/* 操作と選択 */
+	--link: #2e4ec4;
+	--link-press: #233e9f;
+	--on-link: #ffffff;
+	--pick: var(--link);
+	--on-pick: var(--on-link);
+	--link-tint: #eef2fd;
+	--link-line: #d6def5;
+	--focus: #2e4ec4;
+	/* 対応が必要なもの。枠は淡く、値と名称は濃く */
+	--alert: #d92d20;
+	--alert-line: #f4c7c3;
+	--caution: #d97706;
+	--caution-ink: #a14b08;
+	--caution-line: #f2d9a4;
+	/* ラベル。必ず文字を添える */
+	--danger: #b42318;
+	--danger-press: #912018;
+	--danger-tint: #fee4e2;
+	--warn: #92400e;
+	--warn-tint: #fef3c7;
+	--info: #1849a9;
+	--info-tint: #dbeafe;
+	--ok: #05603a;
+	--ok-tint: #d1fadf;
+	--dot-ok: #2f8f46;
+	--dot-info: #1570ef;
+	/* 左の移動 */
+	--nav: #1e2436;
+	--nav-on: #202a4a;
+	--nav-hover: #252c41;
+	--nav-ink: #cdd2db;
+	--nav-ink-on: #ffffff;
+	--nav-head: #a7afbc;
+	--nav-line: #2e3344;
+	--nav-mark: #2e4ec4;
+	--r-m: 6px;
+	--r-l: 6px;
+	--r-xl: 12px;
+	--fs-badge: 11px;
+	--fs-sub: 12px;
+	--fs-note: 13px;
+	--fs-data: 14px;
+	--fs-body: 14px;
+	--fs-button: 14px;
+	--fs-section: 14px;
+	--fs-point: 18px;
+	--fs-title: 16px;
+	--fs-page: 20px;
+	--lh-body: 1.55;
 	--gutter: 16px;
+	--control-s: 44px;
 	/* 骨組み */
-	--bar-h: 56px;
+	--bar-h: 52px;
 	--tool-h: 48px;
 	--rail-w: 64px;
+	--rail-open-w: 224px;
 	--nav-h: 56px;
 	--panel-w: 384px;
 	/* タイムライン。15 分の幅（--slot-w）は倍率で変わるので画面が渡す */
@@ -177,54 +262,70 @@
 	--st-nosh-bg: #ffffff;
 	--st-nosh-line: #b91c1c;
 	--st-nosh-ink: #b91c1c;
-	/* 分析。系列の青は 1 色だけ。比べる期間は灰色（棒は面が広いので薄く、線は細いので濃く） */
-	--fs-data: 14px;
-	--fs-value: 28px;
+	/* グラフ。1 つ目の系列は青、2 つ目は青緑。比べる期間は灰色（棒は面が広いので薄く、線は細いので濃く） */
+	--fs-value: 36px;
+	--fs-value-2: 32px;
 	--fs-value-m: 24px;
-	--chart: #2467b8;
-	--chart-area: rgba(36, 103, 184, 0.09);
-	--chart-mid: #6d9fdc;
-	--chart-rest: #d9d9d9;
-	--chart-past: #bdbdbd;
-	--chart-past-line: #a8a8a8;
-	--chart-band: #f6f6f6;
-	--chart-tick: #e6e6e6;
-	--chart-base: #9a9a9a;
+	--chart: #4a6fa8;
+	--chart-area: rgba(74, 111, 168, 0.09);
+	--chart-mid: #3f8c8a;
+	--chart-rest: #d5d9e1;
+	--chart-past: #c0c6d0;
+	--chart-past-line: #8c94a3;
+	--chart-band: #f5f7fa;
+	--chart-tick: #e3e6ec;
+	--chart-base: #8c94a3;
 	--chart-hover: rgba(0, 0, 0, 0.045);
 	/* 濃淡の 5 段階。0 は «営業していて 0 名»、斜線は «営業時間外» */
-	--heat-0: #f7f7f7;
-	--heat-1: #edf3fb;
-	--heat-2: #cfe0f3;
-	--heat-3: #9fc2e8;
-	--heat-4: #5f97d3;
-	--heat-5: #2467b8;
+	--heat-0: #f5f7fa;
+	--heat-1: #e9eef6;
+	--heat-2: #ccd8ea;
+	--heat-3: #a3b8d8;
+	--heat-4: #7592c2;
+	--heat-5: #4a6fa8;
 	--on-heat-5: #ffffff;
 	--hatch: repeating-linear-gradient(135deg, #f0f0f0 0 1px, #ffffff 1px 6px);
 	/* 増減。向きではなく、店舗にとっての良否で決める */
 	--good: #17693a;
 	--bad: #b3261e;
-	--line-btn: #c9c9c9;
-	--quiet: #fafafa;
-	--segment: #ececec;
-	--filter-on: #f3f8fe;
+	--line-btn: var(--line);
+	--quiet: #f7f8fa;
+	--segment: #f0f2f6;
+	--filter-on: #eef2fd;
 	/* 写真の上に重ねるもの */
 	--on-photo: #ffffff;
 	--on-photo-scrim: rgba(0, 0, 0, 0.55);
 	font-variant-numeric: tabular-nums;
 }
-/* 画面の左右の余白。広い画面では、面と面の間（16px）より大きく取る */
+/* 左の移動の無い枠（店舗を選ぶ画面・申し込みの画面） */
+[data-face="ledger"] [data-rail="none"] {
+	--rail-w: 0px;
+}
 @media (min-width: 768px) {
 	[data-face="ledger"] {
 		--gutter: 24px;
+		--fs-page: 24px;
 	}
 }
 @media (min-width: 1280px) {
 	[data-face="ledger"] {
-		--gutter: 32px;
+		--gutter: 28px;
 	}
 	/* 左の移動を開いているとき（shell/Rail.tsx）。下に固定する帯も、この幅から始まる */
 	[data-face="ledger"] [data-rail="open"] {
-		--rail-w: 216px;
+		--rail-w: var(--rail-open-w);
+	}
+}
+@media (min-width: 1280px) and (pointer: fine) {
+	[data-face="ledger"] {
+		--tap: 32px;
+		--control-s: 30px;
+		--mark: 18px;
+		--fs-note: 12px;
+		--fs-data: 13px;
+		--fs-body: 13px;
+		--fs-button: 13px;
+		--fs-input: 13px;
 	}
 }
 
@@ -265,6 +366,29 @@
 	--e2: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 [data-theme="dark"][data-face="ledger"] {
+	--ink-strong: #f5f6f8;
+	--ink-4: #858d99;
+	--line-row: #26292e;
+	--link: #9db4ff;
+	--link-press: #b9c9ff;
+	--on-link: #111827;
+	--link-tint: #212a45;
+	--link-line: #38456e;
+	--focus: #9db4ff;
+	--alert: #ff8a80;
+	--alert-line: #6b322d;
+	--caution: #f0b155;
+	--caution-ink: #ffd79a;
+	--caution-line: #5c4718;
+	--info: #a9c8ff;
+	--info-tint: #1f3354;
+	--dot-ok: #6db487;
+	--dot-info: #6fa3db;
+	--nav: #14182a;
+	--nav-on: #232f56;
+	--nav-hover: #1e2439;
+	--nav-line: #2a3046;
+	--nav-mark: #7f9cff;
 	--grid: #2c3036;
 	--grid-hour: #454b54;
 	--now: #f05537;
@@ -290,9 +414,9 @@
 	--st-nosh-bg: #1d2024;
 	--st-nosh-line: #ff8a80;
 	--st-nosh-ink: #ff8a80;
-	--chart: #5b91d0;
-	--chart-area: rgba(91, 145, 208, 0.16);
-	--chart-mid: #3f6796;
+	--chart: #7b9bcf;
+	--chart-area: rgba(123, 155, 207, 0.16);
+	--chart-mid: #4a9a97;
 	--chart-rest: #454b54;
 	--chart-past: #565d67;
 	--chart-past-line: #7b838f;

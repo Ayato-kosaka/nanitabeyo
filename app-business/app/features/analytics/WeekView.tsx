@@ -7,10 +7,10 @@ import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { addDays, formatDate, formatDateShort, weekdayNames } from "../../lib/time";
 import { useToday } from "../../offline";
-import { useIsPhone } from "../ledger/useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import { ChannelTable } from "./ChannelTable";
 import { ChartPanel, Key } from "./ChartPanel";
-import { CompareMenu, DateStepper, FilterBar, Updated, useFilters } from "./Filters";
+import { CompareMenu, DateStepper, FilterBar, useFilters } from "./Filters";
 import { spanText, useFigures, useStamp, useStoreLink } from "./format";
 import { analyticsMessages, weekMessages } from "./messages";
 import { factOf, FACT_STYLES } from "./metrics";
@@ -99,14 +99,13 @@ export function WeekView() {
 	});
 	return (
 		<>
-			<Frame title={t("title")}>
+			<Frame title={t("title")} lead={t("lead")} updated={!!report && stamp(report.generatedMs)}>
 				<FilterBar
 					more={
 						<CompareMenu value={compare} names={names} onChange={(next) => set({ compare: next === "previous" ? null : next })} />
 					}
 					aside={
 						<>
-							{report && <Updated>{common("updated", { at: stamp(report.generatedMs) })}</Updated>}
 							<ActionButton onClick={() => window.print()}>{common("print")}</ActionButton>
 						</>
 					}>

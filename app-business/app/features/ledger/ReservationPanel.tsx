@@ -33,7 +33,7 @@ import { TablePicker } from "./TablePicker";
 import { useGuestLabel } from "./useGuestLabel";
 import { tableNames } from "./tableSet";
 import { useLedgerActions } from "./useLedgerActions";
-import { useIsPhone } from "./useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 
 /** いまの状態で、次に押すことが多い 1 つ。残りは 「その他」 に入れる */
 const NEXT_ACTION: Partial<Record<Reservation["status"], readonly ReservationAction[]>> = {

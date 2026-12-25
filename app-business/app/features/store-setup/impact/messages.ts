@@ -9,7 +9,7 @@ export const impactMessages = defineMessages({
 	holiday_as_weekday: "祝日も、曜日どおりの時間で表示し、予約を受け付けます。",
 	holiday_as_sunday: "祝日は、日曜と同じ時間で表示し、予約を受け付けます。",
 	holiday_closed: "祝日は、店舗ページに休業と表示し、ネット予約を受け付けません。",
-	outside: "営業時間外になる予約が{n}組あります。予約は取り消されないため、保存後に店舗からご連絡ください。",
+	outside: "営業時間外になる予約が{n}組あります。予約はキャンセルされないため、保存後に店舗からご連絡ください。",
 
 	webOff: "ネット予約の受付を停止します。受付済みの予約は変わりません。",
 	webOn: "予約ページと、「なに食べよ」の店舗ページから予約できるようになります。",
@@ -19,13 +19,13 @@ export const impactMessages = defineMessages({
 	noSmallParty: "{n}名以下のお客様は、ネットで予約できなくなります。",
 	shorterWindow: "{n}日より先の日付は、ネットで予約できなくなります。",
 	changeDeadline: "変更とキャンセルの期限は、受付済みの予約にも適用されます。",
-	stay: "滞在時間と片付けの時間は、今後登録する予約に適用されます。登録済みの予約の時刻は変わりません。",
+	stay: "滞在時間と準備時間は、今後登録する予約に適用されます。登録済みの予約の時刻は変わりません。",
 	waitlistOff: "満席のときに、キャンセル待ちを登録できなくなります。",
 
-	webSeats: "ネット予約に使う席が、{before}席から{after}席に変わります。",
+	webSeats: "ネット予約の対象の席数が、{before}席から{after}席に変わります。",
 	largestParty: "1組で案内できる最大の人数が、{before}名から{after}名に変わります。",
-	typeHidden: "席の種類「{names}」を、ネット予約で選択できなくなります。",
-	reservedTables: "今後の予約がある卓（{names}）の条件を変更します。登録済みの予約の席は変わりません。",
+	typeHidden: "席種「{names}」を、ネット予約で選択できなくなります。",
+	reservedTables: "今後の予約がある卓（{names}）の条件を変更します。登録済みの予約の卓は変わりません。",
 });
 export const impactTitles = defineMessages({
 	title: "変更による影響",

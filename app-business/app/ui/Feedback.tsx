@@ -4,6 +4,7 @@ import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { Button } from "./Button";
 import { uiMessages } from "./messages";
+import { FRAME, useSurface } from "./surface";
 
 /** 何も無いとき。«ここに何が出るか» と «次に押すもの 1 つ» だけを書く。絵は置かない */
 export function EmptyState({
@@ -17,11 +18,17 @@ export function EmptyState({
 	action?: ReactNode;
 	className?: string;
 }) {
+	const isOnPage = useSurface() === "page";
 	return (
-		<div className={cx("mx-auto flex max-w-[420px] flex-col items-center gap-2 px-4 py-12 text-center", className)}>
-			<p className="text-section font-bold">{title}</p>
-			{body && <p className="text-body text-ink-3">{body}</p>}
-			{action && <div className="pt-2">{action}</div>}
+		<div
+			className={cx(
+				"flex flex-col items-center gap-1.5 px-4 text-center",
+				isOnPage ? cx(FRAME, "py-14") : "mx-auto max-w-[440px] py-12",
+				className,
+			)}>
+			<p className="text-section font-bold text-ink-strong">{title}</p>
+			{body && <p className="max-w-[440px] text-body text-ink-3">{body}</p>}
+			{action && <div className="pt-2.5">{action}</div>}
 		</div>
 	);
 }
@@ -41,10 +48,16 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function SkeletonRows({ count = 6 }: { count?: number }) {
 	const t = useT(uiMessages);
+	const isOnPage = useSurface() === "page";
 	return (
-		<div role="status" aria-label={t("loading")} className="flex flex-col gap-3 py-2">
+		<div
+			role="status"
+			aria-label={t("loading")}
+			className={cx("flex flex-col", isOnPage && cx(FRAME, "px-[18px] py-1.5 max-md:px-4"))}>
 			{Array.from({ length: count }, (_, index) => (
-				<Skeleton key={index} className="h-11" />
+				<div key={index} className="flex h-[49px] items-center border-t border-line-row first:border-t-0">
+					<Skeleton className={cx("h-3.5", ["w-3/4", "w-1/2", "w-2/3"][index % 3])} />
+				</div>
 			))}
 		</div>
 	);
@@ -99,10 +112,10 @@ export function Notice({
 	action?: ReactNode;
 }) {
 	const tones = {
-		neutral: "border-line-strong bg-surface-2 text-ink",
-		warn: "border-warn-line bg-warn-tint text-warn",
-		danger: "border-danger bg-danger-tint text-danger",
-		ok: "border-ok bg-ok-tint text-ok",
+		neutral: "border-line bg-surface text-ink",
+		warn: "border-caution-line bg-warn-tint text-warn",
+		danger: "border-alert-line bg-danger-tint text-danger",
+		ok: "border-ok/30 bg-ok-tint text-ok",
 	};
 	return (
 		<div className={cx("flex flex-wrap items-start justify-between gap-3 rounded-m border px-3.5 py-3", tones[tone])}>

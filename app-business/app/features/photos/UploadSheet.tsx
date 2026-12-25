@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, Checkbox, ChipGroup, FormStack, IconButton, Notice, Select, Sheet, showToast } from "../../ui";
+import { Button, Checkbox, ChipGroup, FormStack, IconButton, List, Notice, Select, Sheet, showToast } from "../../ui";
 import { failureText } from "./failure";
 import { failureMessages, photoMessages } from "./messages";
 import { sendImage } from "./upload";
@@ -159,7 +159,7 @@ export function UploadSheet({
 					</Notice>
 				)}
 				{picked.length > 0 && (
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{picked.map((photo) => (
 							<li key={photo.id} className="flex items-center gap-3 py-2">
 								<img src={photo.url} alt="" className="size-16 shrink-0 rounded-s bg-surface-2 object-cover" />
@@ -193,7 +193,7 @@ export function UploadSheet({
 								)}
 							</li>
 						))}
-					</ul>
+					</List>
 				)}
 				{rest.length > 0 && !isSending && (
 					<>

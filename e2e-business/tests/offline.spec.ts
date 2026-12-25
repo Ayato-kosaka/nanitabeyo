@@ -12,7 +12,7 @@ async function serveGuest(ledger: Ledger) {
 	const to = await ledger.emptyTable();
 	await ledger.changeTable(GUEST.name, to);
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
-	await ledger.press(GUEST.name, "お通しする");
+	await ledger.press(GUEST.name, "着席");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
 	await ledger.press(GUEST.name, "退店");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
@@ -107,12 +107,12 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 
 	store.isCut = true;
 	// 予約のお客様が来店した
-	await ledger.press(booked!.guestName!, "お通しする");
+	await ledger.press(booked!.guestName!, "着席");
 	await ledger.closePanel();
 	// ウォークインのお客様を案内した
 	await page.getByRole("button", { name: "その他の操作" }).click();
 	await page.getByRole("menuitem", { name: "ウォークインを登録する" }).click();
-	const sheet = page.getByRole("dialog", { name: "ウォークインを登録する" });
+	const sheet = page.getByRole("dialog", { name: "ウォークインの登録" });
 	await sheet.getByLabel("お名前").fill("見本 三郎");
 	await sheet.getByRole("button", { name: /に案内する$/ }).click();
 	await expect(sheet).toBeHidden();
@@ -181,7 +181,7 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	store.isCut = false;
 	await page.getByRole("button", { name: "接続を確認する" }).click();
 	const strip = page.getByTestId("returned-strip");
-	await expect(strip).toContainText("席を確保できなかった予約が 1件 あります", { timeout: 15_000 });
+	await expect(strip).toContainText("配席できなかった予約が 1件 あります", { timeout: 15_000 });
 	await strip.getByRole("button", { name: "確認する" }).click();
 	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
 	await expect(list).toContainText(GUEST.name);

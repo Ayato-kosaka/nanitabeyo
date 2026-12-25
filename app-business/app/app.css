@@ -9,9 +9,11 @@
 	--color-*: initial;
 	--color-transparent: transparent;
 	--color-current: currentColor;
+	--color-ink-strong: var(--ink-strong);
 	--color-ink: var(--ink);
 	--color-ink-2: var(--ink-2);
 	--color-ink-3: var(--ink-3);
+	--color-ink-4: var(--ink-4);
 	--color-ink-disabled: var(--ink-disabled);
 	--color-on-fill: var(--on-fill);
 	--color-canvas: var(--bg);
@@ -24,6 +26,7 @@
 	--color-surface-3: var(--surface-3);
 	--color-scrim: var(--scrim);
 	--color-line: var(--line);
+	--color-line-row: var(--line-row);
 	--color-line-strong: var(--line-strong);
 	--color-line-input: var(--line-input);
 	--color-brand: var(--brand);
@@ -33,6 +36,30 @@
 	--color-cta: var(--cta);
 	--color-cta-press: var(--cta-press);
 	--color-on-cta: var(--on-cta);
+	--color-pick: var(--pick);
+	--color-on-pick: var(--on-pick);
+	--color-link: var(--link);
+	--color-link-press: var(--link-press);
+	--color-on-link: var(--on-link);
+	--color-link-tint: var(--link-tint);
+	--color-link-line: var(--link-line);
+	--color-alert: var(--alert);
+	--color-alert-line: var(--alert-line);
+	--color-caution: var(--caution);
+	--color-caution-ink: var(--caution-ink);
+	--color-caution-line: var(--caution-line);
+	--color-info: var(--info);
+	--color-info-tint: var(--info-tint);
+	--color-dot-ok: var(--dot-ok);
+	--color-dot-info: var(--dot-info);
+	--color-nav: var(--nav);
+	--color-nav-on: var(--nav-on);
+	--color-nav-hover: var(--nav-hover);
+	--color-nav-ink: var(--nav-ink);
+	--color-nav-ink-on: var(--nav-ink-on);
+	--color-nav-head: var(--nav-head);
+	--color-nav-line: var(--nav-line);
+	--color-nav-mark: var(--nav-mark);
 	--color-danger: var(--danger);
 	--color-danger-press: var(--danger-press);
 	--color-danger-tint: var(--danger-tint);
@@ -69,18 +96,23 @@
 	--text-body: var(--fs-body);
 	--text-section: var(--fs-section);
 	--text-title: var(--fs-title);
+	--text-page: var(--fs-page);
+	--text-point: var(--fs-point);
+	--text-button: var(--fs-button);
 	--text-data: var(--fs-data);
 	--text-value: var(--fs-value);
+	--text-value-2: var(--fs-value-2);
 	--text-value-m: var(--fs-value-m);
 	--text-figure: var(--fs-figure);
 	--text-h3: var(--fs-h3);
 	--text-h2: var(--fs-h2);
 	--text-hero: var(--fs-hero);
-	/* iOS は 16px より小さい入力欄に触れると画面を勝手に拡大する */
-	--text-input: 16px;
+	/* iOS は 16px より小さい入力欄に触れると画面を勝手に拡大する。小さくするのはマウスの端末だけ */
+	--text-input: var(--fs-input);
 
 	--font-weight-*: initial;
 	--font-weight-normal: 400;
+	--font-weight-medium: 500;
 	--font-weight-semibold: 600;
 	--font-weight-bold: 700;
 	--font-weight-heavy: 800;
@@ -116,6 +148,8 @@
 	--spacing-gutter: var(--gutter);
 	--spacing-section: var(--section);
 	--spacing-rail: var(--rail-w);
+	--spacing-rail-open: var(--rail-open-w);
+	--spacing-control-s: var(--control-s);
 	--spacing-bar: var(--bar-h);
 	--spacing-tool: var(--tool-h);
 	--spacing-nav: var(--nav-h);
@@ -222,6 +256,38 @@
 	padding-top: env(safe-area-inset-top);
 	padding-left: env(safe-area-inset-left);
 	padding-right: env(safe-area-inset-right);
+}
+
+/*
+ * 白い面の中身の余白。表と一覧（data-flush）は、面の端から端まで広げる。
+ * 上下も、見出し行・最下段の線とぴったり合わせる
+ */
+@utility panel-body {
+	--panel-x: 18px;
+	--panel-y: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: var(--panel-y) var(--panel-x);
+	@media (max-width: 767.98px) {
+		--panel-x: 16px;
+		--panel-y: 14px;
+	}
+	& > [data-flush] {
+		margin-inline: calc(var(--panel-x) * -1);
+	}
+	& > [data-flush]:first-child {
+		margin-top: calc(var(--panel-y) * -1);
+	}
+	& > [data-flush]:last-child {
+		margin-bottom: calc(var(--panel-y) * -1);
+	}
+	& > [data-flush]:not(:first-child) {
+		border-top: 1px solid var(--line);
+	}
+	& > [data-flush]:not(:last-child) {
+		border-bottom: 1px solid var(--line);
+	}
 }
 
 /* 操作の結果の通知が、詳細や登録画面の下に固定したボタンに重ならないようにする */

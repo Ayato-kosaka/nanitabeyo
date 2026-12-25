@@ -28,7 +28,7 @@ export const companyMessages = defineMessages({
 	// 保存期間
 	retention: "お客様の情報の保存期間",
 	retentionHint:
-		"最後の来店からこの期間を過ぎたお客様の氏名・連絡先・メモを、自動で削除します。予約の件数と売上の記録は残ります。",
+		"最終来店日からこの期間を過ぎたお客様の氏名・連絡先・メモを、自動で削除します。予約の件数と売上の記録は残ります。",
 	retentionPeriod: "保存期間",
 	retentionNone: "期限を設けない",
 	retentionYears: "{n}年",
@@ -53,7 +53,7 @@ export const companyMessages = defineMessages({
 	// 店舗のコピー
 	copyOpen: "設定をコピーする",
 	copyTitle: "別の店舗から設定をコピーする",
-	copyLead: "コピー元の内容で、コピー先の店舗の設定を置き換えます。予約・お客様の情報・卓・スタッフは対象外です。",
+	copyLead: "コピー元の内容で、コピー先の店舗の設定を置き換えます。予約・顧客の情報・卓・スタッフは対象外です。",
 	copyFrom: "コピー元の店舗",
 	copyTo: "コピー先の店舗",
 	copyChoose: "店舗を選択",
@@ -75,15 +75,15 @@ export const companyMessages = defineMessages({
 	copyCoursesNote: "コースは非公開、メニューは下書きの状態で追加されます。写真はコピーされません。",
 	copyAllergyNote: "アレルギーの情報は「未確認」になります。コピー先の店舗で確認してください。",
 	// 書き出し
-	exportSection: "データの書き出し",
+	exportSection: "データのダウンロード",
 	exportHint: "店舗・予約・顧客・メニュー・コース・スタッフ・決済の記録を、CSV 形式でまとめて保存します。",
-	exportOpen: "データを書き出す",
-	exportTitle: "データを書き出しますか？",
+	exportOpen: "データをダウンロードする",
+	exportTitle: "データをダウンロードしますか？",
 	exportBody:
-		"ファイルには、お客様の氏名と連絡先が含まれます。保管場所にご注意ください。書き出しは操作履歴に残り、オーナーに通知されます。",
-	exportReason: "書き出しの目的",
+		"ファイルには、お客様の氏名と連絡先が含まれます。保管場所にご注意ください。ダウンロードは操作履歴に記録され、オーナーに通知されます。",
+	exportReason: "ダウンロードの目的",
 	needReason: "目的を入力してください",
-	exportRun: "書き出す",
+	exportRun: "ダウンロードする",
 	exportDone: "{n}件のファイルを保存しました",
 	exportFile: "なに食べよ_{company}_{date}.zip",
 	// 休止・解約
@@ -96,7 +96,7 @@ export const companyMessages = defineMessages({
 	pauseHolidays: "休業日を登録する",
 	closeSection: "解約する",
 	closeBody:
-		"すべての店舗の台帳・予約ページ・電話 AI・外部サービスとの連携が、手続きの直後に利用できなくなります。30 日以内であれば、データの書き出しと利用の再開ができます。",
+		"すべての店舗の台帳・予約ページ・電話 AI・外部サービスとの連携が、手続きの直後に利用できなくなります。30 日以内であれば、データのダウンロードと利用の再開ができます。",
 	closeAfter: "30 日を過ぎると、お客様の情報を削除します。削除した情報は元に戻せません。",
 	upcoming: "今後の予約",
 	upcomingNone: "なし",
@@ -125,7 +125,7 @@ export const companyMessages = defineMessages({
 	// オーナー
 	ownerSection: "オーナー",
 	ownerSectionHint: "契約・受取口座・解約の手続きができる方です。",
-	ownerAlone: "オーナーが 1 人のみです。利用できなくなった場合に備えて、もう 1 人の設定をおすすめします。",
+	ownerAlone: "オーナーが 1 名のみです。利用できなくなった場合に備えて、もう 1 名の設定をおすすめします。",
 	transferOpen: "オーナーを移譲する",
 	transferTitle: "オーナーを移譲する",
 	transferLead: "相手の方が承諾してから 72 時間後に成立します。成立するまでは、いつでも取り消せます。",
@@ -156,7 +156,7 @@ export const companyMessages = defineMessages({
 	answerDecline: "辞退する",
 	answerAccepted: "承諾しました。72 時間後に成立します",
 	answerDeclined: "辞退しました",
-	answerWaiting: "{date}に、あなたがオーナーになります。",
+	answerWaiting: "{date}に、オーナーの権限がご自身へ移ります。",
 	// SSO
 	ssoSection: "会社のアカウントでのログイン（SSO）",
 	ssoHint: "会社で利用中のアカウント管理サービス（SAML 2.0）で、店舗管理画面にログインできます。",
@@ -165,7 +165,7 @@ export const companyMessages = defineMessages({
 	ssoProvider: "ご利用中のサービス",
 	ssoOther: "その他",
 	ssoDomains: "会社のメールアドレスのドメイン",
-	ssoDomainsHint: "例 example.co.jp。複数ある場合は、読点か改行で区切ってください。",
+	ssoDomainsHint: "例: example.co.jp。複数ある場合は、読点または改行で区切ってください。",
 	badDomain: "ドメインの形式で入力してください",
 	ssoNote: "ご要望",
 	ssoSend: "送信する",
@@ -175,16 +175,16 @@ export const companyMessages = defineMessages({
 	ssoTesting: "テスト中",
 	ssoActive: "利用中",
 	ssoDisabled: "停止中",
-	ssoStatus: "状態",
+	ssoStatus: "ステータス",
 	ssoDomain: "ドメイン",
 	ssoLoginHint: "ログイン画面の「会社のアカウントでログイン」から利用できます。",
 	// 共通
-	cancel: "キャンセル",
+	cancel: "戻る",
 	send: "送信する",
 	save: "保存する",
 });
 export const copyPartMessages = defineMessages<StoreCopyPart>({
-	reception: "ネット予約の条件",
+	reception: "ネット予約の受付設定",
 	hours: "営業時間",
 	messages: "お客様への通知文",
 	courses: "コース",

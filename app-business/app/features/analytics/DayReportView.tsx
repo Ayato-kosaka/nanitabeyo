@@ -6,12 +6,12 @@ import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDate } from "../../lib/time";
 import { useToday } from "../../offline";
-import { useIsPhone } from "../ledger/useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import { ChannelTable } from "./ChannelTable";
 import { ChartPanel } from "./ChartPanel";
 import { dayMessages } from "./dayMessages";
 import { guestRows, Notes, useDayFacts, useNextFacts } from "./dayParts";
-import { CompareMenu, DateStepper, FilterBar, Updated, useFilters } from "./Filters";
+import { CompareMenu, DateStepper, FilterBar, useFilters } from "./Filters";
 import { dayText, useFigures, useStamp, useStoreLink, type Figures } from "./format";
 import { analyticsMessages } from "./messages";
 import { factOf, FACT_STYLES } from "./metrics";
@@ -108,7 +108,7 @@ export function DayReportView() {
 		failure ? <Failure {...failure} height={200} /> : report ? show(report) : <Loading rows={rows} />;
 	return (
 		<>
-			<Frame title={t("title")}>
+			<Frame title={t("title")} lead={t("lead")} updated={!!report && stamp(report.generatedMs)}>
 				<FilterBar
 					more={
 						<CompareMenu
@@ -124,7 +124,6 @@ export function DayReportView() {
 					}
 					aside={
 						<>
-							{report && <Updated>{common("updated", { at: stamp(report.generatedMs) })}</Updated>}
 							<ActionButton onClick={() => window.print()}>{common("print")}</ActionButton>
 						</>
 					}>

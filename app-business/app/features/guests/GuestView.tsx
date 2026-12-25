@@ -14,13 +14,14 @@ import {
 	Facts,
 	IconButton,
 	LinkButton,
+	List,
 	Menu,
+	type MenuItem,
 	Notice,
 	Page,
 	Section,
 	showToast,
 	SkeletonRows,
-	type MenuItem,
 } from "../../ui";
 import { BlockDialog, EraseDialog, MergeGuestDialog } from "./GuestDialogs";
 import { useBirthdayText, useDateText, useMoney } from "./format";
@@ -138,15 +139,15 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 					<SamePeople guest={guest} canMerge={canPress("guest:merge")} onMerge={setMerging} />
 				)}
 			</div>
-			<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-				<div className="lg:order-2">
+			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+				<div className="flex min-w-0 flex-col gap-5 lg:order-2">
 					<Caution guest={guest} />
 					<Contact guest={guest} />
 					<Record guest={guest} />
 					<Profile guest={guest} onMarketing={canWrite ? () => setOpen("marketing") : null} />
 					{guest.merged.length > 0 && (
 						<Section title={t("mergedTitle")}>
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{guest.merged.map((other) => (
 									<li key={other.id} className="flex items-center justify-between gap-3 py-2">
 										<span className="flex min-w-0 flex-col">
@@ -162,7 +163,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 										)}
 									</li>
 								))}
-							</ul>
+							</List>
 						</Section>
 					)}
 				</div>

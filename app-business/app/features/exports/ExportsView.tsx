@@ -14,7 +14,7 @@ import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMoment } from "../../lib/time";
 import { permissionMessages } from "../../nav/messages";
-import { Button, ErrorState, Page, Section, SkeletonRows, Table, type Column } from "../../ui";
+import { Button, type Column, ErrorState, List, Page, Section, SkeletonRows, Table } from "../../ui";
 import { ExportDialog } from "./ExportDialog";
 import { exportKindMessages, exportMessages, recordKindMessages } from "./messages";
 
@@ -40,7 +40,7 @@ export function ExportsView() {
 			}}>
 			<div className="flex max-w-[960px] flex-col">
 				<Section title={t("choose")}>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{EXPORT_KINDS.map((kind) => {
 							const needed = EXPORT_PERMISSIONS[kind];
 							return (
@@ -59,7 +59,7 @@ export function ExportsView() {
 								</li>
 							);
 						})}
-					</ul>
+					</List>
 				</Section>
 				<History />
 			</div>

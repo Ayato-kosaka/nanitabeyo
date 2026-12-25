@@ -1,12 +1,21 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { useT } from "../lib/i18n";
+import { attentionOf } from "../features/inbox/attention";
+import { useT, type Translate } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { navMessages, permissionMessages } from "../nav/messages";
-import { findScreen, isClosedFeature, screenPath, tabsOf, type Access, type Screen } from "../nav/screens";
-import { useLedgerDay, useSyncStatus, useToday } from "../offline";
-import { EmptyState, LinkButton, LinkTabs, NoPermission, PageTitle } from "../ui";
-import { PhoneNav, Rail } from "./Rail";
+import {
+	findScreen,
+	isClosedFeature,
+	screenPath,
+	tabsOf,
+	visibleSections,
+	type Access,
+	type Screen,
+} from "../nav/screens";
+import { useLedgerDay, useNow, useSyncStatus, useToday } from "../offline";
+import { EmptyState, LinkButton, LinkTabs, NoPermission, PageFrameContext, PageTitle, type PageFrame } from "../ui";
+import { PhoneNav, Rail, useNavItems } from "./Rail";
 import { ManagerGate } from "./ManagerGate";
 import { useRail } from "./railState";
 import { StaffGate } from "./StaffGate";
@@ -16,21 +25,28 @@ import { TopBar } from "./TopBar";
 import { useDeviceHeartbeat } from "./useDeviceHeartbeat";
 import { useSettledDown } from "./useSettledDown";
 
-/** 店の画面の枠。左の移動・上の帯・知らせの帯・スマホの下の移動。中身だけが画面ごとに替わる */
+/** 店舗の画面の枠。上部バー・左の移動・知らせの帯・スマートフォンの下の移動。中身だけが画面ごとに替わる */
 export function StoreShell({ children }: { children: ReactNode }) {
 	const t = useT(navMessages);
-	const { isDemo, store, can, isSharedDevice } = useStore();
+	const { isDemo, store, can } = useStore();
 	useDeviceHeartbeat();
 	const { pathname } = useLocation();
 	const screen = findScreen(pathname);
-	const { state } = useLedgerDay(useToday());
-	const openCount = useMemo(
-		() => Object.values(state?.inbox ?? {}).filter((item) => item.status === "open").length,
-		[state?.inbox],
+	const today = useToday();
+	const { state } = useLedgerDay(today);
+	// 時計は 1 秒ごとに動く。件数は 1 分ごとに数え直せば足りる
+	const minute = Math.floor(useNow() / 60_000) * 60_000;
+	const attention = useMemo(
+		() => (state ? attentionOf(state, minute, { isToday: true, canSeat: can("seating:write") }).length : null),
+		[state, minute, can],
 	);
-	const counts = { inbox: openCount };
+	const counts = useMemo(() => ({ inbox: attention ?? 0 }), [attention]);
+	const items = useNavItems();
 	const rail = useRail(screen?.section ?? null);
-	const hasTabs = !!screen && stripOf(screen, { can, isSharedDevice, isDemo, features: store.features }).length > 0;
+	const nav = { items, activeSection: screen?.section ?? null, counts };
+	const addTo = can("reservation:write") ? `/app/${store.id}/reservations/new` : undefined;
+	// 主ボタンの «予約を登録する» がある画面では、上部バーに同じボタンを並べない
+	const hasOwnAdd = screen?.section === "home" || screen?.section === "ledger";
 	return (
 		// 左の移動の幅は CSS の変数で持つ。画面の下に固定する帯も、同じ幅から始まる
 		<div data-rail={rail.isOpen ? "open" : "closed"} className="app-viewport flex flex-col">
@@ -41,15 +57,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
 				{t("skipToContent")}
 			</a>
 			{isDemo && <DemoStrip />}
-			<div className="flex min-h-0 flex-1">
-				<Rail
-					activeSection={screen?.section ?? null}
-					counts={counts}
-					isOpen={rail.isOpen}
-					onToggle={rail.toggle}
-				/>
-				<div className="flex min-w-0 flex-1 flex-col">
-					<TopBar hasLine={!hasTabs}>
+			<TopBar isRailOpen={rail.isOpen} attention={attention} addTo={hasOwnAdd ? undefined : addTo}>
+				<div className="flex min-h-0 flex-1">
+					<Rail {...nav} isOpen={rail.isOpen} onToggle={rail.toggle} hasHelp={!isDemo} />
+					<div className="flex min-w-0 flex-1 flex-col">
 						<StatusStrip />
 						<SyncNotices />
 						<main
@@ -58,10 +69,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
 							className="relative min-h-0 flex-1 overflow-y-auto pb-nav outline-none md:pb-0">
 							<ScreenGuard>{children}</ScreenGuard>
 						</main>
-					</TopBar>
+					</div>
 				</div>
-			</div>
-			<PhoneNav activeSection={screen?.section ?? null} counts={counts} />
+			</TopBar>
+			<PhoneNav {...nav} addTo={addTo} />
 			<StaffGate />
 			<ManagerGate />
 		</div>
@@ -122,24 +133,54 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 		/>
 	);
 	if (isUnavailable && !isOpened) return notice;
-	const tabs = stripOf(screen, access);
 	return (
-		<>
+		<PageFrameContext value={frameOf({ screen, access, t, root: `/app/${store.id}`, storeId: store.id, search })}>
 			{notice}
 			<div hidden={isUnavailable} className="contents">
-				{tabs.length > 0 && (
-					<LinkTabs
-						label={t("sectionNav")}
-						className="no-print sticky top-0 z-10 h-tap border-b border-line-strong bg-surface px-gutter"
-						items={tabs.map((tab) => ({
-							to: screenPath(tab, store.id) + (screen.section === "insights" ? sharedFilters(search) : ""),
-							label: t(tab.label),
-							isActive: tab === screen,
-						}))}
-					/>
-				)}
 				{children}
 			</div>
-		</>
+		</PageFrameContext>
 	);
+}
+
+/** 題の上の階層と、題の下の区分のタブ */
+export function frameOf({
+	screen,
+	access,
+	t,
+	root,
+	storeId,
+	search = "",
+}: {
+	screen: Screen;
+	access: Access;
+	t: Translate<keyof (typeof navMessages)["ja"]>;
+	/** ホームの URL */
+	root: string;
+	storeId: string;
+	search?: string;
+}): PageFrame {
+	const home = { label: t("home"), to: root };
+	if (screen.section === "home") return { crumbs: [home], current: t("todayStatus") };
+	const tabs = stripOf(screen, access);
+	const { section, screen: first } = visibleSections(access).find((one) => one.section.key === screen.section) ?? {};
+	return {
+		crumbs: [
+			home,
+			...(section && first && t(section.label) !== t(screen.label)
+				? [{ label: t(section.label), to: first === screen ? undefined : screenPath(first, storeId) }]
+				: []),
+		],
+		tabs: tabs.length > 0 && (
+			<LinkTabs
+				label={t("sectionNav")}
+				className="no-print mb-4 h-tap shrink-0 border-b border-line"
+				items={tabs.map((tab) => ({
+					to: screenPath(tab, storeId) + (screen.section === "insights" ? sharedFilters(search) : ""),
+					label: t(tab.label),
+					isActive: tab === screen,
+				}))}
+			/>
+		),
+	};
 }

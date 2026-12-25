@@ -12,12 +12,12 @@ import { useStore } from "../../lib/store";
 import { addDays, dayOfWeek, formatDate, formatMonth, weekdayNames } from "../../lib/time";
 import { useLedgerReads } from "../../offline";
 import { Button, ErrorState, IconButton, Skeleton } from "../../ui";
-import { useIsPhone } from "./useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 
 const messages = defineMessages(
 	{
-		previous: "前の月",
-		next: "次の月",
+		previous: "前月を表示する",
+		next: "翌月を表示する",
 		thisMonth: "今月",
 		groups: "{n}組",
 		covers: "{n}名",
@@ -27,8 +27,8 @@ const messages = defineMessages(
 		almost: "残り {n}卓",
 		fullPeriod: "{period} 満席",
 		almostPeriod: "{period} 残り {n}卓",
-		loose: "卓未定 {n}",
-		today: "今日",
+		loose: "未配席 {n}",
+		today: "本日",
 		total: "この月 {groups}組 {covers}名",
 		legend: "残りの卓は、最も混雑する時刻の数です",
 	},

@@ -5,12 +5,12 @@ import { defineMessages } from "../../lib/i18n";
 export const billingOpsMessages = defineMessages({
 	title: "利用料",
 	view: "表示する内容",
-	tab_attention: "確認が必要な項目",
+	tab_attention: "要対応",
 	tab_contracts: "店舗の契約",
 
 	alerts: "確定・発行・入金が完了していない請求",
 	alertsHint: "発行できない理由を解消すると、翌日の処理で自動的に発行します。",
-	noAlerts: "対応が必要な請求はありません",
+	noAlerts: "要対応の請求はありません",
 	period: "{month}分",
 	unpaid: "確定から {n} 日が経過しましたが、入金を確認できていません。",
 	held: "保留中の還元",
@@ -32,7 +32,7 @@ export const billingOpsMessages = defineMessages({
 	decline: "対象外にする",
 	approved: "還元の対象にしました",
 	declined: "対象外にしました",
-	declineTitle: "この来店を還元の対象外にしますか",
+	declineTitle: "この来店を還元の対象外にしますか？",
 	declineBody: "店舗の画面には「運営の確認により対象外と判定」と表示されます。この判定は取り消せません。",
 
 	search: "店舗名・会社名で検索",

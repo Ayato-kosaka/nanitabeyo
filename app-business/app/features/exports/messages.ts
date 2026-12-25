@@ -4,7 +4,7 @@ import { defineMessages } from "../../lib/i18n";
 export const exportMessages = defineMessages(
 	{
 		title: "データのダウンロード",
-		lead: "店舗のデータを、表計算ソフトで開ける CSV ファイルに保存します。",
+		lead: "店舗のデータを、表計算ソフトで開ける CSV ファイルとしてダウンロードします。",
 		choose: "ダウンロードするデータ",
 		back: "予約の分析",
 		history: "ダウンロードの履歴",
@@ -15,19 +15,19 @@ export const exportMessages = defineMessages(
 		dialogTitle: "{kind}をダウンロードする",
 		from: "開始日",
 		to: "終了日",
-		tooLong: "指定できる期間は 1 年までです",
+		tooLong: "期間は1年以内で指定してください",
 		reason: "ダウンロードの理由",
 		reasonHint: "理由は、ダウンロードの履歴と操作履歴に記録されます。",
-		needReason: "理由を入力してください",
+		needReason: "ダウンロードの理由を入力してください",
 		notifyOwners: "お客様の情報を含むため、オーナーに通知されます。ファイルの取り扱いにご注意ください。",
-		salesHidden: "売上を表示する権限がないため、会計額は空欄になります。",
+		salesHidden: "売上を閲覧する権限がないため、会計額は空欄で出力されます。",
 		run: "CSV をダウンロードする",
 		done: "{n}件をダウンロードしました",
-		noPermission: "「{permission}」の権限が必要です",
-		empty: "該当するデータがないため、見出しのみのファイルを作成しました",
-		tooLarge: "件数が上限（{n}件）を超えています。期間を短くしてください",
-		offline: "インターネットに接続されていません。接続を確認して、再度お試しください",
-		server: "システムの障害です。しばらくしてから、再度お試しください",
+		noPermission: "「{permission}」の権限が必要です。オーナーまたは管理者に依頼してください。",
+		empty: "該当するデータがないため、見出しのみのファイルをダウンロードしました",
+		tooLarge: "件数が上限（{n}件）を超えています。期間を短くしてください。",
+		offline: "インターネットに接続されていません。接続を確認して、再度お試しください。",
+		server: "システムの障害により、ダウンロードできませんでした。時間をおいて、再度お試しください。",
 		tooMany: "ダウンロードの回数が上限に達しました。1 分ほど待ってから、再度お試しください",
 		unknown: "ダウンロードできませんでした。通信状況を確認し、再度お試しください",
 		// 履歴の表
@@ -84,12 +84,12 @@ export const exportMessages = defineMessages(
 type KindKey = ExportKind | `${ExportKind}_body`;
 export const exportKindMessages = defineMessages<KindKey>(
 	{
-		reservations: "予約の一覧",
-		reservations_body: "予約の日時、人数、経路、コース、会計額です。お客様の氏名と連絡先は伏せて出力します。",
-		reservations_with_guests: "予約の一覧（お客様の情報を含む）",
-		reservations_with_guests_body: "予約の一覧に、氏名、連絡先、アレルギー、要望、店舗のメモを含めて出力します。",
-		guests: "顧客の一覧",
-		guests_body: "会社に登録されているすべての顧客です。氏名、連絡先、来店回数、メモを含みます。",
+		reservations: "予約一覧",
+		reservations_body: "予約の日時、人数、予約経路、コース、会計額です。お客様の氏名と連絡先は表示されません。",
+		reservations_with_guests: "予約一覧（お客様の情報を含む）",
+		reservations_with_guests_body: "予約一覧に、お客様の氏名、連絡先、アレルギー、ご要望、予約メモを加えたデータです。",
+		guests: "顧客一覧",
+		guests_body: "会社に登録されているすべての顧客です。氏名、連絡先、来店回数、顧客メモを含みます。",
 		menus: "メニュー",
 		menus_body: "料理名、価格、アレルギー表示です。編集したファイルは、メニューの取り込みで登録できます。",
 		analytics: "日別の実績",
@@ -111,8 +111,8 @@ export const exportKindMessages = defineMessages<KindKey>(
 
 export const recordKindMessages = defineMessages<ExportRecord["kind"]>(
 	{
-		reservations: "予約の一覧",
-		guests: "顧客の一覧",
+		reservations: "予約一覧",
+		guests: "顧客一覧",
 		menus: "メニュー",
 		analytics: "日別の実績",
 		billing: "請求",

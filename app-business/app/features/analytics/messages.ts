@@ -69,7 +69,7 @@ export const analyticsMessages = defineMessages(
 		weeks13: "直近13週間",
 		last_month: "先月",
 		this_month: "今月（昨日まで）",
-		custom: "期間を指定",
+		custom: "期間を指定する",
 		from: "開始日",
 		to: "終了日",
 		apply: "この期間を適用する",
@@ -93,7 +93,6 @@ export const analyticsMessages = defineMessages(
 		trend: "{metric}の推移",
 		trendHelp: "左右の矢印キーで日付を移動できます",
 		// 状態
-		updated: "{at} 更新",
 		print: "印刷する",
 		export: "ダウンロードする",
 		others: "その他",
@@ -195,7 +194,6 @@ export const analyticsMessages = defineMessages(
 		monthName: "Month {n}",
 		trend: "{metric} over time",
 		trendHelp: "Use the left and right arrow keys to move between dates",
-		updated: "Updated {at}",
 		print: "Print",
 		export: "Export",
 		all: "All",
@@ -216,6 +214,7 @@ export const analyticsMessages = defineMessages(
 export const weekMessages = defineMessages(
 	{
 		title: "週間レポート",
+		lead: "1週間の来店人数・売上と、今後7日間の予約状況を確認します。",
 		earlier: "前週を表示する",
 		later: "次の週を表示する",
 		calendar: "{range} 表示する週を選択する",
@@ -231,7 +230,7 @@ export const weekMessages = defineMessages(
 		// 料理
 		dishes: "表示回数の多い料理",
 		openDiscovery: "掲載実績を開く",
-		views: "表示",
+		views: "表示回数",
 		reservations: "予約",
 		few: "5人未満",
 		video: "動画",
@@ -258,6 +257,7 @@ export const weekMessages = defineMessages(
 	},
 	{
 		title: "Weekly report",
+		lead: "Guests and sales for the week, and bookings for the next 7 days.",
 		earlier: "Previous week",
 		later: "Next week",
 		calendar: "{range}, choose a week",
@@ -299,6 +299,7 @@ export const weekMessages = defineMessages(
 export const discoveryMessages = defineMessages(
 	{
 		title: "掲載実績",
+		lead: "なに食べよでの表示回数と、店舗ページの閲覧から予約までの実績を確認します。",
 		notLinkedTitle: "店舗ページと連携されていません",
 		notLinkedBody: "店舗ページと連携すると、料理の投稿の表示回数、店舗ページの閲覧、予約と来店を確認できます。",
 		toVerify: "店舗ページを連携する",
@@ -309,7 +310,7 @@ export const discoveryMessages = defineMessages(
 		addPost: "投稿を追加する",
 		// 表示から来店まで
 		funnel: "表示から来店まで",
-		viewed: "投稿の表示",
+		viewed: "投稿の表示回数",
 		viewRate: "閲覧した割合",
 		opened: "店舗ページの閲覧",
 		bookRate: "予約した割合",
@@ -323,7 +324,7 @@ export const discoveryMessages = defineMessages(
 		dish: "料理",
 		postedOn: "投稿日",
 		impressions: "表示回数",
-		completes: "最後まで再生",
+		completes: "再生完了率",
 		saves: "保存",
 		page_views: "店舗ページ",
 		reservations: "予約",
@@ -339,6 +340,7 @@ export const discoveryMessages = defineMessages(
 	},
 	{
 		title: "Post results",
+		lead: "Views in the app, visits to your page and the reservations that followed.",
 		notLinkedTitle: "No store page is linked",
 		notLinkedBody: "Link a store page to see post views, page views, reservations and visits.",
 		toVerify: "Link a store page",
@@ -379,6 +381,7 @@ export const discoveryMessages = defineMessages(
 export const reservationStatsMessages = defineMessages(
 	{
 		title: "予約の分析",
+		lead: "来店人数・予約数・キャンセルの推移と、その内訳を確認します。",
 		source: "予約経路",
 		servicePeriod: "営業時間帯",
 		stay: "平均滞在時間：{minutes}（{groups}の記録から計算）",
@@ -425,13 +428,14 @@ export const reservationStatsMessages = defineMessages(
 		recovered: "別の時間・店舗で予約",
 		declinedNone: "この期間のお断りはありません",
 		full: "満席",
-		no_table: "人数に合う席がない",
+		no_table: "人数に合う卓なし",
 		limits: "同時に受け付ける上限に到達",
-		held: "店舗用に確保した席・貸し切り",
+		held: "店舗用に確保した席・貸切",
 		other: "その他",
 	},
 	{
 		title: "Reservation analysis",
+		lead: "Trends in guests, reservations and cancellations, with breakdowns.",
 		source: "Channel",
 		servicePeriod: "Service",
 		stay: "Average stay: {minutes} (from {groups})",

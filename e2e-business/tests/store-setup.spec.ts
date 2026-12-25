@@ -22,7 +22,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		path: `${store}/verify`,
 		see: { full: "本人確認は完了しています", bare: "電話を受ける", ...REST },
 	},
-	{ name: "settings", path: `${store}/settings`, see: { full: "受ける人数・締切・滞在時間・確定方法" } },
+	{ name: "settings", path: `${store}/settings`, see: { full: "受付人数・受付締切・滞在時間・確定方法" } },
 	{ name: "reception", path: `${store}/settings/reception`, see: { full: "予約の確定", bare: "予約の確定", ...REST } },
 	{ name: "floor", path: `${store}/settings/floor`, see: { full: "窓ぎわのテーブル 1 番", bare: /卓/, ...REST } },
 	{
@@ -33,12 +33,12 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "ops-verifications",
 		path: "/ops",
-		see: { full: "書類を開く", bare: "未対応の申請はありません", error: ERROR, offline: OFFLINE },
+		see: { full: "書類を開く", bare: "要対応の申請はありません", error: ERROR, offline: OFFLINE },
 	},
 	{
 		name: "ops-requests",
 		path: "/ops/reviews",
-		see: { full: "申請した会社", bare: "未対応の申請はありません", error: ERROR },
+		see: { full: "申請した会社", bare: "要対応の申請はありません", error: ERROR },
 	},
 ];
 const isShooting = !!process.env.SHOTS;
@@ -98,7 +98,7 @@ const press = (page: Page, name: string | RegExp) => page.getByRole("button", { 
 test("店を名前で探す。無ければ新しい店として申し込む入口が出る", async ({ page }, info) => {
 	await openSetup(page, { kind: "bare" });
 	await page.goto("/app/start");
-	const box = page.getByRole("textbox", { name: "店舗の名前か電話番号" });
+	const box = page.getByRole("textbox", { name: "店舗名または電話番号" });
 	await box.fill("灯り");
 	await expect(page.getByText("灯り 梅田")).toBeVisible();
 	await inspect(page, info.project.name, "start/found");
@@ -135,7 +135,7 @@ test("別の会社が登録している店舗は、電話での確認を繰り�
 	await openSetup(page, { kind: "bare", answers: { "GET /verification": claiming } });
 	await page.goto(`${store}/verify`);
 	await expect(page.getByText("この店舗は、別の会社がすでに登録しています")).toBeVisible();
-	await expect(page.getByRole("button", { name: "書類を選ぶ" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "書類を選択する" })).toBeVisible();
 	await expect(page.getByRole("button", { name: "電話を受ける" })).toHaveCount(0);
 	await inspect(page, info.project.name, "shop-verify/claiming");
 });
@@ -198,7 +198,7 @@ test("運営: 理由を選んで差し戻す", async ({ page }, info) => {
 	const { sent } = await openSetup(page, { isOperator: true });
 	await page.goto("/ops");
 	await page.getByRole("button", { name: "差し戻す" }).first().click();
-	await page.getByRole("combobox", { name: "差し戻しの理由" }).selectOption({ label: "店名が違う" });
+	await page.getByRole("combobox", { name: "差し戻しの理由" }).selectOption({ label: "店名の不一致" });
 	await inspect(page, info.project.name, "ops-verifications/reject");
 	await page.getByRole("button", { name: "差し戻す" }).first().click();
 	await expect.poll(() => sent.at(-1)?.body).toMatchObject({ decision: "reject", rejectCode: "name_mismatch" });

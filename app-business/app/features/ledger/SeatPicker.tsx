@@ -17,7 +17,7 @@ export const needsTable = (state: LedgerState, reservation: Reservation) =>
 	(state.seats[reservation.id] ?? []).length === 0;
 
 /** 予約の卓ではお通しできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用不可など） */
-const TABLE_REASONS: ReadonlySet<LedgerReasonCode> = new Set([
+const TABLE_REASONS: ReadonlySet<string> = new Set<LedgerReasonCode>([
 	"table_occupied",
 	"table_blocked",
 	"table_inactive",
@@ -29,7 +29,7 @@ const TABLE_REASONS: ReadonlySet<LedgerReasonCode> = new Set([
 export function useAnotherTable() {
 	const t = useT(ledgerMessages);
 	return useCallback(
-		(key: ReservationAction, onPress: () => void) => (_: LedgerCommand, reason: LedgerReason) =>
+		(key: ReservationAction, onPress: () => void) => (_: LedgerCommand, reason: { code: string }) =>
 			key === "seat" && TABLE_REASONS.has(reason.code) ? { label: t("pickTable"), onPress } : null,
 		[t],
 	);

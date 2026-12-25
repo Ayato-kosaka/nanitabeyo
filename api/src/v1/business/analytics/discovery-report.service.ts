@@ -147,6 +147,15 @@ export class DiscoveryReportService {
       }));
   }
 
+  /** 期間の日ごとの数。isComplete は、すべての日の集計が残っているとき */
+  async counts(
+    restaurantId: string,
+    span: Span,
+  ): Promise<{ days: DiscoveryDay[]; isComplete: boolean }> {
+    const rows = await this.days(restaurantId, span);
+    return { days: daysOf(span, rows), isComplete: rows.length === daysIn(span) };
+  }
+
   private days(restaurantId: string, span: Span): Promise<DayRow[]> {
     return this.transaction.db.$queryRaw<DayRow[]>`
       SELECT met.date::text AS date, ${DAILY}, met.hourly_impressions AS hourly,

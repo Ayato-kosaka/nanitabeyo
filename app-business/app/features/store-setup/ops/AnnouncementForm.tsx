@@ -12,10 +12,11 @@ import {
 	Field,
 	FormStack,
 	IconButton,
+	Input,
+	List,
 	RadioList,
 	showToast,
 	Textarea,
-	TextInput,
 	useDebounced,
 } from "../../../ui";
 import { useSettingsSend } from "../api";
@@ -81,7 +82,7 @@ export function AnnouncementForm() {
 			<FormError text={error} />
 			<FormStack>
 				<Field label={t("name")} error={missing.title}>
-					<TextInput value={title} maxLength={60} onChange={(event) => setTitle(event.target.value)} />
+					<Input value={title} maxLength={60} onChange={(event) => setTitle(event.target.value)} />
 				</Field>
 				<Field label={t("body")} hint={t("bodyHint")} error={missing.body}>
 					<Textarea rows={6} value={body} maxLength={1000} onChange={(event) => setBody(event.target.value)} />
@@ -159,7 +160,7 @@ function Targets({
 				/>
 			</Field>
 			{targets.length > 0 && (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{targets.map((target) => (
 						<li key={target.id} className="flex min-h-tap items-center justify-between gap-2 pl-3">
 							<span className="text-body font-semibold [overflow-wrap:anywhere]">{target.name}</span>
@@ -170,7 +171,7 @@ function Targets({
 							</IconButton>
 						</li>
 					))}
-				</ul>
+				</List>
 			)}
 		</div>
 	);

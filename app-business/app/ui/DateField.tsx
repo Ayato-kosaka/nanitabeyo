@@ -6,6 +6,7 @@ import { useLocale, useT } from "../lib/i18n";
 import { addDays, dayOfWeek, formatDate, formatMinute, formatMonth, weekdayNames } from "../lib/time";
 import { IconButton } from "./Button";
 import { Select, type Option } from "./Choice";
+import { filterButton } from "./FilterBar";
 import { uiMessages } from "./messages";
 
 const monthStart = (date: string) => `${date.slice(0, 7)}-01`;
@@ -121,26 +122,44 @@ export function DateField({
 	value: string;
 	today: string;
 	onChange: (date: string) => void;
-	/** title は台帳の上の帯の大きさ */
-	size?: "m" | "title";
+	/** s = 条件の行、title = 台帳の日付 */
+	size?: "s" | "m" | "title";
 	isDisabled?: (date: string) => boolean;
 }) {
 	const t = useT(uiMessages);
 	const locale = useLocale();
 	const [isOpen, setIsOpen] = useState(false);
-	return (
-		<div className="flex items-center gap-0.5">
-			<IconButton label={t("previousDay")} onClick={() => onChange(addDays(value, -1))}>
-				<ChevronLeft aria-hidden className="size-5" />
+	const isSmall = size === "s";
+	const step = (label: string, days: number, icon: ReactNode) =>
+		isSmall ? (
+			<button
+				type="button"
+				aria-label={label}
+				onClick={() => onChange(addDays(value, days))}
+				className={cx(filterButton, "min-w-control-s justify-center px-0!")}>
+				{icon}
+			</button>
+		) : (
+			<IconButton label={label} onClick={() => onChange(addDays(value, days))}>
+				{icon}
 			</IconButton>
+		);
+	const arrow = { "aria-hidden": true, className: isSmall ? "size-4" : "size-5" } as const;
+	return (
+		<div className={cx("flex items-center", isSmall ? "gap-1.5" : "gap-0.5")}>
+			{step(t("previousDay"), -1, <ChevronLeft {...arrow} />)}
 			<Popover.Root open={isOpen} onOpenChange={setIsOpen}>
 				<Popover.Trigger
 					aria-label={`${formatDate(value, locale)} ${t("openCalendar")}`}
-					className={cx(
-						"inline-flex min-h-tap items-center gap-2 rounded-m px-2 whitespace-nowrap hover-fine:bg-surface-2",
-						size === "title" ? "text-title font-bold" : "text-body font-semibold",
-					)}>
-					<CalendarDays aria-hidden className="size-5 text-ink-3" strokeWidth={1.75} />
+					className={
+						isSmall
+							? cx(filterButton, "font-medium")
+							: cx(
+									"inline-flex min-h-tap items-center gap-2 rounded-m px-2 whitespace-nowrap hover-fine:bg-surface-2",
+									size === "title" ? "text-title font-bold" : "text-body font-semibold",
+								)
+					}>
+					<CalendarDays aria-hidden className={cx("text-ink-3", isSmall ? "size-4" : "size-5")} strokeWidth={1.75} />
 					{formatDate(value, locale)}
 				</Popover.Trigger>
 				<Popover.Portal>
@@ -161,14 +180,16 @@ export function DateField({
 					</Popover.Content>
 				</Popover.Portal>
 			</Popover.Root>
-			<IconButton label={t("nextDay")} onClick={() => onChange(addDays(value, 1))}>
-				<ChevronRight aria-hidden className="size-5" />
-			</IconButton>
+			{step(t("nextDay"), 1, <ChevronRight {...arrow} />)}
 			{value !== today && (
 				<button
 					type="button"
 					onClick={() => onChange(today)}
-					className="min-h-tap rounded-m px-3 text-body font-semibold text-ink-2 hover-fine:bg-surface-2">
+					className={
+						isSmall
+							? filterButton
+							: "min-h-tap rounded-m px-3 text-body font-semibold text-ink-2 hover-fine:bg-surface-2"
+					}>
 					{t("today")}
 				</button>
 			)}

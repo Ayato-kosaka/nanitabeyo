@@ -4,7 +4,7 @@ import { defineMessages } from "../../../lib/i18n";
 
 export const hoursMessages = defineMessages(
 	{
-		lead: "店舗の営業時間です。店舗ページの表示と、ネット予約の受付時間に使います。",
+		lead: "店舗の営業時間です。店舗ページの表示と、ネット予約の受付時間に使用します。",
 		week: "曜日ごとの時間",
 		closed: "休業",
 		open: "営業する",
@@ -41,14 +41,14 @@ export const hoursMessages = defineMessages(
 		periodName: "名称",
 		periodDays: "曜日",
 		periodStart: "受付開始",
-		periodEnd: "終了",
+		periodEnd: "受付終了",
 		periodLast: "最終入店",
-		periodWeb: "ネットで受ける",
+		periodWeb: "ネット予約を受け付ける",
 		addPeriod: "時間帯を追加する",
 		removePeriod: "{name} を削除",
-		newPeriod: "夜",
-		source: "現在の時間は「{source}」の値です。違う場合は変更してください。保存すると、店舗が登録した値になります。",
-		noHours: "営業時間が登録されていません。近いものを選択すると、下の表に入力されます。",
+		newPeriod: "ディナー",
+		source: "現在の時間は「{source}」の値です。異なる場合は変更してください。保存すると、店舗が登録した値になります。",
+		noHours: "営業時間が登録されていません。近い営業形態を選択すると、下の表に入力されます。",
 		notPublic: "本人確認が完了するまで、お客様には表示されません。",
 		startFrom: "営業形態から入力する",
 		closedDays: "定休日",
@@ -68,8 +68,8 @@ export const hoursMessages = defineMessages(
 	},
 );
 export const patternMessages = defineMessages<HoursPattern>({
-	night: "夜のみ",
-	lunch_and_night: "昼と夜",
+	night: "ディナーのみ",
+	lunch_and_night: "ランチとディナー",
 	all_day: "通し営業",
 });
 export const problemMessages = defineMessages<HoursProblem>({

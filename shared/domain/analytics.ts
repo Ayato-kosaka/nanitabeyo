@@ -171,6 +171,14 @@ const MANY_NO_SHOW = { groups: 2, percent: 5 };
 const WEAK_DAY = { share: 0.7, usualPeople: 8 };
 const FEW_PHOTOS = 5;
 
+/** 予約がいつもより少ない日。差の大きい順。週間レポートとホームが同じ基準で示す */
+export const weakDays = <Day extends { date: string; people: number; usualPeople: number }>(
+	days: readonly Day[],
+): Day[] =>
+	days
+		.filter((day) => day.usualPeople >= WEAK_DAY.usualPeople && day.people < day.usualPeople * WEAK_DAY.share)
+		.sort((a, b) => b.usualPeople - b.people - (a.usualPeople - a.people) || (a.date < b.date ? -1 : 1));
+
 /**
  * 条件を満たす対応を、優先の高い順にすべて返す。画面は根拠の数値の下に、1 つの面につき 1 件だけを出す。
  * 順番は «売上を逃している度合い» で決める: 受付が止まっている → 断っている → 来ない → 空いている → 見つけにくい。
@@ -196,9 +204,7 @@ export function weekActions(facts: WeekFacts): WeekAction[] {
 	if (noShow.groups >= MANY_NO_SHOW.groups && noShowRate >= MANY_NO_SHOW.percent) {
 		actions.push({ kind: "reduce_no_show", ...noShow });
 	}
-	const weakest = facts.upcoming
-		.filter((day) => day.usualPeople >= WEAK_DAY.usualPeople && day.people < day.usualPeople * WEAK_DAY.share)
-		.sort((a, b) => b.usualPeople - b.people - (a.usualPeople - a.people) || (a.date < b.date ? -1 : 1))[0];
+	const [weakest] = weakDays(facts.upcoming);
 	if (weakest) actions.push({ kind: "fill_day", ...weakest, hasCoupon: facts.hasCoupon });
 	if (facts.isLinked && !facts.hasMenu) actions.push({ kind: "publish_menu" });
 	if (facts.isLinked && facts.photoCount < FEW_PHOTOS) {

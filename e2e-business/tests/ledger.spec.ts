@@ -26,8 +26,8 @@ test("予約を入れて、動かして、お通しして、帰すまで @smoke"
 	await move();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
 
-	await ledger.press(GUEST.name, "お通しする");
-	await expect(page.getByTestId("panel-status")).toHaveText("来店中");
+	await ledger.press(GUEST.name, "着席");
+	await expect(page.getByTestId("panel-status")).toHaveText("着席中");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
 
 	await ledger.press(GUEST.name, "退店");
@@ -68,7 +68,7 @@ test("キーボードだけで、入れて詳細を開いて閉じられる", as
 	const add = page.getByRole("button", { name: "予約を登録する" });
 	await add.focus();
 	await page.keyboard.press("Enter");
-	const form = page.getByRole("dialog", { name: "予約を登録する" });
+	const form = page.getByRole("dialog", { name: "予約の登録" });
 	await expect(form).toBeVisible();
 	await form.getByLabel("お名前").focus();
 	await page.keyboard.type("Ximena Quispe-Huamán");

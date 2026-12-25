@@ -13,11 +13,11 @@ import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatMinute, weekdayNames } from "../../lib/time";
 import { useToday } from "../../offline";
-import { useIsPhone } from "../ledger/useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 import { sourceMessages } from "../ledger/messages";
 import { BreakdownPanel } from "./BreakdownTable";
 import { ChartPanel } from "./ChartPanel";
-import { CompareMenu, FilterBar, FilterMenu, PeriodMenu, Updated, useFilters } from "./Filters";
+import { CompareMenu, FilterBar, FilterMenu, PeriodMenu, useFilters } from "./Filters";
 import { shortSpan, spanText, useFigures, useStamp, useStoreLink, type Figures } from "./format";
 import { HEAT_VALUES, HeatGrid } from "./HeatGrid";
 import { analyticsMessages, reservationStatsMessages } from "./messages";
@@ -98,7 +98,7 @@ export function ReservationStatsView() {
 	const body = (rows: number, height: number, show: (report: ReservationReport) => ReactNode) =>
 		failure ? <Failure {...failure} height={height} /> : report ? show(report) : <Loading rows={rows} />;
 	return (
-		<Frame title={t("title")}>
+		<Frame title={t("title")} lead={t("lead")} updated={!!report && stamp(report.generatedMs)}>
 			<FilterBar
 				more={
 					<>
@@ -131,7 +131,6 @@ export function ReservationStatsView() {
 				}
 				aside={
 					<>
-						{report && <Updated>{common("updated", { at: stamp(report.generatedMs) })}</Updated>}
 						{exports && (
 							<ActionLink to={`${exports}?from=${period.from}&to=${period.to}`}>{common("export")}</ActionLink>
 						)}
