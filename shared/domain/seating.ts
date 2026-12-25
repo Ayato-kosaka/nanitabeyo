@@ -93,10 +93,12 @@ export type SeatingLimits = {
  * 数理最適化ソルバー（1 件 2 秒まで）の 266 / 257 / 254 名と並ぶ。4 や 6 に増やしても受け入れは
  * 増えず、1 件あたり 5〜10ms が 25〜140ms になり、店が見る差分だけが増えた。
  *
- * #2298 【性能】手数の上限は、入る時刻を «調べ切れなかった» と答えないための値。混む日の模擬データで
- * すべての席を調べ終えるまでの手数は、60 卓で最大 7,000、100 卓で 19,000、150 卓で 32,000 だった。
- * 100,000 は 150 卓の約 3 倍で、上限に達するのは応答が 1 秒に近づく規模（300 卓前後）だけになる。
+ * #2298 【性能】手数の上限は、入る時刻を «調べ切れなかった» と答えないための値。混む日の模擬データ（4 名卓は
+ * 2 卓ずつ連結）で、調べ終えるまでの手数は、150 卓で最大 600、300 卓とカウンター 30 席で 5,000 だった。
  * カウンターから退いてもらう組み合わせは、500 席・同時に 150 組でも 11,000 通りで、上限の中に収まる。
+ *
+ * 【対象の規模】応答時間を確かめているのは、200 卓とカウンター 30 席まで（ledger/__tests__/speed.test.ts）。
+ * 300 卓でも答えは変わらないが、満席に近い日の 1 日ぶんの空席の一覧は 200 卓の約 2 倍の時間がかかる。
  */
 export const DEFAULT_SEATING_LIMITS: SeatingLimits = { maxMoves: 2, maxSteps: 100_000 };
 
@@ -157,7 +159,7 @@ type Candidate = {
 	/** 席数で数える席だけ。だれかが座り始める時刻ごとの、座っている人数 */
 	crowd: readonly Crowd[];
 	/** 席数で数える席だけ。退いてもらう組み合わせを、動かせる数ごとに覚えておく（departuresFromShared） */
-	departures: Map<string, readonly Item[][]>;
+	departures?: Map<string, readonly Item[][]>;
 };
 type Crowd = { atMs: number; seats: number };
 type Candidates = {
@@ -168,6 +170,12 @@ type Candidates = {
 	/** 予約の ID → その予約が使っている席 */
 	byOccupant: ReadonlyMap<string, readonly Candidate[]>;
 };
+
+/**
+ * 1 組目の行き先。swap は、1 組目が居た卓のほかに行き先の無い 2 組目。その卓には入れる予約が座るので、
+ * 2 組目の時間が入れる予約と重なれば、この席は使えない
+ */
+type Relay = { candidate: Candidate; swap?: Item };
 
 /** 1 回の探索の途中経過。卓の状態（occupants・placed）は書き換えず、差分だけをここに持つ */
 type Trial = {
@@ -184,6 +192,8 @@ const overlaps = (a: { startMs: number; endMs: number }, b: { startMs: number; e
 	a.startMs < b.endMs && b.startMs < a.endMs;
 
 const REQUEST_ID = "\u0000request";
+const NOBODY: ReadonlySet<string> = new Set();
+const NONE: readonly never[] = [];
 /** これより長い空き時間は、どれも «次の組がゆっくり入れる» ので同じとみなす */
 const LONG_GAP_MS = 4 * 3_600_000;
 
@@ -198,8 +208,12 @@ export class SeatingPlan {
 	private readonly placed = new Map<string, { item: Item; tableIds: readonly string[] }>();
 	private readonly optionsByNeed = new Map<string, readonly RankedOption[]>();
 	private readonly optionsByAllowed = new WeakMap<ReadonlySet<string>, Map<string, readonly RankedOption[]>>();
-	/** 置いてある予約ごとの candidatesOf の答え。卓の状態を変えたら捨てる */
+	/** 卓の ID → その卓を使う席（連結を含む） */
+	private readonly optionsByTable = new Map<string, SeatOption[]>();
+	/** 置いてある予約ごとの candidatesOf・relaysOf・hasRoom の答え。卓の状態を変えたら捨てる */
 	private readonly candidatesById = new Map<string, Candidates>();
+	private readonly relaysById = new Map<string, readonly Relay[]>();
+	private readonly roomById = new Map<string, boolean>();
 
 	constructor(input: {
 		tables: readonly SeatingTable[];
@@ -209,6 +223,13 @@ export class SeatingPlan {
 	}) {
 		this.tables = new Map(input.tables.map((table) => [table.id, table]));
 		this.options = buildSeatOptions(input.tables, input.groups);
+		for (const option of this.options) {
+			for (const id of option.tableIds) {
+				const known = this.optionsByTable.get(id);
+				if (known) known.push(option);
+				else this.optionsByTable.set(id, [option]);
+			}
+		}
 		this.blocks = input.blocks ?? [];
 		for (const booking of input.bookings) {
 			if (booking.tableIds.length === 0) continue;
@@ -227,7 +248,7 @@ export class SeatingPlan {
 
 	/** 誰も動かさずにそのまま使える卓の数。«残りわずか» の表示と、店のための取り置きの判定に使う */
 	countOpen(request: SeatingRequest): number {
-		const item: Item = { id: REQUEST_ID, isFixed: false, ...request };
+		const item: Item = { ...request, id: REQUEST_ID, isFixed: false };
 		const trial = newTrial(0);
 		return this.candidatesOf(item).open.filter(
 			(candidate) => candidate.option.tableIds.length === 1 && this.departuresFor(item, candidate, 0, trial).length > 0,
@@ -236,7 +257,7 @@ export class SeatingPlan {
 
 	/** 状態は変えずに、入るかどうかと、入れるために動かすものを返す */
 	tryPlace(request: SeatingRequest, limits: SeatingLimits = DEFAULT_SEATING_LIMITS): PlacementResult {
-		const item: Item = { id: REQUEST_ID, isFixed: false, ...request };
+		const item: Item = { ...request, id: REQUEST_ID, isFixed: false };
 		if (this.eligible(item).length === 0) return { ok: false, reason: "no_table_for_party" };
 		const trial = newTrial(limits.maxSteps);
 		trial.lifted.add(item.id);
@@ -343,17 +364,122 @@ export class SeatingPlan {
 	): boolean {
 		if (!candidates) return true;
 		const [item, ...rest] = pending;
-		for (const candidate of movesLeft > 0 ? candidates.all : vacatedOf(candidates, trial.lifted)) {
+		for (const candidate of this.worthTrying(item, candidates, movesLeft, trial, rest.length === 0)) {
 			if (trial.steps-- <= 0) return false;
 			for (const leaving of this.departuresFor(item, candidate, movesLeft, trial)) {
 				trial.seated.set(item.id, { item, tableIds: candidate.option.tableIds });
 				for (const other of leaving) trial.lifted.add(other.id);
-				if (this.search([...leaving, ...rest], movesLeft - leaving.length, trial)) return true;
+				const left = movesLeft - leaving.length;
+				const canGoOn = left > 0 || leaving.every((other) => this.canSettle(other, trial.lifted, trial.seated));
+				if (canGoOn && this.search([...leaving, ...rest], left, trial)) return true;
 				for (const other of leaving) trial.lifted.delete(other.id);
 				trial.seated.delete(item.id);
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * これから調べる席。入らないと分かっている席は、探す前に外す（使う順は変えない）。
+	 *
+	 * #2298 【性能】«1 組目を移す → 移った先の 2 組目も移す» を卓の組み合わせの数だけ調べると、卓数の 2 乗の手数になり、
+	 * 連結のある 150 卓の店舗では 1 日ぶんの空席の一覧に 0.4 秒を超えた。混む日は、2 組目の行き先がほとんど無い。
+	 */
+	private worthTrying(
+		item: Item,
+		candidates: Candidates,
+		movesLeft: number,
+		{ lifted, seated }: Trial,
+		isLast: boolean,
+	): readonly Candidate[] {
+		if (movesLeft === 0) return vacatedOf(candidates, lifted);
+		// 離れた予約がこの 1 組だけのとき（lifted は、入れる予約とこの組）に限り、前に調べた答えを使える
+		if (movesLeft > 1 || !isLast || lifted.size !== 2 || !this.placed.has(item.id)) return candidates.all;
+		const request = seated.get(REQUEST_ID)!.item;
+		return this.relaysOf(item, candidates).flatMap(({ candidate, swap }) =>
+			swap && overlaps(swap, request) ? [] : [candidate],
+		);
+	}
+
+	/** 1 組目の行き先のうち、そこにいる 2 組目にも行き先がある席。同じ日のほかの時刻でも使い回す */
+	private relaysOf(item: Item, { all }: Candidates): readonly Relay[] {
+		const known = this.relaysById.get(item.id);
+		if (known) return known;
+		const own = this.placed.get(item.id)!.tableIds;
+		const isOnOneTable = own.length === 1 && !this.tables.get(own[0])?.isShared;
+		const seat = { item, tableIds: NONE as readonly string[] };
+		const seated = new Map([[item.id, seat]]);
+		const found: Relay[] = [];
+		for (const candidate of all) {
+			const { option, occupants } = candidate;
+			if (option.isShared || occupants.length === 0) found.push({ candidate });
+			if (option.isShared || occupants.length !== 1) continue;
+			const [next] = occupants;
+			seat.tableIds = option.tableIds;
+			if (this.canSettle(next, new Set([next.id]), seated)) found.push({ candidate });
+			else if (this.canSettle(next, new Set([next.id, item.id]), seated)) {
+				found.push({ candidate, swap: isOnOneTable ? next : undefined });
+			}
+		}
+		this.relaysById.set(item.id, found);
+		return found;
+	}
+
+	/**
+	 * この予約が、これ以上だれも移さずに座れる席があるか。離れた予約（lifted）の席も、空いた席として見る。
+	 * 無いと言い切れるときだけ false を返す（席数で数える席は、この探索で座った組を数えない）。
+	 */
+	canSettle(item: Item, lifted: ReadonlySet<string>, seated: Trial["seated"]): boolean {
+		if (this.hasRoom(item)) return true;
+		for (const id of lifted) {
+			for (const tableId of this.placed.get(id)?.tableIds ?? NONE) {
+				// 使えなくなった卓に残っている予約もある
+				for (const option of this.optionsByTable.get(tableId) ?? NONE) {
+					if (!option.isShared && isTaken(option, item, seated)) continue;
+					if (this.isUsable(option, item) && this.isFree(option, item, lifted)) return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** だれも移さなくても、いまの席のほかに空いている席があるか */
+	private hasRoom(item: Item): boolean {
+		const known = this.roomById.get(item.id);
+		if (known !== undefined) return known;
+		const own = this.placed.get(item.id)?.tableIds ?? NONE;
+		const found = this.eligible(item).some(
+			({ option }) =>
+				!own.some((id) => option.tableIds.includes(id)) &&
+				this.isUsable(option, item) &&
+				this.isFree(option, item, NOBODY),
+		);
+		this.roomById.set(item.id, found);
+		return found;
+	}
+
+	/** 席の条件に合い、止めた時間と重ならず、いまと同じカウンターではない席か */
+	private isUsable(option: SeatOption, item: Item): boolean {
+		return (
+			fitsParty(option, item) &&
+			!(option.isShared && this.placed.get(item.id)?.tableIds.includes(option.tableIds[0])) &&
+			!this.blocks.some(
+				(block) => overlaps(block, item) && (block.tableId === null || option.tableIds.includes(block.tableId)),
+			)
+		);
+	}
+
+	/** 離れた予約（lifted）を除くと、その時間に空いている席か。席数で数える席は、残りの席数で見る */
+	private isFree(option: SeatOption, item: Item, lifted: ReadonlySet<string>): boolean {
+		const stays = (other: Item) => overlaps(other, item) && other.id !== item.id && !lifted.has(other.id);
+		if (option.isShared) {
+			const staying = [...(this.occupants.get(option.tableIds[0]) ?? [])].filter(stays);
+			return crowdOf(staying, item).every(({ seats }) => seats + item.partySize <= option.maxParty);
+		}
+		for (const tableId of option.tableIds) {
+			for (const other of this.occupants.get(tableId) ?? NONE) if (stays(other)) return false;
+		}
+		return true;
 	}
 
 	/**
@@ -370,15 +496,12 @@ export class SeatingPlan {
 			if (leaving.length === movesLeft || !canMove(other)) return [];
 			leaving.push(other);
 		}
-		for (const { item: other, tableIds } of trial.seated.values()) {
-			if (overlaps(other, item) && tableIds.some((id) => option.tableIds.includes(id))) return [];
-		}
-		return [leaving.sort(byFewestOptions)];
+		return isTaken(option, item, trial.seated) ? [] : [leaving.sort(byFewestOptions)];
 	}
 
 	/**
 	 * #2298 【設計】カウンターは席数で数えるので、足りない席数が空く «最も少ない組» を選ぶ。退いた組は
-	 * テーブル席だけを探す（candidatesOf）。カウンターの中の移動は、空く席数が変わらないため行わない。
+	 * テーブル席と、別のカウンターを探す。同じカウンターの中の移動は、空く席数が変わらないため行わない（isUsable）。
 	 *
 	 * 【性能】座っている人数は席ごとに 1 度だけ数え（crowd）、組み合わせは席が足りない時刻だけで判定する。
 	 * 席数の多いカウンターには同じ時間に数十組が座るので、組み合わせごとに全員を数え直すと、1 日ぶんの空席の
@@ -391,7 +514,8 @@ export class SeatingPlan {
 		trial: Trial,
 		canMove: (other: Item) => boolean,
 	): readonly Item[][] {
-		const { option, departures } = candidate;
+		const { option } = candidate;
+		const departures = (candidate.departures ??= new Map<string, readonly Item[][]>());
 		const isHere = ({ item: other, tableIds }: { item: Item; tableIds: readonly string[] }) =>
 			tableIds.includes(option.tableIds[0]) && overlaps(other, item);
 		const settled = [...trial.seated.values()].filter(isHere).map(({ item: other }) => other);
@@ -421,18 +545,13 @@ export class SeatingPlan {
 	private candidatesOf(item: Item): Candidates {
 		const cached = this.candidatesById.get(item.id);
 		if (cached) return cached;
-		const own = this.placed.get(item.id)?.tableIds ?? [];
-		const isFromShared = own.length > 0 && own.every((id) => this.tables.get(id)?.isShared);
-		const blocks = this.blocks.filter((block) => overlaps(block, item));
-		const closed = new Set(blocks.map((block) => block.tableId));
 		const all: Candidate[] = [];
-		for (const { option, rank } of closed.has(null) ? [] : this.eligible(item)) {
-			if (isFromShared && option.isShared) continue;
-			if (option.tableIds.some((id) => closed.has(id))) continue;
+		for (const { option, rank } of this.eligible(item)) {
+			if (!this.isUsable(option, item)) continue;
 			const occupants = this.occupantsOf(option, item);
 			if (!option.isShared && occupants.some((other) => other.isFixed)) continue;
-			const crowd = option.isShared ? crowdOf(occupants, item) : [];
-			all.push({ option, rank, gapMs: this.gapOf(option, item), occupants, crowd, departures: new Map() });
+			const crowd = option.isShared ? crowdOf(occupants, item) : NONE;
+			all.push({ option, rank, gapMs: this.gapOf(option, item), occupants, crowd });
 		}
 		all.sort(inOrder);
 		const byOccupant = new Map<string, Candidate[]>();
@@ -452,13 +571,15 @@ export class SeatingPlan {
 
 	/** 同じ時間にその席を使っている予約（自分を除く） */
 	private occupantsOf(option: SeatOption, item: Item): readonly Item[] {
-		const found: Item[] = [];
+		let found: Item[] | null = null;
 		for (const tableId of option.tableIds) {
-			for (const other of this.occupants.get(tableId) ?? []) {
-				if (overlaps(other, item) && other.id !== item.id && !found.includes(other)) found.push(other);
+			for (const other of this.occupants.get(tableId) ?? NONE) {
+				if (!overlaps(other, item) || other.id === item.id) continue;
+				if (!found) found = [other];
+				else if (!found.includes(other)) found.push(other);
 			}
 		}
-		return found;
+		return found ?? NONE;
 	}
 
 	/**
@@ -470,7 +591,7 @@ export class SeatingPlan {
 		let total = 0;
 		for (const tableId of option.tableIds) {
 			let gap = LONG_GAP_MS;
-			for (const other of this.occupants.get(tableId) ?? []) {
+			for (const other of this.occupants.get(tableId) ?? NONE) {
 				if (other.id === item.id) continue;
 				if (other.endMs <= item.startMs) gap = Math.min(gap, item.startMs - other.endMs);
 				else if (item.endMs <= other.startMs) gap = Math.min(gap, other.startMs - item.endMs);
@@ -497,13 +618,7 @@ export class SeatingPlan {
 			a.priority - b.priority;
 		let rank = 0;
 		const result = this.options
-			.filter(
-				(option) =>
-					option.minParty <= item.partySize &&
-					item.partySize <= option.maxParty &&
-					(item.seatTypeId === null || option.seatTypeIds.every((id) => id === item.seatTypeId)) &&
-					(!item.allowedTableIds || option.tableIds.every((id) => item.allowedTableIds!.has(id))),
-			)
+			.filter((option) => fitsParty(option, item))
 			.sort(byWaste)
 			.map((option, i, sorted) => {
 				if (i > 0 && byWaste(sorted[i - 1], option) !== 0) rank += 1;
@@ -520,16 +635,37 @@ export class SeatingPlan {
 			set.add(item);
 		}
 		this.placed.set(item.id, { item, tableIds });
+		this.forget();
+	}
+
+	private forget(): void {
 		this.candidatesById.clear();
+		this.relaysById.clear();
+		this.roomById.clear();
 	}
 
 	private take(id: string): void {
 		const { item, tableIds } = this.placed.get(id)!;
 		for (const tableId of tableIds) this.occupants.get(tableId)!.delete(item);
 		this.placed.delete(id);
-		this.candidatesById.clear();
+		this.forget();
 	}
 }
+
+/** この探索で先に決めた組が、同じ時間にその卓を使うか */
+function isTaken({ tableIds }: SeatOption, item: Item, seated: Trial["seated"]): boolean {
+	for (const other of seated.values()) {
+		if (overlaps(other.item, item) && other.tableIds.some((id) => tableIds.includes(id))) return true;
+	}
+	return false;
+}
+
+/** 人数・席種・使ってよい卓の条件に合う席か */
+const fitsParty = (option: SeatOption, { partySize, seatTypeId, allowedTableIds }: Item) =>
+	option.minParty <= partySize &&
+	partySize <= option.maxParty &&
+	(seatTypeId === null || option.seatTypeIds.every((id) => id === seatTypeId)) &&
+	(!allowedTableIds || option.tableIds.every((id) => allowedTableIds.has(id)));
 
 const inOrder = (a: Candidate, b: Candidate) =>
 	a.rank - b.rank || a.gapMs - b.gapMs || compare(a.option.key, b.option.key);

@@ -151,12 +151,74 @@ test("カウンターが埋まっていれば、カウンターの予約をテ�
 	assert.deepEqual(place(counter({ seatTypeId: "counter" })), { ok: false, reason: "full" });
 });
 
-test("カウンターから別のカウンターへは移さない", () => {
-	const plan = new SeatingPlan({
-		tables: [table("C1", 4, { isShared: true }), table("C2", 2, { isShared: true })],
-		bookings: [booking("a", 2, 18, 20, ["C1"])],
+test("カウンターが複数ある店舗では、別のカウンターへ移しても受ける", () => {
+	// どちらのカウンターも 4 席に 2 名。空席は合わせて 4 席あり、1 組が移れば 4 名が並んで座れる
+	const place = (extra: Partial<SeatingBooking> = {}) =>
+		new SeatingPlan({
+			tables: ["C1", "C2"].map((id) => table(id, 4, { isShared: true })),
+			bookings: [booking("a", 2, 18, 20, ["C1"], extra), booking("b", 2, 18, 20, ["C2"], extra)],
+		}).tryPlace(ask(4, 18, 20));
+	assert.deepEqual(place(), {
+		ok: true,
+		tableIds: ["C1"],
+		moves: [{ bookingId: "a", from: ["C1"], to: ["C2"] }],
 	});
-	assert.deepEqual(plan.tryPlace(ask(3, 18, 20)), { ok: false, reason: "full" });
+	assert.deepEqual(place({ isFixed: true }), { ok: false, reason: "full" });
+});
+
+test("カウンターが複数ある店舗でも、移す予約が 2 件までのすべての組み合わせを試した答えと同じ", () => {
+	const next = randomOf(11);
+	const pick = <T>(items: readonly T[]): T => items[next(items.length)];
+	const counts = { open: 0, toCounter: 0, toTable: 0, full: 0 };
+	for (let round = 0; round < 800; round++) {
+		const tables = [
+			...["C1", "C2"].map((id) => table(id, 3 + next(5), { isShared: true })),
+			...Array.from({ length: next(3) }, (_, i) => table(`T${i}`, pick([2, 4]))),
+		];
+		const seats: SeatingBooking[] = [];
+		const fits = (all: readonly SeatingBooking[]) => {
+			try {
+				assertSeated(tables, all);
+				return all.every((b) => b.partySize <= tables.find(({ id }) => id === b.tableIds[0])!.maxParty);
+			} catch {
+				return false;
+			}
+		};
+		for (let i = 0; i < 9; i++) {
+			const from = 17 + next(6) / 2;
+			const on = pick(tables).id;
+			const one = booking(`b${i}`, 1 + next(4), from, from + pick([1, 1.5, 2]), [on], { isFixed: next(5) === 0 });
+			if (fits([...seats, one])) seats.push(one);
+		}
+		const from = 17 + next(6) / 2;
+		const request = ask(2 + next(5), from, from + pick([1, 1.5, 2]));
+		const seatedAt = (one: SeatingBooking) => tables.map(({ id }) => ({ ...one, tableIds: [id] }));
+		const wanted = seatedAt({ ...request, id: "new", tableIds: [], isFixed: false });
+		const movable = seats.filter(({ isFixed }) => !isFixed);
+		/** 移す予約の組（0 件・1 件・2 件）と、その行き先のすべて */
+		const sets = [
+			[[]],
+			movable.map((a) => [a]),
+			movable.flatMap((a, i) => movable.slice(i + 1).map((b) => [a, b])),
+		] as SeatingBooking[][][];
+		const least = sets.findIndex((ones) =>
+			ones.some((leaving) => {
+				const staying = seats.filter((one) => !leaving.includes(one));
+				let plans = wanted.map((one) => [...staying, one]).filter(fits);
+				for (const one of leaving)
+					plans = plans.flatMap((plan) => seatedAt(one).map((to) => [...plan, to])).filter(fits);
+				return plans.length > 0;
+			}),
+		);
+		const answer = new SeatingPlan({ tables, bookings: seats }).tryPlace(request);
+		assert.equal(answer.ok ? answer.moves.length : -1, least, JSON.stringify({ tables, seats, request }));
+		if (!answer.ok) counts.full += 1;
+		else if (answer.moves.length === 0) counts.open += 1;
+		else if (answer.moves.some(({ from: [a], to: [b] }) => a[0] === "C" && b[0] === "C")) counts.toCounter += 1;
+		else counts.toTable += 1;
+	}
+	// 別のカウンターへ移る例と、満席の例が、どちらも十分な数だけ出ている
+	assert.ok(counts.toCounter > 60 && counts.full > 100, JSON.stringify(counts));
 });
 
 test("カウンターから退いてもらう組み合わせも、探索の上限に数える", () => {
@@ -194,6 +256,23 @@ test("60 卓を超える店舗でも、入る時刻を «調べ切れなかっ�
 			{ bookingId: "on-B20", from: ["B20"], to: ["Z"] },
 		],
 	});
+});
+
+test("連結とカウンターのある 300 卓の混んだ日でも、入る時刻を «調べ切れなかった» と答えない", () => {
+	const plan = new SeatingPlan({ ...mockStore(150, 150, 30), bookings: [] });
+	for (const request of mockDay(1_100, 0, 2)) {
+		const result = plan.tryPlace(request, { maxMoves: 0, maxSteps: 1_000 });
+		if (result.ok) plan.apply({ ...request, isFixed: false }, result);
+	}
+	const counts = { open: 0, moved: 0, full: 0, search_limit: 0, no_table_for_party: 0 };
+	for (const partySize of [2, 4, 6]) {
+		for (let i = 0; i < 19; i++) {
+			const result = plan.tryPlace(ask(partySize, 17 + i / 4, 19 + i / 4));
+			counts[!result.ok ? result.reason : result.moves.length > 0 ? "moved" : "open"] += 1;
+		}
+	}
+	assert.equal(counts.search_limit, 0, JSON.stringify(counts));
+	assert.ok(counts.moved > 0 && counts.full > 20, JSON.stringify(counts));
 });
 
 test("カウンターから退いてもらう組は、全部の組み合わせを数え直した答えと必ず同じ", () => {
@@ -381,10 +460,13 @@ test("ばらばらな 60 日ぶんで、重なり・固定の移動・定員超�
 	}
 });
 
-test("数えて «満席» と言い切る近道は、全部を試した答えと必ず同じ", () => {
+test("数えて «満席» と言い切る近道と、行き先の無い席を外す近道は、全部を試した答えと必ず同じ", () => {
 	class Exhaustive extends SeatingPlan {
 		override isPackedFor(): boolean {
 			return false;
+		}
+		override canSettle(): boolean {
+			return true;
 		}
 	}
 	let seed = 7;
@@ -410,10 +492,11 @@ test("数えて «満席» と言い切る近道は、全部を試した答え�
 				]
 			: [];
 		const blocks = random(4) ? [] : [{ tableId: pick(tables).id, startMs: 18 * HOUR, endMs: 19 * HOUR }];
-		// 店の人が重ねた組・小さい卓に無理に入れた組も混ぜる
+		// 店の人が重ねた組・小さい卓に無理に入れた組・使えなくなった卓（X）を含む組も混ぜる
 		const bookings = Array.from({ length: 1 + random(9) }, (_, i) => {
 			const from = 17 + random(8) / 2;
 			const on = random(5) || groups.length === 0 ? [pick(tables).id] : ["T0", "T1"];
+			if (random(9) === 0) on.push("X");
 			return booking(`b${i}`, 1 + random(6), from, from + pick([1, 1.5, 2]), on, {
 				isFixed: random(4) === 0,
 				isReluctant: random(4) === 0,
@@ -424,7 +507,7 @@ test("数えて «満席» と言い切る近道は、全部を試した答え�
 		const request = ask(1 + random(6), from, from + pick([1, 1.5, 2]), random(4) ? null : "table");
 		const input = { tables, groups, blocks, bookings };
 		const plan = new SeatingPlan(input);
-		const limits = { maxMoves: 3, maxSteps: 1_000_000 };
+		const limits = { maxMoves: 2 + (round % 2), maxSteps: 1_000_000 };
 		const answer = plan.tryPlace(request, limits);
 		assert.deepEqual(answer, new Exhaustive(input).tryPlace(request, limits), JSON.stringify({ input, request }));
 		if (answer.ok) counts.ok += 1;
