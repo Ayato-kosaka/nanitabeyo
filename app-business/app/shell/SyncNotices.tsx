@@ -1,7 +1,9 @@
+import { Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useExternalStore } from "../lib/externalStore";
-import { useT } from "../lib/i18n";
+import { useLocale, useT } from "../lib/i18n";
+import { formatPhone } from "../lib/phone";
 import { useStore } from "../lib/store";
 import { formatDateShort, formatTime } from "../lib/time";
 import { useLedger, useReasonText, useSubmit, type QueueItem } from "../offline";
@@ -65,14 +67,25 @@ function RejectedRow({ item }: { item: QueueItem }) {
 	const t = useT(shellMessages);
 	const ledger = useLedger();
 	const submit = useSubmit();
-	const { store } = useStore();
+	const { store, can } = useStore();
+	const locale = useLocale();
 	const reasonText = useReasonText();
 	const commandText = useCommandText();
 	const { state } = ledger.read(item.serviceDate);
+	// 登録できなかった予約は台帳に無い。お客様へ連絡して登録し直せるように、来店日時と電話番号をここに出す
+	const booking = item.command.type === "reservation.create" ? item.command : null;
+	const phone = can("guest:read_contact") ? booking?.details?.guestPhoneE164 : null;
 	return (
 		<li className="flex flex-col gap-2 py-3">
 			<div>
 				<p className="text-body font-semibold">{commandText(item.command, state)}</p>
+				{booking && (
+					<p>
+						{t("rejectedFor", {
+							when: `${formatDateShort(item.serviceDate, locale)} ${formatTime(booking.startMs, store.timeZone, store.dayEndHour)}`,
+						})}
+					</p>
+				)}
 				<p className="text-note text-ink-3">
 					{formatDateShort(item.serviceDate)} {formatTime(item.occurredMs, store.timeZone, store.dayEndHour)}{" "}
 					{item.actor.name}
@@ -81,7 +94,7 @@ function RejectedRow({ item }: { item: QueueItem }) {
 					<p className="text-note font-semibold text-danger">{reasonText(item.outcome.reason, state)}</p>
 				)}
 			</div>
-			<div className="flex gap-2">
+			<div className="flex flex-wrap gap-2">
 				<Button
 					onClick={async () => {
 						// 前の答えはサーバーに残っているので、同じ鍵では送れない。新しい操作として出し直す
@@ -97,6 +110,14 @@ function RejectedRow({ item }: { item: QueueItem }) {
 				<Button variant="quiet" onClick={() => void ledger.dismissRejected(item.mutationId)}>
 					{t("dismiss")}
 				</Button>
+				{phone && (
+					<a
+						href={`tel:${phone}`}
+						className="inline-flex min-h-tap items-center gap-2 px-2 font-semibold underline underline-offset-4">
+						<Phone aria-hidden className="size-4" />
+						{t("callGuest", { phone: formatPhone(phone) })}
+					</a>
+				)}
 			</div>
 		</li>
 	);

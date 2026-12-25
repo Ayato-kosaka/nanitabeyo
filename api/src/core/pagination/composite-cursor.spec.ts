@@ -73,6 +73,17 @@ describe('buildCursorFilter', () => {
     });
   });
 
+  it('古いものから並べる一覧では、条件と並び順の向きがそろう', () => {
+    const cursor = formatCompositeCursor(AT, 'row-5');
+    expect(buildCursorFilter(cursor, 'updated_at', 'asc')).toEqual({
+      OR: [{ updated_at: { gt: AT } }, { updated_at: AT, id: { gt: 'row-5' } }],
+    });
+    expect(buildCursorOrderBy('updated_at', 'asc')).toEqual([
+      { updated_at: 'asc' },
+      { id: 'asc' },
+    ]);
+  });
+
   it('列名を差し替えられる（updated_at 順の一覧用）', () => {
     expect(
       buildCursorFilter(formatCompositeCursor(AT, 'row-5'), 'updated_at'),

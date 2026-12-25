@@ -96,6 +96,7 @@ function Held({ visit }: { visit: HeldVisit }) {
 			<Notice tone="warn">{t(`reason_${visit.reason}`)}</Notice>
 			<Facts
 				items={[
+					{ label: t("reservationCode"), value: visit.reservationCode },
 					{ label: t("visitDate"), value: longDate(visit.serviceDate, "ja") },
 					{ label: t("party"), value: t("partyValue", { n: visit.partySize }) },
 					{

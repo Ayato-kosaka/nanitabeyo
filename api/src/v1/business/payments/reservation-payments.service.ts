@@ -36,7 +36,7 @@ import {
   toFacts,
   WAIVED,
 } from './payments.store';
-import { dueFee, FEE_CLAIM_MS, MIN_CHARGE_MINOR } from './settlement';
+import { dueFee, FEE_CLAIM_MS, hadMoney, MIN_CHARGE_MINOR } from './settlement';
 import { claimEndMs, Settlement } from './settlement.service';
 
 const LIVE_FEE = ['pending', 'requires_action', 'processing', 'succeeded'];
@@ -455,8 +455,6 @@ export function actionsOf(money: ReservationMoney): PaymentActions {
   };
 }
 
-const hadMoney = (main: PaymentRecord) =>
-  !['pending', 'requires_action', 'failed', 'cancelled'].includes(main.status);
 const toRow = (row: PaymentRecord): PaymentRow => ({
   id: row.id,
   purpose: row.purpose,

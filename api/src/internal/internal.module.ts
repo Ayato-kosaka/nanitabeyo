@@ -4,6 +4,7 @@
 //
 
 import { Module } from '@nestjs/common';
+import { InternalAdsModule } from './ads/internal-ads.module';
 import { InternalAlertsModule } from './alerts/internal-alerts.module';
 import { InternalBookingModule } from './booking/internal-booking.module';
 import { InternalDishesModule } from './dishes/dishes.module';
@@ -20,6 +21,7 @@ import { TranscoderWebhookModule } from './transcoder/transcoder-webhook.module'
 
 @Module({
   imports: [
+    InternalAdsModule,
     InternalAlertsModule,
     InternalBookingModule,
     InternalDishesModule,

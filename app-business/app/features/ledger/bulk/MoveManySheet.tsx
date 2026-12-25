@@ -1,15 +1,16 @@
-import { MAX_MOVE_MANY, planMoveMany, type PlannedMove } from "@shared/domain/ledger/bulk";
+import { MAX_MOVE_MANY, type MoveManyInput, type MoveManyPlan, type PlannedMove } from "@shared/domain/ledger/bulk";
 import { activeTables, minuteOf, reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { isOccupying } from "@shared/domain/reservationStatus";
 import { ArrowRight } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { formatMinute, formatTime } from "../../../lib/time";
 import { useReasonText } from "../../../offline";
 import { Button, Checkbox, ChipGroup, ChipMultiGroup, EmptyState, Field, Notice, Select, Sheet } from "../../../ui";
 import { uiMessages } from "../../../ui/messages";
+import { useComputed } from "../compute/useComputed";
 import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
@@ -18,6 +19,9 @@ import { bulkMessages } from "./messages";
 
 const SHIFTS = [15, 30, 45, 60, 90, 120, -15, -30, -60] as const;
 type Mode = "time" | "table";
+/** 開いた直後に描く行数。残りは続けて描く。何百件もある日でも、すぐに開く */
+const FIRST_ROWS = 12;
+const NO_PLAN: MoveManyPlan = { command: null, moves: [], problems: [] };
 
 /** まとめて動かせる予約。着席中の組は、目の前で 1 組ずつ動かす */
 export const movableOf = (state: LedgerState): Reservation[] =>
@@ -57,16 +61,19 @@ export function MoveManySheet({ state, nowMs, onClose }: { state: LedgerState; n
 		[mode, rows, state, from, avoided],
 	);
 	const minute = Math.floor(nowMs / 60_000) * 60_000;
-	const input = useDeferredValue(
-		useMemo(
-			() => ({
+	const args = useMemo(
+		(): [MoveManyInput, number] => [
+			{
 				ids: candidates.filter((row) => !dropped.has(row.id)).map((row) => row.id),
 				...(mode === "time" ? { shiftMinutes: shift } : { avoidTableIds: avoided }),
-			}),
-			[candidates, dropped, mode, shift, avoided],
-		),
+			},
+			minute,
+		],
+		[candidates, dropped, mode, shift, avoided, minute],
 	);
-	const plan = useMemo(() => planMoveMany(state, input, minute), [state, input, minute]);
+	const { answer, isPending } = useComputed("moveMany", state, args);
+	const plan = answer?.result ?? NO_PLAN;
+	const listed = useDeferredValue(candidates, candidates.slice(0, FIRST_ROWS));
 	const moves = new Map(plan.moves.map((move) => [move.id, move]));
 	const problems = new Map(plan.problems.map((problem) => [problem.id, problem]));
 	const extras = plan.moves.filter((move) => move.isExtra);
@@ -74,14 +81,17 @@ export function MoveManySheet({ state, nowMs, onClose }: { state: LedgerState; n
 	const soft = plan.problems.filter((problem) => problem.canOverride);
 	const count = plan.moves.length;
 	const isTooMany = count > MAX_MOVE_MANY;
-	const drop = (ids: readonly string[], isOff: boolean) =>
-		setDropped((current) => {
-			const next = new Set(current);
-			for (const id of ids)
-				if (isOff) next.add(id);
-				else next.delete(id);
-			return next;
-		});
+	const drop = useCallback(
+		(ids: readonly string[], isOff: boolean) =>
+			setDropped((current) => {
+				const next = new Set(current);
+				for (const id of ids)
+					if (isOff) next.add(id);
+					else next.delete(id);
+				return next;
+			}),
+		[],
+	);
 	const save = async () => {
 		if (!plan.command) return;
 		setIsBusy(true);
@@ -106,7 +116,8 @@ export function MoveManySheet({ state, nowMs, onClose }: { state: LedgerState; n
 							size="l"
 							variant="primary"
 							className="flex-1"
-							isBusy={isBusy}
+							// 表示中の案は 1 つ前の条件のもの。いまの条件の案が出るまで適用させない
+							isBusy={isBusy || isPending}
 							disabledReason={
 								hard.length > 0
 									? t("problems", { n: hard.length })
@@ -210,7 +221,7 @@ export function MoveManySheet({ state, nowMs, onClose }: { state: LedgerState; n
 							</Button>
 						</div>
 						<ul className="divide-y divide-line border-y border-line">
-							{candidates.map((row) => (
+							{listed.map((row) => (
 								<li key={row.id}>
 									<MoveRow
 										state={state}
@@ -218,7 +229,7 @@ export function MoveManySheet({ state, nowMs, onClose }: { state: LedgerState; n
 										move={moves.get(row.id) ?? null}
 										problem={problems.get(row.id) ?? null}
 										isOn={!dropped.has(row.id)}
-										onChange={(isOn) => drop([row.id], !isOn)}
+										onDrop={drop}
 									/>
 								</li>
 							))}
@@ -254,20 +265,20 @@ function Who({ row }: { row: Reservation }) {
 	);
 }
 
-function MoveRow({
+const MoveRow = memo(function MoveRow({
 	state,
 	row,
 	move,
 	problem,
 	isOn,
-	onChange,
+	onDrop,
 }: {
 	state: LedgerState;
 	row: Reservation;
 	move: PlannedMove | null;
 	problem: { code: string; canOverride: boolean } | null;
 	isOn: boolean;
-	onChange: (isOn: boolean) => void;
+	onDrop: (ids: readonly string[], isOff: boolean) => void;
 }) {
 	const t = useT(bulkMessages);
 	const shared = useT(ledgerMessages);
@@ -276,7 +287,7 @@ function MoveRow({
 	return (
 		<Checkbox
 			checked={isOn}
-			onChange={onChange}
+			onChange={(next) => onDrop([row.id], !next)}
 			label={<Who row={row} />}
 			description={
 				!isOn || (!move && !problem) ? (
@@ -296,7 +307,7 @@ function MoveRow({
 			}
 		/>
 	);
-}
+});
 
 /** 変わる所だけを «前 → 後» で並べる */
 function Change({ state, move }: { state: LedgerState; move: PlannedMove }) {

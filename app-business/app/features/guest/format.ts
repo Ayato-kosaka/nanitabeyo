@@ -1,15 +1,10 @@
 import { guestClock, remainingUntil } from "@shared/domain/guestBooking";
+import { formatMoney } from "@shared/domain/paymentPolicy";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { useMemo } from "react";
 import { useLocale, useT, type Locale, type Messages, type Translate } from "../../lib/i18n";
 import { formatDate } from "../../lib/time";
 import { guestMessages } from "./messages";
-
-const moneyOf = (locale: Locale, amountMinor: number, currency: string): string => {
-	const format = new Intl.NumberFormat(locale, { style: "currency", currency, currencyDisplay: "narrowSymbol" });
-	const digits = format.resolvedOptions().maximumFractionDigits ?? 0;
-	return format.format(amountMinor / 10 ** digits);
-};
 
 export type GuestFormat = {
 	locale: Locale;
@@ -54,7 +49,7 @@ export function useGuestFormat(): GuestFormat {
 				return `${formatDate(serviceDate, locale)} ${clock(minute)}`;
 			},
 			people: (count) => t("people", { n: count }),
-			money: (amountMinor, currency) => moneyOf(locale, amountMinor, currency),
+			money: (amountMinor, currency) => formatMoney(amountMinor, currency, locale),
 			left: (expiresMs, nowMs) => {
 				const { minutes, seconds } = remainingUntil(expiresMs, nowMs);
 				return `${minutes}:${String(seconds).padStart(2, "0")}`;

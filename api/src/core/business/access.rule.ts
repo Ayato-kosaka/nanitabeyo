@@ -17,6 +17,7 @@ export type AccessRule =
       permission: BusinessPermission;
       allow: readonly CredentialKind[];
       verifiedStoreOnly: boolean;
+      allowsClosedStore: boolean;
     }
   | { kind: 'login'; allow: readonly ('member' | 'device')[] }
   | { kind: 'device' }

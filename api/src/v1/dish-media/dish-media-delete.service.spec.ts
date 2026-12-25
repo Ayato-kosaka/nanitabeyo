@@ -29,6 +29,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { DishMediaService } from './dish-media.service';
 import { DishMediaRepository } from './dish-media.repository';
+import { PostDisclosures } from '../business/ads/post-disclosures';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppLoggerService } from '../../core/logger/logger.service';
@@ -82,6 +83,7 @@ describe('DishMediaService #1513 投稿の削除', () => {
           useValue: { enqueueNotification: jest.fn() },
         },
         { provide: ClsService, useValue: { get: jest.fn() } },
+        { provide: PostDisclosures, useValue: {} },
       ],
     }).compile();
 

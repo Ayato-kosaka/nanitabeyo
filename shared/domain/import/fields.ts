@@ -169,7 +169,7 @@ const person: readonly FieldDefinition[] = [
 	},
 	{
 		id: "tags",
-		label: "印",
+		label: "タグ",
 		words:
 			"印,タグ,ラベル,属性,分類,顧客区分,会員区分,顧客ランク,会員ランク,ランク,顧客分類,グループ,顧客タイプ,会員種別,顧客種別,客層,tag,tags,label,labels,rank,segment",
 	},
@@ -177,7 +177,7 @@ const person: readonly FieldDefinition[] = [
 
 const extra: FieldDefinition = {
 	id: "extra",
-	label: "メモに足す",
+	label: "メモに追記",
 	words: "",
 	isRepeatable: true,
 };
@@ -214,7 +214,7 @@ const guests: readonly FieldDefinition[] = [
 		pattern: /メモ|備考|memo|remark/,
 		example: "",
 	},
-	{ id: "is_vip", label: "大切な客", words: "大切な客,vip,常連,常連客,お得意様,得意客,上得意,重要顧客", shape: "flag" },
+	{ id: "is_vip", label: "重要顧客", words: "大切な客,vip,常連,常連客,お得意様,得意客,上得意,重要顧客", shape: "flag" },
 	{
 		id: "is_blocked",
 		label: "お断り",
@@ -247,14 +247,14 @@ const guests: readonly FieldDefinition[] = [
 	},
 	{
 		id: "first_visit_on",
-		label: "初めての来店",
+		label: "初回来店日",
 		words:
 			"初めての来店,初回来店日,初来店日,初回来店,初来店,初回利用日,初回来店日時,初回予約日,firstvisit,firstvisitdate",
 		shape: "date",
 	},
 	{
 		id: "last_visit_on",
-		label: "最後の来店",
+		label: "最終来店日",
 		words:
 			"最後の来店,最終来店日,最終来店,最終来店日時,前回来店日,前回来店,最終利用日,最新来店日,直近来店日,直近の来店日,来店日,lastvisit,lastvisitdate,lastvisited",
 		shape: "date",
@@ -330,14 +330,14 @@ const reservations: readonly FieldDefinition[] = [
 	},
 	{
 		id: "end_time",
-		label: "終わりの時刻",
+		label: "終了時刻",
 		words:
 			"終わりの時刻,終了時間,終了時刻,終了,終了予定,終了予定時刻,退店時間,退店時刻,退店予定時刻,退店予定,endtime,end",
 		shape: "time",
 	},
 	{
 		id: "duration",
-		label: "滞在の分数",
+		label: "滞在時間（分）",
 		words: "滞在の分数,滞在時間,滞在,利用時間分,席時間,所要時間,時間分,滞在時間分,duration,durationminutes",
 	},
 	{
@@ -368,29 +368,29 @@ const reservations: readonly FieldDefinition[] = [
 		pattern: /コース|プラン/,
 		avoid: /金額|料金|単価|数|価格/,
 	},
-	{ id: "course_count", label: "コースの数", words: "コースの数,コース数,コース数量,数量,コース人数,quantity,qty" },
+	{ id: "course_count", label: "コース数", words: "コースの数,コース数,コース数量,数量,コース人数,quantity,qty" },
 	{
 		id: "course_price",
-		label: "コースの値段",
+		label: "コース価格",
 		words: "コースの値段,コース料金,コース単価,コース金額,コース価格,単価,courseprice",
 		shape: "price",
 	},
 	{
 		id: "table",
-		label: "卓",
+		label: "テーブル",
 		words:
 			"卓,卓番,卓番号,卓名,テーブル,テーブル番号,テーブル名,テーブルno,席,席番号,席名,座席,座席番号,お席,配席,table,tablename,tableno,tables,seat",
 	},
 	{
 		id: "status",
-		label: "状態",
+		label: "予約ステータス",
 		words:
 			"状態,ステータス,予約ステータス,予約状態,予約状況,来店状況,来店ステータス,状況,status,reservationstatus,state",
 		shape: "status",
 	},
 	{
 		id: "source",
-		label: "経路",
+		label: "予約経路",
 		words:
 			"経路,予約経路,受付経路,予約方法,受付方法,申込経路,流入経路,媒体,媒体名,予約媒体,予約元,予約サイト,チャネル,予約ルート,source,channel,media",
 		avoid: /番号/,
@@ -404,13 +404,13 @@ const reservations: readonly FieldDefinition[] = [
 	},
 	{
 		id: "staff_note",
-		label: "店のメモ",
+		label: "予約メモ",
 		words: `店のメモ,予約メモ,予約備考,${NOTE_WORDS}`,
 		pattern: /メモ|備考|memo|remark/,
 	},
 	{
 		id: "occasion",
-		label: "目的",
+		label: "利用目的",
 		words: "目的,ご利用目的,利用目的,利用シーン,ご利用シーン,シーン,お祝い,記念日,occasion,purpose",
 	},
 	{
@@ -443,7 +443,7 @@ const reservations: readonly FieldDefinition[] = [
 const menus: readonly FieldDefinition[] = [
 	{
 		id: "item_id",
-		label: "品の番号",
+		label: "商品番号",
 		words:
 			"品の番号,商品id,商品番号,商品コード,商品no,メニューid,メニュー番号,メニューコード,品番,no,id,番号,itemid,sku,code",
 	},
@@ -456,7 +456,7 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "section",
-		label: "区分",
+		label: "カテゴリ",
 		words:
 			"区分,カテゴリ,カテゴリー,カテゴリ名,カテゴリー名,メニューカテゴリ,商品カテゴリ,分類,大分類,部門,部門名,ジャンル,グループ,セクション,見出し,category,section,group,department",
 		pattern: /カテゴリ|分類/,
@@ -491,7 +491,7 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "price",
-		label: "値段",
+		label: "価格",
 		words:
 			"値段,価格,金額,単価,料金,販売価格,売価,定価,店内価格,店内,イートイン価格,イートイン,標準価格,税込価格,税込金額,税抜価格,税抜金額,税込,税抜,本体価格,価格円,値段円,price,unitprice,amount",
 		pattern: /価格|値段|金額|単価|売価|料金/,
@@ -502,7 +502,7 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "takeout_price",
-		label: "持ち帰りの値段",
+		label: "持ち帰り価格",
 		words:
 			"持ち帰りの値段,持ち帰り,持帰り,持ち帰り価格,持帰価格,テイクアウト,テイクアウト価格,takeout,takeoutprice,takeaway",
 		pattern:
@@ -511,7 +511,7 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "delivery_price",
-		label: "配達の値段",
+		label: "配達価格",
 		words: "配達の値段,配達,配達価格,デリバリー,デリバリー価格,delivery,deliveryprice",
 		pattern:
 			/(?:配達|デリバリー|delivery).*(?:価格|値段|金額|料金|単価|税)|(?:価格|値段|金額|料金|単価).*(?:配達|デリバリー)/,
@@ -519,34 +519,39 @@ const menus: readonly FieldDefinition[] = [
 	},
 	{
 		id: "tax",
-		label: "税",
+		label: "税区分",
 		words: "税,税込税抜,税抜税込,税区分,税込,内税外税,課税区分,税の扱い,税表示,消費税,tax,taxincluded,taxtype",
 		shape: "tax",
 	},
-	{ id: "price_note", label: "値段の書き方", words: "値段の書き方,価格備考,値段の備考,価格表示,単位,pricenote,unit" },
+	{
+		id: "price_note",
+		label: "価格の表記",
+		words: "価格の表記,値段の書き方,価格備考,値段の備考,価格表示,単位,pricenote,unit",
+	},
 	{
 		id: "sizes",
-		label: "大きさと値段",
-		words: "大きさと値段,サイズ,サイズ別価格,サイズと価格,大きさ,sizes,size",
+		label: "サイズ別の価格",
+		words: "サイズ別の価格,大きさと値段,サイズ,サイズ別価格,サイズと価格,大きさ,sizes,size",
 	},
 	{
 		id: "is_alcohol",
-		label: "酒",
+		label: "酒類",
 		words: "酒,お酒,酒類,アルコール,アルコール有無,酒類区分,alcohol,isalcohol",
 		shape: "flag",
 	},
 	{
 		id: "allergens",
-		label: "アレルギー（使っている）",
+		label: "アレルギー（使用）",
 		words:
-			"アレルギー,アレルギー使っている,アレルゲン,アレルギー表示,アレルギー物質,アレルギー情報,特定原材料,特定原材料等,allergen,allergens,allergy",
+			"アレルギー,アレルギー使用,アレルギー使っている,アレルゲン,アレルギー表示,アレルギー物質,アレルギー情報,特定原材料,特定原材料等,allergen,allergens,allergy",
 		pattern: /アレルギー|アレルゲン|特定原材料|allerg/,
 		avoid: /同じ厨房|確認|コンタミ/,
 	},
 	{
 		id: "may_contain",
-		label: "アレルギー（同じ厨房）",
-		words: "アレルギー同じ厨房,同じ厨房,コンタミ,コンタミネーション,混入の可能性,同一設備,maycontain,traces",
+		label: "アレルギー（同じ厨房で使用）",
+		words:
+			"アレルギー同じ厨房で使用,アレルギー同じ厨房,同じ厨房,コンタミ,コンタミネーション,混入の可能性,同一設備,maycontain,traces",
 		pattern: /同じ厨房|コンタミ|混入/,
 	},
 	{
@@ -554,17 +559,17 @@ const menus: readonly FieldDefinition[] = [
 		label: "アレルギーの確認",
 		words: "アレルギーの確認,アレルギー確認,アレルギー確認状況,allergenstatus",
 	},
-	{ id: "labels", label: "印", words: "印,ラベル,タグ,アイコン,マーク,特徴,label,labels,tag,tags" },
+	{ id: "labels", label: "ラベル", words: "印,ラベル,タグ,アイコン,マーク,特徴,label,labels,tag,tags" },
 	{
 		id: "is_signature",
 		label: "おすすめ",
 		words: "おすすめ,オススメ,お勧め,看板,看板メニュー,名物,人気,一押し,イチオシ,signature,recommended,featured",
 		shape: "flag",
 	},
-	{ id: "is_hidden", label: "出さない", words: "出さない,非表示,非公開,hidden,ishidden", shape: "flag" },
+	{ id: "is_hidden", label: "非公開", words: "出さない,非表示,非公開,hidden,ishidden", shape: "flag" },
 	{
 		id: "is_visible",
-		label: "出す",
+		label: "公開",
 		words: "出す,表示,公開,表示有無,公開状態,販売中,販売状態,visible,published,active",
 		shape: "flag",
 	},
@@ -584,7 +589,7 @@ const DAY_COLUMNS_EN = [
 const hours: readonly FieldDefinition[] = [
 	{
 		id: "store",
-		label: "店",
+		label: "店舗",
 		words: "店,店名,店舗,店舗名,お店,店舗コード,店番,店舗id,store,storename,shop,shopname,location",
 		pattern: /店舗?名|店舗/,
 		example: "見本 本店",

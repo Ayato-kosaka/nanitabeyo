@@ -532,7 +532,8 @@ export type DemoShop = {
 		desired?: readonly [number, number];
 	}[];
 };
-const practiceShop: DemoShop = {
+/** 練習用の店舗の形と客の入り方。卓やコースを変えた店舗で使うときは、`empty` と ID を差し替える */
+export const practiceShop: DemoShop = {
 	empty: emptyDemoStore,
 	staff: DEMO_STAFF,
 	featured: () => FEATURED,

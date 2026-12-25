@@ -16,10 +16,16 @@ import {
   notFound,
   type StoreContext,
   type Tx,
+  unavailable,
 } from '../../../core/business';
 import { OutboxDispatcher } from '../../../core/ledger';
 import { ChannelLinks, linkOf } from './channel-links.service';
+import { ChannelNotices } from './channel-notices.service';
 import { ChannelOutboundService } from './channel-outbound.service';
+import {
+  ChannelReconcileService,
+  lastCheckOf,
+} from './channel-reconcile.service';
 
 type PageInput = { cursor?: string; limit: number };
 
@@ -30,6 +36,8 @@ export class ChannelsService {
     private readonly transaction: BusinessTransaction,
     private readonly links: ChannelLinks,
     private readonly outbound: ChannelOutboundService,
+    private readonly reconciler: ChannelReconcileService,
+    private readonly notices: ChannelNotices,
     private readonly dispatcher: OutboxDispatcher,
     private readonly audit: AuditService,
   ) {}
@@ -92,6 +100,10 @@ export class ChannelsService {
         adapter: row.adapter,
       });
     });
+    await this.notices.clear(row, 'channel_down');
+    if (status === 'disconnected') {
+      await this.notices.clear(row, 'channel_mismatch');
+    }
     if (status === 'active') {
       try {
         const adapter = this.links.adapterOf(row);
@@ -104,6 +116,12 @@ export class ChannelsService {
       }
     }
     await this.syncAll(row);
+  }
+
+  /** 毎時の照合を待たずに、いま照合する */
+  async check({ storeId }: StoreContext): Promise<void> {
+    const check = await this.reconciler.run(await this.links.get(storeId));
+    if (!check) throw unavailable('CHANNEL_UNREACHABLE');
   }
 
   async mappings({ storeId }: StoreContext): Promise<ChannelMappings> {
@@ -222,25 +240,29 @@ export class ChannelsService {
 
   private async describe(row: channel_connections): Promise<ChannelConnection> {
     const { db } = this.transaction;
-    const [waitingInbound, waitingOutbound, unmapped] = await Promise.all([
-      db.inbound_events.count({
-        where: { connection_id: row.id, status: 'received' },
-      }),
-      // 送れなかったものだけ。積んだばかりのものは数えない
-      db.outbox.count({
-        where: {
-          connection_id: row.id,
-          topic: { startsWith: 'channel.' },
-          OR: [
-            { status: 'failed' },
-            { status: 'pending', attempts: { gt: 0 } },
-          ],
-        },
-      }),
+    const [[counts], unmapped] = await Promise.all([
+      // 送信待ちは、送れなかったものだけを対象ごとに数える（積んだばかりのもの・同じ日の送り直しは数えない）
+      db.$queryRaw<
+        {
+          received_at: Date | null;
+          sent_at: Date | null;
+          inbound: number;
+          outbound: number;
+        }[]
+      >`
+        SELECT
+          (SELECT max(received_at) FROM booking.inbound_events WHERE connection_id = ${row.id}::uuid) AS received_at,
+          (SELECT count(*)::int FROM booking.inbound_events WHERE connection_id = ${row.id}::uuid AND status = 'received') AS inbound,
+          max(o.sent_at) AS sent_at,
+          (count(DISTINCT (o.topic, o.coalesce_key))
+            FILTER (WHERE o.status = 'failed' OR (o.status = 'pending' AND o.attempts > 0)))::int AS outbound
+        FROM booking.outbox o
+        WHERE o.connection_id = ${row.id}::uuid AND o.topic IN ('channel.inventory', 'channel.status', 'channel.store_info')`,
       db.channel_mappings.count({
         where: { connection_id: row.id, internal_id: null, mapped_by: 'auto' },
       }),
     ]);
+    const { downSinceMs } = row.config as { downSinceMs?: number };
     return {
       id: row.id,
       adapter: row.adapter,
@@ -248,11 +270,15 @@ export class ChannelsService {
       mode: row.mode as ChannelConnection['mode'],
       status: row.status as ChannelConnection['status'],
       createdMs: row.created_at.getTime(),
+      lastReceivedMs: counts.received_at?.getTime() ?? null,
+      lastSentMs: counts.sent_at?.getTime() ?? null,
       lastSuccessMs: row.last_success_at?.getTime() ?? null,
       lastErrorMs: row.last_error_at?.getTime() ?? null,
       lastError: row.last_error,
-      waitingInbound,
-      waitingOutbound,
+      downSinceMs: row.status === 'error' ? (downSinceMs ?? null) : null,
+      lastCheck: lastCheckOf(row.config),
+      waitingInbound: counts.inbound,
+      waitingOutbound: counts.outbound,
       unmapped,
     };
   }

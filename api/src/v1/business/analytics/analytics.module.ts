@@ -4,6 +4,7 @@ import { LedgerCoreModule, OutboxRegistry } from '../../../core/ledger';
 import { LoggerModule } from '../../../core/logger/logger.module';
 import { StorageModule } from '../../../core/storage/storage.module';
 import { AnalyticsController } from './analytics.controller';
+import { DayReportService } from './day-report.service';
 import { DiscoveryReportService } from './discovery-report.service';
 import { MetricsRollup } from './metrics-rollup.service';
 import { recordOutcomes } from './outcome-recorder';
@@ -20,10 +21,11 @@ import { WeekReportService } from './week-report.service';
     WeekReportService,
     DiscoveryReportService,
     ReservationReportService,
+    DayReportService,
     MetricsRollup,
     StoreActionsService,
   ],
-  exports: [MetricsRollup],
+  exports: [MetricsRollup, ReservationReportService],
 })
 export class AnalyticsModule implements OnModuleInit {
   constructor(private readonly outbox: OutboxRegistry) {}

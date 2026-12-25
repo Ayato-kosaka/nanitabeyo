@@ -68,7 +68,7 @@ export class RemindersService {
         WHERE t.status <> 'closed'
           -- 直前に取った客には、確定の知らせが着いたばかり
           AND b.confirmed_at < b.start_at - make_interval(hours => s.remind_hours_before)
-          AND b.source NOT IN ('site_controller', 'walk_in')
+          AND b.source NOT IN ('site_controller', 'walk_in', 'import')
           AND (b.guest_email IS NOT NULL OR b.guest_phone_e164 IS NOT NULL)
       ) x
       WHERE NOT EXISTS (SELECT 1 FROM booking.messages m WHERE m.dedupe_key = x.dedupe_key)

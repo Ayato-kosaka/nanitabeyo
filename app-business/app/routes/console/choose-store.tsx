@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import type { StoreToday } from "@shared/contracts/identity";
 import { useStoresToday } from "../../features/org/api";
+import { ClosedOrganizations } from "../../features/org/ClosedOrganizations";
 import { LineDown } from "../../features/org/LineDown";
 import { useTodayText } from "../../features/org/today";
 import { defineMessages, useT } from "../../lib/i18n";
@@ -105,6 +106,7 @@ export default function ChooseStoreScreen() {
 						</List>
 					</div>
 				)}
+				{me.data && !isDevice && <ClosedOrganizations />}
 			</div>
 		</AccountFrame>
 	);

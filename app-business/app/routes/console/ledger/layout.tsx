@@ -126,7 +126,9 @@ export default function LedgerLayout() {
 		},
 	].filter((group) => group.items.length > 0);
 	return (
-		<div className="flex h-full min-h-0 flex-col">
+		<div className="relative flex h-full min-h-0 flex-col">
+			{/* 画面では選択中のタブが見出しを兼ねる。読み上げの見出し移動でも、どの表示かが分かるようにする */}
+			<h1 className="sr-only">{`${nav("ledger")}・${nav(VIEWS.find(([, path]) => isAt(path))?.[0] ?? "timeline")}`}</h1>
 			<TopBarSlot>
 				<div className="flex items-center gap-1 max-md:justify-between">
 					<div className="shrink-0">
@@ -136,7 +138,7 @@ export default function LedgerLayout() {
 						<p
 							data-testid="day-summary"
 							// スマホで «今日» のボタンが出ている日は、横に入りきらない。組数は一覧の見出しにもある
-							className={cx("px-1 whitespace-nowrap text-ink-3", date !== today && "max-md:hidden")}>
+							className={cx("px-1 whitespace-nowrap text-ink-3 max-[359px]:hidden", date !== today && "max-md:hidden")}>
 							{t("summary", { groups: summary.groups, covers: summary.covers })}
 						</p>
 					)}

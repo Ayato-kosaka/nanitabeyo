@@ -1,4 +1,5 @@
 import type {
+  ChannelBooking,
   ChannelEvent,
   ChannelInventory,
 } from '@shared/contracts/channels';
@@ -45,6 +46,14 @@ export abstract class SiteControllerAdapter {
     days: readonly ChannelInventory[],
   ): Promise<void>;
   abstract pushStatus(link: SiteLink, update: SiteStatusUpdate): Promise<void>;
+  /**
+   * 相手が持っている、`fromMs` 以降に来店する予約の «いまの姿»。取り消し済みも、相手が返すなら含める。
+   * 台帳との照合に使う。通知と同じ番号・同じ revision で返すこと
+   */
+  abstract bookings(
+    link: SiteLink,
+    fromMs: number,
+  ): Promise<readonly ChannelBooking[]>;
 }
 
 export const SITE_ADAPTERS = Symbol('SITE_ADAPTERS');

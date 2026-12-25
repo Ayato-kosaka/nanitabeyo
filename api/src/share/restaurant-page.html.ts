@@ -83,7 +83,8 @@ function buildDescription(
 ): string {
   const { profile, openingHours } = params;
   const available = [
-    openingHours.days.length > 0 ? labels.hours : null,
+    profile.isClosed ? labels.permanentlyClosed : null,
+    openingHours.days.length > 0 && !profile.isClosed ? labels.hours : null,
     profile.phone ? labels.phone : null,
     labels.map,
   ].filter((v): v is string => v !== null);
@@ -118,7 +119,7 @@ function buildStructuredData(params: RestaurantPageParams) {
     },
     hasMap: googleMapsUrl(profile.mapCenter),
     ...(profile.phone ? { telephone: profile.phone.e164 } : {}),
-    ...(openingHours.days.length > 0
+    ...(openingHours.days.length > 0 && !profile.isClosed
       ? {
           openingHoursSpecification: openingHours.days.flatMap((day) =>
             day.spans.map((span) => ({
@@ -161,7 +162,7 @@ function renderOpeningHours(
   labels: RestaurantPageLabels,
 ): string {
   const { days, sources } = params.openingHours;
-  if (days.length === 0) return '';
+  if (days.length === 0 || params.profile.isClosed) return '';
 
   const weekday = new Intl.DateTimeFormat(params.locale, {
     weekday: 'short',
@@ -197,13 +198,17 @@ export function renderRestaurantPage(params: RestaurantPageParams): string {
   const cardImageUrl = escapeHtml(
     params.imageUrl ?? params.fallbackCardImageUrl,
   );
-  const isIndexable = !params.isShare && params.hasSubstance;
+  const isIndexable =
+    !params.isShare && params.hasSubstance && !profile.isClosed;
 
   const body = [
     params.imageUrl
       ? `<img class="cover" src="${escapeHtml(params.imageUrl)}" alt="${name}">`
       : '',
     `<h1>${name}</h1>`,
+    profile.isClosed
+      ? `<p class="closed">${escapeHtml(labels.permanentlyClosed)}</p>`
+      : '',
     rating
       ? `<p class="rating">★ ${rating.average.toFixed(1)}<span>${escapeHtml(labels.reviews(rating.count))}</span></p>`
       : '',
@@ -258,6 +263,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px 104px}
 .cover{display:block;width:calc(100% + 32px);margin:0 -16px;aspect-ratio:4/3;object-fit:cover}
 h1{font-size:20px;line-height:1.4;margin:16px 0 4px;overflow-wrap:anywhere}
 h2{font-size:15px;margin:0 0 8px}
+.closed{font-weight:700;margin:0 0 16px}
 section{padding:16px 0;border-top:1px solid var(--line)}
 p{margin:0 0 4px;overflow-wrap:anywhere}
 a{color:inherit}

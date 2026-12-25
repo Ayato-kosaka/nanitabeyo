@@ -18,6 +18,7 @@ const FULL: RestaurantPageParams = {
     links: [{ kind: 'instagram', url: 'https://www.instagram.com/shop' }],
     mapCenter: { lat: 35.6581, lng: 139.6975 },
     isManagedByStore: false,
+    isClosed: false,
   },
   openingHours: {
     days: [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
@@ -50,6 +51,7 @@ const EMPTY: RestaurantPageParams = {
     links: [],
     mapCenter: { lat: 35.6581, lng: 139.6975 },
     isManagedByStore: false,
+    isClosed: false,
   },
   openingHours: { days: [], sources: [], fetchedAt: null },
   rating: null,
@@ -188,5 +190,16 @@ describe('#2194 店ページの HTML', () => {
     expect(html).toContain(
       `<html lang="${locale}" dir="${locale === 'ar-SA' ? 'rtl' : 'ltr'}">`,
     );
+  });
+
+  it('閉店した店舗は、閉店と書き、営業時間を出さず、検索結果にも出さない', () => {
+    const html = renderRestaurantPage({
+      ...FULL,
+      profile: { ...FULL.profile, phone: null, links: [], isClosed: true },
+    });
+    expect(html).toContain('閉店しました');
+    expect(html).toContain('content="noindex,follow"');
+    expect(html).not.toContain('openingHoursSpecification');
+    expect(html).not.toContain('<table>');
   });
 });

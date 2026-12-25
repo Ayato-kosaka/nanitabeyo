@@ -39,7 +39,20 @@ describe('buildRestaurantProfile (#2194)', () => {
       links: [],
       mapCenter: { lat: 35, lng: 139 },
       isManagedByStore: false,
+      isClosed: false,
     });
+  });
+
+  it('閉店した店舗は、電話も SNS も返さない（番号が別の契約者へ渡っていることがある）', () => {
+    expect(
+      buildRestaurantProfile({
+        address: null,
+        latitude: 35,
+        longitude: 139,
+        restaurant_links: [link({})],
+        isClosed: true,
+      }),
+    ).toMatchObject({ isClosed: true, phone: null, links: [] });
   });
 
   it('電話は表示用に区切って返す', () => {

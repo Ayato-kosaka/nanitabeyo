@@ -1,7 +1,4 @@
-import type {
-  GuestPaymentStep,
-  GuestReservation,
-} from '@shared/contracts/guestBooking';
+import type { GuestReservation } from '@shared/contracts/guestBooking';
 import type {
   CancelledBy,
   LedgerSettings,
@@ -92,7 +89,7 @@ export function toGuestReservation(
   row: GuestReservationRow,
   store: GuestStore,
   settings: LedgerSettings,
-  extra: { cancelPolicyText: string | null; payment: GuestPaymentStep | null },
+  extra: Pick<GuestReservation, 'cancelPolicyText' | 'payment' | 'settlement'>,
 ): GuestReservation {
   const startMs = row.start_at.getTime();
   const changeDeadlineMs = startMs - settings.webChangeDeadlineMinutes * MINUTE;
@@ -137,6 +134,7 @@ export function toGuestReservation(
       status === 'hold' ? (row.hold_expires_at?.getTime() ?? null) : null,
     paymentStatus: row.payment_status as ReservationPaymentStatus,
     payment: extra.payment,
+    settlement: extra.settlement,
     cancelPolicyText: extra.cancelPolicyText,
     changeDeadlineMs,
     canChange:

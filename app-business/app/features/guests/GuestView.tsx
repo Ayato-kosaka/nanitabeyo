@@ -25,6 +25,7 @@ import {
 import { BlockDialog, EraseDialog, MergeGuestDialog } from "./GuestDialogs";
 import { useBirthdayText, useDateText, useMoney } from "./format";
 import { GuestMarks } from "./GuestMarks";
+import { EraseRequestDialog, EraseRequestNotice, MarketingDialog } from "./GuestRequests";
 import { GuestSheet } from "./GuestSheet";
 import { guestMessages } from "./messages";
 import { useRead, useSend } from "./request";
@@ -68,7 +69,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 	const t = useT(guestMessages);
 	const { can, canPress, isDemo } = useStore();
 	const { send, isBusy } = useSend("guests");
-	const [open, setOpen] = useState<"edit" | "block" | "erase" | null>(null);
+	const [open, setOpen] = useState<"edit" | "block" | "erase" | "request" | "marketing" | null>(null);
 	const [merging, setMerging] = useState<GuestCard | null>(null);
 	const close = () => setOpen(null);
 	const canWrite = can("guest:write") && !guest.isAnonymized;
@@ -89,6 +90,9 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 								? { key: "unblock", label: t("unblock"), onSelect: () => void unblock() }
 								: { key: "block", label: t("block"), onSelect: () => setOpen("block") },
 						]
+					: []),
+				...(canWrite && !guest.eraseRequest
+					? [{ key: "request", label: t("requestErase"), onSelect: () => setOpen("request") }]
 					: []),
 				...(can("guest:erase")
 					? [{ key: "erase", label: t("erase"), isDanger: true, onSelect: () => setOpen("erase") }]
@@ -124,6 +128,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 						<span className="block text-section font-bold">{guest.allergies.join("・")}</span>
 					</p>
 				)}
+				<EraseRequestNotice guest={guest} onErase={() => setOpen("erase")} />
 				{guest.isBlocked && (
 					<Notice tone="danger" title={t("blocked")}>
 						{guest.blockedReason && <p>{t("blockedBody", { reason: guest.blockedReason })}</p>}
@@ -138,7 +143,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 					<Caution guest={guest} />
 					<Contact guest={guest} />
 					<Record guest={guest} />
-					<Profile guest={guest} />
+					<Profile guest={guest} onMarketing={canWrite ? () => setOpen("marketing") : null} />
 					{guest.merged.length > 0 && (
 						<Section title={t("mergedTitle")}>
 							<ul className="divide-y divide-line border-y border-line">
@@ -165,6 +170,8 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 			</div>
 			{open === "edit" && <GuestSheet guest={guest} onClose={close} onSaved={close} />}
 			{open === "block" && <BlockDialog guest={guest} onClose={close} />}
+			{open === "request" && <EraseRequestDialog guest={guest} onClose={close} />}
+			{open === "marketing" && <MarketingDialog guest={guest} onClose={close} />}
 			{open === "erase" && <EraseDialog guest={guest} onClose={close} />}
 			{merging && <MergeGuestDialog guest={guest} other={merging} onClose={() => setMerging(null)} />}
 		</Page>
@@ -387,18 +394,46 @@ function Record({ guest }: { guest: GuestDetail }) {
 	);
 }
 
-function Profile({ guest }: { guest: GuestDetail }) {
+function Profile({ guest, onMarketing }: { guest: GuestDetail; onMarketing: (() => void) | null }) {
 	const t = useT(guestMessages);
+	const { ofMs } = useDateText();
 	const birthday = useBirthdayText()(guest.birthday);
-	const items = [
+	const items: { label: string; value: ReactNode }[] = [
 		{ label: t("kana"), value: guest.nameKana },
 		{ label: t("company"), value: guest.company },
 		{ label: t("birthday"), value: birthday },
-		{
+	].filter((item) => Boolean(item.value));
+	if (!guest.isAnonymized) {
+		items.push({
 			label: t("marketing"),
-			value: guest.isAnonymized ? null : t(guest.marketingOptIn ? "marketingOn" : "marketingOff"),
-		},
-	].filter((item): item is { label: string; value: string } => Boolean(item.value));
+			value: (
+				<span className="flex flex-wrap items-center gap-x-3">
+					<span>{t(guest.marketingOptIn ? "marketingOn" : "marketingOff")}</span>
+					{guest.marketingChangedMs !== null && (
+						<span className="text-note text-ink-3">
+							{t("marketingSince", { date: ofMs(guest.marketingChangedMs, true) })}
+						</span>
+					)}
+					{onMarketing && (
+						<Button variant="quiet" className="-mx-4 -my-2 underline underline-offset-4" onClick={onMarketing}>
+							{t("marketingChange")}
+						</Button>
+					)}
+				</span>
+			),
+		});
+	}
+	if (guest.retainUntilMs !== null) {
+		items.push({
+			label: t("retain"),
+			value: (
+				<span className="flex flex-col">
+					{ofMs(guest.retainUntilMs)}
+					<span className="text-note text-ink-3">{t("retainNote")}</span>
+				</span>
+			),
+		});
+	}
 	return items.length === 0 ? null : (
 		<Section title={t("profile")}>
 			<Facts items={items} />

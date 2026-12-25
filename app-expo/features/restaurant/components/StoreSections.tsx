@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { ChevronRight, Play } from "lucide-react-native";
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { labelWithPr, PrBadge } from "@/components/PrBadge";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { CouponCard } from "@/features/booking/components/Coupons";
@@ -129,7 +130,10 @@ export function VideoSection({
 						key={media.id}
 						onPress={() => onOpen(index, media.id)}
 						accessibilityRole="button"
-						accessibilityLabel={i18n.t("Restaurant.detail.videos.play", { index: index + 1, total: videos.length })}
+						accessibilityLabel={labelWithPr(
+							media.sponsorship,
+							i18n.t("Restaurant.detail.videos.play", { index: index + 1, total: videos.length }),
+						)}
 						style={({ pressed }) => [styles.video, pressed && styles.pressed]}
 						testID="restaurant-detail-video">
 						{media.thumbnailImageUrl ? (
@@ -140,6 +144,7 @@ export function VideoSection({
 								alt=""
 							/>
 						) : null}
+						<PrBadge sponsorship={media.sponsorship} style={styles.prBadge} />
 						{media.media_type === "video" ? (
 							<View style={styles.play}>
 								<Play size={16} color={FixedColors.onMedia} fill={FixedColors.onMedia} />
@@ -169,6 +174,7 @@ const createStyles = (c: Palette) =>
 		videos: { gap: 8, paddingHorizontal: 16 },
 		video: { width: 108, height: 192, borderRadius: 12, overflow: "hidden", backgroundColor: c.surfacePlaceholder },
 		pressed: { opacity: 0.7 },
+		prBadge: { position: "absolute", top: 8, left: 8 },
 		play: {
 			position: "absolute",
 			left: 8,

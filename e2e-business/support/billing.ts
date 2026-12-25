@@ -277,6 +277,7 @@ const admin: BillingAdmin = {
 			storeId: STORE_ID,
 			storeName: LONG_STORE,
 			organizationName: "灯り商店",
+			reservationCode: "PRACTICE",
 			serviceDate: "2026-12-20",
 			partySize: 4,
 			billMinor: 1200,

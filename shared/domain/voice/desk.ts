@@ -94,6 +94,7 @@ export function createVoiceSession(input: {
 			silences: 0,
 			nameMisses: 0,
 			cutReadbacks: 0,
+			hasWarned: false,
 			hasGivenUp: false,
 			dateScopes: [],
 		},

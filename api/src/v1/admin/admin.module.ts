@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { AdsModule } from '../business/ads/ads.module';
 import { BillingModule } from '../business/billing/billing.module';
 import { CompanyModule } from '../business/company/company.module';
 import { IdentityModule } from '../business/identity/identity.module';
 import { LeadsModule } from '../business/leads/leads.module';
 import { StoresModule } from '../business/stores/stores.module';
 import { SupportModule } from '../business/support/support.module';
+import { AdsAdminController } from './ads/ads-admin.controller';
 import { BillingAdminController } from './billing/billing-admin.controller';
 import { LeadsAdminController } from './leads/leads-admin.controller';
 import { StoreReviewsController } from './stores/store-reviews.controller';
@@ -15,6 +17,7 @@ import { SupportOrganizationsService } from './support/support-organizations.ser
 /** #2194 運営の API（/v1/admin） */
 @Module({
   imports: [
+    AdsModule,
     StoresModule,
     LeadsModule,
     BillingModule,
@@ -23,6 +26,7 @@ import { SupportOrganizationsService } from './support/support-organizations.ser
     SupportModule,
   ],
   controllers: [
+    AdsAdminController,
     StoreReviewsController,
     LeadsAdminController,
     BillingAdminController,

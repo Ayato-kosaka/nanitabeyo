@@ -70,16 +70,49 @@ export type ChannelConnection = {
 	/** paused: サイトでは満席に見せている。それでも届いた予約は台帳に入れる（断ると、客は店に来てしまう） */
 	status: "active" | "paused" | "error";
 	createdMs: number;
-	/** 最後に予約が届いた・在庫を送れた時刻 */
+	/** 最後に予約の通知を受信した時刻 */
+	lastReceivedMs: number | null;
+	/** 最後に空席・取消を送信できた時刻 */
+	lastSentMs: number | null;
+	/** 最後に通信できた時刻（受信・送信・照合のどれか） */
 	lastSuccessMs: number | null;
 	lastErrorMs: number | null;
 	lastError: string | null;
+	/** 通信できない状態が始まった時刻。通信できているときは null */
+	downSinceMs: number | null;
+	/** 直近の照合。まだ行っていなければ null */
+	lastCheck: ChannelCheck | null;
 	/** 届いたが、まだ台帳に入れていない件数 */
 	waitingInbound: number;
 	/** 送れていない在庫・取消の件数 */
 	waitingOutbound: number;
 	/** 台帳と結び付いていない席の種類・コースの数 */
 	unmapped: number;
+};
+/**
+ * サイトの予約と台帳の予約の照合（毎時）。
+ * 届いていなかった通知の取り込みと、店舗の変更の再送は自動で行い、残った不一致だけを人に見せる
+ */
+export type ChannelCheck = {
+	checkedMs: number;
+	/** これからの予約の件数 */
+	siteCount: number;
+	ledgerCount: number;
+	/** 届いていなかった予約・変更・取消のうち、照合で取り込んだ件数 */
+	recovered: number;
+	/** 店舗の変更をサイトへ再送した件数 */
+	resent: number;
+	mismatchCount: number;
+	/** 先頭の 20 件 */
+	mismatches: readonly ChannelMismatch[];
+};
+export type ChannelMismatch = {
+	/** missing: 台帳に無い / extra: サイトに無い / different: 内容が違う */
+	kind: "missing" | "extra" | "different";
+	externalId: string;
+	reservationId: string | null;
+	startMs: number;
+	partySize: number;
 };
 /** `GET .../channels` */
 export type ChannelOverview = {
@@ -89,6 +122,7 @@ export type ChannelOverview = {
 };
 /** `POST .../channels/site-controller` */
 export const connectChannelInput = z.object({ adapter: textSchema(40) });
+/** `POST .../channels/site-controller/check`: いますぐ照合する。返り値は ChannelOverview */
 /** `PUT .../channels/site-controller/status` */
 export const channelStatusInput = z.object({ status: z.enum(["active", "paused", "disconnected"]) });
 
@@ -142,6 +176,8 @@ export type ChannelInventory = {
 
 // ---- お試しの相手（`.../channels/practice-site`） ----
 
+/** 通知が途中で失われた（サイトの中では成立している）。照合で見つかる */
+const isLost = z.boolean().default(false);
 /** 画面から «サイトから予約が来た» を起こす */
 export const practiceSiteInput = z.discriminatedUnion("type", [
 	z.object({
@@ -156,6 +192,7 @@ export const practiceSiteInput = z.discriminatedUnion("type", [
 		request: optionalTextSchema(500),
 		/** 同じ通知が 2 回届く */
 		isSentTwice: z.boolean().default(false),
+		isLost,
 	}),
 	z.object({
 		type: z.literal("change"),
@@ -164,8 +201,9 @@ export const practiceSiteInput = z.discriminatedUnion("type", [
 		partySize: z.number().int().min(1).max(100).optional(),
 		/** 変更の前の姿が、変更の後から届く */
 		isOutOfOrder: z.boolean().default(false),
+		isLost,
 	}),
-	z.object({ type: z.literal("cancel"), externalId: textSchema(200) }),
+	z.object({ type: z.literal("cancel"), externalId: textSchema(200), isLost }),
 	/** 相手の側が落ちたことにする。在庫と取消が送れなくなる */
 	z.object({ type: z.literal("outage"), isDown: z.boolean() }),
 ]);

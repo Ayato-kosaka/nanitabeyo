@@ -11,7 +11,7 @@ import { nextScreen } from "./SetupWizard";
 const steps = (states: Partial<Record<SetupStep, SetupStepState>>) =>
 	SETUP_STEPS.map((step) => ({ step, state: states[step] ?? ("todo" as const) }));
 
-describe("はじめての設定", () => {
+describe("初期設定", () => {
 	it("次は、いまより後ろのまだの段。後回しにした段は飛ばす", () => {
 		expect(nextScreen(steps({ verify: "skipped", agreement: "done" }), "agreement")).toBe("hours");
 		expect(nextScreen(steps({ hours: "skipped" }), "agreement")).toBe("seats");

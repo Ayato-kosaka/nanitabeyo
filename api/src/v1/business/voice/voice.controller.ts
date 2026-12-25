@@ -9,6 +9,8 @@ import {
   type VoiceCallList,
   voiceCallListInput,
   type VoiceCallListInput,
+  type VoiceLiveTicket,
+  type VoiceTranscript,
   type VoiceSettings,
   voiceSettingsInput,
   type VoiceSettingsInput,
@@ -27,6 +29,7 @@ import {
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
+import { LiveCallsService } from './live/live-calls.service';
 import { VoiceCallsService } from './voice-calls.service';
 import { VoiceSettingsService } from './voice-settings.service';
 
@@ -37,6 +40,7 @@ export class VoiceController {
   constructor(
     private readonly calls: VoiceCallsService,
     private readonly settings: VoiceSettingsService,
+    private readonly lives: LiveCallsService,
   ) {}
 
   @Get('settings')
@@ -80,6 +84,18 @@ export class VoiceController {
     return this.calls.start(store, actor, input);
   }
 
+  /** 音声モデルとの通話。線をつなぐ合言葉を返す（つなぐ先は LINE_PATH） */
+  @Post('live-calls')
+  @HttpCode(200)
+  @RequireBusinessPermission('voice:read')
+  startLive(
+    @CurrentStore() store: StoreContext,
+    @CurrentActor() actor: ActorContext,
+    @ZodBody(startVoiceCallInput) input: StartVoiceCallInput,
+  ): Promise<VoiceLiveTicket> {
+    return this.lives.openFromBrowser(store, actor, input);
+  }
+
   @Get('calls/:callId')
   @RequireBusinessPermission('voice:read')
   get(
@@ -108,6 +124,15 @@ export class VoiceController {
     @IdParam('callId') callId: string,
   ): Promise<VoiceCall> {
     return this.calls.end(store, callId);
+  }
+
+  @Get('calls/:callId/transcript')
+  @RequireBusinessPermission('voice:listen')
+  transcript(
+    @CurrentStore() store: StoreContext,
+    @IdParam('callId') callId: string,
+  ): Promise<VoiceTranscript> {
+    return this.calls.transcript(store, callId);
   }
 
   @Put('calls/:callId/rating')

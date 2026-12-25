@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { Ledger } from "../support/ledger";
-import { openStore, type FakeStore } from "../support/store";
+import { ledgerOf, openStore, type FakeStore } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
 /** 台帳の右上「その他の操作」から開く機能と、開店前・営業中に使う画面の一連の操作 */
@@ -139,6 +139,32 @@ test("1 組を離れた 2 卓に分け、使用中の卓は残りの席数の範
 		return (store.state.seats[row.id] ?? []).map((seat) => store.state.tables[seat.tableId]!.name).sort();
 	};
 	await expect.poll(() => seatsOf("見本 五郎")).toEqual(["T1", "T3"]);
+
+	// 6 席の卓を 2 名が使用しているため、残りの 4 席に 2 名を案内できる
+	await ledger.create({ name: "見本 六郎", party: 2 });
+	await ledger.changeTable("見本 六郎", "T8");
+	await ledger.create({ name: "見本 七郎", party: 2 });
+	await ledger.press("見本 七郎", "卓を変更する");
+	await picker.getByRole("button", { name: "T8 を相席にする（残り4席）" }).click();
+	await expect(picker).toBeHidden();
+	await expect.poll(() => [seatsOf("見本 六郎"), seatsOf("見本 七郎")]).toEqual([["T8"], ["T8"]]);
+});
+
+test("卓が未定の予約をお通しするときは、卓を選択してそのまま案内する", async ({ page }, { project }) => {
+	test.skip(project.name === "phone", "内容は同じため、幅の広い画面で確認する");
+	const one = ledgerOf("one");
+	const [booked] = Object.values(one.reservations);
+	const row = { ...booked!, guestName: "見本 八郎", partySize: 2, isUnassigned: true };
+	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row }, seats: {} } });
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	await ledger.press("見本 八郎", "お通しする");
+	const picker = page.getByRole("dialog", { name: "見本 八郎 様の卓を選択" });
+	await picker.getByRole("button", { name: /^T1\s/ }).click();
+	await expect(picker).toBeHidden();
+	await expect.poll(() => rowsOf(store)[0]!.status).toBe("seated");
+	expect(store.state.seats[row.id]!.map((seat) => store.state.tables[seat.tableId]!.name)).toEqual(["T1"]);
+	expect(types(store)).toEqual(["reservation.action"]);
 });
 
 test("予約一覧は、暗い配色の端末でも白い紙に収まる形で印刷できる", async ({ page }, { project }) => {

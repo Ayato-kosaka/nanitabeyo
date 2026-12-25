@@ -6,13 +6,14 @@ import { tableSetFor } from "../tableSet";
 import { startMsOf, type BookingDraft } from "./draft";
 
 type SeatDraft = Pick<BookingDraft, "partySize" | "minute" | "durationMinutes" | "tableId" | "seatTypeId" | "courses">;
+type SlotDraft = Omit<SeatDraft, "minute" | "tableId">;
 
 /** «入る / 短い時間なら入る / 入らない» */
 export type SlotFit = "open" | "short" | "full";
 export const fitOf = (slot: Pick<Slot, "isAvailable" | "shortStay">): SlotFit =>
 	slot.isAvailable ? "open" : slot.shortStay ? "short" : "full";
 
-const queryOf = (draft: SeatDraft, nowMs: number, exceptId?: string) => ({
+export const queryOf = (draft: SlotDraft, nowMs: number, exceptId?: string) => ({
 	nowMs,
 	channel: "staff" as const,
 	partySize: draft.partySize,
@@ -21,6 +22,28 @@ const queryOf = (draft: SeatDraft, nowMs: number, exceptId?: string) => ({
 	durationMinutes: draft.durationMinutes,
 	exceptId,
 });
+
+type Slots = ReturnType<typeof slotsOf>;
+export type SlotQuery = ReturnType<typeof queryOf>;
+const KEPT_COUNT = 8;
+const keptSlots = new WeakMap<LedgerState, Map<string, Slots>>();
+
+/** 計算の終わった 1 日分の空きを、台帳ごとに覚えておく。時刻が進むたびに条件が変わるため、新しい数件のみ残す */
+export function keepSlots(state: LedgerState, query: SlotQuery, slots: Slots): void {
+	const kept = keptSlots.get(state) ?? new Map<string, Slots>();
+	kept.set(JSON.stringify(query), slots);
+	if (kept.size > KEPT_COUNT) kept.delete(kept.keys().next().value!);
+	keptSlots.set(state, kept);
+}
+
+/** 1 日分の空き。画面では先に useDaySlots で計算しておき、ここでは待たせない */
+export function daySlots(state: LedgerState, query: SlotQuery): Slots {
+	const kept = keptSlots.get(state)?.get(JSON.stringify(query));
+	if (kept) return kept;
+	const slots = slotsOf(state, query);
+	keepSlots(state, query, slots);
+	return slots;
+}
 
 /** 入らないときの、別の入れ方 */
 export type Alternative =
@@ -44,7 +67,7 @@ export type Placement = {
 /** 人数・時刻・席から «どこに入るか・入らないなら何なら入るか» を 1 回で出す */
 export function placementOf(state: LedgerState, draft: SeatDraft, nowMs: number, exceptId?: string): Placement {
 	const query = queryOf(draft, nowMs, exceptId);
-	const { slots } = slotsOf(state, query);
+	const { slots } = daySlots(state, query);
 	const startMs = startMsOf(state, draft.minute);
 	const judged = judgePlacement(state, startMs, query);
 	const range = { startMs, endMs: judged.endMs };

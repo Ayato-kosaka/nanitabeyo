@@ -187,3 +187,33 @@ export type ReservationReport = {
 	sales: Sales | null;
 	hidden: readonly AnalyticsHidden[];
 };
+
+// ---- 日報 ----
+
+/** `GET .../analytics/day?date=`。date を省くと、いまの営業日。まだ来ていない日は 400 */
+export const dayReportInput = z.object({ date: dateSchema.optional() });
+export type DayReport = {
+	date: string;
+	today: string;
+	/** 営業日が終わっているか。終わる前の数値は途中経過 */
+	isOver: boolean;
+	totals: ReservationTotals;
+	/** 1 週間前の同じ曜日。記録が無ければ null */
+	lastWeek: { date: string; visited: Groups; sales: Sales | null } | null;
+	/** 来店した組の、来店の時（営業日の時。25 = 翌 1 時） */
+	hours: readonly (Groups & { hour: number })[];
+	channels: ReservationReport["channels"];
+	guests: ReservationReport["guests"];
+	stay: ReservationReport["stay"];
+	/** 来店した組が利用したコース */
+	courses: readonly { name: string; quantity: number; groups: number }[];
+	declined: Groups & { recovered: number };
+	/** 来店と無断キャンセルのどちらの記録も無い予約。残っている間は、この日の数値が確定しない */
+	unsettled: Groups;
+	/** 翌日の予約 */
+	next: Groups & { date: string };
+	/** この日の申し送り */
+	notes: readonly { id: string; body: string; authorName: string | null }[];
+	sales: Sales | null;
+	hidden: readonly AnalyticsHidden[];
+};

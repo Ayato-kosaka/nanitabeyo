@@ -50,7 +50,7 @@ export const navMessages = defineMessages(
 		discovery: "なに食べよの掲載実績",
 		reservationStats: "予約の分析",
 		dayReport: "日報",
-		exports: "書き出しの履歴",
+		exports: "データの書き出し",
 		ads: "投稿の募集",
 		newAd: "募集を作成する",
 		ad: "募集の詳細",

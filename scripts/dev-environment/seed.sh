@@ -3,6 +3,7 @@
 #
 #   scripts/dev-environment/seed.sh store  [--today 2026-12-26]    架空の会社 1・店 3 の予約・顧客・メニューなど
 #   scripts/dev-environment/seed.sh logins                          役割ごとのログインと、オーナーのログイン
+#   scripts/dev-environment/seed.sh trial                           店舗の新規登録と、二段階認証を試すためのデータ
 #   scripts/dev-environment/seed.sh photos <写真のフォルダ>         メニュー・コース・店の写真（API を通して上げる）
 #
 # いずれも、再実行しても同じ内容になる。書き込んでよい接続先かは target.sh が先に照合する。
@@ -24,10 +25,10 @@ case "$command" in
       exit 1
     fi
     ;;
-  logins) bash "$HERE/target.sh" "${SEED_DATABASE_URL:-}" ;;
+  logins | trial) bash "$HERE/target.sh" "${SEED_DATABASE_URL:-}" ;;
   photos) [ -d "${1:-}" ] || { echo "写真のフォルダがありません: ${1:-（指定なし）}" >&2; exit 1; } ;;
   *)
-    sed -n '4,6p' "${BASH_SOURCE[0]}" >&2
+    sed -n '4,7p' "${BASH_SOURCE[0]}" >&2
     exit 2
     ;;
 esac

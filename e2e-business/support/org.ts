@@ -17,6 +17,7 @@ import type {
 	StoreToday,
 } from "@shared/contracts/identity";
 import { BUSINESS_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, type BusinessPermission } from "@shared/domain/permissions";
+import { COMPANY_PATH, companyAnswers, supportAdminAnswers } from "./company";
 import { openStore, STORE_ID } from "./store";
 import { TODAY } from "./test";
 
@@ -42,6 +43,8 @@ type Options = {
 	theme?: "light" | "dark";
 	/** 店の画面を開くとき。kind が empty でも、店そのものは 1 つある */
 	hasStore?: boolean;
+	/** 運営の画面を開く */
+	isOperator?: boolean;
 };
 /** 画面が送ってきた書き込み */
 export type Sent = { method: string; path: string; body: unknown };
@@ -318,7 +321,7 @@ export async function openOrg(
 	page: Page,
 	options: Options = {},
 ): Promise<{ sent: Sent[]; root: string; claimDevice: () => void }> {
-	const { kind = "many", permissions = BUSINESS_PERMISSIONS, isBroken, theme, hasStore } = options;
+	const { kind = "many", permissions = BUSINESS_PERMISSIONS, isBroken, theme, hasStore, isOperator } = options;
 	const store = await openStore(page, { ledger: "empty", permissions, theme });
 	const sent: Sent[] = [];
 	const stores = storesOf(hasStore && kind === "empty" ? "one" : kind, permissions);
@@ -327,7 +330,7 @@ export async function openOrg(
 		secondFactor: { isEnrolled: true, isRequired: false, verifiedAt: null },
 		organizations: [{ id: ORG_ID, name: "灯り商店", permissions }],
 		stores,
-		isOperator: false,
+		isOperator: isOperator ?? false,
 	};
 	const org = `/v1/business/organizations/${ORG_ID}`;
 	const base = `/v1/business/stores/${STORE_ID}`;
@@ -349,6 +352,7 @@ export async function openOrg(
 		[`GET ${org}/roles`]: () => rolesOf(kind),
 		[`GET ${org}/security`]: () => securityOf(kind),
 		[`GET ${org}/audit-logs`]: () => ({ items: auditOf(kind), nextCursor: null }),
+		[`POST ${org}/audit-logs/export`]: () => ({ fileName: "audit_20261224.csv", csv: "日時,操作\r\n", rowCount: 1 }),
 		[`GET ${base}/staff`]: () => staffOf(kind),
 		[`GET ${base}/devices`]: () => devices,
 		[`POST ${base}/device-codes`]: () => {
@@ -359,8 +363,10 @@ export async function openOrg(
 		[`GET ${base}/invitations`]: () => invitationsOf(kind).slice(0, 1),
 		[`POST ${base}/invitations`]: () => invited,
 		[`GET ${base}/audit-logs`]: () => ({ items: auditOf(kind), nextCursor: null }),
+		...companyAnswers(kind, { orgId: ORG_ID, storeId: STORE_ID }),
+		...supportAdminAnswers(kind, ORG_ID),
 	};
-	await page.route("**/v1/business/**", async (route) => {
+	await page.route(/\/v1\/(business|admin)\//, async (route) => {
 		const request = route.request();
 		const { pathname, search } = new URL(request.url());
 		const path = decodeURIComponent(pathname);
@@ -372,7 +378,8 @@ export async function openOrg(
 			/\/(members|invitations|store-groups|roles|security|audit-logs|staff|devices|device-codes|staff-order|pin-policy|stores-today|sessions|second-factor)(\/|$)/.test(
 				path,
 			);
-		if (!isPeople || path.endsWith("/second-factor/verify")) return route.fallback();
+		const isMine = isPeople || COMPANY_PATH.test(path) || path.startsWith("/v1/admin/organizations/");
+		if (!isMine || path.endsWith("/second-factor/verify")) return route.fallback();
 		if (isBroken) {
 			return route.fulfill({
 				status: 500,

@@ -435,7 +435,7 @@
 					"headers": [
 						{
 							"key": "Content-Security-Policy",
-							"value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' __INLINE_SCRIPT_HASHES__ https://js.stripe.com https://*.js.stripe.com https://connect-js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self'; connect-src 'self' __SUPABASE_ORIGINS__ https://storage.googleapis.com https://api.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://connect-js.stripe.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'"
+							"value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' __INLINE_SCRIPT_HASHES__ https://js.stripe.com https://*.js.stripe.com https://connect-js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self'; connect-src 'self' __SUPABASE_ORIGINS__ __VOICE_LINE_ORIGIN__ https://storage.googleapis.com https://api.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://connect-js.stripe.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'"
 						}
 					]
 				},

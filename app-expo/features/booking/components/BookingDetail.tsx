@@ -1,4 +1,4 @@
-import type { GuestReservation } from "@shared/contracts/guestBooking";
+import type { GuestReservation, GuestSettlement } from "@shared/contracts/guestBooking";
 import { ALLERGENS, OCCASIONS } from "@shared/domain/guestBooking";
 import { CalendarPlus, Camera, MapPin } from "lucide-react-native";
 import type { ReminderReply } from "@shared/domain/guestNotice";
@@ -39,6 +39,28 @@ const mapUrl = ({ storeName, storeAddress }: GuestReservation) =>
 		api: "1",
 		query: [storeName, storeAddress].filter(Boolean).join(" "),
 	})}`;
+
+/** 取消のあとに残る «いくら請求され、いくら戻るか» */
+function Settlement({ value }: { value: GuestSettlement }) {
+	const styles = useThemedStyles(createStyles);
+	const format = useBookingFormat();
+	const money = (amount: number) => format.money(amount, value.currency);
+	const fee = {
+		none: () => i18n.t("Booking.cancelFree"),
+		due: () => i18n.t("Booking.feeDue", { fee: money(value.feeMinor) }),
+		paid: () => i18n.t("Booking.feePaid", { fee: money(value.feeMinor) }),
+	}[value.fee]();
+	return (
+		<View testID="booking-settlement">
+			<Text style={styles.text}>{fee}</Text>
+			{value.refundMinor > 0 ? (
+				<Text style={styles.text}>
+					{`${i18n.t("Booking.cancelRefund", { amount: money(value.refundMinor) })}\n${i18n.t("Booking.refundNote")}`}
+				</Text>
+			) : null}
+		</View>
+	);
+}
 
 /** 予約 1 件。上から «決まったか → いつ・何名 → できること → 変更と取消» */
 export function BookingDetail({
@@ -164,6 +186,7 @@ export function BookingDetail({
 								{i18n.t("Booking.holdBody", { time: format.moment(payment.expiresMs, booking.timeZone) })}
 							</Text>
 						) : null}
+						{booking.settlement ? <Settlement value={booking.settlement} /> : null}
 						{isNew && isComing ? <Text style={styles.text}>{i18n.t("Booking.keepApp")}</Text> : null}
 					</View>
 					{booking.isPractice ? <Notice>{i18n.t("Booking.practice")}</Notice> : null}

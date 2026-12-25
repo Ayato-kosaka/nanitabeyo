@@ -44,7 +44,7 @@ export const photoMessages = defineMessages(
 	{
 		title: "写真",
 		lead: "店舗ページに表示される写真です。並び順のとおりに表示されます。",
-		add: "写真を追加",
+		add: "写真を追加する",
 		addN: "{n}枚を追加する",
 		emptyTitle: "写真はまだありません",
 		emptyBody: "店内・料理・外観の写真が 1 枚ずつあると、お客様が店舗を選びやすくなります。",

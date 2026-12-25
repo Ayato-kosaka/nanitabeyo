@@ -4,7 +4,7 @@ export const courseMessages = defineMessages(
 	{
 		title: "コース",
 		lead: "予約時にお客様が選択するコースです。電話の予約でも選択できます。",
-		add: "コースを追加",
+		add: "コースを追加する",
 		edit: "コースを編集",
 		emptyTitle: "コースはまだありません",
 		emptyBody: "コースを追加すると、お客様が予約時に選択できます。",

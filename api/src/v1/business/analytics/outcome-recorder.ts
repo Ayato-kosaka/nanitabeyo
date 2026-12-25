@@ -84,7 +84,7 @@ export async function recordOutcomes(
         WHERE sto.id = ${storeId}::uuid AND sto.restaurant_id IS NOT NULL
         ON CONFLICT (dedupe_key) DO UPDATE SET
           occurred_at = EXCLUDED.occurred_at,
-          invalid_reason = CASE WHEN old.invalid_reason = 'own_store' THEN 'own_store' ELSE EXCLUDED.invalid_reason END`;
+          invalid_reason = CASE WHEN old.invalid_reason IN ('own_store', 'operator') THEN old.invalid_reason ELSE EXCLUDED.invalid_reason END`;
     }
   }
   return [];

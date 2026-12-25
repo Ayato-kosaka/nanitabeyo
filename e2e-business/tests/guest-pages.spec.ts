@@ -58,8 +58,10 @@ const RESERVATION_SEES: Record<keyof typeof RESERVATIONS, string | RegExp> = {
 	confirmed: "ご予約内容",
 	requested: "お店の確認を待っています",
 	unpaid: "お手続きが完了していません",
+	soon: "ご来店の予定",
 	late: /受付期限を過ぎました/,
 	refused: /お受けできませんでした/,
+	refunded: /7,000円 を返金します/,
 };
 for (const [key, text] of Object.entries(RESERVATION_SEES)) {
 	const reservation = key as keyof typeof RESERVATIONS;
@@ -152,6 +154,15 @@ test("クーポン: 来店日に使えるものだけを選べる。断られて
 	await inspect(page, info.project.name, "coupon-attached");
 });
 
+test("来店の前日: 予定に変更がないことを、1 回の操作でお店に連絡する", async ({ page }) => {
+	const { sent } = await openGuestPages(page, { reservation: "soon" });
+	await page.goto(managePath);
+	await button(page, "来店する").click();
+	await shown(page, "来店の予定をお店に連絡しました");
+	expect(sent).toEqual([expect.objectContaining({ method: "POST", path: expect.stringMatching(/\/reconfirm$/) })]);
+	await expect(page.getByRole("button", { name: "来店する" })).toHaveCount(0);
+});
+
 test("キャンセルする: 請求する額を見せてから、その額で送る", async ({ page }, info) => {
 	const { sent } = await openGuestPages(page, { feeMinor: 6000 });
 	await page.goto(managePath);
@@ -161,6 +172,9 @@ test("キャンセルする: 請求する額を見せてから、その額で送
 	await page.getByRole("button", { name: "キャンセルする", exact: true }).click();
 	await shown(page, "予約をキャンセルしました");
 	expect(sent.at(-1)).toMatchObject({ body: { shownFeeMinor: 6000 } });
+	// 確認の画面を閉じたあとも、請求される額が残る
+	await shown(page, /キャンセル料は 6,000円 です/);
+	await inspect(page, info.project.name, "cancelled-fee");
 });
 
 for (const [lang, htmlLang] of [

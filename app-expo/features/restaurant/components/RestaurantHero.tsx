@@ -1,3 +1,4 @@
+import type { DishMediaEntry } from "@shared/api/v1/res";
 import React, { useState } from "react";
 import {
 	type NativeScrollEvent,
@@ -10,6 +11,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Play } from "lucide-react-native";
+import { labelWithPr, PrBadge } from "@/components/PrBadge";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -25,6 +27,8 @@ export type RestaurantHeroMedia = {
 	/** 表示する静止画（動画は表紙） */
 	imageUrl: string;
 	isVideo: boolean;
+	/** お店から報酬や無料の提供を受けた投稿（PR の表示） */
+	sponsorship?: DishMediaEntry["dish_media"]["sponsorship"];
 	/** 押したとき。渡さなければ押せない絵として描く */
 	onPress?: () => void;
 };
@@ -80,11 +84,14 @@ export function RestaurantHero({ restaurantName, media, isLoading }: Props) {
 						onPress={item.onPress}
 						disabled={!item.onPress}
 						accessibilityRole={item.onPress ? "button" : "image"}
-						accessibilityLabel={i18n.t(item.isVideo ? "Restaurant.detail.hero.video" : "Restaurant.detail.hero.photo", {
-							name: restaurantName,
-							index: index + 1,
-							total,
-						})}
+						accessibilityLabel={labelWithPr(
+							item.sponsorship,
+							i18n.t(item.isVideo ? "Restaurant.detail.hero.video" : "Restaurant.detail.hero.photo", {
+								name: restaurantName,
+								index: index + 1,
+								total,
+							}),
+						)}
 						testID="restaurant-detail-hero-item">
 						<Image
 							source={{ uri: item.imageUrl }}
@@ -98,6 +105,7 @@ export function RestaurantHero({ restaurantName, media, isLoading }: Props) {
 							accessibilityElementsHidden
 							importantForAccessibility="no"
 						/>
+						<PrBadge sponsorship={item.sponsorship} style={styles.prBadge} />
 						{item.isVideo ? (
 							<View style={styles.playBadge} pointerEvents="none">
 								<Play size={24} color={FixedColors.onMedia} fill={FixedColors.onMedia} />
@@ -118,6 +126,7 @@ export function RestaurantHero({ restaurantName, media, isLoading }: Props) {
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: { backgroundColor: c.surfaceSubtle },
+		prBadge: { position: "absolute", left: 12, bottom: 12 },
 		playBadge: {
 			position: "absolute",
 			top: "50%",

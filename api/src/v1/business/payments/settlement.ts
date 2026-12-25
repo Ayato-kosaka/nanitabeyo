@@ -13,6 +13,7 @@ import {
   quoteFee,
   type VisitTime,
 } from '@shared/domain/cancellationFee';
+import type { GuestSettlement } from '@shared/contracts/guestBooking';
 import type {
   CancelledBy,
   ReservationPaymentStatus,
@@ -66,6 +67,7 @@ export type MainFacts = {
 };
 export type FeeFacts = {
   status: PaymentRowStatus;
+  amountMinor: number;
   capturedMinor: number;
   refundedMinor: number;
   isWaived: boolean;
@@ -130,6 +132,49 @@ export function dueFee(
     atMs: r.cancelledMs ?? r.startMs,
     cause: { kind: 'cancelled', by: r.cancelledBy ?? 'store' },
   });
+}
+
+/** 客の手続きが済み、カードか代金を預かったことがある */
+export const hadMoney = (main: Pick<MainFacts, 'status'>) =>
+  !['pending', 'requires_action', 'failed', 'cancelled'].includes(main.status);
+
+/**
+ * 取消・無断キャンセルのあとに、客へ示す金額。
+ * 請求の予定（`dueFee`）より、実際に受け取った額・返した額を優先する。店が減額・免除・返金しても、実際の額と一致する。
+ */
+export function guestSettlement(
+  facts: SettlementFacts,
+): GuestSettlement | null {
+  const { reservation, main, fee, terms } = facts;
+  const isOver =
+    reservation.status === 'cancelled' || reservation.status === 'no_show';
+  if (!isOver || !main || !hadMoney(main)) return null;
+  const answer = (
+    state: GuestSettlement['fee'],
+    feeMinor: number,
+    refundMinor = 0,
+  ): GuestSettlement => ({
+    fee: feeMinor > 0 ? state : 'none',
+    feeMinor,
+    refundMinor,
+    currency: terms?.currency ?? 'JPY',
+  });
+  const dueMinor = dueFee(facts)?.feeMinor ?? 0;
+  if (main.status === 'succeeded') {
+    const keptMinor = Math.min(
+      dueMinor,
+      main.capturedMinor - main.refundedMinor,
+    );
+    return answer('paid', keptMinor, main.capturedMinor - keptMinor);
+  }
+  if (fee?.status === 'succeeded') {
+    return answer('paid', fee.capturedMinor - fee.refundedMinor);
+  }
+  // カードを外した・免除したあとは、もう請求しない
+  if (main.status === 'released' || fee?.isWaived) return answer('none', 0);
+  // 店が減額して請求していれば、その額
+  const isCharging = fee !== null && fee.status !== 'cancelled';
+  return answer('due', isCharging ? fee.amountMinor : dueMinor);
 }
 
 const LIVE: ReadonlySet<ReservationStatus> = new Set([

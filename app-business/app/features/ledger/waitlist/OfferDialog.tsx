@@ -5,9 +5,9 @@ import { formatTime } from "../../../lib/time";
 import { Button, ChipGroup, Dialog } from "../../../ui";
 import { uiMessages } from "../../../ui/messages";
 import { newReservationCode } from "../booking/newReservationCode";
+import { useComputed } from "../compute/useComputed";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
-import { openSlots } from "./estimate";
 import { waitlistMessages } from "./messages";
 
 /** キャンセル待ちのお客様へ、空いた席を期限つきで確保して案内する */
@@ -29,7 +29,9 @@ export function OfferDialog({
 	const [ids] = useState(() => ({ reservationId: crypto.randomUUID(), code: newReservationCode() }));
 	const [isBusy, setIsBusy] = useState(false);
 	const minute = Math.floor(nowMs / 60_000) * 60_000;
-	const slots = useMemo(() => openSlots(state, entry, minute), [state, entry, minute]);
+	const args = useMemo((): [string, number] => [entry.id, minute], [entry.id, minute]);
+	const { answer } = useComputed("offer", state, args);
+	const slots = answer?.result ?? [];
 	const [picked, setPicked] = useState<string | null>(null);
 	const value = slots.some((slot) => String(slot.startMs) === picked) ? picked! : String(slots[0]?.startMs ?? "");
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
@@ -70,7 +72,7 @@ export function OfferDialog({
 						options={slots.map((slot) => ({ value: String(slot.startMs), label: time(slot.startMs) }))}
 					/>
 				) : (
-					<p className="font-semibold">{t("openNone")}</p>
+					<p className="font-semibold">{t(answer ? "openNone" : "checking")}</p>
 				)}
 			</div>
 		</Dialog>

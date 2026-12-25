@@ -29,6 +29,18 @@ const TONE: Partial<Record<InboxEntry["kind"], BadgeTone>> = {
 	cancelled: "neutral",
 };
 
+/** 直す場所が設定の画面にある知らせ */
+const CHANNEL = { path: "integrations", label: "channels", permission: "booking_settings:write" } as const;
+const POS = { path: "pos", label: "pos", permission: "integration:write" } as const;
+const SETTINGS_OF: Partial<Record<string, typeof CHANNEL | typeof POS>> = {
+	channel_rejected: CHANNEL,
+	channel_unreadable: CHANNEL,
+	channel_down: CHANNEL,
+	channel_mismatch: CHANNEL,
+	pos_webhook_failed: POS,
+	table_not_mapped: POS,
+};
+
 /** 受付箱の 1 件。何が起きたか → だれのいつの予約か → 押すもの、の順に読める */
 export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today: string; isOffline: boolean }) {
 	const t = useT(inboxMessages);
@@ -42,6 +54,8 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const { reservation } = entry;
 	const date = reservation?.serviceDate ?? today;
 	const { run } = useLedgerActions(date);
+	// 受付箱の項目は、どの日の台帳にも入っている。読み込み済みの本日の台帳で記録する（通信が無くても操作できる）
+	const { run: runInbox } = useLedgerActions(today);
 	const { send, isBusy } = useSend("inbox");
 	const [open, setOpen] = useState<"merge" | "assign" | null>(null);
 	const [isAnswering, setIsAnswering] = useState(false);
@@ -52,7 +66,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const canWrite = can("reservation:write");
 	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
-	const resolve = () => void run({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
+	const resolve = () => void runInbox({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
 	const answer = async (row: InboxReservation, action: Extract<ReservationAction, "confirm" | "decline">) => {
 		setIsAnswering(true);
 		// ほかの日の予約は、その日の台帳を読んでから判定する（卓が残っているかを手元でも確かめるため）
@@ -79,7 +93,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 		const sent = await send("POST", "/messages/send", { reservationId: row.id, requestId: crypto.randomUUID() });
 		if (sent.ok) {
 			showToast({ message: t("resent") });
-			void run({ type: "inbox.resolve", id: entry.id });
+			void runInbox({ type: "inbox.resolve", id: entry.id });
 		}
 	};
 
@@ -88,6 +102,9 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const canMerge = entry.kind === "duplicate" && entry.others.length > 0 && canPress("reservation:cancel");
 	// 「店舗情報の修正依頼」も同じ種別で届く。グルメサイトとの食い違いとは、開く画面が違う
 	const isStoreReport = entry.payload.code === "store_report";
+	// 顧客を削除するか、依頼を取り下げると、自動で対応済みになる。確認しただけでは消えない
+	const isEraseRequest = entry.payload.code === "guest_erase_requested";
+	const settings = SETTINGS_OF[String(entry.payload.code)];
 	const link =
 		entry.kind === "waitlist"
 			? { to: `${root}/waitlist`, label: t("waitlist") }
@@ -97,16 +114,15 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					? { to: `${root}/seating?date=${String(entry.payload.serviceDate ?? today)}`, label: t("seating") }
 					: reservation
 						? { to: `${root}/reservations/${reservation.id}?date=${reservation.serviceDate}`, label: t("open1") }
-						: isStoreReport
-							? can("store_profile:write")
-								? { to: `${root}/voices?tab=reports`, label: t("openReport") }
-								: null
-							: entry.kind === "correction" && can("integration:write")
-								? {
-										to: `${root}/settings/${entry.payload.code === "pos_webhook_failed" ? "pos" : "integrations"}`,
-										label: t("channels"),
-									}
-								: null;
+						: isEraseRequest
+							? { to: `${root}/guests/${String(entry.payload.guestId)}`, label: t("openGuest") }
+							: isStoreReport
+								? can("store_profile:write")
+									? { to: `${root}/voices?tab=reports`, label: t("openReport") }
+									: null
+								: settings && can(settings.permission)
+									? { to: `${root}/settings/${settings.path}`, label: t(settings.label) }
+									: null;
 	const phone = reservation?.guestPhoneE164;
 	const isCalling = entry.kind === "delivery_failed" && phone;
 
@@ -117,7 +133,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					{
 						key: "reopen",
 						label: t("reopen"),
-						onSelect: () => void run({ type: "inbox.reopen", id: entry.id }, { done: t("reopened") }),
+						onSelect: () => void runInbox({ type: "inbox.reopen", id: entry.id }, { done: t("reopened") }),
 					},
 				]),
 		...(isOpen && canWrite && !isDemo && !isOffline
@@ -138,7 +154,9 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 		<li className="flex flex-col gap-3 py-4 lg:flex-row lg:items-start lg:gap-6">
 			<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-ink-3">
-					<Badge tone={TONE[entry.kind]}>{isStoreReport ? t("storeReport") : kind(entry.kind)}</Badge>
+					<Badge tone={TONE[entry.kind]}>
+						{isStoreReport ? t("storeReport") : isEraseRequest ? t("eraseRequest") : kind(entry.kind)}
+					</Badge>
 					<Received ms={entry.createdMs} nowMs={nowMs} />
 					{reservation && <SourceName reservation={reservation} />}
 					{entry.assignee && (
@@ -202,7 +220,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 						{link.label}
 					</LinkButton>
 				)}
-				{isOpen && !isAsking && canWrite && <Button onClick={resolve}>{t("seen")}</Button>}
+				{isOpen && !isAsking && !isEraseRequest && canWrite && <Button onClick={resolve}>{t("seen")}</Button>}
 				{more.length > 0 && canWrite && (
 					<span data-quiet>
 						<Menu

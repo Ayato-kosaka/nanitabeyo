@@ -1,7 +1,7 @@
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { openStore } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
-import { answerCalls, fakeSpeech } from "../support/voice";
+import { answerCalls, answerLive, CALL_ID, fakeSpeech, PHONE_CALL_ID, PHONE_TURNS, voiceData } from "../support/voice";
 
 /** 電話の AI の試用。会話の中身は API の結合テストで見る。ここでは画面の進み方を見る */
 const features = [VOICE_FEATURE];
@@ -44,6 +44,63 @@ test("文字で話す: 届かなければ同じ発話を送り直せて、切る
 	await expect(page.getByText("アレルギーの確認")).toBeVisible();
 	await expect(page.getByRole("radio", { name: "良かった" })).toBeVisible();
 	await expect(page.getByRole("link", { name: "通話の記録を表示" })).toBeVisible();
+});
+
+test("音声 AI と話す: 声を流し終えてから返し、マイクの声を送り、切れたら結果を出す", async ({ page }) => {
+	const store = await openStore(page, { features });
+	const line = await answerLive(page, "お名前をお願いします。");
+	await page.goto(`${store.root}/calls/try`);
+	await expect(page.getByText("お試しの音声 AI に接続します")).toBeVisible();
+	await page.getByRole("button", { name: "電話をかける" }).click();
+	// 声を流し終えた合図が届いてから、次の言葉が進む
+	await expect(page.getByText("お名前をお願いします。")).toBeVisible();
+	await expect(page.getByRole("status").filter({ hasText: "お話しください" })).toBeVisible();
+	await expect.poll(() => line.micFrames).toBeGreaterThan(5);
+	expect(line).toMatchObject({ tickets: ["once"], played: 1 });
+	await line.drop();
+	await expect(page.getByText("通話が終わりました")).toBeVisible();
+	await expect(page.getByText("アレルギーの確認")).toBeVisible();
+});
+
+test("聞き取りに確認が要る通話を絞り、スタッフが変更した項目を見る", async ({ page }) => {
+	const store = await openStore(page, { features });
+	await page.goto(`${store.root}/calls`);
+	const asked = page.waitForRequest(/\/voice\/calls\?.*needsCheck=true/);
+	await page.getByRole("radio", { name: "要確認" }).click();
+	await asked;
+	await page.goto(`${store.root}/calls/${CALL_ID}`);
+	await expect(page.getByText("一部確認が必要")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "スタッフが変更した項目" })).toBeVisible();
+	await expect(page.getByText("山田 店長", { exact: false })).toBeVisible();
+});
+
+test("お客様からの電話の会話は、操作してから表示する", async ({ page }) => {
+	const store = await openStore(page, { features });
+	await page.route(`**/voice/calls/${PHONE_CALL_ID}/transcript`, (route) =>
+		route.fulfill({ json: { success: true, data: { turns: PHONE_TURNS } } }),
+	);
+	await page.goto(`${store.root}/calls/${PHONE_CALL_ID}`);
+	const words = page.getByText("28日の6時半に6人でお願いします");
+	await expect(page.getByRole("button", { name: "会話を表示" })).toBeVisible();
+	await expect(words).toHaveCount(0);
+	await page.getByRole("button", { name: "会話を表示" }).click();
+	await expect(words).toBeVisible();
+});
+
+test("番号が開通していれば、お客様からの電話への応答を始められる", async ({ page }) => {
+	const store = await openStore(page, { features });
+	const saved: unknown[] = [];
+	await page.route("**/voice/settings", (route) => {
+		if (route.request().method() !== "PUT") return route.fallback();
+		const input = route.request().postDataJSON() as object;
+		saved.push(input);
+		const before = voiceData("many", "/voice/settings") as object;
+		return route.fulfill({ json: { success: true, data: { ...before, ...input, lockNo: 4 } } });
+	});
+	await page.goto(`${store.root}/settings/voice`);
+	await page.getByRole("checkbox", { name: /電話 AI が応答する/ }).check();
+	await page.getByRole("button", { name: "保存" }).click();
+	await expect.poll(() => saved).toMatchObject([{ isAnswering: true, lockNo: 3 }]);
 });
 
 test("許可していない店には、入口もページも出さない", async ({ page }) => {

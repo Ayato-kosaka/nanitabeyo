@@ -1,6 +1,6 @@
 import type { GetRestaurantProfileResponse } from "@shared/api/v1/res";
 import { useRouter } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import { StyleSheet, Text } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -43,6 +43,11 @@ export function useStoreSlots(
 	const store = booking.data && booking.data.state !== "off" ? booking.data : null;
 	const page = useStorePage(managedId);
 
+	const picked = useRef<ReserveChoice>({});
+	const setPicked = useCallback((choice: ReserveChoice) => {
+		picked.current = choice;
+	}, []);
+
 	const slots = useMemo((): RestaurantDetailSlots => {
 		if (!managedId) return NO_SLOTS;
 		const params = { locale, restaurantId: managedId };
@@ -78,9 +83,16 @@ export function useStoreSlots(
 		const photos = page.photos ? [page.photos.cover, ...page.photos.photos].filter((photo) => photo !== null) : [];
 		const isOpen = store?.state === "open";
 		return {
-			reservation: isOpen ? { label: i18n.t("Booking.bookTitle"), onPress: () => reserve({}, "button") } : null,
+			reservation: isOpen
+				? { label: i18n.t("Booking.bookTitle"), onPress: () => reserve(picked.current, "button") }
+				: null,
 			availability: isOpen ? (
-				<StoreAvailability api={bookingApi} store={store} onReserve={(choice) => reserve(choice, "time")} />
+				<StoreAvailability
+					api={bookingApi}
+					store={store}
+					onPick={setPicked}
+					onReserve={(choice) => reserve(choice, "time")}
+				/>
 			) : store ? (
 				<Text style={styles.paused}>
 					{store.pausedUntilMs === null
@@ -135,6 +147,7 @@ export function useStoreSlots(
 		lightImpact,
 		logFrontendEvent,
 		router,
+		setPicked,
 		styles.paused,
 	]);
 	return { slots, isSettled: managedId === null || !booking.isLoading };

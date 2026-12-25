@@ -29,8 +29,12 @@ export async function expectAccessible(page: Page): Promise<void> {
 export async function expectTidy(page: Page): Promise<void> {
 	const problems = await page.evaluate(() => {
 		const found: string[] = [];
-		const { scrollWidth, clientWidth } = document.documentElement;
+		const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
 		if (scrollWidth > clientWidth) found.push(`横にはみ出している: ${scrollWidth} > ${clientWidth}`);
+		// 1 画面に収める画面では、中の領域だけがスクロールする。画面全体が動くと、下に空白が表示される
+		if (document.querySelector(".app-viewport") && scrollHeight > clientHeight) {
+			found.push(`画面全体が縦にスクロールする: ${scrollHeight} > ${clientHeight}`);
+		}
 		const describe = (element: Element) =>
 			`<${element.tagName.toLowerCase()}> ${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 30)}`;
 		const isShown = (element: Element) => {

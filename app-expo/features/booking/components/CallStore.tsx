@@ -1,3 +1,4 @@
+import { phoneText } from "@shared/domain/phone";
 import { Phone } from "lucide-react-native";
 import React from "react";
 import { Linking } from "react-native";
@@ -24,6 +25,3 @@ export function CallStore({ phone }: { phone: string }) {
 		/>
 	);
 }
-
-/** +81312345678 → 0312345678。国の外の番号はそのまま */
-const phoneText = (e164: string) => (e164.startsWith("+81") ? `0${e164.slice(3)}` : e164);

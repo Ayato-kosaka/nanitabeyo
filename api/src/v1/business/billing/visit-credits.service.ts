@@ -31,6 +31,7 @@ const LOOK_BACK_DAYS = 130;
 export type VisitRow = CouponVisit & {
   storeId: string;
   partySize: number;
+  reservationCode: string;
   couponTitle: string;
   billMinor: number | null;
 };
@@ -91,7 +92,8 @@ export class VisitCredits {
       (Omit<VisitRow, 'billMinor'> & { billMinor: bigint | null })[]
     >`
       SELECT cre.id AS "useId", cre.user_id AS "userId", cre.store_id AS "storeId",
-        res.service_date::text AS "serviceDate", res.party_size AS "partySize", cpn.title AS "couponTitle",
+        res.service_date::text AS "serviceDate", res.party_size AS "partySize",
+        res.code AS "reservationCode", cpn.title AS "couponTitle",
         cre.status IN ('settled', 'credited') AS "isUsed", cre.bill_minor AS "billMinor",
         (extract(epoch FROM cre.settled_at) * 1000)::double precision AS "settledMs",
         EXISTS (SELECT 1 FROM business.members mem WHERE mem.organization_id = sto.organization_id
@@ -105,7 +107,7 @@ export class VisitCredits {
       WHERE cre.store_id = ${storeId}::uuid AND res.service_date >= ${from}::date
         AND (cre.status IN ('settled', 'credited')
           OR EXISTS (SELECT 1 FROM payments.credit_ledger led WHERE led.source_id = cre.id))
-      ORDER BY res.service_date, cre.id`;
+      ORDER BY res.service_date, cre.settled_at, cre.id`;
     const visits = found.map((row) => ({
       ...row,
       billMinor: row.billMinor === null ? null : Number(row.billMinor),

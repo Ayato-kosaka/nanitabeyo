@@ -92,6 +92,8 @@ const messages = defineMessages(
 		notMergeable: "支払い済みまたは来店済みの予約は統合できません。予約を開いて、不要な方を取り消してください",
 		alreadyConnected: "すでに連携しています",
 		notConnected: "連携が解除されています。画面を再読み込みしてください",
+		channelDown: "グルメサイトと通信できないため、照合できませんでした。しばらくしてから、再度お試しください",
+		tooManyDrafts: "下書きは50件まで保存できます。不要な下書きを削除してください",
 		notConfigured: "送信の準備ができていません。サポートにお問い合わせください",
 		invalid: "入力内容を確認してください",
 		offline: "オフラインのため操作できません。接続を確認して、再度お試しください",
@@ -124,6 +126,8 @@ const BY_CODE: Partial<Record<string, Key>> = {
 	RESERVATION_NOT_MERGEABLE: "notMergeable",
 	CHANNEL_ALREADY_CONNECTED: "alreadyConnected",
 	CHANNEL_NOT_CONNECTED: "notConnected",
+	CHANNEL_UNREACHABLE: "channelDown",
+	BROADCAST_LIMIT_REACHED: "tooManyDrafts",
 	NOT_CONFIGURED: "notConfigured",
 	VALIDATION_ERROR: "invalid",
 };

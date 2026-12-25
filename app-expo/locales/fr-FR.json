@@ -504,16 +504,11 @@
 		"tabGroups": {
 			"reviews": "Avis",
 			"saved": "Enregistré",
-			"liked": "J'aime",
-			"wallet": "Portefeuille"
+			"liked": "J'aime"
 		},
 		"tabs": {
-			"deposits": "Dépôts",
-			"earnings": "Revenus",
 			"saved-posts": "Publications",
 			"saved-dish-categories": "Plats",
-			"wallet-deposit": "Dépôts",
-			"wallet-earning": "Revenus",
 			"saved-topics": "Plats"
 		},
 		"numberSuffix": {
@@ -526,8 +521,6 @@
 			"retry": "Réessayer"
 		},
 		"emptyState": {
-			"noDeposits": "Aucun dépôt pour le statut sélectionné",
-			"noEarnings": "Aucun revenu pour le statut sélectionné",
 			"noDishReviews": "Aucune publication pour l'instant",
 			"noLikedDishMediaEntries": "Aucune publication aimée",
 			"noSavedItems": "Aucun élément enregistré",
@@ -602,7 +595,6 @@
 		"buttons": {
 			"postReview": "Publier un avis",
 			"postPhotoVideoReview": "Publier une Photo/Vidéo",
-			"bid": "Enchérir",
 			"searchNearby": "Rechercher dans cette zone",
 			"openInGoogle": "Ouvrir dans Google"
 		},
@@ -614,7 +606,6 @@
 			"price": "Prix",
 			"rating": "Évaluation",
 			"comment": "Commentaire",
-			"bidAmount": "Montant de l'enchère",
 			"dishCategory": "Catégorie de plat"
 		},
 		"placeholders": {
@@ -622,7 +613,6 @@
 			"enterPrice": "Entrez le prix",
 			"enterReview": "Niveau de recommandation",
 			"enterReviewShort": "Avis bref (ex: Le bouillon de tonkotsu était incroyablement riche et délicieux!)",
-			"enterBidAmount": "Entrez le montant de l'enchère",
 			"enterDishCategory": "Entrez la catégorie de plat (ex: Crêpe, Ratatouille)",
 			"searchRestaurantsForReview": "Rechercher par nom ou zone",
 			"searchAreaForReview": "Rechercher par zone",
@@ -639,17 +629,9 @@
 		"tabs": {
 			"reviews": "Avis"
 		},
-		"emptyState": {
-			"noBidsForStatus": "Aucune enchère pour l'état sélectionné"
-		},
-		"empty": {
-			"bidHistory": "Pas encore d'historique d'enchères"
-		},
 		"alerts": {
 			"locationError": "Échec de l'obtention des informations de localisation",
 			"currentLocationError": "Échec de l'obtention de la position actuelle",
-			"bidSuccess": "Enchère placée avec succès pour {{place}} à ¥{{amount}}",
-			"bidError": "Échec du placement de l'enchère",
 			"reviewSuccess": "Avis publié avec succès",
 			"reviewError": "Échec de la publication de l'avis"
 		},
@@ -772,8 +754,14 @@
 				"callUnavailable": "Cet appareil ne peut pas passer d'appels. Le numéro a été copié",
 				"openSocial": "Ouvrir {{name}} sur {{service}}"
 			},
+			"closed": {
+				"title": "Définitivement fermé",
+				"description": "Ce restaurant a fermé. Les publications sont conservées à titre d’archive."
+			},
 			"openingHours": {
 				"title": "Horaires",
+				"exceptions": "Horaires exceptionnels",
+				"exceptionClosed": "Fermé",
 				"closed": "Fermé",
 				"nextDay": "{{time}} (le lendemain)",
 				"provenance": "D’après {{sources}} · relevé le {{date}}",
@@ -804,6 +792,37 @@
 				"mayContain": "Peut contenir : {{list}}",
 				"until": "Jusqu’au {{date}}",
 				"taxIncluded": "Tous les prix sont TTC.",
+				"allergens": {
+					"shrimp": "Crevette",
+					"crab": "Crabe",
+					"walnut": "Noix",
+					"wheat": "Blé",
+					"buckwheat": "Sarrasin",
+					"egg": "Œuf",
+					"milk": "Lait",
+					"peanut": "Arachide",
+					"cashew": "Noix de cajou",
+					"almond": "Amande",
+					"abalone": "Ormeau",
+					"squid": "Calmar",
+					"salmon_roe": "Œufs de saumon",
+					"orange": "Orange",
+					"kiwi": "Kiwi",
+					"beef": "Bœuf",
+					"sesame": "Sésame",
+					"salmon": "Saumon",
+					"mackerel": "Maquereau",
+					"soybean": "Soja",
+					"chicken": "Poulet",
+					"banana": "Banane",
+					"pistachio": "Pistache",
+					"pork": "Porc",
+					"macadamia": "Macadamia",
+					"peach": "Pêche",
+					"yam": "Igname",
+					"apple": "Pomme",
+					"gelatin": "Gélatine"
+				},
 				"allergenNote": "Si aucun allergène n’est indiqué, vérifiez auprès du restaurant.",
 				"empty": "Pas encore de carte",
 				"failed": "Impossible de charger la carte",
@@ -1595,6 +1614,9 @@
 		"cancelNext": "Après {{time}}, ce sera {{fee}}.",
 		"cancelRefund": "Nous vous remboursons {{amount}} sur la somme versée.",
 		"cancelFeeChanged": "Les frais d’annulation ont changé. Vérifiez-les à nouveau.",
+		"feeDue": "Les frais d’annulation sont de {{fee}}. Le restaurant les vérifiera avant de débiter votre carte enregistrée.",
+		"feePaid": "Des frais d’annulation de {{fee}} ont été prélevés.",
+		"refundNote": "Le délai d’affichage du remboursement sur votre relevé dépend de l’émetteur de votre carte.",
 		"cancelReason": "Motif",
 		"cancelConfirm": "Annuler",
 		"cancelKeep": "Garder la réservation",
@@ -1674,5 +1696,57 @@
 		"replyCancel": "Annuler la réservation",
 		"review": "Publier des photos ou un avis",
 		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis."
+	},
+	"Rewards": {
+		"prLabel": "Sponsorisé",
+		"prHint": "Explique cette mention",
+		"prBody": "L’auteur peut être rémunéré sur le budget publicitaire de {{store}}, ou avoir reçu des produits gratuits ou une remise. Cela n’influence ni les résultats de recherche ni leur ordre.",
+		"prBodyUnknown": "L’auteur peut être rémunéré par le restaurant, ou avoir reçu des produits gratuits ou une remise. Cela n’influence ni les résultats de recherche ni leur ordre.",
+		"title": "Campagnes et récompenses",
+		"failed": "Chargement impossible. Veuillez réessayer plus tard.",
+		"guest": "Connectez-vous pour voir les campagnes et vos récompenses",
+		"demo": "Ceci est un environnement d’essai. Les récompenses ne sont pas réellement versées.",
+		"moneyOff": "Nous préparons l’ouverture des versements. Nous vous indiquerons alors comment enregistrer votre compte.",
+		"suspended": "Vos récompenses sont suspendues. Contactez-nous depuis la rubrique Commentaires de votre profil.",
+		"unpaid": "Récompenses non versées",
+		"next": "Prochain versement",
+		"nextOn": "Date de versement",
+		"schedule": "Clôture à la fin du mois, versement à la fin du mois suivant.",
+		"minimum": "Versement les mois où les récompenses non versées atteignent {{amount}}.",
+		"registerTitle": "Inscription aux récompenses",
+		"registerBody": "Recevez des récompenses selon les résultats des photos et vidéos publiées pour les restaurants ayant une campagne en cours. Les publications antérieures à l’inscription ne sont pas prises en compte.",
+		"isAdult": "J’ai 18 ans ou plus",
+		"isResident": "J’habite au Japon",
+		"isAgreed": "J’accepte les conditions de récompense ci-dessous",
+		"register": "S’inscrire",
+		"registered": "Inscription effectuée",
+		"posts": "Publications en campagne",
+		"postsEmpty": "Aucune publication en campagne pour le moment.",
+		"state_running": "Résultats en cours (fin le {{date}})",
+		"state_confirmed": "Récompense confirmée : {{amount}}",
+		"state_paid": "Versé : {{amount}}",
+		"state_none": "Aucune récompense",
+		"counts": "Carte {{map}}, réservations {{reservation}}, visites {{visit}}",
+		"history": "Historique des versements",
+		"breakdown": "Récompenses {{gross}}, frais {{fee}}, retenue à la source {{tax}}",
+		"payout_pending": "En attente",
+		"payout_paid": "Versé",
+		"payout_failed": "Échec du versement",
+		"open": "Restaurants avec une campagne en cours",
+		"until": "Jusqu’au {{date}}",
+		"rules": "Conditions de récompense",
+		"rulePr": "Les publications en campagne affichent toujours « Sponsorisé », même après la fin de la campagne.",
+		"ruleAmount": "La récompense dépend des ouvertures de la carte, des réservations et des visites issues de votre publication. Elle est confirmée après la fin de la campagne. Sans résultat, il n’y a pas de récompense.",
+		"ruleFree": "Partagez librement votre avis et votre note. Une note basse ne change pas la récompense.",
+		"ruleInvalid": "Les résultats issus de vos propres actions, les publications du personnel du restaurant et les résultats frauduleux ne comptent pas. Si une fraude est constatée ensuite, la récompense est annulée.",
+		"ruleDelete": "Les publications supprimées avant la confirmation ne sont pas prises en compte.",
+		"joinTitle": "Ce restaurant a une campagne en cours",
+		"joinFocus": "Plats à mettre en avant : {{items}}",
+		"joinBody": "Cette publication peut être récompensée et affichera « Sponsorisé ». Partagez librement votre avis et votre note.",
+		"joinUnregistered": "Pour recevoir des récompenses, inscrivez-vous dans « Campagnes et récompenses » sur votre profil.",
+		"joinToggle": "Recevoir une récompense",
+		"joinOff": "Aucune récompense, et « Sponsorisé » ne sera pas affiché",
+		"declare": "J’ai reçu des produits gratuits ou une remise du restaurant",
+		"declareNote": "Activez cette option si c’est le cas. La publication affichera « Sponsorisé »."
 	}
 }

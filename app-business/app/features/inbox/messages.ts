@@ -39,8 +39,11 @@ export const inboxMessages = defineMessages(
 		seating: "席割りを開く",
 		waitlist: "キャンセル待ちを開く",
 		channels: "連携の設定を開く",
+		pos: "レジの設定を開く",
 		storeReport: "修正依頼",
 		openReport: "修正依頼を開く",
+		eraseRequest: "削除の依頼",
+		openGuest: "顧客を開く",
 		others: "その他",
 		assign: "担当者を設定する",
 		assignee: "担当 {name}",
@@ -189,6 +192,7 @@ export const codeMessages = defineMessages({
 	voice_other: "電話 AI が、伝言をお預かりしました",
 	voice_change_request: "電話 AI が、予約の変更の希望を受け付けました。予約はまだ変更していません",
 	voice_cancel_request: "電話 AI が、予約の取消の希望を受け付けました。予約はまだ取り消していません",
+	voice_check: "電話 AI の聞き取りに、確認が必要な通話があります。内容を確認してください",
 	voice_blocked_guest: "来店をお断りしているお客様から、電話 AI に予約の希望がありました",
 	voice_many_bookings: "同じ電話番号の予約が多いため、電話 AI は予約を確定していません",
 	voice_card_needed: "カードの登録が必要な予約のため、電話 AI は予約を確定していません",
@@ -201,6 +205,12 @@ export const codeMessages = defineMessages({
 		"{media}の予約を台帳に登録できませんでした（{reason}）。予約を手動で登録するか、お客様へお電話ください",
 	channel_rejected_cancel: "{media}の取り消しを台帳に反映できませんでした（{reason}）。予約を確認してください",
 	channel_unreadable: "グルメサイトから届いた通知を読み取れませんでした。サイトの管理画面で予約を確認してください",
+	guest_erase_requested:
+		"お客様から個人情報の削除を依頼されています。{due}までに、管理者が顧客の画面で削除してください。",
+	channel_down:
+		"グルメサイトと通信できない状態が続いています。サイトの空席が実際と異なる場合があります。サイトの管理画面で、新しい予約を確認してください",
+	channel_mismatch:
+		"グルメサイトの予約と台帳の予約が{n}件一致していません。連携の設定で対象の予約を確認し、正しい内容に修正してください",
 	devices_offline_keep_last:
 		"店舗の端末がすべて、5分以上通信できていません。空席が残りわずかな時間帯は、ネット予約の受付を停止しています。通信環境を確認してください",
 	devices_offline_pause_same_day:

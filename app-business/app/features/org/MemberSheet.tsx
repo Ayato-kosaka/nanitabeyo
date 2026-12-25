@@ -188,6 +188,9 @@ export function MemberSheet({
 					asking && (
 						<div className="flex flex-col gap-4">
 							<p>{t(`${asking === "reset" ? "resetFactor" : asking}Body`)}</p>
+							{asking === "remove" && member.connectionKeyCount > 0 && (
+								<Notice tone="warn">{t("removeKeys", { n: member.connectionKeyCount })}</Notice>
+							)}
 							{asking !== "reset" && (
 								<Field label={t("reason")}>
 									<Select

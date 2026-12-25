@@ -1,4 +1,5 @@
 import {
+	IsBoolean,
 	IsIn,
 	IsInt,
 	IsNumber,
@@ -52,6 +53,17 @@ export class CreateDishMediaReviewDto {
 	rating!: number;
 }
 
+/** #2197 投稿の画面で案内した募集への参加 */
+export class CreateDishMediaCampaignDto {
+	/** ads.campaigns.id */
+	@IsUUID()
+	id!: string;
+
+	/** «報酬を受け取らない» を選んだとき true。PR と表示せず、報酬の対象にもしない */
+	@IsBoolean()
+	isOptedOut!: boolean;
+}
+
 export class CreateDishMediaDto {
 	/** 紐付ける料理 (dishes.id) */
 	@IsUUID()
@@ -97,4 +109,15 @@ export class CreateDishMediaDto {
 	@ValidateNested()
 	@Type(() => CreateDishMediaReviewDto)
 	review?: CreateDishMediaReviewDto;
+
+	/** #2197 参加する募集。終わった募集・受け取りの登録が無い人の指定は無視し、投稿はそのまま作る */
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => CreateDishMediaCampaignDto)
+	campaign?: CreateDishMediaCampaignDto;
+
+	/** #2197 投稿者が «店舗から無料の提供や割引を受けた» と申告したとき true。PR と表示する */
+	@IsOptional()
+	@IsBoolean()
+	isSponsored?: boolean;
 }

@@ -3,6 +3,7 @@ import type { OrganizationSecurity, StorePinPolicy } from "@shared/contracts/ide
 import { orgPath, usePeopleQuery, useSend } from "../../../features/org/api";
 import { orgMessages } from "../../../features/org/messages";
 import { OrgPage, type Organization } from "../../../features/org/OrgPage";
+import { SsoSection } from "../../../features/org/SsoSection";
 import { storePath } from "../../../lib/api";
 import { useT } from "../../../lib/i18n";
 import {
@@ -84,6 +85,7 @@ function Security({ organization }: { organization: Organization }) {
 					))}
 				</List>
 			</Section>
+			<SsoSection organizationId={organization.id} canRequest={organization.can("security:write")} />
 			{opened && <PinPolicySheet store={opened} onClose={() => setOpened(null)} />}
 			<ConfirmDialog
 				isOpen={isAsking}

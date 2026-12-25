@@ -336,6 +336,10 @@ function collectParts(plain: string, clock: VoiceClock, ctx: DateContext): { par
 		const from = /^(?:翌|次|つぎ)/.test(m[1]) ? (ctx.near ?? today) : today;
 		return weekScope(addDays(from, WEEK_OFFSETS[m[1]] * 7));
 	});
+	takeWide(/(?:(今月|来月|再来月)の)?月末/, (m) => {
+		const { to } = monthScopeOf(addMonths(today, MONTH_WORDS[m[1] ?? "今月"]));
+		return { from: addDays(to, -6), to };
+	});
 	takeWide(/(\d{1,2})か月後/, (m) => monthScopeOf(addMonths(today, Number(m[1]))));
 	takeWide(/(再来月|来月|翌月|今月)[中末]?/, (m) =>
 		monthScopeOf(addMonths(m[1] === "翌月" ? (ctx.near ?? today) : today, MONTH_WORDS[m[1]])),
@@ -353,6 +357,8 @@ function collectParts(plain: string, clock: VoiceClock, ctx: DateContext): { par
 	takeWide(/来年/, () => ({ from: iso(thisYear + 1, 1, 1), to: iso(thisYear + 1, 12, 31) }));
 
 	// ---- 言葉の日付
+	// «やのあさって» は、3 日後の土地と 4 日後の土地がある
+	takeDate(/や[のな]あさって/, () => many([addDays(today, 3), addDays(today, 4)], "which_week"));
 	for (const [pattern, days] of RELATIVE_DAYS) takeDate(pattern, () => resolveRelative(days, clock));
 	if (ctx.near !== null) {
 		const { near } = ctx;

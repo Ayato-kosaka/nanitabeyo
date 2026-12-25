@@ -5,7 +5,9 @@ import {
 	countByFilter,
 	LIST_FILTERS,
 	listMessages,
+	needsTable,
 	ReservationList,
+	SeatPicker,
 	useGuestLabel,
 	useLedgerActions,
 	useLedgerDate,
@@ -32,13 +34,16 @@ export default function ListScreen() {
 	const filter = picked ?? (date < today ? "all" : "active");
 	const [query, setQuery] = useState("");
 	const counts = useMemo(() => (state ? countByFilter(state) : null), [state]);
+	const [seating, setSeating] = useState<Reservation | null>(null);
 	const onAct = useCallback(
-		(row: Reservation, key: ReservationAction) =>
+		(row: Reservation, key: ReservationAction) => {
+			if (state && key === "seat" && needsTable(state, row)) return setSeating(row);
 			void run(
 				{ type: "reservation.action", id: row.id, action: key, base: { lockNo: row.lockNo } },
 				{ done: `${guestLabel(row)}: ${action(key)}` },
-			),
-		[run, guestLabel, action],
+			);
+		},
+		[state, run, guestLabel, action],
 	);
 	if (!state || !counts) return null;
 	return (
@@ -69,6 +74,14 @@ export default function ListScreen() {
 					setQuery("");
 				}}
 			/>
+			{seating && (
+				<SeatPicker
+					state={state}
+					reservation={state.reservations[seating.id] ?? seating}
+					isOpen
+					onClose={() => setSeating(null)}
+				/>
+			)}
 		</div>
 	);
 }

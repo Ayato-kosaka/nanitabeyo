@@ -23,7 +23,7 @@ test("電話を受けながら、1 枚の画面で入れて、直して、直し
 	await page.getByRole("button", { name: "変更する", exact: true }).click();
 	await page.getByRole("button", { name: "2名", exact: true }).click();
 	await page.getByLabel("申し送り").fill("窓ぎわを希望");
-	await page.getByRole("button", { name: "この内容にする" }).click();
+	await page.getByRole("button", { name: "変更を保存する" }).click();
 	const history = page.getByTestId("history");
 	await expect(history).toContainText("人数 3 → 2");
 	await expect(history).toContainText("申し送り 窓ぎわを希望");

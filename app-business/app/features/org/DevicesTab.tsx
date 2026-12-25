@@ -248,7 +248,7 @@ function DeviceSheet({ device, onClose }: { device: DeviceSummary; onClose: () =
 			title={device.name}
 			footer={
 				<>
-					<Button variant="quiet" className="mr-auto text-danger" onClick={() => setIsRevoking(true)}>
+					<Button variant="quiet" className="mr-auto text-danger!" onClick={() => setIsRevoking(true)}>
 						{t("revoke")}
 					</Button>
 					<Button variant="primary" isBusy={isBusy && !isRevoking} onClick={() => void save()}>

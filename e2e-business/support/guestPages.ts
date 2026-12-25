@@ -127,6 +127,7 @@ const BOOKED: GuestReservation = {
 	holdExpiresMs: null,
 	paymentStatus: "none",
 	payment: null,
+	settlement: null,
 	cancelPolicyText: null,
 	changeDeadlineMs: at(DAY, 960),
 	canChange: true,
@@ -197,8 +198,17 @@ export const RESERVATIONS = {
 			expiresMs: NOW + 25 * MINUTE,
 		},
 	},
+	soon: { startMs: NOW + 20 * HOUR, endMs: NOW + 22 * HOUR, changeDeadlineMs: NOW + 4 * HOUR },
 	late: { changeDeadlineMs: NOW - HOUR, canChange: false, canCancel: false },
 	refused: { status: "cancelled", cancelledBy: "store", canChange: false, canCancel: false },
+	refunded: {
+		status: "cancelled",
+		cancelledBy: "guest",
+		canChange: false,
+		canCancel: false,
+		paymentStatus: "partially_refunded",
+		settlement: { fee: "paid", feeMinor: 3000, refundMinor: 7000, currency: "JPY" },
+	},
 } as const satisfies Record<string, Partial<GuestReservation>>;
 export const WAITS = {
 	waiting: {},
@@ -291,7 +301,18 @@ export async function openGuestPages(page: Page, options: Options = {}): Promise
 			return ok({ fee, refund: { refundMinor: 0 }, next: null });
 		}
 		if (path.endsWith("/cancel")) {
-			reservation = { ...reservation, status: "cancelled", cancelledBy: "guest", canChange: false, canCancel: false };
+			reservation = {
+				...reservation,
+				status: "cancelled",
+				cancelledBy: "guest",
+				settlement: feeMinor > 0 ? { fee: "due", feeMinor, refundMinor: 0, currency: "JPY" } : null,
+				canChange: false,
+				canCancel: false,
+			};
+			return ok(reservation);
+		}
+		if (path.endsWith("/reconfirm")) {
+			reservation = { ...reservation, isGuestConfirmed: true };
 			return ok(reservation);
 		}
 		if (path.endsWith("/leave")) wait = { ...wait, status: "closed" };

@@ -28,7 +28,7 @@ export const findMessages = defineMessages(
 		newOrganization: "新しい会社",
 		me: "お名前",
 		meHint: "台帳の操作履歴に表示されます。お客様には表示されません。",
-		begin: "この店舗で始める",
+		begin: "この店舗を登録する",
 		required: "入力してください",
 		badPhone: "市外局番から入力してください",
 		newTitle: "新しい店舗を登録する",
@@ -99,7 +99,7 @@ export const publishCheckNames = defineMessages<PublishCheck>({
 
 export const wizardMessages = defineMessages(
 	{
-		title: "はじめての設定",
+		title: "初期設定",
 		progress: "{n}／{total}",
 		steps: "設定の一覧",
 		done: "完了",
@@ -125,10 +125,10 @@ export const wizardMessages = defineMessages(
 		// 営業時間
 		hoursLead: "近いものを選択すると、時間が入力されます。深夜0時以降は「翌 1:00」のように選べます。",
 		hoursFound: "公開情報の営業時間を入力してあります。異なる項目を変更してください。",
-		pattern: "営業の形",
+		pattern: "営業形態",
 		closedDays: "定休日",
 		noClosedDay: "なし",
-		saveHours: "この営業時間にする",
+		saveHours: "この営業時間を保存する",
 		needHours: "営業する曜日を1つ以上入力してください",
 		// 席
 		seatsDone: "{tables}卓・{seats}席 で始められます。",
@@ -155,7 +155,7 @@ export const wizardMessages = defineMessages(
 		changeUntil: "変更とキャンセル",
 		lastEntry: "最終入店",
 		lastEntryValue: "閉店の{n}分前",
-		saveReception: "この条件にする",
+		saveReception: "この条件を保存する",
 		// 知らせ
 		contactsLead:
 			"予約や、店舗の対応が必要な連絡が届くメールアドレスです。2人以上を登録しておくと、見落としを防げます。",

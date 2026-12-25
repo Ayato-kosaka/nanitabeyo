@@ -46,6 +46,7 @@ import {
   type ActorContext,
   CurrentActor,
   CurrentStore,
+  conflict,
   forbidden,
   IdParam,
   RequireBusinessLogin,
@@ -169,7 +170,7 @@ export class StoreProfileController {
   ) {}
 
   @Get('page')
-  @RequireBusinessPermission('store_profile:write')
+  @RequireBusinessPermission('store_profile:write', { allowsClosedStore: true })
   readPage(@CurrentStore() store: StoreContext): Promise<StorePage> {
     return this.page.read(store);
   }
@@ -229,18 +230,24 @@ export class StoreProfileController {
 
   /** 閉店・再開。店のページと予約の両方が止まるので、店長ではなく会社の人が出す */
   @Post('closure-requests')
-  @RequireBusinessPermission('store:close', { allow: ['member'] })
+  @RequireBusinessPermission('store:close', {
+    allow: ['member'],
+    allowsClosedStore: true,
+  })
   requestClosure(
     @CurrentStore() store: StoreContext,
     @CurrentActor() actor: ActorContext,
     @ZodBody(changeRequestInput) input: Of<typeof changeRequestInput>,
   ): Promise<ChangeRequest> {
+    if (store.status === 'closed' && input.kind !== 'reopening') {
+      throw conflict('STORE_CLOSED');
+    }
     return this.page.requestChange(store, actor, input);
   }
 
   @Post('change-requests/:requestId/withdraw')
   @HttpCode(204)
-  @RequireBusinessPermission('store_profile:write')
+  @RequireBusinessPermission('store_profile:write', { allowsClosedStore: true })
   withdrawChange(
     @CurrentStore() store: StoreContext,
     @IdParam('requestId') id: string,
@@ -249,7 +256,7 @@ export class StoreProfileController {
   }
 
   @Get('hours')
-  @RequireBusinessPermission('store_profile:write')
+  @RequireBusinessPermission('store_profile:write', { allowsClosedStore: true })
   readHours(@CurrentStore() store: StoreContext): Promise<StoreHours> {
     return this.hours.read(store);
   }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ADS_FEATURE } from '@shared/domain/ads/feature';
 import type { BusinessRole } from '@shared/domain/permissions';
 import { AppModule } from '../../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../../src/app.setup';
@@ -108,6 +109,28 @@ async function seed(app: NestExpressApplication): Promise<void> {
           });
         }
       }
+      // 投稿の募集。配分と金額は、動作確認のための仮の値
+      await tx.feature_flags.createMany({
+        data: STORES.map((store) => ({
+          flag: ADS_FEATURE,
+          store_id: store.id,
+        })),
+      });
+      await tx.rule_versions.create({
+        data: {
+          version: 9002,
+          platform_rate_bp: 2000,
+          creator_rate_bp: 8000,
+          surcharge_bp: 1000,
+          weights: { map_open: 1, reservation: 5, visit: 10 },
+          min_budget_minor: 1000,
+          attribution_days: 14,
+          hold_days: 14,
+        },
+      });
+      await tx.operators.create({
+        data: { user_id: PEOPLE[0].userId, role: 'admin' },
+      });
       await tx.devices.create({
         data: {
           id: DEVICE.id,

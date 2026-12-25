@@ -1,12 +1,15 @@
-import type { VoiceCall, VoiceCallSummary, VoiceTurnView } from "@shared/contracts/voice";
+import type { VoiceCall, VoiceCallSummary, VoiceCorrectionView, VoiceTurnView } from "@shared/contracts/voice";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
+import { formatPhone } from "../../lib/phone";
 import { useStore } from "../../lib/store";
+import { formatTime } from "../../lib/time";
 import { Badge, type BadgeTone } from "../../ui";
-import { messageKindMessages, outcomeMessages, voiceMessages } from "./messages";
+import { correctionMessages, doubtMessages, messageKindMessages, outcomeMessages, voiceMessages } from "./messages";
+import { useCallTime } from "./useCallTime";
 
 const TONES: Partial<Record<NonNullable<VoiceCallSummary["outcome"]>, BadgeTone>> = {
 	booked: "ok",
@@ -136,6 +139,78 @@ export function CallResults({ call }: { call: VoiceCall }) {
 					<p className="text-body whitespace-pre-wrap text-ink-2 wrap-anywhere">{message.body}</p>
 				</li>
 			))}
+		</ul>
+	);
+}
+
+const CONFIDENCES = {
+	high: ["ok", "confidenceHigh"],
+	medium: ["warn", "confidenceMedium"],
+	low: ["danger", "confidenceLow"],
+} as const;
+
+/** 聞き取りの確度と、下げた理由 */
+export function Confidence({ call: { confidence, doubts } }: { call: VoiceCallSummary }) {
+	const t = useT(voiceMessages);
+	const doubt = useT(doubtMessages);
+	if (confidence === null) return null;
+	const [tone, label] = CONFIDENCES[confidence];
+	return (
+		<span className="flex flex-col items-start gap-1">
+			<Badge tone={tone}>{t(label)}</Badge>
+			{doubts.map((key) => (
+				<span key={key} className="text-note text-ink-2">
+					{doubt(key)}
+				</span>
+			))}
+		</span>
+	);
+}
+
+/** AI が登録した内容のうち、あとからスタッフが変更したもの */
+export function Corrections({ call: { corrections } }: { call: VoiceCall }) {
+	const t = useT(voiceMessages);
+	const field = useT(correctionMessages);
+	const { store } = useStore();
+	const callTime = useCallTime();
+	const show = (correction: VoiceCorrectionView, value: string | number | null) => {
+		if (value === null) return t("correctionNone");
+		if (correction.field === "startMs") return callTime(Number(value));
+		if (correction.field === "partySize" || correction.field === "childCount") return t("people", { n: value });
+		return correction.field === "guestPhone" ? formatPhone(String(value)) : String(value);
+	};
+	return (
+		<ul className="divide-y divide-line border-y border-line">
+			{corrections.map((correction) => {
+				const { reservationId, from, to, byName, atMs } = correction;
+				const isHidden = from === null && to === null;
+				return (
+					<li key={`${reservationId}-${correction.field}`} className="flex flex-col gap-0.5 py-2.5">
+						<span className="text-note text-ink-3">{field(correction.field)}</span>
+						{correction.field === "status" ? (
+							<span className="text-body font-semibold">{t("correctionCancelled")}</span>
+						) : isHidden ? (
+							<span className="text-body">{t("correctionHidden")}</span>
+						) : (
+							<span className="flex flex-wrap items-center gap-x-2 text-body wrap-anywhere">
+								{from === null ? (
+									<span className="text-ink-3">{show(correction, from)}</span>
+								) : (
+									<s className="text-ink-3">{show(correction, from)}</s>
+								)}
+								<ArrowRight aria-hidden className="size-4 text-ink-3" />
+								<span className="font-semibold">{show(correction, to)}</span>
+							</span>
+						)}
+						<span className="text-note text-ink-3">
+							{t("correctionBy", {
+								name: byName ?? t("correctionNoName"),
+								at: formatTime(atMs, store.timeZone, store.dayEndHour),
+							})}
+						</span>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }

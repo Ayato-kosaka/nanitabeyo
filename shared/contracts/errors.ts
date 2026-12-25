@@ -70,6 +70,14 @@ export const API_ERROR_STATUS = {
 	STORE_ALREADY_REGISTERED: 409,
 	/** 開いてから今までに、ほかの人が同じ所を直した。読み直してから、もう一度直してもらう */
 	EDITED_BY_OTHERS: 409,
+	/** 確認の画面を開いた後に、登録済みの内容が変わった。もう一度確認する */
+	IMPORT_PLAN_CHANGED: 409,
+	/** この店舗の別の取り込み・取り消しを実行している */
+	IMPORT_RUNNING: 409,
+	/** 練習用の店舗では使えない */
+	STORE_IS_PRACTICE: 409,
+	/** 実行していない・14 日を過ぎた・取り消し済み */
+	IMPORT_NOT_REVERTIBLE: 409,
 	/** 休みにする日に、もう受けた予約がある。件数を見せてから、もう一度押してもらう */
 	RESERVATIONS_AFFECTED: 409,
 	/** 公開できる条件がそろっていない。details.missing に足りないもの */
@@ -117,6 +125,7 @@ export const API_ERROR_STATUS = {
 	HOLD_EXPIRED: 409,
 	/** 同じ人・同じ相手からの予約が多すぎる（席をまとめて押さえる荒らしへの備え）。店へ電話してもらう */
 	GUEST_LIMIT_REACHED: 409,
+	BROADCAST_LIMIT_REACHED: 409,
 	/** 同じ鍵で、前と違う中身が届いた */
 	IDEMPOTENCY_KEY_REUSED: 409,
 	/** 予約の変更で、同意したキャンセル料の上限を越える。もう一度同意が要る */
@@ -129,6 +138,12 @@ export const API_ERROR_STATUS = {
 	COUPON_NOT_USABLE: 409,
 	/** もう予約に付いているクーポンの条件は変えられない。写して新しく作る */
 	COUPON_IN_USE: 409,
+	/** 投稿の募集の状態が、操作できる状態ではない（ほかの人が先に進めた） */
+	CAMPAIGN_NOT_IN_STATE: 409,
+	/** 同じ店舗の募集と期間が重なる */
+	CAMPAIGN_OVERLAPS: 409,
+	/** 支払う前に、募集の期間が残り少なくなった */
+	CAMPAIGN_PERIOD_PASSED: 409,
 	/** お金の状態が、押したときと変わっていた（もう請求した・免除した・返した） */
 	PAYMENT_STATE_CHANGED: 409,
 	/** 前の請求が決済会社の返事待ち */
@@ -138,6 +153,12 @@ export const API_ERROR_STATUS = {
 	// 形は正しいが、規則に合わない
 	/** クーポンの条件が規則に合わない（景品の上限など）。details.problems に全部入る */
 	COUPON_INVALID: 422,
+	/** 募集の期間が規則に合わない。details.problem に理由（shared/domain/ads/campaign.ts） */
+	CAMPAIGN_PERIOD_INVALID: 422,
+	/** 予算が範囲の外。details.minimum と details.maximum */
+	CAMPAIGN_BUDGET_INVALID: 422,
+	/** 案内文に、評価や文言の指定がある。details.demands に種類 */
+	CAMPAIGN_HAS_DEMANDS: 422,
 	PIN_LENGTH: 422,
 	PIN_TOO_SIMPLE: 422,
 	STAFF_PIN_WRONG: 422,
@@ -175,6 +196,8 @@ export const API_ERROR_STATUS = {
 	MESSAGE_NO_CONTACT: 422,
 	/** ほかの端末か送り直しで、通話が先へ進んでいた。いまの会話を読み直す */
 	VOICE_CALL_MOVED_ON: 409,
+	/** 音声モデルを使ってよい量（1 日の件数・1 か月の分数と費用）の上限 */
+	VOICE_LIMIT_REACHED: 409,
 	/** つなぎ先が店の公開番号と同じ。電話が AI に戻り続ける */
 	VOICE_TRANSFER_LOOP: 422,
 	/** 店の確認の番号が違う。details.attemptsLeft に残りの回数 */
@@ -203,6 +226,10 @@ export const API_ERROR_STATUS = {
 	FEE_CLAIM_EXPIRED: 422,
 	/** 書き出す行が多すぎる。期間を短くする */
 	EXPORT_TOO_LARGE: 422,
+	/** 取り込むファイルを読めない。details.reason は shared/domain/import の ReadError */
+	IMPORT_FILE_NOT_ACCEPTED: 422,
+	/** 必要な列が割り当てられていない・店舗が選んでいない行が残っている */
+	IMPORT_NOT_READY: 422,
 	// 回数の上限
 	TOO_MANY_REQUESTS: 429,
 	TOO_MANY_ATTEMPTS: 429,
@@ -212,6 +239,8 @@ export const API_ERROR_STATUS = {
 	// 設定が無い・相手が落ちている・止めている
 	NOT_CONFIGURED: 503,
 	SERVICE_UNAVAILABLE: 503,
+	/** 連携先（サイトコントローラー）と通信できない */
+	CHANNEL_UNREACHABLE: 503,
 	SERVICE_MAINTENANCE: 503,
 	INTERNAL_ERROR: 500,
 } as const satisfies Record<string, number>;

@@ -50,7 +50,7 @@ export const hoursMessages = defineMessages(
 		source: "現在の時間は「{source}」の値です。違う場合は変更してください。保存すると、店舗が登録した値になります。",
 		noHours: "営業時間が登録されていません。近いものを選択すると、下の表に入力されます。",
 		notPublic: "本人確認が完了するまで、お客様には表示されません。",
-		startFrom: "近い営業の形から入力する",
+		startFrom: "営業形態から入力する",
 		closedDays: "定休日",
 		detail: "曜日ごとに設定する",
 		previewTitle: "設定後の営業時間",

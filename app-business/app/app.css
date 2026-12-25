@@ -192,6 +192,11 @@
 	* {
 		border-color: var(--line);
 	}
+	/* 読み上げ専用の文字（sr-only）は絶対配置のため、スクロール領域を基準にしないと画面全体の高さを広げてしまう */
+	.overflow-auto,
+	.overflow-y-auto {
+		position: relative;
+	}
 	/* 数字の欄の ↑↓ は、台帳では指で押し間違えるだけ */
 	input::-webkit-outer-spin-button,
 	input::-webkit-inner-spin-button {
@@ -208,6 +213,16 @@
 	padding-top: env(safe-area-inset-top);
 	padding-left: env(safe-area-inset-left);
 	padding-right: env(safe-area-inset-right);
+}
+
+/* 操作の結果の通知が、詳細や登録画面の下に固定したボタンに重ならないようにする */
+@utility toast-clear-of-actions {
+	:root:has([role="dialog"] footer) & {
+		bottom: calc(92px + env(safe-area-inset-bottom));
+	}
+	:root:has(aside[data-side-panel]) & {
+		right: var(--spacing-panel);
+	}
 }
 
 @media print {

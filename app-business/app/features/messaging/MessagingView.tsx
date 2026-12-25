@@ -4,12 +4,13 @@ import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { ErrorState, LinkTabs, Notice, Page, SkeletonRows } from "../../ui";
 import { useRead } from "../guests/request";
+import { BroadcastTab } from "./BroadcastTab";
 import { LogTab } from "./LogTab";
 import { messagingMessages } from "./messages";
 import { SendingTab } from "./SendingTab";
 import { TextsTab } from "./TextsTab";
 
-const TABS = ["texts", "sending", "log"] as const;
+const TABS = ["texts", "sending", "broadcast", "log"] as const;
 
 /** お客様への文面: 文を直す・送り方を決める・送った記録を見る */
 export function MessagingView() {
@@ -48,6 +49,8 @@ export function MessagingView() {
 						<TextsTab settings={settings} />
 					) : tab === "sending" ? (
 						<SendingTab settings={settings} />
+					) : tab === "broadcast" ? (
+						<BroadcastTab />
 					) : (
 						<LogTab />
 					)}

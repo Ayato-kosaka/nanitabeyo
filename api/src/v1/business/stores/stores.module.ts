@@ -10,9 +10,11 @@ import { ContactGateway } from './contact-gateway';
 import { DocumentFiles } from './document-files';
 import { FloorService } from './floor.service';
 import { HoursService } from './hours.service';
+import { ImportsModule } from './imports/imports.module';
 import { LinksService } from './links.service';
 import { OwnershipService } from './ownership.service';
 import { PageService } from './page.service';
+import { PracticeService } from './practice.service';
 import { PublishChecks } from './publish-checks';
 import { ReceptionService } from './reception.service';
 import { StorePublisher } from './store-publisher';
@@ -26,7 +28,7 @@ import { VerificationService } from './verification.service';
 
 /** #2194 店の登録・本人確認・店ページ・営業時間・受け方・卓。運営の審査（v1/admin）も同じ部品を使う */
 @Module({
-  imports: [LedgerCoreModule, SafeFetchModule, AlertsModule],
+  imports: [LedgerCoreModule, SafeFetchModule, AlertsModule, ImportsModule],
   controllers: [
     StoreCandidatesController,
     StoreVerificationController,
@@ -44,6 +46,7 @@ import { VerificationService } from './verification.service';
     LinksService,
     OwnershipService,
     PageService,
+    PracticeService,
     PublishChecks,
     ReceptionService,
     SetupService,
@@ -53,8 +56,10 @@ import { VerificationService } from './verification.service';
   exports: [
     DocumentFiles,
     HoursService,
+    ImportsModule,
     OwnershipService,
     PageService,
+    PracticeService,
     ReceptionService,
     StorePublisher,
     VerificationService,

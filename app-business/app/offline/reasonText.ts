@@ -36,7 +36,7 @@ export const reasonMessages = defineMessages<
 		wrong_service_date: "選択中の日付と、予約の日付が異なります",
 		invalid_transition: "現在の状態では操作できません",
 		before_start: "{time} 以降に操作できます",
-		media_owned: "グルメサイトから登録された予約は削除できません。「予約を取り消す」を選択してください",
+		media_owned: "グルメサイトの予約内容には反映されません",
 		not_editable: "終了した予約は変更できません",
 		change_deadline_passed: "変更の締切を過ぎています",
 		payment_open: "お支払いの処理が完了していないため、削除できません",
@@ -79,7 +79,14 @@ export const reasonMessages = defineMessages<
 );
 
 const guestWords = defineMessages(
-	{ guest: "{name}様（{time}）", unnamed: "{time} の予約", and: "と", noteOf: "（{note}）" },
+	{
+		guest: "{name}様（{time}）",
+		unnamed: "{time} の予約",
+		and: "と",
+		noteOf: "（{note}）",
+		mediaRefused:
+			"グルメサイトから登録された予約のため、この操作はできません。取り消す場合は「予約を取り消す」を選択してください",
+	},
 	{ guest: "{name} ({time})", unnamed: "the {time} booking", and: " and ", noteOf: " ({note})" },
 );
 
@@ -94,6 +101,8 @@ export function useReasonText(): (reason: AnyReason, state: LedgerState | null, 
 	const words = useT(guestWords);
 	return useCallback(
 		(reason, state, { omitsTables = false } = {}) => {
+			// 日時の変更は店舗の判断で進められるが、削除と取消の復元はできない。同じ理由でも、伝えることが違う
+			if (reason.code === "media_owned" && "canOverride" in reason && !reason.canOverride) return words("mediaRefused");
 			const details = (reason.details ?? {}) as Record<string, unknown>;
 			const time = (ms: unknown) =>
 				state && typeof ms === "number"

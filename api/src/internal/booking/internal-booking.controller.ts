@@ -1,6 +1,9 @@
 import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { LedgerClock, OutboxDispatcher } from '../../core/ledger';
 import { ChannelOutboundService } from '../../v1/business/channels/channel-outbound.service';
+import { ChannelReconcileService } from '../../v1/business/channels/channel-reconcile.service';
+import { GuestLinkerService } from '../../v1/business/guests/guest-linker.service';
+import { GuestRetentionService } from '../../v1/business/guests/guest-retention.service';
 import { RemindersService } from '../../v1/business/messaging/reminders.service';
 import { GuestNoticesService } from '../../v1/guest-notices/guest-notices.service';
 import { OIDCGuard } from '../oidc.guard';
@@ -14,7 +17,10 @@ export class InternalBookingController {
     private readonly clock: LedgerClock,
     private readonly reminders: RemindersService,
     private readonly channels: ChannelOutboundService,
+    private readonly reconciler: ChannelReconcileService,
     private readonly notices: GuestNoticesService,
+    private readonly retention: GuestRetentionService,
+    private readonly linker: GuestLinkerService,
   ) {}
 
   /**
@@ -56,5 +62,26 @@ export class InternalBookingController {
   @HttpCode(200)
   sweepChannels(): Promise<{ queued: number }> {
     return this.channels.sweep();
+  }
+
+  /** サイトの予約と台帳の予約の照合。1 時間ごとの定期から呼ぶ */
+  @Post('channels/reconcile')
+  @HttpCode(200)
+  reconcileChannels(): Promise<{ checked: number; mismatched: number }> {
+    return this.reconciler.sweep();
+  }
+
+  /** 練習用の店の予約に顧客を結び付ける。1 時間ごとの定期から呼ぶ */
+  @Post('guests/practice')
+  @HttpCode(200)
+  linkPracticeGuests(): Promise<{ linked: number; failed: number }> {
+    return this.linker.linkPractice();
+  }
+
+  /** 会社が決めた保存期間を過ぎた客の情報を消す。1 時間ごとの定期から呼び、残りは次の回に続ける */
+  @Post('guests/retention')
+  @HttpCode(200)
+  sweepRetention(): Promise<{ guests: number; bookings: number }> {
+    return this.retention.sweep();
   }
 }

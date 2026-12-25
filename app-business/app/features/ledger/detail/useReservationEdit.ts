@@ -7,6 +7,7 @@ import { useLedger, useLedgerDay, useNow } from "../../../offline";
 import { changesOf, draftOf, startMsOf, type BookingDraft } from "../booking/draft";
 import { bookingMessages } from "../booking/messages";
 import { placementOf } from "../booking/placement";
+import { useDaySlots } from "../booking/useDaySlots";
 import { ledgerMessages } from "../messages";
 import { useGuestLabel } from "../useGuestLabel";
 import { useLedgerActions, withOverride } from "../useLedgerActions";
@@ -31,6 +32,8 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 	const [patch, setPatch] = useState<Partial<BookingDraft>>({});
 	const [phoneError, setPhoneError] = useState<string>();
 	const [isBusy, setIsBusy] = useState(false);
+	/** 日時・人数の変更欄を開いているか */
+	const [isOpen, setIsOpen] = useState(false);
 
 	const before = useMemo(
 		() => draftOf(state, row, row.guestPhoneE164 ? formatPhone(row.guestPhoneE164) : ""),
@@ -52,13 +55,20 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 		return { type: "reservation.update", id: row.id, changes, base: { lockNo: row.lockNo, values } };
 	}, [target.state, before, draft, row, date, state.serviceDate]);
 	const isScheduleChanged = command !== null && SCHEDULE.some((field) => command.changes[field] !== undefined);
+	const needsSlots = isOpen || isScheduleChanged;
+	const ready = useDaySlots(target.state, needsSlots ? draft : null, nowMs, row.id);
+	/** 変更後の日の空き。別の日を選択した直後は、計算が終わるまで null */
+	const placement = useMemo(
+		() =>
+			needsSlots && ready?.state.serviceDate === date
+				? placementOf(ready.state, ready.draft, ready.nowMs, row.id)
+				: null,
+		[needsSlots, ready, date, row.id],
+	);
 	const schedule = useMemo(() => {
-		if (!target.state || !command || !isScheduleChanged) return null;
-		return {
-			placement: placementOf(target.state, draft, nowMs, row.id),
-			preview: ledger.preview(command, date),
-		};
-	}, [target.state, command, isScheduleChanged, draft, nowMs, row.id, ledger, date]);
+		if (!placement || !command || !isScheduleChanged) return null;
+		return { placement, preview: ledger.preview(command, date) };
+	}, [placement, command, isScheduleChanged, ledger, date]);
 
 	const change = (next: Partial<BookingDraft>) => {
 		setPatch((current) => ({ ...current, ...next }));
@@ -76,6 +86,8 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 			return false;
 		}
 		const judged = ledger.preview(command, date);
+		// 理由をまだ表示していない（計算の途中で押した）ときは、表示されてから選択してもらう
+		if (!judged.ok && isScheduleChanged && !schedule) return false;
 		const forced = !judged.ok && judged.reason.canOverride ? withOverride(command, shared("overrideReason")) : null;
 		setIsBusy(true);
 		const isSaved = await run(forced ?? command, { done: t("saved", { name }) });
@@ -114,6 +126,9 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 		isBusy,
 		isDirty: command !== null || date !== state.serviceDate,
 		phoneError,
+		isOpen,
+		setIsOpen,
+		placement,
 		schedule,
 		isStuck,
 	};

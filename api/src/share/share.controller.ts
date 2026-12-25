@@ -25,6 +25,7 @@ import { SkipResponseWrap } from '../core/interceptors/response-wrap.interceptor
 import { AppLoggerService } from '../core/logger/logger.service';
 import { StorageService } from '../core/storage/storage.service';
 import { env } from '../core/config/env';
+import { PostDisclosures } from '../v1/business/ads/post-disclosures';
 import { ShareLinksService } from '../v1/share-links/share-links.service';
 import type { ShareLinkRecord } from '../v1/share-links/share-links.repository';
 import { renderSharePage } from './share-page.html';
@@ -59,6 +60,7 @@ export class ShareController {
     private readonly shareLinks: ShareLinksService,
     private readonly storage: StorageService,
     private readonly logger: AppLoggerService,
+    private readonly disclosures: PostDisclosures,
   ) {}
 
   /* ------------------------------------------------------------------ */
@@ -96,8 +98,15 @@ export class ShareController {
       locale,
     )}`;
 
+    // #2197 共有カードの見出しにも «PR» を付ける。リンクの作成後に付いた場合にも反映される
+    const isSponsored =
+      record.target_type === 'dish_media' &&
+      (await this.disclosures.of([record.target_id])).size > 0;
+
     return renderSharePage({
-      title: record.preview_title,
+      title: isSponsored
+        ? `[PR] ${record.preview_title}`
+        : record.preview_title,
       description: record.preview_description,
       // og:image は **この URL 自身**（不変）。署名 URL を直接入れると SNS の
       // 再クロール時に失効していて画像が消える

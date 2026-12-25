@@ -156,7 +156,7 @@ export function SessionsSection() {
 						))}
 					</List>
 					<div>
-						<Button variant="quiet" className="-mx-2 px-2 text-danger" onClick={() => setIsEnding(true)}>
+						<Button variant="quiet" className="-mx-2 px-2 text-danger!" onClick={() => setIsEnding(true)}>
 							{t("endAll")}
 						</Button>
 					</div>
