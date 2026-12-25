@@ -53,6 +53,7 @@ export const seatingMessages = defineMessages(
 		whyStaff: "スタッフが移動",
 		whyRequested: "お客様の希望の卓へ",
 		whyAuto: "席を空けるため自動で",
+		whyConfirmed: "席を空けるためスタッフが移動",
 		whyGuestCancel: "お客様の都合で取消",
 		whyStoreCancel: "店舗の都合で取消",
 		whyMediaCancel: "グルメサイトから取消",

@@ -2,13 +2,20 @@ import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { diffSinceReview, reservationsOfDay, snapshotOf, type SeatingChange } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 
-/** ほかの日へ移った予約は、この日の台帳に行が無い */
-export type Change = SeatingChange & { row: Reservation | null };
+/**
+ * ほかの日へ移った予約は、この日の台帳に行が無い。
+ * isFrozen は席割りを確定した日。この間に自動で移る予約は無く、席を空ける移動はスタッフが確認したもの（#2302）
+ */
+export type Change = SeatingChange & { row: Reservation | null; isFrozen: boolean };
 export type ChangeKind = SeatingChange["kind"];
 
 export function changesOfDay(state: LedgerState): Change[] {
 	if (!state.day?.reviewedSnapshot) return [];
-	return diffSinceReview(state).map((change) => ({ ...change, row: state.reservations[change.reservationId] ?? null }));
+	return diffSinceReview(state).map((change) => ({
+		...change,
+		row: state.reservations[change.reservationId] ?? null,
+		isFrozen: state.day?.state === "frozen",
+	}));
 }
 
 /** 前に確かめたときから変わっていない予約の数 */
@@ -19,6 +26,7 @@ export type Why =
 	| "whyStaff"
 	| "whyRequested"
 	| "whyAuto"
+	| "whyConfirmed"
 	| "whyGuestCancel"
 	| "whyStoreCancel"
 	| "whyMediaCancel"
@@ -31,7 +39,7 @@ export type Why =
 	| "whyNone";
 
 /** なぜ変わったか。1 行で言えることだけ。細かい経緯は予約の «変更履歴» にある */
-export function whyOf({ kind, row, from, to }: Change): Why {
+export function whyOf({ kind, row, from, to, isFrozen }: Change): Why {
 	if (!row) return "whyOtherDay";
 	if (kind === "removed") {
 		if (row.status === "no_show") return "whyNoShow";
@@ -49,7 +57,8 @@ export function whyOf({ kind, row, from, to }: Change): Why {
 		if (from.partySize !== to.partySize) return "whyParty";
 		if (from.startMs !== to.startMs) return "whyTime";
 		if (row.lockReason === "requested") return "whyRequested";
-		return row.lockReason === "moved_by_staff" ? "whyStaff" : "whyAuto";
+		if (row.lockReason === "moved_by_staff") return "whyStaff";
+		return isFrozen ? "whyConfirmed" : "whyAuto";
 	}
 	return "whyNone";
 }

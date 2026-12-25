@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import { hm, phone, play, tableId } from "../testing";
+import type { LedgerCommand, ReservationCreate } from "@shared/domain/ledger/commands";
+import { demoLedger } from "../../../offline/demo/seed";
+import { findMoveProposal } from "../../../offline/demo/testing";
+import { DAY, hm, phone, play, tableId } from "../testing";
 import { changesOfDay, labelOf, revertOf, splitsOf, unchangedCount, whyOf } from "./changes";
 
 const start = play([phone("a", "18:00"), phone("b", "19:00"), phone("c", "19:00"), phone("d", "20:00", 4)]);
@@ -47,6 +49,19 @@ describe("締めの見比べ", () => {
 		const { b: __, ...seats } = reviewed.seats;
 		const [moved] = changesOfDay({ ...reviewed, reservations: rest, seats });
 		expect(labelOf(moved!.kind, moved!.row)).toBe("other_day");
+	});
+
+	it("席割りの確定後に席を空ける移動は、自動ではなくスタッフが確認したものとして出す（#2302）", () => {
+		const { state } = play(
+			[{ type: "day.freeze", override: "確認済み" }],
+			demoLedger("standard", { serviceDate: DAY, nowMs: hm("12:00") }),
+		);
+		const { startMs, partySize, proposal } = findMoveProposal(state, hm("12:00"));
+		const command = { ...(phone("new", "19:00", partySize) as ReservationCreate), startMs, confirmedMoves: proposal };
+		const moved = changesOfDay(play([command], state).state).filter((change) => change.kind === "moved");
+		expect(moved.map((change) => [change.reservationId, whyOf(change)])).toEqual(
+			proposal.moves.map((move) => [move.reservationId, "whyConfirmed"]),
+		);
 	});
 
 	it("まだ確かめていない日は、全部を «足された» と言わない", () => {
