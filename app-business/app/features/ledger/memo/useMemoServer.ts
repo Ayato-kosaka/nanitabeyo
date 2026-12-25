@@ -4,19 +4,27 @@ import { SAMPLE_TRANSCRIPT, type CompletionRequest } from "@shared/domain/bookin
 import { useCallback } from "react";
 import { apiFetch, storePath } from "../../../lib/api";
 import { useStore } from "../../../lib/store";
+import { useSyncStatus } from "../../../offline";
 
-const NOTHING: BookingMemoSupport = { recording: "off", hasCompletion: false };
-const DEMO: BookingMemoSupport = { recording: "sample", hasCompletion: false };
+/** unknown は、通信できず設定を取得できていない */
+export type MemoRecording = BookingMemoSupport["recording"] | "unknown";
+type Support = Omit<BookingMemoSupport, "recording"> & { recording: MemoRecording };
+const DEMO: Support = { recording: "sample", hasCompletion: false };
 
-/** 録音の変換と補完。どちらも設定が無ければ使えず、文章の読み取りだけで動作する */
-export function useMemoServer(isOpen: boolean) {
+/**
+ * 録音の変換と補完。どちらも設定が無ければ使えず、文章の読み取りだけで動作する。
+ * 設定は、予約の入力欄を開いた時点で取得する。電話を受けてから通信が切断されても、録音の可否を表示できる。
+ */
+export function useMemoServer() {
 	const { store, isDemo } = useStore();
-	const { data } = useQuery({
+	const { connection } = useSyncStatus();
+	const isOnline = connection === "online";
+	const { data, isError } = useQuery({
 		queryKey: ["booking-memo", store.id],
 		queryFn: ({ signal }) => apiFetch<BookingMemoSupport>(storePath(store.id, "/booking-memo"), { signal }),
-		enabled: isOpen && !isDemo,
+		enabled: isOnline && !isDemo,
 		staleTime: Number.POSITIVE_INFINITY,
-		// 分からない間は録音のボタンを出さない。文章の入力は止めない
+		// 取得できなくても、文章の入力は使える
 		retry: false,
 		throwOnError: false,
 	});
@@ -37,5 +45,6 @@ export function useMemoServer(isOpen: boolean) {
 			apiFetch<MemoCompletion>(storePath(store.id, "/booking-memo/completions"), { method: "POST", body: request }),
 		[store.id],
 	);
-	return { ...(isDemo ? DEMO : (data ?? NOTHING)), transcribe, complete };
+	const support: Support = data ?? { recording: isError || !isOnline ? "unknown" : "off", hasCompletion: false };
+	return { ...(isDemo ? DEMO : support), transcribe, complete };
 }

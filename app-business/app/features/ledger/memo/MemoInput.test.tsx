@@ -4,14 +4,16 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../../../lib/api";
-import { emptyDraft, type BookingDraft } from "../booking/draft";
+import type { GuestMatch } from "../../../offline";
+import { emptyDraft, guestPatch, type BookingDraft } from "../booking/draft";
 import type { Alternative } from "../booking/placement";
 import type { NewBooking } from "../booking/useNewBooking";
 import { MemoInput } from "./MemoInput";
 import { useBookingMemo } from "./useBookingMemo";
+import type { MemoRecording } from "./useMemoServer";
 
 const server = vi.hoisted(() => ({
-	recording: "off" as "off" | "sample" | "on",
+	recording: "off" as MemoRecording,
 	hasCompletion: false,
 	transcribe: vi.fn<(recording: Blob) => Promise<string>>(),
 	complete: vi.fn(),
@@ -28,12 +30,20 @@ const save = vi.fn(async () => "saved");
 let seating: { seatedAt: string[]; placement: { alternatives: Alternative[] } };
 let current: { date: string; draft: BookingDraft; booking: NewBooking };
 
-function Screen({ draft: initial = {} }: { draft?: Partial<BookingDraft> }) {
+function Screen({
+	draft: initial = {},
+	guest: selected = null,
+}: {
+	draft?: Partial<BookingDraft>;
+	guest?: GuestMatch | null;
+}) {
 	const [date, setDate] = useState(DAY);
-	const [draft, setDraft] = useState<BookingDraft>({
-		...emptyDraft({ partySize: 2, minute: 17 * 60, tableId: null }),
-		...initial,
-	});
+	const [guest, setGuest] = useState(selected);
+	const [patch, setPatch] = useState<Partial<BookingDraft>>(() =>
+		selected ? { ...initial, ...guestPatch(initial, selected) } : initial,
+	);
+	// 時刻の初期値は、日ごとに変わる（useNewBooking の picked）
+	const draft = { ...emptyDraft({ partySize: 2, minute: (date === DAY ? 17 : 18) * 60, tableId: null }), ...patch };
 	const { booking, memo } = useBookingMemo({
 		date,
 		setDate,
@@ -41,8 +51,12 @@ function Screen({ draft: initial = {} }: { draft?: Partial<BookingDraft> }) {
 		day: line.connection !== "online" && date !== DAY ? { state: null, error: new Error("offline") } : { state },
 		today: DAY,
 		nowMs: toInstant(DAY, 15 * 60, "Asia/Tokyo").getTime(),
-		guest: null,
-		change: (patch: Partial<BookingDraft>) => setDraft((now) => ({ ...now, ...patch })),
+		guest,
+		pickGuest: (next: GuestMatch | null) => {
+			setGuest(next);
+			setPatch((now) => ({ ...now, ...(next ? guestPatch(now, next) : { guestId: null, name: "" }) }));
+		},
+		change: (next: Partial<BookingDraft>) => setPatch((now) => ({ ...now, ...next })),
 		blockedReason: null,
 		save,
 		view: line.connection !== "online" && date !== DAY ? null : { state, draft, ...seating },
@@ -50,6 +64,23 @@ function Screen({ draft: initial = {} }: { draft?: Partial<BookingDraft> }) {
 	current = { date, draft, booking };
 	return <MemoInput memo={memo} booking={booking} />;
 }
+const REGULAR: GuestMatch = {
+	id: "g1",
+	name: "鈴木 一郎",
+	phoneE164: "+819000001234",
+	phoneLast4: "1234",
+	visitCount: 3,
+	noShowCount: 0,
+	lastVisitMs: null,
+	allergies: ["そば"],
+	tags: [],
+	isVip: false,
+	isBlocked: false,
+	preferences: null,
+	note: null,
+};
+const type = (text: string) => fireEvent.change(screen.getByLabelText("メモ"), { target: { value: text } });
+const pendingItems = () => screen.queryByRole("region", { name: "確認が必要な項目" });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const write = (text: string) => {
 	if (!screen.queryByLabelText("メモ")) press("メモから入力");
@@ -159,6 +190,220 @@ it("補完の応答を待つ間に担当者が入力した項目と申し送り�
 	await act(async () => answer({ date: "2027-01-08", minute: 19 * 60, partySize: 6 }));
 	expect(current.date).toBe("2027-01-08");
 	expect(current.draft).toMatchObject({ partySize: 3, minute: 19 * 60, staffNote: "入口に近い席" });
+});
+
+// ---- 反映していないメモ ----
+
+it("読み取った後に書き直したメモは、読み直すか、反映しないことを選ぶまで登録できない", async () => {
+	render(<Screen />);
+	write("明日19時 4名 鈴木様");
+	expect(current.booking.blockedReason).toBeNull();
+	type("明日19時 6名 鈴木様");
+	expect(current.booking.blockedReason).toBe("メモの変更が入力欄に反映されていません");
+	expect(await current.booking.save()).toBeNull();
+	expect(save).not.toHaveBeenCalled();
+	press("読み取って入力する");
+	expect(current.draft.partySize).toBe(6);
+	expect(await current.booking.save()).toBe("saved");
+
+	type("明日19時 6名 鈴木様 領収書の宛名は当日");
+	press("メモを反映しない");
+	expect(current.booking.blockedReason).toBeNull();
+	expect(current.draft.staffNote).toBe("");
+	// 反映しないと選んだ後に書き足した文は、改めて選択する
+	type("明日19時 7名 鈴木様");
+	expect(current.booking.blockedReason).not.toBeNull();
+});
+
+it("一度も読み取っていないメモがある間も登録できない。メモを空にすれば登録できる", async () => {
+	render(<Screen />);
+	press("メモから入力");
+	expect(current.booking.blockedReason).toBeNull();
+	type("明日19時 4名 えびアレルギー");
+	expect(current.booking.blockedReason).toBe("メモが入力欄に反映されていません");
+	expect(await current.booking.save()).toBeNull();
+	type("  ");
+	expect(current.booking.blockedReason).toBeNull();
+});
+
+it("読み直して記載がなくなった項目は、前回のメモから入力した値を元に戻す", () => {
+	render(<Screen draft={{ allergies: ["そば"], occasion: "誕生日" }} />);
+	write("明日19時 4名 鈴木様 090-0000-1234 えびアレルギー 窓側希望 個室 折り返し不要");
+	expect(current.draft).toMatchObject({
+		phone: "090-0000-1234",
+		allergies: ["そば", "えび"],
+		guestRequest: "窓側希望",
+	});
+	expect(current.draft.seatTypeId).not.toBeNull();
+	write("19時 佐藤様 かにアレルギー");
+	expect(current.date).toBe(DAY);
+	expect(current.draft).toMatchObject({
+		partySize: 2,
+		name: "佐藤",
+		phone: "",
+		allergies: ["そば", "かに"],
+		guestRequest: "",
+		seatTypeId: null,
+		staffNote: "",
+		occasion: "誕生日",
+	});
+	// 人数は、入力欄の初期値のまま登録させない
+	expect(pendingItems()).toHaveTextContent("読み取れませんでした。入力欄の値：2名");
+});
+
+it("読み直して記載がなくなった項目でも、担当者が修正した値は残す", () => {
+	render(<Screen />);
+	write("明日19時 4名 鈴木様 090-0000-1234 窓側希望 えびアレルギー");
+	act(() => current.booking.change({ phone: "090-0000-9999" }));
+	act(() => current.booking.change({ guestRequest: "窓側の静かな席" }));
+	act(() => current.booking.change({ allergies: ["えび", "かに"] }));
+	write("明日19時 4名 鈴木様");
+	expect(current.draft).toMatchObject({
+		phone: "090-0000-9999",
+		guestRequest: "窓側の静かな席",
+		allergies: ["えび", "かに"],
+	});
+});
+
+// ---- 確認 ----
+
+it("確認済みにした値は、その後に日付を変更しても変わらない", () => {
+	render(<Screen />);
+	write("4名 鈴木様");
+	expect(pendingItems()).toHaveTextContent("入力欄の値：17:00");
+	press("時刻を確認済みにする");
+	act(() => current.booking.setDate("2027-01-08"));
+	expect(current.draft.minute).toBe(17 * 60);
+});
+
+it("選択中のお客様とメモの記載が異なる場合は、どちらを使用するか選択するまで登録できない", () => {
+	render(<Screen guest={REGULAR} />);
+	write("明日19時 4名 佐藤様 090-0000-5678");
+	expect(current.draft).toMatchObject({ guestId: "g1", name: "鈴木 一郎", phone: "090-0000-1234" });
+	expect(pendingItems()).toHaveTextContent("選択中のお客様の登録内容と異なります");
+	expect(current.booking.blockedReason).toBe("確認が必要な項目が2件あります");
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "電話番号の候補" })).getByText("090-0000-1234"));
+	expect(current.draft).toMatchObject({ guestId: "g1", phone: "090-0000-1234" });
+	// メモの氏名を使用する場合は、別のお客様の予約として登録する
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "お名前の候補" })).getByText("佐藤 様"));
+	expect(current.draft).toMatchObject({ guestId: null, name: "佐藤", phone: "090-0000-5678" });
+	expect(current.booking.guest).toBeNull();
+	// 選択を解除したお客様のアレルギーは、使用するか選択するまで登録できない
+	expect(pendingItems()).toHaveTextContent("選択を解除したお客様の登録内容です");
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "アレルギーの候補" })).getByText("使用しない"));
+	expect(current.draft.allergies).toEqual([]);
+	expect(current.booking.blockedReason).toBeNull();
+	// 読み直して電話番号の記載がなくなれば、メモから入力した番号を残さない
+	write("明日19時 4名 佐藤様");
+	expect(current.draft).toMatchObject({ guestId: null, name: "佐藤", phone: "" });
+});
+
+it("別のお客様の予約として登録する場合に、選択を解除したお客様の電話番号を確認なしで残さない", () => {
+	render(<Screen guest={REGULAR} />);
+	write("明日19時 4名 佐藤様 そばアレルギー");
+	press("アレルギーを確認済みにする");
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "お名前の候補" })).getByText("佐藤 様"));
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "電話番号の候補" })).getByText("使用しない"));
+	expect(current.draft).toMatchObject({ guestId: null, name: "佐藤", phone: "", allergies: ["そば"] });
+});
+
+it("メモの電話番号を選択した後に、読み直して記載がなくなった場合は、登録済みの番号に戻す", () => {
+	render(<Screen guest={REGULAR} />);
+	write("明日19時 4名 鈴木様 090-0000-5678");
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "電話番号の候補" })).getByText("090-0000-5678"));
+	expect(current.draft).toMatchObject({ guestId: "g1", phone: "090-0000-5678" });
+	write("明日19時 4名 鈴木様");
+	expect(current.draft).toMatchObject({ guestId: "g1", phone: "090-0000-1234" });
+	expect(pendingItems()).toBeNull();
+});
+
+it("コースと席のみの両方が記載されている場合に、席のみを選択できる", () => {
+	const course = Object.values(state.courses).find(({ isActive }) => isActive)!;
+	render(<Screen />);
+	write(`明日19時 4名 鈴木様 ${course.name} 席のみ`);
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "コースの候補" })).getByText("席のみ"));
+	expect(current.draft.courses).toEqual([]);
+	expect(current.booking.blockedReason).toBeNull();
+});
+
+it("確認済みにしても、担当者が選択した卓を変えない", () => {
+	render(<Screen />);
+	write("明日19時 4名 鈴木様 前回は個室");
+	act(() => current.booking.change({ tableId: "t5" }));
+	const pending = pendingItems();
+	expect(pending).toHaveTextContent("席の希望");
+	fireEvent.click(within(pending!).getByRole("button", { name: "席の希望を確認済みにする" }));
+	expect(current.draft.tableId).toBe("t5");
+});
+
+it("選択中のお客様とメモの記載が一致する場合は、登録済みの氏名を使用し、確認を求めない", () => {
+	render(<Screen guest={REGULAR} />);
+	write("明日19時 4名 鈴木様 090-0000-1234");
+	expect(pendingItems()).toBeNull();
+	expect(current.draft).toMatchObject({ guestId: "g1", name: "鈴木 一郎" });
+	expect(screen.getByText("入力した項目").nextSibling).toHaveTextContent("鈴木 一郎 様・090-0000-1234");
+});
+
+it("読み取った後にお客様を選択した場合も、電話番号の違いを確認する", () => {
+	render(<Screen />);
+	write("明日19時 4名 鈴木様 090-0000-5678");
+	act(() => current.booking.pickGuest(REGULAR));
+	expect(current.booking.blockedReason).toBe("確認が必要な項目が1件あります");
+	fireEvent.click(within(screen.getByRole("radiogroup", { name: "電話番号の候補" })).getByText("090-0000-5678"));
+	expect(current.draft).toMatchObject({ guestId: "g1", name: "鈴木 一郎", phone: "090-0000-5678" });
+	// 選択を解除すると、メモの氏名に戻す
+	act(() => current.booking.pickGuest(null));
+	expect(current.draft).toMatchObject({ guestId: null, name: "鈴木", phone: "090-0000-5678" });
+});
+
+it("メモに「アレルギーなし」とあり、お客様に登録がある場合は、登録を残して確認を求める", () => {
+	const view = render(<Screen guest={REGULAR} />);
+	write("明日19時 4名 鈴木様 アレルギーなし");
+	expect(pendingItems()).toHaveTextContent("入力欄にアレルギーがあります");
+	expect(pendingItems()).toHaveTextContent("そば");
+	press("アレルギーを確認済みにする");
+	expect(current.draft.allergies).toEqual(["そば"]);
+	view.unmount();
+
+	render(<Screen />);
+	write("明日19時 4名 鈴木様 アレルギーなし");
+	expect(pendingItems()).toBeNull();
+	expect(screen.getByText("入力した項目").nextSibling).toHaveTextContent("アレルギーなし");
+	expect(current.draft).toMatchObject({ allergies: [], staffNote: "アレルギーなし" });
+});
+
+it("品名を特定できないアレルギーは、書かれた内容を入力し、確認を求める", () => {
+	render(<Screen />);
+	write("明日19時 4名 鈴木様 アレルギーあり");
+	expect(pendingItems()).toHaveTextContent("品名を特定できません");
+	expect(current.draft.allergies).toEqual(["アレルギーあり"]);
+	press("アレルギーを確認済みにする");
+	expect(current.draft.allergies).toEqual(["アレルギーあり"]);
+	write("明日19時 4名 鈴木様 えび アナフィラキシーあり");
+	expect(pendingItems()).toHaveTextContent("重い症状の記載があります");
+});
+
+it("予約の変更・キャンセルのメモは、新規の予約として登録することを確認する", () => {
+	render(<Screen />);
+	write("明日19時の鈴木様 4名 キャンセル");
+	expect(pendingItems()).toHaveTextContent("予約のキャンセル");
+	expect(pendingItems()).toHaveTextContent("台帳で該当の予約を開いて手続きしてください");
+	expect(current.booking.blockedReason).not.toBeNull();
+	press("新規の予約として登録する");
+	expect(current.booking.blockedReason).toBeNull();
+});
+
+it("補完の応答を待つ間にお客様を選択した場合も、選択したお客様の情報を書き換えない", async () => {
+	let answer: (result: object) => void = () => {};
+	server.complete.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+	server.hasCompletion = true;
+	render(<Screen />);
+	write("鈴木様 090-0000-1234 仕事の後");
+	act(() => current.booking.pickGuest(REGULAR));
+	await act(async () => answer({ date: "2027-01-08", minute: 19 * 60, partySize: 4 }));
+	expect(current.date).toBe("2027-01-08");
+	expect(current.draft).toMatchObject({ guestId: "g1", name: "鈴木 一郎", phone: "090-0000-1234", partySize: 4 });
+	expect(current.draft.allergies).toEqual(["そば"]);
 });
 
 // ---- 録音 ----
@@ -331,4 +576,60 @@ it("切断中に端末に台帳が無い日へ変わっても読み取りを続�
 	view.rerender(<Screen />);
 	expect(screen.queryByText("この日の台帳を読み込めないため、登録できません")).toBeNull();
 	expect(current.draft).toMatchObject({ name: "鈴木", minute: 19 * 60, partySize: 5 });
+});
+
+it("録音中に入力した文と選択したお客様を、録音の終了後も保持する", async () => {
+	useMicrophone(async () => streamOf(newTrack()));
+	server.recording = "on";
+	server.transcribe.mockResolvedValue("明日の19時に4名で佐藤様");
+	render(<Screen />);
+	press("メモから入力");
+	press("録音する");
+	await screen.findByText("録音中 0:00");
+	type("窓側希望");
+	act(() => current.booking.pickGuest(REGULAR));
+	press("録音を終了する");
+	await waitFor(() => expect(current.draft.partySize).toBe(4));
+	expect(screen.getByLabelText("メモ")).toHaveValue("窓側希望\n明日の19時に4名で佐藤様");
+	expect(current.draft).toMatchObject({ guestId: "g1", name: "鈴木 一郎", guestRequest: "窓側希望" });
+});
+
+it("録音中・変換中・送信できていない録音がある間は、登録できない", async () => {
+	let answer: (text: string) => void = () => {};
+	useMicrophone(async () => streamOf(newTrack()));
+	server.recording = "on";
+	server.transcribe
+		.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+		.mockRejectedValueOnce(new ApiError({ kind: "offline" }));
+	render(<Screen />);
+	press("メモから入力");
+	press("録音する");
+	await screen.findByText("録音中 0:00");
+	expect(current.booking.blockedReason).toBe("録音の内容が入力欄に反映されていません");
+	press("録音を終了する");
+	await screen.findByText("録音を文字に変換しています");
+	expect(await current.booking.save()).toBeNull();
+	await act(async () => answer("明日の19時に4名"));
+	expect(current.booking.blockedReason).toBeNull();
+
+	await record();
+	await screen.findByText("録音を送信できませんでした");
+	expect(current.booking.blockedReason).toBe("録音の内容が入力欄に反映されていません");
+	press("録音を削除する");
+	expect(current.booking.blockedReason).toBeNull();
+});
+
+it("録音の設定を取得できていない間は、録音を使えない理由を表示する", () => {
+	server.recording = "unknown";
+	line.connection = "line_down";
+	const view = render(<Screen />);
+	press("メモから入力");
+	expect(screen.getByRole("button", { name: "録音する" })).toHaveAccessibleDescription(
+		"インターネットに接続されていないため、録音は使えません",
+	);
+	line.connection = "online";
+	view.rerender(<Screen />);
+	expect(screen.getByRole("button", { name: "録音する" })).toHaveAccessibleDescription(
+		"録音の設定を取得できないため、録音は使えません",
+	);
 });

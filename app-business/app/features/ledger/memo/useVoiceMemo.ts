@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isApiError } from "../../../lib/api";
 import { startRecording, type Recording, type RecordingFailure } from "./recorder";
+import { useLatest } from "./useLatest";
 
 export type VoiceMemoProblem =
 	| RecordingFailure
@@ -22,14 +23,14 @@ export type VoiceMemoState =
  *
  * 【設計】録音は、変換が終わるか、画面を閉じるか、担当者が削除した時点で破棄する。
  * 端末にもサーバーにも保存しない。残すのは、送信に失敗して «再送信» を待つ間のメモリの上だけ。
+ *
+ * ⚠️ 録音の開始から文字になるまでに、メモの入力やお客様の選択が進む。渡された関数は、呼び出す時点の最新のものを使う。
  */
-export function useVoiceMemo({
-	transcribe,
-	onText,
-}: {
+export function useVoiceMemo(handlers: {
 	transcribe: (recording: Blob) => Promise<string>;
 	onText: (text: string, isCut: boolean) => void;
 }) {
+	const latest = useLatest(handlers);
 	const [state, setState] = useState<VoiceMemoState>({ phase: "idle" });
 	const active = useRef<Recording | null>(null);
 	const unsent = useRef<{ recording: Blob; isCut: boolean } | null>(null);
@@ -44,24 +45,21 @@ export function useVoiceMemo({
 		};
 	}, []);
 
-	const convert = useCallback(
-		async (recording: Blob, isCut: boolean) => {
-			unsent.current = null;
-			setState({ phase: "converting" });
-			try {
-				const text = recording.size === 0 ? "" : (await transcribe(recording)).trim();
-				if (!isOpen.current) return;
-				setState(text === "" ? { phase: "failed", problem: "unheard" } : { phase: "idle" });
-				if (text !== "") onText(text, isCut);
-			} catch (error) {
-				if (!isOpen.current) return;
-				const problem = problemOf(error);
-				if (problem === "unsent") unsent.current = { recording, isCut };
-				setState({ phase: "failed", problem });
-			}
-		},
-		[onText, transcribe],
-	);
+	const convert = async (recording: Blob, isCut: boolean) => {
+		unsent.current = null;
+		setState({ phase: "converting" });
+		try {
+			const text = recording.size === 0 ? "" : (await latest.current.transcribe(recording)).trim();
+			if (!isOpen.current) return;
+			setState(text === "" ? { phase: "failed", problem: "unheard" } : { phase: "idle" });
+			if (text !== "") latest.current.onText(text, isCut);
+		} catch (error) {
+			if (!isOpen.current) return;
+			const problem = problemOf(error);
+			if (problem === "unsent") unsent.current = { recording, isCut };
+			setState({ phase: "failed", problem });
+		}
+	};
 
 	const start = async () => {
 		unsent.current = null;

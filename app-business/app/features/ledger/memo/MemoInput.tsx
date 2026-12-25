@@ -1,30 +1,22 @@
-import type { MemoKey, MemoRead } from "@shared/domain/bookingMemo";
+import type { MemoKey } from "@shared/domain/bookingMemo";
 import { Mic, NotebookPen, Square } from "lucide-react";
-import { useState } from "react";
 import { MAX_RECORDING_SECONDS } from "@shared/contracts/bookingMemo";
 import { useLocale, useT } from "../../../lib/i18n";
-import { formatPhone } from "../../../lib/phone";
 import { formatDate, formatMinute } from "../../../lib/time";
 import { useSyncStatus } from "../../../offline";
 import { Button, ChipGroup, DemoBadge, Field, Notice, Textarea } from "../../../ui";
 import { SeatWays } from "../booking/SeatResult";
 import type { NewBooking } from "../booking/useNewBooking";
 import { memoMessages } from "./messages";
-import type { MemoValue } from "./patch";
+import { phoneText, type MemoValue, type ReviewRead } from "./patch";
 import type { BookingMemoControl } from "./useBookingMemo";
-import { useVoiceMemo, type VoiceMemo, type VoiceMemoProblem } from "./useVoiceMemo";
+import type { MemoRecording } from "./useMemoServer";
+import type { VoiceMemo, VoiceMemoProblem } from "./useVoiceMemo";
 
 /** #2282 予約の入力欄の上に置く «メモから入力»。電話を受けながら片手で押せる大きさにする */
 export function MemoInput({ memo, booking }: { memo: BookingMemoControl; booking: NewBooking }) {
 	const t = useT(memoMessages);
-	const [isCut, setIsCut] = useState(false);
-	const voice = useVoiceMemo({
-		transcribe: memo.transcribe,
-		onText: (text, wasCut) => {
-			setIsCut(wasCut);
-			memo.hear(text);
-		},
-	});
+	const { voice } = memo;
 	if (!memo.isOpen) {
 		return (
 			<Button
@@ -39,7 +31,11 @@ export function MemoInput({ memo, booking }: { memo: BookingMemoControl; booking
 	}
 	const isRecording = voice.state.phase === "recording";
 	return (
-		<section aria-label={t("open")} className="flex flex-col gap-3 rounded-m border border-line-strong p-3">
+		<section
+			ref={memo.sectionRef}
+			tabIndex={-1}
+			aria-label={t("open")}
+			className="flex flex-col gap-3 rounded-m border border-line-strong p-3 outline-none">
 			<Field label={t("text")} hint={t("notKept")}>
 				<Textarea
 					autoFocus
@@ -53,25 +49,36 @@ export function MemoInput({ memo, booking }: { memo: BookingMemoControl; booking
 			<VoiceStatus voice={voice} isSample={memo.recording === "sample"} />
 			{!isRecording && (
 				<div className="flex flex-wrap items-start gap-2 *:flex-1">
-					{memo.recording !== "off" && <RecordButton voice={voice} />}
+					{memo.recording !== "off" && <RecordButton voice={voice} recording={memo.recording} />}
 					<Button
 						size="l"
-						onClick={() => {
-							setIsCut(false);
-							memo.read();
-						}}
+						onClick={memo.read}
 						disabledReason={memo.text.trim() === "" ? t("empty") : memo.canRead ? null : t("loadingDay")}>
 						{t("read")}
 					</Button>
 				</div>
 			)}
-			{isCut && <Notice tone="warn">{t("cut")}</Notice>}
+			{memo.isUnsettled && !isRecording && <Unsettled memo={memo} />}
+			{memo.isCut && <Notice tone="warn">{t("cut")}</Notice>}
 			<MemoResult memo={memo} booking={booking} />
 		</section>
 	);
 }
 
-function RecordButton({ voice }: { voice: VoiceMemo }) {
+/** 入力欄に反映していないメモがあること。読み取るか、反映しないかを選択するまで登録できない */
+function Unsettled({ memo }: { memo: BookingMemoControl }) {
+	const t = useT(memoMessages);
+	return (
+		<Notice
+			tone={memo.result ? "warn" : "neutral"}
+			title={t(memo.result ? "changedBlock" : "unreadBlock")}
+			action={<Button onClick={memo.skip}>{t("skip")}</Button>}>
+			{t("unsettledBody")}
+		</Notice>
+	);
+}
+
+function RecordButton({ voice, recording }: { voice: VoiceMemo; recording: MemoRecording }) {
 	const t = useT(memoMessages);
 	const { connection } = useSyncStatus();
 	return (
@@ -79,7 +86,9 @@ function RecordButton({ voice }: { voice: VoiceMemo }) {
 			size="l"
 			icon={<Mic aria-hidden className="size-5" />}
 			isBusy={voice.state.phase === "asking" || voice.state.phase === "converting"}
-			disabledReason={connection === "online" ? null : t("recordOffline")}
+			disabledReason={
+				connection !== "online" ? t("recordOffline") : recording === "unknown" ? t("recordUnknown") : null
+			}
 			onClick={voice.start}>
 			{t("record")}
 		</Button>
@@ -157,7 +166,7 @@ function MemoResult({ memo, booking }: { memo: BookingMemoControl; booking: NewB
 	const { result, groups } = memo;
 	if (!result || !groups) return null;
 	const { pending, read, missing } = groups;
-	const filled = pending.filter((key) => result[key].state !== "missing").length + read.length;
+	const filled = pending.filter((key) => key !== "purpose" && result[key].state !== "missing").length + read.length;
 	const whyOf = (key: MemoKey) => {
 		const item = result[key];
 		return item.state === "missing" ? item.why : null;
@@ -168,7 +177,11 @@ function MemoResult({ memo, booking }: { memo: BookingMemoControl; booking: NewB
 	});
 	const currentText = (key: MemoKey) => {
 		const item = result[key];
-		return texts.currentOf(key) ?? (item.state === "missing" ? "" : texts.textOf(key, item.value as never));
+		const current = texts.currentOf(key);
+		if (item.state === "missing") return current ?? "";
+		// 入力欄が表示されていない間と、入力欄では空になる «アレルギーなし» は、読み取った値を示す
+		const isNone = key === "allergies" && (item.value as readonly string[]).length === 0;
+		return current === null || (current === "" && isNone) ? texts.textOf(key, item.value as never) : current;
 	};
 	return (
 		<div ref={memo.resultRef} tabIndex={-1} data-testid="memo-result" className="flex flex-col gap-3 outline-none">
@@ -233,7 +246,7 @@ function PendingItem<K extends MemoKey>({
 	texts: { textOf, currentOf },
 }: {
 	itemKey: K;
-	item: MemoRead<unknown>;
+	item: ReviewRead<unknown>;
 	memo: BookingMemoControl;
 	texts: ValueTexts;
 }) {
@@ -241,6 +254,10 @@ function PendingItem<K extends MemoKey>({
 	const label = t(itemKey);
 	const options = item.state === "check" ? (item.options as readonly MemoValue<K>[]) : [];
 	const why = item.state === "sure" ? null : item.why;
+	const optionText = (option: MemoValue<K>) =>
+		why === "guest_released" && (option as string | readonly string[]).length === 0
+			? t("notUsed")
+			: textOf(itemKey, option);
 	return (
 		<li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
 			<div className="min-w-[min(100%,12rem)] flex-1">
@@ -251,16 +268,18 @@ function PendingItem<K extends MemoKey>({
 				{item.state === "missing" && <p>{t("notRead", { value: currentOf(itemKey) ?? "" })}</p>}
 				{why && <p className="text-note text-ink-2">{t(why)}</p>}
 			</div>
-			{options.length > 1 ? (
+			{options.length > 1 && itemKey !== "purpose" ? (
 				<ChipGroup
 					label={t("candidates", { item: label })}
 					value={null}
 					onChange={(index) => memo.confirm(itemKey, options[Number(index)])}
-					options={options.map((option, index) => ({ value: String(index), label: textOf(itemKey, option) }))}
+					options={options.map((option, index) => ({ value: String(index), label: optionText(option) }))}
 				/>
 			) : (
-				<Button aria-label={t("confirmItem", { item: label })} onClick={() => memo.confirm(itemKey)}>
-					{t("confirm")}
+				<Button
+					aria-label={itemKey === "purpose" ? undefined : t("confirmItem", { item: label })}
+					onClick={() => memo.confirm(itemKey)}>
+					{t(itemKey === "purpose" ? "asNew" : "confirm")}
 				</Button>
 			)}
 		</li>
@@ -283,19 +302,21 @@ function useValueTexts({ day, date, view }: NewBooking): ValueTexts {
 		childCount > 0 ? t("partyWithChildren", { n: partySize, m: childCount }) : t("partyValue", { n: partySize });
 	const seatName = (id: string | null) => state?.seatTypes.find((type) => type.id === id)?.name ?? "";
 	const show: { [K in MemoKey]: (value: MemoValue<K>) => string } = {
+		purpose: (value) => t(value),
 		date: (value) => formatDate(value, locale),
 		minute: formatMinute,
 		party: partyText,
 		name: (value) => t("nameValue", { name: value }),
-		phone: (value) => (value.startsWith("+") ? formatPhone(value) : value),
+		phone: phoneText,
 		course: (value) => (value === null ? t("seatOnly") : courseName(value)),
 		seatTypeId: seatName,
-		allergies: (value) => value.join("、"),
+		allergies: (value) => value.join("、") || t("noAllergies"),
 		request: (value) => value,
 	};
 	const draft = view?.draft;
 	const current: Record<MemoKey, string> | null = draft
 		? {
+				purpose: "",
 				date: show.date(date),
 				minute: show.minute(draft.minute),
 				party: partyText(draft),
@@ -303,7 +324,7 @@ function useValueTexts({ day, date, view }: NewBooking): ValueTexts {
 				phone: draft.phone,
 				course: draft.courses.map(({ courseId }) => courseName(courseId)).join("、") || t("seatOnly"),
 				seatTypeId: seatName(draft.seatTypeId),
-				allergies: show.allergies(draft.allergies),
+				allergies: draft.allergies.join("、"),
 				request: draft.guestRequest,
 			}
 		: null;
