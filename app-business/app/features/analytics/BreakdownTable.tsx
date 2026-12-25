@@ -1,4 +1,10 @@
-import { BREAKDOWN_KEYS, type Breakdown, type BreakdownKey, type DayFacts, type ReservationReport } from "@shared/contracts/analytics";
+import {
+	BREAKDOWN_KEYS,
+	type Breakdown,
+	type BreakdownKey,
+	type DayFacts,
+	type ReservationReport,
+} from "@shared/contracts/analytics";
 import { totalFacts, VISIT_METRICS, type VisitCounts } from "@shared/domain/analytics";
 import { dayOfWeek } from "@shared/domain/serviceDate";
 import { useMemo } from "react";
@@ -97,7 +103,9 @@ export function BreakdownPanel({
 			<td>{metric("cancelRate", row)}</td>
 			<td>{metric("noShowRate", row)}</td>
 			{occupancy && (
-				<td>{figures.text("percent", key === null ? factOf("occupancy", report.days) : (occupancy[Number(key)] ?? null))}</td>
+				<td>
+					{figures.text("percent", key === null ? factOf("occupancy", report.days) : (occupancy[Number(key)] ?? null))}
+				</td>
 			)}
 		</>
 	);
@@ -121,11 +129,7 @@ export function BreakdownPanel({
 											{t(by)}
 										</th>
 										<th scope="col" className="w-[30%]" aria-sort={by === "source" ? "descending" : undefined}>
-											{by === "source" ? (
-												<strong className="text-ink">{common("people")}</strong>
-											) : (
-												common("people")
-											)}
+											{by === "source" ? <strong className="text-ink">{common("people")}</strong> : common("people")}
 										</th>
 										<th scope="col">{common("peopleShare")}</th>
 										{hasPast && <th scope="col">{common("ratio", { name: pastName })}</th>}
@@ -205,7 +209,7 @@ function RowName({ name, isPicked, onPick }: { name: string; isPicked: boolean; 
 			aria-pressed={isPicked}
 			aria-label={t(isPicked ? "clearFilter" : "filterBy", { name })}
 			onClick={onPick}
-			className={cx("min-h-tap text-left hover-fine:underline max-md:-my-2.5", isPicked && "font-bold")}>
+			className={cx("min-h-tap min-w-tap text-left hover-fine:underline max-md:-my-2.5", isPicked && "font-bold")}>
 			{name}
 		</button>
 	);

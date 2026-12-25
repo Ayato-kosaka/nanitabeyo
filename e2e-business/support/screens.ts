@@ -365,7 +365,7 @@ export const SCREENS: readonly Screen[] = [
 		see: {
 			empty: /この日の来店記録はありません/,
 			one: /19時/,
-			many: /来店の記録がない予約が3組あります/,
+			many: /5名以上の予約/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
