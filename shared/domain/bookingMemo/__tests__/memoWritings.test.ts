@@ -135,7 +135,9 @@ test("名乗り方と、担当者・紹介者の氏名を区別する", () => {
 		["お名前:後で連絡 明日19時 4名", { ...BASE, name: "-", rest: "お名前:後で連絡" }],
 		["佐藤さんの紹介 小林様 明日19時 4名", { ...BASE, name: "小林", rest: "佐藤さんの紹介" }],
 	]);
-	assert.deepEqual((read("山本 鈴木様").name as { options: string[] }).options, ["鈴木", "山本 鈴木"]);
+	const { name } = read("山本 鈴木様");
+	assert.ok(name.state === "check");
+	assert.deepEqual(name.options, ["鈴木", "山本 鈴木"]);
 });
 
 test("名字の表に無い氏名も、敬称があれば候補にする。氏名ではない呼び方は候補にしない", () => {
