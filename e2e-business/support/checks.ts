@@ -3,13 +3,26 @@ import { expect, type Page } from "@playwright/test";
 
 /** WCAG 2.2 の AA まで。色の組み合わせは、明暗のどちらでも見る */
 export async function expectAccessible(page: Page): Promise<void> {
+	// 窓が開く途中（不透明度が変化している間）は、背後の文字の色を正しく計算できない。読み込み中の点滅は終わらないため待たない
+	await page.evaluate(() =>
+		Promise.all(
+			document
+				.getAnimations()
+				.filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+				.map((animation) => animation.finished.catch(() => undefined)),
+		),
+	);
 	const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
 	// メニューが開いている間は、後ろへ移れないようにして隠している。axe は窓（dialog）しか見分けない
 	if (await page.getByRole("menu").isVisible()) axe.disableRules("aria-hidden-focus");
 	const { violations: all } = await axe.analyze();
-	// 主ボタンの色（白文字で 3.5:1）は 2026-12-24 のオーナー決定。この組み合わせだけを除き、ほかの色は今までどおり見る
+	// 主ボタンの色（白文字で 3.5:1）は 2026-12-24 のオーナー決定。この組み合わせだけを除き、ほかの色は今までどおり見る。
+	// 一般向けサイト（lp-consumer）では、同じ色の部品のクラス名が .cta である
 	const isOnCta = (selectors: string[]) =>
-		page.evaluate((list) => list.map((selector) => !!document.querySelector(selector)?.closest(".bg-cta")), selectors);
+		page.evaluate(
+			(list) => list.map((selector) => !!document.querySelector(selector)?.closest(".bg-cta, .cta")),
+			selectors,
+		);
 	const contrast = all.find((rule) => rule.id === "color-contrast");
 	const exempt = await isOnCta(contrast?.nodes.map((node) => String(node.target.at(-1))) ?? []);
 	const violations = all

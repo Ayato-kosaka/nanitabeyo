@@ -317,6 +317,9 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 			}
 			case `GET ${base}/guests/lookup`:
 				return ok({ items: [] });
+			// 設定の一覧が、サポートへの共有の状態を読む
+			case `GET ${base}/support-grant`:
+				return ok({ grant: null });
 			case `POST ${base}/mutations`: {
 				if (store.needsSecondFactor) return fail(403, "SECOND_FACTOR_REQUIRED");
 				const body = request.postDataJSON() as { mutations: Mutation[] };
