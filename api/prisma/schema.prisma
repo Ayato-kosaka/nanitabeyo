@@ -767,7 +767,7 @@ model restaurants {
   restaurant_hours_exceptions restaurant_hours_exceptions[]
   restaurant_links            restaurant_links[]
   restaurant_menu_items       restaurant_menu_items[]
-  restaurant_menus            restaurant_menus[]
+  restaurant_menu_sections    restaurant_menu_sections[]
   restaurant_news             restaurant_news[]
   restaurant_opening_hours    restaurant_opening_hours[]
   restaurant_photos           restaurant_photos[]
@@ -1033,7 +1033,7 @@ model creator_accounts {
   created_at                  DateTime       @default(now()) @db.Timestamptz(6)
   updated_at                  DateTime       @default(now()) @db.Timestamptz(6)
   terms_rule_version_id       String?        @db.Uuid
-  rule_versions               rule_versions? @relation(fields: [terms_rule_version_id], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  rule_versions               rule_versions? @relation(fields: [terms_rule_version_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@schema("ads")
 }
@@ -2700,6 +2700,7 @@ model stores {
 model restaurant_menu_item_media {
   menu_item_id          String                @db.Uuid
   dish_media_id         String                @db.Uuid
+  kind                  String
   sort_order            Int                   @default(0)
   linked_by             String                @db.Uuid
   created_at            DateTime              @default(now()) @db.Timestamptz(6)
@@ -2716,7 +2717,7 @@ model restaurant_menu_item_media {
 model restaurant_menu_items {
   id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   restaurant_id                String                         @db.Uuid
-  menu_id                      String                         @db.Uuid
+  owner_store_id               String                         @db.Uuid
   section_id                   String?                        @db.Uuid
   name                         String
   description                  String?
@@ -2727,19 +2728,21 @@ model restaurant_menu_items {
   price_includes_tax           Boolean                        @default(true)
   is_alcohol                   Boolean                        @default(false)
   price_note                   String?
-  image_path                   String?
   allergen_status              String                         @default("unchecked")
   allergens                    String[]                       @default([])
   may_contain                  String[]                       @default([])
   allergen_checked_at          DateTime?                      @db.Timestamptz(6)
   labels                       String[]                       @default([])
   is_signature                 Boolean                        @default(false)
-  is_available                 Boolean                        @default(true)
-  sold_out_on                  DateTime?                      @db.Date
-  is_hidden                    Boolean                        @default(false)
+  is_published                 Boolean                        @default(false)
+  listed_from                  DateTime?                      @db.Date
+  listed_until                 DateTime?                      @db.Date
+  serving_slots                String[]                       @default([])
   serve_from_minute            Int?
   serve_until_minute           Int?
   translations                 Json                           @default("{}")
+  is_available                 Boolean                        @default(true)
+  sold_out_on                  DateTime?                      @db.Date
   dish_category_id             String?
   sort_order                   Int                            @default(0)
   deleted_at                   DateTime?                      @db.Timestamptz(6)
@@ -2750,12 +2753,10 @@ model restaurant_menu_items {
   restaurant_menu_item_media   restaurant_menu_item_media[]
   restaurant_menu_item_options restaurant_menu_item_options[]
   dish_categories              dish_categories?               @relation(fields: [dish_category_id], references: [id], onUpdate: NoAction)
-  restaurant_menus             restaurant_menus               @relation(fields: [menu_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   restaurants                  restaurants                    @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   restaurant_menu_sections     restaurant_menu_sections?      @relation(fields: [section_id], references: [id], onUpdate: NoAction)
 
-  @@index([menu_id, section_id, sort_order], map: "idx_restaurant_menu_items_menu")
-  @@index([restaurant_id], map: "idx_restaurant_menu_items_restaurant")
+  @@index([owner_store_id, section_id, sort_order], map: "idx_restaurant_menu_items_owner")
   @@schema("dev")
 }
 
@@ -2763,44 +2764,18 @@ model restaurant_menu_items {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model restaurant_menu_sections {
   id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  menu_id               String                  @db.Uuid
+  restaurant_id         String                  @db.Uuid
+  owner_store_id        String                  @db.Uuid
   name                  String
   translations          Json                    @default("{}")
   sort_order            Int                     @default(0)
   created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
   restaurant_menu_items restaurant_menu_items[]
-  restaurant_menus      restaurant_menus        @relation(fields: [menu_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  restaurants           restaurants             @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([menu_id, sort_order], map: "idx_restaurant_menu_sections_menu")
-  @@schema("dev")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model restaurant_menus {
-  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  restaurant_id            String                     @db.Uuid
-  owner_store_id           String                     @db.Uuid
-  name                     String
-  kind                     String                     @default("regular")
-  description              String?
-  is_published             Boolean                    @default(false)
-  publish_at               DateTime?                  @db.Timestamptz(6)
-  valid_from               DateTime?                  @db.Date
-  valid_until              DateTime?                  @db.Date
-  translations             Json                       @default("{}")
-  sort_order               Int                        @default(0)
-  deleted_at               DateTime?                  @db.Timestamptz(6)
-  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
-  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
-  lock_no                  Int                        @default(0)
-  restaurant_menu_items    restaurant_menu_items[]
-  restaurant_menu_sections restaurant_menu_sections[]
-  restaurants              restaurants                @relation(fields: [restaurant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@index([restaurant_id, sort_order], map: "idx_restaurant_menus_restaurant")
-  @@index([owner_store_id, sort_order], map: "idx_restaurant_menus_owner")
+  @@unique([owner_store_id, name], map: "uq_restaurant_menu_sections_name")
+  @@index([owner_store_id, sort_order], map: "idx_restaurant_menu_sections_owner")
   @@schema("dev")
 }
 

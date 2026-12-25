@@ -18,6 +18,16 @@ let pulled = readFileSync(pulledPath, "utf8");
 // users.repository.ts・shared/converters/convert_restaurants.ts を追従させるときに、ここから外す
 const HELD = { restaurants: ["closed_at", "locked_columns"] };
 
+// main にあるが、本番には未適用の表（infra/supabase/migrations/README.md の規則 5）。元の migration を直接修正
+// できるため、introspect の結果をそのまま使う。本番へ適用した時点で、この一覧から外す
+const REBUILT = new Set([
+	"restaurant_menus",
+	"restaurant_menu_sections",
+	"restaurant_menu_items",
+	"restaurant_menu_item_options",
+	"restaurant_menu_item_media",
+]);
+
 const MODEL = /^model (\w+) \{\n([\s\S]*?)^\}/gm;
 const models = (text) =>
 	new Map([...text.matchAll(MODEL)].map((m) => [m[1], { whole: m[0], lines: m[2].split("\n") }]));
@@ -29,9 +39,14 @@ const current = models(readFileSync(currentPath, "utf8"));
 const after = models(pulled);
 
 for (const [name, old] of before) {
+	if (REBUILT.has(name)) continue;
 	const now = after.get(name);
 	if (!now) throw new Error(`model ${name} が introspect の結果にありません（表の名前が別スキーマと重複した可能性）`);
-	const oldFields = old.lines.filter(isField);
+	// 廃止した表への関係の欄は、表と一緒に無くなる
+	const oldFields = old.lines.filter(isField).filter((line) => {
+		const type = line.trim().split(/\s+/)[1].replace(/[[\]?]/g, "");
+		return !(REBUILT.has(type) && !after.has(type));
+	});
 	const oldNames = new Set(oldFields.map(fieldName));
 	const nowFields = new Map(now.lines.filter(isField).map((line) => [fieldName(line), line]));
 	const lost = [...oldNames].filter((field) => !nowFields.has(field));

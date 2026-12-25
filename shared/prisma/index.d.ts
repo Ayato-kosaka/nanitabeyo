@@ -752,13 +752,6 @@ export type restaurant_menu_items = $Result.DefaultSelection<Prisma.$restaurant_
  */
 export type restaurant_menu_sections = $Result.DefaultSelection<Prisma.$restaurant_menu_sectionsPayload>
 /**
- * Model restaurant_menus
- * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
- * This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
- * This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
- */
-export type restaurant_menus = $Result.DefaultSelection<Prisma.$restaurant_menusPayload>
-/**
  * Model restaurant_photos
  * This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
  * This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -2499,16 +2492,6 @@ export class PrismaClient<
   get restaurant_menu_sections(): Prisma.restaurant_menu_sectionsDelegate<ExtArgs, ClientOptions>;
 
   /**
-   * `prisma.restaurant_menus`: Exposes CRUD operations for the **restaurant_menus** model.
-    * Example usage:
-    * ```ts
-    * // Fetch zero or more Restaurant_menus
-    * const restaurant_menus = await prisma.restaurant_menus.findMany()
-    * ```
-    */
-  get restaurant_menus(): Prisma.restaurant_menusDelegate<ExtArgs, ClientOptions>;
-
-  /**
    * `prisma.restaurant_photos`: Exposes CRUD operations for the **restaurant_photos** model.
     * Example usage:
     * ```ts
@@ -3660,7 +3643,6 @@ export namespace Prisma {
     restaurant_menu_item_media: 'restaurant_menu_item_media',
     restaurant_menu_items: 'restaurant_menu_items',
     restaurant_menu_sections: 'restaurant_menu_sections',
-    restaurant_menus: 'restaurant_menus',
     restaurant_photos: 'restaurant_photos',
     restaurant_profiles: 'restaurant_profiles',
     accounts: 'accounts',
@@ -3736,7 +3718,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "creator_consents" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_menus" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics"
+      modelProps: "backend_event_logs" | "config" | "content_reports" | "contribution_tasks" | "dish_categories" | "dish_category_features" | "dish_category_group_vote_candidate_votes" | "dish_category_group_vote_candidates" | "dish_category_group_vote_participants" | "dish_category_group_vote_sessions" | "dish_category_localized_text" | "dish_category_variants" | "dish_media" | "dish_media_analysis_results" | "dish_media_external_embeddings" | "dish_media_impressions" | "dish_media_likes" | "dish_media_views" | "dish_reviews" | "dishes" | "external_api_logs" | "frontend_event_logs" | "notification_recipients" | "notifications" | "payouts" | "permissions" | "prompt_families" | "prompt_usages" | "prompt_variants" | "reactions" | "restaurant_bids" | "restaurant_hours_exceptions" | "restaurant_links" | "restaurant_opening_hours" | "restaurant_reports" | "restaurants" | "role_permissions" | "roles" | "share_links" | "user_device_tokens" | "user_notification_cursors" | "user_notification_preferences" | "user_roles" | "users" | "campaign_posts" | "campaigns" | "coupon_redemptions" | "coupons" | "creator_accounts" | "creator_consents" | "daily_metrics" | "disclosures" | "guest_passes" | "outcome_events" | "payout_batches" | "payout_items" | "reward_ledger" | "rule_versions" | "settlements" | "areas" | "assignment_runs" | "calendar_overrides" | "change_log" | "channel_connections" | "channel_mappings" | "client_mutations" | "connection_keys" | "courses" | "declined_requests" | "duration_rules" | "embed_launches" | "entry_links" | "guest_consents" | "guest_questions" | "guests" | "handover_notes" | "import_jobs" | "inbound_events" | "inbox_items" | "message_templates" | "messages" | "outbox" | "partner_apps" | "pos_tickets" | "reservation_courses" | "reservation_events" | "reservation_tables" | "reservations" | "seat_types" | "service_days" | "service_periods" | "staff_sections" | "store_settings" | "store_sync" | "table_blocks" | "table_group_members" | "table_groups" | "tables" | "waitlist" | "api_keys" | "audit_logs" | "devices" | "export_logs" | "feature_flags" | "invitations" | "member_roles" | "members" | "operators" | "organizations" | "push_subscriptions" | "role_permission_overrides" | "staff" | "store_group_members" | "store_groups" | "store_verifications" | "stores" | "restaurant_menu_item_media" | "restaurant_menu_items" | "restaurant_menu_sections" | "restaurant_photos" | "restaurant_profiles" | "accounts" | "billing_customers" | "credit_ledger" | "disputes" | "eligibility_snapshots" | "invoice_lines" | "invoices" | "operations" | "payments" | "plan_versions" | "price_agreements" | "provider_events" | "refunds" | "reservation_policies" | "store_accounts" | "subscriptions" | "tax_rates" | "usage_records" | "calls" | "phone_numbers" | "provider_rates" | "readbacks" | "tool_calls" | "turns" | "voice_settings" | "handover_note_reads" | "import_rows" | "public_holidays" | "agreements" | "ai_connection_stores" | "ai_connections" | "alert_deliveries" | "alert_recipients" | "alert_rules" | "device_pairings" | "invitation_roles" | "member_sessions" | "oauth_artifacts" | "oauth_clients" | "owner_transfers" | "recovery_codes" | "second_factors" | "sso_connections" | "staff_sessions" | "step_up_approvals" | "store_change_requests" | "store_ownership_disputes" | "support_grants" | "support_messages" | "support_threads" | "restaurant_featured_media" | "restaurant_menu_item_options" | "restaurant_news" | "restaurant_replies" | "restaurant_social_accounts" | "leads" | "static_master_changes" | "daily_store_metrics"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -12546,80 +12528,6 @@ export namespace Prisma {
           }
         }
       }
-      restaurant_menus: {
-        payload: Prisma.$restaurant_menusPayload<ExtArgs>
-        fields: Prisma.restaurant_menusFieldRefs
-        operations: {
-          findUnique: {
-            args: Prisma.restaurant_menusFindUniqueArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload> | null
-          }
-          findUniqueOrThrow: {
-            args: Prisma.restaurant_menusFindUniqueOrThrowArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>
-          }
-          findFirst: {
-            args: Prisma.restaurant_menusFindFirstArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload> | null
-          }
-          findFirstOrThrow: {
-            args: Prisma.restaurant_menusFindFirstOrThrowArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>
-          }
-          findMany: {
-            args: Prisma.restaurant_menusFindManyArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>[]
-          }
-          create: {
-            args: Prisma.restaurant_menusCreateArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>
-          }
-          createMany: {
-            args: Prisma.restaurant_menusCreateManyArgs<ExtArgs>
-            result: BatchPayload
-          }
-          createManyAndReturn: {
-            args: Prisma.restaurant_menusCreateManyAndReturnArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>[]
-          }
-          delete: {
-            args: Prisma.restaurant_menusDeleteArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>
-          }
-          update: {
-            args: Prisma.restaurant_menusUpdateArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>
-          }
-          deleteMany: {
-            args: Prisma.restaurant_menusDeleteManyArgs<ExtArgs>
-            result: BatchPayload
-          }
-          updateMany: {
-            args: Prisma.restaurant_menusUpdateManyArgs<ExtArgs>
-            result: BatchPayload
-          }
-          updateManyAndReturn: {
-            args: Prisma.restaurant_menusUpdateManyAndReturnArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>[]
-          }
-          upsert: {
-            args: Prisma.restaurant_menusUpsertArgs<ExtArgs>
-            result: $Utils.PayloadToResult<Prisma.$restaurant_menusPayload>
-          }
-          aggregate: {
-            args: Prisma.Restaurant_menusAggregateArgs<ExtArgs>
-            result: $Utils.Optional<AggregateRestaurant_menus>
-          }
-          groupBy: {
-            args: Prisma.restaurant_menusGroupByArgs<ExtArgs>
-            result: $Utils.Optional<Restaurant_menusGroupByOutputType>[]
-          }
-          count: {
-            args: Prisma.restaurant_menusCountArgs<ExtArgs>
-            result: $Utils.Optional<Restaurant_menusCountAggregateOutputType> | number
-          }
-        }
-      }
       restaurant_photos: {
         payload: Prisma.$restaurant_photosPayload<ExtArgs>
         fields: Prisma.restaurant_photosFieldRefs
@@ -17271,7 +17179,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaOmit
     restaurant_menu_items?: restaurant_menu_itemsOmit
     restaurant_menu_sections?: restaurant_menu_sectionsOmit
-    restaurant_menus?: restaurant_menusOmit
     restaurant_photos?: restaurant_photosOmit
     restaurant_profiles?: restaurant_profilesOmit
     accounts?: accountsOmit
@@ -17968,7 +17875,7 @@ export namespace Prisma {
     restaurant_hours_exceptions: number
     restaurant_links: number
     restaurant_menu_items: number
-    restaurant_menus: number
+    restaurant_menu_sections: number
     restaurant_news: number
     restaurant_opening_hours: number
     restaurant_photos: number
@@ -17992,7 +17899,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: boolean | RestaurantsCountOutputTypeCountRestaurant_hours_exceptionsArgs
     restaurant_links?: boolean | RestaurantsCountOutputTypeCountRestaurant_linksArgs
     restaurant_menu_items?: boolean | RestaurantsCountOutputTypeCountRestaurant_menu_itemsArgs
-    restaurant_menus?: boolean | RestaurantsCountOutputTypeCountRestaurant_menusArgs
+    restaurant_menu_sections?: boolean | RestaurantsCountOutputTypeCountRestaurant_menu_sectionsArgs
     restaurant_news?: boolean | RestaurantsCountOutputTypeCountRestaurant_newsArgs
     restaurant_opening_hours?: boolean | RestaurantsCountOutputTypeCountRestaurant_opening_hoursArgs
     restaurant_photos?: boolean | RestaurantsCountOutputTypeCountRestaurant_photosArgs
@@ -18107,8 +18014,8 @@ export namespace Prisma {
   /**
    * RestaurantsCountOutputType without action
    */
-  export type RestaurantsCountOutputTypeCountRestaurant_menusArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    where?: restaurant_menusWhereInput
+  export type RestaurantsCountOutputTypeCountRestaurant_menu_sectionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: restaurant_menu_sectionsWhereInput
   }
 
   /**
@@ -20415,46 +20322,6 @@ export namespace Prisma {
    */
   export type Restaurant_menu_sectionsCountOutputTypeCountRestaurant_menu_itemsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: restaurant_menu_itemsWhereInput
-  }
-
-
-  /**
-   * Count Type Restaurant_menusCountOutputType
-   */
-
-  export type Restaurant_menusCountOutputType = {
-    restaurant_menu_items: number
-    restaurant_menu_sections: number
-  }
-
-  export type Restaurant_menusCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    restaurant_menu_items?: boolean | Restaurant_menusCountOutputTypeCountRestaurant_menu_itemsArgs
-    restaurant_menu_sections?: boolean | Restaurant_menusCountOutputTypeCountRestaurant_menu_sectionsArgs
-  }
-
-  // Custom InputTypes
-  /**
-   * Restaurant_menusCountOutputType without action
-   */
-  export type Restaurant_menusCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the Restaurant_menusCountOutputType
-     */
-    select?: Restaurant_menusCountOutputTypeSelect<ExtArgs> | null
-  }
-
-  /**
-   * Restaurant_menusCountOutputType without action
-   */
-  export type Restaurant_menusCountOutputTypeCountRestaurant_menu_itemsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    where?: restaurant_menu_itemsWhereInput
-  }
-
-  /**
-   * Restaurant_menusCountOutputType without action
-   */
-  export type Restaurant_menusCountOutputTypeCountRestaurant_menu_sectionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    where?: restaurant_menu_sectionsWhereInput
   }
 
 
@@ -61153,7 +61020,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: boolean | restaurants$restaurant_hours_exceptionsArgs<ExtArgs>
     restaurant_links?: boolean | restaurants$restaurant_linksArgs<ExtArgs>
     restaurant_menu_items?: boolean | restaurants$restaurant_menu_itemsArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurants$restaurant_menusArgs<ExtArgs>
+    restaurant_menu_sections?: boolean | restaurants$restaurant_menu_sectionsArgs<ExtArgs>
     restaurant_news?: boolean | restaurants$restaurant_newsArgs<ExtArgs>
     restaurant_opening_hours?: boolean | restaurants$restaurant_opening_hoursArgs<ExtArgs>
     restaurant_photos?: boolean | restaurants$restaurant_photosArgs<ExtArgs>
@@ -61236,7 +61103,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: boolean | restaurants$restaurant_hours_exceptionsArgs<ExtArgs>
     restaurant_links?: boolean | restaurants$restaurant_linksArgs<ExtArgs>
     restaurant_menu_items?: boolean | restaurants$restaurant_menu_itemsArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurants$restaurant_menusArgs<ExtArgs>
+    restaurant_menu_sections?: boolean | restaurants$restaurant_menu_sectionsArgs<ExtArgs>
     restaurant_news?: boolean | restaurants$restaurant_newsArgs<ExtArgs>
     restaurant_opening_hours?: boolean | restaurants$restaurant_opening_hoursArgs<ExtArgs>
     restaurant_photos?: boolean | restaurants$restaurant_photosArgs<ExtArgs>
@@ -61265,7 +61132,7 @@ export namespace Prisma {
       restaurant_hours_exceptions: Prisma.$restaurant_hours_exceptionsPayload<ExtArgs>[]
       restaurant_links: Prisma.$restaurant_linksPayload<ExtArgs>[]
       restaurant_menu_items: Prisma.$restaurant_menu_itemsPayload<ExtArgs>[]
-      restaurant_menus: Prisma.$restaurant_menusPayload<ExtArgs>[]
+      restaurant_menu_sections: Prisma.$restaurant_menu_sectionsPayload<ExtArgs>[]
       restaurant_news: Prisma.$restaurant_newsPayload<ExtArgs>[]
       restaurant_opening_hours: Prisma.$restaurant_opening_hoursPayload<ExtArgs>[]
       restaurant_photos: Prisma.$restaurant_photosPayload<ExtArgs>[]
@@ -61698,7 +61565,7 @@ export namespace Prisma {
     restaurant_hours_exceptions<T extends restaurants$restaurant_hours_exceptionsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_hours_exceptionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_hours_exceptionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     restaurant_links<T extends restaurants$restaurant_linksArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_linksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_linksPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     restaurant_menu_items<T extends restaurants$restaurant_menu_itemsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_menu_itemsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_itemsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-    restaurant_menus<T extends restaurants$restaurant_menusArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_menusArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    restaurant_menu_sections<T extends restaurants$restaurant_menu_sectionsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_menu_sectionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_sectionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     restaurant_news<T extends restaurants$restaurant_newsArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_newsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_newsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     restaurant_opening_hours<T extends restaurants$restaurant_opening_hoursArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_opening_hoursArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_opening_hoursPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     restaurant_photos<T extends restaurants$restaurant_photosArgs<ExtArgs> = {}>(args?: Subset<T, restaurants$restaurant_photosArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_photosPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -62451,27 +62318,27 @@ export namespace Prisma {
   }
 
   /**
-   * restaurants.restaurant_menus
+   * restaurants.restaurant_menu_sections
    */
-  export type restaurants$restaurant_menusArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+  export type restaurants$restaurant_menu_sectionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     /**
-     * Select specific fields to fetch from the restaurant_menus
+     * Select specific fields to fetch from the restaurant_menu_sections
      */
-    select?: restaurant_menusSelect<ExtArgs> | null
+    select?: restaurant_menu_sectionsSelect<ExtArgs> | null
     /**
-     * Omit specific fields from the restaurant_menus
+     * Omit specific fields from the restaurant_menu_sections
      */
-    omit?: restaurant_menusOmit<ExtArgs> | null
+    omit?: restaurant_menu_sectionsOmit<ExtArgs> | null
     /**
      * Choose, which related nodes to fetch as well
      */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    where?: restaurant_menusWhereInput
-    orderBy?: restaurant_menusOrderByWithRelationInput | restaurant_menusOrderByWithRelationInput[]
-    cursor?: restaurant_menusWhereUniqueInput
+    include?: restaurant_menu_sectionsInclude<ExtArgs> | null
+    where?: restaurant_menu_sectionsWhereInput
+    orderBy?: restaurant_menu_sectionsOrderByWithRelationInput | restaurant_menu_sectionsOrderByWithRelationInput[]
+    cursor?: restaurant_menu_sectionsWhereUniqueInput
     take?: number
     skip?: number
-    distinct?: Restaurant_menusScalarFieldEnum | Restaurant_menusScalarFieldEnum[]
+    distinct?: Restaurant_menu_sectionsScalarFieldEnum | Restaurant_menu_sectionsScalarFieldEnum[]
   }
 
   /**
@@ -162497,6 +162364,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaMinAggregateOutputType = {
     menu_item_id: string | null
     dish_media_id: string | null
+    kind: string | null
     sort_order: number | null
     linked_by: string | null
     created_at: Date | null
@@ -162505,6 +162373,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaMaxAggregateOutputType = {
     menu_item_id: string | null
     dish_media_id: string | null
+    kind: string | null
     sort_order: number | null
     linked_by: string | null
     created_at: Date | null
@@ -162513,6 +162382,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaCountAggregateOutputType = {
     menu_item_id: number
     dish_media_id: number
+    kind: number
     sort_order: number
     linked_by: number
     created_at: number
@@ -162531,6 +162401,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaMinAggregateInputType = {
     menu_item_id?: true
     dish_media_id?: true
+    kind?: true
     sort_order?: true
     linked_by?: true
     created_at?: true
@@ -162539,6 +162410,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaMaxAggregateInputType = {
     menu_item_id?: true
     dish_media_id?: true
+    kind?: true
     sort_order?: true
     linked_by?: true
     created_at?: true
@@ -162547,6 +162419,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaCountAggregateInputType = {
     menu_item_id?: true
     dish_media_id?: true
+    kind?: true
     sort_order?: true
     linked_by?: true
     created_at?: true
@@ -162642,6 +162515,7 @@ export namespace Prisma {
   export type Restaurant_menu_item_mediaGroupByOutputType = {
     menu_item_id: string
     dish_media_id: string
+    kind: string
     sort_order: number
     linked_by: string
     created_at: Date
@@ -162669,6 +162543,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     menu_item_id?: boolean
     dish_media_id?: boolean
+    kind?: boolean
     sort_order?: boolean
     linked_by?: boolean
     created_at?: boolean
@@ -162679,6 +162554,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     menu_item_id?: boolean
     dish_media_id?: boolean
+    kind?: boolean
     sort_order?: boolean
     linked_by?: boolean
     created_at?: boolean
@@ -162689,6 +162565,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     menu_item_id?: boolean
     dish_media_id?: boolean
+    kind?: boolean
     sort_order?: boolean
     linked_by?: boolean
     created_at?: boolean
@@ -162699,12 +162576,13 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaSelectScalar = {
     menu_item_id?: boolean
     dish_media_id?: boolean
+    kind?: boolean
     sort_order?: boolean
     linked_by?: boolean
     created_at?: boolean
   }
 
-  export type restaurant_menu_item_mediaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"menu_item_id" | "dish_media_id" | "sort_order" | "linked_by" | "created_at", ExtArgs["result"]["restaurant_menu_item_media"]>
+  export type restaurant_menu_item_mediaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"menu_item_id" | "dish_media_id" | "kind" | "sort_order" | "linked_by" | "created_at", ExtArgs["result"]["restaurant_menu_item_media"]>
   export type restaurant_menu_item_mediaInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     dish_media?: boolean | dish_mediaDefaultArgs<ExtArgs>
     restaurant_menu_items?: boolean | restaurant_menu_itemsDefaultArgs<ExtArgs>
@@ -162727,6 +162605,7 @@ export namespace Prisma {
     scalars: $Extensions.GetPayloadResult<{
       menu_item_id: string
       dish_media_id: string
+      kind: string
       sort_order: number
       linked_by: string
       created_at: Date
@@ -163157,6 +163036,7 @@ export namespace Prisma {
   interface restaurant_menu_item_mediaFieldRefs {
     readonly menu_item_id: FieldRef<"restaurant_menu_item_media", 'String'>
     readonly dish_media_id: FieldRef<"restaurant_menu_item_media", 'String'>
+    readonly kind: FieldRef<"restaurant_menu_item_media", 'String'>
     readonly sort_order: FieldRef<"restaurant_menu_item_media", 'Int'>
     readonly linked_by: FieldRef<"restaurant_menu_item_media", 'String'>
     readonly created_at: FieldRef<"restaurant_menu_item_media", 'DateTime'>
@@ -163609,7 +163489,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsMinAggregateOutputType = {
     id: string | null
     restaurant_id: string | null
-    menu_id: string | null
+    owner_store_id: string | null
     section_id: string | null
     name: string | null
     description: string | null
@@ -163620,15 +163500,16 @@ export namespace Prisma {
     price_includes_tax: boolean | null
     is_alcohol: boolean | null
     price_note: string | null
-    image_path: string | null
     allergen_status: string | null
     allergen_checked_at: Date | null
     is_signature: boolean | null
-    is_available: boolean | null
-    sold_out_on: Date | null
-    is_hidden: boolean | null
+    is_published: boolean | null
+    listed_from: Date | null
+    listed_until: Date | null
     serve_from_minute: number | null
     serve_until_minute: number | null
+    is_available: boolean | null
+    sold_out_on: Date | null
     dish_category_id: string | null
     sort_order: number | null
     deleted_at: Date | null
@@ -163640,7 +163521,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsMaxAggregateOutputType = {
     id: string | null
     restaurant_id: string | null
-    menu_id: string | null
+    owner_store_id: string | null
     section_id: string | null
     name: string | null
     description: string | null
@@ -163651,15 +163532,16 @@ export namespace Prisma {
     price_includes_tax: boolean | null
     is_alcohol: boolean | null
     price_note: string | null
-    image_path: string | null
     allergen_status: string | null
     allergen_checked_at: Date | null
     is_signature: boolean | null
-    is_available: boolean | null
-    sold_out_on: Date | null
-    is_hidden: boolean | null
+    is_published: boolean | null
+    listed_from: Date | null
+    listed_until: Date | null
     serve_from_minute: number | null
     serve_until_minute: number | null
+    is_available: boolean | null
+    sold_out_on: Date | null
     dish_category_id: string | null
     sort_order: number | null
     deleted_at: Date | null
@@ -163671,7 +163553,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsCountAggregateOutputType = {
     id: number
     restaurant_id: number
-    menu_id: number
+    owner_store_id: number
     section_id: number
     name: number
     description: number
@@ -163682,19 +163564,21 @@ export namespace Prisma {
     price_includes_tax: number
     is_alcohol: number
     price_note: number
-    image_path: number
     allergen_status: number
     allergens: number
     may_contain: number
     allergen_checked_at: number
     labels: number
     is_signature: number
-    is_available: number
-    sold_out_on: number
-    is_hidden: number
+    is_published: number
+    listed_from: number
+    listed_until: number
+    serving_slots: number
     serve_from_minute: number
     serve_until_minute: number
     translations: number
+    is_available: number
+    sold_out_on: number
     dish_category_id: number
     sort_order: number
     deleted_at: number
@@ -163728,7 +163612,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsMinAggregateInputType = {
     id?: true
     restaurant_id?: true
-    menu_id?: true
+    owner_store_id?: true
     section_id?: true
     name?: true
     description?: true
@@ -163739,15 +163623,16 @@ export namespace Prisma {
     price_includes_tax?: true
     is_alcohol?: true
     price_note?: true
-    image_path?: true
     allergen_status?: true
     allergen_checked_at?: true
     is_signature?: true
-    is_available?: true
-    sold_out_on?: true
-    is_hidden?: true
+    is_published?: true
+    listed_from?: true
+    listed_until?: true
     serve_from_minute?: true
     serve_until_minute?: true
+    is_available?: true
+    sold_out_on?: true
     dish_category_id?: true
     sort_order?: true
     deleted_at?: true
@@ -163759,7 +163644,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsMaxAggregateInputType = {
     id?: true
     restaurant_id?: true
-    menu_id?: true
+    owner_store_id?: true
     section_id?: true
     name?: true
     description?: true
@@ -163770,15 +163655,16 @@ export namespace Prisma {
     price_includes_tax?: true
     is_alcohol?: true
     price_note?: true
-    image_path?: true
     allergen_status?: true
     allergen_checked_at?: true
     is_signature?: true
-    is_available?: true
-    sold_out_on?: true
-    is_hidden?: true
+    is_published?: true
+    listed_from?: true
+    listed_until?: true
     serve_from_minute?: true
     serve_until_minute?: true
+    is_available?: true
+    sold_out_on?: true
     dish_category_id?: true
     sort_order?: true
     deleted_at?: true
@@ -163790,7 +163676,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsCountAggregateInputType = {
     id?: true
     restaurant_id?: true
-    menu_id?: true
+    owner_store_id?: true
     section_id?: true
     name?: true
     description?: true
@@ -163801,19 +163687,21 @@ export namespace Prisma {
     price_includes_tax?: true
     is_alcohol?: true
     price_note?: true
-    image_path?: true
     allergen_status?: true
     allergens?: true
     may_contain?: true
     allergen_checked_at?: true
     labels?: true
     is_signature?: true
-    is_available?: true
-    sold_out_on?: true
-    is_hidden?: true
+    is_published?: true
+    listed_from?: true
+    listed_until?: true
+    serving_slots?: true
     serve_from_minute?: true
     serve_until_minute?: true
     translations?: true
+    is_available?: true
+    sold_out_on?: true
     dish_category_id?: true
     sort_order?: true
     deleted_at?: true
@@ -163912,7 +163800,7 @@ export namespace Prisma {
   export type Restaurant_menu_itemsGroupByOutputType = {
     id: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id: string | null
     name: string
     description: string | null
@@ -163923,19 +163811,21 @@ export namespace Prisma {
     price_includes_tax: boolean
     is_alcohol: boolean
     price_note: string | null
-    image_path: string | null
     allergen_status: string
     allergens: string[]
     may_contain: string[]
     allergen_checked_at: Date | null
     labels: string[]
     is_signature: boolean
-    is_available: boolean
-    sold_out_on: Date | null
-    is_hidden: boolean
+    is_published: boolean
+    listed_from: Date | null
+    listed_until: Date | null
+    serving_slots: string[]
     serve_from_minute: number | null
     serve_until_minute: number | null
     translations: JsonValue
+    is_available: boolean
+    sold_out_on: Date | null
     dish_category_id: string | null
     sort_order: number
     deleted_at: Date | null
@@ -163966,7 +163856,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     restaurant_id?: boolean
-    menu_id?: boolean
+    owner_store_id?: boolean
     section_id?: boolean
     name?: boolean
     description?: boolean
@@ -163977,19 +163867,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: boolean
-    image_path?: boolean
     allergen_status?: boolean
     allergens?: boolean
     may_contain?: boolean
     allergen_checked_at?: boolean
     labels?: boolean
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: boolean
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: boolean
+    listed_until?: boolean
+    serving_slots?: boolean
     serve_from_minute?: boolean
     serve_until_minute?: boolean
     translations?: boolean
+    is_available?: boolean
+    sold_out_on?: boolean
     dish_category_id?: boolean
     sort_order?: boolean
     deleted_at?: boolean
@@ -164000,7 +163892,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: boolean | restaurant_menu_items$restaurant_menu_item_mediaArgs<ExtArgs>
     restaurant_menu_item_options?: boolean | restaurant_menu_items$restaurant_menu_item_optionsArgs<ExtArgs>
     dish_categories?: boolean | restaurant_menu_items$dish_categoriesArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     restaurant_menu_sections?: boolean | restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>
     _count?: boolean | Restaurant_menu_itemsCountOutputTypeDefaultArgs<ExtArgs>
@@ -164009,7 +163900,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     restaurant_id?: boolean
-    menu_id?: boolean
+    owner_store_id?: boolean
     section_id?: boolean
     name?: boolean
     description?: boolean
@@ -164020,19 +163911,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: boolean
-    image_path?: boolean
     allergen_status?: boolean
     allergens?: boolean
     may_contain?: boolean
     allergen_checked_at?: boolean
     labels?: boolean
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: boolean
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: boolean
+    listed_until?: boolean
+    serving_slots?: boolean
     serve_from_minute?: boolean
     serve_until_minute?: boolean
     translations?: boolean
+    is_available?: boolean
+    sold_out_on?: boolean
     dish_category_id?: boolean
     sort_order?: boolean
     deleted_at?: boolean
@@ -164040,7 +163933,6 @@ export namespace Prisma {
     updated_at?: boolean
     lock_no?: boolean
     dish_categories?: boolean | restaurant_menu_items$dish_categoriesArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     restaurant_menu_sections?: boolean | restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_menu_items"]>
@@ -164048,7 +163940,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
     restaurant_id?: boolean
-    menu_id?: boolean
+    owner_store_id?: boolean
     section_id?: boolean
     name?: boolean
     description?: boolean
@@ -164059,19 +163951,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: boolean
-    image_path?: boolean
     allergen_status?: boolean
     allergens?: boolean
     may_contain?: boolean
     allergen_checked_at?: boolean
     labels?: boolean
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: boolean
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: boolean
+    listed_until?: boolean
+    serving_slots?: boolean
     serve_from_minute?: boolean
     serve_until_minute?: boolean
     translations?: boolean
+    is_available?: boolean
+    sold_out_on?: boolean
     dish_category_id?: boolean
     sort_order?: boolean
     deleted_at?: boolean
@@ -164079,7 +163973,6 @@ export namespace Prisma {
     updated_at?: boolean
     lock_no?: boolean
     dish_categories?: boolean | restaurant_menu_items$dish_categoriesArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     restaurant_menu_sections?: boolean | restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_menu_items"]>
@@ -164087,7 +163980,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsSelectScalar = {
     id?: boolean
     restaurant_id?: boolean
-    menu_id?: boolean
+    owner_store_id?: boolean
     section_id?: boolean
     name?: boolean
     description?: boolean
@@ -164098,19 +163991,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: boolean
-    image_path?: boolean
     allergen_status?: boolean
     allergens?: boolean
     may_contain?: boolean
     allergen_checked_at?: boolean
     labels?: boolean
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: boolean
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: boolean
+    listed_until?: boolean
+    serving_slots?: boolean
     serve_from_minute?: boolean
     serve_until_minute?: boolean
     translations?: boolean
+    is_available?: boolean
+    sold_out_on?: boolean
     dish_category_id?: boolean
     sort_order?: boolean
     deleted_at?: boolean
@@ -164119,26 +164014,23 @@ export namespace Prisma {
     lock_no?: boolean
   }
 
-  export type restaurant_menu_itemsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "restaurant_id" | "menu_id" | "section_id" | "name" | "description" | "price_amount" | "takeout_price_amount" | "delivery_price_amount" | "price_currency" | "price_includes_tax" | "is_alcohol" | "price_note" | "image_path" | "allergen_status" | "allergens" | "may_contain" | "allergen_checked_at" | "labels" | "is_signature" | "is_available" | "sold_out_on" | "is_hidden" | "serve_from_minute" | "serve_until_minute" | "translations" | "dish_category_id" | "sort_order" | "deleted_at" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["restaurant_menu_items"]>
+  export type restaurant_menu_itemsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "restaurant_id" | "owner_store_id" | "section_id" | "name" | "description" | "price_amount" | "takeout_price_amount" | "delivery_price_amount" | "price_currency" | "price_includes_tax" | "is_alcohol" | "price_note" | "allergen_status" | "allergens" | "may_contain" | "allergen_checked_at" | "labels" | "is_signature" | "is_published" | "listed_from" | "listed_until" | "serving_slots" | "serve_from_minute" | "serve_until_minute" | "translations" | "is_available" | "sold_out_on" | "dish_category_id" | "sort_order" | "deleted_at" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["restaurant_menu_items"]>
   export type restaurant_menu_itemsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     courses?: boolean | restaurant_menu_items$coursesArgs<ExtArgs>
     restaurant_menu_item_media?: boolean | restaurant_menu_items$restaurant_menu_item_mediaArgs<ExtArgs>
     restaurant_menu_item_options?: boolean | restaurant_menu_items$restaurant_menu_item_optionsArgs<ExtArgs>
     dish_categories?: boolean | restaurant_menu_items$dish_categoriesArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     restaurant_menu_sections?: boolean | restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>
     _count?: boolean | Restaurant_menu_itemsCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type restaurant_menu_itemsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     dish_categories?: boolean | restaurant_menu_items$dish_categoriesArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     restaurant_menu_sections?: boolean | restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>
   }
   export type restaurant_menu_itemsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     dish_categories?: boolean | restaurant_menu_items$dish_categoriesArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
     restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     restaurant_menu_sections?: boolean | restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>
   }
@@ -164150,14 +164042,13 @@ export namespace Prisma {
       restaurant_menu_item_media: Prisma.$restaurant_menu_item_mediaPayload<ExtArgs>[]
       restaurant_menu_item_options: Prisma.$restaurant_menu_item_optionsPayload<ExtArgs>[]
       dish_categories: Prisma.$dish_categoriesPayload<ExtArgs> | null
-      restaurant_menus: Prisma.$restaurant_menusPayload<ExtArgs>
       restaurants: Prisma.$restaurantsPayload<ExtArgs>
       restaurant_menu_sections: Prisma.$restaurant_menu_sectionsPayload<ExtArgs> | null
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
       restaurant_id: string
-      menu_id: string
+      owner_store_id: string
       section_id: string | null
       name: string
       description: string | null
@@ -164168,19 +164059,21 @@ export namespace Prisma {
       price_includes_tax: boolean
       is_alcohol: boolean
       price_note: string | null
-      image_path: string | null
       allergen_status: string
       allergens: string[]
       may_contain: string[]
       allergen_checked_at: Date | null
       labels: string[]
       is_signature: boolean
-      is_available: boolean
-      sold_out_on: Date | null
-      is_hidden: boolean
+      is_published: boolean
+      listed_from: Date | null
+      listed_until: Date | null
+      serving_slots: string[]
       serve_from_minute: number | null
       serve_until_minute: number | null
       translations: Prisma.JsonValue
+      is_available: boolean
+      sold_out_on: Date | null
       dish_category_id: string | null
       sort_order: number
       deleted_at: Date | null
@@ -164585,7 +164478,6 @@ export namespace Prisma {
     restaurant_menu_item_media<T extends restaurant_menu_items$restaurant_menu_item_mediaArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menu_items$restaurant_menu_item_mediaArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_item_mediaPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     restaurant_menu_item_options<T extends restaurant_menu_items$restaurant_menu_item_optionsArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menu_items$restaurant_menu_item_optionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_item_optionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     dish_categories<T extends restaurant_menu_items$dish_categoriesArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menu_items$dish_categoriesArgs<ExtArgs>>): Prisma__dish_categoriesClient<$Result.GetResult<Prisma.$dish_categoriesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-    restaurant_menus<T extends restaurant_menusDefaultArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menusDefaultArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     restaurants<T extends restaurantsDefaultArgs<ExtArgs> = {}>(args?: Subset<T, restaurantsDefaultArgs<ExtArgs>>): Prisma__restaurantsClient<$Result.GetResult<Prisma.$restaurantsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     restaurant_menu_sections<T extends restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menu_items$restaurant_menu_sectionsArgs<ExtArgs>>): Prisma__restaurant_menu_sectionsClient<$Result.GetResult<Prisma.$restaurant_menu_sectionsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
@@ -164619,7 +164511,7 @@ export namespace Prisma {
   interface restaurant_menu_itemsFieldRefs {
     readonly id: FieldRef<"restaurant_menu_items", 'String'>
     readonly restaurant_id: FieldRef<"restaurant_menu_items", 'String'>
-    readonly menu_id: FieldRef<"restaurant_menu_items", 'String'>
+    readonly owner_store_id: FieldRef<"restaurant_menu_items", 'String'>
     readonly section_id: FieldRef<"restaurant_menu_items", 'String'>
     readonly name: FieldRef<"restaurant_menu_items", 'String'>
     readonly description: FieldRef<"restaurant_menu_items", 'String'>
@@ -164630,19 +164522,21 @@ export namespace Prisma {
     readonly price_includes_tax: FieldRef<"restaurant_menu_items", 'Boolean'>
     readonly is_alcohol: FieldRef<"restaurant_menu_items", 'Boolean'>
     readonly price_note: FieldRef<"restaurant_menu_items", 'String'>
-    readonly image_path: FieldRef<"restaurant_menu_items", 'String'>
     readonly allergen_status: FieldRef<"restaurant_menu_items", 'String'>
     readonly allergens: FieldRef<"restaurant_menu_items", 'String[]'>
     readonly may_contain: FieldRef<"restaurant_menu_items", 'String[]'>
     readonly allergen_checked_at: FieldRef<"restaurant_menu_items", 'DateTime'>
     readonly labels: FieldRef<"restaurant_menu_items", 'String[]'>
     readonly is_signature: FieldRef<"restaurant_menu_items", 'Boolean'>
-    readonly is_available: FieldRef<"restaurant_menu_items", 'Boolean'>
-    readonly sold_out_on: FieldRef<"restaurant_menu_items", 'DateTime'>
-    readonly is_hidden: FieldRef<"restaurant_menu_items", 'Boolean'>
+    readonly is_published: FieldRef<"restaurant_menu_items", 'Boolean'>
+    readonly listed_from: FieldRef<"restaurant_menu_items", 'DateTime'>
+    readonly listed_until: FieldRef<"restaurant_menu_items", 'DateTime'>
+    readonly serving_slots: FieldRef<"restaurant_menu_items", 'String[]'>
     readonly serve_from_minute: FieldRef<"restaurant_menu_items", 'Int'>
     readonly serve_until_minute: FieldRef<"restaurant_menu_items", 'Int'>
     readonly translations: FieldRef<"restaurant_menu_items", 'Json'>
+    readonly is_available: FieldRef<"restaurant_menu_items", 'Boolean'>
+    readonly sold_out_on: FieldRef<"restaurant_menu_items", 'DateTime'>
     readonly dish_category_id: FieldRef<"restaurant_menu_items", 'String'>
     readonly sort_order: FieldRef<"restaurant_menu_items", 'Int'>
     readonly deleted_at: FieldRef<"restaurant_menu_items", 'DateTime'>
@@ -165195,27 +165089,33 @@ export namespace Prisma {
 
   export type Restaurant_menu_sectionsMinAggregateOutputType = {
     id: string | null
-    menu_id: string | null
+    restaurant_id: string | null
+    owner_store_id: string | null
     name: string | null
     sort_order: number | null
     created_at: Date | null
+    updated_at: Date | null
   }
 
   export type Restaurant_menu_sectionsMaxAggregateOutputType = {
     id: string | null
-    menu_id: string | null
+    restaurant_id: string | null
+    owner_store_id: string | null
     name: string | null
     sort_order: number | null
     created_at: Date | null
+    updated_at: Date | null
   }
 
   export type Restaurant_menu_sectionsCountAggregateOutputType = {
     id: number
-    menu_id: number
+    restaurant_id: number
+    owner_store_id: number
     name: number
     translations: number
     sort_order: number
     created_at: number
+    updated_at: number
     _all: number
   }
 
@@ -165230,27 +165130,33 @@ export namespace Prisma {
 
   export type Restaurant_menu_sectionsMinAggregateInputType = {
     id?: true
-    menu_id?: true
+    restaurant_id?: true
+    owner_store_id?: true
     name?: true
     sort_order?: true
     created_at?: true
+    updated_at?: true
   }
 
   export type Restaurant_menu_sectionsMaxAggregateInputType = {
     id?: true
-    menu_id?: true
+    restaurant_id?: true
+    owner_store_id?: true
     name?: true
     sort_order?: true
     created_at?: true
+    updated_at?: true
   }
 
   export type Restaurant_menu_sectionsCountAggregateInputType = {
     id?: true
-    menu_id?: true
+    restaurant_id?: true
+    owner_store_id?: true
     name?: true
     translations?: true
     sort_order?: true
     created_at?: true
+    updated_at?: true
     _all?: true
   }
 
@@ -165342,11 +165248,13 @@ export namespace Prisma {
 
   export type Restaurant_menu_sectionsGroupByOutputType = {
     id: string
-    menu_id: string
+    restaurant_id: string
+    owner_store_id: string
     name: string
     translations: JsonValue
     sort_order: number
     created_at: Date
+    updated_at: Date
     _count: Restaurant_menu_sectionsCountAggregateOutputType | null
     _avg: Restaurant_menu_sectionsAvgAggregateOutputType | null
     _sum: Restaurant_menu_sectionsSumAggregateOutputType | null
@@ -165370,71 +165278,81 @@ export namespace Prisma {
 
   export type restaurant_menu_sectionsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
-    menu_id?: boolean
+    restaurant_id?: boolean
+    owner_store_id?: boolean
     name?: boolean
     translations?: boolean
     sort_order?: boolean
     created_at?: boolean
+    updated_at?: boolean
     restaurant_menu_items?: boolean | restaurant_menu_sections$restaurant_menu_itemsArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     _count?: boolean | Restaurant_menu_sectionsCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_menu_sections"]>
 
   export type restaurant_menu_sectionsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
-    menu_id?: boolean
+    restaurant_id?: boolean
+    owner_store_id?: boolean
     name?: boolean
     translations?: boolean
     sort_order?: boolean
     created_at?: boolean
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
+    updated_at?: boolean
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_menu_sections"]>
 
   export type restaurant_menu_sectionsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
     id?: boolean
-    menu_id?: boolean
+    restaurant_id?: boolean
+    owner_store_id?: boolean
     name?: boolean
     translations?: boolean
     sort_order?: boolean
     created_at?: boolean
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
+    updated_at?: boolean
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["restaurant_menu_sections"]>
 
   export type restaurant_menu_sectionsSelectScalar = {
     id?: boolean
-    menu_id?: boolean
+    restaurant_id?: boolean
+    owner_store_id?: boolean
     name?: boolean
     translations?: boolean
     sort_order?: boolean
     created_at?: boolean
+    updated_at?: boolean
   }
 
-  export type restaurant_menu_sectionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "menu_id" | "name" | "translations" | "sort_order" | "created_at", ExtArgs["result"]["restaurant_menu_sections"]>
+  export type restaurant_menu_sectionsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "restaurant_id" | "owner_store_id" | "name" | "translations" | "sort_order" | "created_at" | "updated_at", ExtArgs["result"]["restaurant_menu_sections"]>
   export type restaurant_menu_sectionsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     restaurant_menu_items?: boolean | restaurant_menu_sections$restaurant_menu_itemsArgs<ExtArgs>
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
     _count?: boolean | Restaurant_menu_sectionsCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type restaurant_menu_sectionsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }
   export type restaurant_menu_sectionsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    restaurant_menus?: boolean | restaurant_menusDefaultArgs<ExtArgs>
+    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
   }
 
   export type $restaurant_menu_sectionsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "restaurant_menu_sections"
     objects: {
       restaurant_menu_items: Prisma.$restaurant_menu_itemsPayload<ExtArgs>[]
-      restaurant_menus: Prisma.$restaurant_menusPayload<ExtArgs>
+      restaurants: Prisma.$restaurantsPayload<ExtArgs>
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
-      menu_id: string
+      restaurant_id: string
+      owner_store_id: string
       name: string
       translations: Prisma.JsonValue
       sort_order: number
       created_at: Date
+      updated_at: Date
     }, ExtArgs["result"]["restaurant_menu_sections"]>
     composites: {}
   }
@@ -165830,7 +165748,7 @@ export namespace Prisma {
   export interface Prisma__restaurant_menu_sectionsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     restaurant_menu_items<T extends restaurant_menu_sections$restaurant_menu_itemsArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menu_sections$restaurant_menu_itemsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_itemsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-    restaurant_menus<T extends restaurant_menusDefaultArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menusDefaultArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    restaurants<T extends restaurantsDefaultArgs<ExtArgs> = {}>(args?: Subset<T, restaurantsDefaultArgs<ExtArgs>>): Prisma__restaurantsClient<$Result.GetResult<Prisma.$restaurantsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -165861,11 +165779,13 @@ export namespace Prisma {
    */
   interface restaurant_menu_sectionsFieldRefs {
     readonly id: FieldRef<"restaurant_menu_sections", 'String'>
-    readonly menu_id: FieldRef<"restaurant_menu_sections", 'String'>
+    readonly restaurant_id: FieldRef<"restaurant_menu_sections", 'String'>
+    readonly owner_store_id: FieldRef<"restaurant_menu_sections", 'String'>
     readonly name: FieldRef<"restaurant_menu_sections", 'String'>
     readonly translations: FieldRef<"restaurant_menu_sections", 'Json'>
     readonly sort_order: FieldRef<"restaurant_menu_sections", 'Int'>
     readonly created_at: FieldRef<"restaurant_menu_sections", 'DateTime'>
+    readonly updated_at: FieldRef<"restaurant_menu_sections", 'DateTime'>
   }
     
 
@@ -166301,1299 +166221,6 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: restaurant_menu_sectionsInclude<ExtArgs> | null
-  }
-
-
-  /**
-   * Model restaurant_menus
-   */
-
-  export type AggregateRestaurant_menus = {
-    _count: Restaurant_menusCountAggregateOutputType | null
-    _avg: Restaurant_menusAvgAggregateOutputType | null
-    _sum: Restaurant_menusSumAggregateOutputType | null
-    _min: Restaurant_menusMinAggregateOutputType | null
-    _max: Restaurant_menusMaxAggregateOutputType | null
-  }
-
-  export type Restaurant_menusAvgAggregateOutputType = {
-    sort_order: number | null
-    lock_no: number | null
-  }
-
-  export type Restaurant_menusSumAggregateOutputType = {
-    sort_order: number | null
-    lock_no: number | null
-  }
-
-  export type Restaurant_menusMinAggregateOutputType = {
-    id: string | null
-    restaurant_id: string | null
-    owner_store_id: string | null
-    name: string | null
-    kind: string | null
-    description: string | null
-    is_published: boolean | null
-    publish_at: Date | null
-    valid_from: Date | null
-    valid_until: Date | null
-    sort_order: number | null
-    deleted_at: Date | null
-    created_at: Date | null
-    updated_at: Date | null
-    lock_no: number | null
-  }
-
-  export type Restaurant_menusMaxAggregateOutputType = {
-    id: string | null
-    restaurant_id: string | null
-    owner_store_id: string | null
-    name: string | null
-    kind: string | null
-    description: string | null
-    is_published: boolean | null
-    publish_at: Date | null
-    valid_from: Date | null
-    valid_until: Date | null
-    sort_order: number | null
-    deleted_at: Date | null
-    created_at: Date | null
-    updated_at: Date | null
-    lock_no: number | null
-  }
-
-  export type Restaurant_menusCountAggregateOutputType = {
-    id: number
-    restaurant_id: number
-    owner_store_id: number
-    name: number
-    kind: number
-    description: number
-    is_published: number
-    publish_at: number
-    valid_from: number
-    valid_until: number
-    translations: number
-    sort_order: number
-    deleted_at: number
-    created_at: number
-    updated_at: number
-    lock_no: number
-    _all: number
-  }
-
-
-  export type Restaurant_menusAvgAggregateInputType = {
-    sort_order?: true
-    lock_no?: true
-  }
-
-  export type Restaurant_menusSumAggregateInputType = {
-    sort_order?: true
-    lock_no?: true
-  }
-
-  export type Restaurant_menusMinAggregateInputType = {
-    id?: true
-    restaurant_id?: true
-    owner_store_id?: true
-    name?: true
-    kind?: true
-    description?: true
-    is_published?: true
-    publish_at?: true
-    valid_from?: true
-    valid_until?: true
-    sort_order?: true
-    deleted_at?: true
-    created_at?: true
-    updated_at?: true
-    lock_no?: true
-  }
-
-  export type Restaurant_menusMaxAggregateInputType = {
-    id?: true
-    restaurant_id?: true
-    owner_store_id?: true
-    name?: true
-    kind?: true
-    description?: true
-    is_published?: true
-    publish_at?: true
-    valid_from?: true
-    valid_until?: true
-    sort_order?: true
-    deleted_at?: true
-    created_at?: true
-    updated_at?: true
-    lock_no?: true
-  }
-
-  export type Restaurant_menusCountAggregateInputType = {
-    id?: true
-    restaurant_id?: true
-    owner_store_id?: true
-    name?: true
-    kind?: true
-    description?: true
-    is_published?: true
-    publish_at?: true
-    valid_from?: true
-    valid_until?: true
-    translations?: true
-    sort_order?: true
-    deleted_at?: true
-    created_at?: true
-    updated_at?: true
-    lock_no?: true
-    _all?: true
-  }
-
-  export type Restaurant_menusAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Filter which restaurant_menus to aggregate.
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
-     * Determine the order of restaurant_menus to fetch.
-     */
-    orderBy?: restaurant_menusOrderByWithRelationInput | restaurant_menusOrderByWithRelationInput[]
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
-     * Sets the start position
-     */
-    cursor?: restaurant_menusWhereUniqueInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Take `±n` restaurant_menus from the position of the cursor.
-     */
-    take?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Skip the first `n` restaurant_menus.
-     */
-    skip?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
-     * Count returned restaurant_menus
-    **/
-    _count?: true | Restaurant_menusCountAggregateInputType
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
-     * Select which fields to average
-    **/
-    _avg?: Restaurant_menusAvgAggregateInputType
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
-     * Select which fields to sum
-    **/
-    _sum?: Restaurant_menusSumAggregateInputType
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
-     * Select which fields to find the minimum value
-    **/
-    _min?: Restaurant_menusMinAggregateInputType
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
-     * 
-     * Select which fields to find the maximum value
-    **/
-    _max?: Restaurant_menusMaxAggregateInputType
-  }
-
-  export type GetRestaurant_menusAggregateType<T extends Restaurant_menusAggregateArgs> = {
-        [P in keyof T & keyof AggregateRestaurant_menus]: P extends '_count' | 'count'
-      ? T[P] extends true
-        ? number
-        : GetScalarType<T[P], AggregateRestaurant_menus[P]>
-      : GetScalarType<T[P], AggregateRestaurant_menus[P]>
-  }
-
-
-
-
-  export type restaurant_menusGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    where?: restaurant_menusWhereInput
-    orderBy?: restaurant_menusOrderByWithAggregationInput | restaurant_menusOrderByWithAggregationInput[]
-    by: Restaurant_menusScalarFieldEnum[] | Restaurant_menusScalarFieldEnum
-    having?: restaurant_menusScalarWhereWithAggregatesInput
-    take?: number
-    skip?: number
-    _count?: Restaurant_menusCountAggregateInputType | true
-    _avg?: Restaurant_menusAvgAggregateInputType
-    _sum?: Restaurant_menusSumAggregateInputType
-    _min?: Restaurant_menusMinAggregateInputType
-    _max?: Restaurant_menusMaxAggregateInputType
-  }
-
-  export type Restaurant_menusGroupByOutputType = {
-    id: string
-    restaurant_id: string
-    owner_store_id: string
-    name: string
-    kind: string
-    description: string | null
-    is_published: boolean
-    publish_at: Date | null
-    valid_from: Date | null
-    valid_until: Date | null
-    translations: JsonValue
-    sort_order: number
-    deleted_at: Date | null
-    created_at: Date
-    updated_at: Date
-    lock_no: number
-    _count: Restaurant_menusCountAggregateOutputType | null
-    _avg: Restaurant_menusAvgAggregateOutputType | null
-    _sum: Restaurant_menusSumAggregateOutputType | null
-    _min: Restaurant_menusMinAggregateOutputType | null
-    _max: Restaurant_menusMaxAggregateOutputType | null
-  }
-
-  type GetRestaurant_menusGroupByPayload<T extends restaurant_menusGroupByArgs> = Prisma.PrismaPromise<
-    Array<
-      PickEnumerable<Restaurant_menusGroupByOutputType, T['by']> &
-        {
-          [P in ((keyof T) & (keyof Restaurant_menusGroupByOutputType))]: P extends '_count'
-            ? T[P] extends boolean
-              ? number
-              : GetScalarType<T[P], Restaurant_menusGroupByOutputType[P]>
-            : GetScalarType<T[P], Restaurant_menusGroupByOutputType[P]>
-        }
-      >
-    >
-
-
-  export type restaurant_menusSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
-    id?: boolean
-    restaurant_id?: boolean
-    owner_store_id?: boolean
-    name?: boolean
-    kind?: boolean
-    description?: boolean
-    is_published?: boolean
-    publish_at?: boolean
-    valid_from?: boolean
-    valid_until?: boolean
-    translations?: boolean
-    sort_order?: boolean
-    deleted_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    lock_no?: boolean
-    restaurant_menu_items?: boolean | restaurant_menus$restaurant_menu_itemsArgs<ExtArgs>
-    restaurant_menu_sections?: boolean | restaurant_menus$restaurant_menu_sectionsArgs<ExtArgs>
-    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
-    _count?: boolean | Restaurant_menusCountOutputTypeDefaultArgs<ExtArgs>
-  }, ExtArgs["result"]["restaurant_menus"]>
-
-  export type restaurant_menusSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
-    id?: boolean
-    restaurant_id?: boolean
-    owner_store_id?: boolean
-    name?: boolean
-    kind?: boolean
-    description?: boolean
-    is_published?: boolean
-    publish_at?: boolean
-    valid_from?: boolean
-    valid_until?: boolean
-    translations?: boolean
-    sort_order?: boolean
-    deleted_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    lock_no?: boolean
-    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
-  }, ExtArgs["result"]["restaurant_menus"]>
-
-  export type restaurant_menusSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
-    id?: boolean
-    restaurant_id?: boolean
-    owner_store_id?: boolean
-    name?: boolean
-    kind?: boolean
-    description?: boolean
-    is_published?: boolean
-    publish_at?: boolean
-    valid_from?: boolean
-    valid_until?: boolean
-    translations?: boolean
-    sort_order?: boolean
-    deleted_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    lock_no?: boolean
-    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
-  }, ExtArgs["result"]["restaurant_menus"]>
-
-  export type restaurant_menusSelectScalar = {
-    id?: boolean
-    restaurant_id?: boolean
-    owner_store_id?: boolean
-    name?: boolean
-    kind?: boolean
-    description?: boolean
-    is_published?: boolean
-    publish_at?: boolean
-    valid_from?: boolean
-    valid_until?: boolean
-    translations?: boolean
-    sort_order?: boolean
-    deleted_at?: boolean
-    created_at?: boolean
-    updated_at?: boolean
-    lock_no?: boolean
-  }
-
-  export type restaurant_menusOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "restaurant_id" | "owner_store_id" | "name" | "kind" | "description" | "is_published" | "publish_at" | "valid_from" | "valid_until" | "translations" | "sort_order" | "deleted_at" | "created_at" | "updated_at" | "lock_no", ExtArgs["result"]["restaurant_menus"]>
-  export type restaurant_menusInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    restaurant_menu_items?: boolean | restaurant_menus$restaurant_menu_itemsArgs<ExtArgs>
-    restaurant_menu_sections?: boolean | restaurant_menus$restaurant_menu_sectionsArgs<ExtArgs>
-    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
-    _count?: boolean | Restaurant_menusCountOutputTypeDefaultArgs<ExtArgs>
-  }
-  export type restaurant_menusIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
-  }
-  export type restaurant_menusIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    restaurants?: boolean | restaurantsDefaultArgs<ExtArgs>
-  }
-
-  export type $restaurant_menusPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    name: "restaurant_menus"
-    objects: {
-      restaurant_menu_items: Prisma.$restaurant_menu_itemsPayload<ExtArgs>[]
-      restaurant_menu_sections: Prisma.$restaurant_menu_sectionsPayload<ExtArgs>[]
-      restaurants: Prisma.$restaurantsPayload<ExtArgs>
-    }
-    scalars: $Extensions.GetPayloadResult<{
-      id: string
-      restaurant_id: string
-      owner_store_id: string
-      name: string
-      kind: string
-      description: string | null
-      is_published: boolean
-      publish_at: Date | null
-      valid_from: Date | null
-      valid_until: Date | null
-      translations: Prisma.JsonValue
-      sort_order: number
-      deleted_at: Date | null
-      created_at: Date
-      updated_at: Date
-      lock_no: number
-    }, ExtArgs["result"]["restaurant_menus"]>
-    composites: {}
-  }
-
-  type restaurant_menusGetPayload<S extends boolean | null | undefined | restaurant_menusDefaultArgs> = $Result.GetResult<Prisma.$restaurant_menusPayload, S>
-
-  type restaurant_menusCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
-    Omit<restaurant_menusFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
-      select?: Restaurant_menusCountAggregateInputType | true
-    }
-
-  export interface restaurant_menusDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
-    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['restaurant_menus'], meta: { name: 'restaurant_menus' } }
-    /**
-     * Find zero or one Restaurant_menus that matches the filter.
-     * @param {restaurant_menusFindUniqueArgs} args - Arguments to find a Restaurant_menus
-     * @example
-     * // Get one Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.findUnique({
-     *   where: {
-     *     // ... provide filter here
-     *   }
-     * })
-     */
-    findUnique<T extends restaurant_menusFindUniqueArgs>(args: SelectSubset<T, restaurant_menusFindUniqueArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Find one Restaurant_menus that matches the filter or throw an error with `error.code='P2025'`
-     * if no matches were found.
-     * @param {restaurant_menusFindUniqueOrThrowArgs} args - Arguments to find a Restaurant_menus
-     * @example
-     * // Get one Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.findUniqueOrThrow({
-     *   where: {
-     *     // ... provide filter here
-     *   }
-     * })
-     */
-    findUniqueOrThrow<T extends restaurant_menusFindUniqueOrThrowArgs>(args: SelectSubset<T, restaurant_menusFindUniqueOrThrowArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Find the first Restaurant_menus that matches the filter.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {restaurant_menusFindFirstArgs} args - Arguments to find a Restaurant_menus
-     * @example
-     * // Get one Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.findFirst({
-     *   where: {
-     *     // ... provide filter here
-     *   }
-     * })
-     */
-    findFirst<T extends restaurant_menusFindFirstArgs>(args?: SelectSubset<T, restaurant_menusFindFirstArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Find the first Restaurant_menus that matches the filter or
-     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {restaurant_menusFindFirstOrThrowArgs} args - Arguments to find a Restaurant_menus
-     * @example
-     * // Get one Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.findFirstOrThrow({
-     *   where: {
-     *     // ... provide filter here
-     *   }
-     * })
-     */
-    findFirstOrThrow<T extends restaurant_menusFindFirstOrThrowArgs>(args?: SelectSubset<T, restaurant_menusFindFirstOrThrowArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Find zero or more Restaurant_menus that matches the filter.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {restaurant_menusFindManyArgs} args - Arguments to filter and select certain fields only.
-     * @example
-     * // Get all Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.findMany()
-     * 
-     * // Get first 10 Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.findMany({ take: 10 })
-     * 
-     * // Only select the `id`
-     * const restaurant_menusWithIdOnly = await prisma.restaurant_menus.findMany({ select: { id: true } })
-     * 
-     */
-    findMany<T extends restaurant_menusFindManyArgs>(args?: SelectSubset<T, restaurant_menusFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
-
-    /**
-     * Create a Restaurant_menus.
-     * @param {restaurant_menusCreateArgs} args - Arguments to create a Restaurant_menus.
-     * @example
-     * // Create one Restaurant_menus
-     * const Restaurant_menus = await prisma.restaurant_menus.create({
-     *   data: {
-     *     // ... data to create a Restaurant_menus
-     *   }
-     * })
-     * 
-     */
-    create<T extends restaurant_menusCreateArgs>(args: SelectSubset<T, restaurant_menusCreateArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Create many Restaurant_menus.
-     * @param {restaurant_menusCreateManyArgs} args - Arguments to create many Restaurant_menus.
-     * @example
-     * // Create many Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.createMany({
-     *   data: [
-     *     // ... provide data here
-     *   ]
-     * })
-     *     
-     */
-    createMany<T extends restaurant_menusCreateManyArgs>(args?: SelectSubset<T, restaurant_menusCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
-
-    /**
-     * Create many Restaurant_menus and returns the data saved in the database.
-     * @param {restaurant_menusCreateManyAndReturnArgs} args - Arguments to create many Restaurant_menus.
-     * @example
-     * // Create many Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.createManyAndReturn({
-     *   data: [
-     *     // ... provide data here
-     *   ]
-     * })
-     * 
-     * // Create many Restaurant_menus and only return the `id`
-     * const restaurant_menusWithIdOnly = await prisma.restaurant_menus.createManyAndReturn({
-     *   select: { id: true },
-     *   data: [
-     *     // ... provide data here
-     *   ]
-     * })
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * 
-     */
-    createManyAndReturn<T extends restaurant_menusCreateManyAndReturnArgs>(args?: SelectSubset<T, restaurant_menusCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
-
-    /**
-     * Delete a Restaurant_menus.
-     * @param {restaurant_menusDeleteArgs} args - Arguments to delete one Restaurant_menus.
-     * @example
-     * // Delete one Restaurant_menus
-     * const Restaurant_menus = await prisma.restaurant_menus.delete({
-     *   where: {
-     *     // ... filter to delete one Restaurant_menus
-     *   }
-     * })
-     * 
-     */
-    delete<T extends restaurant_menusDeleteArgs>(args: SelectSubset<T, restaurant_menusDeleteArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Update one Restaurant_menus.
-     * @param {restaurant_menusUpdateArgs} args - Arguments to update one Restaurant_menus.
-     * @example
-     * // Update one Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.update({
-     *   where: {
-     *     // ... provide filter here
-     *   },
-     *   data: {
-     *     // ... provide data here
-     *   }
-     * })
-     * 
-     */
-    update<T extends restaurant_menusUpdateArgs>(args: SelectSubset<T, restaurant_menusUpdateArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
-
-    /**
-     * Delete zero or more Restaurant_menus.
-     * @param {restaurant_menusDeleteManyArgs} args - Arguments to filter Restaurant_menus to delete.
-     * @example
-     * // Delete a few Restaurant_menus
-     * const { count } = await prisma.restaurant_menus.deleteMany({
-     *   where: {
-     *     // ... provide filter here
-     *   }
-     * })
-     * 
-     */
-    deleteMany<T extends restaurant_menusDeleteManyArgs>(args?: SelectSubset<T, restaurant_menusDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
-
-    /**
-     * Update zero or more Restaurant_menus.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {restaurant_menusUpdateManyArgs} args - Arguments to update one or more rows.
-     * @example
-     * // Update many Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.updateMany({
-     *   where: {
-     *     // ... provide filter here
-     *   },
-     *   data: {
-     *     // ... provide data here
-     *   }
-     * })
-     * 
-     */
-    updateMany<T extends restaurant_menusUpdateManyArgs>(args: SelectSubset<T, restaurant_menusUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
-
-    /**
-     * Update zero or more Restaurant_menus and returns the data updated in the database.
-     * @param {restaurant_menusUpdateManyAndReturnArgs} args - Arguments to update many Restaurant_menus.
-     * @example
-     * // Update many Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.updateManyAndReturn({
-     *   where: {
-     *     // ... provide filter here
-     *   },
-     *   data: [
-     *     // ... provide data here
-     *   ]
-     * })
-     * 
-     * // Update zero or more Restaurant_menus and only return the `id`
-     * const restaurant_menusWithIdOnly = await prisma.restaurant_menus.updateManyAndReturn({
-     *   select: { id: true },
-     *   where: {
-     *     // ... provide filter here
-     *   },
-     *   data: [
-     *     // ... provide data here
-     *   ]
-     * })
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * 
-     */
-    updateManyAndReturn<T extends restaurant_menusUpdateManyAndReturnArgs>(args: SelectSubset<T, restaurant_menusUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
-
-    /**
-     * Create or update one Restaurant_menus.
-     * @param {restaurant_menusUpsertArgs} args - Arguments to update or create a Restaurant_menus.
-     * @example
-     * // Update or create a Restaurant_menus
-     * const restaurant_menus = await prisma.restaurant_menus.upsert({
-     *   create: {
-     *     // ... data to create a Restaurant_menus
-     *   },
-     *   update: {
-     *     // ... in case it already exists, update
-     *   },
-     *   where: {
-     *     // ... the filter for the Restaurant_menus we want to update
-     *   }
-     * })
-     */
-    upsert<T extends restaurant_menusUpsertArgs>(args: SelectSubset<T, restaurant_menusUpsertArgs<ExtArgs>>): Prisma__restaurant_menusClient<$Result.GetResult<Prisma.$restaurant_menusPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
-
-
-    /**
-     * Count the number of Restaurant_menus.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {restaurant_menusCountArgs} args - Arguments to filter Restaurant_menus to count.
-     * @example
-     * // Count the number of Restaurant_menus
-     * const count = await prisma.restaurant_menus.count({
-     *   where: {
-     *     // ... the filter for the Restaurant_menus we want to count
-     *   }
-     * })
-    **/
-    count<T extends restaurant_menusCountArgs>(
-      args?: Subset<T, restaurant_menusCountArgs>,
-    ): Prisma.PrismaPromise<
-      T extends $Utils.Record<'select', any>
-        ? T['select'] extends true
-          ? number
-          : GetScalarType<T['select'], Restaurant_menusCountAggregateOutputType>
-        : number
-    >
-
-    /**
-     * Allows you to perform aggregations operations on a Restaurant_menus.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {Restaurant_menusAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
-     * @example
-     * // Ordered by age ascending
-     * // Where email contains prisma.io
-     * // Limited to the 10 users
-     * const aggregations = await prisma.user.aggregate({
-     *   _avg: {
-     *     age: true,
-     *   },
-     *   where: {
-     *     email: {
-     *       contains: "prisma.io",
-     *     },
-     *   },
-     *   orderBy: {
-     *     age: "asc",
-     *   },
-     *   take: 10,
-     * })
-    **/
-    aggregate<T extends Restaurant_menusAggregateArgs>(args: Subset<T, Restaurant_menusAggregateArgs>): Prisma.PrismaPromise<GetRestaurant_menusAggregateType<T>>
-
-    /**
-     * Group by Restaurant_menus.
-     * Note, that providing `undefined` is treated as the value not being there.
-     * Read more here: https://pris.ly/d/null-undefined
-     * @param {restaurant_menusGroupByArgs} args - Group by arguments.
-     * @example
-     * // Group by city, order by createdAt, get count
-     * const result = await prisma.user.groupBy({
-     *   by: ['city', 'createdAt'],
-     *   orderBy: {
-     *     createdAt: true
-     *   },
-     *   _count: {
-     *     _all: true
-     *   },
-     * })
-     * 
-    **/
-    groupBy<
-      T extends restaurant_menusGroupByArgs,
-      HasSelectOrTake extends Or<
-        Extends<'skip', Keys<T>>,
-        Extends<'take', Keys<T>>
-      >,
-      OrderByArg extends True extends HasSelectOrTake
-        ? { orderBy: restaurant_menusGroupByArgs['orderBy'] }
-        : { orderBy?: restaurant_menusGroupByArgs['orderBy'] },
-      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
-      ByFields extends MaybeTupleToUnion<T['by']>,
-      ByValid extends Has<ByFields, OrderFields>,
-      HavingFields extends GetHavingFields<T['having']>,
-      HavingValid extends Has<ByFields, HavingFields>,
-      ByEmpty extends T['by'] extends never[] ? True : False,
-      InputErrors extends ByEmpty extends True
-      ? `Error: "by" must not be empty.`
-      : HavingValid extends False
-      ? {
-          [P in HavingFields]: P extends ByFields
-            ? never
-            : P extends string
-            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
-            : [
-                Error,
-                'Field ',
-                P,
-                ` in "having" needs to be provided in "by"`,
-              ]
-        }[HavingFields]
-      : 'take' extends Keys<T>
-      ? 'orderBy' extends Keys<T>
-        ? ByValid extends True
-          ? {}
-          : {
-              [P in OrderFields]: P extends ByFields
-                ? never
-                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
-            }[OrderFields]
-        : 'Error: If you provide "take", you also need to provide "orderBy"'
-      : 'skip' extends Keys<T>
-      ? 'orderBy' extends Keys<T>
-        ? ByValid extends True
-          ? {}
-          : {
-              [P in OrderFields]: P extends ByFields
-                ? never
-                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
-            }[OrderFields]
-        : 'Error: If you provide "skip", you also need to provide "orderBy"'
-      : ByValid extends True
-      ? {}
-      : {
-          [P in OrderFields]: P extends ByFields
-            ? never
-            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
-        }[OrderFields]
-    >(args: SubsetIntersection<T, restaurant_menusGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRestaurant_menusGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
-  /**
-   * Fields of the restaurant_menus model
-   */
-  readonly fields: restaurant_menusFieldRefs;
-  }
-
-  /**
-   * The delegate class that acts as a "Promise-like" for restaurant_menus.
-   * Why is this prefixed with `Prisma__`?
-   * Because we want to prevent naming conflicts as mentioned in
-   * https://github.com/prisma/prisma-client-js/issues/707
-   */
-  export interface Prisma__restaurant_menusClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
-    readonly [Symbol.toStringTag]: "PrismaPromise"
-    restaurant_menu_items<T extends restaurant_menus$restaurant_menu_itemsArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menus$restaurant_menu_itemsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_itemsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-    restaurant_menu_sections<T extends restaurant_menus$restaurant_menu_sectionsArgs<ExtArgs> = {}>(args?: Subset<T, restaurant_menus$restaurant_menu_sectionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$restaurant_menu_sectionsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-    restaurants<T extends restaurantsDefaultArgs<ExtArgs> = {}>(args?: Subset<T, restaurantsDefaultArgs<ExtArgs>>): Prisma__restaurantsClient<$Result.GetResult<Prisma.$restaurantsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
-    /**
-     * Attaches callbacks for the resolution and/or rejection of the Promise.
-     * @param onfulfilled The callback to execute when the Promise is resolved.
-     * @param onrejected The callback to execute when the Promise is rejected.
-     * @returns A Promise for the completion of which ever callback is executed.
-     */
-    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
-    /**
-     * Attaches a callback for only the rejection of the Promise.
-     * @param onrejected The callback to execute when the Promise is rejected.
-     * @returns A Promise for the completion of the callback.
-     */
-    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
-    /**
-     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
-     * resolved value cannot be modified from the callback.
-     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
-     * @returns A Promise for the completion of the callback.
-     */
-    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
-  }
-
-
-
-
-  /**
-   * Fields of the restaurant_menus model
-   */
-  interface restaurant_menusFieldRefs {
-    readonly id: FieldRef<"restaurant_menus", 'String'>
-    readonly restaurant_id: FieldRef<"restaurant_menus", 'String'>
-    readonly owner_store_id: FieldRef<"restaurant_menus", 'String'>
-    readonly name: FieldRef<"restaurant_menus", 'String'>
-    readonly kind: FieldRef<"restaurant_menus", 'String'>
-    readonly description: FieldRef<"restaurant_menus", 'String'>
-    readonly is_published: FieldRef<"restaurant_menus", 'Boolean'>
-    readonly publish_at: FieldRef<"restaurant_menus", 'DateTime'>
-    readonly valid_from: FieldRef<"restaurant_menus", 'DateTime'>
-    readonly valid_until: FieldRef<"restaurant_menus", 'DateTime'>
-    readonly translations: FieldRef<"restaurant_menus", 'Json'>
-    readonly sort_order: FieldRef<"restaurant_menus", 'Int'>
-    readonly deleted_at: FieldRef<"restaurant_menus", 'DateTime'>
-    readonly created_at: FieldRef<"restaurant_menus", 'DateTime'>
-    readonly updated_at: FieldRef<"restaurant_menus", 'DateTime'>
-    readonly lock_no: FieldRef<"restaurant_menus", 'Int'>
-  }
-    
-
-  // Custom InputTypes
-  /**
-   * restaurant_menus findUnique
-   */
-  export type restaurant_menusFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * Filter, which restaurant_menus to fetch.
-     */
-    where: restaurant_menusWhereUniqueInput
-  }
-
-  /**
-   * restaurant_menus findUniqueOrThrow
-   */
-  export type restaurant_menusFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * Filter, which restaurant_menus to fetch.
-     */
-    where: restaurant_menusWhereUniqueInput
-  }
-
-  /**
-   * restaurant_menus findFirst
-   */
-  export type restaurant_menusFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * Filter, which restaurant_menus to fetch.
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
-     * Determine the order of restaurant_menus to fetch.
-     */
-    orderBy?: restaurant_menusOrderByWithRelationInput | restaurant_menusOrderByWithRelationInput[]
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
-     * Sets the position for searching for restaurant_menus.
-     */
-    cursor?: restaurant_menusWhereUniqueInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Take `±n` restaurant_menus from the position of the cursor.
-     */
-    take?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Skip the first `n` restaurant_menus.
-     */
-    skip?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
-     * 
-     * Filter by unique combinations of restaurant_menus.
-     */
-    distinct?: Restaurant_menusScalarFieldEnum | Restaurant_menusScalarFieldEnum[]
-  }
-
-  /**
-   * restaurant_menus findFirstOrThrow
-   */
-  export type restaurant_menusFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * Filter, which restaurant_menus to fetch.
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
-     * Determine the order of restaurant_menus to fetch.
-     */
-    orderBy?: restaurant_menusOrderByWithRelationInput | restaurant_menusOrderByWithRelationInput[]
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
-     * Sets the position for searching for restaurant_menus.
-     */
-    cursor?: restaurant_menusWhereUniqueInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Take `±n` restaurant_menus from the position of the cursor.
-     */
-    take?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Skip the first `n` restaurant_menus.
-     */
-    skip?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
-     * 
-     * Filter by unique combinations of restaurant_menus.
-     */
-    distinct?: Restaurant_menusScalarFieldEnum | Restaurant_menusScalarFieldEnum[]
-  }
-
-  /**
-   * restaurant_menus findMany
-   */
-  export type restaurant_menusFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * Filter, which restaurant_menus to fetch.
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
-     * Determine the order of restaurant_menus to fetch.
-     */
-    orderBy?: restaurant_menusOrderByWithRelationInput | restaurant_menusOrderByWithRelationInput[]
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
-     * Sets the position for listing restaurant_menus.
-     */
-    cursor?: restaurant_menusWhereUniqueInput
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Take `±n` restaurant_menus from the position of the cursor.
-     */
-    take?: number
-    /**
-     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
-     * Skip the first `n` restaurant_menus.
-     */
-    skip?: number
-    distinct?: Restaurant_menusScalarFieldEnum | Restaurant_menusScalarFieldEnum[]
-  }
-
-  /**
-   * restaurant_menus create
-   */
-  export type restaurant_menusCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * The data needed to create a restaurant_menus.
-     */
-    data: XOR<restaurant_menusCreateInput, restaurant_menusUncheckedCreateInput>
-  }
-
-  /**
-   * restaurant_menus createMany
-   */
-  export type restaurant_menusCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * The data used to create many restaurant_menus.
-     */
-    data: restaurant_menusCreateManyInput | restaurant_menusCreateManyInput[]
-    skipDuplicates?: boolean
-  }
-
-  /**
-   * restaurant_menus createManyAndReturn
-   */
-  export type restaurant_menusCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelectCreateManyAndReturn<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * The data used to create many restaurant_menus.
-     */
-    data: restaurant_menusCreateManyInput | restaurant_menusCreateManyInput[]
-    skipDuplicates?: boolean
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusIncludeCreateManyAndReturn<ExtArgs> | null
-  }
-
-  /**
-   * restaurant_menus update
-   */
-  export type restaurant_menusUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * The data needed to update a restaurant_menus.
-     */
-    data: XOR<restaurant_menusUpdateInput, restaurant_menusUncheckedUpdateInput>
-    /**
-     * Choose, which restaurant_menus to update.
-     */
-    where: restaurant_menusWhereUniqueInput
-  }
-
-  /**
-   * restaurant_menus updateMany
-   */
-  export type restaurant_menusUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * The data used to update restaurant_menus.
-     */
-    data: XOR<restaurant_menusUpdateManyMutationInput, restaurant_menusUncheckedUpdateManyInput>
-    /**
-     * Filter which restaurant_menus to update
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * Limit how many restaurant_menus to update.
-     */
-    limit?: number
-  }
-
-  /**
-   * restaurant_menus updateManyAndReturn
-   */
-  export type restaurant_menusUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelectUpdateManyAndReturn<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * The data used to update restaurant_menus.
-     */
-    data: XOR<restaurant_menusUpdateManyMutationInput, restaurant_menusUncheckedUpdateManyInput>
-    /**
-     * Filter which restaurant_menus to update
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * Limit how many restaurant_menus to update.
-     */
-    limit?: number
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusIncludeUpdateManyAndReturn<ExtArgs> | null
-  }
-
-  /**
-   * restaurant_menus upsert
-   */
-  export type restaurant_menusUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * The filter to search for the restaurant_menus to update in case it exists.
-     */
-    where: restaurant_menusWhereUniqueInput
-    /**
-     * In case the restaurant_menus found by the `where` argument doesn't exist, create a new restaurant_menus with this data.
-     */
-    create: XOR<restaurant_menusCreateInput, restaurant_menusUncheckedCreateInput>
-    /**
-     * In case the restaurant_menus was found with the provided `where` argument, update it with this data.
-     */
-    update: XOR<restaurant_menusUpdateInput, restaurant_menusUncheckedUpdateInput>
-  }
-
-  /**
-   * restaurant_menus delete
-   */
-  export type restaurant_menusDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
-    /**
-     * Filter which restaurant_menus to delete.
-     */
-    where: restaurant_menusWhereUniqueInput
-  }
-
-  /**
-   * restaurant_menus deleteMany
-   */
-  export type restaurant_menusDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Filter which restaurant_menus to delete
-     */
-    where?: restaurant_menusWhereInput
-    /**
-     * Limit how many restaurant_menus to delete.
-     */
-    limit?: number
-  }
-
-  /**
-   * restaurant_menus.restaurant_menu_items
-   */
-  export type restaurant_menus$restaurant_menu_itemsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menu_items
-     */
-    select?: restaurant_menu_itemsSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menu_items
-     */
-    omit?: restaurant_menu_itemsOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menu_itemsInclude<ExtArgs> | null
-    where?: restaurant_menu_itemsWhereInput
-    orderBy?: restaurant_menu_itemsOrderByWithRelationInput | restaurant_menu_itemsOrderByWithRelationInput[]
-    cursor?: restaurant_menu_itemsWhereUniqueInput
-    take?: number
-    skip?: number
-    distinct?: Restaurant_menu_itemsScalarFieldEnum | Restaurant_menu_itemsScalarFieldEnum[]
-  }
-
-  /**
-   * restaurant_menus.restaurant_menu_sections
-   */
-  export type restaurant_menus$restaurant_menu_sectionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menu_sections
-     */
-    select?: restaurant_menu_sectionsSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menu_sections
-     */
-    omit?: restaurant_menu_sectionsOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menu_sectionsInclude<ExtArgs> | null
-    where?: restaurant_menu_sectionsWhereInput
-    orderBy?: restaurant_menu_sectionsOrderByWithRelationInput | restaurant_menu_sectionsOrderByWithRelationInput[]
-    cursor?: restaurant_menu_sectionsWhereUniqueInput
-    take?: number
-    skip?: number
-    distinct?: Restaurant_menu_sectionsScalarFieldEnum | Restaurant_menu_sectionsScalarFieldEnum[]
-  }
-
-  /**
-   * restaurant_menus without action
-   */
-  export type restaurant_menusDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the restaurant_menus
-     */
-    select?: restaurant_menusSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the restaurant_menus
-     */
-    omit?: restaurant_menusOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: restaurant_menusInclude<ExtArgs> | null
   }
 
 
@@ -239570,6 +238197,7 @@ export namespace Prisma {
   export const Restaurant_menu_item_mediaScalarFieldEnum: {
     menu_item_id: 'menu_item_id',
     dish_media_id: 'dish_media_id',
+    kind: 'kind',
     sort_order: 'sort_order',
     linked_by: 'linked_by',
     created_at: 'created_at'
@@ -239581,7 +238209,7 @@ export namespace Prisma {
   export const Restaurant_menu_itemsScalarFieldEnum: {
     id: 'id',
     restaurant_id: 'restaurant_id',
-    menu_id: 'menu_id',
+    owner_store_id: 'owner_store_id',
     section_id: 'section_id',
     name: 'name',
     description: 'description',
@@ -239592,19 +238220,21 @@ export namespace Prisma {
     price_includes_tax: 'price_includes_tax',
     is_alcohol: 'is_alcohol',
     price_note: 'price_note',
-    image_path: 'image_path',
     allergen_status: 'allergen_status',
     allergens: 'allergens',
     may_contain: 'may_contain',
     allergen_checked_at: 'allergen_checked_at',
     labels: 'labels',
     is_signature: 'is_signature',
-    is_available: 'is_available',
-    sold_out_on: 'sold_out_on',
-    is_hidden: 'is_hidden',
+    is_published: 'is_published',
+    listed_from: 'listed_from',
+    listed_until: 'listed_until',
+    serving_slots: 'serving_slots',
     serve_from_minute: 'serve_from_minute',
     serve_until_minute: 'serve_until_minute',
     translations: 'translations',
+    is_available: 'is_available',
+    sold_out_on: 'sold_out_on',
     dish_category_id: 'dish_category_id',
     sort_order: 'sort_order',
     deleted_at: 'deleted_at',
@@ -239618,36 +238248,16 @@ export namespace Prisma {
 
   export const Restaurant_menu_sectionsScalarFieldEnum: {
     id: 'id',
-    menu_id: 'menu_id',
-    name: 'name',
-    translations: 'translations',
-    sort_order: 'sort_order',
-    created_at: 'created_at'
-  };
-
-  export type Restaurant_menu_sectionsScalarFieldEnum = (typeof Restaurant_menu_sectionsScalarFieldEnum)[keyof typeof Restaurant_menu_sectionsScalarFieldEnum]
-
-
-  export const Restaurant_menusScalarFieldEnum: {
-    id: 'id',
     restaurant_id: 'restaurant_id',
     owner_store_id: 'owner_store_id',
     name: 'name',
-    kind: 'kind',
-    description: 'description',
-    is_published: 'is_published',
-    publish_at: 'publish_at',
-    valid_from: 'valid_from',
-    valid_until: 'valid_until',
     translations: 'translations',
     sort_order: 'sort_order',
-    deleted_at: 'deleted_at',
     created_at: 'created_at',
-    updated_at: 'updated_at',
-    lock_no: 'lock_no'
+    updated_at: 'updated_at'
   };
 
-  export type Restaurant_menusScalarFieldEnum = (typeof Restaurant_menusScalarFieldEnum)[keyof typeof Restaurant_menusScalarFieldEnum]
+  export type Restaurant_menu_sectionsScalarFieldEnum = (typeof Restaurant_menu_sectionsScalarFieldEnum)[keyof typeof Restaurant_menu_sectionsScalarFieldEnum]
 
 
   export const Restaurant_photosScalarFieldEnum: {
@@ -243709,7 +242319,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: Restaurant_hours_exceptionsListRelationFilter
     restaurant_links?: Restaurant_linksListRelationFilter
     restaurant_menu_items?: Restaurant_menu_itemsListRelationFilter
-    restaurant_menus?: Restaurant_menusListRelationFilter
+    restaurant_menu_sections?: Restaurant_menu_sectionsListRelationFilter
     restaurant_news?: Restaurant_newsListRelationFilter
     restaurant_opening_hours?: Restaurant_opening_hoursListRelationFilter
     restaurant_photos?: Restaurant_photosListRelationFilter
@@ -243749,7 +242359,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsOrderByRelationAggregateInput
     restaurant_links?: restaurant_linksOrderByRelationAggregateInput
     restaurant_menu_items?: restaurant_menu_itemsOrderByRelationAggregateInput
-    restaurant_menus?: restaurant_menusOrderByRelationAggregateInput
+    restaurant_menu_sections?: restaurant_menu_sectionsOrderByRelationAggregateInput
     restaurant_news?: restaurant_newsOrderByRelationAggregateInput
     restaurant_opening_hours?: restaurant_opening_hoursOrderByRelationAggregateInput
     restaurant_photos?: restaurant_photosOrderByRelationAggregateInput
@@ -243792,7 +242402,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: Restaurant_hours_exceptionsListRelationFilter
     restaurant_links?: Restaurant_linksListRelationFilter
     restaurant_menu_items?: Restaurant_menu_itemsListRelationFilter
-    restaurant_menus?: Restaurant_menusListRelationFilter
+    restaurant_menu_sections?: Restaurant_menu_sectionsListRelationFilter
     restaurant_news?: Restaurant_newsListRelationFilter
     restaurant_opening_hours?: Restaurant_opening_hoursListRelationFilter
     restaurant_photos?: Restaurant_photosListRelationFilter
@@ -251895,6 +250505,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_item_mediaWhereInput | restaurant_menu_item_mediaWhereInput[]
     menu_item_id?: UuidFilter<"restaurant_menu_item_media"> | string
     dish_media_id?: UuidFilter<"restaurant_menu_item_media"> | string
+    kind?: StringFilter<"restaurant_menu_item_media"> | string
     sort_order?: IntFilter<"restaurant_menu_item_media"> | number
     linked_by?: UuidFilter<"restaurant_menu_item_media"> | string
     created_at?: DateTimeFilter<"restaurant_menu_item_media"> | Date | string
@@ -251905,6 +250516,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaOrderByWithRelationInput = {
     menu_item_id?: SortOrder
     dish_media_id?: SortOrder
+    kind?: SortOrder
     sort_order?: SortOrder
     linked_by?: SortOrder
     created_at?: SortOrder
@@ -251919,6 +250531,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_item_mediaWhereInput | restaurant_menu_item_mediaWhereInput[]
     menu_item_id?: UuidFilter<"restaurant_menu_item_media"> | string
     dish_media_id?: UuidFilter<"restaurant_menu_item_media"> | string
+    kind?: StringFilter<"restaurant_menu_item_media"> | string
     sort_order?: IntFilter<"restaurant_menu_item_media"> | number
     linked_by?: UuidFilter<"restaurant_menu_item_media"> | string
     created_at?: DateTimeFilter<"restaurant_menu_item_media"> | Date | string
@@ -251929,6 +250542,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaOrderByWithAggregationInput = {
     menu_item_id?: SortOrder
     dish_media_id?: SortOrder
+    kind?: SortOrder
     sort_order?: SortOrder
     linked_by?: SortOrder
     created_at?: SortOrder
@@ -251945,6 +250559,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_item_mediaScalarWhereWithAggregatesInput | restaurant_menu_item_mediaScalarWhereWithAggregatesInput[]
     menu_item_id?: UuidWithAggregatesFilter<"restaurant_menu_item_media"> | string
     dish_media_id?: UuidWithAggregatesFilter<"restaurant_menu_item_media"> | string
+    kind?: StringWithAggregatesFilter<"restaurant_menu_item_media"> | string
     sort_order?: IntWithAggregatesFilter<"restaurant_menu_item_media"> | number
     linked_by?: UuidWithAggregatesFilter<"restaurant_menu_item_media"> | string
     created_at?: DateTimeWithAggregatesFilter<"restaurant_menu_item_media"> | Date | string
@@ -251956,7 +250571,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_itemsWhereInput | restaurant_menu_itemsWhereInput[]
     id?: UuidFilter<"restaurant_menu_items"> | string
     restaurant_id?: UuidFilter<"restaurant_menu_items"> | string
-    menu_id?: UuidFilter<"restaurant_menu_items"> | string
+    owner_store_id?: UuidFilter<"restaurant_menu_items"> | string
     section_id?: UuidNullableFilter<"restaurant_menu_items"> | string | null
     name?: StringFilter<"restaurant_menu_items"> | string
     description?: StringNullableFilter<"restaurant_menu_items"> | string | null
@@ -251967,19 +250582,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFilter<"restaurant_menu_items"> | boolean
     is_alcohol?: BoolFilter<"restaurant_menu_items"> | boolean
     price_note?: StringNullableFilter<"restaurant_menu_items"> | string | null
-    image_path?: StringNullableFilter<"restaurant_menu_items"> | string | null
     allergen_status?: StringFilter<"restaurant_menu_items"> | string
     allergens?: StringNullableListFilter<"restaurant_menu_items">
     may_contain?: StringNullableListFilter<"restaurant_menu_items">
     allergen_checked_at?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
     labels?: StringNullableListFilter<"restaurant_menu_items">
     is_signature?: BoolFilter<"restaurant_menu_items"> | boolean
-    is_available?: BoolFilter<"restaurant_menu_items"> | boolean
-    sold_out_on?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
-    is_hidden?: BoolFilter<"restaurant_menu_items"> | boolean
+    is_published?: BoolFilter<"restaurant_menu_items"> | boolean
+    listed_from?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
+    listed_until?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
+    serving_slots?: StringNullableListFilter<"restaurant_menu_items">
     serve_from_minute?: IntNullableFilter<"restaurant_menu_items"> | number | null
     serve_until_minute?: IntNullableFilter<"restaurant_menu_items"> | number | null
     translations?: JsonFilter<"restaurant_menu_items">
+    is_available?: BoolFilter<"restaurant_menu_items"> | boolean
+    sold_out_on?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
     dish_category_id?: StringNullableFilter<"restaurant_menu_items"> | string | null
     sort_order?: IntFilter<"restaurant_menu_items"> | number
     deleted_at?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
@@ -251990,7 +250607,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: Restaurant_menu_item_mediaListRelationFilter
     restaurant_menu_item_options?: Restaurant_menu_item_optionsListRelationFilter
     dish_categories?: XOR<Dish_categoriesNullableScalarRelationFilter, dish_categoriesWhereInput> | null
-    restaurant_menus?: XOR<Restaurant_menusScalarRelationFilter, restaurant_menusWhereInput>
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
     restaurant_menu_sections?: XOR<Restaurant_menu_sectionsNullableScalarRelationFilter, restaurant_menu_sectionsWhereInput> | null
   }
@@ -251998,7 +250614,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsOrderByWithRelationInput = {
     id?: SortOrder
     restaurant_id?: SortOrder
-    menu_id?: SortOrder
+    owner_store_id?: SortOrder
     section_id?: SortOrderInput | SortOrder
     name?: SortOrder
     description?: SortOrderInput | SortOrder
@@ -252009,19 +250625,21 @@ export namespace Prisma {
     price_includes_tax?: SortOrder
     is_alcohol?: SortOrder
     price_note?: SortOrderInput | SortOrder
-    image_path?: SortOrderInput | SortOrder
     allergen_status?: SortOrder
     allergens?: SortOrder
     may_contain?: SortOrder
     allergen_checked_at?: SortOrderInput | SortOrder
     labels?: SortOrder
     is_signature?: SortOrder
-    is_available?: SortOrder
-    sold_out_on?: SortOrderInput | SortOrder
-    is_hidden?: SortOrder
+    is_published?: SortOrder
+    listed_from?: SortOrderInput | SortOrder
+    listed_until?: SortOrderInput | SortOrder
+    serving_slots?: SortOrder
     serve_from_minute?: SortOrderInput | SortOrder
     serve_until_minute?: SortOrderInput | SortOrder
     translations?: SortOrder
+    is_available?: SortOrder
+    sold_out_on?: SortOrderInput | SortOrder
     dish_category_id?: SortOrderInput | SortOrder
     sort_order?: SortOrder
     deleted_at?: SortOrderInput | SortOrder
@@ -252032,7 +250650,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaOrderByRelationAggregateInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsOrderByRelationAggregateInput
     dish_categories?: dish_categoriesOrderByWithRelationInput
-    restaurant_menus?: restaurant_menusOrderByWithRelationInput
     restaurants?: restaurantsOrderByWithRelationInput
     restaurant_menu_sections?: restaurant_menu_sectionsOrderByWithRelationInput
   }
@@ -252043,7 +250660,7 @@ export namespace Prisma {
     OR?: restaurant_menu_itemsWhereInput[]
     NOT?: restaurant_menu_itemsWhereInput | restaurant_menu_itemsWhereInput[]
     restaurant_id?: UuidFilter<"restaurant_menu_items"> | string
-    menu_id?: UuidFilter<"restaurant_menu_items"> | string
+    owner_store_id?: UuidFilter<"restaurant_menu_items"> | string
     section_id?: UuidNullableFilter<"restaurant_menu_items"> | string | null
     name?: StringFilter<"restaurant_menu_items"> | string
     description?: StringNullableFilter<"restaurant_menu_items"> | string | null
@@ -252054,19 +250671,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFilter<"restaurant_menu_items"> | boolean
     is_alcohol?: BoolFilter<"restaurant_menu_items"> | boolean
     price_note?: StringNullableFilter<"restaurant_menu_items"> | string | null
-    image_path?: StringNullableFilter<"restaurant_menu_items"> | string | null
     allergen_status?: StringFilter<"restaurant_menu_items"> | string
     allergens?: StringNullableListFilter<"restaurant_menu_items">
     may_contain?: StringNullableListFilter<"restaurant_menu_items">
     allergen_checked_at?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
     labels?: StringNullableListFilter<"restaurant_menu_items">
     is_signature?: BoolFilter<"restaurant_menu_items"> | boolean
-    is_available?: BoolFilter<"restaurant_menu_items"> | boolean
-    sold_out_on?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
-    is_hidden?: BoolFilter<"restaurant_menu_items"> | boolean
+    is_published?: BoolFilter<"restaurant_menu_items"> | boolean
+    listed_from?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
+    listed_until?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
+    serving_slots?: StringNullableListFilter<"restaurant_menu_items">
     serve_from_minute?: IntNullableFilter<"restaurant_menu_items"> | number | null
     serve_until_minute?: IntNullableFilter<"restaurant_menu_items"> | number | null
     translations?: JsonFilter<"restaurant_menu_items">
+    is_available?: BoolFilter<"restaurant_menu_items"> | boolean
+    sold_out_on?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
     dish_category_id?: StringNullableFilter<"restaurant_menu_items"> | string | null
     sort_order?: IntFilter<"restaurant_menu_items"> | number
     deleted_at?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
@@ -252077,7 +250696,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: Restaurant_menu_item_mediaListRelationFilter
     restaurant_menu_item_options?: Restaurant_menu_item_optionsListRelationFilter
     dish_categories?: XOR<Dish_categoriesNullableScalarRelationFilter, dish_categoriesWhereInput> | null
-    restaurant_menus?: XOR<Restaurant_menusScalarRelationFilter, restaurant_menusWhereInput>
     restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
     restaurant_menu_sections?: XOR<Restaurant_menu_sectionsNullableScalarRelationFilter, restaurant_menu_sectionsWhereInput> | null
   }, "id">
@@ -252085,7 +250703,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsOrderByWithAggregationInput = {
     id?: SortOrder
     restaurant_id?: SortOrder
-    menu_id?: SortOrder
+    owner_store_id?: SortOrder
     section_id?: SortOrderInput | SortOrder
     name?: SortOrder
     description?: SortOrderInput | SortOrder
@@ -252096,19 +250714,21 @@ export namespace Prisma {
     price_includes_tax?: SortOrder
     is_alcohol?: SortOrder
     price_note?: SortOrderInput | SortOrder
-    image_path?: SortOrderInput | SortOrder
     allergen_status?: SortOrder
     allergens?: SortOrder
     may_contain?: SortOrder
     allergen_checked_at?: SortOrderInput | SortOrder
     labels?: SortOrder
     is_signature?: SortOrder
-    is_available?: SortOrder
-    sold_out_on?: SortOrderInput | SortOrder
-    is_hidden?: SortOrder
+    is_published?: SortOrder
+    listed_from?: SortOrderInput | SortOrder
+    listed_until?: SortOrderInput | SortOrder
+    serving_slots?: SortOrder
     serve_from_minute?: SortOrderInput | SortOrder
     serve_until_minute?: SortOrderInput | SortOrder
     translations?: SortOrder
+    is_available?: SortOrder
+    sold_out_on?: SortOrderInput | SortOrder
     dish_category_id?: SortOrderInput | SortOrder
     sort_order?: SortOrder
     deleted_at?: SortOrderInput | SortOrder
@@ -252128,7 +250748,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_itemsScalarWhereWithAggregatesInput | restaurant_menu_itemsScalarWhereWithAggregatesInput[]
     id?: UuidWithAggregatesFilter<"restaurant_menu_items"> | string
     restaurant_id?: UuidWithAggregatesFilter<"restaurant_menu_items"> | string
-    menu_id?: UuidWithAggregatesFilter<"restaurant_menu_items"> | string
+    owner_store_id?: UuidWithAggregatesFilter<"restaurant_menu_items"> | string
     section_id?: UuidNullableWithAggregatesFilter<"restaurant_menu_items"> | string | null
     name?: StringWithAggregatesFilter<"restaurant_menu_items"> | string
     description?: StringNullableWithAggregatesFilter<"restaurant_menu_items"> | string | null
@@ -252139,19 +250759,21 @@ export namespace Prisma {
     price_includes_tax?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
     is_alcohol?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
     price_note?: StringNullableWithAggregatesFilter<"restaurant_menu_items"> | string | null
-    image_path?: StringNullableWithAggregatesFilter<"restaurant_menu_items"> | string | null
     allergen_status?: StringWithAggregatesFilter<"restaurant_menu_items"> | string
     allergens?: StringNullableListFilter<"restaurant_menu_items">
     may_contain?: StringNullableListFilter<"restaurant_menu_items">
     allergen_checked_at?: DateTimeNullableWithAggregatesFilter<"restaurant_menu_items"> | Date | string | null
     labels?: StringNullableListFilter<"restaurant_menu_items">
     is_signature?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
-    is_available?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
-    sold_out_on?: DateTimeNullableWithAggregatesFilter<"restaurant_menu_items"> | Date | string | null
-    is_hidden?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
+    is_published?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
+    listed_from?: DateTimeNullableWithAggregatesFilter<"restaurant_menu_items"> | Date | string | null
+    listed_until?: DateTimeNullableWithAggregatesFilter<"restaurant_menu_items"> | Date | string | null
+    serving_slots?: StringNullableListFilter<"restaurant_menu_items">
     serve_from_minute?: IntNullableWithAggregatesFilter<"restaurant_menu_items"> | number | null
     serve_until_minute?: IntNullableWithAggregatesFilter<"restaurant_menu_items"> | number | null
     translations?: JsonWithAggregatesFilter<"restaurant_menu_items">
+    is_available?: BoolWithAggregatesFilter<"restaurant_menu_items"> | boolean
+    sold_out_on?: DateTimeNullableWithAggregatesFilter<"restaurant_menu_items"> | Date | string | null
     dish_category_id?: StringNullableWithAggregatesFilter<"restaurant_menu_items"> | string | null
     sort_order?: IntWithAggregatesFilter<"restaurant_menu_items"> | number
     deleted_at?: DateTimeNullableWithAggregatesFilter<"restaurant_menu_items"> | Date | string | null
@@ -252165,47 +250787,56 @@ export namespace Prisma {
     OR?: restaurant_menu_sectionsWhereInput[]
     NOT?: restaurant_menu_sectionsWhereInput | restaurant_menu_sectionsWhereInput[]
     id?: UuidFilter<"restaurant_menu_sections"> | string
-    menu_id?: UuidFilter<"restaurant_menu_sections"> | string
+    restaurant_id?: UuidFilter<"restaurant_menu_sections"> | string
+    owner_store_id?: UuidFilter<"restaurant_menu_sections"> | string
     name?: StringFilter<"restaurant_menu_sections"> | string
     translations?: JsonFilter<"restaurant_menu_sections">
     sort_order?: IntFilter<"restaurant_menu_sections"> | number
     created_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
+    updated_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
     restaurant_menu_items?: Restaurant_menu_itemsListRelationFilter
-    restaurant_menus?: XOR<Restaurant_menusScalarRelationFilter, restaurant_menusWhereInput>
+    restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
   }
 
   export type restaurant_menu_sectionsOrderByWithRelationInput = {
     id?: SortOrder
-    menu_id?: SortOrder
+    restaurant_id?: SortOrder
+    owner_store_id?: SortOrder
     name?: SortOrder
     translations?: SortOrder
     sort_order?: SortOrder
     created_at?: SortOrder
+    updated_at?: SortOrder
     restaurant_menu_items?: restaurant_menu_itemsOrderByRelationAggregateInput
-    restaurant_menus?: restaurant_menusOrderByWithRelationInput
+    restaurants?: restaurantsOrderByWithRelationInput
   }
 
   export type restaurant_menu_sectionsWhereUniqueInput = Prisma.AtLeast<{
     id?: string
+    owner_store_id_name?: restaurant_menu_sectionsOwner_store_idNameCompoundUniqueInput
     AND?: restaurant_menu_sectionsWhereInput | restaurant_menu_sectionsWhereInput[]
     OR?: restaurant_menu_sectionsWhereInput[]
     NOT?: restaurant_menu_sectionsWhereInput | restaurant_menu_sectionsWhereInput[]
-    menu_id?: UuidFilter<"restaurant_menu_sections"> | string
+    restaurant_id?: UuidFilter<"restaurant_menu_sections"> | string
+    owner_store_id?: UuidFilter<"restaurant_menu_sections"> | string
     name?: StringFilter<"restaurant_menu_sections"> | string
     translations?: JsonFilter<"restaurant_menu_sections">
     sort_order?: IntFilter<"restaurant_menu_sections"> | number
     created_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
+    updated_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
     restaurant_menu_items?: Restaurant_menu_itemsListRelationFilter
-    restaurant_menus?: XOR<Restaurant_menusScalarRelationFilter, restaurant_menusWhereInput>
-  }, "id">
+    restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
+  }, "id" | "owner_store_id_name">
 
   export type restaurant_menu_sectionsOrderByWithAggregationInput = {
     id?: SortOrder
-    menu_id?: SortOrder
+    restaurant_id?: SortOrder
+    owner_store_id?: SortOrder
     name?: SortOrder
     translations?: SortOrder
     sort_order?: SortOrder
     created_at?: SortOrder
+    updated_at?: SortOrder
     _count?: restaurant_menu_sectionsCountOrderByAggregateInput
     _avg?: restaurant_menu_sectionsAvgOrderByAggregateInput
     _max?: restaurant_menu_sectionsMaxOrderByAggregateInput
@@ -252218,129 +250849,13 @@ export namespace Prisma {
     OR?: restaurant_menu_sectionsScalarWhereWithAggregatesInput[]
     NOT?: restaurant_menu_sectionsScalarWhereWithAggregatesInput | restaurant_menu_sectionsScalarWhereWithAggregatesInput[]
     id?: UuidWithAggregatesFilter<"restaurant_menu_sections"> | string
-    menu_id?: UuidWithAggregatesFilter<"restaurant_menu_sections"> | string
+    restaurant_id?: UuidWithAggregatesFilter<"restaurant_menu_sections"> | string
+    owner_store_id?: UuidWithAggregatesFilter<"restaurant_menu_sections"> | string
     name?: StringWithAggregatesFilter<"restaurant_menu_sections"> | string
     translations?: JsonWithAggregatesFilter<"restaurant_menu_sections">
     sort_order?: IntWithAggregatesFilter<"restaurant_menu_sections"> | number
     created_at?: DateTimeWithAggregatesFilter<"restaurant_menu_sections"> | Date | string
-  }
-
-  export type restaurant_menusWhereInput = {
-    AND?: restaurant_menusWhereInput | restaurant_menusWhereInput[]
-    OR?: restaurant_menusWhereInput[]
-    NOT?: restaurant_menusWhereInput | restaurant_menusWhereInput[]
-    id?: UuidFilter<"restaurant_menus"> | string
-    restaurant_id?: UuidFilter<"restaurant_menus"> | string
-    owner_store_id?: UuidFilter<"restaurant_menus"> | string
-    name?: StringFilter<"restaurant_menus"> | string
-    kind?: StringFilter<"restaurant_menus"> | string
-    description?: StringNullableFilter<"restaurant_menus"> | string | null
-    is_published?: BoolFilter<"restaurant_menus"> | boolean
-    publish_at?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    valid_from?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    valid_until?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    translations?: JsonFilter<"restaurant_menus">
-    sort_order?: IntFilter<"restaurant_menus"> | number
-    deleted_at?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    created_at?: DateTimeFilter<"restaurant_menus"> | Date | string
-    updated_at?: DateTimeFilter<"restaurant_menus"> | Date | string
-    lock_no?: IntFilter<"restaurant_menus"> | number
-    restaurant_menu_items?: Restaurant_menu_itemsListRelationFilter
-    restaurant_menu_sections?: Restaurant_menu_sectionsListRelationFilter
-    restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
-  }
-
-  export type restaurant_menusOrderByWithRelationInput = {
-    id?: SortOrder
-    restaurant_id?: SortOrder
-    owner_store_id?: SortOrder
-    name?: SortOrder
-    kind?: SortOrder
-    description?: SortOrderInput | SortOrder
-    is_published?: SortOrder
-    publish_at?: SortOrderInput | SortOrder
-    valid_from?: SortOrderInput | SortOrder
-    valid_until?: SortOrderInput | SortOrder
-    translations?: SortOrder
-    sort_order?: SortOrder
-    deleted_at?: SortOrderInput | SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    lock_no?: SortOrder
-    restaurant_menu_items?: restaurant_menu_itemsOrderByRelationAggregateInput
-    restaurant_menu_sections?: restaurant_menu_sectionsOrderByRelationAggregateInput
-    restaurants?: restaurantsOrderByWithRelationInput
-  }
-
-  export type restaurant_menusWhereUniqueInput = Prisma.AtLeast<{
-    id?: string
-    AND?: restaurant_menusWhereInput | restaurant_menusWhereInput[]
-    OR?: restaurant_menusWhereInput[]
-    NOT?: restaurant_menusWhereInput | restaurant_menusWhereInput[]
-    restaurant_id?: UuidFilter<"restaurant_menus"> | string
-    owner_store_id?: UuidFilter<"restaurant_menus"> | string
-    name?: StringFilter<"restaurant_menus"> | string
-    kind?: StringFilter<"restaurant_menus"> | string
-    description?: StringNullableFilter<"restaurant_menus"> | string | null
-    is_published?: BoolFilter<"restaurant_menus"> | boolean
-    publish_at?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    valid_from?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    valid_until?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    translations?: JsonFilter<"restaurant_menus">
-    sort_order?: IntFilter<"restaurant_menus"> | number
-    deleted_at?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    created_at?: DateTimeFilter<"restaurant_menus"> | Date | string
-    updated_at?: DateTimeFilter<"restaurant_menus"> | Date | string
-    lock_no?: IntFilter<"restaurant_menus"> | number
-    restaurant_menu_items?: Restaurant_menu_itemsListRelationFilter
-    restaurant_menu_sections?: Restaurant_menu_sectionsListRelationFilter
-    restaurants?: XOR<RestaurantsScalarRelationFilter, restaurantsWhereInput>
-  }, "id">
-
-  export type restaurant_menusOrderByWithAggregationInput = {
-    id?: SortOrder
-    restaurant_id?: SortOrder
-    owner_store_id?: SortOrder
-    name?: SortOrder
-    kind?: SortOrder
-    description?: SortOrderInput | SortOrder
-    is_published?: SortOrder
-    publish_at?: SortOrderInput | SortOrder
-    valid_from?: SortOrderInput | SortOrder
-    valid_until?: SortOrderInput | SortOrder
-    translations?: SortOrder
-    sort_order?: SortOrder
-    deleted_at?: SortOrderInput | SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    lock_no?: SortOrder
-    _count?: restaurant_menusCountOrderByAggregateInput
-    _avg?: restaurant_menusAvgOrderByAggregateInput
-    _max?: restaurant_menusMaxOrderByAggregateInput
-    _min?: restaurant_menusMinOrderByAggregateInput
-    _sum?: restaurant_menusSumOrderByAggregateInput
-  }
-
-  export type restaurant_menusScalarWhereWithAggregatesInput = {
-    AND?: restaurant_menusScalarWhereWithAggregatesInput | restaurant_menusScalarWhereWithAggregatesInput[]
-    OR?: restaurant_menusScalarWhereWithAggregatesInput[]
-    NOT?: restaurant_menusScalarWhereWithAggregatesInput | restaurant_menusScalarWhereWithAggregatesInput[]
-    id?: UuidWithAggregatesFilter<"restaurant_menus"> | string
-    restaurant_id?: UuidWithAggregatesFilter<"restaurant_menus"> | string
-    owner_store_id?: UuidWithAggregatesFilter<"restaurant_menus"> | string
-    name?: StringWithAggregatesFilter<"restaurant_menus"> | string
-    kind?: StringWithAggregatesFilter<"restaurant_menus"> | string
-    description?: StringNullableWithAggregatesFilter<"restaurant_menus"> | string | null
-    is_published?: BoolWithAggregatesFilter<"restaurant_menus"> | boolean
-    publish_at?: DateTimeNullableWithAggregatesFilter<"restaurant_menus"> | Date | string | null
-    valid_from?: DateTimeNullableWithAggregatesFilter<"restaurant_menus"> | Date | string | null
-    valid_until?: DateTimeNullableWithAggregatesFilter<"restaurant_menus"> | Date | string | null
-    translations?: JsonWithAggregatesFilter<"restaurant_menus">
-    sort_order?: IntWithAggregatesFilter<"restaurant_menus"> | number
-    deleted_at?: DateTimeNullableWithAggregatesFilter<"restaurant_menus"> | Date | string | null
-    created_at?: DateTimeWithAggregatesFilter<"restaurant_menus"> | Date | string
-    updated_at?: DateTimeWithAggregatesFilter<"restaurant_menus"> | Date | string
-    lock_no?: IntWithAggregatesFilter<"restaurant_menus"> | number
+    updated_at?: DateTimeWithAggregatesFilter<"restaurant_menu_sections"> | Date | string
   }
 
   export type restaurant_photosWhereInput = {
@@ -260714,7 +259229,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -260754,7 +259269,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -260794,7 +259309,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -260834,7 +259349,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -269945,6 +268460,7 @@ export namespace Prisma {
   }
 
   export type restaurant_menu_item_mediaCreateInput = {
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -269955,12 +268471,14 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaUncheckedCreateInput = {
     menu_item_id: string
     dish_media_id: string
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
   }
 
   export type restaurant_menu_item_mediaUpdateInput = {
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -269971,6 +268489,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaUncheckedUpdateInput = {
     menu_item_id?: StringFieldUpdateOperationsInput | string
     dish_media_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -269979,12 +268498,14 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaCreateManyInput = {
     menu_item_id: string
     dish_media_id: string
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
   }
 
   export type restaurant_menu_item_mediaUpdateManyMutationInput = {
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -269993,6 +268514,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaUncheckedUpdateManyInput = {
     menu_item_id?: StringFieldUpdateOperationsInput | string
     dish_media_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -270000,6 +268522,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -270009,19 +268532,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -270031,7 +268556,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
     dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
@@ -270039,7 +268563,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedCreateInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -270050,19 +268574,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -270076,6 +268602,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -270085,19 +268612,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -270107,7 +268636,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
     dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
   }
@@ -270115,7 +268643,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -270126,19 +268654,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -270153,7 +268683,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsCreateManyInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -270164,19 +268694,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -270187,6 +268719,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -270196,19 +268729,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -270219,7 +268754,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateManyInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -270230,19 +268765,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -270253,208 +268790,82 @@ export namespace Prisma {
 
   export type restaurant_menu_sectionsCreateInput = {
     id?: string
+    owner_store_id: string
     name: string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
     created_at?: Date | string
+    updated_at?: Date | string
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menu_sectionsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_sectionsInput
+    restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_sectionsInput
   }
 
   export type restaurant_menu_sectionsUncheckedCreateInput = {
     id?: string
-    menu_id: string
+    restaurant_id: string
+    owner_store_id: string
     name: string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
     created_at?: Date | string
+    updated_at?: Date | string
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menu_sectionsInput
   }
 
   export type restaurant_menu_sectionsUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurant_menu_sectionsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_sectionsNestedInput
+    restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_sectionsNestedInput
   }
 
   export type restaurant_menu_sectionsUncheckedUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    restaurant_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsNestedInput
   }
 
   export type restaurant_menu_sectionsCreateManyInput = {
     id?: string
-    menu_id: string
+    restaurant_id: string
+    owner_store_id: string
     name: string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
     created_at?: Date | string
+    updated_at?: Date | string
   }
 
   export type restaurant_menu_sectionsUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type restaurant_menu_sectionsUncheckedUpdateManyInput = {
     id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-  }
-
-  export type restaurant_menusCreateInput = {
-    id?: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menusInput
-    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurant_menusInput
-    restaurants: restaurantsCreateNestedOneWithoutRestaurant_menusInput
-  }
-
-  export type restaurant_menusUncheckedCreateInput = {
-    id?: string
-    restaurant_id: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menusInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurant_menusInput
-  }
-
-  export type restaurant_menusUpdateInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurant_menusNestedInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurant_menusNestedInput
-    restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menusNestedInput
-  }
-
-  export type restaurant_menusUncheckedUpdateInput = {
-    id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
     owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menusNestedInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurant_menusNestedInput
-  }
-
-  export type restaurant_menusCreateManyInput = {
-    id?: string
-    restaurant_id: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-  }
-
-  export type restaurant_menusUpdateManyMutationInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-  }
-
-  export type restaurant_menusUncheckedUpdateManyInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    restaurant_id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
   }
 
   export type restaurant_photosCreateInput = {
@@ -278717,10 +277128,10 @@ export namespace Prisma {
     none?: restaurant_linksWhereInput
   }
 
-  export type Restaurant_menusListRelationFilter = {
-    every?: restaurant_menusWhereInput
-    some?: restaurant_menusWhereInput
-    none?: restaurant_menusWhereInput
+  export type Restaurant_menu_sectionsListRelationFilter = {
+    every?: restaurant_menu_sectionsWhereInput
+    some?: restaurant_menu_sectionsWhereInput
+    none?: restaurant_menu_sectionsWhereInput
   }
 
   export type Restaurant_newsListRelationFilter = {
@@ -278787,7 +277198,7 @@ export namespace Prisma {
     _count?: SortOrder
   }
 
-  export type restaurant_menusOrderByRelationAggregateInput = {
+  export type restaurant_menu_sectionsOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -284273,6 +282684,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaCountOrderByAggregateInput = {
     menu_item_id?: SortOrder
     dish_media_id?: SortOrder
+    kind?: SortOrder
     sort_order?: SortOrder
     linked_by?: SortOrder
     created_at?: SortOrder
@@ -284285,6 +282697,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaMaxOrderByAggregateInput = {
     menu_item_id?: SortOrder
     dish_media_id?: SortOrder
+    kind?: SortOrder
     sort_order?: SortOrder
     linked_by?: SortOrder
     created_at?: SortOrder
@@ -284293,6 +282706,7 @@ export namespace Prisma {
   export type restaurant_menu_item_mediaMinOrderByAggregateInput = {
     menu_item_id?: SortOrder
     dish_media_id?: SortOrder
+    kind?: SortOrder
     sort_order?: SortOrder
     linked_by?: SortOrder
     created_at?: SortOrder
@@ -284313,11 +282727,6 @@ export namespace Prisma {
     isNot?: dish_categoriesWhereInput | null
   }
 
-  export type Restaurant_menusScalarRelationFilter = {
-    is?: restaurant_menusWhereInput
-    isNot?: restaurant_menusWhereInput
-  }
-
   export type Restaurant_menu_sectionsNullableScalarRelationFilter = {
     is?: restaurant_menu_sectionsWhereInput | null
     isNot?: restaurant_menu_sectionsWhereInput | null
@@ -284330,7 +282739,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsCountOrderByAggregateInput = {
     id?: SortOrder
     restaurant_id?: SortOrder
-    menu_id?: SortOrder
+    owner_store_id?: SortOrder
     section_id?: SortOrder
     name?: SortOrder
     description?: SortOrder
@@ -284341,19 +282750,21 @@ export namespace Prisma {
     price_includes_tax?: SortOrder
     is_alcohol?: SortOrder
     price_note?: SortOrder
-    image_path?: SortOrder
     allergen_status?: SortOrder
     allergens?: SortOrder
     may_contain?: SortOrder
     allergen_checked_at?: SortOrder
     labels?: SortOrder
     is_signature?: SortOrder
-    is_available?: SortOrder
-    sold_out_on?: SortOrder
-    is_hidden?: SortOrder
+    is_published?: SortOrder
+    listed_from?: SortOrder
+    listed_until?: SortOrder
+    serving_slots?: SortOrder
     serve_from_minute?: SortOrder
     serve_until_minute?: SortOrder
     translations?: SortOrder
+    is_available?: SortOrder
+    sold_out_on?: SortOrder
     dish_category_id?: SortOrder
     sort_order?: SortOrder
     deleted_at?: SortOrder
@@ -284375,7 +282786,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsMaxOrderByAggregateInput = {
     id?: SortOrder
     restaurant_id?: SortOrder
-    menu_id?: SortOrder
+    owner_store_id?: SortOrder
     section_id?: SortOrder
     name?: SortOrder
     description?: SortOrder
@@ -284386,15 +282797,16 @@ export namespace Prisma {
     price_includes_tax?: SortOrder
     is_alcohol?: SortOrder
     price_note?: SortOrder
-    image_path?: SortOrder
     allergen_status?: SortOrder
     allergen_checked_at?: SortOrder
     is_signature?: SortOrder
-    is_available?: SortOrder
-    sold_out_on?: SortOrder
-    is_hidden?: SortOrder
+    is_published?: SortOrder
+    listed_from?: SortOrder
+    listed_until?: SortOrder
     serve_from_minute?: SortOrder
     serve_until_minute?: SortOrder
+    is_available?: SortOrder
+    sold_out_on?: SortOrder
     dish_category_id?: SortOrder
     sort_order?: SortOrder
     deleted_at?: SortOrder
@@ -284406,7 +282818,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsMinOrderByAggregateInput = {
     id?: SortOrder
     restaurant_id?: SortOrder
-    menu_id?: SortOrder
+    owner_store_id?: SortOrder
     section_id?: SortOrder
     name?: SortOrder
     description?: SortOrder
@@ -284417,15 +282829,16 @@ export namespace Prisma {
     price_includes_tax?: SortOrder
     is_alcohol?: SortOrder
     price_note?: SortOrder
-    image_path?: SortOrder
     allergen_status?: SortOrder
     allergen_checked_at?: SortOrder
     is_signature?: SortOrder
-    is_available?: SortOrder
-    sold_out_on?: SortOrder
-    is_hidden?: SortOrder
+    is_published?: SortOrder
+    listed_from?: SortOrder
+    listed_until?: SortOrder
     serve_from_minute?: SortOrder
     serve_until_minute?: SortOrder
+    is_available?: SortOrder
+    sold_out_on?: SortOrder
     dish_category_id?: SortOrder
     sort_order?: SortOrder
     deleted_at?: SortOrder
@@ -284444,13 +282857,20 @@ export namespace Prisma {
     lock_no?: SortOrder
   }
 
+  export type restaurant_menu_sectionsOwner_store_idNameCompoundUniqueInput = {
+    owner_store_id: string
+    name: string
+  }
+
   export type restaurant_menu_sectionsCountOrderByAggregateInput = {
     id?: SortOrder
-    menu_id?: SortOrder
+    restaurant_id?: SortOrder
+    owner_store_id?: SortOrder
     name?: SortOrder
     translations?: SortOrder
     sort_order?: SortOrder
     created_at?: SortOrder
+    updated_at?: SortOrder
   }
 
   export type restaurant_menu_sectionsAvgOrderByAggregateInput = {
@@ -284459,97 +282879,26 @@ export namespace Prisma {
 
   export type restaurant_menu_sectionsMaxOrderByAggregateInput = {
     id?: SortOrder
-    menu_id?: SortOrder
+    restaurant_id?: SortOrder
+    owner_store_id?: SortOrder
     name?: SortOrder
     sort_order?: SortOrder
     created_at?: SortOrder
+    updated_at?: SortOrder
   }
 
   export type restaurant_menu_sectionsMinOrderByAggregateInput = {
     id?: SortOrder
-    menu_id?: SortOrder
+    restaurant_id?: SortOrder
+    owner_store_id?: SortOrder
     name?: SortOrder
     sort_order?: SortOrder
     created_at?: SortOrder
+    updated_at?: SortOrder
   }
 
   export type restaurant_menu_sectionsSumOrderByAggregateInput = {
     sort_order?: SortOrder
-  }
-
-  export type Restaurant_menu_sectionsListRelationFilter = {
-    every?: restaurant_menu_sectionsWhereInput
-    some?: restaurant_menu_sectionsWhereInput
-    none?: restaurant_menu_sectionsWhereInput
-  }
-
-  export type restaurant_menu_sectionsOrderByRelationAggregateInput = {
-    _count?: SortOrder
-  }
-
-  export type restaurant_menusCountOrderByAggregateInput = {
-    id?: SortOrder
-    restaurant_id?: SortOrder
-    owner_store_id?: SortOrder
-    name?: SortOrder
-    kind?: SortOrder
-    description?: SortOrder
-    is_published?: SortOrder
-    publish_at?: SortOrder
-    valid_from?: SortOrder
-    valid_until?: SortOrder
-    translations?: SortOrder
-    sort_order?: SortOrder
-    deleted_at?: SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    lock_no?: SortOrder
-  }
-
-  export type restaurant_menusAvgOrderByAggregateInput = {
-    sort_order?: SortOrder
-    lock_no?: SortOrder
-  }
-
-  export type restaurant_menusMaxOrderByAggregateInput = {
-    id?: SortOrder
-    restaurant_id?: SortOrder
-    owner_store_id?: SortOrder
-    name?: SortOrder
-    kind?: SortOrder
-    description?: SortOrder
-    is_published?: SortOrder
-    publish_at?: SortOrder
-    valid_from?: SortOrder
-    valid_until?: SortOrder
-    sort_order?: SortOrder
-    deleted_at?: SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    lock_no?: SortOrder
-  }
-
-  export type restaurant_menusMinOrderByAggregateInput = {
-    id?: SortOrder
-    restaurant_id?: SortOrder
-    owner_store_id?: SortOrder
-    name?: SortOrder
-    kind?: SortOrder
-    description?: SortOrder
-    is_published?: SortOrder
-    publish_at?: SortOrder
-    valid_from?: SortOrder
-    valid_until?: SortOrder
-    sort_order?: SortOrder
-    deleted_at?: SortOrder
-    created_at?: SortOrder
-    updated_at?: SortOrder
-    lock_no?: SortOrder
-  }
-
-  export type restaurant_menusSumOrderByAggregateInput = {
-    sort_order?: SortOrder
-    lock_no?: SortOrder
   }
 
   export type restaurant_photosCountOrderByAggregateInput = {
@@ -289673,11 +288022,11 @@ export namespace Prisma {
     connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
   }
 
-  export type restaurant_menusCreateNestedManyWithoutRestaurantsInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurantsInput, restaurant_menusUncheckedCreateWithoutRestaurantsInput> | restaurant_menusCreateWithoutRestaurantsInput[] | restaurant_menusUncheckedCreateWithoutRestaurantsInput[]
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurantsInput | restaurant_menusCreateOrConnectWithoutRestaurantsInput[]
-    createMany?: restaurant_menusCreateManyRestaurantsInputEnvelope
-    connect?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
+  export type restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput = {
+    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput> | restaurant_menu_sectionsCreateWithoutRestaurantsInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput[]
+    createMany?: restaurant_menu_sectionsCreateManyRestaurantsInputEnvelope
+    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
   }
 
   export type restaurant_newsCreateNestedManyWithoutRestaurantsInput = {
@@ -289820,11 +288169,11 @@ export namespace Prisma {
     connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
   }
 
-  export type restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurantsInput, restaurant_menusUncheckedCreateWithoutRestaurantsInput> | restaurant_menusCreateWithoutRestaurantsInput[] | restaurant_menusUncheckedCreateWithoutRestaurantsInput[]
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurantsInput | restaurant_menusCreateOrConnectWithoutRestaurantsInput[]
-    createMany?: restaurant_menusCreateManyRestaurantsInputEnvelope
-    connect?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
+  export type restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput = {
+    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput> | restaurant_menu_sectionsCreateWithoutRestaurantsInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput[]
+    createMany?: restaurant_menu_sectionsCreateManyRestaurantsInputEnvelope
+    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
   }
 
   export type restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput = {
@@ -290063,18 +288412,18 @@ export namespace Prisma {
     deleteMany?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
   }
 
-  export type restaurant_menusUpdateManyWithoutRestaurantsNestedInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurantsInput, restaurant_menusUncheckedCreateWithoutRestaurantsInput> | restaurant_menusCreateWithoutRestaurantsInput[] | restaurant_menusUncheckedCreateWithoutRestaurantsInput[]
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurantsInput | restaurant_menusCreateOrConnectWithoutRestaurantsInput[]
-    upsert?: restaurant_menusUpsertWithWhereUniqueWithoutRestaurantsInput | restaurant_menusUpsertWithWhereUniqueWithoutRestaurantsInput[]
-    createMany?: restaurant_menusCreateManyRestaurantsInputEnvelope
-    set?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    disconnect?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    delete?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    connect?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    update?: restaurant_menusUpdateWithWhereUniqueWithoutRestaurantsInput | restaurant_menusUpdateWithWhereUniqueWithoutRestaurantsInput[]
-    updateMany?: restaurant_menusUpdateManyWithWhereWithoutRestaurantsInput | restaurant_menusUpdateManyWithWhereWithoutRestaurantsInput[]
-    deleteMany?: restaurant_menusScalarWhereInput | restaurant_menusScalarWhereInput[]
+  export type restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput = {
+    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput> | restaurant_menu_sectionsCreateWithoutRestaurantsInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput[]
+    upsert?: restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurantsInput | restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurantsInput[]
+    createMany?: restaurant_menu_sectionsCreateManyRestaurantsInputEnvelope
+    set?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    disconnect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    delete?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    update?: restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurantsInput | restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurantsInput[]
+    updateMany?: restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurantsInput | restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurantsInput[]
+    deleteMany?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
   }
 
   export type restaurant_newsUpdateManyWithoutRestaurantsNestedInput = {
@@ -290357,18 +288706,18 @@ export namespace Prisma {
     deleteMany?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
   }
 
-  export type restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurantsInput, restaurant_menusUncheckedCreateWithoutRestaurantsInput> | restaurant_menusCreateWithoutRestaurantsInput[] | restaurant_menusUncheckedCreateWithoutRestaurantsInput[]
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurantsInput | restaurant_menusCreateOrConnectWithoutRestaurantsInput[]
-    upsert?: restaurant_menusUpsertWithWhereUniqueWithoutRestaurantsInput | restaurant_menusUpsertWithWhereUniqueWithoutRestaurantsInput[]
-    createMany?: restaurant_menusCreateManyRestaurantsInputEnvelope
-    set?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    disconnect?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    delete?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    connect?: restaurant_menusWhereUniqueInput | restaurant_menusWhereUniqueInput[]
-    update?: restaurant_menusUpdateWithWhereUniqueWithoutRestaurantsInput | restaurant_menusUpdateWithWhereUniqueWithoutRestaurantsInput[]
-    updateMany?: restaurant_menusUpdateManyWithWhereWithoutRestaurantsInput | restaurant_menusUpdateManyWithWhereWithoutRestaurantsInput[]
-    deleteMany?: restaurant_menusScalarWhereInput | restaurant_menusScalarWhereInput[]
+  export type restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput = {
+    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput> | restaurant_menu_sectionsCreateWithoutRestaurantsInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput[]
+    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput[]
+    upsert?: restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurantsInput | restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurantsInput[]
+    createMany?: restaurant_menu_sectionsCreateManyRestaurantsInputEnvelope
+    set?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    disconnect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    delete?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
+    update?: restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurantsInput | restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurantsInput[]
+    updateMany?: restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurantsInput | restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurantsInput[]
+    deleteMany?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
   }
 
   export type restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput = {
@@ -300073,6 +298422,10 @@ export namespace Prisma {
     set: string[]
   }
 
+  export type restaurant_menu_itemsCreateserving_slotsInput = {
+    set: string[]
+  }
+
   export type coursesCreateNestedManyWithoutRestaurant_menu_itemsInput = {
     create?: XOR<coursesCreateWithoutRestaurant_menu_itemsInput, coursesUncheckedCreateWithoutRestaurant_menu_itemsInput> | coursesCreateWithoutRestaurant_menu_itemsInput[] | coursesUncheckedCreateWithoutRestaurant_menu_itemsInput[]
     connectOrCreate?: coursesCreateOrConnectWithoutRestaurant_menu_itemsInput | coursesCreateOrConnectWithoutRestaurant_menu_itemsInput[]
@@ -300098,12 +298451,6 @@ export namespace Prisma {
     create?: XOR<dish_categoriesCreateWithoutRestaurant_menu_itemsInput, dish_categoriesUncheckedCreateWithoutRestaurant_menu_itemsInput>
     connectOrCreate?: dish_categoriesCreateOrConnectWithoutRestaurant_menu_itemsInput
     connect?: dish_categoriesWhereUniqueInput
-  }
-
-  export type restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurant_menu_itemsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_itemsInput>
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurant_menu_itemsInput
-    connect?: restaurant_menusWhereUniqueInput
   }
 
   export type restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput = {
@@ -300150,6 +298497,11 @@ export namespace Prisma {
   }
 
   export type restaurant_menu_itemsUpdatelabelsInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
+  export type restaurant_menu_itemsUpdateserving_slotsInput = {
     set?: string[]
     push?: string | string[]
   }
@@ -300204,14 +298556,6 @@ export namespace Prisma {
     delete?: dish_categoriesWhereInput | boolean
     connect?: dish_categoriesWhereUniqueInput
     update?: XOR<XOR<dish_categoriesUpdateToOneWithWhereWithoutRestaurant_menu_itemsInput, dish_categoriesUpdateWithoutRestaurant_menu_itemsInput>, dish_categoriesUncheckedUpdateWithoutRestaurant_menu_itemsInput>
-  }
-
-  export type restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurant_menu_itemsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_itemsInput>
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurant_menu_itemsInput
-    upsert?: restaurant_menusUpsertWithoutRestaurant_menu_itemsInput
-    connect?: restaurant_menusWhereUniqueInput
-    update?: XOR<XOR<restaurant_menusUpdateToOneWithWhereWithoutRestaurant_menu_itemsInput, restaurant_menusUpdateWithoutRestaurant_menu_itemsInput>, restaurant_menusUncheckedUpdateWithoutRestaurant_menu_itemsInput>
   }
 
   export type restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput = {
@@ -300281,10 +298625,10 @@ export namespace Prisma {
     connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
   }
 
-  export type restaurant_menusCreateNestedOneWithoutRestaurant_menu_sectionsInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurant_menu_sectionsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_sectionsInput>
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurant_menu_sectionsInput
-    connect?: restaurant_menusWhereUniqueInput
+  export type restaurantsCreateNestedOneWithoutRestaurant_menu_sectionsInput = {
+    create?: XOR<restaurantsCreateWithoutRestaurant_menu_sectionsInput, restaurantsUncheckedCreateWithoutRestaurant_menu_sectionsInput>
+    connectOrCreate?: restaurantsCreateOrConnectWithoutRestaurant_menu_sectionsInput
+    connect?: restaurantsWhereUniqueInput
   }
 
   export type restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menu_sectionsInput = {
@@ -300308,12 +298652,12 @@ export namespace Prisma {
     deleteMany?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
   }
 
-  export type restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_sectionsNestedInput = {
-    create?: XOR<restaurant_menusCreateWithoutRestaurant_menu_sectionsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_sectionsInput>
-    connectOrCreate?: restaurant_menusCreateOrConnectWithoutRestaurant_menu_sectionsInput
-    upsert?: restaurant_menusUpsertWithoutRestaurant_menu_sectionsInput
-    connect?: restaurant_menusWhereUniqueInput
-    update?: XOR<XOR<restaurant_menusUpdateToOneWithWhereWithoutRestaurant_menu_sectionsInput, restaurant_menusUpdateWithoutRestaurant_menu_sectionsInput>, restaurant_menusUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
+  export type restaurantsUpdateOneRequiredWithoutRestaurant_menu_sectionsNestedInput = {
+    create?: XOR<restaurantsCreateWithoutRestaurant_menu_sectionsInput, restaurantsUncheckedCreateWithoutRestaurant_menu_sectionsInput>
+    connectOrCreate?: restaurantsCreateOrConnectWithoutRestaurant_menu_sectionsInput
+    upsert?: restaurantsUpsertWithoutRestaurant_menu_sectionsInput
+    connect?: restaurantsWhereUniqueInput
+    update?: XOR<XOR<restaurantsUpdateToOneWithWhereWithoutRestaurant_menu_sectionsInput, restaurantsUpdateWithoutRestaurant_menu_sectionsInput>, restaurantsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
   }
 
   export type restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsNestedInput = {
@@ -300328,104 +298672,6 @@ export namespace Prisma {
     update?: restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menu_sectionsInput | restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menu_sectionsInput[]
     updateMany?: restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menu_sectionsInput | restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menu_sectionsInput[]
     deleteMany?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
-  }
-
-  export type restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menusInput = {
-    create?: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_itemsCreateWithoutRestaurant_menusInput[] | restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_itemsCreateManyRestaurant_menusInputEnvelope
-    connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-  }
-
-  export type restaurant_menu_sectionsCreateNestedManyWithoutRestaurant_menusInput = {
-    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_sectionsCreateWithoutRestaurant_menusInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_sectionsCreateManyRestaurant_menusInputEnvelope
-    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-  }
-
-  export type restaurantsCreateNestedOneWithoutRestaurant_menusInput = {
-    create?: XOR<restaurantsCreateWithoutRestaurant_menusInput, restaurantsUncheckedCreateWithoutRestaurant_menusInput>
-    connectOrCreate?: restaurantsCreateOrConnectWithoutRestaurant_menusInput
-    connect?: restaurantsWhereUniqueInput
-  }
-
-  export type restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menusInput = {
-    create?: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_itemsCreateWithoutRestaurant_menusInput[] | restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_itemsCreateManyRestaurant_menusInputEnvelope
-    connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-  }
-
-  export type restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurant_menusInput = {
-    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_sectionsCreateWithoutRestaurant_menusInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_sectionsCreateManyRestaurant_menusInputEnvelope
-    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-  }
-
-  export type restaurant_menu_itemsUpdateManyWithoutRestaurant_menusNestedInput = {
-    create?: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_itemsCreateWithoutRestaurant_menusInput[] | restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput[]
-    upsert?: restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_itemsCreateManyRestaurant_menusInputEnvelope
-    set?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    disconnect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    delete?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    update?: restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menusInput[]
-    updateMany?: restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menusInput | restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menusInput[]
-    deleteMany?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
-  }
-
-  export type restaurant_menu_sectionsUpdateManyWithoutRestaurant_menusNestedInput = {
-    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_sectionsCreateWithoutRestaurant_menusInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput[]
-    upsert?: restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_sectionsCreateManyRestaurant_menusInputEnvelope
-    set?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    disconnect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    delete?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    update?: restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurant_menusInput[]
-    updateMany?: restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurant_menusInput | restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurant_menusInput[]
-    deleteMany?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
-  }
-
-  export type restaurantsUpdateOneRequiredWithoutRestaurant_menusNestedInput = {
-    create?: XOR<restaurantsCreateWithoutRestaurant_menusInput, restaurantsUncheckedCreateWithoutRestaurant_menusInput>
-    connectOrCreate?: restaurantsCreateOrConnectWithoutRestaurant_menusInput
-    upsert?: restaurantsUpsertWithoutRestaurant_menusInput
-    connect?: restaurantsWhereUniqueInput
-    update?: XOR<XOR<restaurantsUpdateToOneWithWhereWithoutRestaurant_menusInput, restaurantsUpdateWithoutRestaurant_menusInput>, restaurantsUncheckedUpdateWithoutRestaurant_menusInput>
-  }
-
-  export type restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menusNestedInput = {
-    create?: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_itemsCreateWithoutRestaurant_menusInput[] | restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput[]
-    upsert?: restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_itemsCreateManyRestaurant_menusInputEnvelope
-    set?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    disconnect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    delete?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    connect?: restaurant_menu_itemsWhereUniqueInput | restaurant_menu_itemsWhereUniqueInput[]
-    update?: restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menusInput[]
-    updateMany?: restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menusInput | restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menusInput[]
-    deleteMany?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
-  }
-
-  export type restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurant_menusNestedInput = {
-    create?: XOR<restaurant_menu_sectionsCreateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput> | restaurant_menu_sectionsCreateWithoutRestaurant_menusInput[] | restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput[]
-    connectOrCreate?: restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput | restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput[]
-    upsert?: restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurant_menusInput[]
-    createMany?: restaurant_menu_sectionsCreateManyRestaurant_menusInputEnvelope
-    set?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    disconnect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    delete?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    connect?: restaurant_menu_sectionsWhereUniqueInput | restaurant_menu_sectionsWhereUniqueInput[]
-    update?: restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurant_menusInput | restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurant_menusInput[]
-    updateMany?: restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurant_menusInput | restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurant_menusInput[]
-    deleteMany?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
   }
 
   export type restaurantsCreateNestedOneWithoutRestaurant_photosInput = {
@@ -303371,6 +301617,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateWithoutDish_categoriesInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -303380,19 +301627,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -303401,7 +301650,6 @@ export namespace Prisma {
     courses?: coursesCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
@@ -303409,7 +301657,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedCreateWithoutDish_categoriesInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -303420,19 +301668,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -303618,7 +301868,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_itemsScalarWhereInput | restaurant_menu_itemsScalarWhereInput[]
     id?: UuidFilter<"restaurant_menu_items"> | string
     restaurant_id?: UuidFilter<"restaurant_menu_items"> | string
-    menu_id?: UuidFilter<"restaurant_menu_items"> | string
+    owner_store_id?: UuidFilter<"restaurant_menu_items"> | string
     section_id?: UuidNullableFilter<"restaurant_menu_items"> | string | null
     name?: StringFilter<"restaurant_menu_items"> | string
     description?: StringNullableFilter<"restaurant_menu_items"> | string | null
@@ -303629,19 +301879,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFilter<"restaurant_menu_items"> | boolean
     is_alcohol?: BoolFilter<"restaurant_menu_items"> | boolean
     price_note?: StringNullableFilter<"restaurant_menu_items"> | string | null
-    image_path?: StringNullableFilter<"restaurant_menu_items"> | string | null
     allergen_status?: StringFilter<"restaurant_menu_items"> | string
     allergens?: StringNullableListFilter<"restaurant_menu_items">
     may_contain?: StringNullableListFilter<"restaurant_menu_items">
     allergen_checked_at?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
     labels?: StringNullableListFilter<"restaurant_menu_items">
     is_signature?: BoolFilter<"restaurant_menu_items"> | boolean
-    is_available?: BoolFilter<"restaurant_menu_items"> | boolean
-    sold_out_on?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
-    is_hidden?: BoolFilter<"restaurant_menu_items"> | boolean
+    is_published?: BoolFilter<"restaurant_menu_items"> | boolean
+    listed_from?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
+    listed_until?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
+    serving_slots?: StringNullableListFilter<"restaurant_menu_items">
     serve_from_minute?: IntNullableFilter<"restaurant_menu_items"> | number | null
     serve_until_minute?: IntNullableFilter<"restaurant_menu_items"> | number | null
     translations?: JsonFilter<"restaurant_menu_items">
+    is_available?: BoolFilter<"restaurant_menu_items"> | boolean
+    sold_out_on?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
     dish_category_id?: StringNullableFilter<"restaurant_menu_items"> | string | null
     sort_order?: IntFilter<"restaurant_menu_items"> | number
     deleted_at?: DateTimeNullableFilter<"restaurant_menu_items"> | Date | string | null
@@ -305009,6 +303261,7 @@ export namespace Prisma {
   }
 
   export type restaurant_menu_item_mediaCreateWithoutDish_mediaInput = {
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -305017,6 +303270,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaUncheckedCreateWithoutDish_mediaInput = {
     menu_item_id: string
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -305630,6 +303884,7 @@ export namespace Prisma {
     NOT?: restaurant_menu_item_mediaScalarWhereInput | restaurant_menu_item_mediaScalarWhereInput[]
     menu_item_id?: UuidFilter<"restaurant_menu_item_media"> | string
     dish_media_id?: UuidFilter<"restaurant_menu_item_media"> | string
+    kind?: StringFilter<"restaurant_menu_item_media"> | string
     sort_order?: IntFilter<"restaurant_menu_item_media"> | number
     linked_by?: UuidFilter<"restaurant_menu_item_media"> | string
     created_at?: DateTimeFilter<"restaurant_menu_item_media"> | Date | string
@@ -306956,7 +305211,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -306995,7 +305250,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -307168,7 +305423,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -307207,7 +305462,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -307785,7 +306040,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -307824,7 +306079,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -307934,7 +306189,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -307973,7 +306228,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -308057,7 +306312,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -308096,7 +306351,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -308151,7 +306406,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -308190,7 +306445,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -308229,7 +306484,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaCreateNestedManyWithoutRestaurantsInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -308268,7 +306523,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -308323,7 +306578,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUpdateManyWithoutRestaurantsNestedInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -308362,7 +306617,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -308402,7 +306657,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
     restaurant_profiles?: restaurant_profilesCreateNestedManyWithoutRestaurantsInput
@@ -308441,7 +306696,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_profiles?: restaurant_profilesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -308496,7 +306751,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
     restaurant_profiles?: restaurant_profilesUpdateManyWithoutRestaurantsNestedInput
@@ -308535,7 +306790,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_profiles?: restaurant_profilesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -308574,7 +306829,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -308613,7 +306868,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -308668,7 +306923,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -308707,7 +306962,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -309340,6 +307595,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateWithoutRestaurantsInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -309349,19 +307605,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -309371,13 +307629,12 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
     dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
 
   export type restaurant_menu_itemsUncheckedCreateWithoutRestaurantsInput = {
     id?: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -309388,19 +307645,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -309422,53 +307681,35 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
-  export type restaurant_menusCreateWithoutRestaurantsInput = {
+  export type restaurant_menu_sectionsCreateWithoutRestaurantsInput = {
     id?: string
     owner_store_id: string
     name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
-    deleted_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menusInput
-    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurant_menusInput
+    restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menu_sectionsInput
   }
 
-  export type restaurant_menusUncheckedCreateWithoutRestaurantsInput = {
+  export type restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput = {
     id?: string
     owner_store_id: string
     name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
-    deleted_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menusInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurant_menusInput
+    restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menu_sectionsInput
   }
 
-  export type restaurant_menusCreateOrConnectWithoutRestaurantsInput = {
-    where: restaurant_menusWhereUniqueInput
-    create: XOR<restaurant_menusCreateWithoutRestaurantsInput, restaurant_menusUncheckedCreateWithoutRestaurantsInput>
+  export type restaurant_menu_sectionsCreateOrConnectWithoutRestaurantsInput = {
+    where: restaurant_menu_sectionsWhereUniqueInput
+    create: XOR<restaurant_menu_sectionsCreateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput>
   }
 
-  export type restaurant_menusCreateManyRestaurantsInputEnvelope = {
-    data: restaurant_menusCreateManyRestaurantsInput | restaurant_menusCreateManyRestaurantsInput[]
+  export type restaurant_menu_sectionsCreateManyRestaurantsInputEnvelope = {
+    data: restaurant_menu_sectionsCreateManyRestaurantsInput | restaurant_menu_sectionsCreateManyRestaurantsInput[]
     skipDuplicates?: boolean
   }
 
@@ -310121,42 +308362,34 @@ export namespace Prisma {
     data: XOR<restaurant_menu_itemsUpdateManyMutationInput, restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsInput>
   }
 
-  export type restaurant_menusUpsertWithWhereUniqueWithoutRestaurantsInput = {
-    where: restaurant_menusWhereUniqueInput
-    update: XOR<restaurant_menusUpdateWithoutRestaurantsInput, restaurant_menusUncheckedUpdateWithoutRestaurantsInput>
-    create: XOR<restaurant_menusCreateWithoutRestaurantsInput, restaurant_menusUncheckedCreateWithoutRestaurantsInput>
+  export type restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurantsInput = {
+    where: restaurant_menu_sectionsWhereUniqueInput
+    update: XOR<restaurant_menu_sectionsUpdateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedUpdateWithoutRestaurantsInput>
+    create: XOR<restaurant_menu_sectionsCreateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurantsInput>
   }
 
-  export type restaurant_menusUpdateWithWhereUniqueWithoutRestaurantsInput = {
-    where: restaurant_menusWhereUniqueInput
-    data: XOR<restaurant_menusUpdateWithoutRestaurantsInput, restaurant_menusUncheckedUpdateWithoutRestaurantsInput>
+  export type restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurantsInput = {
+    where: restaurant_menu_sectionsWhereUniqueInput
+    data: XOR<restaurant_menu_sectionsUpdateWithoutRestaurantsInput, restaurant_menu_sectionsUncheckedUpdateWithoutRestaurantsInput>
   }
 
-  export type restaurant_menusUpdateManyWithWhereWithoutRestaurantsInput = {
-    where: restaurant_menusScalarWhereInput
-    data: XOR<restaurant_menusUpdateManyMutationInput, restaurant_menusUncheckedUpdateManyWithoutRestaurantsInput>
+  export type restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurantsInput = {
+    where: restaurant_menu_sectionsScalarWhereInput
+    data: XOR<restaurant_menu_sectionsUpdateManyMutationInput, restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsInput>
   }
 
-  export type restaurant_menusScalarWhereInput = {
-    AND?: restaurant_menusScalarWhereInput | restaurant_menusScalarWhereInput[]
-    OR?: restaurant_menusScalarWhereInput[]
-    NOT?: restaurant_menusScalarWhereInput | restaurant_menusScalarWhereInput[]
-    id?: UuidFilter<"restaurant_menus"> | string
-    restaurant_id?: UuidFilter<"restaurant_menus"> | string
-    owner_store_id?: UuidFilter<"restaurant_menus"> | string
-    name?: StringFilter<"restaurant_menus"> | string
-    kind?: StringFilter<"restaurant_menus"> | string
-    description?: StringNullableFilter<"restaurant_menus"> | string | null
-    is_published?: BoolFilter<"restaurant_menus"> | boolean
-    publish_at?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    valid_from?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    valid_until?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    translations?: JsonFilter<"restaurant_menus">
-    sort_order?: IntFilter<"restaurant_menus"> | number
-    deleted_at?: DateTimeNullableFilter<"restaurant_menus"> | Date | string | null
-    created_at?: DateTimeFilter<"restaurant_menus"> | Date | string
-    updated_at?: DateTimeFilter<"restaurant_menus"> | Date | string
-    lock_no?: IntFilter<"restaurant_menus"> | number
+  export type restaurant_menu_sectionsScalarWhereInput = {
+    AND?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
+    OR?: restaurant_menu_sectionsScalarWhereInput[]
+    NOT?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
+    id?: UuidFilter<"restaurant_menu_sections"> | string
+    restaurant_id?: UuidFilter<"restaurant_menu_sections"> | string
+    owner_store_id?: UuidFilter<"restaurant_menu_sections"> | string
+    name?: StringFilter<"restaurant_menu_sections"> | string
+    translations?: JsonFilter<"restaurant_menu_sections">
+    sort_order?: IntFilter<"restaurant_menu_sections"> | number
+    created_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
+    updated_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
   }
 
   export type restaurant_newsUpsertWithWhereUniqueWithoutRestaurantsInput = {
@@ -311215,7 +309448,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -311254,7 +309487,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -311664,7 +309897,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -311703,7 +309936,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -313632,7 +311865,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -313671,7 +311904,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -313801,7 +312034,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -313840,7 +312073,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -314011,7 +312244,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -314050,7 +312283,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -314249,7 +312482,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -314288,7 +312521,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -314545,7 +312778,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -314584,7 +312817,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -314869,7 +313102,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -314908,7 +313141,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -319067,6 +317300,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateWithoutCoursesInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -319076,19 +317310,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -319097,7 +317333,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
     dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
@@ -319105,7 +317340,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedCreateWithoutCoursesInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -319116,19 +317351,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -319476,6 +317713,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateWithoutCoursesInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -319485,19 +317723,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -319506,7 +317746,6 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
     dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
   }
@@ -319514,7 +317753,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateWithoutCoursesInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -319525,19 +317764,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -351759,7 +350000,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -351798,7 +350039,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -353891,7 +352132,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -353930,7 +352171,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -354441,6 +352682,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateWithoutRestaurant_menu_item_mediaInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -354450,19 +352692,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -354471,7 +352715,6 @@ export namespace Prisma {
     courses?: coursesCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
     dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
@@ -354479,7 +352722,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menu_item_mediaInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -354490,19 +352733,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -354606,6 +352851,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateWithoutRestaurant_menu_item_mediaInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -354615,19 +352861,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -354636,7 +352884,6 @@ export namespace Prisma {
     courses?: coursesUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
     dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
   }
@@ -354644,7 +352891,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_item_mediaInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -354655,19 +352902,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -354755,6 +353004,7 @@ export namespace Prisma {
   }
 
   export type restaurant_menu_item_mediaCreateWithoutRestaurant_menu_itemsInput = {
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -354763,6 +353013,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaUncheckedCreateWithoutRestaurant_menu_itemsInput = {
     dish_media_id: string
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -354845,51 +353096,6 @@ export namespace Prisma {
     create: XOR<dish_categoriesCreateWithoutRestaurant_menu_itemsInput, dish_categoriesUncheckedCreateWithoutRestaurant_menu_itemsInput>
   }
 
-  export type restaurant_menusCreateWithoutRestaurant_menu_itemsInput = {
-    id?: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurant_menusInput
-    restaurants: restaurantsCreateNestedOneWithoutRestaurant_menusInput
-  }
-
-  export type restaurant_menusUncheckedCreateWithoutRestaurant_menu_itemsInput = {
-    id?: string
-    restaurant_id: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurant_menusInput
-  }
-
-  export type restaurant_menusCreateOrConnectWithoutRestaurant_menu_itemsInput = {
-    where: restaurant_menusWhereUniqueInput
-    create: XOR<restaurant_menusCreateWithoutRestaurant_menu_itemsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_itemsInput>
-  }
-
   export type restaurantsCreateWithoutRestaurant_menu_itemsInput = {
     id?: string
     google_place_id: string
@@ -354919,7 +353125,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaCreateNestedManyWithoutRestaurantsInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -354958,7 +353164,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -354975,20 +353181,24 @@ export namespace Prisma {
 
   export type restaurant_menu_sectionsCreateWithoutRestaurant_menu_itemsInput = {
     id?: string
+    owner_store_id: string
     name: string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
     created_at?: Date | string
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_sectionsInput
+    updated_at?: Date | string
+    restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_sectionsInput
   }
 
   export type restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menu_itemsInput = {
     id?: string
-    menu_id: string
+    restaurant_id: string
+    owner_store_id: string
     name: string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
     created_at?: Date | string
+    updated_at?: Date | string
   }
 
   export type restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menu_itemsInput = {
@@ -355101,57 +353311,6 @@ export namespace Prisma {
     dishes?: dishesUncheckedUpdateManyWithoutDish_categoriesNestedInput
   }
 
-  export type restaurant_menusUpsertWithoutRestaurant_menu_itemsInput = {
-    update: XOR<restaurant_menusUpdateWithoutRestaurant_menu_itemsInput, restaurant_menusUncheckedUpdateWithoutRestaurant_menu_itemsInput>
-    create: XOR<restaurant_menusCreateWithoutRestaurant_menu_itemsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_itemsInput>
-    where?: restaurant_menusWhereInput
-  }
-
-  export type restaurant_menusUpdateToOneWithWhereWithoutRestaurant_menu_itemsInput = {
-    where?: restaurant_menusWhereInput
-    data: XOR<restaurant_menusUpdateWithoutRestaurant_menu_itemsInput, restaurant_menusUncheckedUpdateWithoutRestaurant_menu_itemsInput>
-  }
-
-  export type restaurant_menusUpdateWithoutRestaurant_menu_itemsInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurant_menusNestedInput
-    restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menusNestedInput
-  }
-
-  export type restaurant_menusUncheckedUpdateWithoutRestaurant_menu_itemsInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    restaurant_id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurant_menusNestedInput
-  }
-
   export type restaurantsUpsertWithoutRestaurant_menu_itemsInput = {
     update: XOR<restaurantsUpdateWithoutRestaurant_menu_itemsInput, restaurantsUncheckedUpdateWithoutRestaurant_menu_itemsInput>
     create: XOR<restaurantsCreateWithoutRestaurant_menu_itemsInput, restaurantsUncheckedCreateWithoutRestaurant_menu_itemsInput>
@@ -355192,7 +353351,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUpdateManyWithoutRestaurantsNestedInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -355231,7 +353390,7 @@ export namespace Prisma {
     restaurant_featured_media?: restaurant_featured_mediaUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -355254,24 +353413,29 @@ export namespace Prisma {
 
   export type restaurant_menu_sectionsUpdateWithoutRestaurant_menu_itemsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_sectionsNestedInput
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_sectionsNestedInput
   }
 
   export type restaurant_menu_sectionsUncheckedUpdateWithoutRestaurant_menu_itemsInput = {
     id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    restaurant_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
+    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type restaurant_menu_itemsCreateWithoutRestaurant_menu_sectionsInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -355281,19 +353445,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -355303,14 +353469,13 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
     dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
 
   export type restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menu_sectionsInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -355320,19 +353485,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -355354,231 +353521,7 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
-  export type restaurant_menusCreateWithoutRestaurant_menu_sectionsInput = {
-    id?: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menusInput
-    restaurants: restaurantsCreateNestedOneWithoutRestaurant_menusInput
-  }
-
-  export type restaurant_menusUncheckedCreateWithoutRestaurant_menu_sectionsInput = {
-    id?: string
-    restaurant_id: string
-    owner_store_id: string
-    name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menusInput
-  }
-
-  export type restaurant_menusCreateOrConnectWithoutRestaurant_menu_sectionsInput = {
-    where: restaurant_menusWhereUniqueInput
-    create: XOR<restaurant_menusCreateWithoutRestaurant_menu_sectionsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_sectionsInput>
-  }
-
-  export type restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menu_sectionsInput = {
-    where: restaurant_menu_itemsWhereUniqueInput
-    update: XOR<restaurant_menu_itemsUpdateWithoutRestaurant_menu_sectionsInput, restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
-    create: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menu_sectionsInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menu_sectionsInput>
-  }
-
-  export type restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menu_sectionsInput = {
-    where: restaurant_menu_itemsWhereUniqueInput
-    data: XOR<restaurant_menu_itemsUpdateWithoutRestaurant_menu_sectionsInput, restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
-  }
-
-  export type restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menu_sectionsInput = {
-    where: restaurant_menu_itemsScalarWhereInput
-    data: XOR<restaurant_menu_itemsUpdateManyMutationInput, restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsInput>
-  }
-
-  export type restaurant_menusUpsertWithoutRestaurant_menu_sectionsInput = {
-    update: XOR<restaurant_menusUpdateWithoutRestaurant_menu_sectionsInput, restaurant_menusUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
-    create: XOR<restaurant_menusCreateWithoutRestaurant_menu_sectionsInput, restaurant_menusUncheckedCreateWithoutRestaurant_menu_sectionsInput>
-    where?: restaurant_menusWhereInput
-  }
-
-  export type restaurant_menusUpdateToOneWithWhereWithoutRestaurant_menu_sectionsInput = {
-    where?: restaurant_menusWhereInput
-    data: XOR<restaurant_menusUpdateWithoutRestaurant_menu_sectionsInput, restaurant_menusUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
-  }
-
-  export type restaurant_menusUpdateWithoutRestaurant_menu_sectionsInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurant_menusNestedInput
-    restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menusNestedInput
-  }
-
-  export type restaurant_menusUncheckedUpdateWithoutRestaurant_menu_sectionsInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    restaurant_id?: StringFieldUpdateOperationsInput | string
-    owner_store_id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menusNestedInput
-  }
-
-  export type restaurant_menu_itemsCreateWithoutRestaurant_menusInput = {
-    id?: string
-    name: string
-    description?: string | null
-    price_amount?: bigint | number | null
-    takeout_price_amount?: bigint | number | null
-    delivery_price_amount?: bigint | number | null
-    price_currency?: string
-    price_includes_tax?: boolean
-    is_alcohol?: boolean
-    price_note?: string | null
-    image_path?: string | null
-    allergen_status?: string
-    allergens?: restaurant_menu_itemsCreateallergensInput | string[]
-    may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
-    allergen_checked_at?: Date | string | null
-    labels?: restaurant_menu_itemsCreatelabelsInput | string[]
-    is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
-    serve_from_minute?: number | null
-    serve_until_minute?: number | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    courses?: coursesCreateNestedManyWithoutRestaurant_menu_itemsInput
-    restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
-    restaurant_menu_item_options?: restaurant_menu_item_optionsCreateNestedManyWithoutRestaurant_menu_itemsInput
-    dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
-  }
-
-  export type restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput = {
-    id?: string
-    restaurant_id: string
-    section_id?: string | null
-    name: string
-    description?: string | null
-    price_amount?: bigint | number | null
-    takeout_price_amount?: bigint | number | null
-    delivery_price_amount?: bigint | number | null
-    price_currency?: string
-    price_includes_tax?: boolean
-    is_alcohol?: boolean
-    price_note?: string | null
-    image_path?: string | null
-    allergen_status?: string
-    allergens?: restaurant_menu_itemsCreateallergensInput | string[]
-    may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
-    allergen_checked_at?: Date | string | null
-    labels?: restaurant_menu_itemsCreatelabelsInput | string[]
-    is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
-    serve_from_minute?: number | null
-    serve_until_minute?: number | null
-    translations?: JsonNullValueInput | InputJsonValue
-    dish_category_id?: string | null
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-    courses?: coursesUncheckedCreateNestedManyWithoutRestaurant_menu_itemsInput
-    restaurant_menu_item_media?: restaurant_menu_item_mediaUncheckedCreateNestedManyWithoutRestaurant_menu_itemsInput
-    restaurant_menu_item_options?: restaurant_menu_item_optionsUncheckedCreateNestedManyWithoutRestaurant_menu_itemsInput
-  }
-
-  export type restaurant_menu_itemsCreateOrConnectWithoutRestaurant_menusInput = {
-    where: restaurant_menu_itemsWhereUniqueInput
-    create: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput>
-  }
-
-  export type restaurant_menu_itemsCreateManyRestaurant_menusInputEnvelope = {
-    data: restaurant_menu_itemsCreateManyRestaurant_menusInput | restaurant_menu_itemsCreateManyRestaurant_menusInput[]
-    skipDuplicates?: boolean
-  }
-
-  export type restaurant_menu_sectionsCreateWithoutRestaurant_menusInput = {
-    id?: string
-    name: string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    created_at?: Date | string
-    restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurant_menu_sectionsInput
-  }
-
-  export type restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput = {
-    id?: string
-    name: string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    created_at?: Date | string
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurant_menu_sectionsInput
-  }
-
-  export type restaurant_menu_sectionsCreateOrConnectWithoutRestaurant_menusInput = {
-    where: restaurant_menu_sectionsWhereUniqueInput
-    create: XOR<restaurant_menu_sectionsCreateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput>
-  }
-
-  export type restaurant_menu_sectionsCreateManyRestaurant_menusInputEnvelope = {
-    data: restaurant_menu_sectionsCreateManyRestaurant_menusInput | restaurant_menu_sectionsCreateManyRestaurant_menusInput[]
-    skipDuplicates?: boolean
-  }
-
-  export type restaurantsCreateWithoutRestaurant_menusInput = {
+  export type restaurantsCreateWithoutRestaurant_menu_sectionsInput = {
     id?: string
     google_place_id: string
     name: string
@@ -355617,7 +353560,7 @@ export namespace Prisma {
     restaurant_social_accounts?: restaurant_social_accountsCreateNestedManyWithoutRestaurantsInput
   }
 
-  export type restaurantsUncheckedCreateWithoutRestaurant_menusInput = {
+  export type restaurantsUncheckedCreateWithoutRestaurant_menu_sectionsInput = {
     id?: string
     google_place_id: string
     name: string
@@ -355656,67 +353599,39 @@ export namespace Prisma {
     restaurant_social_accounts?: restaurant_social_accountsUncheckedCreateNestedManyWithoutRestaurantsInput
   }
 
-  export type restaurantsCreateOrConnectWithoutRestaurant_menusInput = {
+  export type restaurantsCreateOrConnectWithoutRestaurant_menu_sectionsInput = {
     where: restaurantsWhereUniqueInput
-    create: XOR<restaurantsCreateWithoutRestaurant_menusInput, restaurantsUncheckedCreateWithoutRestaurant_menusInput>
+    create: XOR<restaurantsCreateWithoutRestaurant_menu_sectionsInput, restaurantsUncheckedCreateWithoutRestaurant_menu_sectionsInput>
   }
 
-  export type restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menusInput = {
+  export type restaurant_menu_itemsUpsertWithWhereUniqueWithoutRestaurant_menu_sectionsInput = {
     where: restaurant_menu_itemsWhereUniqueInput
-    update: XOR<restaurant_menu_itemsUpdateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menusInput>
-    create: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menusInput>
+    update: XOR<restaurant_menu_itemsUpdateWithoutRestaurant_menu_sectionsInput, restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
+    create: XOR<restaurant_menu_itemsCreateWithoutRestaurant_menu_sectionsInput, restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menu_sectionsInput>
   }
 
-  export type restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menusInput = {
+  export type restaurant_menu_itemsUpdateWithWhereUniqueWithoutRestaurant_menu_sectionsInput = {
     where: restaurant_menu_itemsWhereUniqueInput
-    data: XOR<restaurant_menu_itemsUpdateWithoutRestaurant_menusInput, restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menusInput>
+    data: XOR<restaurant_menu_itemsUpdateWithoutRestaurant_menu_sectionsInput, restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
   }
 
-  export type restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menusInput = {
+  export type restaurant_menu_itemsUpdateManyWithWhereWithoutRestaurant_menu_sectionsInput = {
     where: restaurant_menu_itemsScalarWhereInput
-    data: XOR<restaurant_menu_itemsUpdateManyMutationInput, restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menusInput>
+    data: XOR<restaurant_menu_itemsUpdateManyMutationInput, restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsInput>
   }
 
-  export type restaurant_menu_sectionsUpsertWithWhereUniqueWithoutRestaurant_menusInput = {
-    where: restaurant_menu_sectionsWhereUniqueInput
-    update: XOR<restaurant_menu_sectionsUpdateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedUpdateWithoutRestaurant_menusInput>
-    create: XOR<restaurant_menu_sectionsCreateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedCreateWithoutRestaurant_menusInput>
-  }
-
-  export type restaurant_menu_sectionsUpdateWithWhereUniqueWithoutRestaurant_menusInput = {
-    where: restaurant_menu_sectionsWhereUniqueInput
-    data: XOR<restaurant_menu_sectionsUpdateWithoutRestaurant_menusInput, restaurant_menu_sectionsUncheckedUpdateWithoutRestaurant_menusInput>
-  }
-
-  export type restaurant_menu_sectionsUpdateManyWithWhereWithoutRestaurant_menusInput = {
-    where: restaurant_menu_sectionsScalarWhereInput
-    data: XOR<restaurant_menu_sectionsUpdateManyMutationInput, restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurant_menusInput>
-  }
-
-  export type restaurant_menu_sectionsScalarWhereInput = {
-    AND?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
-    OR?: restaurant_menu_sectionsScalarWhereInput[]
-    NOT?: restaurant_menu_sectionsScalarWhereInput | restaurant_menu_sectionsScalarWhereInput[]
-    id?: UuidFilter<"restaurant_menu_sections"> | string
-    menu_id?: UuidFilter<"restaurant_menu_sections"> | string
-    name?: StringFilter<"restaurant_menu_sections"> | string
-    translations?: JsonFilter<"restaurant_menu_sections">
-    sort_order?: IntFilter<"restaurant_menu_sections"> | number
-    created_at?: DateTimeFilter<"restaurant_menu_sections"> | Date | string
-  }
-
-  export type restaurantsUpsertWithoutRestaurant_menusInput = {
-    update: XOR<restaurantsUpdateWithoutRestaurant_menusInput, restaurantsUncheckedUpdateWithoutRestaurant_menusInput>
-    create: XOR<restaurantsCreateWithoutRestaurant_menusInput, restaurantsUncheckedCreateWithoutRestaurant_menusInput>
+  export type restaurantsUpsertWithoutRestaurant_menu_sectionsInput = {
+    update: XOR<restaurantsUpdateWithoutRestaurant_menu_sectionsInput, restaurantsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
+    create: XOR<restaurantsCreateWithoutRestaurant_menu_sectionsInput, restaurantsUncheckedCreateWithoutRestaurant_menu_sectionsInput>
     where?: restaurantsWhereInput
   }
 
-  export type restaurantsUpdateToOneWithWhereWithoutRestaurant_menusInput = {
+  export type restaurantsUpdateToOneWithWhereWithoutRestaurant_menu_sectionsInput = {
     where?: restaurantsWhereInput
-    data: XOR<restaurantsUpdateWithoutRestaurant_menusInput, restaurantsUncheckedUpdateWithoutRestaurant_menusInput>
+    data: XOR<restaurantsUpdateWithoutRestaurant_menu_sectionsInput, restaurantsUncheckedUpdateWithoutRestaurant_menu_sectionsInput>
   }
 
-  export type restaurantsUpdateWithoutRestaurant_menusInput = {
+  export type restaurantsUpdateWithoutRestaurant_menu_sectionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     google_place_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
@@ -355755,7 +353670,7 @@ export namespace Prisma {
     restaurant_social_accounts?: restaurant_social_accountsUpdateManyWithoutRestaurantsNestedInput
   }
 
-  export type restaurantsUncheckedUpdateWithoutRestaurant_menusInput = {
+  export type restaurantsUncheckedUpdateWithoutRestaurant_menu_sectionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     google_place_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
@@ -355824,7 +353739,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_profiles?: restaurant_profilesCreateNestedManyWithoutRestaurantsInput
@@ -355863,7 +353778,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_profiles?: restaurant_profilesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -355918,7 +353833,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_profiles?: restaurant_profilesUpdateManyWithoutRestaurantsNestedInput
@@ -355957,7 +353872,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_profiles?: restaurant_profilesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -355996,7 +353911,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -356035,7 +353950,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -356090,7 +354005,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -356129,7 +354044,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -371839,7 +369754,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -371878,7 +369793,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -372343,7 +370258,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -372382,7 +370297,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -373796,7 +371711,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -373835,7 +371750,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -374000,7 +371915,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -374039,7 +371954,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -374092,6 +372007,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateWithoutRestaurant_menu_item_optionsInput = {
     id?: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -374101,19 +372017,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -374122,7 +372040,6 @@ export namespace Prisma {
     courses?: coursesCreateNestedManyWithoutRestaurant_menu_itemsInput
     restaurant_menu_item_media?: restaurant_menu_item_mediaCreateNestedManyWithoutRestaurant_menu_itemsInput
     dish_categories?: dish_categoriesCreateNestedOneWithoutRestaurant_menu_itemsInput
-    restaurant_menus: restaurant_menusCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurants: restaurantsCreateNestedOneWithoutRestaurant_menu_itemsInput
     restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedOneWithoutRestaurant_menu_itemsInput
   }
@@ -374130,7 +372047,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedCreateWithoutRestaurant_menu_item_optionsInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -374141,19 +372058,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -374182,6 +372101,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateWithoutRestaurant_menu_item_optionsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -374191,19 +372111,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -374212,7 +372134,6 @@ export namespace Prisma {
     courses?: coursesUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
     dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
   }
@@ -374220,7 +372141,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_item_optionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -374231,19 +372152,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -374284,7 +372207,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
     restaurant_profiles?: restaurant_profilesCreateNestedManyWithoutRestaurantsInput
@@ -374323,7 +372246,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_profiles?: restaurant_profilesUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -374378,7 +372301,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
     restaurant_profiles?: restaurant_profilesUpdateManyWithoutRestaurantsNestedInput
@@ -374417,7 +372340,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_profiles?: restaurant_profilesUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -374568,7 +372491,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -374607,7 +372530,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -374786,7 +372709,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -374825,7 +372748,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -374894,7 +372817,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -374933,7 +372856,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -375004,7 +372927,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -375043,7 +372966,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -375529,7 +373452,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosCreateNestedManyWithoutRestaurantsInput
@@ -375568,7 +373491,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_links?: restaurant_linksUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedCreateNestedManyWithoutRestaurantsInput
-    restaurant_menus?: restaurant_menusUncheckedCreateNestedManyWithoutRestaurantsInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_news?: restaurant_newsUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedCreateNestedManyWithoutRestaurantsInput
     restaurant_photos?: restaurant_photosUncheckedCreateNestedManyWithoutRestaurantsInput
@@ -375623,7 +373546,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUpdateManyWithoutRestaurantsNestedInput
@@ -375662,7 +373585,7 @@ export namespace Prisma {
     restaurant_hours_exceptions?: restaurant_hours_exceptionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_links?: restaurant_linksUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsNestedInput
-    restaurant_menus?: restaurant_menusUncheckedUpdateManyWithoutRestaurantsNestedInput
+    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_news?: restaurant_newsUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_opening_hours?: restaurant_opening_hoursUncheckedUpdateManyWithoutRestaurantsNestedInput
     restaurant_photos?: restaurant_photosUncheckedUpdateManyWithoutRestaurantsNestedInput
@@ -375718,7 +373641,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsCreateManyDish_categoriesInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -375729,19 +373652,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     sort_order?: number
     deleted_at?: Date | string | null
     created_at?: Date | string
@@ -375886,6 +373811,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateWithoutDish_categoriesInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -375895,19 +373821,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -375916,7 +373844,6 @@ export namespace Prisma {
     courses?: coursesUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
   }
@@ -375924,7 +373851,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateWithoutDish_categoriesInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -375935,19 +373862,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -375961,7 +373890,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateManyWithoutDish_categoriesInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -375972,19 +373901,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -376296,6 +374227,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaCreateManyDish_mediaInput = {
     menu_item_id: string
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -376839,6 +374771,7 @@ export namespace Prisma {
   }
 
   export type restaurant_menu_item_mediaUpdateWithoutDish_mediaInput = {
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -376847,6 +374780,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaUncheckedUpdateWithoutDish_mediaInput = {
     menu_item_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -376854,6 +374788,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaUncheckedUpdateManyWithoutDish_mediaInput = {
     menu_item_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -377487,7 +375422,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsCreateManyRestaurantsInput = {
     id?: string
-    menu_id: string
+    owner_store_id: string
     section_id?: string | null
     name: string
     description?: string | null
@@ -377498,19 +375433,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -377519,22 +375456,14 @@ export namespace Prisma {
     lock_no?: number
   }
 
-  export type restaurant_menusCreateManyRestaurantsInput = {
+  export type restaurant_menu_sectionsCreateManyRestaurantsInput = {
     id?: string
     owner_store_id: string
     name: string
-    kind?: string
-    description?: string | null
-    is_published?: boolean
-    publish_at?: Date | string | null
-    valid_from?: Date | string | null
-    valid_until?: Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: number
-    deleted_at?: Date | string | null
     created_at?: Date | string
     updated_at?: Date | string
-    lock_no?: number
   }
 
   export type restaurant_newsCreateManyRestaurantsInput = {
@@ -378326,6 +376255,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateWithoutRestaurantsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -378335,19 +376265,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -378357,13 +376289,12 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
     dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
   }
 
   export type restaurant_menu_itemsUncheckedUpdateWithoutRestaurantsInput = {
     id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -378374,19 +376305,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -378400,7 +376333,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurantsInput = {
     id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     section_id?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
@@ -378411,19 +376344,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -378432,62 +376367,36 @@ export namespace Prisma {
     lock_no?: IntFieldUpdateOperationsInput | number
   }
 
-  export type restaurant_menusUpdateWithoutRestaurantsInput = {
+  export type restaurant_menu_sectionsUpdateWithoutRestaurantsInput = {
     id?: StringFieldUpdateOperationsInput | string
     owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurant_menusNestedInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUpdateManyWithoutRestaurant_menusNestedInput
+    restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurant_menu_sectionsNestedInput
   }
 
-  export type restaurant_menusUncheckedUpdateWithoutRestaurantsInput = {
+  export type restaurant_menu_sectionsUncheckedUpdateWithoutRestaurantsInput = {
     id?: StringFieldUpdateOperationsInput | string
     owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menusNestedInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurant_menusNestedInput
+    restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsNestedInput
   }
 
-  export type restaurant_menusUncheckedUpdateManyWithoutRestaurantsInput = {
+  export type restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurantsInput = {
     id?: StringFieldUpdateOperationsInput | string
     owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
-    kind?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    is_published?: BoolFieldUpdateOperationsInput | boolean
-    publish_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    valid_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     translations?: JsonNullValueInput | InputJsonValue
     sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
   }
 
   export type restaurant_newsUpdateWithoutRestaurantsInput = {
@@ -390582,6 +388491,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaCreateManyRestaurant_menu_itemsInput = {
     dish_media_id: string
+    kind: string
     sort_order?: number
     linked_by: string
     created_at?: Date | string
@@ -390694,6 +388604,7 @@ export namespace Prisma {
   }
 
   export type restaurant_menu_item_mediaUpdateWithoutRestaurant_menu_itemsInput = {
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -390702,6 +388613,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaUncheckedUpdateWithoutRestaurant_menu_itemsInput = {
     dish_media_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -390709,6 +388621,7 @@ export namespace Prisma {
 
   export type restaurant_menu_item_mediaUncheckedUpdateManyWithoutRestaurant_menu_itemsInput = {
     dish_media_id?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
     sort_order?: IntFieldUpdateOperationsInput | number
     linked_by?: StringFieldUpdateOperationsInput | string
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -390747,7 +388660,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsCreateManyRestaurant_menu_sectionsInput = {
     id?: string
     restaurant_id: string
-    menu_id: string
+    owner_store_id: string
     name: string
     description?: string | null
     price_amount?: bigint | number | null
@@ -390757,19 +388670,21 @@ export namespace Prisma {
     price_includes_tax?: boolean
     is_alcohol?: boolean
     price_note?: string | null
-    image_path?: string | null
     allergen_status?: string
     allergens?: restaurant_menu_itemsCreateallergensInput | string[]
     may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
     allergen_checked_at?: Date | string | null
     labels?: restaurant_menu_itemsCreatelabelsInput | string[]
     is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
+    is_published?: boolean
+    listed_from?: Date | string | null
+    listed_until?: Date | string | null
+    serving_slots?: restaurant_menu_itemsCreateserving_slotsInput | string[]
     serve_from_minute?: number | null
     serve_until_minute?: number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: boolean
+    sold_out_on?: Date | string | null
     dish_category_id?: string | null
     sort_order?: number
     deleted_at?: Date | string | null
@@ -390780,6 +388695,7 @@ export namespace Prisma {
 
   export type restaurant_menu_itemsUpdateWithoutRestaurant_menu_sectionsInput = {
     id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -390789,19 +388705,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -390811,14 +388729,13 @@ export namespace Prisma {
     restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
     restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
     dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menus?: restaurant_menusUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
     restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
   }
 
   export type restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menu_sectionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -390828,19 +388745,21 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -390855,7 +388774,7 @@ export namespace Prisma {
   export type restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     restaurant_id?: StringFieldUpdateOperationsInput | string
-    menu_id?: StringFieldUpdateOperationsInput | string
+    owner_store_id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
@@ -390865,201 +388784,27 @@ export namespace Prisma {
     price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
     is_alcohol?: BoolFieldUpdateOperationsInput | boolean
     price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
     allergen_status?: StringFieldUpdateOperationsInput | string
     allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
     may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
     allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
     is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
+    is_published?: BoolFieldUpdateOperationsInput | boolean
+    listed_from?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    listed_until?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    serving_slots?: restaurant_menu_itemsUpdateserving_slotsInput | string[]
     serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
     serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
     translations?: JsonNullValueInput | InputJsonValue
+    is_available?: BoolFieldUpdateOperationsInput | boolean
+    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
     sort_order?: IntFieldUpdateOperationsInput | number
     deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
     lock_no?: IntFieldUpdateOperationsInput | number
-  }
-
-  export type restaurant_menu_itemsCreateManyRestaurant_menusInput = {
-    id?: string
-    restaurant_id: string
-    section_id?: string | null
-    name: string
-    description?: string | null
-    price_amount?: bigint | number | null
-    takeout_price_amount?: bigint | number | null
-    delivery_price_amount?: bigint | number | null
-    price_currency?: string
-    price_includes_tax?: boolean
-    is_alcohol?: boolean
-    price_note?: string | null
-    image_path?: string | null
-    allergen_status?: string
-    allergens?: restaurant_menu_itemsCreateallergensInput | string[]
-    may_contain?: restaurant_menu_itemsCreatemay_containInput | string[]
-    allergen_checked_at?: Date | string | null
-    labels?: restaurant_menu_itemsCreatelabelsInput | string[]
-    is_signature?: boolean
-    is_available?: boolean
-    sold_out_on?: Date | string | null
-    is_hidden?: boolean
-    serve_from_minute?: number | null
-    serve_until_minute?: number | null
-    translations?: JsonNullValueInput | InputJsonValue
-    dish_category_id?: string | null
-    sort_order?: number
-    deleted_at?: Date | string | null
-    created_at?: Date | string
-    updated_at?: Date | string
-    lock_no?: number
-  }
-
-  export type restaurant_menu_sectionsCreateManyRestaurant_menusInput = {
-    id?: string
-    name: string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: number
-    created_at?: Date | string
-  }
-
-  export type restaurant_menu_itemsUpdateWithoutRestaurant_menusInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    takeout_price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    delivery_price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    price_currency?: StringFieldUpdateOperationsInput | string
-    price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
-    is_alcohol?: BoolFieldUpdateOperationsInput | boolean
-    price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
-    allergen_status?: StringFieldUpdateOperationsInput | string
-    allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
-    may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
-    allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
-    is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
-    serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
-    serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    courses?: coursesUpdateManyWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menu_item_media?: restaurant_menu_item_mediaUpdateManyWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menu_item_options?: restaurant_menu_item_optionsUpdateManyWithoutRestaurant_menu_itemsNestedInput
-    dish_categories?: dish_categoriesUpdateOneWithoutRestaurant_menu_itemsNestedInput
-    restaurants?: restaurantsUpdateOneRequiredWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menu_sections?: restaurant_menu_sectionsUpdateOneWithoutRestaurant_menu_itemsNestedInput
-  }
-
-  export type restaurant_menu_itemsUncheckedUpdateWithoutRestaurant_menusInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    restaurant_id?: StringFieldUpdateOperationsInput | string
-    section_id?: NullableStringFieldUpdateOperationsInput | string | null
-    name?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    takeout_price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    delivery_price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    price_currency?: StringFieldUpdateOperationsInput | string
-    price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
-    is_alcohol?: BoolFieldUpdateOperationsInput | boolean
-    price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
-    allergen_status?: StringFieldUpdateOperationsInput | string
-    allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
-    may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
-    allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
-    is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
-    serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
-    serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
-    translations?: JsonNullValueInput | InputJsonValue
-    dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-    courses?: coursesUncheckedUpdateManyWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menu_item_media?: restaurant_menu_item_mediaUncheckedUpdateManyWithoutRestaurant_menu_itemsNestedInput
-    restaurant_menu_item_options?: restaurant_menu_item_optionsUncheckedUpdateManyWithoutRestaurant_menu_itemsNestedInput
-  }
-
-  export type restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menusInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    restaurant_id?: StringFieldUpdateOperationsInput | string
-    section_id?: NullableStringFieldUpdateOperationsInput | string | null
-    name?: StringFieldUpdateOperationsInput | string
-    description?: NullableStringFieldUpdateOperationsInput | string | null
-    price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    takeout_price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    delivery_price_amount?: NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-    price_currency?: StringFieldUpdateOperationsInput | string
-    price_includes_tax?: BoolFieldUpdateOperationsInput | boolean
-    is_alcohol?: BoolFieldUpdateOperationsInput | boolean
-    price_note?: NullableStringFieldUpdateOperationsInput | string | null
-    image_path?: NullableStringFieldUpdateOperationsInput | string | null
-    allergen_status?: StringFieldUpdateOperationsInput | string
-    allergens?: restaurant_menu_itemsUpdateallergensInput | string[]
-    may_contain?: restaurant_menu_itemsUpdatemay_containInput | string[]
-    allergen_checked_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    labels?: restaurant_menu_itemsUpdatelabelsInput | string[]
-    is_signature?: BoolFieldUpdateOperationsInput | boolean
-    is_available?: BoolFieldUpdateOperationsInput | boolean
-    sold_out_on?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    is_hidden?: BoolFieldUpdateOperationsInput | boolean
-    serve_from_minute?: NullableIntFieldUpdateOperationsInput | number | null
-    serve_until_minute?: NullableIntFieldUpdateOperationsInput | number | null
-    translations?: JsonNullValueInput | InputJsonValue
-    dish_category_id?: NullableStringFieldUpdateOperationsInput | string | null
-    sort_order?: IntFieldUpdateOperationsInput | number
-    deleted_at?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    lock_no?: IntFieldUpdateOperationsInput | number
-  }
-
-  export type restaurant_menu_sectionsUpdateWithoutRestaurant_menusInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    restaurant_menu_items?: restaurant_menu_itemsUpdateManyWithoutRestaurant_menu_sectionsNestedInput
-  }
-
-  export type restaurant_menu_sectionsUncheckedUpdateWithoutRestaurant_menusInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
-    restaurant_menu_items?: restaurant_menu_itemsUncheckedUpdateManyWithoutRestaurant_menu_sectionsNestedInput
-  }
-
-  export type restaurant_menu_sectionsUncheckedUpdateManyWithoutRestaurant_menusInput = {
-    id?: StringFieldUpdateOperationsInput | string
-    name?: StringFieldUpdateOperationsInput | string
-    translations?: JsonNullValueInput | InputJsonValue
-    sort_order?: IntFieldUpdateOperationsInput | number
-    created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type paymentsCreateManyAccountsInput = {
