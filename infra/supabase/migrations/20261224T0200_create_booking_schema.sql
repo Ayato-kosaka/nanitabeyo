@@ -713,9 +713,15 @@ CREATE TABLE IF NOT EXISTS booking.declined_requests (
   -- 代わりに案内した時刻や系列店と、それで決まったか
   offered        jsonb NOT NULL DEFAULT '[]'::jsonb,
   recovered_reservation_id uuid NULL REFERENCES booking.reservations(id) ON DELETE SET NULL,
+  -- #2303 スタッフが記録したお断りの、対応 1 件の ID。予約の登録画面が新しい予約に付ける ID と同じ値で、
+  -- 同じ対応を 2 回数えないためと、記録の取り消しに使う。ネット予約などの自動の記録は NULL
+  request_id     uuid NULL,
   created_at     timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE booking.declined_requests ADD COLUMN IF NOT EXISTS request_id uuid NULL;
 CREATE INDEX IF NOT EXISTS idx_booking_declined_requests_store ON booking.declined_requests (store_id, service_date);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_booking_declined_requests_request
+  ON booking.declined_requests (store_id, request_id) WHERE request_id IS NOT NULL;
 
 -- 担当の卓。フロアの色分けと、だれが見るかに使う
 CREATE TABLE IF NOT EXISTS booking.staff_sections (

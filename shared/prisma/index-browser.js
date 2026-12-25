@@ -968,6 +968,7 @@ exports.Prisma.Declined_requestsScalarFieldEnum = {
   reason: 'reason',
   offered: 'offered',
   recovered_reservation_id: 'recovered_reservation_id',
+  request_id: 'request_id',
   created_at: 'created_at'
 };
 
