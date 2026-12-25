@@ -5,6 +5,10 @@ import type {
   MarketingConsentInput,
   UpdateGuestInput,
 } from '@shared/contracts/guests';
+import {
+  GUEST_PROFILE_FIELDS,
+  hiddenFieldsOf,
+} from '@shared/domain/guestFields';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import {
   AuditService,
@@ -33,8 +37,6 @@ const COLUMN_OF = {
   isVip: 'is_vip',
 } as const;
 type Field = keyof typeof COLUMN_OF;
-const SENSITIVE: readonly Field[] = ['allergies', 'preferences', 'note'];
-const CONTACT: readonly Field[] = ['phoneE164', 'email'];
 
 /** #2194 顧客を足す・直す・まとめる・分ける・受付を停止する */
 @Injectable()
@@ -243,12 +245,11 @@ export class GuestChangesService {
     { permissions }: StoreContext,
     fields: readonly Field[],
   ) {
-    const touches = (hidden: readonly Field[]) =>
-      fields.some((field) => hidden.includes(field));
-    if (
-      (touches(SENSITIVE) && !permissions.has('guest:read_sensitive')) ||
-      (touches(CONTACT) && !permissions.has('guest:read_contact'))
-    ) {
+    const hidden: readonly string[] = hiddenFieldsOf(
+      GUEST_PROFILE_FIELDS,
+      permissions,
+    );
+    if (fields.some((field) => hidden.includes(field))) {
       throw forbidden('PERMISSION_DENIED');
     }
   }

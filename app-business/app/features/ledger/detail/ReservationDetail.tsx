@@ -294,6 +294,7 @@ function ContentSection({
 	const shared = useT(ledgerMessages);
 	const booking = useT(bookingMessages);
 	const { can } = useStore();
+	const canSeeNotes = can("guest:read_sensitive");
 	const { draft, change } = edit;
 	if (!canWrite) {
 		const courses = (state.courseLines[row.id] ?? []).map((line) => `${line.name} × ${line.quantity}`).join("、");
@@ -324,23 +325,25 @@ function ContentSection({
 							change({
 								guestId: guest.id,
 								name: guest.name,
-								allergies: [...new Set([...draft.allergies, ...guest.allergies])],
+								...(canSeeNotes && { allergies: [...new Set([...draft.allergies, ...guest.allergies])] }),
 							})
 						}
 						errors={{ phone: edit.phoneError }}
 						isPassive
 					/>
 				)}
-				<Field label={booking("allergy")} hint={booking("allergyNone")}>
-					<WordPicker
-						label={booking("allergy")}
-						common={COMMON_ALLERGENS}
-						value={draft.allergies}
-						onChange={(allergies) => change({ allergies })}
-						otherLabel={booking("otherAllergy")}
-					/>
-				</Field>
-				<DetailFields state={state} draft={draft} onChange={change} />
+				{canSeeNotes && (
+					<Field label={booking("allergy")} hint={booking("allergyNone")}>
+						<WordPicker
+							label={booking("allergy")}
+							common={COMMON_ALLERGENS}
+							value={draft.allergies}
+							onChange={(allergies) => change({ allergies })}
+							otherLabel={booking("otherAllergy")}
+						/>
+					</Field>
+				)}
+				<DetailFields state={state} draft={draft} onChange={change} isNotesHidden={!canSeeNotes} />
 			</div>
 		</Section>
 	);

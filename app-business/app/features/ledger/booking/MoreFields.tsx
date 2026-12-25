@@ -51,7 +51,8 @@ export function MoreFields({ isOpen: isInitiallyOpen = false, ...props }: Props 
 	);
 }
 
-export function DetailFields({ state, draft, onChange }: Props) {
+/** `isNotesHidden`: 閲覧の権限がない要望・メモの欄を出さない。空欄に見えると、登録済みの内容を上書きする */
+export function DetailFields({ state, draft, onChange, isNotesHidden = false }: Props & { isNotesHidden?: boolean }) {
 	const t = useT(bookingMessages);
 	const seatTypes = [...state.seatTypes].sort((a, b) => a.sortOrder - b.sortOrder);
 	return (
@@ -82,12 +83,16 @@ export function DetailFields({ state, draft, onChange }: Props) {
 			<Field label={t("occasion")} hint={t("occasionHint")}>
 				<Input value={draft.occasion} onChange={(event) => onChange({ occasion: event.target.value })} />
 			</Field>
-			<Field label={t("request")}>
-				<Textarea value={draft.guestRequest} onChange={(event) => onChange({ guestRequest: event.target.value })} />
-			</Field>
-			<Field label={t("staffNote")} hint={t("staffNoteHint")}>
-				<Textarea value={draft.staffNote} onChange={(event) => onChange({ staffNote: event.target.value })} />
-			</Field>
+			{!isNotesHidden && (
+				<>
+					<Field label={t("request")}>
+						<Textarea value={draft.guestRequest} onChange={(event) => onChange({ guestRequest: event.target.value })} />
+					</Field>
+					<Field label={t("staffNote")} hint={t("staffNoteHint")}>
+						<Textarea value={draft.staffNote} onChange={(event) => onChange({ staffNote: event.target.value })} />
+					</Field>
+				</>
+			)}
 			<Field label={t("tags")}>
 				<WordPicker
 					label={t("tags")}

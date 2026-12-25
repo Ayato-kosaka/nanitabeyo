@@ -202,6 +202,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"ai_connection.created": "AI サービスとの接続を許可しました",
 	"ai_connection.revoked": "AI サービスとの接続を解除しました",
 	"guest.contact_viewed": "お客様の連絡先を閲覧しました",
+	"guest.notes_viewed": "お客様のアレルギー・メモを閲覧しました",
 };
 const NOUNS: Readonly<Record<string, string>> = {
 	organization: "会社の情報",

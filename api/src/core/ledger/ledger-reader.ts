@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { ChangesPage, Snapshot } from '@shared/contracts/ledger';
 import {
+  hiddenFieldsOf,
+  RESERVATION_GUEST_FIELDS,
+} from '@shared/domain/guestFields';
+import {
   type CourseLine,
   LOST_FIELD,
   type LedgerEvent,
@@ -183,25 +187,16 @@ const page = (
 
 type Guest = Partial<Reservation> & Partial<WaitlistEntry>;
 
+/** 見せない項目の代わりの値。ここに無い項目は null */
+const EMPTY: Guest = { allergies: [], answers: {}, riskFlags: [] };
 /** この人に見せない項目と、その代わりの値。PIN を入れる前の共用端末は連絡先もアレルギーも見えない */
 function hiddenFields(permissions: Permissions): Guest {
-  return {
-    ...(permissions.has('guest:read')
-      ? {}
-      : { guestId: null, guestName: null }),
-    ...(permissions.has('guest:read_contact')
-      ? {}
-      : { guestPhoneE164: null, guestEmail: null }),
-    ...(permissions.has('guest:read_sensitive')
-      ? {}
-      : {
-          allergies: [],
-          guestRequest: null,
-          staffNote: null,
-          answers: {},
-          riskFlags: [],
-        }),
-  } as Guest;
+  return Object.fromEntries(
+    hiddenFieldsOf(RESERVATION_GUEST_FIELDS, permissions).map((field) => [
+      field,
+      EMPTY[field] ?? null,
+    ]),
+  );
 }
 
 function hide<T extends object>(row: T, hidden: Guest): T {

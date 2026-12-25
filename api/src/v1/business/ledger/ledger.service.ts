@@ -6,7 +6,14 @@ import type {
   MutationsResult,
   UnreadableMutation,
 } from '@shared/contracts/ledger';
-import { permissionFor } from '@shared/domain/ledger/commands';
+import {
+  hiddenFieldsOf,
+  RESERVATION_GUEST_FIELDS,
+} from '@shared/domain/guestFields';
+import {
+  type LedgerCommand,
+  permissionFor,
+} from '@shared/domain/ledger/commands';
 import type { BusinessPermission } from '@shared/domain/permissions';
 import {
   type ActorContext,
@@ -30,6 +37,16 @@ const refused = (mutationId: string, code: MutationCode): MutationOutcome => ({
   warnings: [],
   seq: null,
 });
+
+/** 閲覧できない項目の変更か。登録のときは元の値が無いため、対象にしない */
+const changesHidden = (
+  command: LedgerCommand,
+  permissions: ReadonlySet<BusinessPermission>,
+): boolean =>
+  command.type === 'reservation.update' &&
+  hiddenFieldsOf(RESERVATION_GUEST_FIELDS, permissions).some(
+    (field) => field in command.changes,
+  );
 
 type Operator = {
   actor: ActorContext;
@@ -79,6 +96,9 @@ export class LedgerService {
       !(await this.isApproved(store, permission))
     ) {
       // 記録に残さない。権限が戻ってから送り直せば通る
+      return refused(mutationId, 'forbidden');
+    }
+    if (changesHidden(command, operator.permissions)) {
       return refused(mutationId, 'forbidden');
     }
     const { isRepeat: _isRepeat, ...result } = await this.writer.write({
