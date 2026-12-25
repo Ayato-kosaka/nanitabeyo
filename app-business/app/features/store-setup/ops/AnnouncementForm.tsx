@@ -12,10 +12,10 @@ import {
 	Field,
 	FormStack,
 	IconButton,
+	Input,
 	RadioList,
 	showToast,
 	Textarea,
-	TextInput,
 	useDebounced,
 } from "../../../ui";
 import { useSettingsSend } from "../api";
@@ -81,7 +81,7 @@ export function AnnouncementForm() {
 			<FormError text={error} />
 			<FormStack>
 				<Field label={t("name")} error={missing.title}>
-					<TextInput value={title} maxLength={60} onChange={(event) => setTitle(event.target.value)} />
+					<Input value={title} maxLength={60} onChange={(event) => setTitle(event.target.value)} />
 				</Field>
 				<Field label={t("body")} hint={t("bodyHint")} error={missing.body}>
 					<Textarea rows={6} value={body} maxLength={1000} onChange={(event) => setBody(event.target.value)} />

@@ -1,10 +1,10 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
-import type { LedgerReason, LedgerReasonCode } from "@shared/domain/ledger/reasons";
+import type { LedgerReasonCode } from "@shared/domain/ledger/reasons";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import type { ReservationAction } from "@shared/domain/reservationStatus";
 import { useCallback, useMemo } from "react";
 import { useT } from "../../lib/i18n";
-import { useNow } from "../../offline";
+import { type RefusalReason, useNow } from "../../offline";
 import { actionMessages } from "../../offline/commandText";
 import { ledgerMessages } from "./messages";
 import { tableNames } from "./tableSet";
@@ -17,7 +17,7 @@ export const needsTable = (state: LedgerState, reservation: Reservation) =>
 	(state.seats[reservation.id] ?? []).length === 0;
 
 /** 予約の卓ではお通しできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用不可など） */
-const TABLE_REASONS: ReadonlySet<LedgerReasonCode> = new Set([
+const TABLE_REASONS: ReadonlySet<RefusalReason["code"]> = new Set<LedgerReasonCode>([
 	"table_occupied",
 	"table_blocked",
 	"table_inactive",
@@ -29,7 +29,7 @@ const TABLE_REASONS: ReadonlySet<LedgerReasonCode> = new Set([
 export function useAnotherTable() {
 	const t = useT(ledgerMessages);
 	return useCallback(
-		(key: ReservationAction, onPress: () => void) => (_: LedgerCommand, reason: LedgerReason) =>
+		(key: ReservationAction, onPress: () => void) => (_: LedgerCommand, reason: RefusalReason) =>
 			key === "seat" && TABLE_REASONS.has(reason.code) ? { label: t("pickTable"), onPress } : null,
 		[t],
 	);
