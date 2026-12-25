@@ -8,6 +8,8 @@ import { expect, NETWORK_NOISE, test } from "../support/test";
 const isShooting = !!process.env.SHOTS;
 const root = `/app/${STORE_ID}`;
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();
+/** 顧客の画面の「その他」。スマートフォンでは下の移動にも同じ名前のボタンがあり、画面の内容より先に出る */
+const openMore = (page: Page) => page.getByRole("main").getByRole("button", { name: "その他", exact: true }).click();
 /** 表はスマホ用の並びも持っていて、片方は隠れている */
 const seen = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
 async function inspect(page: Page, project: string, shot: string) {
@@ -181,7 +183,7 @@ test("統合・受付の停止・個人情報の削除は、内容を確かめ�
 	await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "統合する" }).click();
 	await expect.poll(() => sent.at(-1)?.path).toBe(`/guests/${GUEST_ID}/merge`);
 
-	await press(page, "その他");
+	await openMore(page);
 	await page.getByRole("menuitem", { name: "受付を停止する" }).click();
 	await press(page, "停止する");
 	await expect(page.getByText("理由を入力してください")).toBeVisible();
@@ -190,7 +192,7 @@ test("統合・受付の停止・個人情報の削除は、内容を確かめ�
 	await press(page, "停止する");
 	await expect.poll(() => sent.at(-1)?.body).toEqual({ isBlocked: true, reason: "無断キャンセルが続いたため" });
 
-	await press(page, "その他");
+	await openMore(page);
 	await page.getByRole("menuitem", { name: "個人情報を削除する" }).click();
 	await press(page, "削除する");
 	await expect(page.getByText("名前が一致しません")).toBeVisible();
@@ -284,7 +286,7 @@ test("重複の可能性: 選んだ人を、来店の多い人へ順に統合す
 test("削除の依頼とお知らせの停止を、申し出の方法と一緒に記録する", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "one" });
 	await page.goto(`${root}/guests/${GUEST_ID}`);
-	await press(page, "その他");
+	await openMore(page);
 	await page.getByRole("menuitem", { name: "削除の依頼を受け付ける" }).click();
 	await inspect(page, info.project.name, "guest-erase-request");
 	await page.getByRole("radio", { name: "メール" }).click();
