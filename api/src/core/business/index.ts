@@ -22,5 +22,6 @@ export {
   ThrottleAuth,
   ThrottleGuest,
   ThrottleGuestWrite,
+  ThrottlePublicAuth,
 } from './throttle';
 export * from './zod-validation.pipe';

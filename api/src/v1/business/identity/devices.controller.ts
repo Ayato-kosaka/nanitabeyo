@@ -40,6 +40,7 @@ import {
   RequireDevice,
   type StoreContext,
   ThrottleAuth,
+  ThrottlePublicAuth,
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
@@ -61,7 +62,7 @@ export class DevicesController {
   ) {}
 
   @Post('devices/claim')
-  @ThrottleAuth()
+  @ThrottlePublicAuth()
   @PublicBusinessRoute('まだ鍵を持たない端末が、登録コードだけで通る')
   claim(
     @ZodBody(claimDeviceInput) input: z.output<typeof claimDeviceInput>,

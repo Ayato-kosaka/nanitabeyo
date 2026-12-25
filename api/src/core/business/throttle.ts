@@ -46,7 +46,7 @@ export class GuestThrottlerGuard extends ClientThrottlerGuard {
   }
 }
 
-/** 鍵があれば鍵ごと、無ければ相手の IP ごとに数える */
+/** 認証情報があれば認証情報ごと、無ければ相手の IP ごとに数える。認証情報を確かめたあとに数えるエンドポイントにだけ使う */
 function clientKey(request: Request): string {
   const authorization = request.headers.authorization;
   return authorization
@@ -86,9 +86,14 @@ export const ThrottleGuest = () => limited(60, 60, GuestThrottlerGuard);
 /** 客の予約の確定・待ちの登録など、書き込む口 */
 export const ThrottleGuestWrite = () => limited(10, 60, GuestThrottlerGuard);
 /**
- * #2281 AI サービスからの接続。同じ AI サービスの利用者は、全員が同じ IP アドレスから届く。
- * 1 人ごとの上限は、道具の側（連絡先・接続ごと）で別に数える
+ * #2281 AI サービスからの接続。同じ AI サービスの利用者は、全員が同じ IP アドレスから届くため、上限を大きく取る。
+ * 1 人ごと・1 接続ごとの上限は、道具の側（mcp/server/rate-limits.ts）で別に数える。
+ *
+ * 認証情報を確かめる前に数えるため、IP ごとに数える。Authorization の値で分けると、値を毎回変えるだけで上限を回避できる
  */
-export const ThrottleAiService = () => limited(600, 60);
+export const ThrottleAiService = (limit = 600) =>
+  limited(limit, 60, GuestThrottlerGuard);
 /** PIN・確認コード・招待の受諾など、当てられては困る口 */
 export const ThrottleAuth = () => limited(20, 60);
+/** 認証情報なしで受け付けるもの（端末の登録コード・招待の確認・起動用の値の引き換え）。IP ごとに数える */
+export const ThrottlePublicAuth = () => limited(20, 60, GuestThrottlerGuard);

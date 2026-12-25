@@ -266,6 +266,22 @@ describe('二段階', () => {
 });
 
 describe('共用端末の登録と名簿', () => {
+  it('登録コードの総当たりは、Authorization を毎回変えても制限する', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 22; i++) {
+      const caller = api.caller({
+        authorization: `Bearer changed-${i}`,
+        'x-forwarded-for': '203.0.117.1',
+      });
+      const { status } = await caller('post', '/v1/business/devices/claim', {
+        code: 'ABCD-2345',
+      });
+      statuses.push(status);
+    }
+    expect(statuses.slice(0, 20)).not.toContain(429);
+    expect(statuses.slice(20)).toEqual([429, 429]);
+  });
+
   it('コードを出す → 端末で打つ → 使える。コードは 1 回だけ', async () => {
     const store = await createTestStore(api);
     const issued = await store.manager.call<DeviceCode>(
