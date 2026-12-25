@@ -48,7 +48,9 @@ test("切れている間は締められず、理由が見える", async ({ page,
 	await expect(page.getByRole("button", { name: "この配席で確定する" })).toBeEnabled({ timeout: 20_000 });
 	store.isCut = true;
 	await context.setOffline(true);
-	await expect(page.getByText("オフラインの場合は、配席を確定できません。接続が回復してから操作してください。").first()).toBeVisible({ timeout: 20_000 });
+	await expect(
+		page.getByText("オフラインの場合は、配席を確定できません。接続が回復してから操作してください。").first(),
+	).toBeVisible({ timeout: 20_000 });
 });
 
 test("ホームで 未到着の組を着席にすると、要対応から消える", async ({ page }) => {

@@ -54,10 +54,7 @@ export function FilterButton({
 	isSet?: boolean;
 }) {
 	return (
-		<button
-			type="button"
-			{...rest}
-			className={cx(filterButton, isSet && "border-link! bg-filter-on!", className)}>
+		<button type="button" {...rest} className={cx(filterButton, isSet && "border-link! bg-filter-on!", className)}>
 			{label && <span className="text-ink-3">{label}:</span>}
 			<span className="font-medium text-ink-2">{value}</span>
 			<ChevronDown aria-hidden className="ml-0.5 size-3.5 text-ink-3" strokeWidth={1.75} />

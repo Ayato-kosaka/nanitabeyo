@@ -186,7 +186,7 @@ test("統合・受付の停止・個人情報の削除は、内容を確かめ�
 	await openMore(page);
 	await page.getByRole("menuitem", { name: "予約の受付を停止する" }).click();
 	await press(page, "停止する");
-	await expect(page.getByText("ダウンロードの理由を入力してください")).toBeVisible();
+	await expect(page.getByText("理由を入力してください")).toBeVisible();
 	await inspect(page, info.project.name, "guest-block");
 	await page.getByLabel("理由").fill("無断キャンセルが続いたため");
 	await press(page, "停止する");

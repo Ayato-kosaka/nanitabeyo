@@ -182,7 +182,11 @@ function LinesPanel({
 				rows.length > 0 && (
 					<>
 						<span>{t("fetched", { time: formatTime(nowMs, state.timeZone, 24) })}</span>
-						<span>{t("range", { shown: rows.length, n: lines.length })}</span>
+						<span>
+							{rows.length < lines.length
+								? t("range", { shown: rows.length, n: lines.length })
+								: t("whole", { n: lines.length })}
+						</span>
 					</>
 				)
 			}>

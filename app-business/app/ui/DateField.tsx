@@ -167,6 +167,14 @@ export function DateField({
 						align="start"
 						sideOffset={6}
 						collisionPadding={12}
+						onOpenAutoFocus={(event) => {
+							const day = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
+								"[data-date][tabindex='0']:enabled",
+							);
+							if (!day) return;
+							event.preventDefault();
+							day.focus();
+						}}
 						className="z-50 w-[340px] rounded-l border border-line bg-surface p-3 shadow-e2">
 						<MonthGrid
 							value={value}

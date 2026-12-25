@@ -18,8 +18,7 @@ export function HoursPanel({ state, isToday }: { state: LedgerState; isToday: bo
 	const [unit, setUnit] = useState<Unit>("people");
 	const { timeZone, settings } = state;
 	const load = useMemo(
-		() =>
-			hoursOf(state, (ms) => Math.floor(toServiceTime(new Date(ms), timeZone, settings.dayEndHour).minute / 60)),
+		() => hoursOf(state, (ms) => Math.floor(toServiceTime(new Date(ms), timeZone, settings.dayEndHour).minute / 60)),
 		[state, timeZone, settings.dayEndHour],
 	);
 	const periods = useMemo(() => periodsOf(state), [state]);
@@ -80,7 +79,17 @@ export function HoursPanel({ state, isToday }: { state: LedgerState; isToday: bo
 }
 
 /** 棒グラフ。目盛線は横だけ。値は最大の棒と、指した棒に出す。読み上げには表を渡す */
-function Bars({ label, hours, unit, suffix }: { label: string; hours: readonly HourLoad[]; unit: Unit; suffix: string }) {
+function Bars({
+	label,
+	hours,
+	unit,
+	suffix,
+}: {
+	label: string;
+	hours: readonly HourLoad[];
+	unit: Unit;
+	suffix: string;
+}) {
 	const t = useT(homeMessages);
 	const values = hours.map((hour) => hour[unit]);
 	const max = Math.max(...values);
@@ -124,17 +133,16 @@ function Bars({ label, hours, unit, suffix }: { label: string; hours: readonly H
 								)}>
 								{hour[unit]}
 							</span>
-							<span
-								style={{ height: `${(hour[unit] / top) * 100}%` }}
-								className="w-2.5 rounded-t-[2px] bg-(--chart)"
-							/>
+							<span style={{ height: `${(hour[unit] / top) * 100}%` }} className="w-2.5 rounded-t-[2px] bg-(--chart)" />
 						</div>
 					))}
 				</div>
 			</div>
 			<div aria-hidden className="mt-2 ml-7 flex">
 				{hours.map((hour) => (
-					<span key={hour.hour} className="min-w-0 flex-1 text-center text-badge leading-4 whitespace-nowrap text-ink-3">
+					<span
+						key={hour.hour}
+						className="min-w-0 flex-1 text-center text-badge leading-4 whitespace-nowrap text-ink-3">
 						{t("hour", { n: String(hour.hour) })}
 					</span>
 				))}

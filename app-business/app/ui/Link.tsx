@@ -18,7 +18,7 @@ export function TextLink({
 		<Link
 			to={to}
 			className={cx(
-				"relative inline-flex shrink-0 items-center gap-1 self-start text-sub leading-[18px] font-medium whitespace-nowrap",
+				"relative inline-flex w-fit shrink-0 items-center gap-1 text-sub leading-[18px] font-medium whitespace-nowrap",
 				"after:absolute after:-inset-x-1 after:-inset-y-[7px] hover-fine:underline hover-fine:underline-offset-4 pointer-coarse:after:-inset-y-[13px]",
 				tone === "link" ? "text-link" : tone === "alert" ? "text-alert" : "text-caution-ink",
 			)}>
