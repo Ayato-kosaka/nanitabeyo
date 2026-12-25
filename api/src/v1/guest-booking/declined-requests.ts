@@ -4,6 +4,7 @@ import type { GuestAlternatives } from '@shared/contracts/guestBooking';
 import { isFullReason } from '@shared/domain/ledger/declined';
 import type { LedgerReasonCode } from '@shared/domain/ledger/reasons';
 import type { ReservationSource } from '@shared/domain/ledger/types';
+import { Prisma } from '../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../core/business';
 import type { LedgerWritten } from '../../core/ledger';
 import { AppLoggerService } from '../../core/logger/logger.service';
@@ -19,6 +20,13 @@ export type DeclinedRequest = {
   reason: LedgerReasonCode;
   alternatives: GuestAlternatives | null;
 };
+
+/**
+ * お断り（dec）の後に決まった予約が、いまも登録されているか。登録を元に戻すと予約の行は deleted で残るので、
+ * recovered_reservation_id の有無だけで «その後に予約できた組» に数えない。取り消された予約は、予約の件数と同じく数える
+ */
+export const IS_RECOVERED = Prisma.sql`EXISTS (
+  SELECT 1 FROM booking.reservations made WHERE made.id = dec.recovered_reservation_id AND made.status <> 'deleted')`;
 
 /** 同じ人が探し直している間 */
 const SAME_VISIT_MS = 60 * 60_000;
@@ -98,7 +106,8 @@ export class DeclinedRequests {
       INSERT INTO booking.declined_requests
         (store_id, request_id, service_date, start_minute, party_size, source, reason, recovered_reservation_id)
       VALUES (${storeId}::uuid, ${id}::uuid, ${serviceDate}::date, ${minute}, ${partySize}, ${declined.source}, ${declined.reason},
-        (SELECT res.id FROM booking.reservations res WHERE res.id = ${id}::uuid AND res.store_id = ${storeId}::uuid))
+        (SELECT res.id FROM booking.reservations res
+          WHERE res.id = ${id}::uuid AND res.store_id = ${storeId}::uuid AND res.status <> 'deleted'))
       ON CONFLICT (store_id, request_id) WHERE request_id IS NOT NULL
       DO UPDATE SET service_date = EXCLUDED.service_date, start_minute = EXCLUDED.start_minute,
         party_size = EXCLUDED.party_size, source = EXCLUDED.source, reason = EXCLUDED.reason`;
@@ -116,7 +125,7 @@ export class DeclinedRequests {
       Omit<DeclinedEntry, 'isFull'>[]
     >`
       SELECT dec.id::text AS id, dec.request_id AS "requestId", dec.start_minute AS minute, dec.party_size AS "partySize",
-        dec.source, dec.reason, dec.recovered_reservation_id IS NOT NULL AS "isRecovered",
+        dec.source, dec.reason, ${IS_RECOVERED} AS "isRecovered",
         floor(extract(epoch FROM dec.created_at) * 1000)::double precision AS "recordedMs"
       FROM booking.declined_requests dec
       WHERE dec.store_id = ${storeId}::uuid AND dec.service_date = ${date}::date

@@ -433,6 +433,40 @@ describe('空席の問い合わせ', () => {
       await decline({ id });
       expect(await declined()).toMatchObject({ count: 3, recoveredCount: 2 });
     });
+
+    it('登録を元に戻したら、その後に予約できた組から外れる。後から記録しても数えない（#2303）', async () => {
+      const recovered = async () => {
+        const { data } = await get<DeclinedEntries>(
+          `/declined-requests/records?date=${DATE}`,
+        );
+        const { count, recoveredCount } = await declined();
+        const marks = data.items.filter(({ isRecovered }) => isRecovered);
+        return [count, recoveredCount, marks.length];
+      };
+      const register = async (id: string) => {
+        const { mutationId: batchId } = await send(
+          store.newReservation({ id, startMs: store.at(20, 0), partySize: 4 }),
+        );
+        return () => send({ type: 'batch.undo', batchId });
+      };
+      const { data: record } = await decline();
+      const undo = await register(record.id);
+      expect(await recovered()).toEqual([1, 1, 1]);
+      await undo();
+      expect(await recovered()).toEqual([1, 0, 0]);
+      // 元に戻した後に «お断り» を記録した場合
+      const later = randomUUID();
+      await (
+        await register(later)
+      )();
+      await decline({ id: later });
+      expect(await recovered()).toEqual([2, 0, 0]);
+      // お客様の都合で取り消された予約は、一度受けた予約として数える
+      const { data: kept } = await decline();
+      await register(kept.id);
+      await send({ type: 'reservation.action', id: kept.id, action: 'cancel' });
+      expect(await recovered()).toEqual([3, 1, 1]);
+    });
   });
 });
 

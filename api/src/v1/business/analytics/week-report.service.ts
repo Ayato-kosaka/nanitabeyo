@@ -18,6 +18,7 @@ import {
   type Tx,
 } from '../../../core/business';
 import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-photos';
+import { IS_RECOVERED } from '../../guest-booking/declined-requests';
 import {
   BOOKED,
   DECLINED_FULL,
@@ -191,7 +192,7 @@ export class WeekReportService {
       { date: string; minute: number | null; isRecovered: boolean }[]
     >`
       SELECT dec.service_date::text AS date, dec.start_minute AS minute,
-        dec.recovered_reservation_id IS NOT NULL AS "isRecovered"
+        ${IS_RECOVERED} AS "isRecovered"
       FROM booking.declined_requests dec
       WHERE ${declinedIn(storeId, span)} AND ${DECLINED_FULL}`;
   }

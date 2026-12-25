@@ -24,6 +24,7 @@ import {
 } from '../../../core/business';
 import { LedgerRepository } from '../../../core/ledger';
 import { COLUMNS, selectList } from '../../../core/ledger/ledger-columns';
+import { IS_RECOVERED } from '../../guest-booking/declined-requests';
 import {
   BOOKED,
   DECLINED_FULL,
@@ -221,7 +222,7 @@ export class ReservationReportService {
     const [[total], reasons, slots] = await Promise.all([
       db.$queryRaw<(Groups & { recovered: number })[]>`
         SELECT count(*)::int AS groups, COALESCE(sum(dec.party_size), 0)::int AS people,
-          count(dec.recovered_reservation_id)::int AS recovered ${rows}`,
+          ${count(IS_RECOVERED)} AS recovered ${rows}`,
       db.$queryRaw<{ reason: LedgerReasonCode; groups: number }[]>`
         SELECT dec.reason, count(*)::int AS groups ${rows} GROUP BY dec.reason ORDER BY groups DESC, dec.reason`,
       db.$queryRaw<SlotCount[]>`

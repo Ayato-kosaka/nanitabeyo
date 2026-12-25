@@ -160,7 +160,7 @@ export class StoreAvailabilityService {
         party_size: true,
         source: true,
         reason: true,
-        recovered_reservation_id: true,
+        reservations: { select: { status: true } },
       },
     });
     type Row = (typeof rows)[number];
@@ -179,7 +179,9 @@ export class StoreAvailabilityService {
     const mostFirst = (a: Count, b: Count) => b.count - a.count;
     return {
       ...total(rows),
-      recoveredCount: rows.filter((row) => row.recovered_reservation_id).length,
+      recoveredCount: rows.filter(
+        ({ reservations: made }) => made && made.status !== 'deleted',
+      ).length,
       byDate: by((row) => row.service_date.toISOString().slice(0, 10)).map(
         ([date, list]) => ({ date, ...total(list) }),
       ),
