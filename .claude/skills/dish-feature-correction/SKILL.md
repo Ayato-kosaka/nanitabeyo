@@ -1,6 +1,6 @@
 ---
 name: dish-feature-correction
-description: 料理カテゴリの feature score（dining_pace, timeSlot, scene, satiety, taste 等の dish_category_features）が実運用でおかしいと気づいたとき（例:「サクッと」で検索すると焼き鳥が出てくる）に使う。原因調査（個別値の異常か rubric 自体の欠陥か）、影響範囲の相対キャリブレーション確認、manual correction scripts による BigQuery 補正、PostgreSQL dev への反映、recommendation regression 確認までを扱う。「この特徴量おかしくない？」「この検索結果、なんか変」「feature を直したい」と言われたとき、あるいは推薦結果のレビュー中に文脈的に不自然な候補を見つけたときに使う。
+description: nanitabeyo の料理カテゴリの feature score（dining_pace, timeSlot, scene, satiety, taste 等の dish_category_features）が実運用でおかしいと気づいたとき（例: 短時間で食べる条件の検索に焼き鳥が表示される）に使う。原因調査（個別値の異常か rubric 自体の欠陥か）、影響範囲の相対キャリブレーション確認、manual correction scripts による BigQuery 補正、PostgreSQL dev への反映、recommendation regression 確認までを扱う。「この特徴量おかしくない？」「この検索結果、なんか変」「feature を直したい」と言われたとき、あるいは推薦結果のレビュー中に文脈的に不自然な候補を見つけたときに使う。料理カテゴリの名称・統合の変更、アプリのエラーの調査には使わない。
 ---
 
 # Dish Feature Correction
@@ -29,7 +29,7 @@ Issue #1383（`dining_pace:quick` で焼き鳥が過大評価されていた件�
 補正が必要な行の実データ書き込みは、このリポジトリの他の DB 変更と同様
 GitHub Actions（`.github/workflows/db-script-run.yml`、`scripts/` 配下の任意の
 Python スクリプトを `script_path` + `args` で実行できる汎用ランナー）から行う。
-ローカル/対話セッションから直接 BigQuery Python client や `DATABASE_URL` を叩く運用は
+ローカル/対話セッションから直接 BigQuery Python client や `DATABASE_URL` を使用する運用は
 想定していない（資格情報を対話セッションに置かないため）。
 
 ## 全体の流れ

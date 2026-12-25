@@ -24,18 +24,18 @@ commit subjectだけで内容を断定しない。release branchへ到達して�
 
 ## 2. Issue本文
 
-タイトルを`🚀 Release Note (vX.Y)`とする。既存issueがあれば新規作成せず更新する。
+タイトルを`Release Note (vX.Y)`とする。既存issueがあれば新規作成せず更新する。
 
 ```markdown
-## 🚀 Release Note (vX.Y)
+## Release Note (vX.Y)
 
-### 📦 概要
+### 概要
 
 アプリバージョン **vX.Y** のリリースチケットです。
 
 <今回の価値を1〜2段落で説明>
 
-### 🛠 変更内容
+### 変更内容
 
 #### 1. 【機能追加|機能改善|UX改善|不具合修正】<見出し> ([#123](...))
 
@@ -66,7 +66,7 @@ commit subjectだけで内容を断定しない。release branchへ到達して�
 Issue本文の末尾に次を置き、工程が進むたびに**同じ行を書き換える**。
 
 ```markdown
-### ✅ 進捗
+### 進捗
 
 - [x] DB schema migration
 - [x] API production deploy

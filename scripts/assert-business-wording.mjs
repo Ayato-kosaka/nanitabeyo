@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 店向けの画面の文言に、業務で使わない言い方が入るのを止める（CLAUDE.md「業務文書の用語・文体で書く」）。
+ * 店向けの画面の文言に、業務で使わない言い方が入るのを止める（.claude/rules/business-app.md「文言と検査」）。
  *
  *   node scripts/assert-business-wording.mjs            文言のファイルを検査する
  *   node scripts/assert-business-wording.mjs --selftest 検査が働いていることを確かめる
@@ -118,6 +118,6 @@ if (violations.length === 0) {
 for (const { file, line, word, use, text } of violations)
 	console.error(`${file}:${line} «${word}» → ${use}\n    ${text}`);
 console.error(
-	`\n業務で使わない言い方が ${violations.length} 件あります。CLAUDE.md「業務文書の用語・文体で書く」を参照。`,
+	`\n業務で使わない言い方が ${violations.length} 件あります。.claude/rules/business-app.md「文言と検査」を参照。`,
 );
 process.exit(1);
