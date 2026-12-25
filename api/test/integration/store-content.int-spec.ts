@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { DishCardMedia, RestaurantDishes } from '@shared/contracts/dishes';
 import type { InboxList } from '@shared/contracts/inbox';
 import type {
-  PublicMenus,
   PublicNews,
   PublicPhotos,
   PublicReply,
@@ -27,11 +27,10 @@ import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.ser
 import { StoreReportsService } from '../../src/v1/business/content/store-reports.service';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
+import { createTestCategories, newDishes, openShop } from './support/menu';
 import {
   createTestRestaurant,
-  createTestStore,
   passSecondFactor,
-  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -53,45 +52,23 @@ const publicGet = async <T>(path: string) =>
     )
   ).data;
 
-async function linkedStore(isVerified = true) {
-  const store = await createTestStore(api);
-  const restaurantId = await createTestRestaurant(api, '発信の店');
-  await api.db.stores.update({
-    where: { id: store.storeId },
-    data: {
-      restaurant_id: restaurantId,
-      ...(isVerified
-        ? { verification_status: 'verified', verified_at: new Date() }
-        : {}),
-    },
-  });
-  await setPageVisibility(
-    api,
-    { storeId: store.storeId, restaurantId },
-    isVerified,
+const linkedStore = (isVerified = true) => openShop(api, isVerified);
+/** 公開中の唐揚げを登録する */
+const publishedDishes = async (store: TestStore, names: readonly string[]) =>
+  (
+    await newDishes(
+      store,
+      names.map((name) => ({ name })),
+    )
+  ).map((item) => item.id);
+/** 料理ごとの、一般向けに表示する素材の ID */
+async function mediaOfDish(restaurantId: string, itemId: string) {
+  const { items } = await publicGet<DishCardMedia>(
+    `/v1/restaurants/${restaurantId}/dishes/item-${itemId}/media`,
   );
-  return { store, restaurantId };
+  return items?.map(({ entry }) => entry.dish_media.id) ?? [];
 }
-async function publishedMenu(store: TestStore, names: readonly string[]) {
-  const menuId = randomUUID();
-  await store.manager.call('post', store.path('/menus'), {
-    id: menuId,
-    name: 'グランドメニュー',
-    kind: 'regular',
-  });
-  const items = names.map((name) => ({
-    id: randomUUID(),
-    name,
-    priceAmount: 700,
-    dishCategoryId: 'Q1',
-  }));
-  await store.manager.call('post', store.path(`/menus/${menuId}/items`), {
-    items,
-  });
-  await store.manager.call('post', store.path(`/menus/${menuId}/publish`), {});
-  return items.map((item) => item.id);
-}
-/** 投稿先への問い合わせの返事だけを差し替える */
+/** 投稿先への問い合わせの応答だけを置き換える */
 const nextPost = ({ title, authorUrl, playback }: Post = {}) =>
   fetchMetadata.mockResolvedValue({
     status: 'ok',
@@ -188,18 +165,16 @@ const report = (
 
 beforeAll(async () => {
   api = await startTestApi();
-  await api.db.$executeRaw`
-    INSERT INTO dish_categories (id, label_en, labels, image_url, tags)
-    VALUES ('Q1', 'Karaage', '{"ja":"唐揚げ"}', '', '{}'), ('Q2', 'Cheese', '{"ja":"チーズ"}', '', '{}')`;
+  await createTestCategories(api);
   fetchMetadata = jest.spyOn(api.get(SnsOembedService), 'fetchMetadata');
 });
 beforeEach(() => nextPost());
 afterAll(() => api.close());
 
-describe('動画を店のページに載せる', () => {
-  it('URL から取り込み、品目に関連付けると、一般向けの品と店ページに出る', async () => {
+describe('動画を店舗ページに掲載する', () => {
+  it('URL から登録し、料理に関連付けると、店舗ページとその料理に表示する', async () => {
     const { store, restaurantId } = await linkedStore();
-    const [karaage] = await publishedMenu(store, ['鶏もも', '枝豆']);
+    const [karaage] = await publishedDishes(store, ['鶏もも', '枝豆']);
     const url = newUrl();
     const preview = await store.manager.call<VideoPreview>(
       'post',
@@ -222,7 +197,7 @@ describe('動画を店のページに載せる', () => {
       dishName: '唐揚げ',
       menuItemIds: [karaage],
     });
-    // 店舗の人の «食べたい» には入れない
+    // 担当者の «食べたい» には追加しない
     expect(await api.db.reactions.count()).toBe(0);
 
     const videos = await publicGet<PublicVideo[]>(
@@ -236,18 +211,12 @@ describe('動画を店のページに載せる', () => {
         menuItemIds: [karaage],
       },
     ]);
-    const { menus } = await publicGet<PublicMenus>(
-      `/v1/restaurants/${restaurantId}/menus`,
-    );
-    expect(menus[0].sections[0].items.map((item) => item.videoIds)).toEqual([
-      [added.data.id],
-      [],
-    ]);
+    expect(await mediaOfDish(restaurantId, karaage)).toEqual([added.data.id]);
   });
 
-  it('同じ投稿をもう一度登録しても 1 件のまま。品目の関連付けは足される', async () => {
+  it('同じ投稿を再度登録しても 1 件のまま。料理との関連付けは追加される', async () => {
     const { store } = await linkedStore();
-    const [first, second] = await publishedMenu(store, ['鶏もも', '枝豆']);
+    const [first, second] = await publishedDishes(store, ['鶏もも', '枝豆']);
     const url = newUrl();
     await addVideo(store, { url, menuItemIds: [first] });
     const again = await addVideo(store, { url, menuItemIds: [second] });
@@ -262,17 +231,10 @@ describe('動画を店のページに載せる', () => {
     expect(data.menuItems).toHaveLength(2);
   });
 
-  it('非表示・再生できない投稿・削除された投稿は、店ページにも品にも出ない', async () => {
+  it('再生できない投稿・削除された投稿は、店舗ページにも料理にも表示しない', async () => {
     const { store, restaurantId } = await linkedStore();
-    const [item] = await publishedMenu(store, ['鶏もも']);
+    const [item] = await publishedDishes(store, ['鶏もも']);
     const shown = await addVideo(store, { url: newUrl(), menuItemIds: [item] });
-    const hidden = await addVideo(store, {
-      url: newUrl(),
-      menuItemIds: [item],
-    });
-    await store.manager.call('patch', store.path(`/videos/${hidden.data.id}`), {
-      isPublished: false,
-    });
     nextPost({ playback: 'not_playable' });
     const broken = await addVideo(store, {
       url: newUrl(),
@@ -293,15 +255,12 @@ describe('動画を店のページに載せる', () => {
       `/v1/restaurants/${restaurantId}/videos`,
     );
     expect(videos.map((video) => video.dishMediaId)).toEqual([shown.data.id]);
-    const { menus } = await publicGet<PublicMenus>(
-      `/v1/restaurants/${restaurantId}/menus`,
-    );
-    expect(menus[0].sections[0].items[0].videoIds).toEqual([shown.data.id]);
+    expect(await mediaOfDish(restaurantId, item)).toEqual([shown.data.id]);
   });
 
-  it('固定した投稿が先頭に来る。外すと、品との関連付けも消える', async () => {
+  it('固定した投稿を先頭に表示する。店舗ページから外しても、料理との関連付けと投稿は残る', async () => {
     const { store, restaurantId } = await linkedStore();
-    const [item] = await publishedMenu(store, ['鶏もも']);
+    const [item] = await publishedDishes(store, ['鶏もも']);
     const first = await addVideo(store, { url: newUrl(), menuItemIds: [item] });
     const second = await addVideo(store, {
       url: newUrl(),
@@ -320,17 +279,31 @@ describe('動画を店のページに載せる', () => {
     expect(await ids()).toEqual([first.data.id, second.data.id]);
     await store.manager.call('delete', store.path(`/videos/${second.data.id}`));
     expect(await ids()).toEqual([first.data.id]);
-    expect(
-      await api.db.restaurant_menu_item_media.count({
-        where: { dish_media_id: second.data.id },
-      }),
-    ).toBe(0);
-    expect(
-      await api.db.dish_media.count({ where: { id: second.data.id } }),
-    ).toBe(1);
+    expect(await mediaOfDish(restaurantId, item)).toEqual([second.data.id]);
   });
 
-  it('料理が決まらない投稿・対応していない URL は、理由を返して断る', async () => {
+  it('料理と異なる種類の投稿は、その料理に関連付けられない', async () => {
+    const { store } = await linkedStore();
+    const [karaage, yakitori] = await newDishes(store, [
+      { name: '鶏もも' },
+      { name: '串の盛り合わせ', dishCategoryId: 'Q2' },
+    ]);
+    const mixed = await addVideo(store, {
+      url: newUrl(),
+      menuItemIds: [karaage.id, yakitori.id],
+    });
+    expect([mixed.status, mixed.code]).toEqual([422, 'CATEGORY_MISMATCH']);
+    const url = newUrl();
+    const added = await addVideo(store, { url, menuItemIds: [karaage.id] });
+    const changed = await store.manager.call(
+      'patch',
+      store.path(`/videos/${added.data.id}`),
+      { menuItemIds: [yakitori.id] },
+    );
+    expect(changed.code).toBe('CATEGORY_MISMATCH');
+  });
+
+  it('料理の種類が決まらない投稿・対応していない URL は、理由を返して拒否する', async () => {
     const { store } = await linkedStore();
     nextPost({ title: 'こんばんは' });
     const noDish = await addVideo(store, { url: newUrl() });
@@ -342,17 +315,17 @@ describe('動画を店のページに載せる', () => {
       url: newUrl(),
       dishCategoryId: 'Q2',
     });
-    expect(chosen.data.dishName).toBe('チーズ');
+    expect(chosen.data.dishName).toBe('焼き鳥');
     const other = await addVideo(store, { url: 'https://example.com/a' });
     expect([other.status, other.code]).toEqual([422, 'VIDEO_NOT_SUPPORTED']);
   });
 
-  it('ほかの店舗の品目・動画には触れない', async () => {
+  it('ほかの店舗の料理・動画は変更できない', async () => {
     const [{ store }, { store: other }] = [
       await linkedStore(),
       await linkedStore(),
     ];
-    const [item] = await publishedMenu(other, ['鶏もも']);
+    const [item] = await publishedDishes(other, ['鶏もも']);
     expect(
       (await addVideo(store, { url: newUrl(), menuItemIds: [item] })).status,
     ).toBe(404);
@@ -369,7 +342,7 @@ describe('動画を店のページに載せる', () => {
   });
 });
 
-describe('お客様の投稿を店のページに載せる', () => {
+describe('お客様の投稿を店舗ページに掲載する', () => {
   it('投稿者のいる投稿だけを新しい順に出し、選ぶと一覧から外れる', async () => {
     const { store, restaurantId } = await linkedStore();
     const user = await createUser('ゲスト');
@@ -485,7 +458,7 @@ describe('店舗ページの非公開', () => {
       );
       expect(status).toBe(204);
     };
-    await publishedMenu(store, ['鶏もも']);
+    await publishedDishes(store, ['鶏もも']);
     const photo = await api.caller({
       authorization: `Bearer ${store.manager.token}`,
       'content-type': 'image/jpeg',
@@ -525,18 +498,18 @@ describe('店舗ページの非公開', () => {
     const counts = async () => {
       const photos = await read<PublicPhotos>('photos');
       return {
-        menus: (await read<PublicMenus>('menus')).menus.length,
+        dishes: (await read<RestaurantDishes>('dishes')).priceList.length,
         photos: photos.photos.length + (photos.cover ? 1 : 0),
         news: (await read<PublicNews[]>('news')).length,
         videos: (await read<PublicVideo[]>('videos')).length,
         replies: (await read<PublicReply[]>('replies')).length,
       };
     };
-    const shown = { menus: 1, photos: 1, news: 1, videos: 1, replies: 1 };
+    const shown = { dishes: 1, photos: 1, news: 1, videos: 1, replies: 1 };
     expect(await counts()).toEqual(shown);
     await setVisible(false);
     expect(await counts()).toEqual({
-      menus: 0,
+      dishes: 0,
       photos: 0,
       news: 0,
       videos: 0,
@@ -782,7 +755,7 @@ describe('店舗情報の修正依頼', () => {
         id: sent.reportId,
         field: 'name',
         proposedValue: '新店名',
-        currentValue: '発信の店',
+        currentValue: '料理の試験の店舗',
         answer: null,
       },
     ]);

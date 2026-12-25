@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ADS_FEATURE } from '@shared/domain/ads/feature';
+import { DRINK_CATEGORY_ID } from '@shared/domain/dishCards';
 import type { BusinessRole } from '@shared/domain/permissions';
 import { AppModule } from '../../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../../src/app.setup';
@@ -46,7 +47,7 @@ const DEVICE = {
   key: `${DEVICE_TOKEN_PREFIX}local-not-a-real-key`,
 };
 const PIN = { manager: '481592', staff: '4815' };
-/** 料理カテゴリーの見本: [日本語, 英語, 検索に使うほかの表記] */
+/** 料理の種類の見本: [日本語, 英語, 検索に使うほかの表記] */
 const DISH_CATEGORIES: readonly [string, string, ...string[]][] = [
   ['刺身', 'Sashimi', 'お造り'],
   ['焼き鳥', 'Yakitori', 'ねぎま', 'つくね', 'せせり', 'とりかわ'],
@@ -70,6 +71,8 @@ const DISH_CATEGORIES: readonly [string, string, ...string[]][] = [
   ['ハイボール', 'Highball'],
   ['ウーロン茶', 'Oolong tea'],
 ];
+/** 飲み物として扱う種類。店舗詳細の絞り込みに使う */
+const DRINKS = new Set(['ビール', 'レモンサワー', 'ハイボール', 'ウーロン茶']);
 
 async function seed(app: NestExpressApplication): Promise<void> {
   const practice = app.get(PracticeStore);
@@ -91,7 +94,7 @@ async function seed(app: NestExpressApplication): Promise<void> {
             label_en: en,
             image_url: '',
             labels: { ja, en },
-            tags: [],
+            tags: DRINKS.has(ja) ? [DRINK_CATEGORY_ID] : [],
             dish_category_variants: {
               create: [ja, ...others].map((surface_form) => ({
                 surface_form,
@@ -132,7 +135,7 @@ async function seed(app: NestExpressApplication): Promise<void> {
             store_sync: { create: {} },
           },
         });
-        // 本人確認が済んだ店舗は掲載中（publishAll と同じ状態）。無いと、品目の写真が一般向けに出ない
+        // 本人確認が済んだ店舗は掲載中（publishAll と同じ状態）。無い場合は、料理を一般向けに表示しない
         if (store.restaurantId) {
           await tx.restaurant_profiles.create({
             data: {
