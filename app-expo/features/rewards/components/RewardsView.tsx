@@ -1,11 +1,11 @@
 import type { MyRewards, OpenCampaign, RewardItem, RewardTerms } from "@shared/contracts/ads";
 import { ChevronRight } from "lucide-react-native";
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
-import { Block, Facts, Notice } from "@/features/booking/components/parts";
+import { Block, Notice, SecondaryButton } from "@/features/booking/components/parts";
 import { useBookingFormat, type BookingFormat } from "@/features/booking/lib/format";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
@@ -24,7 +24,7 @@ const termRules = (terms: RewardTerms, show: (minor: number) => string) => [
 	i18n.t("Rewards.ruleFee", { fixed: show(terms.payoutFeeFixedMinor), rate: percent(terms.payoutFeeRateBp) }),
 ];
 
-/** 報酬の画面の中身。未払いの報酬 → 登録 → 参加した投稿 → 振込の履歴 → 募集中のお店 → 条件 */
+/** 報酬の画面の中身。未払いの報酬 → 登録 → 参加した投稿 → 振込の履歴 → 募集中の店舗 → 条件 */
 export function RewardsView({
 	rewards,
 	campaigns,
@@ -32,6 +32,7 @@ export function RewardsView({
 	onRegister,
 	onOpenPost,
 	onOpenRestaurant,
+	onWritePost,
 }: {
 	rewards: MyRewards;
 	campaigns: readonly OpenCampaign[] | null;
@@ -39,6 +40,7 @@ export function RewardsView({
 	onRegister: () => void;
 	onOpenPost: (dishMediaId: string) => void;
 	onOpenRestaurant: (restaurantId: string) => void;
+	onWritePost: (restaurantId: string) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
 	const { locale } = useLocale();
@@ -108,19 +110,27 @@ export function RewardsView({
 				<Block title={i18n.t("Rewards.open")} testID="rewards-open">
 					<View>
 						{campaigns.map((campaign) => (
-							<Row
-								key={campaign.id}
-								title={campaign.restaurantName}
-								lines={[
-									campaign.title,
-									i18n.t("Rewards.budget", {
-										amount: format.money(campaign.budgetMinor, campaign.currency),
-										date: format.date(campaign.endsOn),
-									}),
-								]}
-								onPress={() => onOpenRestaurant(campaign.restaurantId)}
-								testID="rewards-campaign"
-							/>
+							<View key={campaign.id} style={styles.campaign}>
+								<Row
+									title={campaign.restaurantName}
+									lines={[
+										campaign.title,
+										i18n.t("Rewards.budget", {
+											amount: format.money(campaign.budgetMinor, campaign.currency),
+											date: format.date(campaign.endsOn),
+										}),
+									]}
+									onPress={() => onOpenRestaurant(campaign.restaurantId)}
+									style={styles.campaignRow}
+									testID="rewards-campaign"
+								/>
+								<SecondaryButton
+									label={i18n.t("Booking.review")}
+									onPress={() => onWritePost(campaign.restaurantId)}
+									style={styles.campaignAction}
+									testID="rewards-campaign-post"
+								/>
+							</View>
 						))}
 					</View>
 					<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.budgetNote")}</Text>
@@ -159,7 +169,7 @@ function NextPayout({
 					{i18n.t("Rewards.carry", { amount: minimum })}
 				</Text>
 			) : null}
-			<Facts
+			<Amounts
 				items={
 					nextPayout
 						? [
@@ -178,6 +188,22 @@ function NextPayout({
 				{[i18n.t("Rewards.schedule", { day: terms.payoutDay, amount: minimum }), i18n.t("Rewards.feeNote")].join("\n")}
 			</Text>
 		</>
+	);
+}
+
+/** 金額の内訳。予約の画面の名前と中身の組より見出しが長いので、見出しの幅を内容に合わせる */
+function Amounts({ items }: { items: readonly { label: string; value: string }[] }) {
+	const styles = useThemedStyles(createStyles);
+	const { locale } = useLocale();
+	return (
+		<View style={styles.facts}>
+			{items.map(({ label, value }) => (
+				<View key={label} style={styles.fact} accessible accessibilityLabel={`${label} ${value}`}>
+					<Text {...localeTextProps(locale, [styles.note, styles.factLabel])}>{label}</Text>
+					<Text style={styles.factValue}>{value}</Text>
+				</View>
+			))}
+		</View>
 	);
 }
 
@@ -262,11 +288,13 @@ function Row({
 	title,
 	lines,
 	onPress,
+	style,
 	testID,
 }: {
 	title: string;
 	lines: readonly string[];
 	onPress: () => void;
+	style?: StyleProp<ViewStyle>;
 	testID: string;
 }) {
 	const styles = useThemedStyles(createStyles);
@@ -277,7 +305,7 @@ function Row({
 			onPress={onPress}
 			accessibilityRole="link"
 			accessibilityLabel={[title, ...lines].join(" ")}
-			style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+			style={({ pressed }) => [styles.row, style, pressed && styles.pressed]}
 			testID={testID}>
 			<View style={styles.text}>
 				<Text {...localeTextProps(locale, styles.strong)}>{title}</Text>
@@ -310,6 +338,10 @@ const createStyles = (c: Palette) =>
 		carry: { fontSize: 15, lineHeight: 24, color: c.textPrimaryAlt },
 		strong: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textPrimaryAlt },
 		note: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
+		facts: { gap: 10 },
+		fact: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+		factLabel: { flexShrink: 1 },
+		factValue: { fontSize: 15, lineHeight: 22, color: c.textPrimaryAlt },
 		rules: { gap: 6 },
 		row: {
 			flexDirection: "row",
@@ -320,6 +352,9 @@ const createStyles = (c: Palette) =>
 			borderBottomWidth: 1,
 			borderBottomColor: c.divider,
 		},
+		campaign: { paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: c.divider },
+		campaignRow: { borderBottomWidth: 0 },
+		campaignAction: { alignSelf: "flex-start" },
 		pressed: { opacity: 0.6 },
 		text: { flex: 1, gap: 2 },
 		end: { alignItems: "flex-end", gap: 2 },

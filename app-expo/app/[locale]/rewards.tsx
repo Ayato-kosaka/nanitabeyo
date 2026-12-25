@@ -104,6 +104,9 @@ export default function RewardsScreen() {
 					onOpenRestaurant={(restaurantId) =>
 						router.push({ pathname: "/[locale]/restaurant/[restaurantId]", params: { locale, restaurantId } })
 					}
+					onWritePost={(restaurantId) =>
+						router.push({ pathname: "/[locale]/restaurant/[restaurantId]/review", params: { locale, restaurantId } })
+					}
 				/>
 			</ScrollView>
 		);

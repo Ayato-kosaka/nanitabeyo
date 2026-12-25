@@ -61,7 +61,7 @@ const render = (element: React.ReactElement) => {
 	});
 	return tree.root;
 };
-const open = (rewards: MyRewards, onRegister = jest.fn(), campaigns: OpenCampaign[] = []) =>
+const open = (rewards: MyRewards, onRegister = jest.fn(), campaigns: OpenCampaign[] = [], onWritePost = jest.fn()) =>
 	render(
 		<RewardsView
 			rewards={rewards}
@@ -70,6 +70,7 @@ const open = (rewards: MyRewards, onRegister = jest.fn(), campaigns: OpenCampaig
 			onRegister={onRegister}
 			onOpenPost={jest.fn()}
 			onOpenRestaurant={jest.fn()}
+			onWritePost={onWritePost}
 		/>,
 	);
 const has = (root: ReactTestInstance, testID: string) => root.findAllByProps({ testID }).length > 0;
@@ -153,7 +154,7 @@ describe("報酬の画面", () => {
 		expect(textsOf(root)).toContain("条件を変更");
 	});
 
-	it("募集中の店舗には、広告原資の総額と終了日を表示する", () => {
+	it("募集中の店舗には、広告原資の総額と終了日を表示し、投稿の画面を開ける", () => {
 		const campaign = {
 			id: "c1",
 			restaurantId: "r1",
@@ -165,8 +166,16 @@ describe("報酬の画面", () => {
 			budgetMinor: 10_000,
 			currency: "JPY",
 		};
-		const root = open(rewardsOf(), jest.fn(), [campaign]);
+		const onWritePost = jest.fn();
+		const root = open(rewardsOf(), jest.fn(), [campaign], onWritePost);
 		expect(textsOf(root)).toContain("10,000");
+		act(() =>
+			root
+				.findAllByProps({ testID: "rewards-campaign-post" })
+				.find((node) => node.props.onPress)!
+				.props.onPress(),
+		);
+		expect(onWritePost).toHaveBeenCalledWith("r1");
 	});
 
 	it("振込の受け付けの前は、登録を終えた人に再度の登録を求めない", () => {
