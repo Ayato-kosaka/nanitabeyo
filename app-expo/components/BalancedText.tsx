@@ -22,7 +22,7 @@ export function ProseText({ style, ...props }: TextProps) {
 	return <Text {...BALANCE} {...props} style={[style, WEB_PROSE]} />;
 }
 
-/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、空白・括弧・中黒・文節の位置で改行する */
+/** 店舗名・料理名・中央寄せの短い文。1 行に収まらないときは、2 行の長さが近くなるように、読点・空白・括弧・中黒・文節の位置で改行する */
 export function BalancedText({
 	children,
 	style,

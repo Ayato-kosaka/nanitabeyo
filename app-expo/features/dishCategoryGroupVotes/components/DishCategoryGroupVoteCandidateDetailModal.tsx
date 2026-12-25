@@ -8,6 +8,7 @@ import { Image } from "expo-image";
 import { Eye, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react-native";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { DishCategoryGroupVoteCandidate } from "@shared/api/v1/res";
+import { BalancedText } from "@/components/BalancedText";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -53,8 +54,8 @@ export function DishCategoryGroupVoteCandidateDetailModal({
 						</Text>
 					</View>
 				</View>
-				<Text style={styles.title}>{candidate.displayName}</Text>
-				<Text style={styles.tagline}>{candidate.tagline}</Text>
+				<BalancedText style={styles.title}>{candidate.displayName}</BalancedText>
+				<BalancedText style={styles.tagline}>{candidate.tagline}</BalancedText>
 
 				<View style={styles.breakdown}>
 					<VoteBreakdownRow icon="like" count={candidate.likeCount} names={likeVotes.map((vote) => vote.displayName)} />
@@ -162,7 +163,7 @@ const createStyles = (c: Palette) =>
 		},
 		title: {
 			marginTop: 18,
-			paddingHorizontal: 18,
+			marginHorizontal: 18,
 			fontSize: 24,
 			lineHeight: 31,
 			fontWeight: "900",
@@ -170,7 +171,7 @@ const createStyles = (c: Palette) =>
 		},
 		tagline: {
 			marginTop: 8,
-			paddingHorizontal: 18,
+			marginHorizontal: 18,
 			fontSize: 14,
 			lineHeight: 22,
 			fontWeight: "600",
