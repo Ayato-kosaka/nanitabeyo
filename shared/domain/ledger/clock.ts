@@ -69,11 +69,9 @@ function plannedDue(state: LedgerState): DueCommand[] {
 	// 締めの時刻を過ぎてから人が解除した日は、もう自動では締めない
 	const isOpenedByHand = (state.day?.reviewedMs ?? -Infinity) >= (freezeMs ?? Infinity);
 	if (freezeMs !== null && (state.day?.state ?? "open") === "open" && !isOpenedByHand) {
-		due.push({
-			dueMs: freezeMs,
-			command:
-				settings.freezeMode === "auto" ? { type: "day.freeze", override: "auto" } : { type: "day.await_confirm" },
-		});
+		// 卓が未定の予約が残る日は、自動では確定しない。確定すると、その予約のために席を空けられなくなる
+		const isReady = settings.freezeMode === "auto" && !reservationsOfDay(state).some((r) => r.isUnassigned);
+		due.push({ dueMs: freezeMs, command: { type: isReady ? "day.freeze" : "day.await_confirm" } });
 	}
 	return due;
 }

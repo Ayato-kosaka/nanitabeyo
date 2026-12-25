@@ -90,6 +90,37 @@ test("確認した場合だけ登録し、移した内容が履歴と変更の�
 	assert.deepEqual(diffSinceReview(undone), []);
 });
 
+test("席を空けるために移した予約を、後から固定・到着・着席にしたら、登録を元に戻しても元の卓へ移さない", () => {
+	const undo: LedgerCommand = { type: "batch.undo", batchId: "b1" };
+	/** command で a を B へ移し、a に step を行った後の台帳と、元に戻すときの条件 */
+	const after = (before: LedgerState, command: LedgerCommand, step: LedgerCommand) => {
+		const { state, events } = run(before, command, now("15:00", { batchId: "b1" }));
+		assert.deepEqual(tablesOf(state, "a"), ["B"]);
+		return { state: play(state, [step, now("16:00")]), ctx: now("16:01", { batchEvents: events }) };
+	};
+	const open = play(
+		store({ tables: [table("A", 1, 4), table("B", 1, 2)], state: { groups: [] } }),
+		on("a", "19:00", 2, "A"),
+	);
+	// 確定後にスタッフが確認した移動と、確定前の自動の移動の両方
+	for (const [before, command] of [
+		[frozen(), confirmed()],
+		[open, ask()],
+	] as const) {
+		for (const step of [
+			{ type: "seating.lock", reservationId: "a", lock: "table" },
+			{ type: "reservation.mark", id: "a", mark: "arrived", isOn: true },
+			act("a", "seat"),
+		] as const) {
+			const { state, ctx } = after(before, command, step);
+			refuse(state, undo, "batch_changed", ctx);
+		}
+		// 連絡先などの変更だけなら、席は戻せる
+		const note = after(before, command, { type: "reservation.update", id: "a", changes: { staffNote: "窓側" } });
+		assert.deepEqual(tablesOf(run(note.state, undo, note.ctx).state, "a"), ["A"]);
+	}
+});
+
 test("空席の一覧で、席の移動が必要な時刻を、満席・そのまま入る時刻と区別する", () => {
 	const state = frozen();
 	const query = { nowMs: NOW, partySize: 4 };
