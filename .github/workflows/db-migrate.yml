@@ -167,7 +167,7 @@ jobs:
             echo "::error::public への実適用には confirm_public=true が必要です。"
             exit 1
           fi
-          # 承認は migration 1 本ごとに取る。終わりを空にすると、承認を得ていない後ろのファイルまで当たる
+          # 適用は migration 1 本ごとに行う。終わりを空にすると、dry run で確認していない後ろのファイルまで当たる
           if [ -z "${TO_FILE// /}" ]; then
             echo "::error::public への実適用には to_file が必要です（1 本だけ流すときは from_file と同じ名前）。"
             exit 1
@@ -217,7 +217,7 @@ jobs:
         run: xargs -a /tmp/targets.txt node scripts/assert-migration-schema-scoped.mjs --target-schema "${DB_SCHEMA}"
 
       # ── 安全ゲート 2.3: 開発と本番が同居する DB へ、業務スキーマを作ろうとしていないか ──
-      # dry run でも走る。承認を取る前に «流せない DB だ» と分かるようにするため
+      # dry run でも走る。実際に適用する前に «流せない DB だ» と分かるようにするため
       - name: 業務スキーマの migration を流してよい DB か検査
         shell: bash
         run: xargs -a /tmp/targets.txt node scripts/assert-shared-schema-safe.mjs

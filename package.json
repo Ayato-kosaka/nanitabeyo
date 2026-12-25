@@ -17,6 +17,7 @@
 		"build": "turbo run build",
 		"lint": "turbo run lint",
 		"assert:doc-hygiene": "node ./scripts/assert-doc-hygiene.mjs",
+		"assert:instructions": "node ./scripts/team/assert-instructions.mjs && node --test ./scripts/team/__tests__/*.test.mjs",
 		"assert:business-wording": "node ./scripts/assert-business-wording.mjs --selftest && node ./scripts/assert-business-wording.mjs",
 		"assert:no-nested-e2e-tests": "node ./scripts/assert-no-nested-e2e-tests.mjs",
 		"assert:catalog-screen-ids": "node ./scripts/assert-catalog-screen-ids.mjs",

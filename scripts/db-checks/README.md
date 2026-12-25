@@ -128,7 +128,7 @@ SQL 側には `HAVING` / `ORDER BY` / `LIMIT` を書かない（2 箇所に書�
 `--assert` を持つスクリプトは、劣化していたら終了コード 1 を返す（ラチェットとして使える）。
 
 ⚠️ **`--schema public`（本番）は、オーナーが `public` という語を自分から出したときにしか
-使わない。** 読み取り専用でも同じ（CLAUDE.md「DB を変更するときの規則」）。
+使わない。** 読み取り専用でも同じ（.claude/rules/data-model.md）。
 
 ## #1782 の coverage を追うとき
 

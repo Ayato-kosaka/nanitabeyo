@@ -11,10 +11,10 @@
 ## 1. 現行workflow
 
 **どのブランチから出すかは面ごとに違う。正本は [docs/specs/deploy-branches.md](../../../../docs/specs/deploy-branches.md)。**
-この表に ref を書き写さない（2 箇所に書くと必ず片方が腐る）。dispatch 直前に必ずそちらを開き、
+この表に ref を書き写さない（2 箇所に書くと、片方だけが更新されるため）。dispatch 直前に必ずそちらを開き、
 `scripts/dispatch-and-watch-release-workflow.sh` へ渡す `--ref` を決める。
 
-⚠️ **web は release ブランチではない。** 「リリースブランチ」という言葉が面をまたいで
+**web は release ブランチではない。** 「リリースブランチ」という言葉が面をまたいで
 使われていたため、native のリリース作業の流れでそのまま本番 web を `release/X.Y` から
 出す事故が起きた（2026-09-02）。script 側でも面ごとに ref を強制してあるので、
 違う面の ref を渡すと dispatch 前に停止する。
@@ -107,7 +107,7 @@ native build/store upload
 
 feature flag、versioned endpoint、dual read/writeなどの移行設計がなければNo-Goとする。審査期間が不定なnative appと、即時切替のAPI/DBを同時刻前提で結合しない。
 
-WebとAPIのどちらを先にするかはcontract互換性で決める。OTAは各対象branchへのPRと検証が完了した後、古い順・新しい順の慣習ではなく、承認表に明記した順で逐次実行する。
+WebとAPIのどちらを先にするかはcontract互換性で決める。OTAは各対象branchへのPRと検証が完了した後、古い順・新しい順の慣習ではなく、Go/No-Go表に明記した順で逐次実行する。
 
 ## 4. DBとデータ作業
 
@@ -115,11 +115,11 @@ WebとAPIのどちらを先にするかはcontract互換性で決める。OTAは
 
 productionでは`db-migrate.yml`を使う。ローカルから直接流さない。dispatchのログに「いつ・どのファイルまで当たったか」が残るためである。
 
-- `from_file`は開始位置、`to_file`は終了位置（どちらもそのファイルを含む）。**1ファイルだけ流すときは両方に同じ名前を入れる**。`public`への実適用では`to_file`が必須である。dry runの`適用対象を決める`ステップが出す一覧を読み、承認表に書いたファイルと**完全一致**することを確認してから`dry_run=false`にする。
+- `from_file`は開始位置、`to_file`は終了位置（どちらもそのファイルを含む）。**1ファイルだけ流すときは両方に同じ名前を入れる**。`public`への実適用では`to_file`が必須である。dry runの`適用対象を決める`ステップが出す一覧を読み、Go/No-Go表に書いたファイルと**完全一致**することを確認してから`dry_run=false`にする。
 - `public`への実適用には`confirm_public=true`と`to_file`が要る。`dry_run=true`では不要。
 - workflowは適用の前後で対象外スキーマ（`public`適用時は`dev`）のオブジェクト一覧ハッシュを比較し、差分があれば失敗する。この検算を「対象を取り違えていない」根拠として記録する。
 - `regenerate_prisma`は`dev`適用時にしか働かない。`public`で`true`にしても何も起きない。
-- 必ず`dry_run=true`で1回、`dry_run=false`で1回の**2回dispatch**する。1回目の出力を承認表へ引用する。
+- 必ず`dry_run=true`で1回、`dry_run=false`で1回の**2回dispatch**する。1回目の出力をGo/No-Go表へ引用する。
 
 production前に必ず次を確定する。
 

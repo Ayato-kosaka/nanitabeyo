@@ -12,7 +12,7 @@ import { TabBar } from "../../screens/TabBar";
  * ## なぜ実機（Detox）でしか見られないのか
  * **ソフトウェアキーボードは web に無い。** react-native-web はキーボードで画面を押し上げないので、
  * `evidence-video`（Playwright）では «隠れる / 隠れない» を一切観測できない。
- * この不具合はネイティブでしか起きず、ネイティブでしか裏付けられない（CLAUDE.md「完了の定義」§3）。
+ * この不具合はネイティブでしか起きず、ネイティブでしか裏付けられない（CLAUDE.md §8）。
  *
  * ## 何が壊れていたか
  * `ReviewForm` の外枠 `KeyboardAvoidingView` は **`behavior` を渡していなかった**。

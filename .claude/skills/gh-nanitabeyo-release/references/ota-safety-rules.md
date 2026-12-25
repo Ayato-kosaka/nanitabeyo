@@ -198,7 +198,7 @@ for c in $(git log --format=%H --merges --first-parent <base>..origin/main); do
 done
 ```
 
-**⚠️ merge commitにはネイティブ以外の変更も混ざる。** revertはそれも一緒に落とす。実測例では、SDK upgradeのmergeに含まれていた`testID`の2行が消え、後続で追加されたテスト7件が「ボタンが見つかりません」で失敗した。プロダクションコードの回帰ではなかったが、**revertが落とした非ネイティブ変更を必ず列挙し、戻すもの／落とすものを承認前に決める**。
+**merge commitにはネイティブ以外の変更も混ざる。** revertはそれも一緒に落とす。実測例では、SDK upgradeのmergeに含まれていた`testID`の2行が消え、後続で追加されたテスト7件が「ボタンが見つかりません」で失敗した。プロダクションコードの回帰ではなかったが、**revertが落とした非ネイティブ変更を必ず列挙し、戻すもの／落とすものを承認前に決める**。
 
 ```bash
 git show <merge SHA> --stat -m --first-parent

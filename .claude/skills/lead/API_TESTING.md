@@ -56,8 +56,7 @@ gh run watch <restore-run-id> --exit-status
 
 ## BigQueryログ調査
 
-ここで扱うのは development API の検証なので、dataset は `food-scroll.nanitabeyo_logs_dev` を使う。
-**接続方法・dataset の使い分け・コスト規則の正は [`.codex/bigquery/`](../../../.codex/bigquery/)**（`access.md` / `safety-policy.md`）。ここへ書き写さないこと。
+ここで扱うのは development API の検証なので、dataset は `food-scroll.nanitabeyo_logs_dev` を使う。 **接続方法・dataset の使い分け・コスト規則の正は [`.codex/bigquery/`](../../../.codex/bigquery/)**（`access.md` / `safety-policy.md`）。ここへ書き写さないこと。
 
 特に、時間範囲で絞るクエリを `*_event_logs` ビューへ投げないこと（パーティション枝刈りが効かず 18.4GB/日）。生テーブル `run_googleapis_com_stdout` を `timestamp` で絞る。
 

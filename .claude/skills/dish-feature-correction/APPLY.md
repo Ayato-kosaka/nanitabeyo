@@ -35,7 +35,7 @@ input_file_path / input_file_content: --input-jsonl 等でファイル入力が�
 
 ## 1. run_id の命名
 
-何を・いつ・何のために直したか run_id から追えるようにする。
+何を・いつ・何のために修正したか run_id から追えるようにする。
 
 ```text
 <YYYYMMDD>_manual_<feature_typeまたはissue概要>_<補足>

@@ -7,7 +7,7 @@
 // **`HTTP 429: ` の 1 種類だけ・58 件 / 58 人**だった。251 KB の JSON を毎アクセス
 // 原本から取り直していたのが真因である。
 //
-// 個別の URL ではなく «この形を復活させない» を固定する（CLAUDE.md §5）。
+// 個別の URL ではなく «この形を復活させない» を固定する（CLAUDE.md §8）。
 
 import { dailyCacheBuster } from "@/lib/cdnCacheBuster";
 

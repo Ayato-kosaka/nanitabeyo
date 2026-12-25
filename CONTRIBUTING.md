@@ -94,5 +94,5 @@ UI に一切影響しない変更（型定義のみ、コメントのみ、ビ�
 ### ネイティブビルド
 
 EAS Build はビルド枠を消費する。ネイティブ差分の判定は
-`.codex/skills/gh-nanitabeyo-release/scripts/audit-ota-inputs.sh` が正で、
+`.claude/skills/gh-nanitabeyo-release/scripts/audit-ota-inputs.sh` が正で、
 差分が無ければ EAS Build ではなく eas-update（OTA）で配信する。

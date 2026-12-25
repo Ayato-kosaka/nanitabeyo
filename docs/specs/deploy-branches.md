@@ -1,7 +1,7 @@
 # デプロイ元ブランチ
 
 どの面（native / web / API / DB / OTA）を **どのブランチから本番へ出すか** の正本。
-リリース担当（人間と [`gh-nanitabeyo-release`](../../.codex/skills/gh-nanitabeyo-release/SKILL.md) スキル）が、
+リリース担当（人間と [`gh-nanitabeyo-release`](../../.claude/skills/gh-nanitabeyo-release/SKILL.md) スキル）が、
 production workflow を dispatch する直前に `--ref` を決めるために読む。
 
 この表と実装がズレたら、**この表が正**である。ズレを見つけたらその場で直す。
@@ -113,7 +113,7 @@ API はこれ未満のアプリへ **HTTP 426 Upgrade Required** を返して切
 
 - `minimum_supported_version` **以上**のすべてのアプリと互換なら、いつ deploy してもよい
 - 互換にできない変更は expand-contract で段階的に出す
-  （[deployment-matrix.md](../../.codex/skills/gh-nanitabeyo-release/references/deployment-matrix.md) §3）。
+  （[deployment-matrix.md](../../.claude/skills/gh-nanitabeyo-release/references/deployment-matrix.md) §3）。
   «次のアプリリリースまで待つ» でごまかさない
 - どうしても切れない古いアプリがあるなら、`minimum_supported_version` を上げる判断を先に行う。
   **これはユーザーを切る判断なのでオーナーが決める**
@@ -152,9 +152,9 @@ git rev-list --count origin/web..origin/main   # 0 でなければ先に main �
 ## この表を変えるときは
 
 1. **この文書を先に直す。**
-2. [`scripts/dispatch-and-watch-release-workflow.sh`](../../.codex/skills/gh-nanitabeyo-release/scripts/dispatch-and-watch-release-workflow.sh)
+2. [`scripts/dispatch-and-watch-release-workflow.sh`](../../.claude/skills/gh-nanitabeyo-release/scripts/dispatch-and-watch-release-workflow.sh)
    の `expected_ref_pattern()` を直す。ここが面ごとの ref を機械的に強制している唯一の場所である。
-3. スキル側（[`references/deployment-matrix.md`](../../.codex/skills/gh-nanitabeyo-release/references/deployment-matrix.md)）は
+3. スキル側（[`references/deployment-matrix.md`](../../.claude/skills/gh-nanitabeyo-release/references/deployment-matrix.md)）は
    この文書へリンクしているだけなので、**表を書き写さない**。
 
 ## 付録: この文書ができた経緯

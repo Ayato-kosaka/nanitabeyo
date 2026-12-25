@@ -1,6 +1,6 @@
 ---
 name: gh-nanitabeyo-release
-description: nanitabeyoのリリース担当者として、mainから新しいrelease/X.Yを準備し、Release Note issueとWhat’s New案を作成し、API・DB migration・データ投入・Web・native build・store upload・旧runtimeへのEAS OTA Updateの要否と依存順を監査し、Go/No-Go承認後にGitHub Actionsを逐次実行・監視して完了報告する。新バージョンの本番リリース、releaseブランチ作成、リリース影響調査、ストア文面作成、既存releaseへのOTAバックポート、途中で止まったリリースの再開に使用する。
+description: nanitabeyoのリリース担当者として、mainから新しいrelease/X.Yを準備し、Release Note issueとWhat’s New案を作成し、API・DB migration・データ投入・Web・native build・store upload・旧runtimeへのEAS OTA Updateの要否と依存順を監査し、Go/No-Goの判定後にGitHub Actionsを逐次実行・監視して完了報告する。新バージョンの本番リリース、releaseブランチ作成、リリース影響調査、ストア文面作成、既存releaseへのOTAバックポート、途中で止まったリリースの再開に使用する。開発環境への配信、店舗管理画面だけの配信、紹介サイトの作成には使わない。
 ---
 
 # nanitabeyo Release Manager
@@ -13,7 +13,7 @@ description: nanitabeyoのリリース担当者として、mainから新しいre
 - **production workflowをdispatchする前に、毎回[docs/specs/deploy-branches.md](../../../docs/specs/deploy-branches.md)を開いて面ごとの`--ref`を確認する。** 面によってデプロイ元ブランチが違う（native/OTAは`release/X.Y`、webは`web`、API/DBは`main`）。記憶や「前回と同じ」で決めない。
 - `gh`が無い、cloneがshallowなど実行環境が標準と異なる場合は[references/execution-environments.md](references/execution-environments.md)を読む。
 - OTA判定または旧releaseへの展開では[references/ota-safety-rules.md](references/ota-safety-rules.md)を最後まで読み、すべてのsource/target組で`scripts/audit-ota-inputs.sh`を実行する。
-- production workflowの実行前に、対象SHAを含むGo/No-Go表を提示して明示承認を得る。
+- production workflowの実行前に、対象SHAを含むGo/No-Go表をRelease Controlへ記録し、No-Go条件が0件であることを確認する。**停止するのは、CLAUDE.md §6の「承認」に当たる工程（EAS Build、データが消える・戻せない変更、ストアでの公開）と、同§6で「オーナーが見た後に行う」と定めた配信のうち、オーナーがまだ見ていないものだけとする。**
 
 ## 不変ルール
 
@@ -39,7 +39,7 @@ description: nanitabeyoのリリース担当者として、mainから新しいre
 3. `resume`: Release Note issueとremote状態から、中断済みリリースの未完了作業だけを再開する。
 4. `audit-only`: 変更を加えず、リリース要否、順序、OTA対象、リスクだけを報告する。
 
-対象と意図を安全に特定できない場合だけ質問する。明確な「vX.Yをリリースしたい」は、production前までのbranch/issue/PR準備を許可するが、production実行の承認とは扱わない。
+対象と意図を安全に特定できない場合だけ質問する。production実行の可否はCLAUDE.md §6で判定する。
 
 ## フェーズ0: 現在地を確定する
 
@@ -50,7 +50,7 @@ description: nanitabeyoのリリース担当者として、mainから新しいre
 5. `full-release`では次を実行して監査材料を得る。
 
    ```bash
-   .codex/skills/gh-nanitabeyo-release/scripts/audit-release-inputs.sh \
+   .claude/skills/gh-nanitabeyo-release/scripts/audit-release-inputs.sh \
      "origin/main" "origin/release/<previous>"
    ```
 
@@ -71,9 +71,9 @@ description: nanitabeyoのリリース担当者として、mainから新しいre
 
 ## フェーズ2: Release Dossierを作る
 
-[references/release-note-style.md](references/release-note-style.md)に従い、既存issueがなければ`🚀 Release Note (vX.Y)`を作る。含有PR、linked issue、そのコメント、実際のdiffを読み、ユーザー向け変更と運用変更を分離する。
+[references/release-note-style.md](references/release-note-style.md)に従い、既存issueがなければ`Release Note (vX.Y)`を作る。含有PR、linked issue、そのコメント、実際のdiffを読み、ユーザー向け変更と運用変更を分離する。
 
-- issue本文: `📦 概要`と`🛠 変更内容`
+- issue本文: `概要`と`変更内容`
 - issueコメント: Release Control checklist、対象SHA、配信マトリクス、実行履歴
 - issue階層: 本リリース差分のcommitが参照するIssueのうち親Issueがないものを、Release Note issueの子Issueにする
 - What’s New: 標準案、短文案、マーケティング案。日本語案の採用後は8言語のコピペ用翻訳を自動作成する
@@ -94,11 +94,11 @@ Issue階層は[references/release-note-style.md](references/release-note-style.m
 
 API/clientの後方互換性から実行順を決める。破壊的DB変更はexpand-contractまたは具体的な復旧策がなければNo-Goとする。migration fileがないことを「DB作業なし」の唯一の根拠にせず、データ投入scriptとrunbookも確認する。
 
-旧releaseごとにOTAを`ota-safe-direct`、`ota-safe-with-version-restore`、`ota-safe-with-native-neutralization`、`full-merge-ota-unsafe`、`unknown`へ分類する。全体マージがそのままunsafeでも、ネイティブ差分を明示的に除外・revert・無効化した最終ツリーが実配布済みbuildと互換なら、commit単位のcherry-pickを強制しない。unsafe/unknownでは候補commit/hunkまたはneutralization対象と除外理由を提示して承認を得る。
+旧releaseごとにOTAを`ota-safe-direct`、`ota-safe-with-version-restore`、`ota-safe-with-native-neutralization`、`full-merge-ota-unsafe`、`unknown`へ分類する。全体マージがそのままunsafeでも、ネイティブ差分を明示的に除外・revert・無効化した最終ツリーが実配布済みbuildと互換なら、commit単位のcherry-pickを強制しない。unsafe/unknownでは配信せず、候補commit/hunkまたはneutralization対象と除外理由を記録し、互換の証拠が得られるまで停止する。
 
-## フェーズ4: 承認範囲ごとのGo/No-Goで必ず停止する
+## フェーズ4: Go/No-Goを判定する
 
-最初のproduction工程を実行する前に、次を含む全体表を提示する。依存関係が許す場合、承認範囲を`native`、`API/Web`、`OTA`などの工程単位に分割してよい。未承認範囲の実行順が来たら、その範囲の最新状態を提示して必ず停止する。先行工程の承認待ちや実行中にも、未承認工程の監査、PR、文面作成は進めるが、そのproduction workflowは実行しない。
+最初のproduction工程を実行する前に、次を含む全体表を提示する。依存関係が許す場合、承認範囲を`native`、`API/Web`、`OTA`などの工程単位に分割してよい。承認が必要な工程の承認待ちの間も、ほかの工程の監査、PR、文面作成を進める。
 
 - release issueと統合PR
 - 対象ごとの完全SHA、version、runtimeVersion
@@ -110,15 +110,15 @@ API/clientの後方互換性から実行順を決める。破壊的DB変更はex
 - 人間が行う審査・公開作業
 - 既知リスク、No-Go条件、失敗時の停止位置
 
-一覧のSHA、順序、今回承認を求める工程範囲を明示し、その範囲のproduction作業を開始してよいか確認してターンを終了する。承認は提示した範囲だけに有効であり、未提示の工程へ拡張しない。以前の包括的な「リリースして」はこのゲートを通過させない。承認済み範囲のSHA、migration、対象、順序が変われば、その範囲の承認を無効にして再提示する。他の承認済み範囲は、依存関係と入力が変わらない限り再承認を求めない。
+判定は次のとおりとする。(1) No-Go条件が1件でもあれば、該当工程と後続を実行しない。(2) CLAUDE.md §6の「実行」の工程は、表を記録した後、確認なしに実行し、事後に報告する。(3) 「承認」の工程だけ、【判断】として承認を求め、その間に依存しない工程を進める。承認は、提示したSHAと工程の1回だけに有効であり、SHA・migration・対象・順序が変わった場合は再度求める。
 
 ## フェーズ5: productionを逐次実行する
 
-承認済みの依存順で1工程ずつ実行し、各工程のterminal stateとpost-deploy checkを確認してから次へ進む。
+Go判定の依存順で1工程ずつ実行し、各工程のterminal stateとpost-deploy checkを確認してから次へ進む。
 
 - GitHub workflowは`scripts/dispatch-and-watch-release-workflow.sh`を使う。`--ref`は[docs/specs/deploy-branches.md](../../../docs/specs/deploy-branches.md)の表で面ごとに決める。scriptは面と合わない`--ref`をdispatch前に停止するので、停止したら**refではなく表を確認する**（表が正）。
 - EAS Updateは対象ごとに`scripts/dispatch-and-watch-update.sh`を使う。
-- migrationとdata operationは承認された正確な対象だけを実行する。対象を省略して「全部」を暗黙適用しない。
+- migrationとdata operationはGo/No-Go表に記載した正確な対象だけを実行する。対象を省略して「全部」を暗黙適用しない。
 - native workflowは`--no-wait`のため、Actions完了後もEAS buildとsubmissionを個別に追跡する。
 - APIはCloud Run revision/trafficとhealth、WebはFirebase deployとsmoke test、OTAはEAS update記録を確認する。
 
@@ -129,7 +129,7 @@ API/clientの後方互換性から実行順を決める。破壊的DB変更はex
 承認されたbranchと、commit/hunkまたはnative neutralization方針だけをPR経由で反映する。既定はnative neutralizationであり、その優先手段は**ネイティブ差分を持ち込んだmerge commitの`git revert -m 1`**、複数releaseへ展開する場合は**新しい順のカスケード**である。手順と過去の実績は[references/ota-safety-rules.md](references/ota-safety-rules.md) §6・§8に置いてある。各merge後にremote SHA、version/runtime、OTA分類を再確認する。次を順番に実行し、1件の成功後だけ次へ進む。
 
 ```bash
-.codex/skills/gh-nanitabeyo-release/scripts/dispatch-and-watch-update.sh \
+.claude/skills/gh-nanitabeyo-release/scripts/dispatch-and-watch-update.sh \
   --ref "release/<version>" \
   --expected-sha "<承認済み完全SHA>" \
   --confirm-production CONFIRM_PRODUCTION

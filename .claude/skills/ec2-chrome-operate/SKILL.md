@@ -1,13 +1,13 @@
 ---
 name: ec2-chrome-operate
-description: claude.ai/code の ec2-sandbox クラウド環境から、既存 EC2 インスタンス（デフォルト i-0684d39b0c1b1abb6）を起動し、その上で `claude --chrome` にプロンプトを渡してブラウザ操作をさせ、成功・失敗にかかわらず必ずインスタンスを停止するところまでを扱う。「EC2でブラウザ操作して」「EC2上のclaudeでこのページを見て/操作して」「chrome操作をリモートで試したい」のように、この特定インスタンスを使ってリモートブラウザ操作を1回実行したいときに使う。課金を放置しない設計（trapによる停止保証）を含む。
+description: nanitabeyo の開発で、claude.ai/code の ec2-sandbox クラウド環境から、既存 EC2 インスタンス（デフォルト i-0684d39b0c1b1abb6）を起動し、その上で `claude --chrome` にプロンプトを渡してブラウザ操作をさせ、成功・失敗にかかわらず必ずインスタンスを停止するところまでを扱う。「EC2でブラウザ操作して」「EC2上のclaudeでこのページを見て/操作して」「chrome操作をリモートで試したい」のように、この特定インスタンスを使ってリモートブラウザ操作を1回実行したいときに使う。課金を放置しない設計（trapによる停止保証）を含む。ローカルの画面の撮影には evidence-video を使う。
 ---
 
 # EC2 Chrome Operate
 
 ## まず最初に — 別セッションを作らない
 
-**このスキルを実行しているセッション自身で、AWS を直接叩く。** `ec2-sandbox` 環境のセッションには `~/.aws/config` に `[profile sandbox]`（`credential_process = /usr/local/bin/sandbox-aws-creds`）が用意済みで、`aws --profile sandbox` がそのまま通る。1コマンドで確認できる。
+**このスキルを実行しているセッション自身で、AWS を直接操作する。** `ec2-sandbox` 環境のセッションには `~/.aws/config` に `[profile sandbox]`（`credential_process = /usr/local/bin/sandbox-aws-creds`）が用意済みで、`aws --profile sandbox` がそのまま通る。1コマンドで確認できる。
 
 ```bash
 aws --profile sandbox --region ap-northeast-1 sts get-caller-identity
@@ -21,7 +21,7 @@ aws --profile sandbox --region ap-northeast-1 sts get-caller-identity
 >
 > 1. **子は権限確認で無期限に固まる。** 子の `permission_mode` は親より強くできず（`bypassPermissions` は `exceeds parent session's "default"` で拒否、`extra_allowed_tools` も classifier に止められる）、`auto` で払い出された子が Bash の確認待ちに入り、承認する人間がいないまま停止した。ジョブは1度も起動しなかった。
 > 2. **子の出力が親から読めない。** 親が読めるのは `get_session` の `task_summary` / `post_turn_summary` だけで、ログ全文は取れない。実際、下の「SSM パラメータのエスケープ」バグは、直接実行に切り替えた1回目で初めて中身が見えた。
-> 3. **親から子へメッセージを送る手段が貧弱。** `ListAgents` に出ないので `SendMessage` は使えず、`create_trigger`（cron 無し）＋`fire_trigger` という poke でしか叩けない。
+> 3. **親から子へメッセージを送る手段が貧弱。** `ListAgents` に出ないので `SendMessage` は使えず、`create_trigger`（cron 無し）＋`fire_trigger` という方法でしか起動できない。
 >
 > 委譲後に子が固まっていることに気づくには `get_session` の `status_bucket` が `BLOCKED`、`post_turn_summary.status_detail` が `Waiting on permission: Bash` になっているのを見る。見つけたら `interrupt_session` → `archive_session` で畳み、自分で実行に切り替える（CLAUDE.md の「サブセッションは落ちる前提で扱う」そのもの）。
 
@@ -68,7 +68,7 @@ setup の経緯・検証結果は Issue [#1327](https://github.com/Ayato-kosaka/
 
 ### 呼び出し方には、通る形と通らない形がある（**ここを間違えると allow ルールがあっても落ちる**）
 
-allow ルールを入れた後も、引数の形によって拒否される。2026-08-15 に1つずつ潰した実測が以下。
+allow ルールを入れた後も、引数の形によって拒否される。2026-08-15 に1 件ずつ確認した結果を次に示す。
 
 | 呼び出し方                                                                                   | 結果     |
 | -------------------------------------------------------------------------------------------- | -------- |
@@ -84,7 +84,7 @@ allow ルールを入れた後も、引数の形によって拒否される。20
 
 **クラシファイアは EC2 側の agent の MCP 呼び出しにも効く。** 2026-09-01、`--dangerously-skip-permissions` を付けて走らせたリモートの `claude --chrome` が、`mcp__claude-in-chrome__navigate` を `Permission for this action was denied by the Claude Code auto mode classifier` で拒否された（同じセッション内で `javascript_tool` や `computer` は通っていた）。**`--dangerously-skip-permissions` はクラシファイアを外さない。** リモート側のプロンプトを「特定の MCP ツールが1つ使えれば成立する」形に依存させないこと。今回は agent が `javascript_tool` でページの状態を読み直して自力で回復したので、プロンプトに「ある手段が拒否されたら別の手段で目的を達成せよ」と書いておくと強い。
 
-`jq` を自分で叩いて SSM の `--parameters` を組み立てるのも拒否される（`jq -n --rawfile ... > params.json` が落ちた）。**`ec2_exec.sh` の中でやる分には通る**ので、payload 組み立てを自分の Bash に持ち出さないこと。
+`jq` を自分で実行して SSM の `--parameters` を組み立てるのも拒否される（`jq -n --rawfile ... > params.json` が落ちた）。**`ec2_exec.sh` の中でやる分には通る**ので、payload 組み立てを自分の Bash に持ち出さないこと。
 
 ### プロンプトの渡し方は base64 をやめてヒアドキュメントにする
 
@@ -108,7 +108,7 @@ MAIL_EOF
 
 ## 手順
 
-1. **プロンプトを確定させる**。ユーザーから受け取った「Chrome で何をさせたいか」の指示文を土台にする。意図は改変しないが、`claude --chrome -p` は**無人1回きりの実行で聞き返せない**ので、次を必ず書き足す。
+1. **プロンプトを確定させる**。ユーザーから受け取った「Chrome で何をさせたいか」の指示文を基にする。意図は改変しないが、`claude --chrome -p` は**無人1回きりの実行で聞き返せない**ので、次を必ず書き足す。
    - 手順の番号付き分解（開く → 見つける → 変える → 保存する → 再読み込みして確認する）
    - 目的の UI が見つからなかったときの**代替URL**（コンソールは画面構成が変わる。1本道にしない）
    - **止まるべき条件**（ログイン要求、権限エラー等）と、そのときの報告キーワード。認証情報の入力は絶対にさせない
@@ -137,7 +137,7 @@ MAIL_EOF
 
 - **`claude -p` は最終メッセージを最後にまとめて出す。`timeout` に殺されると出力はゼロになる。** 2026-08-14 に25分で打ち切られた回は、実際には GCP のプロジェクト作成・課金紐付け・API有効化・キー作成まで**全部終わっていた**のに、`Execution error` と `exit 124` しか残らず、何が終わったのか全く分からなかった（次の回で画面を見て初めて判明した）。
 - 対策は **`--verbose --output-format stream-json` でファイルに落とし、実行後に整形して出す**こと。途中で殺されてもツール呼び出しの履歴が残るので「どこまで進んだか」が分かる。RUNBOOK.md はこの形にしてある。
-- 整形スクリプトを書くときは `message.content` が **list とは限らない**（文字列の場合がある）。`isinstance` で守らないと `AttributeError` で落ち、**整形が落ちると報告も丸ごと消える**（これも実際に踏んだ）。
+- 整形スクリプトを書くときは `message.content` が **list とは限らない**（文字列の場合がある）。`isinstance` で守らないと `AttributeError` で落ち、**整形が落ちると報告も丸ごと消える**（実際に発生した）。
 - プロンプト側にも「各手順が終わるたびに `STEP<n> DONE:` を1行出せ」と書いておくと、stream-json 上に進捗が刻まれる。
 
 ### `/tmp` は再起動で消える
@@ -282,7 +282,7 @@ X のフォーカスは MCP が操作しているタブとは無関係に決ま�
 [Claude in Chrome] Bridge received: {"type":"extensions_list","extensions":[]}   ← 拡張が繋がっていない
 ```
 
-**EC2 は起動直後 Chrome が動いていない。**（動いているのは Chrome Remote Desktop の Xorg `:20` だけ。）そのため拡張は 0 件で、`claude` は**エラーを出さず正常終了したまま「ブラウザ0件」を返す** — 一番気づきにくい失敗の形。ローカルの `/tmp/claude-mcp-browser-bridge-ubuntu/<pid>.sock` と Native Host はちゃんと動いていて `ping`/`get_status` も流れるので、そこを見ていると原因を取り違える（実際に取り違えた）。
+**EC2 は起動直後 Chrome が動いていない。**（動いているのは Chrome Remote Desktop の Xorg `:20` だけ。）そのため拡張は 0 件で、`claude` は**エラーを出さず正常終了したまま「ブラウザ0件」を返す** — 一番気づきにくい失敗の形。ローカルの `/tmp/claude-mcp-browser-bridge-ubuntu/<pid>.sock` と Native Host は正常に動作し、 `ping`/`get_status` も流れるので、そこを見ていると原因を取り違える（実際に取り違えた）。
 
 成立させるには2つとも要る。
 
@@ -309,7 +309,7 @@ sudo -u ubuntu -i -- bash -lc 'export DISPLAY=:20; nohup google-chrome --no-firs
 - **`aws ssm wait command-executed` を長時間コマンドに使わない**。この waiter は 20回 × 5秒 ≒ **100秒**で `Max attempts exceeded` になる。ブラウザ操作は数分かかるので必ず打ち切られ、その後の `get-command-invocation` が `InProgress` を返したまま停止フェーズへ進んでしまう（＝claude の出力を取り逃す）。`get-command-invocation --query Status` を自前で 10秒間隔ポーリングし、`Success|Failed|Cancelled|TimedOut` を待つこと。RUNBOOK.md は修正済み。
 - **SSM の `--timeout-seconds` は「実行時間の上限」ではなく「実行開始までの待ち時間」**。実行時間の上限は `AWS-RunShellScript` の `executionTimeout` パラメータ（既定3600）。リモート側 `timeout` < `executionTimeout` の関係を必ず守る。逆転すると SSM が先に殺して出力が取れない。
 - **`claude --chrome -p` のタイムアウトは用途で変える**。ページを1枚開いて読むだけなら 150秒で足りるが、コンソールの設定変更のような多段操作は 5〜10分かかる。短すぎると「途中で切られたのに Success 扱い」という一番タチの悪い失敗になる。既定は 900秒（`EC2_CHROME_CLAUDE_TIMEOUT`）。
-- **IAM ポリシーで SSM ドキュメント ARN を書くときは、アカウントID有り・無し両方を Resource に入れる**。`ssm:StartSession` はアカウントID付き ARN（`arn:aws:ssm:<region>:<account>:document/...`）で評価されるが、`send-command` 系は無し ARN でも通ることがあり、どちらか一方だけだと `AccessDeniedException` になる（実際に踏んだ）。
+- **IAM ポリシーで SSM ドキュメント ARN を書くときは、アカウントID有り・無し両方を Resource に入れる**。`ssm:StartSession` はアカウントID付き ARN（`arn:aws:ssm:<region>:<account>:document/...`）で評価されるが、`send-command` 系は無し ARN でも通ることがあり、どちらか一方だけだと `AccessDeniedException` になる（実際に発生した）。
 - **`claude` CLI が「セッション上限（session limit）」に達すると、直後の拡張接続チェックまで道連れにして失敗する。** 2026-08-19、大量ページ収集中に `claude --chrome -p` の出力が `You've hit your session limit · resets 2pm (UTC)` の1行だけになり `exit 1` で終わった。**その後の全チャンクが `probe 1〜5: extensions still empty` → `EXTENSION NEVER CONNECTED` で失敗し続けた**（Chrome は正常に起動していたし、拡張も繋がっていたはずだが、上限に達した `claude` 自体がプローブ用の軽い `-p` 呼び出しさえ実行できず、症状だけ見ると「拡張が繋がらない」ケースと区別がつかない）。切り分け方は、失敗したチャンクの STDOUT に `session limit` / `hit your` の文字列が無いか grep すること。**見つけたら拡張やブリッジを疑わず、即座に諦めてリセット時刻まで待つ**（表示されている `resets <時刻> (UTC)` をそのまま使う。リトライを繰り返しても無駄で、実際に9チャンク連続で同じ失敗を繰り返した）。リセット後は何も変更せず再実行するだけで復旧する。
 - **大量投稿・大量コメントの収集では、EC2上の `claude` アカウントの利用量そのものが呼び出し元セッションのアカウント使用率にも積み上がる。** 数十件規模のページ収集を計画するときは、事前にこの点をユーザーに伝えておくとよい。
 
@@ -332,7 +332,7 @@ sudo -u ubuntu -i -- bash -lc 'export DISPLAY=:20; nohup google-chrome --no-firs
 
 | #   | 問い                                                                   | 追記先                                         |
 | --- | ---------------------------------------------------------------------- | ---------------------------------------------- |
-| 1   | 新しい落とし穴を踏んだか（PATH、権限、クォーティング、タイムアウト等） | 上記「既知の落とし穴・Tips」                   |
+| 1   | 新しい注意点が見つかったか（PATH、権限、クォーティング、タイムアウト等） | 上記「既知の落とし穴・Tips」                   |
 | 2   | trap による停止保証が実際に発火した/しなかった具体例があるか           | 「保証設計」セクション                         |
 | 3   | RUNBOOK.md のタイムアウト値やリトライ回数が実態と合っていなかったか    | RUNBOOK.md                                     |
 | 4   | 前提リソース（IAM/instance profile 等）が変更・削除されていたか        | 冒頭の前提リソース表、Issue #1327 へもコメント |
