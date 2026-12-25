@@ -5,7 +5,7 @@ import { useLocale, useT } from "../../lib/i18n";
 import { weekdayNames } from "../../lib/time";
 import { homeMessages } from "./messages";
 
-const HEIGHT = 24;
+const HEIGHT = 22;
 
 /** 今後 7 日間の予約の人数。日付・曜日・人数を 1 日ずつ書き、休業日と予約の少ない日を区別する */
 export function WeekBars({ days, weak }: { days: readonly UpcomingDay[]; weak: ReadonlySet<string> }) {
