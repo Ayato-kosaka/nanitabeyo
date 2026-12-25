@@ -99,8 +99,7 @@ export async function publishAuditAlert(
   if (!event) return;
   const { organizationId, detail = {} } = change;
   const { to } = ruleOf(event);
-  // 移譲は、移譲元と移譲先の 2 人
-  // 対象の人。AI サービスとの接続は、接続した本人
+  // 対象の人。AI サービスとの接続は、接続した本人。移譲は、移譲元と移譲先の 2 人
   const personId =
     change.targetType === 'ai_connection'
       ? change.actorId

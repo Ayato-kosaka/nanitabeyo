@@ -261,6 +261,34 @@ describe('権限と範囲', () => {
     expect(refused.code).toBe('STORE_NOT_FOUND');
   });
 
+  it('複数の店舗を許可した接続では店舗の指定を求め、許可していない店舗は同じ会社でも操作できない', async () => {
+    store = await createTestStore(api);
+    const [second, third] = [
+      await createTestStore(api),
+      await createTestStore(api),
+    ];
+    await api.db.stores.updateMany({
+      where: { id: { in: [second.storeId, third.storeId] } },
+      data: { organization_id: store.organizationId },
+    });
+    const storeIds = [store.storeId, second.storeId];
+    ai = await connectAsMember(api, store.manager, storeIds);
+    const { stores } = (await ai.ok('list_stores')).data;
+    expect(stores.map((item: any) => item.store_id).sort()).toEqual(
+      [...storeIds].sort(),
+    );
+    const day = { date: DATE };
+    expect((await ai.call('get_day_schedule', day)).code).toBe(
+      'store_required',
+    );
+    await ai.ok('get_day_schedule', { ...day, store_id: second.storeId });
+    const refused = await ai.call('get_day_schedule', {
+      ...day,
+      store_id: third.storeId,
+    });
+    expect(refused.code).toBe('STORE_NOT_FOUND');
+  });
+
   it('閲覧だけを許可した接続では、登録に必要な範囲を 403 で知らせる', async () => {
     await connect({ scopes: ['reservations:read'] });
     const { access_token: token } = ai.service.tokens();
