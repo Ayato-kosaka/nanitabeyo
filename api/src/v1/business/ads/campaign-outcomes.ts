@@ -1,30 +1,74 @@
 import {
+  type CountedOutcome,
   judgeOutcomes,
-  type JudgedOutcome,
   type Outcome,
 } from '@shared/domain/ads/rewards';
 import { Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 
-type Row = Omit<Outcome, 'atMs'> & { campaignId: string; atMs: number };
+type Row = Outcome & { campaignId: string };
+/** `confirmedReason` は、確定した時点の判定。その後に運営が除外しても変わらない */
+export type SettledOutcome = CountedOutcome & {
+  confirmedReason: CountedOutcome['reason'];
+};
 
 /**
  * 募集ごとの成果を、判定つきで読む。店舗の成果の画面・運営の確認・精算が、すべてこれを使う
  * （別々に数えると、画面の来店数と精算の来店数が食い違う）。
  *
  * 【設計】
+ * - 精算を確定した募集は、確定したときの記録から読む。いまの投稿や予約から数え直すと、投稿の削除によって
+ *   確定した報酬の根拠が消え、不正な成果の除外もできなくなる。
  * - 数えるのは募集の期間中の «地図» と «予約»。来店は、期間中の予約によるものを、終了後 attribution_days まで。
  * - 対象の投稿から直接開いたものはその投稿に、そうでなければ、その人が最後に見た対象の投稿に数える。
- * - 投稿より前の成果、削除した投稿、報酬を受け取らないと選んだ投稿は数えない。
+ * - 投稿より前の成果、確定より前に削除した投稿、報酬を受け取らないと選んだ投稿は数えない。
+ * - 来店の無かった予約（no_show）は成果にしない。来店へ訂正すると、また数える。
  */
 export async function readOutcomes(
   db: Tx,
   campaignIds: readonly string[],
-): Promise<Map<string, JudgedOutcome[]>> {
-  const result = new Map<string, JudgedOutcome[]>(
-    campaignIds.map((id) => [id, []]),
+): Promise<Map<string, CountedOutcome[]>> {
+  if (campaignIds.length === 0) return new Map();
+  const settled = await readSettledOutcomes(db, campaignIds);
+  const counted = await countOutcomes(
+    db,
+    campaignIds.filter((id) => !settled.has(id)),
   );
-  if (campaignIds.length === 0) return result;
+  return new Map(
+    campaignIds.map((id) => [id, settled.get(id) ?? counted.get(id) ?? []]),
+  );
+}
+
+/** 精算を確定した募集の成果。確定していない募集は、結果に入らない */
+export async function readSettledOutcomes(
+  db: Tx,
+  campaignIds: readonly string[],
+): Promise<Map<string, SettledOutcome[]>> {
+  const rows = await db.$queryRaw<
+    { campaignId: string; outcomes: SettledOutcome[] }[]
+  >`
+    SELECT stl.campaign_id AS "campaignId", COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', kept.id, 'kind', kept.kind, 'postId', kept."postId", 'creatorUserId', pst.creator_user_id,
+        'atMs', extract(epoch FROM oev.occurred_at) * 1000, 'confirmedReason', kept.reason,
+        'reason', CASE WHEN oev.invalid_reason = 'operator' THEN 'operator' ELSE kept.reason END
+      ) ORDER BY oev.occurred_at, oev.id)
+      FROM jsonb_to_recordset(stl.snapshot -> 'outcomes') AS kept(id uuid, kind text, "postId" uuid, reason text)
+      JOIN ads.outcome_events oev ON oev.id = kept.id
+      JOIN ads.campaign_posts pst ON pst.campaign_id = stl.campaign_id AND pst.dish_media_id = kept."postId"
+    ), '[]') AS outcomes
+    FROM ads.settlements stl
+    WHERE stl.campaign_id = ANY(${[...campaignIds]}::uuid[]) AND stl.confirmed_at IS NOT NULL`;
+  return new Map(
+    rows.map(({ campaignId, outcomes }) => [campaignId, outcomes]),
+  );
+}
+
+async function countOutcomes(
+  db: Tx,
+  campaignIds: readonly string[],
+): Promise<Map<string, CountedOutcome[]>> {
+  if (campaignIds.length === 0) return new Map();
   const rows = await db.$queryRaw<Row[]>`
     WITH camp AS (
       SELECT cam.id, cam.restaurant_id, cam.starts_at, cam.ends_at, sto.organization_id, sto.timezone,
@@ -38,7 +82,8 @@ export async function readOutcomes(
       FROM ads.campaign_posts pst JOIN dish_media med ON med.id = pst.dish_media_id
       WHERE pst.campaign_id IN (SELECT id FROM camp) AND NOT pst.is_opted_out AND med.deleted_at IS NULL
     ), happened AS (
-      SELECT camp.*, oev.id AS event_id, oev.kind, oev.dish_media_id, oev.occurred_at, oev.invalid_reason,
+      SELECT camp.*, oev.id AS event_id, oev.kind, oev.dish_media_id, oev.occurred_at,
+        COALESCE(oev.invalid_reason, CASE WHEN oev.kind = 'reservation' AND res.status = 'no_show' THEN 'cancelled' END) AS invalid_reason,
         COALESCE(oev.actor_user_id, bkd.actor_user_id) AS actor_id, res.guest_id
       FROM camp
       JOIN ads.outcome_events oev ON oev.restaurant_id = camp.restaurant_id AND oev.occurred_at >= camp.starts_at
@@ -74,6 +119,7 @@ export async function readOutcomes(
   for (const { campaignId, ...outcome } of rows) {
     grouped.set(campaignId, [...(grouped.get(campaignId) ?? []), outcome]);
   }
-  for (const [id, outcomes] of grouped) result.set(id, judgeOutcomes(outcomes));
-  return result;
+  return new Map(
+    [...grouped].map(([id, outcomes]) => [id, judgeOutcomes(outcomes)]),
+  );
 }

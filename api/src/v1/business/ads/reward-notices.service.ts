@@ -20,7 +20,7 @@ const TOPIC = 'ads.reward_notice';
 type Payload = {
   kind: RewardNoticeKind;
   userId: string;
-  /** 確定なら募集、振込なら振込の明細。同じ対象には 1 回だけ通知する */
+  /** 確定なら募集、取り消しなら除外した成果、振込なら振込の明細。同じ対象には 1 回だけ通知する */
   targetId: string;
 };
 

@@ -108,6 +108,7 @@ export const ALERT_OF_AUDIT: Readonly<Record<string, AlertEvent>> = {
 	"campaign.approved": "campaign.reviewed",
 	"campaign.rejected": "campaign.reviewed",
 	"campaign.settled": "campaign.settled",
+	"campaign.adjusted": "campaign.settled",
 	"member.role_changed": "member.changed",
 	"member.suspended": "member.changed",
 	"member.removed": "member.changed",
@@ -209,6 +210,10 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	"campaign.settled": (p) => ({
 		title: "投稿の募集の精算が確定しました",
 		body: `${p.storeName ?? "店舗"}の募集の画面で、成果・投稿者への報酬・返金額をご確認ください。`,
+	}),
+	"campaign.adjusted": (p) => ({
+		title: "投稿の募集の返金額が変わりました",
+		body: `精算の確定後に対象外の成果が見つかったため、該当する額を追加で返金します。${p.storeName ?? "店舗"}の募集の画面で、投稿者への報酬と返金額をご確認ください。`,
 	}),
 	"member.role_changed": (p) => ({
 		title: `${person(p)}の役割が変更されました`,
