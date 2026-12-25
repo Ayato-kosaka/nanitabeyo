@@ -408,7 +408,8 @@
 			"share": "Partager",
 			"seeMore": "voir plus",
 			"openMap": "Ouvrir la carte",
-			"review": "Avis"
+			"review": "Avis",
+			"storeDetail": "Détails"
 		},
 		"share": {
 			"title": "Découvrez {{dishName}}"
@@ -764,7 +765,9 @@
 					"owner": "le restaurant"
 				},
 				"showAll": "Tous les jours",
-				"hideAll": "Réduire"
+				"hideAll": "Réduire",
+				"today": "Aujourd’hui {{text}}",
+				"more": "{{text}}, etc."
 			},
 			"reviews": {
 				"empty": {
@@ -837,7 +840,8 @@
 			"info": {
 				"title": "Infos sur le restaurant"
 			},
-			"conditions": "Voir les conditions"
+			"conditions": "Voir les conditions",
+			"moreBenefits": "+{{n}} autres"
 		},
 		"report": {
 			"action": "Information incorrecte",
@@ -1470,7 +1474,7 @@
 		"offTitle": "Pas de réservation en ligne",
 		"offBody": "Contactez directement le restaurant pour réserver.",
 		"pausedTitle": "Les réservations en ligne sont en pause",
-		"pausedUntil": "Elles devraient reprendre vers {{time}}. Si c’est urgent, appelez le restaurant.",
+		"pausedUntil": "Elles devraient reprendre vers {{time}}.",
 		"pausedBody": "Si c’est urgent, appelez le restaurant.",
 		"party": "Personnes",
 		"partyMore": "Au-delà de {{n}} personnes, appelez le restaurant.",
@@ -1519,7 +1523,7 @@
 		"phone": "Téléphone",
 		"dialCode": "Indicatif du pays",
 		"email": "E-mail",
-		"contactEither": "Indiquez un téléphone ou un e-mail. Il sert à confirmer la réservation et à vous transmettre les messages du restaurant.",
+		"contactEither": "Sert à confirmer la réservation et à vous contacter.",
 		"allergies": "Allergies",
 		"allergyOther": "Autres aliments à éviter",
 		"allergyNote": "Le restaurant vérifiera et vous dira ce qu’il peut proposer.",
@@ -1651,12 +1655,10 @@
 		"coupon": {
 			"title": "Coupon",
 			"none": "Ne pas utiliser de coupon",
-			"how": "À choisir pendant la réservation.",
-			"item": "Offert (jusqu’à {{n}} par groupe)",
-			"amount_off": "{{amount}} de réduction sur l’addition",
-			"percent_off": "{{n}} % de réduction sur l’addition",
+			"item": "Jusqu’à {{n}} par groupe",
+			"amount_off": "−{{amount}} sur l’addition",
+			"percent_off": "−{{n}} % sur l’addition",
 			"minSpend": "Addition de {{amount}} ou plus (TTC)",
-			"noMinSpend": "Sans montant minimum",
 			"firstVisit": "Première visite uniquement",
 			"onceOnly": "Une fois par personne",
 			"reuse": "Réutilisable après {{n}} jours",
@@ -1665,7 +1667,11 @@
 			"attachedNote": "Montrez cet écran au personnel au moment de payer.",
 			"used": "Coupon utilisé",
 			"outOfPeriod": "La nouvelle date de votre visite est en dehors de la période du coupon : il n’est plus utilisable.",
-			"firstVisitBenefit": "Première visite : {{benefit}}"
+			"firstVisitBenefit": "1re visite : {{benefit}}",
+			"book": "Réserver avec cette offre",
+			"using": "Offre utilisée : {{benefit}}",
+			"notOnDate": "Non valable à cette date",
+			"choose": "Indiquez si vous souhaitez utiliser un coupon"
 		},
 		"visitTitle": "Venez-vous toujours ?",
 		"visitBody": "Si rien n'a changé, choisissez « Je viens » et nous préviendrons le restaurant.",
@@ -1675,7 +1681,10 @@
 		"review": "Publier des photos ou un avis",
 		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis.",
 		"wishes": "Allergies et demandes",
-		"cancelFeeTitle": "Frais d’annulation"
+		"cancelFeeTitle": "Frais d’annulation",
+		"requiredEither": "L’un des deux requis",
+		"policyText": "Politique d’annulation",
+		"toStore": "Retour à la fiche du restaurant"
 	},
 	"Rewards": {
 		"prLabel": "Sponsorisé",

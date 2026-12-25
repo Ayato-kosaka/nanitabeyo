@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Gift } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ChevronRight, Gift } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import VideoPlayer from "../../../components/VideoPlayer";
@@ -9,6 +10,7 @@ import { ActionButtons } from "./ActionButtons";
 import { DishReviewsSection } from "./DishReviewsSection";
 import type { StoreBenefits } from "../hooks/useCouponRestaurants";
 import { useMediaTracking } from "../hooks/useMediaTracking";
+import { useOpenRestaurant } from "../hooks/useOpenRestaurant";
 import i18n from "@/lib/i18n";
 // #1629 / #1779 `dishes.name` は廃止。カテゴリの表記を locale で引く。
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
@@ -36,6 +38,8 @@ import { type DishMediaBackgroundImageState } from "@/features/dishMedia/hooks/u
 import { getDishMediaBackgroundImageUri } from "@/features/dishMedia/utils/backgroundImage";
 // #1509 全画面メディアの上の文字・黒背景は「常に同じ見え方」が仕様のため、テーマ非追従の FixedColors を使う
 import { FixedColors } from "@/constants/Palette";
+import { mediaIconShadow, mediaTextShadow } from "@/constants/mediaStyles";
+import { BalancedText } from "@/components/BalancedText";
 
 interface DishMediaContentProps {
 	id: string;
@@ -65,6 +69,8 @@ interface DishMediaContentProps {
 	isNearActive?: boolean;
 	/** #2234 店舗の ID → 特典の内容（「ビール1杯無料」など） */
 	storeBenefits?: StoreBenefits;
+	/** #2234 上部の店舗名・価格帯・特典を押すと、店舗詳細を開くか。店舗名を見出しに出す画面だけで指定する */
+	opensRestaurantFromHeader?: boolean;
 }
 
 export default function DishMediaContent({
@@ -81,6 +87,7 @@ export default function DishMediaContent({
 	showRecordEaten,
 	isNearActive = true,
 	storeBenefits,
+	opensRestaurantFromHeader = false,
 }: DishMediaContentProps) {
 	// #940 【修正】entry 未取得時に throw する前に理由を記録する。throw 自体は残す
 	// (このコンポーネントは entry の存在を前提に構築されており、無ければ描画できないため)。
@@ -172,6 +179,7 @@ export default function DishMediaContent({
 	}, [bgUri]); // #630 bgUri 変更時のみチェック（他の値はログ用コンテキストのみ）
 
 	const benefit = storeBenefits?.get(dishMediaEntry.restaurant.id);
+	const openRestaurant = useOpenRestaurant(dishMediaEntry.restaurant, dishMediaEntry.dish_media.id);
 
 	// 【設計】メディア処理状況のポーリング
 	useEffect(() => {
@@ -294,6 +302,27 @@ export default function DishMediaContent({
 		);
 	}, [onCardPress, dishMediaEntry, pressed, buttonsGesture, embedButtonGesture]);
 
+	// #2234 店舗名のまとまりを押す操作。横方向の切り替えと競合しないよう、カードを押す操作と同じ距離で打ち切る。
+	// PR の表示は、同じ場所で別の操作（説明の開閉）を持つため優先する
+	const prGesture = useMemo(
+		() =>
+			Gesture.Tap()
+				.maxDistance(9999)
+				.onBegin(() => {}),
+		[],
+	);
+	const headerGesture = useMemo(
+		() =>
+			Gesture.Tap()
+				.enabled(opensRestaurantFromHeader)
+				.maxDistance(10)
+				.requireExternalGestureToFail(prGesture)
+				.onEnd(() => {
+					runOnJS(openRestaurant)();
+				}),
+		[opensRestaurantFromHeader, openRestaurant, prGesture],
+	);
+
 	return (
 		/*
 		#1742 testID はカード押下（= ActionSheet を開く導線）を e2e から叩くための口。
@@ -335,6 +364,7 @@ export default function DishMediaContent({
 								uri={dishMediaEntry.dish_media.mediaUrl}
 								style={StyleSheet.absoluteFill}
 								shouldPlay={isActive}
+								poster={backgroundImageState.status === "ready" ? backgroundImageState.image : undefined}
 								onProgress={handleVideoProgress}
 								onLoop={handleVideoLoop}
 							/>
@@ -353,6 +383,22 @@ export default function DishMediaContent({
 					)}
 				</Animated.View>
 			</GestureDetector>
+
+			{/* #2234 【設計】白い皿・木目のような明るい写真でも、上部と下部の文字を読めるようにする。
+			    文字を箱に入れると写真より目立つため、写真の側を上下だけ暗くする。
+			    下側の高さは、右の操作列の一番上の「店舗詳細」（下から約 250）まで届く値 */}
+			<LinearGradient
+				pointerEvents="none"
+				colors={["rgba(0,0,0,0.5)", "rgba(0,0,0,0.42)", "rgba(0,0,0,0)"]}
+				locations={[0, 0.55, 1]}
+				style={styles.topShade}
+			/>
+			<LinearGradient
+				pointerEvents="none"
+				colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.38)", "rgba(0,0,0,0.52)", "rgba(0,0,0,0.72)"]}
+				locations={[0, 0.35, 0.6, 1]}
+				style={styles.bottomShade}
+			/>
 
 			{/* #630 【UX】背景画像ロード中のスケルトン表示（processing/error より下層） */}
 			{shouldShowSkeleton && (
@@ -401,42 +447,51 @@ export default function DishMediaContent({
 			)}
 
 			{/* Top Header */}
-			<View style={styles.topHeader}>
-				<View style={styles.headerLeft}>
-					{/* #2197 お店から報酬や無料の提供を受けた投稿。再生中は常に表示する（法令上の表示） */}
-					<PrButton sponsorship={dishMediaEntry.dish_media.sponsorship} />
-					<Text style={styles.menuName}>{getTitle(dishMediaEntry)}</Text>
+			<GestureDetector gesture={headerGesture}>
+				<View style={styles.topHeader} testID={isActive ? "dish-media-header-active" : "dish-media-header"}>
+					<BalancedText style={styles.menuName}>{getTitle(dishMediaEntry)}</BalancedText>
 					{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
 					    平均評価はレビュー数が少ないフェーズでは目安として機能しないため表示しない */}
 					{/* #1774 価格帯はここに出す。API は前から返していたが、**読む画面が無かった**。
 					    根拠（価格つきレビュー3件以上・通貨が定まる）が無ければ何も描かない。
 					    ⚠️ «3件未満なら» のような条件をここへ書かないこと。判定は
 					    shared/utils/priceBand.ts が唯一の置き場で、ここは値の有無だけを見る */}
-					<View style={styles.priceRatingContainer}>
-						<DishPriceBand
-							priceBand={dishMediaEntry.dish.priceBand}
-							style={styles.priceBandText}
-							testID="dish-media-price-band"
-						/>
-					</View>
+					{/* #2197 店舗から報酬や無料の提供を受けた投稿の「PR」。再生中は常に表示する（法令上の表示）。
+					    #2234 店舗名の位置が投稿ごとに変わらないよう、価格帯の行の先頭に置く */}
+					<GestureDetector gesture={prGesture}>
+						<View style={styles.priceRow}>
+							<PrButton sponsorship={dishMediaEntry.dish_media.sponsorship}>
+								<DishPriceBand
+									priceBand={dishMediaEntry.dish.priceBand}
+									style={styles.priceBandText}
+									testID="dish-media-price-band"
+								/>
+							</PrButton>
+						</View>
+					</GestureDetector>
 					{/* #2234 【設計】特典は、店舗名・価格帯と同じ «影つきの白い文字» で内容だけを書く。
 					    料理の写真が主役のため、箱や地色で目立たせない。末尾を省略しない（内容が分からなくなる） */}
 					{benefit !== undefined && (
 						<View style={styles.benefit} testID="dish-media-benefit">
 							<View style={styles.benefitIcon}>
-								<Gift size={15} color={FixedColors.onMedia} strokeWidth={2.25} />
+								<Gift size={14} color={FixedColors.onMedia} strokeWidth={2.25} />
 							</View>
 							<Text style={styles.benefitText}>{benefit}</Text>
+							{opensRestaurantFromHeader && (
+								<View style={styles.benefitIcon}>
+									<ChevronRight size={14} color={FixedColors.onMedia} strokeWidth={2.5} />
+								</View>
+							)}
 						</View>
 					)}
 				</View>
-				<View style={styles.headerRight}></View>
-			</View>
+			</GestureDetector>
 
 			<DishReviewsSection
 				id={id}
 				idType={idType}
-				paddingRight={Math.max(16, rightActionsWidth + insets.right + 8)}
+				// 右の操作列（右端から 16）の左に 12 を空ける。口コミのハートが、操作列の文字と重ならないようにする
+				paddingRight={rightActionsWidth + insets.right + 16 + 12}
 				carouselRef={carouselRef}
 				isStorePhoto={dishMediaEntry.dish_media.isStorePhoto}
 			/>
@@ -476,37 +531,21 @@ const styles = StyleSheet.create({
 		top: 60,
 		left: 16,
 		right: 16,
-		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "flex-start",
 		// #1629【41】ここは元から帯（zIndex 5）より上だった。下部の操作列だけが潜っていた
 		zIndex: 10,
 	},
-	headerLeft: {
-		flex: 1,
-		marginRight: 16,
-	},
-	headerRight: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 8,
-	},
+	topShade: { position: "absolute", top: 0, left: 0, right: 0, height: 240 },
+	bottomShade: { position: "absolute", bottom: 0, left: 0, right: 0, height: 400 },
 	menuName: {
 		fontSize: 28,
 		fontWeight: "700",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 		marginBottom: 4,
 		letterSpacing: -0.5,
 		lineHeight: 34,
 	},
-	priceRatingContainer: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 12,
-	},
+	priceRow: { alignSelf: "flex-start" },
 	benefit: {
 		flexDirection: "row",
 		alignItems: "flex-start",
@@ -514,65 +553,24 @@ const styles = StyleSheet.create({
 		marginTop: 4,
 	},
 	benefitIcon: {
-		height: 20,
+		height: 18,
 		justifyContent: "center",
+		...mediaIconShadow,
 	},
+	// 価格帯（`DishPriceBand`）と同じ大きさ・太さ
 	benefitText: {
 		flexShrink: 1,
-		fontSize: 14,
-		lineHeight: 20,
-		fontWeight: "700",
+		fontSize: 13,
+		lineHeight: 18,
+		fontWeight: "600",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 3,
+		...mediaTextShadow,
 	},
 	// #1774 動画・写真の上に重なるので、menuName と同じ «白 + 影» で読めるようにする
 	priceBandText: {
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 3,
-	},
-	price: {
-		fontSize: 20,
-		fontWeight: "600",
-		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
-		letterSpacing: 0.2,
-	},
-	ratingContainer: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 4,
-	},
-	starsContainer: {
-		flexDirection: "row",
-		gap: 2,
-	},
-	reviewCount: {
-		fontSize: 16,
-		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
-		fontWeight: "500",
-	},
-	distanceContainer: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 12,
-	},
-	distance: {
-		fontSize: 20,
-		fontWeight: "600",
-		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
-		letterSpacing: 0.2,
+		lineHeight: 18,
+		...mediaTextShadow,
 	},
 	bottomSection: {
 		// #1629【41】「…」メニューを含む操作列。お知らせの帯（zIndex 5）より上に置く

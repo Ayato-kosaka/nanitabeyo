@@ -29,6 +29,7 @@ import { profileSavedPostsEntriesKey } from "@/features/profile/entriesKeys";
 import { bumpMyDishesRevision } from "@/features/myDishes/stores/useMyDishesRevisionStore";
 import { MY_DISH_STATUS_COLORS } from "@/features/myDishes/statusColors";
 import { useDishMediaActions } from "../hooks/useDishMediaActions";
+import { useOpenRestaurant } from "../hooks/useOpenRestaurant";
 import { ReportContentSheet } from "./ReportContentSheet";
 import { DishMediaMoreMenu } from "./DishMediaMoreMenu";
 import { GestureDetector } from "react-native-gesture-handler";
@@ -36,6 +37,7 @@ import type { GestureType } from "react-native-gesture-handler";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 // #1509 このアクション列は常に暗いメディア（写真・動画）の上に載るため、テーマ非追従の FixedColors を使う
 import { FixedColors } from "@/constants/Palette";
+import { mediaIconShadow, mediaTextShadow } from "@/constants/mediaStyles";
 
 interface ActionButtonsProps {
 	/**
@@ -354,43 +356,7 @@ function ActionButtonsContent({
 		});
 	}, [lightImpact, logFrontendEvent, locale, restaurant, dishMediaId]);
 
-	/**
-	 * #1264 【設計】**結果フィードから店舗詳細へ行けるようにする。**
-	 *
-	 * #1071 はこのボタンを «押しても何も起きないので本番では出さない» として落とし、
-	 * «店舗詳細画面が実装されたら復活させる» と書き残していた。その条件は満たされている
-	 * （`app/[locale]/restaurant/[restaurantId].tsx`。マイ料理のカードと共有リンクは既にここへ push する）。
-	 *
-	 * ## なぜ «あとで整える細部» ではないのか（本番 90 日の実測 / #1264）
-	 *
-	 * 検索結果まで来たのは **15,936 人**、そこから店舗詳細へ到達したのは **21 人（0.13%）**。
-	 * サーバ側でも `getRestaurantDishMedia` が **46 回** / `getRestaurantById` が **3 回**しかない。
-	 * レビューを出す面も «食べた» の記録の入口もこの画面の側にあるので、
-	 * **導線が無いあいだは «レビュー表示が無い» のと同じ**だった（自社 UGC は 90 日で 9 件）。
-	 *
-	 * ⚠️ フォームの側は詰まっていない。`POST /v1/dishes` 9 → `dish-media` 9 → `dish-reviews` 9 で
-	 * 入った人は全員書き終えている。直すべき段はここである。
-	 *
-	 * ⚠️ `restaurant_view_clicked` は残す。本番 90 日で **0 行**（ボタンが無かったので当然）なので、
-	 * この行がこれから増えるかどうかが «導線が効いたか» の唯一の観測点になる。
-	 */
-	const handleViewRestaurant = useCallback(() => {
-		lightImpact();
-		logFrontendEvent({
-			event_name: "restaurant_view_clicked",
-			error_level: "log",
-			payload: {
-				restaurantId: restaurant.id,
-				restaurantName: restaurant.name,
-				fromDishMediaId: dishMediaId,
-			},
-		});
-		router.push({
-			pathname: "/[locale]/restaurant/[restaurantId]",
-			// #2194 どの投稿を見て来たか。店のページから予約まで引き継ぎ、店の分析で投稿ごとの組数になる
-			params: { locale, restaurantId: restaurant.id, post: dishMediaId },
-		});
-	}, [lightImpact, logFrontendEvent, locale, restaurant, dishMediaId]);
+	const handleViewRestaurant = useOpenRestaurant(restaurant, dishMediaId);
 
 	const handleMapPinPress = useCallback(() => {
 		return openInGoogleMaps({
@@ -433,8 +399,7 @@ function ActionButtonsContent({
 	return (
 		<GestureDetector gesture={buttonsGesture}>
 			<View style={styles.rightActions} onLayout={handleLayout}>
-				{/* #1264 店舗詳細への導線。#1071 が «画面が実装されたら復活させる» と残していたもの
-				    （理由と実測は handleViewRestaurant の設計コメント）。
+				{/* #1264 店舗詳細への導線（理由と実測は useOpenRestaurant の設計コメント）。
 				    ⚠️ 店の写真は無い店がある（`imageUrls` は `image_path` 由来 / #1680 #1902）ので、
 				       無いときはアイコンに倒す。**空の丸を出さない。** */}
 				<View style={styles.actionContainer}>
@@ -457,6 +422,8 @@ function ActionButtonsContent({
 							<Store size={28} color={FixedColors.onMedia} />
 						)}
 					</TouchableOpacity>
+					{/* #2234 丸い写真だけでは、店舗詳細を開くボタンであることが分からない */}
+					<Text style={styles.actionText}>{i18n.t("DishMediaContent.actions.storeDetail")}</Text>
 				</View>
 
 				<View style={styles.actionContainer}>
@@ -613,10 +580,7 @@ const styles = StyleSheet.create({
 	},
 	actionButton: {
 		// アイコンにも文字と同じ影。白いアイコンが明るい写真に溶けないように
-		shadowColor: "rgba(0, 0, 0, 0.5)",
-		shadowOffset: { width: 0, height: 1 },
-		shadowOpacity: 1,
-		shadowRadius: 2,
+		...mediaIconShadow,
 		padding: 4,
 	},
 	actionText: {
@@ -627,9 +591,7 @@ const styles = StyleSheet.create({
 		letterSpacing: 0.2,
 		// #1375（5 巡目・デザインレビュー #6）左列（`DishMediaContent` の店名・料理名）と
 		// 同じ影を掛ける。明るい料理写真の上で右列だけ沈んでいた
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 	// #1375（5 巡目）記録済み。色の正は my-dishes と同じ（`features/myDishes/statusColors.ts`）ので、
 	// 一覧・カレンダー・地図で «食べた» を表している赤とここが必ず一致する

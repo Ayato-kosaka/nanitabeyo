@@ -122,7 +122,9 @@ jest.mock("@/hooks/useDishCategorySearch", () => ({
 
 /** フィード（FeedDishMediaViewer）が読む正規化ストア。1 件だけ入っている状態にする */
 const DISH_MEDIA_ID = "dish-media-7";
+let mockStorePhoto = "";
 jest.mock("@/stores/useDishMediaEntriesStore", () => ({
+	selectEntryByMediaId: (id: string) => () => ({ dish_media: { id, isStorePhoto: id === mockStorePhoto } }),
 	selectIdsByKey: () => () => ({ ids: [DISH_MEDIA_ID], isLoading: false, hasFetchedInitial: true }),
 	useDishMediaEntriesStore: {
 		getState: () => ({
@@ -130,7 +132,14 @@ jest.mock("@/stores/useDishMediaEntriesStore", () => ({
 		}),
 	},
 }));
-jest.mock("@/features/dishMedia/components/DishMediaFeed", () => ({ __esModule: true, default: () => null }));
+const mockFeed = jest.fn();
+jest.mock("@/features/dishMedia/components/DishMediaFeed", () => ({
+	__esModule: true,
+	default: (props: object) => {
+		mockFeed(props);
+		return null;
+	},
+}));
 
 /**
  * `<Portal>` のスタブ。
@@ -308,6 +317,14 @@ describe("#1629 フィードに «レビューを書く» ボタンを出さな�
 		const tree = await render(<FeedDishMediaViewer initialIndex={0} entriesKey="mapReviews::restaurant-42" />);
 
 		expect(exists(tree, "restaurant-feed-write-review-button")).toBe(false);
+	});
+
+	// #2235 格子は店舗がメニューに登録した写真を除いて並べ、除いた後の位置を渡す。ここで除かないと、別の投稿が開く
+	it("店舗が登録した写真は、格子と同じく並べない", async () => {
+		mockStorePhoto = "store-photo";
+		await render(<FeedDishMediaViewer initialIndex={0} entriesKey="mapReviews::restaurant-42" />);
+		const { customPages } = mockFeed.mock.lastCall[0];
+		expect(customPages.order(["store-photo", DISH_MEDIA_ID])).toEqual([DISH_MEDIA_ID]);
 	});
 });
 

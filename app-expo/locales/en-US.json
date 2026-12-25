@@ -408,7 +408,8 @@
 			"share": "Share",
 			"seeMore": "see more",
 			"openMap": "Open map",
-			"review": "Review"
+			"review": "Review",
+			"storeDetail": "Details"
 		},
 		"share": {
 			"title": "Check out {{dishName}}"
@@ -764,7 +765,9 @@
 					"owner": "the shop"
 				},
 				"showAll": "All days",
-				"hideAll": "Collapse"
+				"hideAll": "Collapse",
+				"today": "Today {{text}}",
+				"more": "{{text}}, etc."
 			},
 			"reviews": {
 				"empty": {
@@ -837,7 +840,8 @@
 			"info": {
 				"title": "Restaurant info"
 			},
-			"conditions": "See terms"
+			"conditions": "See terms",
+			"moreBenefits": "+{{n}} more"
 		},
 		"report": {
 			"action": "Report incorrect info",
@@ -1470,7 +1474,7 @@
 		"offTitle": "Online booking isn't available",
 		"offBody": "Please contact the restaurant directly to book.",
 		"pausedTitle": "Online booking is paused",
-		"pausedUntil": "Booking should reopen around {{time}}. If it's urgent, please call.",
+		"pausedUntil": "Booking should reopen around {{time}}.",
 		"pausedBody": "If it's urgent, please call the restaurant.",
 		"party": "Party size",
 		"partyMore": "For more than {{n}} people, please call the restaurant.",
@@ -1519,7 +1523,7 @@
 		"phone": "Phone",
 		"dialCode": "Country code",
 		"email": "Email",
-		"contactEither": "Enter a phone number or an email. We use it to confirm your booking and pass on messages.",
+		"contactEither": "Used to confirm your booking and for the restaurant to contact you.",
 		"allergies": "Allergies",
 		"allergyOther": "Anything else you can't eat",
 		"allergyNote": "The restaurant will check and let you know what they can do.",
@@ -1651,12 +1655,10 @@
 		"coupon": {
 			"title": "Coupon",
 			"none": "Don't use a coupon",
-			"how": "You can choose it while booking.",
-			"item": "Free item (up to {{n}} per party)",
+			"item": "Up to {{n}} per party",
 			"amount_off": "{{amount}} off your bill",
 			"percent_off": "{{n}}% off your bill",
 			"minSpend": "Bill of {{amount}} or more (tax included)",
-			"noMinSpend": "No minimum bill",
 			"firstVisit": "First-time guests only",
 			"onceOnly": "Once per person",
 			"reuse": "Can be used again after {{n}} days",
@@ -1665,7 +1667,11 @@
 			"attachedNote": "Please show this screen to the staff when you pay.",
 			"used": "Used coupon",
 			"outOfPeriod": "Your visit date is now outside the coupon period, so it can't be used.",
-			"firstVisitBenefit": "First visit: {{benefit}}"
+			"firstVisitBenefit": "First visit: {{benefit}}",
+			"book": "Book with this offer",
+			"using": "Using: {{benefit}}",
+			"notOnDate": "Not available on this date",
+			"choose": "Choose whether to use a coupon"
 		},
 		"visitTitle": "Are you still coming?",
 		"visitBody": "If your plans haven't changed, choose \"I'm coming\" and we'll tell the restaurant.",
@@ -1675,7 +1681,10 @@
 		"review": "Post photos or a review",
 		"reviewBody": "You can post photos of your meal or a review.",
 		"wishes": "Allergies and requests",
-		"cancelFeeTitle": "Cancellation fee"
+		"cancelFeeTitle": "Cancellation fee",
+		"requiredEither": "Either required",
+		"policyText": "Cancellation policy",
+		"toStore": "Back to restaurant details"
 	},
 	"Rewards": {
 		"prLabel": "Sponsored",

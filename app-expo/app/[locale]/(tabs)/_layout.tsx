@@ -25,6 +25,9 @@ export default function TabLayout() {
 				tabBarShowLabel: true,
 				tabBarLabelStyle: {
 					fontSize: 11,
+					// 幅 360 の端末で「食べたい/食べた」の末尾が省略されるため、ボタンの左右の余白（既定 5）まで使う
+					marginHorizontal: -4,
+					maxWidth: "110%",
 				},
 				tabBarIconStyle: {
 					width: ICON_SIZE,

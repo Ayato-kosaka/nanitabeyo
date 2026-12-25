@@ -45,7 +45,8 @@ function formatAmount(cents: number, currencyCode: string, locale: string): stri
 	const digits = getMinorUnitDigits(currencyCode);
 	const value = cents / 10 ** digits;
 	try {
-		return new Intl.NumberFormat(locale, {
+		// 数字の字形は 0〜9 に固定する。アラビア語の既定の字形にすると、予約・営業時間の数字とそろわない
+		return new Intl.NumberFormat(`${locale}-u-nu-latn`, {
 			minimumFractionDigits: 0,
 			maximumFractionDigits: digits,
 		}).format(value);

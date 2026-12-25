@@ -408,7 +408,8 @@
 			"share": "分享",
 			"seeMore": "查看更多",
 			"openMap": "打开地图",
-			"review": "评价"
+			"review": "评价",
+			"storeDetail": "详情"
 		},
 		"share": {
 			"title": "看看{{dishName}}"
@@ -764,7 +765,9 @@
 					"owner": "店铺登记"
 				},
 				"showAll": "全部星期",
-				"hideAll": "收起"
+				"hideAll": "收起",
+				"today": "今日 {{text}}",
+				"more": "{{text}} 等"
 			},
 			"reviews": {
 				"empty": {
@@ -837,7 +840,8 @@
 			"info": {
 				"title": "店铺信息"
 			},
-			"conditions": "查看条件"
+			"conditions": "查看条件",
+			"moreBenefits": "另{{n}}项"
 		},
 		"report": {
 			"action": "信息有误",
@@ -1470,7 +1474,7 @@
 		"offTitle": "目前不接受在线订位",
 		"offBody": "预订请直接联系餐厅。",
 		"pausedTitle": "在线订位暂停中",
-		"pausedUntil": "预计 {{time}} 左右恢复。如有急需请致电。",
+		"pausedUntil": "预计 {{time}} 左右恢复。",
 		"pausedBody": "如有急需，请致电餐厅。",
 		"party": "人数",
 		"partyMore": "超过 {{n}} 位时，请致电餐厅。",
@@ -1519,7 +1523,7 @@
 		"phone": "电话",
 		"dialCode": "国家代码",
 		"email": "电子邮件",
-		"contactEither": "请填写电话或电子邮件其中一项，用于确认预订及餐厅联系。",
+		"contactEither": "用于确认预订以及餐厅与您联系。",
 		"allergies": "过敏",
 		"allergyOther": "其他不能吃的食物",
 		"allergyNote": "能否配合将由餐厅确认后通知您。",
@@ -1651,12 +1655,10 @@
 		"coupon": {
 			"title": "优惠券",
 			"none": "不使用优惠券",
-			"how": "可在预订过程中选择。",
-			"item": "免费赠送（每组最多{{n}}份）",
+			"item": "每组限{{n}}份",
 			"amount_off": "结账立减{{amount}}",
 			"percent_off": "结账优惠{{n}}%",
 			"minSpend": "消费满{{amount}}（含税）",
-			"noMinSpend": "无最低消费",
 			"firstVisit": "仅限首次到店",
 			"onceOnly": "每人限用1次",
 			"reuse": "上次使用后{{n}}天可再次使用",
@@ -1665,7 +1667,11 @@
 			"attachedNote": "结账时请向店员出示此页面。",
 			"used": "已使用的优惠券",
 			"outOfPeriod": "到店日已更改到优惠券使用期间之外，因此无法使用。",
-			"firstVisitBenefit": "首次到店 {{benefit}}"
+			"firstVisitBenefit": "首次到店 {{benefit}}",
+			"book": "使用此优惠预订",
+			"using": "使用：{{benefit}}",
+			"notOnDate": "该日期不可使用",
+			"choose": "请选择是否使用优惠券"
 		},
 		"visitTitle": "确认到店",
 		"visitBody": "如果行程没有变化，请选择“我会到店”，我们会通知餐厅。",
@@ -1675,7 +1681,10 @@
 		"review": "发布照片或评价",
 		"reviewBody": "您可以发布菜品照片或评价。",
 		"wishes": "过敏及特殊要求",
-		"cancelFeeTitle": "取消费用"
+		"cancelFeeTitle": "取消费用",
+		"requiredEither": "二选一必填",
+		"policyText": "取消政策",
+		"toStore": "返回餐厅详情"
 	},
 	"Rewards": {
 		"prLabel": "广告",

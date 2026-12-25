@@ -408,7 +408,8 @@
 			"share": "Compartir",
 			"seeMore": "ver más",
 			"openMap": "Abrir mapa",
-			"review": "Reseña"
+			"review": "Reseña",
+			"storeDetail": "Detalles"
 		},
 		"share": {
 			"title": "Mira {{dishName}}"
@@ -764,7 +765,9 @@
 					"owner": "el local"
 				},
 				"showAll": "Todos los días",
-				"hideAll": "Contraer"
+				"hideAll": "Contraer",
+				"today": "Hoy {{text}}",
+				"more": "{{text}}, etc."
 			},
 			"reviews": {
 				"empty": {
@@ -837,7 +840,8 @@
 			"info": {
 				"title": "Información del restaurante"
 			},
-			"conditions": "Ver condiciones"
+			"conditions": "Ver condiciones",
+			"moreBenefits": "+{{n}} más"
 		},
 		"report": {
 			"action": "Información incorrecta",
@@ -1470,7 +1474,7 @@
 		"offTitle": "No se puede reservar en línea",
 		"offBody": "Ponte en contacto directamente con el restaurante para reservar.",
 		"pausedTitle": "Las reservas en línea están en pausa",
-		"pausedUntil": "Volverán a abrirse hacia el {{time}}. Si es urgente, llama al restaurante.",
+		"pausedUntil": "Volverán a abrirse hacia el {{time}}.",
 		"pausedBody": "Si es urgente, llama al restaurante.",
 		"party": "Personas",
 		"partyMore": "Para más de {{n}} personas, llama al restaurante.",
@@ -1519,7 +1523,7 @@
 		"phone": "Teléfono",
 		"dialCode": "Prefijo del país",
 		"email": "Correo",
-		"contactEither": "Escribe un teléfono o un correo. Lo usamos para confirmar la reserva y para los avisos del restaurante.",
+		"contactEither": "Se usa para confirmar la reserva y para que el restaurante le contacte.",
 		"allergies": "Alergias",
 		"allergyOther": "Otras cosas que no puedes comer",
 		"allergyNote": "El restaurante lo comprobará y te dirá qué puede ofrecerte.",
@@ -1651,12 +1655,10 @@
 		"coupon": {
 			"title": "Cupón",
 			"none": "No usar cupón",
-			"how": "Puedes elegirlo al reservar.",
-			"item": "Gratis (hasta {{n}} por grupo)",
-			"amount_off": "{{amount}} de descuento en la cuenta",
-			"percent_off": "{{n}} % de descuento en la cuenta",
+			"item": "Hasta {{n}} por grupo",
+			"amount_off": "−{{amount}} en la cuenta",
+			"percent_off": "−{{n}} % en la cuenta",
 			"minSpend": "Cuenta de {{amount}} o más (impuestos incluidos)",
-			"noMinSpend": "Sin importe mínimo",
 			"firstVisit": "Solo para la primera visita",
 			"onceOnly": "Una vez por persona",
 			"reuse": "Se puede volver a usar a los {{n}} días",
@@ -1665,7 +1667,11 @@
 			"attachedNote": "Enseña esta pantalla al personal al pagar.",
 			"used": "Cupón usado",
 			"outOfPeriod": "La nueva fecha de tu visita queda fuera del periodo del cupón, así que no se puede usar.",
-			"firstVisitBenefit": "Primera visita: {{benefit}}"
+			"firstVisitBenefit": "Primera visita: {{benefit}}",
+			"book": "Reservar con esta oferta",
+			"using": "Se usará: {{benefit}}",
+			"notOnDate": "No disponible en esta fecha",
+			"choose": "Elija si desea usar un cupón"
 		},
 		"visitTitle": "¿Sigue en pie tu visita?",
 		"visitBody": "Si tus planes no han cambiado, elige «Voy a ir» y avisaremos al restaurante.",
@@ -1675,7 +1681,10 @@
 		"review": "Publicar fotos o una reseña",
 		"reviewBody": "Puedes publicar fotos de los platos o una reseña.",
 		"wishes": "Alergias y peticiones",
-		"cancelFeeTitle": "Cargo por cancelación"
+		"cancelFeeTitle": "Cargo por cancelación",
+		"requiredEither": "Uno obligatorio",
+		"policyText": "Política de cancelación",
+		"toStore": "Volver a los detalles del restaurante"
 	},
 	"Rewards": {
 		"prLabel": "Patrocinado",

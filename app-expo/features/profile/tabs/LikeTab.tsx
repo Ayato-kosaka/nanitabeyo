@@ -151,6 +151,7 @@ export function LikeTab() {
 							reviewCount={entry.dish.reviewCount}
 							containerStyle={styles.likeCardRating}
 							countStyle={styles.likeCardRatingText}
+							onMedia
 							testID="like-card-rating"
 						/>
 					</View>

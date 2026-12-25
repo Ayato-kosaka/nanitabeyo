@@ -24,7 +24,11 @@ import { View } from "react-native";
 import { useSafeAreaFrame } from "react-native-safe-area-context";
 // #1629 / #1779 `dishes.name` は廃止。カテゴリの表記を locale で引く。
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
+import { guestPosts } from "@/features/restaurant/lib/posts";
 import i18n from "@/lib/i18n";
+
+/** #2235 店舗がメニューに登録した写真は、格子と同じく並べない。独自のページは差し込まない */
+const POSTS_ONLY = { ids: [], order: guestPosts, render: () => null };
 
 type FeedDishMediaViewerProps = {
 	initialIndex: number;
@@ -41,6 +45,7 @@ export function FeedDishMediaViewer({ initialIndex, entriesKey }: FeedDishMediaV
 				getTitle={(item) => resolveDishCategoryLabel(item.dish.categoryLabels, i18n.locale)}
 				entriesKey={entriesKey}
 				idType="dish_media"
+				customPages={POSTS_ONLY}
 			/>
 		</View>
 	);

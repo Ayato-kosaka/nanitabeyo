@@ -34,16 +34,25 @@ export type DishRatingProps = {
 	reviewCount: number;
 	containerStyle?: StyleProp<ViewStyle>;
 	countStyle?: StyleProp<TextStyle>;
+	/** 写真の上に置くか（`Stars` の同名の項目） */
+	onMedia?: boolean;
 	testID?: string;
 };
 
-export function DishRating({ averageRating, reviewCount, containerStyle, countStyle, testID }: DishRatingProps) {
+export function DishRating({
+	averageRating,
+	reviewCount,
+	containerStyle,
+	countStyle,
+	onMedia,
+	testID,
+}: DishRatingProps) {
 	// ⚠️ ここが «この規則の唯一の置き場» である。呼び出し側で再度 if を書かないこと
 	if (reviewCount <= 0) return null;
 
 	return (
 		<View style={[styles.container, containerStyle]} testID={testID}>
-			<Stars rating={averageRating} />
+			<Stars rating={averageRating} onMedia={onMedia} />
 			<Text style={countStyle} testID={testID ? `${testID}-count` : undefined}>
 				({reviewCount})
 			</Text>
@@ -52,5 +61,5 @@ export function DishRating({ averageRating, reviewCount, containerStyle, countSt
 }
 
 const styles = StyleSheet.create({
-	container: { flexDirection: "row", alignItems: "center" },
+	container: { flexDirection: "row", alignItems: "center", gap: 4 },
 });

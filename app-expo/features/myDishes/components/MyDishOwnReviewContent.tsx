@@ -344,7 +344,7 @@ const createStyles = (colors: Palette) =>
 		metaRow: {
 			flexDirection: "row",
 			alignItems: "center",
-			gap: 10,
+			gap: 18,
 		},
 		price: {
 			fontSize: 13,

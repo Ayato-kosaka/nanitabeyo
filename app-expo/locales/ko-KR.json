@@ -408,7 +408,8 @@
 			"share": "공유하기",
 			"seeMore": "더 보기",
 			"openMap": "지도 열기",
-			"review": "리뷰"
+			"review": "리뷰",
+			"storeDetail": "상세"
 		},
 		"share": {
 			"title": "{{dishName}} 확인해 보세요"
@@ -764,7 +765,9 @@
 					"owner": "가게 등록"
 				},
 				"showAll": "모든 요일",
-				"hideAll": "접기"
+				"hideAll": "접기",
+				"today": "오늘 {{text}}",
+				"more": "{{text}} 외"
 			},
 			"reviews": {
 				"empty": {
@@ -837,7 +840,8 @@
 			"info": {
 				"title": "매장 정보"
 			},
-			"conditions": "조건 보기"
+			"conditions": "조건 보기",
+			"moreBenefits": "외 {{n}}건"
 		},
 		"report": {
 			"action": "정보가 달라요",
@@ -1470,7 +1474,7 @@
 		"offTitle": "온라인 예약을 받지 않습니다",
 		"offBody": "예약은 매장에 직접 문의해 주세요.",
 		"pausedTitle": "지금은 온라인 예약을 멈췄습니다",
-		"pausedUntil": "{{time}}쯤 다시 받습니다. 급하시면 전화해 주세요.",
+		"pausedUntil": "{{time}}쯤 다시 받습니다.",
 		"pausedBody": "급하시면 매장에 전화해 주세요.",
 		"party": "인원",
 		"partyMore": "{{n}}명보다 많으면 매장에 전화해 주세요.",
@@ -1519,7 +1523,7 @@
 		"phone": "전화번호",
 		"dialCode": "국가 번호",
 		"email": "이메일",
-		"contactEither": "전화나 이메일 중 하나를 입력해 주세요. 예약 확인과 매장의 연락에 사용합니다.",
+		"contactEither": "예약 확인과 매장 연락에 사용합니다.",
 		"allergies": "알레르기",
 		"allergyOther": "그 밖에 못 먹는 음식",
 		"allergyNote": "가능한지는 매장이 확인한 뒤 연락드립니다.",
@@ -1651,12 +1655,10 @@
 		"coupon": {
 			"title": "쿠폰",
 			"none": "쿠폰을 사용하지 않음",
-			"how": "예약하면서 선택할 수 있습니다.",
-			"item": "무료 제공 (한 팀당 최대 {{n}}개)",
+			"item": "1팀당 {{n}}개까지",
 			"amount_off": "결제 금액에서 {{amount}} 할인",
 			"percent_off": "결제 금액에서 {{n}}% 할인",
 			"minSpend": "결제 금액 {{amount}} 이상 (세금 포함)",
-			"noMinSpend": "최소 결제 금액 없음",
 			"firstVisit": "첫 방문 고객 한정",
 			"onceOnly": "1인 1회 한정",
 			"reuse": "마지막 사용 후 {{n}}일이 지나면 다시 사용 가능",
@@ -1665,7 +1667,11 @@
 			"attachedNote": "결제 시 이 화면을 직원에게 보여 주세요.",
 			"used": "사용한 쿠폰",
 			"outOfPeriod": "방문일이 쿠폰 사용 기간 밖으로 변경되어 사용할 수 없습니다.",
-			"firstVisitBenefit": "첫 방문 한정 {{benefit}}"
+			"firstVisitBenefit": "첫 방문 한정 {{benefit}}",
+			"book": "이 혜택으로 예약하기",
+			"using": "사용: {{benefit}}",
+			"notOnDate": "이 날짜에는 사용할 수 없습니다",
+			"choose": "쿠폰 사용 여부를 선택해 주세요"
 		},
 		"visitTitle": "방문 예정 확인",
 		"visitBody": "일정에 변경이 없으면 '방문할게요'를 선택해 주세요. 매장에 알려 드립니다.",
@@ -1675,7 +1681,10 @@
 		"review": "사진이나 후기 올리기",
 		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다.",
 		"wishes": "알레르기 및 요청 사항",
-		"cancelFeeTitle": "취소 수수료"
+		"cancelFeeTitle": "취소 수수료",
+		"requiredEither": "하나 필수",
+		"policyText": "취소 규정",
+		"toStore": "매장 상세로 돌아가기"
 	},
 	"Rewards": {
 		"prLabel": "광고",

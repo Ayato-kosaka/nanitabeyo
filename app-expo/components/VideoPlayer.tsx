@@ -4,7 +4,8 @@ import { VideoView, useVideoPlayer, VideoContentFit, VideoSource } from "expo-vi
 import { useLogger } from "@/hooks/useLogger";
 import { setAudioModeAsync } from "expo-audio";
 import { useCdnCookieStore, selectCookieHeader } from "@/stores/useCdnCookieStore";
-import { LoadingIndicator } from "./LoadingIndicator";
+import type { ImageRef, ImageSource } from "expo-image";
+import { VideoLoading } from "./VideoLoading";
 import { FixedColors } from "@/constants/Palette";
 
 // Threshold for detecting video loop (when currentTime returns to near start)
@@ -18,6 +19,8 @@ export interface VideoPlayerProps {
 	shouldPlay?: boolean;
 	isLooping?: boolean;
 	resizeMode?: VideoContentFit;
+	/** 動画が始まるまで表示するサムネイル */
+	poster?: ImageSource | ImageRef;
 	onProgress?: (progress: { currentTime: number; duration: number; playableDuration?: number }) => void;
 	onLoop?: () => void;
 }
@@ -37,6 +40,7 @@ function VideoPlayer({
 	shouldPlay = false,
 	isLooping = true,
 	resizeMode = "cover",
+	poster,
 	onProgress,
 	onLoop,
 }: VideoPlayerProps) {
@@ -196,11 +200,7 @@ function VideoPlayer({
 	// For iOS/Android, use expo-video VideoView
 	return (
 		<View style={[styles.container, style]}>
-			{isLoading && (
-				<View style={styles.loadingOverlay}>
-					<LoadingIndicator size="large" />
-				</View>
-			)}
+			{isLoading && <VideoLoading poster={poster} contentFit={resizeMode} />}
 			{/* Pressable covers the video area and toggles playback on tap */}
 			<Pressable style={StyleSheet.absoluteFill} onPress={handleTogglePlay}>
 				{/* Video is rendered underneath but Pressable must be transparent */}
@@ -228,13 +228,6 @@ const styles = StyleSheet.create({
 	container: {
 		position: "relative",
 		backgroundColor: FixedColors.mediaBackground,
-	},
-	loadingOverlay: {
-		...StyleSheet.absoluteFillObject,
-		justifyContent: "center",
-		alignItems: "center",
-		backgroundColor: "rgba(0, 0, 0, 0.5)",
-		zIndex: 1,
 	},
 	playOverlay: {
 		...StyleSheet.absoluteFillObject,

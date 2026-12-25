@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, StyleSheet } from "react-native";
 import { VideoPlayerProps } from "./VideoPlayer";
 import Hls from "hls.js";
-import { LoadingIndicator } from "./LoadingIndicator";
+import { VideoLoading } from "./VideoLoading";
 import { FixedColors } from "@/constants/Palette";
 
 // Thresholds for loop detection logic:
@@ -38,6 +38,7 @@ function VideoPlayer({
 	shouldPlay = false,
 	isLooping = true,
 	resizeMode = "cover",
+	poster,
 	onProgress,
 	onLoop,
 }: VideoPlayerProps) {
@@ -234,11 +235,7 @@ function VideoPlayer({
 	// Safari supports HLS natively, other browsers may need hls.js (future enhancement)
 	return (
 		<View style={[styles.container, style]}>
-			{isLoading && (
-				<View style={styles.loadingOverlay}>
-					<LoadingIndicator size="large" />
-				</View>
-			)}
+			{isLoading && <VideoLoading poster={poster} contentFit={resizeMode} />}
 			<video
 				// Cookie を送るために必須
 				src={uri}
@@ -273,12 +270,5 @@ const styles = StyleSheet.create({
 	container: {
 		position: "relative",
 		backgroundColor: FixedColors.mediaBackground,
-	},
-	loadingOverlay: {
-		...StyleSheet.absoluteFillObject,
-		justifyContent: "center",
-		alignItems: "center",
-		backgroundColor: "rgba(0, 0, 0, 0.5)",
-		zIndex: 1,
 	},
 });

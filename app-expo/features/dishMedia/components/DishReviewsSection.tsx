@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
-import { LinearGradient } from "expo-linear-gradient";
 import { Flag, Heart } from "lucide-react-native";
 import Stars from "@/components/Stars";
 import { formatLikeCount, sliceByUnitLimit } from "../utils/text";
@@ -24,6 +23,7 @@ import { useAuth } from "@/contexts/AuthProvider";
 import { ReportContentSheet } from "./ReportContentSheet";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { FixedColors } from "@/constants/Palette";
+import { mediaTextShadow } from "@/constants/mediaStyles";
 
 interface DishReviewsSectionProps {
 	id: string;
@@ -211,12 +211,10 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 	const handleReportSheetClose = () => setReportTarget(null);
 
 	return (
-		<LinearGradient
-			colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]}
-			style={[styles.commentsGradient, isStorePhoto === true && styles.withStorePhoto]}>
+		<View style={styles.section} testID="dish-media-reviews">
 			<ScrollView
 				ref={scrollViewRef}
-				style={[styles.commentsContainer, { paddingRight }]}
+				style={[styles.commentsContainer, { paddingRight }, isStorePhoto === true && styles.aboveStorePhoto]}
 				showsVerticalScrollIndicator={false}
 				nestedScrollEnabled={Platform.OS === "android"}
 				simultaneousHandlers={carouselRef}>
@@ -234,13 +232,15 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 					const isOwnReview = !!user?.id && review.user_id === user.id;
 
 					return (
-						<View key={review.id} style={styles.commentItem}>
+						<View
+							key={review.id}
+							style={[styles.commentItem, isStorePhoto === true && index === reviews.length - 1 && styles.lastComment]}>
 							<View style={styles.commentHeader}>
 								<Text style={styles.commentUsername}>{review.username}</Text>
 								{/* #956 【仕様】投稿者が付けた星をコメントごとに表示する。
 								    色はデフォルトの金だと動画の上で悪目立ちするため、
 								    タイムスタンプと同じ `onMediaMuted` に合わせる */}
-								<Stars rating={review.rating} size={11} color={FixedColors.onMediaMuted} />
+								<Stars rating={review.rating} size={11} color={FixedColors.onMediaMuted} onMedia />
 								<Text style={styles.commentTimestamp}>{dateStringToTimestamp(review.created_at)}</Text>
 							</View>
 							<View style={styles.commentContent}>
@@ -300,8 +300,8 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 					);
 				})}
 			</ScrollView>
-			{/* #2234 【設計】利用者の投稿と区別するための表示。口コミの上に置くと、口コミの投稿者名に見える。
-			    料理の写真を妨げず、背景が最も暗い下端に置く */}
+			{/* #2234 【設計】利用者の投稿と区別するための表示。口コミの列に入れると、口コミの一部に見えるため、
+			    列の外（背景が最も暗い下端）に置く。口コミの最後の行は、この表示が無い投稿と同じ高さに保つ */}
 			{isStorePhoto === true && (
 				<Text style={styles.storePhoto} testID="dish-media-store-photo">
 					{i18n.t("DishMediaContent.storePhoto")}
@@ -316,7 +316,7 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 				targetLabel={reportTarget?.username ?? ""}
 				onClose={handleReportSheetClose}
 			/>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -327,25 +327,25 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 `onMediaMuted`、いいね済みのハートは `likeActive`。
 */
 const styles = StyleSheet.create({
-	commentsGradient: {
+	section: {
 		position: "absolute",
 		bottom: 0,
 		left: 0,
 		right: 0,
 		maxHeight: 200,
 	},
-	// 口コミに使える高さを、表示の分だけ減らさない（下の行の高さ + 余白）
-	withStorePhoto: { maxHeight: 226 },
+	// 表示が無いときの、最後の行の下の余白（容器の 12 + 項目の 12）と同じ高さを空ける
+	aboveStorePhoto: { marginBottom: 24, paddingBottom: 0 },
+	lastComment: { marginBottom: 0 },
 	storePhoto: {
-		paddingHorizontal: 16,
-		paddingBottom: 10,
+		position: "absolute",
+		start: 16,
+		bottom: 6,
 		fontSize: 12,
 		lineHeight: 16,
 		fontWeight: "500",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 3,
+		...mediaTextShadow,
 	},
 	commentsContainer: {
 		paddingHorizontal: 16,
@@ -357,19 +357,22 @@ const styles = StyleSheet.create({
 	commentHeader: {
 		flexDirection: "row",
 		alignItems: "center",
+		gap: 8,
 		marginBottom: 4,
 	},
 	commentUsername: {
+		flexShrink: 1,
 		fontSize: 14,
 		fontWeight: "600",
 		color: FixedColors.onMedia,
-		marginRight: 8,
 		letterSpacing: 0.1,
+		...mediaTextShadow,
 	},
 	commentTimestamp: {
 		fontSize: 12,
 		color: FixedColors.onMediaMuted,
 		fontWeight: "500",
+		...mediaTextShadow,
 	},
 	commentContent: {
 		flexDirection: "row",
@@ -385,6 +388,7 @@ const styles = StyleSheet.create({
 		color: FixedColors.onMedia,
 		lineHeight: 20,
 		fontWeight: "400",
+		...mediaTextShadow,
 	},
 	seeMoreButton: {},
 	seeMoreText: {

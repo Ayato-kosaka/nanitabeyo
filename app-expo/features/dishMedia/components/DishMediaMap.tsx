@@ -452,6 +452,7 @@ export default function DishMediaMap({
 						// my-dishes（保存後の棚）と店舗フィード側にある
 						showRecordEaten={false}
 						storeBenefits={storeBenefits}
+						opensRestaurantFromHeader
 					/>
 				</ErrorBoundary>
 			</View>

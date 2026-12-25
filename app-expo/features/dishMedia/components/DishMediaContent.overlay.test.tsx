@@ -36,7 +36,7 @@ jest.mock("react-native-gesture-handler", () => ({
 	Gesture: {
 		Tap: () => {
 			const chain: Record<string, () => unknown> = {};
-			for (const name of ["maxDistance", "onBegin", "onEnd", "onFinalize", "requireExternalGestureToFail"]) {
+			for (const name of ["enabled", "maxDistance", "onBegin", "onEnd", "onFinalize", "requireExternalGestureToFail"]) {
 				chain[name] = () => chain as unknown as never;
 			}
 			return chain;
