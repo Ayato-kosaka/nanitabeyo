@@ -8,8 +8,9 @@ import {
   Req,
 } from '@nestjs/common';
 import {
-  type CalendarImpact,
+  type ReservationImpact,
   calendarImpactInput,
+  hoursImpactInput,
   calendarRangeInput,
   calendarRemoveInput,
   calendarSaveInput,
@@ -271,6 +272,17 @@ export class StoreProfileController {
     return this.hours.save(store, actor, input);
   }
 
+  /** 保存する前に、営業時間外になる予約を確認する。客の名前が出るので、予約を見る権限で開く */
+  @Post('hours/impact')
+  @HttpCode(200)
+  @RequireBusinessPermission('reservation:read')
+  hoursImpact(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(hoursImpactInput) input: Of<typeof hoursImpactInput>,
+  ): Promise<ReservationImpact> {
+    return this.hours.impact(store, input);
+  }
+
   @Get('special-days')
   @RequireBusinessPermission('store_profile:write')
   readCalendar(
@@ -287,7 +299,7 @@ export class StoreProfileController {
   impact(
     @CurrentStore() store: StoreContext,
     @ZodBody(calendarImpactInput) change: Of<typeof calendarImpactInput>,
-  ): Promise<CalendarImpact> {
+  ): Promise<ReservationImpact> {
     return this.calendar.impact(store, change);
   }
 

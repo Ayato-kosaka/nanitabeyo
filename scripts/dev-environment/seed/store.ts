@@ -35,7 +35,7 @@ import {
 	type RecordContext,
 } from "./records";
 import { type Shop, SHOPS } from "./shops";
-import { writeMenus, writeRestaurant, writeStorePage } from "./store-page";
+import { type MenuPhotos, readMenuPhotos, writeMenus, writeRestaurant, writeStorePage } from "./store-page";
 
 const DAY = 86_400_000;
 const [owner] = MEMBERS;
@@ -65,18 +65,15 @@ async function clear(tx: Tx): Promise<void> {
 	for (const statement of statements) await tx.$executeRaw(Prisma.raw(statement));
 }
 
-/** 画面から付けた写真は、入れ直しても残す */
-async function readImagePaths(tx: Tx): Promise<{ items: Map<string, string>; courses: Map<string, string[]> }> {
+/** 画面から登録した写真は、入れ直しても残す */
+async function readImages(tx: Tx): Promise<{ items: MenuPhotos; courses: Map<string, string[]> }> {
 	const storeIds = SHOPS.map((shop) => shop.storeId);
-	const [items, courses] = [
-		await tx.restaurant_menu_items.findMany({
-			where: { restaurant_id: { in: SHOPS.map((shop) => shop.restaurantId) }, image_path: { not: null } },
-			select: { id: true, image_path: true },
-		}),
-		await tx.courses.findMany({ where: { store_id: { in: storeIds } }, select: { id: true, image_paths: true } }),
-	];
+	const courses = await tx.courses.findMany({
+		where: { store_id: { in: storeIds } },
+		select: { id: true, image_paths: true },
+	});
 	return {
-		items: new Map(items.map((item) => [item.id, item.image_path!])),
+		items: await readMenuPhotos(tx, storeIds),
 		courses: new Map(courses.map((course) => [course.id, course.image_paths])),
 	};
 }
@@ -209,7 +206,7 @@ async function main(): Promise<void> {
 	});
 	await new BusinessTransaction(prisma).run(
 		async (tx) => {
-			const images = await readImagePaths(tx);
+			const images = await readImages(tx);
 			await clear(tx);
 			await writeCompany(tx);
 			for (const shop of SHOPS) await writeStore(tx, shop);
@@ -241,7 +238,9 @@ async function main(): Promise<void> {
 				const context: RecordContext = { nowMs, today, days, phone: shop.phoneE164 };
 				await writeStoreRecords(tx, shop, context);
 				await writeStorePage(tx, shop, nowMs);
-				await writeMenus(tx, shop, { nowMs, today, imagePaths: images.items });
+				const uncategorized = await writeMenus(tx, shop, { nowMs, today, photos: images.items });
+				if (uncategorized.length > 0)
+					say(`  ${shop.name}: 料理カテゴリーが見つかりません: ${uncategorized.join("・")}`);
 				await writePayments(tx, shop, days, nowMs);
 				await writeCoupons(tx, shop, context);
 				await writeAds(tx, shop, context);

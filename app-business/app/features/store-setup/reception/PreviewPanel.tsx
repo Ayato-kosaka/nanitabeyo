@@ -1,31 +1,16 @@
-import { useEffect, useRef, useState } from "react";
 import type { ReceptionInput, ReceptionPreview } from "@shared/contracts/stores";
 import { cx } from "../../../lib/cx";
 import { useLocale, useT } from "../../../lib/i18n";
 import { formatDate, formatMinute } from "../../../lib/time";
-import { Skeleton, useDebounced } from "../../../ui";
-import { useStoreSend } from "../api";
+import { Skeleton } from "../../../ui";
+import { usePreview } from "../usePreview";
 import { receptionMessages } from "./messages";
 
 /** 直した規則で、客にどの時刻が出るか。保存する前に、いまと見比べる */
 export function PreviewPanel({ storeId, input }: { storeId: string; input: ReceptionInput | null }) {
 	const t = useT(receptionMessages);
 	const locale = useLocale();
-	const { send } = useStoreSend(storeId);
-	const key = useDebounced(input ? JSON.stringify(input) : null, 500);
-	const [preview, setPreview] = useState<ReceptionPreview | null>(null);
-	const [isFailed, setIsFailed] = useState(false);
-	const latest = useRef(0);
-	useEffect(() => {
-		if (key === null) return;
-		const turn = ++latest.current;
-		void send<ReceptionPreview>("POST", "/reception/preview", JSON.parse(key), { isReadOnly: true }).then((result) => {
-			// 後から打った方の答えだけを出す
-			if (turn !== latest.current) return;
-			setIsFailed(!result.ok);
-			if (result.ok) setPreview(result.data);
-		});
-	}, [key, send]);
+	const { preview, isFailed } = usePreview<ReceptionPreview>(storeId, "/reception/preview", input);
 	if (isFailed) return <p className="text-body text-ink-3">{t("previewFailed")}</p>;
 	if (!preview) return <Skeleton className="h-60" />;
 	return (

@@ -7,6 +7,9 @@ export const PRERENDER_PATHS = [
 	"/flow",
 	"/terms",
 	"/privacy",
+	"/tokushoho",
 	"/login",
 	"/404",
+	"/robots.txt",
+	"/sitemap.xml",
 ] as const;

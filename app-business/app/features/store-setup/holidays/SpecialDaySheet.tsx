@@ -1,7 +1,8 @@
 import { useState } from "react";
-import type { CalendarDay, CalendarEntry, CalendarImpact, CalendarSaveInput } from "@shared/contracts/stores";
+import type { CalendarDay, CalendarEntry, ReservationImpact, CalendarSaveInput } from "@shared/contracts/stores";
+import { focusFirstInvalid } from "../../../lib/focusInvalid";
 import { useLocale, useT } from "../../../lib/i18n";
-import { formatDate, formatDateShort, formatTime } from "../../../lib/time";
+import { formatDate } from "../../../lib/time";
 import {
 	Badge,
 	Button,
@@ -9,8 +10,6 @@ import {
 	Field,
 	FormStack,
 	Input,
-	List,
-	ListRow,
 	Notice,
 	RadioList,
 	Sheet,
@@ -18,6 +17,7 @@ import {
 	Textarea,
 } from "../../../ui";
 import { useStoreSend } from "../api";
+import { AffectedReservations } from "../impact/ImpactList";
 import { FormError } from "../SettingsPage";
 import { datesBetween, groupEntries, rangeText } from "./groups";
 import { holidayMessages, kindMessages } from "./messages";
@@ -73,7 +73,7 @@ export function SpecialDaySheet({
 	const [note, setNote] = useState("");
 	const [hasTried, setHasTried] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [impact, setImpact] = useState<CalendarImpact | null>(null);
+	const [impact, setImpact] = useState<ReservationImpact | null>(null);
 	const [isSaved, setIsSaved] = useState(false);
 
 	const dates = datesBetween(from, to);
@@ -119,8 +119,8 @@ export function SpecialDaySheet({
 	const next = async () => {
 		setHasTried(true);
 		setError(null);
-		if (rangeError || isBadSlots) return;
-		const result = await send<CalendarImpact>("POST", "/special-days/impact", change, { isReadOnly: true });
+		if (rangeError || isBadSlots) return focusFirstInvalid("[role=dialog]");
+		const result = await send<ReservationImpact>("POST", "/special-days/impact", change, { isReadOnly: true });
 		if (!result.ok) setError(result.error);
 		else if (result.data.count === 0) await save(0);
 		else setImpact(result.data);
@@ -151,26 +151,12 @@ export function SpecialDaySheet({
 				}>
 				<FormError text={error} />
 				<p className="pb-3 text-body text-ink-2">{isSaved ? t("contactBody") : t("impactBody")}</p>
-				<List label={t("contactTitle")}>
-					{impact.reservations.map((row) => (
-						<ListRow
-							key={row.id}
-							to={isSaved && canReadReservations ? `/app/${storeId}/reservations/${row.id}` : undefined}
-							title={`${row.guestName ? `${row.guestName} 様` : t("noName")}　${t("partyLine", { party: row.partySize })}`}
-							description={[
-								`${formatDateShort(row.serviceDate, locale)} ${formatTime(row.startMs, timeZone)}`,
-								row.phoneTail && t("phoneTail", { tail: row.phoneTail }),
-							]
-								.filter(Boolean)
-								.join("・")}
-						/>
-					))}
-				</List>
-				{impact.count > impact.reservations.length && (
-					<p className="pt-2 text-note text-ink-3">
-						{t("impactMore", { n: impact.count - impact.reservations.length })}
-					</p>
-				)}
+				<AffectedReservations
+					impact={impact}
+					label={t("contactTitle")}
+					timeZone={timeZone}
+					toOf={isSaved && canReadReservations ? (id) => `/app/${storeId}/reservations/${id}` : undefined}
+				/>
 			</Sheet>
 		);
 	}

@@ -9,6 +9,7 @@ import { addDays, dayOfWeek } from '@shared/domain/serviceDate';
 import type { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { AppLoggerService } from '../../../core/logger/logger.service';
+import { countListedMenuPhotos } from '../../dish-media/store-photos';
 import { StorePublisher } from '../stores/store-publisher';
 import { fromDateColumn, toDateColumn } from '../stores/store-values';
 import { billingToday, dateIn, daysSince } from './billing-dates';
@@ -139,9 +140,8 @@ export class Eligibility {
     const pricedMenuItems = await tx.restaurant_menu_items.count({
       where: { ...items, price_amount: { not: null } },
     });
-    const photos = await tx.restaurant_photos.count({
-      where: { owner_store_id: storeId, is_published: true },
-    });
+    // 店舗の外観・内観の写真は任意なので、条件に数えない
+    const photos = await countListedMenuPhotos(tx, storeId);
     const pos = await tx.channel_connections.findFirst({
       where: {
         store_id: storeId,

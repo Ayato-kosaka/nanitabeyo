@@ -8,6 +8,7 @@ import {
 	needsTable,
 	ReservationList,
 	SeatPicker,
+	useAnotherTable,
 	useGuestLabel,
 	useLedgerActions,
 	useLedgerDate,
@@ -29,6 +30,7 @@ export default function ListScreen() {
 	const [selectedId, select] = useSelectedReservation();
 	const { run } = useLedgerActions(date);
 	const guestLabel = useGuestLabel();
+	const anotherTable = useAnotherTable();
 	const [picked, setFilter] = useState<ListFilter | null>(null);
 	// 終わった日は全部が «退店» なので、最初から全部を出す
 	const filter = picked ?? (date < today ? "all" : "active");
@@ -40,10 +42,13 @@ export default function ListScreen() {
 			if (state && key === "seat" && needsTable(state, row)) return setSeating(row);
 			void run(
 				{ type: "reservation.action", id: row.id, action: key, base: { lockNo: row.lockNo } },
-				{ done: `${guestLabel(row)}: ${action(key)}` },
+				{
+					done: `${guestLabel(row)}: ${action(key)}`,
+					alternative: anotherTable(key, () => setSeating(row)),
+				},
 			);
 		},
-		[state, run, guestLabel, action],
+		[state, run, guestLabel, action, anotherTable],
 	);
 	if (!state || !counts) return null;
 	return (

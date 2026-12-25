@@ -16,6 +16,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 API="$(cd "$HERE/../../api" && pwd)"
 export NB_LOCAL_DB="${NB_LOCAL_DB:-nb_local}"
+export PORT="${PORT:-3310}"
 
 template="$("$HERE/db.sh" template)"
 made_from="$("$HERE/db.sh" origin "$NB_LOCAL_DB")"

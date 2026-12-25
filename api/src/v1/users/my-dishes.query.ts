@@ -16,6 +16,7 @@ import type {
 } from '@shared/v1/dto';
 import { parseMyDishFeatureKey } from '@shared/v1/dto';
 import { MY_DISH_MAP_PINS_LIMIT } from '@shared/v1/res';
+import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-photos';
 
 /**
  * 候補行（UNION ALL の各枝）が公開する列名。
@@ -726,11 +727,13 @@ export function buildMyDishesPageQuery(
   -- 返して UI 側で墓標を出す。差し替えると「自分の食べた記録の写真が勝手に別人の写真になる」ため。
   -- om は「own_media_id が指す実体がまだ生きているか」だけを見る LATERAL で、
   -- 死んでいれば media_id は NULL になる（fb へは落ちない）。
+  -- #2247 掲載を終了した店舗の写真も、削除された投稿と同じに扱う。
   LEFT JOIN LATERAL (
-    SELECT dmo.id
-    FROM dish_media dmo
-    WHERE dmo.id = p.own_media_id
-      AND dmo.deleted_at IS NULL
+    SELECT dm.id
+    FROM dish_media dm
+    WHERE dm.id = p.own_media_id
+      AND dm.deleted_at IS NULL
+      AND ${IS_LISTED_OR_POST_OF_DM}
   ) om ON p.own_media_id IS NOT NULL
   -- own_media_id が NULL のときだけ、その dish の最新メディアへ落とす（m-7）
   LEFT JOIN LATERAL (
@@ -738,6 +741,7 @@ export function buildMyDishesPageQuery(
     FROM dish_media dm2
     WHERE dm2.dish_id = p.dish_id
       AND dm2.deleted_at IS NULL
+      AND dm2.owner_store_id IS NULL -- #2247 店舗の写真を、利用者の記録の代表にしない
     ORDER BY dm2.created_at DESC, dm2.id DESC
     LIMIT 1
   ) fb ON p.own_media_id IS NULL
@@ -892,16 +896,18 @@ export function buildMyDishMapPinsQuery(
   -- own_media_id は別の写真へ差し替えず、代表メディア NULL のまま返して UI 側で墓標を出す。
   -- 差し替えると「自分の食べた記録の写真が勝手に別人の写真になる」ため。
   LEFT JOIN LATERAL (
-    SELECT dmo.id
-    FROM dish_media dmo
-    WHERE dmo.id = top.own_media_id
-      AND dmo.deleted_at IS NULL
+    SELECT dm.id
+    FROM dish_media dm
+    WHERE dm.id = top.own_media_id
+      AND dm.deleted_at IS NULL
+      AND ${IS_LISTED_OR_POST_OF_DM}
   ) om ON top.own_media_id IS NOT NULL
   LEFT JOIN LATERAL (
     SELECT dm3.id
     FROM dish_media dm3
     WHERE dm3.dish_id = top.dish_id
       AND dm3.deleted_at IS NULL
+      AND dm3.owner_store_id IS NULL
     ORDER BY dm3.created_at DESC, dm3.id DESC
     LIMIT 1
   ) fb ON top.own_media_id IS NULL

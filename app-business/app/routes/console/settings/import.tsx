@@ -1,14 +1,15 @@
-import { ScreenOutline } from "../outline";
+import { ImportPage } from "../../../features/store-setup/import/ImportPage";
+import { importMessages } from "../../../features/store-setup/import/messages";
+import { useT } from "../../../lib/i18n";
+import { navMessages } from "../../../nav/messages";
+import { Page } from "../../../ui";
 
 export default function ImportScreen() {
+	const t = useT(importMessages);
+	const nav = useT(navMessages);
 	return (
-		<ScreenOutline
-			title="取り込み"
-			lead="現在ご利用の予約台帳から書き出したファイルを取り込みます。"
-			parts={[
-				{ label: "ファイル", body: "顧客・予約のファイルを、列の対応を確認してから取り込みます" },
-				{ label: "やり直し", body: "取り込んだデータのみを、一括で取り消せます" },
-			]}
-		/>
+		<Page title={nav("dataImport")} lead={t("lead")}>
+			<ImportPage />
+		</Page>
 	);
 }

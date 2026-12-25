@@ -406,6 +406,10 @@ export type StoreHours = {
 	timeZone: string;
 };
 
+/** `POST .../hours/impact`。保存する前に、変更によって営業時間外になる予約を確認する。何も書かない */
+export const hoursImpactInput = storeHoursInput.pick({ week: true, holidayRule: true });
+export type HoursImpactInput = z.input<typeof hoursImpactInput>;
+
 // ==== 休みと特別な日 ====
 
 export type CalendarEntry = {
@@ -474,7 +478,8 @@ const checkCalendarChange = (change: CalendarChange, ctx: z.RefinementCtx) => {
 };
 /** `POST .../special-days/impact`。保存する前に、その日にもう受けている予約を見る。何も書かない */
 export const calendarImpactInput = calendarChange.superRefine(checkCalendarChange);
-export type CalendarImpact = {
+/** 設定の変更によって、店舗からの連絡が必要になる予約 */
+export type ReservationImpact = {
 	count: number;
 	covers: number;
 	/** 早い順に 200 件まで */

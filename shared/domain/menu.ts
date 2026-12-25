@@ -10,7 +10,7 @@
  */
 import type { TaxCategory } from "./billing";
 import { applyRate, mulDiv } from "./money";
-import type { StoreImage } from "./storeImage";
+import { CENTER, type StoreImage } from "./storeImage";
 
 export const MENU_KINDS = ["regular", "lunch", "dinner", "drink", "course", "seasonal", "takeout"] as const;
 export type MenuKind = (typeof MENU_KINDS)[number];
@@ -146,6 +146,18 @@ export type MenuOption = {
 	/** 品の値段との差 */
 	priceDelta: number;
 };
+/** 1 品目の写真の数 */
+export const MAX_MENU_PHOTOS = 10;
+/** 写真の縦横比（幅 / 高さ）。一般向けアプリの投稿と同じ */
+export const MENU_PHOTO_RATIO = 9 / 16;
+/** 品目の写真。id は一般向けアプリの投稿（dish_media）と同じで、投稿の画面をこの ID で開ける */
+export type MenuPhoto = {
+	id: string;
+	/** 一覧用 */
+	thumbnailUrl: string;
+	/** 画面いっぱいに表示する用 */
+	imageUrl: string;
+};
 /** 店の画面が持つ 1 品。DB の 1 行と 1 対 1 */
 export type MenuItem = {
 	id: string;
@@ -161,7 +173,8 @@ export type MenuItem = {
 	isAlcohol: boolean;
 	/** «時価» «1 本» «2 名様から» */
 	priceNote: string | null;
-	image: StoreImage | null;
+	/** 表示順。先頭が一覧に表示する 1 枚 */
+	photos: readonly MenuPhoto[];
 	allergenStatus: AllergenStatus;
 	allergens: readonly string[];
 	mayContain: readonly string[];
@@ -174,7 +187,7 @@ export type MenuItem = {
 	serveFromMinute: number | null;
 	serveUntilMinute: number | null;
 	translations: Translations;
-	/** 料理の種類（一般向けの検索に出すための結び付け） */
+	/** 料理カテゴリー。写真を一般向けアプリの店舗提案に出すときの分類。公開するメニューでは必須 */
 	dishCategory: { id: string; name: string } | null;
 	options: readonly MenuOption[];
 	sortOrder: number;
@@ -192,6 +205,8 @@ export type PublicMenuItem = {
 	deliveryPrice: number | null;
 	currency: string;
 	priceNote: string | null;
+	photos: readonly MenuPhoto[];
+	/** 先頭の写真。`photos` を読まない版の画面のために残す */
 	image: StoreImage | null;
 	isSoldOut: boolean;
 	/** この時間だけ出す品。営業日の 0 時からの分 */
@@ -231,6 +246,17 @@ const localized = (
 	};
 };
 
+const firstImageOf = ([photo]: readonly MenuPhoto[]): StoreImage | null =>
+	photo
+		? {
+				path: photo.id,
+				focal: CENTER,
+				thumbUrl: photo.thumbnailUrl,
+				mediumUrl: photo.imageUrl,
+				fullUrl: photo.imageUrl,
+			}
+		: null;
+
 export function toPublicItem(
 	item: MenuItem,
 	tax: TaxToday,
@@ -245,7 +271,8 @@ export function toPublicItem(
 		deliveryPrice: guestPrice(item.deliveryPriceAmount, item, "delivery", tax),
 		currency: item.priceCurrency,
 		priceNote: item.priceNote,
-		image: item.image,
+		photos: item.photos,
+		image: firstImageOf(item.photos),
 		isSoldOut: item.stock !== "available",
 		serveFromMinute: item.serveFromMinute,
 		serveUntilMinute: item.serveUntilMinute,

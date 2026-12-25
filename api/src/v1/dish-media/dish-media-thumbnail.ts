@@ -79,3 +79,32 @@ export function buildDishMediaThumbnailUrl(
     buildCdnUrlFromPath(dishMedia.thumbnail_path),
   );
 }
+
+/** #511 写真を画面いっぱいに表示するための URL。縮小が終わるまでは原本を指す */
+export function buildDishMediaImageUrl(
+  storage: StorageService,
+  dishMedia: {
+    id: string;
+    media_path: string;
+    media_processing_status: string;
+  },
+): string {
+  const { id, media_path: originalPath } = dishMedia;
+  const isResized =
+    (dishMedia.media_processing_status as MediaProcessingStatus) ===
+    'completed';
+  return storage.generateCdnSignedURL(
+    isResized
+      ? buildResizedPath(
+          {
+            table: 'dish_media',
+            column: 'media_path',
+            recordId: id,
+            size: 1024,
+            originalPath,
+          },
+          'cdn',
+        )
+      : buildCdnUrlFromPath(originalPath),
+  );
+}

@@ -121,10 +121,13 @@ export function StatusFilter({
 export function ReviewList<T extends { id: string }>({
 	path,
 	status,
+	empty,
 	children,
 }: {
 	path: string;
 	status: "pending" | "done";
+	/** 0 件のときの文。省くと、申請が無いことを表示する */
+	empty?: string;
 	children: (item: T) => ReactNode;
 }) {
 	const t = useT(opsMessages);
@@ -133,7 +136,7 @@ export function ReviewList<T extends { id: string }>({
 		<Loaded query={reviews}>
 			{(items) =>
 				items.length === 0 ? (
-					<EmptyState title={status === "pending" ? t("none") : t("noneDone")} />
+					<EmptyState title={empty ?? t(status === "pending" ? "none" : "noneDone")} />
 				) : (
 					<ul className="flex flex-col gap-4">
 						{items.map((item) => (

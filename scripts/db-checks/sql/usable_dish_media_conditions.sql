@@ -16,3 +16,22 @@ AND dm.deleted_at IS NULL
     WHERE dmee.dish_media_id = dm.id
       AND dmee.playback_status = 'not_playable'
   )
+  AND (dm.owner_store_id IS NULL OR EXISTS (
+    SELECT 1 
+    FROM restaurant_menu_item_media rmim
+    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
+      AND rmi.deleted_at IS NULL
+      AND NOT rmi.is_hidden
+    JOIN restaurant_menus rm ON rm.id = rmi.menu_id
+      AND rm.owner_store_id = dm.owner_store_id
+      AND rm.is_published
+      AND rm.deleted_at IS NULL
+      AND (rm.valid_from IS NULL OR rm.valid_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rm.valid_until IS NULL OR rm.valid_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+    JOIN restaurant_profiles rp ON rp.restaurant_id = rm.restaurant_id
+      AND rp.owner_store_id = rm.owner_store_id
+      AND rp.is_published
+    WHERE rmim.dish_media_id = dm.id
+      AND rmi.is_available
+      AND (rmi.sold_out_on IS NULL OR rmi.sold_out_on < ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+  ))

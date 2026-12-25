@@ -13,7 +13,7 @@ const FIX: Readonly<Record<EligibilityCheckKey, string>> = {
 	verified: "verify",
 	hours_days: "page/hours",
 	menu_items: "menus",
-	photos: "photos",
+	photos: "menus",
 	fresh_days: "page",
 	pos_days: "settings/pos",
 };

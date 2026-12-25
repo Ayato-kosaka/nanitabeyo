@@ -17,6 +17,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
+import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-photos';
 import {
   BOOKED,
   DECLINED_FULL,
@@ -243,7 +244,8 @@ export class WeekReportService {
           AND ${dateSql(day.today)} BETWEEN cpn.valid_from AND cpn.valid_until) AS "hasCoupon",
         EXISTS (SELECT 1 FROM restaurant_menus men WHERE men.owner_store_id = cfg.store_id
           AND men.is_published AND men.deleted_at IS NULL) AS "hasMenu",
-        (SELECT count(*)::int FROM restaurant_photos pho WHERE pho.owner_store_id = cfg.store_id AND pho.is_published) AS "photoCount"
+        (SELECT count(*)::int FROM dish_media dm WHERE dm.owner_store_id = cfg.store_id
+          AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})) AS "photoCount"
       FROM booking.store_settings cfg WHERE cfg.store_id = ${store.storeId}::uuid`;
     // 受付の設定がまだ無い店舗。受け付けていないのと同じ
     return (

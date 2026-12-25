@@ -22,6 +22,8 @@ import {
 	Textarea,
 } from "../../../ui";
 import { ConflictNotice } from "../ConflictNotice";
+import { ImpactSection } from "../impact/ImpactList";
+import { receptionImpacts } from "../impact/rules";
 import { FormError } from "../SettingsPage";
 import { useDraft } from "../useDraft";
 import { useRevisedSave } from "../useRevisedSave";
@@ -73,6 +75,7 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 	const setRow = (index: number, patch: Partial<StoreReception["durations"][number]>) =>
 		set({ durations: draft.durations.map((row, at) => (at === index ? { ...row, ...patch } : row)) });
 	const preview = <PreviewPanel storeId={store.id} input={errorCount > 0 ? null : toInput(draft)} />;
+	const impacts = receptionImpacts(form.base, draft);
 
 	return (
 		<>
@@ -307,8 +310,10 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 							</Field>
 						</FormStack>
 					</Section>
+					{impacts.length > 0 && <ImpactSection impacts={impacts} className="lg:hidden" />}
 				</div>
 				<aside aria-label={t("preview")} className="max-lg:hidden lg:sticky lg:top-16 lg:self-start">
+					{impacts.length > 0 && <ImpactSection impacts={impacts} />}
 					<Section title={t("preview")}>{preview}</Section>
 				</aside>
 			</div>

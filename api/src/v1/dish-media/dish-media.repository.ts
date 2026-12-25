@@ -60,6 +60,11 @@ import { isNotClosed } from '../restaurants/store-overrides';
 import type { RestaurantOpeningStatus } from '../../../../shared/utils/openingHours';
 // #1798 「使える dish_media」の判定は 1 箇所に定義し、店提案・店舗詳細の両方から埋め込む
 import { USABLE_DISH_MEDIA_CONDITIONS } from './usable-dish-media-filter';
+import {
+  findUnlistedStorePhotoIds,
+  ORIGIN_RANK_OF_DM,
+  STORE_ORDER_OF_DM,
+} from './store-photos';
 // #1780 店の代表画像を dish_media サムネイルから出すときの入力型（URL の組み立ては Assembler）
 import type { ThumbnailUrlSource } from './dish-media.assembler';
 
@@ -264,7 +269,9 @@ export class DishMediaRepository {
         d.category_id    AS category_id,
         nr.rest_geog     AS rest_geog,
         dm.created_at    AS media_created_at,
-        dm.video_duration_ms
+        dm.video_duration_ms,
+        ${ORIGIN_RANK_OF_DM} AS origin_rank,
+        ${STORE_ORDER_OF_DM} AS store_order
       FROM nearby_restaurants nr
       JOIN dishes d      ON d.restaurant_id = nr.restaurant_id
       JOIN dish_media dm ON dm.dish_id      = d.id
@@ -342,6 +349,13 @@ export class DishMediaRepository {
         ar.impr_total, ar.view_total, ar.skip_total, ar.completion_total,
         ar.watch_ms_total, ar.save_total, ar.like_total, ar.open_map_total,
         dar.avg_rating,
+        /* #2247 表示回数は、同じ料理の店舗の写真をまとめて 1 件として数える
+           （枚数を増やすほど、新着の枠と加点を取り続けられるのを防ぐ） */
+        CASE
+          WHEN fm.origin_rank = 1
+            THEN SUM(COALESCE(ar.impr_total, 0)) OVER (PARTITION BY fm.dish_id, fm.origin_rank)
+          ELSE COALESCE(ar.impr_total, 0)
+        END AS novelty_impr_total,
         -- レート（イプシロン平滑）
         CASE
           WHEN ar.impr_total > 0 AND fm.video_duration_ms > 0
@@ -388,7 +402,7 @@ export class DishMediaRepository {
           (SELECT w_distance FROM weights) * EXP(- f.distance_km / (SELECT d0 FROM params)) +
           -- impr_total が少ない場合、正しくない可能性があるので、優先表示する。
           CASE
-            WHEN COALESCE(f.impr_total, 0) < 15 THEN (SELECT w_impr_total FROM weights)
+            WHEN f.novelty_impr_total < 15 THEN (SELECT w_impr_total FROM weights)
             ELSE 0.0
           END +
           -- #440 【設計】dish_reviews の平均評価を正規化（1-5 を 0-1 に変換）してスコアに加算
@@ -400,17 +414,41 @@ export class DishMediaRepository {
         ) AS base_score
       FROM features f
     ),
+    /* ========== 店舗の写真を 1 つの料理につき 1 枚に絞る ==========
+       #2247 店舗の写真で、利用者と SNS の投稿の順位を変えない。
+       - 投稿がある料理では、店舗の写真を候補にしない
+       - 投稿が無い料理では、店舗の写真 1 枚だけを候補にし、外部から取り込んだ写真と入れ替える
+
+       ⚠️ 置き場所は、バケット分けと件数の上限（pre_top_each）より前である。後で絞ると、
+          写真を 100 枚以上登録した店舗が新着の枠を占有し、ほかの店舗の投稿が候補から消える。
+          バケットをまたぐ重複も、同店一意では取り除けない（バケットごとに 1 件を選ぶため）。 */
+    one_store_photo AS (
+      SELECT *
+      FROM (
+        SELECT
+          pr.*,
+          MIN(pr.origin_rank) OVER (PARTITION BY pr.dish_id) AS best_origin_rank,
+          ROW_NUMBER() OVER (
+            PARTITION BY pr.dish_id, pr.origin_rank
+            ORDER BY pr.base_score DESC, pr.store_order, pr.dish_media_id DESC
+          ) AS rn_origin
+        FROM pre_rank pr
+      ) o
+      WHERE o.origin_rank = 0
+         OR (o.origin_rank = 1 AND o.best_origin_rank = 1 AND o.rn_origin = 1)
+         OR (o.origin_rank = 2 AND o.best_origin_rank <> 1)
+    ),
     -- ========== 新着/地域 人気 のバケット分け ==========
     bucketed AS (
       SELECT
-        pr.*,
+        osp.*,
         CASE
           WHEN 1 = 1
-               -- AND pr.media_created_at >= (SELECT now_ts FROM params) - INTERVAL '7 days' -- 期間条件はユーザが集まるまで外す
-               AND COALESCE(pr.impr_total,0) < 100 THEN 'new'
+               -- AND osp.media_created_at >= (SELECT now_ts FROM params) - INTERVAL '7 days' -- 期間条件はユーザが集まるまで外す
+               AND osp.novelty_impr_total < 100 THEN 'new'
           ELSE 'regional'
         END AS bucket
-      FROM pre_rank pr
+      FROM one_store_photo osp
     ),
     -- ========== バケット毎に上位抽出 ==========
     pre_top_each AS (
@@ -547,7 +585,9 @@ export class DishMediaRepository {
    * 店詳細・店名検索・保存済み店・地図ピンが空の枠を描く。
    * オーナー確定仕様（[#1780 2026-09-02 判断ログ]）の受け皿がこれである。
    *
-   * 代表に選ぶのは «いいね数が最大の 1 件»。店舗詳細の一覧
+   * 代表に選ぶのは «いいね数が最大の 1 件»。同じ数なら利用者と SNS の投稿 → 店舗の写真 →
+   * 外部から取り込んだ写真の順（#2247。店舗の代表は、投稿のサムネイルを基本とする）。
+   * 店舗の写真どうしは、店舗がメニューの画面で決めた順番で並べる。店舗詳細の一覧
    * （`findDishMediaByRestaurant`）と同じ並びなので、**アバターとページ先頭の絵が一致する**。
    *
    * ⚠️ `thumbnail_path` が空の行（SNS 取り込み = `render_type='external_embed'`）は
@@ -592,6 +632,8 @@ export class DishMediaRepository {
       ORDER BY
         d.restaurant_id,
         COALESCE(dmar.like_total, 0) DESC,
+        ${ORIGIN_RANK_OF_DM},
+        ${STORE_ORDER_OF_DM},
         dm.id DESC;
     `);
 
@@ -625,11 +667,23 @@ export class DishMediaRepository {
     // どれも «一覧が開けない» になる。**壊れたカーソルは先頭ページへ倒す**のが正しい
     // （`core/pagination/composite-cursor.ts` と同じ方針）。
     const cursor = parseRestaurantDishMediaCursor(cursorStr);
+    //
+    // #2247 いいね数が同じ行は «投稿の種類 → 店舗が決めた順番» で並ぶ。この 2 つはカーソルに含めず、
+    // カーソルが指す行から求める（公開済みのアプリが持つカーソルの形を変えないため）。
+    const cursorPlace = cursor
+      ? Prisma.sql`COALESCE(
+            (SELECT ARRAY[${ORIGIN_RANK_OF_DM}, ${STORE_ORDER_OF_DM}]
+             FROM dish_media dm WHERE dm.id = ${cursor.mediaId}::uuid),
+            ARRAY[0, 0])`
+      : Prisma.empty;
     const cursorWhere = cursor
       ? Prisma.sql`
           AND (
             ranked.like_count < ${cursor.likeCount}
-            OR (ranked.like_count = ${cursor.likeCount} AND ranked.dish_media_id < ${cursor.mediaId}::uuid)
+            OR (ranked.like_count = ${cursor.likeCount} AND (
+              ranked.place > ${cursorPlace}
+              OR (ranked.place = ${cursorPlace} AND ranked.dish_media_id < ${cursor.mediaId}::uuid)
+            ))
           )
         `
       : Prisma.empty;
@@ -641,7 +695,8 @@ export class DishMediaRepository {
         SELECT
           dm.id        AS dish_media_id,
           dm.dish_id   AS dish_id,
-          COALESCE(dmar.like_total, 0) AS like_count
+          COALESCE(dmar.like_total, 0) AS like_count,
+          ARRAY[${ORIGIN_RANK_OF_DM}, ${STORE_ORDER_OF_DM}] AS place
         FROM dish_media dm
         JOIN dishes d
           ON d.id = dm.dish_id
@@ -663,7 +718,7 @@ export class DishMediaRepository {
           mlc.*,
           ROW_NUMBER() OVER (
             PARTITION BY mlc.dish_id
-            ORDER BY mlc.like_count DESC, mlc.dish_media_id DESC
+            ORDER BY mlc.like_count DESC, mlc.place, mlc.dish_media_id DESC
           ) AS rn
         FROM media_like_counts mlc
       )
@@ -674,7 +729,7 @@ export class DishMediaRepository {
       FROM ranked
       WHERE ranked.rn = 1
         ${cursorWhere}
-      ORDER BY ranked.like_count DESC, ranked.dish_media_id DESC
+      ORDER BY ranked.like_count DESC, ranked.place, ranked.dish_media_id DESC
       LIMIT ${limit + 1};
     `);
 
@@ -960,7 +1015,7 @@ export class DishMediaRepository {
       option.preferredLanguageCodes,
     );
 
-    const dishMedias = await this.prisma.prisma.dish_media.findMany({
+    const found = await this.prisma.prisma.dish_media.findMany({
       // #1513 ここが「詳細のどの経路からも出さない」の要。検索・店舗フィード・?ids= は
       // すべてこのメソッドを通るので、ここで弾けば一括で消える。
       // 墓標を出す画面（いいね/保存/通知/レビューのサムネイル）だけが includeDeleted で
@@ -1008,6 +1063,17 @@ export class DishMediaRepository {
         },
       },
     });
+
+    // #2247 掲載をやめた店舗の写真は、投稿者が消した投稿と同じに扱う
+    // （一覧には出さず、墓標を出す画面では «削除された» 行として残す）
+    const unlisted = await findUnlistedStorePhotoIds(this.prisma.prisma, found);
+    const dishMedias = includeDeleted
+      ? found.map((row) =>
+          unlisted.has(row.id)
+            ? { ...row, deleted_at: row.deleted_at ?? new Date() }
+            : row,
+        )
+      : found.filter((row) => !unlisted.has(row.id));
 
     // #817 【設計】優先言語のレビューは created_at 順で reviewLimit 件目より後ろに埋もれている
     // ことがあるため、別クエリで dish ごとに take して補充する。
@@ -1357,8 +1423,10 @@ export class DishMediaRepository {
       FROM dish_media dm
       -- #1513 これは「その dish の代表メディア」を選ぶ経路なので、
       -- 削除済みを候補に残すと消したはずの写真が代表として出続ける
+      -- #2247 店舗の写真を、利用者の «食べた» 記録の代表にしない
       WHERE dm.dish_id = ANY(${dishIds}::uuid[])
         AND dm.deleted_at IS NULL
+        AND dm.owner_store_id IS NULL
       ORDER BY dm.dish_id, dm.created_at DESC, dm.id DESC
     `;
 

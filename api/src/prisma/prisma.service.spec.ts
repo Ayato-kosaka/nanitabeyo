@@ -14,6 +14,7 @@ const serviceWith = ($transaction: jest.Mock): PrismaService =>
     logger: new Logger('PrismaService'),
     circuitOpenUntil: 0,
     consecutiveConnFails: 0,
+    lastConnFailAt: -1,
     prisma: { $transaction },
   });
 
@@ -47,22 +48,31 @@ describe('PrismaService.withTransaction', () => {
       .mockResolvedValue('written');
     const service = serviceWith($transaction);
     await expect(write(service)).rejects.toBe(LOST);
+    jest.advanceTimersByTime(1);
     await expect(write(service)).rejects.toBe(LOST);
     await expect(write(service)).rejects.toThrow('DB circuit open');
     expect($transaction).toHaveBeenCalledTimes(2);
 
-    jest.advanceTimersByTime(30_000);
+    jest.advanceTimersByTime(6_000);
     await expect(write(service)).resolves.toBe('written');
   });
 
-  it('1 回の切断で多数の処理が同時に失敗しても、控える時間は 30 秒を超えない', async () => {
+  it('1 回の切断で多数の処理が同時に失敗しても、次の書き込みは断らない', async () => {
     const $transaction = jest.fn().mockResolvedValue('written');
     for (let i = 0; i < 20; i++) $transaction.mockRejectedValueOnce(LOST);
     const service = serviceWith($transaction);
     await Promise.allSettled(Array.from({ length: 20 }, () => write(service)));
 
-    jest.advanceTimersByTime(30_000);
     await expect(write(service)).resolves.toBe('written');
+  });
+
+  it('切断が長く続いても、控える時間は 16 秒を超えない', async () => {
+    const $transaction = jest.fn().mockRejectedValue(LOST);
+    const service = serviceWith($transaction);
+    for (let i = 0; i < 12; i++) {
+      jest.advanceTimersByTime(16_000);
+      await expect(write(service)).rejects.toBe(LOST);
+    }
   });
 
   it('接続と関係の無い失敗では、試行を控えない', async () => {

@@ -346,7 +346,6 @@ export class StoreCopyService {
                 restaurant_id: restaurantId,
                 section_id: item.section_id && idOf(item.section_id),
                 translations: item.translations ?? {},
-                image_path: null,
                 sold_out_on: null,
                 // 同じ料理でも、厨房が違えば混入の有無が変わる。店舗ごとに確認し直してもらう
                 allergen_status: 'unchecked',

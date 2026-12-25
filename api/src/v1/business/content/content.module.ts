@@ -40,6 +40,6 @@ import { VoicesService } from './voices.service';
     VoicesService,
     StoreReportsService,
   ],
-  exports: [StorePagesService, StoreReportsService],
+  exports: [StorePagesService, StoreReportsService, VideosService],
 })
 export class ContentModule {}

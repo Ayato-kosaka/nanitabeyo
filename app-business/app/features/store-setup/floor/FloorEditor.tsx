@@ -5,6 +5,8 @@ import { useT } from "../../../lib/i18n";
 import { Button, ChipGroup, Field, List, SaveBar, Section, Sheet, Stepper } from "../../../ui";
 import { useMediaQuery } from "../../ledger/useMediaQuery";
 import { ConflictNotice } from "../ConflictNotice";
+import { ImpactSection } from "../impact/ImpactList";
+import { floorImpacts } from "../impact/rules";
 import { FormError } from "../SettingsPage";
 import { useDraft } from "../useDraft";
 import { useRevisedSave } from "../useRevisedSave";
@@ -43,6 +45,7 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 	const area = draft.areas.find((item) => item.id === areaId) ?? draft.areas[0];
 	const shownView = view ?? (isPhone ? "list" : "map");
 	const issues = floorIssues(draft);
+	const impacts = floorImpacts(form.base, draft);
 	const visible = draft.tables.filter((table) => table.isActive && (table.areaId ?? draft.areas[0]?.id) === area?.id);
 	const hidden = draft.tables.filter((table) => !table.isActive);
 	const selected = draft.tables.filter((table) => selectedIds.includes(table.id) && table.isActive);
@@ -295,6 +298,7 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 					) : (
 						<FloorList floor={draft} tables={visible} onSelect={(id) => select(id, false)} />
 					)}
+					{impacts.length > 0 && <ImpactSection impacts={impacts} className="pt-4 pb-2" />}
 					{hidden.length > 0 && (
 						<Section title={t("hidden")} className="pt-6">
 							<List label={t("hidden")}>

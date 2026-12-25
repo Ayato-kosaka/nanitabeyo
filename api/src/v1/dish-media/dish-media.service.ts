@@ -32,6 +32,7 @@ import {
   buildTranscodedPath,
   isValidUserUploadedPath,
 } from 'src/core/storage/storage.utils';
+import { dishMediaResizeOf } from './dish-media-resize';
 import { DishMediaAssembler } from './dish-media.assembler';
 import { PostDisclosures } from '../business/ads/post-disclosures';
 import { DeleteDishMediaResponse, DishMediaEntry } from '@shared/v1/res';
@@ -260,29 +261,19 @@ export class DishMediaService {
         outputUri,
       });
     } else {
-      // 画像のリサイズと保存を実行（投稿メディアのフルスクリーン表示用）
-      await this.cloudTasks.enqueueResizeImage({
-        table: 'dish_media',
-        column: 'media_path',
-        recordId: result.id,
-        size: 1024,
-        aspectRatio: 9 / 16,
-        originalPath: dto.mediaPath,
-      });
+      await this.cloudTasks.enqueueResizeImage(
+        dishMediaResizeOf(result.id, 'media_path', dto.mediaPath),
+      );
     }
 
-    // 画像のリサイズと保存を実行（サムネイル用）
-    await this.cloudTasks.enqueueResizeImage({
-      table: 'dish_media',
-      column: 'thumbnail_path',
-      recordId: result.id,
-      size: 256,
-      aspectRatio: 9 / 16,
-      originalPath: dto.thumbnailPath,
-    });
+    await this.cloudTasks.enqueueResizeImage(
+      dishMediaResizeOf(result.id, 'thumbnail_path', dto.thumbnailPath),
+    );
 
+    const { owner_store_id: _ownerStoreId, ...created } =
+      convertPrismaToSupabase_DishMedia(result);
     return {
-      ...convertPrismaToSupabase_DishMedia(result),
+      ...created,
       // #1560 レビューを一緒に作ったときだけ返す。送らなかった従来の呼び出しでは undefined
       ...(review
         ? { dishReview: convertPrismaToSupabase_DishReviews(review) }

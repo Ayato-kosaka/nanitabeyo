@@ -1,6 +1,7 @@
 import type { GuestBookingPage, GuestWait, GuestWaitInput } from "@shared/contracts/guestBooking";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
+import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { Button, Notice, Select } from "../../ui";
 import { guestProblem, storePathOf, useGuestApi, useSlots } from "./api";
 import { Block } from "./Block";
@@ -55,14 +56,13 @@ export function WaitForm({
 	const [isChecked, setIsChecked] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [problem, setProblem] = useState<unknown>(null);
-	const form = useRef<HTMLFormElement>(null);
 	const errors = isChecked ? checkPerson(contact) : {};
 	const isRangeWrong = from > to;
 
 	const submit = async () => {
 		setIsChecked(true);
 		if (hasErrors(checkPerson(contact)) || isRangeWrong) {
-			requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+			focusFirstInvalid("form");
 			return;
 		}
 		setIsBusy(true);
@@ -89,7 +89,6 @@ export function WaitForm({
 	const choices = options.map((minute) => ({ value: String(minute), label: format.clock(minute) }));
 	return (
 		<form
-			ref={form}
 			noValidate
 			className="flex flex-col gap-8"
 			onSubmit={(event) => {
@@ -98,7 +97,7 @@ export function WaitForm({
 			}}>
 			<p>{t("waitLead", { date: format.date(date), n: party.partySize })}</p>
 			<Block title={t("waitRangeTitle")}>
-				<div className="flex items-center gap-2">
+				<div tabIndex={-1} data-invalid={isRangeWrong} className="flex items-center gap-2 outline-none">
 					<Select
 						aria-label={t("waitEarliest")}
 						options={choices}

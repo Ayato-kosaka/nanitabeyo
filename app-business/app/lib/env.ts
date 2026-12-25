@@ -9,6 +9,8 @@ export const env = {
 	supabaseAnonKey: text("VITE_SUPABASE_ANON_KEY"),
 	/** 一般向けの «なに食べよ»。客のページから規約と店のページへ送る先 */
 	consumerUrl: text("VITE_CONSUMER_APP_URL") ?? "https://app.nanitabeyo.net",
+	/** このサイトを公開する URL（末尾の / は付けない）。無い間は、検索の対象にしない（features/lp/seo.ts） */
+	siteUrl: text("VITE_SITE_URL"),
 	commit: text("VITE_COMMIT_SHA") ?? "local",
 	version: text("VITE_APP_VERSION") ?? "0.1.0",
 	/** 手元の鍵で入る口と、部品の見本（/dev/ui）。本番のビルドでは付けない */

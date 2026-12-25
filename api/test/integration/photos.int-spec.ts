@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ItemsResult, PublicPhotos } from '@shared/contracts/menus';
+import type { PublicPhotos } from '@shared/contracts/menus';
 import type {
   CreatedPhoto,
   PhotoList,
@@ -14,6 +14,7 @@ import { createTestUser, type TestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
+  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -72,6 +73,7 @@ beforeAll(async () => {
       verified_at: new Date(),
     },
   });
+  await setPageVisibility(api, { storeId: store.storeId, restaurantId }, true);
 });
 afterAll(() => api.close());
 
@@ -143,10 +145,15 @@ describe('写真を上げる', () => {
     expect(huge.code).toBe('IMAGE_TOO_LARGE');
   });
 
+  it('料理の写真は、店舗の写真として登録できない', async () => {
+    for (const kind of ['food', 'menu'])
+      expect((await add(kind)).status).toBe(400);
+  });
+
   it('同じ写真の送り直しは 1 枚。スタッフは上げられない', async () => {
     const id = randomUUID();
-    await add('food', id);
-    await add('food', id);
+    await add('interior', id);
+    await add('interior', id);
     const { data } = await store.manager.call<PhotoList>(
       'get',
       store.path('/photos'),
@@ -154,7 +161,7 @@ describe('写真を上げる', () => {
     expect(data.photos.filter((photo) => photo.id === id)).toHaveLength(1);
     const refused = await uploader(store.staff)(
       'post',
-      store.path(`/photos?id=${randomUUID()}&kind=food`),
+      store.path(`/photos?id=${randomUUID()}&kind=interior`),
       await picture(1000, 800).toBuffer(),
     );
     expect(refused.code).toBe('PERMISSION_DENIED');
@@ -227,31 +234,7 @@ describe('代表の 1 枚と、見せる・見せない', () => {
     expect(existsSync(fileOf(b.image.path))).toBe(false);
   });
 
-  it('上げた画像を品に付けられ、客のページから開ける', async () => {
-    const uploaded = await uploader(store.manager)<UploadedImage>(
-      'post',
-      store.path('/media/images'),
-      await picture(1200, 900).toBuffer(),
-    );
-    const menuId = randomUUID();
-    const itemId = randomUUID();
-    await store.manager.call('post', store.path('/menus'), {
-      id: menuId,
-      name: '本日',
-      kind: 'dinner',
-    });
-    const created = await store.manager.call<ItemsResult>(
-      'post',
-      store.path(`/menus/${menuId}/items`),
-      {
-        items: [
-          { id: itemId, name: '丼', imagePath: uploaded.data.image.path },
-        ],
-      },
-    );
-    const url = new URL(created.data.items[0].image?.thumbUrl as string);
-    const image = await api.caller()('get', url.pathname);
-    expect(image.status).toBe(200);
+  it('公開した写真の外にあるファイルは返さない', async () => {
     const outside = await api.caller()(
       'get',
       '/v1/store-media/..%2f..%2fetc%2fpasswd',

@@ -40,9 +40,12 @@ function OperatorOnly() {
 				items={[
 					{ to: "/ops", label: "本人確認" },
 					{ to: "/ops/reviews", label: "店舗の申請" },
+					{ to: "/ops/contents", label: "掲載内容" },
 					{ to: "/ops/leads", label: "導入の申込み" },
 					{ to: "/ops/ads", label: "投稿の募集" },
 					{ to: "/ops/support", label: "お問い合わせ" },
+					{ to: "/ops/shared", label: "画面の共有" },
+					{ to: "/ops/announcements", label: "お知らせ" },
 					{ to: "/ops/billing", label: "利用料" },
 				]}
 			/>

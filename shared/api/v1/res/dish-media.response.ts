@@ -126,7 +126,12 @@ export type DishMediaEntry = {
 		 */
 		priceBand: PriceBand | null;
 	};
-	dish_media: SupabaseDishMedia & {
+	dish_media: Omit<SupabaseDishMedia, "owner_store_id"> & {
+		/**
+		 * #2247 店舗が、自店のメニューの品目に付けた写真か。利用者の投稿と区別できるように、
+		 * 表示するすべての場所で «店舗が登録した写真» と分かるようにする（景品表示法の表示のため）。
+		 */
+		isStorePhoto: boolean;
 		isMine: boolean;
 		isSaved: boolean;
 		isLiked: boolean;
@@ -202,7 +207,7 @@ export type QueryDishMediaByIdsResponse = {
  * 書かれたもの**なので、これが返っていれば «写真だけ残ってレビューが無い» は起こり得ない。
  * 送らなかった従来の呼び出しでは `undefined`（形は後方互換）。
  */
-export type CreateDishMediaResponse = SupabaseDishMedia & {
+export type CreateDishMediaResponse = Omit<SupabaseDishMedia, "owner_store_id"> & {
 	dishReview?: SupabaseDishReviews;
 };
 

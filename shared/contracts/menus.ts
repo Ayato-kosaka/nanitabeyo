@@ -13,6 +13,7 @@ import {
 	ALLERGEN_STATUSES,
 	MENU_KINDS,
 	MENU_LABELS,
+	MAX_MENU_PHOTOS,
 	MENU_LANGUAGES,
 	STOCK_STATES,
 	type MenuItem,
@@ -93,6 +94,8 @@ export type MenuSummary = {
 	unpricedCount: number;
 	/** アレルギーをまだ確かめていない品 */
 	allergenUncheckedCount: number;
+	/** 料理カテゴリーが未設定の、表示する品目。1 件でもあると公開できない */
+	uncategorizedCount: number;
 	updatedMs: number;
 	lockNo: number;
 };
@@ -171,6 +174,14 @@ const optionSchema = z.object({
 	name: textSchema(50),
 	priceDelta: z.number().int().min(-9_999_999).max(9_999_999),
 });
+/** 登録済みの写真か、`POST media/menu-photos` が返した uploadPath */
+const menuPhotoSchema = z.union([
+	z.object({ id: idSchema }).strict(),
+	z.object({ uploadPath: z.string().max(300) }).strict(),
+]);
+export type MenuPhotoInput = z.output<typeof menuPhotoSchema>;
+const isUniquePhoto = (photos: readonly MenuPhotoInput[]) =>
+	isUnique(photos.map((photo) => ("id" in photo ? photo.id : photo.uploadPath)));
 const itemFields = z.object({
 	sectionId: idSchema.nullable(),
 	name: textSchema(100),
@@ -181,8 +192,8 @@ const itemFields = z.object({
 	priceIncludesTax: z.boolean(),
 	isAlcohol: z.boolean(),
 	priceNote: optionalTextSchema(50),
-	/** `POST media/images` が返した path。null で写真を外す */
-	imagePath: z.string().max(300).nullable(),
+	/** 表示順に並べた全部。送らなかった写真は外れる */
+	photos: z.array(menuPhotoSchema).max(MAX_MENU_PHOTOS).refine(isUniquePhoto, "duplicated"),
 	allergenStatus: z.enum(ALLERGEN_STATUSES),
 	allergens: z.array(z.enum(allergenCodes)).max(50),
 	mayContain: z.array(z.enum(allergenCodes)).max(50),
@@ -244,8 +255,10 @@ export type StockInput = { itemIds: readonly string[]; state: StockState };
 export type ItemsResult = { items: readonly MenuItem[] };
 export type DeletedItem = { id: string; name: string; deletedMs: number };
 
-/** `GET dish-categories?q=`。検索に出すための «料理の種類» を選ぶ */
+/** `GET dish-categories?q=`。料理カテゴリーを選ぶ。候補は一般向けの投稿画面と同じ検索が返す */
 export const dishCategoryInput = z.object({ q: textSchema(100) });
+/** `GET dish-categories/suggestion?name=`。品目名から推定した 1 件。推定できなければ空 */
+export const dishCategorySuggestionInput = z.object({ name: textSchema(100) });
 export type DishCategoryChoice = { id: string; name: string };
 
 // ==== 一般向け（鍵の要らない人も読む） ====

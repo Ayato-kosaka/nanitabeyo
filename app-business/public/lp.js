@@ -4,6 +4,14 @@
  * 【設計】id はページを開いたときに 1 つだけ作る。返事が届かずに送信し直しても、申込みは 1 件になる。
  * 入力した内容は、画面の外（URL・端末の保存領域・ログ）へ出さない。
  */
+import { newId, referrerHost } from "./lp-measure.js";
+
+// 同じページの中の移動では画面が切り替わらないため、メニューを閉じる
+const menu = document.getElementById("menu");
+menu?.addEventListener("click", ({ target }) => {
+	if (target.closest("a")) menu.open = false;
+});
+
 const form = document.getElementById("lead-form");
 const done = document.getElementById("lead-done");
 const problem = document.getElementById("lead-problem");
@@ -33,6 +41,7 @@ if (form && done && problem) {
 		if (message) field.setAttribute("aria-invalid", "true");
 		else field.removeAttribute("aria-invalid");
 	};
+	const record = (name, id) => document.dispatchEvent(new CustomEvent("lp", { detail: { name, id } }));
 	const report = (message) => {
 		problem.textContent = message;
 		problem.hidden = !message;
@@ -45,6 +54,7 @@ if (form && done && problem) {
 
 	// 一度間違いを示した欄は、直した時点で表示を消す。入力の途中では間違いを示さない
 	form.addEventListener("input", ({ target }) => {
+		record("form_start");
 		if (touched.has(target)) show(target, messageOf(target));
 	});
 	form.addEventListener("submit", async (event) => {
@@ -57,6 +67,8 @@ if (form && done && problem) {
 			touched.add(field);
 			return message;
 		});
+		// 記録するのは項目の名前だけ。入力した内容は渡さない
+		for (const field of wrong) record("form_error", field.name);
 		if (wrong.length > 0) return wrong[0].focus();
 		if (!navigator.onLine) return report(form.dataset.offline);
 		setSending(true);
@@ -72,7 +84,10 @@ if (form && done && problem) {
 			// 下でまとめて案内する
 		}
 		setSending(false);
-		if (response?.ok) return finish();
+		if (response?.ok) {
+			record("lead_submit");
+			return finish();
+		}
 		if (!response) return report(navigator.onLine ? form.dataset.failed : form.dataset.offline);
 		if (response.status === 429) return report(form.dataset.busy);
 		if (response.status !== 400 && response.status !== 422) return report(form.dataset.failed);
@@ -117,22 +132,4 @@ if (form && done && problem) {
 		done.focus();
 		done.scrollIntoView({ block: "center" });
 	}
-}
-
-function referrerHost() {
-	try {
-		const { host } = new URL(document.referrer);
-		return host === location.host ? null : host;
-	} catch {
-		return null;
-	}
-}
-/** randomUUID は https でだけ使える */
-function newId() {
-	if (crypto.randomUUID) return crypto.randomUUID();
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	bytes[6] = (bytes[6] & 0x0f) | 0x40;
-	bytes[8] = (bytes[8] & 0x3f) | 0x80;
-	const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-	return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }

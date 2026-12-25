@@ -184,7 +184,7 @@ describe('DishCategoryGroupVotesRepository #1513 削除済み dish_media の落�
     expect(result).toEqual([LIVE_A, LIVE_B]);
     expect(findMany).toHaveBeenCalledWith({
       where: { id: { in: [LIVE_A, DELETED, LIVE_B] }, deleted_at: null },
-      select: { id: true },
+      select: { id: true, owner_store_id: true },
     });
   });
 
@@ -195,7 +195,7 @@ describe('DishCategoryGroupVotesRepository #1513 削除済み dish_media の落�
 
     expect(findMany).toHaveBeenCalledWith({
       where: { id: { in: [LIVE_A] }, deleted_at: null },
-      select: { id: true },
+      select: { id: true, owner_store_id: true },
     });
   });
 

@@ -221,6 +221,9 @@ function MenuRow({
 						<span className="font-semibold text-danger">{t("soldOut", { n: menu.soldOutCount })}</span>
 					)}
 					{menu.unpricedCount > 0 && <span>{t("unpriced", { n: menu.unpricedCount })}</span>}
+					{menu.uncategorizedCount > 0 && (
+						<span className="font-semibold text-warn">{t("uncategorized", { n: menu.uncategorizedCount })}</span>
+					)}
 				</span>
 				<span className="text-note text-ink-3">
 					{[facts[menu.status], periodText(menu, t)].filter(Boolean).join(" ／ ")}

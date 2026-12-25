@@ -89,6 +89,7 @@ export const alertEventMessages = defineMessages<AlertEvent>({
 	"data.exported": "データの書き出し",
 	"organization.changed": "会社の設定の変更",
 	"support.replied": "お問い合わせへの返信",
+	"service.announced": "なに食べよ運営からのお知らせ",
 });
 /** 開いたままの画面より API の方が新しいと、この画面に文言が無い種類が返る。表示の前に除く */
 export const isKnownAlertEvent = (event: string): event is AlertEvent => event in alertEventMessages.ja;

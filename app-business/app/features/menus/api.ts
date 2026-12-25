@@ -86,7 +86,7 @@ export function previousValues(item: MenuItem, set: MenuItemChange): MenuItemCha
 		priceIncludesTax: item.priceIncludesTax,
 		isAlcohol: item.isAlcohol,
 		priceNote: item.priceNote,
-		imagePath: item.image?.path ?? null,
+		photos: item.photos.map(({ id }) => ({ id })),
 		allergenStatus: item.allergenStatus,
 		allergens: [...item.allergens] as MenuItemChange["allergens"],
 		mayContain: [...item.mayContain] as MenuItemChange["mayContain"],
@@ -215,8 +215,8 @@ export function useMenuEditor(menuId: string) {
 	);
 
 	const addItems = useCallback(
-		async (items: readonly NewMenuItem[]) => {
-			const result = await write<ItemsResult>("POST", `/menus/${menuId}/items`, { items });
+		async (items: readonly NewMenuItem[], quietCodes?: readonly string[]) => {
+			const result = await write<ItemsResult>("POST", `/menus/${menuId}/items`, { items }, quietCodes);
 			if (result.ok) merge(result.data.items);
 			return result;
 		},

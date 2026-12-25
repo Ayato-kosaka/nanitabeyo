@@ -12,6 +12,7 @@ import {
   myDishMapPinsCellSizeDegrees,
 } from './my-dishes.query';
 import { QueryMyDishesDto } from '@shared/v1/dto';
+import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-photos';
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const normalize = (sql: string) => sql.replace(/\s+/g, ' ');
@@ -236,8 +237,10 @@ describe('buildMyDishesPageQuery が組み立てる SQL', () => {
     // ただし落とす条件は own_media_id が NULL のときだけ（削除済みでは落とさない）
     expect(sql).toContain('om ON p.own_media_id IS NOT NULL');
     expect(sql).toContain(
-      'WHERE dmo.id = p.own_media_id AND dmo.deleted_at IS NULL',
+      'WHERE dm.id = p.own_media_id AND dm.deleted_at IS NULL',
     );
+    // #2247 掲載を終了した店舗の写真も、削除された投稿と同じに扱う
+    expect(sql).toContain(normalize(IS_LISTED_OR_POST_OF_DM.sql).trim());
     expect(sql).toContain('fb ON p.own_media_id IS NULL');
     expect(sql).toContain('COALESCE(om.id, fb.id) AS media_id');
   });
@@ -252,7 +255,7 @@ describe('buildMyDishesPageQuery が組み立てる SQL', () => {
   // om / fb の JOIN 条件と述語で固定する。
   describe('#1513 own_media_id と実体の生死で代表メディアが決まる', () => {
     const laterals = (sql: string) => {
-      const omStart = sql.indexOf('LEFT JOIN LATERAL ( SELECT dmo.id');
+      const omStart = sql.indexOf('LEFT JOIN LATERAL ( SELECT dm.id');
       const fbStart = sql.indexOf('LEFT JOIN LATERAL ( SELECT dm2.id');
       const stStart = sql.indexOf('LEFT JOIN LATERAL ( SELECT COUNT(*)');
       expect(omStart).toBeGreaterThan(-1);
@@ -280,8 +283,8 @@ describe('buildMyDishesPageQuery が組み立てる SQL', () => {
     it('own_media_id が生きているならそのメディアを代表にする', () => {
       const { om } = laterals(buildSql({}));
 
-      expect(om).toContain('WHERE dmo.id = p.own_media_id');
-      expect(om).toContain('AND dmo.deleted_at IS NULL');
+      expect(om).toContain('WHERE dm.id = p.own_media_id');
+      expect(om).toContain('AND dm.deleted_at IS NULL');
       expect(om).toContain('om ON p.own_media_id IS NOT NULL');
       expect(buildSql({})).toContain('COALESCE(om.id, fb.id) AS media_id');
     });
@@ -709,8 +712,9 @@ describe('buildMyDishMapPinsQuery が組み立てる SQL', () => {
     // 一覧（buildMyDishesPageQuery）と同じ om → fb の順で解決する
     expect(sql).toContain('om ON top.own_media_id IS NOT NULL');
     expect(sql).toContain(
-      'WHERE dmo.id = top.own_media_id AND dmo.deleted_at IS NULL',
+      'WHERE dm.id = top.own_media_id AND dm.deleted_at IS NULL',
     );
+    expect(sql).toContain(normalize(IS_LISTED_OR_POST_OF_DM.sql).trim());
     expect(sql).toContain(
       'WHERE dm3.dish_id = top.dish_id AND dm3.deleted_at IS NULL',
     );

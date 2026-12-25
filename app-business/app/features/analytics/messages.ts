@@ -123,8 +123,9 @@ export const weekMessages = defineMessages(
 		fill_day_no_coupon: "クーポンを作成して、店舗ページに掲載する方法があります。",
 		publish_menu: "メニューを公開してください",
 		publish_menu_body: "公開中のメニューがありません。メニューを公開すると、店舗ページから料理と価格を確認できます。",
-		add_photos: "店舗の写真を追加してください",
-		add_photos_body: "公開中の写真は {n}枚です。料理と店内の写真をそろえると、店舗ページで雰囲気が伝わります。",
+		add_photos: "料理の写真を追加してください",
+		add_photos_body:
+			"公開中のメニューの料理の写真は {n}枚です。写真のある料理は、お客様のアプリの店舗提案に表示されます。",
 		nothing: "優先して対応が必要な項目はありません",
 		nothing_body: "お断り・無断キャンセル・今後の予約のいずれも、いつもの範囲です。",
 		go_reopen_web: "ネット予約の条件を開く",
@@ -133,7 +134,7 @@ export const weekMessages = defineMessages(
 		go_reduce_no_show: "メッセージの設定を開く",
 		go_fill_day: "クーポンを開く",
 		go_publish_menu: "メニューを開く",
-		go_add_photos: "写真を開く",
+		go_add_photos: "メニューを開く",
 	},
 	{
 		title: "Weekly report",
@@ -192,8 +193,9 @@ export const weekMessages = defineMessages(
 		fill_day_no_coupon: "Consider creating a coupon for your store page.",
 		publish_menu: "Publish your menu",
 		publish_menu_body: "No menu is published. Publishing one shows your dishes and prices on your store page.",
-		add_photos: "Add store photos",
-		add_photos_body: "You have {n} published photos. Photos of dishes and the interior show guests what to expect.",
+		add_photos: "Add dish photos",
+		add_photos_body:
+			"Your published menus have {n} dish photos. Dishes with photos can appear in recommendations in the guest app.",
 		nothing: "Nothing needs priority attention",
 		nothing_body: "Turn-aways, no-shows and upcoming reservations are all within the usual range.",
 		go_reopen_web: "Open online booking settings",
@@ -202,7 +204,7 @@ export const weekMessages = defineMessages(
 		go_reduce_no_show: "Open message settings",
 		go_fill_day: "Open coupons",
 		go_publish_menu: "Open menus",
-		go_add_photos: "Open photos",
+		go_add_photos: "Open menus",
 	},
 );
 

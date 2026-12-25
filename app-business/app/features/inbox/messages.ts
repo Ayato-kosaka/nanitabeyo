@@ -4,7 +4,7 @@ import { defineMessages } from "../../lib/i18n";
 export const inboxMessages = defineMessages(
 	{
 		title: "受付箱",
-		lead: "ネット・電話・グルメサイトから届いた予約と連絡を、確認が済むまで表示します。",
+		lead: "ネット・電話・グルメサイトから受信した予約と連絡を、確認が済むまで表示します。",
 		open: "未対応",
 		done: "対応済み",
 		tabs: "受付箱の表示",
@@ -13,7 +13,7 @@ export const inboxMessages = defineMessages(
 		news: "新着",
 		more: "さらに表示する",
 		emptyOpen: "未対応のものはありません",
-		emptyOpenBody: "ネット予約・お客様からの変更・グルメサイトの予約が届くと、ここに表示されます。",
+		emptyOpenBody: "ネット予約・お客様からの変更・グルメサイトの予約を受信すると、ここに表示されます。",
 		emptyDone: "対応済みのものはありません",
 		emptyDoneBody: "確認済みにしたものは、ここに残ります。",
 		offline: "オフラインです。お名前を表示できるのは今日の予約に限ります。操作は、接続の回復後に送信します。",
@@ -72,7 +72,7 @@ export const inboxMessages = defineMessages(
 			"もう一方の予約のご要望・アレルギー・連絡先を、残す予約に引き継ぎます。もう一方は取り消しになります。お客様に取消の連絡は送りません。",
 		mergeSubmit: "統合する",
 		merged: "1件に統合しました",
-		mergeKeepWeb: "お客様に届いている確認ページは、この予約のものです",
+		mergeKeepWeb: "お客様へ送信済みの確認ページは、この予約のものです",
 	},
 	{
 		title: "Inbox",
@@ -158,11 +158,11 @@ export const codeMessages = defineMessages({
 	changed_after_end: "オフライン中に、終了した予約を変更しようとしました。変更は反映されていません",
 	arrived_after_cancel: "取り消された予約のお客様が来店しました。予約は元に戻しています",
 	arrived_after_delete: "削除された予約のお客様が来店しました。予約は元に戻しています",
-	cancel_after_arrival: "ご来店後に、取り消しの連絡が届きました。予約は変更していません",
-	cancel_after_no_show: "無断キャンセルにした後に、取り消しの連絡が届きました。予約は変更していません",
+	cancel_after_arrival: "ご来店後に、取り消しの連絡を受信しました。予約は変更していません",
+	cancel_after_no_show: "無断キャンセルにした後に、取り消しの連絡を受信しました。予約は変更していません",
 	confirm_after_cancel: "取り消した後に、予約の承認操作を受信しました。取り消しのままです",
 	decline_after_confirm: "予約を承認した後に、お断りの操作を受信しました。予約は承認済みのままです",
-	delete_after_arrival: "ご来店後に、削除の操作が届きました。予約は変更していません",
+	delete_after_arrival: "ご来店後に、削除の操作を受信しました。予約は変更していません",
 	fee_after_arrival: "キャンセル料を受け取ったお客様が来店しました。返金の要否を判断してください",
 	fee_decision: "キャンセル料の請求の要否を判断してください",
 	pay_link_needed: "カードで決済できませんでした。お客様に支払いのリンクを送ってください",
@@ -200,11 +200,11 @@ export const codeMessages = defineMessages({
 	seat_opened: "{time}の席が空きました。キャンセル待ちのお客様に連絡できます",
 	ready_to_freeze: "{date}の席割りができました。確認して確定してください",
 	flagged: "注意が必要な予約です。予約を開いて確認してください",
-	call_guest: "「{what}」の連絡がお客様に届きませんでした（{reason}）。電話でお伝えください",
+	call_guest: "「{what}」の連絡がお客様に未達です（{reason}）。電話でお伝えください",
 	channel_rejected:
 		"{media}の予約を台帳に登録できませんでした（{reason}）。予約を手動で登録するか、お客様へお電話ください",
 	channel_rejected_cancel: "{media}の取り消しを台帳に反映できませんでした（{reason}）。予約を確認してください",
-	channel_unreadable: "グルメサイトから届いた通知を読み取れませんでした。サイトの管理画面で予約を確認してください",
+	channel_unreadable: "グルメサイトから受信した通知を読み取れませんでした。サイトの管理画面で予約を確認してください",
 	guest_erase_requested:
 		"お客様から個人情報の削除を依頼されています。{due}までに、管理者が顧客の画面で削除してください。",
 	channel_down:

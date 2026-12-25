@@ -84,6 +84,9 @@ export default function PhotosScreen() {
 							{t("notPublicYet")}
 						</Notice>
 					)}
+					<Notice title={t("foodTitle")} action={<LinkButton to={`/app/${store.id}/menus`}>{t("toMenus")}</LinkButton>}>
+						{t("foodBody")}
+					</Notice>
 					{all.length === 0 ? (
 						<EmptyState
 							title={t("emptyTitle")}

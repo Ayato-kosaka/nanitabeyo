@@ -1,9 +1,14 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import type { LedgerReason, LedgerReasonCode } from "@shared/domain/ledger/reasons";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
+import type { ReservationAction } from "@shared/domain/reservationStatus";
+import { useCallback, useMemo } from "react";
 import { useT } from "../../lib/i18n";
+import { useNow } from "../../offline";
 import { actionMessages } from "../../offline/commandText";
+import { ledgerMessages } from "./messages";
 import { tableNames } from "./tableSet";
-import { TablePicker } from "./TablePicker";
+import { TablePicker, type TablePlan } from "./TablePicker";
 import { useGuestLabel } from "./useGuestLabel";
 import { useLedgerActions } from "./useLedgerActions";
 
@@ -11,7 +16,26 @@ import { useLedgerActions } from "./useLedgerActions";
 export const needsTable = (state: LedgerState, reservation: Reservation) =>
 	(state.seats[reservation.id] ?? []).length === 0;
 
-/** 卓が未定の予約をお通しするときに、卓を選択してもらう。選択すると、そのままお通しする */
+/** 予約の卓ではお通しできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用不可など） */
+const TABLE_REASONS: ReadonlySet<LedgerReasonCode> = new Set([
+	"table_occupied",
+	"table_blocked",
+	"table_inactive",
+	"over_capacity",
+	"tables_not_joinable",
+]);
+
+/** お通しできなかったときの通知に、別の卓の選択へ進むボタンを付ける */
+export function useAnotherTable() {
+	const t = useT(ledgerMessages);
+	return useCallback(
+		(key: ReservationAction, onPress: () => void) => (_: LedgerCommand, reason: LedgerReason) =>
+			key === "seat" && TABLE_REASONS.has(reason.code) ? { label: t("pickTable"), onPress } : null,
+		[t],
+	);
+}
+
+/** お通しする卓を選択してもらう。選択すると、そのままお通しする */
 export function SeatPicker({
 	state,
 	reservation,
@@ -26,19 +50,29 @@ export function SeatPicker({
 	const action = useT(actionMessages);
 	const name = useGuestLabel()(reservation);
 	const { run } = useLedgerActions(state.serviceDate);
-	const seat = (picked: LedgerCommand, tableIds: readonly string[]) => {
-		onClose();
-		void run(
-			{
+	const nowMs = useNow();
+	// お通しすると、現在の時刻から卓を使用する。予約の時刻の空きで判定すると、滞在中のお客様と重なる卓を案内する
+	const plan = useMemo<TablePlan>(
+		() => ({
+			range: {
+				startMs: Math.min(nowMs, reservation.startMs),
+				endMs: nowMs < reservation.endMs ? reservation.endMs : nowMs + reservation.endMs - reservation.startMs,
+			},
+			commandFor: (tableIds) => ({
 				type: "reservation.action",
 				id: reservation.id,
 				action: "seat",
 				tableIds,
-				...(picked.type === "seating.assign" && picked.onConflict ? { onConflict: picked.onConflict } : {}),
 				base: { lockNo: reservation.lockNo },
-			},
-			{ done: `${name}: ${action("seat")}（${tableNames(state, tableIds)}）` },
-		);
+			}),
+		}),
+		[nowMs, reservation],
+	);
+	const seat = (command: LedgerCommand, tableIds: readonly string[]) => {
+		onClose();
+		void run(command, { done: `${name}: ${action("seat")}（${tableNames(state, tableIds)}）` });
 	};
-	return <TablePicker state={state} reservation={reservation} isOpen={isOpen} onClose={onClose} onPick={seat} />;
+	return (
+		<TablePicker state={state} reservation={reservation} plan={plan} isOpen={isOpen} onClose={onClose} onPick={seat} />
+	);
 }

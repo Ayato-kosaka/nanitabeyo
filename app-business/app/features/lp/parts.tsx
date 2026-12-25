@@ -24,7 +24,7 @@ export function Section({
 	children?: ReactNode;
 }) {
 	return (
-		<section id={id} className={cx("scroll-mt-4", isAlt && "bg-canvas-alt")}>
+		<section id={id} className={cx("scroll-mt-16", isAlt && "bg-canvas-alt")}>
 			<div className="mx-auto max-w-wrap px-gutter py-section">
 				<h2 className="max-w-[22em] text-h2 leading-title font-heavy">{title}</h2>
 				{lead && <p className="mt-4 max-w-read text-ink-2">{lead}</p>}
@@ -35,11 +35,12 @@ export function Section({
 }
 
 /** 下の階層のページの先頭 */
-export function PageHead({ title, lead }: { title: string; lead?: ReactNode }) {
+export function PageHead({ title, lead, children }: { title: string; lead?: ReactNode; children?: ReactNode }) {
 	return (
 		<header className="mx-auto max-w-wrap px-gutter pt-10 lg:pt-16">
 			<h1 className="text-h2 leading-title font-heavy">{title}</h1>
 			{lead && <p className="mt-4 max-w-read text-ink-2">{lead}</p>}
+			{children}
 		</header>
 	);
 }
@@ -54,15 +55,15 @@ export function Shot({
 	sizes,
 	phone,
 	alt,
-	isFirst,
+	fill,
 	className,
 }: Source & {
 	srcSet?: string;
 	sizes?: string;
 	phone?: Source;
 	alt: string;
-	/** 最初の画面に出る画像。後回しにしない */
-	isFirst?: boolean;
+	/** 親の枠の大きさに合わせ、はみ出す所を切り落とす。値は残す側 */
+	fill?: "top" | "bottom";
 	className?: string;
 }) {
 	return (
@@ -75,10 +76,14 @@ export function Shot({
 				width={width}
 				height={height}
 				alt={alt}
-				loading={isFirst ? undefined : "lazy"}
-				fetchPriority={isFirst ? "high" : undefined}
+				loading="lazy"
 				decoding="async"
-				className={cx("h-auto w-full rounded-l border border-line-strong bg-surface", className)}
+				className={cx(
+					"w-full rounded-l border border-line-strong bg-surface",
+					fill ? "h-full object-cover" : "h-auto",
+					fill === "bottom" ? "object-bottom" : "object-top",
+					className,
+				)}
 			/>
 		</picture>
 	);
