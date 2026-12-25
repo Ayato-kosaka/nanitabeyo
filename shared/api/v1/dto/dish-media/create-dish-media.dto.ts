@@ -62,7 +62,7 @@ export class CreateDishMediaCampaignDto {
 	@IsUUID()
 	id!: string;
 
-	/** «報酬を受け取らない» を選んだとき true。PR と表示せず、報酬の対象にもしない */
+	/** «報酬を受け取らない» を選んだとき true。報酬の対象にしない。PR の表示は変わらない */
 	@IsBoolean()
 	isOptedOut!: boolean;
 }

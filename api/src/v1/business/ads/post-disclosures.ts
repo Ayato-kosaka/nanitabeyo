@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { PostCampaignInput } from '@shared/contracts/ads';
-import type { SponsorKind } from '@shared/domain/ads/disclosure';
+import {
+  type PrReason,
+  SPONSOR_KINDS,
+  type SponsorKind,
+} from '@shared/domain/ads/disclosure';
 import { BusinessTransaction, type Tx } from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
+import { IS_SPONSORED_NOW } from './campaign-rows';
 
 export type PostDisclosure = {
   /** 対価を出した店舗の名前。投稿者の申告で、店舗が分からないときは null */
   sponsorName: string | null;
+  /** 表示の理由。古いものから並べる */
+  reasons: PrReason[];
 };
 type NewPost = { id: string; dishId: string; creatorUserId: string };
 
@@ -14,8 +21,9 @@ type NewPost = { id: string; dishId: string; creatorUserId: string };
  * #2197 投稿の «PR» の表示と、募集への参加（正本）。
  *
  * 【設計】
- * - 募集中の店舗への投稿は、参加の有無・登録の有無・店舗の関係者かどうかによらず、すべて «PR» とする。
- *   報酬を受け取らない投稿も、広告費を支払っている店舗の投稿であることは変わらない。判定の根拠は basis に残す。
+ * - 募集の期間中の店舗への投稿は、参加の有無・登録の有無・店舗の関係者かどうか・受け付けの停止によらず、
+ *   すべて «PR» とする（IS_SPONSORED_NOW）。報酬を受け取らない投稿も、広告費を支払っている店舗の投稿であることは
+ *   変わらない。判定の根拠は basis に残す。
  * - 参加と «PR» は、投稿と同じトランザクションで書く。片方だけ残ると «報酬はあるが PR と出ない投稿» になる。
  * - «PR» は募集が終わっても消さない。機能フラグでも消えない。募集の前と後の投稿には付けない。
  * - 参加できるのは、投稿の画面で募集を案内され、受け取りの登録を済ませた人だけ。
@@ -46,12 +54,29 @@ export class PostDisclosures {
   async of(ids: readonly string[]): Promise<Map<string, PostDisclosure>> {
     const { db } = this.transaction;
     if (ids.length === 0 || !(await hasBusinessStores(db))) return new Map();
-    const rows = await db.$queryRaw<(PostDisclosure & { id: string })[]>`
-      SELECT DISTINCT ON (dsc.dish_media_id) dsc.dish_media_id AS id, rst.name AS "sponsorName"
+    const rows = await db.$queryRaw<
+      {
+        id: string;
+        reason: string;
+        kinds: SponsorKind[] | null;
+        sponsorName: string | null;
+      }[]
+    >`
+      SELECT dsc.dish_media_id AS id, dsc.reason, dsc.basis -> 'kinds' AS kinds, rst.name AS "sponsorName"
       FROM ads.disclosures dsc LEFT JOIN restaurants rst ON rst.id = dsc.sponsor_restaurant_id
       WHERE dsc.dish_media_id = ANY(${[...ids]}::uuid[]) AND dsc.revoked_at IS NULL
-      ORDER BY dsc.dish_media_id, dsc.created_at`;
-    return new Map(rows.map(({ id, sponsorName }) => [id, { sponsorName }]));
+      ORDER BY dsc.dish_media_id, dsc.created_at, dsc.reason`;
+    const result = new Map<string, PostDisclosure>();
+    for (const { id, reason, kinds, sponsorName } of rows) {
+      const found = result.get(id);
+      result.set(id, {
+        sponsorName: found?.sponsorName ?? sponsorName,
+        reasons: [
+          ...new Set([...(found?.reasons ?? []), ...toReasons(reason, kinds)]),
+        ],
+      });
+    }
+    return result;
   }
 
   private async join(
@@ -73,7 +98,7 @@ export class PostDisclosures {
       ON CONFLICT DO NOTHING`;
   }
 
-  /** 募集中の店舗への投稿に «PR» を付ける。同じ店舗の募集は期間が重ならないので、該当は 1 件以下 */
+  /** 募集の期間中の店舗への投稿に «PR» を付ける。同じ店舗の募集は期間が重ならないので、該当は 1 件以下 */
   private async markCampaign(
     tx: Tx,
     { id, dishId, creatorUserId }: NewPost,
@@ -85,6 +110,7 @@ export class PostDisclosures {
           AND mem.user_id = ${creatorUserId}::uuid AND mem.status = 'active') THEN 'store_member'
         WHEN pst.is_opted_out THEN 'opted_out'
         WHEN pst.campaign_id IS NOT NULL THEN 'joined'
+        WHEN cam.status <> 'active' THEN 'not_accepting'
         WHEN EXISTS (SELECT 1 FROM ads.creator_accounts acc
           WHERE acc.user_id = ${creatorUserId}::uuid AND acc.status = 'active') THEN 'not_selected'
         ELSE 'unregistered' END)
@@ -92,7 +118,14 @@ export class PostDisclosures {
       JOIN business.stores sto ON sto.id = cam.store_id
       JOIN dishes dsh ON dsh.id = ${dishId}::uuid AND dsh.restaurant_id = cam.restaurant_id
       LEFT JOIN ads.campaign_posts pst ON pst.campaign_id = cam.id AND pst.dish_media_id = ${id}::uuid
-      WHERE cam.status = 'active' AND now() >= cam.starts_at AND now() < cam.ends_at
+      WHERE ${IS_SPONSORED_NOW}
       ON CONFLICT (dish_media_id, reason) WHERE revoked_at IS NULL DO NOTHING`;
   }
+}
+
+function toReasons(reason: string, kinds: SponsorKind[] | null): PrReason[] {
+  if (reason === 'self_declared') {
+    return SPONSOR_KINDS.filter((kind) => kinds?.includes(kind));
+  }
+  return [reason === 'campaign' ? 'campaign' : 'operator'];
 }

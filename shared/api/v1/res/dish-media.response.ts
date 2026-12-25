@@ -2,6 +2,7 @@ import { SupabaseDishes } from "../../../converters/convert_dishes";
 import { SupabaseDishMedia } from "../../../converters/convert_dish_media";
 import { SupabaseDishReviews } from "../../../converters/convert_dish_reviews";
 import { RestaurantsEntity } from "./restaurants.response";
+import type { PrReason } from "../../../domain/ads/disclosure";
 import type { PriceBand } from "../../../utils/priceBand";
 
 /**
@@ -168,8 +169,9 @@ export type DishMediaEntry = {
 		/**
 		 * #2197 店舗の広告費や無料の提供を受けた投稿。値があれば、投稿を出すすべての場所で «PR» と表示する。
 		 * `sponsorName` は対価を出した店舗の名前（投稿者の申告で店舗が分からなければ null）。
+		 * `reasons` は表示の理由で、説明の文を選ぶために使う。
 		 */
-		sponsorship?: { sponsorName: string | null } | null;
+		sponsorship?: { sponsorName: string | null; reasons: PrReason[] } | null;
 	};
 	dish_reviews: (SupabaseDishReviews & {
 		username: string;

@@ -137,7 +137,7 @@ describe('DishMediaService テレメトリの FK 違反ハンドリング', () =
           new Map(
             ids
               .filter((id) => sponsored.includes(id))
-              .map((id) => [id, { sponsorName: null }]),
+              .map((id) => [id, { sponsorName: null, reasons: ['gift'] }]),
           ),
         ),
       );
