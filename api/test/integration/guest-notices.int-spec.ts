@@ -4,6 +4,7 @@ import type {
   GuestReservation,
   GuestWait,
 } from '@shared/contracts/guestBooking';
+import { addDays } from '@shared/domain/serviceDate';
 import type { QueryNotificationsResponse } from '@shared/v1/res';
 import { OutboxDispatcher } from '../../src/core/ledger';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
@@ -216,7 +217,11 @@ describe('予約の通知', () => {
 
   it('前日の確認に «来店する» と答えると、お店の台帳に記録される', async () => {
     const guest = await appGuest();
-    const { id, token } = await book(guest.call);
+    // 送る対象は来店の 168 時間前（設定の上限）まで。DATE（世界時で 7 日後）の 18 時は、
+    // 日本時間の 9〜18 時に実行すると 168 時間より先になるので、その前の日を予約する
+    const { id, token } = await book(guest.call, {
+      startMs: store.at(18, 0, addDays(DATE, -1)),
+    });
     await settle();
     await api.db.store_settings.update({
       where: { store_id: store.storeId },
