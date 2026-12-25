@@ -21,17 +21,23 @@ export function useRewardsApi() {
 			open: (signal?: AbortSignal) => get<OpenCampaignList>("v1/post-campaigns", signal),
 			ofRestaurant: (restaurantId: string, signal?: AbortSignal) =>
 				get<RestaurantCampaign>(`v1/restaurants/${restaurantId}/post-campaign`, signal),
-			register: () =>
+			/** `ruleVersion` は、画面に表示した報酬の条件の版 */
+			register: (ruleVersion: number) =>
 				callBackend<Record<string, unknown>, MyRewards>("v1/users/me/reward-account", {
 					method: "POST",
-					requestPayload: { isAdult: true, residentCountry: "JP", termsVersion: REWARD_TERMS_VERSION },
+					requestPayload: { isAdult: true, residentCountry: "JP", termsVersion: REWARD_TERMS_VERSION, ruleVersion },
 				}),
 		};
 	}, [callBackend]);
 }
 
+const toApiError = (error: unknown): Partial<ApiError> => (typeof error === "object" && error !== null ? error : {});
+/** 画面を開いた後に、報酬の条件が変わった。最新の条件を読み込んで、同意し直してもらう */
+export const isTermsChanged = (error: unknown): boolean => toApiError(error).errorCode === "TERMS_CHANGED";
+
 export function rewardsProblem(error: unknown): string {
-	const { code, status }: Partial<ApiError> = typeof error === "object" && error !== null ? error : {};
+	const { code, status } = toApiError(error);
+	if (isTermsChanged(error)) return i18n.t("Rewards.termsChanged");
 	if (code === "network_error") return i18n.t("Booking.errorOffline");
 	if (status !== undefined && status >= 500) return i18n.t("Booking.errorServer");
 	return i18n.t("Rewards.failed");

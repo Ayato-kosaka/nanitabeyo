@@ -1363,7 +1363,8 @@ export function ReviewForm({
 				    «写真を撮る / ライブラリ / このお店の写真から選ぶ / スキップ» を積むと
 				    `mediaHeight` に収まらず、上の見出しと下のスキップが切れた（撮って気づいた）。
 				    auto では従来どおり «プレビュー 1 枚» なので固定のままでよい */}
-				{canPost && campaignOffer?.campaign ? (
+				{/* 受け付けの停止中も投稿に «PR» と表示されるので、募集の有無ではなく isSponsored で判断する */}
+				{canPost && campaignOffer?.isSponsored ? (
 					<View style={styles.campaignNotice}>
 						<PostCampaignNotice offer={campaignOffer} />
 					</View>

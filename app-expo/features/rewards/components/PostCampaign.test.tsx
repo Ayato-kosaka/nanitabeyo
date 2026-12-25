@@ -29,6 +29,7 @@ jest.mock("@/features/rewards/hooks/useRewardsApi", () => {
 const offer = (extra: Partial<RestaurantCampaign> = {}): RestaurantCampaign => ({
 	account: "active",
 	isStoreMember: false,
+	isSponsored: true,
 	campaign: {
 		id: "campaign-1",
 		restaurantId: "restaurant-1",
@@ -107,6 +108,16 @@ it("店舗の関係者には、PR と表示されることだけを案内し、�
 	expect(has(root, "post-campaign")).toBe(true);
 	expect(has(root, "post-campaign-toggle")).toBe(false);
 	expect(latest.input).toEqual({});
+});
+
+it("受け付けの停止中は、PR と表示されることを案内し、報酬の対象にしない。募集の無い店舗では案内しない", async () => {
+	mockOf.mockResolvedValue(offer({ campaign: null, account: "none" }));
+	const paused = await open();
+	expect(has(paused, "post-campaign-paused")).toBe(true);
+	expect(has(paused, "post-campaign-toggle")).toBe(false);
+	expect(latest.input).toEqual({});
+	mockOf.mockResolvedValue(offer({ campaign: null, account: "none", isSponsored: false }));
+	expect(has(await open(), "post-campaign-paused")).toBe(false);
 });
 
 it("案内を読み込めないときは、通常の投稿として扱う", async () => {

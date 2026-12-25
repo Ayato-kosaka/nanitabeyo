@@ -546,10 +546,20 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 		try {
 			await mountWithNewPhoto();
 			mockCallBackend.mockResolvedValueOnce({ id: "dish-1", restaurant_id: "restaurant-1", category_id: "c-1" });
-			mockCallBackend.mockResolvedValueOnce({ id: "dish-media-1", dish_id: "dish-1", dishReview: { id: "r-1" } });
+			const sponsorship = { sponsorName: "テスト飯店", reasons: ["campaign", "gift"] };
+			mockCallBackend.mockResolvedValueOnce({
+				id: "dish-media-1",
+				dish_id: "dish-1",
+				sponsorship,
+				dishReview: { id: "r-1" },
+			});
 			pressSubmit();
 			await act(async () => {});
 			expect(payloadOf("v1/dish-media")).toMatchObject(mockDisclosure.input);
+			// 投稿の直後の画面にも «PR» を表示する
+			expect(mockUpsertDishMediaEntries).toHaveBeenLastCalledWith([
+				expect.objectContaining({ dish_media: expect.objectContaining({ sponsorship }) }),
+			]);
 		} finally {
 			mockDisclosure.input = {};
 		}

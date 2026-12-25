@@ -16,6 +16,11 @@ const RULES = ["rulePr", "ruleAmount", "ruleFree", "ruleInvalid", "ruleDelete"] 
 const percent = (bp: number) => `${bp / 100}%`;
 /** 条件のうち、規則の版で値が変わるもの。文言に数値を固定しない */
 const termRules = (terms: RewardTerms, show: (minor: number) => string) => [
+	i18n.t("Rewards.rulePoints", {
+		visit: terms.weights.visit,
+		reservation: terms.weights.reservation,
+		map: terms.weights.map_open,
+	}),
 	i18n.t("Rewards.ruleShare", { rate: percent(terms.creatorRateBp) }),
 	...(terms.capPerCreatorBp === null ? [] : [i18n.t("Rewards.ruleCap", { cap: percent(terms.capPerCreatorBp) })]),
 	i18n.t("Rewards.ruleRest"),
@@ -37,7 +42,8 @@ export function RewardsView({
 	rewards: MyRewards;
 	campaigns: readonly OpenCampaign[] | null;
 	isRegistering: boolean;
-	onRegister: () => void;
+	/** 画面に表示した条件の、規則の版を渡す */
+	onRegister: (ruleVersion: number) => void;
 	onOpenPost: (dishMediaId: string) => void;
 	onOpenRestaurant: (restaurantId: string) => void;
 	onWritePost: (restaurantId: string) => void;
@@ -48,22 +54,27 @@ export function RewardsView({
 	const { account, money, currency, items, payouts, terms } = rewards;
 	const show = (minor: number) => format.money(minor, currency);
 	const isRegistered = account === "active" || (account === "incomplete" && money === "off");
+	// 開始の条件が整うまで（規則の登録と、振込の受け付け）は、登録を受け付けない
+	const isPreparing = money === "off" || terms === null;
 	return (
 		<>
 			{money === "fake" ? <Notice testID="rewards-demo">{i18n.t("Rewards.demo")}</Notice> : null}
 			{account === "suspended" ? <Notice tone="danger">{i18n.t("Rewards.suspended")}</Notice> : null}
+			{isPreparing ? <Notice testID="rewards-preparing">{i18n.t("Rewards.moneyOff")}</Notice> : null}
 			{isRegistered || rewards.unpaidMinor !== 0 ? (
 				<Block title={i18n.t("Rewards.unpaid")} testID="rewards-unpaid">
 					<Text style={styles.amount}>{show(rewards.unpaidMinor)}</Text>
-					{money === "off" ? (
-						<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.moneyOff")}</Text>
-					) : (
-						<NextPayout rewards={rewards} format={format} show={show} />
-					)}
+					{isPreparing ? null : <NextPayout rewards={rewards} format={format} show={show} />}
 				</Block>
 			) : null}
-			{!isRegistered && account !== "suspended" ? (
-				<Register isAgain={account === "incomplete"} isBusy={isRegistering} onRegister={onRegister} />
+			{!isRegistered && !isPreparing && account !== "suspended" ? (
+				<Register
+					// 表示中に条件が変わったら、同意の選択を最初からにする
+					key={terms.ruleVersion}
+					isAgain={account === "incomplete"}
+					isBusy={isRegistering}
+					onRegister={() => onRegister(terms.ruleVersion)}
+				/>
 			) : null}
 			<Block title={i18n.t("Rewards.posts")} testID="rewards-posts">
 				{items.length === 0 ? (
@@ -176,9 +187,13 @@ function NextPayout({
 								{ label: i18n.t("Rewards.confirmed"), value: show(nextPayout.grossMinor) },
 								{ label: i18n.t("Rewards.fee"), value: about(nextPayout.feeMinor) },
 								{ label: i18n.t("Rewards.net"), value: about(nextPayout.netMinor) },
-								...(nextPayoutOn ? [{ label: i18n.t("Rewards.nextOn"), value: format.date(nextPayoutOn) }] : []),
+								{
+									label: i18n.t("Rewards.nextOn"),
+									value: nextPayoutOn ? format.date(nextPayoutOn) : i18n.t("Rewards.inProgress"),
+								},
 							]
 						: [
+								{ label: i18n.t("Rewards.confirmed"), value: show(unpaidMinor) },
 								{ label: i18n.t("Rewards.next"), value: show(0) },
 								{ label: i18n.t("Rewards.payable"), value: i18n.t("Rewards.payableFrom", { amount: minimum }) },
 							]
@@ -264,11 +279,12 @@ function PostRow({
 	show: (minor: number) => string;
 	onPress: () => void;
 }) {
-	const { counts, state, amountMinor } = item;
+	const { counts, state, amountMinor, reversedMinor } = item;
 	const status = i18n.t(`Rewards.state_${state}`, {
 		amount: show(amountMinor ?? 0),
 		date: format.date(item.endsOn),
 	});
+	const reversed = reversedMinor > 0 ? [i18n.t("Rewards.state_reversed", { amount: show(reversedMinor) })] : [];
 	const results = i18n.t("Rewards.counts", {
 		map: counts.map_open,
 		reservation: counts.reservation,
@@ -277,7 +293,8 @@ function PostRow({
 	return (
 		<Row
 			title={`${item.dishName}${i18n.t("Booking.listSeparator")}${item.restaurantName}`}
-			lines={[status, results]}
+			// 全額を取り消した投稿には、«報酬はありませんでした» ではなく、取り消した額だけを示す
+			lines={[...(state === "none" && reversed.length > 0 ? [] : [status]), ...reversed, results]}
 			onPress={onPress}
 			testID="rewards-post"
 		/>

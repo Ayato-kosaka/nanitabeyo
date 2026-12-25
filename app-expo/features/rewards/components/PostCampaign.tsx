@@ -60,7 +60,17 @@ export function PostCampaignNotice({ offer }: { offer: RestaurantCampaign | null
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
 	const campaign = offer?.campaign;
-	if (!campaign) return null;
+	if (!campaign) {
+		// 受け付けの停止中も投稿に «PR» と表示されるので、投稿する前に知らせる
+		return offer?.isSponsored ? (
+			<View style={styles.card} testID="post-campaign-paused">
+				<Text style={styles.title} accessibilityRole="header">
+					{i18n.t("Rewards.joinPausedTitle")}
+				</Text>
+				<Text style={styles.body}>{i18n.t("Rewards.joinPaused")}</Text>
+			</View>
+		) : null;
+	}
 	return (
 		<View style={styles.card} testID="post-campaign">
 			<Text style={styles.title} accessibilityRole="header">

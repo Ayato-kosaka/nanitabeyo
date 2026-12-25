@@ -6,6 +6,7 @@
  * - «PR» は、対価を受けた投稿にだけ表示し、選択すると理由を説明する
  */
 import type { MyRewards, OpenCampaign } from "@shared/contracts/ads";
+import type { PrReason } from "@shared/domain/ads/disclosure";
 import { REWARD_NOTICE_KINDS } from "@shared/domain/ads/notice";
 import { act } from "react";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
@@ -43,6 +44,8 @@ const rewardsOf = (extra: Partial<MyRewards> = {}): MyRewards => ({
 	nextPayout: null,
 	nextPayoutOn: "2027-01-15",
 	terms: {
+		ruleVersion: 7,
+		weights: { map_open: 1, reservation: 5, visit: 10 },
 		creatorRateBp: 7000,
 		capPerCreatorBp: 5000,
 		payoutDay: 15,
@@ -82,8 +85,9 @@ const textsOf = (root: ReactTestInstance) =>
 		.join("\n");
 
 describe("報酬の画面", () => {
-	it("年齢・居住地・同意の 3 つがそろうまで登録できない", () => {
-		const root = open(rewardsOf());
+	it("年齢・居住地・同意の 3 つがそろうまで登録できない。登録では、表示した条件の版を送る", () => {
+		const onRegister = jest.fn();
+		const root = open(rewardsOf(), onRegister);
 		expect(has(root, "rewards-unpaid")).toBe(false);
 		for (const key of ["isAdult", "isResident", "isAgreed"]) {
 			expect(button(root).props.disabled).toBe(true);
@@ -95,6 +99,17 @@ describe("報酬の画面", () => {
 			);
 		}
 		expect(button(root).props.disabled).toBe(false);
+		act(() => button(root).props.onPress());
+		expect(onRegister).toHaveBeenCalledWith(7);
+	});
+
+	it("開始の条件が整うまでは «提供準備中» と表示し、登録を受け付けない", () => {
+		for (const extra of [{ money: "off" as const }, { terms: null }]) {
+			const root = open(rewardsOf(extra));
+			expect(textsOf(root)).toContain("提供準備中");
+			expect(has(root, "rewards-register")).toBe(false);
+		}
+		expect(has(open(rewardsOf()), "rewards-preparing")).toBe(false);
 	});
 
 	it("登録した人には、未払い報酬と投稿ごとの状態を見せる", () => {
@@ -112,6 +127,7 @@ describe("報酬の画面", () => {
 						state: "confirmed",
 						counts: { map_open: 3, reservation: 1, visit: 1 },
 						amountMinor: 1200,
+						reversedMinor: 0,
 					},
 				],
 			}),
@@ -123,9 +139,30 @@ describe("報酬の画面", () => {
 		expect(has(root, "rewards-post")).toBe(true);
 	});
 
-	it("最低額に満たない報酬は、入金がないことと翌月への繰越を知らせる", () => {
+	it("確定後に取り消した報酬は、取り消した額を表示する。全額の取り消しを «報酬なし» とは表示しない", () => {
+		const itemOf = (state: "confirmed" | "none", amountMinor: number) => ({
+			campaignId: "c1",
+			restaurantName: "見本酒場",
+			dishMediaId: "m1",
+			dishName: "鍋",
+			endsOn: "2026-12-20",
+			state,
+			counts: { map_open: 1, reservation: 0, visit: 0 },
+			amountMinor,
+			reversedMinor: 210,
+		});
+		const partly = textsOf(open(rewardsOf({ account: "active", items: [itemOf("confirmed", 140)] })));
+		expect(partly).toMatch(/確定額.*140/);
+		expect(partly).toMatch(/取り消し.*210/);
+		const whole = textsOf(open(rewardsOf({ account: "active", items: [itemOf("none", 0)] })));
+		expect(whole).toMatch(/取り消し.*210/);
+		expect(whole).not.toContain(i18n.t("Rewards.state_none"));
+	});
+
+	it("最低額に満たない報酬は、確定額と、入金がないことと翌月への繰越を知らせる", () => {
 		const root = open(rewardsOf({ account: "active", unpaidMinor: 2400 }));
 		expect(has(root, "rewards-carry")).toBe(true);
+		expect(textsOf(root)).toMatch(/報酬確定額\n.*2,400/);
 		expect(has(open(rewardsOf({ account: "active" })), "rewards-carry")).toBe(false);
 	});
 
@@ -135,10 +172,14 @@ describe("報酬の画面", () => {
 		expect(has(root, "rewards-carry")).toBe(false);
 		for (const text of ["3,200", "510", "2,690"]) expect(textsOf(root)).toContain(text);
 		expect(textsOf(root)).toMatch(/1.*15|15.*1/);
+		// 予定日を過ぎても振り込まれていない間は、過ぎた日を示さない
+		const late = open(rewardsOf({ account: "active", unpaidMinor: 3200, nextPayout, nextPayoutOn: null }));
+		expect(textsOf(late)).toContain("手続き中");
 	});
 
-	it("登録の前に、分配率・1 名の上限・余った額の扱い・振込日・最低額・手数料を、規則の値で示す", () => {
+	it("登録の前に、点数・分配率・1 名の上限・超えた額の扱い・振込日・最低額・手数料を、規則の値で示す", () => {
 		const shown = textsOf(open(rewardsOf()));
+		for (const text of ["来店 10 点", "予約 5 点", "表示 1 点"]) expect(shown).toContain(text);
 		for (const text of ["70%", "50%", "15日", "3,000", "495", "0.55%"]) expect(shown).toContain(text);
 		const { terms } = rewardsOf();
 		const other = textsOf(open(rewardsOf({ terms: { ...terms!, creatorRateBp: 6500, capPerCreatorBp: null } })));
@@ -204,11 +245,14 @@ describe("報酬の通知", () => {
 });
 
 describe("PR の表示", () => {
-	it("対価を受けた投稿にだけ付き、選択すると店舗の名前つきで説明する", () => {
+	it("対価を受けた投稿にだけ付く", () => {
 		expect(has(render(<PrBadge sponsorship={null} />), "pr-badge")).toBe(false);
 		expect(has(render(<PrButton sponsorship={undefined} />), "pr-button")).toBe(false);
-		expect(has(render(<PrBadge sponsorship={{ sponsorName: null }} />), "pr-badge")).toBe(true);
-		const root = render(<PrButton sponsorship={{ sponsorName: "見本酒場" }} />);
+		expect(has(render(<PrBadge sponsorship={{ sponsorName: null, reasons: ["gift"] }} />), "pr-badge")).toBe(true);
+	});
+
+	const noteOf = (sponsorship: { sponsorName: string | null; reasons?: PrReason[] }) => {
+		const root = render(<PrButton sponsorship={sponsorship as { sponsorName: string | null; reasons: PrReason[] }} />);
 		expect(has(root, "pr-note")).toBe(false);
 		act(() =>
 			root
@@ -216,6 +260,23 @@ describe("PR の表示", () => {
 				.find((node) => node.props.onPress)!
 				.props.onPress(),
 		);
-		expect(textsOf(root)).toContain("見本酒場");
+		return textsOf(root);
+	};
+	it("選択すると、店舗の名前と、当てはまる理由だけを説明する", () => {
+		const invited = noteOf({ sponsorName: "見本酒場", reasons: ["instruction"] });
+		expect(invited).toContain("見本酒場の依頼");
+		expect(invited).not.toMatch(/無償|広告費|金銭/);
+		const both = noteOf({ sponsorName: "見本酒場", reasons: ["campaign", "gift"] });
+		expect(both).toContain("広告費を支払っている募集");
+		expect(both).toContain("無償の提供");
+	});
+	it("理由の無い応答・店舗の名前の無い応答でも、説明を表示する", () => {
+		for (const sponsorship of [
+			{ sponsorName: null },
+			{ sponsorName: null, reasons: [] },
+			{ sponsorName: null, reasons: ["payment" as const] },
+		]) {
+			expect(noteOf(sponsorship)).toMatch(/店舗から(対価|金銭)/);
+		}
 	});
 });

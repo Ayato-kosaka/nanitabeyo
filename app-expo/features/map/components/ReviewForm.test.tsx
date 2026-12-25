@@ -712,13 +712,23 @@ describe("#1375 ReviewForm のメディア選択モード", () => {
 		mount({ mediaPickerMode: "manual", allowNoMedia: true });
 		expect(isShown()).toBe(false);
 		act(() => tree.unmount());
-		mockCampaignOffer.value = { account: "active", campaign: { id: "campaign-1" } };
+		mockCampaignOffer.value = { account: "active", isSponsored: true, campaign: { id: "campaign-1" } };
 		mount({ mediaPickerMode: "manual", allowNoMedia: true });
 		expect(isShown()).toBe(true);
 		chooseDishCategory();
 		expect(isShown()).toBe(true);
 		act(() => pressableWithTestID("review-skip-photo").props.onPress());
 		expect(isShown()).toBe(false);
+		mockCampaignOffer.value = null;
+	});
+
+	it.each([
+		["受け付けの停止中は、参加できる募集がなくても案内する", true],
+		["募集のない店舗では案内しない", false],
+	])("%s", (_, isSponsored) => {
+		mockCampaignOffer.value = { account: "none", isSponsored, campaign: null };
+		mount({ mediaPickerMode: "manual", allowNoMedia: true });
+		expect(tree.root.findAll((node) => node.props?.testID === "post-campaign").length > 0).toBe(isSponsored);
 		mockCampaignOffer.value = null;
 	});
 

@@ -17,7 +17,7 @@ const mockCallBackend = jest.fn();
 jest.mock("@/hooks/useAPICall", () => ({ useAPICall: () => ({ callBackend: mockCallBackend }) }));
 
 const post = (id: string, isSponsored = false) => ({
-	dish_media: { id, sponsorship: isSponsored ? { sponsorName: null } : null },
+	dish_media: { id, sponsorship: isSponsored ? { sponsorName: null, reasons: [] } : null },
 	restaurant: { google_place_id: id },
 });
 const search = async () => {
