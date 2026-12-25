@@ -816,6 +816,49 @@ describe('成果と精算', () => {
     expect(restore.status).toBe(409);
   });
 
+  it('振込の一覧に含まれない報酬（一覧を作った後・当月に確定した分）は、振込済みにせず、承認者の確認からも外さない', async () => {
+    const [operator, checker] = [
+      await createOperator(),
+      await createOperator(),
+    ];
+    const { id } = await openCampaign(operator);
+    const creator = await createCreator();
+    const media = await createPost(creator.userId, { id, isOptedOut: false });
+    await record('map_open', media);
+    await finish(id);
+    ok(await operator.act(`/campaigns/${id}/settle`));
+    await closeMonth();
+    const [batch] = await api.db.payout_batches.findMany();
+    ok(await checker.act(`/payouts/${batch.id}/approve`));
+    const unpaid = [{ state: 'confirmed', amountMinor: 700 }];
+    // 一覧を作った後に確定したことにする
+    await api.db.$executeRaw`
+      UPDATE ads.payout_batches SET created_at = created_at - interval '1 day' WHERE id = ${batch.id}::uuid`;
+    expect((await creator.rewards()).items).toMatchObject(unpaid);
+    await api.db.$executeRaw`
+      UPDATE ads.payout_batches SET created_at = now() WHERE id = ${batch.id}::uuid`;
+    // 振り込んだのは前月分で、この報酬は当月に確定したことにする
+    await api.db.$executeRaw`
+      UPDATE ads.payout_batches SET period_start = period_start - interval '1 month' WHERE id = ${batch.id}::uuid`;
+    await api.db.$executeRaw`
+      UPDATE ads.payout_items SET idempotency_key = gen_random_uuid()::text WHERE batch_id = ${batch.id}::uuid`;
+    expect((await creator.rewards()).items).toMatchObject(unpaid);
+    await api.db.reward_ledger.create({
+      data: {
+        creator_user_id: creator.userId,
+        kind: 'adjustment',
+        amount_minor: 700,
+        idempotency_key: randomUUID(),
+      },
+    });
+    await closeMonth(false);
+    const next = await api.db.payout_batches.findFirstOrThrow({
+      where: { status: 'draft' },
+    });
+    const own = await operator.act(`/payouts/${next.id}/approve`);
+    expect(own.body).toMatchObject({ code: 'OTHER_OPERATOR_REQUIRED' });
+  });
+
   it('月ごとの振込は、精算した人とは別の管理者が承認する。2 回払わない', async () => {
     const [operator, checker, support] = [
       await createOperator(),

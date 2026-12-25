@@ -5,6 +5,7 @@ import {
   REWARD_TERMS_VERSION,
 } from '@shared/contracts/ads';
 import { payoutPeriod, payoutSplit } from '@shared/domain/ads/payout';
+import { Prisma } from '../../../../../shared/prisma/client';
 import {
   type ActorContext,
   BusinessTransaction,
@@ -15,7 +16,7 @@ import {
 import { personOf } from '../media/photos.service';
 import { fromDateColumn, toDateColumn } from '../stores/store-values';
 import { AdsMoney } from './ads-money';
-import { readRule, toPayoutRule } from './campaign-rows';
+import { isCoveredByPayout, readRule, toPayoutRule } from './campaign-rows';
 import { RewardNoticesService } from './reward-notices.service';
 
 const CURRENCY = 'JPY';
@@ -192,9 +193,10 @@ export class PayoutsService {
         SELECT 1 FROM ads.payout_items itm
         JOIN ads.reward_ledger led ON led.creator_user_id = itm.creator_user_id AND led.kind = 'confirmed'
         JOIN ads.settlements stl ON stl.campaign_id = led.campaign_id AND stl.confirmed_by = ${operatorId}::uuid
-        WHERE itm.batch_id = ${batchId}::uuid AND led.created_at > COALESCE((
-          SELECT max(pay.created_at) FROM ads.reward_ledger pay
-          WHERE pay.creator_user_id = itm.creator_user_id AND pay.kind = 'paid'), '-infinity')
+        WHERE itm.batch_id = ${batchId}::uuid AND NOT ${isCoveredByPayout({
+          creatorUserId: Prisma.sql`led.creator_user_id`,
+          confirmedAt: Prisma.sql`led.created_at`,
+        })}
       ) AS "isOwn"`;
     if (isOwn) throw conflict('OTHER_OPERATOR_REQUIRED');
   }

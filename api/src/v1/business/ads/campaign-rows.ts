@@ -4,16 +4,17 @@ import type {
   RewardTerms,
 } from '@shared/contracts/ads';
 import type { CampaignStatus } from '@shared/domain/ads/campaign';
-import type { PayoutRule } from '@shared/domain/ads/payout';
+import { PAYOUT_TIME_ZONE, type PayoutRule } from '@shared/domain/ads/payout';
 import {
   parseWeights,
   REWARD_KINDS,
   type RewardRule,
 } from '@shared/domain/ads/rewards';
 import { addDays, toInstant, toServiceTime } from '@shared/domain/serviceDate';
-import type {
-  campaigns,
-  rule_versions,
+import {
+  type campaigns,
+  Prisma,
+  type rule_versions,
 } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 
@@ -55,6 +56,20 @@ export const toRewardTerms = (row: rule_versions): RewardTerms => ({
   creatorRateBp: row.creator_rate_bp,
   capPerCreatorBp: row.cap_per_creator_bp,
 });
+/**
+ * 確定した報酬が、振込済みの一覧に含まれるか（SQL の条件）。
+ *
+ * 【設計】一覧は、対象の月の末日までに確定した分だけで作る。振込日と確定日の前後では判定しない。
+ * 月初から振込日までに確定した当月分も、前月分の振込より «前» の日付になる。
+ */
+export const isCoveredByPayout = (reward: {
+  creatorUserId: Prisma.Sql;
+  confirmedAt: Prisma.Sql;
+}): Prisma.Sql => Prisma.sql`EXISTS (
+  SELECT 1 FROM ads.payout_items paid JOIN ads.payout_batches month ON month.id = paid.batch_id
+  WHERE paid.creator_user_id = ${reward.creatorUserId} AND paid.status = 'paid'
+    AND ${reward.confirmedAt} < LEAST(month.created_at,
+      (month.period_start + interval '1 month') AT TIME ZONE ${PAYOUT_TIME_ZONE}))`;
 /** いま有効な、いちばん新しい規則。登録されていなければ募集を作れない */
 export const readRule = (db: Tx) =>
   db.rule_versions.findFirst({

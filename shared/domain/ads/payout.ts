@@ -7,7 +7,7 @@
 import { mulDiv } from "../money";
 import { toInstant, toServiceTime } from "../serviceDate";
 
-const TIME_ZONE = "Asia/Tokyo";
+export const PAYOUT_TIME_ZONE = "Asia/Tokyo";
 const MIDNIGHT = 24;
 
 export type PayoutRule = {
@@ -25,12 +25,12 @@ const monthStart = (date: string, offset: number) => {
 	const [year, month] = date.split("-").map(Number);
 	return new Date(Date.UTC(year!, month! - 1 + offset, 1)).toISOString().slice(0, 10);
 };
-const todayOf = (now: Date) => toServiceTime(now, TIME_ZONE, MIDNIGHT).serviceDate;
+const todayOf = (now: Date) => toServiceTime(now, PAYOUT_TIME_ZONE, MIDNIGHT).serviceDate;
 
 /** いま振込の対象になる月（前月）の初日と、締めた瞬間 */
 export function payoutPeriod(now: Date): { periodStart: string; closesAt: Date } {
 	const today = todayOf(now);
-	return { periodStart: monthStart(today, -1), closesAt: toInstant(monthStart(today, 0), 0, TIME_ZONE) };
+	return { periodStart: monthStart(today, -1), closesAt: toInstant(monthStart(today, 0), 0, PAYOUT_TIME_ZONE) };
 }
 
 /** 振込の予定日。締めた月（`periodStart`）を省くと、今月に確定する分の日になる */

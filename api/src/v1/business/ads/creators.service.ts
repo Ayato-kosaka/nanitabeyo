@@ -11,12 +11,14 @@ import {
 } from '@shared/contracts/ads';
 import { payoutDate, payoutSplit } from '@shared/domain/ads/payout';
 import type { z } from 'zod';
+import { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, conflict, type Tx } from '../../../core/business';
 import { hasBusinessStores } from '../../restaurants/managed-store';
 import { fromDateColumn } from '../stores/store-values';
 import { AdsMoney } from './ads-money';
 import { readOutcomes } from './campaign-outcomes';
 import {
+  isCoveredByPayout,
   lastDateOf,
   readFocusItems,
   readRule,
@@ -242,8 +244,10 @@ export class CreatorsService {
       SELECT cam.id AS "campaignId", rst.name AS "restaurantName", pst.dish_media_id AS "dishMediaId",
         COALESCE(cat.labels ->> 'ja', cat.label_en) AS "dishName", cam.ends_at AS "endsAt", sto.timezone AS "timeZone",
         cam.status = 'settled' AS "isSettled", COALESCE(led.amount, 0)::double precision AS "amountMinor",
-        EXISTS (SELECT 1 FROM ads.reward_ledger pay WHERE pay.creator_user_id = pst.creator_user_id
-          AND pay.kind = 'paid' AND pay.created_at > led.confirmed_at) AS "isPaid"
+        ${isCoveredByPayout({
+          creatorUserId: Prisma.sql`pst.creator_user_id`,
+          confirmedAt: Prisma.sql`led.confirmed_at`,
+        })} AS "isPaid"
       FROM ads.campaign_posts pst
       JOIN ads.campaigns cam ON cam.id = pst.campaign_id
       JOIN business.stores sto ON sto.id = cam.store_id
