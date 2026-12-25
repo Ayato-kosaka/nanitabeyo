@@ -73,9 +73,22 @@ export function boundsOf(tables: readonly LedgerTable[], margin = 28) {
 /** 卓の中の 3 行が読める大きさ。これより小さくなるなら、縮めずに送って見せる */
 const MIN_TABLE_WIDTH = 96;
 const MIN_TABLE_HEIGHT = 52;
-const MAX_SCALE = 1.25;
+/** 卓が数台の場所で、1 台が画面の大半を占めないようにする上限 */
+const MAX_SCALE = 1.9;
+/** 縦と横の倍率の差の上限。これを超えると、元の配置と見比べにくくなる */
+const MAX_STRETCH = 2.8;
+/** 卓 1 台の縦横比を変えてよい範囲。位置ほどは伸ばさない */
+const MAX_TABLE_STRETCH = 2.1;
 
-export function scaleFor(tables: readonly LedgerTable[], box: { width: number; height: number }): number {
+export type FloorScale = { x: number; y: number };
+
+/**
+ * 配置図の倍率。表示領域の幅と高さの両方に合わせる。
+ *
+ * 【設計】縦横を同じ倍率にすると、横長の店舗を縦向きの端末で見たときに下半分が空く。
+ * 卓の並び（どの卓の隣・どの列か）が変わらない範囲で、間隔を長い方向へ広げる。
+ */
+export function scaleFor(tables: readonly LedgerTable[], box: { width: number; height: number }): FloorScale {
 	const bounds = boundsOf(tables);
 	const fit = Math.min(box.width / bounds.width, box.height / bounds.height, MAX_SCALE);
 	const readable = Math.max(
@@ -83,5 +96,22 @@ export function scaleFor(tables: readonly LedgerTable[], box: { width: number; h
 		...tables.map((table) => Math.min(MIN_TABLE_WIDTH / table.width, MAX_SCALE)),
 		...tables.map((table) => Math.min(MIN_TABLE_HEIGHT / table.height, MAX_SCALE)),
 	);
-	return Math.max(fit, readable);
+	const base = Math.max(fit, readable);
+	const stretch = (space: number, size: number) => Math.min(Math.max(base, space / size), base * MAX_STRETCH);
+	return { x: Math.min(stretch(box.width, bounds.width), MAX_SCALE * 1.2), y: stretch(box.height, bounds.height) };
+}
+
+/** 卓 1 台を描く位置と大きさ。間隔を広げた分は、卓の周りに均等に取る */
+export function placeOf(table: LedgerTable, bounds: { left: number; top: number }, scale: FloorScale) {
+	const base = Math.min(scale.x, scale.y);
+	// 円卓と斜めに置いた卓は、伸ばすと形が変わる
+	const isFixed = table.shape === "round" || table.rotation % 180 !== 0;
+	const sizeAt = (size: number, along: number) => size * (isFixed ? base : Math.min(along, base * MAX_TABLE_STRETCH));
+	const [width, height] = [sizeAt(table.width, scale.x), sizeAt(table.height, scale.y)];
+	return {
+		left: (table.posX + table.width / 2 - bounds.left) * scale.x - width / 2,
+		top: (table.posY + table.height / 2 - bounds.top) * scale.y - height / 2,
+		width,
+		height,
+	};
 }

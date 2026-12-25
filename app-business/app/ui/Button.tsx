@@ -5,7 +5,11 @@ import { cx } from "../lib/cx";
 export type ButtonVariant = "primary" | "action" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "s" | "m" | "l";
 
-/** 主（primary）は 1 画面に 1 つ。同じ見た目の主を 2 つ並べない。action は、提案の面と画面の中の補助の操作に使う */
+/**
+ * 主（primary）は 1 画面に 1 つ。ホームと台帳の «予約を登録する» と、その画面の確定の操作（保存・送信・公開）だけに使う。
+ * 入力の画面を開くだけのボタン（«◯◯を追加する»）は secondary にし、開いた先の確定を primary にする。
+ * action は、提案の面と、画面の中の補助の操作に使う。
+ */
 const VARIANTS: Record<ButtonVariant, string> = {
 	primary: "bg-cta text-on-cta font-bold hover-fine:bg-cta-press active:bg-cta-press",
 	action: "bg-link text-on-link font-bold hover-fine:bg-link-press active:bg-link-press",
@@ -59,6 +63,7 @@ export function Button({
 		<button
 			{...rest}
 			type={type}
+			data-cta={variant === "primary" || undefined}
 			// disabled にすると、フォーカスが当たらず «なぜ押せないか» を読み上げで聞けない
 			aria-disabled={isDisabled || undefined}
 			aria-busy={isBusy || undefined}
@@ -107,6 +112,7 @@ export function LinkButton({
 	return (
 		<Link
 			{...rest}
+			data-cta={variant === "primary" || undefined}
 			className={cx(
 				BASE,
 				VARIANTS[variant],

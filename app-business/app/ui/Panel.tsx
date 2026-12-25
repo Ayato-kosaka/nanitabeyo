@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
-import { FRAME, SurfaceContext, useSurface } from "./surface";
+import { FRAME, SurfaceContext, useIsFormPage, useSurface } from "./surface";
 
 /**
  * 白い面。見出し行（題・補足・右端の操作）と中身でできている。
@@ -23,13 +23,22 @@ export function Panel({
 	className?: string;
 	children: ReactNode;
 }) {
+	// 入力の画面では、見出しと説明を左の列、入力を右の列に置く。入力欄を本文の幅いっぱいに伸ばさない
+	const isSplit = useIsFormPage() && Boolean(title);
 	return (
-		<section className={cx(FRAME, "flex min-w-0 flex-col", className)}>
+		<section
+			className={cx(
+				FRAME,
+				"flex min-w-0 flex-col",
+				isSplit && "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]",
+				className,
+			)}>
 			{(title || aside) && (
 				<div
 					className={cx(
 						"flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-[18px] py-1.5 max-md:px-4",
 						aside ? "min-h-14" : "min-h-[49px]",
+						isSplit && "lg:content-start lg:items-start lg:border-r lg:border-b-0 lg:py-4",
 					)}>
 					<div className="flex min-w-[min(100%,10rem)] flex-1 flex-wrap items-baseline gap-x-2.5">
 						{title && <h2 className="text-section font-bold text-ink">{title}</h2>}
@@ -39,10 +48,16 @@ export function Panel({
 				</div>
 			)}
 			<SurfaceContext value="panel">
-				<div className="panel-body min-w-0 flex-1">{children}</div>
+				<div className={cx("panel-body min-w-0 flex-1", isSplit && "lg:[&>:not([data-flush])]:max-w-[640px]")}>
+					{children}
+				</div>
 			</SurfaceContext>
 			{footer && (
-				<div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-line px-[18px] py-1.5 text-sub text-ink-3 max-md:px-4">
+				<div
+					className={cx(
+						"flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-line px-[18px] py-1.5 text-sub text-ink-3 max-md:px-4",
+						isSplit && "lg:col-span-2",
+					)}>
 					{footer}
 				</div>
 			)}

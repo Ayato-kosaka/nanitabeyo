@@ -9,7 +9,7 @@ export const guestMessages = defineMessages(
 		filter: "絞り込み",
 		sort: "並び順",
 		tag: "顧客タグ",
-		allTags: "すべての顧客タグ",
+		allTags: "すべてのタグ",
 		add: "顧客を登録する",
 		exportGuests: "顧客データをダウンロードする",
 		total: "{n}名",

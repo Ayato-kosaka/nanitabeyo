@@ -32,7 +32,7 @@ export function PolicyRules({ list }: { list: PolicyList }) {
 		else if (result.error) showToast({ message: result.error, tone: "failed" });
 	};
 	return (
-		<div className="flex max-w-[672px] flex-col gap-5">
+		<div className="flex flex-col gap-5">
 			{!account.canCharge && (
 				<Notice
 					tone="warn"

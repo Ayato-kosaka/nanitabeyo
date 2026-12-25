@@ -85,7 +85,7 @@ export function ProfileForm({
 					onKeepMine={() => void save(profile.revision)}
 				/>
 			)}
-			<Section>
+			<Section title={t("profileTitle")}>
 				<FormStack>
 					<div className="flex flex-col gap-1.5">
 						<p className="text-body font-semibold">{t("kind")}</p>

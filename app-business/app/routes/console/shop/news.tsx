@@ -38,11 +38,7 @@ export default function NewsScreen() {
 	const list = news.data;
 	const now = Date.now();
 	const verify = <LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>;
-	const create = (
-		<Button variant="primary" onClick={() => setOpened("new")}>
-			{t("create")}
-		</Button>
-	);
+	const create = <Button onClick={() => setOpened("new")}>{t("create")}</Button>;
 	return (
 		<Page title={t("title")} lead={t("lead")} actions={list?.isLinked && list.news.length > 0 && create}>
 			{news.error && !list ? (
@@ -52,7 +48,7 @@ export default function NewsScreen() {
 			) : !list.isLinked ? (
 				<EmptyState title={t("notLinkedTitle")} body={t("notLinkedBody")} action={verify} />
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-6">
+				<div className="flex flex-col gap-5">
 					{!list.canPublish && (
 						<Notice tone="warn" action={verify}>
 							{t("notPublicYet")}

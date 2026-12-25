@@ -41,7 +41,7 @@ export function SendingTab({ settings }: { settings: MessageSettings }) {
 	};
 	const hours = [...new Set([...HOURS, saved.remindHoursBefore])].sort((a, b) => a - b);
 	return (
-		<div className="max-w-[672px]">
+		<div>
 			<Section>
 				<FormStack>
 					<Switch

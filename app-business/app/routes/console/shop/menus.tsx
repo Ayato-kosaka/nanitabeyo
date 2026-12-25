@@ -48,9 +48,7 @@ export default function MenusScreen() {
 						<LinkButton to={photosTo} className="max-sm:hidden">
 							{t("fromPhoto")}
 						</LinkButton>
-						<Button variant="primary" onClick={() => setIsCreating(true)}>
-							{t("create")}
-						</Button>
+						<Button onClick={() => setIsCreating(true)}>{t("create")}</Button>
 					</>
 				)
 			}>
@@ -65,7 +63,7 @@ export default function MenusScreen() {
 					action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}
 				/>
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-6">
+				<div className="flex flex-col gap-5">
 					{!list.canPublish && (
 						<Notice tone="warn" action={<LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>}>
 							{t("notVerified")}
@@ -78,9 +76,7 @@ export default function MenusScreen() {
 							action={
 								canEdit && (
 									<div className="flex flex-wrap justify-center gap-2">
-										<Button variant="primary" onClick={() => setIsCreating(true)}>
-											{t("create")}
-										</Button>
+										<Button onClick={() => setIsCreating(true)}>{t("create")}</Button>
 										<LinkButton to={photosTo}>{t("fromPhoto")}</LinkButton>
 									</div>
 								)

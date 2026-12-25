@@ -292,6 +292,49 @@
 	}
 }
 
+/* スマートフォンの下部の «予約登録»。本文に確定のボタンがある画面では色を譲り、主ボタンの色を 1 画面に 1 か所にする */
+@utility nav-cta {
+	background: var(--cta);
+	color: var(--on-cta);
+	:root:has([data-cta]:not(.max-md\:hidden)) & {
+		background: var(--surface-2);
+		color: var(--ink-2);
+	}
+}
+
+/* 値を選ぶ線。端末ごとの標準の見た目（枠付きの太い線）を使わない。線と選択範囲は ui/Slider が後ろに描く */
+@utility slider {
+	appearance: none;
+	background: transparent;
+	cursor: pointer;
+	&::-webkit-slider-runnable-track {
+		height: 4px;
+		background: transparent;
+	}
+	&::-moz-range-track {
+		height: 4px;
+		background: transparent;
+	}
+	&::-webkit-slider-thumb {
+		appearance: none;
+		width: 18px;
+		height: 18px;
+		margin-top: -7px;
+		border: 2px solid var(--surface);
+		border-radius: 50%;
+		background: var(--link);
+		box-shadow: 0 0 0 1px var(--link);
+	}
+	&::-moz-range-thumb {
+		width: 14px;
+		height: 14px;
+		border: 2px solid var(--surface);
+		border-radius: 50%;
+		background: var(--link);
+		box-shadow: 0 0 0 1px var(--link);
+	}
+}
+
 /* 操作の結果の通知が、詳細や登録画面の下に固定したボタンに重ならないようにする */
 @utility toast-clear-of-actions {
 	:root:has([role="dialog"] footer) & {

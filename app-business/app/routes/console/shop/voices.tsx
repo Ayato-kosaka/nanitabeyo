@@ -68,7 +68,7 @@ function Voices({ summary }: { summary: VoiceSummary }) {
 	const rows = voices.data?.pages.flatMap((page) => page.items) ?? [];
 	const isEmpty = summary.reviewCount + summary.postCount === 0;
 	return (
-		<div className="flex max-w-[860px] flex-col gap-4">
+		<div className="flex flex-col gap-4">
 			<p className="text-note text-ink-3">{t("note")}</p>
 			{!isEmpty && (
 				<>

@@ -31,6 +31,8 @@ export function MetricStrip<T extends string>({
 }) {
 	const t = useT(analyticsMessages);
 	const isOdd = items.length % 2 === 1;
+	// 数字の大きさは項目ごとに変えない。1 つでも桁が多ければ、すべてを小さいほうにそろえる
+	const isLong = items.some((item) => item.value.length >= 8);
 	return (
 		<div className="@container/strip">
 			<div
@@ -38,9 +40,9 @@ export function MetricStrip<T extends string>({
 				aria-label={t("metrics")}
 				aria-busy={isLoading}
 				className={cx(
-					"grid grid-cols-2 overflow-hidden rounded-t-l bg-quiet md:grid-flow-col md:rounded-t-l",
-					// 金額は桁が多いので、5 件のときは «売上» の幅を広く取る
-					isOdd ? "md:grid-cols-[1fr_1.42fr_1fr_1.08fr_1.1fr]" : "md:auto-cols-fr md:grid-cols-none",
+					"grid grid-cols-2 overflow-hidden rounded-t-l bg-quiet md:grid-flow-col md:grid-cols-none md:rounded-t-l",
+					// 5 件以上は、中身の幅に合わせて列を分ける（金額の列だけが長い）。余った幅は均等に足す
+					items.length > 4 ? "md:auto-cols-auto" : "md:auto-cols-fr",
 				)}>
 				{items.map((item, index) => {
 					const isSelected = item.id === value;
@@ -56,7 +58,7 @@ export function MetricStrip<T extends string>({
 							className={cx(
 								"relative flex min-w-0 flex-col border-line text-left focus-visible:-outline-offset-2",
 								"max-md:border-b max-md:pt-3 max-md:pr-2 max-md:pb-2.5 max-md:pl-4",
-								"md:min-h-[131px] md:border-r md:pt-[17px] md:pr-1.5 md:pb-[15px] md:pl-3.5 md:last:border-r-0 @min-[740px]/strip:md:pr-3 @min-[740px]/strip:md:pl-5",
+								"md:min-h-[131px] md:border-r md:pt-[17px] md:pr-1.5 md:pb-[15px] md:pl-3.5 md:last:border-r-0 @min-[740px]/strip:md:px-5",
 								isWide && "max-md:col-span-2",
 								!isRight && "max-md:border-r",
 								isSelected ? "bg-surface" : "hover-fine:bg-surface-2 md:border-b",
@@ -88,8 +90,9 @@ export function MetricStrip<T extends string>({
 											"block font-bold whitespace-nowrap text-ink-strong",
 											isWide ? "max-md:text-value-2 max-md:leading-[38px]" : "max-md:text-figure max-md:leading-[30px]",
 											"md:text-value-m md:leading-[34px]",
-											item.value.length < 8 &&
-												"@min-[740px]/strip:md:text-value-2 @min-[740px]/strip:md:leading-[38px]",
+											isLong
+												? "@min-[740px]/strip:md:text-[28px]"
+												: "@min-[740px]/strip:md:text-value-2 @min-[740px]/strip:md:leading-[38px]",
 										)}>
 										{item.value}
 										<small className="ml-1 text-data font-normal text-ink-3">{item.unit}</small>

@@ -39,10 +39,7 @@ export default function NotesScreen() {
 			backTo={{ to: `/app/${store.id}/ledger?date=${date}`, label: nav("ledger") }}
 			actions={
 				canWrite && (
-					<Button
-						variant="primary"
-						onClick={() => setIsAdding(true)}
-						icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
+					<Button onClick={() => setIsAdding(true)} icon={<Plus aria-hidden className="size-4" strokeWidth={2.5} />}>
 						{t("add")}
 					</Button>
 				)

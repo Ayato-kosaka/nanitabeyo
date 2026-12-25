@@ -99,11 +99,11 @@ export function MetricCard({
 			{isLoading ? (
 				<span aria-hidden className="mt-5 mb-[7px] h-7 w-24 rounded-s bg-surface-2 max-md:mt-2 max-md:mb-1" />
 			) : (
-				<span className="mt-[11px] flex items-center justify-between gap-2 max-md:mt-0.5 max-md:flex-wrap max-md:justify-start max-md:gap-x-1.5 max-md:gap-y-0.5 max-[380px]:gap-x-1">
+				<span className="mt-[11px] flex items-center justify-between gap-2 max-md:mt-0.5 max-md:flex-wrap max-md:justify-start max-md:gap-x-1.5 max-md:gap-y-0.5 max-[380px]:gap-x-0.5">
 					<span className="flex items-baseline gap-1 whitespace-nowrap">
 						<span
 							className={cx(
-								"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px] max-md:tracking-tight max-[380px]:text-[22px]",
+								"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px] max-[380px]:text-[21px]",
 								color || "text-ink-strong",
 							)}>
 							{value}

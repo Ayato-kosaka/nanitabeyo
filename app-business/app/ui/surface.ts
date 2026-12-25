@@ -19,5 +19,9 @@ export type PageFrame = {
 export const PageFrameContext = createContext<PageFrame | null>(null);
 export const usePageFrame = () => useContext(PageFrameContext);
 
+/** 入力が中心の画面か（Page の width="form"）。面は本文の幅いっぱいに置き、見出しを左、入力を右に分ける */
+export const FormPageContext = createContext(false);
+export const useIsFormPage = () => useContext(FormPageContext);
+
 /** 白い面の枠。Panel・一覧・表・カードが同じものを使う */
 export const FRAME = "rounded-l border border-line bg-surface";

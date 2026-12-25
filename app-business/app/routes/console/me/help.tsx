@@ -50,13 +50,7 @@ function Help({ onOpen }: { onOpen: (id: string) => void }) {
 			title={t("title")}
 			lead={t("lead")}
 			width="form"
-			actions={
-				canAsk && (
-					<Button variant="primary" onClick={() => setIsAsking(true)}>
-						{t("ask")}
-					</Button>
-				)
-			}>
+			actions={canAsk && <Button onClick={() => setIsAsking(true)}>{t("ask")}</Button>}>
 			<LineDown />
 			{canAsk && <Threads />}
 			<Section title={t("faq")}>

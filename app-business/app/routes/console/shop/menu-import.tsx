@@ -109,9 +109,7 @@ function Start({ reading }: { reading: Reading }) {
 				<h2 className="text-section font-bold">{t("pickTitle")}</h2>
 				<p className="text-body text-ink-3">{t("pickBody", { n: MAX_READING_PHOTOS })}</p>
 			</div>
-			<PickButton reading={reading} isPrimary>
-				{t("pick")}
-			</PickButton>
+			<PickButton reading={reading}>{t("pick")}</PickButton>
 			<section className="flex flex-col gap-1.5">
 				<h3 className="text-body font-bold">{t("tipsTitle")}</h3>
 				<ol className="list-decimal pl-5 text-body text-ink-2">

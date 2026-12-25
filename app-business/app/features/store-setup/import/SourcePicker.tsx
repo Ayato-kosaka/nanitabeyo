@@ -88,7 +88,7 @@ export function SourcePicker({
 					}}
 				/>
 				<div className="flex flex-wrap gap-2">
-					<Button variant="primary" isBusy={isBusy} onClick={() => input.current?.click()}>
+					<Button isBusy={isBusy} onClick={() => input.current?.click()}>
 						{isBusy ? t("reading") : t("pickFile")}
 					</Button>
 					<Button onClick={() => setPasted((text) => (text === null ? "" : null))}>{t("paste")}</Button>

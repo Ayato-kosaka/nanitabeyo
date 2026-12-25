@@ -24,9 +24,7 @@ export default function OrgStoresScreen() {
 				stores.length > 0 && (
 					<>
 						{copyable(stores).length > 1 && <Button onClick={() => setIsCopying(true)}>{company("copyOpen")}</Button>}
-						<LinkButton variant="primary" to="/app/start">
-							{t("addStore")}
-						</LinkButton>
+						<LinkButton to="/app/start">{t("addStore")}</LinkButton>
 					</>
 				)
 			}>
@@ -61,11 +59,7 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 			<EmptyState
 				title={t("noStores")}
 				body={t("noStoresBody")}
-				action={
-					<LinkButton variant="primary" to="/app/start">
-						{t("addStore")}
-					</LinkButton>
-				}
+				action={<LinkButton to="/app/start">{t("addStore")}</LinkButton>}
 			/>
 		);
 	}

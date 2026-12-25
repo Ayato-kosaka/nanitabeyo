@@ -215,11 +215,7 @@ export function TransferAnswers({ when }: { when: When }) {
 							<Button isBusy={isBusy} onClick={() => void answer(transfer, false)}>
 								{t("answerDecline")}
 							</Button>
-							{!transfer.effectiveAt && (
-								<Button variant="primary" onClick={() => setAccepting(transfer)}>
-									{t("answerAccept")}
-								</Button>
-							)}
+							{!transfer.effectiveAt && <Button onClick={() => setAccepting(transfer)}>{t("answerAccept")}</Button>}
 						</div>
 					}>
 					<p>

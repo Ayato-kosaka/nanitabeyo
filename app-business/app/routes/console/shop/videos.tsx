@@ -29,11 +29,7 @@ export default function VideosScreen() {
 			actions={
 				list?.isLinked &&
 				tab === "shown" &&
-				list.videos.length > 0 && (
-					<Button variant="primary" onClick={() => setIsAdding(true)}>
-						{t("add")}
-					</Button>
-				)
+				list.videos.length > 0 && <Button onClick={() => setIsAdding(true)}>{t("add")}</Button>
 			}>
 			{videos.error && !list ? (
 				<ErrorState error={videos.error} onRetry={() => void videos.refetch()} />
@@ -80,15 +76,7 @@ function Shown({ list, videos, onAdd }: { list: VideoList; videos: Videos; onAdd
 	const itemsOf = (video: StoreVideo) => video.menuItemIds.flatMap((id) => names.get(id) ?? []).join("、");
 	if (list.videos.length === 0)
 		return (
-			<EmptyState
-				title={t("emptyTitle")}
-				body={t("emptyBody")}
-				action={
-					<Button variant="primary" onClick={onAdd}>
-						{t("add")}
-					</Button>
-				}
-			/>
+			<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={<Button onClick={onAdd}>{t("add")}</Button>} />
 		);
 	return (
 		<>

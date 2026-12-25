@@ -13,11 +13,7 @@ export function AdsView() {
 	const { data: list, error, refetch } = useCampaigns();
 	const createPath = link("ads/new");
 	const verifyPath = link("verify");
-	const createButton = list?.rule && createPath && (
-		<LinkButton variant="primary" to={createPath}>
-			{t("create")}
-		</LinkButton>
-	);
+	const createButton = list?.rule && createPath && <LinkButton to={createPath}>{t("create")}</LinkButton>;
 	return (
 		<Page
 			title={t("title")}

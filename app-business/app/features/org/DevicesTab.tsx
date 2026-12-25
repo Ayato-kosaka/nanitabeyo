@@ -54,11 +54,7 @@ export function DevicesTab() {
 	if (!devices.data) return <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />;
 	const active = devices.data.filter((device) => device.status === "active");
 	const opened = active.find((device) => device.id === openedId);
-	const add = (
-		<Button variant="primary" onClick={() => setIsAdding(true)}>
-			{t("addDevice")}
-		</Button>
-	);
+	const add = <Button onClick={() => setIsAdding(true)}>{t("addDevice")}</Button>;
 	const maxText = { manager: t("maxManager"), staff: t("maxStaff"), viewer: t("maxViewer") } as const;
 	return (
 		<>

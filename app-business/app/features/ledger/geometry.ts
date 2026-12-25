@@ -1,3 +1,4 @@
+import { isBooked } from "@shared/domain/ledger/calendar";
 import type { LedgerState, LedgerTable, Reservation, SeatAssignment, TableBlock } from "@shared/domain/ledger/types";
 import { toInstant } from "@shared/domain/serviceDate";
 
@@ -8,7 +9,16 @@ export const MINUTE = 60_000;
 export const SLOT_MINUTES = 15;
 /** 15 分の幅。文字の大きさは変えずに、時間の見える長さだけを変える */
 export const ZOOMS = [24, 36, 48, 72] as const;
-export type Zoom = (typeof ZOOMS)[number];
+/**
+ * 選べる幅。いちばん小さいものは、営業時間が画面の右端までちょうど収まる幅にする（右側に空白を残さない）。
+ * 営業時間が長く、収めると札の文字が読めなくなるときは、いちばん小さい倍率のまま横へ送る。
+ */
+export function zoomsFor(space: number, axis: Pick<Axis, "startMinute" | "endMinute">): number[] {
+	const slots = (axis.endMinute - axis.startMinute) / SLOT_MINUTES;
+	// 端数を切り捨てる。1px でもはみ出すと、横に送る棒が出る
+	const least = Math.max(ZOOMS[0], Math.floor((space / slots) * 100) / 100);
+	return [least, ...ZOOMS.filter((zoom) => zoom > least * 1.1)];
+}
 export const LANE_HEIGHT = 52;
 export const CARD_HEIGHT = 44;
 export const HEAD_HEIGHT = 32;
@@ -133,11 +143,11 @@ export function buildLanes(state: LedgerState): { lanes: Lane[]; unassigned: Una
 	};
 }
 
-/** 1 時間ごとの来店人数。仕込みと人員の配置は、組数よりも «何時に何名来るか» で決まる */
+/** 1 時間ごとの来店人数。仮予約は、確定するまで数えない（題の横の人数と合計が一致する）。仕込みと人員の配置は、組数よりも «何時に何名来るか» で決まる */
 export function coversByHour(state: LedgerState, axis: Axis): Map<number, number> {
 	const found = new Map<number, number>();
 	for (const row of Object.values(state.reservations)) {
-		if (row.serviceDate !== state.serviceDate || !isOnTimeline(row) || row.status === "no_show") continue;
+		if (row.serviceDate !== state.serviceDate || !isBooked(row.status)) continue;
 		const hour = floorTo(minuteAt(axis, row.startMs), 60);
 		found.set(hour, (found.get(hour) ?? 0) + row.partySize);
 	}

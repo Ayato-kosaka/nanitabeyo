@@ -381,9 +381,7 @@ function NoItems({
 			action={
 				canEdit && (
 					<div className="flex flex-wrap justify-center gap-2">
-						<Button variant="primary" onClick={onAdd}>
-							{t("addItem")}
-						</Button>
+						<Button onClick={onAdd}>{t("addItem")}</Button>
 						{photosTo && <LinkButton to={photosTo}>{t("fromPhoto")}</LinkButton>}
 						<Button onClick={onPaste}>{t("paste")}</Button>
 					</div>

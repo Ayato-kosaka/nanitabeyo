@@ -39,11 +39,7 @@ export function LoginsTab() {
 			<Section>
 				<p className="text-note text-ink-3">{t("loginsBody")}</p>
 				<div className="flex flex-wrap gap-2">
-					{can("member:invite") && (
-						<Button variant="primary" onClick={() => setIsInviting(true)}>
-							{t("invite")}
-						</Button>
-					)}
+					{can("member:invite") && <Button onClick={() => setIsInviting(true)}>{t("invite")}</Button>}
 					{canManage && <LinkButton to="/app/org/members">{t("openMembers")}</LinkButton>}
 				</div>
 			</Section>

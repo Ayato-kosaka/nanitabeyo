@@ -62,19 +62,36 @@ export function visualStatusOf(
 /** 札の地・枠・文字。色だけに頼らず、枠の形（破線・なし）と文字でも分かるようにする */
 export const cardClass: Record<VisualStatus, string> = {
 	hold: "border-dashed border-(--st-hold-line) bg-(--st-hold-bg) text-(--st-hold-ink)",
-	requested: "border-dashed border-(--st-hold-line) bg-(--st-hold-bg) text-(--st-conf-ink)",
+	requested: "border-danger bg-(--st-conf-bg) text-(--st-conf-ink)",
 	confirmed: "border-(--st-conf-line) bg-(--st-conf-bg) text-(--st-conf-ink)",
 	arrived: "border-2 border-(--st-seat-line) bg-(--st-conf-bg) text-(--st-conf-ink)",
 	late: "border-(--st-late-line) bg-(--st-late-bg) text-(--st-late-ink)",
 	seated: "border-(--st-seat-line) bg-(--st-seat-bg) text-(--st-seat-ink)",
 	paid: "border-(--st-paid-line) bg-(--st-paid-bg) text-(--st-paid-ink)",
 	left: "border-(--st-left-line) bg-(--st-left-bg) text-(--st-left-ink)",
-	no_show: "border-(--st-nosh-line) bg-(--st-nosh-bg) text-(--st-nosh-ink)",
+	no_show: "border-(--st-left-line) bg-(--st-left-bg) text-(--st-left-ink)",
 	cancelled: "border-(--st-left-line) bg-(--st-left-bg) text-(--st-left-ink)",
 	deleted: "border-(--st-left-line) bg-(--st-left-bg) text-(--st-left-ink)",
+};
+/**
+ * 一覧と詳細に置くステータスのラベル。大きさと角丸は全ステータスで同じにし、台帳の札と同じ色で塗る。
+ * 件数がいちばん多い «来店前» は、枠も太字も付けずに灰色で示し、対応が必要なステータスだけが目に入るようにする。
+ */
+export const tagClass: Record<VisualStatus, string> = {
+	hold: "border border-dashed border-(--st-hold-line) bg-(--st-hold-bg) font-medium text-(--st-hold-ink)",
+	requested: "border border-danger bg-surface font-medium text-danger",
+	confirmed: "bg-surface-2 font-normal text-ink-3",
+	arrived: "border border-(--st-seat-line) bg-surface font-medium text-(--st-seat-ink)",
+	late: "bg-(--st-late-bg) font-medium text-(--st-late-ink)",
+	seated: "bg-(--st-seat-bg) font-medium text-(--st-seat-ink)",
+	paid: "bg-(--st-paid-bg) font-medium text-(--st-paid-ink)",
+	left: "bg-surface-3 font-medium text-ink-2",
+	no_show: "bg-surface-3 font-medium text-ink-2",
+	cancelled: "bg-surface-3 font-medium text-ink-2",
+	deleted: "bg-surface-3 font-medium text-ink-2",
 };
 export const nameClass = (status: VisualStatus) =>
 	cx((status === "no_show" || status === "cancelled" || status === "deleted") && "line-through");
 
-/** 帯の右に出す見分け方。よく見る 5 つだけ */
-export const LEGEND: readonly VisualStatus[] = ["confirmed", "late", "seated", "paid", "left"];
+/** 台帳の下に出す凡例。よく見る 6 つだけ */
+export const LEGEND: readonly VisualStatus[] = ["confirmed", "requested", "late", "seated", "paid", "left"];

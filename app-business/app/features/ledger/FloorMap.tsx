@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { defineMessages, useT } from "../../lib/i18n";
 import { formatTime } from "../../lib/time";
 import { useSeatMoves, useUnsent } from "../../offline";
-import { boundsOf, minutesUntil, scaleFor, SOON_MINUTES, type FloorSeat, type FloorTable } from "./floor";
+import { boundsOf, minutesUntil, placeOf, scaleFor, SOON_MINUTES, type FloorSeat, type FloorTable } from "./floor";
 import { ledgerMessages } from "./messages";
 import { cardClass, visualStatusOf, type VisualStatus } from "./statusStyle";
 import { tableNames } from "./tableSet";
@@ -70,7 +70,7 @@ export function FloorMap({
 	const bounds = useMemo(() => boundsOf(rows), [rows]);
 	const scale = box ? scaleFor(rows, box) : null;
 	// 時刻が途中で切れる幅の卓が 1 つでもあれば、図の全体で短い語にそろえる
-	const isShort = scale !== null && rows.some((table) => table.width * scale < 110);
+	const isShort = scale !== null && rows.some((table) => placeOf(table, bounds, scale).width < 118);
 	return (
 		<div
 			ref={ref}
@@ -80,7 +80,7 @@ export function FloorMap({
 			data-testid="floor-map"
 			className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-canvas">
 			{scale !== null && (
-				<div className="relative mx-auto" style={{ width: bounds.width * scale, height: bounds.height * scale }}>
+				<div className="relative mx-auto" style={{ width: bounds.width * scale.x, height: bounds.height * scale.y }}>
 					{tables.map((item) => (
 						<TableShape
 							key={item.table.id}
@@ -92,12 +92,7 @@ export function FloorMap({
 							nowMs={nowMs}
 							isSelected={item.now.some((seat) => seat.reservation.id === selectedId)}
 							onPress={onPress}
-							style={{
-								left: (item.table.posX - bounds.left) * scale,
-								top: (item.table.posY - bounds.top) * scale,
-								width: item.table.width * scale,
-								height: item.table.height * scale,
-							}}
+							style={placeOf(item.table, bounds, scale)}
 						/>
 					))}
 				</div>
@@ -150,6 +145,8 @@ function TableShape({
 	const mark = first && unsent.get(first.reservation.id);
 	const isWaiting = status === "confirmed" || status === "late" || status === "arrived";
 
+	// 離れて見る端末でも読めるように、卓が大きいときは字も大きくする
+	const isLarge = style.width >= 150 && style.height >= 92;
 	// 短い語にしたときも、読み上げには省略しない語を渡す
 	const nextAt = (startMs: number, short = isShort) => t(short ? "nextShort" : "next", { time: time(startMs) });
 	const lines: { text: string; spoken?: string; isStrong?: boolean; isAlert?: boolean }[] = [];
@@ -196,9 +193,9 @@ function TableShape({
 			onClick={() => onPress(item)}
 			style={{ ...style, rotate: table.rotation ? `${table.rotation}deg` : undefined }}
 			className={cx(
-				"absolute flex touch-manipulation items-center justify-center overflow-hidden border-[1.5px] px-1.5 text-center leading-tight",
+				"absolute flex touch-manipulation items-center justify-center gap-y-0.5 overflow-hidden border-[1.5px] px-1.5 text-center leading-tight",
 				// 横に長いカウンターは、1 行に並べたほうが読める
-				style.width > style.height * 3 ? "gap-3" : "flex-col",
+				style.width > style.height * 3 ? "gap-x-3" : "flex-col",
 				table.shape === "round" ? "rounded-full" : "rounded-m",
 				first
 					? cardClass[status!]
@@ -207,7 +204,12 @@ function TableShape({
 						: "border-line-strong bg-surface text-ink-3",
 				(isSelected || move) && "outline-2 outline-offset-1 outline-ink",
 			)}>
-			<span className={cx("max-w-full truncate text-body leading-tight font-bold", !first && "text-ink-2")}>
+			<span
+				className={cx(
+					"max-w-full truncate leading-tight font-bold",
+					isLarge ? "text-title" : "text-body",
+					!first && "text-ink-2",
+				)}>
 				{table.name}
 				{mark && <span className="ml-1 text-badge">{ledger(mark === "new" ? "unsentNew" : "unsentChanged")}</span>}
 			</span>
@@ -215,7 +217,8 @@ function TableShape({
 				<span
 					key={index}
 					className={cx(
-						"max-w-full truncate text-note leading-tight",
+						"max-w-full truncate leading-tight",
+						isLarge ? "text-body" : "text-note",
 						line.isStrong && "font-bold text-current",
 						line.isAlert && "font-bold text-danger",
 						line.isStrong && !first && "text-ink",

@@ -20,7 +20,7 @@ export function DuplicateGroups() {
 	const { items, total } = query.data;
 	if (items.length === 0) return <EmptyState title={t("empty")} body={t("emptyBody")} />;
 	return (
-		<div className="flex max-w-[960px] flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<p className="text-body text-ink-2">{t("lead")}</p>
 			<p aria-live="polite" className="text-body text-ink-3">
 				{t("total", { n: total })}
@@ -83,7 +83,9 @@ function Group({ group }: { group: GuestDuplicateGroup }) {
 		</span>
 	);
 	return (
-		<section aria-label={t(group.reason)} className="rounded-m border border-line-strong px-4 py-3">
+		<section
+			aria-label={t(group.reason)}
+			className="rounded-l border border-line bg-surface px-[18px] py-3 max-md:px-4">
 			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
 				<Badge tone={isLikely ? "warn" : "neutral"}>{t(group.certainty)}</Badge>
 				<h2 className="text-body font-bold">{t(isLikely ? group.reason : `${group.reason}Only`)}</h2>

@@ -1,11 +1,14 @@
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { searchEntries } from "../../../features/store-setup/settings/entries";
 import { SupportShare } from "../../../features/store-setup/settings/SupportShare";
+import { cx } from "../../../lib/cx";
 import { defineMessages, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { navMessages } from "../../../nav/messages";
 import { screenPath, tabsOf, type Screen } from "../../../nav/screens";
-import { EmptyState, List, ListRow, Page, SearchField, Section } from "../../../ui";
+import { EmptyState, FilterBar, FRAME, List, ListRow, Page, SearchField, Section } from "../../../ui";
 
 const messages = defineMessages(
 	{
@@ -22,6 +25,7 @@ const messages = defineMessages(
 		"settings/staff": "名前・役割・暗証番号・店舗の端末",
 		"settings/payments": "事前決済とキャンセル料",
 		"settings/integrations": "外部の予約サービスとの連携",
+		"settings/pos": "会計の取り込みと卓の状況の連携",
 		"settings/voice": "電話の自動応答",
 		"settings/import": "予約とお客様の情報の取り込み",
 		page: "お客様への表示・店名と住所の変更",
@@ -46,17 +50,28 @@ export default function SettingsIndexScreen() {
 	const shop = tabsOf("shop", access).filter((screen) => SHOP_PATHS.includes(screen.path));
 	const found = searchEntries(text, store.id, access);
 	const isSearching = text.trim() !== "";
-	const rows = (screens: readonly Screen[], label: string) => (
-		<List label={label}>
-			{screens.map((screen) => (
-				<ListRow
-					key={screen.path}
-					to={screenPath(screen, store.id)}
-					title={nav(screen.label)}
-					description={screen.path in messages.ja ? t(screen.path as Key) : undefined}
-				/>
-			))}
-		</List>
+	const cards = (screens: readonly Screen[], label: string) => (
+		<section className="flex flex-col gap-2.5">
+			<h2 className="text-section font-bold text-ink">{label}</h2>
+			<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+				{screens.map((screen) => (
+					<li key={screen.path} className="flex">
+						<Link
+							to={screenPath(screen, store.id)}
+							className={cx(
+								FRAME,
+								"flex min-h-tap w-full items-center gap-3 px-4 py-3.5 no-underline hover-fine:border-line-input hover-fine:bg-quiet",
+							)}>
+							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span className="text-section font-bold text-ink">{nav(screen.label)}</span>
+								{screen.path in messages.ja && <span className="text-sub text-ink-3">{t(screen.path as Key)}</span>}
+							</span>
+							<ChevronRight aria-hidden className="size-4 shrink-0 text-ink-3" strokeWidth={1.75} />
+						</Link>
+					</li>
+				))}
+			</ul>
+		</section>
 	);
 	if (settings.length + shop.length === 0) {
 		return (
@@ -66,8 +81,10 @@ export default function SettingsIndexScreen() {
 		);
 	}
 	return (
-		<Page title={nav("settings")} width="form">
-			<SearchField label={t("search")} value={text} onChange={setText} />
+		<Page title={nav("settings")}>
+			<FilterBar className="px-3 py-2">
+				<SearchField label={t("search")} value={text} onChange={setText} className="w-full md:max-w-[480px]" />
+			</FilterBar>
 			{isSearching && (
 				<Section title={found.length > 0 ? t("found") : undefined}>
 					<div aria-live="polite">
@@ -88,8 +105,8 @@ export default function SettingsIndexScreen() {
 			)}
 			{(!isSearching || found.length === 0) && (
 				<>
-					{settings.length > 0 && <Section title={nav("settings")}>{rows(settings, nav("settings"))}</Section>}
-					{shop.length > 0 && <Section title={nav("shop")}>{rows(shop, nav("shop"))}</Section>}
+					{settings.length > 0 && cards(settings, nav("settings"))}
+					{shop.length > 0 && cards(shop, nav("shop"))}
 					{!isSharedDevice && can("booking_settings:write") && <SupportShare />}
 				</>
 			)}

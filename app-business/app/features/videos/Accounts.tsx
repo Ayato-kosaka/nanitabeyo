@@ -48,11 +48,7 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 				<EmptyState
 					title={t("accountsEmptyTitle")}
 					body={t("accountsEmptyBody")}
-					action={
-						<Button variant="primary" onClick={() => setIsAdding(true)}>
-							{t("accountAdd")}
-						</Button>
-					}
+					action={<Button onClick={() => setIsAdding(true)}>{t("accountAdd")}</Button>}
 				/>
 			) : (
 				<>

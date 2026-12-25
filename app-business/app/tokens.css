@@ -262,9 +262,6 @@
 	--st-left-bg: #eef0f2;
 	--st-left-line: #eef0f2;
 	--st-left-ink: #5f6671;
-	--st-nosh-bg: #ffffff;
-	--st-nosh-line: #b91c1c;
-	--st-nosh-ink: #b91c1c;
 	/* グラフ。1 つ目の系列は青、2 つ目は青緑。比べる期間は灰色（棒は面が広いので薄く、線は細いので濃く） */
 	--fs-value: 36px;
 	--fs-value-2: 32px;
@@ -416,9 +413,6 @@
 	--st-left-bg: #23262b;
 	--st-left-line: #23262b;
 	--st-left-ink: #9aa1ab;
-	--st-nosh-bg: #1d2024;
-	--st-nosh-line: #ff8a80;
-	--st-nosh-ink: #ff8a80;
 	--chart: #7b9bcf;
 	--chart-area: rgba(123, 155, 207, 0.16);
 	--chart-mid: #4a9a97;

@@ -268,7 +268,7 @@ export function PhoneNav({
 			{addTo && (
 				<Link to={addTo} className={cx(cell, "font-bold text-ink-strong")}>
 					{/* 地の高さ 28px のうち 8px は上下にはみ出させ、文字の位置をほかの項目とそろえる */}
-					<span className="-my-1 flex h-7 w-10 items-center justify-center rounded-m bg-cta text-on-cta">
+					<span className="-my-1 flex h-7 w-10 items-center justify-center rounded-m nav-cta">
 						<Plus aria-hidden className="size-5" strokeWidth={2.5} />
 					</span>
 					{t("addReservation")}

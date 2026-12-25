@@ -56,6 +56,8 @@ export type TimelineProps = {
 	nowMs: number | null;
 	/** 15 分の幅 */
 	slotWidth: number;
+	/** 時刻の部分に使える幅が決まった・変わった */
+	onSpace?: (width: number) => void;
 	selectedId: string | null;
 	onOpen: (reservationId: string) => void;
 	/** 空いている所を押した。省くと押せない */
@@ -68,7 +70,7 @@ export type TimelineProps = {
 	) => void;
 };
 
-export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate, onMove }: TimelineProps) {
+export function Timeline({ state, nowMs, slotWidth, onSpace, selectedId, onOpen, onCreate, onMove }: TimelineProps) {
 	const t = useT(ledgerMessages);
 	const reasonText = useReasonText();
 	const ledger = useLedger();
@@ -100,6 +102,15 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 	const droppedRef = useRef<string | null>(null);
 	useMoveMotion(scrollRef, positions, `${state.serviceDate}:${slotWidth}:${axis.startMinute}`, droppedRef);
 	useStartPosition(scrollRef, axis, nowMs);
+	useLayoutEffect(() => {
+		const element = scrollRef.current;
+		if (!element || !onSpace) return;
+		const measure = () => onSpace(element.clientWidth - LABEL_WIDTH);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [onSpace]);
 	const onKeyDown = useCardKeys(scrollRef, positions, selectedId, {
 		labelWidth: LABEL_WIDTH,
 		headHeight: HEAD_HEIGHT,

@@ -20,7 +20,7 @@ import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatMinute } from "../../../lib/time";
 import { useLedgerDay, useNow } from "../../../offline";
-import { Button, ChipGroup, Dialog, EmptyState, LinkButton, List, ListRow } from "../../../ui";
+import { Button, ChipGroup, Dialog, EmptyState, LinkButton, List, ListRow, Slider } from "../../../ui";
 
 const HOUR = 60 * 60_000;
 
@@ -132,8 +132,7 @@ export default function FloorScreen() {
 						)
 					)}
 				</div>
-				<input
-					type="range"
+				<Slider
 					aria-label={t("at")}
 					aria-valuetext={formatMinute(minute)}
 					min={range.from}
@@ -141,7 +140,7 @@ export default function FloorScreen() {
 					step={state.settings.slotMinutes}
 					value={Math.min(range.to, Math.max(range.from, minute))}
 					onChange={(event) => setPicked({ date, minute: Number(event.target.value) })}
-					className="h-tap min-w-0 flex-1 accent-pick"
+					className="flex-1"
 				/>
 				{/* 件数は表示時刻の時点のもの。桁が変わっても、つまみの位置がずれない幅を取る */}
 				<p className="flex w-44 shrink-0 justify-end gap-3 text-note whitespace-nowrap text-ink-3 tabular-nums max-md:hidden">

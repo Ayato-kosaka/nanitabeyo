@@ -32,11 +32,7 @@ export default function WaitlistScreen() {
 			lead={isPhone ? undefined : t("lead")}
 			backTo={{ to: `/app/${store.id}/ledger${params.get("date") ? `?date=${date}` : ""}`, label: nav("ledger") }}
 			actions={
-				canAdd && (
-					<Button variant="primary" onClick={() => setAdding({})}>
-						{t(kind === "walk_in" ? "add" : "addCancellation")}
-					</Button>
-				)
+				canAdd && <Button onClick={() => setAdding({})}>{t(kind === "walk_in" ? "add" : "addCancellation")}</Button>
 			}
 			toolbar={
 				<div className="-ml-2.5 pb-2">

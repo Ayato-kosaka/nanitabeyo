@@ -31,11 +31,7 @@ export default function CoursesScreen() {
 	/** null = 閉じている、"new" = 足す、ほかは直すコースの id */
 	const [opened, setOpened] = useState<string | null>(null);
 	const list = courses.data;
-	const addButton = (
-		<Button variant="primary" onClick={() => setOpened("new")}>
-			{t("add")}
-		</Button>
-	);
+	const addButton = <Button onClick={() => setOpened("new")}>{t("add")}</Button>;
 	const editing = list?.courses.find((course) => course.id === opened) ?? null;
 	const groups = [
 		{ key: "selling", isActive: true },
@@ -50,7 +46,7 @@ export default function CoursesScreen() {
 			) : list.courses.length === 0 ? (
 				<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={addButton} />
 			) : (
-				<div className="max-w-[860px]">
+				<div className="flex flex-col gap-5">
 					{groups.map(({ key, isActive }) => {
 						const rows = list.courses.filter((course) => course.isActive === isActive);
 						if (rows.length === 0) return null;

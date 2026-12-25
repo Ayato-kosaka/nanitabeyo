@@ -1,4 +1,5 @@
 import { permissionFor } from "@shared/domain/ledger/commands";
+import { isBooked } from "@shared/domain/ledger/calendar";
 import { isFromMedia, minuteOf, reservationsOfDay } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { availableActions, type ReservationAction } from "@shared/domain/reservationStatus";
@@ -12,7 +13,7 @@ import { useUnsent, type UnsentKind } from "../../offline";
 import { actionMessages } from "../../offline/commandText";
 import { Button, EmptyState } from "../../ui";
 import { ledgerMessages, sourceMessages } from "./messages";
-import { cardClass, nameClass, visualStatusOf, type VisualStatus } from "./statusStyle";
+import { nameClass, tagClass, visualStatusOf, type VisualStatus } from "./statusStyle";
 import { tableNames } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
 import { useStatusText } from "./useStatusText";
@@ -34,6 +35,9 @@ export const listMessages = defineMessages(
 		emptyDay: "この日の予約はありません",
 		emptyDayBody: "電話で受けた予約は「予約を登録する」から登録できます。",
 		periodTotal: "{groups}組 {covers}名",
+		apart: "（ほか{parts}）",
+		apartHold: "仮予約 {total}",
+		apartGone: "キャンセル {total}",
 		otherHours: "営業時間外",
 		list: "予約の一覧",
 		openOf: "{name}の詳細を表示する",
@@ -45,6 +49,10 @@ export const listMessages = defineMessages(
 		done: "Left",
 		gone: "Cancelled",
 		search: "Name, phone, code",
+		periodTotal: "{groups} groups, {covers} guests",
+		apart: " (plus {parts})",
+		apartHold: "on hold {total}",
+		apartGone: "cancelled {total}",
 	},
 );
 
@@ -69,7 +77,11 @@ const FILTER_OF: Record<ListFilter, readonly Reservation["status"][]> = {
 export function countByFilter(state: LedgerState): Record<ListFilter, number> {
 	const rows = reservationsOfDay(state);
 	return Object.fromEntries(
-		LIST_FILTERS.map((key) => [key, rows.filter((row) => FILTER_OF[key].includes(row.status)).length]),
+		LIST_FILTERS.map((key) => [
+			key,
+			// 仮予約は一覧には出すが、予約の件数には数えない（題の横の組数・ホーム・カレンダーと同じ数え方）
+			rows.filter((row) => FILTER_OF[key].includes(row.status) && (key === "all" || row.status !== "hold")).length,
+		]),
 	) as Record<ListFilter, number>;
 }
 
@@ -147,6 +159,20 @@ export function ReservationList({
 			/>
 		);
 	}
+	const countOf = (rows: readonly Reservation[]) =>
+		t("periodTotal", { groups: rows.length, covers: rows.reduce((sum, row) => sum + row.partySize, 0) });
+	/** 予約の組数と人数。仮予約とキャンセルは、行には出すが合計に含めず、括弧の中に分けて書く */
+	const totalOf = (rows: readonly Reservation[]) => {
+		const booked = rows.filter((row) => isBooked(row.status));
+		if (booked.length === 0) return countOf(rows);
+		const hold = rows.filter((row) => row.status === "hold");
+		const gone = rows.filter((row) => row.status === "cancelled" || row.status === "no_show");
+		const parts = [
+			hold.length > 0 && t("apartHold", { total: countOf(hold) }),
+			gone.length > 0 && t("apartGone", { total: countOf(gone) }),
+		].filter(Boolean);
+		return countOf(booked) + (parts.length > 0 ? t("apart", { parts: parts.join("・") }) : "");
+	};
 	const quickOf = (row: Reservation): ReservationAction | null => {
 		const action = QUICK[row.status];
 		if (!action || !canPress(permissionFor({ type: "reservation.action", id: row.id, action }))) return null;
@@ -165,12 +191,7 @@ export function ReservationList({
 				<section key={`${group.key}:${index}`} aria-label={group.title}>
 					<h2 className="sticky top-0 z-10 flex h-9 items-center gap-3 border-b border-line bg-surface-2 px-4 text-note font-bold">
 						{group.title}
-						<span className="font-normal text-ink-3">
-							{t("periodTotal", {
-								groups: group.rows.length,
-								covers: group.rows.reduce((sum, row) => sum + row.partySize, 0),
-							})}
-						</span>
+						<span className="font-normal text-ink-3">{totalOf(group.rows)}</span>
 					</h2>
 					<ul>
 						{group.rows.map((row) => (
@@ -296,12 +317,12 @@ const Row = memo(function Row({
 	);
 });
 
-/** 状態の札。台帳の札と同じ地・枠・文字 */
+/** ステータスのラベル。ほかのラベル（ui/Badge）と同じ高さと角丸 */
 export const StatusTag = ({ status, text }: { status: VisualStatus; text: string }) => (
 	<span
 		className={cx(
-			"inline-block rounded-s border-[1.5px] px-1.5 text-sub leading-[1.6] font-bold whitespace-nowrap",
-			cardClass[status],
+			"inline-flex min-h-[22px] items-center rounded-s px-2 text-sub whitespace-nowrap",
+			tagClass[status],
 			nameClass(status),
 		)}>
 		{text}

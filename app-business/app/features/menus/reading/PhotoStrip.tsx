@@ -7,15 +7,7 @@ import { readingMessages } from "./messages";
 import type { Reading } from "./useReading";
 
 /** 写真を選ぶボタン。スマートフォンでは、そのままカメラも選べる */
-export function PickButton({
-	reading,
-	isPrimary,
-	children,
-}: {
-	reading: Reading;
-	isPrimary?: boolean;
-	children: ReactNode;
-}) {
+export function PickButton({ reading, children }: { reading: Reading; children: ReactNode }) {
 	const t = useT(readingMessages);
 	const input = useRef<HTMLInputElement>(null);
 	if (reading.photos.length >= MAX_READING_PHOTOS) return null;
@@ -34,10 +26,7 @@ export function PickButton({
 					event.target.value = "";
 				}}
 			/>
-			<Button
-				variant={isPrimary ? "primary" : "secondary"}
-				icon={<ImagePlus aria-hidden className="size-5" />}
-				onClick={() => input.current?.click()}>
+			<Button icon={<ImagePlus aria-hidden className="size-5" />} onClick={() => input.current?.click()}>
 				{children}
 			</Button>
 		</>

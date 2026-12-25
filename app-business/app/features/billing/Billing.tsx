@@ -157,9 +157,7 @@ function DueNotice({
 				action={
 					canPay && (
 						<span className="flex flex-wrap gap-2 pt-1">
-							<Button variant="primary" onClick={onChangeCard}>
-								{due.problem === "no_card" ? t("addCard") : t("changeCard")}
-							</Button>
+							<Button onClick={onChangeCard}>{due.problem === "no_card" ? t("addCard") : t("changeCard")}</Button>
 							{due.problem !== "no_card" && (
 								<Button isBusy={isBusy} onClick={() => void pay()}>
 									{t("payNow")}

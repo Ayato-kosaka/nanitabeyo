@@ -116,12 +116,8 @@ const inOrder = <T extends object>(row: T): T =>
 const MAX_RULE_PARTY = 99;
 /** フロア図の 1 マス。8 列並べても、ノートパソコンの画面に収まる */
 const CELL = { width: 140, height: 110 };
-/** 卓の大きさ。中の 3 行が読めて、人数の違いも分かるように */
-function sizeOf({ shape, maxParty }: TableInput): { width: number; height: number } {
-	if (shape === "counter") return { width: 130, height: 70 };
-	if (maxParty <= 2) return { width: 100, height: 70 };
-	return maxParty <= 6 ? { width: 110, height: 80 } : { width: 130, height: 90 };
-}
+/** 卓の大きさ。中の 3 行が読める大きさで統一し、フロア図の列の左端をそろえる */
+const TABLE = { width: 116, height: 84 };
 
 function shopOf(input: ShopInput): Shop {
 	const { key } = input;
@@ -143,7 +139,7 @@ function shopOf(input: ShopInput): Shop {
 	}));
 	const tables: LedgerTable[] = input.areas.flatMap((area) => {
 		return area.tables.map(({ seatTypeId, ...table }, index) => {
-			const { width, height } = sizeOf(table);
+			const { width, height } = TABLE;
 			const [column, row] = [index % area.columns, Math.floor(index / area.columns)];
 			return inOrder({
 				id: id(`table:${table.name}`),

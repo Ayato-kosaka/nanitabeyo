@@ -17,6 +17,7 @@ import {
 	Dialog,
 	EmptyState,
 	ErrorState,
+	FRAME,
 	LinkButton,
 	Notice,
 	Page,
@@ -53,14 +54,7 @@ export default function PhotosScreen() {
 		<Page
 			title={t("title")}
 			lead={t("lead")}
-			actions={
-				canAdd &&
-				all.length > 0 && (
-					<Button variant="primary" onClick={() => setAdding([])}>
-						{t("add")}
-					</Button>
-				)
-			}>
+			actions={canAdd && all.length > 0 && <Button onClick={() => setAdding([])}>{t("add")}</Button>}>
 			{photos.error && !list ? (
 				<ErrorState error={photos.error} onRetry={() => void photos.refetch()} />
 			) : !list ? (
@@ -88,11 +82,7 @@ export default function PhotosScreen() {
 						<EmptyState
 							title={t("emptyTitle")}
 							body={t("emptyBody")}
-							action={
-								<Button variant="primary" onClick={() => setAdding([])}>
-									{t("add")}
-								</Button>
-							}
+							action={<Button onClick={() => setAdding([])}>{t("add")}</Button>}
 						/>
 					) : isOrdering ? (
 						<ReorderPhotos photos={all} onReorder={photos.reorder} onDone={() => setIsOrdering(false)} />
@@ -189,7 +179,9 @@ function Cover({
 		if (focal && (await photos.send("PATCH", `/photos/${shown.id}`, { focal })).ok) setFocal(null);
 	};
 	return (
-		<section aria-label={t("cover")} className="flex flex-wrap items-center gap-x-6 gap-y-3">
+		<section
+			aria-label={t("cover")}
+			className={cx(FRAME, "flex flex-wrap items-center gap-x-6 gap-y-3 px-[18px] py-4 max-md:px-4")}>
 			<StorePicture image={shown.image} size="full" className="aspect-video w-full max-w-[448px] rounded-m" />
 			<div className="flex max-w-[384px] flex-col items-start gap-1">
 				<h2 className="text-section font-bold">{t("cover")}</h2>

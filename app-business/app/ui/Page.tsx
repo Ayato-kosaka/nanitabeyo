@@ -7,7 +7,7 @@ import { Button } from "./Button";
 import { DemoBadge } from "./Feedback";
 import { ConfirmDialog } from "./Overlay";
 import { uiMessages } from "./messages";
-import { SurfaceContext, usePageFrame, type PageFrame } from "./surface";
+import { FormPageContext, SurfaceContext, usePageFrame, type PageFrame } from "./surface";
 
 /**
  * 管理画面の 1 枚の骨組み。台帳以外の全画面がこれを使う（題の位置・余白・幅を画面ごとに決めない）。
@@ -42,7 +42,7 @@ export function Page({
 	updated?: string;
 	/** 本物につながっていない画面 */
 	isDemo?: boolean;
-	/** form = 入力の画面（640）、wide = 一覧と表 */
+	/** form = 入力の画面（面の中を、見出しと入力の 2 列に分ける）、wide = 一覧と表。どちらも本文の幅は同じ */
 	width?: "form" | "wide";
 	/** 題の下の行（タブ・絞り込み） */
 	toolbar?: ReactNode;
@@ -91,9 +91,9 @@ export function Page({
 			{frame?.tabs}
 			{toolbar && <div className="pb-4 empty:hidden">{toolbar}</div>}
 			<SurfaceContext value="page">
-				<div className={cx("flex w-full min-w-0 flex-1 flex-col gap-5", width === "form" && "lg:max-w-[672px]")}>
-					{children}
-				</div>
+				<FormPageContext value={width === "form"}>
+					<div className="flex w-full min-w-0 flex-1 flex-col gap-5">{children}</div>
+				</FormPageContext>
 			</SurfaceContext>
 		</div>
 	);

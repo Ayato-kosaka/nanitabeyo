@@ -19,6 +19,7 @@ export { PinPad } from "./PinPad";
 export { Combobox, SearchField, useDebounced, type ComboboxItem } from "./Search";
 export { Suggestion } from "./Suggestion";
 export { FRAME, PageFrameContext, SurfaceContext, useSurface, type Crumb, type PageFrame } from "./surface";
+export { Slider } from "./Slider";
 export { Stepper } from "./Stepper";
 export { LinkTabs, Tabs, type TabItem } from "./Tabs";
 export { Table, type Column, type Sort } from "./Table";

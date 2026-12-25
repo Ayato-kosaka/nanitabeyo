@@ -9,9 +9,11 @@ import {
 	ChipGroup,
 	EmptyState,
 	ErrorState,
+	FilterBar,
 	IconButton,
 	Menu,
 	Page,
+	Panel,
 	SearchField,
 	Select,
 	SkeletonRows,
@@ -72,6 +74,11 @@ export function GuestListView() {
 	const first = list.data?.pages[0];
 	const isFiltered = q !== "" || filter !== null || tag !== null;
 	const total = first?.total ?? 0;
+	const moreButton = (
+		<Button className="mx-auto" isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+			{t("more")}
+		</Button>
+	);
 	return (
 		<Page
 			title={t("title")}
@@ -107,11 +114,35 @@ export function GuestListView() {
 					)}
 				</>
 			}>
-			<div className="flex flex-col gap-4">
-				<SearchField label={t("search")} value={text} onChange={setText} className="max-w-[560px]" />
+			<div className="flex flex-col gap-3">
+				<FilterBar className="px-3 py-2">
+					<SearchField label={t("search")} value={text} onChange={setText} className="min-w-[min(100%,20rem)] flex-1" />
+					{!isComparing && (
+						<div className="flex gap-2 max-md:w-full max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1">
+							{first && first.tags.length > 0 && (
+								<Select
+									aria-label={t("tag")}
+									value={tag ?? ""}
+									onChange={(next) => change({ tag: next || null })}
+									options={[
+										{ value: "", label: t("allTags") },
+										...first.tags.map((value) => ({ value, label: value })),
+									]}
+								/>
+							)}
+							<Select
+								aria-label={t("sort")}
+								value={sort}
+								onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
+								options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
+							/>
+						</div>
+					)}
+				</FilterBar>
 				<div className="-mx-gutter overflow-x-auto px-gutter">
 					<ChipGroup<GuestFilter | "all">
 						label={t("filter")}
+						look="filter"
 						className="max-md:flex-nowrap!"
 						value={filter ?? "all"}
 						onChange={(next) => change({ filter: next === "all" ? null : next })}
@@ -122,30 +153,6 @@ export function GuestListView() {
 					<DuplicateGroups />
 				) : (
 					<>
-						<div className="flex flex-wrap items-center justify-between gap-3">
-							<p aria-live="polite" className="text-body text-ink-3">
-								{first && t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
-							</p>
-							<div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-								{first && first.tags.length > 0 && (
-									<Select
-										aria-label={t("tag")}
-										value={tag ?? ""}
-										onChange={(next) => change({ tag: next || null })}
-										options={[
-											{ value: "", label: t("allTags") },
-											...first.tags.map((value) => ({ value, label: value })),
-										]}
-									/>
-								)}
-								<Select
-									aria-label={t("sort")}
-									value={sort}
-									onChange={(next) => change({ sort: next === "last_visit" ? null : next })}
-									options={GUEST_SORTS.map((value) => ({ value, label: sortName(value) }))}
-								/>
-							</div>
-						</div>
 						{list.isPending ? (
 							<SkeletonRows />
 						) : !list.data ? (
@@ -169,7 +176,15 @@ export function GuestListView() {
 								<EmptyState title={t("empty")} body={t("emptyBody")} />
 							)
 						) : (
-							<div className={list.isPlaceholderData ? "opacity-60" : undefined}>
+							<Panel
+								title={filter ? filterName(filter) : t("title")}
+								description={
+									<span aria-live="polite">
+										{t(total >= COUNT_LIMIT ? "totalOver" : "total", { n: total.toLocaleString() })}
+									</span>
+								}
+								className={list.isPlaceholderData ? "opacity-60" : undefined}
+								footer={list.hasNextPage && moreButton}>
 								<Table<GuestCard>
 									caption={t("title")}
 									rows={guests}
@@ -219,14 +234,7 @@ export function GuestListView() {
 										},
 									]}
 								/>
-								{list.hasNextPage && (
-									<div className="flex justify-center pt-4">
-										<Button isBusy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-											{t("more")}
-										</Button>
-									</div>
-								)}
-							</div>
+							</Panel>
 						)}
 					</>
 				)}

@@ -37,11 +37,7 @@ function Groups({ organization }: { organization: Organization }) {
 	if (groups.isPending) return <SkeletonRows />;
 	if (!groups.data) return <ErrorState error={groups.error} onRetry={() => void groups.refetch()} />;
 	const nameOf = new Map(organization.stores.map((store) => [store.id, store.name]));
-	const add = (
-		<Button variant="primary" onClick={() => setOpened("new")}>
-			{t("addGroup")}
-		</Button>
-	);
+	const add = <Button onClick={() => setOpened("new")}>{t("addGroup")}</Button>;
 	return (
 		<>
 			{groups.data.length === 0 ? (

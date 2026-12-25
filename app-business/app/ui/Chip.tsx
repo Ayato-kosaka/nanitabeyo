@@ -11,6 +11,14 @@ const chip = cx(
 	"disabled:border-line disabled:bg-surface-2 disabled:text-ink-disabled",
 );
 
+/** 一覧の絞り込み。入力欄やボタンと見分けられるように、枠を付けず灰の地にする。選択中だけ青にする */
+const soft = cx(
+	"inline-flex min-h-control-s items-center justify-center rounded-m bg-surface-2 px-3 text-data font-medium text-ink-2 whitespace-nowrap",
+	"hover-fine:bg-line",
+	"data-[state=on]:bg-link data-[state=on]:font-bold data-[state=on]:text-on-link",
+	"disabled:text-ink-disabled",
+);
+
 /** 1 つだけ選ぶ（席の種類・時間帯など） */
 export function ChipGroup<T extends string>({
 	label,
@@ -18,12 +26,15 @@ export function ChipGroup<T extends string>({
 	value,
 	onChange,
 	className,
+	look = "field",
 }: {
 	label: string;
 	options: readonly Option<T>[];
 	value: T | null;
 	onChange: (value: T) => void;
 	className?: string;
+	/** field = 入力の項目（枠つき）、filter = 一覧の絞り込み（枠なし） */
+	look?: "field" | "filter";
 }) {
 	return (
 		<ToggleGroup.Root
@@ -39,7 +50,7 @@ export function ChipGroup<T extends string>({
 					value={option.value}
 					disabled={option.disabledReason !== undefined}
 					title={option.disabledReason}
-					className={chip}>
+					className={look === "filter" ? soft : chip}>
 					{option.label}
 				</ToggleGroup.Item>
 			))}

@@ -46,9 +46,7 @@ export function CouponsView() {
 	const write = useCouponWrite();
 	const [opened, setOpened] = useState<Opened | null>(null);
 	const createButton = list && (
-		<Button variant="primary" onClick={() => setOpened({ coupon: null, draft: newDraft(list.today) })}>
-			{t("create")}
-		</Button>
+		<Button onClick={() => setOpened({ coupon: null, draft: newDraft(list.today) })}>{t("create")}</Button>
 	);
 	const verify = link("verify");
 	const reception = link("settings/reception");

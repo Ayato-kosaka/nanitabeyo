@@ -64,9 +64,7 @@ export default function ChooseStoreScreen() {
 						body={t("emptyBody")}
 						action={
 							<div className="flex flex-col gap-2">
-								<LinkButton variant="primary" to="/app/start">
-									{t("register")}
-								</LinkButton>
+								<LinkButton to="/app/start">{t("register")}</LinkButton>
 								<LinkButton variant="quiet" to="/app/demo/ledger">
 									{t("tryDemo")}
 								</LinkButton>

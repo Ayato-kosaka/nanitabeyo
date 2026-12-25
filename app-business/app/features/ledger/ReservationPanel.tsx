@@ -382,7 +382,8 @@ export function ReservationActions({
 				<Button
 					key={key}
 					size="l"
-					variant={index === 0 ? "primary" : "secondary"}
+					// 台帳の «予約を登録する» と並ぶ。主ボタンの色は 1 画面に 1 か所だけにする
+					variant={index === 0 ? "action" : "secondary"}
 					className="flex-1"
 					onClick={() => press(key)}>
 					{action(key)}
