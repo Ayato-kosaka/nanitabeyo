@@ -1,3 +1,4 @@
+import { IS_STORE_AD_TERMS_PUBLISHED, STORE_AD_TERMS } from "@shared/domain/ads/storeTerms";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Button, Checkbox, Dialog } from "../../ui";
@@ -35,6 +36,7 @@ export function SubmitDialog({
 					{TERMS.map((term) => (
 						<li key={term}>{t(term)}</li>
 					))}
+					{IS_STORE_AD_TERMS_PUBLISHED && STORE_AD_TERMS.map((term) => <li key={term}>{term}</li>)}
 				</ul>
 			</section>
 			<div>

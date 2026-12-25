@@ -11,6 +11,7 @@ import {
 	type Outcome,
 	type RewardRule,
 } from "../rewards";
+import { IS_STORE_AD_TERMS_PUBLISHED, STORE_AD_TERMS } from "../storeTerms";
 
 const rule: RewardRule = {
 	creatorRateBp: 7000,
@@ -258,4 +259,11 @@ test("案内文で、評価・文言・修正・ハッシュタグを条件に�
 	assert.deepEqual(demandsIn("「美味しい」と書いてください。悪い感想は控えてください"), ["praise"]);
 	assert.deepEqual(demandsIn("季節の鍋を始めました。率直な感想をお待ちしています"), []);
 	assert.deepEqual(demandsIn(null), []);
+});
+
+test("店舗向けの利用条件の案文: 法務の確認が済むまで表示しない。再配分・返金・中止の扱いを含み、率と金額を固定しない", () => {
+	assert.equal(IS_STORE_AD_TERMS_PUBLISHED, false);
+	const text = STORE_AD_TERMS.join("\n");
+	for (const word of ["再配分", "返金", "中止", "「PR」", "禁止"]) assert.ok(text.includes(word), word);
+	assert.doesNotMatch(text, /\d+(?:\.\d+)?\s?[%円]/);
 });
