@@ -841,7 +841,7 @@
 				"title": "Infos sur le restaurant"
 			},
 			"conditions": "Voir les conditions",
-			"moreBenefits": "+{{n}} autres",
+			"moreBenefits": "{{n}} de plus",
 			"dishes": {
 				"title": "Plats de ce restaurant",
 				"count": "{{n}}",
