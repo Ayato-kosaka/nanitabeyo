@@ -20,7 +20,7 @@ import { StoreAvailabilityService } from './store-availability.service';
     StoreAvailabilityService,
     HandoverNotesService,
   ],
-  exports: [ReservationsService],
+  exports: [ReservationsService, StoreAvailabilityService],
 })
 export class BookingModule implements OnModuleInit {
   constructor(

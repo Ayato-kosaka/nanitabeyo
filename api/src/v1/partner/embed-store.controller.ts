@@ -1,5 +1,8 @@
-import { Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import {
+  type DeclinedRecord,
+  type RecordDeclinedInput,
+  recordDeclinedInput,
   type ReservationDetail,
   reservationEventsInput,
   type ReservationHistory,
@@ -37,6 +40,7 @@ import {
 } from '../../core/business';
 import { LedgerReader } from '../../core/ledger';
 import { ReservationsService } from '../business/booking/reservations.service';
+import { StoreAvailabilityService } from '../business/booking/store-availability.service';
 import { GuestChangesService } from '../business/guests/guest-changes.service';
 import { GuestsService } from '../business/guests/guests.service';
 import { CalendarService } from '../business/ledger/calendar.service';
@@ -54,6 +58,7 @@ export class EmbedStoreController {
     private readonly ledger: LedgerService,
     private readonly calendars: CalendarService,
     private readonly bookings: ReservationsService,
+    private readonly availability: StoreAvailabilityService,
     private readonly guests: GuestsService,
     private readonly guestChanges: GuestChangesService,
   ) {}
@@ -114,6 +119,27 @@ export class EmbedStoreController {
     page: z.output<typeof reservationEventsInput>,
   ): Promise<ReservationHistory> {
     return this.bookings.events(store, id, page);
+  }
+
+  /** #2303 予約の登録画面から記録する、お断り */
+  @Post('declined-requests')
+  @HttpCode(200)
+  @EmbedRoute('reservation:write')
+  recordDeclined(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(recordDeclinedInput) input: RecordDeclinedInput,
+  ): Promise<DeclinedRecord> {
+    return this.availability.recordDeclined(store, input);
+  }
+
+  @Delete('declined-requests/:id')
+  @HttpCode(204)
+  @EmbedRoute('reservation:write')
+  cancelDeclined(
+    @CurrentStore() store: StoreContext,
+    @IdParam('id') id: string,
+  ): Promise<void> {
+    return this.availability.cancelDeclined(store, id);
   }
 
   @Get('guests/lookup')

@@ -9,8 +9,8 @@ import type {
   RecordDeclinedInput,
   StoreAvailability,
 } from '@shared/contracts/booking';
-import { FULL_REASONS } from '@shared/domain/analytics';
 import { planMoveMany } from '@shared/domain/ledger/bulk';
+import { declinedReasonOf } from '@shared/domain/ledger/declined';
 import { judgePlacement } from '@shared/domain/ledger/select';
 import type { LedgerState } from '@shared/domain/ledger/types';
 import { toInstant } from '@shared/domain/serviceDate';
@@ -110,16 +110,17 @@ export class StoreAvailabilityService {
 
   // ---- 断った数 ----
 
-  /**
-   * 理由は画面に聞かず、そのときの台帳から決める。
-   * 台帳では空きがある（席種やコースのご希望に合わなかった）ときは、«満席» に数える
-   */
+  /** 理由は画面に聞かず、そのときの台帳から決める */
   async recordDeclined(
     { storeId }: StoreContext,
     { id, date, minute, partySize, source }: RecordDeclinedInput,
   ): Promise<DeclinedRecord> {
     const state = await this.readDay(storeId, date);
-    const reason = judgeAt(state, minute, { partySize }).reason ?? 'full';
+    const { reason, isFull } = declinedReasonOf(
+      state,
+      { minute, partySize },
+      Date.now(),
+    );
     await this.declinedRequests.recordByStaff(id, {
       storeId,
       serviceDate: date,
@@ -129,7 +130,7 @@ export class StoreAvailabilityService {
       reason,
       alternatives: null,
     });
-    return { id, reason, isFull: isFullReason(reason) };
+    return { id, reason, isFull };
   }
 
   async cancelDeclined({ storeId }: StoreContext, id: string): Promise<void> {
@@ -206,9 +207,6 @@ export class StoreAvailabilityService {
     return state;
   }
 }
-
-const isFullReason = (reason: string) =>
-  (FULL_REASONS as readonly string[]).includes(reason);
 
 const judgeAt = (
   state: LedgerState,

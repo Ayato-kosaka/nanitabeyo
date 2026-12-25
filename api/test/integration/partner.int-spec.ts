@@ -767,6 +767,37 @@ describe('POS の画面の中の台帳', () => {
     expect(JSON.stringify(rows)).not.toContain('0000');
   });
 
+  it('お断りを記録して取り消せる。見るだけの役割では記録できない（#2303）', async () => {
+    const id = randomUUID();
+    const input = {
+      id,
+      date: DATE,
+      minute: 19 * 60,
+      partySize: 4,
+      source: 'phone',
+    };
+    const count = () =>
+      api.db.declined_requests.count({
+        where: { request_id: id, store_id: store.storeId },
+      });
+    const viewer = await open({ actor: { role: 'unknown' } });
+    const refused = await viewer.call(
+      'post',
+      viewer.path('/declined-requests'),
+      input,
+    );
+    expect(refused.code).toBe('PERMISSION_DENIED');
+    expect(await count()).toBe(0);
+    const { call, path } = await open();
+    const recorded = await call('post', path('/declined-requests'), input);
+    expect(recorded).toMatchObject({ status: 200, data: { id } });
+    expect(await count()).toBe(1);
+    expect(
+      (await call('delete', path(`/declined-requests/${id}`))).status,
+    ).toBe(204);
+    expect(await count()).toBe(0);
+  });
+
   it('知らない役割は見るだけで、ほかの店舗・店舗向けの API は開けない', async () => {
     const { call, path, session } = await open({ actor: { role: 'unknown' } });
     expect(session.store.permissions).not.toContain('reservation:write');
