@@ -81,7 +81,7 @@ export class StoreAvailabilityService {
     const store = await this.stores.ofReservation(this.transaction.db, storeId);
     const found = await this.availability.alternatives(
       store,
-      state,
+      { state, slots: result.slots },
       minute,
       party,
       options,

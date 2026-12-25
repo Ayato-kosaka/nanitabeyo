@@ -84,7 +84,7 @@ export type PlacementResult =
 export type SeatingLimits = {
 	/** 1 件入れるために動かしてよい予約の数 */
 	maxMoves: number;
-	/** 調べる席の数の上限。超えたら «入らない» ではなく «調べ切れなかった» を返す */
+	/** 調べる席と、カウンターから退いてもらう組み合わせの数の上限。超えたら «入らない» ではなく «調べ切れなかった» を返す */
 	maxSteps: number;
 };
 
@@ -96,6 +96,7 @@ export type SeatingLimits = {
  * #2298 【性能】手数の上限は、入る時刻を «調べ切れなかった» と答えないための値。混む日の模擬データで
  * すべての席を調べ終えるまでの手数は、60 卓で最大 7,000、100 卓で 19,000、150 卓で 32,000 だった。
  * 100,000 は 150 卓の約 3 倍で、上限に達するのは応答が 1 秒に近づく規模（300 卓前後）だけになる。
+ * カウンターから退いてもらう組み合わせは、500 席・同時に 150 組でも 11,000 通りで、上限の中に収まる。
  */
 export const DEFAULT_SEATING_LIMITS: SeatingLimits = { maxMoves: 2, maxSteps: 100_000 };
 
@@ -153,7 +154,12 @@ type Candidate = {
 	gapMs: number;
 	/** 同じ時間にその席を使っている予約 */
 	occupants: readonly Item[];
+	/** 席数で数える席だけ。だれかが座り始める時刻ごとの、座っている人数 */
+	crowd: readonly Crowd[];
+	/** 席数で数える席だけ。退いてもらう組み合わせを、動かせる数ごとに覚えておく（departuresFromShared） */
+	departures: Map<string, readonly Item[][]>;
 };
+type Crowd = { atMs: number; seats: number };
 type Candidates = {
 	/** 使う順 */
 	all: readonly Candidate[];
@@ -373,41 +379,37 @@ export class SeatingPlan {
 	/**
 	 * #2298 【設計】カウンターは席数で数えるので、足りない席数が空く «最も少ない組» を選ぶ。退いた組は
 	 * テーブル席だけを探す（candidatesOf）。カウンターの中の移動は、空く席数が変わらないため行わない。
+	 *
+	 * 【性能】座っている人数は席ごとに 1 度だけ数え（crowd）、組み合わせは席が足りない時刻だけで判定する。
+	 * 席数の多いカウンターには同じ時間に数十組が座るので、組み合わせごとに全員を数え直すと、1 日ぶんの空席の
+	 * 一覧に 1 秒を超える。調べた組み合わせも手数に数え、探索の上限で止まるようにする。
 	 */
 	departuresFromShared(
 		item: Item,
-		{ option, occupants }: Candidate,
+		candidate: Candidate,
 		movesLeft: number,
 		trial: Trial,
 		canMove: (other: Item) => boolean,
 	): readonly Item[][] {
-		const staying = occupants.filter((other) => !trial.lifted.has(other.id));
-		const settled: Item[] = [];
-		for (const { item: other, tableIds } of trial.seated.values()) {
-			if (overlaps(other, item) && tableIds.includes(option.tableIds[0])) settled.push(other);
-		}
-		const fits = (leaving: readonly Item[]) => {
-			const others = leaving.length === 0 ? staying : staying.filter((other) => !leaving.includes(other));
-			return peakSeats([...others, ...settled], item) + item.partySize <= option.maxParty;
-		};
-		if (fits([])) return [[]];
-		if (movesLeft === 0) return [];
-		const movable = staying
-			.filter(canMove)
-			.sort((a, b) => a.partySize - b.partySize || a.startMs - b.startMs || compare(a.id, b.id));
-		const found: Item[][] = [];
-		const choose = (from: number, chosen: readonly Item[]) => {
-			for (let i = from; i < movable.length; i++) {
-				const leaving = [...chosen, movable[i]];
-				if (fits(leaving)) {
-					// 1 組少なくても足りる組み合わせは、少ないほうだけを調べる
-					const isMinimal = leaving.every((other) => !fits(leaving.filter((one) => one !== other)));
-					if (isMinimal) found.push(leaving.sort(byFewestOptions));
-				} else if (leaving.length < movesLeft) choose(i + 1, leaving);
-			}
-		};
-		choose(0, []);
-		return found.sort((a, b) => a.length - b.length);
+		const { option, departures } = candidate;
+		const isHere = ({ item: other, tableIds }: { item: Item; tableIds: readonly string[] }) =>
+			tableIds.includes(option.tableIds[0]) && overlaps(other, item);
+		const settled = [...trial.seated.values()].filter(isHere).map(({ item: other }) => other);
+		const lifted = [...trial.lifted].flatMap((id) => {
+			const from = id === item.id ? undefined : this.placed.get(id);
+			return from && isHere(from) ? [from.item] : [];
+		});
+		// この探索でだれもこの席を出入りしていなければ、答えは前に調べたときと同じ
+		const isUntouched = settled.length === 0 && lifted.length === 0;
+		const key = `${movesLeft}|${trial.movesReluctant}`;
+		const known = isUntouched ? departures.get(key) : undefined;
+		if (known) return known;
+		const shortages = shortagesOf(candidate, option.maxParty - item.partySize, item, { settled, lifted });
+		const movable =
+			movesLeft === 0 ? [] : candidate.occupants.filter((other) => !lifted.includes(other) && canMove(other));
+		const found = shortages.length === 0 ? [[]] : leastDepartures(movable, shortages, movesLeft, trial);
+		if (isUntouched && trial.steps > 0) departures.set(key, found);
+		return found;
 	}
 
 	/**
@@ -429,7 +431,8 @@ export class SeatingPlan {
 			if (option.tableIds.some((id) => closed.has(id))) continue;
 			const occupants = this.occupantsOf(option, item);
 			if (!option.isShared && occupants.some((other) => other.isFixed)) continue;
-			all.push({ option, rank, gapMs: this.gapOf(option, item), occupants });
+			const crowd = option.isShared ? crowdOf(occupants, item) : [];
+			all.push({ option, rank, gapMs: this.gapOf(option, item), occupants, crowd, departures: new Map() });
 		}
 		all.sort(inOrder);
 		const byOccupant = new Map<string, Candidate[]>();
@@ -560,14 +563,66 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** 大きい組ほど行き先が少ないので、先に決める */
 const byFewestOptions = (a: Item, b: Item) => b.partySize - a.partySize || a.startMs - b.startMs || compare(a.id, b.id);
 
-/** その時間帯の中で、同時に座っている人数の最大 */
-function peakSeats(occupants: readonly Item[], within: { startMs: number; endMs: number }): number {
-	const starts = [within.startMs, ...occupants.map((o) => o.startMs).filter((ms) => ms > within.startMs)];
-	let peak = 0;
-	for (const at of starts) {
-		let seats = 0;
-		for (const o of occupants) if (o.startMs <= at && at < o.endMs) seats += o.partySize;
-		if (seats > peak) peak = seats;
-	}
-	return peak;
+/** その時間帯の中で、だれかが座り始める時刻ごとの人数。人数が増えるのはその時刻だけなので、間の時刻は見ない */
+function crowdOf(occupants: readonly Item[], within: { startMs: number; endMs: number }): Crowd[] {
+	const starts = new Set([within.startMs, ...occupants.map((o) => o.startMs).filter((ms) => ms > within.startMs)]);
+	return [...starts].map((atMs) => ({ atMs, seats: seatsAt(occupants, atMs) }));
+}
+
+/** この探索で出入りした組も数えて、座っている人数が room を超える時刻と、超える人数 */
+function shortagesOf(
+	{ crowd, occupants }: Candidate,
+	room: number,
+	within: { startMs: number },
+	{ settled, lifted }: { settled: readonly Item[]; lifted: readonly Item[] },
+): Crowd[] {
+	const added = settled
+		.map(({ startMs }) => startMs)
+		.filter((ms) => ms > within.startMs && !crowd.some(({ atMs }) => atMs === ms))
+		.map((atMs) => ({ atMs, seats: seatsAt(occupants, atMs) }));
+	return [...crowd, ...added]
+		.map(({ atMs, seats }) => ({ atMs, seats: seats + seatsAt(settled, atMs) - seatsAt(lifted, atMs) - room }))
+		.filter(({ seats }) => seats > 0);
+}
+
+/** 席数で数える席から «退けば足りる最も少ない組» を、少ない順に並べたもの */
+function leastDepartures(
+	occupants: readonly Item[],
+	shortages: readonly Crowd[],
+	movesLeft: number,
+	trial: Trial,
+): readonly Item[][] {
+	// 席が足りない時刻に座っていない組は、退いても席が増えない
+	const movable = occupants
+		.map((other) => ({ other, frees: shortages.map(({ atMs }) => seatsAt([other], atMs)) }))
+		.filter(({ frees }) => frees.some((seats) => seats > 0))
+		.sort(({ other: a }, { other: b }) => a.partySize - b.partySize || a.startMs - b.startMs || compare(a.id, b.id));
+	const most = shortages.map((_, at) => movable.reduce((max, { frees }) => Math.max(max, frees[at]), 0));
+	const found: Item[][] = [];
+	type Mover = (typeof movable)[number];
+	const missing = (leaving: readonly Mover[], at: number) =>
+		leaving.reduce((seats, { frees }) => seats - frees[at], shortages[at].seats);
+	const fits = (leaving: readonly Mover[]) => shortages.every((_, at) => missing(leaving, at) <= 0);
+	const choose = (from: number, chosen: readonly Mover[]) => {
+		// 残りの組数だけ «最も多く空く組» が退いても足りない時刻があれば、どの組み合わせでも入らない
+		const rest = movesLeft - chosen.length;
+		if (shortages.some((_, at) => missing(chosen, at) > most[at] * rest)) return;
+		for (let i = from; i < movable.length; i++) {
+			if (trial.steps-- <= 0) return;
+			const leaving = [...chosen, movable[i]];
+			if (fits(leaving)) {
+				// 1 組少なくても足りる組み合わせは、少ないほうだけを調べる
+				const isMinimal = leaving.every((mover) => !fits(leaving.filter((one) => one !== mover)));
+				if (isMinimal) found.push(leaving.map(({ other }) => other).sort(byFewestOptions));
+			} else if (leaving.length < movesLeft) choose(i + 1, leaving);
+		}
+	};
+	choose(0, []);
+	return found.sort((a, b) => a.length - b.length);
+}
+
+function seatsAt(occupants: readonly Item[], ms: number): number {
+	let seats = 0;
+	for (const o of occupants) if (o.startMs <= ms && ms < o.endMs) seats += o.partySize;
+	return seats;
 }

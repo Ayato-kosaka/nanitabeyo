@@ -6,13 +6,17 @@ import { slotsOf } from "../select";
 import type { LedgerState } from "../types";
 import { hm, phone, play, staff, store, system, table } from "./fixture";
 
-/** 1 卓に 3 組の夜。17 時から 24 時まで 3 回転し、19 時台は空きがほとんど無い（組み直しの探索が毎回走る） */
-function bigStore(count = 100): LedgerState {
+/**
+ * 1 卓に 3 組の夜。17 時から 24 時まで 3 回転し、19 時台は空きがほとんど無い（組み直しの探索が毎回走る）。
+ * counterSeats を指定すると、その席数のカウンター（席数で数える席）も、同じ混み具合まで埋める
+ */
+function bigStore(count = 100, counterSeats = 0): LedgerState {
 	const tables = Array.from({ length: count }, (_, i) =>
 		table(`T${String(i).padStart(3, "0")}`, 1, [2, 4, 4, 6][i % 4]),
 	);
-	let state = store({ tables, state: { groups: [] } });
-	for (let i = 0; i < count * 3; i++) {
+	const counter = table("C", 1, counterSeats, { seatTypeId: "bar", isShared: true, shape: "counter", priority: 900 });
+	let state = store({ tables: counterSeats > 0 ? [...tables, counter] : tables, state: { groups: [] } });
+	for (let i = 0; i < count * 3 + Math.ceil(counterSeats * 1.5); i++) {
 		const hour = [17, 17.25, 19, 19.25, 19.5, 21.25, 21.5, 21.75, 17, 21.5, 19.25, 17.25][i % 12];
 		const time = `${Math.floor(hour)}:${String((hour % 1) * 60).padStart(2, "0")}`;
 		const result = decide(
@@ -61,20 +65,29 @@ test("100 卓・300 予約の 1 日でも、1 回の判定が遅くならない"
 	if (process.env.SHOW_SPEED) console.log([`予約 ${count}・20 時に使用中 ${busy.length} 卓`, ...lines].join("\n"));
 });
 
-test("60 卓・100 卓の混んだ日でも、1 日ぶんの空席の一覧が遅くならない", () => {
+test("60 卓・100 卓・カウンター 60〜120 席の混んだ日でも、1 日ぶんの空席の一覧が遅くならない", () => {
 	const lines: string[] = [];
-	for (const [count, isFrozen] of [
-		[60, false],
-		[100, false],
+	for (const [count, counterSeats, isFrozen] of [
+		[60, 0, false],
+		[100, 0, false],
 		// 席割りの確定後は、満席の時刻ごとに、席の移動の案も探す（#2302）
-		[60, true],
-		[100, true],
+		[60, 0, true],
+		[100, 0, true],
+		// 席数の多いカウンターには、同じ時間に数十組が座る。どの組に退いてもらうかの組み合わせが最も多い
+		[24, 60, false],
+		[24, 60, true],
+		[30, 80, false],
+		[30, 80, true],
+		[40, 120, false],
+		[40, 120, true],
 	] as const) {
-		const open = bigStore(count);
+		const open = bigStore(count, counterSeats);
+		const seats = `${count} 卓${counterSeats > 0 ? `・カウンター ${counterSeats} 席` : ""}`;
 		const state = isFrozen ? play(open, [{ type: "day.freeze" }, system({ nowMs: hm("12:00") })]) : open;
 		const asker = isFrozen ? ({ channel: "staff", proposesMoves: true } as const) : ({ channel: "web" } as const);
 		const times: number[] = [];
-		for (let i = 0; i < 40; i++) {
+		const runs = counterSeats > 0 ? 10 : 40;
+		for (let i = 0; i < runs; i++) {
 			const start = performance.now();
 			const { slots } = slotsOf(state, { nowMs: hm("12:00"), ...asker, partySize: 2 + (i % 5) });
 			times.push(performance.now() - start);
@@ -82,9 +95,9 @@ test("60 卓・100 卓の混んだ日でも、1 日ぶんの空席の一覧が�
 		}
 		times.sort((a, b) => a - b);
 		lines.push(
-			`${count} 卓・予約 ${Object.keys(state.reservations).length}${isFrozen ? "・確定後" : ""}: 中央 ${times[20].toFixed(1)}ms / 95% ${times[37].toFixed(1)}ms / 最大 ${times[39].toFixed(1)}ms`,
+			`${seats}・予約 ${Object.keys(state.reservations).length}${isFrozen ? "・確定後" : ""}: 中央 ${times[runs / 2].toFixed(1)}ms / 最大 ${times[runs - 1].toFixed(1)}ms`,
 		);
-		assert.ok(times[20] < 200, lines[lines.length - 1]);
+		assert.ok(times[runs / 2] < (counterSeats > 0 ? 500 : 200), lines[lines.length - 1]);
 	}
 	if (process.env.SHOW_SPEED) console.log(lines.join("\n"));
 });
