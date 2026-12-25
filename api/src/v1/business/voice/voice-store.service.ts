@@ -7,6 +7,10 @@ import type { CalendarOverride } from '@shared/domain/availability';
 import type { LedgerState } from '@shared/domain/ledger/types';
 import { toServiceTime } from '@shared/domain/serviceDate';
 import type { VoiceStore } from '@shared/domain/voice';
+import {
+  spokenCourses,
+  spokenSeatTypes,
+} from '@shared/domain/voice/spokenNames';
 import type { voice_settings } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type StoreContext } from '../../../core/business';
 import { receptionOf } from '../../guest-booking/guest-availability';
@@ -94,23 +98,13 @@ export class VoiceStoreService {
       ),
       maxDaysAhead: today.settings.webMaxDaysAhead,
       confirmMode: settings.confirmMode,
-      seatTypes: withSpokenNames(
-        today.seatTypes
-          .filter(({ isWebVisible }) => isWebVisible)
-          .map(({ id, name }) => ({ id, name })),
-        /(?:の)?(?:お)?席$/,
+      seatTypes: spokenSeatTypes(
+        today.seatTypes.filter(({ isWebVisible }) => isWebVisible),
       ),
-      courses: withSpokenNames(
+      courses: spokenCourses(
         Object.values(today.courses)
           .filter(({ isActive, isWebVisible }) => isActive && isWebVisible)
-          .sort((a, b) => a.sortOrder - b.sortOrder)
-          .map(({ id, name, priceAmount }) => ({
-            id,
-            name,
-            itemCount: Number(/(\d+)\s*品/.exec(name)?.[1]) || null,
-            priceAmount,
-          })),
-        /(?:の)?コース$/,
+          .sort((a, b) => a.sortOrder - b.sortOrder),
       ),
       ask: settings.ask,
       // 店が電話のために書いた答えが先。ページの内容と違っていても、書いた人の意図を優先する
@@ -158,34 +152,6 @@ export class VoiceStoreService {
         minute < hours.endMinute,
     );
   }
-}
-
-/**
- * 客が縮めて言う名前を足す。«テーブル席» は «テーブルで»、«おまかせ 8 品コース» は «おまかせコースで»。
- * 短すぎる言い方は、ほかの言葉に当たるので足さない。2 つ以上に当てはまる言い方も足さない
- * （«おまかせで» が 5 品と 8 品のどちらか分からないときは、黙って選ばずに聞く）
- */
-export function withSpokenNames<T extends { name: string }>(
-  rows: readonly T[],
-  tail: RegExp,
-): (T & { aliases: string[] })[] {
-  const shorter = ({ name }: T): string[] => {
-    const uncounted = name.replace(/\s*[0-9０-９]+\s*品\s*(?:の)?/, '').trim();
-    const ways = [
-      name.replace(tail, ''),
-      uncounted,
-      uncounted.replace(tail, ''),
-    ];
-    return [...new Set(ways.map((way) => way.trim()))].filter(
-      (way) => way !== name && way.length >= 2 && way !== 'コース',
-    );
-  };
-  const all = rows.flatMap((row) => [row.name, ...shorter(row)]);
-  const isShared = (way: string) => all.filter((x) => x === way).length > 1;
-  return rows.map((row) => ({
-    ...row,
-    aliases: shorter(row).filter((way) => !isShared(way)),
-  }));
 }
 
 function groupByDate(

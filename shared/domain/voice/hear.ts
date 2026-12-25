@@ -43,7 +43,7 @@ export type Hearing = {
 };
 
 export type HearContext = {
-	store: VoiceStore;
+	store: Pick<VoiceStore, "timeZone" | "dayEndHour" | "slotMinutes" | "seatTypes" | "courses" | "facts">;
 	nowMs: number;
 	asking: Asking["what"];
 	/** 会話でもう出ている日 */
@@ -54,6 +54,8 @@ export type HearContext = {
 	allergies?: readonly string[];
 	/** アレルギーを «確認中» として控えてあるか */
 	isAllergyOpen?: boolean;
+	/** 声ではなく、文字で書かれた文（予約のメモ）か */
+	isWritten?: boolean;
 };
 
 const ASKS_DATE: readonly Asking["what"][] = ["date", "dateCheck", "dateChoice", "identity"];
@@ -87,6 +89,7 @@ export function hear(input: string | SpeechText, ctx: HearContext): Hearing {
 		party: hearParty(counted, {
 			isAsked: asking === "party" || asking === "partyCheck",
 			isChildrenAsked: asking === "children" || asking === "childCount",
+			isWritten: ctx.isWritten,
 		}),
 		phone,
 		usesCallerNumber: saysCallerNumber(rest),

@@ -35,6 +35,7 @@ const FIXED: Readonly<Record<string, string>> = {
   BOOKING_OUTBOX_DISPATCH: 'inline',
   // 模擬の POS（mock-pos）と、試験の受け口へ通知を届ける
   PARTNER_WEBHOOK_ALLOW_LOCAL: 'true',
+  BOOKING_MEMO_TRANSCRIBER: 'sample',
   STATIC_MASTER_LOCAL_DIR: writeStaticMaster(),
   // API を立て直しても、上げた写真が消えないように、DB の名前で決まる場所に置く
   BUSINESS_MEDIA_LOCAL_DIR: join(tmpdir(), `${databaseName()}-media`),

@@ -19,6 +19,7 @@ import type { Request } from 'express';
 import sharp = require('sharp');
 import { unprocessable } from '../../../core/business';
 import { env } from '../../../core/config/env';
+import { readRawBody } from './raw-body';
 import { StoreImageFiles } from './store-image-files';
 
 /** 1 億画素を超える画像は、開くだけで API の 1 台ぶんのメモリを使う */
@@ -191,24 +192,10 @@ async function inspect(original: Buffer): Promise<Omit<TakenImage, 'path'>> {
   }
 }
 
-/**
- * 本文をそのまま読む。
- *
- * 【設計】ミドルウェアで先に読むと、鍵の無い相手の 20MB もメモリに載せてしまう。
- * 権限を確かめた後の、口の中で読む。
- */
-async function readImage(request: Request): Promise<Buffer> {
-  const type = String(request.headers['content-type'] ?? '').split(';')[0];
-  if (!(IMAGE_TYPES as readonly string[]).includes(type))
-    throw unprocessable('IMAGE_UNREADABLE', 'content-type is not an image');
-  if (Number(request.headers['content-length'] ?? 0) > MAX_IMAGE_BYTES)
-    throw unprocessable('IMAGE_TOO_LARGE');
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  for await (const chunk of request as AsyncIterable<Buffer>) {
-    bytes += chunk.length;
-    if (bytes > MAX_IMAGE_BYTES) throw unprocessable('IMAGE_TOO_LARGE');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
+const readImage = (request: Request): Promise<Buffer> =>
+  readRawBody(request, {
+    types: IMAGE_TYPES,
+    maxBytes: MAX_IMAGE_BYTES,
+    unreadable: 'IMAGE_UNREADABLE',
+    tooLarge: 'IMAGE_TOO_LARGE',
+  });

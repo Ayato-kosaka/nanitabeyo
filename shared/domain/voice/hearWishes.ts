@@ -12,7 +12,7 @@
  *   食べられないものが 1 つでもあれば «無い» にしない。
  */
 import type { Heard } from "./hearDate";
-import { foldName, isRefused, settle, toHiragana, type Mention, type Span, type SpeechText } from "./text";
+import { foldName, settle, toHiragana, type Mention, type Span, type SpeechText } from "./text";
 import type { VoiceCourse, VoiceSeatType, VoiceStore } from "./types";
 
 type Named = { id: string; name: string; aliases: readonly string[] };
@@ -47,8 +47,10 @@ function findNamed(plain: string, items: readonly Named[]): Found[] {
  * 席とコースの登録名が文のどこにあるか（値は ID）。名前の中の «2 名»«日曜» を人数や日付と読まないためと、
  * 復唱で正しい席を言ったかを確かめるために使う
  */
-export const nameMentions = (plain: string, store: VoiceStore): readonly Mention<string>[] =>
-	findNamed(plain, [...store.seatTypes, ...store.courses]);
+export const nameMentions = (
+	plain: string,
+	store: Pick<VoiceStore, "seatTypes" | "courses">,
+): readonly Mention<string>[] => findNamed(plain, [...store.seatTypes, ...store.courses]);
 
 export const ANY = "any";
 
@@ -172,9 +174,9 @@ export type HeardAllergies = {
 	cleared?: readonly string[];
 };
 
-const SEVERE = /救急|搬送|入院|呼吸|息が(?:できな|止ま|苦し)|意識(?:が|を)|命に|死にかけ|重度|重い|ショック/;
+export const SEVERE = /救急|搬送|入院|呼吸|息が(?:できな|止ま|苦し)|意識(?:が|を)|命に|死にかけ|重度|重い|ショック/;
 /** アレルギーの話だと、これだけで分かるもの */
-const SURELY_SEVERE = /アナフィラキシー|あなふぃらきしー|エピペン|えぴぺん/;
+export const SURELY_SEVERE = /アナフィラキシー|あなふぃらきしー|エピペン|えぴぺん/;
 const ALLERGY = /アレルギー|あれるぎー|食べられな|食べれな|食べることができ/;
 const CANNOT_EAT =
 	/(?:が|は|も|の|を)?、?(?:全部|全く|まったく|ちょっと|少し)?(?:だめ|ダメ|駄目|食べられな|食べられませ|食べれな|食べれませ|食べることができ|アレルギー|あれるぎー|苦手|嫌い|きらい|NG|ng|抜き|避け(?:て|た)|控え(?:て|た)|出ます|出る)/;
@@ -189,7 +191,7 @@ const CAN_EAT =
 const UNSURE =
 	/分から|わから|分かりませ|わかりませ|知らな|知りませ|不明|(?:聞いて|確認して|確かめて)(?:み(?:ない|ます|る)|おき|から|ない)|確認(?:します|いたします|が必要)|はっきりし/;
 /** アレルギーの言葉が無いときは、食べ物だと分かるものだけを拾う（«7 時はだめ» を控えない） */
-const FOOD =
+export const FOOD =
 	/えび|エビ|海老|かに|カニ|蟹|甲殻|そば|ソバ|蕎麦|卵|玉子|たまご|タマゴ|乳|牛乳|チーズ|小麦|グルテン|ピーナ|落花生|ナッツ|くるみ|クルミ|カシュー|アーモンド|いくら|イクラ|いか|イカ|たこ|タコ|貝|牡蠣|かき|カキ|鮭|さば|サバ|鯖|青魚|魚|生もの|なまもの|刺身|牛肉|豚肉|鶏肉|肉|大豆|ごま|ゴマ|もも|桃|キウイ|バナナ|りんご|オレンジ|マンゴー|山芋|やまいも|まつたけ|松茸|ゼラチン|パクチー|にんにく|ねぎ|アルコール/;
 /** «と»«や» で切ったり、後ろの «も»«の» を取ったりすると壊れる品名 */
 const UNSPLITTABLE =

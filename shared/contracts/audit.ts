@@ -203,6 +203,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"campaign.outcome_restored": "投稿の募集の成果が集計に戻されました",
 	"campaign.settled": "投稿の募集の報酬と返金額が確定しました",
 	"campaign.adjusted": "投稿の募集の成果を確定後に除外したため、追加で返金しました",
+	"booking_memo.transcribed": "予約のメモの録音を文字に変換しました",
+	"booking_memo.completed": "予約のメモの読み取りを補完しました",
 	"audit.exported": "操作履歴を書き出しました",
 	"ai_connection.created": "AI サービスとの接続を許可しました",
 	"ai_connection.revoked": "AI サービスとの接続を解除しました",

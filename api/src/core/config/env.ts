@@ -266,6 +266,8 @@ const envSchema = z.object({
   VONAGE_SIGNATURE_SECRET: z.string().min(32).optional(),
   /** #2194 POS への通知を localhost にも送る（手元の模擬の POS と試験で使う）。本番では効かない */
   PARTNER_WEBHOOK_ALLOW_LOCAL: z.enum(['true', 'false']).optional(),
+  /** #2282 予約のメモの録音を文字に変換する相手。`sample` は見本の結果を返す（動作確認用。本番では効かない） */
+  BOOKING_MEMO_TRANSCRIBER: z.enum(['off', 'sample']).default('off'),
 });
 
 /**

@@ -62,6 +62,8 @@ api() {
       BUSINESS_WEB_BASE_URL: $web,
       BOOKING_OUTBOX_DISPATCH: "inline",
       PAYMENTS_PROVIDER: "fake",
+      # 予約のメモの録音は、見本の文に変換する（本番では、設定しても無効になる）
+      BOOKING_MEMO_TRANSCRIBER: "sample",
       # 設定値・権限・プロンプトは DB から読む（docs/runbooks/static-master.md）。書き出し先は本番と分ける
       STATIC_MASTER_SOURCE: "database",
       STATIC_MASTER_PUBLISH_DIR_PATH: "system/static-master/development"
