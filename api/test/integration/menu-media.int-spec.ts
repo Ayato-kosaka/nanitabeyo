@@ -276,7 +276,7 @@ describe('提供していない料理の写真は表示しない', () => {
 
   it('保存した一覧と地図では、掲載していない写真を «削除された投稿» として返し、画像を返さない', async () => {
     const shop = await shopWithPhoto();
-    const { store, restaurantId, itemId, photoId } = shop;
+    const { restaurantId, itemId, photoId } = shop;
     const { dish_id: dishId } = await api.db.dish_media.findUniqueOrThrow({
       where: { id: photoId },
     });

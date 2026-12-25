@@ -384,7 +384,7 @@ describe('投稿と料理の関連付け', () => {
       orderBy: { created_at: 'asc' },
       select: { action: true, target_id: true, actor_id: true },
     });
-    const actor_id = store.manager.userId;
+    const actor_id = store.manager.memberId;
     expect(history).toEqual([
       { action: 'menu_item.post_linked', target_id: dish.id, actor_id },
       { action: 'menu_item.post_linked', target_id: second.id, actor_id },
