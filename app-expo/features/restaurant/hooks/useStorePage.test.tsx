@@ -95,6 +95,7 @@ describe("#2235 店舗詳細に加える内容", () => {
 			const result = renderHook(() => useStorePage(RESTAURANT, profileOf({})));
 			await settle();
 			expect(result.current?.onReserve).toBeNull();
+			expect(result.current?.isReservePaused).toBe(state === "paused");
 			expect(result.current?.coupons).toEqual([]);
 		},
 	);

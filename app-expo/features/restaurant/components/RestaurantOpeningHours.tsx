@@ -80,7 +80,8 @@ type Props = {
 const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
 /** 畳んだときに出す «臨時の営業・休業» の日数 */
 const SHOWN_EXCEPTIONS = 3;
-const OSM_COPYRIGHT_NOTICE = "© OpenStreetMap contributors";
+// 途中で改行しない空白（\u00a0）でつなぐ
+const OSM_COPYRIGHT_NOTICE = "©\u00a0OpenStreetMap\u00a0contributors";
 
 /** `18:00–02:00` のような日またぎは、閉店側に «翌» を付ける（付けないと 8 時間営業に見える） */
 function formatSpan(span: { opensAt: string; closesAt: string; crossesMidnight: boolean }): string {
@@ -220,7 +221,9 @@ export function RestaurantOpeningHours({ hours, isCompact = false, timeZone = nu
 					.join(" ")}
 				testID="restaurant-opening-hours-toggle">
 				<Clock size={16} color={colors.textSecondary} />
-				<Text style={styles.title}>{i18n.t("Restaurant.detail.openingHours.title")}</Text>
+				<Text style={[styles.title, isCompact && styles.titleCompact]}>
+					{i18n.t("Restaurant.detail.openingHours.title")}
+				</Text>
 				{summary ? (
 					<View style={styles.summary}>
 						<Text
@@ -289,16 +292,20 @@ export function RestaurantOpeningHours({ hours, isCompact = false, timeZone = nu
 								.join(" / "),
 							date: hours.fetchedAt ? hours.fetchedAt.slice(0, 10) : "",
 						})}
+						{/* 権利者の表示は出典の続きに書く。行を分けると、その分だけ料理の投稿が下がる */}
+						{hours.sources.includes("osm") ? (
+							<>
+								{"  "}
+								<Text
+									style={styles.copyright}
+									onPress={() => openExternalUrl(OSM_COPYRIGHT_URL)}
+									accessibilityRole="link"
+									testID="restaurant-opening-hours-osm-copyright">
+									{OSM_COPYRIGHT_NOTICE}
+								</Text>
+							</>
+						) : null}
 					</Text>
-					{hours.sources.includes("osm") ? (
-						<Text
-							style={styles.copyright}
-							onPress={() => openExternalUrl(OSM_COPYRIGHT_URL)}
-							accessibilityRole="link"
-							testID="restaurant-opening-hours-osm-copyright">
-							{OSM_COPYRIGHT_NOTICE}
-						</Text>
-					) : null}
 				</>
 			)}
 		</View>
@@ -327,6 +334,8 @@ const createStyles = (colors: Palette) =>
 		toggleText: { fontSize: 12, color: colors.textSecondary },
 		// §2 セクション見出しは 14–15 / 700
 		title: { fontSize: 14, fontWeight: "700", color: colors.textStrong },
+		// 特典の内容（太字）より目立たせない
+		titleCompact: { fontWeight: "500", color: colors.textSecondaryStrong },
 		dayRow: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 2 },
 		// 曜日の列幅を固定して時刻の左端を揃える（揃っていないと表として読めない）
 		// 畳んだときは 2 日分（`月–金`）が入るので幅を広げる（28 だと折り返す）
@@ -340,11 +349,5 @@ const createStyles = (colors: Palette) =>
 		exceptionLabel: { width: 104, fontSize: 13, color: colors.textSecondary },
 		// §2 補足は 12–13 / 400、色は副文字色
 		provenance: { marginTop: 8, fontSize: 12, color: colors.textSecondary },
-		copyright: {
-			alignSelf: "flex-start",
-			paddingVertical: 4,
-			fontSize: 12,
-			color: colors.textSecondary,
-			textDecorationLine: "underline",
-		},
+		copyright: { textDecorationLine: "underline" },
 	});

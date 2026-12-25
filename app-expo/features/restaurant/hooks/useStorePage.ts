@@ -77,6 +77,7 @@ export function useStorePage(
 	const canReserve = booking.data
 		? booking.data.state === "open"
 		: booking.error !== null && !isNotFound(booking.error);
+	const isReservePaused = booking.data?.state === "paused";
 	const sortedCoupons = useMemo(
 		() => (coupons.data ? sortCoupons(coupons.data, format.split(Date.now(), timeZone ?? DEFAULT_ZONE).date) : NONE),
 		[coupons.data, format, timeZone],
@@ -104,6 +105,7 @@ export function useStorePage(
 						});
 					}
 				: null,
+			isReservePaused,
 			// クーポンは予約の手続きで選ぶ。予約を受け付けていない間は表示しない
 			coupons: canReserve ? sortedCoupons : NONE,
 			timeZone,
@@ -124,6 +126,7 @@ export function useStorePage(
 		locale,
 		fromPostId,
 		canReserve,
+		isReservePaused,
 		timeZone,
 		sortedCoupons,
 		isMenuSettled,

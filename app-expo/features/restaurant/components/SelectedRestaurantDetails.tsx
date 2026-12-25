@@ -36,7 +36,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { shallow } from "zustand/shallow";
-import { BottomSheet } from "@/components/BottomSheet";
 import { Card } from "@/components/Card";
 import { ForwardIcon } from "@/components/ForwardIcon";
 import { PrimaryButton } from "@/components/PrimaryButton";
@@ -45,7 +44,8 @@ import Stars from "@/components/Stars";
 import type { Palette } from "@/constants/Palette";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
-import { CouponCard } from "@/features/booking/components/Coupons";
+import { CouponSheet } from "@/features/booking/components/Coupons";
+import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import { couponHeadline } from "@/features/booking/lib/coupon";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { RestaurantReviewsTab } from "@/features/map/components/tabs/RestaurantReviewsTab";
@@ -281,7 +281,7 @@ export function SelectedRestaurantDetails({
 					{meta.reviewCount > 0 && (
 						<View style={styles.ratingContainer}>
 							{/* 星は左から塗る絵なので、右から左の言語でも向きを変えない */}
-							<View {...withWritingDirection("ltr", styles.stars)}>
+							<View {...withWritingDirection("ltr")}>
 								<Stars rating={meta.averageRating} />
 							</View>
 							<Text testID="restaurant-detail-rating-value" style={styles.ratingText}>
@@ -322,6 +322,7 @@ export function SelectedRestaurantDetails({
 							}
 							hint={i18n.t("Restaurant.detail.conditions")}
 							onPress={() => openSheet({ kind: "coupons" })}
+							isStrong
 							testID="restaurant-detail-benefit"
 						/>
 					) : null}
@@ -332,6 +333,12 @@ export function SelectedRestaurantDetails({
 						onPress={() => openSheet({ kind: "info" })}
 						testID="restaurant-detail-info"
 					/>
+					{/* 「予約する」が無い理由を示す。再開の時期と電話番号は、店舗情報と予約の画面にある */}
+					{page.isReservePaused ? (
+						<Text {...localeTextProps(locale, styles.paused)} testID="restaurant-detail-paused">
+							{i18n.t("Booking.pausedShort")}
+						</Text>
+					) : null}
 				</View>
 			) : (
 				hoursNode
@@ -367,12 +374,10 @@ export function SelectedRestaurantDetails({
 			/>
 			{handleReserve ? (
 				<View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]} testID="restaurant-detail-footer">
-					<PrimaryButton
+					<SubmitButton
 						label={i18n.t("Booking.bookTitle")}
-						icon={<CalendarCheck size={20} color={colors.ctaLabel} />}
+						icon={CalendarCheck}
 						onPress={() => handleReserve()}
-						colors={[colors.ctaBackground, colors.ctaBackground]}
-						labelStyle={{ color: colors.ctaLabel }}
 						testID="restaurant-detail-reserve-button"
 					/>
 				</View>
@@ -387,27 +392,18 @@ export function SelectedRestaurantDetails({
 				/>
 			) : null}
 			{sheet?.kind === "coupons" ? (
-				<BottomSheet
-					title={i18n.t("Booking.coupon.title")}
-					onClose={closeSheet}
-					testID="restaurant-detail-coupons-sheet">
-					<View style={styles.sheetBody}>
-						{coupons.map((coupon) => (
-							<CouponCard
-								key={coupon.id}
-								coupon={coupon}
-								onBook={
-									handleReserve
-										? () => {
-												closeSheet();
-												handleReserve(coupon.id);
-											}
-										: undefined
+				<CouponSheet
+					coupons={coupons}
+					onBook={
+						handleReserve
+							? (couponId) => {
+									closeSheet();
+									handleReserve(couponId);
 								}
-							/>
-						))}
-					</View>
-				</BottomSheet>
+							: undefined
+					}
+					onClose={closeSheet}
+				/>
 			) : null}
 			{sheet?.kind === "info" && store ? (
 				<StoreInfoSheet
@@ -438,6 +434,7 @@ function CardRow({
 	label,
 	note,
 	hint,
+	isStrong,
 	onPress,
 	testID,
 }: {
@@ -446,6 +443,8 @@ function CardRow({
 	/** 右端に添える補足 */
 	note?: string;
 	hint?: string;
+	/** 特典の内容。項目の名前（店舗情報など）より目立たせる */
+	isStrong?: boolean;
 	onPress: () => void;
 	testID: string;
 }) {
@@ -459,7 +458,9 @@ function CardRow({
 			accessibilityLabel={[label, note, hint].filter(Boolean).join(" ")}
 			testID={testID}>
 			<Icon size={16} color={colors.textSecondary} />
-			<Text {...localeTextProps(i18n.locale, styles.cardRowLabel)} numberOfLines={1}>
+			<Text
+				{...localeTextProps(i18n.locale, [styles.cardRowLabel, isStrong && styles.cardRowStrong])}
+				numberOfLines={1}>
 				{label}
 			</Text>
 			{note ? <Text style={styles.cardRowNote}>{note}</Text> : null}
@@ -519,14 +520,14 @@ const createStyles = (c: Palette) =>
 		ratingContainer: {
 			flexDirection: "row",
 			alignItems: "center",
+			// 右から左の言語でも、星と数値の間が同じ幅になるように gap で空ける（星は常に左から右に置くため）
+			gap: 6,
 			marginBottom: 4,
 		},
-		stars: { marginEnd: 8 },
 		ratingText: {
 			fontSize: 14,
 			fontWeight: "600",
 			color: c.textStrong,
-			marginEnd: 4,
 		},
 		reviewCount: {
 			fontSize: 12,
@@ -538,7 +539,9 @@ const createStyles = (c: Palette) =>
 		rows: { marginTop: 4, marginBottom: -10 },
 		cardRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 },
 		pressed: { opacity: 0.6 },
-		cardRowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "700", color: c.textStrong },
+		paused: { paddingTop: 4, fontSize: 13, lineHeight: 19, color: c.textSecondary },
+		cardRowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "500", color: c.textSecondaryStrong },
+		cardRowStrong: { fontWeight: "700", color: c.textStrong },
 		cardRowNote: { fontSize: 12, color: c.textSecondary },
 		// #1933 誤りの報告。minHeight 44 はタップ領域の下限（#1671 で «押せない» を実機で確認している）
 		reportEntry: {
@@ -577,5 +580,4 @@ const createStyles = (c: Palette) =>
 			fontWeight: "600",
 		},
 		bar: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface },
-		sheetBody: { paddingHorizontal: 16, gap: 12 },
 	});

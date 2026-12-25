@@ -162,7 +162,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 	it("出所と取得日を添える（完了条件「出所・鮮度を含めて表示できる」）", async () => {
 		const tree = await render(week({ 1: [span("09:00", "18:00")] }, { sources: ["official_site", "osm"] }));
 		const provenance = tree.root.findByProps({ testID: "restaurant-opening-hours-provenance" });
-		expect(provenance.props.children).toBe(
+		expect(provenance.props.children[0]).toBe(
 			"Restaurant.detail.openingHours.provenance(" +
 				"sources=Restaurant.detail.openingHours.sources.official_site / " +
 				"Restaurant.detail.openingHours.sources.osm,date=2026-09-06)",
@@ -208,7 +208,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 	it("知らない出所が来たら、素の名前をそのまま出す（«[missing …]» を画面に出さない）", async () => {
 		const tree = await render(week({ 1: [span("09:00", "18:00")] }, { sources: ["some_new_source"] }));
 		const provenance = tree.root.findByProps({ testID: "restaurant-opening-hours-provenance" });
-		expect(provenance.props.children).toContain("sources=some_new_source");
+		expect(provenance.props.children[0]).toContain("sources=some_new_source");
 	});
 });
 

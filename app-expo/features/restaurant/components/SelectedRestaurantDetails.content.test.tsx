@@ -139,6 +139,7 @@ const COUPON = {
 };
 const storeOf = (over: Partial<StorePage> = {}): StorePage => ({
 	onReserve: null,
+	isReservePaused: false,
 	coupons: [],
 	menus: null,
 	news: [],
@@ -236,7 +237,13 @@ describe("#2235 予約を受け付けている店舗", () => {
 		expect(allText()).toContain("3,000");
 	});
 
-	it("カードには 1 件目と残りの件数だけを書く。押すと全件を並べ、選んだ特典のまま予約へ進める", async () => {
+	it("ネット予約を停止している間は、「予約する」の代わりに、停止中であることを伝える", async () => {
+		await render({ store: storeOf({ isReservePaused: true }) });
+		expect(byId("restaurant-detail-reserve-button")).toHaveLength(0);
+		expect(byId("restaurant-detail-paused")).toHaveLength(1);
+	});
+
+	it("カードには 1 件目と残りの件数だけを書く。押すと全件を並べ、1 つだけのボタンで、選んだ特典のまま予約へ進める", async () => {
 		const onReserve = jest.fn();
 		const more = i18n.t("Restaurant.detail.moreBenefits", { n: 2 });
 		const coupons = ["1", "2", "3"].map((id) => ({ ...COUPON, id })) as never;
@@ -245,11 +252,27 @@ describe("#2235 予約を受け付けている店舗", () => {
 		expect(allText()).toContain(more);
 
 		await press("restaurant-detail-benefit");
-		expect(byId("coupon-book")).toHaveLength(3);
-		await act(async () => byId("coupon-book")[1]!.props.onPress());
+		expect(byId("coupon-book")).toHaveLength(1);
+		// 1 件目を選択済みで開く
+		const isChecked = (id: string) =>
+			tree!.root.findAll((node) => node.props?.testID === `coupon-option-${id}` && node.props["aria-checked"]).length >
+			0;
+		expect([isChecked("1"), isChecked("2")]).toEqual([true, false]);
+		await press("coupon-option-2");
+		await press("coupon-book");
 		expect(onReserve).toHaveBeenCalledWith("2");
 		expect(byId("restaurant-detail-coupons-sheet")).toHaveLength(0);
 	});
+});
+
+it("クーポンが 1 件だけの店舗では、選択欄を出さない", async () => {
+	const onReserve = jest.fn();
+	await render({ store: storeOf({ coupons: [COUPON] as never, onReserve }) });
+	await press("restaurant-detail-benefit");
+	expect(byId("coupon-option-c1")).toHaveLength(0);
+	expect(byId("coupon-card")).toHaveLength(1);
+	await press("coupon-book");
+	expect(onReserve).toHaveBeenCalledWith("c1");
 });
 
 describe("#2235 店舗情報", () => {

@@ -11,6 +11,8 @@ import type { PublicMenus, PublicNews, PublicPhoto } from "@shared/contracts/men
 export type StorePage = {
 	/** 予約を受け付けている店舗だけ。特典から進む場合は、その ID を渡す */
 	onReserve: ((couponId?: string) => void) | null;
+	/** 店舗が、ネット予約の受付を一時的に停止している */
+	isReservePaused: boolean;
 	/** 1 件目をカードに表示する。並びは `sortCoupons` */
 	coupons: readonly PublicCoupon[];
 	/** 店舗のタイムゾーン。予約の受付から分かる場合だけ */
