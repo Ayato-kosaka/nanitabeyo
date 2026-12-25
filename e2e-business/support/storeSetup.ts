@@ -213,6 +213,7 @@ const receptionOf = (kind: SetupKind): StoreReception => ({
 	arrivalMaxCovers: null,
 	concurrentMaxCovers: null,
 	waitlistEnabled: true,
+	freezeMinutesBeforeOpen: 120,
 	cancelPolicyText: kind === "full" ? "人数の変更は、前日の 21 時までにお電話ください。" : null,
 	guestNotePrompt: null,
 	webPausedUntilMs: null,

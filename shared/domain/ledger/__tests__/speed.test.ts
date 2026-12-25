@@ -2,14 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { LedgerCommand } from "../commands";
 import { decide } from "../decide";
+import { slotsOf } from "../select";
 import type { LedgerState } from "../types";
 import { hm, phone, staff, store, system, table } from "./fixture";
 
-/** 100 卓・300 予約の夜。17 時から 24 時まで 3 回転し、19 時台は空きがほとんど無い（組み直しの探索が毎回走る） */
-function bigStore(): LedgerState {
-	const tables = Array.from({ length: 100 }, (_, i) => table(`T${String(i).padStart(3, "0")}`, 1, [2, 4, 4, 6][i % 4]));
+/** 1 卓に 3 組の夜。17 時から 24 時まで 3 回転し、19 時台は空きがほとんど無い（組み直しの探索が毎回走る） */
+function bigStore(count = 100): LedgerState {
+	const tables = Array.from({ length: count }, (_, i) =>
+		table(`T${String(i).padStart(3, "0")}`, 1, [2, 4, 4, 6][i % 4]),
+	);
 	let state = store({ tables, state: { groups: [] } });
-	for (let i = 0; i < 300; i++) {
+	for (let i = 0; i < count * 3; i++) {
 		const hour = [17, 17.25, 19, 19.25, 19.5, 21.25, 21.5, 21.75, 17, 21.5, 19.25, 17.25][i % 12];
 		const time = `${Math.floor(hour)}:${String((hour % 1) * 60).padStart(2, "0")}`;
 		const result = decide(
@@ -56,4 +59,24 @@ test("100 卓・300 予約の 1 日でも、1 回の判定が遅くならない"
 		assert.ok(times[30] < 60, lines[lines.length - 1]);
 	}
 	if (process.env.SHOW_SPEED) console.log([`予約 ${count}・20 時に使用中 ${busy.length} 卓`, ...lines].join("\n"));
+});
+
+test("60 卓・100 卓の混んだ日でも、1 日ぶんの空席の一覧が遅くならない", () => {
+	const lines: string[] = [];
+	for (const count of [60, 100]) {
+		const state = bigStore(count);
+		const times: number[] = [];
+		for (let i = 0; i < 40; i++) {
+			const start = performance.now();
+			const { slots } = slotsOf(state, { nowMs: hm("12:00"), channel: "web", partySize: 2 + (i % 5) });
+			times.push(performance.now() - start);
+			assert.ok(slots.length > 0);
+		}
+		times.sort((a, b) => a - b);
+		lines.push(
+			`${count} 卓・予約 ${Object.keys(state.reservations).length}: 中央 ${times[20].toFixed(1)}ms / 95% ${times[37].toFixed(1)}ms / 最大 ${times[39].toFixed(1)}ms`,
+		);
+		assert.ok(times[20] < 200, lines[lines.length - 1]);
+	}
+	if (process.env.SHOW_SPEED) console.log(lines.join("\n"));
 });

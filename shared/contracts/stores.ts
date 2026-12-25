@@ -525,6 +525,7 @@ export const receptionInput = z
 					minParty: z.number().int().min(1).max(99),
 					maxParty: z.number().int().min(1).max(99),
 					durationMinutes: z.number().int().min(15).max(720),
+					/** 満席の場合に案内する短い滞在時間（#2298）。null は案内しない */
 					shortMinutes: z.number().int().min(15).max(720).nullable().default(null),
 				}),
 			)
@@ -534,6 +535,11 @@ export const receptionInput = z
 		arrivalMaxCovers: limit(5000),
 		concurrentMaxCovers: limit(5000),
 		waitlistEnabled: z.boolean(),
+		/**
+		 * 席割りを確定する時刻。その日の最初の入店時刻の何分前か（#2298）。
+		 * 【互換性】この項目を持たない版の画面からの保存では、いまの値を変えない
+		 */
+		freezeMinutesBeforeOpen: z.number().int().min(0).max(2880).optional(),
 		cancelPolicyText: optionalTextSchema(1000),
 		guestNotePrompt: optionalTextSchema(200),
 	})
@@ -547,10 +553,19 @@ export const receptionInput = z
 			if (row.minParty > row.maxParty || (at > 0 && row.minParty <= sorted[at - 1]!.maxParty)) {
 				ctx.addIssue({ code: "custom", path: ["durations", row.index], message: "人数の幅が重なっています" });
 			}
+			// 同じ長さ以上では «短い滞在» にならず、案内が一度も出ないまま設定だけが残る
+			if (row.shortMinutes !== null && row.shortMinutes >= row.durationMinutes) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["durations", row.index, "shortMinutes"],
+					message: "短い滞在時間は、滞在時間より短くしてください",
+				});
+			}
 		});
 	});
 export type ReceptionInput = z.input<typeof receptionInput>;
 export type StoreReception = z.output<typeof receptionInput> & {
+	freezeMinutesBeforeOpen: number;
 	/** «いまだけ止めている» とき、いつまでか */
 	webPausedUntilMs: number | null;
 	isVerified: boolean;

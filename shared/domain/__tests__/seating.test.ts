@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SeatingPlan, type SeatingBooking, type SeatingTable, type SeatingTableGroup } from "../seating";
+import { mockDay, mockStore, receive } from "./seatingMock";
 
 const HOUR = 3_600_000;
 const table = (id: string, maxParty: number, extra: Partial<SeatingTable> = {}): SeatingTable => ({
@@ -103,6 +104,140 @@ test("カウンターは席数まで、同時に座る人数で数える", () =>
 	assert.equal(plan.tryPlace(ask(2, 18, 20)).ok, true);
 	assert.equal(plan.tryPlace(ask(3, 18, 20)).ok, false);
 });
+
+test("余る席数・連結数・優先順が同じ卓では、前後の空き時間が短い卓を使う", () => {
+	const tables = ["T1", "T2", "T3"].map((id) => table(id, 2));
+	// T1 は 1 日空いている。T2 は 1 時間、T3 は 30 分だけ空けて前の予約が終わる
+	const bookings = [booking("a", 2, 16, 17, ["T2"]), booking("b", 2, 16, 17.5, ["T3"])];
+	const place = (extra: SeatingBooking[] = []) =>
+		new SeatingPlan({ tables, bookings: [...bookings, ...extra] }).tryPlace(ask(2, 18, 20));
+	assert.deepEqual(place(), { ok: true, tableIds: ["T3"], moves: [] });
+	// 後ろの予約との間も見る
+	assert.deepEqual(place([booking("c", 2, 20, 22, ["T1"])]), { ok: true, tableIds: ["T1"], moves: [] });
+	// 空き時間まで同じなら、卓の ID の順（端末と API が必ず同じ卓を選ぶ）
+	assert.deepEqual(new SeatingPlan({ tables, bookings: [] }).tryPlace(ask(2, 18, 20)), {
+		ok: true,
+		tableIds: ["T1"],
+		moves: [],
+	});
+});
+
+test("前後の空き時間より、余る席数・連結数・優先順を先に見る", () => {
+	// 直前に予約が終わる 4 名卓・優先順の低い 2 名卓があっても、空いたままの 2 名卓を使う
+	const tables = [table("T1", 2), table("T2", 4), table("T3", 2, { priority: 200 })];
+	const bookings = [booking("a", 2, 16, 18, ["T2"]), booking("b", 2, 16, 18, ["T3"])];
+	const result = new SeatingPlan({ tables, bookings }).tryPlace(ask(2, 18, 20));
+	assert.deepEqual(result, { ok: true, tableIds: ["T1"], moves: [] });
+});
+
+test("カウンターが埋まっていれば、カウンターの予約をテーブル席へ移して受ける", () => {
+	const tables = [table("C", 6, { isShared: true, seatTypeId: "counter" }), table("T1", 2), table("T2", 2)];
+	const counter = (extra: Partial<SeatingBooking> = {}) => [
+		booking("a", 2, 18, 20, ["C"], extra),
+		booking("b", 3, 18, 20, ["C"], extra),
+	];
+	const place = (bookings: SeatingBooking[], partySize = 3) =>
+		new SeatingPlan({ tables, bookings }).tryPlace(ask(partySize, 18, 20));
+	// 3 名はテーブル席（2 名卓）に入らない。2 名の a がテーブル席へ移れば、カウンターに入る
+	assert.deepEqual(place(counter()), {
+		ok: true,
+		tableIds: ["C"],
+		moves: [{ bookingId: "a", from: ["C"], to: ["T1"] }],
+	});
+	// 移さずに入る場合は、だれも移さない
+	assert.deepEqual(place(counter(), 1), { ok: true, tableIds: ["C"], moves: [] });
+	// 店舗が固定した予約と、カウンターを希望した予約は移さない
+	assert.deepEqual(place(counter({ isFixed: true })), { ok: false, reason: "full" });
+	assert.deepEqual(place(counter({ seatTypeId: "counter" })), { ok: false, reason: "full" });
+});
+
+test("カウンターから別のカウンターへは移さない", () => {
+	const plan = new SeatingPlan({
+		tables: [table("C1", 4, { isShared: true }), table("C2", 2, { isShared: true })],
+		bookings: [booking("a", 2, 18, 20, ["C1"])],
+	});
+	assert.deepEqual(plan.tryPlace(ask(3, 18, 20)), { ok: false, reason: "full" });
+});
+
+test("60 卓を超える店舗でも、入る時刻を «調べ切れなかった» と答えない", () => {
+	// 6 名卓 40・4 名卓 21・2 名卓 1。最後の 6 名卓だけが 4 名で、その行き先は最後の 4 名卓（2 名が使用中）
+	const id = (kind: string, i: number) => `${kind}${String(i).padStart(2, "0")}`;
+	const sixes = Array.from({ length: 40 }, (_, i) => id("A", i));
+	const fours = Array.from({ length: 21 }, (_, i) => id("B", i));
+	const plan = new SeatingPlan({
+		tables: [...sixes.map((x) => table(x, 6)), ...fours.map((x) => table(x, 4)), table("Z", 2)],
+		bookings: [
+			...sixes.map((x, i) => booking(`on-${x}`, i === 39 ? 4 : 5, 18, 20, [x])),
+			...fours.map((x, i) => booking(`on-${x}`, i === 20 ? 2 : 4, 18, 20, [x])),
+		],
+	});
+	assert.deepEqual(plan.tryPlace(ask(6, 18, 20)), {
+		ok: true,
+		tableIds: ["A39"],
+		moves: [
+			{ bookingId: "on-A39", from: ["A39"], to: ["B20"] },
+			{ bookingId: "on-B20", from: ["B20"], to: ["Z"] },
+		],
+	});
+});
+
+/** #2298 で改訂する前の計算。空き時間を見ず、カウンターの予約を移さない */
+class PlanBefore2298 extends SeatingPlan {
+	override gapOf(): number {
+		return 0;
+	}
+	override departuresFromShared(...args: Parameters<SeatingPlan["departuresFromShared"]>) {
+		const [item, candidate, , trial, canMove] = args;
+		return super.departuresFromShared(item, candidate, 0, trial, canMove);
+	}
+}
+
+test("予約なしの来店が 3 割ある日でも、改訂の前より受けられる組数が減らない", () => {
+	const DAYS = 100;
+	const total = { before: { groups: 0, covers: 0, moves: 0 }, after: { groups: 0, covers: 0, moves: 0 } };
+	const lines: string[] = [];
+	for (const [name, store, asked] of [
+		["2 名卓 8・4 名卓 6", mockStore(8, 6), 25],
+		["2 名卓 10・4 名卓 10", mockStore(10, 10), 36],
+		["4 名卓 10", mockStore(0, 10), 23],
+		["2 名卓 4・4 名卓 3・カウンター 8 席", mockStore(4, 3, 8), 16],
+	] as const) {
+		const sum = { before: { groups: 0, covers: 0, moves: 0 }, after: { groups: 0, covers: 0, moves: 0 } };
+		for (let day = 1; day <= DAYS; day++) {
+			const requests = mockDay(asked, 30, day);
+			for (const [when, Plan] of [
+				["before", PlanBefore2298],
+				["after", SeatingPlan],
+			] as const) {
+				const result = receive(store, requests, Plan);
+				assertSeated(store.tables, result.bookings);
+				for (const key of ["groups", "covers", "moves"] as const) {
+					sum[when][key] += result[key];
+					total[when][key] += result[key];
+				}
+			}
+		}
+		const text = (r: typeof sum.before) => `${r.groups} 組・${r.covers} 名・移した予約 ${r.moves} 件`;
+		lines.push(`${name}（申込み ${asked * DAYS} 組）: 改訂前 ${text(sum.before)} → 改訂後 ${text(sum.after)}`);
+		assert.ok(sum.after.groups >= sum.before.groups, lines[lines.length - 1]);
+		assert.ok(sum.after.covers >= sum.before.covers, lines[lines.length - 1]);
+	}
+	// 同じなら、改訂が効いていない（比較の片方が改訂前になっていない）
+	assert.ok(total.after.groups > total.before.groups && total.after.moves !== total.before.moves);
+	if (process.env.SHOW_SEATING) console.log(lines.join("\n"));
+});
+
+/** 卓の重なりと定員超えが無いこと */
+function assertSeated(tables: readonly SeatingTable[], bookings: readonly SeatingBooking[]): void {
+	for (const { id, isShared, maxParty } of tables) {
+		const on = bookings.filter((b) => b.tableIds.includes(id));
+		for (const b of on) {
+			const together = on.filter((other) => other.startMs <= b.startMs && b.startMs < other.endMs);
+			if (!isShared) assert.equal(together.length, 1, `${id} が重なる`);
+			else assert.ok(together.reduce((sum, other) => sum + other.partySize, 0) <= maxParty, `${id} の席数を超える`);
+		}
+	}
+}
 
 test("席の希望・止めた卓・大きすぎる人数", () => {
 	const tables = [table("T1", 4), table("R1", 4, { seatTypeId: "room" })];

@@ -48,7 +48,7 @@ export class ReceptionService {
       where: { store_id: store.storeId, service_period_id: null },
       orderBy: [{ min_party: 'asc' }, { id: 'asc' }],
     });
-    const rules: Rules = {
+    const rules = {
       webEnabled: row.web_enabled,
       webConfirmMode: row.web_confirm_mode as Rules['webConfirmMode'],
       requestExpireHours: row.request_expire_hours,
@@ -70,9 +70,10 @@ export class ReceptionService {
       arrivalMaxCovers: row.arrival_max_covers,
       concurrentMaxCovers: row.concurrent_max_covers,
       waitlistEnabled: row.waitlist_enabled,
+      freezeMinutesBeforeOpen: row.freeze_minutes_before_open,
       cancelPolicyText: row.cancel_policy_text,
       guestNotePrompt: row.guest_note_prompt,
-    };
+    } satisfies Rules;
     return {
       revision: revisionOf(rules),
       ...rules,
@@ -109,6 +110,8 @@ export class ReceptionService {
           webConfirmMode: input.webConfirmMode,
           webMaxParty: input.webMaxParty,
           slotMinutes: input.slotMinutes,
+          freezeMinutesBeforeOpen:
+            input.freezeMinutesBeforeOpen ?? before.freezeMinutesBeforeOpen,
         },
       });
       return changed;
@@ -140,6 +143,7 @@ export class ReceptionService {
         arrival_max_covers: rules.arrivalMaxCovers,
         concurrent_max_covers: rules.concurrentMaxCovers,
         waitlist_enabled: rules.waitlistEnabled,
+        freeze_minutes_before_open: rules.freezeMinutesBeforeOpen,
         cancel_policy_text: rules.cancelPolicyText,
         guest_note_prompt: rules.guestNotePrompt,
         updated_at: new Date(),
