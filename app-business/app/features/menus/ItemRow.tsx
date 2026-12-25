@@ -4,7 +4,6 @@ import { memo } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { Badge, Button } from "../../ui";
-import { StorePicture } from "../photos/StorePicture";
 import { menuMessages } from "./messages";
 import { money } from "./text";
 
@@ -43,7 +42,7 @@ export const ItemRow = memo(function ItemRow({
 	return (
 		<li
 			className={cx(
-				"relative flex min-h-16 items-center gap-3 py-2 pr-1 pl-1 [contain-intrinsic-size:auto_64px] [content-visibility:auto]",
+				"relative flex min-h-16 items-center gap-3 py-2 pr-1 pl-1 [contain-intrinsic-size:auto_80px] [content-visibility:auto]",
 				isPressable && "hover-fine:bg-surface-2",
 				isSelected && "bg-surface-2",
 			)}>
@@ -58,15 +57,22 @@ export const ItemRow = memo(function ItemRow({
 					/>
 				</label>
 			)}
-			{item.image ? (
-				<StorePicture
-					image={item.image}
-					className={cx("size-12 shrink-0 rounded-s", (isSoldOut || item.isHidden) && "opacity-50")}
+			{item.photos.length > 0 ? (
+				<img
+					src={item.photos[0].thumbnailUrl}
+					alt=""
+					loading="lazy"
+					decoding="async"
+					draggable={false}
+					className={cx(
+						"aspect-9/16 h-16 shrink-0 rounded-s bg-surface-2 object-cover",
+						(isSoldOut || item.isHidden) && "opacity-50",
+					)}
 				/>
 			) : (
 				<span
 					aria-hidden
-					className="flex size-12 shrink-0 items-center justify-center rounded-s bg-surface-2 text-ink-disabled">
+					className="flex aspect-9/16 h-16 shrink-0 items-center justify-center rounded-s bg-surface-2 text-ink-disabled">
 					<ImageOff className="size-4" />
 				</span>
 			)}
@@ -87,10 +93,11 @@ export const ItemRow = memo(function ItemRow({
 					<span className={cx("text-body tabular-nums sm:hidden", !isPriceMissing && "text-ink")}>{price}</span>
 					{note && <span className="max-sm:pl-2">{note}</span>}
 				</span>
-				{(isSoldOut || item.isHidden) && (
+				{(isSoldOut || item.isHidden || !item.dishCategory) && (
 					<span className="flex flex-wrap gap-1 pt-0.5">
 						{isSoldOut && <Badge tone="danger">{t(item.stock === "today" ? "stock_today" : "stock_until_back")}</Badge>}
 						{item.isHidden && <Badge>{t("hidden")}</Badge>}
+						{!item.dishCategory && <Badge tone="warn">{t("noCategory")}</Badge>}
 					</span>
 				)}
 			</div>

@@ -1,6 +1,29 @@
-import type { MenuItemChange } from "@shared/contracts/menus";
+import type { MenuItemChange, MenuPhotoInput } from "@shared/contracts/menus";
+import type { ImageWarning } from "@shared/contracts/storeMedia";
 import type { MenuItem, MenuOption } from "@shared/domain/menu";
-import type { StoreImage } from "@shared/domain/storeImage";
+import { CENTER, type Focal } from "@shared/domain/storeImage";
+
+/** この端末で選んだ写真。開いている間は、元の写真から表示範囲を変更できる */
+export type PhotoSource = { file: File; url: string; focal: Focal };
+/** 品目の写真 1 枚。送信中・送信できなかったものも、選んだ順のまま持つ */
+export type DraftPhoto = {
+	key: string;
+	/** 縦長に切り抜かれた写真。送信が終わるまで null */
+	url: string | null;
+	/** 保存するときに送る値。送信が終わるまで null */
+	input: MenuPhotoInput | null;
+	source: PhotoSource | null;
+	error: string | null;
+	warnings: readonly ImageWarning[];
+};
+export const chosenPhoto = (file: File): DraftPhoto => ({
+	key: crypto.randomUUID(),
+	url: null,
+	input: null,
+	source: { file, url: URL.createObjectURL(file), focal: CENTER },
+	error: null,
+	warnings: [],
+});
 
 /** 品の入力の途中。保存を押すまで、一覧にも客の見え方にも効かない */
 export type ItemDraft = Pick<
@@ -25,7 +48,7 @@ export type ItemDraft = Pick<
 > & {
 	description: string;
 	priceNote: string;
-	image: StoreImage | null;
+	photos: readonly DraftPhoto[];
 	/** null は «大きさ・追加の行を足したが、差額をまだ打っていない» */
 	options: readonly (Omit<MenuOption, "priceDelta"> & { priceDelta: number | null })[];
 };
@@ -42,7 +65,7 @@ export const emptyDraft = (sectionId: string | null, like?: Pick<ItemDraft, "pri
 		priceIncludesTax: like?.priceIncludesTax ?? true,
 		isAlcohol: like?.isAlcohol ?? false,
 		priceNote: "",
-		image: null,
+		photos: [],
 		allergenStatus: "unchecked",
 		allergens: [],
 		mayContain: [],
@@ -66,7 +89,14 @@ export const draftOf = (item: MenuItem): ItemDraft => ({
 	priceIncludesTax: item.priceIncludesTax,
 	isAlcohol: item.isAlcohol,
 	priceNote: item.priceNote ?? "",
-	image: item.image,
+	photos: item.photos.map(({ id, thumbnailUrl }) => ({
+		key: id,
+		url: thumbnailUrl,
+		input: { id },
+		source: null,
+		error: null,
+		warnings: [],
+	})),
 	allergenStatus: item.allergenStatus,
 	allergens: item.allergens,
 	mayContain: item.mayContain,
@@ -91,7 +121,7 @@ const toChange = (draft: ItemDraft) => ({
 	priceTax: { priceIncludesTax: draft.priceIncludesTax },
 	alcohol: { isAlcohol: draft.isAlcohol },
 	priceNote: { priceNote: draft.priceNote.trim() || null },
-	photo: { imagePath: draft.image?.path ?? null },
+	photo: { photos: draft.photos.flatMap((photo) => photo.input ?? []) },
 	allergy: {
 		allergenStatus: draft.allergenStatus,
 		allergens: draft.allergenStatus === "listed" ? [...draft.allergens].sort() : [],
@@ -121,11 +151,22 @@ export function changeOf(draft: ItemDraft, fields: readonly DraftField[]): MenuI
 	return Object.assign({}, ...fields.map((field) => all[field])) as MenuItemChange;
 }
 
-export type DraftProblem = "needName" | "needAllergens" | "serveBoth" | "serveOrder";
+export type DraftProblem =
+	| "needName"
+	| "needCategory"
+	| "photoFailed"
+	| "photoSending"
+	| "needAllergens"
+	| "serveBoth"
+	| "serveOrder";
 export function problemsOf(draft: ItemDraft): Partial<Record<DraftField, DraftProblem>> {
 	const { serveFromMinute: from, serveUntilMinute: until } = draft;
 	return {
 		...(draft.name.trim() === "" && { name: "needName" }),
+		...(!draft.dishCategory && { category: "needCategory" }),
+		...(draft.photos.some((photo) => !photo.input) && {
+			photo: draft.photos.some((photo) => photo.error) ? "photoFailed" : "photoSending",
+		}),
 		...(draft.allergenStatus === "listed" &&
 			draft.allergens.length + draft.mayContain.length === 0 && { allergy: "needAllergens" }),
 		...((from === null) !== (until === null) && { serveTime: "serveBoth" }),

@@ -17,7 +17,6 @@ import {
 	showToast,
 	Textarea,
 } from "../../ui";
-import { ImageField } from "../photos/ImageField";
 import { AllergyField } from "./AllergyField";
 import { AmountInput } from "./AmountInput";
 import type { useMenuEditor } from "./api";
@@ -27,6 +26,7 @@ import { Disclosure } from "./Disclosure";
 import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, type DraftField, type ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { OptionsField } from "./OptionsField";
+import { PhotosField } from "./PhotosField";
 import { ServeTimeField } from "./ServeTimeField";
 import { money } from "./text";
 import { TranslationsField } from "./TranslationsField";
@@ -63,7 +63,8 @@ export function ItemSheet({
 	const problems = problemsOf(draft);
 	const errorOf = (field: DraftField) => (hasTried && problems[field] ? t(problems[field]) : null);
 	const fields = changedFields(before, draft);
-	const close = () => (fields.length > 0 ? setIsLeaving(true) : onClose());
+	const isSending = draft.photos.some((photo) => !photo.input);
+	const close = () => (fields.length > 0 || isSending ? setIsLeaving(true) : onClose());
 	const isValid = () => {
 		setHasTried(true);
 		if (Object.keys(problems).length === 0) return true;
@@ -171,6 +172,17 @@ export function ItemSheet({
 							onChange={(event) => set({ name: event.target.value })}
 						/>
 					</Field>
+					<CategoryField
+						name={draft.name}
+						value={draft.dishCategory}
+						error={errorOf("category")}
+						onChange={(dishCategory) => set({ dishCategory })}
+					/>
+					<PhotosField
+						photos={draft.photos}
+						error={errorOf("photo")}
+						onChange={(update) => setDraft((current) => ({ ...current, photos: update(current.photos) }))}
+					/>
 					<div className="flex flex-col gap-2">
 						<div className="flex flex-wrap items-end gap-3">
 							<Field label={t("price")} className="w-40">
@@ -223,7 +235,6 @@ export function ItemSheet({
 							<p className="text-note text-ink-3">{t("stockHint")}</p>
 						</div>
 					)}
-					<ImageField label={t("photo")} image={draft.image} onChange={(image) => set({ image })} />
 					<Field label={t("description")} hint={t("descriptionHint")}>
 						<Textarea
 							value={draft.description}
@@ -240,7 +251,7 @@ export function ItemSheet({
 					<div>
 						<Disclosure
 							title={t("details")}
-							summary={[t("takeoutPrice"), t("options"), t("labels"), t("serveTime"), t("category")].join("・")}>
+							summary={[t("takeoutPrice"), t("options"), t("labels"), t("serveTime")].join("・")}>
 							<div className="grid grid-cols-2 gap-3">
 								<Field label={t("takeoutPrice")}>
 									<AmountInput
@@ -286,7 +297,6 @@ export function ItemSheet({
 								error={errorOf("serveTime")}
 								onChange={(serveFromMinute, serveUntilMinute) => set({ serveFromMinute, serveUntilMinute })}
 							/>
-							<CategoryField value={draft.dishCategory} onChange={(dishCategory) => set({ dishCategory })} />
 							<Checkbox
 								label={t("visible")}
 								description={t("visibleBody")}
@@ -325,7 +335,7 @@ const FIELD_KEYS: Readonly<Record<DraftField, readonly (keyof ItemDraft)[]>> = {
 	priceTax: ["priceIncludesTax"],
 	alcohol: ["isAlcohol"],
 	priceNote: ["priceNote"],
-	photo: ["image"],
+	photo: ["photos"],
 	allergy: ["allergenStatus", "allergens", "mayContain"],
 	labels: ["labels"],
 	signature: ["isSignature"],
