@@ -389,7 +389,7 @@ export const SCREENS: readonly Screen[] = [
 		see: {
 			empty: /募集はまだありません/,
 			one: /下書き/,
-			many: /お支払い待ち/,
+			many: /支払い待ち/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -402,7 +402,7 @@ export const SCREENS: readonly Screen[] = [
 		see: {
 			empty: /公開中のメニューがありません/,
 			one: /季節の一品 1/,
-			many: /周辺 12店舗の予算の中央値/,
+			many: /周辺 12店舗の広告原資の中央値/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
