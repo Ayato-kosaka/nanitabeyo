@@ -211,13 +211,9 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 	const handleReportSheetClose = () => setReportTarget(null);
 
 	return (
-		<LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]} style={styles.commentsGradient}>
-			{/* #2234 【設計】利用者の投稿と区別するための表示。料理の写真を妨げないよう、下端のグラデーションの上に小さく置く */}
-			{isStorePhoto === true && (
-				<Text style={[styles.storePhoto, { paddingRight }]} testID="dish-media-store-photo">
-					{i18n.t("DishMediaContent.storePhoto")}
-				</Text>
-			)}
+		<LinearGradient
+			colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)"]}
+			style={[styles.commentsGradient, isStorePhoto === true && styles.withStorePhoto]}>
 			<ScrollView
 				ref={scrollViewRef}
 				style={[styles.commentsContainer, { paddingRight }]}
@@ -304,6 +300,13 @@ export function DishReviewsSection({ id, idType, paddingRight, carouselRef, isSt
 					);
 				})}
 			</ScrollView>
+			{/* #2234 【設計】利用者の投稿と区別するための表示。口コミの上に置くと、口コミの投稿者名に見える。
+			    料理の写真を妨げず、背景が最も暗い下端に置く */}
+			{isStorePhoto === true && (
+				<Text style={styles.storePhoto} testID="dish-media-store-photo">
+					{i18n.t("DishMediaContent.storePhoto")}
+				</Text>
+			)}
 
 			{/* 理由選択は投稿と同じコンポーネント。targetType だけが違う */}
 			<ReportContentSheet
@@ -331,13 +334,18 @@ const styles = StyleSheet.create({
 		right: 0,
 		maxHeight: 200,
 	},
+	// 口コミに使える高さを、表示の分だけ減らさない（下の行の高さ + 余白）
+	withStorePhoto: { maxHeight: 226 },
 	storePhoto: {
-		paddingLeft: 16,
-		paddingTop: 12,
+		paddingHorizontal: 16,
+		paddingBottom: 10,
 		fontSize: 12,
 		lineHeight: 16,
 		fontWeight: "500",
-		color: FixedColors.onMediaMuted,
+		color: FixedColors.onMedia,
+		textShadowColor: "rgba(0, 0, 0, 0.5)",
+		textShadowOffset: { width: 0, height: 1 },
+		textShadowRadius: 3,
 	},
 	commentsContainer: {
 		paddingHorizontal: 16,
