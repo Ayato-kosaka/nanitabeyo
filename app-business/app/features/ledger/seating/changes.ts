@@ -3,11 +3,8 @@ import type { LedgerReasonDetails } from "@shared/domain/ledger/reasons";
 import { diffSinceReview, reservationsOfDay, snapshotOf, type SeatingChange } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 
-/**
- * ほかの日へ移った予約は、この日の台帳に行が無い。
- * isFrozen は席割りを確定した日。この間に自動で移る予約は無く、席を空ける移動はスタッフが確認したもの（#2302）
- */
-export type Change = SeatingChange & { row: Reservation | null; isFrozen: boolean };
+/** ほかの日へ移った予約は、この日の台帳に行が無い */
+export type Change = SeatingChange & { row: Reservation | null };
 export type ChangeKind = SeatingChange["kind"];
 
 export function changesOfDay(state: LedgerState): Change[] {
@@ -15,7 +12,6 @@ export function changesOfDay(state: LedgerState): Change[] {
 	return diffSinceReview(state).map((change) => ({
 		...change,
 		row: state.reservations[change.reservationId] ?? null,
-		isFrozen: state.day?.state === "frozen",
 	}));
 }
 
@@ -26,8 +22,7 @@ export const unchangedCount = (state: LedgerState, changes: readonly Change[]) =
 export type Why =
 	| "whyStaff"
 	| "whyRequested"
-	| "whyAuto"
-	| "whyConfirmed"
+	| "whyMadeRoom"
 	| "whyGuestCancel"
 	| "whyStoreCancel"
 	| "whyMediaCancel"
@@ -40,7 +35,7 @@ export type Why =
 	| "whyNone";
 
 /** なぜ変わったか。1 行で言えることだけ。細かい経緯は予約の «変更履歴» にある */
-export function whyOf({ kind, row, from, to, isFrozen }: Change): Why {
+export function whyOf({ kind, row, from, to }: Change): Why {
 	if (!row) return "whyOtherDay";
 	if (kind === "removed") {
 		if (row.status === "no_show") return "whyNoShow";
@@ -59,7 +54,9 @@ export function whyOf({ kind, row, from, to, isFrozen }: Change): Why {
 		if (from.startMs !== to.startMs) return "whyTime";
 		if (row.lockReason === "requested") return "whyRequested";
 		if (row.lockReason === "moved_by_staff") return "whyStaff";
-		return isFrozen ? "whyConfirmed" : "whyAuto";
+		// 移した者は言わない。確定の前は自動の席割り、確定の後は登録の前にスタッフが確認した移動（#2302）と、来店中の組の
+		// 滞在の延長による自動の移動があり、台帳の状態だけでは見分けられない。だれが移したかは «変更履歴» に出る
+		return "whyMadeRoom";
 	}
 	return "whyNone";
 }

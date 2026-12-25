@@ -123,23 +123,34 @@ function ChangeRow({
 				<span className="truncate text-note text-ink-3 @max-[760px]:hidden">{t(whyOf(change))}</span>
 			</button>
 			<span className="flex gap-2 @max-[560px]:ml-auto @max-[560px]:pb-1">
-				{commands.length > 0 && (
+				{commands.length > 0 ? (
 					<Button aria-label={t("revertLabel", { name })} onClick={() => void revert()}>
 						{t("revert")}
 					</Button>
+				) : (
+					<Gap>{t("revert")}</Gap>
 				)}
-				{row && (
+				{row ? (
 					<LinkButton
 						variant="quiet"
 						aria-label={t("openLabel", { name })}
 						to={`/app/${store.id}/reservations/${row.id}?date=${state.serviceDate}`}>
 						{t("open")}
 					</LinkButton>
+				) : (
+					<Gap>{t("open")}</Gap>
 				)}
 			</span>
 		</li>
 	);
 }
+
+/** 操作の無い行でもボタンと同じ幅を空け、上下の行と列の位置をそろえる。1 列に並べる狭い幅では空けない */
+const Gap = ({ children }: { children: string }) => (
+	<span aria-hidden className="invisible border border-transparent px-4 text-body font-semibold @max-[560px]:hidden">
+		{children}
+	</span>
+);
 
 /** «T5 → T6» «19:00 → 19:30» «2名 → 3名»。変わった項目だけ */
 function Difference({ state, change: { from, to } }: { state: LedgerState; change: Change }) {

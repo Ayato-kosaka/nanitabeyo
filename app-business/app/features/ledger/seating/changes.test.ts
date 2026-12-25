@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dueCommands } from "@shared/domain/ledger/clock";
 import type { LedgerCommand, ReservationCreate } from "@shared/domain/ledger/commands";
 import { demoLedger } from "../../../offline/demo/seed";
 import { findMoveProposal } from "../../../offline/demo/testing";
@@ -51,7 +52,7 @@ describe("席割りの変更点", () => {
 		expect(labelOf(moved!.kind, moved!.row)).toBe("other_day");
 	});
 
-	it("席割りの確定後に席を空ける移動は、自動ではなくスタッフが確認したものとして出す（#2302）", () => {
+	it("席割りの確定後に席を空けるための移動は、移した者を断定しない（#2302）", () => {
 		const { state } = play(
 			[{ type: "day.freeze", override: "確認済み" }],
 			demoLedger("standard", { serviceDate: DAY, nowMs: hm("12:00") }),
@@ -60,8 +61,33 @@ describe("席割りの変更点", () => {
 		const command = { ...(phone("new", "19:00", partySize) as ReservationCreate), startMs, confirmedMoves: proposal };
 		const moved = changesOfDay(play([command], state).state).filter((change) => change.kind === "moved");
 		expect(moved.map((change) => [change.reservationId, whyOf(change)])).toEqual(
-			proposal.moves.map((move) => [move.reservationId, "whyConfirmed"]),
+			proposal.moves.map((move) => [move.reservationId, "whyMadeRoom"]),
 		);
+	});
+
+	it("席割りの確定後に、来店中の組の滞在が延びて自動で移った次の予約も、変更点に出す（#2302）", () => {
+		const day = play([phone("now", "18:00"), phone("next", "20:00")]).state;
+		const seat = seatsOf(day, "now");
+		const frozen = play(
+			[
+				...(seatsOf(day, "next").join() === seat.join()
+					? []
+					: [{ type: "seating.assign", reservationId: "next", tableIds: seat } as const]),
+				{ type: "seating.lock", reservationId: "next", lock: "none" },
+				{ type: "day.freeze" },
+				{ type: "reservation.action", id: "now", action: "seat" },
+			],
+			day,
+			hm("18:00"),
+		).state;
+		expect(seatsOf(frozen, "next")).toEqual(seat);
+		// 退店の予定を過ぎても帰っていない組の帯を、定時の処理が延ばす
+		const [late] = dueCommands(frozen, hm("20:00")).filter(({ command }) => command.type === "reservation.extend");
+		const { state } = play([late!.command], frozen, hm("20:00"));
+		expect(seatsOf(state, "next")).not.toEqual(seat);
+		expect(changesOfDay(state).map((change) => [change.reservationId, change.kind, whyOf(change)])).toEqual([
+			["next", "moved", "whyMadeRoom"],
+		]);
 	});
 
 	it("まだ確かめていない日は、全部を «足された» と言わない", () => {
