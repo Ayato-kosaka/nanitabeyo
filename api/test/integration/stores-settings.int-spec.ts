@@ -266,6 +266,18 @@ describe('閉店', () => {
       phone: null,
     });
 
+    // 閉店中は、店舗ページの表示と営業再開の申請だけを受け付ける
+    const { owner } = store;
+    expect((await owner.call('get', store.path('/page'))).status).toBe(200);
+    for (const [path, body] of [
+      ['/closure-requests', { kind: 'closure', closedOn: DATE, reason: null }],
+      ['/change-requests', { kind: 'name', name: '別の店名', reason: null }],
+    ] as const) {
+      expect((await owner.call('post', store.path(path), body)).code).toBe(
+        'STORE_CLOSED',
+      );
+    }
+
     await approve({ kind: 'reopening', reason: '移転して再開する' });
     expect(await search()).toBe(true);
     expect(await profile()).toMatchObject({

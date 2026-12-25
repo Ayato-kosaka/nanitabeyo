@@ -30,6 +30,9 @@ export type CompositeCursor = {
 
 const SEPARATOR = '|';
 
+/** 並び順。古いものから処理する一覧だけ `asc` を渡す（条件と並び順の両方に同じ値を渡すこと） */
+type Direction = 'asc' | 'desc';
+
 /** 時刻と id からカーソル文字列を作る */
 export function formatCompositeCursor(at: Date, id: string): string {
   return `${at.toISOString()}${SEPARATOR}${id}`;
@@ -78,19 +81,22 @@ export function parseCompositeCursor(
 export function buildCursorFilter(
   cursor: string | null | undefined,
   field = 'created_at',
+  direction: Direction = 'desc',
 ): Record<string, unknown> {
   const parsed = parseCompositeCursor(cursor);
   if (!parsed) return {};
 
+  const after = <T>(value: T) =>
+    direction === 'asc' ? { gt: value } : { lt: value };
   if (!parsed.id) {
     // 旧形式。従来どおり時刻だけで絞る
-    return { [field]: { lt: parsed.at } };
+    return { [field]: after(parsed.at) };
   }
 
   return {
     OR: [
-      { [field]: { lt: parsed.at } },
-      { [field]: parsed.at, id: { lt: parsed.id } },
+      { [field]: after(parsed.at) },
+      { [field]: parsed.at, id: after(parsed.id) },
     ],
   };
 }
@@ -98,6 +104,7 @@ export function buildCursorFilter(
 /** `buildCursorFilter` と対になる並び順 */
 export function buildCursorOrderBy(
   field = 'created_at',
-): Array<Record<string, 'desc'>> {
-  return [{ [field]: 'desc' }, { id: 'desc' }];
+  direction: Direction = 'desc',
+): Array<Record<string, Direction>> {
+  return [{ [field]: direction }, { id: direction }];
 }

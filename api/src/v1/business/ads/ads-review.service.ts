@@ -17,7 +17,11 @@ import {
   notFound,
   type Tx,
 } from '../../../core/business';
-import { decodeCursor, encodeCursor } from '../guests/guest-search';
+import {
+  buildCursorFilter,
+  buildCursorOrderBy,
+  formatCompositeCursor,
+} from '../../../core/pagination/composite-cursor';
 import { personOf } from '../media/photos.service';
 import { AdsMoney } from './ads-money';
 import {
@@ -69,24 +73,16 @@ export class AdsReviewService {
   async list(
     input: z.output<typeof adminCampaignListInput>,
   ): Promise<AdminCampaignList> {
-    const cursor = decodeCursor(input.cursor);
     // 状態を選んだときは作業の順（古いものから）、すべてを見るときは新しいものから並べる
     const order = input.status ? 'asc' : 'desc';
-    const after = <T>(value: T) =>
-      input.status ? { gt: value } : { lt: value };
     const rows = await this.transaction.db.campaigns.findMany({
       where: {
         ...(input.status && { status: { in: input.status } }),
         // 店舗が審査へ出していない募集は、運営に見せない
         NOT: [{ status: 'draft' }, { status: 'canceled', reviewed_at: null }],
-        ...(cursor && {
-          OR: [
-            { updated_at: after(new Date(cursor[0])) },
-            { updated_at: new Date(cursor[0]), id: after(cursor[1]) },
-          ],
-        }),
+        ...buildCursorFilter(input.cursor, 'updated_at', order),
       },
-      orderBy: [{ updated_at: order }, { id: order }],
+      orderBy: buildCursorOrderBy('updated_at', order),
       take: input.limit + 1,
       include: INCLUDE,
     });
@@ -96,7 +92,7 @@ export class AdsReviewService {
       items,
       nextCursor:
         rows.length > input.limit && last
-          ? encodeCursor([last.submittedMs, last.id])
+          ? formatCompositeCursor(new Date(last.submittedMs), last.id)
           : null,
       money: this.money.mode,
     };

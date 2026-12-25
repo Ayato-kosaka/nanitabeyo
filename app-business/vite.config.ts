@@ -14,5 +14,10 @@ export default defineConfig({
 		dedupe: ["zod", "react", "react-dom"],
 	},
 	server: { port: 5280, fs: { allow: [shared, "."] } },
-	build: { sourcemap: "hidden" },
+	build: {
+		sourcemap: "hidden",
+		// 小さいファイルは既定で data: として埋め込まれる。配信の決まり（CSP）は data: のスクリプトとフォントを許可しないため、
+		// 埋め込まれると本番でのみ読み込みに失敗する（通話のマイクの処理で発生した）
+		assetsInlineLimit: (file) => (/\.([cm]?js|woff2?)$/.test(file) ? false : undefined),
+	},
 });

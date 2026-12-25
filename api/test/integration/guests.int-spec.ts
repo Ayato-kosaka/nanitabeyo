@@ -924,7 +924,10 @@ describe('お知らせの一斉送信（下書きと人数）', () => {
         ...body,
       });
     expect((await save(store, {}, store.staff.call)).status).toBe(403);
-    expect((await save(store, {})).data).toMatchObject({ id, audience: 'all' });
+    // 最初の保存が再送などで同時に届いても、1 件だけ登録し、どちらも成功とする
+    const first = await Promise.all([1, 2, 3, 4].map(() => save(store, {})));
+    expect(first.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+    expect(first[0].data).toMatchObject({ id, audience: 'all' });
     expect(
       (await save(store, { audience: 'tag', tag: 'ワイン好き' })).data,
     ).toMatchObject({ audience: 'tag', tag: 'ワイン好き' });

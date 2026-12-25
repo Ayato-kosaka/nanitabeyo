@@ -23,6 +23,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const DEV_SITE = "nanitabeyo-business-dev";
+/** API（Cloud Run）の URL に入る番号。API の設定値 CLOUD_RUN_URL と同じ宛先にする */
+const API_PROJECT_NUMBER = "386582543095";
 
 /** HTML に直接書かれた «実行される» スクリプトの CSP 用ハッシュ（JSON-LD などのデータは対象外） */
 export function inlineScriptHashes(html) {
@@ -58,15 +60,7 @@ export function renderSite(base, { target, site, supabaseUrl, embedAncestors = "
 		.split(/\s+/)
 		.filter(Boolean)
 		.map((value) => origin(value, "BUSINESS_EMBED_ANCESTORS", ["https:"]));
-	const fill = (value) =>
-		value
-			.replace("__INLINE_SCRIPT_HASHES__", [...new Set(hashes)].sort().join(" "))
-			.replace("__SUPABASE_ORIGINS__", `${supabase} ${supabase.replace("https:", "wss:")}`)
-			.replace("__EMBED_ANCESTORS__", ancestors.join(" ") || "'none'");
-
 	const out = structuredClone(base);
-	for (const rule of out.headers) for (const header of rule.headers) header.value = fill(header.value);
-
 	if (target === "production") {
 		if (!site) throw new Error("変数 BUSINESS_HOSTING_SITE（本番のサイト名）がありません");
 		if (site === DEV_SITE) throw new Error("本番のサイト名が開発用と同じです");
@@ -81,6 +75,16 @@ export function renderSite(base, { target, site, supabaseUrl, embedAncestors = "
 			}
 		}
 	}
+
+	// 通話の音声（WebSocket）は Hosting が中継できないため、画面から API へ直接つなぐ（api の live-config.ts の lineOrigin）
+	const api = out.rewrites.find((rule) => rule.run).run;
+	const fill = (value) =>
+		value
+			.replace("__INLINE_SCRIPT_HASHES__", [...new Set(hashes)].sort().join(" "))
+			.replace("__SUPABASE_ORIGINS__", `${supabase} ${supabase.replace("https:", "wss:")}`)
+			.replace("__VOICE_LINE_ORIGIN__", `wss://${api.serviceId}-${API_PROJECT_NUMBER}.${api.region}.run.app`)
+			.replace("__EMBED_ANCESTORS__", ancestors.join(" ") || "'none'");
+	for (const rule of out.headers) for (const header of rule.headers) header.value = fill(header.value);
 
 	const left = /__[A-Z_]+__/.exec(JSON.stringify(out.headers));
 	if (left) throw new Error(`埋めていない印が残っています: ${left[0]}`);

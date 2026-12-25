@@ -7,6 +7,7 @@ import type {
 } from '@shared/contracts/guestBooking';
 import type { StoreAvailability } from '@shared/contracts/booking';
 import type { LedgerCommand } from '@shared/domain/ledger/commands';
+import { japaneseHolidayName } from '@shared/domain/holidays';
 import { addDays, dayOfWeek } from '@shared/domain/serviceDate';
 import { LedgerClock, OutboxDispatcher } from '../../src/core/ledger';
 import { startTestApi, type Caller, type TestApi } from './support/api';
@@ -54,6 +55,12 @@ const course = async (data: object = {}) =>
       },
     })
   ).id;
+/** その日より後の、いちばん近い祝日 */
+const nextHoliday = (from: string) => {
+  let date = addDays(from, 1);
+  while (japaneseHolidayName(date) === null) date = addDays(date, 1);
+  return date;
+};
 let phone = 0;
 const contact = () => ({
   name: '佐藤 一郎',
@@ -242,11 +249,11 @@ describe('時刻と人数の決まり', () => {
   });
 
   it('祝日の扱い: ふだんの曜日・日曜・休み', async () => {
-    const holiday = addDays(DATE, 11);
-    await api.db.public_holidays.createMany({
-      data: [{ holiday_date: new Date(holiday), name: 'テストの祝日' }],
-      skipDuplicates: true,
-    });
+    // 祝日は法律の規則から計算する（shared/domain/holidays.ts）ので、実際の祝日を使う。
+    // 決まった日数だけ先の日にすると、その日が祝日の日にだけ通る試験になる
+    const holiday = nextHoliday(DATE);
+    // 6 月など、次の祝日が受付の範囲（既定 60 日）より先になる時期がある
+    await settings({ web_max_days_ahead: 365 });
     // ディナーは平日と土曜だけ、日曜はランチだけの店
     await api.db.service_periods.update({
       where: { id: store.servicePeriodId },

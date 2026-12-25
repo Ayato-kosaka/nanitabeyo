@@ -96,21 +96,25 @@ export class BroadcastsService {
           where: { store_id: storeId, kind: BROADCAST },
         });
         if (count >= MAX_DRAFTS) throw conflict('BROADCAST_LIMIT_REACHED');
+        // 最初の保存が同時に届くことがある。先に登録された方があれば、下の更新で内容だけを合わせる
+        await tx.messages.createMany({
+          data: {
+            ...data,
+            id,
+            batch_id: id,
+            store_id: storeId,
+            kind: BROADCAST,
+            channel: 'email',
+            status: 'skipped',
+            error_code: 'draft',
+          },
+          skipDuplicates: true,
+        });
       }
-      const row = known
-        ? await tx.messages.update({ where: { id }, data })
-        : await tx.messages.create({
-            data: {
-              ...data,
-              id,
-              batch_id: id,
-              store_id: storeId,
-              kind: BROADCAST,
-              channel: 'email',
-              status: 'skipped',
-              error_code: 'draft',
-            },
-          });
+      const row = await tx.messages.update({
+        where: { id, store_id: storeId, kind: BROADCAST },
+        data,
+      });
       await this.record(tx, store, 'broadcast_saved', id);
       return toDraft(row);
     });

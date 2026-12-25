@@ -16,6 +16,8 @@ export const shellMessages = defineMessages(
 		showRejected: "内容を確認する",
 		rejectedTitle: "送信できなかった操作",
 		rejectedBody: "店舗の台帳に反映されていません。再送信するか、内容を控えてから削除してください。",
+		rejectedFor: "来店日時: {when}",
+		callGuest: "電話する {phone}",
 		resend: "再送信する",
 		dismiss: "削除する",
 		resent: "再送信しました",

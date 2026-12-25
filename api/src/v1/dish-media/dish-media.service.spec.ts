@@ -494,6 +494,7 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
         { provide: TranscoderService, useValue: {} },
         { provide: CloudTasksService, useValue: cloudTasks },
         { provide: ClsService, useValue: { get: jest.fn() } },
+        { provide: PostDisclosures, useValue: { attach: jest.fn() } },
       ],
     }).compile();
     service = module.get<DishMediaService>(DishMediaService);

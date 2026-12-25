@@ -22,7 +22,7 @@ export interface UploadFileParams {
 export interface UploadFileAtPathParams {
   /** File buffer */
   buffer: Buffer;
-  mimeType: keyof typeof EXTENSION_TABLE;
+  mimeType: keyof typeof EXTENSION_TABLE | 'application/octet-stream';
   /** Full GCS path where the file should be stored */
   fullPath: string;
   /** メタデータ (request_id など) */

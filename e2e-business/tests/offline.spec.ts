@@ -192,6 +192,42 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	expect(store.state.seats[rowOf()!.id]?.length).toBeGreaterThan(0);
 });
 
+test("30 秒未満の切断で席を確保できなかった予約は、折り返しの連絡に必要な内容とともに端末に残る", async ({
+	page,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "empty" });
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	store.isCut = true;
+	await ledger.create(GUEST);
+	const startMs = Math.floor(store.nowMs() / 60_000) * 60_000;
+	const blocks = Object.keys(store.state.tables).map((tableId) => ({
+		id: crypto.randomUUID(),
+		tableId,
+		startMs,
+		endMs: Date.parse(`${TODAY}T21:30:00+09:00`),
+	}));
+	expect(store.apply({ type: "block.add", blocks }).outcome).toBe("applied");
+	store.isCut = false;
+
+	const open = page.getByRole("button", { name: "内容を確認する" }).first();
+	await expect(open).toBeVisible({ timeout: 15_000 });
+	const [sent] = store.received.flatMap(({ command }) => (command.type === "reservation.create" ? [command] : []));
+	const time = new Date(sent!.startMs + 9 * 3_600_000).toISOString().slice(11, 16);
+	// 画面を開き直しても、確認が済むまで残る
+	for (const isReopened of [false, true]) {
+		if (isReopened) await page.reload();
+		await open.click();
+		const list = page.getByRole("dialog", { name: "送信できなかった操作" });
+		await expect(list).toContainText(`${GUEST.name} 2名の予約を登録する`);
+		await expect(list).toContainText(`来店日時: 12/24（木） ${time}`);
+		await expect(list.getByRole("link", { name: `電話する ${GUEST.phone}` })).toBeVisible();
+	}
+	if (process.env.SHOTS) await page.screenshot({ path: `shots/returned/${test.info().project.name}-rejected.png` });
+});
+
 test.describe("画面のファイルを端末に置いているとき", () => {
 	test.use({ serviceWorkers: "allow" });
 	test("切れたまま開き直しても台帳が出る @smoke", async ({ page, context, guard }) => {
