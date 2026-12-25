@@ -410,7 +410,8 @@ const campaignOf = (n: number, extra: Partial<CampaignSummary> = {}): CampaignSu
 });
 const CAMPAIGN_RULE: CampaignDetail["rule"] = {
 	version: 1,
-	creatorRateBp: 8000,
+	creatorRateBp: 7000,
+	capPerCreatorBp: 5000,
 	surchargeBp: 1000,
 	minBudgetMinor: 1000,
 	attributionDays: 30,
@@ -453,7 +454,7 @@ function campaignDetail(kind: string): CampaignDetail {
 		focusItems: isMany ? [{ id: id(761), name: "牡蠣と季節の根菜の土手鍋（自家製の白味噌と柚子胡椒を添えて）" }] : [],
 		rule: CAMPAIGN_RULE,
 		money: "fake",
-		poolMinor: 24_000,
+		poolMinor: 21_000,
 		reviewNote: null,
 		demands: [],
 		figures: isDraft
