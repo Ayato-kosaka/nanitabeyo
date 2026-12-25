@@ -267,7 +267,8 @@ test("連結とカウンターのある 300 卓の混んだ日でも、入る時
 	const counts = { open: 0, moved: 0, full: 0, search_limit: 0, no_table_for_party: 0 };
 	for (const partySize of [2, 4, 6]) {
 		for (let i = 0; i < 19; i++) {
-			const result = plan.tryPlace(ask(partySize, 17 + i / 4, 19 + i / 4));
+			// 手数は計算機の速さによらない。店舗で使う上限の 5 分の 1 でも足りることで、探索が膨らむ変更を見つける
+			const result = plan.tryPlace(ask(partySize, 17 + i / 4, 19 + i / 4), { maxMoves: 2, maxSteps: 20_000 });
 			counts[!result.ok ? result.reason : result.moves.length > 0 ? "moved" : "open"] += 1;
 		}
 	}

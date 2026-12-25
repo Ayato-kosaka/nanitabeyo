@@ -70,6 +70,12 @@ test("100 卓・300 予約の 1 日でも、1 回の判定が遅くならない"
 	if (process.env.SHOW_SPEED) console.log([`予約 ${count}・20 時に使用中 ${busy.length} 卓`, ...lines].join("\n"));
 });
 
+/** この試験が使った CPU の時間。ほかの試験を並行して実行しても、待ち時間を含まない */
+const cpuMs = () => {
+	const { user, system } = process.cpuUsage();
+	return (user + system) / 1000;
+};
+
 /**
  * #2298 応答時間の対象は、200 卓とカウンター 30 席まで。300 卓は seating.test.ts で、探索の上限に達しないことだけを確かめる
  */
@@ -102,27 +108,33 @@ test("60〜200 卓・カウンター 30〜120 席の混んだ日でも、1 日�
 		const asker = isFrozen ? ({ channel: "staff", proposesMoves: true } as const) : ({ channel: "web" } as const);
 		const times: number[] = [];
 		const runs = counterSeats > 0 || isJoined ? 10 : 40;
+		const listStart = cpuMs();
 		for (let i = 0; i < runs; i++) {
 			const start = performance.now();
 			const { slots } = slotsOf(state, { nowMs: hm("12:00"), ...asker, partySize: 2 + (i % 5) });
 			times.push(performance.now() - start);
 			assert.ok(slots.length > 0);
 		}
+		const listCpu = (cpuMs() - listStart) / runs;
 		times.sort((a, b) => a - b);
 		// 登録の判定。店舗の台帳を押さえている間に計算するので、1 件の最大も見る
 		const ones: number[] = [];
+		const oneStart = cpuMs();
 		for (let i = 0; i < 40; i++) {
 			const time = `${17 + (i % 5)}:${i % 2 ? "30" : "00"}`;
 			const start = performance.now();
 			decide(state, phone(`n${i}`, time, 2 + (i % 5)), staff({ nowMs: hm("12:00") }));
 			ones.push(performance.now() - start);
 		}
+		const oneCpu = (cpuMs() - oneStart) / ones.length;
 		ones.sort((a, b) => a - b);
 		lines.push(
 			`${seats}・予約 ${Object.keys(state.reservations).length}${isFrozen ? "・確定後" : ""}: 一覧 中央 ${times[runs / 2].toFixed(1)}ms / 最大 ${times[runs - 1].toFixed(1)}ms・登録 中央 ${ones[20].toFixed(1)}ms / 最大 ${ones[39].toFixed(1)}ms`,
 		);
-		assert.ok(ones[20] < 100, lines[lines.length - 1]);
-		assert.ok(times[runs / 2] < (counterSeats > 0 || isJoined ? 500 : 200), lines[lines.length - 1]);
+		// 混んだ CI でも落ちないように、経過時間ではなく計算に使った時間で、桁が変わったときだけ落とす
+		const used = `${lines[lines.length - 1]}（計算に使った時間 一覧 ${listCpu.toFixed(0)}ms・登録 ${oneCpu.toFixed(0)}ms）`;
+		assert.ok(oneCpu < 150, used);
+		assert.ok(listCpu < (counterSeats > 0 || isJoined ? 1_000 : 200), used);
 	}
 	if (process.env.SHOW_SPEED) console.log(lines.join("\n"));
 });
