@@ -10,6 +10,7 @@ import { Figure, Figures } from "./Figure";
 import { useNumbers } from "./format";
 import { analyticsMessages, reservationStatsMessages } from "./messages";
 import { PeriodBar, usePeriod } from "./PeriodBar";
+import { SeatingTrend } from "./SeatingTrend";
 import { useReport } from "./useReport";
 
 /** 月曜から並べる。飲食店の 1 週間は、土日を続けて見る */
@@ -95,6 +96,7 @@ function Body({ report }: { report: ReservationReport }) {
 					<Figure
 						label={t("declined")}
 						value={count(declined.groups, "groups")}
+						{...versus(declined.groups, declined.previousGroups ?? undefined)}
 						note={declined.recovered > 0 && t("declinedSub", { groups: count(declined.recovered, "groups") })}
 					/>
 					{sales ? (
@@ -120,6 +122,7 @@ function Body({ report }: { report: ReservationReport }) {
 			</Section>
 
 			<Slots report={report} />
+			<SeatingTrend report={report} />
 
 			<Section title={t("channels")} description={t("channelsNote")}>
 				<Table

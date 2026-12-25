@@ -71,7 +71,7 @@ function Sheet({ report }: { report: DayReport }) {
 	const { count, change, percent, average, money } = useNumbers();
 	const link = useStoreLink();
 	const nowMs = Math.floor(useNow() / 60_000) * 60_000;
-	const { totals, lastWeek, sales, declined, unsettled, next, stay, guests } = report;
+	const { totals, lastWeek, sales, declined, moved, unsettled, next, stay, guests } = report;
 	const { visited, noShow, noShowBase, booked, cancelled } = totals;
 	const printedAt = new Date(nowMs).toLocaleString(locale === "ja" ? "ja-JP" : "en-GB", {
 		timeZone: store.timeZone,
@@ -153,6 +153,11 @@ function Sheet({ report }: { report: DayReport }) {
 							label={t("declined")}
 							value={count(declined.groups, "groups")}
 							note={declined.recovered > 0 && t("declinedSub", { groups: count(declined.recovered, "groups") })}
+						/>
+						<Figure
+							label={t("moved")}
+							value={count(moved.groups, "groups")}
+							note={moved.confirmed > 0 && t("movedSub", { groups: count(moved.confirmed, "groups") })}
 						/>
 						<Figure
 							label={t("stay")}
