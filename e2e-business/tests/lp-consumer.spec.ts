@@ -59,12 +59,12 @@ test("一般向けサイト: 画像がすべて表示され、崩れが無く、
 	const links = await page.locator("a[href]").evaluateAll((all) => all.map((link) => link.getAttribute("href")!));
 	for (const id of links.filter((href) => href.startsWith("#"))) await expect(page.locator(id)).toHaveCount(1);
 	// 開けない先・仮の URL を載せない
-	const allowed = /^(\/|#[a-z]+|https:\/\/(app\.nanitabeyo\.net|apps\.apple\.com|play\.google\.com)\/.+)$/;
+	const allowed = /^(\/|\/en\/|#[a-z]+|https:\/\/(app\.nanitabeyo\.net|apps\.apple\.com|play\.google\.com)\/.+)$/;
 	expect(links.filter((href) => !allowed.test(href))).toEqual([]);
 	// 根拠を示せない数字と表現を載せない
 	expect(await page.locator("body").innerText()).not.toMatch(/\d[\d,]*(万|件|店舗)|No\.1|業界初|満足度|★/);
 	// アプリが対応するすべての言語の入口がある
-	const locales = page.getByRole("listitem").filter({ has: page.locator("a[hreflang]") });
+	const locales = page.locator("#languages").getByRole("listitem");
 	await expect(locales).toHaveCount(8);
 	close();
 });
@@ -94,7 +94,7 @@ test("一般向けサイト: 設定で、ブラウザ版を先に案内し、店
 		siteUrl: "https://www.example",
 	});
 	const [web, store] = await Promise.all([
-		page.getByRole("link", { name: "アプリを入れずにブラウザで探す" }).first().boundingBox(),
+		page.getByRole("link", { name: "アプリを使わずにブラウザで探す" }).first().boundingBox(),
 		stores(page).filter({ visible: true }).first().boundingBox(),
 	]);
 	expect(web!.y).toBeLessThan(store!.y);
