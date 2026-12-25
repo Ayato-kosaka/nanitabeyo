@@ -483,7 +483,9 @@ export class PageService {
             select: { is_published: true, updated_at: true },
           })
         : null,
-      tx.restaurant_photos.count({ where: owned }),
+      tx.dish_media.count({
+        where: { owner_store_id: store.id, deleted_at: null },
+      }),
       tx.restaurant_menus.count({ where: owned }),
     ]);
     return {

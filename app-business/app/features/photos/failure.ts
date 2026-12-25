@@ -13,6 +13,8 @@ const BY_CODE: Partial<Record<string, FailureKey>> = {
 	EDITED_BY_OTHERS: "editedByOthers",
 	MENU_IS_PUBLISHED: "menuIsPublished",
 	MENU_EMPTY: "menuEmpty",
+	MENU_NEEDS_CATEGORY: "needsCategory",
+	DISH_CATEGORY_REQUIRED: "needsCategory",
 	COURSE_IN_USE: "courseInUse",
 	PERMISSION_DENIED: "denied",
 };

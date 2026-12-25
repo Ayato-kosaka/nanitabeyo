@@ -24,7 +24,7 @@ const ITEM_PATHS: Readonly<Record<PageItem, string>> = {
 	access: "page/basic",
 	payment: "page/basic",
 	budget: "page/basic",
-	photos: "photos",
+	photos: "menus",
 	menus: "menus",
 	reception: "settings/reception",
 };

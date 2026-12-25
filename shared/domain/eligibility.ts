@@ -14,7 +14,7 @@ export const ELIGIBILITY_CHECKS = [
 	"hours_days",
 	/** 価格つきの公開メニューが need 品以上。need 品に満たない店舗は、全品に価格がある */
 	"menu_items",
-	/** 店舗が登録した公開中の写真が need 枚以上 */
+	/** 公開中のメニューの品目に付けた料理の写真が need 枚以上。店舗の外観・内観の写真は任意なので数えない */
 	"photos",
 	/** 掲載情報の確認から need 日以内 */
 	"fresh_days",
@@ -56,6 +56,7 @@ export type StoreFacts = {
 	hoursDays: number;
 	menuItems: number;
 	pricedMenuItems: number;
+	/** 公開中のメニューの料理の写真 */
 	photos: number;
 	/** 掲載情報を最後に確認してからの日数。一度も確認していなければ null */
 	freshDays: number | null;

@@ -93,7 +93,7 @@ export const itemNames = defineMessages<PageItem>({
 	access: "アクセス",
 	payment: "支払い方法",
 	budget: "予算の目安",
-	photos: "写真",
+	photos: "料理の写真",
 	menus: "メニュー",
 	reception: "ネット予約",
 });

@@ -54,6 +54,7 @@ export type WeekFacts = {
 	upcoming: readonly { date: string; people: number; usualPeople: number }[];
 	hasCoupon: boolean;
 	hasMenu: boolean;
+	/** 公開中のメニューの料理の写真 */
 	photoCount: number;
 };
 
