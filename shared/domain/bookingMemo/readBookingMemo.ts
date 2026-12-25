@@ -199,6 +199,8 @@ function readPart(
 	const spans = [date, time, party, phone, seat, course].flatMap((heard) => (heard.kind === "none" ? [] : heard.spans));
 	const purpose = purposeOf(hearing, piece.text);
 	let left = blankOut(plain, spans);
+	// «席の変更»。何を変更するかは、用件の種類だけでは伝わらない
+	const hasTopic = purpose !== null && /(?:席|せき|こーす|時間|日時|日付|人数|名前)の?変更/.test(left);
 	if (hasName) left = left.replace(/^[、\u0000]*(?:より|から)の?お?(?:電話|連絡)(?:あり|有り?)?/, "");
 	if (purpose !== null)
 		left = left.replace(/(?:予約)?(?:を|に|の)?(?:きゃんせる|取り?消し?|変更)(?:希望|したい)?/g, "");
@@ -219,6 +221,7 @@ function readPart(
 		(more !== "" && !isNumber && !isPhone) ||
 		// «かに» は助詞の «か»«に» ではない
 		mentionsFood(left) ||
+		hasTopic ||
 		isUntil ||
 		(party.kind === "value" && party.value.kind === "delta");
 	const kinds = FACT_KINDS.filter((key) => hearing[key].kind !== "none").length;

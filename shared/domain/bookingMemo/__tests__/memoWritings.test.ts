@@ -304,6 +304,7 @@ test("予約の変更・キャンセルのメモは、新規の予約として�
 		["明日19時の予約をキャンセル 鈴木様", { purpose: "cancel?not_new" }],
 		["明日 19時 キャンセル 鈴木様", { purpose: "cancel?not_new" }],
 		["明日19時の鈴木様の予約を20時に変更", { purpose: "change?not_new", name: "鈴木" }],
+		["席の変更希望 鈴木様 19時", { purpose: "change?not_new", rest: "席の変更希望" }],
 		["1人増えます 鈴木様", { purpose: "change?not_new", rest: "1人増えます" }],
 		["明日19時 4名 鈴木様 もう1名増えるかも", { ...BASE, purpose: "-", rest: "もう1名増えるかも" }],
 		["明日19時 4名 鈴木様 キャンセル待ち", { ...BASE, purpose: "-", rest: "キャンセル待ち" }],
