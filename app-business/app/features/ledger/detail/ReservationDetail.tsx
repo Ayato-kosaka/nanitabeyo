@@ -23,13 +23,13 @@ import {
 	SkeletonRows,
 } from "../../../ui";
 import { ReservationCoupon } from "../../coupons/ReservationCoupon";
+import { ReservationPaymentSection } from "../../payments/ReservationPayment";
 import { GuestFields, useGuestFacts } from "../booking/GuestFields";
 import { bookingMessages } from "../booking/messages";
 import { DetailFields } from "../booking/MoreFields";
 import { PartyPicker } from "../booking/PartyPicker";
 import { SeatResult } from "../booking/SeatResult";
 import { TimeGrid } from "../booking/TimeGrid";
-import { placementOf } from "../booking/placement";
 import { WordPicker } from "../booking/WordPicker";
 import { COMMON_ALLERGENS, ledgerMessages, sourceMessages } from "../messages";
 import { StatusTag } from "../ReservationList";
@@ -108,6 +108,7 @@ export function ReservationDetail({
 				<div>
 					<SeatSection state={state} row={row} />
 					<GuestSection state={state} row={row} />
+					{row.paymentStatus !== "none" && <ReservationPaymentSection reservationId={row.id} />}
 					<ReservationCoupon row={row} />
 					<HistoryList state={state} reservationId={row.id} lockNo={row.lockNo} />
 				</div>
@@ -126,6 +127,9 @@ export function ReservationDetail({
 	);
 }
 
+/** システムが取り消したときに、理由の欄へ記録されるコード。店舗の担当者には文で表示する */
+const CANCEL_CODES = ["merged_duplicate", "hold_expired", "released", "offer_closed"] as const;
+
 function CancelNote({ row }: { row: Reservation }) {
 	const t = useT(detailMessages);
 	if (row.status !== "cancelled") {
@@ -141,9 +145,12 @@ function CancelNote({ row }: { row: Reservation }) {
 		media: "cancelledByMedia",
 		system: "cancelledBySystem",
 	} as const;
+	const code = CANCEL_CODES.find((known) => known === row.cancelReason);
 	return (
 		<div className="pb-6">
-			<Notice title={row.cancelledBy ? t(by[row.cancelledBy]) : t("cancelReason")}>{row.cancelReason}</Notice>
+			<Notice title={row.cancelledBy ? t(by[row.cancelledBy]) : t("cancelReason")}>
+				{code ? t(`cancelCode_${code}`) : row.cancelReason}
+			</Notice>
 		</div>
 	);
 }
@@ -167,8 +174,7 @@ function ScheduleSection({
 	const today = useToday();
 	const locale = useLocale();
 	const ledger = useLedger();
-	const [isOpen, setIsOpen] = useState(false);
-	const { target, draft, change, schedule } = edit;
+	const { target, draft, change, placement, schedule, isOpen, setIsOpen } = edit;
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const isSeated = row.status === "seated" || row.status === "paid";
 	const canEdit = canWrite && isOccupying(row.status);
@@ -224,7 +230,7 @@ function ScheduleSection({
 					<Field label={booking("partySize")}>
 						<PartyPicker value={draft.partySize} onChange={(partySize) => change({ partySize })} />
 					</Field>
-					{!target.state ? (
+					{!target.state || !placement ? (
 						target.error ? (
 							<ErrorState error={target.error} onRetry={() => void ledger.load(edit.date)} />
 						) : (
@@ -236,7 +242,7 @@ function ScheduleSection({
 								<Field label={booking("times")}>
 									<TimeGrid
 										state={target.state}
-										slots={(schedule?.placement ?? placementOf(target.state, draft, nowMs, row.id)).slots}
+										slots={placement.slots}
 										value={draft.minute}
 										onChange={(minute) => change({ minute })}
 										fromMs={edit.date === today ? nowMs - state.settings.slotMinutes * 60_000 : 0}

@@ -502,10 +502,10 @@ const light: Palette = {
 	surfaceFaint: "#F9FAFB", // #1469 ReviewForm.tsx 入力欄の地
 	brandTintAlt: "#FDE7E1", // #1469 my-dishes/filters.tsx / sns-import.tsx のブランド淡地
 	brandBorder: "#F6DCD5", // #1469 my-dishes/index.tsx アクティブタブ下のborderBottom
-	borderFaint: "#E5E5E5", // #1509 wallet/DepositsTab.tsx 未選択チップの枠線
+	borderFaint: "#E5E5E5", // #1509 未選択のチップの枠線
 	borderNeutral: "#D1D5DB", // アウトラインのボタン・チェックボックス・引用の縦罫・入力欄の枠線
-	surfaceChip: "#F5F5F5", // #1509 wallet/DepositsTab.tsx 未選択のステータスチップの地
-	surfaceChipAlt: "#EDEFF1", // #1509 wallet/EarningsTab.tsx 未選択のステータスチップの地
+	surfaceChip: "#F5F5F5", // #1509 未選択のチップの地
+	surfaceChipAlt: "#EDEFF1", // #1509 未選択のチップの地
 
 	textPrimary: "#1A1A1A", // ScreenHeader.tsx title / search headerTitle
 	textPrimaryAlt: "#111827", // DistanceSlider.tsx estimateLabel

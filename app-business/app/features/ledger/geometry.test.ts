@@ -109,7 +109,9 @@ describe("卓を選ぶ", () => {
 
 describe("予約を入れる面", () => {
 	it("今日なら、いまより前の時刻を最初に入れておかない", () => {
-		expect(defaultMinute(state, nowMs, true, 2)).toBeGreaterThanOrEqual(18 * 60 + 45);
+		expect(
+			defaultMinute(state, nowMs, true, emptyDraft({ partySize: 2, minute: 0, tableId: null })),
+		).toBeGreaterThanOrEqual(18 * 60 + 45);
 	});
 	it("名前と電話が空でも入れられる。空は空のまま送る（空文字で保存しない）", () => {
 		const command = createCommandOf(

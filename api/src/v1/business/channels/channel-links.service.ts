@@ -156,9 +156,11 @@ export class ChannelLinks {
     });
   }
 
+  /** 失敗し始めた時刻（config.downSinceMs）は、通信が戻るまで動かさない。長く続いたら店の人に知らせる */
   async noteFailure(id: string, code: string): Promise<void> {
     await this.transaction.db.$executeRaw`
       UPDATE booking.channel_connections SET last_error = ${code}, last_error_at = now(), updated_at = now(),
+        config = CASE WHEN status = 'active' THEN config || ${JSON.stringify({ downSinceMs: Date.now() })}::jsonb ELSE config END,
         status = CASE WHEN status = 'active' THEN 'error' ELSE status END
       WHERE id = ${id}::uuid`;
   }

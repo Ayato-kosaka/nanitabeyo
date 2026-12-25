@@ -1,4 +1,3 @@
-import { ALLERGENS } from "@shared/domain/guestBooking";
 import type { PublicMenuItem } from "@shared/domain/menu";
 import { Image } from "expo-image";
 import React from "react";
@@ -10,11 +9,9 @@ import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
-const ALLERGEN_NAMES = Object.entries(ALLERGENS);
-const allergenText = (value: string): string => {
-	const known = ALLERGEN_NAMES.find(([key, text]) => key === value || text === value);
-	return known ? i18n.t(`Booking.wish.${known[0]}`) : value;
-};
+/** 登録できる 29 品目すべてに訳がある（locales のテストで固定）。一覧に無い値は、落とさずそのまま表示する */
+const allergenText = (code: string): string =>
+	i18n.t(`Restaurant.detail.menu.allergens.${code}`, { defaultValue: code });
 const priceText = (item: PublicMenuItem, format: BookingFormat): string =>
 	item.price !== null
 		? format.money(item.price, item.currency)

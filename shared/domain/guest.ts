@@ -11,6 +11,8 @@ export const LAPSED_DAYS = 180;
 export const LAPSED_MIN_VISITS = 2;
 export const BIRTHDAY_DAYS = 30;
 export const REPEATED_NO_SHOWS = 2;
+/** 本人から削除の依頼を受けてから、対応を終えるまでの日数 */
+export const ERASE_DUE_DAYS = 14;
 
 export const GUEST_AUTO_TAGS = ["regular", "lapsed", "birthday", "no_show", "first"] as const;
 export type GuestAutoTag = (typeof GUEST_AUTO_TAGS)[number];

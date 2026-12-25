@@ -8,6 +8,7 @@
  * - 見る権限だけを書く。画面の中の押すものは、各画面が canPress("...") で出し分ける。
  */
 import type { BusinessPermission } from "@shared/domain/permissions";
+import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import {
 	BarChart3,
@@ -216,11 +217,27 @@ export const SCREENS: readonly Screen[] = [
 		permission: "analytics:read",
 	},
 	{ ...store, path: "reports/day", section: "insights", label: "dayReport", permission: "analytics:read" },
-	{ ...store, path: "exports", section: "insights", label: "exports", permission: "guest:export" },
-	{ ...store, path: "ads", section: "promotion", label: "ads", permission: "ads:write" },
+	{ ...store, path: "exports", section: "insights", label: "exports", permission: "analytics:read" },
+	{ ...store, path: "ads", section: "promotion", label: "ads", permission: "ads:write", feature: ADS_FEATURE },
 	{ ...store, path: "coupons", section: "promotion", label: "coupons", permission: "coupon:write" },
-	{ ...store, path: "ads/new", section: "promotion", label: "newAd", permission: "ads:write", isHiddenFromTabs: true },
-	{ ...store, path: "ads/:adId", section: "promotion", label: "ad", permission: "ads:write", isHiddenFromTabs: true },
+	{
+		...store,
+		path: "ads/new",
+		section: "promotion",
+		label: "newAd",
+		permission: "ads:write",
+		isHiddenFromTabs: true,
+		feature: ADS_FEATURE,
+	},
+	{
+		...store,
+		path: "ads/:adId",
+		section: "promotion",
+		label: "ad",
+		permission: "ads:write",
+		isHiddenFromTabs: true,
+		feature: ADS_FEATURE,
+	},
 
 	// 店の設定
 	{ ...store, path: "settings", section: "settings", label: "settingsTop", permission: null },
@@ -253,7 +270,8 @@ export const SCREENS: readonly Screen[] = [
 		path: "settings/integrations",
 		section: "settings",
 		label: "integrations",
-		permission: "integration:write",
+		// 予約の不一致を確かめて修正するのは店長。連携の開始・停止・対応表は、画面の中で integration:write を見る
+		permission: "booking_settings:write",
 	},
 	{ ...store, path: "settings/pos", section: "settings", label: "pos", permission: "integration:write" },
 	{ ...voice, path: "settings/voice", section: "settings", label: "voiceSettings", permission: "voice:settings" },

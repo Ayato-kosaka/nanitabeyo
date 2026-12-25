@@ -7,6 +7,7 @@ import { Plus, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { isApiError } from "../../lib/api";
 import { useT } from "../../lib/i18n";
+import { formatPhone } from "../../lib/phone";
 import { useStore } from "../../lib/store";
 import {
 	Button,
@@ -93,10 +94,14 @@ export function VoiceSettingsForm({ saved }: { saved: VoiceSettings }) {
 			) : (
 				<FormError text={failure && ((failure !== "unknown" && settingsFailures[failure]) || FAILED)} />
 			)}
-			<div className="pb-8">
-				<Notice title={t("notConnected")}>{t("notConnectedBody")}</Notice>
-			</div>
-			<ConfirmPart {...part} isPractice={saved.isPractice} />
+			{saved.phone ? (
+				<PhonePart {...part} phone={saved.phone} />
+			) : (
+				<div className="pb-8">
+					<Notice title={t("notConnected")}>{t("notConnectedBody")}</Notice>
+				</div>
+			)}
+			<ConfirmPart {...part} isTestOnly={!saved.isPractice && !saved.phone} />
 			<GreetingPart {...part} storeName={saved.storeName} />
 			<RangePart {...part} webMaxParty={saved.webMaxParty} />
 			<AskPart {...part} />
@@ -118,11 +123,37 @@ export function VoiceSettingsForm({ saved }: { saved: VoiceSettings }) {
 	);
 }
 
-function ConfirmPart({ draft, set, isPractice }: Part & { isPractice: boolean }) {
+/** お客様からの電話を受けるかどうか。番号が開通するまでは切り替えられない */
+function PhonePart({ draft, set, phone }: Part & { phone: NonNullable<VoiceSettings["phone"]> }) {
+	const t = useT(settingsMessages);
+	return (
+		<Section title={t("phoneTitle")}>
+			<Facts
+				items={[
+					{ label: t("phoneNumber"), value: formatPhone(phone.e164) },
+					{
+						label: t("phoneState"),
+						value: t(phone.hasReceived ? "phoneReceived" : phone.isActive ? "phoneWaiting" : "phonePending"),
+					},
+				]}
+			/>
+			<Checkbox
+				label={t("answering")}
+				description={t("answeringBody")}
+				checked={draft.isAnswering}
+				disabled={!phone.isActive}
+				onChange={(isAnswering) => set({ isAnswering })}
+			/>
+			{draft.isAnswering && draft.confirmMode === "test" && <Notice tone="warn">{t("answeringTest")}</Notice>}
+		</Section>
+	);
+}
+
+function ConfirmPart({ draft, set, isTestOnly }: Part & { isTestOnly: boolean }) {
 	const t = useT(settingsMessages);
 	return (
 		<Section title={t("confirmTitle")}>
-			{!isPractice && <Notice>{t("confirmOnlyPractice")}</Notice>}
+			{isTestOnly && <Notice>{t("confirmOnlyPractice")}</Notice>}
 			<RadioList
 				label={t("confirmTitle")}
 				value={draft.confirmMode}

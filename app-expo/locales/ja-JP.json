@@ -504,16 +504,11 @@
 		"tabGroups": {
 			"reviews": "レビュー",
 			"saved": "保存",
-			"liked": "いいね",
-			"wallet": "ウォレット"
+			"liked": "いいね"
 		},
 		"tabs": {
-			"deposits": "入札",
-			"earnings": "収益",
 			"saved-posts": "投稿",
 			"saved-dish-categories": "料理",
-			"wallet-deposit": "入札",
-			"wallet-earning": "収益",
 			"saved-topics": "料理"
 		},
 		"numberSuffix": {
@@ -526,8 +521,6 @@
 			"retry": "再試行"
 		},
 		"emptyState": {
-			"noDeposits": "選択したステータスの入札がありません",
-			"noEarnings": "選択したステータスの収益がありません",
 			"noDishReviews": "投稿はまだありません",
 			"noLikedDishMediaEntries": "いいねした投稿はありません",
 			"noSavedItems": "保存されたアイテムはありません",
@@ -602,7 +595,6 @@
 		"buttons": {
 			"postReview": "レビュー投稿",
 			"postPhotoVideoReview": "写真・動画を投稿する",
-			"bid": "入札",
 			"searchNearby": "このエリアで探す",
 			"openInGoogle": "Google で開く"
 		},
@@ -614,7 +606,6 @@
 			"price": "料金",
 			"rating": "評価",
 			"comment": "コメント",
-			"bidAmount": "入札額",
 			"dishCategory": "料理カテゴリ"
 		},
 		"placeholders": {
@@ -622,7 +613,6 @@
 			"enterPrice": "料金を入力",
 			"enterReview": "オススメ度",
 			"enterReviewShort": "一言レビュー（例: 豚骨スープが濃厚で最高にうまかった！）",
-			"enterBidAmount": "入札額を入力",
 			"enterDishCategory": "料理カテゴリを入力 (例: カレーライス、天ぷら)",
 			"searchRestaurantsForReview": "店名やエリアで検索",
 			"searchAreaForReview": "エリアで検索",
@@ -639,17 +629,9 @@
 		"tabs": {
 			"reviews": "レビュー"
 		},
-		"emptyState": {
-			"noBidsForStatus": "選択したステータスの入札がありません"
-		},
-		"empty": {
-			"bidHistory": "入札履歴はまだありません"
-		},
 		"alerts": {
 			"locationError": "位置情報の取得に失敗しました",
 			"currentLocationError": "現在地の取得に失敗しました",
-			"bidSuccess": "{{place}}に¥{{amount}}で入札しました",
-			"bidError": "入札に失敗しました",
 			"reviewSuccess": "レビューを投稿しました",
 			"reviewError": "レビューの投稿に失敗しました"
 		},
@@ -772,16 +754,22 @@
 				"callUnavailable": "この端末では電話をかけられないため、番号をコピーしました",
 				"openSocial": "{{name}}の {{service}} を開く"
 			},
+			"closed": {
+				"title": "閉店しました",
+				"description": "この店舗は閉店しています。投稿は、これまでの記録として表示しています。"
+			},
 			"openingHours": {
 				"title": "営業時間",
+				"exceptions": "臨時の営業・休業",
+				"exceptionClosed": "休業",
 				"closed": "定休",
 				"nextDay": "翌{{time}}",
-				"provenance": "{{sources}} より取得（{{date}}）",
+				"provenance": "出典：{{sources}}（{{date}}）",
 				"sources": {
 					"osm": "OpenStreetMap",
-					"official_site": "店の公式サイト",
-					"user": "利用者の報告",
-					"owner": "店からの登録"
+					"official_site": "お店の公式サイト",
+					"user": "利用者からの報告",
+					"owner": "お店の登録情報"
 				},
 				"showAll": "すべての曜日",
 				"hideAll": "閉じる"
@@ -804,6 +792,37 @@
 				"mayContain": "混入の可能性: {{list}}",
 				"until": "{{date}}まで",
 				"taxIncluded": "価格はすべて税込です。",
+				"allergens": {
+					"shrimp": "えび",
+					"crab": "かに",
+					"walnut": "くるみ",
+					"wheat": "小麦",
+					"buckwheat": "そば",
+					"egg": "卵",
+					"milk": "乳",
+					"peanut": "落花生",
+					"cashew": "カシューナッツ",
+					"almond": "アーモンド",
+					"abalone": "あわび",
+					"squid": "いか",
+					"salmon_roe": "いくら",
+					"orange": "オレンジ",
+					"kiwi": "キウイフルーツ",
+					"beef": "牛肉",
+					"sesame": "ごま",
+					"salmon": "さけ",
+					"mackerel": "さば",
+					"soybean": "大豆",
+					"chicken": "鶏肉",
+					"banana": "バナナ",
+					"pistachio": "ピスタチオ",
+					"pork": "豚肉",
+					"macadamia": "マカダミアナッツ",
+					"peach": "もも",
+					"yam": "やまいも",
+					"apple": "りんご",
+					"gelatin": "ゼラチン"
+				},
 				"allergenNote": "アレルギーの表示がない品は、お店にご確認ください。",
 				"empty": "メニューはまだ登録されていません",
 				"failed": "メニューを読み込めませんでした",
@@ -1595,6 +1614,9 @@
 		"cancelNext": "{{time}}を過ぎると {{fee}} になります。",
 		"cancelRefund": "お支払い済みの金額から {{amount}} を返金します。",
 		"cancelFeeChanged": "キャンセル料が変わりました。もう一度ご確認ください。",
+		"feeDue": "キャンセル料は {{fee}} です。お店が内容を確認したうえで、ご登録のカードに請求します。",
+		"feePaid": "キャンセル料として {{fee}} を受領しました。",
+		"refundNote": "返金がカードの明細に反映されるまでの日数は、カード会社により異なります。",
 		"cancelReason": "キャンセルの理由",
 		"cancelConfirm": "キャンセルする",
 		"cancelKeep": "予約を残す",
@@ -1674,5 +1696,57 @@
 		"replyCancel": "キャンセルする",
 		"review": "写真や感想を投稿する",
 		"reviewBody": "お料理の写真や感想を投稿できます。"
+	},
+	"Rewards": {
+		"prLabel": "PR",
+		"prHint": "表示の説明を開きます",
+		"prBody": "投稿者は、{{store}}の広告費からの報酬、または無料の提供や割引を受けている場合があります。検索結果や並び順には影響しません。",
+		"prBodyUnknown": "投稿者は、お店からの報酬、または無料の提供や割引を受けている場合があります。検索結果や並び順には影響しません。",
+		"title": "投稿の募集と報酬",
+		"failed": "読み込めませんでした。時間をおいて、もう一度お試しください。",
+		"guest": "ログインすると、投稿の募集と報酬を確認できます",
+		"demo": "お試しの環境です。報酬は実際には支払われません。",
+		"moneyOff": "報酬の振込の受け付けを準備しています。開始後に、振込先の登録をご案内します。",
+		"suspended": "報酬の受け取りを停止しています。詳しくは、マイページの「ご意見・不具合」からお問い合わせください。",
+		"unpaid": "未払い報酬",
+		"next": "次回振込予定額",
+		"nextOn": "振込予定日",
+		"schedule": "毎月末に締め、翌月末に振り込みます。",
+		"minimum": "未払い報酬が{{amount}}以上になった月に振り込みます。",
+		"registerTitle": "報酬の受け取りの登録",
+		"registerBody": "募集中のお店で投稿した写真や動画の成果に応じて、報酬を受け取れます。登録する前の投稿は対象外です。",
+		"isAdult": "18歳以上です",
+		"isResident": "日本に住んでいます",
+		"isAgreed": "下記の「報酬の条件」に同意します",
+		"register": "登録する",
+		"registered": "登録しました",
+		"posts": "募集に参加した投稿",
+		"postsEmpty": "参加した投稿はまだありません。",
+		"state_running": "集計中（{{date}}に募集終了）",
+		"state_confirmed": "報酬確定額 {{amount}}",
+		"state_paid": "支払い済み {{amount}}",
+		"state_none": "報酬はありませんでした",
+		"counts": "地図の表示 {{map}}・予約 {{reservation}}・来店 {{visit}}",
+		"history": "振込の履歴",
+		"breakdown": "報酬 {{gross}}・手数料 {{fee}}・源泉徴収 {{tax}}",
+		"payout_pending": "振込待ち",
+		"payout_paid": "振込済み",
+		"payout_failed": "振り込めませんでした",
+		"open": "募集中のお店",
+		"until": "{{date}}まで",
+		"rules": "報酬の条件",
+		"rulePr": "参加した投稿には、必ず「PR」と表示されます。募集の終了後も表示されます。",
+		"ruleAmount": "報酬は、投稿をきっかけとする地図の表示・予約・来店の数に応じて、募集の終了後に確定します。成果がない場合、報酬はありません。",
+		"ruleFree": "感想と評価は自由に投稿してください。低い評価でも、報酬の計算は変わりません。",
+		"ruleInvalid": "ご自身の操作による成果、お店の関係者の投稿、不正な成果は対象外です。確定後に不正が判明した場合は、報酬を取り消します。",
+		"ruleDelete": "報酬の確定前に投稿を削除すると、対象外になります。",
+		"joinTitle": "このお店は投稿を募集しています",
+		"joinFocus": "紹介してほしい料理: {{items}}",
+		"joinBody": "この投稿は報酬の対象になり、「PR」と表示されます。感想と評価は自由に投稿してください。",
+		"joinUnregistered": "報酬を受け取るには、マイページの「投稿の募集と報酬」での登録が必要です。",
+		"joinToggle": "報酬を受け取る",
+		"joinOff": "報酬の対象にならず、「PR」と表示されません",
+		"declare": "お店から無料の提供や割引を受けました",
+		"declareNote": "該当する場合は選択してください。投稿に「PR」と表示されます。"
 	}
 }

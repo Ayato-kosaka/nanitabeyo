@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   ALERT_OF_INBOX,
+  ALERT_OF_INBOX_CODE,
   type AlertEvent,
   sendsEmail,
 } from '@shared/domain/alerts';
@@ -27,6 +28,7 @@ type Item = {
   store_id: string;
   organization_id: string;
   kind: InboxKind;
+  code: string | null;
   reservation_id: string | null;
   created_at: Date;
   is_today: boolean | null;
@@ -48,7 +50,7 @@ export class AlertSweepService {
   async collect(now = new Date()): Promise<{ queued: number }> {
     const { db } = this.transaction;
     const items = await db.$queryRaw<Item[]>`
-      SELECT i.id, i.store_id, s.organization_id, i.kind, i.reservation_id, i.created_at,
+      SELECT i.id, i.store_id, s.organization_id, i.kind, i.payload->>'code' AS code, i.reservation_id, i.created_at,
         b.service_date = ((${now}::timestamptz AT TIME ZONE s.timezone)
           - make_interval(hours => COALESCE(c.day_end_hour, 29) - 24))::date AS is_today
       FROM booking.inbox_items i
@@ -246,6 +248,8 @@ export class AlertSweepService {
 }
 
 function eventOf(item: Item): AlertEvent | null {
+  const byCode = ALERT_OF_INBOX_CODE[item.code ?? ''];
+  if (byCode !== undefined) return byCode;
   const event = ALERT_OF_INBOX[item.kind];
   return event === 'reservation.new_today' && item.is_today === false
     ? 'reservation.new_later'

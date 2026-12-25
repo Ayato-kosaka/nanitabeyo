@@ -28,6 +28,7 @@ import {
   unprocessable,
 } from '../../../core/business';
 import { OutboxDispatcher } from '../../../core/ledger';
+import { BROADCAST } from './broadcasts.service';
 import { digestOf, stateKindOf } from './message-choice';
 import { linkOf, MessageComposer, readContents } from './message-composer';
 import { MessageDeliveryService } from './message-delivery.service';
@@ -195,6 +196,8 @@ export class MessagesService {
     const rows = await db.messages.findMany({
       where: {
         store_id: store.storeId,
+        // 一斉送信の下書きは «送った記録» ではない
+        kind: { not: BROADCAST },
         ...(input.reservationId ? { reservation_id: input.reservationId } : {}),
         ...(input.status ? { status: { in: input.status } } : {}),
       },

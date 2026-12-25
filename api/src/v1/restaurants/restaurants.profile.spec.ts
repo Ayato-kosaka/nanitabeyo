@@ -92,6 +92,7 @@ describe('RestaurantsService.getRestaurantProfile (#2194)', () => {
       links: [],
       mapCenter: { lat: 35.6581, lng: 139.6975 },
       isManagedByStore: false,
+      isClosed: false,
     });
   });
 

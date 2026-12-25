@@ -3,8 +3,10 @@ import type {
 	RateVoiceCallInput,
 	VoiceCall,
 	VoiceCallList,
+	VoiceLiveTicket,
 	VoiceSettings,
 	VoiceSettingsInput,
+	VoiceTranscript,
 	VoiceTrialSetup,
 	VoiceTurnInput,
 } from "@shared/contracts/voice";
@@ -30,15 +32,15 @@ export const useTrialSetup = (storeId: string) =>
 		queryFn: ({ signal }) => apiFetch<VoiceTrialSetup>(pathOf(storeId, "/trial"), { signal }),
 	});
 
-export const useVoiceCalls = (storeId: string, outcomes: readonly VoiceOutcome[]) =>
+export const useVoiceCalls = (storeId: string, outcomes: readonly VoiceOutcome[], needsCheck: boolean) =>
 	useInfiniteQuery({
 		...always,
-		queryKey: [...keyOf(storeId), "calls", outcomes],
+		queryKey: [...keyOf(storeId), "calls", outcomes, needsCheck],
 		initialPageParam: null as string | null,
 		queryFn: ({ signal, pageParam }) =>
 			apiFetch<VoiceCallList>(pathOf(storeId, "/calls"), {
 				signal,
-				query: { cursor: pageParam, limit: 30, outcome: outcomes.join(",") || null },
+				query: { cursor: pageParam, limit: 30, outcome: outcomes.join(",") || null, needsCheck: needsCheck || null },
 			}),
 		getNextPageParam: (page) => page.nextCursor,
 	});
@@ -60,6 +62,9 @@ export const voiceApi = (storeId: string) => {
 	const call = (rest = "") => pathOf(storeId, `/calls${rest}`);
 	return {
 		save: (body: VoiceSettingsInput) => apiFetch<VoiceSettings>(pathOf(storeId, "/settings"), { method: "PUT", body }),
+		startLive: (id: string, callerPhoneE164: string | null) =>
+			apiFetch<VoiceLiveTicket>(pathOf(storeId, "/live-calls"), { method: "POST", body: { id, callerPhoneE164 } }),
+		transcript: (id: string) => apiFetch<VoiceTranscript>(call(`/${id}/transcript`)),
 		read: (id: string) => apiFetch<VoiceCall>(call(`/${id}`)),
 		start: (id: string, callerPhoneE164: string | null) =>
 			apiFetch<VoiceCall>(call(), { method: "POST", body: { id, callerPhoneE164 } }),

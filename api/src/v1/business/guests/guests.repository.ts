@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { GuestVisit } from '@shared/contracts/guests';
 import { type guests, Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
+import type { DuplicateRow } from './duplicate-groups';
+import { keyOf } from './guest-search';
 import type { GuestGroup } from './guest-view';
 
 /** 来店として数える状態 */
@@ -189,5 +191,57 @@ export class GuestsRepository {
       WHERE g.organization_id = ${organizationId}::uuid AND g.anonymized_at IS NULL
       GROUP BY x.tag ORDER BY count(*) DESC, x.tag LIMIT 20`;
     return rows.map((row) => row.tag);
+  }
+
+  /**
+   * お知らせを受け取るかを、同意の記録の最新のものに合わせる。統合・分割・新しい同意のあとに呼ぶ。
+   * 記録の無い客（前の台帳から移した客など）は、いまの値のまま
+   */
+  async syncMarketing(tx: Tx, rootId: string): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE booking.guests t SET marketing_opt_in = c.is_granted
+      FROM (
+        SELECT n.is_granted FROM booking.guest_consents n
+        WHERE n.kind = 'marketing' AND n.guest_id IN (
+          SELECT g.id FROM booking.guests g WHERE g.id = ${rootId}::uuid OR g.merged_into_id = ${rootId}::uuid)
+        ORDER BY n.created_at DESC, n.id DESC LIMIT 1
+      ) c
+      WHERE t.id = ${rootId}::uuid AND t.anonymized_at IS NULL AND t.marketing_opt_in <> c.is_granted`;
+  }
+
+  async lastMarketingAt(
+    tx: Tx,
+    guestIds: readonly string[],
+  ): Promise<number | null> {
+    const row = await tx.guest_consents.findFirst({
+      where: { guest_id: { in: [...guestIds] }, kind: 'marketing' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      select: { created_at: true },
+    });
+    return row?.created_at.getTime() ?? null;
+  }
+
+  /** 電話・メール・名前・読みのどれかが、ほかの顧客と重なっている行。まとめ役の ID と一緒に返す */
+  async readSharedRows(
+    tx: Tx,
+    organizationId: string,
+    limits: { shared: number; name: number; kana: number; rows: number },
+  ): Promise<DuplicateRow[]> {
+    return tx.$queryRaw<DuplicateRow[]>`
+      WITH r AS (
+        SELECT COALESCE(g.merged_into_id, g.id) AS root, g.name, g.name_kana, g.phone_e164, g.email::text AS email,
+          ${keyOf(Prisma.sql`g.name`)} AS name_key, ${keyOf(Prisma.sql`g.name_kana`)} AS kana_key
+        FROM booking.guests g WHERE g.organization_id = ${organizationId}::uuid AND g.anonymized_at IS NULL
+      ), keys AS (
+        SELECT root, 'p' || phone_e164 AS key FROM r WHERE phone_e164 IS NOT NULL
+        UNION SELECT root, 'e' || lower(email) FROM r WHERE email IS NOT NULL
+        UNION SELECT root, 'n' || name_key FROM r WHERE char_length(name_key) >= ${limits.name}
+        UNION SELECT root, 'k' || kana_key FROM r WHERE char_length(kana_key) >= ${limits.kana}
+      ), shared AS (
+        SELECT key FROM keys GROUP BY key HAVING count(*) BETWEEN 2 AND ${limits.shared}
+      )
+      SELECT r.root AS "rootId", r.name, r.name_kana AS "nameKana", r.phone_e164 AS phone, r.email
+      FROM r WHERE r.root IN (SELECT k.root FROM keys k JOIN shared s ON s.key = k.key)
+      ORDER BY r.root LIMIT ${limits.rows}`;
   }
 }

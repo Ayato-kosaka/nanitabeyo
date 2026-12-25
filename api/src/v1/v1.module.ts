@@ -22,6 +22,7 @@ import { DishCategoryGroupVotesModule } from './dish-category-group-votes/dish-c
 import { ShareLinksModule } from './share-links/share-links.module';
 import { ContentReportsModule } from './content-reports/content-reports.module';
 import { RestaurantReportsModule } from './restaurant-reports/restaurant-reports.module';
+import { LpEventsModule } from './lp-events/lp-events.module';
 import { MapsModule } from './maps/maps.module';
 import { PartnerModule } from './partner/partner.module';
 
@@ -47,6 +48,7 @@ import { PartnerModule } from './partner/partner.module';
     UserUploadsModule,
     NotificationsModule,
     LogsModule,
+    LpEventsModule,
     ContributionTasksModule,
     DishCategoryGroupVotesModule,
     ShareLinksModule,

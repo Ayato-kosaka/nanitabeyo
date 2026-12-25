@@ -1,17 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  DayReport,
   DiscoveryReport,
   ReservationReport,
   StoreActionInput,
   WeekReport,
 } from '@shared/contracts/analytics';
-import type { ReservationSource } from '@shared/domain/ledger/types';
-import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import { addDays, dayOfWeek, toInstant } from '@shared/domain/serviceDate';
 import { MetricsRollup } from '../../src/v1/business/analytics/metrics-rollup.service';
 import { readStoreDay } from '../../src/v1/business/analytics/store-day';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestUser } from './support/auth';
+import {
+  addPastReservation,
+  type PastReservation,
+} from './support/past-reservation';
 import {
   createTestRestaurant,
   createTestStore,
@@ -39,57 +42,8 @@ const daysAgo = (days: number) => addDays(today, -days);
 const timeOn = (date: string, hour: number) =>
   toInstant(date, hour * 60, TIME_ZONE);
 
-/** 過ぎた日の予約を、台帳の行として直接入れる */
-const past = async (
-  serviceDate: string,
-  extra: {
-    status?: ReservationStatus;
-    source?: ReservationSource;
-    people?: number;
-    hour?: number;
-    bill?: number;
-    guestId?: string;
-    /** 来店日の何日前に予約したか */
-    lead?: number;
-    confirmed?: boolean;
-    cancelledDaysBefore?: number;
-    left?: boolean;
-  } = {},
-) => {
-  const { status = 'left', hour = 18, lead = 2 } = extra;
-  const start = timeOn(serviceDate, hour);
-  const end = new Date(start.getTime() + 120 * 60_000);
-  const booked = new Date(start.getTime() - lead * 86_400_000);
-  const isVisited = ['seated', 'paid', 'left'].includes(status);
-  const id = randomUUID();
-  await api.db.reservations.create({
-    data: {
-      id,
-      store_id: store.storeId,
-      code: id.slice(0, 8),
-      status,
-      source: extra.source ?? 'phone',
-      party_size: extra.people ?? 2,
-      service_date: new Date(serviceDate),
-      start_at: start,
-      end_at: end,
-      created_at: booked,
-      confirmed_at: extra.confirmed === false ? null : booked,
-      cancelled_at:
-        status === 'cancelled'
-          ? new Date(
-              start.getTime() - (extra.cancelledDaysBefore ?? 0) * 86_400_000,
-            )
-          : null,
-      seated_at: isVisited ? start : null,
-      left_at:
-        status === 'left' ? new Date(start.getTime() + 90 * 60_000) : null,
-      bill_amount: extra.bill,
-      guest_id: extra.guestId,
-    },
-  });
-  return id;
-};
+const past = (serviceDate: string, extra?: PastReservation) =>
+  addPastReservation(api, store.storeId, serviceDate, extra);
 const declined = (date: string, hour: number | null, reason = 'full') =>
   api.db.declined_requests.create({
     data: {
@@ -271,6 +225,95 @@ describe('今週のまとめ', () => {
   });
 });
 
+describe('日報', () => {
+  const day = async (date?: string, call = store.owner.call) => {
+    const reply = await call<DayReport>(
+      'get',
+      store.path(`/analytics/day${date ? `?date=${date}` : ''}`),
+    );
+    if (reply.status !== 200) throw new Error(JSON.stringify(reply.body));
+    return reply.data;
+  };
+
+  it('記録のない日は 0 と空で返し、未来の日と権限のない人は断る', async () => {
+    expect(await day()).toMatchObject({
+      date: today,
+      today,
+      isOver: false,
+      totals: { booked: { groups: 0, people: 0 } },
+      lastWeek: null,
+      hours: [],
+      courses: [],
+      stay: null,
+      sales: null,
+      notes: [],
+      unsettled: { groups: 0, people: 0 },
+      next: { date: addDays(today, 1), groups: 0 },
+    });
+    const status = async (suffix: string, call = store.owner.call) =>
+      (await call('get', store.path(`/analytics/day${suffix}`))).status;
+    expect(await status(`?date=${addDays(today, 1)}`)).toBe(400);
+    expect(await status('?date=2026-02-30')).toBe(400);
+    expect(await status('', store.staff.call)).toBe(403);
+  });
+
+  it('同じ日の «予約の分析» と同じ数値になる。深夜の来店は前の営業日に入れる', async () => {
+    const date = daysAgo(1);
+    await past(daysAgo(8), { people: 3, bill: 6000 });
+    const visit = await past(date, { people: 4, bill: 20000, hour: 18 });
+    await past(date, { people: 2, hour: 25, source: 'walk_in' });
+    await past(date, { people: 9, status: 'no_show' });
+    await past(date, { people: 9, status: 'cancelled' });
+    await past(date, { people: 5, status: 'confirmed' });
+    // 翌日・前日・削除した予約は入らない
+    await past(today, { people: 6, status: 'confirmed', hour: 26 });
+    await past(daysAgo(2));
+    await past(date, { status: 'deleted' });
+    await declined(date, 19);
+    await declined(date, 3, 'outside_hours');
+    await api.db.reservation_courses.create({
+      data: {
+        reservation_id: visit,
+        name: '季節のコース',
+        quantity: 4,
+      },
+    });
+    const report = await day(date);
+    expect(report).toMatchObject({
+      isOver: true,
+      totals: {
+        booked: { groups: 5, people: 29 },
+        visited: { groups: 2, people: 6 },
+        cancelled: 1,
+        noShow: 1,
+      },
+      lastWeek: {
+        date: daysAgo(8),
+        visited: { groups: 1, people: 3 },
+        sales: { amount: 6000 },
+      },
+      hours: [
+        { hour: 18, groups: 1, people: 4 },
+        { hour: 25, groups: 1, people: 2 },
+      ],
+      courses: [{ name: '季節のコース', quantity: 4, groups: 1 }],
+      declined: { groups: 1 },
+      unsettled: { groups: 1, people: 5 },
+      next: { groups: 1, people: 6 },
+      sales: { amount: 20000, currency: 'JPY', groups: 1 },
+    });
+    const same = await bookings(date, date);
+    const { totals, channels, guests, stay, sales } = report;
+    expect({ totals, channels, guests, stay, sales }).toEqual({
+      totals: same.totals,
+      channels: same.channels,
+      guests: same.guests,
+      stay: same.stay,
+      sales: same.sales,
+    });
+  });
+});
+
 describe('予約の分析', () => {
   it('入口・曜日と時刻・人数・予約した時期・来なかった数', async () => {
     const [from, to] = [daysAgo(7), daysAgo(1)];
@@ -417,6 +460,85 @@ describe('予約の分析', () => {
       );
       expect(reply.status).toBe(400);
     }
+  });
+});
+
+describe('同じ数を、どの画面でも同じに表示する', () => {
+  it('時差のある店舗で、飛び込み・取り消し・深夜・統合した顧客があっても、週・期間・日ごとの合計が一致する', async () => {
+    // 夕方の来店が、協定世界時では翌日になる地域
+    const timeZone = 'America/New_York';
+    await api.db.stores.update({
+      where: { id: store.storeId },
+      data: { timezone: timeZone },
+    });
+    const { today: localDay } = await readStoreDay(api.db, {
+      storeId: store.storeId,
+      timezone: timeZone,
+    });
+    const back = (days: number) => addDays(localDay, -days);
+    const add = (days: number, extra: PastReservation) =>
+      past(back(days), { ...extra, timeZone });
+    const newGuest = (mergedInto?: string) =>
+      api.db.guests.create({
+        data: {
+          organization_id: store.organizationId,
+          name: '見本',
+          merged_into_id: mergedInto,
+        },
+      });
+    const kept = await newGuest();
+    const merged = await newGuest(kept.id);
+    // 期間の外。いまの営業日と 8 日前
+    await add(0, { people: 7, hour: 0 });
+    await add(8, { people: 7, hour: 23 });
+    // 統合された側の顧客で来店した後に、統合した側の顧客で来店した
+    await add(7, { people: 2, hour: 0, guestId: merged.id });
+    await add(1, { people: 3, hour: 20, guestId: kept.id, bill: 9000 });
+    await add(4, { people: 4, hour: 23, source: 'walk_in' });
+    await add(4, { people: 5, hour: 25, source: 'walk_in', bill: 12000 });
+    await add(4, { people: 6, status: 'cancelled' });
+    await add(3, { people: 8, status: 'no_show' });
+    await add(3, { people: 9, status: 'deleted' });
+
+    const report = await week();
+    const period = await bookings(back(7), back(1));
+    const days: DayReport[] = [];
+    for (let ago = 7; ago >= 1; ago -= 1) {
+      const reply = await store.owner.call<DayReport>(
+        'get',
+        store.path(`/analytics/day?date=${back(ago)}`),
+      );
+      days.push(reply.data);
+    }
+    expect([report.from, report.to]).toEqual([back(7), back(1)]);
+    expect(period.totals).toMatchObject({
+      booked: { groups: 6, people: 28 },
+      visited: { groups: 4, people: 14 },
+      cancelled: 1,
+      noShow: 1,
+    });
+    expect(period.guests).toEqual({ first: 1, repeat: 1, unknown: 2 });
+    expect(report.visits.current).toEqual(period.totals.visited);
+    expect(report.noShow.groups).toBe(period.totals.noShow);
+    expect(report.sales?.current.amount).toBe(21000);
+    expect(period.sales?.amount).toBe(21000);
+    expect(
+      report.days.map(({ date, groups, people }) => ({ date, groups, people })),
+    ).toEqual(days.map(({ date, totals }) => ({ date, ...totals.visited })));
+    expect(days.map(({ totals }) => totals.visited.people)).toEqual([
+      2, 0, 0, 9, 0, 0, 3,
+    ]);
+    // 深夜 1 時の来店は、前の営業日の 25 時
+    expect(days[3].hours).toEqual([
+      { hour: 23, groups: 1, people: 4 },
+      { hour: 25, groups: 1, people: 5 },
+    ]);
+    const total = (pick: (day: DayReport) => number) =>
+      days.reduce((sum, day) => sum + pick(day), 0);
+    expect(total((day) => day.totals.booked.people)).toBe(28);
+    expect(total((day) => day.totals.cancelled)).toBe(1);
+    expect(total((day) => day.totals.noShow)).toBe(1);
+    expect(total((day) => day.sales?.amount ?? 0)).toBe(21000);
   });
 });
 

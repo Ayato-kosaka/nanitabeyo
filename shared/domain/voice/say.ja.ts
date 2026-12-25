@@ -243,6 +243,10 @@ export const JA = {
 	changeRequested: plain("変更のお申し込みを承りました。店から確定のご連絡をします。それまでは元のご予約のままです。"),
 	cancelled: plain("ご予約を取り消しました。"),
 	cancelRequested: plain("取り消しのご希望を承りました。店からご連絡します。それまで、ご予約は残っています。"),
+	/** AI が、書けていない予約を «お取りしました» と言ってしまったときの訂正 */
+	notBookedYet: plain("失礼いたしました。ご予約は、まだ確定しておりません。"),
+	notChangedYet: plain("失礼いたしました。ご予約は、まだ元のままです。"),
+	notCancelledYet: plain("失礼いたしました。お取り消しは、まだ済んでおりません。"),
 	dryRun: plain("お試しのため、予約は作っていません。本番ではここで確定します。"),
 	/** 店への伝言が残せたときだけ言う */
 	unconfirmed: plain("確定できたか確かめられませんでした。店から必ずご連絡します。もう一度のお電話は要りません。"),
@@ -319,6 +323,13 @@ export const JA = {
 		say`${dateTimeWords(offer.serviceDate, offer.minute)}、${partyWords(partySize, null)}のお席はございます。お取りしますか。`,
 	iAmAi: plain("AIが承っています。店の者をご希望でしたら、おっしゃってください。"),
 	onlyBookings: plain("ご予約とお店のご案内だけ承っています。ご用件をどうぞ。"),
+	wrongNumber: plain("お電話のかけ間違いでございますね。失礼いたします。"),
+	thisShop: (store: Pick<VoiceStore, "name" | "nameReading">): Spoken =>
+		say`こちらは、${storeName(store)}です。ご用件をどうぞ。`,
+	complaint: plain("ご不便をおかけし、申し訳ございません。"),
+	abuseWarning: plain("恐れ入りますが、そのようなお話は承れません。"),
+	abuseEnd: plain("これ以上の対応はいたしかねます。失礼いたします。"),
+	recordingEnd: plain("失礼いたします。"),
 	english: plain("I'm sorry, I can only speak Japanese. Please hold."),
 
 	// ---- 聞き取れない ----
@@ -337,6 +348,13 @@ export const JA = {
 	abandonedDraft: plain("承知しました。いまのご予約は、お取りせずに終えます。"),
 	messageFailed: plain("申し訳ございません。ただいま伝言をお受けできません。恐れ入りますが、またお電話ください。"),
 	tooLong: plain("長くなりましたので、店の者が承ります。"),
+	/** 通話の長さの上限。つなげる人がいないとき */
+	tooLongNoted: plain("お話が長くなりましたので、いったん失礼します。店の者からご連絡します。"),
+	tooLongAlone: plain("お話が長くなりましたので、いったん失礼します。恐れ入りますが、またお電話ください。"),
+	/** 店の人につなごうとしたが、出なかった。伝言は、つなぐ前に残してある */
+	noAnswerNoted: plain("ただいま店の者が出られません。お電話をいただいたことを、店の者に伝えます。失礼いたします。"),
+	/** AI が使えず、つなげる人もいない */
+	cannotTakeCall: plain("お電話ありがとうございます。ただいま電話に出られません。恐れ入りますが、またお電話ください。"),
 	systemDown: plain("申し訳ございません。ただいま予約の台帳を確かめられません。"),
 };
 

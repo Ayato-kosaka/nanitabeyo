@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import type { GetRestaurantOpeningHoursResponse } from '@shared/v1/res';
+import { DishMediaRepository } from '../../src/v1/dish-media/dish-media.repository';
 import { DishesRepository } from '../../src/v1/dishes/dishes.repository';
 import { RestaurantsRepository } from '../../src/v1/restaurants/restaurants.repository';
 import { startTestApi, type TestApi } from './support/api';
@@ -73,6 +75,25 @@ it.each(['', '/opening-hours', '/profile', '/dish-media'])(
     expect(status).toBe(200);
   },
 );
+
+it('閉店の列が無くても、店舗の検索と料理の提案が動く', async () => {
+  const near = await visitor()(
+    'get',
+    '/v1/restaurants/search?lat=35.68&lng=139.76&radius=50000&limit=20',
+  );
+  expect(near.status).toBe(200);
+  await expect(
+    api.db.$transaction((tx) =>
+      api
+        .get(DishMediaRepository)
+        .findDishMediaIds(
+          tx,
+          { location: '35.68,139.76', radius: 50000, categoryId: 'none' },
+          randomUUID(),
+        ),
+    ),
+  ).resolves.toEqual([]);
+});
 
 it('取り込みの臨時休業は、列が無くても返る', async () => {
   await api.db.$executeRaw`

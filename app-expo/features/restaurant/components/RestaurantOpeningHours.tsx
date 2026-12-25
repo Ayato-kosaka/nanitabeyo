@@ -47,6 +47,7 @@ import i18n from "@/lib/i18n";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 import { useThemedStyles, useAppTheme } from "@/contexts/ThemeProvider";
 import { type Palette } from "@/constants/Palette";
+import { bookingFormat } from "@/features/booking/lib/format";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 // ⚠️ 曜日の並び・ラベルはカレンダーと同じものを使う（週の始まりは日曜固定 = §4-1）。
 //    ここへ ["月","火",…] を書き写すと、カレンダーと店舗詳細で週の始まりがずれる。
@@ -63,6 +64,8 @@ type Props = { hours: GetRestaurantOpeningHoursResponse | null };
 
 /** OpenStreetMap のデータを出す画面には、権利者の表示とこのリンクが要る（ODbL） */
 const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
+/** 畳んだときに出す «臨時の営業・休業» の日数 */
+const SHOWN_EXCEPTIONS = 3;
 const OSM_COPYRIGHT_NOTICE = "© OpenStreetMap contributors";
 
 /** `18:00–02:00` のような日またぎは、閉店側に «翌» を付ける（付けないと 8 時間営業に見える） */
@@ -124,6 +127,9 @@ export function RestaurantOpeningHours({ hours }: Props) {
 	const groups = useMemo(() => (hasHours ? groupConsecutiveDays(textOf) : []), [hours, hasHours]);
 
 	if (!hasHours || !hours) return null;
+	// 古い API は返さない。多すぎる日は畳んだときに先頭だけを出す
+	const format = bookingFormat(i18n.locale);
+	const exceptions = (hours.exceptions ?? []).slice(0, expanded ? undefined : SHOWN_EXCEPTIONS);
 
 	const rows = expanded
 		? CALENDAR_WEEKDAY_KEYS.map((_key, dayOfWeek) => ({
@@ -170,6 +176,25 @@ export function RestaurantOpeningHours({ hours }: Props) {
 					<Text {...localeTextProps(i18n.locale, styles.daySpans)}>{row.text}</Text>
 				</View>
 			))}
+
+			{/* #2194 店舗が登録した臨時休業・特別営業。店舗の現地の日付のまま出す（«本日» とは書かない） */}
+			{exceptions.length > 0 ? (
+				<View style={styles.exceptions} testID="restaurant-opening-hours-exceptions">
+					<Text {...localeTextProps(i18n.locale, styles.exceptionsTitle)}>
+						{i18n.t("Restaurant.detail.openingHours.exceptions")}
+					</Text>
+					{exceptions.map(({ date, spans }) => (
+						<View key={date} style={styles.dayRow}>
+							<Text style={styles.exceptionLabel}>{format.date(date)}</Text>
+							<Text {...localeTextProps(i18n.locale, styles.daySpans)}>
+								{spans.length === 0
+									? i18n.t("Restaurant.detail.openingHours.exceptionClosed")
+									: spans.map(formatSpan).join("  ")}
+							</Text>
+						</View>
+					))}
+				</View>
+			) : null}
 
 			{/* #1666 完了条件「**出所・鮮度を含めて**保持 / 表示できる」。
 			    出所は曜日ごとに違いうるので、実際に採られたものを全部並べる（片方を偽らない） */}
@@ -220,6 +245,10 @@ const createStyles = (colors: Palette) =>
 		// 畳んだときは 2 日ぶん（`Tue–Thu`）が入る。いちばん長いアラビア語が 1 行に収まる幅にする
 		dayLabel: { width: 68, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
 		daySpans: { flex: 1, fontSize: 13, lineHeight: 20, color: colors.textStrong },
+		exceptions: { marginTop: 8 },
+		exceptionsTitle: { fontSize: 13, lineHeight: 20, fontWeight: "700", color: colors.textStrong },
+		// 日付と曜日（`12月31日(木)`）が 1 行に収まる幅
+		exceptionLabel: { width: 104, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
 		// §2 補足は 12–13 / 400、色は副文字色
 		provenance: { marginTop: 8, fontSize: 12, color: colors.textSecondary },
 		copyright: {

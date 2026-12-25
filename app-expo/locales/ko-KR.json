@@ -504,16 +504,11 @@
 		"tabGroups": {
 			"reviews": "리뷰",
 			"saved": "저장됨",
-			"liked": "좋아요",
-			"wallet": "지갑"
+			"liked": "좋아요"
 		},
 		"tabs": {
-			"deposits": "예치금",
-			"earnings": "수익",
 			"saved-posts": "게시물",
 			"saved-dish-categories": "요리",
-			"wallet-deposit": "예치금",
-			"wallet-earning": "수익",
 			"saved-topics": "요리"
 		},
 		"numberSuffix": {
@@ -526,8 +521,6 @@
 			"retry": "재시도"
 		},
 		"emptyState": {
-			"noDeposits": "선택한 상태에 대한 예치금이 없습니다",
-			"noEarnings": "선택한 상태에 대한 수익이 없습니다",
 			"noDishReviews": "게시물이 아직 없습니다",
 			"noLikedDishMediaEntries": "좋아요한 게시물이 없습니다",
 			"noSavedItems": "저장된 항목이 없습니다",
@@ -602,7 +595,6 @@
 		"buttons": {
 			"postReview": "리뷰 게시",
 			"postPhotoVideoReview": "사진/동영상 게시",
-			"bid": "입찰",
 			"searchNearby": "이 지역에서 검색",
 			"openInGoogle": "Google에서 열기"
 		},
@@ -614,7 +606,6 @@
 			"price": "가격",
 			"rating": "평점",
 			"comment": "댓글",
-			"bidAmount": "입찰 금액",
 			"dishCategory": "요리 카테고리"
 		},
 		"placeholders": {
@@ -622,7 +613,6 @@
 			"enterPrice": "가격 입력",
 			"enterReview": "추천 정도",
 			"enterReviewShort": "한줄 리뷰 (예: 돼지뼈 국물이 정말 진하고 완전 맛있었어요!)",
-			"enterBidAmount": "입찰 금액 입력",
 			"enterDishCategory": "요리 카테고리 입력 (예: 비빔밥, 불고기)",
 			"searchRestaurantsForReview": "이름이나 지역으로 검색",
 			"searchAreaForReview": "지역으로 검색",
@@ -639,17 +629,9 @@
 		"tabs": {
 			"reviews": "리뷰"
 		},
-		"emptyState": {
-			"noBidsForStatus": "선택한 상태의 입찰이 없습니다"
-		},
-		"empty": {
-			"bidHistory": "아직 입찰 내역이 없습니다"
-		},
 		"alerts": {
 			"locationError": "위치 정보 가져오기 실패",
 			"currentLocationError": "현재 위치 가져오기 실패",
-			"bidSuccess": "{{place}}에 ¥{{amount}}로 입찰 성공",
-			"bidError": "입찰 실패",
 			"reviewSuccess": "리뷰 게시 성공",
 			"reviewError": "리뷰 게시 실패"
 		},
@@ -772,8 +754,14 @@
 				"callUnavailable": "이 기기에서는 전화를 걸 수 없어 번호를 복사했습니다",
 				"openSocial": "{{name}}의 {{service}} 열기"
 			},
+			"closed": {
+				"title": "폐업한 매장입니다",
+				"description": "이 매장은 폐업했습니다. 게시물은 이전 기록으로 표시됩니다."
+			},
 			"openingHours": {
 				"title": "영업시간",
+				"exceptions": "임시 영업·휴무",
+				"exceptionClosed": "휴무",
 				"closed": "휴무",
 				"nextDay": "다음날 {{time}}",
 				"provenance": "{{sources}}에서 가져옴 ({{date}})",
@@ -804,6 +792,37 @@
 				"mayContain": "섞일 수 있는 것: {{list}}",
 				"until": "{{date}}까지",
 				"taxIncluded": "모든 가격은 세금 포함입니다.",
+				"allergens": {
+					"shrimp": "새우",
+					"crab": "게",
+					"walnut": "호두",
+					"wheat": "밀",
+					"buckwheat": "메밀",
+					"egg": "달걀",
+					"milk": "우유",
+					"peanut": "땅콩",
+					"cashew": "캐슈너트",
+					"almond": "아몬드",
+					"abalone": "전복",
+					"squid": "오징어",
+					"salmon_roe": "연어알",
+					"orange": "오렌지",
+					"kiwi": "키위",
+					"beef": "소고기",
+					"sesame": "참깨",
+					"salmon": "연어",
+					"mackerel": "고등어",
+					"soybean": "대두",
+					"chicken": "닭고기",
+					"banana": "바나나",
+					"pistachio": "피스타치오",
+					"pork": "돼지고기",
+					"macadamia": "마카다미아",
+					"peach": "복숭아",
+					"yam": "참마",
+					"apple": "사과",
+					"gelatin": "젤라틴"
+				},
 				"allergenNote": "알레르기 표시가 없는 메뉴는 매장에 확인해 주세요.",
 				"empty": "아직 메뉴가 없어요",
 				"failed": "메뉴를 불러오지 못했어요",
@@ -1595,6 +1614,9 @@
 		"cancelNext": "{{time}}이 지나면 {{fee}}가 됩니다.",
 		"cancelRefund": "결제하신 금액 중 {{amount}}를 돌려 드립니다.",
 		"cancelFeeChanged": "취소 수수료가 바뀌었습니다. 다시 확인해 주세요.",
+		"feeDue": "취소 수수료는 {{fee}}입니다. 매장에서 확인한 뒤 등록하신 카드로 청구합니다.",
+		"feePaid": "취소 수수료 {{fee}}가 결제되었습니다.",
+		"refundNote": "환불이 카드 명세서에 반영되기까지의 기간은 카드사마다 다릅니다.",
 		"cancelReason": "취소 이유",
 		"cancelConfirm": "예약 취소",
 		"cancelKeep": "예약 유지",
@@ -1674,5 +1696,57 @@
 		"replyCancel": "예약 취소",
 		"review": "사진이나 후기 올리기",
 		"reviewBody": "음식 사진이나 후기를 올릴 수 있습니다."
+	},
+	"Rewards": {
+		"prLabel": "광고",
+		"prHint": "표시에 대한 설명을 엽니다",
+		"prBody": "작성자는 {{store}}의 광고비에서 보상을 받거나, 무료 제공 또는 할인을 받았을 수 있습니다. 검색 결과와 정렬 순서에는 영향을 주지 않습니다.",
+		"prBodyUnknown": "작성자는 매장에서 보상을 받거나, 무료 제공 또는 할인을 받았을 수 있습니다. 검색 결과와 정렬 순서에는 영향을 주지 않습니다.",
+		"title": "게시물 모집과 보상",
+		"failed": "불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+		"guest": "로그인하면 게시물 모집과 보상을 확인할 수 있습니다",
+		"demo": "체험 환경입니다. 보상은 실제로 지급되지 않습니다.",
+		"moneyOff": "보상 지급 접수를 준비하고 있습니다. 시작되면 입금 계좌 등록을 안내해 드리겠습니다.",
+		"suspended": "보상 수령이 중지되었습니다. 마이페이지의 의견 보내기에서 문의해 주세요.",
+		"unpaid": "미지급 보상",
+		"next": "다음 지급 예정액",
+		"nextOn": "지급 예정일",
+		"schedule": "매월 말에 마감하여 다음 달 말에 지급합니다.",
+		"minimum": "미지급 보상이 {{amount}} 이상인 달에 지급합니다.",
+		"registerTitle": "보상 수령 등록",
+		"registerBody": "모집 중인 매장에 올린 사진과 동영상의 성과에 따라 보상을 받을 수 있습니다. 등록 전 게시물은 대상이 아닙니다.",
+		"isAdult": "만 18세 이상입니다",
+		"isResident": "일본에 거주하고 있습니다",
+		"isAgreed": "아래의 보상 조건에 동의합니다",
+		"register": "등록하기",
+		"registered": "등록했습니다",
+		"posts": "모집에 참여한 게시물",
+		"postsEmpty": "참여한 게시물이 아직 없습니다.",
+		"state_running": "집계 중({{date}} 모집 종료)",
+		"state_confirmed": "보상 확정액 {{amount}}",
+		"state_paid": "지급 완료 {{amount}}",
+		"state_none": "보상 없음",
+		"counts": "지도 표시 {{map}}, 예약 {{reservation}}, 방문 {{visit}}",
+		"history": "지급 내역",
+		"breakdown": "보상 {{gross}}, 수수료 {{fee}}, 원천징수 {{tax}}",
+		"payout_pending": "지급 대기",
+		"payout_paid": "지급 완료",
+		"payout_failed": "지급하지 못했습니다",
+		"open": "모집 중인 매장",
+		"until": "{{date}}까지",
+		"rules": "보상 조건",
+		"rulePr": "참여한 게시물에는 반드시 ‘광고’라고 표시됩니다. 모집이 끝난 후에도 표시됩니다.",
+		"ruleAmount": "보상은 게시물을 통한 지도 표시, 예약, 방문 수에 따라 모집 종료 후 확정됩니다. 성과가 없으면 보상이 없습니다.",
+		"ruleFree": "감상과 평가는 자유롭게 작성해 주세요. 평가가 낮아도 보상 계산은 달라지지 않습니다.",
+		"ruleInvalid": "본인의 조작으로 생긴 성과, 매장 관계자의 게시물, 부정한 성과는 대상이 아닙니다. 확정 후 부정이 확인되면 보상을 취소합니다.",
+		"ruleDelete": "보상이 확정되기 전에 게시물을 삭제하면 대상에서 제외됩니다.",
+		"joinTitle": "이 매장은 게시물을 모집하고 있습니다",
+		"joinFocus": "소개를 원하는 요리: {{items}}",
+		"joinBody": "이 게시물은 보상 대상이 되며 ‘광고’라고 표시됩니다. 감상과 평가는 자유롭게 작성해 주세요.",
+		"joinUnregistered": "보상을 받으려면 마이페이지의 ‘게시물 모집과 보상’에서 등록해야 합니다.",
+		"joinToggle": "보상 받기",
+		"joinOff": "보상 대상이 아니며 ‘광고’라고 표시되지 않습니다",
+		"declare": "매장에서 무료 제공이나 할인을 받았습니다",
+		"declareNote": "해당하는 경우 선택해 주세요. 게시물에 ‘광고’라고 표시됩니다."
 	}
 }

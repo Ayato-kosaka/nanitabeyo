@@ -27,6 +27,8 @@ export type AvailabilityGrid = {
 	dayReason: RejectReason | null;
 };
 
+export type AvailabilityInput = { nowMs: number; partySize: number };
+
 /** 卓が 1 つも無い席種の列は出さない。1 種類しか無い店では «全席» と同じなので、列を分けない */
 export function seatTypesInUse(state: LedgerState): LedgerSeatType[] {
 	const used = new Set(activeTables(state).map((table) => table.seatTypeId));
@@ -43,7 +45,7 @@ const cellOf = (slot: Slot | undefined, isWebStopped: boolean): Cell =>
  * 時刻 × 席種の空き。席の数は店舗で受けるとき（電話・店頭）の判定、ネット受付の可否はお客様の予約ページの判定。
  * 2 つを分けるのは、ネットの締切を過ぎた時刻でも、電話では席があるかを答えるため。
  */
-export function availabilityGrid(state: LedgerState, input: { nowMs: number; partySize: number }): AvailabilityGrid {
+export function availabilityGrid(state: LedgerState, input: AvailabilityInput): AvailabilityGrid {
 	const columns = [
 		{ id: null, name: null },
 		...seatTypesInUse(state).map((type) => ({ id: type.id, name: type.name })),

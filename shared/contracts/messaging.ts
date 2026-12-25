@@ -12,7 +12,7 @@ import {
 	type MessageLanguage,
 	type TextProblem,
 } from "../domain/messaging";
-import { idSchema, optionalTextSchema, pageInput, queryList, type Page } from "./common";
+import { idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
 
 export const templateKeyInput = z.object({
 	kind: z.enum(MESSAGE_KINDS),
@@ -131,4 +131,51 @@ export type PracticeMessage = {
 	subject: string | null;
 	body: string;
 	sentMs: number;
+};
+
+// ---- お知らせの一斉送信（下書きと送信先の人数まで。まだ送らない） ----
+
+/** 送信先の選び方。tag のときだけ、顧客のタグを 1 つ選ぶ。ほかは顧客の一覧の絞り込みと同じ基準 */
+export const BROADCAST_AUDIENCES = ["all", "regular", "lapsed", "birthday", "tag"] as const;
+const audienceShape = { audience: z.enum(BROADCAST_AUDIENCES), tag: optionalTextSchema(30) };
+const hasTagIfNeeded = ({ audience, tag }: { audience: string; tag: string | null }) =>
+	(audience === "tag") === (tag !== null);
+/** `GET .../messages/broadcasts/audience` */
+export const broadcastAudienceInput = z.object(audienceShape).refine(hasTagIfNeeded, "tag_mismatch");
+export type BroadcastAudience = z.output<typeof broadcastAudienceInput>;
+/** 1 人をどれか 1 つに数える。reachable 以外を足すと、送らない人数になる */
+export type BroadcastCount = {
+	/** 条件に合う人数 */
+	matched: number;
+	/** 送る通数 */
+	reachable: number;
+	/** 同じメールアドレスの人。1 通にまとめる */
+	sameEmail: number;
+	noConsent: number;
+	/** 同意したあとで配信を停止した人 */
+	stopped: number;
+	noEmail: number;
+	/** 店が受付を停止している人 */
+	blocked: number;
+};
+
+/** `PUT .../messages/broadcasts/:broadcastId`。ID は画面が決める。DELETE で消す */
+export const saveBroadcastInput = z
+	.object({ ...audienceShape, subject: textSchema(200), body: textSchema(4000) })
+	.refine(hasTagIfNeeded, "tag_mismatch");
+export type SaveBroadcastInput = z.output<typeof saveBroadcastInput>;
+export type BroadcastDraft = SaveBroadcastInput & { id: string; savedMs: number };
+/** `GET .../messages/broadcasts` */
+export type BroadcastList = {
+	items: readonly BroadcastDraft[];
+	/** 顧客に付いているタグ。送信先の選択肢 */
+	tags: readonly string[];
+	/** 本文の後に必ず付く文 */
+	footer: string;
+	/** 送るまでに店が登録するもの */
+	missing: readonly ("address" | "contact")[];
+	/** 会社に店舗が 2 つ以上あり、この店に予約の記録がある人だけが対象になる */
+	isStoreOnly: boolean;
+	/** 送信を始められるか。送信の仕組みが整うまで false */
+	isSendable: boolean;
 };

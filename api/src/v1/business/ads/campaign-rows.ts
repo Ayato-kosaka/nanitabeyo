@@ -1,0 +1,120 @@
+import type { CampaignRule, CampaignSummary } from '@shared/contracts/ads';
+import type { CampaignStatus } from '@shared/domain/ads/campaign';
+import {
+  parseWeights,
+  REWARD_KINDS,
+  type RewardRule,
+} from '@shared/domain/ads/rewards';
+import { addDays, toInstant, toServiceTime } from '@shared/domain/serviceDate';
+import type {
+  campaigns,
+  rule_versions,
+} from '../../../../../shared/prisma/client';
+import type { Tx } from '../../../core/business';
+
+const DAY_MS = 86_400_000;
+/** 募集の日付は、営業日ではなく暦の日で数える（広告の期間を «29 時まで» とは書かない） */
+const MIDNIGHT = 24;
+
+export const toCampaignRule = (row: rule_versions): CampaignRule => {
+  const weights = parseWeights(row.weights);
+  return {
+    version: row.version,
+    creatorRateBp: row.creator_rate_bp,
+    surchargeBp: row.surcharge_bp,
+    minBudgetMinor: Number(row.min_budget_minor),
+    attributionDays: row.attribution_days,
+    kinds: REWARD_KINDS.filter((kind) => weights[kind] > 0),
+  };
+};
+export const toRewardRule = (row: rule_versions): RewardRule => ({
+  creatorRateBp: row.creator_rate_bp,
+  surchargeBp: row.surcharge_bp,
+  weights: parseWeights(row.weights),
+  capPerOutcomeMinor:
+    row.cap_per_outcome_minor === null
+      ? null
+      : Number(row.cap_per_outcome_minor),
+  capPerCreatorBp: row.cap_per_creator_bp,
+});
+/** いま有効な、いちばん新しい規則。登録されていなければ募集を作れない */
+export const readRule = (db: Tx) =>
+  db.rule_versions.findFirst({
+    where: { valid_from: { lte: new Date() } },
+    orderBy: { version: 'desc' },
+  });
+
+export const toRange = (
+  { startsOn, endsOn }: { startsOn: string; endsOn: string },
+  timeZone: string,
+) => ({
+  starts_at: toInstant(startsOn, 0, timeZone),
+  ends_at: toInstant(addDays(endsOn, 1), 0, timeZone),
+});
+export const dateOf = (at: Date, timeZone: string) =>
+  toServiceTime(at, timeZone, MIDNIGHT).serviceDate;
+export const lastDateOf = (endsAt: Date, timeZone: string) =>
+  dateOf(new Date(endsAt.getTime() - 1), timeZone);
+
+/** 精算できるようになる瞬間。来店を待つ日数と、確認の日数の長いほう */
+export const settlesAt = (
+  campaign: Pick<campaigns, 'ends_at'>,
+  rule: Pick<rule_versions, 'attribution_days' | 'hold_days'>,
+) =>
+  new Date(
+    campaign.ends_at.getTime() +
+      Math.max(rule.attribution_days, rule.hold_days) * DAY_MS,
+  );
+
+export const toSummary = (
+  row: campaigns & { _count: { campaign_posts: number } },
+  timeZone: string,
+): CampaignSummary => ({
+  id: row.id,
+  title: row.title,
+  status: row.status as CampaignStatus,
+  startsOn: dateOf(row.starts_at, timeZone),
+  endsOn: lastDateOf(row.ends_at, timeZone),
+  budgetMinor: Number(row.budget_minor),
+  chargeMinor: Number(row.charge_minor),
+  currency: row.currency,
+  posts: row._count.campaign_posts,
+  lockNo: row.lock_no,
+});
+/** 店舗と運営に見せる投稿の数。報酬を受け取らないと選んだ投稿は、対象に入らない */
+export const COUNT_POSTS = {
+  _count: {
+    select: {
+      campaign_posts: {
+        where: { is_opted_out: false, dish_media: { deleted_at: null } },
+      },
+    },
+  },
+} as const;
+
+/** 投稿の写真と、画面で投稿を見分けるための料理の名前。削除した投稿は入らない */
+export async function readPostMedia(db: Tx, ids: readonly string[]) {
+  const rows = await db.dish_media.findMany({
+    where: { id: { in: [...ids] }, deleted_at: null },
+    include: { dishes: { include: { dish_categories: true } } },
+  });
+  return new Map(
+    rows.map((media) => {
+      const { labels, label_en } = media.dishes.dish_categories;
+      const dishName = (labels as Record<string, string> | null)?.ja;
+      return [media.id, { media, dishName: dishName ?? label_en }];
+    }),
+  );
+}
+
+export async function readFocusItems(
+  db: Tx,
+  ids: readonly string[],
+): Promise<{ id: string; name: string }[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.restaurant_menu_items.findMany({
+    where: { id: { in: [...ids] } },
+    select: { id: true, name: true },
+  });
+  return ids.flatMap((id) => rows.filter((row) => row.id === id));
+}

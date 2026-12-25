@@ -13,6 +13,7 @@ import i18n from "@/lib/i18n";
 // #1629 / #1779 `dishes.name` は廃止。カテゴリの表記を locale で引く。
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
 import { DishPriceBand } from "@/components/DishPriceBand";
+import { PrButton } from "@/components/PrBadge";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import {
 	NormalizedDishMediaEntry,
@@ -402,6 +403,8 @@ export default function DishMediaContent({
 			{/* Top Header */}
 			<View style={styles.topHeader}>
 				<View style={styles.headerLeft}>
+					{/* #2197 お店から報酬や無料の提供を受けた投稿。再生中は常に表示する（法令上の表示） */}
+					<PrButton sponsorship={dishMediaEntry.dish_media.sponsorship} />
 					<Text style={styles.menuName}>{getTitle(dishMediaEntry)}</Text>
 					{/* #956 【仕様】評価表示は「投稿者が付けた星」(DishReviewsSection側)のみとし、
 					    平均評価はレビュー数が少ないフェーズでは目安として機能しないため表示しない */}

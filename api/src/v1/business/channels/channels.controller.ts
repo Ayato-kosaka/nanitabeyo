@@ -14,6 +14,7 @@ import {
   IdParam,
   RequireBusinessPermission,
   type StoreContext,
+  ThrottleAuth,
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
@@ -47,6 +48,16 @@ export class ChannelsController {
     @ZodBody(channelStatusInput) input: z.output<typeof channelStatusInput>,
   ): Promise<ChannelOverview> {
     await this.channels.setStatus(store, input.status);
+    return this.channels.overview(store);
+  }
+
+  /** いますぐ照合する。相手に一覧を取りに行くので、続けては押せない */
+  @Post('site-controller/check')
+  @HttpCode(200)
+  @ThrottleAuth()
+  @RequireBusinessPermission('reservation:write')
+  async check(@CurrentStore() store: StoreContext): Promise<ChannelOverview> {
+    await this.channels.check(store);
     return this.channels.overview(store);
   }
 

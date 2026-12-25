@@ -1,14 +1,15 @@
 import type { RejectReason } from "@shared/domain/availability";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { toInstant } from "@shared/domain/serviceDate";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatMinute, formatTime } from "../../../lib/time";
-import { Button, EmptyState, LinkButton, Notice, Section, Stepper } from "../../../ui";
+import { Button, EmptyState, LinkButton, Notice, Section, SkeletonRows, Stepper } from "../../../ui";
+import { useComputed } from "../compute/useComputed";
 import { useLedgerActions } from "../useLedgerActions";
-import { availabilityGrid, type AvailabilityRow, type Cell } from "./grid";
+import type { AvailabilityInput, AvailabilityRow, Cell } from "./grid";
 import { availabilityMessages } from "./messages";
 import { WebStops } from "./WebStops";
 
@@ -91,10 +92,12 @@ function Slots({ state, nowMs, isToday }: { state: LedgerState; nowMs: number; i
 	const t = useT(availabilityMessages);
 	const { webMinParty, webMaxParty } = state.settings;
 	const [partySize, setPartySize] = useState(Math.min(Math.max(2, webMinParty), webMaxParty));
-	const party = useDeferredValue(partySize);
-	const grid = useMemo(() => availabilityGrid(state, { nowMs, partySize: party }), [state, nowMs, party]);
+	const args = useMemo((): [AvailabilityInput] => [{ nowMs, partySize }], [nowMs, partySize]);
+	const { answer } = useComputed("availability", state, args);
+	const grid = answer?.result;
+	const party = answer?.args[0].partySize ?? partySize;
 	const names = new Map(state.periods.map((period) => [period.id, period.name]));
-	const periodIds = [...new Set(grid.rows.map((row) => row.periodId))];
+	const periodIds = [...new Set(grid?.rows.map((row) => row.periodId))];
 	return (
 		<Section
 			title={t("slots")}
@@ -109,7 +112,9 @@ function Slots({ state, nowMs, isToday }: { state: LedgerState; nowMs: number; i
 					onChange={setPartySize}
 				/>
 			}>
-			{grid.rows.length === 0 ? (
+			{!grid ? (
+				<SkeletonRows count={6} />
+			) : grid.rows.length === 0 ? (
 				<Notice>{t(grid.dayReason === "closed_day" ? "dayClosed" : isToday ? "dayEnded" : "dayNone")}</Notice>
 			) : (
 				periodIds.map((periodId) => (

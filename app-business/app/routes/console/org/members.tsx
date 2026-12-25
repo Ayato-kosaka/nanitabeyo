@@ -6,6 +6,7 @@ import { InviteSheet } from "../../../features/org/InviteSheet";
 import { MemberSheet } from "../../../features/org/MemberSheet";
 import { orgMessages } from "../../../features/org/messages";
 import { OrgPage, type Organization } from "../../../features/org/OrgPage";
+import { OwnershipSection, PendingTransfer } from "../../../features/org/OwnershipSection";
 import { useRoleText } from "../../../features/org/roles";
 import { isStale, timeZoneOf, useWhen } from "../../../features/org/when";
 import { useT } from "../../../lib/i18n";
@@ -66,6 +67,7 @@ function Members({
 	const opened = members.data.find((member) => member.id === openedId);
 	return (
 		<>
+			<PendingTransfer organizationId={organization.id} canCancel={can("owner:transfer")} when={when} />
 			<InvitationList invitations={invitations.data} base={base} timeZone={timeZone} textOf={textOf} />
 			<Section title={invitations.data.length > 0 ? t("membersTitle") : undefined}>
 				{members.data.length > 8 && (
@@ -131,6 +133,12 @@ function Members({
 					]}
 				/>
 			</Section>
+			<OwnershipSection
+				organizationId={organization.id}
+				members={members.data}
+				canTransfer={can("owner:transfer")}
+				when={when}
+			/>
 			<InviteSheet
 				isOpen={isInviting}
 				onClose={onInvited}

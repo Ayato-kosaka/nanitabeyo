@@ -3,7 +3,7 @@ import { Copy } from "lucide-react";
 import { storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Badge, Button, DemoBadge, ErrorState, Facts, Notice, showToast, SkeletonRows } from "../../ui";
+import { Badge, Button, DemoBadge, ErrorState, Facts, Notice, Section, showToast, SkeletonRows } from "../../ui";
 import { usePaymentsQuery } from "./api";
 import { FeeDecision } from "./FeeDecision";
 import { paymentMessages } from "./messages";
@@ -33,6 +33,18 @@ export function ReservationPayment({ reservationId }: { reservationId: string })
 	const { main, paymentStatus } = payment.data;
 	if (!main && paymentStatus === "none") return null;
 	return <Detail detail={payment.data} />;
+}
+
+/** 予約の詳細の画面に、見出しつきで置く。閲覧の権限が無い担当者には何も出さない */
+export function ReservationPaymentSection({ reservationId }: { reservationId: string }) {
+	const t = useT(paymentMessages);
+	const { isDemo, can } = useStore();
+	if (isDemo || !can("guest_payment:read")) return null;
+	return (
+		<Section title={t("title")}>
+			<ReservationPayment reservationId={reservationId} />
+		</Section>
+	);
 }
 
 function Detail({ detail }: { detail: ReservationPaymentDetail }) {
@@ -70,7 +82,7 @@ function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 		...(agreed ? [{ label: t("agreedMax"), value: money(agreed.maxFeeMinor) }] : []),
 	];
 	return (
-		<section aria-label={t("title")} className="flex flex-col gap-4">
+		<div className="flex flex-col gap-4">
 			<div className="flex flex-col gap-1.5">
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge tone={TONES[detail.paymentStatus]}>{t(`badge_${detail.paymentStatus}`)}</Badge>
@@ -124,7 +136,7 @@ function Detail({ detail }: { detail: ReservationPaymentDetail }) {
 					</div>
 				</details>
 			)}
-		</section>
+		</div>
 	);
 }
 

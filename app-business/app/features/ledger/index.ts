@@ -14,6 +14,7 @@ export {
 	StatusTag,
 	type ListFilter,
 } from "./ReservationList";
+export { needsTable, SeatPicker } from "./SeatPicker";
 export { TablePicker } from "./TablePicker";
 export { Timeline, type TimelineProps } from "./Timeline";
 export { COMMON_ALLERGENS, ledgerMessages, sourceMessages } from "./messages";

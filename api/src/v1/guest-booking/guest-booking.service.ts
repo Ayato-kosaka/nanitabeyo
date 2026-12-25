@@ -78,6 +78,15 @@ export class GuestBookingService {
     caller: GuestCaller,
   ): Promise<GuestHold> {
     const store = await this.stores.get(key);
+    return this.toHold(await this.place(store, input, caller), store, caller);
+  }
+
+  /** 席を押さえるところまで。客へ見せる規約や金額は、呼び出し元が要るときだけ読む */
+  private async place(
+    store: GuestStore,
+    input: HoldInput,
+    caller: GuestCaller,
+  ): Promise<GuestReservationRow> {
     const settings = await this.requireOpen(store, caller, input);
     await this.checkVisitor(this.transaction.db, store, caller);
     const { courses, seatTypeId } = input;
@@ -124,7 +133,7 @@ export class GuestBookingService {
     const row = await openById(this.transaction.db, input.id);
     // 送り直しが、期限の切れたあとに届いた
     if (statusOf(row) === 'cancelled') throw conflict('HOLD_EXPIRED');
-    return this.toHold(row, store, caller);
+    return row;
   }
 
   /** 選び直し。中身が無ければ «まだ入力中» として延ばすだけ */
@@ -237,13 +246,14 @@ export class GuestBookingService {
     const store = await this.stores.get(key);
     // 押さえる前に分かることは、先に全部確かめる（押さえてから断ると、その間ほかの客が取れない）
     await this.checkContact(store, input, caller);
-    const hold = await this.hold(key, input, caller);
-    const row = await openById(this.transaction.db, hold.id);
+    const row = await this.place(store, input, caller);
     if (statusOf(row) !== 'hold') return this.resultOf(row, null);
     try {
       return await this.finish(store, row, input, caller);
     } catch (error) {
-      await this.releaseHold(hold.token, caller).catch(() => undefined);
+      await this.releaseHold(manageTokenOf(row.id), caller).catch(
+        () => undefined,
+      );
       throw error;
     }
   }

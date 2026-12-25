@@ -9,6 +9,11 @@ import {
 } from '@nestjs/common';
 import { idSchema } from '@shared/contracts/common';
 import {
+  type BroadcastAudience,
+  broadcastAudienceInput,
+  type BroadcastCount,
+  type BroadcastDraft,
+  type BroadcastList,
   type MessageList,
   type MessageListInput,
   messageListInput,
@@ -16,6 +21,8 @@ import {
   type MessageSettingsInput,
   messageSettingsInput,
   type PracticeMessage,
+  type SaveBroadcastInput,
+  saveBroadcastInput,
   type SaveTemplateInput,
   saveTemplateInput,
   type SendMessageInput,
@@ -29,6 +36,7 @@ import {
   type BusinessRequest,
   CurrentLogin,
   CurrentStore,
+  IdParam,
   notFound,
   RequireBusinessPermission,
   RequireOperator,
@@ -39,6 +47,7 @@ import {
   ZodParams,
   ZodQuery,
 } from '../../../core/business';
+import { BroadcastsService } from './broadcasts.service';
 import { MessageSender, PracticeSender } from './message-sender';
 import { MessagesService } from './messages.service';
 
@@ -122,6 +131,46 @@ export class MessagesController {
       reservationId: input.reservationId,
       limit: 50,
     });
+  }
+}
+
+@Controller('v1/business/stores/:storeId/messages/broadcasts')
+export class BroadcastsController {
+  constructor(private readonly broadcasts: BroadcastsService) {}
+
+  @Get()
+  @RequireBusinessPermission('message_template:write')
+  list(@CurrentStore() store: StoreContext): Promise<BroadcastList> {
+    return this.broadcasts.list(store);
+  }
+
+  @Get('audience')
+  @RequireBusinessPermission('message_template:write')
+  count(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(broadcastAudienceInput) input: BroadcastAudience,
+  ): Promise<BroadcastCount> {
+    return this.broadcasts.count(store, input);
+  }
+
+  @Put(':broadcastId')
+  @RequireBusinessPermission('message_template:write')
+  save(
+    @CurrentStore() store: StoreContext,
+    @IdParam('broadcastId') id: string,
+    @ZodBody(saveBroadcastInput) input: SaveBroadcastInput,
+  ): Promise<BroadcastDraft> {
+    return this.broadcasts.save(store, id, input);
+  }
+
+  @Delete(':broadcastId')
+  @HttpCode(204)
+  @RequireBusinessPermission('message_template:write')
+  remove(
+    @CurrentStore() store: StoreContext,
+    @IdParam('broadcastId') id: string,
+  ): Promise<void> {
+    return this.broadcasts.remove(store, id);
   }
 }
 

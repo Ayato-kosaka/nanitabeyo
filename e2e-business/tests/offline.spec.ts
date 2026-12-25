@@ -93,7 +93,7 @@ test("切れている間に卓が埋まっていたら、送れなかった操�
 	await expect.poll(() => ledger.tableOf(GUEST.name)).not.toBe(table);
 });
 
-test("切断中の来店・ウォークイン・電話予約が復帰後にすべて届き、重なった 1 組のみを卓の選択で解決する", async ({
+test("切断中の来店・ウォークイン・電話予約が復帰後にすべて届き、重なった 1 組のみ移動先を確認する", async ({
 	page,
 	guard,
 }, { project }) => {
@@ -132,6 +132,7 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 		}).outcome,
 	).toBe("applied");
 
+	store.elapse(60_000);
 	store.isCut = false;
 	await page.getByRole("button", { name: "接続を確認する" }).click();
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
@@ -151,6 +152,80 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 	await expect(page.getByTestId("returned-strip")).toBeHidden();
 	await expect.poll(() => ledger.tableOf(GUEST.name)).not.toBe(phoneTable);
 	expect(guestOf(GUEST.name)?.status).toBe("confirmed");
+});
+
+test("切断中に受けた予約の席を確保できないときは、近い時刻の空席に変更して解決する", async ({ page, guard }, {
+	project,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "empty" });
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	const rowOf = () => Object.values(store.state.reservations).find((row) => row.guestName === GUEST.name);
+	store.isCut = true;
+	await ledger.create(GUEST);
+	await expect(ledger.pending).toHaveText("未送信 1 件");
+
+	// 切断中に、別の端末がすべての卓を 21:30 まで使用不可にした
+	const startMs = Math.floor(store.nowMs() / 60_000) * 60_000;
+	const endMs = Date.parse(`${TODAY}T21:30:00+09:00`);
+	const blocks = Object.keys(store.state.tables).map((tableId) => ({
+		id: crypto.randomUUID(),
+		tableId,
+		startMs,
+		endMs,
+	}));
+	expect(store.apply({ type: "block.add", blocks }).outcome).toBe("applied");
+
+	store.elapse(60_000);
+	store.isCut = false;
+	await page.getByRole("button", { name: "接続を確認する" }).click();
+	const strip = page.getByTestId("returned-strip");
+	await expect(strip).toContainText("席を確保できなかった予約が 1件 あります", { timeout: 15_000 });
+	await strip.getByRole("button", { name: "確認する" }).click();
+	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
+	await expect(list).toContainText(GUEST.name);
+	if (process.env.SHOTS) await page.screenshot({ path: `shots/returned/${project.name}-lost.png` });
+	await list.getByRole("button", { name: "21:30 に空席があります" }).click();
+	await expect(strip).toBeHidden();
+	await expect.poll(() => rowOf()?.startMs).toBe(endMs);
+	expect(store.state.seats[rowOf()!.id]?.length).toBeGreaterThan(0);
+});
+
+test("30 秒未満の切断で席を確保できなかった予約は、折り返しの連絡に必要な内容とともに端末に残る", async ({
+	page,
+	guard,
+}) => {
+	guard.allow(NETWORK_NOISE);
+	const store = await openStore(page, { ledger: "empty" });
+	const ledger = new Ledger(page, store.root);
+	await ledger.open();
+	store.isCut = true;
+	await ledger.create(GUEST);
+	const startMs = Math.floor(store.nowMs() / 60_000) * 60_000;
+	const blocks = Object.keys(store.state.tables).map((tableId) => ({
+		id: crypto.randomUUID(),
+		tableId,
+		startMs,
+		endMs: Date.parse(`${TODAY}T21:30:00+09:00`),
+	}));
+	expect(store.apply({ type: "block.add", blocks }).outcome).toBe("applied");
+	store.isCut = false;
+
+	const open = page.getByRole("button", { name: "内容を確認する" }).first();
+	await expect(open).toBeVisible({ timeout: 15_000 });
+	const [sent] = store.received.flatMap(({ command }) => (command.type === "reservation.create" ? [command] : []));
+	const time = new Date(sent!.startMs + 9 * 3_600_000).toISOString().slice(11, 16);
+	// 画面を開き直しても、確認が済むまで残る
+	for (const isReopened of [false, true]) {
+		if (isReopened) await page.reload();
+		await open.click();
+		const list = page.getByRole("dialog", { name: "送信できなかった操作" });
+		await expect(list).toContainText(`${GUEST.name} 2名の予約を登録する`);
+		await expect(list).toContainText(`来店日時: 12/24（木） ${time}`);
+		await expect(list.getByRole("link", { name: `電話する ${GUEST.phone}` })).toBeVisible();
+	}
+	if (process.env.SHOTS) await page.screenshot({ path: `shots/returned/${test.info().project.name}-rejected.png` });
 });
 
 test.describe("画面のファイルを端末に置いているとき", () => {

@@ -19,7 +19,7 @@ import { methodReasonMessages, verifyMessages } from "./messages";
 
 type Method = VerificationState["methods"][number];
 
-/** 店の本人確認。はじめての設定の 1 つ目と、店の «本人確認» の画面の両方で使う */
+/** 店の本人確認。初期設定の 1 つ目と、店の «本人確認» の画面の両方で使う */
 export function VerifyPanel({ storeId, timeZone }: { storeId: string; timeZone: string }) {
 	const state = useSettingsQuery<VerificationState>(storeId, "/verification");
 	return <Loaded query={state}>{(data) => <Panel storeId={storeId} timeZone={timeZone} state={data} />}</Loaded>;

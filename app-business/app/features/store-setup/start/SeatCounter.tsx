@@ -25,7 +25,7 @@ const messages = defineMessages(
 	{ counter: "Counter", two: "Tables for 2", four: "Tables for 4", rooms: "Private rooms", create: "Create" },
 );
 
-/** 席の数から卓と配置図を作る。はじめての設定と、卓が 1 つも無い «卓とフロア» で使う */
+/** 席の数から卓と配置図を作る。初期設定と、卓が 1 つも無い «卓とフロア» で使う */
 export function SeatCounter({ storeId, onDone }: { storeId: string; onDone: () => void }) {
 	const t = useT(messages);
 	const { send, isBusy } = useStoreSend(storeId);

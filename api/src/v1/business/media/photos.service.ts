@@ -230,7 +230,9 @@ const lockPhotos = (tx: Tx, storeId: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`photos:${storeId}`}, 0))`;
 
 /** 写真とメニューは店舗マスターの行に付く。まだ結び付いていない店は持てない */
-export function linkedRestaurant(store: StoreContext): string {
+export function linkedRestaurant(
+  store: Pick<StoreContext, 'restaurantId'>,
+): string {
   if (!store.restaurantId) throw conflict('STORE_NOT_LINKED');
   return store.restaurantId;
 }

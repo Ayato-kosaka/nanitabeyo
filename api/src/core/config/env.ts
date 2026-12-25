@@ -225,6 +225,35 @@ const envSchema = z.object({
     .optional(),
   /** #2194 店向けの画面と客の予約の画面の URL の前半。客へ送るリンクに使う。未設定ならリンクを作れない */
   BUSINESS_WEB_BASE_URL: z.string().url().optional(),
+  /**
+   * #2194 電話の AI の音声モデル。鍵が無い環境では、文字の会話だけが使える。
+   *
+   * ⚠️ `GOOGLE_API_KEY` を流用しない。音声は使った分だけ費用がかかるので、鍵ごとに上限を設けて止められるようにする。
+   */
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  VOICE_GEMINI_MODEL: z.string().default('gemini-live-1'),
+  VOICE_GEMINI_VOICE: z.string().default('Kore'),
+  VOICE_OPENAI_MODEL: z.string().default('gpt-realtime-2.1'),
+  VOICE_OPENAI_VOICE: z.string().default('marin'),
+  /** 使ってよい量。1 店舗の 1 日の件数 / 1 通話の分数 / 全店舗の 1 か月の分数と費用（例: `50000 JPY`） */
+  VOICE_LIVE_CALLS_PER_DAY: z.coerce.number().int().min(0).default(50),
+  VOICE_LIVE_CALL_MINUTES: z.coerce.number().min(1).max(14).default(10),
+  VOICE_LIVE_MINUTES_PER_MONTH: z.coerce.number().min(0).default(600),
+  VOICE_LIVE_COST_PER_MONTH: z
+    .string()
+    .regex(/^\d+(\.\d+)? [A-Z]{3}$/)
+    .transform((value) => {
+      const [amount, currency] = value.split(' ');
+      return { amount: Number(amount), currency };
+    })
+    .optional(),
+  /** 音声モデルの代役の宛先（例: `ws://localhost:4500`）。手元と試験で使う。本番では効かない */
+  VOICE_LIVE_ORIGIN: z.string().url().optional(),
+  /** #2194 電話回線の会社。番号を契約するまで未設定（webhook は 404） */
+  VONAGE_APPLICATION_ID: z.string().optional(),
+  VONAGE_PRIVATE_KEY_BASE64: z.string().optional(),
+  VONAGE_SIGNATURE_SECRET: z.string().min(32).optional(),
   /** #2194 POS への通知を localhost にも送る（手元の模擬の POS と試験で使う）。本番では効かない */
   PARTNER_WEBHOOK_ALLOW_LOCAL: z.enum(['true', 'false']).optional(),
 });

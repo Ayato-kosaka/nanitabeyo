@@ -200,7 +200,11 @@ export class BusinessAccessGuard implements CanActivate {
         access.requiresSecondFactor,
       );
     }
-    if (access.store.status === 'closed' && !isReading(rule.permission)) {
+    if (
+      access.store.status === 'closed' &&
+      !rule.allowsClosedStore &&
+      !isReading(rule.permission)
+    ) {
       throw conflict('STORE_CLOSED');
     }
     if (

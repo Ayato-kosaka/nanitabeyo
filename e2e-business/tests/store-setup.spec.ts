@@ -140,6 +140,26 @@ test("別の会社が登録している店舗は、電話での確認を繰り�
 	await inspect(page, info.project.name, "shop-verify/claiming");
 });
 
+test("閉店した店舗では、受け付けられない操作を出さず、営業再開を申請できる", async ({ page }, info) => {
+	const { sent } = await openSetup(page, { isClosed: true, answers: { "POST /closure-requests": {} } });
+	await page.goto(`${store}/page`);
+	const reopen = page.getByRole("button", { name: "閉店の届け出を取り消す" });
+	await expect(reopen).toBeVisible();
+	for (const name of ["店名の変更を申請する", "閉店を届け出る", "内容に変更なし", "一時的に非公開にする"]) {
+		await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+	}
+	await inspect(page, info.project.name, "store-setup/closed");
+	await reopen.click();
+	const sheet = page.getByRole("dialog", { name: "閉店の届け出を取り消す" });
+	await sheet.getByLabel("理由").fill("改装が完了したため");
+	await sheet.getByRole("button", { name: "申請する" }).click();
+	await expect(page.getByText("申請を受け付けました")).toBeVisible();
+	expect(sent.at(-1)).toMatchObject({
+		path: expect.stringContaining("/closure-requests"),
+		body: { kind: "reopening", reason: "改装が完了したため" },
+	});
+});
+
 test("ほかの人が先に直していたら、黙って上書きせず、どちらを残すか聞く", async ({ page, guard }, info) => {
 	guard.allow(NETWORK_NOISE);
 	const { sent } = await openSetup(page, { refuse: { "PUT /hours": "EDITED_BY_OTHERS" } });

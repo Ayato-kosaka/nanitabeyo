@@ -1,4 +1,6 @@
 import type { ApiErrorCode } from "@shared/contracts/errors";
+import type { VoiceCorrectionView } from "@shared/contracts/voice";
+import type { CallDoubt } from "@shared/domain/voice/assess";
 import type { MessageKind, VoiceOutcome, VoicePurpose } from "@shared/domain/voice/types";
 import { defineMessages } from "../../lib/i18n";
 
@@ -17,6 +19,7 @@ export const voiceMessages = defineMessages({
 	filterBooked: "予約・変更・取消",
 	filterMessage: "伝言・転送",
 	filterOther: "途中・その他",
+	filterCheck: "要確認",
 	at: "日時",
 	purpose: "用件",
 	outcome: "結果",
@@ -39,6 +42,21 @@ export const voiceMessages = defineMessages({
 	lengthValue: "{m}分{s}秒",
 	keepUntil: "会話の保存",
 	keepUntilValue: "{date}まで",
+	confidence: "聞き取りの確度",
+	confidenceHigh: "高い",
+	confidenceMedium: "一部確認が必要",
+	confidenceLow: "要確認",
+	correctionsTitle: "スタッフが変更した項目",
+	correctionBy: "{name}（{at}）",
+	correctionNoName: "共用端末",
+	correctionHidden: "変更あり",
+	correctionNone: "なし",
+	correctionCancelled: "予約を取消",
+	people: "{n}名",
+	showTranscript: "会話を表示",
+	transcriptLocked: "お客様との会話の記録です。表示には本人確認が必要です。",
+	transcriptFailed: "会話を表示できませんでした。再度お試しください。",
+	transcriptForbidden: "会話を表示する権限がありません。",
 	openReservation: "予約 {code} を開く",
 	transcript: "会話",
 	noTranscript: "会話の記録はありません",
@@ -68,7 +86,14 @@ export const voiceMessages = defineMessages({
 	numberHint: "この番号の予約として扱います。実際のお客様の番号は入力しないでください。",
 	numberError: "電話番号を、市外局番から入力してください。",
 	talkBy: "会話の方法",
-	byVoice: "音声で会話する",
+	byModel: "音声 AI と会話する",
+	modelNote:
+		"実際の電話と同じ応対です。音声は AI の提供元に送信されるため、実際のお客様の情報は話さないでください。イヤホンの使用をおすすめします。",
+	modelMockTitle: "お試しの音声 AI に接続します",
+	modelMockBody: "決められた応答だけを返す、動作確認用の接続先です。",
+	limitDaily: "本日の上限に達しました",
+	limitMonthly: "今月の上限に達しました",
+	byVoice: "音声で会話する（簡易）",
 	byText: "文字で入力する",
 	voiceUnavailable: "Chrome で使えます",
 	voiceNote:
@@ -84,6 +109,7 @@ export const voiceMessages = defineMessages({
 	listening: "お話しください",
 	waiting: "文字を入力してください",
 	thinking: "応答を待っています",
+	ending: "通話を終了しています",
 	ended: "通話が終わりました",
 	cutIn: "話をさえぎる",
 	hangUp: "電話を切る",
@@ -131,6 +157,8 @@ export const voiceMessages = defineMessages({
 	problemMovedOn: "別の画面でこの通話が進んでいました。最新の会話を表示しています。",
 	problemBlocked: "マイクの使用が許可されていません。ブラウザの設定で許可するか、文字で入力してください。",
 	problemNoMicrophone: "マイクが見つかりません。文字で入力してください。",
+	problemModel: "音声 AI に接続できません。時間をおいて再度お試しいただくか、文字で入力してください。",
+	problemLimit: "音声 AI の利用の上限に達しました。文字での入力は利用できます。",
 	problemUnavailable: "音声認識を利用できません。文字で入力してください。",
 });
 
@@ -147,6 +175,27 @@ export const outcomeMessages = defineMessages({
 	abandoned: "途中で終了",
 	error: "確認が必要",
 } satisfies Record<VoiceOutcome, string>);
+
+export const doubtMessages = defineMessages({
+	claimed: "予約が登録されていないのに、AI が登録済みと案内しました",
+	uncertain: "予約が登録されたか確認できていません",
+	name: "お名前の聞き取りに誤りがある可能性があります",
+	misread: "復唱に誤りがあり、AI が言い直しました",
+	corrected: "お客様から 2 回以上の訂正がありました",
+} satisfies Record<CallDoubt, string>);
+
+export const correctionMessages = defineMessages({
+	status: "予約の状態",
+	startMs: "日時",
+	partySize: "人数",
+	childCount: "お子様の人数",
+	seatType: "席",
+	courses: "コース",
+	guestName: "お名前",
+	guestPhone: "電話番号",
+	allergies: "アレルギー",
+	guestRequest: "ご要望",
+} satisfies Record<VoiceCorrectionView["field"], string>);
 
 export const purposeMessages = defineMessages({
 	create: "新しい予約",
@@ -175,6 +224,15 @@ export const settingsMessages = defineMessages({
 	lead: "電話応対の内容と範囲を設定します。",
 	notConnected: "電話番号はまだ接続されていません",
 	notConnectedBody: "現在は、画面でのテストにのみ使用します。お客様からの電話には応答しません。",
+	phoneTitle: "お客様からの電話",
+	phoneNumber: "電話 AI の番号",
+	phoneState: "接続の状態",
+	phonePending: "開通の手続き中です",
+	phoneWaiting: "着信を待っています。店舗の電話から、この番号への転送を設定してください",
+	phoneReceived: "着信を確認しました",
+	answering: "電話 AI が応答する",
+	answeringBody: "停止している間は、店舗の転送先に接続するか、折り返し連絡の希望として受付箱に登録します。",
+	answeringTest: "確定方法が「お試し」のため、お客様からの電話でも予約は登録されません。",
 	try: "電話応対のテスト",
 	// 確定
 	confirmTitle: "予約の確定方法",

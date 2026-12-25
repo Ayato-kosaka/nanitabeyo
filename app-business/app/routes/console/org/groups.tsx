@@ -136,7 +136,7 @@ function GroupSheet({
 			footer={
 				<>
 					{group && (
-						<Button variant="quiet" className="mr-auto text-danger" onClick={() => setIsDeleting(true)}>
+						<Button variant="quiet" className="mr-auto text-danger!" onClick={() => setIsDeleting(true)}>
 							{t("deleteGroup")}
 						</Button>
 					)}

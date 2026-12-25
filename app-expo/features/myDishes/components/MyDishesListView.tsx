@@ -6,6 +6,7 @@ import { ImageOff } from "lucide-react-native";
 import { router } from "expo-router";
 import { GridList } from "@/components/collapsible-tabs/GridList";
 import { EmptyState } from "@/components/EmptyState";
+import { labelWithPr, PrBadge } from "@/components/PrBadge";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useContentWidth } from "@/hooks/useContentWidth";
@@ -132,7 +133,10 @@ const MyDishCard = memo(function MyDishCard({
 			onPress={handlePress}
 			android_ripple={{ color: "rgba(0,0,0,0.06)" }}
 			accessibilityRole="button"
-			accessibilityLabel={dishName ?? item.restaurant.name ?? i18n.t("ImageCardGrid.openItemDetails")}>
+			accessibilityLabel={labelWithPr(
+				item.dishMedia?.sponsorship,
+				dishName ?? item.restaurant.name ?? i18n.t("ImageCardGrid.openItemDetails"),
+			)}>
 			{thumbnail.kind === "deleted" ? (
 				// #1513 自分の投稿が削除済み。行は残したまま «削除されました» を出す（黙って消さない）
 				<DeletedMediaTombstone style={StyleSheet.absoluteFill} />
@@ -181,6 +185,7 @@ const MyDishCard = memo(function MyDishCard({
 							{i18n.t(`MyDishes.filters.status.${item.status}`)}
 						</Text>
 					</View>
+					<PrBadge sponsorship={item.dishMedia?.sponsorship} />
 					{/* #1398 PR5 実画像へフォールバックしても「写真なし」自体は分かるようにする */}
 					{source && isNoPhoto && (
 						<View style={styles.noPhotoBadge} testID="my-dishes-list-item-no-photo-badge">

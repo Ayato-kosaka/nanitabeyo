@@ -248,6 +248,14 @@ test("操作の履歴を、理由を入れて書き出す窓", async ({ page }, 
 	await press(page, "CSV を作成する");
 	await expect(page.getByText("理由を入力してください")).toBeVisible();
 	await inspect(page, info.project.name, "org-audit/export");
+	await page
+		.getByRole("dialog")
+		.getByLabel(/書き出す理由/)
+		.fill("社内の確認のため");
+	const download = page.waitForEvent("download");
+	await press(page, "CSV を作成する");
+	expect((await download).suggestedFilename()).toBe("audit_20261224.csv");
+	await expect(page.getByText("1件を書き出しました")).toBeVisible();
 });
 
 test("店舗グループと、暗証番号の設定", async ({ page }, info) => {

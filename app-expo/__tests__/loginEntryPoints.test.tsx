@@ -128,9 +128,7 @@ jest.mock("@/features/map/components/tabs/RestaurantReviewsTab", () => {
 		}) => ReactActual.createElement(ReactActual.Fragment, null, listHeader, listFooter),
 	};
 });
-jest.mock("@/features/map/components/tabs/RestaurantBidsTab", () => ({ RestaurantBidsTab: () => null }));
 jest.mock("@/features/map/components/ReviewForm", () => ({ ReviewForm: () => null }));
-jest.mock("@/features/map/components/BidForm", () => ({ BidForm: () => null }));
 // #1629 店詳細のボタンは «Google マップで開く» になった。外へ出る処理は口だけ塞ぐ
 jest.mock("@/lib/googlePlaces", () => ({
 	getGoogleMapsLink: jest.fn(async () => ({ mapUrl: "https://maps.google.com/?q=test", canOpen: true })),

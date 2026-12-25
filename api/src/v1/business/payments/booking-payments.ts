@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   GuestPaymentStep,
+  GuestSettlement,
   GuestTerms,
 } from '@shared/contracts/guestBooking';
 import {
@@ -34,9 +35,10 @@ import {
   type PaymentRecord,
   PaymentsStore,
   type ReservationMoney,
+  toFacts,
   visitOf,
 } from './payments.store';
-import { MIN_CHARGE_MINOR } from './settlement';
+import { guestSettlement, MIN_CHARGE_MINOR } from './settlement';
 import { Settlement } from './settlement.service';
 
 const MINUTE = 60_000;
@@ -209,6 +211,16 @@ export class BookingPayments {
   }): Promise<GuestPaymentStep | null> {
     const money = await this.store.load(input.reservationId);
     return money?.storeId === input.storeId ? stepOf(money) : null;
+  }
+
+  /** 取り消したあと・来店が無かったあとに、客へ示す金額 */
+  async settlementOf(input: {
+    storeId: string;
+    reservationId: string;
+  }): Promise<GuestSettlement | null> {
+    const money = await this.store.load(input.reservationId);
+    if (!money || money.storeId !== input.storeId) return null;
+    return guestSettlement(toFacts(money, Date.now()));
   }
 
   /** いま客が取り消すといくらか。お金の動きが無い予約では null（0 円） */

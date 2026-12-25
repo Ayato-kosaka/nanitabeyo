@@ -1,10 +1,23 @@
 import type { Page } from "@playwright/test";
-import type { ChannelEvents, ChannelOverview, PracticeSite } from "@shared/contracts/channels";
-import type { GuestCard, GuestDetail, GuestList, GuestVisit, GuestVisits } from "@shared/contracts/guests";
+import type { ChannelEvents, ChannelMappings, ChannelOverview, PracticeSite } from "@shared/contracts/channels";
+import type {
+	GuestCard,
+	GuestDetail,
+	GuestDuplicates,
+	GuestList,
+	GuestVisit,
+	GuestVisits,
+} from "@shared/contracts/guests";
 import type { InboxEntry, InboxList, InboxReservation } from "@shared/contracts/inbox";
-import type { MessageList, MessageRecord, MessageSettings } from "@shared/contracts/messaging";
+import type {
+	BroadcastCount,
+	BroadcastList,
+	MessageList,
+	MessageRecord,
+	MessageSettings,
+} from "@shared/contracts/messaging";
 import type { InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
-import { maskRecipient, messageVars, renderMessage, type MessageKind } from "@shared/domain/messaging";
+import { broadcastFooter, maskRecipient, messageVars, renderMessage, type MessageKind } from "@shared/domain/messaging";
 import type { BusinessPermission } from "@shared/domain/permissions";
 import { ledgerOf, openStore, STORE_ID, type FakeStore, type LedgerKind } from "./store";
 import { TODAY } from "./test";
@@ -74,7 +87,8 @@ const detailOf = (kind: GuestKind): GuestDetail => ({
 	preferences: kind === "many" ? "窓側の席。日本酒は辛口。最初のお茶は冷たいもの" : null,
 	note: kind === "many" ? "お会計は席で。領収書はいつも必要。\nお子さま用の椅子を 1 つ用意する" : null,
 	blockedReason: null,
-	marketingOptIn: false,
+	marketingOptIn: kind === "many",
+	marketingChangedMs: kind === "many" ? NOW - 30 * DAY : null,
 	cancelCount: kind === "many" ? 1 : 0,
 	firstVisitMs: kind === "many" ? NOW - 700 * DAY : null,
 	importedVisitCount: kind === "many" ? 4 : 0,
@@ -88,10 +102,36 @@ const detailOf = (kind: GuestKind): GuestDetail => ({
 			? [{ id: id(90), name: "清水 ゆみ", phoneLast4: "8812", note: "甘いものが苦手", preferences: null }]
 			: [],
 	duplicates: kind === "many" ? [{ ...card(91, { name: "シミズ ユミ", visitCount: 2 }), reason: "phone" }] : [],
+	eraseRequest: kind === "many" ? { receivedMs: NOW - 2 * DAY, dueMs: NOW + 12 * DAY, via: "phone" } : null,
+	retainUntilMs: kind === "many" ? NOW + 1086 * DAY : null,
 	isAnonymized: false,
 	createdMs: NOW - 700 * DAY,
 	hidden: [],
 });
+const duplicatesOf = (kind: GuestKind): GuestDuplicates => {
+	if (kind !== "many") return { items: [], total: 0 };
+	const items: GuestDuplicates["items"] = [
+		{
+			reason: "phone",
+			certainty: "likely",
+			guests: [
+				REGULAR,
+				card(91, { name: "シミズ ユミ", phoneLast4: "4001", visitCount: 2, lastVisitMs: NOW - 90 * DAY }),
+			],
+		},
+		{
+			reason: "phone",
+			certainty: "possible",
+			guests: [CARDS[1]!, card(92, { name: "見本 次郎", phoneLast4: "4002" })],
+		},
+		{
+			reason: "name",
+			certainty: "possible",
+			guests: [CARDS[2]!, card(93, { name: "佐藤 健一", phoneLast4: null, visitCount: 1, lastVisitMs: NOW - 9 * DAY })],
+		},
+	];
+	return { items, total: 34 };
+};
 const visitOf = (n: number, input: Partial<GuestVisit> = {}): GuestVisit => ({
 	reservationId: id(200 + n),
 	code: `VST${n}`,
@@ -173,9 +213,22 @@ const ENTRIES: readonly InboxEntry[] = [
 	{ ...entry(3, "duplicate", NEXT, { code: "same_phone", reservationIds: [LONG.id] }), others: [toInbox(LONG)] },
 	entry(4, "payment", LONG, { code: "fee_decision" }),
 	entry(5, "correction", null, { code: "channel_rejected", media: "お試しサイト A", reason: "past_start" }),
+	entry(6, "correction", null, { code: "channel_mismatch", mismatchCount: 2 }),
+	entry(7, "correction", null, {
+		code: "guest_erase_requested",
+		guestId: GUEST_ID,
+		via: "phone",
+		receivedMs: NOW,
+		dueMs: NOW + 14 * DAY,
+	}),
 	...rows.slice(2, 8).map((row, index) => entry(10 + index, "new", row, { code: "booked" })),
 	entry(20, "changed", LONG, { code: "changed", fields: ["startMs", "partySize"] }),
-	entry(21, "cancelled", rows[3]!, { code: "cancelled", by: "guest" }),
+	{
+		...entry(21, "cancelled", rows[3]!, { code: "cancelled", by: "guest" }),
+		reservationId: id(498),
+		// 明日の予約。端末は、明日の台帳をまだ読んでいない
+		reservation: { ...toInbox(rows[3]!), id: id(498), serviceDate: "2026-12-25", startMs: rows[3]!.startMs + DAY },
+	},
 ];
 const entriesOf = (kind: GuestKind) =>
 	kind === "empty" ? [] : kind === "one" ? [entry(10, "new", NEXT, { code: "booked" })] : ENTRIES;
@@ -220,6 +273,46 @@ const settingsOf = (kind: GuestKind): MessageSettings => ({
 	store: STORE,
 	isPractice: true,
 });
+const broadcastsOf = (kind: GuestKind): BroadcastList => ({
+	items:
+		kind === "many"
+			? [
+					{
+						id: id(950),
+						audience: "tag",
+						tag: "記念日",
+						subject: "冬の季節限定コースのご案内（12月26日から1月末までの期間限定でご用意します）",
+						body: "いつもご来店いただき、ありがとうございます。\n\n冬の季節限定コースをご用意しました。\nご予約をお待ちしております。",
+						savedMs: NOW - 2 * 3_600_000,
+					},
+					{
+						id: id(951),
+						audience: "lapsed",
+						tag: null,
+						subject: "ご無沙汰しております",
+						body: "本文",
+						savedMs: NOW - DAY,
+					},
+				]
+			: [],
+	tags: kind === "many" ? ["記念日", "窓側", "法人"] : [],
+	footer: broadcastFooter(
+		{ name: STORE.name, address: STORE.address, contact: STORE.phone },
+		"https://example.com/m/…",
+	),
+	missing: kind === "many" ? [] : ["address"],
+	isStoreOnly: kind === "many",
+	isSendable: false,
+});
+const COUNT: BroadcastCount = {
+	matched: 148,
+	reachable: 52,
+	sameEmail: 1,
+	noConsent: 61,
+	stopped: 4,
+	noEmail: 28,
+	blocked: 2,
+};
 const record = (n: number, row: Reservation, input: Partial<MessageRecord> & { kind: MessageKind }): MessageRecord => {
 	const { kind } = input;
 	const vars = messageVars(
@@ -278,11 +371,80 @@ const overviewOf = (kind: GuestKind): ChannelOverview => ({
 					lastSuccessMs: kind === "many" ? NOW - 3_600_000 : null,
 					lastErrorMs: kind === "many" ? NOW : null,
 					lastError: null,
+					lastReceivedMs: kind === "many" ? NOW - 3_600_000 : null,
+					lastSentMs: kind === "many" ? NOW - 3_500_000 : null,
+					downSinceMs: kind === "many" ? NOW - 3_400_000 : null,
+					lastCheck:
+						kind === "many"
+							? {
+									checkedMs: NOW - 19 * 60_000,
+									siteCount: 41,
+									ledgerCount: 40,
+									recovered: 1,
+									resent: 2,
+									mismatchCount: 2,
+									mismatches: [
+										{
+											kind: "missing",
+											externalId: "P-2044-0912-LONG-RESERVATION-NUMBER",
+											reservationId: null,
+											startMs: NEXT.startMs + DAY,
+											partySize: 4,
+										},
+										{
+											kind: "different",
+											externalId: "P-1",
+											reservationId: LONG.id,
+											startMs: LONG.startMs,
+											partySize: 2,
+										},
+									],
+								}
+							: null,
 					waitingInbound: 0,
 					waitingOutbound: kind === "many" ? 3 : 0,
-					unmapped: 0,
+					unmapped: kind === "many" ? 1 : 0,
 				},
 	adapters: [{ code: "practice", name: "お試しのグルメサイト", mode: "mock" }],
+});
+const mappingsOf = (kind: GuestKind): ChannelMappings => ({
+	items: [
+		{
+			id: id(870),
+			kind: "seat_type",
+			externalId: "seat-1",
+			externalName: "テーブル",
+			internalId: id(900),
+			mappedBy: "auto",
+		},
+		...(kind === "many"
+			? ([
+					{
+						id: id(871),
+						kind: "seat_type",
+						externalId: "seat-2",
+						externalName: "窓側のソファ席（夜の利用のみ・4名様まで・景色のよい席）",
+						internalId: null,
+						mappedBy: "auto",
+					},
+					{
+						id: id(872),
+						kind: "course",
+						externalId: "plan-1",
+						externalName: "季節のおまかせコース",
+						internalId: id(910),
+						mappedBy: "manual",
+					},
+				] as const)
+			: []),
+	],
+	options: {
+		seat_type: [
+			{ id: id(900), name: "テーブル" },
+			{ id: id(901), name: "個室" },
+		],
+		course: [{ id: id(910), name: "季節のおまかせコース" }],
+	},
 });
 const siteOf = (kind: GuestKind): PracticeSite => ({
 	isDown: kind === "many",
@@ -405,6 +567,7 @@ export async function openGuests(
 				tags: kind === "many" ? ["記念日", "窓側", "法人"] : [],
 			} satisfies GuestList);
 		}
+		if (path === "/guests/duplicates") return ok(duplicatesOf(kind));
 		if (path.endsWith("/visits")) {
 			return ok({ items: kind === "many" ? VISITS : [], nextCursor: null } satisfies GuestVisits);
 		}
@@ -412,6 +575,8 @@ export async function openGuests(
 		if (path.startsWith("/guests/")) return kind === "empty" ? fail(404, "GUEST_NOT_FOUND") : ok(detailOf(kind));
 		if (path === "/inbox") return ok(inboxOf(kind, url.searchParams));
 		if (path === "/messages/templates" || path === "/messages/settings") return ok(settingsOf(kind));
+		if (path === "/messages/broadcasts") return ok(broadcastsOf(kind));
+		if (path === "/messages/broadcasts/audience") return ok(COUNT);
 		if (path === "/messages/test") return ok({ to: "owner@example.com" });
 		if (path === "/messages") {
 			const status = url.searchParams.get("status")?.split(",");
@@ -421,7 +586,8 @@ export async function openGuests(
 				nextCursor: null,
 			} satisfies MessageList);
 		}
-		if (path === "/channels" || path.startsWith("/channels/site-controller/status")) return ok(overviewOf(kind));
+		if (path === "/channels" || /^\/channels\/site-controller\/(status|check)/.test(path)) return ok(overviewOf(kind));
+		if (path.startsWith("/channels/site-controller/mappings")) return ok(mappingsOf(kind));
 		if (path === "/channels/practice-site") return ok(siteOf(kind));
 		if (path === "/channels/site-controller/events") return ok(eventsOf(kind));
 		return ok(null);

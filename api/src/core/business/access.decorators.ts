@@ -33,6 +33,8 @@ export const RequireBusinessPermission = (
     allow?: readonly CredentialKind[];
     /** 店舗認証の済んだ店だけ（公開・広告・決済など）。練習用の店は通す */
     verifiedStoreOnly?: boolean;
+    /** 閉店した店舗にも許可する。営業再開の申請と、その画面の表示に必要なエンドポイントだけに付ける */
+    allowsClosedStore?: boolean;
   } = {},
 ) =>
   access({
@@ -40,6 +42,7 @@ export const RequireBusinessPermission = (
     permission,
     allow: options.allow ?? ['member', 'device'],
     verifiedStoreOnly: options.verifiedStoreOnly ?? false,
+    allowsClosedStore: options.allowsClosedStore ?? false,
   });
 
 /**

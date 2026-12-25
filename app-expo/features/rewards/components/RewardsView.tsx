@@ -1,0 +1,266 @@
+import type { MyRewards, OpenCampaign, RewardItem } from "@shared/contracts/ads";
+import { ChevronRight } from "lucide-react-native";
+import React, { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import type { Palette } from "@/constants/Palette";
+import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { Block, Facts, Notice } from "@/features/booking/components/parts";
+import { useBookingFormat, type BookingFormat } from "@/features/booking/lib/format";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
+import { SettingsToggleItem } from "@/features/settings/components/SettingsToggleItem";
+import { useLocale } from "@/hooks/useLocale";
+import i18n from "@/lib/i18n";
+
+const RULES = ["rulePr", "ruleAmount", "ruleFree", "ruleInvalid", "ruleDelete"] as const;
+
+/** 報酬の画面の中身。未払いの報酬 → 登録 → 参加した投稿 → 振込の履歴 → 募集中のお店 → 条件 */
+export function RewardsView({
+	rewards,
+	campaigns,
+	isRegistering,
+	onRegister,
+	onOpenPost,
+	onOpenRestaurant,
+}: {
+	rewards: MyRewards;
+	campaigns: readonly OpenCampaign[] | null;
+	isRegistering: boolean;
+	onRegister: () => void;
+	onOpenPost: (dishMediaId: string) => void;
+	onOpenRestaurant: (restaurantId: string) => void;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const { locale } = useLocale();
+	const format = useBookingFormat();
+	const { account, money, currency, items, payouts } = rewards;
+	const show = (minor: number) => format.money(minor, currency);
+	const isRegistered = account === "active" || (account === "incomplete" && money === "off");
+	return (
+		<>
+			{money === "fake" ? <Notice testID="rewards-demo">{i18n.t("Rewards.demo")}</Notice> : null}
+			{account === "suspended" ? <Notice tone="danger">{i18n.t("Rewards.suspended")}</Notice> : null}
+			{isRegistered || rewards.unpaidMinor !== 0 ? (
+				<Block title={i18n.t("Rewards.unpaid")} testID="rewards-unpaid">
+					<Text style={styles.amount}>{show(rewards.unpaidMinor)}</Text>
+					{money === "off" ? (
+						<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.moneyOff")}</Text>
+					) : (
+						<>
+							<Facts
+								items={[
+									{ label: i18n.t("Rewards.next"), value: show(rewards.nextPayoutMinor) },
+									{ label: i18n.t("Rewards.nextOn"), value: format.date(rewards.nextPayoutOn) },
+								]}
+							/>
+							<Text {...localeTextProps(locale, styles.note)}>
+								{[
+									i18n.t("Rewards.schedule"),
+									rewards.minPayoutMinor > 0 && i18n.t("Rewards.minimum", { amount: show(rewards.minPayoutMinor) }),
+								]
+									.filter(Boolean)
+									.join(" ")}
+							</Text>
+						</>
+					)}
+				</Block>
+			) : null}
+			{!isRegistered && account !== "suspended" ? <Register isBusy={isRegistering} onRegister={onRegister} /> : null}
+			<Block title={i18n.t("Rewards.posts")} testID="rewards-posts">
+				{items.length === 0 ? (
+					<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.postsEmpty")}</Text>
+				) : (
+					<View>
+						{items.map((item) => (
+							<PostRow
+								key={`${item.campaignId}:${item.dishMediaId}`}
+								item={item}
+								format={format}
+								show={show}
+								onPress={() => onOpenPost(item.dishMediaId)}
+							/>
+						))}
+					</View>
+				)}
+			</Block>
+			{payouts.length > 0 ? (
+				<Block title={i18n.t("Rewards.history")} testID="rewards-history">
+					<View>
+						{payouts.map((payout) => (
+							<View key={payout.periodStart} style={styles.row}>
+								<View style={styles.text}>
+									<Text style={styles.strong}>{monthOf(payout.periodStart, locale)}</Text>
+									<Text {...localeTextProps(locale, styles.note)}>
+										{i18n.t("Rewards.breakdown", {
+											gross: show(payout.grossMinor),
+											fee: show(payout.feeMinor),
+											tax: show(payout.taxMinor),
+										})}
+									</Text>
+								</View>
+								<View style={styles.end}>
+									<Text style={styles.strong}>{show(payout.netMinor)}</Text>
+									<Text style={styles.note}>{i18n.t(`Rewards.payout_${payout.status}`)}</Text>
+								</View>
+							</View>
+						))}
+					</View>
+				</Block>
+			) : null}
+			{campaigns && campaigns.length > 0 ? (
+				<Block title={i18n.t("Rewards.open")} testID="rewards-open">
+					<View>
+						{campaigns.map((campaign) => (
+							<Row
+								key={campaign.id}
+								title={campaign.restaurantName}
+								lines={[campaign.title, i18n.t("Rewards.until", { date: format.date(campaign.endsOn) })]}
+								onPress={() => onOpenRestaurant(campaign.restaurantId)}
+								testID="rewards-campaign"
+							/>
+						))}
+					</View>
+				</Block>
+			) : null}
+			<Block title={i18n.t("Rewards.rules")}>
+				<View style={styles.rules}>
+					{RULES.map((key) => (
+						<Text key={key} {...localeTextProps(locale, styles.note)}>{`・${i18n.t(`Rewards.${key}`)}`}</Text>
+					))}
+				</View>
+			</Block>
+		</>
+	);
+}
+
+/** 受け取りの登録。年齢と居住地は本人の申告で、どちらも必要 */
+function Register({ isBusy, onRegister }: { isBusy: boolean; onRegister: () => void }) {
+	const styles = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
+	const { locale } = useLocale();
+	const [checks, setChecks] = useState({ isAdult: false, isResident: false, isAgreed: false });
+	const isReady = Object.values(checks).every(Boolean);
+	return (
+		<Block title={i18n.t("Rewards.registerTitle")} testID="rewards-register">
+			<Text {...localeTextProps(locale, styles.note)}>{i18n.t("Rewards.registerBody")}</Text>
+			<View>
+				{(["isAdult", "isResident", "isAgreed"] as const).map((key, index) => (
+					<SettingsToggleItem
+						key={key}
+						label={i18n.t(`Rewards.${key}`)}
+						value={checks[key]}
+						onValueChange={(isOn) => setChecks((now) => ({ ...now, [key]: isOn }))}
+						isLast={index === 2}
+						testID={`rewards-${key}`}
+					/>
+				))}
+			</View>
+			<PrimaryButton
+				label={i18n.t("Rewards.register")}
+				onPress={onRegister}
+				loading={isBusy}
+				disabled={!isReady}
+				colors={isReady ? undefined : [colors.ctaBackgroundDisabled, colors.ctaBackgroundDisabled]}
+				shadowColor="transparent"
+				testID="rewards-register-button"
+			/>
+		</Block>
+	);
+}
+
+function PostRow({
+	item,
+	format,
+	show,
+	onPress,
+}: {
+	item: RewardItem;
+	format: BookingFormat;
+	show: (minor: number) => string;
+	onPress: () => void;
+}) {
+	const { counts, state, amountMinor } = item;
+	const status = i18n.t(`Rewards.state_${state}`, {
+		amount: show(amountMinor ?? 0),
+		date: format.date(item.endsOn),
+	});
+	const results = i18n.t("Rewards.counts", {
+		map: counts.map_open,
+		reservation: counts.reservation,
+		visit: counts.visit,
+	});
+	return (
+		<Row
+			title={`${item.dishName}${i18n.t("Booking.listSeparator")}${item.restaurantName}`}
+			lines={[status, results]}
+			onPress={onPress}
+			testID="rewards-post"
+		/>
+	);
+}
+
+function Row({
+	title,
+	lines,
+	onPress,
+	testID,
+}: {
+	title: string;
+	lines: readonly string[];
+	onPress: () => void;
+	testID: string;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
+	const { locale } = useLocale();
+	return (
+		<Pressable
+			onPress={onPress}
+			accessibilityRole="link"
+			accessibilityLabel={[title, ...lines].join(" ")}
+			style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+			testID={testID}>
+			<View style={styles.text}>
+				<Text {...localeTextProps(locale, styles.strong)}>{title}</Text>
+				{lines.map((line) => (
+					<Text key={line} {...localeTextProps(locale, styles.note)}>
+						{line}
+					</Text>
+				))}
+			</View>
+			<ChevronRight size={20} color={colors.textTertiary} />
+		</Pressable>
+	);
+}
+
+function monthOf(date: string, locale: string): string {
+	try {
+		return new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, {
+			timeZone: "UTC",
+			year: "numeric",
+			month: "long",
+		}).format(Date.parse(`${date}T00:00:00Z`));
+	} catch {
+		return date.slice(0, 7);
+	}
+}
+
+const createStyles = (c: Palette) =>
+	StyleSheet.create({
+		amount: { fontSize: 28, lineHeight: 36, fontWeight: "700", color: c.textPrimaryAlt },
+		strong: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textPrimaryAlt },
+		note: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
+		rules: { gap: 6 },
+		row: {
+			flexDirection: "row",
+			alignItems: "center",
+			gap: 12,
+			minHeight: 64,
+			paddingVertical: 12,
+			borderBottomWidth: 1,
+			borderBottomColor: c.divider,
+		},
+		pressed: { opacity: 0.6 },
+		text: { flex: 1, gap: 2 },
+		end: { alignItems: "flex-end", gap: 2 },
+	});

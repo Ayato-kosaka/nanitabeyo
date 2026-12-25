@@ -183,6 +183,10 @@ export function readSpeech(input: string): SpeechText {
 		.replace(/(^|、|。)あの、/g, "$1");
 	plain = plain.replace(FILLERS, "");
 	plain = convertKanaNumbers(convertKanjiNumbers(plain));
+	// 番号の読み上げの «ゼロが 4 つ»
+	plain = plain.replace(/(ぜろ|れい|まる|0)が?(2|3|4|ふた|みっ|よっ)つ/g, (_, _zero, times: string) =>
+		"0".repeat({ ふた: 2, みっ: 3, よっ: 4 }[times] ?? Number(times)),
+	);
 	return { raw, plain };
 }
 
@@ -255,7 +259,7 @@ export function blank(text: string, spans: readonly Span[]): string {
 
 /** 言い直しの合図。これより前の値を捨ててよい、はっきりした言葉だけを入れる */
 const CORRECTION =
-	/いや|いえ|やっぱり?|やはり|じゃなくて|ではなくて?|でなくて|じゃない|違(?:う|い|って|った)|ちが(?:う|い|って|った)|間違え|まちがえ|訂正/g;
+	/いや|いえ|やっぱり?|やはり|じゃなくて|ではなくて?|でなくて|じゃない|違(?:う|い|って|った)|ちが(?:う|い|って|った)|間違え|まちがえ|訂正|[、。]ちゃう/g;
 /**
  * 直後に付くと、その値を打ち消す言葉。
  * «7 時で結構です» は承諾なので、«結構» は «は・も» の後だけを断りとみなす。

@@ -31,7 +31,7 @@ const PAGES: Partial<Record<SetupStep, string>> = {
 	verify: "verify",
 };
 
-/** はじめての設定。どこで閉じても、入れた所までは保存されていて、続きから開く */
+/** 初期設定。どこで閉じても、入れた所までは保存されていて、続きから開く */
 export function SetupWizard({ store }: { store: StoreSummary }) {
 	const setup = useSettingsQuery<SetupStatus>(store.id, "/setup");
 	return <Loaded query={setup}>{(data) => <Wizard store={store} setup={data} />}</Loaded>;

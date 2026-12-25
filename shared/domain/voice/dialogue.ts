@@ -320,7 +320,7 @@ function handleWaiting(f: Flow): boolean {
 }
 
 async function handleAnytime(f: Flow): Promise<boolean> {
-	const { s, h } = f;
+	const { s, h, env } = f;
 	const { asking } = s.dialogue;
 	// 伝言の中身に «店長に» や «遅れる» が入っていても、伝言として受ける
 	if (asking.what === "messageBody" || asking.what === "messagePhone") return false;
@@ -341,6 +341,45 @@ async function handleAnytime(f: Flow): Promise<boolean> {
 			// 予約の話が始まっている人を、営業電話として扱わない
 			if (s.purpose !== null || hasFacts(h)) break;
 			ask(f, { what: "messageBody", kind: "sales", isUrgent: false }, JA.askSales);
+			return true;
+		case "recording":
+			if (!isUntouched(f)) break;
+			tell(f, JA.recordingEnd);
+			await endCall(s, env, "sales");
+			return true;
+		case "wrong_number":
+			// 番号を聞いているときの «番号を間違えました» は、番号の言い直し
+			if (!isUntouched(f) || asking.what !== "purpose") break;
+			tell(f, JA.wrongNumber);
+			await endCall(s, env, "info");
+			return true;
+		case "which_shop":
+			if (!isUntouched(f)) break;
+			ask(f, { what: "purpose" }, JA.thisShop(env.store));
+			return true;
+		case "complaint":
+			if (!isUntouched(f)) break;
+			await handOff(f, {
+				kind: "callback",
+				line: JA.complaint,
+				isUrgent: true,
+				body: `ご意見のお電話です: ${h.text.raw}`,
+			});
+			return true;
+		case "abuse":
+			if (!s.dialogue.hasWarned) {
+				s.dialogue.hasWarned = true;
+				tell(f, JA.abuseWarning);
+				repeatQuestion(f);
+				return true;
+			}
+			tell(f, JA.abuseEnd);
+			await leaveMessage(s, env, {
+				kind: "other",
+				isUrgent: false,
+				body: withSummary(f, "暴言が続いたため、AI が通話を終えました。"),
+			});
+			await endCall(s, env, s.written.length > 0 ? null : "message");
 			return true;
 		case "english":
 			tell(f, JA.english);
@@ -375,6 +414,9 @@ async function handleAnytime(f: Flow): Promise<boolean> {
 	}
 	return false;
 }
+
+/** まだ何の用件も始まっていない。予約の途中の人を、営業や苦情の電話として扱わない */
+const isUntouched = ({ s }: Flow): boolean => s.purpose === null && s.written.length === 0;
 
 /** «予約が取れているか確認したい» */
 const isChecking = (plain: string): boolean =>
@@ -686,7 +728,10 @@ async function handleAnswer(f: Flow): Promise<boolean> {
 				return true;
 			}
 			if (isYes || (h.usesCallerNumber && !isNo)) return (acceptPhone(f, s.callerPhoneE164!), false);
-			if (isNo || /別の|ほかの|他の|違う番号|妻|夫|家の|会社の/.test(plain)) {
+			const isOther = /別の|ほかの|他の|番号|携帯|妻|夫|家の|会社の/.test(plain);
+			// «いや、渡部です» は、直前に言い返した名前の言い直し
+			if (h.name && !isOther) return false;
+			if (isNo || isOther) {
 				touch();
 				ask(f, { what: "phone" }, h.phone.kind === "invalid" ? phoneProblem(h) : JA.askPhone);
 				return true;

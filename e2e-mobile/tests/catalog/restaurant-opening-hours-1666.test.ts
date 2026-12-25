@@ -37,7 +37,7 @@ import { captureScreenIfReachable } from "../../utils/catalog";
  *
  * ⚠️ **2026-09-25 に dev の API が main の `c035cf99d` へ入れ替わり、この前提は解消した。**
  * 2026-09-27 に Android で実際に撮れている（CoCo壱番屋 / 日〜土 00:00–01:00・11:00–翌00:00 /
- * 「OpenStreetMap より取得（2026-08-23）」まで出ている）:
+ * 「出典：OpenStreetMap（2026-08-23）」まで出ている）:
  * https://github.com/Ayato-kosaka/nanitabeyo/actions/runs/36326930363
  *
  * ## ⚠️ この test は **夜間には走らない**

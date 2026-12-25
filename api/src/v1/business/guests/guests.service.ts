@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   GuestContact,
   GuestDetail,
+  GuestDuplicates,
   GuestList,
   GuestListInput,
   GuestLookup,
@@ -9,6 +10,10 @@ import type {
   GuestVisit,
   GuestVisits,
 } from '@shared/contracts/guests';
+import type {
+  BroadcastAudience,
+  BroadcastCount,
+} from '@shared/contracts/messaging';
 import type { pageInput } from '@shared/contracts/common';
 import { toServiceTime } from '@shared/domain/serviceDate';
 import type { z } from 'zod';
@@ -19,6 +24,15 @@ import {
   type StoreContext,
 } from '../../../core/business';
 import {
+  duplicateGroups,
+  MAX_SHARED,
+  MIN_KANA,
+  MIN_NAME,
+} from './duplicate-groups';
+import { GuestEraseRequests } from './guest-erase-requests.service';
+import { GuestRetentionService } from './guest-retention.service';
+import {
+  audienceQuery,
   decodeCursor,
   encodeCursor,
   listQuery,
@@ -40,6 +54,8 @@ import {
 import { GuestsRepository, type VisitRow } from './guests.repository';
 
 const LOOKUP_LIMIT = 5;
+/** 1 度に見比べる行。これより多い会社でも、組は統合するたびに次のものが出てくる */
+const COMPARED_ROWS = 5000;
 
 export function viewerOf(store: StoreContext): Viewer {
   const nowMs = Date.now();
@@ -57,6 +73,8 @@ export class GuestsService {
     private readonly transaction: BusinessTransaction,
     private readonly guests: GuestsRepository,
     private readonly audit: AuditService,
+    private readonly requests: GuestEraseRequests,
+    private readonly retention: GuestRetentionService,
   ) {}
 
   async list(store: StoreContext, input: GuestListInput): Promise<GuestList> {
@@ -127,10 +145,15 @@ export class GuestsService {
     const { permissions, storeId } = store;
     const viewer = viewerOf(store);
     const group = await this.find(store, guestId);
-    const [duplicates, habits] = await Promise.all([
-      this.findDuplicates(store, group),
-      this.guests.readHabits(db, storeId, groupIds(group)),
-    ]);
+    const ids = groupIds(group);
+    const [duplicates, habits, marketingChangedMs, eraseRequest, until] =
+      await Promise.all([
+        this.findDuplicates(store, group),
+        this.guests.readHabits(db, storeId, ids),
+        this.guests.lastMarketingAt(db, ids),
+        this.requests.find(db, store.organizationId, ids),
+        this.retention.untilOf(db, group.root.id),
+      ]);
     const canReadSensitive = permissions.has('guest:read_sensitive');
     const sensitive = <T>(value: T) => (canReadSensitive ? value : null);
     const { root, merged } = group;
@@ -143,6 +166,7 @@ export class GuestsService {
       note: sensitive(root.note),
       blockedReason: sensitive(firstOf(group, 'blocked_reason')),
       marketingOptIn: root.marketing_opt_in,
+      marketingChangedMs,
       cancelCount: root.cancel_count,
       firstVisitMs: firstVisitOf(group),
       importedVisitCount: groupRows(group).reduce(
@@ -166,10 +190,62 @@ export class GuestsService {
         ...toCard(other, viewer),
         reason: duplicateReason(group, other),
       })),
+      eraseRequest,
+      retainUntilMs: until,
       isAnonymized: root.anonymized_at !== null,
       createdMs: root.created_at.getTime(),
       hidden: hiddenFrom(permissions),
     };
+  }
+
+  /** 同じ人の可能性がある顧客の組。まとめるかは店の人が決める */
+  async duplicates(
+    store: StoreContext,
+    limit: number,
+  ): Promise<GuestDuplicates> {
+    const { db } = this.transaction;
+    const { organizationId } = store;
+    const viewer = viewerOf(store);
+    const found = duplicateGroups(
+      await this.guests.readSharedRows(db, organizationId, {
+        shared: MAX_SHARED,
+        name: MIN_NAME,
+        kana: MIN_KANA,
+        rows: COMPARED_ROWS,
+      }),
+    );
+    const shown = found.slice(0, limit);
+    const groups = await this.guests.readGroups(db, organizationId, [
+      ...new Set(shown.flatMap(({ ids }) => ids)),
+    ]);
+    const cards = new Map(
+      groups.map((group) => [group.root.id, toCard(group, viewer)]),
+    );
+    return {
+      items: shown.map(({ reason, certainty, ids }) => ({
+        reason,
+        certainty,
+        guests: ids
+          .flatMap((id) => cards.get(id) ?? [])
+          .sort((a, b) => b.visitCount - a.visitCount),
+      })),
+      total: found.length,
+    };
+  }
+
+  tags(store: StoreContext): Promise<string[]> {
+    return this.guests.readTags(this.transaction.db, store.organizationId);
+  }
+
+  async countAudience(
+    store: StoreContext,
+    input: BroadcastAudience,
+  ): Promise<BroadcastCount> {
+    const { today } = viewerOf(store);
+    const [row] = await this.transaction.db.$queryRaw<BroadcastCount[]>(
+      audienceQuery(store, input, today),
+    );
+    return row;
   }
 
   async visits(

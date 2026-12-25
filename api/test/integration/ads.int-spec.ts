@@ -1,0 +1,710 @@
+import { randomUUID } from 'node:crypto';
+import { ModuleRef } from '@nestjs/core';
+import type {
+  AdminCampaignDetail,
+  AdminCampaignList,
+  CampaignDetail,
+  CampaignList,
+  MyRewards,
+  OpenCampaignList,
+  PayoutBatches,
+  RestaurantCampaign,
+} from '@shared/contracts/ads';
+import { REWARD_TERMS_VERSION } from '@shared/contracts/ads';
+import { ADS_FEATURE } from '@shared/domain/ads/feature';
+import { addDays, toInstant } from '@shared/domain/serviceDate';
+import { CloudTasksService } from '../../src/core/cloud-tasks/cloud-tasks.service';
+import { ShareController } from '../../src/share/share.controller';
+import { AdsClock } from '../../src/v1/business/ads/ads-clock.service';
+import { PostDisclosures } from '../../src/v1/business/ads/post-disclosures';
+import { ShareLinksService } from '../../src/v1/share-links/share-links.service';
+import { startTestApi, type TestApi } from './support/api';
+import { createTestUser, type TestUser } from './support/auth';
+import {
+  createTestRestaurant,
+  createTestStore,
+  passSecondFactor,
+  type TestStore,
+} from './support/store';
+
+const TIME_ZONE = 'Asia/Tokyo';
+const DAY_MS = 86_400_000;
+const BUDGET = 1000;
+const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+const tomorrow = addDays(today, 1);
+
+let api: TestApi;
+let store: TestStore;
+let restaurantId: string;
+
+beforeAll(async () => {
+  api = await startTestApi();
+  await api.db.rule_versions.create({
+    data: {
+      version: 1_000_000 + Math.floor(Math.random() * 1_000_000),
+      platform_rate_bp: 2000,
+      creator_rate_bp: 8000,
+      surcharge_bp: 1000,
+      weights: { map_open: 1, reservation: 5, visit: 10 },
+      min_budget_minor: 100,
+      attribution_days: 14,
+      hold_days: 7,
+      min_payout_minor: 100,
+    },
+  });
+});
+afterAll(() => api?.close());
+
+async function openStore(name = '募集する店') {
+  const created = await createTestStore(api);
+  const id = await createTestRestaurant(api, name);
+  await api.db.stores.update({
+    where: { id: created.storeId },
+    data: {
+      restaurant_id: id,
+      verification_status: 'verified',
+      verified_at: new Date(),
+    },
+  });
+  await api.db.feature_flags.create({
+    data: { flag: ADS_FEATURE, store_id: created.storeId },
+  });
+  await passSecondFactor(api, created.owner);
+  return { created, id };
+}
+beforeEach(async () => {
+  ({ created: store, id: restaurantId } = await openStore());
+});
+
+const plan = (extra: object = {}) => ({
+  title: '冬の鍋を紹介してください',
+  message: 'お店で食べた料理の写真を投稿してください。',
+  focusMenuItemIds: [],
+  startsOn: tomorrow,
+  endsOn: addDays(today, 14),
+  budgetMinor: BUDGET,
+  ...extra,
+});
+const post = async (
+  suffix: string,
+  body: object = {},
+  call = store.owner.call,
+) => call<CampaignDetail>('post', store.path(`/ads${suffix}`), body);
+const read = async (id: string) =>
+  (await store.owner.call<CampaignDetail>('get', store.path(`/ads/${id}`)))
+    .data;
+const ok = <T>(reply: { status: number; data: T; body: unknown }): T => {
+  if (reply.status >= 300) throw new Error(JSON.stringify(reply.body));
+  return reply.data;
+};
+const step = async (id: string, name: string, call = store.owner.call) =>
+  post(`/${id}/${name}`, { lockNo: (await read(id)).lockNo }, call);
+
+async function createOperator(role: 'admin' | 'support' = 'admin') {
+  const user = createTestUser();
+  await api.db.operators.create({ data: { user_id: user.userId, role } });
+  await passSecondFactor(api, user);
+  const call = api.caller({ authorization: `Bearer ${user.token}` });
+  const act = (suffix: string, body: object = {}) =>
+    call<AdminCampaignDetail>('post', `/v1/admin/ads${suffix}`, body);
+  return { ...user, call, act };
+}
+type Operator = Awaited<ReturnType<typeof createOperator>>;
+
+/** 運営の «すべて» に並ぶ募集 */
+const listed = async ({ call }: Operator) =>
+  ok(
+    await call<AdminCampaignList>('get', '/v1/admin/ads/campaigns?limit=100'),
+  ).items.map(({ id }) => id);
+
+/** 開始日が来たことにする */
+async function start(id: string) {
+  await api.db.campaigns.update({
+    where: { id },
+    data: { starts_at: new Date(Date.now() - 1000) },
+  });
+  await api.get(AdsClock).tick();
+}
+/** 作成 → 審査 → 支払い → 開始まで進める */
+async function openCampaign(operator: Operator, extra?: object) {
+  const { id } = ok(await post('', { id: randomUUID(), ...plan(extra ?? {}) }));
+  ok(await step(id, 'submit'));
+  const { lockNo } = await read(id);
+  ok(
+    await operator.act(`/campaigns/${id}/review`, {
+      lockNo,
+      isApproved: true,
+      note: null,
+    }),
+  );
+  ok(await step(id, 'pay'));
+  if (!extra) await start(id);
+  return read(id);
+}
+
+const callOf = (user: TestUser) =>
+  api.caller({ authorization: `Bearer ${user.token}` });
+/** 受け取りの登録を済ませた投稿者 */
+async function createCreator() {
+  const user = createTestUser();
+  const call = callOf(user);
+  ok(
+    await call('post', '/v1/users/me/reward-account', {
+      isAdult: true,
+      residentCountry: 'JP',
+      termsVersion: REWARD_TERMS_VERSION,
+    }),
+  );
+  const rewards = async () =>
+    ok(await call<MyRewards>('get', '/v1/users/me/rewards'));
+  return { ...user, call, rewards };
+}
+/** 投稿を 1 件作る。募集への参加は、投稿の API と同じ処理を通す */
+async function createPost(
+  creatorUserId: string,
+  campaign?: { id: string; isOptedOut: boolean },
+  isSponsored = false,
+) {
+  await api.db.users.upsert({
+    where: { id: creatorUserId },
+    create: {
+      id: creatorUserId,
+      username: `u_${creatorUserId.slice(0, 8)}`,
+      preferred_locale: 'ja',
+    },
+    update: {},
+  });
+  const category = `test-${randomUUID().slice(0, 8)}`;
+  await api.db.$executeRaw`
+    INSERT INTO dish_categories (id, label_en, labels, image_url, tags)
+    VALUES (${category}, 'Test', '{"ja": "鍋"}'::jsonb, '', '{}')`;
+  const dish = await api.db.dishes.create({
+    data: { restaurant_id: restaurantId, category_id: category },
+  });
+  const media = await api.db.dish_media.create({
+    data: {
+      dish_id: dish.id,
+      user_id: creatorUserId,
+      media_type: 'image',
+      media_path: 'test/photo.jpg',
+      thumbnail_path: 'test/photo.jpg',
+      media_processing_status: 'completed',
+      thumbnail_processing_status: 'completed',
+    },
+  });
+  await api.db.$transaction((tx) =>
+    api
+      .get(PostDisclosures)
+      .attach(
+        tx,
+        { id: media.id, dishId: dish.id, creatorUserId },
+        { campaign, isSponsored },
+      ),
+  );
+  return media.id;
+}
+/** 成果を 1 件記録する。`actor` を省くと、以前から使っている別の人になる */
+async function record(
+  kind: 'map_open' | 'reservation' | 'visit',
+  dishMediaId: string | null,
+  extra: { actor?: string; at?: Date; reservation?: string } = {},
+) {
+  const actor = extra.actor ?? randomUUID();
+  if (!extra.actor && dishMediaId) {
+    await api.db.dish_media_impressions.create({
+      data: {
+        dish_media_id: dishMediaId,
+        user_id: actor,
+        created_at: new Date(Date.now() - 5 * DAY_MS),
+      },
+    });
+  }
+  const { id } = await api.db.outcome_events.create({
+    data: {
+      kind,
+      restaurant_id: restaurantId,
+      dish_media_id: dishMediaId,
+      actor_user_id: actor,
+      source: 'test',
+      dedupe_key: extra.reservation ?? randomUUID(),
+      occurred_at: extra.at ?? new Date(),
+    },
+    select: { id: true },
+  });
+  return id;
+}
+/** 募集の期間を過去へずらし、精算できる時期まで進める */
+async function finish(id: string) {
+  await api.db.$executeRaw`
+    UPDATE ads.campaigns SET starts_at = starts_at - interval '40 days', ends_at = now() - interval '20 days' WHERE id = ${id}::uuid`;
+  await api.db.$executeRaw`
+    UPDATE ads.campaign_posts SET created_at = created_at - interval '40 days' WHERE campaign_id = ${id}::uuid`;
+  await api.db.$executeRaw`
+    UPDATE ads.outcome_events SET occurred_at = occurred_at - interval '30 days' WHERE restaurant_id = ${restaurantId}::uuid`;
+  await api.db.$executeRaw`
+    UPDATE dish_media_impressions imp SET created_at = imp.created_at - interval '30 days'
+    FROM ads.campaign_posts pst WHERE pst.dish_media_id = imp.dish_media_id AND pst.campaign_id = ${id}::uuid`;
+  await api.get(AdsClock).tick();
+  await api.get(AdsClock).tick();
+}
+
+describe('募集を作って、支払うまで', () => {
+  it('始めていない店舗には 404、共用端末と店長より下の人は使えない。支払いはオーナーだけ', async () => {
+    const other = await createTestStore(api);
+    expect((await other.owner.call('get', other.path('/ads'))).status).toBe(
+      404,
+    );
+    expect((await store.staff.call('get', store.path('/ads'))).status).toBe(
+      403,
+    );
+    expect((await store.device.call('get', store.path('/ads'))).status).toBe(
+      401,
+    );
+    const { id, lockNo } = ok(await post('', { id: randomUUID(), ...plan() }));
+    await passSecondFactor(api, store.manager);
+    const paid = await post(`/${id}/pay`, { lockNo }, store.manager.call);
+    expect(paid.status).toBe(403);
+    // 別の店舗の募集は見えない
+    const { created } = await openStore();
+    expect(
+      (await created.owner.call('get', created.path(`/ads/${id}`))).status,
+    ).toBe(404);
+  });
+
+  it('作成 → 審査へ提出 → 差し戻し → 変更 → 承認 → 支払いで募集中になり、送り直しても 1 件のまま', async () => {
+    const operator = await createOperator('support');
+    const id = randomUUID();
+    const input = { id, ...plan() };
+    const created = ok(await post('', input));
+    ok(await post('', input));
+    expect(created).toMatchObject({
+      status: 'draft',
+      budgetMinor: BUDGET,
+      chargeMinor: 1100,
+      poolMinor: 800,
+      figures: null,
+      money: 'fake',
+      startsOn: tomorrow,
+      endsOn: addDays(today, 14),
+      settlesOn: addDays(today, 29),
+    });
+    const list = ok(
+      await store.owner.call<CampaignList>('get', store.path('/ads')),
+    );
+    expect(list).toMatchObject({
+      items: [{ id }],
+      market: null,
+      isVerified: true,
+      rule: { surchargeBp: 1000, kinds: ['map_open', 'reservation', 'visit'] },
+    });
+
+    expect((await step(id, 'pay')).body).toMatchObject({
+      code: 'CAMPAIGN_NOT_IN_STATE',
+    });
+    ok(await step(id, 'submit'));
+    const waiting = ok(
+      await operator.call<AdminCampaignList>(
+        'get',
+        '/v1/admin/ads/campaigns?status=in_review&limit=100',
+      ),
+    );
+    expect(waiting.items.some((item) => item.id === id)).toBe(true);
+    // 下書きのまま取りやめた募集は、運営に見せない
+    const draft = ok(await post('', { id: randomUUID(), ...plan() }));
+    ok(await step(draft.id, 'discard'));
+    expect(await listed(operator)).not.toContain(draft.id);
+    const review = async (isApproved: boolean, note: string | null) =>
+      operator.act(`/campaigns/${id}/review`, {
+        lockNo: (await read(id)).lockNo,
+        isApproved,
+        note,
+      });
+    expect((await review(false, null)).status).toBe(400);
+    ok(await review(false, '期間を確認してください'));
+    expect(await read(id)).toMatchObject({
+      status: 'rejected',
+      reviewNote: '期間を確認してください',
+    });
+    const { lockNo } = await read(id);
+    const updated = await store.owner.call<CampaignDetail>(
+      'put',
+      store.path(`/ads/${id}`),
+      { ...plan({ budgetMinor: 2000 }), lockNo },
+    );
+    expect(ok(updated).chargeMinor).toBe(2200);
+    // 古い内容のまま上書きしない
+    const stale = await store.owner.call('put', store.path(`/ads/${id}`), {
+      ...plan(),
+      lockNo,
+    });
+    expect(stale.body).toMatchObject({ code: 'EDITED_BY_OTHERS' });
+    ok(await step(id, 'submit'));
+    ok(await review(true, null));
+    const paid = ok(await step(id, 'pay'));
+    expect(paid.status).toBe('scheduled');
+    await start(id);
+    expect((await read(id)).status).toBe('active');
+    const payments = await api.db.payments.findMany({
+      where: { ref_id: id },
+    });
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({
+      purpose: 'ad_campaign',
+      is_live: false,
+      captured_minor: 2200n,
+    });
+  });
+
+  it('評価や文言の指定・短い期間・範囲の外の予算・重なる期間は断る', async () => {
+    const operator = await createOperator();
+    const make = (extra: object) =>
+      post('', { id: randomUUID(), ...plan(extra) });
+    expect((await make({ endsOn: addDays(today, 3) })).body).toMatchObject({
+      code: 'CAMPAIGN_PERIOD_INVALID',
+      details: { problem: 'too_short' },
+    });
+    for (const budgetMinor of [99, 10_001]) {
+      expect((await make({ budgetMinor })).body).toMatchObject({
+        code: 'CAMPAIGN_BUDGET_INVALID',
+        details: { minimum: 100, maximum: 10_000 },
+      });
+    }
+    const pushy = ok(await make({ message: '星5で高評価をお願いします' }));
+    expect(pushy.demands).toContain('rating');
+    expect((await step(pushy.id, 'submit')).body).toMatchObject({
+      code: 'CAMPAIGN_HAS_DEMANDS',
+    });
+
+    await openCampaign(operator);
+    const second = ok(await make({}));
+    ok(await step(second.id, 'submit'));
+    const review = await operator.act(`/campaigns/${second.id}/review`, {
+      lockNo: (await read(second.id)).lockNo,
+      isApproved: true,
+      note: null,
+    });
+    expect(review.body).toMatchObject({ code: 'CAMPAIGN_OVERLAPS' });
+  });
+
+  it('確認の済んでいない店舗は審査へ出せない', async () => {
+    const { id, lockNo } = ok(await post('', { id: randomUUID(), ...plan() }));
+    await api.db.stores.update({
+      where: { id: store.storeId },
+      data: { verification_status: 'pending' },
+    });
+    expect((await post(`/${id}/submit`, { lockNo })).body).toMatchObject({
+      code: 'STORE_NOT_VERIFIED',
+    });
+  });
+
+  it('始まる前の取りやめは全額を返し、支払いの無い募集は期限で閉じる', async () => {
+    const operator = await createOperator();
+    const later = { startsOn: addDays(today, 5), endsOn: addDays(today, 20) };
+    const { id, status } = await openCampaign(operator, later);
+    expect(status).toBe('scheduled');
+    ok(await step(id, 'cancel'));
+    expect(await read(id)).toMatchObject({ status: 'canceled' });
+    const [payment] = await api.db.payments.findMany({ where: { ref_id: id } });
+    expect(payment.refunded_minor).toBe(payment.captured_minor);
+
+    const unpaid = ok(await post('', { id: randomUUID(), ...plan() }));
+    ok(await step(unpaid.id, 'submit'));
+    ok(
+      await operator.act(`/campaigns/${unpaid.id}/review`, {
+        lockNo: (await read(unpaid.id)).lockNo,
+        isApproved: true,
+        note: null,
+      }),
+    );
+    await api.get(AdsClock).tick(new Date(Date.now() + 10 * DAY_MS));
+    expect((await read(unpaid.id)).status).toBe('canceled');
+  });
+});
+
+describe('投稿者の参加と PR', () => {
+  it('18 歳以上で日本に住む人だけが登録でき、登録した人の投稿だけが PR と報酬の対象になる', async () => {
+    const operator = await createOperator();
+    const { id } = await openCampaign(operator);
+    const guest = api.caller({});
+    const open = ok(await guest<OpenCampaignList>('get', '/v1/post-campaigns'));
+    expect(open.items.find((item) => item.id === id)).toMatchObject({
+      restaurantId,
+      restaurantName: '募集する店',
+      endsOn: addDays(today, 14),
+    });
+    // 額は約束になるので、投稿者には送らない
+    expect(JSON.stringify(open)).not.toContain(String(BUDGET));
+    const newcomer = createTestUser();
+    const offerTo = async (user: TestUser) =>
+      ok(
+        await callOf(user)<RestaurantCampaign>(
+          'get',
+          `/v1/restaurants/${restaurantId}/post-campaign`,
+        ),
+      );
+    expect(await offerTo(newcomer)).toMatchObject({
+      campaign: { id },
+      account: 'none',
+    });
+    // 店舗の関係者は対象外なので、投稿の画面でも案内しない
+    expect((await offerTo(store.owner)).campaign).toBeNull();
+    for (const wrong of [{ isAdult: false }, { residentCountry: 'US' }]) {
+      const reply = await callOf(newcomer)(
+        'post',
+        '/v1/users/me/reward-account',
+        {
+          isAdult: true,
+          residentCountry: 'JP',
+          termsVersion: REWARD_TERMS_VERSION,
+          ...wrong,
+        },
+      );
+      expect(reply.status).toBe(400);
+    }
+    const anonymous = createTestUser({ isAnonymous: true });
+    expect(
+      (await callOf(anonymous)('get', '/v1/users/me/rewards')).status,
+    ).toBe(403);
+
+    const creator = await createCreator();
+    const join = { id, isOptedOut: false };
+    const joined = await createPost(creator.userId, join);
+    const optedOut = await createPost(creator.userId, {
+      id,
+      isOptedOut: true,
+    });
+    const unregistered = await createPost(newcomer.userId, join);
+    const byOwner = await createPost(store.owner.userId, join);
+    const declared = await createPost(newcomer.userId, undefined, true);
+    const plain = await createPost(newcomer.userId);
+    const sponsors = await api
+      .get(PostDisclosures)
+      .of([joined, optedOut, unregistered, byOwner, declared, plain]);
+    expect([...sponsors.keys()].sort()).toEqual([joined, declared].sort());
+    expect(sponsors.get(joined)).toEqual({ sponsorName: '募集する店' });
+    expect((await read(id)).posts).toBe(1);
+    expect((await creator.rewards()).items).toMatchObject([
+      { dishMediaId: joined, state: 'running', amountMinor: null },
+    ]);
+  });
+
+  it('投稿の API から参加でき、応答と共有ページに PR が付く。募集が終わっても消えない', async () => {
+    const operator = await createOperator();
+    const { id } = await openCampaign(operator);
+    const creator = await createCreator();
+    const tasks = jest
+      .spyOn(CloudTasksService.prototype, 'enqueueResizeImage')
+      .mockResolvedValue();
+    const { dish_id: dishId } = await api.db.dish_media.findUniqueOrThrow({
+      where: { id: await createPost(creator.userId) },
+    });
+    const path = `${process.env.API_NODE_ENV}/user-uploads/${creator.userId}/photo.jpg`;
+    const posted = ok(
+      await creator.call<{ id: string }>('post', '/v1/dish-media', {
+        dishId,
+        mediaPath: path,
+        thumbnailPath: path,
+        mediaType: 'image',
+        campaign: { id, isOptedOut: false },
+      }),
+    );
+    tasks.mockRestore();
+    expect((await read(id)).posts).toBe(1);
+    await finish(id);
+    const reply = await creator.call<{
+      items: { dish_media: { sponsorship: unknown } }[];
+    }>('get', `/v1/dish-media?ids=${posted.id}`);
+    expect(ok(reply).items[0].dish_media.sponsorship).toEqual({
+      sponsorName: '募集する店',
+    });
+    const links = await api
+      .get(ModuleRef)
+      .resolve(ShareLinksService, undefined, { strict: false });
+    const { token } = await links.create(
+      {
+        target: { type: 'dish_media', params: { ids: [posted.id] } },
+        locale: 'ja-JP',
+      } as never,
+      null,
+    );
+    const share = await api
+      .get(ModuleRef)
+      .resolve(ShareController, undefined, { strict: false });
+    const html = await share.getSharePage(token);
+    expect(html).toContain('<title>[PR] ');
+  });
+});
+
+describe('成果と精算', () => {
+  it('地図・予約・来店を数え、本人・店舗の関係者・同じ日の 2 回目・取り消しを除く。画面と精算の数が一致する', async () => {
+    const operator = await createOperator();
+    const checker = await createOperator();
+    const { id } = await openCampaign(operator);
+    const [first, second] = [await createCreator(), await createCreator()];
+    const join = { id, isOptedOut: false };
+    const [a, b] = [
+      await createPost(first.userId, join),
+      await createPost(second.userId, join),
+    ];
+    const fan = randomUUID();
+    await api.db.dish_media_impressions.create({
+      data: {
+        dish_media_id: a,
+        user_id: fan,
+        created_at: new Date(Date.now() - 3 * DAY_MS),
+      },
+    });
+    await record('map_open', a, { actor: fan });
+    await record('map_open', a, { actor: fan });
+    await record('map_open', a, { actor: first.userId });
+    await record('map_open', a, { actor: store.owner.userId });
+    const removable = await record('map_open', b);
+    // 投稿から直接ではなく、最後に見た投稿から数える
+    await api.db.dish_media_impressions.create({
+      data: { dish_media_id: b, user_id: fan, created_at: new Date() },
+    });
+    await record('reservation', null, {
+      actor: fan,
+      at: new Date(Date.now() + 1000),
+    });
+
+    const detail = await read(id);
+    expect(detail.figures).toMatchObject({
+      posts: 2,
+      map_open: 2,
+      reservation: 1,
+      visit: 0,
+      viewers: null,
+    });
+    expect(
+      detail.postList.find(({ dishMediaId }) => dishMediaId === b),
+    ).toMatchObject({ map_open: 1, reservation: 1 });
+
+    const early = await checker.act(`/campaigns/${id}/settle`);
+    expect(early.body).toMatchObject({ code: 'CAMPAIGN_NOT_IN_STATE' });
+    await finish(id);
+    const review = ok(
+      await checker.call<AdminCampaignDetail>(
+        'get',
+        `/v1/admin/ads/campaigns/${id}`,
+      ),
+    );
+    expect(review.status).toBe('settling');
+    expect(review.preview.posts.map(({ dishName }) => dishName)).toEqual([
+      '鍋',
+      '鍋',
+    ]);
+    expect(review.outcomes.map(({ reason }) => reason).sort()).toEqual(
+      [null, null, null, 'own_store', 'repeat', 'self'].sort(),
+    );
+    // a は地図 1 点、b は地図 1 点と予約 5 点。原資 800 を 1:6 に分ける
+    expect(review.preview.distributedMinor).toBe(800);
+    ok(await checker.act(`/campaigns/${id}/outcomes/${removable}/remove`));
+    const removed = ok(await checker.act(`/campaigns/${id}/settle`));
+    expect(removed.status).toBe('settled');
+    expect(await listed(checker)).toContain(id);
+    expect((await checker.act(`/campaigns/${id}/settle`)).body).toMatchObject({
+      code: 'CAMPAIGN_NOT_IN_STATE',
+    });
+    expect(await read(id)).toMatchObject({
+      status: 'settled',
+      figures: { map_open: 1, reservation: 1 },
+      settlement: { distributedMinor: 800, refundMinor: 0 },
+    });
+    const [mine, yours] = [await first.rewards(), await second.rewards()];
+    // 1:5 に分けて 133.3 と 666.7。端数は余りの大きいほうへ
+    expect([mine.unpaidMinor, yours.unpaidMinor]).toEqual([133, 667]);
+    expect(mine.items[0]).toMatchObject({
+      state: 'confirmed',
+      amountMinor: 133,
+      counts: { map_open: 1, reservation: 0, visit: 0 },
+    });
+  });
+
+  it('成果が 0 件なら全額を店舗へ返し、報酬の行を作らない', async () => {
+    const operator = await createOperator();
+    const { id } = await openCampaign(operator);
+    await finish(id);
+    const { preview } = ok(await operator.act(`/campaigns/${id}/settle`));
+    expect(preview).toMatchObject({ distributedMinor: 0, refundMinor: 1100 });
+    const [payment] = await api.db.payments.findMany({ where: { ref_id: id } });
+    expect(payment.refunded_minor).toBe(1100n);
+    expect(
+      await api.db.reward_ledger.count({ where: { campaign_id: id } }),
+    ).toBe(0);
+  });
+
+  it('確定した後に不正が分かったら、逆の行を足して店舗へ返す。ほかの人の額は変えない', async () => {
+    const operator = await createOperator();
+    const { id } = await openCampaign(operator);
+    const [first, second] = [await createCreator(), await createCreator()];
+    const join = { id, isOptedOut: false };
+    const [a, b] = [
+      await createPost(first.userId, join),
+      await createPost(second.userId, join),
+    ];
+    const bad = await record('map_open', a);
+    await record('map_open', b);
+    await finish(id);
+    ok(await operator.act(`/campaigns/${id}/settle`));
+    expect((await first.rewards()).unpaidMinor).toBe(400);
+    ok(await operator.act(`/campaigns/${id}/outcomes/${bad}/remove`));
+    ok(await operator.act(`/campaigns/${id}/outcomes/${bad}/remove`));
+    expect((await first.rewards()).items[0]).toMatchObject({
+      state: 'none',
+      amountMinor: 0,
+    });
+    expect((await second.rewards()).unpaidMinor).toBe(400);
+    const [payment] = await api.db.payments.findMany({ where: { ref_id: id } });
+    expect(payment.refunded_minor).toBe(400n);
+    const restore = await operator.act(
+      `/campaigns/${id}/outcomes/${bad}/restore`,
+    );
+    expect(restore.status).toBe(409);
+  });
+
+  it('月ごとの振込は、精算した人とは別の管理者が承認する。2 回払わない', async () => {
+    const [operator, checker, support] = [
+      await createOperator(),
+      await createOperator(),
+      await createOperator('support'),
+    ];
+    const { id } = await openCampaign(operator);
+    const creator = await createCreator();
+    const media = await createPost(creator.userId, { id, isOptedOut: false });
+    await record('map_open', media);
+    await finish(id);
+    expect((await support.act(`/campaigns/${id}/settle`)).status).toBe(404);
+    ok(await operator.act(`/campaigns/${id}/settle`));
+
+    await api.db.payout_items.deleteMany();
+    await api.db.payout_batches.deleteMany();
+    const [year, month] = today.split('-').map(Number);
+    const nextMonth = toInstant(
+      new Date(Date.UTC(year, month, 2)).toISOString().slice(0, 10),
+      600,
+      TIME_ZONE,
+    );
+    await api.get(AdsClock).tick(nextMonth);
+    await api.get(AdsClock).tick(nextMonth);
+    const { items } = ok(
+      await checker.call<PayoutBatches>('get', '/v1/admin/ads/payouts'),
+    );
+    expect(items).toHaveLength(1);
+    const [batch] = items;
+    expect(batch.status).toBe('draft');
+    expect((await creator.rewards()).nextPayoutMinor).toBe(800);
+    const own = await operator.act(`/payouts/${batch.id}/approve`);
+    expect(own.body).toMatchObject({ code: 'OTHER_OPERATOR_REQUIRED' });
+    const approved = await checker.act(`/payouts/${batch.id}/approve`);
+    expect(approved.status).toBe(200);
+    expect((await checker.act(`/payouts/${batch.id}/approve`)).status).toBe(
+      409,
+    );
+    expect(await creator.rewards()).toMatchObject({
+      unpaidMinor: 0,
+      items: [{ state: 'paid', amountMinor: 800 }],
+      payouts: [{ status: 'paid', netMinor: 800 }],
+    });
+  });
+});

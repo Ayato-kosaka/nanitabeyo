@@ -1,4 +1,9 @@
-import type { ChannelConnection, ChannelEventReason, ChannelEventResult } from "@shared/contracts/channels";
+import type {
+	ChannelConnection,
+	ChannelEventReason,
+	ChannelEventResult,
+	ChannelMismatch,
+} from "@shared/contracts/channels";
 import { defineMessages } from "../../lib/i18n";
 
 export const channelMessages = defineMessages(
@@ -8,13 +13,14 @@ export const channelMessages = defineMessages(
 		siteController: "グルメサイト",
 		none: "連携しているグルメサイトはありません",
 		noneBody: "連携すると、グルメサイトの予約が台帳に自動で入り、空席もサイトに反映されます。",
-		connect: "お試しで連携する",
+		connect: "お試しのサイトと連携する",
 		connected: "連携しました",
 		preparing: "連携できるグルメサイトは準備中です",
 		preparingBody: "提供を開始しましたら、この画面でお知らせします。",
 		needAdmin: "連携の開始・停止は、オーナーか管理者が行えます。",
-		lastSuccess: "最終通信",
-		notYet: "通信なし",
+		lastReceived: "最終受信",
+		lastSent: "最終送信",
+		notYet: "記録なし",
 		waitingInbound: "取り込み待ち",
 		waitingOutbound: "送信待ち",
 		count: "{n}件",
@@ -31,7 +37,9 @@ export const channelMessages = defineMessages(
 		resumed: "受付を再開しました",
 		disconnected: "連携を解除しました",
 		errorTitle: "グルメサイトと通信できません",
-		errorBody: "自動で再送しています。復旧するまで、サイトの空席が実際と異なる場合があります。",
+		errorBody:
+			"自動で再接続しています。復旧するまでは、サイトの空席が実際と異なる場合があります。新しい予約は、サイトの管理画面でも確認してください。",
+		errorSince: "{time}から通信できていません。",
 		pausedTitle: "受付を停止しています",
 		pausedNote: "グルメサイトでは満席と表示されています。",
 		// 受信履歴
@@ -55,6 +63,51 @@ export const channelMessages = defineMessages(
 		more: "Load more",
 	},
 );
+/** 予約の照合 */
+export const checkMessages = defineMessages({
+	title: "予約の照合",
+	lead: "グルメサイトの予約と台帳の予約を1時間ごとに照合し、届いていない予約は自動で取り込みます。",
+	run: "今すぐ照合する",
+	done: "照合しました",
+	notYet: "まだ照合していません。連携の開始後、1時間以内に自動で行います。",
+	checkedAt: "照合日時",
+	site: "サイト",
+	ledger: "予約台帳",
+	count: "本日以降の予約 {n}件",
+	recovered: "自動取り込み",
+	recoveredCount: "届いていなかった通知 {n}件を取り込みました",
+	resent: "再送信",
+	resentCount: "店舗での変更 {n}件を、サイトに再送信しました",
+	same: "一致しています",
+	mismatchTitle: "{n}件の予約が一致していません",
+	mismatchBody: "サイトの管理画面と予約台帳を確認し、正しい内容に修正してください。一致すると、この表示は消えます。",
+	rest: "ほか{n}件",
+	party: "{n}名",
+	number: "サイトの予約番号 {id}",
+	open: "予約を開く",
+});
+export const mismatchMessages = defineMessages<ChannelMismatch["kind"]>({
+	missing: "サイトにありますが、台帳に登録されていません",
+	extra: "台帳にありますが、サイトでは取消済みか、見つかりません",
+	different: "店舗での変更が、サイトに反映されていません",
+});
+export const mappingMessages = defineMessages({
+	title: "席とコースの対応",
+	lead: "グルメサイトの席・コースを、店舗の席・コースと対応させます。変更は、これから届く予約に適用されます。",
+	seat_type: "席の種類",
+	course: "コース",
+	noSeatType: "サイトに登録されている席はありません",
+	noCourse: "サイトに登録されているコースはありません",
+	choose: "{name}に対応する店舗の項目",
+	placeholder: "選択してください",
+	none: "対応させない",
+	unset: "未設定",
+	gone: "再設定が必要です",
+	unsetTitle: "未設定の項目が{n}件あります",
+	unsetBody:
+		"席が未設定の間は、その席の空席がサイトに表示されません。コースが未設定の予約は、コース名をご要望の欄に記載して取り込みます。",
+	saved: "「{name}」の対応を保存しました",
+});
 export const connectionMessages = defineMessages<ChannelConnection["status"]>({
 	active: "連携中",
 	paused: "受付停止中",
@@ -75,7 +128,7 @@ export const reasonMessages = defineMessages<ChannelEventReason>({
 });
 
 export const practiceMessages = defineMessages({
-	title: "動作を試す",
+	title: "動作の確認（お試し）",
 	lead: "お試しのグルメサイトで予約し、台帳に反映されるまでを確認できます。実際のサイトには接続しません。",
 	book: "予約を登録する",
 	bookTitle: "グルメサイトで予約する",
@@ -90,6 +143,9 @@ export const practiceMessages = defineMessages({
 	request: "ご要望",
 	twice: "同じ通知を2回送る",
 	twiceHint: "通信の都合で同じ通知が重複しても、予約が重複して登録されないことを確認できます。",
+	lost: "通知を送らない",
+	lostHint: "通知が途中で失われても、次の照合で台帳に取り込まれることを確認できます。",
+	lostDone: "サイトでの操作のみ完了しました。照合を行うと、台帳に取り込まれます",
 	submit: "予約する",
 	booked: "グルメサイトから予約が届きました",
 	nameNeeded: "お名前を入力してください",
@@ -97,7 +153,7 @@ export const practiceMessages = defineMessages({
 	empty: "予約はありません",
 	change: "変更する",
 	changeTitle: "グルメサイトで予約を変更する",
-	outOfOrder: "変更前の内容を、後から届ける",
+	outOfOrder: "変更前の内容を後から送る",
 	outOfOrderHint: "通知の順番が入れ替わっても、最新の内容が反映されることを確認できます。",
 	changeSubmit: "変更する",
 	changed: "グルメサイトから変更が届きました",

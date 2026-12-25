@@ -504,16 +504,11 @@
 		"tabGroups": {
 			"reviews": "评论",
 			"saved": "已保存",
-			"liked": "喜欢",
-			"wallet": "钱包"
+			"liked": "喜欢"
 		},
 		"tabs": {
-			"deposits": "存款",
-			"earnings": "收益",
 			"saved-posts": "帖子",
 			"saved-dish-categories": "菜品",
-			"wallet-deposit": "存款",
-			"wallet-earning": "收益",
 			"saved-topics": "菜品"
 		},
 		"numberSuffix": {
@@ -526,8 +521,6 @@
 			"retry": "重试"
 		},
 		"emptyState": {
-			"noDeposits": "所选状态没有存款",
-			"noEarnings": "所选状态没有收益",
 			"noDishReviews": "暂无帖子",
 			"noLikedDishMediaEntries": "暂无点赞的帖子",
 			"noSavedItems": "没有已保存的项目",
@@ -601,7 +594,6 @@
 		"buttons": {
 			"postReview": "发布评论",
 			"postPhotoVideoReview": "发布照片/视频",
-			"bid": "出价",
 			"searchNearby": "在此区域搜索",
 			"openInGoogle": "在 Google 中打开"
 		},
@@ -613,7 +605,6 @@
 			"price": "价格",
 			"rating": "评分",
 			"comment": "评论",
-			"bidAmount": "出价金额",
 			"dishCategory": "菜品类别"
 		},
 		"placeholders": {
@@ -621,7 +612,6 @@
 			"enterPrice": "输入价格",
 			"enterReview": "推荐程度",
 			"enterReviewShort": "简短评价（例：浓郁的豚骨汤真的超级好吃！）",
-			"enterBidAmount": "输入出价金额",
 			"enterDishCategory": "输入菜品类别（例如：火锅、点心）",
 			"searchRestaurantsForReview": "按名称或区域搜索",
 			"searchAreaForReview": "按区域搜索",
@@ -638,17 +628,9 @@
 		"tabs": {
 			"reviews": "评论"
 		},
-		"emptyState": {
-			"noBidsForStatus": "所选状态没有出价"
-		},
-		"empty": {
-			"bidHistory": "暂无出价记录"
-		},
 		"alerts": {
 			"locationError": "获取位置信息失败",
 			"currentLocationError": "获取当前位置失败",
-			"bidSuccess": "成功为{{place}}出价¥{{amount}}",
-			"bidError": "出价失败",
 			"reviewSuccess": "评论发布成功",
 			"reviewError": "评论发布失败"
 		},
@@ -772,8 +754,14 @@
 				"callUnavailable": "此设备无法拨打电话，已复制号码",
 				"openSocial": "打开{{name}}的 {{service}}"
 			},
+			"closed": {
+				"title": "已停业",
+				"description": "该餐厅已停业。相关投稿作为历史记录保留显示。"
+			},
 			"openingHours": {
 				"title": "营业时间",
+				"exceptions": "临时营业・休息",
+				"exceptionClosed": "休息",
 				"closed": "休息",
 				"nextDay": "次日{{time}}",
 				"provenance": "来自 {{sources}}（{{date}} 获取）",
@@ -804,6 +792,37 @@
 				"mayContain": "可能含有：{{list}}",
 				"until": "至{{date}}",
 				"taxIncluded": "价格均含税。",
+				"allergens": {
+					"shrimp": "虾",
+					"crab": "蟹",
+					"walnut": "核桃",
+					"wheat": "小麦",
+					"buckwheat": "荞麦",
+					"egg": "蛋",
+					"milk": "奶",
+					"peanut": "花生",
+					"cashew": "腰果",
+					"almond": "杏仁",
+					"abalone": "鲍鱼",
+					"squid": "鱿鱼",
+					"salmon_roe": "鲑鱼籽",
+					"orange": "橙子",
+					"kiwi": "猕猴桃",
+					"beef": "牛肉",
+					"sesame": "芝麻",
+					"salmon": "鲑鱼",
+					"mackerel": "鲭鱼",
+					"soybean": "大豆",
+					"chicken": "鸡肉",
+					"banana": "香蕉",
+					"pistachio": "开心果",
+					"pork": "猪肉",
+					"macadamia": "夏威夷果",
+					"peach": "桃子",
+					"yam": "山药",
+					"apple": "苹果",
+					"gelatin": "明胶"
+				},
 				"allergenNote": "没有标注过敏原的菜品，请向餐厅确认。",
 				"empty": "还没有菜单",
 				"failed": "无法加载菜单",
@@ -1595,6 +1614,9 @@
 		"cancelNext": "{{time}} 之后为 {{fee}}。",
 		"cancelRefund": "将退还您已付款中的 {{amount}}。",
 		"cancelFeeChanged": "取消费用已变更，请再次确认。",
+		"feeDue": "取消费用为 {{fee}}。餐厅确认后，将从您登记的信用卡扣款。",
+		"feePaid": "已收取取消费用 {{fee}}。",
+		"refundNote": "退款显示在信用卡账单上的时间，因发卡机构而异。",
 		"cancelReason": "取消原因",
 		"cancelConfirm": "确定取消",
 		"cancelKeep": "保留预订",
@@ -1674,5 +1696,57 @@
 		"replyCancel": "取消预订",
 		"review": "发布照片或评价",
 		"reviewBody": "您可以发布菜品照片或评价。"
+	},
+	"Rewards": {
+		"prLabel": "广告",
+		"prHint": "查看此标签的说明",
+		"prBody": "发布者可能从{{store}}的广告费中获得报酬，或获得了免费提供或折扣。这不会影响搜索结果和排序。",
+		"prBodyUnknown": "发布者可能从餐厅获得报酬，或获得了免费提供或折扣。这不会影响搜索结果和排序。",
+		"title": "投稿征集与报酬",
+		"failed": "无法加载，请稍后再试。",
+		"guest": "登录后可查看投稿征集和报酬",
+		"demo": "这是试用环境，不会实际支付报酬。",
+		"moneyOff": "报酬汇款正在准备中。开放后将为您介绍收款账户的登记方法。",
+		"suspended": "您的报酬领取已暂停。请通过个人主页的意见反馈与我们联系。",
+		"unpaid": "未支付报酬",
+		"next": "下次预计汇款额",
+		"nextOn": "预计汇款日",
+		"schedule": "每月月底结算，次月月底汇款。",
+		"minimum": "未支付报酬达到{{amount}}的月份进行汇款。",
+		"registerTitle": "登记领取报酬",
+		"registerBody": "您为正在征集的餐厅发布的照片和视频，可根据成果获得报酬。登记前的投稿不在对象范围内。",
+		"isAdult": "我已年满18岁",
+		"isResident": "我居住在日本",
+		"isAgreed": "我同意下方的报酬条件",
+		"register": "登记",
+		"registered": "登记完成",
+		"posts": "参加征集的投稿",
+		"postsEmpty": "还没有参加征集的投稿。",
+		"state_running": "统计中（{{date}}征集结束）",
+		"state_confirmed": "报酬确定额 {{amount}}",
+		"state_paid": "已支付 {{amount}}",
+		"state_none": "没有报酬",
+		"counts": "查看地图 {{map}}，预约 {{reservation}}，到店 {{visit}}",
+		"history": "汇款记录",
+		"breakdown": "报酬 {{gross}}，手续费 {{fee}}，预扣税 {{tax}}",
+		"payout_pending": "等待汇款",
+		"payout_paid": "已汇款",
+		"payout_failed": "汇款失败",
+		"open": "正在征集的餐厅",
+		"until": "截至{{date}}",
+		"rules": "报酬条件",
+		"rulePr": "参加征集的投稿一定会显示“广告”，征集结束后仍会显示。",
+		"ruleAmount": "报酬根据投稿带来的地图查看、预约和到店数量，在征集结束后确定。没有成果则没有报酬。",
+		"ruleFree": "请自由发表感想和评价。评价较低也不会影响报酬的计算。",
+		"ruleInvalid": "本人操作产生的成果、餐厅相关人员的投稿以及不正当的成果不在对象范围内。确定后如发现不正当行为，将取消报酬。",
+		"ruleDelete": "报酬确定前删除的投稿不在对象范围内。",
+		"joinTitle": "这家餐厅正在征集投稿",
+		"joinFocus": "希望介绍的菜品：{{items}}",
+		"joinBody": "此投稿可获得报酬，并会显示“广告”。请自由发表感想和评价。",
+		"joinUnregistered": "如需领取报酬，请在个人主页的“投稿征集与报酬”中登记。",
+		"joinToggle": "领取报酬",
+		"joinOff": "不计入报酬，也不显示“广告”",
+		"declare": "我从餐厅获得了免费提供或折扣",
+		"declareNote": "如符合请开启。投稿将显示“广告”。"
 	}
 }

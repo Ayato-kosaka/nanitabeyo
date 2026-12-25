@@ -1,6 +1,7 @@
 import type { CancellationTerms } from '@shared/domain/cancellationFee';
 import {
   type FeeFacts,
+  guestSettlement,
   type MainFacts,
   planSettlement,
   type ReservationFacts,
@@ -25,7 +26,7 @@ const terms: CancellationTerms = {
   maxFeeMinor: 10_000,
   currency: 'JPY',
 };
-const plan = (
+const factsOf = (
   reservation: Partial<ReservationFacts>,
   main: Partial<MainFacts> | null,
   extra: Partial<Omit<SettlementFacts, 'fee'>> & {
@@ -33,7 +34,7 @@ const plan = (
   } = {},
 ) => {
   const { fee, ...rest } = extra;
-  return planSettlement({
+  return {
     nowMs: START - 10 * DAY,
     reservation: {
       status: 'confirmed',
@@ -65,7 +66,8 @@ const plan = (
     },
     fee: fee
       ? {
-          status: 'pending',
+          status: 'pending' as const,
+          amountMinor: 5_000,
           capturedMinor: 0,
           refundedMinor: 0,
           isWaived: false,
@@ -76,8 +78,10 @@ const plan = (
       : null,
     autoChargeAfterHours: null,
     ...rest,
-  });
+  } satisfies SettlementFacts;
 };
+const plan = (...input: Parameters<typeof factsOf>) =>
+  planSettlement(factsOf(...input));
 const byGuest = (at: number): Partial<ReservationFacts> => ({
   status: 'cancelled',
   cancelledBy: 'guest',
@@ -302,5 +306,67 @@ describe('予約の状態 × お金の状態', () => {
       paymentStatus: 'none',
       step: null,
     });
+  });
+});
+
+describe('取消のあとに客へ示す金額', () => {
+  const shown = (...input: Parameters<typeof factsOf>) => {
+    const value = guestSettlement(factsOf(...input));
+    return value && [value.fee, value.feeMinor, value.refundMinor];
+  };
+  const today = byGuest(START - HOUR);
+
+  it('これからの予約と、カードの手続きが無かった予約では何も示さない', () => {
+    expect(shown({}, {})).toBeNull();
+    expect(shown(today, null)).toBeNull();
+    for (const status of ['pending', 'failed', 'cancelled'] as const) {
+      expect(shown(today, { status })).toBeNull();
+    }
+  });
+
+  it('預かったカード: 請求の前は予定の額、請求したら実際の額', () => {
+    expect(shown(today, {})).toEqual(['due', 5_000, 0]);
+    expect(shown({ status: 'no_show' }, {})).toEqual(['due', 10_000, 0]);
+    // 店が 2,000 円へ減額して請求した
+    const reduced = { amountMinor: 2_000 };
+    expect(shown(today, {}, { fee: reduced })).toEqual(['due', 2_000, 0]);
+    const paid = { status: 'succeeded', capturedMinor: 2_000 } as const;
+    expect(shown(today, {}, { fee: paid })).toEqual(['paid', 2_000, 0]);
+    expect(shown(today, { status: 'released' }, { fee: paid })).toEqual([
+      'paid',
+      2_000,
+      0,
+    ]);
+  });
+
+  it('無料の期間・店の都合・免除・返金した請求は 0 円', () => {
+    const none = ['none', 0, 0];
+    expect(shown(byGuest(START - 5 * DAY), {})).toEqual(none);
+    expect(shown({ ...today, cancelledBy: 'store' }, {})).toEqual(none);
+    expect(shown({ ...today, confirmedMs: null }, {})).toEqual(none);
+    expect(shown(today, { status: 'released' })).toEqual(none);
+    const waived = { status: 'cancelled', isWaived: true } as const;
+    expect(shown(today, {}, { fee: waived })).toEqual(none);
+    const returned = {
+      status: 'succeeded',
+      capturedMinor: 5_000,
+      refundedMinor: 5_000,
+    } as const;
+    expect(shown(today, {}, { fee: returned })).toEqual(none);
+  });
+
+  it('前払い: 残す額と返す額の合計が、受け取った額と一致する', () => {
+    expect(shown(today, captured)).toEqual(['paid', 5_000, 5_000]);
+    // 返金の手続きの前と後で、示す額は変わらない
+    const refunded = { ...captured, refundedMinor: 5_000 };
+    expect(shown(today, refunded)).toEqual(['paid', 5_000, 5_000]);
+    // 店が残りも返した
+    const all = { ...captured, refundedMinor: 10_000 };
+    expect(shown(today, all)).toEqual(['none', 0, 10_000]);
+    expect(shown({ ...today, cancelledBy: 'store' }, captured)).toEqual([
+      'none',
+      0,
+      10_000,
+    ]);
   });
 });

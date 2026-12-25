@@ -80,10 +80,7 @@ const texts = (tree: TestRenderer.ReactTestRenderer): string[] =>
 		.findAll((n) => (n.type as unknown as string) === "Text")
 		.flatMap((n) => n.children.filter((c): c is string => typeof c === "string"));
 
-const week = (
-	spansByDow: Record<number, Span[]>,
-	overrides: Partial<Hours> = {},
-): Hours => ({
+const week = (spansByDow: Record<number, Span[]>, overrides: Partial<Hours> = {}): Hours => ({
 	days: Array.from({ length: 7 }, (_, dayOfWeek) => ({
 		dayOfWeek,
 		spans: spansByDow[dayOfWeek] ?? [],
@@ -151,9 +148,9 @@ describe("#1666 店舗詳細の営業時間", () => {
 		const tree = await render(week({ 0: [span("10:00", "18:00")] }));
 		await expand(tree);
 		for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
-			expect(
-				tree.root.findAllByProps({ testID: `restaurant-opening-hours-day-${dayOfWeek}` }).length,
-			).toBeGreaterThan(0);
+			expect(tree.root.findAllByProps({ testID: `restaurant-opening-hours-day-${dayOfWeek}` }).length).toBeGreaterThan(
+				0,
+			);
 		}
 		// ⚠️ index 固定で取らない（トグルの文言が先頭側に入る）。日曜が最初の曜日行であることを見る
 		const weekdayLabels = texts(tree).filter((t) => t.startsWith("MyDishes.calendar.weekdays."));
@@ -162,9 +159,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 	});
 
 	it("出所と取得日を添える（完了条件「出所・鮮度を含めて表示できる」）", async () => {
-		const tree = await render(
-			week({ 1: [span("09:00", "18:00")] }, { sources: ["official_site", "osm"] }),
-		);
+		const tree = await render(week({ 1: [span("09:00", "18:00")] }, { sources: ["official_site", "osm"] }));
 		const provenance = tree.root.findByProps({ testID: "restaurant-opening-hours-provenance" });
 		expect(provenance.props.children).toBe(
 			"Restaurant.detail.openingHours.provenance(" +
@@ -180,9 +175,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 		expect(weekdayLabels.length).toBeLessThan(7);
 		// ⚠️ `findAllByProps` は Pressable の内部ホストまで拾う（testID が伝播して 3 件になる）。
 		//    件数ではなく «トグルが在ること» を見る
-		expect(
-			tree.root.findAllByProps({ testID: "restaurant-opening-hours-toggle" }).length,
-		).toBeGreaterThan(0);
+		expect(tree.root.findAllByProps({ testID: "restaurant-opening-hours-toggle" }).length).toBeGreaterThan(0);
 	});
 
 	it("畳んだときは連続する同じ時間帯を 1 行へまとめる", async () => {
@@ -191,9 +184,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 		const tree = await render(week({ 1: weekday, 2: weekday, 3: weekday, 4: weekday, 5: weekday }));
 		const rendered = texts(tree);
 		// 月–金 が 1 行にまとまる
-		expect(rendered).toContain(
-			"MyDishes.calendar.weekdays.mon–MyDishes.calendar.weekdays.fri",
-		);
+		expect(rendered).toContain("MyDishes.calendar.weekdays.mon–MyDishes.calendar.weekdays.fri");
 		// 11:00–22:00 は 1 回だけ（5 回出ていたら畳めていない）
 		expect(rendered.filter((t) => t === "11:00–22:00")).toHaveLength(1);
 	});
@@ -203,9 +194,7 @@ describe("#1666 店舗詳細の営業時間", () => {
 		await expand(tree);
 		expect(texts(tree).filter((t) => t.startsWith("MyDishes.calendar.weekdays."))).toHaveLength(7);
 		await expand(tree);
-		expect(
-			texts(tree).filter((t) => t.startsWith("MyDishes.calendar.weekdays.")).length,
-		).toBeLessThan(7);
+		expect(texts(tree).filter((t) => t.startsWith("MyDishes.calendar.weekdays.")).length).toBeLessThan(7);
 	});
 
 	it("⚠️ «営業中» のバッジを描かない（判定は JST 固定なので嘘になりうる）", async () => {
@@ -216,10 +205,37 @@ describe("#1666 店舗詳細の営業時間", () => {
 	});
 
 	it("知らない出所が来たら、素の名前をそのまま出す（«[missing …]» を画面に出さない）", async () => {
-		const tree = await render(
-			week({ 1: [span("09:00", "18:00")] }, { sources: ["some_new_source"] }),
-		);
+		const tree = await render(week({ 1: [span("09:00", "18:00")] }, { sources: ["some_new_source"] }));
 		const provenance = tree.root.findByProps({ testID: "restaurant-opening-hours-provenance" });
 		expect(provenance.props.children).toContain("sources=some_new_source");
+	});
+});
+
+describe("#2194 臨時休業・特別営業", () => {
+	const hours = (count: number): Hours => ({
+		days: [{ dayOfWeek: 1, spans: [{ opensAt: "17:00", closesAt: "23:00", crossesMidnight: false }] }],
+		exceptions: Array.from({ length: count }, (_, i) => ({
+			date: `2026-12-${28 + i}`,
+			spans: i === 1 ? [{ opensAt: "12:00", closesAt: "15:00", crossesMidnight: false }] : [],
+		})),
+		sources: ["owner"],
+		fetchedAt: null,
+	});
+
+	it("休業の日は «休業»、特別営業の日は時間を出す。無ければ見出しも出さない", async () => {
+		const tree = await render(hours(2));
+		expect(texts(tree)).toEqual(
+			expect.arrayContaining(["Restaurant.detail.openingHours.exceptionClosed", "12:00–15:00"]),
+		);
+		expect(texts(await render(hours(0)))).not.toContain("Restaurant.detail.openingHours.exceptions");
+	});
+
+	it("多い時は 3 日まで。開くと全部を出す", async () => {
+		const tree = await render(hours(4));
+		const rows = () =>
+			tree.root.findByProps({ testID: "restaurant-opening-hours-exceptions" }).props.children[1].length;
+		expect(rows()).toBe(3);
+		await expand(tree);
+		expect(rows()).toBe(4);
 	});
 });

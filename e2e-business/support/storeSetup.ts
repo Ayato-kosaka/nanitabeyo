@@ -34,6 +34,8 @@ type Options = {
 	permissions?: readonly BusinessPermission[];
 	isBroken?: boolean;
 	isOperator?: boolean;
+	/** 閉店の届け出が承認された店舗 */
+	isClosed?: boolean;
 	theme?: "light" | "dark";
 	/** 書き込みの答えを差し替える。鍵は `PUT /hours` の形 */
 	answers?: Readonly<Record<string, unknown>>;
@@ -412,7 +414,8 @@ export async function openSetup(page: Page, options: Options = {}): Promise<{ se
 	const sent: Sent[] = [];
 	const base = `/v1/business/stores/${STORE_ID}`;
 	const me: Me = { ...store.me(), isOperator: options.isOperator ?? false };
-	me.stores = me.stores.map((item) => ({ ...item, name: NAME, status: kind === "full" ? "active" : "unverified" }));
+	const status = options.isClosed ? "closed" : kind === "full" ? "active" : "unverified";
+	me.stores = me.stores.map((item) => ({ ...item, name: NAME, status }));
 	const read: Record<string, (query: URLSearchParams) => unknown> = {
 		[`${base}/setup`]: () => setupOf(kind),
 		[`${base}/setup/agreement`]: () => [],

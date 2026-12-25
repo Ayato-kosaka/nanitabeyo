@@ -3,11 +3,10 @@ import { useNavigate } from "react-router";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatTime } from "../../lib/time";
 import { Badge, Button, ErrorState, Section, SkeletonRows, Table, type BadgeTone } from "../../ui";
-import { useDateText } from "../guests/format";
 import { useReadPages } from "../guests/request";
 import { channelMessages, reasonMessages, resultMessages } from "./messages";
+import { useMoment } from "./useMoment";
 
 const TONE: Record<ChannelEventResult, BadgeTone> = {
 	received: "warn",
@@ -23,10 +22,9 @@ export function EventList() {
 	const reason = useT(reasonMessages);
 	const { store } = useStore();
 	const navigate = useNavigate();
-	const { ofMs } = useDateText();
+	const at = useMoment();
 	const events = useReadPages<ChannelEvents>("channels", "/channels/site-controller/events", { query: { limit: 20 } });
 	const rows = events.data?.pages.flatMap((page) => page.items) ?? [];
-	const at = (ms: number) => `${ofMs(ms, true)} ${formatTime(ms, store.timeZone, store.dayEndHour)}`;
 	const dateOf = (ms: number) => toServiceTime(new Date(ms), store.timeZone, store.dayEndHour).serviceDate;
 	return (
 		<Section title={t("events")}>

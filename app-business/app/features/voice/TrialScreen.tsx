@@ -26,6 +26,8 @@ import { useRefreshVoice, useTrialSetup, voiceApi } from "./api";
 import { CallResults, OutcomeBadge, Transcript } from "./call-parts";
 import { Conversation, type ConversationState, type Problem } from "./conversation";
 import { useDraftFacts } from "./format";
+import { LiveConversation } from "./live-conversation";
+import { canCall, openMicrophone } from "./live-line";
 import { voiceMessages } from "./messages";
 import { RatingForm } from "./RatingForm";
 import { canListen, listen, speak } from "./speech";
@@ -68,25 +70,58 @@ function useConversation(setup: VoiceTrialSetup) {
 			}),
 		[store.id, choice, ledger],
 	);
-	const state = useExternalStore(conversation.state);
-	useEffect(() => () => conversation.dispose(), [conversation]);
+	const live = useMemo(
+		() =>
+			new LiveConversation({
+				api: voiceApi(store.id),
+				openMicrophone,
+				newId: () => crypto.randomUUID(),
+				onAdvance: () => void ledger.requestSync(),
+			}),
+		[store.id, ledger],
+	);
+	/** 音声モデルと話しているか、ブラウザの音声認識か文字で話しているか */
+	const [isLive, setIsLive] = useState(false);
+	const ruleState = useExternalStore(conversation.state);
+	const liveState = useExternalStore(live.state);
+	const state = isLive ? liveState : ruleState;
+	useEffect(
+		() => () => {
+			conversation.dispose();
+			live.dispose();
+		},
+		[conversation, live],
+	);
+	const start = (callerPhoneE164: string | null, way: Way) => {
+		setIsLive(way === "live");
+		void (way === "live" ? live.start(callerPhoneE164) : conversation.start(callerPhoneE164, way === "voice"));
+	};
 	const isOver = state.phase === "ended";
 	useEffect(() => {
 		if (isOver) void refresh();
 		// refresh は描くたびに新しい関数になる。通話が終わった 1 回だけ読み直す
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [isOver]);
-	return { conversation, state };
+	return { conversation, live: isLive ? live : null, state, start };
 }
+type Way = "live" | "voice" | "text";
+type Start = (callerPhoneE164: string | null, way: Way) => void;
 
 function Trial({ setup }: { setup: VoiceTrialSetup }) {
 	const t = useT(voiceMessages);
 	const isPhone = useIsPhone();
-	const { conversation, state } = useConversation(setup);
+	const { conversation, live, state, start } = useConversation(setup);
 	const [tab, setTab] = useState<"talk" | "ledger">("talk");
 	const talk =
 		state.phase === "ready" || (state.phase === "connecting" && !state.call) ? (
-			<StartForm setup={setup} conversation={conversation} state={state} />
+			<StartForm setup={setup} onStart={start} state={state} />
+		) : state.phase === "ended" ? (
+			<Ended
+				state={state}
+				onCallAgain={() => start(state.call!.callerPhoneE164, live ? "live" : state.isVoice ? "voice" : "text")}
+			/>
+		) : live ? (
+			<LiveTalk conversation={live} state={state} />
 		) : (
 			<Talk conversation={conversation} state={state} />
 		);
@@ -115,26 +150,20 @@ function Trial({ setup }: { setup: VoiceTrialSetup }) {
 
 // ---- かける前 ----
 
-function StartForm({
-	setup,
-	conversation,
-	state,
-}: {
-	setup: VoiceTrialSetup;
-	conversation: Conversation;
-	state: ConversationState;
-}) {
+function StartForm({ setup, onStart, state }: { setup: VoiceTrialSetup; onStart: Start; state: ConversationState }) {
 	const t = useT(voiceMessages);
 	const hasMicrophone = canListen();
+	const hasLive = setup.live !== "not_configured" && canCall();
+	const limit = setup.live === "ready" ? undefined : t(setup.live === "daily_calls" ? "limitDaily" : "limitMonthly");
 	const [caller, setCaller] = useState<"shown" | "hidden">("shown");
 	const [phone, setPhone] = useState(formatPhone(SAMPLE_PHONE));
-	const [way, setWay] = useState<"voice" | "text">(hasMicrophone ? "voice" : "text");
+	const [way, setWay] = useState<Way>(hasLive && !limit ? "live" : hasMicrophone ? "voice" : "text");
 	const [hasError, setHasError] = useState(false);
 	const start = (event: FormEvent) => {
 		event.preventDefault();
 		const number = toE164(phone);
 		if (caller === "shown" && !number) return setHasError(true);
-		void conversation.start(caller === "shown" ? number : null, way === "voice");
+		onStart(caller === "shown" ? number : null, way);
 	};
 	const notice = !setup.isPractice
 		? (["trialTitle", "trialBody"] as const)
@@ -144,6 +173,7 @@ function StartForm({
 			<Notice title={t(notice[0])}>{t(notice[1])}</Notice>
 			{setup.reception !== "open" && <Notice tone="warn">{t("receptionStopped")}</Notice>}
 			{state.problem && <ProblemNotice problem={state.problem} />}
+			{way === "live" && setup.isLiveMock && <Notice title={t("modelMockTitle")}>{t("modelMockBody")}</Notice>}
 			<div className="flex flex-col gap-1.5">
 				<p className="text-body font-semibold">{t("callerNumber")}</p>
 				<ChipGroup
@@ -178,6 +208,15 @@ function StartForm({
 					value={way}
 					onChange={setWay}
 					options={[
+						...(hasLive
+							? [
+									{
+										value: "live" as const,
+										label: limit ? `${t("byModel")}（${limit}）` : t("byModel"),
+										disabledReason: limit,
+									},
+								]
+							: []),
 						{
 							value: "voice",
 							label: hasMicrophone ? t("byVoice") : `${t("byVoice")}（${t("voiceUnavailable")}）`,
@@ -187,6 +226,7 @@ function StartForm({
 					]}
 				/>
 				{way === "voice" && <p className="text-note text-ink-3">{t("voiceNote")}</p>}
+				{way === "live" && <p className="text-note text-ink-3">{t("modelNote")}</p>}
 			</div>
 			<div>
 				<Button
@@ -208,6 +248,8 @@ const PROBLEMS = {
 	end_failed: "problemEnd",
 	offline: "problemOffline",
 	moved_on: "problemMovedOn",
+	model_unavailable: "problemModel",
+	limit_reached: "problemLimit",
 	blocked: "problemBlocked",
 	no_microphone: "problemNoMicrophone",
 	unavailable: "problemUnavailable",
@@ -239,7 +281,6 @@ function Talk({ conversation, state }: { conversation: Conversation; state: Conv
 	const t = useT(voiceMessages);
 	const { phase, call, problem, pendingText, isVoice } = state;
 	if (!call) return null;
-	if (phase === "ended") return <Ended conversation={conversation} state={state} />;
 	return (
 		<div className="flex flex-col gap-4">
 			<Transcript
@@ -254,7 +295,7 @@ function Talk({ conversation, state }: { conversation: Conversation; state: Conv
 			<div className="flex min-h-tap flex-wrap items-center justify-between gap-2">
 				<p role="status" className="flex items-center gap-2 text-body font-semibold">
 					{phase === "listening" && <Mic aria-hidden className="size-5 text-danger" />}
-					{phase !== "ready" && t(PHASES[phase])}
+					{phase !== "ready" && phase !== "ended" && t(PHASES[phase])}
 				</p>
 				{phase === "speaking" && <Button onClick={() => conversation.cutIn()}>{t("cutIn")}</Button>}
 			</div>
@@ -281,6 +322,35 @@ function Talk({ conversation, state }: { conversation: Conversation; state: Conv
 				)}
 				<Button
 					variant="danger"
+					icon={<PhoneOff aria-hidden className="size-5" />}
+					onClick={() => void conversation.hangUp()}>
+					{t("hangUp")}
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+/** 音声モデルとの通話。話すだけで進む。さえぎるのも、話し始めるだけ */
+function LiveTalk({ conversation, state }: { conversation: LiveConversation; state: ConversationState }) {
+	const t = useT(voiceMessages);
+	const { phase, call, problem } = state;
+	return (
+		<div className="flex flex-col gap-4">
+			<Transcript
+				turns={call?.turns ?? []}
+				isLive
+				className="max-h-[max(200px,calc(100dvh-360px))] overflow-y-auto pr-1 max-md:max-h-[max(200px,calc(100dvh-470px))]"
+			/>
+			{problem && <ProblemNotice problem={problem} />}
+			<div className="flex min-h-tap flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+				<p role="status" className="flex items-center gap-2 text-body font-semibold">
+					{phase === "listening" && <Mic aria-hidden className="size-5 text-danger" />}
+					{phase !== "ready" && phase !== "ended" && t(phase === "thinking" ? "ending" : PHASES[phase])}
+				</p>
+				<Button
+					variant="danger"
+					isBusy={phase === "thinking"}
 					icon={<PhoneOff aria-hidden className="size-5" />}
 					onClick={() => void conversation.hangUp()}>
 					{t("hangUp")}
@@ -318,18 +388,17 @@ function TypeForm({ conversation, isBusy }: { conversation: Conversation; isBusy
 	);
 }
 
-function Ended({ conversation, state }: { conversation: Conversation; state: ConversationState }) {
+function Ended({ state, onCallAgain }: { state: ConversationState; onCallAgain: () => void }) {
 	const t = useT(voiceMessages);
 	const { store } = useStore();
 	const call = state.call!;
-	const callAgain = () => void conversation.start(call.callerPhoneE164, state.isVoice);
 	return (
 		<div className="flex flex-col">
 			<Section title={t("ended")} aside={<OutcomeBadge call={call} />}>
 				<CallResults call={call} />
 				{call.outcome === "transferred" && <p className="text-note text-ink-3">{t("transferMock")}</p>}
 				<div className="flex flex-wrap gap-2 pt-1">
-					<Button variant="primary" onClick={callAgain}>
+					<Button variant="primary" onClick={onCallAgain}>
 						{t("callAgain")}
 					</Button>
 					<LinkButton to={`/app/${store.id}/calls/${call.id}`}>{t("seeRecord")}</LinkButton>
