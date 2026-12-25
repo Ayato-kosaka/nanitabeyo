@@ -38,7 +38,9 @@ export type BookingView = {
 /**
  * 予約を 1 件入れる。右から出る面（台帳の上）と、1 枚の画面（ホームや顧客から）が同じ中身を使う。
  */
-export function useNewBooking(preset: NewReservationDraft & { date: string; guest?: GuestMatch | null }) {
+export function useNewBooking(
+	preset: NewReservationDraft & { date: string; partySize?: number | null; guest?: GuestMatch | null },
+) {
 	const t = useT(bookingMessages);
 	const shared = useT(ledgerMessages);
 	const locale = useLocale();
@@ -66,7 +68,8 @@ export function useNewBooking(preset: NewReservationDraft & { date: string; gues
 	const draft = useMemo(() => {
 		if (!isLoaded) return null;
 		const first = {
-			partySize: presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2,
+			partySize:
+				preset.partySize || (presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2),
 			minute: picked?.minute ?? 0,
 			tableId: date === preset.date ? (presetTable?.id ?? null) : null,
 		};

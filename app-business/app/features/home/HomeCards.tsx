@@ -1,30 +1,28 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
-import { toServiceTime } from "@shared/domain/serviceDate";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDate, formatDateShort } from "../../lib/time";
+import { addDays, formatDate, formatDateShort, formatMonthDay } from "../../lib/time";
 import { Arrow, MetricCard, MetricCards, Pill } from "../../ui";
 import type { Attention } from "../inbox/attention";
 import { homeMessages } from "./messages";
 import { weakDaysOf } from "./SuggestionPanel";
 import type { DaySummary } from "./today";
 import { firstFull, type useStoreHome } from "./useStoreHome";
+import { WeekBars } from "./WeekBars";
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 export function HomeCards({
 	state,
-	nowMs,
-	isToday,
+	today,
 	summary,
 	attention,
 	remote: { home, calendar },
 }: {
 	state: LedgerState;
-	nowMs: number;
-	isToday: boolean;
+	today: string;
 	summary: DaySummary;
 	attention: readonly Attention[];
 	remote: ReturnType<typeof useStoreHome>;
@@ -34,31 +32,58 @@ export function HomeCards({
 	const { store, can } = useStore();
 	const root = `/app/${store.id}`;
 	const day = `?date=${state.serviceDate}`;
-	const date = formatDate(state.serviceDate, locale);
-	const missing = t(home.fetchStatus === "paused" || !navigator.onLine ? "notLoadedOffline" : "notLoaded");
+	const date = formatDate(state.serviceDate, locale, today);
+	const short = (one: string) => formatDateShort(one, locale);
+	const isToday = state.serviceDate === today;
+	const isPast = state.serviceDate < today;
+	const isOffline = home.fetchStatus === "paused" || !navigator.onLine;
+	const missing = isOffline ? t("notLoadedOffline") : <Lines>{[t("notLoaded"), t("loadAgain")]}</Lines>;
+	// 読めなかったカードから開く先の画面も読めないことが多い。読み直しを先に出す
+	const retry =
+		home.isError && !home.data && !isOffline ? { label: t("reload"), onClick: () => void home.refetch() } : null;
 
-	const due = attention.filter((one) => isDueToday(one, state)).length;
+	const due = attention.filter((one) => one.isDueToday).length;
 	const upcoming = home.data?.upcoming ?? [];
 	const people = sum(upcoming.map((one) => one.people));
 	const usual = upcoming.every((one) => one.usualPeople !== null) ? sum(upcoming.map((one) => one.usualPeople!)) : null;
 	const full = firstFull(calendar ?? []);
-	const [weak] = weakDaysOf(upcoming);
+	const weakDays = weakDaysOf(upcoming);
+	const [weak] = weakDays;
+	const closed = upcoming.find((one) => one.isClosed);
+	// 人数と休業日はグラフに書いてある。言葉では、対応を考える日を 1 つだけ示す
+	const weekNote = full
+		? t("full", { date: short(full) })
+		: weak
+			? t("weak", { date: short(weak.date) })
+			: closed && t("closedOn", { date: short(closed.date) });
 	const discovery = home.data?.discovery;
+	// 掲載の実績は、昨日までの 7 日間
+	const span = home.data
+		? t("dates", {
+				from: formatMonthDay(addDays(home.data.today, -7), locale),
+				to: formatMonthDay(addDays(home.data.today, -1), locale),
+			})
+		: "";
 	const canAnalyze = can("analytics:read");
 	return (
 		<MetricCards label={t("metrics")}>
 			<MetricCard
-				label={isToday ? t("booked") : t("bookedOn", { date })}
+				label={isToday ? t("booked") : t(isPast ? "visitedOn" : "bookedOn", { date })}
 				value={summary.groups.toLocaleString("en-US")}
 				unit={t("groupsUnit")}
 				pill={<Pill>{t("people", { n: summary.people })}</Pill>}
 				note={
-					<>
-						<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>・
-						<span className={cx("whitespace-nowrap", summary.unassigned > 0 && "font-medium text-alert")}>
-							{t("unassigned", { n: summary.unassigned })}
-						</span>
-					</>
+					isPast ? (
+						t("visitKinds", { booked: summary.groups - summary.walkIns, walkIns: summary.walkIns })
+					) : (
+						<>
+							<span className="whitespace-nowrap">{t("arrived", { n: summary.arrived })}</span>・
+							<span className={cx("whitespace-nowrap", summary.unassigned > 0 && "font-medium text-alert")}>
+								{t("unassigned", { n: summary.unassigned })}
+							</span>
+							{summary.walkIns > 0 && <span className="block">{t("walkIns", { n: summary.walkIns })}</span>}
+						</>
+					)
 				}
 				link={{ to: `${root}/ledger${day}`, label: t("openLedger") }}
 			/>
@@ -75,6 +100,8 @@ export function HomeCards({
 				note={
 					attention.length === 0 ? (
 						t("attentionZero")
+					) : !isToday ? (
+						t("attentionAbout", { date: short(state.serviceDate) })
 					) : due === 0 ? (
 						t("dueNone")
 					) : (
@@ -92,19 +119,9 @@ export function HomeCards({
 				value={home.data ? people.toLocaleString("en-US") : "—"}
 				unit={home.data && t("peopleUnit")}
 				pill={home.data && <Change value={people} base={usual} />}
-				trend={upcoming.map((one) => one.people)}
-				note={
-					!home.data ? (
-						missing
-					) : (
-						<Lines>
-							{t(usual === null ? "usualShort" : "vsUsual")}
-							{full
-								? t("full", { date: formatDateShort(full, locale) })
-								: weak && t("weak", { date: formatDateShort(weak.date, locale) })}
-						</Lines>
-					)
-				}
+				chart={home.data && <WeekBars days={upcoming} weak={new Set(weakDays.map((one) => one.date))} />}
+				note={!home.data ? missing : <Lines>{[t(usual === null ? "usualShort" : "vsUsual"), weekNote]}</Lines>}
+				retry={retry}
 				link={{ to: `${root}/ledger/calendar`, label: t("openCalendar") }}
 			/>
 			{canAnalyze &&
@@ -126,32 +143,24 @@ export function HomeCards({
 						note={
 							discovery ? (
 								<Lines>
-									{discovery.previousImpressions !== null && t("vsLastWeek")}
-									{t("pageViews", { n: discovery.pageViews })}
+									{[
+										`${span}${discovery.previousImpressions === null ? "" : `・${t("vsLastWeek")}`}`,
+										t("pageViews", { n: discovery.pageViews }),
+									]}
 								</Lines>
 							) : (
 								missing
 							)
 						}
+						retry={retry}
 						link={{ to: `${root}/analytics/discovery`, label: t("openDiscovery") }}
 					/>
 				))}
 		</MetricCards>
 	);
-
-	function isDueToday({ item, row }: Attention, { serviceDate }: LedgerState): boolean {
-		if (!isToday) return true;
-		if (row?.serviceDate === serviceDate) return true;
-		const expires = row?.requestExpiresMs ?? item?.payload.expiresMs;
-		return (
-			typeof expires === "number" &&
-			expires >= nowMs &&
-			toServiceTime(new Date(expires), state.timeZone, state.settings.dayEndHour).serviceDate === serviceDate
-		);
-	}
 }
 
-const Lines = ({ children }: { children: ReactNode[] }) => (
+const Lines = ({ children }: { children: readonly ReactNode[] }) => (
 	<>
 		{children.filter(Boolean).map((line, index) => (
 			<span key={index} className="block">

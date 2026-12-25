@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../lib/cx";
-import { TextLink } from "./Link";
+import { TextButton, TextLink } from "./Link";
 import { FRAME } from "./surface";
 
 export type MetricTone = "neutral" | "alert" | "caution";
@@ -20,7 +20,7 @@ export function Pill({ tone = "neutral", children }: { tone?: MetricTone; childr
 	return (
 		<span
 			className={cx(
-				"inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-sub font-medium whitespace-nowrap",
+				"inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-sub font-medium whitespace-nowrap max-md:h-5 max-md:gap-0.5 max-md:px-1.5 max-md:text-badge max-[380px]:px-1",
 				tone === "alert"
 					? "bg-danger-tint text-danger"
 					: tone === "caution"
@@ -52,8 +52,10 @@ export function MetricCard({
 	pill,
 	note,
 	trend,
+	chart,
 	tone = "neutral",
 	link,
+	retry,
 	isLoading,
 	...select
 }: {
@@ -65,19 +67,25 @@ export function MetricCard({
 	note?: ReactNode;
 	/** 折れ線。スマートフォンでは出さない */
 	trend?: readonly number[];
+	/** 折れ線より多くの値を読むグラフ。補足（2 行まで）は値の右へ移し、この行の幅いっぱいに置く。スマートフォンでは出さない */
+	chart?: ReactNode;
 	tone?: MetricTone;
+	/** 値を取得できなかったとき、リンクの代わりに出す操作 */
+	retry?: { label: string; onClick: () => void } | null;
 	isLoading?: boolean;
 } & (
 	| { link?: { to: string; label: string }; onSelect?: undefined; isSelected?: undefined }
 	| { link?: undefined; onSelect: () => void; isSelected: boolean }
 )) {
 	const color = tone === "alert" ? "text-alert" : tone === "caution" ? "text-caution" : "";
+	const mark = isLoading ? null : pill;
 	const body = (
 		<>
-			<span className="flex min-h-6 items-center justify-between gap-2 max-md:flex-wrap">
+			<span className="flex min-h-6 items-center justify-between gap-2 max-md:min-h-5">
 				<span
 					className={cx(
-						"text-sub",
+						// 狭い画面で、かぎ括弧の余白だけのために名称を折り返さない
+						"text-sub [font-feature-settings:'palt']",
 						tone === "alert"
 							? "font-bold text-alert"
 							: tone === "caution"
@@ -86,23 +94,37 @@ export function MetricCard({
 					)}>
 					{label}
 				</span>
-				{!isLoading && pill}
+				{mark && <span className="flex max-md:hidden">{mark}</span>}
 			</span>
 			{isLoading ? (
-				<span aria-hidden className="mt-5 mb-[7px] h-7 w-24 rounded-s bg-surface-2" />
+				<span aria-hidden className="mt-5 mb-[7px] h-7 w-24 rounded-s bg-surface-2 max-md:mt-2 max-md:mb-1" />
 			) : (
-				<span className="mt-[11px] flex items-baseline gap-1 whitespace-nowrap max-md:mt-1.5">
-					<span
-						className={cx(
-							"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px]",
-							color || "text-ink-strong",
-						)}>
-						{value}
+				<span className="mt-[11px] flex items-center justify-between gap-2 max-md:mt-0.5 max-md:flex-wrap max-md:justify-start max-md:gap-x-1.5 max-md:gap-y-0.5 max-[380px]:gap-x-1">
+					<span className="flex items-baseline gap-1 whitespace-nowrap">
+						<span
+							className={cx(
+								"text-value leading-[43px] font-bold max-md:text-value-m max-md:leading-[32px] max-md:tracking-tight max-[380px]:text-[22px]",
+								color || "text-ink-strong",
+							)}>
+							{value}
+						</span>
+						{unit && <span className="text-section text-ink-3 max-md:text-sub">{unit}</span>}
 					</span>
-					{unit && <span className="text-section text-ink-3">{unit}</span>}
+					{chart && (
+						<span className="text-right text-sub leading-[18px] whitespace-nowrap text-ink-3 max-md:hidden">
+							{note}
+						</span>
+					)}
+					{/* スマートフォンでは、4 枚とも値の右に置く */}
+					{mark && <span className="flex md:hidden">{mark}</span>}
 				</span>
 			)}
-			<span className="mt-3.5 flex min-h-7 items-center justify-between gap-3 max-md:mt-1.5 max-md:min-h-5">
+			{chart && !isLoading && <span className="mt-1 flex max-md:hidden">{chart}</span>}
+			<span
+				className={cx(
+					"mt-3.5 flex min-h-7 items-center justify-between gap-3 max-md:mt-1 max-md:min-h-5",
+					chart && !isLoading && "md:hidden",
+				)}>
 				<span className="text-sub leading-5 text-ink-3">
 					{isLoading ? <span aria-hidden className="block h-3 w-28 rounded-s bg-surface-2" /> : note}
 				</span>
@@ -112,7 +134,7 @@ export function MetricCard({
 	);
 	const frame = cx(
 		FRAME,
-		"flex min-w-0 flex-col px-[18px] py-4 text-left max-md:px-3.5 max-md:py-3",
+		"flex min-w-0 flex-col px-[18px] py-4 text-left max-md:px-3 max-md:py-3 max-[380px]:px-2.5",
 		tone === "alert" && "border-alert-line!",
 		tone === "caution" && "border-caution-line!",
 	);
@@ -137,11 +159,15 @@ export function MetricCard({
 	return (
 		<div role="group" aria-label={label} aria-busy={isLoading} className={frame}>
 			{body}
-			{link && (
+			{(retry || link) && (
 				<span className="mt-auto flex pt-3">
-					<TextLink to={link.to} tone={tone === "neutral" ? "link" : tone}>
-						{link.label}
-					</TextLink>
+					{retry ? (
+						<TextButton onClick={retry.onClick}>{retry.label}</TextButton>
+					) : (
+						<TextLink to={link!.to} tone={tone === "neutral" ? "link" : tone}>
+							{link!.label}
+						</TextLink>
+					)}
 				</span>
 			)}
 		</div>

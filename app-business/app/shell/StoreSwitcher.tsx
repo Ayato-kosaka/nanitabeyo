@@ -61,7 +61,7 @@ export function StoreSwitcher() {
 						.map((item) => ({
 							key: item.id,
 							label: item.name,
-							description: item.openInboxCount > 0 ? t("inboxCount", { n: item.openInboxCount }) : undefined,
+							description: item.openInboxCount > 0 ? t("attention", { n: item.openInboxCount }) : undefined,
 							isChecked: item.id === store.id,
 							onSelect: () => void switchTo(item.id),
 						})),

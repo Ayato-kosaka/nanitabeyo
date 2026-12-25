@@ -1,6 +1,6 @@
 import { MAX_ANALYTICS_DAYS } from "@shared/contracts/analytics";
 import { daysIn, type Compare, type Span } from "@shared/domain/analytics";
-import { addDays } from "@shared/domain/serviceDate";
+import { addDays, isServiceDate } from "@shared/domain/serviceDate";
 
 /**
  * #2194 分析の期間。どれも昨日で終わる。
@@ -29,7 +29,6 @@ export function presetSpan(preset: PeriodPreset, today: string): Span | null {
 }
 
 export type Period = Span & { preset: PeriodPreset | null };
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * URL の期間。`range` は «直近 4 週間» などの名前で持ち、翌日に開いても昨日までになる。
  * 読めない・順番が逆・長すぎる・まだ来ていない日は、直近 4 週間として開く。
@@ -37,7 +36,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function periodFrom(params: URLSearchParams, today: string): Period {
 	const from = params.get("from") ?? "";
 	const to = params.get("to") ?? "";
-	const isUsable = DATE.test(from) && DATE.test(to) && from <= to && to < today;
+	const isUsable = isServiceDate(from) && isServiceDate(to) && from <= to && to < today;
 	if (isUsable && daysIn({ from, to }) <= MAX_ANALYTICS_DAYS) return { from, to, preset: null };
 	const preset = PERIOD_PRESETS.find((name) => name === params.get("range")) ?? "weeks4";
 	const span = presetSpan(preset, today);

@@ -14,6 +14,8 @@ export type Column<Row> = {
 	isSortable?: boolean;
 	/** スマホの 1 枚の札で、見出しにする列（1 つだけ） */
 	isTitle?: boolean;
+	/** スマホで、見出しの上に 1 行で置く列（2 つ並ぶことのある種別のラベル） */
+	isLead?: boolean;
 	/** スマホで、見出しの右端に置く列（種別・状態のラベル） */
 	isCorner?: boolean;
 	/** スマホで、札の下端に項目名なしで置く列（操作のボタン） */
@@ -39,6 +41,7 @@ export function Table<Row>({
 	rowLabel,
 	sort,
 	onSortChange,
+	groupOf,
 	empty,
 }: {
 	/** 読み上げの題。目には見えない */
@@ -51,14 +54,22 @@ export function Table<Row>({
 	rowLabel?: (row: Row) => string;
 	sort?: Sort;
 	onSortChange?: (sort: Sort) => void;
+	/** 行を区分に分けるときの小見出し。前の行と違う値になった所に出す（行は区分の順に並べて渡す） */
+	groupOf?: (row: Row) => string;
 	empty?: ReactNode;
 }) {
 	const t = useT(uiMessages);
 	const surface = useSurface();
 	if (rows.length === 0 && empty) return <>{empty}</>;
 	const title = columns.find((column) => column.isTitle) ?? columns[0]!;
+	const lead = columns.find((column) => column.isLead);
 	const corner = columns.find((column) => column.isCorner);
 	const action = columns.find((column) => column.isAction);
+	const details = columns.filter(
+		(column) => ![title, lead, corner, action].includes(column) && !column.isHiddenOnPhone,
+	);
+	const groups = rows.map((row) => groupOf?.(row));
+	const isGroupStart = (index: number) => groups[index] !== undefined && groups[index] !== groups[index - 1];
 	return (
 		<div
 			data-flush={surface === "panel" || undefined}
@@ -100,7 +111,17 @@ export function Table<Row>({
 					</tr>
 				</thead>
 				<tbody>
-					{rows.map((row) => (
+					{rows.map((row, rowIndex) => [
+						isGroupStart(rowIndex) && (
+							<tr key={`group-${groups[rowIndex]}`} className="border-b border-line-row">
+								<th
+									scope="colgroup"
+									colSpan={columns.length}
+									className="h-9 px-[18px] text-left text-sub font-bold text-ink-2">
+									{groups[rowIndex]}
+								</th>
+							</tr>
+						),
 						<tr
 							key={rowKey(row)}
 							className={cx("relative border-b border-line-row last:border-b-0", onRowClick && "hover-fine:bg-quiet")}>
@@ -126,15 +147,17 @@ export function Table<Row>({
 									)}
 								</td>
 							))}
-						</tr>
-					))}
+						</tr>,
+					])}
 				</tbody>
 			</table>
 			<ul
 				aria-label={caption}
 				className={cx("divide-y divide-line-row md:hidden", surface === "plain" && "border-y border-line-row")}>
-				{rows.map((row) => (
+				{rows.map((row, rowIndex) => (
 					<li key={rowKey(row)} className={cx("relative py-3", surface !== "plain" && "px-4")}>
+						{isGroupStart(rowIndex) && <p className="mb-3 text-sub font-bold text-ink-2">{groups[rowIndex]}</p>}
+						{lead && <div className="mb-1.5">{lead.cell(row)}</div>}
 						<div className="flex items-start justify-between gap-3">
 							<div className="min-w-0 font-semibold">
 								{onRowClick ? (
@@ -151,16 +174,17 @@ export function Table<Row>({
 							</div>
 							{corner?.cell(row)}
 						</div>
-						<div className="mt-1 flex items-end justify-between gap-3">
+						<div className="mt-1 flex items-center justify-between gap-3">
 							<dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-note">
-								{columns
-									.filter((column) => ![title, corner, action].includes(column) && !column.isHiddenOnPhone)
-									.map((column) => (
-										<div key={column.key} className="contents">
-											<dt className="whitespace-nowrap text-ink-3">{column.header}</dt>
-											<dd>{column.cell(row)}</dd>
-										</div>
-									))}
+								{details.map((column) => (
+									<div key={column.key} className="contents">
+										{/* 項目が 1 つなら、項目名に幅を使わずに値を書く */}
+										<dt className={details.length === 1 ? "sr-only" : "whitespace-nowrap text-ink-3"}>
+											{column.header}
+										</dt>
+										<dd className={cx(details.length === 1 && "col-span-2")}>{column.cell(row)}</dd>
+									</div>
+								))}
 							</dl>
 							{action && <div className="relative shrink-0 empty:hidden">{action.cell(row)}</div>}
 						</div>

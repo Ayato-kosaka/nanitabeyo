@@ -19,10 +19,14 @@ const parts = (date: string) => {
 	return { year: year!, month: month!, day: day! };
 };
 
-/** 12月24日（木） / Thu, Dec 24 */
-export function formatDate(date: string, locale: Locale = "ja"): string {
-	const { month, day } = parts(date);
+/** 12月24日（木） / Thu, Dec 24。today を渡すと、年が違う日付には年も書く（2027年1月5日（火）） */
+export function formatDate(date: string, locale: Locale = "ja", today?: string): string {
+	const { year, month, day } = parts(date);
 	const weekday = WEEKDAYS[locale][dayOfWeek(date)];
+	if (today && !today.startsWith(String(year))) {
+		const plain = formatDate(date, locale);
+		return locale === "en" ? `${plain}, ${year}` : locale === "ko" ? `${year}년 ${plain}` : `${year}年${plain}`;
+	}
 	switch (locale) {
 		case "en":
 			return `${weekday}, ${MONTHS_EN[month - 1]} ${day}`;

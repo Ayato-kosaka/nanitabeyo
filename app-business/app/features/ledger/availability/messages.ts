@@ -17,7 +17,7 @@ export const availabilityMessages = defineMessages(
 		resume: "受付を再開する",
 		pausedDone: "ネット予約の受付を停止しました",
 		resumedDone: "ネット予約の受付を再開しました",
-		pauseNote: "停止中も、電話と店頭の予約は登録できます。",
+		pauseNote: "受付停止中も、電話と店頭の予約は登録できます。",
 		// 停止する時間帯
 		stops: "停止する時間帯",
 		stopsNone: "停止する時間帯は設定されていません",

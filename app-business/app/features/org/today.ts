@@ -22,8 +22,7 @@ export function useTodayText() {
 		/** 対応が必要なこと。無ければ空 */
 		attention: (today: StoreToday) =>
 			[
-				today.openInboxCount > 0 && t("inbox", { n: today.openInboxCount }),
-				today.unassignedCount > 0 && t("unassigned", { n: today.unassignedCount }),
+				today.openInboxCount > 0 && t("attentionCount", { n: today.openInboxCount }),
 				today.unsentDeviceCount > 0 && t("unsent", { n: today.unsentDeviceCount }),
 			].filter((text): text is string => text !== false),
 	};

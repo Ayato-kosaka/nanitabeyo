@@ -146,21 +146,21 @@ export function DateField({
 		);
 	const arrow = { "aria-hidden": true, className: isSmall ? "size-4" : "size-5" } as const;
 	return (
-		<div className={cx("flex items-center", isSmall ? "gap-1.5" : "gap-0.5")}>
+		<div className={cx("flex items-center", isSmall ? "gap-1.5 max-md:flex-1" : "gap-0.5")}>
 			{step(t("previousDay"), -1, <ChevronLeft {...arrow} />)}
 			<Popover.Root open={isOpen} onOpenChange={setIsOpen}>
 				<Popover.Trigger
-					aria-label={`${formatDate(value, locale)} ${t("openCalendar")}`}
+					aria-label={`${formatDate(value, locale, today)} ${t("openCalendar")}`}
 					className={
 						isSmall
-							? cx(filterButton, "font-medium")
+							? cx(filterButton, "justify-center font-medium max-md:flex-1")
 							: cx(
 									"inline-flex min-h-tap items-center gap-2 rounded-m px-2 whitespace-nowrap hover-fine:bg-surface-2",
 									size === "title" ? "text-title font-bold" : "text-body font-semibold",
 								)
 					}>
 					<CalendarDays aria-hidden className={cx("text-ink-3", isSmall ? "size-4" : "size-5")} strokeWidth={1.75} />
-					{formatDate(value, locale)}
+					{formatDate(value, locale, today)}
 				</Popover.Trigger>
 				<Popover.Portal>
 					<Popover.Content

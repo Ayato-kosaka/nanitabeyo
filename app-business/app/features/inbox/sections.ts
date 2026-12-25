@@ -6,7 +6,6 @@ import {
 	type LedgerState,
 	type Reservation,
 } from "@shared/domain/ledger/types";
-import type { BadgeTone } from "../../ui";
 
 /** 上から順に出す。待たせている人がいるもの → 放っておくと困るもの → 知らせだけのもの */
 export const SECTIONS = {
@@ -29,19 +28,23 @@ export const SECTIONS = {
 	news: INBOX_NOTICE_KINDS,
 } as const satisfies Record<string, readonly InboxKind[]>;
 export type SectionKey = keyof typeof SECTIONS;
-/** 種別のラベルの色。受付管理とホームで同じにする */
-export const KIND_TONE: Partial<Record<InboxKind, BadgeTone>> = {
-	request: "warn",
-	delivery_failed: "danger",
-	overlap: "danger",
-	correction: "danger",
-	offline_conflict: "warn",
-	duplicate: "warn",
-	payment: "warn",
-	risk: "warn",
-	new: "ok",
-	cancelled: "neutral",
-};
+/** 台帳の状態から分かるもの。受信した項目（InboxKind）と合わせて «要対応» と呼ぶ */
+export type LedgerAttention = "late" | "occupied" | "unassigned" | "reseated";
+/** 受信した項目のうち、行うことが違うため、種別を分けて表示するもの */
+type SplitKind = "blocked" | "unregistered";
+export type AttentionKind = InboxKind | LedgerAttention | SplitKind;
+
+/**
+ * 画面に出す種別。同じ kind でも、payload.code によって店舗が行うことが違う。
+ * «席の重複» は、同じ卓の時間が重なるものだけを指す。空席が無く卓が決まらない予約は «未配席» とする
+ */
+export function kindOf({ kind, payload }: Pick<InboxItem, "kind" | "payload">): AttentionKind {
+	const { code } = payload;
+	if (code === "unassigned" || code === "seated_without_table") return "unassigned";
+	if (code === "table_blocked") return "blocked";
+	if (code === "channel_unreadable" || (code === "channel_rejected" && !payload.isCancelled)) return "unregistered";
+	return kind;
+}
 
 export const SECTION_KEYS = Object.keys(SECTIONS) as SectionKey[];
 

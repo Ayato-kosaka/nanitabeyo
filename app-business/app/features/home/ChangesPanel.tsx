@@ -12,6 +12,8 @@ import { changeMessages, homeMessages } from "./messages";
 
 type Sentence = keyof (typeof changeMessages)["ja"];
 const BY_GUEST = new Set<HomeChange["actor"]["kind"]>(["guest", "guest_ai", "voice_ai", "media"]);
+/** 元に戻した操作。戻す前の操作は、API が履歴から除く */
+const REVERTS = new Set<HomeChange["kind"]>(["undone", "undo_seat", "undo_no_show"]);
 const TONE: Partial<Record<HomeChange["kind"], ActivityTone>> = {
 	created: "ok",
 	submitted: "ok",
@@ -25,13 +27,15 @@ const TONE: Partial<Record<HomeChange["kind"], ActivityTone>> = {
 };
 
 const sentenceOf = ({ kind, actor }: HomeChange): Sentence =>
-	kind === "created" && BY_GUEST.has(actor.kind)
-		? "createdByGuest"
-		: kind === "cancelled" && BY_GUEST.has(actor.kind)
-			? "cancelledByGuest"
-			: kind in changeMessages.ja
-				? (kind as Sentence)
-				: "changed";
+	REVERTS.has(kind)
+		? "undone"
+		: kind === "created" && BY_GUEST.has(actor.kind)
+			? "createdByGuest"
+			: kind === "cancelled" && BY_GUEST.has(actor.kind)
+				? "cancelledByGuest"
+				: kind in changeMessages.ja
+					? (kind as Sentence)
+					: "changed";
 
 /** 予約の変更の履歴。だれの、いつの予約が、どう変わったか */
 export function ChangesPanel({

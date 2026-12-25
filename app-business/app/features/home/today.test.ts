@@ -1,13 +1,12 @@
-import { toServiceTime } from "@shared/domain/serviceDate";
 import { describe, expect, it } from "vitest";
 import { attentionOf } from "../inbox/attention";
 import { hm, phone, play } from "../ledger/testing";
-import { careOf, coursesOf, hoursOf, periodsOf, summaryOf, upcomingOf, visitsOf } from "./today";
+import { careOf, coursesOf, hoursOf, isClosedDay, peakOf, periodsOf, summaryOf, upcomingOf, visitsOf } from "./today";
 
 const now = { isToday: true, canSeat: true };
 const kinds = (
 	...[state, nowMs, options = now]: [...Parameters<typeof attentionOf>] | [Parameters<typeof attentionOf>[0], number]
-) => attentionOf(state, nowMs, options).map((one) => one.kind);
+) => attentionOf(state, nowMs, options).map((one) => one.kinds.join("+"));
 
 describe("要対応", () => {
 	it("時刻を過ぎて来店していない予約が出て、着席すると消える", () => {
@@ -40,11 +39,9 @@ describe("その日の予約", () => {
 		phone("d", "19:30", 2, { allergies: ["卵"] }),
 		{ type: "reservation.action", id: "d", action: "cancel" },
 	]);
-	const hourOf = (ms: number) =>
-		Math.floor(toServiceTime(new Date(ms), state.timeZone, state.settings.dayEndHour).minute / 60);
 
 	it("キャンセルした予約を、組数・人数・来店予定に入れない", () => {
-		expect(summaryOf(state)).toEqual({ groups: 3, people: 10, arrived: 0, unassigned: 0 });
+		expect(summaryOf(state)).toEqual({ groups: 3, people: 10, arrived: 0, unassigned: 0, walkIns: 0 });
 		expect(upcomingOf(state).map((row) => row.id)).toEqual(["a", "b", "c"]);
 		expect(coursesOf(state)).toEqual([]);
 	});
@@ -66,16 +63,72 @@ describe("その日の予約", () => {
 		expect(visitsOf(seated).map((row) => row.id)).toEqual(["a", "b"]);
 	});
 
-	it("1 時間ごとの来店人数。予約の無い時間も 0 で入れる", () => {
-		const load = hoursOf(state, hourOf)!;
-		expect(load.hours).toEqual([
-			{ hour: 18, groups: 2, people: 4 },
-			{ hour: 19, groups: 0, people: 0 },
-			{ hour: 20, groups: 1, people: 6 },
+	it("1 時間ごとの来店人数と、滞在中を含む在席人数。予約の無い時間も入れる", () => {
+		const { state: day } = play([
+			phone("a", "18:00", 2),
+			phone("b", "18:00", 3),
+			phone("c", "18:30", 2),
+			phone("d", "20:00", 6),
 		]);
-		expect(load.peak.hour).toBe(20);
-		expect(load.first.id).toBe("a");
+		const load = hoursOf(day)!;
+		expect(load.hours.slice(0, 3).map(({ hour, groups, people }) => [hour, groups, people])).toEqual([
+			[18, 3, 7],
+			[19, 0, 0],
+			[20, 1, 6],
+		]);
+		// 19 時台に来店する組は無いが、18 時台の組が滞在している
+		expect(load.hours[1]!.inHouse).toBe(7);
+		expect(load.hours.every((hour) => hour.inHouse >= hour.people || hour.groups > 1)).toBe(true);
+		expect(peakOf(load.hours, "people").hour).toBe(18);
+		// 最初の時刻に来店する組を、すべて合計する
+		expect(load.first).toMatchObject({ groups: 2, people: 5 });
 		expect(load.endMs).toBeGreaterThan(hm("20:00"));
-		expect(hoursOf(play([]).state, hourOf)).toBeNull();
+		const tables = Object.values(day.tables).filter((table) => table.isActive);
+		expect(load.seats).toBe(tables.reduce((sum, table) => sum + table.maxParty, 0));
+		expect(load.hours[0]!.freeTables).toBeLessThan(tables.length);
+		expect(hoursOf(play([]).state)).toBeNull();
+	});
+
+	it("営業する時間帯が無い日は、休業日とする", () => {
+		expect(isClosedDay(state)).toBe(false);
+		expect(isClosedDay({ ...state, periods: [] })).toBe(true);
 	});
 });
+
+describe("要対応の並び順", () => {
+	it("本日期限を先に、期限の早い順に並べ、同じ予約の項目は 1 件にまとめる", () => {
+		const { state } = play([phone("a", "20:00"), phone("b", "18:00"), phone("c", "19:00")]);
+		const item = (id: string, kind: string, reservationId: string | null, payload: object = {}) => ({
+			...inboxItem,
+			id,
+			kind,
+			reservationId,
+			payload,
+		});
+		const inbox = Object.fromEntries(
+			[
+				item("1", "delivery_failed", "a"),
+				item("2", "payment", "a", { untilMs: hm("20:00") + 30 * 86_400_000 }),
+				item("3", "delivery_failed", "b"),
+				item("4", "correction", null, { code: "channel_unreadable" }),
+				item("5", "correction", null, { code: "channel_rejected", startMs: hm("19:00") + 86_400_000 }),
+				item("6", "new", "c"),
+			].map((one) => [one.id, one]),
+		) as typeof state.inbox;
+		const found = attentionOf({ ...state, inbox }, hm("15:00"), now);
+		expect(found.map((one) => [one.row?.id ?? null, one.kinds.join("+"), one.isDueToday])).toEqual([
+			["b", "delivery_failed", true],
+			["a", "delivery_failed+payment", true],
+			[null, "unregistered", true],
+			[null, "unregistered", false],
+		]);
+	});
+});
+
+const inboxItem = {
+	status: "open" as const,
+	createdMs: hm("10:00"),
+	handledBy: null,
+	handledMs: null,
+	handledName: null,
+};

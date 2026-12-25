@@ -30,7 +30,14 @@ const KINDS: LedgerEvent['kind'][] = [
   'no_show',
   'restored',
   'table_unassigned',
+  'undone',
+  'undo_seat',
+  'undo_no_show',
 ];
+/** 元に戻した操作。戻された側の操作は、履歴に出さない */
+const REVERTS: LedgerEvent['kind'][] = ['undone', 'undo_seat', 'undo_no_show'];
+/** 卓を使う時間は、戻すときに計算し直すことがある。どの操作を戻したかの照合には使わない */
+const RECOMPUTED = ['seats', 'endMs'];
 
 type ChangeRow = {
   id: string;
@@ -100,6 +107,7 @@ export class StoreHomeService {
    *
    * 【設計】履歴の表には «店舗ごとの新しい順» の索引が無いので、対象の予約を営業日で絞ってから、
    * 予約ごとの索引（reservation_id, id）で引く。自動の配席は、予約の変更として数えない。
+   * 元に戻した記録には «どの操作を戻したか» が無い。前後の値がちょうど逆の、直前の操作を対にして除く。
    */
   private async changes(
     store: StoreContext,
@@ -122,6 +130,19 @@ export class StoreHomeService {
           SELECT DISTINCT ON (COALESCE(one.batch_id::text, one.id::text)) one.* FROM booking.reservation_events one
           WHERE one.reservation_id = res.id AND one.kind = ANY(${KINDS}::text[])
             AND one.actor_kind NOT IN ('auto_assign', 'system')
+            AND NOT EXISTS (
+              SELECT 1 FROM booking.reservation_events und
+              CROSS JOIN LATERAL (
+                SELECT org.id, org.batch_id FROM booking.reservation_events org
+                WHERE org.reservation_id = und.reservation_id AND org.id < und.id AND org.kind <> ALL(${REVERTS}::text[])
+                  AND NOT EXISTS (
+                    SELECT 1 FROM jsonb_each(und.changes - ${RECOMPUTED}::text[]) AS field(name, value)
+                    WHERE org.changes->field.name->'from' IS DISTINCT FROM field.value->'to'
+                      OR org.changes->field.name->'to' IS DISTINCT FROM field.value->'from')
+                ORDER BY org.id DESC LIMIT 1
+              ) src
+              WHERE und.reservation_id = res.id AND und.kind = ANY(${REVERTS}::text[])
+                AND (src.id = one.id OR src.batch_id = one.batch_id))
           ORDER BY COALESCE(one.batch_id::text, one.id::text), one.id
         ) own ORDER BY own.occurred_at DESC LIMIT ${MAX_CHANGES}::int
       ) evt

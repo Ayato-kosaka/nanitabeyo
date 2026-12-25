@@ -1,6 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { attentionOf } from "../features/inbox/attention";
 import { cx } from "../lib/cx";
 import { useT, type Translate } from "../lib/i18n";
 import { useStore } from "../lib/store";
@@ -14,82 +13,23 @@ import {
 	type Access,
 	type Screen,
 } from "../nav/screens";
-import { useLedgerDay, useNow, useSyncStatus, useToday } from "../offline";
-import { EmptyState, LinkButton, LinkTabs, NoPermission, PageFrameContext, PageTitle, type PageFrame } from "../ui";
-import { PhoneNav, Rail, useNavItems } from "./Rail";
-import { ManagerGate } from "./ManagerGate";
-import { useRail } from "./railState";
-import { StaffGate } from "./StaffGate";
-import { DemoStrip, StatusStrip } from "./StatusStrip";
-import { SyncNotices } from "./SyncNotices";
-import { TopBar } from "./TopBar";
+import { useSyncStatus } from "../offline";
+import { EmptyState, LinkButton, LinkTabs, NoPermission, PageFrameContext, type PageFrame } from "../ui";
+import { StoreFrame } from "./StoreFrame";
 import { useDeviceHeartbeat } from "./useDeviceHeartbeat";
 import { useSettledDown } from "./useSettledDown";
 
-/** 店舗の画面の枠。上部バー・左の移動・知らせの帯・スマートフォンの下の移動。中身だけが画面ごとに替わる */
+/** 店舗の画面。枠（上部バーと左の移動）の中に、権限と通信の状態で出してよい中身だけを出す */
 export function StoreShell({ children }: { children: ReactNode }) {
 	const t = useT(navMessages);
-	const { isDemo, store, can } = useStore();
+	const { store } = useStore();
 	useDeviceHeartbeat();
-	const { pathname, search } = useLocation();
-	const screen = findScreen(pathname);
-	const today = useToday();
-	const { state } = useLedgerDay(today);
-	// 時計は 1 秒ごとに動く。件数は 1 分ごとに数え直せば足りる
-	const minute = Math.floor(useNow() / 60_000) * 60_000;
-	const attention = useMemo(
-		() => (state ? attentionOf(state, minute, { isToday: true, canSeat: can("seating:write") }).length : null),
-		[state, minute, can],
-	);
-	const counts = useMemo(() => ({ inbox: attention ?? 0 }), [attention]);
-	const items = useNavItems();
-	const rail = useRail(screen?.section ?? null);
-	const nav = { items, activeSection: screen?.section ?? null, counts };
-	const root = `/app/${store.id}`;
-	const canAdd = can("reservation:write");
-	// 主ボタンの «予約を登録する» がある画面では、上部バーに同じボタンを並べない
-	const hasOwnAdd = screen?.section === "home" || screen?.section === "ledger";
+	const screen = findScreen(useLocation().pathname);
 	return (
-		// 左の移動の幅は CSS の変数で持つ。画面の下に固定する帯も、同じ幅から始まる
-		<div data-rail={rail.isOpen ? "open" : "closed"} className="app-viewport flex flex-col">
-			<PageTitle>{screen ? `${t(screen.label)} | ${store.name}` : store.name}</PageTitle>
-			<a
-				href="#main"
-				className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-m focus:bg-surface focus:px-4 focus:py-3 focus:shadow-e2">
-				{t("skipToContent")}
-			</a>
-			{isDemo && <DemoStrip />}
-			<TopBar
-				isRailOpen={rail.isOpen}
-				attention={attention}
-				addTo={canAdd && !hasOwnAdd ? `${root}/reservations/new` : undefined}>
-				<div className="flex min-h-0 flex-1">
-					<Rail {...nav} isOpen={rail.isOpen} onToggle={rail.toggle} hasHelp={!isDemo} />
-					<div className="flex min-w-0 flex-1 flex-col">
-						<StatusStrip />
-						<SyncNotices />
-						<main
-							id="main"
-							tabIndex={-1}
-							className="relative min-h-0 flex-1 overflow-y-auto pb-nav outline-none md:pb-0">
-							<ScreenGuard>{children}</ScreenGuard>
-						</main>
-					</div>
-				</div>
-			</TopBar>
-			<PhoneNav {...nav} addTo={canAdd ? addOnPhone(root, pathname, search) : undefined} />
-			<StaffGate />
-			<ManagerGate />
-		</div>
+		<StoreFrame title={screen ? `${t(screen.label)} | ${store.name}` : store.name}>
+			<ScreenGuard>{children}</ScreenGuard>
+		</StoreFrame>
 	);
-}
-
-/** スマートフォンでは、台帳の上に登録の画面を下から開く。台帳からは、表示中の画面と日付を引き継ぐ */
-function addOnPhone(root: string, pathname: string, search: string): string {
-	const ledger = `${root}/ledger`;
-	if (pathname !== ledger && !pathname.startsWith(`${ledger}/`)) return `${ledger}?new=1`;
-	const date = new URLSearchParams(search).get("date");
-	return `${pathname}?${new URLSearchParams({ ...(date && { date }), new: "1" })}`;
 }
 
 /** 画面の上に並べるタブ。1 枚だけの区分・外枠を自分で描く画面・ほかの画面から開く画面には出さない */

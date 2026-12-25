@@ -12,7 +12,6 @@ import { isApiError } from "../../../lib/api";
 import { useT } from "../../../lib/i18n";
 import { useSession } from "../../../lib/session";
 import { useMe } from "../../../lib/store";
-import { AccountFrame } from "../../../shell/AccountFrame";
 import {
 	Badge,
 	Button,
@@ -33,11 +32,7 @@ const useMyWhen = () => useWhen(Intl.DateTimeFormat().resolvedOptions().timeZone
 export default function HelpScreen() {
 	const [params, setParams] = useSearchParams();
 	const threadId = params.get("thread");
-	return (
-		<AccountFrame hasNav>
-			{threadId ? <Thread id={threadId} /> : <Help onOpen={(id) => setParams({ thread: id })} />}
-		</AccountFrame>
-	);
+	return threadId ? <Thread id={threadId} /> : <Help onOpen={(id) => setParams({ thread: id })} />;
 }
 
 function Help({ onOpen }: { onOpen: (id: string) => void }) {

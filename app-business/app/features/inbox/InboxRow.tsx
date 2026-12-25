@@ -1,21 +1,27 @@
-import type { InboxEntry, InboxReservation } from "@shared/contracts/inbox";
+import type { InboxReservation } from "@shared/contracts/inbox";
+import { INBOX_NOTICE_KINDS } from "@shared/domain/ledger/types";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { Ellipsis, Phone } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cx } from "../../lib/cx";
 import { useT, useLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMoment, formatTime, joinDateTime } from "../../lib/time";
 import { useNow } from "../../offline";
-import { Badge, Button, IconButton, Menu, showToast, TextLink, type MenuItem } from "../../ui";
+import { Badge, Button, IconButton, LinkButton, Menu, showToast, TextLink, type MenuItem } from "../../ui";
 import { sourceMessages, useGuestLabel, useLedgerActions } from "../ledger";
 import { useSend } from "../guests/request";
 import { AssignDialog } from "./AssignDialog";
+import { toneOf } from "./attention";
+import type { InboxGroup } from "./InboxView";
+import { Kinds } from "./Kinds";
 import { MergeDialog } from "./MergeDialog";
 import { isResendable } from "../messaging/resendable";
 import { inboxMessages, kindMessages } from "./messages";
-import { KIND_TONE } from "./sections";
+import { registerPath } from "./registerPath";
+import { kindOf } from "./sections";
 import { useAnswer } from "./useAnswer";
-import { useEntryText } from "./useEntryText";
+import { useEntryNote, useEntryText } from "./useEntryText";
 
 /** 直す場所が設定の画面にある知らせ */
 const CHANNEL = { path: "integrations", label: "channels", permission: "booking_settings:write" } as const;
@@ -29,11 +35,29 @@ const SETTINGS_OF: Partial<Record<string, typeof CHANNEL | typeof POS>> = {
 	table_not_mapped: POS,
 };
 
-/** 受付管理の 1 件。何が起きたか → だれのいつの予約か → 押すもの、の順に読める */
-export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today: string; isOffline: boolean }) {
+/** 受付管理の 1 行。何が起きたか → だれのいつの予約か → 押すもの、の順に読める */
+export function InboxRow({
+	group: { attention, entries },
+	isTarget,
+	today,
+	isOffline,
+}: {
+	group: InboxGroup;
+	isTarget: boolean;
+	today: string;
+	isOffline: boolean;
+}) {
+	// 操作は先頭の項目で決める。まとめた項目の相手の予約と、統合の操作は、ほかの項目からも出す
+	const [entry] = entries;
 	const t = useT(inboxMessages);
-	const kind = useT(kindMessages);
 	const entryText = useEntryText();
+	const entryNote = useEntryNote();
+	const row = useRef<HTMLLIElement>(null);
+	useEffect(() => {
+		if (!isTarget) return;
+		row.current?.scrollIntoView({ block: "center" });
+		row.current?.focus({ preventScroll: true });
+	}, [isTarget]);
 	const locale = useLocale();
 	const nowMs = useNow();
 	const guestLabel = useGuestLabel();
@@ -47,12 +71,18 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 	const { answer, isAnswering } = useAnswer(date);
 	const root = `/app/${store.id}`;
 	const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
-	const text = entryText(entry);
+	const texts = [...entries.map(entryText), ...entries.map(entryNote)].filter((text) => text !== null);
+	const duplicate = entries.find((one) => one.kind === "duplicate" && one.others.length > 0);
+	const others = [...new Map(entries.flatMap((one) => one.others.map((other) => [other.id, other]))).values()];
 	const isOpen = entry.status === "open";
+	const isNews = (INBOX_NOTICE_KINDS as readonly string[]).includes(entry.kind);
+	const kindLabel = useT(kindMessages);
 	const canWrite = can("reservation:write");
 	const canOpenCalls = can("voice:read") && store.features.includes(VOICE_FEATURE);
 
-	const resolve = () => void runInbox({ type: "inbox.resolve", id: entry.id }, { done: t("seenDone") });
+	const resolve = () => {
+		for (const { id } of entries) void runInbox({ type: "inbox.resolve", id }, { done: t("seenDone") });
+	};
 	const resend = async (row: InboxReservation) => {
 		const sent = await send("POST", "/messages/send", { reservationId: row.id, requestId: crypto.randomUUID() });
 		if (sent.ok) {
@@ -63,7 +93,17 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
 	const canResend = entry.kind === "delivery_failed" && isResendable(entry.payload.messageKind) && canWrite;
-	const canMerge = entry.kind === "duplicate" && entry.others.length > 0 && canPress("reservation:cancel");
+	const canMerge = duplicate && canPress("reservation:cancel");
+	const kind = kindOf(entry);
+	const inLedger = reservation && `${root}/ledger?date=${reservation.serviceDate}&r=${reservation.id}`;
+	const next =
+		isOpen && inLedger && can("seating:write") && kind === "unassigned"
+			? { to: inLedger, label: t("pickTable") }
+			: isOpen && inLedger && can("seating:write") && (kind === "overlap" || kind === "blocked")
+				? { to: inLedger, label: t("changeTable") }
+				: isOpen && kind === "unregistered" && canWrite
+					? { to: registerPath(store.id, entry, store), label: t("register") }
+					: null;
 	// 「店舗情報の修正依頼」も同じ種別で届く。グルメサイトとの食い違いとは、開く画面が違う
 	const isStoreReport = entry.payload.code === "store_report";
 	// 顧客を削除するか、依頼を取り下げると、自動で対応済みになる。確認しただけでは消えない
@@ -115,21 +155,36 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 			: []),
 	];
 	return (
-		<li className="flex flex-col gap-3 px-[18px] py-4 max-md:px-4 lg:flex-row lg:items-start lg:gap-6">
+		<li
+			ref={row}
+			tabIndex={isTarget ? -1 : undefined}
+			aria-current={isTarget || undefined}
+			className={cx(
+				"flex flex-col gap-3 px-[18px] py-4 max-md:px-4 lg:flex-row lg:items-start lg:gap-6",
+				isTarget && "bg-link-tint outline-2 -outline-offset-2 outline-link",
+			)}>
 			<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-ink-3">
-					<Badge tone={KIND_TONE[entry.kind]}>
-						{isStoreReport ? t("storeReport") : isEraseRequest ? t("eraseRequest") : kind(entry.kind)}
-					</Badge>
+					{!isOpen || isNews ? (
+						<Badge>{kindLabel(kind)}</Badge>
+					) : isStoreReport || isEraseRequest ? (
+						<Badge tone={toneOf(attention)}>{t(isStoreReport ? "storeReport" : "eraseRequest")}</Badge>
+					) : (
+						<Kinds attention={attention} />
+					)}
 					<Received ms={entry.createdMs} nowMs={nowMs} />
 					{reservation && <SourceName reservation={reservation} />}
 					{entry.assignee && (
 						<span className="font-semibold text-ink-2">{t("assignee", { name: entry.assignee.name })}</span>
 					)}
 				</p>
-				{text && <p className="text-body text-ink">{text}</p>}
+				{texts.map((text) => (
+					<p key={text} className="text-body text-ink">
+						{text}
+					</p>
+				))}
 				{reservation && <ReservationLine reservation={reservation} today={today} />}
-				{entry.others.map((other) => (
+				{others.map((other) => (
 					<ReservationLine key={other.id} reservation={other} today={today} />
 				))}
 				{entry.waiting.map((wait) => (
@@ -168,6 +223,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 						</Button>
 					</>
 				)}
+				{next && <LinkButton to={next.to}>{next.label}</LinkButton>}
 				{isOpen && isCalling && (
 					<Button icon={<Phone aria-hidden className="size-5" />} onClick={() => location.assign(`tel:${phone}`)}>
 						{t("call")}
@@ -200,7 +256,7 @@ export function InboxRow({ entry, today, isOffline }: { entry: InboxEntry; today
 					</span>
 				)}
 			</div>
-			{open === "merge" && <MergeDialog entry={entry} onClose={() => setOpen(null)} />}
+			{open === "merge" && duplicate && <MergeDialog entry={duplicate} onClose={() => setOpen(null)} />}
 			{open === "assign" && <AssignDialog entry={entry} onClose={() => setOpen(null)} />}
 		</li>
 	);

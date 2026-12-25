@@ -85,11 +85,13 @@ describe("目盛り", () => {
 		for (const max of [1, 2, 3, 7, 41, 56, 224, 999, 1_284_500]) {
 			const ticks = ticksOf(max, true);
 			expect(ticks[0]).toBe(0);
-			expect(ticks.at(-1)).toBeGreaterThanOrEqual(max);
+			// 最大の棒と、その上に書く値が、いちばん上の目盛線に重ならない
+			expect(max / ticks.at(-1)!).toBeLessThanOrEqual(0.9);
 			expect(ticks.every(Number.isInteger)).toBe(true);
 			expect(ticks.length).toBeLessThanOrEqual(6);
 		}
-		expect(ticksOf(56, true)).toEqual([0, 15, 30, 45, 60]);
+		expect(ticksOf(56, true)).toEqual([0, 15, 30, 45, 60, 75]);
+		expect(ticksOf(98, false).at(-1)).toBe(100);
 	});
 
 	it("濃淡は 0 と 5 段階。最大の値が、いちばん濃くなる", () => {

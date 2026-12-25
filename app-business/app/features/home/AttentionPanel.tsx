@@ -9,26 +9,16 @@ import { Link } from "react-router";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDate, formatDateShort, formatMonthDay, formatTime, joinDateTime } from "../../lib/time";
+import { formatDate, formatDateShort, formatMoment, formatMonthDay, formatTime, joinDateTime } from "../../lib/time";
 import { useLedger } from "../../offline";
-import {
-	Badge,
-	Button,
-	EmptyState,
-	LinkButton,
-	Menu,
-	Panel,
-	Table,
-	TextLink,
-	type BadgeTone,
-	type Column,
-} from "../../ui";
+import { Button, EmptyState, LinkButton, List, ListRow, Menu, Panel, Table, TextLink, type Column } from "../../ui";
 import type { Attention } from "../inbox/attention";
-import { inboxMessages, kindMessages } from "../inbox/messages";
-import { entryFromLedger, KIND_TONE } from "../inbox/sections";
+import { Kinds } from "../inbox/Kinds";
+import { inboxMessages } from "../inbox/messages";
+import { entryFromLedger, kindOf } from "../inbox/sections";
+import { registerPath } from "../inbox/registerPath";
 import { useAnswer } from "../inbox/useAnswer";
 import { useEntryText } from "../inbox/useEntryText";
-import { useOpenEntries } from "../inbox/useInbox";
 import {
 	ledgerMessages,
 	sourceMessages,
@@ -39,9 +29,10 @@ import {
 	useStatusText,
 	visualStatusOf,
 } from "../ledger";
-import { attentionMessages, homeMessages } from "./messages";
+import { homeMessages } from "./messages";
 
-const SHOWN = 8;
+/** 10 件までは全件を出す。残りだけのために画面を移らせない */
+const SHOWN = 10;
 const MINUTE = 60_000;
 
 /** 表の 1 行。台帳の予約と、受信した項目が持つ ほかの日の予約を、同じ形にそろえる */
@@ -49,6 +40,8 @@ type Line = {
 	key: string;
 	attention: Attention | null;
 	booking: Booking | null;
+	/** 受信した項目の中身（相手の予約を含む） */
+	entries: readonly InboxEntry[];
 };
 type Booking = Pick<
 	Reservation,
@@ -66,30 +59,54 @@ type Booking = Pick<
 
 type Shared = { state: LedgerState; nowMs: number; today: string };
 
-/** 要対応の予約。ホームでは先頭の数件、受付管理では台帳から分かるもの（未到着・未配席など）の全件を出す */
+/** 要対応の予約。ホームでは先頭の 10 件、受付管理では台帳から分かるもの（未到着・未配席など）の全件を出す */
 export function AttentionPanel({
 	attention,
+	entries,
 	title,
 	...shared
-}: Shared & { attention: readonly Attention[]; title?: string }) {
+}: Shared & {
+	attention: readonly Attention[];
+	/** 受信した項目の中身。ほかの日の予約の日時とお名前を表示するために使う */
+	entries: ReadonlyMap<string, InboxEntry>;
+	title?: string;
+}) {
 	const t = useT(homeMessages);
 	const { store } = useStore();
-	const entries = useOpenEntries();
-	const { state } = shared;
-	const lines = attention.map((one) => ({ key: one.key, attention: one, booking: bookingOf(state, one, entries) }));
+	const { state, today } = shared;
+	const lines = attention.map((one): Line => {
+		const own = one.items.map((item) => entries.get(item.id) ?? entryFromLedger(state, item));
+		return { key: one.key, attention: one, booking: bookingOf(state, one, own), entries: own };
+	});
+	const limit = title ? lines.length : SHOWN;
+	const due = lines.filter((line) => line.attention!.isDueToday).length;
 	return (
 		<LinesPanel
 			{...shared}
 			title={title ?? t("todo")}
 			description={
 				title
-					? t("todoAll", { n: lines.length })
-					: t("todoTop", { shown: Math.min(SHOWN, lines.length), n: lines.length })
+					? t("todoCount", { n: lines.length })
+					: lines.length > limit
+						? t("todoTop", { shown: limit, n: lines.length })
+						: t("todoAll", { n: lines.length })
 			}
 			to={title ? undefined : `/app/${store.id}/inbox`}
 			lines={lines}
-			limit={title ? lines.length : SHOWN}
-			first={{ key: "kind", header: t("kind"), isCorner: true, cell: (line) => <Kind line={line} /> }}
+			limit={limit}
+			groupOf={
+				state.serviceDate === today
+					? ({ attention: one }) =>
+							one!.isDueToday ? t("groupToday", { n: due }) : t("groupLater", { n: lines.length - due })
+					: undefined
+			}
+			first={{
+				key: "kind",
+				header: t("kind"),
+				isLead: true,
+				width: "124px",
+				cell: (line) => line.attention && <Kinds attention={line.attention} />,
+			}}
 		/>
 	);
 }
@@ -112,11 +129,13 @@ export function ArrivalsPanel({
 			title={
 				isToday
 					? t("arrivals")
-					: t(state.serviceDate < today ? "bookedOn" : "arrivalsOn", { date: formatDate(state.serviceDate, locale) })
+					: t(state.serviceDate < today ? "visits" : "arrivalsOn", {
+							date: formatDate(state.serviceDate, locale, today),
+						})
 			}
 			description={lead ?? t("arrivalsOrder")}
 			to={`/app/${store.id}/ledger/list?date=${state.serviceDate}`}
-			lines={rows.map((row) => ({ key: row.id, attention: null, booking: ofRow(state, row) }))}
+			lines={rows.map((row) => ({ key: row.id, attention: null, booking: ofRow(state, row), entries: [] }))}
 			limit={limit}
 			last={{
 				key: "status",
@@ -129,6 +148,42 @@ export function ArrivalsPanel({
 	);
 }
 
+/** 要対応の件数が多い日に、副の列へ置く «次の来店»。来店の近い順に数組だけ出し、残りは台帳で見る */
+export function NextArrivals({ state, rows }: { state: LedgerState; rows: readonly Reservation[] }) {
+	const t = useT(homeMessages);
+	const shared = useT(ledgerMessages);
+	const guestLabel = useGuestLabel();
+	const { store } = useStore();
+	return (
+		<Panel title={t("next")} aside={<TextLink to={`/app/${store.id}/ledger/list`}>{t("showAll")}</TextLink>}>
+			<List label={t("next")}>
+				{rows.map((row) => (
+					<ListRow
+						key={row.id}
+						to={`/app/${store.id}/reservations/${row.id}?date=${state.serviceDate}`}
+						leading={
+							<span className="w-11 shrink-0 text-data font-bold tabular-nums">
+								{formatTime(row.startMs, state.timeZone, state.settings.dayEndHour)}
+							</span>
+						}
+						title={
+							<span className="text-data">
+								{guestLabel(row)}{" "}
+								<span className="font-normal whitespace-nowrap text-ink-3">{t("people", { n: row.partySize })}</span>
+							</span>
+						}
+						trailing={
+							<span className="shrink-0 text-data text-ink-2">
+								{tableNames(state, tableIdsOf(state, row.id)) || shared("unassigned")}
+							</span>
+						}
+					/>
+				))}
+			</List>
+		</Panel>
+	);
+}
+
 function LinesPanel({
 	state,
 	nowMs,
@@ -138,6 +193,7 @@ function LinesPanel({
 	to,
 	lines,
 	limit,
+	groupOf,
 	first,
 	last,
 	empty,
@@ -148,6 +204,8 @@ function LinesPanel({
 	to?: string;
 	lines: readonly Line[];
 	limit: number;
+	/** 行の前に置く小見出し。値が変わる所で 1 回だけ出す */
+	groupOf?: (line: Line) => string;
 	/** 種別ごとに足す列 */
 	first?: Column<Line>;
 	last?: Column<Line>;
@@ -162,8 +220,19 @@ function LinesPanel({
 			header: t("when"),
 			cell: (line) => <When line={line} nowMs={nowMs} today={today} />,
 		},
-		{ key: "guest", header: t("guest"), isTitle: true, cell: (line) => <Guest line={line} state={state} /> },
-		{ key: "source", header: t("source"), isHiddenOnTablet: true, cell: (line) => <Source line={line} /> },
+		{
+			key: "guest",
+			header: t(first ? "guestReason" : "guest"),
+			isTitle: true,
+			cell: (line) => <Guest line={line} state={state} nowMs={nowMs} today={today} />,
+		},
+		{
+			key: "source",
+			header: t("source"),
+			isHiddenOnTablet: true,
+			isHiddenOnPhone: true,
+			cell: (line) => <Source line={line} />,
+		},
 		last,
 		{
 			key: "action",
@@ -179,23 +248,13 @@ function LinesPanel({
 			description={description}
 			className="last:flex-1"
 			aside={to && <TextLink to={to}>{t("showAll")}</TextLink>}
-			footer={
-				rows.length > 0 && (
-					<>
-						<span>{t("fetched", { time: formatTime(nowMs, state.timeZone, 24) })}</span>
-						<span>
-							{rows.length < lines.length
-								? t("range", { shown: rows.length, n: lines.length })
-								: t("whole", { n: lines.length })}
-						</span>
-					</>
-				)
-			}>
+			footer={rows.length < lines.length && t("range", { shown: rows.length, n: lines.length })}>
 			<Table
 				caption={title}
 				columns={columns.filter((column) => column !== undefined)}
 				rows={rows}
 				rowKey={(line) => line.key}
+				groupOf={groupOf}
 				empty={empty}
 			/>
 		</Panel>
@@ -206,13 +265,9 @@ const ofRow = (state: LedgerState, row: Reservation): Booking => ({
 	...row,
 	tables: tableNames(state, tableIdsOf(state, row.id)),
 });
-function bookingOf(
-	state: LedgerState,
-	{ row, item }: Attention,
-	entries: ReadonlyMap<string, InboxEntry>,
-): Booking | null {
+function bookingOf(state: LedgerState, { row }: Attention, entries: readonly InboxEntry[]): Booking | null {
 	if (row) return ofRow(state, row);
-	const other = item && entries.get(item.id)?.reservation;
+	const other = entries.find((entry) => entry.reservation)?.reservation;
 	return other ? { ...other, tables: other.tables.join("・") } : null;
 }
 
@@ -235,26 +290,6 @@ const Two = ({ top, bottom, tone }: { top: ReactNode; bottom?: ReactNode; tone?:
 	</>
 );
 
-const LEDGER_TONE: Partial<Record<Attention["kind"], BadgeTone>> = {
-	late: "danger",
-	occupied: "danger",
-	unassigned: "warn",
-	reseated: "warn",
-};
-function Kind({ line: { attention } }: { line: Line }) {
-	const own = useT(attentionMessages);
-	const received = useT(kindMessages);
-	if (!attention) return null;
-	const { kind } = attention;
-	return (
-		<Badge tone={LEDGER_TONE[kind] ?? KIND_TONE[kind as keyof typeof KIND_TONE]}>
-			{kind in attentionMessages.ja
-				? own(kind as keyof (typeof attentionMessages)["ja"])
-				: received(kind as keyof (typeof kindMessages)["ja"])}
-		</Badge>
-	);
-}
-
 function Status({ line: { booking }, state, nowMs }: { line: Line; state: LedgerState; nowMs: number }) {
 	const text = useStatusText();
 	const row = booking && state.reservations[booking.id];
@@ -271,120 +306,175 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 	const { store } = useStore();
 	const { attention, booking } = line;
 	const clock = (ms: number) => formatTime(ms, store.timeZone, store.dayEndHour);
+	const dayOf = (ms: number) => toServiceTime(new Date(ms), store.timeZone, store.dayEndHour).serviceDate;
 	// 補足の行は、360px でも操作のボタンと並ぶ。曜日は来店日時にだけ書く
-	const moment = (ms: number) => {
-		const day = toServiceTime(new Date(ms), store.timeZone, store.dayEndHour).serviceDate;
-		return day === today ? clock(ms) : joinDateTime(formatMonthDay(day, locale), clock(ms));
-	};
-	if (!booking) {
-		const receivedMs = attention?.item?.createdMs;
-		return <Two top="—" bottom={receivedMs && t("received", { time: moment(receivedMs) })} />;
+	const moment = (ms: number) =>
+		dayOf(ms) === today ? clock(ms) : joinDateTime(formatMonthDay(dayOf(ms), locale), clock(ms));
+	const [entry] = line.entries;
+	const startMs = booking?.startMs ?? numberOf(entry?.payload.startMs);
+	if (startMs === null) {
+		const received = entry && t("received", { time: moment(entry.createdMs) });
+		if (attention?.kinds[0] === "unregistered") return <Two top={t("whenUnknown")} bottom={received} />;
+		const date = entry?.payload.serviceDate ?? (attention?.kinds[0] === "reseated" && today);
+		return <Two top={typeof date === "string" ? formatDateShort(date, locale) : "—"} bottom={received} />;
 	}
-	const top = attention
-		? joinDateTime(formatDateShort(booking.serviceDate, locale), clock(booking.startMs))
-		: clock(booking.startMs);
-	if (booking.serviceDate < today) return <Two top={top} bottom={attention && t("past")} />;
-	const past = Math.floor((nowMs - booking.startMs) / MINUTE);
-	const expires = booking.requestExpiresMs;
-	if (attention?.kind === "request" && expires) {
+	const day = dayOf(startMs);
+	const top = attention ? joinDateTime(formatDateShort(day, locale), clock(startMs)) : clock(startMs);
+	const tone = attention?.isDueToday ? "alert" : "caution";
+	const expires = booking?.requestExpiresMs;
+	if (attention?.kinds[0] === "request" && expires) {
 		const left = Math.ceil((expires - nowMs) / MINUTE);
-		return left <= 0 ? (
-			<Two top={top} tone="alert" bottom={t("answerOver")} />
-		) : left <= 60 ? (
-			<Two top={top} tone="caution" bottom={t("answerLeft", { n: left })} />
-		) : (
-			<Two top={top} tone="caution" bottom={t("answerBy", { time: moment(expires) })} />
+		return (
+			<Two
+				top={top}
+				tone={tone}
+				bottom={
+					left <= 0
+						? t("answerOver")
+						: left <= 60
+							? t("answerLeft", { n: left })
+							: t("answerBy", { time: moment(expires) })
+				}
+			/>
 		);
 	}
-	if (attention?.kind === "occupied" && attention.seated) {
-		return <Two top={top} tone="alert" bottom={t("freeBy", { end: clock(attention.seated.row.endMs) })} />;
+	if (attention?.dueMs && attention.dueMs !== startMs) {
+		return <Two top={top} tone={tone} bottom={t("dueBy", { time: formatDateShort(dayOf(attention.dueMs), locale) })} />;
 	}
-	if (booking.serviceDate === today && past > 0) {
+	if (day < today) return <Two top={top} bottom={attention && t("past")} />;
+	const past = Math.floor((nowMs - startMs) / MINUTE);
+	if (day === today && past > 0) {
 		return (
 			<Two
 				top={top}
 				tone="alert"
-				bottom={past < 60 ? t("lateBy", { n: past }) : t("lateLong", { n: Math.floor(past / 60) })}
+				bottom={past < 60 ? t("lateBy", { n: past }) : t("lateLong", { h: Math.floor(past / 60), n: past % 60 })}
 			/>
 		);
 	}
 	const hours = Math.floor(-past / 60);
+	const minutes = -past % 60;
 	return (
 		<Two
 			top={top}
 			bottom={
-				booking.serviceDate !== today
-					? t("startsDays", { n: daysBetween(today, booking.serviceDate) })
+				day !== today
+					? t("startsDays", { n: daysBetween(today, day) })
 					: hours < 1
-						? t("startsIn", { n: -past })
-						: t("startsAfter", { n: hours })
+						? t("startsIn", { n: minutes })
+						: t(minutes === 0 ? "startsAfter" : "startsAfterMinutes", { h: hours, n: minutes })
 			}
 		/>
 	);
 }
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
 
-function Guest({ line: { attention, booking }, state }: { line: Line; state: LedgerState }) {
+function Guest({ line, state, nowMs, today }: { line: Line } & Shared) {
 	const t = useT(homeMessages);
 	const shared = useT(ledgerMessages);
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
-	const textOf = useEntryText();
-	const received = useT(inboxMessages);
-	if (!booking) {
-		// 特定の予約に結び付かない項目（連携・配席）は、対応の内容を書く
-		return (
-			<span className="line-clamp-2 max-w-60 text-sub leading-[18px] font-normal text-ink-2">
-				{attention?.count
-					? t("reseatedCount", { n: attention.count })
-					: attention?.item
-						? (textOf(entryFromLedger(state, attention.item)) ?? received("otherDay"))
-						: "—"}
-			</span>
-		);
-	}
+	const { attention, booking, entries } = line;
+	const reasons = useReasons(line, { state, nowMs, today });
+	const party = booking?.partySize ?? numberOf(entries[0]?.payload.partySize);
+	const about = [
+		party && t("people", { n: party }),
+		booking && (booking.tables || (attention?.kinds.includes("unassigned") ? null : shared("unassigned"))),
+	].filter(Boolean);
 	return (
-		<Two
-			top={
-				<Link
-					to={`/app/${store.id}/reservations/${booking.id}?date=${booking.serviceDate}`}
-					className="relative font-medium text-ink after:absolute after:-inset-x-2 after:-inset-y-3 pointer-coarse:after:-inset-y-3.5 hover-fine:text-link hover-fine:underline hover-fine:underline-offset-4">
-					{guestLabel(booking)}
-				</Link>
-			}
-			bottom={
-				<>
-					{[t("people", { n: booking.partySize }), booking.tables || shared("unassigned")].join("・")}
-					{/* 予約経路の列を出さない幅では、ここに書く */}
-					<span className="max-md:hidden xl:hidden">
-						・<Source line={{ booking }} />
+		<>
+			{(booking || party) && (
+				<span className="flex flex-wrap items-baseline gap-x-2">
+					{booking ? (
+						<Link
+							to={`/app/${store.id}/reservations/${booking.id}?date=${booking.serviceDate}`}
+							className="relative font-medium [overflow-wrap:anywhere] text-ink after:absolute after:-inset-x-2 after:-inset-y-3 pointer-coarse:after:-inset-y-3.5 hover-fine:text-link hover-fine:underline hover-fine:underline-offset-4">
+							{guestLabel(booking)}
+						</Link>
+					) : (
+						<span className="font-medium">{t("nameUnknown")}</span>
+					)}
+					<span className="text-sub leading-5 font-normal whitespace-nowrap text-ink-3">
+						{about.join("・")}
+						{/* 予約経路の列を出さない幅では、ここに書く */}
+						<span className="xl:hidden">
+							{about.length > 0 && "・"}
+							<Source line={line} />
+						</span>
 					</span>
-				</>
-			}
-		/>
+				</span>
+			)}
+			{reasons.map((reason) => (
+				<span key={reason} className="block max-w-[46ch] text-sub leading-[18px] font-normal text-ink-2">
+					{reason}
+				</span>
+			))}
+		</>
 	);
 }
 
-function Source({ line: { booking } }: { line: Pick<Line, "booking"> }) {
-	const source = useT(sourceMessages);
-	return <span className="whitespace-nowrap">{booking ? (booking.sourceMedia ?? source(booking.source)) : "—"}</span>;
+/** なぜ対応が必要か。種別ごとに 1 文 */
+function useReasons({ attention, entries, booking }: Line, { state, nowMs, today }: Shared): string[] {
+	const t = useT(homeMessages);
+	const inbox = useT(inboxMessages);
+	const textOf = useEntryText();
+	const guestLabel = useGuestLabel();
+	const locale = useLocale();
+	const { store } = useStore();
+	if (!attention) return [];
+	const expires = booking?.requestExpiresMs;
+	return attention.kinds.flatMap((kind): string | string[] => {
+		const received = entries.filter((entry) => kindOf(entry) === kind);
+		if (kind === "request") {
+			if (!expires) return [];
+			return expires <= nowMs
+				? inbox("replyOver")
+				: inbox("replyBy", { time: formatMoment(expires, today, store, locale) });
+		}
+		if (received.length > 0) return received.flatMap((entry) => textOf(entry) ?? []);
+		if (kind === "occupied" && attention.seated) {
+			const { row, tableId } = attention.seated;
+			return t("occupiedBy", {
+				table: state.tables[tableId]?.name ?? "",
+				name: guestLabel(row),
+				end: formatTime(row.endMs, store.timeZone, store.dayEndHour),
+			});
+		}
+		if (kind === "late") return t("lateReason");
+		if (kind === "unassigned") return t("unassignedReason");
+		if (kind === "reseated") return t("reseatedCount", { n: attention.count ?? 0 });
+		return [];
+	});
 }
 
-/** 種別ごとに、次に行う操作を 1 つだけ出す */
+function Source({ line: { booking, entries } }: { line: Pick<Line, "booking" | "entries"> }) {
+	const source = useT(sourceMessages);
+	const media = entries[0]?.payload.media;
+	return (
+		<span className="whitespace-nowrap">
+			{booking ? (booking.sourceMedia ?? source(booking.source)) : typeof media === "string" ? media : "—"}
+		</span>
+	);
+}
+
+/** 種別ごとに、次に行う操作を 1 つだけ出す。ボタンの幅は、どの行も同じにする */
 function Action({ line, state, today }: { line: Line; state: LedgerState; today: string }) {
 	const t = useT(homeMessages);
 	const { store, can } = useStore();
 	const guestLabel = useGuestLabel();
 	const ledger = useLedger();
-	const { attention, booking } = line;
+	const { attention, booking, entries } = line;
 	const { run } = useLedgerActions(state.serviceDate);
 	const { answer, isAnswering } = useAnswer(booking?.serviceDate ?? today);
 	const root = `/app/${store.id}`;
-	const kind = attention?.kind;
+	const kind = attention?.kinds[0];
+	const [entry] = entries;
 	const canWrite = can("reservation:write");
 	const canSeat = can("seating:write");
 	const reservation = booking && `${root}/reservations/${booking.id}?date=${booking.serviceDate}`;
 	const inLedger = booking && `${root}/ledger?date=${booking.serviceDate}&r=${booking.id}`;
+	const phone = can("guest:read_contact") ? booking?.guestPhoneE164 : null;
 
 	if (kind === "request" && booking && canWrite) {
 		return (
@@ -392,7 +482,7 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 				label={t("answering")}
 				align="end"
 				trigger={
-					<Button size="s" isBusy={isAnswering} className={ROW_BUTTON}>
+					<Button size="s" isBusy={isAnswering} className={cx(ROW_BUTTON, FULL)}>
 						{t("answer")}
 						<ChevronDown aria-hidden className="-mr-0.5 size-3.5 text-ink-3" />
 					</Button>
@@ -410,39 +500,58 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 	}
 	if (booking && (kind === "late" || !kind)) {
 		const seat: LedgerCommand = { type: "reservation.action", id: booking.id, action: "seat" };
-		const canSeatNow = canWrite && booking.serviceDate === today && ledger.preview(seat, state.serviceDate).ok;
-		const phone = kind === "late" && can("guest:read_contact") ? booking.guestPhoneE164 : null;
+		const isToday = canWrite && booking.serviceDate === today;
+		// 来店予定の表では、いま着席できる予約にだけ操作を出す。未到着の行は、できない理由を押したときに表示する
+		if (!isToday || (!kind && !ledger.preview(seat, state.serviceDate).ok)) {
+			return <RowLink to={reservation!}>{t("open")}</RowLink>;
+		}
+		const press = () => void run(seat, { done: t("seated", { name: guestLabel(booking) }) });
 		return (
-			<span className="flex items-center justify-end gap-1.5">
-				{phone && <Call phone={phone} name={guestLabel(booking)} />}
-				{canSeatNow ? (
-					<Button
-						size="s"
-						className={ROW_BUTTON}
-						onClick={() => void run(seat, { done: t("seated", { name: guestLabel(booking) }) })}>
-						{t("seat")}
-					</Button>
-				) : (
-					<RowLink to={reservation!}>{t("check")}</RowLink>
-				)}
+			<span className={cx("flex gap-1.5", FULL)}>
+				{kind && phone && <Call phone={phone} name={guestLabel(booking)} />}
+				<Button size="s" className={cx(ROW_BUTTON, "flex-1 px-1.5!")} onClick={press}>
+					{t("seat")}
+				</Button>
 			</span>
 		);
 	}
 	if (inLedger && canSeat && kind === "unassigned") return <RowLink to={inLedger}>{t("pickTable")}</RowLink>;
-	if (inLedger && canSeat && (kind === "occupied" || kind === "overlap")) {
+	if (inLedger && canSeat && (kind === "occupied" || kind === "overlap" || kind === "blocked")) {
 		return <RowLink to={inLedger}>{t("changeTable")}</RowLink>;
 	}
-	if (kind === "reseated" || kind === "freeze_confirm") {
-		const date = String(attention?.item?.payload.serviceDate ?? state.serviceDate);
-		return <RowLink to={`${root}/seating?date=${date}`}>{t("checkSeating")}</RowLink>;
+	if (kind === "delivery_failed" && phone) {
+		return (
+			<a href={`tel:${phone}`} aria-label={t("call", { name: guestLabel(booking!) })} className={cx(CALL, FULL)}>
+				<Phone aria-hidden className="size-3.5 text-ink-2" />
+				{t("callShort")}
+			</a>
+		);
 	}
-	return <RowLink to={attention?.item ? `${root}/inbox` : (reservation ?? `${root}/inbox`)}>{t("check")}</RowLink>;
+	if (kind === "unregistered" && canWrite)
+		return <RowLink to={registerPath(store.id, entry, store)}>{t("register")}</RowLink>;
+	if (kind === "payment" && reservation) return <RowLink to={reservation}>{t("checkFee")}</RowLink>;
+	if (kind === "reseated" || kind === "freeze_confirm") {
+		return (
+			<RowLink to={`${root}/seating?date=${String(entry?.payload.serviceDate ?? state.serviceDate)}`}>
+				{t("checkSeating")}
+			</RowLink>
+		);
+	}
+	return (
+		<RowLink to={entry ? `${root}/inbox?item=${entry.id}` : (reservation ?? `${root}/inbox`)}>{t("check")}</RowLink>
+	);
 }
 
 /** 表の行に置くボタン。見た目は 30px、押せる範囲は上下に広げて 44px にする */
 const ROW_BUTTON = "relative after:absolute after:-inset-x-0.5 after:-inset-y-[7px]";
+const CALL = cx(
+	ROW_BUTTON,
+	"inline-flex min-h-control-s items-center justify-center gap-1.5 rounded-m border border-line-btn bg-surface text-sub font-semibold text-ink hover-fine:border-line-input hover-fine:bg-quiet",
+);
+/** 操作の列の幅。最も長い «台帳に登録する» が入る */
+const FULL = "w-[112px] px-1.5!";
 const RowLink = ({ to, children }: { to: string; children: string }) => (
-	<LinkButton to={to} size="s" className={ROW_BUTTON}>
+	<LinkButton to={to} size="s" className={cx(ROW_BUTTON, FULL)}>
 		{children}
 	</LinkButton>
 );
@@ -450,13 +559,7 @@ const RowLink = ({ to, children }: { to: string; children: string }) => (
 function Call({ phone, name }: { phone: string; name: string }) {
 	const t = useT(homeMessages);
 	return (
-		<a
-			href={`tel:${phone}`}
-			aria-label={t("call", { name })}
-			className={cx(
-				ROW_BUTTON,
-				"inline-flex min-h-control-s w-control-s items-center justify-center rounded-m border border-line-btn bg-surface hover-fine:border-line-input hover-fine:bg-quiet",
-			)}>
+		<a href={`tel:${phone}`} aria-label={t("call", { name })} className={cx(CALL, "w-control-s shrink-0")}>
 			<Phone aria-hidden className="size-4 text-ink-2" />
 		</a>
 	);

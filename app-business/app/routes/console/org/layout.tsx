@@ -4,7 +4,7 @@ import { useT } from "../../../lib/i18n";
 import { useMe } from "../../../lib/store";
 import { navMessages, permissionMessages } from "../../../nav/messages";
 import { findScreen } from "../../../nav/screens";
-import { AccountFrame, useLastStore } from "../../../shell/AccountFrame";
+import { useLastStore } from "../../../shell/AccountFrame";
 import { frameOf } from "../../../shell/StoreShell";
 import { ErrorState, NoPermission, PageFrameContext, SkeletonRows } from "../../../ui";
 
@@ -17,11 +17,9 @@ export default function OrgLayout() {
 	const store = useLastStore();
 	if (!me.data) {
 		return (
-			<AccountFrame hasNav>
-				<div className="p-gutter">
-					{me.error ? <ErrorState error={me.error} onRetry={() => void me.refetch()} /> : <SkeletonRows />}
-				</div>
-			</AccountFrame>
+			<div className="p-gutter">
+				{me.error ? <ErrorState error={me.error} onRetry={() => void me.refetch()} /> : <SkeletonRows />}
+			</div>
 		);
 	}
 	// 会社が 2 つある人は、どちらかでできれば開ける。どの会社の分かは画面の中で選ぶ
@@ -32,10 +30,8 @@ export default function OrgLayout() {
 	const access = { can, isSharedDevice: false, isDemo: false };
 	const root = store ? `/app/${store.id}` : "/app";
 	return (
-		<AccountFrame hasNav>
-			<PageFrameContext value={screen ? frameOf({ screen, access, t, root, storeId: store?.id ?? "" }) : null}>
-				{isAllowed ? <Outlet /> : <NoPermission permissionLabel={permission(screen!.permission!)} />}
-			</PageFrameContext>
-		</AccountFrame>
+		<PageFrameContext value={screen ? frameOf({ screen, access, t, root, storeId: store?.id ?? "" }) : null}>
+			{isAllowed ? <Outlet /> : <NoPermission permissionLabel={permission(screen!.permission!)} />}
+		</PageFrameContext>
 	);
 }

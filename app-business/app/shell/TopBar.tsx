@@ -65,7 +65,7 @@ export function TopBar({
 					<ReceptionMenu />
 					{attention !== null && (
 						<Link
-							to={root}
+							to={`${root}/inbox`}
 							data-testid="attention-count"
 							className={cx(
 								"inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 text-note whitespace-nowrap hover-fine:bg-surface-2 max-md:hidden",
@@ -220,7 +220,7 @@ export function AccountMenu() {
 	];
 	// 担当者の名前の 1 文字目と役割。共用端末では、操作する担当者の名前が隣に出ている
 	const roleName = store?.role && !isDemo && !store.isSharedDevice ? roles(store.role) : null;
-	const initial = store?.isSharedDevice ? undefined : (store?.actor.name ?? me.data?.user.name)?.trim().charAt(0);
+	const initial = store?.isSharedDevice ? undefined : (me.data?.user.name ?? store?.actor.name)?.trim().charAt(0);
 	const trigger = (
 		<button
 			type="button"

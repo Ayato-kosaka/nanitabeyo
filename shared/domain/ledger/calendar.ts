@@ -47,16 +47,10 @@ export type CalendarSource = {
 /** «入っている予約» に数えるか。客が入力している途中の仮押さえは、席は塞ぐが予約ではない */
 export const isBooked = (status: ReservationStatus) => status !== "hold" && (isOccupying(status) || status === "left");
 
-export function calendarDay(source: CalendarSource): CalendarDay {
-	const { serviceDate, timeZone, tables } = source;
-	const rows = source.reservations.filter((r) => isBooked(r.status));
-	const sum = (list: typeof rows) => ({
-		groups: list.length,
-		covers: list.reduce((total, r) => total + r.partySize, 0),
-	});
+/** ある時刻に空いている卓の数を数える */
+function freeCounter({ tables, ...source }: Pick<CalendarSource, "tables" | "occupied">) {
 	const known = new Map(tables.map((table) => [table.id, table]));
 	const occupied = source.occupied.filter((use) => known.has(use.tableId));
-
 	const freeAt = (ms: number) => {
 		const used = new Map<string, number>();
 		for (const use of occupied) {
@@ -68,7 +62,22 @@ export function calendarDay(source: CalendarSource): CalendarDay {
 		}
 		return tables.filter((table) => (used.get(table.id) ?? 0) < table.maxParty).length;
 	};
+	/** その時間内で最も少ない数。数が減るのは、卓を使い始める時刻だけ */
+	const fewestFree = (startMs: number, endMs: number) => {
+		const starts = occupied.map((use) => use.startMs).filter((ms) => ms > startMs && ms < endMs);
+		return Math.min(...[...new Set([startMs, ...starts])].map(freeAt));
+	};
+	return { fewestFree };
+}
 
+export function calendarDay(source: CalendarSource): CalendarDay {
+	const { serviceDate, timeZone, tables } = source;
+	const rows = source.reservations.filter((r) => isBooked(r.status));
+	const sum = (list: typeof rows) => ({
+		groups: list.length,
+		covers: list.reduce((total, r) => total + r.partySize, 0),
+	});
+	const { fewestFree } = freeCounter(source);
 	const periods = periodsFor(source.periods, serviceDate, source.overrides, {
 		isHoliday: source.isHoliday,
 		rule: source.holidayRule,
@@ -78,12 +87,11 @@ export function calendarDay(source: CalendarSource): CalendarDay {
 		// 営業時間の前から入れた予約も、近いほうの時間帯に数える（合計と合わなくなるため）
 		const nextMs = all[index + 1] ? toInstant(serviceDate, all[index + 1]!.startMinute, timeZone).getTime() : Infinity;
 		const own = rows.filter((r) => (index === 0 || r.startMs >= startMs) && r.startMs < nextMs);
-		const moments = [startMs, ...occupied.map((use) => use.startMs).filter((ms) => ms > startMs && ms < endMs)];
 		return {
 			id: period.id,
 			name: period.name,
 			...sum(own),
-			freeTables: Math.min(...[...new Set(moments)].map(freeAt)),
+			freeTables: fewestFree(startMs, endMs),
 		};
 	});
 	return {
@@ -95,31 +103,36 @@ export function calendarDay(source: CalendarSource): CalendarDay {
 	};
 }
 
+const activeTables = (state: LedgerState) => Object.values(state.tables).filter((table) => table.isActive);
+/** 開いている 1 日の、卓を使っている時間 */
+const occupiedOf = (state: LedgerState): CalendarSource["occupied"] => [
+	...Object.values(state.reservations)
+		.filter((r) => isOccupying(r.status))
+		.flatMap((r) => (state.seats[r.id] ?? []).map((seat) => ({ ...seat, partySize: r.partySize }))),
+	...Object.values(state.blocks).flatMap((block) =>
+		(block.tableId === null ? activeTables(state).map((table) => table.id) : [block.tableId]).map((tableId) => ({
+			tableId,
+			startMs: block.startMs,
+			endMs: block.endMs,
+			partySize: null,
+		})),
+	),
+];
+
 /** 開いている 1 日から同じ形を作る */
-export function calendarDayOf(state: LedgerState): CalendarDay {
-	const tables = Object.values(state.tables).filter((table) => table.isActive);
-	const reservations = Object.values(state.reservations);
-	return calendarDay({
+export const calendarDayOf = (state: LedgerState): CalendarDay =>
+	calendarDay({
 		serviceDate: state.serviceDate,
 		timeZone: state.timeZone,
 		isHoliday: state.isHoliday,
 		holidayRule: state.settings.holidayRule,
 		periods: state.periods,
 		overrides: state.overrides,
-		tables,
-		reservations: reservations.filter((r) => r.serviceDate === state.serviceDate),
-		occupied: [
-			...reservations
-				.filter((r) => isOccupying(r.status))
-				.flatMap((r) => (state.seats[r.id] ?? []).map((seat) => ({ ...seat, partySize: r.partySize }))),
-			...Object.values(state.blocks).flatMap((block) =>
-				(block.tableId === null ? tables.map((table) => table.id) : [block.tableId]).map((tableId) => ({
-					tableId,
-					startMs: block.startMs,
-					endMs: block.endMs,
-					partySize: null,
-				})),
-			),
-		],
+		tables: activeTables(state),
+		reservations: Object.values(state.reservations).filter((r) => r.serviceDate === state.serviceDate),
+		occupied: occupiedOf(state),
 	});
-}
+
+/** 開いている 1 日の、時間帯ごとに最も少ない空席の卓の数 */
+export const fewestFreeOf = (state: LedgerState) =>
+	freeCounter({ tables: activeTables(state), occupied: occupiedOf(state) }).fewestFree;

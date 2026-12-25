@@ -92,7 +92,6 @@ export const navMessages = defineMessages(
 		attention: "要対応 {n}件",
 		attentionNone: "要対応 0件",
 		// 店舗の切り替えで、ほかの店舗に出す。受付管理の件数だけで、台帳から計算する未配席・未到着は含めない
-		inboxCount: "受付管理 {n}件",
 		searchGuests: "顧客の検索",
 		searchGuestsHint: "お名前・電話番号で顧客を検索",
 		skipToContent: "本文へ移動",
@@ -176,7 +175,6 @@ export const navMessages = defineMessages(
 		service: "Store console",
 		attention: "{n} to do",
 		attentionNone: "0 to do",
-		inboxCount: "Inbox {n}",
 		searchGuests: "Guest search",
 		searchGuestsHint: "Search guests by name or phone",
 		help: "Help",

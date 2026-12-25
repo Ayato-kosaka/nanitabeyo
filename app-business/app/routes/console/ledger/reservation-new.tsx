@@ -14,8 +14,11 @@ export default function ReservationNewScreen() {
 	const [params] = useSearchParams();
 	// 途中で ?date= が変わっても、打った内容を捨てない
 	const [preset] = useState(() => {
-		const at = params.get("at");
-		return { date, tableId: params.get("table"), minute: at && /^\d+$/.test(at) ? Number(at) : null };
+		const numberIn = (name: string) => {
+			const value = params.get(name);
+			return value && /^\d{1,4}$/.test(value) ? Number(value) : null;
+		};
+		return { date, tableId: params.get("table"), minute: numberIn("at"), partySize: numberIn("party") };
 	});
 	const booking = useNewBooking(preset);
 	const open = (id: string) => void navigate(`/app/${store.id}/ledger?date=${booking.date}&r=${id}`, { replace: true });

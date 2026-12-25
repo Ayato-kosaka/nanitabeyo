@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { Me, StoreStatus, StoreSummary } from '@shared/contracts/identity';
-import { INBOX_NOTICE_KINDS } from '@shared/domain/ledger/types';
 import {
   BUSINESS_PERMISSIONS,
   highestRole,
@@ -9,9 +8,11 @@ import {
   resolvePermissions,
   type RolePermissionOverride,
 } from '@shared/domain/permissions';
+import { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type StoreContext } from '../../../core/business';
 import type { BusinessRequest } from '../../../core/business/access.rule';
 import { openFeatures } from '../../../core/business/access.repository';
+import { attentionCount } from '../../../core/ledger';
 
 type Context = NonNullable<BusinessRequest['business']>;
 
@@ -160,9 +161,7 @@ export class MeService {
       SELECT s.id, COALESCE(s.display_name, r.name) AS name, s.organization_id, s.status,
         s.verification_status, s.is_demo, s.timezone,
         COALESCE(b.day_end_hour, 29) AS day_end_hour,
-        (SELECT count(*)::int FROM booking.inbox_items i
-           WHERE i.store_id = s.id AND i.status = 'open'
-             AND i.kind <> ALL(${[...INBOX_NOTICE_KINDS]})) AS open_inbox_count,
+        ${attentionCount(Prisma.sql`s.id`)} AS open_inbox_count,
         ARRAY(SELECT g.group_id FROM business.store_group_members g WHERE g.store_id = s.id) AS group_ids,
         COALESCE((SELECT json_agg(json_build_object('flag', f.flag, 'enabled', f.enabled))
            FROM business.feature_flags f

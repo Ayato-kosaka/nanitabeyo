@@ -7,14 +7,11 @@ import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { navMessages } from "../nav/messages";
 import { NavIcon } from "../nav/NavIcon";
-import { screenPath, visibleSections, type Access, type Section } from "../nav/screens";
+import { screenPath, visibleSections, type Section } from "../nav/screens";
 import { ListRow, Sheet } from "../ui";
 
 export type NavCounts = Partial<Record<Section["key"], number>>;
 export type NavItem = { section: Section; to: string };
-
-export const navItemsOf = (access: Access, storeId: string): NavItem[] =>
-	visibleSections(access).map(({ section, screen }) => ({ section, to: screenPath(screen, storeId) }));
 
 const cut = (value: number) => (value > 99 ? "99+" : value);
 
@@ -103,6 +100,7 @@ function NavList({
 }: Required<Pick<RailProps, "items" | "activeSection" | "counts" | "hasHelp">> & { isWide: boolean }) {
 	const t = useT(navMessages);
 	const help = useHelpLink();
+	const { pathname } = useLocation();
 	const groups = items.reduce<NavItem[][]>((all, item) => {
 		const last = all.at(-1);
 		if (last?.[0]?.section.group === item.section.group) last.push(item);
@@ -145,7 +143,13 @@ function NavList({
 			</div>
 			{hasHelp && (
 				<div className={cx("shrink-0 border-t border-nav-line", isWide ? "pt-2" : "pt-1")}>
-					<NavLinkItem {...help} icon="help" label={t(isWide ? "contact" : "help")} isActive={false} isWide={isWide} />
+					<NavLinkItem
+						{...help}
+						icon="help"
+						label={t(isWide ? "contact" : "help")}
+						isActive={pathname === help.to}
+						isWide={isWide}
+					/>
 				</div>
 			)}
 		</>
@@ -263,7 +267,8 @@ export function PhoneNav({
 			{bar.slice(0, 2).map(tab)}
 			{addTo && (
 				<Link to={addTo} className={cx(cell, "font-bold text-ink-strong")}>
-					<span className="flex h-7 w-10 items-center justify-center rounded-m bg-cta text-on-cta">
+					{/* 地の高さ 28px のうち 8px は上下にはみ出させ、文字の位置をほかの項目とそろえる */}
+					<span className="-my-1 flex h-7 w-10 items-center justify-center rounded-m bg-cta text-on-cta">
 						<Plus aria-hidden className="size-5" strokeWidth={2.5} />
 					</span>
 					{t("addReservation")}
@@ -306,5 +311,6 @@ export function PhoneNav({
 /** 店舗の画面で使う項目 */
 export function useNavItems(): NavItem[] {
 	const { store, can, isSharedDevice, isDemo } = useStore();
-	return navItemsOf({ can, isSharedDevice, isDemo, features: store.features }, store.id);
+	const access = { can, isSharedDevice, isDemo, features: store.features };
+	return visibleSections(access).map(({ section, screen }) => ({ section, to: screenPath(screen, store.id) }));
 }

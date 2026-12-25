@@ -4,13 +4,17 @@ import { addDays } from '@shared/domain/serviceDate';
 import { Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 import type { LedgerRepository } from '../../../core/ledger';
-import { BOOKED, recordedFrom } from './report-queries';
+import { recordedFrom } from './report-queries';
 import { readCalendar } from './store-calendar';
 import { dateSql, type StoreDay } from './store-day';
 
 const { sql } = Prisma;
 /** «いつもの数» を出すのに使う週の数 */
 const USUAL_WEEKS = 4;
+
+/** 台帳と同じ数え方。承認待ちを含み、お客様が入力している途中の仮予約と、無断キャンセルになった今週の予約を含まない */
+const COUNTED = sql`res.status NOT IN ('hold', 'deleted') AND res.source <> 'walk_in'
+  AND res.cancel_reason IS DISTINCT FROM 'hold_expired' AND (wks.back > 0 OR res.status <> 'no_show')`;
 
 /**
  * 今日からの 7 日の予約と、過去 4 週の «同じ時点で入っていた予約» の平均。
@@ -35,8 +39,8 @@ export async function readUpcoming(
       CROSS JOIN generate_series(0, ${USUAL_WEEKS}::int) AS wks(back)
       LEFT JOIN booking.reservations res ON res.store_id = ${storeId}::uuid
         AND res.service_date = cal.day::date - wks.back * 7
-        AND ${BOOKED} AND res.source <> 'walk_in'
-        AND res.confirmed_at <= ${now} - make_interval(days => wks.back * 7)
+        AND ${COUNTED}
+        AND res.created_at <= ${now} - make_interval(days => wks.back * 7)
         AND (res.cancelled_at IS NULL OR res.cancelled_at > ${now} - make_interval(days => wks.back * 7))
       GROUP BY cal.day ORDER BY cal.day`,
     readCalendar(db, ledger, storeId, [

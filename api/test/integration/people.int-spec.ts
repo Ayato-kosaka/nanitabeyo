@@ -729,7 +729,8 @@ describe('安全・端末・名簿', () => {
         groupCount: 1,
         coverCount: 3,
         upcomingCount: 1,
-        unassignedCount: 1,
+        // 受付管理の項目が無くても、未配席の予約は要対応として数える
+        openInboxCount: 1,
         webReception: 'paused',
       }),
     ]);

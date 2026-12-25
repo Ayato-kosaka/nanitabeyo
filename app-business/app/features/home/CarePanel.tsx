@@ -16,11 +16,18 @@ export function CarePanel({ state, rows }: { state: LedgerState; rows: readonly 
 	const shared = useT(ledgerMessages);
 	const guestLabel = useGuestLabel();
 	const { store } = useStore();
+	const kinds = [
+		{ kind: t("allergy"), n: rows.filter((row) => row.allergies.length > 0).length },
+		{ kind: t("occasion"), n: rows.filter((row) => row.occasion).length },
+		{ kind: t("privateHire"), n: rows.filter((row) => row.isPrivateHire).length },
+		{ kind: t("large"), n: rows.filter((row) => isLargeParty(row) && !row.isPrivateHire).length },
+		{ kind: t("memo"), n: rows.filter((row) => row.staffNote).length },
+	].filter(({ n }) => n > 0);
 	const all = `/app/${store.id}/ledger/list?date=${state.serviceDate}`;
 	return (
 		<Panel
 			title={t("care")}
-			description={t("careLead")}
+			description={kinds.map((one) => t("careKinds", one)).join("・")}
 			aside={<TextLink to={all}>{t("showAll")}</TextLink>}
 			footer={rows.length > SHOWN && t("careMore", { n: rows.length - SHOWN })}>
 			<List label={t("care")}>

@@ -53,20 +53,35 @@ export function Page({
 	return (
 		<div className="mx-auto flex min-h-full w-full max-w-[calc(1160px+2*var(--gutter))] flex-col px-gutter pt-[25px] pb-24 max-md:pt-3">
 			<Breadcrumb frame={frame} current={crumb ?? title} backTo={backTo} />
-			<header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-4 max-md:pb-3">
+			<header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 pb-4 max-md:pb-3">
 				{/* スマートフォンで操作のボタンが広いときは、題を縮めずにボタンを下へ送る */}
 				<div className="min-w-[min(100%,16rem)] flex-1">
 					<div className="flex items-center gap-2.5">
 						<h1 className="text-page leading-[36px] font-bold text-ink-strong max-md:leading-[30px]">{title}</h1>
 						{isDemo && <DemoBadge />}
 					</div>
-					{lead && <p className="mt-[3px] max-w-[72ch] text-data text-ink-3">{lead}</p>}
+					{(lead || updated) && (
+						<p className={cx("mt-[3px] max-w-[72ch] text-data text-ink-3", !lead && "md:hidden")}>
+							{lead}
+							{/* スマートフォンでは、操作のボタンの下に 1 行を足さず、説明文の末尾に書く */}
+							{updated && (
+								<span className="text-sub whitespace-nowrap md:hidden">
+									{lead && " "}
+									{t("updated")} {updated}
+								</span>
+							)}
+						</p>
+					)}
 				</div>
 				{(actions || updated) && (
-					<div className="flex max-w-full flex-col items-end gap-1.5 max-md:w-full max-md:items-start">
+					<div
+						className={cx(
+							"flex max-w-full flex-col items-end gap-1.5 max-md:w-full max-md:items-stretch",
+							!actions && "max-md:hidden",
+						)}>
 						{actions && <div className="flex max-w-full flex-wrap items-start gap-2">{actions}</div>}
 						{updated && (
-							<p className="text-sub whitespace-nowrap text-ink-3">
+							<p className="text-sub whitespace-nowrap text-ink-3 max-md:hidden">
 								{t("updated")} <span className="text-ink-2">{updated}</span>
 							</p>
 						)}

@@ -74,7 +74,6 @@ const today = (kind: OrgKind): StoreToday[] =>
 		groupCount: [28, 0, 312][index]!,
 		coverCount: [84, 0, 1048][index]!,
 		upcomingCount: [12, 0, 140][index]!,
-		unassignedCount: [0, 0, 6][index]!,
 		openInboxCount: [3, 0, 14][index]!,
 		webReception: (["on", "off", "paused"] as const)[index]!,
 		webPausedUntil: index === 2 ? new Date(NOW + 90 * 60_000).toISOString() : null,

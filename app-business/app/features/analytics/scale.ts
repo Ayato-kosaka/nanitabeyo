@@ -9,8 +9,11 @@ export function niceStep(value: number, steps: readonly number[] = STEPS): numbe
 	return (steps.find((step) => step * power >= value) ?? 10) * power;
 }
 
-/** 0 から始まる目盛り。4・5・3 分割のうち、上の余りがいちばん小さいもの。件数は整数で刻む */
-export function ticksOf(max: number, isInteger: boolean): number[] {
+/** 最大の棒が目盛りの上端に接すると、値の表示と目盛線が重なる。上に 1 割の余白を残す */
+const HEADROOM = 0.9;
+/** 0 から始まる目盛り。4・5・3 分割のうち、上の余りがいちばん小さいもの。件数は整数で刻み、割合は 100 で止める */
+export function ticksOf(peak: number, isInteger: boolean): number[] {
+	const max = isInteger ? peak / HEADROOM : Math.max(peak, Math.min(peak / HEADROOM, 100));
 	let best: { step: number; top: number } | null = null;
 	for (const count of [4, 5, 3]) {
 		const step = isInteger ? Math.max(1, Math.ceil(niceStep(max / count))) : niceStep(max / count);

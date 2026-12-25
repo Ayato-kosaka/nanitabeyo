@@ -13,7 +13,7 @@ export const couponMessages = defineMessages(
 		notShownTitle: "クーポンはお客様に表示されていません",
 		notShownBody: "店舗の本人確認が完了し、店舗が公開されると表示されます。",
 		toVerify: "本人確認を開く",
-		webClosedTitle: "ネット予約の停止中は、クーポンは表示されません",
+		webClosedTitle: "ネット予約の受付停止中は、クーポンは表示されません",
 		webClosedBody: "クーポンは予約時に選択するため、ネット予約の受付を再開すると表示されます。",
 		toReception: "ネット予約の受付設定を開く",
 		active: "公開中",

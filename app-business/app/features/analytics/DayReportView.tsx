@@ -1,5 +1,6 @@
 import type { Breakdown, DayReport } from "@shared/contracts/analytics";
 import { VISIT_METRICS } from "@shared/domain/analytics";
+import { isServiceDate } from "@shared/domain/serviceDate";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
@@ -44,7 +45,6 @@ const WITH_SALES = ["people", "groups", "sales", "spend"] as const;
 const WITHOUT_SALES = ["people", "groups", "booked", "noShowRate"] as const;
 const METRICS = [...WITH_SALES, "booked", "noShowRate"] as const;
 type Metric = (typeof METRICS)[number];
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** #2242 日報。その日の締めの確認 → 翌営業日の準備 → 内訳と連絡事項、の順に置く */
 export function DayReportView() {
@@ -59,7 +59,7 @@ export function DayReportView() {
 	const wanted = params.get("date") ?? "";
 	const compare = compareFrom(params);
 	const query = useReport<DayReport>("day", {
-		date: DATE.test(wanted) && wanted <= today ? wanted : null,
+		date: isServiceDate(wanted) && wanted <= today ? wanted : null,
 		compare,
 	});
 	const report = query.data;
@@ -70,7 +70,7 @@ export function DayReportView() {
 	const ids: readonly Metric[] = can("analytics:read_sales") ? WITH_SALES : WITHOUT_SALES;
 	const chosen = pick("metric", METRICS, "people");
 	const metric = ids.includes(chosen) ? chosen : "people";
-	const date = report?.date ?? (DATE.test(wanted) ? wanted : today);
+	const date = report?.date ?? (isServiceDate(wanted) ? wanted : today);
 	const names: Record<CompareChoice, string> = {
 		previous: common("previousWeekday"),
 		last_year: common("lastYearWeekday"),
@@ -90,7 +90,12 @@ export function DayReportView() {
 	const chartHeight = 280 + Math.max(0, (report?.next.hours.length ?? 0) - 6) * 44;
 	const goTo = (next: string) => set({ date: next });
 	const points = report
-		? hourPoints(report, metric, (n) => common("hourShort", { n }), (n) => common("hour", { n }))
+		? hourPoints(
+				report,
+				metric,
+				(n) => common("hourShort", { n }),
+				(n) => common("hour", { n }),
+			)
 		: [];
 	const items = strip({
 		ids,
@@ -171,15 +176,17 @@ export function DayReportView() {
 									<Advice
 										isBad
 										text={t("unsettled", { groups: figures.text("groups", report.unsettled.groups) })}
-										action={
-											<SmallLink to={list && `${list}?date=${report.date}`}>{t("unsettledGo")}</SmallLink>
-										}
+										action={<SmallLink to={list && `${list}?date=${report.date}`}>{t("unsettledGo")}</SmallLink>}
 									/>
 								)}
 							</ChartPanel>
 						</Panel>
 						<Panel title={t("next")} aside={<PanelLink to={ledger}>{common("openLedger")}</PanelLink>}>
-							<PanelBody>{body(8, (ready) => <NextDay next={ready.next} figures={figures} />)}</PanelBody>
+							<PanelBody>
+								{body(8, (ready) => (
+									<NextDay next={ready.next} figures={figures} />
+								))}
+							</PanelBody>
 						</Panel>
 					</Split>
 					<Thirds>
@@ -191,12 +198,20 @@ export function DayReportView() {
 							</PanelBody>
 						</Panel>
 						<Panel title={t("guests")}>
-							<PanelBody>{body(6, (ready) => <Guests report={ready} figures={figures} />)}</PanelBody>
+							<PanelBody>
+								{body(6, (ready) => (
+									<Guests report={ready} figures={figures} />
+								))}
+							</PanelBody>
 						</Panel>
 						<Panel
 							title={t("notes")}
 							aside={<PanelLink to={notes && `${notes}?date=${date}`}>{t("addNote")}</PanelLink>}>
-							<PanelBody>{body(4, (ready) => <Notes notes={ready.notes} />)}</PanelBody>
+							<PanelBody>
+								{body(4, (ready) => (
+									<Notes notes={ready.notes} />
+								))}
+							</PanelBody>
 						</Panel>
 					</Thirds>
 					{report && report.courses.length > 0 && (
@@ -231,7 +246,12 @@ export function DayReportView() {
 					items={items}
 					figures={figures}
 					pastName={past}
-					points={hourPoints(report, "people", (n) => common("hourShort", { n }), (n) => common("hour", { n }))}
+					points={hourPoints(
+						report,
+						"people",
+						(n) => common("hourShort", { n }),
+						(n) => common("hour", { n }),
+					)}
 				/>
 			)}
 		</>

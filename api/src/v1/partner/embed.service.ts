@@ -16,9 +16,8 @@ import {
   permissionsOfRole,
   type RolePermissionOverride,
 } from '@shared/domain/permissions';
-import { INBOX_NOTICE_KINDS } from '@shared/domain/ledger/types';
 import { addDays, toInstant, toServiceTime } from '@shared/domain/serviceDate';
-import type { Prisma } from '../../../../shared/prisma/client';
+import { Prisma } from '../../../../shared/prisma/client';
 import {
   type ActorContext,
   BusinessTransaction,
@@ -30,7 +29,7 @@ import {
 import { openFeatures } from '../../core/business/access.repository';
 import { hashSecret, newSecret } from '../../core/business/secrets';
 import { env } from '../../core/config/env';
-import { LedgerRepository } from '../../core/ledger';
+import { attentionCount, LedgerRepository } from '../../core/ledger';
 import {
   configOf,
   operatorName,
@@ -323,8 +322,7 @@ export class EmbedService {
         s.id AS store_id, COALESCE(s.display_name, rest.name) AS store_name, s.organization_id,
         o.name AS organization_name, s.restaurant_id, s.timezone, COALESCE(b.day_end_hour, 29) AS day_end_hour,
         s.status AS store_status, s.verification_status, s.is_demo,
-        (SELECT count(*)::int FROM booking.inbox_items i
-          WHERE i.store_id = s.id AND i.status = 'open' AND i.kind <> ALL(${[...INBOX_NOTICE_KINDS]})) AS open_inbox_count,
+        ${attentionCount(Prisma.sql`s.id`)} AS open_inbox_count,
         COALESCE((SELECT json_agg(json_build_object('role', p.role, 'permission', p.permission, 'allowed', p.allowed))
           FROM business.role_permission_overrides p WHERE p.organization_id = o.id), '[]'::json) AS overrides,
         COALESCE((SELECT json_agg(json_build_object('flag', f.flag, 'enabled', f.enabled))
