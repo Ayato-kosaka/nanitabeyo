@@ -12,7 +12,7 @@ import {
   myDishMapPinsCellSizeDegrees,
 } from './my-dishes.query';
 import { QueryMyDishesDto } from '@shared/v1/dto';
-import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-photos';
+import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-media';
 
 const USER_ID = '11111111-1111-1111-1111-111111111111';
 const normalize = (sql: string) => sql.replace(/\s+/g, ' ');

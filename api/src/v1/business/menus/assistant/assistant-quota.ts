@@ -24,10 +24,9 @@ export class AssistantQuota {
   async take(
     store: StoreContext,
     action:
-      | `menu.${'photo_read' | 'translated'}`
+      | `menu_item.${'photo_read' | 'translated'}`
       | `booking_memo.${'transcribed' | 'completed'}`,
     max: number,
-    targetId: string | null = null,
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${action}:${store.storeId}`}))`;
@@ -45,7 +44,6 @@ export class AssistantQuota {
         storeId: store.storeId,
         action,
         targetType: action.split('.')[0],
-        targetId,
       });
     });
   }

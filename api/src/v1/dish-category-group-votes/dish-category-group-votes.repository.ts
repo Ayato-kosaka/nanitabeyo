@@ -21,7 +21,7 @@ import {
   DishCategoryGroupVoteDishMediaSearchStatus,
   DishCategoryGroupVoteSearchContext,
 } from '@shared/v1/res';
-import { findUnlistedStorePhotoIds } from '../dish-media/store-photos';
+import { findUnlistedStoreMediaIds } from '../dish-media/store-media';
 import { pickWinnerCandidate } from './dish-category-group-votes.ranking';
 import {
   formatCompositeCursor,
@@ -236,7 +236,7 @@ export class DishCategoryGroupVotesRepository {
       where: { id: { in: [...new Set(dishMediaIds)] }, deleted_at: null },
       select: { id: true, owner_store_id: true },
     });
-    const unlisted = await findUnlistedStorePhotoIds(db, rows);
+    const unlisted = await findUnlistedStoreMediaIds(db, rows);
     const live = new Set(
       rows.filter((row) => !unlisted.has(row.id)).map((row) => row.id),
     );

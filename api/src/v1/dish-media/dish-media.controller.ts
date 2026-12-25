@@ -14,6 +14,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Res,
   UseGuards,
@@ -45,11 +46,13 @@ import {
   DeleteDishMediaResponse,
   QueryDishMediaByIdsResponse,
 } from '@shared/v1/res';
+import { type PostMenuItem, postMenuItemInput } from '@shared/contracts/dishes';
 
 // 横串 (Auth)
 import { AuthUserGuard, AuthAnonGuard } from '../../core/auth/auth.guard';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { RequestUser } from '../../core/auth/auth.types';
+import { ZodBody } from '../../core/business';
 
 // ドメイン Service
 import { DishMediaService } from './dish-media.service';
@@ -159,6 +162,21 @@ export class DishMediaController {
     @CurrentUser() user: RequestUser,
   ): Promise<DeleteDishMediaResponse> {
     return this.dishMediaService.deleteDishMedia(id, user.id);
+  }
+
+  /** #2246 投稿者が、自身の投稿の料理（店舗が登録したもの）を選択する */
+  @Put(':id/menu-item')
+  @UseGuards(AuthUserGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '投稿と店舗の料理の関連付け（投稿者本人のみ）' })
+  @ApiParam({ name: 'id', description: 'dish_media.id' })
+  async selectMenuItem(
+    @Param('id', ParseUUIDPipe) id: string,
+    @ZodBody(postMenuItemInput)
+    { menuItemId }: { menuItemId: string | null },
+    @CurrentUser() user: RequestUser,
+  ): Promise<PostMenuItem> {
+    return this.dishMediaService.selectMenuItem(id, user.id, menuItemId);
   }
 
   /* ------------------------------------------------------------------ */

@@ -1,0 +1,141 @@
+import { Injectable } from '@nestjs/common';
+import type { ItemPosts, itemPostsInput } from '@shared/contracts/menus';
+import type { z } from 'zod';
+import { Prisma } from '../../../../../shared/prisma/client';
+import {
+  type ActorContext,
+  AuditService,
+  BusinessTransaction,
+  notFound,
+  type StoreContext,
+  type Tx,
+} from '../../../core/business';
+import { linkByStore, unlinkByStore } from '../../dish-media/menu-item-links';
+import { personOf } from '../media/photos.service';
+import { assertLinked, recordLinks } from './post-links';
+import {
+  afterCursor,
+  POSTED_BY_SOMEONE,
+  VideosService,
+  writeCursor,
+} from './videos.service';
+
+type Item = { id: string; dish_category_id: string | null };
+
+/**
+ * #2246 料理と、お客様の投稿の関連付け（店舗の操作）。
+ *
+ * 【設計】候補は、料理の種類が同じこの店舗の投稿。店舗が取り消せるのは、店舗が行った関連付けだけ。
+ * 投稿者が選択した関連付けと、投稿の表示そのものは、店舗からは変更できない。
+ */
+@Injectable()
+export class ItemPostsService {
+  constructor(
+    private readonly transaction: BusinessTransaction,
+    private readonly videos: VideosService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(
+    store: StoreContext,
+    itemId: string,
+    { cursor, limit }: z.output<typeof itemPostsInput>,
+  ): Promise<ItemPosts> {
+    const db = this.transaction.db;
+    const item = await this.findItem(db, store, itemId);
+    if (!store.restaurantId || !item.dish_category_id)
+      return { linked: [], candidates: { items: [], nextCursor: null } };
+    const ofSameKind = Prisma.sql`
+      dish.restaurant_id = ${store.restaurantId}::uuid AND dish.category_id = ${item.dish_category_id}
+      AND ${POSTED_BY_SOMEONE}`;
+    const [linked, rows] = await Promise.all([
+      db.$queryRaw<{ id: string; kind: string; at: Date }[]>`
+        SELECT media.id, link.kind, link.created_at AS at
+        FROM restaurant_menu_item_media link
+        JOIN dish_media media ON media.id = link.dish_media_id
+        JOIN dishes dish ON dish.id = media.dish_id
+        WHERE link.menu_item_id = ${itemId}::uuid AND link.kind IN ('store_post', 'author_post')
+          AND ${ofSameKind}
+        ORDER BY link.created_at DESC, media.id DESC`,
+      db.$queryRaw<{ id: string; at: Date }[]>`
+        SELECT media.id, date_trunc('milliseconds', media.created_at) AS at
+        FROM dish_media media JOIN dishes dish ON dish.id = media.dish_id
+        WHERE ${ofSameKind}
+          AND NOT EXISTS (SELECT 1 FROM restaurant_menu_item_media link
+            WHERE link.dish_media_id = media.id AND (link.menu_item_id = ${itemId}::uuid OR link.kind = 'author_post'))
+          ${afterCursor(cursor, Prisma.sql`media.created_at`, Prisma.sql`media.id`)}
+        ORDER BY at DESC, media.id DESC LIMIT ${limit + 1}`,
+    ]);
+    const page = rows.slice(0, limit);
+    const posts = await this.videos.posts(
+      [...linked, ...page].map((row) => row.id),
+    );
+    const last = page.at(-1);
+    return {
+      linked: linked.flatMap(({ id, kind, at }) => {
+        const post = posts.get(id);
+        return post
+          ? {
+              ...post,
+              linkedBy: kind === 'author_post' ? 'author' : 'store',
+              linkedMs: at.getTime(),
+            }
+          : [];
+      }),
+      candidates: {
+        items: page.flatMap((row) => posts.get(row.id) ?? []),
+        nextCursor:
+          rows.length > limit && last ? writeCursor(last.at, last.id) : null,
+      },
+    };
+  }
+
+  async link(
+    store: StoreContext,
+    actor: ActorContext,
+    itemId: string,
+    dishMediaId: string,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      const result = assertLinked(
+        await linkByStore(
+          tx,
+          { storeId: store.storeId, personId: personOf(actor) },
+          dishMediaId,
+          [itemId],
+        ),
+      );
+      await recordLinks(this.audit, tx, store, dishMediaId, result);
+    });
+  }
+
+  async unlink(
+    store: StoreContext,
+    itemId: string,
+    dishMediaId: string,
+  ): Promise<void> {
+    await this.transaction.run(async (tx) => {
+      await this.findItem(tx, store, itemId);
+      const unlinked = await unlinkByStore(tx, store.storeId, dishMediaId, {
+        only: itemId,
+      });
+      await recordLinks(this.audit, tx, store, dishMediaId, {
+        linked: [],
+        unlinked,
+      });
+    });
+  }
+
+  private async findItem(
+    tx: Tx,
+    store: StoreContext,
+    itemId: string,
+  ): Promise<Item> {
+    const item = await tx.restaurant_menu_items.findFirst({
+      where: { id: itemId, owner_store_id: store.storeId, deleted_at: null },
+      select: { id: true, dish_category_id: true },
+    });
+    if (!item) throw notFound('NOT_FOUND');
+    return item;
+  }
+}

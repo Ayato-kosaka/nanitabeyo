@@ -465,10 +465,6 @@ export class PageService {
   }
 
   private async readExtra(tx: Tx, store: StoreRow) {
-    const owned = {
-      restaurant_id: store.restaurantId ?? undefined,
-      owner_store_id: store.id,
-    };
     const [row, profile, photos, menus] = await Promise.all([
       tx.stores.findUniqueOrThrow({
         where: { id: store.id },
@@ -484,9 +480,15 @@ export class PageService {
           })
         : null,
       tx.dish_media.count({
+        where: {
+          owner_store_id: store.id,
+          media_type: 'image',
+          deleted_at: null,
+        },
+      }),
+      tx.restaurant_menu_items.count({
         where: { owner_store_id: store.id, deleted_at: null },
       }),
-      tx.restaurant_menus.count({ where: owned }),
     ]);
     return {
       infoConfirmedAt: row.info_confirmed_at,

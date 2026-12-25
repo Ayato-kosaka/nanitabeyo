@@ -2,7 +2,7 @@ import type { CloudTasksService } from '../../core/cloud-tasks/cloud-tasks.servi
 
 /**
  * 投稿の写真の縮小。`media_path` は画面いっぱいの表示用、`thumbnail_path` は一覧用で、どちらも 9:16。
- * 店舗が品目に付けた写真（menu-photos.service.ts）も同じ大きさにする。
+ * 店舗が料理に登録した写真（menu-media.service.ts）も同じ大きさにする。
  *
  * 【設計】DishMediaService のメソッドにしない。あちらは要求ごとに作られる（CDN のクッキーを扱うため）ので、
  * 注入した側のモジュールまで要求ごとに作られ、onModuleInit で行う登録が動かなくなる。

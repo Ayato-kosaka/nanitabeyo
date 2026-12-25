@@ -98,17 +98,16 @@ WITH
     ELSE COALESCE((SELECT MIN(rmim.sort_order) 
     FROM restaurant_menu_item_media rmim
     JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
-      AND rmi.deleted_at IS NULL
-      AND NOT rmi.is_hidden
-    JOIN restaurant_menus rm ON rm.id = rmi.menu_id
-      AND rm.owner_store_id = dm.owner_store_id
-      AND rm.is_published
-      AND rm.deleted_at IS NULL
-      AND (rm.valid_from IS NULL OR rm.valid_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-      AND (rm.valid_until IS NULL OR rm.valid_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-    JOIN restaurant_profiles rp ON rp.restaurant_id = rm.restaurant_id
-      AND rp.owner_store_id = rm.owner_store_id
-      AND rp.is_published
+      AND rmi.owner_store_id = dm.owner_store_id
+      AND 
+      rmi.is_published
+      AND rmi.dish_category_id IS NOT NULL
+      AND (rmi.listed_from IS NULL OR rmi.listed_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rmi.listed_until IS NULL OR rmi.listed_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND EXISTS (SELECT 1 FROM restaurant_profiles rp
+        WHERE rp.restaurant_id = rmi.restaurant_id
+          AND rp.owner_store_id = rmi.owner_store_id
+          AND rp.is_published)
     WHERE rmim.dish_media_id = dm.id), 0)
   END AS store_order
       FROM nearby_restaurants nr
@@ -143,17 +142,16 @@ WITH
     SELECT 1 
     FROM restaurant_menu_item_media rmim
     JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
-      AND rmi.deleted_at IS NULL
-      AND NOT rmi.is_hidden
-    JOIN restaurant_menus rm ON rm.id = rmi.menu_id
-      AND rm.owner_store_id = dm.owner_store_id
-      AND rm.is_published
-      AND rm.deleted_at IS NULL
-      AND (rm.valid_from IS NULL OR rm.valid_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-      AND (rm.valid_until IS NULL OR rm.valid_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
-    JOIN restaurant_profiles rp ON rp.restaurant_id = rm.restaurant_id
-      AND rp.owner_store_id = rm.owner_store_id
-      AND rp.is_published
+      AND rmi.owner_store_id = dm.owner_store_id
+      AND 
+      rmi.is_published
+      AND rmi.dish_category_id IS NOT NULL
+      AND (rmi.listed_from IS NULL OR rmi.listed_from <= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND (rmi.listed_until IS NULL OR rmi.listed_until >= ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
+      AND EXISTS (SELECT 1 FROM restaurant_profiles rp
+        WHERE rp.restaurant_id = rmi.restaurant_id
+          AND rp.owner_store_id = rmi.owner_store_id
+          AND rp.is_published)
     WHERE rmim.dish_media_id = dm.id
       AND rmi.is_available
       AND (rmi.sold_out_on IS NULL OR rmi.sold_out_on < ((now() AT TIME ZONE 'Asia/Tokyo') - interval '5 hours')::date)
@@ -220,7 +218,7 @@ WITH
         ar.impr_total, ar.view_total, ar.skip_total, ar.completion_total,
         ar.watch_ms_total, ar.save_total, ar.like_total, ar.open_map_total,
         dar.avg_rating,
-        /* #2247 表示回数は、同じ料理の店舗の写真をまとめて 1 件として数える
+        /* #2247 表示回数は、同じ料理の店舗の写真・動画をまとめて 1 件として数える
            （枚数を増やすほど、新着の枠と加点を取り続けられるのを防ぐ） */
         CASE
           WHEN fm.origin_rank = 1
@@ -285,10 +283,10 @@ WITH
         ) AS base_score
       FROM features f
     ),
-    /* ========== 店舗の写真を 1 つの料理につき 1 枚に絞る ==========
-       #2247 店舗の写真で、利用者と SNS の投稿の順位を変えない。
-       - 投稿がある料理では、店舗の写真を候補にしない
-       - 投稿が無い料理では、店舗の写真 1 枚だけを候補にし、外部から取り込んだ写真と入れ替える
+    /* ========== 店舗の写真・動画を 1 つの料理につき 1 枚に絞る ==========
+       #2247 店舗の写真・動画で、利用者と SNS の投稿の順位を変えない。
+       - 投稿がある料理では、店舗の写真・動画を候補にしない
+       - 投稿が無い料理では、店舗の写真・動画 1 枚だけを候補にし、外部から取り込んだ写真と入れ替える
 
        ⚠️ 置き場所は、バケット分けと件数の上限（pre_top_each）より前である。後で絞ると、
           写真を 100 枚以上登録した店舗が新着の枠を占有し、ほかの店舗の投稿が候補から消える。

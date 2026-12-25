@@ -9,30 +9,25 @@ import {
   Req,
 } from '@nestjs/common';
 import {
-  copyMenuInput,
+  type CategorySuggestion,
+  copyItemsInput,
   createItemsInput,
-  createMenuInput,
   createSectionInput,
   type DeletedItem,
-  deletedInput,
   type DishCategoryChoice,
   dishCategoryInput,
-  dishCategorySuggestionInput,
   type ItemsResult,
   layoutInput,
-  type MenuDetail,
-  type MenuList,
-  type MenuSummary,
-  orderInput,
-  publishMenuInput,
-  type PublishMenuResult,
+  type MenuCatalog,
   stockInput,
+  suggestCategoriesInput,
   updateItemsInput,
-  updateMenuInput,
   updateSectionInput,
 } from '@shared/contracts/menus';
 import {
   menuPhotoQuery,
+  menuVideoInput,
+  type MenuVideoUpload,
   type UploadedMenuPhoto,
 } from '@shared/contracts/storeMedia';
 import type { MenuSection } from '@shared/domain/menu';
@@ -48,179 +43,38 @@ import {
   ZodBody,
   ZodQuery,
 } from '../../../core/business';
+import { DishCategoryChoicesService } from './dish-category-choices.service';
 import { MenuItemsService } from './menu-items.service';
-import { MenuPhotosService } from './menu-photos.service';
-import { MenusService } from './menus.service';
+import { MenuMediaService } from './menu-media.service';
+import { MenuSectionsService } from './menu-sections.service';
 
+/** #2246 メニュー（店舗が登録する料理と、その見出し） */
 @Controller('v1/business/stores/:storeId')
 export class MenusController {
   constructor(
-    private readonly menus: MenusService,
     private readonly items: MenuItemsService,
-    private readonly photos: MenuPhotosService,
+    private readonly sections: MenuSectionsService,
+    private readonly media: MenuMediaService,
+    private readonly categories: DishCategoryChoicesService,
   ) {}
 
-  @Get('menus')
+  @Get('menu-items')
   @RequireBusinessPermission('menu:sold_out')
-  list(@CurrentStore() store: StoreContext): Promise<MenuList> {
-    return this.menus.list(store);
+  list(@CurrentStore() store: StoreContext): Promise<MenuCatalog> {
+    return this.items.list(store);
   }
 
-  @Post('menus')
-  @RequireBusinessPermission('menu:write')
-  create(
-    @CurrentStore() store: StoreContext,
-    @ZodBody(createMenuInput) input: z.output<typeof createMenuInput>,
-  ): Promise<MenuSummary> {
-    return this.menus.create(store, input);
-  }
-
-  @Put('menus/order')
-  @HttpCode(204)
-  @RequireBusinessPermission('menu:write')
-  reorder(
-    @CurrentStore() store: StoreContext,
-    @ZodBody(orderInput) { ids }: z.output<typeof orderInput>,
-  ): Promise<void> {
-    return this.menus.reorder(store, ids);
-  }
-
-  @Get('menus/:menuId')
-  @RequireBusinessPermission('menu:sold_out')
-  detail(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-  ): Promise<MenuDetail> {
-    return this.menus.detail(store, menuId);
-  }
-
-  @Patch('menus/:menuId')
-  @RequireBusinessPermission('menu:write')
-  update(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @ZodBody(updateMenuInput) input: z.output<typeof updateMenuInput>,
-  ): Promise<MenuSummary> {
-    return this.menus.update(store, menuId, input);
-  }
-
-  @Put('menus/:menuId/deleted')
-  @HttpCode(204)
-  @RequireBusinessPermission('menu:write')
-  setDeleted(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @ZodBody(deletedInput) { isDeleted }: z.output<typeof deletedInput>,
-  ): Promise<void> {
-    return this.menus.setDeleted(store, menuId, isDeleted);
-  }
-
-  @Post('menus/:menuId/copy')
-  @RequireBusinessPermission('menu:write')
-  copy(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @ZodBody(copyMenuInput) input: z.output<typeof copyMenuInput>,
-  ): Promise<MenuSummary> {
-    return this.menus.copy(store, menuId, input);
-  }
-
-  @Post('menus/:menuId/publish')
-  @HttpCode(200)
-  @RequireBusinessPermission('menu:write', { verifiedStoreOnly: true })
-  publish(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @ZodBody(publishMenuInput)
-    { publishAtMs }: z.output<typeof publishMenuInput>,
-  ): Promise<PublishMenuResult> {
-    return this.menus.publish(store, menuId, publishAtMs ?? null);
-  }
-
-  @Post('menus/:menuId/unpublish')
-  @HttpCode(200)
-  @RequireBusinessPermission('menu:write')
-  unpublish(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-  ): Promise<MenuSummary> {
-    return this.menus.unpublish(store, menuId);
-  }
-
-  @Put('menus/:menuId/layout')
-  @HttpCode(204)
-  @RequireBusinessPermission('menu:write')
-  layout(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @ZodBody(layoutInput) input: z.output<typeof layoutInput>,
-  ): Promise<void> {
-    return this.menus.layout(store, menuId, input);
-  }
-
-  @Post('menus/:menuId/sections')
-  @RequireBusinessPermission('menu:write')
-  createSection(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @ZodBody(createSectionInput) input: z.output<typeof createSectionInput>,
-  ): Promise<MenuSection> {
-    return this.menus.createSection(store, menuId, input);
-  }
-
-  @Patch('menus/:menuId/sections/:sectionId')
-  @RequireBusinessPermission('menu:write')
-  updateSection(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @IdParam('sectionId') sectionId: string,
-    @ZodBody(updateSectionInput) input: z.output<typeof updateSectionInput>,
-  ): Promise<MenuSection> {
-    return this.menus.updateSection(store, menuId, sectionId, input);
-  }
-
-  @Delete('menus/:menuId/sections/:sectionId')
-  @HttpCode(204)
-  @RequireBusinessPermission('menu:write')
-  removeSection(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-    @IdParam('sectionId') sectionId: string,
-  ): Promise<void> {
-    return this.menus.removeSection(store, menuId, sectionId);
-  }
-
-  /** 料理の写真を縦長に切り抜いて置く。品目の保存で `photos` に渡す */
-  @Post('media/menu-photos')
-  @RequireBusinessPermission('menu:write')
-  uploadPhoto(
-    @CurrentStore() store: StoreContext,
-    @ZodQuery(menuPhotoQuery) focal: z.output<typeof menuPhotoQuery>,
-    @Req() request: Request,
-  ): Promise<UploadedMenuPhoto> {
-    return this.photos.upload(store, focal, request);
-  }
-
-  @Post('menus/:menuId/items')
+  @Post('menu-items')
   @RequireBusinessPermission('menu:write')
   createItems(
     @CurrentStore() store: StoreContext,
     @CurrentActor() actor: ActorContext,
-    @IdParam('menuId') menuId: string,
     @ZodBody(createItemsInput) { items }: z.output<typeof createItemsInput>,
   ): Promise<ItemsResult> {
-    return this.items.create(store, actor, menuId, items);
+    return this.items.create(store, actor, items);
   }
 
-  @Get('menus/:menuId/deleted-items')
-  @RequireBusinessPermission('menu:write')
-  deletedItems(
-    @CurrentStore() store: StoreContext,
-    @IdParam('menuId') menuId: string,
-  ): Promise<DeletedItem[]> {
-    return this.menus.deletedItems(store, menuId);
-  }
-
+  /** 1 件の変更と、選択した料理の一括の変更（公開・掲載期間・価格・売り切れ・見出し・削除と復元） */
   @Patch('menu-items')
   @RequireBusinessPermission('menu:write')
   updateItems(
@@ -229,6 +83,22 @@ export class MenusController {
     @ZodBody(updateItemsInput) { items }: z.output<typeof updateItemsInput>,
   ): Promise<ItemsResult> {
     return this.items.update(store, actor, items);
+  }
+
+  @Get('menu-items/deleted')
+  @RequireBusinessPermission('menu:write')
+  deletedItems(@CurrentStore() store: StoreContext): Promise<DeletedItem[]> {
+    return this.items.deletedItems(store);
+  }
+
+  @Post('menu-items/copy')
+  @RequireBusinessPermission('menu:write')
+  copyItems(
+    @CurrentStore() store: StoreContext,
+    @CurrentActor() actor: ActorContext,
+    @ZodBody(copyItemsInput) { items }: z.output<typeof copyItemsInput>,
+  ): Promise<ItemsResult> {
+    return this.items.copy(store, actor, items);
   }
 
   @Post('menu-items/stock')
@@ -241,21 +111,86 @@ export class MenusController {
     return this.items.setStock(store, itemIds, state);
   }
 
+  /** 見出しの順番と、料理の見出し・順番 */
+  @Put('menu-items/layout')
+  @HttpCode(204)
+  @RequireBusinessPermission('menu:write')
+  layout(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(layoutInput) input: z.output<typeof layoutInput>,
+  ): Promise<void> {
+    return this.items.layout(store, input);
+  }
+
+  @Post('menu-sections')
+  @RequireBusinessPermission('menu:write')
+  createSection(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(createSectionInput) input: z.output<typeof createSectionInput>,
+  ): Promise<MenuSection> {
+    return this.sections.create(store, input);
+  }
+
+  @Patch('menu-sections/:sectionId')
+  @RequireBusinessPermission('menu:write')
+  updateSection(
+    @CurrentStore() store: StoreContext,
+    @IdParam('sectionId') sectionId: string,
+    @ZodBody(updateSectionInput) input: z.output<typeof updateSectionInput>,
+  ): Promise<MenuSection> {
+    return this.sections.update(store, sectionId, input);
+  }
+
+  /** 見出しだけを削除する。料理は見出しなしになる */
+  @Delete('menu-sections/:sectionId')
+  @HttpCode(204)
+  @RequireBusinessPermission('menu:write')
+  removeSection(
+    @CurrentStore() store: StoreContext,
+    @IdParam('sectionId') sectionId: string,
+  ): Promise<void> {
+    return this.sections.remove(store, sectionId);
+  }
+
+  /** 料理の写真を縦長に切り抜いて保存する。料理の登録で `media` に渡す */
+  @Post('media/menu-photos')
+  @RequireBusinessPermission('menu:write')
+  uploadPhoto(
+    @CurrentStore() store: StoreContext,
+    @ZodQuery(menuPhotoQuery) focal: z.output<typeof menuPhotoQuery>,
+    @Req() request: Request,
+  ): Promise<UploadedMenuPhoto> {
+    return this.media.upload(store, focal, request);
+  }
+
+  /** 料理の動画の送信先を発行する。送信した後、料理の登録で `media` に渡す */
+  @Post('media/menu-videos')
+  @RequireBusinessPermission('menu:write')
+  prepareVideo(
+    @CurrentStore() store: StoreContext,
+    @ZodBody(menuVideoInput) input: z.output<typeof menuVideoInput>,
+  ): Promise<MenuVideoUpload> {
+    return this.media.prepareVideo(store, input);
+  }
+
   @Get('dish-categories')
   @RequireBusinessPermission('menu:write')
   searchCategories(
     @CurrentStore() _store: StoreContext,
     @ZodQuery(dishCategoryInput) { q }: { q: string },
   ): Promise<DishCategoryChoice[]> {
-    return this.items.searchCategories(q);
+    return this.categories.search(q);
   }
 
-  @Get('dish-categories/suggestion')
+  /** 料理名から候補を返す。確定は店舗が行う */
+  @Post('dish-categories/suggestions')
+  @HttpCode(200)
   @RequireBusinessPermission('menu:write')
-  suggestCategory(
+  suggestCategories(
     @CurrentStore() _store: StoreContext,
-    @ZodQuery(dishCategorySuggestionInput) { name }: { name: string },
-  ): Promise<DishCategoryChoice[]> {
-    return this.items.suggestCategory(name);
+    @ZodBody(suggestCategoriesInput)
+    { names }: z.output<typeof suggestCategoriesInput>,
+  ): Promise<CategorySuggestion[]> {
+    return this.categories.suggest(names);
   }
 }

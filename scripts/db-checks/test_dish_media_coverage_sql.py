@@ -30,15 +30,15 @@ DISH_MEDIA = REPO_ROOT / "api/src/v1/dish-media"
 def expand_sql_constant(name: str) -> str:
     """TypeScript の `Prisma.sql` の定数を、埋め込んだ定数まで展開した SQL にする。
 
-    掲載中の判定は store-photos.ts にあり（#2247）、usable-dish-media-filter.ts はそれを埋め込む。
+    掲載中の判定は store-media.ts にあり（#2247）、usable-dish-media-filter.ts はそれを埋め込む。
     片方のファイルだけを見ると、書き出した SQL と照合できない。
     """
     source = "\n".join(
         (DISH_MEDIA / file).read_text(encoding="utf-8")
-        for file in ("store-photos.ts", "usable-dish-media-filter.ts")
+        for file in ("store-media.ts", "usable-dish-media-filter.ts")
     )
     constants = dict(
-        re.findall(r"export const (\w+) = Prisma\.sql`([^`]*)`", source)
+        re.findall(r"^(?:export )?const (\w+) = Prisma\.sql`([^`]*)`", source, re.MULTILINE)
     )
 
     def expand(text: str) -> str:

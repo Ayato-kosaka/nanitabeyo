@@ -1,6 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type {
-  PublicMenus,
   PublicNews,
   PublicPhoto,
   PublicPhotos,
@@ -9,84 +8,34 @@ import type {
 } from '@shared/contracts/menus';
 import type { NewsTranslations } from '@shared/contracts/storeNews';
 import type { PhotoKind } from '@shared/contracts/storeMedia';
-import {
-  isInPeriod,
-  type MenuLanguage,
-  toPublicMenu,
-} from '@shared/domain/menu';
+import type { MenuLanguage } from '@shared/domain/menu';
 import { BusinessTransaction } from '../../../core/business';
-import { hasBusinessStores } from '../../restaurants/managed-store';
+import { findLinkedItemIds } from '../../dish-media/menu-item-links';
 import { toStoreImage } from '../media/store-image-files';
-import { MenuPublisher } from '../menus/menu-publisher';
-import { MenuReader, type StoreClock } from '../menus/menu-reader';
+import { PublishedStores } from './published-stores';
 import { VoicesService } from './voices.service';
 
 const MAX_NEWS = 20;
 const MAX_VIDEOS = 60;
 
 /**
- * #2194 店が自分で出したもの（メニュー・写真・お知らせ・動画）を、店のページへ渡す。
+ * #2194 店舗が登録した写真・お知らせ・動画・返信を、一般向けの店舗詳細へ渡す。料理は store-dishes.service.ts。
  *
  * 【設計】
- * - 出すのは «店舗認証の済んだ、閉店していない店» が «公開した» 行だけ。同じ店を名乗る別の申請が
- *   下書きを持っていても、ここからは見えない。
- * - 店舗ページを非公開にしている間は、公開済みの行も含めて何も返さない（`restaurant_profiles.is_published`）。
- * - 店向けの表がまだ無い DB でも、店のページが開かなくなってはいけない。無ければ «まだ何も出していない» と返す。
+ * - 返すのは PublishedStores が認めた店舗の、公開した行だけ。同じ店舗を名乗る別の申請が下書きを持っていても、
+ *   ここからは見えない。
+ * - 店舗向けの表がまだ無い DB でも、店舗詳細を開けるようにする。無ければ空を返す。
  */
 @Injectable()
 export class StorePagesService {
   constructor(
     private readonly transaction: BusinessTransaction,
-    private readonly reader: MenuReader,
-    private readonly publisher: MenuPublisher,
+    private readonly stores: PublishedStores,
     private readonly voices: VoicesService,
   ) {}
 
-  async menus(restaurantId: string, language: string): Promise<PublicMenus> {
-    const store = await this.findStore(restaurantId);
-    if (!store) return { menus: [], updatedMs: null };
-    await this.publisher.publishDue(store.storeId);
-    const serviceDate = await this.reader.serviceDate(store);
-    const summaries = await this.reader.summaries(
-      this.transaction.db,
-      store.storeId,
-      serviceDate,
-    );
-    const shown = summaries.filter(
-      (menu) => menu.status === 'published' && isInPeriod(menu, serviceDate),
-    );
-    if (shown.length === 0) return { menus: [], updatedMs: null };
-    const [{ sections, items }, tax, videos] = await Promise.all([
-      this.reader.contents(
-        shown.map((menu) => menu.id),
-        serviceDate,
-      ),
-      this.reader.tax(serviceDate),
-      this.videos(restaurantId),
-    ]);
-    const videosOf = new Map<string, string[]>();
-    for (const { dishMediaId, menuItemIds } of videos)
-      for (const itemId of menuItemIds)
-        videosOf.set(itemId, [...(videosOf.get(itemId) ?? []), dishMediaId]);
-    return {
-      menus: shown
-        .map((menu) =>
-          toPublicMenu(
-            menu,
-            sections.filter((section) => section.menuId === menu.id),
-            items.filter((item) => item.menuId === menu.id),
-            tax,
-            language,
-            videosOf,
-          ),
-        )
-        .filter((menu) => menu.sections.length > 0),
-      updatedMs: Math.max(...shown.map((menu) => menu.updatedMs)),
-    };
-  }
-
   async photos(restaurantId: string): Promise<PublicPhotos> {
-    const store = await this.findStore(restaurantId);
+    const store = await this.stores.find(restaurantId);
     if (!store) return { cover: null, photos: [] };
     const rows = await this.transaction.db.restaurant_photos.findMany({
       where: { owner_store_id: store.storeId, is_published: true },
@@ -106,7 +55,7 @@ export class StorePagesService {
         },
       ];
     });
-    // 代表を選んでいない店は、先頭の写真で埋める
+    // 代表を選択していない店舗は、先頭の写真を使う
     const cover =
       photos.find((photo) => photo.kind === 'cover') ?? photos[0] ?? null;
     return {
@@ -118,7 +67,7 @@ export class StorePagesService {
   }
 
   async news(restaurantId: string, language: string): Promise<PublicNews[]> {
-    const store = await this.findStore(restaurantId);
+    const store = await this.stores.find(restaurantId);
     if (!store) return [];
     const now = new Date();
     const rows = await this.transaction.db.restaurant_news.findMany({
@@ -148,11 +97,11 @@ export class StorePagesService {
   }
 
   /**
-   * 店が並べた投稿。上に固定したもの → 新しく足したもの の順。中身は投稿の口（/v1/dish-media）が返す。
-   * 削除されたものと、SNS の側で再生できないと分かったものは出さない。
+   * 店舗が並べた投稿。固定したもの → 新しく追加したもの の順。投稿の内容は /v1/dish-media が返す。
+   * 削除されたものと、SNS で再生できないと判定したものは含めない。
    */
   async videos(restaurantId: string): Promise<PublicVideo[]> {
-    const store = await this.findStore(restaurantId);
+    const store = await this.stores.find(restaurantId);
     if (!store) return [];
     const rows = await this.transaction.db.restaurant_featured_media.findMany({
       where: {
@@ -181,72 +130,22 @@ export class StorePagesService {
         dish_media_id: true,
         pinned_order: true,
         social_account_id: true,
-        dish_media: {
-          select: {
-            restaurant_menu_item_media: {
-              where: {
-                restaurant_menu_items: {
-                  is: {
-                    deleted_at: null,
-                    is_hidden: false,
-                    restaurant_menus: {
-                      is: {
-                        owner_store_id: store.storeId,
-                        is_published: true,
-                        deleted_at: null,
-                      },
-                    },
-                  },
-                },
-              },
-              select: { menu_item_id: true },
-            },
-          },
-        },
       },
     });
+    const itemsOf = await findLinkedItemIds(
+      this.transaction.db,
+      rows.map((row) => row.dish_media_id),
+    );
     return rows.map((row) => ({
       dishMediaId: row.dish_media_id,
       isPinned: row.pinned_order !== null,
       isOfficial: row.social_account_id !== null,
-      menuItemIds: row.dish_media.restaurant_menu_item_media.map(
-        (link) => link.menu_item_id,
-      ),
+      menuItemIds: itemsOf.get(row.dish_media_id) ?? [],
     }));
   }
 
   async replies(restaurantId: string): Promise<PublicReply[]> {
-    const store = await this.findStore(restaurantId);
+    const store = await this.stores.find(restaurantId);
     return store ? this.voices.published(store.storeId) : [];
-  }
-
-  /** その店のページを公開している店。ページを非公開にしている間は null。店そのものが無ければ 404 */
-  private async findStore(restaurantId: string): Promise<StoreClock | null> {
-    const db = this.transaction.db;
-    const restaurant = await db.restaurants.findUnique({
-      where: { id: restaurantId },
-      select: { id: true },
-    });
-    if (!restaurant) throw new NotFoundException('Restaurant not found');
-    if (!(await hasBusinessStores(db))) return null;
-    const store = await db.stores.findFirst({
-      where: {
-        restaurant_id: restaurantId,
-        verification_status: 'verified',
-        status: { not: 'closed' },
-      },
-      select: { id: true, timezone: true },
-    });
-    if (!store) return null;
-    // 非公開にしても、メニューや写真の行の is_published は変わらない。ページの公開状態はここで確かめる
-    const page = await db.restaurant_profiles.findFirst({
-      where: {
-        restaurant_id: restaurantId,
-        owner_store_id: store.id,
-        is_published: true,
-      },
-      select: { restaurant_id: true },
-    });
-    return page && { storeId: store.id, timezone: store.timezone };
   }
 }

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { Storage } from '@google-cloud/storage';
 import { env } from '../config/env';
@@ -37,11 +37,28 @@ export function createLocalStorageClient(root: string): Storage {
         () => [true],
         () => [false],
       ),
-    download: async () => [await readFile(fileOf(path))],
+    getMetadata: async () => [{ size: (await stat(fileOf(path))).size }],
+    download: async (range?: { start: number; end: number }) => {
+      if (!range) return [await readFile(fileOf(path))];
+      const handle = await open(fileOf(path));
+      try {
+        const length = range.end - range.start + 1;
+        const { buffer, bytesRead } = await handle.read({
+          buffer: Buffer.alloc(length),
+          position: range.start,
+        });
+        return [buffer.subarray(0, bytesRead)];
+      } finally {
+        await handle.close();
+      }
+    },
     delete: () => rm(fileOf(path), { force: true }),
-    /** 縮小の処理は URL から原本を読む。`fetch` で読める形で中身を渡す */
+    /**
+     * 縮小の処理は URL から原本を読む。`fetch` で読める形で中身を渡す。
+     * 送信用の URL は、同じ API の `/v1/store-media` が受け取る（store-media.controller.ts）
+     */
     getSignedUrl: async ({ action }: { action: string }) => {
-      if (action !== 'read') throw new Error('LOCAL_STORAGE_READ_ONLY_URL');
+      if (action !== 'read') return [`${env.BUSINESS_MEDIA_BASE_URL}/${path}`];
       const data = await readFile(fileOf(path));
       return [
         `data:application/octet-stream;base64,${data.toString('base64')}`,

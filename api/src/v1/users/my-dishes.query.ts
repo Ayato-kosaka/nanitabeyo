@@ -16,7 +16,7 @@ import type {
 } from '@shared/v1/dto';
 import { parseMyDishFeatureKey } from '@shared/v1/dto';
 import { MY_DISH_MAP_PINS_LIMIT } from '@shared/v1/res';
-import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-photos';
+import { IS_LISTED_OR_POST_OF_DM } from '../dish-media/store-media';
 
 /**
  * 候補行（UNION ALL の各枝）が公開する列名。

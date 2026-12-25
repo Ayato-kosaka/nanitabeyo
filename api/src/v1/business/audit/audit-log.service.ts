@@ -191,6 +191,8 @@ export class AuditLogService {
           WHEN 'staff' THEN (SELECT f.name FROM business.staff f WHERE f.id::text = a.target_id)
           WHEN 'device' THEN (SELECT x.name FROM business.devices x WHERE x.id::text = a.target_id)
           WHEN 'store_group' THEN (SELECT g.name FROM business.store_groups g WHERE g.id::text = a.target_id)
+          WHEN 'menu_item' THEN (SELECT mi.name FROM restaurant_menu_items mi WHERE mi.id::text = a.target_id)
+          WHEN 'menu_section' THEN (SELECT ms.name FROM restaurant_menu_sections ms WHERE ms.id::text = a.target_id)
         END AS target_name
       FROM (
         SELECT * FROM business.audit_logs a WHERE ${Prisma.join(conditions, ' AND ')}

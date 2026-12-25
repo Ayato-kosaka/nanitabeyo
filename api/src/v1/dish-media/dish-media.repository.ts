@@ -61,10 +61,10 @@ import type { RestaurantOpeningStatus } from '../../../../shared/utils/openingHo
 // #1798 「使える dish_media」の判定は 1 箇所に定義し、店提案・店舗詳細の両方から埋め込む
 import { USABLE_DISH_MEDIA_CONDITIONS } from './usable-dish-media-filter';
 import {
-  findUnlistedStorePhotoIds,
+  findUnlistedStoreMediaIds,
   ORIGIN_RANK_OF_DM,
   STORE_ORDER_OF_DM,
-} from './store-photos';
+} from './store-media';
 // #1780 店の代表画像を dish_media サムネイルから出すときの入力型（URL の組み立ては Assembler）
 import type { ThumbnailUrlSource } from './dish-media.assembler';
 
@@ -355,7 +355,7 @@ export class DishMediaRepository {
         ar.impr_total, ar.view_total, ar.skip_total, ar.completion_total,
         ar.watch_ms_total, ar.save_total, ar.like_total, ar.open_map_total,
         dar.avg_rating,
-        /* #2247 表示回数は、同じ料理の店舗の写真をまとめて 1 件として数える
+        /* #2247 表示回数は、同じ料理の店舗の写真・動画をまとめて 1 件として数える
            （枚数を増やすほど、新着の枠と加点を取り続けられるのを防ぐ） */
         CASE
           WHEN fm.origin_rank = 1
@@ -420,10 +420,10 @@ export class DishMediaRepository {
         ) AS base_score
       FROM features f
     ),
-    /* ========== 店舗の写真を 1 つの料理につき 1 枚に絞る ==========
-       #2247 店舗の写真で、利用者と SNS の投稿の順位を変えない。
-       - 投稿がある料理では、店舗の写真を候補にしない
-       - 投稿が無い料理では、店舗の写真 1 枚だけを候補にし、外部から取り込んだ写真と入れ替える
+    /* ========== 店舗の写真・動画を 1 つの料理につき 1 枚に絞る ==========
+       #2247 店舗の写真・動画で、利用者と SNS の投稿の順位を変えない。
+       - 投稿がある料理では、店舗の写真・動画を候補にしない
+       - 投稿が無い料理では、店舗の写真・動画 1 枚だけを候補にし、外部から取り込んだ写真と入れ替える
 
        ⚠️ 置き場所は、バケット分けと件数の上限（pre_top_each）より前である。後で絞ると、
           写真を 100 枚以上登録した店舗が新着の枠を占有し、ほかの店舗の投稿が候補から消える。
@@ -591,9 +591,9 @@ export class DishMediaRepository {
    * 店詳細・店名検索・保存済み店・地図ピンが空の枠を描く。
    * オーナー確定仕様（[#1780 2026-09-02 判断ログ]）の受け皿がこれである。
    *
-   * 代表に選ぶのは «いいね数が最大の 1 件»。同じ数なら利用者と SNS の投稿 → 店舗の写真 →
+   * 代表に選ぶのは «いいね数が最大の 1 件»。同じ数なら利用者と SNS の投稿 → 店舗の写真・動画 →
    * 外部から取り込んだ写真の順（#2247。店舗の代表は、投稿のサムネイルを基本とする）。
-   * 店舗の写真どうしは、店舗がメニューの画面で決めた順番で並べる。店舗詳細の一覧
+   * 店舗の写真・動画どうしは、店舗がメニューの画面で決めた順番で並べる。店舗詳細の一覧
    * （`findDishMediaByRestaurant`）と同じ並びなので、**アバターとページ先頭の絵が一致する**。
    *
    * ⚠️ `thumbnail_path` が空の行（SNS 取り込み = `render_type='external_embed'`）は
@@ -1070,9 +1070,9 @@ export class DishMediaRepository {
       },
     });
 
-    // #2247 掲載をやめた店舗の写真は、投稿者が消した投稿と同じに扱う
+    // #2247 掲載をやめた店舗の写真・動画は、投稿者が消した投稿と同じに扱う
     // （一覧には出さず、墓標を出す画面では «削除された» 行として残す）
-    const unlisted = await findUnlistedStorePhotoIds(this.prisma.prisma, found);
+    const unlisted = await findUnlistedStoreMediaIds(this.prisma.prisma, found);
     const dishMedias = includeDeleted
       ? found.map((row) =>
           unlisted.has(row.id)
@@ -1429,7 +1429,7 @@ export class DishMediaRepository {
       FROM dish_media dm
       -- #1513 これは「その dish の代表メディア」を選ぶ経路なので、
       -- 削除済みを候補に残すと消したはずの写真が代表として出続ける
-      -- #2247 店舗の写真を、利用者の «食べた» 記録の代表にしない
+      -- #2247 店舗の写真・動画を、利用者の «食べた» 記録の代表にしない
       WHERE dm.dish_id = ANY(${dishIds}::uuid[])
         AND dm.deleted_at IS NULL
         AND dm.owner_store_id IS NULL

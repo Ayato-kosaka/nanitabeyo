@@ -237,7 +237,6 @@ export class ImportPlanner {
     const { db } = this.transaction;
     const rows = convertMenus(table, map, {
       priceIncludesTax: decisions.priceIncludesTax,
-      defaultMenuName: decisions.defaultMenuName,
       edits: decisions.edits as RowEdits,
     });
     const plan = planMenuImport({

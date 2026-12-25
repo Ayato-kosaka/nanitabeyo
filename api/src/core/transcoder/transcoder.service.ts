@@ -9,6 +9,7 @@ import {
   TranscoderServiceClient,
   protos,
 } from '@google-cloud/video-transcoder';
+import { localStorageDirectory } from '../storage/local-storage-client';
 import { env } from '../config/env';
 import { AppLoggerService } from '../logger/logger.service';
 import { TranscoderJobLabels } from 'src/internal/transcoder/transcoder-webhook.interface';
@@ -44,6 +45,9 @@ export class TranscoderService {
       outputUri,
       labels,
     });
+
+    // 手元の環境は保存先がバケットではないため、変換を依頼しない。状態は «処理中» のまま変わらない
+    if (localStorageDirectory) return '';
 
     const parent = this.client.locationPath(
       env.GCP_PROJECT,

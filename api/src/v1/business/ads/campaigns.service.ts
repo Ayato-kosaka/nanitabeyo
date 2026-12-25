@@ -27,6 +27,7 @@ import type {
   Prisma,
   rule_versions,
 } from '../../../../../shared/prisma/client';
+import { MENU_ORDER, unsectionedFirst } from '../menus/menu-reader';
 import {
   type ActorContext,
   AuditService,
@@ -95,25 +96,16 @@ export class CampaignsService {
       this.market(db, store),
       db.restaurant_menu_items.findMany({
         where: {
-          deleted_at: null,
-          restaurant_menus: {
-            is: {
-              owner_store_id: store.storeId,
-              is_published: true,
-              deleted_at: null,
-            },
-          },
+          owner_store_id: store.storeId,
+          is_published: true,
         },
-        orderBy: [
-          { restaurant_menus: { sort_order: 'asc' } },
-          { sort_order: 'asc' },
-          { id: 'asc' },
-        ],
+        orderBy: MENU_ORDER,
         take: MAX_MENU_ITEMS,
         select: {
           id: true,
           name: true,
-          restaurant_menus: { select: { name: true } },
+          section_id: true,
+          restaurant_menu_sections: { select: { name: true } },
         },
       }),
     ]);
@@ -123,10 +115,10 @@ export class CampaignsService {
       money: this.money.mode,
       isVerified: store.isVerified && store.restaurantId !== null,
       market,
-      menuItems: menuItems.map(({ id, name, restaurant_menus: menu }) => ({
-        id,
-        name,
-        menuName: menu.name,
+      menuItems: unsectionedFirst(menuItems).map((item) => ({
+        id: item.id,
+        name: item.name,
+        sectionName: item.restaurant_menu_sections?.name ?? null,
       })),
       today: dateOf(new Date(), store.timezone),
       currency: CURRENCY,
@@ -466,9 +458,7 @@ export class CampaignsService {
         where: {
           id: { in: focusMenuItemIds },
           deleted_at: null,
-          restaurant_menus: {
-            is: { owner_store_id: store.storeId, deleted_at: null },
-          },
+          owner_store_id: store.storeId,
         },
       });
       if (count !== focusMenuItemIds.length) throw notFound('NOT_FOUND');
