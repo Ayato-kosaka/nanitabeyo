@@ -120,13 +120,11 @@ export function Notice({
 		ok: "border-line bg-surface text-ink",
 	};
 	// 対応の要らない知らせを白い面の中に置くときは、枠を付けない（枠が二重になる）
-	const isPlain = useSurface() === "panel" && tone === "ok";
+	const isInPanel = useSurface() === "panel";
+	const frame = cx("rounded-m border px-3.5 py-3", tones[tone]);
+	const inPanel = { neutral: "rounded-m bg-surface-2 px-3.5 py-3 text-ink", ok: "", warn: frame, danger: frame };
 	return (
-		<div
-			className={cx(
-				"flex flex-wrap items-start justify-between gap-3",
-				!isPlain && cx("rounded-m border px-3.5 py-3", tones[tone]),
-			)}>
+		<div className={cx("flex flex-wrap items-start justify-between gap-3", isInPanel ? inPanel[tone] : frame)}>
 			{/* 幅が足りなければ、文を縮めずにボタンを下へ送る */}
 			<div className="flex min-w-[min(100%,14rem)] flex-1 gap-2 text-body">
 				{tone === "ok" && <Check aria-hidden className="mt-[3px] size-4 shrink-0 text-ok" />}

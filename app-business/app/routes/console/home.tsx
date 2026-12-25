@@ -31,7 +31,13 @@ export default function HomeScreen() {
 		<Page
 			title={t("title")}
 			crumb={date === today ? t("crumbToday") : t("crumbDate", { date: formatDate(date, locale, today) })}
-			lead={state ? <Lead state={state} today={today} /> : "\u00a0"}
+			lead={
+				state ? (
+					<Lead state={state} today={today} />
+				) : error ? undefined : (
+					t("leadLoading", { date: formatDate(date, locale, today) })
+				)
+			}
 			updated={state && syncedMs ? formatTime(syncedMs, store.timeZone, 24) : undefined}
 			actions={
 				canWrite && (

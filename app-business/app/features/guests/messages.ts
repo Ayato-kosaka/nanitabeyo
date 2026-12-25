@@ -5,7 +5,7 @@ import { defineMessages } from "../../lib/i18n";
 export const guestMessages = defineMessages(
 	{
 		title: "顧客",
-		search: "お名前・フリガナ・電話番号の下4桁",
+		search: "お名前・電話番号の下4桁",
 		filter: "絞り込み",
 		sort: "並び順",
 		tag: "顧客タグ",

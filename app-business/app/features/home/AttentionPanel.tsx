@@ -348,7 +348,11 @@ function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string
 			<Two
 				top={top}
 				tone="alert"
-				bottom={past < 60 ? t("lateBy", { n: past }) : t("lateLong", { h: Math.floor(past / 60), n: past % 60 })}
+				bottom={
+					past < 60
+						? t("lateBy", { n: past })
+						: t(past % 60 === 0 ? "lateHours" : "lateLong", { h: Math.floor(past / 60), n: past % 60 })
+				}
 			/>
 		);
 	}
