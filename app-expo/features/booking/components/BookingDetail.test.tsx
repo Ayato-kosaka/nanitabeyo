@@ -4,6 +4,7 @@
  * - 通知の «来店する» で開いた人の返事は、1 回だけお店へ送る。«キャンセルする» では、金額を見せてから決めてもらう
  * - 予約した直後の人に «来店の予定» を尋ねない
  * - カードの手続きは、アプリでは予約に続けて 1 回だけ開く
+ * - キャンセル料を表示するまで、キャンセルは確定できない
  */
 import type { GuestReservation } from "@shared/contracts/guestBooking";
 import type { ReminderReply } from "@shared/domain/guestNotice";
@@ -86,10 +87,15 @@ const bookingOf = (extra: Partial<GuestReservation> = {}): GuestReservation => (
 	...extra,
 });
 const reconfirm = jest.fn(() => Promise.resolve());
+const cancel = jest.fn();
+const cancelPreview = jest.fn();
+const coupon = jest.fn();
 const api = {
 	reconfirm,
-	coupon: () => Promise.resolve({ coupon: null }),
-	cancelPreview: () => new Promise(() => {}),
+	cancel,
+	cancelPreview,
+	coupon,
+	thumbnail: () => Promise.resolve(null),
 } as unknown as BookingApi;
 
 let screen: TestRenderer.ReactTestRenderer | null = null;
@@ -119,7 +125,11 @@ const open = async (booking: GuestReservation, options: { reply?: ReminderReply;
 	await act(async () => screen?.update(element));
 };
 const has = (testID: string) => screen!.root.findAllByProps({ testID }).length > 0;
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+	jest.clearAllMocks();
+	cancelPreview.mockReturnValue(new Promise(() => {}));
+	coupon.mockResolvedValue({ coupon: null });
+});
 afterEach(close);
 
 describe("来店の予定の確認", () => {
@@ -194,6 +204,58 @@ describe("カードの手続き", () => {
 	});
 });
 
+describe("キャンセルの確定", () => {
+	const quoteOf = (feeMinor: number) => ({
+		fee: { feeMinor, currency: "JPY" },
+		refund: { refundMinor: 0 },
+		next: null,
+	});
+	const button = () =>
+		screen!.root.findAll(
+			(node) => node.props.testID === "booking-cancel-confirm" && "disabled" in node.props && "onPress" in node.props,
+		);
+	const canConfirm = () => button().every((node) => !node.props.disabled);
+	const press = (testID: string) =>
+		act(async () => {
+			await screen!.root
+				.findAll((node) => node.props.testID === testID && typeof node.props.onPress === "function")
+				.at(-1)!
+				.props.onPress({});
+		});
+	const fee = () => screen!.root.findAllByProps({ testID: "booking-cancel-fee" }).at(-1)?.props.children as string;
+
+	it("金額の取得中と、取得に失敗したときは確定できない。取得し直して表示できたら確定できる", async () => {
+		await open(bookingOf(), { reply: "cancel" });
+		expect(button().length).toBeGreaterThan(0);
+		expect(canConfirm()).toBe(false);
+
+		cancelPreview.mockRejectedValue(new Error("offline"));
+		await open(bookingOf(), { reply: "cancel" });
+		expect(canConfirm()).toBe(false);
+
+		cancelPreview.mockResolvedValue(quoteOf(3000));
+		await press("booking-cancel-fee-retry");
+		expect(fee()).toMatch(/3,000/);
+		expect(canConfirm()).toBe(true);
+	});
+
+	it("金額が変わったと断られたら、新しい金額を表示するまで確定できない", async () => {
+		cancelPreview.mockResolvedValueOnce(quoteOf(3000));
+		await open(bookingOf(), { reply: "cancel" });
+		let show!: (quote: object) => void;
+		cancelPreview.mockReturnValueOnce(new Promise((resolve) => (show = resolve)));
+		cancel.mockRejectedValueOnce(Object.assign(new Error("FEE_CHANGED"), { errorCode: "FEE_CHANGED", status: 409 }));
+
+		await press("booking-cancel-confirm");
+		expect(cancel).toHaveBeenCalledWith("t", expect.objectContaining({ shownFeeMinor: 3000 }));
+		expect(canConfirm()).toBe(false);
+
+		await act(async () => show(quoteOf(6000)));
+		expect(fee()).toMatch(/6,000/);
+		expect(canConfirm()).toBe(true);
+	});
+});
+
 describe("キャンセルの後", () => {
 	const settled = (settlement: GuestReservation["settlement"]) => bookingOf({ status: "cancelled", settlement });
 	const words = () =>
@@ -210,5 +272,39 @@ describe("キャンセルの後", () => {
 		expect(words()).toMatch(/2,700/);
 		await open(settled(null));
 		expect(has("booking-settlement")).toBe(false);
+	});
+});
+
+describe("予約に付いたクーポン（#2236）", () => {
+	const attached = (state: string, reason: string | null = null) => ({
+		coupon: {
+			id: "c",
+			useId: "u",
+			title: "ビール1杯無料",
+			benefitKind: "item",
+			benefitItem: "ビール1杯",
+			benefitMinor: null,
+			percentBp: null,
+			maxDiscountMinor: null,
+			minSpendMinor: 3000,
+			currency: "JPY",
+			audience: "all",
+			validFrom: "2026-12-01",
+			validUntil: "2027-01-31",
+			state,
+			reason,
+		},
+	});
+
+	it.each([
+		["ご利用の前", "reserved", null, true],
+		["ご利用の後", "used", null, true],
+		["来店日が期間の外へ変わったとき", "released", "out_of_period", true],
+		["キャンセルした予約", "released", null, false],
+		["条件を満たさなかったとき", "not_used", "below_min_spend", false],
+	] as const)("%s", async (_name, state, reason, isShown) => {
+		coupon.mockResolvedValue(attached(state, reason));
+		await open(bookingOf());
+		expect(has("booking-coupon")).toBe(isShown);
 	});
 });

@@ -1,3 +1,4 @@
+import { CalendarCheck } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 import type { Palette } from "@/constants/Palette";
@@ -43,7 +44,7 @@ export function VisitConfirm({
 		if (isAnswered) void sendRef.current();
 	}, [isAnswered]);
 	return (
-		<Block title={i18n.t("Booking.visitTitle")} testID="booking-visit">
+		<Block icon={CalendarCheck} title={i18n.t("Booking.visitTitle")} testID="booking-visit">
 			<Text style={styles.text}>{i18n.t("Booking.visitBody")}</Text>
 			<SecondaryButton
 				label={i18n.t("Booking.visitSubmit")}

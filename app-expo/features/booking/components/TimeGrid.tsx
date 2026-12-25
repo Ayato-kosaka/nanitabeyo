@@ -21,7 +21,7 @@ export const slotNote = (slot: GuestSlot): string | null =>
 			? i18n.t("Booking.slotFew")
 			: null;
 
-/** 選べる時刻だけを並べる。埋まった時刻を灰で並べても、押せないものが増えるだけ */
+/** 選べる時刻だけを並べる。満席の時刻は並べない */
 export function TimeGrid({
 	slots,
 	chosenMs,
@@ -56,6 +56,7 @@ export function TimeGrid({
 								note={slot.note}
 								isSelected={slot.startMs === chosenMs}
 								isDisabled={isBusy}
+								role={chosenMs === undefined ? "button" : "radio"}
 								onPress={() => onPick({ startMs: slot.startMs, isShortStay: slot.isShortStay })}
 								style={styles.slot}
 								testID={`booking-slot-${slot.minute}`}
@@ -74,7 +75,7 @@ export function TimeGridSkeleton() {
 		<View style={styles.grid} accessibilityLabel={i18n.t("Booking.loading")} testID="booking-slots-loading">
 			{Array.from({ length: 8 }, (_, index) => (
 				<View key={index} style={styles.slot}>
-					<SkeletonShimmer width="100%" height={48} borderRadius={12} />
+					<SkeletonShimmer width="100%" height={48} borderRadius={24} />
 				</View>
 			))}
 		</View>
@@ -83,9 +84,9 @@ export function TimeGridSkeleton() {
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		meals: { gap: 16 },
-		meal: { gap: 8 },
-		mealTitle: { fontSize: 13, fontWeight: "700", color: c.textSecondaryStrong },
-		grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+		meals: { gap: 20 },
+		meal: { gap: 10 },
+		mealTitle: { fontSize: 13, lineHeight: 18, fontWeight: "700", color: c.textSecondary },
+		grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
 		slot: { minWidth: 76, minHeight: 48, flexGrow: 0, flexBasis: "22%", paddingHorizontal: 4 },
 	});

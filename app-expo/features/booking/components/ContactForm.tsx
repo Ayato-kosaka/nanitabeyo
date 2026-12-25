@@ -1,11 +1,11 @@
 import type { GuestBookingPage, GuestQuestion } from "@shared/contracts/guestBooking";
 import { ALLERGEN_KEYS, DIAL_CODES, OCCASION_KEYS } from "@shared/domain/guestBooking";
 import type { Answer, Contact, ContactErrors, Person } from "@shared/domain/guestContact";
-import { Check } from "lucide-react-native";
+import { Check, ChevronDown, ChevronUp, CircleHelp, MessageSquareText } from "lucide-react-native";
 import React, { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { FixedColors, type Palette } from "@/constants/Palette";
-import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { Block, Chip, Field, Input } from "@/features/booking/components/parts";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
@@ -127,8 +127,8 @@ export function PersonFields<P extends Person>({
 	);
 }
 
-/** 連絡先のほかに聞くこと。必須は店が決めた質問だけ */
-export function WishFields({
+/** 店舗が決めた質問。必須の回答があるため、常に表示する */
+export function Questions({
 	page,
 	contact,
 	errors,
@@ -141,73 +141,113 @@ export function WishFields({
 	onChange: (patch: Partial<Contact>) => void;
 	focus: Focus;
 }) {
+	if (page.questions.length === 0) return null;
+	return (
+		<Block icon={CircleHelp} title={i18n.t("Booking.questions")} onLayout={focus.recordY("questions")}>
+			{page.questions.map((question) => (
+				<Question
+					key={question.id}
+					question={question}
+					answer={contact.answers[question.id]}
+					error={errorText(errors.answers?.[question.id])}
+					onAnswer={(answer) => onChange({ answers: { ...contact.answers, [question.id]: answer } })}
+				/>
+			))}
+		</Block>
+	);
+}
+
+/**
+ * アレルギー・利用目的・要望。すべて任意。
+ *
+ * #2236 【設計】大半の利用者は入力しないため、閉じた 1 行で始め、押すとその場で開く。
+ * 入力済みの内容がある場合は、開いた状態で始める。
+ */
+export function WishFields({
+	page,
+	contact,
+	onChange,
+	focus,
+}: {
+	page: GuestBookingPage;
+	contact: Contact;
+	onChange: (patch: Partial<Contact>) => void;
+	focus: Focus;
+}) {
 	const styles = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
+	const [isOpen, setIsOpen] = useState(
+		contact.allergens.length > 0 || Boolean(contact.allergyOther || contact.occasion || contact.request),
+	);
+	const Chevron = isOpen ? ChevronUp : ChevronDown;
 	const toggle = <T,>(list: readonly T[], item: T) =>
 		list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
 	return (
-		<>
-			{page.questions.length > 0 && (
-				<Block title={i18n.t("Booking.questions")} onLayout={focus.recordY("questions")}>
-					{page.questions.map((question) => (
-						<Question
-							key={question.id}
-							question={question}
-							answer={contact.answers[question.id]}
-							error={errorText(errors.answers?.[question.id])}
-							onAnswer={(answer) => onChange({ answers: { ...contact.answers, [question.id]: answer } })}
+		<View style={styles.wishes}>
+			<Pressable
+				onPress={() => setIsOpen((before) => !before)}
+				accessibilityRole="button"
+				accessibilityLabel={i18n.t("Booking.wishes")}
+				aria-expanded={isOpen}
+				style={styles.wishToggle}
+				testID="booking-wishes">
+				<MessageSquareText size={20} color={colors.brand} />
+				<Text style={styles.wishTitle}>{i18n.t("Booking.wishes")}</Text>
+				<Text style={styles.optional}>{i18n.t("Booking.optional")}</Text>
+				<Chevron size={18} color={colors.textSecondary} />
+			</Pressable>
+			{isOpen ? (
+				<>
+					<Field label={i18n.t("Booking.allergies")} hint={i18n.t("Booking.allergyNote")}>
+						<View style={styles.chips}>
+							{ALLERGEN_KEYS.map((key) => (
+								<Chip
+									key={key}
+									role="checkbox"
+									label={i18n.t(`Booking.wish.${key}`)}
+									isSelected={contact.allergens.includes(key)}
+									onPress={() => onChange({ allergens: toggle(contact.allergens, key) })}
+								/>
+							))}
+						</View>
+						<Input
+							value={contact.allergyOther}
+							onChangeText={(allergyOther) => onChange({ allergyOther })}
+							placeholder={i18n.t("Booking.allergyOther")}
+							accessibilityLabel={i18n.t("Booking.allergyOther")}
+							maxLength={200}
 						/>
-					))}
-				</Block>
-			)}
-			<Field label={i18n.t("Booking.allergies")} isOptional hint={i18n.t("Booking.allergyNote")}>
-				<View style={styles.chips}>
-					{ALLERGEN_KEYS.map((key) => (
-						<Chip
-							key={key}
-							role="checkbox"
-							label={i18n.t(`Booking.wish.${key}`)}
-							isSelected={contact.allergens.includes(key)}
-							onPress={() => onChange({ allergens: toggle(contact.allergens, key) })}
+					</Field>
+					<Field label={i18n.t("Booking.occasion")}>
+						<View style={styles.chips}>
+							{OCCASION_KEYS.map((key) => (
+								<Chip
+									key={key}
+									role="checkbox"
+									label={i18n.t(`Booking.wish.${key}`)}
+									isSelected={contact.occasion === key}
+									onPress={() => onChange({ occasion: contact.occasion === key ? null : key })}
+								/>
+							))}
+						</View>
+					</Field>
+					<Field
+						label={i18n.t("Booking.request")}
+						hint={page.notePrompt ?? i18n.t("Booking.requestHint")}
+						onLayout={focus.recordY("request")}>
+						<Input
+							value={contact.request}
+							onChangeText={(request) => onChange({ request })}
+							onFocus={focus.onFocusFactory("request")}
+							accessibilityLabel={i18n.t("Booking.request")}
+							multiline
+							maxLength={2000}
+							testID="booking-request"
 						/>
-					))}
-				</View>
-				<Input
-					value={contact.allergyOther}
-					onChangeText={(allergyOther) => onChange({ allergyOther })}
-					placeholder={i18n.t("Booking.allergyOther")}
-					accessibilityLabel={i18n.t("Booking.allergyOther")}
-					maxLength={200}
-				/>
-			</Field>
-			<Field label={i18n.t("Booking.occasion")} isOptional>
-				<View style={styles.chips}>
-					{OCCASION_KEYS.map((key) => (
-						<Chip
-							key={key}
-							role="checkbox"
-							label={i18n.t(`Booking.wish.${key}`)}
-							isSelected={contact.occasion === key}
-							onPress={() => onChange({ occasion: contact.occasion === key ? null : key })}
-						/>
-					))}
-				</View>
-			</Field>
-			<Field
-				label={i18n.t("Booking.request")}
-				isOptional
-				hint={page.notePrompt ?? i18n.t("Booking.requestHint")}
-				onLayout={focus.recordY("request")}>
-				<Input
-					value={contact.request}
-					onChangeText={(request) => onChange({ request })}
-					onFocus={focus.onFocusFactory("request")}
-					accessibilityLabel={i18n.t("Booking.request")}
-					multiline
-					maxLength={2000}
-					testID="booking-request"
-				/>
-			</Field>
-		</>
+					</Field>
+				</>
+			) : null}
+		</View>
 	);
 }
 
@@ -280,7 +320,7 @@ function Question({
 	);
 }
 
-/** キャンセルの決まりがある予約でだけ出す同意のチェック */
+/** キャンセルポリシーがある予約でだけ表示する、同意のチェック */
 export function Agreement({
 	isChecked,
 	error,
@@ -323,9 +363,13 @@ export function Agreement({
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		phone: { flexDirection: "row", gap: 8 },
-		dial: { minWidth: 72, minHeight: 48 },
+		dial: { minWidth: 76, minHeight: 52, borderWidth: 1, borderRadius: 16, backgroundColor: c.surface },
 		phoneInput: { flex: 1, minWidth: 0 },
-		chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+		chips: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingVertical: 4 },
+		wishes: { gap: 20 },
+		wishToggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+		wishTitle: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
+		optional: { fontSize: 13, color: c.textSecondary },
 		agree: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
 		agreeText: { flex: 1, fontSize: 15, lineHeight: 22, color: c.textPrimaryAlt },
 		agreeError: { fontSize: 13, fontWeight: "600", color: c.dangerEmphasis },

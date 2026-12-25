@@ -1,18 +1,27 @@
 import type { GuestReservation } from "@shared/contracts/guestBooking";
+import { ReceiptText } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { BookingFrame } from "@/features/booking/components/BookingFrame";
-import { Facts, Field, Input, Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { Block, Facts, Field, Input, Notice, Panel, SecondaryButton } from "@/features/booking/components/parts";
+import { StoreLine } from "@/features/booking/components/StoreLine";
+import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem, errorCodeOf } from "@/features/booking/lib/problem";
+import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
-/** 取り消す前に «いまいくらかかるか» を必ず見せる。見せた額より高くは請求しない（API が断って見せ直す） */
+/**
+ * 予約のキャンセル。
+ *
+ * #2236 【設計】キャンセル料を表示するまで、確定のボタンは押せない。取得中・取得の失敗・金額が変わった直後も同じ。
+ * 表示した金額より高い額は請求しない（API が受け付けず、新しい金額を表示し直す）。
+ */
 export function CancelStep({
 	api,
 	token,
@@ -32,21 +41,27 @@ export function CancelStep({
 	const [reason, setReason] = useState("");
 	const [isBusy, setIsBusy] = useState(false);
 	const [problem, setProblem] = useState<unknown>(null);
+	// 金額が変わったと断られたら、表示中の金額は使えない。新しい金額を読み込むまで確定させない
+	const [outdated, setOutdated] = useState<typeof data>(null);
+	const quote = error || data === outdated ? null : data;
 	const cancel = async () => {
-		if (!data) return;
+		if (!quote) return;
 		setIsBusy(true);
 		setProblem(null);
 		try {
-			await api.cancel(token, { reason: reason.trim() || null, shownFeeMinor: data.fee.feeMinor });
+			await api.cancel(token, { reason: reason.trim() || null, shownFeeMinor: quote.fee.feeMinor });
 			onCancelled();
 		} catch (failure) {
 			setProblem(failure);
-			if (errorCodeOf(failure) === "FEE_CHANGED") reload();
+			if (errorCodeOf(failure) === "FEE_CHANGED") {
+				setOutdated(quote);
+				reload();
+			}
 		} finally {
 			setIsBusy(false);
 		}
 	};
-	const money = (amount: number) => format.money(amount, data?.fee.currency ?? "JPY");
+	const money = (amount: number) => format.money(amount, quote?.fee.currency ?? "JPY");
 	return (
 		<BookingFrame
 			title={i18n.t("Booking.cancelHeader")}
@@ -59,66 +74,62 @@ export function CancelStep({
 							{errorCodeOf(problem) === "FEE_CHANGED" ? i18n.t("Booking.cancelFeeChanged") : bookingProblem(problem)}
 						</Notice>
 					) : null}
-					<View style={styles.buttons}>
-						<SecondaryButton label={i18n.t("Booking.cancelKeep")} onPress={onBack} style={styles.grow} />
-						<SecondaryButton
-							tone="danger"
-							label={i18n.t("Booking.cancelConfirm")}
-							onPress={() => void cancel()}
-							isDisabled={isBusy || !data}
-							style={styles.grow}
-							testID="booking-cancel-confirm"
-						/>
-					</View>
+					<SubmitButton
+						label={i18n.t("Booking.cancelConfirm")}
+						onPress={() => void cancel()}
+						isBusy={isBusy}
+						isDisabled={quote === null}
+						testID="booking-cancel-confirm"
+					/>
+					<SecondaryButton label={i18n.t("Booking.cancelKeep")} onPress={onBack} style={styles.keep} />
 				</>
 			}>
 			{(focus) => (
 				<>
-					<Text style={styles.title} accessibilityRole="header">
-						{i18n.t("Booking.cancelTitle")}
-					</Text>
-					<Facts
-						items={[
-							{ label: i18n.t("Booking.store"), value: booking.storeName },
-							{
-								label: i18n.t("Booking.when"),
-								value: format.dateTime(booking.startMs, booking.timeZone),
-								isStrong: true,
-							},
-							{ label: i18n.t("Booking.party"), value: format.people(booking.partySize) },
-						]}
-					/>
-					<View style={styles.fee} accessibilityLiveRegion="polite">
-						{error ? (
-							<Notice tone="danger">
-								<Text style={styles.problem}>{bookingProblem(error)}</Text>
-								<SecondaryButton label={i18n.t("Common.retry")} onPress={reload} />
-							</Notice>
-						) : !data ? (
-							<SkeletonShimmer width="60%" height={22} borderRadius={6} />
-						) : (
-							<>
-								<Text style={[styles.feeText, data.fee.feeMinor > 0 && styles.feeCharged]} testID="booking-cancel-fee">
-									{data.fee.feeMinor > 0
-										? i18n.t("Booking.cancelFee", { fee: money(data.fee.feeMinor) })
-										: i18n.t("Booking.cancelFree")}
-								</Text>
-								{data.refund.refundMinor > 0 ? (
-									<Text style={styles.text}>
-										{i18n.t("Booking.cancelRefund", { amount: money(data.refund.refundMinor) })}
+					<Panel>
+						<StoreLine api={api} storeName={booking.storeName} restaurantId={booking.restaurantId} />
+						<Facts
+							items={[
+								{
+									label: i18n.t("Booking.when"),
+									value: format.dateTime(booking.startMs, booking.timeZone),
+									isStrong: true,
+								},
+								{ label: i18n.t("Booking.party"), value: format.people(booking.partySize) },
+							]}
+						/>
+					</Panel>
+					<Block icon={ReceiptText} title={i18n.t("Booking.cancelFeeTitle")}>
+						<View style={styles.fee} accessibilityLiveRegion="polite">
+							{error ? (
+								<Notice tone="danger">
+									<Text style={styles.problem}>{bookingProblem(error)}</Text>
+									<SecondaryButton label={i18n.t("Common.retry")} onPress={reload} testID="booking-cancel-fee-retry" />
+								</Notice>
+							) : !quote ? (
+								<SkeletonShimmer width="40%" height={32} borderRadius={8} />
+							) : (
+								<>
+									<Text style={[styles.amount, quote.fee.feeMinor > 0 && styles.charged]} testID="booking-cancel-fee">
+										{quote.fee.feeMinor > 0 ? money(quote.fee.feeMinor) : i18n.t("Booking.cancelFree")}
 									</Text>
-								) : null}
-								{data.next ? (
-									<Text style={styles.text}>
-										{i18n.t("Booking.cancelNext", {
-											time: format.moment(data.next.fromMs, booking.timeZone),
-											fee: money(data.next.feeMinor),
-										})}
-									</Text>
-								) : null}
-							</>
-						)}
-					</View>
+									{quote.refund.refundMinor > 0 ? (
+										<Text {...localeTextProps(i18n.locale, styles.text)}>
+											{i18n.t("Booking.cancelRefund", { amount: money(quote.refund.refundMinor) })}
+										</Text>
+									) : null}
+									{quote.next ? (
+										<Text {...localeTextProps(i18n.locale, styles.text)}>
+											{i18n.t("Booking.cancelNext", {
+												time: format.moment(quote.next.fromMs, booking.timeZone),
+												fee: money(quote.next.feeMinor),
+											})}
+										</Text>
+									) : null}
+								</>
+							)}
+						</View>
+					</Block>
 					<Field label={i18n.t("Booking.cancelReason")} isOptional onLayout={focus.recordY("request")}>
 						<Input
 							value={reason}
@@ -137,12 +148,10 @@ export function CancelStep({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		title: { fontSize: 18, lineHeight: 26, fontWeight: "700", color: c.textPrimaryAlt },
+		fee: { gap: 6, minHeight: 32 },
+		amount: { fontSize: 20, lineHeight: 28, fontWeight: "700", color: c.textPrimary },
+		charged: { fontSize: 24, lineHeight: 32, color: c.dangerEmphasis },
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		fee: { gap: 4, minHeight: 24 },
-		feeText: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textPrimaryAlt },
-		feeCharged: { fontWeight: "700", color: c.dangerEmphasis },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
-		buttons: { flexDirection: "row", gap: 8 },
-		grow: { flex: 1 },
+		keep: { borderColor: "transparent", backgroundColor: "transparent" },
 	});

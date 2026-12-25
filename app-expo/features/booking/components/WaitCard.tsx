@@ -16,7 +16,7 @@ import type { MyWait } from "@/features/booking/stores/useBookingsStore";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
-/** キャンセル待ち 1 件。空いたら、このカードの中で 1 回押せば予約になる */
+/** キャンセル待ち 1 件。席が空いたら、このカードから予約できる */
 export function WaitCard({
 	api,
 	wait: saved,
@@ -136,9 +136,9 @@ const createStyles = (c: Palette) =>
 		card: {
 			gap: 8,
 			padding: 16,
-			borderRadius: 12,
-			borderWidth: 1,
-			borderColor: c.borderMuted,
+			borderRadius: 16,
+			borderWidth: 2,
+			borderColor: c.borderFaint,
 			backgroundColor: c.surface,
 		},
 		status: { fontSize: 13, fontWeight: "600", color: c.textSecondary },

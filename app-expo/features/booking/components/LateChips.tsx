@@ -1,4 +1,5 @@
 import type { GuestReservation } from "@shared/contracts/guestBooking";
+import { Clock } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
@@ -10,7 +11,7 @@ import i18n from "@/lib/i18n";
 
 const MINUTES = [10, 15, 20, 30] as const;
 
-/** 当日に «◯分遅れます» を店へ伝える。電話をかけなくて済むように、押すだけにする */
+/** 当日の遅刻の連絡。時間を選ぶだけで店舗へ伝わる */
 export function LateChips({
 	api,
 	token,
@@ -38,7 +39,7 @@ export function LateChips({
 		}
 	};
 	return (
-		<Block title={i18n.t("Booking.late")}>
+		<Block icon={Clock} title={i18n.t("Booking.late")}>
 			<Text style={styles.text} accessibilityLiveRegion="polite">
 				{booking.lateMinutes ? i18n.t("Booking.lateSent", { n: booking.lateMinutes }) : i18n.t("Booking.lateChoose")}
 			</Text>
@@ -63,6 +64,6 @@ export function LateChips({
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+		row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
 		chip: { flexGrow: 1, minWidth: 68, paddingHorizontal: 6 },
 	});

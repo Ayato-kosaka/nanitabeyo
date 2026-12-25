@@ -2,14 +2,15 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { ChipRow } from "@/features/booking/components/ChipRow";
 import { Chip } from "@/features/booking/components/parts";
-import { Stepper } from "@/features/booking/components/Stepper";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import i18n from "@/lib/i18n";
 
 type Party = { partySize: number; childCount: number };
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
-/** 人数。お子さまの数は «いる» と言った人にだけ聞く（店は椅子を用意する） */
+/** 人数。お子さまの数は、お子さま連れの場合だけ尋ねる（店舗は椅子を用意する） */
 export function PartyPicker({
 	partySize,
 	childCount,
@@ -21,36 +22,37 @@ export function PartyPicker({
 	const format = useBookingFormat();
 	return (
 		<View style={styles.party}>
+			<ChipRow
+				label={i18n.t("Booking.party")}
+				options={range(min, max).map((count) => ({
+					value: count,
+					label: format.people(count),
+					testID: `booking-party-${count}`,
+				}))}
+				value={partySize}
+				onChange={(count) => onChange({ partySize: count, childCount: Math.min(childCount, count) })}
+			/>
 			<View style={styles.row}>
-				<Stepper
-					label={i18n.t("Booking.party")}
-					text={format.people(partySize)}
-					canDecrease={partySize > min}
-					canIncrease={partySize < max}
-					onStep={(delta) =>
-						onChange({ partySize: partySize + delta, childCount: Math.min(childCount, partySize + delta) })
-					}
-					testID="booking-party"
+				<Chip
+					role="checkbox"
+					label={i18n.t("Booking.childrenAdd")}
+					isSelected={childCount > 0}
+					onPress={() => onChange({ partySize, childCount: childCount > 0 ? 0 : 1 })}
+					testID="booking-children-add"
 				/>
-				{childCount === 0 ? (
-					<Chip
-						label={i18n.t("Booking.childrenAdd")}
-						onPress={() => onChange({ partySize, childCount: 1 })}
-						style={styles.add}
-						testID="booking-children-add"
-					/>
-				) : null}
 			</View>
 			{childCount > 0 ? (
-				<View style={styles.row}>
+				<View style={styles.children}>
 					<Text style={styles.label}>{i18n.t("Booking.children")}</Text>
-					<Stepper
+					<ChipRow
 						label={i18n.t("Booking.children")}
-						text={format.people(childCount)}
-						canDecrease
-						canIncrease={childCount < partySize}
-						onStep={(delta) => onChange({ partySize, childCount: childCount + delta })}
-						testID="booking-children"
+						options={range(1, partySize).map((count) => ({
+							value: count,
+							label: format.people(count),
+							testID: `booking-children-${count}`,
+						}))}
+						value={childCount}
+						onChange={(count) => onChange({ partySize, childCount: count })}
 					/>
 				</View>
 			) : null}
@@ -61,9 +63,9 @@ export function PartyPicker({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		party: { gap: 10 },
-		row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
-		add: { minHeight: 48 },
-		label: { fontSize: 14, color: c.textSecondary },
+		party: { gap: 8, marginTop: -6 },
+		row: { flexDirection: "row" },
+		children: { gap: 4, marginTop: 4 },
+		label: { fontSize: 13, color: c.textSecondary },
 		note: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
 	});

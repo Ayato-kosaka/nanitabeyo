@@ -1,17 +1,26 @@
-import { ChevronRight } from "lucide-react-native";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { ForwardIcon } from "@/components/ForwardIcon";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { StoreLine } from "@/features/booking/components/StoreLine";
+import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { noteKeyOf } from "@/features/booking/lib/status";
 import type { MyBooking } from "@/features/booking/stores/useBookingsStore";
-import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
 
-/** 予約の一覧の 1 行。日時を先に、大きく出す */
-export function BookingRow({ booking, onPress }: { booking: MyBooking; onPress: () => void }) {
+/** 予約の一覧の 1 件。料理のサムネイルに、日時・店舗名・人数を添える */
+export function BookingRow({
+	api,
+	booking,
+	onPress,
+}: {
+	api: Pick<BookingApi, "thumbnail">;
+	booking: MyBooking;
+	onPress: () => void;
+}) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
 	const { lightImpact } = useHaptics();
@@ -33,13 +42,15 @@ export function BookingRow({ booking, onPress }: { booking: MyBooking; onPress: 
 			style={({ pressed }) => [styles.row, pressed && styles.pressed]}
 			testID={`booking-row-${booking.id}`}>
 			<View style={styles.text}>
-				<Text style={styles.when}>{when}</Text>
-				<Text {...localeTextProps(i18n.locale, styles.store)} numberOfLines={2}>
-					{booking.storeName}
-				</Text>
-				<Text style={styles.note}>{note ? `${people}${i18n.t("Booking.listSeparator")}${note}` : people}</Text>
+				<StoreLine
+					api={api}
+					restaurantId={booking.restaurantId}
+					title={when}
+					storeName={booking.storeName}
+					note={note ? `${people}${i18n.t("Booking.listSeparator")}${note}` : people}
+				/>
 			</View>
-			<ChevronRight size={20} color={colors.textTertiary} />
+			<ForwardIcon size={20} color={colors.textTertiary} />
 		</Pressable>
 	);
 }
@@ -51,13 +62,10 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			gap: 12,
 			minHeight: 64,
-			paddingVertical: 14,
+			paddingVertical: 12,
 			borderBottomWidth: 1,
 			borderBottomColor: c.divider,
 		},
 		pressed: { opacity: 0.6 },
-		text: { flex: 1, gap: 2 },
-		when: { fontSize: 16, lineHeight: 23, fontWeight: "700", color: c.textPrimaryAlt },
-		store: { fontSize: 15, lineHeight: 22, color: c.textPrimaryAlt },
-		note: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
+		text: { flex: 1 },
 	});

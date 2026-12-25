@@ -29,6 +29,7 @@ import { ContactStep, needsAgreement, submitLabelOf } from "@/features/booking/c
 import { CourseStep } from "@/features/booking/components/CourseStep";
 import { HoldBar } from "@/features/booking/components/HoldBar";
 import { Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { StoreLine } from "@/features/booking/components/StoreLine";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import { TimeStep } from "@/features/booking/components/TimeStep";
 import { WaitStep } from "@/features/booking/components/WaitStep";
@@ -42,7 +43,6 @@ import { bookingProblem, errorCodeOf, isNotFound } from "@/features/booking/lib/
 import { waitRange } from "@/features/booking/lib/waitRange";
 import { loadLastContact, saveLastContact } from "@/features/booking/stores/lastContact";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
-import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
@@ -403,7 +403,12 @@ export function ReserveFlow({
 				return (
 					<>
 						{step === "time" || step === "wait" ? (
-							<Text {...localeTextProps(i18n.locale, styles.store)}>{page.storeName}</Text>
+							<StoreLine
+								api={api}
+								storeName={page.storeName}
+								restaurantId={page.restaurantId}
+								postId={link.dishMediaId}
+							/>
 						) : null}
 						{page.isPractice ? <Notice>{i18n.t("Booking.practice")}</Notice> : null}
 						{isHolding && isOver ? (
@@ -486,7 +491,6 @@ export function ReserveFlow({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		store: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
 		overTitle: { fontSize: 15, fontWeight: "700", color: c.warningText },
 		over: { fontSize: 14, lineHeight: 21, color: c.warningText },

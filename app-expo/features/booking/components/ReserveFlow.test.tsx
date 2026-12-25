@@ -98,6 +98,7 @@ function setUp(search: string, { isTimePicked = true, page = {}, api = {} } = {}
 		}),
 		changeHold: jest.fn(),
 		coupons: jest.fn().mockResolvedValue({ items: [] }),
+		thumbnail: jest.fn().mockResolvedValue(null),
 		confirm: jest.fn().mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" }),
 		...api,
 	};

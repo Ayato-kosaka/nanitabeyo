@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { CheckBadge } from "@/features/booking/components/parts";
 import type { BookingApi, PartyChoice } from "@/features/booking/hooks/useBookingApi";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { isAborted } from "@/features/booking/lib/problem";
@@ -17,15 +18,19 @@ const NOTES: Partial<Record<DayState, string>> = {
 	closed: "dayClosed",
 	not_open: "dayNotOpen",
 };
-const CELL = 64;
-const GAP = 8;
+const CELL = 62;
+const GAP = 6;
 /** 1 回に聞く日数。先の日は、そこまで送った人の分だけ聞く */
 const SPAN = 21;
 
 const daysBetween = (from: string, to: string) =>
 	Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-/** 予約を受けている日の帯。満席の日も選べる（近い日の案とキャンセル待ちが、その先にある） */
+/**
+ * 予約を受け付けている日を横に並べる。満席の日も選べる（近い日の候補とキャンセル待ちを、その先で示す）。
+ *
+ * #2236 【設計】枠は選択中の日だけに付ける。すべての日を枠や灰色の地で囲むと、選択中の日と主ボタンが目立たない。
+ */
 export function DayStrip({
 	api,
 	storeKey,
@@ -131,22 +136,19 @@ export function DayStrip({
 						}}
 						disabled={isClosed}
 						accessibilityRole="radio"
-						accessibilityState={{ checked: isSelected, disabled: isClosed }}
+						accessibilityState={{ disabled: isClosed }}
+						aria-checked={isSelected}
 						accessibilityLabel={`${format.date(date)} ${note}`.trim()}
 						testID={`booking-day-${date}`}
-						style={({ pressed }) => [
-							styles.day,
-							isClosed && styles.dayClosed,
-							isSelected && styles.daySelected,
-							pressed && styles.pressed,
-						]}>
-						<Text style={styles.weekday}>{format.weekday(date)}</Text>
-						<Text style={[styles.number, isClosed && styles.numberClosed]}>
+						style={({ pressed }) => [styles.day, isSelected && styles.daySelected, pressed && styles.pressed]}>
+						<Text style={[styles.weekday, isClosed && styles.closed]}>{format.weekday(date)}</Text>
+						<Text style={[styles.number, isClosed && styles.closed]}>
 							{format.day(date, index === 0 || date.endsWith("-01"))}
 						</Text>
-						<Text style={styles.weekday} numberOfLines={1}>
+						<Text style={[styles.note, state === "few" && styles.few]} numberOfLines={1}>
 							{note}
 						</Text>
+						{isSelected ? <CheckBadge size={20} /> : null}
 					</Pressable>
 				);
 			}}
@@ -156,21 +158,25 @@ export function DayStrip({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		strip: { gap: GAP },
+		// 上下の余白は、選択中のチェックが切れないため
+		strip: { gap: GAP, paddingVertical: 6 },
 		day: {
 			width: CELL,
-			minHeight: 68,
+			minHeight: 76,
 			alignItems: "center",
 			justifyContent: "center",
-			borderRadius: 12,
-			borderWidth: 1,
-			borderColor: c.borderNeutral,
-			backgroundColor: c.surface,
+			gap: 2,
+			borderRadius: 16,
+			borderWidth: 2,
+			borderColor: "transparent",
+			overflow: "visible",
 		},
-		dayClosed: { borderColor: c.divider, backgroundColor: c.surfaceSubtle },
-		daySelected: { borderWidth: 2, borderColor: c.borderContrast, backgroundColor: c.surfaceSubtle },
+		daySelected: { borderColor: c.borderContrast, backgroundColor: c.surfaceSelected },
 		pressed: { opacity: 0.6 },
-		weekday: { fontSize: 11, lineHeight: 15, color: c.textSecondary },
-		number: { fontSize: 16, lineHeight: 21, fontWeight: "700", color: c.textPrimaryAlt },
-		numberClosed: { fontWeight: "400", color: c.textSecondary },
+		weekday: { fontSize: 12, lineHeight: 16, fontWeight: "600", color: c.textSecondary },
+		number: { fontSize: 18, lineHeight: 24, fontWeight: "700", color: c.textPrimary },
+		// 補足の無い日も 1 行分の高さを取り、日付の位置をそろえる
+		note: { minHeight: 14, fontSize: 10, lineHeight: 14, color: c.textSecondary },
+		few: { fontWeight: "600", color: c.warningText },
+		closed: { fontWeight: "400", color: c.textTertiary },
 	});

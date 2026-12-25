@@ -1,5 +1,6 @@
 import type { GuestBookingPage, GuestCourse } from "@shared/contracts/guestBooking";
 import { coursesForParty } from "@shared/domain/guestBooking";
+import { Armchair, UtensilsCrossed } from "lucide-react-native";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { ChoiceRow } from "@/features/booking/components/ChoiceRow";
@@ -7,7 +8,7 @@ import { Block, Chip } from "@/features/booking/components/parts";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import i18n from "@/lib/i18n";
 
-/** コースと席の種類。どちらも «選ばない»（席だけ・おまかせ）が最初の値 */
+/** コースと席の種類。どちらも、選ばない場合の値（席のみ・指定なし）を初期値にする */
 export function CourseStep({
 	page,
 	partySize,
@@ -25,44 +26,46 @@ export function CourseStep({
 }) {
 	const { money } = useBookingFormat();
 	const courses = coursesForParty(page.courses, partySize);
-	const priceOf = ({ priceAmount, priceCurrency, priceUnit, durationMinutes }: GuestCourse) =>
-		[
-			priceAmount === null
-				? null
-				: i18n.t(priceUnit === "person" ? "Booking.pricePerson" : "Booking.priceGroup", {
-						price: money(priceAmount, priceCurrency),
-					}),
-			durationMinutes === null ? null : i18n.t("Booking.courseMinutes", { n: durationMinutes }),
-		]
-			.filter(Boolean)
-			.join(i18n.t("Booking.listSeparator"));
+	const priceOf = ({ priceAmount, priceCurrency, priceUnit }: GuestCourse) =>
+		priceAmount === null
+			? undefined
+			: i18n.t(priceUnit === "person" ? "Booking.pricePerson" : "Booking.priceGroup", {
+					price: money(priceAmount, priceCurrency),
+				});
 	return (
 		<>
 			{courses.length > 0 && (
-				<View accessibilityRole="radiogroup" accessibilityLabel={i18n.t("Booking.course")}>
-					<ChoiceRow
-						name={i18n.t("Booking.courseNone")}
-						note={i18n.t("Booking.courseNoneNote")}
-						isSelected={courseId === null}
-						onPress={() => onCourse(null)}
-						testID="booking-course-none"
-					/>
-					{courses.map((course) => (
+				<Block icon={UtensilsCrossed} title={i18n.t("Booking.course")}>
+					<View style={styles.courses} accessibilityRole="radiogroup" accessibilityLabel={i18n.t("Booking.course")}>
 						<ChoiceRow
-							key={course.id}
-							name={course.name}
-							note={priceOf(course)}
-							description={course.description}
-							imageUrl={course.imageUrls[0]}
-							isSelected={courseId === course.id}
-							onPress={() => onCourse(course.id)}
-							testID={`booking-course-${course.id}`}
+							name={i18n.t("Booking.courseNone")}
+							note={i18n.t("Booking.courseNoneNote")}
+							isSelected={courseId === null}
+							onPress={() => onCourse(null)}
+							testID="booking-course-none"
 						/>
-					))}
-				</View>
+						{courses.map((course) => (
+							<ChoiceRow
+								key={course.id}
+								name={course.name}
+								price={priceOf(course)}
+								note={
+									course.durationMinutes === null
+										? undefined
+										: i18n.t("Booking.courseMinutes", { n: course.durationMinutes })
+								}
+								description={course.description}
+								imageUrl={course.imageUrls[0]}
+								isSelected={courseId === course.id}
+								onPress={() => onCourse(course.id)}
+								testID={`booking-course-${course.id}`}
+							/>
+						))}
+					</View>
+				</Block>
 			)}
 			{page.seatTypes.length > 1 && (
-				<Block title={i18n.t("Booking.seat")}>
+				<Block icon={Armchair} title={i18n.t("Booking.seat")}>
 					<View style={styles.seats} accessibilityRole="radiogroup" accessibilityLabel={i18n.t("Booking.seat")}>
 						<Chip
 							role="radio"
@@ -87,5 +90,6 @@ export function CourseStep({
 }
 
 const styles = StyleSheet.create({
-	seats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+	courses: { gap: 12 },
+	seats: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
 });

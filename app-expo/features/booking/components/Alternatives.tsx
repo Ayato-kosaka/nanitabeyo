@@ -7,7 +7,7 @@ import { Chip, SecondaryButton } from "@/features/booking/components/parts";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import i18n from "@/lib/i18n";
 
-/** 満席で行き止まりにしない。近い時刻 → 近い日 → ほかの席 → 同じ事業者の店 → キャンセル待ち の順に出す */
+/** 満席のときの候補。近い時刻 → 近い日 → ほかの席 → 系列の店舗 → キャンセル待ち の順に表示する */
 export function Alternatives({
 	alternatives: { times, days, seatTypes, stores, canWait },
 	isBusy,
@@ -85,8 +85,8 @@ export function Alternatives({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		groups: { gap: 18 },
-		group: { gap: 8 },
-		title: { fontSize: 14, fontWeight: "700", color: c.textPrimaryAlt },
-		row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+		groups: { gap: 20 },
+		group: { gap: 10 },
+		title: { fontSize: 13, lineHeight: 18, fontWeight: "700", color: c.textSecondary },
+		row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
 	});

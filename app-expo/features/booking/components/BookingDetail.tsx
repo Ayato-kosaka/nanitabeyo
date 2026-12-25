@@ -1,19 +1,32 @@
 import type { GuestReservation, GuestSettlement } from "@shared/contracts/guestBooking";
 import { ALLERGENS, OCCASIONS } from "@shared/domain/guestBooking";
-import { CalendarPlus, Camera, MapPin } from "lucide-react-native";
+import {
+	CalendarClock,
+	CalendarPlus,
+	CalendarX,
+	Camera,
+	CircleCheck,
+	Clock,
+	MapPin,
+	RotateCcw,
+	XCircle,
+	type LucideIcon,
+} from "lucide-react-native";
 import type { ReminderReply } from "@shared/domain/guestNotice";
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
+import { ActionRow } from "@/components/ActionRow";
 import type { Palette } from "@/constants/Palette";
 import { useSnackbar } from "@/contexts/SnackbarProvider";
-import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { BookingFrame } from "@/features/booking/components/BookingFrame";
 import { CallStore } from "@/features/booking/components/CallStore";
 import { CancelStep } from "@/features/booking/components/CancelStep";
 import { ChangeStep } from "@/features/booking/components/ChangeStep";
 import { AttachedCoupon } from "@/features/booking/components/Coupons";
 import { LateChips } from "@/features/booking/components/LateChips";
-import { Block, Facts, Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { Block, Facts, Notice, Panel } from "@/features/booking/components/parts";
+import { StoreLine } from "@/features/booking/components/StoreLine";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import { VisitConfirm } from "@/features/booking/components/VisitConfirm";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
@@ -29,7 +42,7 @@ import i18n from "@/lib/i18n";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 
 const WISHES = Object.entries({ ...ALLERGENS, ...OCCASIONS });
-/** 台帳の日本語を、選んだときの言葉で見せ直す。自分で書いた品はそのまま */
+/** 台帳に保存した日本語を、表示中の言語に置き換える。自由入力の食材はそのまま */
 const wishText = (value: string): string => {
 	const known = WISHES.find(([, text]) => text === value);
 	return known ? i18n.t(`Booking.wish.${known[0]}`) : value;
@@ -40,7 +53,7 @@ const mapUrl = ({ storeName, storeAddress }: GuestReservation) =>
 		query: [storeName, storeAddress].filter(Boolean).join(" "),
 	})}`;
 
-/** 取消のあとに残る «いくら請求され、いくら戻るか» */
+/** キャンセル後に残る、請求額と返金額 */
 function Settlement({ value }: { value: GuestSettlement }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
@@ -62,7 +75,11 @@ function Settlement({ value }: { value: GuestSettlement }) {
 	);
 }
 
-/** 予約 1 件。上から «決まったか → いつ・何名 → できること → 変更と取消» */
+/** 状態の見出しに添えるアイコン。確定・手続き中や確認待ち・終了の 3 種類 */
+const statusIcon = ({ status }: GuestReservation): LucideIcon =>
+	["cancelled", "no_show"].includes(status) ? XCircle : ["hold", "requested"].includes(status) ? Clock : CircleCheck;
+
+/** 予約 1 件。上から、状態 → 店舗・日時・人数 → できること → 変更とキャンセル */
 export function BookingDetail({
 	api,
 	token,
@@ -92,6 +109,7 @@ export function BookingDetail({
 	onReview: (restaurantId: string) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
+	const { colors } = useAppTheme();
 	const format = useBookingFormat();
 	const { showSnackbar } = useSnackbar();
 	const { logFrontendEvent } = useLogger();
@@ -158,6 +176,7 @@ export function BookingDetail({
 	const isComing = isUpcoming(booking, nowMs) && booking.status !== "hold";
 	const isEnded = !isComing && booking.status !== "hold";
 	const { payment, restaurantId, storeKey, storePhone } = booking;
+	const StatusIcon = statusIcon(booking);
 	const separator = i18n.t("Booking.listSeparator");
 	const fact = (key: string, value: string | null | undefined, isStrong?: boolean) =>
 		value ? [{ label: i18n.t(`Booking.${key}`), value, isStrong }] : [];
@@ -176,10 +195,12 @@ export function BookingDetail({
 				<>
 					{isStale ? <Notice>{i18n.t("Booking.listStale")}</Notice> : null}
 					<View style={styles.heading}>
-						<Text {...localeTextProps(i18n.locale, styles.store)}>{booking.storeName}</Text>
-						<Text style={styles.title} accessibilityRole="header" testID="booking-status">
-							{i18n.t(`Booking.${heading.title}`)}
-						</Text>
+						<View style={styles.status}>
+							<StatusIcon size={28} color={isEnded && !isVisited(booking) ? colors.textSecondary : colors.brand} />
+							<Text {...localeTextProps(i18n.locale, styles.title)} accessibilityRole="header" testID="booking-status">
+								{i18n.t(`Booking.${heading.title}`)}
+							</Text>
+						</View>
 						{heading.body ? <Text style={styles.text}>{i18n.t(`Booking.${heading.body}`)}</Text> : null}
 						{booking.status === "hold" && payment ? (
 							<Text style={styles.text}>
@@ -191,24 +212,27 @@ export function BookingDetail({
 					</View>
 					{booking.isPractice ? <Notice>{i18n.t("Booking.practice")}</Notice> : null}
 
-					<Facts
-						items={[
-							...fact("when", format.dateTime(booking.startMs, booking.timeZone), true),
-							...fact(
-								"party",
-								booking.childCount > 0
-									? i18n.t("Booking.partyChildren", { n: booking.partySize, c: booking.childCount })
-									: format.people(booking.partySize),
-							),
-							...fact("course", booking.courses.map(({ name }) => name).join(separator)),
-							...fact("seat", booking.seatType?.name),
-							...fact("name", booking.guestName),
-							...fact("allergies", booking.allergies.map(wishText).join(separator)),
-							...fact("occasion", booking.occasion && wishText(booking.occasion)),
-							...fact("request", booking.request),
-							...fact("code", booking.code),
-						]}
-					/>
+					<Panel testID="booking-card">
+						<StoreLine api={api} storeName={booking.storeName} restaurantId={restaurantId} />
+						<Facts
+							items={[
+								...fact("when", format.dateTime(booking.startMs, booking.timeZone), true),
+								...fact(
+									"party",
+									booking.childCount > 0
+										? i18n.t("Booking.partyChildren", { n: booking.partySize, c: booking.childCount })
+										: format.people(booking.partySize),
+								),
+								...fact("course", booking.courses.map(({ name }) => name).join(separator)),
+								...fact("seat", booking.seatType?.name),
+								...fact("name", booking.guestName),
+								...fact("allergies", booking.allergies.map(wishText).join(separator)),
+								...fact("occasion", booking.occasion && wishText(booking.occasion)),
+								...fact("request", booking.request),
+								...fact("code", booking.code),
+							]}
+						/>
+					</Panel>
 
 					{attached.data ? <AttachedCoupon coupon={attached.data.coupon} /> : null}
 
@@ -218,10 +242,10 @@ export function BookingDetail({
 					) : null}
 
 					{isComing ? (
-						<View style={styles.actions}>
-							<SecondaryButton
+						<View>
+							<ActionRow
 								icon={CalendarPlus}
-								label={i18n.t("Booking.calendar")}
+								text={i18n.t("Booking.calendar")}
 								onPress={() => {
 									void addToCalendar(
 										{
@@ -235,14 +259,14 @@ export function BookingDetail({
 										`booking-${booking.code}.ics`,
 									).catch(() => showSnackbar(i18n.t("Booking.calendarFailed")));
 								}}
-								style={styles.action}
 								testID="booking-calendar"
 							/>
-							<SecondaryButton
+							<ActionRow
 								icon={MapPin}
-								label={i18n.t("Booking.map")}
+								text={i18n.t("Booking.map")}
+								role="link"
+								isLast
 								onPress={() => void openExternalUrl(mapUrl(booking))}
-								style={styles.action}
 								testID="booking-map"
 							/>
 						</View>
@@ -253,47 +277,63 @@ export function BookingDetail({
 					) : null}
 
 					{isComing ? (
-						<Block title={i18n.t("Booking.policyTitle")}>
-							<Text style={styles.text}>
-								{booking.canChange || booking.canCancel
-									? i18n.t("Booking.selfUntil", {
-											deadline: format.moment(booking.changeDeadlineMs, booking.timeZone),
-										})
-									: i18n.t("Booking.deadlinePassed")}
-							</Text>
-							{booking.cancelPolicyText ? <Text style={styles.text}>{booking.cancelPolicyText}</Text> : null}
-							{booking.canChange ? (
-								<SecondaryButton
-									label={i18n.t("Booking.changeTime")}
-									onPress={() => setMode("change")}
-									testID="booking-change"
-								/>
-							) : null}
-							{storePhone ? <CallStore phone={storePhone} /> : null}
-							{booking.canCancel ? (
-								<SecondaryButton
-									tone="danger"
-									label={i18n.t("Booking.cancel")}
-									onPress={() => setMode("cancel")}
-									testID="booking-cancel"
-								/>
-							) : null}
+						<Block icon={CalendarClock} title={i18n.t("Booking.policyTitle")}>
+							<View style={styles.policy}>
+								<Text {...localeTextProps(i18n.locale, styles.text)}>
+									{booking.canChange || booking.canCancel
+										? i18n.t("Booking.selfUntil", {
+												deadline: format.moment(booking.changeDeadlineMs, booking.timeZone),
+											})
+										: i18n.t("Booking.deadlinePassed")}
+								</Text>
+								{booking.cancelPolicyText ? (
+									<Text {...localeTextProps(i18n.locale, styles.text)}>{booking.cancelPolicyText}</Text>
+								) : null}
+							</View>
+							<View>
+								{booking.canChange ? (
+									<ActionRow
+										icon={CalendarClock}
+										text={i18n.t("Booking.changeTime")}
+										onPress={() => setMode("change")}
+										testID="booking-change"
+									/>
+								) : null}
+								{storePhone ? <CallStore phone={storePhone} isLast={!booking.canCancel} /> : null}
+								{booking.canCancel ? (
+									<ActionRow
+										icon={CalendarX}
+										tone="danger"
+										text={i18n.t("Booking.cancel")}
+										isLast
+										onPress={() => setMode("cancel")}
+										testID="booking-cancel"
+									/>
+								) : null}
+							</View>
 						</Block>
 					) : null}
 
 					{isVisited(booking) && restaurantId ? (
 						<View style={styles.review}>
 							<Text style={styles.text}>{i18n.t("Booking.reviewBody")}</Text>
-							<SecondaryButton
+							<ActionRow
 								icon={Camera}
-								label={i18n.t("Booking.review")}
+								text={i18n.t("Booking.review")}
+								isLast
 								onPress={() => onReview(restaurantId)}
 								testID="booking-review"
 							/>
 						</View>
 					) : null}
 					{isEnded && storeKey ? (
-						<SecondaryButton label={i18n.t("Booking.again")} onPress={() => onStore(storeKey)} testID="booking-again" />
+						<ActionRow
+							icon={RotateCcw}
+							text={i18n.t("Booking.again")}
+							isLast
+							onPress={() => onStore(storeKey)}
+							testID="booking-again"
+						/>
 					) : null}
 				</>
 			)}
@@ -303,11 +343,10 @@ export function BookingDetail({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		heading: { gap: 4 },
-		review: { gap: 10 },
-		store: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: c.textSecondaryStrong },
-		title: { fontSize: 22, lineHeight: 31, fontWeight: "700", color: c.textPrimaryAlt },
+		heading: { gap: 6 },
+		status: { flexDirection: "row", alignItems: "center", gap: 10 },
+		title: { flex: 1, fontSize: 20, lineHeight: 28, fontWeight: "700", color: c.textPrimary },
 		text: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-		action: { flexGrow: 1 },
+		policy: { gap: 4 },
+		review: { gap: 4 },
 	});

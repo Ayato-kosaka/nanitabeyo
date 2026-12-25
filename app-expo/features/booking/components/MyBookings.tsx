@@ -1,5 +1,5 @@
 import type { GuestCreateResult } from "@shared/contracts/guestBooking";
-import { CalendarCheck } from "lucide-react-native";
+import { CalendarCheck, History, Hourglass } from "lucide-react-native";
 import React, { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -84,7 +84,7 @@ export function MyBookings({
 			testID="bookings-list">
 			{error ? <Notice>{i18n.t("Booking.listStale")}</Notice> : null}
 			{waits.length > 0 ? (
-				<Block title={i18n.t("Booking.listWaiting")}>
+				<Block icon={Hourglass} title={i18n.t("Booking.listWaiting")}>
 					{waits.map((wait) => (
 						<WaitCard
 							key={wait.id}
@@ -98,19 +98,19 @@ export function MyBookings({
 				</Block>
 			) : null}
 			{coming.length > 0 ? (
-				<Block title={i18n.t("Booking.listComing")}>
+				<Block icon={CalendarCheck} title={i18n.t("Booking.listComing")}>
 					<View>
 						{coming.map((item) => (
-							<BookingRow key={item.id} booking={item} onPress={() => onOpen(item.id)} />
+							<BookingRow key={item.id} api={api} booking={item} onPress={() => onOpen(item.id)} />
 						))}
 					</View>
 				</Block>
 			) : null}
 			{past.length > 0 ? (
-				<Block title={i18n.t("Booking.listPast")}>
+				<Block icon={History} title={i18n.t("Booking.listPast")}>
 					<View>
 						{past.map((item) => (
-							<BookingRow key={item.id} booking={item} onPress={() => onOpen(item.id)} />
+							<BookingRow key={item.id} api={api} booking={item} onPress={() => onOpen(item.id)} />
 						))}
 					</View>
 				</Block>
@@ -121,7 +121,7 @@ export function MyBookings({
 
 const createStyles = (_c: Palette) =>
 	StyleSheet.create({
-		content: { width: "100%", maxWidth: 640, alignSelf: "center", padding: 16, gap: 28 },
+		content: { width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: 16, paddingVertical: 20, gap: 32 },
 		skeleton: { gap: 8, paddingVertical: 14 },
 		empty: { flex: 1, justifyContent: "center", padding: 16 },
 	});

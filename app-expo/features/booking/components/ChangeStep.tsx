@@ -1,5 +1,6 @@
 import type { GuestReservation } from "@shared/contracts/guestBooking";
 import { USUAL_MINUTE } from "@shared/domain/guestBooking";
+import { CalendarDays, Clock, Users } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,6 +10,7 @@ import { Alternatives } from "@/features/booking/components/Alternatives";
 import { BookingFrame } from "@/features/booking/components/BookingFrame";
 import { DayStrip } from "@/features/booking/components/DayStrip";
 import { Block, Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { StoreLine } from "@/features/booking/components/StoreLine";
 import { PartyPicker } from "@/features/booking/components/PartyPicker";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
 import { hasOpenSlot, TimeGrid, TimeGridSkeleton } from "@/features/booking/components/TimeGrid";
@@ -18,7 +20,7 @@ import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem } from "@/features/booking/lib/problem";
 import i18n from "@/lib/i18n";
 
-/** 日時と人数を変える。いまの予約を上に出したまま選び、«変えたあと» を見てから決める */
+/** 日時と人数の変更。現在の予約を上に表示したまま選び、変更後の内容を見てから確定する */
 export function ChangeStep({
 	api,
 	token,
@@ -114,10 +116,13 @@ export function ChangeStep({
 					<TimeGridSkeleton />
 				) : (
 					<>
-						<Text style={styles.now}>
-							{i18n.t("Booking.changeNow")} {textOf(booking.startMs, booking.partySize)}
-						</Text>
-						<Block title={i18n.t("Booking.party")}>
+						<StoreLine
+							api={api}
+							storeName={booking.storeName}
+							restaurantId={booking.restaurantId}
+							note={`${i18n.t("Booking.changeNow")} ${textOf(booking.startMs, booking.partySize)}`}
+						/>
+						<Block icon={Users} title={i18n.t("Booking.party")}>
 							<PartyPicker
 								{...party}
 								min={Math.min(store.minParty, booking.partySize)}
@@ -125,7 +130,7 @@ export function ChangeStep({
 								onChange={setParty}
 							/>
 						</Block>
-						<Block title={i18n.t("Booking.date")}>
+						<Block icon={CalendarDays} title={i18n.t("Booking.date")}>
 							<DayStrip
 								api={api}
 								storeKey={storeKey}
@@ -137,7 +142,7 @@ export function ChangeStep({
 								onChange={setDate}
 							/>
 						</Block>
-						<Block title={i18n.t("Booking.time")} aside={format.date(date)}>
+						<Block icon={Clock} title={i18n.t("Booking.time")} aside={format.date(date)}>
 							{slots.error ? (
 								<Notice tone="danger">
 									<Text style={styles.problem}>{bookingProblem(slots.error)}</Text>
@@ -172,8 +177,7 @@ export function ChangeStep({
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		now: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
-		next: { fontSize: 14, lineHeight: 21, color: c.textPrimaryAlt },
+		next: { fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center", color: c.textPrimaryAlt },
 		empty: { gap: 16 },
 		emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },

@@ -15,8 +15,10 @@ import type {
 	GuestWait,
 	GuestWaitInput,
 } from "@shared/contracts/guestBooking";
+import type { QueryRestaurantDishMediaResponse } from "@shared/api/v1/res";
 import { useMemo } from "react";
 import { useAPICall } from "@/hooks/useAPICall";
+import { asApiList } from "@/lib/apiList";
 
 export type PartyChoice = {
 	partySize: number;
@@ -60,6 +62,17 @@ export function useBookingApi() {
 			/** 期間が終わっていないクーポン。始まる前のものも入る */
 			coupons: (key: string, signal?: AbortSignal) =>
 				get<PublicCouponList>(`v1/restaurants/${encodeURIComponent(key)}/coupons`, {}, signal),
+			/** 店舗のサムネイル。店舗詳細と同じく、料理の投稿の 1 件目を使う */
+			thumbnail: async (restaurantId: string, signal?: AbortSignal): Promise<string | null> => {
+				const { data } = await get<QueryRestaurantDishMediaResponse>(
+					`v1/restaurants/${encodeURIComponent(restaurantId)}/dish-media`,
+					{},
+					signal,
+				);
+				return (
+					asApiList(data).find(({ dish_media }) => dish_media.thumbnailImageUrl)?.dish_media.thumbnailImageUrl ?? null
+				);
+			},
 			hold: (key: string, body: GuestHoldInput) => send<GuestHold>("POST", store(key, "/holds"), body),
 			changeHold: (token: string, body: object) => send<GuestHold>("PATCH", booking(token, "/hold"), body),
 			confirm: (token: string, body: GuestConfirmInput) =>

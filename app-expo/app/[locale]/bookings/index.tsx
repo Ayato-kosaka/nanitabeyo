@@ -38,5 +38,5 @@ export default function BookingsScreen() {
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		screen: { flex: 1, backgroundColor: c.surface },
+		screen: { flex: 1, backgroundColor: c.background },
 	});

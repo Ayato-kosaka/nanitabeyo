@@ -11,9 +11,10 @@ import i18n from "@/lib/i18n";
 import { isRtlLocale } from "@/lib/rtlLocales";
 
 /**
- * 予約の画面の骨組み。上に題、下に主ボタン。
+ * 予約の画面の共通の枠。上に画面名、下に主ボタン。
  *
- * 【設計】主ボタンは流れの最後ではなく画面の下に固定する。連絡先の画面は長く、送るボタンを探させない。
+ * 【設計】主ボタンは流れの最後ではなく画面の下に固定する。入力が長い画面でも、次の操作が常に見える。
+ * 地の色・余白・主ボタンの位置は検索画面と同じにする（#2236）。
  * 広い画面（iPad・ブラウザ）では、文と入力欄が横に伸びすぎないように幅を止める。
  */
 export function BookingFrame({
@@ -27,7 +28,7 @@ export function BookingFrame({
 }: {
 	title: string;
 	onBack: () => void;
-	/** 題のすぐ下に出し続けるもの（押さえの残り） */
+	/** 画面名のすぐ下に表示し続けるもの（確保した席の残り時間） */
 	bar?: ReactNode;
 	footer?: ReactNode;
 	children: (focus: Focus) => ReactNode;
@@ -67,14 +68,12 @@ export function BookingDirection({ children }: { children: ReactNode }) {
 const WIDTH = 640;
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		screen: { flex: 1, backgroundColor: c.surface },
-		body: { width: "100%", maxWidth: WIDTH, alignSelf: "center", padding: 16, gap: 24 },
+		screen: { flex: 1, backgroundColor: c.background },
+		body: { width: "100%", maxWidth: WIDTH, alignSelf: "center", paddingHorizontal: 16, paddingVertical: 20, gap: 32 },
 		footer: {
 			paddingTop: 12,
 			paddingHorizontal: 16,
-			borderTopWidth: 1,
-			borderTopColor: c.divider,
-			backgroundColor: c.surface,
+			backgroundColor: c.background,
 			// ブラウザの下の帯に隠れない
 			...Platform.select({ web: { paddingBottom: 12 }, default: {} }),
 		},

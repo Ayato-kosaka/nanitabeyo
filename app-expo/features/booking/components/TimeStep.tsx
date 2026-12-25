@@ -1,6 +1,7 @@
 import type { GuestAlternatives, GuestBookingPage, GuestSlots } from "@shared/contracts/guestBooking";
 import { USUAL_MINUTE } from "@shared/domain/guestBooking";
 import { addDays } from "@shared/domain/serviceDate";
+import { CalendarDays, Clock, Users } from "lucide-react-native";
 import React, { useEffect, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Palette } from "@/constants/Palette";
@@ -24,7 +25,7 @@ const emptyTitleOf = ({ dayReason, slots }: GuestSlots) =>
 			? "dayFullTitle"
 			: "dayNoneTitle";
 
-/** 人数 → 日 → 時刻。時刻を押したところで席を押さえ、次の画面へ進む */
+/** 人数 → 日付 → 時刻。時刻を選んだところで席を確保し、次の画面へ進む */
 export function TimeStep({
 	api,
 	page,
@@ -102,10 +103,10 @@ export function TimeStep({
 
 	return (
 		<>
-			<Block title={i18n.t("Booking.party")}>
+			<Block icon={Users} title={i18n.t("Booking.party")}>
 				<PartyPicker {...party} min={page.minParty} max={page.maxParty} onChange={onParty} />
 			</Block>
-			<Block title={i18n.t("Booking.date")}>
+			<Block icon={CalendarDays} title={i18n.t("Booking.date")}>
 				<DayStrip
 					api={api}
 					storeKey={page.key}
@@ -116,7 +117,7 @@ export function TimeStep({
 					onChange={onDate}
 				/>
 			</Block>
-			<Block title={i18n.t("Booking.time")} aside={date ? format.date(date) : undefined}>
+			<Block icon={Clock} title={i18n.t("Booking.time")} aside={date ? format.date(date) : undefined}>
 				{problem}
 				{slots.error ? (
 					<Notice tone="danger">
@@ -171,7 +172,7 @@ export function TimeStep({
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		times: { gap: 18 },
-		emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
+		emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
 		hint: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
 		problem: { fontSize: 14, lineHeight: 21, color: c.dangerEmphasis },
 	});

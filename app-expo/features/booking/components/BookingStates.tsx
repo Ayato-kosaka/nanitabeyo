@@ -13,7 +13,7 @@ import i18n from "@/lib/i18n";
 
 type Frame = { title: string; onBack: () => void; testID: string };
 
-/** 読み込み中。題と戻るは先に出し、中身の場所だけを灰で取っておく */
+/** 読み込み中。画面名と戻る操作は先に表示する */
 export function BookingLoading({ title, onBack, testID }: Frame) {
 	const styles = useThemedStyles(createStyles);
 	return (
@@ -78,7 +78,7 @@ export function BookingMissing({
 	);
 }
 
-/** 受けていない・いったん止めている店。行き止まりにせず、電話へつなぐ */
+/** 予約を受け付けていない・停止している店舗。電話での連絡を案内する */
 export function BookingClosed({ title, onBack, testID, page }: Frame & { page: GuestBookingPage }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
@@ -107,7 +107,7 @@ export function BookingClosed({ title, onBack, testID, page }: Frame & { page: G
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		screen: { flex: 1, backgroundColor: c.surface },
+		screen: { flex: 1, backgroundColor: c.background },
 		body: { width: "100%", maxWidth: 640, alignSelf: "center", padding: 16, gap: 24 },
 		center: {
 			flex: 1,
