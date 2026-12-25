@@ -1,4 +1,4 @@
-import { judgePlacement, slotsOf, type LedgerJudgement } from "@shared/domain/ledger/select";
+import { judgePlacement, overlapsRange, slotsOf, type LedgerJudgement } from "@shared/domain/ledger/select";
 import type { MoveProposal, Slot } from "@shared/domain/availability";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import type { PreviewResult } from "../../../offline";
@@ -72,6 +72,8 @@ export type Placement = {
 	/** 店の人が卓を選んだときだけ。null は «おまかせ» */
 	chosen: readonly string[] | null;
 	alternatives: readonly Alternative[];
+	/** 入らない理由が、卓の決まっていない予約のために取っている席だけのとき、その組数。ほかの理由なら 0 */
+	looseHeld: number;
 };
 
 /** 人数・時刻・席から «どこに入るか・入らないなら何なら入るか» を 1 回で出す */
@@ -90,7 +92,22 @@ export function placementOf(state: LedgerState, draft: SeatDraft, nowMs: number,
 		endMs: judged.endMs,
 		chosen,
 		alternatives: judged.isAvailable ? [] : alternativesOf(state, draft, slots, judged, startMs, nowMs, exceptId),
+		looseHeld: judged.isAvailable ? 0 : looseHeldOf(state, judged, startMs, query),
 	};
+}
+
+/**
+ * 卓の決まっていない予約があると、画面の卓には空きが見えるのに «満席» と答える（その予約のために席を取っておくため）。
+ * それだけが理由かどうかは、その予約が無い場合を判定して確かめる
+ */
+function looseHeldOf(state: LedgerState, judged: LedgerJudgement, startMs: number, query: SlotQuery): number {
+	const gapMs = state.settings.turnoverMinutes * 60_000;
+	const held = [...judged.virtualIds].filter((id) =>
+		overlapsRange(state.reservations[id]!, { startMs: startMs - gapMs, endMs: judged.endMs + gapMs }),
+	);
+	if (held.length === 0) return 0;
+	const reservations = Object.fromEntries(Object.entries(state.reservations).filter(([id]) => !held.includes(id)));
+	return judgePlacement({ ...state, reservations }, startMs, query).isAvailable ? held.length : 0;
 }
 
 function alternativesOf(

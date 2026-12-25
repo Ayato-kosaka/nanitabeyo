@@ -15,10 +15,12 @@ export const shellMessages = defineMessages(
 		rejected: "送信できなかった操作が {n} 件あります",
 		showRejected: "内容を確認する",
 		rejectedTitle: "送信できなかった操作",
-		rejectedBody: "店舗の台帳に反映されていません。再送信するか、内容を控えてから削除してください。",
+		rejectedBody:
+			"店舗の台帳に反映されていません。理由を確認し、登録し直すか、再送信してください。不要な場合は、内容を控えてから削除してください。",
 		rejectedFor: "来店日時: {when}",
 		callGuest: "電話する {phone}",
 		resend: "再送信する",
+		retryBooking: "内容を引き継いで登録し直す",
 		dismiss: "削除する",
 		resent: "再送信しました",
 		staffTitle: "操作する方を選択してください",

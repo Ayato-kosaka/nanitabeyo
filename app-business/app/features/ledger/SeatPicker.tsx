@@ -16,13 +16,13 @@ import { useLedgerActions } from "./useLedgerActions";
 export const needsTable = (state: LedgerState, reservation: Reservation) =>
 	(state.seats[reservation.id] ?? []).length === 0;
 
-/** 予約の卓ではお通しできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用不可など） */
+/**
+ * 予約の卓ではお通しできず、別の卓を選択すると解決する理由（前のお客様が滞在中、使用を終了した卓）。
+ * 使用不可の時間帯・定員・卓の組み合わせは、お客様が目の前にいるので断らず、お通しした後の通知で警告する
+ */
 const TABLE_REASONS: ReadonlySet<RefusalReason["code"]> = new Set<LedgerReasonCode>([
 	"table_occupied",
-	"table_blocked",
 	"table_inactive",
-	"over_capacity",
-	"tables_not_joinable",
 ]);
 
 /** お通しできなかったときの通知に、別の卓の選択へ進むボタンを付ける */

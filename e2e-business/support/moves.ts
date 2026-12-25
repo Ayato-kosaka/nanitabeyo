@@ -1,4 +1,5 @@
 import type { MoveProposal } from "@shared/domain/availability";
+import type { Mutation } from "@shared/contracts/ledger";
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { decide } from "@shared/domain/ledger/decide";
 import { slotsOf } from "@shared/domain/ledger/select";
@@ -53,4 +54,38 @@ export function movableLedger(isWanted: (found: Movable) => boolean = () => true
 		}
 	}
 	throw new Error("席を移せば入る時刻が無い");
+}
+
+type ReservationCreate = Extract<Mutation["command"], { type: "reservation.create" }>;
+export type Contested = { state: LedgerState; minute: number; partySize: number; other: ReservationCreate };
+/** 空席に見える時刻に、ほかの端末が予約（other）を入れると、席を移さないと入らなくなる状態（#2302） */
+export function contestedLedger(): Contested {
+	const { state } = movableLedger();
+	const coming = Object.values(state.reservations).filter(
+		(row) => row.status === "confirmed" && row.startMs - NOW_MS > 60 * 60_000,
+	);
+	for (const cancelled of [null, ...coming]) {
+		const open = cancelled ? after(state, { type: "reservation.action", id: cancelled.id, action: "cancel" }) : state;
+		if (!open) continue;
+		for (const partySize of [2, 4, 6]) {
+			const { slots } = slotsOf(open, { nowMs: NOW_MS, channel: "staff", partySize, proposesMoves: true });
+			for (const { minute, startMs, isAvailable } of slots) {
+				if (!isAvailable) continue;
+				for (const taken of [partySize, 2, 4, 6]) {
+					const other: ReservationCreate = {
+						type: "reservation.create",
+						id: crypto.randomUUID(),
+						code: "OTHER1",
+						source: "phone",
+						startMs,
+						partySize: taken,
+						details: { guestName: "見本 次郎" },
+					};
+					const next = after(open, other);
+					if (next && slotAt(next, minute, partySize)?.moveProposal) return { state: open, minute, partySize, other };
+				}
+			}
+		}
+	}
+	throw new Error("ほかの端末の登録で、席の移動が必要になる時刻が無い");
 }

@@ -60,7 +60,7 @@ export const reasonMessages = defineMessages<
 		blocks_reservations: "この時間帯には{others}が登録されています",
 		unassigned_remaining: "卓が未定の予約が {count} 件あります",
 		open_reservations: "完了していない予約が {count} 件あります",
-		day_state: "この日はすでに締めています",
+		day_state: "この日の席割りの状態は、すでに変更されています。画面の表示を確認してください",
 		waitlist_closed: "このキャンセル待ちは、すでに終了しています",
 		duplicate_guest: "同じ電話番号の予約が、この日にすでに登録されています",
 		batch_not_found: "元に戻す対象の操作が見つかりません",

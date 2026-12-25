@@ -3,6 +3,7 @@ import { Button, Sheet } from "../../ui";
 import { uiMessages } from "../../ui/messages";
 import { BookingFields } from "./booking/BookingFields";
 import { BookingSummary } from "./booking/BookingSummary";
+import { DeclineRow } from "./booking/DeclineRow";
 import { bookingMessages } from "./booking/messages";
 import { useNewBooking } from "./booking/useNewBooking";
 import type { NewReservationDraft } from "./useLedgerDate";
@@ -25,7 +26,7 @@ export function ReservationForm({
 }) {
 	const t = useT(bookingMessages);
 	const ui = useT(uiMessages);
-	const booking = useNewBooking({ ...draft, date }, { onSaved: onCreated, onDeclined: onClose });
+	const booking = useNewBooking({ ...draft, date }, { onSaved: onCreated });
 	const canSave = booking.view !== null && !booking.needsTables;
 	return (
 		<Sheet
@@ -34,9 +35,10 @@ export function ReservationForm({
 			title={t("title")}
 			footer={
 				<>
+					{canSave && <DeclineRow booking={booking} />}
 					{canSave && <BookingSummary booking={booking} />}
 					<Button size="l" onClick={onClose}>
-						{ui("back")}
+						{ui(booking.decline.recorded ? "close" : "back")}
 					</Button>
 					{canSave && (
 						<Button

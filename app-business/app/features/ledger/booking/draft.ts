@@ -2,7 +2,7 @@ import type { CourseOrder, ReservationChanges, ReservationCreate } from "@shared
 import { minuteOf } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { toInstant } from "@shared/domain/serviceDate";
-import { toE164 } from "../../../lib/phone";
+import { formatPhone, toE164 } from "../../../lib/phone";
 
 /** 予約の入力欄の中身。新しく入れるときも、直すときも同じ形 */
 export type BookingDraft = {
@@ -73,6 +73,27 @@ export function createCommandOf(
 			staffNote: textOrNull(draft.staffNote),
 			tags: draft.tags,
 		},
+	};
+}
+
+/** 登録できなかった予約の内容を、入力欄に戻す。時刻は営業日が決まってから入れるので、含まない */
+export function patchOf(command: ReservationCreate): Partial<BookingDraft> {
+	const { details = {} } = command;
+	return {
+		partySize: command.partySize,
+		childCount: command.childCount ?? 0,
+		durationMinutes: command.durationMinutes ?? null,
+		seatTypeId: command.seatTypeId ?? null,
+		tableId: command.tableIds?.[0] ?? null,
+		courses: command.courses ?? [],
+		guestId: details.guestId ?? null,
+		name: details.guestName ?? "",
+		phone: details.guestPhoneE164 ? formatPhone(details.guestPhoneE164) : "",
+		allergies: details.allergies ?? [],
+		guestRequest: details.guestRequest ?? "",
+		occasion: details.occasion ?? "",
+		staffNote: details.staffNote ?? "",
+		tags: details.tags ?? [],
 	};
 }
 

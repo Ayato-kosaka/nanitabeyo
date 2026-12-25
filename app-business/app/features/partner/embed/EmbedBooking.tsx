@@ -10,8 +10,16 @@ import { useStore } from "../../../lib/store";
 import { formatDate, formatMinute } from "../../../lib/time";
 import { permissionMessages } from "../../../nav/messages";
 import { useIsSending, useLedger, useLedgerDay, useSyncStatus } from "../../../offline";
-import { Button, Facts, LinkButton, NoPermission, Page } from "../../../ui";
-import { BookingFields, BookingSummary, ledgerMessages, tableNames, useLedgerDate, useNewBooking } from "../../ledger";
+import { Button, Facts, LinkButton, NoPermission, Page, trackActionBar } from "../../../ui";
+import {
+	BookingFields,
+	BookingSummary,
+	DeclineRow,
+	ledgerMessages,
+	tableNames,
+	useLedgerDate,
+	useNewBooking,
+} from "../../ledger";
 import { CloseButton, useOpenSession } from "./EmbedFrame";
 import { onHostMessage } from "./host";
 import { embedMessages } from "./messages";
@@ -51,10 +59,7 @@ function BookingForm() {
 		};
 	});
 	const [saved, setSaved] = useState<{ id: string; date: string } | null>(null);
-	const booking = useNewBooking(preset, {
-		onSaved: (id, day) => setSaved({ id, date: day }),
-		onDeclined: (day) => void navigate(`/embed/ledger?date=${day}`),
-	});
+	const booking = useNewBooking(preset, { onSaved: (id, day) => setSaved({ id, date: day }) });
 	const { change } = booking;
 	useEffect(() => {
 		const fill = ({ phone, partySize }: Pick<EmbedContext, "phone" | "partySize">) =>
@@ -82,14 +87,17 @@ function BookingForm() {
 	return (
 		<Page title={t("newTitle")} backTo={{ to: `/embed/ledger?date=${booking.date}`, label: t("backToLedger") }}>
 			<form
-				className="pb-24"
+				className="pb-[calc(var(--action-bar-h,72px)+24px)]"
 				onSubmit={(event) => {
 					event.preventDefault();
 					save();
 				}}>
 				<BookingFields booking={booking} onOpenReservation={open} isWide />
 				{booking.view && !booking.needsTables && (
-					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5">
+					<div
+						ref={trackActionBar}
+						className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5">
+						<DeclineRow booking={booking} />
 						<div className="min-w-0 flex-1 max-sm:basis-full">
 							<BookingSummary booking={booking} />
 						</div>

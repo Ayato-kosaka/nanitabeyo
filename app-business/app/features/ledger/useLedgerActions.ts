@@ -3,7 +3,7 @@ import type { LedgerState, SeatAssignment } from "@shared/domain/ledger/types";
 import { useCallback } from "react";
 import { useT } from "../../lib/i18n";
 import { type RefusalReason, useLedger, useReasonText, useSubmit } from "../../offline";
-import { dismissToast, showToast } from "../../ui";
+import { showToast } from "../../ui";
 import { ledgerMessages } from "./messages";
 import { tableNames } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
@@ -15,8 +15,11 @@ type Words = {
 	overrideLabel?: string;
 	/** 断られたときの代わりの手。null なら出さない */
 	alternative?: (command: LedgerCommand, reason: RefusalReason) => { label: string; onPress: () => void } | null;
-	/** サーバーが受け付けるまで待ってから知らせる。手元の台帳だけでは決められない操作（確認した席の移動）に使う */
-	waitsForServer?: boolean;
+	/**
+	 * サーバーの答えを待ってから知らせる。手元の台帳だけでは決められない操作（席割りの確定後の登録）に使う。
+	 * 返り値は、答えが届いたときに押した画面がまだ開いているか。閉じていたら、断られた操作を一覧に残す
+	 */
+	waitsForServer?: () => boolean;
 	/** 断られた理由を、呼び出した画面が自分で示すとき true を返す（知らせは出さない） */
 	onRefused?: (reason: RefusalReason) => boolean;
 };
@@ -91,34 +94,37 @@ export function useLedgerActions(serviceDate: string) {
 		async (command: LedgerCommand, words: Words = {}): Promise<boolean> => {
 			const result = await submit(command, serviceDate);
 			if (!result) return false;
-			const refused = result.ok && words.waitsForServer ? await ledger.refusedBy(result.mutationId) : null;
-			if (refused) {
-				const reason = refused.outcome?.reason;
-				if (!reason || !words.onRefused?.(reason)) return false;
-				// 呼び出した画面が理由と次の操作を示すので、送れなかった操作としては残さない
-				dismissToast();
-				void ledger.dismissRejected(refused.mutationId);
+			const explain = (reason: RefusalReason) => {
+				if (words.onRefused?.(reason)) return;
+				const forced = reason.canOverride ? withOverride(command, t("overrideReason")) : null;
+				const action = forced
+					? { label: words.overrideLabel ?? t("forceAnyway"), onPress: () => void run(forced, words) }
+					: (words.alternative?.(command, reason) ?? undefined);
+				showToast({ message: reasonText(reason, ledger.read(serviceDate).state), tone: "failed", action });
+			};
+			if (!result.ok) {
+				explain(result.reason);
 				return false;
 			}
-			const { state } = ledger.read(serviceDate);
-			if (result.ok) {
-				const warning = result.warnings[0];
-				const done = typeof words.done === "function" ? state && words.done(state) : words.done;
-				const message = [done, madeRoomText(command, result.mutationId, state), warning && reasonText(warning, state)]
-					.filter(Boolean)
-					.join("。");
-				if (message) {
-					showToast({ message, action: { label: t("undo"), onPress: () => void undo(result.mutationId) } });
-				}
-				return true;
+			const { waitsForServer: isStillOpen } = words;
+			if (isStillOpen) {
+				const isRefused = await ledger.isRefused(result.mutationId, ({ outcome }) => {
+					if (!outcome?.reason || !isStillOpen()) return false;
+					explain(outcome.reason);
+					return true;
+				});
+				if (isRefused) return false;
 			}
-			if (words.onRefused?.(result.reason)) return false;
-			const forced = result.reason.canOverride ? withOverride(command, t("overrideReason")) : null;
-			const action = forced
-				? { label: words.overrideLabel ?? t("forceAnyway"), onPress: () => void run(forced, words) }
-				: (words.alternative?.(command, result.reason) ?? undefined);
-			showToast({ message: reasonText(result.reason, state), tone: "failed", action });
-			return false;
+			const { state } = ledger.read(serviceDate);
+			const warning = result.warnings[0];
+			const done = typeof words.done === "function" ? state && words.done(state) : words.done;
+			const message = [done, madeRoomText(command, result.mutationId, state), warning && reasonText(warning, state)]
+				.filter(Boolean)
+				.join("。");
+			if (message) {
+				showToast({ message, action: { label: t("undo"), onPress: () => void undo(result.mutationId) } });
+			}
+			return true;
 		},
 		[submit, serviceDate, ledger, reasonText, madeRoomText, t, undo],
 	);

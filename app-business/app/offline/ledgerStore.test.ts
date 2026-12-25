@@ -9,7 +9,7 @@ import { DemoServer, setDemoCut } from "./demo/localTransport";
 import { findMovable, findMoveProposal, findRoom } from "./demo/testing";
 import { LedgerDisk, removeAllDisks, removeLostDisks, removeOtherDisks } from "./disk";
 import { LedgerStore, type LedgerStoreOptions, type SyncNotice } from "./ledgerStore";
-import type { LedgerTransport } from "./types";
+import type { LedgerTransport, QueueItem } from "./types";
 
 /**
  * お試しのサーバー役（本物の API と同じ約束で答える）を相手に、切断 → 操作 → 復帰を通す。
@@ -257,11 +257,37 @@ describe("通信が切れたとき", () => {
 		const result = store.submit({ ...create(null), startMs, partySize, confirmedMoves: proposal }, server.today());
 		expect(result.ok).toBe(true);
 		expect((await other).outcome).toBe("applied");
-		const refused = await store.refusedBy(result.ok ? result.mutationId : "");
-		expect(refused?.outcome?.reason?.code).toBe("moves_changed");
+		const [codes, listed]: [unknown[], number[]] = [[], []];
+		store.rejected.subscribe(() => listed.push(store.rejected.get().length));
+		const tell = (isShown: boolean) => (item: QueueItem) => {
+			codes.push(item.outcome?.reason?.code);
+			return isShown;
+		};
+		expect(await store.isRefused(result.ok ? result.mutationId : "", tell(true))).toBe(true);
+		expect(codes).toEqual(["moves_changed"]);
+		// 登録画面で伝えた操作は、一瞬でも «送れなかった操作» に出さない
+		expect(listed).toEqual([]);
 		// 受け付けられた操作と、答えがまだ届いていない操作は «断られた» に数えない
 		const plain = store.submit(create(), server.today());
-		expect(await store.refusedBy(plain.ok ? plain.mutationId : "")).toBeNull();
+		expect(await store.isRefused(plain.ok ? plain.mutationId : "", tell(true))).toBe(false);
+	});
+
+	it("サーバーの答えを待つ間に登録画面を閉じていたら、断られた操作を一覧に残して知らせる（#2302）", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		await store.settled();
+		const notices: SyncNotice[] = [];
+		store.onNotice((notice) => notices.push(notice));
+		const [tableId] = room.tableIds;
+		const block = { id: crypto.randomUUID(), tableId, startMs: room.startMs, endMs: room.startMs + 30 * 60_000 };
+		const other = server.actAsOther({ type: "block.add", blocks: [block] }, server.today());
+		const result = store.submit(create(tableId), server.today());
+		expect(result.ok).toBe(true);
+		expect((await other).outcome).toBe("applied");
+		const mutationId = result.ok ? result.mutationId : "";
+		expect(await store.isRefused(mutationId, () => false)).toBe(true);
+		expect(store.rejected.get().map((item) => item.mutationId)).toEqual([mutationId]);
+		expect(notices).toEqual([{ kind: "rejected", count: 1 }]);
 	});
 
 	it("画面を閉じて開き直しても、送っていない操作と台帳が残っている", async () => {

@@ -21,6 +21,7 @@ export { COMMON_ALLERGENS, ledgerMessages, sourceMessages } from "./messages";
 export { createCommandOf, draftOf, emptyDraft, type BookingDraft } from "./booking/draft";
 export { BookingFields } from "./booking/BookingFields";
 export { BookingSummary } from "./booking/BookingSummary";
+export { DeclineRow } from "./booking/DeclineRow";
 export { useNewBooking } from "./booking/useNewBooking";
 export { ReservationDetail } from "./detail/ReservationDetail";
 export { newReservationCode } from "./booking/newReservationCode";

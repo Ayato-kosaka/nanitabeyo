@@ -154,6 +154,12 @@ function reservations(kind: string): ReservationReport {
 		: kind === "one"
 			? { booked: { groups: 1, people: 2 }, visited: { groups: 1, people: 2 }, cancelled: 0, noShow: 0, noShowBase: 1 }
 			: { booked: none, visited: none, cancelled: 0, noShow: 0, noShowBase: 0 };
+	const seatingDays = range(span).map((n) => ({
+		date: addDays(from, n),
+		declined: isMany ? [1, 0, 2, 3, 1, 4, 0][n % 7]! + (n < 3 ? 1 : 0) : 0,
+		moved: isMany ? [0, 1, 1, 2, 0, 1, 1][n % 7]! : 0,
+	}));
+	const declinedGroups = seatingDays.reduce((total, day) => total + day.declined, 0);
 	const cells = (scale: number) =>
 		range(7).flatMap((day) =>
 			[17, 18, 19, 20, 21, 25].map((hour) => {
@@ -202,11 +208,11 @@ function reservations(kind: string): ReservationReport {
 			: [],
 		declined: isMany
 			? {
-					groups: 47,
-					people: 166,
+					groups: declinedGroups,
+					people: declinedGroups * 3 + 25,
 					recovered: 12,
 					reasons: [
-						{ reason: "full", groups: 39 },
+						{ reason: "full", groups: declinedGroups - 8 },
 						{ reason: "no_table_for_party", groups: 8 },
 					],
 					slots: cells(0.6),
@@ -216,11 +222,7 @@ function reservations(kind: string): ReservationReport {
 		moved: isMany
 			? { groups: 24, people: 83, confirmed: 7, previousGroups: 19 }
 			: { ...none, confirmed: 0, previousGroups: null },
-		seatingDays: range(span).map((n) => ({
-			date: addDays(from, n),
-			declined: isMany ? [1, 0, 2, 3, 1, 4, 0][n % 7]! + (n < 3 ? 1 : 0) : 0,
-			moved: isMany ? [0, 1, 1, 2, 0, 1, 1][n % 7]! : 0,
-		})),
+		seatingDays,
 		sales: isMany ? { amount: 7_934_500, currency: "JPY", groups: 520, people: 1566 } : null,
 		hidden: [],
 	};
@@ -360,7 +362,8 @@ function dayReport(kind: string): DayReport {
 					{ name: "おまかせコース", quantity: 41, groups: 14 },
 				]
 			: [],
-		declined: isMany ? { groups: 6, people: 21, recovered: 2 } : { groups: 0, people: 0, recovered: 0 },
+		// お断りの組数は、FakeStore が持つ 1 件ずつの記録から数える（store.ts の dayReport）
+		declined: { groups: 0, people: 0, recovered: 0, others: 0 },
 		moved: isMany ? { groups: 4, people: 13, confirmed: 1 } : { groups: 0, people: 0, confirmed: 0 },
 		unsettled: isMany ? { groups: 3, people: 8 } : { groups: 0, people: 0 },
 		next: { date: addDays(TODAY, 1), groups: isMany ? 31 : 0, people: isMany ? 102 : 0 },

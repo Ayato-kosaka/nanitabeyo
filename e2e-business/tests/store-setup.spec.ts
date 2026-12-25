@@ -209,7 +209,9 @@ test("満席時の短い滞在時間と、席割りを確定する時刻を設�
 
 	const freeze = page.getByRole("combobox", { name: "確定する時刻" });
 	await expect(freeze).toHaveValue("120");
-	await expect(page.getByText(/確定後は登録済みの予約の席を自動で移動しないため/)).toBeVisible();
+	await expect(page.getByText(/確定後は、登録済みの予約の席を自動では移動しません/)).toBeVisible();
+	await expect(page.getByText(/この時刻に席割りの確認を通知します/)).toBeVisible();
+	await expect(page.getByRole("link", { name: "確定する方法を確認する" })).toHaveAttribute("href", `${store}/seating`);
 	await freeze.selectOption({ label: "開店の4時間前" });
 	await expect(
 		page.getByText("席割りの確定が早くなり、確定後に受ける予約では").filter({ visible: true }).first(),

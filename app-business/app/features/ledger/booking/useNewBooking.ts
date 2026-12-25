@@ -1,6 +1,7 @@
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { ReservationCreate } from "@shared/domain/ledger/commands";
 import type { LedgerState } from "@shared/domain/ledger/types";
+import { focusFirstInvalid } from "../../../lib/focusInvalid";
 import { formatDateShort, formatTime } from "../../../lib/time";
 import { useLocale, useT } from "../../../lib/i18n";
 import { formatPhone, toE164 } from "../../../lib/phone";
@@ -18,9 +19,9 @@ import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useLedgerActions, withOverride } from "../useLedgerActions";
 import type { NewReservationDraft } from "../useLedgerDate";
-import { createCommandOf, emptyDraft, type BookingDraft } from "./draft";
+import { createCommandOf, emptyDraft, patchOf, type BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
-import { reviewOf, type MoveReview } from "./moveReview";
+import { reviewOf, type MoveReview, type ReviewStage } from "./moveReview";
 import { newReservationCode } from "./newReservationCode";
 import { offlineAnswer, placementOf, proposalOf, seatsAfter, type OfflineAnswer, type Placement } from "./placement";
 import { defaultMinute } from "./defaultMinute";
@@ -39,14 +40,19 @@ export type BookingView = {
 	duplicate: { id: string; who: string } | null;
 };
 
+/** 登録画面を開いたときに入れておく内容 */
+export type BookingPreset = NewReservationDraft & {
+	date: string;
+	guest?: GuestMatch | null;
+	/** サーバーに断られた登録のやり直し。予約の ID も引き継ぐ（お断りの記録との対応が切れないように） */
+	retry?: ReservationCreate | null;
+};
+
 /**
  * 予約を 1 件入れる。右から出る面（台帳の上）と、1 枚の画面（ホームや顧客から）が同じ中身を使う。
- * 登録とお断りは確認の画面や «元に戻す» を挟むので、終わったことは返り値ではなく on〜 で知らせる。
+ * 登録は席の移動の確認を挟むので、終わったことは返り値ではなく onSaved で知らせる。
  */
-export function useNewBooking(
-	preset: NewReservationDraft & { date: string; guest?: GuestMatch | null },
-	{ onSaved, onDeclined }: { onSaved: (id: string, date: string) => void; onDeclined: (date: string) => void },
-) {
+export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id: string, date: string) => void }) {
 	const t = useT(bookingMessages);
 	const shared = useT(ledgerMessages);
 	const locale = useLocale();
@@ -57,19 +63,31 @@ export function useNewBooking(
 	const { connection, syncedMs } = useSyncStatus();
 	const [date, setDate] = useState(preset.date);
 	const day = useLedgerDay(date);
-	const { state } = day;
+	// 登録の答えを待つ間は、押した時点の表示のままにする。送った予約自身が台帳に入り、«登録済み» と表示されるため
+	const [held, setHeld] = useState<{ state: LedgerState; view: ComputedView | null } | null>(null);
+	const state = held?.state ?? day.state;
 	// 写しから読んだ日はその写しの時刻、開いている間に届いた日は最後につながった時刻
 	const asOfMs = day.savedMs ?? syncedMs;
 	const { run } = useLedgerActions(date);
 	// 重ね押しや送り直しでも 1 件になるように、開いている間は同じ ID を使う
-	const [ids] = useState(() => ({ id: crypto.randomUUID(), code: newReservationCode() }));
+	const [ids] = useState(() => ({
+		id: preset.retry?.id ?? crypto.randomUUID(),
+		code: preset.retry?.code ?? newReservationCode(),
+	}));
 	const [guest, setGuest] = useState<GuestMatch | null>(preset.guest ?? null);
 	const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
-	const [isBusy, setIsBusy] = useState(false);
 	const [review, setReview] = useState<MoveReview | null>(null);
+	const isBusy = held !== null;
+	const isShown = useRef(true);
+	useEffect(() => {
+		isShown.current = true;
+		return () => void (isShown.current = false);
+	}, []);
 
 	const presetTable = preset.tableId ? state?.tables[preset.tableId] : undefined;
-	const [patch, setPatch] = useState<Partial<BookingDraft>>(() => (preset.guest ? guestPatch({}, preset.guest) : {}));
+	const [patch, setPatch] = useState<Partial<BookingDraft>>(() =>
+		preset.retry ? patchOf(preset.retry) : preset.guest ? guestPatch({}, preset.guest) : {},
+	);
 	const isLoaded = state !== null;
 	const [picked, setPicked] = useState<{ date: string; minute: number } | null>(null);
 	const draft = useMemo(() => {
@@ -92,7 +110,7 @@ export function useNewBooking(
 			preset.minute ?? defaultMinute(ready.state, ready.nowMs, date === today, ready.draft, { proposesMoves });
 		setPicked({ date, minute });
 	}
-	const view = useMemo((): Omit<BookingView, "draft" | "duplicate"> | null => {
+	const computed = useMemo((): ComputedView | null => {
 		if (!ready || !isLoaded || !picked) return null;
 		const { state, draft, nowMs } = ready;
 		const placement = placementOf(state, draft, nowMs, { proposesMoves });
@@ -116,6 +134,7 @@ export function useNewBooking(
 						),
 		};
 	}, [ready, isLoaded, picked, ledger, ids, connection, proposesMoves, asOfMs]);
+	const view = held ? held.view : computed;
 	const isPlaced = view !== null && view.preview.ok && view.seatedAt.length > 0;
 	const needsReview = view !== null && proposalOf(view.preview) !== null;
 	const decline = useDecline({
@@ -123,7 +142,6 @@ export function useNewBooking(
 		asked: view?.asked ?? null,
 		slots: view?.placement.slots ?? [],
 		isPlaced,
-		onDeclined,
 	});
 
 	const change = useCallback((next: Partial<BookingDraft>) => {
@@ -160,13 +178,19 @@ export function useNewBooking(
 		state && phoneE164
 			? Object.values(state.reservations).find(
 					(row) =>
-						row.guestPhoneE164 === phoneE164 && ["hold", "requested", "confirmed", "seated"].includes(row.status),
+						row.id !== ids.id &&
+						row.guestPhoneE164 === phoneE164 &&
+						["hold", "requested", "confirmed", "seated"].includes(row.status),
 				)
 			: undefined;
 
 	const isForced = view !== null && !view.preview.ok;
-	const register = async (command: ReservationCreate, isReopened: boolean) => {
-		setIsBusy(true);
+	const register = async (command: ReservationCreate, stage: ReviewStage) => {
+		if (!state) return;
+		setHeld({ state, view });
+		// 席割りの確定後は、席を移すかどうかをサーバーの最新の台帳で決める。空席に見えても、ほかの端末が先に使っていると、
+		// 席の移動の確認が必要になる。画面を閉じてから断られると確認できないため、受け付けられるまで待つ
+		const isFrozen = state.day?.state === "frozen" && connection === "online";
 		const isSaved = await run(command, {
 			done: (after) => {
 				const tables = tableNames(
@@ -179,15 +203,16 @@ export function useNewBooking(
 					to: [day_, tables || shared("unassigned")].filter(Boolean).join(" "),
 				});
 			},
-			// ほかの端末の変更が届く前に確認していることがある。受け付けられてから «登録しました» と知らせる
-			waitsForServer: Boolean(command.confirmedMoves),
+			waitsForServer: isFrozen || command.confirmedMoves ? () => isShown.current : undefined,
 			onRefused: (reason) => {
-				const next = reviewOf(command, reason, isReopened);
+				const next = reviewOf(command, reason, stage);
 				setReview(next);
 				return next !== null;
 			},
 		});
-		setIsBusy(false);
+		// 待っている間に別の画面へ移っていたら、台帳へ戻さない
+		if (!isShown.current) return;
+		setHeld(null);
 		if (!isSaved) return;
 		setReview(null);
 		onSaved(ids.id, date);
@@ -204,7 +229,10 @@ export function useNewBooking(
 						: undefined,
 		};
 		setErrors(nextErrors);
-		if (nextErrors.name || nextErrors.phone) return;
+		if (nextErrors.name || nextErrors.phone) {
+			focusFirstInvalid(FORM);
+			return;
+		}
 		// 打ってすぐ押しても、いまの入力で判定する（表示は少し遅れて追いつく）
 		const { chosen } = placementOf(state, draft, nowMs, { proposesMoves });
 		let command: ReservationCreate = createCommandOf(state, draft, chosen, ids);
@@ -215,9 +243,9 @@ export function useNewBooking(
 			if (!isForced) return;
 			command = (withOverride(command, shared("overrideReason")) as ReservationCreate | null) ?? command;
 		}
-		const next = judged.ok ? null : reviewOf(command, judged.reason, false);
+		const next = judged.ok ? null : reviewOf(command, judged.reason, "asked");
 		if (next) setReview(next);
-		else await register(command, false);
+		else await register(command, "sent");
 	};
 
 	return {
@@ -248,7 +276,7 @@ export function useNewBooking(
 			confirm: () =>
 				void register(
 					{ ...review.command, confirmedMoves: review.change === "open" ? undefined : review.proposal },
-					true,
+					"reviewed",
 				),
 		},
 		/** 卓が 1 つも無い店。空きを答えられないので、先に卓を登録してもらう */
@@ -278,6 +306,11 @@ export function useNewBooking(
 	};
 }
 export type NewBooking = ReturnType<typeof useNewBooking>;
+
+type ComputedView = Omit<BookingView, "draft" | "duplicate">;
+
+/** 登録の入力欄がある場所。右から出る面と 1 枚の画面のどちらでも、確認の画面が閉じているときに探す */
+const FORM = "form";
 
 /** 名簿の人を写す。いま聞いて打ったアレルギーと札は消さない */
 function guestPatch(current: Partial<BookingDraft>, guest: GuestMatch): Partial<BookingDraft> {

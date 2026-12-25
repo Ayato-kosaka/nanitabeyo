@@ -3,7 +3,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { demoLedger } from "../../../offline/demo/seed";
 import { findMoveProposal } from "../../../offline/demo/testing";
 import { DAY, hm, phone, play, tableId } from "../testing";
-import { changesOf, draftOf, emptyDraft } from "./draft";
+import { changesOf, createCommandOf, draftOf, emptyDraft, patchOf } from "./draft";
 import { reviewOf } from "./moveReview";
 import { fitOf, offlineAnswer, placementOf } from "./placement";
 
@@ -31,6 +31,15 @@ describe("電話を受けながら入れる", () => {
 		expect(times.length).toBeGreaterThan(0);
 		expect(times).toEqual([...times].sort((a, b) => a - b));
 		expect(times).not.toContain(19 * 60);
+	});
+
+	it("卓の決まっていない予約のために席を取っていることが満席の理由のとき、その組数を示す", () => {
+		const full = fullAtSeven();
+		expect(placementOf(full, at(19), NOON).looseHeld).toBe(0);
+		const { state } = play([{ type: "seating.unassign", reservationId: "g0" }], full);
+		const { judged, looseHeld } = placementOf(state, at(19), NOON);
+		expect([judged.isAvailable, looseHeld]).toEqual([false, 1]);
+		expect(placementOf(state, at(12), NOON).looseHeld).toBe(0);
 	});
 
 	it("もう過ぎた時刻は勧めない", () => {
@@ -86,22 +95,57 @@ describe("席割りの確定後の席の移動（#2302）", () => {
 	const refused = (code: string, details: object = {}) => ({ code, details, canOverride: false }) as never;
 	it("状態が変わっていたら、断られた理由に入っている新しい案で確認し直す", () => {
 		const plain = { ...command, confirmedMoves: undefined };
-		expect(reviewOf(command, refused("moves_unconfirmed", { moveProposal: proposal }), false)).toEqual({
+		expect(reviewOf(command, refused("moves_unconfirmed", { moveProposal: proposal }), "asked")).toEqual({
 			command: plain,
 			proposal,
 			change: null,
 		});
 		const changed = (moveProposal: typeof proposal | null, isOpen: boolean) =>
-			reviewOf(command, refused("moves_changed", { moveProposal, isOpen }), true);
+			reviewOf(command, refused("moves_changed", { moveProposal, isOpen }), "reviewed");
 		expect(changed(proposal, false)).toMatchObject({ proposal, change: "updated" });
 		expect(changed(null, true)).toMatchObject({ proposal: null, change: "open" });
 		expect(changed(null, false)).toMatchObject({ proposal: null, change: "gone" });
-		expect(reviewOf(command, refused("moves_offline"), true)).toMatchObject({ change: "offline" });
+		expect(reviewOf(command, refused("moves_offline"), "reviewed")).toMatchObject({ change: "offline" });
+	});
+	it("空席として送信した後にほかの端末がその席を使っていたら、その旨を示して席の移動を確認してもらう", () => {
+		const taken = refused("moves_unconfirmed", { moveProposal: proposal });
+		expect(reviewOf(command, taken, "sent")).toMatchObject({ proposal, change: "taken" });
+		expect(reviewOf(command, taken, "reviewed")).toMatchObject({ proposal, change: "updated" });
 	});
 	it("席の移動と関係のない理由では、確認の画面を開かない", () => {
-		expect(reviewOf(command, refused("full"), false)).toBeNull();
-		expect(reviewOf(command, refused("full"), true)).toMatchObject({ change: "gone" });
-		expect(reviewOf(command, refused("closed_day"), true)).toBeNull();
+		expect(reviewOf(command, refused("full"), "asked")).toBeNull();
+		expect(reviewOf(command, refused("full"), "sent")).toBeNull();
+		expect(reviewOf(command, refused("full"), "reviewed")).toMatchObject({ change: "gone" });
+		expect(reviewOf(command, refused("closed_day"), "reviewed")).toBeNull();
+	});
+});
+
+describe("登録できなかった予約の内容を引き継ぐ（#2302）", () => {
+	it("入力欄に戻した内容から、同じ予約を作り直せる", () => {
+		const { state } = play([]);
+		const ids = { id: "00000000-0000-4000-8000-000000000001", code: "ABC123" };
+		const table = tableId(state, "T1");
+		const full = {
+			...at(19, 4),
+			childCount: 1,
+			durationMinutes: 90,
+			tableId: table,
+			courses: [{ courseId: "course", quantity: 4 }],
+			guestId: "guest",
+			name: "見本 花子",
+			phone: "090-1234-5678",
+			allergies: ["えび"],
+			guestRequest: "窓側の席",
+			occasion: "誕生日",
+			staffNote: "入口近くは避ける",
+			tags: ["常連"],
+		};
+		for (const draft of [full, at(19)]) {
+			const tables = draft.tableId ? [draft.tableId] : null;
+			const sent = createCommandOf(state, draft, tables, ids);
+			const again = { ...emptyDraft({ minute: draft.minute, partySize: 2, tableId: null }), ...patchOf(sent) };
+			expect(createCommandOf(state, again, tables, ids)).toEqual(sent);
+		}
 	});
 });
 

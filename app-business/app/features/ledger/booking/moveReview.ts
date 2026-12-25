@@ -15,15 +15,24 @@ export type MoveReview = {
 	/** 確認してもらう席の移動。席を移す必要が無くなったとき・移しても入らなくなったときは null */
 	proposal: MoveProposal | null;
 	/** 確認を始めた後に変わったこと。初めて開いたときは null */
-	change: "updated" | "open" | "gone" | "offline" | null;
+	change: "taken" | "updated" | "open" | "gone" | "offline" | null;
 };
 
+/**
+ * どの時点で断られたか。
+ * - asked: 登録を押したときの、この端末の判定
+ * - sent: 席を移さずに入る時刻として送信した後（ほかの端末が、先にその席を使っていた）
+ * - reviewed: 席の移動の確認から送信した後
+ */
+export type ReviewStage = "asked" | "sent" | "reviewed";
+const CHANGE_AT = { asked: null, sent: "taken", reviewed: "updated" } as const;
+
 /** 登録が断られた理由から、次に確認してもらう内容を決める。席の移動と関係のない理由なら null */
-export function reviewOf(command: ReservationCreate, reason: RefusalReason, isReopened: boolean): MoveReview | null {
+export function reviewOf(command: ReservationCreate, reason: RefusalReason, stage: ReviewStage): MoveReview | null {
 	const plain = { ...command, confirmedMoves: undefined };
 	switch (reason.code) {
 		case "moves_unconfirmed":
-			return { command: plain, proposal: reason.details.moveProposal, change: isReopened ? "updated" : null };
+			return { command: plain, proposal: reason.details.moveProposal, change: CHANGE_AT[stage] };
 		case "moves_changed": {
 			const { moveProposal, isOpen } = reason.details;
 			return { command: plain, proposal: moveProposal, change: isOpen ? "open" : moveProposal ? "updated" : "gone" };
@@ -32,7 +41,7 @@ export function reviewOf(command: ReservationCreate, reason: RefusalReason, isRe
 			return { command: plain, proposal: null, change: "offline" };
 		// 席を移す必要が無くなって登録し直す間に、別の予約で埋まった
 		case "full":
-			return isReopened ? { command: plain, proposal: null, change: "gone" } : null;
+			return stage === "reviewed" ? { command: plain, proposal: null, change: "gone" } : null;
 		default:
 			return null;
 	}

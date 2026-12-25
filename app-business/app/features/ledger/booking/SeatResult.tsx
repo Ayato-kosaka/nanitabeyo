@@ -1,5 +1,4 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
-import type { ReactNode } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatMinute, formatTime } from "../../../lib/time";
 import { useReasonText, type PreviewResult } from "../../../offline";
@@ -25,7 +24,6 @@ export function SeatResult({
 	reservationId,
 	onChange,
 	isTableHidden = false,
-	children,
 }: {
 	state: LedgerState;
 	draft: BookingDraft;
@@ -38,14 +36,12 @@ export function SeatResult({
 	onChange: (patch: Partial<BookingDraft>) => void;
 	/** 卓を別の所で選ばせる画面（直すとき） */
 	isTableHidden?: boolean;
-	/** 答えのすぐ下に続ける操作。卓と滞在の欄より先に読む */
-	children?: ReactNode;
 }) {
 	const t = useT(bookingMessages);
 	const shared = useT(ledgerMessages);
 	const reasonText = useReasonText();
 	const guestLabel = useGuestLabel();
-	const { judged, startMs, alternatives } = placement;
+	const { judged, startMs, alternatives, looseHeld } = placement;
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const seatedAt = seatsAfter(preview, reservationId);
 	const isPlaced = preview.ok && seatedAt.length > 0;
@@ -119,6 +115,7 @@ export function SeatResult({
 						reason
 					) : undefined}
 				</Notice>
+				{!isPlaced && looseHeld > 0 && <p className="text-note text-ink-2">{t("looseHeld", { n: looseHeld })}</p>}
 				{!isPlaced && alternatives.length > 0 && (
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="text-note font-semibold text-ink-3">{t("waysTitle")}</span>
@@ -130,7 +127,6 @@ export function SeatResult({
 					</div>
 				)}
 			</div>
-			{children}
 			<div className="grid grid-cols-2 gap-3">
 				{!isTableHidden && (
 					<Field label={t("table")}>

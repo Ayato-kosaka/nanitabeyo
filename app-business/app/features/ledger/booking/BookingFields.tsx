@@ -3,7 +3,6 @@ import { useStore } from "../../../lib/store";
 import { Button, DateField, EmptyState, ErrorState, Field, LinkButton, Notice, SkeletonRows } from "../../../ui";
 import { useLedger } from "../../../offline";
 import { COMMON_ALLERGENS, ledgerMessages } from "../messages";
-import { DeclineRow } from "./DeclineRow";
 import { GuestFields } from "./GuestFields";
 import { bookingMessages } from "./messages";
 import { MoreFields } from "./MoreFields";
@@ -89,9 +88,8 @@ export function BookingFields({
 					preview={view.preview}
 					reservationId={booking.id}
 					offline={view.offline}
-					onChange={change}>
-					<DeclineRow decline={booking.decline} />
-				</SeatResult>
+					onChange={change}
+				/>
 				{booking.review && <MoveReviewDialog state={state} review={booking.review} />}
 			</div>
 			<div className="flex flex-col gap-5">

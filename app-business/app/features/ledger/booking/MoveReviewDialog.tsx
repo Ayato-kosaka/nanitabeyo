@@ -13,6 +13,7 @@ import { seatsAfter } from "./placement";
 import type { NewBooking } from "./useNewBooking";
 
 const CHANGE_TEXT = {
+	taken: "movesTaken",
 	updated: "movesUpdated",
 	open: "movesOpen",
 	gone: "movesGone",

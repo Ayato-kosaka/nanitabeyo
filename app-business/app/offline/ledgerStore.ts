@@ -122,6 +122,8 @@ export class LedgerStore {
 	private readonly channel: BroadcastChannel | null;
 	private readonly disposers: (() => void)[] = [];
 	private readonly writes = new Set<Promise<unknown>>();
+	/** 画面がサーバーの答えを待っている操作。断られたときは、一覧より先にその画面へ伝える */
+	private readonly awaited = new Set<string>();
 	private clockOffsetMs = 0;
 	private failures = 0;
 	private timer: ReturnType<typeof setTimeout> | undefined;
@@ -347,15 +349,26 @@ export class LedgerStore {
 	async dismissRejected(mutationId: string): Promise<void> {
 		this.setQueue(this.queue.filter((item) => item.mutationId !== mutationId));
 		await this.disk.deleteQueueItems([mutationId]).catch(() => {});
+		this.channel?.postMessage("changed");
 	}
 
 	/**
-	 * 送った操作へのサーバーの答えを待つ。断られたら、その操作を返す。
+	 * 送った操作へのサーバーの答えを待ち、断られたかを返す。断られたら tell に渡し、画面で理由と次の操作を示せた（true）ときは
+	 * «送れなかった操作» に残さない。示せなかった（画面を閉じていたなど）ときは残す。
 	 * 通信が切れて答えが届かないときは、送信待ちに残っているので «断られていない» と答える
 	 */
-	async refusedBy(mutationId: string): Promise<QueueItem | null> {
+	async isRefused(mutationId: string, tell: (item: QueueItem) => boolean): Promise<boolean> {
+		this.awaited.add(mutationId);
 		await this.settled();
-		return this.rejected.get().find((item) => item.mutationId === mutationId) ?? null;
+		this.awaited.delete(mutationId);
+		const refused = this.queue.find((item) => item.mutationId === mutationId && item.status === "rejected");
+		if (!refused) return false;
+		if (tell(refused)) await this.dismissRejected(mutationId);
+		else {
+			this.setQueue(this.queue);
+			this.notify({ kind: "rejected", count: 1 });
+		}
+		return true;
 	}
 
 	// ---- 送る・取り込む ----
@@ -412,8 +425,8 @@ export class LedgerStore {
 				for (const item of batch) {
 					const outcome = byId.get(item.mutationId);
 					if (!outcome) continue;
-					if (outcome.outcome === "rejected") rejected++;
-					else sent++;
+					if (outcome.outcome !== "rejected") sent++;
+					else if (!this.awaited.has(item.mutationId)) rejected++;
 					if (outcome.outcome === "conflict") {
 						conflicts.push(outcome);
 						conflicted.add(item.mutationId);
@@ -594,7 +607,7 @@ export class LedgerStore {
 	}
 	private setQueue(queue: readonly QueueItem[]): void {
 		this.queue = [...queue].sort((a, b) => a.deviceSeq - b.deviceSeq || a.enqueuedMs - b.enqueuedMs);
-		const rejected = this.queue.filter((item) => item.status === "rejected");
+		const rejected = this.queue.filter((item) => item.status === "rejected" && !this.awaited.has(item.mutationId));
 		if (rejected.length !== this.rejected.get().length || rejected.some((item, i) => item !== this.rejected.get()[i])) {
 			this.rejected.set(rejected);
 		}
