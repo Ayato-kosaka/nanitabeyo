@@ -715,7 +715,18 @@ exports.Prisma.Creator_accountsScalarFieldEnum = {
   terms_version: 'terms_version',
   terms_agreed_at: 'terms_agreed_at',
   created_at: 'created_at',
-  updated_at: 'updated_at'
+  updated_at: 'updated_at',
+  terms_rule_version_id: 'terms_rule_version_id'
+};
+
+exports.Prisma.Creator_consentsScalarFieldEnum = {
+  id: 'id',
+  creator_user_id: 'creator_user_id',
+  terms_version: 'terms_version',
+  rule_version_id: 'rule_version_id',
+  is_adult_confirmed: 'is_adult_confirmed',
+  resident_country: 'resident_country',
+  agreed_at: 'agreed_at'
 };
 
 exports.Prisma.Daily_metricsScalarFieldEnum = {
@@ -2773,6 +2784,7 @@ exports.Prisma.ModelName = {
   coupon_redemptions: 'coupon_redemptions',
   coupons: 'coupons',
   creator_accounts: 'creator_accounts',
+  creator_consents: 'creator_consents',
   daily_metrics: 'daily_metrics',
   disclosures: 'disclosures',
   guest_passes: 'guest_passes',
