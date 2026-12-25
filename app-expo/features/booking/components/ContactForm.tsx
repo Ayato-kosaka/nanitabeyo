@@ -15,7 +15,7 @@ export type Focus = {
 	recordY: (key: FieldKey) => (event: LayoutChangeEvent) => void;
 	onFocusFactory: (key: FieldKey) => () => void;
 };
-export const CONTACT_FIELDS = ["name", "phone", "email", "questions", "request", "agree"] as const;
+export const CONTACT_FIELDS = ["name", "phone", "email", "questions", "request", "agree", "coupon"] as const;
 type FieldKey = (typeof CONTACT_FIELDS)[number];
 /** 直す所のうち、いちばん上 */
 export const firstError = (errors: ContactErrors) =>
@@ -49,7 +49,11 @@ export function PersonFields<P extends Person>({
 	const dial = DIAL_CODES.find(({ region }) => region === person.region) ?? DIAL_CODES[0];
 	return (
 		<>
-			<Field label={i18n.t("Booking.name")} isRequired error={errorText(errors.name)} onLayout={focus.recordY("name")}>
+			<Field
+				label={i18n.t("Booking.name")}
+				requirement="required"
+				error={errorText(errors.name)}
+				onLayout={focus.recordY("name")}>
 				<Input
 					value={person.name}
 					onChangeText={(name) => onChange({ name })}
@@ -63,7 +67,11 @@ export function PersonFields<P extends Person>({
 					testID="booking-name"
 				/>
 			</Field>
-			<Field label={i18n.t("Booking.phone")} error={errorText(errors.phone)} onLayout={focus.recordY("phone")}>
+			<Field
+				label={i18n.t("Booking.phone")}
+				requirement="either"
+				error={errorText(errors.phone)}
+				onLayout={focus.recordY("phone")}>
 				<View style={styles.phone}>
 					<Chip
 						label={`+${dial.code}`}
@@ -105,6 +113,7 @@ export function PersonFields<P extends Person>({
 			</Field>
 			<Field
 				label={i18n.t("Booking.email")}
+				requirement="either"
 				error={errorText(errors.email)}
 				hint={i18n.t("Booking.contactEither")}
 				onLayout={focus.recordY("email")}>
@@ -314,7 +323,7 @@ function Question({
 		},
 	};
 	return (
-		<Field label={label} isRequired={isRequired} error={error}>
+		<Field label={label} requirement={isRequired ? "required" : undefined} error={error}>
 			{kind === "text" ? control.text() : <View style={styles.chips}>{control[kind]()}</View>}
 		</Field>
 	);

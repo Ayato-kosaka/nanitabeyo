@@ -1,15 +1,16 @@
 import type { GuestAlternatives, GuestBookingPage, GuestSlots } from "@shared/contracts/guestBooking";
 import { USUAL_MINUTE } from "@shared/domain/guestBooking";
 import { addDays } from "@shared/domain/serviceDate";
-import { CalendarDays, Clock, Users } from "lucide-react-native";
+import { CalendarDays, Clock } from "lucide-react-native";
 import React, { useEffect, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { RetryButton } from "@/components/RetryButton";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Alternatives } from "@/features/booking/components/Alternatives";
 import { CallStore } from "@/features/booking/components/CallStore";
 import { DayStrip } from "@/features/booking/components/DayStrip";
-import { Block, Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { Block, Notice } from "@/features/booking/components/parts";
 import { PartyPicker } from "@/features/booking/components/PartyPicker";
 import { hasOpenSlot, isOpenSlot, TimeGrid, TimeGridSkeleton } from "@/features/booking/components/TimeGrid";
 import type { BookingApi, PartyChoice } from "@/features/booking/hooks/useBookingApi";
@@ -18,7 +19,8 @@ import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem } from "@/features/booking/lib/problem";
 import i18n from "@/lib/i18n";
 
-const emptyTitleOf = ({ dayReason, slots }: GuestSlots) =>
+/** 選べる時刻が無い日の見出し。予約と変更の画面で同じ文にする */
+export const emptyTitleOf = ({ dayReason, slots }: GuestSlots) =>
 	dayReason === "closed_day"
 		? "dayClosedTitle"
 		: dayReason === "full" || slots.some((slot) => slot.reason === "full")
@@ -29,6 +31,7 @@ const emptyTitleOf = ({ dayReason, slots }: GuestSlots) =>
 export function TimeStep({
 	api,
 	page,
+	couponNote,
 	party,
 	onParty,
 	date,
@@ -47,6 +50,8 @@ export function TimeStep({
 }: {
 	api: BookingApi;
 	page: GuestBookingPage;
+	/** 選んでいる日にクーポンを利用できるか（日付のすぐ下に表示する） */
+	couponNote?: ReactNode;
 	party: PartyChoice;
 	onParty: (party: { partySize: number; childCount: number }) => void;
 	date: string | null;
@@ -103,9 +108,7 @@ export function TimeStep({
 
 	return (
 		<>
-			<Block icon={Users} title={i18n.t("Booking.party")}>
-				<PartyPicker {...party} min={page.minParty} max={page.maxParty} onChange={onParty} />
-			</Block>
+			<PartyPicker {...party} min={page.minParty} max={page.maxParty} onChange={onParty} />
 			<Block icon={CalendarDays} title={i18n.t("Booking.date")}>
 				<DayStrip
 					api={api}
@@ -116,13 +119,14 @@ export function TimeStep({
 					value={date}
 					onChange={onDate}
 				/>
+				{couponNote}
 			</Block>
 			<Block icon={Clock} title={i18n.t("Booking.time")} aside={date ? format.date(date) : undefined}>
 				{problem}
 				{slots.error ? (
 					<Notice tone="danger">
 						<Text style={styles.problem}>{bookingProblem(slots.error)}</Text>
-						<SecondaryButton label={i18n.t("Common.retry")} onPress={slots.reload} testID="booking-slots-retry" />
+						<RetryButton onPress={slots.reload} testID="booking-slots-retry" />
 					</Notice>
 				) : day === null || date === null || isTaking ? (
 					<TimeGridSkeleton />

@@ -1,7 +1,7 @@
 /**
  * 予約 1 件の画面で、来店の前後に約束することを固定する。
  *
- * - 通知の «来店する» で開いた人の返事は、1 回だけお店へ送る。«キャンセルする» では、金額を見せてから決めてもらう
+ * - 通知の «来店する» で開いた人の返事は、1 回だけ店舗へ送る。«キャンセルする» では、金額を見せてから決めてもらう
  * - 予約した直後の人に «来店の予定» を尋ねない
  * - カードの手続きは、アプリでは予約に続けて 1 回だけ開く
  * - キャンセル料を表示するまで、キャンセルは確定できない
@@ -22,6 +22,7 @@ jest.mock("expo-web-browser", () => ({
 jest.mock("react-native-safe-area-context", () => ({
 	useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+jest.mock("expo-image", () => ({ Image: "Image" }));
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("@/components/SkeletonShimmer", () => ({ SkeletonShimmer: () => null }));
 jest.mock("@/contexts/SnackbarProvider", () => ({ useSnackbar: () => ({ showSnackbar: jest.fn() }) }));
@@ -95,6 +96,7 @@ const api = {
 	cancel,
 	cancelPreview,
 	coupon,
+	page: () => Promise.resolve({ courses: [{ id: "c1", imageUrls: ["https://cdn.example.invalid/course.jpg"] }] }),
 	thumbnail: () => Promise.resolve(null),
 } as unknown as BookingApi;
 
@@ -133,7 +135,7 @@ beforeEach(() => {
 afterEach(close);
 
 describe("来店の予定の確認", () => {
-	it("来店が近い予約で尋ねる。開いただけではお店へ送らない", async () => {
+	it("来店が近い予約で尋ねる。開いただけでは店舗へ送らない", async () => {
 		await open(bookingOf());
 		expect(has("booking-visit-submit")).toBe(true);
 		expect(reconfirm).not.toHaveBeenCalled();
@@ -149,7 +151,7 @@ describe("来店の予定の確認", () => {
 		expect(has("booking-visit-submit")).toBe(false);
 	});
 
-	it("通知の «来店する» は、1 回だけお店へ送る", async () => {
+	it("通知の «来店する» は、1 回だけ店舗へ送る", async () => {
 		await open(bookingOf(), { reply: "visit" });
 		expect(reconfirm).toHaveBeenCalledTimes(1);
 		// もう回答している予約では送らない
@@ -162,6 +164,26 @@ describe("来店の予定の確認", () => {
 		expect(has("booking-cancel-confirm")).toBe(true);
 		await open(bookingOf({ canCancel: false }), { reply: "cancel" });
 		expect(has("booking-cancel-confirm")).toBe(false);
+	});
+});
+
+describe("予約の内容と操作", () => {
+	const course = { courseId: "c1", name: "季節のコース", quantity: 2, unitAmount: 4500, currency: "JPY" } as never;
+	it("コースのある予約では、確定した直後だけ、コースの写真を表示する", async () => {
+		await open(bookingOf({ courses: [course] }), { isNew: true });
+		expect(has("booking-photo")).toBe(true);
+		await open(bookingOf({ courses: [course] }));
+		expect(has("booking-photo")).toBe(false);
+		await open(bookingOf(), { isNew: true });
+		expect(has("booking-photo")).toBe(false);
+	});
+
+	it("変更・キャンセルの期限を過ぎたら、その操作を外し、電話だけを残す", async () => {
+		const actions = () => ["change", "cancel", "call"].filter((name) => has(`booking-${name}`));
+		await open(bookingOf({ storePhone: "+81300001234" }));
+		expect(actions()).toEqual(["change", "cancel", "call"]);
+		await open(bookingOf({ storePhone: "+81300001234", canChange: false, canCancel: false }));
+		expect(actions()).toEqual(["call"]);
 	});
 });
 
@@ -282,10 +304,8 @@ describe("予約に付いたクーポン（#2236）", () => {
 			useId: "u",
 			title: "ビール1杯無料",
 			benefitKind: "item",
-			benefitItem: "ビール1杯",
 			benefitMinor: null,
 			percentBp: null,
-			maxDiscountMinor: null,
 			minSpendMinor: 3000,
 			currency: "JPY",
 			audience: "all",

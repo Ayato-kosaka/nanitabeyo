@@ -7,6 +7,9 @@ export const errorCodeOf = (error: unknown): string | undefined => asApiError(er
 export const isAborted = (error: unknown): boolean => asApiError(error).code === "aborted";
 export const isNotFound = (error: unknown): boolean => asApiError(error).status === 404;
 
+/** 対象が存在しない。ID の形が正しくない場合（400）も含む */
+export const isMissing = (error: unknown): boolean => [400, 404].includes(asApiError(error).status ?? 0);
+
 /** 失敗を客に見せる 1 文にする。次に何をすればよいかまで言う */
 export function bookingProblem(error: unknown): string {
 	const { code, status, errorCode } = asApiError(error);

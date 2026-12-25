@@ -7,6 +7,7 @@ import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Chip } from "@/features/booking/components/parts";
 import { useBookingFormat } from "@/features/booking/lib/format";
+import { useContentWidth } from "@/hooks/useContentWidth";
 import i18n from "@/lib/i18n";
 
 type Pick = { startMs: number; isShortStay: boolean };
@@ -21,6 +22,17 @@ export const slotNote = (slot: GuestSlot): string | null =>
 			? i18n.t("Booking.slotFew")
 			: null;
 
+const COLUMNS = 4;
+const GAP = 8;
+/** BookingFrame の本文の幅（左右の余白 16 を含む）の上限 */
+const MAX_WIDTH = 640;
+
+/** 4 列の 1 つ分の幅。最後の行の列数が変わっても、どのチップも同じ幅にする */
+function useSlotWidth(): number {
+	const width = Math.min(useContentWidth(), MAX_WIDTH);
+	return (width - 32 - GAP * (COLUMNS - 1)) / COLUMNS;
+}
+
 /** 選べる時刻だけを並べる。満席の時刻は並べない */
 export function TimeGrid({
 	slots,
@@ -34,6 +46,7 @@ export function TimeGrid({
 	onPick: (pick: Pick) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
+	const slotStyle = [styles.slot, { width: useSlotWidth() }];
 	const { clock } = useBookingFormat();
 	const meals = openSlotsByMeal(
 		slots.map((slot) => ({
@@ -58,7 +71,7 @@ export function TimeGrid({
 								isDisabled={isBusy}
 								role={chosenMs === undefined ? "button" : "radio"}
 								onPress={() => onPick({ startMs: slot.startMs, isShortStay: slot.isShortStay })}
-								style={styles.slot}
+								style={slotStyle}
 								testID={`booking-slot-${slot.minute}`}
 							/>
 						))}
@@ -71,12 +84,11 @@ export function TimeGrid({
 
 export function TimeGridSkeleton() {
 	const styles = useThemedStyles(createStyles);
+	const width = useSlotWidth();
 	return (
 		<View style={styles.grid} accessibilityLabel={i18n.t("Booking.loading")} testID="booking-slots-loading">
 			{Array.from({ length: 8 }, (_, index) => (
-				<View key={index} style={styles.slot}>
-					<SkeletonShimmer width="100%" height={48} borderRadius={24} />
-				</View>
+				<SkeletonShimmer key={index} width={width} height={48} borderRadius={24} />
 			))}
 		</View>
 	);
@@ -87,6 +99,6 @@ const createStyles = (c: Palette) =>
 		meals: { gap: 20 },
 		meal: { gap: 10 },
 		mealTitle: { fontSize: 13, lineHeight: 18, fontWeight: "700", color: c.textSecondary },
-		grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-		slot: { minWidth: 76, minHeight: 48, flexGrow: 0, flexBasis: "22%", paddingHorizontal: 4 },
+		grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
+		slot: { minHeight: 48, paddingHorizontal: 4 },
 	});

@@ -18,8 +18,8 @@ const NOTES: Partial<Record<DayState, string>> = {
 	closed: "dayClosed",
 	not_open: "dayNotOpen",
 };
-const CELL = 62;
-const GAP = 6;
+const CELL = 70;
+const GAP = 4;
 /** 1 回に聞く日数。先の日は、そこまで送った人の分だけ聞く */
 const SPAN = 21;
 
@@ -142,10 +142,12 @@ export function DayStrip({
 						testID={`booking-day-${date}`}
 						style={({ pressed }) => [styles.day, isSelected && styles.daySelected, pressed && styles.pressed]}>
 						<Text style={[styles.weekday, isClosed && styles.closed]}>{format.weekday(date)}</Text>
-						<Text style={[styles.number, isClosed && styles.closed]}>
+						<Text style={[styles.number, state === "full" && styles.numberFull, isClosed && styles.closed]}>
 							{format.day(date, index === 0 || date.endsWith("-01"))}
 						</Text>
-						<Text style={[styles.note, state === "few" && styles.few]} numberOfLines={1}>
+						<Text
+							style={[styles.note, state === "few" && styles.few, state === "full" && styles.full]}
+							numberOfLines={1}>
 							{note}
 						</Text>
 						{isSelected ? <CheckBadge size={20} /> : null}
@@ -178,5 +180,8 @@ const createStyles = (c: Palette) =>
 		// 補足の無い日も 1 行分の高さを取り、日付の位置をそろえる
 		note: { minHeight: 14, fontSize: 10, lineHeight: 14, color: c.textSecondary },
 		few: { fontWeight: "600", color: c.warningText },
+		// 満席の日も押せる（近い日の候補とキャンセル待ちを示すため）。空きのある日とは文字の色と太さで分ける
+		numberFull: { color: c.textSecondary },
+		full: { fontWeight: "700" },
 		closed: { fontWeight: "400", color: c.textTertiary },
 	});

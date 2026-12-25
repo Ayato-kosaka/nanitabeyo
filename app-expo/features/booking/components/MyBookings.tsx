@@ -3,16 +3,15 @@ import { CalendarCheck, History, Hourglass } from "lucide-react-native";
 import React, { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { EmptyState } from "@/components/EmptyState";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { LoadFailure, StateBody } from "@/features/booking/components/BookingStates";
 import { BookingRow } from "@/features/booking/components/BookingRow";
-import { Block, Notice } from "@/features/booking/components/parts";
+import { Block, Notice, SecondaryButton } from "@/features/booking/components/parts";
 import { WaitCard } from "@/features/booking/components/WaitCard";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useMyBookings } from "@/features/booking/hooks/useMyBookings";
-import { bookingProblem } from "@/features/booking/lib/problem";
 import { byStart, isUpcoming } from "@/features/booking/lib/status";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
 import i18n from "@/lib/i18n";
@@ -61,17 +60,21 @@ export function MyBookings({
 	if (isEmpty) {
 		return (
 			<View style={styles.empty}>
-				<EmptyState
-					variant="plain"
-					icon={<CalendarCheck size={36} color={colors.textTertiary} />}
-					message={i18n.t("Booking.listEmpty")}
-					description={i18n.t("Booking.listEmptyNote")}
-					actionLabel={i18n.t("Booking.listEmptyAction")}
-					onAction={onSearch}
-					error={error ? bookingProblem(error) : null}
-					onRetry={reload}
-					testID="bookings-empty"
-				/>
+				{error ? (
+					<LoadFailure error={error} onRetry={reload} testID="bookings-empty" />
+				) : (
+					<StateBody
+						icon={CalendarCheck}
+						title={i18n.t("Booking.listEmpty")}
+						description={i18n.t("Booking.listEmptyNote")}
+						testID="bookings-empty">
+						<SecondaryButton
+							label={i18n.t("Booking.listEmptyAction")}
+							onPress={onSearch}
+							testID="bookings-empty-action"
+						/>
+					</StateBody>
+				)}
 			</View>
 		);
 	}

@@ -1,30 +1,26 @@
 import type { PublicCoupon, ReservationCoupon } from "@shared/contracts/coupons";
 import { Gift } from "lucide-react-native";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
-import { ChoiceRow } from "@/features/booking/components/ChoiceRow";
-import { Block } from "@/features/booking/components/parts";
-import { couponHeadline, couponText } from "@/features/booking/lib/coupon";
+import { Block, FieldError } from "@/features/booking/components/parts";
+import { couponText } from "@/features/booking/lib/coupon";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
+import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
 
-/** クーポン 1 枚。店舗詳細と予約の確認で同じものを使う。受け取れる内容を先に、条件を後に書く */
-export function CouponCard({ coupon }: { coupon: Omit<PublicCoupon, "id"> }) {
+type Terms = Omit<PublicCoupon, "id">;
+
+/** 特典の内容・名称・条件。条件を確認する画面と選ぶ画面で、同じ項目を同じ順に表示する */
+function CouponTerms({ coupon }: { coupon: Terms }) {
 	const styles = useThemedStyles(createStyles);
-	const format = useBookingFormat();
-	const headline = couponHeadline(coupon, format);
-	const { benefit, conditions } = couponText(coupon, format);
+	const { headline, name, conditions } = couponText(coupon, useBookingFormat());
 	return (
-		<View style={styles.card} testID="coupon-card">
-			<Text {...localeTextProps(i18n.locale, styles.title)}>{headline}</Text>
-			{coupon.benefitKind === "item" ? (
-				<Text {...localeTextProps(i18n.locale, styles.benefit)}>{benefit}</Text>
-			) : (
-				<Text {...localeTextProps(i18n.locale, styles.benefit)}>{coupon.title}</Text>
-			)}
+		<View style={styles.terms}>
+			<Text {...localeTextProps(i18n.locale, styles.headline)}>{headline}</Text>
+			{name ? <Text {...localeTextProps(i18n.locale, styles.name)}>{name}</Text> : null}
 			{conditions.map((line) => (
 				<Text key={line} {...localeTextProps(i18n.locale, styles.note)}>
 					{line}
@@ -34,40 +30,91 @@ export function CouponCard({ coupon }: { coupon: Omit<PublicCoupon, "id"> }) {
 	);
 }
 
-/** 予約で使う 1 枚を選ぶ。初期値は「利用しない」（利用者が気付かないうちにクーポンを使わせない） */
+/** クーポン 1 枚。店舗詳細と予約の確認で同じものを使う */
+export function CouponCard({
+	coupon,
+	onBook,
+}: {
+	coupon: Terms;
+	/** この特典を選んだ状態で予約へ進む */ onBook?: () => void;
+}) {
+	const styles = useThemedStyles(createStyles);
+	const { lightImpact } = useHaptics();
+	return (
+		<View style={[styles.card, styles.cardBody]} testID="coupon-card">
+			<CouponTerms coupon={coupon} />
+			{onBook ? (
+				<Pressable
+					onPress={() => {
+						lightImpact();
+						onBook();
+					}}
+					accessibilityRole="button"
+					style={({ pressed }) => [styles.book, pressed && styles.pressed]}
+					testID="coupon-book">
+					<Text style={styles.bookLabel}>{i18n.t("Booking.coupon.book")}</Text>
+				</Pressable>
+			) : null}
+		</View>
+	);
+}
+
+/**
+ * 予約で使う 1 枚を選ぶ。
+ *
+ * 【設計】選ぶまでは、どれも選択されていない状態で表示する。「利用しない」を最初から選んでおくと、
+ * 特典があることに気付かないまま予約が確定する。
+ */
 export function CouponPicker({
 	coupons,
 	couponId,
+	hasError,
 	onCoupon,
+	onLayout,
 }: {
 	/** その来店日に使えるものだけ */
 	coupons: readonly PublicCoupon[];
-	couponId: string | null;
+	/** undefined は、まだ選んでいない。null は「利用しない」 */
+	couponId: string | null | undefined;
+	hasError?: boolean;
 	onCoupon: (id: string | null) => void;
+	onLayout?: (event: LayoutChangeEvent) => void;
 }) {
 	const styles = useThemedStyles(createStyles);
-	const format = useBookingFormat();
+	const { selectionChanged } = useHaptics();
 	if (coupons.length === 0) return null;
-	return (
-		<Block icon={Gift} title={i18n.t("Booking.coupon.title")} testID="booking-coupons">
-			<View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={i18n.t("Booking.coupon.title")}>
-				{coupons.map((coupon) => (
-					<ChoiceRow
-						key={coupon.id}
-						name={couponHeadline(coupon, format)}
-						description={couponText(coupon, format).conditions.join("\n")}
-						isSelected={couponId === coupon.id}
-						onPress={() => onCoupon(coupon.id)}
-						testID={`booking-coupon-${coupon.id}`}
-					/>
-				))}
-				<ChoiceRow
-					name={i18n.t("Booking.coupon.none")}
-					isSelected={couponId === null}
-					onPress={() => onCoupon(null)}
-					testID="booking-coupon-none"
-				/>
+	const option = (id: string | null, label: string, content: React.ReactNode) => (
+		<Pressable
+			key={id ?? "none"}
+			onPress={() => {
+				selectionChanged();
+				onCoupon(id);
+			}}
+			accessibilityRole="radio"
+			aria-checked={couponId === id}
+			accessibilityLabel={label}
+			testID={`booking-coupon-${id ?? "none"}`}
+			style={({ pressed }) => [styles.option, id !== null && styles.optionLine, pressed && styles.pressed]}>
+			<View style={[styles.radio, couponId === id && styles.radioOn]}>
+				{couponId === id ? <View style={styles.radioDot} /> : null}
 			</View>
+			<View style={styles.optionText}>{content}</View>
+		</Pressable>
+	);
+	return (
+		<Block icon={Gift} title={i18n.t("Booking.coupon.title")} onLayout={onLayout} testID="booking-coupons">
+			<View
+				style={[styles.card, hasError && styles.cardError]}
+				accessibilityRole="radiogroup"
+				accessibilityLabel={i18n.t("Booking.coupon.title")}>
+				{coupons.map((coupon) => option(coupon.id, coupon.title, <CouponTerms coupon={coupon} />))}
+				{option(
+					null,
+					i18n.t("Booking.coupon.none"),
+					<Text {...localeTextProps(i18n.locale, styles.none)}>{i18n.t("Booking.coupon.none")}</Text>,
+				)}
+			</View>
+			{hasError ? <FieldError>{i18n.t("Booking.coupon.choose")}</FieldError> : null}
 		</Block>
 	);
 }
@@ -92,17 +139,36 @@ export function AttachedCoupon({ coupon }: ReservationCoupon) {
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		choices: { gap: 12 },
-		card: {
-			gap: 3,
-			paddingHorizontal: 14,
-			paddingVertical: 12,
-			borderRadius: 16,
-			borderWidth: 2,
-			borderColor: c.borderFaint,
-			backgroundColor: c.surface,
-		},
-		title: { fontSize: 16, lineHeight: 23, fontWeight: "700", color: c.textPrimary },
-		benefit: { fontSize: 14, lineHeight: 21, color: c.textPrimaryAlt },
+		card: { borderRadius: 16, borderWidth: 1, borderColor: c.borderFaint, backgroundColor: c.surface },
+		cardBody: { gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+		cardError: { borderColor: c.dangerEmphasis },
+		terms: { gap: 2 },
+		headline: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimary },
+		name: { fontSize: 14, lineHeight: 21, color: c.textSecondaryStrong },
 		note: { fontSize: 13, lineHeight: 19, color: c.textSecondary },
+		none: { fontSize: 15, lineHeight: 22, color: c.textPrimary },
+		pressed: { opacity: 0.6 },
+		book: {
+			minHeight: 44,
+			alignItems: "center",
+			justifyContent: "center",
+			paddingHorizontal: 16,
+			borderRadius: 8,
+			backgroundColor: c.ctaBackground,
+		},
+		bookLabel: { fontSize: 15, fontWeight: "700", color: c.ctaLabel },
+		option: { flexDirection: "row", gap: 12, minHeight: 48, marginHorizontal: 14, paddingVertical: 13 },
+		optionText: { flex: 1 },
+		optionLine: { borderBottomWidth: 1, borderBottomColor: c.divider },
+		radio: {
+			width: 22,
+			height: 22,
+			borderRadius: 11,
+			borderWidth: 1.5,
+			borderColor: c.textSecondary,
+			alignItems: "center",
+			justifyContent: "center",
+		},
+		radioOn: { borderColor: c.borderContrast, backgroundColor: c.borderContrast },
+		radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.surface },
 	});

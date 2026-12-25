@@ -8,6 +8,7 @@ import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { mapReviewsKey } from "@/features/map/constants";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
+import { BalancedText } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
 import { selectEntryByMediaId, selectIdsByKey, useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 
@@ -34,6 +35,7 @@ export function StoreLine({
 	postId = null,
 	title,
 	note,
+	hasThumbnail = true,
 }: {
 	api: Pick<BookingApi, "thumbnail">;
 	storeName: string;
@@ -43,17 +45,21 @@ export function StoreLine({
 	/** 店舗名の上に、先に見せる 1 行（予約の一覧の日時） */
 	title?: string;
 	note?: string;
+	/** 同じ所に大きい写真がある場合は false */
+	hasThumbnail?: boolean;
 }) {
 	const styles = useThemedStyles(createStyles);
-	const uri = useStoreThumbnail(api, restaurantId, postId);
+	const uri = useStoreThumbnail(api, hasThumbnail ? restaurantId : null, postId);
 	return (
 		<View style={styles.line}>
-			{uri ? <RestaurantAvatar uri={uri} style={styles.thumbnail} accessibilityLabel={storeName} /> : null}
+			{hasThumbnail && uri ? (
+				<RestaurantAvatar uri={uri} style={styles.thumbnail} accessibilityLabel={storeName} />
+			) : null}
 			<View style={styles.text}>
 				{title ? <Text {...localeTextProps(i18n.locale, styles.title)}>{title}</Text> : null}
-				<Text {...localeTextProps(i18n.locale, title ? styles.store : styles.name)} testID="booking-store-name">
+				<BalancedText {...localeTextProps(i18n.locale, title ? styles.store : styles.name)} testID="booking-store-name">
 					{storeName}
-				</Text>
+				</BalancedText>
 				{note ? <Text {...localeTextProps(i18n.locale, styles.note)}>{note}</Text> : null}
 			</View>
 		</View>

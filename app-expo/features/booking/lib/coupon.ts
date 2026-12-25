@@ -28,17 +28,23 @@ export function couponHeadline(coupon: CouponSummary, { money }: Pick<BookingFor
 	return audience === "first_visit" ? i18n.t("Booking.coupon.firstVisitBenefit", { benefit }) : benefit;
 }
 
-/** クーポンの割引と条件を文にする。条件は、予約する前に 1 つ残らず見せる */
-export function couponText(coupon: CouponTerms, { money, date }: Pick<BookingFormat, "money" | "date">) {
-	const { benefitKind, benefitMinor, percentBp, currency, minSpendMinor, perPartyLimit, audience, reuseDays } = coupon;
+/**
+ * クーポンの表示項目。店舗詳細・予約の選択・予約の詳細のどこでも、これをそのまま並べる。
+ *
+ * - headline: 受け取れる内容
+ * - name: 店舗が付けた名称。品の提供では headline と同じ文になるため null
+ * - conditions: 条件。予約する前に 1 つ残らず表示する
+ */
+export function couponText(
+	coupon: CouponTerms & Pick<PublicCoupon, "title">,
+	format: Pick<BookingFormat, "money" | "date">,
+) {
+	const { title, benefitKind, currency, minSpendMinor, perPartyLimit, audience, reuseDays } = coupon;
+	const { money, date } = format;
 	const t = (key: string, values?: Record<string, string | number>) => i18n.t(`Booking.coupon.${key}`, values);
-	const benefit = {
-		item: () => t("item", { n: perPartyLimit }),
-		amount_off: () => t("amount_off", { amount: money(benefitMinor ?? 0, currency) }),
-		percent_off: () => t("percent_off", { n: (percentBp ?? 0) / 100 }),
-	}[benefitKind]();
 	const conditions = [
-		minSpendMinor > 0 ? t("minSpend", { amount: money(minSpendMinor, currency) }) : t("noMinSpend"),
+		benefitKind === "item" ? t("item", { n: perPartyLimit }) : null,
+		minSpendMinor > 0 ? t("minSpend", { amount: money(minSpendMinor, currency) }) : null,
 		audience === "first_visit"
 			? t("firstVisit")
 			: reuseDays >= ONCE_DAYS
@@ -48,5 +54,19 @@ export function couponText(coupon: CouponTerms, { money, date }: Pick<BookingFor
 					: null,
 		t("period", { from: date(coupon.validFrom), to: date(coupon.validUntil) }),
 	].filter((line) => line !== null);
-	return { benefit, conditions };
+	return { headline: couponHeadline(coupon, format), name: benefitKind === "item" ? null : title, conditions };
+}
+
+/**
+ * 並べる順。いま使えるものを終了日の早い順に置き、始まる前のものを後ろに続ける。
+ *
+ * #2234 【設計】店舗提案（API が選ぶ 1 件）と店舗詳細の 1 件目を同じ特典にするため、規則を API とそろえる。
+ */
+export function sortCoupons<T extends Pick<PublicCoupon, "id" | "validFrom" | "validUntil">>(
+	coupons: readonly T[],
+	today: string,
+): T[] {
+	const keyOf = ({ id, validFrom, validUntil }: T) =>
+		validFrom <= today ? `0${validUntil}${id}` : `1${validFrom}${validUntil}${id}`;
+	return [...coupons].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
 }

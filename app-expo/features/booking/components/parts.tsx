@@ -29,22 +29,31 @@ import i18n from "@/lib/i18n";
 
 /** 選択中を示すチェック。`SelectableChip`・`SelectableGridItem` と同じ形 */
 export function CheckBadge({ size = 16 }: { size?: 16 | 20 }) {
-	const offset = size === 16 ? -6 : -4;
 	return (
-		<View
-			style={[fixed.badge, { width: size, height: size, borderRadius: size / 2, top: offset, right: offset }]}
-			pointerEvents="none">
+		<View style={[fixed.badge, { width: size, height: size, borderRadius: size / 2 }]} pointerEvents="none">
 			<Check size={size === 16 ? 10 : 12} color={FixedColors.checkMark} strokeWidth={3} />
 		</View>
 	);
 }
 
-function Required() {
+/** either は、同じ表示のある項目のどれか 1 つを入力すればよい */
+type Requirement = "required" | "either";
+function Required({ value }: { value: Requirement }) {
 	const styles = useThemedStyles(createStyles);
 	return (
 		<View style={styles.required}>
-			<Text style={styles.requiredText}>{i18n.t("Booking.required")}</Text>
+			<Text style={styles.requiredText}>{i18n.t(`Booking.${value === "either" ? "requiredEither" : "required"}`)}</Text>
 		</View>
+	);
+}
+
+/** 入力欄・選択肢の下に出す、直すべき内容 */
+export function FieldError({ children }: { children: string }) {
+	const styles = useThemedStyles(createStyles);
+	return (
+		<Text style={styles.fieldError} accessibilityLiveRegion="polite" accessibilityRole="alert">
+			{children}
+		</Text>
 	);
 }
 
@@ -53,15 +62,14 @@ export function Block({
 	icon: Icon,
 	title,
 	aside,
-	isRequired,
 	children,
 	onLayout,
 	testID,
 }: {
 	icon?: LucideIcon;
 	title: string;
-	aside?: string;
-	isRequired?: boolean;
+	/** 見出しの右端に置く補足、または操作 */
+	aside?: ReactNode;
 	children: ReactNode;
 	onLayout?: (event: LayoutChangeEvent) => void;
 	testID?: string;
@@ -76,8 +84,7 @@ export function Block({
 				<Text {...localeTextProps(locale, styles.blockTitle)} accessibilityRole="header">
 					{title}
 				</Text>
-				{aside ? <Text style={styles.aside}>{aside}</Text> : null}
-				{isRequired ? <Required /> : null}
+				{typeof aside === "string" ? <Text style={styles.aside}>{aside}</Text> : aside}
 			</View>
 			{children}
 		</View>
@@ -223,7 +230,7 @@ export function Notice({
 
 export function Field({
 	label,
-	isRequired,
+	requirement,
 	isOptional,
 	error,
 	hint,
@@ -231,7 +238,7 @@ export function Field({
 	onLayout,
 }: {
 	label: string;
-	isRequired?: boolean;
+	requirement?: Requirement;
 	isOptional?: boolean;
 	error?: string | null;
 	hint?: string | null;
@@ -243,15 +250,11 @@ export function Field({
 		<View style={styles.field} onLayout={onLayout}>
 			<View style={styles.blockHeader}>
 				<Text style={styles.fieldLabel}>{label}</Text>
-				{isRequired ? <Required /> : null}
+				{requirement ? <Required value={requirement} /> : null}
 				{isOptional ? <Text style={styles.aside}>{i18n.t("Booking.optional")}</Text> : null}
 			</View>
 			{children}
-			{error ? (
-				<Text style={styles.fieldError} accessibilityLiveRegion="polite" accessibilityRole="alert">
-					{error}
-				</Text>
-			) : null}
+			{error ? <FieldError>{error}</FieldError> : null}
 			{hint ? <Text style={styles.hint}>{hint}</Text> : null}
 		</View>
 	);
@@ -290,6 +293,8 @@ const fixed = StyleSheet.create({
 	panelBody: { gap: 20 },
 	badge: {
 		position: "absolute",
+		top: -6,
+		right: -6,
 		alignItems: "center",
 		justifyContent: "center",
 		borderWidth: 1.5,

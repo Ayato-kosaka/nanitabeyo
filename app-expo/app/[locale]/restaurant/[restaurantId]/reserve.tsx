@@ -20,6 +20,7 @@ import i18n from "@/lib/i18n";
  * #2194 アプリの中の予約。
  *
  * 店のページの «予約する» と空き時刻から入る（`?date=&time=&party=`。ブラウザの予約ページと同じ名前）。
+ * `coupon` は、店舗詳細で「この特典で予約する」を押した特典。
  * `pick=1` は 時刻を押して来たことを表す。その時刻をすぐ押さえて、次の画面から始める。
  * 中身は features/booking。ここは店の情報を取り、前後の画面へつなぐだけ。
  */
@@ -31,6 +32,7 @@ export default function ReserveScreen() {
 	const api = useBookingApi();
 	// 開いたときの条件だけを使う。画面を進めても読み直さない
 	const [link] = useState(() => readBookingLink(new URLSearchParams(params).toString()));
+	const [fromCouponId] = useState(params.coupon ?? null);
 	const { data: page, error, reload } = useLoad(storeKey, (signal) => api.page(storeKey, signal));
 	const leave = useLeave({
 		pathname: "/[locale]/restaurant/[restaurantId]",
@@ -49,12 +51,13 @@ export default function ReserveScreen() {
 		);
 	}
 	if (!page) return <BookingLoading {...frame} />;
-	if (!isOpen) return <BookingClosed {...frame} page={page} />;
+	if (!isOpen) return <BookingClosed {...frame} api={api} page={page} />;
 	return (
 		<ReserveFlow
 			api={api}
 			page={page}
 			link={link}
+			fromCouponId={fromCouponId}
 			isTimePicked={params.pick === "1"}
 			onLeave={leave}
 			// 予約が済んだら、この画面へは戻さない（戻ると、もう一度予約する画面が出る）

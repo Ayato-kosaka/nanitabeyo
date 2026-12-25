@@ -1,18 +1,20 @@
 import type { GuestReservation } from "@shared/contracts/guestBooking";
 import { USUAL_MINUTE } from "@shared/domain/guestBooking";
-import { CalendarDays, Clock, Users } from "lucide-react-native";
+import { CalendarDays, Clock } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { EmptyState } from "@/components/EmptyState";
+import { RetryButton } from "@/components/RetryButton";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Alternatives } from "@/features/booking/components/Alternatives";
 import { BookingFrame } from "@/features/booking/components/BookingFrame";
+import { LoadFailure } from "@/features/booking/components/BookingStates";
 import { DayStrip } from "@/features/booking/components/DayStrip";
-import { Block, Notice, SecondaryButton } from "@/features/booking/components/parts";
+import { Block, Notice } from "@/features/booking/components/parts";
 import { StoreLine } from "@/features/booking/components/StoreLine";
 import { PartyPicker } from "@/features/booking/components/PartyPicker";
 import { SubmitButton } from "@/features/booking/components/SubmitButton";
+import { emptyTitleOf } from "@/features/booking/components/TimeStep";
 import { hasOpenSlot, TimeGrid, TimeGridSkeleton } from "@/features/booking/components/TimeGrid";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
@@ -111,7 +113,7 @@ export function ChangeStep({
 			}>
 			{() =>
 				page.error ? (
-					<EmptyState variant="plain" message="" error={bookingProblem(page.error)} onRetry={page.reload} />
+					<LoadFailure error={page.error} onRetry={page.reload} />
 				) : !store ? (
 					<TimeGridSkeleton />
 				) : (
@@ -122,14 +124,12 @@ export function ChangeStep({
 							restaurantId={booking.restaurantId}
 							note={`${i18n.t("Booking.changeNow")} ${textOf(booking.startMs, booking.partySize)}`}
 						/>
-						<Block icon={Users} title={i18n.t("Booking.party")}>
-							<PartyPicker
-								{...party}
-								min={Math.min(store.minParty, booking.partySize)}
-								max={Math.max(store.maxParty, booking.partySize)}
-								onChange={setParty}
-							/>
-						</Block>
+						<PartyPicker
+							{...party}
+							min={Math.min(store.minParty, booking.partySize)}
+							max={Math.max(store.maxParty, booking.partySize)}
+							onChange={setParty}
+						/>
 						<Block icon={CalendarDays} title={i18n.t("Booking.date")}>
 							<DayStrip
 								api={api}
@@ -146,13 +146,15 @@ export function ChangeStep({
 							{slots.error ? (
 								<Notice tone="danger">
 									<Text style={styles.problem}>{bookingProblem(slots.error)}</Text>
-									<SecondaryButton label={i18n.t("Common.retry")} onPress={slots.reload} />
+									<RetryButton onPress={slots.reload} />
 								</Notice>
 							) : day === null ? (
 								<TimeGridSkeleton />
 							) : isEmpty ? (
 								<View style={styles.empty}>
-									<Text style={styles.emptyTitle}>{i18n.t("Booking.dayNoneTitle", { date: format.date(date) })}</Text>
+									<Text style={styles.emptyTitle}>
+										{i18n.t(`Booking.${emptyTitleOf(day)}`, { date: format.date(date) })}
+									</Text>
 									{near.data?.alternatives ? (
 										// 予約の変更で別の店・別の席・キャンセル待ちへは移れない
 										<Alternatives alternatives={near.data.alternatives} isBusy={isBusy} onPickTime={pickAlternative} />

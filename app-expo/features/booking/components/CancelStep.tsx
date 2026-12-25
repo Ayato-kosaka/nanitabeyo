@@ -2,6 +2,7 @@ import type { GuestReservation } from "@shared/contracts/guestBooking";
 import { ReceiptText } from "lucide-react-native";
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { RetryButton } from "@/components/RetryButton";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import type { Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
@@ -104,7 +105,7 @@ export function CancelStep({
 							{error ? (
 								<Notice tone="danger">
 									<Text style={styles.problem}>{bookingProblem(error)}</Text>
-									<SecondaryButton label={i18n.t("Common.retry")} onPress={reload} testID="booking-cancel-fee-retry" />
+									<RetryButton onPress={reload} testID="booking-cancel-fee-retry" />
 								</Notice>
 							) : !quote ? (
 								<SkeletonShimmer width="40%" height={32} borderRadius={8} />

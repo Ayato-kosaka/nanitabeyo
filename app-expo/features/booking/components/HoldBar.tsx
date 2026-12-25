@@ -14,12 +14,15 @@ import i18n from "@/lib/i18n";
  */
 export function HoldBar({
 	summary,
+	benefit,
 	expiresMs,
 	onChange,
 	onExtend,
 	isExtending,
 }: {
 	summary: string;
+	/** 選んだ特典（「ビール1杯無料」） */
+	benefit: string | null;
 	expiresMs: number;
 	onChange: () => void;
 	onExtend: () => void;
@@ -45,6 +48,11 @@ export function HoldBar({
 					<Text style={styles.linkText}>{i18n.t("Booking.change")}</Text>
 				</Pressable>
 			</View>
+			{benefit ? (
+				<Text style={styles.benefit} testID="booking-hold-benefit">
+					{i18n.t("Booking.coupon.using", { benefit })}
+				</Text>
+			) : null}
 			{!isOver ? (
 				<View style={styles.row}>
 					<Text style={[styles.left, isShort && styles.leftShort]} testID="booking-hold-left">
@@ -79,6 +87,7 @@ const createStyles = (c: Palette) =>
 		},
 		row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
 		summary: { flex: 1, fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },
+		benefit: { fontSize: 13, lineHeight: 20, color: c.textSecondaryStrong },
 		left: { flexShrink: 1, fontSize: 13, lineHeight: 20, color: c.textSecondary },
 		leftShort: { fontWeight: "700", color: c.warningText },
 		link: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
