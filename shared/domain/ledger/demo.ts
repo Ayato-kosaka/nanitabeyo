@@ -492,6 +492,7 @@ const SOURCES: readonly [ReservationSource, number][] = [
 ];
 const CHANNEL_OF: Partial<Record<ReservationSource, { channel: BookingChannel; actor: LedgerActor }>> = {
 	store_page: { channel: "web", actor: { kind: "guest", id: null, name: null } },
+	store_site: { channel: "web", actor: { kind: "guest", id: null, name: null } },
 	site_controller: { channel: "media", actor: { kind: "media", id: null, name: null } },
 	ai_voice: { channel: "ai", actor: { kind: "voice_ai", id: null, name: null } },
 	ai_chat: { channel: "ai", actor: { kind: "guest_ai", id: null, name: null } },
@@ -510,14 +511,18 @@ export type DemoShop = {
 	groupCount: (serviceDate: string, isWeekend: boolean) => number;
 	/** 成り行きの客。省くと名前だけの架空の客 */
 	guest?: (serviceDate: string, random: () => number) => Partial<ReservationDetails>;
+	/** 成り行きの予約が、どこから入るか（重み）。省くと、店舗のサイトを除く 5 つ */
+	sources?: readonly (readonly [ReservationSource, number])[];
 	/** 昼に来る割合（0〜1） */
 	lunchShare: number;
 	/** 1 人あたりの会計の目安（円） */
 	spend: { lunch: number; dinner: number };
 	usualCourse: { lunch?: LedgerCourse; dinner?: LedgerCourse };
 	counterSeatTypeId?: string;
-	/** 予約の無い客が来る時刻（分） */
-	walkIns: readonly number[];
+	/** ウォークインのお客様が来る時刻（分）。日によって変えるなら関数で渡す */
+	walkIns: readonly number[] | ((serviceDate: string) => readonly number[]);
+	/** ウォークインの 1 人あたりの会計の目安（円）。省くと、全員 2,400 円 */
+	walkInSpend?: number;
 	/** スタッフの並びのとおりに、担当の卓 */
 	sections: readonly (readonly string[])[];
 	/** その日は使わない卓と時間 */
@@ -592,7 +597,7 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	for (let i = shop.groupCount(serviceDate, isWeekend); i > 0; i--) {
 		const isLunch = random() < shop.lunchShare;
 		const partySize = pick(PARTIES);
-		const source = pick(SOURCES);
+		const source = pick(shop.sources ?? SOURCES);
 		const course = random() < 0.35 ? shop.usualCourse[isLunch ? "lunch" : "dinner"] : undefined;
 		wishes.push({
 			minute: pick(isLunch ? LUNCH : DINNER),
@@ -731,14 +736,16 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	});
 
 	// 飛び込みの客
-	for (const [index, minute] of shop.walkIns.entries()) {
+	const walkIns = typeof shop.walkIns === "function" ? shop.walkIns(serviceDate) : shop.walkIns;
+	for (const [index, minute] of walkIns.entries()) {
 		const ms = instant(minute);
 		const id = idOf(`${key}:walk-in:${index}`);
 		const partySize = 1 + Math.floor(random() * 3);
 		const walkIn = { type: "walk_in.seat", id, code: String(900000 + index), partySize } as const;
 		steps.push({ ms, run: () => void apply(walkIn, context(ms)) });
 		const leftMs = ms + (minute < at(16) ? 55 : 85) * MINUTE;
-		const leave = { type: "reservation.action", id, action: "leave", billAmount: partySize * 2400 } as const;
+		const each = shop.walkInSpend ? Math.round((shop.walkInSpend * (0.8 + random() * 0.6)) / 10) * 10 : 2400;
+		const leave = { type: "reservation.action", id, action: "leave", billAmount: partySize * each } as const;
 		steps.push({ ms: leftMs, run: () => void apply(leave, context(leftMs)) });
 	}
 

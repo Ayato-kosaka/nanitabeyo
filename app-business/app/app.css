@@ -52,6 +52,12 @@
 	--color-grid-hour: var(--grid-hour);
 	--color-now: var(--now);
 	--color-now-ink: var(--now-ink);
+	--color-good: var(--good);
+	--color-bad: var(--bad);
+	--color-quiet: var(--quiet);
+	--color-segment: var(--segment);
+	--color-line-btn: var(--line-btn);
+	--color-filter-on: var(--filter-on);
 
 	--font-*: initial;
 	--font-sans: var(--font);
@@ -63,6 +69,9 @@
 	--text-body: var(--fs-body);
 	--text-section: var(--fs-section);
 	--text-title: var(--fs-title);
+	--text-data: var(--fs-data);
+	--text-value: var(--fs-value);
+	--text-value-m: var(--fs-value-m);
 	--text-figure: var(--fs-figure);
 	--text-h3: var(--fs-h3);
 	--text-h2: var(--fs-h2);

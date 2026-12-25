@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type {
-  AnalyticsPeriodInput,
   DiscoveryCounts,
+  DiscoveryDay,
   DiscoveryReport,
+  DiscoveryReportInput,
   PostReport,
+  PostSort,
+  WeekDish,
 } from '@shared/contracts/analytics';
 import {
+  compareSpan,
   daysIn,
   MIN_VIEWERS,
   type Span,
-  spanBefore,
 } from '@shared/domain/analytics';
 import { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction, type StoreContext } from '../../../core/business';
@@ -19,18 +22,55 @@ import {
   type ThumbnailUrlSource,
 } from '../../dish-media/dish-media-thumbnail';
 import { MetricsRollup } from './metrics-rollup.service';
+import { datesIn } from './reservation-facts.service';
 import { dateSql } from './store-day';
 
 const { sql } = Prisma;
 const MAX_POSTS = 50;
 
-/** 集計の表の列を、期間で足したもの */
-const COUNTS = sql`
-  COALESCE(sum(met.impressions), 0)::int AS impressions, COALESCE(sum(met.viewers), 0)::int AS viewers,
-  COALESCE(sum(met.completes), 0)::int AS completes, COALESCE(sum(met.saves), 0)::int AS saves,
-  COALESCE(sum(met.page_views), 0)::int AS "pageViews", COALESCE(sum(met.map_opens), 0)::int AS "mapOpens",
-  COALESCE(sum(met.phone_calls), 0)::int AS "phoneCalls", COALESCE(sum(met.site_opens), 0)::int AS "siteOpens",
-  COALESCE(sum(met.reservations), 0)::int AS reservations, COALESCE(sum(met.visits), 0)::int AS visits`;
+/** 集計の表の列 */
+const COLUMNS = {
+  impressions: sql`met.impressions`,
+  viewers: sql`met.viewers`,
+  completes: sql`met.completes`,
+  saves: sql`met.saves`,
+  pageViews: sql`met.page_views`,
+  mapOpens: sql`met.map_opens`,
+  phoneCalls: sql`met.phone_calls`,
+  siteOpens: sql`met.site_opens`,
+  reservations: sql`met.reservations`,
+  visits: sql`met.visits`,
+} satisfies Record<keyof DiscoveryCounts, Prisma.Sql>;
+const NAMES = Object.keys(COLUMNS) as (keyof DiscoveryCounts)[];
+const NO_COUNTS = Object.fromEntries(
+  NAMES.map((name) => [name, 0]),
+) as DiscoveryCounts;
+const quoted = (name: string) => Prisma.raw(`"${name}"`);
+const DAILY = Prisma.join(
+  NAMES.map((name) => sql`${COLUMNS[name]} AS ${quoted(name)}`),
+);
+/** 期間で足したもの */
+const TOTALS = Prisma.join(
+  NAMES.map(
+    (name) =>
+      sql`COALESCE(sum(${COLUMNS[name]}), 0)::int AS ${quoted(name)}`,
+  ),
+);
+
+const IS_SHOWN = sql`counted.viewers >= ${MIN_VIEWERS}::int`;
+/** 5 人に満たない投稿を、伏せた値の順に並べない（順番から値が分かってしまう） */
+const shownFirst = (value: Prisma.Sql) =>
+  sql`CASE WHEN ${IS_SHOWN} THEN ${value} END DESC NULLS LAST`;
+const ORDERS: Record<PostSort, Prisma.Sql> = {
+  impressions: shownFirst(sql`counted.impressions`),
+  completes: shownFirst(
+    sql`CASE WHEN med.media_type = 'video' THEN counted.completes::numeric / NULLIF(counted.impressions, 0) END`,
+  ),
+  saves: shownFirst(sql`counted.saves`),
+  page_views: shownFirst(sql`counted."pageViews"`),
+  reservations: sql`counted.reservations DESC`,
+  visits: sql`counted.visits DESC`,
+};
 
 type PostRow = DiscoveryCounts &
   ThumbnailUrlSource & {
@@ -40,6 +80,7 @@ type PostRow = DiscoveryCounts &
     otherImageUrl: string | null;
     postCount: number;
   };
+type DayRow = DiscoveryDay & { hourly: number[]; updatedMs: number };
 
 /** #2194 «なに食べよ» で見られた数と、そこから来た予約・来店 */
 @Injectable()
@@ -52,73 +93,87 @@ export class DiscoveryReportService {
 
   async read(
     store: StoreContext,
-    { from, to }: AnalyticsPeriodInput,
+    { from, to, compare: wanted, sort }: DiscoveryReportInput,
   ): Promise<DiscoveryReport> {
     const { restaurantId } = store;
     if (restaurantId === null) return { state: 'not_linked' };
     await this.metrics.refreshQuietly(store);
 
-    const { db } = this.transaction;
     const span = { from, to };
-    const before = spanBefore(span);
-    const inSpan = (dates: Span) =>
-      sql`met.restaurant_id = ${restaurantId}::uuid AND met.date BETWEEN ${dateSql(dates.from)} AND ${dateSql(dates.to)}`;
-    const totalsIn = async (dates: Span) => {
-      const [{ countedDays, updatedMs, ...counts }] = await db.$queryRaw<
-        (DiscoveryCounts & { countedDays: number; updatedMs: number | null })[]
-      >`
-        SELECT ${COUNTS}, count(*)::int AS "countedDays",
-          (extract(epoch FROM max(met.updated_at)) * 1000)::double precision AS "updatedMs"
-        FROM ads.daily_store_metrics met WHERE ${inSpan(dates)}`;
-      return { counts, countedDays, updatedMs };
-    };
-    const [current, previous, days, posts] = await Promise.all([
-      totalsIn(span),
-      totalsIn(before),
-      db.$queryRaw<
-        {
-          date: string;
-          impressions: number;
-          pageViews: number;
-          hourly: number[];
-        }[]
-      >`
-        SELECT met.date::text AS date, met.impressions, met.page_views AS "pageViews", met.hourly_impressions AS hourly
-        FROM ads.daily_store_metrics met WHERE ${inSpan(span)} ORDER BY met.date`,
-      db.$queryRaw<PostRow[]>`
-        WITH counted AS (
-          SELECT met.dish_media_id, ${COUNTS} FROM ads.daily_metrics met WHERE ${inSpan(span)} GROUP BY met.dish_media_id
-        )
-        SELECT counted.*, med.id, med.thumbnail_path, med.thumbnail_processing_status, med.media_type AS "mediaType",
-          (extract(epoch FROM med.created_at) * 1000)::double precision AS "postedMs",
-          COALESCE(cat.labels->>'ja', cat.labels->>'en') AS "dishName",
-          CASE WHEN med.render_type = 'external_embed' THEN COALESCE(emb.thumbnail_url, cat.image_url) END AS "otherImageUrl",
-          (count(*) OVER ())::int AS "postCount"
-        FROM counted JOIN dish_media med ON med.id = counted.dish_media_id AND med.deleted_at IS NULL
-        JOIN dishes dsh ON dsh.id = med.dish_id JOIN dish_categories cat ON cat.id = dsh.category_id
-        LEFT JOIN dish_media_external_embeddings emb ON emb.dish_media_id = med.id
-        ORDER BY visits DESC, reservations DESC, impressions DESC, med.id LIMIT ${MAX_POSTS}`,
+    const compare = compareSpan(span, wanted);
+    const [current, previous, posts] = await Promise.all([
+      this.days(restaurantId, span),
+      compare && this.days(restaurantId, compare),
+      this.posts(restaurantId, span, sort, MAX_POSTS),
     ]);
-
     return {
       state: 'ready',
       from,
       to,
-      updatedMs: current.updatedMs,
-      totals: current.counts,
+      updatedMs:
+        current.length === 0
+          ? null
+          : Math.max(...current.map(({ updatedMs }) => updatedMs)),
+      days: daysOf(span, current),
+      compare,
       previous:
-        previous.countedDays === daysIn(before) ? previous.counts : null,
-      days: days.map(({ date, impressions, pageViews }) => ({
-        date,
-        impressions,
-        pageViews,
-      })),
+        compare && previous?.length === daysIn(compare)
+          ? daysOf(compare, previous)
+          : null,
       hours: Array.from({ length: 24 }, (_, hour) =>
-        days.reduce((total, { hourly }) => total + (hourly[hour] ?? 0), 0),
+        current.reduce((total, { hourly }) => total + (hourly[hour] ?? 0), 0),
       ),
       posts: posts.map((row) => this.toPost(row)),
       postCount: posts[0]?.postCount ?? 0,
     };
+  }
+
+  /** 週間レポートに出す、表示の多い料理。伏せる条件は投稿の一覧と同じ */
+  async topDishes(
+    restaurantId: string,
+    span: Span,
+    limit: number,
+  ): Promise<WeekDish[]> {
+    const rows = await this.posts(restaurantId, span, 'impressions', limit);
+    return rows
+      .map((row) => this.toPost(row))
+      .map(({ counts, dishMediaId, ...post }) => ({
+        dishMediaId,
+        dishName: post.dishName,
+        mediaType: post.mediaType,
+        thumbnailUrl: post.thumbnailUrl,
+        impressions: counts?.impressions ?? null,
+        reservations: post.reservations,
+      }));
+  }
+
+  private days(restaurantId: string, span: Span): Promise<DayRow[]> {
+    return this.transaction.db.$queryRaw<DayRow[]>`
+      SELECT met.date::text AS date, ${DAILY}, met.hourly_impressions AS hourly,
+        (extract(epoch FROM met.updated_at) * 1000)::double precision AS "updatedMs"
+      FROM ads.daily_store_metrics met WHERE ${inSpan(restaurantId, span)} ORDER BY met.date`;
+  }
+
+  private posts(
+    restaurantId: string,
+    span: Span,
+    sort: PostSort,
+    limit: number,
+  ): Promise<PostRow[]> {
+    return this.transaction.db.$queryRaw<PostRow[]>`
+      WITH counted AS (
+        SELECT met.dish_media_id, ${TOTALS} FROM ads.daily_metrics met
+        WHERE ${inSpan(restaurantId, span)} GROUP BY met.dish_media_id
+      )
+      SELECT counted.*, med.id, med.thumbnail_path, med.thumbnail_processing_status, med.media_type AS "mediaType",
+        (extract(epoch FROM med.created_at) * 1000)::double precision AS "postedMs",
+        COALESCE(cat.labels->>'ja', cat.labels->>'en') AS "dishName",
+        CASE WHEN med.thumbnail_path = '' THEN COALESCE(emb.thumbnail_url, NULLIF(cat.image_url, '')) END AS "otherImageUrl",
+        (count(*) OVER ())::int AS "postCount"
+      FROM counted JOIN dish_media med ON med.id = counted.dish_media_id AND med.deleted_at IS NULL
+      JOIN dishes dsh ON dsh.id = med.dish_id JOIN dish_categories cat ON cat.id = dsh.category_id
+      LEFT JOIN dish_media_external_embeddings emb ON emb.dish_media_id = med.id
+      ORDER BY ${ORDERS[sort]}, ${ORDERS.impressions}, med.id LIMIT ${limit}::int`;
   }
 
   private toPost(row: PostRow): PostReport {
@@ -148,4 +203,19 @@ export class DiscoveryReportService {
       visits: row.visits,
     };
   }
+}
+
+const inSpan = (restaurantId: string, { from, to }: Span) =>
+  sql`met.restaurant_id = ${restaurantId}::uuid AND met.date BETWEEN ${dateSql(from)} AND ${dateSql(to)}`;
+
+function daysOf(span: Span, rows: readonly DayRow[]): DiscoveryDay[] {
+  const byDate = new Map(
+    rows.map(({ hourly: _hourly, updatedMs: _updatedMs, ...row }) => [
+      row.date,
+      row,
+    ]),
+  );
+  return datesIn(span).map(
+    (date) => byDate.get(date) ?? { date, ...NO_COUNTS },
+  );
 }

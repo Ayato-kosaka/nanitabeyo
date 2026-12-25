@@ -1,304 +1,396 @@
-import type { WeekReport } from "@shared/contracts/analytics";
-import type { WeekAction } from "@shared/domain/analytics";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import type { WeekDish, WeekReport } from "@shared/contracts/analytics";
+import { daysIn, type WeekAction } from "@shared/domain/analytics";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { cx } from "../../lib/cx";
 import { useLocale, useT } from "../../lib/i18n";
-import { addDays, dayOfWeek, formatDate, weekdayNames } from "../../lib/time";
-import { Button, ErrorState, IconButton, LinkButton, Notice, Page, Section, SkeletonRows } from "../../ui";
-import { ColumnChart } from "./charts";
-import { Figure, Figures } from "./Figure";
-import { useNumbers, useStoreLink } from "./format";
+import { useStore } from "../../lib/store";
+import { addDays, formatDate, formatDateShort, weekdayNames } from "../../lib/time";
+import { useToday } from "../../offline";
+import { useIsPhone } from "../ledger/useMediaQuery";
+import { ChannelTable } from "./ChannelTable";
+import { ChartPanel, Key } from "./ChartPanel";
+import { CompareMenu, DateStepper, FilterBar, Updated, useFilters } from "./Filters";
+import { spanText, useFigures, useStamp, useStoreLink } from "./format";
 import { analyticsMessages, weekMessages } from "./messages";
+import { factOf, FACT_STYLES } from "./metrics";
+import { MetricStrip } from "./MetricStrip";
+import {
+	ActionButton,
+	ActionLink,
+	Advice,
+	Delta,
+	Failure,
+	Frame,
+	Headline,
+	Loading,
+	Message,
+	Note,
+	Panel,
+	PanelBody,
+	PanelLink,
+	SmallLink,
+	Split,
+} from "./parts";
+import { WeekPaper } from "./Paper";
+import { compareFrom, type CompareChoice } from "./period";
+import { Photo } from "./Photo";
+import { factPoints, spanOf } from "./series";
 import { useReport } from "./useReport";
+import { useStrip } from "./useStrip";
 
-/** 1 週間の実績を 1 画面で。結論 → 次に行うこと → 根拠の数字、の順に置く */
+const WITH_SALES = ["people", "sales", "spend", "noShowRate", "declined"] as const;
+const WITHOUT_SALES = ["people", "groups", "noShowRate", "declined"] as const;
+const METRICS = [...WITH_SALES, "groups"] as const;
+type Metric = (typeof METRICS)[number];
+
+/**
+ * #2242 週間レポート。日ごとの実績 → これからの 7 日 → 料理と経路、の順に置く。
+ * PC では、指標・グラフ・今後 7 日間がスクロールなしで見える。
+ */
 export function WeekView() {
 	const t = useT(weekMessages);
 	const common = useT(analyticsMessages);
 	const locale = useLocale();
-	/** null は最新の週（昨日まで） */
-	const [to, setTo] = useState<string | null>(null);
-	const { data: report, error, refetch, isPlaceholderData } = useReport<WeekReport>("week", { to });
-	const move = (days: number) => report && setTo(addDays(report.to, days));
-	return (
-		<Page title={t("title")} lead={t("lead")}>
-			{error && !report ? (
-				<ErrorState error={error} onRetry={() => void refetch()} />
-			) : !report ? (
-				<SkeletonRows />
-			) : (
-				<div className={isPlaceholderData ? "opacity-60" : undefined} aria-busy={isPlaceholderData}>
-					<div className="flex flex-wrap items-center gap-x-1 gap-y-2 pb-4">
-						<IconButton isBordered label={t("previousWeek")} onClick={() => move(-7)}>
-							<ChevronLeft aria-hidden className="size-5" />
-						</IconButton>
-						<p aria-live="polite" className="px-2 text-section font-bold">
-							{common("range", { from: formatDate(report.from, locale), to: formatDate(report.to, locale) })}
-						</p>
-						{!report.isLatest && (
-							<>
-								<IconButton isBordered label={t("nextWeek")} onClick={() => move(7)}>
-									<ChevronRight aria-hidden className="size-5" />
-								</IconButton>
-								<Button variant="quiet" onClick={() => setTo(null)}>
-									{t("latestWeek")}
-								</Button>
-							</>
-						)}
-					</div>
-					<WeekBody report={report} />
-				</div>
-			)}
-		</Page>
-	);
-}
-
-function WeekBody({ report }: { report: WeekReport }) {
-	const t = useT(weekMessages);
-	const common = useT(analyticsMessages);
-	const locale = useLocale();
-	const { number, count, change, percent, average, money } = useNumbers();
+	const { store, can } = useStore();
+	const today = useToday();
+	const isPhone = useIsPhone();
 	const link = useStoreLink();
-	const { visits, upcoming, declined, noShow, discovery, sales } = report;
-	const { current, previous, lastYear } = visits;
-	const people = count(current.people, "people");
-	const difference = previous ? current.people - previous.people : null;
-	const headline =
-		difference === null
-			? t("headOnly", { people })
-			: difference === 0
-				? t("headSame", { people })
-				: t(difference > 0 ? "headMore" : "headLess", { people, diff: count(Math.abs(difference), "people") });
-	const range = common("range", { from: formatDate(report.from, locale), to: formatDate(report.to, locale) });
-	const versus = (now: number, before: number | null | undefined, unit: "groups" | "times") =>
-		typeof before === "number" ? common("versusWeek", { diff: change(now, before, unit) }) : null;
-	const reservations = link("analytics/reservations");
-	const posts = link("analytics/discovery");
-	const hasRecord = report.recordedFrom !== null;
+	const filters = useFilters();
+	const { params, set, pick } = filters;
+	const yesterday = addDays(today, -1);
+	const wanted = params.get("week");
+	/** null は最新の週（昨日まで）。昨日より後の週は、まだ終わっていない */
+	const to = wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted) && wanted < yesterday ? wanted : null;
+	const compare = compareFrom(params);
+	const query = useReport<WeekReport>("week", { to, compare });
+	const report = query.data;
+	const figures = useFigures(report?.currency);
+	const strip = useStrip<Metric>(figures);
+	const stamp = useStamp();
+
+	const ids: readonly Metric[] = can("analytics:read_sales") ? WITH_SALES : WITHOUT_SALES;
+	const chosen = pick("metric", METRICS, "people");
+	const metric = ids.includes(chosen) ? chosen : "people";
+	const end = report?.to ?? to ?? yesterday;
+	const span = { from: addDays(end, -6), to: end };
+	const goTo = (date: string) => set({ week: date < yesterday ? date : null });
+	const names: Record<CompareChoice, string> = {
+		previous: common("previousWeek"),
+		last_year: common("lastYearWeek"),
+		none: common("noCompare"),
+	};
+	const pastName = { previous: common("previousWeek"), last_year: common("lastYear"), none: null }[compare];
+	const days = report?.days ?? [];
+	const previous = report?.previous ?? null;
+	const isEmpty = !!report && days.every((day) => day.groups + day.requested + day.declined === 0);
+	const isLoading = !report && !query.error;
+	const failure = query.error && !report ? { error: query.error, onRetry: () => void query.refetch() } : null;
+	const ledger = link("ledger");
+	const actionOf = (...kinds: WeekAction["kind"][]) => report?.actions.find(({ kind }) => kinds.includes(kind));
+	const label = common(metric);
+	const items = strip({
+		ids,
+		styles: FACT_STYLES,
+		valueOf: (id) => ({ current: factOf(id, days), previous: previous && factOf(id, previous) }),
+		pastName,
+		hasPast: previous !== null,
+		isEmpty: isEmpty || !!failure,
+	});
 	return (
 		<>
-			<div className="grid gap-x-10 gap-y-6 pb-8 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-				<div className="flex flex-col gap-6">
-					{hasRecord ? (
-						<div className="flex flex-col gap-2">
-							<h2 className="text-h2 leading-title font-bold">{headline}</h2>
-							{current.groups > 0 && (
-								<p className="text-body text-ink-2">
-									{t("headSub", {
-										groups: count(current.groups, "groups"),
-										size: average(current.people, current.groups),
-									})}
-								</p>
-							)}
-							{lastYear && (
-								<p className="text-body text-ink-2">{t("lastYear", { people: count(lastYear.people, "people") })}</p>
-							)}
-							{report.comparableFrom && (
-								<p className="text-note text-ink-3">
-									{t("comparableFrom", { date: formatDate(report.comparableFrom, locale) })}
-								</p>
-							)}
-						</div>
-					) : (
-						<div className="flex flex-col gap-2">
-							<h2 className="text-h2 leading-title font-bold">{t("emptyTitle")}</h2>
-							<p className="text-body text-ink-2">{t("emptyBody")}</p>
-						</div>
-					)}
-					{report.action && <ActionCard action={report.action} />}
-				</div>
-				{hasRecord && (
-					<div>
-						<h3 className="pb-1 text-section font-bold">{t("chartTitle")}</h3>
-						<ColumnChart
-							showValues
-							label={t("chartLabel", { range, people })}
-							nameHead={t("date")}
-							valueHead={t("thisWeek")}
-							pastHead={previous ? t("lastWeek") : undefined}
-							format={(value) => count(value, "people")}
-							items={report.days.map((day) => ({
-								key: day.date,
-								label: `${Number(day.date.slice(5, 7))}/${Number(day.date.slice(8))}`,
-								subLabel: weekdayNames(locale)[dayOfWeek(day.date)],
-								name: formatDate(day.date, locale),
-								value: day.people,
-								past: day.previousPeople,
-							}))}
-						/>
-					</div>
-				)}
-			</div>
-
-			<Section
-				title={t("figures")}
-				aside={
-					reservations && (
-						<LinkButton to={reservations} variant="quiet" className="-my-2 -mr-3">
-							{t("detailReservations")}
-						</LinkButton>
-					)
-				}>
-				<Figures>
-					{report.isLatest && (
-						<Figure
-							label={t("upcoming")}
-							value={`${count(upcoming.groups, "groups")} ${count(upcoming.people, "people")}`}
-							note={
-								upcoming.usualPeople === null
-									? t("upcomingNoUsual")
-									: t("upcomingUsual", { people: count(upcoming.usualPeople, "people") })
-							}
-						/>
-					)}
-					<Figure
-						label={t("declined")}
-						value={count(declined.groups, "groups")}
-						change={versus(declined.groups, declined.previousGroups, "groups")}
-						trend={declined.groups - (declined.previousGroups ?? declined.groups)}
-						note={declined.recovered > 0 && t("declinedRecovered", { groups: count(declined.recovered, "groups") })}
-					/>
-					<Figure
-						label={t("noShow")}
-						value={count(noShow.groups, "groups")}
-						change={versus(noShow.groups, noShow.previous?.groups, "groups")}
-						trend={noShow.groups - (noShow.previous?.groups ?? noShow.groups)}
-						note={
-							noShow.base === 0
-								? t("noShowNone")
-								: t("noShowBase", { groups: count(noShow.base, "groups"), rate: percent(noShow.groups, noShow.base) })
+			<Frame title={t("title")}>
+				<FilterBar
+					more={
+						<CompareMenu value={compare} names={names} onChange={(next) => set({ compare: next === "previous" ? null : next })} />
+					}
+					aside={
+						<>
+							{report && <Updated>{common("updated", { at: stamp(report.generatedMs) })}</Updated>}
+							<ActionButton onClick={() => window.print()}>{common("print")}</ActionButton>
+						</>
+					}>
+					<DateStepper
+						label={
+							isPhone
+								? `${formatDateShort(span.from, locale)}〜${formatDateShort(span.to, locale)}`
+								: `${formatDate(span.from, locale)}〜${formatDate(span.to, locale)}`
 						}
+						calendarLabel={t("calendar", { range: spanText(span, locale) })}
+						value={span.to}
+						today={today}
+						earlier={t("earlier")}
+						later={t("later")}
+						onEarlier={() => goTo(addDays(end, -7))}
+						onLater={end < yesterday ? () => goTo(addDays(end, 7)) : undefined}
+						// 週の区切りは «昨日まで» から 7 日ずつ。選んだ日を含む週を開く
+						onPick={(date) =>
+							goTo(addDays(yesterday, -7 * Math.floor((daysIn({ from: date, to: yesterday }) - 1) / 7)))
+						}
+						isDisabled={(date) => date >= today}
 					/>
-					{discovery ? (
-						<Figure
-							label={t("discovery")}
-							value={count(discovery.impressions, "times")}
-							change={versus(discovery.impressions, discovery.previousImpressions, "times")}
-							trend={discovery.impressions - (discovery.previousImpressions ?? discovery.impressions)}
-							note={
-								<>
-									{t("discoverySub", { n: number(discovery.pageViews) })}
-									{posts && (
-										<span className="-ml-4 block">
-											<LinkButton to={posts} variant="quiet">
-												{t("detailDiscovery")}
-											</LinkButton>
-										</span>
+				</FilterBar>
+				<div aria-busy={query.isPlaceholderData} className={cx(query.isPlaceholderData && "opacity-60")}>
+					<Split>
+						<Panel>
+							<MetricStrip items={items} value={metric} onChange={(id) => set({ metric: id })} isLoading={isLoading} />
+							<ChartPanel
+								label={label}
+								points={factPoints(metric, days, previous, "day", locale, { month: String, week: String }, report?.recordedFrom ?? null)}
+								style={FACT_STYLES[metric]}
+								figures={figures}
+								height={300}
+								legend={{ current: spanText(span, locale), past: previous && spanText(spanOf(previous), locale) }}
+								pastHead={previous && pastName}
+								isTable={params.get("table") === "1"}
+								onTable={(isTable) => set({ table: isTable ? "1" : null })}
+								about={common("about", { metric: label, text: common(`about_${metric}`) })}
+								empty={
+									isEmpty
+										? {
+												title: common("emptyTitle"),
+												body: common("emptyBody", { hour: store.dayEndHour % 24 }),
+												to: ledger,
+												action: common("openLedger"),
+											}
+										: null
+								}
+								failure={failure}
+								isLoading={isLoading}>
+								{metric === "declined" && <MetricAdvice action={actionOf("open_waitlist", "add_seats")} />}
+								{metric === "noShowRate" && <MetricAdvice action={actionOf("reduce_no_show")} />}
+								{compare === "previous" && report?.comparableFrom && (
+									<Note className="pt-1">
+										{t("comparableFrom", { date: formatDate(report.comparableFrom, locale) })}
+									</Note>
+								)}
+								{report?.hidden.includes("sales") && <Note className="pt-1">{common("salesHidden")}</Note>}
+							</ChartPanel>
+						</Panel>
+						<Panel title={t("upcoming")} aside={<PanelLink to={ledger}>{common("openLedger")}</PanelLink>}>
+							<PanelBody>
+								{failure ? (
+									<Failure {...failure} height={360} />
+								) : report ? (
+									<Upcoming days={report.upcoming} weak={actionOf("fill_day")} />
+								) : (
+									<Loading rows={8} />
+								)}
+							</PanelBody>
+						</Panel>
+					</Split>
+					<Split>
+						{report?.dishes === null ? null : (
+							<Panel
+								title={t("dishes")}
+								aside={<PanelLink to={link("analytics/discovery")}>{t("openDiscovery")}</PanelLink>}>
+								<PanelBody>
+									{failure ? (
+										<Failure {...failure} height={240} />
+									) : report ? (
+										<Dishes dishes={report.dishes!} advice={actionOf("publish_menu", "add_photos")} />
+									) : (
+										<Loading rows={5} />
 									)}
-								</>
-							}
-						/>
-					) : (
-						<Figure label={t("discovery")} value={t("notLinked")} note={t("notLinkedBody")} />
-					)}
-					{sales ? (
-						<Figure
-							className="max-lg:col-span-2"
-							label={t("sales")}
-							value={money(sales.current.amount, sales.current.currency)}
-							change={
-								sales.previous &&
-								common("versusWeek", {
-									diff:
-										sales.current.amount === sales.previous.amount
-											? common("same")
-											: common(sales.current.amount > sales.previous.amount ? "more" : "less", {
-													diff: money(Math.abs(sales.current.amount - sales.previous.amount), sales.current.currency),
-												}),
-								})
-							}
-							trend={sales.previous ? sales.current.amount - sales.previous.amount : 0}
-							note={
-								sales.current.people > 0 &&
-								t("salesSub", {
-									amount: money(sales.current.amount / sales.current.people, sales.current.currency),
-									groups: count(sales.current.groups, "groups"),
-								})
-							}
-						/>
-					) : (
-						!report.hidden.includes("sales") && (
-							<Figure className="max-lg:col-span-2" label={t("sales")} value={common("none")} note={t("salesNone")} />
-						)
-					)}
-				</Figures>
-				{report.hidden.includes("sales") && <p className="text-note text-ink-3">{t("salesHidden")}</p>}
-			</Section>
+								</PanelBody>
+							</Panel>
+						)}
+						<Panel
+							title={t("channels")}
+							aside={<PanelLink to={link("analytics/reservations")}>{t("openReservations")}</PanelLink>}>
+							<PanelBody>
+								{failure ? (
+									<Failure {...failure} height={240} />
+								) : report ? (
+									<ChannelTable rows={report.channels} figures={figures} limit={5} pastName={previous && pastName} />
+								) : (
+									<Loading rows={6} />
+								)}
+							</PanelBody>
+						</Panel>
+					</Split>
+				</div>
+			</Frame>
+			{report && <WeekPaper report={report} items={items} figures={figures} pastName={previous && pastName} />}
 		</>
 	);
 }
 
-/** 次に行うこと 1 つ。開けない画面へは案内しない */
-function ActionCard({ action }: { action: WeekAction }) {
+/** 指標の根拠になる数値の下に置く助言。1 件だけ */
+function MetricAdvice({ action }: { action: WeekAction | undefined }) {
 	const t = useT(weekMessages);
 	const common = useT(analyticsMessages);
 	const locale = useLocale();
-	const { count } = useNumbers();
 	const link = useStoreLink();
-	const { title, body, path } = describe(action);
-	const to = path && link(path);
-	return (
-		<section aria-labelledby="week-action">
-			<h2 id="week-action" className="pb-2 text-section font-bold">
-				{t("action")}
-			</h2>
-			<Notice title={title}>
-				<p>{body}</p>
-				{to && action.kind !== "none" && (
-					<LinkButton to={to} variant="primary" className="mt-2 max-md:w-full md:self-start">
-						{t(`go_${action.kind}`)}
-					</LinkButton>
-				)}
-			</Notice>
-		</section>
-	);
-
-	function describe(item: WeekAction): { title: string; body: string; path: string | null } {
-		switch (item.kind) {
-			case "reopen_web":
-				return { title: t("reopen_web"), body: t("reopen_web_body"), path: "settings/reception" };
-			case "open_waitlist":
-				return {
-					title: t("open_waitlist"),
-					body: t("open_waitlist_body", { groups: count(item.groups, "groups") }),
-					path: "settings/reception",
-				};
-			case "add_seats": {
-				const when = {
-					day: common("weekday", { day: weekdayNames(locale)[item.dayOfWeek]! }),
-					hour: common("hour", { n: item.hour }),
-				};
-				return {
-					title: t("add_seats", when),
-					body: t("add_seats_body", { ...when, groups: count(item.groups, "groups") }),
-					path: "availability",
-				};
-			}
-			case "reduce_no_show":
-				return {
-					title: t("reduce_no_show"),
-					body: t("reduce_no_show_body", { base: count(item.base, "groups"), groups: count(item.groups, "groups") }),
-					path: "settings/messages",
-				};
-			case "fill_day": {
-				const date = formatDate(item.date, locale);
-				const body = t("fill_day_body", {
-					date,
-					people: count(item.people, "people"),
-					usual: count(item.usualPeople, "people"),
-				});
-				return {
-					title: t("fill_day", { date }),
-					body: body + t(item.hasCoupon ? "fill_day_coupon" : "fill_day_no_coupon"),
-					path: "coupons",
-				};
-			}
-			case "publish_menu":
-				return { title: t("publish_menu"), body: t("publish_menu_body"), path: "menus" };
-			case "add_photos":
-				return { title: t("add_photos"), body: t("add_photos_body", { n: item.photoCount }), path: "photos" };
-			case "none":
-				return { title: t("nothing"), body: t("nothing_body"), path: null };
-		}
+	const groups = (count: number) => `${count}${common("unit_groups")}`;
+	switch (action?.kind) {
+		case "add_seats":
+			return (
+				<Advice
+					isBad
+					text={t("add_seats", {
+						day: common("weekday", { day: weekdayNames(locale)[action.dayOfWeek]! }),
+						hour: common("hour", { n: action.hour }),
+						groups: groups(action.peakGroups),
+					})}
+					action={<SmallLink to={link("availability")}>{t("add_seats_go")}</SmallLink>}
+				/>
+			);
+		case "open_waitlist":
+			return (
+				<Advice
+					text={t("open_waitlist")}
+					action={<SmallLink to={link("settings/reception")}>{t("open_waitlist_go")}</SmallLink>}
+				/>
+			);
+		case "reduce_no_show":
+			return (
+				<Advice
+					isBad
+					text={t("reduce_no_show", { groups: groups(action.groups) })}
+					action={<SmallLink to={link("settings/messages")}>{t("reduce_no_show_go")}</SmallLink>}
+				/>
+			);
+		default:
+			return null;
 	}
 }
+
+/** 今後 7 日間。受付済みの人数と、過去 4 週の同じ時点の平均を、同じ物差しで並べる */
+function Upcoming({ days, weak }: { days: WeekReport["upcoming"]; weak: WeekAction | undefined }) {
+	const t = useT(weekMessages);
+	const common = useT(analyticsMessages);
+	const locale = useLocale();
+	const figures = useFigures();
+	const link = useStoreLink();
+	const total = days.reduce((sum, { people }) => sum + people, 0);
+	const known = days.flatMap(({ usualPeople }) => (usualPeople === null ? [] : [usualPeople]));
+	const usual = known.length === days.length ? known.reduce((sum, people) => sum + people, 0) : null;
+	const max = Math.max(1, ...days.flatMap(({ people, usualPeople }) => [people, usualPeople ?? 0]));
+	const people = (count: number) => figures.text("people", count);
+	const width = (count: number) => `${(count / max) * 100}%`;
+	return (
+		<>
+			<Headline {...figures.parts("people", total)}>
+				{usual === null ? (
+					t("noUsual")
+				) : (
+					<>
+						<Delta change={figures.change(FACT_STYLES.people, total, usual)} />
+						<span>{t("usual", { people: people(usual) })}</span>
+					</>
+				)}
+			</Headline>
+			<ul className="@container">
+				{days.map((day) => {
+					const date = formatDateShort(day.date, locale);
+					const isWeak = weak?.kind === "fill_day" && weak.date === day.date;
+					return (
+						<li
+							key={day.date}
+							className="grid grid-cols-[84px_minmax(0,1fr)_44px] grid-rows-[44px] items-center gap-x-3 border-t border-line first:border-t-0">
+							<span>{date}</span>
+							{day.isClosed && day.people === 0 ? (
+								<span className="col-span-2 text-note text-ink-3">{common("closed")}</span>
+							) : (
+								<>
+									<span aria-hidden className="relative h-4">
+										<span
+											className="absolute inset-y-0 left-0 rounded-r-[3px] bg-(--chart)"
+											style={{ width: width(day.people) }}
+										/>
+										{day.usualPeople !== null && (
+											<span
+												className="absolute -top-[3px] h-[22px] w-0.5 bg-ink-2"
+												style={{ left: `min(${width(day.usualPeople)}, calc(100% - 2px))` }}
+											/>
+										)}
+									</span>
+									<span className="text-right">
+										<span aria-hidden>{people(day.people)}</span>
+										<span className="sr-only">
+											{day.usualPeople === null
+												? people(day.people)
+												: t("upcomingRowUsual", { date, people: people(day.people), usual: people(day.usualPeople) })}
+										</span>
+									</span>
+								</>
+							)}
+							{isWeak && (
+								<span className="col-span-2 col-start-2 -mt-1.5 mb-2.5 flex items-center justify-between gap-2 text-sub whitespace-nowrap @max-[370px]:col-span-3 @max-[370px]:col-start-1">
+									<span className="text-bad">{t("fill_day", { people: people(weak.usualPeople - weak.people) })}</span>
+									<SmallLink to={link("coupons")}>{t("fill_day_go")}</SmallLink>
+								</span>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+			<ul className="mt-3 flex flex-wrap gap-x-4 text-sub text-ink-2">
+				<Key className="size-3 rounded-[2px]" color="var(--chart)">
+					{t("legendBooked")}
+				</Key>
+				{known.length > 0 && (
+					<Key className="h-3.5 w-0.5" color="var(--ink-2)">
+						{t("legendUsual")}
+					</Key>
+				)}
+			</ul>
+		</>
+	);
+}
+
+function Dishes({ dishes, advice }: { dishes: readonly WeekDish[]; advice: WeekAction | undefined }) {
+	const t = useT(weekMessages);
+	const figures = useFigures();
+	const link = useStoreLink();
+	const posts = link("analytics/discovery");
+	const videos = link("videos");
+	return (
+		<>
+			{dishes.length === 0 ? (
+				<Message
+					title={t("noDishes")}
+					body={t("noDishesBody")}
+					action={videos && <ActionLink to={videos}>{t("toVideos")}</ActionLink>}
+				/>
+			) : (
+				<ul className="grid grid-cols-5 gap-4 max-md:-mx-4 max-md:flex max-md:gap-3 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]">
+					{dishes.map((dish) => (
+						<li key={dish.dishMediaId} className="min-w-0 max-md:w-[132px] max-md:shrink-0">
+							<DishCard to={posts}>
+								<Photo dish={dish} className="aspect-3/4 w-full rounded-m" isLarge />
+								<strong className="mt-2 block truncate text-data">{dish.dishName ?? t("video")}</strong>
+								<span className="flex justify-between text-sub leading-5 text-ink-2">
+									{t("views")}
+									<span>{dish.impressions === null ? t("few") : figures.text("times", dish.impressions)}</span>
+								</span>
+								<span className="flex justify-between text-sub leading-5 text-ink-2">
+									{t("reservations")}
+									<span>{figures.text("groups", dish.reservations)}</span>
+								</span>
+							</DishCard>
+						</li>
+					))}
+				</ul>
+			)}
+			{advice?.kind === "publish_menu" && (
+				<Advice text={t("publish_menu")} action={<SmallLink to={link("menus")}>{t("publish_menu_go")}</SmallLink>} />
+			)}
+			{advice?.kind === "add_photos" && (
+				<Advice
+					text={t("add_photos", { n: advice.photoCount })}
+					action={<SmallLink to={link("photos")}>{t("add_photos_go")}</SmallLink>}
+				/>
+			)}
+		</>
+	);
+}
+const DishCard = ({ to, children }: { to: string | null; children: ReactNode }) =>
+	to ? (
+		<Link to={to} className="block rounded-m">
+			{children}
+		</Link>
+	) : (
+		<div>{children}</div>
+	);

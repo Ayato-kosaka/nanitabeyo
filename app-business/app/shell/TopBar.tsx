@@ -2,11 +2,12 @@ import { CircleUserRound } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
+import { cx } from "../lib/cx";
 import { setLocale, useLocale, useT } from "../lib/i18n";
 import { signOut, useSession } from "../lib/session";
 import { useOptionalStore } from "../lib/store";
 import { setTheme, useThemeChoice, type ThemeChoice } from "../lib/theme";
-import { navMessages } from "../nav/messages";
+import { navMessages, roleMessages } from "../nav/messages";
 import { useLedger } from "../offline";
 import { Button, Dialog, IconButton, Menu } from "../ui";
 import { shellMessages } from "./messages";
@@ -22,11 +23,15 @@ export function TopBarSlot({ children }: { children: ReactNode }) {
 	return slot ? createPortal(children, slot) : null;
 }
 
-export function TopBar({ children }: { children: ReactNode }) {
+export function TopBar({ hasLine, children }: { /** 下に線を引く。すぐ下にタブの帯が続く画面では、帯の線だけにする */ hasLine: boolean; children: ReactNode }) {
 	const [slot, setSlot] = useState<HTMLElement | null>(null);
 	return (
 		<SlotContext value={slot}>
-			<header className="no-print grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-line bg-surface px-2 md:h-bar md:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]">
+			<header
+				className={cx(
+					"no-print grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 bg-surface pr-2 pl-gutter md:h-bar md:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] xl:pr-gutter",
+					hasLine && "border-b border-line",
+				)}>
 				<div className="flex h-bar min-w-0 items-center">
 					<StoreSwitcher />
 				</div>
@@ -49,6 +54,7 @@ export function TopBar({ children }: { children: ReactNode }) {
 export function AccountMenu() {
 	const t = useT(navMessages);
 	const shell = useT(shellMessages);
+	const roles = useT(roleMessages);
 	const locale = useLocale();
 	const theme = useThemeChoice();
 	const session = useSession();
@@ -118,10 +124,19 @@ export function AccountMenu() {
 			})),
 		},
 	];
-	const trigger = (
-		<IconButton label={t("account")}>
-			<CircleUserRound aria-hidden className="size-6" strokeWidth={1.75} />
-		</IconButton>
+	// 幅のある画面では役割の名前を出す。共用端末では、押している人の名前が隣に出ている
+	const roleName = store?.role && !isDemo && !store.isSharedDevice ? roles(store.role) : null;
+	const icon = <CircleUserRound aria-hidden className={cx("size-6", roleName && "md:hidden")} strokeWidth={1.75} />;
+	const trigger = roleName ? (
+		<button
+			type="button"
+			aria-label={`${t("account")} ${roleName}`}
+			className="flex size-tap shrink-0 items-center justify-center rounded-m text-note text-ink-2 hover-fine:bg-surface-2 md:-mr-2 md:ml-2 md:w-auto md:px-2">
+			{icon}
+			<span className="max-md:hidden">{roleName}</span>
+		</button>
+	) : (
+		<IconButton label={t("account")}>{icon}</IconButton>
 	);
 	return (
 		<>

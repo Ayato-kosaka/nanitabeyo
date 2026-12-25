@@ -14,16 +14,21 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { Prisma } from "../../../shared/prisma/client";
 import { SETUP_STEPS } from "@shared/domain/storeSetup";
-import { toServiceTime } from "@shared/domain/serviceDate";
+import { addDays, toServiceTime } from "@shared/domain/serviceDate";
+import { storeImageOf } from "@shared/domain/storeImage";
 import { BusinessTransaction, type Tx } from "../../../api/src/core/business";
 import { hashPin, SECRET_VERSION } from "../../../api/src/core/business/secrets";
 import { LedgerRepository, PracticeStore } from "../../../api/src/core/ledger";
+import type { AppLoggerService } from "../../../api/src/core/logger/logger.service";
+import { MetricsRollup } from "../../../api/src/v1/business/analytics/metrics-rollup.service";
 import { PrismaService } from "../../../api/src/prisma/prisma.service";
 import { onlyLevels } from "../../../api/test/integration/support/quiet";
 import { writeCalls } from "./calls";
 import { createDays, TIME_ZONE } from "./days";
-import { GUESTS, openGuestBook } from "./guests";
+import { GUESTS, openGuestBook, type SeedGuest } from "./guests";
+import { POSTS, writeInsights } from "./insights";
 import { MEMBERS, ORGANIZATION_ID, seedId } from "./ids";
+import { itemId, MENUS } from "./menu";
 import { writePaymentAccount, writePayments } from "./payments";
 import {
 	writeAds,
@@ -38,6 +43,20 @@ import { type Shop, SHOPS } from "./shops";
 import { writeMenus, writeRestaurant, writeStorePage } from "./store-page";
 
 const DAY = 86_400_000;
+/**
+ * 過去の予約を作る日数。居酒屋とビストロは、分析の 13 週間と、その前の 13 週間を比べられる長さ。
+ * 大食堂は 1 日の予約が多いので、4 週間どうしを比べられる長さに留める。
+ */
+const HISTORY_DAYS = 190;
+const DAYS_BEFORE = { izakaya: HISTORY_DAYS, bistro: HISTORY_DAYS, hall: 63 } as const;
+/** 決済・知らせ・クーポンの記録を作る日数 */
+const RECENT_DAYS = 30;
+/** 投稿の 1 日の表示回数。古い日から新しい日へ増える */
+const IMPRESSIONS = {
+	izakaya: { first: 220, last: 520 },
+	bistro: { first: 90, last: 230 },
+	hall: { first: 420, last: 620 },
+} as const;
 const [owner] = MEMBERS;
 /** 見本の暗証番号。架空の店だけのもので、README にも書いてある */
 const PIN = { manager: "481592", staff: "4815" };
@@ -81,6 +100,21 @@ async function readImagePaths(tx: Tx): Promise<{ items: Map<string, string>; cou
 	};
 }
 
+/** 料理の写真の URL。photos で品に付けた写真を、投稿にも使う。配信元が分からなければ写真なし */
+function photoUrlOf(shop: Shop, imagePaths: ReadonlyMap<string, string>): (photo: string) => string | null {
+	const baseUrl = process.env.SEED_MEDIA_BASE_URL;
+	const paths = new Map<string, string>();
+	for (const menu of MENUS[shop.key]) {
+		for (const [section, dishes] of Object.entries(menu.sections)) {
+			for (const { name, photo } of dishes) {
+				const path = imagePaths.get(itemId(shop, menu.name, section, name));
+				if (photo && path) paths.set(photo, path);
+			}
+		}
+	}
+	return (photo) => (baseUrl && storeImageOf(paths.get(photo) ?? null, baseUrl)?.mediumUrl) || null;
+}
+
 async function writeCompany(tx: Tx): Promise<void> {
 	await tx.organizations.createMany({
 		data: {
@@ -91,7 +125,7 @@ async function writeCompany(tx: Tx): Promise<void> {
 			representative_name: owner.name,
 			address: "東京都千代田区見本町 1-1",
 			created_by: owner.userId,
-			created_at: new Date(nowMs - 60 * DAY),
+			created_at: new Date(nowMs - (HISTORY_DAYS + 10) * DAY),
 		},
 		skipDuplicates: true,
 	});
@@ -123,12 +157,12 @@ async function writeRoles(tx: Tx): Promise<void> {
 
 async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 	await writeRestaurant(tx, shop);
-	const opened = new Date(nowMs - 50 * DAY);
+	const opened = new Date(nowMs - HISTORY_DAYS * DAY);
 	const store = {
 		restaurant_id: shop.restaurantId,
 		display_name: shop.name,
 		verification_status: "verified",
-		verified_at: new Date(nowMs - 59 * DAY),
+		verified_at: new Date(nowMs - (HISTORY_DAYS + 9) * DAY),
 		slug: shop.slug,
 		status: "active",
 		setup_steps: Object.fromEntries(SETUP_STEPS.map((step) => [step, "done"])),
@@ -141,7 +175,7 @@ async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 			...store,
 			id: shop.storeId,
 			organization_id: ORGANIZATION_ID,
-			created_at: new Date(nowMs - 60 * DAY),
+			created_at: new Date(nowMs - (HISTORY_DAYS + 10) * DAY),
 			store_settings: { create: {} },
 			store_sync: { create: {} },
 		},
@@ -150,9 +184,9 @@ async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 	});
 }
 
-async function writeGuests(tx: Tx): Promise<void> {
+async function writeGuests(tx: Tx, newcomers: readonly SeedGuest[]): Promise<void> {
 	await tx.guests.createMany({
-		data: GUESTS.map((guest) => ({
+		data: [...GUESTS, ...newcomers].map((guest) => ({
 			id: guest.id,
 			organization_id: ORGANIZATION_ID,
 			name: guest.name,
@@ -172,7 +206,7 @@ async function writeGuests(tx: Tx): Promise<void> {
 			imported_visit_count: guest.importedVisits,
 			imported_first_visit_on: guest.importedVisits > 0 ? new Date(nowMs - 700 * DAY) : null,
 			imported_last_visit_on: guest.importedVisits > 0 ? new Date(nowMs - 45 * DAY) : null,
-			created_at: new Date(nowMs - 55 * DAY),
+			created_at: guest.registeredOn ? new Date(guest.registeredOn) : new Date(nowMs - (HISTORY_DAYS + 5) * DAY),
 		})),
 	});
 }
@@ -201,7 +235,7 @@ async function main(): Promise<void> {
 	say(`営業日 ${today} を「今日」として作ります`);
 	const guests = openGuestBook();
 	const made = SHOPS.map((shop) => {
-		const result = createDays(shop, guests, { today, nowMs, daysBefore: 30, daysAfter: 14 });
+		const result = createDays(shop, guests, { today, nowMs, daysBefore: DAYS_BEFORE[shop.key], daysAfter: 21 });
 		say(
 			`  ${shop.name}: ${result.days.length} 日・予約 ${result.days.reduce((sum, day) => sum + Object.keys(day.reservations).length, 0)} 件`,
 		);
@@ -214,7 +248,7 @@ async function main(): Promise<void> {
 			await writeCompany(tx);
 			for (const shop of SHOPS) await writeStore(tx, shop);
 			await writeRoles(tx);
-			await writeGuests(tx);
+			await writeGuests(tx, guests.newcomers);
 			await writePaymentAccount(tx, SHOPS, nowMs);
 			for (const { shop, days, events } of made) {
 				const { storeId } = shop;
@@ -238,12 +272,18 @@ async function main(): Promise<void> {
 						select: { id: true },
 					});
 				}
-				const context: RecordContext = { nowMs, today, days, phone: shop.phoneE164 };
+				const recentDays = days.filter((day) => day.serviceDate >= addDays(today, -RECENT_DAYS));
+				const context: RecordContext = { nowMs, today, days: recentDays, phone: shop.phoneE164 };
 				await writeStoreRecords(tx, shop, context);
 				await writeStorePage(tx, shop, nowMs);
 				await writeMenus(tx, shop, { nowMs, today, imagePaths: images.items });
-				await writePayments(tx, shop, days, nowMs);
+				await writePayments(tx, shop, recentDays, nowMs);
 				await writeCoupons(tx, shop, context);
+				await writeInsights(
+					tx,
+					{ ...shop, posts: POSTS[shop.key], impressions: IMPRESSIONS[shop.key] },
+					{ nowMs, today, days, photoUrl: photoUrlOf(shop, images.items) },
+				);
 				await writeAds(tx, shop, context);
 				await writeCalls(tx, shop, context);
 				await writeMessages(tx, shop, context);
@@ -260,6 +300,12 @@ async function main(): Promise<void> {
 		},
 		{ timeoutMs: 600_000 },
 	);
+	// 集計は、画面を開いたときと同じ処理に任せる。最初に開いた人を待たせないよう、ここで済ませておく
+	const logger = { error: say } as unknown as AppLoggerService;
+	const rollup = new MetricsRollup(new BusinessTransaction(prisma), logger);
+	for (const { storeId, restaurantId } of SHOPS) {
+		await rollup.refresh({ storeId, restaurantId, timezone: TIME_ZONE }, { isForced: true });
+	}
 	say("入れ終わりました");
 	process.exit(0);
 }

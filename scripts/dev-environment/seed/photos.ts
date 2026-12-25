@@ -8,11 +8,13 @@
  * | API_BASE_URL | 開発環境の API |
  * | SUPABASE_URL / SUPABASE_ANON_KEY | ログインするプロジェクト |
  * | SEED_LOGIN_PASSWORD | 見本のログインのパスワード（logins で使った値） |
+ * | SEED_ACCESS_TOKEN | 手元の API に送るときの鍵。指定すると、上の 3 つは不要 |
  *
  * 【設計】
  * - Storage へ直接は置かず、店の画面と同じ API へ送る。大きさ・向き・置き場所・権限が本物と同じになる。
  * - 写真は AI の生成画像で、リポジトリには入れない。見本の店だけに使う（実在の店の品として見せない）。
  * - 既に写真がある品・コース・店は飛ばす。店の画面から差し替えた写真を戻さない。
+ * - 分析の画面に出る投稿の写真は、品の写真と同じもの。store を次に実行したときに付く。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -99,7 +101,7 @@ async function addPhotos(shop: Shop, token: string): Promise<{ items: number; co
 
 async function main(): Promise<void> {
 	const [owner] = MEMBERS;
-	const token = await signIn(owner.email, required("SEED_LOGIN_PASSWORD"));
+	const token = process.env.SEED_ACCESS_TOKEN ?? (await signIn(owner.email, required("SEED_LOGIN_PASSWORD")));
 	for (const shop of SHOPS) {
 		const { items, courses, photos } = await addPhotos(shop, token);
 		console.log(`${shop.name}: 品 ${items}・コース ${courses}・店の写真 ${photos} に付けました`);

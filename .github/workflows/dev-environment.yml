@@ -87,6 +87,7 @@ jobs:
         env:
           SEED_DATABASE_URL: ${{ secrets.NEW_DEV_DATABASE_URL || secrets.POSTGRES_DATABASE_URL }}
           SEED_TOKEN_SECRET: ${{ secrets.DEV_BUSINESS_TOKEN_SECRET }}
+          SEED_MEDIA_BASE_URL: ${{ vars.SEED_MEDIA_BASE_URL }}
           TODAY: ${{ inputs.today }}
         run: |
           # 生成済みの Prisma Client は dev スキーマ用なので、この実行の中だけ public 用に作り直す。

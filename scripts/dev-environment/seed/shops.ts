@@ -2,6 +2,7 @@
  * #2194 開発環境に置く、架空の 3 店（居酒屋 24 卓・ビストロ 12 卓・100 卓の大箱）の形。
  * 予約そのものは shared/domain/ledger/demo が、本物の判定に 1 件ずつ通して作る。
  */
+import { daysIn } from "@shared/domain/analytics";
 import type { CalendarOverride } from "@shared/domain/availability";
 import { type DemoShop, type DemoWish, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { buildLedgerState } from "@shared/domain/ledger/patch";
@@ -42,7 +43,8 @@ export type Shop = {
 	/** その日の店の休みと、いつもと違う営業 */
 	overridesOn: (serviceDate: string) => readonly (CalendarOverride & { note: string; publicNote: string | null })[];
 	isClosed: (serviceDate: string) => boolean;
-	demo: (guests: GuestBook) => DemoShop;
+	/** 客の入り方。直近ほど少しずつ増え、これからの 1 日だけ予約が少ない（today から数える） */
+	demo: (guests: GuestBook, today: string) => DemoShop;
 };
 
 type TableInput = Pick<LedgerTable, "name" | "minParty" | "maxParty"> & Partial<LedgerTable>;
@@ -71,9 +73,15 @@ type ShopInput = Omit<Shop, "storeId" | "restaurantId" | "staff" | "courses" | "
 	dinner: { startMinute: number; endMinute: number; lastEntryMinute: number; days: readonly number[] };
 	/** 曜日（0 = 日曜）ごとの、成り行きの予約の組数 */
 	groupsByDay: readonly number[];
-	demo: Pick<DemoShop, "lunchShare" | "spend" | "walkIns" | "waiting"> & {
+	demo: Pick<DemoShop, "lunchShare" | "spend" | "waiting"> & {
+		/** 曜日（0 = 日曜）ごとの、ウォークインの組数の目安 */
+		walkInsByDay: readonly number[];
+		/** ウォークインの 1 人あたりの会計の目安（円） */
+		walkInSpend: number;
 		/** 成り行きの客のうち、顧客の一覧にいる人の割合 */
 		knownShare: number;
+		/** そのほかの客のうち、はじめての予約で顧客として登録される人の割合 */
+		newShare: number;
 		featured: (wishes: FeaturedInput) => readonly DemoWish[];
 		block?: { table: string; startMinute: number; endMinute: number; reason: string };
 	};
@@ -87,6 +95,15 @@ type FeaturedInput = {
 };
 
 const everyDay = [0, 1, 2, 3, 4, 5, 6];
+/** 予約の経路。電話とアプリが多く、店舗のサイトと外部の予約サイトが続く */
+const SOURCES: DemoShop["sources"] = [
+	["phone", 34],
+	["store_page", 17],
+	["store_site", 13],
+	["site_controller", 16],
+	["ai_voice", 5],
+	["ai_chat", 2],
+];
 /** 小さい順に足した番号の卓。例: numbered("A", 3, {...}) → A1・A2・A3 */
 const numbered = (prefix: string, count: number, table: Omit<TableInput, "name">, first = 1): TableInput[] =>
 	Array.from({ length: count }, (_, index) => ({ ...table, name: `${prefix}${first + index}` }));
@@ -212,8 +229,16 @@ function shopOf(input: ShopInput): Shop {
 	const isClosed = (serviceDate: string) =>
 		!openDays.has(dayOfWeek(serviceDate)) || overridesOn(serviceDate).some((item) => item.kind === "closed");
 
-	const demo = (guests: GuestBook): DemoShop => {
-		const { knownShare, featured, block, ...rest } = input.demo;
+	const demo = (guests: GuestBook, today: string): DemoShop => {
+		const { knownShare, newShare, walkInsByDay, featured, block, ...rest } = input.demo;
+		/** 4 週間で 6% ほどの伸び。半年より前は同じ */
+		const growthOn = (serviceDate: string) => Math.max(0.7, 1 - 0.0022 * Math.max(0, daysIn({ from: serviceDate, to: today }) - 1));
+		/** 予約の少ない日。週間レポートの «今後7日間の予約» に、平均との差が出る */
+		const quietDate = [2, 3, 4, 5, 6]
+			.map((offset) => addDays(today, offset))
+			.find((date) => !isClosed(date) && [0, 1, 2, 3].includes(dayOfWeek(date)));
+		// ウォークインは、夜 2・昼 1 の割合で来る
+		const services = [input.dinner, input.dinner, input.lunch ?? input.dinner];
 		return {
 			...rest,
 			staff,
@@ -255,11 +280,23 @@ function shopOf(input: ShopInput): Shop {
 				featured({ random: randomOf(`${key}:featured:${serviceDate}`), course, seatType, guests, serviceDate }),
 			groupCount: (serviceDate) => {
 				const usual = input.groupsByDay[dayOfWeek(serviceDate)];
-				// 同じ曜日でも、日によって 2 割ほど上下する
-				return Math.round(usual * (0.8 + randomOf(`${key}:groups:${serviceDate}`)() * 0.4));
+				const share = serviceDate === quietDate ? 0.05 : growthOn(serviceDate);
+				// 同じ曜日でも、日によって 1 割ほど上下する
+				return Math.round(usual * share * (0.9 + randomOf(`${key}:groups:${serviceDate}`)() * 0.2));
 			},
-			guest: (serviceDate, random) =>
-				random() < knownShare ? guests.pick(key, serviceDate, random) : guests.passerBy(random),
+			walkIns: (serviceDate) => {
+				const random = randomOf(`${key}:walk-ins:${serviceDate}`);
+				const count = Math.round(walkInsByDay[dayOfWeek(serviceDate)] * growthOn(serviceDate) * (0.8 + random() * 0.4));
+				return Array.from({ length: count }, () => {
+					const { startMinute, lastEntryMinute } = services[Math.floor(random() * services.length)];
+					return startMinute + 5 + Math.floor((random() * (lastEntryMinute - startMinute - 5)) / 5) * 5;
+				}).toSorted((a, b) => a - b);
+			},
+			sources: SOURCES,
+			guest: (serviceDate, random) => {
+				if (random() < knownShare) return guests.pick(key, serviceDate, random);
+				return random() < newShare ? guests.newcomer(key, serviceDate, random) : guests.passerBy(random);
+			},
 			usualCourse: {
 				lunch: input.lunch ? course(input.courses.find((item) => item.usual === "lunch")!.name) : undefined,
 				dinner: course(input.courses[0].name),
@@ -391,13 +428,15 @@ const izakaya = shopOf({
 		},
 	],
 	lunch: null,
-	dinner: { startMinute: at(17), endMinute: at(24), lastEntryMinute: at(22), days: everyDay },
-	groupsByDay: [34, 24, 26, 29, 34, 52, 50],
+	dinner: { startMinute: at(17), endMinute: at(24), lastEntryMinute: at(22, 30), days: everyDay },
+	groupsByDay: [28, 17, 19, 22, 27, 45, 50],
 	demo: {
 		lunchShare: 0,
 		spend: { lunch: 1500, dinner: 4600 },
 		knownShare: 0.4,
-		walkIns: [at(17, 20), at(18, 5), at(18, 50), at(19, 40), at(20, 30), at(21, 15), at(21, 50)],
+		newShare: 0.75,
+		walkInsByDay: [12, 6, 7, 7, 9, 14, 16],
+		walkInSpend: 3300,
 		waiting: [
 			{ kind: "cancellation", minute: at(14), partySize: 4, guestName: "村上 恵子", desired: [at(19), at(20)] },
 			{ kind: "walk_in", minute: at(18, 55), partySize: 2, guestName: "遠藤" },
@@ -587,7 +626,9 @@ const bistro = shopOf({
 		lunchShare: 0.4,
 		spend: { lunch: 2100, dinner: 7200 },
 		knownShare: 0.6,
-		walkIns: [at(12, 20), at(13, 10), at(18, 10)],
+		newShare: 0.75,
+		walkInsByDay: [5, 0, 3, 3, 3, 4, 6],
+		walkInSpend: 3400,
 		waiting: [
 			{ kind: "cancellation", minute: at(12), partySize: 2, guestName: "森下 直美", desired: [at(18), at(20)] },
 		],
@@ -750,7 +791,9 @@ const hall = shopOf({
 		lunchShare: 0.45,
 		spend: { lunch: 1400, dinner: 4100 },
 		knownShare: 0.12,
-		walkIns: Array.from({ length: 26 }, (_, index) => at(11, 10) + index * 25),
+		newShare: 0.2,
+		walkInsByDay: [38, 22, 23, 24, 26, 36, 42],
+		walkInSpend: 1900,
 		waiting: [
 			{ kind: "cancellation", minute: at(13), partySize: 6, guestName: "大塚 彩", desired: [at(18), at(20)] },
 			...[at(12, 5), at(12, 12), at(18, 40), at(18, 48), at(18, 55), at(19, 2)].map((minute, index) => ({

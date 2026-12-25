@@ -129,7 +129,17 @@
 
 /* ===== 台帳と管理画面（iPad 横・長時間）。遅れ・無断・アレルギーは色だけに頼らず、文字とアイコンでも示す ===== */
 [data-face="ledger"] {
-	--bg: #f8f9fa;
+	/* 地と文字は青みのない灰色にする。青は «数値の系列» と «選択中» だけに使う */
+	--ink: #1a1a1a;
+	--ink-2: #4a4a4a;
+	--ink-3: #666666;
+	--bg: #f4f4f4;
+	--surface-2: #f4f4f4;
+	--surface-3: #e6e6e6;
+	--line: #ededed;
+	--line-strong: #d6d6d6;
+	--line-input: #8c8c8c;
+	--e2: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.14);
 	--gutter: 16px;
 	/* 骨組み */
 	--bar-h: 56px;
@@ -167,10 +177,55 @@
 	--st-nosh-bg: #ffffff;
 	--st-nosh-line: #b91c1c;
 	--st-nosh-ink: #b91c1c;
-	/* グラフ。主の値と、比べる相手（前の期間） */
-	--chart: #2f6db5;
-	--chart-past: #c4c9d1;
+	/* 分析。系列の青は 1 色だけ。比べる期間は灰色（棒は面が広いので薄く、線は細いので濃く） */
+	--fs-data: 14px;
+	--fs-value: 28px;
+	--fs-value-m: 24px;
+	--chart: #2467b8;
+	--chart-area: rgba(36, 103, 184, 0.09);
+	--chart-mid: #6d9fdc;
+	--chart-rest: #d9d9d9;
+	--chart-past: #bdbdbd;
+	--chart-past-line: #a8a8a8;
+	--chart-band: #f6f6f6;
+	--chart-tick: #e6e6e6;
+	--chart-base: #9a9a9a;
+	--chart-hover: rgba(0, 0, 0, 0.045);
+	/* 濃淡の 5 段階。0 は «営業していて 0 名»、斜線は «営業時間外» */
+	--heat-0: #f7f7f7;
+	--heat-1: #edf3fb;
+	--heat-2: #cfe0f3;
+	--heat-3: #9fc2e8;
+	--heat-4: #5f97d3;
+	--heat-5: #2467b8;
+	--on-heat-5: #ffffff;
+	--hatch: repeating-linear-gradient(135deg, #f0f0f0 0 1px, #ffffff 1px 6px);
+	/* 増減。向きではなく、店舗にとっての良否で決める */
+	--good: #17693a;
+	--bad: #b3261e;
+	--line-btn: #c9c9c9;
+	--quiet: #fafafa;
+	--segment: #ececec;
+	--filter-on: #f3f8fe;
+	/* 写真の上に重ねるもの */
+	--on-photo: #ffffff;
+	--on-photo-scrim: rgba(0, 0, 0, 0.55);
 	font-variant-numeric: tabular-nums;
+}
+/* 画面の左右の余白。広い画面では、面と面の間（16px）より大きく取る */
+@media (min-width: 768px) {
+	[data-face="ledger"] {
+		--gutter: 24px;
+	}
+}
+@media (min-width: 1280px) {
+	[data-face="ledger"] {
+		--gutter: 32px;
+	}
+	/* 左の移動を開いているとき（shell/Rail.tsx）。下に固定する帯も、この幅から始まる */
+	[data-face="ledger"] [data-rail="open"] {
+		--rail-w: 216px;
+	}
 }
 
 /* ===== 暗い配色（暗い店内用）。真っ黒にしない ===== */
@@ -236,5 +291,27 @@
 	--st-nosh-line: #ff8a80;
 	--st-nosh-ink: #ff8a80;
 	--chart: #5b91d0;
-	--chart-past: #454b54;
+	--chart-area: rgba(91, 145, 208, 0.16);
+	--chart-mid: #3f6796;
+	--chart-rest: #454b54;
+	--chart-past: #565d67;
+	--chart-past-line: #7b838f;
+	--chart-band: #23262b;
+	--chart-tick: #2c3036;
+	--chart-base: #737b87;
+	--chart-hover: rgba(255, 255, 255, 0.06);
+	--heat-0: #22252a;
+	--heat-1: #213247;
+	--heat-2: #28466a;
+	--heat-3: #315d92;
+	--heat-4: #4a83c4;
+	--heat-5: #8ab8f0;
+	--on-heat-5: #111827;
+	--hatch: repeating-linear-gradient(135deg, #30343a 0 1px, #1d2024 1px 6px);
+	--good: #8fd0a6;
+	--bad: #ff9d94;
+	--line-btn: #565d67;
+	--quiet: #22252a;
+	--segment: #30343a;
+	--filter-on: #1f2d40;
 }

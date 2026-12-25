@@ -1,15 +1,18 @@
-import { ChevronDown } from "lucide-react";
 import { toInstant } from "@shared/domain/serviceDate";
+import { Link } from "react-router";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { formatTime } from "../lib/time";
 import { useLedgerDay, useNow, useReasonText, useSubmit, useToday } from "../offline";
-import { Menu, showToast } from "../ui";
+import { Menu, showToast, Triangle } from "../ui";
 import { uiMessages } from "../ui/messages";
 import { shellMessages } from "./messages";
 
-/** 上の帯に出す «ネット受付» の状態。混んだら、画面を移らずに止められる */
+const RESUME =
+	"relative ml-1.5 inline-flex h-8 shrink-0 items-center rounded-m border border-line-btn bg-surface px-3 text-sub font-bold whitespace-nowrap text-ink after:absolute after:inset-x-0 after:-inset-y-1.5 hover-fine:bg-quiet pointer-coarse:h-9";
+
+/** 上の帯に出す «ネット予約» の受付の状態。混んだら、画面を移らずに止められる */
 export function ReceptionMenu() {
 	const t = useT(shellMessages);
 	const ui = useT(uiMessages);
@@ -33,12 +36,18 @@ export function ReceptionMenu() {
 			className={cx("size-2 shrink-0 rounded-full", isPaused ? "bg-warn-line" : webEnabled ? "bg-ok" : "bg-line-input")}
 		/>
 	);
-	const text = <span className="text-note font-semibold whitespace-nowrap">{label}</span>;
+	const text = <span className="text-note whitespace-nowrap text-ink-2">{label}</span>;
 	if (!webEnabled || !can("reception:pause")) {
 		return (
-			<span className="flex shrink-0 items-center gap-1.5 px-2 max-md:hidden">
+			<span className="flex shrink-0 items-center gap-1.5 px-2 max-md:px-1">
 				{mark}
 				{text}
+				{/* 止めたまま忘れると予約を逃す。設定を変えられる人には、再開する所への入口を並べる */}
+				{!webEnabled && can("booking_settings:write") && (
+					<Link to={`/app/${store.id}/settings/reception`} className={RESUME}>
+						{t("resumeReception")}
+					</Link>
+				)}
 			</span>
 		);
 	}
@@ -58,6 +67,17 @@ export function ReceptionMenu() {
 			},
 		});
 	};
+	if (isPaused) {
+		return (
+			<span className="flex shrink-0 items-center gap-1.5 px-2">
+				{mark}
+				<span className="max-md:sr-only">{text}</span>
+				<button type="button" onClick={() => void pause(null)} className={RESUME}>
+					{t("resumeReception")}
+				</button>
+			</span>
+		);
+	}
 	const closeMs = toInstant(today, store.dayEndHour * 60, store.timeZone).getTime();
 	return (
 		<Menu
@@ -66,13 +86,11 @@ export function ReceptionMenu() {
 			groups={[
 				{
 					heading: t("receptionNote"),
-					items: isPaused
-						? [{ key: "resume", label: t("resume"), onSelect: () => void pause(null) }]
-						: [
-								{ key: "30", label: t("pause30"), onSelect: () => void pause(now + 30 * 60_000) },
-								{ key: "60", label: t("pause60"), onSelect: () => void pause(now + 60 * 60_000) },
-								{ key: "today", label: t("pauseToday"), onSelect: () => void pause(closeMs) },
-							],
+					items: [
+						{ key: "30", label: t("pause30"), onSelect: () => void pause(now + 30 * 60_000) },
+						{ key: "60", label: t("pause60"), onSelect: () => void pause(now + 60 * 60_000) },
+						{ key: "today", label: t("pauseToday"), onSelect: () => void pause(closeMs) },
+					],
 				},
 			]}
 			trigger={
@@ -81,8 +99,8 @@ export function ReceptionMenu() {
 					aria-label={`${t("receptionTitle")} ${label}`}
 					className="flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 hover-fine:bg-surface-2">
 					{mark}
-					<span className="max-md:sr-only">{text}</span>
-					<ChevronDown aria-hidden className="size-4 text-ink-3" />
+					{text}
+					<Triangle className="max-md:hidden" />
 				</button>
 			}
 		/>

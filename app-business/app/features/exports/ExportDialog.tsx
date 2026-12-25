@@ -1,4 +1,5 @@
 import { type ExportFile, type ExportKind, MAX_EXPORT_DAYS } from "@shared/contracts/exports";
+import type { Span } from "@shared/domain/analytics";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiFetch, isApiError, storePath } from "../../lib/api";
@@ -15,11 +16,14 @@ const DEFAULT_DAYS = 30;
 /** 期間と理由を聞いて、CSV を 1 つ保存する */
 export function ExportDialog({
 	kind,
+	period,
 	hasPeriod,
 	isPersonal,
 	onClose,
 }: {
 	kind: ExportKind;
+	/** 開いたときに入れておく期間。省くと直近 30 日 */
+	period: Span | null;
 	hasPeriod: boolean;
 	isPersonal: boolean;
 	onClose: () => void;
@@ -29,8 +33,8 @@ export function ExportDialog({
 	const { store, can } = useStore();
 	const today = useToday();
 	const client = useQueryClient();
-	const [from, setFrom] = useState(() => addDays(today, 1 - DEFAULT_DAYS));
-	const [to, setTo] = useState(today);
+	const [from, setFrom] = useState(() => period?.from ?? addDays(today, 1 - DEFAULT_DAYS));
+	const [to, setTo] = useState(period?.to ?? today);
 	const [reason, setReason] = useState("");
 	const [hasTried, setHasTried] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);

@@ -22,7 +22,7 @@ export type SeedDays = { days: LedgerState[]; events: LedgerEvent[] };
 
 export function createDays(shop: Shop, guests: GuestBook, range: SeedRange): SeedDays {
 	const { today, nowMs, daysBefore, daysAfter } = range;
-	const demo = shop.demo(guests);
+	const demo = shop.demo(guests, today);
 	const events: LedgerEvent[] = [];
 	const days: LedgerState[] = [];
 	for (let offset = -daysBefore; offset <= daysAfter; offset++) {

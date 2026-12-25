@@ -8,6 +8,7 @@ import {
 } from "@shared/contracts/exports";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { apiFetch, storePath } from "../../lib/api";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
@@ -23,10 +24,20 @@ export function ExportsView() {
 	const t = useT(exportMessages);
 	const kindText = useT(exportKindMessages);
 	const permission = useT(permissionMessages);
-	const { can } = useStore();
+	const { can, store } = useStore();
+	const [params] = useSearchParams();
 	const [opened, setOpened] = useState<ExportKind | null>(null);
+	// 予約の分析・掲載実績で見ていた期間を、ダウンロードの初期値にする
+	const [from, to] = [params.get("from"), params.get("to")];
+	const period = from && to ? { from, to } : null;
 	return (
-		<Page title={t("title")} lead={t("lead")}>
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			backTo={{
+				to: `/app/${store.id}/analytics/reservations${period ? `?${new URLSearchParams(period)}` : ""}`,
+				label: t("back"),
+			}}>
 			<div className="flex max-w-[960px] flex-col">
 				<Section title={t("choose")}>
 					<ul className="divide-y divide-line border-y border-line">
@@ -55,6 +66,7 @@ export function ExportsView() {
 			{opened && (
 				<ExportDialog
 					kind={opened}
+					period={period}
 					hasPeriod={hasExportPeriod(opened)}
 					isPersonal={PERSONAL.includes(opened)}
 					onClose={() => setOpened(null)}

@@ -5,7 +5,7 @@ import type { LedgerWritten, OutboxEntry } from '../../../core/ledger';
 const VISITED: ReadonlySet<string> = new Set(['seated', 'paid', 'left']);
 
 /** «なに食べよ» から入った予約か。店のサイトのボタンと電話は入れない */
-const isFromApp = (row: Reservation) =>
+export const isFromApp = (row: Reservation) =>
   row.source === 'store_page' ||
   row.source === 'ai_chat' ||
   row.sourceDishMediaId !== null;
@@ -16,7 +16,7 @@ type Outcome = {
   invalidReason: string | null;
 };
 /** いまの予約から «残すべき結果» を決める。何度呼んでも同じ答えになる */
-function outcomesOf(was: Reservation | undefined, now: Reservation): Outcome[] {
+export function outcomesOf(was: Reservation | undefined, now: Reservation): Outcome[] {
   const isVisited = VISITED.has(now.status);
   const wasVisited = was !== undefined && VISITED.has(was.status);
   return [

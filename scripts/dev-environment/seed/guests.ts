@@ -2,6 +2,7 @@
  * #2194 開発環境の顧客 400 人。名前はすべて架空、電話は割り当ての無い番号帯（080-0000-…）、メールは example.com だけ。
  */
 import type { ReservationDetails } from "@shared/domain/ledger/commands";
+import { addDays } from "@shared/domain/serviceDate";
 import { randomOf, seedId } from "./ids";
 
 export const GUEST_COUNT = 400;
@@ -30,6 +31,8 @@ export type SeedGuest = {
 	importedVisits: number;
 	/** この人と同じ人かもしれない、別に登録された行 */
 	isDuplicate: boolean;
+	/** はじめての予約で登録された日。省くと、使い始めたときからいる */
+	registeredOn?: string;
 };
 
 const FAMILY = [
@@ -192,35 +195,82 @@ function createGuests(): SeedGuest[] {
 }
 export const GUESTS: readonly SeedGuest[] = createGuests();
 
+/** 同じ人が同じ店に来る、最も短い間隔（日）。これが無いと、常連が 1 日おきに来る */
+const SHORTEST_GAP = 6;
+
 export type GuestBook = {
-	/** 顧客の一覧から 1 人。同じ店の同じ日には 2 回出さない */
+	/** 顧客の一覧から 1 人。同じ店には、間隔を空けてから来る */
 	pick: (
 		shop: SeedGuest["home"],
 		serviceDate: string,
 		random: () => number,
 	) => Partial<ReservationDetails> & { guestName: string };
+	/** はじめての客。この予約で顧客として登録される */
+	newcomer: (
+		shop: SeedGuest["home"],
+		serviceDate: string,
+		random: () => number,
+	) => Partial<ReservationDetails> & { guestName: string };
+	/** newcomer で登録された人 */
+	newcomers: readonly SeedGuest[];
 	/** 一覧にいない客。名前だけ */
 	passerBy: (random: () => number) => Partial<ReservationDetails> & { guestName: string };
 };
 
 export function openGuestBook(): GuestBook {
-	const used = new Set<string>();
+	const lastOn = new Map<string, string>();
+	const newcomers: SeedGuest[] = [];
 	const weightOf = (guest: SeedGuest, shop: SeedGuest["home"]) => guest.weight * (guest.home === shop ? 6 : 1);
+	const detailsOf = (guest: SeedGuest) => ({
+		guestId: guest.id,
+		guestName: guest.name,
+		guestPhoneE164: guest.phoneE164,
+		guestEmail: guest.email,
+		guestLanguage: guest.language,
+		allergies: guest.allergies,
+		tags: guest.isVip ? ["お得意様"] : [],
+	});
 	return {
+		newcomers,
 		pick(shop, serviceDate, random) {
-			const free = GUESTS.filter((guest) => guest.weight > 0 && !used.has(`${shop}:${serviceDate}:${guest.id}`));
+			const recent = addDays(serviceDate, -SHORTEST_GAP);
+			const free = GUESTS.filter(
+				(guest) => guest.weight > 0 && (lastOn.get(`${shop}:${guest.id}`) ?? "") <= recent,
+			);
 			let rest = random() * free.reduce((sum, guest) => sum + weightOf(guest, shop), 0);
 			const guest = free.find((item) => (rest -= weightOf(item, shop)) < 0) ?? free[free.length - 1];
-			used.add(`${shop}:${serviceDate}:${guest.id}`);
-			return {
-				guestId: guest.id,
-				guestName: guest.name,
-				guestPhoneE164: guest.phoneE164,
-				guestEmail: guest.email,
-				guestLanguage: guest.language,
-				allergies: guest.allergies,
-				tags: guest.isVip ? ["お得意様"] : [],
+			lastOn.set(`${shop}:${guest.id}`, serviceDate);
+			return detailsOf(guest);
+		},
+		newcomer(shop, serviceDate, random) {
+			const index = newcomers.length;
+			const [family, given] = [oneOf(FAMILY, random), oneOf(GIVEN, random)];
+			const hasEmail = random() < 0.5;
+			const guest: SeedGuest = {
+				id: seedId(`guest:new:${index}`),
+				name: `${family[0]} ${given[0]}`,
+				nameKana: `${family[1]} ${given[1]}`,
+				company: null,
+				phoneE164: `+8180001${String(10000 + index).slice(-5)}`,
+				email: hasEmail ? `new${index}@example.com` : null,
+				birthday: null,
+				allergies: [],
+				preferences: null,
+				note: null,
+				tags: [],
+				isVip: false,
+				isBlocked: false,
+				blockedReason: null,
+				marketingOptIn: false,
+				language: "ja",
+				home: shop,
+				weight: 0,
+				importedVisits: 0,
+				isDuplicate: false,
+				registeredOn: serviceDate,
 			};
+			newcomers.push(guest);
+			return detailsOf(guest);
 		},
 		passerBy: (random) => ({
 			guestName: `${oneOf(FAMILY, random)[0]}${random() < 0.45 ? ` ${oneOf(GIVEN, random)[0]}` : ""}`,

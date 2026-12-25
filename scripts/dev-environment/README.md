@@ -6,7 +6,7 @@
 ```
 前の開発用スキーマ ──copy-consumer-data.sh──▶ 料理カテゴリ・店舗・投稿（個人情報の列と利用者の投稿は対象外）┐
                                                                                                         ├─▶ 開発用の DB
-seed/（架空の会社 1・店舗 3）─seed.sh store──▶ 予約・顧客・来店・メニュー・決済・通話・広告 ───────────────┤
+seed/（架空の会社 1・店舗 3）─seed.sh store──▶ 予約・顧客・来店・メニュー・決済・通話・掲載実績・広告 ─────┤
                               seed.sh logins─▶ ログイン（Supabase Auth）と会社の役割 ──────────────────────┘
 AI 生成の写真 ───────────────seed.sh photos─▶ 店舗向け API ─▶ Storage
 ```
@@ -26,6 +26,7 @@ GitHub Actions の `dev-environment.yml` から実行する（`photos` は写真
 | 3   | `seed.sh logins`                                          | 不足しているログインと役割だけを追加する             |
 | 4   | `seed.sh trial`                                           | 不足分を追加し、`demo-owner@` の二段階認証を解除する |
 | 5   | `seed.sh photos <写真のフォルダ>`                         | 写真の無い品・コース・店舗にだけ登録する             |
+| 6   | `seed.sh store`（2 回目）                                 | 5 の写真が、分析の画面に出る料理の投稿にも付く       |
 
 - **2 を再実行すると、見本の 3 店舗で行った操作の記録は消える。** 会社・ログイン・写真は残る
 - 予約は「当日」を基準に作る。日付が離れると当日の予約が無くなるため、確認の当日に 2 を再実行する
@@ -41,7 +42,11 @@ GitHub Actions の `dev-environment.yml` から実行する（`photos` は写真
 | ビストロ ミホン | 12 卓・昼と夜    | `/r/bistro-mihon` |
 | ミホン大食堂    | 100 卓・4 フロア | `/r/mihon-hall`   |
 
-- 期間は過去 30 日から 14 日先まで。顧客は会社全体で 400 人
+- 期間は過去 190 日（ミホン大食堂は 63 日）から 21 日先まで。顧客は会社全体で 400 人
+- 掲載実績は、投稿の表示・店舗ページの閲覧・地図・電話・保存・予約・来店を 1 件ずつ記録し、API の集計処理で日別の数にする。
+  集計後の表へ直接は登録しない（再集計で消えるため。#2258）
+- 投稿の写真の URL は `SEED_MEDIA_BASE_URL`（写真の配信元。API の `BUSINESS_MEDIA_BASE_URL`、未設定なら公開用の CDN と同じ値）から作る。
+  未設定の場合は、投稿だけ写真が付かない
 - 見本のログインは `owner@` `manager@` `staff@` `viewer@example.com`。パスワードは `SEED_LOGIN_PASSWORD` の値
 - 店舗の新規登録は、`new-01@`〜`new-10@example.com` のログインと、「見本食堂 灯り」で始まる未登録の店舗で試す。1 回の登録で 1 つずつ使う
 - 二段階認証が要る画面（決済・会社の設定）は `demo-owner@example.com` で試す。ほかの見本のログインには設定しない
@@ -50,5 +55,8 @@ GitHub Actions の `dev-environment.yml` から実行する（`photos` は写真
 - 決済は模擬の事業者の記録で、請求は発生しない
 
 内容を変更する場合は、店舗の形と客の入り方は `seed/shops.ts`、顧客は `seed/guests.ts` を修正する。
+来店・売上・掲載実績の量は、`seed/shops.ts` と `seed/insights.ts` で調整する。
+手元の API へ登録する場合は `scripts/local-business/samples.sh` を使う。
+
 予約の生成と DB への書き込みは、練習用の店舗と同じ `shared/domain/ledger/demo.ts` と
 `api/src/core/ledger/practice-store.ts` を使う。

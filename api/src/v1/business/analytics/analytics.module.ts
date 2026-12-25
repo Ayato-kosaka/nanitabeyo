@@ -8,6 +8,7 @@ import { DayReportService } from './day-report.service';
 import { DiscoveryReportService } from './discovery-report.service';
 import { MetricsRollup } from './metrics-rollup.service';
 import { recordOutcomes } from './outcome-recorder';
+import { ReservationFactsService } from './reservation-facts.service';
 import { ReservationReportService } from './reservation-report.service';
 import { StoreActionsController } from './store-actions.controller';
 import { StoreActionsService } from './store-actions.service';
@@ -20,12 +21,13 @@ import { WeekReportService } from './week-report.service';
   providers: [
     WeekReportService,
     DiscoveryReportService,
+    ReservationFactsService,
     ReservationReportService,
     DayReportService,
     MetricsRollup,
     StoreActionsService,
   ],
-  exports: [MetricsRollup, ReservationReportService],
+  exports: [MetricsRollup],
 })
 export class AnalyticsModule implements OnModuleInit {
   constructor(private readonly outbox: OutboxRegistry) {}

@@ -3,12 +3,14 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { cx } from "../lib/cx";
 
-/** 文字 + 2px の下線。塗りの丸い形にしない（主ボタンと取り違える） */
+/** 文字 + 3px の下線。塗りの丸い形にしない（主ボタンと取り違える） */
 const tab =
 	// 帯が横に流れるので、フォーカスの枠は内側に描く（外側だと上下が切れる）
-	"focus-visible:-outline-offset-2 inline-flex min-h-tap shrink-0 items-center gap-1.5 border-b-2 px-3.5 text-body whitespace-nowrap";
-const on = "border-ink font-bold text-ink";
-const off = "border-transparent font-semibold text-ink-3 hover-fine:text-ink";
+	"focus-visible:-outline-offset-2 relative inline-flex min-h-tap shrink-0 items-center gap-1.5 text-data whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-[3px]";
+const on = "font-bold text-ink after:bg-ink";
+const off = "text-ink-3 hover-fine:text-ink";
+/** 文字と文字の間。下線の幅は文字にそろえるので、余白はタブの外に取る */
+const strips = "flex gap-8 overflow-x-auto max-md:gap-5 [scrollbar-width:none]";
 
 export type TabItem<T extends string = string> = { value: T; label: string; count?: number };
 
@@ -36,19 +38,22 @@ export function Tabs<T extends string>({
 	items,
 	value,
 	onChange,
+	className,
 	children,
 }: {
 	label: string;
 	items: readonly TabItem<T>[];
 	value: T;
 	onChange: (value: T) => void;
+	/** タブの帯に足す余白。面の端まで線を引くときに使う */
+	className?: string;
 	/** 選んでいるタブの中身 */
 	children: ReactNode;
 }) {
 	const strip = useShowSelected<HTMLDivElement>(value);
 	return (
 		<RadixTabs.Root value={value} onValueChange={(next) => onChange(next as T)}>
-			<RadixTabs.List ref={strip} aria-label={label} className="flex overflow-x-auto border-b border-line">
+			<RadixTabs.List ref={strip} aria-label={label} className={cx(strips, "border-b border-line-strong", className)}>
 				{items.map((item) => (
 					<RadixTabs.Trigger
 						key={item.value}
@@ -56,7 +61,7 @@ export function Tabs<T extends string>({
 						className={cx(
 							tab,
 							off,
-							"-mb-px data-[state=active]:border-ink data-[state=active]:font-bold data-[state=active]:text-ink",
+							"data-[state=active]:font-bold data-[state=active]:text-ink data-[state=active]:after:bg-ink",
 						)}>
 						{item.label}
 						{item.count !== undefined && <Count value={item.count} />}
@@ -83,7 +88,7 @@ export function LinkTabs({
 	const { pathname } = useLocation();
 	const strip = useShowSelected<HTMLElement>(pathname);
 	return (
-		<nav ref={strip} aria-label={label} className={cx("flex overflow-x-auto", className)}>
+		<nav ref={strip} aria-label={label} className={cx(strips, className)}>
 			{items.map((item) => {
 				// NavLink は «その下の道» も開いている扱いにするので、使わない
 				const isActive = item.isActive ?? pathname === item.to;

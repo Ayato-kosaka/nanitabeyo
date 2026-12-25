@@ -6,7 +6,7 @@ export { DateField, MonthGrid, TimeField } from "./DateField";
 export { Field, Input, InputWithUnit, Textarea, controlClass, useFieldProps } from "./Field";
 export { DemoBadge, EmptyState, ErrorState, NoPermission, Notice, Skeleton, SkeletonRows } from "./Feedback";
 export { Facts, List, ListRow } from "./List";
-export { Menu, type MenuItem } from "./Menu";
+export { Menu, Triangle, type MenuItem } from "./Menu";
 export { ConfirmDialog, Dialog, Sheet } from "./Overlay";
 export { FormStack, Page, SaveBar, Section } from "./Page";
 export { PageTitle } from "./PageTitle";
