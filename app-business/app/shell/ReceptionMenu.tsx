@@ -20,7 +20,9 @@ export function ReceptionMenu() {
 	const submit = useSubmit();
 	const reasonText = useReasonText();
 	if (!state) return null;
-	const { webEnabled, webPausedUntilMs } = state.settings;
+	const { webPausedUntilMs } = state.settings;
+	// 閉店した店舗は、設定が受付中のままでも、予約を受け付けない
+	const webEnabled = state.settings.webEnabled && store.status !== "closed";
 	const isPaused = webEnabled && webPausedUntilMs !== null && webPausedUntilMs > now;
 	const label = !webEnabled
 		? t("receptionOff")

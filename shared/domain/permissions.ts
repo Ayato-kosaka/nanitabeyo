@@ -141,6 +141,37 @@ export const PERMISSION_RULES = {
 export type BusinessPermission = keyof typeof PERMISSION_RULES;
 export const BUSINESS_PERMISSIONS = Object.keys(PERMISSION_RULES) as readonly BusinessPermission[];
 
+/** 閉店した店舗でも行える操作か。読み取りと、保存した情報のダウンロードだけを認める（API の判定） */
+export const isAllowedAfterClosing = (permission: BusinessPermission): boolean =>
+	/:(read|export)(_|$)/.test(permission);
+
+/** 店舗ではなく会社に対する操作。閉店した店舗を開いていても、会社の設定・契約は変更できる */
+const COMPANY_SCOPES: ReadonlySet<string> = new Set([
+	"store",
+	"member",
+	"organization",
+	"security",
+	"ai_connection",
+	"agreement",
+	"owner",
+	"payout_account",
+	"billing",
+]);
+/**
+ * 閉店した店舗の画面に表示する操作。API が必ず STORE_CLOSED で拒否する操作を、ボタンとして表示しない。
+ * 店舗ページだけは、登録内容の確認と営業再開の申請のために開ける（書き込みは画面側で止める）。
+ */
+export function permissionsAfterClosing(permissions: Iterable<BusinessPermission>): ReadonlySet<BusinessPermission> {
+	return new Set(
+		[...permissions].filter(
+			(permission) =>
+				isAllowedAfterClosing(permission) ||
+				permission === "store_profile:write" ||
+				(permission !== "store:publish" && COMPANY_SCOPES.has(permission.split(":")[0])),
+		),
+	);
+}
+
 /** 上の役割か、同じ役割か（BUSINESS_ROLES は上から順） */
 const isAtLeast = (role: BusinessRole, floor: BusinessRole) =>
 	BUSINESS_ROLES.indexOf(role) <= BUSINESS_ROLES.indexOf(floor);

@@ -148,6 +148,10 @@ test("閉店した店舗では、受け付けられない操作を出さず、�
 	for (const name of ["店名の変更を申請する", "閉店を届け出る", "内容に変更なし", "一時的に非公開にする"]) {
 		await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
 	}
+	await expect(page.getByText("公開中", { exact: true })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: /登録する$/ })).toHaveCount(0);
+	await expect(page.getByText("ネット受付中", { exact: true })).toHaveCount(0);
+	await expect(page.getByText("内容の変更とネット予約の受付はできません")).toBeVisible();
 	await inspect(page, info.project.name, "store-setup/closed");
 	await reopen.click();
 	const sheet = page.getByRole("dialog", { name: "閉店の届け出を取り消す" });
