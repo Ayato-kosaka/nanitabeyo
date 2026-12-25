@@ -54,3 +54,22 @@ for (const screen of SCREENS) {
 		}
 	}
 }
+
+test("別の画面は先頭から表示し、「戻る」では離れたときの位置に合わせる", async ({ page }) => {
+	const store = await openStore(page, { ledger: "many" });
+	await page.goto(store.root);
+	const main = page.getByRole("main");
+	const top = () => main.evaluate((node) => Math.round(node.scrollTop));
+	const link = main.getByRole("link", { name: "予約一覧を開く" });
+	await link.scrollIntoViewIfNeeded();
+	const left = await top();
+	expect(left).toBeGreaterThan(100);
+	await link.click();
+	await expect(page).toHaveURL(/\/ledger\/list/);
+	// 選択したリンクが無くなった後も、キーボードの操作を本文から続けられる
+	await expect(main).toBeFocused();
+	expect(await top()).toBe(0);
+	await page.goBack();
+	await expect(link).toBeVisible();
+	await expect.poll(async () => Math.abs((await top()) - left)).toBeLessThanOrEqual(2);
+});
