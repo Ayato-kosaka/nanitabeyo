@@ -125,6 +125,7 @@ export function readBookingMemo(input: string, ctx: MemoContext): BookingMemo {
 			names,
 			hasParty: party.state !== "missing",
 			hasTime: facts.time.kind !== "none",
+			hasCourse: course.state !== "missing",
 			courseWhy: course.state === "missing" ? course.why : null,
 		}),
 	};
@@ -587,7 +588,13 @@ function readRemarks(
 	pieces: readonly MemoPiece[],
 	parts: readonly Part[],
 	foods: readonly FoodRecord[],
-	known: { names: readonly MemoName[]; hasParty: boolean; hasTime: boolean; courseWhy: MemoWhy | null },
+	known: {
+		names: readonly MemoName[];
+		hasParty: boolean;
+		hasTime: boolean;
+		hasCourse: boolean;
+		courseWhy: MemoWhy | null;
+	},
 ): { request: MemoRead<string>; rest: string[] } {
 	const requests: string[] = [];
 	const rest: string[] = [];
@@ -619,6 +626,8 @@ function readRemarks(
 				// «鈴木 4 19時»。人数とは限らない数字
 				(!known.hasParty && /^\d{1,2}$/.test(text)) ||
 				(known.hasParty && new RegExp(COUNT_OF_COURSE.source).test(part.spoken)) ||
+				// «コース希望»。どのコースかは決まっていない
+				(!known.hasCourse && text.includes("コース")) ||
 				(known.courseWhy === "unknown_course" && (hearing.course.kind === "invalid" || priceOf(piece) !== null))
 			)
 				rest.push(raw);
