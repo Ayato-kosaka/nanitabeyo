@@ -34,7 +34,7 @@ test.describe("ログイン画面", () => {
 		await tabBar.gotoProfile();
 		await profilePage.openLogin();
 		await loginPage.expectOpened();
-		// #1486 見出しはクラシル型の「アカウントを作成しましょう」へ変わった（ScreenHeader は撤去済み）
+		// #1486 見出しは「アカウントを作成しましょう」へ変わった（ScreenHeader は撤去済み）
 		await expect(loginPage.title).toHaveText("アカウントを作成しましょう");
 	});
 
