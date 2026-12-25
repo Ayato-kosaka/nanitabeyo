@@ -205,6 +205,8 @@ export type QueryDishMediaByIdsResponse = {
  * 送らなかった従来の呼び出しでは `undefined`（形は後方互換）。
  */
 export type CreateDishMediaResponse = SupabaseDishMedia & {
+	/** #2280 アプリは投稿の直後、取り直さずにこの応答を表示する。«PR» を欠かさないため、付けた結果を返す */
+	sponsorship?: DishMediaEntry["dish_media"]["sponsorship"];
 	dishReview?: SupabaseDishReviews;
 };
 

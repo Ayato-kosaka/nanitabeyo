@@ -34,25 +34,30 @@ type NewPost = { id: string; dishId: string; creatorUserId: string };
 export class PostDisclosures {
   constructor(private readonly transaction: BusinessTransaction) {}
 
+  /** 投稿に «PR» を付け、付けた内容を返す。投稿の直後の画面も、この値で «PR» を表示する */
   async attach(
     tx: Tx,
     post: NewPost,
     input: { campaign?: PostCampaignInput; sponsorKinds?: SponsorKind[] },
-  ): Promise<void> {
-    if (!(await hasBusinessStores(tx))) return;
+  ): Promise<PostDisclosure | null> {
+    if (!(await hasBusinessStores(tx))) return null;
     if (input.campaign) await this.join(tx, post, input.campaign);
     await this.markCampaign(tx, post);
-    if (!input.sponsorKinds?.length) return;
-    const basis = JSON.stringify({ kinds: input.sponsorKinds });
-    await tx.$executeRaw`
-      INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id, basis)
-      SELECT ${post.id}::uuid, 'self_declared', dsh.restaurant_id, ${basis}::jsonb FROM dishes dsh WHERE dsh.id = ${post.dishId}::uuid
-      ON CONFLICT (dish_media_id, reason) WHERE revoked_at IS NULL DO NOTHING`;
+    if (input.sponsorKinds?.length) {
+      const basis = JSON.stringify({ kinds: input.sponsorKinds });
+      await tx.$executeRaw`
+        INSERT INTO ads.disclosures (dish_media_id, reason, sponsor_restaurant_id, basis)
+        SELECT ${post.id}::uuid, 'self_declared', dsh.restaurant_id, ${basis}::jsonb FROM dishes dsh WHERE dsh.id = ${post.dishId}::uuid
+        ON CONFLICT (dish_media_id, reason) WHERE revoked_at IS NULL DO NOTHING`;
+    }
+    return (await this.of([post.id], tx)).get(post.id) ?? null;
   }
 
   /** «PR» と表示する投稿。業務のスキーマが無い DB では空を返す */
-  async of(ids: readonly string[]): Promise<Map<string, PostDisclosure>> {
-    const { db } = this.transaction;
+  async of(
+    ids: readonly string[],
+    db: Tx = this.transaction.db,
+  ): Promise<Map<string, PostDisclosure>> {
     if (ids.length === 0 || !(await hasBusinessStores(db))) return new Map();
     const rows = await db.$queryRaw<
       {

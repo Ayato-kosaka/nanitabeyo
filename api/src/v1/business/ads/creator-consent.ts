@@ -13,10 +13,9 @@ export type AgreedAccount = Pick<
   'status' | 'terms_version'
 > & { rule_versions: rule_versions | null };
 
-const termsOf = (rule: rule_versions): string => {
-  const { ruleVersion: _, ...terms } = toRewardTerms(rule);
-  return JSON.stringify(terms);
-};
+/** 比べるための値。版の番号は含めない */
+const termsOf = (rule: rule_versions): string =>
+  JSON.stringify({ ...toRewardTerms(rule), ruleVersion: undefined });
 
 /**
  * #2280 投稿者が、いまの報酬の条件に同意しているか。

@@ -229,7 +229,11 @@ export class DishMediaService {
        してはいけない。それらはコミット後に行う（下）。ロールバックされた行に対して
        ジョブだけが走ると、実体の無い record_id をずっと参照し続ける。
     */
-    const { media: result, review } = await this.prisma.withTransaction(
+    const {
+      media: result,
+      review,
+      sponsorship,
+    } = await this.prisma.withTransaction(
       async (tx: Prisma.TransactionClient) => {
         const media = await this.repo.createDishMedia(tx, dto, {
           user_id: creatorId,
@@ -245,12 +249,12 @@ export class DishMediaService {
               creatorId,
             )
           : null;
-        await this.disclosures.attach(
+        const pr = await this.disclosures.attach(
           tx,
           { id: media.id, dishId: media.dish_id, creatorUserId: creatorId },
           { campaign: dto.campaign, sponsorKinds: dto.sponsorKinds },
         );
-        return { media, review: dishReview };
+        return { media, review: dishReview, sponsorship: pr };
       },
     );
 
@@ -312,6 +316,7 @@ export class DishMediaService {
 
     return {
       ...convertPrismaToSupabase_DishMedia(result),
+      sponsorship,
       // #1560 レビューを一緒に作ったときだけ返す。送らなかった従来の呼び出しでは undefined
       ...(review
         ? { dishReview: convertPrismaToSupabase_DishReviews(review) }

@@ -243,15 +243,17 @@ async function createPost(
       thumbnail_processing_status: 'completed',
     },
   });
-  await api.db.$transaction((tx) =>
-    api
-      .get(PostDisclosures)
-      .attach(
-        tx,
-        { id: media.id, dishId: dish.id, creatorUserId },
-        { campaign, sponsorKinds },
-      ),
+  const disclosures = api.get(PostDisclosures);
+  const attached = await api.db.$transaction((tx) =>
+    disclosures.attach(
+      tx,
+      { id: media.id, dishId: dish.id, creatorUserId },
+      { campaign, sponsorKinds },
+    ),
   );
+  // 投稿の直後の画面に返す «PR» は、一覧で読み取る «PR» と一致する
+  const read = await disclosures.of([media.id]);
+  expect(attached).toEqual(read.get(media.id) ?? null);
   return media.id;
 }
 /** 成果を 1 件記録する。`actor` を省くと、以前から使っている別の人になる */
@@ -701,24 +703,27 @@ describe('投稿者の参加と PR', () => {
     });
     const path = `${process.env.API_NODE_ENV}/user-uploads/${creator.userId}/photo.jpg`;
     const posted = ok(
-      await creator.call<{ id: string }>('post', '/v1/dish-media', {
-        dishId,
-        mediaPath: path,
-        thumbnailPath: path,
-        mediaType: 'image',
-        campaign: { id, isOptedOut: false },
-      }),
+      await creator.call<{ id: string; sponsorship: unknown }>(
+        'post',
+        '/v1/dish-media',
+        {
+          dishId,
+          mediaPath: path,
+          thumbnailPath: path,
+          mediaType: 'image',
+          campaign: { id, isOptedOut: false },
+        },
+      ),
     );
     tasks.mockRestore();
+    const pr = { sponsorName: '募集する店', reasons: ['campaign'] };
+    expect(posted.sponsorship).toEqual(pr);
     expect((await read(id)).posts).toBe(1);
     await finish(id);
     const reply = await creator.call<{
       items: { dish_media: { sponsorship: unknown } }[];
     }>('get', `/v1/dish-media?ids=${posted.id}`);
-    expect(ok(reply).items[0].dish_media.sponsorship).toEqual({
-      sponsorName: '募集する店',
-      reasons: ['campaign'],
-    });
+    expect(ok(reply).items[0].dish_media.sponsorship).toEqual(pr);
     const links = await api
       .get(ModuleRef)
       .resolve(ShareLinksService, undefined, { strict: false });

@@ -482,6 +482,7 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
     media_processing_status: 'processing',
     thumbnail_processing_status: 'processing',
   };
+  const SPONSORSHIP = { sponsorName: '募集する店舗', reasons: ['campaign'] };
   const NEW_REVIEW = {
     id: '44444444-4444-4444-8444-444444444444',
     dish_id: DISH_ID,
@@ -561,7 +562,10 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
         { provide: TranscoderService, useValue: {} },
         { provide: CloudTasksService, useValue: cloudTasks },
         { provide: ClsService, useValue: { get: jest.fn() } },
-        { provide: PostDisclosures, useValue: { attach: jest.fn() } },
+        {
+          provide: PostDisclosures,
+          useValue: { attach: jest.fn().mockResolvedValue(SPONSORSHIP) },
+        },
       ],
     }).compile();
     service = module.get<DishMediaService>(DishMediaService);
@@ -592,6 +596,8 @@ describe('DishMediaService #1560 投稿とレビューの 1 トランザクシ�
     expect(repo.createDishReviewForMedia.mock.calls[0][2]).toBe(NEW_MEDIA);
 
     expect(result.dishReview?.id).toBe(NEW_REVIEW.id);
+    // アプリは投稿の直後、この応答をそのまま表示する。«PR» を欠かさない
+    expect(result.sponsorship).toEqual(SPONSORSHIP);
   });
 
   it('外部呼び出し（リサイズの enqueue）はコミット後に行う', async () => {
