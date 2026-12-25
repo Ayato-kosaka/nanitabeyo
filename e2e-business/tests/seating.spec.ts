@@ -61,11 +61,19 @@ test("確定する方法の説明に受付設定の時刻を示し、時刻を�
 	await expect(page.getByText("開店の1日前に「席割りの確認」を通知します。")).toBeVisible();
 	await expect(page.getByRole("link", { name: "確定する時刻を設定する" })).toHaveAttribute(
 		"href",
-		`${store.root}/settings/reception`,
+		`${store.root}/settings/reception#freeze`,
 	);
 	if (process.env.SHOTS) {
 		await page.screenshot({ path: `shots/moves/${test.info().project.name}-seating-mode.png`, fullPage: true });
 	}
+});
+
+test("受付設定のリンクで席割りを開くと、確定する方法の位置まで表示する（#2298）", async ({ page }) => {
+	const store = await openStore(page, { ledger: "many" });
+	// 先頭からは「確定する方法」が見えない高さにする
+	await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
+	await page.goto(`${store.root}/seating#mode`);
+	await expect(page.getByRole("heading", { name: "確定する方法" })).toBeInViewport({ timeout: 20_000 });
 });
 
 test("ホームで «まだ来ていない» 組をお通しすると、対応が必要な項目から消える", async ({ page }) => {

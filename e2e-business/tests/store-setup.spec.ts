@@ -209,9 +209,14 @@ test("満席時の短い滞在時間と、席割りを確定する時刻を設�
 
 	const freeze = page.getByRole("combobox", { name: "確定する時刻" });
 	await expect(freeze).toHaveValue("120");
-	await expect(page.getByText(/確定後は、登録済みの予約の席を自動では移動しません/)).toBeVisible();
+	await expect(
+		page.getByText(/来店中のお客様の滞在が延びて次の予約と重なる場合は、.*次の予約の席を自動で移動し/),
+	).toBeVisible();
 	await expect(page.getByText(/この時刻に席割りの確認を通知します/)).toBeVisible();
-	await expect(page.getByRole("link", { name: "確定する方法を確認する" })).toHaveAttribute("href", `${store}/seating`);
+	await expect(page.getByRole("link", { name: "確定する方法を確認する" })).toHaveAttribute(
+		"href",
+		`${store}/seating#mode`,
+	);
 	await freeze.selectOption({ label: "開店の4時間前" });
 	await expect(
 		page.getByText("席割りの確定が早くなり、確定後に受ける予約では").filter({ visible: true }).first(),
@@ -230,6 +235,16 @@ test("満席時の短い滞在時間と、席割りを確定する時刻を設�
 			],
 		},
 	});
+});
+
+test("席割りの画面のリンクで受付設定を開くと、席割りを確定する時刻の位置まで表示する（#2298）", async ({ page }) => {
+	await openSetup(page, {});
+	await page.goto(`${store}/settings/reception#freeze`);
+	await expect(page.getByRole("heading", { name: "席割りの確定" })).toBeInViewport({ timeout: 20_000 });
+	await expect(page.getByRole("combobox", { name: "確定する時刻" })).toBeInViewport({ ratio: 1 });
+	// 前の項目の途中ではなく、該当する項目を画面の上のほうに表示する
+	const { y } = (await page.getByRole("heading", { name: "席割りの確定" }).boundingBox())!;
+	expect(y).toBeLessThan(page.viewportSize()!.height / 2);
 });
 
 test("予約がある日を休みにするときは、連絡が要る組を先に見せる", async ({ page }, info) => {

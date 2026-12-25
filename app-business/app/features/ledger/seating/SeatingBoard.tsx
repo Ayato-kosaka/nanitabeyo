@@ -169,12 +169,13 @@ export function SeatingBoard({ state, nowMs }: { state: LedgerState; nowMs: numb
 			)}
 			{canFreeze && (
 				<Section
+					id="mode"
 					title={t("mode")}
 					description={t("modeNote")}
 					className="max-w-[640px]"
 					aside={
 						can("booking_settings:write") && (
-							<LinkButton variant="quiet" to={`/app/${store.id}/settings/reception`}>
+							<LinkButton variant="quiet" to={`/app/${store.id}/settings/reception#freeze`}>
 								{t("modeWhen")}
 							</LinkButton>
 						)

@@ -293,10 +293,11 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 						</Field>
 					</Section>
 					<Section
+						id="freeze"
 						title={t("freeze")}
 						description={t("freezeHint")}
 						aside={
-							<LinkButton variant="quiet" to={`/app/${store.id}/seating`}>
+							<LinkButton variant="quiet" to={`/app/${store.id}/seating#mode`}>
 								{t("freezeMode")}
 							</LinkButton>
 						}>
