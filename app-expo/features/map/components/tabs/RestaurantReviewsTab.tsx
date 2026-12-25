@@ -13,6 +13,7 @@ import { labelWithPr, PrBadge } from "@/components/PrBadge";
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
 import i18n from "@/lib/i18n";
 import { useDishMediaEntriesStore, selectIdsByKey, selectEntryByMediaId } from "@/stores/useDishMediaEntriesStore";
+import { useIncludesSponsored } from "@/features/settings/sponsoredPostsStore";
 import { useRestaurantDishMediaFetcher } from "../../hooks/useRestaurantDishMediaFetcher";
 import { shallow } from "zustand/shallow";
 import { mapReviewsKey } from "../../constants";
@@ -57,11 +58,15 @@ interface RestaurantReviewsTabProps {
 function ReviewsEmptyState() {
 	const styles = useThemedStyles(createEmptyStyles);
 	const { colors } = useAppTheme();
+	// #2280 設定「広告を含む」がオフの間は、除いた投稿があり得る。«まだ投稿がない» とは表示しない
+	const key = useIncludesSponsored()
+		? ({ title: "Restaurant.detail.reviews.empty.title", body: "Restaurant.detail.reviews.empty.description" } as const)
+		: ({ title: "Settings.sponsoredPosts.emptyTitle", body: "Settings.sponsoredPosts.emptyDescription" } as const);
 	return (
 		<View style={styles.container} testID="restaurant-reviews-empty">
 			<ImageOff size={28} color={colors.textTertiary} />
-			<Text style={styles.title}>{i18n.t("Restaurant.detail.reviews.empty.title")}</Text>
-			<Text style={styles.description}>{i18n.t("Restaurant.detail.reviews.empty.description")}</Text>
+			<Text style={styles.title}>{i18n.t(key.title)}</Text>
+			<Text style={styles.description}>{i18n.t(key.body)}</Text>
 		</View>
 	);
 }

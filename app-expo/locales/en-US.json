@@ -1050,7 +1050,9 @@
 		},
 		"sponsoredPosts": {
 			"title": "Include sponsored posts",
-			"description": "When this is off, posts marked “Sponsored” are not shown in search results or in a restaurant’s posts. The order does not change."
+			"description": "When this is off, posts marked “Sponsored” are not shown in search results or in a restaurant’s posts. The order does not change.",
+			"emptyTitle": "No posts to show",
+			"emptyDescription": "Sponsored posts are hidden by your settings. You can change this under “Device Settings” on your profile."
 		}
 	},
 	"Dialog": {

@@ -1050,7 +1050,9 @@
 		},
 		"sponsoredPosts": {
 			"title": "Inclure les publications sponsorisées",
-			"description": "Si cette option est désactivée, les publications marquées « Sponsorisé » n’apparaissent ni dans les résultats de recherche ni dans les publications d’un restaurant. L’ordre ne change pas."
+			"description": "Si cette option est désactivée, les publications marquées « Sponsorisé » n’apparaissent ni dans les résultats de recherche ni dans les publications d’un restaurant. L’ordre ne change pas.",
+			"emptyTitle": "Aucune publication à afficher",
+			"emptyDescription": "Les publications sponsorisées sont masquées selon vos paramètres. Vous pouvez modifier ce choix dans « Paramètres de l'appareil » de votre profil."
 		}
 	},
 	"Dialog": {

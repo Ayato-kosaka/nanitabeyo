@@ -1050,7 +1050,9 @@
 		},
 		"sponsoredPosts": {
 			"title": "Incluir publicaciones patrocinadas",
-			"description": "Si lo desactivas, las publicaciones con la etiqueta «Patrocinado» no aparecen en los resultados de búsqueda ni en las publicaciones de un restaurante. El orden no cambia."
+			"description": "Si lo desactivas, las publicaciones con la etiqueta «Patrocinado» no aparecen en los resultados de búsqueda ni en las publicaciones de un restaurante. El orden no cambia.",
+			"emptyTitle": "No hay publicaciones que mostrar",
+			"emptyDescription": "Las publicaciones patrocinadas están ocultas según tus ajustes. Puedes cambiarlo en «Ajustes del dispositivo» de tu perfil."
 		}
 	},
 	"Dialog": {
