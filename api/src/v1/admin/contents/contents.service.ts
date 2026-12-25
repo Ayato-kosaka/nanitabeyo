@@ -33,6 +33,7 @@ import {
   writeCursor,
 } from '../../business/content/videos.service';
 import { toStoreImage } from '../../business/media/store-image-files';
+import { stopMenuPhoto } from '../../business/menus/menu-photos.service';
 import { STORE_NAME, storeNameOf } from '../../business/stores/store-name';
 
 type ContentRow = {
@@ -160,21 +161,22 @@ export class ContentsService {
     kind: OpsContentKind,
     id: string,
   ): Promise<string> {
+    if (kind === 'menu_photo') {
+      // 品目からも外れる。保存した利用者には «削除された投稿» と表示する
+      const storeId = await stopMenuPhoto(tx, id);
+      if (!storeId) throw conflict('EDITED_BY_OTHERS');
+      return storeId;
+    }
     const [row] =
-      kind === 'menu_photo'
-        ? // 品目からも外れる。保存した利用者には «削除された投稿» と表示する
-          await tx.$queryRaw<{ store_id: string }[]>`
-          UPDATE dish_media SET deleted_at = now(), updated_at = now(), lock_no = lock_no + 1
-          WHERE id = ${id}::uuid AND owner_store_id IS NOT NULL AND deleted_at IS NULL RETURNING owner_store_id AS store_id`
-        : kind === 'photo'
-          ? await tx.$queryRaw<{ store_id: string }[]>`
+      kind === 'photo'
+        ? await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_photos SET is_published = false
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
-          : kind === 'news'
-            ? await tx.$queryRaw<{ store_id: string }[]>`
+        : kind === 'news'
+          ? await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_news SET is_published = false, updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`
-            : await tx.$queryRaw<{ store_id: string }[]>`
+          : await tx.$queryRaw<{ store_id: string }[]>`
           UPDATE restaurant_replies SET is_published = false, updated_at = now(), lock_no = lock_no + 1
           WHERE id = ${id}::uuid AND is_published RETURNING owner_store_id AS store_id`;
     if (!row) throw conflict('EDITED_BY_OTHERS');

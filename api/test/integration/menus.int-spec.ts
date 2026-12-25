@@ -17,6 +17,7 @@ import {
   createTestRestaurant,
   createTestStore,
   DATE,
+  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -41,6 +42,11 @@ async function linkedStore(verified = true) {
         : {}),
     },
   });
+  await setPageVisibility(
+    api,
+    { storeId: created.storeId, restaurantId: id },
+    verified,
+  );
   return { store: created, restaurantId: id };
 }
 async function newMenu(

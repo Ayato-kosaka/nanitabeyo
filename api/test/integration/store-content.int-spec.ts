@@ -3,6 +3,7 @@ import type { InboxList } from '@shared/contracts/inbox';
 import type {
   PublicMenus,
   PublicNews,
+  PublicPhotos,
   PublicReply,
   PublicVideo,
 } from '@shared/contracts/menus';
@@ -21,6 +22,7 @@ import type {
   VoicePage,
   VoiceSummary,
 } from '@shared/contracts/voices';
+import sharp = require('sharp');
 import { SnsOembedService } from '../../src/v1/dish-media-imports/sns-oembed.service';
 import { StoreReportsService } from '../../src/v1/business/content/store-reports.service';
 import { startTestApi, type TestApi } from './support/api';
@@ -28,6 +30,8 @@ import { createTestUser } from './support/auth';
 import {
   createTestRestaurant,
   createTestStore,
+  passSecondFactor,
+  setPageVisibility,
   type TestStore,
 } from './support/store';
 
@@ -61,6 +65,11 @@ async function linkedStore(isVerified = true) {
         : {}),
     },
   });
+  await setPageVisibility(
+    api,
+    { storeId: store.storeId, restaurantId },
+    isVerified,
+  );
   return { store, restaurantId };
 }
 async function publishedMenu(store: TestStore, names: readonly string[]) {
@@ -461,6 +470,82 @@ describe('店の SNS アカウント', () => {
       store.path(`/social-accounts/${account.id}`),
     );
     expect(await links()).toBe(0);
+  });
+});
+
+describe('店舗ページの非公開', () => {
+  it('非公開の間は、店舗が登録した内容をどの一般向け API も返さない。ネット予約は停止しない', async () => {
+    const { store, restaurantId } = await linkedStore();
+    await passSecondFactor(api, store.owner);
+    const setVisible = async (isPublished: boolean) => {
+      const { status } = await store.owner.call(
+        'put',
+        store.path('/page/visibility'),
+        { isPublished },
+      );
+      expect(status).toBe(204);
+    };
+    await publishedMenu(store, ['鶏もも']);
+    const photo = await api.caller({
+      authorization: `Bearer ${store.manager.token}`,
+      'content-type': 'image/jpeg',
+    })(
+      'post',
+      store.path(`/photos?id=${randomUUID()}&kind=interior`),
+      await sharp({
+        create: { width: 1600, height: 1200, channels: 3, background: '#a33' },
+      })
+        .jpeg()
+        .toBuffer(),
+    );
+    expect(photo.status).toBe(201);
+    const posted = await store.manager.call('post', store.path('/news'), {
+      id: randomUUID(),
+      title: '年末年始の営業',
+      body: null,
+      startsMs: Date.now() - DAY_MS,
+      endsMs: Date.now() + DAY_MS,
+      isPublished: true,
+    });
+    expect(posted.status).toBe(201);
+    expect(
+      (await addVideo(store, { url: newUrl(), dishCategoryId: 'Q1' })).status,
+    ).toBe(201);
+    const review = await createReview(restaurantId, await createUser('A'), 4);
+    await store.manager.call(
+      'put',
+      store.path(`/voices/review/${review}/reply`),
+      {
+        body: 'ありがとうございます。',
+      },
+    );
+
+    const read = <T>(name: string) =>
+      publicGet<T>(`/v1/restaurants/${restaurantId}/${name}`);
+    const counts = async () => {
+      const photos = await read<PublicPhotos>('photos');
+      return {
+        menus: (await read<PublicMenus>('menus')).menus.length,
+        photos: photos.photos.length + (photos.cover ? 1 : 0),
+        news: (await read<PublicNews[]>('news')).length,
+        videos: (await read<PublicVideo[]>('videos')).length,
+        replies: (await read<PublicReply[]>('replies')).length,
+      };
+    };
+    const shown = { menus: 1, photos: 1, news: 1, videos: 1, replies: 1 };
+    expect(await counts()).toEqual(shown);
+    await setVisible(false);
+    expect(await counts()).toEqual({
+      menus: 0,
+      photos: 0,
+      news: 0,
+      videos: 0,
+      replies: 0,
+    });
+    // 一般向けの画面は、この値が true の店舗でだけネット予約を表示する
+    expect(await read('profile')).toMatchObject({ isManagedByStore: true });
+    await setVisible(true);
+    expect(await counts()).toEqual(shown);
   });
 });
 

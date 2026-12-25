@@ -30,6 +30,7 @@ const MAX_VIDEOS = 60;
  * 【設計】
  * - 出すのは «店舗認証の済んだ、閉店していない店» が «公開した» 行だけ。同じ店を名乗る別の申請が
  *   下書きを持っていても、ここからは見えない。
+ * - 店舗ページを非公開にしている間は、公開済みの行も含めて何も返さない（`restaurant_profiles.is_published`）。
  * - 店向けの表がまだ無い DB でも、店のページが開かなくなってはいけない。無ければ «まだ何も出していない» と返す。
  */
 @Injectable()
@@ -219,7 +220,7 @@ export class StorePagesService {
     return store ? this.voices.published(store.storeId) : [];
   }
 
-  /** その店のページを持っている店。店そのものが無ければ 404 */
+  /** その店のページを公開している店。ページを非公開にしている間は null。店そのものが無ければ 404 */
   private async findStore(restaurantId: string): Promise<StoreClock | null> {
     const db = this.transaction.db;
     const restaurant = await db.restaurants.findUnique({
@@ -236,6 +237,16 @@ export class StorePagesService {
       },
       select: { id: true, timezone: true },
     });
-    return store && { storeId: store.id, timezone: store.timezone };
+    if (!store) return null;
+    // 非公開にしても、メニューや写真の行の is_published は変わらない。ページの公開状態はここで確かめる
+    const page = await db.restaurant_profiles.findFirst({
+      where: {
+        restaurant_id: restaurantId,
+        owner_store_id: store.id,
+        is_published: true,
+      },
+      select: { restaurant_id: true },
+    });
+    return page && { storeId: store.id, timezone: store.timezone };
   }
 }
