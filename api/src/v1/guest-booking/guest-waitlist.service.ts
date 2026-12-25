@@ -162,6 +162,7 @@ export class GuestWaitlistService {
         ? 'closed'
         : (status as Exclude<GuestWait['status'], 'closed'>),
       storeKey: store.isOpenToGuests ? store.key : null,
+      restaurantId: store.restaurantId,
       storeName: store.name,
       storePhone: store.phone,
       timeZone: store.timeZone,

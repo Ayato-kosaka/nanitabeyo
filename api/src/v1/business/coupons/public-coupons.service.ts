@@ -60,7 +60,9 @@ export class PublicCouponsService {
     if (ids.length === 0 || !(await hasBusinessStores(db)))
       return { items: [] };
     const items = await db.$queryRaw<CouponRestaurants['items'][number][]>`
-      SELECT DISTINCT ON (sto.restaurant_id) sto.restaurant_id AS "restaurantId", cpn.title
+      SELECT DISTINCT ON (sto.restaurant_id) sto.restaurant_id AS "restaurantId", cpn.id, cpn.title,
+        cpn.benefit_kind AS "benefitKind", cpn.benefit_minor::int AS "benefitMinor", cpn.percent_bp AS "percentBp",
+        cpn.currency, cpn.min_spend_minor::int AS "minSpendMinor", cpn.audience
       FROM business.stores sto
       JOIN booking.store_settings cfg ON cfg.store_id = sto.id AND cfg.web_enabled
         AND (cfg.web_paused_until IS NULL OR cfg.web_paused_until <= now())

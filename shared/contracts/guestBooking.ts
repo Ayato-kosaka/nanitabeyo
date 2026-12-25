@@ -416,6 +416,8 @@ export type GuestWait = {
 	/** notified: 空いたので、offer.expiresMs まで席を取り置いている */
 	status: "waiting" | "notified" | "booked" | "closed";
 	storeKey: string | null;
+	/** 店舗のサムネイルに使う。店舗マスターに無い店舗（練習用）は null */
+	restaurantId: string | null;
 	storeName: string;
 	storePhone: string | null;
 	timeZone: string;

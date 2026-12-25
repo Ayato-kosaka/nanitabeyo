@@ -286,9 +286,16 @@ describe('客に見せる', () => {
     expect(reply).toMatchObject({ status: 200, data: { items: [] } });
   });
 
-  it('店の一覧に «クーポン» を出す店だけを返す。確認の済んでいない店は出ない', async () => {
+  it('店の一覧に «クーポン» を出す店だけを、特典の内容つきで返す。確認の済んでいない店は出ない', async () => {
     const restaurantId = await createTestRestaurant(api, 'クーポンの店');
-    await createCoupon();
+    const { id } = await createCoupon({
+      benefitKind: 'percent_off',
+      benefitMinor: null,
+      percentBp: 1000,
+      minSpendMinor: 0,
+      audience: 'first_visit',
+      validUntil: addDays(DATE, 9),
+    });
     const ask = async () =>
       (
         await newGuest()<CouponRestaurants>(
@@ -305,7 +312,38 @@ describe('客に見せる', () => {
       where: { id: store.storeId },
       data: { verification_status: 'verified', verified_at: new Date() },
     });
-    expect(await ask()).toEqual([{ restaurantId, title: '最初の一杯' }]);
+    const percent = {
+      restaurantId,
+      id,
+      title: '最初の一杯',
+      benefitKind: 'percent_off',
+      benefitMinor: null,
+      percentBp: 1000,
+      currency: 'JPY',
+      minSpendMinor: 0,
+      audience: 'first_visit',
+    };
+    expect(await ask()).toEqual([percent]);
+    // 1 店舗につき、終了日が最も早い 1 件。金額は数値で返す
+    const sooner = await createCoupon({
+      benefitKind: 'amount_off',
+      benefitMinor: 500,
+      percentBp: null,
+      minSpendMinor: 3000,
+      audience: 'all',
+      validUntil: addDays(DATE, 1),
+    });
+    expect(await ask()).toEqual([
+      {
+        ...percent,
+        id: sooner.id,
+        benefitKind: 'amount_off',
+        benefitMinor: 500,
+        percentBp: null,
+        minSpendMinor: 3000,
+        audience: 'all',
+      },
+    ]);
     const broken = await newGuest()('get', '/v1/coupons/restaurants?ids=1');
     expect(broken.status).toBe(400);
   });

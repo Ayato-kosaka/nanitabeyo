@@ -112,7 +112,7 @@ export const checkCouponUseInput = z.object({ isUsed: z.boolean() });
 /** `GET /v1/restaurants/:key/coupons`。期間が終わっていないもの（始まる前のものも入る）。ネット予約を止めている店は空 */
 export type PublicCoupon = Benefit;
 export type PublicCouponList = { items: readonly PublicCoupon[] };
-/** `GET /v1/coupons/restaurants?ids=a,b`。料理を選んだあとの一覧に «クーポン» と出す店舗。必ず 200 */
+/** `GET /v1/coupons/restaurants?ids=a,b`。料理を選んだあとの一覧に特典を表示する店舗。1 店舗につき 1 件。必ず 200 */
 export const couponRestaurantsInput = z.object({
 	ids: z
 		.string()
@@ -120,7 +120,12 @@ export const couponRestaurantsInput = z.object({
 		.transform((text) => [...new Set(text.split(",").filter(Boolean))])
 		.pipe(z.array(idSchema).max(50)),
 });
-export type CouponRestaurants = { items: readonly { restaurantId: string; title: string }[] };
+export type CouponRestaurants = {
+	items: readonly ({ restaurantId: string } & Pick<
+		Benefit,
+		"id" | "title" | "benefitKind" | "benefitMinor" | "percentBp" | "currency" | "minSpendMinor" | "audience"
+	>)[];
+};
 /** 予約の確定で断ったときの 409 `COUPON_NOT_USABLE` の details。予約はまだ確定していない */
 export type CouponRefusalDetails = { reason: CouponRefusal };
 /**
