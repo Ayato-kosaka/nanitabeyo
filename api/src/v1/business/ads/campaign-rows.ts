@@ -53,8 +53,10 @@ export const toPayoutRule = (row: rule_versions): PayoutRule => ({
 /** 投稿者に示す報酬の条件 */
 export const toRewardTerms = (row: rule_versions): RewardTerms => ({
   ...toPayoutRule(row),
+  ruleVersion: row.version,
   creatorRateBp: row.creator_rate_bp,
   capPerCreatorBp: row.cap_per_creator_bp,
+  weights: parseWeights(row.weights),
 });
 /**
  * 確定した報酬が、振込済みの一覧に含まれるか（SQL の条件）。
@@ -70,6 +72,13 @@ export const isCoveredByPayout = (reward: {
   WHERE paid.creator_user_id = ${reward.creatorUserId} AND paid.status = 'paid'
     AND ${reward.confirmedAt} < LEAST(month.created_at,
       (month.period_start + interval '1 month') AT TIME ZONE ${PAYOUT_TIME_ZONE}))`;
+/**
+ * いま投稿すると «PR» と表示する募集（SQL の条件。`cam` は ads.campaigns）。
+ *
+ * 【設計】参加の受け付け（active）より広い。受け付けの停止中（paused）も、開始日時を過ぎて定時処理を待つ間（scheduled）も、
+ * 店舗が広告費を支払った期間の投稿であることは変わらない。投稿の画面の案内と «PR» の表示で、同じ条件を使う。
+ */
+export const IS_SPONSORED_NOW = Prisma.sql`(cam.status IN ('scheduled', 'active', 'paused') AND now() >= cam.starts_at AND now() < cam.ends_at)`;
 /** いま有効な、いちばん新しい規則。登録されていなければ募集を作れない */
 export const readRule = (db: Tx) =>
   db.rule_versions.findFirst({
@@ -125,10 +134,20 @@ export const COUNT_POSTS = {
   },
 } as const;
 
-/** 投稿の写真と、画面で投稿を見分けるための料理の名前。削除した投稿は入らない */
-export async function readPostMedia(db: Tx, ids: readonly string[]) {
+/**
+ * 投稿の写真と、画面で投稿を見分けるための料理の名前。
+ * 削除した投稿は、確定した報酬の内訳のように名前だけが必要な場合（`isDeletedIncluded`）に限り含める。
+ */
+export async function readPostMedia(
+  db: Tx,
+  ids: readonly string[],
+  { isDeletedIncluded = false } = {},
+) {
   const rows = await db.dish_media.findMany({
-    where: { id: { in: [...ids] }, deleted_at: null },
+    where: {
+      id: { in: [...ids] },
+      ...(!isDeletedIncluded && { deleted_at: null }),
+    },
     include: { dishes: { include: { dish_categories: true } } },
   });
   return new Map(

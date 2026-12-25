@@ -8,7 +8,8 @@ import { maskSensitiveFields } from '../interceptors/response-wrap.utils';
  */
 const PRIVATE_PATHS = [
   /^\/v1\/(admin|business|partner|booking|webhooks)(\/|$)/,
-  /^\/v1\/restaurants\/[^/]+\/booking(\/|$)/,
+  /^\/v1\/restaurants\/[^/]+\/(booking|post-campaign)(\/|$)/,
+  /^\/v1\/(post-campaigns|users\/me\/reward(s|-account))(\/|$)/,
   /^\/internal\/(booking|payments|voice|channels)(\/|$)/,
   /^\/mcp(\/|$)/,
 ];
