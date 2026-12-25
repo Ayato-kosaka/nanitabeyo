@@ -6,14 +6,16 @@
 
 | 操作 | 可否 | 使う方法 |
 | --- | --- | --- |
-| REST（`gh api repos/…`、`gh api search/issues`、`gh run …`、`gh workflow run`） | 利用できる | 検索・作成・親子の登録は `ticket.mjs`（`lead` スキル §2）、ほかは下のコマンド |
+| REST（`gh api repos/…`、`gh api search/issues`、`gh run …`、`gh workflow run`） | 利用できる | 下のコマンド |
 | GraphQL（`gh api graphql`、`gh issue view`、`gh issue list --search`、`gh pr view`、`gh pr create`） | 利用できない（HTTP 403） | 下の REST のコマンドに置き換える |
-| `gh issue create --parent`、`gh issue edit --add-sub-issue` | この環境の `gh` 2.89.0 に無い | `ticket.mjs create`、または下の `sub_issues` への登録 |
+| `gh issue create --parent`、`gh issue edit --add-sub-issue` | この環境の `gh` 2.89.0 に無い | 下の `sub_issues` への登録 |
 
 ```bash
 R=repos/Ayato-kosaka/nanitabeyo
+gh api -X GET search/issues -f q='repo:Ayato-kosaka/nanitabeyo <語>' -f per_page=50 --jq '.items[]|[.number,.state,.title]|@tsv'   # 検索。クローズ済みと PR を含む
+jq -n --arg title '<題名>' --rawfile body <本文> '{title:$title,body:$body}' > new.json && gh api -X POST $R/issues --input new.json --jq '[.id,.number,.html_url]|@tsv'  # 作成。id を次の登録に使う
 gh api $R/issues/<親の番号>/sub_issues --paginate --jq '.[]|[.number,.state,.title]|@tsv'   # 子の一覧
-gh api -X POST $R/issues/<親の番号>/sub_issues -F sub_issue_id=<子の id>                  # 既存の子の登録。番号ではなく id を渡す
+gh api -X POST $R/issues/<親の番号>/sub_issues -F sub_issue_id=<子の id>                  # 子を親へ登録する。番号ではなく id を渡す
 jq -n --rawfile body <本文> '{body:$body}' > body.json && gh api -X PATCH $R/issues/<番号> --input body.json --jq '.html_url'  # 本文の更新
 gh api $R/issues/<子の番号>/parent --jq '.number'                                      # 親の確認
 gh api $R/issues/<番号>/comments --paginate --jq '.[]|[.user.login,.created_at,.body]|@tsv'   # コメントの全件
@@ -24,7 +26,18 @@ gh api $R/pulls/<番号>/ccr/review_threads                                     
 ```
 
 - 本文をファイルから渡す場合は、`-F`（`@` を解釈する）または `--input` を使う。`-f` はファイル名を文字列として送信する。
-- 投稿と更新の後は、対象を取得し直して内容を確認する。
+- 投稿の前に、本文を `node scripts/team/check-public-text.mjs --style <ファイル>` で確認する。投稿と更新の後は、対象を取得し直して内容を確認する。
+
+### bot からのメンション（オーナーへの通知）
+
+自分のアカウントによるメンションは通知されないため、`life-ops` リポジトリの `github-message.yml` を使う。投稿先は、同リポジトリの、作業に関連するチケットとする。本文は公開される。
+
+```bash
+gh api -X POST repos/Ayato-kosaka/life-ops/actions/workflows/github-message.yml/dispatches -f ref=main \
+  -f 'inputs[issue]=<番号>' -F 'inputs[body]=@<本文>' -f 'inputs[dedupe-key]=<出来事の識別子>'
+```
+
+起動の後に、投稿されたことをチケットのコメントで確認する。
 
 ## 2. 自動試験の範囲
 
@@ -34,12 +47,12 @@ gh api $R/pulls/<番号>/ccr/review_threads                                     
 
 ## 3. `e2e-mobile-test.yml`
 
-| 項目 | 事実 |
-| --- | --- |
-| 同時実行 | 全ブランチで 1 本。待機は 1 本まで。後から起動すると、待機中の実行が取り消される |
-| 所要時間 | iOS は構築に約 25 分、画面の起動に 1 回約 95 秒。`test_filter` で 1 件に絞ると約 45 分 |
-| 夜間の実行 | 19:00 UTC から約 3 時間。この間は待機となる |
-| 結果の確認 | `cancelled` でないことを確認してから、実施済みと扱う |
+| 項目       | 事実                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------- |
+| 同時実行   | 全ブランチで 1 本。待機は 1 本まで。後から起動すると、待機中の実行が取り消される       |
+| 所要時間   | iOS は構築に約 25 分、画面の起動に 1 回約 95 秒。`test_filter` で 1 件に絞ると約 45 分 |
+| 夜間の実行 | 19:00 UTC から約 3 時間。この間は待機となる                                            |
+| 結果の確認 | `cancelled` でないことを確認してから、実施済みと扱う                                   |
 
 `beforeEach` で一斉に失敗した場合は、`beforeEachFailure.png` を開き、OS の表示が重なっていないかを確認する。
 

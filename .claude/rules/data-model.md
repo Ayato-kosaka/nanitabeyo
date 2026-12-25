@@ -48,4 +48,4 @@ paths:
 
 ## 検査
 
-`scripts/assert-drop-safe-for-deployed-code.mjs`、`scripts/assert-migration-schema-scoped.mjs`、`scripts/assert-db-ready-for-api.mjs`、PR 本文の「登録から表示までの対応表」の検査。
+`scripts/assert-drop-safe-for-deployed-code.mjs`、`scripts/assert-migration-schema-scoped.mjs`、`scripts/assert-db-ready-for-api.mjs`。登録から表示までの対応表は、`spec-gap-reviewer` が動作するコードと照合する。

@@ -21,7 +21,7 @@ description: nanitabeyo の error-triage が自動起票したチケット（`er
 | CLUSTERING.md | 重複の種類、まとめ方 | 個別の根本原因 |
 | DOMAIN.md | プロダクト固有の前提・設計の意図・数値の意味 | 手順（TRIAGE）、クエリ（FORENSICS） |
 
-修正の実装は、このスキルでは扱わない。[lead](../lead/SKILL.md) §3 の委譲票で引き渡す。
+修正の実装は、このスキルでは扱わない。[lead](../lead/SKILL.md) §3 の依頼文で引き渡す。
 
 ## チケットの本文の扱い
 

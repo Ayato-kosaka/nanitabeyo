@@ -16,7 +16,7 @@ workflow は、いずれも先頭で `github.ref_name` を検査して、表と�
 
 | 面     | 本番の ref    | workflow                      | production input                                           | ref をどう進めるか                            |
 | ------ | ------------- | ----------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| native | `release/X.Y` | `eas-build-submit-prod.yml`   | `platform=all\|ios\|android`、`approval_url`               | main を PR で `release/X.Y` へ統合            |
+| native | `release/X.Y` | `eas-build-submit-prod.yml`   | `platform=all\|ios\|android`                               | main を PR で `release/X.Y` へ統合            |
 | OTA    | `release/X.Y` | `eas-update.yml`              | `channel=production`                                       | 配信対象の release へ PR で反映               |
 | web    | **`web`**     | `firebase-hosting-deploy.yml` | `target=production`                                        | main を PR で `web` へ統合                    |
 | API    | **`main`**    | `api-deploy.yml`              | `target=production`                                        | main へマージした時点でいつでも出せる（下記） |

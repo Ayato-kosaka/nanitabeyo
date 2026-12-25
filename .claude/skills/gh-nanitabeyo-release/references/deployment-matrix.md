@@ -21,7 +21,7 @@
 
 | 対象 | Workflow | production input | 注意 |
 |---|---|---|---|
-| Native build/store upload | `.github/workflows/eas-build-submit-prod.yml` | `platform=all|ios|android`、`approval_url`（オーナー本人の承認のコメントの URL。1 回の実行ごとに別のもの） | EAS commandは`--no-wait --auto-submit`。Actions完了後もEAS build/submissionを監視する |
+| Native build/store upload | `.github/workflows/eas-build-submit-prod.yml` | `platform=all|ios|android` | EAS commandは`--no-wait --auto-submit`。Actions完了後もEAS build/submissionを監視する |
 | API | `.github/workflows/api-deploy.yml` | `target=production` | Cloud Runへlatest traffic 100%。DB migrationは含まない |
 | DB migration | `.github/workflows/db-migrate.yml` | `target_schema=public` | **`public`が本番。** 本番と開発は同じDBの別スキーマ。`from_file`から`to_file`までを辞書順に全部適用する。`to_file`が空なら最後まで |
 | Web | `.github/workflows/firebase-hosting-deploy.yml` | `target=production` | deploy後にPlaywright smokeを実行する。`eas-cli env:update`で共有の`EXPO_PUBLIC_COMMIT_ID`を書き換えるため、EAS系と逐次実行する |

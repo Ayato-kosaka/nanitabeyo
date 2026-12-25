@@ -117,7 +117,7 @@ writeFileSync(
 	out.page,
 	`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${title}</title>
 <style>body{margin:0;padding:16px;font:16px/1.7 system-ui,sans-serif;color:#1b1b1b;background:#fff}.row{display:flex;gap:16px;overflow-x:auto;align-items:flex-start}figure{margin:0;flex:0 0 min(${width}px,78vw)}figcaption{font-weight:700;margin-bottom:6px}img{width:100%;border:1px solid #ddd}</style>
-<h1>${title}</h1><p>目的: 本番・基準画面・変更後を比較し、合否を判断していただく。対象範囲: この画面だけ。所要時間: 約 1 分</p>
+<h1>${title}</h1><p>目的: 本番・基準画面・変更後の比較。対象範囲: この画面だけ。所要時間: 約 1 分。修正が必要な箇所がある場合だけ、チャットまたは子チケットでお知らせください</p>
 <div class="row">${columns.map(([t, s]) => `<figure><figcaption>${t}</figcaption><img src="${s}" alt="${t}の画面"></figure>`).join("")}</div>
 ${links.length ? `<h2>参考にした画面</h2><ul>${links.map((l) => `<li><a href="${escape(l)}">${escape(l)}</a></li>`).join("")}</ul>` : ""}
 ${improvements.length ? `<h2>基準画面との差（改善点）</h2><ul>${improvements.map((t) => `<li>${escape(t)}</li>`).join("")}</ul>` : ""}</html>\n`,

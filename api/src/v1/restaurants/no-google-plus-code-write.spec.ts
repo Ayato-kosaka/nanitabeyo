@@ -34,7 +34,7 @@ function walk(dir: string, acc: string[] = []): string[] {
  *
  * 2026-09-24 に、`plus_code` を止めたあとも **`address_components` だけが Google の値を
  * 書き続けていた**（`JSON.parse(JSON.stringify(place.addressComponents))`）。
- * 「1 箇所直して終わりにしない」（CLAUDE.md §5）ので、同じ «形» で縛る。
+ * 「1 箇所直して終わりにしない」（CLAUDE.md §8）ので、同じ «形» で縛る。
  *
  * 許すのは «空配列を入れる» だけ。`[]` / `[] as unknown as ...` / `[] as ...` を通す。
  */

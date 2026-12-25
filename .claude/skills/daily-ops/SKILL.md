@@ -22,7 +22,7 @@ description: nanitabeyo の「今日対応する事項」を 1 か所から確�
 | --- | --- | --- | --- |
 | 1 | エラートリアージの自動起票 | `error-triage` ラベルの open のチケット | [`error-triage`](../error-triage/SKILL.md) |
 | 2 | コンテンツ通報 | `content-report` ラベルの open のチケット。自動の集計は無いため、DB の未対応の件数も確認する | [`content-reports`](../content-reports/SKILL.md) §1 |
-| 3 | CI が失敗した PR、競合のある PR | 自分が作成した PR と、オーナーが確認を指示した PR | [`lead`](../lead/SKILL.md) §6 |
+| 3 | CI が失敗した PR、競合のある PR | 自分が作成した PR と、オーナーが確認を指示した PR | [`lead`](../lead/SKILL.md) §5 |
 | 4 | 未対応のレビューコメント | 同上 | 同上 |
 | 5 | オーナーの確認待ち、未解決の指摘 | 親チケットの指示の台帳で状態が `[ ]`・`[~]` の行、`unresolved-ledger` を含む open のチケット | [`lead`](../lead/SKILL.md) §0・§1 |
 | 6 | 依頼の漏れ | 非公開の依頼の一覧のうち、担当の子チケットが無い行 | [`lead`](../lead/SKILL.md) §1 |

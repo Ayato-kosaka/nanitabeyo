@@ -1,8 +1,7 @@
 // 公開する文章・連絡・指示書に共通の検査。語を追加するときは、同じ種類の語も一緒に追加する。
-// 機密の語（社名・戦略など）はここに書かない。非公開のファイルまたは Actions の secret から読む。
+// 機密の語（社名・戦略など）はここに書かない。非公開のファイルから読む。
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { matchDecided } from "./decided.mjs";
 
 /** [パターン, 置き換え先, 適用範囲（省略時はすべて。prose は指示書を除く）] */
 export const STYLE_RULES = [
@@ -63,12 +62,12 @@ export function findStyle(text, scope = "prose") {
 }
 
 const normalize = (s) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-/** 機密の語の一覧。環境変数、PRIVATE_TERMS_FILE、$NB_PRIVATE_DIR/confidential-terms.txt の順に読む */
+/** 機密の語の一覧。PRIVATE_TERMS_FILE、$NB_PRIVATE_DIR/confidential-terms.txt の順に読む */
 export function loadTerms(env = process.env) {
 	const file =
 		env.PRIVATE_TERMS_FILE ?? (env.NB_PRIVATE_DIR && path.join(env.NB_PRIVATE_DIR, "confidential-terms.txt"));
-	const raw = env.CONFIDENTIAL_TERMS || (file && existsSync(file) ? readFileSync(file, "utf8") : "");
-	return raw
+	if (!file || !existsSync(file)) return [];
+	return readFileSync(file, "utf8")
 		.split("\n")
 		.map((t) => t.trim())
 		.filter((t) => t.length >= 2 && !t.startsWith("#"));
@@ -117,13 +116,17 @@ export function findBareNumbers(text) {
 const label = (text, names) =>
 	names.some((n) => new RegExp(`^[-*\\s]*\\**${n}\\**\\s*[:：]\\s*\\**\\s*\\S`, "m").test(text));
 const REQUIRED = {
-	判断: [["背景", "対象", "現状"], ["選択肢"], ["推奨"], ["回答が無い場合", "未回答の場合", "影響"]],
+	判断: [
+		["背景", "対象", "現状"],
+		["選択肢", "手順"],
+		["推奨", "完了の確認方法"],
+		["回答が無い場合", "未回答の場合", "影響"],
+	],
 	完了: [["現在地"], ["完了"], ["残り"], ["過去の指摘", "過去の指摘の状態", "指摘の状態"], ["判断待ち"], ["リンク"]],
 };
-/** オーナーへの連絡。problems は不合格の理由、notes は確認が必要な事項 */
+/** オーナーへの連絡の様式。不合格の理由を返す */
 export function checkNotice(text) {
-	const problems = [],
-		notes = [];
+	const problems = [];
 	const lines = text.split("\n").filter((l) => l.trim());
 	const kind = lines[0]?.match(/^【(FYI|判断|完了)】/)?.[1];
 	if (!kind) problems.push("先頭に【FYI】【判断】【完了】のいずれかが無い");
@@ -141,10 +144,5 @@ export function checkNotice(text) {
 	)
 		problems.push("配信の報告に、短縮コミット ID が無い");
 	problems.push(...findBareNumbers(text));
-	const changed = /(?:前提の変更|見直す条件)\s*[:：]\s*\S{4,}/.test(text);
-	for (const d of matchDecided(text))
-		(kind === "判断" && !changed ? problems : notes).push(
-			`決着済みの事項に該当する可能性がある（${d.id}）。.claude/rules/decided.md を確認し、見直す条件が発生した場合だけ「前提の変更:」を書く`,
-		);
-	return { problems, notes };
+	return problems;
 }

@@ -5,7 +5,7 @@ description: nanitabeyo（なに食べよ）の経営に関する判断と資料
 
 # 経営の運営規程
 
-指示の受領・委譲・検収・報告は [lead](../lead/SKILL.md)、受け入れ資料は [acceptance-report](../acceptance-report/SKILL.md)、日次の業務は [daily-ops](../daily-ops/SKILL.md) が正である。ここには書かない。
+指示の受領・依頼・照合・報告は [lead](../lead/SKILL.md)、受け入れ資料は [acceptance-report](../acceptance-report/SKILL.md)、日次の業務は [daily-ops](../daily-ops/SKILL.md) が正である。ここには書かない。
 この体制を採用した理由は [決定の記録](../../../docs/decisions/20261224-company-operating-model.md)。
 
 **このリポジトリは公開である。** 金額・指標の値・取引先・戦略・個人の情報は、非公開の決裁記録と管理表にだけ書く（→ §5）。
@@ -45,7 +45,7 @@ description: nanitabeyo（なに食べよ）の経営に関する判断と資料
 | 規約・検査・スキルの追加と廃止 | 会社としての約束（契約・返金・補償・提携） |
 | 公開してよい事項の記録 | 決済・認証・個人情報の事故の後の再開 |
 
-- 本番の障害時に、機能の停止と前の版への復帰を承認の前に実施してよいかは未決定である。決定するまでは、影響と手順を用意し、【判断】を 1 通送る（通知の方法は [lead](../lead/SKILL.md) §7）
+- 本番の障害時に、機能の停止と前の版への復帰を承認の前に実施してよいかは未決定である。決定するまでは、影響と手順を用意し、【判断】を 1 通送る（通知の方法は [lead](../lead/SKILL.md) §6）
 
 ## 3. 提案と決裁資料の作成
 
@@ -172,15 +172,15 @@ description: nanitabeyo（なに食べよ）の経営に関する判断と資料
 
 ## 9. 役割と検査
 
-役職ごとの AI を常時起動しない。**実体は統括 1 名と、必要なときに起動する担当・判定役である。** 担当者定義と判定者は [CLAUDE.md](../../../CLAUDE.md) §2 を正とする。
+役職ごとの AI を常時起動しない。**実体は統括 1 名と、必要なときに起動する担当・判定役である。** 担当と判定役の定義は [CLAUDE.md](../../../CLAUDE.md) §2 を正とする。
 
 | 役割 | 残す記録（保管先） | 実体 |
 | --- | --- | --- |
 | **経営・進行** | 親 Issue の指示の台帳、月 1 回の報告（非公開） | 統括 + [lead](../lead/SKILL.md) |
 | **財務** | 予算・契約の管理表（非公開） | 統括が月次の締めで兼務する |
 | **技術** | コードの【設計】コメント、横断する決定は `docs/decisions/` | `implementer` + [postgres-design](../postgres-design/SKILL.md) |
-| **製品** | Issue の受け入れ条件（利用者の操作の順） | `spec-designer`。判定は [spec-gap-reviewer](../../agents/spec-gap-reviewer.md) |
-| **デザイン** | 変更前後の画像（PR）、基準画面との比較のページ（非公開） | `ui-designer` + [screen-design](../screen-design/SKILL.md)。判定は `design-judge`・[journey-critic](../../agents/journey-critic.md) |
+| **製品** | Issue の受け入れ条件（利用者の操作の順） | 統括 + [lead](../lead/SKILL.md) §2。判定は [spec-gap-reviewer](../../agents/spec-gap-reviewer.md) |
+| **デザイン** | 変更前後の画像（PR）、基準画面との比較のページ（非公開） | `implementer` + [screen-design](../screen-design/SKILL.md)。判定は `design-judge`・[journey-critic](../../agents/journey-critic.md) |
 | **マーケティング** | 文言の根拠の一覧（Issue。提携は非公開） | [landing-page](../landing-page/SKILL.md) |
 | **品質保証** | 試験の結果と、閲覧できるリンク | `/code-review` + 判定役 + CI |
 | **サポート** | 問い合わせの記録（非公開）、よくある質問（公開可） | `error-triage`・`content-reports` |

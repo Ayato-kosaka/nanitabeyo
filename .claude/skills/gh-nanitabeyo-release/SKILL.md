@@ -13,7 +13,7 @@ description: nanitabeyoのリリース担当者として、mainから新しいre
 - **production workflowをdispatchする前に、毎回[docs/specs/deploy-branches.md](../../../docs/specs/deploy-branches.md)を開いて面ごとの`--ref`を確認する。** 面によってデプロイ元ブランチが違う（native/OTAは`release/X.Y`、webは`web`、API/DBは`main`）。記憶や「前回と同じ」で決めない。
 - `gh`が無い、cloneがshallowなど実行環境が標準と異なる場合は[references/execution-environments.md](references/execution-environments.md)を読む。
 - OTA判定または旧releaseへの展開では[references/ota-safety-rules.md](references/ota-safety-rules.md)を最後まで読み、すべてのsource/target組で`scripts/audit-ota-inputs.sh`を実行する。
-- production workflowの実行前に、対象SHAを含むGo/No-Go表をRelease Controlへ記録し、No-Go条件が0件であることを確認する。**オーナーの承認で停止するのは、CLAUDE.md §6の右の列に当たる工程（EAS Build、データが消える・戻せない変更、ストアでの公開、オーナーの合格を得ていない見た目・体験の変更）だけとする。**
+- production workflowの実行前に、対象SHAを含むGo/No-Go表をRelease Controlへ記録し、No-Go条件が0件であることを確認する。**停止するのは、CLAUDE.md §6の「承認」に当たる工程（EAS Build、データが消える・戻せない変更、ストアでの公開）と、オーナーがまだ見ていない画面の変更を利用者へ配信する工程だけとする。**
 
 ## 不変ルール
 
@@ -110,7 +110,7 @@ API/clientの後方互換性から実行順を決める。破壊的DB変更はex
 - 人間が行う審査・公開作業
 - 既知リスク、No-Go条件、失敗時の停止位置
 
-判定は次のとおりとする。(1) No-Go条件が1件でもあれば、該当工程と後続を実行しない。(2) CLAUDE.md §6の左の列の工程は、表を記録した後、確認なしに実行し、事後に報告する。(3) 右の列の工程だけ、【判断】として承認を求め、その間に依存しない工程を進める。右の列の承認は、提示したSHAと工程の1回だけに有効であり、SHA・migration・対象・順序が変わった場合は再度求める。
+判定は次のとおりとする。(1) No-Go条件が1件でもあれば、該当工程と後続を実行しない。(2) CLAUDE.md §6の「実行」の工程は、表を記録した後、確認なしに実行し、事後に報告する。(3) 「承認」の工程だけ、【判断】として承認を求め、その間に依存しない工程を進める。承認は、提示したSHAと工程の1回だけに有効であり、SHA・migration・対象・順序が変わった場合は再度求める。
 
 ## フェーズ5: productionを逐次実行する
 

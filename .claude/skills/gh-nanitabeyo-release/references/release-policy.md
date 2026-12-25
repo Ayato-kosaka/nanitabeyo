@@ -61,7 +61,8 @@ Release Note issueのRelease Controlコメントへ現在状態、最終確認�
 次は、1回ごとにオーナーの承認を得る。
 
 - native production buildとstore upload（EAS Build）
-- データが消える・戻せない変更、対象の省略、未確認の外部副作用があるmigration・data operation
+- データが消える・戻せない変更、対象の省略、未確認の外部副作用があるmigration・data operation。production DBへのデータの投入は、手順書に承認の要否の記載がある場合はそれに従い、記載が無い場合と、既存の行の更新・削除を伴う場合は承認を得る
+- オーナーがまだ見ていない画面の変更を含むAPI・Web・EAS Update（不具合の修正と合意済みの仕様への復元を除く）
 - 新しいサイトの公開、ストアでの公開
 
 工程範囲ごとのSHA、入力、順序、依存関係が変わらなければ、別範囲の準備や承認によって既存承認を無効にしない。先行範囲の実行中にも未承認範囲の監査、PR、文面作成は進めてよいが、production workflowは実行しない。

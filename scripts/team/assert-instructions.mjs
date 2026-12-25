@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 指示書（CLAUDE.md、.claude/**）の行数・参照先・廃止した名称・用語・決着済みの事項の対応を検査する。
+// 指示書（CLAUDE.md、.claude/**）の行数・参照先・廃止した名称・用語を検査する。
 //   node scripts/team/assert-instructions.mjs [ルート]
 import { execFileSync } from "node:child_process";
 import path from "node:path";

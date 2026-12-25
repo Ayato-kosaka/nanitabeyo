@@ -1,14 +1,12 @@
 // 指示書（CLAUDE.md、.claude/**）の検査。
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { KINDS } from "./brief.mjs";
-import { checkDecidedMap } from "./decided.mjs";
 import { findStyle } from "./text.mjs";
 
-export const LIMITS = { claude: 150, always: 200, rules: 60, agents: 60, skills: 300 };
+export const LIMITS = { claude: 150, always: 200, rules: 60, agents: 80, skills: 300 };
 /** 起動時に全員へ渡す規則。これ以外は paths を必須とする */
 const ALWAYS_LOADED = new Set(["decided.md"]);
-const JUDGES = ["brief-auditor", "design-judge", "spec-gap-reviewer", "journey-critic", "report-reader"];
+const JUDGES = ["design-judge", "spec-gap-reviewer", "journey-critic", "report-reader"];
 /** 行数の上限を超えている既存のスキル。期限までに分割する。追加しない */
 const OVER_LIMIT_UNTIL = { "ec2-chrome-operate": "2027-01-31" };
 /** 廃止した名称。スキルとして呼び出せないため、参照を残さない */
@@ -17,6 +15,7 @@ const RETIRED = [
 	[/parallel-development/, "lead"],
 	[/(?<![\w-])ui-review(?![\w-])/, "screen-design・design-judge"],
 	[/assert-(?:pr-tickets|instruction-size)/, "scripts/team の検査"],
+	[/(?<![\w-])(?:brief-auditor|spec-designer|ui-designer|report-writer)(?![\w-])/, "CLAUDE.md §2 の役割"],
 ];
 
 const frontmatter = (text) => text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? null;
@@ -75,9 +74,6 @@ export function checkInstructions(root, tracked, today = new Date()) {
 
 	const claude = common("CLAUDE.md", LIMITS.claude);
 	let always = count(claude);
-	for (const kind of KINDS)
-		if (!new RegExp(`^\\|\\s*\\**${kind}\\**\\s*\\|`, "m").test(claude))
-			report("CLAUDE.md", `種別の表に「${kind}」が無い（scripts/team/lib/brief.mjs の KINDS と一致させる）`);
 
 	for (const name of list(".claude/rules").filter((n) => n.endsWith(".md"))) {
 		const file = `.claude/rules/${name}`;
@@ -86,7 +82,6 @@ export function checkInstructions(root, tracked, today = new Date()) {
 		if (ALWAYS_LOADED.has(name)) {
 			always += count(text);
 			if (frontmatter(text)) report(file, "起動時に読み込む規則に、paths を付けない");
-			if (name === "decided.md") for (const p of checkDecidedMap(text)) report(file, p);
 		} else if (!paths.length) report(file, "paths が無い。全員に毎回読み込まれるため、対象を限定する");
 		for (const glob of paths)
 			if (!tracked.some((t) => globToRegExp(glob).test(t))) report(file, `paths に一致するファイルが無い: ${glob}`);

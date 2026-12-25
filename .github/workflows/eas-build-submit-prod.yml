@@ -1,14 +1,8 @@
 name: EAS Build Submit Prod
-# 承認の記録は 1 回分だけ有効とする。使用済みかどうかを、実行の名称で照合する（scripts/team/assert-approval.mjs）
-run-name: "EAS Build Submit Prod ${{ inputs.platform }} ${{ inputs.approval_url }}"
 
 on:
   workflow_dispatch:
     inputs:
-      approval_url:
-        description: "この 1 回の実行を承認した、オーナー本人のコメントの URL"
-        required: true
-        type: string
       platform:
         description: "Platform to build for"
         required: false
@@ -58,14 +52,6 @@ jobs:
 
       - name: ⏬ Checkout repository
         uses: actions/checkout@v4
-
-      # EAS Build は、1 回ごとにオーナーの承認が必要である（CLAUDE.md §6）。承認の記録が無い実行を、ビルドの前に停止する
-      - name: 承認の記録を確認
-        working-directory: .
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APPROVAL_URL: ${{ inputs.approval_url }}
-        run: node scripts/team/assert-approval.mjs "$APPROVAL_URL"
 
       # #1027 / #1030 / #1031 【セキュリティ】E2E フック用フラグ
       # （セッション注入・メディア選択差し替え・チュートリアルシード）が

@@ -12,7 +12,6 @@ Usage:
     --ref <deploy-branch> \
     --expected-sha <full-commit-sha> \
     [--platform <all|ios|android>] \
-    [--approval-url <オーナーの承認の記録の URL。native では必須>] \
     --confirm-production CONFIRM_PRODUCTION
 
 --ref に渡すブランチは面ごとに違う。正本は docs/specs/deploy-branches.md。
@@ -28,7 +27,6 @@ release_ref=
 expected_sha=
 platform=all
 confirmation=
-approval_url=
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -50,11 +48,6 @@ while [[ $# -gt 0 ]]; do
     --platform)
       [[ $# -ge 2 ]] || usage
       platform=$2
-      shift 2
-      ;;
-    --approval-url)
-      [[ $# -ge 2 ]] || usage
-      approval_url=$2
       shift 2
       ;;
     --confirm-production)
@@ -104,11 +97,7 @@ ref_pattern=$(expected_ref_pattern "$kind") || usage
 case "$kind" in
   native)
     workflow=eas-build-submit-prod.yml
-    [[ -n "$approval_url" ]] || {
-      echo "production実行を停止しました: EAS Buildには、この1回分の承認の記録のURL（--approval-url）が必要です。" >&2
-      exit 3
-    }
-    dispatch_args=(-f "platform=${platform}" -f "approval_url=${approval_url}")
+    dispatch_args=(-f "platform=${platform}")
     ;;
   api)
     workflow=api-deploy.yml

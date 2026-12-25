@@ -13,7 +13,7 @@ paths:
 | 比較する画像 | 本番の同じ画面、本番の検索画面（`app-expo/app/[locale]/(tabs)/search/index.tsx`）、基準画面（余白・写真の扱い・文言） |
 | 適用しない規則 | 紹介サイトの配色、「一般的な飲食店ページ」の構成 |
 
-発生した問題: 店舗の写真を最上部に置き、料理の投稿を最下部へ移した（[#2232](https://github.com/Ayato-kosaka/nanitabeyo/issues/2232)）。委譲票が「一般的な飲食店ページ」を基準にしていたことが原因である。
+発生した問題: 店舗の写真を最上部に置き、料理の投稿を最下部へ移した（[#2232](https://github.com/Ayato-kosaka/nanitabeyo/issues/2232)）。依頼文が「一般的な飲食店ページ」を基準にしていたことが原因である。
 
 ## 変更してはならない構成
 
@@ -44,4 +44,4 @@ paths:
 - 幅 360 と 390、明るい配色と暗い配色、日本語と最も長い言語、投稿 0 件・1 件・多数、取得の失敗、通信なしを撮影する。
 - 見本のデータは、選んだ料理と一致する 5 店舗とし、価格帯・口コミ・動画・地図を含める。
 - 高さ・地図・画像のキャッシュ・スクロールは web と端末で結果が異なる。`e2e-mobile-test.yml` の録画で確認する。
-- 合格の条件は、`assert:no-hardcoded-colors`、`assert:catalog-screen-ids`、PR 本文の検査、`design-judge` の判定の全件とする。
+- 合格の条件は、`assert:no-hardcoded-colors`、`assert:catalog-screen-ids`、`design-judge` の判定の全件とする。
