@@ -3,6 +3,7 @@ import type { GuestAlternatives } from '@shared/contracts/guestBooking';
 import type { LedgerReasonCode } from '@shared/domain/ledger/reasons';
 import type { ReservationSource } from '@shared/domain/ledger/types';
 import { BusinessTransaction, type Tx } from '../../core/business';
+import type { LedgerWritten } from '../../core/ledger';
 import { AppLoggerService } from '../../core/logger/logger.service';
 
 export type DeclinedRequest = {
@@ -81,6 +82,45 @@ export class DeclinedRequests {
       data: { recovered_reservation_id: reservationId },
     });
     this.visits.delete(visitor);
+  }
+
+  // ---- スタッフの記録（#2303）。1 組への対応を、画面が付けた ID で 1 件に数える ----
+
+  /** 同じ対応の 2 回目は、最後の内容に置き換える。記録できなければ、ネット予約と違って失敗を返す */
+  async recordByStaff(id: string, declined: DeclinedRequest): Promise<void> {
+    const { storeId, serviceDate, minute, partySize } = declined;
+    // 登録の返事が届かないまま «お断り» も押したときは、先に予約が入っている
+    await this.transaction.db.$executeRaw`
+      INSERT INTO booking.declined_requests
+        (store_id, request_id, service_date, start_minute, party_size, source, reason, recovered_reservation_id)
+      VALUES (${storeId}::uuid, ${id}::uuid, ${serviceDate}::date, ${minute}, ${partySize}, ${declined.source}, ${declined.reason},
+        (SELECT res.id FROM booking.reservations res WHERE res.id = ${id}::uuid AND res.store_id = ${storeId}::uuid))
+      ON CONFLICT (store_id, request_id) WHERE request_id IS NOT NULL
+      DO UPDATE SET service_date = EXCLUDED.service_date, start_minute = EXCLUDED.start_minute,
+        party_size = EXCLUDED.party_size, source = EXCLUDED.source, reason = EXCLUDED.reason`;
+  }
+
+  async cancelByStaff(storeId: string, id: string): Promise<void> {
+    await this.transaction.db.$executeRaw`
+      DELETE FROM booking.declined_requests
+      WHERE store_id = ${storeId}::uuid AND request_id = ${id}::uuid`;
+  }
+
+  /** 断ったあと、同じ登録画面で予約できた。台帳の変更と同じトランザクションで呼ばれる */
+  async recoverByStaff(
+    { storeId, patch, actor }: LedgerWritten,
+    tx: Tx,
+  ): Promise<[]> {
+    if (actor.kind !== 'member' && actor.kind !== 'staff') return [];
+    const ids = patch.flatMap((op) =>
+      op.op === 'insert' && op.table === 'reservations' ? [op.row.id] : [],
+    );
+    if (ids.length > 0) {
+      await tx.$executeRaw`
+        UPDATE booking.declined_requests SET recovered_reservation_id = request_id
+        WHERE store_id = ${storeId}::uuid AND request_id = ANY(${ids}::uuid[])`;
+    }
+    return [];
   }
 
   private visitOf(visitor: string) {

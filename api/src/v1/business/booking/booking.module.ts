@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
-import { LedgerCoreModule } from '../../../core/ledger';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { LedgerCoreModule, OutboxRegistry } from '../../../core/ledger';
+import { DeclinedRequests } from '../../guest-booking/declined-requests';
 import { GuestBookingModule } from '../../guest-booking/guest-booking.module';
 import { GuestsModule } from '../guests/guests.module';
 import { AttendanceService } from './attendance.service';
@@ -21,4 +22,15 @@ import { StoreAvailabilityService } from './store-availability.service';
   ],
   exports: [ReservationsService],
 })
-export class BookingModule {}
+export class BookingModule implements OnModuleInit {
+  constructor(
+    private readonly outbox: OutboxRegistry,
+    private readonly declined: DeclinedRequests,
+  ) {}
+
+  onModuleInit(): void {
+    this.outbox.plan((written, tx) =>
+      this.declined.recoverByStaff(written, tx),
+    );
+  }
+}

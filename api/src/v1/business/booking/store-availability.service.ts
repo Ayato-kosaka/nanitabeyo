@@ -1,14 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   AvailabilityInput,
   declinedInput,
+  DeclinedRecord,
   DeclinedSummary,
   MovePlan,
   MovePlanInput,
   RecordDeclinedInput,
   StoreAvailability,
 } from '@shared/contracts/booking';
+import { FULL_REASONS } from '@shared/domain/analytics';
 import { planMoveMany } from '@shared/domain/ledger/bulk';
 import { judgePlacement } from '@shared/domain/ledger/select';
 import type { LedgerState } from '@shared/domain/ledger/types';
@@ -109,23 +110,30 @@ export class StoreAvailabilityService {
 
   // ---- 断った数 ----
 
-  /** 理由は画面に聞かず、そのときの台帳から決める。空きがあったのに断ったものも «満席» と混ぜない */
+  /**
+   * 理由は画面に聞かず、そのときの台帳から決める。
+   * 台帳では空きがある（席種やコースのご希望に合わなかった）ときは、«満席» に数える
+   */
   async recordDeclined(
     { storeId }: StoreContext,
-    { date, minute, partySize, source }: RecordDeclinedInput,
-  ): Promise<void> {
+    { id, date, minute, partySize, source }: RecordDeclinedInput,
+  ): Promise<DeclinedRecord> {
     const state = await this.readDay(storeId, date);
-    const { reason } = judgeAt(state, minute, { partySize });
-    // 店の人は別々の客を断るので、同じ人の押し直しとはみなさない
-    await this.declinedRequests.record(randomUUID(), {
+    const reason = judgeAt(state, minute, { partySize }).reason ?? 'full';
+    await this.declinedRequests.recordByStaff(id, {
       storeId,
       serviceDate: date,
       minute,
       partySize,
       source,
-      reason: reason ?? 'full',
+      reason,
       alternatives: null,
     });
+    return { id, reason, isFull: isFullReason(reason) };
+  }
+
+  async cancelDeclined({ storeId }: StoreContext, id: string): Promise<void> {
+    await this.declinedRequests.cancelByStaff(storeId, id);
   }
 
   async declined(
@@ -198,6 +206,9 @@ export class StoreAvailabilityService {
     return state;
   }
 }
+
+const isFullReason = (reason: string) =>
+  (FULL_REASONS as readonly string[]).includes(reason);
 
 const judgeAt = (
   state: LedgerState,

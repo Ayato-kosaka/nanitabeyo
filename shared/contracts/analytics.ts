@@ -183,7 +183,16 @@ export type ReservationReport = {
 		recovered: number;
 		reasons: readonly { reason: LedgerReasonCode; groups: number }[];
 		slots: readonly SlotCount[];
+		/** 直前の、同じ日数の期間の組数。記録が無ければ null */
+		previousGroups: number | null;
 	};
+	/**
+	 * ほかの予約の席を移して受けた予約（#2303）。取り消し・無断キャンセルも含む。
+	 * confirmed は、そのうち席割りの確定後に、スタッフが移動を確認して受けた組
+	 */
+	moved: Groups & { confirmed: number; previousGroups: number | null };
+	/** 期間の全部の日の、満席で断った組と、席を移して受けた組 */
+	seatingDays: readonly { date: string; declined: number; moved: number }[];
 	sales: Sales | null;
 	hidden: readonly AnalyticsHidden[];
 };
@@ -208,6 +217,8 @@ export type DayReport = {
 	/** 来店した組が利用したコース */
 	courses: readonly { name: string; quantity: number; groups: number }[];
 	declined: Groups & { recovered: number };
+	/** 席を移して受けた予約（#2303） */
+	moved: Groups & { confirmed: number };
 	/** 来店と無断キャンセルのどちらの記録も無い予約。残っている間は、この日の数値が確定しない */
 	unsettled: Groups;
 	/** 翌日の予約 */

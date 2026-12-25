@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   AttendanceOutlook,
+  DeclinedRecord,
   DeclinedSummary,
   HandoverNote,
   HandoverNotes,
@@ -274,34 +275,96 @@ describe('空席の問い合わせ', () => {
     ]);
   });
 
-  it('断った数を、理由と時間帯ごとに数える。客が誰かは残さない', async () => {
-    for (let i = 0; i < 2; i += 1)
-      await book({ startMs: store.at(18, 0), partySize: 4 });
+  describe('断った数', () => {
     const body = { date: DATE, minute: 1080, partySize: 4, source: 'phone' };
-    for (const party of [body, body, { ...body, partySize: 9 }]) {
-      const reply = await store.staff.call(
+    const decline = async (extra: object = {}, call = store.staff.call) => {
+      const input = { id: randomUUID(), ...body, ...extra };
+      return call<DeclinedRecord>(
         'post',
         store.path('/declined-requests'),
-        party,
+        input,
       );
-      expect(reply.status).toBe(204);
-    }
-    const { data } = await get<DeclinedSummary>(`/declined-requests?${WEEK}`);
-    expect(data).toMatchObject({
-      count: 3,
-      covers: 17,
-      recoveredCount: 0,
-      byDate: [{ date: DATE, count: 3, covers: 17 }],
-      byHour: [{ hour: 18, count: 3, covers: 17 }],
-      bySource: [{ source: 'phone', count: 3 }],
+    };
+    const cancel = (id: string, call = store.staff.call) =>
+      call('delete', store.path(`/declined-requests/${id}`));
+    const declined = async () =>
+      (await get<DeclinedSummary>(`/declined-requests?${WEEK}`)).data;
+    beforeEach(async () => {
+      for (let i = 0; i < 2; i += 1)
+        await book({ startMs: store.at(18, 0), partySize: 4 });
     });
-    expect(data.byReason[0]).toMatchObject({ reason: 'full', count: 2 });
-    const refused = await store.viewer.call(
-      'post',
-      store.path('/declined-requests'),
-      body,
-    );
-    expect(refused.status).toBe(403);
+
+    it('理由と時間帯ごとに数える。客が誰かは残さない', async () => {
+      const replies = [
+        await decline(),
+        await decline(),
+        await decline({ partySize: 9 }),
+        await decline({ minute: 9 * 60 }),
+      ];
+      expect(replies.map(({ status, data }) => [status, data.isFull])).toEqual([
+        [200, true],
+        [200, true],
+        [200, true],
+        // 営業時間の外は、満席によるお断りに数えない。画面はその旨を表示する
+        [200, false],
+      ]);
+      const data = await declined();
+      expect(data).toMatchObject({
+        count: 4,
+        covers: 21,
+        recoveredCount: 0,
+        byDate: [{ date: DATE, count: 4, covers: 21 }],
+        byHour: [
+          { hour: 9, count: 1, covers: 4 },
+          { hour: 18, count: 3, covers: 17 },
+        ],
+        bySource: [{ source: 'phone', count: 4 }],
+      });
+      expect(data.byReason[0]).toMatchObject({ reason: 'full', count: 2 });
+      const refused = await decline({}, store.viewer.call);
+      expect(refused.status).toBe(403);
+    });
+
+    it('同じ登録画面から何度記録しても 1 件で、最後の内容が残る（#2303）', async () => {
+      const id = randomUUID();
+      const replies = await Promise.all([decline({ id }), decline({ id })]);
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      await decline({ id, partySize: 3, source: 'walk_in' });
+      expect(await declined()).toMatchObject({
+        count: 1,
+        covers: 3,
+        bySource: [{ source: 'walk_in', count: 1 }],
+      });
+      await decline();
+      expect((await declined()).count).toBe(2);
+    });
+
+    it('記録を取り消せる。ほかの店舗の記録は消えず、権限の無い人は取り消せない（#2303）', async () => {
+      const { data: kept } = await decline();
+      const { data: mistake } = await decline();
+      const other = await createTestStore(api);
+      const elsewhere = await other.staff.call(
+        'delete',
+        other.path(`/declined-requests/${kept.id}`),
+      );
+      expect(elsewhere.status).toBe(204);
+      expect((await cancel(kept.id, store.viewer.call)).status).toBe(403);
+      // 返事が届かずに押し直しても、失敗にしない
+      for (let i = 0; i < 2; i += 1)
+        expect((await cancel(mistake.id)).status).toBe(204);
+      expect((await declined()).count).toBe(1);
+    });
+
+    it('断った後に同じ登録画面で予約できたら、その後に予約できた組に数える（#2303）', async () => {
+      const { data: record } = await decline();
+      await decline();
+      await book({ id: record.id, startMs: store.at(20, 0), partySize: 4 });
+      expect(await declined()).toMatchObject({ count: 2, recoveredCount: 1 });
+      // 登録の返事が届かないまま、お断りも記録した場合
+      const id = await book({ startMs: store.at(20, 0), partySize: 4 });
+      await decline({ id });
+      expect(await declined()).toMatchObject({ count: 3, recoveredCount: 2 });
+    });
   });
 });
 

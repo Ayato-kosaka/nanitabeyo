@@ -210,8 +210,17 @@ function reservations(kind: string): ReservationReport {
 						{ reason: "no_table_for_party", groups: 8 },
 					],
 					slots: cells(0.6),
+					previousGroups: 38,
 				}
-			: { ...none, recovered: 0, reasons: [], slots: [] },
+			: { ...none, recovered: 0, reasons: [], slots: [], previousGroups: null },
+		moved: isMany
+			? { groups: 24, people: 83, confirmed: 7, previousGroups: 19 }
+			: { ...none, confirmed: 0, previousGroups: null },
+		seatingDays: range(span).map((n) => ({
+			date: addDays(from, n),
+			declined: isMany ? [1, 0, 2, 3, 1, 4, 0][n % 7]! + (n < 3 ? 1 : 0) : 0,
+			moved: isMany ? [0, 1, 1, 2, 0, 1, 1][n % 7]! : 0,
+		})),
 		sales: isMany ? { amount: 7_934_500, currency: "JPY", groups: 520, people: 1566 } : null,
 		hidden: [],
 	};
@@ -352,6 +361,7 @@ function dayReport(kind: string): DayReport {
 				]
 			: [],
 		declined: isMany ? { groups: 6, people: 21, recovered: 2 } : { groups: 0, people: 0, recovered: 0 },
+		moved: isMany ? { groups: 4, people: 13, confirmed: 1 } : { groups: 0, people: 0, confirmed: 0 },
 		unsettled: isMany ? { groups: 3, people: 8 } : { groups: 0, people: 0 },
 		next: { date: addDays(TODAY, 1), groups: isMany ? 31 : 0, people: isMany ? 102 : 0 },
 		notes: isMany

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { DayReport, ReservationReport } from '@shared/contracts/analytics';
 import type {
   ReservationHistory,
   StoreAvailability,
@@ -17,6 +18,7 @@ import {
   LedgerWriter,
   OutboxDispatcher,
 } from '../../src/core/ledger';
+import { readStoreDay } from '../../src/v1/business/analytics/store-day';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestStore, DATE, type TestStore } from './support/store';
 
@@ -251,6 +253,41 @@ describe('毎日の締め', () => {
   });
 });
 
+const readPeriod = async () => {
+  const { data } = await store.owner.call<ReservationReport>(
+    'get',
+    store.path(`/analytics/reservations?from=${DATE}&to=${DATE}`),
+  );
+  expect(data.seatingDays).toEqual([
+    { date: DATE, declined: 0, moved: data.moved.groups },
+  ]);
+  return data;
+};
+it('席割りの確定前に、自動で席を移して受けた予約も、移した件数に数える（#2303）', async () => {
+  const [t1, t2] = store.tableIds;
+  await api.db.tables.update({ where: { id: t2 }, data: { max_party: 1 } });
+  const seated = await book(2, { tableIds: [t1], lockTable: false });
+  await book(2, { startMs: store.at(21) });
+  await book(4);
+  expect(await tablesOf(seated)).not.toEqual([t1]);
+  const accepted = { groups: 1, people: 4, confirmed: 0 };
+  expect((await readPeriod()).moved).toMatchObject(accepted);
+  // 日報は当日までの営業日だけを返すので、予約の営業日を当日に変えて確かめる
+  const { today } = await readStoreDay(api.db, {
+    storeId: store.storeId,
+    timezone: 'Asia/Tokyo',
+  });
+  await api.db.reservations.updateMany({
+    where: { store_id: store.storeId },
+    data: { service_date: new Date(today) },
+  });
+  const { data } = await store.owner.call<DayReport>(
+    'get',
+    store.path(`/analytics/day?date=${today}`),
+  );
+  expect(data.moved).toEqual(accepted);
+});
+
 describe('席割りの確定後に、確認して席を移す（#2302）', () => {
   /** 4 名卓は T1 だけにして、2 名の予約を置く。4 名は、2 名をカウンター席へ移さないと入らない */
   let seated: string;
@@ -404,5 +441,51 @@ describe('席割りの確定後に、確認して席を移す（#2302）', () =>
     } finally {
       isStoreOffline.mockRestore();
     }
+  });
+
+  it('席を移して受けた件数を、予約の変更の履歴から数える（#2303）', async () => {
+    const report = async () => {
+      const { previousGroups, ...moved } = (await readPeriod()).moved;
+      expect(previousGroups).toBeNull();
+      return moved;
+    };
+    const none = { groups: 0, people: 0, confirmed: 0 };
+    expect(await report()).toEqual(none);
+
+    // 予約を受けずに、席だけを移したものは数えない
+    const assign = (tableIds: readonly string[]) =>
+      send({
+        type: 'seating.assign',
+        reservationId: seated,
+        tableIds,
+        lock: false,
+      });
+    await assign(proposal.moves[0].to);
+    await assign(proposal.moves[0].from);
+    expect(await report()).toEqual(none);
+
+    const command = request({ confirmedMoves: proposal });
+    expect(await post(command)).toMatchObject({ outcome: 'applied' });
+    const accepted = { groups: 1, people: 4, confirmed: 1 };
+    expect(await report()).toEqual(accepted);
+    // 後から取り消しになっても、席を移して受けたことは変わらない
+    await send({
+      type: 'reservation.action',
+      id: command.id,
+      action: 'cancel',
+    });
+    expect(await report()).toEqual(accepted);
+  });
+
+  it('登録の操作を元に戻したら、席を移して受けた件数からも外れる（#2303）', async () => {
+    const movedGroups = async () => (await readPeriod()).moved.groups;
+    const mutation = store.mutation(request({ confirmedMoves: proposal }));
+    await store.staff.call('post', store.path('/mutations'), mutation);
+    await settle();
+    expect(await movedGroups()).toBe(1);
+    const { mutationId: batchId } = mutation.mutations[0];
+    await send({ type: 'batch.undo', batchId });
+    expect(await tablesOf(seated)).toEqual(proposal.moves[0].from);
+    expect(await movedGroups()).toBe(0);
   });
 });

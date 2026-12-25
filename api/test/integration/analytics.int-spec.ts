@@ -449,6 +449,36 @@ describe('予約の分析', () => {
     expect(report.openDays[dayOfWeek(daysAgo(3))]).toBe(0);
   });
 
+  it('満席で断った組の推移は、0 件の日も並べ、直前の同じ日数の期間と比べる（#2303）', async () => {
+    await declined(daysAgo(5), 18);
+    await declined(daysAgo(2), 19);
+    await declined(daysAgo(2), 20);
+    await declined(daysAgo(2), 9, 'outside_hours');
+    const read = async () => {
+      const { declined, moved, seatingDays } = await bookings(
+        daysAgo(3),
+        daysAgo(1),
+      );
+      return { declined, moved, seatingDays };
+    };
+    const none = { groups: 0, people: 0, confirmed: 0 };
+    // 直前の期間に予約の記録が無い間は、比べない
+    expect(await read()).toMatchObject({
+      declined: { groups: 2, previousGroups: null },
+      moved: { ...none, previousGroups: null },
+      seatingDays: [
+        { date: daysAgo(3), declined: 0, moved: 0 },
+        { date: daysAgo(2), declined: 2, moved: 0 },
+        { date: daysAgo(1), declined: 0, moved: 0 },
+      ],
+    });
+    await past(daysAgo(20));
+    expect(await read()).toMatchObject({
+      declined: { groups: 2, previousGroups: 1 },
+      moved: { ...none, previousGroups: 0 },
+    });
+  });
+
   it('期間がおかしければ断る', async () => {
     for (const [from, to] of [
       [today, daysAgo(1)],

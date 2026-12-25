@@ -220,14 +220,31 @@ export type HandoverNotes = { items: readonly HandoverNote[] };
 
 // ==== 断った数 ====
 
-/** `POST .../declined-requests`。電話や店頭で、店の人が断ったとき。客が誰かは受け取らない */
+/**
+ * `POST .../declined-requests`。電話や店頭で、店の人が断ったとき。客が誰かは受け取らない。
+ * 取り消しは `DELETE .../declined-requests/:id`（無い ID でも成功）。
+ *
+ * #2303 【設計】1 組のお客様への対応を 1 件に数える条件は、id が同じこと。
+ * - id には、予約の登録画面が新しい予約に付ける ID（`reservation.create` の id）を渡す。登録画面を 1 回開いて
+ *   閉じるまでを 1 組への対応とみなし、時刻や人数を変えて記録し直しても、最後の内容の 1 件だけが残る
+ * - 記録した後に、同じ登録画面で別の時刻に予約できたら、«その後に予約できた組»（recovered）に数える
+ * - 客が誰かは持たないので、電話を切ってかけ直した場合と、ネット予約と電話の両方の場合は、別の組に数える
+ */
 export const recordDeclinedInput = z.object({
+	id: idSchema,
 	date: dateSchema,
 	minute: z.number().int().min(0).max(2880),
 	partySize: z.number().int().min(1).max(1000),
 	source: z.enum(["phone", "walk_in", "staff"]),
 });
 export type RecordDeclinedInput = z.output<typeof recordDeclinedInput>;
+export type DeclinedRecord = {
+	id: string;
+	/** 記録した時点の台帳から決めた理由 */
+	reason: LedgerReasonCode;
+	/** 日報と分析の «満席によるお断り» に数えるか。営業時間の外などの理由では数えない */
+	isFull: boolean;
+};
 export const declinedInput = z
 	.object({ from: dateSchema, to: dateSchema })
 	.refine((input) => isWithin(input.from, input.to, 366), rangeProblem);

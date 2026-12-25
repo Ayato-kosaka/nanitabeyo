@@ -67,7 +67,7 @@ export class DayReportService {
             : null,
         ]),
       ]);
-    const { totals, declined, recordedFrom } = report;
+    const { totals, declined, moved, recordedFrom } = report;
     return {
       date,
       today: day.today,
@@ -82,6 +82,7 @@ export class DayReportService {
       stay: report.stay,
       courses,
       declined: { ...groupsOf(declined), recovered: declined.recovered },
+      moved: { ...groupsOf(moved), confirmed: moved.confirmed },
       unsettled,
       next: { date: next, ...upcoming },
       notes,
