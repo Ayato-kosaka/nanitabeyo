@@ -3,11 +3,12 @@
  *
  * 【設計】
  * - 補うのは «読み取れなかった» 項目だけ。規則で読めた値は書き換えない。補った値は必ず «要確認» にする。
- * - 氏名・電話番号・アレルギーは補わず、文からも取り除いて渡す。氏名と電話番号を読み取れていない文には、
+ * - 氏名・電話番号・アレルギーなど健康に関する記載は補わず、文からも取り除いて渡す。受け付けた担当者の名前も渡さない。氏名と電話番号を読み取れていない文には、
  *   どこに氏名が書かれているか分からないので、渡さない（お客様の情報を外部のサービスへ出さない）。
  * - 相手の答えは型も範囲も信用しない。使えない値は捨てる。
  */
 import { addDays } from "../serviceDate";
+import { isAboutHealth } from "./memoFood";
 import { HONORIFIC, splitMemo } from "./memoText";
 import type { BookingMemo, MemoKey, MemoRead } from "./types";
 
@@ -43,15 +44,18 @@ export function completionRequestOf(
 	{ today, courses }: Pick<CompletionRequest, "today" | "courses">,
 ): CompletionRequest | null {
 	if (!NEEDED.some((key) => memo[key].state === "missing") || memo.name.state === "missing") return null;
-	// 敬称も見出しも無い氏名は推測したもの。取り違えていると、本当の氏名が文に残る
-	if (memo.name.state === "check" && memo.name.why === "guessed_name") return null;
+	// 推測した氏名・始まりを決めきれない氏名は、取り違えていると本当の氏名が文に残る
+	if (memo.name.state === "check" && (memo.name.why === "guessed_name" || memo.name.why === "unclear_name"))
+		return null;
+	// すでにある予約の変更・キャンセルは、新規の登録として補わない
+	if (memo.purpose.state !== "missing") return null;
 	const names = memo.name.state === "check" ? memo.name.options : [memo.name.value];
 	const text = splitMemo(input)
 		.map(({ pieces }) =>
 			pieces
-				.filter(({ label }) => label !== "name" && label !== "phone" && label !== "allergy")
+				.filter(({ label }) => label !== "name" && label !== "phone" && label !== "allergy" && label !== "staff")
 				.map((piece) => names.reduce((rest, name) => rest.split(name).join(NAME_MARK), piece.text))
-				.filter((piece) => !/アレルギー/.test(piece))
+				.filter((piece) => !isAboutHealth(piece))
 				.map((piece) => piece.replace(new RegExp(`${NAME_MARK}${HONORIFIC}?`, "g"), NAME_MARK))
 				.join("、"),
 		)

@@ -47,6 +47,8 @@ export type MemoWhy =
 	// 氏名・電話番号
 	/** 敬称も «お名前» の見出しも無い */
 	| "guessed_name"
+	/** 敬称の前に別の言葉が続いていて、氏名の始まりを決めきれない */
+	| "unclear_name"
 	/** 音声の聞き取りでは、氏名の表記と番号を取り違えることがある */
 	| "spoken"
 	| "phone_short"
@@ -61,7 +63,16 @@ export type MemoWhy =
 	| "unknown_course"
 	/** 誤ると健康に影響するので、必ず確認する */
 	| "allergy"
+	/** アレルギーの記載はあるが、品名を特定できない。値は書かれた文 */
+	| "allergy_unclear"
+	/** アナフィラキシーなど、重い症状の記載がある */
+	| "severe"
+	// 用件
+	/** 予約の変更・キャンセルの記載がある。新規の登録の対象ではないことがある */
+	| "not_new"
 	// 共通
+	/** «21 時に電車» のように、ほかの用件の中に書かれている */
+	| "in_remark"
 	/** «7 時ごろ»«9 日以降» */
 	| "around"
 	/** 2 つ以上の値が書かれている */
@@ -78,7 +89,12 @@ export type MemoRead<T> =
 
 export type MemoParty = { partySize: number; childCount: number };
 
+/** 新規の予約ではないと読める用件 */
+export type MemoPurpose = "change" | "cancel";
+
 export type BookingMemo = {
+	/** 変更・キャンセルの記載。新規の予約のメモなら missing */
+	purpose: MemoRead<MemoPurpose>;
 	/** 営業日 */
 	date: MemoRead<string>;
 	/** 営業日の 0:00 からの分 */
@@ -91,13 +107,15 @@ export type BookingMemo = {
 	/** コースの ID。null は席のみ */
 	course: MemoRead<string | null>;
 	seatTypeId: MemoRead<string>;
+	/** 空の配列は «無い» と明記されている */
 	allergies: MemoRead<readonly string[]>;
 	request: MemoRead<string>;
-	/** どの項目にも当てはまらなかった文。捨てずに担当者へ示す */
+	/** どの項目にも当てはまらなかった文。書かれたまま、捨てずに担当者へ示す */
 	rest: readonly string[];
 };
 export type MemoKey = Exclude<keyof BookingMemo, "rest">;
 export const MEMO_KEYS = [
+	"purpose",
 	"date",
 	"minute",
 	"party",

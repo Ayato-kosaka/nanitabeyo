@@ -23,7 +23,7 @@ const SHOW: { [K in Exclude<keyof BookingMemo, "rest">]?: (value: never) => stri
 	minute: formatMinute,
 	party: ({ partySize, childCount }: { partySize: number; childCount: number }) => `${partySize}(${childCount})`,
 	course: (id: string | null) => id ?? "席のみ",
-	allergies: (items: readonly string[]) => items.join("・"),
+	allergies: (items: readonly string[]) => items.join("・") || "なし",
 };
 function show({ rest, ...memo }: BookingMemo): Shown {
 	const shown: Shown = {};
@@ -56,7 +56,7 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 		{
 			date: "2027-01-09",
 			minute: "18:30",
-			party: "4(0)",
+			party: "4(0)?with_children",
 			name: "鈴木太郎",
 			phone: "+819000001234",
 			course: "chef8",
@@ -109,7 +109,7 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 		{ date: "2027-01-07", minute: "19:00", party: "2(0)", name: "小林", course: "season5", allergies: "えび?allergy" },
 	],
 	["アレルギー:えび、かに", { allergies: "えび・かに?allergy" }],
-	["アレルギーなし 2名", { party: "2(0)" }],
+	["アレルギーなし 2名", { party: "2(0)", allergies: "なし" }],
 	[
 		"明日の夜7時に4名で予約したい、名前は鈴木です、電話番号は090-0000-1234です",
 		{ date: "2027-01-07", minute: "19:00", party: "4(0)", name: "鈴木", phone: "+819000001234" },
@@ -208,7 +208,10 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 		"今日の8時 3人 カウンターで",
 		{ date: "2027-01-06", minute: "20:00?by_hours", party: "3(0)", seatTypeId: "counter" },
 	],
-	["あさって夕方6時 2人 アレルギー:なし 山田様", { date: "2027-01-08", minute: "18:00", party: "2(0)", name: "山田" }],
+	[
+		"あさって夕方6時 2人 アレルギー:なし 山田様",
+		{ date: "2027-01-08", minute: "18:00", party: "2(0)", name: "山田", allergies: "なし" },
+	],
 	["しあさって 昼1時 2名", { date: "2027-01-09", minute: "13:00", party: "2(0)" }],
 	["1/9 25時 2名", { date: "2027-01-09", minute: "25:00?outside_hours", party: "2(0)" }],
 	["明日 夜 7時 2名 鈴木", { date: "2027-01-07", minute: "19:00", party: "2(0)", name: "鈴木?guessed_name" }],
@@ -236,8 +239,8 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 		{ date: "2027-01-09?several 2027-01-09 2027-01-10", minute: "19:00", party: "4(0)" },
 	],
 	["4名→5名 1/9 19時 鈴木様", { date: "2027-01-09", minute: "19:00", party: "5(0)", name: "鈴木" }],
-	["4名に変更 鈴木様", { party: "4(0)", name: "鈴木" }],
-	["1人増えます 鈴木様", { name: "鈴木", rest: "1人増えます" }],
+	["4名に変更 鈴木様", { purpose: "change?not_new", party: "4(0)", name: "鈴木" }],
+	["1人増えます 鈴木様", { purpose: "change?not_new", name: "鈴木", rest: "1人増えます" }],
 	[
 		"大人4名、お子様2名（5歳、3歳） 1/9 18時 鈴木様 子ども椅子2つ",
 		{ date: "2027-01-09", minute: "18:00", party: "6(2)", name: "鈴木", request: "子ども椅子2つ", rest: "5歳、3歳" },
@@ -277,16 +280,22 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 	["8品コース 2名 明日19時", { date: "2027-01-07", minute: "19:00", party: "2(0)", course: "chef8" }],
 	[
 		"おまかせ8品と季節の5品 2名ずつ 明日19時",
-		{ date: "2027-01-07", minute: "19:00", party: "2(0)", course: "chef8?several chef8 season5" },
+		{
+			date: "2027-01-07",
+			minute: "19:00",
+			party: "2(0)?in_remark",
+			course: "chef8?several chef8 season5",
+			rest: "2名ずつ",
+		},
 	],
 	["カウンター以外 2名 明日19時", { date: "2027-01-07", minute: "19:00", party: "2(0)", rest: "カウンター以外" }],
 	[
 		"そばアレルギー1名 卵NG 明日19時 4名",
-		{ date: "2027-01-07", minute: "19:00", party: "4(0)", allergies: "そば・卵?allergy" },
+		{ date: "2027-01-07", minute: "19:00", party: "4(0)", allergies: "そば・卵?allergy", rest: "そばアレルギー1名" },
 	],
 	[
 		"妊婦さんがいます 明日19時 4名 生ものNG",
-		{ date: "2027-01-07", minute: "19:00", party: "4(0)", rest: "妊婦さんがいます|生ものNG" },
+		{ date: "2027-01-07", minute: "19:00", party: "4(0)", allergies: "生もの?allergy", rest: "妊婦さんがいます" },
 	],
 	["TEL 1234567 鈴木様", { name: "鈴木", phone: "1234567?phone_short" }],
 	["鈴木様 090-0000-1234 / 03-0000-5678", { name: "鈴木", phone: "+819000001234?several +819000001234 +81300005678" }],
@@ -311,9 +320,12 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 		"お世話になっております。来週木曜日の夜7時、5名でお願いします。佐々木",
 		{ date: "2027-01-14", minute: "19:00", party: "5(0)", name: "佐々木?guessed_name" },
 	],
-	["2名 個室か半個室 明日19時", { date: "2027-01-07", minute: "19:00", party: "2(0)", seatTypeId: "room" }],
+	[
+		"2名 個室か半個室 明日19時",
+		{ date: "2027-01-07", minute: "19:00", party: "2(0)", seatTypeId: "room", rest: "個室か半個室" },
+	],
 	["月末の金曜 19時 2名", { date: "2027-01-29", minute: "19:00", party: "2(0)" }],
-	["毎週金曜 19時 2名", { date: "2027-01-08?weekday_only", minute: "19:00", party: "2(0)" }],
+	["毎週金曜 19時 2名", { date: "2027-01-08?in_remark", minute: "19:00", party: "2(0)", rest: "毎週金曜" }],
 	["大晦日 18時 4名 渡邊様", { date: "2027-12-31?far_ahead", minute: "18:00", party: "4(0)", name: "渡邊" }],
 	["成人の日 18時 4名 渡邊様", { date: "2027-01-11", minute: "18:00", party: "4(0)", name: "渡邊" }],
 	["明日 19時30 2名", { date: "2027-01-07", minute: "19:30", party: "2(0)" }],
@@ -331,7 +343,7 @@ const EXAMPLES: readonly (readonly [string, Shown])[] = [
 	["やっぱり明日ではなく明後日 19時 2名 鈴木様", { date: "2027-01-08", minute: "19:00", party: "2(0)", name: "鈴木" }],
 	[
 		"アレルギー:確認中 明日19時 2名",
-		{ date: "2027-01-07", minute: "19:00", party: "2(0)", rest: "アレルギー: 確認中" },
+		{ date: "2027-01-07", minute: "19:00", party: "2(0)", allergies: "アレルギー:確認中?allergy_unclear" },
 	],
 	[
 		"アレルギー えび、かに 明日19時 2名",
