@@ -4,7 +4,7 @@ import { newDraft, problemsOf, toInput } from "./draft";
 
 const rule: CampaignRule = {
 	version: 1,
-	creatorRateBp: 8000,
+	creatorRateBp: 7000,
 	surchargeBp: 1000,
 	minBudgetMinor: 100,
 	attributionDays: 14,

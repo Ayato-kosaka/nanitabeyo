@@ -18,6 +18,7 @@ import { ShareController } from '../../src/share/share.controller';
 import { AdsClock } from '../../src/v1/business/ads/ads-clock.service';
 import { PostDisclosures } from '../../src/v1/business/ads/post-disclosures';
 import { ShareLinksService } from '../../src/v1/share-links/share-links.service';
+import { DEVELOPMENT_ADS_RULE } from './support/ads-rule';
 import { startTestApi, type TestApi } from './support/api';
 import { createTestUser, type TestUser } from './support/auth';
 import {
@@ -41,13 +42,10 @@ beforeAll(async () => {
   api = await startTestApi();
   await api.db.rule_versions.create({
     data: {
+      ...DEVELOPMENT_ADS_RULE,
       version: 1_000_000 + Math.floor(Math.random() * 1_000_000),
-      platform_rate_bp: 2000,
-      creator_rate_bp: 8000,
-      surcharge_bp: 1000,
-      weights: { map_open: 1, reservation: 5, visit: 10 },
+      cap_per_creator_bp: null,
       min_budget_minor: 100,
-      attribution_days: 14,
       hold_days: 7,
       min_payout_minor: 100,
     },
@@ -281,7 +279,7 @@ describe('募集を作って、支払うまで', () => {
       status: 'draft',
       budgetMinor: BUDGET,
       chargeMinor: 1100,
-      poolMinor: 800,
+      poolMinor: 700,
       figures: null,
       money: 'fake',
       startsOn: tomorrow,
@@ -597,8 +595,8 @@ describe('成果と精算', () => {
     expect(review.outcomes.map(({ reason }) => reason).sort()).toEqual(
       [null, null, null, 'own_store', 'repeat', 'self'].sort(),
     );
-    // a は地図 1 点、b は地図 1 点と予約 5 点。原資 800 を 1:6 に分ける
-    expect(review.preview.distributedMinor).toBe(800);
+    // a は地図 1 点、b は地図 1 点と予約 5 点。分配の上限 700 を 1:6 に分ける
+    expect(review.preview.distributedMinor).toBe(700);
     ok(await checker.act(`/campaigns/${id}/outcomes/${removable}/remove`));
     const removed = ok(await checker.act(`/campaigns/${id}/settle`));
     expect(removed.status).toBe('settled');
@@ -609,14 +607,14 @@ describe('成果と精算', () => {
     expect(await read(id)).toMatchObject({
       status: 'settled',
       figures: { map_open: 1, reservation: 1 },
-      settlement: { distributedMinor: 800, refundMinor: 0 },
+      settlement: { distributedMinor: 700, refundMinor: 0 },
     });
     const [mine, yours] = [await first.rewards(), await second.rewards()];
-    // 1:5 に分けて 133.3 と 666.7。端数は余りの大きいほうへ
-    expect([mine.unpaidMinor, yours.unpaidMinor]).toEqual([133, 667]);
+    // 1:5 に分けて 116.7 と 583.3。端数は余りの大きいほうへ
+    expect([mine.unpaidMinor, yours.unpaidMinor]).toEqual([117, 583]);
     expect(mine.items[0]).toMatchObject({
       state: 'confirmed',
-      amountMinor: 133,
+      amountMinor: 117,
       counts: { map_open: 1, reservation: 0, visit: 0 },
     });
   });
@@ -647,16 +645,16 @@ describe('成果と精算', () => {
     await record('map_open', b);
     await finish(id);
     ok(await operator.act(`/campaigns/${id}/settle`));
-    expect((await first.rewards()).unpaidMinor).toBe(400);
+    expect((await first.rewards()).unpaidMinor).toBe(350);
     ok(await operator.act(`/campaigns/${id}/outcomes/${bad}/remove`));
     ok(await operator.act(`/campaigns/${id}/outcomes/${bad}/remove`));
     expect((await first.rewards()).items[0]).toMatchObject({
       state: 'none',
       amountMinor: 0,
     });
-    expect((await second.rewards()).unpaidMinor).toBe(400);
+    expect((await second.rewards()).unpaidMinor).toBe(350);
     const [payment] = await api.db.payments.findMany({ where: { ref_id: id } });
-    expect(payment.refunded_minor).toBe(400n);
+    expect(payment.refunded_minor).toBe(350n);
     const restore = await operator.act(
       `/campaigns/${id}/outcomes/${bad}/restore`,
     );
@@ -693,7 +691,7 @@ describe('成果と精算', () => {
     expect(items).toHaveLength(1);
     const [batch] = items;
     expect(batch.status).toBe('draft');
-    expect((await creator.rewards()).nextPayoutMinor).toBe(800);
+    expect((await creator.rewards()).nextPayoutMinor).toBe(700);
     const own = await operator.act(`/payouts/${batch.id}/approve`);
     expect(own.body).toMatchObject({ code: 'OTHER_OPERATOR_REQUIRED' });
     const approved = await checker.act(`/payouts/${batch.id}/approve`);
@@ -703,8 +701,8 @@ describe('成果と精算', () => {
     );
     expect(await creator.rewards()).toMatchObject({
       unpaidMinor: 0,
-      items: [{ state: 'paid', amountMinor: 800 }],
-      payouts: [{ status: 'paid', netMinor: 800 }],
+      items: [{ state: 'paid', amountMinor: 700 }],
+      payouts: [{ status: 'paid', netMinor: 700 }],
     });
   });
 });

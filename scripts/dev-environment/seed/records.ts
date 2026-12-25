@@ -10,6 +10,7 @@ import { addDays } from "@shared/domain/serviceDate";
 import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
 import { hashSecret } from "../../../api/src/core/business/secrets";
+import { DEVELOPMENT_ADS_RULE } from "../../../api/test/integration/support/ads-rule";
 import { MEMBERS, ORGANIZATION_ID, randomOf, seedId } from "./ids";
 import type { Shop } from "./shops";
 
@@ -289,23 +290,11 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 	});
 }
 
-/** 広告の数字。投稿は一般向けの画面に出さない（消した扱い）。配分と金額は、動作確認のための仮の値 */
+/** 広告の数字。投稿は一般向けの画面に出さない（消した扱い） */
 export async function writeAds(tx: Tx, shop: Shop, { nowMs, today }: RecordContext): Promise<void> {
-	const ruleId = seedId("ads:rule:9002");
+	const ruleId = seedId(`ads:rule:${DEVELOPMENT_ADS_RULE.version}`);
 	await tx.rule_versions.createMany({
-		data: {
-			id: ruleId,
-			version: 9002,
-			platform_rate_bp: 2_000,
-			creator_rate_bp: 8_000,
-			surcharge_bp: 1_000,
-			weights: { map_open: 1, reservation: 5, visit: 10 },
-			cap_per_creator_bp: 5_000,
-			min_budget_minor: 1_000,
-			attribution_days: 14,
-			hold_days: 14,
-			valid_from: new Date("2026-01-02"),
-		},
+		data: { ...DEVELOPMENT_ADS_RULE, id: ruleId, valid_from: new Date("2026-01-02") },
 		skipDuplicates: true,
 	});
 	const categoryId = "seed-category";
