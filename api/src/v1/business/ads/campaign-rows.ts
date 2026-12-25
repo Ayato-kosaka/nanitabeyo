@@ -27,6 +27,7 @@ export const toCampaignRule = (row: rule_versions): CampaignRule => {
     version: row.version,
     creatorRateBp: row.creator_rate_bp,
     surchargeBp: row.surcharge_bp,
+    capPerCreatorBp: row.cap_per_creator_bp,
     minBudgetMinor: Number(row.min_budget_minor),
     attributionDays: row.attribution_days,
     kinds: REWARD_KINDS.filter((kind) => weights[kind] > 0),

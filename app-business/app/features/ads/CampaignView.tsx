@@ -24,7 +24,8 @@ import {
 } from "../../ui";
 import { Figure, Figures } from "../analytics/Figure";
 import { useStoreLink } from "../analytics/format";
-import { CampaignForm, Cost } from "./CampaignForm";
+import { CampaignForm } from "./CampaignForm";
+import { Cost } from "./Cost";
 import { adsMessages } from "./messages";
 import { MoneyNotice, StatusBadge, useAdsText } from "./parts";
 import { useCampaign, useCampaigns, useCampaignWrite } from "./useAds";
@@ -156,7 +157,7 @@ function Loaded({
 						]}
 					/>
 				</Section>
-				<Section title={t("cost")} description={t("costNote")} className="max-w-[480px]">
+				<Section title={t("cost")} className="max-w-[560px]">
 					<Cost budgetMinor={campaign.budgetMinor} rule={campaign.rule} show={show} />
 				</Section>
 				{(allows("discard") || (allows("cancel") && canPay)) && (

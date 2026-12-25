@@ -6,7 +6,6 @@ import {
 	MAX_LEAD_DAYS,
 	MIN_CAMPAIGN_DAYS,
 } from "@shared/domain/ads/campaign";
-import { chargeOf, poolOf } from "@shared/domain/ads/rewards";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useT } from "../../lib/i18n";
@@ -25,6 +24,7 @@ import {
 	Textarea,
 } from "../../ui";
 import { AmountInput } from "../menus/AmountInput";
+import { Cost } from "./Cost";
 import { budgetRange, draftOf, newDraft, problemsOf, toInput, type CampaignDraft } from "./draft";
 import { FocusItems } from "./FocusItems";
 import { adsMessages } from "./messages";
@@ -199,7 +199,7 @@ export function CampaignForm({
 					</p>
 				)}
 			</Section>
-			<Section title={t("cost")} description={t("costNote")}>
+			<Section title={t("cost")}>
 				<Cost budgetMinor={amount} rule={rule} show={showMoney} />
 			</Section>
 			<SaveBar
@@ -210,40 +210,5 @@ export function CampaignForm({
 				saveLabel={t(campaign ? "saveEdit" : "save")}
 			/>
 		</Page>
-	);
-}
-
-/** お支払いの内訳。作成・詳細・お支払いの確認で同じ表を見せる */
-export function Cost({
-	budgetMinor,
-	rule,
-	show,
-}: {
-	budgetMinor: number | null;
-	rule: CampaignRule;
-	show: (minor: number) => string;
-}) {
-	const t = useT(adsMessages);
-	const charge = budgetMinor === null ? null : chargeOf(budgetMinor, rule);
-	const rows = [
-		{ label: t("budget"), value: budgetMinor },
-		{ label: t("serviceFee"), value: charge === null ? null : charge - budgetMinor! },
-		{ label: t("total"), value: charge, isTotal: true },
-	];
-	return (
-		<dl className="flex flex-col border-y border-line text-body">
-			{rows.map(({ label, value, isTotal }) => (
-				<div
-					key={label}
-					className={`flex justify-between gap-3 py-2 ${isTotal ? "border-t border-line-strong font-bold" : ""}`}>
-					<dt>{label}</dt>
-					<dd className="tabular-nums">{value === null ? t("none") : show(value)}</dd>
-				</div>
-			))}
-			<div className="flex justify-between gap-3 border-t border-line py-2 text-note text-ink-2">
-				<dt>{t("pool")}</dt>
-				<dd className="tabular-nums">{budgetMinor === null ? t("none") : show(poolOf(budgetMinor, rule))}</dd>
-			</div>
-		</dl>
 	);
 }

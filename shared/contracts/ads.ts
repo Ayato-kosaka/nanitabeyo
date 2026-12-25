@@ -46,6 +46,8 @@ export type CampaignRule = {
 	version: number;
 	creatorRateBp: number;
 	surchargeBp: number;
+	/** 投稿者 1 名が受け取れる割合の上限（分配の総額に対する割合）。余った額は店舗へ返金する */
+	capPerCreatorBp: number | null;
 	minBudgetMinor: number;
 	attributionDays: number;
 	/** 成果として数える種類（点が 0 でないもの） */
