@@ -12,6 +12,7 @@ CREATE TEMP TABLE seed_creators ON COMMIT DROP AS
   WHERE campaign_id IN (SELECT id FROM ads.campaigns WHERE store_id IN (SELECT id FROM seed_stores));
 DELETE FROM notifications WHERE target_table = 'ads_rewards' AND id IN (
   SELECT notification_id FROM notification_recipients WHERE recipient_id IN (SELECT id FROM seed_creators));
+DELETE FROM ads.creator_consents WHERE creator_user_id IN (SELECT id FROM seed_creators);
 -- 承認前の振込の一覧は報酬から作り直せるので、全体を消す
 DELETE FROM ads.payout_items WHERE creator_user_id IN (SELECT id FROM seed_creators)
   OR batch_id IN (SELECT id FROM ads.payout_batches WHERE status = 'draft');

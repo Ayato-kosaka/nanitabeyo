@@ -43,8 +43,8 @@ const [owner] = MEMBERS;
 /** 見本の暗証番号。架空の店だけのもので、README にも書いてある */
 const PIN = { manager: "481592", staff: "4815" };
 
-/** 居酒屋だけは、精算と振込まで終えた募集の来店を台帳から数えるので、3 か月前から作る */
-const daysBefore = (shop: Shop) => (shop.key === "izakaya" ? 92 : 30);
+/** 居酒屋だけは、精算と振込まで終えた募集の来店を台帳から数えるので、その募集の開始日（最も古くて 117 日前）を含める */
+const daysBefore = (shop: Shop) => (shop.key === "izakaya" ? 120 : 30);
 
 const { values: args } = parseArgs({ options: { today: { type: "string" }, now: { type: "string" } } });
 const nowMs = args.now ? Date.parse(args.now) : Date.now();
@@ -95,7 +95,7 @@ async function writeCompany(tx: Tx): Promise<void> {
 			representative_name: owner.name,
 			address: "東京都千代田区見本町 1-1",
 			created_by: owner.userId,
-			created_at: new Date(nowMs - 60 * DAY),
+			created_at: new Date(nowMs - 160 * DAY),
 		},
 		skipDuplicates: true,
 	});
@@ -127,12 +127,12 @@ async function writeRoles(tx: Tx): Promise<void> {
 
 async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 	await writeRestaurant(tx, shop);
-	const opened = new Date(nowMs - 50 * DAY);
+	const opened = new Date(nowMs - 150 * DAY);
 	const store = {
 		restaurant_id: shop.restaurantId,
 		display_name: shop.name,
 		verification_status: "verified",
-		verified_at: new Date(nowMs - 59 * DAY),
+		verified_at: new Date(nowMs - 159 * DAY),
 		slug: shop.slug,
 		status: "active",
 		setup_steps: Object.fromEntries(SETUP_STEPS.map((step) => [step, "done"])),
@@ -145,7 +145,7 @@ async function writeStore(tx: Tx, shop: Shop): Promise<void> {
 			...store,
 			id: shop.storeId,
 			organization_id: ORGANIZATION_ID,
-			created_at: new Date(nowMs - 60 * DAY),
+			created_at: new Date(nowMs - 160 * DAY),
 			store_settings: { create: {} },
 			store_sync: { create: {} },
 		},

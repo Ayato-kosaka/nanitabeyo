@@ -89,11 +89,10 @@ const inMonth = (date: string, offset: number, day: number): string => {
 };
 
 /**
- * 次に振り込む月。その月に確定した報酬を、翌月の振込日に振り込む。
- * 今月の振込日を過ぎていれば今月分、まだなら前月分。どちらでも、次の振込の予定日は今日以降になる。
+ * 振込の承認を待っている月。締めの済んだ前月とする。
+ * 今月分の一覧は、月末の締めまで存在しないので作らない。今日が振込日を過ぎていれば、承認が遅れている状態になる。
  */
-const payingMonth = (today: string): string =>
-	inMonth(today, Number(today.slice(8)) > DEVELOPMENT_ADS_RULE.payout_day ? 0 : -1, 1);
+const payingMonth = (today: string): string => inMonth(today, -1, 1);
 
 function plansOf(today: string): Readonly<Record<Shop["key"], readonly Plan[]>> {
 	const next = payingMonth(today);
@@ -280,11 +279,13 @@ export async function writeCampaigns(tx: Tx, shops: readonly Shop[], context: Ca
 	await assertCoverage(tx);
 }
 
+const ruleIdOf = (version: number) => seedId(`ads:rule:${version}`);
+
 async function writeRule(tx: Tx): Promise<void> {
 	await tx.rule_versions.createMany({
 		data: {
 			...DEVELOPMENT_ADS_RULE,
-			id: seedId(`ads:rule:${DEVELOPMENT_ADS_RULE.version}`),
+			id: ruleIdOf(DEVELOPMENT_ADS_RULE.version),
 			valid_from: new Date("2026-01-02"),
 		},
 		skipDuplicates: true,
@@ -302,17 +303,33 @@ async function writeCreators(tx: Tx, nowMs: number): Promise<void> {
 		skipDuplicates: true,
 	});
 	await tx.creator_accounts.deleteMany({ where: { user_id: { in: CREATORS.map(({ userId }) => userId) } } });
+	const registered = CREATORS.filter(({ account }) => account !== "none");
+	/** いちばん古い募集（3 か月前の上旬）より前 */
+	const agreedAt = new Date(nowMs - 150 * DAY);
+	const termsOf = (account: string) => (account === "outdated" ? "2026-12" : REWARD_TERMS_VERSION);
 	await tx.creator_accounts.createMany({
-		data: CREATORS.filter(({ account }) => account !== "none").map(({ userId, account }) => ({
+		data: registered.map(({ userId, account }) => ({
 			user_id: userId,
 			is_adult_confirmed: true,
 			resident_country: "JP",
 			provider_account_id: `demo_${userId}`,
 			// 停止は、振込の一覧を作った後に行う（settle）
 			status: "active",
-			terms_version: account === "outdated" ? "2026-12" : REWARD_TERMS_VERSION,
-			terms_agreed_at: new Date(nowMs - 100 * DAY),
-			created_at: new Date(nowMs - 100 * DAY),
+			terms_version: termsOf(account),
+			terms_rule_version_id: ruleIdOf(DEVELOPMENT_ADS_RULE.version),
+			terms_agreed_at: agreedAt,
+			created_at: agreedAt,
+		})),
+	});
+	await tx.creator_consents.createMany({
+		data: registered.map(({ userId, account }) => ({
+			id: seedId(`ads:consent:${userId}`),
+			creator_user_id: userId,
+			terms_version: termsOf(account),
+			rule_version_id: ruleIdOf(DEVELOPMENT_ADS_RULE.version),
+			is_adult_confirmed: true,
+			resident_country: "JP",
+			agreed_at: agreedAt,
 		})),
 	});
 }
@@ -584,7 +601,7 @@ async function linkBookings(
 	}
 }
 
-/** 精算と、2 か月分の振込。1 回目は振込済み、2 回目は承認待ち */
+/** 精算と、2 か月分の振込。前々月分は振込済み、前月分は承認待ち */
 async function settle(
 	tx: Tx,
 	money: AdsMoney,
@@ -623,6 +640,7 @@ async function settle(
 		const campaign = await settlements.lock(tx, campaignId);
 		const { outcomes } = await settlements.preview(tx, campaign);
 		const targets = outcomes.filter((row) => row.reason === null && row.creatorUserId === creatorUserId);
+		journal.at = removedAt;
 		for (const { id, postId } of targets) {
 			await tx.outcome_events.update({
 				where: { id },
@@ -642,7 +660,6 @@ async function settle(
 		await payouts.draft(closedAt);
 		await tx.payout_batches.updateMany({
 			where: { period_start: new Date(month) },
-			// 今月分は、月末の締めを待たずに作っておく
 			data: { created_at: new Date(Math.min(closedAt.getTime(), nowMs)) },
 		});
 		return tx.payout_batches.findUnique({ where: { period_start: new Date(month) }, select: { id: true } });
@@ -664,6 +681,7 @@ async function settle(
 	const paidAt = at(inMonth(previous, 1, DEVELOPMENT_ADS_RULE.payout_day), 10);
 	journal.at = paidAt;
 	await payouts.approve(first.id, { kind: "user", userId: OPERATORS.approver, email: null });
+	await payouts.transferDue(paidAt);
 	await tx.payout_batches.update({ where: { id: first.id }, data: { approved_at: paidAt }, select: { id: true } });
 	await tx.payout_items.updateMany({ where: { batch_id: first.id }, data: { updated_at: paidAt } });
 	await tx.reward_ledger.updateMany({
@@ -716,6 +734,7 @@ async function assertCoverage(tx: Tx): Promise<void> {
 		UNION SELECT 'payout:' || itm.status FROM ads.payout_items itm WHERE itm.creator_user_id IN (${creators})
 		UNION SELECT 'ledger:' || led.kind FROM ads.reward_ledger led WHERE led.creator_user_id IN (${creators})
 		UNION SELECT 'refund' FROM ads.settlements stl WHERE stl.refund_minor > 0 AND stl.distributed_minor > 0
+		UNION SELECT 'adjusted' FROM payments.refunds rfd WHERE rfd.idempotency_key LIKE 'reverse:%'
 		UNION SELECT 'full_refund' FROM ads.settlements stl WHERE stl.distributed_minor = 0`;
 	const names = new Set(found.map(({ name }) => name));
 	const missing = [
@@ -723,6 +742,7 @@ async function assertCoverage(tx: Tx): Promise<void> {
 		...["pending", "paid", "failed"].map((status) => `payout:${status}`),
 		...["confirmed", "reversed", "paid"].map((kind) => `ledger:${kind}`),
 		"refund",
+		"adjusted",
 		"full_refund",
 	].filter((name) => !names.has(name));
 	if (missing.length > 0) throw new Error(`投稿の募集の見本に、次の状態がありません: ${missing.join("・")}`);
