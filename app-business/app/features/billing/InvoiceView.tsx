@@ -52,7 +52,7 @@ export function InvoiceView({ organizationId, invoiceId }: { organizationId: str
 							href={data.pdfUrl}
 							target="_blank"
 							rel="noreferrer"
-							className="inline-flex min-h-tap items-center px-2 font-semibold underline underline-offset-4">
+							className="inline-flex min-h-tap items-center px-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 							{t("openPdf")}
 						</a>
 					)}

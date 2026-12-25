@@ -63,7 +63,9 @@ export function SourcePicker({
 			{target === "menus" && (
 				<p className="text-body text-ink-2">
 					{t("menuPhoto")}{" "}
-					<Link to={`/app/${store.id}/menus/import`} className="font-semibold underline underline-offset-4">
+					<Link
+						to={`/app/${store.id}/menus/import`}
+						className="font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						{t("menuPhotoLink")}
 					</Link>
 				</p>

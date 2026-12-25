@@ -73,7 +73,7 @@ export function Page({
 			{frame?.tabs}
 			{toolbar && <div className="pb-4 empty:hidden">{toolbar}</div>}
 			<SurfaceContext value="page">
-				<div className={cx("flex w-full min-w-0 flex-1 flex-col gap-5", width === "form" && "max-w-[672px]")}>
+				<div className={cx("flex w-full min-w-0 flex-1 flex-col gap-5", width === "form" && "lg:max-w-[672px]")}>
 					{children}
 				</div>
 			</SurfaceContext>
@@ -115,7 +115,9 @@ function Breadcrumb({
 						{crumbs.map((crumb) => (
 							<li key={crumb.label} className="flex items-center gap-1.5 text-ink-3">
 								{crumb.to ? (
-									<Link to={crumb.to} className="relative after:absolute after:-inset-x-1 after:-inset-y-2 hover-fine:text-link">
+									<Link
+										to={crumb.to}
+										className="relative after:absolute after:-inset-x-1 after:-inset-y-2 hover-fine:text-link">
 										{crumb.label}
 									</Link>
 								) : (

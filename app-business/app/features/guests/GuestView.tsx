@@ -270,7 +270,7 @@ function Contact({ guest }: { guest: GuestDetail }) {
 		if (sent.ok) setContact(sent.data);
 	};
 	const link =
-		"-my-2 inline-flex min-h-tap items-center gap-2 font-semibold underline underline-offset-4 [overflow-wrap:anywhere]";
+		"-my-2 inline-flex min-h-tap items-center gap-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4 [overflow-wrap:anywhere]";
 	const phone = (value: string | null) =>
 		value ? (
 			<a href={`tel:${value}`} className={link}>
@@ -416,7 +416,10 @@ function Profile({ guest, onMarketing }: { guest: GuestDetail; onMarketing: (() 
 						</span>
 					)}
 					{onMarketing && (
-						<Button variant="quiet" className="-mx-4 -my-2 underline underline-offset-4" onClick={onMarketing}>
+						<Button
+							variant="quiet"
+							className="-mx-4 -my-2 text-link! hover-fine:underline hover-fine:underline-offset-4"
+							onClick={onMarketing}>
 							{t("marketingChange")}
 						</Button>
 					)}

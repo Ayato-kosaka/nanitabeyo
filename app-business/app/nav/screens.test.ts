@@ -29,6 +29,11 @@ describe("画面の表と URL の表", () => {
 		expect(findScreen("/app/s1/reservations/r-1")?.path).toBe("reservations/:reservationId");
 		expect(findScreen("/app/s1/menus/import")?.path).toBe("menus/import");
 	});
+	it("個人設定・ヘルプ・通知を、店舗のホームとして扱わない", () => {
+		for (const path of ["/app/me", "/app/help", "/app/notifications", "/app/start"]) {
+			expect(findScreen(path), path).toBeNull();
+		}
+	});
 });
 
 describe("権限で出し分ける", () => {

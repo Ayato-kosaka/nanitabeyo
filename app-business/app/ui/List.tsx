@@ -94,10 +94,10 @@ export function ListRow({
 /** 項目と値の組（予約の詳細・店の情報）。値が無いときは «—» でなく «未入力» など意味で書く */
 export function Facts({ items }: { items: readonly { label: string; value: ReactNode }[] }) {
 	return (
-		<dl className="grid grid-cols-[88px_1fr] gap-x-3 gap-y-2.5">
+		<dl className="grid grid-cols-[minmax(88px,auto)_1fr] gap-x-3 gap-y-2.5">
 			{items.map((item) => (
 				<div key={item.label} className="contents">
-					<dt className="text-note leading-[1.7] text-ink-3">{item.label}</dt>
+					<dt className="max-w-36 text-note leading-[1.7] text-ink-3">{item.label}</dt>
 					<dd className="text-body text-pretty text-ink">{item.value}</dd>
 				</div>
 			))}

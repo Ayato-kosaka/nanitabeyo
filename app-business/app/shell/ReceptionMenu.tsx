@@ -99,7 +99,10 @@ export function ReceptionMenu() {
 					aria-label={`${t("receptionTitle")} ${label}`}
 					className="flex min-h-tap shrink-0 items-center gap-1.5 rounded-m px-2 hover-fine:bg-surface-2">
 					{mark}
-					{text}
+					<span className="md:max-lg:group-has-[[data-bar-slot]>*]/bar:hidden">{text}</span>
+					<span className="hidden text-note whitespace-nowrap text-ink-2 md:max-lg:group-has-[[data-bar-slot]>*]/bar:inline">
+						{t("receptionOnShort")}
+					</span>
 					<Triangle className="max-md:hidden" />
 				</button>
 			}

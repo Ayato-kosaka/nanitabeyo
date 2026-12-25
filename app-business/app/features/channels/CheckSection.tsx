@@ -100,7 +100,7 @@ function MismatchRow({ item }: { item: ChannelMismatch }) {
 			{item.reservationId && (
 				<Link
 					to={`/app/${store.id}/reservations/${item.reservationId}?date=${dateOf(item.startMs)}`}
-					className="inline-flex min-h-tap items-center text-body font-semibold underline underline-offset-4">
+					className="inline-flex min-h-tap items-center text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 					{t("open")}
 				</Link>
 			)}

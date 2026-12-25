@@ -103,7 +103,7 @@ function Group({ group }: { group: GuestDuplicateGroup }) {
 						<Link
 							to={`/app/${store.id}/guests/${guest.id}`}
 							aria-label={t("openOf", { name: guest.name })}
-							className="flex min-h-tap shrink-0 items-center px-2 text-body font-semibold underline underline-offset-4">
+							className="flex min-h-tap shrink-0 items-center px-2 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 							{t("open")}
 						</Link>
 					</li>

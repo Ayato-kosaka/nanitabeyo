@@ -124,7 +124,7 @@ export function CallResults({ call }: { call: VoiceCall }) {
 					<span className="text-body font-semibold">{t(done[item.kind][item.isRequest ? 1 : 0])}</span>
 					<Link
 						to={`/app/${store.id}/reservations/${item.reservationId}?date=${item.serviceDate}`}
-						className="inline-flex min-h-tap items-center gap-1 text-body font-semibold underline underline-offset-4">
+						className="inline-flex min-h-tap items-center gap-1 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						{t("openReservation", { code: item.code })}
 						<ArrowRight aria-hidden className="size-4" />
 					</Link>

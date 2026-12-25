@@ -155,7 +155,7 @@ function LinesPanel({
 		{
 			key: "when",
 			header: t("when"),
-			cell: (line) => <When line={line} state={state} nowMs={nowMs} today={today} />,
+			cell: (line) => <When line={line} nowMs={nowMs} today={today} />,
 		},
 		{ key: "guest", header: t("guest"), isTitle: true, cell: (line) => <Guest line={line} state={state} /> },
 		{ key: "source", header: t("source"), isHiddenOnTablet: true, cell: (line) => <Source line={line} /> },
@@ -256,7 +256,7 @@ function Status({ line: { booking }, state, nowMs }: { line: Line; state: Ledger
 }
 
 /** 来店日時と、いつまでに対応するか */
-function When({ line, state, nowMs, today }: { line: Line; state: LedgerState; nowMs: number; today: string }) {
+function When({ line, nowMs, today }: { line: Line; nowMs: number; today: string }) {
 	const t = useT(homeMessages);
 	const locale = useLocale();
 	const { store } = useStore();

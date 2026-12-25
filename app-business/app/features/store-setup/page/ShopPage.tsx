@@ -87,7 +87,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 										href={storePageUrl(page.publicPath)}
 										target="_blank"
 										rel="noreferrer"
-										className="inline-flex min-h-tap items-center gap-1.5 text-body font-semibold underline underline-offset-4">
+										className="inline-flex min-h-tap items-center gap-1.5 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 										{t("openPage")}
 										<ExternalLink aria-hidden className="size-4" />
 									</a>

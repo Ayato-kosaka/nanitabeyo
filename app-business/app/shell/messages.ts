@@ -78,6 +78,8 @@ export const shellMessages = defineMessages(
 			"ログアウトすると、未送信の操作が失われます。接続が回復し、送信が完了してからログアウトしてください。",
 		understood: "閉じる",
 		receptionOn: "ネット予約 受付中",
+		// iPad の縦の予約台帳。日付と組数を並べるため、短くする
+		receptionOnShort: "受付中",
 		receptionUntil: "ネット予約 停止中（{time}まで）",
 		receptionOff: "ネット予約 停止中",
 		receptionTitle: "ネット予約の受付",
@@ -113,6 +115,7 @@ export const shellMessages = defineMessages(
 		managerOffline: "A manager can only approve while you're online",
 		nobody: "Who's using this?",
 		receptionOn: "Online booking: open",
+		receptionOnShort: "Open",
 		receptionUntil: "Online booking: paused until {time}",
 		receptionOff: "Online booking: stopped",
 	},

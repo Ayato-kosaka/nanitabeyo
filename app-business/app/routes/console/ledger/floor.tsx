@@ -134,7 +134,10 @@ export default function FloorScreen() {
 						<span className="text-note text-ink-3">{t("now")}</span>
 					) : (
 						isToday && (
-							<Button variant="quiet" className="px-2 underline underline-offset-4" onClick={() => setPicked(null)}>
+							<Button
+								variant="quiet"
+								className="px-2 text-link! hover-fine:underline hover-fine:underline-offset-4"
+								onClick={() => setPicked(null)}>
 								{t("backToNow")}
 							</Button>
 						)

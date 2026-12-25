@@ -201,7 +201,7 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 			) : reservation.guestPhoneE164 ? (
 				<a
 					href={`tel:${reservation.guestPhoneE164}`}
-					className="-my-2 inline-flex min-h-tap items-center gap-2 font-semibold underline underline-offset-4">
+					className="-my-2 inline-flex min-h-tap items-center gap-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 					<Phone aria-hidden className="size-4" />
 					{formatPhone(reservation.guestPhoneE164)}
 				</a>

@@ -290,7 +290,7 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 								<button
 									type="button"
 									onClick={() => setIsMoreOpen(true)}
-									className="-mx-2.5 min-h-tap px-2.5 text-left text-sub font-semibold underline underline-offset-2">
+									className="-mx-2.5 min-h-tap px-2.5 text-left text-sub font-medium text-link hover-fine:underline hover-fine:underline-offset-2">
 									{t("more", { n: unassigned.hidden.length })}
 								</button>
 							)}

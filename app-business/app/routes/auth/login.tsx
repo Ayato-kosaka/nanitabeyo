@@ -24,7 +24,8 @@ import { authMessages, failureMessages } from "./messages";
 export const meta = () => [{ title: "ログイン | なに食べよ 店舗管理画面" }, { name: "robots", content: "noindex" }];
 
 type Step = "password" | "code" | "enter_code" | "reset_sent" | "sso" | "device";
-const textLink = "inline-flex min-h-tap items-center text-left text-body font-semibold underline underline-offset-4";
+const textLink =
+	"inline-flex min-h-tap items-center text-left text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4";
 
 export default function LoginScreen() {
 	const t = useT(authMessages);
@@ -269,7 +270,10 @@ export default function LoginScreen() {
 				<button type="button" className={textLink} onClick={() => goTo("device")}>
 					{t("device")}
 				</button>
-				<LinkButton variant="quiet" to="/app/demo/ledger" className="-ml-4 underline underline-offset-4">
+				<LinkButton
+					variant="quiet"
+					to="/app/demo/ledger"
+					className="-ml-4 text-link! hover-fine:underline hover-fine:underline-offset-4">
 					{t("tryDemo")}
 				</LinkButton>
 			</div>

@@ -119,7 +119,7 @@ function CheckRow({ check, to }: { check: BillingCheck; to: string | null }) {
 			{!check.isMet && to && (
 				<Link
 					to={to}
-					className="inline-flex min-h-tap shrink-0 items-center font-semibold underline underline-offset-4">
+					className="inline-flex min-h-tap shrink-0 items-center font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 					{t("fix")}
 				</Link>
 			)}

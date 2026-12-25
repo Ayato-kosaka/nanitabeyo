@@ -168,7 +168,7 @@ function Account({
 								href={PROVIDER_DASHBOARD}
 								target="_blank"
 								rel="noreferrer"
-								className="font-semibold text-ink underline underline-offset-4">
+								className="font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 								{t("history")}
 							</a>
 						</p>

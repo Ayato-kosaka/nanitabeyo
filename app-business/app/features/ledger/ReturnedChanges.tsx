@@ -157,7 +157,7 @@ function ReturnedItem({ state, row, change }: { state: LedgerState; row: Reserva
 						{phone && (
 							<a
 								href={`tel:${phone}`}
-								className="inline-flex min-h-tap items-center gap-2 px-2 font-semibold underline underline-offset-4">
+								className="inline-flex min-h-tap items-center gap-2 px-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 								<Phone aria-hidden className="size-4" />
 								{t("call", { phone: formatPhone(phone) })}
 							</a>
