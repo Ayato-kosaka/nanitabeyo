@@ -11,6 +11,7 @@ import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
 import { hashSecret } from "../../../api/src/core/business/secrets";
 import { MEMBERS, ORGANIZATION_ID, randomOf, seedId } from "./ids";
+import { itemId } from "./menu";
 import type { Shop } from "./shops";
 
 const HOUR = 3_600_000;
@@ -454,7 +455,7 @@ export async function writeCompanyRecords(tx: Tx, shops: readonly Shop[], nowMs:
 			entry(57, "store.hours_changed", ["store", first.storeId], manager),
 			entry(55, "payment_policy.published", ["payment_policy", seedId("izakaya:policy:コースの予約")]),
 			entry(50, "store.published", ["store", first.storeId]),
-			entry(20, "menu.published", ["menu", seedId("izakaya:menu:グランドメニュー")], manager),
+			entry(20, "menu_item.published", ["menu_item", itemId(first, "鶏の唐揚げ")], manager),
 			entry(3, "store.calendar_changed", ["store", first.storeId], manager),
 		],
 	});

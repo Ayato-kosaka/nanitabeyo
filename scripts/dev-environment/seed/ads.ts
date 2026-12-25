@@ -340,7 +340,7 @@ async function writeCampaign(tx: Tx, shop: Shop, plan: Plan, nowMs: number): Pro
 		select: { id: true },
 	});
 	const focus = await tx.restaurant_menu_items.findMany({
-		where: { restaurant_menus: { owner_store_id: shop.storeId }, name: { in: Object.values(DISHES) } },
+		where: { owner_store_id: shop.storeId, is_published: true, name: { in: Object.values(DISHES) } },
 		orderBy: { id: "asc" },
 		take: 2,
 		select: { id: true },

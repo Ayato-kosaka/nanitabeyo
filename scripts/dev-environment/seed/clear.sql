@@ -71,4 +71,9 @@ DELETE FROM booking.areas WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM booking.guests WHERE organization_id = :organization;
 DELETE FROM business.staff WHERE store_id IN (SELECT id FROM seed_stores);
 DELETE FROM restaurant_news WHERE owner_store_id IN (SELECT id FROM seed_stores);
-DELETE FROM restaurant_menus WHERE owner_store_id IN (SELECT id FROM seed_stores);
+-- 料理に登録していない写真・動画は、どの画面にも表示されない。料理を消す前に確かめる
+UPDATE dish_media SET deleted_at = now(), updated_at = now()
+WHERE owner_store_id IN (SELECT id FROM seed_stores) AND deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM restaurant_menu_item_media link WHERE link.dish_media_id = dish_media.id);
+DELETE FROM restaurant_menu_items WHERE owner_store_id IN (SELECT id FROM seed_stores);
+DELETE FROM restaurant_menu_sections WHERE owner_store_id IN (SELECT id FROM seed_stores);

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * #2197 手元の «見本酒場» に、メニュー・コース・写真・お知らせの見本を入れる。画面と客のページを «中身のある店» で見るため。
+ * #2197 / #2246 手元の «見本酒場» に、料理・コース・写真・お知らせの見本を登録する。店舗向けの画面と一般向けの
+ * 店舗詳細を、内容のある状態で確認するため。
  *
  *   node scripts/local-business/sample-menu.mjs --images <見本の写真のフォルダ> [--db nb_local]
- *   node scripts/local-business/sample-menu.mjs --big      品 200 の大きいメニューも足す
+ *   node scripts/local-business/sample-menu.mjs --big      料理 200 件を追加する
  *
  * 【設計】
- * - 書く先は api.sh が作った «見本酒場» だけ。店の id を決め打ちし、localhost 以外の API では動かない。
- *   見本の写真を実在の店のページに出すと、客に嘘の写真を見せることになる。
- * - DB へ直接は書かず、店の画面と同じ口を通す。画像の大きさ・向き・権限も本物と同じ道で入る。
- * - 写真は配らない（フォルダが無ければ、写真なしで入る）。
+ * - 登録先は api.sh が作った «見本酒場» だけ。店舗の ID を固定し、localhost 以外の API では動作しない。
+ *   見本の写真を実在の店舗に登録すると、お客様に誤った写真を表示することになる。
+ * - DB へ直接は書かず、店舗の画面と同じ API を使う。画像の大きさ・向き・権限も、画面からの登録と同じになる。
+ * - 写真は配布しない。フォルダが無ければ、写真なしで登録する。公開は料理の種類がある料理だけ。
  */
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -53,7 +54,7 @@ async function imagePath(name) {
 	if (!uploaded.has(name)) uploaded.set(name, (await call("POST", "/media/images", bytes, "image/webp")).image.path);
 	return uploaded.get(name);
 }
-/** 料理の写真。縦長に切り抜かれて、品目の料理カテゴリーの投稿になる */
+/** 料理の写真。縦長に切り抜いて、料理の種類の投稿と同じ場所に保存される */
 async function menuPhotos(names) {
 	const photos = [];
 	for (const name of [names].flat()) {
@@ -64,17 +65,26 @@ async function menuPhotos(names) {
 	}
 	return photos;
 }
-/** 品目名から決まらない料理は、画面と同じ検索で選ぶ */
-async function categoryId(word) {
-	const [found] = await call("GET", `/dish-categories?q=${encodeURIComponent(word)}`);
-	if (!found) throw new Error(`料理カテゴリーがありません: ${word}（api.sh --reset で DB を作り直してください）`);
-	return found.id;
+/** 画面と同じく、料理名からの候補を使う。候補の無い料理は、検索する言葉（category）を指定する */
+async function findCategories(rows) {
+	const names = [...new Set(rows.filter(({ category }) => !category).map(({ name }) => name))];
+	const suggested = new Map();
+	for (let index = 0; index < names.length; index += 200) {
+		const found = await call("POST", "/dish-categories/suggestions", { names: names.slice(index, index + 200) });
+		for (const { name, category } of found) suggested.set(name, category.id);
+	}
+	const searched = new Map();
+	for (const word of new Set(rows.flatMap(({ category }) => category ?? []))) {
+		const [found] = await call("GET", `/dish-categories?q=${encodeURIComponent(word)}`);
+		if (found) searched.set(word, found.id);
+	}
+	return ({ name, category }) => (category ? searched.get(category) : suggested.get(name)) ?? null;
 }
 
 const listed = (allergens, mayContain = []) => ({ allergenStatus: "listed", allergens, mayContain });
 const drink = { isAlcohol: true, allergenStatus: "none", allergens: [], mayContain: [] };
 const en = (name) => ({ translations: { en: { name } } });
-/** [名前, 値段, 写真（複数は配列）, ほか]。category は、名前から決まらない料理カテゴリーを探す言葉 */
+/** [料理名, 価格, 写真（複数は配列）, ほか]。category は、料理名から候補が決まらない場合に検索する言葉 */
 const GRAND = {
 	おすすめ: [
 		[
@@ -165,55 +175,72 @@ const LUNCH = {
 		["刺身定食", 1300, "d-sashimi", { priceIncludesTax: false }],
 		["牛ステーキ定食", 1800, "d-steak-frites", { priceIncludesTax: false }],
 	],
-	追加: [
-		["だし巻き玉子", 250, "d-dashimaki", { priceIncludesTax: false }],
+	定食の追加: [
+		["だし巻き玉子（小）", 250, "d-dashimaki", { priceIncludesTax: false }],
 		["大盛り", null, null],
 	],
 };
 
-async function addMenu(kind, name, sections, { publish } = {}) {
-	const id = randomUUID();
-	await call("POST", "/menus", { id, kind, name, sections: Object.keys(sections) });
-	const detail = await call("GET", `/menus/${id}`);
+const existing = await call("GET", "/menu-items");
+const sectionIds = new Map(existing.sections.map(({ id, name }) => [name, id]));
+
+/** 見出しと料理を登録する。写真は、料理の種類がある料理にだけ登録できる */
+async function addDishes(sections, shared = {}) {
+	const rows = Object.entries(sections).flatMap(([section, dishes]) =>
+		dishes.map(([name, priceAmount, photo, { category, ...extra } = {}]) => ({
+			section,
+			name,
+			priceAmount,
+			photo,
+			category,
+			extra,
+		})),
+	);
+	const categoryOf = await findCategories(rows);
 	const items = [];
-	for (const section of detail.sections) {
-		const added = [];
-		for (const [itemName, priceAmount, photo, { category, ...extra } = {}] of sections[section.name]) {
-			added.push({
-				id: randomUUID(),
-				sectionId: section.id,
-				name: itemName,
-				priceAmount,
-				photos: await menuPhotos(photo),
-				...(category && { dishCategoryId: await categoryId(category) }),
-				...extra,
-			});
+	for (const { section, name, priceAmount, photo, category, extra } of rows) {
+		if (!sectionIds.has(section)) {
+			const { id } = await call("POST", "/menu-sections", { id: randomUUID(), name: section });
+			sectionIds.set(section, id);
 		}
-		await call("POST", `/menus/${id}/items`, { items: added });
-		items.push(...added);
+		const dishCategoryId = categoryOf({ name, category });
+		items.push({
+			id: randomUUID(),
+			sectionId: sectionIds.get(section),
+			name,
+			priceAmount,
+			dishCategoryId,
+			media: dishCategoryId ? await menuPhotos(photo) : [],
+			isPublished: dishCategoryId !== null,
+			...shared,
+			...extra,
+		});
 	}
-	if (publish) await call("POST", `/menus/${id}/publish`, publish);
+	for (let index = 0; index < items.length; index += 200)
+		await call("POST", "/menu-items", { items: items.slice(index, index + 200) });
 	return items;
 }
 
-const grand = await addMenu("regular", "グランドメニュー", GRAND, { publish: {} });
-await addMenu("lunch", "ランチ", LUNCH);
-await addMenu(
-	"seasonal",
-	"冬の鍋",
-	{ 鍋: [["牡蠣の土手鍋", 2680, "d-nabe", { priceNote: "2 名様から" }]] },
-	{ publish: { publishAtMs: Date.now() + 3 * 86_400_000 } },
-);
+const dateAfter = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const grand = await addDishes(GRAND);
+const added = [
+	...grand,
+	...(await addDishes(LUNCH, { servingSlots: ["lunch"] })),
+	...(await addDishes(
+		{ 期間限定: [["牡蠣の土手鍋", 2680, "d-nabe", { category: "寄せ鍋", priceNote: "2 名様から" }]] },
+		{ servingSlots: ["dinner"], listedFrom: dateAfter(3), listedUntil: dateAfter(60) },
+	)),
+];
 await call("POST", "/menu-items/stock", { itemIds: [grand[1].id], state: "today" });
 if (args.big) {
 	const names = ["ねぎま", "つくね", "唐揚げ", "刺身", "冷奴", "枝豆", "焼きそば", "お茶漬け", "酢の物", "玉子焼き"];
 	const sections = Object.fromEntries(
 		Array.from({ length: 20 }, (_, section) => [
-			`区分 ${section + 1}`,
-			names.map((name, index) => [`${name} ${section + 1}`, 300 + index * 70 + section * 10, null]),
+			`見出し ${section + 1}`,
+			names.map((name, index) => [`${name} ${section + 1}`, 300 + index * 70 + section * 10, null, { category: name }]),
 		]),
 	);
-	await addMenu("dinner", "品の多いメニュー", sections);
+	added.push(...(await addDishes(sections)));
 }
 
 const { courses, servicePeriods, seatTypes } = await call("GET", "/courses");
@@ -291,6 +318,9 @@ for (const { from, until, photo, ...row } of NEWS)
 		isPublished: true,
 	});
 await call("POST", "/social-accounts", { platform: "instagram", account: "@izakaya_mihon" });
+const drafts = added.filter((item) => !item.isPublished);
+if (drafts.length > 0)
+	console.log(`料理の種類が見つからないため、非公開で登録しました: ${drafts.map(({ name }) => name).join("・")}`);
 console.log(
-	`見本酒場に入れました: メニュー ${args.big ? 4 : 3}、コース ${wanted.length}、写真 ${cover ? PHOTOS.length : 0}、お知らせ ${NEWS.length}`,
+	`見本酒場に登録しました: 料理 ${added.length}、コース ${wanted.length}、写真 ${cover ? PHOTOS.length : 0}、お知らせ ${NEWS.length}`,
 );
