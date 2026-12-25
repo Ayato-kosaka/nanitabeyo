@@ -42,7 +42,8 @@ const FILTERS = {
 	all: () => true,
 	soldOut: (item) => item.stock !== "available",
 	unpriced: (item) => item.priceAmount === null && !item.priceNote,
-	noPhoto: (item) => item.image === null,
+	uncategorized: (item) => item.dishCategory === null,
+	noPhoto: (item) => item.photos.length === 0,
 	unchecked: (item) => item.allergenStatus === "unchecked",
 	hidden: (item) => item.isHidden,
 } satisfies Record<string, (item: MenuItem) => boolean>;
@@ -352,7 +353,16 @@ function MenuEditor({ detail, backTo }: { detail: MenuDetail; backTo: { to: stri
 			{panel?.kind === "paste" && <PasteSheet detail={detail} editor={editor} onClose={() => setPanel(null)} />}
 			{panel?.kind === "translate" && <BulkTranslateDialog detail={detail} onClose={() => setPanel(null)} />}
 			{panel?.kind === "deleted" && <DeletedItemsSheet menuId={menu.id} onClose={() => setPanel(null)} />}
-			{panel?.kind === "publish" && <PublishDialog detail={detail} onClose={() => setPanel(null)} />}
+			{panel?.kind === "publish" && (
+				<PublishDialog
+					detail={detail}
+					onShowUncategorized={() => {
+						setFilter("uncategorized");
+						setPanel(null);
+					}}
+					onClose={() => setPanel(null)}
+				/>
+			)}
 			<Sheet isOpen={panel?.kind === "preview"} onClose={() => setPanel(null)} title={t("preview")}>
 				<MenuPreview detail={detail} />
 			</Sheet>

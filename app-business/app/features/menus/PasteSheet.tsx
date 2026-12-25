@@ -1,6 +1,7 @@
 import { MAX_ITEMS_PER_REQUEST, type MenuDetail, type NewMenuItem } from "@shared/contracts/menus";
 import { parsePastedMenu } from "@shared/domain/menu";
 import { useDeferredValue, useMemo, useState } from "react";
+import { isApiError } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { Button, ChipGroup, Field, FormStack, Sheet, showToast, Textarea } from "../../ui";
 import type { useMenuEditor } from "./api";
@@ -50,10 +51,21 @@ export function PasteSheet({
 				});
 			}
 		}
-		const result = await editor.addItems(rows);
+		let hidden = new Set<string>();
+		let result = await editor.addItems(rows, ["MENU_NEEDS_CATEGORY"]);
+		// 公開中のメニューには、料理カテゴリの無い品目を出せない。設定できるまで非公開にしておく
+		if (!result.ok && isApiError(result.error) && result.error.code === "MENU_NEEDS_CATEGORY") {
+			hidden = new Set((result.error.details as { itemIds?: string[] } | null)?.itemIds);
+			result = await editor.addItems(rows.map((row) => (hidden.has(row.id) ? { ...row, isHidden: true } : row)));
+		}
 		setIsAdding(false);
 		if (!result.ok) return;
-		showToast({ message: t("pasteDone", { n: rows.length }) });
+		showToast({
+			message:
+				hidden.size > 0
+					? t("pasteDoneHidden", { n: rows.length, hidden: hidden.size })
+					: t("pasteDone", { n: rows.length }),
+		});
 		onClose();
 	};
 	const isTooMany = items.length > MAX_ITEMS_PER_REQUEST;

@@ -1,27 +1,13 @@
 import type { MenuDetail } from "@shared/contracts/menus";
 import { groupItems, type MenuItem, type MenuSection } from "@shared/domain/menu";
-import {
-	closestCenter,
-	DndContext,
-	KeyboardSensor,
-	PointerSensor,
-	TouchSensor,
-	useSensor,
-	useSensors,
-	type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-	arrayMove,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { useMemo } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { IconButton } from "../../ui";
+import { useSortSensors } from "../photos/ReorderPhotos";
 import type { useMenuEditor } from "./api";
 import { menuMessages } from "./messages";
 
@@ -44,11 +30,7 @@ export function ReorderList({ detail, editor }: { detail: MenuDetail; editor: Re
 			]),
 		[detail.sections, detail.items],
 	);
-	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-		useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
-		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-	);
+	const sensors = useSortSensors();
 	const save = (next: readonly Line[]) => {
 		const groups: { sectionId: string | null; itemIds: string[] }[] = [{ sectionId: null, itemIds: [] }];
 		for (const line of next) {

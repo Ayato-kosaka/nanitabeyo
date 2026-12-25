@@ -3,7 +3,7 @@ import type { MenuItem } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
 import { applyLayout, previousValues } from "./api";
 import { DEMO_MENU } from "./demo";
-import { changedFields, changeOf, draftOf, emptyDraft, problemsOf } from "./itemDraft";
+import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, type DraftPhoto } from "./itemDraft";
 
 const item: MenuItem = {
 	...DEMO_MENU.items[0],
@@ -38,11 +38,31 @@ describe("品の直し", () => {
 	});
 	it("名前が無い・«書く» を選んで空・時間が片方だけ、は保存の前に言う", () => {
 		const draft = emptyDraft(null);
-		expect(problemsOf(draft)).toEqual({ name: "needName" });
-		expect(problemsOf({ ...draft, name: "天丼", allergenStatus: "listed" })).toEqual({ allergy: "needAllergens" });
-		expect(problemsOf({ ...draft, name: "天丼", serveFromMinute: 660 })).toEqual({ serveTime: "serveBoth" });
-		expect(problemsOf({ ...draft, name: "天丼", serveFromMinute: 900, serveUntilMinute: 660 })).toEqual({
+		expect(problemsOf(draft)).toEqual({ name: "needName", category: "needCategory" });
+		const tendon = { ...draft, name: "天丼", dishCategory: { id: "Q1", name: "天丼" } };
+		expect(problemsOf(tendon)).toEqual({});
+		expect(problemsOf({ ...tendon, allergenStatus: "listed" })).toEqual({ allergy: "needAllergens" });
+		expect(problemsOf({ ...tendon, serveFromMinute: 660 })).toEqual({ serveTime: "serveBoth" });
+		expect(problemsOf({ ...tendon, serveFromMinute: 900, serveUntilMinute: 660 })).toEqual({
 			serveTime: "serveOrder",
+		});
+	});
+	it("写真は並び順のまま送り、送信が終わらないうちは保存させない", () => {
+		const photo = (key: string, input: DraftPhoto["input"], error: string | null = null): DraftPhoto => ({
+			key,
+			url: null,
+			input,
+			source: null,
+			error,
+			warnings: [],
+		});
+		const before = draftOf({ ...item, photos: [{ id: "a", thumbnailUrl: "/a", imageUrl: "/a" }] });
+		const after = { ...before, photos: [photo("b", { uploadPath: "p" }), ...before.photos] };
+		expect(changeOf(after, changedFields(before, after))).toEqual({ photos: [{ uploadPath: "p" }, { id: "a" }] });
+		expect(problemsOf(after)).toEqual({});
+		expect(problemsOf({ ...after, photos: [photo("c", null)] })).toEqual({ photo: "photoSending" });
+		expect(problemsOf({ ...after, photos: [photo("c", null), photo("d", null, "失敗")] })).toEqual({
+			photo: "photoFailed",
 		});
 	});
 	it("元に戻す値は、変えた項目だけ・変える前の値", () => {

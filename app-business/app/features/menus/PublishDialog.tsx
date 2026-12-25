@@ -8,7 +8,16 @@ import { useMenuActions } from "./api";
 import { menuMessages } from "./messages";
 
 /** 公開する・日時を決めて公開を予約する。押す前に «何が下がるか» と «客にどう出るか» を見せる */
-export function PublishDialog({ detail, onClose }: { detail: MenuDetail; onClose: () => void }) {
+export function PublishDialog({
+	detail,
+	onShowUncategorized,
+	onClose,
+}: {
+	detail: MenuDetail;
+	/** 料理カテゴリが未設定の品目だけを一覧に出す */
+	onShowUncategorized: () => void;
+	onClose: () => void;
+}) {
 	const t = useT(menuMessages);
 	const { store } = useStore();
 	const { send, isBusy } = useMenuActions();
@@ -37,17 +46,30 @@ export function PublishDialog({ detail, onClose }: { detail: MenuDetail; onClose
 		{ key: "checkSoldOut", n: count((item) => item.stock !== "available") },
 	] as const;
 	const warnings = checks.filter((check) => check.n > 0);
+	const uncategorized = count((item) => !item.dishCategory);
 	return (
 		<Dialog
 			isOpen
 			onClose={onClose}
 			title={t(scheduled ? "editSchedule" : "publishTitle", { name: menu.name })}
 			footer={
-				<Button variant="primary" isBusy={isBusy} onClick={() => void publish()}>
+				<Button
+					variant="primary"
+					isBusy={isBusy}
+					disabledReason={uncategorized > 0 ? t("needCategoryShort") : null}
+					onClick={() => void publish()}>
 					{t(when === "now" ? "publish" : "publishSchedule")}
 				</Button>
 			}>
 			{replaces && <p className="text-body text-ink-2">{t("publishReplaces", { name: replaces.name })}</p>}
+			{uncategorized > 0 && (
+				<Notice
+					tone="danger"
+					title={t("needCategoryTitle", { n: uncategorized })}
+					action={<Button onClick={onShowUncategorized}>{t("needCategoryShow")}</Button>}>
+					{t("needCategoryBody")}
+				</Notice>
+			)}
 			{warnings.length > 0 && (
 				<Notice title={t("checkTitle")}>
 					<ul className="flex flex-col gap-1">
