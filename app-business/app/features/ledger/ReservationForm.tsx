@@ -5,6 +5,8 @@ import { BookingFields } from "./booking/BookingFields";
 import { BookingSummary } from "./booking/BookingSummary";
 import { bookingMessages } from "./booking/messages";
 import { useNewBooking } from "./booking/useNewBooking";
+import { MemoInput } from "./memo/MemoInput";
+import { useBookingMemo } from "./memo/useBookingMemo";
 import type { NewReservationDraft } from "./useLedgerDate";
 
 /**
@@ -25,7 +27,7 @@ export function ReservationForm({
 }) {
 	const t = useT(bookingMessages);
 	const ui = useT(uiMessages);
-	const booking = useNewBooking({ ...draft, date });
+	const { booking, memo } = useBookingMemo(useNewBooking({ ...draft, date }));
 	const canSave = booking.view !== null && !booking.needsTables;
 	const save = async () => {
 		const id = await booking.save();
@@ -60,7 +62,14 @@ export function ReservationForm({
 					event.preventDefault();
 					void save();
 				}}>
-				<BookingFields booking={booking} onOpenReservation={(id) => onOpenReservation(id, booking.date)} />
+				<div className="flex flex-col gap-5">
+					{!booking.needsTables && <MemoInput memo={memo} booking={booking} />}
+					<BookingFields
+						booking={booking}
+						onOpenReservation={(id) => onOpenReservation(id, booking.date)}
+						isMoreOpen={memo.result !== null}
+					/>
+				</div>
 				{/* Enter で送れるように。見えるボタンは下に固定してある */}
 				<button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">
 					{booking.saveLabel}

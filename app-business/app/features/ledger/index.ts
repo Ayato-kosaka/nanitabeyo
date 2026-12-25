@@ -22,6 +22,8 @@ export { createCommandOf, draftOf, emptyDraft, type BookingDraft } from "./booki
 export { BookingFields } from "./booking/BookingFields";
 export { BookingSummary } from "./booking/BookingSummary";
 export { useNewBooking } from "./booking/useNewBooking";
+export { MemoInput } from "./memo/MemoInput";
+export { useBookingMemo } from "./memo/useBookingMemo";
 export { ReservationDetail } from "./detail/ReservationDetail";
 export { newReservationCode } from "./booking/newReservationCode";
 export { cardClass, LEGEND, nameClass, statusMessages, visualStatusOf, type VisualStatus } from "./statusStyle";

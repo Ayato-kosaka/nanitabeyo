@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { BookingFields, BookingSummary, ledgerMessages, useLedgerDate, useNewBooking } from "../../../features/ledger";
+import {
+	BookingFields,
+	BookingSummary,
+	ledgerMessages,
+	MemoInput,
+	useBookingMemo,
+	useLedgerDate,
+	useNewBooking,
+} from "../../../features/ledger";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { Button, Page } from "../../../ui";
@@ -17,7 +25,7 @@ export default function ReservationNewScreen() {
 		const at = params.get("at");
 		return { date, tableId: params.get("table"), minute: at && /^\d+$/.test(at) ? Number(at) : null };
 	});
-	const booking = useNewBooking(preset);
+	const { booking, memo } = useBookingMemo(useNewBooking(preset));
 	const open = (id: string) => void navigate(`/app/${store.id}/ledger?date=${booking.date}&r=${id}`, { replace: true });
 	const save = async () => {
 		const id = await booking.save();
@@ -33,6 +41,11 @@ export default function ReservationNewScreen() {
 					event.preventDefault();
 					void save();
 				}}>
+				{!booking.needsTables && (
+					<div className="mb-5 max-w-3xl">
+						<MemoInput memo={memo} booking={booking} />
+					</div>
+				)}
 				<BookingFields booking={booking} onOpenReservation={open} isWide />
 				{booking.view && !booking.needsTables && (
 					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">

@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
+import type { BookingMemoSupport, MemoTranscription } from "@shared/contracts/bookingMemo";
 import type { ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
 import type { ChangesPage, LedgerCalendar, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
+import { SAMPLE_TRANSCRIPT } from "@shared/domain/bookingMemo";
 import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { applyChange } from "@shared/domain/ledger/patch";
 import { reconcile } from "@shared/domain/ledger/merge";
@@ -301,6 +303,12 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return options.isBroken
 					? fail(500, "INTERNAL")
 					: ok(store.calendar(url.searchParams.get("from")!, url.searchParams.get("to")!));
+			case `GET ${base}/booking-memo`:
+				return ok({ recording: "sample", hasCompletion: false } satisfies BookingMemoSupport);
+			case `POST ${base}/booking-memo/transcriptions`: {
+				const isHeard = (request.postDataBuffer()?.length ?? 0) > 0;
+				return ok({ text: isHeard ? SAMPLE_TRANSCRIPT : "", isSample: true } satisfies MemoTranscription);
+			}
 			case `GET ${base}/guests/lookup`:
 				return ok({ items: [] });
 			case `POST ${base}/mutations`: {

@@ -17,12 +17,15 @@ export function BookingFields({
 	booking,
 	onOpenReservation,
 	isWide = false,
+	isMoreOpen = false,
 }: {
 	booking: NewBooking;
 	/** 同じ番号の予約を開く */
 	onOpenReservation?: (id: string) => void;
 	/** 1 枚の画面では 2 列に並べ、畳んだ欄も開いておく */
 	isWide?: boolean;
+	/** コース・要望などの欄を開く。メモから入力した値を、隠したまま登録させない */
+	isMoreOpen?: boolean;
 }) {
 	const t = useT(bookingMessages);
 	const shared = useT(ledgerMessages);
@@ -113,7 +116,13 @@ export function BookingFields({
 						otherLabel={t("otherAllergy")}
 					/>
 				</Field>
-				<MoreFields state={state} draft={draft} onChange={change} isOpen={isWide} />
+				<MoreFields
+					key={String(isMoreOpen)}
+					state={state}
+					draft={draft}
+					onChange={change}
+					isOpen={isWide || isMoreOpen}
+				/>
 			</div>
 		</div>
 	);
