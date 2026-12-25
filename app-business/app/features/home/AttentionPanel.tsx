@@ -340,7 +340,7 @@ function Guest({ line: { attention, booking }, state }: { line: Line; state: Led
 			top={
 				<Link
 					to={`/app/${store.id}/reservations/${booking.id}?date=${booking.serviceDate}`}
-					className="relative font-medium text-ink after:absolute after:-inset-x-2 after:-inset-y-3 hover-fine:text-link hover-fine:underline hover-fine:underline-offset-4">
+					className="relative font-medium text-ink after:absolute after:-inset-x-2 after:-inset-y-3 pointer-coarse:after:-inset-y-3.5 hover-fine:text-link hover-fine:underline hover-fine:underline-offset-4">
 					{guestLabel(booking)}
 				</Link>
 			}

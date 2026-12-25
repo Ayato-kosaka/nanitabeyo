@@ -117,7 +117,7 @@ function Breadcrumb({
 								{crumb.to ? (
 									<Link
 										to={crumb.to}
-										className="relative after:absolute after:-inset-x-1 after:-inset-y-2 hover-fine:text-link">
+										className="relative after:absolute after:-inset-x-1 after:-inset-y-2 pointer-coarse:after:-inset-y-3.5 hover-fine:text-link">
 										{crumb.label}
 									</Link>
 								) : (

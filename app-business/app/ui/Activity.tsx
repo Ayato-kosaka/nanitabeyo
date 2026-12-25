@@ -42,7 +42,7 @@ export function Activity({ label, items }: { label: string; items: readonly Acti
 							{item.to ? (
 								<Link
 									to={item.to}
-									className="relative font-bold after:absolute after:-inset-x-1 after:-inset-y-3 hover-fine:text-link hover-fine:underline hover-fine:underline-offset-4">
+									className="relative font-bold after:absolute after:-inset-x-1 after:-inset-y-3 pointer-coarse:after:-inset-y-3.5 hover-fine:text-link hover-fine:underline hover-fine:underline-offset-4">
 									{item.subject}
 								</Link>
 							) : (
