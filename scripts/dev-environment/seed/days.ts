@@ -161,7 +161,7 @@ function finish(shop: Shop, made: LedgerState, { offset, nowMs, record }: Finish
 					id: seedId(`${shop.key}:${serviceDate}:duplicate`),
 					code: "700200",
 					source: "site_controller",
-					sourceMedia: "グルメサイト",
+					sourceMedia: "お試しサイト A",
 					externalId: "seed-duplicate",
 					startMs: r.startMs + 30 * MINUTE,
 					partySize: r.partySize,

@@ -1,5 +1,6 @@
 /** #2194 台帳のまわりの記録（知らせ・申し送り・断った予約・クーポン・広告・つなぎ先・監査）。空の画面を作らないための見本 */
 import { createHash } from "node:crypto";
+import { couponProgress } from "@shared/domain/coupon";
 import { AGREEMENT_DOCUMENTS } from "@shared/domain/storeAgreements";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { maskRecipient } from "@shared/domain/messaging/contact";
@@ -10,6 +11,7 @@ import { addDays } from "@shared/domain/serviceDate";
 import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
 import { hashSecret } from "../../../api/src/core/business/secrets";
+import { useColumns } from "../../../api/src/v1/business/coupons/coupon-rows";
 import { MEMBERS, ORGANIZATION_ID, seedId } from "./ids";
 import { POSTS, postIdOf } from "./insights";
 import type { Shop } from "./shops";
@@ -19,6 +21,7 @@ const DAY = 24 * HOUR;
 /** 日本時間の日時 */
 const jst = (date: string, hour: number, minute = 0) =>
 	Date.parse(`${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+09:00`);
+const dateText = (date: Date) => date.toISOString().slice(0, 10);
 const dayText = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
 const [owner, manager] = MEMBERS;
 export type RecordContext = { nowMs: number; today: string; days: readonly LedgerState[]; phone: string };
@@ -264,18 +267,29 @@ export async function writeCoupons(tx: Tx, shop: Shop, { nowMs, today, days }: R
 		data: booked
 			.filter((_, index) => index % 4 === 0)
 			.map((r, index) => {
-				const isVisited = ["seated", "paid", "left"].includes(r.status);
-				const isGone = ["cancelled", "no_show"].includes(r.status);
+				const coupon = coupons[index % 3 === 2 ? 1 : 0];
+				// 利用済みかどうかは、API と同じ規則で決める（見本だけ別の状態にすると、利用の実績が 0 件のままになる）
+				const { state, reason } = couponProgress(
+					{
+						minSpendMinor: coupon.min_spend_minor,
+						validFrom: dateText(coupon.valid_from),
+						validUntil: dateText(coupon.valid_until),
+					},
+					{ status: r.status, serviceDate: r.serviceDate, billMinor: r.billAmount },
+				);
+				const isUsed = state === "used";
 				return {
 					id: seedId(`redemption:${r.id}`),
-					coupon_id: coupons[index % 3 === 2 ? 1 : 0].id,
+					coupon_id: coupon.id,
 					store_id: shop.storeId,
 					reservation_id: r.id,
 					user_id: r.guestId ?? seedId(`user:guest:${r.id}`),
-					status: isGone ? "released" : isVisited ? "visited" : "reserved",
-					verified_by: isVisited ? "staff" : null,
-					bill_minor: isVisited ? r.billAmount : null,
-					visited_at: isVisited && r.seatedMs ? new Date(r.seatedMs) : null,
+					status: useColumns(state, r.status === "seated"),
+					reject_reason: reason,
+					verified_by: isUsed ? "staff" : null,
+					bill_minor: r.billAmount,
+					visited_at: r.seatedMs === null ? null : new Date(r.seatedMs),
+					settled_at: isUsed && r.leftMs !== null ? new Date(r.leftMs) : null,
 					created_at: new Date(Math.min(nowMs, r.createdMs)),
 				};
 			}),

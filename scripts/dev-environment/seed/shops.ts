@@ -15,6 +15,7 @@ import type {
 } from "@shared/domain/ledger/types";
 import type { HoursSlot } from "@shared/domain/storeHours";
 import { addDays, dayOfWeek } from "@shared/domain/serviceDate";
+import { TABLE_GAP, tableSizeOf } from "@shared/domain/tableSize";
 import { banquetGuest, type GuestBook } from "./guests";
 import { randomOf, seedId } from "./ids";
 
@@ -50,9 +51,10 @@ export type Shop = {
 type TableInput = Pick<LedgerTable, "name" | "minParty" | "maxParty"> & Partial<LedgerTable>;
 type AreaInput = {
 	name: string;
-	/** 列の数。左上から順に並べる */
-	columns: number;
-	tables: readonly TableInput[];
+	/** フロア図の幅。入りきらない卓は、次の段へ送る */
+	width: number;
+	/** 種類ごとのまとまり。まとまりが変わると、新しい段から並べる */
+	rows: readonly (readonly TableInput[])[];
 };
 type SeatTypeInput = Pick<LedgerSeatType, "name" | "kind">;
 
@@ -115,10 +117,28 @@ const inOrder = <T extends object>(row: T): T =>
 
 /** 在席時間の規則に設定できる人数の上限（receptionInput と同じ）。超える値があると、店舗が設定を保存できない */
 const MAX_RULE_PARTY = 99;
-/** フロア図の 1 マス。8 列並べても、ノートパソコンの画面に収まる */
-const CELL = { width: 140, height: 110 };
-/** 卓の大きさ。中の 3 行が読める大きさで統一し、フロア図の列の左端をそろえる */
-const TABLE = { width: 116, height: 84 };
+/** フロア図の卓の位置と大きさ。左上から順に並べ、カウンターは 1 段の全幅に置く */
+function placeRows({ width: areaWidth, rows }: AreaInput) {
+	let y = 0;
+	const tables = rows.flatMap((row) => {
+		let [x, rowHeight] = [0, 0];
+		const placed = row.map((table) => {
+			const size = tableSizeOf(table.maxParty, table.shape);
+			const width = table.shape === "counter" ? areaWidth : size.width;
+			if (x > 0 && x + width > areaWidth) {
+				[x, y] = [0, y + rowHeight + TABLE_GAP];
+				rowHeight = 0;
+			}
+			const box = { posX: x, posY: y, width, height: size.height };
+			x += width + TABLE_GAP;
+			rowHeight = Math.max(rowHeight, size.height);
+			return { ...table, ...box };
+		});
+		y += rowHeight + TABLE_GAP;
+		return placed;
+	});
+	return { tables, height: y - TABLE_GAP };
+}
 
 function shopOf(input: ShopInput): Shop {
 	const { key } = input;
@@ -134,15 +154,13 @@ function shopOf(input: ShopInput): Shop {
 	const areas = input.areas.map((area, sortOrder) => ({
 		id: id(`area:${area.name}`),
 		name: area.name,
-		width: CELL.width * area.columns,
-		height: CELL.height * Math.ceil(area.tables.length / area.columns),
+		width: area.width,
+		height: placeRows(area).height,
 		sortOrder,
 	}));
-	const tables: LedgerTable[] = input.areas.flatMap((area) => {
-		return area.tables.map(({ seatTypeId, ...table }, index) => {
-			const { width, height } = TABLE;
-			const [column, row] = [index % area.columns, Math.floor(index / area.columns)];
-			return inOrder({
+	const tables: LedgerTable[] = input.areas.flatMap((area) =>
+		placeRows(area).tables.map(({ seatTypeId, ...table }) =>
+			inOrder({
 				id: id(`table:${table.name}`),
 				areaId: id(`area:${area.name}`),
 				seatTypeId: seatType(seatTypeId ?? "table"),
@@ -151,17 +169,13 @@ function shopOf(input: ShopInput): Shop {
 				isShared: false,
 				isWebSellable: true,
 				isActive: true,
-				posX: CELL.width * column + (CELL.width - width) / 2,
-				posY: CELL.height * row + (CELL.height - height) / 2,
-				width,
-				height,
 				rotation: 0,
 				shape: "rect" as const,
 				sortOrder: 0,
 				...table,
-			});
-		});
-	});
+			}),
+		),
+	);
 	tables.forEach((table, index) => (table.sortOrder = index));
 	const tableOf = (name: string): LedgerTable => {
 		const found = tables.find((table) => table.name === name);
@@ -369,28 +383,32 @@ const izakaya = shopOf({
 	areas: [
 		{
 			name: "ホール",
-			columns: 5,
-			tables: [
-				{
-					name: "カウンター",
-					minParty: 1,
-					maxParty: 8,
-					shape: "counter",
-					isShared: true,
-					seatTypeId: "counter",
-					priority: 300,
-				},
-				...numbered("A", 5, { minParty: 1, maxParty: 2 }),
-				...numbered("B", 9, { minParty: 1, maxParty: 4, earlyMinParty: 2 }),
+			width: 880,
+			rows: [
+				[
+					{
+						name: "カウンター",
+						minParty: 1,
+						maxParty: 8,
+						shape: "counter",
+						isShared: true,
+						seatTypeId: "counter",
+						priority: 300,
+					},
+				],
+				numbered("A", 5, { minParty: 1, maxParty: 2 }),
+				numbered("B", 9, { minParty: 1, maxParty: 4, earlyMinParty: 2 }),
 			],
 		},
 		{
 			name: "小上がり・個室",
-			columns: 3,
-			tables: [
-				...numbered("座", 5, { minParty: 2, maxParty: 6, seatTypeId: "tatami" }),
-				...numbered("個室", 2, { minParty: 4, maxParty: 8, seatTypeId: "room", priority: 400 }),
-				...numbered("個室", 2, { minParty: 8, maxParty: 20, seatTypeId: "room", priority: 420 }, 3),
+			width: 940,
+			rows: [
+				[
+					...numbered("座", 5, { minParty: 2, maxParty: 6, seatTypeId: "tatami" }),
+					...numbered("個室", 2, { minParty: 4, maxParty: 8, seatTypeId: "room", priority: 400 }),
+				],
+				numbered("個室", 2, { minParty: 8, maxParty: 20, seatTypeId: "room", priority: 420 }, 3),
 			],
 		},
 	],
@@ -572,21 +590,25 @@ const bistro = shopOf({
 	areas: [
 		{
 			name: "店内",
-			columns: 4,
-			tables: [
-				{
-					name: "カウンター",
-					minParty: 1,
-					maxParty: 5,
-					shape: "counter",
-					isShared: true,
-					seatTypeId: "counter",
-					priority: 300,
-				},
-				...numbered("T", 5, { minParty: 1, maxParty: 2 }),
-				...numbered("T", 3, { minParty: 2, maxParty: 4, earlyMinParty: 2 }, 6),
-				{ name: "個室", minParty: 4, maxParty: 8, seatTypeId: "room", priority: 400 },
-				...numbered("テラス", 2, { minParty: 1, maxParty: 3, shape: "round", seatTypeId: "terrace", priority: 200 }),
+			width: 760,
+			rows: [
+				[
+					{
+						name: "カウンター",
+						minParty: 1,
+						maxParty: 5,
+						shape: "counter",
+						isShared: true,
+						seatTypeId: "counter",
+						priority: 300,
+					},
+				],
+				numbered("T", 5, { minParty: 1, maxParty: 2 }),
+				[
+					...numbered("T", 3, { minParty: 2, maxParty: 4, earlyMinParty: 2 }, 6),
+					{ name: "個室", minParty: 4, maxParty: 8, seatTypeId: "room", priority: 400 },
+				],
+				numbered("テラス", 2, { minParty: 1, maxParty: 3, shape: "round", seatTypeId: "terrace", priority: 200 }),
 			],
 		},
 	],
@@ -714,36 +736,38 @@ const hall = shopOf({
 	areas: [
 		{
 			name: "1階 食堂",
-			columns: 8,
-			tables: [
-				...numbered("1-", 14, { minParty: 1, maxParty: 2 }),
-				...numbered("1-", 22, { minParty: 1, maxParty: 4, earlyMinParty: 2 }, 15),
-				...numbered("1-", 4, { minParty: 4, maxParty: 6 }, 37),
+			width: 1240,
+			rows: [
+				numbered("1-", 14, { minParty: 1, maxParty: 2 }),
+				numbered("1-", 22, { minParty: 1, maxParty: 4, earlyMinParty: 2 }, 15),
+				numbered("1-", 4, { minParty: 4, maxParty: 6 }, 37),
 			],
 		},
 		{
 			name: "2階",
-			columns: 7,
-			tables: [
-				...numbered("2-", 24, { minParty: 2, maxParty: 4 }),
-				...numbered("2-", 11, { minParty: 3, maxParty: 6, seatTypeId: "sofa" }, 25),
+			width: 1240,
+			rows: [
+				numbered("2-", 24, { minParty: 2, maxParty: 4 }),
+				numbered("2-", 11, { minParty: 3, maxParty: 6, seatTypeId: "sofa" }, 25),
 			],
 		},
 		{
 			name: "3階 宴会場",
-			columns: 5,
-			tables: numbered("3-", 15, { minParty: 6, maxParty: 12, seatTypeId: "room", priority: 300 }),
+			width: 1180,
+			rows: [numbered("3-", 15, { minParty: 6, maxParty: 12, seatTypeId: "room", priority: 300 })],
 		},
 		{
 			name: "テラス",
-			columns: 5,
-			tables: numbered("テラス", 10, {
-				minParty: 1,
-				maxParty: 4,
-				shape: "round",
-				seatTypeId: "terrace",
-				priority: 250,
-			}),
+			width: 630,
+			rows: [
+				numbered("テラス", 10, {
+					minParty: 1,
+					maxParty: 4,
+					shape: "round",
+					seatTypeId: "terrace",
+					priority: 250,
+				}),
+			],
 		},
 	],
 	pairs: [
