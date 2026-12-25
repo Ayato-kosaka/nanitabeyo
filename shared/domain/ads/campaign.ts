@@ -49,8 +49,8 @@ export const MAX_CAMPAIGN_DAYS = 60;
 export const MAX_LEAD_DAYS = 90;
 /** 最低予算の何倍まで受け付けるか。桁の入力間違いを止める */
 export const MAX_BUDGET_RATIO = 100;
-/** 作成の画面に出す予算の候補（最低予算の倍数） */
-export const BUDGET_STEPS = [1, 2, 3, 5] as const;
+/** 作成の画面に表示する広告原資の選択肢（最低額の倍数） */
+export const BUDGET_STEPS = [1, 3, 5, 10] as const;
 export const MAX_FOCUS_ITEMS = 5;
 
 export type PeriodProblem = "too_early" | "too_far" | "too_short" | "too_long";

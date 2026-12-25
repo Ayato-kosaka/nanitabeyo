@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { campaignActions, demandsIn, periodProblem } from "../campaign";
+import { BUDGET_STEPS, campaignActions, demandsIn, periodProblem } from "../campaign";
 import {
 	chargeOf,
 	judgeOutcomes,
@@ -141,6 +141,13 @@ test("点の無い種類は成果にしない。規則の値が壊れていれ�
 		outcomes: judged,
 	});
 	assert.equal(distributedMinor, 0);
+});
+
+test("広告原資の選択肢は、最低額が 1,000 円のとき 1,000・3,000・5,000・10,000 円になる", () => {
+	assert.deepEqual(
+		BUDGET_STEPS.map((ratio) => 1000 * ratio),
+		[1000, 3000, 5000, 10_000],
+	);
 });
 
 test("期間の条件", () => {
