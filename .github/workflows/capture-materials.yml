@@ -1,0 +1,86 @@
+name: Capture Materials
+
+# 画面キャプチャ資料と操作動画集を作成し、成果物（artifact）として保存する。手動で起動する。
+#   gh workflow run capture-materials.yml --ref <ブランチ> -f target=stills -f only=timeline,floor
+#
+# 【設計】公開リポジトリの成果物は、第三者も取得できる。次の 3 点を変更しない。
+# - secrets を使用しない。画面は架空のデータだけで表示し、API・データベースへ接続しない
+# - 撮影するのは、e2e-business/materials/ の一覧で publicAs（公開してよい根拠）を付けたものだけとする（run.mjs が Actions では常に限定する）
+# - 成果物の保存は 3 日とする。必要な資料は、期間内に取得する
+#
+# e2e-web-test.yml（開発環境の API と認証情報を使用する試験）と、evidence-collect.yml（PR に載せる画像の公開）とは、
+# 認証情報の要否が異なるため、別のワークフローとする。
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "作成する資料（stills: 画面キャプチャ資料、videos: 操作動画集、all: 両方）"
+        required: true
+        default: stills
+        type: choice
+        options: [stills, videos, all]
+      only:
+        description: "撮影する画面・場面の id（コンマ区切り）。空の場合は、公開してよい全件"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capture-materials-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # 撮影した版が main へ統合済みかどうかを、資料に記載するため
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: PNPMをセットアップ
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2
+        with:
+          version: 10.8.0
+
+      - name: Node.jsをセットアップ
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: 依存関係をインストール
+        run: pnpm install --frozen-lockfile
+
+      # 書体が無い場合、日本語が四角で表示される
+      - name: 書体・動画の書き出し・ブラウザーをインストール
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk ffmpeg python3-pil
+          pnpm --filter e2e-business exec playwright install --with-deps chromium
+
+      - name: 撮影・資料の生成・自動の検査
+        env:
+          TARGET: ${{ inputs.target }}
+          ONLY: ${{ inputs.only }}
+        run: pnpm --filter e2e-business materials "$TARGET" --only "$ONLY"
+
+      # 検査に不合格の場合も、原因を確認できるように保存する
+      - name: 成果物を保存
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: materials-${{ inputs.target }}
+          path: |
+            e2e-business/materials/out/
+            !e2e-business/materials/out/work/
+          if-no-files-found: warn
+          retention-days: 3

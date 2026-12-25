@@ -7,6 +7,7 @@
 		"test": "playwright test",
 		"test:smoke": "playwright test --grep @smoke",
 		"shots": "SHOTS=1 playwright test tests/screens.spec.ts tests/overlays.spec.ts",
+		"materials": "node materials/run.mjs",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
