@@ -242,10 +242,12 @@ describe('閉店', () => {
       data: { user_id: operator.userId, role: 'admin' },
     });
     await passSecondFactor(api, operator);
+    // 閉店と再開は、二段階認証を設定したオーナーだけが申請できる
+    await passSecondFactor(api, store.owner);
     const approve = async (body: object) => {
       const sent = await store.owner.call<ChangeRequest>(
         'post',
-        store.path('/change-requests'),
+        store.path('/closure-requests'),
         body,
       );
       expect(sent.status).toBe(201);
@@ -263,6 +265,18 @@ describe('閉店', () => {
       isManagedByStore: false,
       phone: null,
     });
+
+    // 閉店中は、店舗ページの表示と営業再開の申請だけを受け付ける
+    const { owner } = store;
+    expect((await owner.call('get', store.path('/page'))).status).toBe(200);
+    for (const [path, body] of [
+      ['/closure-requests', { kind: 'closure', closedOn: DATE, reason: null }],
+      ['/change-requests', { kind: 'name', name: '別の店名', reason: null }],
+    ] as const) {
+      expect((await owner.call('post', store.path(path), body)).code).toBe(
+        'STORE_CLOSED',
+      );
+    }
 
     await approve({ kind: 'reopening', reason: '移転して再開する' });
     expect(await search()).toBe(true);

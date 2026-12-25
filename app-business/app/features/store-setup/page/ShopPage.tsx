@@ -39,7 +39,9 @@ export function ShopPage({ page }: { page: StorePage }) {
 	const [error, setError] = useState<string | null>(null);
 	const [isHiding, setIsHiding] = useState(false);
 	const [change, setChange] = useState<ChangeKind | null>(null);
-	const canWrite = can("store_profile:write");
+	// 閉店した店舗で行えるのは、営業再開の申請だけ
+	const isClosed = store.status === "closed";
+	const canWrite = can("store_profile:write") && !isClosed;
 	const day = (iso: string) => formatDate(dateOf(iso, store.timeZone), locale);
 	const doneCount = page.items.filter((row) => row.isDone).length;
 	const todo = page.items.filter((row) => !row.isDone);
@@ -59,7 +61,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 		else setError(result.error);
 	};
 	const changeButton = (kind: ChangeKind, label: string) =>
-		canWrite && !pending.has(kind) && <Button onClick={() => setChange(kind)}>{label}</Button>;
+		!pending.has(kind) && <Button onClick={() => setChange(kind)}>{label}</Button>;
 	return (
 		<div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
 			<div>
@@ -159,10 +161,10 @@ export function ShopPage({ page }: { page: StorePage }) {
 					/>
 					{page.isVerified ? (
 						<div className="flex flex-wrap gap-2">
-							{changeButton("name", t("changeName"))}
-							{changeButton("location", t("changeLocation"))}
-							{can("store:close") && changeButton("closure", t("closure"))}
-							{can("store:close") && store.status === "closed" && changeButton("reopening", t("reopening"))}
+							{canWrite && changeButton("name", t("changeName"))}
+							{canWrite && changeButton("location", t("changeLocation"))}
+							{can("store:close") &&
+								(isClosed ? changeButton("reopening", t("reopening")) : changeButton("closure", t("closure")))}
 						</div>
 					) : (
 						<p className="text-note text-ink-3">{page.isDemo ? t("demoNoRequest") : t("needVerified")}</p>
