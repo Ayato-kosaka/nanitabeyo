@@ -7,8 +7,15 @@ import { Carousel } from "react-native-reanimated-carousel";
 import { DishCategoryRecommendation, SearchParams } from "@/types/search";
 import { useDishCategorySearch } from "@/features/dishCategories/hooks/useDishCategorySearch";
 import { useBlockDishCategory } from "@/features/dishCategories/hooks/useBlockDishCategory";
-import { DishCategoryCard, DISH_CATEGORY_CARD_CTA_OVERHANG, type DishCategoryDeepDiveOption } from "@/features/dishCategories/components/DishCategoryCard";
-import { DishCategoryCardExpandTransition, type CardRect } from "@/features/dishCategories/components/DishCategoryCardExpandTransition";
+import {
+	DishCategoryCard,
+	DISH_CATEGORY_CARD_CTA_OVERHANG,
+	type DishCategoryDeepDiveOption,
+} from "@/features/dishCategories/components/DishCategoryCard";
+import {
+	DishCategoryCardExpandTransition,
+	type CardRect,
+} from "@/features/dishCategories/components/DishCategoryCardExpandTransition";
 import { DishCategoryThumbnail } from "@/features/dishCategories/components/DishCategoryThumbnail";
 import { useDishCategoryImageResources } from "@/features/dishCategories/hooks/useDishCategoryImageResources";
 import { DishCategoriesLoading } from "@/features/dishCategories/components/DishCategoriesLoading";
@@ -38,6 +45,7 @@ import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import { useScreenTrace } from "@/hooks/useScreenTrace";
 import { makeDishMediaEntriesKey } from "@/features/dishMedia/utils/dishMediaEntriesKey";
+import { BalancedText } from "@/components/BalancedText";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useCreateDishCategoryGroupVote } from "@/features/dishCategoryGroupVotes/hooks/useCreateDishCategoryGroupVote";
 import { useDishCategoriesTutorial } from "@/features/dishCategories/hooks/useDishCategoriesTutorial";
@@ -186,8 +194,16 @@ export default function DishCategoriesScreen() {
 		navigate?.();
 	}, []);
 
-	const { dishCategories, isLoading, error, searchDishCategories, refillDishCategories, hideDishCategory, unhideDishCategory, createDishItemsPromise } =
-		useDishCategorySearch();
+	const {
+		dishCategories,
+		isLoading,
+		error,
+		searchDishCategories,
+		refillDishCategories,
+		hideDishCategory,
+		unhideDishCategory,
+		createDishItemsPromise,
+	} = useDishCategorySearch();
 	const { showSnackbar } = useSnackbar();
 	const { showDialog } = useDialog();
 	/**
@@ -243,7 +259,7 @@ export default function DishCategoriesScreen() {
 			showSnackbar(i18n.t("DishCategories.errors.invalidSearchParams"));
 			router.back();
 		}
-	// `router` は expo-router からの module import で identity が変わらないため依存に含めない
+		// `router` は expo-router からの module import で identity が変わらないため依存に含めない
 	}, [params, pinnedDishCategory, searchParams, searchDishCategories, showSnackbar]);
 
 	const handleViewDetails = useCallback(
@@ -385,7 +401,10 @@ export default function DishCategoriesScreen() {
 			});
 	}, [params, pinnedDishCategory, searchParams, searchDishCategories, showSnackbar]);
 
-	const visibleDishCategories = useMemo(() => dishCategories.filter((dishCategory) => !dishCategory.isHidden), [dishCategories]);
+	const visibleDishCategories = useMemo(
+		() => dishCategories.filter((dishCategory) => !dishCategory.isHidden),
+		[dishCategories],
+	);
 	const isCarouselReady = cardHeight > 0 && visibleDishCategories.length > 0;
 	// 旧検索結果が残る瞬間には開かず、現在の検索セッションの取得完了まで待つ。
 	const canOpenDishCategoriesTutorial =
@@ -949,7 +968,7 @@ export default function DishCategoriesScreen() {
 			)}
 
 			{/* #674 【仕様】サブコピー */}
-			<Text style={styles.subCopy}>{i18n.t("DishCategories.subCopy")}</Text>
+			<BalancedText style={styles.subCopy}>{i18n.t("DishCategories.subCopy")}</BalancedText>
 
 			{/* 中央のメイン領域（カルーセル＋サムネイル） */}
 			<View style={styles.main}>
