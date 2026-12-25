@@ -8,11 +8,11 @@
 この文書を根拠に、適用を提案しない。承認の範囲は [CLAUDE.md](../../CLAUDE.md) §6 を正とする。
 A1〜A5 の実施状況は [release-restaurant-detail.md](release-restaurant-detail.md) に書く。画面の変更を含む A4・A5・B8 は、オーナーが見た後に行う。
 
-| 区分     | 意味                                               |
-| -------- | -------------------------------------------------- |
-| **承認** | 1 回ごとにオーナーの承認を得る。前の承認は使わない |
-| **画面** | アカウントの持ち主が画面で操作する                 |
-| （空欄） | 担当者が進める                                     |
+| 区分     | 意味                                                                                                                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **承認** | 1 回ごとにオーナーの承認を得る。前の承認は使わない。対象は、CLAUDE.md §6 の「承認」の操作と、本番へのデータの投入（[release-policy.md](../../.claude/skills/gh-nanitabeyo-release/references/release-policy.md) §4） |
+| **画面** | アカウントの持ち主が画面で操作する                                                                                                                                                                                   |
+| （空欄） | 担当者が進める                                                                                                                                                                                                       |
 
 ## A. 一般向けの店の画面
 
@@ -28,8 +28,8 @@ A6 営業時間のデータ ──▶ A7 DB: 古い列を消す（戻せない�
 
 | #   | 区分     | やること                                                                                                                                                                                | 先にやらないと起きること              | 戻し方                                          |
 | --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
-| A1  | **承認** | `20260924T0000_relax_restaurants_address_components.sql` **だけ**を流す                                                                                                                 | 新しい店の登録が全部失敗する          | 既定値を外す                                    |
-| A2  | **承認** | `20260924T0200_create_restaurant_reports.sql` **だけ**を流す。間の `T0100` は列を消すので**一緒に流さない**                                                                             | 「この情報が違う」の送信が 500        | 空の表を消す                                    |
+| A1  |          | **適用済み。** `20260924T0000_relax_restaurants_address_components.sql` **だけ**を流す                                                                                                  | 新しい店の登録が全部失敗する          | 既定値を外す                                    |
+| A2  |          | **適用済み。** `20260924T0200_create_restaurant_reports.sql` **だけ**を流す。間の `T0100` は列を消すので**一緒に流さない**                                                              | 「この情報が違う」の送信が 500        | 空の表を消す                                    |
 | A3  |          | `api-deploy.yml`（`target=production`）。«DB に足りているか» の検査が A1・A2 の漏れをここで止める                                                                                       | A5 の報告のボタンが見えるのに送れない | 前のリビジョンへ 100%                           |
 | A4  |          | main を PR で `web` へ → `firebase-hosting-deploy.yml`（`target=production`）                                                                                                           | A6 で古い営業時間の見た目が出る       | 1 つ前の版で出し直す                            |
 | A5  |          | main を PR で `release/X.Y` へ → `audit-ota-inputs.sh` で配れる変更か確かめる → `eas-update.yml`（`channel=production`）                                                                | —                                     | 1 つ前の版で配り直す                            |
@@ -37,18 +37,19 @@ A6 営業時間のデータ ──▶ A7 DB: 古い列を消す（戻せない�
 | A7  | **承認** | `20260924T0100_drop_google_derived_columns.sql` を流す。`db-migrate.yml` は、A3 の版が出ていないと自分で止まる                                                                          | —                                     | **戻せない。** 急がない                         |
 
 店向けのコード（`app-business` と業務の表）を main に入れたあとで A3 を出すなら、一般向けの表へ足す
-`20261224T0050`・`20261224T0100` と、設定値の表へ足す `20261224T0600` も A3 より前に要る（どれも **承認**。
-足りなければ A3 の検査が止める）。`20261224T0600` を流しても、値の読み先は変わらない（[static-master.md](./static-master.md)）。
+`20261224T0050`・`20261224T0100` と、設定値の表へ足す `20261224T0600` も A3 より前に要る（足りなければ A3 の検査が止める）。
+いずれも既存のデータを消さない変更であり、承認を求めない。dry run で対象を確認し、1 本ずつ適用して報告する。
+`20261224T0600` を流しても、値の読み先は変わらない（[static-master.md](./static-master.md)）。
 業務の表そのものは無くても、一般向けの API は出せる。
 
-A1・A2 の流し方。1 本だけ流すときは `from_file` と `to_file` に同じ名前を入れる。
+本番への migration の流し方。1 本ずつ流し、`from_file` と `to_file` に同じ名前を入れる。
 先に `dry_run=true` で、出る一覧が 1 本だけであることと、接続先が本番であることを見る。
 
 ```bash
-FILE=20260924T0000_relax_restaurants_address_components.sql
+FILE=20261224T0050_extend_restaurant_master.sql
 gh workflow run db-migrate.yml --ref main -f target_schema=public \
   -f from_file="$FILE" -f to_file="$FILE" -f dry_run=true -f regenerate_prisma=false
-# ログを見て、承認を得たあとに
+# ログで、対象が 1 本だけであることと適用先を確認した後に
 gh workflow run db-migrate.yml --ref main -f target_schema=public \
   -f from_file="$FILE" -f to_file="$FILE" -f dry_run=false -f regenerate_prisma=false -f confirm_public=true
 ```
@@ -67,16 +68,16 @@ gh workflow run restaurant-reports-file.yml --ref main -f target=production -f m
 開発環境に 1 度出して触ってもらってから、本番を考える。
 業務の表が要るので、先に [開発用の DB を分ける](split-development-database.md)。
 
-| #   | 区分     | やること                                                                                                                                                                      |
-| --- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1  | **承認** | 開発用のサイトを公開してよいか（URL を知っていれば誰でも開ける。中身はログインの内側か見本データだけで、検索には載せない）                                                    |
-| B2  | **画面** | Firebase Hosting にサイト `nanitabeyo-business-dev` を作る                                                                                                                    |
-| B3  | **画面** | Supabase → Authentication → Redirect URLs に、そのサイトの `/auth/callback` を足す                                                                                            |
-| B4  |          | 業務の表を開発の DB へ（`20261224T*`。1 本ごとに**承認**）→ `api-deploy.yml`（`development`）→ `business-web-deploy.yml`（`development`）                                     |
-| B5  |          | iPad の実機で、予約を入れる → 動かす → 来店 → 退店 → 電波を切って同じことをする、まで通す                                                                                     |
-| B6  | **承認** | 本番のサイト名とドメイン、公開する日。ここで業務の表を本番に作ることも 1 本ごとに決めてもらう                                                                                 |
-| B7  | **画面** | 本番のサイトを作る。GitHub の環境 `production` の Variables に `BUSINESS_HOSTING_SITE`（独自ドメインを付けたら `BUSINESS_WEB_URL` も）。B3 と同じ登録を本番のログインの設定へ |
-| B8  |          | DB → `api-deploy.yml`（`production`）→ `business-web-deploy.yml`（`production`）。出した直後に、配信の決まりと `@smoke` の通しが本物の URL へ走る                             |
+| #   | 区分     | やること                                                                                                                                                                                                                                          |
+| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | **承認** | 開発用のサイトを公開してよいか（URL を知っていれば誰でも開ける。中身はログインの内側か見本データだけで、検索には載せない）                                                                                                                        |
+| B2  | **画面** | Firebase Hosting にサイト `nanitabeyo-business-dev` を作る                                                                                                                                                                                        |
+| B3  | **画面** | Supabase → Authentication → Redirect URLs に、そのサイトの `/auth/callback` を足す                                                                                                                                                                |
+| B4  |          | 業務の表を開発の DB へ（`20261224T*`。dry run で対象を確認し、1 本ずつ適用して報告する）→ `api-deploy.yml`（`development`）→ `business-web-deploy.yml`（`development`）                                                                           |
+| B5  |          | iPad の実機で、予約を入れる → 動かす → 来店 → 退店 → 電波を切って同じことをする、まで通す                                                                                                                                                         |
+| B6  | **承認** | 本番のサイト名とドメイン、公開する日                                                                                                                                                                                                              |
+| B7  | **画面** | 本番のサイトを作る。GitHub の環境 `production` の Variables に `BUSINESS_HOSTING_SITE`（独自ドメインを付けたら `BUSINESS_WEB_URL` も）。B3 と同じ登録を本番のログインの設定へ                                                                     |
+| B8  |          | B6 の決定の後に、業務の表を本番の DB へ（B4 と同じ方法で 1 本ずつ適用して報告する。承認を求めない）→ `api-deploy.yml`（`production`）→ `business-web-deploy.yml`（`production`）。出した直後に、配信の決まりと `@smoke` の通しが本物の URL へ走る |
 
 ほかの会社の画面に台帳を埋め込むときは、環境の変数 `BUSINESS_EMBED_ANCESTORS` に親ページのオリジンを入れて
 `business-web-deploy.yml` を流し直す。未設定なら、どこにも埋め込めない。
