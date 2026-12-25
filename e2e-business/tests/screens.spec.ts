@@ -73,3 +73,21 @@ test("別の画面は先頭から表示し、「戻る」では離れたとき�
 	await expect(link).toBeVisible();
 	await expect.poll(async () => Math.abs((await top()) - left)).toBeLessThanOrEqual(2);
 });
+
+test("端末の時計が店舗の時刻とずれていても、要対応の件数は、上部バー・左の移動・ホームで一致する", async ({
+	page,
+}, info) => {
+	const store = await openStore(page, { ledger: "many" });
+	await page.goto(store.root);
+	const main = page.getByRole("main");
+	await expect(main.getByText("3件", { exact: true }).first()).toBeVisible();
+	// 次の時刻の更新（15 秒ごと）を待たずに一致すること
+	const inbox = page
+		.getByRole("navigation")
+		.getByRole("link", { name: /^受付管理/ })
+		.filter({ visible: true });
+	await expect(inbox).toContainText("3", { timeout: 2000 });
+	if (info.project.name !== "phone") {
+		await expect(page.getByRole("banner").getByText("要対応 3件")).toBeVisible({ timeout: 2000 });
+	}
+});

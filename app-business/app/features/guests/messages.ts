@@ -33,7 +33,7 @@ export const guestMessages = defineMessages(
 		// 詳細
 		detail: "顧客の詳細",
 		back: "顧客",
-		suffix: "{name} 様",
+		suffix: "{name}\u00a0様",
 		edit: "編集する",
 		others: "その他",
 		notFound: "該当する顧客はありません",

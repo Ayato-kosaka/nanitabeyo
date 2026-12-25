@@ -14,7 +14,8 @@ export const ledgerMessages = defineMessages(
 		lateLegend: "遅れ",
 		locked: "固定",
 		minutesLong: "{n}分",
-		nameSuffix: "{name} 様",
+		// 「様」だけが次の行に残らないよう、改行しない空白でつなぐ
+		nameSuffix: "{name}\u00a0様",
 		noName: "お名前なし",
 		walkInGuest: "ウォークインのお客様",
 		walkInShort: "ウォークイン",

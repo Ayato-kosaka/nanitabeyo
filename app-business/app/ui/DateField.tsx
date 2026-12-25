@@ -201,8 +201,8 @@ export function DateField({
 					onClick={() => onChange(today)}
 					className={
 						isSmall
-							? filterButton
-							: "min-h-tap rounded-m px-3 text-body font-semibold text-ink-2 hover-fine:bg-surface-2"
+							? cx(filterButton, "shrink-0")
+							: "min-h-tap min-w-tap shrink-0 rounded-m px-3 text-body font-semibold text-ink-2 hover-fine:bg-surface-2"
 					}>
 					{t("today")}
 				</button>

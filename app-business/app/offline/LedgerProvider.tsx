@@ -205,7 +205,14 @@ export function useNow(): number {
 		// 描いた直後の数ミリ秒の差で更新すると、開いた画面の計算がすべて 2 回になる
 		setNow((shown) => (Math.abs(ledger.nowMs() - shown) < 1000 ? shown : ledger.nowMs()));
 		const timer = setInterval(() => setNow(ledger.nowMs()), 15_000);
-		return () => clearInterval(timer);
+		// 端末の時計のずれは、最初の台帳が届いたときに分かる。次の更新を待つと、先に描いた上部バーだけが古い時刻で数える
+		const stop = ledger.subscribe(() =>
+			setNow((shown) => (Math.abs(ledger.nowMs() - shown) < 20_000 ? shown : ledger.nowMs())),
+		);
+		return () => {
+			clearInterval(timer);
+			stop();
+		};
 	}, [ledger]);
 	return now;
 }
