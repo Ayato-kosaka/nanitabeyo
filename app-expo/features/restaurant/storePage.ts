@@ -9,9 +9,12 @@ import type { PublicMenus, PublicNews, PublicPhoto } from "@shared/contracts/men
  * 店舗側の機能を使っていない店舗では null を渡し、基本形のまま表示する。
  */
 export type StorePage = {
-	/** 予約を受け付けている店舗だけ */
-	onReserve: (() => void) | null;
+	/** 予約を受け付けている店舗だけ。特典から進む場合は、その ID を渡す */
+	onReserve: ((couponId?: string) => void) | null;
+	/** 1 件目をカードに表示する。並びは `sortCoupons` */
 	coupons: readonly PublicCoupon[];
+	/** 店舗のタイムゾーン。予約の受付から分かる場合だけ */
+	timeZone: string | null;
 	menus: PublicMenus | null;
 	news: readonly PublicNews[];
 	/** 外観・内観など。料理の写真はメニューの品目が持つ */

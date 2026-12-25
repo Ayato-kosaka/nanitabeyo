@@ -31,6 +31,7 @@ jest.mock("@/lib/i18n", () => {
 	return {
 		__esModule: true,
 		default: {
+			locale: "ja-JP",
 			t: (key: string, params?: Record<string, unknown>) => {
 				if (key.startsWith("Restaurant.detail.openingHours.sources.")) {
 					const source = key.slice("Restaurant.detail.openingHours.sources.".length);
@@ -237,5 +238,54 @@ describe("#2194 臨時休業・特別営業", () => {
 		expect(rows()).toBe(3);
 		await expand(tree);
 		expect(rows()).toBe(4);
+	});
+});
+
+describe("#2235 店舗側の機能を使っている店舗では、見出しの 1 行に要約する", () => {
+	// 2026-12-25（金）の 21:00 UTC。日本では 12/26（土）の 6:00
+	const NOW = Date.UTC(2026, 11, 25, 21, 0);
+	const renderCompact = async (hours: Hours, timeZone: string | null) => {
+		let tree!: TestRenderer.ReactTestRenderer;
+		await act(async () => {
+			tree = TestRenderer.create(<RestaurantOpeningHours hours={hours} isCompact timeZone={timeZone} />);
+		});
+		return tree;
+	};
+	const evening = [span("17:00", "23:00")];
+	const lunch = [span("11:00", "15:00"), span("17:00", "22:00")];
+	const HOURS = week({ 1: evening, 2: evening, 3: evening, 4: evening, 5: evening, 6: lunch });
+	beforeEach(() => {
+		jest.spyOn(Date, "now").mockReturnValue(NOW);
+	});
+	afterEach(() => {
+		jest.restoreAllMocks();
+	});
+	const T = "Restaurant.detail.openingHours";
+	const summary = (tree: TestRenderer.ReactTestRenderer) =>
+		tree.root.findAllByProps({ testID: "restaurant-opening-hours-summary" }).at(-1)?.props.children;
+
+	it("曜日別の行・出典は、押すまで描かない", async () => {
+		const tree = await renderCompact(HOURS, null);
+		expect(tree.root.findAllByProps({ testID: "restaurant-opening-hours-day-1" })).toHaveLength(0);
+		await expand(tree);
+		expect(tree.root.findAllByProps({ testID: "restaurant-opening-hours-day-1" }).length).toBeGreaterThan(0);
+	});
+
+	it("タイムゾーンが分かる店舗では、店舗の現地の本日を書く（端末や UTC の日付で決めない）", async () => {
+		expect(summary(await renderCompact(HOURS, "Asia/Tokyo"))).toBe(`${T}.today(text=11:00–15:00 / 17:00–22:00)`);
+		expect(summary(await renderCompact(HOURS, "Europe/Paris"))).toBe(`${T}.today(text=17:00–23:00)`);
+	});
+
+	it("分からない店舗では「本日」と書かず、曜日の要約にする", async () => {
+		expect(summary(await renderCompact(HOURS, null))).toMatch(
+			/^Restaurant\.detail\.openingHours\.more\(text=.*17:00–23:00\)$/,
+		);
+	});
+
+	it("本日が臨時の休業・特別営業なら、曜日の営業時間ではなく、そちらを書く", async () => {
+		const closed = { ...HOURS, exceptions: [{ date: "2026-12-26", spans: [] }] } as Hours;
+		expect(summary(await renderCompact(closed, "Asia/Tokyo"))).toBe(`${T}.today(text=${T}.exceptionClosed)`);
+		const special = { ...HOURS, exceptions: [{ date: "2026-12-26", spans: [span("12:00", "18:00")] }] } as Hours;
+		expect(summary(await renderCompact(special, "Asia/Tokyo"))).toBe(`${T}.today(text=12:00–18:00)`);
 	});
 });

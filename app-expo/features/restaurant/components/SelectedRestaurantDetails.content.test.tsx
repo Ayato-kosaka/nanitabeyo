@@ -60,6 +60,7 @@ jest.mock("@/lib/openExternalUrl", () => ({ openExternalUrl: (url: string) => mo
 import { SelectedRestaurantDetails } from "./SelectedRestaurantDetails";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { mapReviewsKey } from "@/features/map/constants";
+import i18n from "@/lib/i18n";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -142,6 +143,7 @@ const storeOf = (over: Partial<StorePage> = {}): StorePage => ({
 	menus: null,
 	news: [],
 	photos: [],
+	timeZone: null,
 	onOpenPhoto: jest.fn(),
 	isSettled: true,
 	...over,
@@ -234,9 +236,19 @@ describe("#2235 予約を受け付けている店舗", () => {
 		expect(allText()).toContain("3,000");
 	});
 
-	it("カードに並べる特典は 2 件まで", async () => {
-		await render({ store: storeOf({ coupons: ["1", "2", "3"].map((id) => ({ ...COUPON, id })) as never }) });
-		expect(byId("restaurant-detail-benefit")).toHaveLength(2);
+	it("カードには 1 件目と残りの件数だけを書く。押すと全件を並べ、選んだ特典のまま予約へ進める", async () => {
+		const onReserve = jest.fn();
+		const more = i18n.t("Restaurant.detail.moreBenefits", { n: 2 });
+		const coupons = ["1", "2", "3"].map((id) => ({ ...COUPON, id })) as never;
+		await render({ store: storeOf({ coupons, onReserve }) });
+		expect(byId("restaurant-detail-benefit")).toHaveLength(1);
+		expect(allText()).toContain(more);
+
+		await press("restaurant-detail-benefit");
+		expect(byId("coupon-book")).toHaveLength(3);
+		await act(async () => byId("coupon-book")[1]!.props.onPress());
+		expect(onReserve).toHaveBeenCalledWith("2");
+		expect(byId("restaurant-detail-coupons-sheet")).toHaveLength(0);
 	});
 });
 

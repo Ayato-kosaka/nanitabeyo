@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import { FlatList, RefreshControl, View, StyleSheet, TouchableOpacity } from "react-native";
+import { FlatList, RefreshControl, View, StyleSheet } from "react-native";
 import { ImageOff } from "lucide-react-native";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ImageCard } from "@/components/ImageCardGrid";
@@ -8,10 +8,13 @@ import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { Text } from "react-native";
 import { DishRating } from "@/components/DishRating";
 import { labelWithPr, PrBadge } from "@/components/PrBadge";
+import { RetryButton } from "@/components/RetryButton";
+import { thumbnailTextShadow } from "@/constants/mediaStyles";
 // #1629 料理の表示名は `dish_categories.labels` から locale で引く（`dishes.name` は使わない）。
 // #1779 で `dishes.name` は列ごと削除した。
 import { resolveDishCategoryLabel } from "@/features/myDishes/dishCategoryLabel";
-import { isStorePhoto } from "@/features/restaurant/lib/posts";
+import { guestPosts } from "@/features/restaurant/lib/posts";
+import { BalancedText } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
 import { useDishMediaEntriesStore, selectIdsByKey, selectEntryByMediaId } from "@/stores/useDishMediaEntriesStore";
 import { useRestaurantDishMediaFetcher } from "../../hooks/useRestaurantDishMediaFetcher";
@@ -37,6 +40,8 @@ interface RestaurantReviewsTabProps {
 	tabBar: React.ReactElement;
 	/** 「メニュー」のタブを表示している間の行。null のときは投稿を並べる */
 	rows?: readonly RestaurantListRow[] | null;
+	/** カードの行が多い店舗で、タブと 1 行目の間隔を詰める */
+	isDense?: boolean;
 	/** 投稿が無い店舗で、メニューを先に開くかが決まっていない間は true（空の表示を一瞬だけ出さない） */
 	isEmptyPending?: boolean;
 }
@@ -69,7 +74,7 @@ function ReviewsEmptyState() {
 		<View style={styles.container} testID="restaurant-reviews-empty">
 			<ImageOff size={28} color={colors.textTertiary} />
 			<Text style={styles.title}>{i18n.t("Restaurant.detail.reviews.empty.title")}</Text>
-			<Text style={styles.description}>{i18n.t("Restaurant.detail.reviews.empty.description")}</Text>
+			<BalancedText style={styles.description}>{i18n.t("Restaurant.detail.reviews.empty.description")}</BalancedText>
 		</View>
 	);
 }
@@ -85,13 +90,9 @@ function ReviewsErrorState({ onRetry }: { onRetry: () => void }) {
 	return (
 		<View style={styles.container} testID="restaurant-reviews-error">
 			<Text style={styles.title}>{i18n.t("Restaurant.detail.reviews.error.title")}</Text>
-			<TouchableOpacity
-				onPress={onRetry}
-				accessibilityRole="button"
-				style={styles.retry}
-				testID="restaurant-reviews-retry">
-				<Text style={styles.retryLabel}>{i18n.t("Common.retry")}</Text>
-			</TouchableOpacity>
+			<View style={styles.retry}>
+				<RetryButton onPress={onRetry} testID="restaurant-reviews-retry" />
+			</View>
 		</View>
 	);
 }
@@ -101,8 +102,8 @@ const createEmptyStyles = (c: Palette) =>
 		container: {
 			alignItems: "center",
 			justifyContent: "center",
-			paddingVertical: 40,
-			paddingHorizontal: 16,
+			paddingVertical: 48,
+			paddingHorizontal: 24,
 			gap: 8,
 		},
 		title: {
@@ -117,20 +118,7 @@ const createEmptyStyles = (c: Palette) =>
 			color: c.textSecondary,
 			textAlign: "center",
 		},
-		// 副 CTA なので灰（デザインガイドライン §1。この面に赤は置かない）
-		retry: {
-			marginTop: 4,
-			minHeight: 44,
-			justifyContent: "center",
-			paddingHorizontal: 20,
-			borderRadius: 12,
-			backgroundColor: c.surfaceMuted,
-		},
-		retryLabel: {
-			fontSize: 14,
-			fontWeight: "600",
-			color: c.textSecondaryStrong,
-		},
+		retry: { marginTop: 4 },
 	});
 
 /**
@@ -147,6 +135,7 @@ export function RestaurantReviewsTab({
 	tabBar,
 	rows: otherRows = null,
 	isEmptyPending = false,
+	isDense = false,
 }: RestaurantReviewsTabProps) {
 	const { colors } = useAppTheme();
 	// #454 【設計】画面用途キー "mapReviews" でストアからデータ取得
@@ -214,15 +203,15 @@ export function RestaurantReviewsTab({
 					onPress={() => handleItemPress(index, entry.dish_media.id)}>
 					<PrBadge sponsorship={entry.dish_media.sponsorship} style={styles.prBadge} />
 					<View style={styles.reviewCardOverlay}>
-						<Text style={styles.reviewCardTitle}>
+						<BalancedText style={styles.reviewCardTitle}>
 							{resolveDishCategoryLabel(entry.dish.categoryLabels, i18n.locale)}
-						</Text>
+						</BalancedText>
 						{/* #1667 0 件のときは何も描かない。判定は DishRating に閉じてある */}
 						<DishRating
 							averageRating={entry.dish.averageRating}
 							reviewCount={entry.dish.reviewCount}
-							containerStyle={styles.reviewCardRating}
 							countStyle={styles.reviewCardRatingText}
+							onMedia
 							testID="restaurant-review-card-rating"
 						/>
 					</View>
@@ -247,16 +236,15 @@ export function RestaurantReviewsTab({
 	 * タイルが現れる（取得できているのに «無い» と読ませる）。
 	 */
 	const postRows = useMemo((): RestaurantListRow[] => {
-		// index は API の並びのまま渡す。押した先のフィードが、同じ並びの何枚目かで開くため
-		const posts = ids.map((id, index) => ({ id, index })).filter(({ id }) => !isStorePhoto(id));
+		const posts = guestPosts(ids);
 		if (posts.length > 0) {
 			const rows: RestaurantListRow[] = [];
 			for (let start = 0; start < posts.length; start += COLUMNS) {
 				rows.push({
-					key: `posts-${posts[start]!.id}`,
+					key: `posts-${posts[start]!}`,
 					element: (
 						<View style={styles.reviewsRow}>
-							{posts.slice(start, start + COLUMNS).map(({ id, index }) => renderReviewItem(id, index))}
+							{posts.slice(start, start + COLUMNS).map((id, column) => renderReviewItem(id, start + column))}
 						</View>
 					),
 				});
@@ -273,10 +261,17 @@ export function RestaurantReviewsTab({
 		return [
 			{ key: "tabs", element: tabBar },
 			// タブと 1 行目の間隔。タブの側に付けると、上端に残っている間も余白が写真を隠す
-			...(first ? [{ key: first.key, element: <View style={styles.firstRow}>{first.element}</View> }] : []),
+			...(first
+				? [
+						{
+							key: first.key,
+							element: <View style={isDense ? styles.firstRowDense : styles.firstRow}>{first.element}</View>,
+						},
+					]
+				: []),
 			...rest,
 		];
-	}, [otherRows, postRows, tabBar]);
+	}, [otherRows, postRows, tabBar, isDense]);
 
 	// 下へ進んだ状態でタブを切り替えたら、切り替え先の先頭から見せる
 	const listRef = useRef<FlatList<RestaurantListRow>>(null);
@@ -324,6 +319,7 @@ const styles = StyleSheet.create({
 		paddingBottom: 24,
 	},
 	firstRow: { paddingTop: 24 },
+	firstRowDense: { paddingTop: 12 },
 	reviewsRow: {
 		flexDirection: "row",
 		gap: 1,
@@ -344,14 +340,11 @@ const styles = StyleSheet.create({
 		// 写真（ImageCard）の上に載る文字なのでテーマで振らない固定色
 		color: FixedColors.onMedia,
 		marginBottom: 4,
-	},
-	reviewCardRating: {
-		flexDirection: "row",
-		alignItems: "center",
+		...thumbnailTextShadow,
 	},
 	reviewCardRatingText: {
 		fontSize: 10,
 		color: FixedColors.onMedia,
-		marginLeft: 4,
+		...thumbnailTextShadow,
 	},
 });

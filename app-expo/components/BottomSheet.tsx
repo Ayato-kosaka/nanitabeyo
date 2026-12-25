@@ -1,10 +1,11 @@
 import { X } from "lucide-react-native";
 import React, { type ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useContentWidth } from "@/hooks/useContentWidth";
+import { BalancedText } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
 
 type Props = {
@@ -38,9 +39,9 @@ export function BottomSheet({ title, onClose, children, footer, testID }: Props)
 				/>
 				<View style={[styles.sheet, { width }]} testID={testID}>
 					<View style={styles.header}>
-						<Text style={styles.title} accessibilityRole="header">
+						<BalancedText style={styles.title} accessibilityRole="header">
 							{title}
-						</Text>
+						</BalancedText>
 						<TouchableOpacity
 							onPress={onClose}
 							hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

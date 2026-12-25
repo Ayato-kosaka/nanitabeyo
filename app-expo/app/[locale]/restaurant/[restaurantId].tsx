@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { View, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { Share2 } from "lucide-react-native";
 import { useLocalSearchParams, router } from "expo-router";
+import { LoadFailure, MissingBody } from "@/features/booking/components/BookingStates";
+import { isMissing } from "@/features/booking/lib/problem";
 import { SelectedRestaurantDetails } from "@/features/restaurant/components/SelectedRestaurantDetails";
 // #1666 営業時間などはこの画面が取ってきて渡す（表示コンポーネントは取りに行かない）
 import { useRestaurantOpeningHours } from "@/features/restaurant/hooks/useRestaurantOpeningHours";
@@ -47,7 +49,8 @@ export default function RestaurantDetailScreen() {
 	const { locale } = useLocale();
 
 	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<unknown>(null);
+	const [round, setRound] = useState(0);
 	const [restaurant, setRestaurant] = useState<RestaurantEntry | undefined>(undefined);
 	// #1666 営業時間。取れていない・持っていない店では null で、表示側が欄ごと出さない
 	const openingHours = useRestaurantOpeningHours(restaurantId);
@@ -133,6 +136,7 @@ export default function RestaurantDetailScreen() {
 		// キャッシュがない場合は最新情報を取得して更新
 		const fetchRestaurant = async () => {
 			setIsLoading(true);
+			setError(null);
 
 			try {
 				const response = await callBackend<Record<string, never>, GetRestaurantByIdResponse>(
@@ -152,8 +156,6 @@ export default function RestaurantDetailScreen() {
 				const { upsert } = useRestaurantStore.getState();
 				upsert(entry);
 				setRestaurant(entry);
-				setError(null);
-
 				logFrontendEvent({
 					event_name: "restaurant_detail_loaded",
 					error_level: "log",
@@ -161,8 +163,7 @@ export default function RestaurantDetailScreen() {
 				});
 			} catch (err) {
 				const errorMessage = err instanceof Error ? err.message : "Failed to load restaurant";
-				setError(errorMessage);
-				showSnackbar(i18n.t("Common.errors.unexpected"));
+				setError(err);
 
 				logFrontendEvent({
 					event_name: "restaurant_detail_load_error",
@@ -175,7 +176,7 @@ export default function RestaurantDetailScreen() {
 		};
 
 		fetchRestaurant();
-	}, [restaurantId, callBackend, showSnackbar, logFrontendEvent]);
+	}, [restaurantId, callBackend, logFrontendEvent, round]);
 
 	// #1386 【設計】ヘッダーは «データの分岐の外» に 1 つだけ置く。
 	//
@@ -214,10 +215,22 @@ export default function RestaurantDetailScreen() {
 				<View style={styles.loadingContainer}>
 					<LoadingIndicator size="large" />
 				</View>
-			) : /* #644 【設計】エラー表示（レストランが見つからない場合など） */
+			) : /* #2235 【設計】切断・混雑・障害では、その場で読み込み直せるようにする。「見つかりません」は、店舗が無いときだけ */
 			error && !restaurant ? (
 				<View style={styles.errorContainer}>
-					<Text style={styles.errorText}>{i18n.t("Common.errors.notFound")}</Text>
+					{isMissing(error) ? (
+						<MissingBody
+							message={i18n.t("Booking.storeNotFoundTitle")}
+							onBack={handleBack}
+							testID="restaurant-detail-missing"
+						/>
+					) : (
+						<LoadFailure
+							error={error}
+							onRetry={() => setRound((count) => count + 1)}
+							testID="restaurant-detail-error"
+						/>
+					)}
 				</View>
 			) : restaurant ? (
 				<SelectedRestaurantDetails
@@ -247,12 +260,6 @@ const createStyles = (c: Palette) =>
 		errorContainer: {
 			flex: 1,
 			justifyContent: "center",
-			alignItems: "center",
 			padding: 16,
-		},
-		errorText: {
-			fontSize: 16,
-			color: c.textMuted,
-			textAlign: "center",
 		},
 	});

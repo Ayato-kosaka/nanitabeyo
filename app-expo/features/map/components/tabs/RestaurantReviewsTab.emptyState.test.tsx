@@ -136,7 +136,7 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 		expect(exists(renderer, "restaurant-reviews-empty")).toBe(false);
 	});
 
-	it("⚠️ 店舗が登録した写真は並べない。押したときに渡す位置は、API の並びのまま（#2235）", () => {
+	it("⚠️ 店舗が登録した写真は並べない。押したときに渡す位置は、除いた後の並びで数える（#2235）", () => {
 		const entryOf = (id: string, isStorePhoto: boolean) => ({
 			dish: { categoryLabels: {}, averageRating: 0, reviewCount: 0 },
 			dish_media: { id, isStorePhoto, thumbnailImageUrl: `https://cdn/${id}`, sponsorship: null },
@@ -147,7 +147,8 @@ describe("RestaurantReviewsTab の空の面（#1264）", () => {
 		const tiles = render({ onItemPress }).root.findAll((node) => node.props?.testID === "restaurant-review-tile");
 		expect(tiles).toHaveLength(1);
 		tiles[0]!.props.onPress();
-		expect(onItemPress).toHaveBeenCalledWith(1, "p1");
+		// 押した先の全画面の表示も、同じ規則で除いて並べる（guestPosts）。位置が 1 つでもずれると、別の投稿が開く
+		expect(onItemPress).toHaveBeenCalledWith(0, "p1");
 
 		mockStoreState = { ids: ["s1"], isLoading: false, hasFetchedInitial: true, error: null };
 		expect(exists(render(), "restaurant-reviews-empty")).toBe(true);

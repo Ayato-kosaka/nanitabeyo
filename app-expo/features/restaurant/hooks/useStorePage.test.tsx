@@ -30,9 +30,10 @@ const profileOf = (over: Partial<GetRestaurantProfileResponse>) => ({
 });
 /** API ごとの返事。予約とクーポンのほかは、どれも «まだ何も登録していない店舗» */
 const answer = (state: string) => (endpoint: string) => {
-	if (endpoint.endsWith("/booking")) return Promise.resolve({ state });
+	if (endpoint.endsWith("/booking")) return Promise.resolve({ state, timeZone: "Asia/Seoul" });
 	if (endpoint.endsWith("/menus")) return Promise.resolve({ menus: [], updatedMs: null });
-	if (endpoint.endsWith("/coupons")) return Promise.resolve({ items: [{ id: "c1" }] });
+	if (endpoint.endsWith("/coupons"))
+		return Promise.resolve({ items: [{ id: "c1", validFrom: "2026-01-01", validUntil: "2026-12-31" }] });
 	if (endpoint.endsWith("/photos")) return Promise.resolve({ cover: { id: "p0" }, photos: [{ id: "p1" }] });
 	return Promise.resolve([]);
 };
@@ -62,6 +63,7 @@ describe("#2235 店舗詳細に加える内容", () => {
 		await settle();
 		expect(result.current?.isSettled).toBe(true);
 		expect(result.current?.coupons).toHaveLength(1);
+		expect(result.current?.timeZone).toBe("Asia/Seoul");
 		act(() => result.current?.onReserve?.());
 		expect(mockPush).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -69,6 +71,9 @@ describe("#2235 店舗詳細に加える内容", () => {
 				params: expect.objectContaining({ restaurantId: RESTAURANT, post }),
 			}),
 		);
+		// 特典から進んだ場合は、その特典を選んだ状態で予約を始める
+		act(() => result.current?.onReserve?.("c1"));
+		expect(mockPush.mock.lastCall[0].params).toMatchObject({ restaurantId: RESTAURANT, coupon: "c1" });
 	});
 
 	it("写真は代表写真を先頭にし、押した位置から開く", async () => {
@@ -94,10 +99,18 @@ describe("#2235 店舗詳細に加える内容", () => {
 		},
 	);
 
-	it("API が応答しなくても、店舗詳細はこれまでどおり使える", async () => {
+	it("通信に失敗しても、店舗詳細はこれまでどおり使える。「予約する」は残し、次の画面で案内する", async () => {
 		mockCallBackend.mockRejectedValue(new Error("down"));
 		const result = renderHook(() => useStorePage(RESTAURANT, profileOf({})));
 		await settle();
-		expect(result.current).toMatchObject({ onReserve: null, coupons: [], menus: null, photos: [], isSettled: true });
+		expect(result.current).toMatchObject({ coupons: [], menus: null, photos: [], timeZone: null, isSettled: true });
+		expect(result.current?.onReserve).toEqual(expect.any(Function));
+	});
+
+	it("予約の窓口が無い店舗（404）では、「予約する」を表示しない", async () => {
+		mockCallBackend.mockRejectedValue(Object.assign(new Error("NOT_FOUND"), { status: 404 }));
+		const result = renderHook(() => useStorePage(RESTAURANT, profileOf({})));
+		await settle();
+		expect(result.current?.onReserve).toBeNull();
 	});
 });

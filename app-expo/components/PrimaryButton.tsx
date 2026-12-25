@@ -1,8 +1,10 @@
-import React, { memo, ReactElement, useCallback } from "react";
+import React, { memo, ReactElement, useCallback, useState } from "react";
 import {
 	ActivityIndicator,
 	ColorValue,
 	GestureResponderEvent,
+	LayoutChangeEvent,
+	Platform,
 	Pressable,
 	PressableStateCallbackType,
 	StyleProp,
@@ -51,11 +53,15 @@ export interface PrimaryButtonProps {
 	contentStyle?: StyleProp<ViewStyle>;
 	/** テキストスタイル追加 */
 	labelStyle?: StyleProp<TextStyle>;
+	/** 幅の狭い所に置くボタン。文字を 1 行に収め、入りきらない場合は 0.75 倍まで縮める */
+	isLabelFitted?: boolean;
 	/** testID / a11y */
 	testID?: string;
 	/** アクセシビリティラベル */
 	accessibilityLabel?: string;
 }
+
+const MIN_LABEL_SCALE = 0.75;
 
 const PrimaryButtonComponent: React.FC<PrimaryButtonProps> = ({
 	label,
@@ -71,6 +77,7 @@ const PrimaryButtonComponent: React.FC<PrimaryButtonProps> = ({
 	style,
 	contentStyle,
 	labelStyle,
+	isLabelFitted = false,
 	testID,
 	accessibilityLabel,
 }) => {
@@ -90,6 +97,16 @@ const PrimaryButtonComponent: React.FC<PrimaryButtonProps> = ({
 		},
 		[onPress, isDisabled, lightImpact],
 	);
+
+	// web には文字を自動で縮める機能が無いため、はみ出した幅から倍率を求める
+	const [webFontScale, setWebFontScale] = useState(1);
+	const fitLabelOnWeb = ({ nativeEvent }: LayoutChangeEvent) => {
+		const { scrollWidth, clientWidth } = (nativeEvent as unknown as { target: HTMLElement }).target;
+		if (scrollWidth > clientWidth) {
+			setWebFontScale((scale) => Math.max(MIN_LABEL_SCALE, scale * (clientWidth / scrollWidth) - 0.01));
+		}
+	};
+	const webFontSize = webFontScale < 1 ? { fontSize: styles.label.fontSize * webFontScale } : null;
 
 	const getWrapperStyle = useCallback(
 		({ pressed }: PressableStateCallbackType) => [
@@ -145,7 +162,14 @@ const PrimaryButtonComponent: React.FC<PrimaryButtonProps> = ({
 			<LinearGradient colors={colors} style={[styles.gradient, { borderRadius }, contentStyle]}>
 				<>
 					{renderLoading() ?? icon}
-					<Text style={[styles.label, labelStyle]}>{label}</Text>
+					<Text
+						style={[styles.label, isLabelFitted && styles.labelFitted, labelStyle, webFontSize]}
+						{...(isLabelFitted
+							? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: MIN_LABEL_SCALE }
+							: undefined)}
+						onLayout={isLabelFitted && Platform.OS === "web" ? fitLabelOnWeb : undefined}>
+						{label}
+					</Text>
 				</>
 			</LinearGradient>
 		</Pressable>
@@ -192,4 +216,5 @@ const styles = StyleSheet.create({
 		color: FixedColors.onFilled,
 		letterSpacing: 0.5,
 	},
+	labelFitted: { flexShrink: 1 },
 });

@@ -9,6 +9,8 @@
 
 （ ）は、店舗がその内容を登録しているときだけ加わる（`features/restaurant/storePage.ts`）。
 登録の無い店舗では、見出し・線・「準備中」のいずれも表示しない。
+登録のある店舗でも、カードに加えるのは高さ 40 の行だけにする（特典 1 行・営業時間 1 行・店舗情報 1 行）。
+特典の 2 件目以降と曜日別の営業時間は、押した後に表示する。
 
 ⚠️ 表示してはいけないもの
 - 店内・外観の写真を先頭に大きく置くこと（料理のアプリである。必要な利用者は「店舗情報」から見る）
@@ -63,6 +65,7 @@ import type { StorePage } from "@/features/restaurant/storePage";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
+import { BalancedText } from "@/components/BalancedText";
 import { getGoogleMapsLink } from "@/lib/googlePlaces";
 import i18n from "@/lib/i18n";
 import { openExternalUrl } from "@/lib/openExternalUrl";
@@ -85,9 +88,6 @@ type SelectedRestaurantDetailsProps = {
 
 type TabName = "posts" | "menu";
 type Sheet = { kind: "coupons" | "info" | "report" } | { kind: "item"; item: PublicMenuItem };
-
-/** カードに表示する特典の数。残りは、押して開く一覧に並べる */
-const SHOWN_COUPONS = 2;
 
 export function SelectedRestaurantDetails({
 	restaurantEntry,
@@ -242,7 +242,8 @@ export function SelectedRestaurantDetails({
 		restaurant.imageUrls?.md;
 
 	const isClosed = profile?.isClosed === true;
-	const menus = isClosed ? null : (store?.menus ?? null);
+	const page = isClosed ? null : store;
+	const menus = page?.menus ?? null;
 	const isMenuShown = hasItems(menus);
 	// 押すまでは「みんなの投稿」。投稿が 1 件も無く、料理の写真がメニューにある店舗だけ、メニューを先に開く
 	const [chosenTab, setChosenTab] = useState<TabName | null>(null);
@@ -257,8 +258,9 @@ export function SelectedRestaurantDetails({
 		[tab, menus, menuId, openSheet],
 	);
 
-	const coupons = isClosed ? [] : (store?.coupons ?? []);
-	const handleReserve = isClosed ? null : (store?.onReserve ?? null);
+	const coupons = page?.coupons ?? [];
+	const handleReserve = page?.onReserve ?? null;
+	const hoursNode = <RestaurantOpeningHours hours={openingHours} isCompact={page !== null} timeZone={page?.timeZone} />;
 
 	const header = (
 		<Card>
@@ -272,14 +274,14 @@ export function SelectedRestaurantDetails({
 					accessibilityLabel={restaurant.name}
 				/>
 				<View style={styles.restaurantDetails}>
-					<Text {...localeTextProps(locale, styles.restaurantName)} testID="restaurant-detail-name">
+					<BalancedText {...localeTextProps(locale, styles.restaurantName)} testID="restaurant-detail-name">
 						{restaurant.name}
-					</Text>
+					</BalancedText>
 					{/* #1667【オーナー確定】レビュー 0 件のときは何も出さない（«未評価» とも書かない） */}
 					{meta.reviewCount > 0 && (
 						<View style={styles.ratingContainer}>
 							{/* 星は左から塗る絵なので、右から左の言語でも向きを変えない */}
-							<View {...withWritingDirection("ltr")}>
+							<View {...withWritingDirection("ltr", styles.stars)}>
 								<Stars rating={meta.averageRating} />
 							</View>
 							<Text testID="restaurant-detail-rating-value" style={styles.ratingText}>
@@ -297,6 +299,8 @@ export function SelectedRestaurantDetails({
 						label={i18n.t("Restaurant.detail.openInGoogleMaps")}
 						icon={<MapPin size={20} color={colors.brand} />}
 						labelStyle={{ color: colors.brand }}
+						isLabelFitted
+						contentStyle={styles.mapButton}
 						colors={[colors.brandTint, colors.brandTint]}
 						shadowColor="transparent"
 						borderRadius={8}
@@ -304,26 +308,24 @@ export function SelectedRestaurantDetails({
 				</View>
 			</View>
 
-			{/* #2235 特典は、受け取れる内容そのものを書く。条件は押して開く */}
-			{coupons.length > 0 ? (
-				<View style={styles.benefits}>
-					{coupons.slice(0, SHOWN_COUPONS).map((coupon) => (
+			{isClosed ? (
+				<RestaurantClosedNotice />
+			) : page ? (
+				<View style={styles.rows}>
+					{/* #2235 特典は、受け取れる内容そのものを書く。条件と 2 件目以降は押して開く */}
+					{coupons[0] ? (
 						<CardRow
-							key={coupon.id}
 							icon={Gift}
-							label={couponHeadline(coupon, format)}
+							label={couponHeadline(coupons[0], format)}
+							note={
+								coupons.length > 1 ? i18n.t("Restaurant.detail.moreBenefits", { n: coupons.length - 1 }) : undefined
+							}
 							hint={i18n.t("Restaurant.detail.conditions")}
 							onPress={() => openSheet({ kind: "coupons" })}
 							testID="restaurant-detail-benefit"
 						/>
-					))}
-				</View>
-			) : null}
-
-			{isClosed ? <RestaurantClosedNotice /> : <RestaurantOpeningHours hours={openingHours} />}
-
-			{store && !isClosed ? (
-				<View style={styles.info}>
+					) : null}
+					{hoursNode}
 					<CardRow
 						icon={Store}
 						label={i18n.t("Restaurant.detail.info.title")}
@@ -331,11 +333,13 @@ export function SelectedRestaurantDetails({
 						testID="restaurant-detail-info"
 					/>
 				</View>
-			) : null}
+			) : (
+				hoursNode
+			)}
 
 			{/* #1933 押せることが分かるように、アイコン・下線・44 の高さで示す。
 			    #2235 店舗情報の行がある店舗では、その中に置く（料理の投稿を最初の画面に収める） */}
-			{store && !isClosed ? null : (
+			{page ? null : (
 				<TouchableOpacity
 					style={styles.reportEntry}
 					onPress={() => openSheet({ kind: "report" })}
@@ -359,13 +363,14 @@ export function SelectedRestaurantDetails({
 				tabBar={<TabBar tabs={isMenuShown ? ["posts", "menu"] : ["posts"]} active={tab} onTab={setChosenTab} />}
 				rows={rows}
 				isEmptyPending={store !== null && !store.isSettled}
+				isDense={page !== null}
 			/>
 			{handleReserve ? (
 				<View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]} testID="restaurant-detail-footer">
 					<PrimaryButton
 						label={i18n.t("Booking.bookTitle")}
 						icon={<CalendarCheck size={20} color={colors.ctaLabel} />}
-						onPress={handleReserve}
+						onPress={() => handleReserve()}
 						colors={[colors.ctaBackground, colors.ctaBackground]}
 						labelStyle={{ color: colors.ctaLabel }}
 						testID="restaurant-detail-reserve-button"
@@ -388,9 +393,19 @@ export function SelectedRestaurantDetails({
 					testID="restaurant-detail-coupons-sheet">
 					<View style={styles.sheetBody}>
 						{coupons.map((coupon) => (
-							<CouponCard key={coupon.id} coupon={coupon} />
+							<CouponCard
+								key={coupon.id}
+								coupon={coupon}
+								onBook={
+									handleReserve
+										? () => {
+												closeSheet();
+												handleReserve(coupon.id);
+											}
+										: undefined
+								}
+							/>
 						))}
-						<Text {...localeTextProps(locale, styles.sheetNote)}>{i18n.t("Booking.coupon.how")}</Text>
 					</View>
 				</BottomSheet>
 			) : null}
@@ -421,12 +436,15 @@ export function SelectedRestaurantDetails({
 function CardRow({
 	icon: Icon,
 	label,
+	note,
 	hint,
 	onPress,
 	testID,
 }: {
 	icon: LucideIcon;
 	label: string;
+	/** 右端に添える補足 */
+	note?: string;
 	hint?: string;
 	onPress: () => void;
 	testID: string;
@@ -438,10 +456,13 @@ function CardRow({
 			style={({ pressed }) => [styles.cardRow, pressed && styles.pressed]}
 			onPress={onPress}
 			accessibilityRole="button"
-			accessibilityLabel={hint ? `${label} ${hint}` : label}
+			accessibilityLabel={[label, note, hint].filter(Boolean).join(" ")}
 			testID={testID}>
 			<Icon size={16} color={colors.textSecondary} />
-			<Text {...localeTextProps(i18n.locale, styles.cardRowLabel)}>{label}</Text>
+			<Text {...localeTextProps(i18n.locale, styles.cardRowLabel)} numberOfLines={1}>
+				{label}
+			</Text>
+			{note ? <Text style={styles.cardRowNote}>{note}</Text> : null}
 			<ForwardIcon size={16} color={colors.textSecondary} />
 		</Pressable>
 	);
@@ -500,6 +521,7 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			marginBottom: 4,
 		},
+		stars: { marginEnd: 8 },
 		ratingText: {
 			fontSize: 14,
 			fontWeight: "600",
@@ -510,11 +532,14 @@ const createStyles = (c: Palette) =>
 			fontSize: 12,
 			color: c.textMuted,
 		},
-		benefits: { marginTop: 8, marginBottom: -12 },
-		info: { marginTop: 4, marginBottom: -8 },
+		// 幅 360 の端末でも「Google マップで開く」を 1 行に収める
+		mapButton: { gap: 8, paddingHorizontal: 12 },
+		// カードの内側の余白と、行の高さ 40 が持つ余白が重なるため、上下を詰める
+		rows: { marginTop: 4, marginBottom: -10 },
 		cardRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 },
 		pressed: { opacity: 0.6 },
 		cardRowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "700", color: c.textStrong },
+		cardRowNote: { fontSize: 12, color: c.textSecondary },
 		// #1933 誤りの報告。minHeight 44 はタップ領域の下限（#1671 で «押せない» を実機で確認している）
 		reportEntry: {
 			flexDirection: "row",
@@ -553,5 +578,4 @@ const createStyles = (c: Palette) =>
 		},
 		bar: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface },
 		sheetBody: { paddingHorizontal: 16, gap: 12 },
-		sheetNote: { fontSize: 13, lineHeight: 20, color: c.textSecondary },
 	});

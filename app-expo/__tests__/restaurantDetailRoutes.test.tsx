@@ -266,6 +266,8 @@ describe("#1388 店詳細ルートのヘッダーは取得結果に依存しな�
 	 * `deep: false` は「一致したノードの中はもう探さない」の意。react-test-renderer は
 	 * 合成コンポーネントと host の両方を辿るので、これを付けないと同じ 1 個の Text が 2 件に見える
 	 */
+	const count = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
+		tree.root.findAll((node) => node.props?.testID === testID, { deep: false }).length;
 	const expectHeader = (tree: TestRenderer.ReactTestRenderer) => {
 		expect(
 			tree.root.findAll((node) => node.props?.testID === "restaurant-detail-screen-title", { deep: false }),
@@ -283,9 +285,36 @@ describe("#1388 店詳細ルートのヘッダーは取得結果に依存しな�
 
 	// 存在しない id での直リンク着地。e2e-mobile が実際に踏む経路
 	it("取得に失敗したとき（404 直リンク）", async () => {
-		mockCallBackend.mockRejectedValue(new Error("not found"));
+		mockCallBackend.mockRejectedValue(Object.assign(new Error("not found"), { status: 404 }));
 
-		expectHeader(await render(<RestaurantDetailScreen />));
+		const tree = await render(<RestaurantDetailScreen />);
+		expectHeader(tree);
+		expect(count(tree, "restaurant-detail-missing")).toBe(1);
+		expect(count(tree, "restaurant-detail-error-retry")).toBe(0);
+	});
+
+	/*
+	#2235 切断・混雑・障害でも「見つかりません」と案内していたため、利用者は店舗が無くなったと受け取り、
+	読み込み直す操作も無かった。店舗が無いとき（404）だけ「見つかりません」にする。
+	*/
+	it.each([
+		["切断", Object.assign(new Error("network"), { code: "network_error" })],
+		["混雑", Object.assign(new Error("busy"), { status: 429 })],
+		["障害", Object.assign(new Error("down"), { status: 503 })],
+	])("%sのときは再試行を表示し、押すと読み込み直す", async (_name, error) => {
+		mockCallBackend.mockRejectedValue(error);
+		const tree = await render(<RestaurantDetailScreen />);
+		expectHeader(tree);
+		expect(count(tree, "restaurant-detail-missing")).toBe(0);
+
+		mockCallBackend.mockResolvedValue({ restaurant: restaurantEntry.restaurant, meta: restaurantEntry.meta });
+		await act(async () => {
+			tree.root
+				.find((node) => node.props?.testID === "restaurant-detail-error-retry" && node.props?.onPress)
+				.props.onPress();
+		});
+		expect(count(tree, "restaurant-detail-error-retry")).toBe(0);
+		expect(count(tree, "restaurant-detail-name")).toBe(1);
 	});
 
 	it("取得中のとき", async () => {

@@ -4,6 +4,9 @@ import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { useBookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useLoad } from "@/features/booking/hooks/useLoad";
+import { sortCoupons } from "@/features/booking/lib/coupon";
+import { useBookingFormat } from "@/features/booking/lib/format";
+import { isNotFound } from "@/features/booking/lib/problem";
 import type { RestaurantProfileState } from "@/features/restaurant/hooks/useRestaurantProfile";
 import type { StorePage } from "@/features/restaurant/storePage";
 import { useAPICall } from "@/hooks/useAPICall";
@@ -38,6 +41,8 @@ export function useStorePageApi() {
 }
 
 const NONE: readonly never[] = [];
+/** 受付の状況を取得できず、店舗のタイムゾーンが分からない場合に使う */
+const DEFAULT_ZONE = "Asia/Tokyo";
 
 /**
  * 店舗詳細に加える内容。
@@ -65,7 +70,17 @@ export function useStorePage(
 	const photos = useLoad(id, (signal) => api.photos(id!, signal));
 	const news = useLoad(id, (signal) => api.news(id!, signal));
 	const coupons = useLoad(id, (signal) => api.coupons(id!, signal));
-	const isOpen = booking.data?.state === "open";
+	const format = useBookingFormat();
+	const reception = booking.data?.state === "open" || booking.data?.state === "paused" ? booking.data : null;
+	const timeZone = reception?.timeZone ?? null;
+	// 受付の状況を取得できない間も「予約する」を残す。受け付けていない場合は、次の画面で案内する
+	const canReserve = booking.data
+		? booking.data.state === "open"
+		: booking.error !== null && !isNotFound(booking.error);
+	const sortedCoupons = useMemo(
+		() => (coupons.data ? sortCoupons(coupons.data, format.split(Date.now(), timeZone ?? DEFAULT_ZONE).date) : NONE),
+		[coupons.data, format, timeZone],
+	);
 	const isMenuSettled = isSettled && !menus.isLoading;
 
 	return useMemo((): StorePage | null => {
@@ -80,17 +95,18 @@ export function useStorePage(
 			});
 		};
 		return {
-			onReserve: isOpen
-				? () => {
+			onReserve: canReserve
+				? (couponId) => {
 						log("reserve");
 						router.push({
 							pathname: "/[locale]/restaurant/[restaurantId]/reserve",
-							params: { ...params, post: fromPostId ?? undefined },
+							params: { ...params, post: fromPostId ?? undefined, coupon: couponId },
 						});
 					}
 				: null,
 			// クーポンは予約の手続きで選ぶ。予約を受け付けていない間は表示しない
-			coupons: (isOpen && coupons.data) || NONE,
+			coupons: canReserve ? sortedCoupons : NONE,
+			timeZone,
 			menus: menus.data,
 			news: news.data ?? NONE,
 			photos: photos.data ?? NONE,
@@ -107,12 +123,13 @@ export function useStorePage(
 		id,
 		locale,
 		fromPostId,
-		isOpen,
+		canReserve,
+		timeZone,
+		sortedCoupons,
 		isMenuSettled,
 		menus.data,
 		photos.data,
 		news.data,
-		coupons.data,
 		lightImpact,
 		logFrontendEvent,
 		router,

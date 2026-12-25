@@ -8,3 +8,6 @@ import { selectEntryByMediaId, useDishMediaEntriesStore } from "@/stores/useDish
  */
 export const isStorePhoto = (dishMediaId: string): boolean =>
 	selectEntryByMediaId(dishMediaId)(useDishMediaEntriesStore.getState())?.dish_media.isStorePhoto === true;
+
+/** 「みんなの投稿」に並べる投稿。格子と、押した先の全画面の表示で同じ並び（同じ位置）になるように、どちらもこれを使う */
+export const guestPosts = (dishMediaIds: string[]): string[] => dishMediaIds.filter((id) => !isStorePhoto(id));

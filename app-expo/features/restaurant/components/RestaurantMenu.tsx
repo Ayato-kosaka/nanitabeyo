@@ -3,6 +3,7 @@ import type { MenuKind, PublicMenuItem } from "@shared/domain/menu";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ImageCard } from "@/components/ImageCardGrid";
+import { thumbnailTextShadow } from "@/constants/mediaStyles";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useBookingFormat } from "@/features/booking/lib/format";
@@ -10,6 +11,7 @@ import type { RestaurantListRow } from "@/features/map/components/tabs/Restauran
 import { menuPriceText, photosOf, picturedOf } from "@/features/restaurant/lib/menuView";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import { SelectableChip } from "@/features/search/components/SelectableChip";
+import { BalancedText } from "@/components/BalancedText";
 import i18n from "@/lib/i18n";
 
 const COLUMNS = 3;
@@ -85,6 +87,7 @@ function MenuChips({
 		<ScrollView
 			horizontal
 			showsHorizontalScrollIndicator={false}
+			style={styles.chipRow}
 			contentContainerStyle={styles.chips}
 			accessibilityRole="radiogroup">
 			{menus.map((menu) => (
@@ -102,17 +105,22 @@ function MenuChips({
 
 function MenuTile({ item, onPress }: { item: PublicMenuItem; onPress: () => void }) {
 	const format = useBookingFormat();
-	const price = item.isSoldOut ? i18n.t("Restaurant.detail.menu.soldOut") : menuPriceText(item, format);
+	const soldOut = item.isSoldOut ? i18n.t("Restaurant.detail.menu.soldOut") : null;
+	const price = menuPriceText(item, format);
 	return (
 		<ImageCard
-			item={{ id: item.id, imageUrl: photosOf(item)[0]!.thumbnailUrl, title: `${item.name} ${price}` }}
+			item={{ id: item.id, imageUrl: photosOf(item)[0]!.thumbnailUrl, title: `${item.name} ${soldOut ?? price}` }}
 			onPress={onPress}
 			testID="restaurant-menu-tile">
-			{item.isSoldOut ? <View style={styles.soldOut} /> : null}
+			{soldOut ? (
+				<View style={styles.soldOut}>
+					<Text style={styles.soldOutText}>{soldOut}</Text>
+				</View>
+			) : null}
 			<View style={styles.overlay}>
-				<Text {...localeTextProps(i18n.locale, styles.tileName)} numberOfLines={2}>
+				<BalancedText {...localeTextProps(i18n.locale, styles.tileName)} numberOfLines={2}>
 					{item.name}
-				</Text>
+				</BalancedText>
 				<Text {...localeTextProps(i18n.locale, styles.tilePrice)} numberOfLines={1}>
 					{price}
 				</Text>
@@ -178,26 +186,38 @@ function MenuNote({ until, items }: { until: string | null; items: readonly Publ
 
 // 写真の上に重ねる文字は、テーマで変えない固定の色（「みんなの投稿」の格子と同じ）
 const styles = StyleSheet.create({
-	chips: { gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+	// 上の余白は、選択中のチェック（枠の外へ 6 はみ出す）が切れないため。タブの線から 16、格子まで 12 になる
+	chipRow: { marginTop: -2 },
+	chips: { gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
 	photoRow: { flexDirection: "row", gap: 1, paddingHorizontal: 16 },
-	soldOut: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0, 0, 0, 0.45)" },
+	soldOut: {
+		...StyleSheet.absoluteFillObject,
+		alignItems: "center",
+		justifyContent: "center",
+		padding: 8,
+		backgroundColor: "rgba(0, 0, 0, 0.45)",
+	},
+	soldOutText: {
+		fontSize: 12,
+		lineHeight: 16,
+		fontWeight: "700",
+		textAlign: "center",
+		color: FixedColors.onMedia,
+		...thumbnailTextShadow,
+	},
 	overlay: { position: "absolute", bottom: 8, left: 8, right: 8, gap: 2 },
 	tileName: {
 		fontSize: 12,
 		lineHeight: 16,
 		fontWeight: "600",
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.6)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 3,
+		...thumbnailTextShadow,
 	},
 	tilePrice: {
 		fontSize: 12,
 		lineHeight: 16,
 		color: FixedColors.onMedia,
-		textShadowColor: "rgba(0, 0, 0, 0.6)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 3,
+		...thumbnailTextShadow,
 	},
 	note: { paddingHorizontal: 16, paddingTop: 16, gap: 2 },
 });
