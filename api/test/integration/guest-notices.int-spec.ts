@@ -9,6 +9,7 @@ import type { MessageList } from '@shared/contracts/messaging';
 import { addDays } from '@shared/domain/serviceDate';
 import type { QueryNotificationsResponse } from '@shared/v1/res';
 import { OutboxDispatcher } from '../../src/core/ledger';
+import { GuestCallRequests } from '../../src/v1/business/messaging/guest-call-requests';
 import { MessageComposer } from '../../src/v1/business/messaging/message-composer';
 import { MessageSender } from '../../src/v1/business/messaging/message-sender';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
@@ -345,18 +346,22 @@ describe('#2267 電話で連絡する予約', () => {
       const { messageKind, reason } = payload as Record<string, string>;
       return `${messageKind}:${reason}`;
     });
-  const messagesOf = async (reservationId: string) =>
+  const listOf = async (query: string) =>
     (
       await store.manager.call<MessageList>(
         'get',
-        store.path(`/messages?reservationId=${reservationId}`),
+        store.path(`/messages${query}`),
       )
-    ).data.items.map(({ kind, status, error, isToldInApp }) => ({
-      kind,
-      status,
-      error,
-      isToldInApp,
-    }));
+    ).data;
+  const messagesOf = async (reservationId: string) =>
+    (await listOf(`?reservationId=${reservationId}`)).items.map(
+      ({ kind, status, error, isToldInApp }) => ({
+        kind,
+        status,
+        error,
+        isToldInApp,
+      }),
+    );
   /** メールアドレスが必須になる前に登録された予約 */
   const withoutEmail = async (call: Caller, extra: object = {}) => {
     const made = await book(call, { email: 'hanako@example.com', ...extra });
@@ -465,6 +470,9 @@ describe('#2267 電話で連絡する予約', () => {
       store.path(`/reservations/${id}`),
     );
     expect(detail.data.messages[0]).toMatchObject({ isToldInApp: true });
+    expect(await listOf(`?reservationId=${id}`)).toMatchObject({
+      isAppGuest: true,
+    });
     // 匿名の利用者には、アプリ内通知が届かない
     const anonymous = await appGuest({ isAnonymous: true });
     const other = await book(anonymous.call, {
@@ -475,6 +483,193 @@ describe('#2267 電話で連絡する予約', () => {
     expect(await messagesOf(other.id)).toEqual([
       { kind: 'confirmed', status: 'sent', error: null, isToldInApp: false },
     ]);
+    expect(await listOf(`?reservationId=${other.id}`)).toMatchObject({
+      isAppGuest: false,
+    });
+    expect(await listOf('')).not.toHaveProperty('isAppGuest');
+  });
+
+  it('送信の記録の «未達» には、アプリ内で知らせた通知を含めない。続きを読んでも、抜けと重なりが無い', async () => {
+    const member = await appGuest();
+    const told = await book(member.call);
+    const { call } = await appGuest({ isAnonymous: true });
+    const ids: string[] = [];
+    for (const hour of [19, 20]) {
+      ids.push((await withoutEmail(call, { startMs: store.at(hour) })).id);
+    }
+    await settle();
+    for (const id of [ids[0], told.id, ids[1]]) {
+      await staffDo({ type: 'reservation.action', id, action: 'cancel' });
+      await settle();
+    }
+    const seen: string[] = [];
+    for (let cursor = ''; ; ) {
+      const page = await listOf(
+        `?status=bounced,failed,skipped&limit=1${cursor && `&cursor=${cursor}`}`,
+      );
+      seen.push(
+        ...page.items.map((row) => `${row.kind}:${row.reservation?.id}`),
+      );
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect(seen.filter((one) => one.startsWith('cancelled'))).toEqual([
+      `cancelled:${ids[1]}`,
+      `cancelled:${ids[0]}`,
+    ]);
+    expect(seen).toHaveLength(new Set(seen).size);
+    expect(seen.some((one) => one.endsWith(told.id))).toBe(false);
+    // 絞り込まない一覧と、その予約の一覧には残る
+    expect(
+      (await listOf('')).items.map((row) => row.reservation?.id),
+    ).toContain(told.id);
+  });
+
+  it('案件の登録に失敗した場合は、通知の記録ごとやり直し、案件を登録する', async () => {
+    await api.db.store_settings.update({
+      where: { store_id: store.storeId },
+      data: { waitlist_enabled: true },
+    });
+    const { call } = await appGuest({ isAnonymous: true });
+    const { id } = await withoutEmail(call);
+    await settle();
+    const add = jest.spyOn(api.get(GuestCallRequests), 'add');
+    const failOnce = () => add.mockRejectedValueOnce(new Error('接続が切れた'));
+
+    failOnce();
+    await staffDo({ type: 'reservation.action', id, action: 'cancel' });
+    await settle();
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(await callsOf(id)).toEqual(['cancelled:no_contact']);
+    expect((await messagesOf(id)).map(({ kind }) => kind)).toEqual([
+      'cancelled',
+      'confirmed',
+    ]);
+
+    const waitingId = randomUUID();
+    const joined = await call<GuestWait>(
+      'post',
+      `/v1/restaurants/${restaurantId}/booking/waitlist`,
+      {
+        id: waitingId,
+        date: DATE,
+        fromMinute: 1080,
+        toMinute: 1200,
+        partySize: 2,
+        ...contact(),
+        email: 'hanako@example.com',
+      },
+    );
+    expect(joined.status).toBe(201);
+    await api.db.waitlist.update({
+      where: { id: waitingId },
+      data: { guest_email: null },
+    });
+    failOnce();
+    await staffDo({ type: 'waitlist.notify', id: waitingId });
+    // 失敗だけの回では処理が止まる（送った件数が 0）ため、もう一度進める
+    await settle();
+    await settle();
+    expect(
+      await api.db.inbox_items.findMany({
+        where: {
+          store_id: store.storeId,
+          payload: { path: ['messageKind'], equals: 'waitlist_open' },
+        },
+        select: { payload: true },
+      }),
+    ).toMatchObject([{ payload: { waitlistIds: [waitingId] } }]);
+  });
+
+  describe('空席の案内を承諾した予約', () => {
+    /** 空席待ちに登録したお客様へ、店舗が席を案内する。承諾するのは acceptBy */
+    const acceptOffer = async (
+      joinBy: Caller,
+      acceptBy: Caller,
+      { isEmailRemoved = false } = {},
+    ) => {
+      await api.db.store_settings.update({
+        where: { store_id: store.storeId },
+        data: { waitlist_enabled: true },
+      });
+      const id = randomUUID();
+      const joined = await joinBy<GuestWait>(
+        'post',
+        `/v1/restaurants/${restaurantId}/booking/waitlist`,
+        {
+          id,
+          date: DATE,
+          fromMinute: 1080,
+          toMinute: 1200,
+          partySize: 2,
+          ...contact(),
+          email: isEmailRemoved ? 'hanako@example.com' : undefined,
+        },
+      );
+      expect(joined.status).toBe(201);
+      if (isEmailRemoved) {
+        await api.db.waitlist.update({
+          where: { id },
+          data: { guest_email: null },
+        });
+      }
+      const startMs = store.at(18);
+      await staffDo({
+        type: 'waitlist.notify',
+        id,
+        offer: { reservationId: randomUUID(), code: 'ABCDEF', startMs },
+      });
+      await settle();
+      const booked = await acceptBy<GuestCreateResult>(
+        'post',
+        `/v1/booking/waitlist/${joined.data.token}/accept`,
+        { id: randomUUID(), startMs },
+      );
+      expect(booked.data.status).toBe('confirmed');
+      await settle();
+      return booked.data.id;
+    };
+    const changeAndCancel = async (id: string) => {
+      await staffDo({
+        type: 'reservation.update',
+        id,
+        changes: { startMs: store.at(19) },
+      });
+      await settle();
+      await staffDo({ type: 'reservation.action', id, action: 'cancel' });
+      await settle();
+    };
+
+    it('アプリの利用者の予約として一覧に表示し、変更・取消をアプリ内通知で知らせる。電話の案件は登録しない', async () => {
+      const guest = await appGuest();
+      const visitor = await appGuest({ isAnonymous: true });
+      // 案内のメールの URL から、ログインしていない画面で承諾した場合も同じ
+      for (const acceptBy of [guest.call, visitor.call]) {
+        const id = await acceptOffer(guest.call, acceptBy);
+        const mine = await guest.call<{ items: { id: string }[] }>(
+          'get',
+          '/v1/booking/mine',
+        );
+        expect(mine.data.items.map((item) => item.id)).toContain(id);
+        await changeAndCancel(id);
+        expect(await callsOf(id)).toEqual([]);
+        expect((await kindsOf(guest.call)).slice(0, 2)).toEqual([
+          'cancelled',
+          'changed',
+        ]);
+      }
+    });
+
+    it('店舗ページのお客様: 本人が承諾した確定は案件にせず、店舗による変更・取消を登録する', async () => {
+      const { call } = await appGuest({ isAnonymous: true });
+      const id = await acceptOffer(call, call, { isEmailRemoved: true });
+      expect(await callsOf(id)).toEqual([]);
+      await changeAndCancel(id);
+      expect(await callsOf(id)).toEqual([
+        'changed:no_contact',
+        'cancelled:no_contact',
+      ]);
+    });
   });
 
   it('送信を待つ間にメールアドレスが削除された通知も、登録する', async () => {

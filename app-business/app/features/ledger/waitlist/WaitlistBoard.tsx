@@ -16,6 +16,7 @@ import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
 import { SeatNowSheet } from "../walkin/SeatNowSheet";
 import { cancellationsOf, closedOf, ESTIMATE_LIMIT, queueOf, type WaitEstimate } from "./estimate";
+import { hasEmailOf } from "./email";
 import { waitlistMessages } from "./messages";
 import { OfferDialog } from "./OfferDialog";
 import { WaitlistForm } from "./WaitlistForm";
@@ -176,15 +177,15 @@ function EntryRow({
 	const name = shared("nameSuffix", { name: entry.guestName });
 	const who = entry.ticketNo === null ? name : `${t("ticket", { no: String(entry.ticketNo) })} ${name}`;
 	const slots = found ?? [];
-	const hasEmail = entry.guestEmail !== null;
 	const canReadContact = can("guest:read_contact");
+	const hasEmail = hasEmailOf(entry, canReadContact);
 	const phone = canReadContact ? entry.guestPhoneE164 : null;
 	// 呼び出し・空席の案内をしたが、通知が届かないお客様か。空席の案内は、アプリ内通知で知らせている場合があるため、
 	// API が登録した案件で判断する（店頭の順番待ちと、通知を送信しないお試しには、案件が無い）
 	const isCallNeeded =
 		isCalled &&
 		(isWalkIn || isDemo
-			? canReadContact && !hasEmail
+			? hasEmail === false
 			: Object.values(state.inbox).some(
 					(item) =>
 						item.status === "open" &&
@@ -198,9 +199,8 @@ function EntryRow({
 		void run(
 			{ type: "waitlist.notify", id: entry.id },
 			{
-				// 連絡先を閲覧する権限が無い人には、メールアドレスが常に空で届く
 				done: t(
-					!canReadContact
+					hasEmail === null
 						? "calledMaybe"
 						: !hasEmail
 							? "called1"
@@ -272,8 +272,11 @@ function EntryRow({
 				{noteOf()}
 				{isCallNeeded && (
 					<span className="block text-note text-ink-2">
-						{t(canReadContact && !phone ? "noEmailNoPhone" : "noEmail")}
+						{t(isWalkIn ? "walkInNoEmail" : canReadContact && !phone ? "noEmailNoPhone" : "noEmail")}
 					</span>
+				)}
+				{isWalkIn && isCalled && hasEmail && !isDemo && (
+					<span className="block text-note text-ink-2">{t("walkInEmail")}</span>
 				)}
 			</span>
 			{canWrite && (

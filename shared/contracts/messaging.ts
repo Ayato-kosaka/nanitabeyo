@@ -13,7 +13,7 @@ import {
 	type TextProblem,
 } from "../domain/messaging";
 import { ledgerCommandSchema } from "./ledger";
-import { idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
+import { guestEmailSchema, idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
 
 /** 電話番号の書式は、予約の登録と同じ定義を使う */
 const reservationDetails = ledgerCommandSchema.options[1].shape.changes.shape;
@@ -67,7 +67,7 @@ export const messageSettingsInput = z
 	.partial();
 export type MessageSettingsInput = z.output<typeof messageSettingsInput>;
 
-const emailSchema = z.string().trim().toLowerCase().email().max(254);
+const emailSchema = z.string().trim().toLowerCase().pipe(guestEmailSchema);
 
 /** `POST .../messages/test`。見本の予約の内容で 1 通送る。to を省くと、操作した人のログイン用のアドレスへ送る */
 export const testMessageInput = templateKeyInput.pick({ kind: true, language: true }).extend({
@@ -146,10 +146,14 @@ export type MessageSummary = Pick<
 /** `GET .../messages`。reservationId を付けると、その予約の分だけ */
 export const messageListInput = pageInput.extend({
 	reservationId: idSchema.optional(),
+	/** «未送信»（skipped）には、アプリ内通知で知らせた通知を含まない。店舗の対応が要らないため */
 	status: queryList(MESSAGE_STATUSES).optional(),
 });
 export type MessageListInput = z.output<typeof messageListInput>;
-export type MessageList = Page<MessageRecord>;
+export type MessageList = Page<MessageRecord> & {
+	/** アプリ内通知で知らせる予約か。reservationId を付けたときだけ返す。省いた値は «分からない» として扱う */
+	isAppGuest?: boolean;
+};
 
 /**
  * `POST .../messages/send`。現在の予約の内容で、もう一度送信する。

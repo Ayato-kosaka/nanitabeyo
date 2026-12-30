@@ -49,6 +49,9 @@ export function kindOf({ kind, payload }: Pick<InboxItem, "kind" | "payload">): 
 }
 /** お客様に電話で連絡する種別 */
 export const isCallKind = (kind: AttentionKind | undefined) => kind === "delivery_failed" || kind === "call_guest";
+/** お客様に電話で連絡する項目。メールは未達でも、アプリ内通知で知らせている場合（check_contact）は含まない */
+export const isCallItem = (item: Pick<InboxItem, "kind" | "payload">) =>
+	isCallKind(kindOf(item)) && item.payload.code !== "check_contact";
 
 /** 着席中の組。席の重複では、この組を動かさずに相手の卓を変更する */
 export const isInHouse = ({ status }: Pick<InboxReservation, "status">): boolean =>

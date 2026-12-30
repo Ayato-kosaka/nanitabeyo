@@ -166,7 +166,7 @@ const VISITS: readonly GuestVisit[] = [
 const rows = Object.values(ledgerOf("many").reservations).filter(
 	(row) => row.startMs > Date.parse(`${TODAY}T19:15:00+09:00`) && row.guestName,
 );
-const toInbox = (row: Reservation): InboxReservation => ({
+export const toInbox = (row: Reservation): InboxReservation => ({
 	...row,
 	tables: ["A1"],
 	courses: ["季節のおまかせコース"],

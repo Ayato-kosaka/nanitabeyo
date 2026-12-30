@@ -5,6 +5,7 @@
  * 上限の値は DB の CHECK に合わせる（越えると 500 ではなく 400 で返したい）。
  */
 import { z } from "zod";
+import { isEmail } from "../domain/guestBooking";
 import type { CalendarDay } from "../domain/ledger/calendar";
 import { ACTOR_KINDS, LOCK_KINDS, RESERVATION_SOURCES, type LedgerState, type PatchOp } from "../domain/ledger/types";
 import { MAX_ALLERGY_LENGTH, ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
@@ -26,6 +27,8 @@ export const serviceDateSchema = z
 	.regex(/^\d{4}-\d{2}-\d{2}$/)
 	.refine(isServiceDate, "invalid_date");
 
+/** お客様のメールアドレス。画面の入力欄（isEmailLike）と同じ検査 */
+export const guestEmailSchema = z.string().max(254).refine(isEmail, "invalid_email");
 const details = z.object({
 	guestId: id.nullable(),
 	guestName: optionalText(100),
@@ -33,7 +36,7 @@ const details = z.object({
 		.string()
 		.regex(/^\+[1-9]\d{4,14}$/)
 		.nullable(),
-	guestEmail: z.string().email().max(254).nullable(),
+	guestEmail: guestEmailSchema.nullable(),
 	guestLanguage: text(20),
 	guestRequest: optionalText(2000),
 	allergies: z.array(text(MAX_ALLERGY_LENGTH)).max(50),

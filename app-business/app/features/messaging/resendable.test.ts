@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { isAppOnly, isNotDelivered } from "./MessageStatus";
-import { isCallNeeded, isSendable, isWithoutEmail, nextStepOf, resendKindOf } from "./resendable";
+import {
+	failedMessageOf,
+	isAppGuestOf,
+	isCallNeeded,
+	isSendable,
+	isWithoutEmail,
+	nextStepOf,
+	resendKindOf,
+} from "./resendable";
 
 describe("通知の再送信", () => {
 	const nowMs = Date.parse("2026-12-24T18:00:00+09:00");
@@ -31,19 +39,33 @@ describe("通知の再送信", () => {
 		expect(isWithoutEmail(phone, { error: "address_unknown" }, false)).toBe(false);
 		expect(isWithoutEmail(phone, { error: "no_contact" }, false)).toBe(true);
 	});
-	it("#2267 アプリ内通知で知らせた予約と、店舗の承認を待つ予約には、電話での連絡を案内しない", () => {
+	it("#2267 アプリ内通知で知らせる予約と、店舗の承認を待つ予約には、電話での連絡を案内しない", () => {
 		const row = { source: "store_page", guestEmail: null, status: "confirmed" } as const;
-		const last = { error: "no_contact", isToldInApp: false } as const;
-		expect(isCallNeeded(row, last, true)).toBe(true);
-		expect(isCallNeeded(row, last, false)).toBe(true);
+		const last = { error: "no_contact" } as const;
 		for (const canRead of [true, false]) {
-			expect(isCallNeeded(row, { ...last, isToldInApp: true }, canRead)).toBe(false);
-			expect(isCallNeeded({ ...row, status: "requested" }, last, canRead)).toBe(false);
+			expect(isCallNeeded(row, last, canRead, false)).toBe(true);
+			expect(isCallNeeded(row, last, canRead, true)).toBe(false);
+			// API の値がまだ無い間は、アプリの予約の可能性があるため案内しない
+			expect(isCallNeeded(row, last, canRead, undefined)).toBe(false);
+			expect(isCallNeeded({ ...row, status: "requested" }, last, canRead, false)).toBe(false);
 		}
 	});
-	it("#2267 アプリ内通知で知らせた通知は、メールが届かなくても «未達» としない", () => {
+	it("#2267 アプリの予約かは API の値で判断する。電話・店頭で受けた予約は、値が無くても分かる", () => {
+		expect([true, false, undefined].map((value) => isAppGuestOf({ source: "store_site" }, value))).toEqual([
+			true,
+			false,
+			null,
+		]);
+		expect(isAppGuestOf({ source: "phone" }, undefined)).toBe(false);
+		expect(isCallNeeded({ source: "phone", guestEmail: null, status: "confirmed" }, null, true, undefined)).toBe(true);
+	});
+	it("#2267 アプリ内通知で知らせた予約でも、メールの未達は «未達» とし、宛先の修正だけを案内する", () => {
 		expect(isNotDelivered({ status: "skipped", isToldInApp: true })).toBe(false);
-		expect(isNotDelivered({ status: "bounced", isToldInApp: true })).toBe(false);
+		expect(isNotDelivered({ status: "bounced", isToldInApp: true })).toBe(true);
+		expect(nextStepOf(true, true, true)).toBe("failedInAppFix");
+		expect(nextStepOf(true, false, true)).toBe("failedInApp");
+		expect(failedMessageOf({ code: "check_contact", messageKind: "changed" })).toMatchObject({ isToldInApp: true });
+		expect(failedMessageOf({ code: "call_guest", messageKind: "changed" })).toMatchObject({ isToldInApp: false });
 		expect(isNotDelivered({ status: "bounced", isToldInApp: false })).toBe(true);
 		expect(isAppOnly({ error: "no_contact", isToldInApp: true })).toBe(true);
 		expect(isAppOnly({ error: "address_unknown", isToldInApp: true })).toBe(false);

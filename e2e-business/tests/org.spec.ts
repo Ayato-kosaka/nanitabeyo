@@ -172,7 +172,10 @@ test("招待メールの送信の結果: 送信したことと、送信できな
 		await sheet.getByRole("combobox", { name: "担当する店舗" }).selectOption({ label: "灯り 梅田" });
 		await sheet.getByRole("button", { name: "招待リンクを作成する" }).click();
 		await expect(sheet.getByText(text)).toBeVisible();
-		await expect(sheet.getByRole("button", { name: "リンクをコピーする" })).toBeVisible();
+		const copy = sheet.getByRole("button", { name: "リンクをコピーする" });
+		await expect(copy).toHaveCount(1);
+		// 閉じるとリンクを表示できない。本人へ送る必要があるときは、コピーを主な操作にする
+		await expect(sheet.locator("[data-cta]")).toHaveText(delivery === "failed" ? "リンクをコピーする" : "閉じる");
 		await inspect(page, info.project.name, `org-members/invited-${delivery}`);
 	}
 });

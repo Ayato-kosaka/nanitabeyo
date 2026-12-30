@@ -112,7 +112,8 @@ const TABLE_BLOCKS: Columns<TableBlock> = {
   seriesId: 'uuid',
   reason: 'text',
 };
-const WAITLIST: Columns<WaitlistEntry> = {
+/** hasEmail は、連絡先を伏せて返すときだけ付ける値（ledger-reader の hide）。列には無い */
+const WAITLIST: Columns<Omit<WaitlistEntry, 'hasEmail'>> = {
   id: 'uuid',
   kind: 'text',
   serviceDate: 'date',

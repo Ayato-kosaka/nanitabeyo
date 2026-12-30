@@ -125,6 +125,8 @@ export const ERROR_TEXT: Partial<Readonly<Record<ApiErrorCode, string>>> = {
     '席の仮押さえの期限が切れました。prepare_reservation からやり直してください。',
   GUEST_LIMIT_REACHED:
     '同じ連絡先の予約が上限に達しています。店舗へ電話してください。',
+  GUEST_EMAIL_REQUIRED:
+    'メールアドレスがありません。予約者に確認し、email に指定してください。',
   TERMS_CHANGED:
     'キャンセル料などの条件が変わりました。prepare_reservation で内容を確認し直してください。',
   FEE_CHANGED:

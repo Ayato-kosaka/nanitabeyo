@@ -696,6 +696,7 @@ describe('予約の分析', () => {
       groups: 2,
       people: 6,
       recovered: 0,
+      previousGroups: null,
       reasons: [
         { reason: 'full', groups: 1, previousGroups: null },
         { reason: 'no_table_for_party', groups: 1, previousGroups: null },

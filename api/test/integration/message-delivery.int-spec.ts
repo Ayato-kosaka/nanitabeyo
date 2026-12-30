@@ -327,6 +327,42 @@ describe('失敗と二重送信の防止', () => {
     ]);
   });
 
+  it('#2267 メールが未達でも、アプリ内通知で知らせたお客様は、宛先の修正が必要な案件にする', async () => {
+    provider.answer = async () => ({
+      status: 422,
+      body: { name: 'validation_error', message: 'Invalid `to` field.' },
+    });
+    const userId = randomUUID();
+    await api.db.users.create({
+      data: {
+        id: userId,
+        username: `u_${userId.slice(0, 8)}`,
+        preferred_locale: 'ja-JP',
+      },
+    });
+    const { id } = await book();
+    await api.db.reservations.update({
+      where: { id },
+      data: {
+        source: 'store_page',
+        created_by_kind: 'guest',
+        created_by_id: userId,
+      },
+    });
+    await settle();
+    expect(await cases()).toMatchObject([
+      {
+        status: 'open',
+        reservationId: id,
+        payload: {
+          code: 'check_contact',
+          messageKind: 'confirmed',
+          reason: 'address_invalid',
+        },
+      },
+    ]);
+  });
+
   it('送信サービスが 2 回目を無視する期間を過ぎた依頼は、もう一度送信しない。後から到達が分かれば案件を閉じる', async () => {
     provider.answer = async () => CUT;
     await book();

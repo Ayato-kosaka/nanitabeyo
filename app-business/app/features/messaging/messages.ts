@@ -184,19 +184,27 @@ export const deliveryMessages = defineMessages(
 		failedCall: "電話で連絡してください。",
 		failedFix: "宛先を修正して再送信してください。",
 		failedNone: "連絡先を確認してください。",
+		// メールは未達だが、アプリ内通知で知らせたとき
+		failedMailTitle: "「{what}」のメールがお客様に未達です",
+		failedInAppFix: "アプリ内では通知済みです。宛先を修正して再送信してください。",
+		failedInApp: "アプリ内では通知済みです。連絡先を確認してください。",
+		// アプリから予約したお客様
+		appGuest: "このお客様には、アプリ内で通知します。",
+		appGuestNoEmail: "このお客様には、アプリ内で通知します。メールアドレスの登録はありません。",
 		// メールアドレスの登録がないとき
 		noEmail: "メールアドレスの登録がありません。お電話でご連絡ください。",
 		noEmailNoPhone: "メールアドレスと電話番号の登録がありません。",
+		noEmailYet: "変更を保存すると、予約の変更・キャンセルをメールで通知します。",
 		call: "電話する",
 		fix: "宛先を修正して再送信する",
 		resend: "再送信する",
 		send: "通知を送信する",
+		sendFirst: "メールアドレスを登録して送信する",
 		// 再送信の画面
 		dialogBody: "現在の予約の内容で、お客様に通知を送信します。",
 		dialogBodyReminder: "来店前の確認を、再度送信します。",
 		email: "メール",
 		phone: "電話番号",
-		inApp: "アプリ内通知",
 		emailTo: "メールアドレス",
 		previous: "前回の宛先: {to}",
 		previousReason: "前回の宛先: {to}（{reason}）",
@@ -211,10 +219,13 @@ export const deliveryMessages = defineMessages(
 		// 予約を登録・変更する前
 		noticeTo: "お客様への通知: {to} にメールで送信します。",
 		noticeToLater: "お客様への通知: 接続の回復後に、{to} にメールで送信します。",
-		noticeInApp: "お客様への通知: アプリ内通知でお知らせします。",
+		noticeInApp: "お客様への通知: アプリ内で通知します。",
 		noticeUnknown: "お客様への通知: メールアドレスの登録がある場合は、メールで送信します。",
 		noticeSame: "お客様への通知: 送信しません（日時・人数・コースの変更がないため）",
 		noticeNoEmail: "お客様への通知: 送信しません。メールアドレスの登録がないため、お電話でご連絡ください。",
+		noticeBadEmail: "お客様への通知: メールアドレスの形式を確認してください。",
+		noticeMaybeInApp:
+			"お客様への通知: メールアドレスの登録がないため、メールは送信しません。アプリからの予約の場合は、アプリ内で通知します。",
 		noticePast: "お客様への通知: 送信しません（来店の時刻を過ぎているため）",
 	},
 	{

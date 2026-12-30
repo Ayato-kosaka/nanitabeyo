@@ -15,8 +15,9 @@ const TONE: Record<MessageStatus, BadgeTone> = {
 /** メールが届いていない結果 */
 export const NOT_DELIVERED: readonly MessageStatus[] = ["bounced", "failed", "skipped"];
 type Result = Pick<MessageSummary, "status"> & Partial<Pick<MessageSummary, "isToldInApp">>;
-/** お客様が内容を受け取っていない。店舗からの連絡が必要になる */
-export const isNotDelivered = ({ status, isToldInApp }: Result) => !isToldInApp && NOT_DELIVERED.includes(status);
+/** メールが届いておらず、店舗の対応が必要な通知。アプリ内通知で知らせた «未送信» は含まない（API の絞り込みと同じ） */
+export const isNotDelivered = ({ status, isToldInApp }: Result) =>
+	NOT_DELIVERED.includes(status) && !(isToldInApp && status === "skipped");
 /** メールアドレスの登録が無く、アプリ内通知だけで知らせた。メールの宛先と結果は表示しない */
 export const isAppOnly = ({ error, isToldInApp }: Pick<MessageSummary, "error" | "isToldInApp">) =>
 	isToldInApp && error === "no_contact";

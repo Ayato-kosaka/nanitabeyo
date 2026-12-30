@@ -4,6 +4,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { describe, expect, it } from "vitest";
 import { DAY, hm, phone, play, tableId } from "../testing";
 import { seatNowChoices, seatNowCommand, usualStayMinutes } from "../walkin/seatNow";
+import { hasEmailOf } from "./email";
 import { estimateWaits, openSlots, queueOf } from "./estimate";
 
 const wait = (id: string, partySize: number, kind: "walk_in" | "cancellation" = "walk_in", extra: object = {}) =>
@@ -132,5 +133,17 @@ describe("案内の見込み", () => {
 		const started = performance.now();
 		estimateWaits(state, queueOf(state), hm("19:10"));
 		expect(performance.now() - started).toBeLessThan(1_000);
+	});
+});
+
+describe("#2267 呼び出したお客様への連絡の方法", () => {
+	it("連絡先を閲覧する権限が無くても、メールアドレスの登録の有無が分かる", () => {
+		const email = "hanako@example.com";
+		expect(hasEmailOf({ guestEmail: email }, true)).toBe(true);
+		expect(hasEmailOf({ guestEmail: null }, true)).toBe(false);
+		expect(hasEmailOf({ guestEmail: null, hasEmail: true }, false)).toBe(true);
+		expect(hasEmailOf({ guestEmail: null, hasEmail: false }, false)).toBe(false);
+		// 登録の有無を返さない API から届いた場合は、断定しない
+		expect(hasEmailOf({ guestEmail: null }, false)).toBeNull();
 	});
 });

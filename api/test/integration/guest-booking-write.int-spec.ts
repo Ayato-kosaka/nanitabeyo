@@ -285,7 +285,7 @@ describe('断るとき', () => {
   });
 
   describe('#2267 お知らせが届く連絡先', () => {
-    const refusal = { status: 400, code: 'VALIDATION_ERROR' };
+    const refusal = { status: 400, code: 'GUEST_EMAIL_REQUIRED' };
     const waiting = (extra: object = {}) => ({
       id: randomUUID(),
       date: DATE,
@@ -315,11 +315,7 @@ describe('断るとき', () => {
     it('ログインしていないお客様は、メールアドレスが無いと受け付けない。電話番号は無くてよい', async () => {
       await settings({ waitlist_enabled: true });
       for (const caller of [call, await appUser(true)]) {
-        const refused = await create({ email: null }, caller);
-        expect(refused).toMatchObject(refusal);
-        expect(refused.body.details ?? refused.body.error?.details).toEqual({
-          issues: [{ path: 'email', code: 'custom', message: 'email_required' }],
-        });
+        expect(await create({ email: null }, caller)).toMatchObject(refusal);
         expect(
           await caller('post', at('/waitlist'), waiting({ email: null })),
         ).toMatchObject(refusal);
@@ -370,7 +366,7 @@ describe('断るとき', () => {
       // 電話もメールも無い登録は、だれからも受け付けない
       expect(
         await create({ email: null, phoneE164: null }, caller),
-      ).toMatchObject(refusal);
+      ).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
     });
   });
 

@@ -34,6 +34,10 @@ import {
 } from '../../../core/business';
 import { uuidFrom } from '../../../core/business/content-hash';
 import { LedgerWriter, OutboxDispatcher } from '../../../core/ledger';
+import {
+  isAppReservation,
+  NOTICE_KEY_PREFIX,
+} from '../../guest-notices/notice-outbox';
 import { GuestChangesService } from '../guests/guest-changes.service';
 import { BROADCAST } from './broadcasts.service';
 import { digestOf, stateKindOf } from './message-choice';
@@ -248,17 +252,11 @@ export class MessagesService {
     input: MessageListInput,
   ): Promise<MessageList> {
     const { db } = this.transaction;
+    const { reservationId } = input;
+    const ids = await this.pageOf(store, input);
     const rows = await db.messages.findMany({
-      where: {
-        store_id: store.storeId,
-        // 一斉送信の下書きは «送った記録» ではない
-        kind: { not: BROADCAST },
-        ...(input.reservationId ? { reservation_id: input.reservationId } : {}),
-        ...(input.status ? { status: { in: input.status } } : {}),
-      },
+      where: { id: { in: ids } },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-      take: input.limit + 1,
-      ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
     });
     const items = rows.slice(0, input.limit);
     const reservations = await db.reservations.findMany({
@@ -273,6 +271,11 @@ export class MessagesService {
     });
     const byId = new Map(reservations.map((row) => [row.id, row]));
     const summaries = await toSummaries(db, items);
+    const isOwn =
+      reservationId !== undefined &&
+      (await db.reservations.count({
+        where: { id: reservationId, store_id: store.storeId },
+      })) > 0;
     const canReadContact = store.permissions.has('guest:read_contact');
     return {
       items: items.map((row, index) => {
@@ -294,7 +297,32 @@ export class MessagesService {
         };
       }),
       nextCursor: rows.length > input.limit ? (items.at(-1)?.id ?? null) : null,
+      ...(isOwn
+        ? { isAppGuest: await isAppReservation(db, reservationId) }
+        : {}),
     };
+  }
+
+  /**
+   * 1 ページ分の ID。続きがあるかを見るため、1 件多く読む。一斉送信の下書きは «送った記録» ではないため除く。
+   * 状態で絞り込むときは、アプリ内通知で知らせた «未送信» も除く（店舗の対応が要らない）
+   */
+  private async pageOf(
+    { storeId }: StoreContext,
+    { reservationId, status, cursor, limit }: MessageListInput,
+  ): Promise<string[]> {
+    const rows = await this.transaction.db.$queryRaw<{ id: string }[]>`
+      SELECT m.id FROM booking.messages m
+      WHERE m.store_id = ${storeId}::uuid AND m.kind <> ${BROADCAST}
+        AND (${reservationId ?? null}::uuid IS NULL OR m.reservation_id = ${reservationId ?? null}::uuid)
+        AND (${status === undefined} OR (m.status = ANY(${status ?? []}) AND NOT (
+          m.status = 'skipped' AND EXISTS (
+            SELECT 1 FROM notifications n WHERE n.idempotency_key = ${NOTICE_KEY_PREFIX}::text || m.id))))
+        AND (${cursor ?? null}::uuid IS NULL OR (m.created_at, m.id) < (
+          SELECT c.created_at, c.id FROM booking.messages c WHERE c.id = ${cursor ?? null}::uuid))
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT ${limit + 1}`;
+    return rows.map(({ id }) => id);
   }
 
   /**

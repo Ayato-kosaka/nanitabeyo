@@ -298,6 +298,9 @@ test("受付管理: メールアドレスが無いお客様への連絡は、未
 	await expect(row.getByRole("button", { name: "電話する" })).toBeVisible();
 	await expect(row.getByRole("button", { name: "宛先を修正して再送信する" })).toHaveCount(0);
 	await inspect(page, info.project.name, "inbox-call");
+	// 押した先で登録するものが分かる名前にする
+	await row.getByRole("button", { name: "メールアドレスを登録して送信する" }).click();
+	await expect(page.getByRole("dialog", { name: "メールアドレスを登録して送信する" })).toBeVisible();
 });
 
 test("お試しのグルメサイト: 予約を登録すると、内容がそのまま届く", async ({ page }, info) => {

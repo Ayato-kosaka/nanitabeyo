@@ -13,7 +13,8 @@ export async function requireNoticeAddress(
   isToldInApp: () => Promise<boolean>,
 ): Promise<void> {
   if (input.email || (await isToldInApp())) return;
-  throw badRequest('VALIDATION_ERROR', 'an email is required without login', {
-    issues: [{ path: 'email', code: 'custom', message: 'email_required' }],
-  });
+  throw badRequest(
+    'GUEST_EMAIL_REQUIRED',
+    'an email is required without login',
+  );
 }

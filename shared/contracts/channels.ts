@@ -6,7 +6,15 @@
  * 相手が変わっても同じコードを通る。相手の仕様が決まったら、足すのは adapter 1 ファイル。
  */
 import { z } from "zod";
-import { idSchema, instantMsSchema, optionalTextSchema, pageInput, textSchema, type Page } from "./common";
+import {
+	guestEmailSchema,
+	idSchema,
+	instantMsSchema,
+	optionalTextSchema,
+	pageInput,
+	textSchema,
+	type Page,
+} from "./common";
 
 /** 相手が送ってきた予約 1 件の «その時点の姿»。差分ではなく全部が入る */
 export const channelBookingSchema = z.object({
@@ -36,7 +44,7 @@ export const channelBookingSchema = z.object({
 			.regex(/^\+[1-9]\d{6,14}$/)
 			.nullable()
 			.default(null),
-		email: z.string().email().max(254).nullable().default(null),
+		email: guestEmailSchema.nullable().default(null),
 		language: z.string().max(20).default("ja"),
 	}),
 	request: optionalTextSchema(2000),

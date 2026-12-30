@@ -68,6 +68,9 @@ export type QueuedMessage = {
   dedupeKey: string;
 };
 
+/** 記録した 1 通。callSeq は、登録した «電話での連絡» の案件の番号（確定した後に announce へ渡す） */
+type Queued = { storeId: string; callSeq: number | null };
+
 /**
  * #2194 予約の動きを客に知らせる。
  *
@@ -173,18 +176,35 @@ export class MessageDeliveryService implements OnModuleInit {
         (kind === 'request_declined' ||
           (isBookedOnline(row) &&
             (await isNewsToGuest(tx, { id, kind, reservationId }))));
-      return { id, storeId: row.store_id, isCallNeeded };
+      return this.queued(tx, { id, storeId: row.store_id, isCallNeeded });
     });
-    await this.start(queued);
+    this.start(queued);
+  }
+
+  /**
+   * メールアドレスの登録が無いため、送信していない通知を案件にする。
+   *
+   * 【設計】通知の記録と同じトランザクションの中で登録する。別にすると、記録だけが確定した場合に、
+   * やり直しでは «知らせた» と数えられ、案件が登録されないまま失われる
+   */
+  private async queued(
+    tx: Tx,
+    {
+      id,
+      storeId,
+      isCallNeeded,
+    }: { id: string; storeId: string; isCallNeeded: boolean },
+  ): Promise<Queued> {
+    if (!isCallNeeded) return { storeId, callSeq: null };
+    const row = await tx.messages.findUniqueOrThrow({ where: { id } });
+    return { storeId, callSeq: await this.calls.add(tx, row, 'no_contact') };
   }
 
   /** 記録した 1 通の送信を始める。アプリ内通知も同じ仕組みで届けるため、宛先の有無によらず始める */
-  private async start(
-    queued: { id: string; storeId: string; isCallNeeded: boolean } | null,
-  ): Promise<void> {
+  private start(queued: Queued | null): void {
     if (!queued) return;
     this.dispatcher.kick();
-    if (queued.isCallNeeded) await this.askToCall(queued.storeId, queued.id);
+    this.calls.announce(queued.storeId, queued.callSeq);
   }
 
   private async notifyWaiting(
@@ -206,9 +226,9 @@ export class MessageDeliveryService implements OnModuleInit {
       });
       if (!id) return null;
       const isCallNeeded = !chooseChannel(contact) && mustReach(kind);
-      return { id, storeId: row.store_id, isCallNeeded };
+      return this.queued(tx, { id, storeId: row.store_id, isCallNeeded });
     });
-    await this.start(queued);
+    this.start(queued);
   }
 
   private async tellPayment(
@@ -234,9 +254,9 @@ export class MessageDeliveryService implements OnModuleInit {
       });
       if (!id) return null;
       const isCallNeeded = !chooseChannel(contact) && mustReach(kind);
-      return { id, storeId: row.store_id, isCallNeeded };
+      return this.queued(tx, { id, storeId: row.store_id, isCallNeeded });
     });
-    await this.start(queued);
+    this.start(queued);
   }
 
   private async send({ payload, attempt }: OutboxMessage): Promise<void> {
@@ -348,17 +368,6 @@ export class MessageDeliveryService implements OnModuleInit {
         : null;
     });
     this.calls.announce(row.store_id, seq);
-  }
-
-  /** メールアドレスの登録が無いため、送信していない通知を案件にする */
-  private async askToCall(storeId: string, messageId: string): Promise<void> {
-    const seq = await this.transaction.run(async (tx) => {
-      const row = await tx.messages.findUniqueOrThrow({
-        where: { id: messageId },
-      });
-      return this.calls.add(tx, row, 'no_contact');
-    });
-    this.calls.announce(storeId, seq);
   }
 
   /** この予約について最後に知らせた内容と、これまでの通数 */

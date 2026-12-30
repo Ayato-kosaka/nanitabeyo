@@ -1,4 +1,5 @@
 import type { MessageSettings, MessageSettingsInput } from "@shared/contracts/messaging";
+import { isEmailLike } from "@shared/domain/guestBooking";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
 import { Field, FormStack, Input, SaveBar, Section, Select, showToast, Switch } from "../../ui";
@@ -20,7 +21,7 @@ export function SendingTab({ settings }: { settings: MessageSettings }) {
 	const [isTried, setIsTried] = useState(false);
 	const isDirty = JSON.stringify(draft) !== JSON.stringify(saved);
 	const email = draft.replyToEmail.trim();
-	const error = email !== "" && !/^\S+@\S+\.\S+$/.test(email) ? t("replyToBad") : null;
+	const error = email !== "" && !isEmailLike(email) ? t("replyToBad") : null;
 	const label = (hours: number) =>
 		hours < 24
 			? t("remindBefore", { n: hours })

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatPhone, toE164 } from "../../../lib/phone";
 import { useLedger, useLedgerDay, useNow } from "../../../offline";
-import { changesOf, draftOf, isEmailOk, startMsOf, type BookingDraft } from "../booking/draft";
+import { changesOf, draftOf, emailOf, isEmailOk, startMsOf, type BookingDraft } from "../booking/draft";
 import { bookingMessages } from "../booking/messages";
 import { placementOf } from "../booking/placement";
 import { useDaySlots } from "../booking/useDaySlots";
@@ -129,6 +129,8 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 		isBusy,
 		isDirty: command !== null || date !== state.serviceDate,
 		errors,
+		/** メールアドレスの登録が無い予約に、形式の正しいアドレスを入力した */
+		isAddingEmail: row.guestEmail === null && isEmailOk(draft) && emailOf(draft) !== null,
 		/** お客様に変更を知らせる項目（API の digestOf と同じ） */
 		isToldChange: command !== null && isToldChange(command.changes, before.courses),
 		isOpen,

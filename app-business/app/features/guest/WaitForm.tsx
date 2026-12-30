@@ -121,7 +121,12 @@ export function WaitForm({
 				)}
 			</Block>
 			<div className="flex flex-col gap-5">
-				<ContactFields contact={contact} errors={errors} onChange={(patch) => onContact({ ...contact, ...patch })} />
+				<ContactFields
+					contact={contact}
+					errors={errors}
+					isWaiting
+					onChange={(patch) => onContact({ ...contact, ...patch })}
+				/>
 			</div>
 			<BottomBar
 				notice={

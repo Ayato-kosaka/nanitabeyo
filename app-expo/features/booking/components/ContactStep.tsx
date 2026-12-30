@@ -26,6 +26,7 @@ export function ContactStep({
 	hold,
 	contact,
 	errors,
+	needsEmail,
 	onChange,
 	coupons,
 	couponId,
@@ -36,6 +37,7 @@ export function ContactStep({
 	hold: GuestHold;
 	contact: Contact;
 	errors: ContactErrors;
+	needsEmail: boolean;
 	onChange: (patch: Partial<Contact>) => void;
 	/** その来店日に使えるクーポン */
 	coupons: readonly PublicCoupon[];
@@ -49,7 +51,7 @@ export function ContactStep({
 	const deadlineMs = hold.startMs - page.changeDeadlineMinutes * 60_000;
 	return (
 		<>
-			<PersonFields person={contact} errors={errors} onChange={onChange} focus={focus} />
+			<PersonFields {...{ person: contact, errors, onChange, focus, needsEmail }} />
 			<CouponPicker coupons={coupons} couponId={couponId} onCoupon={onCoupon} />
 			<WishFields page={page} contact={contact} errors={errors} onChange={onChange} focus={focus} />
 			<Block title={i18n.t("Booking.policyTitle")}>

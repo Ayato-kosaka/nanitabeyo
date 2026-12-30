@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
+import type { LedgerState } from '@shared/domain/ledger/types';
 import { defaultText } from '@shared/domain/messaging';
 import { addDays, toServiceTime } from '@shared/domain/serviceDate';
 import {
@@ -13,6 +14,7 @@ import {
   MessageSender,
   type PracticeSender,
 } from '../../src/v1/business/messaging/message-sender';
+import { GuestCallRequests } from '../../src/v1/business/messaging/guest-call-requests';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
 import { PaymentNotices } from '../../src/v1/business/payments/payment-notices';
 import type { PaymentRecord } from '../../src/v1/business/payments/payments.store';
@@ -302,7 +304,18 @@ describe('予約の動きを客に知らせる', () => {
     await settle();
     expect(mails()).toHaveLength(1);
     expect(mails()[0].body).toContain(`/m/${guestLinkCode('w', withEmail)}`);
-    const inbox = Object.values((await store.readLedger()).inbox);
+    // 連絡先を閲覧する権限が無い担当者には、アドレスの代わりに登録の有無を返す
+    const seen = await store.viewer.call<{ state: LedgerState }>(
+      'get',
+      store.path(`/snapshot?date=${DATE}`),
+    );
+    expect(seen.data.state.waitlist).toMatchObject({
+      [withEmail]: { guestEmail: null, hasEmail: true },
+      [byPhone]: { guestEmail: null, hasEmail: false },
+    });
+    const ledger = await store.readLedger();
+    expect(ledger.waitlist[withEmail]).not.toHaveProperty('hasEmail');
+    const inbox = Object.values(ledger.inbox);
     expect(inbox).toContainEqual(
       expect.objectContaining({
         kind: 'delivery_failed',
@@ -378,10 +391,16 @@ describe('支払いのお願いとキャンセル料', () => {
     expect(mails()).toHaveLength(2);
   });
 
-  it('連絡先が無ければ、店の人に電話を頼む', async () => {
+  it('連絡先が無ければ、店の人に電話を頼む。案件の登録に失敗した場合も、やり直して登録する', async () => {
     const { id } = await book({ details: { guestName: '名前だけ' } });
     const paymentId = await pay(id, 'requires_action');
+    await settle();
+    jest
+      .spyOn(api.get(GuestCallRequests), 'add')
+      .mockRejectedValueOnce(new Error('接続が切れた'));
     await api.get(PaymentNotices).askForCard(target(id), paymentId);
+    // 失敗だけの回では処理が止まる（送った件数が 0）ため、もう一度進める
+    await settle();
     await settle();
     const items = await api.db.inbox_items.findMany({
       where: { store_id: store.storeId, kind: 'delivery_failed' },

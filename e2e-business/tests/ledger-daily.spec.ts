@@ -39,7 +39,7 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	await row.getByRole("button", { name: "呼び出す" }).click();
 	await expect(row).toContainText("呼び出し済み");
 	// メールアドレスの登録が無いお客様には通知を送信しないため、電話での連絡を案内する
-	await expect(row).toContainText("メールアドレスの登録がありません。お電話でご連絡ください。");
+	await expect(row).toContainText("メールアドレスの登録がありません。店頭かお電話でお呼びください。");
 	await expect(row.getByRole("button", { name: "電話する" })).toBeVisible();
 	await row.getByRole("button", { name: "着席する" }).click();
 	await page
@@ -53,19 +53,45 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	expect(rowsOf(store).find((item) => item.guestName === "見本 四郎")?.status).toBe("seated");
 });
 
-test("順番待ちの呼び出し: 連絡先を閲覧する権限が無い担当者にも、メールで通知することを表示する（#2267）", async ({
+test("順番待ちの呼び出し: 連絡先を閲覧する権限が無い担当者にも、お客様ごとの連絡の方法を表示する（#2267）", async ({
 	page,
 }) => {
 	const permissions = BUSINESS_PERMISSIONS.filter((permission) => permission !== "guest:read_contact");
 	const store = await openStore(page, { ledger: "one", permissions });
-	await page.goto(`${store.root}/waitlist?tab=walk_in&add=2`);
-	const form = page.getByRole("dialog", { name: "順番待ちの登録" });
-	await form.getByLabel("お名前").fill("見本 四郎");
-	await form.getByRole("button", { name: "登録する", exact: true }).click();
-	const row = page.getByTestId("waitlist-row").filter({ hasText: "見本 四郎" });
-	await row.getByRole("button", { name: "呼び出す" }).click();
-	await expect(page.getByText("メールアドレスの登録があるお客様には、メールでも通知します。")).toBeVisible();
-	await expect(row).not.toContainText("メールアドレスの登録がありません");
+	const nowMs = store.nowMs();
+	// API は、アドレスを伏せて、登録の有無だけを返す
+	const entryOf = (ticketNo: number, guestName: string, hasEmail: boolean): WaitlistEntry => ({
+		id: `wait-${ticketNo}`,
+		kind: "walk_in",
+		serviceDate: TODAY,
+		partySize: 2,
+		desiredFromMs: null,
+		desiredToMs: null,
+		guestId: null,
+		guestName,
+		guestPhoneE164: null,
+		guestEmail: null,
+		hasEmail,
+		guestLanguage: "ja",
+		seatTypeId: null,
+		courseId: null,
+		ticketNo,
+		status: "waiting",
+		notifiedMs: null,
+		offerExpiresMs: null,
+		reservationId: null,
+		createdMs: nowMs - 60_000 * (10 - ticketNo),
+	});
+	const [byEmail, byVoice] = [entryOf(1, "見本 花子", true), entryOf(2, "見本 四郎", false)];
+	store.state = { ...store.state, waitlist: { [byEmail.id]: byEmail, [byVoice.id]: byVoice } };
+	await page.goto(`${store.root}/waitlist?tab=walk_in`);
+	const rowOf = (name: string) => page.getByTestId("waitlist-row").filter({ hasText: name });
+	await rowOf("見本 花子").getByRole("button", { name: "呼び出す" }).click();
+	await expect(page.getByText("1番 見本 花子 様を呼び出しました。メールでも通知します。")).toBeVisible();
+	await expect(rowOf("見本 花子")).toContainText("メールでも通知します。");
+	await rowOf("見本 四郎").getByRole("button", { name: "呼び出す" }).click();
+	await expect(page.getByText("2番 見本 四郎 様を呼び出しました。店頭かお電話でお呼びください。")).toBeVisible();
+	await expect(rowOf("見本 四郎")).toContainText("メールアドレスの登録がありません。店頭かお電話でお呼びください。");
 });
 
 test("キャンセル待ちの案内: 電話が必要と登録されたお客様にだけ、電話での連絡を案内する（#2267）", async ({ page }) => {

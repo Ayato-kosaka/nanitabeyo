@@ -34,7 +34,7 @@ export function ResendDialog({
 	const row = state?.reservations[reservationId];
 	if (state && row) return <ResendForm {...{ state, row, previous, inboxId, onClose }} />;
 	return (
-		<Dialog isOpen onClose={onClose} title={titleOf(t, previous)}>
+		<Dialog isOpen onClose={onClose} title={titleOf(t, previous, false)}>
 			{state ? (
 				<p className="text-body">{t("gone")}</p>
 			) : error ? (
@@ -46,8 +46,11 @@ export function ResendDialog({
 	);
 }
 
-const titleOf = (t: (key: "fix" | "resend" | "send") => string, previous: PreviousMessage | null) =>
-	t(isFirstMail(previous) ? "send" : isNotDelivered(previous!) ? "fix" : "resend");
+const titleOf = (
+	t: (key: "fix" | "resend" | "send" | "sendFirst") => string,
+	previous: PreviousMessage | null,
+	hasNoEmail: boolean,
+) => t(hasNoEmail ? "sendFirst" : isFirstMail(previous) ? "send" : isNotDelivered(previous!) ? "fix" : "resend");
 
 function ResendForm({
 	state,
@@ -107,7 +110,7 @@ function ResendForm({
 		<Dialog
 			isOpen
 			onClose={onClose}
-			title={titleOf(t, previous)}
+			title={titleOf(t, previous, canEdit && row.guestEmail === null)}
 			footer={
 				<Button variant="primary" isBusy={isBusy} onClick={() => void submit()}>
 					{t(isFirstMail(previous) ? "send" : "resend")}
