@@ -202,7 +202,7 @@ test("満席時の短い滞在時間と、配席を確定する時刻を設定�
 	// 通常の滞在時間を短くして逆転したら、案内を外す
 	const first = page.getByRole("combobox", { name: "1行目の満席時の滞在" });
 	await expect(first).toHaveValue("90");
-	await page.getByRole("combobox", { name: "1行目の滞在", exact: true }).selectOption({ label: "90分" });
+	await page.getByRole("combobox", { name: "1行目の滞在時間", exact: true }).selectOption({ label: "90分" });
 	await expect(first).toHaveValue("none");
 
 	const freeze = page.getByRole("combobox", { name: "確定する時刻" });
