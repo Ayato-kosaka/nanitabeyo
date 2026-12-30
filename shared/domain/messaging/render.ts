@@ -1,4 +1,4 @@
-import { defaultText } from "./defaults";
+import { defaultText, shortSms } from "./defaults";
 import {
 	PLACEHOLDERS,
 	type MessageChannel,
@@ -8,6 +8,7 @@ import {
 	type MessageVars,
 	type Placeholder,
 } from "./types";
+import { withoutScheme, withoutWeekday } from "./vars";
 
 /**
  * #2194 文に値を差し込む・店が直した文を確かめる。画面の見本と、実際に送る文が同じ関数を通る
@@ -95,6 +96,22 @@ function fill(template: string, vars: MessageVars): string {
 	);
 }
 
+/**
+ * 日本語の既定の SMS を 1 通に収める。長い店舗名では、曜日 → 言い回し → URL の https:// の順に省く。
+ *
+ * 【設計】店舗名・日時・人数・確認ページは省かない。URL は、開ける端末が限られないよう、ほかを省いても収まらないときだけ
+ * 短くし、その分だけ文を元に戻す。どれを省いても収まらない長さの店舗名では、省かずに既定の文を 2 通で送信する
+ * （省いても費用が変わらないため）。通数は smsSize が、実際に送信する文から数える
+ */
+function fitSms(kind: MessageKind, standard: string, vars: MessageVars): string {
+	const texts = [vars, withoutScheme(vars)].flatMap((values) => [
+		fill(standard, values),
+		fill(standard, withoutWeekday(values)),
+		fill(shortSms(kind), withoutWeekday(values)),
+	]);
+	return texts.find((text) => smsSize(text).segments <= 1) ?? texts[0]!;
+}
+
 /** @param custom 店が直した文。無ければ既定の文 */
 export function renderMessage(
 	input: { kind: MessageKind; channel: MessageChannel; language: MessageLanguage },
@@ -103,10 +120,13 @@ export function renderMessage(
 ): MessageText {
 	const base = defaultText(input.kind, input.channel, input.language);
 	const subject = custom?.subject?.trim() || base.subject;
+	const body = custom?.body?.trim() || base.body;
+	// 既定の文と同じ文は «直していない» と数える（API の保存と同じ）。店舗が直した文は、長くてもそのまま送信する
+	const isFitted = input.channel === "sms" && input.language === "ja" && body === base.body;
 	return {
 		// 件名に改行が入ると、メールの見出しが壊れる
 		subject: input.channel === "email" && subject ? fill(subject, vars).replace(/\s+/g, " ") : null,
-		body: fill(custom?.body?.trim() || base.body, vars),
+		body: isFitted ? fitSms(input.kind, body, vars) : fill(body, vars),
 	};
 }
 

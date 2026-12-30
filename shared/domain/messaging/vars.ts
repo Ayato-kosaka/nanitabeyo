@@ -72,6 +72,17 @@ export function formatShortTime(ms: number, timeZone: string, language: MessageL
 	return `${date}(${parts({ weekday: "narrow" })})${time}`;
 }
 
+/** 日本語の SMS の日時から曜日を省く。12/24(木)19:00 → 12/24 19:00 */
+export const withoutWeekday = (vars: MessageVars): MessageVars => {
+	const cut = (text = "") => text.replace(/\([^)]*\) ?/, " ");
+	return { ...vars, dateTime: cut(vars.dateTime), deadline: cut(vars.deadline) };
+};
+/** URL の先頭の https:// を省く。ドメインから始まる URL をリンクとして開けるかは、端末のメッセージアプリによる */
+export const withoutScheme = (vars: MessageVars): MessageVars => ({
+	...vars,
+	url: vars.url?.replace(/^https:\/\//, ""),
+});
+
 export type MessageFacts = {
 	guestName: string | null;
 	storeName: string;

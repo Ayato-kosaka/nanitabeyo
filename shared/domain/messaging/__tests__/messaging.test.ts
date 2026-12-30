@@ -119,6 +119,82 @@ test("#2267 既定の SMS は、店舗名が 10 字、人数と月日が 2 桁�
 	assert.equal(smsSize(body).segments, 1);
 });
 
+test("日本語の既定の SMS は、店舗名が 22 字でも、店舗名・日時・人数・URL を残して 1 通に収まる", () => {
+	const longName: MessageFacts = {
+		...facts,
+		storeName: "見本食堂と季節の土鍋ごはん東京丸の内駅前本店",
+		partySize: 10,
+		amount: "¥10,000",
+	};
+	assert.equal(longName.storeName.length, 22);
+	for (const kind of MESSAGE_KINDS) {
+		const host = "aa.example.com";
+		const path = kind === "payment_request" ? "/pay/pAbCdEf01234" : "/m/mAbCdEf01234";
+		const input = { kind, channel: "sms", language: "ja" } as const;
+		const { body } = renderMessage(input, messageVars({ ...longName, url: `https://${host}${path}` }, "ja", "sms"));
+		const { length, segments } = smsSize(body);
+		assert.equal(segments, 1, `${kind}: ${length} 字\n${body}`);
+		// 既定の文にある情報は、短くしても残る
+		const standard = defaultText(kind, "sms", "ja").body;
+		assert.ok(body.startsWith(`${longName.storeName}\n`), body);
+		if (standard.includes("{日時}")) assert.match(body, /12\/24(\(木\)| )19:00/);
+		if (standard.includes("{締切}")) assert.match(body, /12\/24(\(木\)| )18:30/);
+		if (standard.includes("{人数}")) assert.match(body, /10名/);
+		if (standard.includes("{確認ページ}")) assert.ok(body.endsWith(`${host}${path}`), body);
+		if (standard.includes("{店の電話}")) assert.ok(body.endsWith("03-0000-0000"), body);
+		if (standard.includes("{金額}")) assert.match(body, /¥10,000/);
+	}
+});
+
+test("日本語の既定の SMS は、長い分だけ短くする。1 通に収められない長さの店舗名では、短くせずに 2 通とする", () => {
+	const bodyOf = (nameLength: number) =>
+		renderMessage(
+			{ kind: "confirmed", channel: "sms", language: "ja" },
+			messageVars(
+				{ ...facts, storeName: "あ".repeat(nameLength), url: "https://aa.example.com/m/mAbCdEf01234" },
+				"ja",
+				"sms",
+			),
+		).body;
+	const [scheme, page] = ["https://", "aa.example.com/m/mAbCdEf01234"];
+	const name = (length: number) => "あ".repeat(length);
+	// 既定の文は、店舗名を除いて 59 字（予約確定 4 + 日時 13 + 空白 1 + 人数 2 + 改行 2 + URL 37）
+	assert.equal(bodyOf(11), `${name(11)}\n予約確定12/24(木)19:00 4名\n${scheme}${page}`);
+	assert.equal(bodyOf(12), `${name(12)}\n予約確定12/24 19:00 4名\n${scheme}${page}`);
+	assert.equal(bodyOf(14), `${name(14)}\n確定12/24 19:00 4名\n${scheme}${page}`);
+	assert.equal(bodyOf(16), `${name(16)}\n予約確定12/24(木)19:00 4名\n${page}`);
+	assert.equal(bodyOf(20), `${name(20)}\n予約確定12/24 19:00 4名\n${page}`);
+	assert.equal(bodyOf(23), `${name(23)}\n確定12/24 19:00 4名\n${page}`);
+	for (let length = 1; length <= 23; length++) assert.equal(smsSize(bodyOf(length)).segments, 1, bodyOf(length));
+	assert.equal(bodyOf(24), `${name(24)}\n予約確定12/24(木)19:00 4名\n${scheme}${page}`);
+	assert.equal(smsSize(bodyOf(24)).segments, 2);
+});
+
+test("店舗が直した文・日本語以外の文・メールは、店舗名が長くても短くしない", () => {
+	const long = { ...facts, storeName: "見本食堂と季節の土鍋ごはん東京丸の内駅前本店" };
+	const standard = defaultText("confirmed", "sms", "ja").body;
+	const jaSms = { kind: "confirmed", channel: "sms", language: "ja" } as const;
+	const ja = messageVars(long, "ja", "sms");
+	const edited = renderMessage(jaSms, ja, { body: `${standard}\nお待ちしています` });
+	assert.equal(edited.body, `${long.storeName}\n予約確定12/24(木)19:00 4名\n${facts.url}\nお待ちしています`);
+	// 既定の文と同じ文は «直していない» と数える。入力欄の見本と、実際に送信する文が一致する
+	assert.equal(renderMessage(jaSms, ja, { body: standard }).body, renderMessage(jaSms, ja).body);
+
+	const filled = (template: string, vars: Record<string, string | undefined>) =>
+		template
+			.replace("{店名}", long.storeName)
+			.replace("{日時}", vars.dateTime ?? "")
+			.replace("{人数}", vars.party ?? "")
+			.replace("{確認ページ}", facts.url!);
+	for (const language of MESSAGE_LANGUAGES.filter((name) => name !== "ja")) {
+		const vars = messageVars(long, language, "sms");
+		const { body } = renderMessage({ kind: "confirmed", channel: "sms", language }, vars);
+		assert.equal(body, filled(defaultText("confirmed", "sms", language).body, vars), language);
+	}
+	const email = renderMessage({ ...jaSms, channel: "email" }, messageVars(long, "ja", "email")).body;
+	assert.ok(email.includes("12月24日(木) 19:00") && email.includes(facts.url!), email);
+});
+
 test("電話番号を登録していない店舗の SMS に、空の行を残さない", () => {
 	const vars = messageVars({ ...facts, storePhone: null }, "ja", "sms");
 	const { body } = renderMessage({ kind: "cancelled", channel: "sms", language: "ja" }, vars);

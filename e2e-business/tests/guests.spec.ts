@@ -275,6 +275,19 @@ test("SMS の文面: 1 通分を超えると、超過した字数と通数を表
 	await expect(over).toHaveCount(0);
 });
 
+test("SMS の文面: 1 通に収められない長さの店舗名では、短くしない文のまま、超過した字数と 2 通を表示する", async ({
+	page,
+}) => {
+	const { store } = await openGuests(page, { kind: "one" });
+	const { settings } = store.messages;
+	store.messages.settings = { ...settings, store: { ...settings.store, name: "見本食堂".repeat(10) } };
+	await page.goto(`${root}/settings/messages?by=sms`);
+	// 店舗名 40 字 + 改行 2 + 用件・日時・人数 20 + URL 34
+	await expect(page.getByText(/^96字・SMS 2通/)).toBeVisible();
+	await expect(page.getByRole("status").filter({ hasText: "1通分を26字超えています" })).toBeVisible();
+	await expect(page.getByText("https://example.com/m/m00000000000")).toBeVisible();
+});
+
 test("受付管理: 未達の案件に必要な対応を表示し、宛先を修正して実際に再送信すると対応済みになる", async ({
 	page,
 }, info) => {

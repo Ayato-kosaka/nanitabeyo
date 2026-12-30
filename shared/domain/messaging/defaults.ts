@@ -8,6 +8,7 @@ import type { MessageChannel, MessageKind, MessageLanguage, MessageText } from "
  * - #2267 SMS は、店舗名が 10 字以内で、URL のドメインが 14 字以内のとき、1 通（70 字）に収める。
  *   費用が通数に応じて発生し、2 通以上は端末によって順番が入れ替わるため。上限は試験で固定している。
  *   日時と人数は vars.ts の短い書き方になり、電話番号の行は、店舗が登録していなければ行ごと消える
+ * - 日本語の SMS は、店舗名がそれより長い場合も 22 字までは 1 通に収める。長い分だけ render.ts の fitSms が短くする
  * - 広告の文（次回の割引など）を入れない。予約の連絡と広告では、送ってよい条件が違う
  */
 type Line = { subject: string; lead: string; sms: string };
@@ -371,6 +372,22 @@ const PHRASES: Readonly<Record<MessageLanguage, Phrases>> = {
 	"zh-Hans": ZH_HANS,
 	ko: KO,
 };
+
+/**
+ * 日本語の SMS で、店舗名が長く、日時と URL を短くしても 1 通に収まらないときに使う文。
+ * 用件（確定・変更・未確定など）は、短くしても残す。ここに無い種類は、既定の文のままで収まる
+ */
+const JA_SHORT_SMS: Partial<Record<MessageKind, string>> = {
+	confirmed: "{店名}\n確定{日時} {人数}\n{確認ページ}",
+	requested: "{店名}\n予約未確定{日時}\n{確認ページ}",
+	changed: "{店名}\n変更{日時} {人数}\n{確認ページ}",
+	reminder: "{店名}\n来店{日時} {人数}\n{確認ページ}",
+	request_declined: "{店名}\n{日時} {人数}のご予約はお受けできませんでした。\n{店の電話}",
+	waitlist_open: "{店名}\n空席・期限{締切}\n{確認ページ}",
+	closure: "{店名}\n臨時休業のため{日時}のご予約をお受けできません。\n{店の電話}",
+	fee_charged: "{店名}\n規定により、キャンセル料{金額}をお支払いいただきました。\n{店の電話}",
+};
+export const shortSms = (kind: MessageKind): string => JA_SHORT_SMS[kind] ?? JA.kinds[kind].sms;
 
 export function defaultText(kind: MessageKind, channel: MessageChannel, language: MessageLanguage): MessageText {
 	const phrases = PHRASES[language];
