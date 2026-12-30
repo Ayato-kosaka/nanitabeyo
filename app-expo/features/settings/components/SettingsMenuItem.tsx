@@ -1,7 +1,8 @@
 import React from "react";
-import { StyleSheet, StyleProp, Text, TextStyle, TouchableOpacity, View } from "react-native";
+import { StyleSheet, StyleProp, Text, TextStyle, TouchableOpacity } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 
+import { RowDivider } from "@/components/Section";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
@@ -60,7 +61,7 @@ export function SettingsMenuItem({
 					/>
 				)}
 			</TouchableOpacity>
-			{!isLast && <View style={styles.separator} />}
+			{!isLast && <RowDivider />}
 		</>
 	);
 }
@@ -78,10 +79,5 @@ const createStyles = (colors: Palette) =>
 			fontSize: 16,
 			color: colors.textPrimary,
 			fontWeight: "500",
-		},
-		separator: {
-			height: 1,
-			backgroundColor: colors.divider,
-			marginHorizontal: 16,
 		},
 	});

@@ -1,6 +1,5 @@
 import React, { useCallback } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
@@ -46,7 +45,7 @@ export default function FeedbackScreen() {
 	}, [showSnackbar]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={[styles.container, { backgroundColor: colors.surface }]}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader title={i18n.t("Feedback.title")} onPressBack={handleBack} />
 				{/* モーダル時代は useBlurModal が担っていたキーボード回避を画面側で行う */}
@@ -63,7 +62,7 @@ export default function FeedbackScreen() {
 					</ScrollView>
 				</KeyboardAvoidingView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -81,7 +80,6 @@ const styles = StyleSheet.create({
 		flex: 1,
 	},
 	scrollContent: {
-		paddingVertical: 16,
 		paddingBottom: 40,
 	},
 });

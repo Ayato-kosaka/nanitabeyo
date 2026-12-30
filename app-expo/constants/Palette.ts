@@ -473,7 +473,7 @@ export interface Palette {
 const light: Palette = {
 	background: "#F8F9FA", // search/index.tsx container
 	backgroundGradient: ["#FFFFFF", "#F8F9FA"], // マイページ / 端末設定 / なに食べよについて の LinearGradient
-	surface: "#FFFFFF", // components/Card.tsx / ScreenHeader.tsx / (tabs)/_layout.tsx(#fff)
+	surface: "#FFFFFF", // components/Section.tsx / ScreenHeader.tsx / (tabs)/_layout.tsx(#fff)
 	surfaceMuted: "#F8F9FA", // SelectableChip.tsx chip
 	surfaceSubtle: "#F3F4F6", // DistanceSlider.tsx estimateRow
 	surfaceSelected: "#E5E5E5", // SelectableChip.tsx / SelectableGridItem.tsx selected

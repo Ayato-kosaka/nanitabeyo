@@ -249,7 +249,7 @@ describe("Palette（#1509 絶対条件: ライトの色を 1 つも変えない�
 		dialogMessage: "#49454F",
 		dangerEmphasis: "#B91C1C",
 		// #1510 通知設定カードの «OS 通知が拒否されています» バナー。
-		// 3 つとも NotificationSettingsCard.tsx が直書きしていたリテラルを
+		// 3 つとも NotificationSettingsSection.tsx が直書きしていたリテラルを
 		// そのまま写しただけなので、ライトの見た目は 1px も変わらない。
 		warningTint: "#FEF3C7",
 		warningText: "#92400E",

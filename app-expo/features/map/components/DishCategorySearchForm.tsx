@@ -1,10 +1,8 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { type Palette } from "@/constants/Palette";
-import { useThemedStyles } from "@/contexts/ThemeProvider";
+import { View, StyleSheet } from "react-native";
 import i18n from "@/lib/i18n";
 import type { QueryDishCategoryVariantsResponse } from "@shared/api/v1/res";
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { DishCategoryAutocomplete } from "@/components/DishCategoryAutocomplete";
 
 interface DishCategorySearchFormProps {
@@ -33,13 +31,8 @@ interface DishCategorySearchFormProps {
 /**
  * Dish Category Search Form Component
  *
- * #1130 【修正】BlurModal の中身が SafeArea へ食い込んでいた。
- * 旧実装は `marginHorizontal` だけの素の View だったため、中身の上端は BlurModal の
- * `paddingVertical`（既定 32）ぶんしか下がらず、Android のステータスバー領域に重なっていた。
- * 見本として指定された「保存料理カテゴリの地点検索」（features/profile/components/LocationSearchForm.tsx）と
- * 同じく Card（margin 16 + paddingVertical 20）＋タイトルの構成に揃え、中身の上端を
- * 32 + 16 + 20 = 68px まで下げる。× ボタンは BlurModal 側で `top: insets.top` に絶対配置されており
- * SafeArea にかかったままで良い（Issue 本文の指定どおり）ので、共通実装には手を入れていない。
+ * 上端の余白は、地点の検索（features/profile/components/LocationSearchForm.tsx）と同じ `Section` が持つ。
+ * 安全領域は、載せる画面の `ScreenHeader` が確保する。
  */
 export function DishCategorySearchForm({
 	onSuggestionSelect,
@@ -50,7 +43,6 @@ export function DishCategorySearchForm({
 	title = i18n.t("Map.actions.selectDishCategory"),
 	testID,
 }: DishCategorySearchFormProps) {
-	const styles = useThemedStyles(createStyles);
 	// Internal state - isolated from parent re-renders
 	const [dishCategoryName, setDishCategoryName] = useState("");
 	/* 最新の値をアンマウント時に渡すために使用 */
@@ -86,8 +78,7 @@ export function DishCategorySearchForm({
 	}, [onClear]);
 
 	return (
-		<Card>
-			{title ? <Text style={styles.modalTitle}>{title}</Text> : null}
+		<Section title={title ?? undefined}>
 			<View style={styles.autocompleteContainer}>
 				<DishCategoryAutocomplete
 					value={dishCategoryName}
@@ -99,24 +90,13 @@ export function DishCategorySearchForm({
 					testID={testID}
 				/>
 			</View>
-		</Card>
+		</Section>
 	);
 }
 
-const createStyles = (c: Palette) =>
-	StyleSheet.create({
-		// LocationSearchForm.tsx の modalTitle と同じ指定（見本に揃えるため）
-		modalTitle: {
-			fontSize: 18,
-			fontWeight: "700",
-			color: c.textPrimary,
-			marginBottom: 16,
-			textAlign: "center",
-			letterSpacing: -0.3,
-		},
-		autocompleteContainer: {
-			// 左右の余白は Card（margin 16 + paddingHorizontal 16）が持つため marginHorizontal は不要。
-			// 候補リストが出るまでモーダルの高さが跳ねないよう minHeight は維持する
-			minHeight: 300,
-		},
-	});
+const styles = StyleSheet.create({
+	autocompleteContainer: {
+		// 候補の一覧が出ても下の内容が動かないよう、先に高さを取っておく
+		minHeight: 300,
+	},
+});

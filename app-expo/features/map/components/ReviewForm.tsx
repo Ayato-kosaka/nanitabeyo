@@ -14,7 +14,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { Star, ChevronRight, Utensils, CircleDollarSign, ThumbsUp, ImagePlus, Camera } from "lucide-react-native";
-import { Card } from "@/components/Card";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { FixedColors, type Palette } from "@/constants/Palette";
@@ -1285,7 +1284,7 @@ export function ReviewForm({
 	if (mediaState.status === "error") {
 		return (
 			<View style={styles.centeredContainer}>
-				<Card style={styles.errorCard}>
+				<View style={styles.errorContent}>
 					<Text style={styles.errorTitle}>{i18n.t("Map.media.mediaSelectionFailed")}</Text>
 					<Text style={styles.errorMessage}>{mediaState.error}</Text>
 					<View style={styles.errorButtons}>
@@ -1308,7 +1307,7 @@ export function ReviewForm({
 							</TouchableOpacity>
 						)}
 					</View>
-				</Card>
+				</View>
 			</View>
 		);
 	}
@@ -1786,7 +1785,7 @@ const createStyles = (c: Palette) =>
 			fontSize: 16,
 			color: c.textMuted,
 		},
-		errorCard: {
+		errorContent: {
 			padding: 24,
 			width: "100%",
 		},

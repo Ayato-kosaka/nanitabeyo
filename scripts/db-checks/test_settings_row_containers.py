@@ -24,7 +24,7 @@ testID も文字列リテラルなので、ソースを読むだけで突き合�
 実際に描かれているかを見る。描かれていなければ red。
 
 ⚠️ **描画はコンポーネントに切り出されていることがある**（テーマ 3 択は
-`ThemeSelector.tsx`、通知カードは `NotificationSettingsCard.tsx`）。画面ファイルが
+`ThemeSelector.tsx`、通知は `NotificationSettingsSection.tsx`）。画面ファイルが
 import しているローカルコンポーネントを再帰的に辿る。辿らないと «画面には無い» と
 誤判定して、直っているものを赤くする。
 """

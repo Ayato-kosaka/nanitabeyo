@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import { View, Text, Switch, TouchableOpacity, StyleSheet, StyleProp, TextStyle, Platform } from "react-native";
 
+import { RowDivider } from "@/components/Section";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
@@ -148,7 +149,7 @@ export function SettingsToggleItem({
 					/>
 				</View>
 			</TouchableOpacity>
-			{!isLast && <View style={styles.separator} />}
+			{!isLast && <RowDivider />}
 		</>
 	);
 }
@@ -177,10 +178,5 @@ const createStyles = (colors: Palette) =>
 			fontSize: 13,
 			color: colors.textSecondary,
 			fontWeight: "400",
-		},
-		separator: {
-			height: 1,
-			backgroundColor: colors.divider,
-			marginHorizontal: 16,
 		},
 	});

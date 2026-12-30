@@ -50,10 +50,8 @@ import { TabBar } from "../../screens/TabBar";
  *
  * ## #1130 のもう一方（料理カテゴリ検索モーダルの中身が SafeArea へ食い込む）を含めない理由
  * そちらの検証にはレビュー投稿フロー（店舗選択 → レビュー作成 → モーダル起動）まで辿る必要があり、
- * 手順の長さぶんだけ本題と無関係な理由で落ちやすい。修正内容（BlurModal の中身を Card で包み、
- * 見本の LocationSearchForm と同じ 68px オフセットにする）は
- * app-expo/features/map/components/DishCategorySearchForm.test.tsx が
- * 「最外殻が Card」「オフセットが見本と一致」で固定しているため、ここでは扱わない。
+ * 手順の長さぶんだけ本題と無関係な理由で落ちやすい。余白の一致は
+ * app-expo/features/map/components/DishCategorySearchForm.test.tsx が固定しているため、ここでは扱わない。
  */
 
 /** `getAttributes()` から取り出した矩形（iOS は pt / Android は物理ピクセル。同一端末内の比較にのみ使う） */

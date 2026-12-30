@@ -128,12 +128,6 @@ jest.mock("@/features/profile/stores/useProfileStore", () => ({
 	}),
 }));
 
-jest.mock("@/components/Card", () => ({
-	Card: function MockCard({ children }: { children: React.ReactNode }) {
-		return children;
-	},
-}));
-
 jest.mock("@/components/LoadingIndicator", () => ({
 	LoadingIndicator: function MockLoadingIndicator() {
 		return null;
