@@ -363,12 +363,22 @@ test("高さの低い画面でも、確認画面の操作のボタンがすべ�
 		for (const label of ["戻る", "席を移して登録する"]) {
 			await expect(review.getByRole("button", { name: label })).toBeInViewport({ ratio: 1 });
 		}
-		// 本文は中でスクロールして最後まで読める
-		await review.getByText("登録後は、「配席」の変更点に表示します").evaluate((text) => {
-			let box = text.parentElement;
-			while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
-			box?.scrollTo(0, box.scrollHeight);
-		});
+		// 本文が収まらない場合は、キーボードだけで、Tab で本文に入って最後までスクロールできる
+		const isLong = await review.evaluate((panel) =>
+			[...panel.children].some((part) => part.scrollHeight > part.clientHeight + 1),
+		);
+		// 幅の狭い 2 つの大きさでは、必ず収まらない
+		if (name === "landscape" || width < 1280) expect(isLong).toBe(true);
+		if (isLong) {
+			const body = review.getByRole("group", { name: "席の移動の確認" });
+			await expect(body).toBeVisible();
+			await review.focus();
+			for (let count = 0; count < 3 && !(await body.evaluate((area) => area === document.activeElement)); count++) {
+				await page.keyboard.press("Tab");
+			}
+			await expect(body).toBeFocused();
+			await page.keyboard.press("End");
+		}
 		await expect(review.getByText("登録後は、「配席」の変更点に表示します")).toBeInViewport({ ratio: 1 });
 		await inspect(page, `review-${name}`);
 	}

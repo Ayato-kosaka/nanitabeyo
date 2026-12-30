@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
@@ -22,7 +22,11 @@ import {
 	showToast,
 } from ".";
 
-afterEach(() => act(dismissToast));
+afterEach(() => {
+	act(dismissToast);
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
 
 describe("名前・説明・間違いが、目でも読み上げでも同じ欄につながる", () => {
 	it("Field の中の入力", () => {
@@ -84,6 +88,47 @@ describe("窓", () => {
 		await userEvent.keyboard("{Escape}");
 		expect(screen.getByRole("button", { name: "閉じる" })).toBeDisabled();
 		expect(onClose).not.toHaveBeenCalled();
+	});
+	it("本文が収まらず、選択できるものも無いときだけ、本文に Tab で入ってスクロールできる", async () => {
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				constructor(private readonly changed: () => void) {}
+				observe() {
+					queueMicrotask(this.changed);
+				}
+				disconnect() {}
+			},
+		);
+		vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(100);
+		const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(300);
+		const open = (body: ReactNode) =>
+			render(
+				<Dialog isOpen title="席の移動の確認" onClose={() => {}} footer={<Button>登録する</Button>}>
+					{body}
+				</Dialog>,
+			);
+		const areaOf = () => screen.queryByRole("group", { name: "席の移動の確認" });
+		const settle = () => act(async () => {});
+		const user = userEvent.setup();
+
+		const long = open(<p>内訳</p>);
+		await settle();
+		await user.tab();
+		await user.tab();
+		expect(areaOf()).toHaveFocus();
+		expect(areaOf()).toHaveTextContent("内訳");
+		long.unmount();
+
+		const withField = open(<input aria-label="お名前" />);
+		await settle();
+		expect(areaOf()).toBeNull();
+		withField.unmount();
+
+		height.mockReturnValue(100);
+		open(<p>内訳</p>);
+		await settle();
+		expect(areaOf()).toBeNull();
 	});
 	it("取り消せない操作の確認では、先に «戻る» に合う", async () => {
 		const onConfirm = vi.fn();

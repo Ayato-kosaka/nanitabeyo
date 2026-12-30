@@ -6,6 +6,7 @@ import { useT } from "../lib/i18n";
 import { trackActionBar } from "./actionBar";
 import { Button, IconButton } from "./Button";
 import { uiMessages } from "./messages";
+import { useScrollFocus } from "./scrollFocus";
 import { SurfaceContext } from "./surface";
 
 /**
@@ -31,6 +32,17 @@ function useFocusReturn() {
 			if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
 		},
 	};
+}
+
+/** 窓の本文。高さが足りない画面では、題とボタンを残して、本文だけをスクロールする */
+function ScrollBody({ className, children }: { className: string; children: ReactNode }) {
+	return (
+		<div
+			{...useScrollFocus()}
+			className={cx("overflow-y-auto overscroll-contain focus-visible:-outline-offset-2", className)}>
+			{children}
+		</div>
+	);
 }
 
 /**
@@ -86,9 +98,9 @@ export function Sheet({
 							</IconButton>
 						</RadixDialog.Close>
 					</header>
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+					<ScrollBody className="min-h-0 flex-1 p-4">
 						<SurfaceContext value="plain">{children}</SurfaceContext>
-					</div>
+					</ScrollBody>
 					{footer && (
 						<footer
 							ref={trackActionBar}
@@ -109,7 +121,7 @@ export function Sheet({
 const panel =
 	"fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-l bg-surface shadow-e2 outline-none";
 const panelHead = "flex items-start justify-between gap-2 px-5 pt-5";
-const panelBody = "flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-5";
+const panelBody = "flex min-h-0 flex-col gap-4 px-5 pt-4 pb-5";
 const panelFoot = "flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3";
 
 /** 中央の窓。短い入力や選択に使う。長い入力は Sheet */
@@ -149,9 +161,9 @@ export function Dialog({
 							</IconButton>
 						</RadixDialog.Close>
 					</div>
-					<div className={panelBody}>
+					<ScrollBody className={panelBody}>
 						<SurfaceContext value="plain">{children}</SurfaceContext>
-					</div>
+					</ScrollBody>
 					{footer && <div className={panelFoot}>{footer}</div>}
 				</RadixDialog.Content>
 			</RadixDialog.Portal>
@@ -192,11 +204,11 @@ export function ConfirmDialog({
 					<div className={panelHead}>
 						<AlertDialog.Title className="text-title leading-title font-bold">{title}</AlertDialog.Title>
 					</div>
-					<div className={panelBody}>
+					<ScrollBody className={panelBody}>
 						<AlertDialog.Description asChild>
 							<div className="text-body text-ink-2">{body}</div>
 						</AlertDialog.Description>
-					</div>
+					</ScrollBody>
 					<div className={panelFoot}>
 						<AlertDialog.Cancel asChild>
 							<Button>{t("back")}</Button>
