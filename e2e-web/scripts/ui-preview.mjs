@@ -1,5 +1,5 @@
 /*
-UI プレビュー（スクリーンショット）ハーネス — docs/design-guidelines.md §5 の道具
+UI プレビュー（スクリーンショット）ハーネス — docs/design-guidelines.md §7 の道具
 
 ## 何のためのものか
 
