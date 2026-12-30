@@ -30,11 +30,14 @@
 		"db:migration": "bash scripts/apply-migration.sh",
 		"db:pull": "bash scripts/db-pull.sh",
 		"db:reset": "bash scripts/reset-schema.sh",
+		"db:erd": "node infra/supabase/erd/scripts/erd.mjs",
+		"db:erd:check": "node infra/supabase/erd/scripts/check.mjs",
 		"deploy:storage": "pnpm firebase deploy --only storage",
 		"catalog:doc": "node ./catalog/generate-catalog.mjs --screenshots e2e-web/screenshots",
 		"catalog:doc:mobile": "node ./catalog/generate-catalog.mjs --platform mobile --screenshots e2e-mobile/screenshots"
 	},
 	"devDependencies": {
+		"elkjs": "^0.12.2",
 		"firebase-tools": "^14.1.0",
 		"prettier": "^3.2.5",
 		"turbo": "^2.5.0",

@@ -1,0 +1,989 @@
+{
+	"backend_event_logs": {
+		"name": "API の動作記録",
+		"description": "API の処理で発生した出来事 1 件",
+		"reason": "不具合の原因を、処理の記録から調べるため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "記録 ID" },
+			"event_name": { "name": "出来事の名称" },
+			"error_level": { "name": "重要度", "note": "詳細・調査用・通常・警告・エラー" },
+			"function_name": { "name": "処理の名称" },
+			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む" },
+			"payload": { "name": "追加の情報", "note": "出来事ごとに内容が異なる" },
+			"request_id": { "name": "処理の追跡 ID", "note": "外部 API の記録との対応に使用" },
+			"created_at": { "name": "発生日時" },
+			"created_commit_id": { "name": "プログラムの版", "note": "実行時のコミット" }
+		}
+	},
+	"config": {
+		"name": "動作設定",
+		"description": "アプリと API の動作を決める設定値 1 件",
+		"reason": "アプリと API の設定値を、再配信せずに変更するため",
+		"personalData": false,
+		"columns": {
+			"key": { "name": "設定キー" },
+			"value": { "name": "設定値", "note": "形式の合わない値は保存不可" },
+			"description": { "name": "説明" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"content_reports": {
+		"name": "投稿・レビューの通報",
+		"description": "投稿またはレビューに対する通報 1 件",
+		"reason": "不適切な投稿の確認と対応を、運営が 1 件ずつ進めるため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "通報 ID", "note": "通報者への受付番号を兼ねる" },
+			"target_type": { "name": "通報対象の種類", "note": "料理メディア・料理レビュー" },
+			"target_id": { "name": "通報対象の ID" },
+			"reporter_user_id": { "name": "通報者の利用者 ID", "note": "匿名の利用者を含む" },
+			"reason_code": { "name": "通報理由", "note": "迷惑・性的・暴力・権利侵害・虚偽など" },
+			"reason_text": { "name": "理由の詳細", "note": "自由記述。個人情報を含む場合あり" },
+			"status": { "name": "処理状態", "note": "未対応・確認中・対応済み・対応不要" },
+			"resolved_at": { "name": "処理日時" },
+			"resolution_note": { "name": "対応の記録", "note": "通報者には非表示" },
+			"created_version": { "name": "アプリの版", "note": "通報時の版" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"contribution_tasks": {
+		"name": "利用者の協力の回答",
+		"description": "画像の選択・アンケートなどへの回答 1 件",
+		"reason": "企画ごとの提示内容と回答を、同じ形式で保存するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "回答 ID" },
+			"type": { "name": "協力の種類", "note": "画像の評価・画像の比較など" },
+			"task_key": { "name": "企画の識別子", "note": "集計の単位" },
+			"target_type": { "name": "対象の種類", "note": "料理・画像・画面など" },
+			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
+			"payload": { "name": "提示した内容", "note": "表示した画像・質問文など" },
+			"result": { "name": "回答の内容", "note": "選択肢・評価・自由記述など" },
+			"user_id": { "name": "回答した利用者 ID" },
+			"created_at": { "name": "回答日時" }
+		}
+	},
+	"dish_categories": {
+		"name": "料理カテゴリー",
+		"description": "料理の種類（ラーメンなど）1 件",
+		"reason": "料理を先に提案し、その料理を提供する店舗を探すため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "料理カテゴリー ID", "note": "Wikidata の識別子" },
+			"label_en": { "name": "英語名" },
+			"labels": { "name": "言語ごとの名称" },
+			"image_url": { "name": "画像 URL" },
+			"tags": { "name": "上位カテゴリー" },
+			"created_at": { "name": "作成日時" },
+			"macro_genre_qid": { "name": "大分類 ID", "note": "Wikidata の識別子" },
+			"synced_at": { "name": "最終同期日時", "note": "分析基盤から最後に同期した日時" }
+		}
+	},
+	"dish_category_features": {
+		"name": "料理カテゴリーの特徴",
+		"description": "料理カテゴリー 1 件の、地域・場面・時間帯・味などの特徴 1 項目",
+		"reason": "条件に合う料理を提案するため",
+		"personalData": false,
+		"columns": {
+			"dish_category_id": { "name": "料理カテゴリー ID" },
+			"feature_type": { "name": "特徴の種類", "note": "地域・満腹感・場面・時間帯・味など" },
+			"feature_key": { "name": "特徴の項目", "note": "例: morning、lunch" },
+			"score": { "name": "特徴の強さ" },
+			"synced_at": { "name": "同期日時", "note": "分析用のデータベースから最後に同期した日時" }
+		}
+	},
+	"dish_category_group_vote_candidate_votes": {
+		"name": "グループ投票の回答",
+		"description": "参加者 1 名の、候補 1 件への回答",
+		"reason": "候補ごとの賛否を集計するため",
+		"personalData": false,
+		"columns": {
+			"participant_id": { "name": "参加者 ID" },
+			"candidate_id": { "name": "候補 ID" },
+			"reaction": { "name": "回答", "note": "食べたい・食べたくない" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"dish_category_group_vote_candidates": {
+		"name": "グループ投票の候補",
+		"description": "グループ投票の対象となる料理 1 件",
+		"reason": "投票の作成時の料理名と画像を、参加者へ同じ内容で示すため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "候補 ID" },
+			"session_id": { "name": "グループ投票 ID" },
+			"dish_category_id": { "name": "料理カテゴリー ID" },
+			"display_name": { "name": "料理名", "note": "作成時の内容で固定" },
+			"tagline": { "name": "紹介文", "note": "作成時の内容で固定" },
+			"image_url": { "name": "画像の URL", "note": "作成時の内容で固定" },
+			"dish_media_ids": { "name": "料理メディア ID", "note": "店舗の提案に使用。複数" },
+			"dish_media_search_status": { "name": "店舗の検索の状態", "note": "未検索・該当あり・該当なし" },
+			"display_order": { "name": "表示順", "note": "投票の結果では変更しない" },
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"dish_category_group_vote_participants": {
+		"name": "グループ投票の参加者",
+		"description": "グループ投票に参加した利用者 1 名",
+		"reason": "1 名の参加を 1 回に限り、結果に名前を表示するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "参加者 ID" },
+			"session_id": { "name": "グループ投票 ID" },
+			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む。外部キーは設定しない" },
+			"display_name": { "name": "表示名", "note": "結果の画面に表示" },
+			"comment": { "name": "コメント", "note": "参加者ごとに 1 件" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"dish_category_group_vote_sessions": {
+		"name": "グループ投票",
+		"description": "複数人で料理を選ぶ投票 1 回",
+		"reason": "共有リンクから参加し、食べる料理を決めるため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "グループ投票 ID", "note": "共有リンクには含めない" },
+			"host_user_id": { "name": "作成者の利用者 ID", "note": "匿名の利用者を含む。外部キーは設定しない" },
+			"share_token": { "name": "共有リンクの識別子", "note": "推測できない値" },
+			"search_context": { "name": "検索の条件", "note": "作成時の位置・半径・価格帯・言語" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時", "note": "投票の追加・候補の削除でも更新" },
+			"idempotency_key": { "name": "重複防止キー", "note": "再送による二重作成を防ぐ" }
+		}
+	},
+	"dish_category_localized_text": {
+		"name": "料理カテゴリーの紹介文",
+		"description": "料理カテゴリー 1 件の、1 言語の題名と紹介文",
+		"reason": "料理を提案する画面に、言語ごとの文章を表示するため",
+		"personalData": false,
+		"columns": {
+			"dish_category_id": { "name": "料理カテゴリー ID" },
+			"locale": { "name": "言語", "note": "例: ja、en" },
+			"topic_title": { "name": "題名", "note": "料理の提案に表示" },
+			"tagline": { "name": "紹介文", "note": "題名に添える短い文" },
+			"synced_at": { "name": "同期日時", "note": "分析用のデータベースから最後に同期した日時" }
+		}
+	},
+	"dish_category_variants": {
+		"name": "料理カテゴリーの別表記",
+		"description": "料理カテゴリーの表記の違い 1 件",
+		"reason": "表記が異なる料理名を、同じ料理カテゴリーに対応させるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "別表記 ID" },
+			"dish_category_id": { "name": "料理カテゴリー ID" },
+			"surface_form": { "name": "表記", "note": "小文字に統一。重複は不可" },
+			"source": { "name": "出所", "note": "表記の取得元" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"dish_media": {
+		"name": "料理メディア",
+		"description": "料理の写真または動画 1 件（投稿・取り込み・店舗登録）",
+		"reason": "料理の写真・動画を、登録元を問わず 1 か所で管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "料理メディア ID" },
+			"dish_id": { "name": "料理 ID" },
+			"user_id": { "name": "投稿者の利用者 ID", "note": "店舗登録・取り込みの場合は空" },
+			"media_path": { "name": "ファイルの保存先", "note": "外部の埋め込みの場合は空" },
+			"media_type": { "name": "メディア区分", "note": "画像・動画" },
+			"thumbnail_path": { "name": "縮小画像の保存先" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" },
+			"video_duration_ms": { "name": "動画の長さ", "note": "ミリ秒。画像の場合は空" },
+			"media_processing_status": { "name": "加工の状態", "note": "待機・処理中・完了・失敗" },
+			"thumbnail_processing_status": { "name": "縮小画像の加工状態", "note": "待機・処理中・完了・失敗" },
+			"render_type": { "name": "表示方式", "note": "自社保存・SNS の公式埋め込み" },
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" }
+		}
+	},
+	"dish_media_analysis_results": {
+		"name": "投稿の累計",
+		"description": "料理メディア 1 件の、表示・視聴・保存などの累計",
+		"reason": "集計を繰り返さず、投稿の評価に使用するため",
+		"personalData": false,
+		"columns": {
+			"dish_media_id": { "name": "料理メディア ID" },
+			"impr_total": { "name": "表示の累計" },
+			"view_total": { "name": "視聴の累計", "note": "視聴を開始した回数" },
+			"skip_total": { "name": "スキップの累計" },
+			"completion_total": { "name": "視聴完了の累計" },
+			"watch_ms_total": { "name": "視聴時間の累計", "note": "ミリ秒" },
+			"save_total": { "name": "保存の累計" },
+			"like_total": { "name": "いいねの累計" },
+			"open_map_total": { "name": "地図の表示の累計" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"dish_media_external_embeddings": {
+		"name": "SNS の投稿の埋め込み",
+		"description": "SNS の公式の埋め込みで表示する投稿 1 件",
+		"reason": "SNS の投稿を複製せず、公式の方法で再生するため",
+		"personalData": false,
+		"columns": {
+			"dish_media_id": { "name": "料理メディア ID", "note": "料理メディアと 1 対 1" },
+			"dish_id": { "name": "料理 ID", "note": "料理メディアの料理と一致" },
+			"provider": { "name": "SNS の種類", "note": "instagram・tiktok・youtube・x" },
+			"external_content_id": { "name": "SNS の投稿 ID", "note": "同じ料理への二重登録は不可" },
+			"canonical_url": { "name": "投稿の URL", "note": "埋め込みとリンクに使用" },
+			"embed_status": { "name": "投稿の状態", "note": "未確認・表示可・表示不可" },
+			"last_verified_at": { "name": "状態の確認日時", "note": "空は未確認" },
+			"playback_status": { "name": "再生の状態", "note": "未確認・再生可・再生不可" },
+			"playback_reason": { "name": "再生不可の理由", "note": "権利の制限・埋め込みの制限・映像なし" },
+			"playback_checked_at": { "name": "再生の確認日時", "note": "空は未確認" },
+			"thumbnail_url": { "name": "縮小画像の URL", "note": "SNS 側の画像を参照。複製しない" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"dish_media_impressions": {
+		"name": "投稿の表示記録",
+		"description": "料理メディアが利用者に表示された記録 1 件",
+		"reason": "投稿の表示の回数を、経路ごとに集計するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "表示記録 ID" },
+			"dish_media_id": { "name": "料理メディア ID" },
+			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む" },
+			"session_id": { "name": "閲覧の識別子", "note": "同じ閲覧の記録を対応させる値" },
+			"source": { "name": "表示した場所", "note": "検索・プロフィールなど" },
+			"created_at": { "name": "表示日時" }
+		}
+	},
+	"dish_media_likes": {
+		"name": "投稿へのいいね",
+		"description": "利用者 1 名の、料理メディア 1 件へのいいね",
+		"reason": "同じ投稿への重複したいいねを防ぐため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "いいね ID" },
+			"dish_media_id": { "name": "料理メディア ID" },
+			"user_id": { "name": "利用者 ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"dish_media_views": {
+		"name": "投稿の視聴記録",
+		"description": "料理メディアの視聴 1 回",
+		"reason": "視聴時間と視聴完了を集計するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "視聴記録 ID" },
+			"impression_id": { "name": "表示記録 ID", "note": "対応する表示が無い場合は空" },
+			"dish_media_id": { "name": "料理メディア ID" },
+			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む" },
+			"started_at": { "name": "視聴の開始日時" },
+			"watch_ms": { "name": "視聴時間", "note": "ミリ秒" },
+			"is_completed": { "name": "視聴の完了", "note": "スキップと同時には設定しない" },
+			"is_skipped": { "name": "スキップ" },
+			"rewatch_count": { "name": "再視聴の回数", "note": "同じ閲覧の中での回数" }
+		}
+	},
+	"dish_reviews": {
+		"name": "料理レビュー",
+		"description": "料理に対する評価とコメント 1 件",
+		"reason": "店舗の料理ごとに、口コミを表示するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "料理レビュー ID" },
+			"dish_id": { "name": "料理 ID" },
+			"comment": { "name": "コメント" },
+			"comment_tsv": { "name": "検索用データ", "note": "コメントから自動で生成" },
+			"original_language_code": { "name": "元の言語コード" },
+			"user_id": { "name": "投稿者の利用者 ID", "note": "取り込んだレビューの場合は空" },
+			"rating": { "name": "評価", "note": "1〜5" },
+			"price_cents": { "name": "支払金額", "note": "最小通貨単位" },
+			"currency_code": { "name": "通貨コード", "note": "例: JPY" },
+			"created_dish_media_id": { "name": "料理メディア ID", "note": "写真のない記録の場合は空" },
+			"imported_user_name": { "name": "取り込み元の投稿者名" },
+			"imported_user_avatar": { "name": "投稿者の画像", "note": "取り込み元の投稿者の画像" },
+			"created_at": { "name": "作成日時" },
+			"eaten_at": { "name": "食べた日", "note": "空は作成日時の日付として扱う" },
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"dishes": {
+		"name": "店舗ごとの料理",
+		"description": "店舗と料理カテゴリーの組み合わせ 1 件",
+		"reason": "同じ料理の投稿とレビューを、店舗ごとにまとめるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "料理 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"category_id": { "name": "料理カテゴリー ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" },
+			"synced_at": { "name": "最終同期日時", "note": "分析基盤から最後に同期した日時" }
+		}
+	},
+	"external_api_logs": {
+		"name": "外部 API の利用記録",
+		"description": "外部 API の呼び出し 1 回",
+		"reason": "外部 API の失敗・利用量・応答時間を調べるため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "記録 ID" },
+			"request_id": { "name": "処理の追跡 ID", "note": "API の動作記録との対応に使用" },
+			"function_name": { "name": "呼び出し元の処理" },
+			"api_name": { "name": "外部 API の名称" },
+			"endpoint": { "name": "呼び出し先のパス" },
+			"method": { "name": "HTTP メソッド" },
+			"request_payload": { "name": "送信した内容" },
+			"response_payload": { "name": "受信した内容" },
+			"status_code": { "name": "HTTP の結果コード", "note": "例: 200、500" },
+			"error_message": { "name": "エラーの内容" },
+			"response_time_ms": { "name": "応答時間", "note": "ミリ秒" },
+			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む" },
+			"created_at": { "name": "呼び出し日時" },
+			"created_commit_id": { "name": "プログラムの版", "note": "呼び出し時のコミット" }
+		}
+	},
+	"frontend_event_logs": {
+		"name": "アプリの操作記録",
+		"description": "アプリでの操作・画面表示 1 件",
+		"reason": "画面の利用状況と不具合を、操作の記録から調べるため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "記録 ID" },
+			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む" },
+			"event_name": { "name": "出来事の名称" },
+			"error_level": { "name": "重要度", "note": "詳細・調査用・通常・警告・エラー" },
+			"path_name": { "name": "画面のパス" },
+			"payload": { "name": "追加の情報", "note": "出来事ごとに内容が異なる" },
+			"created_at": { "name": "発生日時" },
+			"created_app_version": { "name": "アプリの版" },
+			"created_commit_id": { "name": "プログラムの版", "note": "発生時のコミット" }
+		}
+	},
+	"notification_recipients": {
+		"name": "通知の受取人",
+		"description": "アプリ内通知 1 件の、受取人 1 名",
+		"reason": "同じ通知を複数の利用者へ配信し、一覧に表示するため",
+		"personalData": false,
+		"columns": {
+			"notification_id": { "name": "通知 ID" },
+			"recipient_id": { "name": "受取人の利用者 ID" },
+			"thread_updated_at": { "name": "通知の更新日時", "note": "一覧の並び順に使用" },
+			"created_at": { "name": "受信日時" },
+			"last_pushed_actor_id": { "name": "最終配信の操作者 ID", "note": "プッシュ通知の二重配信を防ぐ" },
+			"last_pushed_at": { "name": "最終配信日時", "note": "プッシュ通知を最後に配信した日時" }
+		}
+	},
+	"notifications": {
+		"name": "アプリ内通知",
+		"description": "利用者に表示する通知 1 件（短時間のものは集約）",
+		"reason": "短時間に続く同じ種類の通知を、1 件にまとめるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "通知 ID" },
+			"action_type": { "name": "通知の契機", "note": "いいね・保存・投票など" },
+			"target_table": { "name": "通知対象の種類", "note": "料理メディア・料理レビューなど" },
+			"target_id": { "name": "通知対象の ID" },
+			"actor_ids": { "name": "操作した利用者 ID", "note": "複数。集約表示に使用" },
+			"idempotency_key": { "name": "重複防止キー" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"payouts": {
+		"name": "投稿者への支払い",
+		"description": "広告入札に基づく投稿者への支払い 1 件",
+		"reason": "同じ入札と投稿への二重の支払いを防ぐため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "支払い ID" },
+			"bid_id": { "name": "広告入札 ID" },
+			"transfer_id": { "name": "送金 ID", "note": "決済サービス側の識別子" },
+			"dish_media_id": { "name": "料理メディア ID" },
+			"amount_cents": { "name": "支払額", "note": "最小通貨単位" },
+			"currency_code": { "name": "通貨コード", "note": "例: JPY" },
+			"status": { "name": "支払いの状態", "note": "未払い・支払済み・返金済み" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"permissions": {
+		"name": "権限",
+		"description": "システムで使う権限（操作）1 件",
+		"reason": "操作ごとに、許可する範囲を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "権限 ID" },
+			"name": { "name": "権限名", "note": "例: post.read" },
+			"description": { "name": "説明" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"prompt_families": {
+		"name": "プロンプト分類",
+		"description": "生成 AI への指示文を方針・目的ごとにまとめる分類 1 件",
+		"reason": "指示文を、目的と方針ごとに管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "プロンプト分類 ID" },
+			"name": { "name": "分類名" },
+			"description": { "name": "説明" },
+			"purpose": { "name": "用途区分", "note": "観光案内の原稿・料理カテゴリーの提案" },
+			"weight": { "name": "利用優先度", "note": "0 は使用しない" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"prompt_usages": {
+		"name": "生成 AI の利用記録",
+		"description": "生成 AI による文章の作成 1 回",
+		"reason": "使用した指示文と結果を、後から確認するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "利用記録 ID" },
+			"family_id": { "name": "プロンプト分類 ID" },
+			"variant_id": { "name": "プロンプト改訂版 ID" },
+			"target_type": { "name": "作成の対象" },
+			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
+			"generated_text": { "name": "作成した文章" },
+			"used_prompt_text": { "name": "使用した指示文", "note": "使用時の内容" },
+			"input_data": { "name": "入力の値" },
+			"llm_model": { "name": "使用したモデル" },
+			"temperature": { "name": "出力のばらつき", "note": "モデルの設定値" },
+			"generated_user": { "name": "実行した利用者 ID", "note": "自動の処理では運営用の ID" },
+			"created_at": { "name": "作成日時" },
+			"created_request_id": { "name": "処理の追跡 ID" },
+			"metadata": { "name": "追加の情報" }
+		}
+	},
+	"prompt_variants": {
+		"name": "プロンプト改訂版",
+		"description": "生成 AI への指示文の改訂版 1 件",
+		"reason": "指示文の改善の履歴を残すため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "プロンプト改訂版 ID" },
+			"family_id": { "name": "プロンプト分類 ID" },
+			"variant_number": { "name": "版番号", "note": "分類の中で 1 からの連番" },
+			"prompt_text": { "name": "指示文" },
+			"improvement_note": { "name": "改善内容" },
+			"created_by": { "name": "作成者" },
+			"metadata": { "name": "付加情報" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"reactions": {
+		"name": "利用者の反応",
+		"description": "投稿・レビューなどへの、いいね・保存・非表示 1 件",
+		"reason": "複数の種類の対象への反応を、1 つの表で管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "反応 ID" },
+			"user_id": { "name": "利用者 ID" },
+			"target_type": { "name": "対象の種類", "note": "料理メディア・料理レビューなど" },
+			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
+			"action_type": { "name": "反応の種類", "note": "いいね・保存・非表示など" },
+			"meta": { "name": "追加の情報", "note": "非表示の理由など" },
+			"created_at": { "name": "作成日時" },
+			"created_version": { "name": "アプリの版" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_bids": {
+		"name": "広告入札",
+		"description": "店舗の広告掲載に対する入札 1 件",
+		"reason": "店舗ごとの掲載の期間・金額・支払いの状態を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "広告入札 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"user_id": { "name": "入札者の利用者 ID" },
+			"payment_intent_id": { "name": "決済 ID", "note": "決済サービス側の識別子" },
+			"amount_cents": { "name": "入札額", "note": "最小通貨単位" },
+			"currency_code": { "name": "通貨コード", "note": "例: JPY" },
+			"start_date": { "name": "掲載開始日" },
+			"end_date": { "name": "掲載終了日" },
+			"status": { "name": "入札の状態", "note": "未払い・支払済み・返金済み" },
+			"refund_id": { "name": "返金 ID", "note": "決済サービス側の識別子" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_featured_media": {
+		"name": "店舗の掲載投稿",
+		"description": "店舗が自店のページに掲載する投稿 1 件",
+		"reason": "掲載する投稿と順序を店舗が選べるようにするため",
+		"personalData": false,
+		"columns": {
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"dish_media_id": { "name": "料理メディア ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"social_account_id": { "name": "公式 SNS ID", "note": "店舗の公式投稿の場合に設定。それ以外は空" },
+			"pinned_order": { "name": "固定表示の順", "note": "0〜9。空は固定しない" },
+			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"added_by": { "name": "追加者 ID", "note": "利用者または従業員の ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"restaurant_hours_exceptions": {
+		"name": "特別営業日",
+		"description": "特定日の休業または営業時間の変更 1 件",
+		"reason": "通常の営業時間を、特定日だけ上書きするため",
+		"personalData": false,
+		"columns": {
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"source": { "name": "情報の出所", "note": "地図データ・公式サイト・利用者・店舗" },
+			"exception_date": { "name": "対象日" },
+			"is_closed": { "name": "休業", "note": "真は終日休業" },
+			"opens_at": { "name": "開店時刻", "note": "休業の場合は空" },
+			"closes_at": { "name": "閉店時刻", "note": "休業の場合は空" },
+			"fetched_at": { "name": "取得日時" },
+			"slot_no": { "name": "営業時間帯の番号", "note": "同じ日の何番目か。0 から" }
+		}
+	},
+	"restaurant_links": {
+		"name": "店舗の連絡先・リンク",
+		"description": "店舗の電話番号・公式サイト・SNS のいずれか 1 件",
+		"reason": "1 店舗が複数の連絡先を持つ場合があるため",
+		"personalData": false,
+		"columns": {
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"kind": { "name": "連絡先の種類", "note": "電話・公式サイト・Instagram・LINE など" },
+			"value": { "name": "連絡先", "note": "電話番号または URL" },
+			"source": { "name": "情報の出所" },
+			"fetched_at": { "name": "取得日時" },
+			"created_at": { "name": "作成日時" },
+			"hidden_at": { "name": "非表示にした日時", "note": "空の行だけを表示" },
+			"checked_at": { "name": "確認日時", "note": "リンクの有効性を確認した日時" },
+			"check_result": { "name": "確認結果", "note": "有効・消滅・別の所有者・確認不能。空は未確認" }
+		}
+	},
+	"restaurant_menu_item_media": {
+		"name": "品目の写真・動画",
+		"description": "メニューの品目と写真・動画の対応 1 件",
+		"reason": "同じ写真・動画を複製せず、品目に複数対応させるため",
+		"personalData": false,
+		"columns": {
+			"menu_item_id": { "name": "メニュー品目 ID" },
+			"dish_media_id": { "name": "料理メディア ID" },
+			"sort_order": { "name": "表示順", "note": "0 が先頭" },
+			"linked_by": { "name": "対応付けた人の ID", "note": "利用者または従業員の ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"restaurant_menu_item_options": {
+		"name": "品目のオプション",
+		"description": "品目に付くサイズまたは追加トッピングの選択肢 1 件",
+		"reason": "サイズ違いや追加による価格差を表示するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "オプション ID" },
+			"menu_item_id": { "name": "メニュー品目 ID" },
+			"kind": { "name": "オプション区分", "note": "サイズ（1 つ選択）・追加（複数選択可）" },
+			"name": { "name": "オプション名" },
+			"price_delta_amount": { "name": "差額", "note": "品目の価格との差。減額は負の値" },
+			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
+			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"restaurant_menu_items": {
+		"name": "メニュー品目",
+		"description": "メニューに載せる料理・飲み物 1 品",
+		"reason": "価格・アレルゲン・品切れを品目ごとに管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "メニュー品目 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"menu_id": { "name": "メニュー ID" },
+			"section_id": { "name": "メニュー分類 ID", "note": "空は分類なし" },
+			"name": { "name": "品目名" },
+			"description": { "name": "説明" },
+			"price_amount": { "name": "店内価格", "note": "時価などは空" },
+			"takeout_price_amount": { "name": "持ち帰り価格", "note": "扱わない場合は空" },
+			"delivery_price_amount": { "name": "配達価格", "note": "扱わない場合は空" },
+			"price_currency": { "name": "通貨コード", "note": "既定は JPY" },
+			"price_includes_tax": { "name": "税込価格", "note": "3 種の価格に共通。偽は税抜" },
+			"is_alcohol": { "name": "酒類", "note": "税率の判定に使用" },
+			"price_note": { "name": "価格の補足", "note": "時価・応相談など" },
+			"image_path": { "name": "画像の保存先", "note": "写真の正は「品目の写真・動画」" },
+			"allergen_status": { "name": "アレルゲン確認状況", "note": "未確認・使用なし・使用あり" },
+			"allergens": { "name": "アレルゲン", "note": "使用しているもの" },
+			"may_contain": { "name": "混入可能性", "note": "使用しないが同じ厨房で扱うもの" },
+			"allergen_checked_at": { "name": "アレルゲン確認日時", "note": "未確認の場合は空" },
+			"labels": { "name": "ラベル", "note": "おすすめ・人気・新商品・限定・辛口など" },
+			"is_signature": { "name": "看板メニュー" },
+			"is_available": { "name": "提供可能", "note": "偽は、店舗が戻すまで品切れ" },
+			"sold_out_on": { "name": "当日品切れの日", "note": "その営業日のみ品切れ。翌日に自動で解除" },
+			"is_hidden": { "name": "非表示", "note": "真は一般向けに表示しない" },
+			"serve_from_minute": { "name": "提供開始時刻", "note": "0 時からの分数。空は営業中ずっと" },
+			"serve_until_minute": { "name": "提供終了時刻", "note": "0 時からの分数。翌日は 1440 を超える" },
+			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
+			"dish_category_id": { "name": "料理カテゴリー ID", "note": "公開には設定が必要" },
+			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。行を残す論理削除" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_menu_sections": {
+		"name": "メニュー分類",
+		"description": "メニュー内の見出し（前菜・主菜など）1 件",
+		"reason": "品目を見出しごとにまとめて表示するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "メニュー分類 ID" },
+			"menu_id": { "name": "メニュー ID" },
+			"name": { "name": "分類名" },
+			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
+			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"restaurant_menus": {
+		"name": "メニュー",
+		"description": "店舗が登録したメニュー 1 冊（ランチ・ディナーなど）",
+		"reason": "店舗が自らメニューを登録し、公開を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "メニュー ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"name": { "name": "メニュー名" },
+			"kind": { "name": "メニュー区分", "note": "通常・ランチ・ディナー・飲み物・コースなど" },
+			"description": { "name": "説明" },
+			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"publish_at": { "name": "公開予定日時", "note": "到来すると自動で公開" },
+			"valid_from": { "name": "提供開始日", "note": "空は開始の指定なし" },
+			"valid_until": { "name": "提供終了日", "note": "空は終了の指定なし" },
+			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
+			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
+			"deleted_at": { "name": "削除日時", "note": "空は未削除。一定期間は復元可能" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_news": {
+		"name": "お知らせ",
+		"description": "店舗が掲載するお知らせ 1 件",
+		"reason": "臨時の案内を期間を決めて掲載するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "お知らせ ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"title": { "name": "件名" },
+			"body": { "name": "本文" },
+			"image_path": { "name": "画像の保存先" },
+			"translations": { "name": "翻訳", "note": "言語ごとの文。日本語は各列が正" },
+			"shows_on_booking": { "name": "予約ページへの表示", "note": "真は予約ページにも表示" },
+			"starts_at": { "name": "掲載開始日時" },
+			"ends_at": { "name": "掲載終了日時" },
+			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"created_by": { "name": "作成者 ID", "note": "利用者または従業員の ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_opening_hours": {
+		"name": "通常の営業時間",
+		"description": "曜日ごとの営業時間帯 1 件。出所ごとに保持",
+		"reason": "出所ごとに異なる営業時間を残し、信頼できる順に使用するため",
+		"personalData": false,
+		"columns": {
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"source": { "name": "情報の出所", "note": "地図データ・公式サイト・利用者・店舗" },
+			"day_of_week": { "name": "曜日", "note": "0 は日曜、6 は土曜" },
+			"opens_at": { "name": "開店時刻" },
+			"closes_at": { "name": "閉店時刻" },
+			"crosses_midnight": { "name": "翌日までの営業", "note": "真は閉店が翌日" },
+			"fetched_at": { "name": "取得日時" },
+			"source_url": { "name": "出所の URL" }
+		}
+	},
+	"restaurant_photos": {
+		"name": "店舗写真",
+		"description": "店舗が登録した外観・内観などの写真 1 枚",
+		"reason": "料理以外の店舗の写真を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "店舗写真 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"kind": { "name": "写真区分", "note": "表紙・外観・内観・従業員・その他" },
+			"image_path": { "name": "画像の保存先" },
+			"width": { "name": "幅", "note": "ピクセル" },
+			"height": { "name": "高さ", "note": "ピクセル" },
+			"caption": { "name": "説明文" },
+			"sort_order": { "name": "表示順", "note": "小さい順に表示" },
+			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"uploaded_by": { "name": "登録者 ID", "note": "利用者または従業員の ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"restaurant_profiles": {
+		"name": "店舗紹介",
+		"description": "店舗が入力した紹介・設備・支払方法",
+		"reason": "外部から取り込んだ情報と店舗の入力を区別するため",
+		"personalData": false,
+		"columns": {
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"headline": { "name": "見出し" },
+			"description": { "name": "紹介文" },
+			"access_note": { "name": "アクセスの補足", "note": "道順など" },
+			"payment_methods": { "name": "支払方法" },
+			"amenities": { "name": "設備", "note": "Wi-Fi・電源・子ども用の椅子など" },
+			"has_private_room": { "name": "個室の有無", "note": "空は店舗が未回答" },
+			"can_private_hire": { "name": "貸切の可否", "note": "空は店舗が未回答" },
+			"has_parking": { "name": "駐車場の有無", "note": "空は店舗が未回答" },
+			"welcomes_children": { "name": "子ども連れの可否", "note": "空は店舗が未回答" },
+			"smoking": { "name": "喫煙区分", "note": "禁煙・分煙・全席喫煙可・加熱式のみ可" },
+			"budget_lunch_amount": { "name": "昼の予算", "note": "金額" },
+			"budget_dinner_amount": { "name": "夜の予算", "note": "金額" },
+			"facts": { "name": "その他の店舗情報", "note": "席数・駐車場の台数・服装・開業日など" },
+			"translations": { "name": "翻訳", "note": "言語ごとの店舗名・見出し・紹介文など" },
+			"name_kana": { "name": "店舗名（かな）" },
+			"short_name": { "name": "店舗名の略称", "note": "SMS の本文に使用" },
+			"last_order_food_minutes": { "name": "料理の最終注文", "note": "閉店の何分前か" },
+			"last_order_drink_minutes": { "name": "飲み物の最終注文", "note": "閉店の何分前か" },
+			"updated_by": { "name": "更新者 ID", "note": "利用者または従業員の ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_replies": {
+		"name": "店舗からの返信",
+		"description": "投稿またはレビューに対する店舗の返信 1 件",
+		"reason": "投稿・レビューに店舗として返答できるようにするため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "返信 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"dish_media_id": { "name": "料理メディア ID", "note": "投稿への返信の場合に設定" },
+			"dish_review_id": { "name": "料理レビュー ID", "note": "レビューへの返信の場合に設定" },
+			"body": { "name": "本文" },
+			"is_published": { "name": "公開", "note": "公開中の行だけを一般向けに表示" },
+			"written_by": { "name": "作成者 ID", "note": "利用者または従業員の ID。一般には非表示" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"restaurant_reports": {
+		"name": "店舗情報の誤り報告",
+		"description": "利用者による店舗情報の誤りの報告 1 件",
+		"reason": "報告を 1 件ずつ確認し、店舗マスターへ反映するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "報告 ID", "note": "報告者への受付番号を兼ねる" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"reporter_user_id": { "name": "報告者の利用者 ID", "note": "匿名の利用者を含む" },
+			"field": { "name": "報告項目", "note": "店舗名・閉店・営業時間" },
+			"proposed_value": { "name": "正しい値", "note": "報告者の入力。閉店の場合は空" },
+			"status": { "name": "処理状態", "note": "未処理・反映済み・反映しない" },
+			"resolved_at": { "name": "処理日時" },
+			"resolution_note": { "name": "対応の記録", "note": "報告者には非表示" },
+			"github_issue_number": { "name": "チケット番号" },
+			"created_version": { "name": "アプリの版", "note": "報告時の版" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" },
+			"store_id": { "name": "回答依頼先の店舗 ID", "note": "認証済みの店舗がない場合は空" },
+			"store_answer": { "name": "店舗の回答", "note": "認めて修正・誤りではない。空は未回答" },
+			"store_answered_by": { "name": "回答者 ID", "note": "利用者または従業員の ID" },
+			"store_answered_at": { "name": "回答日時" }
+		}
+	},
+	"restaurant_social_accounts": {
+		"name": "店舗の公式 SNS",
+		"description": "店舗が登録した SNS アカウント 1 件",
+		"reason": "店舗本人のアカウントかを確認し、公式と表示するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "公式 SNS ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"owner_store_id": { "name": "登録元の店舗 ID", "note": "内容を登録した店舗（店舗向けの店舗情報）" },
+			"platform": { "name": "SNS の種類", "note": "Instagram・TikTok・LINE など" },
+			"handle": { "name": "アカウント名" },
+			"url": { "name": "URL" },
+			"external_account_id": { "name": "SNS 側の ID", "note": "アカウント名の変更後も照合に使用" },
+			"verified_at": { "name": "確認日時", "note": "空は未確認。公式の表示をしない" },
+			"verified_by": { "name": "確認方法", "note": "ログイン・確認用コード・運営による確認" },
+			"created_by": { "name": "登録者 ID", "note": "利用者または従業員の ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"restaurants": {
+		"name": "店舗マスター",
+		"description": "一般向けアプリに表示する実在の店舗 1 件",
+		"reason": "投稿・メニュー・営業時間の対象となる店舗を、1 か所で管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "店舗マスター ID" },
+			"google_place_id": { "name": "Google 場所 ID" },
+			"name": { "name": "店舗名" },
+			"name_language_code": { "name": "店舗名の言語" },
+			"latitude": { "name": "緯度" },
+			"longitude": { "name": "経度" },
+			"location": { "name": "位置座標", "note": "緯度・経度から自動で算出" },
+			"created_at": { "name": "作成日時" },
+			"image_path": { "name": "画像の保存先" },
+			"source_seed_id": { "name": "取り込み元の ID", "note": "同一店舗の照合の確認に使用" },
+			"source_names": { "name": "情報の出所", "note": "店舗情報の根拠となる取り込み元" },
+			"source_row_hash": { "name": "差分検知の値", "note": "取り込み元の変更の検知に使用" },
+			"synced_at": { "name": "最終同期日時", "note": "分析基盤から最後に同期した日時" },
+			"created_by_source": { "name": "作成元の区分", "note": "利用者・店舗・自動の取り込み・運用者" },
+			"address": { "name": "住所" },
+			"country_code": { "name": "国コード", "note": "例: JP" },
+			"subterritory_code": { "name": "都道府県・州コード", "note": "例: JP-Oita" },
+			"closed_at": { "name": "閉店日時", "note": "空は営業中または不明" },
+			"locked_columns": { "name": "上書き禁止の項目", "note": "取り込みで上書きしない列の名前" }
+		}
+	},
+	"role_permissions": {
+		"name": "ロールと権限の対応",
+		"description": "ロールに付与した権限 1 件",
+		"reason": "ロールごとに、複数の権限を組み合わせるため",
+		"personalData": false,
+		"columns": {
+			"role_id": { "name": "ロール ID" },
+			"permission_id": { "name": "権限 ID" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"roles": {
+		"name": "ロール",
+		"description": "権限をまとめた役割 1 件",
+		"reason": "権限を、役割の単位でまとめて割り当てるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "ロール ID" },
+			"name": { "name": "ロール名", "note": "例: admin、editor、viewer" },
+			"description": { "name": "説明" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"share_links": {
+		"name": "共有リンク",
+		"description": "投稿またはグループ投票の共有リンク 1 件",
+		"reason": "共有した時点の題名と画像を、SNS に表示するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "共有リンク ID", "note": "公開の URL には含めない" },
+			"token_digest": { "name": "識別子のハッシュ", "note": "元の識別子は保存しない" },
+			"schema_version": { "name": "内容の形式の版", "note": "形式を変更しても以前のリンクを維持" },
+			"target_type": { "name": "対象の種類", "note": "料理メディア・グループ投票" },
+			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
+			"target_params": { "name": "対象の追加情報", "note": "複数の投稿の ID など" },
+			"preview_locale": { "name": "表示の言語", "note": "共有時の言語で固定" },
+			"preview_title": { "name": "表示の題名" },
+			"preview_description": { "name": "表示の説明" },
+			"preview_image_path": { "name": "表示の画像", "note": "画像の保存先" },
+			"created_by": { "name": "作成者の利用者 ID", "note": "匿名の利用者を含む。外部キーは設定しない" },
+			"status": { "name": "リンクの状態", "note": "有効・取り消し" },
+			"expires_at": { "name": "有効期限", "note": "空は無期限" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"static_master_changes": {
+		"name": "マスタ変更履歴",
+		"description": "設定・権限などのマスタに対する変更 1 件を記録する",
+		"reason": "変更者と変更内容を追跡し、元に戻せるようにするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "変更履歴 ID" },
+			"table_name": { "name": "対象の表名" },
+			"operation": { "name": "操作区分", "note": "追加・更新・削除" },
+			"before": { "name": "変更前の内容", "note": "追加の場合は空" },
+			"after": { "name": "変更後の内容", "note": "削除の場合は空" },
+			"changed_by": { "name": "変更者", "note": "人または処理の名前" },
+			"changed_at": { "name": "変更日時" }
+		}
+	},
+	"user_device_tokens": {
+		"name": "通知先の端末",
+		"description": "プッシュ通知を受け取る端末 1 台",
+		"reason": "利用者の複数の端末へ、プッシュ通知を配信するため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "利用者 ID" },
+			"expo_push_token": { "name": "通知先の識別子", "note": "端末ごとに発行される値" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"user_notification_cursors": {
+		"name": "通知の既読の位置",
+		"description": "利用者 1 名の、通知を最後に確認した日時",
+		"reason": "未読の通知の件数を表示するため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "利用者 ID" },
+			"last_read_at": { "name": "最終確認日時", "note": "この日時より後の通知を未読とする" }
+		}
+	},
+	"user_notification_preferences": {
+		"name": "通知の受信設定",
+		"description": "利用者 1 名の、通知の種類 1 件の受信設定",
+		"reason": "プッシュ通知を、種類ごとに停止できるようにするため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "利用者 ID" },
+			"category": { "name": "通知の種類", "note": "いいね・保存・グループ投票など" },
+			"enabled": { "name": "受信の設定", "note": "オフの場合もアプリ内の一覧には表示" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"user_roles": {
+		"name": "利用者のロール",
+		"description": "利用者に割り当てたロール 1 件",
+		"reason": "運営担当者の権限を、利用者ごとに設定するため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "利用者 ID" },
+			"role_id": { "name": "ロール ID" },
+			"updated_at": { "name": "更新日時" },
+			"updated_by": { "name": "更新者", "note": "最後に変更した人または処理。自動で記録" }
+		}
+	},
+	"users": {
+		"name": "利用者",
+		"description": "アプリの利用者 1 人",
+		"reason": "投稿・保存・通知の対象となる利用者を管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "利用者 ID" },
+			"username": { "name": "ユーザー名", "note": "ログインに使用" },
+			"display_name": { "name": "表示名" },
+			"bio": { "name": "自己紹介" },
+			"last_login_at": { "name": "最終ログイン日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" },
+			"avatar_path": { "name": "プロフィール画像", "note": "画像の保存先" },
+			"preferred_locale": { "name": "既定の言語", "note": "例: ja、en-US" },
+			"deleted_at": { "name": "退会日時", "note": "空は有効。退会時に個人情報を匿名化" }
+		}
+	}
+}

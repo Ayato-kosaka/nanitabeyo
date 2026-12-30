@@ -1,0 +1,1062 @@
+{
+	"areas": [
+		{
+			"id": "booking",
+			"name": "予約台帳",
+			"description": "予約の受付、配席、顧客、通知、外部サイトとの連携",
+			"diagrams": [
+				{
+					"id": "b1",
+					"name": "予約の中核",
+					"description": "1 件の予約に、顧客・卓・コースを対応させ、変更の履歴を残す。",
+					"tables": [
+						"booking.reservations",
+						"booking.reservation_tables",
+						"booking.reservation_courses",
+						"booking.reservation_events",
+						"booking.guests",
+						"booking.tables",
+						"booking.courses",
+						"booking.waitlist"
+					],
+					"related": []
+				},
+				{
+					"id": "b2",
+					"name": "受付の条件",
+					"description": "営業時間帯・滞在時間・臨時休業など、予約を受け付けてよい条件を店舗ごとに持つ。",
+					"tables": [
+						"booking.store_settings",
+						"booking.service_periods",
+						"booking.service_days",
+						"booking.calendar_overrides",
+						"booking.duration_rules",
+						"booking.entry_links",
+						"booking.public_holidays"
+					],
+					"related": ["business.stores", "booking.courses", "booking.seat_types"]
+				},
+				{
+					"id": "b3",
+					"name": "卓とフロア",
+					"description": "卓の配置、卓の連結、使用停止、担当の区分、自動配席の実行記録を持つ。",
+					"tables": [
+						"booking.areas",
+						"booking.seat_types",
+						"booking.tables",
+						"booking.table_groups",
+						"booking.table_group_members",
+						"booking.table_blocks",
+						"booking.staff_sections",
+						"booking.assignment_runs"
+					],
+					"related": ["business.stores", "booking.service_periods", "business.staff"]
+				},
+				{
+					"id": "b4",
+					"name": "顧客と同意",
+					"description": "顧客の情報は事業者の単位で持ち、同意の記録と予約時の質問を分けて保存する。",
+					"tables": [
+						"booking.guests",
+						"booking.guest_consents",
+						"booking.guest_questions",
+						"booking.declined_requests"
+					],
+					"related": ["business.organizations", "business.stores", "booking.reservations"]
+				},
+				{
+					"id": "b5",
+					"name": "通知・受付管理・引き継ぎ",
+					"description": "お客様への通知、店舗が対応する案件、従業員の引き継ぎを記録する。",
+					"tables": [
+						"booking.messages",
+						"booking.message_templates",
+						"booking.inbox_items",
+						"booking.handover_notes",
+						"booking.handover_note_reads"
+					],
+					"related": [
+						"booking.reservations",
+						"booking.waitlist",
+						"business.stores",
+						"business.staff",
+						"booking.service_periods"
+					]
+				},
+				{
+					"id": "b6",
+					"name": "外部サイト・POS との連携",
+					"description": "接続先の設定、受信した予約、送信待ちの更新を分けて持つ。",
+					"tables": [
+						"booking.partner_apps",
+						"booking.channel_connections",
+						"booking.channel_mappings",
+						"booking.inbound_events",
+						"booking.outbox",
+						"booking.connection_keys",
+						"booking.embed_launches",
+						"booking.pos_tickets"
+					],
+					"related": ["business.api_keys", "booking.reservations"]
+				},
+				{
+					"id": "b7",
+					"name": "端末の同期とデータの取り込み",
+					"description": "通信が切断された端末の更新の反映と、以前の台帳からの取り込みに使用する。",
+					"tables": [
+						"booking.store_sync",
+						"booking.change_log",
+						"booking.client_mutations",
+						"booking.import_jobs",
+						"booking.import_rows"
+					],
+					"related": ["business.stores"]
+				}
+			]
+		},
+		{
+			"id": "ads",
+			"name": "応援と報酬",
+			"description": "投稿の募集、投稿者への報酬、振込、クーポン、効果の集計",
+			"diagrams": [
+				{
+					"id": "e1",
+					"name": "募集・報酬・振込",
+					"description": "募集ごとに報酬を確定して台帳に記録し、月ごとにまとめて振り込む。",
+					"tables": [
+						"ads.campaigns",
+						"ads.campaign_posts",
+						"ads.settlements",
+						"ads.reward_ledger",
+						"ads.payout_batches",
+						"ads.payout_items",
+						"ads.rule_versions",
+						"ads.creator_accounts",
+						"ads.disclosures"
+					],
+					"related": ["public.dish_media", "public.restaurants", "business.stores"]
+				},
+				{
+					"id": "e2",
+					"name": "クーポン",
+					"description": "店舗が発行するクーポンと、予約・来店での利用の記録を持つ。",
+					"tables": ["ads.coupons", "ads.coupon_redemptions", "ads.guest_passes"],
+					"related": ["business.stores", "booking.reservations"]
+				},
+				{
+					"id": "e3",
+					"name": "効果の集計",
+					"description": "投稿と店舗ごとに、表示から来店までの件数を 1 日単位で集計する。",
+					"tables": ["ads.outcome_events", "ads.daily_metrics", "ads.daily_store_metrics"],
+					"related": ["public.dish_media", "public.restaurants", "booking.reservations"]
+				},
+				{
+					"id": "e4",
+					"name": "広告入札",
+					"description": "店舗の掲載の期間と金額、投稿者への支払いを持つ。",
+					"tables": ["public.restaurant_bids", "public.payouts"],
+					"related": ["public.restaurants", "public.users", "public.dish_media"]
+				}
+			]
+		},
+		{
+			"id": "business",
+			"name": "事業者・店舗・権限",
+			"description": "契約の主体、店舗、従業員、ログイン、権限、監査の記録",
+			"diagrams": [
+				{
+					"id": "a1",
+					"name": "事業者と店舗",
+					"description": "契約の主体（事業者）が店舗を持ち、店舗は「なに食べよ」の店舗ページと 1 対 1 で対応する。",
+					"tables": [
+						"business.organizations",
+						"business.stores",
+						"business.store_groups",
+						"business.store_group_members",
+						"business.store_verifications",
+						"business.store_change_requests",
+						"business.store_ownership_disputes",
+						"business.agreements",
+						"business.owner_transfers"
+					],
+					"related": ["public.restaurants", "business.members"]
+				},
+				{
+					"id": "a2",
+					"name": "従業員と権限",
+					"description": "管理画面にログインする人と、店舗の端末で交代して操作する従業員を分けて持つ。",
+					"tables": [
+						"business.members",
+						"business.member_roles",
+						"business.invitations",
+						"business.invitation_roles",
+						"business.role_permission_overrides",
+						"business.staff",
+						"business.staff_sessions",
+						"business.devices",
+						"business.device_pairings",
+						"business.step_up_approvals"
+					],
+					"related": ["business.organizations", "business.store_groups"]
+				},
+				{
+					"id": "a3",
+					"name": "ログインと外部アプリの接続",
+					"description": "二段階認証、AI アシスタントや API の接続の許可を持つ。",
+					"tables": [
+						"business.member_sessions",
+						"business.second_factors",
+						"business.recovery_codes",
+						"business.sso_connections",
+						"business.oauth_clients",
+						"business.oauth_artifacts",
+						"business.ai_connections",
+						"business.ai_connection_stores",
+						"business.api_keys",
+						"business.feature_flags"
+					],
+					"related": ["business.members", "business.organizations", "business.stores"]
+				},
+				{
+					"id": "a4",
+					"name": "店舗への通知・サポート・監査",
+					"description": "店舗への通知の設定、問い合わせの対応、操作の記録を持つ。",
+					"tables": [
+						"business.alert_rules",
+						"business.alert_recipients",
+						"business.alert_deliveries",
+						"business.push_subscriptions",
+						"business.support_threads",
+						"business.support_messages",
+						"business.support_grants",
+						"business.operators",
+						"business.leads",
+						"business.audit_logs",
+						"business.export_logs"
+					],
+					"related": ["business.organizations", "business.members"]
+				}
+			]
+		},
+		{
+			"id": "store",
+			"name": "メニュー・店舗ページ",
+			"description": "一般向けアプリに表示する料理・写真・店舗の情報",
+			"diagrams": [
+				{
+					"id": "c1",
+					"name": "メニュー",
+					"description": "メニュー、区分、品目の 3 段で持つ。写真は利用者の投稿と同じ表に置き、品目に対応させる。",
+					"tables": [
+						"public.restaurant_menus",
+						"public.restaurant_menu_sections",
+						"public.restaurant_menu_items",
+						"public.restaurant_menu_item_options",
+						"public.restaurant_menu_item_media",
+						"public.dish_media"
+					],
+					"related": ["public.restaurants", "public.dish_categories", "booking.courses", "public.dishes"]
+				},
+				{
+					"id": "c2",
+					"name": "店舗ページ",
+					"description": "店舗マスターに、店舗が登録した情報と連絡先を別の表で加える。",
+					"tables": [
+						"public.restaurants",
+						"public.restaurant_profiles",
+						"public.restaurant_photos",
+						"public.restaurant_news",
+						"public.restaurant_social_accounts",
+						"public.restaurant_featured_media",
+						"public.restaurant_replies",
+						"public.restaurant_hours_exceptions",
+						"public.restaurant_links",
+						"public.restaurant_reports"
+					],
+					"related": ["public.dish_media", "public.dish_reviews", "business.stores"]
+				},
+				{
+					"id": "c3",
+					"name": "営業時間",
+					"description": "曜日ごとの営業時間を店舗マスターに対応させ、休業と時間の変更を特定日で上書きする。",
+					"tables": ["public.restaurant_opening_hours", "public.restaurant_hours_exceptions"],
+					"related": ["public.restaurants"]
+				}
+			]
+		},
+		{
+			"id": "dish",
+			"name": "料理・投稿",
+			"description": "料理カテゴリー、店舗ごとの料理、写真・動画、レビュー、投票",
+			"diagrams": [
+				{
+					"id": "h1",
+					"name": "料理と投稿",
+					"description": "店舗と料理カテゴリーの組み合わせごとに料理を持ち、写真・動画とレビューを対応させる。",
+					"tables": [
+						"public.dish_categories",
+						"public.dishes",
+						"public.dish_media",
+						"public.dish_reviews",
+						"public.dish_media_likes"
+					],
+					"related": ["public.restaurants", "public.users"]
+				},
+				{
+					"id": "h2",
+					"name": "料理カテゴリー",
+					"description": "料理の種類ごとに、別表記・紹介文・特徴を持つ。",
+					"tables": [
+						"public.dish_categories",
+						"public.dish_category_variants",
+						"public.dish_category_localized_text",
+						"public.dish_category_features"
+					],
+					"related": ["public.dishes"]
+				},
+				{
+					"id": "h3",
+					"name": "投稿の閲覧と埋め込み",
+					"description": "投稿ごとに、表示・視聴の記録と累計、SNS の公式の埋め込みの情報を持つ。",
+					"tables": [
+						"public.dish_media",
+						"public.dish_media_impressions",
+						"public.dish_media_views",
+						"public.dish_media_analysis_results",
+						"public.dish_media_external_embeddings"
+					],
+					"related": ["public.dishes"]
+				},
+				{
+					"id": "h4",
+					"name": "グループ投票",
+					"description": "複数人で料理を選ぶ投票の、候補・参加者・回答を持つ。",
+					"tables": [
+						"public.dish_category_group_vote_sessions",
+						"public.dish_category_group_vote_candidates",
+						"public.dish_category_group_vote_participants",
+						"public.dish_category_group_vote_candidate_votes"
+					],
+					"related": ["public.dish_categories"]
+				}
+			]
+		},
+		{
+			"id": "account",
+			"name": "利用者・通知",
+			"description": "一般向けアプリの利用者、反応、通報、通知、共有",
+			"diagrams": [
+				{
+					"id": "i1",
+					"name": "利用者と反応",
+					"description": "利用者と、投稿・レビューへの反応、通報、協力の回答、共有リンクを持つ。",
+					"tables": [
+						"public.users",
+						"public.reactions",
+						"public.content_reports",
+						"public.contribution_tasks",
+						"public.share_links"
+					],
+					"related": ["public.dish_media", "public.dish_reviews"]
+				},
+				{
+					"id": "i2",
+					"name": "通知",
+					"description": "アプリ内通知と受取人、既読の位置、受信の設定、通知先の端末を持つ。",
+					"tables": [
+						"public.notifications",
+						"public.notification_recipients",
+						"public.user_notification_cursors",
+						"public.user_notification_preferences",
+						"public.user_device_tokens"
+					],
+					"related": ["public.users"]
+				}
+			]
+		},
+		{
+			"id": "payments",
+			"name": "決済・利用料",
+			"description": "予約の事前決済と、店舗へ請求する利用料",
+			"diagrams": [
+				{
+					"id": "d1",
+					"name": "予約の事前決済",
+					"description": "事前決済・デポジット・キャンセル料の受け取りと返金を記録する。カード番号は保存しない。",
+					"tables": [
+						"payments.accounts",
+						"payments.store_accounts",
+						"payments.reservation_policies",
+						"payments.payments",
+						"payments.refunds",
+						"payments.disputes",
+						"payments.operations",
+						"payments.provider_events"
+					],
+					"related": ["business.organizations", "business.stores", "booking.reservations"]
+				},
+				{
+					"id": "d2",
+					"name": "利用料と請求",
+					"description": "料金の版、契約、利用実績、請求書を分けて持つ。料金を改定しても過去の請求は変わらない。",
+					"tables": [
+						"payments.plan_versions",
+						"payments.price_agreements",
+						"payments.subscriptions",
+						"payments.invoices",
+						"payments.invoice_lines",
+						"payments.usage_records",
+						"payments.credit_ledger",
+						"payments.billing_customers",
+						"payments.eligibility_snapshots",
+						"payments.tax_rates"
+					],
+					"related": ["business.organizations", "business.stores"]
+				}
+			]
+		},
+		{
+			"id": "voice",
+			"name": "電話の自動応対",
+			"description": "電話の受付、会話の記録、予約の登録（提供準備中）",
+			"diagrams": [
+				{
+					"id": "f1",
+					"name": "電話の自動応対",
+					"description": "1 回の通話に、発話・復唱の確認・予約の操作を対応させる。",
+					"tables": [
+						"voice.phone_numbers",
+						"voice.voice_settings",
+						"voice.calls",
+						"voice.turns",
+						"voice.tool_calls",
+						"voice.readbacks",
+						"voice.provider_rates"
+					],
+					"related": ["business.stores", "booking.reservations"]
+				}
+			]
+		},
+		{
+			"id": "ops",
+			"name": "運用の設定",
+			"description": "アプリの設定値、運営担当者の権限、動作の記録",
+			"diagrams": [
+				{
+					"id": "g1",
+					"name": "運用の設定",
+					"description": "アプリの設定値と変更の履歴、運営担当者の権限、生成 AI への指示文を持つ。",
+					"tables": [
+						"public.config",
+						"public.static_master_changes",
+						"public.roles",
+						"public.permissions",
+						"public.role_permissions",
+						"public.user_roles",
+						"public.prompt_families",
+						"public.prompt_variants",
+						"public.prompt_usages"
+					],
+					"related": ["public.users"]
+				},
+				{
+					"id": "g2",
+					"name": "動作の記録",
+					"description": "アプリの操作、API の処理、外部 API の呼び出しを記録する。",
+					"tables": ["public.frontend_event_logs", "public.backend_event_logs", "public.external_api_logs"],
+					"related": []
+				}
+			]
+		}
+	],
+	"logicalLinks": [
+		{
+			"from": "ads.reward_ledger",
+			"to": "ads.payout_items",
+			"description": "投稿者ごとに報酬を合算して振り込む対応です。外部キーは持ちません。"
+		}
+	],
+	"overview": {
+		"description": "業務で扱う情報の単位と、その関係です。項目を選択すると、領域ごとの詳細な ER 図を表示します。",
+		"width": 1200,
+		"height": 930,
+		"nodeWidth": 170,
+		"nodeHeight": 64,
+		"zones": [
+			{ "name": "一般向けアプリ", "x": 16, "y": 16, "width": 510, "height": 364 },
+			{ "name": "応援と報酬", "x": 600, "y": 16, "width": 584, "height": 364 },
+			{ "name": "事業者・店舗・権限", "x": 16, "y": 406, "width": 510, "height": 238, "titleX": 314 },
+			{ "name": "決済・利用料", "x": 600, "y": 406, "width": 584, "height": 238 },
+			{ "name": "予約台帳・電話の自動応対", "x": 16, "y": 670, "width": 1168, "height": 244, "titleX": 196 }
+		],
+		"nodes": [
+			{
+				"id": "category",
+				"x": 36,
+				"y": 56,
+				"name": "料理カテゴリー",
+				"note": "料理の種類・紹介文",
+				"diagram": "h2",
+				"table": "public.dish_categories"
+			},
+			{
+				"id": "menuItem",
+				"x": 36,
+				"y": 170,
+				"name": "メニュー品目",
+				"note": "価格・説明・公開の状態",
+				"diagram": "c1",
+				"table": "public.restaurant_menu_items"
+			},
+			{
+				"id": "restaurant",
+				"x": 36,
+				"y": 284,
+				"name": "店舗マスター",
+				"note": "アプリに表示する店舗",
+				"diagram": "c2",
+				"table": "public.restaurants"
+			},
+			{
+				"id": "user",
+				"x": 330,
+				"y": 56,
+				"name": "利用者",
+				"note": "一般向けアプリの会員",
+				"diagram": "i1",
+				"table": "public.users"
+			},
+			{
+				"id": "media",
+				"x": 330,
+				"y": 170,
+				"name": "料理メディア",
+				"note": "投稿とメニューの写真",
+				"diagram": "h1",
+				"table": "public.dish_media"
+			},
+			{
+				"id": "dish",
+				"x": 330,
+				"y": 284,
+				"name": "店舗ごとの料理",
+				"note": "店舗と料理の組み合わせ",
+				"diagram": "h1",
+				"table": "public.dishes"
+			},
+			{
+				"id": "reward",
+				"x": 640,
+				"y": 88,
+				"name": "報酬",
+				"note": "投稿者の報酬の増減",
+				"diagram": "e1",
+				"table": "ads.reward_ledger"
+			},
+			{
+				"id": "campaign",
+				"x": 640,
+				"y": 250,
+				"name": "投稿の募集",
+				"note": "広告費・期間・状態",
+				"diagram": "e1",
+				"table": "ads.campaigns"
+			},
+			{
+				"id": "payout",
+				"x": 996,
+				"y": 88,
+				"name": "振込",
+				"note": "投稿者 1 名の明細",
+				"diagram": "e1",
+				"table": "ads.payout_items"
+			},
+			{
+				"id": "coupon",
+				"x": 996,
+				"y": 250,
+				"name": "クーポン",
+				"note": "店舗が発行する特典",
+				"diagram": "e2",
+				"table": "ads.coupons"
+			},
+			{
+				"id": "store",
+				"x": 36,
+				"y": 494,
+				"name": "店舗",
+				"note": "契約と設定の単位",
+				"diagram": "a1",
+				"table": "business.stores"
+			},
+			{
+				"id": "organization",
+				"x": 330,
+				"y": 446,
+				"name": "事業者",
+				"note": "契約の主体",
+				"diagram": "a1",
+				"table": "business.organizations"
+			},
+			{
+				"id": "member",
+				"x": 330,
+				"y": 558,
+				"name": "管理画面の利用者",
+				"note": "役割と担当店舗を持つ",
+				"diagram": "a2",
+				"table": "business.members"
+			},
+			{
+				"id": "subscription",
+				"x": 640,
+				"y": 446,
+				"name": "契約・請求",
+				"note": "契約の状態・請求書",
+				"diagram": "d2",
+				"table": "payments.subscriptions"
+			},
+			{
+				"id": "plan",
+				"x": 996,
+				"y": 446,
+				"name": "料金の版",
+				"note": "改定ごとの料金と条件",
+				"diagram": "d2",
+				"table": "payments.plan_versions"
+			},
+			{
+				"id": "payment",
+				"x": 640,
+				"y": 558,
+				"name": "事前決済",
+				"note": "前払い・キャンセル料",
+				"diagram": "d1",
+				"table": "payments.payments"
+			},
+			{
+				"id": "refund",
+				"x": 996,
+				"y": 558,
+				"name": "返金",
+				"note": "返金の額と理由",
+				"diagram": "d1",
+				"table": "payments.refunds"
+			},
+			{
+				"id": "period",
+				"x": 36,
+				"y": 724,
+				"name": "受付の条件",
+				"note": "営業時間帯・滞在時間",
+				"diagram": "b2",
+				"table": "booking.service_periods"
+			},
+			{
+				"id": "table",
+				"x": 276,
+				"y": 724,
+				"name": "卓",
+				"note": "席数・エリア・席種",
+				"diagram": "b3",
+				"table": "booking.tables"
+			},
+			{
+				"id": "course",
+				"x": 276,
+				"y": 832,
+				"name": "コース",
+				"note": "料金・所要時間",
+				"diagram": "b1",
+				"table": "booking.courses"
+			},
+			{
+				"id": "reservation",
+				"x": 516,
+				"y": 724,
+				"name": "予約",
+				"note": "日時・人数・進行状況",
+				"diagram": "b1",
+				"table": "booking.reservations"
+			},
+			{
+				"id": "message",
+				"x": 516,
+				"y": 832,
+				"name": "通知",
+				"note": "メール・SMS の記録",
+				"diagram": "b5",
+				"table": "booking.messages"
+			},
+			{
+				"id": "guest",
+				"x": 756,
+				"y": 724,
+				"name": "顧客",
+				"note": "連絡先・来店実績",
+				"diagram": "b4",
+				"table": "booking.guests"
+			},
+			{
+				"id": "channel",
+				"x": 756,
+				"y": 832,
+				"name": "外部サイトの連携",
+				"note": "予約サイト・POS",
+				"diagram": "b6",
+				"table": "booking.channel_connections"
+			},
+			{
+				"id": "call",
+				"x": 996,
+				"y": 724,
+				"name": "電話の応対",
+				"note": "通話と予約の操作",
+				"diagram": "f1",
+				"table": "voice.calls"
+			}
+		],
+		"edges": [
+			{
+				"from": "category",
+				"to": "menuItem",
+				"points": [
+					[121, 120],
+					[121, 170]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 130, "y": 149, "text": "分類する", "anchor": "start" }
+			},
+			{
+				"from": "category",
+				"to": "dish",
+				"points": [
+					[206, 88],
+					[268, 88],
+					[268, 300],
+					[330, 300]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 274, "y": 146, "text": "分類する", "anchor": "start" }
+			},
+			{
+				"from": "media",
+				"to": "menuItem",
+				"points": [
+					[330, 214],
+					[206, 214]
+				],
+				"kind": "manyToMany",
+				"required": true,
+				"label": { "x": 237, "y": 206, "text": "写真" }
+			},
+			{
+				"from": "restaurant",
+				"to": "menuItem",
+				"points": [
+					[121, 284],
+					[121, 234]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 130, "y": 263, "text": "掲載する", "anchor": "start" }
+			},
+			{
+				"from": "restaurant",
+				"to": "dish",
+				"points": [
+					[206, 330],
+					[330, 330]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 268, "y": 322, "text": "提供する" }
+			},
+			{
+				"from": "user",
+				"to": "media",
+				"points": [
+					[415, 120],
+					[415, 170]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 424, "y": 149, "text": "投稿する", "anchor": "start" }
+			},
+			{
+				"from": "dish",
+				"to": "media",
+				"points": [
+					[415, 284],
+					[415, 234]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 424, "y": 263, "text": "写真を持つ", "anchor": "start" }
+			},
+			{
+				"from": "media",
+				"to": "reward",
+				"points": [
+					[500, 202],
+					[570, 202],
+					[570, 120],
+					[640, 120]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 562, "y": 164, "text": "対象になる", "anchor": "end" }
+			},
+			{
+				"from": "restaurant",
+				"to": "campaign",
+				"points": [
+					[180, 348],
+					[180, 366],
+					[570, 366],
+					[570, 282],
+					[640, 282]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 330, "y": 361, "text": "募集の対象", "anchor": "start" }
+			},
+			{
+				"from": "campaign",
+				"to": "reward",
+				"points": [
+					[725, 250],
+					[725, 152]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 734, "y": 205, "text": "配分する", "anchor": "start" }
+			},
+			{
+				"from": "payout",
+				"to": "reward",
+				"points": [
+					[996, 120],
+					[810, 120]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 903, "y": 112, "text": "まとめて振り込む" }
+			},
+			{
+				"from": "restaurant",
+				"to": "store",
+				"points": [
+					[121, 348],
+					[121, 494]
+				],
+				"kind": "one",
+				"required": false,
+				"label": { "x": 130, "y": 436, "text": "1 対 1 で対応", "anchor": "start" }
+			},
+			{
+				"from": "store",
+				"to": "coupon",
+				"points": [
+					[180, 494],
+					[180, 393],
+					[1081, 393],
+					[1081, 314]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 900, "y": 388, "text": "発行する" }
+			},
+			{
+				"from": "organization",
+				"to": "store",
+				"points": [
+					[330, 478],
+					[268, 478],
+					[268, 526],
+					[206, 526]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 262, "y": 472, "text": "運営する", "anchor": "end" }
+			},
+			{
+				"from": "organization",
+				"to": "member",
+				"points": [
+					[415, 510],
+					[415, 558]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 424, "y": 538, "text": "所属する", "anchor": "start" }
+			},
+			{
+				"from": "organization",
+				"to": "subscription",
+				"points": [
+					[500, 478],
+					[640, 478]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 570, "y": 470, "text": "契約する" }
+			},
+			{
+				"from": "plan",
+				"to": "subscription",
+				"points": [
+					[996, 478],
+					[810, 478]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 903, "y": 470, "text": "適用する" }
+			},
+			{
+				"from": "payment",
+				"to": "refund",
+				"points": [
+					[810, 590],
+					[996, 590]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 903, "y": 582, "text": "返金する" }
+			},
+			{
+				"from": "store",
+				"to": "period",
+				"points": [
+					[90, 558],
+					[90, 724]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 99, "y": 646, "text": "設定する", "anchor": "start" }
+			},
+			{
+				"from": "store",
+				"to": "reservation",
+				"points": [
+					[170, 558],
+					[170, 657],
+					[545, 657],
+					[545, 724]
+				],
+				"kind": "many",
+				"required": true,
+				"label": { "x": 300, "y": 652, "text": "受け付ける", "anchor": "start" }
+			},
+			{
+				"from": "reservation",
+				"to": "payment",
+				"points": [
+					[600, 724],
+					[600, 657],
+					[725, 657],
+					[725, 622]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 664, "y": 652, "text": "支払う" }
+			},
+			{
+				"from": "table",
+				"to": "reservation",
+				"points": [
+					[446, 756],
+					[516, 756]
+				],
+				"kind": "manyToMany",
+				"required": true
+			},
+			{
+				"from": "course",
+				"to": "reservation",
+				"points": [
+					[446, 864],
+					[482, 864],
+					[482, 776],
+					[516, 776]
+				],
+				"kind": "manyToMany",
+				"required": true
+			},
+			{
+				"from": "reservation",
+				"to": "message",
+				"points": [
+					[600, 788],
+					[600, 832]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 609, "y": 815, "text": "送信する", "anchor": "start" }
+			},
+			{
+				"from": "guest",
+				"to": "reservation",
+				"points": [
+					[756, 752],
+					[686, 752]
+				],
+				"kind": "many",
+				"required": false
+			},
+			{
+				"from": "channel",
+				"to": "reservation",
+				"points": [
+					[756, 864],
+					[722, 864],
+					[722, 774],
+					[686, 774]
+				],
+				"kind": "many",
+				"required": false
+			},
+			{
+				"from": "reservation",
+				"to": "call",
+				"points": [
+					[655, 724],
+					[655, 698],
+					[1081, 698],
+					[1081, 724]
+				],
+				"kind": "many",
+				"required": false,
+				"label": { "x": 900, "y": 693, "text": "電話で登録する" }
+			}
+		]
+	},
+	"principles": [
+		{
+			"name": "既存の表への影響を抑える",
+			"description": "一般向けアプリの店舗・投稿の表には、列の追加だけを行う。店舗が登録する情報は別の表に置く"
+		},
+		{
+			"name": "「店舗」と「店舗マスター」を分ける",
+			"description": "契約と設定は「店舗」（stores）、アプリに表示する情報は「店舗マスター」（restaurants）が持つ。契約の無い店舗もアプリに表示できる"
+		},
+		{
+			"name": "料理の写真は 1 か所に保存する",
+			"description": "利用者・店舗・SNS のどこから登録しても「料理メディア」（dish_media）に保存し、「店舗ごとの料理」（dishes）に対応させる"
+		},
+		{
+			"name": "領域ごとに保管場所を分ける",
+			"description": "事業者（business）、予約（booking）、決済（payments）、応援と報酬（ads）、電話（voice）をスキーマで分け、権限を個別に設定する"
+		},
+		{
+			"name": "金額は計算前の値で残す",
+			"description": "金額は最小の通貨単位の整数と通貨で保存する。料金と報酬の率は版で管理し、改定後も過去の計算を再現できる"
+		},
+		{
+			"name": "履歴を上書きしない",
+			"description": "予約の変更、報酬の増減、同意、管理画面の操作は、追記の記録として残す"
+		}
+	]
+}

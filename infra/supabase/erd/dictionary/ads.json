@@ -1,0 +1,292 @@
+{
+	"campaign_posts": {
+		"name": "募集への参加投稿",
+		"description": "投稿の募集に参加した投稿 1 件",
+		"reason": "報酬の対象となる投稿と、報酬の辞退を管理するため",
+		"personalData": false,
+		"columns": {
+			"campaign_id": { "name": "投稿の募集 ID" },
+			"dish_media_id": { "name": "投稿 ID", "note": "料理の写真・動画" },
+			"creator_user_id": { "name": "投稿者 ID", "note": "投稿した利用者" },
+			"is_opted_out": { "name": "報酬の辞退", "note": "報酬を受け取らない投稿" },
+			"notified_at": { "name": "案内の表示日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"campaigns": {
+		"name": "投稿の募集",
+		"description": "店舗が広告費を支払い、投稿を募集した 1 件",
+		"reason": "募集の審査・支払い・期間・精算を、1 件ごとに管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "投稿の募集 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"rule_version_id": { "name": "規則の版 ID", "note": "計算に使用する規則" },
+			"title": { "name": "募集の題名" },
+			"message": { "name": "募集の文章" },
+			"focus_menu_item_ids": { "name": "対象の料理 ID", "note": "空の場合はすべての料理" },
+			"status": { "name": "募集の状態", "note": "下書き・審査中・支払い待ち・募集中・精算済みなど" },
+			"budget_minor": { "name": "広告原資", "note": "報酬の計算の元になる額" },
+			"charge_minor": { "name": "支払額", "note": "広告原資と上乗せの合計" },
+			"currency": { "name": "通貨", "note": "JPY（日本円）" },
+			"starts_at": { "name": "開始日時" },
+			"ends_at": { "name": "終了日時" },
+			"review_note": { "name": "審査の所見" },
+			"reviewed_by": { "name": "審査した担当者 ID" },
+			"reviewed_at": { "name": "審査日時" },
+			"created_by": { "name": "作成者 ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"coupon_redemptions": {
+		"name": "特典の利用",
+		"description": "予約 1 件における特典の利用",
+		"reason": "利用の確認と、利用料の控除の根拠にするため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "特典の利用 ID" },
+			"coupon_id": { "name": "特典 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"reservation_id": { "name": "予約 ID", "note": "予約 1 件に特典 1 件" },
+			"user_id": { "name": "利用者 ID", "note": "会員登録がない場合は空" },
+			"status": { "name": "利用の状態", "note": "予約中・来店済み・確定・控除済み・却下・解除" },
+			"verified_by": { "name": "確認の方法", "note": "POS・QR・従業員" },
+			"checked_by": { "name": "確認した従業員 ID" },
+			"bill_minor": { "name": "会計額" },
+			"reject_reason": { "name": "却下の理由" },
+			"visited_at": { "name": "来店日時" },
+			"settled_at": { "name": "確定日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"coupons": {
+		"name": "特典（クーポン）",
+		"description": "店舗が提供する特典（クーポン）1 件",
+		"reason": "店舗の特典の内容と利用の条件を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "特典 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"title": { "name": "特典の名称" },
+			"benefit_kind": { "name": "特典の種類", "note": "商品・金額の割引・割合の割引" },
+			"benefit_minor": { "name": "特典の金額", "note": "商品の通常価格、または割引額" },
+			"percent_bp": { "name": "割引率", "note": "1/10000 単位。10% は 1000" },
+			"currency": { "name": "通貨", "note": "JPY（日本円）" },
+			"min_spend_minor": { "name": "最低の会計額" },
+			"per_party_limit": { "name": "1 組の上限数" },
+			"audience": { "name": "対象", "note": "全員・初回の来店" },
+			"reuse_days": { "name": "再利用までの日数", "note": "0 は毎回利用できる" },
+			"valid_from": { "name": "有効期間の開始日" },
+			"valid_until": { "name": "有効期間の終了日" },
+			"is_active": { "name": "有効" },
+			"created_by": { "name": "作成者 ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"creator_accounts": {
+		"name": "報酬の受取登録",
+		"description": "報酬を受け取る投稿者 1 名の登録",
+		"reason": "振込先と、受け取りの条件への同意を管理するため",
+		"personalData": true,
+		"columns": {
+			"user_id": { "name": "投稿者 ID", "note": "投稿した利用者" },
+			"is_adult_confirmed": { "name": "18 歳以上の申告" },
+			"resident_country": { "name": "居住国", "note": "国内在住の確認。JP など" },
+			"payout_method": { "name": "振込の方法", "note": "銀行振込・決済会社の口座" },
+			"provider_account_id": { "name": "決済会社の口座 ID" },
+			"payout_details_encrypted": { "name": "振込先の口座", "note": "暗号化した値" },
+			"status": { "name": "登録の状態", "note": "未完了・有効・停止" },
+			"invoice_registration_number": { "name": "適格請求書の登録番号", "note": "T と数字 13 桁" },
+			"terms_version": { "name": "同意した条件の版" },
+			"terms_agreed_at": { "name": "条件への同意日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"daily_metrics": {
+		"name": "投稿の日次集計",
+		"description": "投稿 1 件の、1 日の表示・保存・地図・予約・来店の数",
+		"reason": "店舗の分析に、投稿ごとの日々の推移を示すため",
+		"personalData": false,
+		"columns": {
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"dish_media_id": { "name": "投稿 ID", "note": "料理の写真・動画" },
+			"date": { "name": "集計日" },
+			"impressions": { "name": "表示回数" },
+			"viewers": { "name": "閲覧者数", "note": "重複を除いた人数" },
+			"completes": { "name": "視聴完了数", "note": "動画を最後まで再生した回数" },
+			"saves": { "name": "保存数" },
+			"page_views": { "name": "店舗ページの表示数" },
+			"map_opens": { "name": "地図の表示数", "note": "地図を開いた回数" },
+			"phone_calls": { "name": "電話の発信数" },
+			"site_opens": { "name": "サイトの表示数", "note": "公式サイトを開いた回数" },
+			"reservations": { "name": "予約数" },
+			"visits": { "name": "来店数" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"daily_store_metrics": {
+		"name": "店舗の日次集計",
+		"description": "1 店舗の、1 日の表示・保存・地図・予約・来店の数",
+		"reason": "重複を除いた人数など、店舗全体の数を示すため",
+		"personalData": false,
+		"columns": {
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"date": { "name": "集計日" },
+			"impressions": { "name": "表示回数" },
+			"viewers": { "name": "閲覧者数", "note": "重複を除いた人数" },
+			"completes": { "name": "視聴完了数", "note": "動画を最後まで再生した回数" },
+			"saves": { "name": "保存数" },
+			"page_views": { "name": "店舗ページの表示数" },
+			"map_opens": { "name": "地図の表示数", "note": "地図を開いた回数" },
+			"phone_calls": { "name": "電話の発信数" },
+			"site_opens": { "name": "サイトの表示数", "note": "公式サイトを開いた回数" },
+			"reservations": { "name": "予約数" },
+			"visits": { "name": "来店数" },
+			"hourly_impressions": { "name": "時間帯別の表示回数", "note": "0 時台から 23 時台までの 24 個の値" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"disclosures": {
+		"name": "投稿に表示する文章",
+		"description": "広告費の受け取り・提供などを示す文章の、表示の根拠 1 件",
+		"reason": "文章を表示する根拠と、取り下げの履歴を残すため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "表示 ID" },
+			"dish_media_id": { "name": "投稿 ID", "note": "料理の写真・動画" },
+			"reason": { "name": "表示の理由", "note": "投稿の募集・本人の申告・当社の判断" },
+			"sponsor_restaurant_id": { "name": "対価を出した店舗 ID", "note": "文章に示す店舗" },
+			"campaign_id": { "name": "投稿の募集 ID" },
+			"basis": { "name": "判定の根拠", "note": "文章の版など" },
+			"created_at": { "name": "作成日時" },
+			"revoked_at": { "name": "取り下げ日時", "note": "空の場合は表示中" },
+			"revoked_by": { "name": "取り下げた担当者 ID" }
+		}
+	},
+	"guest_passes": {
+		"name": "特典の月間利用枠",
+		"description": "利用者 1 名が、1 か月に利用できる特典の数",
+		"reason": "利用者ごとの月の利用数を管理するため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "利用者 ID" },
+			"period_start": { "name": "対象の月", "note": "月の初日" },
+			"granted": { "name": "付与数" },
+			"used": { "name": "利用数", "note": "付与数以下" }
+		}
+	},
+	"outcome_events": {
+		"name": "成果の記録",
+		"description": "投稿・店舗ページの閲覧後の操作、予約、来店 1 件",
+		"reason": "成果の集計と報酬の計算の元になる記録を残すため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "成果の記録 ID" },
+			"kind": { "name": "成果の種類", "note": "ページ・地図・電話・サイト・予約・来店" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
+			"dish_media_id": { "name": "投稿 ID", "note": "投稿を経由しない場合は空" },
+			"reservation_id": { "name": "予約 ID", "note": "予約と来店の場合だけ" },
+			"actor_user_id": { "name": "操作した利用者 ID", "note": "不明の場合は空" },
+			"source": { "name": "経路", "note": "操作した画面、または予約の経路" },
+			"dedupe_key": { "name": "重複防止キー", "note": "同じ人の同じ日の同じ操作を 1 件とする" },
+			"occurred_at": { "name": "発生日時" },
+			"invalid_reason": { "name": "無効の理由", "note": "関係者・取消など。空の場合は有効" }
+		}
+	},
+	"payout_batches": {
+		"name": "月ごとの振込",
+		"description": "1 か月分の報酬をまとめた振込 1 回",
+		"reason": "締め・承認・振込を、月ごとに管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "振込 ID" },
+			"period_start": { "name": "対象の月", "note": "月の初日" },
+			"status": { "name": "振込の状態", "note": "作成済み・承認済み・処理中・完了・失敗" },
+			"approved_by": { "name": "承認した担当者 ID", "note": "精算の担当者とは別の人" },
+			"approved_at": { "name": "承認日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"payout_items": {
+		"name": "振込の明細",
+		"description": "1 回の振込における、投稿者 1 名の明細",
+		"reason": "手数料と振込の結果を、投稿者ごとに管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "振込の明細 ID" },
+			"batch_id": { "name": "振込 ID", "note": "月ごとの振込" },
+			"creator_user_id": { "name": "投稿者 ID", "note": "投稿した利用者" },
+			"gross_minor": { "name": "報酬の額", "note": "手数料を差し引く前" },
+			"fee_minor": { "name": "振込手数料", "note": "投稿者の負担" },
+			"withheld_tax_minor": { "name": "源泉徴収額" },
+			"net_minor": { "name": "銀行入金額", "note": "報酬 − 手数料 − 源泉徴収" },
+			"provider_transfer_id": { "name": "外部の振込 ID" },
+			"status": { "name": "振込の状態", "note": "振込待ち・振込済み・失敗" },
+			"idempotency_key": { "name": "重複防止キー", "note": "同じ処理の二重登録を防ぐ" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"reward_ledger": {
+		"name": "報酬の台帳",
+		"description": "投稿者の報酬の増減 1 件。追記だけで、訂正は逆の行を加える",
+		"reason": "報酬の残高を、改ざんのない履歴から計算するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "報酬の台帳 ID" },
+			"creator_user_id": { "name": "投稿者 ID", "note": "投稿した利用者" },
+			"campaign_id": { "name": "投稿の募集 ID" },
+			"dish_media_id": { "name": "投稿 ID", "note": "料理の写真・動画" },
+			"kind": { "name": "増減の種類", "note": "発生・確定・取り消し・源泉徴収・振込・調整" },
+			"amount_minor": { "name": "金額", "note": "増加は正、減少は負" },
+			"currency": { "name": "通貨", "note": "JPY（日本円）" },
+			"available_at": { "name": "振込の対象になる日時" },
+			"idempotency_key": { "name": "重複防止キー", "note": "同じ処理の二重登録を防ぐ" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"rule_versions": {
+		"name": "報酬の規則",
+		"description": "報酬の率・点数・上限・日数を定めた規則の版 1 件",
+		"reason": "規則を変更しても、過去の募集の計算を変えないため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "規則の版 ID" },
+			"version": { "name": "版の番号" },
+			"platform_rate_bp": { "name": "当社の割合", "note": "1/10000 単位" },
+			"creator_rate_bp": { "name": "報酬の割合", "note": "1/10000 単位" },
+			"surcharge_bp": { "name": "上乗せの割合", "note": "広告原資に加える費用。1/10000 単位" },
+			"weights": { "name": "成果の点数", "note": "予約・来店などの種類ごとの点数" },
+			"cap_per_outcome_minor": { "name": "成果 1 件の上限額", "note": "空は上限なし" },
+			"cap_per_creator_bp": { "name": "投稿者 1 名の上限", "note": "1/10000 単位。空は上限なし" },
+			"min_budget_minor": { "name": "最低の募集額" },
+			"attribution_days": { "name": "閲覧の遡及日数", "note": "成果の前に、投稿を見た記録を探す日数" },
+			"hold_days": { "name": "確定までの日数", "note": "募集の終了から報酬の確定まで" },
+			"min_payout_minor": { "name": "最低の振込額", "note": "未満の額は繰り越す" },
+			"valid_from": { "name": "適用の開始日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"settlements": {
+		"name": "精算",
+		"description": "投稿の募集 1 件の、報酬の確定",
+		"reason": "確定した額と計算の根拠を、後から変えずに残すため",
+		"personalData": false,
+		"columns": {
+			"campaign_id": { "name": "投稿の募集 ID" },
+			"pool_minor": { "name": "報酬の総額", "note": "広告原資のうち、投稿者へ分配する額" },
+			"distributed_minor": { "name": "分配した額", "note": "報酬の総額以下" },
+			"refund_minor": { "name": "返金額", "note": "分配しなかった額の返金" },
+			"snapshot": { "name": "計算の写し", "note": "成果・点数・規則の版" },
+			"confirmed_by": { "name": "確定した担当者 ID" },
+			"confirmed_at": { "name": "確定日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	}
+}

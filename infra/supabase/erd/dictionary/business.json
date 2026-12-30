@@ -1,0 +1,761 @@
+{
+	"agreements": {
+		"name": "規約同意",
+		"description": "事業者が規約のどの版に、いつ、誰が同意したかを記録する",
+		"reason": "同意した文面と同意者を後から証明するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "規約同意 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"kind": { "name": "規約の種類", "note": "利用規約・個人情報・データ処理・決済・広告・音声" },
+			"version": { "name": "規約の版", "note": "事業者・種類ごとに同じ版は 1 件" },
+			"text_sha256": { "name": "文面の照合値", "note": "同意した文面を特定するハッシュ値" },
+			"user_id": { "name": "同意者のユーザー ID" },
+			"signer_name": { "name": "同意者の氏名", "note": "同意時の氏名。所属を外れても残す" },
+			"ip": { "name": "IP アドレス", "note": "同意時の接続元" },
+			"user_agent": { "name": "利用環境", "note": "同意時のブラウザと端末の情報" },
+			"agreed_at": { "name": "同意日時" }
+		}
+	},
+	"ai_connection_stores": {
+		"name": "AI 接続の対象店舗",
+		"description": "AI 接続 1 件が利用できる店舗 1 件",
+		"reason": "AI が操作できる店舗を限定するため",
+		"personalData": false,
+		"columns": {
+			"ai_connection_id": { "name": "AI 接続 ID" },
+			"store_id": { "name": "店舗 ID", "note": "接続先の AI が利用できる店舗" }
+		}
+	},
+	"ai_connections": {
+		"name": "AI 接続",
+		"description": "利用者が自分の AI を接続した許可 1 件",
+		"reason": "AI の権限を接続した本人の範囲内に収め、解除可能にするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "AI 接続 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"member_id": { "name": "所属メンバー ID", "note": "接続した本人" },
+			"oauth_client_id": { "name": "AI アプリ ID", "note": "接続した AI アプリの登録" },
+			"scopes": { "name": "許可した権限", "note": "AI に認めた操作の範囲" },
+			"expires_at": { "name": "有効期限" },
+			"last_used_at": { "name": "最終利用日時" },
+			"revoked_at": { "name": "解除日時", "note": "未設定は有効" },
+			"revoked_by": { "name": "解除者 ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"alert_deliveries": {
+		"name": "店舗向け通知の履歴",
+		"description": "事業者・店舗の担当者へ送る通知 1 通の内容と送信結果",
+		"reason": "通知の二重送信を防ぎ、送信結果と既読を確認するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "通知履歴 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"store_id": { "name": "店舗 ID", "note": "未設定は事業者全体の通知" },
+			"event": { "name": "通知の種類", "note": "通知の対象となる出来事" },
+			"channel": { "name": "送信手段", "note": "画面・プッシュ通知・メール" },
+			"member_id": { "name": "所属メンバー ID", "note": "画面の通知を受け取る利用者" },
+			"recipient_id": { "name": "通知の宛先 ID", "note": "メールの宛先" },
+			"dedupe_key": { "name": "重複防止キー", "note": "同じ相手への二重送信を防止" },
+			"payload": { "name": "差し込み内容", "note": "姓・人数・日時など。電話番号は含めない" },
+			"status": { "name": "送信状態", "note": "送信待ち・送信済み・失敗・送信対象外" },
+			"error_code": { "name": "エラーコード", "note": "失敗・送信対象外の理由" },
+			"send_after": { "name": "送信予定日時", "note": "この日時以降に送信" },
+			"sent_at": { "name": "送信日時" },
+			"read_at": { "name": "既読日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"alert_recipients": {
+		"name": "店舗向け通知の宛先",
+		"description": "通知を受け取る所属メンバーまたはメールアドレス 1 件",
+		"reason": "共用メールなど、ログインしない宛先にも通知するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "通知の宛先 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"store_id": { "name": "店舗 ID", "note": "未設定は全店舗と事業者の通知" },
+			"member_id": { "name": "所属メンバー ID", "note": "メールアドレスとどちらか一方を設定" },
+			"email": { "name": "メールアドレス", "note": "所属メンバーとどちらか一方を設定" },
+			"events": { "name": "受け取る通知", "note": "空の場合はすべての種類" },
+			"verify_token_hash": { "name": "確認コードのハッシュ", "note": "宛先の確認に使用。原文は保存しない" },
+			"verified_at": { "name": "確認日時", "note": "確認が済むまで送信しない" },
+			"stopped_at": { "name": "停止日時" },
+			"stop_reason": { "name": "停止理由", "note": "不達・削除・メンバーの利用停止など" },
+			"created_by": { "name": "作成者 ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"alert_rules": {
+		"name": "店舗向け通知の設定",
+		"description": "店舗が既定値から変更した、通知の種類ごとの設定",
+		"reason": "通知の送信手段と時刻を店舗ごとに変更可能にするため",
+		"personalData": false,
+		"columns": {
+			"store_id": { "name": "店舗 ID" },
+			"event": { "name": "通知の種類" },
+			"channels": { "name": "送信手段", "note": "画面・プッシュ通知・メール。空は送信しない" },
+			"has_sound": { "name": "通知音の有無" },
+			"send_at_minute": { "name": "送信時刻", "note": "0 時からの分数。定時の通知に使用" },
+			"updated_by": { "name": "更新者 ID" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"api_keys": {
+		"name": "API キー",
+		"description": "POS などの外部システムが接続するための鍵 1 件",
+		"reason": "外部システムの権限を店舗単位で限定し、失効可能にするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "API キー ID" },
+			"store_id": { "name": "店舗 ID" },
+			"name": { "name": "名称" },
+			"kind": { "name": "利用者の区分", "note": "連携先のシステム・店舗自身" },
+			"environment": { "name": "環境", "note": "テスト・本番" },
+			"key_prefix": { "name": "鍵の先頭部分", "note": "一覧で鍵を識別するための文字列" },
+			"key_hash": { "name": "鍵のハッシュ", "note": "照合用。原文は保存しない" },
+			"scopes": { "name": "許可した権限", "note": "予約の参照・卓の更新・電話番号の参照など" },
+			"allowed_cidrs": { "name": "許可する接続元", "note": "IP アドレスの範囲。空は制限なし" },
+			"last_used_at": { "name": "最終利用日時" },
+			"last_used_ip": { "name": "最終利用 IP" },
+			"expires_at": { "name": "有効期限" },
+			"revoked_at": { "name": "失効日時", "note": "未設定は有効" },
+			"revoked_by": { "name": "失効者 ID" },
+			"revoke_reason": { "name": "失効理由" },
+			"created_by": { "name": "作成者 ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"audit_logs": {
+		"name": "操作履歴",
+		"description": "設定・権限・請求などの操作 1 件。追記のみで変更・削除は不可",
+		"reason": "誰が何を変更したかを後から検証可能にするため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "操作履歴 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"store_id": { "name": "店舗 ID", "note": "未設定は事業者全体の操作" },
+			"actor_kind": { "name": "操作者の区分", "note": "メンバー・従業員・API キー・AI・運営・自動処理" },
+			"actor_id": { "name": "操作者 ID" },
+			"actor_name": { "name": "操作者名" },
+			"on_behalf_of": { "name": "実行を指示した人 ID", "note": "AI などを動かしたメンバー・従業員" },
+			"approval_id": { "name": "承認 ID", "note": "操作をその場で許可した承認の記録" },
+			"action": { "name": "操作の内容", "note": "操作の種類を表す名称" },
+			"target_type": { "name": "対象の種類" },
+			"target_id": { "name": "対象 ID" },
+			"result": { "name": "結果", "note": "成功・拒否・失敗" },
+			"detail": { "name": "変更内容", "note": "変更前後の値。個人情報の値は含めない" },
+			"device_id": { "name": "端末 ID" },
+			"client_ref": { "name": "接続元 ID", "note": "利用した AI 接続または API キー" },
+			"session_ref": { "name": "ログイン ID", "note": "操作時のログイン" },
+			"request_id": { "name": "リクエスト ID", "note": "システムの記録との照合に使用" },
+			"ip": { "name": "IP アドレス" },
+			"user_agent": { "name": "ブラウザー情報" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"device_pairings": {
+		"name": "端末登録コード",
+		"description": "共用端末を登録するための、1 回限りの短いコード",
+		"reason": "ログイン情報を渡さずに端末を安全に登録するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "端末登録コード ID" },
+			"store_id": { "name": "店舗 ID" },
+			"code_hash": { "name": "コードのハッシュ値", "note": "コードの原文は保存しない" },
+			"name": { "name": "端末名", "note": "登録後の端末に付ける名前" },
+			"max_role": { "name": "権限の上限", "note": "店長・スタッフ・閲覧のみ" },
+			"created_by": { "name": "発行者のユーザー ID" },
+			"expires_at": { "name": "有効期限" },
+			"device_id": { "name": "端末 ID", "note": "登録が済んだ端末。未使用なら空" },
+			"used_at": { "name": "使用日時", "note": "未使用なら空" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"devices": {
+		"name": "共用端末",
+		"description": "店舗に設置し、従業員が PIN で利用する端末 1 台",
+		"reason": "端末ごとに権限の上限と利用停止を管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "共用端末 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"name": { "name": "端末名" },
+			"kind": { "name": "端末の種類", "note": "タブレット・PC・スマートフォン・表示専用" },
+			"max_role": { "name": "権限の上限", "note": "店長・スタッフ・閲覧のみ。操作者の役割より優先" },
+			"token_hash": { "name": "認証キーのハッシュ値", "note": "認証キーの原文は保存しない" },
+			"previous_token_hash": { "name": "旧認証キーのハッシュ", "note": "キー更新の直後だけ併用を認める" },
+			"previous_valid_until": { "name": "旧認証キーの期限", "note": "期限後の使用は複製を疑い端末を停止" },
+			"token_rotated_at": { "name": "認証キー更新日時" },
+			"failed_pin_count": { "name": "PIN 失敗回数", "note": "この端末での連続失敗を数える" },
+			"pin_locked_until": { "name": "PIN ロック期限", "note": "この日時まで PIN 入力を受け付けない" },
+			"registered_by": { "name": "登録者のユーザー ID" },
+			"last_seen_at": { "name": "最終通信日時" },
+			"last_ip": { "name": "最終 IP アドレス" },
+			"app_version": { "name": "アプリの版" },
+			"last_synced_seq": { "name": "同期済みの変更番号", "note": "端末が最後に受け取った変更の番号" },
+			"pending_count": { "name": "未送信件数", "note": "端末に残る未送信の操作の件数" },
+			"revoked_at": { "name": "利用停止日時", "note": "空なら利用中" },
+			"revoked_by": { "name": "停止者のユーザー ID" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"export_logs": {
+		"name": "データ出力の履歴",
+		"description": "来店者・予約などのデータをファイルに出力した記録 1 件",
+		"reason": "個人情報を含むデータの出力者と理由を記録するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "出力履歴 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"store_id": { "name": "店舗 ID", "note": "未設定は店舗を限定しない出力" },
+			"member_id": { "name": "所属メンバー ID", "note": "出力した利用者" },
+			"kind": { "name": "データの種類", "note": "来店者・予約・メニュー・分析・請求・入金など" },
+			"period_from": { "name": "対象期間の開始日" },
+			"period_to": { "name": "対象期間の終了日" },
+			"reason": { "name": "出力理由", "note": "必須。500 字まで" },
+			"row_count": { "name": "出力件数" },
+			"file_path": { "name": "ファイルの保管先", "note": "非公開の保管領域" },
+			"expires_at": { "name": "受取期限", "note": "経過後はファイルのみ削除" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"feature_flags": {
+		"name": "機能の公開設定",
+		"description": "特定の店舗または利用者に対する機能 1 件の有効・無効",
+		"reason": "新機能を対象の店舗・利用者に限定して公開するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "公開設定 ID" },
+			"flag": { "name": "機能の識別名" },
+			"store_id": { "name": "店舗 ID", "note": "利用者 ID と少なくとも一方を設定" },
+			"user_id": { "name": "利用者 ID", "note": "店舗 ID と少なくとも一方を設定" },
+			"enabled": { "name": "有効フラグ" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"invitation_roles": {
+		"name": "招待の役割",
+		"description": "招待 1 件に含まれる、対象範囲と役割の組",
+		"reason": "1 通の招待で複数の店舗の役割を付与するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "招待の役割 ID" },
+			"invitation_id": { "name": "招待 ID" },
+			"store_id": { "name": "店舗 ID", "note": "店舗・グループとも空なら全店舗" },
+			"group_id": { "name": "店舗グループ ID", "note": "店舗 ID とは同時に指定しない" },
+			"role": { "name": "役割", "note": "管理者・店長・スタッフ・閲覧のみ" }
+		}
+	},
+	"invitations": {
+		"name": "メンバー招待",
+		"description": "事業者のメンバーに加えるために送る招待 1 件",
+		"reason": "本人のメールアドレスを確認して権限を付与するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "招待 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"email": { "name": "招待先メール" },
+			"display_name": { "name": "招待相手の表示名" },
+			"token_hash": { "name": "招待リンクの照合値", "note": "リンクの原文は保存せずハッシュ値で持つ" },
+			"status": { "name": "招待の状態", "note": "承諾待ち・承諾済み・取消・期限切れ" },
+			"expires_at": { "name": "有効期限" },
+			"invited_by": { "name": "招待者のユーザー ID" },
+			"sent_count": { "name": "送信回数", "note": "1 日の送信上限の判定に使う" },
+			"last_sent_at": { "name": "最終送信日時" },
+			"accepted_by": { "name": "承諾者のユーザー ID" },
+			"accepted_at": { "name": "承諾日時" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"leads": {
+		"name": "導入の問い合わせ",
+		"description": "店舗向け紹介ページからの申込み・問い合わせ 1 件",
+		"reason": "契約前の見込み先への対応と成約を管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "問い合わせ ID", "note": "画面側で発行し、二重送信を防ぐ" },
+			"store_name": { "name": "店舗名" },
+			"contact_name": { "name": "担当者名" },
+			"email": { "name": "メールアドレス" },
+			"phone_e164": { "name": "電話番号", "note": "国番号付きの国際形式" },
+			"message": { "name": "問い合わせ内容" },
+			"language": { "name": "使用言語" },
+			"landing_path": { "name": "送信元ページ", "note": "問い合わせを送信した紹介ページのパス" },
+			"referrer_host": { "name": "参照元サイト", "note": "サイト名のみ。URL の全体は保存しない" },
+			"utm": { "name": "広告の流入情報", "note": "広告・媒体などの計測用の値" },
+			"consented_at": { "name": "個人情報の同意日時" },
+			"privacy_version": { "name": "同意した文面の版", "note": "個人情報の取扱いの版" },
+			"status": { "name": "対応状況", "note": "新規・対応中・成約・不成立・迷惑" },
+			"assigned_to": { "name": "担当の運営者 ID" },
+			"operator_note": { "name": "運営の対応メモ" },
+			"first_replied_at": { "name": "初回返信日時", "note": "担当者による返信。自動返信は含まない" },
+			"store_id": { "name": "店舗 ID", "note": "利用を開始した店舗" },
+			"received_at": { "name": "受付日時" },
+			"updated_at": { "name": "更新日時" },
+			"purge_after": { "name": "個人情報の削除期限", "note": "この日時以降に氏名・連絡先を削除" },
+			"purged_at": { "name": "個人情報の削除日時", "note": "受付日時や結果は削除後も残す" }
+		}
+	},
+	"member_roles": {
+		"name": "メンバーの役割",
+		"description": "メンバー 1 人に割り当てた役割と、その対象範囲",
+		"reason": "店舗・グループ・全店舗の単位で権限を分けるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "役割の割当 ID" },
+			"member_id": { "name": "メンバー ID" },
+			"store_id": { "name": "店舗 ID", "note": "店舗・グループとも空なら全店舗" },
+			"group_id": { "name": "店舗グループ ID", "note": "店舗 ID とは同時に指定しない" },
+			"role": { "name": "役割", "note": "オーナー・管理者・店長・スタッフ・閲覧のみ" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"member_sessions": {
+		"name": "ログイン状態",
+		"description": "店舗向け画面へのログイン 1 回",
+		"reason": "期限・二段階認証・強制ログアウトを店舗向けに管理するため",
+		"personalData": true,
+		"columns": {
+			"auth_session_id": { "name": "ログイン ID", "note": "認証基盤が発行する ID" },
+			"user_id": { "name": "利用者 ID" },
+			"started_at": { "name": "ログイン日時" },
+			"last_seen_at": { "name": "最終利用日時" },
+			"second_factor_at": { "name": "二段階認証の日時", "note": "未設定は未実施" },
+			"second_factor": { "name": "二段階認証の方法", "note": "認証アプリ・復旧コード・シングルサインオン" },
+			"expires_at": { "name": "有効期限" },
+			"revoked_at": { "name": "無効化日時", "note": "未設定は無効化なし" },
+			"revoked_reason": { "name": "無効化の理由", "note": "遠隔ログアウトなど" },
+			"ip": { "name": "IP アドレス" },
+			"user_agent": { "name": "ブラウザー情報" }
+		}
+	},
+	"members": {
+		"name": "メンバー",
+		"description": "事業者に所属し、管理画面にログインできる人 1 人",
+		"reason": "誰がどの事業者を操作できるかを管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "メンバー ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"user_id": { "name": "ユーザー ID", "note": "一般向けアプリと共通のアカウント" },
+			"display_name": { "name": "表示名" },
+			"email": { "name": "メールアドレス" },
+			"status": { "name": "所属の状態", "note": "有効・停止中・削除済み" },
+			"last_active_at": { "name": "最終利用日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"oauth_artifacts": {
+		"name": "AI 接続の認可情報",
+		"description": "AI 接続の手続きで発行する認可コード・更新トークンなど 1 件",
+		"reason": "AI 接続の手続きを安全に進め、使用済みの情報を拒否するため",
+		"personalData": false,
+		"columns": {
+			"kind": { "name": "情報の種類", "note": "認可コード・更新トークン・同意の途中経過など" },
+			"id_hash": { "name": "識別子のハッシュ", "note": "原文は保存しない" },
+			"grant_id": { "name": "許可 ID", "note": "同じ許可から発行した情報をまとめる ID" },
+			"payload": { "name": "内容" },
+			"consumed_at": { "name": "使用日時", "note": "未設定は未使用" },
+			"expires_at": { "name": "有効期限" }
+		}
+	},
+	"oauth_clients": {
+		"name": "AI アプリの登録",
+		"description": "接続を求める AI アプリ 1 件",
+		"reason": "接続元の AI アプリを識別し、不正なものを遮断するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "AI アプリ ID" },
+			"client_id": { "name": "クライアント ID", "note": "認可で使う識別子。URL の場合あり" },
+			"registration": { "name": "登録方式", "note": "公開情報の URL・自動登録・手動登録" },
+			"display_name": { "name": "表示名" },
+			"redirect_uris": { "name": "認可後の戻り先 URL" },
+			"metadata": { "name": "付加情報" },
+			"is_verified": { "name": "確認済みフラグ", "note": "アプリの確認が済んでいるか" },
+			"blocked_at": { "name": "遮断日時", "note": "未設定は遮断なし" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"operators": {
+		"name": "運営者",
+		"description": "店舗の審査や問い合わせに対応する、当社側の担当者",
+		"reason": "店舗側の権限と当社の運営権限を分離するため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "ユーザー ID" },
+			"role": { "name": "運営の役割", "note": "管理者・サポート担当" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"organizations": {
+		"name": "事業者",
+		"description": "店舗を運営する会社または個人事業主 1 件",
+		"reason": "契約・請求と複数店舗の管理の単位とするため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "事業者 ID" },
+			"name": { "name": "事業者名" },
+			"kind": { "name": "事業者の区分", "note": "法人・個人事業主" },
+			"contact_email": { "name": "連絡先メール" },
+			"contact_phone": { "name": "連絡先電話番号" },
+			"representative_name": { "name": "代表者名", "note": "契約と特定商取引法の表記に使用" },
+			"postal_code": { "name": "郵便番号" },
+			"address": { "name": "住所" },
+			"invoice_registration_number": { "name": "インボイス登録番号", "note": "T と 13 桁の数字。未登録なら空" },
+			"status": { "name": "契約の状態", "note": "有効・停止中・解約済み" },
+			"require_mfa": { "name": "二段階認証の必須", "note": "有効なら全メンバーに必須" },
+			"guest_retention_months": {
+				"name": "来店者情報の保持月数",
+				"note": "最終来店から数え、経過後に削除。空は無期限"
+			},
+			"closed_at": { "name": "解約日時" },
+			"close_reason": { "name": "解約理由" },
+			"purge_after": { "name": "来店者情報の削除期限", "note": "解約後、この日時までは閲覧と出力が可能" },
+			"created_by": { "name": "作成者のユーザー ID" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"owner_transfers": {
+		"name": "オーナーの移譲",
+		"description": "オーナーの役割を別のメンバーへ移す手続き 1 件",
+		"reason": "承諾と猶予期間を設け、不正な移譲を防ぐため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "オーナー移譲 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"from_member_id": { "name": "移譲元メンバー ID" },
+			"to_member_id": { "name": "移譲先メンバー ID" },
+			"status": { "name": "移譲の状態", "note": "申請中・承諾済み・完了・取消・期限切れ" },
+			"keep_role": { "name": "移譲元に残す役割", "note": "オーナー・管理者。空なら事業者から外れる" },
+			"accepted_at": { "name": "承諾日時" },
+			"effective_at": { "name": "成立予定日時", "note": "猶予期間が終わり、移譲が成立する日時" },
+			"completed_at": { "name": "完了日時" },
+			"expires_at": { "name": "承諾期限", "note": "期限内に承諾がなければ失効" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"push_subscriptions": {
+		"name": "プッシュ通知の登録",
+		"description": "プッシュ通知を受け取る端末または利用者の登録 1 件",
+		"reason": "画面を閉じている間も通知を受け取れるようにするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "通知登録 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"device_id": { "name": "端末 ID", "note": "所属メンバーと少なくとも一方を設定" },
+			"member_id": { "name": "所属メンバー ID", "note": "端末と少なくとも一方を設定" },
+			"endpoint": { "name": "送信先 URL", "note": "ブラウザーが発行する宛先" },
+			"keys": { "name": "暗号化の鍵", "note": "通知内容の暗号化に使用" },
+			"kinds": { "name": "受け取る通知", "note": "空の場合はすべての種類" },
+			"failed_at": { "name": "送信失敗日時", "note": "設定後は送信対象外" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"recovery_codes": {
+		"name": "復旧コード",
+		"description": "二段階認証の代わりに使う 1 回限りのコード 1 件",
+		"reason": "認証アプリを使えない場合にもログイン可能にするため",
+		"personalData": false,
+		"columns": {
+			"user_id": { "name": "利用者 ID" },
+			"code_hash": { "name": "コードのハッシュ", "note": "原文は保存しない" },
+			"used_at": { "name": "使用日時", "note": "未設定は未使用" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"role_permission_overrides": {
+		"name": "役割の権限変更",
+		"description": "役割の標準権限を、事業者ごとに変更した差分 1 件",
+		"reason": "事業者の運用に合わせて権限を調整するため",
+		"personalData": false,
+		"columns": {
+			"organization_id": { "name": "事業者 ID" },
+			"role": { "name": "役割", "note": "店長・スタッフ・閲覧のみ" },
+			"permission": { "name": "権限の種類", "note": "変更の対象となる操作" },
+			"allowed": { "name": "許可の有無", "note": "標準の設定より優先する" },
+			"updated_by": { "name": "更新者のユーザー ID" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"second_factors": {
+		"name": "二段階認証の登録",
+		"description": "利用者が登録した認証アプリ 1 件",
+		"reason": "パスワードの漏えいによる不正ログインを防ぐため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "二段階認証 ID" },
+			"user_id": { "name": "利用者 ID" },
+			"name": { "name": "登録名", "note": "利用者が識別するための名称" },
+			"secret_enc": { "name": "秘密鍵（暗号化）", "note": "認証コードの照合に使用" },
+			"key_version": { "name": "暗号鍵の版", "note": "秘密鍵の暗号化に使った鍵の版" },
+			"last_used_step": { "name": "最終使用の時間区分", "note": "同じ認証コードの再使用を拒否" },
+			"failed_count": { "name": "失敗回数" },
+			"locked_until": { "name": "ロック解除日時", "note": "この日時まで認証を拒否" },
+			"verified_at": { "name": "確認日時", "note": "未設定は登録未完了" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"sso_connections": {
+		"name": "シングルサインオン",
+		"description": "事業者の認証基盤との接続設定 1 件",
+		"reason": "事業者が自社のアカウントでログインを管理するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "接続設定 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"provider_id": { "name": "認証基盤の ID", "note": "認証基盤側で発行される接続先の ID" },
+			"domains": { "name": "対象ドメイン", "note": "メールアドレスのドメイン" },
+			"is_required": { "name": "必須フラグ", "note": "この方法でのログインを必須にするか" },
+			"trusts_idp_mfa": { "name": "二段階認証の承認", "note": "事業者側の二段階認証を有効と認めるか" },
+			"status": { "name": "状態", "note": "テスト中・有効・無効" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"staff": {
+		"name": "従業員",
+		"description": "店舗の従業員 1 人。ログインを持たない従業員も含む",
+		"reason": "予約の受付者や変更者を従業員単位で残すため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "従業員 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"member_id": { "name": "メンバー ID", "note": "ログインを持つ従業員だけに設定" },
+			"name": { "name": "氏名", "note": "退職後も履歴のために残す" },
+			"role": { "name": "役割", "note": "店長・スタッフ・閲覧のみ" },
+			"pin_hash": { "name": "PIN のハッシュ値", "note": "PIN の原文は保存しない" },
+			"pin_key_version": { "name": "PIN 暗号鍵の版", "note": "ハッシュ値の作成に使った秘密鍵の版" },
+			"pin_updated_at": { "name": "PIN 更新日時" },
+			"pin_failed_count": { "name": "PIN 失敗回数", "note": "上限に達すると一時的にロックする" },
+			"pin_locked_until": { "name": "PIN ロック期限", "note": "この日時まで PIN 入力を受け付けない" },
+			"color": { "name": "表示色", "note": "画面で従業員を見分ける色" },
+			"sort_order": { "name": "並び順" },
+			"is_active": { "name": "在籍の有無" },
+			"left_on": { "name": "退職日", "note": "設定時は在籍を無効とし PIN を削除" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"staff_sessions": {
+		"name": "端末の利用記録",
+		"description": "共用端末で PIN を入力した従業員の、利用 1 回分",
+		"reason": "共用端末の操作者を特定し、自動で切り替えるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "端末の利用記録 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"device_id": { "name": "共用端末 ID" },
+			"staff_id": { "name": "従業員 ID" },
+			"token_hash": { "name": "認証キーのハッシュ値", "note": "認証キーの原文は保存しない" },
+			"started_at": { "name": "利用開始日時" },
+			"last_seen_at": { "name": "最終操作日時" },
+			"expires_at": { "name": "有効期限" },
+			"ended_at": { "name": "利用終了日時", "note": "空なら終了していない" },
+			"end_reason": { "name": "終了理由", "note": "交代・無操作・期限切れ・強制終了・営業日の締め" }
+		}
+	},
+	"step_up_approvals": {
+		"name": "追加承認",
+		"description": "権限が必要な操作を責任者がその場で許可した記録 1 件",
+		"reason": "権限のない従業員の操作を、責任者の承認で実行可能にするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "承認 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"requested_by_staff_id": { "name": "依頼した従業員 ID" },
+			"approver_staff_id": { "name": "承認した従業員 ID" },
+			"approver_member_id": { "name": "承認メンバー ID", "note": "ログインした利用者が承認した場合" },
+			"permission": { "name": "必要な権限" },
+			"target_type": { "name": "対象の種類" },
+			"target_id": { "name": "対象 ID" },
+			"body_hash": { "name": "操作内容のハッシュ", "note": "承認後の内容の変更を検出" },
+			"token_hash": { "name": "承認トークンのハッシュ", "note": "原文は保存しない" },
+			"expires_at": { "name": "有効期限" },
+			"used_at": { "name": "使用日時", "note": "未設定は未使用" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"store_change_requests": {
+		"name": "店舗変更の申請",
+		"description": "店舗名・所在地・閉店など、審査が必要な変更の申請",
+		"reason": "検索や予約に影響する変更を運営が確認するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "店舗変更の申請 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"kind": { "name": "変更の種類", "note": "店舗名・所在地・閉店・再開・運営会社変更・新規店舗" },
+			"before": { "name": "変更前の内容" },
+			"after": { "name": "変更後の内容" },
+			"target_organization_id": { "name": "移管先の事業者 ID", "note": "運営会社の変更時だけ設定" },
+			"reason": { "name": "申請理由" },
+			"document_paths": { "name": "根拠書類の保管場所", "note": "非公開の保管領域にあるファイル。複数可" },
+			"status": { "name": "審査の状態", "note": "審査中・承認・却下・取下げ" },
+			"requested_by": { "name": "申請者のユーザー ID" },
+			"reviewed_by": { "name": "審査者のユーザー ID" },
+			"reviewed_at": { "name": "審査日時" },
+			"reject_code": { "name": "却下理由の区分" },
+			"review_note": { "name": "審査メモ" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"store_group_members": {
+		"name": "グループの所属店舗",
+		"description": "店舗グループと、所属する店舗の対応 1 件",
+		"reason": "1 店舗を複数のグループに所属させるため",
+		"personalData": false,
+		"columns": {
+			"group_id": { "name": "店舗グループ ID" },
+			"store_id": { "name": "店舗 ID" }
+		}
+	},
+	"store_groups": {
+		"name": "店舗グループ",
+		"description": "地域やブランドなどでまとめた店舗のグループ",
+		"reason": "権限付与と系列店の空席案内の単位とするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "店舗グループ ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"name": { "name": "グループ名" },
+			"shares_availability": { "name": "空席の相互案内", "note": "満席時にグループ内の他店舗の空席を案内" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"store_ownership_disputes": {
+		"name": "店舗の権利確認",
+		"description": "認証済みの店舗に、別の事業者が権利を申し立てた案件",
+		"reason": "同じ店舗を複数の事業者が主張した際に裁定するため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "権利確認 ID" },
+			"restaurant_id": { "name": "店舗マスター ID" },
+			"current_store_id": { "name": "現在の店舗 ID", "note": "認証済みの側の店舗" },
+			"claimant_store_id": { "name": "申立側の店舗 ID" },
+			"status": { "name": "裁定の状態", "note": "審理中・現状維持・移管・取下げ" },
+			"respond_by": { "name": "回答期限", "note": "現在の事業者が回答する期限" },
+			"decided_by": { "name": "裁定者のユーザー ID" },
+			"decided_at": { "name": "裁定日時" },
+			"note": { "name": "裁定メモ" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"store_verifications": {
+		"name": "店舗認証",
+		"description": "申請者が店舗の関係者であることを確認する手続き 1 件",
+		"reason": "第三者によるなりすましの登録を防ぐため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "店舗認証 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"method": { "name": "認証方法", "note": "電話・SMS・郵送・営業許可証・公式サイトなど" },
+			"status": { "name": "認証の状態", "note": "確認中・承認・却下・期限切れ" },
+			"code_hash": { "name": "確認コードの照合値", "note": "原文は保存せずハッシュ値で持つ" },
+			"code_expires_at": { "name": "確認コードの期限" },
+			"attempts": { "name": "コードの入力回数" },
+			"document_path": { "name": "書類の保管場所", "note": "営業許可証など。非公開の保管領域" },
+			"evidence": { "name": "照合結果", "note": "番号の一致などの結果のみ。個人情報は含めない" },
+			"requested_by": { "name": "申請者のユーザー ID" },
+			"reviewed_by": { "name": "審査者のユーザー ID" },
+			"reviewed_at": { "name": "審査日時" },
+			"reject_code": { "name": "却下理由の区分" },
+			"review_note": { "name": "審査メモ" },
+			"purge_after": { "name": "書類の削除期限" },
+			"purged_at": { "name": "書類の削除日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	},
+	"stores": {
+		"name": "店舗",
+		"description": "予約管理などの業務で使う店舗 1 件",
+		"reason": "契約・設定・業務データを店舗単位で分けるため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "店舗 ID" },
+			"organization_id": { "name": "事業者 ID" },
+			"restaurant_id": { "name": "店舗マスター ID", "note": "正式な店舗名・住所の参照先。練習用は空" },
+			"display_name": { "name": "社内での呼称", "note": "店舗マスターが未設定の間は店舗名として使用" },
+			"draft_opening_hours": { "name": "認証前の営業時間", "note": "認証後に店舗マスターへ反映する" },
+			"draft_links": { "name": "認証前の連絡先など", "note": "電話番号・公式サイト・紹介文など。認証後に反映" },
+			"timezone": { "name": "タイムゾーン" },
+			"verification_status": { "name": "店舗認証の状態", "note": "未認証・確認中・認証済み・却下" },
+			"verified_at": { "name": "認証日時" },
+			"slug": { "name": "予約ページの URL 名", "note": "予約ページの URL の末尾に使う英数字" },
+			"status": { "name": "利用の状態", "note": "利用中・休業中・閉店" },
+			"paused_until": { "name": "休業の終了日時", "note": "経過後に再開。空なら手動で再開" },
+			"closed_at": { "name": "閉店日時" },
+			"is_demo": { "name": "練習用の店舗", "note": "通知・決済・外部連携を実行しない" },
+			"setup_steps": { "name": "初期設定の進捗", "note": "段階ごとの完了・省略を記録" },
+			"setup_completed_at": { "name": "初期設定の完了日時" },
+			"info_confirmed_at": { "name": "掲載情報の確認日時", "note": "店舗が変更なしと確認した日時" },
+			"pin_idle_minutes": { "name": "PIN 再入力までの分数", "note": "共用端末の無操作時間。1〜60 分" },
+			"pin_scope": { "name": "PIN を求める範囲", "note": "すべての更新操作・店長の操作のみ" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" },
+			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
+		}
+	},
+	"support_grants": {
+		"name": "運営への閲覧許可",
+		"description": "店舗が運営に画面の閲覧を認めた許可 1 件（最長 60 分）",
+		"reason": "店舗の許可がない限り、運営が氏名・連絡先を閲覧できなくするため",
+		"personalData": false,
+		"columns": {
+			"id": { "name": "閲覧許可 ID" },
+			"store_id": { "name": "店舗 ID" },
+			"thread_id": { "name": "問い合わせ ID", "note": "関連する問い合わせ" },
+			"granted_by": { "name": "許可した利用者 ID" },
+			"includes_guests": { "name": "個人情報の閲覧可否", "note": "氏名・連絡先まで閲覧を認めるか" },
+			"created_at": { "name": "作成日時" },
+			"expires_at": { "name": "有効期限", "note": "作成から最長 60 分" },
+			"revoked_at": { "name": "取消日時", "note": "未設定は取消なし" }
+		}
+	},
+	"support_messages": {
+		"name": "問い合わせの発言",
+		"description": "問い合わせ内のメッセージ 1 件",
+		"reason": "店舗と運営のやり取りを時系列で残すため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "発言 ID" },
+			"thread_id": { "name": "問い合わせ ID" },
+			"author_kind": { "name": "発言者の区分", "note": "メンバー・運営・自動処理" },
+			"author_id": { "name": "発言者 ID" },
+			"author_name": { "name": "発言者名" },
+			"body": { "name": "本文", "note": "5,000 字まで" },
+			"attachment_paths": { "name": "添付ファイル", "note": "ファイルの保管先" },
+			"created_at": { "name": "作成日時" }
+		}
+	},
+	"support_threads": {
+		"name": "問い合わせ",
+		"description": "店舗・事業者から運営への問い合わせ 1 件",
+		"reason": "問い合わせの対応状況と担当者を管理するため",
+		"personalData": true,
+		"columns": {
+			"id": { "name": "問い合わせ ID" },
+			"code": { "name": "受付番号", "note": "口頭で伝えられる短い番号" },
+			"organization_id": { "name": "事業者 ID" },
+			"store_id": { "name": "店舗 ID", "note": "未設定は事業者全体の問い合わせ" },
+			"subject": { "name": "件名", "note": "200 字まで" },
+			"status": { "name": "対応状態", "note": "運営の対応待ち・店舗の返信待ち・完了" },
+			"screen": { "name": "対象の画面", "note": "問い合わせ時に利用していた画面" },
+			"app_version": { "name": "アプリの版" },
+			"created_by": { "name": "作成者 ID" },
+			"assigned_to": { "name": "運営の担当者 ID" },
+			"last_message_at": { "name": "最終発言日時" },
+			"created_at": { "name": "作成日時" },
+			"updated_at": { "name": "更新日時" }
+		}
+	}
+}
