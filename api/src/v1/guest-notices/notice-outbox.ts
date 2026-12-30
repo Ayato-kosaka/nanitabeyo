@@ -17,18 +17,30 @@ export type GuestNoticePayload = {
   messageId: string | null;
 };
 
-/** 一般向けアプリの利用者が入れた予約か。連絡は、アプリの通知にも届く */
-export const isAppReservation = async (
+/**
+ * アプリ内通知が届く利用者か。
+ *
+ * #2267 【設計】匿名の利用者には `users` の行が無く、「お知らせ」の一覧も端末の登録も使えない。利用者の ID が
+ * あることだけで判断すると、何も届いていないお客様を「アプリで知らせた」と扱う。
+ */
+export const hasAppNotices = async (
+  tx: Tx,
+  userId: string | null,
+): Promise<boolean> =>
+  userId !== null &&
+  (await tx.users.count({ where: { id: userId, deleted_at: null } })) > 0;
+
+/** アプリにログインしている利用者が入れた予約か。連絡は、アプリ内通知にも届く */
+export async function isAppReservation(
   tx: Tx,
   reservationId: string,
-): Promise<boolean> =>
-  (await tx.reservations.count({
-    where: {
-      id: reservationId,
-      created_by_kind: { in: APP_GUESTS },
-      created_by_id: { not: null },
-    },
-  })) > 0;
+): Promise<boolean> {
+  const row = await tx.reservations.findFirst({
+    where: { id: reservationId, created_by_kind: { in: APP_GUESTS } },
+    select: { created_by_id: true },
+  });
+  return hasAppNotices(tx, row?.created_by_id ?? null);
+}
 
 /**
  * #2194 客への連絡 1 通を、アプリの通知にも積む。連絡（messages）を記録したトランザクションの中で呼ぶ。
