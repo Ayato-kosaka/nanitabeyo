@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { InvitationSent } from "@shared/contracts/identity";
+import { isEmailLike } from "@shared/domain/guestBooking";
 import { useT } from "../../lib/i18n";
 import { roleMessages } from "../../nav/messages";
 import { Button, Field, FormStack, Input, Notice, RadioList, Sheet } from "../../ui";
@@ -50,7 +51,7 @@ function Form({ onClose, base, timeZone, company }: Omit<Parameters<typeof Invit
 
 	const errors = {
 		name: name.trim() === "" ? t("needName") : null,
-		email: /^\S+@\S+\.\S+$/.test(email.trim()) ? null : t("needEmail"),
+		email: isEmailLike(email) ? null : t("needEmail"),
 	};
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();

@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { AlertContactResult } from "@shared/contracts/stores";
+import { isEmailLike } from "@shared/domain/guestBooking";
 import { useT } from "../../../lib/i18n";
 import { useMe } from "../../../lib/store";
 import { Badge, Button, Field, IconButton, Input, List, Notice, showToast } from "../../../ui";
@@ -9,8 +10,6 @@ import { FormError } from "../SettingsPage";
 import { CodeForm } from "../verify/CodeForm";
 import { wizardMessages } from "./messages";
 import type { StepProps } from "./steps";
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** 予約の知らせが届くメール。ログインのメールはすぐ使え、別のアドレスは番号で確かめる */
 export function ContactsStep({ storeId, setup, onDone }: StepProps) {
@@ -30,7 +29,7 @@ export function ContactsStep({ storeId, setup, onDone }: StepProps) {
 	const add = async (address: string) => {
 		setError(null);
 		setEmailError(null);
-		if (!EMAIL.test(address)) return setEmailError(t("badEmail"));
+		if (!isEmailLike(address)) return setEmailError(t("badEmail"));
 		const result = await send<AlertContactResult>("POST", "/setup/contacts", { email: address });
 		if (!result.ok) return setError(result.error);
 		setEmail("");

@@ -262,8 +262,16 @@ export function splitPhone(e164: string): { region: DialRegion; local: string } 
 	return { region: found.region, local: found.region === "JP" ? `0${rest}` : rest };
 }
 
-/** 書き間違いを止めるだけの検査。届くかどうかは、送ってみないと分からない */
-export const isEmailLike = (text: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text.trim());
+const EMAIL = /^(?!\.)(?!.*\.\.)[A-Z0-9_'+\-.]*[A-Z0-9_+-]@(?:[A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i;
+/**
+ * メールアドレスの形式。届くかどうかは、送ってみないと分からない。
+ *
+ * #2267 【設計】画面と契約（shared/contracts の guestEmailSchema）が同じ関数を使う。画面の検査のほうが緩いと、
+ * 画面を通った予約の登録が、API で全体ごと断られる（通信が切れている間の登録では、電話を切った後に分かる）
+ */
+export const isEmail = (text: string): boolean => EMAIL.test(text);
+/** 入力欄の値。前後の空白は、送るときに落とす */
+export const isEmailLike = (text: string): boolean => isEmail(text.trim());
 
 /**
  * 表示が義務の 8 品目。店の台帳には日本語で残すので、客の言語が何でも値はこの日本語にする。

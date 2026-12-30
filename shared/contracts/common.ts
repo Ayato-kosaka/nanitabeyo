@@ -6,13 +6,15 @@
  */
 import { z } from "zod";
 import type { ErrorBody } from "./errors";
-import { serviceDateSchema } from "./ledger";
+import { guestEmailSchema, serviceDateSchema } from "./ledger";
 
 export const idSchema = z.string().uuid();
 /** 2100 年まで。秒で送ってきた・桁を間違えた値を止める */
 export const instantMsSchema = z.number().int().min(0).max(4_102_444_800_000);
 /** 暦に無い日（2 月 30 日）を通さない。DB まで届くと 500 になる */
 export const dateSchema = serviceDateSchema;
+
+export { guestEmailSchema };
 
 /** 前後の空白を除いた、空でない文字 */
 export const textSchema = (max: number) => z.string().trim().min(1).max(max);

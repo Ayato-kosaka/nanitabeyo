@@ -13,7 +13,7 @@ import {
 	type TextProblem,
 } from "../domain/messaging";
 import { ledgerCommandSchema } from "./ledger";
-import { idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
+import { guestEmailSchema, idSchema, optionalTextSchema, pageInput, queryList, textSchema, type Page } from "./common";
 
 /** 電話番号の書式は、予約の登録と同じ定義を使う */
 const reservationDetails = ledgerCommandSchema.options[1].shape.changes.shape;
@@ -67,7 +67,7 @@ export const messageSettingsInput = z
 	.partial();
 export type MessageSettingsInput = z.output<typeof messageSettingsInput>;
 
-const emailSchema = z.string().trim().toLowerCase().email().max(254);
+const emailSchema = z.string().trim().toLowerCase().pipe(guestEmailSchema);
 
 /** `POST .../messages/test`。見本の予約の内容で 1 通送る。to を省くと、操作した人のログイン用のアドレスへ送る */
 export const testMessageInput = templateKeyInput.pick({ kind: true, language: true }).extend({

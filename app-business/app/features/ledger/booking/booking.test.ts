@@ -172,6 +172,8 @@ describe("内容を直す", () => {
 			values: { guestEmail: email },
 		});
 		expect(["", email, "hanako"].map((text) => isEmailOk({ email: text }))).toEqual([true, true, false]);
+		// 保存の API が断るアドレスは、画面でも形式の誤りとする
+		expect(["a..b@example.com", "a.@example.com"].map((text) => isEmailOk({ email: text }))).toEqual([false, false]);
 	});
 
 	it("消した項目は空にして送る", () => {
