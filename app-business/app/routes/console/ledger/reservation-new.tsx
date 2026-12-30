@@ -9,6 +9,7 @@ import {
 	useLedgerDate,
 	useNewBooking,
 } from "../../../features/ledger";
+import { BookingNotice } from "../../../features/messaging/BookingNotice";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { Button, Page } from "../../../ui";
@@ -51,6 +52,7 @@ export default function ReservationNewScreen() {
 					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
 						<div className="min-w-0 flex-1 max-md:basis-full">
 							<BookingSummary booking={booking} />
+							<BookingNotice booking={booking} />
 						</div>
 						<Button
 							type="submit"

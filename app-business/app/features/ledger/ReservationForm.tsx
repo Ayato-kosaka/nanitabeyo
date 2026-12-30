@@ -5,6 +5,7 @@ import { BookingFields } from "./booking/BookingFields";
 import { BookingSummary } from "./booking/BookingSummary";
 import { bookingMessages } from "./booking/messages";
 import { useNewBooking } from "./booking/useNewBooking";
+import { BookingNotice } from "../messaging/BookingNotice";
 import { MemoInput } from "./memo/MemoInput";
 import { useBookingMemo } from "./memo/useBookingMemo";
 import type { NewReservationDraft } from "./useLedgerDate";
@@ -41,6 +42,7 @@ export function ReservationForm({
 			footer={
 				<>
 					{canSave && <BookingSummary booking={booking} />}
+					{canSave && <BookingNotice booking={booking} />}
 					<Button size="l" onClick={onClose}>
 						{ui("back")}
 					</Button>

@@ -124,6 +124,8 @@ export type SmsSize = {
 	segments: number;
 	/** いまの通数に収まる文字数の上限。超えると 1 通増える */
 	limit: number;
+	/** 1 通に収まる文字数の上限（70 字、英数字だけなら 160 字） */
+	single: number;
 };
 
 /**
@@ -138,5 +140,5 @@ export function smsSize(text: string): SmsSize {
 	const length = isGsm ? text.length + (text.match(GSM_DOUBLE)?.length ?? 0) : text.length;
 	const [single, multi] = isGsm ? [160, 153] : [70, 67];
 	const segments = length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi);
-	return { length, segments, limit: segments <= 1 ? single : segments * multi };
+	return { length, segments, limit: segments <= 1 ? single : segments * multi, single };
 }

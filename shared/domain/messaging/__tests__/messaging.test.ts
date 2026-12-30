@@ -171,6 +171,8 @@ test("SMS の通数。絵文字や日本語が 1 字入ると 70 字で数える
 		["🍣", 2, 1, 70],
 	];
 	for (const [text, length, segments, limit] of cases) {
-		assert.deepEqual(smsSize(text), { length, segments, limit }, JSON.stringify(text.slice(0, 12)));
+		const { single, ...size } = smsSize(text);
+		assert.deepEqual(size, { length, segments, limit }, JSON.stringify(text.slice(0, 12)));
+		assert.equal(single, [70, 134, 201].includes(limit) ? 70 : 160);
 	}
 });

@@ -25,10 +25,11 @@ function useFetch() {
 				today,
 				nowMs: ledger.nowMs(),
 				state: ledger.read(today).state!,
+				store: { id: store.id, name: store.name },
 				...request,
 			})) as T;
 		},
-		[store.id, isDemo, ledger, today],
+		[store.id, store.name, isDemo, ledger, today],
 	);
 }
 
@@ -57,7 +58,7 @@ export function useRead<T>(
 export function useReadPages<T extends Page<unknown>>(
 	area: Area,
 	rest: string,
-	options: { query?: ApiRequest["query"]; isEnabled?: boolean; keepsPrevious?: boolean } = {},
+	options: { query?: ApiRequest["query"]; isEnabled?: boolean; keepsPrevious?: boolean; refetchMs?: number } = {},
 ) {
 	const { store } = useStore();
 	const fetchIt = useFetch();
@@ -67,6 +68,7 @@ export function useReadPages<T extends Page<unknown>>(
 		enabled: options.isEnabled ?? true,
 		// 打つたびに一覧が消えると、探している行を目で追えない
 		placeholderData: options.keepsPrevious ? keepPreviousData : undefined,
+		refetchInterval: options.refetchMs,
 		initialPageParam: null as string | null,
 		getNextPageParam: (page: T) => page.nextCursor,
 		queryFn: ({ signal, pageParam }) =>

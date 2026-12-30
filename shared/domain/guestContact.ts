@@ -24,6 +24,8 @@ export type Contact = Person & {
 	request: string;
 	answers: Record<string, Answer>;
 	hasAgreed: boolean;
+	/** お知らせ（新しいメニューや催しのご案内）の受信の同意。任意で、初期値は未同意 */
+	marketingOptIn: boolean;
 };
 export const emptyContact = (person: Partial<Person> = {}): Contact => ({
 	name: "",
@@ -37,6 +39,7 @@ export const emptyContact = (person: Partial<Person> = {}): Contact => ({
 	request: "",
 	answers: {},
 	hasAgreed: false,
+	marketingOptIn: false,
 });
 
 export type ContactErrors = {
@@ -81,12 +84,13 @@ export const toPersonBody = ({ name, region, phone, email }: Person, language: s
 	language,
 });
 export function toContactBody(contact: Contact, language: string): GuestConfirmInput {
-	const { allergens, allergyOther, occasion, request, answers } = contact;
+	const { allergens, allergyOther, occasion, request, answers, marketingOptIn } = contact;
 	return {
 		...toPersonBody(contact, language),
 		request: request.trim() || null,
 		allergies: toAllergyList(allergens, allergyOther),
 		occasion: occasion ? OCCASIONS[occasion] : null,
 		answers: Object.fromEntries(Object.entries(answers).filter(([, answer]) => isAnswered(answer))),
+		marketingOptIn,
 	};
 }

@@ -6,6 +6,7 @@ import {
 	clampParty,
 	coursesForParty,
 	googleCalendarUrl,
+	outlookCalendarUrl,
 	guestClock,
 	isEmailLike,
 	nearestOpenSlots,
@@ -98,6 +99,16 @@ test("Google カレンダーの URL に、日時と場所が入る", () => {
 	assert.equal(url.searchParams.get("dates"), "20261225T100000Z/20261225T120000Z");
 	assert.equal(url.searchParams.get("location"), entry.location);
 	assert.equal(new URL(googleCalendarUrl({ ...entry, location: null })).searchParams.has("location"), false);
+});
+
+test("Outlook の予定表の URL に、日時と場所が入り、空白を + で渡さない", () => {
+	const text = outlookCalendarUrl(entry);
+	assert.ok(!text.includes("+"));
+	const { searchParams } = new URL(text);
+	assert.equal(searchParams.get("startdt"), "2026-12-25T10:00:00.000Z");
+	assert.equal(searchParams.get("subject"), entry.title);
+	assert.equal(searchParams.get("body"), entry.details);
+	assert.equal(new URL(outlookCalendarUrl({ ...entry, location: null })).searchParams.has("location"), false);
 });
 
 test("電話は国番号を付けて保存し、欄に戻すと打ったとおりになる", () => {

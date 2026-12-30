@@ -15,6 +15,7 @@ import { BUSINESS_PERMISSIONS, PERMISSION_RULES, type BusinessPermission } from 
 import { aiData } from "./aiAccess";
 import { DailyData } from "./daily";
 import { insightsData } from "./insights";
+import { FakeMessages } from "./messages";
 import { shopData } from "./shop";
 import { TODAY } from "./test";
 import { voiceData } from "./voice";
@@ -95,6 +96,8 @@ export class FakeStore {
 	private readonly approvals = new Map<string, string>();
 	readonly options: Options;
 	readonly daily: DailyData;
+	/** お客様への通知。試験で `records` に入れたものが、画面に出る */
+	readonly messages = new FakeMessages(this);
 
 	constructor(options: Options) {
 		this.options = options;
@@ -364,6 +367,9 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 					const body: unknown = request.postData() ? request.postDataJSON() : null;
 					const daily = store.answerDaily(request.method(), url.pathname.slice(base.length), url.searchParams, body);
 					if (daily !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(daily);
+					const { pathname, searchParams } = url;
+					const message = store.messages.answer(request.method(), pathname.slice(base.length), searchParams, body);
+					if (message !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(message);
 				}
 				const kind = typeof options.ledger === "string" ? options.ledger : "many";
 				const shop = request.method() === "GET" ? readData(kind, url.pathname.slice(base.length)) : undefined;

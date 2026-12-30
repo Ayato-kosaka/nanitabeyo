@@ -222,7 +222,7 @@ test("SMS の文面: 文字数と通数を確認し、指定した携帯電話�
 	const { sent } = await openGuests(page, { kind: "one" });
 	await page.goto(`${root}/settings/messages?by=sms`);
 	// 見本の URL は、実際の通知と同じ長さになる
-	await expect(page.getByText(/^\d+字（SMS \d+通分）$/)).toBeVisible();
+	await expect(page.getByText(/^\d+字・SMS 1通（1通は70字まで/)).toBeVisible();
 	await expect(page.getByText("/m/m00000000000")).toBeVisible();
 	await press(page, "テスト送信する");
 	await expect(page.getByText("国内の携帯電話番号を入力してください", { exact: true })).toBeVisible();
@@ -236,7 +236,7 @@ test("SMS の文面: 文字数と通数を確認し、指定した携帯電話�
 	await expect(page.getByText("+819000000000への送信を記録しました")).toBeVisible();
 });
 
-test("送信履歴: 未達だけに絞り、1 件を開いて再送する", async ({ page }, info) => {
+test("送信履歴: 未達だけに絞り、1 件を開き、宛先を修正して再送信する", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/settings/messages?show=log`);
 	await page.getByRole("radio", { name: "未達・未送信" }).click();
@@ -247,8 +247,65 @@ test("送信履歴: 未達だけに絞り、1 件を開いて再送する", asyn
 		.click();
 	await expect(page.getByRole("dialog")).toBeVisible();
 	await inspect(page, info.project.name, "messages-record");
-	await page.getByRole("dialog").getByRole("button", { name: "再送する" }).click();
-	await expect.poll(() => sent.at(-1)?.path).toBe("/messages/send");
+	await page.getByRole("dialog").getByRole("button", { name: "再送信する" }).click();
+	const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
+	await dialog.getByLabel("メールアドレス").fill("hanako.new@example.com");
+	await dialog.getByRole("button", { name: "再送信する" }).click();
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({
+			path: "/messages/send",
+			body: { channel: "email", contact: { email: "hanako.new@example.com" } },
+		});
+});
+
+test("SMS の文面: 1 通分を超えると、超過した字数と通数を表示する", async ({ page }, info) => {
+	await openGuests(page, { kind: "one" });
+	await page.goto(`${root}/settings/messages?by=sms`);
+	const body = page.getByLabel("本文");
+	const over = page.getByRole("status").filter({ hasText: /1通分を\d+字超えています/ });
+	await expect(body).toBeVisible();
+	await expect(over).toHaveCount(0);
+	const text = await body.inputValue();
+	await body.fill(`${text}${"駐車場は店舗の裏にあります。".repeat(4)}`);
+	await expect(over).toBeVisible();
+	await expect(page.getByText(/^\d+字・SMS 2通/)).toBeVisible();
+	await inspect(page, info.project.name, "messages-sms-over");
+	await body.fill(text);
+	await expect(over).toHaveCount(0);
+});
+
+test("受付管理: 未達の案件に必要な対応を表示し、宛先を修正して実際に再送信すると対応済みになる", async ({
+	page,
+}, info) => {
+	const { store, sent } = await openGuests(page, { kind: "many" });
+	const isResolved = () => store.received.some(({ command }) => command.type === "inbox.resolve");
+	await page.goto(`${root}/inbox`);
+	const row = page.getByRole("listitem").filter({ hasText: "連絡が未達" }).first();
+	await expect(row).toContainText("電話で連絡するか、宛先を修正して再送信してください。");
+	await expect(row.getByRole("button", { name: "電話する" })).toBeVisible();
+	await row.getByRole("button", { name: "宛先を修正して再送信する" }).click();
+	const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
+	await dialog.getByRole("radio", { name: "SMS" }).click();
+	await dialog.getByLabel("携帯電話番号").fill("03-0000-0000");
+	await dialog.getByRole("button", { name: "再送信する" }).click();
+	await expect(dialog.getByText("SMS を受信できる国内の携帯電話番号を入力してください")).toBeVisible();
+	await inspect(page, info.project.name, "inbox-resend");
+	expect(sent).toEqual([]);
+	await dialog.getByLabel("携帯電話番号").fill("090-0000-0009");
+	await dialog.getByRole("button", { name: "再送信する" }).click();
+	await expect
+		.poll(() => sent.at(-1))
+		.toMatchObject({ path: "/messages/send", body: { channel: "sms", contact: { phoneE164: "+819000000009" } } });
+	// 実際には送信されない間は、電話での連絡がまだ必要なので、対応済みにしない
+	await expect(page.getByText("通知を記録しました（お試しのため、実際には送信されません）")).toBeVisible();
+	expect(isResolved()).toBe(false);
+
+	store.messages.settings = { ...store.messages.settings, isPractice: false, practiceChannels: [] };
+	await row.getByRole("button", { name: "宛先を修正して再送信する" }).click();
+	await dialog.getByRole("button", { name: "再送信する" }).click();
+	await expect(page.getByText("通知を送信しました。結果は予約の画面で確認できます")).toBeVisible();
+	await expect.poll(isResolved).toBe(true);
 });
 
 test("お試しのグルメサイト: 予約を登録すると、内容がそのまま届く", async ({ page }, info) => {

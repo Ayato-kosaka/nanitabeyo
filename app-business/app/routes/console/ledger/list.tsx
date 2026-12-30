@@ -15,6 +15,7 @@ import {
 	useSelectedReservation,
 	type ListFilter,
 } from "../../../features/ledger";
+import { useUnanswered } from "../../../features/messaging/useUnanswered";
 import { useT } from "../../../lib/i18n";
 import { useLedgerDay, useNow } from "../../../offline";
 import { actionMessages } from "../../../offline/commandText";
@@ -31,6 +32,7 @@ export default function ListScreen() {
 	const { run } = useLedgerActions(date);
 	const guestLabel = useGuestLabel();
 	const anotherTable = useAnotherTable();
+	const unanswered = useUnanswered(date);
 	const [picked, setFilter] = useState<ListFilter | null>(null);
 	// 終わった日は全部が «退店» なので、最初から全部を出す
 	const filter = picked ?? (date < today ? "all" : "active");
@@ -72,6 +74,7 @@ export default function ListScreen() {
 				filter={filter}
 				query={query}
 				selectedId={selectedId}
+				unanswered={unanswered}
 				onOpen={select}
 				onAct={onAct}
 				onReset={() => {

@@ -17,7 +17,7 @@ import { useT } from "../../lib/i18n";
 import { toE164 } from "../../lib/phone";
 import { useStore } from "../../lib/store";
 import { useToday } from "../../offline";
-import { Badge, Button, ConfirmDialog, Field, Input, SaveBar, showToast, Textarea } from "../../ui";
+import { Badge, Button, ConfirmDialog, Field, Input, Notice, SaveBar, showToast, Textarea } from "../../ui";
 import { useSend } from "../guests/request";
 import { messagingMessages } from "./messages";
 import { sampleVars } from "./sample";
@@ -82,6 +82,7 @@ export function TextEditor({
 	);
 	const preview = renderMessage({ kind, channel, language }, vars, text);
 	const size = smsSize(preview.body);
+	const isOver = channel === "sms" && size.segments > 1;
 	const path = `/messages/templates/${kind}/${channel}/${language}`;
 	const input: SaveTemplateInput = { subject: text.subject, body: draft.body };
 
@@ -139,7 +140,11 @@ export function TextEditor({
 					label={t("body")}
 					error={errorOf(false)}
 					aside={custom && <Badge>{t("edited")}</Badge>}
-					hint={channel === "sms" ? t("smsSize", { n: size.length, segments: size.segments }) : undefined}>
+					hint={
+						channel === "sms"
+							? t("smsSize", { n: size.length, segments: size.segments, limit: size.single })
+							: undefined
+					}>
 					<Textarea
 						ref={bodyRef}
 						rows={channel === "sms" ? 4 : 10}
@@ -148,6 +153,13 @@ export function TextEditor({
 						onChange={(event) => setDraft({ ...draft, body: event.target.value })}
 					/>
 				</Field>
+				<div role="status" className="empty:hidden">
+					{isOver && (
+						<Notice tone="warn" title={t("smsOver", { over: size.length - size.single })}>
+							<p>{t("smsOverBody", { segments: size.segments })}</p>
+						</Notice>
+					)}
+				</div>
 				<div role="group" aria-label={t("insert")} className="flex flex-col gap-2">
 					<p className="text-body font-semibold">{t("insert")}</p>
 					<div className="flex flex-wrap gap-2">

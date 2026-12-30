@@ -1,6 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import Stripe = require('stripe');
 import type {
+  GuestCreateResult,
+  GuestHold,
+} from '@shared/contracts/guestBooking';
+import type {
   GuestPayPage,
   PaymentAccount,
   PaymentList,
@@ -310,6 +314,47 @@ describe('カードを預かる → 決まる', () => {
       text_sha256: snapshot.shown_text_sha256,
       is_granted: true,
     });
+  });
+
+  it('お知らせの受信の同意は、カードの登録がある予約でも記録する。入力をやり直すと最後の回答だけを残す', async () => {
+    const store = await createTestStore(api, { isDemo: true });
+    await passSecondFactor(api, store.manager);
+    const policy = await store.manager.call<PolicyList>(
+      'post',
+      store.path('/payment-policies'),
+      RULE,
+    );
+    const call = guestCall();
+    const held = await call<GuestHold>(
+      'post',
+      `/v1/restaurants/${store.storeId}/booking/holds`,
+      { id: randomUUID(), startMs: store.at(18), partySize: 2 },
+    );
+    expect(held).toMatchObject({ status: 201 });
+    const { id, token } = held.data;
+    const confirm = (marketingOptIn: boolean) =>
+      call<GuestCreateResult>('post', `/v1/booking/${token}/confirm`, {
+        name: '見本 花子',
+        phoneE164: '+819000001234',
+        agreedPolicyId: policy.data.items[0].id,
+        marketingOptIn,
+      });
+    const consents = () =>
+      api.db.guest_consents.findMany({
+        where: { reservation_id: id, kind: 'marketing' },
+        select: { version: true, is_granted: true, created_at: true },
+      });
+    const [granted, repeated] = [await confirm(true), await confirm(true)];
+    expect(granted.data).toMatchObject({
+      status: 'hold',
+      payment: { kind: 'card_guarantee' },
+    });
+    expect(repeated).toMatchObject({ status: 200 });
+    expect(await consents()).toEqual([
+      { version: '1', is_granted: true, created_at: expect.any(Date) },
+    ]);
+    expect(await confirm(false)).toMatchObject({ status: 200 });
+    expect(await consents()).toEqual([]);
   });
 
   it('断られたら理由を出し、同じ画面で別のカードを入れ直せる', async () => {

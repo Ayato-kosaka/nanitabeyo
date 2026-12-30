@@ -9,17 +9,11 @@ import type {
 	GuestVisits,
 } from "@shared/contracts/guests";
 import type { InboxEntry, InboxList, InboxReservation } from "@shared/contracts/inbox";
-import type {
-	BroadcastCount,
-	BroadcastList,
-	MessageList,
-	MessageRecord,
-	MessageSettings,
-	TestMessageResult,
-} from "@shared/contracts/messaging";
+import type { BroadcastCount, BroadcastList, MessageRecord, MessageSettings } from "@shared/contracts/messaging";
 import type { InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
-import { broadcastFooter, maskRecipient, messageVars, renderMessage, type MessageKind } from "@shared/domain/messaging";
+import { broadcastFooter } from "@shared/domain/messaging";
 import type { BusinessPermission } from "@shared/domain/permissions";
+import { record, SENDER, SETTINGS } from "./messages";
 import { ledgerOf, openStore, STORE_ID, type FakeStore, type LedgerKind } from "./store";
 import { TODAY } from "./test";
 
@@ -249,12 +243,8 @@ const inboxOf = (kind: GuestKind, params: URLSearchParams): InboxList => {
 	return { items, nextCursor: null, openCounts };
 };
 
-const STORE = {
-	name: "炭火焼鳥と土鍋ごはん 灯り 三軒茶屋駅前本店",
-	phone: "03-0000-0000",
-	address: "東京都見本区見本町 1-2-3",
-};
 const settingsOf = (kind: GuestKind): MessageSettings => ({
+	...SETTINGS,
 	templates:
 		kind === "many"
 			? [
@@ -268,13 +258,7 @@ const settingsOf = (kind: GuestKind): MessageSettings => ({
 					},
 				]
 			: [],
-	remindEnabled: true,
-	remindHoursBefore: 24,
 	replyToEmail: kind === "many" ? "info@example.com" : null,
-	store: STORE,
-	isPractice: true,
-	practiceChannels: ["email", "sms"],
-	sampleUrl: "https://example.com/m/m00000000000",
 });
 const broadcastsOf = (kind: GuestKind): BroadcastList => ({
 	items:
@@ -300,7 +284,7 @@ const broadcastsOf = (kind: GuestKind): BroadcastList => ({
 			: [],
 	tags: kind === "many" ? ["記念日", "窓側", "法人"] : [],
 	footer: broadcastFooter(
-		{ name: STORE.name, address: STORE.address, contact: STORE.phone },
+		{ name: SENDER.name, address: SENDER.address, contact: SENDER.phone },
 		"https://example.com/m/…",
 	),
 	missing: kind === "many" ? [] : ["address"],
@@ -315,46 +299,6 @@ const COUNT: BroadcastCount = {
 	stopped: 4,
 	noEmail: 28,
 	blocked: 2,
-};
-const record = (n: number, row: Reservation, input: Partial<MessageRecord> & { kind: MessageKind }): MessageRecord => {
-	const { kind } = input;
-	const vars = messageVars(
-		{
-			guestName: row.guestName,
-			storeName: STORE.name,
-			storePhone: STORE.phone,
-			storeAddress: STORE.address,
-			timeZone: "Asia/Tokyo",
-			startMs: row.startMs,
-			partySize: row.partySize,
-			courseNames: [],
-			code: row.code,
-			url: "https://example.com/m/…",
-		},
-		"ja",
-	);
-	return {
-		id: id(700 + n),
-		channel: "email",
-		language: "ja",
-		recipient: maskRecipient("email", "hanako@example.com"),
-		status: "sent",
-		error: null,
-		...renderMessage({ kind, channel: "email", language: "ja" }, vars),
-		createdMs: NOW - n * 3_600_000,
-		sentMs: NOW - n * 3_600_000,
-		resultMs: null,
-		segments: null,
-		isPractice: true,
-		reservation: {
-			id: row.id,
-			code: row.code,
-			guestName: row.guestName,
-			startMs: row.startMs,
-			serviceDate: row.serviceDate,
-		},
-		...input,
-	};
 };
 const LOG: readonly MessageRecord[] = [
 	record(1, NEXT, { kind: "confirmed" }),
@@ -545,6 +489,8 @@ export async function openGuests(
 		theme: options.theme,
 		isBroken,
 	});
+	store.messages.settings = settingsOf(kind);
+	store.messages.records = kind === "empty" ? [] : kind === "one" ? LOG.slice(0, 1) : [...LOG];
 	const sent: Sent[] = [];
 	const base = `/v1/business/stores/${STORE_ID}`;
 	await page.route(new RegExp(`${base}/(guests|inbox|messages|channels)`), async (route) => {
@@ -580,21 +526,9 @@ export async function openGuests(
 		if (path.endsWith("/contact")) return ok({ phoneE164: "+819000004001", email: "yumi@example.com", others: [] });
 		if (path.startsWith("/guests/")) return kind === "empty" ? fail(404, "GUEST_NOT_FOUND") : ok(detailOf(kind));
 		if (path === "/inbox") return ok(inboxOf(kind, url.searchParams));
-		if (path === "/messages/templates" || path === "/messages/settings") return ok(settingsOf(kind));
 		if (path === "/messages/broadcasts") return ok(broadcastsOf(kind));
 		if (path === "/messages/broadcasts/audience") return ok(COUNT);
-		if (path === "/messages/test") {
-			const { to = "owner@example.com" } = press.body as { to?: string };
-			return ok({ to, isPractice: true } satisfies TestMessageResult);
-		}
-		if (path === "/messages") {
-			const status = url.searchParams.get("status")?.split(",");
-			const all = kind === "empty" ? [] : kind === "one" ? LOG.slice(0, 1) : LOG;
-			return ok({
-				items: all.filter((row) => !status || status.includes(row.status)),
-				nextCursor: null,
-			} satisfies MessageList);
-		}
+		if (path.startsWith("/messages")) return ok(store.messages.answer(method, path, url.searchParams, press.body));
 		if (path === "/channels" || /^\/channels\/site-controller\/(status|check)/.test(path)) return ok(overviewOf(kind));
 		if (path.startsWith("/channels/site-controller/mappings")) return ok(mappingsOf(kind));
 		if (path === "/channels/practice-site") return ok(siteOf(kind));
