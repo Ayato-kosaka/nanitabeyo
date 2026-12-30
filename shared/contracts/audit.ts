@@ -7,6 +7,7 @@
 import { z } from "zod";
 import type { BusinessRole } from "../domain/permissions";
 import { dateSchema, pageInput, textSchema } from "./common";
+import { CLOSING_GRACE_DAYS } from "./company";
 
 export const AUDIT_ACTOR_KINDS = ["member", "staff", "ai", "api_key", "operator", "system"] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
@@ -109,7 +110,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 	"organization.guest_retention_changed": "お客様の情報の保存期間を変更しました",
 	"organization.closed": "解約の手続きをしました",
 	"organization.restored": "解約を取り消し、利用を再開しました",
-	"organization.purged": "解約から30日が過ぎたため、お客様の情報を削除しました",
+	"organization.purged": `解約から${CLOSING_GRACE_DAYS}日が過ぎたため、お客様の情報を削除しました`,
 	"owner_transfer.requested": "オーナーの移譲を申請しました",
 	"owner_transfer.accepted": "オーナーの移譲を承諾しました",
 	"owner_transfer.completed": "オーナーの移譲が成立しました",
