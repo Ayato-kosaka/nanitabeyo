@@ -238,6 +238,8 @@ export type WaitlistEntry = {
 	guestName: string;
 	guestPhoneE164: string | null;
 	guestEmail: string | null;
+	/** 連絡先を閲覧する権限が無い人へ返すときだけ付く。guestEmail は空にしてあるため、登録の有無をここで示す */
+	hasEmail?: boolean;
 	guestLanguage: string;
 	seatTypeId: string | null;
 	courseId: string | null;

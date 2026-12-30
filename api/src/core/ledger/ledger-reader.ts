@@ -204,8 +204,14 @@ function hide<T extends object>(row: T, hidden: Guest): T {
   for (const [field, value] of Object.entries(hidden)) {
     if (field in next) next[field] = value;
   }
-  // 待ちの名前は «必ずある» 型なので、伏せるときも空にする
-  if (next.guestName === null && 'ticketNo' in next) next.guestName = '';
+  if ('ticketNo' in next) {
+    // 待ちの名前は «必ずある» 型なので、伏せるときも空にする
+    if (next.guestName === null) next.guestName = '';
+    // 呼び出したお客様へメールが届くかは、連絡先を見られない担当者にも要る。アドレスは返さない
+    if ('guestEmail' in hidden) {
+      next.hasEmail = (row as Partial<WaitlistEntry>).guestEmail !== null;
+    }
+  }
   return next as T;
 }
 

@@ -31,10 +31,10 @@ export const waitlistMessages = defineMessages(
 		// 操作
 		call: "呼び出す",
 		callAgain: "再度呼び出す",
-		called1: "{who}を呼び出しました",
-		calledMaybe: "{who}を呼び出しました。メールアドレスの登録があるお客様には、メールでも通知します。",
-		calledSend: "{who}を呼び出しました。登録されたメールアドレスへ通知します。",
-		calledSendLater: "{who}を呼び出しました。通知は、接続の回復後に送信します。",
+		called1: "{who}を呼び出しました。店頭かお電話でお呼びください。",
+		calledMaybe: "{who}を呼び出しました",
+		calledSend: "{who}を呼び出しました。メールでも通知します。",
+		calledSendLater: "{who}を呼び出しました。メールは、接続の回復後に送信します。",
 		seat: "着席する",
 		leave: "受付を取り消す",
 		left: "{who}の受付を取り消しました",
@@ -54,6 +54,9 @@ export const waitlistMessages = defineMessages(
 		phoneNow: "電話する",
 		noEmail: "メールアドレスの登録がありません。お電話でご連絡ください。",
 		noEmailNoPhone: "メールアドレスと電話番号の登録がありません。",
+		// 店頭の順番待ちを呼び出した後の、連絡の方法
+		walkInEmail: "メールでも通知します。",
+		walkInNoEmail: "メールアドレスの登録がありません。店頭かお電話でお呼びください。",
 		// 登録
 		formTitle: "順番待ちの登録",
 		formTitleCancellation: "キャンセル待ちの登録",

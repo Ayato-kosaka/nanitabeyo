@@ -9,6 +9,7 @@ import { newReservationCode } from "../booking/newReservationCode";
 import { useComputed } from "../compute/useComputed";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
+import { hasEmailOf } from "./email";
 import { waitlistMessages } from "./messages";
 
 /** キャンセル待ちのお客様へ、空いた席を期限つきで確保して案内する */
@@ -37,7 +38,7 @@ export function OfferDialog({
 	const value = slots.some((slot) => String(slot.startMs) === picked) ? picked! : String(slots[0]?.startMs ?? "");
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
 	const who = shared("nameSuffix", { name: entry.guestName });
-	const isWithoutEmail = useStore().can("guest:read_contact") && entry.guestEmail === null;
+	const isWithoutEmail = hasEmailOf(entry, useStore().can("guest:read_contact")) === false;
 	const submit = async () => {
 		const startMs = Number(value);
 		setIsBusy(true);

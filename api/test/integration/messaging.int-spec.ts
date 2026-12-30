@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
+import type { LedgerState } from '@shared/domain/ledger/types';
 import { defaultText } from '@shared/domain/messaging';
 import { addDays, toServiceTime } from '@shared/domain/serviceDate';
 import {
@@ -303,7 +304,18 @@ describe('予約の動きを客に知らせる', () => {
     await settle();
     expect(mails()).toHaveLength(1);
     expect(mails()[0].body).toContain(`/m/${guestLinkCode('w', withEmail)}`);
-    const inbox = Object.values((await store.readLedger()).inbox);
+    // 連絡先を閲覧する権限が無い担当者には、アドレスの代わりに登録の有無を返す
+    const seen = await store.viewer.call<{ state: LedgerState }>(
+      'get',
+      store.path(`/snapshot?date=${DATE}`),
+    );
+    expect(seen.data.state.waitlist).toMatchObject({
+      [withEmail]: { guestEmail: null, hasEmail: true },
+      [byPhone]: { guestEmail: null, hasEmail: false },
+    });
+    const ledger = await store.readLedger();
+    expect(ledger.waitlist[withEmail]).not.toHaveProperty('hasEmail');
+    const inbox = Object.values(ledger.inbox);
     expect(inbox).toContainEqual(
       expect.objectContaining({
         kind: 'delivery_failed',
