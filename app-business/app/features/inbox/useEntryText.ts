@@ -97,7 +97,8 @@ export function useEntryText(): (entry: EntrySource, count?: number) => string |
 				case "seat_opened":
 					return t("seat_opened", { time });
 				case "call_guest":
-					return t(payload.reason === "no_contact" ? "call_guest_no_contact" : "call_guest", {
+				case "check_contact":
+					return t(code === "call_guest" && payload.reason === "no_contact" ? "call_guest_no_contact" : code, {
 						what: has(messageKindMessages.ja, payload.messageKind)
 							? messageKind(payload.messageKind as MessageKind)
 							: "",
@@ -141,7 +142,7 @@ export function useEntryNote(): (entry: Pick<InboxEntry, "payload">) => string |
 	const messageError = useT(messageErrorMessages);
 	return useCallback(
 		({ payload }) => {
-			if (payload.code === "call_guest") {
+			if (payload.code === "call_guest" || payload.code === "check_contact") {
 				if (payload.reason === "no_contact") return t("no_email");
 				return has(messageErrorMessages.ja, payload.reason)
 					? t("delivery_reason", { reason: messageError(payload.reason as MessageError) })

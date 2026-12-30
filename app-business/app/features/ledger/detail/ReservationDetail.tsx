@@ -110,7 +110,7 @@ export function ReservationDetail({
 				<div className="flex min-w-0 flex-col gap-5">
 					<SeatSection state={state} row={row} />
 					<GuestSection state={state} row={row} />
-					<ReservationMessages row={row} nowMs={nowMs} />
+					<ReservationMessages row={row} nowMs={nowMs} isAddingEmail={edit.isAddingEmail} />
 					{row.paymentStatus !== "none" && <ReservationPaymentSection reservationId={row.id} />}
 					<ReservationCoupon row={row} />
 					<HistoryList state={state} reservationId={row.id} lockNo={row.lockNo} />

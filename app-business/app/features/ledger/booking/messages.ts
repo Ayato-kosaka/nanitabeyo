@@ -74,7 +74,7 @@ export const bookingMessages = defineMessages(
 		name: "お名前",
 		nameHint: "カタカナでも登録できます",
 		email: "メールアドレス",
-		emailHint: "登録すると、予約の確定・変更・キャンセルをメールでも通知します",
+		emailHint: "登録すると、予約の確定・変更・キャンセルをメールで通知します",
 		badEmail: "メールアドレスの形式が正しくありません。例: name@example.com",
 		visits: "{n}回目のご来店",
 		firstVisit: "新規のお客様",

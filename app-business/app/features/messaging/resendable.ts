@@ -38,15 +38,28 @@ export const isWithoutEmail = (
 	!NONE_OF[row.source] &&
 	(canReadContact ? row.guestEmail === null : last?.error === "no_contact");
 
+/** お客様が、店舗ページ・アプリ・AI サービスから自分で入れた予約（API の isBookedOnline と同じ区分） */
+const BOOKED_ONLINE: readonly Reservation["source"][] = ["store_page", "store_site", "ai_chat"];
 /**
- * 店舗が電話で連絡する予約か。アプリ内通知で知らせた予約と、店舗の承認を待っている予約（伝える結果がまだ無い）には、
+ * アプリ内通知で知らせる予約か。`isAppGuest` は API の返却値（MessageList）で、届くまでと、通信が切れている間は無い。
+ * 分からない間は null を返し、画面は電話での連絡を案内しない（実際にはアプリ内通知が届く場合がある）
+ */
+export const isAppGuestOf = (
+	{ source }: Pick<Reservation, "source">,
+	isAppGuest: boolean | undefined,
+): boolean | null => (BOOKED_ONLINE.includes(source) ? (isAppGuest ?? null) : false);
+
+/**
+ * 店舗が電話で連絡する予約か。アプリ内通知で知らせる予約と、店舗の承認を待っている予約（伝える結果がまだ無い）には、
  * メールアドレスの登録が無くても、電話での連絡を案内しない
  */
 export const isCallNeeded = (
 	row: Pick<Reservation, "source" | "guestEmail" | "status">,
-	last: Pick<MessageSummary, "error" | "isToldInApp"> | null,
+	last: Pick<MessageSummary, "error"> | null,
 	canReadContact: boolean,
-): boolean => row.status !== "requested" && !last?.isToldInApp && isWithoutEmail(row, last, canReadContact);
+	isAppGuest: boolean | undefined,
+): boolean =>
+	row.status !== "requested" && isAppGuestOf(row, isAppGuest) === false && isWithoutEmail(row, last, canReadContact);
 
 /** 直前の通知。まだ 1 通も無ければ null */
 export type PreviousMessage = Pick<MessageSummary, "kind" | "status" | "error"> &
@@ -59,8 +72,19 @@ export const failedMessageOf = (payload: Readonly<Record<string, unknown>>): Pre
 	kind: payload.messageKind as MessageKind,
 	status: "bounced",
 	error: (payload.reason as MessageError | undefined) ?? null,
+	isToldInApp: payload.code === "check_contact",
 });
 
-/** 未達のときに案内する対応。電話番号の有無と、再送信できるかで変わる */
-export const nextStepOf = (hasPhone: boolean, canFix: boolean) =>
-	hasPhone ? (canFix ? "failedCallOrFix" : "failedCall") : canFix ? "failedFix" : "failedNone";
+/** 未達のときに案内する対応。アプリ内通知でも知らせたか、電話番号の有無、再送信できるかで変わる */
+export const nextStepOf = (hasPhone: boolean, canFix: boolean, isToldInApp = false) =>
+	isToldInApp
+		? canFix
+			? "failedInAppFix"
+			: "failedInApp"
+		: hasPhone
+			? canFix
+				? "failedCallOrFix"
+				: "failedCall"
+			: canFix
+				? "failedFix"
+				: "failedNone";

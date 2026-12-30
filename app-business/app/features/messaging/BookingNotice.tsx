@@ -8,7 +8,7 @@ import { emailOf, isEmailOk, startMsOf } from "../ledger/booking/draft";
 import type { NewBooking } from "../ledger/booking/useNewBooking";
 import type { ReservationEdit } from "../ledger/detail/useReservationEdit";
 import { deliveryMessages } from "./messages";
-import { NONE_OF } from "./resendable";
+import { isAppGuestOf, NONE_OF } from "./resendable";
 
 /** 登録するボタンの上に出す 1 行。通知を送信するか・どこへ送信するかを、登録の前に確認できる（#2267） */
 export function BookingNotice({ booking }: { booking: NewBooking }) {
@@ -22,9 +22,11 @@ export function BookingNotice({ booking }: { booking: NewBooking }) {
 		<Line testId="booking-notice">
 			{isPast
 				? t("noticePast")
-				: to === null
-					? t("noticeNoEmail")
-					: t(connection === "online" ? "noticeTo" : "noticeToLater", { to })}
+				: !isEmailOk(view.draft)
+					? t("noticeBadEmail")
+					: to === null
+						? t("noticeNoEmail")
+						: t(connection === "online" ? "noticeTo" : "noticeToLater", { to })}
 		</Line>
 	);
 }
@@ -48,8 +50,10 @@ export function EditNotice({ row, edit, nowMs }: { row: Reservation; edit: Reser
 		if (isPast) return t("noticePast");
 		if (!edit.isToldChange) return t("noticeSame");
 		if (!can("guest:read_contact")) return t("noticeUnknown");
+		if (!isEmailOk(edit.draft)) return t("noticeBadEmail");
 		if (to !== null) return t(connection === "online" ? "noticeTo" : "noticeToLater", { to });
-		return t(messages.data?.items.some((item) => item.isToldInApp) ? "noticeInApp" : "noticeNoEmail");
+		const isAppGuest = isAppGuestOf(row, messages.data?.isAppGuest);
+		return t(isAppGuest === null ? "noticeMaybeInApp" : isAppGuest ? "noticeInApp" : "noticeNoEmail");
 	};
 	return <Line testId="edit-notice">{text()}</Line>;
 }

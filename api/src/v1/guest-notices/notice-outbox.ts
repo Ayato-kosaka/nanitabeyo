@@ -76,7 +76,9 @@ export const isToldInApp = async (
   return hasAppNotices(tx, userId);
 };
 
-const noticeKeyOf = (messageId: string) => `booking:${messageId}`;
+/** 客への連絡（booking.messages）の ID の前に付けると、アプリ内通知の `idempotency_key` になる */
+export const NOTICE_KEY_PREFIX = 'booking:';
+const noticeKeyOf = (messageId: string) => `${NOTICE_KEY_PREFIX}${messageId}`;
 /** 1 件の通知（`notifications.idempotency_key`）につき、アプリ内通知は 1 件 */
 export const idempotencyKeyOf = (payload: GuestNoticePayload): string =>
   payload.messageId

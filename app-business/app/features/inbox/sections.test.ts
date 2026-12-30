@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { INBOX_KINDS, type InboxItem, type LedgerState } from "@shared/domain/ledger/types";
 import { demoLedger } from "../../offline/demo/seed";
-import { entriesFromLedger, entryFromLedger, isCallKind, kindOf, SECTIONS, withLocal } from "./sections";
+import { entriesFromLedger, entryFromLedger, isCallItem, isCallKind, kindOf, SECTIONS, withLocal } from "./sections";
 
 const nowMs = Date.parse("2026-12-24T10:00:00Z");
 const base = demoLedger("standard", { serviceDate: "2026-12-24", nowMs });
@@ -47,6 +47,13 @@ describe("受付管理の区分", () => {
 		expect(
 			[noticeOf("no_contact"), noticeOf("address_unknown"), "payment"].map((kind) => isCallKind(kind as never)),
 		).toEqual([true, true, false]);
+	});
+
+	it("#2267 アプリ内通知で知らせた通知の未達は、電話での連絡に数えない", () => {
+		const itemOf = (code: string) =>
+			({ kind: "delivery_failed", payload: { code, messageKind: "changed", reason: "address_unknown" } }) as const;
+		expect(kindOf(itemOf("check_contact"))).toBe("delivery_failed");
+		expect(["call_guest", "check_contact"].map((code) => isCallItem(itemOf(code)))).toEqual([true, false]);
 	});
 
 	it("対になる予約は、自分を除いて並べる。端末に無い予約は、中身を空にして残す", () => {

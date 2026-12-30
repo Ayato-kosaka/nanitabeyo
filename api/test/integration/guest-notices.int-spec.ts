@@ -346,18 +346,22 @@ describe('#2267 電話で連絡する予約', () => {
       const { messageKind, reason } = payload as Record<string, string>;
       return `${messageKind}:${reason}`;
     });
-  const messagesOf = async (reservationId: string) =>
+  const listOf = async (query: string) =>
     (
       await store.manager.call<MessageList>(
         'get',
-        store.path(`/messages?reservationId=${reservationId}`),
+        store.path(`/messages${query}`),
       )
-    ).data.items.map(({ kind, status, error, isToldInApp }) => ({
-      kind,
-      status,
-      error,
-      isToldInApp,
-    }));
+    ).data;
+  const messagesOf = async (reservationId: string) =>
+    (await listOf(`?reservationId=${reservationId}`)).items.map(
+      ({ kind, status, error, isToldInApp }) => ({
+        kind,
+        status,
+        error,
+        isToldInApp,
+      }),
+    );
   /** メールアドレスが必須になる前に登録された予約 */
   const withoutEmail = async (call: Caller, extra: object = {}) => {
     const made = await book(call, { email: 'hanako@example.com', ...extra });
@@ -466,6 +470,9 @@ describe('#2267 電話で連絡する予約', () => {
       store.path(`/reservations/${id}`),
     );
     expect(detail.data.messages[0]).toMatchObject({ isToldInApp: true });
+    expect(await listOf(`?reservationId=${id}`)).toMatchObject({
+      isAppGuest: true,
+    });
     // 匿名の利用者には、アプリ内通知が届かない
     const anonymous = await appGuest({ isAnonymous: true });
     const other = await book(anonymous.call, {
@@ -476,6 +483,46 @@ describe('#2267 電話で連絡する予約', () => {
     expect(await messagesOf(other.id)).toEqual([
       { kind: 'confirmed', status: 'sent', error: null, isToldInApp: false },
     ]);
+    expect(await listOf(`?reservationId=${other.id}`)).toMatchObject({
+      isAppGuest: false,
+    });
+    expect(await listOf('')).not.toHaveProperty('isAppGuest');
+  });
+
+  it('送信の記録の «未達» には、アプリ内で知らせた通知を含めない。続きを読んでも、抜けと重なりが無い', async () => {
+    const member = await appGuest();
+    const told = await book(member.call);
+    const { call } = await appGuest({ isAnonymous: true });
+    const ids: string[] = [];
+    for (const hour of [19, 20]) {
+      ids.push((await withoutEmail(call, { startMs: store.at(hour) })).id);
+    }
+    await settle();
+    for (const id of [ids[0], told.id, ids[1]]) {
+      await staffDo({ type: 'reservation.action', id, action: 'cancel' });
+      await settle();
+    }
+    const seen: string[] = [];
+    for (let cursor = ''; ; ) {
+      const page = await listOf(
+        `?status=bounced,failed,skipped&limit=1${cursor && `&cursor=${cursor}`}`,
+      );
+      seen.push(
+        ...page.items.map((row) => `${row.kind}:${row.reservation?.id}`),
+      );
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect(seen.filter((one) => one.startsWith('cancelled'))).toEqual([
+      `cancelled:${ids[1]}`,
+      `cancelled:${ids[0]}`,
+    ]);
+    expect(seen).toHaveLength(new Set(seen).size);
+    expect(seen.some((one) => one.endsWith(told.id))).toBe(false);
+    // 絞り込まない一覧と、その予約の一覧には残る
+    expect(
+      (await listOf('')).items.map((row) => row.reservation?.id),
+    ).toContain(told.id);
   });
 
   it('案件の登録に失敗した場合は、通知の記録ごとやり直し、案件を登録する', async () => {

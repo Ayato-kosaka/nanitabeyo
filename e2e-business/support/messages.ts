@@ -79,6 +79,8 @@ export class FakeMessages {
 	settings = SETTINGS;
 	/** 画面が送った «送信» の内容。古い順 */
 	readonly sent: SendMessageInput[] = [];
+	/** アプリにログインしているお客様の予約。通知は、アプリ内通知にも届く */
+	readonly appReservations = new Set<string>();
 	private readonly ledger: Ledger;
 	constructor(ledger: Ledger) {
 		this.ledger = ledger;
@@ -94,8 +96,9 @@ export class FakeMessages {
 		if (path === "/messages") {
 			const reservationId = query.get("reservationId");
 			const status = query.get("status")?.split(",");
+			if (reservationId) return this.ofReservation(reservationId);
 			return this.list(
-				(row) => (!reservationId || row.reservation?.id === reservationId) && (!status || status.includes(row.status)),
+				(row) => !status || (status.includes(row.status) && !(row.isToldInApp && row.status === "skipped")),
 			);
 		}
 		if (path === "/reservations" && query.get("guestConfirmation") === "unanswered") {
@@ -106,6 +109,9 @@ export class FakeMessages {
 			return { items, nextCursor: null };
 		}
 		return undefined;
+	}
+	private ofReservation(id: string): MessageList {
+		return { ...this.list((row) => row.reservation?.id === id), isAppGuest: this.appReservations.has(id) };
 	}
 	private list(has: (row: MessageRecord) => boolean): MessageList {
 		return { items: this.records.filter(has), nextCursor: null };
@@ -141,6 +147,6 @@ export class FakeMessages {
 				...this.records,
 			];
 		}
-		return this.list((one) => one.reservation?.id === reservationId);
+		return this.ofReservation(reservationId);
 	}
 }

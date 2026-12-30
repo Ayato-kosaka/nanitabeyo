@@ -31,7 +31,8 @@ export class GuestCallRequests {
   /**
    * 1 通につき 1 件。担当者が対応を完了した後に同じ通知の結果が届いても、再び登録しない。
    * 来店の前の連絡は、来店したか取り消された後なら登録しない。
-   * アプリ内通知で知らせているお客様には、電話での連絡を案内しない（MUST_REACH は、すべてアプリ内通知でも届ける種類）
+   * アプリ内通知で知らせているお客様は、メールアドレスの登録が無いだけなら登録しない（MUST_REACH は、すべてアプリ内通知
+   * でも届ける種類）。メールが未達の場合は、宛先を修正できるように登録し、電話での連絡は案内しない（check_contact）
    */
   async add(
     tx: Tx,
@@ -40,12 +41,13 @@ export class GuestCallRequests {
   ): Promise<number | null> {
     if ((await this.find(tx, row)).length > 0) return null;
     if (await this.isOver(tx, row)) return null;
-    if (await isToldInApp(tx, row)) return null;
+    const isTold = await isToldInApp(tx, row);
+    if (isTold && reason === 'no_contact') return null;
     return this.writer.addInboxItem(tx, row.store_id, {
       kind: 'delivery_failed',
       reservationId: row.reservation_id,
       payload: {
-        code: 'call_guest',
+        code: isTold ? 'check_contact' : 'call_guest',
         messageId: row.id,
         messageKind: row.kind,
         reason,

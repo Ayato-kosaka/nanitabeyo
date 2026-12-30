@@ -20,7 +20,7 @@ import { failedMessageOf, isResendable, isSendable, nextStepOf } from "../messag
 import { ResendDialog } from "../messaging/ResendDialog";
 import { inboxMessages, kindMessages } from "./messages";
 import { registerPath } from "./registerPath";
-import { clashOf, isInHouse, kindOf } from "./sections";
+import { clashOf, isCallItem, isInHouse, kindOf } from "./sections";
 import { useAnswer } from "./useAnswer";
 import { useEntryNote, useEntryText } from "./useEntryText";
 
@@ -90,6 +90,8 @@ export function InboxRow({
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
 	const isFailed = entry.kind === "delivery_failed";
 	const isCallOnly = kindOf(entry) === "call_guest";
+	// メールは未達だが、アプリ内通知で知らせている。電話ではなく、宛先の修正を先に案内する
+	const isToldInApp = isFailed && !isCallItem(entry);
 	const canResend =
 		isFailed &&
 		canWrite &&
@@ -145,7 +147,7 @@ export function InboxRow({
 									? { to: `${root}/settings/${settings.path}`, label: t(settings.label) }
 									: null;
 	const phone = reservation?.guestPhoneE164;
-	const isCalling = isFailed && phone;
+	const isCalling = isFailed && !isToldInApp && phone;
 
 	const more: MenuItem[] = [
 		...(isOpen
@@ -202,7 +204,7 @@ export function InboxRow({
 				))}
 				{isOpen && isFailed && !isCallOnly && (
 					<p className="text-body text-ink">
-						{delivery(reservation ? nextStepOf(Boolean(phone), canResend) : "failedCall")}
+						{delivery(reservation || isToldInApp ? nextStepOf(Boolean(phone), canResend, isToldInApp) : "failedCall")}
 					</p>
 				)}
 				{reservation && <ReservationLine reservation={reservation} today={today} />}
@@ -259,7 +261,11 @@ export function InboxRow({
 					</Button>
 				)}
 				{isOpen && canResend && !isOffline && (
-					<Button onClick={() => setOpen("resend")}>{delivery(isCallOnly ? "send" : "fix")}</Button>
+					<Button
+						variant={isToldInApp && !next && !isMergeFirst ? "action" : "secondary"}
+						onClick={() => setOpen("resend")}>
+						{delivery(isCallOnly ? "sendFirst" : "fix")}
+					</Button>
 				)}
 				{isOpen && canMerge && (
 					<Button

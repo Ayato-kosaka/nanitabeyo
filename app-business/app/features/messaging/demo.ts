@@ -180,7 +180,12 @@ function listOf(request: DemoRequest, state: LedgerState, reservationId?: string
 		(record) =>
 			(!reservationId || record.reservation?.id === reservationId) && (!statuses || statuses.includes(record.status)),
 	);
-	return { items: items.slice(0, Number(limit ?? 50)), nextCursor: null };
+	return {
+		items: items.slice(0, Number(limit ?? 50)),
+		nextCursor: null,
+		// お試しの店舗には、アプリの利用者の予約が無い
+		...(reservationId && { isAppGuest: false }),
+	};
 }
 
 function settingsOf({ store }: DemoRequest): MessageSettings {

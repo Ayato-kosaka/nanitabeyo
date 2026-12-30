@@ -146,10 +146,14 @@ export type MessageSummary = Pick<
 /** `GET .../messages`。reservationId を付けると、その予約の分だけ */
 export const messageListInput = pageInput.extend({
 	reservationId: idSchema.optional(),
+	/** «未送信»（skipped）には、アプリ内通知で知らせた通知を含まない。店舗の対応が要らないため */
 	status: queryList(MESSAGE_STATUSES).optional(),
 });
 export type MessageListInput = z.output<typeof messageListInput>;
-export type MessageList = Page<MessageRecord>;
+export type MessageList = Page<MessageRecord> & {
+	/** アプリ内通知で知らせる予約か。reservationId を付けたときだけ返す。省いた値は «分からない» として扱う */
+	isAppGuest?: boolean;
+};
 
 /**
  * `POST .../messages/send`。現在の予約の内容で、もう一度送信する。
