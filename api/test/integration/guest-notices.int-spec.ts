@@ -9,6 +9,7 @@ import type { MessageList } from '@shared/contracts/messaging';
 import { addDays } from '@shared/domain/serviceDate';
 import type { QueryNotificationsResponse } from '@shared/v1/res';
 import { OutboxDispatcher } from '../../src/core/ledger';
+import { GuestCallRequests } from '../../src/v1/business/messaging/guest-call-requests';
 import { MessageComposer } from '../../src/v1/business/messaging/message-composer';
 import { MessageSender } from '../../src/v1/business/messaging/message-sender';
 import { RemindersService } from '../../src/v1/business/messaging/reminders.service';
@@ -475,6 +476,62 @@ describe('#2267 電話で連絡する予約', () => {
     expect(await messagesOf(other.id)).toEqual([
       { kind: 'confirmed', status: 'sent', error: null, isToldInApp: false },
     ]);
+  });
+
+  it('案件の登録に失敗した場合は、通知の記録ごとやり直し、案件を登録する', async () => {
+    await api.db.store_settings.update({
+      where: { store_id: store.storeId },
+      data: { waitlist_enabled: true },
+    });
+    const { call } = await appGuest({ isAnonymous: true });
+    const { id } = await withoutEmail(call);
+    await settle();
+    const add = jest.spyOn(api.get(GuestCallRequests), 'add');
+    const failOnce = () => add.mockRejectedValueOnce(new Error('接続が切れた'));
+
+    failOnce();
+    await staffDo({ type: 'reservation.action', id, action: 'cancel' });
+    await settle();
+    expect(add).toHaveBeenCalledTimes(2);
+    expect(await callsOf(id)).toEqual(['cancelled:no_contact']);
+    expect((await messagesOf(id)).map(({ kind }) => kind)).toEqual([
+      'cancelled',
+      'confirmed',
+    ]);
+
+    const waitingId = randomUUID();
+    const joined = await call<GuestWait>(
+      'post',
+      `/v1/restaurants/${restaurantId}/booking/waitlist`,
+      {
+        id: waitingId,
+        date: DATE,
+        fromMinute: 1080,
+        toMinute: 1200,
+        partySize: 2,
+        ...contact(),
+        email: 'hanako@example.com',
+      },
+    );
+    expect(joined.status).toBe(201);
+    await api.db.waitlist.update({
+      where: { id: waitingId },
+      data: { guest_email: null },
+    });
+    failOnce();
+    await staffDo({ type: 'waitlist.notify', id: waitingId });
+    // 失敗だけの回では処理が止まる（送った件数が 0）ため、もう一度進める
+    await settle();
+    await settle();
+    expect(
+      await api.db.inbox_items.findMany({
+        where: {
+          store_id: store.storeId,
+          payload: { path: ['messageKind'], equals: 'waitlist_open' },
+        },
+        select: { payload: true },
+      }),
+    ).toMatchObject([{ payload: { waitlistIds: [waitingId] } }]);
   });
 
   it('送信を待つ間にメールアドレスが削除された通知も、登録する', async () => {
