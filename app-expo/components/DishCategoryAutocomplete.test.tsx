@@ -145,6 +145,19 @@ describe("DishCategoryAutocomplete で候補を選んだ直後の入力のやり
 		expect(isOpen()).toBe(false);
 	});
 
+	// web では、候補を押した時点で先に入力欄のフォーカスが外れる。その後の blur() では onBlur が発火しない
+	it("候補を押す前にフォーカスが外れていても、選んだ後は入力中の枠を残さない", () => {
+		act(() => jest.advanceTimersByTime(1000));
+		act(() => input().props.onFocus());
+		expect(input().props.style[1]).toBeTruthy();
+		blur.mockImplementation(() => {});
+		act(() => input().props.onBlur());
+		press("suggestion-0");
+		act(() => jest.advanceTimersByTime(1000));
+		expect(input().props.style[1]).toBeFalsy();
+		expect(isOpen()).toBe(false);
+	});
+
 	it("消して入力し直すと、フォーカスを外さず候補を表示する", () => {
 		press("clear");
 		act(() => input().props.onChangeText("ラーメン"));

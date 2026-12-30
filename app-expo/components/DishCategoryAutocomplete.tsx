@@ -174,8 +174,12 @@ export function DishCategoryAutocomplete({
 				);
 			}
 
-			// 親の状態更新完了を待ってからブラー
-			pendingBlur.schedule(() => inputRef.current?.blur(), 100);
+			// 親の状態更新完了を待ってからブラー。web では、候補を押した時点で先にフォーカスが外れていることがあり、
+			// そのときは blur() で onBlur が発火しないため、フォーカスの状態もここで戻す
+			pendingBlur.schedule(() => {
+				inputRef.current?.blur();
+				setIsFocused(false);
+			}, 100);
 		},
 		[onSelectSuggestion, lightImpact, pendingBlur],
 	);

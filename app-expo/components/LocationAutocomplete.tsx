@@ -267,7 +267,12 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 
 				// Delay blur to allow parent state update to complete
 				// （web では Keyboard.dismiss が実質何もしないため、blur はこちらで担保する）
-				pendingBlur.schedule(() => inputRef.current?.blur(), BLUR_AFTER_SELECT_DELAY_MS);
+				// web では、候補を押した時点で先にフォーカスが外れていることがある。そのときは blur() で onBlur が
+				// 発火しないため、フォーカスの状態もここで戻す
+				pendingBlur.schedule(() => {
+					inputRef.current?.blur();
+					setIsFocused(false);
+				}, BLUR_AFTER_SELECT_DELAY_MS);
 			},
 			[onSelectSuggestion, lightImpact, pendingBlur],
 		);
