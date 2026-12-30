@@ -348,6 +348,12 @@ jobs:
       - name: 画面ファイルの色直書きを検査
         run: pnpm --filter app-expo assert:no-hardcoded-colors
 
+      # #2352 内容を囲む箱に影を付けた画面が、廃止した後に再び増えるのを止める。
+      # 影は constants/Elevation.ts の値だけを、理由付きの許可リストにあるファイルでだけ使える。
+      # 依存ゼロ・ファイル走査のみ。自己テストを先に流す。
+      - name: 影と Card の部品を検査
+        run: pnpm --filter app-expo assert:flat-surfaces
+
       # #1196 エラートリアージの純関数群。外部I/Oゼロ（node:crypto のみ）で shared/dist にも
       # 依存しないため、shared build より前・最速の位置に置ける。
       # このテストが守っているのは主に「正規化ルール表が RE2 と JS の共通部分集合に留まること」で、
