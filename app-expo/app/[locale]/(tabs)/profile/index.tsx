@@ -39,7 +39,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
 import { Section } from "@/components/Section";
-import { useHasRewards } from "@/features/rewards/hooks/useRewardsApi";
 import { useHasBookings } from "@/features/booking/hooks/useBookingsEntry";
 import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuItem";
 import type { Palette } from "@/constants/Palette";
@@ -104,14 +103,6 @@ export default function ProfileScreen() {
 		lightImpact();
 		logFrontendEvent({ event_name: "profile_bookings_pressed", error_level: "log", payload: {} });
 		router.push({ pathname: "/[locale]/bookings", params: { locale } });
-	}, [lightImpact, logFrontendEvent, router, locale]);
-
-	// #2197 投稿の募集と報酬。募集・登録・報酬のいずれかがある人にだけ行を出す
-	const hasRewards = useHasRewards();
-	const handleNavigateToRewards = useCallback(() => {
-		lightImpact();
-		logFrontendEvent({ event_name: "profile_rewards_pressed", error_level: "log", payload: {} });
-		router.push({ pathname: "/[locale]/rewards", params: { locale } });
 	}, [lightImpact, logFrontendEvent, router, locale]);
 
 	// #1402 【設計】旧「いいね」タブのグリッドを単独ルートとして開く
@@ -294,26 +285,15 @@ export default function ProfileScreen() {
 					  #2194 【設計】予約は «印を付けたもの» の棚ではなく «これから行く約束» なので、下の 2 つの
 					  ブロック（並びはオーナー指示）へ混ぜず、別の区画で上に置く。予約の無い人には何も出ない。
 					*/}
-					{hasBookings || hasRewards ? (
+					{hasBookings ? (
 						<Section rows divider>
-							{hasBookings ? (
-								<SettingsMenuItem
-									label={i18n.t("Booking.listTitle")}
-									onPress={handleNavigateToBookings}
-									isLast={!hasRewards}
-									testID="profile-bookings"
-									accessibilityRole="link"
-								/>
-							) : null}
-							{hasRewards ? (
-								<SettingsMenuItem
-									label={i18n.t("Rewards.title")}
-									onPress={handleNavigateToRewards}
-									isLast
-									testID="profile-rewards"
-									accessibilityRole="link"
-								/>
-							) : null}
+							<SettingsMenuItem
+								label={i18n.t("Booking.listTitle")}
+								onPress={handleNavigateToBookings}
+								isLast
+								testID="profile-bookings"
+								accessibilityRole="link"
+							/>
 						</Section>
 					) : null}
 

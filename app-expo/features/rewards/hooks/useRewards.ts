@@ -1,4 +1,4 @@
-import type { RewardOffer, RewardStore } from "@shared/contracts/rewards";
+import type { RewardOffer, RewardStore, RewardSummary } from "@shared/contracts/rewards";
 import { useMemo, useSyncExternalStore } from "react";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
@@ -61,3 +61,17 @@ export function useRestaurantRewardState(restaurantId: string | undefined): {
 /** 1 店舗の報酬だけを使う場所のための短い形 */
 export const useRestaurantReward = (restaurantId: string | undefined): RewardOffer | null =>
 	useRestaurantRewardState(restaurantId).reward;
+
+/**
+ * マイページの «店舗を応援する» «投稿の報酬» に添える、現在の状態。
+ *
+ * @param userId ログインしている利用者。ログインしていない間は問い合わせない
+ * @param isFocused マイページを表示しているか。応援や振込の画面から戻るたびに取り直す
+ */
+export function useRewardSummary(userId: string | null, isFocused: boolean): RewardSummary | null {
+	const api = useRewardsApi();
+	const key = useRewardsEnabled() && userId ? `reward-summary:${userId}` : null;
+	const { data } = useLoad(isFocused ? key : null, async (signal) => ({ key, summary: await api.summary(signal) }));
+	// 利用者が替わったあとに、前の利用者の額を出さない
+	return key && data?.key === key ? data.summary : null;
+}

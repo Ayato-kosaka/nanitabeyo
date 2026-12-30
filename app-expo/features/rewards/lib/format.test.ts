@@ -1,5 +1,5 @@
 import i18n from "@/lib/i18n";
-import { isRewardOpen, rewardDaysLeft, rewardFormat } from "./format";
+import { currentMonth, isRewardOpen, rewardDaysLeft, rewardFormat, shiftMonth } from "./format";
 
 jest.mock("@/hooks/useLocale", () => ({ useLocale: () => ({ locale: "ja-JP" }) }));
 
@@ -79,5 +79,34 @@ describe("報酬の書き方", () => {
 	it("円以外の通貨は、最小単位の桁を直して出す", () => {
 		i18n.locale = "en-US";
 		expect(rewardFormat("en-US").amount(reward(288, 1234, "USD"))).toBe("$12.34");
+	});
+});
+
+describe("投稿 1 件の状態", () => {
+	it.each([
+		["running", "見込み・残り12日"],
+		["confirmed", "確定"],
+		["paid", "振込済み"],
+	] as const)("%s は «%s»", (state, text) => {
+		i18n.locale = "ja-JP";
+		expect(rewardFormat("ja-JP").state({ state, endsMs: NOW + 288 * HOUR })).toBe(text);
+	});
+});
+
+describe("月と日付", () => {
+	it("年をまたいで前後の月へ動く", () => {
+		expect(shiftMonth("2027-01", -1)).toBe("2026-12");
+		expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+	});
+
+	it("今月は、日本の時刻で決める", () => {
+		expect(currentMonth(Date.parse("2026-12-31T14:59:59Z"))).toBe("2026-12");
+		expect(currentMonth(Date.parse("2026-12-31T15:00:00Z"))).toBe("2027-01");
+	});
+
+	it("端末の時刻の設定で、日付がずれない", () => {
+		const format = rewardFormat("ja-JP");
+		expect(format.month("2027-01")).toBe("2027年1月");
+		expect(format.fullDate("2026-12-15")).toBe("2026年12月15日");
 	});
 });

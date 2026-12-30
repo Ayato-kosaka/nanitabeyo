@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, StyleProp, Text, TextStyle, TouchableOpacity } from "react-native";
+import { StyleSheet, StyleProp, Text, TextStyle, TouchableOpacity, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 
 import { RowDivider } from "@/components/Section";
@@ -24,6 +24,10 @@ export interface SettingsMenuItemProps {
 	 * 支援技術に役割を伝える。Web では role="link"/"button" に対応する。
 	 */
 	accessibilityRole?: "link" | "button";
+	/** 右端に添える、現在の状態（«応援中 3店舗» など）。無いときは何も出さない */
+	value?: string;
+	/** ラベルの下に添える 1 行（次の予約の日時など） */
+	description?: string;
 }
 
 export function SettingsMenuItem({
@@ -33,6 +37,8 @@ export function SettingsMenuItem({
 	textStyle,
 	testID,
 	accessibilityRole = "button",
+	value,
+	description,
 }: SettingsMenuItemProps) {
 	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
@@ -43,8 +49,22 @@ export function SettingsMenuItem({
 				onPress={onPress}
 				testID={testID}
 				accessibilityRole={accessibilityRole}
-				accessibilityLabel={label}>
-				<Text style={[styles.menuItemText, textStyle]}>{label}</Text>
+				accessibilityLabel={[label, value, description].filter(Boolean).join(" ")}>
+				{description ? (
+					<View style={styles.menuItemLabel}>
+						<Text style={[styles.menuItemText, textStyle]}>{label}</Text>
+						<Text style={styles.menuItemDescription} numberOfLines={1}>
+							{description}
+						</Text>
+					</View>
+				) : (
+					<Text style={[styles.menuItemText, value ? styles.menuItemTextWithValue : null, textStyle]}>{label}</Text>
+				)}
+				{value ? (
+					<Text style={styles.menuItemValue} numberOfLines={1}>
+						{value}
+					</Text>
+				) : null}
 				{/*
 				  #950 【仕様】装飾アイコンのため読み上げ対象から除外し、行のラベルと二重に読み上げさせない。
 
@@ -79,5 +99,28 @@ const createStyles = (colors: Palette) =>
 			fontSize: 16,
 			color: colors.textPrimary,
 			fontWeight: "500",
+		},
+		// 状態を添える行だけ、長いラベルを折り返して、状態の幅を先に取る
+		menuItemTextWithValue: {
+			flexShrink: 1,
+		},
+		menuItemLabel: {
+			flexShrink: 1,
+			alignItems: "flex-start",
+			gap: 2,
+		},
+		menuItemDescription: {
+			fontSize: 13,
+			lineHeight: 18,
+			color: colors.textSecondary,
+		},
+		menuItemValue: {
+			flexShrink: 0,
+			maxWidth: "50%",
+			marginStart: "auto",
+			paddingStart: 12,
+			marginEnd: 4,
+			fontSize: 14,
+			color: colors.textSecondary,
 		},
 	});
