@@ -179,8 +179,8 @@ export type DataExport = {
 
 // ---- 解約 ----
 
-/** 解約から、データを削除するまでの日数。この間は、書き出しと利用の再開ができる */
-export const CLOSING_GRACE_DAYS = 30;
+/** 解約から、データを削除するまでの日数。この間は、書き出しと利用の再開ができる。画面・メール・操作履歴の文も、この値から作る */
+export const CLOSING_GRACE_DAYS = 90;
 export const CLOSE_REASONS = ["cost", "features", "other_service", "closing_business", "other"] as const;
 export type CloseReason = (typeof CLOSE_REASONS)[number];
 /** `GET .../organizations/:organizationId/closing`（organization:close の人） */

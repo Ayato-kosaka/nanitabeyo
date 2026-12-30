@@ -1,4 +1,4 @@
-import type { CloseReason, DataExportFile, StoreCopyPart } from "@shared/contracts/company";
+import { CLOSING_GRACE_DAYS, type CloseReason, type DataExportFile, type StoreCopyPart } from "@shared/contracts/company";
 import { defineMessages } from "../../lib/i18n";
 
 export const companyMessages = defineMessages({
@@ -96,8 +96,8 @@ export const companyMessages = defineMessages({
 	pauseHolidays: "休業日を登録する",
 	closeSection: "解約する",
 	closeBody:
-		"すべての店舗の台帳・予約ページ・電話 AI・外部サービスとの連携が、手続きの直後に利用できなくなります。30 日以内であれば、データの書き出しと利用の再開ができます。",
-	closeAfter: "30 日を過ぎると、お客様の情報を削除します。削除した情報は元に戻せません。",
+		`すべての店舗の台帳・予約ページ・電話 AI・外部サービスとの連携が、手続きの直後に利用できなくなります。${CLOSING_GRACE_DAYS} 日以内であれば、データの書き出しと利用の再開ができます。`,
+	closeAfter: `${CLOSING_GRACE_DAYS} 日を過ぎると、お客様の情報を削除します。削除した情報は元に戻せません。`,
 	upcoming: "今後の予約",
 	upcomingNone: "なし",
 	upcomingCount: "{n}件（最終 {date}）",
