@@ -1,8 +1,8 @@
 import type { MetaFunction } from "react-router";
-import { APPLY_PATH, FULL_DEMO_PATH } from "../../features/lp/config";
 import { DemoLedger } from "../../features/lp/demo/DemoLedger";
 import { PageHead, Section, subCtaClass } from "../../features/lp/parts";
 import { lpMeta } from "../../features/lp/seo";
+import { linkTo } from "../../features/lp/site/ui";
 import type { RouteHandle } from "../../root";
 import { LpFrame } from "./frame";
 
@@ -30,11 +30,11 @@ export default function LpDemo() {
 				title="ほかの画面も操作できます。"
 				lead="14卓の店舗を想定した台帳で、予約の登録、配席の確認、フロア図、顧客情報、オフラインでの動作を確認できます。">
 				<div className="mt-7 flex flex-col gap-3 md:flex-row">
-					<a href={FULL_DEMO_PATH} data-lp="cta_click" data-lp-id="full-demo" className={subCtaClass}>
+					<a {...linkTo("full-demo")} className={subCtaClass}>
 						すべての画面を操作する
 					</a>
-					<a href={APPLY_PATH} data-lp="cta_click" data-lp-id="apply" className={subCtaClass}>
-						導入を申し込む
+					<a {...linkTo("apply", { isHome: false })} className={subCtaClass}>
+						予約台帳を申し込む
 					</a>
 				</div>
 			</Section>

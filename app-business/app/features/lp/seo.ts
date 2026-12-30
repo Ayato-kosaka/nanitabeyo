@@ -7,8 +7,10 @@ import { env } from "../../lib/env";
  * 【設計】公開する URL（VITE_SITE_URL）が決まるまでは、すべてのページを検索の対象から外す。
  * 仮の URL で登録されると、公開後も古い URL が検索結果に残る。
  */
-const NAME = "なに食べよ 予約台帳";
-const HOME_TITLE = "飲食店の予約と席の管理";
+const NAME = "なに食べよ ビジネス";
+const HOME_TITLE = "飲食店の無料掲載と予約台帳";
+/** 共有画像（scripts/lp-images/og.mjs）に書いてある文 */
+const OG_ALT = "料理から決めるアプリ「なに食べよ」に、お店を無料で掲載。予約台帳の画面";
 const urlOf = (path: string) => `${env.siteUrl}${path === "/" ? "/" : path}`;
 
 export function lpMeta({
@@ -43,7 +45,7 @@ export function lpMeta({
 		{ property: "og:image", content: urlOf("/lp/og.jpg") },
 		{ property: "og:image:width", content: "1200" },
 		{ property: "og:image:height", content: "630" },
-		{ property: "og:image:alt", content: "予約が入るたび、席を組み直す台帳。予約台帳の画面" },
+		{ property: "og:image:alt", content: OG_ALT },
 		...(isPublic ? [{ "script:ld+json": title ? breadcrumb(path, title) : site(description) }] : []),
 		...(isPublic ? [] : [{ name: "robots", content: "noindex" }]),
 	];

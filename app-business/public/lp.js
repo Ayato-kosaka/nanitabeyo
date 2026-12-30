@@ -1,10 +1,20 @@
 /**
- * #2194 店舗向けサイトの申込みフォーム。文言は HTML の data 属性にある。
+ * #2194 店舗向けサイトの動き。文言は HTML にある。どのページでも、動かす対象が無い処理は何もしない。
  *
- * 【設計】id はページを開いたときに 1 つだけ作る。返事が届かずに送信し直しても、申込みは 1 件になる。
+ * 【設計】申込みの id はページを開いたときに 1 つだけ作る。返事が届かずに送信し直しても、申込みは 1 件になる。
  * 入力した内容は、画面の外（URL・端末の保存領域・ログ）へ出さない。
  */
 import { newId, referrerHost } from "./lp-measure.js";
+
+/** トップページに移動したページ。広告の計測の値を付けたまま移動する（lp-measure.js がリンクに付ける） */
+const moved = document.getElementById("moved");
+if (moved) location.replace(moved.href);
+
+const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const behavior = isCalm ? "instant" : "smooth";
+const toNumber = (text) => Number(text.replace(/,/g, ""));
+const toText = (value) => value.toLocaleString("ja-JP");
+const pressed = (group) => [...group.children].findIndex((button) => button.classList.contains("is-on"));
 
 // 同じページの中の移動では画面が切り替わらないため、メニューを閉じる
 const menu = document.getElementById("menu");
@@ -12,16 +22,150 @@ menu?.addEventListener("click", ({ target }) => {
 	if (target.closest("a")) menu.open = false;
 });
 
-const form = document.getElementById("lead-form");
-const done = document.getElementById("lead-done");
-const problem = document.getElementById("lead-problem");
-if (form && done && problem) {
+// 「すべて表示する」で開いた内容を閉じ、開いた位置へ戻る
+document.addEventListener("click", ({ target }) => {
+	const close = target.closest(".close-button");
+	if (close) {
+		const details = close.closest("details");
+		details.open = false;
+		details.querySelector("summary").focus({ preventScroll: true });
+		details.parentElement.scrollIntoView({ block: "start", behavior });
+	}
+	target.closest(".more-button")?.parentElement.classList.toggle("is-all");
+});
+
+startCarousel(document.getElementById("solve-tabs"), document.getElementById("solve-items"));
+for (const element of document.querySelectorAll("[data-price]")) startSimulation(element);
+startBottomBar(document.getElementById("bottom-bar"));
+startForm(document.getElementById("lead-form"));
+
+/** 横に並べた項目と、上の見出し。マウスでは、つかんで動かせる */
+function startCarousel(tabs, items) {
+	if (!tabs || !items) return;
+	const buttons = [...tabs.children];
+	const cards = [...items.children];
+	const leftOf = (index) => cards[index].offsetLeft - cards[0].offsetLeft;
+	const current = () => {
+		if (items.scrollLeft + items.clientWidth >= items.scrollWidth - 4) return cards.length - 1;
+		const gaps = cards.map((_, index) => Math.abs(leftOf(index) - items.scrollLeft));
+		return gaps.indexOf(Math.min(...gaps));
+	};
+	const mark = () => {
+		const active = current();
+		buttons.forEach((button, index) => {
+			button.classList.toggle("is-on", index === active);
+			button.setAttribute("aria-pressed", String(index === active));
+		});
+	};
+	items.addEventListener("scroll", mark, { passive: true });
+	buttons.forEach((button, index) => {
+		button.addEventListener("click", () => items.scrollTo({ left: leftOf(index), behavior }));
+	});
+	mark();
+
+	let grabbed = null;
+	items.addEventListener("dragstart", (event) => event.preventDefault());
+	items.addEventListener("pointerdown", (event) => {
+		if (event.pointerType !== "mouse") return;
+		grabbed = { x: event.clientX, left: items.scrollLeft };
+		items.style.scrollSnapType = "none";
+	});
+	items.addEventListener("pointermove", (event) => {
+		if (grabbed) items.scrollLeft = grabbed.left + grabbed.x - event.clientX;
+	});
+	const release = () => {
+		if (!grabbed) return;
+		grabbed = null;
+		items.scrollTo({ left: leftOf(current()), behavior });
+		setTimeout(() => (items.style.scrollSnapType = ""), 400);
+	};
+	items.addEventListener("pointerup", release);
+	items.addEventListener("pointerleave", release);
+}
+
+/** 料金シミュレーション。金額は data-price（連携なし・サイトコントローラーあり・POS 連携あり・両方あり）から読む */
+function startSimulation(element) {
+	const prices = element.dataset.price.split(" ").map(toNumber);
+	const groups = [...element.querySelectorAll("[data-sim]")];
+	const count = element.querySelector("output");
+	const out = (name) => element.querySelector(`[data-sim-out=${name}]`);
+	const render = () => {
+		const [pos, site] = groups.map(pressed);
+		const stores = Number(count.textContent);
+		const each = prices[pos * 2 + site];
+		out("total").textContent = toText(each * stores);
+		out("tax").textContent = toText(Math.round(each * stores * 1.1));
+		out("formula").textContent = `${toText(each)}円 × ${stores}店舗`;
+		const checked = [pos && "POS", site && "グルメサイト"].filter(Boolean);
+		out("check").hidden = checked.length === 0;
+		out("check").textContent = `対応する${checked.join("・")}かどうかを、お申し込み後に当社が確認します。`;
+	};
+	for (const button of element.querySelectorAll("[data-step]"))
+		button.addEventListener("click", () => {
+			count.textContent = Math.min(99, Math.max(1, Number(count.textContent) + Number(button.dataset.step)));
+			render();
+		});
+	for (const group of groups)
+		group.addEventListener("click", ({ target }) => {
+			const chosen = target.closest("button");
+			if (!chosen) return;
+			for (const button of group.children) {
+				button.classList.toggle("is-on", button === chosen);
+				button.setAttribute("aria-pressed", String(button === chosen));
+			}
+			render();
+		});
+	render();
+}
+/** 申込みに添える、シミュレーションの条件。金額は含めない */
+const conditionsOf = (element) =>
+	[
+		`店舗数 ${element.querySelector("output").textContent}店舗`,
+		...[...element.querySelectorAll("[data-sim]")].map(
+			(group) => `${group.getAttribute("aria-label")} ${group.children[pressed(group)].textContent}`,
+		),
+	].join("、");
+
+/** 最初の画面のボタンが見えなくなってから表示し、お問い合わせの節より後では表示しない */
+function startBottomBar(bar) {
+	const first = document.querySelector("#hero .lp-sp .btn-main");
+	const last = document.getElementById("contact");
+	if (!bar || !first || !last) return;
+	const update = () => {
+		const isPast = first.getBoundingClientRect().bottom < 56;
+		bar.classList.toggle("is-shown", isPast && last.getBoundingClientRect().top >= innerHeight - bar.offsetHeight);
+	};
+	addEventListener("scroll", update, { passive: true });
+	addEventListener("resize", update);
+	update();
+}
+
+function startForm(form) {
+	const done = document.getElementById("lead-done");
+	const problem = document.getElementById("lead-problem");
+	if (!form || !done || !problem) return;
 	const id = newId();
 	const submit = form.querySelector("button[type=submit]");
 	const label = submit.textContent;
 	const fields = [...form.querySelectorAll("[aria-describedby]")];
 	const touched = new Set();
 	let isSending = false;
+
+	// ご用件は、選択されたボタンに合わせる。ほかのページからは、URL の type で受け取る
+	const type = document.getElementById("lead-type");
+	const conditions = document.getElementById("lead-conditions");
+	const setType = (value, simulated) => {
+		if (![...type.options].some((option) => option.value === value)) return;
+		type.value = value;
+		conditions.textContent = simulated ? conditionsOf(simulated) : "";
+		conditions.parentElement.hidden = !simulated;
+	};
+	type.addEventListener("change", () => setType(type.value));
+	setType(new URLSearchParams(location.search).get("type"));
+	document.addEventListener("click", ({ target }) => {
+		const link = target.closest("[data-lead-type]");
+		if (link) setType(link.dataset.leadType, link.closest("[data-price]"));
+	});
 
 	const messageOf = (field) => {
 		const value = field.type === "checkbox" ? field.checked : field.value.trim();
@@ -115,7 +259,7 @@ if (form && done && problem) {
 			contactName: read("contactName"),
 			email: read("email"),
 			phone: read("phone") || null,
-			message: read("message") || null,
+			message: messageWithType(),
 			hasConsented: true,
 			privacyVersion: form.dataset.privacy,
 			landingPath: location.pathname,
@@ -124,6 +268,15 @@ if (form && done && problem) {
 			website: read("website"),
 			elapsedMs: Math.min(Math.round(performance.now()), 604_800_000),
 		};
+	}
+	/** 用件の種別を受け取る項目が API に無いため、ご相談の内容の先頭に書く */
+	function messageWithType() {
+		const lines = [
+			`ご用件: ${type.selectedOptions[0].textContent}`,
+			conditions.textContent && `見積もりの条件: ${conditions.textContent}`,
+			String(new FormData(form).get("message") ?? "").trim(),
+		];
+		return lines.filter(Boolean).join("\n");
 	}
 	function finish() {
 		form.hidden = true;

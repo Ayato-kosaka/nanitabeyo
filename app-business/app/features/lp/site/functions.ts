@@ -1,0 +1,147 @@
+import type { IconName } from "./icons";
+
+/**
+ * #2238 機能一覧。提供中の機能だけを載せ、件数もここから数える。
+ * グルメサイトとの連携・POS 連携・事前決済・電話の自動応対は含めない。
+ */
+export type FunctionItem = {
+	icon: IconName;
+	/** / は、パソコンの表示で改行する位置。スマートフォンでは、改行してもよい位置 */
+	name: string;
+	/** パソコンの表示で、最初に見せる代表の機能 */
+	isMain?: boolean;
+};
+export type FunctionGroup = { name: string; icon: IconName; items: readonly FunctionItem[] };
+const main = (icon: IconName, name: string): FunctionItem => ({ icon, name, isMain: true });
+const more = (icon: IconName, name: string): FunctionItem => ({ icon, name });
+
+export const FUNCTIONS: readonly { id: string; name: string; fee: string; groups: readonly FunctionGroup[] }[] = [
+	{
+		id: "listing",
+		name: "店舗ページの掲載",
+		fee: "0円",
+		groups: [
+			{
+				name: "店舗ページ",
+				icon: "store",
+				items: [
+					main("clock", "店舗情報・/営業時間"),
+					main("calendar-off", "祝日・/臨時休業"),
+					more("image", "店内・外観/の写真"),
+					main("megaphone", "お知らせ・/クーポン"),
+				],
+			},
+			{
+				name: "メニュー",
+				icon: "utensils",
+				items: [
+					main("utensils", "メニュー掲載"),
+					main("camera", "メニュー表の/写真から登録"),
+					more("clipboard-list", "文章からの/一括登録"),
+					main("ban", "売り切れ表示"),
+					more("timer", "提供時間・/掲載期間"),
+					more("japanese-yen", "価格の/一括変更"),
+					more("wheat", "アレルギー/情報の表示"),
+					more("list-plus", "サイズ・/トッピング"),
+				],
+			},
+			{
+				name: "アナリティクス",
+				icon: "chart-column",
+				items: [
+					main("eye", "店舗ページの/表示回数"),
+					more("images", "投稿ごとの/表示回数"),
+					more("map-pin", "地図・電話が/押された回数"),
+					more("trending-up", "前の期間と/比べた増減"),
+				],
+			},
+			{
+				name: "店舗とスタッフ",
+				icon: "users",
+				items: [
+					main("store", "複数店舗の/切り替え"),
+					more("key-round", "スタッフの/操作権限"),
+					more("shield-check", "二段階認証"),
+					more("copy", "店舗間の/設定コピー"),
+				],
+			},
+		],
+	},
+	{
+		id: "ledger",
+		name: "予約台帳",
+		fee: "月額制",
+		groups: [
+			{
+				name: "予約の登録",
+				icon: "phone",
+				items: [
+					main("phone", "電話予約"),
+					main("armchair", "自動配席"),
+					main("arrow-left-right", "席の入れ替え"),
+					more("lock", "卓を固定する/予約の指定"),
+					main("clock-plus", "満席時の別の/時刻の案内"),
+					more("users", "団体予約|（卓の連結）"),
+					main("copy-x", "予約の/重複防止"),
+					main("wifi-off", "通信切断時の/仮受付"),
+				],
+			},
+			{
+				name: "台帳の表示・操作",
+				icon: "chart-gantt",
+				items: [
+					main("chart-gantt", "タイムライン"),
+					more("list", "リスト"),
+					main("layout-grid", "フロア図"),
+					more("calendar-days", "カレンダー"),
+					more("door-open", "来店・/退店の記録"),
+					more("footprints", "ウォークイン"),
+					more("hourglass", "順番待ち"),
+					more("printer", "予約一覧印刷"),
+				],
+			},
+			{
+				name: "ネット予約",
+				icon: "smartphone",
+				items: [
+					main("smartphone", "ネット/予約ページ"),
+					main("soup", "アプリ予約"),
+					main("book-open", "コース予約"),
+					more("sofa", "席種の選択"),
+					more("calendar-clock", "受付期間・/締切の設定"),
+					more("circle-pause", "ネット受付の/一時停止"),
+					main("list-ordered", "キャンセル/待ちの受付"),
+					more("mail", "お客様への/予約の通知"),
+				],
+			},
+			{
+				name: "顧客と受付の管理",
+				icon: "contact",
+				items: [
+					main("contact", "顧客情報"),
+					main("history", "来店履歴"),
+					main("heart", "アレルギー・/好みの記録"),
+					more("merge", "重複した/顧客の統合"),
+					more("inbox", "未対応の/予約一覧"),
+					more("user-check", "担当者の/割り当て"),
+					more("message-square", "スタッフ間の/連絡事項"),
+					more("pencil-line", "ご要望の記録"),
+				],
+			},
+			{
+				name: "分析・設定",
+				icon: "chart-column",
+				items: [
+					more("file-text", "日報"),
+					main("chart-column", "予約・/来店の分析"),
+					more("chart-pie", "予約経路の/内訳の集計"),
+					more("download", "CSVの/ダウンロード"),
+					more("pencil-ruler", "フロア図編集"),
+					more("timer-reset", "滞在時間設定"),
+					more("arrow-up-narrow-wide", "優先する/卓の設定"),
+					more("file-clock", "操作履歴"),
+				],
+			},
+		],
+	},
+];

@@ -62,8 +62,8 @@ function measure() {
 		"toggle",
 		({ target }) => {
 			// 最初から開いている質問も、表示した時点で toggle が発生する
-			if (target.open && target.closest("section[id]") && target.id && !openAtFirst.delete(target))
-				addOnce("faq_open", target.id);
+			const id = target.id || target.dataset.lpId;
+			if (target.open && target.closest("section[id]") && id && !openAtFirst.delete(target)) addOnce("faq_open", id);
 		},
 		true,
 	);

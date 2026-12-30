@@ -4,9 +4,7 @@
  *
  *   node app-business/scripts/lp-images/og.mjs
  *
- * 右側は製品の画面を撮影した画像（public/lp/ledger-1180.webp）。見出しを変更した場合は、
- * features/lp/seo.ts の og:image:alt も同じ PR で変更する。
- * 書体は Noto Sans JP（OFL）を Google Fonts から取得し、リポジトリには置かない。
+ * サイトの最初の画面と同じ見出し・画像・書体を使う。見出しを変更した場合は、features/lp/seo.ts の OG_ALT も同じ PR で変更する。
  * 環境変数 CHROMIUM: ブラウザーの実行ファイル
  */
 import { readFile, stat } from "node:fs/promises";
@@ -18,39 +16,43 @@ const { chromium } = createRequire(path.join(APP, "../e2e-business/package.json"
 const OUT = path.join(APP, "public/lp/og.jpg");
 const MAX_BYTES = 200 * 1024;
 const dataUrl = async (file, type) =>
-	`data:${type};base64,${(await readFile(path.join(APP, file))).toString("base64")}`;
+	`data:${type};base64,${(await readFile(path.join(APP, "public/lp", file))).toString("base64")}`;
 
 const html = `<!doctype html><html lang="ja"><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800&display=block">
 <style>
+	@font-face { font-family: LP; font-weight: 900; src: url(${await dataUrl("noto-sans-jp-900.woff2", "font/woff2")}) }
 	* { margin: 0; box-sizing: border-box }
-	body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #f3f4f6; color: #111827; font-family: "Noto Sans JP" }
-	.text { position: absolute; left: 64px; top: 60px; width: 560px }
-	.brand { display: flex; align-items: center; gap: 16px; font-weight: 700; font-size: 28px; line-height: 1.3 }
-	.brand img { width: 72px; height: 72px; border-radius: 14px; background: #fff }
-	.brand small { display: block; font-size: 18px }
-	h1 { margin-top: 84px; font-size: 54px; font-weight: 800; line-height: 1.4; white-space: nowrap }
-	p { margin-top: 28px; font-size: 25px; line-height: 1.7; color: #374151 }
-	.screen { position: absolute; left: 610px; top: 60px; width: 1000px; border: 1px solid #c4c8cf; border-radius: 14px }
+	body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #f99d86; color: #231816; font: 900 24px/1.4 LP }
+	.brand { position: absolute; left: 56px; top: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 24px 8px 12px; border-radius: 99px; background: #fff; font-size: 28px }
+	.brand img { width: 56px }
+	.brand span { padding: 0 14px; border: 2px solid #f05537; border-radius: 99px; color: #f05537; font-size: 18px }
+	h1 { position: absolute; left: 56px; top: 168px; color: #fff; font-size: 52px; line-height: 1.42; white-space: nowrap }
+	h1 em { display: inline-block; margin: 8px 0 0 -4px; padding: 0 16px; border-radius: 16px; background: #fff; color: #f05537; font-style: normal }
+	.kind { position: absolute; left: 56px; top: 460px; font-size: 26px }
+	img { position: absolute }
+	.brand img { position: static }
+	.screen { left: 860px; top: 60px; width: 620px; border: 11px solid #231816; border-radius: 24px }
+	.dishes { left: 660px; top: 26px; width: 470px }
+	.guest { left: 640px; bottom: -8px; height: 230px }
+	.owner { left: 1010px; bottom: -8px; height: 260px }
 </style>
-<div class="text">
-	<div class="brand"><img src="${await dataUrl("public/icons/icon-192.png", "image/png")}"><span><small>なに食べよ</small>予約台帳</span></div>
-	<h1>予約が入るたび、<br>席を組み直す台帳。</h1>
-	<p>電話・来店・ネットの予約を、<br>1つの画面で管理します。</p>
-</div>
-<img class="screen" src="${await dataUrl("public/lp/ledger-2240.webp", "image/webp")}">`;
+<div class="brand"><img src="${await dataUrl("icon.webp", "image/webp")}">なに食べよ<span>ビジネス</span></div>
+<h1>料理から決めるアプリ<br>「なに食べよ」に、<br><em>お店を無料で掲載</em></h1>
+<p class="kind">飲食店向け<br>ビジネスプロフィール・予約台帳</p>
+<img class="screen" src="${await dataUrl("screen-ledger-small.webp", "image/webp")}">
+<img class="dishes" src="${await dataUrl("app-dishes.webp", "image/webp")}">
+<img class="guest" src="${await dataUrl("person-guest.svg", "image/svg+xml")}">
+<img class="owner" src="${await dataUrl("person-cook.svg", "image/svg+xml")}">`;
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 try {
 	const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-	await page.setContent(html, { waitUntil: "networkidle" });
+	await page.setContent(html, { waitUntil: "load" });
 	// 取得できない場合に代わりの書体で作らない
-	if (
-		!(await page.evaluate(() =>
-			document.fonts.ready.then(() => document.fonts.check('800 54px "Noto Sans JP"', "台帳")),
-		))
-	)
-		throw new Error("Noto Sans JP を読み込めません");
+	const isLoaded = await page.evaluate(() =>
+		document.fonts.ready.then(() => document.fonts.check("900 52px LP", "台帳")),
+	);
+	if (!isLoaded) throw new Error("書体を読み込めません");
 	await page.screenshot({ path: OUT, type: "jpeg", quality: 86 });
 } finally {
 	await browser.close();

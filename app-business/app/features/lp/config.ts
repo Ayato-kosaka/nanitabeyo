@@ -1,11 +1,10 @@
 /**
- * #2194 店舗向けサイトの公開範囲と、機能の提供状況。ページの文はここから出す。
+ * #2194 機能の提供状況。受け入れ資料（e2e-business/materials）が、公開してよい画面の判定に使う。
+ * サイトの機能一覧（site/functions.ts）には、live の機能だけを載せる。
  *
- * 【設計】提供状況を 1 か所にまとめる。ページごとに書くと、準備中の機能を «使える» と書いた文が残る。
  * live は実際に動作を確認したものだけ。模擬の相手で動いているもの（電話・連携・決済）は planned にする。
  */
 export type FeatureStatus = "live" | "planned";
-export const STATUS_LABEL: Record<FeatureStatus, string> = { live: "利用できます", planned: "準備中" };
 
 export type LpFeature = { name: string; description: string; status: FeatureStatus };
 export type LpFeatureGroup = { id: string; title: string; features: readonly LpFeature[] };
@@ -131,15 +130,6 @@ export const FEATURE_GROUPS: readonly LpFeatureGroup[] = [
 		],
 	},
 ];
-export const PLANNED_FEATURES = FEATURE_GROUPS.flatMap((group) => group.features).filter(
-	(feature) => feature.status === "planned",
-);
-
-/** false の間は、料金のページに金額と条件を出さず、ほかのページからの入口も出さない */
-export const PRICING: { isVisible: boolean; rows: readonly { name: string; price: string; note: string }[] } = {
-	isVisible: false,
-	rows: [],
-};
 
 /**
  * 利用規約と特定商取引法に基づく表記。弁護士の確認と、事業者の情報の記入が終わるまで false のままにする。
@@ -147,6 +137,6 @@ export const PRICING: { isVisible: boolean; rows: readonly { name: string; price
  */
 export const LEGAL = { isPublished: false };
 
-export const DEMO_PATH = "/demo";
 export const FULL_DEMO_PATH = "/app/demo/ledger";
-export const APPLY_PATH = "/#join";
+/** トップページの申込みフォーム */
+export const APPLY_HASH = "#join";

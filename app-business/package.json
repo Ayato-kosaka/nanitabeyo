@@ -6,7 +6,7 @@
 	"description": "店舗向け: LP・ログイン・管理画面・予約台帳・店の予約ページ",
 	"scripts": {
 		"dev": "react-router dev",
-		"build": "react-router build && node ./scripts/build-sw.mjs",
+		"build": "react-router build && node ./scripts/assert-site-build.mjs && node ./scripts/build-sw.mjs",
 		"serve": "node ./scripts/serve-dist.mjs",
 		"typecheck": "react-router typegen && tsc --noEmit",
 		"test": "vitest run",

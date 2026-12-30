@@ -3,9 +3,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { env } from "../../lib/env";
 import { ctaClass } from "./parts";
+import { LEAD_TYPES } from "./site/ui";
 
 /**
- * #2194 導入の申込みフォーム。動きは public/lp.js、文言はここの data 属性が持つ。
+ * #2194 お問い合わせと申込みのフォーム。動きは public/lp.js、文言はここの data 属性が持つ。
  *
  * 【設計】紹介のページは React を載せない。フォーム 1 つのために画面の部品一式を読ませると、最初の表示が遅くなる。
  * lp.js が動くまで送信ボタンは無効にする。動かないまま送信すると、入力した連絡先が URL に付いてしまう。
@@ -64,6 +65,21 @@ export function ApplyForm() {
 				data-busy="短い時間に送信が続いたため、受け付けられませんでした。1時間ほどおいて、再度送信してください。"
 				data-invalid="入力内容を確認してください。"
 				className="grid gap-6">
+				<div>
+					<label htmlFor="lead-type" className="font-bold">
+						ご用件
+					</label>
+					<select id="lead-type" className={cx(inputClass, "h-12")}>
+						{Object.entries(LEAD_TYPES).map(([value, label]) => (
+							<option key={value} value={value}>
+								{label}
+							</option>
+						))}
+					</select>
+					<p hidden className="mt-2 font-bold">
+						見積もりの条件: <span id="lead-conditions" />
+					</p>
+				</div>
 				<LeadField name="storeName" label="店舗名" isRequired>
 					{(props) =>
 						text({
@@ -114,13 +130,16 @@ export function ApplyForm() {
 						})
 					}
 				</LeadField>
-				<LeadField name="message" label="ご相談の内容" hint="卓の数や、使用中の台帳の種類などを入力してください。">
+				<LeadField
+					name="message"
+					label="ご相談の内容"
+					hint="席の数や、使用中のPOS・グルメサイト・予約台帳の名称などを入力してください。">
 					{(props) => (
 						<textarea
 							{...props}
 							rows={4}
-							maxLength={1000}
-							data-invalid="ご相談の内容は、1000文字以内で入力してください。"
+							maxLength={800}
+							data-invalid="ご相談の内容は、800文字以内で入力してください。"
 							className={cx(inputClass, "py-3")}
 						/>
 					)}
@@ -147,7 +166,7 @@ export function ApplyForm() {
 					</label>
 					<p id="lead-hasConsented-error" hidden className="mt-1 text-note font-bold text-danger" />
 					<p className="mt-1 text-note text-ink-3">
-						入力した情報は、申込みへの回答と導入の相談にのみ利用し、受付から1年で削除します。
+						入力した情報は、お問い合わせ・申込みへの回答と導入の相談にのみ利用し、受付から1年で削除します。
 						<a href="/privacy" className="inline-block font-bold text-ink underline underline-offset-4">
 							個人情報の取扱いを確認する
 						</a>
@@ -156,7 +175,7 @@ export function ApplyForm() {
 				<p id="lead-problem" role="alert" hidden className="rounded-m bg-danger-tint p-4 font-bold text-danger" />
 				<div>
 					<button type="submit" disabled className={cx(ctaClass, "w-full disabled:opacity-60 md:w-auto md:min-w-60")}>
-						申込みを送信する
+						送信する
 					</button>
 					<noscript>
 						<p className="mt-3 font-bold text-danger">
@@ -166,7 +185,7 @@ export function ApplyForm() {
 				</div>
 			</form>
 			<div id="lead-done" hidden tabIndex={-1} className="rounded-l border border-line-strong p-6">
-				<h3 className="text-h3 font-bold">申込みを受け付けました</h3>
+				<h3 className="text-h3 font-bold">送信を受け付けました</h3>
 				<p className="mt-2">
 					担当者が内容を確認し、入力したメールアドレス宛てに連絡します。自動返信のメールは送信していません。
 				</p>
