@@ -246,8 +246,10 @@ describe("投稿の報酬", () => {
 	});
 
 	it("投稿が無いときは、報酬のある店舗を地図で開ける", async () => {
-		respond({ [MINE]: mine({ confirmedMinor: 0, posts: { items: [], nextCursor: null } }) });
+		respond({ [MINE]: mine({ confirmedMinor: 0, monthSupportMinor: 0, posts: { items: [], nextCursor: null } }) });
 		const root = await render(<RewardsScreen />);
+		// 今月の応援が無いときは、行だけを出す
+		expect(textOf(root, "rewards-open-supports")).toBe("今月、投稿した店舗への応援");
 		await press(root, "rewards-empty-action");
 		expect(mockPush).toHaveBeenLastCalledWith({
 			pathname: "/[locale]/(tabs)/my-dishes",

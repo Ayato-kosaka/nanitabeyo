@@ -87,7 +87,7 @@ export function MyPostRewardsView({
 						</Section>
 						<Section rows divider>
 							{link("supports", i18n.t("Rewards.monthSupports"), {
-								value: format.money(monthSupportMinor, currency),
+								value: monthSupportMinor > 0 ? format.money(monthSupportMinor, currency) : undefined,
 								isLast: true,
 							})}
 						</Section>
