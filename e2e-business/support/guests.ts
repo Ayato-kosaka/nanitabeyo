@@ -228,8 +228,8 @@ const ENTRIES: readonly InboxEntry[] = [
 const entriesOf = (kind: GuestKind) =>
 	kind === "empty" ? [] : kind === "one" ? [entry(10, "new", NEXT, { code: "booked" })] : ENTRIES;
 /** 受付管理の操作は端末の台帳で判定してから送る。同じものを台帳にも置く */
-const ledgerWithInbox = (kind: GuestKind): LedgerState => ({
-	...ledgerOf(kind),
+export const ledgerWithInbox = (kind: GuestKind, ledger: LedgerState = ledgerOf(kind)): LedgerState => ({
+	...ledger,
 	inbox: Object.fromEntries(entriesOf(kind).map((item) => [item.id, item])),
 });
 const inboxOf = (kind: GuestKind, params: URLSearchParams): InboxList => {

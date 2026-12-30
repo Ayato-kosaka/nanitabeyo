@@ -328,6 +328,7 @@ export const CHAPTERS: readonly Chapter[] = [
 				title: "メニュー",
 				shots: [
 					fromStore("menus", "料理の一覧", "料理の価格・公開状態・売り切れを、見出しごとに一覧で表示する。", {
+						open: at(`${SHOP}/menus`, "寄せ鍋", answers.dishes),
 						publicAs: "店舗ページ",
 					}),
 					fromStore("dish-new", "料理の登録", "写真・料理名・種類・価格を入力し、料理を 1 品ずつ登録する。"),
@@ -494,7 +495,9 @@ export const CHAPTERS: readonly Chapter[] = [
 					fromStore("analytics-reservations", "予約の分析", "予約経路とキャンセルの推移を表示する。", {
 						publicAs: "予約と来店の分析",
 					}),
-					fromStore("analytics-discovery", "掲載実績", "店舗ページの表示から予約までの実績を表示する。"),
+					fromStore("analytics-discovery", "掲載実績", "店舗ページの表示から予約までの実績を表示する。", {
+						open: store("analytics-discovery", "だし巻き卵"),
+					}),
 					fromStore("day-report", "日報", "営業日ごとの来店人数・お断り・連絡事項と、翌営業日の予約を表示する。"),
 					fromStore("exports", "データのダウンロード", "予約・顧客・料理のデータを、期間を指定してダウンロードする。"),
 					fromStore("ads", "投稿の募集", "料理の写真と動画の投稿を募集し、募集ごとの状態を表示する。"),
