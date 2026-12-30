@@ -1,21 +1,14 @@
 /*
 料理提案（dish-categories）の取得失敗時に出す全画面エラー。
-
-#1629 【修正】オーナー実機報告「料理提案画面自体がダークモードに対応してない」。
-兄弟の DishCategoriesLoading.tsx と同じく、地・カード・文字がライト固定の直書きだったため、
-ダークにしても白いカードが白い地の上に出ていた。テーマのトークンへ差し替えている。
-
-⚠️ この注記に色の 16 進値を書かないこと。`assert:no-hardcoded-colors` はコメントも走査する。
-⚠️ ここに色を直書きしないこと。凍結リストから外れたので、次からは検査が止める。
+画面の面へ直接置き、箱で囲まない。
 */
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import i18n from "@/lib/i18n";
 import { useHaptics } from "@/hooks/useHaptics";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { FixedColors, type Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 
 // #1499 【仕様】取得失敗時に、画面を離れず同じ条件でその場で再試行できるボタンを出す。
 // 再試行中は onRetry 側（呼び出し元の dishCategories.tsx）が isRetrying を true にし、二重発火を防ぐ。
@@ -32,7 +25,6 @@ export const DishCategoriesError = ({
 }) => {
 	const { lightImpact } = useHaptics();
 	const styles = useThemedStyles(createStyles);
-	const { colors } = useAppTheme();
 
 	const handleBack = () => {
 		lightImpact();
@@ -46,8 +38,8 @@ export const DishCategoriesError = ({
 	};
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.errorContainer} testID="dish-categories-error">
-			<View style={styles.errorCard}>
+		<View style={styles.errorContainer} testID="dish-categories-error">
+			<View style={styles.errorContent}>
 				<Text style={styles.errorText} testID="dish-categories-error-message">
 					{error}
 				</Text>
@@ -68,7 +60,7 @@ export const DishCategoriesError = ({
 					<Text style={styles.backButtonText}>{i18n.t("Common.back")}</Text>
 				</TouchableOpacity>
 			</View>
-		</LinearGradient>
+		</View>
 	);
 };
 
@@ -76,20 +68,13 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		errorContainer: {
 			flex: 1,
+			backgroundColor: colors.surface,
 			justifyContent: "center",
 			alignItems: "center",
 			paddingHorizontal: 24,
 		},
-		errorCard: {
-			backgroundColor: colors.surface,
-			borderRadius: 24,
-			padding: 32,
+		errorContent: {
 			alignItems: "center",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.15,
-			shadowRadius: 16,
-			elevation: 12,
 			width: "100%",
 			maxWidth: 320,
 		},
@@ -106,11 +91,6 @@ const createStyles = (colors: Palette) =>
 			paddingHorizontal: 24,
 			paddingVertical: 16,
 			borderRadius: 16,
-			shadowColor: colors.brand,
-			shadowOffset: { width: 0, height: 4 },
-			shadowOpacity: 0.3,
-			shadowRadius: 12,
-			elevation: 6,
 			minWidth: 140,
 			alignItems: "center",
 			justifyContent: "center",

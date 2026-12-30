@@ -61,6 +61,7 @@ import { resolveResultSummaryKey, resolveStepHeadingKeys } from "@/features/dish
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { Section } from "@/components/Section";
 import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useAPICall } from "@/hooks/useAPICall";
@@ -638,12 +639,12 @@ export default function SnsImportScreen() {
 							contentContainerStyle={styles.content}
 							keyboardShouldPersistTaps="handled">
 							{/* #1375 実機確認（2 巡目）: 画面が «簡素すぎて何をすればよいか分からない» と言われた。
-				    最初に «この画面で何ができるか» を 1 段落で言い、以降は 1〜3 の手順カードにする */}
+				    最初に «この画面で何ができるか» を 1 段落で言い、以降は 1〜3 の手順を、番号の付いた見出しと罫線で区切って並べる */}
 							<Text style={styles.intro} testID="sns-import-intro">
 								{i18n.t("SnsImport.intro")}
 							</Text>
 
-							<View style={styles.card}>
+							<Section divider={isUrlLocked} style={styles.step}>
 								<StepHeading step={1} title={i18n.t("SnsImport.steps.paste")} testID="sns-import-step-paste" />
 								<Text style={styles.label}>{i18n.t("SnsImport.input.label")}</Text>
 								<TextInput
@@ -698,7 +699,6 @@ export default function SnsImportScreen() {
 												loading={isResolving}
 												colors={[colors.surfaceSubtle, colors.surfaceSubtle]}
 												labelStyle={{ color: colors.textSecondaryStrong }}
-												shadowColor="transparent"
 												style={styles.resolveButton}
 											/>
 										)}
@@ -708,7 +708,6 @@ export default function SnsImportScreen() {
 											label={i18n.t("SnsImport.actions.cancel")}
 											colors={[colors.surfaceSubtle, colors.surfaceSubtle]}
 											labelStyle={{ color: colors.textSecondaryStrong }}
-											shadowColor="transparent"
 											style={styles.resolveButton}
 										/>
 									</>
@@ -725,105 +724,105 @@ export default function SnsImportScreen() {
 
 								{/* #1629 色を渡さないと OS 既定の灰で描かれ、ダークの地の上でほとんど見えない */}
 								{isResolving && <ActivityIndicator style={styles.spinner} color={colors.brand} />}
-							</View>
 
-							{resolved && (
-								<View testID="sns-import-result">
-									{resolved.status === "unsupported" || resolved.status === "unavailable" ? (
-										<Text testID="sns-import-result-error" style={styles.hint}>
-											{i18n.t(`SnsImport.reasons.${resolved.reason}`, {
-												defaultValue: i18n.t("SnsImport.unsupported.description"),
-											})}
-										</Text>
-									) : (
-										<>
-											{!!resolved.source.provider &&
-												(() => {
-													// #1375 4 巡目: 名前だけだと素っ気ないのでロゴを左に添える
-													/*
-													#1375（全画面のクラッシュ棚卸し）**`?? Link2` を外さないこと。**
-
-													`PROVIDER_ICONS` は instagram / tiktok / youtube の 3 つしか持たない。
-													サーバが 4 つ目（X / Threads 等）を返した瞬間ここが `undefined` になり、
-													`<undefined />` を描いて React が
-													「Element type is invalid」で throw する。render 中なので
-													**アプリ全体が «予期しないエラー»** になる。
-													*/
-													// ⚠️ フォールバックを外さないこと（未知 provider で undefined を描いて落ちる）。
-													// 対応表と縮退は features/dishMedia/providerIcon.ts に集約してある
-													const ProviderIcon = resolveProviderIcon(resolved.source.provider);
-													return (
-														<View style={styles.providerRow}>
-															<ProviderIcon size={16} color={colors.brand} />
-															<Text style={styles.provider} testID="sns-import-provider">
-																{resolveProviderLabel(resolved.source.provider)}
-															</Text>
-														</View>
-													);
-												})()}
-											{/*
-											#1629【オーナー報告】「YouTube Shorts / TikTok でキャプションが取れてない気がする。
-											Instagram と同じ仕様にしたい」。
-
-											実ログ（2026-08-30）で確かめた結果:
-											- TikTok … `title` 自体がキャプション本文。**取れているし出ていた**（短い投稿だと
-											  «もっと見る» が出ないので、Instagram と違って見えていただけ）
-											- YouTube … `title` は **動画の題名**で、本文は説明文の側。サーバは説明文から
-											  住所を拾って店舗候補まで作っていたのに、**レスポンスに含めていなかった**ので
-											  画面には題名しか出ず «キャプションが無い» ように見えていた
-
-											そこで «題名 + 本文» を 1 つのキャプションとして扱う。Instagram / TikTok は
-											本文（`description`）が null なので、これまでと同じ見え方のままになる。
-											*/}
-											{!!captionText && (
-												<>
-													<Text
-														style={styles.metaTitle}
-														testID="sns-import-caption"
-														numberOfLines={isCaptionExpanded ? undefined : 3}>
-														{captionText}
-													</Text>
-													{/* キャプション全文（店舗情報・メニューが書かれていることが多い）を
-											    その場で読めるようにする。閾値以下なら 3 行に収まるので出さない */}
-													{shouldOfferCaptionToggle(captionText) && (
-														<TouchableOpacity
-															testID="sns-import-caption-toggle"
-															onPress={() => {
-																lightImpact();
-																setIsCaptionExpanded((prev) => !prev);
-															}}
-															accessibilityRole="button">
-															<Text style={styles.captionToggle}>
-																{i18n.t(
-																	isCaptionExpanded
-																		? "SnsImport.result.collapseCaption"
-																		: "SnsImport.result.showFullCaption",
-																)}
-															</Text>
-														</TouchableOpacity>
-													)}
-												</>
-											)}
-											{/* #1375 実機確認（3 巡目）: **読み取り後に何も出ないのを禁止する。**
-								    Instagram はサーバから取れる情報が無いので、候補ゼロは主要経路である。
-								    その場合も «読み取りは終わった。次はこうする» を必ず言う */}
-											{/*
-											#1834【チーム指摘】「読み取れたのか、読み取れてないのかよく分からんかった」。
-
-											原因は文言が 1 つしか無かったことである。**«投稿を取りに行って失敗した»
-											（status: unknown / metadata_fetch_failed。実測では Instagram の 302 =
-											レート制限）** と、**«取れたが手がかりが無かった»（status: ok・候補ゼロ）** が、
-											どちらも「この投稿から読み取れる情報はありませんでした。」で出ていた。
-											前者はもう一度押せば取れることがあり、後者は何度押しても変わらない。
-											**ユーザーが次に取る行動が違うので、文言を分ける。**
-											*/}
-											<Text style={styles.hint} testID="sns-import-result-summary">
-												{i18n.t(resolveResultSummaryKey(resolved))}
+								{resolved && (
+									<View testID="sns-import-result">
+										{resolved.status === "unsupported" || resolved.status === "unavailable" ? (
+											<Text testID="sns-import-result-error" style={styles.hint}>
+												{i18n.t(`SnsImport.reasons.${resolved.reason}`, {
+													defaultValue: i18n.t("SnsImport.unsupported.description"),
+												})}
 											</Text>
-										</>
-									)}
-								</View>
-							)}
+										) : (
+											<>
+												{!!resolved.source.provider &&
+													(() => {
+														// #1375 4 巡目: 名前だけだと素っ気ないのでロゴを左に添える
+														/*
+														#1375（全画面のクラッシュ棚卸し）**`?? Link2` を外さないこと。**
+
+														`PROVIDER_ICONS` は instagram / tiktok / youtube の 3 つしか持たない。
+														サーバが 4 つ目（X / Threads 等）を返した瞬間ここが `undefined` になり、
+														`<undefined />` を描いて React が
+														「Element type is invalid」で throw する。render 中なので
+														**アプリ全体が «予期しないエラー»** になる。
+														*/
+														// ⚠️ フォールバックを外さないこと（未知 provider で undefined を描いて落ちる）。
+														// 対応表と縮退は features/dishMedia/providerIcon.ts に集約してある
+														const ProviderIcon = resolveProviderIcon(resolved.source.provider);
+														return (
+															<View style={styles.providerRow}>
+																<ProviderIcon size={16} color={colors.brand} />
+																<Text style={styles.provider} testID="sns-import-provider">
+																	{resolveProviderLabel(resolved.source.provider)}
+																</Text>
+															</View>
+														);
+													})()}
+												{/*
+												#1629【オーナー報告】「YouTube Shorts / TikTok でキャプションが取れてない気がする。
+												Instagram と同じ仕様にしたい」。
+
+												実ログ（2026-08-30）で確かめた結果:
+												- TikTok … `title` 自体がキャプション本文。**取れているし出ていた**（短い投稿だと
+												  «もっと見る» が出ないので、Instagram と違って見えていただけ）
+												- YouTube … `title` は **動画の題名**で、本文は説明文の側。サーバは説明文から
+												  住所を拾って店舗候補まで作っていたのに、**レスポンスに含めていなかった**ので
+												  画面には題名しか出ず «キャプションが無い» ように見えていた
+
+												そこで «題名 + 本文» を 1 つのキャプションとして扱う。Instagram / TikTok は
+												本文（`description`）が null なので、これまでと同じ見え方のままになる。
+												*/}
+												{!!captionText && (
+													<>
+														<Text
+															style={styles.metaTitle}
+															testID="sns-import-caption"
+															numberOfLines={isCaptionExpanded ? undefined : 3}>
+															{captionText}
+														</Text>
+														{/* キャプション全文（店舗情報・メニューが書かれていることが多い）を
+												    その場で読めるようにする。閾値以下なら 3 行に収まるので出さない */}
+														{shouldOfferCaptionToggle(captionText) && (
+															<TouchableOpacity
+																testID="sns-import-caption-toggle"
+																onPress={() => {
+																	lightImpact();
+																	setIsCaptionExpanded((prev) => !prev);
+																}}
+																accessibilityRole="button">
+																<Text style={styles.captionToggle}>
+																	{i18n.t(
+																		isCaptionExpanded
+																			? "SnsImport.result.collapseCaption"
+																			: "SnsImport.result.showFullCaption",
+																	)}
+																</Text>
+															</TouchableOpacity>
+														)}
+													</>
+												)}
+												{/* #1375 実機確認（3 巡目）: **読み取り後に何も出ないのを禁止する。**
+									    Instagram はサーバから取れる情報が無いので、候補ゼロは主要経路である。
+									    その場合も «読み取りは終わった。次はこうする» を必ず言う */}
+												{/*
+												#1834【チーム指摘】「読み取れたのか、読み取れてないのかよく分からんかった」。
+
+												原因は文言が 1 つしか無かったことである。**«投稿を取りに行って失敗した»
+												（status: unknown / metadata_fetch_failed。実測では Instagram の 302 =
+												レート制限）** と、**«取れたが手がかりが無かった»（status: ok・候補ゼロ）** が、
+												どちらも「この投稿から読み取れる情報はありませんでした。」で出ていた。
+												前者はもう一度押せば取れることがあり、後者は何度押しても変わらない。
+												**ユーザーが次に取る行動が違うので、文言を分ける。**
+												*/}
+												<Text style={styles.hint} testID="sns-import-result-summary">
+													{i18n.t(resolveResultSummaryKey(resolved))}
+												</Text>
+											</>
+										)}
+									</View>
+								)}
+							</Section>
 
 							{/* #1375 実機確認（5 巡目）: ②以降は **読み取りに成功してから** 出す。
 							    4 巡目では「候補ゼロ・API 失敗のときに選ぶ手段ごと消える」のを避けるため常設にしたが、
@@ -832,7 +831,7 @@ export default function SnsImportScreen() {
 							    並びは店舗 → 料理カテゴリ（実機指摘: 店舗を料理の上へ） */}
 							{isUrlLocked && (
 								<>
-									<View style={styles.card}>
+									<Section divider style={styles.step}>
 										<StepHeading
 											step={2}
 											title={i18n.t(stepHeadingKeys.restaurant)}
@@ -879,9 +878,9 @@ export default function SnsImportScreen() {
 											}}
 											testID="sns-import-restaurant-search"
 										/>
-									</View>
+									</Section>
 
-									<View style={styles.card}>
+									<Section style={styles.step}>
 										<StepHeading step={3} title={i18n.t(stepHeadingKeys.dishCategory)} testID="sns-import-step-dish" />
 										{/* #1375 実機確認（5 巡目）: ② と同じ形へ揃えた（寸法・角丸・文字サイズ）。
 								    #1918: 並びも ② と同じ «読み取り候補 → 手入力 → 検索結果» にする。
@@ -987,7 +986,7 @@ export default function SnsImportScreen() {
 												))}
 											</View>
 										)}
-									</View>
+									</Section>
 								</>
 							)}
 						</ScrollView>
@@ -1101,33 +1100,6 @@ const createStyles = (c: Palette) =>
 			// （同じ画面のタブ・レビュー欄・投稿ボタンはすべて 16）
 			paddingHorizontal: 16,
 		},
-		eatenRestaurantRow: {
-			flexDirection: "row",
-			alignItems: "center",
-			gap: 8,
-			marginHorizontal: 16,
-			paddingHorizontal: 14,
-			paddingVertical: 12,
-			borderRadius: 12,
-			borderWidth: 1,
-			borderColor: c.borderMuted,
-			backgroundColor: c.surface,
-		},
-		eatenRestaurantLabel: {
-			flex: 1,
-			fontSize: 15,
-			fontWeight: "700",
-			color: c.textPrimaryAlt,
-		},
-		eatenRestaurantPlaceholder: {
-			color: c.textTertiary,
-			fontWeight: "400",
-		},
-		eatenRestaurantChange: {
-			fontSize: 13,
-			fontWeight: "700",
-			color: c.brand,
-		},
 		eatenHint: {
 			marginTop: 12,
 			marginHorizontal: 16,
@@ -1136,23 +1108,17 @@ const createStyles = (c: Palette) =>
 			color: c.textSecondary,
 		},
 		content: {
-			paddingHorizontal: 16,
 			paddingBottom: 32,
 		},
 		intro: {
 			marginTop: 12,
+			paddingHorizontal: 16,
 			fontSize: 13,
 			lineHeight: 19,
 			color: c.textSecondary,
 		},
-		// 手順ごとの器。枠を描くと «ここまでが 1 つの手順» が目で分かる
-		card: {
-			marginTop: 16,
-			padding: 14,
-			borderRadius: 12,
-			borderWidth: 1,
-			borderColor: c.borderMuted,
-			backgroundColor: c.surface,
+		step: {
+			paddingVertical: 20,
 		},
 		stepHeading: {
 			flexDirection: "row",
@@ -1218,13 +1184,12 @@ const createStyles = (c: Palette) =>
 			marginTop: 6,
 			// 複数行入力なので高さの下限は残す
 			minHeight: 72,
-			// #1375（5 巡目・デザインレビュー #11）②③ の検索欄と同じ寸法へ。
-			// r8 / 枠 #E5E7EB / 縦 10 / 14pt だったため、同じ縦並びで高さが 44 と 56 に割れていた
+			// 検索ではなく入力の欄なので、②③ の検索欄（角丸 16）ではなく入力欄の値にする
 			borderWidth: 1,
-			borderColor: c.border,
-			borderRadius: 16,
-			paddingHorizontal: 16,
-			paddingVertical: 16,
+			borderColor: c.trackMuted,
+			borderRadius: 8,
+			paddingHorizontal: 12,
+			paddingVertical: 12,
 			fontSize: 16,
 			color: c.textPrimary,
 			textAlignVertical: "top",

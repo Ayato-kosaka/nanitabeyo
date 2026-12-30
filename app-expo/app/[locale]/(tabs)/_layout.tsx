@@ -5,7 +5,6 @@ import { useAuth } from "@/contexts/AuthProvider";
 import { isGuestUser } from "@/lib/authGuest";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { View } from "react-native";
-import { FixedColors } from "@/constants/Palette";
 import { useAppTheme } from "@/contexts/ThemeProvider";
 
 const ICON_SIZE = 21;
@@ -34,11 +33,8 @@ export default function TabLayout() {
 					// #1509 ライトでは `#fff`（= `surface` の `#FFFFFF`）と同一色。表記だけを揃えており見た目は変わらない
 					backgroundColor: colors.surface,
 					paddingTop: 4,
-					shadowColor: FixedColors.shadow,
-					shadowOffset: { width: 0, height: -4 },
-					shadowOpacity: 0.15,
-					shadowRadius: 24,
-					elevation: 12,
+					borderTopWidth: 1,
+					borderTopColor: colors.borderMuted,
 				},
 				tabBarActiveTintColor: colors.brand,
 				tabBarInactiveTintColor: colors.textSecondary,

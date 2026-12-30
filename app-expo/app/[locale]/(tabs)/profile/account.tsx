@@ -18,13 +18,12 @@
    その場合はこの画面自体に入口を出さない（profile/index.tsx 側で出し分ける）。
 */
 import React, { useCallback, useRef, useState } from "react";
-import { StyleSheet, ScrollView } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
-import { Card } from "@/components/Card";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Section } from "@/components/Section";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useAuth } from "@/contexts/AuthProvider";
@@ -238,7 +237,7 @@ export default function AccountSettingsScreen() {
 	}, [mediumImpact, logFrontendEvent, confirm, callBackend, showSnackbar, logout]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Settings.account.title")}
@@ -254,7 +253,7 @@ export default function AccountSettingsScreen() {
 					  testID は移設前（マイページ本体）から据え置く。E2E から名指しできる識別子を、
 					  置き場所が変わっただけで変える理由が無い。
 					*/}
-					<Card style={styles.card}>
+					<Section rows>
 						<SettingsMenuItem
 							label={i18n.t("Settings.logout")}
 							onPress={handleLogout}
@@ -263,21 +262,17 @@ export default function AccountSettingsScreen() {
 							accessibilityRole="button"
 						/>
 						<SettingsMenuItem
-							label={
-								isDeletingAccount
-									? i18n.t("Settings.deleteAccountInProgress")
-									: i18n.t("Settings.deleteAccount")
-							}
+							label={isDeletingAccount ? i18n.t("Settings.deleteAccountInProgress") : i18n.t("Settings.deleteAccount")}
 							onPress={handleDeleteAccount}
 							testID="settings-delete-account"
 							textStyle={{ color: colors.destructive, fontWeight: "700" }}
 							isLast
 							accessibilityRole="button"
 						/>
-					</Card>
+					</Section>
 				</ScrollView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -285,6 +280,7 @@ const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: colors.surface,
 		},
 		safeArea: {
 			flex: 1,
@@ -293,12 +289,6 @@ const createStyles = (colors: Palette) =>
 			flex: 1,
 		},
 		scrollContent: {
-			paddingHorizontal: 16,
-			paddingTop: 16,
 			paddingBottom: 32,
-		},
-		card: {
-			padding: 0,
-			borderColor: colors.border,
 		},
 	});

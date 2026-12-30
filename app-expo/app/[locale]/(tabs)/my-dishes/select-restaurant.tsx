@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { overlayShadow } from "@/constants/Elevation";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { View, Text, StyleSheet, TouchableOpacity, InteractionManager, Platform } from "react-native";
 import { Navigation, RotateCw } from "lucide-react-native";
@@ -1020,6 +1021,7 @@ export default function SelectRestaurantScreen() {
 				    していたせいでその道が隠れていたので、「店名やエリアで検索」に戻す */}
 				<View style={styles.searchContainer}>
 					<LocationAutocomplete
+						overlay
 						value={searchQuery}
 						onChangeText={setSearchQuery}
 						onSelectSuggestion={handleAutocompleteSelect}
@@ -1049,7 +1051,6 @@ export default function SelectRestaurantScreen() {
 						// #1509 でその 2 色をトークン化してある
 						icon={<RotateCw size={16} color={colors.textPrimaryAlt} />}
 						colors={[colors.surface, colors.surface]}
-						shadowColor={"transparent"}
 						labelStyle={{ color: colors.textPrimaryAlt, fontSize: 14 }}
 						loading={isLoadingSavedRestaurants}
 						loadingIndicatorType="native"
@@ -1159,13 +1160,7 @@ const createStyles = (c: Palette) =>
 			paddingVertical: 8,
 			borderRadius: 16,
 			backgroundColor: c.surface,
-			// 地図の上に浮くので、地の色と混ざらないよう影を付ける（検索窓と同じ考え方）。
-			// 影の色はテーマに依らず固定（LocationAutocomplete / RestaurantNameSearch と同じトークン）
-			shadowColor: FixedColors.shadow,
-			shadowOpacity: 0.12,
-			shadowRadius: 8,
-			shadowOffset: { width: 0, height: 2 },
-			elevation: 3,
+			...overlayShadow,
 		},
 		pickConfirmName: {
 			flex: 1,

@@ -15,8 +15,7 @@ ScreenHeader で戻る」。presentation を指定しない（＝既定の card�
 Android の戻る・ブラウザバック・URL 共有がすべて Navigator の既定挙動で賄える。
 */
 import React, { useCallback } from "react";
-import { StyleSheet } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
@@ -60,7 +59,7 @@ export default function ProfileLikedScreen() {
 	useAndroidHardwareBack(handleBack);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={[styles.container, { backgroundColor: colors.surface }]}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Profile.menu.likedPosts")}
@@ -69,7 +68,7 @@ export default function ProfileLikedScreen() {
 				/>
 				<LikeTab />
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 

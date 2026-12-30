@@ -2,6 +2,7 @@ import React, { useCallback } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Check, Moon, Smartphone, Sun } from "lucide-react-native";
 
+import { RowDivider } from "@/components/Section";
 import type { Palette } from "@/constants/Palette";
 import { THEME_PREFERENCES, useAppTheme, useThemedStyles, type ThemePreference } from "@/contexts/ThemeProvider";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -94,7 +95,7 @@ export function ThemeSelector() {
 								</View>
 							)}
 						</TouchableOpacity>
-						{!isLast && <View style={styles.separator} />}
+						{!isLast && <RowDivider />}
 					</React.Fragment>
 				);
 			})}
@@ -126,10 +127,5 @@ const createStyles = (colors: Palette) =>
 		themeOptionTextSelected: {
 			color: colors.brand,
 			fontWeight: "700",
-		},
-		separator: {
-			height: 1,
-			backgroundColor: colors.divider,
-			marginHorizontal: 16,
 		},
 	});

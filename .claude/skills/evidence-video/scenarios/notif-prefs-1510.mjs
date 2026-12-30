@@ -16,7 +16,7 @@ const TARGET = "settings-notifications-card";
 `useNotificationPreferences` が `response.data` を舐められず catch に落ち、
 カードが «エラーが発生しました / 再試行» の状態で描画される（run 32750173211 で実測）。
 
-`NotificationSettingsCard` は取得に失敗したらトグルを描かない仕様である
+`NotificationSettingsSection` は取得に失敗したらトグルを描かない仕様である
 （既定値を描くと「オフにしているのにオンと表示する」嘘になるため）。
 つまりモックを省くと、撮れるのはエラー状態であってこの機能の絵ではない。
 

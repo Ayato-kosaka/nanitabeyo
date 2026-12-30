@@ -284,7 +284,6 @@ export function ReportContentSheet({ visible, targetType, targetId, targetLabel,
 								loading={phase === "submitting"}
 								disabled={!reasonCode || phase === "submitting"}
 								colors={[colors.dangerStrong, colors.danger]}
-								shadowColor={colors.danger}
 								accessibilityLabel={i18n.t(copy.submitAccessibilityLabel, { name: targetLabel })}
 								testID="report-submit"
 							/>

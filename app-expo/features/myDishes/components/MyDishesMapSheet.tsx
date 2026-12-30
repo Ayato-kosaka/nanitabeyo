@@ -25,7 +25,8 @@ Issue が想定していたのは «地図を眺めながら、下の帯で記�
 import React, { memo, useCallback, useMemo, useRef } from "react";
 import { FlatList, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { sheetShadow } from "@/constants/Elevation";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { getCacheKeyForImage } from "@/lib/image";
 import i18n from "@/lib/i18n";
@@ -183,11 +184,7 @@ const createStyles = (c: Palette) =>
 			backgroundColor: c.surface,
 			borderTopLeftRadius: 16,
 			borderTopRightRadius: 16,
-			shadowColor: FixedColors.badgeBackground,
-			shadowOffset: { width: 0, height: -2 },
-			shadowOpacity: 0.12,
-			shadowRadius: 8,
-			elevation: 8,
+			...sheetShadow,
 		},
 		handle: {
 			alignSelf: "center",

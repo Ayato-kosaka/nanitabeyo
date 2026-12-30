@@ -420,7 +420,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		safeArea: {
 			flex: 1,
-			backgroundColor: c.surfaceFaint,
+			backgroundColor: c.surface,
 		},
 		// #1358 ヘッダー + 本文のラッパー。ScreenHeader の zIndex をここへ閉じ込めるためだけに存在する
 		body: {
@@ -434,7 +434,7 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 			gap: 12,
-			backgroundColor: c.surfaceFaint,
+			backgroundColor: c.surface,
 			padding: 24,
 		},
 		errorText: {

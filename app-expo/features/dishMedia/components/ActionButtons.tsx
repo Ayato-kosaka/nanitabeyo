@@ -35,6 +35,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import type { GestureType } from "react-native-gesture-handler";
 import { toErrorLogMessage } from "@/lib/errorMessage";
 // #1509 このアクション列は常に暗いメディア（写真・動画）の上に載るため、テーマ非追従の FixedColors を使う
+import { mediaIconShadow, mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 interface ActionButtonsProps {
@@ -613,10 +614,7 @@ const styles = StyleSheet.create({
 	},
 	actionButton: {
 		// アイコンにも文字と同じ影。白いアイコンが明るい写真に溶けないように
-		shadowColor: "rgba(0, 0, 0, 0.5)",
-		shadowOffset: { width: 0, height: 1 },
-		shadowOpacity: 1,
-		shadowRadius: 2,
+		...mediaIconShadow,
 		padding: 4,
 	},
 	actionText: {
@@ -627,9 +625,7 @@ const styles = StyleSheet.create({
 		letterSpacing: 0.2,
 		// #1375（5 巡目・デザインレビュー #6）左列（`DishMediaContent` の店名・料理名）と
 		// 同じ影を掛ける。明るい料理写真の上で右列だけ沈んでいた
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 	// #1375（5 巡目）記録済み。色の正は my-dishes と同じ（`features/myDishes/statusColors.ts`）ので、
 	// 一覧・カレンダー・地図で «食べた» を表している赤とここが必ず一致する

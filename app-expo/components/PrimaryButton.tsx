@@ -26,8 +26,6 @@ export interface PrimaryButtonProps {
 	icon?: ReactElement;
 	/** グラデーション用カラー配列。未指定ならブランド色の単色（#1629 テーマの `brand`） */
 	colors?: readonly [ColorValue, ColorValue, ...ColorValue[]];
-	/** 影の色 */
-	shadowColor?: ColorValue;
 	/** 角丸 */
 	borderRadius?: number;
 	/** 読み込み状態でインジケータ表示 */
@@ -45,7 +43,7 @@ export interface PrimaryButtonProps {
 	nativeLoadingColor?: ColorValue;
 	/** 無効化 */
 	disabled?: boolean;
-	/** 外側（影・角丸含む）用スタイル */
+	/** 外側（角丸・余白）用スタイル */
 	style?: StyleProp<ViewStyle>;
 	/** グラデ枠内（行揃え・パディング等）追加スタイル */
 	contentStyle?: StyleProp<ViewStyle>;
@@ -62,7 +60,6 @@ const PrimaryButtonComponent: React.FC<PrimaryButtonProps> = ({
 	onPress,
 	icon,
 	colors: colorsProp,
-	shadowColor = "transparent",
 	borderRadius = 8,
 	loading = false,
 	loadingIndicatorType = "custom", // ✅ デフォルト
@@ -94,14 +91,6 @@ const PrimaryButtonComponent: React.FC<PrimaryButtonProps> = ({
 	const getWrapperStyle = useCallback(
 		({ pressed }: PressableStateCallbackType) => [
 			styles.wrapper,
-			{
-				// 影
-				shadowColor,
-				shadowOffset: { width: 0, height: 0 },
-				shadowOpacity: 0.4,
-				shadowRadius: 32,
-				elevation: 12,
-			},
 			{ borderRadius },
 			pressed && !isDisabled && styles.pressed,
 			isDisabled && styles.disabled,

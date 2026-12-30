@@ -20,7 +20,6 @@ useBlurModal 側と二重掛けになっていた状態（#1350 が IME 系不�
 */
 import React, { useCallback, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
@@ -36,14 +35,13 @@ import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
 import { type Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function ProfileEditScreen() {
 	const { lightImpact } = useHaptics();
 	const { logFrontendEvent } = useLogger();
 	const { locale } = useLocale();
-	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 
 	// #1369 【設計】モーダル時代はマイページ（ProfileTabsLayout）が読み込んだ profile を
@@ -168,7 +166,7 @@ export default function ProfileEditScreen() {
 	}, [logFrontendEvent, retry]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					title={i18n.t("Profile.buttons.editProfile")}
@@ -196,7 +194,7 @@ export default function ProfileEditScreen() {
 					<ProfileEditForm key={user?.id ?? "anonymous"} onSaved={handleSaved} />
 				)}
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -206,6 +204,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: c.surface,
 		},
 		safeArea: {
 			flex: 1,

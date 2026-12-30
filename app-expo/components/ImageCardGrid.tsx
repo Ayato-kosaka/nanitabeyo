@@ -7,7 +7,7 @@ import { useHaptics } from "@/hooks/useHaptics";
 import { useContentWidth } from "@/hooks/useContentWidth";
 import { WIKIMEDIA_HEADERS } from "@/lib/wikimedia";
 import { getCacheKeyForImage } from "@/lib/image";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 
 /* -------------------------------------------------------------------------- */
@@ -40,7 +40,7 @@ export interface ImageCardGridProps<T extends ImageCardItem = ImageCardItem> {
 	onPress?: (item: T) => void;
 	/** オーバーレイ表示内容をレンダリングする関数 */
 	renderOverlay?: (item: T) => ReactNode;
-	/** カード追加スタイル（影の上書きなど） */
+	/** カード追加スタイル */
 	cardStyle?: StyleProp<ViewStyle>;
 	/** FlatList contentContainerStyle 追加・上書き */
 	containerStyle?: StyleProp<ViewStyle>;
@@ -85,7 +85,7 @@ function ImageCardImpl<T extends ImageCardItem>({
 }) {
 	const { lightImpact } = useHaptics();
 	// #1629 カードの地は «画像が出るまでの面» なのでテーマに追従させる
-	//（ダークで白いタイルが並ぶのを止める）。影だけは固定の黒でよい
+	//（ダークで白いタイルが並ぶのを止める）
 	const styles = useThemedStyles(createStyles);
 	// #958 【修正】useWindowDimensions はブラウザウィンドウ実幅を返すため、
 	// CenteredAppShell が収める中央カラム幅とズレてカードがカラムの外へはみ出していた
@@ -200,10 +200,5 @@ const createStyles = (colors: Palette) =>
 			backgroundColor: colors.surfaceMuted,
 			overflow: "hidden",
 			position: "relative",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.1,
-			shadowRadius: 4,
-			elevation: 3,
 		},
 	});

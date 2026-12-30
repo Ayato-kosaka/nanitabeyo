@@ -35,16 +35,15 @@
 */
 import React, { useCallback, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, Linking } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
-import { Card } from "@/components/Card";
+import { Section } from "@/components/Section";
 import { useHasRewards } from "@/features/rewards/hooks/useRewardsApi";
 import { useHasBookings } from "@/features/booking/hooks/useBookingsEntry";
 import { SettingsMenuItem } from "@/features/settings/components/SettingsMenuItem";
 import type { Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ProfileHeader } from "@/features/profile/components/ProfileHeader";
 import { useEnsureOwnProfileLoaded } from "@/features/profile/hooks/useEnsureOwnProfileLoaded";
@@ -66,7 +65,6 @@ import type { DeleteMeResponse } from "@shared/api/v1/res";
 
 export default function ProfileScreen() {
 	// #1509 テーマ切替はこの画面から行う。切替の結果がその場のこの画面に出るよう、画面自体もテーマ対応する
-	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	// #1016 【設計】主要画面(マイページ)にFirebase Performance Monitoringの画面トレースを計装する。
 	useScreenTrace("Profile");
@@ -272,7 +270,7 @@ export default function ProfileScreen() {
 	);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.container} edges={["top"]}>
 				{/* #1131 E2E から「ログアウト行まで送る」ためのスクロール対象。見た目には影響しない。
 				    ログアウト行は最下段のカードにあり、端末によっては初期表示で画面外にいる。
@@ -294,10 +292,10 @@ export default function ProfileScreen() {
 
 					{/*
 					  #2194 【設計】予約は «印を付けたもの» の棚ではなく «これから行く約束» なので、下の 2 つの
-					  ブロック（並びはオーナー指示）へ混ぜず、別のカードで上に置く。予約の無い人には何も出ない。
+					  ブロック（並びはオーナー指示）へ混ぜず、別の区画で上に置く。予約の無い人には何も出ない。
 					*/}
 					{hasBookings || hasRewards ? (
-						<Card style={styles.card}>
+						<Section rows divider>
 							{hasBookings ? (
 								<SettingsMenuItem
 									label={i18n.t("Booking.listTitle")}
@@ -316,7 +314,7 @@ export default function ProfileScreen() {
 									accessibilityRole="link"
 								/>
 							) : null}
-						</Card>
+						</Section>
 					) : null}
 
 					{/*
@@ -325,7 +323,7 @@ export default function ProfileScreen() {
 					  4 つとも «自分が過去に印を付けたもの» の棚で、性質が揃っている。
 					  順番を変えるときはオーナーへ確認すること（見た目の好みではなく指示で決まっている）。
 					*/}
-					<Card style={styles.card}>
+					<Section rows divider>
 						<SettingsMenuItem
 							label={i18n.t("Profile.menu.likedPosts")}
 							onPress={handleNavigateToLiked}
@@ -353,7 +351,7 @@ export default function ProfileScreen() {
 							testID="settings-blocked-dish-categories"
 							accessibilityRole="link"
 						/>
-					</Card>
+					</Section>
 
 					{/*
 					  #1629 【仕様】2 ブロック目の並びもオーナー指示。
@@ -367,7 +365,7 @@ export default function ProfileScreen() {
 					  ⚠️ ログアウトとアカウント削除をこの一覧へ戻さないこと。«押すと戻れない» 行を
 					     閲覧系の行と同じ縦リストに並べない、というのがこのブロックの約束である。
 					*/}
-					<Card style={styles.card}>
+					<Section rows>
 						<SettingsMenuItem
 							label={i18n.t("Settings.about.navigationLabel")}
 							onPress={handleNavigateToAbout}
@@ -411,10 +409,10 @@ export default function ProfileScreen() {
 								accessibilityRole="link"
 							/>
 						)}
-					</Card>
+					</Section>
 				</ScrollView>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -424,6 +422,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: c.surface,
 		},
 		scrollView: {
 			flex: 1,
@@ -435,8 +434,5 @@ const createStyles = (c: Palette) =>
 			paddingVertical: 48,
 			alignItems: "center",
 			justifyContent: "center",
-		},
-		card: {
-			padding: 0,
 		},
 	});

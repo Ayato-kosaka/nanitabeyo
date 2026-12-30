@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { Text, TouchableOpacity, StyleSheet, View } from "react-native";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { router } from "expo-router";
@@ -380,11 +381,6 @@ const createStyles = (c: Palette) =>
 			paddingVertical: 10,
 			borderRadius: 20,
 			gap: 6,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.3,
-			shadowRadius: 4,
-			elevation: 4,
 		},
 		dishCategoryActions: {
 			gap: 12,
@@ -410,9 +406,7 @@ const createStyles = (c: Palette) =>
 			fontSize: 13,
 			fontWeight: "800",
 			textAlign: "center",
-			textShadowColor: "rgba(0, 0, 0, 0.9)",
-			textShadowOffset: { width: 0, height: 1 },
-			textShadowRadius: 3,
+			...mediaTextShadow,
 		},
 		deepDiveChips: {
 			flexDirection: "row",
@@ -453,8 +447,6 @@ const createStyles = (c: Palette) =>
 			fontSize: 13,
 			fontWeight: "800",
 			textAlign: "center",
-			textShadowColor: "rgba(0, 0, 0, 0.7)",
-			textShadowOffset: { width: 0, height: 1 },
-			textShadowRadius: 2,
+			...mediaTextShadow,
 		},
 	});

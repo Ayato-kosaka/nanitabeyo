@@ -6,6 +6,7 @@ import MapView, { type Region } from "@/components/MapView";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { EmptyState } from "@/components/EmptyState";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { AvatarBubbleMarker } from "@/features/mapMarkers";
@@ -447,7 +448,6 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 						label={i18n.t("MyDishes.searchThisArea")}
 						icon={<RotateCw size={16} color={colors.textPrimaryAlt} />}
 						colors={[colors.surface, colors.surface]}
-						shadowColor="transparent"
 						labelStyle={{ color: colors.textPrimaryAlt, fontSize: 14 }}
 						loading={showButtonLoading}
 						loadingIndicatorType="native"
@@ -475,6 +475,7 @@ export function MyDishesMapView({ enabled = true }: { enabled?: boolean } = {}) 
 			{showEmpty && (
 				<View style={styles.emptyOverlay} pointerEvents={error ? "auto" : "none"} testID="my-dishes-map-empty-overlay">
 					<EmptyState
+						variant="overlay"
 						message={emptyMessage}
 						description={emptyDescription}
 						error={error}
@@ -532,12 +533,7 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 			backgroundColor: c.surface,
-			// 影はテーマに依らず黒でよい（ダークでは実質見えない）。正本の FixedColors を使う
-			shadowColor: FixedColors.shadow,
-			shadowOpacity: 0.15,
-			shadowRadius: 6,
-			shadowOffset: { width: 0, height: 2 },
-			elevation: 4,
+			...overlayShadow,
 			zIndex: 100,
 		},
 		topOverlay: {

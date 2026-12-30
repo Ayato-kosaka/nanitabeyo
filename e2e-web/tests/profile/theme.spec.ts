@@ -25,7 +25,7 @@ import { TabBar } from "../../pages/TabBar";
 
 /** #1509 main のライト値（`app-expo/constants/Palette.ts` の light と一致させること） */
 const LIGHT = {
-	surface: "rgb(255, 255, 255)", // #FFFFFF … Card / ヘッダー / タブバー
+	surface: "rgb(255, 255, 255)", // #FFFFFF … 画面の地 / ヘッダー / タブバー
 	textPrimary: "rgb(26, 26, 26)", // #1A1A1A … 見出し・本文
 	appShellBackdrop: "rgb(243, 244, 246)", // #F3F4F6 … web の中央カラムの外側
 	brand: "rgb(240, 85, 55)", // #F05537 … ブランド
@@ -78,15 +78,15 @@ test.describe("表示テーマ（#1509 SET-05）", () => {
 		await settingsPage.gotoTheme();
 
 		await settingsPage.selectTheme("light");
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", LIGHT.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", LIGHT.surface);
 		expect(await computed(appPage, "app-shell-backdrop", "background-color")).toBe(LIGHT.appShellBackdrop);
 
 		await settingsPage.selectTheme("dark");
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", DARK.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", DARK.surface);
 		expect(await computed(appPage, "app-shell-backdrop", "background-color")).toBe(DARK.appShellBackdrop);
 
 		await settingsPage.selectTheme("light");
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", LIGHT.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", LIGHT.surface);
 		expect(await computed(appPage, "app-shell-backdrop", "background-color")).toBe(LIGHT.appShellBackdrop);
 	});
 
@@ -108,7 +108,7 @@ test.describe("表示テーマ（#1509 SET-05）", () => {
 		await expect(settingsPage.themeSelector).toBeVisible();
 
 		await expect(settingsPage.themeOptionCheck("dark")).toBeVisible();
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", DARK.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", DARK.surface);
 	});
 
 	// ─ テストケース: システム追従は OS のスキームに従う ─
@@ -123,10 +123,10 @@ test.describe("表示テーマ（#1509 SET-05）", () => {
 		await settingsPage.gotoTheme();
 
 		await expect(settingsPage.themeOptionCheck("system")).toBeVisible();
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", DARK.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", DARK.surface);
 
 		await appPage.emulateMedia({ colorScheme: "light" });
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", LIGHT.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", LIGHT.surface);
 	});
 
 	// ─ テストケース: 明示的なライトは OS のダークより優先される ─
@@ -141,7 +141,7 @@ test.describe("表示テーマ（#1509 SET-05）", () => {
 		await settingsPage.gotoTheme();
 
 		await settingsPage.selectTheme("light");
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", LIGHT.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", LIGHT.surface);
 		expect(await computed(appPage, "app-shell-backdrop", "background-color")).toBe(LIGHT.appShellBackdrop);
 	});
 
@@ -207,7 +207,7 @@ test.describe("表示テーマ（#1509 SET-05）", () => {
 		// #1629 3 択は «端末設定 → 表示テーマ» の先へ移った（マイページにも端末設定にも無い）
 		await settingsPage.gotoTheme();
 		await settingsPage.selectTheme("dark");
-		await expect(settingsPage.themeCardSurface).toHaveCSS("background-color", DARK.surface);
+		await expect(settingsPage.themeSurface).toHaveCSS("background-color", DARK.surface);
 
 		/** 今表示されている画面を axe に掛け、critical / serious が無いことを見る */
 		const auditCurrentScreen = async (label: string) => {

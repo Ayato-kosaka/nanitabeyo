@@ -981,7 +981,6 @@ export default function SearchScreen() {
 							: [colors.ctaBackgroundDisabled, colors.ctaBackgroundDisabled]
 					}
 					labelStyle={{ color: isSearchReady ? colors.ctaLabel : colors.ctaLabelDisabled }}
-					shadowColor={FixedColors.ctaShadow}
 					icon={<Search size={20} color={isSearchReady ? colors.ctaLabel : colors.ctaLabelDisabled} />}
 					style={styles.searchFab}
 				/>
@@ -1027,7 +1026,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.background,
+			backgroundColor: c.surface,
 		},
 		scrollView: {
 			flex: 1,

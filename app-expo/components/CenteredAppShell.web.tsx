@@ -1,11 +1,11 @@
 import { ReactNode } from "react";
 import { View, StyleSheet } from "react-native";
 import { CONTENT_MAX_WIDTH } from "@/constants/layout";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 
 /**
- * #958 【設計】walica.jp のように、web の広い画面ではアプリ全体(タブバー含む)を
+ * #958 【設計】web の広い画面ではアプリ全体(タブバー含む)を
  * 左右マージン付きの中央カラムへ収める。
  *
  * 設置位置が重要: `app/[locale]/_layout.tsx` で SnackbarProvider/DialogProvider/
@@ -43,12 +43,5 @@ const createStyles = (c: Palette) =>
 			flex: 1,
 			width: "100%",
 			maxWidth: CONTENT_MAX_WIDTH,
-			// #958 【UI】カラムと余白の境界を分かりやすくする控えめな影(walica.jp を参考)
-			// #1509 影はテーマ非追従（`#000` と `#000000` は同一色）
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.06,
-			shadowRadius: 24,
-			elevation: 2,
 		},
 	});

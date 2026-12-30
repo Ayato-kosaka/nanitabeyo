@@ -333,7 +333,7 @@ export default function ConfirmRestaurantScreen() {
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		container: { flex: 1, backgroundColor: colors.background },
+		container: { flex: 1, backgroundColor: colors.surface },
 		loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
 		scroll: { flex: 1 },
 		scrollContent: { padding: 16, paddingBottom: 24 },
@@ -341,10 +341,9 @@ const createStyles = (colors: Palette) =>
 		label: { color: colors.textPrimary, fontSize: 14, fontWeight: "600", marginBottom: 6 },
 		hint: { color: colors.textSecondary, fontSize: 12, marginBottom: 8 },
 		input: {
-			backgroundColor: colors.surfaceSubtle,
-			borderRadius: 10,
-			borderWidth: StyleSheet.hairlineWidth,
-			borderColor: colors.border,
+			borderRadius: 8,
+			borderWidth: 1,
+			borderColor: colors.trackMuted,
 			color: colors.textPrimary,
 			fontSize: 16,
 			paddingHorizontal: 12,
@@ -366,6 +365,6 @@ const createStyles = (colors: Palette) =>
 			padding: 16,
 			borderTopWidth: StyleSheet.hairlineWidth,
 			borderTopColor: colors.border,
-			backgroundColor: colors.background,
+			backgroundColor: colors.surface,
 		},
 	});
