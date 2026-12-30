@@ -302,7 +302,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		safeArea: {
 			flex: 1,
-			backgroundColor: c.surfaceFaint,
+			backgroundColor: c.surface,
 		},
 		// #1358 inset を当てる本文ラッパー。完了レイヤーを外枠直下の全面に敷くために外枠から分離している
 		body: {
@@ -338,7 +338,7 @@ const createStyles = (c: Palette) =>
 			justifyContent: "center",
 			gap: 12,
 			padding: 24,
-			backgroundColor: c.surfaceFaint,
+			backgroundColor: c.surface,
 		},
 		completionContent: {
 			padding: 20,

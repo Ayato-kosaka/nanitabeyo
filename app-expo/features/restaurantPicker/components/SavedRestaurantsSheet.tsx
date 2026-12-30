@@ -7,6 +7,7 @@ import { Carousel, type CarouselRef } from "react-native-reanimated-carousel";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import i18n from "@/lib/i18n";
 import type { QueryMeSavedRestaurantsResponse } from "@shared/api/v1/res";
+import { RowDivider } from "@/components/Section";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -400,13 +401,16 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 									contentContainerStyle={styles.listContent}
 									showsVerticalScrollIndicator={false}
 									nestedScrollEnabled>
-									{savedRestaurants.map((item) => (
-										<View key={item.restaurant.id} style={[styles.listItemContainer, widthMetrics.listItemContainer]}>
-											<SavedRestaurantRow
-												item={item}
-												onPress={() => onRestaurantCardPress(item)}
-												onReview={showReviewButton ? () => onRestaurantReviewPress(item) : undefined}
-											/>
+									{savedRestaurants.map((item, index) => (
+										<View key={item.restaurant.id} style={widthMetrics.listItemContainer}>
+											{index > 0 && <RowDivider />}
+											<View style={styles.listItemContainer}>
+												<SavedRestaurantRow
+													item={item}
+													onPress={() => onRestaurantCardPress(item)}
+													onReview={showReviewButton ? () => onRestaurantReviewPress(item) : undefined}
+												/>
+											</View>
 										</View>
 									))}
 									<View style={{ height: 60 }} />
@@ -546,8 +550,6 @@ const createStyles = (c: Palette) =>
 		listItemContainer: {
 			paddingHorizontal: 16,
 			paddingVertical: 12,
-			borderBottomWidth: 1,
-			borderBottomColor: c.borderMuted,
 		},
 		savedRestaurantRow: {
 			flexDirection: "row",

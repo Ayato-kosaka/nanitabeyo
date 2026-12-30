@@ -595,7 +595,6 @@ const createStyles = (c: Palette) =>
 		resultItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingHorizontal: 4,
 			paddingVertical: 12,
 			borderBottomWidth: 1,
 			borderBottomColor: c.borderMuted,

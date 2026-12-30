@@ -2,6 +2,7 @@ import type { PublicCoupon, ReservationCoupon } from "@shared/contracts/coupons"
 import { TicketPercent } from "lucide-react-native";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { RowDivider } from "@/components/Section";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { ChoiceRow } from "@/features/booking/components/ChoiceRow";
@@ -11,7 +12,7 @@ import { useBookingFormat } from "@/features/booking/lib/format";
 import { localeTextProps } from "@/features/restaurant/lib/writingDirection";
 import i18n from "@/lib/i18n";
 
-/** クーポン 1 枚。店のページと予約の確認で同じものを使う */
+/** クーポン 1 枚。上の罫線から下が 1 枚分。店のページと予約の確認で同じものを使う */
 export function CouponCard({ coupon }: { coupon: Omit<PublicCoupon, "id"> }) {
 	const styles = useThemedStyles(createStyles);
 	const { colors } = useAppTheme();
@@ -56,7 +57,7 @@ export function CouponPicker({
 					onPress={() => onCoupon(null)}
 					testID="booking-coupon-none"
 				/>
-				{coupons.map((coupon) => {
+				{coupons.map((coupon, index) => {
 					const { benefit, conditions } = couponText(coupon, format);
 					return (
 						<ChoiceRow
@@ -65,6 +66,7 @@ export function CouponPicker({
 							note={benefit}
 							description={conditions.join("\n")}
 							isSelected={couponId === coupon.id}
+							isLast={index === coupons.length - 1}
 							onPress={() => onCoupon(coupon.id)}
 							testID={`booking-coupon-${coupon.id}`}
 						/>
@@ -85,6 +87,7 @@ export function AttachedCoupon({ coupon }: ReservationCoupon) {
 	return (
 		<Block title={i18n.t(state === "used" ? "Booking.coupon.used" : "Booking.coupon.attached")} testID="booking-coupon">
 			<CouponCard coupon={coupon} />
+			<RowDivider inset={false} />
 			{note ? <Text {...localeTextProps(i18n.locale, styles.note)}>{i18n.t(`Booking.coupon.${note}`)}</Text> : null}
 		</Block>
 	);
@@ -96,10 +99,10 @@ const createStyles = (c: Palette) =>
 			flexDirection: "row",
 			alignItems: "flex-start",
 			gap: 12,
-			padding: 14,
-			borderRadius: 12,
-			borderWidth: 1,
-			borderColor: c.borderNeutral,
+			paddingTop: 12,
+			paddingBottom: 2,
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		text: { flex: 1, gap: 3 },
 		title: { fontSize: 15, lineHeight: 22, fontWeight: "700", color: c.textPrimaryAlt },

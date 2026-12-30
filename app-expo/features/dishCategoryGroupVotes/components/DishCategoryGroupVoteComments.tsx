@@ -4,8 +4,10 @@
  *
  * コメントは参加者単位の1件なので、候補ごとのコメントとは分けて扱う。
  */
+import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { DishCategoryGroupVoteDetailResponse } from "@shared/api/v1/res";
+import { RowDivider, Section } from "@/components/Section";
 import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import i18n from "@/lib/i18n";
@@ -20,36 +22,31 @@ export function DishCategoryGroupVoteComments({ participants }: Props) {
 	if (commenters.length === 0) return null;
 
 	return (
-		<View style={styles.container}>
-			<Text style={styles.sectionTitle}>{i18n.t("DishCategoryGroupVotes.commentsTitle")}</Text>
-			{commenters.map((participant) => (
-				<View key={participant.id} style={styles.commentRow}>
-					<Text style={styles.name}>{participant.displayName}</Text>
-					<Text style={styles.comment}>{participant.comment!}</Text>
-				</View>
+		<Section title={i18n.t("DishCategoryGroupVotes.commentsTitle")} rows style={styles.container}>
+			{commenters.map((participant, index) => (
+				<Fragment key={participant.id}>
+					{index > 0 ? <RowDivider /> : null}
+					<View style={styles.commentRow}>
+						<Text style={styles.name}>{participant.displayName}</Text>
+						<Text style={styles.comment}>{participant.comment!}</Text>
+					</View>
+				</Fragment>
 			))}
-		</View>
+		</Section>
 	);
 }
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
+		// 候補の一覧とは別の区画なので、幅いっぱいの罫線で分ける
 		container: {
-			gap: 10,
-			paddingHorizontal: 16,
-			paddingVertical: 18,
-		},
-		sectionTitle: {
-			fontSize: 16,
-			fontWeight: "800",
-			color: c.textPrimaryAlt,
+			marginTop: 8,
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		commentRow: {
-			padding: 12,
-			borderRadius: 8,
-			backgroundColor: c.surface,
-			borderWidth: StyleSheet.hairlineWidth,
-			borderColor: c.borderMuted,
+			paddingHorizontal: 16,
+			paddingVertical: 12,
 		},
 		name: {
 			fontSize: 13,

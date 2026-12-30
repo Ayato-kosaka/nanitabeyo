@@ -5,6 +5,7 @@ import { router } from "expo-router";
 
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { RowDivider } from "@/components/Section";
 import { EmptyState } from "@/components/EmptyState";
 import i18n from "@/lib/i18n";
 import { asApiList } from "@/lib/apiList";
@@ -269,6 +270,7 @@ export default function BlockedDishCategoriesScreen() {
 							data={categories}
 							keyExtractor={keyExtractor}
 							renderItem={renderItem}
+							ItemSeparatorComponent={RowDivider}
 							ListEmptyComponent={renderEmpty}
 							ListFooterComponent={renderFooter}
 							onEndReached={handleLoadMore}
@@ -329,8 +331,6 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			paddingHorizontal: 16,
 			paddingVertical: 12,
-			borderBottomWidth: 1,
-			borderBottomColor: c.borderMuted,
 		},
 		categoryImage: {
 			width: 48,

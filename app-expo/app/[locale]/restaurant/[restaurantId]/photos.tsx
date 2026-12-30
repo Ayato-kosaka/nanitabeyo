@@ -1,4 +1,3 @@
-import type { PublicPhoto } from "@shared/contracts/menus";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import React, { useMemo } from "react";
@@ -19,10 +18,8 @@ import i18n from "@/lib/i18n";
 
 const CAPTION = 44;
 const MAX_WIDTH = 720;
-/** 縦長の写真が 1 枚で画面を占めないように、縦横比の下限を持つ */
-const ratioOf = ({ width, height }: PublicPhoto) => (width && height ? Math.max(width / height, 0.8) : 4 / 3);
 
-/** #2194 店が公開した写真の全部。1 枚ずつ横いっぱいに並べ、縦に流して見る */
+/** #2194 店が公開した写真の全部。1 枚ずつ縦長（3:4）で横いっぱいに並べ、縦に流して見る */
 export default function RestaurantPhotosScreen() {
 	const styles = useThemedStyles(createStyles);
 	const insets = useSafeAreaInsets();
@@ -35,7 +32,8 @@ export default function RestaurantPhotosScreen() {
 	useAndroidHardwareBack(leave);
 
 	const photos = useMemo(() => (data ? [data.cover, ...data.photos].filter((photo) => photo !== null) : []), [data]);
-	const heights = photos.map((photo) => Math.round(width / ratioOf(photo)) + CAPTION);
+	const photoHeight = Math.round((width * 4) / 3);
+	const rowHeight = photoHeight + CAPTION;
 	const first = Math.min(Math.max(Number(initialIndex) || 0, 0), Math.max(photos.length - 1, 0));
 	return (
 		<View style={styles.screen}>
@@ -49,18 +47,14 @@ export default function RestaurantPhotosScreen() {
 					data={photos}
 					keyExtractor={({ id }) => id}
 					initialScrollIndex={first}
-					getItemLayout={(_, index) => ({
-						length: heights[index]!,
-						offset: heights.slice(0, index).reduce((sum, height) => sum + height, 0),
-						index,
-					})}
+					getItemLayout={(_, index) => ({ length: rowHeight, offset: rowHeight * index, index })}
 					contentContainerStyle={{ width, alignSelf: "center", paddingBottom: insets.bottom + 32 }}
 					testID="restaurant-photos-list"
 					renderItem={({ item, index }) => (
-						<View style={{ height: heights[index] }}>
+						<View style={{ height: rowHeight }}>
 							<Image
 								source={{ uri: item.image.mediumUrl }}
-								style={[styles.photo, { height: heights[index]! - CAPTION }]}
+								style={[styles.photo, { height: photoHeight }]}
 								contentFit="cover"
 								contentPosition={{ left: `${item.image.focal.x}%`, top: `${item.image.focal.y}%` }}
 								cachePolicy="memory-disk"
@@ -77,8 +71,8 @@ export default function RestaurantPhotosScreen() {
 				/>
 			) : isLoading ? (
 				<View style={styles.loading} accessibilityLabel={i18n.t("Booking.loading")}>
-					<SkeletonShimmer width={width} height={Math.round((width * 3) / 4)} borderRadius={0} />
-					<SkeletonShimmer width={width} height={Math.round((width * 3) / 4)} borderRadius={0} />
+					<SkeletonShimmer width={width} height={photoHeight} borderRadius={0} />
+					<SkeletonShimmer width={width} height={photoHeight} borderRadius={0} />
 				</View>
 			) : (
 				<View style={styles.center}>

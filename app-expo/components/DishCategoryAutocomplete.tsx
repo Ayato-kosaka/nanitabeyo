@@ -369,7 +369,6 @@ const createStyles = (c: Palette) =>
 		suggestionItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingHorizontal: 4,
 			paddingVertical: 16,
 			borderBottomWidth: 1,
 			borderBottomColor: c.borderMuted,

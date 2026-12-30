@@ -1,15 +1,16 @@
 import type { GuestCreateResult } from "@shared/contracts/guestBooking";
 import { CalendarCheck } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { Fragment, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EmptyState } from "@/components/EmptyState";
+import { RowDivider } from "@/components/Section";
 import { SkeletonShimmer } from "@/components/SkeletonShimmer";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { BookingRow } from "@/features/booking/components/BookingRow";
 import { Block, Notice } from "@/features/booking/components/parts";
-import { WaitCard } from "@/features/booking/components/WaitCard";
+import { WaitRow } from "@/features/booking/components/WaitRow";
 import type { BookingApi } from "@/features/booking/hooks/useBookingApi";
 import { useMyBookings } from "@/features/booking/hooks/useMyBookings";
 import { bookingProblem } from "@/features/booking/lib/problem";
@@ -85,23 +86,30 @@ export function MyBookings({
 			{error ? <Notice>{i18n.t("Booking.listStale")}</Notice> : null}
 			{waits.length > 0 ? (
 				<Block title={i18n.t("Booking.listWaiting")}>
-					{waits.map((wait) => (
-						<WaitCard
-							key={wait.id}
-							api={api}
-							wait={wait}
-							round={round}
-							onAccepted={onAccepted}
-							onGone={() => removeWait(wait.id)}
-						/>
-					))}
+					<View>
+						{waits.map((wait, index) => (
+							<Fragment key={wait.id}>
+								{index > 0 ? <RowDivider inset={false} /> : null}
+								<WaitRow
+									api={api}
+									wait={wait}
+									round={round}
+									onAccepted={onAccepted}
+									onGone={() => removeWait(wait.id)}
+								/>
+							</Fragment>
+						))}
+					</View>
 				</Block>
 			) : null}
 			{coming.length > 0 ? (
 				<Block title={i18n.t("Booking.listComing")}>
 					<View>
-						{coming.map((item) => (
-							<BookingRow key={item.id} booking={item} onPress={() => onOpen(item.id)} />
+						{coming.map((item, index) => (
+							<Fragment key={item.id}>
+								{index > 0 ? <RowDivider inset={false} /> : null}
+								<BookingRow booking={item} onPress={() => onOpen(item.id)} />
+							</Fragment>
 						))}
 					</View>
 				</Block>
@@ -109,8 +117,11 @@ export function MyBookings({
 			{past.length > 0 ? (
 				<Block title={i18n.t("Booking.listPast")}>
 					<View>
-						{past.map((item) => (
-							<BookingRow key={item.id} booking={item} onPress={() => onOpen(item.id)} />
+						{past.map((item, index) => (
+							<Fragment key={item.id}>
+								{index > 0 ? <RowDivider inset={false} /> : null}
+								<BookingRow booking={item} onPress={() => onOpen(item.id)} />
+							</Fragment>
 						))}
 					</View>
 				</Block>

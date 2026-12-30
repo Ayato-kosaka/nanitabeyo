@@ -4,9 +4,11 @@
  *
  * 削除済み候補は API から受け取ってもこの一覧では落とし、説明画面に混ぜない。
  */
+import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 import type { DishCategoryGroupVoteCandidate } from "@shared/api/v1/res";
-import { DishCategoryGroupVoteCandidateCard } from "./DishCategoryGroupVoteCandidateCard";
+import { RowDivider } from "@/components/Section";
+import { DishCategoryGroupVoteCandidateRow } from "./DishCategoryGroupVoteCandidateRow";
 
 type Props = {
 	candidates: DishCategoryGroupVoteCandidate[];
@@ -43,17 +45,19 @@ export function DishCategoryGroupVoteCandidateList({
 
 	return (
 		<View style={styles.container}>
-			{visibleCandidates.map((candidate) => (
-				<DishCategoryGroupVoteCandidateCard
-					key={candidate.id}
-					candidate={candidate}
-					isHost={isHost}
-					hasVotes={hasVotes}
-					isDishMediaLoading={loadingCandidateId === candidate.id}
-					onPressCandidate={onPressCandidate}
-					onPressDishMedia={onPressDishMedia}
-					onDeleteCandidate={onDeleteCandidate}
-				/>
+			{visibleCandidates.map((candidate, index) => (
+				<Fragment key={candidate.id}>
+					{index > 0 ? <RowDivider /> : null}
+					<DishCategoryGroupVoteCandidateRow
+						candidate={candidate}
+						isHost={isHost}
+						hasVotes={hasVotes}
+						isDishMediaLoading={loadingCandidateId === candidate.id}
+						onPressCandidate={onPressCandidate}
+						onPressDishMedia={onPressDishMedia}
+						onDeleteCandidate={onDeleteCandidate}
+					/>
+				</Fragment>
 			))}
 		</View>
 	);
@@ -61,8 +65,6 @@ export function DishCategoryGroupVoteCandidateList({
 
 const styles = StyleSheet.create({
 	container: {
-		gap: 8,
-		paddingHorizontal: 16,
-		paddingTop: 16,
+		paddingTop: 8,
 	},
 });

@@ -9,6 +9,7 @@ import { Eye, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react-native";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { DishCategoryGroupVoteCandidate } from "@shared/api/v1/res";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { RowDivider } from "@/components/Section";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import i18n from "@/lib/i18n";
@@ -58,7 +59,7 @@ export function DishCategoryGroupVoteCandidateDetailModal({
 
 				<View style={styles.breakdown}>
 					<VoteBreakdownRow icon="like" count={candidate.likeCount} names={likeVotes.map((vote) => vote.displayName)} />
-					<View style={styles.divider} />
+					<RowDivider inset={false} />
 					<VoteBreakdownRow
 						icon="dislike"
 						count={candidate.dislikeCount}
@@ -179,14 +180,11 @@ const createStyles = (c: Palette) =>
 		breakdown: {
 			marginTop: 18,
 			marginHorizontal: 18,
-			borderRadius: 16,
-			backgroundColor: c.surfaceFaint,
-			borderWidth: StyleSheet.hairlineWidth,
-			borderColor: c.borderMuted,
-			overflow: "hidden",
+			borderTopWidth: 1,
+			borderTopColor: c.borderMuted,
 		},
 		voteRow: {
-			padding: 14,
+			paddingVertical: 14,
 			gap: 8,
 		},
 		voteHeader: {
@@ -204,10 +202,6 @@ const createStyles = (c: Palette) =>
 			lineHeight: 20,
 			fontWeight: "600",
 			color: c.textSecondary,
-		},
-		divider: {
-			height: StyleSheet.hairlineWidth,
-			backgroundColor: c.borderMuted,
 		},
 		viewRestaurantsButton: {
 			marginTop: 18,

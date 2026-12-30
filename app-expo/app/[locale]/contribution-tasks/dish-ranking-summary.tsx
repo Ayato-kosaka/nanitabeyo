@@ -30,6 +30,7 @@ import { useLegacyBlurModal } from "@/features/contributionTasks/legacyBlurModal
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useLogger } from "@/hooks/useLogger";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { RowDivider } from "@/components/Section";
 import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
@@ -551,6 +552,7 @@ export default function DishRankingSummaryScreen() {
 					data={currentRankingItems}
 					keyExtractor={(item) => item.qid}
 					renderItem={renderRankingItem}
+					ItemSeparatorComponent={RowDivider}
 					// 右下固定ボタンに隠れないよう下に余白を追加
 					contentContainerStyle={[styles.listContent, { paddingBottom: 16 + FLOATING_BUTTON_HEIGHT + insets.bottom }]}
 					showsVerticalScrollIndicator={false}
@@ -809,8 +811,6 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			paddingHorizontal: 16,
 			paddingVertical: 12,
-			borderBottomWidth: 1,
-			borderBottomColor: c.borderMuted,
 		},
 		rankNumber: {
 			width: 32,

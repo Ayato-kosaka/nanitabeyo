@@ -27,10 +27,13 @@ export function Section({ title, rows = false, divider = false, style, children,
 	);
 }
 
-/** 行と行の間の罫線。左右を 16 空け、区画の罫線（幅いっぱい）と区別する */
-export function RowDivider() {
+/**
+ * 行と行の間の罫線。左右を 16 空け、区画の罫線（幅いっぱい）と区別する。最後の行の下には置かない。
+ * 親が左右の余白を持つ並びでは `inset={false}` にする。
+ */
+export function RowDivider({ inset = true }: { inset?: boolean }) {
 	const styles = useThemedStyles(createStyles);
-	return <View style={styles.rowDivider} />;
+	return <View style={[styles.rowDivider, inset && styles.rowDividerInset]} />;
 }
 
 const createStyles = (c: Palette) =>
@@ -62,7 +65,9 @@ const createStyles = (c: Palette) =>
 		},
 		rowDivider: {
 			height: 1,
-			marginHorizontal: 16,
 			backgroundColor: c.borderMuted,
+		},
+		rowDividerInset: {
+			marginHorizontal: 16,
 		},
 	});
