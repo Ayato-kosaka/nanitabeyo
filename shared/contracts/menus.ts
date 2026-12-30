@@ -1,45 +1,49 @@
 /**
- * #2197 メニュー（店向け）と、店のページに出す読み取り（一般向け）の入出力。
+ * #2197 / #2246 店舗が登録する料理（店舗向け）と、お知らせ・写真などの一般向けの入出力。
  *
  * 【設計】
- * - 品の直しは 1 件でも 200 件でも `PATCH menu-items` の 1 つ。まとめて直す・元に戻す・取り込みの直しが同じ道を通る。
- * - 売り切れだけは別の口（`menu-items/stock`）。スタッフの権限で押せて、品の版（lockNo）を進めない
- *   （店長が値段を直している間に売り切れを押しても、店長の保存が «ほかの人が先に直した» にならない）。
- * - メニューの丸ごとを 1 回で返す。品 200 の店でも、開いた後の並べ替え・検索・まとめ直しに通信を待たせない。
+ * - 登録の単位は «料理» だけ。見出しは表示の区切りで、公開の状態を持たない。一般向けの «この店の料理» は dishes.ts。
+ * - 料理の変更は 1 件でも 200 件でも `PATCH menu-items` の 1 つ。一括の公開・非公開・掲載期間・価格の変更、
+ *   直後の取り消し、取り込みの修正は、すべて同じ処理を通る。1 件でも失敗すれば、全件を変更しない。
+ * - 売り切れだけは別のエンドポイント（`menu-items/stock`）とする。スタッフの権限で操作でき、料理の版（lockNo）を
+ *   進めない（店長が価格を編集している間に売り切れを設定しても、店長の保存を拒否しない）。
+ * - 料理の全件を 1 回で返す。料理が 200 品の店舗でも、並べ替え・検索・一括変更のたびに通信を待たせない。
  */
 import { z } from "zod";
 import { ALLERGEN_WORDS } from "../domain/import/allergens";
 import {
 	ALLERGEN_STATUSES,
-	MENU_KINDS,
 	MENU_LABELS,
-	MAX_MENU_PHOTOS,
+	MAX_MENU_MEDIA,
+	MAX_MENU_VIDEOS,
 	MENU_LANGUAGES,
+	SERVING_SLOTS,
 	STOCK_STATES,
 	type MenuItem,
-	type MenuKind,
 	type MenuSection,
-	type MenuStatus,
-	type PublicMenu,
 	type StockState,
 	type TaxToday,
 	type Translations,
 } from "../domain/menu";
 import type { StoreImage } from "../domain/storeImage";
 import type { PhotoKind } from "./storeMedia";
-import { dateSchema, idSchema, instantMsSchema, optionalTextSchema, textSchema } from "./common";
+import { dateSchema, idSchema, optionalTextSchema, pageInput, type Page, textSchema } from "./common";
+import type { GuestPost } from "./storeVideos";
 
-/** 1 回で送れる品の数。まとめ直し・貼り付け・取り込みに共通 */
+/** 1 回で送れる料理の数。一括変更・貼り付け・取り込みに共通 */
 export const MAX_ITEMS_PER_REQUEST = 500;
-/** 1 店のメニューの数（消したものを除く） */
-export const MAX_MENUS = 50;
+/** 1 店舗の料理と見出しの数（削除したものを除く） */
+export const MAX_MENU_ITEMS = 1000;
+export const MAX_MENU_SECTIONS = 200;
 
 const allergenCodes = ALLERGEN_WORDS.map((word) => word.code) as [string, ...string[]];
 const lockNoSchema = z.number().int().min(0);
-/** 1,000 万円まで。桁を間違えた値を止める */
+/** 1,000 万円まで。桁を誤った値を拒否する */
 const amountSchema = z.number().int().min(0).max(9_999_999).nullable();
 const minuteSchema = z.number().int().min(0).max(2160).nullable();
 const isUnique = (values: readonly unknown[]) => new Set(values).size === values.length;
+/** 並べ替え。表示する順の ID */
+export const orderInput = z.object({ ids: z.array(idSchema).min(1).max(200).refine(isUnique, "duplicated") });
 
 export const translationsSchema = z
 	.object(
@@ -58,7 +62,7 @@ export const translationsSchema = z
 		),
 	)
 	.strict()
-	// 空の欄は持たない。«英語なし» を «英語が空» と区別しない
+	// 空の欄は保存しない。«英語なし» と «英語が空» を区別しない
 	.transform((value) => {
 		const kept: Translations = {};
 		for (const language of MENU_LANGUAGES) {
@@ -73,115 +77,59 @@ export const translationsSchema = z
 		return kept;
 	});
 
-// ==== メニュー ====
+// ==== 料理の一覧 ====
 
-export type MenuSummary = {
-	id: string;
-	kind: MenuKind;
-	name: string;
-	description: string | null;
-	translations: Translations;
-	status: MenuStatus;
-	/** 公開の予約の時刻 */
-	publishAtMs: number | null;
-	/** 最後に公開した時刻。一度も出していなければ null */
-	lastPublishedMs: number | null;
-	validFrom: string | null;
-	validUntil: string | null;
-	itemCount: number;
-	soldOutCount: number;
-	/** 値段も «時価» などの言葉も無い品 */
-	unpricedCount: number;
-	/** アレルギーをまだ確かめていない品 */
-	allergenUncheckedCount: number;
-	/** 料理カテゴリーが未設定の、表示する品目。1 件でもあると公開できない */
-	uncategorizedCount: number;
-	updatedMs: number;
-	lockNo: number;
-};
-/** `GET menus` */
-export type MenuList = {
-	menus: readonly MenuSummary[];
-	/** 店舗認証が済んでいて、公開できるか */
-	canPublish: boolean;
-	/** 店のページとまだ結び付いていない店（練習用・申請中）。メニューを作れない */
-	isLinked: boolean;
-};
-/** `GET menus/:menuId`。並びは区分・品とも出す順 */
-export type MenuDetail = {
-	menu: MenuSummary;
+/** `GET menu-items`。見出し・料理とも表示する順 */
+export type MenuCatalog = {
 	sections: readonly MenuSection[];
 	items: readonly MenuItem[];
-	/** きょうの税率。«お客さんの見え方» を画面で作るのに使う */
+	/** 今日の税率。«お客様への表示» を画面で作るのに使う */
 	tax: TaxToday;
-	/** 店のいまの営業日 */
+	/** 店舗のいまの営業日 */
 	serviceDate: string;
+	/** 店舗認証が完了しているか。完了までは、公開中の料理もお客様に表示しない */
 	canPublish: boolean;
-	/** 同じ種類で、いま出ているメニュー（公開すると下がる） */
-	replaces: { id: string; name: string } | null;
+	/** 店舗のページと結び付いていない店舗（練習用・申請中）では、料理を登録できない */
+	isLinked: boolean;
 };
 
-const menuFields = {
-	name: textSchema(100),
-	kind: z.enum(MENU_KINDS),
-	description: optionalTextSchema(1000),
-	validFrom: dateSchema.nullable(),
-	validUntil: dateSchema.nullable(),
-	translations: translationsSchema,
-};
-export const createMenuInput = z.object({
-	/** 画面が決める。送り直しても 2 つできない */
-	id: idSchema,
-	name: menuFields.name,
-	kind: menuFields.kind,
-	/** 最初から作っておく区分 */
-	sections: z.array(textSchema(100)).max(50).default([]),
-});
-export type CreateMenuInput = z.input<typeof createMenuInput>;
-/** `POST menus/:menuId/copy`。出しているメニューを «下書きで直す» ときと、写して作るとき */
-export const copyMenuInput = z.object({ id: idSchema, name: menuFields.name.optional() });
-export const updateMenuInput = z.object(menuFields).partial().extend({ lockNo: lockNoSchema });
-export type UpdateMenuInput = z.input<typeof updateMenuInput>;
-/** `POST menus/:menuId/publish`。publishAtMs を付けると、その時刻に公開する */
-export const publishMenuInput = z.object({ publishAtMs: instantMsSchema.nullish() });
-export type PublishMenuResult = {
-	menu: MenuSummary;
-	/** 代わりに下がったメニュー */
-	replaced: readonly { id: string; name: string }[];
-};
-export const deletedInput = z.object({ isDeleted: z.boolean() });
-export const orderInput = z.object({ ids: z.array(idSchema).min(1).max(200).refine(isUnique, "duplicated") });
+// ==== 見出し ====
 
-// ==== 区分 ====
-
+/** `POST menu-sections`。id は画面が決める。再送しても 2 件にならない。同じ名前は登録できない（SECTION_NAME_TAKEN） */
 export const createSectionInput = z.object({ id: idSchema, name: textSchema(100) });
+/** `PATCH menu-sections/:sectionId` */
 export const updateSectionInput = z.object({ name: textSchema(100), translations: translationsSchema }).partial();
-/** `PUT menus/:menuId/layout`。並べ替えと、品を別の区分へ動かす操作。送ったものの並びだけが変わる */
+/** `PUT menu-items/layout`。並べ替えと、料理を別の見出しへ移す操作。送ったものの並びだけが変わる */
 export const layoutInput = z.object({
-	sectionIds: z.array(idSchema).max(200).refine(isUnique, "duplicated").optional(),
+	sectionIds: z.array(idSchema).max(MAX_MENU_SECTIONS).refine(isUnique, "duplicated").optional(),
 	groups: z
-		.array(z.object({ sectionId: idSchema.nullable(), itemIds: z.array(idSchema).max(1000) }))
-		.max(201)
+		.array(z.object({ sectionId: idSchema.nullable(), itemIds: z.array(idSchema).max(MAX_MENU_ITEMS) }))
+		.max(MAX_MENU_SECTIONS + 1)
 		.refine((groups) => isUnique(groups.flatMap((group) => group.itemIds)), "duplicated")
 		.optional(),
 });
 export type LayoutInput = z.input<typeof layoutInput>;
 
-// ==== 品 ====
+// ==== 料理 ====
 
 const optionSchema = z.object({
 	kind: z.enum(["size", "addition"]),
 	name: textSchema(50),
 	priceDelta: z.number().int().min(-9_999_999).max(9_999_999),
 });
-/** 登録済みの写真か、`POST media/menu-photos` が返した uploadPath */
-const menuPhotoSchema = z.union([
+const uploadPathSchema = z.string().max(300);
+/**
+ * 登録済みの写真・動画（id）、`POST media/menu-photos` が返した写真（uploadPath）、
+ * `POST media/menu-videos` で送信した動画（videoPath）と表紙の画像（uploadPath）のいずれか
+ */
+const menuMediaSchema = z.union([
 	z.object({ id: idSchema }).strict(),
-	z.object({ uploadPath: z.string().max(300) }).strict(),
+	z.object({ videoPath: uploadPathSchema, uploadPath: uploadPathSchema }).strict(),
+	z.object({ uploadPath: uploadPathSchema }).strict(),
 ]);
-export type MenuPhotoInput = z.output<typeof menuPhotoSchema>;
-const isUniquePhoto = (photos: readonly MenuPhotoInput[]) =>
-	isUnique(photos.map((photo) => ("id" in photo ? photo.id : photo.uploadPath)));
+export type MenuMediaInput = z.output<typeof menuMediaSchema>;
+const isUniqueMedia = (media: readonly MenuMediaInput[]) =>
+	isUnique(media.map((one) => ("id" in one ? one.id : "videoPath" in one ? one.videoPath : one.uploadPath)));
 const itemFields = z.object({
 	sectionId: idSchema.nullable(),
 	name: textSchema(100),
@@ -192,14 +140,24 @@ const itemFields = z.object({
 	priceIncludesTax: z.boolean(),
 	isAlcohol: z.boolean(),
 	priceNote: optionalTextSchema(50),
-	/** 表示順に並べた全部。送らなかった写真は外れる */
-	photos: z.array(menuPhotoSchema).max(MAX_MENU_PHOTOS).refine(isUniquePhoto, "duplicated"),
+	/** 写真と動画の全件を、表示する順に並べる。送らなかったものは外れる */
+	media: z
+		.array(menuMediaSchema)
+		.max(MAX_MENU_MEDIA)
+		.refine(isUniqueMedia, "duplicated")
+		.refine((media) => media.filter((one) => "videoPath" in one).length <= MAX_MENU_VIDEOS, "too_many_videos"),
 	allergenStatus: z.enum(ALLERGEN_STATUSES),
 	allergens: z.array(z.enum(allergenCodes)).max(50),
 	mayContain: z.array(z.enum(allergenCodes)).max(50),
 	labels: z.array(z.enum(MENU_LABELS)).max(MENU_LABELS.length),
 	isSignature: z.boolean(),
-	isHidden: z.boolean(),
+	/** 公開には料理の種類が必要（MENU_NEEDS_CATEGORY） */
+	isPublished: z.boolean(),
+	/** 掲載期間（営業日）。null は指定なし */
+	listedFrom: dateSchema.nullable(),
+	listedUntil: dateSchema.nullable(),
+	/** 空は終日 */
+	servingSlots: z.array(z.enum(SERVING_SLOTS)).max(SERVING_SLOTS.length).refine(isUnique, "duplicated"),
 	serveFromMinute: minuteSchema,
 	serveUntilMinute: minuteSchema,
 	translations: translationsSchema,
@@ -223,9 +181,12 @@ function checkTogether(item: ItemFields, ctx: z.RefinementCtx): void {
 	} else if (typeof from === "number" && typeof until === "number" && from >= until) {
 		ctx.addIssue({ code: "custom", path: ["serveUntilMinute"], message: "serve_time_order" });
 	}
+	// 片方だけの変更は、保存済みの日付との前後をサーバーが確かめる
+	if (item.listedFrom && item.listedUntil && item.listedFrom > item.listedUntil)
+		ctx.addIssue({ code: "custom", path: ["listedUntil"], message: "date_order" });
 }
 
-/** `POST menus/:menuId/items` */
+/** `POST menu-items` */
 export const createItemsInput = z.object({
 	items: z
 		.array(itemFields.partial().required({ name: true }).extend({ id: idSchema }).superRefine(checkTogether))
@@ -234,8 +195,9 @@ export const createItemsInput = z.object({
 });
 export type CreateItemsInput = z.input<typeof createItemsInput>;
 export type NewMenuItem = CreateItemsInput["items"][number];
+/** isDeleted: true にすると非公開になる。元に戻しても、公開は改めて行う */
 const itemChangeSchema = itemFields.partial().extend({ isDeleted: z.boolean().optional() }).superRefine(checkTogether);
-/** `PATCH menu-items`。lockNo を付けた品がほかの人に直されていたら、1 件も直さず EDITED_BY_OTHERS */
+/** `PATCH menu-items`。lockNo を付けた料理がほかの担当者に変更されていた場合は、1 件も変更せず EDITED_BY_OTHERS */
 export const updateItemsInput = z.object({
 	items: z
 		.array(z.object({ id: idSchema, lockNo: lockNoSchema.optional(), set: itemChangeSchema }))
@@ -245,32 +207,55 @@ export const updateItemsInput = z.object({
 });
 export type UpdateItemsInput = z.input<typeof updateItemsInput>;
 export type MenuItemChange = z.input<typeof itemChangeSchema>;
+/** `POST menu-items/copy`。複製は非公開で、元の料理の直後に入る。関連付けた投稿は引き継がない */
+export const copyItemsInput = z.object({
+	items: z
+		.array(z.object({ sourceId: idSchema, id: idSchema }))
+		.min(1)
+		.max(MAX_ITEMS_PER_REQUEST)
+		.refine((items) => isUnique(items.map((item) => item.id)), "duplicated"),
+});
+export type CopyItemsInput = z.input<typeof copyItemsInput>;
 /** `POST menu-items/stock` */
 export const stockInput = z.object({
 	itemIds: z.array(idSchema).min(1).max(MAX_ITEMS_PER_REQUEST),
 	state: z.enum(STOCK_STATES),
 });
 export type StockInput = { itemIds: readonly string[]; state: StockState };
-/** 直した後の品。消した品は items に入らない */
+/** 変更後の料理。削除した料理は items に入らない */
 export type ItemsResult = { items: readonly MenuItem[] };
+/** `GET menu-items/deleted`。30 日以内に削除した料理。`PATCH menu-items` の `isDeleted: false` で復元する */
 export type DeletedItem = { id: string; name: string; deletedMs: number };
 
-/** `GET dish-categories?q=`。料理カテゴリーを選ぶ。候補は一般向けの投稿画面と同じ検索が返す */
+/** `GET dish-categories?q=`。料理の種類を選択する。候補は一般向けの投稿画面と同じ検索が返す */
 export const dishCategoryInput = z.object({ q: textSchema(100) });
-/** `GET dish-categories/suggestion?name=`。品目名から推定した 1 件。推定できなければ空 */
-export const dishCategorySuggestionInput = z.object({ name: textSchema(100) });
 export type DishCategoryChoice = { id: string; name: string };
+/**
+ * `POST dish-categories/suggestions`。料理名から推定した候補。推定できない料理名は入らない。
+ * 登録はせず、店舗が選択した種類を `PATCH menu-items` で保存する
+ */
+export const suggestCategoriesInput = z.object({ names: z.array(textSchema(100)).min(1).max(MAX_ITEMS_PER_REQUEST) });
+export type CategorySuggestion = { name: string; category: DishCategoryChoice };
 
-// ==== 一般向け（鍵の要らない人も読む） ====
+// ==== 投稿との関連付け ====
 
-/** `GET /v1/restaurants/:id/{menus,photos,videos,news}` に共通。無い言葉は日本語で返す */
-export const publicLanguageInput = z.object({ lang: z.string().max(20).optional() });
-/** 店がまだ何も出していないときは空。404 は «その店が無い» だけ */
-export type PublicMenus = {
-	menus: readonly PublicMenu[];
-	/** 店が最後に直した時刻 */
-	updatedMs: number | null;
+/** `GET menu-items/:itemId/posts`。候補は、料理の種類が同じ、この店舗の投稿 */
+export const itemPostsInput = pageInput;
+export type LinkedPost = GuestPost & {
+	/** author: 投稿者が選択 / store: 店舗が選択。取り消せるのは store だけ */
+	linkedBy: "author" | "store";
+	linkedMs: number;
 };
+export type ItemPosts = {
+	linked: readonly LinkedPost[];
+	/** 投稿者がほかの料理を選択した投稿は入らない */
+	candidates: Page<GuestPost>;
+};
+
+// ==== 一般向け（認証の不要な画面も読み取る） ====
+
+/** `GET /v1/restaurants/:id/{dishes,news}` に共通。登録の無い言語は日本語で返す */
+export const publicLanguageInput = z.object({ lang: z.string().max(20).optional() });
 export type PublicPhoto = {
 	id: string;
 	kind: PhotoKind;
@@ -295,13 +280,13 @@ export type PublicNews = {
 	/** 予約ページにも出すか */
 	showsOnBooking: boolean;
 };
-/** 投稿の中身（動画・料理・投稿者）は、いまの投稿の口から id で読む */
+/** 投稿の内容（動画・料理・投稿者）は、`GET /v1/dish-media?ids=` で読む */
 export type PublicVideo = {
 	dishMediaId: string;
 	isPinned: boolean;
-	/** 店の公式アカウントの投稿か。客の投稿を店が選んで並べたものは false */
+	/** 店舗の公式アカウントの投稿か。お客様の投稿を店舗が選んで並べたものは false */
 	isOfficial: boolean;
-	/** 関連付けた品（公開中のメニューにあるもの） */
+	/** 関連付けた料理（公開中のもの） */
 	menuItemIds: readonly string[];
 };
 /** `GET /v1/restaurants/:id/replies`。投稿・口コミへの店舗の返信。店舗名を付けて、対象の下に表示する */

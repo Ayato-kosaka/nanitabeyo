@@ -94,7 +94,6 @@ test("税は、欄 → 見出し → 店の答え、の順に決める", () => {
 
 const ITEM: MenuExportRow = {
 	id: "i1",
-	menuName: "ディナー",
 	sectionName: "前菜",
 	name: "季節のサラダ",
 	nameEn: "Seasonal salad",
@@ -111,7 +110,8 @@ const ITEM: MenuExportRow = {
 	mayContain: ["shrimp"],
 	labels: ["人気", "=危ない印"],
 	isSignature: true,
-	isHidden: false,
+	servingSlots: ["dinner"],
+	isPublished: true,
 	sizes: [
 		{ name: "並", priceDelta: 0 },
 		{ name: "小", priceDelta: -200 },
@@ -130,12 +130,12 @@ const ITEMS: MenuExportRow[] = [
 		allergens: [],
 		mayContain: [],
 		labels: [],
-		isHidden: true,
+		servingSlots: [],
+		isPublished: false,
 	},
 	{
 		...ITEM,
 		id: "i3",
-		menuName: "ドリンク",
 		sectionName: "日本酒",
 		name: "見本の酒",
 		isAlcohol: true,
@@ -303,13 +303,12 @@ test("酒: 名前から分かるものは酒に、飲み物の区分で決めら
 	);
 });
 
-test("書き出しの往復: 区切りの入った印・大きさ、酒でない «〜ハイ»、区分の無い品が、そのまま戻る", () => {
+test("書き出しの往復: 区切りの入った印・大きさ、酒でない «〜ハイ»、見出しの無い料理が、そのまま戻る", () => {
 	const items: MenuExportRow[] = [
 		ITEM,
 		{
 			...ITEM,
 			id: "i9",
-			menuName: null,
 			sectionName: null,
 			name: "見本ハイ",
 			isAlcohol: false,
@@ -320,9 +319,9 @@ test("書き出しの往復: 区切りの入った印・大きさ、酒でない
 			],
 		},
 	];
-	const { rows } = menus(csvOf(items), { defaultMenuName: "メニュー" });
+	const { rows } = menus(csvOf(items));
 	const back = rows[1].record as ImportedMenuItem;
-	assert.deepEqual([back.menuName, back.sectionName, back.isAlcohol], [null, null, false]);
+	assert.deepEqual([back.sectionName, back.isAlcohol], [null, false]);
 	assert.deepEqual([back.labels, back.sizes], [items[1].labels, items[1].sizes]);
 	assert.deepEqual(codes(rows[1], "check"), []);
 	assert.deepEqual(
@@ -338,4 +337,33 @@ test("上げ直し: 読めなくなった値段の欄で、いまの値段を消
 	const [cleared] = plan("品名,テイクアウト価格\n季節のサラダ,\n", { existing }).actions;
 	assert.ok(cleared.type === "update");
 	assert.deepEqual(cleared.patch, { takeoutPriceAmount: null });
+});
+
+test("提供の時間帯: «ランチ» «ディナー» に分けた表を時間帯として読む。時間帯ではない名前は見出しにする", () => {
+	const read = (csv: string) =>
+		menus(csv).rows.map(({ record }) => record && [record.name, record.sectionName, record.servingSlots]);
+	assert.deepEqual(read("メニュー,料理名,価格\nランチ,定食,1000\n,カレー,900\nディナー,お造り,1800\n"), [
+		["定食", null, ["lunch"]],
+		["カレー", null, ["lunch"]],
+		["お造り", null, ["dinner"]],
+	]);
+	assert.deepEqual(read("メニュー,料理名,価格\nグランドメニュー,定食,1000\nドリンク,お茶,300\n"), [
+		["定食", null, []],
+		["お茶", "ドリンク", []],
+	]);
+	// «提供の時間帯» の列では、空欄を上の行と同じとは読まない
+	assert.deepEqual(read("提供の時間帯,料理名,価格\n昼・夜,定食,1000\n,カレー,900\n"), [
+		["定食", null, ["lunch", "dinner"]],
+		["カレー", null, []],
+	]);
+	const [row] = menus("メニュー,見出し,料理名,価格\n宴会,鍋,見本の鍋,3000\n").rows;
+	assert.deepEqual([row.record?.sectionName, row.record?.servingSlots], ["鍋", []]);
+	assert.ok(codes(row, "check").includes("serving_slots_unknown"));
+});
+
+test("公開: 列に «公開» と書いた料理だけを公開とする。«非公開» の列では、空欄を公開とする", () => {
+	const read = (csv: string) => menus(csv).rows.map(({ record }) => record?.isPublished);
+	assert.deepEqual(read("料理名,価格\nサラダ,880\n"), [false]);
+	assert.deepEqual(read("料理名,価格,公開\nサラダ,880,○\nスープ,500,\n丼,900,×\n"), [true, false, false]);
+	assert.deepEqual(read("料理名,価格,非公開\nサラダ,880,○\nスープ,500,\n"), [false, true]);
 });

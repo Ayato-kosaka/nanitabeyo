@@ -33,11 +33,11 @@ export function FocusItems({
 		<div className="flex flex-col gap-2">
 			{items.length > SHOWN && <SearchField label={t("searchItems")} value={text} onChange={setText} />}
 			<ul>
-				{[...kept, ...shown].map(({ id, name, menuName }) => (
+				{[...kept, ...shown].map(({ id, name, sectionName }) => (
 					<li key={id}>
 						<Checkbox
 							label={name}
-							description={menuName}
+							description={sectionName ?? undefined}
 							checked={value.includes(id)}
 							disabled={!value.includes(id) && value.length >= MAX_FOCUS_ITEMS}
 							onChange={(isOn) => onChange(isOn ? [...value, id] : value.filter((other) => other !== id))}

@@ -38,6 +38,19 @@ describe('#1798 usable-dish-media-filter の定義そのもの', () => {
       /dm\.owner_store_id IS NULL\s*OR EXISTS \(\s*SELECT 1\s*\$\{LISTED_MENU_ITEM_OF_DM\}/,
     );
   });
+
+  it('#2246 店舗詳細の料理と店舗提案は、売り切れの扱いのほかは同じ条件を使う', () => {
+    const definitionOf = (name: string) =>
+      FILTER_SOURCE.split(`export const ${name} = `)[1].split('`;')[0];
+    const [visible, usable] = [
+      definitionOf('VISIBLE_DISH_MEDIA_CONDITIONS'),
+      definitionOf('USABLE_DISH_MEDIA_CONDITIONS'),
+    ];
+    for (const definition of [visible, usable])
+      expect(definition).toContain('Prisma.sql`${PLAYABLE_CONDITIONS}');
+    expect(usable).toContain('rmi.is_available');
+    expect(visible).not.toContain('is_available');
+  });
 });
 
 describe('#1798 findDishMediaIds と findDishMediaByRestaurant は同じ判定を参照する', () => {

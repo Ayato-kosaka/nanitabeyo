@@ -11,8 +11,10 @@ const BY_CODE: Partial<Record<string, FailureKey>> = {
 	STORE_NOT_LINKED: "notLinked",
 	STORE_NOT_VERIFIED: "notVerified",
 	EDITED_BY_OTHERS: "editedByOthers",
-	MENU_IS_PUBLISHED: "menuIsPublished",
-	MENU_EMPTY: "menuEmpty",
+	SECTION_NAME_TAKEN: "sectionTaken",
+	MENU_VIDEO_INVALID: "videoInvalid",
+	CATEGORY_MISMATCH: "categoryMismatch",
+	LINKED_BY_AUTHOR: "linkedByAuthor",
 	MENU_NEEDS_CATEGORY: "needsCategory",
 	DISH_CATEGORY_REQUIRED: "needsCategory",
 	COURSE_IN_USE: "courseInUse",
@@ -29,7 +31,7 @@ const BY_KIND: Partial<Record<string, FailureKey>> = {
 	not_found: "gone",
 };
 
-/** メニュー・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */
+/** 料理・コース・写真の書き込みが断られた理由。«何が起きて、次に何をするか» の 1 文 */
 export function failureText(error: unknown, t: Translate<FailureKey>): string {
 	if (error instanceof UnreadableImageError) return t("unreadable");
 	if (!isApiError(error)) return t("unknown");

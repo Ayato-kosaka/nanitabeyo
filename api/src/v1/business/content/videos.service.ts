@@ -33,7 +33,13 @@ import {
   type ReadPost,
 } from '../../dish-media-imports/dish-media-imports.service';
 import { linkedRestaurant, personOf } from '../media/photos.service';
-import { categoryName } from '../menus/menu-reader';
+import { linkByStore } from '../../dish-media/menu-item-links';
+import {
+  categoryName,
+  MENU_ORDER,
+  unsectionedFirst,
+} from '../menus/menu-reader';
+import { assertLinked, categoryMismatch, recordLinks } from './post-links';
 import { SocialAccountsService } from './social-accounts.service';
 
 const MEDIA = {
@@ -51,7 +57,10 @@ const MEDIA = {
     },
   },
   dishes: {
-    select: { dish_categories: { select: { labels: true, label_en: true } } },
+    select: {
+      category_id: true,
+      dish_categories: { select: { labels: true, label_en: true } },
+    },
   },
 } satisfies Prisma.dish_mediaSelect;
 type MediaRow = Prisma.dish_mediaGetPayload<{ select: typeof MEDIA }>;
@@ -68,7 +77,7 @@ type FeaturedRow = Prisma.restaurant_featured_mediaGetPayload<{
 }>;
 
 /**
- * 客が見ている投稿（`dish_media` を `media` と呼ぶ SQL に足す条件）。
+ * お客様に表示している投稿（`dish_media` を `media` と呼ぶ SQL に加える条件）。
  * 料理のデータと一緒に取り込んだ写真（投稿者のいないもの）と、退会した人の投稿は入れない。
  */
 export const POSTED_BY_SOMEONE = Prisma.sql`
@@ -77,10 +86,11 @@ export const POSTED_BY_SOMEONE = Prisma.sql`
   AND NOT EXISTS (SELECT 1 FROM users poster WHERE poster.id = media.user_id AND poster.deleted_at IS NOT NULL)`;
 
 /**
- * #2197 店のページに載せる動画・投稿と、品目との関連付け。
+ * #2197 / #2246 店舗ページに掲載する動画・投稿。
  *
- * 【設計】`restaurant_featured_media` の 1 行が «この投稿を店のページに載せている»。品目との関連付けは
- * その行がある投稿にだけ付けられ、外すと一緒に消える。品目にだけ残って止められない投稿を作らない。
+ * 【設計】`restaurant_featured_media` の 1 行が «この投稿を店舗ページに掲載している» ことを表す。ここから料理を選択して
+ * 関連付けることもでき、規則はメニューの画面（item-posts.service.ts）と同じ関数を使う。掲載をやめても、
+ * 料理との関連付けは残る（店舗が選択した料理の情報であり、店舗ページへの掲載とは別のため）。
  */
 @Injectable()
 export class VideosService {
@@ -152,7 +162,7 @@ export class VideosService {
               prefilled.dishCategoryId,
           }
         : null,
-      // 1 文字の品名は、文のどこにでも当たる
+      // 1 文字の料理名は、文章のどこにでも一致する
       suggestedItemIds: menuItems
         .filter(
           (item) =>
@@ -191,7 +201,7 @@ export class VideosService {
       post.response.source.provider,
       post.response.metadata.authorUrl,
     );
-    // 同じ投稿を別の料理でもう一度登録しても、店のページに 2 つ並べない
+    // 同じ投稿を別の料理でもう一度登録しても、店舗ページに 2 つ並べない
     const added = await this.findAdded(
       this.transaction.db,
       store.storeId,
@@ -203,6 +213,12 @@ export class VideosService {
       input.dishCategoryId ??
       post.response.prefill.dishCategoryId;
     if (!dishCategoryId) throw unprocessable('DISH_CATEGORY_REQUIRED');
+    // 投稿を登録する前に確かめる。関連付けだけが失敗して、投稿が残ることを防ぐ
+    const mismatched = items.filter(
+      (item) => item.dishCategoryId !== dishCategoryId,
+    );
+    if (mismatched.length > 0)
+      throw categoryMismatch(mismatched.map((item) => item.id));
     const known = await this.transaction.db.dish_categories.count({
       where: { id: dishCategoryId },
     });
@@ -258,16 +274,13 @@ export class VideosService {
     return this.one(store, videoId);
   }
 
-  /** 店のページと品目から外す。投稿そのものは消えない */
+  /** 店舗ページから外す。投稿と、料理との関連付けは残る */
   async remove(store: StoreContext, videoId: string): Promise<void> {
     await this.transaction.run(async (tx) => {
       await lockVideos(tx, store.storeId);
       await this.find(tx, store.storeId, videoId);
       await tx.restaurant_featured_media.delete({
         where: keyOf(store, videoId),
-      });
-      await tx.restaurant_menu_item_media.deleteMany({
-        where: itemLinksOf(store.storeId, [videoId]),
       });
       await this.record(tx, store, 'video.removed', videoId);
     });
@@ -318,6 +331,7 @@ export class VideosService {
         embed?.thumbnail_url ??
         null,
       dishName: category ? categoryName(category) : null,
+      dishCategoryId: row.dishes.category_id,
       playback: embed
         ? (embed.playback_status as VideoPlayback)
         : ('playable' as const),
@@ -396,22 +410,17 @@ export class VideosService {
     itemIds: readonly string[],
     isReplacing: boolean,
   ): Promise<void> {
-    await this.findItems(tx, store.storeId, itemIds);
-    if (isReplacing)
-      await tx.restaurant_menu_item_media.deleteMany({
-        where: {
-          ...itemLinksOf(store.storeId, [dishMediaId]),
-          menu_item_id: { notIn: [...itemIds] },
-        },
-      });
-    await tx.restaurant_menu_item_media.createMany({
-      data: itemIds.map((id) => ({
-        menu_item_id: id,
-        dish_media_id: dishMediaId,
-        linked_by: personOf(actor),
-      })),
-      skipDuplicates: true,
-    });
+    if (itemIds.length === 0 && !isReplacing) return;
+    const result = assertLinked(
+      await linkByStore(
+        tx,
+        { storeId: store.storeId, personId: personOf(actor) },
+        dishMediaId,
+        itemIds,
+        isReplacing,
+      ),
+    );
+    await recordLinks(this.audit, tx, store, dishMediaId, result);
   }
 
   private async one(store: StoreContext, videoId: string): Promise<StoreVideo> {
@@ -435,7 +444,7 @@ export class VideosService {
     return row;
   }
 
-  /** この投稿を、もう店のページに載せていれば、その ID */
+  /** この投稿を店舗ページに掲載済みなら、その ID */
   private async findAdded(
     tx: Tx,
     storeId: string,
@@ -470,7 +479,7 @@ export class VideosService {
       where: {
         id: { in: [...ids] },
         deleted_at: null,
-        restaurant_menus: { is: { owner_store_id: storeId, deleted_at: null } },
+        owner_store_id: storeId,
       },
       select: { id: true, dish_category_id: true },
     });
@@ -483,26 +492,20 @@ export class VideosService {
 
   private async menuItems(storeId: string): Promise<VideoMenuItem[]> {
     const rows = await this.transaction.db.restaurant_menu_items.findMany({
-      where: {
-        deleted_at: null,
-        restaurant_menus: { is: { owner_store_id: storeId, deleted_at: null } },
-      },
-      orderBy: [
-        { restaurant_menus: { sort_order: 'asc' } },
-        { sort_order: 'asc' },
-        { id: 'asc' },
-      ],
+      where: { deleted_at: null, owner_store_id: storeId },
+      orderBy: MENU_ORDER,
       select: {
         id: true,
         name: true,
         dish_category_id: true,
-        restaurant_menus: { select: { name: true } },
+        section_id: true,
+        restaurant_menu_sections: { select: { name: true } },
       },
     });
-    return rows.map((row) => ({
+    return unsectionedFirst(rows).map((row) => ({
       id: row.id,
       name: row.name,
-      menuName: row.restaurant_menus.name,
+      sectionName: row.restaurant_menu_sections?.name ?? null,
       dishCategoryId: row.dish_category_id,
     }));
   }
@@ -575,18 +578,14 @@ const keyOf = (store: StoreContext, videoId: string) => ({
   },
 });
 
-/** 同じ投稿を、別の店舗が自分の品目に付けていることがある。必ずこの店舗の品目に絞る */
+/** 投稿と、この店舗の料理の関連付け */
 const itemLinksOf = (
   storeId: string,
   dishMediaIds: readonly string[],
 ): Prisma.restaurant_menu_item_mediaWhereInput => ({
   dish_media_id: { in: [...dishMediaIds] },
-  restaurant_menu_items: {
-    is: {
-      deleted_at: null,
-      restaurant_menus: { is: { owner_store_id: storeId, deleted_at: null } },
-    },
-  },
+  kind: { in: ['store_post', 'author_post'] },
+  restaurant_menu_items: { is: { deleted_at: null, owner_store_id: storeId } },
 });
 
 const officialAccount = (

@@ -1,34 +1,55 @@
-import type { MenuDetail } from "@shared/contracts/menus";
-import type { MenuItem } from "@shared/domain/menu";
+import type { MenuCatalog } from "@shared/contracts/menus";
+import type { MenuItem, MenuMedia } from "@shared/domain/menu";
 import { describe, expect, it } from "vitest";
 import { applyLayout, previousValues } from "./api";
-import { DEMO_MENU } from "./demo";
-import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, type DraftPhoto } from "./itemDraft";
+import { DEMO_CATALOG } from "./demo";
+import { changedFields, changeOf, draftOf, emptyDraft, problemsOf, withFields, type DraftMedia } from "./itemDraft";
 
 const item: MenuItem = {
-	...DEMO_MENU.items[0],
+	...DEMO_CATALOG.items[0],
 	name: "鶏の唐揚げ",
+	dishCategory: { id: "Q1", name: "唐揚げ" },
 	priceAmount: 680,
 	allergenStatus: "listed",
 	allergens: ["wheat", "chicken"],
 	mayContain: [],
 	labels: ["popular"],
 };
+const saved = (id: string, part: Partial<MenuMedia> = {}): MenuMedia => ({
+	id,
+	kind: "photo",
+	thumbnailUrl: `/${id}`,
+	imageUrl: `/${id}`,
+	video: null,
+	...part,
+});
+const media = (key: string, part: Partial<DraftMedia> = {}): DraftMedia => ({
+	key,
+	url: null,
+	input: null,
+	source: null,
+	video: null,
+	error: null,
+	warnings: [],
+	...part,
+});
 
-describe("品の直し", () => {
-	it("触っていなければ何も送らない", () => {
+describe("料理の変更", () => {
+	it("変更がなければ何も送信しない", () => {
 		expect(changedFields(draftOf(item), draftOf(item))).toEqual([]);
 	});
-	it("選んだ順が変わっただけでは «変わった» にしない", () => {
+	it("選択した順が変わっただけでは、変更として扱わない", () => {
 		const after = { ...draftOf(item), allergens: ["chicken", "wheat"] as MenuItem["allergens"] };
 		expect(changedFields(draftOf(item), after)).toEqual([]);
 	});
-	it("変えた項目だけを送る", () => {
+	it("変更した項目だけを送信する", () => {
 		const after = { ...draftOf(item), priceAmount: 720, description: "  にんにく醤油  " };
-		const fields = changedFields(draftOf(item), after);
-		expect(changeOf(after, fields)).toEqual({ priceAmount: 720, description: "にんにく醤油" });
+		expect(changeOf(after, changedFields(draftOf(item), after))).toEqual({
+			priceAmount: 720,
+			description: "にんにく醤油",
+		});
 	});
-	it("«入っていない» に変えたら、選んであった品目を残さない", () => {
+	it("アレルギーを «使用していない» に変更した場合は、選択していた品目を残さない", () => {
 		const after = { ...draftOf(item), allergenStatus: "none" as const };
 		expect(changeOf(after, changedFields(draftOf(item), after))).toEqual({
 			allergenStatus: "none",
@@ -36,9 +57,10 @@ describe("品の直し", () => {
 			mayContain: [],
 		});
 	});
-	it("名前が無い・«書く» を選んで空・時間が片方だけ、は保存の前に言う", () => {
+	it("公開する料理には、料理名と料理の種類が必要。非公開であれば料理名だけで保存できる", () => {
 		const draft = emptyDraft(null);
 		expect(problemsOf(draft)).toEqual({ name: "needName", category: "needCategory" });
+		expect(problemsOf({ ...draft, name: "天丼", isPublished: false })).toEqual({});
 		const tendon = { ...draft, name: "天丼", dishCategory: { id: "Q1", name: "天丼" } };
 		expect(problemsOf(tendon)).toEqual({});
 		expect(problemsOf({ ...tendon, allergenStatus: "listed" })).toEqual({ allergy: "needAllergens" });
@@ -46,45 +68,71 @@ describe("品の直し", () => {
 		expect(problemsOf({ ...tendon, serveFromMinute: 900, serveUntilMinute: 660 })).toEqual({
 			serveTime: "serveOrder",
 		});
-	});
-	it("写真は並び順のまま送り、送信が終わらないうちは保存させない", () => {
-		const photo = (key: string, input: DraftPhoto["input"], error: string | null = null): DraftPhoto => ({
-			key,
-			url: null,
-			input,
-			source: null,
-			error,
-			warnings: [],
+		expect(problemsOf({ ...tendon, listedFrom: "2026-12-10", listedUntil: "2026-12-01" })).toEqual({
+			period: "periodOrder",
 		});
-		const before = draftOf({ ...item, photos: [{ id: "a", thumbnailUrl: "/a", imageUrl: "/a" }] });
-		const after = { ...before, photos: [photo("b", { uploadPath: "p" }), ...before.photos] };
-		expect(changeOf(after, changedFields(before, after))).toEqual({ photos: [{ uploadPath: "p" }, { id: "a" }] });
+	});
+	it("写真と動画は並び順のまま送信し、送信の完了までは保存できない", () => {
+		const before = draftOf({ ...item, media: [saved("a")] });
+		const film = { videoPath: "v", uploadPath: "c" };
+		const after = { ...before, media: [media("b", { input: film }), ...before.media] };
+		expect(changeOf(after, changedFields(before, after))).toEqual({ media: [film, { id: "a" }] });
 		expect(problemsOf(after)).toEqual({});
-		expect(problemsOf({ ...after, photos: [photo("c", null)] })).toEqual({ photo: "photoSending" });
-		expect(problemsOf({ ...after, photos: [photo("c", null), photo("d", null, "失敗")] })).toEqual({
-			photo: "photoFailed",
+		expect(problemsOf({ ...after, media: [media("c")] })).toEqual({ media: "mediaSending" });
+		expect(problemsOf({ ...after, media: [media("c"), media("d", { error: "失敗" })] })).toEqual({
+			media: "mediaFailed",
 		});
 	});
-	it("元に戻す値は、変えた項目だけ・変える前の値", () => {
-		expect(previousValues(item, { priceAmount: 720, isHidden: true })).toEqual({
-			priceAmount: 680,
-			isHidden: item.isHidden,
+	it("続けて登録する場合は、税・酒類・時間帯・公開の状態だけを引き継ぐ", () => {
+		const like = { ...draftOf(item), priceIncludesTax: false, servingSlots: ["lunch"] as const, isPublished: false };
+		expect(emptyDraft("s1", like)).toMatchObject({
+			sectionId: "s1",
+			name: "",
+			priceAmount: null,
+			dishCategory: null,
+			priceIncludesTax: false,
+			servingSlots: ["lunch"],
+			isPublished: false,
 		});
-		expect(previousValues(item, { isDeleted: true })).toEqual({ isDeleted: false });
+	});
+	it("ほかの担当者の変更に、自分が変更した項目だけを重ねる", () => {
+		const theirs = { ...draftOf(item), priceAmount: 700, description: "秘伝のたれ" };
+		const mine = { ...draftOf(item), priceAmount: 720, name: "唐揚げ" };
+		expect(withFields(theirs, mine, ["name"])).toMatchObject({
+			name: "唐揚げ",
+			priceAmount: 700,
+			description: "秘伝のたれ",
+		});
 	});
 });
 
-describe("並べ替えを先に画面へ当てる", () => {
-	const detail: MenuDetail = {
-		...DEMO_MENU,
+describe("直後の取り消し", () => {
+	it("変更した項目だけを、変更前の値に戻す", () => {
+		expect(previousValues(item, { priceAmount: 720, listedFrom: "2026-12-01", listedUntil: null })).toEqual({
+			priceAmount: 680,
+			listedFrom: item.listedFrom,
+			listedUntil: item.listedUntil,
+		});
+	});
+	it("削除すると非公開になるため、取り消しでは公開の状態も戻す", () => {
+		expect(previousValues({ ...item, isPublished: true }, { isDeleted: true })).toEqual({
+			isDeleted: false,
+			isPublished: true,
+		});
+	});
+});
+
+describe("並べ替え", () => {
+	const catalog: MenuCatalog = {
+		...DEMO_CATALOG,
 		items: [
 			{ ...item, id: "a", sectionId: "s1", sortOrder: 0 },
 			{ ...item, id: "b", sectionId: "s1", sortOrder: 1 },
 			{ ...item, id: "c", sectionId: "s2", sortOrder: 0 },
 		],
 	};
-	it("品を別の区分の間へ動かす。送っていない区分の品はそのまま", () => {
-		const { items } = applyLayout(detail, { groups: [{ sectionId: "s2", itemIds: ["c", "a"] }] });
+	it("料理を別の見出しへ移動する。送信していない見出しの料理は変わらない", () => {
+		const { items } = applyLayout(catalog, { groups: [{ sectionId: "s2", itemIds: ["c", "a"] }] });
 		expect(items.map(({ id, sectionId, sortOrder }) => [id, sectionId, sortOrder])).toEqual([
 			["a", "s2", 1],
 			["b", "s1", 1],

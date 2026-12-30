@@ -29,14 +29,22 @@
 //   （provider が仕様を変えた日に取り込み済みの投稿が一斉に消えるのを避けるため）。
 //   等値/不等値比較で書くと、取り込み以外の投稿（dmee 行を持たない）が NULL 比較で
 //   全部落ちるため、必ず NOT EXISTS で書く
-// - 店舗が登録した写真は、いま提供している品目のものだけ
-//   #2247 掲載中かの判定は store-photos.ts が持つ。ここでは加えて、品切れを見る
-//   （いま提供していない料理を勧めないため）
+// - 店舗が登録した写真・動画は、いま提供している料理のものだけ
+//   #2247 掲載中かの判定は store-media.ts が持つ。ここでは加えて、売り切れを見る
+//   （いま提供していない料理を提案しないため）
+//
+// 【2 つに分ける理由】
+// #2246 店舗詳細の «この店の料理» は、売り切れの料理も «売り切れ» と付けて表示する。店舗の素材の条件だけが
+// 異なるため、共通の条件（VISIBLE_DISH_MEDIA_CONDITIONS）に、提案・一覧だけが売り切れの除外を足す。
 
 import { Prisma } from '../../../../shared/prisma/client';
-import { LISTED_MENU_ITEM_OF_DM, SERVICE_DATE } from './store-photos';
+import {
+  IS_LISTED_OR_POST_OF_DM,
+  LISTED_MENU_ITEM_OF_DM,
+  SERVICE_DATE,
+} from './store-media';
 
-export const USABLE_DISH_MEDIA_CONDITIONS = Prisma.sql`
+const PLAYABLE_CONDITIONS = Prisma.sql`
   AND dm.deleted_at IS NULL
   AND NOT EXISTS (
     SELECT 1 FROM users u
@@ -48,7 +56,13 @@ export const USABLE_DISH_MEDIA_CONDITIONS = Prisma.sql`
     SELECT 1 FROM dish_media_external_embeddings dmee
     WHERE dmee.dish_media_id = dm.id
       AND dmee.playback_status = 'not_playable'
-  )
+  )`;
+
+/** 一般向けに表示できる素材。売り切れの料理の写真・動画も含む */
+export const VISIBLE_DISH_MEDIA_CONDITIONS = Prisma.sql`${PLAYABLE_CONDITIONS}
+  AND ${IS_LISTED_OR_POST_OF_DM}`;
+
+export const USABLE_DISH_MEDIA_CONDITIONS = Prisma.sql`${PLAYABLE_CONDITIONS}
   AND (dm.owner_store_id IS NULL OR EXISTS (
     SELECT 1 ${LISTED_MENU_ITEM_OF_DM}
       AND rmi.is_available

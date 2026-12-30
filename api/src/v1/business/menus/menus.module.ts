@@ -4,6 +4,7 @@ import { CloudTasksModule } from '../../../core/cloud-tasks/cloud-tasks.module';
 import { env } from '../../../core/config/env';
 import { LedgerCoreModule } from '../../../core/ledger';
 import { AppLoggerService } from '../../../core/logger/logger.service';
+import { TranscoderModule } from '../../../core/transcoder/transcoder.module';
 import { DishCategoryVariantsModule } from '../../dish-category-variants/dish-category-variants.module';
 import { DishesModule } from '../../dishes/dishes.module';
 import { MediaModule } from '../media/media.module';
@@ -15,13 +16,12 @@ import { MenuReadingsService } from './assistant/menu-readings.service';
 import { MenuTranslationsService } from './assistant/menu-translations.service';
 import { CoursesController } from './courses.controller';
 import { CoursesService } from './courses.service';
-import { InternalMenusController } from './internal-menus.controller';
+import { DishCategoryChoicesService } from './dish-category-choices.service';
 import { MenuItemsService } from './menu-items.service';
-import { MenuPhotosService } from './menu-photos.service';
-import { MenuPublisher } from './menu-publisher';
+import { MenuMediaService } from './menu-media.service';
 import { MenuReader } from './menu-reader';
+import { MenuSectionsService } from './menu-sections.service';
 import { MenusController } from './menus.controller';
-import { MenusService } from './menus.service';
 
 /** #2197 メニューとコース */
 @Module({
@@ -30,22 +30,18 @@ import { MenusService } from './menus.service';
     CloudTasksModule,
     LedgerCoreModule,
     MediaModule,
-    // 品目の写真は一般向けの投稿と同じ表に入れ、料理カテゴリーも同じ検索から選ぶ
+    // 料理の写真と動画は一般向けの投稿と同じ表に登録し、変換と料理の種類の検索も同じ処理を使う
+    TranscoderModule,
     DishesModule,
     DishCategoryVariantsModule,
   ],
-  controllers: [
-    MenusController,
-    CoursesController,
-    InternalMenusController,
-    MenuAssistantController,
-  ],
+  controllers: [MenusController, CoursesController, MenuAssistantController],
   providers: [
-    MenusService,
     MenuItemsService,
-    MenuPhotosService,
+    MenuSectionsService,
+    MenuMediaService,
     MenuReader,
-    MenuPublisher,
+    DishCategoryChoicesService,
     CoursesService,
     AssistantQuota,
     MenuReadingsService,
@@ -56,6 +52,6 @@ import { MenusService } from './menus.service';
       useFactory: (logger: AppLoggerService) => chooseAssistant(env, logger),
     },
   ],
-  exports: [MenuReader, MenuPublisher, MenuItemsService],
+  exports: [MenuReader, MenuItemsService, MenuMediaService],
 })
 export class MenusModule {}

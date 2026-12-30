@@ -112,7 +112,7 @@ describe('読み取りの返事', () => {
 });
 
 describe('翻訳の返事', () => {
-  it('番号で原文と合わせる。順が違っても、抜けていても、ほかの品目の訳を入れない', async () => {
+  it('番号で原文と合わせる。順が違っても、抜けていても、ほかの料理の訳を入れない', async () => {
     const { assistant } = assistantWith({
       items: [
         { index: 2, en: { name: 'C', description: 'about C' } },

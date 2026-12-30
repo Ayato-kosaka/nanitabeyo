@@ -36,7 +36,7 @@ import {
 	type RecordContext,
 } from "./records";
 import { type Shop, SHOPS } from "./shops";
-import { type MenuPhotos, readMenuPhotos, writeMenus, writeRestaurant, writeStorePage } from "./store-page";
+import { type MenuMedia, readMenuMedia, writeMenus, writeRestaurant, writeStorePage } from "./store-page";
 
 const DAY = 86_400_000;
 const [owner] = MEMBERS;
@@ -78,14 +78,14 @@ async function clear(tx: Tx): Promise<void> {
 }
 
 /** 画面から登録した写真は、入れ直しても残す */
-async function readImages(tx: Tx): Promise<{ items: MenuPhotos; courses: Map<string, string[]> }> {
+async function readImages(tx: Tx): Promise<{ items: MenuMedia; courses: Map<string, string[]> }> {
 	const storeIds = SHOPS.map((shop) => shop.storeId);
 	const courses = await tx.courses.findMany({
 		where: { store_id: { in: storeIds } },
 		select: { id: true, image_paths: true },
 	});
 	return {
-		items: await readMenuPhotos(tx, storeIds),
+		items: await readMenuMedia(tx, storeIds),
 		courses: new Map(courses.map((course) => [course.id, course.image_paths])),
 	};
 }
@@ -250,9 +250,8 @@ async function main(): Promise<void> {
 				const context: RecordContext = { nowMs, today, days, phone: shop.phoneE164 };
 				await writeStoreRecords(tx, shop, context);
 				await writeStorePage(tx, shop, nowMs);
-				const uncategorized = await writeMenus(tx, shop, { nowMs, today, photos: images.items });
-				if (uncategorized.length > 0)
-					say(`  ${shop.name}: 料理カテゴリーが見つかりません: ${uncategorized.join("・")}`);
+				const uncategorized = await writeMenus(tx, shop, { nowMs, today, media: images.items });
+				if (uncategorized.length > 0) say(`  ${shop.name}: 料理の種類が見つかりません: ${uncategorized.join("・")}`);
 				await writePayments(tx, shop, days, nowMs);
 				await writeCoupons(tx, shop, context);
 				await writePostMetrics(tx, shop, context);

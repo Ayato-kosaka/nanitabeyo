@@ -62,6 +62,14 @@ export class StoreImageFiles {
     return file.startsWith(root + sep) && existsSync(file) ? file : null;
   }
 
+  /** 手元の環境で、端末から直接送信されたファイルの保存先。店舗の素材の場所だけを認める */
+  localUploadFile(path: string): string | null {
+    if (!localDirectory) return null;
+    const root = resolve(localDirectory, `${env.API_NODE_ENV}/store-uploads`);
+    const file = resolve(localDirectory, path);
+    return file.startsWith(root + sep) ? file : null;
+  }
+
   private bucket(): Bucket {
     this.publicBucket ??= new Storage(
       env.API_NODE_ENV === 'production'

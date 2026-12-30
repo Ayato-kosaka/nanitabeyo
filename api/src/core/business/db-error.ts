@@ -54,6 +54,7 @@ const CONSTRAINT_CODES: Readonly<Record<string, ConflictCode>> = {
   uq_business_stores_verified_restaurant: 'STORE_ALREADY_VERIFIED',
   uq_booking_tables_name: 'TABLE_NAME_TAKEN',
   uq_booking_seat_types_name: 'SEAT_TYPE_NAME_TAKEN',
+  uq_restaurant_menu_sections_name: 'SECTION_NAME_TAKEN',
 };
 
 /** DB の例外のうち、利用者の操作で起きうるものを意味のある code に変える。ほかは null（= 500 のまま） */

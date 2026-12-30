@@ -34,4 +34,5 @@ node "$HERE/merge-prisma-schema.mjs" "$WORK/released.prisma" "$SCHEMA_FILE" "$WO
 pnpm exec prisma validate --schema "$WORK/merged.prisma" --config ../prisma.config.ts >"$WORK/validate.log" 2>&1 ||
   { cat "$WORK/validate.log" >&2; exit 1; }
 cp "$WORK/merged.prisma" "$SCHEMA_FILE"
+pnpm exec prisma format --schema prisma/schema.prisma --config ../prisma.config.ts >/dev/null
 pnpm exec prisma generate --schema prisma/schema.prisma --config ../prisma.config.ts

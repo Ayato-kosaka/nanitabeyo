@@ -331,7 +331,11 @@ test("メニュー: 品名の列が無い表の «メニュー» は品名。た
 		["name", "price"],
 	);
 	assert.ok(guesses[0].confidence < 0.9);
-	assert.deepEqual(Object.values(map("メニュー,品名,価格\nランチ,サラダ,880\n", "menus")), ["menu", "name", "price"]);
+	assert.deepEqual(Object.values(map("メニュー,品名,価格\nランチ,サラダ,880\n", "menus")), [
+		"serving_slots",
+		"name",
+		"price",
+	]);
 });
 
 test("AI に渡す見出し: 中身が見出しの所にある列だけを伏せ、本当の見出しは渡す", () => {

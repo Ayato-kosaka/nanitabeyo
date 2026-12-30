@@ -4,7 +4,7 @@
 #   scripts/dev-environment/seed.sh store  [--today 2026-12-26]    架空の会社 1・店 3 の予約・顧客・メニューなど
 #   scripts/dev-environment/seed.sh logins                          役割ごとのログインと、オーナーのログイン
 #   scripts/dev-environment/seed.sh trial                           店舗の新規登録と、二段階認証を試すためのデータ
-#   scripts/dev-environment/seed.sh photos <写真のフォルダ>         メニュー・コース・店の写真（API を通して上げる）
+#   scripts/dev-environment/seed.sh photos <写真のフォルダ>         料理・コース・店舗の写真と動画（API を通して登録する）
 #
 # いずれも、再実行しても同じ内容になる。書き込んでよい接続先かは target.sh が先に照合する。
 set -euo pipefail

@@ -1,39 +1,45 @@
 import type { TranslateMenuResult } from "@shared/contracts/menuReading";
-import type { MenuDetail } from "@shared/contracts/menus";
+import type { MenuCatalog } from "@shared/contracts/menus";
 import { languagesToDraft, MENU_LANGUAGES, type MenuLanguage } from "@shared/domain/menu";
 import { useRef, useState } from "react";
 import { apiFetch, storePath } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { Button, ChipMultiGroup, Dialog, Notice } from "../../ui";
-import { useMenuActions } from "./api";
+import type { MenuEditor } from "./api";
+import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { useTranslationFailure } from "./TranslationsField";
 
 /**
- * メニュー全体の自動翻訳。20 件ずつ進めて、進み具合を見せる。
- * 途中で閉じても、そこまでの分は残る（続きは、翻訳の無い分だけが対象になる）。
+ * すべての料理と見出しの自動翻訳。20 件ずつ実行し、進捗を表示する。
+ * 途中で閉じても、翻訳済みの内容は残る（再開すると、翻訳の無いものだけが対象になる）。
  */
-export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; onClose: () => void }) {
-	const t = useT(menuMessages);
+export function BulkTranslateDialog({
+	catalog,
+	editor,
+	onClose,
+}: {
+	catalog: MenuCatalog;
+	editor: MenuEditor;
+	onClose: () => void;
+}) {
+	const t = useT(listMessages);
+	const common = useT(menuMessages);
 	const failure = useTranslationFailure();
 	const { store, requireOperator } = useStore();
-	const { refresh } = useMenuActions();
 	const [languages, setLanguages] = useState<MenuLanguage[]>(["en", "zh", "ko"]);
 	const [state, setState] = useState<"ready" | "running" | "done">("ready");
 	const [done, setDone] = useState(0);
 	const [isSample, setIsSample] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const isClosed = useRef(false);
-	// 進んだ分だけ減っていくので、始めた時点の数を分母にする
+	// 残りの数は進むにつれて減るため、開始した時点の数を分母にする
 	const [total, setTotal] = useState(0);
-	const waiting = [detail.menu, ...detail.sections, ...detail.items].filter(
-		(row) =>
-			languagesToDraft(
-				{ description: "description" in row ? row.description : null, translations: row.translations },
-				languages,
-			).length > 0,
-	).length;
+	const waiting = [
+		...catalog.sections.map(({ translations }) => ({ description: null, translations })),
+		...catalog.items,
+	].filter((row) => languagesToDraft(row, languages).length > 0).length;
 
 	const start = async () => {
 		if (!(await requireOperator())) return;
@@ -44,20 +50,17 @@ export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; o
 		let count = 0;
 		try {
 			for (let remaining = 1; remaining > 0 && !isClosed.current; ) {
-				const result = await apiFetch<TranslateMenuResult>(
-					storePath(store.id, `/menus/${detail.menu.id}/translations`),
-					{
-						method: "POST",
-						body: { languages },
-						timeoutMs: 90_000,
-					},
-				);
+				const result = await apiFetch<TranslateMenuResult>(storePath(store.id, "/menu-items/translations"), {
+					method: "POST",
+					body: { languages },
+					timeoutMs: 90_000,
+				});
 				count += result.translated;
 				remaining = result.remaining;
 				setDone(count);
 				setTotal(count + remaining);
 				setIsSample(result.isSample);
-				// 1 件も進まないまま残っているなら、もう一度送っても同じ
+				// 1 件も進まないまま残っている場合は、再送信しても結果が変わらない
 				if (result.translated === 0) break;
 			}
 			setState("done");
@@ -65,7 +68,7 @@ export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; o
 			setError(failure(cause));
 			setState("ready");
 		} finally {
-			refresh();
+			void editor.reload();
 		}
 	};
 	const close = () => {
@@ -80,7 +83,7 @@ export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; o
 			footer={
 				state === "done" ? (
 					<Button variant="primary" onClick={close}>
-						{t("close")}
+						{common("close")}
 					</Button>
 				) : (
 					<Button
@@ -103,7 +106,7 @@ export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; o
 			) : state === "done" ? (
 				<div role="status" className="flex flex-col gap-2 text-body">
 					<p className="font-semibold">{t("bulkTranslateDone", { n: done })}</p>
-					<p>{t(isSample ? "autoTranslateSample" : "bulkTranslateDoneBody")}</p>
+					<p>{isSample ? common("autoTranslateSample") : t("bulkTranslateDoneBody")}</p>
 				</div>
 			) : (
 				<div className="flex flex-col gap-4">
@@ -117,12 +120,12 @@ export function BulkTranslateDialog({ detail, onClose }: { detail: MenuDetail; o
 						<span className="text-body font-semibold">{t("bulkTranslateLanguages")}</span>
 						<ChipMultiGroup
 							label={t("bulkTranslateLanguages")}
-							options={MENU_LANGUAGES.map((value) => ({ value, label: t(`lang_${value}`) }))}
+							options={MENU_LANGUAGES.map((value) => ({ value, label: common(`lang_${value}`) }))}
 							value={languages}
 							onChange={setLanguages}
 						/>
 					</div>
-					{detail.menu.status === "published" && <Notice tone="warn">{t("bulkTranslateLive")}</Notice>}
+					<p className="text-note text-ink-3">{t("bulkTranslateLive")}</p>
 				</div>
 			)}
 		</Dialog>

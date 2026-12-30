@@ -1,0 +1,205 @@
+// api/src/v1/dish-media/menu-item-links.ts
+//
+// #2246 投稿と、店舗が登録した料理の関連付け（`restaurant_menu_item_media` の author_post・store_post）。
+//
+// 【設計】
+// - 関連付けは、投稿者か店舗が料理を選択した場合だけ行う。名称や種類の一致では行わない。
+// - 料理の種類（`dish_categories`）が投稿と同じ料理だけを選択できる。誤った料理名を投稿に付けないため。
+// - 投稿者の選択を優先する。投稿者が選択した投稿の関連付けを、店舗は変更できない。
+// - 関連付けを変更する処理は、先に投稿の行をロックする。投稿者と店舗が同時に操作しても、両方の行を残さない。
+// - 料理の種類が後から変わった関連付けは削除せず、読み取り時に一致するものだけを使う（IS_LINKED_RMI）。
+
+import { Prisma } from '../../../../shared/prisma/client';
+import type { MenuLanguage, Translations } from '@shared/domain/menu';
+import { IS_LISTED_RMI } from './store-media';
+
+type Tx = Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'>;
+
+/** 投稿 `dm`（料理は `d`）に関連付いた、いま掲載中の料理 `rmi` か */
+export const IS_LINKED_RMI = Prisma.sql`
+      rmi.restaurant_id = d.restaurant_id
+      AND rmi.dish_category_id = d.category_id
+      AND ${IS_LISTED_RMI}`;
+
+export type LinkedMenuItem = { id: string; name: string };
+
+const nameIn = (
+  row: { name: string; translations: Translations },
+  languages: readonly string[],
+): string => {
+  for (const language of languages) {
+    if (language === 'ja') break;
+    const name = row.translations[language as MenuLanguage]?.name;
+    if (name) return name;
+  }
+  return row.name;
+};
+
+/** 素材・投稿ごとに、画面に表示する料理名。関連付いていない場合は入らない */
+export async function findMenuItemsOf(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  dishMediaIds: readonly string[],
+  languages: readonly string[],
+): Promise<Map<string, LinkedMenuItem>> {
+  if (dishMediaIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<
+    {
+      dish_media_id: string;
+      id: string;
+      name: string;
+      translations: Translations;
+    }[]
+  >`
+    SELECT DISTINCT ON (dm.id) dm.id AS dish_media_id, rmi.id, rmi.name, rmi.translations
+    FROM dish_media dm
+    JOIN dishes d ON d.id = dm.dish_id
+    JOIN restaurant_menu_item_media rmim ON rmim.dish_media_id = dm.id
+    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id
+      AND (dm.owner_store_id IS NULL OR rmi.owner_store_id = dm.owner_store_id)
+      AND ${IS_LINKED_RMI}
+    WHERE dm.id = ANY(${[...dishMediaIds]}::uuid[])
+    /* 同じ素材を複数の料理に登録している場合は、売り切れでない料理を先にする */
+    ORDER BY dm.id, rmi.is_available DESC, rmim.sort_order, rmi.sort_order, rmi.id`;
+  return new Map(
+    rows.map((row) => [
+      row.dish_media_id,
+      { id: row.id, name: nameIn(row, languages) },
+    ]),
+  );
+}
+
+/** 投稿ごとの、関連付いた掲載中の料理の ID */
+export async function findLinkedItemIds(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  dishMediaIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  if (dishMediaIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<{ id: string; item_ids: string[] }[]>`
+    SELECT dm.id, array_agg(rmi.id ORDER BY rmi.sort_order, rmi.id) AS item_ids
+    FROM dish_media dm
+    JOIN dishes d ON d.id = dm.dish_id
+    JOIN restaurant_menu_item_media rmim ON rmim.dish_media_id = dm.id
+    JOIN restaurant_menu_items rmi ON rmi.id = rmim.menu_item_id AND ${IS_LINKED_RMI}
+    WHERE dm.id = ANY(${[...dishMediaIds]}::uuid[])
+    GROUP BY dm.id`;
+  return new Map(rows.map((row) => [row.id, row.item_ids]));
+}
+
+type Post = {
+  id: string;
+  restaurant_id: string;
+  category_id: string;
+  author_item_id: string | null;
+};
+/** 投稿の行をロックして読む。店舗の素材と、削除した投稿は対象にしない */
+async function lockPost(tx: Tx, dishMediaId: string): Promise<Post | null> {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM dish_media
+    WHERE id = ${dishMediaId}::uuid AND deleted_at IS NULL AND owner_store_id IS NULL
+    FOR NO KEY UPDATE`;
+  if (locked.length === 0) return null;
+  // 待っている間に確定した変更を読むため、ロックの後に別の文で読む
+  const [post] = await tx.$queryRaw<Post[]>`
+    SELECT dm.id, d.restaurant_id, d.category_id, author.menu_item_id AS author_item_id
+    FROM dish_media dm JOIN dishes d ON d.id = dm.dish_id
+    LEFT JOIN restaurant_menu_item_media author ON author.dish_media_id = dm.id AND author.kind = 'author_post'
+    WHERE dm.id = ${dishMediaId}::uuid`;
+  return post;
+}
+
+export type LinkProblem = 'not_found' | 'category_mismatch' | 'by_author';
+
+/** 投稿者による選択。null は取り消し。選択できるのは掲載中の料理だけ */
+export async function linkByAuthor(
+  tx: Tx,
+  dishMediaId: string,
+  userId: string,
+  menuItemId: string | null,
+): Promise<LinkProblem | null> {
+  const post = await lockPost(tx, dishMediaId);
+  if (!post) return 'not_found';
+  if (menuItemId === null) {
+    await tx.$executeRaw`
+      DELETE FROM restaurant_menu_item_media
+      WHERE dish_media_id = ${dishMediaId}::uuid AND kind = 'author_post'`;
+    return null;
+  }
+  const [item] = await tx.$queryRaw<{ dish_category_id: string }[]>`
+    SELECT rmi.dish_category_id FROM restaurant_menu_items rmi
+    WHERE rmi.id = ${menuItemId}::uuid AND rmi.restaurant_id = ${post.restaurant_id}::uuid
+      AND ${IS_LISTED_RMI}`;
+  if (!item) return 'not_found';
+  if (item.dish_category_id !== post.category_id) return 'category_mismatch';
+  if (post.author_item_id === menuItemId) return null;
+  // 店舗による関連付けも取り除く。投稿者が選択した料理だけに関連付ける
+  await tx.$executeRaw`
+    DELETE FROM restaurant_menu_item_media
+    WHERE dish_media_id = ${dishMediaId}::uuid AND kind IN ('author_post', 'store_post')`;
+  await tx.$executeRaw`
+    INSERT INTO restaurant_menu_item_media (menu_item_id, dish_media_id, kind, linked_by)
+    VALUES (${menuItemId}::uuid, ${dishMediaId}::uuid, 'author_post', ${userId}::uuid)`;
+  return null;
+}
+
+export type StoreLinkResult =
+  | { problem: LinkProblem; itemIds: string[] }
+  | { linked: string[]; unlinked: string[] };
+/**
+ * 店舗による関連付け。`replaces` の場合は、渡した料理に含まれない店舗の関連付けを取り除く。
+ * 非公開の料理にも関連付けられる（公開の前に準備できるようにするため）。
+ */
+export async function linkByStore(
+  tx: Tx,
+  store: { storeId: string; personId: string },
+  dishMediaId: string,
+  itemIds: readonly string[],
+  replaces = false,
+): Promise<StoreLinkResult> {
+  const post = await lockPost(tx, dishMediaId);
+  if (!post) return { problem: 'not_found', itemIds: [] };
+  const added = itemIds.filter((id) => id !== post.author_item_id);
+  if (added.length > 0 && post.author_item_id)
+    return { problem: 'by_author', itemIds: added };
+  const items = await tx.$queryRaw<{ id: string; category: string | null }[]>`
+    SELECT id, dish_category_id AS category FROM restaurant_menu_items
+    WHERE id = ANY(${added}::uuid[]) AND owner_store_id = ${store.storeId}::uuid
+      AND restaurant_id = ${post.restaurant_id}::uuid AND deleted_at IS NULL`;
+  if (items.length !== new Set(added).size)
+    return { problem: 'not_found', itemIds: added };
+  const mismatched = items.filter((item) => item.category !== post.category_id);
+  if (mismatched.length > 0)
+    return {
+      problem: 'category_mismatch',
+      itemIds: mismatched.map((item) => item.id),
+    };
+  const unlinked = replaces
+    ? await unlinkByStore(tx, store.storeId, dishMediaId, { except: itemIds })
+    : [];
+  const linked = await tx.$queryRaw<{ id: string }[]>`
+    INSERT INTO restaurant_menu_item_media (menu_item_id, dish_media_id, kind, linked_by)
+    SELECT wanted.id, ${dishMediaId}::uuid, 'store_post', ${store.personId}::uuid
+    FROM unnest(${added}::uuid[]) AS wanted(id)
+    ON CONFLICT (menu_item_id, dish_media_id) DO NOTHING
+    RETURNING menu_item_id AS id`;
+  return { linked: linked.map((row) => row.id), unlinked };
+}
+
+/** 店舗が行った関連付けを取り除く。`only` の料理だけ、または `except` 以外の料理。取り除いた料理の ID を返す */
+export async function unlinkByStore(
+  tx: Tx,
+  storeId: string,
+  dishMediaId: string,
+  target: { only: string } | { except: readonly string[] },
+): Promise<string[]> {
+  const condition =
+    'only' in target
+      ? Prisma.sql`link.menu_item_id = ${target.only}::uuid`
+      : Prisma.sql`link.menu_item_id <> ALL(${[...target.except]}::uuid[])`;
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    DELETE FROM restaurant_menu_item_media link USING restaurant_menu_items item
+    WHERE link.menu_item_id = item.id AND item.owner_store_id = ${storeId}::uuid
+      AND link.dish_media_id = ${dishMediaId}::uuid AND link.kind = 'store_post'
+      AND ${condition}
+    RETURNING link.menu_item_id AS id`;
+  return rows.map((row) => row.id);
+}

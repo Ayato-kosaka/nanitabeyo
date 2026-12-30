@@ -1,18 +1,16 @@
 import type { DishCategoryChoice } from "@shared/contracts/menus";
 import type { StoreVideo, VideoMenuItem, VideoPreview } from "@shared/contracts/storeVideos";
 import { useState } from "react";
-import { isApiError } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { Badge, Button, Field, FormStack, Input, Notice, Sheet, showToast } from "../../ui";
 import { CategoryField } from "../menus/CategoryField";
-import { failureText } from "../photos/failure";
-import { failureMessages } from "../photos/messages";
 import { ItemPicker } from "./ItemPicker";
 import { videoMessages } from "./messages";
 import { PostPicture } from "./PostTile";
+import { usePostPreview } from "./usePostPreview";
 import type { Videos } from "./useVideos";
 
-/** URL → 内容の確認 → 品目の関連付け → 掲載 */
+/** URL → 内容の確認 → 料理の関連付け → 掲載 */
 export function AddPostSheet({
 	items,
 	videos,
@@ -23,38 +21,22 @@ export function AddPostSheet({
 	onClose: () => void;
 }) {
 	const t = useT(videoMessages);
-	const failure = useT(failureMessages);
 	const [url, setUrl] = useState("");
-	const [error, setError] = useState<string | null>(null);
 	const [preview, setPreview] = useState<VideoPreview | null>(null);
 	const [itemIds, setItemIds] = useState<string[]>([]);
 	const [category, setCategory] = useState<DishCategoryChoice | null>(null);
 	const [isCategoryMissing, setIsCategoryMissing] = useState(false);
-	const { send, isBusy } = videos;
-	// 投稿は料理の種類ごとに保存する。選択した品目に種類が設定されていれば、それを使う
+	const { send } = videos;
+	const post = usePostPreview();
+	const isBusy = videos.isBusy || post.isBusy;
+	// 投稿は料理の種類ごとに保存する。選択した料理に種類が設定されていれば、それを使う
 	const isCategoryKnown = items.some((item) => itemIds.includes(item.id) && item.dishCategoryId !== null);
-	const refusal = (cause: unknown) => {
-		const code = isApiError(cause) ? cause.code : null;
-		const reason = isApiError(cause) ? (cause.details as { reason?: string } | null)?.reason : null;
-		if (reason === "youtube_not_shorts") return t("notShorts");
-		return code === "VIDEO_NOT_SUPPORTED" || code === "VALIDATION_FAILED"
-			? t("unsupported")
-			: code === "VIDEO_UNAVAILABLE"
-				? t("unavailable")
-				: failureText(cause, failure);
-	};
 	const check = async () => {
-		setError(null);
-		if (url.trim() === "") return setError(t("unsupported"));
-		const result = await send<VideoPreview>("POST", "/videos/preview", { url: url.trim() }, [
-			"VIDEO_NOT_SUPPORTED",
-			"VIDEO_UNAVAILABLE",
-			"VALIDATION_FAILED",
-		]);
-		if (!result.ok) return result.error && setError(refusal(result.error));
-		setPreview(result.data);
-		setItemIds([...result.data.suggestedItemIds]);
-		setCategory(result.data.dishCategory);
+		const found = await post.check(url);
+		if (!found) return;
+		setPreview(found);
+		setItemIds([...found.suggestedItemIds]);
+		setCategory(found.dishCategory);
 	};
 	const publish = async () => {
 		if (!isCategoryKnown && !category) return setIsCategoryMissing(true);
@@ -86,7 +68,7 @@ export function AddPostSheet({
 			<FormStack>
 				{!preview ? (
 					<>
-						<Field label={t("url")} hint={t("urlHint")} error={error}>
+						<Field label={t("url")} hint={t("urlHint")} error={post.error}>
 							<Input
 								type="url"
 								inputMode="url"

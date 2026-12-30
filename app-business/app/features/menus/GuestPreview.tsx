@@ -1,0 +1,356 @@
+import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
+import type { GuestDish } from "@shared/domain/dishCards";
+import { listingOf, MENU_LANGUAGES, type MenuItem, type TaxToday } from "@shared/domain/menu";
+import {
+	BadgeCheck,
+	Bookmark,
+	CalendarCheck,
+	ChevronLeft,
+	ChevronRight,
+	Heart,
+	Images,
+	MoreHorizontal,
+	Pause,
+	Play,
+	Store,
+	UtensilsCrossed,
+	Volume2,
+	X,
+} from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { cx } from "../../lib/cx";
+import { getLocale, useT } from "../../lib/i18n";
+import { useStore } from "../../lib/store";
+import { formatDateShort } from "../../lib/time";
+import { IconButton, Select } from "../../ui";
+import { guestDishOf, priceText } from "./guestView";
+import type { DraftMedia, ItemDraft } from "./itemDraft";
+import { menuMessages } from "./messages";
+import { Panel } from "./Panel";
+import { slotChoiceOf } from "./slots";
+import { money } from "./text";
+
+/** 写真の上の文字。写真を暗くせず、文字の影だけで読めるようにする（一般向けの一覧と同じ） */
+const ON_PHOTO = "text-on-fill [text-shadow:0_0_2px_var(--scrim),0_1px_5px_var(--scrim)]";
+/** 管理画面が暗い配色のときも、見本の中は一般向けの画面と同じ配色にする（変えないと写真の上の文字が黒になる） */
+const GUEST_COLORS =
+	"[--ink-2:#374151] [--ink:#111827] [--on-fill:#ffffff] [--scrim:rgba(17,24,39,0.5)] [--surface:#ffffff]"; // design-ok: 一般向けアプリの配色
+const OFFICIAL = "bg-[#2e4ec4] text-on-fill"; // design-ok: 一般向けアプリの «公式» の色
+
+/**
+ * お客様への表示。入力した内容を、一般向けの一覧の 1 枚と再生画面の形で表示する。
+ *
+ * 【設計】名前・価格・税込の計算は、一般向けの API と同じ処理（toGuestDish）を通す。見た目だけを
+ * この画面で作るため、端末の横幅に比例する大きさ（cqw）で縮小して描く。
+ */
+export function GuestPreview({
+	draft,
+	item,
+	tax,
+	serviceDate,
+}: {
+	draft: ItemDraft;
+	/** 登録済みの料理。登録前は null */
+	item: MenuItem | null;
+	tax: TaxToday;
+	serviceDate: string;
+}) {
+	const t = useT(menuMessages);
+	const { store } = useStore();
+	const [language, setLanguage] = useState("ja");
+	const [index, setIndex] = useState(0);
+	const languages = MENU_LANGUAGES.filter((code) => draft.translations[code]?.name);
+	const shownLanguage = languages.some((code) => code === language) ? language : "ja";
+	const dish = guestDishOf(draft, { tax, item, language: shownLanguage });
+	const media = draft.media.filter((one) => one.url ?? one.source ?? one.video?.source);
+	const current = media[Math.min(index, media.length - 1)];
+	const listing = listingOf(draft, serviceDate);
+	const date = (value: string | null) => (value ? formatDateShort(value, getLocale()) : "");
+	const notice = {
+		listed: null,
+		unpublished: t("previewUnpublished"),
+		upcoming: t("previewUpcoming", { date: date(draft.listedFrom) }),
+		ended: t("previewEnded", { date: date(draft.listedUntil) }),
+	}[listing];
+	return (
+		<Panel
+			title={t("preview")}
+			description={t("previewHint")}
+			aside={
+				languages.length > 0 && (
+					<Select
+						aria-label={t("previewLanguage")}
+						className="w-36"
+						options={(["ja", ...languages] as const).map((value) => ({ value, label: t(`lang_${value}`) }))}
+						value={shownLanguage as "ja"}
+						onChange={setLanguage}
+					/>
+				)
+			}>
+			<div className="flex flex-col gap-3">
+				{notice && <p className="rounded-m bg-surface-2 px-3 py-2 text-note text-ink-2">{notice}</p>}
+				<div className="flex items-start gap-4">
+					<figure className="flex w-[34%] max-w-36 shrink-0 flex-col gap-1.5">
+						<figcaption className="text-sub font-semibold text-ink-3">
+							{t(media.length > 0 ? "previewList" : "previewPriceList")}
+						</figcaption>
+						{media.length > 0 ? (
+							<Card dish={dish} media={media} />
+						) : (
+							<div className="flex flex-col border-y border-line py-2 text-note">
+								<span className="[overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
+								<span className="font-semibold tabular-nums">{priceText(dish.price, t)}</span>
+							</div>
+						)}
+						{media.length === 0 && <p className="text-sub text-ink-3">{t("previewNoMedia")}</p>}
+					</figure>
+					<figure className="flex min-w-0 flex-1 flex-col gap-1.5">
+						<figcaption className="text-sub font-semibold text-ink-3">{t("previewPlayer")}</figcaption>
+						<Player key={current?.key} dish={dish} media={media} current={current} storeName={store.name} />
+						{media.length > 1 && (
+							<div className="flex items-center justify-between text-note tabular-nums">
+								<IconButton
+									label={t("previewMediaN", { n: index })}
+									disabled={index === 0}
+									onClick={() => setIndex(index - 1)}>
+									<ChevronLeft aria-hidden className="size-5" />
+								</IconButton>
+								<span aria-live="polite">
+									{Math.min(index, media.length - 1) + 1} / {media.length}
+								</span>
+								<IconButton
+									label={t("previewMediaN", { n: index + 2 })}
+									disabled={index >= media.length - 1}
+									onClick={() => setIndex(index + 1)}>
+									<ChevronRight aria-hidden className="size-5" />
+								</IconButton>
+							</div>
+						)}
+					</figure>
+				</div>
+				<Details dish={dish} />
+			</div>
+		</Panel>
+	);
+}
+
+const srcOf = (media: DraftMedia) => media.url ?? media.source?.url;
+
+function Official() {
+	const t = useT(menuMessages);
+	return (
+		<span
+			className={cx(
+				OFFICIAL,
+				"inline-flex items-center gap-[0.25em] rounded-full px-[0.6em] py-[0.15em] font-bold whitespace-nowrap",
+			)}>
+			<BadgeCheck aria-hidden className="size-[1.1em]" />
+			{t("official")}
+		</span>
+	);
+}
+
+/** 一覧の 1 枚。文字は写真の下端だけに置く */
+function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }) {
+	const t = useT(menuMessages);
+	const [cover] = media;
+	const slot = slotChoiceOf(dish.servingSlots);
+	return (
+		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-s bg-surface-3")}>
+			<Picture media={cover} />
+			<div className={cx(ON_PHOTO, "absolute inset-0 flex flex-col justify-between p-[6cqw] text-[length:10.5cqw]")}>
+				<div className="flex items-start justify-between text-[length:9cqw] leading-none">
+					<Official />
+					<span className="flex items-center gap-[0.3em] font-bold tabular-nums">
+						{cover.video && <Play aria-hidden className="size-[1.1em] fill-current" />}
+						{media.length > 1 && (
+							<>
+								<Images aria-hidden className="size-[1.2em]" />
+								{media.length}
+							</>
+						)}
+					</span>
+				</div>
+				<div className="flex flex-col leading-snug font-bold">
+					<span className="line-clamp-2 [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
+					<span className="flex flex-wrap items-center gap-x-[0.4em] tabular-nums">
+						{slot !== "all" && (
+							<span className="rounded-s bg-surface px-[0.4em] text-[length:9cqw] text-ink [text-shadow:none]">
+								{t(`slot_${slot}`)}
+							</span>
+						)}
+						{priceText(dish.price, t)}
+					</span>
+				</div>
+			</div>
+			{dish.isSoldOut && (
+				<span className="absolute inset-0 flex items-center justify-center bg-scrim text-[length:12cqw] font-bold text-on-fill">
+					{t("previewSoldOut")}
+				</span>
+			)}
+		</div>
+	);
+}
+
+function Picture({ media }: { media: DraftMedia }) {
+	const src = srcOf(media);
+	if (!src) return null;
+	return (
+		<img
+			src={src}
+			alt=""
+			style={
+				!media.url && media.source ? { objectPosition: `${media.source.focal.x}% ${media.source.focal.y}%` } : undefined
+			}
+			className="absolute inset-0 size-full object-cover"
+		/>
+	);
+}
+
+const ACTIONS = [
+	{ key: "actStore", icon: Store },
+	{ key: "actLike", icon: Heart },
+	{ key: "actSave", icon: Bookmark },
+	{ key: "actEaten", icon: UtensilsCrossed },
+] as const;
+
+/** 全画面の再生画面。操作のボタンは配置の確認用で、押せない */
+function Player({
+	dish,
+	media,
+	current,
+	storeName,
+}: {
+	dish: GuestDish;
+	media: readonly DraftMedia[];
+	current: DraftMedia | undefined;
+	storeName: string;
+}) {
+	const t = useT(menuMessages);
+	const film = useRef<HTMLVideoElement>(null);
+	const [isPlaying, setIsPlaying] = useState(false);
+	if (!current) {
+		return (
+			<div className="flex aspect-9/16 items-center justify-center rounded-m bg-surface-2 p-4 text-center text-note text-ink-3">
+				{t("previewNoPlayer")}
+			</div>
+		);
+	}
+	const videoUrl = current.video?.source?.url;
+	return (
+		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-m bg-surface-3")}>
+			<Picture media={current} />
+			{videoUrl && (
+				<video
+					ref={film}
+					src={videoUrl}
+					poster={current.url ?? undefined}
+					playsInline
+					muted
+					loop
+					onPlay={() => setIsPlaying(true)}
+					onPause={() => setIsPlaying(false)}
+					className="absolute inset-0 size-full object-cover"
+				/>
+			)}
+			<div aria-hidden className={cx(ON_PHOTO, "absolute inset-0 flex flex-col p-[4.5cqw] text-[length:4.4cqw]")}>
+				<div className="flex gap-[1cqw] pb-[4cqw]">
+					{media.map((one) => (
+						<span
+							key={one.key}
+							className={cx("h-[1cqw] flex-1 rounded-full bg-on-fill", one.key !== current.key && "opacity-50")}
+						/>
+					))}
+				</div>
+				<div className="flex items-start justify-between gap-[3cqw]">
+					<div className="min-w-0">
+						<p className="line-clamp-2 text-[length:7.6cqw] leading-tight font-bold [overflow-wrap:anywhere]">
+							{dish.name || t("previewName")}
+						</p>
+						<p className="pt-[1cqw] font-bold tabular-nums">
+							<span className="text-[length:5.4cqw]">{priceText(dish.price, t)}</span>
+							{dish.price.amount !== null && <span className="text-[length:4cqw]">{t("previewTaxIncluded")}</span>}
+						</p>
+					</div>
+					<div className="flex shrink-0 flex-col items-center gap-[4cqw]">
+						<X className="size-[7.5cqw]" />
+						{current.video && <Volume2 className="size-[6.5cqw]" />}
+					</div>
+				</div>
+				<div className="mt-auto flex items-end justify-between gap-[3cqw]">
+					<div className="flex min-w-0 flex-col gap-[2cqw]">
+						<span className="flex flex-wrap items-center gap-[1.5cqw] font-bold">
+							<span className="line-clamp-1 min-w-0 [overflow-wrap:anywhere]">{storeName}</span>
+							<span className="text-[length:3.8cqw] [text-shadow:none]">
+								<Official />
+							</span>
+						</span>
+						{dish.description && (
+							<p className="line-clamp-2 leading-snug [overflow-wrap:anywhere]">{dish.description}</p>
+						)}
+					</div>
+					<div className="flex shrink-0 flex-col items-center gap-[3.5cqw] text-[length:3.6cqw] font-semibold">
+						{ACTIONS.map(({ key, icon: Icon }) => (
+							<Action key={key} label={t(key)}>
+								<Icon className="size-[7.5cqw]" />
+							</Action>
+						))}
+						<Action label={t("actReserve")}>
+							<span className="flex size-[13cqw] items-center justify-center rounded-full bg-brand">
+								<CalendarCheck className="size-[7cqw]" />
+							</span>
+						</Action>
+						<MoreHorizontal className="size-[6.5cqw]" />
+					</div>
+				</div>
+			</div>
+			{videoUrl && (
+				<IconButton
+					label={t(isPlaying ? "previewPause" : "previewPlay")}
+					onClick={() => void (isPlaying ? film.current?.pause() : film.current?.play())}
+					className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full! bg-surface">
+					{isPlaying ? (
+						<Pause aria-hidden className="size-5 fill-current" />
+					) : (
+						<Play aria-hidden className="size-5 fill-current" />
+					)}
+				</IconButton>
+			)}
+			{!videoUrl && current.video && (
+				<Play
+					aria-hidden
+					className={cx(ON_PHOTO, "absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-1/2 fill-current")}
+				/>
+			)}
+		</div>
+	);
+}
+const Action = ({ label, children }: { label: string; children: ReactNode }) => (
+	<span className="flex flex-col items-center gap-[0.5cqw] leading-tight">
+		{children}
+		{label}
+	</span>
+);
+
+/** 画面の中に収まらない内容（持ち帰りの価格・アレルギー） */
+function Details({ dish }: { dish: GuestDish }) {
+	const t = useT(menuMessages);
+	const names = (codes: readonly string[]) =>
+		codes.map((code) => ALLERGEN_WORDS.find((word) => word.code === code)?.label ?? code).join("・");
+	const { status, contains, mayContain } = dish.allergens;
+	const lines = [
+		dish.takeoutPrice !== null && t("previewTakeout", { price: money(dish.takeoutPrice) }),
+		dish.deliveryPrice !== null && t("previewDelivery", { price: money(dish.deliveryPrice) }),
+		status === "unchecked" && t("previewAskAllergy"),
+		status === "none" && t("previewNoAllergy"),
+		contains.length > 0 && t("previewAllergy", { list: names(contains) }),
+		mayContain.length > 0 && t("previewMayContain", { list: names(mayContain) }),
+	].filter((line): line is string => Boolean(line));
+	return (
+		<ul className="flex flex-col gap-0.5 border-t border-line pt-2.5 text-note text-ink-2">
+			{lines.map((line) => (
+				<li key={line}>{line}</li>
+			))}
+		</ul>
+	);
+}

@@ -26,14 +26,14 @@ import {
 } from '../../../core/business';
 import { StorageService } from '../../../core/storage/storage.service';
 import { buildCdnUrlFromPath } from '../../dish-media/dish-media-thumbnail';
-import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-photos';
+import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
 import {
   afterCursor,
   VideosService,
   writeCursor,
 } from '../../business/content/videos.service';
 import { toStoreImage } from '../../business/media/store-image-files';
-import { stopMenuPhoto } from '../../business/menus/menu-photos.service';
+import { stopStoreMedia } from '../../business/menus/menu-media.service';
 import { STORE_NAME, storeNameOf } from '../../business/stores/store-name';
 
 type ContentRow = {
@@ -51,7 +51,7 @@ const DAY_MS = 86_400_000;
 /** 店舗が掲載しているもの。お客様に表示していない下書き・閉店した店舗・練習用の店舗は含めない */
 const PUBLISHED = Prisma.sql`
   SELECT 'menu_photo' AS kind, dm.id, dm.owner_store_id, (SELECT rmi.name ${LISTED_MENU_ITEM_OF_DM} LIMIT 1) AS title,
-    NULL AS body, dm.media_path AS image_path, dm.created_at AS at
+    NULL AS body, CASE WHEN dm.media_type = 'video' THEN dm.thumbnail_path ELSE dm.media_path END AS image_path, dm.created_at AS at
   FROM dish_media dm WHERE dm.owner_store_id IS NOT NULL AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})
   UNION ALL
   SELECT 'photo', id, owner_store_id, caption, NULL, image_path, created_at
@@ -149,7 +149,7 @@ export class ContentsService {
     });
   }
 
-  /** 料理の写真は一般向けの投稿と同じ場所に、ほかの画像は店舗の画像の場所にある */
+  /** 料理の写真・動画は一般向けの投稿と同じ保存先に、ほかの画像は店舗の画像の保存先にある */
   private imageUrlOf({ kind, image_path: path }: ContentRow): string | null {
     if (kind !== 'menu_photo') return toStoreImage(path)?.fullUrl ?? null;
     return path && this.storage.generateCdnSignedURL(buildCdnUrlFromPath(path));
@@ -162,8 +162,8 @@ export class ContentsService {
     id: string,
   ): Promise<string> {
     if (kind === 'menu_photo') {
-      // 品目からも外れる。保存した利用者には «削除された投稿» と表示する
-      const storeId = await stopMenuPhoto(tx, id);
+      // 料理からも外れる。保存した利用者には «削除された投稿» と表示する
+      const storeId = await stopStoreMedia(tx, id);
       if (!storeId) throw conflict('EDITED_BY_OTHERS');
       return storeId;
     }

@@ -1,25 +1,24 @@
-import type { MenuDetail } from "@shared/contracts/menus";
+import type { MenuCatalog } from "@shared/contracts/menus";
 import type { MenuItem } from "@shared/domain/menu";
 
-/** お試しの店のメニュー。値段は実在の店と関係のない見本 */
-const MENU_ID = "00000000-0000-4000-8000-0000000d0001";
-const SECTIONS = ["おすすめ", "焼き物", "揚げ物", "ごはん", "飲み物"].map((name, index) => ({
+/** デモの店舗の料理。価格は、実在の店舗と関係のない見本 */
+const SECTIONS = ["おすすめ", "焼き物", "揚げ物", "ご飯もの", "飲み物"].map((name, index) => ({
 	id: `00000000-0000-4000-8000-0000000d01${String(index).padStart(2, "0")}`,
 	name,
 	translations: {},
 	sortOrder: index,
 }));
 const ROWS: readonly [section: number, name: string, price: number | null, extra?: Partial<MenuItem>][] = [
-	[0, "刺身の盛り合わせ", 1480, { description: "その日に入った魚を 5 種", isSignature: true, labels: ["recommended"] }],
-	[0, "本日の焼き魚", null, { priceNote: "時価" }],
+	[0, "刺身の盛り合わせ", 1480, { description: "当日に入荷した魚を 5 種", isSignature: true, labels: ["recommended"] }],
+	[0, "本日の焼き魚", null, { priceNote: "時価", servingSlots: ["dinner"] }],
 	[1, "ねぎま", 190],
-	[1, "つくね", 220, { description: "卵黄をからめてどうぞ" }],
+	[1, "つくね", 220, { description: "卵黄を添えて提供します" }],
 	[1, "皮", 170],
 	[1, "せせり", 210],
 	[2, "鶏の唐揚げ", 680, { labels: ["popular"] }],
-	[2, "いかの一夜干し", 720],
+	[2, "唐揚げ定食", 950, { servingSlots: ["lunch"] }],
 	[2, "フライドポテト", 480],
-	[3, "鯛の土鍋ごはん", 1680, { description: "炊き上がりまで 30 分ほど" }],
+	[3, "鯛の土鍋ご飯", 1680, { description: "炊き上がりまで 30 分ほど", servingSlots: ["dinner"] }],
 	[3, "焼きおにぎり", 320],
 	[4, "生ビール", 580, { isAlcohol: true }],
 	[4, "レモンサワー", 460, { isAlcohol: true }],
@@ -28,7 +27,6 @@ const ROWS: readonly [section: number, name: string, price: number | null, extra
 const items = ROWS.map(
 	([section, name, priceAmount, extra], index): MenuItem => ({
 		id: `00000000-0000-4000-8000-0000000d02${String(index).padStart(2, "0")}`,
-		menuId: MENU_ID,
 		sectionId: SECTIONS[section].id,
 		name,
 		description: null,
@@ -39,7 +37,7 @@ const items = ROWS.map(
 		priceIncludesTax: true,
 		isAlcohol: false,
 		priceNote: null,
-		photos: [],
+		media: [],
 		allergenStatus: "unchecked",
 		allergens: [],
 		mayContain: [],
@@ -47,7 +45,10 @@ const items = ROWS.map(
 		labels: [],
 		isSignature: false,
 		stock: "available",
-		isHidden: false,
+		isPublished: true,
+		listedFrom: null,
+		listedUntil: null,
+		servingSlots: [],
 		serveFromMinute: null,
 		serveUntilMinute: null,
 		translations: {},
@@ -59,30 +60,11 @@ const items = ROWS.map(
 	}),
 );
 
-export const DEMO_MENU: MenuDetail = {
-	menu: {
-		id: MENU_ID,
-		kind: "regular",
-		name: "グランドメニュー",
-		description: null,
-		translations: {},
-		status: "published",
-		publishAtMs: null,
-		lastPublishedMs: null,
-		validFrom: null,
-		validUntil: null,
-		itemCount: items.length,
-		soldOutCount: 0,
-		unpricedCount: 0,
-		uncategorizedCount: 0,
-		allergenUncheckedCount: items.length,
-		updatedMs: 0,
-		lockNo: 0,
-	},
+export const DEMO_CATALOG: MenuCatalog = {
 	sections: SECTIONS,
 	items,
 	tax: { standard: 1000, food: 800 },
 	serviceDate: "2000-01-01",
 	canPublish: true,
-	replaces: null,
+	isLinked: true,
 };

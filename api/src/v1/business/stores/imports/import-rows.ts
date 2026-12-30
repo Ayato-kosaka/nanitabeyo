@@ -63,10 +63,14 @@ export const guestIdOf = (
 };
 
 const json = (value: object) => value as Prisma.InputJsonObject;
-/** 公開中のメニューに表示しないよう、非公開で登録した（または非公開のまま残した）行。`import_rows.issues` に残す */
-export const HIDDEN_ROW = [{ code: 'HIDDEN' }];
+/** 非公開で登録した（または非公開のまま残した）料理の行。`import_rows.issues` に残す */
+export const UNPUBLISHED_ROW = [{ code: 'UNPUBLISHED' }];
 /** 実際に書いた内容。`record` はファイルの内容のまま残し、次に取り込むときの比較に使う */
-export type Applied = { patch: object; before: object; isKeptHidden?: boolean };
+export type Applied = {
+  patch: object;
+  before: object;
+  isKeptUnpublished?: boolean;
+};
 const OUTCOMES = {
   create: 'created',
   update: 'updated',
@@ -98,7 +102,7 @@ export function toRowData(
     ...(action.type === 'update'
       ? { applied: json(written.patch), previous: json(written.before) }
       : {}),
-    ...(applied?.isKeptHidden ? { issues: HIDDEN_ROW } : {}),
+    ...(applied?.isKeptUnpublished ? { issues: UNPUBLISHED_ROW } : {}),
   };
 }
 

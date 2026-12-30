@@ -22,7 +22,7 @@ const read = (items: readonly ReadItem[], isTaxIncluded: boolean | null = null) 
 };
 const issuesOf = (rows: ReturnType<typeof read>) => Object.fromEntries(rows.map((row) => [row.name, row.issues]));
 
-describe("写真から読み取った品目", () => {
+describe("写真から読み取った料理", () => {
 	it("同じ見出しの中で桁の違う価格だけに、確認を求める", () => {
 		const rows = read([
 			item("ねぎま", 190),
@@ -42,7 +42,7 @@ describe("写真から読み取った品目", () => {
 		});
 	});
 
-	it("品目の少ない見出しは、メニュー全体と比べる。瓶のワインは疑わない", () => {
+	it("料理の少ない見出しは、メニュー全体と比べる。瓶のワインは疑わない", () => {
 		const foods = [480, 520, 580, 620, 680].map((price, n) => item(`料理${n}`, price));
 		const rows = read([
 			...foods,
@@ -55,7 +55,7 @@ describe("写真から読み取った品目", () => {
 		);
 	});
 
-	it("1 円単位の価格は、ほかの品目もそうなら疑わない", () => {
+	it("1 円単位の価格は、ほかの料理も同じなら疑わない", () => {
 		const rows = (prices: readonly number[]) => prices.map((price, n) => ({ id: `${n}`, section: null, price }));
 		assert.deepEqual(findOddPrices(rows([580, 680, 480, 520, 638])), ["4"]);
 		assert.deepEqual(findOddPrices(rows([638, 748, 528, 572, 627])), []);
@@ -82,7 +82,7 @@ describe("写真から読み取った品目", () => {
 		);
 	});
 
-	it("価格の無い品目と、同じ品目の 2 回目に確認を求める。時価は求めない", () => {
+	it("価格の無い料理と、同じ料理の 2 回目に確認を求める。時価は求めない", () => {
 		const rows = read([
 			item("お造り", null, { priceNote: "時価" }),
 			item("煮魚", null),

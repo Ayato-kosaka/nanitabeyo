@@ -1,4 +1,4 @@
-import { MENU_ID } from "./shop";
+import { idOf } from "./dishes";
 import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
 import { ledgerOf, type LedgerKind } from "./store";
@@ -60,21 +60,26 @@ export const SCREENS: readonly Screen[] = [
 		name: "menus",
 		path: "/menus",
 		see: {
-			empty: /メニューはまだありません/,
-			one: /公開中/,
-			many: /売り切れ 1/,
+			empty: /登録している料理はありません/,
+			one: /刺身の盛り合わせ/,
+			many: /^262品/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
 		},
 	},
 	{
-		name: "menu",
-		path: `/menus/${MENU_ID}`,
+		name: "dish-new",
+		path: "/menus/new",
+		see: { many: /詳しく設定する/, error: ERROR, forbidden: /料理を編集する権限がありません|権限/, offline: OFFLINE },
+	},
+	{
+		// 一覧の 2 番目の料理は、長い名称
+		name: "dish",
+		path: `/menus/${idOf(1001)}`,
 		see: {
-			empty: /品目はまだありません/,
-			one: /1品/,
-			many: /10品/,
+			empty: /この料理は見つかりません/,
+			many: /この料理のお客様の投稿/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,
@@ -108,9 +113,9 @@ export const SCREENS: readonly Screen[] = [
 		name: "menu-import",
 		path: "/menus/import",
 		see: {
-			empty: /メニュー表の写真を選択/,
-			one: /メニュー表の写真を選択/,
-			many: /メニュー表の写真を選択/,
+			empty: /写真・ファイルを選択する/,
+			one: /写真・ファイルを選択する/,
+			many: /写真・ファイルを選択する/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,

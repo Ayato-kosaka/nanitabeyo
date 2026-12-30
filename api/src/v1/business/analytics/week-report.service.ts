@@ -17,7 +17,7 @@ import {
   type StoreContext,
   type Tx,
 } from '../../../core/business';
-import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-photos';
+import { LISTED_MENU_ITEM_OF_DM } from '../../dish-media/store-media';
 import {
   BOOKED,
   DECLINED_FULL,
@@ -242,10 +242,10 @@ export class WeekReportService {
         cfg.waitlist_enabled AS "isWaitlistOpen",
         EXISTS (SELECT 1 FROM ads.coupons cpn WHERE cpn.store_id = cfg.store_id AND cpn.is_active
           AND ${dateSql(day.today)} BETWEEN cpn.valid_from AND cpn.valid_until) AS "hasCoupon",
-        EXISTS (SELECT 1 FROM restaurant_menus men WHERE men.owner_store_id = cfg.store_id
-          AND men.is_published AND men.deleted_at IS NULL) AS "hasMenu",
+        EXISTS (SELECT 1 FROM restaurant_menu_items item WHERE item.owner_store_id = cfg.store_id
+          AND item.is_published) AS "hasMenu",
         (SELECT count(*)::int FROM dish_media dm WHERE dm.owner_store_id = cfg.store_id
-          AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})) AS "photoCount"
+          AND dm.media_type = 'image' AND dm.deleted_at IS NULL AND EXISTS (SELECT 1 ${LISTED_MENU_ITEM_OF_DM})) AS "photoCount"
       FROM booking.store_settings cfg WHERE cfg.store_id = ${store.storeId}::uuid`;
     // 受付の設定がまだ無い店舗。受け付けていないのと同じ
     return (

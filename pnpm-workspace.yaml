@@ -21,3 +21,7 @@ packageExtensions:
   "@modelcontextprotocol/core@2":
     dependencies:
       zod: ^4.2.0
+
+# #2246 pdfjs-dist が Node.js での描画に使う部品。ブラウザでは使わず、OS ごとに約 25MB あるため入れない
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

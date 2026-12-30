@@ -72,11 +72,11 @@ export const companyMessages = defineMessages({
 	copyBefore: "変更前",
 	copyAfter: "変更後",
 	copyUnset: "未設定",
-	copyCoursesNote: "コースは非公開、メニューは下書きの状態で追加されます。写真はコピーされません。",
+	copyCoursesNote: "コースと料理は、非公開の状態で追加されます。写真と動画はコピーされません。",
 	copyAllergyNote: "アレルギーの情報は「未確認」になります。コピー先の店舗で確認してください。",
 	// 書き出し
 	exportSection: "データの書き出し",
-	exportHint: "店舗・予約・顧客・メニュー・コース・スタッフ・決済の記録を、CSV 形式でまとめて保存します。",
+	exportHint: "店舗・予約・顧客・料理・コース・スタッフ・決済の記録を、CSV 形式でまとめて保存します。",
 	exportOpen: "データを書き出す",
 	exportTitle: "データを書き出しますか？",
 	exportBody:

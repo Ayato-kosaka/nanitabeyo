@@ -29,7 +29,7 @@ export class MenuReadingsService {
     linkedRestaurant(store);
     // 開けない写真で、1 日の回数を減らさない
     const { jpeg, warnings } = await this.intake.prepareForReading(request);
-    await this.quota.take(store, 'menu.photo_read', MAX_READINGS_PER_DAY);
+    await this.quota.take(store, 'menu_item.photo_read', MAX_READINGS_PER_DAY);
     const serviceDate = await this.reader.serviceDate(store);
     const [reading, tax] = await Promise.all([
       this.assistant.readMenu(jpeg, page),

@@ -1,30 +1,22 @@
+import type { BillingOverview } from "@shared/contracts/billing";
 import type { CourseList, StoreCourse } from "@shared/contracts/courses";
-import type { MenuDetail, MenuList, MenuSummary } from "@shared/contracts/menus";
+import type { ItemPosts } from "@shared/contracts/menus";
 import type { PhotoList, StorePhoto } from "@shared/contracts/storeMedia";
 import type { NewsList } from "@shared/contracts/storeNews";
 import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
 import type { StoreReportList, VoicePage, VoiceSummary } from "@shared/contracts/voices";
-import type { MenuItem } from "@shared/domain/menu";
 import type { StoreImage } from "@shared/domain/storeImage";
+import { catalogOf, idOf, LONG_NAME } from "./dishes";
 import { TODAY } from "./test";
 
 /**
- * メニュー・コース・写真・動画・お知らせ・口コミの API の代わり。0 件・1 件・品 200 を、本物の API と同じ形で返す。
+ * 料理・コース・写真・動画・お知らせ・口コミの API の代わり。0 件・1 件・多数（料理は 300 件）を、本物の API と同じ形で返す。
  * 名前はわざと長いものを混ぜる（はみ出しは、短い見本では見つからない）。
  */
 const NOW_MS = Date.parse(`${TODAY}T19:10:00+09:00`);
 const DAY_MS = 86_400_000;
-const LONG_NAME = "北海道厚岸産の牡蠣と季節の根菜の土手鍋、自家製の白味噌と柚子胡椒を添えて（2 名様から）";
-export const MENU_ID = idOf(1);
-
-function idOf(n: number): string {
-	return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-}
 const SQUARE =
 	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b98a5a'/%3E%3C/svg%3E";
-/** 料理の写真は 9:16 で返る */
-const PORTRAIT =
-	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='16'%3E%3Crect width='9' height='16' fill='%23b98a5a'/%3E%3C/svg%3E";
 const image: StoreImage = {
 	path: `local/store-media/${idOf(1)}/${idOf(1)}/x50y50`,
 	focal: { x: 50, y: 50 },
@@ -32,83 +24,6 @@ const image: StoreImage = {
 	mediumUrl: SQUARE,
 	fullUrl: SQUARE,
 };
-
-const itemOf = (index: number, sectionId: string): MenuItem => ({
-	id: idOf(1000 + index),
-	menuId: MENU_ID,
-	sectionId,
-	name: index === 1 ? LONG_NAME : `焼き鳥の盛り合わせ ${index + 1}`,
-	description: index % 3 === 0 ? "塩とたれを半分ずつ。焼き上がりまで 15 分ほどかかります" : null,
-	priceAmount: index % 9 === 4 ? null : 480 + index * 10,
-	takeoutPriceAmount: null,
-	deliveryPriceAmount: null,
-	priceCurrency: "JPY",
-	priceIncludesTax: true,
-	isAlcohol: false,
-	priceNote: null,
-	photos: index % 2 === 0 ? [{ id: idOf(20000 + index), thumbnailUrl: PORTRAIT, imageUrl: PORTRAIT }] : [],
-	allergenStatus: "unchecked",
-	allergens: [],
-	mayContain: [],
-	allergenCheckedMs: null,
-	labels: [],
-	isSignature: false,
-	stock: index === 2 ? "today" : "available",
-	isHidden: index === 5,
-	serveFromMinute: null,
-	serveUntilMinute: null,
-	translations: {},
-	dishCategory: index % 80 === 7 ? null : { id: "yakitori", name: "焼き鳥" },
-	options: [],
-	sortOrder: index,
-	lockNo: 0,
-});
-const menuOf = (n: number, part: Partial<MenuSummary>): MenuSummary => ({
-	id: idOf(n),
-	kind: "regular",
-	name: "グランドメニュー",
-	description: null,
-	translations: {},
-	status: "published",
-	publishAtMs: null,
-	lastPublishedMs: NOW_MS - 3 * DAY_MS,
-	validFrom: null,
-	validUntil: null,
-	itemCount: 200,
-	soldOutCount: 1,
-	unpricedCount: 22,
-	uncategorizedCount: 3,
-	allergenUncheckedCount: 200,
-	updatedMs: NOW_MS - DAY_MS,
-	lockNo: 0,
-	...part,
-});
-function menus(count: number): MenuList {
-	const all = [
-		menuOf(1, count === 1 ? { itemCount: 1, soldOutCount: 0, unpricedCount: 0 } : {}),
-		menuOf(2, { kind: "seasonal", name: LONG_NAME, status: "scheduled", publishAtMs: NOW_MS + 2 * DAY_MS }),
-		menuOf(3, { kind: "lunch", name: "ランチ", status: "draft", lastPublishedMs: null }),
-		menuOf(4, { name: "グランドメニュー（秋）", status: "past" }),
-	];
-	return { menus: all.slice(0, count), canPublish: true, isLinked: true };
-}
-function menu(count: number): MenuDetail {
-	const sections = Array.from({ length: Math.ceil(count / 10) }, (_, index) => ({
-		id: idOf(100 + index),
-		name: index === 0 ? "炭火でじっくり焼き上げる、本日のおすすめの焼き物" : `区分 ${index + 1}`,
-		translations: {},
-		sortOrder: index,
-	}));
-	return {
-		menu: menuOf(1, { itemCount: count }),
-		sections,
-		items: Array.from({ length: count }, (_, index) => itemOf(index, sections[Math.floor(index / 10)].id)),
-		tax: { standard: 1000, food: 800 },
-		serviceDate: TODAY,
-		canPublish: true,
-		replaces: null,
-	};
-}
 
 const courseOf = (index: number): StoreCourse => ({
 	id: idOf(2000 + index),
@@ -168,6 +83,7 @@ const videos = (count: number): VideoList => ({
 		url: index % 4 === 3 ? null : "https://example.com/post",
 		thumbnailUrl: index % 5 === 4 ? null : SQUARE,
 		dishName: "焼き鳥",
+		dishCategoryId: "yakitori",
 		isOfficial: index % 3 === 0,
 		isPublished: index % 6 !== 5,
 		isPinned: index === 0,
@@ -191,7 +107,7 @@ const videos = (count: number): VideoList => ({
 	menuItems: Array.from({ length: count === 0 ? 0 : 12 }, (_, index) => ({
 		id: idOf(3000 + index),
 		name: index === 1 ? LONG_NAME : `料理 ${index + 1}`,
-		menuName: "グランドメニュー",
+		sectionName: "焼き物",
 		dishCategoryId: "yakitori",
 	})),
 	canPublish: true,
@@ -247,13 +163,55 @@ const reports = (count: number): StoreReportList => ({
 });
 
 /** `path` は店の id から先。ここに無い口なら undefined */
+/** 請求の概要のうち、料理の一覧が使用する «割引の条件に必要な数»。金額は試験用の架空の値 */
+export const billingOf = (storeId: string): BillingOverview => ({
+	currency: "JPY",
+	today: TODAY,
+	isMock: true,
+	stores: [
+		{
+			storeId,
+			name: "",
+			contract: {
+				planName: "試験用プラン",
+				status: "active",
+				items: [],
+				startedOn: "2026-10-01",
+				trialEndsOn: null,
+				cancelOn: null,
+				rules: [
+					{
+						rule: "listed",
+						name: "店舗情報の掲載割引",
+						amountMinor: 200,
+						state: "unmet",
+						graceDaysLeft: 0,
+						judgedOn: TODAY,
+						checks: [
+							{ check: "menu_items", isMet: true, current: 24, need: 10 },
+							{ check: "photos", isMet: false, current: 3, need: 30 },
+						],
+					},
+				],
+				visits: null,
+			},
+		},
+	],
+	next: null,
+	isOnHold: false,
+	due: null,
+	payment: { method: "card", brand: null, last4: null },
+	contact: { name: null, defaultName: "", email: null, ccEmails: [] },
+});
+
 export function shopData(kind: string, path: string): unknown {
 	const size = (many: number) => (kind === "empty" ? 0 : kind === "one" ? 1 : many);
+	if (/^\/menu-items\/[^/]+\/posts$/.test(path)) {
+		return { linked: [], candidates: { items: [], nextCursor: null } } satisfies ItemPosts;
+	}
 	switch (path) {
-		case "/menus":
-			return menus(size(4));
-		case `/menus/${MENU_ID}`:
-			return menu(size(200));
+		case "/menu-items":
+			return catalogOf(size(300));
 		case "/courses":
 			return courses(size(8));
 		case "/photos":

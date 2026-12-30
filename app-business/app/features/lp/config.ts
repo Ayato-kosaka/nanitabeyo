@@ -89,7 +89,7 @@ export const FEATURE_GROUPS: readonly LpFeatureGroup[] = [
 			},
 			{
 				name: "店舗ページ",
-				description: "営業時間、写真、メニュー、コースを登録し、「なに食べよ」アプリに掲載します。",
+				description: "営業時間、料理の写真と価格、コースを登録し、「なに食べよ」アプリに掲載します。",
 				status: "live",
 			},
 			{

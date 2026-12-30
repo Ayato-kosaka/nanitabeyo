@@ -255,7 +255,7 @@ const RECORD_FIELDS: Readonly<Record<string, string>> = {
 	partySize: "party",
 	guestRequest: "guest_request",
 	staffNote: "staff_note",
-	menuName: "menu",
+	servingSlots: "serving_slots",
 	sectionName: "section",
 	priceAmount: "price",
 	isAlcohol: "is_alcohol",

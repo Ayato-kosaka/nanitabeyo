@@ -26,7 +26,7 @@ import {
 import { LedgerWriter } from '../../../core/ledger';
 import { assertOwnImage } from '../media/image-intake';
 import { toStoreImage } from '../media/store-image-files';
-import { isRenamed } from './menus.service';
+import { isRenamed } from './menu-lock';
 
 const MAX_COURSES = 200;
 type Row = Prisma.coursesGetPayload<object>;

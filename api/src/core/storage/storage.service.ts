@@ -265,6 +265,28 @@ export class StorageService {
     return contents;
   }
 
+  /** 保存済みのファイルの大きさ。無ければ null */
+  async describeFile(path: string): Promise<{ byteSize: number } | null> {
+    const file = this.bucket.file(path);
+    const [exists] = await file.exists();
+    if (!exists) return null;
+    const [metadata] = await file.getMetadata();
+    return { byteSize: Number(metadata.size) };
+  }
+
+  /** ファイルの一部だけを読む。大きい動画の全体を API のメモリーに載せない */
+  async readRange(
+    path: string,
+    start: number,
+    length: number,
+  ): Promise<Buffer> {
+    const [contents] = await this.bucket
+      .file(path)
+      // end はその位置を含む
+      .download({ start, end: start + length - 1 });
+    return contents;
+  }
+
   /* ---------------------------------------------------------------------- */
   /*                           Check File Exists                            */
   /* ---------------------------------------------------------------------- */

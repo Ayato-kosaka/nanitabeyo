@@ -27,7 +27,7 @@ import {
 } from './share-links.preview-text';
 // #1511 退会したユーザーの投稿は共有リンクの OGP からも出さない
 import { NOT_AUTHORED_BY_DELETED_USER } from '../dish-media/deleted-user-filter';
-import { findUnlistedStorePhotoIds } from '../dish-media/store-photos';
+import { findUnlistedStoreMediaIds } from '../dish-media/store-media';
 
 /** Resolver が返す、DB へ保存する形 */
 export type ResolvedShareTarget = {
@@ -113,7 +113,7 @@ export class ShareLinkTargetResolvers {
       },
     });
     if (!media) return null;
-    const unlisted = await findUnlistedStorePhotoIds(this.prisma, [media]);
+    const unlisted = await findUnlistedStoreMediaIds(this.prisma, [media]);
     return unlisted.has(media.id) ? null : media;
   }
 

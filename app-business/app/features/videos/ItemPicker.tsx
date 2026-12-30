@@ -8,7 +8,7 @@ import { videoMessages } from "./messages";
 /** 検索しないときに並べる数 */
 const SHOWN = 8;
 
-/** 関連付ける品目。選んだものは、検索しても消えずに先頭に残る */
+/** 関連付ける料理。選択した料理は、検索しても先頭に表示したままにする */
 export function ItemPicker({
 	items,
 	value,
@@ -20,7 +20,7 @@ export function ItemPicker({
 }) {
 	const t = useT(videoMessages);
 	const [text, setText] = useState("");
-	// 開いた時点で選ばれていたもの。押すたびに並びが動くと、次に押す行がずれる
+	// 開いた時点で選択されていた料理。操作のたびに並びが変わると、次に選択する行の位置がずれる
 	const [first] = useState(() => new Set(value));
 	const key = searchKey(text);
 	const sorted = [...items.filter((item) => first.has(item.id)), ...items.filter((item) => !first.has(item.id))];
@@ -31,7 +31,7 @@ export function ItemPicker({
 		<li key={item.id}>
 			<Checkbox
 				label={item.name}
-				description={item.menuName}
+				description={item.sectionName ?? undefined}
 				checked={value.includes(item.id)}
 				onChange={(isOn) => onChange(isOn ? [...value, item.id] : value.filter((id) => id !== item.id))}
 			/>

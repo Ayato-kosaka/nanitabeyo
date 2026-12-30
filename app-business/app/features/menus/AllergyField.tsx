@@ -6,7 +6,7 @@ import type { ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { useWhen } from "./text";
 
-/** 一覧の先頭が、表示の義務がある 9 品目 */
+/** 一覧の先頭が、表示義務のある 9 品目 */
 const REQUIRED_COUNT = 9;
 const options = ALLERGEN_WORDS.map(({ code, label }) => ({ value: code, label }));
 const GROUPS = [
@@ -17,8 +17,8 @@ const GROUPS = [
 /**
  * アレルギーの記載。
  *
- * 【設計】«まだ確かめていない» が初めの値で、こちらから «入っていない» を入れることは無い。
- * 品の名前から «小麦が入っていそう» と勧めることもしない（外れると、客の命に関わる）。
+ * 【設計】初期値は «未確認» で、«使用していない» を自動で設定しない。料理名から使用している品目を推定して
+ * 提示することもしない（誤ると、お客様の生命に関わる）。
  */
 export function AllergyField({
 	draft,
@@ -56,7 +56,6 @@ export function AllergyField({
 	return (
 		<div tabIndex={-1} data-invalid={Boolean(error)} className="flex flex-col gap-3 outline-none">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3">
-				<span className="text-body font-semibold">{t("allergy")}</span>
 				{checkedMs !== null && draft.allergenStatus !== "unchecked" && (
 					<span className="text-note text-ink-3">{t("allergyChecked", { when: when(checkedMs) })}</span>
 				)}

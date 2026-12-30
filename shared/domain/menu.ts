@@ -1,41 +1,32 @@
 /**
- * #2194 メニューの決まり（正本）。店の画面の «お客さんの見え方» と、一般向けの口が同じものを使う。
+ * #2194 / #2246 店舗が登録する料理の規則（正本）。店舗向けの画面の «お客様への表示» と、一般向けの API が同じものを使う。
  *
  * 【設計】
- * - 客に見せる値段は必ず税込。店が税抜で入れた値段は、出す瞬間の税率で直す（税率は引数で受け取る）。
- *   税率は «店内 / 持ち帰り・配達» と «酒か» で決まり、店に選ばせない。
- * - 公開は種類ごとに 1 つ。新しい «ランチ» を出したら前の «ランチ» は下がる。季節のメニューだけは並べて出せる。
- * - 売り切れは «今日だけ»（営業日が変わると自分で戻る）と «戻すまで» の 2 つ。売り切れた品も客には薄く見せる。
- * - アレルギーは «まだ調べていない» と «入っていない» を分ける。前者を «無い» と読める形で出さない。
+ * - お客様に見せる価格は必ず税込。店舗が税抜で入れた価格は、表示する時点の税率で計算する（税率は引数で受け取る）。
+ *   税率は «店内 / 持ち帰り・配達» と «酒類か» で決まり、店舗に選択させない。
+ * - 公開・掲載期間・提供の時間帯は料理ごとに持つ（#2246）。掲載中かは読み取り時に判定し、定期処理で切り替えない。
+ * - 売り切れは «本日売り切れ»（営業日が変わると自動で解除）と «解除するまで» の 2 つ。
+ * - アレルギーは «未確認» と «使用していない» を分ける。未確認を «使用していない» と読める形で表示しない。
+ * - 1 枚の表示と並び順は dishCards.ts にある。
  */
 import type { TaxCategory } from "./billing";
 import { applyRate, mulDiv } from "./money";
-import { CENTER, type StoreImage } from "./storeImage";
 
-export const MENU_KINDS = ["regular", "lunch", "dinner", "drink", "course", "seasonal", "takeout"] as const;
-export type MenuKind = (typeof MENU_KINDS)[number];
-/** 同じ種類を同時に 1 つしか出せないか */
-export const isOnePerKind = (kind: MenuKind): boolean => kind !== "seasonal";
+// ---- 公開・掲載期間・提供の時間帯 ----
 
-export const MENU_STATUSES = ["published", "scheduled", "draft", "past"] as const;
-/** past: 前に出していた版。もう一度公開すれば戻る */
-export type MenuStatus = (typeof MENU_STATUSES)[number];
-export function menuStatusOf(menu: {
-	isPublished: boolean;
-	publishAtMs: number | null;
-	lastPublishedMs: number | null;
-}): MenuStatus {
-	if (menu.isPublished) return "published";
-	if (menu.publishAtMs !== null) return "scheduled";
-	return menu.lastPublishedMs === null ? "draft" : "past";
+/** 提供の時間帯。空の一覧は «終日» */
+export const SERVING_SLOTS = ["lunch", "dinner"] as const;
+export type ServingSlot = (typeof SERVING_SLOTS)[number];
+
+export type Listing = { isPublished: boolean; listedFrom: string | null; listedUntil: string | null };
+/** listed: 掲載中 / upcoming: 掲載開始日の前 / ended: 掲載終了日の後 / unpublished: 非公開 */
+export const LISTING_STATES = ["listed", "upcoming", "ended", "unpublished"] as const;
+export type ListingState = (typeof LISTING_STATES)[number];
+export function listingOf(item: Listing, /** 店舗の営業日 */ serviceDate: string): ListingState {
+	if (!item.isPublished) return "unpublished";
+	if (item.listedFrom !== null && serviceDate < item.listedFrom) return "upcoming";
+	return item.listedUntil !== null && item.listedUntil < serviceDate ? "ended" : "listed";
 }
-/** 期間つきのメニューを、その日に客へ出すか */
-export const isInPeriod = (
-	menu: { validFrom: string | null; validUntil: string | null },
-	serviceDate: string,
-): boolean =>
-	(menu.validFrom === null || menu.validFrom <= serviceDate) &&
-	(menu.validUntil === null || serviceDate <= menu.validUntil);
 
 export const MENU_LABELS = ["recommended", "popular", "new", "limited", "spicy", "vegetarian", "vegan"] as const;
 export type MenuLabel = (typeof MENU_LABELS)[number];
@@ -43,7 +34,7 @@ export type MenuLabel = (typeof MENU_LABELS)[number];
 /** 言語ごとの文の欄。日本語は列が正なので、ここには無い */
 export const MENU_LANGUAGES = ["en", "zh", "ko", "es", "fr", "hi", "ar"] as const;
 export type MenuLanguage = (typeof MENU_LANGUAGES)[number];
-/** isDraft: 自動翻訳のまま、店舗が変更していない言語。日本語が変わったら作り直してよい */
+/** isDraft: 自動翻訳のまま、店舗が変更していない言語。日本語が変わったら翻訳をやり直してよい */
 export type Translation = { name?: string; description?: string; isDraft?: boolean };
 export type Translations = Partial<Record<MenuLanguage, Translation>>;
 
@@ -69,8 +60,8 @@ export function fillDrafts(source: Translatable, drafts: Translations): Translat
 	return filled;
 }
 /**
- * 日本語の名前か説明が変わったときの翻訳。古い意味のままの自動翻訳を、客に見せ続けない。
- * `next` は一緒に送られてきた翻訳（無ければ `before` のまま）。作り直した自動翻訳は残す。
+ * 日本語の名前か説明が変わったときの翻訳。変更前の意味の自動翻訳を、お客様に表示し続けない。
+ * `next` は一緒に送られてきた翻訳（無ければ `before` のまま）。更新済みの自動翻訳は残す。
  */
 export const withoutStaleDrafts = <T extends { name?: string; title?: string; isDraft?: boolean }>(
 	before: Partial<Record<MenuLanguage, T>>,
@@ -105,7 +96,7 @@ export const stockColumns = (state: StockState, serviceDate: string) => ({
 	soldOutOn: state === "today" ? serviceDate : null,
 });
 
-// ---- 値段 ----
+// ---- 価格 ----
 
 export type PriceChannel = "store" | "takeout" | "delivery";
 /** 率は bp（10% = 1000） */
@@ -113,7 +104,7 @@ export type TaxToday = Readonly<Record<TaxCategory, number>>;
 export const taxCategoryOf = (channel: PriceChannel, isAlcohol: boolean): TaxCategory =>
 	channel === "store" || isAlcohol ? "standard" : "food";
 
-/** 客に見せる税込の値段 */
+/** お客様に表示する税込の価格 */
 export function guestPrice(
 	amount: number | null,
 	item: { priceIncludesTax: boolean; isAlcohol: boolean },
@@ -138,30 +129,42 @@ export function changePrice(amount: number | null, change: PriceChange, roundTo 
 	return mulDiv([amount, rate], 10_000 * roundTo, "round") * roundTo;
 }
 
-// ---- 客に見せる形 ----
+// ---- 料理 ----
 
 export type MenuOption = {
 	kind: "size" | "addition";
 	name: string;
-	/** 品の値段との差 */
+	/** 料理の価格との差 */
 	priceDelta: number;
 };
-/** 1 品目の写真の数 */
-export const MAX_MENU_PHOTOS = 10;
+/** 1 品に登録できる写真と動画の合計 */
+export const MAX_MENU_MEDIA = 10;
+/** 1 品に登録できる動画のファイルの数 */
+export const MAX_MENU_VIDEOS = 1;
 /** 写真の縦横比（幅 / 高さ）。一般向けアプリの投稿と同じ */
 export const MENU_PHOTO_RATIO = 9 / 16;
-/** 品目の写真。id は一般向けアプリの投稿（dish_media）と同じで、投稿の画面をこの ID で開ける */
-export type MenuPhoto = {
+/** 動画のファイルの条件。長さは一般向けアプリの投稿と同じ */
+export const MENU_VIDEO = {
+	maxDurationMs: 120_000,
+	maxBytes: 500 * 1024 * 1024,
+	contentTypes: ["video/mp4", "video/quicktime"],
+} as const;
+/** 動画の変換の状態。completed になるまで、一般向けの画面に表示しない */
+export type VideoStatus = "processing" | "completed" | "failed";
+/** 店舗が登録した写真・動画。id は一般向けアプリの投稿（dish_media）と同じで、投稿の画面をこの ID で開ける */
+export type MenuMedia = {
 	id: string;
+	kind: "photo" | "video";
 	/** 一覧用 */
 	thumbnailUrl: string;
-	/** 画面いっぱいに表示する用 */
+	/** 画面全体に表示する画像。動画は表紙の画像 */
 	imageUrl: string;
+	/** 動画だけ */
+	video: { status: VideoStatus; durationMs: number | null } | null;
 };
-/** 店の画面が持つ 1 品。DB の 1 行と 1 対 1 */
+/** 店舗向けの画面が持つ 1 品。DB の 1 行と 1 対 1 */
 export type MenuItem = {
 	id: string;
-	menuId: string;
 	sectionId: string | null;
 	name: string;
 	description: string | null;
@@ -173,8 +176,8 @@ export type MenuItem = {
 	isAlcohol: boolean;
 	/** «時価» «1 本» «2 名様から» */
 	priceNote: string | null;
-	/** 表示順。先頭が一覧に表示する 1 枚 */
-	photos: readonly MenuPhoto[];
+	/** 写真と動画。表示順で、先頭が一覧に表示する表紙 */
+	media: readonly MenuMedia[];
 	allergenStatus: AllergenStatus;
 	allergens: readonly string[];
 	mayContain: readonly string[];
@@ -182,12 +185,16 @@ export type MenuItem = {
 	labels: readonly MenuLabel[];
 	isSignature: boolean;
 	stock: StockState;
-	isHidden: boolean;
-	/** 営業日の 0 時からの分。翌 1 時は 1500 */
+	isPublished: boolean;
+	/** 掲載期間（営業日）。null は指定なし */
+	listedFrom: string | null;
+	listedUntil: string | null;
+	servingSlots: readonly ServingSlot[];
+	/** 提供の時間帯を時刻で指定する場合だけ入る。営業日の 0 時からの分で、翌 1 時は 1500 */
 	serveFromMinute: number | null;
 	serveUntilMinute: number | null;
 	translations: Translations;
-	/** 料理カテゴリー。写真を一般向けアプリの店舗提案に出すときの分類。公開するメニューでは必須 */
+	/** 料理の種類。店舗提案での検索と、投稿との関連付けの条件に使う。公開に必須 */
 	dishCategory: { id: string; name: string } | null;
 	options: readonly MenuOption[];
 	sortOrder: number;
@@ -195,47 +202,7 @@ export type MenuItem = {
 };
 export type MenuSection = { id: string; name: string; translations: Translations; sortOrder: number };
 
-export type PublicMenuItem = {
-	id: string;
-	name: string;
-	description: string | null;
-	/** 税込。null のときは priceNote を出し、それも無ければ «お店で確認» */
-	price: number | null;
-	takeoutPrice: number | null;
-	deliveryPrice: number | null;
-	currency: string;
-	priceNote: string | null;
-	photos: readonly MenuPhoto[];
-	/** 先頭の写真。`photos` を読まない版の画面のために残す */
-	image: StoreImage | null;
-	isSoldOut: boolean;
-	/** この時間だけ出す品。営業日の 0 時からの分 */
-	serveFromMinute: number | null;
-	serveUntilMinute: number | null;
-	labels: readonly MenuLabel[];
-	isSignature: boolean;
-	/** status が unchecked なら «お店に確認してください» と出す。空の一覧を «入っていない» と読まない */
-	allergens: {
-		status: AllergenStatus;
-		contains: readonly string[];
-		mayContain: readonly string[];
-		checkedMs: number | null;
-	};
-	options: readonly MenuOption[];
-	/** この品の動画（dish_media の ID）。店舗が関連付けた順。再生できないものは入らない */
-	videoIds: readonly string[];
-};
-export type PublicMenu = {
-	id: string;
-	kind: MenuKind;
-	name: string;
-	description: string | null;
-	validUntil: string | null;
-	/** name が null の区分は、見出しを付けずに出す */
-	sections: readonly { id: string | null; name: string | null; items: readonly PublicMenuItem[] }[];
-};
-
-const localized = (
+export const localized = (
 	base: { name: string; description?: string | null; translations: Translations },
 	language: string,
 ): { name: string; description: string | null } => {
@@ -246,57 +213,7 @@ const localized = (
 	};
 };
 
-const firstImageOf = ([photo]: readonly MenuPhoto[]): StoreImage | null =>
-	photo
-		? {
-				path: photo.id,
-				focal: CENTER,
-				thumbUrl: photo.thumbnailUrl,
-				mediumUrl: photo.imageUrl,
-				fullUrl: photo.imageUrl,
-			}
-		: null;
-
-export function toPublicItem(
-	item: MenuItem,
-	tax: TaxToday,
-	language = "ja",
-	videoIds: readonly string[] = [],
-): PublicMenuItem {
-	return {
-		id: item.id,
-		...localized(item, language),
-		price: guestPrice(item.priceAmount, item, "store", tax),
-		takeoutPrice: guestPrice(item.takeoutPriceAmount, item, "takeout", tax),
-		deliveryPrice: guestPrice(item.deliveryPriceAmount, item, "delivery", tax),
-		currency: item.priceCurrency,
-		priceNote: item.priceNote,
-		photos: item.photos,
-		image: firstImageOf(item.photos),
-		isSoldOut: item.stock !== "available",
-		serveFromMinute: item.serveFromMinute,
-		serveUntilMinute: item.serveUntilMinute,
-		labels: item.labels,
-		isSignature: item.isSignature,
-		allergens: {
-			status: item.allergenStatus,
-			contains: item.allergens,
-			mayContain: item.mayContain,
-			checkedMs: item.allergenCheckedMs,
-		},
-		options: item.options.map((option) => ({
-			...option,
-			// 大きさ・追加の差額も、品の値段と同じ税の扱いで見せる
-			priceDelta:
-				option.priceDelta < 0
-					? -(guestPrice(-option.priceDelta, item, "store", tax) ?? 0)
-					: (guestPrice(option.priceDelta, item, "store", tax) ?? 0),
-		})),
-		videoIds,
-	};
-}
-
-/** 並びの順に区分へ分ける。区分の無い品が先頭に来る。空の区分は出さない */
+/** 表示順に見出しへ分ける。見出しの無い料理が先頭に来る */
 export function groupItems<T extends { sectionId: string | null; sortOrder: number }>(
 	sections: readonly MenuSection[],
 	items: readonly T[],
@@ -311,44 +228,13 @@ export function groupItems<T extends { sectionId: string | null; sortOrder: numb
 	return [null, ...ordered].map((section) => ({ section, items: bySection.get(section?.id ?? null) ?? [] }));
 }
 
-export function toPublicMenu(
-	menu: {
-		id: string;
-		kind: MenuKind;
-		name: string;
-		description: string | null;
-		validUntil: string | null;
-		translations: Translations;
-	},
-	sections: readonly MenuSection[],
-	items: readonly MenuItem[],
-	tax: TaxToday,
-	language = "ja",
-	videosOf: ReadonlyMap<string, readonly string[]> = new Map(),
-): PublicMenu {
-	const shown = items.filter((item) => !item.isHidden);
-	return {
-		id: menu.id,
-		kind: menu.kind,
-		...localized(menu, language),
-		validUntil: menu.validUntil,
-		sections: groupItems(sections, shown)
-			.filter((group) => group.items.length > 0)
-			.map((group) => ({
-				id: group.section?.id ?? null,
-				name: group.section ? localized(group.section, language).name : null,
-				items: group.items.map((item) => toPublicItem(item, tax, language, videosOf.get(item.id))),
-			})),
-	};
-}
-
-// ---- 貼り付けて入れる ----
+// ---- 文章の貼り付け ----
 
 export type PastedLine = { kind: "section"; name: string } | { kind: "item"; name: string; price: number | null };
 const HEADING = /^(?:[【［[〔■●◆▼#＃]+)\s*(.+?)\s*[】］\]〕]*$/;
 const DIGITS = "([0-9０-９][0-9０-９,，]*)";
 const TAX_NOTE = "\\s*(?:[(（]?税[込抜別][)）]?)?$";
-/** 値段の前に区切りか ¥ があるか、後ろに 円 があるものだけ。«モルツ2» を 2 円にしない */
+/** 価格の前に区切りか ¥ があるか、後ろに 円 があるものだけ。«モルツ2» を 2 円にしない */
 const PRICES = [
 	new RegExp(`^(.*?)(?:[\\s　:：…・.、]+[¥￥\\\\]?|[¥￥\\\\])\\s*${DIGITS}\\s*円?${TAX_NOTE}`),
 	new RegExp(`^(.*?)${DIGITS}\\s*円${TAX_NOTE}`),
@@ -356,8 +242,8 @@ const PRICES = [
 const toDigits = (text: string) =>
 	text.replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0)).replace(/[,，]/g, "");
 /**
- * «唐揚げ 680» «【焼き物】» のような行の並びを、区分と品にする。
- * 値段の無い行は、値段なしの品として返す（捨てると、入っていないことに気づけない）。
+ * «唐揚げ 680» «【焼き物】» のような行の並びを、見出しと料理にする。
+ * 価格の無い行は、価格なしの料理として返す（取り除くと、登録されていないことに気づけない）。
  */
 export function parsePastedMenu(text: string): PastedLine[] {
 	return text
@@ -369,7 +255,7 @@ export function parsePastedMenu(text: string): PastedLine[] {
 			if (heading) return { kind: "section", name: heading[1].slice(0, 100) };
 			const priced = PRICES[0].exec(line) ?? PRICES[1].exec(line);
 			const name = priced?.[1].trim();
-			// 名前が残らない行（数字だけ）は、値段ではなく名前として扱う
+			// 名前が残らない行（数字だけ）は、価格ではなく名前として扱う
 			if (!priced || !name) return { kind: "item", name: line.slice(0, 100), price: null };
 			const price = Number(toDigits(priced[2]));
 			return Number.isSafeInteger(price) && price < 10_000_000

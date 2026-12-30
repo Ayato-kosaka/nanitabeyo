@@ -17,6 +17,12 @@ import {
   type Tx,
   unprocessable,
 } from '../../../core/business';
+import { MENU_COLUMNS, toMenuRow } from '../exports/export-tables';
+import {
+  categoryName,
+  MENU_ORDER,
+  unsectionedFirst,
+} from '../menus/menu-reader';
 import { STORE_NAME, storeNameOf } from '../stores/store-name';
 import { fromDateColumn } from '../stores/store-values';
 
@@ -231,65 +237,38 @@ export class DataExportService {
 
   private async menus(db: Tx, stores: readonly Store[]): Promise<Table> {
     const names = new Map(stores.map((store) => [store.id, store.name]));
-    const rows = limited(
+    const found = limited(
       await db.restaurant_menu_items.findMany({
-        where: {
-          deleted_at: null,
-          restaurant_menus: {
-            owner_store_id: { in: [...names.keys()] },
-            deleted_at: null,
-          },
-        },
-        orderBy: [{ menu_id: 'asc' }, { sort_order: 'asc' }, { id: 'asc' }],
+        where: { deleted_at: null, owner_store_id: { in: [...names.keys()] } },
+        orderBy: MENU_ORDER,
         take: MAX_ROWS + 1,
         include: {
-          restaurant_menus: { select: { name: true, owner_store_id: true } },
-          restaurant_menu_sections: { select: { name: true } },
-          restaurant_menu_item_options: {
-            where: { kind: 'size' },
-            orderBy: { sort_order: 'asc' },
-          },
+          ...MENU_COLUMNS,
+          dish_categories: { select: { labels: true, label_en: true } },
         },
       }),
     );
-    const amount = (value: bigint | null) =>
-      value === null ? null : Number(value);
-    const english = (value: unknown, field: 'name' | 'description') => {
-      const text = (value as { en?: Record<string, unknown> } | null)?.en?.[
-        field
-      ];
-      return typeof text === 'string' ? text : null;
-    };
-    const sheet = menuSheet(
-      rows.map((row) => ({
-        id: row.id,
-        menuName: row.restaurant_menus.name,
-        sectionName: row.restaurant_menu_sections?.name ?? null,
-        name: row.name,
-        nameEn: english(row.translations, 'name'),
-        description: row.description,
-        descriptionEn: english(row.translations, 'description'),
-        priceAmount: amount(row.price_amount),
-        takeoutPriceAmount: amount(row.takeout_price_amount),
-        deliveryPriceAmount: amount(row.delivery_price_amount),
-        priceIncludesTax: row.price_includes_tax,
-        priceNote: row.price_note,
-        isAlcohol: row.is_alcohol,
-        allergenStatus: row.allergen_status as 'unchecked' | 'none' | 'listed',
-        allergens: row.allergens,
-        mayContain: row.may_contain,
-        labels: row.labels,
-        isSignature: row.is_signature,
-        isHidden: row.is_hidden,
-        sizes: row.restaurant_menu_item_options.map((option) => ({
-          name: option.name,
-          priceDelta: Number(option.price_delta_amount),
-        })),
-      })),
+    const rows = stores.flatMap((store) =>
+      unsectionedFirst(found.filter((row) => row.owner_store_id === store.id)),
     );
+    const dateOf = (value: Date | null) => (value ? fromDateColumn(value) : '');
+    const sheet = menuSheet(rows.map(toMenuRow));
+    // 取り込みの形式に無い項目も、店舗のデータとして含める
+    const cells = [...sheet.rows].map((cell, index) => {
+      const row = rows[index];
+      return [
+        ...cell,
+        row.dish_categories ? categoryName(row.dish_categories) : '',
+        dateOf(row.listed_from),
+        dateOf(row.listed_until),
+      ];
+    });
     return withStore(
-      sheet,
-      rows.map((row) => names.get(row.restaurant_menus.owner_store_id)!),
+      {
+        headers: [...sheet.headers, '料理の種類', '掲載開始日', '掲載終了日'],
+        rows: cells,
+      },
+      rows.map((row) => names.get(row.owner_store_id)!),
     );
   }
 

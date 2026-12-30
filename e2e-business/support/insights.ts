@@ -439,7 +439,7 @@ const campaignsOf = (kind: string): CampaignList => ({
 	menuItems: range(kind === "empty" ? 0 : 9).map((n) => ({
 		id: id(760 + n),
 		name: n === 1 ? "牡蠣と季節の根菜の土手鍋（自家製の白味噌と柚子胡椒を添えて）" : `季節の一品 ${n + 1}`,
-		menuName: "冬のメニュー",
+		sectionName: "冬の限定",
 	})),
 	today: TODAY,
 	currency: "JPY",

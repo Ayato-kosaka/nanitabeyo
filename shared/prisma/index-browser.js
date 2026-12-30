@@ -1772,6 +1772,7 @@ exports.Prisma.StoresScalarFieldEnum = {
 exports.Prisma.Restaurant_menu_item_mediaScalarFieldEnum = {
   menu_item_id: 'menu_item_id',
   dish_media_id: 'dish_media_id',
+  kind: 'kind',
   sort_order: 'sort_order',
   linked_by: 'linked_by',
   created_at: 'created_at'
@@ -1780,7 +1781,7 @@ exports.Prisma.Restaurant_menu_item_mediaScalarFieldEnum = {
 exports.Prisma.Restaurant_menu_itemsScalarFieldEnum = {
   id: 'id',
   restaurant_id: 'restaurant_id',
-  menu_id: 'menu_id',
+  owner_store_id: 'owner_store_id',
   section_id: 'section_id',
   name: 'name',
   description: 'description',
@@ -1791,19 +1792,21 @@ exports.Prisma.Restaurant_menu_itemsScalarFieldEnum = {
   price_includes_tax: 'price_includes_tax',
   is_alcohol: 'is_alcohol',
   price_note: 'price_note',
-  image_path: 'image_path',
   allergen_status: 'allergen_status',
   allergens: 'allergens',
   may_contain: 'may_contain',
   allergen_checked_at: 'allergen_checked_at',
   labels: 'labels',
   is_signature: 'is_signature',
-  is_available: 'is_available',
-  sold_out_on: 'sold_out_on',
-  is_hidden: 'is_hidden',
+  is_published: 'is_published',
+  listed_from: 'listed_from',
+  listed_until: 'listed_until',
+  serving_slots: 'serving_slots',
   serve_from_minute: 'serve_from_minute',
   serve_until_minute: 'serve_until_minute',
   translations: 'translations',
+  is_available: 'is_available',
+  sold_out_on: 'sold_out_on',
   dish_category_id: 'dish_category_id',
   sort_order: 'sort_order',
   deleted_at: 'deleted_at',
@@ -1814,30 +1817,13 @@ exports.Prisma.Restaurant_menu_itemsScalarFieldEnum = {
 
 exports.Prisma.Restaurant_menu_sectionsScalarFieldEnum = {
   id: 'id',
-  menu_id: 'menu_id',
-  name: 'name',
-  translations: 'translations',
-  sort_order: 'sort_order',
-  created_at: 'created_at'
-};
-
-exports.Prisma.Restaurant_menusScalarFieldEnum = {
-  id: 'id',
   restaurant_id: 'restaurant_id',
   owner_store_id: 'owner_store_id',
   name: 'name',
-  kind: 'kind',
-  description: 'description',
-  is_published: 'is_published',
-  publish_at: 'publish_at',
-  valid_from: 'valid_from',
-  valid_until: 'valid_until',
   translations: 'translations',
   sort_order: 'sort_order',
-  deleted_at: 'deleted_at',
   created_at: 'created_at',
-  updated_at: 'updated_at',
-  lock_no: 'lock_no'
+  updated_at: 'updated_at'
 };
 
 exports.Prisma.Restaurant_photosScalarFieldEnum = {
@@ -2866,7 +2852,6 @@ exports.Prisma.ModelName = {
   restaurant_menu_item_media: 'restaurant_menu_item_media',
   restaurant_menu_items: 'restaurant_menu_items',
   restaurant_menu_sections: 'restaurant_menu_sections',
-  restaurant_menus: 'restaurant_menus',
   restaurant_photos: 'restaurant_photos',
   restaurant_profiles: 'restaurant_profiles',
   accounts: 'accounts',

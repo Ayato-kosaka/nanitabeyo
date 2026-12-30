@@ -78,7 +78,8 @@ export default [
 			route("verify", "routes/console/shop/verify.tsx"),
 			route("menus", "routes/console/shop/menus.tsx"),
 			route("menus/import", "routes/console/shop/menu-import.tsx"),
-			route("menus/:menuId", "routes/console/shop/menu.tsx"),
+			route("menus/new", "routes/console/shop/dish.tsx", { id: "dish-new" }),
+			route("menus/:itemId", "routes/console/shop/dish.tsx"),
 			route("courses", "routes/console/shop/courses.tsx"),
 
 			route("analytics", "routes/console/insights/analytics.tsx"),

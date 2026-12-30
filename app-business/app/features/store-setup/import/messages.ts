@@ -10,8 +10,8 @@ export const importMessages = defineMessages({
 	start: "新しい取り込み",
 	targetLabel: "取り込む内容",
 	menuNeedsStore: "店舗ページの登録が必要です",
-	menuPhoto: "紙のメニューは、写真から登録できます。",
-	menuPhotoLink: "写真から登録する",
+	menuPhoto: "メニュー表の写真・PDF・表計算のファイルからも登録できます。",
+	menuPhotoLink: "まとめて登録する",
 	fileTitle: "ファイル",
 	fileBody:
 		"CSV形式・TSV形式のファイルに対応しています（20MB・5万行まで）。店舗が自ら書き出したファイルのみ取り込めます。他社サービスのIDやパスワードは不要です。",
@@ -85,8 +85,6 @@ export const importMessages = defineMessages({
 	taxNeeded: "価格の税区分を選択してください",
 	taxIncluded: "税込価格",
 	taxExcluded: "税抜価格",
-	menuName: "メニュー名",
-	menuNameHint: "ファイルにメニュー名がない品目を、この名前のメニューに登録します。",
 	defaultTime: "時刻の記載がない予約の時刻",
 	defaultTimeHint: "来店履歴に表示する時刻です。",
 
@@ -111,7 +109,7 @@ export const importMessages = defineMessages({
 	futureNote:
 		"予約はすべて「確定」で台帳に登録し、テーブルは自動で割り当てます。空きがない予約は、テーブルが未定の予約として登録します。お客様への連絡は送信しません。",
 	menuNote:
-		"新しいメニューは、非公開で登録します。公開中または公開予約中のメニューに追加する品目も、非公開で登録します。内容を確認してから、メニューの画面で公開してください。登録済みの品目の変更は、公開中のメニューにすぐに反映されます。",
+		"新しい料理は、非公開で登録します。内容を確認してから、料理の一覧で公開してください。登録済みの料理の変更は、公開中の場合、お客様への表示にすぐに反映されます。",
 	allergyNote: "アレルギーの情報を含みます。登録後に、ご本人へ内容を確認してください。",
 
 	askTitle: "同じお客様かどうかの確認",
@@ -141,8 +139,8 @@ export const importMessages = defineMessages({
 	progress: "{done} / {total}件",
 	resultCounts: "新規{create}件・変更{updated}件・登録しない{skip}件",
 	failedRows: "{count}行を登録できませんでした。",
-	hiddenItems:
-		"公開中または公開予約中のメニューの{count}品を、非公開にしています。メニューの画面で内容と料理カテゴリを確認してから、公開してください。",
+	unpublishedItems:
+		"公開中の料理のうち{count}品は、料理の種類が未確定のため非公開にしています。料理の一覧で種類を確定してから、公開してください。",
 	failedStop: "処理が途中で停止しました。登録済みの行は重複しません。",
 	resume: "再開する",
 	discard: "削除する",
@@ -158,7 +156,7 @@ export const importMessages = defineMessages({
 	finished: "登録しました",
 	openGuests: "顧客を表示する",
 	openLedger: "予約台帳を表示する",
-	openMenus: "メニューを表示する",
+	openMenus: "料理の一覧を開く",
 	failureList: "登録できなかった行",
 });
 
@@ -166,13 +164,13 @@ export const targetMessages = defineMessages<ImportTarget>({
 	guests: "顧客",
 	future_reservations: "今後の予約",
 	past_reservations: "過去の予約（来店履歴）",
-	menus: "メニュー",
+	menus: "料理",
 });
 export const targetNotes = defineMessages<ImportTarget>({
 	guests: "氏名・連絡先・アレルギー・来店回数など",
 	future_reservations: "本日以降の予約を、予約台帳に登録します",
 	past_reservations: "顧客ごとの来店履歴に登録します",
-	menus: "カテゴリ・品名・価格など",
+	menus: "見出し・料理名・価格など",
 });
 export const statusMessages = defineMessages<ImportStatus>({
 	draft: "確認中",
@@ -206,7 +204,7 @@ export const problemMessages = defineMessages<ReadError>({
 export const skipMessages = defineMessages<SkipReason>({
 	by_store: "店舗が除外した行",
 	blocked: "修正が必要な行",
-	heading: "カテゴリの見出しの行",
+	heading: "見出しだけの行",
 	example: "ひな形の記入例",
 	removed_by_store: "前回の取り込みの後に店舗が削除した内容",
 	already_past: "来店日時を過ぎた予約",
@@ -279,8 +277,8 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	status_assumed: "予約ステータスを記載内容から判定しました",
 	course_unknown: "登録済みのコースと一致しません",
 	table_unknown: "登録済みのテーブルと一致しません",
-	section_carried: "空欄のカテゴリに、上の行のカテゴリを補いました",
-	alcohol_guessed: "品名から酒類と判定しました",
+	section_carried: "空欄の見出しに、上の行の見出しを補いました",
+	alcohol_guessed: "料理名から酒類と判定しました",
 	alcohol_unclear: "酒類かどうか判定できません",
 	allergen_unknown: "アレルギー表示の対象に一致しない食材です",
 	allergen_needs_confirm: "アレルギーの表示は、登録後に確認が必要です",
@@ -290,6 +288,7 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	consent_unclear: "お知らせの同意を判定できないため、「同意なし」にしました",
 	consent_without_evidence: "同意した日がないため、「同意なし」にしました",
 	kept_in_note: "登録する項目がないため、メモに移しました",
+	serving_slots_unknown: "提供の時間帯を判定できないため、終日として登録します",
 	too_long: "文字数が上限を超えています",
 	too_many_cells: "見出しより列が多い行です",
 	broken_text: "文字化けしています",

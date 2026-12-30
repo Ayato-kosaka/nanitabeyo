@@ -2,7 +2,7 @@ import type { NoteLevel, RowEdits, RowNote } from "@shared/domain/import";
 import type { ImportTarget } from "@shared/contracts/imports";
 import { useState } from "react";
 import { useT } from "../../../lib/i18n";
-import { Button, ChipGroup, EmptyState, Field, Input, RadioList, Section, TimeField } from "../../../ui";
+import { Button, ChipGroup, EmptyState, Input, RadioList, Section, TimeField } from "../../../ui";
 import { CountList } from "./CountList";
 import { importMessages, noteMessages, VALUE_WORDS } from "./messages";
 import { fieldOptions, type Answers, type CheckedFile, type RowToFix } from "./tasks";
@@ -81,13 +81,6 @@ export function FixStep({
 								{ value: "out", label: t("taxExcluded") },
 							]}
 						/>
-						<Field label={t("menuName")} hint={t("menuNameHint")}>
-							<Input
-								maxLength={100}
-								value={answers.defaultMenuName ?? ""}
-								onChange={(event) => onAnswersChange({ ...answers, defaultMenuName: event.target.value || null })}
-							/>
-						</Field>
 					</div>
 				</Section>
 			)}
