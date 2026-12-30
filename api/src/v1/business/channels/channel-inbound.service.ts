@@ -39,7 +39,8 @@ export type ChannelReceipt = {
   result: ChannelEventResult;
   reason: ChannelEventReason | null;
 };
-type Step = LedgerCommand | ChannelReceipt;
+/** 台帳への操作 1 つと、それを当てる日を決める時刻。または、もう要る操作が無いときの結果 */
+type Step = { command: LedgerCommand; atMs: number } | ChannelReceipt;
 /** 書く直前に、もっと新しい姿が届いた */
 class Superseded extends Error {}
 
@@ -171,16 +172,17 @@ export class ChannelInboundService implements OnModuleInit {
       if (await this.isOld(this.transaction.db, row)) return OLDER;
       const step = await this.nextStep(connection, row, next, mapped);
       if ('result' in step) return step;
+      const { command, atMs } = step;
       // 取り消しを戻した後には、内容の変更が残っていることがある
       const isLast =
-        step.type !== 'reservation.action' || step.action !== 'restore';
+        command.type !== 'reservation.action' || command.action !== 'restore';
       let result;
       try {
         result = await this.writer.write({
           storeId,
-          mutationId: uuidFrom(row.id, contentHash(step)),
-          serviceDate: serviceDateOf(next.startMs),
-          command: step,
+          mutationId: uuidFrom(row.id, contentHash(command)),
+          serviceDate: serviceDateOf(atMs),
+          command,
           channel: 'media',
           actor: {
             kind: 'media',
@@ -230,7 +232,7 @@ export class ChannelInboundService implements OnModuleInit {
         return { result: 'ignored', reason: 'unknown_booking' };
       }
       const { startMs, partySize, childCount, seatTypeId, courses } = wish;
-      return {
+      const command: LedgerCommand = {
         type: 'reservation.create',
         id: uuidFrom('channel', connection.id, next.externalId),
         code: newHumanCode(6),
@@ -245,22 +247,31 @@ export class ChannelInboundService implements OnModuleInit {
         courses,
         details: detailsOf(wish),
       };
+      return { command, atMs: startMs };
     }
     const { id, status } = target;
+    // 日時を動かさない操作は、予約がいまある日の台帳に当てる。サイトの日とは違うことがある
+    const atMs = target.start_at.getTime();
     if (next.status === 'cancelled') {
       return status === 'cancelled'
         ? PROCESSED
         : {
-            type: 'reservation.action',
-            id,
-            action: 'cancel',
-            cancelledBy: 'media',
+            command: {
+              type: 'reservation.action',
+              id,
+              action: 'cancel',
+              cancelledBy: 'media',
+            },
+            atMs,
           };
     }
     if (status === 'cancelled') {
       // 店が取り消した予約は、サイトの «まだある» で生き返らせない。取り消しは channel.status で伝わる
       return target.cancelled_by === 'media'
-        ? { type: 'reservation.action', id, action: 'restore' }
+        ? {
+            command: { type: 'reservation.action', id, action: 'restore' },
+            atMs,
+          }
         : { result: 'ignored', reason: 'already_cancelled' };
     }
     const previous = await this.previousOf(row, next);
@@ -269,7 +280,11 @@ export class ChannelInboundService implements OnModuleInit {
       wish,
       target,
     );
-    return changes ? { type: 'reservation.update', id, changes } : PROCESSED;
+    if (!changes) return PROCESSED;
+    return {
+      command: { type: 'reservation.update', id, changes },
+      atMs: changes.startMs ?? atMs,
+    };
   }
 
   /** もっと新しい姿が、もう届いているか */

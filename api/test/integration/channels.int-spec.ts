@@ -192,6 +192,50 @@ describe('サイトから届いた予約', () => {
     ]);
   });
 
+  // #2359 台帳は 1 日ずつ読む。予約のある日と違う日に当てると、卓の空きを確かめられない
+  it('取り消しの後に別の日で取り直すと、元の日の卓が埋まっていても台帳に入る', async () => {
+    const id = await connectionId();
+    const inbound = api.get(ChannelInboundService);
+    await inbound.receive(id, wire({ version: 1 }));
+    await inbound.receive(id, wire({ version: 2, state: 'CANCEL' }));
+    for (let i = 0; i < 2; i++) await book();
+    const visit_at = new Date(store.at(18, 0, nextDay(DATE))).toISOString();
+    expect(await inbound.receive(id, wire({ version: 3, visit_at }))).toEqual({
+      result: 'processed',
+      reason: null,
+    });
+    expect(await reservations(nextDay(DATE))).toMatchObject([
+      { externalId: 'S-1', status: 'confirmed' },
+    ]);
+  });
+
+  it('店が日付を直した予約にも、サイトの人数の変更が入る', async () => {
+    const booking = await book();
+    const startMs = store.at(18, 0, nextDay(DATE));
+    const moved = await store.manager.call(
+      'post',
+      store.path('/mutations'),
+      store.mutation(
+        {
+          type: 'reservation.update',
+          id: booking.reservationId!,
+          changes: { startMs },
+          override: '電話で聞いた',
+        },
+        { serviceDate: nextDay(DATE) },
+      ),
+    );
+    expect(moved.data.results[0].reason).toBeNull();
+    await act({
+      type: 'change',
+      externalId: booking.externalId,
+      partySize: 4,
+    });
+    expect(await reservations(nextDay(DATE))).toMatchObject([
+      { startMs, partySize: 4 },
+    ]);
+  });
+
   it('店が直した人数は、サイトの別の変更で消えない', async () => {
     const booking = await book();
     await submit({
@@ -588,6 +632,7 @@ const wire = (extra: {
   version?: number;
   state?: string;
   adults?: number;
+  visit_at?: string;
 }) => ({
   message_id: randomUUID(),
   reservation: {
