@@ -21,7 +21,8 @@ GIST 索引の見積りが既定値へ落ち、restaurants を駆動表にする
 
 1. **構造の不変条件**を直接見る。restaurants を半径（ST_DWithin）で引く箇所は、
    «外側の行の id で 1 件に絞る LATERAL» か «KNN + LIMIT» のどちらかでなければならない。
-   どちらでもない形（＝ プランナが駆動表を選べる普通の join）が現れたら赤にする
+   どちらでもない形（＝ プランナが駆動表を選べる普通の join）が現れたら赤にする。
+   例外は #2087 の in_radius だけで、半径 1km 以下のときにしか現れないことも合わせて固定する
 2. **実 DB での実行計画**は DB が要るので CI では見られない。代わりに
    repository が組み立てる SQL そのものを scripts/db-checks/sql/ へ書き出して固定し、
    scripts/db-checks/measure_order_by_posts.py が **その同じファイルを読んで**
@@ -183,13 +184,45 @@ describe('#1629 半径で restaurants を引く箇所は «行数が半径に依
   it('投稿枠は post_counts を外側に置き、restaurants は主キーで 1 件ずつ引く', async () => {
     const body = stripComments((await build()).sql).replace(/\s+/g, ' ');
 
-    // post_counts（＝ 投稿を持つ店だけの小さな集合）が駆動表であること
-    expect(body).toMatch(/FROM post_counts pc JOIN LATERAL \(/i);
+    // post_counts（＝ 投稿を持つ店だけの小さな集合）が、投稿の多い順に駆動表になること
+    expect(body).toMatch(
+      /FROM \(SELECT id, post_count FROM post_counts ORDER BY post_count DESC\) pc JOIN LATERAL \(/i,
+    );
     // ⚠️ LIMIT 1 を消すと副問い合わせが pull up され、普通の join に均される
     expect(body).toMatch(/WHERE r\.id = pc\.id[\s\S]*?LIMIT 1 \) hit ON TRUE/i);
     // 「restaurants を先に半径で絞って post_counts と突き合わせる」形へ戻っていないこと
     expect(body).not.toMatch(/JOIN restaurants r ON r\.id = pc\.id/i);
   });
+
+  it('#2087 投稿の多い順に調べて途中で止めるとき、同数の店舗を落とさない', async () => {
+    const body = stripComments((await build()).sql).replace(/\s+/g, ' ');
+
+    // WITH TIES が無いと、limit 件目と同数の店舗のうち «遠いほう» が残りうる
+    expect(body).toMatch(
+      /ORDER BY pc\.post_count DESC FETCH FIRST 20 ROWS WITH TIES \) h ORDER BY h\.post_count DESC, h\.distance_m ASC, h\.id ASC LIMIT 20/i,
+    );
+  });
+
+  it.each([
+    [1, true],
+    [1_000, true],
+    [1_000.5, false],
+    [1_001, false],
+  ])(
+    '#2087 半径 %s m: 半径内の店舗から数える形 = %s（1km までに限る）',
+    async (radius, radiusFirst) => {
+      const { sql } = await build({ radius });
+      const body = stripComments(sql).replace(/\s+/g, ' ');
+
+      expect(body.includes('in_radius AS MATERIALIZED (')).toBe(radiusFirst);
+      expect(body.includes('post_counts AS MATERIALIZED (')).toBe(!radiusFirst);
+      // 行数を止めるものが無い引き方は、半径 1km 以下の in_radius の 1 か所だけ
+      const unsafe = restaurantScopes(sql).filter((s) => !s.safe);
+      expect(unsafe.map((s) => /ST_DWithin/.test(s.text))).toEqual(
+        radiusFirst ? [true] : [],
+      );
+    },
+  );
 
   it('候補が決まったあとの集計（レビュー・入札）は LATERAL で候補ぶんに固定する', async () => {
     const body = stripComments((await build()).sql).replace(/\s+/g, ' ');
@@ -223,6 +256,11 @@ describe('#1629 計測スクリプトが読む SQL は repository が組み立�
       // 公開 API が受け付ける上限。既定順はここが最も重い
       'search_nearby_restaurants.default_limit100',
       { limit: 100 } as SearchDto,
+    ],
+    [
+      // #2087 地図を拡大したとき。半径 1km までは別の形の SQL になる
+      'search_nearby_restaurants.default_near_limit100',
+      { radius: 1_000, limit: 100 } as SearchDto,
     ],
     [
       'search_nearby_restaurants.distance',
@@ -260,7 +298,13 @@ describe('#1629 計測スクリプトが読む SQL は repository が組み立�
       そこで «各バインド位置が何なのか» を名前の列として一緒に書き出す。
       重複しない番兵値で組み立て直して、値から名前を引く。
     */
-    const probes = { lat: -11.5, lng: -22.5, radius: -33.5, limit: -44 };
+    // #2087 半径の番兵は、元の半径と同じ側（1km 以下 / 超）に置く。SQL の形が半径で変わるため
+    const probes = {
+      lat: -11.5,
+      lng: -22.5,
+      radius: (dto.radius ?? 20_000) <= 1_000 ? 333.5 : 33_333.5,
+      limit: -44,
+    };
     /*
       #1951 ⚠️ **番兵の店名は «短さの形» を保つこと。**
       `buildNameMatch` は q の語数・文字数で **バインドの本数が変わる**（中間一致 1 本 /

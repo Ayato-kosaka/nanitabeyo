@@ -104,9 +104,9 @@ describe('#1629 店舗検索の既定の並びは «投稿が多い順»', () =>
       sql.indexOf('posted AS ('),
       sql.indexOf('nearest AS ('),
     );
-    expect(posted).toContain('FROM post_counts pc');
+    expect(posted).toContain('FROM post_counts');
     expect(posted).toMatch(
-      /ORDER BY pc\.post_count DESC, hit\.distance_m ASC LIMIT \d+/,
+      /ORDER BY h\.post_count DESC, h\.distance_m ASC, h\.id ASC LIMIT \d+/,
     );
     // 重いレビュー集計は候補が確定したあとにしか出てこない。
     // #1629 集計は LATERAL（dish_reviews dr）へ移した。構造の理由は
