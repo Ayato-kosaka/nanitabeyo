@@ -4,6 +4,7 @@ import type {
   GuestCreateResult,
   GuestHold,
 } from '@shared/contracts/guestBooking';
+import type { CouponView, CreateCouponInput } from '@shared/contracts/coupons';
 import type {
   GuestPayPage,
   PaymentAccount,
@@ -17,6 +18,7 @@ import type { LedgerCommand } from '@shared/domain/ledger/commands';
 import type { ReservationPaymentStatus } from '@shared/domain/ledger/types';
 import { ANY_BOOKING } from '@shared/domain/paymentPolicy';
 import type { ReservationAction } from '@shared/domain/reservationStatus';
+import { addDays } from '@shared/domain/serviceDate';
 import type { ActorContext } from '../../src/core/business/actor';
 import { BusinessContextService } from '../../src/core/business/business-context';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
@@ -316,7 +318,7 @@ describe('カードを預かる → 決まる', () => {
     });
   });
 
-  it('お知らせの受信の同意は、カードの登録がある予約でも記録する。入力をやり直すと最後の回答だけを残す', async () => {
+  it('お知らせの受信の同意とクーポンは、カードの登録がある予約でも記録する。入力をやり直すと最後の回答だけを残す', async () => {
     const store = await createTestStore(api, { isDemo: true });
     await passSecondFactor(api, store.manager);
     const policy = await store.manager.call<PolicyList>(
@@ -332,13 +334,14 @@ describe('カードを預かる → 決まる', () => {
     );
     expect(held).toMatchObject({ status: 201 });
     const { id, token } = held.data;
-    const confirm = (marketingOptIn: boolean) =>
+    const confirm = (marketingOptIn: boolean, couponId?: string) =>
       call<GuestCreateResult>('post', `/v1/booking/${token}/confirm`, {
         name: '見本 花子',
         phoneE164: '+819000001234',
         email: 'hanako@example.com',
         agreedPolicyId: policy.data.items[0].id,
         marketingOptIn,
+        couponId,
       });
     const consents = () =>
       api.db.guest_consents.findMany({
@@ -356,6 +359,35 @@ describe('カードを預かる → 決まる', () => {
     ]);
     expect(await confirm(false)).toMatchObject({ status: 200 });
     expect(await consents()).toEqual([]);
+
+    // 連絡先が同じままでも、選び直したクーポンを記録する
+    const coupon = await store.manager.call<CouponView>(
+      'post',
+      store.path('/coupons'),
+      {
+        id: randomUUID(),
+        title: '最初の一杯',
+        benefitKind: 'item',
+        benefitMinor: 500,
+        percentBp: null,
+        minSpendMinor: 2500,
+        perPartyLimit: 1,
+        audience: 'all',
+        reuseDays: 0,
+        validFrom: addDays(DATE, -7),
+        validUntil: addDays(DATE, 7),
+      } satisfies CreateCouponInput,
+    );
+    expect(coupon.status).toBe(201);
+    const chosen = () =>
+      api.db.coupon_redemptions.findMany({
+        where: { reservation_id: id },
+        select: { coupon_id: true },
+      });
+    expect(await confirm(false, coupon.data.id)).toMatchObject({ status: 200 });
+    expect(await chosen()).toEqual([{ coupon_id: coupon.data.id }]);
+    expect(await confirm(false)).toMatchObject({ status: 200 });
+    expect(await chosen()).toEqual([]);
   });
 
   it('断られたら理由を出し、同じ画面で別のカードを入れ直せる', async () => {

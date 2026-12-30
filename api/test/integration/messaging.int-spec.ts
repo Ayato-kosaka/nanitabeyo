@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
 import { defaultText } from '@shared/domain/messaging';
-import { addDays } from '@shared/domain/serviceDate';
+import { addDays, toServiceTime } from '@shared/domain/serviceDate';
 import {
   guestLinkCode,
   guestLinkToken,
@@ -24,6 +24,7 @@ import {
   type TestStore,
 } from './support/store';
 
+const SLOT_MS = 15 * 60_000;
 let api: TestApi;
 let store: TestStore;
 let box: PracticeSender;
@@ -229,13 +230,30 @@ describe('予約の動きを客に知らせる', () => {
       Object.values((await store.readLedger()).inbox).filter(
         (item) => item.kind === 'delivery_failed' && item.reservationId === id,
       );
+    // 来店を登録できるのは当日の予約だけ。通知を送信するのは、来店の時刻より前の予約だけ。
+    // 試験を行う時刻が営業時間の外でも登録できるように、理由を添える
+    const override = '試験を行う時刻の来店';
+    const startMs = Math.ceil(Date.now() / SLOT_MS + 0.1) * SLOT_MS;
+    const today = toServiceTime(
+      new Date(startMs),
+      'Asia/Tokyo',
+      29,
+    ).serviceDate;
     const seat = (id: string) =>
-      submit({ type: 'reservation.action', id, action: 'seat' });
+      submit({ type: 'reservation.action', id, action: 'seat' }, today);
     const change = (id: string) =>
-      submit({ type: 'reservation.update', id, changes: { partySize: 3 } });
+      submit(
+        {
+          type: 'reservation.update',
+          id,
+          changes: { partySize: 3 },
+          override,
+        },
+        today,
+      );
     const send = jest.spyOn(box, 'send');
 
-    const { id } = await book();
+    const { id } = await book({ startMs, override }, today);
     await settle();
     send.mockRejectedValueOnce(new MessageRefused('address_unknown'));
     await change(id);
@@ -245,7 +263,7 @@ describe('予約の動きを客に知らせる', () => {
     expect(await notices(id)).toMatchObject([{ status: 'done' }]);
 
     // 送信の結果を待つ間に、お客様が来店した
-    const arrived = await book({ startMs: store.at(20) });
+    const arrived = await book({ startMs, override }, today);
     await settle();
     send.mockImplementationOnce(async () => {
       await seat(arrived.id);

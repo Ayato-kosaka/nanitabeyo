@@ -379,6 +379,7 @@ export class GuestBookingService {
     await this.ledger.write({
       ...target,
       command: contact,
+      isAlongsideAlways: true,
       alongside: async (tx) => {
         await claim(tx);
         await this.noteMarketing(tx, store, row.id, input, caller);

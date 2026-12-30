@@ -53,27 +53,31 @@ export class GuestLedger {
     /** 席を取りに行く操作。期限の過ぎた仮押さえを先に片付ける */
     takesSeat?: boolean;
     alongside?: (tx: Tx) => Promise<void>;
+    /** 台帳に変更が無くても `alongside` を行う（連絡先は同じまま、クーポンや同意だけを選び直したとき） */
+    isAlongsideAlways?: boolean;
   }): Promise<LedgerWriteResult> {
     const { storeId } = input.store;
     if (input.takesSeat) {
       await this.clock.releaseHolds(storeId, input.serviceDate);
     }
     const { command, first } = input;
+    const commands = first ? [first, command] : [command];
     const result = await this.writer.write({
       storeId,
       mutationId: input.mutationId ?? randomUUID(),
       serviceDate: input.serviceDate,
       command,
       judge:
-        first &&
-        ((_tx, state, ctx) => {
-          const result = reconcileAll(state, [first, command], ctx);
-          // 押さえが切れた直後。連絡先もクーポンも書かずに、選び直してもらう
-          if (NOT_APPLIED.has(result.code)) {
-            throw new GuestRefusal('invalid_transition');
-          }
-          return Promise.resolve(result);
-        }),
+        first || input.isAlongsideAlways
+          ? (_tx, state, ctx) => {
+              const result = reconcileAll(state, commands, ctx);
+              // 押さえが切れた直後。連絡先もクーポンも書かずに、選び直してもらう
+              if (NOT_APPLIED.has(result.code)) {
+                throw new GuestRefusal('invalid_transition');
+              }
+              return Promise.resolve(result);
+            }
+          : undefined,
       channel: input.caller.channel,
       actor: input.caller.actor,
       alongside: input.alongside,
