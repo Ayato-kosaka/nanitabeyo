@@ -3,6 +3,7 @@ import {
 	bookingSteps,
 	clampParty,
 	couponsOn,
+	GUEST_EMAIL_REQUIRED,
 	USUAL_MINUTE,
 	type BookingStep,
 	type readBookingLink,
@@ -86,7 +87,9 @@ export function ReserveFlow({
 	const format = useBookingFormat();
 	const { locale } = useLocale();
 	const { user } = useAuth();
-	const needsEmail = useNeedsEmail();
+	// API がメールアドレスを求めた（ログインの前に席を確保した場合など）ときは、ログインしていても必須とする
+	const [isEmailAsked, setIsEmailAsked] = useState(false);
+	const needsEmail = useNeedsEmail() || isEmailAsked;
 	const { logFrontendEvent } = useLogger();
 	const { successNotification, errorNotification } = useHaptics();
 	const { upsert, upsertWait } = useBookingsStore.getState();
@@ -161,6 +164,10 @@ export function ReserveFlow({
 		setProblem(error);
 		// 席は押さえたまま。もう一度押せば、クーポンを付けずに予約が決まる
 		if (errorCodeOf(error) === COUPON_REFUSED) setChosenCouponId(null);
+		if (errorCodeOf(error) === GUEST_EMAIL_REQUIRED) {
+			setIsEmailAsked(true);
+			focusRef.current?.onFocusFactory("email")();
+		}
 		logFrontendEvent({
 			event_name: "booking_refused",
 			error_level: "log",
@@ -462,6 +469,7 @@ export function ReserveFlow({
 								hold={hold}
 								contact={contact}
 								errors={errors}
+								needsEmail={needsEmail}
 								onChange={(patch) => setContact((before) => ({ ...before, ...patch }))}
 								coupons={coupons}
 								couponId={couponId}
@@ -477,6 +485,7 @@ export function ReserveFlow({
 								onRange={setChosenRange}
 								contact={contact}
 								errors={errors}
+								needsEmail={needsEmail}
 								onChange={(patch) => setContact((before) => ({ ...before, ...patch }))}
 								focus={focus}
 							/>

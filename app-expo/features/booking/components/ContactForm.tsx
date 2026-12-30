@@ -7,7 +7,6 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Block, Chip, Field, Input } from "@/features/booking/components/parts";
-import { useNeedsEmail } from "@/features/booking/lib/useNeedsEmail";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
 
@@ -16,16 +15,16 @@ export type Focus = {
 	recordY: (key: FieldKey) => (event: LayoutChangeEvent) => void;
 	onFocusFactory: (key: FieldKey) => () => void;
 };
-export const CONTACT_FIELDS = ["name", "phone", "email", "questions", "request", "agree"] as const;
+export const CONTACT_FIELDS = ["name", "email", "phone", "questions", "request", "agree"] as const;
 type FieldKey = (typeof CONTACT_FIELDS)[number];
 /** 直す所のうち、いちばん上 */
 export const firstError = (errors: ContactErrors) =>
 	errors.name
 		? "name"
-		: errors.phone
-			? "phone"
-			: errors.email
-				? "email"
+		: errors.email
+			? "email"
+			: errors.phone
+				? "phone"
 				: errors.answers
 					? "questions"
 					: errors.agree
@@ -33,20 +32,25 @@ export const firstError = (errors: ContactErrors) =>
 						: null;
 const errorText = (key: string | undefined) => (key ? i18n.t(`Booking.${key}`) : null);
 
-/** 名前・電話・メール。端末の自動入力が効くように、種類を正しく付ける */
+/** 名前・メール・電話。必須の項目を先に並べる。端末の自動入力が効くように、種類を正しく付ける */
 export function PersonFields<P extends Person>({
 	person,
 	errors,
 	onChange,
 	focus,
+	needsEmail,
+	emailHint = "emailHint",
 }: {
 	person: P;
 	errors: ContactErrors;
+	/** メールアドレスを必須とするか（useNeedsEmail） */
+	needsEmail: boolean;
+	/** メールで届く内容の説明 */
+	emailHint?: "emailHint" | "emailHintWait";
 	onChange: (patch: Partial<Person>) => void;
 	focus: Focus;
 }) {
 	const styles = useThemedStyles(createStyles);
-	const needsEmail = useNeedsEmail();
 	const [isPickingRegion, setIsPickingRegion] = useState(false);
 	const dial = DIAL_CODES.find(({ region }) => region === person.region) ?? DIAL_CODES[0];
 	return (
@@ -66,9 +70,31 @@ export function PersonFields<P extends Person>({
 				/>
 			</Field>
 			<Field
+				label={i18n.t("Booking.email")}
+				isRequired={needsEmail}
+				error={errorText(errors.email)}
+				hint={i18n.t(`Booking.${needsEmail ? emailHint : "contactEither"}`)}
+				onLayout={focus.recordY("email")}>
+				<Input
+					value={person.email}
+					onChangeText={(email) => onChange({ email })}
+					onFocus={focus.onFocusFactory("email")}
+					hasError={Boolean(errors.email)}
+					accessibilityLabel={i18n.t("Booking.email")}
+					keyboardType="email-address"
+					autoComplete="email"
+					textContentType="emailAddress"
+					autoCapitalize="none"
+					autoCorrect={false}
+					maxLength={254}
+					testID="booking-email"
+				/>
+			</Field>
+			<Field
 				label={i18n.t("Booking.phone")}
 				isOptional={needsEmail}
 				error={errorText(errors.phone)}
+				hint={i18n.t("Booking.phoneHint")}
 				onLayout={focus.recordY("phone")}>
 				<View style={styles.phone}>
 					<Chip
@@ -108,27 +134,6 @@ export function PersonFields<P extends Person>({
 						))}
 					</View>
 				) : null}
-			</Field>
-			<Field
-				label={i18n.t("Booking.email")}
-				isRequired={needsEmail}
-				error={errorText(errors.email)}
-				hint={i18n.t(needsEmail ? "Booking.emailHint" : "Booking.contactEither")}
-				onLayout={focus.recordY("email")}>
-				<Input
-					value={person.email}
-					onChangeText={(email) => onChange({ email })}
-					onFocus={focus.onFocusFactory("email")}
-					hasError={Boolean(errors.email)}
-					accessibilityLabel={i18n.t("Booking.email")}
-					keyboardType="email-address"
-					autoComplete="email"
-					textContentType="emailAddress"
-					autoCapitalize="none"
-					autoCorrect={false}
-					maxLength={254}
-					testID="booking-email"
-				/>
 			</Field>
 		</>
 	);

@@ -6,16 +6,19 @@ import { useGuestT } from "./format";
 import { useLocale } from "../../lib/i18n";
 
 /**
- * 名前・電話・メール。ブラウザの自動入力が効くように、autocomplete を正しく付ける。
+ * 名前・メール・電話。必須の項目を先に並べる。ブラウザの自動入力が効くように、autocomplete を正しく付ける。
  * #2267 お知らせはメールだけで送信するため、メールアドレスを必須とする
  */
 export function ContactFields({
 	contact,
 	errors,
 	onChange,
+	isWaiting = false,
 }: {
 	contact: Contact;
 	errors: ContactErrors;
+	/** キャンセル待ちの登録か。メールで届く内容の説明を変える */
+	isWaiting?: boolean;
 	onChange: (patch: Partial<Contact>) => void;
 }) {
 	const t = useGuestT();
@@ -39,7 +42,24 @@ export function ContactFields({
 					onChange={(event) => onChange({ name: event.target.value })}
 				/>
 			</Field>
-			<Field label={t("phone")} showOptional error={errorText("phone")}>
+			<Field
+				label={t("email")}
+				isRequired
+				error={errorText("email")}
+				hint={t(isWaiting ? "emailHintWait" : "emailHint")}>
+				<Input
+					name="email"
+					type="email"
+					autoComplete="email"
+					inputMode="email"
+					autoCapitalize="none"
+					spellCheck={false}
+					maxLength={254}
+					value={contact.email}
+					onChange={(event) => onChange({ email: event.target.value })}
+				/>
+			</Field>
+			<Field label={t("phone")} showOptional error={errorText("phone")} hint={t("phoneHint")}>
 				{/* 国番号は、ほとんどの人が触らない。幅を取らず、欄の左に置く */}
 				<div className="flex gap-2">
 					<DialSelect
@@ -59,19 +79,6 @@ export function ContactFields({
 						className="min-w-0 flex-1"
 					/>
 				</div>
-			</Field>
-			<Field label={t("email")} isRequired error={errorText("email")} hint={t("emailHint")}>
-				<Input
-					name="email"
-					type="email"
-					autoComplete="email"
-					inputMode="email"
-					autoCapitalize="none"
-					spellCheck={false}
-					maxLength={254}
-					value={contact.email}
-					onChange={(event) => onChange({ email: event.target.value })}
-				/>
 			</Field>
 		</>
 	);

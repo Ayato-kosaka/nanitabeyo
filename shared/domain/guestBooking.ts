@@ -173,7 +173,10 @@ export type GuestProblem =
 	| "Consent"
 	| "Limit"
 	| "Coupon"
+	| "Email"
 	| "Other";
+/** ログインしていないお客様の予約に、メールアドレスが無い（#2267） */
+export const GUEST_EMAIL_REQUIRED = "GUEST_EMAIL_REQUIRED";
 const PROBLEM_OF: Record<GuestReason, GuestProblem> = {
 	full: "Full",
 	web_closed: "Late",
@@ -196,6 +199,8 @@ const REFUSAL_OF: Record<string, GuestProblem> = {
 	/** 同じ人の仮押さえ・これからの予約・待ちの件数が上限。もう一度押しても通らない */
 	GUEST_LIMIT_REACHED: "Limit",
 	COUPON_NOT_USABLE: "Coupon",
+	/** 画面は、メールアドレスの欄に誤りを表示する */
+	[GUEST_EMAIL_REQUIRED]: "Email",
 };
 /** API の断りの言葉から。通信やサーバーの失敗など、予約の理由でないものは null */
 export const guestProblemOf = (code: string | null | undefined): GuestProblem | null =>

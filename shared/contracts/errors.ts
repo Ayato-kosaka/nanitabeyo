@@ -15,6 +15,8 @@ import { MERGE_CODES } from "../domain/ledger/merge";
 export const API_ERROR_STATUS = {
 	// 入力の形
 	VALIDATION_ERROR: 400,
+	/** ログインしていないお客様の予約・キャンセル待ちに、メールアドレスが無い。加えれば受け付ける */
+	GUEST_EMAIL_REQUIRED: 400,
 	DEVICE_CODE_INVALID: 400,
 	SECOND_FACTOR_CODE_INVALID: 400,
 	// 鍵が無い・切れた・止められた

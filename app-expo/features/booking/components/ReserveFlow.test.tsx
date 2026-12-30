@@ -209,6 +209,29 @@ it("#2267 ログインしている利用者は、電話番号だけでも予約�
 	);
 });
 
+it("#2267 API がメールアドレスを求めたら、席を確保したままメール欄を必須にし、入力すると確定する", async () => {
+	const confirm = jest
+		.fn()
+		.mockRejectedValueOnce(refusal("GUEST_EMAIL_REQUIRED", 400))
+		.mockResolvedValue({ id: "b1", code: "A1B2C3", status: "confirmed", token: "guest-token" });
+	flow = setUp(PICKED, { api: { confirm } });
+	await flow.start();
+	flow.fill("booking-name", "見本 花子");
+	flow.fill("booking-email", "");
+	flow.fill("booking-phone", "090-0000-0000");
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenCalledTimes(1);
+	// 理由を表示し、同じ内容ではもう一度送らない
+	expect(flow.has("booking-problem")).toBe(true);
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenCalledTimes(1);
+	flow.fill("booking-email", "hanako@example.com");
+	await flow.press("booking-submit");
+	expect(confirm).toHaveBeenLastCalledWith("hold-token", expect.objectContaining({ email: "hanako@example.com" }));
+	expect(flow.calls.hold).toHaveBeenCalledTimes(1);
+	expect(flow.onBooked).toHaveBeenCalledTimes(1);
+});
+
 it("URL を開いただけの人の席は押さえない。時刻を押したところで押さえる", async () => {
 	flow = setUp(PICKED, { isTimePicked: false });
 	await flow.start();
