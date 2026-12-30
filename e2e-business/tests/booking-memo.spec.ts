@@ -24,7 +24,7 @@ test("メモを読み取り、確信の低い項目を確認してから登録�
 	const form = await openForm(page, store.root);
 	await read(form, "本日の8時 大人4人子ども1人 御手洗様 090-0000-7716 窓側希望");
 	await expect(form.getByTestId("booking-summary")).toContainText("20:00 5名");
-	await expect(form.getByRole("textbox", { name: /^お名前/ })).toHaveValue("御手洗");
+	await expect(form.getByRole("combobox", { name: /^お名前/ })).toHaveValue("御手洗");
 	await expect(form.getByLabel(/^電話番号/)).toHaveValue("090-0000-7716");
 	await expect(form.getByLabel(/^ご要望/)).toHaveValue("窓側希望");
 
@@ -63,12 +63,12 @@ test("読み取った後に書き直したメモは、読み直すか、反映�
 	// 書き直した内容を反映するまで、入力欄で Enter を押しても登録されない
 	await memo.fill("本日20時 4名 佐藤様");
 	await expect(save(form)).toHaveAccessibleDescription("メモの変更が入力欄に反映されていません");
-	await form.getByRole("textbox", { name: /^お名前/ }).press("Enter");
+	await form.getByRole("combobox", { name: /^お名前/ }).press("Enter");
 	await expect(form).toBeVisible();
 	expect(created(store)).toHaveLength(0);
 	await form.getByRole("button", { name: "読み取って入力する" }).click();
 	// 前のメモの電話番号・アレルギー・要望を残さない
-	await expect(form.getByRole("textbox", { name: /^お名前/ })).toHaveValue("佐藤");
+	await expect(form.getByRole("combobox", { name: /^お名前/ })).toHaveValue("佐藤");
 	await expect(form.getByLabel(/^電話番号/)).toHaveValue("");
 	await expect(form.getByLabel(/^ご要望/)).toHaveValue("");
 
@@ -86,7 +86,7 @@ test("空白で区切らないメモからも読み取り、予約の変更・�
 	const store = await openStore(page, { ledger: "one" });
 	const form = await openForm(page, store.root);
 	await read(form, "本日20時3名鈴木様");
-	await expect(form.getByRole("textbox", { name: /^お名前/ })).toHaveValue("鈴木");
+	await expect(form.getByRole("combobox", { name: /^お名前/ })).toHaveValue("鈴木");
 	await expect(form.getByTestId("booking-summary")).toContainText("20:00 3名");
 	await expect(save(form)).toBeEnabled();
 
@@ -182,7 +182,7 @@ test("切断中に端末に台帳が無い日を読み取った場合は、理�
 
 	store.isCut = false;
 	await expect(reason).toBeHidden({ timeout: 40_000 });
-	await expect(form.getByRole("textbox", { name: /^お名前/ })).toHaveValue("御手洗");
+	await expect(form.getByRole("combobox", { name: /^お名前/ })).toHaveValue("御手洗");
 	await save(form).click();
 	await expect.poll(() => created(store).length).toBe(1);
 	expect(created(store)[0]).toMatchObject({ startMs: Date.parse("2026-12-25T20:00:00+09:00"), partySize: 2 });
@@ -208,7 +208,7 @@ test("録音した内容を文章に変換し、氏名と電話番号も確認�
 	await form.getByLabel("メモ", { exact: true }).fill("車椅子で来店");
 	await expect(save(form)).toHaveAccessibleDescription("録音の内容が入力欄に反映されていません");
 	await form.getByRole("button", { name: "録音を終了する" }).click();
-	await expect(form.getByRole("textbox", { name: /^お名前/ })).toHaveValue("鈴木");
+	await expect(form.getByRole("combobox", { name: /^お名前/ })).toHaveValue("鈴木");
 	await expect(form.getByLabel("メモ", { exact: true })).toHaveValue(/^車椅子で来店\n/);
 	for (const item of ["時刻", "お名前", "電話番号"])
 		await form.getByRole("button", { name: `${item}を確認済みにする` }).click();
@@ -226,5 +226,5 @@ test("マイクの使用が拒否された場合は、理由を表示し、文�
 	await form.getByRole("button", { name: "録音する" }).click();
 	await expect(form.getByText("マイクを使用できません")).toBeVisible();
 	await read(form, "本日20時 2名 御手洗様");
-	await expect(form.getByRole("textbox", { name: /^お名前/ })).toHaveValue("御手洗");
+	await expect(form.getByRole("combobox", { name: /^お名前/ })).toHaveValue("御手洗");
 });

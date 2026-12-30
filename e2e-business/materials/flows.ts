@@ -159,7 +159,10 @@ export const FLOWS: readonly Flow[] = [
 			const closedOn = "2026-12-25";
 			await page.route(/\/special-days(\?.*)?$/, (route) => {
 				const request = route.request();
-				if (request.method() === "POST") isSaved = true;
+				if (request.method() === "POST") {
+					isSaved = true;
+					return route.fulfill({ json: { success: true, data: { ids: ["closed"] } } });
+				}
 				if (request.method() !== "GET" || !isSaved) return route.fallback();
 				const { searchParams } = new URL(request.url());
 				const calendar = calendarOf("full", searchParams.get("from")!, searchParams.get("to")!);
@@ -199,8 +202,11 @@ export const FLOWS: readonly Flow[] = [
 				scene.say("予約がある場合は、連絡が必要なお客様を先に表示します");
 				scene.hold(2.2);
 				await scene.still("登録の前に、影響する予約を確認できる。", page.getByRole("dialog").last());
-				await scene.tap(button(page, "28組の予約を残して保存する"), { wait: page.getByTestId("toast") });
+				await scene.tap(button(page, "28組の予約を残して保存する"), { wait: page.getByText(/^保存しました。/) });
+				scene.say("保存した後は、一覧から予約を開いて、変更とキャンセルができます");
+				scene.hold(2.2);
 				await scene.zoom();
+				await scene.tap(button(page.getByRole("dialog"), "閉じる").last(), { wait: day });
 				scene.say("休業日は、店舗ページとネット予約の受付に反映されます");
 				scene.hold(2.2);
 				await scene.still("登録した休業日は、カレンダーに表示する。", day.first());
@@ -463,14 +469,19 @@ export const FLOWS: readonly Flow[] = [
 			return async (scene) => {
 				await scene.start();
 				scene.say("お名前・フリガナ・電話番号の下 4 桁で検索します");
-				await scene.type(page.getByRole("search").getByRole("textbox"), "清水");
+				await scene.type(
+					page.getByRole("main").getByRole("searchbox").or(page.getByRole("main").getByRole("textbox")).first(),
+					"清水",
+				);
+				await scene.see(row.filter({ visible: true }));
+				scene.hold(1.4);
 				scene.say("顧客を選択すると、来店の履歴と注意事項を表示します");
 				await scene.tap(row.filter({ visible: true }), { wait: page.getByText("同じ方の可能性がある顧客") });
-				scene.hold(1.8);
+				scene.hold(2.6);
 				await scene.still("アレルギーと接客メモを、画面の上部で確認できる。");
 				scene.say("来店ごとの卓・コース・会計額も確認できます");
 				await scene.reveal(page.getByRole("heading", { name: "来店履歴と予約" }), 0.12);
-				scene.hold(1.8);
+				scene.hold(2.6);
 				await scene.still("来店の履歴：日時・人数・卓・ステータスを、来店ごとに確認できる。");
 			};
 		},
@@ -587,24 +598,28 @@ export const FLOWS: readonly Flow[] = [
 				await scene.start();
 				scene.say("「クーポンを登録する」を選択します");
 				await scene.tap(create, { wait: sheet });
-				await scene.zoom(sheet);
+				const price = sheet.getByLabel(/^提供する品の通常価格/);
+				await scene.zoom(sheet.getByLabel(/^クーポン名/), price);
 				scene.say("クーポン名と、特典の種類を入力します");
 				await scene.type(sheet.getByLabel(/^クーポン名/), title);
 				await scene.tap(sheet.getByText("料理・飲み物を無料で提供"));
-				await scene.type(sheet.getByLabel(/^提供する品の通常価格/), "600");
+				await scene.type(price, "600");
 				await scene.still("無料の提供・定額の割引・一定の割合の割引から選択する。", sheet);
 				scene.say("景品表示法の上限を超える場合は、必要な条件を表示します");
 				const raise = button(sheet, /^最低会計額を .+に変更する$/);
 				await scene.reveal(raise, 0.5);
-				scene.hold(1.4);
+				await scene.zoom(raise);
+				scene.hold(2);
 				await scene.still("無料で提供できる上限を確認し、最低会計額を設定する。", sheet);
 				await scene.tap(raise);
 				scene.say("お客様への表示を確認して、公開します");
-				await scene.reveal(sheet.getByText("お客様への表示"), 0.5);
-				scene.hold(1.8);
-				await scene.still("お客様への表示を、公開の前に確認できる。", sheet);
-				await scene.tap(button(sheet, "登録して公開する"), { wait: page.getByTestId("toast") });
 				await scene.zoom();
+				await scene.reveal(sheet.getByText("お客様への表示"), 0.5);
+				await scene.zoom(sheet.getByText("お客様への表示"), button(sheet, "登録して公開する"));
+				scene.hold(2);
+				await scene.still("お客様への表示を、公開の前に確認できる。", sheet);
+				await scene.zoom();
+				await scene.tap(button(sheet, "登録して公開する"), { wait: page.getByTestId("toast") });
 				scene.say("公開したクーポンは、一覧で状態と利用数を確認できます");
 				scene.hold(2);
 				await scene.still("一覧で、公開中・開始前・停止中・終了の状態を確認できる。");
@@ -629,6 +644,7 @@ export const FLOWS: readonly Flow[] = [
 				allergies: ["えび"],
 				occasion: null,
 			};
+			await showSampleHost(page);
 			await openGuestPages(page, { booked });
 			await page.goto(`/r/${KEY}?date=${DAY}&party=2`);
 			await button(page, /^19:00/)
@@ -637,11 +653,11 @@ export const FLOWS: readonly Flow[] = [
 			return async (scene) => {
 				await scene.start();
 				scene.say("人数・日付・時刻を選択します");
-				scene.hold(0.8);
+				scene.hold(3);
 				await scene.still("空席のある時刻だけを選択できる。");
 				await scene.tap(button(page, /^19:00/), { wait: page.getByText(/お席を確保しています/) });
 				scene.say("入力が終わるまで、お席を確保します");
-				scene.hold(1.4);
+				scene.hold(2.6);
 				await scene.still("コースと席の種類を選択する。入力の間は、席を確保する。");
 				await scene.tap(button(page, "次へ"), { wait: page.getByLabel(/^お名前/) });
 				scene.say("お名前と連絡先を入力します");
@@ -653,7 +669,7 @@ export const FLOWS: readonly Flow[] = [
 				await scene.still("アレルギーなどの回答は、予約台帳に表示される。");
 				scene.say("予約を確定します");
 				await scene.tap(button(page, "この内容で予約する"), { wait: page.getByText("予約が確定しました") });
-				scene.hold(2);
+				scene.hold(2.6);
 				await scene.still("確認ページから、変更とキャンセルの手続きができる。");
 			};
 		},

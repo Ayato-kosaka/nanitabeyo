@@ -106,13 +106,23 @@ const storeSetup: Flow = {
 			await scene.still("公開情報から店舗を検索し、選択して登録する。");
 			await scene.tap(found, { wait: button(page, "この店舗を登録する") });
 			scene.say("契約する会社名と、担当者のお名前を入力します");
-			await scene.type(page.getByLabel(/^契約する会社名または屋号/), "灯り商店");
-			await scene.type(page.getByLabel(/^お名前/), "宇佐美 千歳");
+			const company = page.getByLabel(/^契約する会社名または屋号/);
+			await scene.zoom(company, page.getByLabel(/^お名前/));
+			// 店舗名が入力されているため、削除してから入力する
+			await company.fill("");
+			await scene.type(company, "灯り商店");
+			const owner = page.getByLabel(/^お名前/);
+			await owner.fill("");
+			await scene.type(owner, "宇佐美 千歳");
+			scene.hold(0.6);
+			await scene.zoom();
 			await scene.tap(button(page, "この店舗を登録する"), { wait: steps });
+			scene.say("店舗の登録後に、公開までの設定を順に行います");
+			scene.hold(2);
 			scene.say("営業時間は、営業形態と定休日を選択して登録します");
 			await scene.tap(steps.getByRole("button", { name: /^営業時間/ }), { wait: pattern });
 			await scene.tap(pattern, { wait: page.getByText("定休日").first() });
-			await scene.tap(page.getByRole("group", { name: "定休日" }).getByText("水", { exact: true }));
+			await scene.tap(page.getByText("水", { exact: true }));
 			scene.hold(1.2);
 			await scene.still("営業形態と定休日を選択すると、1 週間の営業時間が入力される。");
 			await scene.tap(button(page, "この営業時間を保存する"), { wait: seats("4名の卓") });
@@ -240,19 +250,18 @@ const reseat: Flow = {
 			({ reservationId }) => found.state.reservations[reservationId]!.guestName!,
 		) as [string, string];
 		const [fromA, fromB] = found.proposal.moves.map(({ from }) => namesOf(found.state, from)) as [string, string];
+		const [toA, toB] = found.proposal.moves.map(({ to }) => namesOf(found.state, to)) as [string, string];
 		const clock = `${Math.floor(found.minute / 60)}:${String(found.minute % 60).padStart(2, "0")}`;
 		const table = namesOf(found.state, found.proposal.tableIds);
 		const form = page.getByRole("dialog", { name: "予約の登録" });
 		const review = page.getByRole("dialog", { name: "席の移動の確認" });
 		const result = form.getByTestId("seat-result");
 		const guest = "久遠寺 透子";
-		// 卓名の列と、入れ替える予約を同じ範囲に表示する
-		await ledger.timeline.evaluate((node) => node.scrollBy({ left: 460, behavior: "instant" }));
-		const tables = ["T3", "T7"].map((name) => ledger.lane(name).locator("[data-lane-label]"));
 		return async (scene) => {
 			await scene.start();
-			scene.say(`${clock}は、6名が入る卓に空席がありません`);
-			await scene.zoom(...tables, ledger.card(first), ledger.card(second));
+			scene.say(`${clock}は、${fromB}と${fromA}に予約があり、6名が入る空席がありません`);
+			scene.hold(1.6);
+			await scene.zoom(ledger.card(first), ledger.card(second));
 			scene.hold(3);
 			await scene.still(`入れ替えの前。${fromB}・${fromA}に、来店前の予約が入っている。`, ledger.card(first));
 			await scene.zoom();
@@ -273,11 +282,12 @@ const reseat: Flow = {
 			await scene.zoom(review);
 			scene.hold(3);
 			await scene.still("移す予約と、移動の前後の卓を、登録の前に確認する。", review);
-			await scene.tap(button(review, "席を移して登録する"), { wait: ledger.card(guest) });
 			await scene.zoom();
-			scene.say(`2組の席を移し、${table}に6名の予約を登録しました`);
-			await scene.zoom(...tables, ledger.card(first), ledger.card(second), ledger.card(guest));
-			scene.hold(4.5);
+			await scene.tap(button(review, "席を移して登録する"), { wait: ledger.card(guest) });
+			scene.say(`2組を${toB}と${toA}へ移し、空いた${table}に6名の予約を登録しました`);
+			scene.hold(2);
+			await scene.zoom(ledger.card(first), ledger.card(second), ledger.card(guest));
+			scene.hold(5);
 			await scene.still("入れ替えの後。2 組を別の卓へ移し、空いた 2 卓を連結して 6 名を配席した。", ledger.card(guest));
 		};
 	},
@@ -359,23 +369,30 @@ const guestMessages: Flow = {
 		return async (scene) => {
 			await scene.start();
 			scene.say("予約の一覧で、来店前の確認の結果を確認します");
+			scene.hold(1);
 			await scene.zoom(item);
-			scene.hold(1.6);
+			scene.hold(2.4);
 			await scene.zoom();
+			scene.say("予約の詳細に、通知の種類・日時・結果を表示します");
 			await page.goto(`${store.root}/reservations/${row.id}?date=${TODAY}`);
 			await scene.see(resend);
 			await scene.reveal(section, 0.15);
-			scene.say("予約の詳細に、通知の種類・日時・結果を表示します");
 			await scene.zoom(section);
 			scene.hold(2.2);
 			await scene.still("到達と未達を、通知ごとに確認できる。", section);
 			scene.say("未達の場合は、宛先を修正して再送信します");
 			await scene.tap(resend, { wait: dialog });
-			await scene.type(dialog.getByLabel("携帯電話番号"), "090-0000-0009");
+			const phone = dialog.getByLabel("携帯電話番号");
+			await scene.zoom(dialog);
+			// 登録済みの番号が入力されているため、削除してから入力する
+			await phone.fill("");
+			await scene.type(phone, "090-0000-0009");
 			await scene.tap(button(dialog, "再送信する"), {
 				wait: page.getByTestId("reservation-messages").getByRole("listitem").nth(2),
 			});
-			scene.hold(2);
+			scene.say("再送信の結果も、同じ欄に記録します");
+			await scene.zoom(section);
+			scene.hold(2.6);
 			await scene.still("再送信の記録が加わり、未達の表示は消える。", section);
 		};
 	},

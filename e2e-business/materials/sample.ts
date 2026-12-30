@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page, Route } from "@playwright/test";
 import type {
+	Breakdown,
 	DayFacts,
 	DiscoveryDay,
 	DiscoveryReport,
 	ReservationReport,
+	SlotCount,
 	WeekReport,
 } from "@shared/contracts/analytics";
 import type { CouponList } from "@shared/contracts/coupons";
@@ -13,6 +15,7 @@ import type { StoreHome } from "@shared/contracts/home";
 import type { Me } from "@shared/contracts/identity";
 import type { LedgerCalendar } from "@shared/contracts/ledger";
 import type { SetupStatus, StoreCalendar, StoreFloor } from "@shared/contracts/stores";
+import type { VisitCounts } from "@shared/domain/analytics";
 import type { MenuItem } from "@shared/domain/menu";
 import { addDays, dayOfWeek } from "@shared/domain/serviceDate";
 import { planFloor, PUBLISH_CHECKS, SETUP_STEPS, type SeatCounts, type SetupStep } from "@shared/domain/storeSetup";
@@ -105,10 +108,6 @@ const asPost = <T extends object>(post: T, index: number): T => {
 	const { name, photo } = POSTS[index % POSTS.length]!;
 	return { ...post, dishName: name, thumbnailUrl: photoOf(photo) };
 };
-export function sampleWeek(): WeekReport {
-	const report = insightsData("many", "/analytics/week") as WeekReport;
-	return { ...report, dishes: report.dishes!.map(asPost) };
-}
 /** 曜日ごとの増減（日曜から）に、日ごとの差を加える。同じ日付には、常に同じ値を返す */
 const WEEK = [1.1, 0.68, 0.72, 0.8, 0.94, 1.36, 1.48];
 const wave = (date: string): number => {
@@ -143,22 +142,150 @@ export function sampleDiscovery(sort: string | null): DiscoveryReport {
 		posts: sort === "reservations" ? byReservations : posts,
 	};
 }
+/** 日ごとの来店と予約。週間レポートと予約の分析で、同じ日付には同じ値を返す。水曜日は定休日とする */
+function factsOf(date: string): DayFacts {
+	const report = insightsData("many", "/analytics/reservations") as ReservationReport;
+	const usual = report.days.find((day) => !day.isClosed && day.people > 60)!;
+	const ago = (Date.parse(TODAY) - Date.parse(date)) / 86_400_000;
+	const isClosed = isClosedOn(date);
+	const day = Number(date.slice(8));
+	return {
+		...scaled(usual, isClosed ? 0 : wave(date) * Math.max(0.6, 1.08 - ago * 0.004), ["openSeatMinutes"]),
+		...(isClosed ? { openSeatMinutes: 0 } : {}),
+		noShow: !isClosed && day % 6 === 1 ? 1 : 0,
+		declined: isClosed
+			? 0
+			: [2, 0, 0, 0, 1, 3, 4][dayOfWeek(date)]! + (day % 11 === 0 ? 2 : 0) - (day % 2 && dayOfWeek(date) > 3 ? 1 : 0),
+		isClosed,
+		date,
+	};
+}
+const sumOf = (days: readonly DayFacts[], key: "people" | "declined"): number =>
+	days.reduce((sum, day) => sum + day[key], 0);
+/** 内訳の合計を、期間の合計に合わせる */
+function fitted(rows: readonly Breakdown[], days: readonly DayFacts[], previous: readonly DayFacts[]): Breakdown[] {
+	const total = (of: readonly (VisitCounts | null)[]) => of.reduce((sum, row) => sum + (row?.people ?? 0), 0);
+	const now = sumOf(days, "people") / Math.max(1, total(rows.map(({ current }) => current)));
+	const before = sumOf(previous, "people") / Math.max(1, total(rows.map((row) => row.previous)));
+	return rows.map((row) => ({
+		key: row.key,
+		current: scaled(row.current, now, []),
+		previous: row.previous && scaled(row.previous, before, []),
+	}));
+}
+const HOURS: readonly (readonly [number, number])[] = [
+	[17, 0.12],
+	[18, 0.21],
+	[19, 0.27],
+	[20, 0.22],
+	[21, 0.13],
+	[22, 0.05],
+];
+/** 曜日と時間帯ごとの数。営業時間の割合で、日ごとの合計を分ける */
+const slotsOf = (days: readonly DayFacts[], key: "people" | "declined"): SlotCount[] =>
+	GROUPS.flatMap((_, weekday) => {
+		const total = sumOf(
+			days.filter(({ date }) => dayOfWeek(date) === weekday),
+			key,
+		);
+		return HOURS.map(([hour, share]) => {
+			const count = Math.round(total * share);
+			return key === "people"
+				? { dayOfWeek: weekday, hour, people: count, groups: Math.round(count / 3) }
+				: { dayOfWeek: weekday, hour, people: count * 3, groups: count };
+		});
+	});
+const USUAL_PEOPLE = [104, 78, 98, 62, 70, 32, 0];
+/** 今後 7 日間の予約。ホームと週間レポートで、同じ数を表示する */
+const upcomingOf = <Day extends { date: string }>(days: readonly Day[]) =>
+	days.map((day, index) => {
+		const { count, covers } = bookedOn(day.date);
+		return { ...day, people: covers, groups: count, isClosed: count === 0, usualPeople: USUAL_PEOPLE[index]! };
+	});
+
+export function sampleWeek(): WeekReport {
+	const report = insightsData("many", "/analytics/week") as WeekReport;
+	const days = report.days.map(({ date }) => factsOf(date));
+	const previous = (report.previous ?? []).map(({ date }) => factsOf(date));
+	const upcoming = upcomingOf(report.upcoming);
+	const weak = upcoming[4]!;
+	return {
+		...report,
+		days,
+		previous,
+		channels: fitted(report.channels, days, previous),
+		upcoming,
+		dishes: report.dishes!.map(asPost),
+		actions: report.actions.map((action) =>
+			action.kind === "fill_day"
+				? { ...action, date: weak.date, people: weak.people, usualPeople: weak.usualPeople }
+				: action.kind === "add_seats"
+					? { ...action, groups: sumOf(days, "declined"), peakGroups: 2 }
+					: action,
+		),
+	};
+}
 export function sampleReservations(from: string, to: string): ReservationReport {
 	const report = insightsData("many", "/analytics/reservations") as ReservationReport;
 	const count = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
-	const usual = report.days.find((day) => !day.isClosed && day.people > 60)!;
-	const dayOf = (date: string, share: number): DayFacts => ({
-		...scaled(usual, wave(date) * share, ["openSeatMinutes"]),
-		date,
-	});
 	const compare = { from: addDays(from, -count), to: addDays(from, -1) };
+	const days = daysOf(from, count).map(factsOf);
+	const previous = daysOf(compare.from, count).map(factsOf);
+	const [declined, declinedBefore] = [sumOf(days, "declined"), sumOf(previous, "declined")];
+	const seatingDays = days.map((day) => ({
+		date: day.date,
+		declined: day.declined,
+		moved: day.isClosed
+			? 0
+			: [1, 0, 0, 0, 1, 2, 2][dayOfWeek(day.date)]! + (Number(day.date.slice(8)) % 9 === 0 ? 2 : 0),
+	}));
+	const moved = seatingDays.reduce((sum, day) => sum + day.moved, 0);
+	const partsOf = (key: keyof ReservationReport["breakdowns"]) => {
+		const rows = report.breakdowns[key];
+		return fitted(key === "day_of_week" ? rows.filter((row) => row.key !== "3") : rows, days, previous);
+	};
+	const partOf = (total: number) => Math.round(total * 0.2);
 	return {
 		...report,
 		from,
 		to,
-		days: daysOf(from, count).map((date) => dayOf(date, 1.04)),
+		days,
 		compare,
-		previous: daysOf(compare.from, count).map((date) => dayOf(date, 0.95)),
+		previous,
+		breakdowns: {
+			source: partsOf("source"),
+			day_of_week: partsOf("day_of_week"),
+			hour: partsOf("hour"),
+			party_size: partsOf("party_size"),
+			lead_time: partsOf("lead_time"),
+			guest: partsOf("guest"),
+		},
+		slots: slotsOf(days, "people"),
+		openDays: GROUPS.map((_, weekday) => days.filter((day) => !day.isClosed && dayOfWeek(day.date) === weekday).length),
+		openHours: GROUPS.map((groups) => (groups === 0 ? [] : HOURS.map(([hour]) => hour))),
+		declined: {
+			...report.declined,
+			groups: declined,
+			people: declined * 3,
+			recovered: Math.round(declined / 4),
+			reasons: [
+				{
+					reason: "full",
+					groups: declined - partOf(declined),
+					previousGroups: declinedBefore - partOf(declinedBefore),
+				},
+				{ reason: "no_table_for_party", groups: partOf(declined), previousGroups: partOf(declinedBefore) },
+			],
+			slots: slotsOf(days, "declined"),
+			previousGroups: declinedBefore,
+		},
+		moved: {
+			groups: moved,
+			people: Math.round(moved * 3.4),
+			confirmed: Math.round(moved * 0.3),
+			previousGroups: Math.round(moved * 0.8),
+		},
+		seatingDays,
 	};
 }
 export function sampleCoupons(): CouponList {
@@ -293,7 +420,14 @@ const TEXTS: readonly (readonly [string, string])[] = [
 	["Maximiliana von Habsburg-Lothringen", "高瀬 直人"],
 	["Maximiliana Habsburg-Lothringen（ホール・週末だけ）", "高瀬 直人"],
 	["Bartholomew Featherstonehaugh", "藤巻 健"],
+	["maximiliana.von.habsburg-lothringen.kitchen@example.com", "takase@example.com"],
 	["bartholomew.featherstonehaugh.part-time@example.com", "fujimaki@example.com"],
+	["Lothringen International Hospitality Holdings GmbH, Tokyo Branch", "見本商事"],
+	["akari-sangenjaya-ekimae-honten.example.com/shop/information/index.html", "akari.example.com"],
+	["akari-sangenjaya-ekimae-honten", "akari"],
+	["sangenjaya-ekimae-honten-yoyaku@example.com", "yoyaku@example.com"],
+	["akari-sangenjaya", "akari"],
+	["+81312345678", "+81300000000"],
 	["practice-invitation-token", "sample-invitation"],
 	["Emily Carter-Montgomery", "Emily Carter"],
 	["María Fernanda González Rodríguez", "佐野 真理"],
@@ -332,6 +466,7 @@ function toSample(value: unknown): unknown {
 		if (typeof row.kind === "string" && "image" in row) own = SHOP_PHOTOS[row.kind] ?? own;
 		// 通知の送信の設定が済んでいる状態
 		if (row.isPractice === true) patch.isPractice = false;
+		if (row.isMock === true) patch.isMock = false;
 		if (Array.isArray(row.practiceChannels)) patch.practiceChannels = [];
 		if (row.delivery === "practice") patch.delivery = "sent";
 		// 個人情報の削除の依頼は、顧客情報の確認の説明に関係しない
@@ -348,18 +483,17 @@ function toSample(value: unknown): unknown {
 const GROUPS = [24, 12, 15, 0, 20, 28, 34];
 const isClosedOn = (date: string) => dayOfWeek(date) === 3 || (date >= "2026-12-31" && date <= "2027-01-03");
 export function bookedOn(date: string): { count: number; covers: number } {
+	// 本日は、予約台帳の見本と同じ数にする
+	if (date === TODAY) return { count: 35, covers: 110 };
 	const ahead = Math.max(0, (Date.parse(date) - Date.parse(TODAY)) / 86_400_000 - 2);
-	const count = isClosedOn(date) ? 0 : Math.round(GROUPS[dayOfWeek(date)]! * 0.93 ** ahead);
+	const spread = date < TODAY ? ((Number(date.slice(8)) * 7) % 6) - 3 : 0;
+	const count = isClosedOn(date) ? 0 : Math.round(GROUPS[dayOfWeek(date)]! * 0.93 ** ahead) + spread;
 	return { count, covers: count * 3 };
 }
 function sampleHome(home: StoreHome): StoreHome {
 	return {
 		...home,
-		upcoming: home.upcoming.map((day, index) => {
-			const { count, covers } = bookedOn(day.date);
-			const own = index === 0 ? {} : { people: covers, groups: count, isClosed: count === 0 };
-			return { ...day, ...own, usualPeople: [104, 78, 98, 62, 34, 32, 0][index]! };
-		}),
+		upcoming: upcomingOf(home.upcoming),
 		discovery: {
 			impressions: 12_480,
 			pageViews: 861,
@@ -393,6 +527,7 @@ function sampleCalendar({ days }: LedgerCalendar): LedgerCalendar {
 }
 function answerFor(url: URL, data: unknown): unknown {
 	const { pathname, searchParams } = url;
+	if (!pathname.startsWith("/v1/business/")) return toSample(data);
 	if (pathname.endsWith("/analytics/week")) return sampleWeek();
 	if (pathname.endsWith("/analytics/discovery")) return sampleDiscovery(searchParams.get("sort"));
 	if (pathname.endsWith("/analytics/reservations")) {
@@ -403,7 +538,7 @@ function answerFor(url: URL, data: unknown): unknown {
 		const calendar = data as StoreCalendar;
 		return {
 			...calendar,
-			days: calendar.days.map((day) => (day.date === TODAY ? day : { ...day, reservations: bookedOn(day.date) })),
+			days: calendar.days.map((day) => ({ ...day, reservations: bookedOn(day.date) })),
 		};
 	}
 	if (pathname.endsWith("/home")) return toSample(sampleHome(data as StoreHome));
