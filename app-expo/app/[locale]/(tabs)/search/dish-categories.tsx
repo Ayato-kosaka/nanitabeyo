@@ -44,7 +44,7 @@ import { useDishCategoriesTutorial } from "@/features/dishCategories/hooks/useDi
 import { DishCategoriesSpotlightTutorial } from "@/features/dishCategories/components/DishCategoriesSpotlightTutorial";
 import type { DishCategoriesTutorialTargetRefs } from "@/features/tutorial/types/spotlight";
 import type { CreateDishCategoryGroupVoteResponse } from "@shared/api/v1/res";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { DISH_CATEGORY_CAROUSEL_LAYOUT } from "@/features/dishCategories/carouselLayout";
 
@@ -1088,24 +1088,6 @@ const createStyles = (colors: Palette) =>
 		headerActionButtonDisabled: {
 			opacity: 0.35,
 		},
-		retryButton: {
-			backgroundColor: colors.brand,
-			paddingHorizontal: 24,
-			paddingVertical: 16,
-			borderRadius: 16,
-			shadowColor: colors.brand,
-			shadowOffset: { width: 0, height: 4 },
-			shadowOpacity: 0.3,
-			shadowRadius: 12,
-			elevation: 6,
-		},
-		retryButtonText: {
-			fontSize: 16,
-			// ブランド色で塗った CTA の上の文字。地がライト / ダークで変わらないため文字も振らない
-			color: FixedColors.onFilled,
-			fontWeight: "600",
-			letterSpacing: 0.3,
-		},
 		// ✅ 中央コンテンツ全体（カルーセル + サムネ）
 		main: {
 			flex: 1,
@@ -1125,27 +1107,6 @@ const createStyles = (colors: Palette) =>
 			justifyContent: "center",
 			alignItems: "center",
 			paddingHorizontal: 24,
-		},
-		emptyCard: {
-			backgroundColor: colors.surface,
-			borderRadius: 24,
-			padding: 32,
-			alignItems: "center",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 8 },
-			shadowOpacity: 0.12,
-			shadowRadius: 24,
-			elevation: 8,
-			width: "100%",
-			maxWidth: 320,
-		},
-		emptyText: {
-			fontSize: 18,
-			color: colors.textSecondary,
-			textAlign: "center",
-			marginBottom: 24,
-			lineHeight: 28,
-			fontWeight: "500",
 		},
 		// 下部サムネイル（通常フローで一番下）
 		// #1007 【設計】個々のサムネイルのスタイル(thumbnail/thumbnailActive/thumbnailImage)は

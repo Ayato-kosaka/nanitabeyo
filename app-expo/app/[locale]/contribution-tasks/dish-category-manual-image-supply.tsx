@@ -28,6 +28,7 @@ import { useAPICall } from "@/hooks/useAPICall";
 import { useFileUploader } from "@/hooks/useFileUploader";
 import { selectMedia } from "@/lib/mediaSelection";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { Env } from "@/constants/Env";
@@ -1129,9 +1130,7 @@ const createStyles = (c: Palette) =>
 			fontWeight: "700",
 			color: FixedColors.onMedia,
 			marginBottom: 4,
-			textShadowColor: "rgba(0, 0, 0, 0.8)",
-			textShadowOffset: { width: 0, height: 2 },
-			textShadowRadius: 4,
+			...mediaTextShadow,
 			lineHeight: 40,
 			letterSpacing: -0.5,
 		},
@@ -1140,9 +1139,7 @@ const createStyles = (c: Palette) =>
 			color: FixedColors.onMedia,
 			lineHeight: 18,
 			marginBottom: 16,
-			textShadowColor: "rgba(0, 0, 0, 0.8)",
-			textShadowOffset: { width: 0, height: 1 },
-			textShadowRadius: 3,
+			...mediaTextShadow,
 			fontWeight: "500",
 		},
 		detailButtons: {

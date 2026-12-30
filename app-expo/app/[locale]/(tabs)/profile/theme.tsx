@@ -83,10 +83,7 @@ export default function ThemeSettingsScreen() {
 	);
 }
 
-/*
-#1504 と同じ理由で地の色を直書きしない。カードとヘッダーだけがテーマに追従して
-その周りが白い、という絵になるのを防ぐ。
-*/
+/* 画面の地は、行の並ぶ面と同じ `surface` にする。直書きするとダークで外側だけ白く残る */
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {

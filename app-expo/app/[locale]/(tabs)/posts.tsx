@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
 import DishMediaMap from "@/features/dishMedia/components/DishMediaMap";
 import type { QueryDishMediaByIdsResponse } from "@shared/api/v1/res";
 import type { QueryDishMediaByIdsDto } from "@shared/api/v1/dto";
@@ -10,7 +9,7 @@ import { useLogger } from "@/hooks/useLogger";
 import { useDishMediaEntriesStore } from "@/stores/useDishMediaEntriesStore";
 import { OpenInAppBanner } from "@/components/deepLinking/OpenInAppBanner";
 import { type Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useSeo } from "@/contexts/SeoContext";
 import i18n from "@/lib/i18n";
 import { SeoOverride } from "@/contexts/SeoContext/SeoProvider";
@@ -44,7 +43,6 @@ export default function PostsScreen() {
 		ids?: string | string[];
 		entriesKey?: string | string[];
 	}>();
-	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	const { callBackend } = useAPICall();
 	const { logFrontendEvent } = useLogger();
@@ -106,28 +104,28 @@ export default function PostsScreen() {
 	// #1477 壊れた URL で着地した人には、内部エラー文ではなく «見つかりません» を出す。
 	if (!hasValidIds) {
 		return (
-			<LinearGradient colors={colors.backgroundGradient} style={styles.container} testID="posts-screen">
+			<View style={styles.container} testID="posts-screen">
 				<View style={styles.notFoundContainer}>
 					<Text style={styles.notFoundText} testID="posts-not-found">
 						{i18n.t("Common.errors.notFound")}
 					</Text>
 				</View>
-			</LinearGradient>
+			</View>
 		);
 	}
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container} testID="posts-screen">
+		<View style={styles.container} testID="posts-screen">
 			{/* #688 【設計】Web Deep Linking バナー（アプリ未インストール時の導線） */}
 			<OpenInAppBanner path="posts" params={{ ids, entriesKey }} />
 			<DishMediaMap entriesKey={entriesKey} idType="dish_media" />
-		</LinearGradient>
+		</View>
 	);
 }
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
-		container: { flex: 1 },
+		container: { flex: 1, backgroundColor: c.surface },
 		notFoundContainer: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
 		notFoundText: { fontSize: 16, color: c.textSecondary, textAlign: "center" },
 	});

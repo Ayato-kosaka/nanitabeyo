@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { useLogger } from "@/hooks/useLogger";
 import i18n from "@/lib/i18n";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 
 // #940 【設計】リポジトリに ErrorBoundary が0件だったため、render中の未捕捉例外
@@ -58,7 +58,7 @@ class ErrorBoundaryClass extends React.Component<ErrorBoundaryClassProps, ErrorB
 		if (this.state.error) {
 			return (
 				<View style={this.props.styles.container} testID="error-boundary-fallback">
-					<View style={this.props.styles.card}>
+					<View style={this.props.styles.content}>
 						<Text style={this.props.styles.text}>{i18n.t("Common.errors.unexpected")}</Text>
 						<PrimaryButton style={this.props.styles.button} label={i18n.t("Common.retry")} onPress={this.handleRetry} />
 					</View>
@@ -99,20 +99,12 @@ const createStyles = (c: Palette) =>
 			justifyContent: "center",
 			alignItems: "center",
 			padding: 16,
-			backgroundColor: c.background,
-		},
-		card: {
 			backgroundColor: c.surface,
-			borderRadius: 20,
-			padding: 32,
+		},
+		content: {
+			paddingHorizontal: 16,
 			alignItems: "center",
 			justifyContent: "center",
-			// 影の色は明暗で変えない（FixedColors 側の固定値）
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.08,
-			shadowRadius: 16,
-			elevation: 4,
 		},
 		text: {
 			fontSize: 16,

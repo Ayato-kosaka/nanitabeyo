@@ -68,8 +68,6 @@ export const FixedColors = {
 	 */
 	maskOpaque: "#FFFFFF",
 	maskHole: "#000000",
-	/** 主要 CTA の影（`components/PrimaryButton` へ渡す） */
-	ctaShadow: "rgba(0, 0, 0, 0.45)",
 	/*
 	#1513 レビュー編集シートの「保存」CTA の地（塗り潰し）。
 
@@ -236,8 +234,6 @@ export interface Palette {
 	// ───────── 面（背景・カード） ─────────
 	/** 画面全体の下地 */
 	background: string;
-	/** 画面下地のグラデーション（LinearGradient の colors にそのまま渡す） */
-	backgroundGradient: readonly [string, string];
 	/** カード・ヘッダー・タブバーなど「1 段手前の面」 */
 	surface: string;
 	/** 面の上に置くわずかに沈んだ領域（未選択チップの地など） */
@@ -472,7 +468,6 @@ export interface Palette {
  */
 const light: Palette = {
 	background: "#F8F9FA", // search/index.tsx container
-	backgroundGradient: ["#FFFFFF", "#F8F9FA"], // マイページ / 端末設定 / なに食べよについて の LinearGradient
 	surface: "#FFFFFF", // components/Section.tsx / ScreenHeader.tsx / (tabs)/_layout.tsx(#fff)
 	surfaceMuted: "#F8F9FA", // SelectableChip.tsx chip
 	surfaceSubtle: "#F3F4F6", // DistanceSlider.tsx estimateRow
@@ -586,7 +581,6 @@ const light: Palette = {
  */
 const dark: Palette = {
 	background: "#141313", // schemes.dark.background
-	backgroundGradient: ["#1C1B1B", "#141313"], // surfaceContainerLow → background
 	surface: "#201F1F", // schemes.dark.surfaceContainer
 	surfaceMuted: "#1C1B1B", // schemes.dark.surfaceContainerLow
 	surfaceSubtle: "#2A2A2A", // schemes.dark.surfaceContainerHigh

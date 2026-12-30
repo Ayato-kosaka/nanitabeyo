@@ -18,7 +18,6 @@
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, FlatList } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
@@ -26,7 +25,7 @@ import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { EmptyState } from "@/components/EmptyState";
 import type { Palette } from "@/constants/Palette";
-import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { useThemedStyles } from "@/contexts/ThemeProvider";
 import i18n from "@/lib/i18n";
 import { asApiList } from "@/lib/apiList";
 import { toErrorLogMessage } from "@/lib/errorMessage";
@@ -39,7 +38,6 @@ import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
 
 export default function ContentReportsScreen() {
 	const styles = useThemedStyles(createStyles);
-	const { colors } = useAppTheme();
 	const { locale } = useLocale();
 	const { callBackend } = useAPICall();
 	const { logFrontendEvent } = useLogger();
@@ -101,7 +99,7 @@ export default function ContentReportsScreen() {
 	);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				<ScreenHeader
 					testID="content-reports-header"
@@ -115,7 +113,7 @@ export default function ContentReportsScreen() {
 						data={items}
 						keyExtractor={(item) => item.id}
 						renderItem={renderItem}
-						contentContainerStyle={styles.listContent}
+						contentContainerStyle={[styles.listContent, items.length === 0 && styles.listContentEmpty]}
 						ListHeaderComponent={
 							items.length > 0 ? <Text style={styles.note}>{i18n.t("Report.history.note")}</Text> : null
 						}
@@ -135,17 +133,20 @@ export default function ContentReportsScreen() {
 					/>
 				)}
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
-		container: { flex: 1 },
+		container: { flex: 1, backgroundColor: colors.surface },
 		safeArea: { flex: 1 },
-		listContent: { padding: 16, gap: 8, flexGrow: 1 },
+		listContent: { paddingVertical: 16 },
+		// 0 件・失敗の表示を、画面の中央に置くために伸ばす
+		listContentEmpty: { flexGrow: 1, justifyContent: "center" },
 		emptyDescription: {
 			marginTop: 12,
+			paddingHorizontal: 24,
 			fontSize: 13,
 			color: colors.textTertiary,
 			textAlign: "center",
@@ -154,14 +155,15 @@ const createStyles = (colors: Palette) =>
 		note: {
 			fontSize: 13,
 			color: colors.textTertiary,
+			paddingHorizontal: 16,
 			marginBottom: 8,
 			lineHeight: 18,
 		},
 		item: {
-			backgroundColor: colors.surface,
-			borderRadius: 12,
 			paddingHorizontal: 16,
 			paddingVertical: 14,
+			borderBottomWidth: 1,
+			borderBottomColor: colors.borderMuted,
 		},
 		itemReason: {
 			fontSize: 15,

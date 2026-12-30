@@ -981,7 +981,6 @@ export default function SearchScreen() {
 							: [colors.ctaBackgroundDisabled, colors.ctaBackgroundDisabled]
 					}
 					labelStyle={{ color: isSearchReady ? colors.ctaLabel : colors.ctaLabelDisabled }}
-					shadowColor={FixedColors.ctaShadow}
 					icon={<Search size={20} color={isSearchReady ? colors.ctaLabel : colors.ctaLabelDisabled} />}
 					style={styles.searchFab}
 				/>

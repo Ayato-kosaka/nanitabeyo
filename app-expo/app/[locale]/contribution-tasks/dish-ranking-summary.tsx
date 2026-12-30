@@ -30,6 +30,7 @@ import { useLegacyBlurModal } from "@/features/contributionTasks/legacyBlurModal
 import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useLogger } from "@/hooks/useLogger";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { Env } from "@/constants/Env";
@@ -801,17 +802,15 @@ const createStyles = (c: Palette) =>
 
 		/* ---- List ---- */
 		listContent: {
-			padding: 16,
+			paddingVertical: 8,
 		},
 		rankItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			padding: 12,
-			marginBottom: 8,
-			backgroundColor: c.surfaceFaintAlt,
-			borderRadius: 8,
-			borderWidth: 1,
-			borderColor: c.dividerMuted,
+			paddingHorizontal: 16,
+			paddingVertical: 12,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
 		rankNumber: {
 			width: 32,
@@ -828,8 +827,8 @@ const createStyles = (c: Palette) =>
 			fontWeight: "bold",
 		},
 		dishImage: {
-			width: 56,
-			height: 56,
+			width: 48,
+			height: 64,
 			borderRadius: 8,
 			backgroundColor: c.surfaceSunken,
 			marginRight: 12,
@@ -877,12 +876,7 @@ const createStyles = (c: Palette) =>
 			backgroundColor: c.brand,
 			justifyContent: "center",
 			alignItems: "center",
-			// 影（iOS/Android）
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.18,
-			shadowRadius: 4,
-			elevation: 4,
+			...overlayShadow,
 		},
 		floatingButtonText: {
 			color: FixedColors.onFilled,
@@ -903,11 +897,7 @@ const createStyles = (c: Palette) =>
 			backgroundColor: c.surface,
 			borderRadius: 16,
 			padding: 24,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.25,
-			shadowRadius: 4,
-			elevation: 5,
+			...overlayShadow,
 		},
 		modalTitle: {
 			fontSize: 20,
@@ -1008,11 +998,7 @@ const createStyles = (c: Palette) =>
 			backgroundColor: c.surface,
 			borderRadius: 16,
 			padding: 24,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.25,
-			shadowRadius: 4,
-			elevation: 5,
+			...overlayShadow,
 		},
 		pickerTitle: {
 			fontSize: 18,

@@ -1757,7 +1757,6 @@ export function ReviewForm({
 						// #1375（5 巡目・デザインレビュー #4）無効時は透過ではなく灰へ。
 						// 赤に透過を掛けると白文字が読めなくなる（参照実装の検索画面と同じ手）
 						colors={isProcessing || !isValid ? [colors.ctaBackgroundDisabled, colors.ctaBackgroundDisabled] : undefined}
-						shadowColor="transparent"
 						style={{ marginHorizontal: 16 }}
 					/>
 				</View>

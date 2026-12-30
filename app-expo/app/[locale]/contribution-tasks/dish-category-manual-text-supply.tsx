@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { mediaTextShadow, overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import {
 	View,
@@ -810,7 +811,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.backgroundAlt,
+			backgroundColor: c.surface,
 		},
 		header: {
 			flexDirection: "row",
@@ -833,11 +834,6 @@ const createStyles = (c: Palette) =>
 			borderRadius: 24,
 			overflow: "hidden",
 			backgroundColor: c.surfaceSunken,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 4 },
-			shadowOpacity: 0.3,
-			shadowRadius: 12,
-			elevation: 12,
 		},
 		cardImage: {
 			width: "100%",
@@ -871,9 +867,7 @@ const createStyles = (c: Palette) =>
 			fontWeight: "700",
 			color: FixedColors.onMedia,
 			marginBottom: 16,
-			textShadowColor: "rgba(0, 0, 0, 0.8)",
-			textShadowOffset: { width: 0, height: 2 },
-			textShadowRadius: 4,
+			...mediaTextShadow,
 			lineHeight: 40,
 			letterSpacing: -0.5,
 		},
@@ -881,9 +875,7 @@ const createStyles = (c: Palette) =>
 			fontSize: 18,
 			color: FixedColors.onMedia,
 			lineHeight: 28,
-			textShadowColor: "rgba(0, 0, 0, 0.8)",
-			textShadowOffset: { width: 0, height: 1 },
-			textShadowRadius: 3,
+			...mediaTextShadow,
 			fontWeight: "500",
 		},
 		buttonArea: {
@@ -905,11 +897,6 @@ const createStyles = (c: Palette) =>
 			gap: 8,
 			flex: 1,
 			justifyContent: "center",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.2,
-			shadowRadius: 4,
-			elevation: 4,
 		},
 		skipButton: {
 			backgroundColor: c.surfaceDisabled,
@@ -969,11 +956,7 @@ const createStyles = (c: Palette) =>
 			maxWidth: 500,
 			alignSelf: "center",
 			width: "100%",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 4 },
-			shadowOpacity: 0.3,
-			shadowRadius: 12,
-			elevation: 12,
+			...overlayShadow,
 		},
 		tutorialContainer: {
 			alignItems: "center",

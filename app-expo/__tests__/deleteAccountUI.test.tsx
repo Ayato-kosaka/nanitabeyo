@@ -95,7 +95,6 @@ jest.mock("@/contexts/AuthProvider", () => ({
 jest.mock("@/contexts/ThemeProvider", () => ({
 	useAppTheme: () => ({
 		colors: {
-			backgroundGradient: ["#fff", "#fff"],
 			destructive: "#ff0000",
 			text: "#000",
 			textSecondary: "#666",
@@ -106,7 +105,6 @@ jest.mock("@/contexts/ThemeProvider", () => ({
 	}),
 	useThemedStyles: (factory: (c: unknown) => unknown) =>
 		factory({
-			backgroundGradient: ["#fff", "#fff"],
 			destructive: "#ff0000",
 			text: "#000",
 			textSecondary: "#666",

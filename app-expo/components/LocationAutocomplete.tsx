@@ -10,6 +10,7 @@ import { isFoodAndDrinkPlaceForUser } from "@shared/utils/google_places_restaura
 import { MapPin, Utensils, X, History, Trash2, Check, AlertCircle } from "lucide-react-native";
 import type { LocationDetailsResponse } from "@shared/api/v1/res";
 import { LoadingIndicator } from "./LoadingIndicator";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
@@ -65,6 +66,8 @@ interface LocationAutocompleteProps {
 	confirmationStatus?: "confirming" | "confirmed" | "error" | null;
 	/** #1502 confirmationStatus が "error" のときの再試行ハンドラ */
 	onRetryConfirmation?: () => void;
+	/** 候補の一覧が地図に重なる画面で指定する。未指定なら、入力欄の下へ罫線で区切った行として並べる */
+	overlay?: boolean;
 }
 
 // ===== Tunables (ベストプラクティス的にマジックナンバーを定数化) =====
@@ -117,6 +120,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 			onClearRecentLocations,
 			confirmationStatus = null,
 			onRetryConfirmation,
+			overlay = false,
 		},
 		ref,
 	) {
@@ -436,7 +440,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 
 				{/* #953 最近使った場所 */}
 				{showRecentLocations && (
-					<View style={styles.suggestionsContainer} {...preventFocusStealOnWeb}>
+					<View style={[styles.suggestionsContainer, overlay && styles.overlayPanel]} {...preventFocusStealOnWeb}>
 						<View style={styles.recentLocationsHeader}>
 							<Text style={styles.recentLocationsTitle}>{i18n.t("Search.recentLocations.title")}</Text>
 							{onClearRecentLocations && (
@@ -478,7 +482,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 
 				{/* #931 Loading indicator: デバウンス待機中とAPI呼び出し中の両方で表示する */}
 				{(displayStatus === "debouncing" || displayStatus === "searching") && (
-					<View style={styles.loadingContainer}>
+					<View style={[styles.loadingContainer, overlay && styles.overlayPanel]}>
 						<LoadingIndicator size="small" />
 						<Text style={styles.loadingText}>{i18n.t("Search.loading")}</Text>
 					</View>
@@ -486,7 +490,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 
 				{/* Suggestions List */}
 				{showSuggestions && displayStatus === "success" && suggestions.length > 0 && (
-					<View style={styles.suggestionsContainer} {...preventFocusStealOnWeb}>
+					<View style={[styles.suggestionsContainer, overlay && styles.overlayPanel]} {...preventFocusStealOnWeb}>
 						<ScrollView
 							keyboardShouldPersistTaps="handled"
 							showsVerticalScrollIndicator={false}
@@ -521,7 +525,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 				{/* #931 No results message: 0件が確定した(status === "empty")ときのみ表示し、
 			    デバウンス待機中/検索中に一瞬フラッシュしないようにする */}
 				{showSuggestions && displayStatus === "empty" && (
-					<View style={styles.noResultsContainer}>
+					<View style={[styles.noResultsContainer, overlay && styles.overlayPanel]}>
 						<Text style={styles.noResultsText}>{i18n.t("Search.noLocationsFound")}</Text>
 					</View>
 				)}
@@ -529,7 +533,7 @@ export const LocationAutocomplete = forwardRef<LocationAutocompleteHandle, Locat
 				{/* #931 Error message: 0件(=正常応答)とは別文言で表示し、再試行を提供する */}
 				{/* #991 再試行ボタンも同じフォーカス移動起因の競合(#931)を持つため mousedown を抑止する */}
 				{showSuggestions && displayStatus === "error" && (
-					<View style={styles.noResultsContainer} {...preventFocusStealOnWeb}>
+					<View style={[styles.noResultsContainer, overlay && styles.overlayPanel]} {...preventFocusStealOnWeb}>
 						<Text style={styles.noResultsText}>{i18n.t("Search.errors.searchFailed")}</Text>
 						<TouchableOpacity
 							style={styles.retryButton}
@@ -608,15 +612,7 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 			paddingVertical: 20,
-			marginTop: 12,
-			// #1509 `#FFF` は `surface` の `#FFFFFF` と同一色（表記だけを揃えており見た目は変わらない）
-			backgroundColor: c.surface,
-			borderRadius: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
+			marginTop: 8,
 		},
 		loadingText: {
 			marginLeft: 8,
@@ -624,22 +620,21 @@ const createStyles = (c: Palette) =>
 			color: c.textSecondary,
 		},
 		suggestionsContainer: {
-			marginTop: 12,
-			// #1509 `#FFF` は `surface` の `#FFFFFF` と同一色（表記だけを揃えており見た目は変わらない）
+			marginTop: 8,
+		},
+		// 地図の上では、下の地図と混ざらないよう面と影を持たせる
+		overlayPanel: {
+			paddingHorizontal: 16,
 			backgroundColor: c.surface,
 			borderRadius: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
+			...overlayShadow,
 		},
 		suggestionsList: {},
 		recentLocationsHeader: {
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
-			paddingHorizontal: 20,
+			paddingHorizontal: 4,
 			paddingTop: 14,
 			paddingBottom: 4,
 		},
@@ -651,10 +646,10 @@ const createStyles = (c: Palette) =>
 		suggestionItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingHorizontal: 20,
+			paddingHorizontal: 4,
 			paddingVertical: 16,
-			borderBottomWidth: 0.5,
-			borderBottomColor: c.divider,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
 		lastSuggestionItem: {
 			borderBottomWidth: 0,
@@ -677,15 +672,8 @@ const createStyles = (c: Palette) =>
 			minHeight: 60,
 			alignItems: "center",
 			justifyContent: "center",
-			backgroundColor: c.surface,
-			borderRadius: 12,
-			marginTop: 12,
+			marginTop: 8,
 			paddingVertical: 20,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
 		},
 		noResultsText: {
 			fontSize: 14,

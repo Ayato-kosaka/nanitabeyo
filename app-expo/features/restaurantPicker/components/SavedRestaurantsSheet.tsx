@@ -21,6 +21,9 @@ import {
 	isSheetDraggable,
 } from "./savedRestaurantsSheetGesture";
 
+/** 店の写真は縦長（3:4） */
+const PHOTO_WIDTH = CARD_HEIGHT * 0.75;
+
 type SavedRestaurant = QueryMeSavedRestaurantsResponse["data"][number];
 
 /**
@@ -96,7 +99,7 @@ function useWidthMetrics() {
 				width: cardWidth,
 				marginHorizontal: (contentWidth - cardWidth) / 2,
 			},
-			listItemContainer: { width: cardWidth },
+			listItemContainer: { width: contentWidth },
 		};
 	}, [contentWidth]);
 }
@@ -257,14 +260,14 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 		const renderItem = useCallback(
 			({ item }: { item: SavedRestaurant }) => (
 				<View style={[styles.savedRestaurantItemContainer, widthMetrics.savedRestaurantItemContainer]}>
-					<PrimaryCard
+					<SavedRestaurantRow
 						item={item}
 						onPress={() => {
 							if (isDraggingRef.current) return;
 							onRestaurantCardPress(item);
 						}}
 						/* #1375（6 巡目）**ここが showReviewButton を無視していた。**
-						   下の縦リスト側（PrimaryCard の 2 つ目の呼び出し）は pick モードで
+						   下の縦リスト側（SavedRestaurantRow の 2 つ目の呼び出し）は pick モードで
 						   «写真・動画を投稿» を隠していたのに、横スクロールの帯だけ常に渡しており、
 						   «お店を選ぶだけ» の画面にこのボタンが出続けていた（実機で指摘） */
 						onReview={
@@ -328,7 +331,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 								// カルーセル表示時のスケルトン（2-3件）
 								<View style={[styles.carouselWrapper, widthMetrics.carouselWrapper]}>
 									<View style={[styles.savedRestaurantItemContainer, widthMetrics.savedRestaurantItemContainer]}>
-										<SkeletonCard />
+										<SkeletonRow />
 									</View>
 								</View>
 							) : (
@@ -336,7 +339,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 								<View style={styles.listContent}>
 									{[1, 2, 3, 4, 5].map((key) => (
 										<View key={key} style={[styles.listItemContainer, widthMetrics.listItemContainer]}>
-											<SkeletonCard />
+											<SkeletonRow />
 										</View>
 									))}
 								</View>
@@ -399,7 +402,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 									nestedScrollEnabled>
 									{savedRestaurants.map((item) => (
 										<View key={item.restaurant.id} style={[styles.listItemContainer, widthMetrics.listItemContainer]}>
-											<PrimaryCard
+											<SavedRestaurantRow
 												item={item}
 												onPress={() => onRestaurantCardPress(item)}
 												onReview={showReviewButton ? () => onRestaurantReviewPress(item) : undefined}
@@ -433,7 +436,7 @@ export const SavedRestaurantsSheet = forwardRef<SavedRestaurantsSheetHandle, Sav
 	},
 );
 
-function PrimaryCard({
+function SavedRestaurantRow({
 	item,
 	onPress,
 	onReview,
@@ -445,7 +448,7 @@ function PrimaryCard({
 	const { colors } = useAppTheme();
 	const styles = useThemedStyles(createStyles);
 	return (
-		<TouchableOpacity style={styles.savedRestaurantCard} activeOpacity={0.7} onPress={onPress}>
+		<TouchableOpacity style={styles.savedRestaurantRow} activeOpacity={0.7} onPress={onPress}>
 			{/* #1780 画像を持たない店でも空の枠にしない */}
 			<RestaurantAvatar
 				testID="saved-restaurant-image"
@@ -463,7 +466,6 @@ function PrimaryCard({
 						onPress={onReview}
 						label={i18n.t("SelectRestaurant.postPhotoVideo")}
 						colors={[colors.brand, colors.brand]}
-						shadowColor={"transparent"}
 						// ブランド色の塗りはライト / ダークで変わらないため、上の文字は固定の白でよい
 						labelStyle={{ color: FixedColors.onFilled, fontSize: 12 }}
 						style={{ alignSelf: "flex-end" }}
@@ -474,13 +476,13 @@ function PrimaryCard({
 	);
 }
 
-// #644 【UX】ローディングスケルトンカードコンポーネント
-function SkeletonCard() {
+// #644 【UX】読み込み中の行
+function SkeletonRow() {
 	const styles = useThemedStyles(createStyles);
 	return (
-		<View style={styles.savedRestaurantCard}>
+		<View style={styles.savedRestaurantRow}>
 			{/* 画像エリア */}
-			<SkeletonShimmer width={100} height={CARD_HEIGHT} style={styles.savedRestaurantImage} />
+			<SkeletonShimmer width={PHOTO_WIDTH} height={CARD_HEIGHT} style={styles.savedRestaurantImage} />
 			{/* テキスト部分 */}
 			<View style={styles.savedRestaurantInfo}>
 				{/* 店名エリア（2行分） */}
@@ -542,29 +544,24 @@ const createStyles = (c: Palette) =>
 			paddingBottom: 40,
 		},
 		listItemContainer: {
-			marginBottom: 12,
+			paddingHorizontal: 16,
+			paddingVertical: 12,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
-		savedRestaurantCard: {
-			flex: 1,
+		savedRestaurantRow: {
 			flexDirection: "row",
-			backgroundColor: c.surface,
-			borderRadius: 12,
 			height: CARD_HEIGHT,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.2,
-			shadowRadius: 8,
-			elevation: 5,
 		},
 		savedRestaurantImage: {
-			width: 100,
+			width: PHOTO_WIDTH,
 			height: CARD_HEIGHT,
-			borderTopLeftRadius: 12,
-			borderBottomLeftRadius: 12,
+			borderRadius: 8,
 		},
 		savedRestaurantInfo: {
 			flex: 1,
-			padding: 12,
+			paddingLeft: 12,
+			paddingVertical: 4,
 			justifyContent: "space-between",
 		},
 		savedRestaurantName: {

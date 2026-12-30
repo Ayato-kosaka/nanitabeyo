@@ -33,7 +33,8 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { overlayShadow } from "@/constants/Elevation";
+import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import type { PermissionOutcome, PermissionPromptState } from "../permissions";
 
@@ -348,11 +349,7 @@ const createStyles = (c: Palette) =>
 			borderRadius: 14,
 			backgroundColor: c.alertSurface,
 			overflow: "hidden",
-			shadowColor: FixedColors.shadow,
-			shadowOpacity: 0.18,
-			shadowRadius: 24,
-			shadowOffset: { width: 0, height: 8 },
-			elevation: 8,
+			...overlayShadow,
 		},
 		dialogTitle: {
 			fontSize: 16,

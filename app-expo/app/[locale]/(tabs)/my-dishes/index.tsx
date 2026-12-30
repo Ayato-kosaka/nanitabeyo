@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { MY_DISH_STATUS_ORANGE } from "@/features/myDishes/statusColors";
 import {
@@ -544,10 +545,6 @@ const createStyles = (c: Palette) =>
 			height: 56,
 			borderRadius: 28,
 			backgroundColor: c.brand,
-			shadowColor: FixedColors.badgeBackground,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.2,
-			shadowRadius: 8,
-			elevation: 6,
+			...overlayShadow,
 		},
 	});

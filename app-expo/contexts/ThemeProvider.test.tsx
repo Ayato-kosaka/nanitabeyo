@@ -170,7 +170,6 @@ describe("Palette（#1509 絶対条件: ライトの色を 1 つも変えない�
 	 */
 	const LIGHT_SNAPSHOT: Record<string, string | readonly string[]> = {
 		background: "#F8F9FA",
-		backgroundGradient: ["#FFFFFF", "#F8F9FA"],
 		surface: "#FFFFFF",
 		surfaceMuted: "#F8F9FA",
 		surfaceSubtle: "#F3F4F6",

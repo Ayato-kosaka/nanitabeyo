@@ -10,7 +10,7 @@ import {
 	AccessibilityInfo,
 	Keyboard,
 } from "react-native";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 import { useDishCategorySearch } from "@/hooks/useDishCategorySearch";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -326,7 +326,6 @@ export function DishCategoryAutocomplete({
 
 `DishCategorySearchForm` 経由でレビュー投稿フォームからも使われるので、ここが直書きのままだと
 **暗い画面の中に白い箱だけが浮く**（実測: run 32693792452 の dark-dish-category）。
-影の色だけはテーマで振らない（`FixedColors.shadow`。暗面では実質見えない値）。
 */
 const createStyles = (c: Palette) =>
 	StyleSheet.create({
@@ -335,12 +334,9 @@ const createStyles = (c: Palette) =>
 			flexDirection: "row",
 			alignItems: "center",
 			borderRadius: 16,
-			backgroundColor: c.surfaceMuted,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 1 },
-			shadowOpacity: 0.05,
-			shadowRadius: 2,
-			elevation: 1,
+			backgroundColor: c.surface,
+			borderWidth: 1,
+			borderColor: c.border,
 		},
 		input: {
 			flex: 1,
@@ -359,14 +355,7 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 			paddingVertical: 20,
-			marginTop: 12,
-			backgroundColor: c.surface,
-			borderRadius: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
+			marginTop: 8,
 		},
 		loadingText: {
 			marginLeft: 8,
@@ -374,23 +363,16 @@ const createStyles = (c: Palette) =>
 			color: c.textSecondary,
 		},
 		suggestionsContainer: {
-			marginTop: 12,
-			backgroundColor: c.surface,
-			borderRadius: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
+			marginTop: 8,
 		},
 		suggestionsList: {},
 		suggestionItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingHorizontal: 20,
+			paddingHorizontal: 4,
 			paddingVertical: 16,
-			borderBottomWidth: 0.5,
-			borderBottomColor: c.divider,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
 		lastSuggestionItem: {
 			borderBottomWidth: 0,
@@ -408,15 +390,8 @@ const createStyles = (c: Palette) =>
 			minHeight: 60,
 			alignItems: "center",
 			justifyContent: "center",
-			backgroundColor: c.surface,
-			borderRadius: 12,
-			marginTop: 12,
+			marginTop: 8,
 			paddingVertical: 20,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
 		},
 		noResultsText: {
 			fontSize: 14,

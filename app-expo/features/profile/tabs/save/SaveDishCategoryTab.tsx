@@ -1,5 +1,6 @@
 import React, { useCallback } from "react";
 import { View, Text, StyleSheet, ViewStyle, StyleProp, FlatListProps } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { GridList } from "@/components/collapsible-tabs/GridList";
 import { ImageCard } from "@/components/ImageCardGrid";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,6 +10,7 @@ import { useLocale } from "@/hooks/useLocale";
 import { useContentWidth } from "@/hooks/useContentWidth";
 import { wikimediaThumbFromOriginal } from "@/lib/wikimedia";
 import { DishCategory, selectDishCategoryById, useDishCategoriesStore } from "@/stores/useDishCategoriesStore";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 interface SaveDishCategoryTabProps {
@@ -71,9 +73,12 @@ export function SaveDishCategoryTab({
 					onPress={() => onItemPress?.(dishCategory, index)}
 					// #1133 E2E から地点検索モーダルを開くための入口。見た目には影響しない
 					testID={`save-dish-category-tab-item-${index}`}>
-					<View style={styles.dishCategoryCardOverlay}>
+					<LinearGradient
+						colors={["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0.6)"]}
+						style={styles.dishCategoryCardOverlay}
+						pointerEvents="none">
 						<Text style={styles.dishCategoryName}>{dishCategoryLabel}</Text>
-					</View>
+					</LinearGradient>
 				</ImageCard>
 			);
 		},
@@ -99,7 +104,7 @@ export function SaveDishCategoryTab({
 			data={dishCategoryIds.map((id) => ({ id }))}
 			renderItem={({ item, index }) => renderDishCategoryItem({ item, index })}
 			numColumns={3}
-			contentContainerStyle={[styles.gridContent, contentContainerStyle]}
+			contentContainerStyle={[styles.gridContent, dishCategoryIds.length === 0 && styles.gridEmpty, contentContainerStyle]}
 			columnWrapperStyle={styles.gridRow}
 			isLoading={isLoading}
 			isLoadingMore={isLoadingMore}
@@ -119,27 +124,28 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 16,
 		paddingVertical: 8,
 	},
+	// 0 件・失敗の表示を、画面の中央に置くために伸ばす
+	gridEmpty: {
+		flexGrow: 1,
+		justifyContent: "center",
+	},
 	gridRow: {
-		gap: 8,
+		gap: 1,
 	},
 	dishCategoryCardOverlay: {
 		position: "absolute",
 		bottom: 0,
 		left: 0,
 		right: 0,
-		backgroundColor: "rgba(0, 0, 0, 0.6)",
-		borderBottomLeftRadius: 12,
-		borderBottomRightRadius: 12,
-		padding: 12,
+		paddingHorizontal: 8,
+		paddingTop: 32,
+		paddingBottom: 8,
 	},
 	dishCategoryName: {
 		fontSize: 14,
 		fontWeight: "600",
-		// 料理写真のサムネイル（暗いオーバーレイ）の上に載る文字なのでテーマで振らない
+		// 料理写真のサムネイルの上に載る文字なのでテーマで振らない
 		color: FixedColors.onMedia,
-		marginBottom: 4,
-		textShadowColor: "rgba(0, 0, 0, 0.8)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 });

@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -540,10 +541,8 @@ const createStyles = (c: Palette) =>
 		dayNumberOnImage: {
 			color: FixedColors.onMedia,
 			fontWeight: "700",
-			textShadowColor: "rgba(0,0,0,0.6)",
 			// #1446 n-2: offset は既定値（{0,0}）でも、明示しないと web / native で解釈が揃う保証が無い
-			textShadowOffset: { width: 0, height: 1 },
-			textShadowRadius: 3,
+			...mediaTextShadow,
 		},
 		countBadgeRow: {
 			position: "absolute",

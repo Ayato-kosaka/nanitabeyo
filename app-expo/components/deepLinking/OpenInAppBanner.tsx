@@ -16,6 +16,7 @@ import {
 	isIOSUserAgent,
 	resolveOpenInAppHref,
 } from "@/lib/openInAppUrl";
+import { overlayShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
@@ -402,11 +403,7 @@ const createStyles = (colors: Palette) =>
 			borderRadius: 10,
 			paddingVertical: 10,
 			paddingHorizontal: 12,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.12,
-			shadowRadius: 6,
-			elevation: 4,
+			...overlayShadow,
 		},
 		bannerInfo: {
 			flexDirection: "row",
@@ -454,11 +451,7 @@ const createStyles = (colors: Palette) =>
 			flexDirection: "row",
 			alignItems: "center",
 			justifyContent: "space-between",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 1 },
-			shadowOpacity: 0.08,
-			shadowRadius: 4,
-			elevation: 2,
+			...overlayShadow,
 		},
 		fallbackText: {
 			flex: 1,

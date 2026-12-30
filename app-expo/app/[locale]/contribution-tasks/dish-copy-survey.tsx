@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
 import {
@@ -824,7 +825,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.backgroundAlt,
+			backgroundColor: c.surface,
 		},
 		centerContent: {
 			justifyContent: "center",
@@ -913,11 +914,6 @@ const createStyles = (c: Palette) =>
 			backgroundColor: "rgba(0, 0, 0, 0.2)",
 			borderRadius: 16,
 			overflow: "hidden",
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 4 },
-			shadowOpacity: 0.1,
-			shadowRadius: 8,
-			elevation: 4,
 		},
 		cardImage: {
 			flex: 1,
@@ -962,9 +958,7 @@ const createStyles = (c: Palette) =>
 			fontWeight: "700",
 			color: FixedColors.onMedia,
 			marginBottom: 16,
-			textShadowColor: "rgba(0, 0, 0, 0.8)",
-			textShadowOffset: { width: 0, height: 2 },
-			textShadowRadius: 4,
+			...mediaTextShadow,
 			lineHeight: 40,
 			letterSpacing: -0.5,
 		},
@@ -973,9 +967,7 @@ const createStyles = (c: Palette) =>
 			color: FixedColors.onMedia,
 			lineHeight: 28,
 			marginBottom: 16,
-			textShadowColor: "rgba(0, 0, 0, 0.8)",
-			textShadowOffset: { width: 0, height: 1 },
-			textShadowRadius: 3,
+			...mediaTextShadow,
 			fontWeight: "500",
 		},
 		cardPrompt: {

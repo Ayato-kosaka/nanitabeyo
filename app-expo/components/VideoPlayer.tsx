@@ -5,6 +5,7 @@ import { useLogger } from "@/hooks/useLogger";
 import { setAudioModeAsync } from "expo-audio";
 import { useCdnCookieStore, selectCookieHeader } from "@/stores/useCdnCookieStore";
 import { LoadingIndicator } from "./LoadingIndicator";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 // Threshold for detecting video loop (when currentTime returns to near start)
@@ -247,8 +248,6 @@ const styles = StyleSheet.create({
 		color: FixedColors.onMedia,
 		opacity: 0.65,
 		// A slight text shadow to make the icon readable on variable backgrounds
-		textShadowColor: "rgba(0,0,0,0.6)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 });

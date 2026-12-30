@@ -19,6 +19,7 @@ import { useLocale } from "@/hooks/useLocale";
 import type { QueryMeLikedDishMediaResponse } from "@shared/api/v1/res";
 import type { QueryMeLikedDishMediaDto } from "@shared/api/v1/dto";
 import { shallow } from "zustand/shallow";
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 export const profileLikesEntriesKey = "profileLikes" as const;
@@ -189,7 +190,7 @@ export function LikeTab() {
 			data={ids.map((id) => ({ id }))}
 			renderItem={({ item, index }) => renderLikeItem({ item, index })}
 			numColumns={3}
-			contentContainerStyle={styles.gridContent}
+			contentContainerStyle={[styles.gridContent, ids.length === 0 && styles.gridEmpty]}
 			columnWrapperStyle={styles.gridRow}
 			isLoading={isLoading}
 			isLoadingMore={isLoadingMore}
@@ -211,6 +212,11 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 16,
 		paddingVertical: 8,
 	},
+	// 0 件・失敗の表示を、画面の中央に置くために伸ばす
+	gridEmpty: {
+		flexGrow: 1,
+		justifyContent: "center",
+	},
 	gridRow: {
 		gap: 1,
 	},
@@ -231,8 +237,6 @@ const styles = StyleSheet.create({
 		// 料理写真のサムネイルの上に載る文字なのでテーマで振らない
 		color: FixedColors.onMedia,
 		fontWeight: "500",
-		textShadowColor: "rgba(0, 0, 0, 0.5)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 2,
+		...mediaTextShadow,
 	},
 });

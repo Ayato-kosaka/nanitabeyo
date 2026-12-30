@@ -154,11 +154,7 @@ export default function DeviceSettingsScreen() {
 	);
 }
 
-/*
-#1504 【修正】画面の地を直書きしていたため、**ダークでもカードの外側が白のまま**だった
-（エビデンス撮影で実測: 地 rgb(251,252,252)）。カードとヘッダーだけがテーマに追従し、
-その周りが白いという絵になっていた。
-*/
+/* 画面の地は、行の並ぶ面と同じ `surface` にする。直書きするとダークで外側だけ白く残る */
 const createStyles = (colors: Palette) =>
 	StyleSheet.create({
 		container: {

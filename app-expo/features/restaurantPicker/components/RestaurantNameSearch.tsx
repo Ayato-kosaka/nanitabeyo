@@ -15,7 +15,7 @@ import { SelectableChip } from "@/features/search/components/SelectableChip";
 import i18n from "@/lib/i18n";
 import type { QueryRestaurantsDto } from "@shared/api/v1/dto";
 import type { QueryRestaurantsResponse } from "@shared/api/v1/res";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 type RestaurantSearchResult = QueryRestaurantsResponse[number];
@@ -587,14 +587,7 @@ const createStyles = (c: Palette) =>
 			color: c.textSecondaryStrong,
 		},
 		resultsPanel: {
-			marginTop: 12,
-			backgroundColor: c.surface,
-			borderRadius: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 4,
+			marginTop: 8,
 		},
 		resultsList: {
 			maxHeight: 280,
@@ -602,17 +595,17 @@ const createStyles = (c: Palette) =>
 		resultItem: {
 			flexDirection: "row",
 			alignItems: "center",
-			paddingHorizontal: 16,
+			paddingHorizontal: 4,
 			paddingVertical: 12,
-			borderBottomWidth: 0.5,
-			borderBottomColor: c.divider,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
 		lastResultItem: {
 			borderBottomWidth: 0,
 		},
 		resultImage: {
-			width: 40,
-			height: 40,
+			width: 36,
+			height: 48,
 			borderRadius: 8,
 			marginRight: 12,
 			backgroundColor: c.surfaceSubtle,

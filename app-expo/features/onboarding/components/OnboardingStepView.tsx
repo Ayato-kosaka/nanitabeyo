@@ -26,6 +26,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
+import { mediaTextShadow } from "@/constants/Elevation";
 import { FixedColors } from "@/constants/Palette";
 
 import {
@@ -230,9 +231,7 @@ const styles = StyleSheet.create({
 		// 同上（写真の上の文字）
 		color: FixedColors.onMedia,
 		textAlign: "center",
-		textShadowColor: "rgba(0, 0, 0, 0.6)",
-		textShadowOffset: { width: 0, height: 1 },
-		textShadowRadius: 4,
+		...mediaTextShadow,
 	},
 	solutionImageArea: {
 		flex: 1,

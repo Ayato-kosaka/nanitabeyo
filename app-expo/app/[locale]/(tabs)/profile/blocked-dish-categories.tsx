@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState, useRef, memo } from "react";
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, Image } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
@@ -15,7 +14,7 @@ import { useAPICall } from "@/hooks/useAPICall";
 import { useHaptics } from "@/hooks/useHaptics";
 import { useLocale } from "@/hooks/useLocale";
 import { useLogger } from "@/hooks/useLogger";
-import { FixedColors, type Palette } from "@/constants/Palette";
+import { type Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
 
 import { QueryMeBlockedDishCategoriesResponse, UnblockDishCategoryResponse } from "@shared/api/v1/res";
@@ -250,7 +249,7 @@ export default function BlockedDishCategoriesScreen() {
 	}, [isLoading]);
 
 	return (
-		<LinearGradient colors={colors.backgroundGradient} style={styles.container}>
+		<View style={styles.container}>
 			<SafeAreaView style={styles.safeArea} edges={[]}>
 				{/* #1132 【設計】ヘッダーのタイトル文言そのものが検証対象のため testID を付与する
 				    （ScreenHeader はタイトル Text へ `${testID}-title` を付ける。見た目は変わらない） */}
@@ -260,43 +259,41 @@ export default function BlockedDishCategoriesScreen() {
 					onPressBack={handleBack}
 				/>
 
-				<View style={styles.blockedDishCategoriesContainer}>
-					<View style={styles.sheet}>
-						{isLoading ? (
-							<View style={styles.loaderContainer}>
-								<LoadingIndicator size="large" />
-							</View>
-						) : (
-							<FlatList
-								data={categories}
-								keyExtractor={keyExtractor}
-								renderItem={renderItem}
-								ListEmptyComponent={renderEmpty}
-								ListFooterComponent={renderFooter}
-								onEndReached={handleLoadMore}
-								onEndReachedThreshold={0.5}
-								// #1629 `refreshing` / `onRefresh` を直接渡すと RN が色を持たない RefreshControl を
-								// 作り、ダークの地に OS 既定の暗いスピナーが出て見えない。GridList と同じ渡し方に揃える
-								refreshControl={
-									<RefreshControl
-										refreshing={isRefreshing}
-										onRefresh={handleRefresh}
-										colors={[colors.brand]}
-										tintColor={colors.brand}
-									/>
-								}
-								contentContainerStyle={styles.listContent}
-								// [ベストプラクティス] 長いリストのメモリ最適化
-								removeClippedSubviews={true}
-								initialNumToRender={10}
-								maxToRenderPerBatch={10}
-								windowSize={5}
-							/>
-						)}
-					</View>
+				<View style={styles.list}>
+					{isLoading ? (
+						<View style={styles.loaderContainer}>
+							<LoadingIndicator size="large" />
+						</View>
+					) : (
+						<FlatList
+							data={categories}
+							keyExtractor={keyExtractor}
+							renderItem={renderItem}
+							ListEmptyComponent={renderEmpty}
+							ListFooterComponent={renderFooter}
+							onEndReached={handleLoadMore}
+							onEndReachedThreshold={0.5}
+							// #1629 `refreshing` / `onRefresh` を直接渡すと RN が色を持たない RefreshControl を
+							// 作り、ダークの地に OS 既定の暗いスピナーが出て見えない。GridList と同じ渡し方に揃える
+							refreshControl={
+								<RefreshControl
+									refreshing={isRefreshing}
+									onRefresh={handleRefresh}
+									colors={[colors.brand]}
+									tintColor={colors.brand}
+								/>
+							}
+							contentContainerStyle={[styles.listContent, categories.length === 0 && styles.listContentEmpty]}
+							// [ベストプラクティス] 長いリストのメモリ最適化
+							removeClippedSubviews={true}
+							initialNumToRender={10}
+							maxToRenderPerBatch={10}
+							windowSize={5}
+						/>
+					)}
 				</View>
 			</SafeAreaView>
-		</LinearGradient>
+		</View>
 	);
 }
 
@@ -306,29 +303,13 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
+			backgroundColor: c.surface,
 		},
 		safeArea: {
 			flex: 1,
 		},
-		blockedDishCategoriesContainer: {
+		list: {
 			flex: 1,
-			marginTop: 16,
-			borderTopLeftRadius: 32,
-			borderTopRightRadius: 32,
-			// 影はテーマに依らず黒。暗面では実質見えないだけで、値としては黒のままでよい
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 0 },
-			shadowOpacity: 0.1,
-			shadowRadius: 24,
-			elevation: 10,
-		},
-		sheet: {
-			flex: 1,
-			backgroundColor: c.surface,
-			borderTopLeftRadius: 32,
-			borderTopRightRadius: 32,
-			overflow: "hidden",
-			paddingTop: 24,
 		},
 		loaderContainer: {
 			flex: 1,
@@ -336,25 +317,24 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 		},
 		listContent: {
-			paddingHorizontal: 16,
 			paddingBottom: 32,
+		},
+		// 0 件・失敗の表示を、画面の中央に置くために伸ばす
+		listContentEmpty: {
+			flexGrow: 1,
+			justifyContent: "center",
 		},
 		itemContainer: {
 			flexDirection: "row",
 			alignItems: "center",
-			backgroundColor: c.surface,
-			borderRadius: 12,
-			padding: 12,
-			marginBottom: 12,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 1 },
-			shadowOpacity: 0.05,
-			shadowRadius: 2,
-			elevation: 2,
+			paddingHorizontal: 16,
+			paddingVertical: 12,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
 		categoryImage: {
-			width: 56,
-			height: 56,
+			width: 48,
+			height: 64,
 			borderRadius: 8,
 			backgroundColor: c.surfaceSubtle,
 		},

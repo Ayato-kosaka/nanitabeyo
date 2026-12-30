@@ -416,7 +416,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.background,
+			backgroundColor: c.surface,
 		},
 		header: {
 			paddingHorizontal: 16,

@@ -1776,7 +1776,7 @@ export default function DishCategoryImageReviewPage() {
 			const isAfterSelected = sel?.choice === "after";
 
 			return (
-				<View key={beforeItem.id} style={styles.categoryCard}>
+				<View key={beforeItem.id} style={styles.categoryRow}>
 					{/* カテゴリ名 */}
 					<Text style={styles.categoryName}>{beforeItem.name}</Text>
 
@@ -2013,7 +2013,7 @@ const createStyles = (c: Palette) =>
 	StyleSheet.create({
 		container: {
 			flex: 1,
-			backgroundColor: c.background,
+			backgroundColor: c.surface,
 		},
 		header: {
 			paddingHorizontal: 16,
@@ -2067,16 +2067,11 @@ const createStyles = (c: Palette) =>
 			paddingHorizontal: 16,
 			paddingTop: 16,
 		},
-		categoryCard: {
-			backgroundColor: c.surface,
-			borderRadius: 12,
-			padding: 12,
+		categoryRow: {
+			paddingBottom: 16,
 			marginBottom: 16,
-			shadowColor: FixedColors.shadow,
-			shadowOffset: { width: 0, height: 2 },
-			shadowOpacity: 0.1,
-			shadowRadius: 4,
-			elevation: 3,
+			borderBottomWidth: 1,
+			borderBottomColor: c.borderMuted,
 		},
 		categoryName: {
 			fontSize: 16,

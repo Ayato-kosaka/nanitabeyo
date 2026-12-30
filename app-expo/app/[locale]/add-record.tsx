@@ -698,7 +698,6 @@ export default function SnsImportScreen() {
 												loading={isResolving}
 												colors={[colors.surfaceSubtle, colors.surfaceSubtle]}
 												labelStyle={{ color: colors.textSecondaryStrong }}
-												shadowColor="transparent"
 												style={styles.resolveButton}
 											/>
 										)}
@@ -708,7 +707,6 @@ export default function SnsImportScreen() {
 											label={i18n.t("SnsImport.actions.cancel")}
 											colors={[colors.surfaceSubtle, colors.surfaceSubtle]}
 											labelStyle={{ color: colors.textSecondaryStrong }}
-											shadowColor="transparent"
 											style={styles.resolveButton}
 										/>
 									</>
