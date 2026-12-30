@@ -4,13 +4,18 @@ import { PostRewardDetailView } from "@/features/rewards/components/PostRewardDe
 import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/RewardsFrame";
 import { useFocusedLoad } from "@/features/rewards/hooks/useFocusedLoad";
 import { useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
+import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
 /** #2280 投稿 1 件の報酬の内訳 */
 export default function PostRewardScreen() {
+	const { locale } = useLocale();
 	const { dishMediaId } = useLocalSearchParams<{ dishMediaId: string }>();
 	return (
-		<RewardsFrame title={i18n.t("Rewards.detailTitle")} parent="/[locale]/rewards" testID="reward-detail-screen">
+		<RewardsFrame
+			title={i18n.t("Rewards.detailTitle")}
+			parent={{ pathname: "/[locale]/rewards", params: { locale } }}
+			testID="reward-detail-screen">
 			{(userId) => <Detail key={dishMediaId} userId={userId} dishMediaId={dishMediaId} />}
 		</RewardsFrame>
 	);

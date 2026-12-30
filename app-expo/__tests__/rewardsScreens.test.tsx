@@ -1,7 +1,7 @@
 /*
 #2280 投稿の報酬の 6 画面で約束することを固定する。
 
-- ログインしていない人はログインへ移り、終わると開いた画面へ戻る。公開していない間はマイページへ移る
+- ログインしていない人はログインへ移り、終わると開いた画面へ戻る。公開していない間は 1 つ前の画面へ戻る
 - 確定した報酬が最低額に達するまでは残りの額を、達したら振込の日と額を出す。登録の操作は、必要な人にだけ出す
 - 見込みと確定の額は、応答の値をそのまま出す。割合・点数・最低額も、コードに持たず応答の値を出す
 - 予約台帳を使っていない店舗の内訳は、地図を開いた人だけの表と、その理由を出す
@@ -22,14 +22,16 @@ import PostedStoreSupportsScreen from "../app/[locale]/rewards/supports";
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockBack = jest.fn();
+let mockCanDismiss = true;
 let mockPath = "/ja-JP/rewards";
 jest.mock("expo-router", () => {
 	const stub = {
 		push: (href: unknown) => mockPush(href),
 		replace: (href: unknown) => mockReplace(href),
-		back: () => {},
+		back: () => mockBack(),
 		canGoBack: () => true,
-		canDismiss: () => true,
+		canDismiss: () => mockCanDismiss,
 	};
 	return {
 		router: stub,
@@ -41,15 +43,13 @@ jest.mock("expo-router", () => {
 });
 jest.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 let mockUser: { id: string; is_anonymous: boolean } | null = null;
-let mockIsAuthResolved = true;
 jest.mock("@/contexts/AuthProvider", () => ({
-	useAuth: () => ({ user: mockUser, isAuthResolved: mockIsAuthResolved }),
+	useAuth: () => ({ user: mockUser, isAuthResolved: true }),
 }));
 let mockFlag = "true";
-let mockSource = "network";
 jest.mock("@/lib/remoteConfig", () => ({
 	getRemoteConfig: () => ({ v1_rewards_enabled: mockFlag }),
-	getRemoteConfigSource: () => mockSource,
+	getRemoteConfigSource: () => "network",
 	subscribeRemoteConfig: () => () => {},
 }));
 const mockCallBackend = jest.fn();
@@ -92,7 +92,7 @@ const post = (n: number, extra: Partial<PostReward> = {}): PostReward => ({
 const TERMS = { currency: "JPY", minPayoutMinor: 2000, payoutDay: 20 };
 const RULES = {
 	currency: "JPY",
-	sharePercent: 50,
+	creatorRateBp: 5000,
 	periodDays: 14,
 	points: { map_open: 2, reservation: 3, visit: 4 },
 	exampleSupportMinor: 2000,
@@ -163,11 +163,12 @@ beforeEach(() => {
 	i18n.locale = "ja-JP";
 	jest.useFakeTimers({ doNotFake: ["queueMicrotask", "setImmediate", "nextTick"] }).setSystemTime(NOW);
 	mockUser = { id: "user-1", is_anonymous: false };
-	mockIsAuthResolved = true;
 	mockFlag = "true";
-	mockSource = "network";
+	mockCanDismiss = true;
 	mockPath = "/ja-JP/rewards";
-	[mockPush, mockReplace, mockCallBackend, mockOpenPayment, mockShowSnackbar].forEach((mock) => mock.mockClear());
+	[mockPush, mockReplace, mockBack, mockCallBackend, mockOpenPayment, mockShowSnackbar].forEach((mock) =>
+		mock.mockClear(),
+	);
 });
 afterEach(async () => {
 	await act(async () => trees.splice(0).forEach((tree) => tree.unmount()));
@@ -175,32 +176,32 @@ afterEach(async () => {
 });
 
 describe("開ける人", () => {
+	// 待つ条件と、ログインせずに戻った場合は、useRewardsGate.test.tsx で確認する
 	it("ログインしていない人はログインへ移り、開いた画面を行き先に渡す", async () => {
 		mockUser = { id: "guest", is_anonymous: true };
 		mockPath = "/ja-JP/rewards/payouts";
-		await render(<RewardPayoutsScreen />);
-		expect(mockReplace.mock.calls).toEqual([
+		const root = await render(<RewardPayoutsScreen />);
+		expect(mockPush.mock.calls).toEqual([
 			[{ pathname: "/[locale]/auth/login", params: { locale: "ja-JP", next: "/ja-JP/rewards/payouts" } }],
 		]);
+		expect(has(root, "rewards-loading")).toBe(true);
 		expect(mockCallBackend).not.toHaveBeenCalled();
 	});
 
-	it("ログインの状態が分かるまでは、移らずに待つ", async () => {
-		mockUser = null;
-		mockIsAuthResolved = false;
-		const root = await render(<RewardsScreen />);
-		expect(mockReplace).not.toHaveBeenCalled();
-		expect(has(root, "rewards-loading")).toBe(true);
-	});
-
-	it("公開していない間は、マイページへ移る。設定が届くまでは待つ", async () => {
+	it.each([
+		["前の画面があれば、1 つ前へ戻る", true, 1, []],
+		[
+			"リンクから直接開いたときは、マイページへ移る",
+			false,
+			0,
+			[[{ pathname: "/[locale]/(tabs)/profile", params: { locale: "ja-JP" } }]],
+		],
+	])("公開していない間は、%s", async (_name, canDismiss, backs, replaced) => {
 		mockFlag = "false";
-		mockSource = "default";
+		mockCanDismiss = canDismiss;
 		await render(<RewardsScreen />);
-		expect(mockReplace).not.toHaveBeenCalled();
-		mockSource = "network";
-		await render(<RewardsScreen />);
-		expect(mockReplace.mock.calls).toEqual([["/ja-JP/profile"]]);
+		expect(mockBack).toHaveBeenCalledTimes(backs);
+		expect(mockReplace.mock.calls).toEqual(replaced);
 		expect(mockCallBackend).not.toHaveBeenCalled();
 	});
 });
@@ -332,7 +333,7 @@ describe("投稿した店舗への応援", () => {
 				restaurantName: `店舗 ${month}`,
 				thumbnailUrl: null,
 				supportMinor: 5000,
-				reward: { totalMinor: 3500, currency: "JPY", endsMs: month === "2027-01" ? NOW + 12 * DAY : NOW - DAY },
+				reward: { totalMinor: 2500, currency: "JPY", endsMs: month === "2027-01" ? NOW + 12 * DAY : NOW - DAY },
 			},
 		],
 	});
@@ -344,7 +345,7 @@ describe("投稿した店舗への応援", () => {
 		const root = await render(<PostedStoreSupportsScreen />);
 		const isDisabled = (testID: string) => root.findAllByProps({ testID })[0]!.props.disabled;
 		expect(textOf(root, "reward-month")).toBe("2027年1月");
-		expect(textOf(root, "reward-support")).toContain("応援 5,000円・残り12日 合計 3,500円を投稿した人で分配");
+		expect(textOf(root, "reward-support")).toContain("応援 5,000円・残り12日 報酬 2,500円を投稿した人で分配");
 		expect(isDisabled("reward-month-next")).toBe(true);
 
 		await press(root, "reward-month-previous");

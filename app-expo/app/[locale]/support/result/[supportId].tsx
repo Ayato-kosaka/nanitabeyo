@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { useLoad } from "@/features/booking/hooks/useLoad";
-import { SupportFrame, SupportLoaded } from "@/features/support/components/SupportFrame";
+import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/RewardsFrame";
 import { SupportPaidView, SupportResultView } from "@/features/support/components/SupportResultView";
 import { useSupportsApi } from "@/features/support/hooks/useSupportsApi";
 import { useLocale } from "@/hooks/useLocale";
@@ -16,12 +16,12 @@ export default function SupportResultScreen() {
 	const { locale } = useLocale();
 	const { supportId, paid } = useLocalSearchParams<{ supportId: string; paid?: string }>();
 	return (
-		<SupportFrame
+		<RewardsFrame
 			title={i18n.t(paid === "1" ? "Support.title" : "Support.result")}
 			parent={{ pathname: "/[locale]/support", params: { locale } }}
 			testID="support-result-screen">
 			{(userId) => <Result key={supportId} supportId={supportId} userId={userId} isPaid={paid === "1"} />}
-		</SupportFrame>
+		</RewardsFrame>
 	);
 }
 
@@ -30,7 +30,7 @@ function Result({ supportId, userId, isPaid }: { supportId: string; userId: stri
 	const api = useSupportsApi();
 	const loaded = useLoad(`support-result:${userId}:${supportId}`, (signal) => api.result(supportId, signal));
 	return (
-		<SupportLoaded loaded={loaded} testID="support-result">
+		<RewardsLoaded loaded={loaded} testID="support-result">
 			{(result) =>
 				isPaid ? (
 					<SupportPaidView result={result} onSeeResult={() => router.setParams({ paid: undefined })} />
@@ -46,6 +46,6 @@ function Result({ supportId, userId, isPaid }: { supportId: string; userId: stri
 					/>
 				)
 			}
-		</SupportLoaded>
+		</RewardsLoaded>
 	);
 }

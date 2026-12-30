@@ -1,6 +1,6 @@
 import React, { act } from "react";
 import TestRenderer from "react-test-renderer";
-import { useSupportGate } from "./useSupportGate";
+import { useRewardsGate } from "./useRewardsGate";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,7 +29,7 @@ const leave = jest.fn();
 let userId: string | null;
 let tree: TestRenderer.ReactTestRenderer;
 function Probe({ round: _round }: { round: number }) {
-	userId = useSupportGate(leave);
+	userId = useRewardsGate(leave);
 	return null;
 }
 let round = 0;

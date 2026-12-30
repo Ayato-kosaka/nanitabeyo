@@ -451,7 +451,7 @@ describe("ReviewForm の写真なし投稿（#1398 B4 / R2）", () => {
 		await mountNoMediaReadyToSubmit();
 		await submitNoMedia();
 		expect(onSuccess).toHaveBeenLastCalledWith(expect.objectContaining({ isRewarded: false }));
-		for (const [message] of mockShowSnackbar.mock.calls) expect(message).not.toContain("Support.recorded");
+		for (const [message] of mockShowSnackbar.mock.calls) expect(message).not.toContain("Rewards.recorded");
 		mockReward = null;
 	});
 });
@@ -560,7 +560,7 @@ describe("ReviewForm の新規写真投稿（#1560 1 トランザクション化
 
 		const messages = mockShowSnackbar.mock.calls.map(([message]) => String(message));
 		expect(messages.some((message) => message.includes("reviewSuccess"))).toBe(true);
-		expect(messages.some((message) => message.includes("Support.recorded"))).toBe(isRewarded);
+		expect(messages.some((message) => message.includes("Rewards.recorded"))).toBe(isRewarded);
 	});
 
 	it("サーバーがレビューを返さなければ、従来どおり /v1/dish-reviews を投げる（後方互換）", async () => {

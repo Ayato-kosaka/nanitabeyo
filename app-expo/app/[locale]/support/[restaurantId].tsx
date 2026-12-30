@@ -4,7 +4,7 @@ import { useSnackbar } from "@/contexts/SnackbarProvider";
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useRewardsEnabled } from "@/features/rewards/hooks/useRewards";
 import { SupportFormView } from "@/features/support/components/SupportFormView";
-import { SupportFrame, SupportLoaded } from "@/features/support/components/SupportFrame";
+import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/RewardsFrame";
 import { useSupportEntry } from "@/features/support/hooks/useSupportEntry";
 import { useSupportsApi } from "@/features/support/hooks/useSupportsApi";
 import { useLocale } from "@/hooks/useLocale";
@@ -23,9 +23,9 @@ export default function SupportScreen() {
 	const store = { pathname: "/[locale]/restaurant/[restaurantId]", params: { locale, restaurantId } } as const;
 	if (isEnabled && entry !== "pay") return <Redirect href={store} />;
 	return (
-		<SupportFrame title={i18n.t("Support.title")} parent={store} testID="support-screen">
+		<RewardsFrame title={i18n.t("Support.title")} parent={store} testID="support-screen">
 			{() => <SupportForm key={restaurantId} restaurantId={restaurantId} />}
-		</SupportFrame>
+		</RewardsFrame>
 	);
 }
 
@@ -64,8 +64,8 @@ function SupportForm({ restaurantId }: { restaurantId: string }) {
 	};
 
 	return (
-		<SupportLoaded loaded={loaded} testID="support">
+		<RewardsLoaded loaded={loaded} testID="support">
 			{(form) => <SupportFormView form={form} isBusy={isBusy} onPay={(amount) => void pay(amount, form.currency)} />}
-		</SupportLoaded>
+		</RewardsLoaded>
 	);
 }

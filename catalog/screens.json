@@ -1127,7 +1127,7 @@
 			"description": "自分の応援の一覧（#2280）。",
 			"from": ["マイページ"],
 			"to": [
-				"地図から店を選ぶ（店舗を選ぶ）",
+				"地図から店舗を選ぶ（お店を選ぶ）",
 				"応援額の入力（web）",
 				"ブラウザで開く案内のシート（iOS・Android）",
 				"応援の状況"
@@ -1175,6 +1175,132 @@
 			"from": ["支払いのページ（外部）", "店舗を応援する"],
 			"to": ["店舗詳細"],
 			"note": "応援の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "rewards",
+			"name": "投稿の報酬",
+			"route": "/[locale]/rewards",
+			"url": "/ja-JP/rewards",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "確定した報酬の額。最低額に達するまでは残りの額、達した後は振込の日と額を出す。対象の投稿が無い場合は、報酬のある店舗を地図で見る操作を出す",
+			"description": "自分の投稿の報酬と、振込までの状況（#2280）。",
+			"from": ["マイページ"],
+			"to": ["投稿の報酬の内訳", "投稿した店舗への応援", "振込の履歴", "振込先", "計算の方法"],
+			"note": "報酬の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "reward-detail",
+			"name": "投稿の報酬の内訳",
+			"route": "/[locale]/rewards/[dishMediaId]",
+			"url": "/ja-JP/rewards/<dishMediaId>",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "集計中（見込み）/ 確定 / 振込済み。予約台帳を使っていない店舗では、地図を開いた人だけの表になる",
+			"description": "投稿 1 件の、種類ごとの人数と点数、計算式、集計・確定・振込の日付（#2280）。",
+			"from": ["投稿の報酬"],
+			"to": [],
+			"note": "報酬の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "reward-supports",
+			"name": "投稿した店舗への応援",
+			"route": "/[locale]/rewards/supports",
+			"url": "/ja-JP/rewards/supports",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "月ごとに切り替わる。応援の無い月は 0 件の表示",
+			"description": "自分が投稿した店舗への応援額・報酬の合計・残りの日数（#2280）。",
+			"from": ["投稿の報酬"],
+			"to": [],
+			"note": "報酬の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "reward-payouts",
+			"name": "振込の履歴",
+			"route": "/[locale]/rewards/payouts",
+			"url": "/ja-JP/rewards/payouts",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "振込待ち / 振込済み / 振り込めなかった。履歴が無い場合は、振込の条件を出す",
+			"description": "報酬の振込の日付・状態・額（#2280）。",
+			"from": ["投稿の報酬"],
+			"to": [],
+			"note": "報酬の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "reward-payout-account",
+			"name": "振込先",
+			"route": "/[locale]/rewards/payout-account",
+			"url": "/ja-JP/rewards/payout-account",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "未登録の間だけ、登録へ進む操作を出す",
+			"description": "報酬の振込先。口座番号は決済会社のページで入力する（#2280）。",
+			"from": ["投稿の報酬"],
+			"to": ["登録のページ（外部）"],
+			"note": "報酬の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
+		},
+		{
+			"id": "reward-how",
+			"name": "計算の方法",
+			"route": "/[locale]/rewards/how",
+			"url": "/ja-JP/rewards/how",
+			"platforms": {
+				"web": {
+					"capture": "manual",
+					"session": "authenticated"
+				},
+				"mobile": {
+					"capture": "manual",
+					"session": "authenticated"
+				}
+			},
+			"state": "割合・点数は API の応答の値を出す",
+			"description": "点数の決まりの表 1 つと、投稿 2 件の例 1 つ（#2280）。",
+			"from": ["投稿の報酬"],
+			"to": [],
+			"note": "報酬の API が未実装のため自動取得の対象外。公開の設定（v1_rewards_enabled）がオフの間は、画面を開いても 1 つ前へ戻る。"
 		},
 		{
 			"id": "review-post-form",

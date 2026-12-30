@@ -1,10 +1,10 @@
-import type { OutcomeKind, PayoutTerms, PostRewardDetail, RewardShare } from "@shared/contracts/rewards";
+import type { PayoutTerms, PostRewardDetail, RewardShare } from "@shared/contracts/rewards";
 import React from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Section } from "@/components/Section";
 import { DataTable, FactRows, PhotoRow, Txt } from "@/features/rewards/components/parts";
-import { useRewardFormat } from "@/features/rewards/lib/format";
+import { outcomeName, useRewardFormat } from "@/features/rewards/lib/format";
 import { asApiList } from "@/lib/apiList";
 import i18n from "@/lib/i18n";
 
@@ -17,11 +17,11 @@ export function PostRewardDetailView({ detail }: { detail: PostRewardDetail }) {
 	return (
 		<ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} testID="reward-detail">
 			<Section divider>
-				<PhotoRow thumbnailUrl={detail.thumbnailUrl} title={detail.dishName}>
+				<PhotoRow thumbnailUrl={detail.thumbnailUrl} isDeleted={!detail.thumbnailUrl} title={detail.dishName}>
 					<Txt>{detail.restaurantName}</Txt>
 					<Txt tone="note">
 						{detail.state === "running"
-							? i18n.t("Rewards.summary", { total: i18n.t("Rewards.running"), left: format.left(detail) })
+							? format.join(i18n.t("Rewards.running"), format.left(detail))
 							: format.stateLabel(detail.state)}
 					</Txt>
 				</PhotoRow>
@@ -66,7 +66,7 @@ function Share({
 		<>
 			<Section divider>
 				<Txt tone="note">{i18n.t(isRunning ? "Rewards.estimate" : "Rewards.confirmedAmount")}</Txt>
-				<Txt tone="amount" testID="reward-share-amount">
+				<Txt tone="large" testID="reward-share-amount">
 					{format.money(share.amountMinor, currency)}
 				</Txt>
 				{share.totalPoints > 0 ? (
@@ -111,8 +111,6 @@ function Share({
 		</>
 	);
 }
-
-export const outcomeName = (kind: OutcomeKind): string => i18n.t(`Rewards.kind_${kind}`);
 
 const styles = StyleSheet.create({
 	formula: { marginTop: 6 },

@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { EmptyState } from "@/components/EmptyState";
@@ -11,10 +12,9 @@ import type { Loaded } from "@/features/booking/hooks/useLoad";
 import { rewardsProblem } from "@/features/rewards/hooks/useRewardsApi";
 import { useRewardsGate } from "@/features/rewards/hooks/useRewardsGate";
 import { useAndroidHardwareBack } from "@/hooks/useAndroidHardwareBack";
-import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
-/** 報酬の画面の骨組み。見出しと戻る操作を置き、公開とログインを確認してから中身を描く */
+/** 応援と報酬の画面の骨組み。見出しと戻る操作を置き、公開とログインを確認してから中身を描く */
 export function RewardsFrame({
 	title,
 	parent,
@@ -23,15 +23,14 @@ export function RewardsFrame({
 }: {
 	title: string;
 	/** リンクから直接開いたときに、戻る操作で移る画面 */
-	parent: "/[locale]/(tabs)/profile" | "/[locale]/rewards";
+	parent: Href;
 	testID: string;
 	children: (userId: string) => ReactNode;
 }) {
 	const styles = useThemedStyles(createStyles);
-	const { locale } = useLocale();
-	const userId = useRewardsGate();
-	const leave = useLeave({ pathname: parent, params: { locale } });
+	const leave = useLeave(parent);
 	useAndroidHardwareBack(leave);
+	const userId = useRewardsGate(leave);
 	return (
 		<View style={styles.screen}>
 			<ScreenHeader title={title} onPressBack={leave} testID={testID} />

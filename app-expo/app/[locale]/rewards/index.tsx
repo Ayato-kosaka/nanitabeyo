@@ -16,8 +16,12 @@ const PAGES = {
 
 /** #2280 投稿の報酬。マイページから開く */
 export default function RewardsScreen() {
+	const { locale } = useLocale();
 	return (
-		<RewardsFrame title={i18n.t("Rewards.title")} parent="/[locale]/(tabs)/profile" testID="rewards-screen">
+		<RewardsFrame
+			title={i18n.t("Rewards.title")}
+			parent={{ pathname: "/[locale]/(tabs)/profile", params: { locale } }}
+			testID="rewards-screen">
 			{(userId) => <Rewards userId={userId} />}
 		</RewardsFrame>
 	);

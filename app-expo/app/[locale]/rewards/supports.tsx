@@ -5,12 +5,17 @@ import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/Rewar
 import { useFocusedLoad } from "@/features/rewards/hooks/useFocusedLoad";
 import { useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
 import { currentMonth } from "@/features/rewards/lib/format";
+import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
 /** #2280 投稿した店舗への、月ごとの応援 */
 export default function PostedStoreSupportsScreen() {
+	const { locale } = useLocale();
 	return (
-		<RewardsFrame title={i18n.t("Rewards.supportsTitle")} parent="/[locale]/rewards" testID="reward-supports-screen">
+		<RewardsFrame
+			title={i18n.t("Rewards.supportsTitle")}
+			parent={{ pathname: "/[locale]/rewards", params: { locale } }}
+			testID="reward-supports-screen">
 			{(userId) => <Supports userId={userId} />}
 		</RewardsFrame>
 	);

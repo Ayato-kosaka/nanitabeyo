@@ -1,10 +1,11 @@
 import type { RewardRules } from "@shared/contracts/rewards";
+import { applyRate, mulDiv } from "@shared/domain/money";
 
 /** 計算の方法に載せる例。応援 1 件を、投稿 2 件で分ける。成果は、どの店舗でも数える «地図を開いた人» だけ */
 const PEOPLE = [6, 4];
 
-export function rewardExample({ sharePercent, points, exampleSupportMinor: supportMinor }: RewardRules) {
-	const poolMinor = Math.floor((supportMinor * sharePercent) / 100);
+export function rewardExample({ creatorRateBp, points, exampleSupportMinor: supportMinor }: RewardRules) {
+	const poolMinor = applyRate(supportMinor, creatorRateBp);
 	const rows = PEOPLE.map((count, index) => ({
 		name: String.fromCharCode(65 + index),
 		count,
@@ -15,6 +16,6 @@ export function rewardExample({ sharePercent, points, exampleSupportMinor: suppo
 		supportMinor,
 		poolMinor,
 		totalPoints,
-		posts: rows.map((row) => ({ ...row, amountMinor: Math.floor((poolMinor * row.points) / totalPoints) })),
+		posts: rows.map((row) => ({ ...row, amountMinor: mulDiv([poolMinor, row.points], totalPoints) })),
 	};
 }

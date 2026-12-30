@@ -1,14 +1,11 @@
-import type { MySupports } from "@shared/contracts/supports";
-import { useIsFocused } from "@react-navigation/native";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useRef } from "react";
 import { View, StyleSheet } from "react-native";
-import { SubmitButton } from "@/features/booking/components/SubmitButton";
-import { useLoad } from "@/features/booking/hooks/useLoad";
 import { usePickedRestaurantStore } from "@/features/restaurantPicker/stores/usePickedRestaurantStore";
-import { SupportFrame, SupportLoaded } from "@/features/support/components/SupportFrame";
+import { BottomAction } from "@/features/rewards/components/parts";
+import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/RewardsFrame";
+import { useFocusedLoad } from "@/features/rewards/hooks/useFocusedLoad";
 import { SupportsView } from "@/features/support/components/SupportsView";
-import { BottomArea } from "@/features/support/components/parts";
 import { useSupportSheet } from "@/features/support/hooks/useSupportSheet";
 import { useSupportsApi } from "@/features/support/hooks/useSupportsApi";
 import { useLocale } from "@/hooks/useLocale";
@@ -18,20 +15,19 @@ import i18n from "@/lib/i18n";
 export default function SupportsScreen() {
 	const { locale } = useLocale();
 	return (
-		<SupportFrame
+		<RewardsFrame
 			title={i18n.t("Support.title")}
 			parent={{ pathname: "/[locale]/(tabs)/profile", params: { locale } }}
 			testID="supports-screen">
 			{(userId) => <Supports userId={userId} />}
-		</SupportFrame>
+		</RewardsFrame>
 	);
 }
 
 function Supports({ userId }: { userId: string }) {
 	const { locale } = useLocale();
 	const api = useSupportsApi();
-	// 支払いや結果の画面から戻るたびに取り直す。取り直している間は、前の内容を表示したままにする
-	const loaded = useLoad<MySupports>(useIsFocused() ? `supports:${userId}` : null, api.mine);
+	const loaded = useFocusedLoad(`supports:${userId}`, api.mine);
 	const { support, sheet } = useSupportSheet();
 
 	// 「地図から店を選ぶ」の結果を、戻ってきたときに 1 回だけ受け取る
@@ -46,7 +42,7 @@ function Supports({ userId }: { userId: string }) {
 	);
 
 	return (
-		<SupportLoaded loaded={loaded} testID="supports">
+		<RewardsLoaded loaded={loaded} testID="supports">
 			{(mine) => (
 				<View style={styles.screen}>
 					<View style={styles.screen}>
@@ -58,21 +54,19 @@ function Supports({ userId }: { userId: string }) {
 						/>
 					</View>
 					{support ? (
-						<BottomArea>
-							<SubmitButton
-								label={i18n.t("Support.pickStore")}
-								onPress={() => {
-									isPicking.current = true;
-									router.push({ pathname: "/[locale]/pick-restaurant", params: { locale, mode: "pick" } });
-								}}
-								testID="supports-pick-button"
-							/>
-						</BottomArea>
+						<BottomAction
+							label={i18n.t("Support.pickStore")}
+							onPress={() => {
+								isPicking.current = true;
+								router.push({ pathname: "/[locale]/pick-restaurant", params: { locale, mode: "pick" } });
+							}}
+							testID="supports-pick-button"
+						/>
 					) : null}
 					{sheet}
 				</View>
 			)}
-		</SupportLoaded>
+		</RewardsLoaded>
 	);
 }
 

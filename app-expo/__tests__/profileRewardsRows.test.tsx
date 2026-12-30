@@ -161,7 +161,7 @@ it("選択すると、それぞれの画面へ移る", async () => {
 	await act(async () => row(root, "profile-support")!.props.onPress());
 	await act(async () => row(root, "profile-rewards")!.props.onPress());
 	expect(mockPush.mock.calls).toEqual([
-		["/ja-JP/support"],
+		[{ pathname: "/[locale]/support", params: { locale: "ja-JP" } }],
 		[{ pathname: "/[locale]/rewards", params: { locale: "ja-JP" } }],
 	]);
 });

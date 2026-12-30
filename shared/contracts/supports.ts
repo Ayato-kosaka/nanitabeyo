@@ -26,7 +26,7 @@ export type SupportTerms = {
 
 export type SupportForm = SupportTerms & {
 	restaurant: { id: string; name: string };
-	/** 店舗の料理の投稿（`dish_media`）のサムネイル。投稿の無い店舗は null */
+	/** 店舗の料理の投稿（`dish_media`）の写真。画面の幅いっぱいに表示するため、縮小前のもの。投稿の無い店舗は null */
 	photoUrl: string | null;
 	/** 入力の補助として並べる額。これ以外の額も自由に入力できる */
 	suggestedMinor: number[];
@@ -48,7 +48,7 @@ export type Support = {
 	status: SupportStatus;
 	restaurant: { id: string; name: string };
 	/** 店舗の料理の投稿のサムネイル。投稿の無い店舗は null */
-	photoUrl: string | null;
+	thumbnailUrl: string | null;
 	currency: string;
 	amountMinor: number;
 	startsOn: string;
@@ -74,7 +74,7 @@ export type SupportCount = { now: number; before: number };
  * 応援の結果。
  *
  * 支払いのページから戻った直後の要求では、サーバーが決済の結果を確認してから返す
- * （画面で «支払いの確認中» を待たせない）。
+ * （画面で「支払いの確認中」を待たせない）。
  */
 export type SupportResult = Support & {
 	posts: { dishMediaId: string; dishName: string; thumbnailUrl: string | null }[];

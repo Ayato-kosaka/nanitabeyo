@@ -36,7 +36,7 @@ function Rows({ userId, onOpenSupports, onOpenRewards }: Props) {
 	return (
 		<Section rows divider>
 			<SettingsMenuItem
-				label={i18n.t("Profile.menu.supportStores")}
+				label={i18n.t("Support.title")}
 				value={supporting}
 				onPress={onOpenSupports}
 				testID="profile-support"

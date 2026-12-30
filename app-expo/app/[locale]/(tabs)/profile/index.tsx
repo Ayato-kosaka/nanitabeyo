@@ -36,7 +36,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter, type ExternalPathString } from "expo-router";
+import { useRouter } from "expo-router";
 
 import { Section } from "@/components/Section";
 import { useHasBookings } from "@/features/booking/hooks/useBookingsEntry";
@@ -112,7 +112,7 @@ export default function ProfileScreen() {
 	const handleNavigateToSupports = useCallback(() => {
 		lightImpact();
 		logFrontendEvent({ event_name: "profile_support_pressed", error_level: "log", payload: {} });
-		router.push(`/${locale}/support` as ExternalPathString);
+		router.push({ pathname: "/[locale]/support", params: { locale } });
 	}, [lightImpact, logFrontendEvent, router, locale]);
 	const handleNavigateToRewards = useCallback(() => {
 		lightImpact();
@@ -303,7 +303,7 @@ export default function ProfileScreen() {
 					{hasBookings ? (
 						<Section rows divider>
 							<SettingsMenuItem
-								label={i18n.t("Booking.listTitle")}
+								label={i18n.t("Profile.menu.bookings")}
 								description={nextBooking ?? undefined}
 								onPress={handleNavigateToBookings}
 								isLast

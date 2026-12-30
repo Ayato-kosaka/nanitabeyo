@@ -38,8 +38,8 @@ export type OutcomeKind = "map_open" | "reservation" | "visit";
  */
 export type RewardRules = {
 	currency: string;
-	/** 応援額のうち、投稿した人への報酬にする割合（%） */
-	sharePercent: number;
+	/** 応援額のうち、投稿した人への報酬にする割合。1 万分の 1 の整数で、1 円未満は切り捨てる（supports.ts と同じ） */
+	creatorRateBp: number;
 	/** 応援 1 件を集計する日数 */
 	periodDays: number;
 	/** 成果 1 件の点数。予約と来店は、予約台帳を使っている店舗だけで数える */

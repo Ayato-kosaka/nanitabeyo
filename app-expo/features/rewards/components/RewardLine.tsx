@@ -50,7 +50,7 @@ export function RewardSplitLine({ reward }: { reward: RewardOffer | undefined })
 
 /** 記録の完了の文。報酬の対象の投稿には、報酬の状況を確認できる場所を添える */
 export const withRewardNotice = (message: string, isRewarded: boolean): string =>
-	isRewarded ? `${message}\n${i18n.t("Support.recorded")}` : message;
+	isRewarded ? `${message}\n${i18n.t("Rewards.recorded")}` : message;
 
 const createStyles = (c: Palette) =>
 	StyleSheet.create({

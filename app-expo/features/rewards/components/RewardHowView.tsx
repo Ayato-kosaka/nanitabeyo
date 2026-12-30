@@ -4,9 +4,8 @@ import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Section } from "@/components/Section";
 import { DataTable, Txt } from "@/features/rewards/components/parts";
-import { outcomeName } from "@/features/rewards/components/PostRewardDetailView";
 import { rewardExample } from "@/features/rewards/lib/example";
-import { useRewardFormat } from "@/features/rewards/lib/format";
+import { outcomeName, percentOf, useRewardFormat } from "@/features/rewards/lib/format";
 import i18n from "@/lib/i18n";
 
 const KINDS: readonly OutcomeKind[] = ["map_open", "reservation", "visit"];
@@ -18,14 +17,13 @@ export function RewardHowView({ rules }: { rules: RewardRules }) {
 	const money = (amountMinor: number) => format.money(amountMinor, rules.currency);
 	const points = (n: number) => i18n.t("Rewards.points", { n });
 	const people = (n: number) => i18n.t("Rewards.people", { n });
+	const percent = percentOf(rules.creatorRateBp);
 	const { supportMinor, poolMinor, posts, totalPoints } = rewardExample(rules);
 	const first = posts[0]!;
 	return (
 		<ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} testID="reward-how">
 			<Section title={i18n.t("Rewards.pointsTitle")} divider>
-				<Txt style={styles.lead}>
-					{i18n.t("Rewards.howLead", { percent: rules.sharePercent, days: rules.periodDays })}
-				</Txt>
+				<Txt style={styles.lead}>{i18n.t("Rewards.howLead", { percent, days: rules.periodDays })}</Txt>
 				<DataTable
 					testID="reward-how-points"
 					head={[i18n.t("Rewards.kind"), i18n.t("Rewards.withLedger"), i18n.t("Rewards.withoutLedger")]}
@@ -38,13 +36,11 @@ export function RewardHowView({ rules }: { rules: RewardRules }) {
 					}))}
 				/>
 				<Txt tone="note" style={styles.note}>
-					{i18n.t("Rewards.ledgerNote", { percent: rules.sharePercent })}
+					{i18n.t("Rewards.ledgerNote", { percent })}
 				</Txt>
 			</Section>
 			<Section title={i18n.t("Rewards.exampleTitle", { amount: money(supportMinor) })}>
-				<Txt style={styles.lead}>
-					{i18n.t("Rewards.exampleLead", { amount: money(poolMinor), percent: rules.sharePercent })}
-				</Txt>
+				<Txt style={styles.lead}>{i18n.t("Rewards.exampleLead", { amount: money(poolMinor), percent })}</Txt>
 				<DataTable
 					testID="reward-how-example"
 					head={[

@@ -2,20 +2,14 @@ import type { SupportForm } from "@shared/contracts/supports";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { KeyboardAwareForm } from "@/components/KeyboardAwareForm";
-import type { Palette } from "@/constants/Palette";
-import { useThemedStyles } from "@/contexts/ThemeProvider";
-import { bookingFormat } from "@/features/booking/lib/format";
 import { Chip, Input } from "@/features/booking/components/parts";
-import { SubmitButton } from "@/features/booking/components/SubmitButton";
-import { useRewardFormat } from "@/features/rewards/lib/format";
-import { BottomArea, DishPhoto, FactRow, Txt } from "@/features/support/components/parts";
+import { BottomAction, DishPhoto, FactRows, Txt } from "@/features/rewards/components/parts";
+import { percentOf, useRewardFormat } from "@/features/rewards/lib/format";
 import { amountDigits, breakDownSupport, checkSupportAmount } from "@/features/support/lib/amount";
-import { useLocale } from "@/hooks/useLocale";
 import { asApiList } from "@/lib/apiList";
 import i18n from "@/lib/i18n";
 
 const FIELDS = ["amount"] as const;
-const percent = (bp: number) => String(bp / 100);
 
 /**
  * 応援額の入力。
@@ -32,10 +26,7 @@ export function SupportFormView({
 	isBusy: boolean;
 	onPay: (amountMinor: number) => void;
 }) {
-	const styles = useThemedStyles(createStyles);
-	const { locale } = useLocale();
-	const { money } = useRewardFormat();
-	const { date } = bookingFormat(locale);
+	const { money, date } = useRewardFormat();
 	const suggested = asApiList(form.suggestedMinor);
 	const [digits, setDigits] = useState(String(suggested[0] ?? form.minMinor));
 	// 桁区切りを外すのは、最初の入力の後とする。押した時点で外すと選択が解除され、
@@ -62,20 +53,15 @@ export function SupportFormView({
 		<KeyboardAwareForm
 			fields={FIELDS}
 			bottomNode={
-				<BottomArea>
-					{problemText ? (
-						<Txt tone="note" style={styles.problem} accessibilityLiveRegion="polite" testID="support-amount-problem">
-							{problemText}
-						</Txt>
-					) : null}
-					<SubmitButton
-						label={problem ? i18n.t("Support.pay") : `${i18n.t("Support.pay")}\u2003${charge}`}
-						onPress={() => onPay(amountMinor)}
-						isBusy={isBusy}
-						isDisabled={problem !== null}
-						testID="support-pay-button"
-					/>
-				</BottomArea>
+				<BottomAction
+					label={problem ? i18n.t("Support.pay") : `${i18n.t("Support.pay")}\u2003${charge}`}
+					onPress={() => onPay(amountMinor)}
+					isBusy={isBusy}
+					isDisabled={problem !== null}
+					problem={problemText}
+					problemTestID="support-amount-problem"
+					testID="support-pay-button"
+				/>
 			}>
 			{({ recordY, onFocusFactory }) => (
 				<>
@@ -127,22 +113,27 @@ export function SupportFormView({
 							<Txt tone="strong" style={styles.heading} accessibilityRole="header">
 								{i18n.t("Support.breakdown")}
 							</Txt>
-							<FactRow
-								label={i18n.t("Support.creators", { percent: percent(form.creatorRateBp) })}
-								value={yen(breakdown.creatorsMinor)}
-								testID="support-creators"
+							<FactRows
+								isCompact
+								items={[
+									{
+										label: i18n.t("Support.creators", { percent: percentOf(form.creatorRateBp) }),
+										value: yen(breakdown.creatorsMinor),
+										testID: "support-creators",
+									},
+									{
+										label: i18n.t("Support.operator", { percent: percentOf(10_000 - form.creatorRateBp) }),
+										value: yen(breakdown.operatorMinor),
+										testID: "support-operator",
+									},
+									{
+										label: i18n.t("Support.fee", { percent: percentOf(form.feeRateBp) }),
+										value: yen(breakdown.feeMinor),
+										testID: "support-fee",
+									},
+									{ label: i18n.t("Support.charge"), value: charge, isTotal: true, testID: "support-charge" },
+								]}
 							/>
-							<FactRow
-								label={i18n.t("Support.operator", { percent: percent(10_000 - form.creatorRateBp) })}
-								value={yen(breakdown.operatorMinor)}
-								testID="support-operator"
-							/>
-							<FactRow
-								label={i18n.t("Support.fee", { percent: percent(form.feeRateBp) })}
-								value={yen(breakdown.feeMinor)}
-								testID="support-fee"
-							/>
-							<FactRow label={i18n.t("Support.charge")} value={charge} isTotal testID="support-charge" />
 							<Txt tone="note">{i18n.t("Support.notToStore")}</Txt>
 						</View>
 
@@ -160,20 +151,18 @@ export function SupportFormView({
 }
 
 const WIDTH = 640;
-const createStyles = (c: Palette) =>
-	StyleSheet.create({
-		// この画面の写真だけ横長にする（1 枚だけを、店舗の見出しとして使う）
-		photo: { width: "100%", maxWidth: WIDTH, alignSelf: "center", height: 176 },
-		body: { width: "100%", maxWidth: WIDTH, alignSelf: "center", padding: 16, gap: 20 },
-		name: { fontSize: 20, lineHeight: 28 },
-		field: { gap: 8 },
-		inputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-		// web の入力欄は既定の幅を持つため、0 まで縮められるようにして、後ろの «円» を画面の中に収める
-		input: { flex: 1, minWidth: 0, minHeight: 52, fontSize: 22, fontWeight: "700" },
-		unit: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
-		chips: { flexDirection: "row", gap: 8 },
-		chip: { flex: 1, paddingHorizontal: 4 },
-		heading: { marginBottom: 4 },
-		period: { gap: 4 },
-		problem: { color: c.dangerEmphasis },
-	});
+const styles = StyleSheet.create({
+	// この画面の写真だけ横長にする（1 枚だけを、店舗の見出しとして使う）
+	photo: { width: "100%", maxWidth: WIDTH, alignSelf: "center", height: 176 },
+	body: { width: "100%", maxWidth: WIDTH, alignSelf: "center", padding: 16, gap: 20 },
+	name: { fontSize: 20, lineHeight: 28 },
+	field: { gap: 8 },
+	inputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+	// web の入力欄は既定の幅を持つため、0 まで縮められるようにして、後ろの «円» を画面の中に収める
+	input: { flex: 1, minWidth: 0, minHeight: 52, fontSize: 22, fontWeight: "700" },
+	unit: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
+	chips: { flexDirection: "row", gap: 8 },
+	chip: { flex: 1, paddingHorizontal: 4 },
+	heading: { marginBottom: 4 },
+	period: { gap: 4 },
+});

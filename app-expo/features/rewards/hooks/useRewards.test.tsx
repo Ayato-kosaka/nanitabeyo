@@ -90,14 +90,14 @@ describe("地図に重ねる店舗", () => {
 		const { restaurant: _restaurant, ...noRestaurant } = store("no-restaurant", 3);
 		const { reward: _reward, ...noReward } = store("no-reward", 3);
 		mockCallBackend.mockResolvedValue({ items: [noRestaurant, noReward, null, store("open", 3)] });
-		const { seen } = await renderHook(stores, { isShown: true });
+		const { seen } = await renderHook(useStores, { isShown: true });
 		expect(seen.current.map(({ restaurant: { id } }) => id)).toEqual(["open"]);
 	});
 
 	it("404 は、エラーとして記録しない（報酬の API に未対応のサーバー）", async () => {
 		mockCallBackend.mockResolvedValue({ items: [] });
-		await renderHook(stores, { isShown: true });
-		await renderHook(restaurant, { id: "a" });
+		await renderHook(useStores, { isShown: true });
+		await renderHook(useRestaurant, { id: "a" });
 		for (const [, options] of mockCallBackend.mock.calls) expect(options.expectedStatuses).toEqual([404]);
 		expect(mockCallBackend).toHaveBeenCalledTimes(2);
 	});

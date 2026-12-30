@@ -1,6 +1,6 @@
 import type { SupportTerms } from "@shared/contracts/supports";
+import { applyRate } from "@shared/domain/money";
 
-const BP = 10_000;
 /** これより長い入力は切り捨てる。整数として正しく計算できる桁数の中に収める */
 const MAX_DIGITS = 12;
 
@@ -25,8 +25,8 @@ export type SupportBreakdown = {
 };
 
 export function breakDownSupport(amountMinor: number, terms: SupportTerms): SupportBreakdown {
-	const creatorsMinor = Math.floor((amountMinor * terms.creatorRateBp) / BP);
-	const feeMinor = Math.ceil((amountMinor * terms.feeRateBp) / BP);
+	const creatorsMinor = applyRate(amountMinor, terms.creatorRateBp);
+	const feeMinor = applyRate(amountMinor, terms.feeRateBp, "ceil");
 	return {
 		creatorsMinor,
 		operatorMinor: amountMinor - creatorsMinor,

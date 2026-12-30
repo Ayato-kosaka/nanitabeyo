@@ -26,7 +26,7 @@ const result: SupportResult = {
 	id: "support-1",
 	status: "running",
 	restaurant: { id: "store-1", name: "見本酒場" },
-	photoUrl: null,
+	thumbnailUrl: null,
 	currency: "JPY",
 	amountMinor: 4000,
 	startsOn: "2026-12-25",
@@ -68,15 +68,15 @@ describe("応援の結果", () => {
 		expect(texts()).toContain("残り14日");
 		expect(texts()).toContain("応援の後の16日|応援の前の30日|");
 		expect(texts()).toContain("地図を開いた人|48人|31人|");
-		expect(texts()).toContain("予約|7人|5人|");
-		expect(texts()).toContain("来店|4人|6人|");
+		expect(texts()).toContain("予約した人|7人|5人|");
+		expect(texts()).toContain("来店した人|4人|6人|");
 	});
 
 	it("予約台帳を使っていない店舗では、予約と来店の行を出さない", () => {
 		show({ counts: { ...result.counts, reservation: null, visit: null } });
 		expect(texts()).toContain("地図を開いた人|");
-		expect(texts()).not.toContain("予約|");
-		expect(texts()).not.toContain("来店|");
+		expect(texts()).not.toContain("予約した人");
+		expect(texts()).not.toContain("来店した人");
 	});
 
 	it("分配済みは、人数と報酬の合計と日付を出す", () => {

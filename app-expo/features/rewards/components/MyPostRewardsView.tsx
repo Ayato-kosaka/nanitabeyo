@@ -61,7 +61,7 @@ export function MyPostRewardsView({
 					<>
 						<Section divider>
 							<Txt tone="note">{i18n.t("Rewards.confirmed")}</Txt>
-							<Txt tone="amount" testID="rewards-confirmed">
+							<Txt tone="large" testID="rewards-confirmed">
 								{format.money(confirmedMinor, currency)}
 							</Txt>
 							{nextPayout ? (

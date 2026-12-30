@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Section } from "@/components/Section";
 import type { Palette } from "@/constants/Palette";
 import { useAppTheme, useThemedStyles } from "@/contexts/ThemeProvider";
-import { PhotoRow, Txt } from "@/features/rewards/components/parts";
+import { StoreRow, Txt } from "@/features/rewards/components/parts";
 import { isRewardOpen, shiftMonth, useRewardFormat } from "@/features/rewards/lib/format";
 import { useHaptics } from "@/hooks/useHaptics";
 import { asApiList } from "@/lib/apiList";
@@ -77,28 +77,23 @@ export function PostedStoreSupportsView({ supports }: { supports: PostedStoreSup
 				items.length > 0 ? (
 					<Section divider>
 						<Txt tone="note">{i18n.t("Rewards.supportsTotal")}</Txt>
-						<Txt tone="amount">{format.money(supports.totalMinor, supports.currency)}</Txt>
+						<Txt tone="large">{format.money(supports.totalMinor, supports.currency)}</Txt>
 					</Section>
 				) : null
 			}
 			ListEmptyComponent={<EmptyState message={i18n.t("Rewards.supportsEmpty")} testID="reward-supports-empty" />}
 			renderItem={({ item }) => {
-				const support = i18n.t("Rewards.supportAmount", {
-					amount: format.money(item.supportMinor, supports.currency),
-				});
 				const left = isRewardOpen(item.reward) ? format.left(item.reward) : i18n.t("Rewards.ended");
-				const lines = [i18n.t("Rewards.summary", { total: support, left }), format.split(item.reward)];
 				return (
-					<View
-						accessible
-						accessibilityLabel={[item.restaurantName, ...lines].join(" ")}
-						style={styles.row}
-						testID="reward-support">
-						<PhotoRow thumbnailUrl={item.thumbnailUrl} title={item.restaurantName}>
-							<Txt>{lines[0]}</Txt>
-							<Txt tone="note">{lines[1]}</Txt>
-						</PhotoRow>
-					</View>
+					<StoreRow
+						thumbnailUrl={item.thumbnailUrl}
+						name={item.restaurantName}
+						lines={[
+							format.join(format.support(item.supportMinor, supports.currency), left),
+							format.rewardSplit(item.reward),
+						]}
+						testID="reward-support"
+					/>
 				);
 			}}
 		/>
@@ -118,5 +113,4 @@ const createStyles = (c: Palette) =>
 		monthButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 		pressed: { opacity: 0.6 },
 		emptyList: { flexGrow: 1, justifyContent: "center" },
-		row: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.borderMuted },
 	});

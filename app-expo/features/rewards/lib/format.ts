@@ -1,6 +1,6 @@
-import type { PostReward, PostRewardState, RewardOffer } from "@shared/contracts/rewards";
+import type { OutcomeKind, PostReward, PostRewardState, RewardOffer } from "@shared/contracts/rewards";
 import { useMemo } from "react";
-import { bookingFormat } from "@/features/booking/lib/format";
+import { bookingFormat, formatOf } from "@/features/booking/lib/format";
 import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
@@ -23,6 +23,11 @@ export function shiftMonth(month: string, offset: number): string {
 /** 今月。振込と集計の日付は日本時間なので、海外の端末でも日本の月で数える */
 export const currentMonth = (nowMs = Date.now()): string => new Date(nowMs + 9 * 3_600_000).toISOString().slice(0, 7);
 
+/** 1 万分の 1 の割合を、% の数にする */
+export const percentOf = (rateBp: number): number => rateBp / 100;
+/** 地図を開いた人 / 予約した人 / 来店した人 */
+export const outcomeName = (kind: OutcomeKind): string => i18n.t(`Rewards.kind_${kind}`);
+
 export type RewardFormat = {
 	/** 1,234円 */
 	money: (amountMinor: number, currency: string) => string;
@@ -34,6 +39,8 @@ export type RewardFormat = {
 	total: (reward: RewardOffer) => string;
 	/** 合計 1,234円を投稿した人で分配。1 件の投稿で全額を受け取れると読まれない書き方 */
 	split: (reward: RewardOffer) => string;
+	/** 応援 1,234円 */
+	support: (amountMinor: number, currency: string) => string;
 	/** 残り12日 */
 	left: (reward: Ending) => string;
 	/** 報酬の合計 1,234円・残り12日。店舗詳細の 1 行。押すと `summary` で分け方を示す */
@@ -42,6 +49,8 @@ export type RewardFormat = {
 	rewardSplit: (reward: RewardOffer) => string;
 	/** 合計 1,234円を投稿した人で分配・残り12日 */
 	summary: (reward: RewardOffer) => string;
+	/** 応援 1,234円・残り12日 など、額と状態を 1 行にする */
+	join: (first: string, second: string) => string;
 	/** 見込み・残り12日 / 確定 / 振込済み */
 	state: (post: Pick<PostReward, "state" | "endsMs">) => string;
 	/** 見込み / 確定 / 振込済み */
@@ -68,37 +77,30 @@ export function rewardFormat(locale: string): RewardFormat {
 		currency === "JPY" ? i18n.t("Rewards.yen", { amount: yen(amountMinor) }) : booking.money(amountMinor, currency);
 	const amount = ({ totalMinor, currency }: RewardOffer) => money(totalMinor, currency);
 	const total = (reward: RewardOffer) => i18n.t("Rewards.total", { amount: amount(reward) });
-	const split = (reward: RewardOffer) => i18n.t("Support.split", { amount: amount(reward) });
+	const split = (reward: RewardOffer) => i18n.t("Rewards.split", { amount: amount(reward) });
 	const left = (reward: Ending) => {
 		const n = rewardDaysLeft(reward);
 		return n === 1 ? i18n.t("Rewards.dayLeft") : i18n.t("Rewards.daysLeft", { n });
 	};
 	const join = (first: string, second: string) => i18n.t("Rewards.summary", { total: first, left: second });
 	const stateLabel = (state: PostRewardState) => i18n.t(`Rewards.state_${state}`);
-	const utc = (date: string, options: Intl.DateTimeFormatOptions, fallback: string) => {
-		try {
-			return new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, { ...options, timeZone: "UTC" }).format(
-				Date.parse(`${date}T00:00:00Z`),
-			);
-		} catch {
-			return fallback;
-		}
-	};
 	return {
 		money,
 		amount,
 		pin: (reward) => i18n.t("Rewards.pin", { amount: amount(reward) }),
 		total,
 		split,
+		support: (amountMinor, currency) => i18n.t("Rewards.supportAmount", { amount: money(amountMinor, currency) }),
 		left,
 		headline: (reward) => join(total(reward), left(reward)),
-		rewardSplit: (reward) => i18n.t("Support.rewardSplit", { amount: amount(reward) }),
+		rewardSplit: (reward) => i18n.t("Rewards.rewardSplit", { amount: amount(reward) }),
 		summary: (reward) => join(split(reward), left(reward)),
+		join,
 		state: (post) => (post.state === "running" ? join(stateLabel("running"), left(post)) : stateLabel(post.state)),
 		stateLabel,
 		date: booking.date,
-		fullDate: (date) => utc(date, { year: "numeric", month: "long", day: "numeric" }, date),
-		month: (month) => utc(`${month}-01`, { year: "numeric", month: "long" }, month),
+		fullDate: (date) => formatOf(date, locale, { year: "numeric", month: "long", day: "numeric" }, date),
+		month: (month) => formatOf(`${month}-01`, locale, { year: "numeric", month: "long" }, month),
 	};
 }
 

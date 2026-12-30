@@ -5,12 +5,17 @@ import { PayoutAccountView } from "@/features/rewards/components/PayoutAccountVi
 import { RewardsFrame, RewardsLoaded } from "@/features/rewards/components/RewardsFrame";
 import { useFocusedLoad } from "@/features/rewards/hooks/useFocusedLoad";
 import { rewardsProblem, useRewardsApi } from "@/features/rewards/hooks/useRewardsApi";
+import { useLocale } from "@/hooks/useLocale";
 import i18n from "@/lib/i18n";
 
 /** #2280 振込先の登録 */
 export default function PayoutAccountScreen() {
+	const { locale } = useLocale();
 	return (
-		<RewardsFrame title={i18n.t("Rewards.account")} parent="/[locale]/rewards" testID="payout-account-screen">
+		<RewardsFrame
+			title={i18n.t("Rewards.account")}
+			parent={{ pathname: "/[locale]/rewards", params: { locale } }}
+			testID="payout-account-screen">
 			{(userId) => <Account userId={userId} />}
 		</RewardsFrame>
 	);

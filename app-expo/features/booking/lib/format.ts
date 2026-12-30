@@ -14,7 +14,8 @@ import i18n from "@/lib/i18n";
 const tagOf = (locale: string) => `${locale}-u-ca-gregory-nu-latn`;
 
 const utcOf = (date: string) => Date.parse(`${date}T00:00:00Z`);
-function formatOf(date: string, locale: string, options: Intl.DateTimeFormatOptions, fallback: string): string {
+/** 日付（YYYY-MM-DD）を、言語ごとの書き方にする。端末の時刻の設定で、日付がずれない */
+export function formatOf(date: string, locale: string, options: Intl.DateTimeFormatOptions, fallback: string): string {
 	try {
 		return new Intl.DateTimeFormat(tagOf(locale), { ...options, timeZone: "UTC" }).format(utcOf(date));
 	} catch {
