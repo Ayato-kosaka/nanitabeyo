@@ -7,7 +7,7 @@ import { expect, NETWORK_NOISE, test } from "../support/test";
 /** 店の登録と設定・運営の審査。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
 type State = SetupKind | "error" | "offline" | "forbidden";
 const store = `/app/${STORE_ID}`;
-const ERROR = "システムの障害です";
+const ERROR = "システムの障害のため";
 const OFFLINE = "インターネットに接続されていません";
 const FORBIDDEN = /権限|この画面を利用できません/;
 const REST = { error: ERROR, offline: OFFLINE, forbidden: FORBIDDEN };

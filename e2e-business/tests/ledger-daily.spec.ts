@@ -213,7 +213,8 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 test("席の重複は、ホームの要対応から退店を登録すると一覧から消え、件数が 1 件減る", async ({ page }) => {
 	const one = ledgerOf("one");
 	const [booked] = Object.values(one.reservations);
-	const [seat] = one.seats[booked!.id]!;
+	const table = Object.values(one.tables).find((item) => item.isActive && !item.isShared)!;
+	const seat = { ...one.seats[booked!.id]![0]!, tableId: table.id };
 	const store = await openStore(page, { ledger: one });
 	const nowMs = store.nowMs();
 	// 退店の登録が漏れたまま、同じ卓に次の組も着席している
@@ -230,7 +231,7 @@ test("席の重複は、ホームの要対応から退店を登録すると一�
 			arrivedMs: span.startMs,
 			seatedMs: span.startMs,
 		};
-		return { row, seat: { ...seat!, ...span, isBlocking: true } };
+		return { row, seat: { ...seat, ...span, isBlocking: true } };
 	};
 	const [first, next] = [
 		seated(crypto.randomUUID(), "見本 十一郎", 120),

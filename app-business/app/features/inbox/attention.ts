@@ -1,5 +1,5 @@
 import { seatingTodo, visualStatusOf } from "../ledger";
-import { conflictsAt, isAutoMovable, occupiedRange, reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
+import { isAutoMovable, reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
 import type { InboxItem, InboxKind, LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import type { BadgeTone } from "../../ui";
@@ -148,14 +148,13 @@ export const unsettledOf = (state: LedgerState, nowMs: number): Reservation[] =>
 		(row) => ["hold", "requested", "confirmed"].includes(row.status) && isAutoMovable(state, row, nowMs),
 	);
 
-/** 席の重複の相手のうち、同じ卓に着席中の予約 */
+/** 席の重複の相手のうち、同じ卓に着席中の予約。重複が解消した項目は、台帳の操作と同時に対応済みになる（shared の closeSettled） */
 function keeperOf(state: LedgerState, item: InboxItem, row: Reservation): Attention["seated"] {
 	const tables = tableIdsOf(state, row.id);
-	const found = conflictsAt(state, tables, occupiedRange(state, row), row.partySize, new Set([row.id])).reservationIds;
 	for (const id of idsIn(item.payload, "reservationIds")) {
 		const other = state.reservations[id];
 		const tableId = tableIdsOf(state, id).find((one) => tables.includes(one));
-		if (other && tableId && isInHouse(other) && found.includes(id)) return { row: other, tableId };
+		if (other && tableId && isInHouse(other)) return { row: other, tableId };
 	}
 	return undefined;
 }

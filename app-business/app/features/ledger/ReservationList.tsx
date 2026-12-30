@@ -209,7 +209,12 @@ export function ReservationList({
 			hold.length > 0 && t("apartHold", { total: countOf(hold) }),
 			gone.length > 0 && t("apartGone", { total: countOf(gone) }),
 		].filter(Boolean);
-		return countOf(booked) + (parts.length > 0 ? t("apart", { parts: parts.join("・") }) : "");
+		return (
+			<>
+				{countOf(booked)}
+				{parts.length > 0 && <span className="inline-block">{t("apart", { parts: parts.join("・") })}</span>}
+			</>
+		);
 	};
 	const quickOf = (row: Reservation): ReservationAction | null => {
 		const action = QUICK[row.status];
@@ -244,8 +249,8 @@ export function ReservationList({
 			</div>
 			{groups.map((group, index) => (
 				<section key={`${group.key}:${index}`} aria-label={group.title}>
-					<h2 className="sticky top-0 z-10 flex h-9 @min-[640px]:top-10 items-center gap-3 border-b border-line bg-surface-2 px-4 text-note font-bold">
-						{group.title}
+					<h2 className="sticky top-0 z-10 flex min-h-9 @min-[640px]:top-10 items-center gap-3 border-b border-line bg-surface-2 px-4 py-1.5 text-note font-bold">
+						<span className="shrink-0">{group.title}</span>
 						<span className="font-normal text-ink-3">{totalOf(group.rows)}</span>
 					</h2>
 					<ul>

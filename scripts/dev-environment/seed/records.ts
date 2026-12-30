@@ -58,7 +58,7 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 				);
 				const { subject, body } = renderMessage({ kind, channel, language }, vars);
 				const id = seedId(`message:${kind}:${r.id}`);
-				const isLost = kind === "reminder" && failed.length < 2 && r.status === "confirmed" && r.startMs > nowMs;
+				const isLost = kind === "changed";
 				messages.push({
 					id,
 					store_id: shop.storeId,
@@ -86,8 +86,10 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 				});
 			};
 			send("confirmed", r.confirmedMs!);
-			if (r.cancelledMs === null) send("reminder", r.startMs - DAY);
-			else send("cancelled", r.cancelledMs);
+			// 受付管理に未達として表示するのは、伝わらないと支障がある通知だけ（予約の変更など）。来店前の確認は対象にならない
+			const isUpcoming = r.status === "confirmed" && r.startMs > nowMs && r.startMs - DAY <= nowMs;
+			if (r.cancelledMs !== null) send("cancelled", r.cancelledMs);
+			else send(isUpcoming && failed.length < 2 ? "changed" : "reminder", r.startMs - DAY);
 		}
 	}
 	await tx.messages.createMany({ data: messages });

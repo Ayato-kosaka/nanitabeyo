@@ -94,6 +94,11 @@ export function HoursPanel({ state, nowMs, today }: { state: LedgerState; nowMs:
 							].join("・")}
 						</p>
 					)}
+					{openTimes === undefined && (
+						<p aria-hidden className="w-full">
+							{"\u00a0"}
+						</p>
+					)}
 					{openTimes && (
 						<p
 							data-testid="open-times"

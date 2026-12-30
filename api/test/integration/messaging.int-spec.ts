@@ -9,6 +9,7 @@ import {
 } from '../../src/core/business/secrets';
 import { LedgerWriter, OutboxDispatcher } from '../../src/core/ledger';
 import {
+  MessageRefused,
   MessageSender,
   type PracticeSender,
 } from '../../src/v1/business/messaging/message-sender';
@@ -203,22 +204,39 @@ describe('予約の動きを客に知らせる', () => {
   });
 
   it('来店の前の通知の未達は、来店を登録すると要対応から外れ、来店の後は追加しない', async () => {
-    const lost = { ...guest, guestEmail: 'gone@bounce.example.com' };
     const notices = async (id: string) =>
       Object.values((await store.readLedger()).inbox).filter(
         (item) => item.kind === 'delivery_failed' && item.reservationId === id,
       );
-    const { id } = await book({ details: lost });
+    const seat = (id: string) =>
+      submit({ type: 'reservation.action', id, action: 'seat' });
+    const change = (id: string) =>
+      submit({ type: 'reservation.update', id, changes: { partySize: 3 } });
+    const send = jest.spyOn(box, 'send');
+
+    const { id } = await book();
+    await settle();
+    send.mockRejectedValueOnce(new MessageRefused('address_unknown'));
+    await change(id);
     await settle();
     expect(await notices(id)).toMatchObject([{ status: 'open' }]);
-    await submit({ type: 'reservation.action', id, action: 'seat' });
+    await seat(id);
     expect(await notices(id)).toMatchObject([{ status: 'done' }]);
 
-    const late = await book({ details: lost, startMs: store.at(20) });
-    await submit({ type: 'reservation.action', id: late.id, action: 'seat' });
+    // 送信の結果を待つ間に、お客様が来店した
+    const arrived = await book({ startMs: store.at(20) });
     await settle();
-    expect((await history()).map(({ status }) => status)).toContain('failed');
-    expect(await notices(late.id)).toEqual([]);
+    send.mockImplementationOnce(async () => {
+      await seat(arrived.id);
+      throw new MessageRefused('address_unknown');
+    });
+    await change(arrived.id);
+    await settle();
+    expect((await history())[0]).toMatchObject({
+      kind: 'changed',
+      status: 'failed',
+    });
+    expect(await notices(arrived.id)).toEqual([]);
   });
 
   it('空いた席を知らせる。固定電話だけの客は受信箱へ', async () => {
