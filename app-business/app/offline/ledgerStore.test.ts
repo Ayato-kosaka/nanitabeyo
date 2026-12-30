@@ -59,7 +59,12 @@ const create = (
 	startMs: room.startMs,
 	partySize: 2,
 	tableIds: tableId ? [tableId] : null,
-	details: { guestName: name, guestPhoneE164: `+81900000${1000 + ++count}`, allergies: ["そば"] },
+	details: {
+		guestName: name,
+		guestPhoneE164: `+81900000${1000 + ++count}`,
+		guestEmail: `guest${count}@example.com`,
+		allergies: ["そば"],
+	},
 });
 
 beforeEach(async () => {
@@ -201,6 +206,8 @@ describe("通信が切れたとき", () => {
 		expect(store.status.get()).toMatchObject({ connection: "online", pendingCount: 0, rejectedCount: 0 });
 		expect(notices).toEqual([{ kind: "sent", count: 4 }]);
 		const { state } = await server.transport.snapshot(server.today());
+		// 通知の宛先も、切れている間に入力した値のまま届く
+		expect(state.reservations[command.id]?.guestEmail).toBe(command.details!.guestEmail);
 		expect(state.reservations[command.id]?.status).toBe("left");
 		expect(tablesOf(state, command.id)).toEqual([room.tableIds[1]]);
 	});
@@ -672,7 +679,8 @@ describe("写しに入っていない物を読む", () => {
 		]);
 		const phone = command.details!.guestPhoneE164!;
 		const found = await server.reads.findGuests(`0${phone.slice(3)}`);
-		expect(found).toMatchObject([{ name: "弓削 沙織", phoneE164: phone, allergies: ["そば"] }]);
+		const email = command.details!.guestEmail;
+		expect(found).toMatchObject([{ name: "弓削 沙織", phoneE164: phone, email, allergies: ["そば"] }]);
 	});
 });
 

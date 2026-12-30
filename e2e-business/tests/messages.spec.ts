@@ -143,6 +143,54 @@ test("予約の登録: 登録の前に、通知を送信しないことと、電
 	await page.getByLabel("電話番号").fill("090-0000-0009");
 	await expect(notice).toHaveText(text);
 	await inspect(page, info.project.name, "reservation-new-notice");
+
+	// 任意のメールアドレスを入力すると、送信する宛先に変わる
+	const email = page.getByLabel(/^メールアドレス/);
+	await page.getByLabel(/^お名前/).fill("見本 花子");
+	await email.fill("hanako");
+	await page.getByRole("button", { name: "予約を登録する" }).click();
+	await expect(page.getByText("メールアドレスの形式が正しくありません。例: name@example.com")).toBeVisible();
+	expect(store.received).toEqual([]);
+	await email.fill("hanako@example.com");
+	await expect(notice).toHaveText("お客様への通知: hanako@example.com にメールで送信します。");
+	await inspect(page, info.project.name, "reservation-new-email");
+	await page.getByRole("button", { name: "予約を登録する" }).click();
+	await expect
+		.poll(() => store.received[0]?.command)
+		.toMatchObject({
+			type: "reservation.create",
+			source: "phone",
+			details: { guestEmail: "hanako@example.com", guestPhoneE164: "+819000000009" },
+		});
+});
+
+test("予約の変更: メールアドレスを追加でき、保存の前に通知の有無と宛先を表示する（#2267）", async ({ page }, info) => {
+	const store = await openStore(page);
+	const row = upcoming(store, "phone")[0]!;
+	await openDetail(page, store, row);
+	await page.getByRole("button", { name: "変更する", exact: true }).click();
+	const notice = page.getByTestId("edit-notice");
+	const email = page.getByLabel("メールアドレス");
+	const partySize = row.partySize + 1;
+	await page.getByRole("button", { name: `${partySize}名`, exact: true }).click();
+	await expect(notice).toHaveText(
+		"お客様への通知: 送信しません。メールアドレスの登録がないため、お電話でご連絡ください。",
+	);
+	await email.fill("hanako@example.com");
+	await expect(notice).toHaveText("お客様への通知: hanako@example.com にメールで送信します。");
+	await inspect(page, info.project.name, "reservation-edit-email");
+	await page.getByRole("button", { name: `${row.partySize}名`, exact: true }).click();
+	await expect(notice).toHaveText("お客様への通知: 送信しません（日時・人数・コースの変更がないため）");
+	await page.getByRole("button", { name: `${partySize}名`, exact: true }).click();
+	await page.getByRole("button", { name: "変更を保存する" }).click();
+	await expect
+		.poll(() => store.received[0]?.command)
+		.toMatchObject({
+			type: "reservation.update",
+			id: row.id,
+			changes: { partySize, guestEmail: "hanako@example.com" },
+		});
+	await expect(page.getByText("hanako@example.com").first()).toBeVisible();
 });
 
 test("アプリの予約: アプリ内で通知済みと表示し、電話での連絡を案内しない（#2267）", async ({ page }, info) => {

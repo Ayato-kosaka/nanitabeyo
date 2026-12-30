@@ -20,6 +20,7 @@ import {
 	useLedgerDate,
 	useNewBooking,
 } from "../../ledger";
+import { BookingNotice } from "../../messaging/BookingNotice";
 import { CloseButton, useOpenSession } from "./EmbedFrame";
 import { onHostMessage } from "./host";
 import { embedMessages } from "./messages";
@@ -87,6 +88,7 @@ function BookingForm() {
 	return (
 		<Page title={t("newTitle")} backTo={{ to: `/embed/ledger?date=${booking.date}`, label: t("backToLedger") }}>
 			<form
+				noValidate
 				className="pb-[calc(var(--action-bar-h,72px)+24px)]"
 				onSubmit={(event) => {
 					event.preventDefault();
@@ -98,6 +100,7 @@ function BookingForm() {
 						<DeclineRow booking={booking} />
 						<div className="min-w-0 flex-1 max-sm:basis-full">
 							<BookingSummary booking={booking} />
+							<BookingNotice booking={booking} />
 						</div>
 						<Button
 							type="submit"

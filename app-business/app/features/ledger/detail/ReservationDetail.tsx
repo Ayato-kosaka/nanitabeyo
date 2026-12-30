@@ -23,6 +23,7 @@ import {
 	SkeletonRows,
 } from "../../../ui";
 import { ReservationCoupon } from "../../coupons/ReservationCoupon";
+import { EditNotice } from "../../messaging/BookingNotice";
 import { ReservationMessages } from "../../messaging/ReservationMessages";
 import { ReservationPaymentSection } from "../../payments/ReservationPayment";
 import { GuestFields, useGuestFacts } from "../booking/GuestFields";
@@ -119,7 +120,8 @@ export function ReservationDetail({
 				<SaveBar
 					isDirty={edit.isDirty}
 					isSaving={edit.isBusy}
-					errorCount={edit.phoneError ? 1 : 0}
+					errorCount={Object.values(edit.errors).filter(Boolean).length}
+					note={<EditNotice row={row} edit={edit} nowMs={nowMs} />}
 					onSave={() => void edit.save()}
 					onDiscard={edit.discard}
 					saveLabel={t("save")}
@@ -327,10 +329,11 @@ function ContentSection({
 							change({
 								guestId: guest.id,
 								name: guest.name,
+								...(draft.email.trim() === "" && guest.email && { email: guest.email }),
 								...(canSeeNotes && { allergies: [...new Set([...draft.allergies, ...guest.allergies])] }),
 							})
 						}
-						errors={{ phone: edit.phoneError }}
+						errors={edit.errors}
 						isPassive
 					/>
 				)}

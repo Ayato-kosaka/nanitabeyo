@@ -20,7 +20,7 @@ import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useLedgerActions, withOverride } from "../useLedgerActions";
 import type { NewReservationDraft } from "../useLedgerDate";
-import { createCommandOf, emptyDraft, guestPatch, patchOf, type BookingDraft } from "./draft";
+import { createCommandOf, emptyDraft, guestPatch, isEmailOk, patchOf, releasePatch, type BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
 import { reviewOf, type MoveReview, type ReviewStage } from "./moveReview";
 import { newReservationCode } from "./newReservationCode";
@@ -77,7 +77,7 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 		code: preset.retry?.code ?? newReservationCode(),
 	}));
 	const [guest, setGuest] = useState<GuestMatch | null>(preset.guest ?? null);
-	const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+	const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string }>({});
 	const [review, setReview] = useState<MoveReview | null>(null);
 	const isBusy = held !== null;
 	const isShown = useRef(true);
@@ -163,20 +163,22 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 			}
 			return merged;
 		});
-		if ("name" in next || "phone" in next) {
+		if ("name" in next || "phone" in next || "email" in next) {
 			setErrors((current) => ({
 				name: "name" in next ? undefined : current.name,
 				phone: "phone" in next ? undefined : current.phone,
+				email: "email" in next ? undefined : current.email,
 			}));
 		}
 	}, []);
-	const pickGuest = useCallback((next: GuestMatch | null) => {
-		setGuest(next);
-		setPatch((current) =>
-			next ? { ...current, ...guestPatch(current, next) } : { ...current, guestId: null, name: "" },
-		);
-		setErrors({});
-	}, []);
+	const pickGuest = useCallback(
+		(next: GuestMatch | null) => {
+			setGuest(next);
+			setPatch((current) => ({ ...current, ...(next ? guestPatch(current, next) : releasePatch(current, guest)) }));
+			setErrors({});
+		},
+		[guest],
+	);
 
 	const phoneE164 = draft ? toE164(draft.phone) : null;
 	const same =
@@ -252,9 +254,10 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 					: view?.offline === "callback" && !phoneE164
 						? t("callbackPhone")
 						: undefined,
+			email: isEmailOk(draft) ? undefined : t("badEmail"),
 		};
 		setErrors(nextErrors);
-		if (nextErrors.name || nextErrors.phone) {
+		if (nextErrors.name || nextErrors.phone || nextErrors.email) {
 			focusFirstInvalid(FORM);
 			return;
 		}

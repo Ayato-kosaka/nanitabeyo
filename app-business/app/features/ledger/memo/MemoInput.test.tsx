@@ -69,6 +69,7 @@ const REGULAR: GuestMatch = {
 	name: "鈴木 一郎",
 	phoneE164: "+819000001234",
 	phoneLast4: "1234",
+	email: null,
 	visitCount: 3,
 	noShowCount: 0,
 	lastVisitMs: null,

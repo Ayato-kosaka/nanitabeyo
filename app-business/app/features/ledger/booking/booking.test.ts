@@ -3,7 +3,7 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { demoLedger } from "../../../offline/demo/seed";
 import { findMoveProposal } from "../../../offline/demo/testing";
 import { DAY, hm, phone, play, tableId } from "../testing";
-import { changesOf, createCommandOf, draftOf, emptyDraft, patchOf } from "./draft";
+import { changesOf, createCommandOf, draftOf, emptyDraft, isEmailOk, patchOf } from "./draft";
 import { reviewOf } from "./moveReview";
 import { fitOf, offlineAnswer, placementOf } from "./placement";
 
@@ -134,6 +134,7 @@ describe("登録できなかった予約の内容を引き継ぐ（#2302）", ()
 			guestId: "guest",
 			name: "見本 花子",
 			phone: "090-1234-5678",
+			email: "hanako@example.com",
 			allergies: ["えび"],
 			guestRequest: "窓側の席",
 			occasion: "誕生日",
@@ -159,6 +160,18 @@ describe("内容を直す", () => {
 		const { changes, values } = changesOf(before, { ...before, partySize: 4, staffNote: "窓ぎわ" });
 		expect(changes).toEqual({ partySize: 4 });
 		expect(values).toEqual({ partySize: 2 });
+	});
+
+	it("#2267 メールアドレスを登録・変更・削除する。空欄と形の誤りを区別する", () => {
+		const email = "hanako@example.com";
+		expect(changesOf(before, { ...before, email: " Hanako@Example.com " }).changes).toEqual({ guestEmail: email });
+		const registered = { ...draftOf(state, { ...row, guestEmail: email }, ""), startMs: row.startMs };
+		expect(registered.email).toBe(email);
+		expect(changesOf(registered, { ...registered, email: "" })).toEqual({
+			changes: { guestEmail: null },
+			values: { guestEmail: email },
+		});
+		expect(["", email, "hanako"].map((text) => isEmailOk({ email: text }))).toEqual([true, true, false]);
 	});
 
 	it("消した項目は空にして送る", () => {

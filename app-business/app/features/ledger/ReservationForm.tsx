@@ -58,6 +58,7 @@ export function ReservationForm({
 				</>
 			}>
 			<form
+				noValidate
 				onSubmit={(event) => {
 					event.preventDefault();
 					void booking.save();

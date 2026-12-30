@@ -173,6 +173,7 @@ export function SaveBar({
 	onSave,
 	onDiscard,
 	saveLabel,
+	note,
 }: {
 	isDirty: boolean;
 	isSaving?: boolean;
@@ -180,6 +181,8 @@ export function SaveBar({
 	onSave: () => void;
 	onDiscard: () => void;
 	saveLabel?: string;
+	/** 保存すると起きること。ボタンの上に 1 行で表示する */
+	note?: ReactNode;
 }) {
 	const t = useT(uiMessages);
 	const blocker = useBlocker(isDirty && !isSaving);
@@ -192,7 +195,8 @@ export function SaveBar({
 	return (
 		<>
 			{isDirty && (
-				<BottomBar isRaised className="justify-end">
+				<BottomBar isRaised className={cx("justify-end", note && "flex-wrap gap-y-1!")}>
+					{note}
 					<p className="flex-1 text-body text-ink-2" aria-live="polite">
 						{errorCount > 0 ? (
 							<button

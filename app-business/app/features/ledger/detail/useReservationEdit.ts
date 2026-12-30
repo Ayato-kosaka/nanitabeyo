@@ -1,10 +1,10 @@
-import type { ReservationUpdate } from "@shared/domain/ledger/commands";
+import type { CourseOrder, ReservationUpdate } from "@shared/domain/ledger/commands";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { useMemo, useState } from "react";
 import { useT } from "../../../lib/i18n";
 import { formatPhone, toE164 } from "../../../lib/phone";
 import { useLedger, useLedgerDay, useNow } from "../../../offline";
-import { changesOf, draftOf, startMsOf, type BookingDraft } from "../booking/draft";
+import { changesOf, draftOf, isEmailOk, startMsOf, type BookingDraft } from "../booking/draft";
 import { bookingMessages } from "../booking/messages";
 import { placementOf } from "../booking/placement";
 import { useDaySlots } from "../booking/useDaySlots";
@@ -30,7 +30,7 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 	const target = useLedgerDay(date);
 	const { run } = useLedgerActions(date);
 	const [patch, setPatch] = useState<Partial<BookingDraft>>({});
-	const [phoneError, setPhoneError] = useState<string>();
+	const [errors, setErrors] = useState<{ phone?: string; email?: string }>({});
 	const [isBusy, setIsBusy] = useState(false);
 	/** 日時・人数の変更欄を開いているか */
 	const [isOpen, setIsOpen] = useState(false);
@@ -72,19 +72,22 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 
 	const change = (next: Partial<BookingDraft>) => {
 		setPatch((current) => ({ ...current, ...next }));
-		if ("phone" in next) setPhoneError(undefined);
+		if ("phone" in next) setErrors((current) => ({ ...current, phone: undefined }));
+		if ("email" in next) setErrors((current) => ({ ...current, email: undefined }));
 	};
 	const discard = () => {
 		setPatch({});
 		setDate(state.serviceDate);
-		setPhoneError(undefined);
+		setErrors({});
 	};
 	const save = async (): Promise<boolean> => {
 		if (!command) return false;
-		if (draft.phone.trim() !== "" && !toE164(draft.phone)) {
-			setPhoneError(booking("badPhone"));
-			return false;
-		}
+		const nextErrors = {
+			phone: draft.phone.trim() !== "" && !toE164(draft.phone) ? booking("badPhone") : undefined,
+			email: isEmailOk(draft) ? undefined : booking("badEmail"),
+		};
+		setErrors(nextErrors);
+		if (nextErrors.phone || nextErrors.email) return false;
 		const judged = ledger.preview(command, date);
 		// 理由をまだ表示していない（計算の途中で押した）ときは、表示されてから選択してもらう
 		if (!judged.ok && isScheduleChanged && !schedule) return false;
@@ -125,7 +128,9 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 		freeAndSave,
 		isBusy,
 		isDirty: command !== null || date !== state.serviceDate,
-		phoneError,
+		errors,
+		/** お客様に変更を知らせる項目（API の digestOf と同じ） */
+		isToldChange: command !== null && isToldChange(command.changes, before.courses),
 		isOpen,
 		setIsOpen,
 		placement,
@@ -133,4 +138,11 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 		isStuck,
 	};
 }
+const quantitiesOf = (courses: readonly CourseOrder[]) =>
+	courses.map(({ courseId, quantity }) => `${courseId}:${quantity}`).join();
+const isToldChange = (changes: ReservationUpdate["changes"], courses: readonly CourseOrder[]) =>
+	changes.startMs !== undefined ||
+	changes.partySize !== undefined ||
+	(changes.courses !== undefined && quantitiesOf(changes.courses) !== quantitiesOf(courses));
+
 export type ReservationEdit = ReturnType<typeof useReservationEdit>;

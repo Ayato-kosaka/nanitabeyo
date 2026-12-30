@@ -8,7 +8,7 @@ import { useStore } from "../../../lib/store";
 import { formatDateShort } from "../../../lib/time";
 import { useLedgerReads, type GuestMatch } from "../../../offline";
 import { toServiceTime } from "@shared/domain/serviceDate";
-import { Combobox, Field, IconButton, useDebounced } from "../../../ui";
+import { Combobox, Field, IconButton, Input, useDebounced } from "../../../ui";
 import type { BookingDraft } from "./draft";
 import { bookingMessages } from "./messages";
 
@@ -37,7 +37,7 @@ function useGuestMatches(text: string, isEnabled: boolean) {
 	});
 }
 
-/** 電話番号と名前。どちらを先に打っても、前に来た人が出る */
+/** 電話番号と名前。どちらを先に打っても、前に来た人が出る。メールアドレスは、通知を希望するお客様だけ */
 export function GuestFields({
 	state,
 	draft,
@@ -53,7 +53,7 @@ export function GuestFields({
 	guest: GuestMatch | null;
 	onChange: (patch: Partial<BookingDraft>) => void;
 	onPick: (guest: GuestMatch | null) => void;
-	errors: { name?: string; phone?: string };
+	errors: { name?: string; phone?: string; email?: string };
 	/** もう入っている予約を直すとき。名簿の人へ勝手につなぎ替えない */
 	isPassive?: boolean;
 }) {
@@ -136,6 +136,21 @@ export function GuestFields({
 					</IconButton>
 				</div>
 			)}
+			<Field
+				label={t("email")}
+				hint={isPassive ? undefined : t("emailHint")}
+				error={errors.email}
+				showOptional={!isPassive}>
+				<Input
+					type="email"
+					inputMode="email"
+					autoComplete="off"
+					autoCapitalize="none"
+					maxLength={254}
+					value={draft.email}
+					onChange={(event) => onChange({ email: event.target.value })}
+				/>
+			</Field>
 		</div>
 	);
 }

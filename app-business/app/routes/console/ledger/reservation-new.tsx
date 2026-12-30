@@ -70,6 +70,7 @@ function BookingScreen({ retry }: { retry: QueueItem | null }) {
 	return (
 		<Page title={t("newTitle")} backTo={{ to: ledgerOf(booking.date), label: t("backToLedger") }}>
 			<form
+				noValidate
 				className="pb-[calc(var(--action-bar-h,72px)+24px)]"
 				onSubmit={(event) => {
 					event.preventDefault();
