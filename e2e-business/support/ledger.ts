@@ -99,7 +99,7 @@ export class Ledger {
 				.getByRole("button", { name: "予約をキャンセルする" })
 				.click();
 			// 画面の外の卓の札は描かれないので、札の数では確かめられない
-			await expect(this.page.getByTestId("panel-status")).toHaveText("取消");
+			await expect(this.page.getByTestId("panel-status")).toHaveText("キャンセル");
 			await this.closePanel();
 			await expect(card).toHaveCount(0);
 		}

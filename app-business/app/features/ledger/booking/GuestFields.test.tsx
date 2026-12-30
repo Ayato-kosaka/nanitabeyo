@@ -49,10 +49,10 @@ it("電話番号から選択したお客様を「別の方」で解除した後�
 			<Screen />
 		</QueryClientProvider>,
 	);
-	fireEvent.change(screen.getByLabelText("電話番号"), { target: { value: "090-0000-1234" } });
+	fireEvent.change(screen.getByLabelText(/^電話番号/), { target: { value: "090-0000-1234" } });
 	await screen.findByTestId("guest-card");
-	fireEvent.click(screen.getByRole("button", { name: "別の方" }));
+	fireEvent.click(screen.getByRole("button", { name: "別の顧客を選択する" }));
 	await new Promise((resolve) => setTimeout(resolve, 600));
 	expect(screen.queryByTestId("guest-card")).toBeNull();
-	await waitFor(() => expect(screen.getByLabelText("電話番号")).toHaveValue("090-0000-1234"));
+	await waitFor(() => expect(screen.getByLabelText(/^電話番号/)).toHaveValue("090-0000-1234"));
 });

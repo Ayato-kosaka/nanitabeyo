@@ -147,7 +147,7 @@ export function RegisterForm({ chosen, onBack }: { chosen: Chosen; onBack: () =>
 						</>
 					)}
 				</FormStack>
-				<Section className="border-t border-line pt-5 !pb-0">
+				<Section>
 					<FormStack>
 						{organizations.length > 0 && (
 							<Field label={t("existing")}>

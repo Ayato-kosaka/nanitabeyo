@@ -5,6 +5,7 @@ import { test } from "../support/test";
 import { FLOWS } from "./flows";
 import { OUT } from "./out-dir";
 import { isPicked } from "./plan";
+import { useSampleData } from "./sample";
 import { Scene } from "./scene";
 
 const VIEWPORT = { pc: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
@@ -16,6 +17,7 @@ for (const flow of FLOWS.filter(isPicked)) {
 		test(`操作動画 / ${flow.title}（${flow.id}）`, async ({ page, guard }) => {
 			const work = join(OUT, "work", flow.id);
 			rmSync(work, { recursive: true, force: true });
+			useSampleData(page);
 			const play = await flow.open({ page, allow: guard.allow });
 			const scene = new Scene(page, flow.device, work);
 			await play(scene);

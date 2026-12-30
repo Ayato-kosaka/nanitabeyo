@@ -620,6 +620,10 @@ describe("動いた所を見せる", () => {
 		await store.requestSync();
 		await store.settled();
 		expect(store.moves.get()).toMatchObject([{ reservationId: row.id, from, to: [free], because: null }]);
+		// 続けて自分が動かしたら、前の移動の «どこから» を残さない
+		store.submit(assign(store.read(server.today()).state!.reservations[row.id]!, from[0]!), server.today());
+		await store.settled();
+		expect(store.moves.get()).toEqual([]);
 	});
 
 	it("切れている間に決めた卓が、つながったら埋まっていたら «どこからどこへ» を残す", async () => {

@@ -563,10 +563,7 @@ export const CHAPTERS: readonly Chapter[] = [
 			},
 			{
 				title: "レジの設定、データの取り込み",
-				routes: [
-					"/app/:storeId/settings/pos",
-					"/app/:storeId/settings/import",
-				],
+				routes: ["/app/:storeId/settings/pos", "/app/:storeId/settings/import"],
 				reason: NOT_FAKED,
 			},
 			{
@@ -626,8 +623,15 @@ export const CHAPTERS: readonly Chapter[] = [
 		],
 		omitted: [
 			{
-				title: "導入の申込み、投稿の募集の審査（一覧・詳細）、店舗へのお知らせ",
-				routes: ["/ops/leads", "/ops/ads", "/ops/ads/:campaignId", "/ops/announcements"],
+				title: "導入の申込み、投稿の募集の審査（一覧・詳細）、店舗へのお知らせ、掲載内容の審査、共有中の店舗の確認",
+				routes: [
+					"/ops/leads",
+					"/ops/ads",
+					"/ops/ads/:campaignId",
+					"/ops/announcements",
+					"/ops/contents",
+					"/ops/shared",
+				],
 				reason: NOT_FAKED,
 			},
 		],
@@ -700,9 +704,14 @@ export const CHAPTERS: readonly Chapter[] = [
 		omitted: [
 			{ title: "料金", routes: ["/pricing"], reason: "料金を準備中と表示する版のため。" },
 			{
-				title: "利用規約、プライバシーポリシー",
-				routes: ["/terms", "/privacy"],
+				title: "利用規約、プライバシーポリシー、特定商取引法に基づく表記",
+				routes: ["/terms", "/privacy", "/tokushoho"],
 				reason: "文章だけのページのため。",
+			},
+			{
+				title: "検索エンジン向けのファイル",
+				routes: ["/robots.txt", "/sitemap.xml"],
+				reason: "利用者が閲覧する画面ではないため。",
 			},
 		],
 	},

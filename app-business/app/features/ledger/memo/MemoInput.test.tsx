@@ -115,7 +115,7 @@ it("メモの内容を入力欄に反映し、確信の低い項目を確認す�
 	expect(pending).toHaveTextContent("19:30");
 	expect(pending).toHaveTextContent("午前・午後の記載がなく、営業時間に合わせました");
 	expect(current.booking.blockedReason).toBe("確認が必要な項目が1件あります");
-	expect(await current.booking.save()).toBeNull();
+	await current.booking.save();
 	expect(save).not.toHaveBeenCalled();
 
 	press("時刻を確認済みにする");
@@ -213,7 +213,7 @@ it("読み取った後に書き直したメモは、読み直すか、反映し�
 	expect(current.booking.blockedReason).toBeNull();
 	type("明日19時 6名 鈴木様");
 	expect(current.booking.blockedReason).toBe("メモの変更が入力欄に反映されていません");
-	expect(await current.booking.save()).toBeNull();
+	await current.booking.save();
 	expect(save).not.toHaveBeenCalled();
 	press("読み取って入力する");
 	expect(current.draft.partySize).toBe(6);
@@ -234,7 +234,8 @@ it("一度も読み取っていないメモがある間も登録できない。�
 	expect(current.booking.blockedReason).toBeNull();
 	type("明日19時 4名 えびアレルギー");
 	expect(current.booking.blockedReason).toBe("メモが入力欄に反映されていません");
-	expect(await current.booking.save()).toBeNull();
+	await current.booking.save();
+	expect(save).not.toHaveBeenCalled();
 	type("  ");
 	expect(current.booking.blockedReason).toBeNull();
 });
@@ -621,7 +622,8 @@ it("録音中・変換中・送信できていない録音がある間は、登�
 	expect(current.booking.blockedReason).toBe("録音の内容が入力欄に反映されていません");
 	press("録音を終了する");
 	await screen.findByText("録音を文字に変換しています");
-	expect(await current.booking.save()).toBeNull();
+	await current.booking.save();
+	expect(save).not.toHaveBeenCalled();
 	await act(async () => answer("明日の19時に4名"));
 	expect(current.booking.blockedReason).toBeNull();
 

@@ -156,7 +156,7 @@ const hoursOf = (kind: SetupKind): StoreHours => {
 		timeZone: "Asia/Tokyo",
 	};
 };
-const calendarOf = (kind: SetupKind, from: string, to: string): StoreCalendar => {
+export const calendarOf = (kind: SetupKind, from: string, to: string): StoreCalendar => {
 	const isFull = kind === "full";
 	const newYear = [7, 8, 9, 10].map((days) => addDays(TODAY, days));
 	const days: StoreCalendar["days"][number][] = [];

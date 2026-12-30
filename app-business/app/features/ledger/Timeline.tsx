@@ -25,6 +25,7 @@ import {
 	buildAxis,
 	buildLanes,
 	CARD_HEIGHT,
+	clockAt,
 	coversByHour,
 	HEAD_HEIGHT,
 	LABEL_WIDTH,
@@ -173,7 +174,7 @@ export function Timeline({ state, nowMs, slotWidth, onSpace, selectedId, onOpen,
 		},
 	});
 
-	const timeOf = useCallback((ms: number) => formatMinute(minuteAt(axis, ms)), [axis]);
+	const timeOf = useCallback((ms: number) => clockAt(axis, ms), [axis]);
 	const liftedId = drag?.reservation.id ?? null;
 	const target = drag?.target ?? null;
 	const lifted = drag?.reservation ?? null;
@@ -543,7 +544,7 @@ function NowMark({ axis, nowMs }: { axis: Axis; nowMs: number | null }) {
 			data-testid="now-mark"
 			className="absolute bottom-0 z-2 -translate-x-1/2 rounded-t-s bg-now px-1.5 text-sub leading-[17px] font-bold text-now-ink"
 			style={{ left: LABEL_WIDTH + xOf(axis, nowMs) }}>
-			{formatMinute(Math.floor(minuteAt(axis, nowMs)))}
+			{clockAt(axis, nowMs)}
 		</span>
 	);
 }

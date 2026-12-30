@@ -33,7 +33,10 @@ export default function LoginScreen() {
 	const session = useSession();
 	const navigate = useNavigate();
 	const [params, setParams] = useSearchParams();
-	const isSignUp = params.get("mode") === "signup";
+	// 事前に作った HTML には URL の ?mode が入っていない。読めるようになってから、登録の表示に切り替える
+	const [isMounted, setIsMounted] = useState(false);
+	useEffect(() => setIsMounted(true), []);
+	const isSignUp = isMounted && params.get("mode") === "signup";
 	const next = resolveNextPath(params.get("next"), isSignUp ? "/app/start" : "/app");
 	const [step, setStep] = useState<Step>("password");
 	const [email, setEmail] = useState("");
@@ -42,9 +45,6 @@ export default function LoginScreen() {
 	const [code, setCode] = useState("");
 	const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
 	const [isBusy, setIsBusy] = useState(false);
-	// 事前に作った HTML には URL の ?mode が入っていない。読めるようになってから題を出し分ける
-	const [isMounted, setIsMounted] = useState(false);
-	useEffect(() => setIsMounted(true), []);
 
 	if (isMounted && session.status === "signed_in" && !session.needsReauth) return <Navigate to={next} replace />;
 
@@ -255,16 +255,14 @@ export default function LoginScreen() {
 	}
 
 	return (
-		<AuthFrame
-			title={isMounted && isSignUp ? t("signUpTitle") : t("signInTitle")}
-			lead={isMounted && isSignUp ? t("signUpLead") : undefined}>
+		<AuthFrame title={isSignUp ? t("signUpTitle") : t("signInTitle")} lead={isSignUp ? t("signUpLead") : undefined}>
 			{revokedNotice}
 			{body}
 			{env.isDevToolsEnabled && !hasSupabase && <DevTokenForm />}
 			<div className="flex flex-col items-start border-t border-line pt-3">
 				{hasSupabase && (
 					<button type="button" className={textLink} onClick={switchMode}>
-						{isMounted && isSignUp ? t("toSignIn") : t("toSignUp")}
+						{isSignUp ? t("toSignIn") : t("toSignUp")}
 					</button>
 				)}
 				<button type="button" className={textLink} onClick={() => goTo("device")}>

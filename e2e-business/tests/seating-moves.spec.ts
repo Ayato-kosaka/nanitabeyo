@@ -46,10 +46,10 @@ async function openForm(
 	await ledger.open();
 	const isPhone = page.viewportSize()!.width < 768;
 	await page
-		.getByRole(isPhone ? "link" : "button", { name: "予約を登録する" })
+		.getByRole(isPhone ? "link" : "button", { name: isPhone ? "予約登録" : "予約を登録する" })
 		.first()
 		.click();
-	const form = page.getByRole("dialog", { name: "予約を登録する" });
+	const form = page.getByRole("dialog", { name: "予約の登録" });
 	await form.getByRole("button", { name: `${partySize}名`, exact: true }).click();
 	await form.getByRole("button", { name: new RegExp(`^${clock(minute)} `) }).click();
 	return form;
@@ -310,7 +310,7 @@ test("通信の切断が長く、席の移動が行われなかった場合は�
 	store.elapse(60_000);
 	store.isCut = false;
 	const strip = page.getByTestId("returned-strip");
-	await expect(strip).toContainText("席を確保できなかった予約が 1件 あります", { timeout: 40_000 });
+	await expect(strip).toContainText("配席できなかった予約が 1件 あります", { timeout: 40_000 });
 	await expect(created(page)).toHaveCount(0);
 	await strip.getByRole("button", { name: "確認する" }).click();
 	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
@@ -464,7 +464,10 @@ test("お断りを記録した後、同じ画面で別の時刻に登録する�
 test("日報からお断りの記録を 1 件ずつ確認し、誤って記録したものを取り消せる（#2303）", async ({ page, guard }) => {
 	const store = await openStore(page);
 	await page.goto(`${store.root}/reports/day`);
-	const figure = page.locator("dl > div").filter({ has: page.getByText("満席によるお断り", { exact: true }) });
+	// 印刷用の紙面にも同じ項目があるため、画面に表示しているほうを確認する
+	const figure = page
+		.locator("dl > div")
+		.filter({ has: page.getByText("満席によるお断り", { exact: true }), visible: true });
 	await expect(figure).toContainText("6組");
 	await expect(figure).toContainText("ほかに、営業時間外など満席以外の理由によるお断りが 1組あります");
 	await figure.getByRole("button", { name: "お断りの記録を確認する" }).click();
@@ -523,8 +526,8 @@ test("前の配席に戻せない予約では、重なる予約を開いて変�
 	await expect(form).toBeHidden();
 	await page.goto(`${store.root}/seating`);
 	const moved = nameOf(found, found.proposal.moves[0]!.reservationId);
-	await page.getByRole("button", { name: `${moved} 様 を前の配席に戻す` }).click({ timeout: 20_000 });
-	const toast = page.getByTestId("toast").filter({ hasText: "前の配席に戻せませんでした" });
+	await page.getByRole("button", { name: `${moved} 様 を変更前の配席に戻す` }).click({ timeout: 20_000 });
+	const toast = page.getByTestId("toast").filter({ hasText: "変更前の配席に戻せませんでした" });
 	await expect(toast).toContainText("久遠寺 透子様");
 	await inspect(page, "revert-taken");
 	await toast.getByRole("button", { name: "重なる予約を開く" }).click();
@@ -535,7 +538,7 @@ test("見本の台帳でも、配席の確定・席を移す登録・お断り�
 	await page.goto("/app/demo/seating");
 	await page.getByRole("button", { name: "この配席で確定する" }).click({ timeout: 20_000 });
 	const ask = page.getByRole("alertdialog");
-	if (await ask.isVisible().catch(() => false)) await ask.getByRole("button", { name: "残したまま確定する" }).click();
+	if (await ask.isVisible().catch(() => false)) await ask.getByRole("button", { name: "未配席のまま確定する" }).click();
 	await expect(page.getByText("確認後に変更された予約はありません")).toBeVisible();
 
 	await page.goto("/app/demo/reservations/new");
@@ -578,7 +581,8 @@ test("見本の台帳でも、配席の確定・席を移す登録・お断り�
 test("日報と予約の分析に、お断りした組数と席を移して受けた予約の件数を示す", async ({ page }) => {
 	const store = await openStore(page);
 	await page.goto(`${store.root}/reports/day`);
-	const figure = (label: string) => page.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) });
+	const figure = (label: string) =>
+		page.locator("dl > div").filter({ has: page.getByText(label, { exact: true }), visible: true });
 	await expect(figure("満席によるお断り")).toContainText("6組");
 	await expect(figure("席を移して受けた予約")).toContainText("4組");
 	await expect(figure("席を移して受けた予約")).toContainText("このうち 1組は、配席の確定後にスタッフが確認して");
@@ -595,12 +599,12 @@ test("日報と予約の分析に、お断りした組数と席を移して受�
 	await page.goto(`${store.root}/analytics/reservations`);
 	const declined = page.getByTestId("trend-declined");
 	const moved = page.getByTestId("trend-moved");
-	await expect(declined).toContainText("前の期間より");
+	await expect(declined).toContainText("前期間");
 	await expect(moved).toContainText("24組");
-	await expect(moved).toContainText("前の期間より");
+	await expect(moved).toContainText("前期間");
 	await expect(moved).toContainText("このうち 7組は");
 	await moved.scrollIntoViewIfNeeded();
-	const plot = declined.getByRole("img");
+	const plot = declined.getByRole("group", { name: /の推移/ });
 	await expect(plot).toHaveAccessibleName(/満席によるお断りの推移。合計は \d+組。/);
 	await plot.focus();
 	await page.keyboard.press("ArrowRight");
@@ -613,7 +617,8 @@ test("日報と予約の分析に、お断りした組数と席を移して受�
 		const [from, to] = [url.searchParams.get("from"), url.searchParams.get("to")];
 		return url.pathname.endsWith("/analytics/reservations") && !!from && !!to && daysIn({ from, to }) === 91;
 	});
-	await page.getByRole("radio", { name: "直近 13 週間" }).click();
+	await page.getByRole("button", { name: /直近4週間/ }).click();
+	await page.getByRole("button", { name: /直近13週間/ }).click();
 	await asked;
 	await expect(plot).toBeVisible();
 });

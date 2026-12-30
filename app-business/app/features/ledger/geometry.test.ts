@@ -5,6 +5,7 @@ import { findMovable, findRoom } from "../../offline/demo/testing";
 import {
 	buildAxis,
 	buildLanes,
+	clockAt,
 	coversByHour,
 	laneAt,
 	laneTops,
@@ -85,6 +86,12 @@ describe("時刻と位置", () => {
 			expect(start % 60).toBe(0);
 			expect(start).toBeLessThanOrEqual(minuteAt(axis, at(minute)));
 		}
+	});
+
+	it("着席の時刻に、秒とミリ秒を表示しない", () => {
+		const axis = buildAxis(state, 24);
+		const at = axis.zeroMs + (19 * 60 + 10) * 60_000;
+		expect([at, at + 3_791.2, at + 59_999].map((ms) => clockAt(axis, ms))).toEqual(["19:10", "19:10", "19:10"]);
 	});
 
 	it("時間帯ごとの人数に、仮予約とキャンセルを含めない", () => {

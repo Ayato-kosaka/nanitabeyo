@@ -197,6 +197,8 @@ export class FakeDishes {
 		candidates: [guestPost(2), guestPost(3)],
 	};
 	reading: MenuReading = READING;
+	/** n 番目に送信された写真の表示。操作動画では、送信した写真と同じものを返す */
+	pictureOf = pictureOf;
 	private deleted: MenuItem[] = [];
 	private uploads = 0;
 
@@ -218,7 +220,8 @@ export class FakeDishes {
 		return input.map((one, index) => {
 			if ("id" in one) return known.find(({ id }) => id === one.id)!;
 			const video = "videoPath" in one ? { status: "processing" as const, durationMs: null } : undefined;
-			return mediaOf(500 + this.uploads * 10 + index, video);
+			const url = this.pictureOf(Number(one.uploadPath.split("-").at(-1)));
+			return { ...mediaOf(500 + this.uploads * 10 + index, video), thumbnailUrl: url, imageUrl: url };
 		});
 	}
 	private apply(item: MenuItem, { isDeleted: _, media, dishCategoryId, ...set }: MenuItemChange): MenuItem {
@@ -341,7 +344,7 @@ export class FakeDishes {
 				this.uploads += 1;
 				return ok({
 					uploadPath: `photo-${this.uploads}`,
-					previewUrl: pictureOf(this.uploads),
+					previewUrl: this.pictureOf(this.uploads),
 					width: 1080,
 					height: 1920,
 					warnings: [],

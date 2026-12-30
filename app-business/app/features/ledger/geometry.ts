@@ -1,6 +1,6 @@
 import { isBooked } from "@shared/domain/ledger/calendar";
 import type { LedgerState, LedgerTable, Reservation, SeatAssignment, TableBlock } from "@shared/domain/ledger/types";
-import { toInstant } from "@shared/domain/serviceDate";
+import { formatMinute, toInstant } from "@shared/domain/serviceDate";
 
 /**
  * #2197 タイムラインの位置の計算。画面（React）から切り離して、数字だけで確かめられるようにする。
@@ -60,6 +60,8 @@ export function buildAxis(state: LedgerState, slotWidth: number): Axis {
 export const isOnTimeline = (row: Reservation) => row.status !== "cancelled" && row.status !== "deleted";
 
 export const minuteAt = (axis: Axis, ms: number) => (ms - axis.zeroMs) / MINUTE;
+/** 時刻の文字。着席の記録には秒とミリ秒があるので、分に切り捨てる */
+export const clockAt = (axis: Axis, ms: number) => formatMinute(Math.floor(minuteAt(axis, ms)));
 export const xOfMinute = (axis: Axis, minute: number) => ((minute - axis.startMinute) / SLOT_MINUTES) * axis.slotWidth;
 export const xOf = (axis: Axis, ms: number) => xOfMinute(axis, minuteAt(axis, ms));
 export const axisWidth = (axis: Axis) => xOfMinute(axis, axis.endMinute);

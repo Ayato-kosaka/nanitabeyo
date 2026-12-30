@@ -676,6 +676,11 @@ export class LedgerStore {
 			});
 		}
 		if (this.pressing !== null) this.lastPressed = this.pressing;
+		// 押した人が動かした予約に、前の移動の «どこから» を残すと、いまの卓から移ったように見える
+		if (own && !sameTables(tableIdsOf(before, own), tableIdsOf(after, own)))
+			this.moves.set((moves) =>
+				moves.some((move) => move.reservationId === own) ? moves.filter((move) => move.reservationId !== own) : moves,
+			);
 		if (found.length === 0) return;
 		const ids = new Set(found.map((move) => move.reservationId));
 		this.moves.set((moves) => [...moves.filter((move) => !ids.has(move.reservationId)), ...found]);

@@ -179,9 +179,7 @@ test("ほかの人が先に直していたら、黙って上書きせず、ど�
 	expect(sent[0]).toMatchObject({ method: "PUT", body: { revision: "r1" } });
 });
 
-test("満席時の短い滞在時間と、配席を確定する時刻を設定すると、業務への影響を示して保存する", async ({
-	page,
-}, info) => {
+test("満席時の短い滞在時間と、配席を確定する時刻を設定すると、業務への影響を示して保存する", async ({ page }, info) => {
 	const { sent } = await openSetup(page, {});
 	await page.goto(`${store}/settings/reception`);
 	const second = page.getByRole("combobox", { name: "2行目の満席時の滞在" });
