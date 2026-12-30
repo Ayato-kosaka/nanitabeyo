@@ -88,7 +88,7 @@ export const DishRow = memo(function DishRow({
 			{canEdit && (
 				<label
 					className={cx(
-						"relative z-1 row-span-2 flex items-center justify-center after:absolute after:-inset-2.5 @min-[840px]:row-span-1",
+						"relative z-1 row-span-2 -mx-2 -my-3 flex size-tap items-center justify-center @min-[840px]:row-span-1",
 						!isSelecting && "hidden @min-[840px]:flex",
 					)}>
 					<input

@@ -6,6 +6,7 @@ import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMinute } from "../../lib/time";
 import type { menuMessages } from "./messages";
+import { slotChoiceOf } from "./slots";
 
 export const money = (amount: number, currency = "JPY") => formatMoney(amount, currency, getLocale());
 
@@ -25,8 +26,7 @@ export const matchesSearch = (item: MenuItem, key: string) =>
 
 type T = Translate<keyof (typeof menuMessages)["ja"]>;
 /** 提供の時間帯。指定の無い料理は終日 */
-export const slotsText = (slots: readonly ServingSlot[], t: T) =>
-	slots.length === 0 ? t("slot_all") : slots.map((slot) => t(`slot_${slot}`)).join("・");
+export const slotsText = (slots: readonly ServingSlot[], t: T) => t(`slot_${slotChoiceOf(slots)}`);
 export const serveTimeText = (
 	{ serveFromMinute: from, serveUntilMinute: until }: Pick<MenuItem, "serveFromMinute" | "serveUntilMinute">,
 	t: T,

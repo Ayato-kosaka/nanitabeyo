@@ -1,18 +1,11 @@
-import type { ServingSlot } from "@shared/domain/menu";
 import { useT } from "../../../lib/i18n";
 import { ChipGroup, RadioList } from "../../../ui";
+import { menuMessages } from "../messages";
 import { Panel } from "../Panel";
-import type { DraftRow } from "./draft";
+import { SLOT_CHOICES, SLOT_KEYS, slotChoiceOf } from "../slots";
 import { readingMessages } from "./messages";
 import type { Reading } from "./useReading";
 
-const SLOTS = { all: [], lunch: ["lunch"], dinner: ["dinner"] } as const satisfies Record<
-	string,
-	readonly ServingSlot[]
->;
-type SlotKey = keyof typeof SLOTS;
-const slotKeyOf = (row: DraftRow): SlotKey | null =>
-	row.servingSlots.length === 0 ? "all" : row.servingSlots.length === 1 ? row.servingSlots[0] : null;
 /** 全件が同じ値の場合だけ、選択済みとして表示する */
 const same = <T,>(values: readonly (T | null)[]): T | null =>
 	values.every((value) => value === values[0]) ? (values[0] ?? null) : null;
@@ -28,6 +21,7 @@ export function RegisterSettings({
 	onPublishingChange: (isPublishing: boolean) => void;
 }) {
 	const t = useT(readingMessages);
+	const common = useT(menuMessages);
 	const { rows, setRows } = reading;
 	const decided = rows.filter(({ category }) => category !== null).length;
 	return (
@@ -52,9 +46,9 @@ export function RegisterSettings({
 							<h3 className="text-body font-semibold">{t("slots")}</h3>
 							<ChipGroup
 								label={t("slots")}
-								options={(Object.keys(SLOTS) as SlotKey[]).map((key) => ({ value: key, label: t(`slot_${key}`) }))}
-								value={same(rows.map(slotKeyOf))}
-								onChange={(key) => setRows((all) => all.map((row) => ({ ...row, servingSlots: SLOTS[key] })))}
+								options={SLOT_KEYS.map((key) => ({ value: key, label: common(`slot_${key}`) }))}
+								value={same(rows.map((row) => slotChoiceOf(row.servingSlots)))}
+								onChange={(key) => setRows((all) => all.map((row) => ({ ...row, servingSlots: SLOT_CHOICES[key] })))}
 							/>
 						</div>
 					</div>

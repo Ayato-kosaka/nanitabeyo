@@ -8,8 +8,7 @@ import { FILTERS, MAIN_FILTERS, MORE_FILTERS, type Filter } from "./catalog";
 import { listMessages } from "./listMessages";
 import { LINK_BORDER, LINK_TEXT, LINK_TINT } from "./tone";
 
-const CHIP =
-	"inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-m border px-2.5 text-note whitespace-nowrap pointer-coarse:min-h-tap";
+const CHIP = "inline-flex min-h-tap shrink-0 items-center gap-1.5 rounded-m border px-2.5 text-note whitespace-nowrap";
 const chip = (isOn: boolean) =>
 	cx(
 		CHIP,
@@ -45,7 +44,13 @@ export function ListFilters({
 	return (
 		<div className="flex flex-col gap-2.5 border-b border-line px-[18px] py-3 max-md:px-4">
 			<div className="flex items-center gap-2">
-				<SearchField label={t("search")} value={text} onChange={onText} className="min-w-0 flex-1 max-w-[420px]" />
+				<SearchField
+					label={t("search")}
+					placeholder={t("searchHint")}
+					value={text}
+					onChange={onText}
+					className="min-w-0 flex-1 max-w-[420px]"
+				/>
 				{action}
 			</div>
 			<div

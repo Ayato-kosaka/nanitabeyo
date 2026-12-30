@@ -62,7 +62,7 @@ export const SCREENS: readonly Screen[] = [
 		see: {
 			empty: /登録している料理はありません/,
 			one: /刺身の盛り合わせ/,
-			many: /300品/,
+			many: /^262品/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
 			offline: OFFLINE,

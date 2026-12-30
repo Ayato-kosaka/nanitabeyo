@@ -1,5 +1,5 @@
 import type { MenuItemChange } from "@shared/contracts/menus";
-import { MENU_LABELS, SERVING_SLOTS, STOCK_STATES, type MenuItem, type MenuSection } from "@shared/domain/menu";
+import { MENU_LABELS, STOCK_STATES, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { ChevronUp, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
@@ -10,6 +10,7 @@ import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
 import { PeriodDialog } from "./PeriodDialog";
 import { PriceChangeDialog } from "./PriceChangeDialog";
+import { SLOT_CHOICES, SLOT_KEYS } from "./slots";
 
 /** 選択した料理の一括の操作。どの操作も、直後の «元に戻す» で変更前の状態に戻せる */
 export function BulkBar({
@@ -117,10 +118,10 @@ export function BulkBar({
 						groups={[
 							{
 								heading: t("bulkSlots"),
-								items: (["all", ...SERVING_SLOTS] as const).map((slot) => ({
+								items: SLOT_KEYS.map((slot) => ({
 									key: slot,
 									label: common(`slot_${slot}`),
-									onSelect: () => apply(() => ({ servingSlots: slot === "all" ? [] : [slot] })),
+									onSelect: () => apply(() => ({ servingSlots: [...SLOT_CHOICES[slot]] })),
 								})),
 							},
 							{

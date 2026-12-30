@@ -200,7 +200,7 @@ test.describe("料理の一覧", () => {
 	test("検索・条件・並び順は URL に残り、料理を編集して戻っても維持する", async ({ page }) => {
 		const { go } = await openShop(page, 40);
 		await go("/menus");
-		await page.getByRole("searchbox").or(page.getByLabel("料理名・料理の種類で検索")).first().fill("唐揚げ");
+		await page.getByRole("searchbox").or(page.getByLabel("料理名・種類で検索")).first().fill("唐揚げ");
 		await expect(page.getByText("4品を表示")).toBeVisible();
 		await page.getByRole("button", { name: "鶏の唐揚げを編集する" }).click();
 		await expect(nameField(page)).toHaveValue("鶏の唐揚げ");
@@ -213,10 +213,17 @@ test.describe("料理の一覧", () => {
 		await go("/menus");
 		await expect(page.getByRole("button", { name: "鶏の唐揚げを本日売り切れにする" })).toBeVisible();
 		await expect(page.getByRole("button", { name: "料理を登録する" })).toHaveCount(0);
-		await expectTidy(page);
-		await expectAccessible(page);
 		await expect(page.getByRole("button", { name: /を編集する$/ })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "選択する", exact: true })).toHaveCount(0);
+	});
+
+	test("料理を変更する権限が無い場合は、内容と売り切れの切り替えだけを表示する", async ({ page }) => {
+		const { go } = await openShop(page, 12, { permissions: ["menu:sold_out", "reservation:read"] });
+		await go("/menus");
+		await expect(page.getByText("鶏の唐揚げ").filter({ visible: true }).first()).toBeVisible();
+		await expect(page.getByRole("button", { name: /を編集する$|^料理を登録する$|^まとめて登録する$/ })).toHaveCount(0);
+		await expectTidy(page);
+		await expectAccessible(page);
 	});
 });
 

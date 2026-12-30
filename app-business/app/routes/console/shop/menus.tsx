@@ -271,9 +271,9 @@ function Dishes({ catalog }: { catalog: MenuCatalog }) {
 									items.length > 1 && (
 										<Button
 											className="shrink-0 @min-[840px]:hidden"
-											aria-pressed={isSelecting}
+											aria-label={isSelecting ? t("selectNone") : undefined}
 											onClick={() => (isSelecting ? clearSelection() : setIsSelecting(true))}>
-											{t(isSelecting ? "selectNone" : "select")}
+											{t(isSelecting ? "selectOff" : "select")}
 										</Button>
 									)
 								}
@@ -407,11 +407,7 @@ function SelectAll({
 	const isAll = count === items.length;
 	return (
 		<label
-			className={cx(
-				"relative flex items-center",
-				!isLabelShown && "justify-center after:absolute after:-inset-2.5",
-				className,
-			)}>
+			className={cx("relative flex items-center", !isLabelShown && "-mx-2 -my-3 size-tap justify-center", className)}>
 			<input
 				type="checkbox"
 				aria-label={label}
@@ -420,7 +416,7 @@ function SelectAll({
 					if (input) input.indeterminate = count > 0 && !isAll;
 				}}
 				onChange={() => onSelect(items, !isAll)}
-				className={cx("size-5 shrink-0", LINK_ACCENT)}
+				className={cx("size-5 shrink-0", isLabelShown && "ml-1", LINK_ACCENT)}
 			/>
 			{isLabelShown && <span className="text-body">{label}</span>}
 		</label>
@@ -459,7 +455,7 @@ function GroupHeader({
 					items={items}
 					selected={selected}
 					onSelect={onSelect}
-					className={cx("w-7 shrink-0", !isSelecting && "hidden @min-[840px]:flex")}
+					className={cx("shrink-0", !isSelecting && "hidden @min-[840px]:flex")}
 				/>
 			)}
 			<h2 className="flex min-w-0 flex-1 items-baseline gap-2 py-2 text-body font-bold">

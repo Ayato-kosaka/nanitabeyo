@@ -1,5 +1,5 @@
 import { ALLERGEN_WORDS } from "@shared/domain/import/allergens";
-import { MENU_LABELS, SERVING_SLOTS, STOCK_STATES, type MenuItem, type MenuSection } from "@shared/domain/menu";
+import { MENU_LABELS, STOCK_STATES, type MenuItem, type MenuSection } from "@shared/domain/menu";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../../lib/i18n";
@@ -14,12 +14,11 @@ import { OptionsField } from "./OptionsField";
 import { PANEL } from "./Panel";
 import { PeriodField } from "./PeriodField";
 import { ServeTimeField } from "./ServeTimeField";
+import { SLOT_CHOICES, SLOT_KEYS, slotChoiceOf } from "./slots";
 import { money, periodText, serveTimeText, slotsText } from "./text";
 import { TranslationsField } from "./TranslationsField";
 
 const NO_SECTION = "none";
-/** すべての時間帯を選択した状態は «終日» と同じ */
-const toSlots = (value: ItemDraft["servingSlots"]) => (value.length === SERVING_SLOTS.length ? [] : value);
 
 /** 詳しく設定する。登録に必須でない項目を閉じておき、設定済みの内容を見出しの下に表示する */
 export function DishDetails({
@@ -93,9 +92,9 @@ export function DishDetails({
 					<Labelled label={t("slots")}>
 						<ChipGroup
 							label={t("slots")}
-							options={(["all", ...SERVING_SLOTS] as const).map((value) => ({ value, label: t(`slot_${value}`) }))}
-							value={draft.servingSlots.length === 1 ? draft.servingSlots[0] : "all"}
-							onChange={(slot) => onChange({ servingSlots: slot === "all" ? [] : toSlots([slot]) })}
+							options={SLOT_KEYS.map((value) => ({ value, label: t(`slot_${value}`) }))}
+							value={slotChoiceOf(draft.servingSlots)}
+							onChange={(slot) => onChange({ servingSlots: SLOT_CHOICES[slot] })}
 						/>
 					</Labelled>
 				</div>

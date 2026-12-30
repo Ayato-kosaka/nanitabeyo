@@ -27,10 +27,14 @@ import { guestDishOf, priceText } from "./guestView";
 import type { DraftMedia, ItemDraft } from "./itemDraft";
 import { menuMessages } from "./messages";
 import { Panel } from "./Panel";
+import { slotChoiceOf } from "./slots";
 import { money } from "./text";
 
 /** 写真の上の文字。写真を暗くせず、文字の影だけで読めるようにする（一般向けの一覧と同じ） */
 const ON_PHOTO = "text-on-fill [text-shadow:0_0_2px_var(--scrim),0_1px_5px_var(--scrim)]";
+/** 管理画面が暗い配色のときも、見本の中は一般向けの画面と同じ配色にする（変えないと写真の上の文字が黒になる） */
+const GUEST_COLORS =
+	"[--ink-2:#374151] [--ink:#111827] [--on-fill:#ffffff] [--scrim:rgba(17,24,39,0.5)] [--surface:#ffffff]"; // design-ok: 一般向けアプリの配色
 const OFFICIAL = "bg-[#2e4ec4] text-on-fill"; // design-ok: 一般向けアプリの «公式» の色
 
 /**
@@ -150,9 +154,9 @@ function Official() {
 function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }) {
 	const t = useT(menuMessages);
 	const [cover] = media;
-	const slot = dish.servingSlots.length === 1 ? dish.servingSlots[0] : null;
+	const slot = slotChoiceOf(dish.servingSlots);
 	return (
-		<div className="@container relative aspect-9/16 overflow-hidden rounded-s bg-surface-3">
+		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-s bg-surface-3")}>
 			<Picture media={cover} />
 			<div className={cx(ON_PHOTO, "absolute inset-0 flex flex-col justify-between p-[6cqw] text-[length:10.5cqw]")}>
 				<div className="flex items-start justify-between text-[length:9cqw] leading-none">
@@ -170,7 +174,7 @@ function Card({ dish, media }: { dish: GuestDish; media: readonly DraftMedia[] }
 				<div className="flex flex-col leading-snug font-bold">
 					<span className="line-clamp-2 [overflow-wrap:anywhere]">{dish.name || t("previewName")}</span>
 					<span className="flex flex-wrap items-center gap-x-[0.4em] tabular-nums">
-						{slot && (
+						{slot !== "all" && (
 							<span className="rounded-s bg-surface px-[0.4em] text-[length:9cqw] text-ink [text-shadow:none]">
 								{t(`slot_${slot}`)}
 							</span>
@@ -234,7 +238,7 @@ function Player({
 	}
 	const videoUrl = current.video?.source?.url;
 	return (
-		<div className="@container relative aspect-9/16 overflow-hidden rounded-m bg-surface-3">
+		<div className={cx(GUEST_COLORS, "@container relative aspect-9/16 overflow-hidden rounded-m bg-surface-3")}>
 			<Picture media={current} />
 			{videoUrl && (
 				<video

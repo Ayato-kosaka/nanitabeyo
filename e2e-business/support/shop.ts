@@ -1,5 +1,6 @@
 import type { BillingOverview } from "@shared/contracts/billing";
 import type { CourseList, StoreCourse } from "@shared/contracts/courses";
+import type { ItemPosts } from "@shared/contracts/menus";
 import type { PhotoList, StorePhoto } from "@shared/contracts/storeMedia";
 import type { NewsList } from "@shared/contracts/storeNews";
 import type { GuestPostPage, VideoList } from "@shared/contracts/storeVideos";
@@ -205,6 +206,9 @@ export const billingOf = (storeId: string): BillingOverview => ({
 
 export function shopData(kind: string, path: string): unknown {
 	const size = (many: number) => (kind === "empty" ? 0 : kind === "one" ? 1 : many);
+	if (/^\/menu-items\/[^/]+\/posts$/.test(path)) {
+		return { linked: [], candidates: { items: [], nextCursor: null } } satisfies ItemPosts;
+	}
 	switch (path) {
 		case "/menu-items":
 			return catalogOf(size(300));
