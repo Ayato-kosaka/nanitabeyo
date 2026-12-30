@@ -15,9 +15,11 @@ const TABS = ["texts", "sending", "broadcast", "log"] as const;
 /** お客様への文面: 文を直す・送り方を決める・送った記録を見る */
 export function MessagingView() {
 	const t = useT(messagingMessages);
-	const { store } = useStore();
+	const { store, isDemo } = useStore();
 	const [params] = useSearchParams();
-	const tab = TABS.find((name) => name === params.get("show")) ?? "texts";
+	// デモの見本には、一斉送信の下書きと送信先の人数が無い
+	const tabs = isDemo ? TABS.filter((name) => name !== "broadcast") : TABS;
+	const tab = tabs.find((name) => name === params.get("show")) ?? "texts";
 	const root = `/app/${store.id}/settings/messages`;
 	const query = useRead<MessageSettings>("messages", "/messages/templates");
 	const settings = query.data;
@@ -29,7 +31,7 @@ export function MessagingView() {
 			toolbar={
 				<LinkTabs
 					label={t("tabs")}
-					items={TABS.map((name) => ({
+					items={tabs.map((name) => ({
 						to: name === "texts" ? root : `${root}?show=${name}`,
 						label: t(name),
 						isActive: name === tab,

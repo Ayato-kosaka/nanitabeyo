@@ -53,6 +53,8 @@ export type Screen = {
 	worksOffline?: boolean;
 	/** 店の共用端末（番号で切り替える）でも出す。お金・会社・書き出しは出さない */
 	isOnSharedDevice?: boolean;
+	/** デモ（共用端末と同じ範囲の画面だけを出す）でも、URL から開ける。左の移動とタブには出さない */
+	isOpenInDemo?: boolean;
 	/** section の画面の上のタブに出さない（詳細・作成など、ほかの画面から開くもの） */
 	isHiddenFromTabs?: boolean;
 	/** 画面の外枠（section のタブ）を自分で描く */
@@ -253,7 +255,14 @@ export const SCREENS: readonly Screen[] = [
 		permission: "booking_settings:write",
 	},
 	{ ...store, path: "settings/floor", section: "settings", label: "floorEdit", permission: "floor:write" },
-	{ ...store, path: "settings/messages", section: "settings", label: "messages", permission: "message_template:write" },
+	{
+		...store,
+		path: "settings/messages",
+		section: "settings",
+		label: "messages",
+		permission: "message_template:write",
+		isOpenInDemo: true,
+	},
 	{
 		...store,
 		path: "settings/notifications",
@@ -331,6 +340,10 @@ export type Access = {
 /** 許可していない機能の画面か。直リンクで開いても «ページが見つかりません» にする */
 export const isClosedFeature = (screen: Screen, { features }: Pick<Access, "features">) =>
 	screen.feature !== undefined && !features?.includes(screen.feature);
+
+/** この端末では開けない画面か。直リンクで開いたときの判定に使う */
+export const isClosedOnDevice = (screen: Screen, { isSharedDevice, isDemo }: Access) =>
+	isSharedDevice && !screen.isOnSharedDevice && !(isDemo && screen.isOpenInDemo);
 
 export function isVisible(screen: Screen, access: Access): boolean {
 	if (access.isSharedDevice && !screen.isOnSharedDevice) return false;

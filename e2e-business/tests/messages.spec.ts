@@ -126,6 +126,10 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await failed.getByRole("link", { name: "予約を開く" }).click();
 	const section = sectionOf(page);
 	await expect(section).toContainText("「来店前の確認」の通知がお客様に未達です");
+	// 未達の理由は、送信方法と合うものを表示する
+	const sent = page.getByTestId("reservation-messages").getByRole("listitem").first();
+	await expect(sent).toContainText(/メール .*@example\.com/);
+	await expect(sent).toContainText("宛先が見つかりません");
 	await inspect(page, info.project.name, "demo-reservation-messages");
 	await section.getByRole("button", { name: "宛先を修正して再送信する" }).click();
 	const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
@@ -144,4 +148,8 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await page.getByLabel("テスト送信の宛先").fill("090-0000-0009");
 	await page.getByRole("button", { name: "テスト送信する" }).first().click();
 	await expect(page.getByText("+819000000009への送信を記録しました")).toBeVisible();
+	await inspect(page, info.project.name, "demo-messages");
+	await page.getByRole("link", { name: "送信履歴" }).click();
+	await expect(page.getByRole("button", { name: /^来店前の確認/ }).first()).toBeVisible();
+	await inspect(page, info.project.name, "demo-messages-log");
 });

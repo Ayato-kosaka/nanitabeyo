@@ -3,6 +3,7 @@ import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { decide } from "@shared/domain/ledger/decide";
 import { reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
 import type { InboxItem, LedgerActor, LedgerState } from "@shared/domain/ledger/types";
+import { chooseChannel } from "@shared/domain/messaging/contact";
 import { toInstant, toServiceTime } from "@shared/domain/serviceDate";
 
 /**
@@ -90,11 +91,17 @@ function withReplies(state: LedgerState): LedgerState {
 	}
 	const failed = reminded[1];
 	if (!failed) return { ...state, reservations };
+	// 「圏外」は SMS だけの理由。メールで送信した予約では、メールの不達の理由にする
+	const sentBy = chooseChannel({ email: failed.guestEmail, phoneE164: failed.guestPhoneE164 })?.channel;
 	const item: InboxItem = {
 		id: `demo-message:${failed.id}`,
 		kind: "delivery_failed",
 		reservationId: failed.id,
-		payload: { code: "call_guest", messageKind: "reminder", reason: "unreachable" },
+		payload: {
+			code: "call_guest",
+			messageKind: "reminder",
+			reason: sentBy === "email" ? "address_unknown" : "unreachable",
+		},
 		status: "open",
 		handledBy: null,
 		handledName: null,

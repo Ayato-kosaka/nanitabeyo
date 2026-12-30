@@ -2,7 +2,7 @@ import { DEFAULT_ROLE_PERMISSIONS, type BusinessRole } from "@shared/domain/perm
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { describe, expect, it } from "vitest";
 import routes from "../routes";
-import { SCREENS, findScreen, tabsOf, visibleSections, type Access } from "./screens";
+import { SCREENS, findScreen, isClosedOnDevice, tabsOf, visibleSections, type Access } from "./screens";
 
 const flatten = (entries: readonly RouteConfigEntry[], base = ""): string[] =>
 	entries.flatMap((entry) => {
@@ -47,6 +47,13 @@ describe("権限で出し分ける", () => {
 		const access = accessOf("owner", true);
 		expect(visibleSections(access).map(({ section }) => section.key)).not.toContain("org");
 		expect(tabsOf("insights", access).map((screen) => screen.path)).not.toContain("exports");
+	});
+	it("お客様への通知文は、デモでは開ける。店の共用端末では、店長でも開けない", () => {
+		const screen = findScreen("/app/demo/settings/messages")!;
+		const device = accessOf("manager", true);
+		expect(isClosedOnDevice(screen, { ...device, isDemo: true })).toBe(false);
+		expect(isClosedOnDevice(screen, device)).toBe(true);
+		expect(isClosedOnDevice(findScreen("/app/demo/settings/staff")!, { ...device, isDemo: true })).toBe(true);
 	});
 	it("左の移動を押すと、どの役割でも «使えません» ではない画面が開く", () => {
 		for (const role of Object.keys(DEFAULT_ROLE_PERMISSIONS) as BusinessRole[]) {

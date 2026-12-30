@@ -7,6 +7,7 @@ import { navMessages, permissionMessages } from "../nav/messages";
 import {
 	findScreen,
 	isClosedFeature,
+	isClosedOnDevice,
 	screenPath,
 	tabsOf,
 	visibleSections,
@@ -69,7 +70,7 @@ function ScreenGuard({ children }: { children: ReactNode }) {
 	if (screen.permission && !can(screen.permission)) {
 		return <NoPermission permissionLabel={permission(screen.permission)} />;
 	}
-	if (isSharedDevice && !screen.isOnSharedDevice) {
+	if (isClosedOnDevice(screen, access)) {
 		return isDemo ? (
 			<EmptyState title={t("notInDemo")} action={<LinkButton to="/login?mode=signup">{t("demoLeave")}</LinkButton>} />
 		) : (
