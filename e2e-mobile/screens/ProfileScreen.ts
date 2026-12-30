@@ -1,12 +1,5 @@
-import {
-	DEFAULT_TIMEOUT,
-	by,
-	element,
-	existsNow,
-	tapWhenVisible,
-	waitUntilExists,
-	waitUntilVisible,
-} from "../fixtures/e2e";
+import { DEFAULT_TIMEOUT, by, existsNow, tapWhenVisible, waitUntilExists, waitUntilVisible } from "../fixtures/e2e";
+import { SettingsScreen } from "./SettingsScreen";
 
 /**
  * 👤 マイページの Screen Object（e2e-web の pages/ProfilePage.ts に対応）
@@ -100,12 +93,24 @@ export class ProfileScreen {
 
 	/** 「いいねした投稿」の行をタップして一覧画面（/[locale]/profile/liked）へ遷移する（#1402） */
 	async openLiked(): Promise<void> {
-		await tapWhenVisible(this.likedItem);
+		await this.tapRow(this.likedItem);
 	}
 
 	/** 「保存した料理カテゴリ」の行をタップして一覧画面（/[locale]/profile/saved-dish-categories）へ遷移する（#1402） */
 	async openSavedDishCategories(): Promise<void> {
-		await tapWhenVisible(this.savedDishCategoriesItem);
+		await this.tapRow(this.savedDishCategoriesItem);
+	}
+
+	/**
+	 * 縦リストの行を、見える位置までスクロールしてから押す。
+	 *
+	 * 予約や報酬の行がある利用者には上にカードが 1 枚増え（profile/index.tsx の `profile-bookings` /
+	 * `profile-rewards`）、下の行が画面の下端へ押し出される。Detox の可視の判定（面積の 75% 以上）を
+	 * 満たさず、スクロールせずに待つと 25 秒後に失敗する（run 52641691278 の Android で確認）。
+	 */
+	private async tapRow(matcher: Detox.NativeMatcher): Promise<void> {
+		await new SettingsScreen().expectRowVisible(matcher);
+		await tapWhenVisible(matcher);
 	}
 
 	/**

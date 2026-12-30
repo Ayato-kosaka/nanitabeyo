@@ -1,5 +1,6 @@
 import { test, expect } from "../../fixtures/test";
 import { RestaurantDetailPage } from "../../pages/RestaurantDetailPage";
+import { PRERENDER_MISS_HYDRATION_NOISE } from "../../utils/consoleNoise";
 import { buildApiHeaders, findDishMediaCandidates } from "../../utils/eatenLifecycle";
 
 /**
@@ -13,6 +14,9 @@ import { buildApiHeaders, findDishMediaCandidates } from "../../utils/eatenLifec
  */
 test.describe("店舗詳細（本物の API）", () => {
 	test.setTimeout(60_000);
+	// 店舗詳細は prerender されない動的ルートなので、URL で直接開くと React の #418 が必ず 1 回出る
+	// （理由は utils/consoleNoise.ts）。API や画像の失敗は、ここでは許容しない
+	test.use({ allowedConsoleErrors: PRERENDER_MISS_HYDRATION_NOISE });
 
 	test("実在する店を開くと、店を読む API がすべて成功し、店名と投稿が出る", async ({ appPage, request }) => {
 		const [candidate] = await findDishMediaCandidates(request, await buildApiHeaders(appPage));

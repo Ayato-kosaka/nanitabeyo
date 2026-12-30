@@ -271,4 +271,7 @@ export async function stubDishCategoryAndResults(context: BrowserContext, entrie
 	await context.route("**/v1/dish-categories/recommendations*", (route) => fulfill(route, recommendations));
 	await context.route("**/v1/dish-media/search*", (route) => fulfill(route, entries));
 	await context.route("**/v1/dishes/bulk-import*", (route) => fulfill(route, entries));
+	// 結果の画面は、表示した店舗にクーポンがあるかをまとめて問い合わせる。固定の店舗の ID は dev の DB に
+	// 存在しない（UUID でもない）ため、差し替えないと API が 400 を返す
+	await context.route("**/v1/coupons/restaurants*", (route) => fulfill(route, { items: [] }));
 }

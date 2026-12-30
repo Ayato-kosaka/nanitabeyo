@@ -149,3 +149,61 @@ describe("#1502 地点確認の状態表示(案A: 成功は文章で語らない
 		expect(countByTestID(`${TEST_ID}-confirmation-confirmed`)).toBe(0);
 	});
 });
+
+/**
+ * E2E(Detox) は、確認中のスピナーを画面から直接探さず、アプリが残した描画の順番で検証する
+ * （応答が速いと、探す前に消えているため）。その記録が、描画された表示だけから作られることを守る。
+ */
+describe("#1579 E2E 用の、確認の表示の描画の記録", () => {
+	const layout = (width: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: width } } });
+
+	/** E2E ビルドの設定で読み込み直し、確認の表示を順に出す。記録の文字列を返す（要素が無ければ null） */
+	const historyOf = (hook: string | undefined, width: number): string | null => {
+		const before = process.env.EXPO_PUBLIC_E2E_TUTORIAL_HOOK;
+		if (hook === undefined) delete process.env.EXPO_PUBLIC_E2E_TUTORIAL_HOOK;
+		else process.env.EXPO_PUBLIC_E2E_TUTORIAL_HOOK = hook;
+		let result: string | null = null;
+		jest.isolateModules(() => {
+			const { act: isolatedAct } = require("react") as typeof import("react");
+			const Renderer = require("react-test-renderer") as typeof import("react-test-renderer");
+			const { useE2ELocationConfirmationProbe } =
+				require("@/lib/e2e/locationConfirmationProbe") as typeof import("@/lib/e2e/locationConfirmationProbe");
+			const { View } = require("react-native") as typeof import("react-native");
+			const Probe = () => {
+				const probe = useE2ELocationConfirmationProbe(TEST_ID);
+				return (
+					<>
+						<View testID="confirming" {...probe.shownProps("confirming")} />
+						<View testID="confirmed" {...probe.shownProps("confirmed")} />
+						{probe.element}
+					</>
+				);
+			};
+			let tree!: import("react-test-renderer").ReactTestRenderer;
+			isolatedAct(() => {
+				tree = Renderer.create(<Probe />);
+			});
+			for (const id of ["confirming", "confirming", "confirmed"]) {
+				isolatedAct(() => tree.root.findAllByProps({ testID: id })[0].props.onLayout?.(layout(width)));
+			}
+			const [found] = tree.root.findAllByProps({ testID: `${TEST_ID}-confirmation-history` });
+			result = found ? String(found.props.children) : null;
+			isolatedAct(() => tree.unmount());
+		});
+		if (before === undefined) delete process.env.EXPO_PUBLIC_E2E_TUTORIAL_HOOK;
+		else process.env.EXPO_PUBLIC_E2E_TUTORIAL_HOOK = before;
+		return result;
+	};
+
+	it("描画された順に、重複なく記録する", () => {
+		expect(historyOf("1", 16)).toBe("confirming>confirmed");
+	});
+
+	it("寸法を持たない表示は記録しない", () => {
+		expect(historyOf("1", 0)).toBe("-");
+	});
+
+	it("E2E ビルドでなければ、何も描画しない", () => {
+		expect(historyOf(undefined, 16)).toBeNull();
+	});
+});

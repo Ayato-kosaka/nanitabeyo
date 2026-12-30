@@ -32,6 +32,10 @@ const SENTINELS = [
 		value: "__E2E_VOTE_IMAGE_PRELOAD_PROBE_HOOK__",
 		label: "友達投票の候補画像プリロードプローブ（lib/e2e/voteImagePreloadProbe.tsx）",
 	},
+	{
+		value: "__E2E_LOCATION_CONFIRMATION_PROBE_HOOK__",
+		label: "地点の確認の表示のプローブ（lib/e2e/locationConfirmationProbe.tsx）",
+	},
 ];
 
 // #1030 【設計】(レビュー m-6) `import.meta.dirname` は Node >= 20.11 依存。

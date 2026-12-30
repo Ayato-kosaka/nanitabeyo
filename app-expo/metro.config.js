@@ -73,6 +73,9 @@ const E2E_ROUTE_PARAMS_PROBE_NOOP = path.resolve(projectRoot, "lib/e2e/routePara
 // #1213 友達投票の候補画像プリロードのプローブも同じく EXPO_PUBLIC_E2E_TUTORIAL_HOOK に相乗りする
 const E2E_VOTE_IMAGE_PRELOAD_PROBE_IMPL = path.resolve(projectRoot, "lib/e2e/voteImagePreloadProbe.tsx");
 const E2E_VOTE_IMAGE_PRELOAD_PROBE_NOOP = path.resolve(projectRoot, "lib/e2e/voteImagePreloadProbe.noop.tsx");
+// #1579 地点の確認の表示のプローブも同じく EXPO_PUBLIC_E2E_TUTORIAL_HOOK に相乗りする
+const E2E_LOCATION_CONFIRMATION_PROBE_IMPL = path.resolve(projectRoot, "lib/e2e/locationConfirmationProbe.tsx");
+const E2E_LOCATION_CONFIRMATION_PROBE_NOOP = path.resolve(projectRoot, "lib/e2e/locationConfirmationProbe.noop.tsx");
 const E2E_LAUNCH_ARGS_PACKAGE = "react-native-launch-arguments";
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -132,6 +135,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 		// #1213 候補画像プリロードのプローブも同じ「解決後の実ファイルパス」で判定する
 		if (excludeE2ETutorialHook && resolvedPath === E2E_VOTE_IMAGE_PRELOAD_PROBE_IMPL) {
 			return { type: "sourceFile", filePath: E2E_VOTE_IMAGE_PRELOAD_PROBE_NOOP };
+		}
+
+		// #1579 地点の確認の表示のプローブも同じ「解決後の実ファイルパス」で判定する
+		if (excludeE2ETutorialHook && resolvedPath === E2E_LOCATION_CONFIRMATION_PROBE_IMPL) {
+			return { type: "sourceFile", filePath: E2E_LOCATION_CONFIRMATION_PROBE_NOOP };
 		}
 	}
 

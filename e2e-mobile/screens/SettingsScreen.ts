@@ -391,6 +391,7 @@ export class SettingsScreen {
 	 * ネイティブには代替経路が無いため settings.test.ts / openBlockedTopics と同じく実 UI 導線をタップする。
 	 */
 	async openMyGroupVotes(): Promise<void> {
+		await this.expectRowVisibleIn(SettingsScreen.CONTAINERS.settings, this.myGroupVotesItem);
 		await tapWhenVisible(this.myGroupVotesItem);
 	}
 
