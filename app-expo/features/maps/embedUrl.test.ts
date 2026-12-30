@@ -30,10 +30,9 @@ describe("buildMapsEmbedTokenRequestPayload", () => {
 		expect(withCenter.center).toBe("35.6,139.7");
 	});
 
-	it("zoom / hl は指定したときだけ含める", () => {
+	it("zoom は指定したときだけ含め、hl は送らない（#1579 hl を付けると地図が 400 で表示されない）", () => {
 		const withoutOptional = buildMapsEmbedTokenRequestPayload({ mode: "search", q: "ramen" });
 		expect(withoutOptional.zoom).toBeUndefined();
-		expect(withoutOptional.hl).toBeUndefined();
 
 		const withOptional = buildMapsEmbedTokenRequestPayload({
 			mode: "search",
@@ -42,7 +41,7 @@ describe("buildMapsEmbedTokenRequestPayload", () => {
 			hl: "ja",
 		});
 		expect(withOptional.zoom).toBe(15);
-		expect(withOptional.hl).toBe("ja");
+		expect(withOptional).not.toHaveProperty("hl");
 	});
 });
 

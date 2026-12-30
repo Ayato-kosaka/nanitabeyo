@@ -24,20 +24,23 @@ export type MapsEmbedParams = {
 	hl?: string;
 };
 
-/** POST /v1/maps/embed-token のリクエストボディを組み立てる（center を "<lat>,<lng>" へ変換） */
+/**
+ * POST /v1/maps/embed-token のリクエストボディを組み立てる（center を "<lat>,<lng>" へ変換）
+ *
+ * #1579 hl は送らない。配信中の API は hl を地図の URL へそのまま付けるが、埋め込み地図は hl を
+ * 受け付けず 400 を返し、地図が表示されない。送らない場合、地図は端末の言語で表示される。
+ */
 export function buildMapsEmbedTokenRequestPayload({
 	mode,
 	q,
 	center,
 	zoom,
-	hl,
 }: MapsEmbedParams): CreateMapsEmbedTokenDto {
 	return {
 		mode,
 		q,
 		center: center ? `${center.latitude},${center.longitude}` : undefined,
 		zoom,
-		hl,
 	};
 }
 
