@@ -283,7 +283,7 @@ const createStyles = (c: Palette) =>
 		note: { fontSize: 12, lineHeight: 18, color: c.textSecondary },
 		fact: { flexDirection: "row", alignItems: "center", gap: 12 },
 		factInset: { paddingHorizontal: 16, paddingVertical: 14 },
-		factCompact: { minHeight: 36 },
+		factCompact: { minHeight: 36, paddingVertical: 4 },
 		factTotal: { minHeight: 44, borderTopWidth: 1, borderTopColor: c.borderMuted },
 		factLabel: { flexShrink: 0, maxWidth: "50%" },
 		factLabelCompact: { flex: 1 },

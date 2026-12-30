@@ -76,6 +76,7 @@ export function SettingsMenuItem({
 					<ChevronRight
 						size={20}
 						color={colors.textTertiary}
+						style={styles.menuItemChevron}
 						accessibilityElementsHidden
 						importantForAccessibility="no"
 					/>
@@ -103,6 +104,10 @@ const createStyles = (colors: Palette) =>
 		// 状態を添える行だけ、長いラベルを折り返して、状態の幅を先に取る
 		menuItemTextWithValue: {
 			flexShrink: 1,
+		},
+		// web では、ラベルが折り返すと縮む
+		menuItemChevron: {
+			flexShrink: 0,
 		},
 		menuItemLabel: {
 			flexShrink: 1,
