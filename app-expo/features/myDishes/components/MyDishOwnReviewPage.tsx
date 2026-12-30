@@ -100,7 +100,7 @@ const createStyles = (colors: Palette) =>
 		},
 		content: {
 			flex: 1,
-			paddingHorizontal: 20,
+			paddingHorizontal: 16,
 			paddingTop: 16,
 		},
 	});

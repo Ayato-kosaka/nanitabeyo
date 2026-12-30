@@ -294,7 +294,7 @@ export function ProfileEditForm({ onSaved }: ProfileEditFormProps) {
 			fields={FIELD}
 			bottomNode={
 				<PrimaryButton
-					style={{ marginHorizontal: 16 }}
+					style={{ marginHorizontal: 16, marginVertical: 12 }}
 					disabled={isLoading}
 					onPress={handleSave}
 					label={i18n.t("Common.save")}

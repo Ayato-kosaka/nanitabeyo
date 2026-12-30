@@ -86,7 +86,6 @@ const RULES = {
 			"features/myDishes/components/MyDishesCalendarView.tsx": [1, "写真の上の日付"],
 			"features/myDishes/components/MyDishesMapSheet.tsx": [1, "地図の下部に重なるシート"],
 			"features/myDishes/components/MyDishesMapView.tsx": [1, "地図の上の現在地ボタン"],
-			"features/onboarding/components/OnboardingPermissionScreen.tsx": [1, "OS の許可のダイアログの見本"],
 			"features/onboarding/components/OnboardingStepView.tsx": [1, "写真の上の文字"],
 			"features/profile/tabs/LikeTab.tsx": [1, "写真の上の文字"],
 			"features/profile/tabs/save/SaveDishCategoryTab.tsx": [1, "写真の上の文字"],

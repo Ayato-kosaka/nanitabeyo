@@ -668,9 +668,9 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 								) : (
 									<Circle size={24} color={colors.iconPlaceholder} />
 								)}
-								<Text style={styles.candidateTitle}>{candidate.title}</Text>
+								<Text style={[styles.candidateTitle, isSelected && styles.textSelected]}>{candidate.title}</Text>
 							</View>
-							<Text style={styles.candidateTagline}>{candidate.tagline}</Text>
+							<Text style={[styles.candidateTagline, isSelected && styles.textSelected]}>{candidate.tagline}</Text>
 						</Pressable>
 					);
 				})}
@@ -683,7 +683,9 @@ function AnswerModal({ dish, existingAnswer, onClose, onSave }: AnswerModalProps
 						) : (
 							<Circle size={24} color={colors.iconPlaceholder} />
 						)}
-						<Text style={styles.candidateLabel}>自分で書く</Text>
+						<Text style={[styles.candidateLabel, state.selectedMode === "custom" && styles.textSelected]}>
+							自分で書く
+						</Text>
 					</View>
 					{state.selectedMode === "custom" && (
 						<View style={styles.customInputs}>
@@ -1072,6 +1074,9 @@ const createStyles = (c: Palette) =>
 			fontSize: 14,
 			color: c.textMuted,
 		},
+		textSelected: {
+			color: c.brand,
+		},
 		customInputs: {
 			marginTop: 12,
 			gap: 12,
@@ -1099,6 +1104,7 @@ const createStyles = (c: Palette) =>
 			flex: 1,
 		},
 		optionLabelSelected: {
+			color: c.brand,
 			fontWeight: "700",
 		},
 		textArea: {

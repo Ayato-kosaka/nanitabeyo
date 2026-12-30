@@ -33,7 +33,6 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LoadingIndicator } from "@/components/LoadingIndicator";
-import { overlayShadow } from "@/constants/Elevation";
 import { type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import type { PermissionOutcome, PermissionPromptState } from "../permissions";
@@ -342,14 +341,13 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 		},
-		// iOS アラートの寸法感。背景はすりガラスの代わりの薄いグレー、影は控えめに。
+		// iOS アラートの寸法感。背景はすりガラスの代わりの薄いグレー。画面の中に描いた見本なので影は付けない。
 		// 色は alert* トークン（= OS アラートのシステム値。constants/Palette.ts のコメント参照）
 		dialog: {
 			width: 270,
 			borderRadius: 14,
 			backgroundColor: c.alertSurface,
 			overflow: "hidden",
-			...overlayShadow,
 		},
 		dialogTitle: {
 			fontSize: 16,
