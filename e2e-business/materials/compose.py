@@ -23,7 +23,7 @@ is_phone = scene["device"] == "phone"
 WIDTH, HEIGHT = scene["size"]["width"], scene["size"]["height"]
 W = 780 if is_phone else 1920
 H = round(W * HEIGHT / WIDTH / 2) * 2
-B = 116 if is_phone else 104  # 説明の帯の高さ
+B = 116 if is_phone else 184  # 説明の帯の高さ。PC の動画は、スマートフォンでも読める大きさの文字を 2 行まで表示する
 K = W / WIDTH  # 画面の 1px が、書き出しの何 px か
 
 
@@ -153,14 +153,39 @@ def draw_ring(p):
     return sprite(size, lambda d: d.ellipse((20, 20, size * 4 - 20, size * 4 - 20), outline=(*ACCENT, alpha), width=round(20 * max(1, K))))
 
 
+def is_hiragana(c):
+    return "ぁ" <= c <= "ん"
+
+
+def split_lines(text, font, room):
+    """1 行に収まらない説明を、語の途中を避けて、長さの近い 2 行に分ける"""
+    if font.getlength(text) <= room:
+        return [text]
+    found = []
+    for i in range(1, len(text)):
+        before, after = text[i - 1], text[i]
+        is_quoted = text.count("「", 0, i) > text.count("」", 0, i)
+        if after in "、。」）ーっゃゅょッャュョ" or before in "「（" or is_quoted:
+            continue
+        # 読点の後を優先し、次に、助詞などのひらがなの後で別の字種が始まる位置とする
+        rank = 0 if before in "、：" else 1 if is_hiragana(before) and not is_hiragana(after) else 4
+        longest = max(font.getlength(text[:i]), font.getlength(text[i:]))
+        found.append((longest > room, longest + rank * font.size * 1.5, i))
+    i = min(found)[2]
+    return [text[:i], text[i:]]
+
+
 def draw_band(text):
     image = Image.new("RGB", (W, B), BAND)
-    size, margin = (28, 20) if is_phone else (40, 48)
+    size, margin = (28, 20) if is_phone else (66, 48)
     font = ImageFont.truetype(FONT[0], size, index=FONT[1])
-    while font.getlength(text) > W - margin * 2 and size > 20:
+    lines = [text] if is_phone else split_lines(text, font, W - margin * 2)
+    while max(map(font.getlength, lines)) > W - margin * 2 and size > 20:
         size -= 1
         font = font.font_variant(size=size)
-    ImageDraw.Draw(image).text((margin, B / 2), text, font=font, fill="white", anchor="lm")
+    for i, line in enumerate(lines):
+        y = B / 2 + (i - (len(lines) - 1) / 2) * size * 1.26
+        ImageDraw.Draw(image).text((margin, y), line, font=font, fill="white", anchor="lm")
     return image
 
 

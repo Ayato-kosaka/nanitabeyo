@@ -14,6 +14,7 @@ import { SCREENS } from "../support/screens";
 import { openStore, STORE_ID } from "../support/store";
 import { openSetup } from "../support/storeSetup";
 import { expect } from "../support/test";
+import { sampleLedger } from "./sample";
 
 /**
  * 画面の開き方。どの画面も架空のデータだけで表示し、API・データベース・認証情報を使用しない。
@@ -91,7 +92,7 @@ export const store = (name: string, text?: string | RegExp): Open => {
 	const { path, allows, features, see } = screen;
 	return at(SHOP + path, text ?? see.many!, ({ page, allow }) => {
 		if (allows) allow(allows);
-		return openStore(page, { ledger: "many", features });
+		return openStore(page, { ledger: sampleLedger(), features });
 	});
 };
 /** お客様の予約ページ（アプリを利用しない予約） */

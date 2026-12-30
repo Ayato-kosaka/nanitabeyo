@@ -24,7 +24,7 @@ type Item =
 	| { k: "caption"; text: string }
 	| { k: "zoom"; rect: Rect | null; s: number };
 
-/** 説明の文の最大の字数。1 行に収まり、表示している間に読み終える長さとする */
+/** 説明の文の最大の字数。PC は 2 行、スマートフォンは 1 行に収まり、表示している間に読み終える長さとする */
 const CAPTION_MAX = { pc: 44, phone: 25 };
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 
@@ -52,7 +52,7 @@ export class Scene {
 		await this.shot(0.3);
 		this.hold(0.35);
 	}
-	/** 画面の下に表示する 1 行の説明。この後の操作に対応する */
+	/** 画面の下に表示する説明。この後の操作に対応する */
 	say(text: string): void {
 		const max = CAPTION_MAX[this.device];
 		if ([...text].length > max) throw new Error(`説明は ${max} 字以内とする（現在 ${[...text].length} 字）: ${text}`);
@@ -76,6 +76,14 @@ export class Scene {
 		await wait?.first().waitFor({ state: "visible" });
 		await this.shot();
 		this.hold(after);
+	}
+	/** 一覧から項目を選択する（select 要素） */
+	async select(target: Locator, label: string): Promise<void> {
+		const at = await this.moveTo(target);
+		this.items.push({ k: "press", x: at[0], y: at[1] });
+		await target.first().selectOption({ label });
+		await this.shot();
+		this.hold(0.5);
 	}
 	/** 入力する。文字が増える様子を数枚で表示する */
 	async type(target: Locator, text: string): Promise<void> {

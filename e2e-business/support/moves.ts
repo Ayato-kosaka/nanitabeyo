@@ -36,8 +36,8 @@ export const namesOf = (state: LedgerState, ids: readonly string[]) =>
 
 export type Movable = { state: LedgerState; minute: number; partySize: number; proposal: MoveProposal };
 /** 配席を確定した満席に近い店舗で、1 組が取り消し、ほかの予約の席を移せば 4 名が入るようになった状態（#2302） */
-export function movableLedger(isWanted: (found: Movable) => boolean = () => true): Movable {
-	const frozen = after(ledgerOf("many"), { type: "day.freeze", override: "確認済み" })!;
+export function movableLedger(isWanted: (found: Movable) => boolean = () => true, from = ledgerOf("many")): Movable {
+	const frozen = after(from, { type: "day.freeze", override: "確認済み" })!;
 	const coming = Object.values(frozen.reservations).filter(
 		(row) => row.status === "confirmed" && row.startMs - NOW_MS > 60 * 60_000,
 	);

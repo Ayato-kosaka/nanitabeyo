@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { AuditLogEntry } from "@shared/contracts/audit";
 import type {
+	CreateInvitationInput,
 	DeviceSummary,
 	InvitationPreview,
 	InvitationSent,
@@ -9,6 +10,7 @@ import type {
 	Me,
 	MemberSummary,
 	OrganizationSecurity,
+	RoleAssignment,
 	RoleSummary,
 	SecondFactorStatus,
 	StaffSummary,
@@ -335,6 +337,15 @@ export async function openOrg(
 	const base = `/v1/business/stores/${STORE_ID}`;
 	const factor: SecondFactorStatus = { isEnrolled: true, enrolledAt: ago(60), recoveryCodesLeft: 2 };
 	const invited: InvitationSent = { id: id(310), token: INVITE_TOKEN, expiresAt: ago(-7), delivery: "practice" };
+	/** この画面から招待した人。次の読み直しで一覧に増える */
+	const invitations: InvitationSummary[] = [];
+	const invite = () => {
+		const { name, email, roles } = sent.at(-1)!.body as CreateInvitationInput;
+		const times = { expiresAt: invited.expiresAt, lastSentAt: ago(0) };
+		const state = { status: "pending", sentCount: 1, invitedByName: "宇佐美 千歳", canEdit: true } as const;
+		invitations.unshift({ id: invited.id, name, email, roles: roles as RoleAssignment[], ...times, ...state });
+		return invited;
+	};
 	let devices = devicesOf(kind);
 	let issuedName = "";
 	const answers: Record<string, () => unknown> = {
@@ -345,8 +356,8 @@ export async function openOrg(
 			recoveryCodes: Array.from({ length: 10 }, (_, index) => `ABCD-${1000 + index}`),
 		}),
 		[`GET ${org}/members`]: () => membersOf(kind),
-		[`GET ${org}/invitations`]: () => invitationsOf(kind),
-		[`POST ${org}/invitations`]: () => invited,
+		[`GET ${org}/invitations`]: () => [...invitations, ...invitationsOf(kind)],
+		[`POST ${org}/invitations`]: invite,
 		[`GET ${org}/store-groups`]: () => groupsOf(kind),
 		[`GET ${org}/roles`]: () => rolesOf(kind),
 		[`GET ${org}/security`]: () => securityOf(kind),

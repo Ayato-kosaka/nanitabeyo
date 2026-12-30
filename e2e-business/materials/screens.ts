@@ -501,7 +501,7 @@ export const CHAPTERS: readonly Chapter[] = [
 					fromStore("ad-new", "投稿の募集の作成", "期間・予算・紹介を希望する料理を指定して、募集を作成する。"),
 					fromStore("ad", "投稿の募集の詳細", "募集の成果と、参加した投稿を表示する。"),
 					fromStore("coupons", "クーポン", "店舗ページと予約ページに表示するクーポンを作成する。", {
-						open: store("coupons", "平日限定 だし巻き卵1皿無料"),
+						open: store("coupons", "だし巻き卵1皿無料"),
 						stage: "集客",
 						publicAs: "クーポン",
 					}),

@@ -475,6 +475,8 @@ export async function openGuests(
 	page: Page,
 	options: {
 		kind: GuestKind;
+		/** 省くと、受信した項目の入った見本の台帳 */
+		ledger?: LedgerState;
 		permissions?: readonly BusinessPermission[];
 		isBroken?: boolean;
 		theme?: "light" | "dark";
@@ -484,7 +486,7 @@ export async function openGuests(
 ): Promise<{ store: FakeStore; sent: Sent[] }> {
 	const { kind, isBroken, answer } = options;
 	const store = await openStore(page, {
-		ledger: ledgerWithInbox(kind),
+		ledger: options.ledger ?? ledgerWithInbox(kind),
 		permissions: options.permissions,
 		theme: options.theme,
 		isBroken,

@@ -7,7 +7,7 @@ import { openStore } from "../support/store";
 import { NETWORK_NOISE } from "../support/test";
 import { calendarOf, openSetup } from "../support/storeSetup";
 import { type Kit, SHOP, showSampleHost } from "./open";
-import { openSampleDishes, sampleCoupons } from "./sample";
+import { openSampleDishes, sampleCoupons, sampleLedger } from "./sample";
 import type { Device } from "./screens";
 import type { Scene } from "./scene";
 import { SETUP_FLOWS } from "./setup-flows";
@@ -35,7 +35,7 @@ export type Flow = {
 
 type Options = Parameters<typeof openStore>[1];
 const openAt = async (page: Page, path: string, ready: Locator, options?: Options) => {
-	const store = await openStore(page, options);
+	const store = await openStore(page, { ledger: sampleLedger(), ...options });
 	await page.goto(store.root + path);
 	await ready.first().waitFor();
 	return store;
@@ -77,9 +77,8 @@ export const FLOWS: readonly Flow[] = [
 				await scene.type(sheet.getByLabel("名前"), "水野 晴香");
 				await scene.type(sheet.getByLabel("メールアドレス", { exact: true }), "haruka@example.com");
 				const store = sheet.getByRole("combobox", { name: "担当する店舗" });
-				await store.selectOption({ label: "灯り 梅田" });
-				await scene.see(store);
-				scene.hold(1);
+				await scene.select(store, "灯り 梅田");
+				scene.hold(0.6);
 				await scene.still("役割ごとに、操作できる範囲が決まる。", sheet);
 				await scene.zoom();
 				scene.say("招待リンクは、入力したメールアドレスへ送信されます");
@@ -89,7 +88,14 @@ export const FLOWS: readonly Flow[] = [
 				scene.hold(1.8);
 				await scene.still("招待リンクから参加すると、指定した役割で利用を開始できる。", sheet);
 				await scene.zoom();
-				await scene.tap(button(sheet, "閉じる").last(), { wait: button(page, "メンバーを招待する") });
+				const invited = page.getByText("水野 晴香").filter({ visible: true });
+				await scene.tap(button(sheet, "閉じる").last(), { wait: invited });
+				scene.say("招待した人は、一覧に「招待中」と表示されます");
+				await scene.reveal(invited, 0.5);
+				await scene.zoom(invited);
+				scene.hold(2.4);
+				await scene.still("参加するまでの間は「招待中」と表示し、再送信と取り消しができる。", invited);
+				await scene.zoom();
 				scene.say("役割ごとに、操作できる範囲を設定できます");
 				await scene.tap(tab(page, "役割"), { wait: page.getByText("予約と台帳").first() });
 				scene.hold(2.2);
@@ -110,7 +116,7 @@ export const FLOWS: readonly Flow[] = [
 		publicAs: "店舗ページ",
 		open: async ({ page }) => {
 			const item = "寄せ鍋";
-			await openStore(page);
+			await openStore(page, { ledger: sampleLedger() });
 			await openSampleDishes(page);
 			await page.goto(`${SHOP}/menus`);
 			await button(page, `${item}を編集する`).first().waitFor();
@@ -214,6 +220,43 @@ export const FLOWS: readonly Flow[] = [
 		},
 	},
 	{
+		id: "flow-ledger-views",
+		title: "4 つの表示",
+		text: "同じ予約を、リスト・タイムライン・フロア・カレンダーの 4 つの表示で確認する。",
+		chapter: "store",
+		device: "pc",
+		poster: 2,
+		publicAs: "4つの表示",
+		open: async ({ page }) => {
+			await openAt(page, "/ledger/list", page.getByRole("region", { name: "予約の一覧" }));
+			return async (scene) => {
+				await scene.start();
+				scene.say("リスト：本日の予約を時刻の順に表示します");
+				scene.hold(2.4);
+				await scene.still("リスト：時刻の順に、お名前・人数・卓・ステータスを確認できる。");
+				await scene.scroll(420);
+				scene.say("タイムライン：卓と時間帯ごとに、空席を確認できます");
+				await scene.tap(tab(page, "タイムライン"), { wait: page.locator("[data-card]") });
+				scene.hold(2.4);
+				await scene.still("タイムライン：卓ごとの空き時間と、来店中・来店前の予約を一画面で確認できる。");
+				const map = page.getByRole("region", { name: /の配置図$/ });
+				scene.say("フロア：店内の配置図に、現在の着席状況を表示します");
+				await scene.tap(tab(page, "フロア"), { wait: map });
+				scene.hold(2.4);
+				await scene.still("フロア：配置図の上で、来店中の卓・次の予約・空席を確認できる。", map);
+				scene.say("卓を選択すると、予約の内容と次の操作を表示します");
+				const table = map.getByRole("button", { name: /^T6/ });
+				await scene.tap(table);
+				scene.hold(2.4);
+				await page.keyboard.press("Escape");
+				scene.say("カレンダー：日ごとの組数と人数を確認できます");
+				await scene.tap(tab(page, "カレンダー"), { wait: page.getByRole("button", { name: /12月24日/ }) });
+				scene.hold(3);
+				await scene.still("カレンダー：1 か月の予約の状況を確認し、日付を選択して台帳を開く。");
+			};
+		},
+	},
+	{
 		id: "flow-reservation-new",
 		title: "予約の登録",
 		text: "電話を受けながら、1 つの画面で予約を登録する。満席の時刻を区別して表示し、空いている卓へ自動で配席する。",
@@ -265,7 +308,7 @@ export const FLOWS: readonly Flow[] = [
 		poster: 1,
 		publicAs: "席の自動割り当て",
 		open: async ({ page }) => {
-			await openAt(page, "/seating", button(page, "この配席で確定する"));
+			await openAt(page, "/seating", button(page, "この配席で確定する"), { ledger: "many" });
 			const apply = button(page, /^この案で \d+件を配席する$/);
 			return async (scene) => {
 				await scene.start();
@@ -282,43 +325,6 @@ export const FLOWS: readonly Flow[] = [
 				await scene.tap(button(page, "この配席で確定する"), { wait: button(page, "配席の確定を解除する") });
 				scene.hold(1.8);
 				await scene.still("確定した後に変更された予約だけを、変更点として表示する。");
-			};
-		},
-	},
-	{
-		id: "flow-ledger-views",
-		title: "4 つの表示",
-		text: "同じ予約を、リスト・タイムライン・フロア・カレンダーの 4 つの表示で確認する。",
-		chapter: "store",
-		device: "pc",
-		poster: 2,
-		publicAs: "4つの表示",
-		open: async ({ page }) => {
-			await openAt(page, "/ledger/list", page.getByRole("region", { name: "予約の一覧" }));
-			return async (scene) => {
-				await scene.start();
-				scene.say("リスト：本日の予約を時刻の順に表示します");
-				scene.hold(2.4);
-				await scene.still("リスト：時刻の順に、お名前・人数・卓・ステータスを確認できる。");
-				await scene.scroll(420);
-				scene.say("タイムライン：卓と時間帯ごとに、空席を確認できます");
-				await scene.tap(tab(page, "タイムライン"), { wait: page.locator("[data-card]") });
-				scene.hold(2.4);
-				await scene.still("タイムライン：卓ごとの空き時間と、来店中・来店前の予約を一画面で確認できる。");
-				const map = page.getByRole("region", { name: /の配置図$/ });
-				scene.say("フロア：店内の配置図に、現在の着席状況を表示します");
-				await scene.tap(tab(page, "フロア"), { wait: map });
-				scene.hold(2.4);
-				await scene.still("フロア：配置図の上で、来店中の卓・次の予約・空席を確認できる。", map);
-				scene.say("卓を選択すると、予約の内容と次の操作を表示します");
-				const table = map.getByRole("button", { name: /^T6/ });
-				await scene.tap(table);
-				scene.hold(2.4);
-				await page.keyboard.press("Escape");
-				scene.say("カレンダー：日ごとの組数と人数を確認できます");
-				await scene.tap(tab(page, "カレンダー"), { wait: page.getByRole("button", { name: /12月24日/ }) });
-				scene.hold(3);
-				await scene.still("カレンダー：1 か月の予約の状況を確認し、日付を選択して台帳を開く。");
 			};
 		},
 	},
@@ -401,15 +407,19 @@ export const FLOWS: readonly Flow[] = [
 				scene.say("残席が少ない場合は、折り返しの連絡を前提に受け付けます");
 				await scene.still("残席が少ない場合は、重複を防ぐため、折り返しの連絡を前提に受け付ける。", form);
 				await scene.tap(button(form, "折り返し連絡として登録する").last(), { wait: ledger.card("二階堂 早苗") });
-				scene.hold(1.2);
+				scene.say("接続が戻るまでは、仮予約として台帳に表示します");
+				await scene.zoom(ledger.card("二階堂 早苗"));
+				scene.hold(2.4);
+				await scene.zoom();
 				scene.say("接続が戻ると、未送信の操作を自動で送信します");
 				store.isCut = false;
 				await page.context().setOffline(false);
 				await scene.see(ledger.toast(/送信しました/));
 				scene.hold(1.4);
 				await scene.still("接続が戻ると、未送信の操作をまとめて送信する。", ledger.toast(/送信しました/));
+				scene.say("接続後に空席を確認し、仮予約を予約として確定しました");
 				await scene.zoom(ledger.card(name), ledger.card("二階堂 早苗"));
-				scene.hold(2);
+				scene.hold(3);
 			};
 		},
 	},
@@ -423,7 +433,7 @@ export const FLOWS: readonly Flow[] = [
 		publicAs: "店舗の予約ページ",
 		open: async ({ page }) => {
 			const slots = page.getByTestId("slots");
-			await openAt(page, "/availability", slots.getByText("受付中"), { ledger: "one" });
+			await openAt(page, "/availability", slots.getByText("受付中"));
 			const form = page.getByRole("dialog", { name: "ネット予約の受付停止" });
 			return async (scene) => {
 				await scene.start();
@@ -433,11 +443,9 @@ export const FLOWS: readonly Flow[] = [
 				scene.say("停止する時間帯を指定します");
 				await scene.tap(button(page, "時間帯を指定して停止する"), { wait: form });
 				await scene.zoom(form.getByLabel("対象の席種"), form.getByLabel("終了時刻"));
-				await form.getByLabel("開始時刻").selectOption({ label: "20:30" });
-				await scene.see(form);
-				await form.getByLabel("終了時刻").selectOption({ label: "21:30" });
-				await scene.see(form);
-				scene.hold(1.6);
+				await scene.select(form.getByLabel("開始時刻"), "21:00");
+				await scene.select(form.getByLabel("終了時刻"), "22:00");
+				scene.hold(1.2);
 				await scene.still("時間帯と席種を指定して、ネット予約の受付を停止する。", form);
 				await scene.tap(button(form, "受付を停止する"), { wait: page.getByTestId("web-stop") });
 				await scene.zoom();
@@ -445,7 +453,7 @@ export const FLOWS: readonly Flow[] = [
 				await scene.reveal(slots, 0.2);
 				scene.hold(1.8);
 				await scene.still("停止した時間帯は、空席の表に「受付停止中」と表示する。", slots);
-				scene.say("「解除する」を選択すると、受付を再開します");
+				scene.say("「停止を解除する」を選択すると、受付を再開します");
 				await scene.tap(button(page.getByTestId("web-stop"), /解除する$/), {
 					wait: page.getByText("停止する時間帯は設定されていません"),
 				});
@@ -462,7 +470,13 @@ export const FLOWS: readonly Flow[] = [
 		poster: 2,
 		publicAs: "顧客情報",
 		open: async ({ page }) => {
-			await openGuests(page, { kind: "many" });
+			// 予約台帳の場面と、本日の予約・要対応の件数を一致させる
+			const inbox = { data: { items: [], nextCursor: null, openCounts: {} } };
+			await openGuests(page, {
+				kind: "many",
+				ledger: sampleLedger(),
+				answer: ({ path }) => (path === "/inbox" ? inbox : undefined),
+			});
 			await page.goto(`${SHOP}/guests`);
 			const row = page.getByRole("button", { name: /^清水 由美 様/ });
 			await row.filter({ visible: true }).first().waitFor();
@@ -495,7 +509,7 @@ export const FLOWS: readonly Flow[] = [
 		poster: 1,
 		publicAs: "予約と来店の分析",
 		open: async ({ page }) => {
-			const store = await openStore(page);
+			const store = await openStore(page, { ledger: sampleLedger() });
 			const metric = (name: string) =>
 				page.getByRole("group", { name: "表示する指標" }).getByRole("button", { name: new RegExp(`^${name}`) });
 			await page.goto(`${store.root}/analytics`);
@@ -537,7 +551,7 @@ export const FLOWS: readonly Flow[] = [
 		poster: 2,
 		publicAs: "予約と来店の分析",
 		open: async ({ page }) => {
-			const store = await openStore(page);
+			const store = await openStore(page, { ledger: sampleLedger() });
 			const metric = (name: string) =>
 				page.getByRole("group", { name: "表示する指標" }).getByRole("button", { name: new RegExp(`^${name}`) });
 			await page.goto(`${store.root}/analytics/discovery`);
@@ -593,7 +607,7 @@ export const FLOWS: readonly Flow[] = [
 			await page.reload();
 			await page.getByText(list.coupons[0]!.title).first().waitFor();
 			const sheet = page.getByRole("dialog", { name: "クーポンの登録" });
-			const title = "平日限定 ビール1杯無料";
+			const title = "ビール1杯無料";
 			return async (scene) => {
 				await scene.start();
 				scene.say("「クーポンを登録する」を選択します");

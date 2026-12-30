@@ -5,8 +5,10 @@ import type {
 	Breakdown,
 	DayFacts,
 	DayReport,
+	DiscoveryCounts,
 	DiscoveryDay,
 	DiscoveryReport,
+	PostReport,
 	ReservationReport,
 	SlotCount,
 	WeekReport,
@@ -19,13 +21,15 @@ import type { Me } from "@shared/contracts/identity";
 import type { LedgerCalendar } from "@shared/contracts/ledger";
 import type { SetupStatus, StoreCalendar, StoreFloor } from "@shared/contracts/stores";
 import type { VisitCounts } from "@shared/domain/analytics";
+import type { LedgerState } from "@shared/domain/ledger/types";
 import type { MenuItem } from "@shared/domain/menu";
 import { addDays, dayOfWeek } from "@shared/domain/serviceDate";
 import { planFloor, PUBLISH_CHECKS, SETUP_STEPS, type SeatCounts, type SetupStep } from "@shared/domain/storeSetup";
 import { categoryOf, idOf, openDishes, pictureOf, type FakeDishes } from "../support/dishes";
 import { GUEST_ID } from "../support/guests";
 import { insightsData } from "../support/insights";
-import { FakeStore, STORE_ID } from "../support/store";
+import { after, movableLedger, type Movable } from "../support/moves";
+import { FakeStore, ledgerOf, STORE_ID } from "../support/store";
 import { openSetup } from "../support/storeSetup";
 import { TODAY } from "../support/test";
 
@@ -104,6 +108,26 @@ export async function openSampleDishes(page: Page, uploads: readonly string[] = 
 	return dishes;
 }
 
+let movable: Movable | undefined;
+/**
+ * 予約台帳の見本。台帳を表示するすべての場面で、同じ予約を使用する。
+ * 20:00 の 6 名を T9 に配席済みとし、21:00 は、来店前の 2 組の席を移すと 6 名が入る状態にする
+ */
+export function sampleMovable(): Movable {
+	if (movable) return movable;
+	const many = ledgerOf("many");
+	const waiting = Object.values(many.reservations).find((row) => row.isUnassigned && row.partySize === 6)!;
+	const nine = Object.values(many.tables).find((table) => table.name === "T9")!;
+	const assigned = after(many, { type: "seating.assign", reservationId: waiting.id, tableIds: [nine.id], lock: false });
+	if (!assigned) throw new Error("未配席の予約を T9 に配席できない");
+	movable = movableLedger(
+		({ proposal, partySize, minute }) => partySize === 6 && minute === 21 * 60 && proposal.moves.length === 2,
+		assigned,
+	);
+	return movable;
+}
+export const sampleLedger = (): LedgerState => sampleMovable().state;
+
 /** 分析の応答。投稿の料理名と写真を一致させる */
 const POSTS = ["yakitori", "sashimi", "nabe", "motsu-nikomi", "dashimaki", "potato-salad"].map(
 	(photo) => DISHES.find((dish) => dish.photo === photo)!,
@@ -127,6 +151,12 @@ const scaled = <T extends object>(day: T, share: number, kept: readonly string[]
 		]),
 	) as T;
 
+/** 合計を、割合（%）で分ける。端数は最後に加え、合計を変えない */
+function split(total: number, shares: readonly number[]): number[] {
+	const parts = shares.map((share) => Math.round((total * share) / 100));
+	const rest = total - parts.reduce((sum, part) => sum + part, 0);
+	return parts.map((part, index) => (index === parts.length - 1 ? part + rest : part));
+}
 export function sampleDiscovery(sort: string | null): DiscoveryReport {
 	const report = insightsData("many", "/analytics/discovery") as DiscoveryReport;
 	if (report.state !== "ready") return report;
@@ -137,11 +167,36 @@ export function sampleDiscovery(sort: string | null): DiscoveryReport {
 		mean[key] = report.days.reduce((sum, day) => sum + day[key], 0) / report.days.length;
 	}
 	const dayOf = (date: string, share: number): DiscoveryDay => ({ ...scaled(mean, wave(date) * share, []), date });
-	const posts = report.posts.map(asPost);
-	const byReservations = [...posts].sort((a, b) => b.reservations! - a.reservations!);
+	const days = total === 0 ? report.days : daysOf(report.from, 28).map((date) => dayOf(date, 1.06));
+	const all = (key: keyof DiscoveryCounts) => days.reduce((sum, day) => sum + day[key], 0);
+	const parts = {
+		impressions: split(all("impressions"), [27, 22, 18, 14, 11, 8]),
+		viewers: split(all("viewers"), [27, 22, 18, 14, 11, 8]),
+		completes: split(all("completes"), [26, 24, 15, 17, 11, 7]),
+		saves: split(all("saves"), [22, 26, 13, 20, 12, 7]),
+		pageViews: split(all("pageViews"), [21, 25, 15, 19, 13, 7]),
+		mapOpens: split(all("mapOpens"), [20, 26, 14, 20, 13, 7]),
+		phoneCalls: split(all("phoneCalls"), [20, 26, 14, 20, 13, 7]),
+		siteOpens: split(all("siteOpens"), [20, 26, 14, 20, 13, 7]),
+		reservations: split(all("reservations"), [17, 26, 11, 21, 18, 7]),
+		visits: split(all("visits"), [16, 27, 10, 22, 18, 7]),
+	};
+	const POSTED = ["2026-12-19", "2026-12-11", "2026-12-04", "2026-11-28", "2026-11-19", "2026-11-10"];
+	const posts = report.posts.map(asPost).map((post, index): PostReport => {
+		const { reservations, visits, ...counts } = parts;
+		const own = Object.entries(counts).map(([key, values]) => [key, values[index]!]);
+		return {
+			...post,
+			postedMs: Date.parse(`${POSTED[index]!}T15:00:00+09:00`),
+			counts: Object.fromEntries(own) as PostReport["counts"],
+			reservations: reservations[index]!,
+			visits: visits[index]!,
+		};
+	});
+	const byReservations = [...posts].sort((a, b) => b.reservations - a.reservations);
 	return {
 		...report,
-		days: total === 0 ? report.days : daysOf(report.from, 28).map((date) => dayOf(date, 1.06)),
+		days,
 		previous: report.compare && daysOf(report.compare.from, 28).map((date) => dayOf(date, 0.88)),
 		posts: sort === "reservations" ? byReservations : posts,
 	};
@@ -295,7 +350,7 @@ export function sampleReservations(from: string, to: string): ReservationReport 
 export function sampleCoupons(): CouponList {
 	const list = insightsData("many", "/coupons") as CouponList;
 	const titles = [
-		"平日限定 だし巻き卵1皿無料",
+		"だし巻き卵1皿無料",
 		"初めてのご予約で会計10%割引",
 		"お会計1,000円割引",
 		"忘年会のご予約で会計10%割引",
@@ -435,6 +490,10 @@ const TEXTS: readonly (readonly [string, string])[] = [
 	["practice-invitation-token", "sample-invitation"],
 	["Emily Carter-Montgomery", "Emily Carter"],
 	["María Fernanda González Rodríguez", "佐野 真理"],
+	[
+		"19:30 の団体のお客様に、えび・かにアレルギーの方が 2 名いらっしゃいます。前菜は別皿で提供し、揚げ油も分けてください。担当は高橋です。",
+		"18:30 の清水 由美 様（4名・G2）は、えび・かにアレルギーです。前菜は別皿で提供し、揚げ油も分けてください。担当は高橋です。",
+	],
 	["みなと商事株式会社 第二営業部 忘年会幹事 長谷川", "みなと商事 長谷川"],
 	["旬の魚と季節野菜をたっぷり使った、料理長おまかせのお祝いコース（乾杯の飲み物つき）", "季節のおまかせ 8品コース"],
 ];
@@ -488,7 +547,7 @@ const GROUPS = [24, 12, 15, 0, 20, 28, 34];
 const isClosedOn = (date: string) => dayOfWeek(date) === 3 || (date >= "2026-12-31" && date <= "2027-01-03");
 export function bookedOn(date: string): { count: number; covers: number } {
 	// 本日は、予約台帳の見本と同じ数にする
-	if (date === TODAY) return { count: 35, covers: 110 };
+	if (date === TODAY) return { count: 34, covers: 108 };
 	const ahead = Math.max(0, (Date.parse(date) - Date.parse(TODAY)) / 86_400_000 - 2);
 	const spread = date < TODAY ? ((Number(date.slice(8)) * 7) % 6) - 3 : 0;
 	const count = isClosedOn(date) ? 0 : Math.round(GROUPS[dayOfWeek(date)]! * 0.93 ** ahead) + spread;
@@ -541,15 +600,31 @@ const BILLS: Readonly<Record<string, number>> = {
 	"2026-05-31": 11_800,
 };
 const CANCELLED_ON = "2026-09-22";
+/** 予約台帳の見本にもある、常連のお客様 */
+const GUEST_NAME = "清水 由美";
+const GUEST_PHONE = "0002";
 const eveningOf = (date: string) => Date.parse(`${date}T18:00:00+09:00`);
 function sampleVisits({ items, ...page }: GuestVisits): GuestVisits {
 	const [coming, base] = items;
 	if (!coming || !base) return { items, ...page };
+	// 本日の予約は、予約台帳の見本と同じ内容にする
+	const { reservations, seats, tables, courseLines } = sampleLedger();
+	const today = Object.values(reservations).find((row) => row.guestName === GUEST_NAME)!;
 	const past = [...Object.keys(BILLS), CANCELLED_ON].sort().reverse();
 	return {
 		...page,
 		items: [
-			coming,
+			{
+				...coming,
+				startMs: today.startMs,
+				partySize: today.partySize,
+				status: today.status,
+				source: today.source,
+				tables: (seats[today.id] ?? []).map(({ tableId }) => tables[tableId]!.name),
+				courses: (courseLines[today.id] ?? []).map(({ name }) => name),
+				occasion: today.occasion,
+				guestRequest: today.guestRequest,
+			},
 			...past.map((date, index): GuestVisit => {
 				const bill = BILLS[date];
 				return {
@@ -559,7 +634,7 @@ function sampleVisits({ items, ...page }: GuestVisits): GuestVisits {
 					serviceDate: date,
 					startMs: eveningOf(date),
 					status: bill === undefined ? "cancelled" : "left",
-					tables: index % 4 === 2 ? ["個室"] : ["A1"],
+					tables: index % 4 === 2 ? ["個室B"] : ["T2"],
 					courses: index % 3 === 1 ? [] : ["季節のおまかせコース"],
 					bill: bill === undefined ? null : { amount: bill, currency: "JPY" },
 				};
@@ -572,16 +647,19 @@ function sampleGuest(guest: GuestDetail): GuestDetail {
 	return {
 		...guest,
 		visitCount: bills.length + guest.importedVisitCount,
+		phoneLast4: GUEST_PHONE,
+		contact: { ...guest.contact, phoneLast4: GUEST_PHONE },
 		noShowCount: 0,
 		cancelCount: 1,
+		usual: { ...guest.usual, tables: ["T2", "個室B"] },
 		lastVisitMs: eveningOf("2026-12-01"),
 		spend: { amount: bills.reduce((sum, bill) => sum + bill, 0), currency: "JPY", visits: bills.length },
 		// 電話番号が一致する顧客として表示するため、末尾をそろえる
-		duplicates: guest.duplicates.map((row) => ({ ...row, phoneLast4: guest.phoneLast4 })),
+		duplicates: guest.duplicates.map((row) => ({ ...row, phoneLast4: GUEST_PHONE })),
 	};
 }
 function sampleCard(card: GuestCard): GuestCard {
-	if (card.id === GUEST_ID) return { ...card, lastVisitMs: eveningOf("2026-12-01") };
+	if (card.id === GUEST_ID) return { ...card, phoneLast4: GUEST_PHONE, lastVisitMs: eveningOf("2026-12-01") };
 	return card.lastVisitMs !== null && card.visitCount === 0 ? { ...card, visitCount: 1 } : card;
 }
 /** 当日の日報。19:10 までの来店と、前週の同じ曜日の実績 */

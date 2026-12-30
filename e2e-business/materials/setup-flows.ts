@@ -2,13 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import type { SeatCounts } from "@shared/domain/storeSetup";
 import { Ledger } from "../support/ledger";
 import { record } from "../support/messages";
-import { movableLedger, namesOf } from "../support/moves";
+import { namesOf } from "../support/moves";
 import { openStore } from "../support/store";
 import { openSetup } from "../support/storeSetup";
 import { TODAY } from "../support/test";
 import type { Flow } from "./flows";
 import { SHOP } from "./open";
-import { DISHES, floorFrom, openNewOwner, openSampleDishes, photoFile } from "./sample";
+import { DISHES, floorFrom, openNewOwner, openSampleDishes, photoFile, sampleLedger, sampleMovable } from "./sample";
 
 /** アカウントの作成・店舗の登録・料理の登録・席の入れ替え・お客様への通知の場面。場面の順は flows.ts で決める */
 const button = (at: Page | Locator, name: string | RegExp) =>
@@ -82,6 +82,8 @@ const signUp: Flow = {
 	},
 };
 
+/** 店舗の登録で入力する席数。次の場面の配置図も、この席数から作成する */
+const SEATS: SeatCounts = { counterSeats: 8, tablesOfTwo: 4, tablesOfFour: 6, privateRooms: 1, privateRoomSeats: 8 };
 const storeSetup: Flow = {
 	id: "flow-store-setup",
 	title: "店舗の登録（店舗名・営業時間・席数）",
@@ -127,21 +129,27 @@ const storeSetup: Flow = {
 			await scene.still("営業形態と定休日を選択すると、1 週間の営業時間が入力される。");
 			await scene.tap(button(page, "この営業時間を保存する"), { wait: seats("4名の卓") });
 			scene.say("席数を入力すると、卓と配置図を自動で作成します");
-			await scene.type(seats("カウンター"), "8");
-			await scene.type(seats("2名の卓"), "4");
-			await scene.type(seats("4名の卓"), "6");
+			await scene.type(seats("カウンター"), String(SEATS.counterSeats));
+			await scene.type(seats("2名の卓"), String(SEATS.tablesOfTwo));
+			await scene.type(seats("4名の卓"), String(SEATS.tablesOfFour));
+			const roomSeats = seats("個室1室あたりの人数");
+			await scene.type(seats("個室"), String(SEATS.privateRooms));
+			await scene.see(roomSeats);
+			await roomSeats.fill("");
+			await scene.type(roomSeats, String(SEATS.privateRoomSeats));
 			await scene.reveal(page.getByText("作成される配置"), 0.12);
 			scene.hold(1.6);
 			await scene.still("席数から、卓名・配置・連結できる組み合わせを作成する。");
 			await scene.tap(button(page, "この席数で作成する"), {
 				wait: page.getByRole("heading", { level: 1, name: "ネット予約の受付設定" }),
+				after: 0,
 			});
-			scene.hold(1.4);
+			scene.say("続けて、ネット予約の受付条件を設定します");
+			scene.hold(2.4);
 		};
 	},
 };
 
-const SEATS: SeatCounts = { counterSeats: 8, tablesOfTwo: 4, tablesOfFour: 6, privateRooms: 1, privateRoomSeats: 8 };
 const floorSetup: Flow = {
 	id: "flow-floor-setup",
 	title: "店舗の登録（席とフロア）",
@@ -188,7 +196,7 @@ const dishNew: Flow = {
 	poster: 3,
 	publicAs: "店舗ページ",
 	open: async ({ page }) => {
-		await openStore(page);
+		await openStore(page, { ledger: sampleLedger() });
 		const photos = ["karaage", "karaage-2", "karaage-3"];
 		await openSampleDishes(page, photos);
 		await page.goto(`${SHOP}/menus`);
@@ -242,7 +250,7 @@ const reseat: Flow = {
 	publicAs: "席の自動割り当て",
 	open: async ({ page }) => {
 		// 来店前の 2 組を移すと、隣り合う 2 卓が空き、6 名の予約が入る状態
-		const found = movableLedger(({ proposal, partySize }) => partySize === 6 && proposal.moves.length === 2);
+		const found = sampleMovable();
 		const store = await openStore(page, { ledger: found.state });
 		const ledger = new Ledger(page, store.root);
 		await ledger.open();
@@ -302,16 +310,17 @@ const tableChange: Flow = {
 	poster: 1,
 	publicAs: "予約の登録・変更・取消",
 	open: async ({ page }) => {
-		const store = await openStore(page);
+		const store = await openStore(page, { ledger: sampleLedger() });
 		const ledger = new Ledger(page, store.root);
 		await ledger.open();
-		const name = "Emily Carter";
+		// 21:00 の予約を、同じ時刻に空席になる卓へ移す
+		const name = "渡辺 拓也";
+		const [to, near] = ["T4", "T3"];
 		const card = ledger.card(name);
 		await card.scrollIntoViewIfNeeded();
 		const picker = page.getByRole("dialog", { name: /卓の選択/ });
 		return async (scene) => {
 			await scene.start();
-			const to = await ledger.emptyTable(name);
 			scene.say("予約を選択し、「卓を変更する」を選択します");
 			await scene.tap(card, { wait: button(ledger.panel, "卓を変更する") });
 			await scene.tap(button(ledger.panel, "卓を変更する"), { wait: picker });
@@ -326,13 +335,13 @@ const tableChange: Flow = {
 			scene.say(`${to}へ変更しました。「元に戻す」も選択できます`);
 			scene.hold(1.6);
 			await scene.still("変更した直後は、「元に戻す」で取り消せる。", page.getByTestId("toast"));
-			await scene.tap(button(page.getByTestId("toast"), "元に戻す"));
-			scene.hold(0.6);
 			scene.say("台帳の上で予約をドラッグしても、卓を変更できます");
-			const lane = (await ledger.lane(to).boundingBox())!;
+			// 詳細を閉じると、予約の時間帯がすべて表示される
+			await scene.tap(button(ledger.panel, "閉じる"));
+			const lane = (await ledger.lane(near).boundingBox())!;
 			const box = (await card.boundingBox())!;
 			await scene.drag(card, [box.x + 40, lane.y + 26]);
-			await scene.zoom(card, ledger.lane(to).locator("[data-lane-label]"));
+			await scene.zoom(card, ledger.lane(near).locator("[data-lane-label]"));
 			scene.hold(1.8);
 			await scene.still("ドラッグした先の卓へ、予約が移動する。", card);
 		};
@@ -347,7 +356,7 @@ const guestMessages: Flow = {
 	device: "pc",
 	poster: 1,
 	open: async ({ page }) => {
-		const store = await openStore(page);
+		const store = await openStore(page, { ledger: sampleLedger() });
 		const row = Object.values(store.state.reservations)
 			.filter((one) => one.status === "confirmed" && one.guestName && one.guestPhoneE164 && one.source === "phone")
 			.filter((one) => one.startMs > store.nowMs() + 10 * 60_000)
