@@ -1,8 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   AvailabilityInput,
+  DeclinedEntries,
   declinedInput,
+  DeclinedRecord,
   DeclinedSummary,
   MovePlan,
   MovePlanInput,
@@ -10,6 +11,7 @@ import type {
   StoreAvailability,
 } from '@shared/contracts/booking';
 import { planMoveMany } from '@shared/domain/ledger/bulk';
+import { declinedReasonOf } from '@shared/domain/ledger/declined';
 import { judgePlacement } from '@shared/domain/ledger/select';
 import type { LedgerState } from '@shared/domain/ledger/types';
 import { toInstant } from '@shared/domain/serviceDate';
@@ -60,6 +62,8 @@ export class StoreAvailabilityService {
       channel: 'staff',
       exceptReservationId,
       durationMinutes: input.durationMinutes,
+      // 席の移動を確認して登録できるのは、新しい予約だけ
+      proposesMoves: !exceptReservationId,
     };
     const result = await this.availability.judgeDay(state, party, options);
     if (minute === undefined) {
@@ -81,7 +85,7 @@ export class StoreAvailabilityService {
     const store = await this.stores.ofReservation(this.transaction.db, storeId);
     const found = await this.availability.alternatives(
       store,
-      state,
+      { state, slots: result.slots },
       minute,
       party,
       options,
@@ -110,23 +114,38 @@ export class StoreAvailabilityService {
 
   // ---- 断った数 ----
 
-  /** 理由は画面に聞かず、そのときの台帳から決める。空きがあったのに断ったものも «満席» と混ぜない */
+  /** 理由は画面に聞かず、そのときの台帳から決める */
   async recordDeclined(
     { storeId }: StoreContext,
-    { date, minute, partySize, source }: RecordDeclinedInput,
-  ): Promise<void> {
+    { id, date, minute, partySize, source }: RecordDeclinedInput,
+  ): Promise<DeclinedRecord> {
     const state = await this.readDay(storeId, date);
-    const { reason } = judgeAt(state, minute, { partySize });
-    // 店の人は別々の客を断るので、同じ人の押し直しとはみなさない
-    await this.declinedRequests.record(randomUUID(), {
+    const { reason, isFull } = declinedReasonOf(
+      state,
+      { minute, partySize },
+      Date.now(),
+    );
+    await this.declinedRequests.recordByStaff(id, {
       storeId,
       serviceDate: date,
       minute,
       partySize,
       source,
-      reason: reason ?? 'full',
+      reason,
       alternatives: null,
     });
+    return { id, reason, isFull };
+  }
+
+  async cancelDeclined({ storeId }: StoreContext, id: string): Promise<void> {
+    await this.declinedRequests.cancelByStaff(storeId, id);
+  }
+
+  declinedEntries(
+    { storeId }: StoreContext,
+    date: string,
+  ): Promise<DeclinedEntries> {
+    return this.declinedRequests.entriesOf(storeId, date);
   }
 
   async declined(
@@ -144,7 +163,7 @@ export class StoreAvailabilityService {
         party_size: true,
         source: true,
         reason: true,
-        recovered_reservation_id: true,
+        reservations: { select: { status: true } },
       },
     });
     type Row = (typeof rows)[number];
@@ -163,7 +182,9 @@ export class StoreAvailabilityService {
     const mostFirst = (a: Count, b: Count) => b.count - a.count;
     return {
       ...total(rows),
-      recoveredCount: rows.filter((row) => row.recovered_reservation_id).length,
+      recoveredCount: rows.filter(
+        ({ reservations: made }) => made && made.status !== 'deleted',
+      ).length,
       byDate: by((row) => row.service_date.toISOString().slice(0, 10)).map(
         ([date, list]) => ({ date, ...total(list) }),
       ),

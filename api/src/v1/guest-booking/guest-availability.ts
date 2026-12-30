@@ -45,6 +45,8 @@ export type AskOptions = {
   channel?: 'web' | 'staff';
   /** 滞在の長さを決めてあるとき（店の人だけ） */
   durationMinutes?: number;
+  /** 席割りの確定後に、席の移動を確認すれば受けられる時刻も答える（店の人だけ。#2302） */
+  proposesMoves?: boolean;
 };
 type Reception = {
   state: 'open' | 'paused' | 'off';
@@ -335,15 +337,24 @@ export class GuestAvailability {
       })),
       dayReason: result.dayReason && guestReasonOf(result.dayReason),
       alternatives: needsOther
-        ? await this.alternatives(store, state, input.minute!, input, options)
+        ? await this.alternatives(
+            store,
+            { state, slots: result.slots },
+            input.minute!,
+            input,
+            options,
+          )
         : null,
     };
   }
 
-  /** 希望の時刻に入らないときの案。近い時刻・近い日・ほかの席の種類・同じ事業者のほかの店 */
+  /**
+   * 希望の時刻に入らないときの案。近い時刻・近い日・ほかの席の種類・同じ事業者のほかの店。
+   * slots は、呼び出し側が同じ条件で調べ終えたその日の一覧（同じ計算を 2 回しない）
+   */
   async alternatives(
     store: GuestStore,
-    state: LedgerState,
+    { state, slots }: { state: LedgerState; slots: readonly Slot[] },
     minute: number,
     party: GuestParty,
     options: AskOptions = {},
@@ -355,7 +366,6 @@ export class GuestAvailability {
       channel === 'web'
         ? receptionOf(store, settings, nowMs)
         : { firstDate: todayOf(state, nowMs), lastDate: LAST_DATE };
-    const { slots } = await this.judgeDay(state, party, options);
     const nearby = datesBetween(
       addDays(date, -NEAR_DAYS.before),
       addDays(date, NEAR_DAYS.after),
@@ -504,6 +514,7 @@ export class GuestAvailability {
       seatTypeId: party.seatTypeId,
       courses: party.courses,
       exceptId: options.exceptReservationId,
+      proposesMoves: options.proposesMoves,
       isStoreOffline: await this.ledger.isStoreOffline(
         this.transaction.db,
         state,

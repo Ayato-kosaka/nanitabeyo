@@ -52,7 +52,6 @@ export function BulkBar({
 	const publish = () => apply(() => ({ isPublished: true }), t("bulkPublished", { n: ready.length }), ready);
 	return (
 		<ActionBar
-			isTall
 			role="region"
 			aria-label={t("selected", { n: items.length })}
 			className="flex-col gap-2 xl:flex-row xl:items-center">

@@ -3,6 +3,7 @@ import { Button, Sheet } from "../../ui";
 import { uiMessages } from "../../ui/messages";
 import { BookingFields } from "./booking/BookingFields";
 import { BookingSummary } from "./booking/BookingSummary";
+import { DeclineRow } from "./booking/DeclineRow";
 import { bookingMessages } from "./booking/messages";
 import { useNewBooking } from "./booking/useNewBooking";
 import { BookingNotice } from "../messaging/BookingNotice";
@@ -28,12 +29,8 @@ export function ReservationForm({
 }) {
 	const t = useT(bookingMessages);
 	const ui = useT(uiMessages);
-	const { booking, memo } = useBookingMemo(useNewBooking({ ...draft, date }));
+	const { booking, memo } = useBookingMemo(useNewBooking({ ...draft, date }, { onSaved: onCreated }));
 	const canSave = booking.view !== null && !booking.needsTables;
-	const save = async () => {
-		const id = await booking.save();
-		if (id) onCreated(id, booking.date);
-	};
 	return (
 		<Sheet
 			isOpen
@@ -41,10 +38,11 @@ export function ReservationForm({
 			title={t("title")}
 			footer={
 				<>
+					{canSave && <DeclineRow booking={booking} />}
 					{canSave && <BookingSummary booking={booking} />}
 					{canSave && <BookingNotice booking={booking} />}
 					<Button size="l" onClick={onClose}>
-						{ui("back")}
+						{ui(booking.decline.recorded ? "close" : "back")}
 					</Button>
 					{canSave && (
 						<Button
@@ -53,7 +51,7 @@ export function ReservationForm({
 							className="flex-1"
 							isBusy={booking.isBusy}
 							disabledReason={booking.blockedReason}
-							onClick={() => void save()}>
+							onClick={() => void booking.save()}>
 							{booking.saveLabel}
 						</Button>
 					)}
@@ -62,7 +60,7 @@ export function ReservationForm({
 			<form
 				onSubmit={(event) => {
 					event.preventDefault();
-					void save();
+					void booking.save();
 				}}>
 				<div className="flex flex-col gap-5">
 					{!booking.needsTables && <MemoInput memo={memo} booking={booking} />}

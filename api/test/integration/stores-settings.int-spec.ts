@@ -19,6 +19,7 @@ import type {
 } from '@shared/contracts/stores';
 import { japaneseHolidayName } from '@shared/domain/holidays';
 import { addDays } from '@shared/domain/serviceDate';
+import { LedgerClock } from '../../src/core/ledger';
 import { DishesRepository } from '../../src/v1/dishes/dishes.repository';
 import { RestaurantsRepository } from '../../src/v1/restaurants/restaurants.repository';
 import { startTestApi, type TestApi } from './support/api';
@@ -568,6 +569,68 @@ describe('ネット受付の規則', () => {
       ],
     });
     expect(overlapped.status).toBe(400);
+  });
+
+  it('短い滞在時間の案内は初期値では無効で、席割りを確定する時刻は保存した値で動く（#2298）', async () => {
+    const store = await createTestStore(api);
+    const { call } = store.manager;
+    const { data: rules } = await call<StoreReception>(
+      'get',
+      store.path('/reception'),
+    );
+    const { webPausedUntilMs: _paused, isVerified: _is, ...input } = rules;
+    expect(input).toMatchObject({
+      durations: [],
+      freezeMinutesBeforeOpen: 120,
+    });
+    const save = (body: object) =>
+      call<StoreReception>('put', store.path('/reception'), {
+        ...input,
+        ...body,
+      });
+    const stay = { minParty: 1, maxParty: 4, durationMinutes: 120 };
+    // 短い滞在時間を送らない画面からの保存では、案内を始めない
+    const plain = await save({ durations: [stay] });
+    expect(plain.data.durations).toEqual([{ ...stay, shortMinutes: null }]);
+
+    const { revision } = plain.data;
+    const saved = await save({
+      revision,
+      durations: [{ ...stay, shortMinutes: 90 }],
+      freezeMinutesBeforeOpen: 1440,
+    });
+    expect(saved.data).toMatchObject({
+      durations: [{ shortMinutes: 90 }],
+      freezeMinutesBeforeOpen: 1440,
+    });
+    const state = await store.readLedger();
+    expect(state.settings.freezeMinutesBeforeOpen).toBe(1440);
+    expect(state.durationRules[0].shortMinutes).toBe(90);
+
+    // この項目を持たない版の画面から保存しても、いまの値を初期値へ戻さない
+    const { freezeMinutesBeforeOpen: _freeze, ...old } = input;
+    const kept = await call<StoreReception>('put', store.path('/reception'), {
+      ...old,
+      revision: saved.data.revision,
+    });
+    expect(kept.data.freezeMinutesBeforeOpen).toBe(1440);
+
+    for (const refused of [
+      { durations: [{ ...stay, shortMinutes: 120 }] },
+      { freezeMinutesBeforeOpen: 2881 },
+      { freezeMinutesBeforeOpen: -1 },
+    ]) {
+      const reply = await save({ revision: kept.data.revision, ...refused });
+      expect([reply.status, reply.code]).toEqual([400, 'VALIDATION_ERROR']);
+    }
+
+    // 開店の 1 日前になった分に、まだ来ていない翌日の席割りを確定する。その前の分では確定しない
+    const clock = api.get(LedgerClock);
+    const dayBefore = store.at(17, 0) - 1440 * 60_000;
+    await clock.runAll(dayBefore - 60_000);
+    expect((await store.readLedger()).day?.state ?? 'open').toBe('open');
+    await clock.runAll(dayBefore);
+    expect((await store.readLedger()).day?.state).toBe('frozen');
   });
 });
 

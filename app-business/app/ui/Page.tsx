@@ -1,9 +1,10 @@
 import { ChevronLeft } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useBlocker } from "react-router";
 import { cx } from "../lib/cx";
 import { focusFirstInvalid } from "../lib/focusInvalid";
 import { useT } from "../lib/i18n";
+import { trackActionBar } from "./actionBar";
 import { Button } from "./Button";
 import { DemoBadge } from "./Feedback";
 import { ConfirmDialog } from "./Overlay";
@@ -69,22 +70,32 @@ export function Page({
 	);
 }
 
-/** 画面の中のひとまとまり。枠で囲まず、見出しと余白で分ける */
+/**
+ * 画面の中のひとまとまり。枠で囲まず、見出しと余白で分ける。
+ * id を付けると、ほかの画面から `#id` 付きのリンクでこの項目を開ける。中身は読み込んだ後に現れるため、
+ * ブラウザーの標準の動作では先頭が表示されたままになる。現れたときに、この項目の位置まで動かす
+ */
 export function Section({
+	id,
 	title,
 	description,
 	aside,
 	children,
 	className,
 }: {
+	id?: string;
 	title?: string;
 	description?: ReactNode;
 	aside?: ReactNode;
 	children: ReactNode;
 	className?: string;
 }) {
+	const section = useRef<HTMLElement>(null);
+	useEffect(() => {
+		if (id && window.location.hash === `#${id}`) section.current?.scrollIntoView({ block: "start" });
+	}, [id]);
 	return (
-		<section className={cx("flex flex-col gap-3 pb-8", className)}>
+		<section id={id} ref={section} className={cx("flex scroll-mt-24 flex-col gap-3 pb-8", className)}>
 			{(title || aside) && (
 				<div className="flex flex-wrap items-end justify-between gap-3">
 					<div className="min-w-[min(100%,14rem)] flex-1">
@@ -134,7 +145,9 @@ export function SaveBar({
 	return (
 		<>
 			{isDirty && (
-				<div className="fixed inset-x-0 bottom-0 z-30 flex animate-sheet-up items-center justify-end gap-2 border-t border-line bg-surface px-gutter py-2.5 shadow-e2 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+				<div
+					ref={trackActionBar}
+					className="fixed inset-x-0 bottom-0 z-30 flex animate-sheet-up items-center justify-end gap-2 border-t border-line bg-surface px-gutter py-2.5 shadow-e2 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
 					<p className="flex-1 text-body text-ink-2" aria-live="polite">
 						{errorCount > 0 ? (
 							<button

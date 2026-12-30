@@ -47,6 +47,27 @@ describe("ネット予約の条件の変更による影響", () => {
 	});
 });
 
+describe("席割りに関わる設定の変更による影響", () => {
+	const row = (shortMinutes: number | null, durationMinutes = 120) => ({
+		minParty: 1,
+		maxParty: 4,
+		durationMinutes,
+		shortMinutes,
+	});
+	const rules = { durations: [row(null)], freezeMinutesBeforeOpen: 120 } as unknown as StoreReception;
+	it("短い滞在時間の案内の開始と終了を示し、滞在時間の変更とは区別する", () => {
+		const isShort = { ...rules, durations: [row(90)] };
+		expect(receptionImpacts(rules, isShort)).toEqual([{ key: "shortStayOn" }]);
+		expect(receptionImpacts(isShort, rules)).toEqual([{ key: "shortStayOff" }]);
+		expect(receptionImpacts(isShort, { ...rules, durations: [row(60)] })).toEqual([{ key: "shortStayOn" }]);
+		expect(receptionImpacts(rules, { ...rules, durations: [row(null, 90)] })).toEqual([{ key: "stay" }]);
+	});
+	it("席割りの確定を早めた場合と遅くした場合の影響を分けて示す", () => {
+		expect(receptionImpacts(rules, { ...rules, freezeMinutesBeforeOpen: 240 })).toEqual([{ key: "freezeEarlier" }]);
+		expect(receptionImpacts(rules, { ...rules, freezeMinutesBeforeOpen: 0 })).toEqual([{ key: "freezeLater" }]);
+	});
+});
+
 describe("卓の変更による影響", () => {
 	const table = (id: string, patch: object = {}) => ({
 		id,

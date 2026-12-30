@@ -229,7 +229,7 @@ export const SCREENS: readonly Screen[] = [
 			many: /変更点/,
 			error: ERROR,
 			forbidden: FORBIDDEN,
-			offline: /オフラインの間は締められません/,
+			offline: /オフラインの間は確定できません/,
 		},
 	},
 	{

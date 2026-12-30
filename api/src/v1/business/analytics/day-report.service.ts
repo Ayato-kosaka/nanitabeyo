@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DayReport, Groups } from '@shared/contracts/analytics';
-import { isRecorded } from '@shared/domain/analytics';
+import { isRecorded, type Span } from '@shared/domain/analytics';
 import { addDays } from '@shared/domain/serviceDate';
 import { Prisma } from '../../../../../shared/prisma/client';
 import {
@@ -11,6 +11,8 @@ import {
 } from '../../../core/business';
 import {
   BOOKED,
+  DECLINED_FULL,
+  declinedIn,
   groupsOf,
   hourSql,
   inSpan,
@@ -47,27 +49,34 @@ export class DayReportService {
     const canSeeSales = store.permissions.has('analytics:read_sales');
     const before = addDays(date, -7);
     const next = addDays(date, 1);
-    const [report, hours, courses, unsettled, upcoming, notes, lastWeek] =
-      await Promise.all([
-        this.bookings.read(store, span),
-        this.hours(db, storeId, date, day),
-        this.courses(db, storeId, date),
-        this.count(
-          db,
-          storeId,
-          date,
-          sql`res.status = 'confirmed' AND res.start_at <= now()`,
-        ),
-        this.count(db, storeId, next, sql`res.status = 'confirmed'`),
-        this.notes(db, storeId, date),
-        Promise.all([
-          this.count(db, storeId, before, IS_VISITED),
-          canSeeSales
-            ? salesIn(db, storeId, { from: before, to: before })
-            : null,
-        ]),
-      ]);
-    const { totals, declined, recordedFrom } = report;
+    const [
+      report,
+      hours,
+      courses,
+      unsettled,
+      upcoming,
+      notes,
+      others,
+      lastWeek,
+    ] = await Promise.all([
+      this.bookings.read(store, span),
+      this.hours(db, storeId, date, day),
+      this.courses(db, storeId, date),
+      this.count(
+        db,
+        storeId,
+        date,
+        sql`res.status = 'confirmed' AND res.start_at <= now()`,
+      ),
+      this.count(db, storeId, next, sql`res.status = 'confirmed'`),
+      this.notes(db, storeId, date),
+      this.declinedForOthers(db, storeId, span),
+      Promise.all([
+        this.count(db, storeId, before, IS_VISITED),
+        canSeeSales ? salesIn(db, storeId, { from: before, to: before }) : null,
+      ]),
+    ]);
+    const { totals, declined, moved, recordedFrom } = report;
     return {
       date,
       today: day.today,
@@ -81,7 +90,12 @@ export class DayReportService {
       guests: report.guests,
       stay: report.stay,
       courses,
-      declined: { ...groupsOf(declined), recovered: declined.recovered },
+      declined: {
+        ...groupsOf(declined),
+        recovered: declined.recovered,
+        others,
+      },
+      moved: { ...groupsOf(moved), confirmed: moved.confirmed },
       unsettled,
       next: { date: next, ...upcoming },
       notes,
@@ -101,6 +115,18 @@ export class DayReportService {
       FROM booking.reservations res
       WHERE ${inSpan(storeId, { from: date, to: date })} AND ${BOOKED} AND ${condition}`;
     return row;
+  }
+
+  /** 営業時間外など、満席に数えない理由で断った組。日報の件数に入らないことを、記録した人に示す（#2303） */
+  private async declinedForOthers(
+    db: Tx,
+    storeId: string,
+    span: Span,
+  ): Promise<number> {
+    const [row] = await db.$queryRaw<{ groups: number }[]>`
+      SELECT count(*)::int AS groups FROM booking.declined_requests dec
+      WHERE ${declinedIn(storeId, span)} AND NOT ${DECLINED_FULL}`;
+    return row.groups;
   }
 
   private hours(db: Tx, storeId: string, date: string, day: StoreDay) {

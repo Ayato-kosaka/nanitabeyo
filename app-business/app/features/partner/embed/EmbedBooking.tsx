@@ -10,8 +10,16 @@ import { useStore } from "../../../lib/store";
 import { formatDate, formatMinute } from "../../../lib/time";
 import { permissionMessages } from "../../../nav/messages";
 import { useIsSending, useLedger, useLedgerDay, useSyncStatus } from "../../../offline";
-import { Button, Facts, LinkButton, NoPermission, Page } from "../../../ui";
-import { BookingFields, BookingSummary, ledgerMessages, tableNames, useLedgerDate, useNewBooking } from "../../ledger";
+import { Button, Facts, LinkButton, NoPermission, Page, trackActionBar } from "../../../ui";
+import {
+	BookingFields,
+	BookingSummary,
+	DeclineRow,
+	ledgerMessages,
+	tableNames,
+	useLedgerDate,
+	useNewBooking,
+} from "../../ledger";
 import { CloseButton, useOpenSession } from "./EmbedFrame";
 import { onHostMessage } from "./host";
 import { embedMessages } from "./messages";
@@ -50,7 +58,8 @@ function BookingForm() {
 			minute: start?.minute ?? (at && /^\d+$/.test(at) ? Number(at) : null),
 		};
 	});
-	const booking = useNewBooking(preset);
+	const [saved, setSaved] = useState<{ id: string; date: string } | null>(null);
+	const booking = useNewBooking(preset, { onSaved: (id, day) => setSaved({ id, date: day }) });
 	const { change } = booking;
 	useEffect(() => {
 		const fill = ({ phone, partySize }: Pick<EmbedContext, "phone" | "partySize">) =>
@@ -61,7 +70,6 @@ function BookingForm() {
 		});
 	}, [change, preset, session.parentOrigin]);
 
-	const [saved, setSaved] = useState<{ id: string; date: string } | null>(null);
 	const isSending = useIsSending(saved?.id ?? "");
 	const ledger = useLedger();
 	const rejected = useExternalStore(ledger.rejected);
@@ -71,24 +79,25 @@ function BookingForm() {
 		if (saved && rejected.length > 0 && !wasRejected.current) setSaved(null);
 		wasRejected.current = rejected.length > 0;
 	}, [saved, rejected]);
-	const save = async () => {
-		if (connection !== "online") return;
-		const id = await booking.save();
-		if (id) setSaved({ id, date: booking.date });
+	const save = () => {
+		if (connection === "online") void booking.save();
 	};
 	if (saved && !isSending) return <Saved {...saved} />;
 	const open = (id: string) => void navigate(`/embed/reservations/${id}?date=${booking.date}`);
 	return (
 		<Page title={t("newTitle")} backTo={{ to: `/embed/ledger?date=${booking.date}`, label: t("backToLedger") }}>
 			<form
-				className="pb-24"
+				className="pb-[calc(var(--action-bar-h,72px)+24px)]"
 				onSubmit={(event) => {
 					event.preventDefault();
-					void save();
+					save();
 				}}>
 				<BookingFields booking={booking} onOpenReservation={open} isWide />
 				{booking.view && !booking.needsTables && (
-					<div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5">
+					<div
+						ref={trackActionBar}
+						className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5">
+						<DeclineRow booking={booking} />
 						<div className="min-w-0 flex-1 max-sm:basis-full">
 							<BookingSummary booking={booking} />
 						</div>

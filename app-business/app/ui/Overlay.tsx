@@ -3,6 +3,7 @@ import { AlertDialog, Dialog as RadixDialog } from "radix-ui";
 import { useRef, type ReactNode } from "react";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
+import { trackActionBar } from "./actionBar";
 import { Button, IconButton } from "./Button";
 import { uiMessages } from "./messages";
 
@@ -86,7 +87,9 @@ export function Sheet({
 					</header>
 					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
 					{footer && (
-						<footer className="flex flex-wrap items-start justify-end gap-2 border-t border-line p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+						<footer
+							ref={trackActionBar}
+							className="flex flex-wrap items-start justify-end gap-2 border-t border-line p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
 							{footer}
 						</footer>
 					)}
@@ -96,8 +99,15 @@ export function Sheet({
 	);
 }
 
+/**
+ * 【設計】高さが足りない画面（スマートフォンの横向き・拡大表示）では本文だけをスクロールする。全体をスクロールすると、
+ * 実行するボタンが画面の外に切れ、ボタンがあることも分からない。
+ */
 const panel =
-	"fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-l bg-surface p-5 shadow-e2 outline-none";
+	"fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-l bg-surface shadow-e2 outline-none";
+const panelHead = "flex items-start justify-between gap-2 px-5 pt-5";
+const panelBody = "flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-5";
+const panelFoot = "flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3";
 
 /** 中央の窓。短い入力や選択に使う。長い入力は Sheet */
 export function Dialog({
@@ -106,17 +116,21 @@ export function Dialog({
 	title,
 	children,
 	footer,
+	isLocked,
 }: {
 	isOpen: boolean;
 	onClose: () => void;
 	title: string;
 	children: ReactNode;
+	/** 下に固定するボタン。主は右 */
 	footer?: ReactNode;
+	/** 送信の結果を待つ間など、閉じると結果を確認できない間は true。× も無効になる。理由は footer か本文に書く */
+	isLocked?: boolean;
 }) {
 	const t = useT(uiMessages);
 	const focus = useFocusReturn();
 	return (
-		<RadixDialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+		<RadixDialog.Root open={isOpen} onOpenChange={(open) => !open && !isLocked && onClose()}>
 			<RadixDialog.Portal>
 				<RadixDialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />
 				<RadixDialog.Content
@@ -124,16 +138,16 @@ export function Dialog({
 					onOpenAutoFocus={focus.focusPanel}
 					onCloseAutoFocus={focus.restore}
 					className={panel}>
-					<div className="flex items-start justify-between gap-2">
+					<div className={panelHead}>
 						<RadixDialog.Title className="pt-2 text-title leading-title font-bold">{title}</RadixDialog.Title>
 						<RadixDialog.Close asChild>
-							<IconButton label={t("close")} className="-mt-0.5 -mr-2">
+							<IconButton label={t("close")} disabled={isLocked} className="-mt-0.5 -mr-2">
 								<X aria-hidden className="size-5" />
 							</IconButton>
 						</RadixDialog.Close>
 					</div>
-					{children}
-					{footer && <div className="flex flex-wrap justify-end gap-2 pt-1">{footer}</div>}
+					<div className={panelBody}>{children}</div>
+					{footer && <div className={panelFoot}>{footer}</div>}
 				</RadixDialog.Content>
 			</RadixDialog.Portal>
 		</RadixDialog.Root>
@@ -170,11 +184,15 @@ export function ConfirmDialog({
 			<AlertDialog.Portal>
 				<AlertDialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />
 				<AlertDialog.Content onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.restore} className={panel}>
-					<AlertDialog.Title className="text-title leading-title font-bold">{title}</AlertDialog.Title>
-					<AlertDialog.Description asChild>
-						<div className="text-body text-ink-2">{body}</div>
-					</AlertDialog.Description>
-					<div className="flex flex-wrap justify-end gap-2 pt-1">
+					<div className={panelHead}>
+						<AlertDialog.Title className="text-title leading-title font-bold">{title}</AlertDialog.Title>
+					</div>
+					<div className={panelBody}>
+						<AlertDialog.Description asChild>
+							<div className="text-body text-ink-2">{body}</div>
+						</AlertDialog.Description>
+					</div>
+					<div className={panelFoot}>
 						<AlertDialog.Cancel asChild>
 							<Button>{t("back")}</Button>
 						</AlertDialog.Cancel>

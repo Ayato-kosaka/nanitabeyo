@@ -26,6 +26,16 @@ export function hoursImpacts(before: StoreHours, after: StoreHours, nameOf: Slot
 	return impacts;
 }
 
+const stayOf = ({ minParty, maxParty, durationMinutes }: StoreReception["durations"][number]) => [
+	minParty,
+	maxParty,
+	durationMinutes,
+];
+const shortStaysOf = ({ durations }: StoreReception) =>
+	durations
+		.filter((row) => row.shortMinutes !== null)
+		.map(({ minParty, maxParty, shortMinutes }) => [minParty, maxParty, shortMinutes]);
+
 export function receptionImpacts(before: StoreReception, after: StoreReception): Impact[] {
 	const impacts: Impact[] = [];
 	const add = (isChanged: boolean, key: Impact["key"], params?: Params) => isChanged && impacts.push({ key, params });
@@ -39,9 +49,13 @@ export function receptionImpacts(before: StoreReception, after: StoreReception):
 	add(
 		before.defaultDurationMinutes !== after.defaultDurationMinutes ||
 			before.turnoverMinutes !== after.turnoverMinutes ||
-			!isSame(before.durations, after.durations),
+			!isSame(before.durations.map(stayOf), after.durations.map(stayOf)),
 		"stay",
 	);
+	const shortAfter = shortStaysOf(after);
+	add(!isSame(shortStaysOf(before), shortAfter), shortAfter.length > 0 ? "shortStayOn" : "shortStayOff");
+	add(after.freezeMinutesBeforeOpen > before.freezeMinutesBeforeOpen, "freezeEarlier");
+	add(after.freezeMinutesBeforeOpen < before.freezeMinutesBeforeOpen, "freezeLater");
 	add(before.waitlistEnabled && !after.waitlistEnabled, "waitlistOff");
 	return impacts;
 }

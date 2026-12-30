@@ -1,4 +1,5 @@
 /** 店向けの画面の部品。ここから import する（1 つずつのファイルを直接読まない） */
+export { trackActionBar } from "./actionBar";
 export { Button, IconButton, LinkButton, type ButtonProps } from "./Button";
 export { Checkbox, RadioList, Select, Switch, type Option } from "./Choice";
 export { Badge, ChipGroup, ChipMultiGroup, type BadgeTone } from "./Chip";

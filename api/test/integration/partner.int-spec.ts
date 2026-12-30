@@ -267,8 +267,9 @@ describe('接続と接続キー', () => {
   });
 
   it('上限を超えて呼ぶと 429 と、待つ秒数を返す', async () => {
+    // 上限は時間とともに戻る。混んだ台で処理に数秒かかっても、上限を超える件数にする
     const replies = await Promise.all(
-      Array.from({ length: 45 }, () => pos('get', '/v1/partner/connection')),
+      Array.from({ length: 150 }, () => pos('get', '/v1/partner/connection')),
     );
     expect(replies.some((reply) => reply.code === 'rate_limited')).toBe(true);
   });
@@ -765,6 +766,37 @@ describe('POS の画面の中の台帳', () => {
       select: { context: true },
     });
     expect(JSON.stringify(rows)).not.toContain('0000');
+  });
+
+  it('お断りを記録して取り消せる。見るだけの役割では記録できない（#2303）', async () => {
+    const id = randomUUID();
+    const input = {
+      id,
+      date: DATE,
+      minute: 19 * 60,
+      partySize: 4,
+      source: 'phone',
+    };
+    const count = () =>
+      api.db.declined_requests.count({
+        where: { request_id: id, store_id: store.storeId },
+      });
+    const viewer = await open({ actor: { role: 'unknown' } });
+    const refused = await viewer.call(
+      'post',
+      viewer.path('/declined-requests'),
+      input,
+    );
+    expect(refused.code).toBe('PERMISSION_DENIED');
+    expect(await count()).toBe(0);
+    const { call, path } = await open();
+    const recorded = await call('post', path('/declined-requests'), input);
+    expect(recorded).toMatchObject({ status: 200, data: { id } });
+    expect(await count()).toBe(1);
+    expect(
+      (await call('delete', path(`/declined-requests/${id}`))).status,
+    ).toBe(204);
+    expect(await count()).toBe(0);
   });
 
   it('知らない役割は見るだけで、ほかの店舗・店舗向けの API は開けない', async () => {

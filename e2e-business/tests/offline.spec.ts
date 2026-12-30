@@ -9,7 +9,7 @@ const GUEST = { name: "御手洗 由紀子", phone: "090-0000-7716" };
 /** 入れる → 動かす → お通しする → 帰す。通信が無い間も、ふだんと同じように押せること */
 async function serveGuest(ledger: Ledger) {
 	await ledger.create(GUEST);
-	const to = await ledger.emptyTable();
+	const to = await ledger.emptyTable(GUEST.name);
 	await ledger.changeTable(GUEST.name, to);
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
 	await ledger.press(GUEST.name, "お通しする");
@@ -73,7 +73,7 @@ test("切れている間に卓が埋まっていたら、送れなかった操�
 	await expect.poll(() => store.received.length).toBe(1);
 
 	store.isCut = true;
-	const table = await ledger.emptyTable();
+	const table = await ledger.emptyTable(GUEST.name);
 	await ledger.changeTable(GUEST.name, table);
 	// 別の端末が、同じ卓を先に «使わない» にしていた
 	const tableId = Object.values(store.state.tables).find((item) => item.name === table)!.id;

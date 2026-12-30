@@ -113,6 +113,25 @@ test("卓を使えなくする: 予約があれば知らせ、動かすか、分
 	refuse(removed, { type: "block.remove", ids: ["x"] }, "not_found");
 });
 
+test("お通しする: 目の前にいるお客様には、使用不可の時間帯は警告だけで通し、前のお客様が滞在中の卓は断る", () => {
+	const base = play(store(), phone("a", "19:00", 2, { tableIds: ["T1"] }));
+	const seat = act("a", "seat");
+	const blocks = [{ id: "x", tableId: "T1", startMs: hm("18:00"), endMs: hm("20:00") }];
+	const blocked = play(base, { type: "block.add", blocks, onConflict: "force" });
+	const { state, warnings } = run(blocked, seat, staff({ nowMs: hm("19:00") }));
+	assert.deepEqual(
+		[state.reservations.a.status, tablesOf(state, "a"), warnings.map((warning) => warning.code)],
+		["seated", ["T1"], ["table_blocked"]],
+	);
+	const walkIn: LedgerCommand = { type: "walk_in.seat", id: "w", code: "W", partySize: 2, tableIds: ["T1"] };
+	const occupied = run(base, { ...walkIn, durationMinutes: 60 }, staff({ nowMs: hm("17:30") })).state;
+	assert.deepEqual(refuse(occupied, seat, "table_occupied", staff({ nowMs: hm("18:20") })).details, {
+		tableIds: ["T1"],
+		reservationIds: ["w"],
+		suggestion: null,
+	});
+});
+
 test("担当の卓: 1 つの卓は同じ時間帯で 1 人だけ", () => {
 	const set = (
 		id: string,
@@ -142,7 +161,8 @@ test("締め: 未配置が残っていれば聞く。締めたあとは今ある
 	assert.equal(refuse(loose, { type: "day.freeze" }, "unassigned_remaining").canOverride, true);
 	const frozen = run(base, { type: "day.freeze" }).state;
 	assert.equal(frozen.day?.state, "frozen");
-	refuse(frozen, phone("b", "19:00", 4), "full");
+	// 席を移せば入るが、確認なしには移さない（#2302）
+	refuse(frozen, phone("b", "19:00", 4), "moves_unconfirmed");
 	assert.deepEqual(tablesOf(run(frozen, phone("b", "19:00", 2)).state, "b"), ["T2"]);
 	assert.deepEqual(tablesOf(run(base, phone("b", "19:00", 4)).state, "b"), ["T4"]);
 	// 店の人が «動かす» と決めれば、締めたあとでも動く

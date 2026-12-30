@@ -127,6 +127,8 @@ export type AvailabilityDay = {
 	privateHires?: readonly Range[];
 	/** そのコースがその日にもう出ている数。dailyLimit の判定に要る */
 	courseSoldCount?: number;
+	/** 空席が無いときに、スタッフの確認を条件とする席の移動の案を探す（#2302）。省くと案を出さない */
+	proposeMoves?: (request: SeatingRequest) => MoveProposal | null;
 };
 
 export type RejectReason =
@@ -156,6 +158,22 @@ export type ShortStay = {
 	moves: readonly SeatingMove[];
 };
 
+/** 席割りの確定後に、スタッフが確認すれば移せる予約（#2302） */
+export type ProposedMove = {
+	reservationId: string;
+	/** 移す予約の時刻と人数。画面の表示と、確認した後に予約が変わっていないかの照合に使う */
+	startMs: number;
+	partySize: number;
+	from: readonly string[];
+	to: readonly string[];
+};
+/** この移動を確認すれば受けられる、という案。判定の時点では、どの予約も移していない */
+export type MoveProposal = {
+	/** 受ける予約の卓 */
+	tableIds: readonly string[];
+	moves: readonly ProposedMove[];
+};
+
 export type StartJudgement = {
 	minute: number;
 	startMs: number;
@@ -170,6 +188,8 @@ export type StartJudgement = {
 	tableIds: readonly string[];
 	moves: readonly SeatingMove[];
 	shortStay: ShortStay | null;
+	/** 満席（reason が full）でも、席の移動を確認すれば受けられるとき。画面は「席の移動が必要」と表示する */
+	moveProposal: MoveProposal | null;
 	/** 誰も動かさずに使える卓の数。«残りわずか» の表示用 */
 	remainingTables: number;
 };
@@ -389,7 +409,7 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 	const duration = query.durationMinutes ?? resolveDurationMinutes(rules, query.partySize, servicePeriodId, course);
 	const startMs = toInstant(query.serviceDate, minute, rules.timeZone).getTime();
 	const endMs = startMs + duration * 60_000;
-	const base = { minute, startMs, endMs, servicePeriodId, shortStay: null, remainingTables: 0 };
+	const base = { minute, startMs, endMs, servicePeriodId, shortStay: null, moveProposal: null, remainingTables: 0 };
 	const reject = (reason: RejectReason, canOverride = false, extra: Partial<StartJudgement> = {}): StartJudgement => ({
 		...base,
 		isAvailable: false,
@@ -448,7 +468,10 @@ function judge(ctx: JudgeContext, minute: number, servicePeriodId: string | null
 		}
 		if (placement.reason === "no_table_for_party") return reject("no_table_for_party");
 		// 調べ切れなかったときは «満席» として扱う（入ると言って断るより安全な側）
-		return reject("full", false, { shortStay: findShortStay() });
+		return reject("full", false, {
+			shortStay: findShortStay(),
+			moveProposal: (request && day.proposeMoves?.(request)) ?? null,
+		});
 	}
 	const placed = {
 		tableIds: placement.tableIds,
@@ -549,7 +572,7 @@ export function judgeStart(
 		isAvailable: false,
 		reason,
 		canOverride: isStaff,
-		...(isStaff ? {} : { tableIds: [], moves: [], shortStay: null, remainingTables: 0 }),
+		...(isStaff ? {} : { tableIds: [], moves: [], shortStay: null, moveProposal: null, remainingTables: 0 }),
 	});
 
 	const isClosedNow = day.overrides.some((o) => o.kind === "closed" && inWindow(o, minute));

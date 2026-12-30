@@ -44,7 +44,12 @@ const timeOn = (date: string, hour: number) =>
 
 const past = (serviceDate: string, extra?: PastReservation) =>
   addPastReservation(api, store.storeId, serviceDate, extra);
-const declined = (date: string, hour: number | null, reason = 'full') =>
+const declined = (
+  date: string,
+  hour: number | null,
+  reason = 'full',
+  recoveredBy: string | null = null,
+) =>
   api.db.declined_requests.create({
     data: {
       store_id: store.storeId,
@@ -53,6 +58,7 @@ const declined = (date: string, hour: number | null, reason = 'full') =>
       party_size: 3,
       source: 'store_page',
       reason,
+      recovered_reservation_id: recoveredBy,
     },
   });
 const week = async (suffix = '', call = store.owner.call) => {
@@ -297,7 +303,7 @@ describe('日報', () => {
         { hour: 25, groups: 1, people: 2 },
       ],
       courses: [{ name: '季節のコース', quantity: 4, groups: 1 }],
-      declined: { groups: 1 },
+      declined: { groups: 1, others: 1 },
       unsettled: { groups: 1, people: 5 },
       next: { groups: 1, people: 6 },
       sales: { amount: 20000, currency: 'JPY', groups: 1 },
@@ -449,6 +455,36 @@ describe('予約の分析', () => {
     expect(report.openDays[dayOfWeek(daysAgo(3))]).toBe(0);
   });
 
+  it('満席で断った組の推移は、0 件の日も並べ、直前の同じ日数の期間と比べる（#2303）', async () => {
+    await declined(daysAgo(5), 18);
+    await declined(daysAgo(2), 19);
+    await declined(daysAgo(2), 20);
+    await declined(daysAgo(2), 9, 'outside_hours');
+    const read = async () => {
+      const { declined, moved, seatingDays } = await bookings(
+        daysAgo(3),
+        daysAgo(1),
+      );
+      return { declined, moved, seatingDays };
+    };
+    const none = { groups: 0, people: 0, confirmed: 0 };
+    // 直前の期間に予約の記録が無い間は、比べない
+    expect(await read()).toMatchObject({
+      declined: { groups: 2, previousGroups: null },
+      moved: { ...none, previousGroups: null },
+      seatingDays: [
+        { date: daysAgo(3), declined: 0, moved: 0 },
+        { date: daysAgo(2), declined: 2, moved: 0 },
+        { date: daysAgo(1), declined: 0, moved: 0 },
+      ],
+    });
+    await past(daysAgo(20));
+    expect(await read()).toMatchObject({
+      declined: { groups: 2, previousGroups: 1 },
+      moved: { ...none, previousGroups: 0 },
+    });
+  });
+
   it('期間がおかしければ断る', async () => {
     for (const [from, to] of [
       [today, daysAgo(1)],
@@ -464,6 +500,22 @@ describe('予約の分析', () => {
 });
 
 describe('同じ数を、どの画面でも同じに表示する', () => {
+  it('お断りの後に予約できた組は、元に戻して削除した予約を数えない（#2303）', async () => {
+    const date = daysAgo(1);
+    await declined(date, 19);
+    for (const status of ['left', 'cancelled', 'deleted'] as const) {
+      await declined(date, 19, 'full', await past(date, { status }));
+    }
+    const reply = await store.owner.call<DayReport>(
+      'get',
+      store.path(`/analytics/day?date=${date}`),
+    );
+    const counts = { groups: 4, recovered: 2 };
+    expect((await week()).declined).toMatchObject(counts);
+    expect((await bookings(date, date)).declined).toMatchObject(counts);
+    expect(reply.data.declined).toMatchObject(counts);
+  });
+
   it('時差のある店舗で、飛び込み・取り消し・深夜・統合した顧客があっても、週・期間・日ごとの合計が一致する', async () => {
     // 夕方の来店が、協定世界時では翌日になる地域
     const timeZone = 'America/New_York';

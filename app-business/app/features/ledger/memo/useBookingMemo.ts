@@ -246,7 +246,6 @@ export function useBookingMemo(source: NewBooking) {
 		save: async () => {
 			if (hold === null) return source.save();
 			(isUnsettled || isRecordingLeft ? sectionRef : resultRef).current?.focus();
-			return null;
 		},
 	};
 	/** 候補から選択した値、または表示している値で確定する */

@@ -172,33 +172,23 @@ test("予約の卓を使用中のときは、通知から空いている卓を�
 	const one = ledgerOf("one");
 	const [booked] = Object.values(one.reservations);
 	const row = { ...booked!, guestName: "見本 九郎", partySize: 2 };
-	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row }, seats: {} } });
-	const { state } = store;
+	// カウンターは 2 組が同時に着席できるため、テーブル席の予約にする
+	const { id: tableId } = Object.values(one.tables).find((table) => table.name === "T1")!;
+	const seats = { [row.id]: [{ ...one.seats[row.id]![0]!, tableId }] };
+	const store = await openStore(page, { ledger: { ...one, reservations: { [row.id]: row }, seats } });
 	const namesOf = (id: string) => store.state.seats[id]!.map((seat) => store.state.tables[seat.tableId]!.name);
-	const table = Object.values(state.tables).find(({ name }) => name === "T1")!;
-	const seat = { ...one.seats[row.id]![0]!, tableId: table.id };
-	// 予約のお客様が早めに来店したが、前のお客様が同じ卓に滞在している
-	const seatedMs = store.nowMs() - 60 * 60_000;
-	const until = row.startMs - 10 * 60_000;
-	expect(until).toBeGreaterThan(store.nowMs());
-	const guest = {
-		...row,
-		id: crypto.randomUUID(),
-		guestName: "見本 十郎",
-		status: "seated" as const,
-		startMs: seatedMs,
-		endMs: until,
-		seatedMs,
-		arrivedMs: seatedMs,
-	};
-	store.state = {
-		...state,
-		reservations: { ...state.reservations, [guest.id]: guest },
-		seats: {
-			[row.id]: [seat],
-			[guest.id]: [{ ...seat, startMs: seatedMs, endMs: until }],
-		},
-	};
+	// 前のお客様が同じ卓に滞在している（使用不可の卓は警告だけでお通しできるので、ここでは確かめない）
+	expect(
+		store.apply({
+			type: "walk_in.seat",
+			id: crypto.randomUUID(),
+			code: "BEFORE",
+			partySize: 2,
+			tableIds: [tableId],
+			durationMinutes: 30,
+			details: { guestName: "見本 十郎" },
+		}).outcome,
+	).toBe("applied");
 	const ledger = new Ledger(page, store.root);
 	await ledger.open();
 	await ledger.press("見本 九郎", "お通しする");

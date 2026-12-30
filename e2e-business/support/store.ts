@@ -1,13 +1,21 @@
 import type { Page } from "@playwright/test";
 import type { Me, StaffMember, StepUpResult, StoreSummary } from "@shared/contracts/identity";
+import type { DayReport } from "@shared/contracts/analytics";
 import type { BookingMemoSupport, MemoTranscription } from "@shared/contracts/bookingMemo";
-import type { ReservationDetail, ReservationHistory } from "@shared/contracts/booking";
+import type {
+	DeclinedEntries,
+	DeclinedEntry,
+	RecordDeclinedInput,
+	ReservationDetail,
+	ReservationHistory,
+} from "@shared/contracts/booking";
 import type { ChangesPage, LedgerCalendar, Mutation, MutationOutcome, Snapshot } from "@shared/contracts/ledger";
 import { SAMPLE_TRANSCRIPT } from "@shared/domain/bookingMemo";
 import { createDemoLedger, DEMO_STAFF, emptyDemoStore } from "@shared/domain/ledger/demo";
 import { applyChange } from "@shared/domain/ledger/patch";
 import { reconcile } from "@shared/domain/ledger/merge";
 import { calendarDayOf } from "@shared/domain/ledger/calendar";
+import { declinedReasonOf, isFullReason } from "@shared/domain/ledger/declined";
 import { addDays } from "@shared/domain/serviceDate";
 import type { LedgerEvent, LedgerState, PatchOp } from "@shared/domain/ledger/types";
 import { permissionFor } from "@shared/domain/ledger/commands";
@@ -74,10 +82,41 @@ export const pinOf = (member: StaffMember) => "7".repeat(member.pinLength);
 const readData = (kind: string, path: string) =>
 	shopData(kind, path) ?? voiceData(kind, path) ?? insightsData(kind, path) ?? aiData(kind, path);
 
+/** 日報に出ている 6 組の内訳と、満席に数えない理由の 1 組。ネット予約の自動の記録は requestId が無く、店舗では取り消せない */
+const DECLINED_TODAY: readonly DeclinedEntry[] = (
+	[
+		[true, 1140, 4, "phone", "full", false],
+		[true, 1140, 6, "phone", "no_table_for_party", true],
+		[true, 1170, 2, "phone", "full", false],
+		[true, 1380, 2, "phone", "outside_hours", false],
+		[false, 1140, 4, "store_page", "full", true],
+		[false, 1200, 2, "store_page", "full", false],
+		[false, null, 3, "ai_voice", "arrival_limit", false],
+	] as const
+).map(([isByStaff, minute, partySize, source, reason, isRecovered], n) => ({
+	id: `${900 - n}`,
+	requestId: isByStaff ? `7d1b0c52-0000-4000-8000-00000000000${n}` : null,
+	minute,
+	partySize,
+	source,
+	reason,
+	isFull: isFullReason(reason),
+	isRecovered,
+	recordedMs: NOW_MS - (n + 1) * 23 * 60_000,
+}));
+
 export class FakeStore {
 	readonly root = `/app/${STORE_ID}`;
 	state: LedgerState;
 	readonly received: Mutation[] = [];
+	/** お断りの記録。同じ id は 1 件のまま（#2303） */
+	readonly declined = new Map<
+		string,
+		RecordDeclinedInput & ReturnType<typeof declinedReasonOf> & { recordedMs: number }
+	>();
+	private pastDeclined: readonly DeclinedEntry[] = [];
+	/** お断りの API だけが 500 を返す */
+	isDeclinedBroken = false;
 	private readonly log: { seq: number; patch: readonly PatchOp[] }[] = [];
 	private readonly events: LedgerEvent[] = [];
 	private seq = 1;
@@ -103,6 +142,7 @@ export class FakeStore {
 		this.options = options;
 		const { ledger = "many" } = options;
 		this.daily = new DailyData(typeof ledger === "string" ? ledger : "many", this.nowMs);
+		if (ledger === "many" || typeof ledger !== "string") this.pastDeclined = DECLINED_TODAY;
 		this.state = { ...(typeof ledger === "string" ? ledgerOf(ledger) : ledger), storeId: STORE_ID, seq: this.seq };
 	}
 	/** 店の時計。19:10 から、本物と同じ速さで進む。端末の時計（18:00）とはわざとずらしてある */
@@ -183,6 +223,43 @@ export class FakeStore {
 			}
 		}
 		return answer;
+	}
+	recordDeclined(input: RecordDeclinedInput) {
+		const answer = declinedReasonOf(this.snapshot(input.date).state, input, this.nowMs());
+		this.declined.set(input.id, { ...input, ...answer, recordedMs: this.nowMs() });
+		return { id: input.id, ...answer };
+	}
+	cancelDeclined(id: string): void {
+		this.declined.delete(id);
+		this.pastDeclined = this.pastDeclined.filter((entry) => entry.requestId !== id);
+	}
+	/** その来店日のお断りの記録。本物の API と同じく、店舗の記録が先で、それぞれ新しい順 */
+	declinedEntries(date: string): DeclinedEntries {
+		const recent = [...this.declined.values()].reverse().filter((entry) => entry.date === date);
+		const own = recent.map(({ id, minute, partySize, source, reason, isFull, recordedMs }) => ({
+			id,
+			requestId: id,
+			minute: minute ?? null,
+			partySize,
+			source,
+			reason,
+			isFull,
+			// 同じ登録画面で予約できると、予約の ID がお断りの ID と同じ値になる。登録を元に戻した予約（deleted）は数えない
+			isRecovered: (this.state.reservations[id]?.status ?? "deleted") !== "deleted",
+			recordedMs,
+		}));
+		return { items: [...own, ...(date === TODAY ? this.pastDeclined : [])], hasMore: false };
+	}
+	dayReport(report: DayReport): DayReport {
+		const { items } = this.declinedEntries(report.date);
+		const full = items.filter((entry) => entry.isFull);
+		const declined = {
+			groups: full.length,
+			people: full.reduce((total, entry) => total + entry.partySize, 0),
+			recovered: full.filter((entry) => entry.isRecovered).length,
+			others: items.length - full.length,
+		};
+		return { ...report, declined };
 	}
 	snapshot(serviceDate: string): Snapshot {
 		const state = serviceDate === TODAY ? this.state : { ...emptyDemoStore({ serviceDate }), storeId: STORE_ID };
@@ -356,7 +433,21 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 				return ok({ newKey: null, serverTimeMs: store.nowMs() });
 			case "POST /v1/logs/frontend/batch":
 				return ok(null);
+			case `POST ${base}/declined-requests`: {
+				if (store.isDeclinedBroken) return fail(500, "INTERNAL");
+				return ok(store.recordDeclined(request.postDataJSON() as RecordDeclinedInput));
+			}
+			case `GET ${base}/declined-requests/records`:
+				return store.isDeclinedBroken
+					? fail(500, "INTERNAL")
+					: ok(store.declinedEntries(url.searchParams.get("date")!));
 			default: {
+				const [, declinedId] = url.pathname.match(`^${base}/declined-requests/([^/]+)$`) ?? [];
+				if (declinedId && request.method() === "DELETE") {
+					if (store.isDeclinedBroken) return fail(500, "INTERNAL");
+					store.cancelDeclined(declinedId);
+					return route.fulfill({ status: 204 });
+				}
 				const [, id, events] = url.pathname.match(`^${base}/reservations/([^/]+)(/events)?$`) ?? [];
 				if (id && request.method() === "GET") {
 					if (events) return ok(store.history(id));
@@ -376,8 +467,11 @@ export async function openStore(page: Page, options: Options = {}): Promise<Fake
 					if (message !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(message);
 				}
 				const kind = typeof options.ledger === "string" ? options.ledger : "many";
-				const shop = request.method() === "GET" ? readData(kind, url.pathname.slice(base.length)) : undefined;
-				if (shop !== undefined) return options.isBroken ? fail(500, "INTERNAL") : ok(shop);
+				const path = url.pathname.slice(base.length);
+				const shop = request.method() === "GET" ? readData(kind, path) : undefined;
+				if (shop !== undefined && options.isBroken) return fail(500, "INTERNAL");
+				if (path === "/analytics/day" && shop) return ok(store.dayReport(shop as DayReport));
+				if (shop !== undefined) return ok(shop);
 				// まだ口を差し替えていない画面。担当者がここに 1 行足す
 				return fail(404, "NOT_FAKED");
 			}

@@ -1,15 +1,16 @@
 import { type ReservationReport, type SlotCount } from "@shared/contracts/analytics";
-import type { LedgerReasonCode } from "@shared/domain/ledger/reasons";
 import { useState } from "react";
 import { useLocale, useT } from "../../lib/i18n";
 import { weekdayNames } from "../../lib/time";
 import { ChipGroup, EmptyState, ErrorState, Page, Section, SkeletonRows, Table } from "../../ui";
 import { sourceMessages } from "../ledger/messages";
 import { BarList, ColumnChart, HeatTable } from "./charts";
+import { declinedReasonKey, type DeclinedReasonKey } from "./declinedReasons";
 import { Figure, Figures } from "./Figure";
 import { useNumbers } from "./format";
 import { analyticsMessages, reservationStatsMessages } from "./messages";
 import { PeriodBar, usePeriod } from "./PeriodBar";
+import { SeatingTrend } from "./SeatingTrend";
 import { useReport } from "./useReport";
 
 /** 月曜から並べる。飲食店の 1 週間は、土日を続けて見る */
@@ -95,6 +96,7 @@ function Body({ report }: { report: ReservationReport }) {
 					<Figure
 						label={t("declined")}
 						value={count(declined.groups, "groups")}
+						{...versus(declined.groups, declined.previousGroups ?? undefined)}
 						note={declined.recovered > 0 && t("declinedSub", { groups: count(declined.recovered, "groups") })}
 					/>
 					{sales ? (
@@ -120,6 +122,7 @@ function Body({ report }: { report: ReservationReport }) {
 			</Section>
 
 			<Slots report={report} />
+			<SeatingTrend report={report} />
 
 			<Section title={t("channels")} description={t("channelsNote")}>
 				<Table
@@ -297,32 +300,10 @@ function Occupancy({ report }: { report: ReservationReport }) {
 	);
 }
 
-/** 画面で分ける理由。席の数で断ったものは «満席» と «人数に合う席がない» だけを分ける */
-const REASONS = {
-	web_closed: "web_closed",
-	party_out_of_range: "party_out_of_range",
-	too_far: "too_far",
-	closed_day: "closed_day",
-	outside_hours: "outside_hours",
-	course_unavailable: "course_unavailable",
-	course_cutoff: "course_cutoff",
-	course_sold_out: "course_sold_out",
-	too_late: "too_late",
-	full: "full",
-	no_table_for_party: "no_table",
-	early_min_party: "no_table",
-	arrival_limit: "limits",
-	concurrent_limit: "limits",
-	kept_for_store: "held",
-	private_hire: "held",
-	private_hire_conflict: "held",
-} as const satisfies Partial<Record<LedgerReasonCode, string>>;
-type ReasonKey = (typeof REASONS)[keyof typeof REASONS] | "other";
-
-function reasonGroups(reasons: ReservationReport["declined"]["reasons"]): { key: ReasonKey; groups: number }[] {
-	const totals = new Map<ReasonKey, number>();
+function reasonGroups(reasons: ReservationReport["declined"]["reasons"]): { key: DeclinedReasonKey; groups: number }[] {
+	const totals = new Map<DeclinedReasonKey, number>();
 	for (const { reason, groups } of reasons) {
-		const key: ReasonKey = reason in REASONS ? REASONS[reason as keyof typeof REASONS] : "other";
+		const key = declinedReasonKey(reason);
 		totals.set(key, (totals.get(key) ?? 0) + groups);
 	}
 	return [...totals].map(([key, groups]) => ({ key, groups })).sort((a, b) => b.groups - a.groups);

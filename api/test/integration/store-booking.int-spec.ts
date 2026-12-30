@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
   AttendanceOutlook,
+  DeclinedEntries,
+  DeclinedRecord,
   DeclinedSummary,
   HandoverNote,
   HandoverNotes,
@@ -274,34 +276,197 @@ describe('空席の問い合わせ', () => {
     ]);
   });
 
-  it('断った数を、理由と時間帯ごとに数える。客が誰かは残さない', async () => {
-    for (let i = 0; i < 2; i += 1)
-      await book({ startMs: store.at(18, 0), partySize: 4 });
+  describe('断った数', () => {
     const body = { date: DATE, minute: 1080, partySize: 4, source: 'phone' };
-    for (const party of [body, body, { ...body, partySize: 9 }]) {
-      const reply = await store.staff.call(
+    const decline = async (extra: object = {}, call = store.staff.call) => {
+      const input = { id: randomUUID(), ...body, ...extra };
+      return call<DeclinedRecord>(
         'post',
         store.path('/declined-requests'),
-        party,
+        input,
       );
-      expect(reply.status).toBe(204);
-    }
-    const { data } = await get<DeclinedSummary>(`/declined-requests?${WEEK}`);
-    expect(data).toMatchObject({
-      count: 3,
-      covers: 17,
-      recoveredCount: 0,
-      byDate: [{ date: DATE, count: 3, covers: 17 }],
-      byHour: [{ hour: 18, count: 3, covers: 17 }],
-      bySource: [{ source: 'phone', count: 3 }],
+    };
+    const cancel = (id: string, call = store.staff.call) =>
+      call('delete', store.path(`/declined-requests/${id}`));
+    const declined = async () =>
+      (await get<DeclinedSummary>(`/declined-requests?${WEEK}`)).data;
+    beforeEach(async () => {
+      for (let i = 0; i < 2; i += 1)
+        await book({ startMs: store.at(18, 0), partySize: 4 });
     });
-    expect(data.byReason[0]).toMatchObject({ reason: 'full', count: 2 });
-    const refused = await store.viewer.call(
-      'post',
-      store.path('/declined-requests'),
-      body,
-    );
-    expect(refused.status).toBe(403);
+
+    it('理由と時間帯ごとに数える。客が誰かは残さない', async () => {
+      const replies = [
+        await decline(),
+        await decline(),
+        await decline({ partySize: 9 }),
+        await decline({ minute: 9 * 60 }),
+      ];
+      expect(replies.map(({ status, data }) => [status, data.isFull])).toEqual([
+        [200, true],
+        [200, true],
+        [200, true],
+        // 営業時間の外は、満席によるお断りに数えない。画面はその旨を表示する
+        [200, false],
+      ]);
+      const data = await declined();
+      expect(data).toMatchObject({
+        count: 4,
+        covers: 21,
+        recoveredCount: 0,
+        byDate: [{ date: DATE, count: 4, covers: 21 }],
+        byHour: [
+          { hour: 9, count: 1, covers: 4 },
+          { hour: 18, count: 3, covers: 17 },
+        ],
+        bySource: [{ source: 'phone', count: 4 }],
+      });
+      expect(data.byReason[0]).toMatchObject({ reason: 'full', count: 2 });
+      const refused = await decline({}, store.viewer.call);
+      expect(refused.status).toBe(403);
+    });
+
+    it('同じ登録画面から何度記録しても 1 件で、最後の内容が残る（#2303）', async () => {
+      const id = randomUUID();
+      const replies = await Promise.all([decline({ id }), decline({ id })]);
+      expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+      await decline({ id, partySize: 3, source: 'walk_in' });
+      expect(await declined()).toMatchObject({
+        count: 1,
+        covers: 3,
+        bySource: [{ source: 'walk_in', count: 1 }],
+      });
+      await decline();
+      expect((await declined()).count).toBe(2);
+    });
+
+    it('記録を取り消せる。ほかの店舗の記録は消えず、権限の無い人は取り消せない（#2303）', async () => {
+      const { data: kept } = await decline();
+      const { data: mistake } = await decline();
+      const other = await createTestStore(api);
+      const elsewhere = await other.staff.call(
+        'delete',
+        other.path(`/declined-requests/${kept.id}`),
+      );
+      expect(elsewhere.status).toBe(204);
+      expect((await cancel(kept.id, store.viewer.call)).status).toBe(403);
+      // 返事が届かずに押し直しても、失敗にしない
+      for (let i = 0; i < 2; i += 1)
+        expect((await cancel(mistake.id)).status).toBe(204);
+      expect((await declined()).count).toBe(1);
+    });
+
+    it('その日の記録を 1 件ずつ返す。店舗の記録は取り消せる ID を付け、満席に数えない理由も含める（#2303）', async () => {
+      const entries = async (date = DATE, call = store.staff.call) =>
+        call<DeclinedEntries>(
+          'get',
+          store.path(`/declined-requests/records?date=${date}`),
+        );
+      const { data: first } = await decline();
+      const { data: early } = await decline({ minute: 9 * 60, partySize: 2 });
+      // ネット予約で断った組。件数には入るが、店舗では取り消せない
+      await api.db.declined_requests.create({
+        data: {
+          store_id: store.storeId,
+          service_date: new Date(DATE),
+          start_minute: null,
+          party_size: 6,
+          source: 'store_page',
+          reason: 'no_table_for_party',
+        },
+      });
+      await book({ id: first.id, startMs: store.at(20, 0), partySize: 4 });
+      const { data } = await entries();
+      const recordedMs = expect.any(Number) as number;
+      expect(data).toEqual({
+        hasMore: false,
+        items: [
+          {
+            id: expect.any(String) as string,
+            requestId: early.id,
+            minute: 9 * 60,
+            partySize: 2,
+            source: 'phone',
+            reason: 'outside_hours',
+            isFull: false,
+            isRecovered: false,
+            recordedMs,
+          },
+          expect.objectContaining({
+            requestId: first.id,
+            minute: 1080,
+            isFull: true,
+            isRecovered: true,
+          }),
+          expect.objectContaining({
+            requestId: null,
+            minute: null,
+            source: 'store_page',
+            isFull: true,
+          }),
+        ],
+      });
+      expect(Math.abs(data.items[0].recordedMs - Date.now())).toBeLessThan(
+        60_000,
+      );
+      await cancel(early.id);
+      const left = (await entries()).data.items;
+      expect(left.map(({ requestId }) => requestId)).toEqual([first.id, null]);
+      // 別の日・別の店舗の記録は含めない
+      expect((await entries('2026-01-01')).data.items).toEqual([]);
+      const other = await createTestStore(api);
+      const elsewhere = await other.staff.call<DeclinedEntries>(
+        'get',
+        other.path(`/declined-requests/records?date=${DATE}`),
+      );
+      expect(elsewhere.data.items).toEqual([]);
+      expect((await entries('today')).status).toBe(400);
+    });
+
+    it('断った後に同じ登録画面で予約できたら、その後に予約できた組に数える（#2303）', async () => {
+      const { data: record } = await decline();
+      await decline();
+      await book({ id: record.id, startMs: store.at(20, 0), partySize: 4 });
+      expect(await declined()).toMatchObject({ count: 2, recoveredCount: 1 });
+      // 登録の返事が届かないまま、お断りも記録した場合
+      const id = await book({ startMs: store.at(20, 0), partySize: 4 });
+      await decline({ id });
+      expect(await declined()).toMatchObject({ count: 3, recoveredCount: 2 });
+    });
+
+    it('登録を元に戻したら、その後に予約できた組から外れる。後から記録しても数えない（#2303）', async () => {
+      const recovered = async () => {
+        const { data } = await get<DeclinedEntries>(
+          `/declined-requests/records?date=${DATE}`,
+        );
+        const { count, recoveredCount } = await declined();
+        const marks = data.items.filter(({ isRecovered }) => isRecovered);
+        return [count, recoveredCount, marks.length];
+      };
+      const register = async (id: string) => {
+        const { mutationId: batchId } = await send(
+          store.newReservation({ id, startMs: store.at(20, 0), partySize: 4 }),
+        );
+        return () => send({ type: 'batch.undo', batchId });
+      };
+      const { data: record } = await decline();
+      const undo = await register(record.id);
+      expect(await recovered()).toEqual([1, 1, 1]);
+      await undo();
+      expect(await recovered()).toEqual([1, 0, 0]);
+      // 元に戻した後に «お断り» を記録した場合
+      const later = randomUUID();
+      await (
+        await register(later)
+      )();
+      await decline({ id: later });
+      expect(await recovered()).toEqual([2, 0, 0]);
+      // お客様の都合で取り消された予約は、一度受けた予約として数える
+      const { data: kept } = await decline();
+      await register(kept.id);
+      await send({ type: 'reservation.action', id: kept.id, action: 'cancel' });
+      expect(await recovered()).toEqual([3, 1, 1]);
+    });
   });
 });
 

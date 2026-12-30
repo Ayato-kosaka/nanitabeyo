@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newReservationCode } from "../features/ledger/booking/newReservationCode";
 import { ApiError } from "../lib/api";
 import { DemoServer, setDemoCut } from "./demo/localTransport";
-import { findMovable, findRoom } from "./demo/testing";
+import { findMovable, findMoveProposal, findRoom } from "./demo/testing";
 import { LedgerDisk, removeAllDisks, removeLostDisks, removeOtherDisks } from "./disk";
 import { LedgerStore, type LedgerStoreOptions, type SyncNotice } from "./ledgerStore";
-import type { LedgerTransport } from "./types";
+import type { LedgerTransport, QueueItem } from "./types";
 
 /**
  * お試しのサーバー役（本物の API と同じ約束で答える）を相手に、切断 → 操作 → 復帰を通す。
@@ -203,6 +203,150 @@ describe("通信が切れたとき", () => {
 		const { state } = await server.transport.snapshot(server.today());
 		expect(state.reservations[command.id]?.status).toBe("left");
 		expect(tablesOf(state, command.id)).toEqual([room.tableIds[1]]);
+	});
+
+	it("席割りの確定後の席の移動は、つながっている間だけ受け付ける", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
+		await store.settled();
+		const { state } = store.read(server.today());
+		expect(state?.day?.state).toBe("frozen");
+		const { startMs, partySize, proposal } = findMoveProposal(state!, server.nowMs());
+		const command = { ...create(null), startMs, partySize };
+		const confirmed = { ...command, confirmedMoves: proposal };
+		const codeOf = (next: LedgerCommand) => {
+			const result = store.preview(next, server.today());
+			return result.ok ? "ok" : result.reason.code;
+		};
+		expect([codeOf(command), codeOf(confirmed)]).toEqual(["moves_unconfirmed", "ok"]);
+		setDemoCut(true);
+		await store.requestSync();
+		await store.settled();
+		expect(store.status.get().connection).toBe("line_down");
+		expect([codeOf(command), codeOf(confirmed)]).toEqual(["full", "moves_offline"]);
+
+		await online(store);
+		expect(store.submit(confirmed, server.today()).ok).toBe(true);
+		const expectMoved = (after: LedgerState | null) => {
+			for (const { reservationId, to } of proposal.moves) expect(tablesOf(after, reservationId)).toEqual(to);
+			expect(tablesOf(after, command.id)).toEqual(proposal.tableIds);
+		};
+		// 送り終える前に通信が切れても、確認して登録した移動は画面に残り、つながった後にサーバーも同じ卓になる
+		setDemoCut(true);
+		await store.settled();
+		expect(store.status.get()).toMatchObject({ connection: "line_down", pendingCount: 1 });
+		expectMoved(store.read(server.today()).state);
+		await online(store);
+		expectMoved((await server.transport.snapshot(server.today())).state);
+	});
+
+	it("確認した後にほかの端末が席割りを変えていたら、断られた操作と新しい案を返す（#2302）", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
+		await store.settled();
+		const { state } = store.read(server.today());
+		const { startMs, partySize, proposal } = findMoveProposal(state!, server.nowMs());
+		const moved = state!.reservations[proposal.moves[0]!.reservationId]!;
+		// ほかの端末の変更が届く前に登録する
+		const other = server.actAsOther(
+			{ type: "seating.lock", reservationId: moved.id, lock: "table", base: { lockNo: moved.lockNo } },
+			server.today(),
+		);
+		const result = store.submit({ ...create(null), startMs, partySize, confirmedMoves: proposal }, server.today());
+		expect(result.ok).toBe(true);
+		expect((await other).outcome).toBe("applied");
+		const [codes, listed]: [unknown[], number[]] = [[], []];
+		store.rejected.subscribe(() => listed.push(store.rejected.get().length));
+		const onUnanswered = vi.fn();
+		const tell = (item: QueueItem) => {
+			codes.push(item.outcome?.reason?.code);
+			return true;
+		};
+		expect(await store.isRefused(result.ok ? result.mutationId : "", { tell, onUnanswered })).toBe(true);
+		expect(codes).toEqual(["moves_changed"]);
+		// 登録画面で伝えた操作は、一瞬でも «送れなかった操作» に出さない
+		expect(listed).toEqual([]);
+		// 受け付けられた操作は «断られた» に数えない
+		const plain = store.submit(create(), server.today());
+		expect(await store.isRefused(plain.ok ? plain.mutationId : "", { tell, onUnanswered })).toBe(false);
+		expect(onUnanswered).not.toHaveBeenCalled();
+	});
+
+	/** 席割りを確定した日に、確認した席の移動を付けて登録し、その送信中に通信が切れた状態 */
+	const cutWhileMoving = async () => {
+		const store = openStore();
+		await store.load(server.today());
+		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
+		await store.settled();
+		const { state } = store.read(server.today());
+		const { startMs, partySize, proposal } = findMoveProposal(state!, server.nowMs());
+		const command = { ...create(null), startMs, partySize, confirmedMoves: proposal };
+		const result = store.submit(command, server.today());
+		if (!result.ok) throw new Error(result.reason.code);
+		setDemoCut(true);
+		const [onUnanswered, onAnswered] = [vi.fn(), vi.fn()];
+		const answer = store.isRefused(result.mutationId, { tell: () => true, onUnanswered });
+		void answer.then(onAnswered);
+		await store.settled();
+		await vi.waitFor(() => expect(onUnanswered).toHaveBeenCalledTimes(1));
+		return { store, command, proposal, answer, onUnanswered, onAnswered };
+	};
+
+	it("送信中に通信が切れたら、受け付けられたとも断られたとも答えず、回復後に届いた答えを返す（#2302）", async () => {
+		const { store, command, proposal, answer, onUnanswered, onAnswered } = await cutWhileMoving();
+		expect(onAnswered).not.toHaveBeenCalled();
+		// 未確定の間は、登録する予約にも、移すほかの予約にも «未送信» を付ける
+		const unsent = store.unsent.get();
+		expect(unsent.get(command.id)).toBe("new");
+		expect(proposal.moves.map((move) => unsent.get(move.reservationId))).toEqual(proposal.moves.map(() => "changed"));
+
+		await online(store);
+		expect(await answer).toBe(false);
+		expect(onUnanswered).toHaveBeenCalledTimes(1);
+		expect(store.returned.get()).toEqual([]);
+		expect(tablesOf(store.read(server.today()).state, command.id)).toEqual(proposal.tableIds);
+	});
+
+	it("切断が長く席の移動が行われなかったら、登録した予約と移すはずだった予約の両方を «変わった予約» に残す（#2302）", async () => {
+		const { store, command, proposal, answer } = await cutWhileMoving();
+		vi.setSystemTime(Date.now() + 60_000);
+		await online(store);
+		expect(await answer).toBe(false);
+		const { state } = store.read(server.today());
+		expect(state?.reservations[command.id]?.isUnassigned).toBe(true);
+		const returned = store.returned.get();
+		expect(returned.map(({ reservationId, from, to, kind }) => ({ reservationId, from, to, kind }))).toEqual([
+			{ reservationId: command.id, from: proposal.tableIds, to: [], kind: "unassigned" },
+			...proposal.moves.map((move) => ({
+				reservationId: move.reservationId,
+				from: move.to,
+				to: move.from,
+				kind: "not_moved",
+			})),
+		]);
+		// 1 件を確認しても、同じ操作で変わったほかの予約は残す
+		store.dismissReturned(returned[1]!);
+		expect(store.returned.get()).toEqual(returned.filter((_, index) => index !== 1));
+	});
+
+	it("サーバーの答えを待つ間に登録画面を閉じていたら、断られた操作を一覧に残して知らせる（#2302）", async () => {
+		const store = openStore();
+		await store.load(server.today());
+		await store.settled();
+		const notices: SyncNotice[] = [];
+		store.onNotice((notice) => notices.push(notice));
+		const [tableId] = room.tableIds;
+		const block = { id: crypto.randomUUID(), tableId, startMs: room.startMs, endMs: room.startMs + 30 * 60_000 };
+		const other = server.actAsOther({ type: "block.add", blocks: [block] }, server.today());
+		const result = store.submit(create(tableId), server.today());
+		expect(result.ok).toBe(true);
+		expect((await other).outcome).toBe("applied");
+		const mutationId = result.ok ? result.mutationId : "";
+		expect(await store.isRefused(mutationId, { tell: () => false, onUnanswered: () => {} })).toBe(true);
+		expect(store.rejected.get().map((item) => item.mutationId)).toEqual([mutationId]);
+		expect(notices).toEqual([{ kind: "rejected", count: 1 }]);
 	});
 
 	it("画面を閉じて開き直しても、送っていない操作と台帳が残っている", async () => {
@@ -492,7 +636,7 @@ describe("動いた所を見せる", () => {
 		const [change] = store.returned.get();
 		expect(change).toMatchObject({ reservationId: mine.id, from: [room.tableIds[0]] });
 		expect(change!.to).toEqual(tablesOf(store.read(server.today()).state, mine.id));
-		store.dismissReturned(change!.mutationId);
+		store.dismissReturned(change!);
 		expect(store.returned.get()).toEqual([]);
 	});
 });
@@ -525,5 +669,21 @@ describe("写しに入っていない物を読む", () => {
 		const phone = command.details!.guestPhoneE164!;
 		const found = await server.reads.findGuests(`0${phone.slice(3)}`);
 		expect(found).toMatchObject([{ name: "弓削 沙織", phoneE164: phone, allergies: ["そば"] }]);
+	});
+});
+
+describe("お試しの店舗のお断りの記録（#2303）", () => {
+	it("理由を台帳から決め、同じ id は 1 件のまま。取り消しは何度送っても成功する", async () => {
+		const { state } = await server.transport.snapshot(server.today());
+		const id = crypto.randomUUID();
+		const ask = { id, date: server.today(), minute: 19 * 60, source: "phone" as const };
+		const big = Math.max(...Object.values(state.tables).map((table) => table.maxParty)) * 10;
+		expect(await server.declined.record({ ...ask, partySize: Math.min(99, big) })).toMatchObject({ id, isFull: true });
+		// 営業時間の外は «満席» に数えない
+		expect(await server.declined.record({ ...ask, minute: 5 * 60, partySize: 2 })).toMatchObject({ isFull: false });
+		await server.declined.cancel(id);
+		await server.declined.cancel(id);
+		setDemoCut(true);
+		await expect(server.declined.record({ ...ask, partySize: 2 })).rejects.toBeInstanceOf(ApiError);
 	});
 });

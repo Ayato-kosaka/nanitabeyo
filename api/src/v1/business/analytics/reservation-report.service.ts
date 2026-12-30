@@ -24,6 +24,7 @@ import {
 } from '../../../core/business';
 import { LedgerRepository } from '../../../core/ledger';
 import { COLUMNS, selectList } from '../../../core/ledger/ledger-columns';
+import { IS_RECOVERED } from '../../guest-booking/declined-requests';
 import {
   BOOKED,
   DECLINED_FULL,
@@ -52,6 +53,8 @@ const IS_CANCELLED = sql`res.status = 'cancelled'`;
 const IS_NO_SHOW = sql`res.status = 'no_show'`;
 /** 取り消しと無断キャンセルを除いたもの */
 const IS_KEPT = sql`res.status NOT IN ('cancelled', 'no_show')`;
+type SeatingCount = 'declined' | 'moved' | 'movedPeople' | 'confirmed';
+type SeatingDay = { date: string } & Record<SeatingCount, number>;
 /** これより大きい人数はまとめて数える */
 const MAX_PARTY_SIZE = 8;
 
@@ -95,12 +98,20 @@ export class ReservationReportService {
         this.leadTimes(db, rows, day),
         this.guests(db, storeId, span),
       ]);
-    const [stay, declined, seats, sales] = await Promise.all([
+    const [stay, declined, days, seats, sales] = await Promise.all([
       this.stay(db, storeId, span),
       this.declined(db, storeId, span),
+      this.seatingDays(db, storeId, { from: before.from, to }),
       this.seats(db, storeId, span, day),
       canSeeSales ? salesIn(db, storeId, span) : null,
     ]);
+    const seatingDays = days.filter((row) => row.date >= from);
+    const sumOf = (rows: readonly SeatingDay[], key: SeatingCount) =>
+      rows.reduce((sum, row) => sum + row[key], 0);
+    const previousOf = (key: SeatingCount) =>
+      isRecorded(before, since)
+        ? sumOf(days, key) - sumOf(seatingDays, key)
+        : null;
     return {
       from,
       to,
@@ -113,7 +124,18 @@ export class ReservationReportService {
       leadTimes: leads,
       guests,
       stay,
-      declined,
+      declined: { ...declined, previousGroups: previousOf('declined') },
+      moved: {
+        groups: sumOf(seatingDays, 'moved'),
+        people: sumOf(seatingDays, 'movedPeople'),
+        confirmed: sumOf(seatingDays, 'confirmed'),
+        previousGroups: previousOf('moved'),
+      },
+      seatingDays: seatingDays.map((row) => ({
+        date: row.date,
+        declined: row.declined,
+        moved: row.moved,
+      })),
       ...seats,
       sales,
       hidden: canSeeSales ? [] : ['sales'],
@@ -200,7 +222,7 @@ export class ReservationReportService {
     const [[total], reasons, slots] = await Promise.all([
       db.$queryRaw<(Groups & { recovered: number })[]>`
         SELECT count(*)::int AS groups, COALESCE(sum(dec.party_size), 0)::int AS people,
-          count(dec.recovered_reservation_id)::int AS recovered ${rows}`,
+          ${count(IS_RECOVERED)} AS recovered ${rows}`,
       db.$queryRaw<{ reason: LedgerReasonCode; groups: number }[]>`
         SELECT dec.reason, count(*)::int AS groups ${rows} GROUP BY dec.reason ORDER BY groups DESC, dec.reason`,
       db.$queryRaw<SlotCount[]>`
@@ -209,6 +231,42 @@ export class ReservationReportService {
         ${rows} AND dec.start_minute IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2`,
     ]);
     return { ...groupsOf(total), recovered: total.recovered, reasons, slots };
+  }
+
+  /**
+   * #2303 日ごとの、満席で断った組と、ほかの予約の席を移して受けた組。
+   *
+   * 【設計】席を移して受けた予約は、予約の変更の履歴から数える。予約を受けた操作（その予約の最初の履歴と同じ
+   * batch_id）の中で、ほかの予約の卓が変わっていれば 1 組とする。配席の実行の記録（assignment_runs）には、
+   * 予約を受けずに席だけを整えたものも入るので使わない。予約を受ける前に手で席を移したものは、別の操作なので入らない
+   */
+  private seatingDays(db: Tx, storeId: string, span: Span) {
+    return db.$queryRaw<SeatingDay[]>`
+      WITH declined AS (
+        SELECT dec.service_date AS day, count(*)::int AS groups
+        FROM booking.declined_requests dec
+        WHERE ${declinedIn(storeId, span)} AND ${DECLINED_FULL} GROUP BY 1
+      ), accepted AS (
+        SELECT res.service_date AS day, res.party_size AS people, bool_or(mov.actor_kind <> 'auto_assign') AS is_confirmed
+        FROM booking.reservations res
+        CROSS JOIN LATERAL (
+          SELECT evt.batch_id FROM booking.reservation_events evt
+          WHERE evt.reservation_id = res.id ORDER BY evt.id LIMIT 1
+        ) made
+        JOIN booking.reservation_events mov ON mov.store_id = res.store_id AND mov.batch_id = made.batch_id
+          AND mov.kind = 'table_moved' AND mov.reservation_id <> res.id
+        WHERE ${inSpan(storeId, span)} AND ${BOOKED} GROUP BY res.id
+      ), moved AS (
+        SELECT day, count(*)::int AS groups, sum(people)::int AS people,
+          (count(*) FILTER (WHERE is_confirmed))::int AS confirmed
+        FROM accepted GROUP BY 1
+      )
+      SELECT cal.day::date::text AS date, COALESCE(declined.groups, 0) AS declined, COALESCE(moved.groups, 0) AS moved,
+        COALESCE(moved.people, 0) AS "movedPeople", COALESCE(moved.confirmed, 0) AS confirmed
+      FROM generate_series(${dateSql(span.from)}, ${dateSql(span.to)}, interval '1 day') AS cal(day)
+      LEFT JOIN declined ON declined.day = cal.day::date
+      LEFT JOIN moved ON moved.day = cal.day::date
+      ORDER BY 1`;
   }
 
   /**

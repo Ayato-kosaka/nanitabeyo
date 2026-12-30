@@ -74,6 +74,17 @@ describe("窓", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(screen.getByText("開く")).toHaveFocus();
 	});
+	it("送信の結果を待つ間（isLocked）は、Esc でも × でも閉じない", async () => {
+		const onClose = vi.fn();
+		render(
+			<Dialog isOpen isLocked title="席の移動の確認" onClose={onClose}>
+				<p>内訳</p>
+			</Dialog>,
+		);
+		await userEvent.keyboard("{Escape}");
+		expect(screen.getByRole("button", { name: "閉じる" })).toBeDisabled();
+		expect(onClose).not.toHaveBeenCalled();
+	});
 	it("取り消せない操作の確認では、先に «戻る» に合う", async () => {
 		const onConfirm = vi.fn();
 		render(

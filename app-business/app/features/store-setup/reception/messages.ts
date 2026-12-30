@@ -2,7 +2,7 @@ import { defineMessages } from "../../../lib/i18n";
 
 export const receptionMessages = defineMessages(
 	{
-		lead: "お客様がネットで予約するときの条件です。電話で受けた予約は、この条件に関わらず台帳に登録できます。",
+		lead: "お客様がネットで予約するときの条件です。電話で受けた予約は、この条件に関わらず台帳に登録できます。滞在時間・片付けの時間・席割りの確定は、店舗で登録する予約にも適用されます。",
 		web: "ネット受付",
 		webEnabled: "ネット予約を受け付ける",
 		webOnHint: "予約ページと、「なに食べよ」の店舗ページから予約できます。",
@@ -42,6 +42,11 @@ export const receptionMessages = defineMessages(
 		rowMin: "{n}行目の人数（から）",
 		rowMax: "{n}行目の人数（まで）",
 		rowMinutes: "{n}行目の滞在",
+		rowShort: "{n}行目の満席時の滞在",
+		shortHint:
+			"人数の区分を追加すると、区分ごとの滞在時間と「満席時」の滞在時間を設定できます。満席の時刻でも、「満席時」の滞在時間で入る席があれば、ネット予約と予約の登録画面で案内します。",
+		shortNone: "満席時の案内なし",
+		shortMinutes: "満席時は{n}分",
 		addRow: "人数の区分を追加する",
 		removeRow: "{min}〜{max}名 を削除",
 		badRows: "人数の範囲が重複しているか、前後が逆になっています",
@@ -49,6 +54,17 @@ export const receptionMessages = defineMessages(
 		turnoverHint: "前の予約が終わってから、次の予約を受け付けるまでの時間です。",
 		none: "なし",
 		minutes: "{n}分",
+		freeze: "席割りの確定",
+		freezeHint:
+			"確定後は、新しい予約を受けるために、登録済みの予約の席を自動で移動することはありません。席を移すと受けられる予約は、スタッフが移動の内容を確認して登録できます。来店中のお客様の滞在が延びて次の予約と重なる場合は、空席があれば次の予約の席を自動で移動し、「席割り」の変更点に表示します。",
+		freezeAt: "確定する時刻",
+		freezeAtHint:
+			"早い時刻にするほど準備を早く始められ、直前の予約は入りにくくなります。「スタッフが確認してから確定する」店舗では、この時刻に席割りの確認を通知します。自動で確定する店舗でも、卓が未定の予約が残っている場合は、確定せずに通知します。",
+		freezeMode: "確定する方法を確認する",
+		freezeAtOpen: "開店の時刻",
+		freezeMinutes: "開店の{n}分前",
+		freezeHours: "開店の{n}時間前",
+		freezeDays: "開店の{n}日前",
 		limits: "受け入れの上限",
 		limitsHint: "キッチンとホールの対応できる数に合わせて設定します。チェックを外すと、上限なしになります。",
 		arrivalGroups: "同じ時刻に来店する組数",

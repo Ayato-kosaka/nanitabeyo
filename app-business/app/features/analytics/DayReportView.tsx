@@ -10,6 +10,7 @@ import { Button, DateField, EmptyState, ErrorState, LinkButton, Notice, Page, Se
 import { sourceMessages } from "../ledger/messages";
 import { BarList, ColumnChart } from "./charts";
 import { dayMessages } from "./dayMessages";
+import { DeclinedRecords } from "./DeclinedRecords";
 import { Figure, Figures } from "./Figure";
 import { useNumbers, useStoreLink } from "./format";
 import { useReport } from "./useReport";
@@ -53,7 +54,12 @@ export function DayReportView() {
 				<SkeletonRows />
 			) : (
 				<div className={isPlaceholderData ? "opacity-60" : undefined} aria-busy={isPlaceholderData}>
-					{isEmpty(data) ? <EmptyState title={t("emptyTitle")} body={t("emptyBody")} /> : <Sheet report={data} />}
+					{isEmpty(data) ? (
+						// 先の来店日のお断りの記録も、ここから確認する
+						<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={<DeclinedRecords date={date} />} />
+					) : (
+						<Sheet report={data} />
+					)}
 				</div>
 			)}
 		</Page>
@@ -61,7 +67,7 @@ export function DayReportView() {
 }
 
 const isEmpty = ({ totals, declined, notes, next }: DayReport) =>
-	totals.booked.groups + declined.groups + notes.length + next.groups === 0;
+	totals.booked.groups + declined.groups + declined.others + notes.length + next.groups === 0;
 
 function Sheet({ report }: { report: DayReport }) {
 	const t = useT(dayMessages);
@@ -71,7 +77,7 @@ function Sheet({ report }: { report: DayReport }) {
 	const { count, change, percent, average, money } = useNumbers();
 	const link = useStoreLink();
 	const nowMs = Math.floor(useNow() / 60_000) * 60_000;
-	const { totals, lastWeek, sales, declined, unsettled, next, stay, guests } = report;
+	const { totals, lastWeek, sales, declined, moved, unsettled, next, stay, guests } = report;
 	const { visited, noShow, noShowBase, booked, cancelled } = totals;
 	const printedAt = new Date(nowMs).toLocaleString(locale === "ja" ? "ja-JP" : "en-GB", {
 		timeZone: store.timeZone,
@@ -152,7 +158,22 @@ function Sheet({ report }: { report: DayReport }) {
 						<Figure
 							label={t("declined")}
 							value={count(declined.groups, "groups")}
-							note={declined.recovered > 0 && t("declinedSub", { groups: count(declined.recovered, "groups") })}
+							note={
+								<>
+									{declined.recovered > 0 && (
+										<span className="block">{t("declinedSub", { groups: count(declined.recovered, "groups") })}</span>
+									)}
+									{declined.others > 0 && (
+										<span className="block">{t("declinedOthers", { groups: count(declined.others, "groups") })}</span>
+									)}
+									<DeclinedRecords date={report.date} className="-ml-4 text-left" />
+								</>
+							}
+						/>
+						<Figure
+							label={t("moved")}
+							value={count(moved.groups, "groups")}
+							note={moved.confirmed > 0 && t("movedSub", { groups: count(moved.confirmed, "groups") })}
 						/>
 						<Figure
 							label={t("stay")}

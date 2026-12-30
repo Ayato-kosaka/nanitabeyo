@@ -88,6 +88,27 @@ export function createCommandOf(
 	};
 }
 
+/** 登録できなかった予約の内容を、入力欄に戻す。時刻は営業日が決まってから入れるので、含まない */
+export function patchOf(command: ReservationCreate): Partial<BookingDraft> {
+	const { details = {} } = command;
+	return {
+		partySize: command.partySize,
+		childCount: command.childCount ?? 0,
+		durationMinutes: command.durationMinutes ?? null,
+		seatTypeId: command.seatTypeId ?? null,
+		tableId: command.tableIds?.[0] ?? null,
+		courses: command.courses ?? [],
+		guestId: details.guestId ?? null,
+		name: details.guestName ?? "",
+		phone: details.guestPhoneE164 ? formatPhone(details.guestPhoneE164) : "",
+		allergies: details.allergies ?? [],
+		guestRequest: details.guestRequest ?? "",
+		occasion: details.occasion ?? "",
+		staffNote: details.staffNote ?? "",
+		tags: details.tags ?? [],
+	};
+}
+
 /** いま入っている予約を、入力欄の形にする */
 export function draftOf(state: LedgerState, row: Reservation, phone: string): BookingDraft {
 	return {

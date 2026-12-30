@@ -56,12 +56,12 @@ export function useReservationEdit(state: LedgerState, row: Reservation, onMoved
 	}, [target.state, before, draft, row, date, state.serviceDate]);
 	const isScheduleChanged = command !== null && SCHEDULE.some((field) => command.changes[field] !== undefined);
 	const needsSlots = isOpen || isScheduleChanged;
-	const ready = useDaySlots(target.state, needsSlots ? draft : null, nowMs, row.id);
+	const ready = useDaySlots(target.state, needsSlots ? draft : null, nowMs, { exceptId: row.id });
 	/** 変更後の日の空き。別の日を選択した直後は、計算が終わるまで null */
 	const placement = useMemo(
 		() =>
 			needsSlots && ready?.state.serviceDate === date
-				? placementOf(ready.state, ready.draft, ready.nowMs, row.id)
+				? placementOf(ready.state, ready.draft, ready.nowMs, { exceptId: row.id })
 				: null,
 		[needsSlots, ready, date, row.id],
 	);

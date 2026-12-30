@@ -359,7 +359,7 @@ export const reservationStatsMessages = defineMessages(
 		stay: "平均の滞在時間",
 		stayValue: "{groups}の実績から計算",
 		reasons: "お断りの理由",
-		reasonsNote: "ネット予約と店舗での入力の合計です。",
+		reasonsNote: "ネット予約と店舗での入力の合計です。店舗で記録したものは、日報から 1 件ずつ取り消せます。",
 		reasonsNone: "この期間のお断りはありません",
 		web_closed: "ネット予約の停止中",
 		party_out_of_range: "受付できる人数の範囲外",

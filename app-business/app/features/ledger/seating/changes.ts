@@ -1,4 +1,5 @@
 import type { LedgerCommand } from "@shared/domain/ledger/commands";
+import type { LedgerReasonDetails } from "@shared/domain/ledger/reasons";
 import { diffSinceReview, reservationsOfDay, snapshotOf, type SeatingChange } from "@shared/domain/ledger/select";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 
@@ -8,7 +9,10 @@ export type ChangeKind = SeatingChange["kind"];
 
 export function changesOfDay(state: LedgerState): Change[] {
 	if (!state.day?.reviewedSnapshot) return [];
-	return diffSinceReview(state).map((change) => ({ ...change, row: state.reservations[change.reservationId] ?? null }));
+	return diffSinceReview(state).map((change) => ({
+		...change,
+		row: state.reservations[change.reservationId] ?? null,
+	}));
 }
 
 /** 前に確かめたときから変わっていない予約の数 */
@@ -18,7 +22,7 @@ export const unchangedCount = (state: LedgerState, changes: readonly Change[]) =
 export type Why =
 	| "whyStaff"
 	| "whyRequested"
-	| "whyAuto"
+	| "whyMadeRoom"
 	| "whyGuestCancel"
 	| "whyStoreCancel"
 	| "whyMediaCancel"
@@ -49,7 +53,10 @@ export function whyOf({ kind, row, from, to }: Change): Why {
 		if (from.partySize !== to.partySize) return "whyParty";
 		if (from.startMs !== to.startMs) return "whyTime";
 		if (row.lockReason === "requested") return "whyRequested";
-		return row.lockReason === "moved_by_staff" ? "whyStaff" : "whyAuto";
+		if (row.lockReason === "moved_by_staff") return "whyStaff";
+		// 移した者は言わない。確定の前は自動の席割り、確定の後は登録の前にスタッフが確認した移動（#2302）と、来店中の組の
+		// 滞在の延長による自動の移動があり、台帳の状態だけでは見分けられない。だれが移したかは «変更履歴» に出る
+		return "whyMadeRoom";
 	}
 	return "whyNone";
 }
@@ -98,6 +105,12 @@ export function revertOf({ kind, row, from, to }: Change): LedgerCommand[] {
 	}
 	return commands;
 }
+
+/** 前の卓を使っていて «戻す» を断る予約。先にこの予約を変更しないと戻せない */
+export const blockerOf = (reason: { code: string; details?: object }): string | null =>
+	reason.code === "table_occupied"
+		? ((reason.details as LedgerReasonDetails["table_occupied"]).reservationIds[0] ?? null)
+		: null;
 
 export type SplitCard = {
 	reservationId: string;

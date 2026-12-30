@@ -1,3 +1,4 @@
+import type { MoveProposal } from "@shared/domain/availability";
 import type { LedgerReason, LedgerReasonCode, LedgerWarning } from "@shared/domain/ledger/reasons";
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { toServiceTime } from "@shared/domain/serviceDate";
@@ -30,6 +31,9 @@ export const reasonMessages = defineMessages<
 		kept_for_store: "店舗用に確保している席です",
 		no_table_for_party: "{party}名で利用できる卓がありません",
 		full: "この時間帯は満席です",
+		moves_unconfirmed: "{others}の席を移すと受けられます。移動する内容を確認してから登録してください",
+		moves_changed: "確認した後に席割りが変わったため、登録していません。最新の内容を確認してください",
+		moves_offline: "通信が切れている間は、ほかの予約の席を移して登録することはできません",
 		not_found: "この予約は見つかりません。ほかの端末で削除された可能性があります",
 		already_exists: "同じ内容がすでに登録されています",
 		invalid_input: "入力内容に不足があります",
@@ -56,7 +60,7 @@ export const reasonMessages = defineMessages<
 		blocks_reservations: "この時間帯には{others}が登録されています",
 		unassigned_remaining: "卓が未定の予約が {count} 件あります",
 		open_reservations: "完了していない予約が {count} 件あります",
-		day_state: "この日はすでに締めています",
+		day_state: "この日の席割りの状態は、すでに変更されています。画面の表示を確認してください",
 		waitlist_closed: "このキャンセル待ちは、すでに終了しています",
 		duplicate_guest: "同じ電話番号の予約が、この日にすでに登録されています",
 		batch_not_found: "元に戻す対象の操作が見つかりません",
@@ -118,7 +122,9 @@ export function useReasonText(): (reason: AnyReason, state: LedgerState | null, 
 					: words("unnamed", { time: time(row.startMs) });
 			};
 			const startOf = (id: string) => state?.reservations[id]?.startMs ?? Number.POSITIVE_INFINITY;
-			const others = [...list("reservationIds"), ...list("seatedIds"), ...list("confirmedIds")].sort(
+			const proposal = details.moveProposal as MoveProposal | null | undefined;
+			const movedIds = proposal?.moves.map((move) => move.reservationId) ?? [];
+			const others = [...list("reservationIds"), ...list("seatedIds"), ...list("confirmedIds"), ...movedIds].sort(
 				(a, b) => startOf(a) - startOf(b),
 			);
 			const named = others.slice(0, 2).map(guest).filter(Boolean).join(words("and"));

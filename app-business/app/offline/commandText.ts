@@ -46,7 +46,7 @@ const messages = defineMessages(
 		block: "卓の利用を停止する",
 		unblock: "卓の利用を再開する",
 		waitlist: "キャンセル待ちを変更する",
-		day: "この日の締めの状態を変更する",
+		day: "この日の席割りの確定を変更する",
 		pause: "ネット受付の停止・再開",
 		inbox: "受付箱を確認済みにする",
 		undo: "直前の操作を元に戻す",

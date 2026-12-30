@@ -16,6 +16,8 @@ export type DecideMeta = {
 	mutationId: string;
 	/** この端末が知っている操作の履歴（元に戻すときの材料） */
 	history: ReadonlyMap<string, readonly LedgerEvent[]>;
+	/** いまサーバーと通信できないか。席割りの確定後の席の移動は、通信が切れている間は行わない（#2302） */
+	isOffline?: boolean;
 };
 
 /** 重ね直すたびに同じ ID になるように、操作の鍵から順に作る。毎回変わると、一覧の行が作り直される */
@@ -32,6 +34,7 @@ const contextOf = (command: LedgerCommand, meta: DecideMeta) => ({
 	occurredMs: meta.nowMs,
 	actor: meta.actor,
 	channel: "staff" as const,
+	isOffline: meta.isOffline,
 	batchId: meta.mutationId,
 	newId: idsFrom(meta.mutationId),
 	batchEvents: command.type === "batch.undo" ? meta.history.get(command.batchId) : undefined,

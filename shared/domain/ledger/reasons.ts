@@ -5,7 +5,7 @@
  * 店の画面・客の予約ページ・AI・電話で言い方が違うため、文は出す側が作る。
  * ⚠️ details に客の氏名・電話を入れない（そのままログや応答に出てよいものだけにする）。
  */
-import type { RejectReason, ShortStay } from "../availability";
+import type { MoveProposal, RejectReason, ShortStay } from "../availability";
 import type { ReservationAction, ReservationStatus } from "../reservationStatus";
 import type { SeatingMove } from "../seating";
 import type { LedgerEntity, ReservationPaymentStatus } from "./types";
@@ -19,6 +19,15 @@ export type AvailabilityDetails = {
 };
 
 export type LedgerReasonDetails = Record<RejectReason, AvailabilityDetails> & {
+	/** 席割りの確定後で、moveProposal の移動を確認すれば受けられる（#2302） */
+	moves_unconfirmed: AvailabilityDetails & { moveProposal: MoveProposal };
+	/**
+	 * 確認した席の移動と、いまの席割りが違う。予約は登録していない。
+	 * moveProposal は出し直した案（無ければ null）、isOpen は席を移さずに受けられるようになったか
+	 */
+	moves_changed: AvailabilityDetails & { moveProposal: MoveProposal | null; isOpen: boolean };
+	/** 通信が切れている間は、確認があっても席を移さない */
+	moves_offline: AvailabilityDetails;
 	not_found: { entity: LedgerEntity | "table" | "course" | "seat_type"; id: string };
 	already_exists: { entity: LedgerEntity; id: string };
 	/** 入力の検査をすり抜けたもの */
@@ -93,6 +102,9 @@ export const LEDGER_REASON_CODES = [
 	"kept_for_store",
 	"no_table_for_party",
 	"full",
+	"moves_unconfirmed",
+	"moves_changed",
+	"moves_offline",
 	"not_found",
 	"already_exists",
 	"invalid_input",

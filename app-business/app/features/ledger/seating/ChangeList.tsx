@@ -1,15 +1,17 @@
 import type { LedgerState } from "@shared/domain/ledger/types";
 import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatTime } from "../../../lib/time";
-import { Button, LinkButton } from "../../../ui";
+import { useReasonText, type RefusalReason } from "../../../offline";
+import { Button, LinkButton, showToast } from "../../../ui";
 import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
 import { useLedgerActions } from "../useLedgerActions";
-import { labelOf, revertOf, whyOf, type Change } from "./changes";
+import { blockerOf, labelOf, revertOf, whyOf, type Change } from "./changes";
 import { kindMessages, seatingMessages } from "./messages";
 import { KIND_TONE } from "./SplitDiff";
 
@@ -60,6 +62,8 @@ function ChangeRow({
 	const { store, can } = useStore();
 	const { run } = useLedgerActions(state.serviceDate);
 	const guestLabel = useGuestLabel();
+	const reasonText = useReasonText();
+	const navigate = useNavigate();
 	const { kind, row } = change;
 	const label = labelOf(kind, row);
 	const name = row ? guestLabel(row) : t("movedAway");
@@ -69,10 +73,25 @@ function ChangeRow({
 	useEffect(() => {
 		if (isSelected) ref.current?.scrollIntoView({ block: "nearest" });
 	}, [isSelected]);
+	/** 前の卓にほかの予約が入っていて戻せないとき、その予約を開いて変更できるようにする */
+	const explainTaken = (reason: RefusalReason): boolean => {
+		const blocker = blockerOf(reason);
+		if (!blocker) return false;
+		showToast({
+			message: t("revertTaken", { reason: reasonText(reason, state) }),
+			tone: "failed",
+			action: {
+				label: t("revertOpen"),
+				onPress: () => void navigate(`/app/${store.id}/reservations/${blocker}?date=${state.serviceDate}`),
+			},
+		});
+		return true;
+	};
 	const revert = async () => {
 		for (const [index, command] of commands.entries()) {
 			const isLast = index === commands.length - 1;
-			if (!(await run(command, isLast ? { done: t("revertDone", { name }) } : {}))) return;
+			const done = isLast ? t("revertDone", { name }) : undefined;
+			if (!(await run(command, { done, onRefused: explainTaken }))) return;
 		}
 	};
 	return (
@@ -104,23 +123,34 @@ function ChangeRow({
 				<span className="truncate text-note text-ink-3 @max-[760px]:hidden">{t(whyOf(change))}</span>
 			</button>
 			<span className="flex gap-2 @max-[560px]:ml-auto @max-[560px]:pb-1">
-				{commands.length > 0 && (
+				{commands.length > 0 ? (
 					<Button aria-label={t("revertLabel", { name })} onClick={() => void revert()}>
 						{t("revert")}
 					</Button>
+				) : (
+					<Gap>{t("revert")}</Gap>
 				)}
-				{row && (
+				{row ? (
 					<LinkButton
 						variant="quiet"
 						aria-label={t("openLabel", { name })}
 						to={`/app/${store.id}/reservations/${row.id}?date=${state.serviceDate}`}>
 						{t("open")}
 					</LinkButton>
+				) : (
+					<Gap>{t("open")}</Gap>
 				)}
 			</span>
 		</li>
 	);
 }
+
+/** 操作の無い行でもボタンと同じ幅を空け、上下の行と列の位置をそろえる。1 列に並べる狭い幅では空けない */
+const Gap = ({ children }: { children: string }) => (
+	<span aria-hidden className="invisible border border-transparent px-4 text-body font-semibold @max-[560px]:hidden">
+		{children}
+	</span>
+);
 
 /** «T5 → T6» «19:00 → 19:30» «2名 → 3名»。変わった項目だけ */
 function Difference({ state, change: { from, to } }: { state: LedgerState; change: Change }) {

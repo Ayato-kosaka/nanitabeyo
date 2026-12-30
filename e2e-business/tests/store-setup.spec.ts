@@ -42,7 +42,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	},
 ];
 const isShooting = !!process.env.SHOTS;
-const inspect = async (page: Page, project: string, shot: string) => {
+const shoot = async (page: Page, project: string, shot: string) => {
 	await page.evaluate(() => document.fonts.ready);
 	if (isShooting)
 		await page.screenshot({
@@ -50,6 +50,9 @@ const inspect = async (page: Page, project: string, shot: string) => {
 			animations: "disabled",
 			fullPage: true,
 		});
+};
+const inspect = async (page: Page, project: string, shot: string) => {
+	await shoot(page, project, shot);
 	await expectTidy(page);
 	await expectAccessible(page);
 };
@@ -174,6 +177,74 @@ test("ほかの人が先に直していたら、黙って上書きせず、ど�
 	await expect(page.getByRole("button", { name: "最新の内容を読み込む" })).toBeVisible();
 	await inspect(page, info.project.name, "shop-hours/conflict");
 	expect(sent[0]).toMatchObject({ method: "PUT", body: { revision: "r1" } });
+});
+
+test("満席時の短い滞在時間と、席割りを確定する時刻を設定すると、業務への影響を示して保存する", async ({
+	page,
+}, info) => {
+	const { sent } = await openSetup(page, {});
+	await page.goto(`${store}/settings/reception`);
+	const second = page.getByRole("combobox", { name: "2行目の満席時の滞在" });
+	await expect(second).toHaveValue("none");
+	// 通常の滞在時間（150 分）より短い時間だけを選択できる
+	await expect(second.locator("option").last()).toHaveText("満席時は120分");
+	await second.selectOption({ label: "満席時は120分" });
+	await expect(
+		page
+			.getByText("満席の時刻でも、短い滞在時間で入る席があれば、お客様に案内します。")
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible();
+	await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
+	await shoot(page, info.project.name, "shop-reception/short-stay");
+	// 欄の一部が上の帯に隠れていると、押す範囲が小さいと判定される。先頭に戻してから見る
+	await page.getByRole("heading", { level: 1 }).scrollIntoViewIfNeeded();
+	await expectTidy(page);
+	await expectAccessible(page);
+	// 通常の滞在時間を短くして逆転したら、案内を外す
+	const first = page.getByRole("combobox", { name: "1行目の満席時の滞在" });
+	await expect(first).toHaveValue("90");
+	await page.getByRole("combobox", { name: "1行目の滞在", exact: true }).selectOption({ label: "90分" });
+	await expect(first).toHaveValue("none");
+
+	const freeze = page.getByRole("combobox", { name: "確定する時刻" });
+	await expect(freeze).toHaveValue("120");
+	await expect(
+		page.getByText(/来店中のお客様の滞在が延びて次の予約と重なる場合は、.*次の予約の席を自動で移動し/),
+	).toBeVisible();
+	await expect(page.getByText(/この時刻に席割りの確認を通知します/)).toBeVisible();
+	await expect(page.getByRole("link", { name: "確定する方法を確認する" })).toHaveAttribute(
+		"href",
+		`${store}/seating#mode`,
+	);
+	await freeze.selectOption({ label: "開店の4時間前" });
+	await expect(
+		page.getByText("席割りの確定が早くなり、確定後に受ける予約では").filter({ visible: true }).first(),
+	).toBeVisible();
+	await freeze.scrollIntoViewIfNeeded();
+	await shoot(page, info.project.name, "shop-reception/seating");
+	await press(page, "保存する");
+	await expect.poll(() => sent.length).toBe(1);
+	expect(sent[0]).toMatchObject({
+		method: "PUT",
+		body: {
+			freezeMinutesBeforeOpen: 240,
+			durations: [
+				{ durationMinutes: 90, shortMinutes: null },
+				{ durationMinutes: 150, shortMinutes: 120 },
+			],
+		},
+	});
+});
+
+test("席割りの画面のリンクで受付設定を開くと、席割りを確定する時刻の位置まで表示する（#2298）", async ({ page }) => {
+	await openSetup(page, {});
+	await page.goto(`${store}/settings/reception#freeze`);
+	await expect(page.getByRole("heading", { name: "席割りの確定" })).toBeInViewport({ timeout: 20_000 });
+	await expect(page.getByRole("combobox", { name: "確定する時刻" })).toBeInViewport({ ratio: 1 });
+	// 前の項目の途中ではなく、該当する項目を画面の上のほうに表示する
+	const { y } = (await page.getByRole("heading", { name: "席割りの確定" }).boundingBox())!;
+	expect(y).toBeLessThan(page.viewportSize()!.height / 2);
 });
 
 test("予約がある日を休みにするときは、連絡が要る組を先に見せる", async ({ page }, info) => {

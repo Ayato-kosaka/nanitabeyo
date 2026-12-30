@@ -9,7 +9,7 @@ import { bookingMessages } from "./messages";
 import { fitOf } from "./placement";
 
 /**
- * その日の時刻を、空き・短い時間なら・満席 が見える升目で出す。時刻を 1 つずつ当てて確かめなくて済む。
+ * その日の時刻を、空き・席の移動が必要・短い時間なら・満席 が見える升目で出す。時刻を 1 つずつ当てて確かめなくて済む。
  * 満席の時刻も押せる（店の人は、分かったうえで受けることがある）。
  */
 export function TimeGrid({
@@ -57,29 +57,35 @@ export function TimeGrid({
 						const note =
 							fit === "open"
 								? ""
-								: fit === "short"
-									? t("timeShort", { n: slot.shortStay!.durationMinutes })
-									: t("timeFull");
+								: fit === "move"
+									? t("timeMove")
+									: fit === "short"
+										? t("timeShort", { n: slot.shortStay!.durationMinutes })
+										: t("timeFull");
+						const spoken = fit === "open" ? t("timeOpen") : note;
 						return (
 							<button
 								key={slot.minute}
 								type="button"
 								data-fit={fit}
 								aria-pressed={isOn}
-								aria-label={t("timeChoice", { time: formatMinute(slot.minute), state: note || t("timeOpen") })}
+								aria-label={t("timeChoice", { time: formatMinute(slot.minute), state: spoken })}
 								onClick={() => onChange(slot.minute)}
 								className={cx(
-									"flex min-h-12 flex-col items-center justify-center rounded-m border leading-tight tabular-nums",
+									"flex min-h-12 flex-col items-center justify-center rounded-m border py-1 leading-tight tabular-nums",
 									isOn
 										? "border-ink bg-ink text-canvas"
 										: fit === "open"
 											? "border-line-input bg-surface text-ink hover-fine:bg-surface-2"
-											: "border-line bg-surface-2 text-ink-3 hover-fine:bg-surface-3",
+											: fit === "move"
+												? "border-warn-line bg-warn-tint text-ink"
+												: "border-line bg-surface-2 text-ink-3 hover-fine:bg-surface-3",
 								)}>
-								<span className={cx(fit === "open" || isOn ? "font-bold" : "font-normal")}>
+								<span className={cx(fit === "open" || fit === "move" || isOn ? "font-bold" : "font-normal")}>
 									{formatMinute(slot.minute)}
 								</span>
-								{note && <span className="text-sub">{note}</span>}
+								{/* 幅の狭い画面では 2 行になる。1 文字だけの行を作らない */}
+								{note && <span className="px-0.5 text-center text-sub text-balance">{note}</span>}
 							</button>
 						);
 					})}

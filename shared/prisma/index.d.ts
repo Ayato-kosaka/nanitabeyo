@@ -99982,6 +99982,7 @@ export namespace Prisma {
     source: string | null
     reason: string | null
     recovered_reservation_id: string | null
+    request_id: string | null
     created_at: Date | null
   }
 
@@ -99994,6 +99995,7 @@ export namespace Prisma {
     source: string | null
     reason: string | null
     recovered_reservation_id: string | null
+    request_id: string | null
     created_at: Date | null
   }
 
@@ -100007,6 +100009,7 @@ export namespace Prisma {
     reason: number
     offered: number
     recovered_reservation_id: number
+    request_id: number
     created_at: number
     _all: number
   }
@@ -100033,6 +100036,7 @@ export namespace Prisma {
     source?: true
     reason?: true
     recovered_reservation_id?: true
+    request_id?: true
     created_at?: true
   }
 
@@ -100045,6 +100049,7 @@ export namespace Prisma {
     source?: true
     reason?: true
     recovered_reservation_id?: true
+    request_id?: true
     created_at?: true
   }
 
@@ -100058,6 +100063,7 @@ export namespace Prisma {
     reason?: true
     offered?: true
     recovered_reservation_id?: true
+    request_id?: true
     created_at?: true
     _all?: true
   }
@@ -100158,6 +100164,7 @@ export namespace Prisma {
     reason: string
     offered: JsonValue
     recovered_reservation_id: string | null
+    request_id: string | null
     created_at: Date
     _count: Declined_requestsCountAggregateOutputType | null
     _avg: Declined_requestsAvgAggregateOutputType | null
@@ -100190,6 +100197,7 @@ export namespace Prisma {
     reason?: boolean
     offered?: boolean
     recovered_reservation_id?: boolean
+    request_id?: boolean
     created_at?: boolean
     reservations?: boolean | declined_requests$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -100205,6 +100213,7 @@ export namespace Prisma {
     reason?: boolean
     offered?: boolean
     recovered_reservation_id?: boolean
+    request_id?: boolean
     created_at?: boolean
     reservations?: boolean | declined_requests$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -100220,6 +100229,7 @@ export namespace Prisma {
     reason?: boolean
     offered?: boolean
     recovered_reservation_id?: boolean
+    request_id?: boolean
     created_at?: boolean
     reservations?: boolean | declined_requests$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -100235,10 +100245,11 @@ export namespace Prisma {
     reason?: boolean
     offered?: boolean
     recovered_reservation_id?: boolean
+    request_id?: boolean
     created_at?: boolean
   }
 
-  export type declined_requestsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "service_date" | "start_minute" | "party_size" | "source" | "reason" | "offered" | "recovered_reservation_id" | "created_at", ExtArgs["result"]["declined_requests"]>
+  export type declined_requestsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "store_id" | "service_date" | "start_minute" | "party_size" | "source" | "reason" | "offered" | "recovered_reservation_id" | "request_id" | "created_at", ExtArgs["result"]["declined_requests"]>
   export type declined_requestsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     reservations?: boolean | declined_requests$reservationsArgs<ExtArgs>
     stores?: boolean | storesDefaultArgs<ExtArgs>
@@ -100268,6 +100279,7 @@ export namespace Prisma {
       reason: string
       offered: Prisma.JsonValue
       recovered_reservation_id: string | null
+      request_id: string | null
       created_at: Date
     }, ExtArgs["result"]["declined_requests"]>
     composites: {}
@@ -100703,6 +100715,7 @@ export namespace Prisma {
     readonly reason: FieldRef<"declined_requests", 'String'>
     readonly offered: FieldRef<"declined_requests", 'Json'>
     readonly recovered_reservation_id: FieldRef<"declined_requests", 'String'>
+    readonly request_id: FieldRef<"declined_requests", 'String'>
     readonly created_at: FieldRef<"declined_requests", 'DateTime'>
   }
     
@@ -238500,6 +238513,7 @@ export namespace Prisma {
     reason: 'reason',
     offered: 'offered',
     recovered_reservation_id: 'recovered_reservation_id',
+    request_id: 'request_id',
     created_at: 'created_at'
   };
 
@@ -246422,6 +246436,7 @@ export namespace Prisma {
     reason?: StringFilter<"declined_requests"> | string
     offered?: JsonFilter<"declined_requests">
     recovered_reservation_id?: UuidNullableFilter<"declined_requests"> | string | null
+    request_id?: UuidNullableFilter<"declined_requests"> | string | null
     created_at?: DateTimeFilter<"declined_requests"> | Date | string
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
@@ -246437,6 +246452,7 @@ export namespace Prisma {
     reason?: SortOrder
     offered?: SortOrder
     recovered_reservation_id?: SortOrderInput | SortOrder
+    request_id?: SortOrderInput | SortOrder
     created_at?: SortOrder
     reservations?: reservationsOrderByWithRelationInput
     stores?: storesOrderByWithRelationInput
@@ -246455,6 +246471,7 @@ export namespace Prisma {
     reason?: StringFilter<"declined_requests"> | string
     offered?: JsonFilter<"declined_requests">
     recovered_reservation_id?: UuidNullableFilter<"declined_requests"> | string | null
+    request_id?: UuidNullableFilter<"declined_requests"> | string | null
     created_at?: DateTimeFilter<"declined_requests"> | Date | string
     reservations?: XOR<ReservationsNullableScalarRelationFilter, reservationsWhereInput> | null
     stores?: XOR<StoresScalarRelationFilter, storesWhereInput>
@@ -246470,6 +246487,7 @@ export namespace Prisma {
     reason?: SortOrder
     offered?: SortOrder
     recovered_reservation_id?: SortOrderInput | SortOrder
+    request_id?: SortOrderInput | SortOrder
     created_at?: SortOrder
     _count?: declined_requestsCountOrderByAggregateInput
     _avg?: declined_requestsAvgOrderByAggregateInput
@@ -246491,6 +246509,7 @@ export namespace Prisma {
     reason?: StringWithAggregatesFilter<"declined_requests"> | string
     offered?: JsonWithAggregatesFilter<"declined_requests">
     recovered_reservation_id?: UuidNullableWithAggregatesFilter<"declined_requests"> | string | null
+    request_id?: UuidNullableWithAggregatesFilter<"declined_requests"> | string | null
     created_at?: DateTimeWithAggregatesFilter<"declined_requests"> | Date | string
   }
 
@@ -263723,6 +263742,7 @@ export namespace Prisma {
     source: string
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: string | null
     created_at?: Date | string
     reservations?: reservationsCreateNestedOneWithoutDeclined_requestsInput
     stores: storesCreateNestedOneWithoutDeclined_requestsInput
@@ -263738,6 +263758,7 @@ export namespace Prisma {
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: string | null
+    request_id?: string | null
     created_at?: Date | string
   }
 
@@ -263749,6 +263770,7 @@ export namespace Prisma {
     source?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     reservations?: reservationsUpdateOneWithoutDeclined_requestsNestedInput
     stores?: storesUpdateOneRequiredWithoutDeclined_requestsNestedInput
@@ -263764,6 +263786,7 @@ export namespace Prisma {
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -263777,6 +263800,7 @@ export namespace Prisma {
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: string | null
+    request_id?: string | null
     created_at?: Date | string
   }
 
@@ -263788,6 +263812,7 @@ export namespace Prisma {
     source?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -263801,6 +263826,7 @@ export namespace Prisma {
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -280531,6 +280557,7 @@ export namespace Prisma {
     reason?: SortOrder
     offered?: SortOrder
     recovered_reservation_id?: SortOrder
+    request_id?: SortOrder
     created_at?: SortOrder
   }
 
@@ -280549,6 +280576,7 @@ export namespace Prisma {
     source?: SortOrder
     reason?: SortOrder
     recovered_reservation_id?: SortOrder
+    request_id?: SortOrder
     created_at?: SortOrder
   }
 
@@ -280561,6 +280589,7 @@ export namespace Prisma {
     source?: SortOrder
     reason?: SortOrder
     recovered_reservation_id?: SortOrder
+    request_id?: SortOrder
     created_at?: SortOrder
   }
 
@@ -331059,6 +331088,7 @@ export namespace Prisma {
     source: string
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: string | null
     created_at?: Date | string
     stores: storesCreateNestedOneWithoutDeclined_requestsInput
   }
@@ -331072,6 +331102,7 @@ export namespace Prisma {
     source: string
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: string | null
     created_at?: Date | string
   }
 
@@ -332305,6 +332336,7 @@ export namespace Prisma {
     reason?: StringFilter<"declined_requests"> | string
     offered?: JsonFilter<"declined_requests">
     recovered_reservation_id?: UuidNullableFilter<"declined_requests"> | string | null
+    request_id?: UuidNullableFilter<"declined_requests"> | string | null
     created_at?: DateTimeFilter<"declined_requests"> | Date | string
   }
 
@@ -349426,6 +349458,7 @@ export namespace Prisma {
     source: string
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: string | null
     created_at?: Date | string
     reservations?: reservationsCreateNestedOneWithoutDeclined_requestsInput
   }
@@ -349439,6 +349472,7 @@ export namespace Prisma {
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: string | null
+    request_id?: string | null
     created_at?: Date | string
   }
 
@@ -381347,6 +381381,7 @@ export namespace Prisma {
     source: string
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: string | null
     created_at?: Date | string
   }
 
@@ -381556,6 +381591,7 @@ export namespace Prisma {
     source?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     stores?: storesUpdateOneRequiredWithoutDeclined_requestsNestedInput
   }
@@ -381569,6 +381605,7 @@ export namespace Prisma {
     source?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -381581,6 +381618,7 @@ export namespace Prisma {
     source?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -386372,6 +386410,7 @@ export namespace Prisma {
     reason: string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: string | null
+    request_id?: string | null
     created_at?: Date | string
   }
 
@@ -387847,6 +387886,7 @@ export namespace Prisma {
     source?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
     reservations?: reservationsUpdateOneWithoutDeclined_requestsNestedInput
   }
@@ -387860,6 +387900,7 @@ export namespace Prisma {
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -387872,6 +387913,7 @@ export namespace Prisma {
     reason?: StringFieldUpdateOperationsInput | string
     offered?: JsonNullValueInput | InputJsonValue
     recovered_reservation_id?: NullableStringFieldUpdateOperationsInput | string | null
+    request_id?: NullableStringFieldUpdateOperationsInput | string | null
     created_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
