@@ -112,6 +112,8 @@ JP_LAT, JP_LNG = 36.2048, 138.2529
 SHAPES = (
     ("search_nearby_restaurants.default", 20, "既定順（投稿が多い順）・クライアント既定", None, None),
     ("search_nearby_restaurants.default_limit100", 100, "既定順・API が受け付ける上限", None, None),
+    # #2087 半径 1km 以下は別の形の SQL になる。地点は NEAR_CASES を使う
+    ("search_nearby_restaurants.default_near_limit100", 100, "既定順・半径 1km 以下", None, None),
     ("search_nearby_restaurants.distance_limit100", 100, "距離順・SNS 取り込みが内部から呼ぶ形", None, None),
     # #1951 trgm 索引が効かない短い店名。中間一致（`%一蘭%`）だと 2 文字から trigram が
     # 取れず、半径内の行をヒープから全部読んで name で捨てる形になり本番 20.34 秒だった。
@@ -154,6 +156,15 @@ CASES = (
     ("⚠️実測: 36.020/139.637 半径 74km", 36.020342181469665, 139.63704250752926, 74_225),
     ("⚠️実測: 37.352/137.337 半径 1,148km", 37.35204818493608, 137.33717987313867, 1_147_826),
 )
+
+# #2087 地図を拡大したときの条件。ここには 20km 以上しか無かったため、半径 1km 以下だけが
+# 60 秒のタイムアウトになっていても検出できなかった。
+NEAR_CASES = (
+    ("東京駅から 200m", TOKYO_LAT, TOKYO_LNG, 200),
+    ("東京駅から 1km", TOKYO_LAT, TOKYO_LNG, 1_000),
+)
+# 形ごとの条件。書いていない形は CASES を使う
+CASES_BY_SHAPE = {"search_nearby_restaurants.default_near_limit100": NEAR_CASES}
 
 # 判定のしきい値。«走る行数が limit 件で一定» が保てているなら、
 # restaurants から読む延べ行数は «投稿を持つ店の数 + limit の数倍» に収まる。
@@ -264,7 +275,7 @@ def run_counts(cur, schema):
     )
 
     logger.info("")
-    for label, lat, lng, radius in CASES:
+    for label, lat, lng, radius in NEAR_CASES + CASES:
         n = one(
             cur,
             "SELECT count(*) FROM restaurants r WHERE ST_DWithin(r.location, "
@@ -346,7 +357,7 @@ def run_explain(cur, schema, with_posts, full_plan, do_assert):
         logger.info("# 形: %s（limit %s） — %s", shape_name, shape_limit, shape_note)
         logger.info("=" * 72)
 
-        for label, lat, lng, radius in CASES:
+        for label, lat, lng, radius in CASES_BY_SHAPE.get(shape_name, CASES):
             failures.extend(
                 _measure_case(
                     cur, schema, sql, nparams, names, label, lat, lng, radius,

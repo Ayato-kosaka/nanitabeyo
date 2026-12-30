@@ -1,4 +1,5 @@
 WITH 
+      
       post_counts AS MATERIALIZED (
         /*
           #1629 【設計】**投稿数の集計は «restaurants と混ぜずに» 1 回で終わらせる。**
@@ -31,7 +32,7 @@ WITH
       posted AS (
         /*
           #1629 【設計】**投稿枠の駆動表は «投稿を持つ店（post_counts）» でなければならない。
-          restaurants 側を先に半径で絞らせてはいけない。**
+          restaurants 側を先に半径で絞らせてはいけない**（半径 1km 以下だけは別の形。#2087）。
 
           ## 何が起きていたか（オーナーが実機で踏んだ回帰）
 
@@ -82,22 +83,34 @@ WITH
           ⚠️ 並び（投稿が多い順 → 同数なら中心から近い順）も、返る行も、
              書き換えの前後で完全に同一であることを再現環境で確認済み
              （半径 20km / 1,500km の両方で 20 行が完全一致）。
+
+          #2087 【性能】**投稿の多い順に調べ、limit 件そろったところで止める。**
+          投稿数で並べた post_counts を外側にすると、nested loop はその順序を保つ。
+          WITH TIES は «limit 件目と投稿数が同じ店舗» をすべて残すので、そのあと距離で並べて
+          limit 件に切った結果は、全件を調べた場合と同じになる。
+          ⚠️ WITH TIES を外さないこと。同数の店舗のうち、遠い店舗が残りうる。
+          ⚠️ 半径内の «投稿がある店舗» が limit 件に満たないときは、最後まで調べる。
         */
-        SELECT
-          pc.id,
-          pc.post_count,
-          hit.distance_m
-        FROM post_counts pc
-        JOIN LATERAL (
-          SELECT ST_Distance(r.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS distance_m
-          FROM restaurants r
-          WHERE r.id = pc.id
-            AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
-            
-          LIMIT 1
-        ) hit ON TRUE
+        SELECT h.id, h.post_count, h.distance_m
+        FROM (
+          SELECT
+            pc.id,
+            pc.post_count,
+            hit.distance_m
+          FROM (SELECT id, post_count FROM post_counts ORDER BY post_count DESC) pc
+          JOIN LATERAL (
+            SELECT ST_Distance(r.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS distance_m
+            FROM restaurants r
+            WHERE r.id = pc.id
+              AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+              
+            LIMIT 1
+          ) hit ON TRUE
+          ORDER BY pc.post_count DESC
+          FETCH FIRST 20 ROWS WITH TIES
+        ) h
         -- 同数なら中心から近い順。«どの limit 件を残すか» を最終 ORDER BY と一致させる
-        ORDER BY pc.post_count DESC, hit.distance_m ASC LIMIT 20
+        ORDER BY h.post_count DESC, h.distance_m ASC, h.id ASC LIMIT 20
       ),
       nearest AS (
         /*
