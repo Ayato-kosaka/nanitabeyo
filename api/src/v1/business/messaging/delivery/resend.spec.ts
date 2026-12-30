@@ -27,6 +27,7 @@ const message: OutgoingMessage = {
   replyTo: null,
   subject: '件名',
   body: '本文',
+  isDemo: false,
 };
 const reply = (
   status: number,

@@ -12,6 +12,7 @@ import type { Prisma } from "../../../shared/prisma/client";
 import type { Tx } from "../../../api/src/core/business";
 import { hashSecret } from "../../../api/src/core/business/secrets";
 import { useColumns } from "../../../api/src/v1/business/coupons/coupon-rows";
+import { isBookedOnline, isOurGuest } from "../../../api/src/v1/business/messaging/message-choice";
 import { MEMBERS, ORGANIZATION_ID, seedId } from "./ids";
 import { itemId } from "./menu";
 import type { Shop } from "./shops";
@@ -26,18 +27,18 @@ const dayText = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.s
 const [owner, manager] = MEMBERS;
 export type RecordContext = { nowMs: number; today: string; days: readonly LedgerState[]; phone: string };
 
-const isBookedOnWeb = (r: Reservation) => r.source === "store_page" && r.confirmedMs !== null;
+const isNotified = (r: Reservation) =>
+	r.confirmedMs !== null && isOurGuest({ source: r.source, cancel_reason: r.cancelReason });
 
-/** 近い日の予約に送った知らせ。2 件だけ届かなかったことにする */
+/** 近い日の予約に送った知らせ。2 件だけ届かなかったことにする。記録の形は、本番の送信（message-delivery.service.ts）と同じ */
 export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, phone }: RecordContext): Promise<void> {
 	const messages: Prisma.messagesCreateManyInput[] = [];
 	const failed: Prisma.inbox_itemsCreateManyInput[] = [];
 	for (const state of days) {
 		if (state.serviceDate < addDays(today, -7)) continue;
 		for (const r of Object.values(state.reservations)) {
-			if (!isBookedOnWeb(r) || r.serviceDate !== state.serviceDate) continue;
-			// メールアドレスの登録が無いお客様には、自動の通知を送信しない
-			if (!r.guestEmail) continue;
+			if (!isNotified(r) || r.serviceDate !== state.serviceDate) continue;
+			// #2267 メールアドレスの登録が無いお客様には送信せず、送信していないことを記録する
 			const email = r.guestEmail;
 			const send = (kind: MessageKind, sentMs: number) => {
 				if (sentMs > nowMs) return;
@@ -59,7 +60,8 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 				);
 				const { subject, body } = renderMessage({ kind, language }, vars);
 				const id = seedId(`message:${kind}:${r.id}`);
-				const isLost = kind === "changed";
+				const isLost = email !== null && kind === "changed";
+				const reason = !email ? "no_contact" : isLost ? "address_unknown" : null;
 				messages.push({
 					id,
 					store_id: shop.storeId,
@@ -67,28 +69,28 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 					kind,
 					channel: "email",
 					language,
-					recipient_masked: maskRecipient(email),
-					subject,
-					body,
+					recipient_masked: email && maskRecipient(email),
+					subject: email && subject,
+					body: email && body,
 					dedupe_key: `seed:${id}`,
-					status: isLost ? "bounced" : "delivered",
-					error_code: isLost ? "address_unknown" : null,
+					status: !email ? "skipped" : isLost ? "bounced" : "delivered",
+					error_code: reason,
 					created_at: new Date(sentMs),
-					sent_at: new Date(sentMs + 2_000),
+					sent_at: email && new Date(sentMs + 2_000),
 				});
-				if (!isLost) return;
+				// ネット予約で、店舗からの変更をお客様に伝えられていないもの
+				if (!reason || kind !== "changed" || !isBookedOnline(r)) return;
 				failed.push({
 					id: seedId(`inbox:message:${r.id}`),
 					store_id: shop.storeId,
 					kind: "delivery_failed",
 					reservation_id: r.id,
-					payload: { code: "call_guest", messageId: id, messageKind: kind, reason: "address_unknown" },
+					payload: { code: "call_guest", messageId: id, messageKind: kind, reason },
 					created_at: new Date(sentMs + 60_000),
 				});
 			};
 			send("confirmed", r.confirmedMs!);
-			// 受付管理に未達として表示するのは、伝わらないと支障がある通知だけ（予約の変更など）。来店前の確認は対象にならない
-			const isUpcoming = r.status === "confirmed" && r.startMs > nowMs && r.startMs - DAY <= nowMs;
+			const isUpcoming = isBookedOnline(r) && r.status === "confirmed" && r.startMs > nowMs && r.startMs - DAY <= nowMs;
 			if (r.cancelledMs !== null) send("cancelled", r.cancelledMs);
 			else send(isUpcoming && failed.length < 2 ? "changed" : "reminder", r.startMs - DAY);
 		}

@@ -49,7 +49,7 @@ export class AlertSettingsService {
       }),
     ]);
     return {
-      isPractice: this.sender.isPractice,
+      isPractice: this.sender.isPracticeFor(store.isDemo),
       rules: STORE_ALERT_EVENTS.map((event) => {
         const rule = ruleOf(event);
         return {

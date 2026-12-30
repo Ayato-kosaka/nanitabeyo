@@ -183,8 +183,9 @@ export class AlertRecipientsService {
         `${CODE_MINUTES}分以内に、設定の画面で入力してください。`,
         'お心当たりがない場合は、このメールを破棄してください。通知は送信されません。',
       ].join('\n\n'),
+      isDemo: store.isDemo,
     });
-    return this.sender.isPracticeTo(email) ? code : null;
+    return this.sender.isPracticeTo(email, store.isDemo) ? code : null;
   }
 
   async confirm(store: StoreContext, id: string, code: string): Promise<void> {

@@ -27,6 +27,9 @@ import {
   APP_GUESTS,
   GUEST_NOTICE_TOPIC,
   type GuestNoticePayload,
+  idempotencyKeyOf,
+  isNewsToGuest,
+  readWaitingUserId,
 } from './notice-outbox';
 
 type Notice = {
@@ -37,16 +40,6 @@ type Notice = {
   /** これを過ぎたら、端末へ届けない */
   expiresMs: number | null;
 };
-/** 状態を伝える連絡。本人の操作の結果なら、画面で見ているので通知しない */
-const STATE_KINDS: readonly GuestNoticeKind[] = [
-  'confirmed',
-  'changed',
-  'cancelled',
-  'closure',
-  'request_declined',
-];
-/** 客に見える項目（shared/domain/ledger の Reservation の名前） */
-const VISIBLE_FIELDS = ['status', 'startMs', 'partySize', 'courseLines'];
 /** 届けるときに予約がこの状態でなければ、古い連絡なので送らない */
 const STATUS_OF: Partial<Record<GuestNoticeKind, string>> = {
   confirmed: 'confirmed',
@@ -84,8 +77,7 @@ export class GuestNoticesService implements OnModuleInit {
   }
 
   private async deliver(payload: GuestNoticePayload): Promise<void> {
-    const { kind, messageId } = payload;
-    if (!(await this.isNewsToGuest(payload))) return;
+    const { kind } = payload;
     const notice = payload.waitlistId
       ? await this.ofWaiting(payload.waitlistId)
       : await this.ofReservation(payload);
@@ -106,10 +98,15 @@ export class GuestNoticesService implements OnModuleInit {
       action_type: kind,
       target_table: kindOf.targetTable,
       target_id: targetId,
-      idempotency_key: messageId
-        ? `booking:${messageId}`
-        : visitKey(notice.targetId),
+      idempotency_key: idempotencyKeyOf(payload),
     });
+    // #2267 本人がその場で行った操作は、一覧にだけ残す
+    const isNews = await isNewsToGuest(this.transaction.db, {
+      kind,
+      id: payload.messageId,
+      reservationId: payload.reservationId,
+    });
+    if (!isNews) return;
     // 【設計】リクエストごとに作られる部品なので、送るときに取り出す。constructor で受け取ると、
     // このクラスもリクエストごとになり、上の onModuleInit が呼ばれず、送信の処理が登録されない
     const push = await this.modules.resolve(NotificationsService, undefined, {
@@ -144,45 +141,6 @@ export class GuestNoticesService implements OnModuleInit {
         : {}),
     };
     await push.sendPushNotification(userId, message);
-  }
-
-  /** 前の連絡のあとに、本人のほかの誰かが、客に見える項目を変えたか */
-  private async isNewsToGuest({
-    kind,
-    messageId,
-    reservationId,
-  }: GuestNoticePayload): Promise<boolean> {
-    if (!STATE_KINDS.includes(kind) || !messageId || !reservationId) {
-      return true;
-    }
-    const { db } = this.transaction;
-    const message = await db.messages.findUnique({
-      where: { id: messageId },
-      select: { created_at: true },
-    });
-    if (!message) return false;
-    const previous = await db.messages.findFirst({
-      where: {
-        reservation_id: reservationId,
-        id: { not: messageId },
-        kind: { in: [...STATE_KINDS, 'requested'] },
-        created_at: { lte: message.created_at },
-      },
-      orderBy: { created_at: 'desc' },
-      select: { created_at: true },
-    });
-    const events = await db.reservation_events.findMany({
-      where: {
-        reservation_id: reservationId,
-        actor_kind: { notIn: APP_GUESTS },
-        // 上限も付ける。送り直しのときに、この連絡より後の変更を数えない
-        created_at: { gt: previous?.created_at, lte: message.created_at },
-      },
-      select: { changes: true },
-    });
-    return events.some(({ changes }) =>
-      VISIBLE_FIELDS.some((field) => field in (changes as object)),
-    );
   }
 
   private async ofReservation({
@@ -229,21 +187,11 @@ export class GuestNoticesService implements OnModuleInit {
     const deadlineMs = row?.offer_expires_at?.getTime() ?? null;
     if (row?.status !== 'notified' || !deadlineMs) return null;
     if (deadlineMs <= Date.now()) return null;
-    // 待ちの表は登録した人を持たない。登録した操作の番号は待ちの ID と同じなので、その記録から引く
-    const created = await db.reservation_events.findFirst({
-      where: {
-        store_id: row.store_id,
-        batch_id: waitlistId,
-        entity: 'waitlist',
-        entity_id: waitlistId,
-        actor_kind: { in: APP_GUESTS },
-      },
-      select: { actor_id: true },
-    });
-    if (!created?.actor_id) return null;
+    const userId = await readWaitingUserId(db, row.store_id, waitlistId);
+    if (!userId) return null;
     const { timezone } = row.stores;
     return {
-      userId: created.actor_id,
+      userId,
       storeId: row.store_id,
       targetId: row.id,
       expiresMs: deadlineMs,
@@ -308,5 +256,3 @@ export class GuestNoticesService implements OnModuleInit {
     return { queued: rows.length };
   }
 }
-
-const visitKey = (reservationId: string) => `booking-visit:${reservationId}`;

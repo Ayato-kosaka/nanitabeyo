@@ -20,6 +20,8 @@ export type OutgoingMessage = {
   replyTo: string | null;
   subject: string | null;
   body: string;
+  /** 練習用の店舗から送る。本番でも、送信できない場合はお試しの送信にする */
+  isDemo: boolean;
 };
 export type SentMessage = { providerId: string | null };
 /** 再度送信しても成功しない失敗（宛先が無い・受信を拒否されている・契約や設定の誤り） */
@@ -70,10 +72,10 @@ export const isPracticeId = (providerId: string | null): boolean =>
 
 /** #2194 メールの送信。実際に送信する実装は delivery/ にある */
 export abstract class MessageSender {
-  /** 送信サービスの設定が無く、どの宛先へも実際には送信しない */
-  abstract readonly isPractice: boolean;
-  /** この宛先へは実際に送信しない（開発環境で許可していない宛先など） */
-  abstract isPracticeTo(to: string): boolean;
+  /** お試しの送信だけを行う（送信サービスの設定が無い開発環境・練習用の店舗） */
+  abstract isPracticeFor(isDemo: boolean): boolean;
+  /** この宛先へは、お試しの送信になる（開発環境で許可していない宛先など） */
+  abstract isPracticeTo(to: string, isDemo: boolean): boolean;
   abstract send(message: OutgoingMessage): Promise<SentMessage>;
 }
 
@@ -86,8 +88,11 @@ const BOX_SIZE = 200;
  */
 @Injectable()
 export class PracticeSender extends MessageSender {
-  readonly isPractice = true;
   private readonly box: PracticeMessage[] = [];
+
+  isPracticeFor(): boolean {
+    return true;
+  }
 
   isPracticeTo(): boolean {
     return true;
@@ -98,7 +103,7 @@ export class PracticeSender extends MessageSender {
     if (message.to.endsWith('@bounce.example.com')) {
       throw new MessageRefused('address_unknown');
     }
-    const { fromName: _from, ...kept } = message;
+    const { fromName: _from, isDemo: _isDemo, ...kept } = message;
     this.box.unshift({ ...kept, sentMs: Date.now() });
     this.box.length = Math.min(this.box.length, BOX_SIZE);
     return Promise.resolve({ providerId: `${PRACTICE_PREFIX}${randomUUID()}` });

@@ -145,6 +145,31 @@ test("予約の登録: 登録の前に、通知を送信しないことと、電
 	await inspect(page, info.project.name, "reservation-new-notice");
 });
 
+test("アプリの予約: アプリ内で通知済みと表示し、電話での連絡を案内しない（#2267）", async ({ page }, info) => {
+	const store = await openStore(page);
+	const booked = upcoming(store, "store_page")[0]!;
+	const row = { ...booked, guestEmail: null };
+	store.state = { ...store.state, reservations: { ...store.state.reservations, [row.id]: row } };
+	const inApp = { status: "skipped", error: "no_contact", recipient: null, sentMs: null, isToldInApp: true } as const;
+	store.messages.records = [
+		record(3, row, { ...inApp, kind: "changed", isPractice: false }),
+		record(30, row, { kind: "confirmed", status: "bounced", error: "address_unknown", isToldInApp: true }),
+	];
+	await openDetail(page, store, row);
+	const section = sectionOf(page);
+	const items = page.getByTestId("reservation-messages").getByRole("listitem");
+	await expect(items).toHaveCount(2);
+	await expect(items.first()).toContainText("アプリ内通知");
+	await expect(items.first()).toContainText("アプリ内で通知済み");
+	await expect(items.first()).not.toContainText("未送信");
+	await expect(items.nth(1)).toContainText("アプリ内で通知済み");
+	await expect(section).not.toContainText("お電話でご連絡ください");
+	await expect(section).not.toContainText("電話で連絡");
+	await inspect(page, info.project.name, "reservation-messages-in-app");
+	await page.goto(`${store.root}/settings/messages?show=log`);
+	await expect(page.getByText("アプリ内で通知済み").filter({ visible: true }).first()).toBeVisible();
+});
+
 test("見本の台帳: 通知の結果・来店前の確認の回答・再送信を確認できる", async ({ page }, info) => {
 	await page.goto(`${DEMO}/ledger/list`);
 	await expect(page.getByText("来店前の確認: 確認済み").filter({ visible: true }).first()).toBeVisible();

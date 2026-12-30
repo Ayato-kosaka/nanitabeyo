@@ -32,6 +32,7 @@ export const waitlistMessages = defineMessages(
 		call: "呼び出す",
 		callAgain: "再度呼び出す",
 		called1: "{who}を呼び出しました",
+		calledMaybe: "{who}を呼び出しました。メールアドレスの登録があるお客様には、メールでも通知します。",
 		calledSend: "{who}を呼び出しました。登録されたメールアドレスへ通知します。",
 		calledSendLater: "{who}を呼び出しました。通知は、接続の回復後に送信します。",
 		seat: "着席する",
@@ -41,7 +42,7 @@ export const waitlistMessages = defineMessages(
 		offerTitle: "{who}への空席の案内",
 		offerLead: "選択した時刻の席を {n}分間確保し、お客様に回答用のページを通知します。",
 		offerLeadNoEmail:
-			"選択した時刻の席を {n}分間確保します。メールアドレスの登録がないため、通知は送信しません。お電話でご連絡ください。",
+			"選択した時刻の席を {n}分間確保します。メールアドレスの登録がないため、メールは送信しません。電話での連絡が必要な場合は、受付管理に表示します。",
 		offerTimes: "案内する時刻",
 		offerSubmit: "{time} の席を案内する",
 		offerDone: "{who}に {time} の席を案内しました",

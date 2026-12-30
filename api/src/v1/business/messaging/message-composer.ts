@@ -33,6 +33,8 @@ export type MessageStore = {
   address: string | null;
   timeZone: string;
   replyTo: string | null;
+  /** 練習用の店舗 */
+  isDemo: boolean;
 };
 export type Contact = { email: string | null };
 /** 送る中身。店の名前や時刻は «送るとき» の値を使う（積んだ後に直した内容が届くように） */
@@ -59,6 +61,7 @@ export class MessageComposer {
         organization_id: true,
         display_name: true,
         timezone: true,
+        is_demo: true,
         draft_links: true,
         store_settings: { select: { reply_to_email: true } },
         restaurants: {
@@ -92,6 +95,7 @@ export class MessageComposer {
       address: master?.address ?? null,
       timeZone: row.timezone,
       replyTo: row.store_settings?.reply_to_email ?? null,
+      isDemo: row.is_demo,
     };
   }
 

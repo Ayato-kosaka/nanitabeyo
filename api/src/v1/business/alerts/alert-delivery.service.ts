@@ -94,6 +94,7 @@ export class AlertDeliveryService implements OnModuleInit {
         fromName: 'なに食べよ',
         replyTo: null,
         ...mail,
+        isDemo: await this.isDemo(row.store_id),
       });
       await this.finish(row.id, 'sent', null);
       return 'sent';
@@ -111,6 +112,15 @@ export class AlertDeliveryService implements OnModuleInit {
       await this.finish(row.id, 'failed', 'provider_down');
       return 'failed';
     }
+  }
+
+  private async isDemo(storeId: string | null): Promise<boolean> {
+    if (!storeId) return false;
+    const store = await this.transaction.db.stores.findUnique({
+      where: { id: storeId },
+      select: { is_demo: true },
+    });
+    return store?.is_demo ?? false;
   }
 
   /** #2267 送信サービスから届いた結果。不達のときは記録を «送信できなかった» に改め、宛先を停止する */

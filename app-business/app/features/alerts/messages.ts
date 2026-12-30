@@ -75,7 +75,7 @@ export const alertEventMessages = defineMessages<AlertEvent>({
 	"reservation.changed": "予約の変更・キャンセル",
 	"reservation.overlap": "席の重複",
 	"reservation.daily_list": "当日の予約一覧",
-	"message.failed": "お客様への通知の未達",
+	"message.failed": "お客様への電話での連絡",
 	"device.offline": "店舗の全端末のオフライン",
 	"payment.attention": "決済・返金のエラー",
 	"voice.call": "電話 AI からの引き継ぎ",
@@ -103,6 +103,6 @@ export const alertEventHints = defineMessages<
 	"reservation.request": "期限までに回答がない場合は、お断りの連絡が自動で送信されます。",
 	"device.offline": "ネット予約の受付に影響するため、停止できません。",
 	"payment.attention": "決済に失敗した場合、または返金を完了できなかった場合に送信します。",
-	"message.failed": "電話での連絡が必要な場合に送信します。",
+	"message.failed": "お客様への通知が未達の場合、またはメールアドレスの登録がない場合に送信します。",
 	"reservation.daily_list": "当日の予約の時刻・人数・卓をまとめて送信します。",
 });

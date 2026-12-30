@@ -23,7 +23,7 @@ type Source = Partial<
   >
 >;
 
-/** 送信サービスの環境変数と、値の形。1 つでも不足または誤りがあれば、練習用のままにする */
+/** 送信サービスの環境変数と、値の形。1 つでも不足または誤りがあれば、実際の送信を行わない */
 const REQUIRED: Partial<Record<keyof Source, (value: string) => boolean>> = {
   RESEND_API_KEY: (value) => /^\S+$/.test(value),
   MESSAGE_EMAIL_FROM: (value) => z.string().email().safeParse(value).success,
@@ -45,19 +45,22 @@ export class DeliveryConfig implements OnModuleInit {
   readonly email: EmailAccount | null;
   /** 実際に送信してよい宛先。null は限定しない（本番だけ） */
   readonly allowed: readonly string[] | null;
-  /** 不足または形の誤っている環境変数の名前。すべて未設定の場合は空 */
+  /** 不足または形の誤っている環境変数の名前。本番以外で、すべて未設定の場合は空 */
   readonly problems: readonly string[];
+  /** 本番。送信できない通知を、お試しの送信に代えない */
+  readonly isProduction: boolean;
 
   constructor() {
-    const { email, allowed, problems } = readDeliveryConfig(env);
-    this.email = email;
-    this.allowed = allowed;
-    this.problems = problems;
+    const config = readDeliveryConfig(env);
+    this.email = config.email;
+    this.allowed = config.allowed;
+    this.problems = config.problems;
+    this.isProduction = config.isProduction;
   }
 
   /** 設定の状態を起動時のログに出す。値は出さない */
   onModuleInit(): void {
-    const { email, allowed, problems } = this;
+    const { email, allowed, problems, isProduction } = this;
     const recipients =
       allowed === null
         ? 'recipients=all'
@@ -65,7 +68,7 @@ export class DeliveryConfig implements OnModuleInit {
     const state = email
       ? `live ${recipients}`
       : problems.length > 0
-        ? `practice(${problems.join(',')})`
+        ? `${isProduction ? 'off' : 'practice'}(${problems.join(',')})`
         : 'practice';
     const text = `MESSAGE_DELIVERY email=${state}`;
     if (problems.length > 0) this.logger.error(text);
@@ -75,8 +78,10 @@ export class DeliveryConfig implements OnModuleInit {
 
 export function readDeliveryConfig(source: Source) {
   const names = Object.keys(REQUIRED) as (keyof Source)[];
-  // すべて未設定の場合は、送信サービスを使わない環境であり、不足ではない
-  const isUnused = names.every((name) => !source[name]);
+  const isProduction = source.API_NODE_ENV === 'production';
+  // すべて未設定の場合は、送信サービスを使わない環境であり、不足ではない。
+  // 本番では、お客様に何も届かない状態のため、不足として扱う
+  const isUnused = !isProduction && names.every((name) => !source[name]);
   const problems = isUnused
     ? []
     : [
@@ -96,8 +101,8 @@ export function readDeliveryConfig(source: Source) {
     .split(',')
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
-  const isOpen = source.API_NODE_ENV === 'production' && list.length === 0;
-  return { email, allowed: isOpen ? null : list, problems };
+  const isOpen = isProduction && list.length === 0;
+  return { email, allowed: isOpen ? null : list, problems, isProduction };
 }
 
 /** 許可した宛先か。`@example.com` は、そのドメインのすべてのアドレス */

@@ -12,21 +12,31 @@ const TONE: Record<MessageStatus, BadgeTone> = {
 	failed: "danger",
 	skipped: "warn",
 };
-/** お客様が内容を受け取っていない結果。店舗からの連絡が必要になる */
+/** メールが届いていない結果 */
 export const NOT_DELIVERED: readonly MessageStatus[] = ["bounced", "failed", "skipped"];
-export const isNotDelivered = ({ status }: Pick<MessageSummary, "status">) => NOT_DELIVERED.includes(status);
+type Result = Pick<MessageSummary, "status"> & Partial<Pick<MessageSummary, "isToldInApp">>;
+/** お客様が内容を受け取っていない。店舗からの連絡が必要になる */
+export const isNotDelivered = ({ status, isToldInApp }: Result) => !isToldInApp && NOT_DELIVERED.includes(status);
+/** メールアドレスの登録が無く、アプリ内通知だけで知らせた。メールの宛先と結果は表示しない */
+export const isAppOnly = ({ error, isToldInApp }: Pick<MessageSummary, "error" | "isToldInApp">) =>
+	isToldInApp && error === "no_contact";
 
 /** 宛先の種類の名前。電話番号宛ては、過去の送信の記録だけにある */
 export const channelKeyOf = ({ channel }: Pick<MessageSummary, "channel">) => (channel === "email" ? "email" : "phone");
 
 /** 通知の結果と、送信できなかった理由 */
-export function MessageResult({ message }: { message: Pick<MessageSummary, "status" | "error"> }) {
+export function MessageResult({ message }: { message: Pick<MessageSummary, "status" | "error" | "isToldInApp"> }) {
 	const status = useT(messageStatusMessages);
 	const error = useT(messageErrorMessages);
 	return (
 		<span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-			<Badge tone={TONE[message.status]}>{status(message.status)}</Badge>
-			{message.error && <span className="text-note text-ink-3">{error(message.error)}</span>}
+			{!isAppOnly(message) && (
+				<>
+					<Badge tone={TONE[message.status]}>{status(message.status)}</Badge>
+					{message.error && <span className="text-note text-ink-3">{error(message.error)}</span>}
+				</>
+			)}
+			{message.isToldInApp && <Badge tone="ok">{status("toldInApp")}</Badge>}
 		</span>
 	);
 }

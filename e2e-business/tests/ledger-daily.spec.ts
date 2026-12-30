@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
+import type { WaitlistEntry } from "@shared/domain/ledger/types";
+import { BUSINESS_PERMISSIONS } from "@shared/domain/permissions";
 import { Ledger } from "../support/ledger";
 import { ledgerOf, openStore, type FakeStore } from "../support/store";
-import { expect, NETWORK_NOISE, test } from "../support/test";
+import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 
 /** 台帳の右上「その他の操作」から開く機能と、開店前・営業中に使う画面の一連の操作 */
 const tool = async (page: Page, name: string) => {
@@ -49,6 +51,76 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	await expect(page.getByText("着席済み")).toBeVisible();
 	await expect.poll(() => types(store)).toEqual(["waitlist.add", "waitlist.notify", "walk_in.seat"]);
 	expect(rowsOf(store).find((item) => item.guestName === "見本 四郎")?.status).toBe("seated");
+});
+
+test("順番待ちの呼び出し: 連絡先を閲覧する権限が無い担当者にも、メールで通知することを表示する（#2267）", async ({
+	page,
+}) => {
+	const permissions = BUSINESS_PERMISSIONS.filter((permission) => permission !== "guest:read_contact");
+	const store = await openStore(page, { ledger: "one", permissions });
+	await page.goto(`${store.root}/waitlist?tab=walk_in&add=2`);
+	const form = page.getByRole("dialog", { name: "順番待ちの登録" });
+	await form.getByLabel("お名前").fill("見本 四郎");
+	await form.getByRole("button", { name: "登録する", exact: true }).click();
+	const row = page.getByTestId("waitlist-row").filter({ hasText: "見本 四郎" });
+	await row.getByRole("button", { name: "呼び出す" }).click();
+	await expect(page.getByText("メールアドレスの登録があるお客様には、メールでも通知します。")).toBeVisible();
+	await expect(row).not.toContainText("メールアドレスの登録がありません");
+});
+
+test("キャンセル待ちの案内: 電話が必要と登録されたお客様にだけ、電話での連絡を案内する（#2267）", async ({ page }) => {
+	const store = await openStore(page, { ledger: "one" });
+	const nowMs = store.nowMs();
+	const entryOf = (id: string, guestName: string): WaitlistEntry => ({
+		id,
+		kind: "cancellation",
+		serviceDate: TODAY,
+		partySize: 2,
+		desiredFromMs: nowMs + 3_600_000,
+		desiredToMs: nowMs + 7_200_000,
+		guestId: null,
+		guestName,
+		guestPhoneE164: "+819000005555",
+		guestEmail: null,
+		guestLanguage: "ja",
+		seatTypeId: null,
+		courseId: null,
+		ticketNo: null,
+		status: "notified",
+		notifiedMs: nowMs,
+		offerExpiresMs: nowMs + 1_800_000,
+		reservationId: null,
+		createdMs: nowMs - 60_000,
+	});
+	const [inApp, byPhone] = [entryOf("wait-app", "見本 花子"), entryOf("wait-phone", "見本 次郎")];
+	store.state = {
+		...store.state,
+		waitlist: { [inApp.id]: inApp, [byPhone.id]: byPhone },
+		inbox: {
+			call: {
+				id: "call",
+				kind: "delivery_failed",
+				reservationId: null,
+				payload: {
+					code: "call_guest",
+					messageKind: "waitlist_open",
+					reason: "no_contact",
+					waitlistIds: [byPhone.id],
+				},
+				status: "open",
+				handledBy: null,
+				handledName: null,
+				handledMs: null,
+				createdMs: nowMs,
+			},
+		},
+	};
+	await page.goto(`${store.root}/waitlist?tab=cancellation`);
+	const rowOf = (name: string) => page.getByTestId("waitlist-row").filter({ hasText: name });
+	await expect(rowOf("見本 次郎")).toContainText("お電話でご連絡ください。");
+	await expect(rowOf("見本 次郎").getByRole("button", { name: "電話する" })).toBeVisible();
+	await expect(rowOf("見本 花子")).toBeVisible();
+	await expect(rowOf("見本 花子")).not.toContainText("お電話でご連絡ください。");
 });
 
 test("重要な申し送りは確認済みにするまで台帳の上部に表示し、切断中の登録は接続の回復後に届く", async ({

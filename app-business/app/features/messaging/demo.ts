@@ -96,6 +96,7 @@ function recordOf(request: DemoRequest, state: LedgerState, row: Reservation, { 
 		sentMs: target && atMs,
 		resultMs: target && atMs + MINUTE,
 		isPractice: false,
+		isToldInApp: false,
 		reservation: {
 			id: row.id,
 			code: row.code,

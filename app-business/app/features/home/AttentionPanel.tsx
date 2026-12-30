@@ -15,7 +15,7 @@ import { Button, EmptyState, LinkButton, List, ListRow, Menu, Panel, Table, Text
 import type { Attention } from "../inbox/attention";
 import { Kinds } from "../inbox/Kinds";
 import { inboxMessages } from "../inbox/messages";
-import { entryFromLedger, isInHouse, kindOf } from "../inbox/sections";
+import { entryFromLedger, isCallKind, isInHouse, kindOf } from "../inbox/sections";
 import { registerPath } from "../inbox/registerPath";
 import { useAnswer } from "../inbox/useAnswer";
 import { useEntryText } from "../inbox/useEntryText";
@@ -558,8 +558,8 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 		);
 	}
 	if (inLedger && canSeat && (kind === "occupied" || kind === "overlap" || kind === "blocked")) {
-		// 通知の未達が重なっている予約には、電話の操作も並べる
-		const calls = attention!.kinds.includes("delivery_failed") && phone;
+		// 電話での連絡が必要な予約には、電話の操作も並べる
+		const calls = attention!.kinds.some(isCallKind) && phone;
 		return (
 			<span className="flex w-max min-w-[112px] gap-1.5">
 				{calls && <Call phone={phone} name={guestLabel(booking)} />}
@@ -569,7 +569,7 @@ function Action({ line, state, today }: { line: Line; state: LedgerState; today:
 			</span>
 		);
 	}
-	if (kind === "delivery_failed" && phone) {
+	if (isCallKind(kind) && phone) {
 		return (
 			<a
 				href={`tel:${phone}`}

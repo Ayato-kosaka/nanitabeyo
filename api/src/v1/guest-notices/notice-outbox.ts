@@ -42,6 +42,109 @@ export async function isAppReservation(
   return hasAppNotices(tx, row?.created_by_id ?? null);
 }
 
+/** 空席待ちを登録したアプリの利用者。待ちの表は登録した人を持たないため、登録した操作（番号は待ちの ID と同じ）の記録から引く */
+export async function readWaitingUserId(
+  tx: Tx,
+  storeId: string,
+  waitlistId: string,
+): Promise<string | null> {
+  const created = await tx.reservation_events.findFirst({
+    where: {
+      store_id: storeId,
+      batch_id: waitlistId,
+      entity: 'waitlist',
+      entity_id: waitlistId,
+      actor_kind: { in: APP_GUESTS },
+    },
+    select: { actor_id: true },
+  });
+  return created?.actor_id ?? null;
+}
+
+/** アプリ内通知で知らせる予約・空席待ちか */
+export const isToldInApp = async (
+  tx: Tx,
+  row: {
+    store_id: string;
+    reservation_id: string | null;
+    waitlist_id: string | null;
+  },
+): Promise<boolean> => {
+  if (row.reservation_id) return isAppReservation(tx, row.reservation_id);
+  if (!row.waitlist_id) return false;
+  const userId = await readWaitingUserId(tx, row.store_id, row.waitlist_id);
+  return hasAppNotices(tx, userId);
+};
+
+const noticeKeyOf = (messageId: string) => `booking:${messageId}`;
+/** 1 件の通知（`notifications.idempotency_key`）につき、アプリ内通知は 1 件 */
+export const idempotencyKeyOf = (payload: GuestNoticePayload): string =>
+  payload.messageId
+    ? noticeKeyOf(payload.messageId)
+    : `booking-visit:${payload.reservationId}`;
+/** 客への連絡（booking.messages）のうち、アプリ内通知でも知らせたもの */
+export async function readToldInApp(
+  tx: Tx,
+  messageIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (messageIds.length === 0) return new Set();
+  const rows = await tx.notifications.findMany({
+    where: { idempotency_key: { in: messageIds.map(noticeKeyOf) } },
+    select: { idempotency_key: true },
+  });
+  const keys = new Set(rows.map((row) => row.idempotency_key));
+  return new Set(messageIds.filter((id) => keys.has(noticeKeyOf(id))));
+}
+
+/** 状態を伝える連絡 */
+const STATE_KINDS: readonly string[] = [
+  'confirmed',
+  'changed',
+  'cancelled',
+  'closure',
+  'request_declined',
+] satisfies GuestNoticeKind[];
+/** 客に見える項目（shared/domain/ledger の Reservation の名前） */
+const VISIBLE_FIELDS = ['status', 'startMs', 'partySize', 'courseLines'];
+/**
+ * 前の連絡の後に、本人のほかの誰かが、客に見える項目を変えたか。
+ * 本人がその場で行った確定・変更・取消は、画面で確認しているため、端末への通知も店舗からの電話も要らない
+ */
+export async function isNewsToGuest(
+  tx: Tx,
+  message: { kind: string; id: string | null; reservationId: string | null },
+): Promise<boolean> {
+  const { kind, id, reservationId } = message;
+  if (!STATE_KINDS.includes(kind) || !id || !reservationId) return true;
+  const own = await tx.messages.findUnique({
+    where: { id },
+    select: { created_at: true },
+  });
+  if (!own) return false;
+  const previous = await tx.messages.findFirst({
+    where: {
+      reservation_id: reservationId,
+      id: { not: id },
+      kind: { in: [...STATE_KINDS, 'requested'] },
+      created_at: { lte: own.created_at },
+    },
+    orderBy: { created_at: 'desc' },
+    select: { created_at: true },
+  });
+  const events = await tx.reservation_events.findMany({
+    where: {
+      reservation_id: reservationId,
+      actor_kind: { notIn: APP_GUESTS },
+      // 上限も付ける。送り直しのときに、この連絡より後の変更を数えない
+      created_at: { gt: previous?.created_at, lte: own.created_at },
+    },
+    select: { changes: true },
+  });
+  return events.some(({ changes }) =>
+    VISIBLE_FIELDS.some((field) => field in (changes as object)),
+  );
+}
+
 /**
  * #2194 客への連絡 1 通を、アプリの通知にも積む。連絡（messages）を記録したトランザクションの中で呼ぶ。
  * アプリから入れた予約でなければ、何も積まない。

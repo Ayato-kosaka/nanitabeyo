@@ -124,12 +124,24 @@ export type MessageRecord = {
 	resultMs: number | null;
 	/** 実際には送信していない（練習用の送信） */
 	isPractice: boolean;
+	/** アプリにログインしているお客様へ、アプリ内通知でも知らせた */
+	isToldInApp: boolean;
 	reservation: { id: string; code: string; guestName: string | null; startMs: number; serviceDate: string } | null;
 };
 /** 予約の詳細と一覧に出す、通知 1 通の種類・日時・結果。送信した文は `GET .../messages` で読む */
 export type MessageSummary = Pick<
 	MessageRecord,
-	"id" | "kind" | "channel" | "recipient" | "status" | "error" | "createdMs" | "sentMs" | "resultMs" | "isPractice"
+	| "id"
+	| "kind"
+	| "channel"
+	| "recipient"
+	| "status"
+	| "error"
+	| "createdMs"
+	| "sentMs"
+	| "resultMs"
+	| "isPractice"
+	| "isToldInApp"
 >;
 /** `GET .../messages`。reservationId を付けると、その予約の分だけ */
 export const messageListInput = pageInput.extend({

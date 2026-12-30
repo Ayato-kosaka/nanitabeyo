@@ -10,7 +10,7 @@ import { useRead, useSend } from "../guests/request";
 import { useLedgerActions } from "../ledger/useLedgerActions";
 import { deliveryMessages, messageErrorMessages } from "./messages";
 import { isNotDelivered } from "./MessageStatus";
-import { resendKindOf, type PreviousMessage } from "./resendable";
+import { isFirstMail, type PreviousMessage, resendKindOf } from "./resendable";
 
 /** 宛先を確認・修正して、現在の予約の内容で通知を再送信する。予約の画面・受付箱・送信履歴で同じものを使う */
 export function ResendDialog({
@@ -46,10 +46,8 @@ export function ResendDialog({
 	);
 }
 
-/** まだお客様に送信していない（1 通も無いか、メールアドレスの登録が無かった） */
-const isFirst = (previous: PreviousMessage | null) => previous === null || previous.error === "no_contact";
 const titleOf = (t: (key: "fix" | "resend" | "send") => string, previous: PreviousMessage | null) =>
-	t(isFirst(previous) ? "send" : isNotDelivered(previous!) ? "fix" : "resend");
+	t(isFirstMail(previous) ? "send" : isNotDelivered(previous!) ? "fix" : "resend");
 
 function ResendForm({
 	state,
@@ -112,7 +110,7 @@ function ResendForm({
 			title={titleOf(t, previous)}
 			footer={
 				<Button variant="primary" isBusy={isBusy} onClick={() => void submit()}>
-					{t(isFirst(previous) ? "send" : "resend")}
+					{t(isFirstMail(previous) ? "send" : "resend")}
 				</Button>
 			}>
 			<form

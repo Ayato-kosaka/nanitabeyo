@@ -286,6 +286,20 @@ test("受付管理: 未達の案件に必要な対応を表示し、宛先を修
 	await expect.poll(isResolved).toBe(true);
 });
 
+test("受付管理: メールアドレスが無いお客様への連絡は、未達と表示せず、電話する操作を主にする（#2267）", async ({
+	page,
+}, info) => {
+	await openGuests(page, { kind: "many" });
+	await page.goto(`${root}/inbox`);
+	const row = page.getByRole("listitem").filter({ hasText: "電話での連絡" }).first();
+	await expect(row).toContainText("「予約のキャンセル」を、お電話でお客様にお伝えください。");
+	await expect(row).toContainText("メールアドレスの登録がないため、メールは送信していません。");
+	await expect(row).not.toContainText("未達");
+	await expect(row.getByRole("button", { name: "電話する" })).toBeVisible();
+	await expect(row.getByRole("button", { name: "宛先を修正して再送信する" })).toHaveCount(0);
+	await inspect(page, info.project.name, "inbox-call");
+});
+
 test("お試しのグルメサイト: 予約を登録すると、内容がそのまま届く", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "one" });
 	await page.goto(`${root}/settings/integrations`);

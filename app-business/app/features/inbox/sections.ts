@@ -31,7 +31,7 @@ export type SectionKey = keyof typeof SECTIONS;
 /** 台帳の状態から分かるもの。受信した項目（InboxKind）と合わせて «要対応» と呼ぶ */
 export type LedgerAttention = "late" | "occupied" | "unassigned" | "reseated";
 /** 受信した項目のうち、行うことが違うため、種別を分けて表示するもの */
-type SplitKind = "blocked" | "unregistered";
+type SplitKind = "blocked" | "unregistered" | "call_guest";
 export type AttentionKind = InboxKind | LedgerAttention | SplitKind;
 
 /**
@@ -43,8 +43,12 @@ export function kindOf({ kind, payload }: Pick<InboxItem, "kind" | "payload">): 
 	if (code === "unassigned" || code === "seated_without_table") return "unassigned";
 	if (code === "table_blocked") return "blocked";
 	if (code === "channel_unreadable" || (code === "channel_rejected" && !payload.isCancelled)) return "unregistered";
+	// #2267 メールアドレスの登録が無く、店舗が電話で連絡する。送信していないため «未達» とは表示しない
+	if (code === "call_guest" && payload.reason === "no_contact") return "call_guest";
 	return kind;
 }
+/** お客様に電話で連絡する種別 */
+export const isCallKind = (kind: AttentionKind | undefined) => kind === "delivery_failed" || kind === "call_guest";
 
 /** 着席中の組。席の重複では、この組を動かさずに相手の卓を変更する */
 export const isInHouse = ({ status }: Pick<InboxReservation, "status">): boolean =>

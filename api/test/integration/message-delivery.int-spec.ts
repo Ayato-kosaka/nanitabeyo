@@ -5,6 +5,7 @@ import {
   startProvider,
 } from './support/delivery';
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import type {
   ReservationDetail,
   ReservationList,
@@ -142,6 +143,30 @@ describe('送信', () => {
     ]);
   });
 
+  it('#2267 メールアドレスを後から登録した予約では、次の変更をそのアドレスへ送信する', async () => {
+    const { id } = await book(byPhone);
+    await settle();
+    const change = async (changes: object) => {
+      await submit({ type: 'reservation.update', id, changes });
+      await settle();
+    };
+    await change({ partySize: 3 });
+    // 登録しただけでは送信しない（日時・人数・コースの変更がない）
+    await change({ guestEmail: 'jiro@example.com' });
+    expect(provider.emails).toEqual([]);
+    await change({ partySize: 4 });
+    expect(provider.emails.map((sent) => sent.body.to)).toEqual([
+      ['jiro@example.com'],
+    ]);
+    expect((await history()).map(({ kind, status }) => [kind, status])).toEqual(
+      [
+        ['confirmed', 'sent'],
+        ['changed', 'skipped'],
+        ['confirmed', 'skipped'],
+      ],
+    );
+  });
+
   it('許可していない宛先には送信せず、お試しとして記録する', async () => {
     await book({ guestName: '見本', guestEmail: 'someone@other.example' });
     await settle();
@@ -153,6 +178,93 @@ describe('送信', () => {
       store.path('/messages/templates'),
     );
     expect(settings.data.isPractice).toBe(false);
+  });
+});
+
+describe('#2267 本番で送信できないとき', () => {
+  beforeEach(() => {
+    config.isProduction = true;
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+  afterEach(() => {
+    config.isProduction = false;
+    jest.restoreAllMocks();
+  });
+  const notSent = [{ status: 'failed', error: 'provider_refused' }];
+
+  it('設定が無ければ «送信済み» と記録せず、電話での連絡が必要な案件にする', async () => {
+    config.email = null;
+    const { id } = await book();
+    await settle();
+    expect(await history()).toMatchObject(notSent);
+    expect(await cases()).toMatchObject([
+      { reservationId: id, payload: { reason: 'provider_refused' } },
+    ]);
+    expect(api.get(PracticeSender).read(store.storeId)).toEqual([]);
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^MESSAGE_NOT_SENT .+ not_configured$/),
+    );
+  });
+
+  it('宛先の制限で送信しなかった通知も同じ。練習用の店舗は «お試し» のままにする', async () => {
+    const outside = { guestName: '見本', guestEmail: 'someone@other.example' };
+    await book(outside);
+    await settle();
+    expect(await history()).toMatchObject(notSent);
+    expect(await cases()).toHaveLength(1);
+    store = await createTestStore(api, { isDemo: true });
+    await book(outside);
+    await settle();
+    expect(await history()).toMatchObject([
+      { status: 'sent', isPractice: true },
+    ]);
+    expect(provider.emails).toEqual([]);
+  });
+
+  it('テスト送信と担当者への通知も «送信済み» としない。担当者の宛先は停止しない', async () => {
+    config.email = null;
+    const recipient = await api.db.alert_recipients.create({
+      data: {
+        organization_id: store.organizationId,
+        store_id: store.storeId,
+        email: 'staff@example.com',
+        verified_at: new Date(),
+        events: [],
+        created_by: randomUUID(),
+      },
+    });
+    const { id } = await book({ guestName: '見本 花子' });
+    await api.db.inbox_items.create({
+      data: {
+        store_id: store.storeId,
+        kind: 'new',
+        reservation_id: id,
+        created_at: new Date(Date.now() - 60_000),
+      },
+    });
+    await api.get(AlertSweepService).collect(new Date());
+    await api.get(AlertDeliveryService).drain(new Date());
+    expect(
+      await api.db.alert_deliveries.findMany({
+        where: { recipient_id: recipient.id },
+      }),
+    ).toMatchObject([{ status: 'failed', error_code: 'provider_refused' }]);
+    expect(
+      await api.db.alert_recipients.findUnique({
+        where: { id: recipient.id },
+      }),
+    ).toMatchObject({ stopped_at: null });
+    const refused = await store.manager.call(
+      'post',
+      store.path('/messages/test'),
+      {
+        kind: 'confirmed',
+        language: 'ja',
+        ...defaultText('confirmed', 'ja'),
+        to: 'owner@example.com',
+      },
+    );
+    expect(refused).toMatchObject({ status: 422, code: 'MESSAGE_REFUSED' });
   });
 });
 

@@ -89,6 +89,7 @@ export function InboxRow({
 
 	const isAsking = isOpen && entry.kind === "request" && reservation?.status === "requested" && canWrite;
 	const isFailed = entry.kind === "delivery_failed";
+	const isCallOnly = kindOf(entry) === "call_guest";
 	const canResend =
 		isFailed &&
 		canWrite &&
@@ -199,7 +200,7 @@ export function InboxRow({
 						{text}
 					</p>
 				))}
-				{isOpen && isFailed && (
+				{isOpen && isFailed && !isCallOnly && (
 					<p className="text-body text-ink">
 						{delivery(reservation ? nextStepOf(Boolean(phone), canResend) : "failedCall")}
 					</p>
@@ -257,7 +258,9 @@ export function InboxRow({
 						{t("call")}
 					</Button>
 				)}
-				{isOpen && canResend && !isOffline && <Button onClick={() => setOpen("resend")}>{delivery("fix")}</Button>}
+				{isOpen && canResend && !isOffline && (
+					<Button onClick={() => setOpen("resend")}>{delivery(isCallOnly ? "send" : "fix")}</Button>
+				)}
 				{isOpen && canMerge && (
 					<Button
 						variant={isMergeFirst ? "action" : "secondary"}

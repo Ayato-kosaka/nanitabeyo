@@ -191,7 +191,8 @@ export class PracticeMessagesController {
     @ZodQuery(practiceQuery) { storeId }: z.output<typeof practiceQuery>,
   ): readonly PracticeMessage[] {
     // 実際に送信する本番の環境では、参照するものが無い
-    const isUsed = this.sender.isPractice || env.API_NODE_ENV !== 'production';
+    const isUsed =
+      this.sender.isPracticeFor(true) || env.API_NODE_ENV !== 'production';
     if (!isUsed) throw notFound('NOT_FOUND');
     return this.practice.read(storeId ?? null);
   }

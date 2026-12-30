@@ -211,6 +211,7 @@ const RANK: Partial<Record<AttentionKind, number>> = {
 	unattended: 4,
 	unregistered: 5,
 	delivery_failed: 6,
+	call_guest: 6,
 	payment: 7,
 };
 const rankOf = (kind: AttentionKind) => RANK[kind] ?? 8;

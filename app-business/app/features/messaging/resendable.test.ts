@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isSendable, isWithoutEmail, nextStepOf, resendKindOf } from "./resendable";
+import { isAppOnly, isNotDelivered } from "./MessageStatus";
+import { isCallNeeded, isSendable, isWithoutEmail, nextStepOf, resendKindOf } from "./resendable";
 
 describe("通知の再送信", () => {
 	const nowMs = Date.parse("2026-12-24T18:00:00+09:00");
@@ -29,6 +30,23 @@ describe("通知の再送信", () => {
 		expect(isWithoutEmail(phone, null, false)).toBe(false);
 		expect(isWithoutEmail(phone, { error: "address_unknown" }, false)).toBe(false);
 		expect(isWithoutEmail(phone, { error: "no_contact" }, false)).toBe(true);
+	});
+	it("#2267 アプリ内通知で知らせた予約と、店舗の承認を待つ予約には、電話での連絡を案内しない", () => {
+		const row = { source: "store_page", guestEmail: null, status: "confirmed" } as const;
+		const last = { error: "no_contact", isToldInApp: false } as const;
+		expect(isCallNeeded(row, last, true)).toBe(true);
+		expect(isCallNeeded(row, last, false)).toBe(true);
+		for (const canRead of [true, false]) {
+			expect(isCallNeeded(row, { ...last, isToldInApp: true }, canRead)).toBe(false);
+			expect(isCallNeeded({ ...row, status: "requested" }, last, canRead)).toBe(false);
+		}
+	});
+	it("#2267 アプリ内通知で知らせた通知は、メールが届かなくても «未達» としない", () => {
+		expect(isNotDelivered({ status: "skipped", isToldInApp: true })).toBe(false);
+		expect(isNotDelivered({ status: "bounced", isToldInApp: true })).toBe(false);
+		expect(isNotDelivered({ status: "bounced", isToldInApp: false })).toBe(true);
+		expect(isAppOnly({ error: "no_contact", isToldInApp: true })).toBe(true);
+		expect(isAppOnly({ error: "address_unknown", isToldInApp: true })).toBe(false);
 	});
 	it("種類を指定するのは、予約の状態から決まらない来店前の確認だけ", () => {
 		expect(resendKindOf("reminder")).toEqual({ kind: "reminder" });

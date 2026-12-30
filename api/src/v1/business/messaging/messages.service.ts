@@ -45,7 +45,7 @@ import {
   sampleLink,
 } from './message-composer';
 import { MessageDeliveryService } from './message-delivery.service';
-import { toSummary } from './message-record';
+import { toSummaries } from './message-record';
 import { MessageSender, sendForScreen } from './message-sender';
 
 const HOUR = 3_600_000;
@@ -68,7 +68,8 @@ export class MessagesService {
     private readonly guests: GuestChangesService,
   ) {}
 
-  async settings({ storeId }: StoreContext): Promise<MessageSettings> {
+  async settings(context: StoreContext): Promise<MessageSettings> {
+    const { storeId } = context;
     const { db } = this.transaction;
     const [templates, settings, store] = await Promise.all([
       db.message_templates.findMany({
@@ -98,7 +99,7 @@ export class MessagesService {
       remindHoursBefore: settings.remind_hours_before,
       replyToEmail: settings.reply_to_email,
       store: { name: store.name, phone: store.phone, address: store.address },
-      isPractice: this.sender.isPractice,
+      isPractice: this.sender.isPracticeFor(context.isDemo),
       sampleUrl: hasLinkBase() ? sampleLink() : null,
     };
   }
@@ -213,8 +214,9 @@ export class MessagesService {
       replyTo: info.replyTo,
       subject: text.subject && `【テスト送信】${text.subject}`,
       body: text.body,
+      isDemo: store.isDemo,
     });
-    return { to, isPractice: this.sender.isPracticeTo(to) };
+    return { to, isPractice: this.sender.isPracticeTo(to, store.isDemo) };
   }
 
   private async countTest(
@@ -270,12 +272,13 @@ export class MessagesService {
       },
     });
     const byId = new Map(reservations.map((row) => [row.id, row]));
+    const summaries = await toSummaries(db, items);
     const canReadContact = store.permissions.has('guest:read_contact');
     return {
-      items: items.map((row) => {
+      items: items.map((row, index) => {
         const target = byId.get(row.reservation_id ?? '');
         return {
-          ...toSummary(row),
+          ...summaries[index],
           language: row.language as MessageRecord['language'],
           subject: row.subject,
           body: canReadContact ? row.body : null,

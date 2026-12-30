@@ -61,6 +61,7 @@ export const record = (
 		sentMs: NOW - n * 3_600_000,
 		resultMs: null,
 		isPractice: true,
+		isToldInApp: false,
 		reservation: {
 			id: row.id,
 			code: row.code,

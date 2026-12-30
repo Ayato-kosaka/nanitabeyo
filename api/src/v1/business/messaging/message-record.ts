@@ -4,6 +4,7 @@ import type {
 } from '@shared/contracts/messaging';
 import type { messages, Prisma } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
+import { readToldInApp } from '../../guest-notices/notice-outbox';
 import { isPracticeId } from './message-sender';
 
 const SUMMARY = {
@@ -21,8 +22,7 @@ const SUMMARY = {
 } satisfies Prisma.messagesSelect;
 type SummaryRow = Pick<messages, keyof typeof SUMMARY>;
 
-/** 通知の種類・日時・結果。送信した文は含まない */
-export const toSummary = (row: SummaryRow): MessageSummary => ({
+const toSummary = (row: SummaryRow, isToldInApp: boolean): MessageSummary => ({
   id: row.id,
   kind: row.kind as MessageRecord['kind'],
   channel: row.channel as MessageRecord['channel'],
@@ -33,7 +33,19 @@ export const toSummary = (row: SummaryRow): MessageSummary => ({
   sentMs: row.sent_at?.getTime() ?? null,
   resultMs: row.result_at?.getTime() ?? null,
   isPractice: isPracticeId(row.provider_id),
+  isToldInApp,
 });
+/** 通知の種類・日時・結果を、行と同じ順に返す。送信した文は含まない */
+export async function toSummaries(
+  tx: Tx,
+  rows: readonly SummaryRow[],
+): Promise<MessageSummary[]> {
+  const told = await readToldInApp(
+    tx,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => toSummary(row, told.has(row.id)));
+}
 
 /** 予約 1 件について、詳細の画面に出す通知の数。これより古いものは、送信履歴で確認する */
 const MAX_IN_DETAIL = 50;
@@ -48,7 +60,7 @@ export async function readMessagesOf(
     take: MAX_IN_DETAIL,
     select: SUMMARY,
   });
-  return rows.map(toSummary);
+  return toSummaries(tx, rows);
 }
 
 export type LatestMessages = {
@@ -76,12 +88,14 @@ export async function readLatestMessages(
       select: SUMMARY,
     });
   const [all, reminders] = [await read(), await read('reminder')];
+  const summaries = await toSummaries(tx, [...all, ...reminders]);
+  const summaryOf = new Map(summaries.map((summary) => [summary.id, summary]));
   const reminderOf = new Map(
-    reminders.map((row) => [row.reservation_id, toSummary(row)]),
+    reminders.map((row) => [row.reservation_id, summaryOf.get(row.id)!]),
   );
   for (const row of all) {
     latest.set(row.reservation_id!, {
-      last: toSummary(row),
+      last: summaryOf.get(row.id)!,
       reminder: reminderOf.get(row.reservation_id) ?? null,
     });
   }

@@ -22,7 +22,7 @@ import { ResendDialog } from "./ResendDialog";
 import { useDateText } from "../guests/format";
 import { useReadPages } from "../guests/request";
 import { languageMessages, messageKindMessages, messagingMessages } from "./messages";
-import { channelKeyOf, MessageResult, NOT_DELIVERED } from "./MessageStatus";
+import { channelKeyOf, isAppOnly, MessageResult, NOT_DELIVERED } from "./MessageStatus";
 
 /** 送った知らせの記録。届いていないものだけに絞れて、1 件ずつ送り直せる */
 export function LogTab() {
@@ -78,7 +78,9 @@ export function LogTab() {
 									<span className="flex flex-col">
 										{row.reservation && <span>{guestLabel(row.reservation)}</span>}
 										<span className="text-note text-ink-3 [overflow-wrap:anywhere]">
-											{[t(channelKeyOf(row)), row.recipient ?? t("noRecipient")].join(" / ")}
+											{isAppOnly(row)
+												? t("inApp")
+												: [t(channelKeyOf(row)), row.recipient ?? t("noRecipient")].join(" / ")}
 										</span>
 									</span>
 								),
@@ -153,7 +155,7 @@ function RecordSheet({ row, at, onClose }: { row: MessageRecord; at: (ms: number
 				<Facts
 					items={[
 						...(reservation ? [{ label: t("to"), value: guestLabel(reservation) }] : []),
-						{ label: t(channelKeyOf(row)), value: row.recipient ?? t("noRecipient") },
+						...(isAppOnly(row) ? [] : [{ label: t(channelKeyOf(row)), value: row.recipient ?? t("noRecipient") }]),
 						{ label: t("language"), value: language(row.language) },
 						{
 							label: t("status"),

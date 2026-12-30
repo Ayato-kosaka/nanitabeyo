@@ -6,6 +6,7 @@ import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import type { messages } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
+import { isToldInApp } from '../../guest-notices/notice-outbox';
 
 /**
  * 未達のときに、店舗が電話で連絡する通知。予約の内容と、お客様の手続きに必要な URL を伝えるもの。
@@ -29,7 +30,8 @@ export class GuestCallRequests {
 
   /**
    * 1 通につき 1 件。担当者が対応を完了した後に同じ通知の結果が届いても、再び登録しない。
-   * 来店の前の連絡は、来店したか取り消された後なら登録しない
+   * 来店の前の連絡は、来店したか取り消された後なら登録しない。
+   * アプリ内通知で知らせているお客様には、電話での連絡を案内しない（MUST_REACH は、すべてアプリ内通知でも届ける種類）
    */
   async add(
     tx: Tx,
@@ -38,6 +40,7 @@ export class GuestCallRequests {
   ): Promise<number | null> {
     if ((await this.find(tx, row)).length > 0) return null;
     if (await this.isOver(tx, row)) return null;
+    if (await isToldInApp(tx, row)) return null;
     return this.writer.addInboxItem(tx, row.store_id, {
       kind: 'delivery_failed',
       reservationId: row.reservation_id,

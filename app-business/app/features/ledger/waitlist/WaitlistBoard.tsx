@@ -11,6 +11,7 @@ import { useSyncStatus } from "../../../offline";
 import { Button, EmptyState, IconButton, List, LinkButton, Menu, Switch, Tabs, type MenuItem } from "../../../ui";
 import { useComputed } from "../compute/useComputed";
 import { minutesUntil } from "../floor";
+import { idsIn, kindOf } from "../../inbox/sections";
 import { ledgerMessages } from "../messages";
 import { useLedgerActions } from "../useLedgerActions";
 import { SeatNowSheet } from "../walkin/SeatNowSheet";
@@ -166,7 +167,7 @@ function EntryRow({
 }) {
 	const t = useT(waitlistMessages);
 	const shared = useT(ledgerMessages);
-	const { can } = useStore();
+	const { can, isDemo } = useStore();
 	const { connection } = useSyncStatus();
 	const { run } = useLedgerActions(state.serviceDate);
 	const time = (ms: number) => formatTime(ms, state.timeZone, state.settings.dayEndHour);
@@ -178,8 +179,18 @@ function EntryRow({
 	const hasEmail = entry.guestEmail !== null;
 	const canReadContact = can("guest:read_contact");
 	const phone = canReadContact ? entry.guestPhoneE164 : null;
-	// 呼び出し・空席の案内をしたが、メールアドレスの登録が無く、通知を送信していない
-	const isCallNeeded = isCalled && canReadContact && !hasEmail;
+	// 呼び出し・空席の案内をしたが、通知が届かないお客様か。空席の案内は、アプリ内通知で知らせている場合があるため、
+	// API が登録した案件で判断する（店頭の順番待ちと、通知を送信しないお試しには、案件が無い）
+	const isCallNeeded =
+		isCalled &&
+		(isWalkIn || isDemo
+			? canReadContact && !hasEmail
+			: Object.values(state.inbox).some(
+					(item) =>
+						item.status === "open" &&
+						kindOf(item) === "call_guest" &&
+						idsIn(item.payload, "waitlistIds").includes(entry.id),
+				));
 	const held = entry.reservationId ? state.reservations[entry.reservationId] : undefined;
 	const waited = Math.max(0, minutesUntil(nowMs, entry.createdMs));
 	const seatType = state.seatTypes.find((seat) => seat.id === entry.seatTypeId);
@@ -187,7 +198,17 @@ function EntryRow({
 		void run(
 			{ type: "waitlist.notify", id: entry.id },
 			{
-				done: t(!hasEmail ? "called1" : connection === "online" ? "calledSend" : "calledSendLater", { who }),
+				// 連絡先を閲覧する権限が無い人には、メールアドレスが常に空で届く
+				done: t(
+					!canReadContact
+						? "calledMaybe"
+						: !hasEmail
+							? "called1"
+							: connection === "online"
+								? "calledSend"
+								: "calledSendLater",
+					{ who },
+				),
 			},
 		);
 	const facts = [
@@ -249,7 +270,11 @@ function EntryRow({
 				</span>
 				<span className="block text-note text-ink-3">{facts.join("・")}</span>
 				{noteOf()}
-				{isCallNeeded && <span className="block text-note text-ink-2">{t(phone ? "noEmail" : "noEmailNoPhone")}</span>}
+				{isCallNeeded && (
+					<span className="block text-note text-ink-2">
+						{t(canReadContact && !phone ? "noEmailNoPhone" : "noEmail")}
+					</span>
+				)}
 			</span>
 			{canWrite && (
 				<span className={cx("flex items-center justify-end gap-2", hasStep && "max-md:col-span-2")}>

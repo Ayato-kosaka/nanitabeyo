@@ -9,8 +9,8 @@ import { useToday } from "../../offline";
 import { Button, DemoBadge, ErrorState, Facts, Notice, Section, SkeletonRows } from "../../ui";
 import { useRead } from "../guests/request";
 import { deliveryMessages, messageKindMessages } from "./messages";
-import { channelKeyOf, isNotDelivered, MessageResult } from "./MessageStatus";
-import { isResendable, isSendable, isWithoutEmail, nextStepOf, NONE_OF } from "./resendable";
+import { channelKeyOf, isAppOnly, isNotDelivered, MessageResult } from "./MessageStatus";
+import { isCallNeeded, isResendable, isSendable, isWithoutEmail, nextStepOf, NONE_OF } from "./resendable";
 import { ResendDialog } from "./ResendDialog";
 
 /** 送信から数分以内に結果が届く。画面を開いたまま待てるように読み直す */
@@ -31,10 +31,11 @@ export function ReservationMessages({ row, nowMs }: { row: Reservation; nowMs: n
 	const items = query.data?.items ?? [];
 	const [last] = items;
 	const canReadContact = can("guest:read_contact");
-	const isCallNeeded = query.data !== undefined && isWithoutEmail(row, last ?? null, canReadContact);
+	const hasNoEmail = query.data !== undefined && isWithoutEmail(row, last ?? null, canReadContact);
+	const isCalling = query.data !== undefined && isCallNeeded(row, last ?? null, canReadContact);
 	// メールアドレスが無い予約に送信できるのは、メールアドレスを登録できる人だけ
-	const canSend = can("reservation:write") && isSendable(row, nowMs) && (!isCallNeeded || canReadContact);
-	const failed = last && !isCallNeeded && isNotDelivered(last) ? last : null;
+	const canSend = can("reservation:write") && isSendable(row, nowMs) && (!hasNoEmail || canReadContact);
+	const failed = last && !hasNoEmail && isNotDelivered(last) ? last : null;
 	const canFix = canSend && (!failed || isResendable(failed.kind));
 	// 店頭で受け付けたお客様には、送信するものが無い
 	if (row.source === "walk_in" && items.length === 0) return null;
@@ -44,9 +45,9 @@ export function ReservationMessages({ row, nowMs }: { row: Reservation; nowMs: n
 			aside={
 				query.data &&
 				!failed &&
-				canFix && <Button onClick={() => setIsSending(true)}>{t(last && !isCallNeeded ? "resend" : "send")}</Button>
+				canFix && <Button onClick={() => setIsSending(true)}>{t(last && !hasNoEmail ? "resend" : "send")}</Button>
 			}>
-			{isCallNeeded && row.startMs > nowMs && (
+			{isCalling && row.startMs > nowMs && (
 				<Notice action={row.guestPhoneE164 && <CallButton phone={row.guestPhoneE164} />}>
 					<p>{t(canReadContact && !row.guestPhoneE164 ? "noEmailNoPhone" : "noEmail")}</p>
 				</Notice>
@@ -139,7 +140,7 @@ function Item({ item }: { item: MessageRecord }) {
 				<span className="text-note text-ink-3">{at(item.sentMs ?? item.createdMs)}</span>
 			</div>
 			<p className="text-note text-ink-2 [overflow-wrap:anywhere]">
-				{t(channelKeyOf(item))} {item.recipient ?? t("noRecipient")}
+				{isAppOnly(item) ? t("inApp") : `${t(channelKeyOf(item))} ${item.recipient ?? t("noRecipient")}`}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<MessageResult message={item} />

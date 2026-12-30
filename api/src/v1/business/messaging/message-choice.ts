@@ -41,6 +41,10 @@ export const isOurGuest = (row: Pick<Contents, 'source' | 'cancel_reason'>) =>
   !['site_controller', 'walk_in', 'import'].includes(row.source) &&
   row.cancel_reason !== MERGED_REASON;
 
+/** お客様が店舗ページ・アプリ・AI サービスから、自分で入れた予約。電話と店頭で受けた予約は含まない */
+export const isBookedOnline = ({ source }: Pick<Contents, 'source'>) =>
+  ['store_page', 'store_site', 'ai_chat'].includes(source);
+
 /** 予約の状態を伝える知らせ。送り直しでも使う */
 export function stateKindOf(
   row: Contents,

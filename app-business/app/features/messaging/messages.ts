@@ -41,7 +41,7 @@ export const messageErrorMessages = defineMessages<MessageError>({
 	result_unknown: "送信の結果を確認できません",
 	too_late: "予約の時刻を過ぎたため送信しませんでした",
 });
-export const messageStatusMessages = defineMessages<MessageStatus>(
+export const messageStatusMessages = defineMessages<MessageStatus | "toldInApp">(
 	{
 		queued: "送信待ち",
 		sent: "送信済み",
@@ -50,6 +50,7 @@ export const messageStatusMessages = defineMessages<MessageStatus>(
 		complained: "到達（迷惑メールとして報告）",
 		failed: "送信失敗",
 		skipped: "未送信",
+		toldInApp: "アプリ内で通知済み",
 	},
 	{
 		queued: "Queued",
@@ -59,6 +60,7 @@ export const messageStatusMessages = defineMessages<MessageStatus>(
 		complained: "Reported as spam",
 		failed: "Failed",
 		skipped: "Skipped",
+		toldInApp: "Notified in the app",
 	},
 );
 export const languageMessages = defineMessages<MessageLanguage>(
@@ -87,6 +89,7 @@ export const messagingMessages = defineMessages(
 		kinds: "通知の種類",
 		email: "メール",
 		phone: "電話番号",
+		inApp: "アプリ内通知",
 		language: "言語",
 		deliveryHint:
 			"メールアドレスの登録があるお客様に、メールで送信します。登録がないお客様には送信しません。言語は、お客様が予約時に選択したものです。",
@@ -193,6 +196,7 @@ export const deliveryMessages = defineMessages(
 		dialogBodyReminder: "来店前の確認を、再度送信します。",
 		email: "メール",
 		phone: "電話番号",
+		inApp: "アプリ内通知",
 		emailTo: "メールアドレス",
 		previous: "前回の宛先: {to}",
 		previousReason: "前回の宛先: {to}（{reason}）",

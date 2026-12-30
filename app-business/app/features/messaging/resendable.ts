@@ -38,9 +38,22 @@ export const isWithoutEmail = (
 	!NONE_OF[row.source] &&
 	(canReadContact ? row.guestEmail === null : last?.error === "no_contact");
 
+/**
+ * 店舗が電話で連絡する予約か。アプリ内通知で知らせた予約と、店舗の承認を待っている予約（伝える結果がまだ無い）には、
+ * メールアドレスの登録が無くても、電話での連絡を案内しない
+ */
+export const isCallNeeded = (
+	row: Pick<Reservation, "source" | "guestEmail" | "status">,
+	last: Pick<MessageSummary, "error" | "isToldInApp"> | null,
+	canReadContact: boolean,
+): boolean => row.status !== "requested" && !last?.isToldInApp && isWithoutEmail(row, last, canReadContact);
+
 /** 直前の通知。まだ 1 通も無ければ null */
 export type PreviousMessage = Pick<MessageSummary, "kind" | "status" | "error"> &
-	Partial<Pick<MessageSummary, "recipient">>;
+	Partial<Pick<MessageSummary, "recipient" | "isToldInApp">>;
+/** お客様にまだメールを送信していない（1 通も無いか、メールアドレスの登録が無かった） */
+export const isFirstMail = (previous: Pick<MessageSummary, "error"> | null) =>
+	previous === null || previous.error === "no_contact";
 /** 受付箱の「未達」の項目から、未達になった通知を読む */
 export const failedMessageOf = (payload: Readonly<Record<string, unknown>>): PreviousMessage => ({
 	kind: payload.messageKind as MessageKind,

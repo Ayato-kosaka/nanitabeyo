@@ -208,6 +208,7 @@ const ENTRIES: readonly InboxEntry[] = [
 		},
 	},
 	entry(2, "delivery_failed", LONG, { code: "call_guest", messageKind: "changed", reason: "address_unknown" }),
+	entry(8, "delivery_failed", rows[2]!, { code: "call_guest", messageKind: "cancelled", reason: "no_contact" }),
 	{ ...entry(3, "duplicate", NEXT, { code: "same_phone", reservationIds: [LONG.id] }), others: [toInbox(LONG)] },
 	entry(4, "payment", LONG, { code: "fee_decision" }),
 	entry(5, "correction", null, { code: "channel_rejected", media: "テスト用サイト A", reason: "past_start" }),

@@ -21,10 +21,12 @@ import {
 import { env } from '../../../core/config/env';
 import {
   isAppReservation,
+  isNewsToGuest,
   queueGuestNotice,
 } from '../../guest-notices/notice-outbox';
 import {
   digestOf,
+  isBookedOnline,
   isOurGuest,
   type LastMessage,
   nextKind,
@@ -32,6 +34,7 @@ import {
 } from './message-choice';
 import {
   type Contact,
+  type Contents,
   MessageComposer,
   type MessageSubject,
   readContents,
@@ -72,7 +75,8 @@ export type QueuedMessage = {
  * 見直しで 1 通を決めて記録し、送信がそれを届ける。途中で落ちても、記録のある 1 通だけがやり直される。
  *
  * #2267 【設計】メールアドレスの登録があるお客様にだけ、メールを送信する。登録が無いお客様には送信せず、
- * 「連絡先なし」と記録する。画面はこの記録を基に、店舗へ電話での連絡を案内する
+ * 「連絡先なし」と記録する。アプリ内通知も届かないお客様には、店舗が電話で連絡する（GuestCallRequests）。
+ * 電話で受けた予約の確定・変更・取消は、お客様が電話で確認しているため、案件にしない
  */
 @Injectable()
 export class MessageDeliveryService implements OnModuleInit {
@@ -149,7 +153,7 @@ export class MessageDeliveryService implements OnModuleInit {
     const queued = await this.transaction.run(async (tx) => {
       const row = await readContents(tx, reservationId);
       if (!row) return null;
-      const { last, count } = await this.readLast(tx, reservationId);
+      const { last, count } = await this.readLast(tx, row);
       const kind = nextKind(row, last, Date.now());
       if (!kind) return null;
       const contact = { email: row.guest_email };
@@ -161,14 +165,26 @@ export class MessageDeliveryService implements OnModuleInit {
         language: row.guest_language,
         dedupeKey: `state:${reservationId}:${count}:${kind}:${digestOf(row)}`,
       });
-      return id && { id, kind, storeId: row.store_id, contact };
+      if (!id) return null;
+      const isCallNeeded =
+        !chooseChannel(contact) &&
+        mustReach(kind) &&
+        // 店が電話で聞いた変更・取り消しは、本人が知っている。店から断るときだけ知らせる
+        (kind === 'request_declined' ||
+          (isBookedOnline(row) &&
+            (await isNewsToGuest(tx, { id, kind, reservationId }))));
+      return { id, storeId: row.store_id, isCallNeeded };
     });
+    await this.start(queued);
+  }
+
+  /** 記録した 1 通の送信を始める。アプリ内通知も同じ仕組みで届けるため、宛先の有無によらず始める */
+  private async start(
+    queued: { id: string; storeId: string; isCallNeeded: boolean } | null,
+  ): Promise<void> {
     if (!queued) return;
-    if (chooseChannel(queued.contact)) this.dispatcher.kick();
-    // 店が電話で聞いた変更・取り消しは、本人が知っている。店から断るときだけ知らせる
-    else if (queued.kind === 'request_declined') {
-      await this.askToCall(queued.storeId, queued.id);
-    }
+    this.dispatcher.kick();
+    if (queued.isCallNeeded) await this.askToCall(queued.storeId, queued.id);
   }
 
   private async notifyWaiting(
@@ -179,22 +195,20 @@ export class MessageDeliveryService implements OnModuleInit {
       const row = await tx.waitlist.findUnique({ where: { id: waitlistId } });
       if (row?.status !== 'notified') return null;
       const contact = { email: row.guest_email };
+      const kind = row.kind === 'walk_in' ? 'walk_in_ready' : 'waitlist_open';
       const id = await this.queue(tx, {
         storeId: row.store_id,
-        kind: row.kind === 'walk_in' ? 'walk_in_ready' : 'waitlist_open',
+        kind,
         waitlistId,
         contact,
         language: row.guest_language,
         dedupeKey: `waiting:${waitlistId}:${offerMs}`,
       });
-      return id && { id, storeId: row.store_id, contact, kind: row.kind };
+      if (!id) return null;
+      const isCallNeeded = !chooseChannel(contact) && mustReach(kind);
+      return { id, storeId: row.store_id, isCallNeeded };
     });
-    if (!queued) return;
-    if (chooseChannel(queued.contact)) this.dispatcher.kick();
-    // 店頭の順番待ちは、店の人が目の前で呼ぶ
-    else if (queued.kind !== 'walk_in') {
-      await this.askToCall(queued.storeId, queued.id);
-    }
+    await this.start(queued);
   }
 
   private async tellPayment(
@@ -218,13 +232,11 @@ export class MessageDeliveryService implements OnModuleInit {
         language: row.guest_language,
         dedupeKey: `payment:${paymentId}:${kind}`,
       });
-      return id && { id, storeId: row.store_id, contact };
+      if (!id) return null;
+      const isCallNeeded = !chooseChannel(contact) && mustReach(kind);
+      return { id, storeId: row.store_id, isCallNeeded };
     });
-    if (!queued) return;
-    if (chooseChannel(queued.contact)) this.dispatcher.kick();
-    else if (kind === 'payment_request') {
-      await this.askToCall(queued.storeId, queued.id);
-    }
+    await this.start(queued);
   }
 
   private async send({ payload, attempt }: OutboxMessage): Promise<void> {
@@ -292,6 +304,7 @@ export class MessageDeliveryService implements OnModuleInit {
       fromName: subject.store.name,
       replyTo: subject.store.replyTo,
       ...text,
+      isDemo: subject.store.isDemo,
     });
     // 到達の通知が先に届いていることがある。状態と時刻を、前の段階へ戻さない
     await db.$executeRaw`
@@ -314,7 +327,10 @@ export class MessageDeliveryService implements OnModuleInit {
     return Promise.resolve(null);
   }
 
-  /** 送信できずに終わった記録を残す。未達のままにできない通知は、電話での連絡が必要な案件にする */
+  /**
+   * 送信できずに終わった記録を残す。未達のままにできない通知は、電話での連絡が必要な案件にする
+   * （送信を待つ間に、メールアドレスが削除された通知を含む）
+   */
   private async finish(
     row: messages,
     status: 'skipped' | 'failed',
@@ -326,7 +342,8 @@ export class MessageDeliveryService implements OnModuleInit {
         where: { id: row.id, status: 'queued' },
         data: { status, error_code: reason },
       });
-      return count === 1 && status === 'failed' && mustReach(row.kind)
+      if (count === 0 || !mustReach(row.kind)) return null;
+      return status === 'failed' || reason === 'no_contact'
         ? this.calls.add(tx, row, reason)
         : null;
     });
@@ -347,7 +364,7 @@ export class MessageDeliveryService implements OnModuleInit {
   /** この予約について最後に知らせた内容と、これまでの通数 */
   async readLast(
     tx: Tx,
-    reservationId: string,
+    { id: reservationId, guest_email: email }: Contents,
   ): Promise<{ last: LastMessage; count: number }> {
     const rows = await tx.messages.findMany({
       where: {
@@ -364,14 +381,16 @@ export class MessageDeliveryService implements OnModuleInit {
     });
     const isWithoutEmail = (row: { error_code: string | null }) =>
       row.error_code === ('no_contact' satisfies MessageError);
-    // #2267 アプリから入れた予約では、メールアドレスの登録が無くても、アプリの通知で知らせている
-    const isToldInApp =
-      rows.some(isWithoutEmail) && (await isAppReservation(tx, reservationId));
+    // #2267 メールアドレスの登録が無い間は、アプリ内通知か、店舗からの電話で知らせている。後から登録された場合は、
+    // アプリ内通知で知らせた予約を除き、そのアドレスへまだ知らせていないものとして扱う
+    const isToldOtherwise =
+      rows.some(isWithoutEmail) &&
+      (!email || (await isAppReservation(tx, reservationId)));
     // 未達のものは «知らせた» に数えない。苦情は、届いた後の申し出
     const last = rows.find(
       (row) =>
         ['queued', 'sent', 'delivered', 'complained'].includes(row.status) ||
-        (isToldInApp && isWithoutEmail(row)),
+        (isToldOtherwise && isWithoutEmail(row)),
     );
     return {
       last: last
