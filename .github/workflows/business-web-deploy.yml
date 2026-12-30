@@ -10,6 +10,10 @@ name: Business Web Deploy
 # | development | nanitabeyo-business-dev | api-development | どこからでも | 載せない |
 # | production | 変数 BUSINESS_HOSTING_SITE | api-production | main だけ | 紹介と予約ページだけ |
 #
+# ## プレビュー（development だけ）
+# `preview` に名前を入れると、開発用サイトの中身を変えずに、別の URL（30 日で失効）へ出す。
+# 開発環境の DB と API を更新する前に、画面だけを確認する場合に使う。API は開発環境のものに接続する。
+#
 # ## 前提（人が 1 回だけ行う。docs/runbooks/release-store-features.md）
 # サイトを作る / Supabase にログイン後の戻り先を登録する。**外部への公開なので、最初の 1 回は
 # オーナーの許可を取ってから流すこと。** push で自動には出さない。
@@ -32,18 +36,23 @@ on:
         options:
           - development
           - production
+      preview:
+        description: "development だけ: プレビューの名前（英小文字・数字・ハイフン、20 文字まで）。空なら開発用サイトへ出す"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: business-web-deploy-${{ inputs.target }}
+  group: business-web-deploy-${{ inputs.target }}${{ inputs.preview && '-preview' || '' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     # ⚠️ この名前は scripts/release-drift.mjs が «いま何が出ているか» を引くのに使う。変えるなら両方直す
-    name: Business Web Deploy (${{ inputs.target }})
+    name: Business Web Deploy (${{ inputs.target }}${{ inputs.preview && ' preview' || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: ${{ inputs.target }}
@@ -70,8 +79,13 @@ jobs:
         env:
           PRODUCTION_SITE: ${{ vars.BUSINESS_HOSTING_SITE }}
           PRODUCTION_URL: ${{ vars.BUSINESS_WEB_URL }}
+          PREVIEW: ${{ inputs.preview }}
         run: |
           set -euo pipefail
+          if [ -n "$PREVIEW" ] && { [ "$TARGET" != "development" ] || ! [[ "$PREVIEW" =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]] || [ "$PREVIEW" = "live" ]; }; then
+            echo "::error::preview は、target が development の場合だけ、英小文字・数字・ハイフンの 20 文字までで指定してください。"
+            exit 1
+          fi
           site=nanitabeyo-business-dev
           url="https://${site}.web.app"
           if [ "$TARGET" = "production" ]; then
@@ -173,6 +187,7 @@ jobs:
 
       # latest を取りに行かず、lockfile で固定した firebase-tools を使う（出す道具が日によって変わらない）
       - name: Firebase Hosting へ出す
+        if: ${{ !inputs.preview }}
         env:
           SITE: ${{ steps.site.outputs.site }}
           FIREBASE_PROJECT: ${{ steps.site.outputs.project }}
@@ -185,6 +200,27 @@ jobs:
             --message "$GITHUB_SHA" \
             --non-interactive
 
+      # 開発用サイトの配信（live）は変えない。URL は実行ごとに決まるため、結果から取り出す
+      - name: プレビューへ出す
+        id: preview
+        if: ${{ inputs.preview }}
+        env:
+          SITE: ${{ steps.site.outputs.site }}
+          FIREBASE_PROJECT: ${{ steps.site.outputs.project }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          set -euo pipefail
+          pnpm exec firebase hosting:channel:deploy "$PREVIEW" \
+            --config app-business/build/firebase.json \
+            --only "$SITE" \
+            --project "$FIREBASE_PROJECT" \
+            --expires 30d \
+            --no-authorized-domains \
+            --non-interactive \
+            --json > "${RUNNER_TEMP}/preview.json" || { cat "${RUNNER_TEMP}/preview.json"; exit 1; }
+          url="$(jq -er '.result | to_entries[0].value.url' "${RUNNER_TEMP}/preview.json")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
       - name: Firebase の認証情報を破棄
         if: always()
         run: rm -f "${RUNNER_TEMP}/firebase-sa.json"
@@ -192,7 +228,7 @@ jobs:
       # 行き渡るまで数十秒かかることがあるので、少し待って取り直す
       - name: 出した後に、本物の URL で確かめる
         env:
-          SITE_URL: ${{ steps.site.outputs.url }}
+          SITE_URL: ${{ steps.preview.outputs.url || steps.site.outputs.url }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4; do
@@ -211,7 +247,7 @@ jobs:
       - name: 出した後の通し（@smoke）
         run: pnpm --filter e2e-business test:smoke
         env:
-          PLAYWRIGHT_BASE_URL: ${{ steps.site.outputs.url }}
+          PLAYWRIGHT_BASE_URL: ${{ steps.preview.outputs.url || steps.site.outputs.url }}
 
       - name: 通しの結果を残す
         if: failure()
@@ -224,6 +260,6 @@ jobs:
 
       - name: 出したもの
         env:
-          SITE_URL: ${{ steps.site.outputs.url }}
+          SITE_URL: ${{ steps.preview.outputs.url || steps.site.outputs.url }}
         run: |
           echo "店向け web（${TARGET}）: ${SITE_URL} / ${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"
