@@ -26,9 +26,14 @@ import { contentHash } from '../../core/business/content-hash';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
 import { CouponUsesService } from '../business/coupons/coupon-uses.service';
 import { BookingPayments } from '../business/payments/booking-payments';
+import {
+  hasAppNotices,
+  isAppReservation,
+} from '../guest-notices/notice-outbox';
 import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability, receptionOf } from './guest-availability';
-import type { GuestCaller } from './guest-caller';
+import { type GuestCaller, userIdOf } from './guest-caller';
+import { requireNoticeAddress } from './guest-contact';
 import { GuestLedger, GuestRefusal } from './guest-ledger';
 import {
   type GuestReservationRow,
@@ -230,6 +235,10 @@ export class GuestBookingService {
       return this.resultOf(row, null);
     }
     if (status !== 'hold') throw conflict('HOLD_EXPIRED');
+    // メールアドレスを加えれば通る。押さえた席は返さない
+    await requireNoticeAddress(input, () =>
+      isAppReservation(this.transaction.db, row.id),
+    );
     const store = await this.stores.ofReservation(
       this.transaction.db,
       row.store_id,
@@ -285,6 +294,9 @@ export class GuestBookingService {
     input: CreateInput,
     caller: GuestCaller,
   ): Promise<GuestCreateResult> {
+    await requireNoticeAddress(input, () =>
+      hasAppNotices(this.transaction.db, userIdOf(caller)),
+    );
     const store = await this.stores.get(key);
     // 押さえる前に分かることは、先に全部確かめる（押さえてから断ると、その間ほかの客が取れない）
     await this.checkContact(store, input, caller);
@@ -338,7 +350,7 @@ export class GuestBookingService {
         reservationId: row.id,
         serviceDate: target.serviceDate,
         couponId: input.couponId ?? null,
-        userId: 'userId' in caller.actor ? caller.actor.userId : null,
+        userId: userIdOf(caller),
         phoneE164: input.phoneE164 ?? null,
         email: input.email ?? null,
       });

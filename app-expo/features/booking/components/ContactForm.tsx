@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react
 import { FixedColors, type Palette } from "@/constants/Palette";
 import { useThemedStyles } from "@/contexts/ThemeProvider";
 import { Block, Chip, Field, Input } from "@/features/booking/components/parts";
+import { useNeedsEmail } from "@/features/booking/lib/useNeedsEmail";
 import { useHaptics } from "@/hooks/useHaptics";
 import i18n from "@/lib/i18n";
 
@@ -45,6 +46,7 @@ export function PersonFields<P extends Person>({
 	focus: Focus;
 }) {
 	const styles = useThemedStyles(createStyles);
+	const needsEmail = useNeedsEmail();
 	const [isPickingRegion, setIsPickingRegion] = useState(false);
 	const dial = DIAL_CODES.find(({ region }) => region === person.region) ?? DIAL_CODES[0];
 	return (
@@ -63,7 +65,11 @@ export function PersonFields<P extends Person>({
 					testID="booking-name"
 				/>
 			</Field>
-			<Field label={i18n.t("Booking.phone")} error={errorText(errors.phone)} onLayout={focus.recordY("phone")}>
+			<Field
+				label={i18n.t("Booking.phone")}
+				isOptional={needsEmail}
+				error={errorText(errors.phone)}
+				onLayout={focus.recordY("phone")}>
 				<View style={styles.phone}>
 					<Chip
 						label={`+${dial.code}`}
@@ -105,8 +111,9 @@ export function PersonFields<P extends Person>({
 			</Field>
 			<Field
 				label={i18n.t("Booking.email")}
+				isRequired={needsEmail}
 				error={errorText(errors.email)}
-				hint={i18n.t("Booking.contactEither")}
+				hint={i18n.t(needsEmail ? "Booking.emailHint" : "Booking.contactEither")}
 				onLayout={focus.recordY("email")}>
 				<Input
 					value={person.email}

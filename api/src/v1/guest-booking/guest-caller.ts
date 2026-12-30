@@ -26,6 +26,10 @@ export type GuestCaller = {
   language: string;
 };
 
+/** 一般向けアプリの利用者。店舗ページ・AI サービス・電話からは null */
+export const userIdOf = ({ actor }: Pick<GuestCaller, 'actor'>) =>
+  'userId' in actor ? actor.userId : null;
+
 /**
  * ログインしていれば «誰か» を読み、していなければそのまま通す。
  * 期限の切れた鍵でも断らない（店のサイトから開いた人が、昔のログインのせいで予約できなくなるため）

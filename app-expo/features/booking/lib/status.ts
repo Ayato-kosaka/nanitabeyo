@@ -27,14 +27,19 @@ export function noteKeyOf({ status }: MyBooking): string | null {
 }
 
 export function headingOf(
-	{ status, cancelledBy }: Pick<GuestReservation, "status" | "cancelledBy">,
+	{ status, cancelledBy, hasEmail }: Pick<GuestReservation, "status" | "cancelledBy" | "hasEmail">,
 	isNew: boolean,
+	/** アプリの通知が届く（ログインしている）利用者か */
+	isToldInApp: boolean,
 ): { title: string; body?: string } {
 	switch (status) {
 		case "hold":
 			return { title: "hold" };
 		case "requested":
-			return { title: "requested", body: "requestedBody" };
+			return {
+				title: "requested",
+				body: isToldInApp ? "requestedBodyApp" : hasEmail ? "requestedBody" : "requestedBodyNoEmail",
+			};
 		case "cancelled":
 			if (cancelledBy === "guest") return { title: "cancelledByGuest" };
 			return { title: cancelledBy === "store" ? "cancelledByStore" : "cancelled" };

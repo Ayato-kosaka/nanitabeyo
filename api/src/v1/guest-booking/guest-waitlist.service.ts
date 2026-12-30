@@ -17,9 +17,11 @@ import {
 } from '../../core/business';
 import { whereOfGuestLink } from '../../core/business/guest-links';
 import { hashSecret, humanCodeFrom } from '../../core/business/secrets';
+import { hasAppNotices } from '../guest-notices/notice-outbox';
 import { DeclinedRequests } from './declined-requests';
 import { GuestAvailability } from './guest-availability';
-import type { GuestCaller } from './guest-caller';
+import { type GuestCaller, userIdOf } from './guest-caller';
+import { requireNoticeAddress } from './guest-contact';
 import { GuestLedger, GuestRefusal } from './guest-ledger';
 import {
   manageTokenOf,
@@ -59,6 +61,9 @@ export class GuestWaitlistService {
     input: z.output<typeof guestWaitInput>,
     caller: GuestCaller,
   ): Promise<GuestWait> {
+    await requireNoticeAddress(input, () =>
+      hasAppNotices(this.transaction.db, userIdOf(caller)),
+    );
     const store = await this.stores.get(key);
     const [settings, page] = await Promise.all([
       this.availability.settingsOf(store),
@@ -170,6 +175,7 @@ export class GuestWaitlistService {
       fromMs: entry.desired_from?.getTime() ?? null,
       toMs: entry.desired_to?.getTime() ?? null,
       partySize: entry.party_size,
+      hasEmail: entry.guest_email !== null,
       offer,
       reservationToken:
         status === 'booked' && entry.reservation_id

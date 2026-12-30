@@ -15,6 +15,7 @@ import type { BookingApi, PartyChoice } from "@/features/booking/hooks/useBookin
 import { useLoad } from "@/features/booking/hooks/useLoad";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem } from "@/features/booking/lib/problem";
+import { useNeedsEmail } from "@/features/booking/lib/useNeedsEmail";
 import i18n from "@/lib/i18n";
 
 const emptyTitleOf = ({ dayReason, slots }: GuestSlots) =>
@@ -68,6 +69,7 @@ export function TimeStep({
 }) {
 	const styles = useThemedStyles(createStyles);
 	const format = useBookingFormat();
+	const needsEmail = useNeedsEmail();
 	const partyKey = JSON.stringify(party);
 
 	// 日をまだ選んでいない人には、いちばん早く空いている日を開く。休みの日の空の画面から始めない
@@ -155,7 +157,13 @@ export function TimeStep({
 									onPick={(pick) => onPick(pick.startMs, pick.isShortStay)}
 								/>
 								<Text style={styles.hint}>
-									{i18n.t(page.confirmMode === "request" ? "Booking.requestNote" : "Booking.timeHint")}
+									{i18n.t(
+										page.confirmMode !== "request"
+											? "Booking.timeHint"
+											: needsEmail
+												? "Booking.requestNote"
+												: "Booking.requestNoteApp",
+									)}
 								</Text>
 							</>
 						) : page.storePhone ? (

@@ -1077,6 +1077,7 @@ describe('«なに食べよ» での動き', () => {
         partySize: 2,
         name: '山田 花子',
         phoneE164: '+817012345678',
+        email: 'hanako@example.com',
         sourceDishMediaId: post.id,
       },
     );

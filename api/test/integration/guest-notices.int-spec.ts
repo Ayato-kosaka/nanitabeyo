@@ -267,7 +267,7 @@ describe('予約の通知', () => {
 
   it('匿名の人の予約・店が入れた予約では、何も積まない・送らない', async () => {
     const guest = await appGuest({ isAnonymous: true });
-    const { id } = await book(guest.call);
+    const { id } = await book(guest.call, { email: 'hanako@example.com' });
     await staffDo({ type: 'reservation.action', id, action: 'cancel' });
     const byStaff = store.newReservation({
       details: { guestName: '電話の客', guestPhoneE164: '+819000000000' },

@@ -46,6 +46,7 @@ let phone = 0;
 const contact = (extra: object = {}) => ({
   name: '山田 花子',
   phoneE164: `+8190${String(++phone).padStart(8, '0')}`,
+  email: `guest${phone}@example.com`,
   ...extra,
 });
 const party = (extra: object = {}) => ({
@@ -281,7 +282,96 @@ describe('断るとき', () => {
     ).toBe('course_unavailable');
     await settings({ web_enabled: false });
     expect((await create()).code).toBe('web_closed');
-    expect((await create({ phoneE164: null })).status).toBe(400);
+  });
+
+  describe('#2267 お知らせが届く連絡先', () => {
+    const refusal = { status: 400, code: 'VALIDATION_ERROR' };
+    const waiting = (extra: object = {}) => ({
+      id: randomUUID(),
+      date: DATE,
+      fromMinute: 1080,
+      toMinute: 1200,
+      partySize: 2,
+      ...contact(),
+      ...extra,
+    });
+    const appUser = async (isAnonymous: boolean) => {
+      const user = createTestUser({ isAnonymous });
+      if (!isAnonymous) {
+        await api.db.users.create({
+          data: {
+            id: user.userId,
+            username: `u_${user.userId.slice(0, 8)}`,
+            preferred_locale: 'ja-JP',
+          },
+        });
+      }
+      return api.caller({
+        authorization: `Bearer ${user.token}`,
+        'x-forwarded-for': `203.0.115.${++phone % 250}`,
+      });
+    };
+
+    it('ログインしていないお客様は、メールアドレスが無いと受け付けない。電話番号は無くてよい', async () => {
+      await settings({ waitlist_enabled: true });
+      for (const caller of [call, await appUser(true)]) {
+        const refused = await create({ email: null }, caller);
+        expect(refused).toMatchObject(refusal);
+        expect(refused.body.details ?? refused.body.error?.details).toEqual({
+          issues: [{ path: 'email', code: 'custom', message: 'email_required' }],
+        });
+        expect(
+          await caller('post', at('/waitlist'), waiting({ email: null })),
+        ).toMatchObject(refusal);
+      }
+      expect(
+        await api.db.reservations.count({ where: { store_id: store.storeId } }),
+      ).toBe(0);
+      expect((await create({ phoneE164: null })).status).toBe(201);
+      const joined = await call<GuestWait>(
+        'post',
+        at('/waitlist'),
+        waiting({ phoneE164: null }),
+      );
+      expect(joined).toMatchObject({ status: 201, data: { hasEmail: true } });
+    });
+
+    it('仮押さえの後にメールアドレスが無いと断られても、席は押さえたまま。加えると確定する', async () => {
+      const held = await call<GuestHold>('post', at('/holds'), party());
+      const path = `/v1/booking/${held.data.token}/confirm`;
+      expect(await call('post', path, contact({ email: null }))).toMatchObject(
+        refusal,
+      );
+      expect((await rowOf(held.data.id)).status).toBe('hold');
+      const confirmed = await call<GuestCreateResult>('post', path, contact());
+      expect(confirmed.data.status).toBe('confirmed');
+      expect((await read(held.data.token)).data.hasEmail).toBe(true);
+    });
+
+    it('アプリにログインしている利用者は、電話番号だけでも予約とキャンセル待ちができる', async () => {
+      await settings({ waitlist_enabled: true });
+      const caller = await appUser(false);
+      const booked = await book({ email: null }, caller);
+      expect((await read(booked.token)).data.hasEmail).toBe(false);
+      const held = await caller<GuestHold>(
+        'post',
+        at('/holds'),
+        party({ startMs: store.at(20) }),
+      );
+      const confirmed = await caller<GuestCreateResult>(
+        'post',
+        `/v1/booking/${held.data.token}/confirm`,
+        contact({ email: null }),
+      );
+      expect(confirmed.data.status).toBe('confirmed');
+      expect(
+        await caller('post', at('/waitlist'), waiting({ email: null })),
+      ).toMatchObject({ status: 201, data: { hasEmail: false } });
+      // 電話もメールも無い登録は、だれからも受け付けない
+      expect(
+        await create({ email: null, phoneE164: null }, caller),
+      ).toMatchObject(refusal);
+    });
   });
 
   it('お断りしている客の予約は受けない。理由は言わない', async () => {

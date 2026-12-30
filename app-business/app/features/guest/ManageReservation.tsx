@@ -27,7 +27,7 @@ function headingOf(booking: GuestReservation, isNew: boolean): { title: Text; bo
 		case "hold":
 			return { title: "hold" };
 		case "requested":
-			return { title: "requested", body: "requestedBody" };
+			return { title: "requested", body: booking.hasEmail ? "requestedBody" : "requestedBodyNoEmail" };
 		case "cancelled":
 			if (booking.cancelledBy === "guest") return { title: "cancelledByGuest" };
 			return { title: booking.cancelledBy === "store" ? "cancelledByStore" : "cancelled" };

@@ -125,6 +125,7 @@ export function toGuestReservation(
       currency: line.currency,
     })),
     guestName: row.guest_name,
+    hasEmail: row.guest_email !== null,
     request: row.guest_request,
     allergies: row.allergies,
     occasion: row.occasion,

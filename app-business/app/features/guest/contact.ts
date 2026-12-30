@@ -1,8 +1,21 @@
 import { DIAL_CODES, type DialRegion } from "@shared/domain/guestBooking";
-import { emptyContact as blankContact, type Contact } from "@shared/domain/guestContact";
+import {
+	checkContact as checkContactOf,
+	checkPerson as checkPersonOf,
+	emptyContact as blankContact,
+	type Contact,
+	type Person,
+} from "@shared/domain/guestContact";
+import type { GuestQuestion } from "@shared/contracts/guestBooking";
 
-export { checkContact, checkPerson, hasErrors, toContactBody, toPersonBody } from "@shared/domain/guestContact";
+export { hasErrors, toContactBody, toPersonBody } from "@shared/domain/guestContact";
 export type { Answer, Contact, ContactErrors } from "@shared/domain/guestContact";
+
+/** 店舗ページのお客様はログインしないため、メールアドレスを必須とする */
+const needsEmail = true;
+export const checkPerson = (person: Person) => checkPersonOf(person, needsEmail);
+export const checkContact = (contact: Contact, questions: readonly GuestQuestion[], needsAgreement: boolean) =>
+	checkContactOf(contact, questions, { needsAgreement, needsEmail });
 
 /** 端末の地域（"en-AU" → AU）。分からなければ、日本で使う端末とみなす */
 function regionOf(tags: readonly string[]): DialRegion {

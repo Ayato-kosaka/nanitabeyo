@@ -5,7 +5,10 @@ import type { Contact, ContactErrors } from "./contact";
 import { useGuestT } from "./format";
 import { useLocale } from "../../lib/i18n";
 
-/** 名前・電話・メール。ブラウザの自動入力が効くように、autocomplete を正しく付ける */
+/**
+ * 名前・電話・メール。ブラウザの自動入力が効くように、autocomplete を正しく付ける。
+ * #2267 お知らせはメールだけで送信するため、メールアドレスを必須とする
+ */
 export function ContactFields({
 	contact,
 	errors,
@@ -36,7 +39,7 @@ export function ContactFields({
 					onChange={(event) => onChange({ name: event.target.value })}
 				/>
 			</Field>
-			<Field label={t("phone")} error={errorText("phone")}>
+			<Field label={t("phone")} showOptional error={errorText("phone")}>
 				{/* 国番号は、ほとんどの人が触らない。幅を取らず、欄の左に置く */}
 				<div className="flex gap-2">
 					<DialSelect
@@ -57,7 +60,7 @@ export function ContactFields({
 					/>
 				</div>
 			</Field>
-			<Field label={t("email")} error={errorText("email")} hint={t("contactEither")}>
+			<Field label={t("email")} isRequired error={errorText("email")} hint={t("emailHint")}>
 				<Input
 					name="email"
 					type="email"

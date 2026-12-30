@@ -37,6 +37,7 @@ const book = (store: TestStore, extra: object = {}, caller = newGuest()) =>
     partySize: 2,
     name: '佐藤 一郎',
     phoneE164: `+8170${String(++phone).padStart(8, '0')}`,
+    email: `guest${phone}@example.com`,
     ...extra,
   });
 /** 同じ卓の時間が重なっている組の数。DB の制約を外した目で数え直す */

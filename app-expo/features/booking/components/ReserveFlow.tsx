@@ -39,6 +39,7 @@ import { useNow } from "@/features/booking/hooks/useNow";
 import { deviceRegion, languageOf } from "@/features/booking/lib/contact";
 import { useBookingFormat } from "@/features/booking/lib/format";
 import { bookingProblem, errorCodeOf, isNotFound } from "@/features/booking/lib/problem";
+import { useNeedsEmail } from "@/features/booking/lib/useNeedsEmail";
 import { waitRange } from "@/features/booking/lib/waitRange";
 import { loadLastContact, saveLastContact } from "@/features/booking/stores/lastContact";
 import { useBookingsStore } from "@/features/booking/stores/useBookingsStore";
@@ -85,6 +86,7 @@ export function ReserveFlow({
 	const format = useBookingFormat();
 	const { locale } = useLocale();
 	const { user } = useAuth();
+	const needsEmail = useNeedsEmail();
 	const { logFrontendEvent } = useLogger();
 	const { successNotification, errorNotification } = useHaptics();
 	const { upsert, upsertWait } = useBookingsStore.getState();
@@ -236,7 +238,9 @@ export function ReserveFlow({
 
 	const agreed = hold !== null && needsAgreement(hold);
 	const errorsNow = (): ContactErrors =>
-		step === "wait" ? checkPerson(contact) : checkContact(contact, page.questions, agreed);
+		step === "wait"
+			? checkPerson(contact, needsEmail)
+			: checkContact(contact, page.questions, { needsAgreement: agreed, needsEmail });
 	// 1 度押すまでは直す所を出さない。押したあとは、打つたびに消えていく
 	const errors = isChecked ? errorsNow() : {};
 	const isReady = () => {

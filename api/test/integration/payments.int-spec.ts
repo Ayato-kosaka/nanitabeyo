@@ -336,6 +336,7 @@ describe('カードを預かる → 決まる', () => {
       call<GuestCreateResult>('post', `/v1/booking/${token}/confirm`, {
         name: '見本 花子',
         phoneE164: '+819000001234',
+        email: 'hanako@example.com',
         agreedPolicyId: policy.data.items[0].id,
         marketingOptIn,
       });

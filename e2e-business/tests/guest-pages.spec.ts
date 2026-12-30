@@ -102,7 +102,7 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 	await button(page, "カードの登録へ進む").click();
 	for (const problem of [
 		"お名前を入力してください",
-		/電話番号かメールアドレスを入力/,
+		"メールアドレスを入力してください",
 		"回答を入力してください",
 		/同意にチェック/,
 	]) {
@@ -114,7 +114,10 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 	).toBe(false);
 	await inspect(page, info.project.name, "flow-contact-problem");
 	await page.getByLabel(/^お名前/).fill("見本 花子");
+	// #2267 電話番号だけでは、予約の確定も変更もお知らせできない
 	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
+	await shown(page, "メールアドレスを入力してください");
+	await page.getByLabel(/^メールアドレス/).fill("hanako@example.com");
 	await page.getByText("いいえ", { exact: true }).click();
 	await page.getByText("キャンセルポリシーに同意します").click();
 	// お知らせの受信は任意で、はじめは選択していない。選択しなくても予約できる
@@ -128,6 +131,7 @@ test("予約する: 時刻を選ぶと席を確保し、同意と質問の抜け
 		body: {
 			name: "見本 花子",
 			phoneE164: "+819012345678",
+			email: "hanako@example.com",
 			agreedPolicyId: POLICY_ID,
 			language: "ja",
 			marketingOptIn: false,
@@ -215,6 +219,7 @@ test("クーポン: 来店日に使えるものだけを選べる。断られて
 	await button(page, "次へ").click();
 	await page.getByLabel(/^お名前/).fill("見本 花子");
 	await page.getByLabel(/^電話番号/).fill("090-1234-5678");
+	await page.getByLabel(/^メールアドレス/).fill("hanako@example.com");
 	await page.getByText("いいえ", { exact: true }).click();
 	await expect(page.getByText(LATER)).toHaveCount(0);
 	await page.getByText(FIRST_VISIT).click();

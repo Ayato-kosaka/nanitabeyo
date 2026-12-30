@@ -45,19 +45,26 @@ export const emptyContact = (person: Partial<Person> = {}): Contact => ({
 export type ContactErrors = {
 	name?: "nameMissing";
 	phone?: "contactMissing" | "phoneWrong";
-	email?: "emailWrong";
+	email?: "emailMissing" | "emailWrong";
 	agree?: "agreeMissing";
 	answers?: Record<string, "answerMissing">;
 };
-/** 名前と、電話かメールのどちらか。予約とキャンセル待ちで同じ */
-export function checkPerson({ name, region, phone, email }: Person): ContactErrors {
+/**
+ * 名前と連絡先。予約とキャンセル待ちで同じ。
+ *
+ * #2267 【設計】通知の手段は、メールと、アプリにログインしている利用者へのアプリ内通知の 2 つである。
+ * ログインしていないお客様（needsEmail）には、メールアドレスが無いと何も届かないため、必須とする。
+ * ログインしている利用者は、電話かメールのどちらかでよい。
+ */
+export function checkPerson({ name, region, phone, email }: Person, needsEmail: boolean): ContactErrors {
 	const errors: ContactErrors = {};
 	if (name.trim() === "") errors.name = "nameMissing";
 	const hasPhone = phone.trim() !== "";
 	const hasEmail = email.trim() !== "";
-	if (!hasPhone && !hasEmail) errors.phone = "contactMissing";
-	else if (hasPhone && !toPhoneE164(region, phone)) errors.phone = "phoneWrong";
+	if (hasPhone && !toPhoneE164(region, phone)) errors.phone = "phoneWrong";
 	if (hasEmail && !isEmailLike(email)) errors.email = "emailWrong";
+	if (!hasEmail && needsEmail) errors.email = "emailMissing";
+	else if (!hasEmail && !hasPhone) errors.phone = "contactMissing";
 	return errors;
 }
 
@@ -66,9 +73,9 @@ const isAnswered = (answer: Answer | undefined): boolean =>
 export function checkContact(
 	contact: Contact,
 	questions: readonly GuestQuestion[],
-	needsAgreement: boolean,
+	{ needsAgreement, needsEmail }: { needsAgreement: boolean; needsEmail: boolean },
 ): ContactErrors {
-	const errors = checkPerson(contact);
+	const errors = checkPerson(contact, needsEmail);
 	// 答えの形は選ぶ部品が決めるので、ここで見るのは «答えていない必須» だけ。最後の検査は API がする
 	const missing = questions.filter(({ id, isRequired }) => isRequired && !isAnswered(contact.answers[id]));
 	if (missing.length > 0) errors.answers = Object.fromEntries(missing.map(({ id }) => [id, "answerMissing"]));

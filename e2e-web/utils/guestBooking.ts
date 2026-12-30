@@ -168,6 +168,7 @@ export async function mockBooking(page: Page, scene: BookingScene = {}): Promise
 		partySize: 2,
 		childCount: 0,
 		guestName: "見本 花子",
+		hasEmail: true,
 		courses: [],
 		seatType: null,
 		request: null,

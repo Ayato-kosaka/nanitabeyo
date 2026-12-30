@@ -104,8 +104,13 @@ const contactShape = {
     .string()
     .max(30)
     .optional()
-    .describe('予約者の電話番号。電話番号かメールアドレスのどちらかが必要'),
-  email: z4.email().max(254).optional().describe('予約者のメールアドレス'),
+    .describe('予約者の電話番号。店舗からの連絡に使う'),
+  email: z4
+    .email()
+    .max(254)
+    .describe(
+      '予約者のメールアドレス。必須。予約の確定・変更・キャンセルの通知を送信する',
+    ),
   request: z4.string().trim().max(2000).optional().describe('店舗への要望'),
   allergies: z4
     .array(z4.string().trim().min(1).max(100))
@@ -139,7 +144,7 @@ type ContactFields = z4.output<z4.ZodObject<typeof contactShape>>;
 type Contact = {
   name: string;
   phoneE164: string | null;
-  email: string | null;
+  email: string;
   request: string | null;
   allergies: string[];
   occasion: string | null;
@@ -651,7 +656,7 @@ export class GuestTools {
         const headline = payment
           ? `カードの手続きが必要です。お客様ご自身で次のページを開き、${momentText(payment.expiresMs, await this.clockOf(shown))}までに手続きを完了してください。完了すると予約が確定します。\n${payment.url ?? ''}`
           : result.status === 'requested'
-            ? '予約を受け付けました。店舗の承認後に確定します。'
+            ? '予約を受け付けました。店舗の承認後に確定し、結果をメールでお知らせします。'
             : '予約が確定しました。';
         return this.describe(key, headline, {
           payment: payment && {
@@ -906,13 +911,7 @@ const toCourse = (course: { course_id: string; quantity: number }) => ({
 
 function contactOf(input: ContactFields): Contact {
   const phoneE164 = phoneOf(input.phone);
-  const email = input.email?.toLowerCase() ?? null;
-  if (!phoneE164 && !email) {
-    throw new ToolRefusal(
-      'contact_required',
-      '電話番号かメールアドレスが必要です。お客様に確認してください。',
-    );
-  }
+  const email = input.email.toLowerCase();
   return {
     name: input.name.normalize('NFKC').replace(/\s+/g, ' '),
     phoneE164,
@@ -1214,7 +1213,7 @@ function termsLines(terms: Terms, policy: string | null) {
 const contactRows = (contact: Contact): string[][] => [
   ['お名前', contact.name],
   ...(contact.phoneE164 ? [['電話番号', phoneText(contact.phoneE164)]] : []),
-  ...(contact.email ? [['メールアドレス', contact.email]] : []),
+  ['メールアドレス', contact.email],
   ...(contact.request ? [['ご要望', contact.request]] : []),
   ...(contact.allergies.length > 0
     ? [['アレルギー', contact.allergies.join('、')]]

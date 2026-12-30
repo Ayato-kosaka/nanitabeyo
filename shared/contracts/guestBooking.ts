@@ -204,6 +204,7 @@ const contact = {
 };
 const childProblem = { message: "child_count", path: ["childCount"] };
 const contactProblem = { message: "contact_required", path: ["phoneE164"] };
+/** ログインしていないお客様のメールアドレスの必須は、ログインの有無が分かる API が検査する（guest-contact.ts） */
 const hasContact = (input: { phoneE164?: string | null; email?: string | null }) =>
 	Boolean(input.phoneE164 || input.email);
 
@@ -320,6 +321,8 @@ export type GuestReservation = {
 	seatType: { id: string; name: string } | null;
 	courses: readonly Pick<CourseLine, "courseId" | "name" | "quantity" | "unitAmount" | "currency">[];
 	guestName: string | null;
+	/** メールアドレスの登録がある。無いお客様に「メールでお知らせします」と表示しない */
+	hasEmail: boolean;
 	request: string | null;
 	allergies: readonly string[];
 	occasion: string | null;
@@ -423,6 +426,8 @@ export type GuestWait = {
 	fromMs: number | null;
 	toMs: number | null;
 	partySize: number;
+	/** メールアドレスの登録がある */
+	hasEmail: boolean;
 	/** 取り置いている時刻。1 回押せば予約になる（`POST …/accept`） */
 	offer: { startMs: number; minute: number; expiresMs: number } | null;
 	/** 予約になったとき、その予約の鍵 */

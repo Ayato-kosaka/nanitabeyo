@@ -32,6 +32,7 @@ let phone = 0;
 const contact = (extra: object = {}) => ({
   name: '山田 花子',
   phone: `090-1${String(++phone).padStart(3, '0')}-0000`,
+  email: `guest${phone}@example.com`,
   ...extra,
 });
 const wanted = (extra: object = {}) => ({
@@ -150,6 +151,26 @@ describe('確定', () => {
       where: { reservation_id: row.id },
     });
     expect(events.map((event) => event.actor_kind)).toContain('guest_ai');
+  });
+
+  it('#2267 メールアドレスが無い予約は受け付けず、電話番号は無くてよい', async () => {
+    const { tools } = await ai.client.listTools();
+    for (const name of ['prepare_reservation', 'confirm_reservation']) {
+      const { inputSchema } = tools.find((tool) => tool.name === name)!;
+      expect(inputSchema.required).toContain('email');
+      expect(inputSchema.required).not.toContain('phone');
+    }
+    const refused = await ai.call('prepare_reservation', {
+      ...wanted(),
+      ...contact({ email: undefined }),
+    });
+    expect(refused.isError).toBe(true);
+    expect(await rows()).toEqual([]);
+    const guest = contact({ phone: undefined });
+    await ai.ok('confirm_reservation', confirmation(await prepare(guest), guest));
+    expect(await rows()).toMatchObject([
+      { status: 'confirmed', guest_phone_e164: null },
+    ]);
   });
 
   it('確認した内容と違う連絡先・確認用コード・同意なしでは確定できない', async () => {
