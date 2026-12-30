@@ -561,7 +561,8 @@ const createStyles = (c: Palette) =>
 		savedRestaurantInfo: {
 			flex: 1,
 			paddingLeft: 12,
-			paddingVertical: 4,
+			paddingTop: 4,
+			paddingBottom: 12,
 			justifyContent: "space-between",
 		},
 		savedRestaurantName: {

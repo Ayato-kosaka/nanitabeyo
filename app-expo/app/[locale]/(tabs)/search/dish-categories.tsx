@@ -1113,7 +1113,8 @@ const createStyles = (colors: Palette) =>
 		// DishCategoryThumbnail.tsx へ移動した。
 		thumbnailGrid: {
 			paddingHorizontal: 16,
-			paddingVertical: 12,
+			// 縦長の写真の分だけ余白を詰め、主役の写真の高さを保つ
+			paddingBottom: 8,
 			flexDirection: "row",
 			flexWrap: "wrap",
 			justifyContent: "center",

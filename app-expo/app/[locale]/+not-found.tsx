@@ -35,7 +35,7 @@ const createStyles = (c: Palette) =>
 			alignItems: "center",
 			justifyContent: "center",
 			padding: 20,
-			backgroundColor: c.background,
+			backgroundColor: c.surface,
 		},
 		text: {
 			fontSize: 20,

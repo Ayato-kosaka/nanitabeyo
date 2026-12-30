@@ -89,6 +89,8 @@
 | 画面上部の見出し   | 下に 1px、`border`                                                   | `ScreenHeader`                       |
 | 下部のタブ         | 上に 1px、`borderMuted`                                              | `app/[locale]/(tabs)/_layout.tsx`    |
 
+さがすの画面、店舗の登録の確認、食べたの自分の感想の画面の地は `background` である。新しい画面には使わない。
+
 ### 影
 
 影は、**地図・写真・ほかの内容の上に重なる操作**にだけ付ける。値は `app-expo/constants/Elevation.ts` から読み、直書きしない。

@@ -36,7 +36,7 @@ import { useAppTheme } from "@/contexts/ThemeProvider";
 export function useThemedStackScreenOptions<T extends object>(options?: T): T & { contentStyle: { backgroundColor: string } } {
 	const { colors } = useAppTheme();
 	return useMemo(
-		() => ({ ...(options ?? ({} as T)), contentStyle: { backgroundColor: colors.background } }),
+		() => ({ ...(options ?? ({} as T)), contentStyle: { backgroundColor: colors.surface } }),
 		// options はインラインのオブジェクトリテラルで渡されることが多く、そのまま依存に置くと
 		// 毎レンダーで新しい値になる。中身は静的なので JSON で畳んで比べる
 		// eslint-disable-next-line react-hooks/exhaustive-deps
