@@ -107,7 +107,7 @@
 		"name": "API キー",
 		"description": "POS などの外部システムが接続するための鍵 1 件",
 		"reason": "外部システムの権限を店舗単位で限定し、失効可能にするため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "API キー ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -178,7 +178,7 @@
 		"name": "共用端末",
 		"description": "店舗に設置し、従業員が PIN で利用する端末 1 台",
 		"reason": "端末ごとに権限の上限と利用停止を管理するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "共用端末 ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -445,7 +445,7 @@
 		"name": "プッシュ通知の登録",
 		"description": "プッシュ通知を受け取る端末または利用者の登録 1 件",
 		"reason": "画面を閉じている間も通知を受け取れるようにするため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "通知登録 ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -635,7 +635,7 @@
 		"name": "店舗の権利確認",
 		"description": "認証済みの店舗に、別の事業者が権利を申し立てた案件",
 		"reason": "同じ店舗を複数の事業者が主張した際に裁定するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "権利確認 ID" },
 			"restaurant_id": { "name": "店舗マスター ID" },

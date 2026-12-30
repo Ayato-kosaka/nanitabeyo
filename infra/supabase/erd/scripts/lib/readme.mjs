@@ -21,6 +21,8 @@ const INTRO = `<!-- 自動生成。手で編集しない。原本（dictionary/�
 2. \`pnpm db:erd\` を実行する。この文書と、\`infra/supabase/erd/dist/erd.html\` を更新する。
 3. \`pnpm db:erd:check\` で、説明の不足と更新の漏れが無いことを確認する。PR の検査でも実行する。
 
+個人情報の有無（\`personalData\`）は、個人の氏名・連絡先・自由記述・住所や位置・端末やネットワークの識別子を持つ表と、利用者またはお客様を識別する ID とその人の行動・選択（表示、視聴、いいね、投票、通知の設定など）を同じ行に持つ表を \`true\` とする。店舗が公開する情報、設定の説明文、担当者の ID だけの表は \`false\` とする。
+
 定義は、migration を適用した PostgreSQL から読む。手元に PostgreSQL 16（contrib を含む）が必要である。同じ機械で起動済みのサーバーを使う場合は、\`PGHOST\`・\`PGPORT\`・\`PGUSER\` を指定する。
 
 ## 差分の出し方

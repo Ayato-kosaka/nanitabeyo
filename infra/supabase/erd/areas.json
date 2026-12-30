@@ -349,7 +349,7 @@
 				{
 					"id": "i1",
 					"name": "利用者と反応",
-					"description": "利用者と、投稿・レビューへの反応、通報、協力の回答、共有リンクを持つ。",
+					"description": "利用者と、投稿・レビュー・料理カテゴリーへの反応、通報、協力の回答、共有リンクを持つ。",
 					"tables": [
 						"public.users",
 						"public.reactions",
@@ -462,7 +462,7 @@
 				{
 					"id": "g2",
 					"name": "動作の記録",
-					"description": "アプリの操作、API の処理、外部 API の呼び出しを記録する。",
+					"description": "アプリの操作、API の処理、外部 API の呼び出しの記録を持つ。現在の記録先は BigQuery である。",
 					"tables": ["public.frontend_event_logs", "public.backend_event_logs", "public.external_api_logs"],
 					"related": []
 				}

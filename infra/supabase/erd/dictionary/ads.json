@@ -3,7 +3,7 @@
 		"name": "募集への参加投稿",
 		"description": "投稿の募集に参加した投稿 1 件",
 		"reason": "報酬の対象となる投稿と、報酬の辞退を管理するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"campaign_id": { "name": "投稿の募集 ID" },
 			"dish_media_id": { "name": "投稿 ID", "note": "料理の写真・動画" },
@@ -17,7 +17,7 @@
 		"name": "投稿の募集",
 		"description": "店舗が広告費を支払い、投稿を募集した 1 件",
 		"reason": "募集の審査・支払い・期間・精算を、1 件ごとに管理するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "投稿の募集 ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -112,7 +112,7 @@
 	"daily_metrics": {
 		"name": "投稿の日次集計",
 		"description": "投稿 1 件の、1 日の表示・保存・地図・予約・来店の数",
-		"reason": "店舗の分析に、投稿ごとの日々の推移を示すため",
+		"reason": "投稿ごとの成果を、期間を指定して示すため",
 		"personalData": false,
 		"columns": {
 			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
@@ -174,7 +174,7 @@
 		"name": "特典の月間利用枠",
 		"description": "利用者 1 名が、1 か月に利用できる特典の数",
 		"reason": "利用者ごとの月の利用数を管理するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"user_id": { "name": "利用者 ID" },
 			"period_start": { "name": "対象の月", "note": "月の初日" },
@@ -277,13 +277,13 @@
 		"name": "精算",
 		"description": "投稿の募集 1 件の、報酬の確定",
 		"reason": "確定した額と計算の根拠を、後から変えずに残すため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"campaign_id": { "name": "投稿の募集 ID" },
 			"pool_minor": { "name": "報酬の総額", "note": "広告原資のうち、投稿者へ分配する額" },
 			"distributed_minor": { "name": "分配した額", "note": "報酬の総額以下" },
 			"refund_minor": { "name": "返金額", "note": "分配しなかった額の返金" },
-			"snapshot": { "name": "計算の写し", "note": "成果・点数・規則の版" },
+			"snapshot": { "name": "計算の写し", "note": "投稿ごとの投稿者 ID・成果・点数・金額と、規則の版" },
 			"confirmed_by": { "name": "確定した担当者 ID" },
 			"confirmed_at": { "name": "確定日時" },
 			"created_at": { "name": "作成日時" }

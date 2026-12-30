@@ -2,7 +2,7 @@
 	"backend_event_logs": {
 		"name": "API の動作記録",
 		"description": "API の処理で発生した出来事 1 件",
-		"reason": "不具合の原因を、処理の記録から調べるため",
+		"reason": "不具合の原因を、処理の記録から調べるため。現在の記録先は BigQuery",
 		"personalData": true,
 		"columns": {
 			"id": { "name": "記録 ID" },
@@ -52,17 +52,17 @@
 	},
 	"contribution_tasks": {
 		"name": "利用者の協力の回答",
-		"description": "画像の選択・アンケートなどへの回答 1 件",
+		"description": "料理カテゴリーの画像の提供、または文章の改善案 1 件",
 		"reason": "企画ごとの提示内容と回答を、同じ形式で保存するため",
 		"personalData": true,
 		"columns": {
 			"id": { "name": "回答 ID" },
-			"type": { "name": "協力の種類", "note": "画像の評価・画像の比較など" },
+			"type": { "name": "協力の種類", "note": "画像の提供（image_feedback）・文章の改善案（text_feedback）" },
 			"task_key": { "name": "企画の識別子", "note": "集計の単位" },
-			"target_type": { "name": "対象の種類", "note": "料理・画像・画面など" },
+			"target_type": { "name": "対象の種類", "note": "料理カテゴリー" },
 			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
-			"payload": { "name": "提示した内容", "note": "表示した画像・質問文など" },
-			"result": { "name": "回答の内容", "note": "選択肢・評価・自由記述など" },
+			"payload": { "name": "提示した内容", "note": "画像の提供では対象の料理の情報、文章の改善案では元の文章と改善案" },
+			"result": { "name": "回答の内容", "note": "提供した画像の保存先。文章の改善案では空" },
 			"user_id": { "name": "回答した利用者 ID" },
 			"created_at": { "name": "回答日時" }
 		}
@@ -100,7 +100,7 @@
 		"name": "グループ投票の回答",
 		"description": "参加者 1 名の、候補 1 件への回答",
 		"reason": "候補ごとの賛否を集計するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"participant_id": { "name": "参加者 ID" },
 			"candidate_id": { "name": "候補 ID" },
@@ -226,20 +226,20 @@
 	"dish_media_external_embeddings": {
 		"name": "SNS の投稿の埋め込み",
 		"description": "SNS の公式の埋め込みで表示する投稿 1 件",
-		"reason": "SNS の投稿を複製せず、公式の方法で再生するため",
+		"reason": "SNS の動画を複製せず、公式の方法で再生するため",
 		"personalData": false,
 		"columns": {
 			"dish_media_id": { "name": "料理メディア ID", "note": "料理メディアと 1 対 1" },
 			"dish_id": { "name": "料理 ID", "note": "料理メディアの料理と一致" },
-			"provider": { "name": "SNS の種類", "note": "instagram・tiktok・youtube・x" },
+			"provider": { "name": "SNS の種類", "note": "instagram・tiktok・youtube・x。x は、現在は設定する処理なし" },
 			"external_content_id": { "name": "SNS の投稿 ID", "note": "同じ料理への二重登録は不可" },
 			"canonical_url": { "name": "投稿の URL", "note": "埋め込みとリンクに使用" },
-			"embed_status": { "name": "投稿の状態", "note": "未確認・表示可・表示不可" },
+			"embed_status": { "name": "投稿の状態", "note": "未確認・表示可・表示不可。表示不可は、現在は設定する処理なし" },
 			"last_verified_at": { "name": "状態の確認日時", "note": "空は未確認" },
 			"playback_status": { "name": "再生の状態", "note": "未確認・再生可・再生不可" },
 			"playback_reason": { "name": "再生不可の理由", "note": "権利の制限・埋め込みの制限・映像なし" },
 			"playback_checked_at": { "name": "再生の確認日時", "note": "空は未確認" },
-			"thumbnail_url": { "name": "縮小画像の URL", "note": "SNS 側の画像を参照。複製しない" },
+			"thumbnail_url": { "name": "縮小画像の URL", "note": "SNS 側の画像。自社への複製に失敗した場合に使用" },
 			"created_at": { "name": "作成日時" },
 			"updated_at": { "name": "更新日時" }
 		}
@@ -260,9 +260,9 @@
 	},
 	"dish_media_likes": {
 		"name": "投稿へのいいね",
-		"description": "利用者 1 名の、料理メディア 1 件へのいいね",
+		"description": "会員 1 名の、料理メディア 1 件へのいいね。匿名の利用者の分は、利用者の反応の表に保存",
 		"reason": "同じ投稿への重複したいいねを防ぐため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "いいね ID" },
 			"dish_media_id": { "name": "料理メディア ID" },
@@ -277,7 +277,7 @@
 		"personalData": true,
 		"columns": {
 			"id": { "name": "視聴記録 ID" },
-			"impression_id": { "name": "表示記録 ID", "note": "対応する表示が無い場合は空" },
+			"impression_id": { "name": "表示記録 ID" },
 			"dish_media_id": { "name": "料理メディア ID" },
 			"user_id": { "name": "利用者 ID", "note": "匿名の利用者を含む" },
 			"started_at": { "name": "視聴の開始日時" },
@@ -330,7 +330,7 @@
 	"external_api_logs": {
 		"name": "外部 API の利用記録",
 		"description": "外部 API の呼び出し 1 回",
-		"reason": "外部 API の失敗・利用量・応答時間を調べるため",
+		"reason": "外部 API の失敗・利用量・応答時間を調べるため。現在の記録先は BigQuery",
 		"personalData": true,
 		"columns": {
 			"id": { "name": "記録 ID" },
@@ -352,7 +352,7 @@
 	"frontend_event_logs": {
 		"name": "アプリの操作記録",
 		"description": "アプリでの操作・画面表示 1 件",
-		"reason": "画面の利用状況と不具合を、操作の記録から調べるため",
+		"reason": "画面の利用状況と不具合を、操作の記録から調べるため。現在の記録先は BigQuery",
 		"personalData": true,
 		"columns": {
 			"id": { "name": "記録 ID" },
@@ -369,8 +369,8 @@
 	"notification_recipients": {
 		"name": "通知の受取人",
 		"description": "アプリ内通知 1 件の、受取人 1 名",
-		"reason": "同じ通知を複数の利用者へ配信し、一覧に表示するため",
-		"personalData": false,
+		"reason": "一覧の並び順と配信の記録を管理するため",
+		"personalData": true,
 		"columns": {
 			"notification_id": { "name": "通知 ID" },
 			"recipient_id": { "name": "受取人の利用者 ID" },
@@ -382,9 +382,9 @@
 	},
 	"notifications": {
 		"name": "アプリ内通知",
-		"description": "利用者に表示する通知 1 件（短時間のものは集約）",
-		"reason": "短時間に続く同じ種類の通知を、1 件にまとめるため",
-		"personalData": false,
+		"description": "利用者に表示する通知 1 件。同じ対象への同じ操作は 1 件に集約",
+		"reason": "同じ対象への同じ操作の通知を、1 件にまとめるため",
+		"personalData": true,
 		"columns": {
 			"id": { "name": "通知 ID" },
 			"action_type": { "name": "通知の契機", "note": "いいね・保存・投票など" },
@@ -399,7 +399,7 @@
 	"payouts": {
 		"name": "投稿者への支払い",
 		"description": "広告入札に基づく投稿者への支払い 1 件",
-		"reason": "同じ入札と投稿への二重の支払いを防ぐため",
+		"reason": "同じ入札と投稿への二重の支払いを防ぐため。現在は書き込みなし",
 		"personalData": false,
 		"columns": {
 			"id": { "name": "支払い ID" },
@@ -446,19 +446,19 @@
 		"name": "生成 AI の利用記録",
 		"description": "生成 AI による文章の作成 1 回",
 		"reason": "使用した指示文と結果を、後から確認するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "利用記録 ID" },
 			"family_id": { "name": "プロンプト分類 ID" },
 			"variant_id": { "name": "プロンプト改訂版 ID" },
 			"target_type": { "name": "作成の対象" },
-			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
+			"target_id": { "name": "処理の追跡 ID", "note": "外部キーは設定しない" },
 			"generated_text": { "name": "作成した文章" },
 			"used_prompt_text": { "name": "使用した指示文", "note": "使用時の内容" },
-			"input_data": { "name": "入力の値" },
+			"input_data": { "name": "入力の値", "note": "住所・時間帯・場面・気分など" },
 			"llm_model": { "name": "使用したモデル" },
-			"temperature": { "name": "出力のばらつき", "note": "モデルの設定値" },
-			"generated_user": { "name": "実行した利用者 ID", "note": "自動の処理では運営用の ID" },
+			"temperature": { "name": "出力のばらつき", "note": "現在は設定する処理なし" },
+			"generated_user": { "name": "提案を要求した利用者 ID", "note": "匿名の利用者を含む" },
 			"created_at": { "name": "作成日時" },
 			"created_request_id": { "name": "処理の追跡 ID" },
 			"metadata": { "name": "追加の情報" }
@@ -483,16 +483,19 @@
 	},
 	"reactions": {
 		"name": "利用者の反応",
-		"description": "投稿・レビューなどへの、いいね・保存・非表示 1 件",
-		"reason": "複数の種類の対象への反応を、1 つの表で管理するため",
-		"personalData": false,
+		"description": "投稿・レビュー・料理カテゴリーへの反応 1 件",
+		"reason": "反応を、対象の種類を問わず記録するため",
+		"personalData": true,
 		"columns": {
 			"id": { "name": "反応 ID" },
 			"user_id": { "name": "利用者 ID" },
-			"target_type": { "name": "対象の種類", "note": "料理メディア・料理レビューなど" },
+			"target_type": { "name": "対象の種類", "note": "料理メディア・料理レビュー・料理カテゴリー" },
 			"target_id": { "name": "対象の ID", "note": "外部キーは設定しない" },
-			"action_type": { "name": "反応の種類", "note": "いいね・保存・非表示など" },
-			"meta": { "name": "追加の情報", "note": "非表示の理由など" },
+			"action_type": {
+				"name": "反応の種類",
+				"note": "いいね・保存・地図の表示・除外（料理の提案に表示しない）。会員の投稿へのいいねは、投稿へのいいねの表に保存"
+			},
+			"meta": { "name": "追加の情報", "note": "現在は未使用" },
 			"created_at": { "name": "作成日時" },
 			"created_version": { "name": "アプリの版" },
 			"lock_no": { "name": "更新番号", "note": "同時編集による上書きを防ぐ番号" }
@@ -501,8 +504,8 @@
 	"restaurant_bids": {
 		"name": "広告入札",
 		"description": "店舗の広告掲載に対する入札 1 件",
-		"reason": "店舗ごとの掲載の期間・金額・支払いの状態を管理するため",
-		"personalData": false,
+		"reason": "店舗ごとの掲載の期間・金額・支払いの状態を管理するため。現在は書き込みなし",
+		"personalData": true,
 		"columns": {
 			"id": { "name": "広告入札 ID" },
 			"restaurant_id": { "name": "店舗マスター ID", "note": "一般向けの店舗情報の店舗" },
@@ -887,7 +890,7 @@
 		"name": "共有リンク",
 		"description": "投稿またはグループ投票の共有リンク 1 件",
 		"reason": "共有した時点の題名と画像を、SNS に表示するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "共有リンク ID", "note": "公開の URL には含めない" },
 			"token_digest": { "name": "識別子のハッシュ", "note": "元の識別子は保存しない" },
@@ -898,10 +901,10 @@
 			"preview_locale": { "name": "表示の言語", "note": "共有時の言語で固定" },
 			"preview_title": { "name": "表示の題名" },
 			"preview_description": { "name": "表示の説明" },
-			"preview_image_path": { "name": "表示の画像", "note": "画像の保存先" },
+			"preview_image_path": { "name": "表示の画像", "note": "画像の保存先または URL" },
 			"created_by": { "name": "作成者の利用者 ID", "note": "匿名の利用者を含む。外部キーは設定しない" },
-			"status": { "name": "リンクの状態", "note": "有効・取り消し" },
-			"expires_at": { "name": "有効期限", "note": "空は無期限" },
+			"status": { "name": "リンクの状態", "note": "有効・取り消し。取り消しは、現在は設定する処理なし" },
+			"expires_at": { "name": "有効期限", "note": "空は無期限。現在は設定する処理なし" },
 			"created_at": { "name": "作成日時" },
 			"updated_at": { "name": "更新日時" }
 		}
@@ -925,7 +928,7 @@
 		"name": "通知先の端末",
 		"description": "プッシュ通知を受け取る端末 1 台",
 		"reason": "利用者の複数の端末へ、プッシュ通知を配信するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"user_id": { "name": "利用者 ID" },
 			"expo_push_token": { "name": "通知先の識別子", "note": "端末ごとに発行される値" },
@@ -936,7 +939,7 @@
 		"name": "通知の既読の位置",
 		"description": "利用者 1 名の、通知を最後に確認した日時",
 		"reason": "未読の通知の件数を表示するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"user_id": { "name": "利用者 ID" },
 			"last_read_at": { "name": "最終確認日時", "note": "この日時より後の通知を未読とする" }
@@ -946,7 +949,7 @@
 		"name": "通知の受信設定",
 		"description": "利用者 1 名の、通知の種類 1 件の受信設定",
 		"reason": "プッシュ通知を、種類ごとに停止できるようにするため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"user_id": { "name": "利用者 ID" },
 			"category": { "name": "通知の種類", "note": "いいね・保存・グループ投票など" },
@@ -969,12 +972,12 @@
 	},
 	"users": {
 		"name": "利用者",
-		"description": "アプリの利用者 1 人",
-		"reason": "投稿・保存・通知の対象となる利用者を管理するため",
+		"description": "アプリの会員 1 名。匿名の利用者は含まない",
+		"reason": "会員のプロフィールを管理するため",
 		"personalData": true,
 		"columns": {
 			"id": { "name": "利用者 ID" },
-			"username": { "name": "ユーザー名", "note": "ログインに使用" },
+			"username": { "name": "ユーザー名", "note": "重複は不可" },
 			"display_name": { "name": "表示名" },
 			"bio": { "name": "自己紹介" },
 			"last_login_at": { "name": "最終ログイン日時" },

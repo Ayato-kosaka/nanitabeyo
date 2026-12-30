@@ -17,6 +17,8 @@
 2. `pnpm db:erd` を実行する。この文書と、`infra/supabase/erd/dist/erd.html` を更新する。
 3. `pnpm db:erd:check` で、説明の不足と更新の漏れが無いことを確認する。PR の検査でも実行する。
 
+個人情報の有無（`personalData`）は、個人の氏名・連絡先・自由記述・住所や位置・端末やネットワークの識別子を持つ表と、利用者またはお客様を識別する ID とその人の行動・選択（表示、視聴、いいね、投票、通知の設定など）を同じ行に持つ表を `true` とする。店舗が公開する情報、設定の説明文、担当者の ID だけの表は `false` とする。
+
 定義は、migration を適用した PostgreSQL から読む。手元に PostgreSQL 16（contrib を含む）が必要である。同じ機械で起動済みのサーバーを使う場合は、`PGHOST`・`PGPORT`・`PGUSER` を指定する。
 
 ## 差分の出し方
@@ -1632,7 +1634,7 @@ erDiagram
 
 ### 利用者と反応
 
-利用者と、投稿・レビューへの反応、通報、協力の回答、共有リンクを持つ。
+利用者と、投稿・レビュー・料理カテゴリーへの反応、通報、協力の回答、共有リンクを持つ。
 
 ```mermaid
 erDiagram
@@ -2076,7 +2078,7 @@ erDiagram
     text family_id "プロンプト分類 ID"
     text variant_id "プロンプト改訂版 ID"
     text target_type "作成の対象"
-    text target_id "対象の ID"
+    text target_id "処理の追跡 ID"
     text generated_text "作成した文章"
     text used_prompt_text "使用した指示文"
   }
@@ -2088,7 +2090,7 @@ erDiagram
 
 ### 動作の記録
 
-アプリの操作、API の処理、外部 API の呼び出しを記録する。
+アプリの操作、API の処理、外部 API の呼び出しの記録を持つ。現在の記録先は BigQuery である。
 
 ```mermaid
 erDiagram

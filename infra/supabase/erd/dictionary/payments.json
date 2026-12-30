@@ -215,7 +215,7 @@
 		"name": "個別の料金条件",
 		"description": "店舗ごとに個別に合意した料金の調整 1 件",
 		"reason": "個別条件を、理由・期限・承認者とともに残すため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "個別条件 ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -231,7 +231,7 @@
 	},
 	"provider_events": {
 		"name": "決済会社からの通知",
-		"description": "決済会社から受信した通知 1 件",
+		"description": "決済会社から受信した通知、または動作確認用の決済の状態 1 件",
 		"reason": "通知を漏れなく、1 回だけ処理するため",
 		"personalData": true,
 		"columns": {

@@ -40,7 +40,7 @@
 		"name": "営業日の例外設定",
 		"description": "特定日の臨時休業・特別営業・ネット受付停止の設定",
 		"reason": "通常の営業枠と異なる日を、予約の受付に反映するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "例外設定 ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -248,7 +248,7 @@
 		"name": "顧客の同意記録",
 		"description": "個人情報の取扱いや取消規定などへの顧客の同意",
 		"reason": "同意の有無と、同意した文面の版を後日確認するため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "同意記録 ID" },
 			"store_id": { "name": "店舗 ID" },
@@ -554,7 +554,7 @@
 		"name": "予約のコース",
 		"description": "1 件の予約で選択されたコースと数量",
 		"reason": "予約時点のコース名と価格を、後の変更に影響されず残すため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "予約コース ID" },
 			"reservation_id": { "name": "予約 ID" },
@@ -750,7 +750,7 @@
 		"name": "予約受付の設定",
 		"description": "店舗ごとの予約受付・配席・通知の規則",
 		"reason": "店舗の運営方針に応じて、受付条件と自動処理を変えるため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"store_id": { "name": "店舗 ID" },
 			"slot_minutes": { "name": "予約時刻の間隔", "note": "単位: 分" },
@@ -806,7 +806,7 @@
 		"name": "卓の使用停止",
 		"description": "貸切・仕込み・修理などで卓を使用できない時間帯",
 		"reason": "予約以外の理由で使えない卓に、予約を入れないため",
-		"personalData": false,
+		"personalData": true,
 		"columns": {
 			"id": { "name": "使用停止 ID" },
 			"store_id": { "name": "店舗 ID" },
