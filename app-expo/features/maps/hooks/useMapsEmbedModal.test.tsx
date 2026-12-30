@@ -92,7 +92,7 @@ describe("useMapsEmbedModal#showMapsEmbedModal", () => {
 
 		expect(mockCallBackend).toHaveBeenCalledWith("v1/maps/embed-token", {
 			method: "POST",
-			requestPayload: { mode: "place", q: "place_id:test-place", center: undefined, zoom: undefined, hl: "ja" },
+			requestPayload: { mode: "place", q: "place_id:test-place", center: undefined, zoom: undefined },
 		});
 	});
 
