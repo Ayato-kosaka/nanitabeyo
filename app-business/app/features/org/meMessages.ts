@@ -33,7 +33,7 @@ export const meMessages = defineMessages({
 	companies: "参加している会社",
 	leave: "退会する",
 	leaveTitle: "{name}から退会しますか？",
-	leaveBody: "この会社の台帳が、すぐに見られなくなります。再度参加するには、招待が必要です。",
+	leaveBody: "この会社の台帳を、直ちに表示できなくなります。再度参加するには、招待が必要です。",
 	leaveDone: "{name}から退会しました",
-	leaveOwner: "オーナーがご自身のみのため、退会できません。先に、ほかの方をオーナーにしてください。",
+	leaveOwner: "オーナーがご自身のみのため、退会できません。先に、ほかの担当者をオーナーに設定してください。",
 });

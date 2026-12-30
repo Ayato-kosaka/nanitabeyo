@@ -49,7 +49,8 @@ export async function readDailyFigures(
     sql`(count(*) FILTER (WHERE ${condition}))::int`;
   const rows = await db.$queryRaw<Row[]>`
     WITH booked AS (
-      SELECT res.service_date AS day, count(*)::int AS booked, ${count(IS_VISITED)} AS visited,
+      SELECT res.service_date AS day,
+        ${count(sql`res.source <> 'walk_in' AND res.status <> 'cancelled'`)} AS booked, ${count(IS_VISITED)} AS visited,
         COALESCE(sum(res.party_size) FILTER (WHERE ${IS_VISITED}), 0)::int AS people,
         ${count(sql`res.status = 'cancelled'`)} AS cancelled, ${count(sql`res.status = 'no_show'`)} AS no_show,
         ${count(IS_NO_SHOW_BASE)} AS no_show_base
@@ -78,28 +79,28 @@ export async function readDailyFigures(
     ORDER BY cal.day`;
   type Column = readonly [string, (row: Row) => CsvValue];
   const sales: Column[] = [
-    ['会計額の入力がある組数', (row) => row.billed],
+    ['会計額を登録した組数', (row) => row.billed],
     ['売上', (row) => row.sales],
     ['通貨', (row) => row.currency],
   ];
   // 集計していない日は空欄にする。0 と書くと «見られなかった» と読まれる
   const discovery: Column[] = [
-    ['投稿の表示', (row) => row.impressions],
-    ['投稿を見た人（その日の人数）', (row) => row.viewers],
+    ['投稿の表示回数', (row) => row.impressions],
+    ['投稿を表示した利用者数', (row) => row.viewers],
     ['投稿の保存', (row) => row.saves],
-    ['店舗ページの表示', (row) => row.pageViews],
+    ['店舗ページの閲覧', (row) => row.pageViews],
     ['地図', (row) => row.mapOpens],
     ['電話', (row) => row.phoneCalls],
-    ['サイト', (row) => row.siteOpens],
-    ['なに食べよ経由の予約', (row) => row.reservations],
-    ['なに食べよ経由の来店', (row) => row.visits],
+    ['公式サイト', (row) => row.siteOpens],
+    ['なに食べよからの予約', (row) => row.reservations],
+    ['なに食べよからの来店', (row) => row.visits],
   ];
   const columns: Column[] = [
     ['日付', (row) => row.date],
     ['曜日', (row) => WEEKDAYS[dayOfWeek(row.date)]],
-    ['受け付けた組数', (row) => row.booked],
-    ['来店の組数', (row) => row.visited],
-    ['来店の人数', (row) => row.people],
+    ['来店人数', (row) => row.people],
+    ['来店組数', (row) => row.visited],
+    ['予約数', (row) => row.booked],
     ['キャンセル', (row) => row.cancelled],
     ['無断キャンセル', (row) => row.noShow],
     ['来店日を迎えた予約', (row) => row.noShowBase],

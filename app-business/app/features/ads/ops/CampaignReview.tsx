@@ -154,7 +154,7 @@ const PostLink = ({ id, label }: { id: string; label: string }) => (
 		href={`${env.consumerUrl}/ja-JP/posts?ids=${id}`}
 		target="_blank"
 		rel="noreferrer"
-		className="inline-flex min-h-tap items-center text-left font-semibold underline underline-offset-4">
+		className="inline-flex min-h-tap items-center text-left font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 		{label}
 	</a>
 );
@@ -277,7 +277,7 @@ function Outcomes({ campaign }: { campaign: AdminCampaignDetail }) {
 				columns={columns}
 				rows={rows}
 				rowKey={(outcome) => outcome.id}
-				empty={<p className="border-y border-line py-3 text-body text-ink-3">{t("outcomesNone")}</p>}
+				empty={<p className="text-data text-ink-3">{t("outcomesNone")}</p>}
 			/>
 			{rows.length < sorted.length && (
 				<Button className="self-start" onClick={() => setIsAll(true)}>

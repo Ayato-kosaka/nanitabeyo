@@ -13,7 +13,7 @@ export function beforeText(
 export const LEAD_MINUTES = [0, 15, 30, 60, 90, 120, 180, 360, 720, 1440, 2880, 4320] as const;
 export const CHANGE_MINUTES = [0, 60, 120, 180, 360, 720, 1440, 2880, 4320] as const;
 
-/** 席割りを確定する時刻。«120» → «開店の2時間前»（#2298） */
+/** 配席を確定する時刻。«120» → «開店の2時間前»（#2298） */
 export function beforeOpenText(
 	minutes: number,
 	t: Translate<"freezeAtOpen" | "freezeMinutes" | "freezeHours" | "freezeDays">,

@@ -18,6 +18,7 @@ import {
 	FormStack,
 	IconButton,
 	Input,
+	List,
 	Menu,
 	Sheet,
 	showToast,
@@ -42,21 +43,17 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 			showToast({ message: t("accountRemoved", { name: nameOf(account) }) });
 	};
 	return (
-		<div className="flex max-w-[720px] flex-col gap-4">
+		<div className="flex flex-col gap-4">
 			{accounts.length === 0 ? (
 				<EmptyState
 					title={t("accountsEmptyTitle")}
 					body={t("accountsEmptyBody")}
-					action={
-						<Button variant="primary" onClick={() => setIsAdding(true)}>
-							{t("accountAdd")}
-						</Button>
-					}
+					action={<Button onClick={() => setIsAdding(true)}>{t("accountAdd")}</Button>}
 				/>
 			) : (
 				<>
 					<p className="text-body text-ink-3">{t("accountsBody")}</p>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{accounts.map((account) => (
 							<li key={account.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
 								<div className="flex min-w-0 flex-1 basis-48 flex-col items-start">
@@ -101,7 +98,7 @@ export function Accounts({ accounts, videos }: { accounts: readonly SocialAccoun
 								/>
 							</li>
 						))}
-					</ul>
+					</List>
 					<Button className="w-fit" onClick={() => setIsAdding(true)}>
 						{t("accountAdd")}
 					</Button>

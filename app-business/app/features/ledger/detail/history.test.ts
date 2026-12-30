@@ -10,7 +10,7 @@ it("別の日へ移した記録には、時刻が同じでも日が出る", () =
 	const { state } = play([phone("a", "19:00")]);
 	const from = hm("19:00");
 	const [line] = linesOf({ startMs: { from, to: from + 3 * 86_400_000 } }, state);
-	expect(line).toEqual({ label: "fieldStart", from: "12/24（木） 19:00", to: "12/27（日） 19:00" });
+	expect(line).toEqual({ label: "fieldStart", from: "12/24（木）19:00", to: "12/27（日）19:00" });
 });
 
 it("1 回の操作は 1 行にまとまり、時刻をずらしただけなら終わりの時刻は言わない", () => {

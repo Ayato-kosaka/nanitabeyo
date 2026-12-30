@@ -19,7 +19,7 @@ export const fitOf = (slot: Pick<Slot, "isAvailable" | "shortStay" | "movePropos
 export type AskOptions = {
 	/** 変更している予約。自分の席を «使用中» と数えない */
 	exceptId?: string;
-	/** 席割りの確定後に、ほかの予約の席を移す案も調べるか。新しい予約の登録で、通信できている間だけ（#2302） */
+	/** 配席の確定後に、ほかの予約の席を移す案も調べるか。新しい予約の登録で、通信できている間だけ（#2302） */
 	proposesMoves?: boolean;
 };
 export const queryOf = (draft: SlotDraft, nowMs: number, { exceptId, proposesMoves }: AskOptions = {}) => ({
@@ -145,7 +145,7 @@ function alternativesOf(
 export const seatsAfter = (preview: PreviewResult, id: string): readonly string[] =>
 	preview.ok ? (preview.after.seats[id] ?? []).map((seat) => seat.tableId) : [];
 
-/** 席割りの確定後で、スタッフが確認すれば受けられる席の移動（#2302）。確認が要らないとき・移しても入らないときは null */
+/** 配席の確定後で、スタッフが確認すれば受けられる席の移動（#2302）。確認が要らないとき・移しても入らないときは null */
 export const proposalOf = (preview: PreviewResult): MoveProposal | null =>
 	!preview.ok && preview.reason.code === "moves_unconfirmed" ? preview.reason.details.moveProposal : null;
 

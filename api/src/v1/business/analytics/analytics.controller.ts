@@ -1,15 +1,18 @@
 import { Controller, Get } from '@nestjs/common';
 import {
-  analyticsPeriodInput,
-  type AnalyticsPeriodInput,
   type DayReport,
   dayReportInput,
+  type DayReportInput,
   type DiscoveryReport,
+  discoveryReportInput,
+  type DiscoveryReportInput,
   type ReservationReport,
+  reservationReportInput,
+  type ReservationReportInput,
   type WeekReport,
   weekReportInput,
+  type WeekReportInput,
 } from '@shared/contracts/analytics';
-import type { z } from 'zod';
 import {
   CurrentStore,
   RequireBusinessPermission,
@@ -35,35 +38,35 @@ export class AnalyticsController {
   @RequireBusinessPermission('analytics:read')
   week(
     @CurrentStore() store: StoreContext,
-    @ZodQuery(weekReportInput) { to }: z.output<typeof weekReportInput>,
+    @ZodQuery(weekReportInput) input: WeekReportInput,
   ): Promise<WeekReport> {
-    return this.weeks.read(store, to);
+    return this.weeks.read(store, input);
   }
 
   @Get('discovery')
   @RequireBusinessPermission('analytics:read')
   discovery(
     @CurrentStore() store: StoreContext,
-    @ZodQuery(analyticsPeriodInput) period: AnalyticsPeriodInput,
+    @ZodQuery(discoveryReportInput) input: DiscoveryReportInput,
   ): Promise<DiscoveryReport> {
-    return this.discoveries.read(store, period);
+    return this.discoveries.read(store, input);
   }
 
   @Get('reservations')
   @RequireBusinessPermission('analytics:read')
   reservations(
     @CurrentStore() store: StoreContext,
-    @ZodQuery(analyticsPeriodInput) period: AnalyticsPeriodInput,
+    @ZodQuery(reservationReportInput) input: ReservationReportInput,
   ): Promise<ReservationReport> {
-    return this.bookings.read(store, period);
+    return this.bookings.read(store, input);
   }
 
   @Get('day')
   @RequireBusinessPermission('analytics:read')
   day(
     @CurrentStore() store: StoreContext,
-    @ZodQuery(dayReportInput) { date }: z.output<typeof dayReportInput>,
+    @ZodQuery(dayReportInput) input: DayReportInput,
   ): Promise<DayReport> {
-    return this.days.read(store, date);
+    return this.days.read(store, input);
   }
 }

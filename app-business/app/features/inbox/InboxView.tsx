@@ -1,17 +1,27 @@
-import { useCallback } from "react";
+import type { InboxEntry } from "@shared/contracts/inbox";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { useLedger, useSubmit } from "../../offline";
-import { Button, EmptyState, ErrorState, LinkTabs, Notice, Page, showToast, SkeletonRows } from "../../ui";
+import { Button, EmptyState, ErrorState, LinkTabs, List, Notice, Page, Panel, showToast, SkeletonRows } from "../../ui";
 import { ledgerMessages } from "../ledger";
 import { InboxRow } from "./InboxRow";
 import { inboxMessages } from "./messages";
-import { SECTION_KEYS } from "./sections";
+import type { Attention } from "./attention";
+import { kindOf, SECTION_KEYS } from "./sections";
 import { useInbox, type InboxPart } from "./useInbox";
 
-/** 受付箱。店が «見た» にするまで残る。待たせている人がいるものを上に出す */
-export function InboxView() {
+/** 受付管理。店舗が «確認済み» にするまで残る。お客様を待たせているものを上に出す */
+export function InboxView({
+	attention,
+	ledger,
+}: {
+	/** 要対応の一覧。件数と並び順は、ホームと同じものを使う */
+	attention: readonly Attention[];
+	/** 本日の台帳から分かる要対応の表 */
+	ledger: ReactNode;
+}) {
 	const t = useT(inboxMessages);
 	const { store, isDemo } = useStore();
 	const [params] = useSearchParams();
@@ -19,7 +29,26 @@ export function InboxView() {
 	const isDoneShown = params.get("show") === "done";
 	const root = `/app/${store.id}/inbox`;
 	const parts = SECTION_KEYS.map((key) => [key, open[key]] as const);
-	const openCount = parts.reduce((sum, [, part]) => sum + part.count, 0);
+	const groups = groupsOf([...open.reply.entries, ...open.check.entries], attention);
+	const sections = parts.map(([key, part]) => {
+		if (key === "news") return { key, part, groups: part.entries.map(singleOf), count: part.count };
+		const isHere = (one: Pick<Attention, "kinds">) => (one.kinds[0] === "request") === (key === "reply");
+		// まだ読み終えていない項目も、台帳にある件数で数える
+		const waiting = attention.filter((one) => one.items.length > 0 && isHere(one)).length;
+		const own = groups.filter((group) => isHere(group.attention));
+		return { key, part, groups: own, count: Math.max(waiting, own.length) };
+	});
+	// 件数は «要対応» と同じ数え方。新しい予約の通知は、一覧に出すが数えない
+	const openCount =
+		attention.filter((one) => one.items.length === 0).length +
+		sections.reduce((sum, { key, count }) => sum + (key === "news" ? 0 : count), 0);
+	const targetId = params.get("item");
+	const isTargetShown = groups.some((group) => group.entries.some((entry) => entry.id === targetId));
+	const nextPart =
+		targetId && !isTargetShown ? parts.find(([, part]) => part.hasMore && !part.isLoadingMore)?.[1] : null;
+	const loadMore = nextPart?.loadMore;
+	// ホームの «確認する» から開いた項目が、続きの頁にあるときは読み足す
+	useEffect(() => loadMore?.(), [loadMore, openCount]);
 	const failed = parts.find(([, part]) => part.error)?.[1];
 	const isPending = parts.some(([, part]) => part.isPending);
 	return (
@@ -36,11 +65,7 @@ export function InboxView() {
 					]}
 				/>
 			}>
-			{isOffline && (
-				<div className="pb-4">
-					<Notice>{t(isDoneShown ? "offlineDone" : "offline")}</Notice>
-				</div>
-			)}
+			{isOffline && <Notice>{t(isDoneShown ? "offlineDone" : "offline")}</Notice>}
 			{isDoneShown ? (
 				done.error ? (
 					<ErrorState error={done.error} onRetry={done.retry} />
@@ -49,43 +74,76 @@ export function InboxView() {
 				) : done.entries.length === 0 ? (
 					<EmptyState title={t("emptyDone")} body={t("emptyDoneBody")} />
 				) : (
-					<Part part={done} today={today} isOffline={isOffline} label={t("done")} />
+					<Panel>
+						<Part
+							part={done}
+							groups={done.entries.map(singleOf)}
+							today={today}
+							isOffline={isOffline}
+							label={t("done")}
+						/>
+					</Panel>
 				)
 			) : failed ? (
 				<ErrorState error={failed.error} onRetry={() => parts.forEach(([, part]) => part.retry())} />
 			) : isPending ? (
 				<SkeletonRows />
-			) : openCount === 0 ? (
+			) : openCount + open.news.count === 0 ? (
 				<EmptyState title={t("emptyOpen")} body={t("emptyOpenBody")} />
 			) : (
-				<div className="flex flex-col gap-8">
-					{parts
-						.filter(([, part]) => part.entries.length > 0 || part.hasMore)
-						.map(([key, part]) => (
-							<section key={key}>
-								<div className="flex min-h-tap flex-wrap items-center justify-between gap-2">
-									<h2 className="text-section font-bold">
-										{t(key)}
-										<span className="ml-2 font-normal text-ink-3">{part.count}</span>
-									</h2>
-									{key === "news" && part.entries.length > 1 && <SeenAll part={part} today={today} />}
-								</div>
-								<Part part={part} today={today} isOffline={isOffline} label={t(key)} />
-							</section>
+				<>
+					{ledger}
+					{sections
+						.filter(({ groups: own, part }) => own.length > 0 || part.hasMore)
+						.map(({ key, part, groups: own, count }) => (
+							<Panel
+								key={key}
+								title={t(key)}
+								description={t("count", { n: count })}
+								aside={key === "news" && part.entries.length > 1 && <SeenAll part={part} today={today} />}>
+								<Part part={part} groups={own} targetId={targetId} today={today} isOffline={isOffline} label={t(key)} />
+							</Panel>
 						))}
-				</div>
+				</>
 			)}
 		</Page>
 	);
 }
 
+/** 受付管理の 1 行。同じ予約の項目は 1 行にまとめる */
+export type InboxGroup = {
+	key: string;
+	attention: Pick<Attention, "kinds" | "isDueToday" | "count">;
+	entries: readonly [InboxEntry, ...InboxEntry[]];
+};
+const singleOf = (entry: InboxEntry): InboxGroup => ({
+	key: entry.id,
+	attention: { kinds: [kindOf(entry)], isDueToday: false },
+	entries: [entry],
+});
+/** 要対応の一覧と同じまとめ方と並び順にする。一覧にまだ無い項目（受信した直後）は、末尾に 1 件ずつ出す */
+function groupsOf(entries: readonly InboxEntry[], attention: readonly Attention[]): InboxGroup[] {
+	const rest = new Map(entries.map((entry) => [entry.id, entry]));
+	const groups = attention.flatMap((one): InboxGroup[] => {
+		const [first, ...others] = one.items.flatMap((item) => rest.get(item.id) ?? []);
+		for (const item of one.items) rest.delete(item.id);
+		return first ? [{ key: one.key, attention: one, entries: [first, ...others] }] : [];
+	});
+	return [...groups, ...[...rest.values()].map(singleOf)];
+}
+
 function Part({
 	part,
+	groups,
+	targetId,
 	today,
 	isOffline,
 	label,
 }: {
 	part: InboxPart;
+	groups: readonly InboxGroup[];
+	/** URL で指定された項目。そこまで移動し、枠で示す */
+	targetId?: string | null;
 	today: string;
 	isOffline: boolean;
 	label: string;
@@ -93,13 +151,19 @@ function Part({
 	const t = useT(inboxMessages);
 	return (
 		<>
-			<ul aria-label={label} className="divide-y divide-line border-y border-line">
-				{part.entries.map((entry) => (
-					<InboxRow key={entry.id} entry={entry} today={today} isOffline={isOffline} />
+			<List label={label}>
+				{groups.map((group) => (
+					<InboxRow
+						key={group.key}
+						group={group}
+						isTarget={group.entries.some((entry) => entry.id === targetId)}
+						today={today}
+						isOffline={isOffline}
+					/>
 				))}
-			</ul>
+			</List>
 			{part.hasMore && (
-				<div className="flex justify-center pt-4">
+				<div className="flex justify-center py-3">
 					<Button isBusy={part.isLoadingMore} onClick={part.loadMore}>
 						{t("more")}
 					</Button>

@@ -6,7 +6,7 @@ import { announcementMessages } from "../../features/store-setup/ops/reviewMessa
 import { Loaded } from "../../features/store-setup/SettingsPage";
 import { apiFetch } from "../../lib/api";
 import { useT } from "../../lib/i18n";
-import { Badge, EmptyState, Page, Section } from "../../ui";
+import { Badge, EmptyState, List, Page, Section } from "../../ui";
 
 /** 運営から店舗へのお知らせ */
 export default function OpsAnnouncementsScreen() {
@@ -28,7 +28,7 @@ export default function OpsAnnouncementsScreen() {
 						items.length === 0 ? (
 							<EmptyState title={t("none")} />
 						) : (
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{items.map((item) => (
 									<li key={item.id} className="flex flex-col gap-1.5 py-4">
 										<div className="flex flex-wrap items-center gap-2">
@@ -50,7 +50,7 @@ export default function OpsAnnouncementsScreen() {
 										</p>
 									</li>
 								))}
-							</ul>
+							</List>
 						)
 					}
 				</Loaded>

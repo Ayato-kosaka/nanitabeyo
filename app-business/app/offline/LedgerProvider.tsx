@@ -29,7 +29,7 @@ import { httpWebStops, type WebStopsPort } from "./webStops";
 import type { SubmitResult, SyncStatus } from "./types";
 
 const messages = defineMessages(
-	{ noteRefused: "申し送りを保存できませんでした。内容を確認して、再度登録してください" },
+	{ noteRefused: "連絡事項を保存できませんでした。内容を確認して、再度登録してください" },
 	{ noteRefused: "The note couldn't be saved" },
 );
 
@@ -184,7 +184,7 @@ export function useSubmit(): (command: LedgerCommand, serviceDate: string) => Pr
 	return useCallback(
 		async (command, serviceDate) => {
 			if (!(await latest.current.requireOperator())) return null;
-			// まだ開いていない日の予約（受付箱・顧客の画面から操作したとき）は、その日の台帳を読んでから判定する
+			// まだ開いていない日の予約（受付管理・顧客の画面から操作したとき）は、その日の台帳を読んでから判定する
 			if (!ledger.read(serviceDate).state) await ledger.load(serviceDate);
 			const { store, isDemo, needsManager } = latest.current;
 			const permission = permissionFor(command);
@@ -211,7 +211,14 @@ export function useNow(): number {
 		// 描いた直後の数ミリ秒の差で更新すると、開いた画面の計算がすべて 2 回になる
 		setNow((shown) => (Math.abs(ledger.nowMs() - shown) < 1000 ? shown : ledger.nowMs()));
 		const timer = setInterval(() => setNow(ledger.nowMs()), 15_000);
-		return () => clearInterval(timer);
+		// 端末の時計のずれは、最初の台帳が届いたときに分かる。次の更新を待つと、先に描いた上部バーだけが古い時刻で数える
+		const stop = ledger.subscribe(() =>
+			setNow((shown) => (Math.abs(ledger.nowMs() - shown) < 20_000 ? shown : ledger.nowMs())),
+		);
+		return () => {
+			clearInterval(timer);
+			stop();
+		};
 	}, [ledger]);
 	return now;
 }

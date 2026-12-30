@@ -1,3 +1,4 @@
+import { isServiceDate } from "@shared/domain/serviceDate";
 import { useCallback } from "react";
 import { useSearchParams } from "react-router";
 import { useToday } from "../../offline";
@@ -10,7 +11,7 @@ export function useLedgerDate(): { date: string; today: string; setDate: (date: 
 	const today = useToday();
 	const [params, setParams] = useSearchParams();
 	const requested = params.get("date");
-	const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : today;
+	const date = isServiceDate(requested) ? requested : today;
 	const setDate = useCallback(
 		(next: string) =>
 			setParams(

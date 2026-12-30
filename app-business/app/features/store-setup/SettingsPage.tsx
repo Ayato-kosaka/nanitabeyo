@@ -12,7 +12,7 @@ export function Loaded<T>({ query, children }: { query: UseQueryResult<T>; child
 /** 保存できなかった理由。帯は下にあるので、読める所（画面の上）に出す */
 export function FormError({ text }: { text: string | null }) {
 	return text ? (
-		<p role="alert" className="mb-5 rounded-m border border-danger bg-danger-tint px-3.5 py-3 text-body text-danger">
+		<p role="alert" className="rounded-m border border-danger bg-danger-tint px-3.5 py-3 text-body text-danger">
 			{text}
 		</p>
 	) : null;

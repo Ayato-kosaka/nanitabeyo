@@ -467,7 +467,7 @@ const checkCalendarChange = (change: CalendarChange, ctx: z.RefinementCtx) => {
 		ctx.addIssue({ code: "custom", path: ["slots"], message: "時間が要ります" });
 	}
 	if (change.seatTypeId && change.kind !== "web_stop") {
-		ctx.addIssue({ code: "custom", path: ["seatTypeId"], message: "席の種類は、ネット受付の停止だけで選べます" });
+		ctx.addIssue({ code: "custom", path: ["seatTypeId"], message: "席の種類は、ネット予約の受付の停止だけで選べます" });
 	}
 	const sorted = [...change.slots].sort((a, b) => a.startMinute - b.startMinute);
 	sorted.forEach((slot, index) => {
@@ -536,7 +536,7 @@ export const receptionInput = z
 		concurrentMaxCovers: limit(5000),
 		waitlistEnabled: z.boolean(),
 		/**
-		 * 席割りを確定する時刻。その日の最初の入店時刻の何分前か（#2298）。
+		 * 配席を確定する時刻。その日の最初の入店時刻の何分前か（#2298）。
 		 * 【互換性】この項目を持たない版の画面からの保存では、いまの値を変えない
 		 */
 		freezeMinutesBeforeOpen: z.number().int().min(0).max(2880).optional(),

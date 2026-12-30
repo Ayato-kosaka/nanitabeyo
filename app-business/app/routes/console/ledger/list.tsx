@@ -18,13 +18,13 @@ import {
 import { useUnanswered } from "../../../features/messaging/useUnanswered";
 import { useT } from "../../../lib/i18n";
 import { useLedgerDay, useNow } from "../../../offline";
-import { actionMessages } from "../../../offline/commandText";
+import { actionDoneMessages } from "../../../offline/commandText";
 import { ChipGroup, SearchField } from "../../../ui";
 
 /** 台帳のリスト。時刻の順に 1 件 1 行 */
 export default function ListScreen() {
 	const t = useT(listMessages);
-	const action = useT(actionMessages);
+	const actionDone = useT(actionDoneMessages);
 	const { date, today } = useLedgerDate();
 	const { state } = useLedgerDay(date);
 	const nowMs = useNow();
@@ -45,12 +45,12 @@ export default function ListScreen() {
 			void run(
 				{ type: "reservation.action", id: row.id, action: key, base: { lockNo: row.lockNo } },
 				{
-					done: `${guestLabel(row)}: ${action(key)}`,
+					done: actionDone(key, { name: guestLabel(row) }),
 					alternative: anotherTable(key, () => setSeating(row)),
 				},
 			);
 		},
-		[state, run, guestLabel, action, anotherTable],
+		[state, run, guestLabel, actionDone, anotherTable],
 	);
 	if (!state || !counts) return null;
 	return (
@@ -58,6 +58,7 @@ export default function ListScreen() {
 			<div className="flex items-center gap-3 border-b border-line px-4 py-2 max-md:flex-col max-md:items-stretch">
 				<SearchField label={t("search")} value={query} onChange={setQuery} className="md:w-72" />
 				<ChipGroup
+					look="filter"
 					label={t("filter")}
 					value={query.trim() ? null : filter}
 					onChange={(next) => {

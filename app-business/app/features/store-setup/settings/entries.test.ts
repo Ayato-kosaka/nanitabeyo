@@ -12,7 +12,7 @@ describe("設定を探す", () => {
 	it("ほかの台帳で覚えた言葉でも見つかる", () => {
 		expect(titles("最終受付")).toEqual(["最終入店"]);
 		expect(titles("キャンセル待ち")).toEqual(["キャンセル待ち"]);
-		expect(titles("臨時休業")).toEqual(["臨時休業"]);
+		expect(titles("臨時休業")).toEqual(["休業日"]);
 	});
 	it("店舗ページ・メニュー・会社の設定も、同じ欄で見つかる", () => {
 		expect(titles("インポート 顧客")).toEqual(["顧客リストの取り込み"]);

@@ -1,28 +1,26 @@
 import { useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
-import { Stepper } from "../../../ui";
+import { CHOSEN, Stepper } from "../../../ui";
 import { bookingMessages } from "./messages";
 
 const QUICK = [1, 2, 3, 4, 5, 6, 7];
 
-/** 人数。7 名までは 1 回押すだけ。8 名からは増減の欄が出る */
+/** 人数。7 名までは 1 回押すだけ。8 名からは増減の欄が出る。スマートフォンは 2 段にし、1 つの幅を 44px 以上にする */
 export function PartyPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
 	const t = useT(bookingMessages);
 	const [isMany, setIsMany] = useState(value > QUICK.length);
 	const isStepper = isMany || value > QUICK.length;
 	const cell = (isOn: boolean) =>
 		cx(
-			"min-h-tap border-l border-line-input text-section font-bold first:border-l-0",
-			// 橙は «予約を入れる» だけに使う。選んだ印まで橙にすると、次に押す所が分からなくなる
-			isOn ? "bg-ink text-canvas" : "bg-surface text-ink hover-fine:bg-surface-2",
+			"relative -mr-px -mb-px min-h-tap border text-section",
+			"max-md:first:rounded-tl-m max-md:nth-4:rounded-tr-m max-md:nth-5:rounded-bl-m max-md:last:rounded-br-m",
+			"md:first:rounded-l-m md:last:rounded-r-m",
+			isOn ? cx("z-1", CHOSEN) : "border-line-input bg-surface font-medium text-ink hover-fine:bg-surface-2",
 		);
 	return (
 		<div className="flex flex-col gap-2">
-			<div
-				role="group"
-				aria-label={t("partySize")}
-				className="grid grid-cols-8 overflow-hidden rounded-m border border-line-input">
+			<div role="group" aria-label={t("partySize")} className="grid grid-cols-4 pr-px pb-px md:grid-cols-8">
 				{QUICK.map((count) => (
 					<button
 						key={count}

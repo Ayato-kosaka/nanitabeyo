@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { StoreFloor } from "@shared/contracts/stores";
 import { useT } from "../../../lib/i18n";
 import { Button, ChipGroup, Field, List, SaveBar, Section, Sheet, Stepper } from "../../../ui";
-import { useMediaQuery } from "../../ledger/useMediaQuery";
+import { useMediaQuery } from "../../../lib/useMediaQuery";
 import { ConflictNotice } from "../ConflictNotice";
 import { ImpactSection } from "../impact/ImpactList";
 import { floorImpacts } from "../impact/rules";
@@ -204,7 +204,7 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 		<>
 			{writer.isConflict && <ConflictNotice onTakeTheirs={discard} onKeepMine={writer.keepMine} />}
 			<FormError text={errorText} />
-			<div className="flex flex-wrap items-center gap-2 pb-3">
+			<div className="flex flex-wrap items-center gap-2">
 				<ChipGroup
 					label={t("areas")}
 					value={area.id}
@@ -235,7 +235,7 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 					{t("addArea")}
 				</Button>
 			</div>
-			<div className="flex flex-wrap items-center gap-2 pb-3">
+			<div className="flex flex-wrap items-center gap-2">
 				<ChipGroup
 					label={t("view")}
 					value={shownView}
@@ -268,9 +268,9 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 					</Button>
 				)}
 			</div>
-			<div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-				<div className="flex min-w-0 flex-col gap-2">
-					<p className="flex flex-wrap gap-x-3 text-note text-ink-3" aria-live="polite">
+			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+				<div className="flex min-w-0 flex-col gap-4">
+					<p className="-mb-2 flex flex-wrap gap-x-3 text-note text-ink-3" aria-live="polite">
 						{(isPickingMany || shownView === "map") && <span>{t(isPickingMany ? "pickManyHint" : "dragHint")}</span>}
 						<span>
 							{t("count", {
@@ -298,9 +298,9 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 					) : (
 						<FloorList floor={draft} tables={visible} onSelect={(id) => select(id, false)} />
 					)}
-					{impacts.length > 0 && <ImpactSection impacts={impacts} className="pt-4 pb-2" />}
+					{impacts.length > 0 && <ImpactSection impacts={impacts} />}
 					{hidden.length > 0 && (
-						<Section title={t("hidden")} className="pt-6">
+						<Section title={t("hidden")}>
 							<List label={t("hidden")}>
 								{hidden.map((table) => (
 									<li key={table.id} className="flex items-center justify-between gap-3 py-1.5 pl-3">
@@ -320,12 +320,10 @@ export function FloorEditor({ storeId, saved }: { storeId: string; saved: StoreF
 				{isWide && (
 					<aside
 						aria-label={panelTitle}
-						className="lg:sticky lg:top-16 lg:max-h-[calc(100dvh-160px)] lg:self-start lg:overflow-y-auto lg:pr-1">
-						{panel ? (
-							<Section title={panelTitle}>{panel}</Section>
-						) : (
-							<p className="text-body text-ink-3">{t("nothingSelected")}</p>
-						)}
+						className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto">
+						<Section title={panel ? panelTitle : t("detail")}>
+							{panel ?? <p className="text-data text-ink-3">{t("nothingSelected")}</p>}
+						</Section>
 					</aside>
 				)}
 			</div>

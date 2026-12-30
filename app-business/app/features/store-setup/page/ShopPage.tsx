@@ -73,8 +73,8 @@ export function ShopPage({ page }: { page: StorePage }) {
 	const changeButton = (kind: ChangeKind, label: string) =>
 		!pending.has(kind) && <Button onClick={() => setChange(kind)}>{label}</Button>;
 	return (
-		<div className="grid gap-x-12 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-			<div>
+		<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+			<div className="flex min-w-0 flex-col gap-5">
 				<FormError text={error} />
 				<Section>
 					{page.disputeRespondBy && (
@@ -176,7 +176,7 @@ export function ShopPage({ page }: { page: StorePage }) {
 					</Section>
 				)}
 			</div>
-			<aside aria-label={t("preview")} className="lg:sticky lg:top-16 lg:self-start">
+			<aside aria-label={t("preview")} className="lg:sticky lg:top-4 lg:self-start">
 				<Section title={t("preview")} description={page.isPublic ? undefined : t("previewDraft")}>
 					<GuestPreview page={page} hours={hours.data} />
 				</Section>

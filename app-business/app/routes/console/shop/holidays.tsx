@@ -26,13 +26,7 @@ export default function HolidaysScreen() {
 		<Page
 			title={nav("holidays")}
 			lead={t("lead")}
-			actions={
-				calendar.data && (
-					<Button variant="primary" onClick={() => setOpenDate(calendar.data.today)}>
-						{t("add")}
-					</Button>
-				)
-			}>
+			actions={calendar.data && <Button onClick={() => setOpenDate(calendar.data.today)}>{t("add")}</Button>}>
 			<Loaded query={calendar}>
 				{(data) => (
 					<HolidaysView

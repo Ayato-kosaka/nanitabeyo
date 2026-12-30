@@ -310,7 +310,7 @@ describe('1 日 300 件・100 卓の店', () => {
     expect(slow).toEqual([]);
   });
 
-  it('店舗の画面の空席は、席割りの確定の前も後も、95% が 300 ミリ秒以内（#2298・#2302）', async () => {
+  it('店舗の画面の空席は、配席の確定の前も後も、95% が 300 ミリ秒以内（#2298・#2302）', async () => {
     const slotsFor = async (partySize: number) => {
       const { status, data } = await store.staff.call<StoreAvailability>(
         'get',

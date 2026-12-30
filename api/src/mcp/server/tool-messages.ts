@@ -83,6 +83,12 @@ export const REASON_TEXT: Readonly<
   day_state: 'この日はすでに締めています。店舗管理画面で確認してください。',
   waitlist_closed: 'このキャンセル待ちは、すでに終了しています。',
   duplicate_guest: '同じ電話番号の予約が、この日にすでに登録されています。',
+  moves_unconfirmed:
+    'ほかの予約の席を移すと受けられます。店舗管理画面で、移動する予約を確認してから登録してください。',
+  moves_changed:
+    '確認の後に席の割り当てが変わったため、登録していません。空席を再度確認してください。',
+  moves_offline:
+    '店舗の端末の通信が切れているため、ほかの予約の席を移して登録できません。',
   batch_not_found: '元に戻す対象の操作が見つかりません。',
   batch_changed: 'その後に変更があったため、元に戻せません。',
   forbidden:

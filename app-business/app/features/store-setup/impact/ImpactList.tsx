@@ -1,6 +1,6 @@
 import type { ReservationImpact } from "@shared/contracts/stores";
 import { useLocale, useT } from "../../../lib/i18n";
-import { formatDateShort, formatTime } from "../../../lib/time";
+import { formatDateShort, formatTime, joinDateTime } from "../../../lib/time";
 import { List, ListRow, Section } from "../../../ui";
 import { impactMessages, impactTitles } from "./messages";
 import type { Impact } from "./rules";
@@ -50,7 +50,7 @@ export function AffectedReservations({
 						to={toOf?.(row.id)}
 						title={`${row.guestName ? `${row.guestName} 様` : t("noName")}　${t("party", { n: row.partySize })}`}
 						description={[
-							`${formatDateShort(row.serviceDate, locale)} ${formatTime(row.startMs, timeZone)}`,
+							joinDateTime(formatDateShort(row.serviceDate, locale), formatTime(row.startMs, timeZone)),
 							row.phoneTail && t("phoneTail", { tail: row.phoneTail }),
 						]
 							.filter(Boolean)

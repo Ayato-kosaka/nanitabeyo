@@ -71,11 +71,7 @@ export function StaffTab() {
 		if (result.ok) showToast({ message: t("returnDone", { name: person.name }) });
 		else if (result.error) showToast({ message: result.error, tone: "failed" });
 	};
-	const add = (
-		<Button variant="primary" onClick={() => setOpened("new")}>
-			{t("addStaff")}
-		</Button>
-	);
+	const add = <Button onClick={() => setOpened("new")}>{t("addStaff")}</Button>;
 	const openedPerson = staff.data.find((person) => person.id === opened);
 	return (
 		<>

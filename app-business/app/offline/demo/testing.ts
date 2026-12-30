@@ -37,7 +37,7 @@ export function findMovable(state: LedgerState, nowMs: number): { row: Reservati
 	throw new Error("動かせる予約が無い");
 }
 
-/** 席割りの確定後で、ほかの予約の席を移せば入る時刻と人数（#2302） */
+/** 配席の確定後で、ほかの予約の席を移せば入る時刻と人数（#2302） */
 export function findMoveProposal(
 	state: LedgerState,
 	nowMs: number,

@@ -123,7 +123,7 @@ export class LedgerClock implements OnModuleDestroy {
         FROM business.stores s JOIN booking.store_settings t ON t.store_id = s.id
         WHERE s.status <> 'closed'
       ),
-      -- #2298 席割りの確定は最大 2 日前まで早められるので、2 日先の営業日まで見る。minute はその日の 0 時からの分
+      -- #2298 配席の確定は最大 2 日前まで早められるので、2 日先の営業日まで見る。minute はその日の 0 時からの分
       freezing AS (
         SELECT o.id, o.freeze_minutes, o.today + ahead AS day,
           EXTRACT(epoch FROM o.local_now - (o.today + ahead)::timestamp) / 60 AS minute

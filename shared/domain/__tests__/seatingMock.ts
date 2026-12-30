@@ -87,7 +87,7 @@ export function mockDay(count: number, walkInPercent: number, seed: number): Moc
 
 export type MockResult = { groups: number; covers: number; moves: number; bookings: SeatingBooking[] };
 /**
- * 申込みを順に判定し、入る組だけを受ける。15 時（開店の 2 時間前）に席割りを確定し、
+ * 申込みを順に判定し、入る組だけを受ける。15 時（開店の 2 時間前）に配席を確定し、
  * それまでも来店 60 分前からは動かさない。
  */
 export function receive(

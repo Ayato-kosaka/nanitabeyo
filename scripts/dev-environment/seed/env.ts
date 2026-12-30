@@ -6,6 +6,7 @@
  * | SEED_DATABASE_URL | 書き込む先 |
  * | SEED_TOKEN_SECRET | その環境の API に入っている BUSINESS_TOKEN_SECRET と同じ値。違うと暗証番号が通らない |
  * | SEED_DB_SCHEMA | 既存の表のスキーマ。Prisma Client を生成したときの名前と同じにする（手元は dev、開発用の DB は public） |
+ * | SEED_MEDIA_BASE_URL | 任意。店舗が登録した写真の配信元。投稿の写真の URL に使う |
  *
  * 【設計】接続先を DATABASE_URL の名前で受け取らない。シェルに残っていた別の接続先へ書かないため。
  * 書いてよい相手かは scripts/dev-environment/target.sh が、ここへ来る前に確かめる。

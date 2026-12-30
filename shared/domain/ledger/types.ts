@@ -310,6 +310,8 @@ export const INBOX_KINDS = [
 	"ai_proposal",
 ] as const;
 export type InboxKind = (typeof INBOX_KINDS)[number];
+/** 受信の通知。対応を求めないので、件数（受付管理・要対応）には含めない */
+export const INBOX_NOTICE_KINDS = ["new", "changed", "cancelled", "waitlist"] as const satisfies readonly InboxKind[];
 /** `booking.inbox_items`。payload の形は kind と payload.code で決まる */
 export type InboxItem = {
 	id: string;

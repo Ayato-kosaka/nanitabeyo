@@ -5,7 +5,6 @@ import { openGuests } from "../support/guests";
 import { Ledger } from "../support/ledger";
 import { insightsData } from "../support/insights";
 import { openOrg } from "../support/org";
-import { MENU_ID } from "../support/shop";
 import { openStore } from "../support/store";
 import { openSetup } from "../support/storeSetup";
 import { NETWORK_NOISE } from "../support/test";
@@ -153,15 +152,15 @@ export const FLOWS: readonly Flow[] = [
 			return async (scene) => {
 				await scene.start();
 				scene.say("お客様の来店時に、台帳で予約を選択します");
-				await scene.tap(card, { wait: action("お通しする") });
+				await scene.tap(card, { wait: action("着席") });
 				await scene.zoom(ledger.panel);
 				scene.hold(1.8);
 				await scene.still("予約を選択すると、アレルギーを含む内容と、次の操作を表示する。", ledger.panel);
-				scene.say("「お通しする」を選択すると、来店中になります");
-				await scene.tap(action("お通しする"), { wait: statusOf("seated") });
+				scene.say("「着席」を選択すると、着席中になります");
+				await scene.tap(action("着席"), { wait: statusOf("seated") });
 				scene.hold(1.4);
 				await scene.zoom();
-				const to = await ledger.emptyTable();
+				const to = await ledger.emptyTable(name);
 				scene.say(`予約をドラッグすると、卓を ${to} へ移動できます`);
 				const lane = (await ledger.lane(to).boundingBox())!;
 				const box = (await card.boundingBox())!;
@@ -195,8 +194,8 @@ export const FLOWS: readonly Flow[] = [
 				store.isCut = true;
 				await page.context().setOffline(true);
 				scene.say("通信が切れている間に、来店を記録します");
-				await scene.tap(ledger.card(name), { wait: button(ledger.panel, "お通しする") });
-				await scene.tap(button(ledger.panel, "お通しする"), { wait: strip });
+				await scene.tap(ledger.card(name), { wait: button(ledger.panel, "着席") });
+				await scene.tap(button(ledger.panel, "着席"), { wait: strip });
 				scene.hold(1.6);
 				await scene.still("通信が切れると、画面の上部に状態と未送信の件数を表示する。", strip);
 				scene.say("電話で受けた予約も、通信が切れたまま登録できます");
@@ -220,36 +219,36 @@ export const FLOWS: readonly Flow[] = [
 	},
 	{
 		id: "flow-seating",
-		title: "席割り",
-		text: "自動の席割りの案と変更点を確認し、営業日の卓を確定する。",
+		title: "配席",
+		text: "自動の配席の案と変更点を確認し、営業日の卓を確定する。",
 		chapter: "store",
 		device: "pc",
 		poster: 1,
 		publicAs: "席の自動割り当て",
 		open: async ({ page }) => {
-			await openAt(page, "/seating", button(page, "この席割りで締める"));
-			const apply = button(page, /^この案で \d+件の卓を確定する$/);
+			await openAt(page, "/seating", button(page, "この配席で確定する"));
+			const apply = button(page, /^この案で \d+件を配席する$/);
 			return async (scene) => {
 				await scene.start();
-				scene.say("卓が未定の予約に、割り当ての案を表示します");
-				const plan = page.getByRole("list", { name: "卓が未定の予約" });
+				scene.say("未配席の予約に、配席の案を表示します");
+				const plan = page.getByRole("list", { name: "未配席の予約" });
 				await scene.zoom(plan, apply);
 				scene.hold(1.8);
-				await scene.still("空いている卓への割り当ての案を、確定する前に確認できる。", plan);
-				scene.say("内容を確認して、案のとおりに卓を確定します");
+				await scene.still("空席への配席の案を、確定する前に確認できる。", plan);
+				scene.say("内容を確認して、案のとおりに配席します");
 				await scene.tap(apply, { wait: page.getByTestId("toast") });
 				scene.hold(1.2);
 				await scene.zoom();
-				scene.say("「この席割りで締める」を選択すると、席割りを確定します");
-				await scene.tap(button(page, "この席割りで締める"), { wait: button(page, "締めを解除する") });
+				scene.say("「この配席で確定する」を選択すると、配席を確定します");
+				await scene.tap(button(page, "この配席で確定する"), { wait: button(page, "配席の確定を解除する") });
 				scene.hold(1.8);
-				await scene.still("締めた後に変更された予約だけを、変更点として表示する。");
+				await scene.still("確定した後に変更された予約だけを、変更点として表示する。");
 			};
 		},
 	},
 	{
 		id: "flow-web-stop",
-		title: "ネット受付の停止",
+		title: "ネット予約の受付の停止",
 		text: "混雑する時間帯だけ、ネット予約の受付を停止する。電話と店頭の予約は、停止中も登録できる。",
 		chapter: "store",
 		device: "pc",
@@ -261,14 +260,14 @@ export const FLOWS: readonly Flow[] = [
 			const form = page.getByRole("dialog", { name: "ネット受付の停止" });
 			return async (scene) => {
 				await scene.start();
-				scene.say("時間帯ごとの空席と、ネット受付の状態を確認します");
+				scene.say("時間帯ごとの空席と、ネット予約の受付の状態を確認します");
 				await scene.reveal(slots, 0.2);
 				scene.hold(1.6);
 				scene.say("停止する時間帯を指定します");
 				await scene.tap(button(page, "時間帯を指定して停止する"), { wait: form });
 				await scene.zoom(form);
 				scene.hold(1.6);
-				await scene.still("時間帯と席種を指定して、ネット受付を停止する。", form);
+				await scene.still("時間帯と席種を指定して、ネット予約の受付を停止する。", form);
 				await scene.tap(button(form, "停止する"), { wait: page.getByTestId("web-stop") });
 				await scene.zoom();
 				scene.say("指定した時間帯は、空席の表でも停止中になります");
@@ -285,27 +284,27 @@ export const FLOWS: readonly Flow[] = [
 	},
 	{
 		id: "flow-menu-stock",
-		title: "品目の売り切れ",
-		text: "売り切れの品目を 1 回の操作で変更する。「本日売り切れ」は、次の営業日に自動で解除される。",
+		title: "料理の売り切れ",
+		text: "売り切れの料理を 1 回の操作で変更する。「本日売り切れ」は、次の営業日に自動で解除される。",
 		chapter: "store",
 		device: "pc",
 		poster: 1,
 		publicAs: "店舗ページ",
 		open: async ({ page }) => {
 			const item = "焼き鳥の盛り合わせ 4";
-			await openAt(page, `/menus/${MENU_ID}`, page.getByText(item, { exact: true }));
-			// 画面は変更後の内容を先に表示する。応答に品目を含めない場合は、その表示を維持する
+			await openAt(page, "/menus", button(page, "刺身の盛り合わせを編集する"));
+			// 画面は変更後の内容を先に表示する。応答に料理を含めない場合は、その表示を維持する
 			await answer(page, "/menu-items/stock", () => ({ items: [] }));
 			const soldOut = button(page, `${item}を本日売り切れにする`);
 			return async (scene) => {
 				await scene.start();
-				scene.say("メニューの画面で、品目を検索します");
-				await scene.type(page.getByRole("textbox", { name: "品目を検索" }), item);
+				scene.say("料理の一覧で、料理を検索します");
+				await scene.type(page.getByRole("textbox", { name: "料理名・種類で検索" }), item);
 				scene.say("「売り切れにする」を選択します");
 				await scene.zoom(soldOut);
 				await scene.tap(soldOut, { wait: page.getByTestId("toast") });
 				scene.hold(1.4);
-				await scene.still("変更した内容は、すぐに品目へ反映する。");
+				await scene.still("変更した内容は、すぐに料理の一覧へ反映する。");
 				await scene.zoom();
 				scene.say("誤って変更した場合は、「元に戻す」を選択します");
 				await scene.tap(button(page.getByTestId("toast"), "元に戻す"), { wait: soldOut });

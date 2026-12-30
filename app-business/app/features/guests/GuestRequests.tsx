@@ -9,7 +9,7 @@ import { useSend } from "./request";
 
 type Props = { guest: GuestDetail; onClose: () => void };
 
-/** 本人からの «消してほしい» の受付。消せる人（管理者）へは、受付箱に載せて渡す */
+/** 本人からの «消してほしい» の受付。消せる人（管理者）へは、受付管理に載せて渡す */
 export function EraseRequestDialog({ guest, onClose }: Props) {
 	const t = useT(requestMessages);
 	const { send, isBusy } = useSend("guests");

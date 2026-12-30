@@ -33,6 +33,7 @@ import {
 	laneTops,
 	minuteAt,
 	minuteOfX,
+	startMinuteFor,
 	xOf,
 	xOfMinute,
 	type Axis,
@@ -49,6 +50,8 @@ import { useMoveMotion, type CardPosition } from "./useMoveMotion";
 
 /** 見えている所の上下に余分に描く段の数。速く送っても白い帯が出ないように */
 const OVERSCAN = 4;
+/** 着席の登録が済んだステータス */
+const SEATED: ReadonlySet<Reservation["status"]> = new Set(["seated", "paid", "left"]);
 
 export type TimelineProps = {
 	state: LedgerState;
@@ -56,6 +59,8 @@ export type TimelineProps = {
 	nowMs: number | null;
 	/** 15 分の幅 */
 	slotWidth: number;
+	/** 時刻の部分に使える幅が決まった・変わった */
+	onSpace?: (width: number) => void;
 	selectedId: string | null;
 	onOpen: (reservationId: string) => void;
 	/** 空いている所を押した。省くと押せない */
@@ -68,13 +73,13 @@ export type TimelineProps = {
 	) => void;
 };
 
-export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate, onMove }: TimelineProps) {
+export function Timeline({ state, nowMs, slotWidth, onSpace, selectedId, onOpen, onCreate, onMove }: TimelineProps) {
 	const t = useT(ledgerMessages);
 	const reasonText = useReasonText();
 	const ledger = useLedger();
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const axis = useMemo(() => buildAxis(state, slotWidth), [state, slotWidth]);
-	const { lanes, unassigned } = useMemo(() => buildLanes(state), [state]);
+	const { lanes, unassigned } = useMemo(() => buildLanes(state, axis), [state, axis]);
 	const tops = useMemo(() => laneTops(lanes), [lanes]);
 	const lanesHeight = tops.at(-1)!;
 	const bandHeight = unassigned.rows > 0 ? laneHeight(unassigned.rows) : 0;
@@ -100,6 +105,15 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 	const droppedRef = useRef<string | null>(null);
 	useMoveMotion(scrollRef, positions, `${state.serviceDate}:${slotWidth}:${axis.startMinute}`, droppedRef);
 	useStartPosition(scrollRef, axis, nowMs);
+	useLayoutEffect(() => {
+		const element = scrollRef.current;
+		if (!element || !onSpace) return;
+		const measure = () => onSpace(element.clientWidth - LABEL_WIDTH);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [onSpace]);
 	const onKeyDown = useCardKeys(scrollRef, positions, selectedId, {
 		labelWidth: LABEL_WIDTH,
 		headHeight: HEAD_HEIGHT,
@@ -216,6 +230,11 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 			reservation: item.reservation,
 			...visualStatusOf(item.reservation, minuteMs, state.settings),
 			timeLabel: timeOf(item.reservation.startMs),
+			// 着席した組の帯は、実際に着席した時刻から始まる。予約の時刻と違うときは、その時刻を書く
+			seatedLabel:
+				SEATED.has(item.reservation.status) && minuteAt(axis, item.startMs) !== minuteAt(axis, item.reservation.startMs)
+					? timeOf(item.startMs)
+					: undefined,
 			tableLabel: tableNames(
 				state,
 				(state.seats[item.reservation.id] ?? []).map((seat) => seat.tableId),
@@ -254,13 +273,16 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 			<div
 				className="relative bg-surface"
 				style={{ width: LABEL_WIDTH + width, height: HEAD_HEIGHT + bandHeight + lanesHeight }}>
-				<div aria-hidden className="sticky top-0 z-20 h-8 border-b border-grid-hour bg-surface">
+				<div
+					aria-hidden
+					style={{ height: HEAD_HEIGHT }}
+					className="sticky top-0 z-20 border-b border-grid-hour bg-surface">
 					<div className="sticky left-0 z-3 h-full w-24 border-r border-grid-hour bg-surface" />
 					{hours.map((minute) => (
 						// 字だけを置くと、横へ送ったときに «15:00» の頭が欠けて «5:00» に見える。その 1 時間の間は左端に留める
 						<div
 							key={minute}
-							className="absolute top-2 text-sub leading-tight font-semibold text-ink-3"
+							className="absolute top-1 text-sub leading-tight font-semibold text-ink-3"
 							style={{
 								left: LABEL_WIDTH + xOfMinute(axis, minute),
 								width: xOfMinute(axis, Math.min(minute + 60, axis.endMinute)) - xOfMinute(axis, minute),
@@ -278,10 +300,10 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 				{unassigned.rows > 0 && (
 					<div
 						className={cx(
-							"sticky top-8 z-10 border-b border-grid-hour bg-surface-2",
+							"sticky z-10 border-b border-grid-hour bg-surface-2",
 							target?.kind === "unassigned" && "bg-surface-3",
 						)}
-						style={{ height: bandHeight }}>
+						style={{ top: HEAD_HEIGHT, height: bandHeight }}>
 						<GridLines axis={axis} />
 						<NowLine axis={axis} nowMs={nowMs} />
 						<div className="sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 flex-col justify-center border-r border-b border-grid-hour bg-surface-2 px-2.5">
@@ -290,7 +312,7 @@ export function Timeline({ state, nowMs, slotWidth, selectedId, onOpen, onCreate
 								<button
 									type="button"
 									onClick={() => setIsMoreOpen(true)}
-									className="-mx-2.5 min-h-tap px-2.5 text-left text-sub font-semibold underline underline-offset-2">
+									className="-mx-2.5 min-h-tap px-2.5 text-left text-sub font-medium text-link hover-fine:underline hover-fine:underline-offset-2">
 									{t("more", { n: unassigned.hidden.length })}
 								</button>
 							)}
@@ -445,12 +467,12 @@ const LaneRow = memo(function LaneRow({
 				data-lane-label
 				className={cx(
 					// 段の下線まで覆う。覆わないと、横へ送ったときに «いま» の線が下線のすき間から点で見える
-					"sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 items-center justify-between gap-1 border-r border-b border-r-grid-hour border-b-grid bg-surface px-2.5",
+					"sticky left-0 z-3 flex h-[calc(100%+1px)] w-24 flex-wrap content-center items-center justify-between gap-x-1 border-r border-b border-r-grid-hour border-b-grid bg-surface px-2.5",
 					fit === "yes" && "outline-2 -outline-offset-2 outline-ink",
 					fit === "no" && "bg-surface-3 text-ink-3",
 				)}>
-				<span className="min-w-0 truncate font-bold">{table.name}</span>
-				<span className="shrink-0 text-sub text-ink-3">{t("party", { n: table.maxParty })}</span>
+				<span className="max-w-full truncate leading-tight font-bold">{table.name}</span>
+				<span className="shrink-0 text-sub leading-tight text-ink-3">{t("party", { n: table.maxParty })}</span>
 			</div>
 			{lane.cards.map((item) => (
 				<ReservationCard key={item.reservation.id} {...cardProps(item)} />
@@ -519,7 +541,7 @@ function NowMark({ axis, nowMs }: { axis: Axis; nowMs: number | null }) {
 	return (
 		<span
 			data-testid="now-mark"
-			className="absolute top-1 z-2 -translate-x-1/2 rounded-s bg-now px-1.5 py-0.5 text-sub leading-tight font-bold text-now-ink"
+			className="absolute bottom-0 z-2 -translate-x-1/2 rounded-t-s bg-now px-1.5 text-sub leading-[17px] font-bold text-now-ink"
 			style={{ left: LABEL_WIDTH + xOf(axis, nowMs) }}>
 			{formatMinute(Math.floor(minuteAt(axis, nowMs)))}
 		</span>
@@ -564,7 +586,7 @@ function useVisibleLanes(ref: React.RefObject<HTMLElement | null>, tops: readonl
 	return range;
 }
 
-/** 開いたときは «いま» の 1 時間前を左端に。倍率を変えたときは、左端の時刻を保つ */
+/** 開いたときは、現在の時刻の手前の正時を左端に。倍率を変えたときは、左端の時刻を保つ */
 function useStartPosition(ref: React.RefObject<HTMLElement | null>, axis: Axis, nowMs: number | null) {
 	const shown = useRef<{ zeroMs: number; slotWidth: number; startMinute: number } | null>(null);
 	useLayoutEffect(() => {
@@ -573,7 +595,8 @@ function useStartPosition(ref: React.RefObject<HTMLElement | null>, axis: Axis, 
 		const before = shown.current;
 		shown.current = { zeroMs: axis.zeroMs, slotWidth: axis.slotWidth, startMinute: axis.startMinute };
 		if (before?.zeroMs !== axis.zeroMs) {
-			element.scrollLeft = nowMs === null ? 0 : Math.max(0, xOf(axis, nowMs) - xOfMinute(axis, axis.startMinute + 60));
+			element.scrollLeft =
+				nowMs === null ? 0 : xOfMinute(axis, startMinuteFor(axis, nowMs, element.clientWidth - LABEL_WIDTH));
 			element.scrollTop = 0;
 			return;
 		}

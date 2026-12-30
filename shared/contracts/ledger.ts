@@ -10,7 +10,7 @@ import { ACTOR_KINDS, LOCK_KINDS, RESERVATION_SOURCES, type LedgerState, type Pa
 import { MAX_ALLERGY_LENGTH, ON_CONFLICT, type LedgerCommand } from "../domain/ledger/commands";
 import type { LedgerReason, LedgerWarning } from "../domain/ledger/reasons";
 import { RESERVATION_ACTIONS } from "../domain/reservationStatus";
-import { addDays } from "../domain/serviceDate";
+import { addDays, isServiceDate } from "../domain/serviceDate";
 
 const id = z.string().uuid();
 const ms = z.number().int().min(0).max(4_102_444_800_000);
@@ -21,7 +21,10 @@ const minutes = z.number().int().min(5).max(1440);
 const tableIds = z.array(id).max(50);
 const override = text(200).nullable().optional();
 const onConflict = z.enum(ON_CONFLICT).optional();
-export const serviceDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const serviceDateSchema = z
+	.string()
+	.regex(/^\d{4}-\d{2}-\d{2}$/)
+	.refine(isServiceDate, "invalid_date");
 
 const details = z.object({
 	guestId: id.nullable(),
@@ -61,7 +64,7 @@ const base = z
 	.object({ lockNo: z.number().int().min(0), values: changes.extend({ tableIds: tableIds.optional() }).optional() })
 	.optional();
 
-/** 席割りの確定後に、スタッフが確認した席の移動（#2302） */
+/** 配席の確定後に、スタッフが確認した席の移動（#2302） */
 const confirmedMoves = z.object({
 	tableIds: tableIds.min(1),
 	moves: z

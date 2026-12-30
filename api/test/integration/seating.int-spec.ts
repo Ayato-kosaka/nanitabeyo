@@ -263,7 +263,7 @@ const readPeriod = async () => {
   ]);
   return data;
 };
-it('席割りの確定前に、自動で席を移して受けた予約も、移した件数に数える（#2303）', async () => {
+it('配席の確定前に、自動で席を移して受けた予約も、移した件数に数える（#2303）', async () => {
   const [t1, t2] = store.tableIds;
   await api.db.tables.update({ where: { id: t2 }, data: { max_party: 1 } });
   const seated = await book(2, { tableIds: [t1], lockTable: false });
@@ -288,7 +288,7 @@ it('席割りの確定前に、自動で席を移して受けた予約も、移�
   expect(data.moved).toEqual(accepted);
 });
 
-describe('席割りの確定後に、確認して席を移す（#2302）', () => {
+describe('配席の確定後に、確認して席を移す（#2302）', () => {
   /** 4 名卓は T1 だけにして、2 名の予約を置く。4 名は、2 名をカウンター席へ移さないと入らない */
   let seated: string;
   let proposal: MoveProposal;
@@ -353,7 +353,7 @@ describe('席割りの確定後に、確認して席を移す（#2302）', () =>
     expect(reservations[command.id]).toBeUndefined();
   });
 
-  it('確認して登録すると、移した内容が予約の履歴と、席割りの変更の一覧に残る', async () => {
+  it('確認して登録すると、移した内容が予約の履歴と、配席の変更の一覧に残る', async () => {
     const command = request({ confirmedMoves: proposal });
     expect(await post(command)).toMatchObject({ outcome: 'applied' });
     expect(await tablesOf(command.id)).toEqual(proposal.tableIds);
@@ -374,7 +374,7 @@ describe('席割りの確定後に、確認して席を移す（#2302）', () =>
     );
   });
 
-  it('確認している間に席割りが変わったら登録せず、案を出し直す', async () => {
+  it('確認している間に配席が変わったら登録せず、案を出し直す', async () => {
     await send({
       type: 'reservation.update',
       id: seated,

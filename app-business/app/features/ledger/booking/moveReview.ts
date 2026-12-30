@@ -3,7 +3,7 @@ import type { ReservationCreate } from "@shared/domain/ledger/commands";
 import type { RefusalReason } from "../../../offline";
 
 /**
- * #2302 席割りの確定後に、ほかの予約の席を移して登録する前の確認。
+ * #2302 配席の確定後に、ほかの予約の席を移して登録する前の確認。
  *
  * 【設計】
  * - 確認を始めた時点の予約の内容（command）と案（proposal）を持ち、押したときはこの 2 つだけを送る。

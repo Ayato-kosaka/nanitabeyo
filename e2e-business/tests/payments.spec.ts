@@ -27,7 +27,7 @@ const STORE_SCREENS: readonly { name: string; path: string; see: Partial<Record<
 		see: {
 			many: "席のみの予約",
 			one: "コース予約",
-			empty: "決済・キャンセル規定はまだありません",
+			empty: "決済・キャンセル規定はありません",
 			error: "表示できませんでした",
 			offline: "インターネットに接続されていません",
 			forbidden: /権限/,
@@ -39,7 +39,7 @@ const STORE_SCREENS: readonly { name: string; path: string; see: Partial<Record<
 		see: {
 			many: "Maximiliana von Habsburg-Lothringen",
 			one: "鳴海 遥斗",
-			empty: "対応が必要な決済はありません",
+			empty: "要対応の決済はありません",
 			error: "表示できませんでした",
 		},
 	},
@@ -82,7 +82,7 @@ for (const screen of STORE_SCREENS) {
 test("規則を作る: ひな形から始め、平均客単価を入れて公開する", async ({ page }, info) => {
 	const { sent } = await openPayments(page, { kind: "empty" });
 	await page.goto(rulesPath);
-	await press(page, "席のみの予約の規則を作成");
+	await press(page, "席のみの予約の規則を作成する");
 	await inspect(page, info.project.name, "rules-sheet");
 	await press(page, "公開する");
 	await expect(page.getByText(/平均客単価を入力してください/).first()).toBeVisible();
@@ -150,17 +150,17 @@ test("異議申し立てと、支払い待ちのリンク", async ({ page }, inf
 	});
 	await page.goto(`${rulesPath}?tab=money`);
 	await press(page, /鳴海 遥斗/);
-	await expect(page.getByText("カード会社から、請求への異議申し立てが届いています")).toBeVisible();
+	await expect(page.getByText("カード会社から、請求への異議申し立てがありました")).toBeVisible();
 	await inspect(page, info.project.name, "money-dispute");
 });
 
 const ACCOUNTS: readonly { status: AccountStatus; see: string }[] = [
 	{ status: "none", see: "未開設" },
-	{ status: "pending", see: "入力が途中です" },
-	{ status: "in_review", see: "審査中です" },
+	{ status: "pending", see: "入力中" },
+	{ status: "in_review", see: "審査中" },
 	{ status: "active", see: "カード決済を利用できます" },
 	{ status: "restricted", see: "新しいカード決済を停止しています" },
-	{ status: "disconnected", see: "決済会社との接続が切れています" },
+	{ status: "disconnected", see: "決済会社との接続が解除されています" },
 ];
 for (const { status, see } of ACCOUNTS) {
 	test(`受取口座 / ${status}`, async ({ page }, info) => {
@@ -182,7 +182,7 @@ for (const state of ["live", "dark", "error", "forbidden", "read-only"] as const
 		});
 		await page.goto("/app/org/payouts");
 		const see = {
-			live: "入金の日付と金額を確認",
+			live: "入金日と金額を確認する",
 			dark: "カード決済を利用できます",
 			error: "表示できませんでした",
 			forbidden: /権限/,
@@ -196,16 +196,13 @@ for (const state of ["live", "dark", "error", "forbidden", "read-only"] as const
 test("受取口座を開き、入金のタイミングと利用する店を変える", async ({ page }, info) => {
 	const { sent } = await openPayments(page, { account: "none" });
 	await page.goto("/app/org/payouts");
-	await press(page, "受取口座を開設");
+	await press(page, "受取口座を開設する");
 	await expect(page.getByText(/決済会社の画面から戻りました/)).toBeVisible();
-	await page
-		.getByRole("radio", { name: "利用できる" })
-		.or(page.getByRole("button", { name: "利用できる" }))
-		.click();
+	await page.getByRole("radio", { name: "利用可" }).click();
 	await expect(page.getByRole("heading", { name: "カード決済を利用できます" })).toBeVisible();
 	await expect(page.getByText(/入金のタイミングが未設定です/)).toBeVisible();
 	await inspect(page, info.project.name, "account-unscheduled");
-	await press(page, "タイミングを設定");
+	await press(page, "入金のタイミングを設定する");
 	await page.getByText("毎月", { exact: true }).click();
 	await inspect(page, info.project.name, "account-schedule");
 	await press(page, "保存する");

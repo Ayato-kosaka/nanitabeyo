@@ -1,7 +1,7 @@
 import { TABLE_ENCODINGS, type ImportKind, type TableEncoding } from "@shared/domain/import";
 import { IMPORT_TARGETS, type ImportTarget } from "@shared/contracts/imports";
 import { useT } from "../../../lib/i18n";
-import { Badge, Button, Field, Notice, Section, Select } from "../../../ui";
+import { Badge, Button, Field, List, Notice, Section, Select } from "../../../ui";
 import { encodingMessages, importMessages, targetMessages } from "./messages";
 import { fieldOptions, type FileReading, type ImportColumn, type OpenedFile } from "./tasks";
 
@@ -58,7 +58,7 @@ export function ColumnsStep({
 	const headerValue = reading.headerRowNo === undefined ? "auto" : String(reading.headerRowNo ?? "none");
 	return (
 		<>
-			<div className="flex flex-col gap-3 pb-5 empty:hidden">
+			<div className="flex flex-col gap-3 empty:hidden">
 				{other && (
 					<Notice
 						tone="warn"
@@ -82,7 +82,7 @@ export function ColumnsStep({
 			</div>
 			<Section>
 				<p className="max-w-[60ch] text-body text-ink-2">{t("columnsBody")}</p>
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{columns.map((column) => {
 						const header = column.header || t("columnNo", { no: column.index + 1 });
 						return (
@@ -110,7 +110,7 @@ export function ColumnsStep({
 							</li>
 						);
 					})}
-				</ul>
+				</List>
 			</Section>
 			<Section title={t("howRead")}>
 				<div className="grid gap-4 md:max-w-[40rem] md:grid-cols-2">

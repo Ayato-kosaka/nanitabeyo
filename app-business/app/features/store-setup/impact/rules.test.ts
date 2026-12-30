@@ -47,7 +47,7 @@ describe("ネット予約の条件の変更による影響", () => {
 	});
 });
 
-describe("席割りに関わる設定の変更による影響", () => {
+describe("配席に関わる設定の変更による影響", () => {
 	const row = (shortMinutes: number | null, durationMinutes = 120) => ({
 		minParty: 1,
 		maxParty: 4,
@@ -62,7 +62,7 @@ describe("席割りに関わる設定の変更による影響", () => {
 		expect(receptionImpacts(isShort, { ...rules, durations: [row(60)] })).toEqual([{ key: "shortStayOn" }]);
 		expect(receptionImpacts(rules, { ...rules, durations: [row(null, 90)] })).toEqual([{ key: "stay" }]);
 	});
-	it("席割りの確定を早めた場合と遅くした場合の影響を分けて示す", () => {
+	it("配席の確定を早めた場合と遅くした場合の影響を分けて示す", () => {
 		expect(receptionImpacts(rules, { ...rules, freezeMinutesBeforeOpen: 240 })).toEqual([{ key: "freezeEarlier" }]);
 		expect(receptionImpacts(rules, { ...rules, freezeMinutesBeforeOpen: 0 })).toEqual([{ key: "freezeLater" }]);
 	});

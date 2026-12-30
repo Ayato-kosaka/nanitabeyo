@@ -285,7 +285,7 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	}),
 	"organization.closed": (p) => ({
 		title: "解約の手続きが完了しました",
-		body: `${by(p.actorName)}手続きしました。${CLOSING_GRACE_DAYS} 日以内は、データの書き出しと利用の再開ができます。`,
+		body: `${by(p.actorName)}手続きしました。${CLOSING_GRACE_DAYS}日以内は、データのダウンロードと利用の再開ができます。`,
 	}),
 	"organization.restored": (p) => ({ title: "利用を再開しました", body: `${by(p.actorName)}再開しました。` }),
 	"security.updated": (p) => ({
@@ -294,8 +294,8 @@ const AUDIT_TEXTS: Readonly<Record<string, (params: AlertParams) => AlertText>> 
 	}),
 };
 const exported = (p: AlertParams): AlertText => ({
-	title: "データが書き出されました",
-	body: `${by(p.actorName)}ファイルに書き出しました。`,
+	title: "データがダウンロードされました",
+	body: `${by(p.actorName)}ダウンロードしました。`,
 });
 
 /** 会社とログインの通知の文。画面の一覧とメールで同じものを使う */

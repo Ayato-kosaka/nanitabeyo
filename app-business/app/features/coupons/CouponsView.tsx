@@ -5,19 +5,20 @@ import { useSearchParams } from "react-router";
 import { useT } from "../../lib/i18n";
 import {
 	Badge,
+	type BadgeTone,
 	Button,
 	EmptyState,
 	ErrorState,
 	IconButton,
 	LinkButton,
+	List,
 	Menu,
+	type MenuItem,
 	Notice,
 	Page,
 	showToast,
 	SkeletonRows,
 	Tabs,
-	type BadgeTone,
-	type MenuItem,
 } from "../../ui";
 import { useStoreLink } from "../analytics/format";
 import { CouponSheet } from "./CouponSheet";
@@ -45,9 +46,7 @@ export function CouponsView() {
 	const write = useCouponWrite();
 	const [opened, setOpened] = useState<Opened | null>(null);
 	const createButton = list && (
-		<Button variant="primary" onClick={() => setOpened({ coupon: null, draft: newDraft(list.today) })}>
-			{t("create")}
-		</Button>
+		<Button onClick={() => setOpened({ coupon: null, draft: newDraft(list.today) })}>{t("create")}</Button>
 	);
 	const verify = link("verify");
 	const reception = link("settings/reception");
@@ -60,7 +59,7 @@ export function CouponsView() {
 			) : list.coupons.length === 0 ? (
 				<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={createButton} />
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-4">
+				<div className="flex flex-col gap-4">
 					{!list.isShownToGuests ? (
 						<Notice
 							tone="warn"
@@ -89,7 +88,7 @@ export function CouponsView() {
 						{tab === "uses" ? (
 							<CouponUsesList />
 						) : (
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{list.coupons.map((coupon) => (
 									<CouponRow
 										key={coupon.id}
@@ -99,7 +98,7 @@ export function CouponsView() {
 										onCopy={() => setOpened({ coupon: null, draft: copyOf(coupon, list.today) })}
 									/>
 								))}
-							</ul>
+							</List>
 						)}
 					</Tabs>
 				</div>

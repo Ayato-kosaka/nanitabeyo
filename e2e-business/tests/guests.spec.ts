@@ -4,7 +4,7 @@ import { GUEST_ID, LONG_NAME, openGuests, type GuestKind } from "../support/gues
 import { STORE_ID } from "../support/store";
 import { expect, NETWORK_NOISE, test } from "../support/test";
 
-/** 顧客・受付箱・お客様への通知文・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
+/** 顧客・受付管理・お客様への通知文・連携の画面。状態ごとに開いて、はみ出し・押す大きさ・読み上げを見る */
 const isShooting = !!process.env.SHOTS;
 const root = `/app/${STORE_ID}`;
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();
@@ -22,7 +22,7 @@ async function inspect(page: Page, project: string, shot: string) {
 }
 
 type State = GuestKind | "error" | "offline" | "forbidden";
-const ERROR = "システムの障害です";
+const ERROR = "システムの障害のため";
 const OFFLINE = "インターネットに接続されていません";
 const FORBIDDEN = /権限/;
 const SCREENS: readonly { name: string; path: string; see: Partial<Record<State, string | RegExp>> }[] = [
@@ -31,8 +31,8 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		path: "/inbox",
 		see: {
 			many: "承認待ちの予約",
-			one: "新着",
-			empty: "未対応のものはありません",
+			one: "新しい予約",
+			empty: "要対応の項目はありません",
 			error: ERROR,
 			offline: /オフラインです/,
 			forbidden: FORBIDDEN,
@@ -44,7 +44,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 		see: {
 			many: LONG_NAME,
 			one: "鈴木 花",
-			empty: "顧客はまだ登録されていません",
+			empty: "登録済みの顧客はありません",
 			error: ERROR,
 			offline: OFFLINE,
 			forbidden: FORBIDDEN,
@@ -53,15 +53,15 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "guests-duplicate",
 		path: "/guests?filter=duplicate",
-		see: { many: "同じ方の可能性が高い", empty: "重複の可能性がある顧客はいません", error: ERROR },
+		see: { many: "同じ方の可能性が高い", empty: "重複の可能性がある顧客はありません", error: ERROR },
 	},
 	{
 		name: "guest-detail",
 		path: `/guests/${GUEST_ID}`,
 		see: {
 			many: "同じ方の可能性がある顧客",
-			one: "予約の記録はありません",
-			empty: "この顧客は見つかりません",
+			one: "来店履歴と予約はありません",
+			empty: "該当する顧客はありません",
 			error: ERROR,
 			forbidden: FORBIDDEN,
 		},
@@ -79,7 +79,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "messages-broadcast",
 		path: "/settings/messages?show=broadcast",
-		see: { many: "タグ「記念日」", empty: "下書きはありません" },
+		see: { many: "顧客タグ「記念日」", empty: "下書きはありません" },
 	},
 	{
 		name: "messages-broadcast-draft",
@@ -131,18 +131,18 @@ for (const screen of SCREENS) {
 	}
 }
 
-test("顧客を追加する: 名前が空なら止め、番号は国番号つきで送る", async ({ page }, info) => {
+test("顧客を登録する: 名前が空なら止め、番号は国番号つきで送る", async ({ page }, info) => {
 	const { sent } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/guests`);
-	await press(page, "顧客を追加する");
+	await press(page, "顧客を登録する");
 	await press(page, "保存する");
 	await expect(page.getByText("お名前を入力してください")).toBeVisible();
-	await page.getByLabel("お名前").fill("見本 太郎");
-	await page.getByLabel("電話番号").fill("090-0000-0001");
+	await page.getByRole("dialog").getByLabel("お名前").fill("見本 太郎");
+	await page.getByLabel(/^電話番号/).fill("090-0000-0001");
 	await press(page, "えび");
 	await inspect(page, info.project.name, "guests-add");
 	await press(page, "保存する");
-	await expect(page.getByText("見本 太郎 様を追加しました")).toHaveCount(0);
+	await expect(page.getByText("見本 太郎 様を登録しました")).toHaveCount(0);
 	await expect
 		.poll(() => sent.at(-1))
 		.toMatchObject({
@@ -163,12 +163,12 @@ test("顧客を編集する: 連絡先は表示した人だけが変えられ、
 	});
 	await page.goto(`${root}/guests/${GUEST_ID}`);
 	await press(page, "編集する");
-	await expect(page.getByLabel("電話番号")).toHaveCount(0);
+	await expect(page.getByLabel(/^電話番号/)).toHaveCount(0);
 	await page.getByRole("dialog").getByRole("button", { name: "連絡先を編集する" }).click();
-	await expect(page.getByLabel("電話番号")).toHaveValue("090-0000-4001");
-	await page.getByLabel("申し送り").fill("静かな席を希望");
+	await expect(page.getByLabel(/^電話番号/)).toHaveValue("090-0000-4001");
+	await page.getByLabel("顧客メモ").fill("静かな席を希望");
 	await press(page, "保存する");
-	await expect(page.getByText("ほかのスタッフが先に変更しました")).toBeVisible();
+	await expect(page.getByText("ほかの担当者が先に変更しました")).toBeVisible();
 	// 触っていない項目は送らない
 	expect(sent.at(-1)).toMatchObject({ body: { lockNo: 1, note: "静かな席を希望" } });
 	expect(Object.keys(sent.at(-1)!.body as object)).toEqual(["lockNo", "note"]);
@@ -184,7 +184,7 @@ test("統合・受付の停止・個人情報の削除は、内容を確かめ�
 	await expect.poll(() => sent.at(-1)?.path).toBe(`/guests/${GUEST_ID}/merge`);
 
 	await openMore(page);
-	await page.getByRole("menuitem", { name: "受付を停止する" }).click();
+	await page.getByRole("menuitem", { name: "予約の受付を停止する" }).click();
 	await press(page, "停止する");
 	await expect(page.getByText("理由を入力してください")).toBeVisible();
 	await inspect(page, info.project.name, "guest-block");
@@ -195,7 +195,7 @@ test("統合・受付の停止・個人情報の削除は、内容を確かめ�
 	await openMore(page);
 	await page.getByRole("menuitem", { name: "個人情報を削除する" }).click();
 	await press(page, "削除する");
-	await expect(page.getByText("名前が一致しません")).toBeVisible();
+	await expect(page.getByText("お名前が一致しません。表示されているお名前を入力してください。")).toBeVisible();
 	await inspect(page, info.project.name, "guest-erase");
 });
 
@@ -205,7 +205,7 @@ test("文面を編集する: 必須の項目を消すと保存できず、プレ
 	const body = page.getByLabel("本文");
 	await body.fill("ご来店をお待ちしております。");
 	await press(page, /保存/);
-	await expect(page.getByText("「確認ページ」は必須です。差し込み項目から追加してください")).toBeVisible();
+	await expect(page.getByText("「確認ページ」は必須です。差し込み項目から追加してください。")).toBeVisible();
 	await inspect(page, info.project.name, "messages-problem");
 	await page.getByRole("group", { name: "差し込み項目" }).getByRole("button", { name: "確認ページ" }).click();
 	await press(page, /保存/);
@@ -323,7 +323,7 @@ test("お試しのグルメサイト: 予約を登録すると、内容がその
 	await expect(page.getByText("グルメサイトから予約を受信しました")).toBeVisible();
 });
 
-test("受付箱: 本日以外の予約の通知も、予約を開かずに確認済みにできる", async ({ page }) => {
+test("受付管理: 本日以外の予約の通知も、予約を開かずに確認済みにできる", async ({ page }) => {
 	const { store } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/inbox`);
 	const seenButton = page.getByRole("button", { name: "確認済みにする", exact: true });
@@ -332,7 +332,7 @@ test("受付箱: 本日以外の予約の通知も、予約を開かずに確認
 	await expect(page.getByText("台帳を読み込んでいます")).toHaveCount(0);
 });
 
-test("受付箱: 承認待ちには答えるボタンが出て、新着はまとめて確認済みにできる", async ({ page }, info) => {
+test("受付管理: 承認待ちには答えるボタンが出て、新着はまとめて確認済みにできる", async ({ page }, info) => {
 	const { store } = await openGuests(page, { kind: "many" });
 	await page.goto(`${root}/inbox`);
 	await expect(page.getByRole("button", { name: "承認する" })).toHaveCount(1);
@@ -355,7 +355,7 @@ test("重複の可能性: 選んだ人を、来店の多い人へ順に統合す
 	await inspect(page, info.project.name, "guests-duplicate-confirm");
 	await page.getByRole("alertdialog").getByRole("button", { name: "統合する" }).click();
 	await expect.poll(() => sent.at(-1)).toMatchObject({ method: "POST", path: `/guests/${GUEST_ID}/merge` });
-	await expect(page.getByText("2人を 清水 由美 様に統合しました")).toBeVisible();
+	await expect(page.getByText("2名を 清水 由美 様に統合しました")).toBeVisible();
 });
 
 test("削除の依頼とお知らせの停止を、申し出の方法と一緒に記録する", async ({ page }, info) => {
@@ -365,7 +365,7 @@ test("削除の依頼とお知らせの停止を、申し出の方法と一緒�
 	await page.getByRole("menuitem", { name: "削除の依頼を受け付ける" }).click();
 	await inspect(page, info.project.name, "guest-erase-request");
 	await page.getByRole("radio", { name: "メール" }).click();
-	await press(page, "受け付ける");
+	await press(page, "依頼を登録する");
 	await expect
 		.poll(() => sent.at(-1))
 		.toMatchObject({ method: "PUT", path: `/guests/${GUEST_ID}/erase-request`, body: { via: "email" } });

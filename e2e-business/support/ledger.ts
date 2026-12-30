@@ -34,13 +34,15 @@ export class Ledger {
 
 	async create(guest: { name: string; phone?: string; party?: number }): Promise<void> {
 		// スマホでは下の移動の真ん中、ほかは台帳の右上
-		const add = this.page.getByRole(this.isPhone ? "link" : "button", { name: "予約を登録する" });
+		const add = this.isPhone
+			? this.page.getByRole("link", { name: "予約登録" })
+			: this.page.getByRole("button", { name: "予約を登録する" });
 		await add.first().click();
-		const form = this.page.getByRole("dialog", { name: "予約を登録する" });
+		const form = this.page.getByRole("dialog", { name: "予約の登録" });
 		await form.getByLabel("お名前").fill(guest.name);
-		if (guest.phone) await form.getByLabel("電話番号").fill(guest.phone);
+		if (guest.phone) await form.getByLabel(/^電話番号/).fill(guest.phone);
 		if (guest.party) await form.getByRole("button", { name: `${guest.party}名`, exact: true }).click();
-		await form.getByRole("button", { name: /^(予約を登録する|仮受付で登録する|折り返しで受け付ける)$/ }).click();
+		await form.getByRole("button", { name: /^(予約を登録する|仮予約で登録する|折り返し連絡として登録する)$/ }).click();
 		await expect(form).toBeHidden();
 		await expect(this.card(guest.name)).toBeVisible();
 	}
@@ -91,10 +93,10 @@ export class Ledger {
 			const card = this.timeline.locator(`[data-card="${ids[0]}"]`);
 			await card.click();
 			await this.panel.getByRole("button", { name: "その他" }).click();
-			await this.page.getByRole("menuitem", { name: "取り消す" }).click();
+			await this.page.getByRole("menuitem", { name: "予約をキャンセルする" }).click();
 			await this.page
-				.getByRole("dialog", { name: /取り消/ })
-				.getByRole("button", { name: "取り消す" })
+				.getByRole("dialog", { name: /キャンセルしますか/ })
+				.getByRole("button", { name: "予約をキャンセルする" })
 				.click();
 			// 画面の外の卓の札は描かれないので、札の数では確かめられない
 			await expect(this.page.getByTestId("panel-status")).toHaveText("取消");
@@ -104,7 +106,7 @@ export class Ledger {
 	}
 	async changeTable(name: string, table: string): Promise<void> {
 		await this.press(name, "卓を変更する");
-		const picker = this.page.getByRole("dialog", { name: /卓を選択/ });
+		const picker = this.page.getByRole("dialog", { name: /卓の選択/ });
 		await picker.getByRole("button", { name: new RegExp(`^${table}\\s`) }).click();
 		await expect(picker).toBeHidden();
 	}

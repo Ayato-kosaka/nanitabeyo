@@ -6,6 +6,7 @@ import { useT } from "../lib/i18n";
 import { trackActionBar } from "./actionBar";
 import { Button, IconButton } from "./Button";
 import { uiMessages } from "./messages";
+import { SurfaceContext } from "./surface";
 
 /**
  * 開いたら面そのものに合わせ、閉じたら押した所へ戻す。
@@ -85,7 +86,9 @@ export function Sheet({
 							</IconButton>
 						</RadixDialog.Close>
 					</header>
-					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
+					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+						<SurfaceContext value="plain">{children}</SurfaceContext>
+					</div>
 					{footer && (
 						<footer
 							ref={trackActionBar}
@@ -146,7 +149,9 @@ export function Dialog({
 							</IconButton>
 						</RadixDialog.Close>
 					</div>
-					<div className={panelBody}>{children}</div>
+					<div className={panelBody}>
+						<SurfaceContext value="plain">{children}</SurfaceContext>
+					</div>
 					{footer && <div className={panelFoot}>{footer}</div>}
 				</RadixDialog.Content>
 			</RadixDialog.Portal>

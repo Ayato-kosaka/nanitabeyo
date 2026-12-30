@@ -54,7 +54,7 @@ export function BulkBar({
 		<ActionBar
 			role="region"
 			aria-label={t("selected", { n: items.length })}
-			className="flex-col gap-2 xl:flex-row xl:items-center">
+			className="flex-col items-stretch gap-2 xl:flex-row xl:items-center">
 			<div className="flex items-center gap-1 xl:mr-auto">
 				<p aria-live="polite" className="text-body font-semibold whitespace-nowrap">
 					{t("selected", { n: items.length })}

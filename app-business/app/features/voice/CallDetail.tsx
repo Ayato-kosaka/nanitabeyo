@@ -52,8 +52,8 @@ function Loaded({ call }: { call: VoiceCall }) {
 				: t("hiddenCaller");
 	const seconds = call.endedMs === null ? null : Math.max(1, Math.round((call.endedMs - call.startedMs) / 1000));
 	return (
-		<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
-			<div className="lg:order-2">
+		<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+			<div className="flex min-w-0 flex-col gap-5 lg:order-2">
 				<Section>
 					<Facts
 						items={[

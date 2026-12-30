@@ -542,7 +542,7 @@ const plausibleMs = (occurredMs: number | undefined, nowMs: number): number =>
     ? nowMs
     : occurredMs;
 
-/** 席割りの確定後の、席の移動の案を出しうる操作か（#2302）。それ以外のスタッフの操作では、端末の接続を調べない */
+/** 配席の確定後の、席の移動の案を出しうる操作か（#2302）。それ以外のスタッフの操作では、端末の接続を調べない */
 const mayAskToMove = (command: LedgerCommand, state: LedgerState): boolean =>
   state.day?.state === 'frozen' &&
   (command.type === 'reservation.create' || command.type === 'waitlist.book');

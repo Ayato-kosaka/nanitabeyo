@@ -571,7 +571,7 @@ describe('ネット受付の規則', () => {
     expect(overlapped.status).toBe(400);
   });
 
-  it('短い滞在時間の案内は初期値では無効で、席割りを確定する時刻は保存した値で動く（#2298）', async () => {
+  it('短い滞在時間の案内は初期値では無効で、配席を確定する時刻は保存した値で動く（#2298）', async () => {
     const store = await createTestStore(api);
     const { call } = store.manager;
     const { data: rules } = await call<StoreReception>(
@@ -624,7 +624,7 @@ describe('ネット受付の規則', () => {
       expect([reply.status, reply.code]).toEqual([400, 'VALIDATION_ERROR']);
     }
 
-    // 開店の 1 日前になった分に、まだ来ていない翌日の席割りを確定する。その前の分では確定しない
+    // 開店の 1 日前になった分に、まだ来ていない翌日の配席を確定する。その前の分では確定しない
     const clock = api.get(LedgerClock);
     const dayBefore = store.at(17, 0) - 1440 * 60_000;
     await clock.runAll(dayBefore - 60_000);

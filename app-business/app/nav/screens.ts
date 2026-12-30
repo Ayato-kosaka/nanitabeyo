@@ -10,19 +10,6 @@
 import type { BusinessPermission } from "@shared/domain/permissions";
 import { ADS_FEATURE } from "@shared/domain/ads/feature";
 import { VOICE_FEATURE } from "@shared/domain/voice/feature";
-import {
-	BarChart3,
-	Building2,
-	CalendarRange,
-	Home,
-	Inbox,
-	Megaphone,
-	Settings,
-	Store,
-	Users,
-	UtensilsCrossed,
-	type LucideIcon,
-} from "lucide-react";
 import { navMessages } from "./messages";
 
 type NavKey = keyof (typeof navMessages)["ja"];
@@ -39,13 +26,15 @@ export type SectionKey =
 	| "settings"
 	| "org";
 
-/** 左の移動の 1 つ */
+/** 左の移動の区分。見出しの文字は navMessages の `group_*` */
+export type SectionGroup = "daily" | "shop" | "numbers" | "setup";
+
+/** 左の移動の 1 つ。アイコンは NavIcon.tsx */
 export type Section = {
 	key: SectionKey;
 	label: NavKey;
-	icon: LucideIcon;
-	/** 左の移動の区切り。同じ group が続く間はひとまとまり */
-	group: "daily" | "shop" | "numbers" | "setup";
+	/** 左の移動の区分。同じ group が続く間はひとまとまり */
+	group: SectionGroup;
 	/** スマホの下の移動に出す（最大 4 つ。残りは «その他»） */
 	isOnPhoneBar?: boolean;
 };
@@ -71,16 +60,16 @@ export type Screen = {
 };
 
 export const SECTIONS: readonly Section[] = [
-	{ key: "home", label: "home", icon: Home, group: "daily", isOnPhoneBar: true },
-	{ key: "ledger", label: "ledger", icon: CalendarRange, group: "daily", isOnPhoneBar: true },
-	{ key: "inbox", label: "inbox", icon: Inbox, group: "daily", isOnPhoneBar: true },
-	{ key: "guests", label: "guests", icon: Users, group: "daily" },
-	{ key: "shop", label: "shop", icon: Store, group: "shop" },
-	{ key: "menus", label: "menus", icon: UtensilsCrossed, group: "shop" },
-	{ key: "insights", label: "insights", icon: BarChart3, group: "numbers" },
-	{ key: "promotion", label: "promotion", icon: Megaphone, group: "numbers" },
-	{ key: "settings", label: "settings", icon: Settings, group: "setup" },
-	{ key: "org", label: "org", icon: Building2, group: "setup" },
+	{ key: "home", label: "home", group: "daily", isOnPhoneBar: true },
+	{ key: "ledger", label: "ledger", group: "daily", isOnPhoneBar: true },
+	{ key: "inbox", label: "inbox", group: "daily", isOnPhoneBar: true },
+	{ key: "guests", label: "guests", group: "daily" },
+	{ key: "shop", label: "shop", group: "shop" },
+	{ key: "menus", label: "menus", group: "shop" },
+	{ key: "promotion", label: "promotion", group: "shop" },
+	{ key: "insights", label: "insights", group: "numbers" },
+	{ key: "settings", label: "settings", group: "setup" },
+	{ key: "org", label: "org", group: "setup" },
 ];
 
 const daily = { scope: "store", worksOffline: true, isOnSharedDevice: true } as const;
@@ -215,7 +204,6 @@ export const SCREENS: readonly Screen[] = [
 
 	// 数字
 	{ ...store, path: "analytics", section: "insights", label: "analytics", permission: "analytics:read" },
-	{ ...store, path: "analytics/discovery", section: "insights", label: "discovery", permission: "analytics:read" },
 	{
 		...store,
 		path: "analytics/reservations",
@@ -223,8 +211,17 @@ export const SCREENS: readonly Screen[] = [
 		label: "reservationStats",
 		permission: "analytics:read",
 	},
+	{ ...store, path: "analytics/discovery", section: "insights", label: "discovery", permission: "analytics:read" },
 	{ ...store, path: "reports/day", section: "insights", label: "dayReport", permission: "analytics:read" },
-	{ ...store, path: "exports", section: "insights", label: "exports", permission: "analytics:read" },
+	// 予約の分析・掲載実績の «ダウンロードする» から開く
+	{
+		...store,
+		path: "exports",
+		section: "insights",
+		label: "exports",
+		permission: "analytics:read",
+		isHiddenFromTabs: true,
+	},
 	{ ...store, path: "ads", section: "promotion", label: "ads", permission: "ads:write", feature: ADS_FEATURE },
 	{ ...store, path: "coupons", section: "promotion", label: "coupons", permission: "coupon:write" },
 	{
@@ -307,9 +304,12 @@ const PATTERNS = SCREENS.map((screen) => ({
 }));
 
 /** `/app/<店>/guests/123` や `/app/org/members` から画面を引く。決まった道を、ID の入る道より先に当てる */
+/** 店舗にも会社にも属さない画面（個人設定・通知・ヘルプ・利用開始）。店舗の id と取り違えない */
+const PERSONAL = new Set(["me", "help", "notifications", "start"]);
+
 export function findScreen(pathname: string): Screen | null {
 	const [, app, head, ...rest] = pathname.replace(/\/+$/, "").split("/");
-	if (app !== "app" || !head) return null;
+	if (app !== "app" || !head || PERSONAL.has(head)) return null;
 	const scope = head === "org" ? "org" : "store";
 	const path = rest.join("/");
 	const matches = PATTERNS.filter(({ screen, pattern }) => screen.scope === scope && pattern.test(path));

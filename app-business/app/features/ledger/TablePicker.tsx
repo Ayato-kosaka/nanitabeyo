@@ -5,13 +5,13 @@ import { useMemo, useState } from "react";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
 import { useLedger, useReasonText } from "../../offline";
-import { Button, ChipGroup, Dialog } from "../../ui";
+import { Button, ChipGroup, CHOSEN, Dialog } from "../../ui";
 import { ledgerMessages } from "./messages";
 import { tableNames, tableSetFor } from "./tableSet";
 import { useGuestLabel } from "./useGuestLabel";
 import { withOverride } from "./useLedgerActions";
 
-/** 予約の時刻以外で卓を選択するとき（お通しなど）の、使用する時間と、卓を決めたあとに送る操作 */
+/** 予約の時刻以外で卓を選択するとき（着席など）の、使用する時間と、卓を決めたあとに送る操作 */
 export type TablePlan = {
 	range: { startMs: number; endMs: number };
 	commandFor: (tableIds: readonly string[]) => LedgerCommand;
@@ -116,7 +116,7 @@ function OneTable({ state, reservation, plan, onPick }: ChoicesProps) {
 				const key = [...tableIds].sort().join("|");
 				if (seen.has(key)) return [];
 				seen.add(key);
-				// お通しするときは、予約の卓も選択の対象になる
+				// 着席のときは、予約の卓も選択の対象になる
 				const isCurrent = !plan && key === [...current].sort().join("|");
 				const command = commandFor(tableIds);
 				const result = ledger.preview(command, state.serviceDate);
@@ -212,7 +212,7 @@ function ManyTables({ state, reservation, plan, onPick }: ChoicesProps) {
 									onClick={() => setPicked((ids) => (isOn ? ids.filter((id) => id !== table.id) : [...ids, table.id]))}
 									className={cx(
 										"flex min-h-14 w-full flex-col items-center justify-center rounded-m border px-1",
-										isOn ? "border-ink bg-ink text-canvas" : "border-line-input hover-fine:bg-surface-2",
+										isOn ? CHOSEN : "border-line-input hover-fine:bg-surface-2",
 									)}>
 									<span className="font-bold [overflow-wrap:anywhere]">{table.name}</span>
 									<span className={cx("text-sub", !isOn && "text-ink-3")}>{t("seats", { n: table.maxParty })}</span>

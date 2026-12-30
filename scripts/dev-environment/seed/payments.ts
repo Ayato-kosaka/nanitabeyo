@@ -74,18 +74,18 @@ function policiesOf(shop: Shop): SeedPolicy[] {
 			),
 			rule("コースの予約", { target: "course" }, guarantee),
 			rule(
-				"席だけの予約（4 名から）",
+				"席だけの予約（4名から）",
 				{ target: "seat", minParty: 4 },
 				{
 					...base,
 					...POLICY_DEFAULTS.seat,
 					kind: "card_guarantee",
 					averageSpendMinor: shop.budget.dinner,
-					basisNote: "直近 3 か月の夜の平均",
+					basisNote: "直近3か月の夜の平均",
 				},
 			),
 		],
-		hall: () => [rule("10 名からの宴会", { target: "course", minParty: 10 }, guarantee)],
+		hall: () => [rule("10名からの宴会", { target: "course", minParty: 10 }, guarantee)],
 	} satisfies Record<Shop["key"], () => Omit<SeedPolicy, "priority">[]>;
 	return rules[shop.key]().map((item, priority) => ({ ...item, priority }));
 }

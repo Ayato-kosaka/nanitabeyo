@@ -61,8 +61,8 @@ export async function writeStorePage(tx: Tx, shop: Shop, nowMs: number): Promise
 				title: "年末年始の営業時間",
 				body:
 					shop.key === "hall"
-						? "年末年始も休まず、11 時から 23 時まで営業します。"
-						: "12 月 31 日から 1 月 2 日までお休みです。年始は 1 月 3 日から営業します。",
+						? "年末年始も休まず、11時から23時まで営業します。"
+						: "12月31日から1月2日までお休みです。年始は1月3日から営業します。",
 			},
 			{ title: "新しいメニューを始めました", body: "冬の鍋と、あたたかい飲み物を足しました。" },
 		].map((news, index) => ({
@@ -86,10 +86,11 @@ export type MenuMedia = readonly {
 	sort_order: number;
 	linked_by: string;
 	category_id: string;
+	thumbnail_path: string | null;
 }[];
 export const readMenuMedia = (tx: Tx, storeIds: readonly string[]): Promise<MenuMedia> =>
 	tx.$queryRaw<MenuMedia>`
-		SELECT link.menu_item_id, link.dish_media_id, link.kind, link.sort_order, link.linked_by, dish.category_id
+		SELECT link.menu_item_id, link.dish_media_id, link.kind, link.sort_order, link.linked_by, dish.category_id, media.thumbnail_path
 		FROM restaurant_menu_item_media link
 		JOIN restaurant_menu_items item ON item.id = link.menu_item_id AND item.owner_store_id = ANY(${storeIds}::uuid[])
 		JOIN dish_media media ON media.id = link.dish_media_id AND media.deleted_at IS NULL
@@ -167,7 +168,7 @@ export async function writeMenus(
 		),
 	});
 	await tx.restaurant_menu_item_media.createMany({
-		data: media.filter((link) => written.has(link.menu_item_id)).map(({ category_id: _category, ...link }) => link),
+		data: media.filter((link) => written.has(link.menu_item_id)).map(({ category_id: _category, thumbnail_path: _thumbnail, ...link }) => link),
 	});
 	return uncategorized;
 }

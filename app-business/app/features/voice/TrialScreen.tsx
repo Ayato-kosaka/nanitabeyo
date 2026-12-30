@@ -141,7 +141,7 @@ function Trial({ setup }: { setup: VoiceTrialSetup }) {
 		);
 	}
 	return (
-		<div className="grid grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] items-start gap-8">
+		<div className="grid grid-cols-[minmax(320px,2fr)_minmax(0,3fr)] items-start gap-x-4 gap-y-5">
 			{talk}
 			{result}
 		</div>

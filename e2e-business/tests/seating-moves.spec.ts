@@ -7,7 +7,7 @@ import { after, contestedLedger, movableLedger, namesOf, slotAt, type Movable } 
 import { openStore, type FakeStore } from "../support/store";
 import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 
-/** #2302 席割りの確定後に、席を移して受ける予約と、#2303 お断りの記録 */
+/** #2302 配席の確定後に、席を移して受ける予約と、#2303 お断りの記録 */
 const isShooting = !!process.env.SHOTS;
 const shoot = async (page: Page, shot: string) => {
 	await page.evaluate(() => document.fonts.ready);
@@ -117,7 +117,7 @@ test("席を移せば入る時刻を区別して示し、移す予約と前後�
 	expect(created).toMatchObject({ confirmedMoves: { tableIds: found.proposal.tableIds } });
 	expect(seatsOf(store, move.reservationId)).toEqual(move.to);
 
-	// 移した予約は、席割りの確認の変更点に出て、印刷し直せる
+	// 移した予約は、配席の確認の変更点に出て、印刷し直せる
 	await page.goto(`${store.root}/seating`);
 	const changes = page.getByTestId("seating-changes").getByRole("listitem");
 	const moved = changes.filter({ hasText: nameOf(found, move.reservationId) });
@@ -134,7 +134,7 @@ test("席を移せば入る時刻を区別して示し、移す予約と前後�
 	await inspect(page, "changes");
 });
 
-test("確認した後に席割りが変わっていたら、新しい案を示し、確認し直してから登録する", async ({ page }) => {
+test("確認した後に配席が変わっていたら、新しい案を示し、確認し直してから登録する", async ({ page }) => {
 	const found = changeable();
 	const store = await openStore(page, { ledger: found.state });
 	const form = await openForm(page, store, found);
@@ -150,7 +150,7 @@ test("確認した後に席割りが変わっていたら、新しい案を示�
 		store.apply(lockOf(found));
 	};
 	await review.getByRole("button", { name: "席を移して登録する" }).click();
-	await expect(review.getByRole("alert")).toContainText("席割りが変わったため、移す予約を更新しました");
+	await expect(review.getByRole("alert")).toContainText("配席が変わったため、移す予約を更新しました");
 	await expect(rowsIn(review).filter({ hasText: before })).toHaveCount(0);
 	expect(store.state.reservations[creates(store)[0]!.id]).toBeUndefined();
 	await inspect(page, "review-updated");
@@ -364,8 +364,8 @@ test("高さの低い画面でも、確認画面の操作のボタンがすべ�
 			await expect(review.getByRole("button", { name: label })).toBeInViewport({ ratio: 1 });
 		}
 		// 本文は中でスクロールして最後まで読める
-		await review.getByText("登録後は、「席割り」の変更点に表示します").scrollIntoViewIfNeeded();
-		await expect(review.getByText("登録後は、「席割り」の変更点に表示します")).toBeInViewport({ ratio: 1 });
+		await review.getByText("登録後は、「配席」の変更点に表示します").scrollIntoViewIfNeeded();
+		await expect(review.getByText("登録後は、「配席」の変更点に表示します")).toBeInViewport({ ratio: 1 });
 		await inspect(page, `review-${name}`);
 	}
 });
@@ -513,7 +513,7 @@ test("閲覧のみの利用者には、お断りの記録を取り消すボタ�
 	await expect(sheet.getByRole("listitem").getByRole("button")).toHaveCount(0);
 });
 
-test("前の席割りに戻せない予約では、重なる予約を開いて変更できる（#2302）", async ({ page }) => {
+test("前の配席に戻せない予約では、重なる予約を開いて変更できる（#2302）", async ({ page }) => {
 	const found = changeable();
 	const store = await openStore(page, { ledger: found.state });
 	const form = await openForm(page, store, found);
@@ -523,17 +523,17 @@ test("前の席割りに戻せない予約では、重なる予約を開いて�
 	await expect(form).toBeHidden();
 	await page.goto(`${store.root}/seating`);
 	const moved = nameOf(found, found.proposal.moves[0]!.reservationId);
-	await page.getByRole("button", { name: `${moved} 様 を前の席割りに戻す` }).click({ timeout: 20_000 });
-	const toast = page.getByTestId("toast").filter({ hasText: "前の席割りに戻せませんでした" });
+	await page.getByRole("button", { name: `${moved} 様 を前の配席に戻す` }).click({ timeout: 20_000 });
+	const toast = page.getByTestId("toast").filter({ hasText: "前の配席に戻せませんでした" });
 	await expect(toast).toContainText("久遠寺 透子様");
 	await inspect(page, "revert-taken");
 	await toast.getByRole("button", { name: "重なる予約を開く" }).click();
 	await expect(page).toHaveURL(new RegExp(`/reservations/${creates(store)[0]!.id}`));
 });
 
-test("見本の台帳でも、席割りの確定・席を移す登録・お断りの記録を試せる", async ({ page }) => {
+test("見本の台帳でも、配席の確定・席を移す登録・お断りの記録を試せる", async ({ page }) => {
 	await page.goto("/app/demo/seating");
-	await page.getByRole("button", { name: "この席割りで確定する" }).click({ timeout: 20_000 });
+	await page.getByRole("button", { name: "この配席で確定する" }).click({ timeout: 20_000 });
 	const ask = page.getByRole("alertdialog");
 	if (await ask.isVisible().catch(() => false)) await ask.getByRole("button", { name: "残したまま確定する" }).click();
 	await expect(page.getByText("確認後に変更された予約はありません")).toBeVisible();
@@ -581,7 +581,7 @@ test("日報と予約の分析に、お断りした組数と席を移して受�
 	const figure = (label: string) => page.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) });
 	await expect(figure("満席によるお断り")).toContainText("6組");
 	await expect(figure("席を移して受けた予約")).toContainText("4組");
-	await expect(figure("席を移して受けた予約")).toContainText("このうち 1組は、席割りの確定後にスタッフが確認して");
+	await expect(figure("席を移して受けた予約")).toContainText("このうち 1組は、配席の確定後にスタッフが確認して");
 	await inspect(page, "day-report");
 	// 項目を足しても、A4 用紙 1 枚に収まる
 	await page.evaluate(() => dispatchEvent(new Event("beforeprint")));

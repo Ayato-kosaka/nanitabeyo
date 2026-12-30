@@ -1,0 +1,77 @@
+/**
+ * #2242 対応が不要になった受付管理の項目を、台帳の操作と同時に閉じる。
+ *
+ * 【設計】
+ * - 要対応の件数は、画面（app-business の attentionOf）と API（attention-count.ts）が、どちらも未対応の項目から数える。
+ *   原因が解消した項目を操作ごとに閉じる処理を書くと、閉じ忘れた操作（退店など）の後に件数が残る。
+ *   そのため «まだ対応が必要か» を操作の後の台帳からここで 1 回だけ判定し、すべての操作に適用する。
+ * - 閉じた記録は操作と同じまとまり（batch）に入る。操作を元に戻すと、項目も未対応に戻る。
+ * - 判定に必要な予約がこの日の台帳に無い項目（ほかの日の予約）には触れない。
+ */
+import type { MessageKind } from "../messaging/types";
+import { isOccupying } from "../reservationStatus";
+import type { Draft } from "./draft";
+import { conflictsAt, seatsOf, tableIdsOf } from "./select";
+import type { InboxItem, LedgerState, Reservation } from "./types";
+
+/** 来店の前に内容を伝えるための通知。来店したか取り消された後は、改めて連絡する必要が無い */
+const BEFORE_VISIT: ReadonlySet<string> = new Set<MessageKind>(["confirmed", "requested", "changed", "reminder"]);
+
+/** これから来店する予約 */
+const isExpected = (r: Pick<Reservation, "status" | "arrivedMs">) =>
+	r.arrivedMs === null && (r.status === "hold" || r.status === "requested" || r.status === "confirmed");
+
+/** 来店の前の通知が未達でも、もう連絡しなくてよい */
+export const isNoticeOver = (messageKind: unknown, r: Pick<Reservation, "status" | "arrivedMs">): boolean =>
+	BEFORE_VISIT.has(String(messageKind)) && !isExpected(r);
+
+const idsOf = (item: InboxItem): readonly string[] =>
+	Array.isArray(item.payload.reservationIds) ? (item.payload.reservationIds as string[]) : [];
+
+/** 席の重複・ブロックした卓・未配席。原因が残っているかを、いまの卓割りから判定する */
+function isSeatingSettled(state: LedgerState, item: InboxItem, r: Reservation): boolean {
+	if (!isOccupying(r.status)) return true;
+	const tableIds = tableIdsOf(state, r.id);
+	const { code } = item.payload;
+	if (code === "unassigned" || code === "seated_without_table") return tableIds.length > 0;
+	const [seat] = seatsOf(state, r.id);
+	// 卓を外した予約は «未配席» として知らせるため、席の重複としては閉じる
+	if (!seat) return true;
+	const found = conflictsAt(state, tableIds, seat, r.partySize, new Set([r.id]));
+	if (code === "table_blocked") return found.blockIds.length === 0;
+	const others = idsOf(item);
+	return code === "overlapped" && !found.reservationIds.some((id) => others.includes(id));
+}
+
+/** 同じお客様の予約が、もう 1 件しか残っていない */
+function isDuplicateSettled(state: LedgerState, item: InboxItem, r: Reservation): boolean {
+	if (!isOccupying(r.status)) return true;
+	const others = idsOf(item).map((id) => state.reservations[id]);
+	return others.length > 0 && others.every((other) => other !== undefined && !isOccupying(other.status));
+}
+
+/** 原因が解消し、対応が不要になったか */
+export function isSettled(state: LedgerState, item: InboxItem): boolean {
+	const r = item.reservationId === null ? undefined : state.reservations[item.reservationId];
+	if (!r) return false;
+	switch (item.kind) {
+		case "overlap":
+			return isSeatingSettled(state, item, r);
+		case "duplicate":
+			return isDuplicateSettled(state, item, r);
+		case "delivery_failed":
+			return isNoticeOver(item.payload.messageKind, r);
+		case "risk":
+			return !isExpected(r);
+		default:
+			return false;
+	}
+}
+
+/** この操作の前から未対応だった項目だけを見る。操作で元に戻した項目を、その場で閉じ直さない */
+export function closeSettled(draft: Draft): void {
+	for (const { id, status } of Object.values(draft.original.inbox)) {
+		const item = draft.state.inbox[id];
+		if (status === "open" && item?.status === "open" && isSettled(draft.state, item)) draft.closeInbox(id);
+	}
+}

@@ -13,6 +13,7 @@ import {
 	FormStack,
 	IconButton,
 	Input,
+	List,
 	RadioList,
 	showToast,
 	Textarea,
@@ -159,7 +160,7 @@ function Targets({
 				/>
 			</Field>
 			{targets.length > 0 && (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{targets.map((target) => (
 						<li key={target.id} className="flex min-h-tap items-center justify-between gap-2 pl-3">
 							<span className="text-body font-semibold [overflow-wrap:anywhere]">{target.name}</span>
@@ -170,7 +171,7 @@ function Targets({
 							</IconButton>
 						</li>
 					))}
-				</ul>
+				</List>
 			)}
 		</div>
 	);

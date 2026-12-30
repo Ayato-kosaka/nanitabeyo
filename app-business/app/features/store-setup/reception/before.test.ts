@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { beforeOpenText, keepShort, shortStaysOf } from "./before";
 import { receptionMessages } from "./messages";
 
-describe("席割りに関わる設定の値（#2298）", () => {
+describe("配席に関わる設定の値（#2298）", () => {
 	const t = (key: string, params: Record<string, string | number> = {}) =>
 		receptionMessages.ja[key as "freezeAtOpen"].replace(/\{(\w+)\}/g, (_, name: string) => String(params[name]));
 	it("確定する時刻を、開店を基準に示す", () => {

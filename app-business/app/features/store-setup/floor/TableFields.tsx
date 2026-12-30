@@ -1,6 +1,6 @@
 import type { FloorTable, StoreFloor } from "@shared/contracts/stores";
 import { useT } from "../../../lib/i18n";
-import { Button, Checkbox, ChipGroup, Field, FormStack, Input, Select, Stepper } from "../../../ui";
+import { Button, Checkbox, ChipGroup, Field, FormStack, Input, List, Select, Stepper } from "../../../ui";
 import { floorMessages, issueMessages } from "./messages";
 import { boxOf, floorIssues, moveBox, patchTables, removeTables } from "./model";
 import { PartyRange } from "./PartyRange";
@@ -164,7 +164,7 @@ function GroupsOf({
 			{groups.length === 0 ? (
 				<p className="text-note text-ink-3">{t("noGroups")}</p>
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{groups.map((group) => {
 						const names = namesOf(group.tableIds);
 						return (
@@ -179,7 +179,7 @@ function GroupsOf({
 							</li>
 						);
 					})}
-				</ul>
+				</List>
 			)}
 		</Field>
 	);

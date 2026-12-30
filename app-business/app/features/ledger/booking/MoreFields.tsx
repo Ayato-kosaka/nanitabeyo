@@ -9,7 +9,7 @@ import { bookingMessages } from "./messages";
 import { WordPicker } from "./WordPicker";
 
 const ANY = "any";
-const COMMON_TAGS = ["常連", "VIP", "接待", "要電話"];
+const COMMON_TAGS = ["常連", "VIP", "接待", "要電話連絡"];
 
 type Props = { state: LedgerState; draft: BookingDraft; onChange: (patch: Partial<BookingDraft>) => void };
 

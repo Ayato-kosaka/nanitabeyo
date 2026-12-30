@@ -6,7 +6,7 @@ import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { formatTime } from "../../../lib/time";
 import { useReasonText, type RefusalReason } from "../../../offline";
-import { Button, LinkButton, showToast } from "../../../ui";
+import { Button, LinkButton, List, showToast } from "../../../ui";
 import { ledgerMessages } from "../messages";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
@@ -29,10 +29,7 @@ export function ChangeList({
 }) {
 	const t = useT(seatingMessages);
 	return (
-		<ul
-			aria-label={t("changes")}
-			data-testid="seating-changes"
-			className="@container divide-y divide-line border-y border-line">
+		<List label={t("changes")} testId="seating-changes" className="@container">
 			{changes.map((change) => (
 				<ChangeRow
 					key={change.reservationId}
@@ -42,7 +39,7 @@ export function ChangeList({
 					onSelect={() => onSelect(change.reservationId === selectedId ? null : change.reservationId)}
 				/>
 			))}
-		</ul>
+		</List>
 	);
 }
 
@@ -122,7 +119,8 @@ function ChangeRow({
 				</span>
 				<span className="truncate text-note text-ink-3 @max-[760px]:hidden">{t(whyOf(change))}</span>
 			</button>
-			<span className="flex gap-2 @max-[560px]:ml-auto @max-[560px]:pb-1">
+			{/* 元に戻せない行でも幅を変えない。行ごとに変わると、左の列の位置がそろわない */}
+			<span className="flex justify-end gap-2 @max-[560px]:ml-auto @max-[560px]:pb-1 @min-[560px]:w-44">
 				{commands.length > 0 ? (
 					<Button aria-label={t("revertLabel", { name })} onClick={() => void revert()}>
 						{t("revert")}

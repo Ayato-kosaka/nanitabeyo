@@ -34,7 +34,7 @@ export function WeekPicture({ week }: { week: WeekHours }) {
 							{week[day]!.map((slot) => (
 								<span
 									key={slot.openMinute}
-									className="@container absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-s border border-line-input bg-brand-tint text-sub font-semibold whitespace-nowrap text-ink"
+									className="@container absolute inset-y-0 flex items-center justify-center overflow-hidden rounded-s border border-line-input bg-info-tint text-sub font-semibold whitespace-nowrap text-ink"
 									style={{ left: at(slot.openMinute), right: `calc(100% - ${at(slot.closeMinute)})` }}>
 									<span className="sr-only">{formatSlot(slot)}</span>
 									{/* 昼の営業のように幅が足りない帯は、開始時刻のみを表示する。両端が切れた時刻は読み違える */}

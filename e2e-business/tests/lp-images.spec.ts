@@ -60,7 +60,7 @@ test("予約の登録", async ({ page }) => {
 	await save(page, "booking-phone", { x: 0, y: 160, width: 390, height: 604 });
 });
 
-test("席割り", async ({ page }) => {
+test("配席の確認", async ({ page }) => {
 	for (const [name, width] of [
 		["seating", 820],
 		["seating-phone", 390],
@@ -87,7 +87,7 @@ test("予約の内容", async ({ page }) => {
 	await open(page, "ledger", IPAD);
 	await cards(page);
 	await page.locator("[data-card]").filter({ hasText: "清水 由美" }).first().dispatchEvent("click");
-	await page.getByText("子ども椅子").waitFor();
+	await page.getByText("お子様用椅子").waitFor();
 	await save(page, "detail", { x: 800, y: 106, width: 380, height: 372 });
 });
 
@@ -101,7 +101,7 @@ test("オフラインでの登録", async ({ page }) => {
 		.first()
 		.click();
 	await page.getByRole("button", { name: /^21:00/ }).click();
-	await page.getByText("仮で受けられます").waitFor();
+	await page.getByText("仮予約で登録できます").waitFor();
 	await save(page, "offline", { x: 702, y: 0, width: 478, height: 592 });
 });
 

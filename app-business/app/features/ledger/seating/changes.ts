@@ -54,7 +54,7 @@ export function whyOf({ kind, row, from, to }: Change): Why {
 		if (from.startMs !== to.startMs) return "whyTime";
 		if (row.lockReason === "requested") return "whyRequested";
 		if (row.lockReason === "moved_by_staff") return "whyStaff";
-		// 移した者は言わない。確定の前は自動の席割り、確定の後は登録の前にスタッフが確認した移動（#2302）と、来店中の組の
+		// 移した者は言わない。確定の前は自動の配席、確定の後は登録の前にスタッフが確認した移動（#2302）と、来店中の組の
 		// 滞在の延長による自動の移動があり、台帳の状態だけでは見分けられない。だれが移したかは «変更履歴» に出る
 		return "whyMadeRoom";
 	}
@@ -63,7 +63,7 @@ export function whyOf({ kind, row, from, to }: Change): Why {
 
 export type ChangeLabel = ChangeKind | "other_day" | "no_show" | "deleted";
 
-/** 画面に出す種別。この日の席割りから無くなった予約を、全部 «取消» と呼ぶと、別の日へ移しただけの客を断った客と取り違える */
+/** 画面に出す種別。この日の配席から無くなった予約を、全部 «取消» と呼ぶと、別の日へ移しただけの客を断った客と取り違える */
 export function labelOf(kind: ChangeKind, row: Reservation | null | undefined): ChangeLabel {
 	if (kind !== "removed") return kind;
 	if (!row) return "other_day";

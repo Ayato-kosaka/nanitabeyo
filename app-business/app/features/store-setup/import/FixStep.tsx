@@ -2,7 +2,7 @@ import type { NoteLevel, RowEdits, RowNote } from "@shared/domain/import";
 import type { ImportTarget } from "@shared/contracts/imports";
 import { useState } from "react";
 import { useT } from "../../../lib/i18n";
-import { Button, ChipGroup, EmptyState, Input, RadioList, Section, TimeField } from "../../../ui";
+import { Button, ChipGroup, EmptyState, Input, List, RadioList, Section, TimeField } from "../../../ui";
 import { CountList } from "./CountList";
 import { importMessages, noteMessages, VALUE_WORDS } from "./messages";
 import { fieldOptions, type Answers, type CheckedFile, type RowToFix } from "./tasks";
@@ -98,7 +98,7 @@ export function FixStep({
 							{ value: "check", label: `${t("fixCheck")} ${summary.rowsToCheck}` },
 						]}
 					/>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{shown.map((row) => (
 							<li key={row.rowNo} className="flex flex-col gap-3 py-4">
 								<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -125,7 +125,7 @@ export function FixStep({
 								)}
 							</li>
 						))}
-					</ul>
+					</List>
 					{total > rows.length && <p className="text-note text-ink-3">{t("more", { count: total - rows.length })}</p>}
 				</Section>
 			)}

@@ -72,7 +72,7 @@ export class CalendarService {
         FROM booking.tables t WHERE t.store_id = ${store} AND t.is_active`,
         tx.$queryRaw<ReservationRow[]>`
         SELECT r.id, r.service_date::text AS "serviceDate", r.status, r.party_size AS "partySize",
-          r.is_unassigned AS "isUnassigned", ${ms('r.start_at')} AS "startMs"
+          r.is_unassigned AS "isUnassigned", r.source = 'walk_in' AS "isWalkIn", ${ms('r.start_at')} AS "startMs"
         FROM booking.reservations r
         WHERE r.store_id = ${store} AND r.service_date BETWEEN ${from}::text::date AND ${to}::text::date
           AND (r.status = ${occupying} OR r.status = 'left')`,

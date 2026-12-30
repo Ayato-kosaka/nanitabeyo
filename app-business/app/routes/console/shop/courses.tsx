@@ -16,12 +16,13 @@ import {
 	EmptyState,
 	ErrorState,
 	IconButton,
+	List,
 	Menu,
+	type MenuItem,
 	Page,
 	Section,
 	showToast,
 	SkeletonRows,
-	type MenuItem,
 } from "../../../ui";
 
 export default function CoursesScreen() {
@@ -30,11 +31,7 @@ export default function CoursesScreen() {
 	/** null = 閉じている、"new" = 足す、ほかは直すコースの id */
 	const [opened, setOpened] = useState<string | null>(null);
 	const list = courses.data;
-	const addButton = (
-		<Button variant="primary" onClick={() => setOpened("new")}>
-			{t("add")}
-		</Button>
-	);
+	const addButton = <Button onClick={() => setOpened("new")}>{t("add")}</Button>;
 	const editing = list?.courses.find((course) => course.id === opened) ?? null;
 	const groups = [
 		{ key: "selling", isActive: true },
@@ -49,13 +46,13 @@ export default function CoursesScreen() {
 			) : list.courses.length === 0 ? (
 				<EmptyState title={t("emptyTitle")} body={t("emptyBody")} action={addButton} />
 			) : (
-				<div className="max-w-[860px]">
+				<div className="flex flex-col gap-5">
 					{groups.map(({ key, isActive }) => {
 						const rows = list.courses.filter((course) => course.isActive === isActive);
 						if (rows.length === 0) return null;
 						return (
 							<Section key={key} title={t(key)} description={isActive ? undefined : t("pausedBody")}>
-								<ul className="divide-y divide-line border-y border-line">
+								<List>
 									{rows.map((course) => (
 										<CourseRow
 											key={course.id}
@@ -66,7 +63,7 @@ export default function CoursesScreen() {
 											onOpen={() => setOpened(course.id)}
 										/>
 									))}
-								</ul>
+								</List>
 							</Section>
 						);
 					})}

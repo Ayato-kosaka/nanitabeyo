@@ -40,7 +40,7 @@ import { TablePicker } from "../TablePicker";
 import { tableNames } from "../tableSet";
 import { useGuestLabel } from "../useGuestLabel";
 import { useLedgerActions } from "../useLedgerActions";
-import { useIsPhone } from "../useMediaQuery";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { useStatusText } from "../useStatusText";
 import { HistoryList } from "./HistoryList";
 import { detailMessages, lockMessages } from "./messages";
@@ -94,8 +94,8 @@ export function ReservationDetail({
 			backTo={{ to: `/app/${store.id}/ledger?date=${row.serviceDate}&r=${row.id}`, label: t("back") }}
 			actions={!isPhone && actions}
 			toolbar={isPhone && actions && <div className="pb-3">{actions}</div>}>
-			<div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-				<div>
+			<div className="grid grid-cols-1 gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+				<div className="flex min-w-0 flex-col gap-5">
 					{row.allergies.length > 0 && (
 						<p className="mb-6 rounded-m border-[1.5px] border-allergy bg-allergy-bg px-3 py-2 text-allergy">
 							<span className="text-sub font-semibold">{shared("allergy")}</span>
@@ -106,7 +106,7 @@ export function ReservationDetail({
 					<ScheduleSection state={state} row={row} edit={edit} canWrite={canWrite} nowMs={nowMs} />
 					<ContentSection state={state} row={row} edit={edit} canWrite={canWrite} />
 				</div>
-				<div>
+				<div className="flex min-w-0 flex-col gap-5">
 					<SeatSection state={state} row={row} />
 					<GuestSection state={state} row={row} />
 					<ReservationMessages row={row} nowMs={nowMs} />

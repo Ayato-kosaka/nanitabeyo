@@ -32,9 +32,9 @@ const PAST_VISITS = 6;
 const DAYS_BETWEEN = 23;
 const DAY = 86_400_000;
 const NOTES: readonly [preferences: string | null, note: string | null][] = [
-	["窓側の席・最初は冷たいお茶", "お会計は席で。領収書はいつも要る"],
-	["日本酒は辛口", null],
-	[null, "お子さん用の椅子を 1 つ"],
+	["窓側の席を希望。1 杯目は冷たいお茶", "会計は席で対応。領収書が必要"],
+	["日本酒は辛口を希望", null],
+	[null, "お子様用の椅子 1 脚"],
 ];
 
 type Person = GuestDetail & { visits: GuestVisit[]; phoneE164: string | null };

@@ -16,6 +16,7 @@ import {
 	Field,
 	FormStack,
 	Input,
+	List,
 	Section,
 	Select,
 	Sheet,
@@ -36,7 +37,7 @@ const DEFAULT_MINUTE = 19 * 60;
 /** 選ばなかったこと。空の文字は選択肢に使えない */
 const NONE = "none";
 
-/** «サイトから予約が来た» を画面から起こす。電文は本物と同じ入口を通るので、台帳・受付箱・在庫まで同じに動く */
+/** «サイトから予約が来た» を画面から起こす。電文は本物と同じ入口を通るので、台帳・受付管理・在庫まで同じに動く */
 export function PracticeSitePanel() {
 	const t = useT(practiceMessages);
 	const { can } = useStore();
@@ -127,7 +128,7 @@ function Bookings({
 			{bookings.length === 0 ? (
 				<p className="text-body text-ink-3">{t("empty")}</p>
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{bookings.map((booking) => {
 						const isOff = booking.status === "cancelled" || booking.storeStatus === "cancelled";
 						return (
@@ -148,7 +149,7 @@ function Bookings({
 									) : (
 										<Link
 											to={`/app/${store.id}/reservations/${booking.reservationId}?date=${dateOf(booking.startMs)}`}
-											className="inline-flex min-h-tap items-center self-start text-note font-semibold underline underline-offset-4">
+											className="inline-flex min-h-tap items-center self-start text-note font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 											{t("inLedger")}
 										</Link>
 									)}
@@ -164,7 +165,7 @@ function Bookings({
 							</li>
 						);
 					})}
-				</ul>
+				</List>
 			)}
 		</div>
 	);
@@ -193,7 +194,7 @@ function Inventory({ inventory }: { inventory: PracticeSite["inventory"] }) {
 			{inventory.length === 0 ? (
 				<p className="text-body text-ink-3">{t("inventoryEmpty")}</p>
 			) : (
-				<ul className="divide-y divide-line border-y border-line">
+				<List>
 					{inventory.slice(0, SHOWN_DAYS).map((day) => (
 						<li key={day.serviceDate} className="flex flex-wrap items-baseline gap-x-4 py-2.5 text-body">
 							<span className="w-28 font-semibold">{text(day.serviceDate, true)}</span>
@@ -201,7 +202,7 @@ function Inventory({ inventory }: { inventory: PracticeSite["inventory"] }) {
 							<span className="text-note text-ink-3">{t("inventoryAt", { time: time(day.receivedMs) })}</span>
 						</li>
 					))}
-				</ul>
+				</List>
 			)}
 		</div>
 	);

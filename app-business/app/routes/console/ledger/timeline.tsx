@@ -1,5 +1,5 @@
 import { Minus, Plus } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
 	cardClass,
 	ledgerMessages,
@@ -16,11 +16,11 @@ import {
 	useSelectedReservation,
 	type TimelineProps,
 } from "../../../features/ledger";
-import { ZOOMS } from "../../../features/ledger/geometry";
+import { buildAxis, ZOOMS, zoomsFor } from "../../../features/ledger/geometry";
 import { cx } from "../../../lib/cx";
-import { useT } from "../../../lib/i18n";
+import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { formatTime } from "../../../lib/time";
+import { formatDate, formatTime } from "../../../lib/time";
 import { useLedgerDay, useNow } from "../../../offline";
 import { EmptyState, IconButton, LinkButton } from "../../../ui";
 
@@ -33,6 +33,7 @@ const readZoom = (fallback: number) => {
 /** 台帳のタイムライン。縦が卓、横が時刻 */
 export default function TimelineScreen() {
 	const t = useT(ledgerMessages);
+	const locale = useLocale();
 	const statusText = useT(statusMessages);
 	const { store, can } = useStore();
 	const { date, today } = useLedgerDate();
@@ -44,8 +45,15 @@ export default function TimelineScreen() {
 	const guestLabel = useGuestLabel();
 	const isPhone = useIsPhone();
 	const [zoom, setZoom] = useState(() => readZoom(36));
+	const [space, setSpace] = useState(0);
+	const zooms = useMemo(() => (state ? zoomsFor(space, buildAxis(state, 1)) : [...ZOOMS]), [space, state]);
+	const level = Math.max(
+		0,
+		zooms.findLastIndex((one) => one <= zoom),
+	);
 	const zoomBy = (step: number) => {
-		const next = ZOOMS[ZOOMS.indexOf(zoom as (typeof ZOOMS)[number]) + step];
+		// 画面に収まる幅は端末ごとに違う。いちばん小さい倍率として覚え、開いた端末の幅で計算し直す
+		const next = level + step === 0 ? ZOOMS[0] : zooms[level + step];
 		if (!next) return;
 		setZoom(next);
 		localStorage.setItem(ZOOM_KEY, String(next));
@@ -108,37 +116,44 @@ export default function TimelineScreen() {
 	return (
 		<div className="flex h-full flex-col">
 			<LedgerTools>
-				<ul className="flex items-center gap-3 pr-1 text-sub text-ink-3 max-[1400px]:hidden">
-					{LEGEND.map((status) => (
-						<li key={status} className="flex items-center gap-1.5 whitespace-nowrap">
-							<span aria-hidden className={cx("size-3.5 rounded-[3px] border-[1.5px]", cardClass[status])} />
-							{status === "late" ? t("lateLegend") : statusText(status)}
-						</li>
-					))}
-				</ul>
 				{!isPhone && (
-					<div className="flex">
-						<IconButton label={t("zoomOut")} disabled={zoom === ZOOMS[0]} onClick={() => zoomBy(-1)}>
+					<div className="flex max-[800px]:hidden">
+						<IconButton label={t("zoomOut")} disabled={level === 0} onClick={() => zoomBy(-1)}>
 							<Minus aria-hidden className="size-5" />
 						</IconButton>
-						<IconButton label={t("zoomIn")} disabled={zoom === ZOOMS.at(-1)} onClick={() => zoomBy(1)}>
+						<IconButton label={t("zoomIn")} disabled={level === zooms.length - 1} onClick={() => zoomBy(1)}>
 							<Plus aria-hidden className="size-5" />
 						</IconButton>
 					</div>
 				)}
 			</LedgerTools>
-			{isEmpty && <p className="border-b border-line bg-surface px-4 py-3 text-ink-2">{t("emptyDay")}</p>}
+			{isEmpty && (
+				<p className="border-b border-line bg-surface px-4 py-3 text-ink-2">
+					{t("emptyDay", { date: formatDate(date, locale) })}
+				</p>
+			)}
 			<div className="min-h-0 flex-1">
 				<Timeline
 					state={state}
 					nowMs={date === today ? nowMs : null}
-					slotWidth={zoom}
+					slotWidth={zooms[level]!}
+					onSpace={setSpace}
 					selectedId={selectedId}
 					onOpen={select}
 					onCreate={can("reservation:write") ? onCreate : undefined}
 					onMove={can("seating:write") ? onMove : undefined}
 				/>
 			</div>
+			<ul
+				aria-label={t("legend")}
+				className="no-print flex h-8 shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-sub text-ink-3 max-md:hidden">
+				{LEGEND.map((status) => (
+					<li key={status} className="flex items-center gap-1.5 whitespace-nowrap">
+						<span aria-hidden className={cx("size-3 rounded-[3px] border-[1.5px]", cardClass[status])} />
+						{status === "late" ? t("lateLegend") : statusText(status)}
+					</li>
+				))}
+			</ul>
 		</div>
 	);
 }

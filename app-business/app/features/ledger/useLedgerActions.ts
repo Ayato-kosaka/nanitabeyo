@@ -16,7 +16,7 @@ type Words = {
 	/** 断られたときの代わりの手。null なら出さない */
 	alternative?: (command: LedgerCommand, reason: RefusalReason) => { label: string; onPress: () => void } | null;
 	/**
-	 * サーバーの答えを待ってから知らせる。手元の台帳だけでは決められない操作（席割りの確定後の登録）に使う。
+	 * サーバーの答えを待ってから知らせる。手元の台帳だけでは決められない操作（配席の確定後の登録）に使う。
 	 * 返り値は、答えが届いたときに押した画面がまだ開いているか。閉じていたら、断られた操作を一覧に残す
 	 */
 	waitsForServer?: () => boolean;

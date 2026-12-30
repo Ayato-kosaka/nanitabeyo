@@ -14,7 +14,17 @@ import { PERMISSION_GROUPS } from "../../../features/org/permissionGroups";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { permissionMessages, roleMessages } from "../../../nav/messages";
-import { Button, Checkbox, ChipGroup, ConfirmDialog, ErrorState, SaveBar, showToast, SkeletonRows } from "../../../ui";
+import {
+	Button,
+	Checkbox,
+	ChipGroup,
+	ConfirmDialog,
+	ErrorState,
+	List,
+	SaveBar,
+	showToast,
+	SkeletonRows,
+} from "../../../ui";
 
 export default function OrgRolesScreen() {
 	const t = useT(orgMessages);
@@ -117,44 +127,49 @@ function Roles({ organization }: { organization: Organization }) {
 	return (
 		<>
 			{/* 広い画面: 5 つの役割を横に並べて見比べる */}
-			<table className="w-full table-fixed border-collapse max-md:hidden">
-				<caption className="sr-only">{t("rolesTitle")}</caption>
-				<thead className="sticky top-tool z-[5] bg-canvas">
-					<tr className="border-b border-line-strong align-top">
-						<td className="w-[34%]" />
-						{roles.data.map((role) => (
-							<th key={role.role} scope="col" className="px-3 py-2 text-left">
-								<span className="block text-body font-bold">{roleName(role.role)}</span>
-								<span className="block text-note font-normal text-ink-3">
-									{t("rolePeople", { n: role.memberCount + role.staffCount })}
-								</span>
-								{resetButton(role)}
-							</th>
-						))}
-					</tr>
-				</thead>
-				{PERMISSION_GROUPS.map((group) => (
-					<tbody key={group.label}>
-						<tr>
-							<th scope="rowgroup" colSpan={6} className="pt-6 pb-2 text-left text-section font-bold">
-								{group.label}
-							</th>
-						</tr>
-						{group.permissions.map((permission) => (
-							<tr key={permission} className="border-t border-line">
-								<th scope="row" className="py-1 pr-3 text-left text-body font-normal">
-									{permissionName(permission)}
+			<div className="overflow-clip rounded-l border border-line bg-surface max-md:hidden">
+				<table className="w-full table-fixed border-collapse">
+					<caption className="sr-only">{t("rolesTitle")}</caption>
+					<thead className="sticky top-0 z-[5] bg-canvas">
+						<tr className="border-b border-line align-top">
+							<td className="w-[34%]" />
+							{roles.data.map((role) => (
+								<th key={role.role} scope="col" className="px-3 py-2 text-left">
+									<span className="block text-body font-bold">{roleName(role.role)}</span>
+									<span className="block text-note font-normal text-ink-3">
+										{t("rolePeople", { n: role.memberCount + role.staffCount })}
+									</span>
+									{resetButton(role)}
 								</th>
-								{roles.data.map((role) => (
-									<td key={role.role} className="px-3">
-										{cell(role, permission)}
-									</td>
-								))}
+							))}
+						</tr>
+					</thead>
+					{PERMISSION_GROUPS.map((group) => (
+						<tbody key={group.label}>
+							<tr>
+								<th
+									scope="rowgroup"
+									colSpan={6}
+									className="border-b border-line bg-quiet px-[18px] py-2 text-left text-data font-bold">
+									{group.label}
+								</th>
 							</tr>
-						))}
-					</tbody>
-				))}
-			</table>
+							{group.permissions.map((permission) => (
+								<tr key={permission} className="border-b border-line-row">
+									<th scope="row" className="py-1 pr-3 pl-[18px] text-left text-data font-normal">
+										{permissionName(permission)}
+									</th>
+									{roles.data.map((role) => (
+										<td key={role.role} className="px-3">
+											{cell(role, permission)}
+										</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					))}
+				</table>
+			</div>
 
 			{/* スマホ: 役割を 1 つ選択し、縦に見る */}
 			<div className="flex flex-col gap-4 md:hidden">
@@ -175,7 +190,7 @@ function Roles({ organization }: { organization: Organization }) {
 				{PERMISSION_GROUPS.map((group) => (
 					<section key={group.label}>
 						<h2 className="pb-1 text-section font-bold">{group.label}</h2>
-						<ul className="divide-y divide-line border-y border-line">
+						<List>
 							{group.permissions.map((permission) => (
 								<li key={permission} className="flex items-center justify-between gap-3">
 									<span className={cx("py-2 text-body", !grantedOf(selected).has(permission) && "text-ink-3")}>
@@ -184,7 +199,7 @@ function Roles({ organization }: { organization: Organization }) {
 									{cell(selected, permission)}
 								</li>
 							))}
-						</ul>
+						</List>
 					</section>
 				))}
 			</div>

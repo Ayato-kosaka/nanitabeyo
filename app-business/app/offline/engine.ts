@@ -16,7 +16,7 @@ export type DecideMeta = {
 	mutationId: string;
 	/** この端末が知っている操作の履歴（元に戻すときの材料） */
 	history: ReadonlyMap<string, readonly LedgerEvent[]>;
-	/** いまサーバーと通信できないか。席割りの確定後の席の移動は、通信が切れている間は行わない（#2302） */
+	/** いまサーバーと通信できないか。配席の確定後の席の移動は、通信が切れている間は行わない（#2302） */
 	isOffline?: boolean;
 };
 

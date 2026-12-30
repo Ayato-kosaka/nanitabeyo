@@ -12,7 +12,6 @@ import { isApiError } from "../../../lib/api";
 import { useT } from "../../../lib/i18n";
 import { useSession } from "../../../lib/session";
 import { useMe } from "../../../lib/store";
-import { AccountFrame } from "../../../shell/AccountFrame";
 import {
 	Badge,
 	Button,
@@ -33,11 +32,7 @@ const useMyWhen = () => useWhen(Intl.DateTimeFormat().resolvedOptions().timeZone
 export default function HelpScreen() {
 	const [params, setParams] = useSearchParams();
 	const threadId = params.get("thread");
-	return (
-		<AccountFrame>
-			{threadId ? <Thread id={threadId} /> : <Help onOpen={(id) => setParams({ thread: id })} />}
-		</AccountFrame>
-	);
+	return threadId ? <Thread id={threadId} /> : <Help onOpen={(id) => setParams({ thread: id })} />;
 }
 
 function Help({ onOpen }: { onOpen: (id: string) => void }) {
@@ -55,17 +50,11 @@ function Help({ onOpen }: { onOpen: (id: string) => void }) {
 			title={t("title")}
 			lead={t("lead")}
 			width="form"
-			actions={
-				canAsk && (
-					<Button variant="primary" onClick={() => setIsAsking(true)}>
-						{t("ask")}
-					</Button>
-				)
-			}>
+			actions={canAsk && <Button onClick={() => setIsAsking(true)}>{t("ask")}</Button>}>
 			<LineDown />
 			{canAsk && <Threads />}
 			<Section title={t("faq")}>
-				<div className="divide-y divide-line border-y border-line">
+				<List as="div">
 					{QUESTIONS.map((key) => (
 						<details key={key} className="group">
 							<summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 py-2 text-body font-semibold">
@@ -77,7 +66,7 @@ function Help({ onOpen }: { onOpen: (id: string) => void }) {
 							<p className="max-w-read pb-4 text-body text-ink-2">{faq(`${key}A`)}</p>
 						</details>
 					))}
-				</div>
+				</List>
 			</Section>
 			{isAsking && <AskSheet from={from} onClose={() => setIsAsking(false)} onSent={onOpen} />}
 		</Page>

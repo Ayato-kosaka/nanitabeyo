@@ -23,7 +23,7 @@ const changed = play(
 	reviewed,
 ).state;
 
-describe("席割りの変更点", () => {
+describe("配席の変更点", () => {
 	it("変わった予約だけを、理由つきで時刻の順に並べる", () => {
 		const changes = changesOfDay(changed);
 		expect(changes.map((change) => [change.reservationId, change.kind, whyOf(change)])).toEqual([
@@ -52,7 +52,7 @@ describe("席割りの変更点", () => {
 		expect(labelOf(moved!.kind, moved!.row)).toBe("other_day");
 	});
 
-	it("席割りの確定後に席を空けるための移動は、移した者を断定しない（#2302）", () => {
+	it("配席の確定後に席を空けるための移動は、移した者を断定しない（#2302）", () => {
 		const { state } = play(
 			[{ type: "day.freeze", override: "確認済み" }],
 			demoLedger("standard", { serviceDate: DAY, nowMs: hm("12:00") }),
@@ -65,7 +65,7 @@ describe("席割りの変更点", () => {
 		);
 	});
 
-	it("席割りの確定後に、来店中の組の滞在が延びて自動で移った次の予約も、変更点に出す（#2302）", () => {
+	it("配席の確定後に、来店中の組の滞在が延びて自動で移った次の予約も、変更点に出す（#2302）", () => {
 		const day = play([phone("now", "18:00"), phone("next", "20:00")]).state;
 		const seat = seatsOf(day, "now");
 		const frozen = play(
@@ -94,7 +94,7 @@ describe("席割りの変更点", () => {
 		expect(changesOfDay(start.state)).toEqual([]);
 	});
 
-	it("1 件ずつ戻すと、前に確かめた席割りに戻る", () => {
+	it("1 件ずつ戻すと、前に確かめた配席に戻る", () => {
 		const undo = changesOfDay(changed).flatMap((change): LedgerCommand[] => revertOf(change));
 		const back = play(undo, changed).state;
 		expect(changesOfDay(back).map((change) => change.reservationId)).toEqual(["e"]);

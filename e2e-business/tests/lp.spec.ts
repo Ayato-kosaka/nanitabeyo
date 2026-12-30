@@ -41,7 +41,7 @@ test("料金は、公開するまで金額も入口も出さない", async ({ pa
 	expect(await page.getByRole("main").innerText()).not.toMatch(/[¥￥]|\d円/);
 });
 
-test("見本の台帳で、予約を登録すると席割りが変わり、元に戻せる @smoke", async ({ page }, info) => {
+test("見本の台帳で、予約を登録すると配席が変わり、元に戻せる @smoke", async ({ page }, info) => {
 	const requests: string[] = [];
 	page.on("request", (sent) => new URL(sent.url()).pathname.startsWith("/v1/") && requests.push(sent.url()));
 	await page.goto("/");
@@ -59,7 +59,7 @@ test("見本の台帳で、予約を登録すると席割りが変わり、元�
 	await expect(lane("吉田 彩香", "T4 から移動")).toBeInViewport();
 	const undo = page.getByRole("button", { name: "元に戻す" });
 	await undo.click();
-	await expect(status).toContainText("席割りを元に戻しました");
+	await expect(status).toContainText("配席を元に戻しました");
 	await undo.click();
 	await expect(undo).toBeDisabled();
 	await expect(page.locator("[data-card]").filter({ hasText: "新しい予約" })).toHaveCount(0);

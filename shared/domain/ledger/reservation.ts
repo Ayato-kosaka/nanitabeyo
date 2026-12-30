@@ -391,6 +391,7 @@ export function seatWalkIn(draft: Draft, command: WalkInSeat): void {
 		override: command.override ?? null,
 		// もう目の前にいる。営業時間や同じ時刻の上限は、断る理由ではなく知らせること
 		isLenient: true,
+		isSeated: true,
 	};
 	const isChosen = !!command.tableIds && command.tableIds.length > 0;
 	let placement = isChosen
@@ -739,7 +740,7 @@ export function actOnReservation(draft: Draft, command: ReservationStatusCommand
 			set.requestExpiresMs = null;
 			update();
 			draft.refreshSeats(r.id);
-			draft.resolveInbox(r.id, ["request", "new", "overlap"]);
+			draft.resolveInbox(r.id, ["request", "new"]);
 			if (r.status !== "hold") {
 				if (ctx.channel !== "staff") draft.notify("cancelled", r.id, { code: "cancelled", by: set.cancelledBy });
 				offerFreedSeat(draft, r);
@@ -749,7 +750,7 @@ export function actOnReservation(draft: Draft, command: ReservationStatusCommand
 		case "delete":
 			update();
 			draft.refreshSeats(r.id);
-			draft.resolveInbox(r.id, ["request", "new", "overlap"]);
+			draft.resolveInbox(r.id, ["request", "new"]);
 			return;
 		case "undo_seat": {
 			set.seatedMs = null;
@@ -770,7 +771,14 @@ export function actOnReservation(draft: Draft, command: ReservationStatusCommand
 			};
 			const tableIds = tableIdsOf(state, r.id);
 			const found = conflictsAt(state, tableIds, range, r.partySize, new Set([r.id])).reservationIds;
-			const allowOverlap = settleConflicts(draft, r, tableIds, range, found, command.onConflict ?? "reject");
+			const allowOverlap = settleConflicts(
+				draft,
+				{ ...r, isSeated: true },
+				tableIds,
+				range,
+				found,
+				command.onConflict ?? "reject",
+			);
 			update();
 			return draft.setSeats(r.id, tableIds, range, allowOverlap);
 		}
@@ -837,6 +845,7 @@ function seat(draft: Draft, r: Reservation, command: ReservationStatusCommand): 
 			isPrivateHire: r.isPrivateHire,
 			override: null,
 			isLenient: true,
+			isSeated: true,
 		},
 		{
 			tableIds: chosen,
@@ -853,7 +862,7 @@ function seat(draft: Draft, r: Reservation, command: ReservationStatusCommand): 
 		...(endMs === r.endMs ? {} : { endMs }),
 	});
 	draft.setSeats(r.id, chosen, { startMs, endMs }, placement.allowOverlap);
-	draft.resolveInbox(r.id, ["new", "overlap"]);
+	draft.resolveInbox(r.id, ["new"]);
 }
 
 /** 重ねなくてよいなら «重ねてよい» の印を外す */

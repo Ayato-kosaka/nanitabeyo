@@ -63,7 +63,9 @@ export function SourcePicker({
 			{target === "menus" && (
 				<p className="text-body text-ink-2">
 					{t("menuPhoto")}{" "}
-					<Link to={`/app/${store.id}/menus/import`} className="font-semibold underline underline-offset-4">
+					<Link
+						to={`/app/${store.id}/menus/import`}
+						className="font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 						{t("menuPhotoLink")}
 					</Link>
 				</p>
@@ -86,7 +88,7 @@ export function SourcePicker({
 					}}
 				/>
 				<div className="flex flex-wrap gap-2">
-					<Button variant="primary" isBusy={isBusy} onClick={() => input.current?.click()}>
+					<Button isBusy={isBusy} onClick={() => input.current?.click()}>
 						{isBusy ? t("reading") : t("pickFile")}
 					</Button>
 					<Button onClick={() => setPasted((text) => (text === null ? "" : null))}>{t("paste")}</Button>

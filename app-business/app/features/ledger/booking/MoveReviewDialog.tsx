@@ -22,7 +22,7 @@ const CHANGE_TEXT = {
 } as const;
 
 /**
- * #2302 席割りの確定後に、ほかの予約の席を移して登録する前の確認。登録する予約と、移す予約・前後の卓・来店時刻を
+ * #2302 配席の確定後に、ほかの予約の席を移して登録する前の確認。登録する予約と、移す予約・前後の卓・来店時刻を
  * 1 つの画面に示し、押したときだけ登録する。状態が変わっていたら、閉じずに新しい内容で確認し直す。
  */
 export function MoveReviewDialog({ state, review }: { state: LedgerState; review: NonNullable<NewBooking["review"]> }) {

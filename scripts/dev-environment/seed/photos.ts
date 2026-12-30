@@ -9,12 +9,14 @@
  * | API_BASE_URL | 開発環境の API |
  * | SUPABASE_URL / SUPABASE_ANON_KEY | ログインするプロジェクト |
  * | SEED_LOGIN_PASSWORD | 見本のログインのパスワード（logins で使った値） |
+ * | SEED_ACCESS_TOKEN | 手元の API に送るときの鍵。指定すると、上の 3 つは不要 |
  *
  * 【設計】
  * - Storage へ直接は置かず、店の画面と同じ API へ送る。大きさ・向き・置き場所・権限が本物と同じになる。
  * - 写真は AI の生成画像で、リポジトリには入れない。見本の店舗だけに使う（実在の店舗の料理として表示しない）。
  * - 既に写真がある料理・コース・店舗は対象にしない。店舗の画面で変更した写真を元に戻さない。
  * - 動画は、写真と同じ名前の mp4 がフォルダにある料理だけに登録する。
+ * - 分析の画面に出る投稿の写真は、料理の写真と同じもの。store を次に実行したときに付く。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -198,7 +200,7 @@ async function addPosts(shop: Shop, ownerToken: string, password: string): Promi
 async function main(): Promise<void> {
 	const [owner] = MEMBERS;
 	const password = required("SEED_LOGIN_PASSWORD");
-	const token = await signIn(owner.email, password);
+	const token = process.env.SEED_ACCESS_TOKEN ?? (await signIn(owner.email, password));
 	for (const shop of SHOPS) {
 		const { items, courses, photos } = await addPhotos(shop, token);
 		console.log(`${shop.name}: 料理 ${items} 件・コース ${courses} 件・店舗の写真 ${photos} 件を登録しました`);

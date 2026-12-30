@@ -44,6 +44,7 @@ export type BookingView = {
 /** 登録画面を開いたときに入れておく内容 */
 export type BookingPreset = NewReservationDraft & {
 	date: string;
+	partySize?: number | null;
 	guest?: GuestMatch | null;
 	/** サーバーに断られた登録のやり直し。予約の ID も引き継ぐ（お断りの記録との対応が切れないように） */
 	retry?: ReservationCreate | null;
@@ -96,7 +97,8 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 	const draft = useMemo(() => {
 		if (!isLoaded) return null;
 		const first = {
-			partySize: presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2,
+			partySize:
+				preset.partySize || (presetTable ? Math.min(Math.max(2, presetTable.minParty), presetTable.maxParty) : 2),
 			minute: picked?.minute ?? 0,
 			tableId: date === preset.date ? (presetTable?.id ?? null) : null,
 		};
@@ -203,7 +205,7 @@ export function useNewBooking(preset: BookingPreset, { onSaved }: { onSaved: (id
 		setHeld({ state, view });
 		hasLeft.current = false;
 		const isOpen = () => isShown.current && !hasLeft.current;
-		// 席割りの確定後は、席を移すかどうかをサーバーの最新の台帳で決める。空席に見えても、ほかの端末が先に使っていると、
+		// 配席の確定後は、席を移すかどうかをサーバーの最新の台帳で決める。空席に見えても、ほかの端末が先に使っていると、
 		// 席の移動の確認が必要になる。画面を閉じてから断られると確認できないため、受け付けられるまで待つ
 		const isFrozen = state.day?.state === "frozen" && connection === "online";
 		// 通信が切れている間の仮受付と折り返しは、席が決まっていない。登録の完了だけを通知すると、確定した予約と区別できない

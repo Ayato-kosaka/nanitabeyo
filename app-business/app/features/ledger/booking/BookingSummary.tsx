@@ -15,7 +15,7 @@ export function BookingSummary({ booking }: { booking: NewBooking }) {
 	if (!view) return null;
 	const proposal = proposalOf(view.preview);
 	return (
-		<p data-testid="booking-summary" className="flex basis-full flex-wrap gap-x-3 px-1 font-semibold">
+		<p data-testid="booking-summary" className="flex basis-full flex-wrap gap-x-3 font-semibold">
 			<span>
 				{t("summary", {
 					date: formatDate(booking.date, locale),

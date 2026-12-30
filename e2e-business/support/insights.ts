@@ -1,7 +1,10 @@
 import type { CampaignDetail, CampaignList, CampaignSummary } from "@shared/contracts/ads";
 import type {
+	Breakdown,
+	DayFacts,
 	DayReport,
 	DiscoveryCounts,
+	DiscoveryDay,
 	DiscoveryReport,
 	PostReport,
 	ReservationReport,
@@ -9,6 +12,7 @@ import type {
 } from "@shared/contracts/analytics";
 import type { CouponList, CouponUses, CouponUseView, CouponView, ReservationCoupon } from "@shared/contracts/coupons";
 import type { ExportHistory, ExportRecord } from "@shared/contracts/exports";
+import type { VisitCounts } from "@shared/domain/analytics";
 import { addDays, dayOfWeek } from "@shared/domain/serviceDate";
 import { TODAY } from "./test";
 
@@ -25,11 +29,66 @@ const PICTURE =
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const range = (count: number) => Array.from({ length: count }, (_, index) => index);
 
+/** 来店の人数から、組数・予約数・会計額などを決まった割合で作る。合計は画面が日別の値から計算する */
+const visits = (people: number, extra: Partial<VisitCounts> = {}): VisitCounts => {
+	const groups = Math.ceil(people / 3);
+	return {
+		people,
+		groups,
+		requested: Math.round(groups * 0.9),
+		cancelled: Math.floor(groups / 12),
+		noShow: Math.floor(groups / 30),
+		noShowBase: Math.round(groups * 0.8),
+		sales: people * 4920,
+		billedPeople: people,
+		...extra,
+	};
+};
+const factsOf = (date: string, people: number, isClosed = false): DayFacts => ({
+	...visits(people),
+	date,
+	isClosed,
+	declined: Math.floor(people / 60),
+	usedSeatMinutes: people * 104,
+	openSeatMinutes: isClosed ? 0 : 28_800,
+});
+const breakdownOf = (key: string, people: number, previous: number | null): Breakdown => ({
+	key,
+	current: visits(people),
+	previous: previous === null ? null : visits(previous),
+});
+/** many は比べる期間の記録もある店、one は昨日の 1 組だけの店 */
+const channelsOf = (kind: string): Breakdown[] =>
+	kind === "many"
+		? [
+				breakdownOf("store_page", 640, 598),
+				breakdownOf("phone", 602, 655),
+				breakdownOf("store_site", 306, 270),
+				breakdownOf("walk_in", 296, 267),
+			]
+		: kind === "one"
+			? [breakdownOf("phone", 2, null)]
+			: [];
+const guestsOf = (kind: string): Breakdown[] =>
+	kind === "many"
+		? [breakdownOf("first", 910, 870), breakdownOf("repeat", 354, 341), breakdownOf("unknown", 366, 380)]
+		: kind === "one"
+			? [breakdownOf("first", 2, null)]
+			: [];
+const daysOf = (kind: string, from: string, count: number): DayFacts[] =>
+	range(count).map((n) => {
+		const date = addDays(from, n);
+		const people = kind === "many" ? 38 + ((n * 37) % 90) : kind === "one" && date === YESTERDAY ? 2 : 0;
+		return factsOf(date, people, kind === "many" && dayOfWeek(date) === 3 && n > 7);
+	});
+
 function week(kind: string): WeekReport {
 	const from = addDays(YESTERDAY, -6);
 	const isMany = kind === "many";
 	const people = isMany ? [42, 31, 38, 57, 118, 126, 74] : range(7).map((n) => (kind === "one" && n === 6 ? 2 : 0));
-	const total = people.reduce((sum, n) => sum + n, 0);
+	const before = [40, 44, 36, 52, 109, 131, 60];
+	const usual = [44, 48, 52, 60, 118, 121, 66];
+	const booked = [41, 47, 12, 58, 109, 131, 0];
 	return {
 		from,
 		to: YESTERDAY,
@@ -37,41 +96,36 @@ function week(kind: string): WeekReport {
 		isLatest: true,
 		recordedFrom: kind === "empty" ? null : isMany ? addDays(TODAY, -400) : YESTERDAY,
 		comparableFrom: isMany || kind === "empty" ? null : addDays(TODAY, 14),
-		days: people.map((count, index) => ({
-			date: addDays(from, index),
-			people: count,
-			groups: Math.ceil(count / 3),
-			previousPeople: isMany ? [40, 44, 36, 52, 109, 131, 60][index]! : null,
+		currency: "JPY",
+		days: people.map((count, n) => factsOf(addDays(from, n), count)),
+		compare: { from: addDays(from, -7), to: addDays(from, -1) },
+		previous: isMany ? before.map((count, n) => factsOf(addDays(from, n - 7), count)) : null,
+		channels: channelsOf(kind),
+		upcoming: range(7).map((n) => ({
+			date: addDays(TODAY, n),
+			people: isMany ? booked[n]! : 0,
+			groups: isMany ? Math.ceil(booked[n]! / 3) : 0,
+			isClosed: n === 6,
+			usualPeople: isMany ? usual[n]! : null,
 		})),
-		visits: {
-			current: { people: total, groups: Math.ceil(total / 3) },
-			previous: isMany ? { people: 472, groups: 158 } : null,
-			lastYear: isMany ? { people: 431, groups: 150 } : null,
-		},
-		upcoming: {
-			from: TODAY,
-			to: addDays(TODAY, 6),
-			people: isMany ? 268 : 0,
-			groups: isMany ? 91 : 0,
-			usualPeople: isMany ? 290 : null,
-		},
-		declined: { groups: isMany ? 14 : 0, recovered: isMany ? 5 : 0, previousGroups: isMany ? 9 : null },
-		noShow: {
-			groups: isMany ? 3 : 0,
-			base: isMany ? 142 : 0,
-			previous: isMany ? { groups: 5, base: 138 } : null,
-		},
-		discovery:
+		dishes:
 			kind === "empty"
 				? null
-				: { impressions: isMany ? 12840 : 3, pageViews: isMany ? 963 : 0, previousImpressions: isMany ? 10210 : null },
-		sales: isMany
-			? {
-					current: { amount: 2_184_600, currency: "JPY", groups: 151, people: 441 },
-					previous: { amount: 2_301_200, currency: "JPY", groups: 149, people: 430 },
-				}
-			: null,
-		action: isMany ? { kind: "add_seats", groups: 14, dayOfWeek: 6, hour: 19 } : { kind: "publish_menu" },
+				: range(isMany ? 5 : 1).map((n) => ({
+						dishMediaId: id(n + 1),
+						dishName: n === 0 ? "牡蠣と季節の根菜の土手鍋（自家製の白味噌と柚子胡椒を添えて）" : `季節の一品 ${n}`,
+						mediaType: n % 2 === 0 ? "video" : "image",
+						thumbnailUrl: n === 2 ? null : PICTURE,
+						impressions: isMany ? 4120 - n * 700 : null,
+						reservations: isMany ? 9 - n : 0,
+					})),
+		actions: isMany
+			? [
+					{ kind: "add_seats", groups: 14, dayOfWeek: 6, hour: 19, peakGroups: 6 },
+					{ kind: "fill_day", date: addDays(TODAY, 2), people: 12, usualPeople: 52, hasCoupon: false },
+				]
+			: [{ kind: "publish_menu" }],
+		generatedMs: NOW_MS,
 		hidden: [],
 	};
 }
@@ -119,22 +173,29 @@ function discovery(kind: string): DiscoveryReport {
 		reservations: Math.max(0, 19 - index * 4),
 		visits: Math.max(0, 15 - index * 4),
 	});
-	const posts = kind === "many" ? range(6).map(postOf) : [postOf(1)];
+	const isMany = kind === "many";
+	const posts = isMany ? range(6).map(postOf) : [postOf(1)];
+	const dayOf = (date: string, n: number, scale: number): DiscoveryDay => {
+		const share = ((900 + ((n * 397) % 1600)) / 48_210) * scale;
+		const counts = Object.entries(
+			isMany ? COUNTS : { ...COUNTS, impressions: 9, viewers: 6, reservations: 1, visits: 0 },
+		);
+		return {
+			date,
+			...(Object.fromEntries(counts.map(([key, value]) => [key, Math.round(value * share)])) as DiscoveryCounts),
+		};
+	};
 	return {
 		state: "ready",
 		from,
 		to: YESTERDAY,
 		updatedMs: NOW_MS - 20 * 60_000,
-		totals: kind === "many" ? COUNTS : { ...COUNTS, impressions: 9, viewers: 6, reservations: 1, visits: 0 },
-		previous: kind === "many" ? { ...COUNTS, impressions: 39870, reservations: 61, visits: 58 } : null,
-		days: range(span).map((n) => ({
-			date: addDays(from, n),
-			impressions: 900 + ((n * 397) % 1600),
-			pageViews: 60 + ((n * 41) % 120),
-		})),
+		days: range(span).map((n) => dayOf(addDays(from, n), n, 1)),
+		compare: { from: addDays(from, -span), to: addDays(from, -1) },
+		previous: isMany ? range(span).map((n) => dayOf(addDays(from, n - span), n, 0.82)) : null,
 		hours: range(24).map((hour) => (hour < 6 ? 120 : hour < 11 ? 640 : hour < 16 ? 2100 : hour < 22 ? 4300 : 1500)),
 		posts,
-		postCount: kind === "many" ? 6 : 1,
+		postCount: posts.length,
 	};
 }
 
@@ -142,88 +203,90 @@ function reservations(kind: string): ReservationReport {
 	const span = 28;
 	const from = addDays(YESTERDAY, 1 - span);
 	const isMany = kind === "many";
-	const none = { groups: 0, people: 0 };
-	const totals = isMany
-		? {
-				booked: { groups: 612, people: 1844 },
-				visited: { groups: 541, people: 1630 },
-				cancelled: 52,
-				noShow: 19,
-				noShowBase: 468,
-			}
-		: kind === "one"
-			? { booked: { groups: 1, people: 2 }, visited: { groups: 1, people: 2 }, cancelled: 0, noShow: 0, noShowBase: 1 }
-			: { booked: none, visited: none, cancelled: 0, noShow: 0, noShowBase: 0 };
 	const seatingDays = range(span).map((n) => ({
 		date: addDays(from, n),
 		declined: isMany ? [1, 0, 2, 3, 1, 4, 0][n % 7]! + (n < 3 ? 1 : 0) : 0,
 		moved: isMany ? [0, 1, 1, 2, 0, 1, 1][n % 7]! : 0,
 	}));
 	const declinedGroups = seatingDays.reduce((total, day) => total + day.declined, 0);
+	const hours = [17, 18, 19, 20, 21, 25];
 	const cells = (scale: number) =>
 		range(7).flatMap((day) =>
-			[17, 18, 19, 20, 21, 25].map((hour) => {
+			hours.map((hour) => {
 				const groups = Math.round(((day >= 5 ? 9 : 4) - Math.abs(hour - 19) * 1.4) * scale);
 				return { dayOfWeek: day, hour, groups: Math.max(0, groups), people: Math.max(0, groups * 3) };
 			}),
 		);
+	const split = (values: readonly (readonly [string | number, number])[], single: string): Breakdown[] =>
+		isMany
+			? values.map(([key, people]) => breakdownOf(String(key), people, Math.round(people * 0.94)))
+			: kind === "one"
+				? [breakdownOf(single, 2, null)]
+				: [];
 	return {
 		from,
 		to: YESTERDAY,
 		recordedFrom: kind === "empty" ? null : addDays(TODAY, isMany ? -400 : -1),
-		totals,
-		previous: isMany ? { ...totals, booked: { groups: 588, people: 1790 }, cancelled: 60 } : null,
-		channels: isMany
-			? [
-					{ source: "store_page", groups: 214, people: 640, cancelled: 18, noShow: 6 },
-					{ source: "phone", groups: 188, people: 602, cancelled: 21, noShow: 9 },
-					{ source: "walk_in", groups: 121, people: 296, cancelled: 0, noShow: 0 },
-					{ source: "store_site", groups: 89, people: 306, cancelled: 13, noShow: 4 },
-				]
-			: kind === "one"
-				? [{ source: "phone", groups: 1, people: 2, cancelled: 0, noShow: 0 }]
-				: [],
+		currency: "JPY",
+		days: daysOf(kind, from, span),
+		compare: { from: addDays(from, -span), to: addDays(from, -1) },
+		previous: isMany ? daysOf(kind, addDays(from, -span), span) : null,
+		breakdowns: {
+			source: channelsOf(kind),
+			day_of_week: split(
+				range(7).map((day) => [day, 180 + day * 22] as const),
+				String(dayOfWeek(YESTERDAY)),
+			),
+			hour: split(
+				hours.map((hour, n) => [hour, 420 - n * 60] as const),
+				"19",
+			),
+			party_size: split(
+				[18, 482, 288, 616, 205, 198, 63, 180].map((people, n) => [n + 1, people] as const),
+				"2",
+			),
+			lead_time: split(
+				[
+					["same_day", 480],
+					["one_to_three", 423],
+					["four_to_seven", 294],
+					["eight_to_thirty", 231],
+					["over_thirty", 45],
+				],
+				"same_day",
+			),
+			guest: guestsOf(kind),
+		},
 		slots: isMany
 			? cells(3)
 			: kind === "one"
 				? [{ dayOfWeek: dayOfWeek(YESTERDAY), hour: 19, groups: 1, people: 2 }]
 				: [],
 		openDays: range(7).map(() => (kind === "empty" ? 0 : 4)),
-		partySizes: isMany ? [18, 241, 96, 154, 41, 33, 9, 20].map((groups, n) => ({ size: n + 1, groups })) : [],
-		leadTimes: isMany
-			? [
-					{ lead: "same_day", groups: 160 },
-					{ lead: "one_to_three", groups: 141 },
-					{ lead: "four_to_seven", groups: 98 },
-					{ lead: "eight_to_thirty", groups: 77 },
-					{ lead: "over_thirty", groups: 15 },
-				]
-			: [],
-		guests: isMany
-			? { first: 302, repeat: 118, unknown: 121 }
-			: { first: kind === "one" ? 1 : 0, repeat: 0, unknown: 0 },
+		openHours: range(7).map(() => (kind === "empty" ? [] : [17, 18, 19, 20, 21, 22, 23, 24, 25])),
+		periods: [
+			{ id: id(601), name: "ランチ", startMinute: 11 * 60, endMinute: 15 * 60 },
+			{ id: id(602), name: "ディナー", startMinute: 17 * 60, endMinute: 26 * 60 },
+		],
 		stay: isMany ? { averageMinutes: 104, groups: 498 } : null,
-		occupancy: isMany
-			? range(7).map((day) => ({ dayOfWeek: day, usedSeatMinutes: 9000 + day * 1500, openSeatMinutes: 28800 }))
-			: [],
 		declined: isMany
 			? {
 					groups: declinedGroups,
 					people: declinedGroups * 3 + 25,
 					recovered: 12,
 					reasons: [
-						{ reason: "full", groups: declinedGroups - 8 },
-						{ reason: "no_table_for_party", groups: 8 },
+						{ reason: "full", groups: declinedGroups - 8, previousGroups: 29 },
+						{ reason: "no_table_for_party", groups: 8, previousGroups: 9 },
 					],
 					slots: cells(0.6),
 					previousGroups: 38,
 				}
-			: { ...none, recovered: 0, reasons: [], slots: [], previousGroups: null },
+			: { groups: 0, people: 0, recovered: 0, reasons: [], slots: [], previousGroups: null },
 		moved: isMany
 			? { groups: 24, people: 83, confirmed: 7, previousGroups: 19 }
-			: { ...none, confirmed: 0, previousGroups: null },
+			: { groups: 0, people: 0, confirmed: 0, previousGroups: null },
 		seatingDays,
-		sales: isMany ? { amount: 7_934_500, currency: "JPY", groups: 520, people: 1566 } : null,
+		generatedMs: NOW_MS,
 		hidden: [],
 	};
 }
@@ -331,27 +394,26 @@ function usesOf(kind: string): CouponUses {
 
 function dayReport(kind: string): DayReport {
 	const isMany = kind === "many";
-	const { totals, channels, guests, stay } = reservations(kind);
+	const people = isMany ? 1630 : kind === "one" ? 2 : 0;
+	const nextHours = isMany ? [17, 18, 19, 20].map((hour, n) => ({ hour, groups: 5 + n * 2, people: 18 + n * 5 })) : [];
 	return {
 		date: TODAY,
 		today: TODAY,
 		isOver: kind === "one",
-		totals,
-		lastWeek: isMany
-			? {
-					date: addDays(TODAY, -7),
-					visited: { groups: 518, people: 1571 },
-					sales: { amount: 7_610_000, currency: "JPY", groups: 498, people: 1490 },
-				}
-			: null,
+		facts: factsOf(TODAY, people),
+		compareDate: addDays(TODAY, -7),
+		previous: isMany ? factsOf(addDays(TODAY, -7), 1571) : null,
+		currency: "JPY",
+		previousOpenDate: YESTERDAY,
+		nextOpenDate: null,
 		hours: isMany
-			? [11, 12, 13, 17, 18, 19, 20, 21, 25].map((hour, n) => ({ hour, groups: 12 + n * 4, people: 38 + n * 13 }))
+			? [11, 12, 13, 17, 18, 19, 20, 21, 25].map((hour, n) => breakdownOf(String(hour), 38 + n * 13, 41 + n * 11))
 			: kind === "one"
-				? [{ hour: 19, groups: 1, people: 2 }]
+				? [breakdownOf("19", 2, null)]
 				: [],
-		channels,
-		guests,
-		stay,
+		channels: channelsOf(kind),
+		guests: guestsOf(kind),
+		stay: isMany ? { averageMinutes: 104, groups: 498 } : null,
 		courses: isMany
 			? [
 					{
@@ -367,11 +429,26 @@ function dayReport(kind: string): DayReport {
 		moved: isMany ? { groups: 4, people: 13, confirmed: 1 } : { groups: 0, people: 0, confirmed: 0 },
 		// 来店の記録がない予約の案内は、営業が終わった日だけに出る（many は営業中）
 		unsettled: kind === "one" ? { groups: 1, people: 2 } : { groups: 0, people: 0 },
-		next: { date: addDays(TODAY, 1), groups: isMany ? 31 : 0, people: isMany ? 102 : 0 },
+		next: {
+			date: addDays(TODAY, 1),
+			groups: nextHours.reduce((sum, { groups }) => sum + groups, 0),
+			people: nextHours.reduce((sum, hour) => sum + hour.people, 0),
+			largeGroups: isMany ? 4 : 0,
+			newGuestGroups: isMany ? 11 : 0,
+			firstMinute: isMany ? 17 * 60 : null,
+			hours: nextHours,
+		},
 		notes: isMany
-			? [{ id: id(700), body: "冷蔵庫の温度が上がりやすいため、営業後に点検してください。", authorName: "佐藤 健" }]
+			? [
+					{
+						id: id(700),
+						body: "冷蔵庫の温度が上がりやすいため、営業後に点検してください。",
+						authorName: "佐藤 健",
+						createdMs: NOW_MS - HOUR_MS,
+					},
+				]
 			: [],
-		sales: isMany ? { amount: 7_934_500, currency: "JPY", groups: 520, people: 1566 } : null,
+		generatedMs: NOW_MS,
 		hidden: [],
 	};
 }

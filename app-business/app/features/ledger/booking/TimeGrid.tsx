@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cx } from "../../../lib/cx";
 import { useT } from "../../../lib/i18n";
 import { formatMinute } from "../../../lib/time";
-import { ChipGroup, Select } from "../../../ui";
+import { ChipGroup, CHOSEN, Select } from "../../../ui";
 import { bookingMessages } from "./messages";
 import { fitOf } from "./placement";
 
@@ -74,7 +74,7 @@ export function TimeGrid({
 								className={cx(
 									"flex min-h-12 flex-col items-center justify-center rounded-m border py-1 leading-tight tabular-nums",
 									isOn
-										? "border-ink bg-ink text-canvas"
+										? CHOSEN
 										: fit === "open"
 											? "border-line-input bg-surface text-ink hover-fine:bg-surface-2"
 											: fit === "move"

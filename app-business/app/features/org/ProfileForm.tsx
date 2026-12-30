@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { organizationProfileInput, type OrganizationProfile } from "@shared/contracts/company";
 import { useT } from "../../lib/i18n";
-import { ChipGroup, Field, FormStack, Input, Notice, SaveBar, showToast, Textarea } from "../../ui";
+import { ChipGroup, Field, FormStack, Input, Notice, SaveBar, Section, showToast, Textarea } from "../../ui";
 import { ConflictNotice } from "../store-setup/ConflictNotice";
 import { FormError } from "../store-setup/SettingsPage";
 import { useDraft } from "../store-setup/useDraft";
@@ -74,11 +74,7 @@ export function ProfileForm({
 	});
 	return (
 		<>
-			{!canEdit && (
-				<div className="pb-5">
-					<Notice>{t("readOnly")}</Notice>
-				</div>
-			)}
+			{!canEdit && <Notice>{t("readOnly")}</Notice>}
 			<FormError text={error} />
 			{isConflict && (
 				<ConflictNotice
@@ -89,45 +85,47 @@ export function ProfileForm({
 					onKeepMine={() => void save(profile.revision)}
 				/>
 			)}
-			<FormStack>
-				<div className="flex flex-col gap-1.5">
-					<p className="text-body font-semibold">{t("kind")}</p>
-					{canEdit ? (
-						<ChipGroup
-							label={t("kind")}
-							value={draft.kind}
-							onChange={(kind) => set({ kind })}
-							options={(["corporation", "sole_proprietor"] as const).map((value) => ({ value, label: t(value) }))}
-						/>
-					) : (
-						<p>{t(draft.kind)}</p>
-					)}
-				</div>
-				<Field
-					label={t(draft.kind === "corporation" ? "name" : "nameSole")}
-					isRequired={canEdit}
-					error={errorOf("name")}>
-					<Input {...text("name")} maxLength={200} autoComplete="organization" />
-				</Field>
-				<Field label={t("representative")}>
-					<Input {...text("representativeName")} maxLength={100} />
-				</Field>
-				<Field label={t("postalCode")} error={errorOf("postalCode")} className="max-w-48">
-					<Input {...text("postalCode")} inputMode="numeric" autoComplete="postal-code" />
-				</Field>
-				<Field label={t("address")}>
-					<Textarea {...text("address")} maxLength={300} autoComplete="street-address" />
-				</Field>
-				<Field label={t("contactEmail")} hint={t("contactEmailHint")} error={errorOf("contactEmail")}>
-					<Input {...text("contactEmail")} type="email" autoComplete="email" />
-				</Field>
-				<Field label={t("contactPhone")} error={errorOf("contactPhone")}>
-					<Input {...text("contactPhone")} type="tel" autoComplete="tel" />
-				</Field>
-				<Field label={t("invoiceNumber")} hint={t("invoiceNumberHint")} error={errorOf("invoiceRegistrationNumber")}>
-					<Input {...text("invoiceRegistrationNumber")} autoCapitalize="characters" />
-				</Field>
-			</FormStack>
+			<Section title={t("profileTitle")}>
+				<FormStack>
+					<div className="flex flex-col gap-1.5">
+						<p className="text-body font-semibold">{t("kind")}</p>
+						{canEdit ? (
+							<ChipGroup
+								label={t("kind")}
+								value={draft.kind}
+								onChange={(kind) => set({ kind })}
+								options={(["corporation", "sole_proprietor"] as const).map((value) => ({ value, label: t(value) }))}
+							/>
+						) : (
+							<p>{t(draft.kind)}</p>
+						)}
+					</div>
+					<Field
+						label={t(draft.kind === "corporation" ? "name" : "nameSole")}
+						isRequired={canEdit}
+						error={errorOf("name")}>
+						<Input {...text("name")} maxLength={200} autoComplete="organization" />
+					</Field>
+					<Field label={t("representative")}>
+						<Input {...text("representativeName")} maxLength={100} />
+					</Field>
+					<Field label={t("postalCode")} error={errorOf("postalCode")} className="max-w-48">
+						<Input {...text("postalCode")} inputMode="numeric" autoComplete="postal-code" />
+					</Field>
+					<Field label={t("address")}>
+						<Textarea {...text("address")} maxLength={300} autoComplete="street-address" />
+					</Field>
+					<Field label={t("contactEmail")} hint={t("contactEmailHint")} error={errorOf("contactEmail")}>
+						<Input {...text("contactEmail")} type="email" autoComplete="email" />
+					</Field>
+					<Field label={t("contactPhone")} error={errorOf("contactPhone")}>
+						<Input {...text("contactPhone")} type="tel" autoComplete="tel" />
+					</Field>
+					<Field label={t("invoiceNumber")} hint={t("invoiceNumberHint")} error={errorOf("invoiceRegistrationNumber")}>
+						<Input {...text("invoiceRegistrationNumber")} autoCapitalize="characters" />
+					</Field>
+				</FormStack>
+			</Section>
 			<SaveBar
 				isDirty={canEdit && isDirty}
 				isSaving={isBusy}

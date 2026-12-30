@@ -729,11 +729,120 @@ describe('安全・端末・名簿', () => {
         groupCount: 1,
         coverCount: 3,
         upcomingCount: 1,
-        unassignedCount: 1,
+        // 受付管理の項目が無くても、未配席の予約は要対応として数える
+        openInboxCount: 1,
         webReception: 'paused',
       }),
     ]);
     expect(await read(login().call)).toEqual([]);
+  });
+
+  it('要対応の件数は、店舗の画面と同じ条件で数える', async () => {
+    const store = await createTestStore(api);
+    const read = async () => {
+      const { data } = await store.owner.call<StoreToday[]>(
+        'get',
+        '/v1/business/me/stores-today',
+      );
+      return data[0];
+    };
+    const { serviceDate } = await read();
+    const book = async (
+      status: 'confirmed' | 'seated' | 'left',
+      fromNowMs: number,
+      tableId: string,
+    ) => {
+      const [id, start] = [randomUUID(), new Date(Date.now() + fromNowMs)];
+      const end = new Date(start.getTime() + 3600_000);
+      await api.db.reservations.create({
+        data: {
+          id,
+          store_id: store.storeId,
+          code: id.slice(0, 8),
+          source: 'phone',
+          status,
+          service_date: new Date(`${serviceDate}T00:00:00Z`),
+          start_at: start,
+          end_at: end,
+          is_unassigned: false,
+          party_size: 2,
+        },
+      });
+      await api.db.reservation_tables.create({
+        data: {
+          reservation_id: id,
+          store_id: store.storeId,
+          table_id: tableId,
+          start_at: start,
+          end_at: end,
+          is_blocking: false,
+        },
+      });
+      const seat = { tableIds: [tableId], startMs: start.getTime() };
+      return { [id]: { ...seat, partySize: 2 } };
+    };
+    const review = (snapshot: object) =>
+      api.db.service_days.upsert({
+        where: {
+          store_id_service_date: {
+            store_id: store.storeId,
+            service_date: new Date(`${serviceDate}T00:00:00Z`),
+          },
+        },
+        create: {
+          store_id: store.storeId,
+          service_date: new Date(`${serviceDate}T00:00:00Z`),
+          state: 'frozen',
+          reviewed_snapshot: snapshot,
+        },
+        update: { reviewed_snapshot: snapshot },
+      });
+    const count = async () => (await read()).openInboxCount;
+    const [one, two] = store.tableIds;
+    const seated = await book('seated', -3600_000, one);
+    const later = await book('confirmed', 2 * 3600_000, two);
+    expect(await count()).toBe(0);
+    // 15 分以内に来店する予約の卓を、前の予約が使用している
+    const next = await book('confirmed', 10 * 60_000, one);
+    expect(await count()).toBe(1);
+
+    // 配席を確認したあとに変わったところは、何件あっても 1 件と数える
+    const all = { ...seated, ...later, ...next };
+    await review(all);
+    expect(await count()).toBe(1);
+    await review(seated);
+    expect(await count()).toBe(2);
+    const [laterId] = Object.keys(later);
+    await review({ ...all, [laterId]: { ...later[laterId], partySize: 5 } });
+    expect(await count()).toBe(2);
+    // 退店した予約は、変わったところに含めない
+    const gone = await book('left', -2 * 3600_000, two);
+    await review({ ...all, ...gone });
+    expect(await count()).toBe(1);
+    // 配席の確認そのものが未対応のときは、二重に数えない
+    await review(seated);
+    const item = await api.db.inbox_items.create({
+      data: { store_id: store.storeId, kind: 'freeze_confirm' },
+    });
+    expect(await count()).toBe(2);
+
+    // 本日の配席の確認は、自動配席が卓を変更する予約が残っているときだけ数える
+    await review({ ...all, ...gone });
+    await api.db.inbox_items.update({
+      where: { id: item.id },
+      data: { payload: { serviceDate } },
+    });
+    expect(await count()).toBe(1);
+    await api.db.service_days.updateMany({
+      where: { store_id: store.storeId },
+      data: { state: 'open' },
+    });
+    expect(await count()).toBe(2);
+    await api.db.reservations.updateMany({
+      where: { id: { in: Object.keys({ ...later, ...next }) } },
+      data: { lock_kind: 'table' },
+    });
+    expect(await count()).toBe(1);
   });
 });
 

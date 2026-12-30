@@ -4,7 +4,7 @@ import { formatMoney } from "@shared/domain/paymentPolicy";
 import { toServiceTime } from "@shared/domain/serviceDate";
 import { getLocale, type Translate } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { formatDateShort, formatMinute } from "../../lib/time";
+import { formatDateShort, formatMinute, joinDateTime } from "../../lib/time";
 import type { menuMessages } from "./messages";
 import { slotChoiceOf } from "./slots";
 
@@ -15,7 +15,7 @@ export function useWhen(): (ms: number) => string {
 	const { store } = useStore();
 	return (ms) => {
 		const { serviceDate, minute } = toServiceTime(new Date(ms), store.timeZone, 24);
-		return `${formatDateShort(serviceDate, getLocale())} ${formatMinute(minute)}`;
+		return joinDateTime(formatDateShort(serviceDate, getLocale()), formatMinute(minute));
 	};
 }
 

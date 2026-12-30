@@ -48,6 +48,7 @@ import {
 	seatWalkIn,
 	updateReservation,
 } from "./reservation";
+import { closeSettled } from "./settled";
 import type { LedgerEvent, LedgerState, PatchOp } from "./types";
 import { undoBatch } from "./undo";
 
@@ -157,6 +158,7 @@ export function decideWith(state: LedgerState, ctx: LedgerContext, work: (draft:
 	const draft = new Draft(state, ctx);
 	try {
 		work(draft);
+		closeSettled(draft);
 	} catch (error) {
 		if (error instanceof LedgerRejection) return { ok: false, reason: error.reason };
 		throw error;

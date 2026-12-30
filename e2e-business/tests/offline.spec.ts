@@ -6,15 +6,15 @@ import { expect, NETWORK_NOISE, test, TODAY } from "../support/test";
 
 const GUEST = { name: "御手洗 由紀子", phone: "090-0000-7716" };
 
-/** 入れる → 動かす → お通しする → 帰す。通信が無い間も、ふだんと同じように押せること */
+/** 入れる → 動かす → 着席 → 退店。通信が無い間も、ふだんと同じように押せること */
 async function serveGuest(ledger: Ledger) {
 	await ledger.create(GUEST);
 	const to = await ledger.emptyTable(GUEST.name);
 	await ledger.changeTable(GUEST.name, to);
 	await expect.poll(() => ledger.tableOf(GUEST.name)).toBe(to);
-	await ledger.press(GUEST.name, "お通しする");
+	await ledger.press(GUEST.name, "着席する");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "seated");
-	await ledger.press(GUEST.name, "退店");
+	await ledger.press(GUEST.name, "退店する");
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
 	await ledger.closePanel();
 	return to;
@@ -28,11 +28,11 @@ test("お試しの店で、通信を切って一回りして、戻すと全部�
 	await context.setOffline(true);
 	const table = await serveGuest(ledger);
 	await expect(page.getByTestId("strip-offline")).toBeVisible({ timeout: 10_000 });
-	await expect(ledger.pending).toHaveText("未送信 4 件");
+	await expect(ledger.pending).toHaveText("未送信 4件");
 
 	await context.setOffline(false);
 	await expect(page.getByTestId("strip-offline")).toBeHidden({ timeout: 15_000 });
-	await expect(ledger.toast("4 件を送信しました")).toBeVisible();
+	await expect(ledger.toast("4件を送信しました")).toBeVisible();
 	await page.reload();
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left");
 	expect(await ledger.tableOf(GUEST.name)).toBe(table);
@@ -48,7 +48,7 @@ test("本物の店でも、通信が切れている間の操作が、押した�
 	// 切れたまま開き直しても、送っていない操作は端末に残っている
 	await page.reload();
 	await expect(ledger.card(GUEST.name)).toHaveAttribute("data-status", "left", { timeout: 20_000 });
-	await expect(ledger.pending).toHaveText("未送信 4 件", { timeout: 10_000 });
+	await expect(ledger.pending).toHaveText("未送信 4件", { timeout: 10_000 });
 	expect(store.received).toEqual([]);
 
 	store.isCut = false;
@@ -107,20 +107,20 @@ test("切断中の来店・ウォークイン・電話予約が復帰後にす�
 
 	store.isCut = true;
 	// 予約のお客様が来店した
-	await ledger.press(booked!.guestName!, "お通しする");
+	await ledger.press(booked!.guestName!, "着席する");
 	await ledger.closePanel();
 	// ウォークインのお客様を案内した
 	await page.getByRole("button", { name: "その他の操作" }).click();
 	await page.getByRole("menuitem", { name: "ウォークインを登録する" }).click();
-	const sheet = page.getByRole("dialog", { name: "ウォークインを登録する" });
+	const sheet = page.getByRole("dialog", { name: "ウォークインの登録" });
 	await sheet.getByLabel("お名前").fill("見本 三郎");
-	await sheet.getByRole("button", { name: /に案内する$/ }).click();
+	await sheet.getByRole("button", { name: /に着席$/ }).click();
 	await expect(sheet).toBeHidden();
 	const walkInTable = await ledger.tableOf("見本 三郎");
 	// 電話で予約を受けた
 	await ledger.create(GUEST);
 	const phoneTable = await ledger.tableOf(GUEST.name);
-	await expect(ledger.pending).toHaveText("未送信 3 件");
+	await expect(ledger.pending).toHaveText("未送信 3件");
 
 	// 同じ時刻に、別の端末が電話予約と同じ卓を使用不可にした
 	const tableId = Object.values(store.state.tables).find((item) => item.name === phoneTable)!.id;
@@ -164,7 +164,7 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	const rowOf = () => Object.values(store.state.reservations).find((row) => row.guestName === GUEST.name);
 	store.isCut = true;
 	await ledger.create(GUEST);
-	await expect(ledger.pending).toHaveText("未送信 1 件");
+	await expect(ledger.pending).toHaveText("未送信 1件");
 
 	// 切断中に、別の端末がすべての卓を 21:30 まで使用不可にした
 	const startMs = Math.floor(store.nowMs() / 60_000) * 60_000;
@@ -181,7 +181,7 @@ test("切断中に受けた予約の席を確保できないときは、近い�
 	store.isCut = false;
 	await page.getByRole("button", { name: "接続を確認する" }).click();
 	const strip = page.getByTestId("returned-strip");
-	await expect(strip).toContainText("席を確保できなかった予約が 1件 あります", { timeout: 15_000 });
+	await expect(strip).toContainText("配席できなかった予約が 1件 あります", { timeout: 15_000 });
 	await strip.getByRole("button", { name: "確認する" }).click();
 	const list = page.getByRole("dialog", { name: "接続の回復後に変更された予約" });
 	await expect(list).toContainText(GUEST.name);
@@ -284,8 +284,8 @@ test("通信が切れて画面を使えない間も、入力途中の内容は�
 	guard.allow(NETWORK_NOISE);
 	const { store } = await openGuests(page, { kind: "many" });
 	await page.goto(`${store.root}/guests`);
-	await page.getByRole("button", { name: "顧客を追加する", exact: true }).click();
-	const name = page.getByLabel("お名前");
+	await page.getByRole("button", { name: "顧客を登録する", exact: true }).click();
+	const name = page.getByRole("dialog").getByLabel("お名前");
 	await name.fill("見本 太郎");
 
 	store.isCut = true;

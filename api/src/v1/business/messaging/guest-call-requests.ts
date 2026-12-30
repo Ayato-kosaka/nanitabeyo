@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { MessageError } from '@shared/contracts/messaging';
+import { isNoticeOver } from '@shared/domain/ledger/settled';
 import type { MessageKind } from '@shared/domain/messaging';
+import type { ReservationStatus } from '@shared/domain/reservationStatus';
 import type { messages } from '../../../../../shared/prisma/client';
 import type { Tx } from '../../../core/business';
 import { LedgerWriter } from '../../../core/ledger';
@@ -25,13 +27,17 @@ export const mustReach = (kind: string): boolean => MUST_REACH.includes(kind);
 export class GuestCallRequests {
   constructor(private readonly writer: LedgerWriter) {}
 
-  /** 1 通につき 1 件。担当者が対応を完了した後に同じ通知の結果が届いても、再び登録しない */
+  /**
+   * 1 通につき 1 件。担当者が対応を完了した後に同じ通知の結果が届いても、再び登録しない。
+   * 来店の前の連絡は、来店したか取り消された後なら登録しない
+   */
   async add(
     tx: Tx,
     row: messages,
     reason: MessageError,
   ): Promise<number | null> {
     if ((await this.find(tx, row)).length > 0) return null;
+    if (await this.isOver(tx, row)) return null;
     return this.writer.addInboxItem(tx, row.store_id, {
       kind: 'delivery_failed',
       reservationId: row.reservation_id,
@@ -43,6 +49,21 @@ export class GuestCallRequests {
         ...(row.waitlist_id ? { waitlistIds: [row.waitlist_id] } : {}),
       },
     });
+  }
+
+  private async isOver(tx: Tx, row: messages): Promise<boolean> {
+    if (!row.reservation_id) return false;
+    const booked = await tx.reservations.findUnique({
+      where: { id: row.reservation_id },
+      select: { status: true, arrived_at: true },
+    });
+    return (
+      booked !== null &&
+      isNoticeOver(row.kind, {
+        status: booked.status as ReservationStatus,
+        arrivedMs: booked.arrived_at?.getTime() ?? null,
+      })
+    );
   }
 
   /** 未達として登録した後に、到達が確認できた */

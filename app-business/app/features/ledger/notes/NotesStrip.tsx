@@ -2,8 +2,9 @@ import type { LedgerState } from "@shared/domain/ledger/types";
 import { Link } from "react-router";
 import { useStore } from "../../../lib/store";
 import { useT } from "../../../lib/i18n";
+import { useIsPhone } from "../../../lib/useMediaQuery";
 import { useNotesOfDay, type NoteItem } from "../../../offline";
-import { Badge, LinkButton, Section } from "../../../ui";
+import { Badge, List, Section, TextLink } from "../../../ui";
 import { notesMessages } from "./messages";
 import { NoteFacts, ReadButton } from "./NoteList";
 
@@ -15,6 +16,7 @@ export function NotesStrip({ date }: { date: string }) {
 	const t = useT(notesMessages);
 	const { store } = useStore();
 	const { items } = useNotesOfDay(date);
+	const isPhone = useIsPhone();
 	const notes = unreadOf(items).filter((note) => note.isPinned);
 	const note = notes[0];
 	if (!note) return null;
@@ -22,20 +24,21 @@ export function NotesStrip({ date }: { date: string }) {
 		<div
 			data-testid="notes-strip"
 			role="status"
-			className="no-print flex min-h-12 items-center gap-x-3 border-b border-line bg-warn-tint px-4 py-1">
+			className="no-print flex min-h-12 items-center gap-x-3 border-b border-line bg-warn-tint px-4 py-1 max-md:h-11 max-md:min-h-0 max-md:py-0 max-md:pr-2">
 			<p className="shrink-0 text-note font-bold text-warn max-md:sr-only">{t("title")}</p>
 			<Link
 				to={`/app/${store.id}/notes?date=${date}`}
 				className="flex min-h-tap min-w-0 flex-1 items-center text-note font-semibold hover-fine:underline">
-				{/* 読まずに確認済みにしないよう、幅の狭い画面では行を増やして最後まで表示する */}
-				<span className="line-clamp-2 max-md:line-clamp-6">{note.body}</span>
+				{/* スマートフォンでは台帳の高さを優先して 1 行に省略する。全文は、押して開く連絡事項の画面で読む */}
+				<span className="line-clamp-2 max-md:line-clamp-1 max-md:[overflow-wrap:anywhere]">{note.body}</span>
 			</Link>
 			{notes.length > 1 && (
 				<span className="shrink-0 text-note whitespace-nowrap max-md:hidden">
 					{t("stripMore", { n: notes.length - 1 })}
 				</span>
 			)}
-			<ReadButton note={note} />
+			{/* 帯と同じ高さの枠を重ねないよう、スマートフォンでは文字だけの操作にする */}
+			<ReadButton note={note} size={isPhone ? "s" : undefined} isInline={isPhone} />
 		</div>
 	);
 }
@@ -45,39 +48,48 @@ const SHOWN = 3;
 /** ホームに出す申し送り。無い日は見出しごと出さない */
 export function NotesSection({ state }: { state: LedgerState }) {
 	const t = useT(notesMessages);
-	const { store } = useStore();
+	const { store, isSharedDevice } = useStore();
 	const { items } = useNotesOfDay(state.serviceDate);
 	const notes = items ?? [];
 	if (notes.length === 0) return null;
-	const shop = { timeZone: state.timeZone, dayEndHour: state.settings.dayEndHour };
 	return (
 		<Section
+			className="flex-1"
 			title={t("title")}
 			aside={
-				<LinkButton variant="quiet" to={`/app/${store.id}/notes?date=${state.serviceDate}`}>
+				<TextLink to={`/app/${store.id}/notes?date=${state.serviceDate}`}>
 					{notes.length > SHOWN ? t("stripMore", { n: notes.length - SHOWN }) : t("openAll")}
-				</LinkButton>
+				</TextLink>
 			}>
-			<ul aria-label={t("title")} data-testid="home-notes" className="divide-y divide-line border-y border-line">
-				{notes.slice(0, SHOWN).map((note) => (
-					<li key={note.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-						<div className="min-w-[min(100%,15rem)] flex-1">
+			{notes.every((note) => note.body === null) ? (
+				<p className="px-[18px] py-3 text-data text-ink-3 max-md:px-4">
+					{t(isSharedDevice ? "hidden" : "hiddenByRole")}
+				</p>
+			) : (
+				<List label={t("title")}>
+					{notes.slice(0, SHOWN).map((note) => (
+						<li
+							key={note.id}
+							data-testid="home-note"
+							className="flex flex-col gap-1.5 px-[18px] py-3 text-data max-md:px-4">
 							<p className="line-clamp-3 [overflow-wrap:anywhere]">
 								{note.isPinned && (
 									<span className="mr-2 inline-block align-text-bottom">
 										<Badge tone="warn">{t("pinned")}</Badge>
 									</span>
 								)}
-								{note.body ?? t("hidden")}
+								{note.body}
 							</p>
-							<p className="text-note text-ink-3">
-								<NoteFacts note={note} date={state.serviceDate} shop={shop} periods={state.periods} />
-							</p>
-						</div>
-						{!note.isReadByMe && <ReadButton note={note} />}
-					</li>
-				))}
-			</ul>
+							<div className="flex items-center justify-between gap-3">
+								<p className="min-w-0 text-sub text-ink-3">
+									<NoteFacts note={note} date={state.serviceDate} timeZone={state.timeZone} periods={state.periods} />
+								</p>
+								{!note.isReadByMe && <ReadButton note={note} size="s" />}
+							</div>
+						</li>
+					))}
+				</List>
+			)}
 		</Section>
 	);
 }

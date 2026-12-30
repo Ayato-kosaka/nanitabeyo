@@ -26,6 +26,7 @@ import {
 	ErrorState,
 	Field,
 	Input,
+	List,
 	Notice,
 	Select,
 	showToast,
@@ -92,6 +93,7 @@ export function AuditLog({
 			<div className="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
 				<Field label={t("category")} className="md:w-48">
 					<Select
+						look="filter"
 						value={filter.category ?? ""}
 						onChange={(next) => change({ category: (next || null) as AuditCategory | null })}
 						options={[
@@ -105,6 +107,7 @@ export function AuditLog({
 				</Field>
 				<Field label={t("who")} className="md:w-48">
 					<Select
+						look="filter"
 						value={filter.actorKind ?? ""}
 						onChange={(next) => change({ actorKind: (next || null) as AuditActorKind | null })}
 						options={[all(t("anyone")), ...AUDIT_ACTOR_KINDS.map((item) => ({ value: item, label: actorName(item) }))]}
@@ -113,6 +116,7 @@ export function AuditLog({
 				{stores.length > 1 && (
 					<Field label={t("store")} className="max-md:col-span-2 md:w-60">
 						<Select
+							look="filter"
 							value={filter.storeId ?? ""}
 							onChange={(next) => change({ storeId: next || null })}
 							options={[all(t("allStores")), ...stores.map((store) => ({ value: store.id, label: store.name }))]}
@@ -153,13 +157,13 @@ export function AuditLog({
 					{days.map((day) => (
 						<section key={day}>
 							<h2 className="pb-1.5 text-section font-bold">{formatDate(day, locale)}</h2>
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{entries
 									.filter((entry) => dateOf(entry.at, timeZone) === day)
 									.map((entry) => (
 										<Entry key={entry.id} entry={entry} timeZone={timeZone} isStoreShown={stores.length > 1} />
 									))}
-							</ul>
+							</List>
 						</section>
 					))}
 					{logs.hasNextPage && (

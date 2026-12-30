@@ -3,7 +3,7 @@ import type { NoteCode, ReadError, SkipReason, TableEncoding } from "@shared/dom
 import { defineMessages } from "../../../lib/i18n";
 
 export const importMessages = defineMessages({
-	lead: "現在ご利用の予約台帳や表計算ソフトから書き出したファイルを取り込みます。登録の前に内容を確認でき、登録してから14日以内は取り消せます。",
+	lead: "現在ご利用の予約台帳や表計算ソフトから出力したファイルを取り込みます。登録の前に内容を確認でき、登録してから14日以内は取り消せます。",
 	practiceTitle: "練習用の店舗では利用できません",
 	practice: "顧客の一覧は同じ会社の店舗で共有するため、実際の店舗に切り替えてください。",
 
@@ -14,7 +14,7 @@ export const importMessages = defineMessages({
 	menuPhotoLink: "まとめて登録する",
 	fileTitle: "ファイル",
 	fileBody:
-		"CSV形式・TSV形式のファイルに対応しています（20MB・5万行まで）。店舗が自ら書き出したファイルのみ取り込めます。他社サービスのIDやパスワードは不要です。",
+		"CSV形式・TSV形式のファイルに対応しています（20MB・5万行まで）。店舗が自ら出力したファイルのみ取り込めます。他社サービスのIDやパスワードは不要です。",
 	pickFile: "ファイルを選択する",
 	paste: "表計算ソフトから貼り付ける",
 	pasteLabel: "表の内容",
@@ -25,7 +25,7 @@ export const importMessages = defineMessages({
 	template: "ひな形をダウンロードする",
 	templateFile: "取り込みのひな形（{target}）.csv",
 	reading: "ファイルを読み込んでいます",
-	tooLarge: "ファイルが20MBを超えています。期間を分けて書き出してください。",
+	tooLarge: "ファイルが20MBを超えています。期間を分けて出力してください。",
 
 	stepColumns: "列の割り当て",
 	stepFix: "内容の修正",
@@ -33,9 +33,9 @@ export const importMessages = defineMessages({
 	stepOf: "手順{step} / 3",
 	back: "戻る",
 	next: "次へ進む",
-	quit: "取り込みをやめる",
-	quitTitle: "取り込みをやめますか",
-	quitBody: "まだ何も登録していません。修正した内容は破棄されます。",
+	quit: "取り込みを中止する",
+	quitTitle: "取り込みを中止しますか？",
+	quitBody: "データは登録されていません。修正した内容は破棄されます。",
 	fileRows: "{name}（{rows}行）",
 
 	columnsBody:
@@ -47,7 +47,7 @@ export const importMessages = defineMessages({
 	columnsNeeded: "必要な列を割り当てると、次へ進めます",
 	columnsMissing: "次の項目の列を割り当ててください: {fields}",
 	or: "または",
-	otherKind: "このファイルは「{target}」の内容に見えます。",
+	otherKind: "このファイルは「{target}」の内容の可能性があります。",
 	otherKindAction: "「{target}」に変更する",
 	howRead: "文字化けや列のずれがある場合",
 	encoding: "文字コード",
@@ -55,7 +55,7 @@ export const importMessages = defineMessages({
 	headerRow: "見出しの行",
 	headerNone: "見出しなし",
 	headerAt: "{no}行目",
-	broken: "読み取れない文字が{count}か所あります。文字コードを変更して、文字化けが直るか確認してください。",
+	broken: "読み取れない文字が{count}か所あります。文字コードを変更して、文字化けが解消するか確認してください。",
 	unclosed: "{rows}行目の引用符が閉じていません。前後の行の内容がずれていないか確認してください。",
 
 	fixReady: "登録できる行",
@@ -69,7 +69,7 @@ export const importMessages = defineMessages({
 	fixShow: "表示する行",
 	filterAll: "すべて",
 	rowNo: "{no}行目",
-	noName: "名前なし",
+	noName: "お名前なし",
 	rowSkip: "この行を取り込まない",
 	rowSkipped: "取り込まない行です",
 	rowRestore: "取り込む",
@@ -94,10 +94,10 @@ export const importMessages = defineMessages({
 	planCreate: "新しく登録する",
 	planUpdated: "登録済みの内容を変更する",
 	planUnchanged: "登録済みで変更なし",
-	planIntoRow: "ほかの行とまとめる",
+	planIntoRow: "ほかの行に統合する",
 	planSkip: "登録しない",
 	planAsk: "選択が必要",
-	planNewGuests: "予約と一緒に登録する顧客",
+	planNewGuests: "予約とあわせて登録する顧客",
 	countPeople: "{count}名",
 	planKept: "店舗が変更した{count}項目は、ファイルの値で上書きしません。",
 	planMissing: "前回のファイルにあった{count}件が今回のファイルにありません。登録済みの内容は削除しません。",
@@ -107,7 +107,7 @@ export const importMessages = defineMessages({
 	sampleNew: "新規",
 	sampleUpdate: "変更",
 	futureNote:
-		"予約はすべて「確定」で台帳に登録し、テーブルは自動で割り当てます。空きがない予約は、テーブルが未定の予約として登録します。お客様への連絡は送信しません。",
+		"予約は「来店前」として台帳に登録し、卓は自動で配席します。空席がない予約は、未配席の予約として登録します。お客様への通知は送信しません。",
 	menuNote:
 		"新しい料理は、非公開で登録します。内容を確認してから、料理の一覧で公開してください。登録済みの料理の変更は、公開中の場合、お客様への表示にすぐに反映されます。",
 	allergyNote: "アレルギーの情報を含みます。登録後に、ご本人へ内容を確認してください。",
@@ -116,7 +116,7 @@ export const importMessages = defineMessages({
 	askBody: "登録済みの顧客またはほかの行と、連絡先が同じで名前が異なります。",
 	askSame: "「{name}」と同じお客様",
 	askSameRow: "{no}行目の「{name}」と同じお客様",
-	askLast: "最終来店 {date}",
+	askLast: "最終来店日 {date}",
 	askSeparate: "別のお客様として登録する",
 	askSkip: "この行を登録しない",
 	askLabel: "{name}様（{no}行目）の扱い",
@@ -147,7 +147,7 @@ export const importMessages = defineMessages({
 	discarded: "確認中の取り込みを削除しました",
 	untilRevert: "{date}まで取り消せます",
 	revert: "取り消す",
-	revertTitle: "この取り込みを取り消しますか",
+	revertTitle: "この取り込みを取り消しますか？",
 	revertRemove: "登録した{count}件を削除します。",
 	revertRestore: "変更した{count}件を元の内容に戻します。",
 	revertKeepEdited: "取り込みの後に店舗が変更した{count}件は、そのまま残します。",
@@ -189,16 +189,16 @@ export const encodingMessages = defineMessages<TableEncoding>({
 });
 
 export const problemMessages = defineMessages<ReadError>({
-	empty: "ファイルの内容が空です。書き出した内容を確認してください。",
-	too_large: "ファイルが20MBを超えています。期間を分けて書き出してください。",
-	too_many_rows: "行数が5万行を超えています。期間を分けて書き出してください。",
+	empty: "ファイルの内容が空です。出力した内容を確認してください。",
+	too_large: "ファイルが20MBを超えています。期間を分けて出力してください。",
+	too_many_rows: "行数が5万行を超えています。期間を分けて出力してください。",
 	too_many_columns: "列が200を超えています。使用しない列を削除してください。",
 	spreadsheet_file:
-		"表計算ソフトの形式（Excel など）は、そのままでは読み込めません。CSV形式で保存し直すか、表をコピーして貼り付けてください。",
-	pdf_file: "PDFは読み込めません。書き出しの形式をCSVに変更してください。",
-	html_file: "ウェブページの形式で保存されています。書き出しの形式をCSVに変更してください。",
+		"表計算ソフトの形式（Excel など）は、そのままでは読み込めません。CSV形式で再度保存するか、表をコピーして貼り付けてください。",
+	pdf_file: "PDFは読み込めません。出力の形式をCSVに変更してください。",
+	html_file: "ウェブページの形式で保存されています。出力の形式をCSVに変更してください。",
 	not_text: "ファイルを読み込めませんでした。CSV形式のファイルか確認してください。",
-	no_data: "見出しのほかに内容がありません。書き出した内容を確認してください。",
+	no_data: "見出しのほかに内容がありません。出力した内容を確認してください。",
 });
 
 export const skipMessages = defineMessages<SkipReason>({
@@ -208,7 +208,7 @@ export const skipMessages = defineMessages<SkipReason>({
 	example: "ひな形の記入例",
 	removed_by_store: "前回の取り込みの後に店舗が削除した内容",
 	already_past: "来店日時を過ぎた予約",
-	not_past_yet: "来店日時がまだ来ていない予約",
+	not_past_yet: "来店日時が未到来の予約",
 	cancelled: "キャンセル済みの予約",
 	already_in_ledger: "台帳に登録済みの予約",
 	conflicts_with_row: "ほかの行と内容が異なる行",
@@ -226,12 +226,12 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	phone_too_short: "電話番号の桁数が不足しています",
 	phone_too_long: "電話番号の桁数が多すぎます",
 	phone_no_area_code: "市外局番がありません",
-	phone_exponent: "表計算ソフトで番号が崩れています",
+	phone_exponent: "表計算ソフトで番号が指数表記に変換されています",
 	phone_placeholder: "実在しない番号です",
 	phone_unknown: "電話番号として読み取れません",
 	email_second_moved: "2つ目のメールアドレスをメモに移しました",
 	email_invalid: "メールアドレスの形式が正しくありません",
-	email_suspicious: "メールアドレスに入力間違いの可能性があります",
+	email_suspicious: "メールアドレスに入力誤りの可能性があります",
 	name_honorific_removed: "敬称を外しました",
 	name_note_moved: "名前に含まれる補足をメモに移しました",
 	name_company_split: "会社名と名前を分けました",
@@ -262,7 +262,7 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	count_approx: "人数がおおよその表記です",
 	count_invalid: "数として読み取れません",
 	count_missing: "人数がありません",
-	count_child_unclear: "子どもの人数を含むか判定できません",
+	count_child_unclear: "お子様の人数を含むか判定できません",
 	count_extra: "人数に補足があります",
 	count_multiplied: "数量の表記を計算しました",
 	price_range: "価格に幅があります",
@@ -273,10 +273,10 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 	price_tax_differs: "税区分がほかの行と異なります",
 	price_to_sizes: "サイズ別の価格に分けました",
 	status_unknown: "予約ステータスを判定できません",
-	status_tentative: "仮予約です。確定として登録します",
+	status_tentative: "仮予約です。来店前の予約として登録します",
 	status_assumed: "予約ステータスを記載内容から判定しました",
 	course_unknown: "登録済みのコースと一致しません",
-	table_unknown: "登録済みのテーブルと一致しません",
+	table_unknown: "登録済みの卓と一致しません",
 	section_carried: "空欄の見出しに、上の行の見出しを補いました",
 	alcohol_guessed: "料理名から酒類と判定しました",
 	alcohol_unclear: "酒類かどうか判定できません",
@@ -297,11 +297,11 @@ export const noteMessages = defineMessages<Exclude<NoteCode, HoursNote>>({
 
 /** 読み取りの結果のうち、画面の言葉ではなく値で返るもの */
 export const VALUE_WORDS: Readonly<Record<string, string>> = {
-	confirmed: "確定",
+	confirmed: "来店前",
 	requested: "仮予約",
 	cancelled: "キャンセル",
 	no_show: "無断キャンセル",
-	left: "来店済み",
+	left: "退店済み",
 	true: "はい",
 	false: "いいえ",
 };

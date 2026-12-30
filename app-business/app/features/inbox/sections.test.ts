@@ -23,7 +23,7 @@ const withItems = (...items: InboxItem[]): LedgerState => ({
 	inbox: Object.fromEntries(items.map((each) => [each.id, each])),
 });
 
-describe("受付箱の区分", () => {
+describe("受付管理の区分", () => {
 	it("どの種類も、ちょうど 1 つの区分に入る（種類を足して入れ忘れると、画面に出ないまま数だけ増える）", () => {
 		expect(Object.values(SECTIONS).flat().sort()).toEqual([...INBOX_KINDS].sort());
 	});

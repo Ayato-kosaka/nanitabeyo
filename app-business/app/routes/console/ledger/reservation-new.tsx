@@ -17,10 +17,10 @@ import { useExternalStore } from "../../../lib/externalStore";
 import { useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
 import { useLedger, type QueueItem } from "../../../offline";
-import { Button, Page, trackActionBar } from "../../../ui";
+import { BottomBar, Button, Page } from "../../../ui";
 
 /**
- * 1 枚の画面で予約を入れる。ホーム・スマホの下の «予約を入れる» から来る。
+ * 1 枚の画面で予約を登録する。ホームと、上部バーの «予約を登録する» から開く。
  * ?retry= は、サーバーに断られた登録のやり直し。端末に残してある内容を引き継ぐ。
  */
 export default function ReservationNewScreen() {
@@ -51,8 +51,11 @@ function BookingScreen({ retry }: { retry: QueueItem | null }) {
 			const { serviceDate, minute } = toServiceTime(new Date(command.startMs), store.timeZone, store.dayEndHour);
 			return { date: serviceDate, tableId: null, minute, retry: command };
 		}
-		const at = params.get("at");
-		return { date, tableId: params.get("table"), minute: at && /^\d+$/.test(at) ? Number(at) : null };
+		const numberIn = (name: string) => {
+			const value = params.get(name);
+			return value && /^\d{1,4}$/.test(value) ? Number(value) : null;
+		};
+		return { date, tableId: params.get("table"), minute: numberIn("at"), partySize: numberIn("party") };
 	});
 	const ledgerOf = (day: string) => `/app/${store.id}/ledger?date=${day}`;
 	const open = (id: string, day: string) => void navigate(`${ledgerOf(day)}&r=${id}`, { replace: true });
@@ -79,9 +82,7 @@ function BookingScreen({ retry }: { retry: QueueItem | null }) {
 				)}
 				<BookingFields booking={booking} onOpenReservation={(id) => open(id, booking.date)} isWide />
 				{booking.view && !booking.needsTables && (
-					<div
-						ref={trackActionBar}
-						className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-gutter py-2.5 max-md:bottom-[calc(56px+env(safe-area-inset-bottom))] md:left-(--rail-w)">
+					<BottomBar className="flex-wrap gap-x-4! gap-y-1!">
 						<DeclineRow booking={booking} />
 						<div className="min-w-0 flex-1 max-md:basis-full">
 							<BookingSummary booking={booking} />
@@ -96,7 +97,7 @@ function BookingScreen({ retry }: { retry: QueueItem | null }) {
 							disabledReason={booking.blockedReason}>
 							{booking.saveLabel}
 						</Button>
-					</div>
+					</BottomBar>
 				)}
 			</form>
 		</Page>

@@ -2,7 +2,7 @@ import { buildLanes, laneTops } from "../../ledger/geometry";
 import { apply, initialBoard, movesBetween, NEW_NAME, reservationId } from "./board";
 import { DemoBoard } from "./DemoBoard";
 
-// 事前に HTML にするときに 1 回だけ計算する（この結果を画像にして置くと、席割りの規則を変えた日から古くなる）
+// 事前に HTML にするときに 1 回だけ計算する（この結果を画像にして置くと、配席の規則を変えた日から古くなる）
 const sample = apply(initialBoard(), "book", 1);
 const moves = movesBetween(sample.before, sample.state);
 const move = moves[0]!;
@@ -29,7 +29,7 @@ export function HeroBoard() {
 				state={sample.state}
 				moves={moves}
 				slotWidth={24}
-				label={`席割りの例。${move.name} 様（${move.partySize}名）の予約が ${move.from} から ${move.to} へ移動し、${move.from} に6名の予約が入っている`}
+				label={`配席の例。${move.name} 様（${move.partySize}名）の予約が ${move.from} から ${move.to} へ移動し、${move.from} に6名の予約が入っている`}
 			/>
 			<figcaption className="mt-3 text-note text-ink-3">
 				6名の予約を登録した例。{move.from} の2名の予約を、空いている {move.to} へ変更し、6名の席を確保します。

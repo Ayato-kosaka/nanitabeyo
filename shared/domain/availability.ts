@@ -158,7 +158,7 @@ export type ShortStay = {
 	moves: readonly SeatingMove[];
 };
 
-/** 席割りの確定後に、スタッフが確認すれば移せる予約（#2302） */
+/** 配席の確定後に、スタッフが確認すれば移せる予約（#2302） */
 export type ProposedMove = {
 	reservationId: string;
 	/** 移す予約の時刻と人数。画面の表示と、確認した後に予約が変わっていないかの照合に使う */

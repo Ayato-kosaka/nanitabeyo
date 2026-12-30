@@ -11,7 +11,7 @@ import { useT } from "../../../lib/i18n";
 import { useLedger, useLedgerDay, useNow } from "../../../offline";
 import { DateField, ErrorState, Page, SkeletonRows } from "../../../ui";
 
-/** 席割りを確認して確定する。毎晩 «前と後» を見比べていた手間を、変わった所だけにする */
+/** 配席を確認して確定する。毎晩 «前と後» を見比べていた手間を、変わった所だけにする */
 export default function SeatingScreen() {
 	const t = useT(seatingMessages);
 	const { date, today, setDate } = useLedgerDate();

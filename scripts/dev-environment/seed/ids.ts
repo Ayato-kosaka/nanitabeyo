@@ -9,10 +9,10 @@ export function seedId(name: string): string {
 export const ORGANIZATION_ID = seedId("organization");
 /** 会社の人。logins.ts が、同じ ID でログインを作る */
 export const MEMBERS = [
-	{ role: "owner", name: "見本 花子", email: "owner@example.com" },
-	{ role: "manager", name: "見本 太郎", email: "manager@example.com" },
-	{ role: "staff", name: "見本 次郎", email: "staff@example.com" },
-	{ role: "viewer", name: "見本 三郎", email: "viewer@example.com" },
+	{ role: "owner", name: "石井 美咲", email: "owner@example.com" },
+	{ role: "manager", name: "田中 さやか", email: "manager@example.com" },
+	{ role: "staff", name: "小林 結衣", email: "staff@example.com" },
+	{ role: "viewer", name: "長谷川 徹", email: "viewer@example.com" },
 ].map((member) => ({ ...member, id: seedId(`member:${member.role}`), userId: seedId(`user:${member.role}`) }));
 
 /**

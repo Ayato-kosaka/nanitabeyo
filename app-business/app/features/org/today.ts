@@ -13,17 +13,18 @@ export function useTodayText() {
 			? t("webPausedUntil", { time: clockOf(today.webPausedUntil, timeZone) })
 			: t("webPaused");
 	};
+	const guests = ({ groupCount, coverCount }: StoreToday) =>
+		groupCount === 0 ? t("noGroups") : t("groupsCovers", { groups: groupCount, covers: coverCount });
 	return {
 		web,
 		/** 列の見出しが無い所で使う */
 		webLine: (today: StoreToday, timeZone: string) => `${t("colWeb")} ${web(today, timeZone)}`,
-		guests: ({ groupCount, coverCount }: StoreToday) =>
-			groupCount === 0 ? t("noGroups") : t("groupsCovers", { groups: groupCount, covers: coverCount }),
-		/** 対応が必要なこと。無ければ空 */
-		attention: (today: StoreToday) =>
+		guests,
+		guestsLine: (today: StoreToday) => (today.groupCount === 0 ? guests(today) : `${t("colToday")} ${guests(today)}`),
+		/** 対応が必要なこと。無ければ空。«要対応» の見出しの下では、件数だけを書く */
+		attention: (today: StoreToday, { isUnderHeading = false } = {}) =>
 			[
-				today.openInboxCount > 0 && t("inbox", { n: today.openInboxCount }),
-				today.unassignedCount > 0 && t("unassigned", { n: today.unassignedCount }),
+				today.openInboxCount > 0 && t(isUnderHeading ? "attentionOnly" : "attentionCount", { n: today.openInboxCount }),
 				today.unsentDeviceCount > 0 && t("unsent", { n: today.unsentDeviceCount }),
 			].filter((text): text is string => text !== false),
 	};

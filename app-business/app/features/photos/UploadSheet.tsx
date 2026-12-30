@@ -11,7 +11,7 @@ import { storePath } from "../../lib/api";
 import { focusFirstInvalid } from "../../lib/focusInvalid";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { Button, Checkbox, ChipGroup, FormStack, IconButton, Notice, Select, Sheet, showToast } from "../../ui";
+import { Button, Checkbox, ChipGroup, FormStack, IconButton, List, Notice, Select, Sheet, showToast } from "../../ui";
 import { failureText } from "./failure";
 import { failureMessages, photoMessages } from "./messages";
 import { pickImages } from "./pick";
@@ -152,7 +152,7 @@ export function UploadSheet({
 						<p role="status" className="text-body font-semibold">
 							{t("uploading", { done: doneCount, total: picked.length })}
 						</p>
-						<progress value={doneCount} max={picked.length} className="h-2 w-full accent-cta" />
+						<progress value={doneCount} max={picked.length} className="h-2 w-full accent-pick" />
 						<p className="text-note text-ink-3">{t("uploadKeepOpen")}</p>
 					</div>
 				)}
@@ -163,7 +163,7 @@ export function UploadSheet({
 					</Notice>
 				)}
 				{picked.length > 0 && (
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{picked.map((photo) => (
 							<li key={photo.id} className="flex items-center gap-3 py-2">
 								<img src={photo.url} alt="" className="size-16 shrink-0 rounded-s bg-surface-2 object-cover" />
@@ -197,7 +197,7 @@ export function UploadSheet({
 								)}
 							</li>
 						))}
-					</ul>
+					</List>
 				)}
 				{rest.length > 0 && !isSending && (
 					<>

@@ -14,13 +14,14 @@ import {
 	Facts,
 	IconButton,
 	LinkButton,
+	List,
 	Menu,
+	type MenuItem,
 	Notice,
 	Page,
 	Section,
 	showToast,
 	SkeletonRows,
-	type MenuItem,
 } from "../../ui";
 import { BlockDialog, EraseDialog, MergeGuestDialog } from "./GuestDialogs";
 import { useBirthdayText, useDateText, useMoney } from "./format";
@@ -121,7 +122,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 					)}
 				</>
 			}>
-			<div className="flex flex-col gap-4 pb-6 empty:hidden">
+			<div className="flex flex-col gap-4 empty:hidden">
 				{guest.allergies.length > 0 && (
 					<p className="rounded-m border-[1.5px] border-allergy bg-allergy-bg px-3.5 py-2.5 text-allergy">
 						<span className="text-sub font-semibold">{t("allergy")}</span>
@@ -138,15 +139,15 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 					<SamePeople guest={guest} canMerge={canPress("guest:merge")} onMerge={setMerging} />
 				)}
 			</div>
-			<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-				<div className="lg:order-2">
+			<div className="grid items-start gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+				<div className="flex min-w-0 flex-col gap-5 lg:order-2">
 					<Caution guest={guest} />
 					<Contact guest={guest} />
 					<Record guest={guest} />
 					<Profile guest={guest} onMarketing={canWrite ? () => setOpen("marketing") : null} />
 					{guest.merged.length > 0 && (
 						<Section title={t("mergedTitle")}>
-							<ul className="divide-y divide-line border-y border-line">
+							<List>
 								{guest.merged.map((other) => (
 									<li key={other.id} className="flex items-center justify-between gap-3 py-2">
 										<span className="flex min-w-0 flex-col">
@@ -162,7 +163,7 @@ function Loaded({ guest, backTo }: { guest: GuestDetail; backTo: { to: string; l
 										)}
 									</li>
 								))}
-							</ul>
+							</List>
 						</Section>
 					)}
 				</div>
@@ -195,13 +196,14 @@ function SamePeople({
 	const shown = isAll ? guest.duplicates : guest.duplicates.slice(0, SAME_SHOWN);
 	const rest = guest.duplicates.length - shown.length;
 	return (
-		<section aria-label={t("sameTitle")} className="rounded-m border border-line-strong px-3.5 py-2">
-			<h2 className="py-1 text-body font-bold">{t("sameTitle")}</h2>
-			<ul className="divide-y divide-line">
+		<Section title={t("sameTitle")}>
+			<List label={t("sameTitle")}>
 				{shown.map((other) => (
-					<li key={other.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+					<li
+						key={other.id}
+						className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[18px] py-2.5 max-md:px-4">
 						<span className="min-w-0 text-body">
-							<span className="font-semibold">{t("suffix", { name: other.name })}</span>
+							<span className="font-medium">{t("suffix", { name: other.name })}</span>
 							<span className="ml-3 text-note text-ink-3">
 								{[
 									reason[other.reason],
@@ -215,13 +217,15 @@ function SamePeople({
 						{canMerge && <Button onClick={() => onMerge(other)}>{t("merge")}</Button>}
 					</li>
 				))}
-			</ul>
-			{rest > 0 && (
-				<Button variant="quiet" className="-ml-3" onClick={() => setIsAll(true)}>
-					{t("sameMore", { n: rest })}
-				</Button>
-			)}
-		</section>
+				{rest > 0 && (
+					<li className="px-[18px] py-1 max-md:px-4">
+						<Button variant="quiet" className="px-0!" onClick={() => setIsAll(true)}>
+							{t("sameMore", { n: rest })}
+						</Button>
+					</li>
+				)}
+			</List>
+		</Section>
 	);
 }
 
@@ -269,7 +273,7 @@ function Contact({ guest }: { guest: GuestDetail }) {
 		if (sent.ok) setContact(sent.data);
 	};
 	const link =
-		"-my-2 inline-flex min-h-tap items-center gap-2 font-semibold underline underline-offset-4 [overflow-wrap:anywhere]";
+		"-my-2 inline-flex min-h-tap items-center gap-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4 [overflow-wrap:anywhere]";
 	const phone = (value: string | null) =>
 		value ? (
 			<a href={`tel:${value}`} className={link}>
@@ -415,7 +419,10 @@ function Profile({ guest, onMarketing }: { guest: GuestDetail; onMarketing: (() 
 						</span>
 					)}
 					{onMarketing && (
-						<Button variant="quiet" className="-mx-4 -my-2 underline underline-offset-4" onClick={onMarketing}>
+						<Button
+							variant="quiet"
+							className="-mx-4 -my-2 text-link! hover-fine:underline hover-fine:underline-offset-4"
+							onClick={onMarketing}>
 							{t("marketingChange")}
 						</Button>
 					)}

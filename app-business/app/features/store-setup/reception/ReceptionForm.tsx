@@ -92,7 +92,7 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 		<>
 			{writer.isConflict && <ConflictNotice onTakeTheirs={writer.takeTheirs} onKeepMine={writer.keepMine} />}
 			{missing ? (
-				<div role="alert" className="pb-5">
+				<div role="alert">
 					<Notice
 						tone="danger"
 						title={t("notReady", { items: missing.map((key) => check(key as "verified")).join("、") })}
@@ -102,8 +102,8 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 			) : (
 				<FormError text={writer.errorText} />
 			)}
-			<div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-				<div className="max-w-form">
+			<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+				<div className="flex min-w-0 flex-col gap-5">
 					<Section title={t("web")}>
 						<Switch
 							label={t("webEnabled")}
@@ -364,7 +364,7 @@ export function ReceptionForm({ saved }: { saved: StoreReception }) {
 					</Section>
 					{impacts.length > 0 && <ImpactSection impacts={impacts} className="lg:hidden" />}
 				</div>
-				<aside aria-label={t("preview")} className="max-lg:hidden lg:sticky lg:top-16 lg:self-start">
+				<aside aria-label={t("preview")} className="max-lg:hidden lg:sticky lg:top-4 lg:self-start">
 					{impacts.length > 0 && <ImpactSection impacts={impacts} />}
 					<Section title={t("preview")}>{preview}</Section>
 				</aside>

@@ -91,7 +91,7 @@ export function BroadcastEditor({
 					<p>{list.missing.map((name) => t(name === "address" ? "missingAddress" : "missingContact")).join(" ")}</p>
 				</Notice>
 			)}
-			<div className="grid gap-x-8 gap-y-6 xl:grid-cols-2">
+			<div className="grid gap-x-6 gap-y-6 xl:grid-cols-2">
 				<div className="flex flex-col gap-5">
 					<div className="flex flex-wrap gap-4">
 						<Field label={t("audience")} className="min-w-56 flex-1">

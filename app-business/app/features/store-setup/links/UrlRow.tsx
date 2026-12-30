@@ -19,7 +19,7 @@ export function UrlRow({ url, openLabel }: { url: string; openLabel?: string }) 
 					href={url}
 					target="_blank"
 					rel="noreferrer"
-					className="inline-flex min-h-tap items-center gap-1.5 px-2 text-body font-semibold underline underline-offset-4">
+					className="inline-flex min-h-tap items-center gap-1.5 px-2 text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 					{openLabel}
 					<ExternalLink aria-hidden className="size-4" />
 				</a>

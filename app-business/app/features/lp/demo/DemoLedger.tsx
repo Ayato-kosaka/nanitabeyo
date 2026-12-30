@@ -104,7 +104,7 @@ export function DemoLedger() {
 				</button>
 			</div>
 			<div ref={result} role="status" className="mt-5 min-h-24 scroll-mt-4 rounded-l bg-canvas-alt px-4 py-3">
-				{isUndone && <p className="font-bold">直前の操作を取り消し、席割りを元に戻しました。</p>}
+				{isUndone && <p className="font-bold">直前の操作を取り消し、配席を元に戻しました。</p>}
 				{!isUndone && !last && (
 					<p>
 						操作を選択してください。6名が座れる卓は T7 と T8 です。19:00は、T7 に2名の予約、T8

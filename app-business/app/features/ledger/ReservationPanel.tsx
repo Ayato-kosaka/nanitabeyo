@@ -10,7 +10,7 @@ import { useT } from "../../lib/i18n";
 import { formatPhone } from "../../lib/phone";
 import { useStore } from "../../lib/store";
 import { formatTime } from "../../lib/time";
-import { actionMessages } from "../../offline/commandText";
+import { actionDoneMessages, actionMessages } from "../../offline/commandText";
 import {
 	Button,
 	ChipGroup,
@@ -33,7 +33,7 @@ import { TablePicker } from "./TablePicker";
 import { useGuestLabel } from "./useGuestLabel";
 import { tableNames } from "./tableSet";
 import { useLedgerActions } from "./useLedgerActions";
-import { useIsPhone } from "./useMediaQuery";
+import { useIsPhone } from "../../lib/useMediaQuery";
 
 /** いまの状態で、次に押すことが多い 1 つ。残りは 「その他」 に入れる */
 const NEXT_ACTION: Partial<Record<Reservation["status"], readonly ReservationAction[]>> = {
@@ -201,7 +201,7 @@ function Detail({ state, reservation, nowMs }: { state: LedgerState; reservation
 			) : reservation.guestPhoneE164 ? (
 				<a
 					href={`tel:${reservation.guestPhoneE164}`}
-					className="-my-2 inline-flex min-h-tap items-center gap-2 font-semibold underline underline-offset-4">
+					className="-my-2 inline-flex min-h-tap items-center gap-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 					<Phone aria-hidden className="size-4" />
 					{formatPhone(reservation.guestPhoneE164)}
 				</a>
@@ -278,6 +278,7 @@ export function ReservationActions({
 }) {
 	const t = useT(ledgerMessages);
 	const action = useT(actionMessages);
+	const actionDone = useT(actionDoneMessages);
 	const { can, canPress, store } = useStore();
 	const { run } = useLedgerActions(state.serviceDate);
 	const today = useToday();
@@ -302,14 +303,14 @@ export function ReservationActions({
 			}),
 		[reservation, nowMs],
 	)
-		// 先の日の予約に «お通しする» を出しても、押し間違いにしかならない
+		// 先の日の予約に «着席する» を出しても、押し間違いにしかならない
 		.filter((key) => key !== "seat" || reservation.serviceDate <= today)
 		.filter((key) => canPress(permissionFor({ type: "reservation.action", id: reservation.id, action: key, base })));
 	const press = (key: ReservationAction) => {
 		if (key === "cancel") return setIsCancelling(true);
 		if (key === "seat" && needsTable(state, reservation)) return setIsSeating(true);
 		void run(commandOf(key), {
-			done: `${name}: ${action(key)}`,
+			done: actionDone(key, { name }),
 			alternative: anotherTable(key, () => setIsSeating(true)),
 		});
 	};
@@ -382,7 +383,8 @@ export function ReservationActions({
 				<Button
 					key={key}
 					size="l"
-					variant={index === 0 ? "primary" : "secondary"}
+					// 台帳の «予約を登録する» と並ぶ。主ボタンの色は 1 画面に 1 か所だけにする
+					variant={index === 0 ? "action" : "secondary"}
 					className="flex-1"
 					onClick={() => press(key)}>
 					{action(key)}
@@ -421,7 +423,7 @@ export function ReservationActions({
 					setIsCancelling(false);
 					void run(
 						{ type: "reservation.action", id: reservation.id, action: "cancel", cancelledBy, base },
-						{ done: `${name}: ${action("cancel")}` },
+						{ done: actionDone("cancel", { name }) },
 					);
 				}}
 			/>

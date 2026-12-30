@@ -24,9 +24,7 @@ export default function OrgStoresScreen() {
 				stores.length > 0 && (
 					<>
 						{copyable(stores).length > 1 && <Button onClick={() => setIsCopying(true)}>{company("copyOpen")}</Button>}
-						<LinkButton variant="primary" to="/app/start">
-							{t("addStore")}
-						</LinkButton>
+						<LinkButton to="/app/start">{t("addStore")}</LinkButton>
 					</>
 				)
 			}>
@@ -61,11 +59,7 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 			<EmptyState
 				title={t("noStores")}
 				body={t("noStoresBody")}
-				action={
-					<LinkButton variant="primary" to="/app/start">
-						{t("addStore")}
-					</LinkButton>
-				}
+				action={<LinkButton to="/app/start">{t("addStore")}</LinkButton>}
 			/>
 		);
 	}
@@ -78,7 +72,7 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 			rows={rows}
 			rowKey={({ store }) => store.id}
 			rowLabel={({ store }) => t("openStore", { name: store.name })}
-			onRowClick={({ store }) => void navigate(`/app/${store.id}/ledger`)}
+			onRowClick={({ store }) => void navigate(`/app/${store.id}`)}
 			columns={[
 				{
 					key: "store",
@@ -104,10 +98,10 @@ function Stores({ organization: { stores } }: { organization: Organization }) {
 					key: "attention",
 					header: t("colAttention"),
 					cell: ({ today: row }) => {
-						const items = row ? text.attention(row) : [];
+						const items = row ? text.attention(row, { isUnderHeading: true }) : [];
 						if (items.length === 0) return <span className="text-ink-3">{t("nothing")}</span>;
 						return (
-							<span className="flex flex-col font-semibold text-warn">
+							<span className="flex flex-col font-semibold text-alert">
 								{items.map((item) => (
 									<span key={item}>{item}</span>
 								))}

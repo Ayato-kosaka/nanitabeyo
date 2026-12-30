@@ -18,6 +18,7 @@ export const ReservationCard = memo(function ReservationCard({
 	status,
 	lateMinutes,
 	timeLabel,
+	seatedLabel,
 	tableLabel,
 	left,
 	top,
@@ -32,6 +33,8 @@ export const ReservationCard = memo(function ReservationCard({
 	status: VisualStatus;
 	lateMinutes: number;
 	timeLabel: string;
+	/** 実際に着席した時刻。予約の時刻と違うときだけ */
+	seatedLabel?: string;
 	/** 読み上げと、つなげた卓の札に出す卓の名前 */
 	tableLabel: string;
 	left?: number;
@@ -51,7 +54,7 @@ export const ReservationCard = memo(function ReservationCard({
 	// 時刻を過ぎても «遅れ» にしていない訳を札に出す。出さないと、見落としに見える
 	const statusText =
 		status === "confirmed" && reservation.lateMinutes ? t("lateNotice", { n: reservation.lateMinutes }) : statusName;
-	const name = reservation.guestName || t("noName");
+	const name = reservation.guestName || t(reservation.source === "walk_in" ? "walkInShort" : "noName");
 	const mark = unsent && t(unsent === "new" ? "unsentNew" : "unsentChanged");
 	const moved = movedFrom && t("movedFrom", { table: movedFrom });
 	const style: CSSProperties = { left, top, width };
@@ -78,7 +81,7 @@ export const ReservationCard = memo(function ReservationCard({
 				(isSelected || moved) && "outline-2 -outline-offset-1 outline-ink",
 				isLifted && "opacity-35",
 			)}>
-			{/* 開始が画面の左に隠れても、お名前は見える範囲に残す。来店中の予約は、ほとんどがこの状態になる */}
+			{/* 開始が画面の左に隠れても、お名前は見える範囲に残す。着席中の予約は、ほとんどがこの状態になる */}
 			<span className={cx("block w-fit max-w-full", UNDERWAY.includes(status) && "sticky left-[104px]")}>
 				<span className="flex items-center gap-1 leading-tight">
 					{reservation.lockKind !== "none" && status !== "left" && (
@@ -94,7 +97,7 @@ export const ReservationCard = memo(function ReservationCard({
 				</span>
 				<span className="block truncate text-sub leading-tight">
 					{mark && <span className="mr-1.5 rounded-[3px] border border-current px-1 text-badge font-bold">{mark}</span>}
-					{timeLabel}
+					{seatedLabel ? `${seatedLabel}〜` : timeLabel}
 					<span className="ml-2 font-semibold">{moved ?? statusText}</span>
 					{tableLabel.includes("+") && <span className="ml-2">{tableLabel}</span>}
 				</span>

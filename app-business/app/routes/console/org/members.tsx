@@ -21,13 +21,7 @@ export default function OrgMembersScreen() {
 			title={t("membersTitle")}
 			lead={t("membersLead")}
 			permission="member:read"
-			actions={({ can }) =>
-				can("member:write") && (
-					<Button variant="primary" onClick={() => setIsInviting(true)}>
-						{t("invite")}
-					</Button>
-				)
-			}>
+			actions={({ can }) => can("member:write") && <Button onClick={() => setIsInviting(true)}>{t("invite")}</Button>}>
 			{(organization) => (
 				<Members organization={organization} isInviting={isInviting} onInvited={() => setIsInviting(false)} />
 			)}

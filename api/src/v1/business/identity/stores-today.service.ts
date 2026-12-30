@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Me, StoreToday } from '@shared/contracts/identity';
+import { Prisma } from '../../../../../shared/prisma/client';
 import { BusinessTransaction } from '../../../core/business';
+import { attentionCount } from '../../../core/ledger';
 
 type Row = {
   store_id: string;
@@ -8,7 +10,6 @@ type Row = {
   groups: number;
   covers: number;
   upcoming: number;
-  unassigned: number;
   open_inbox: number;
   web_enabled: boolean;
   web_paused_until: Date | null;
@@ -34,8 +35,7 @@ export class StoresTodayService {
     // 深夜営業の店の「今日」は、日付が変わっても前の日のまま（day_end_hour）
     const rows = await this.transaction.db.$queryRaw<Row[]>`
       SELECT t.id AS store_id, t.service_date::text AS service_date,
-        x.groups, x.covers, x.upcoming, x.unassigned,
-        (SELECT count(*)::int FROM booking.inbox_items i WHERE i.store_id = t.id AND i.status = 'open') AS open_inbox,
+        x.groups, x.covers, x.upcoming, ${attentionCount(Prisma.sql`t.id`)} AS open_inbox,
         t.web_enabled, t.web_paused_until, t.is_store_paused,
         (SELECT count(*)::int FROM business.devices dev
           WHERE dev.store_id = t.id AND dev.revoked_at IS NULL AND dev.pending_count > 0) AS unsent_devices
@@ -46,9 +46,9 @@ export class StoresTodayService {
         WHERE s.id = ANY(${ids}::uuid[])
       ) t
       CROSS JOIN LATERAL (
-        SELECT count(*)::int AS groups, COALESCE(sum(v.party_size), 0)::int AS covers,
-          count(*) FILTER (WHERE v.status IN ('requested', 'confirmed'))::int AS upcoming,
-          count(*) FILTER (WHERE v.status = 'confirmed' AND v.is_unassigned)::int AS unassigned
+        SELECT count(*) FILTER (WHERE v.source <> 'walk_in')::int AS groups,
+          COALESCE(sum(v.party_size) FILTER (WHERE v.source <> 'walk_in'), 0)::int AS covers,
+          count(*) FILTER (WHERE v.status IN ('requested', 'confirmed'))::int AS upcoming
         FROM booking.reservations v
         WHERE v.store_id = t.id AND v.service_date = t.service_date
           AND v.status IN ('requested', 'confirmed', 'seated', 'paid', 'left')
@@ -63,7 +63,6 @@ export class StoresTodayService {
         groupCount: row.groups,
         coverCount: row.covers,
         upcomingCount: row.upcoming,
-        unassignedCount: row.unassigned,
         openInboxCount: row.open_inbox,
         webReception: !row.web_enabled ? 'off' : isPaused ? 'paused' : 'on',
         webPausedUntil:

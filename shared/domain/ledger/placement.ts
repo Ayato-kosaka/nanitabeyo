@@ -43,9 +43,11 @@ export type PlaceRequest = {
 	keepsStart?: boolean;
 	ignoresLead?: boolean;
 	acceptsShortStay?: boolean;
-	/** 席割りの確定後に、席の移動の確認を求めてよい操作か（予約の登録だけ。#2302） */
+	/** 配席の確定後に、席の移動の確認を求めてよい操作か（予約の登録だけ。#2302） */
 	asksToMove?: boolean;
 	confirmedMoves?: MoveProposal | null;
+	/** この操作で着席中になる、または着席中の組 */
+	isSeated?: boolean;
 	/** この卓のままで足りるなら、席を動かさない（時刻や人数の変更） */
 	preferTableIds?: readonly string[];
 };
@@ -203,7 +205,7 @@ function keepTables(draft: Draft, request: PlaceRequest, tableIds: readonly stri
 	};
 }
 
-/** actor: だれが移したことにするか。スタッフが確認した移動は、自動の席割りと区別して本人の名前で残す（#2302） */
+/** actor: だれが移したことにするか。スタッフが確認した移動は、自動の配席と区別して本人の名前で残す（#2302） */
 export function applyMoves(
 	draft: Draft,
 	moves: readonly SeatingMove[],
@@ -298,7 +300,7 @@ export function placeOn(draft: Draft, request: PlaceRequest, chosen: ChosenTable
 /** ぶつかった相手をどうするか。重ねて置くことになったら true */
 export function settleConflicts(
 	draft: Draft,
-	request: Pick<PlaceRequest, "id" | "partySize">,
+	request: Pick<PlaceRequest, "id" | "partySize" | "isSeated">,
 	tableIds: readonly string[],
 	range: { startMs: number; endMs: number },
 	conflictIds: readonly string[],
@@ -318,12 +320,51 @@ export function settleConflicts(
 	}
 	if (onConflict === "force") {
 		draft.warn("table_occupied", { ...overlapDetails, suggestion: null });
-		draft.notify("overlap", request.id, { code: "overlapped", ...overlapDetails });
+		reportOverlap(draft, request, range.startMs, overlapDetails);
 		return true;
 	}
 	const fixed = conflictIds.filter((id) => !isReleasable(draft.state, draft.state.reservations[id]));
 	if (fixed.length > 0) reject("not_movable", { reservationIds: fixed });
 	return reject("table_occupied", { ...overlapDetails, suggestion: null });
+}
+
+/**
+ * 席の重複を、卓を変更する側の予約に付けて知らせる。相手の予約は payload.reservationIds に入れる。
+ *
+ * 【設計】先に着席している組は動かせないので、着席していない側を対象にする。どちらも着席中か、どちらも来店前なら、
+ * 開始が遅い側を対象にする。延長のたびに呼ばれるため、同じ予約の未対応の項目があれば相手だけを足す。
+ */
+function reportOverlap(
+	draft: Draft,
+	request: Pick<PlaceRequest, "id" | "isSeated">,
+	startMs: number,
+	{ tableIds, reservationIds }: { tableIds: readonly string[]; reservationIds: readonly string[] },
+): void {
+	const { state } = draft;
+	const isSeated = (id: string) => ["seated", "paid"].includes(state.reservations[id]?.status ?? "");
+	const mine = { isSeated: request.isSeated ?? isSeated(request.id), startMs };
+	const pairs = new Map<string, string[]>();
+	for (const id of reservationIds) {
+		const other = { isSeated: isSeated(id), startMs: occupiedRange(state, state.reservations[id]).startMs };
+		const isOtherMoved = mine.isSeated === other.isSeated ? other.startMs > mine.startMs : mine.isSeated;
+		const [moved, kept] = isOtherMoved ? [id, request.id] : [request.id, id];
+		pairs.set(moved, [...(pairs.get(moved) ?? []), kept]);
+	}
+	for (const [moved, kept] of pairs) {
+		const open = Object.values(draft.state.inbox).find(
+			(item) => item.status === "open" && item.reservationId === moved && item.payload.code === "overlapped",
+		);
+		if (!open) {
+			draft.notify("overlap", moved, { code: "overlapped", tableIds, reservationIds: kept });
+			continue;
+		}
+		const known = Array.isArray(open.payload.reservationIds) ? (open.payload.reservationIds as string[]) : [];
+		const added = kept.filter((id) => !known.includes(id));
+		if (added.length === 0) continue;
+		draft.update("inbox_items", open.id, {
+			payload: { ...open.payload, tableIds, reservationIds: [...known, ...added] },
+		});
+	}
 }
 
 /** ぶつかった相手の行き先。1 組でも行き先が無ければ null */

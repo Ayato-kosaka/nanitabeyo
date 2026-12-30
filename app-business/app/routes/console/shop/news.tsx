@@ -8,18 +8,19 @@ import { useNews } from "../../../features/news/useNews";
 import { StorePicture } from "../../../features/photos/StorePicture";
 import { useLocale, useT } from "../../../lib/i18n";
 import { useStore } from "../../../lib/store";
-import { formatDateShort, formatMinute } from "../../../lib/time";
+import { formatDateShort, formatMinute, joinDateTime } from "../../../lib/time";
 import {
 	Badge,
+	type BadgeTone,
 	Button,
 	EmptyState,
 	ErrorState,
 	LinkButton,
+	List,
 	Notice,
 	Page,
 	Section,
 	SkeletonRows,
-	type BadgeTone,
 } from "../../../ui";
 
 const TONES: Readonly<Record<NewsStatus, BadgeTone>> = {
@@ -37,11 +38,7 @@ export default function NewsScreen() {
 	const list = news.data;
 	const now = Date.now();
 	const verify = <LinkButton to={`/app/${store.id}/verify`}>{t("toVerify")}</LinkButton>;
-	const create = (
-		<Button variant="primary" onClick={() => setOpened("new")}>
-			{t("create")}
-		</Button>
-	);
+	const create = <Button onClick={() => setOpened("new")}>{t("create")}</Button>;
 	return (
 		<Page title={t("title")} lead={t("lead")} actions={list?.isLinked && list.news.length > 0 && create}>
 			{news.error && !list ? (
@@ -51,7 +48,7 @@ export default function NewsScreen() {
 			) : !list.isLinked ? (
 				<EmptyState title={t("notLinkedTitle")} body={t("notLinkedBody")} action={verify} />
 			) : (
-				<div className="flex max-w-[860px] flex-col gap-6">
+				<div className="flex flex-col gap-5">
 					{!list.canPublish && (
 						<Notice tone="warn" action={verify}>
 							{t("notPublicYet")}
@@ -65,11 +62,11 @@ export default function NewsScreen() {
 							return (
 								rows.length > 0 && (
 									<Section key={status} title={t(`status_${status}`)}>
-										<ul className="divide-y divide-line border-y border-line">
+										<List>
 											{rows.map((row) => (
 												<NewsRow key={row.id} news={row} status={status} onOpen={() => setOpened(row)} />
 											))}
-										</ul>
+										</List>
 									</Section>
 								)
 							);
@@ -95,7 +92,7 @@ function NewsRow({ news, status, onOpen }: { news: StoreNews; status: NewsStatus
 	const { store } = useStore();
 	const when = (ms: number, isEnd = false) => {
 		const { date, minute } = toMoment(ms, store.timeZone, isEnd);
-		return `${formatDateShort(date, locale)} ${formatMinute(minute)}`;
+		return joinDateTime(formatDateShort(date, locale), formatMinute(minute));
 	};
 	return (
 		<li>

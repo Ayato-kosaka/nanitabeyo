@@ -2,7 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import { DemoServer } from "../../offline/demo/localTransport";
 import { findMovable, findRoom } from "../../offline/demo/testing";
-import { buildAxis, buildLanes, laneAt, laneTops, minuteOfX, xOfMinute } from "./geometry";
+import {
+	buildAxis,
+	buildLanes,
+	coversByHour,
+	laneAt,
+	laneTops,
+	minuteAt,
+	minuteOfX,
+	startMinuteFor,
+	xOfMinute,
+	zoomsFor,
+} from "./geometry";
 import { defaultMinute } from "./booking/defaultMinute";
 import { createCommandOf, emptyDraft } from "./booking/draft";
 import { newReservationCode } from "./booking/newReservationCode";
@@ -30,6 +41,68 @@ const anyRow = () =>
 	Object.values(state.reservations).find((row) => row.serviceDate === state.serviceDate && row.status === "confirmed")!;
 
 describe("時刻と位置", () => {
+	it("前日から続いて、営業の開始までに終わる予約は、段に入れない", () => {
+		const axis = buildAxis(state, 24);
+		const row = anyRow();
+		const seat = state.seats[row.id]![0]!;
+		const at = (minute: number) => axis.zeroMs + minute * 60_000;
+		const withPrevious = (endMinute: number) => {
+			const range = { startMs: at(axis.startMinute - 180), endMs: at(endMinute) };
+			const before = { ...row, id: "before", serviceDate: "2026-12-23", ...range };
+			const next = withRow(before, [seat.tableId]);
+			const seats = { ...next.seats, before: next.seats.before!.map((one) => ({ ...one, ...range })) };
+			return buildLanes({ ...next, seats }, axis).lanes.flatMap((lane) =>
+				lane.cards.map((card) => card.reservation.id),
+			);
+		};
+		expect(withPrevious(axis.startMinute)).not.toContain("before");
+		expect(withPrevious(axis.startMinute + 30)).toContain("before");
+	});
+
+	it("最も小さい倍率は、営業時間が画面の右端まで収まる幅にする", () => {
+		const axis = buildAxis(state, 24);
+		const slots = (axis.endMinute - axis.startMinute) / 15;
+		const [least, ...rest] = zoomsFor(1500, axis);
+		expect(least! * slots).toBeLessThanOrEqual(1500);
+		expect(least! * slots).toBeGreaterThan(1500 - slots * 0.02);
+		expect(rest.every((zoom) => zoom > least!)).toBe(true);
+		// 狭い画面では、文字が読める倍率のまま横へ送る
+		expect(zoomsFor(300, axis)[0]! * slots).toBeGreaterThan(300);
+	});
+
+	it("開いたときの左端は必ず正時にし、狭い画面では現在の時刻を含む 1 時間から見せる", () => {
+		const axis = buildAxis(state, 36);
+		const at = (minute: number) => axis.zeroMs + minute * 60_000;
+		const evening = 19 * 60 + 31;
+		expect(startMinuteFor(axis, at(evening), 1500)).toBe(18 * 60);
+		expect(startMinuteFor(axis, at(evening), 300)).toBe(19 * 60);
+		// 正時を過ぎた直後は、着席中の組が隠れないように前の 1 時間から見せる
+		expect(startMinuteFor(axis, at(19 * 60 + 5), 300)).toBe(18 * 60);
+		// 営業の開始より前は、開始の時刻に合わせる
+		expect(startMinuteFor(axis, at(axis.startMinute - 90), 300)).toBe(axis.startMinute);
+		for (let minute = axis.startMinute; minute < axis.endMinute; minute += 7) {
+			const start = startMinuteFor(axis, at(minute), 300);
+			expect(start % 60).toBe(0);
+			expect(start).toBeLessThanOrEqual(minuteAt(axis, at(minute)));
+		}
+	});
+
+	it("時間帯ごとの人数に、仮予約とキャンセルを含めない", () => {
+		const axis = buildAxis(state, 24);
+		const sum = (from: LedgerState) => [...coversByHour(from, axis).values()].reduce((a, b) => a + b, 0);
+		const row = anyRow();
+		const total = sum(state);
+		for (const status of ["hold", "cancelled"] as const) {
+			const next = { ...state, reservations: { ...state.reservations, [row.id]: { ...row, status } } };
+			expect(sum(next)).toBe(total - row.partySize);
+		}
+		const waiting = {
+			...state,
+			reservations: { ...state.reservations, [row.id]: { ...row, status: "requested" as const } },
+		};
+		expect(sum(waiting)).toBe(total);
+	});
+
 	it("位置 → 時刻 → 位置で元に戻る（どの倍率でも）", () => {
 		for (const width of [24, 36, 48, 72]) {
 			const axis = buildAxis(state, width);

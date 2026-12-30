@@ -3,7 +3,7 @@ import { defineMessages } from "../../lib/i18n";
 /** クーポンの内容と条件。来店客が読む予約の画面と、店舗の画面の両方で、同じ言い方にする */
 export const couponTextMessages = defineMessages(
 	{
-		item: "無料提供（1 組につき {n}つまで）",
+		item: "無料提供（1組につき {n}つまで）",
 		amount_off: "会計から {amount} 割引",
 		percent_off: "会計から {n}% 割引",
 		minSpend: "会計 {amount}以上（税込）",

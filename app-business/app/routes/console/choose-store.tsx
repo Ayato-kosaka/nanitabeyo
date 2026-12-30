@@ -17,9 +17,9 @@ const messages = defineMessages(
 		title: "店舗を選択する",
 		filter: "店舗名で検索",
 		emptyTitle: "登録されている店舗はありません",
-		emptyBody: "店舗を登録すると、台帳と店舗ページを利用できます。招待を受けた方は、届いたリンクを開いてください。",
+		emptyBody: "店舗を登録すると、台帳と店舗ページを利用できます。招待を受けた方は、招待のリンクを開いてください。",
 		register: "店舗を登録する",
-		tryDemo: "お試しの台帳を開く",
+		tryDemo: "デモの台帳を開く",
 		practice: "練習用",
 		unverified: "本人確認前",
 		paused: "休止中",
@@ -49,7 +49,8 @@ export default function ChooseStoreScreen() {
 	const isDevice = session.status === "signed_in" && session.via === "device";
 	// 共用端末の認証では使えない API。呼ぶと 401 になり、登録したばかりの端末に「ログインの期限切れ」が出る
 	const today = useStoresToday(isChoosing && !isDevice && stores.length > 0);
-	if (!isChoosing) return <Navigate to={`/app/${last!.id}/ledger`} replace />;
+	// 自分のアカウントでは、本日の状況をまとめたホームから始める。共用端末は、受付で使う予約台帳から始める
+	if (!isChoosing) return <Navigate to={`/app/${last!.id}${isDevice ? "/ledger" : ""}`} replace />;
 	const shown = stores.filter((store) => store.name.includes(text.trim()));
 	return (
 		<AccountFrame>
@@ -64,9 +65,7 @@ export default function ChooseStoreScreen() {
 						body={t("emptyBody")}
 						action={
 							<div className="flex flex-col gap-2">
-								<LinkButton variant="primary" to="/app/start">
-									{t("register")}
-								</LinkButton>
+								<LinkButton to="/app/start">{t("register")}</LinkButton>
 								<LinkButton variant="quiet" to="/app/demo/ledger">
 									{t("tryDemo")}
 								</LinkButton>
@@ -85,7 +84,7 @@ export default function ChooseStoreScreen() {
 							{shown.map((store) => (
 								<ListRow
 									key={store.id}
-									to={`/app/${store.id}/ledger`}
+									to={`/app/${store.id}`}
 									title={
 										<span className="flex flex-wrap items-center gap-2">
 											{store.name}
@@ -106,7 +105,11 @@ export default function ChooseStoreScreen() {
 						</List>
 					</div>
 				)}
-				{me.data && !isDevice && <ClosedOrganizations />}
+				{me.data && !isDevice && (
+					<div className="pt-8 empty:hidden">
+						<ClosedOrganizations />
+					</div>
+				)}
 			</div>
 		</AccountFrame>
 	);
@@ -120,8 +123,8 @@ function StoreLine({ role, today, timeZone }: { role: string | null; today?: Sto
 		: [];
 	return (
 		<span className="flex flex-col">
-			<span>{[role, today && text.guests(today)].filter(Boolean).join("・")}</span>
-			{attention.length > 0 && <span className="font-semibold text-warn">{attention.join("・")}</span>}
+			<span>{[role, today && text.guestsLine(today)].filter(Boolean).join("・")}</span>
+			{attention.length > 0 && <span className="font-semibold text-alert">{attention.join("・")}</span>}
 		</span>
 	);
 }

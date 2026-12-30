@@ -11,6 +11,7 @@
 import { nearestAvailable, type BookingChannel } from "../availability";
 import { japaneseHolidayName } from "../holidays";
 import { addDays, dayOfWeek, toInstant } from "../serviceDate";
+import { TABLE_GAP, tableSizeOf } from "../tableSize";
 import { dueCommands } from "./clock";
 import type { CourseOrder, LedgerCommand, ReservationDetails } from "./commands";
 import { decide, type LedgerContext } from "./decide";
@@ -115,65 +116,68 @@ const seatTypeIds = {
 	room: demoId("seat:room"),
 	terrace: demoId("seat:terrace"),
 };
+/** 卓を 1 段ずつ左から並べる。大きさは、店舗の設定で卓を追加したときと同じ */
+const row = (posY: number, items: readonly Omit<TableInput, "posX" | "posY" | "width" | "height">[]): TableInput[] => {
+	let posX = 0;
+	return items.map((item) => {
+		const table = { ...item, posX, posY, ...tableSizeOf(item.maxParty, item.shape) };
+		posX += table.width + TABLE_GAP;
+		return table;
+	});
+};
 const tableInputs: readonly TableInput[] = [
-	{ name: "T1", minParty: 1, maxParty: 2, posX: 60, posY: 60, width: 110, height: 90 },
-	{ name: "T2", minParty: 1, maxParty: 2, posX: 230, posY: 60, width: 110, height: 90 },
-	{ name: "T3", minParty: 1, maxParty: 2, posX: 400, posY: 60, width: 110, height: 90 },
-	{ name: "T4", minParty: 1, maxParty: 4, posX: 60, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T5", minParty: 1, maxParty: 4, posX: 260, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T6", minParty: 1, maxParty: 4, posX: 460, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T7", minParty: 1, maxParty: 4, posX: 660, posY: 230, width: 130, height: 130, earlyMinParty: 2 },
-	{ name: "T8", minParty: 3, maxParty: 6, posX: 60, posY: 440, width: 210, height: 130, priority: 110 },
-	{ name: "T9", minParty: 3, maxParty: 6, posX: 340, posY: 440, width: 210, height: 130, priority: 110 },
-	{
-		name: "C",
-		minParty: 1,
-		maxParty: 7,
-		posX: 640,
-		posY: 60,
-		width: 440,
-		height: 70,
-		seatTypeId: seatTypeIds.counter,
-		isShared: true,
-		shape: "counter",
-		priority: 300,
-	},
-	...["G1", "G2"].map((name, i) => ({
-		name,
-		minParty: 1,
-		maxParty: 4,
-		posX: 900,
-		posY: 230 + i * 210,
-		width: 130,
-		height: 130,
-		seatTypeId: seatTypeIds.terrace,
-		shape: "round" as const,
-		priority: 200,
-	})),
-	{
-		name: "個室A",
-		minParty: 4,
-		maxParty: 10,
-		posX: 80,
-		posY: 80,
-		width: 360,
-		height: 200,
-		seatTypeId: seatTypeIds.room,
-		areaId: areaIds.room,
-		priority: 400,
-	},
-	{
-		name: "個室B",
-		minParty: 2,
-		maxParty: 6,
-		posX: 540,
-		posY: 80,
-		width: 260,
-		height: 200,
-		seatTypeId: seatTypeIds.room,
-		areaId: areaIds.room,
-		priority: 400,
-	},
+	...row(
+		90,
+		["T1", "T2", "T3"].map((name) => ({ name, minParty: 1, maxParty: 2 })),
+	),
+	...row(
+		200,
+		["T4", "T5", "T6", "T7"].map((name) => ({ name, minParty: 1, maxParty: 4, earlyMinParty: 2 })),
+	),
+	...row(
+		310,
+		["T8", "T9"].map((name) => ({ name, minParty: 3, maxParty: 6, priority: 110 })),
+	),
+	...row(0, [
+		{
+			name: "C",
+			minParty: 1,
+			maxParty: 7,
+			seatTypeId: seatTypeIds.counter,
+			isShared: true,
+			shape: "counter",
+			priority: 300,
+		},
+	]),
+	...row(
+		420,
+		["G1", "G2"].map((name) => ({
+			name,
+			minParty: 1,
+			maxParty: 4,
+			seatTypeId: seatTypeIds.terrace,
+			shape: "round" as const,
+			priority: 200,
+		})),
+	),
+	...row(0, [
+		{
+			name: "個室A",
+			minParty: 4,
+			maxParty: 10,
+			seatTypeId: seatTypeIds.room,
+			areaId: areaIds.room,
+			priority: 400,
+		},
+		{
+			name: "個室B",
+			minParty: 2,
+			maxParty: 6,
+			seatTypeId: seatTypeIds.room,
+			areaId: areaIds.room,
+			priority: 400,
+		},
+	]),
 ];
 const demoTables: readonly LedgerTable[] = tableInputs.map((input, sortOrder) => ({
 	id: demoId(`table:${input.name}`),
@@ -285,7 +289,7 @@ export function emptyDemoStore(options: Pick<DemoOptions, "serviceDate" | "timeZ
 			{ minParty: 3, maxParty: 20, servicePeriodId: null, durationMinutes: 120, shortMinutes: 90 },
 		],
 		areas: [
-			{ id: areaIds.hall, name: "ホール", width: 1200, height: 800, sortOrder: 0 },
+			{ id: areaIds.hall, name: "ホール", width: 1200, height: 600, sortOrder: 0 },
 			{ id: areaIds.room, name: "個室", width: 1000, height: 400, sortOrder: 1 },
 		],
 		seatTypes: [
@@ -492,6 +496,7 @@ const SOURCES: readonly [ReservationSource, number][] = [
 ];
 const CHANNEL_OF: Partial<Record<ReservationSource, { channel: BookingChannel; actor: LedgerActor }>> = {
 	store_page: { channel: "web", actor: { kind: "guest", id: null, name: null } },
+	store_site: { channel: "web", actor: { kind: "guest", id: null, name: null } },
 	site_controller: { channel: "media", actor: { kind: "media", id: null, name: null } },
 	ai_voice: { channel: "ai", actor: { kind: "voice_ai", id: null, name: null } },
 	ai_chat: { channel: "ai", actor: { kind: "guest_ai", id: null, name: null } },
@@ -510,14 +515,18 @@ export type DemoShop = {
 	groupCount: (serviceDate: string, isWeekend: boolean) => number;
 	/** 成り行きの客。省くと名前だけの架空の客 */
 	guest?: (serviceDate: string, random: () => number) => Partial<ReservationDetails>;
+	/** 成り行きの予約が、どこから入るか（重み）。省くと、店舗のサイトを除く 5 つ */
+	sources?: readonly (readonly [ReservationSource, number])[];
 	/** 昼に来る割合（0〜1） */
 	lunchShare: number;
 	/** 1 人あたりの会計の目安（円） */
 	spend: { lunch: number; dinner: number };
 	usualCourse: { lunch?: LedgerCourse; dinner?: LedgerCourse };
 	counterSeatTypeId?: string;
-	/** 予約の無い客が来る時刻（分） */
-	walkIns: readonly number[];
+	/** ウォークインのお客様が来る時刻（分）。日によって変えるなら関数で渡す */
+	walkIns: readonly number[] | ((serviceDate: string) => readonly number[]);
+	/** ウォークインの 1 人あたりの会計の目安（円）。省くと、全員 2,400 円 */
+	walkInSpend?: number;
 	/** スタッフの並びのとおりに、担当の卓 */
 	sections: readonly (readonly string[])[];
 	/** その日は使わない卓と時間 */
@@ -592,7 +601,7 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	for (let i = shop.groupCount(serviceDate, isWeekend); i > 0; i--) {
 		const isLunch = random() < shop.lunchShare;
 		const partySize = pick(PARTIES);
-		const source = pick(SOURCES);
+		const source = pick(shop.sources ?? SOURCES);
 		const course = random() < 0.35 ? shop.usualCourse[isLunch ? "lunch" : "dinner"] : undefined;
 		wishes.push({
 			minute: pick(isLunch ? LUNCH : DINNER),
@@ -658,7 +667,7 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 				takenByStaffId: door ? null : oneOf(shop.staff).id,
 				...said,
 			},
-			sourceMedia: wish.source === "site_controller" ? "グルメサイト" : null,
+			sourceMedia: wish.source === "site_controller" ? "お試しサイト A" : null,
 			externalId: wish.source === "site_controller" ? `demo-${index}` : null,
 		});
 		steps.push({
@@ -731,14 +740,16 @@ export function createDemoLedger(options: DemoOptions): LedgerState {
 	});
 
 	// 飛び込みの客
-	for (const [index, minute] of shop.walkIns.entries()) {
+	const walkIns = typeof shop.walkIns === "function" ? shop.walkIns(serviceDate) : shop.walkIns;
+	for (const [index, minute] of walkIns.entries()) {
 		const ms = instant(minute);
 		const id = idOf(`${key}:walk-in:${index}`);
 		const partySize = 1 + Math.floor(random() * 3);
 		const walkIn = { type: "walk_in.seat", id, code: String(900000 + index), partySize } as const;
 		steps.push({ ms, run: () => void apply(walkIn, context(ms)) });
 		const leftMs = ms + (minute < at(16) ? 55 : 85) * MINUTE;
-		const leave = { type: "reservation.action", id, action: "leave", billAmount: partySize * 2400 } as const;
+		const each = shop.walkInSpend ? Math.round((shop.walkInSpend * (0.8 + random() * 0.6)) / 10) * 10 : 2400;
+		const leave = { type: "reservation.action", id, action: "leave", billAmount: partySize * each } as const;
 		steps.push({ ms: leftMs, run: () => void apply(leave, context(leftMs)) });
 	}
 

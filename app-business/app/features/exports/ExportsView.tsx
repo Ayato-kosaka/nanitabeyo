@@ -8,12 +8,13 @@ import {
 } from "@shared/contracts/exports";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { apiFetch, storePath } from "../../lib/api";
 import { useLocale, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { formatDateShort, formatMoment } from "../../lib/time";
 import { permissionMessages } from "../../nav/messages";
-import { Button, ErrorState, Page, Section, SkeletonRows, Table, type Column } from "../../ui";
+import { Button, type Column, ErrorState, List, Page, Section, SkeletonRows, Table } from "../../ui";
 import { ExportDialog } from "./ExportDialog";
 import { exportKindMessages, exportMessages, recordKindMessages } from "./messages";
 
@@ -23,13 +24,23 @@ export function ExportsView() {
 	const t = useT(exportMessages);
 	const kindText = useT(exportKindMessages);
 	const permission = useT(permissionMessages);
-	const { can } = useStore();
+	const { can, store } = useStore();
+	const [params] = useSearchParams();
 	const [opened, setOpened] = useState<ExportKind | null>(null);
+	// 予約の分析・掲載実績で見ていた期間を、ダウンロードの初期値にする
+	const [from, to] = [params.get("from"), params.get("to")];
+	const period = from && to ? { from, to } : null;
 	return (
-		<Page title={t("title")} lead={t("lead")}>
-			<div className="flex max-w-[960px] flex-col">
+		<Page
+			title={t("title")}
+			lead={t("lead")}
+			backTo={{
+				to: `/app/${store.id}/analytics/reservations${period ? `?${new URLSearchParams(period)}` : ""}`,
+				label: t("back"),
+			}}>
+			<div className="flex flex-col gap-5">
 				<Section title={t("choose")}>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{EXPORT_KINDS.map((kind) => {
 							const needed = EXPORT_PERMISSIONS[kind];
 							return (
@@ -48,13 +59,14 @@ export function ExportsView() {
 								</li>
 							);
 						})}
-					</ul>
+					</List>
 				</Section>
 				<History />
 			</div>
 			{opened && (
 				<ExportDialog
 					kind={opened}
+					period={period}
 					hasPeriod={hasExportPeriod(opened)}
 					isPersonal={PERSONAL.includes(opened)}
 					onClose={() => setOpened(null)}
@@ -111,7 +123,7 @@ function History() {
 						columns={columns}
 						rows={rows}
 						rowKey={(row) => row.id}
-						empty={<p className="border-y border-line py-3 text-body text-ink-3">{t("historyEmpty")}</p>}
+						empty={<p className="text-data text-ink-3">{t("historyEmpty")}</p>}
 					/>
 					{hasNextPage && (
 						<Button className="self-start" isBusy={isFetchingNextPage} onClick={() => void fetchNextPage()}>

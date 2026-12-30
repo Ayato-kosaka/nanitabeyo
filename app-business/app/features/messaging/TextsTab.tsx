@@ -9,7 +9,7 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
-import { ChipGroup, Field, Select } from "../../ui";
+import { ChipGroup, Field, Section, Select } from "../../ui";
 import { languageMessages, messageKindMessages, messagingMessages, whenMessages } from "./messages";
 import { TextEditor } from "./TextEditor";
 
@@ -31,9 +31,11 @@ export function TextsTab({ settings }: { settings: MessageSettings }) {
 		void navigate(`?${new URLSearchParams({ kind, by: channel, lang: language, ...next })}`, { replace: true });
 	const isEdited = (name: EditableKind) => settings.templates.some((row) => row.kind === name);
 	return (
-		<div className="grid gap-x-8 gap-y-5 lg:grid-cols-[216px_minmax(0,1fr)]">
-			<nav aria-label={t("kinds")} className="max-lg:hidden">
-				<ul className="flex flex-col">
+		<div className="grid gap-x-4 gap-y-5 lg:grid-cols-[232px_minmax(0,1fr)]">
+			<nav
+				aria-label={t("kinds")}
+				className="self-start overflow-hidden rounded-l border border-line bg-surface max-lg:hidden">
+				<ul className="divide-y divide-line-row">
 					{EDITABLE_KINDS.map((name) => (
 						<li key={name}>
 							<button
@@ -41,8 +43,8 @@ export function TextsTab({ settings }: { settings: MessageSettings }) {
 								aria-current={name === kind || undefined}
 								onClick={() => select({ kind: name })}
 								className={cx(
-									"flex min-h-tap w-full items-center rounded-m px-3 text-left text-body",
-									name === kind ? "bg-surface-2 font-bold" : "text-ink-2 hover-fine:bg-surface-2",
+									"flex min-h-tap w-full items-center gap-2 px-[18px] py-2 text-left text-data focus-visible:-outline-offset-2",
+									name === kind ? "bg-link-tint font-bold text-link" : "text-ink-2 hover-fine:bg-quiet",
 								)}>
 								<span className="flex-1">{kindName(name)}</span>
 								{isEdited(name) && <span className="text-sub text-ink-3">{t("edited")}</span>}
@@ -61,11 +63,7 @@ export function TextsTab({ settings }: { settings: MessageSettings }) {
 					}))}
 				/>
 			</Field>
-			<div className="flex min-w-0 flex-col gap-5">
-				<div className="flex flex-col gap-1">
-					<h2 className="text-section font-bold max-lg:hidden">{kindName(kind)}</h2>
-					<p className="text-body text-ink-2">{when(kind)}</p>
-				</div>
+			<Section title={kindName(kind)} description={when(kind)}>
 				<div className="flex flex-wrap items-end gap-x-8 gap-y-4">
 					<div className="flex flex-col gap-1.5">
 						<p className="text-body font-semibold">{t("channel")}</p>
@@ -92,7 +90,7 @@ export function TextsTab({ settings }: { settings: MessageSettings }) {
 					language={language}
 					settings={settings}
 				/>
-			</div>
+			</Section>
 		</div>
 	);
 }

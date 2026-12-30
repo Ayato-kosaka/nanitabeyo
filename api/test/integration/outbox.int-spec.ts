@@ -70,7 +70,7 @@ describe('外へ送るもの', () => {
       topic: 'test.confirm',
       attempt: 1,
     });
-    // 予約の変更では、連絡・顧客・席割りの送信も一緒に積まれる。ここで数えるのは、この試験が足した送信だけ
+    // 予約の変更では、連絡・顧客・配席の送信も一緒に積まれる。ここで数えるのは、この試験が足した送信だけ
     expect(
       (await rows())
         .filter((row) => row.topic === 'test.confirm')

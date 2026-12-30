@@ -87,7 +87,7 @@ const RECEPTION: readonly Column<StoreReception>[] = [
   ['同時に店内にいる人数', (r) => limitText(r.concurrentMaxCovers, '名')],
   ['キャンセル待ちの受付', (r) => onOff(r.waitlistEnabled)],
   [
-    '席割りを確定する時刻',
+    '配席を確定する時刻',
     (r) =>
       r.freezeMinutesBeforeOpen === 0
         ? '開店の時刻'

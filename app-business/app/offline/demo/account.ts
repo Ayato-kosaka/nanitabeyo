@@ -10,9 +10,9 @@ export const isDemoStoreId = (storeId: string | undefined): storeId is (typeof D
 
 export const demoStore = (storeId: string): StoreSummary => ({
 	id: storeId,
-	name: storeId === "demo-large" ? "炉ばた 灯り 大きな店" : "炉ばた 灯り",
+	name: storeId === "demo-large" ? "炉ばた 灯り 大規模店舗" : "炉ばた 灯り",
 	organizationId: "demo-org",
-	organizationName: "お試しの会社",
+	organizationName: "デモの会社",
 	features: [],
 	status: "practice",
 	role: "owner",

@@ -88,7 +88,7 @@ export type ReservationCreate = {
 	tableIds?: readonly string[] | null;
 	onConflict?: OnConflict;
 	lockTable?: boolean;
-	/** 席割りの確定後に、スタッフが確認した席の移動（#2302）。判定が返した moveProposal をそのまま入れる */
+	/** 配席の確定後に、スタッフが確認した席の移動（#2302）。判定が返した moveProposal をそのまま入れる */
 	confirmedMoves?: MoveProposal | null;
 	sourceMedia?: string | null;
 	externalId?: string | null;

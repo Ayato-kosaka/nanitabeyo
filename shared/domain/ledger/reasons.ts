@@ -19,10 +19,10 @@ export type AvailabilityDetails = {
 };
 
 export type LedgerReasonDetails = Record<RejectReason, AvailabilityDetails> & {
-	/** 席割りの確定後で、moveProposal の移動を確認すれば受けられる（#2302） */
+	/** 配席の確定後で、moveProposal の移動を確認すれば受けられる（#2302） */
 	moves_unconfirmed: AvailabilityDetails & { moveProposal: MoveProposal };
 	/**
-	 * 確認した席の移動と、いまの席割りが違う。予約は登録していない。
+	 * 確認した席の移動と、いまの配席が違う。予約は登録していない。
 	 * moveProposal は出し直した案（無ければ null）、isOpen は席を移さずに受けられるようになったか
 	 */
 	moves_changed: AvailabilityDetails & { moveProposal: MoveProposal | null; isOpen: boolean };

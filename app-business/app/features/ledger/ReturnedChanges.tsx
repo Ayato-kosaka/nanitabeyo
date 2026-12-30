@@ -18,15 +18,15 @@ import { useLedgerActions } from "./useLedgerActions";
 
 const messages = defineMessages(
 	{
-		movedStrip: "接続の回復後に、席が {n}件 変更されました",
-		needStrip: "席を確保できなかった予約が {n}件 あります",
+		movedStrip: "接続の回復後に、卓が {n}件 変更されました",
+		needStrip: "配席できなかった予約が {n}件 あります",
 		look: "確認する",
 		title: "接続の回復後に変更された予約",
-		lead: "オフラインの間に登録した予約を、ほかの予約と統合しました。",
+		lead: "オフラインの間に登録した予約をほかの予約と照合し、必要な変更を行いました。",
 		moved: "{from} → {to}",
 		movedBecause: "先に登録された予約があったため",
 		notMovedBecause: "席の移動を伴う登録が、確認した内容のとおりに受け付けられなかったため",
-		unassigned: "席を確保できていません",
+		unassigned: "未配席です",
 		wayTime: "{time} に空席があります",
 		wayTable: "卓を選択する",
 		call: "電話する {phone}",
@@ -160,7 +160,7 @@ function ReturnedItem({ state, row, change }: { state: LedgerState; row: Reserva
 						{phone && (
 							<a
 								href={`tel:${phone}`}
-								className="inline-flex min-h-tap items-center gap-2 px-2 font-semibold underline underline-offset-4">
+								className="inline-flex min-h-tap items-center gap-2 px-2 font-medium text-link hover-fine:underline hover-fine:underline-offset-4">
 								<Phone aria-hidden className="size-4" />
 								{t("call", { phone: formatPhone(phone) })}
 							</a>

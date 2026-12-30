@@ -128,7 +128,7 @@ export const guestMessages = defineMessages(
 
 		reasonFull: "その時刻は満席になりました。ほかの時刻をお選びください。",
 		reasonParty: "その人数は、ネット予約の対象外です。お店へお電話ください。",
-		reasonLate: "その時刻のネット受付は終了しました。お店へお電話ください。",
+		reasonLate: "その時刻のネット予約の受付は終了しました。お店へお電話ください。",
 		reasonFar: "その日の受付は、まだ始まっていません。",
 		reasonClosed: "その日時は営業時間外です。",
 		reasonCourse: "そのコースは現在お選びいただけません。ほかのコースか、席のみの予約をお選びください。",

@@ -327,12 +327,15 @@ export const CHAPTERS: readonly Chapter[] = [
 			{
 				title: "メニュー",
 				shots: [
-					fromStore("menus", "メニュー", "公開中と下書きのメニューを一覧で表示する。", { publicAs: "店舗ページ" }),
-					fromStore("menu", "メニューの編集", "品目・価格・売り切れを編集する。", {
+					fromStore("menus", "料理の一覧", "料理の価格・公開状態・売り切れを、見出しごとに一覧で表示する。", {
+						publicAs: "店舗ページ",
+					}),
+					fromStore("dish-new", "料理の登録", "写真・料理名・種類・価格を入力し、料理を 1 品ずつ登録する。"),
+					fromStore("dish", "料理の編集", "写真・価格・アレルギー・公開の期間を変更し、お客様の投稿を確認する。", {
 						stage: "店舗とメニューの登録",
 						publicAs: "店舗ページ",
 					}),
-					fromStore("menu-import", "写真からのメニューの登録", "メニュー表の写真から、品目と価格を読み取る。"),
+					fromStore("menu-import", "料理の一括登録", "メニュー表の写真・表計算ファイルから、料理名と価格を読み取る。"),
 					fromStore("courses", "コース", "予約時に選択できるコースの内容・価格・受付条件を設定する。", {
 						publicAs: "店舗ページ",
 					}),
@@ -399,6 +402,7 @@ export const CHAPTERS: readonly Chapter[] = [
 						text: "外部の予約サービスとの接続の状態を表示する。",
 						open: at(`${SHOP}/settings/integrations`, "グルメサイトと通信できません", answers.guests),
 					},
+					fromStore("settings-ai", "AI サービスとの接続", "接続中の AI サービスと、許可した操作の範囲を表示する。"),
 					fromStore("settings-voice", "電話の応対の設定", "自動の応対の有無、確定の方法、案内の内容を設定する。"),
 				],
 			},
@@ -408,7 +412,7 @@ export const CHAPTERS: readonly Chapter[] = [
 					fromStore("home", "ホーム", "本日の予約と、対応が必要な予約を表示する。"),
 					{
 						id: "inbox",
-						title: "受付箱",
+						title: "受付管理",
 						text: "承認が必要な予約と、お客様からの連絡を期限の順に処理する。",
 						open: at(`${SHOP}/inbox`, "承認待ちの予約", answers.guests),
 					},
@@ -491,6 +495,11 @@ export const CHAPTERS: readonly Chapter[] = [
 						publicAs: "予約と来店の分析",
 					}),
 					fromStore("analytics-discovery", "掲載実績", "店舗ページの表示から予約までの実績を表示する。"),
+					fromStore("day-report", "日報", "営業日ごとの来店人数・お断り・連絡事項と、翌営業日の予約を表示する。"),
+					fromStore("exports", "データのダウンロード", "予約・顧客・料理のデータを、期間を指定してダウンロードする。"),
+					fromStore("ads", "投稿の募集", "料理の写真と動画の投稿を募集し、募集ごとの状態を表示する。"),
+					fromStore("ad-new", "投稿の募集の作成", "期間・予算・紹介を希望する料理を指定して、募集を作成する。"),
+					fromStore("ad", "投稿の募集の詳細", "募集の成果と、参加した投稿を表示する。"),
 					fromStore("coupons", "クーポン", "店舗ページと予約ページに表示するクーポンを作成する。", {
 						stage: "集客",
 						publicAs: "クーポン",
@@ -553,17 +562,17 @@ export const CHAPTERS: readonly Chapter[] = [
 				reason: "「口コミ」「クーポン」の画面の中の別の表示のため。",
 			},
 			{
-				title: "日報、データの書き出し、投稿の募集（一覧・作成・詳細）、レジの設定、データの取り込み",
+				title: "レジの設定、データの取り込み",
 				routes: [
-					"/app/:storeId/reports/day",
-					"/app/:storeId/exports",
-					"/app/:storeId/ads",
-					"/app/:storeId/ads/new",
-					"/app/:storeId/ads/:adId",
 					"/app/:storeId/settings/pos",
 					"/app/:storeId/settings/import",
 				],
 				reason: NOT_FAKED,
+			},
+			{
+				title: "AI サービスからの接続の確認",
+				routes: ["/app/ai-connect"],
+				reason: "AI サービスの画面から移動した場合だけに表示されるため。",
 			},
 			{
 				title: "パスワードの再設定、ログインの処理中の表示",

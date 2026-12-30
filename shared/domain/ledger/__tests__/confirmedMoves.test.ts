@@ -25,7 +25,7 @@ import {
 	web,
 } from "./fixture";
 
-/** #2302 席割りの確定後に、スタッフの確認を条件として、来店前の予約の席を移して受ける */
+/** #2302 配席の確定後に、スタッフの確認を条件として、来店前の予約の席を移して受ける */
 const NOW = hm("15:00");
 const now = (time: string, extra: object = {}) => staff({ nowMs: hm(time), ...extra });
 /** 卓は選ぶが固定はしない */
@@ -70,7 +70,7 @@ test("確認した場合だけ登録し、移した内容が履歴と変更の�
 	const { state, events } = run(before, confirmed(), ctx);
 	assert.deepEqual([tablesOf(state, "n"), tablesOf(state, "a")], [["A"], ["B"]]);
 	assert.equal(state.reservations.n.lockKind, "none");
-	// 自動の席割りではなく、確認したスタッフの操作として残す
+	// 自動の配席ではなく、確認したスタッフの操作として残す
 	const moved = events.find((event) => event.entityId === "a")!;
 	assert.deepEqual([moved.kind, moved.actor, moved.batchId], ["table_moved", ctx.actor, "b1"]);
 	assert.deepEqual(

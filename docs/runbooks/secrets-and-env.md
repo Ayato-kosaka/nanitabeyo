@@ -96,6 +96,7 @@ API を出す前の «DB に足りない表・列が無いか» の検査は、`
 | `SUPABASE_PROJECT_REF_PRODUCTION` | リポジトリ共通     | 本番のプロジェクト。開発の workflow が本番を指していないかの確認に使う                                                    |
 | `DB_SCHEMA`                       | 環境 `development` | 一般向けの表があるスキーマ。分けたあとは `public`                                                                         |
 | `DB_SNAPSHOT_ENVIRONMENT`         | リポジトリ共通     | `db-instance-snapshot.yml` がどの環境の DB を記録するか。分けたあとは `production-readonly`                               |
+| `SEED_MEDIA_BASE_URL`             | 環境 `development` | 店舗が登録した写真の配信元（`https://<CDN_PUBLIC_HOST>`）。見本の投稿に写真を付けるために使う。未設定なら写真なし         |
 | `BUSINESS_HOSTING_SITE`           | 環境 `production`  | 店向けの web を置く Firebase Hosting のサイト名。未設定の間、本番へは出せない                                             |
 | `BUSINESS_WEB_URL`                | 環境 `production`  | 独自ドメインを付けたあとの店向け web の URL。未設定なら `https://<サイト名>.web.app`                                      |
 | `BUSINESS_EMBED_ANCESTORS`        | 環境ごと           | 店向けの画面（`/embed/**`）を埋め込んでよい親ページのオリジン（空白区切り）。未設定ならどこにも埋め込めない               |

@@ -205,7 +205,7 @@ describe("通信が切れたとき", () => {
 		expect(tablesOf(state, command.id)).toEqual([room.tableIds[1]]);
 	});
 
-	it("席割りの確定後の席の移動は、つながっている間だけ受け付ける", async () => {
+	it("配席の確定後の席の移動は、つながっている間だけ受け付ける", async () => {
 		const store = openStore();
 		await store.load(server.today());
 		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
@@ -241,7 +241,7 @@ describe("通信が切れたとき", () => {
 		expectMoved((await server.transport.snapshot(server.today())).state);
 	});
 
-	it("確認した後にほかの端末が席割りを変えていたら、断られた操作と新しい案を返す（#2302）", async () => {
+	it("確認した後にほかの端末が配席を変えていたら、断られた操作と新しい案を返す（#2302）", async () => {
 		const store = openStore();
 		await store.load(server.today());
 		store.submit({ type: "day.freeze", override: "確認済み" }, server.today());
@@ -274,7 +274,7 @@ describe("通信が切れたとき", () => {
 		expect(onUnanswered).not.toHaveBeenCalled();
 	});
 
-	/** 席割りを確定した日に、確認した席の移動を付けて登録し、その送信中に通信が切れた状態 */
+	/** 配席を確定した日に、確認した席の移動を付けて登録し、その送信中に通信が切れた状態 */
 	const cutWhileMoving = async () => {
 		const store = openStore();
 		await store.load(server.today());

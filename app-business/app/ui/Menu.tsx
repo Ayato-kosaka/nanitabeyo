@@ -13,6 +13,13 @@ export type MenuItem = {
 	disabledReason?: string;
 };
 
+/** 押すと選択肢が出るボタンの右端に付ける三角 */
+export const Triangle = ({ className }: { className?: string }) => (
+	<svg aria-hidden viewBox="0 0 8 5" className={cx("h-[5px] w-2 shrink-0 text-ink-2", className)}>
+		<path fill="currentColor" d="M0 0h8L4 5z" />
+	</svg>
+);
+
 /** 押すと出る一覧（店の切替・その他の操作） */
 export function Menu({
 	trigger,
@@ -68,7 +75,7 @@ export function Menu({
 											</span>
 										)}
 									</span>
-									{item.isChecked && <span aria-hidden className="size-2 rounded-full bg-ink" />}
+									{item.isChecked && <span aria-hidden className="size-2 rounded-full bg-pick" />}
 								</DropdownMenu.Item>
 							))}
 						</DropdownMenu.Group>

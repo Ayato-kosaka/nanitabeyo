@@ -12,7 +12,7 @@ import { waitedText } from "./parts";
 import { contentMessages } from "./reviewMessages";
 
 const dayOf = (ms: number) => formatDate(dateOf(new Date(ms).toISOString(), "Asia/Tokyo"));
-const link = "self-start text-body font-semibold underline underline-offset-4";
+const link = "self-start text-body font-medium text-link hover-fine:underline hover-fine:underline-offset-4";
 
 function useDecision(path: string) {
 	const { sendTo, isBusy } = useSettingsSend();

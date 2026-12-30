@@ -2,7 +2,7 @@ import type { MenuItemChange } from "@shared/contracts/menus";
 import { changePrice, type MenuItem, type PriceChange } from "@shared/domain/menu";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
-import { Button, ChipGroup, Dialog, Field, Select } from "../../ui";
+import { Button, ChipGroup, Dialog, Field, List, Select } from "../../ui";
 import { AmountInput } from "./AmountInput";
 import { listMessages } from "./listMessages";
 import { menuMessages } from "./messages";
@@ -102,7 +102,7 @@ export function PriceChangeDialog({
 			{changing.length > 0 && (
 				<section className="flex flex-col gap-1">
 					<h3 className="text-body font-semibold">{t("priceAfter")}</h3>
-					<ul className="divide-y divide-line border-y border-line">
+					<List>
 						{changing.slice(0, SHOWN).map((item) => (
 							<li key={item.id} className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-body">
 								<span className="min-w-0 truncate">{item.name}</span>
@@ -112,7 +112,7 @@ export function PriceChangeDialog({
 								</span>
 							</li>
 						))}
-					</ul>
+					</List>
 					{changing.length > SHOWN && (
 						<p className="text-note text-ink-3">{t("priceMore", { n: changing.length - SHOWN })}</p>
 					)}
