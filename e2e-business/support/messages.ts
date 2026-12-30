@@ -74,7 +74,7 @@ export const record = (
 	};
 };
 
-type Ledger = { state: LedgerState; apply: (command: Mutation["command"]) => unknown };
+type Ledger = { state: LedgerState; nowMs: () => number; apply: (command: Mutation["command"]) => unknown };
 export class FakeMessages {
 	records: MessageRecord[] = [];
 	settings = SETTINGS;
@@ -130,6 +130,8 @@ export class FakeMessages {
 		if (row) {
 			const channel = input.channel ?? "email";
 			const to = channel === "email" ? row.guestEmail : row.guestPhoneE164;
+			// 台帳の現在の時刻で記録する。固定の時刻にすると、台帳より過去に送信した表示になる
+			const nowMs = this.ledger.nowMs();
 			this.records = [
 				record(0, row, {
 					id: input.requestId,
@@ -137,6 +139,8 @@ export class FakeMessages {
 					channel,
 					recipient: to && maskRecipient(channel, to),
 					isPractice: this.settings.practiceChannels.includes(channel),
+					createdMs: nowMs,
+					sentMs: nowMs,
 				}),
 				...this.records,
 			];

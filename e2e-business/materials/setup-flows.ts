@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { maskRecipient } from "@shared/domain/messaging";
 import type { SeatCounts } from "@shared/domain/storeSetup";
 import { Ledger } from "../support/ledger";
 import { record } from "../support/messages";
@@ -361,7 +362,7 @@ const guestMessages: Flow = {
 			.filter((one) => one.status === "confirmed" && one.guestName && one.guestPhoneE164 && one.source === "phone")
 			.filter((one) => one.startMs > store.nowMs() + 10 * 60_000)
 			.sort((a, b) => a.startMs - b.startMs)[0]!;
-		const sms = { channel: "sms", recipient: "+81********00" } as const;
+		const sms = { channel: "sms", recipient: maskRecipient("sms", row.guestPhoneE164!) } as const;
 		store.messages.records = [
 			record(3, row, { ...sms, kind: "reminder", status: "failed", error: "unreachable" }),
 			record(30, row, { ...sms, kind: "confirmed", status: "delivered" }),

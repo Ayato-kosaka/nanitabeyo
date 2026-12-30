@@ -417,7 +417,7 @@ export const FLOWS: readonly Flow[] = [
 				await scene.see(ledger.toast(/送信しました/));
 				scene.hold(1.4);
 				await scene.still("接続が戻ると、未送信の操作をまとめて送信する。", ledger.toast(/送信しました/));
-				scene.say("接続後に空席を確認し、仮予約を予約として確定しました");
+				scene.say("システムが空席を確認し、仮予約を予約として確定します");
 				await scene.zoom(ledger.card(name), ledger.card("二階堂 早苗"));
 				scene.hold(3);
 			};
