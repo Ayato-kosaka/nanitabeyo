@@ -281,7 +281,7 @@ test("受付管理: 未達の案件に必要な対応を表示し、宛先を修
 	const { store, sent } = await openGuests(page, { kind: "many" });
 	const isResolved = () => store.received.some(({ command }) => command.type === "inbox.resolve");
 	await page.goto(`${root}/inbox`);
-	const row = page.getByRole("listitem").filter({ hasText: "連絡が未達" }).first();
+	const row = page.getByRole("listitem").filter({ hasText: "通知の未達" }).first();
 	await expect(row).toContainText("電話で連絡するか、宛先を修正して再送信してください。");
 	await expect(row.getByRole("button", { name: "電話する" })).toBeVisible();
 	await row.getByRole("button", { name: "宛先を修正して再送信する" }).click();

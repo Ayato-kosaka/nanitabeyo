@@ -185,7 +185,7 @@ test("役割でできることを変えると、対象の人を見せてから�
 	await page.goto("/app/org/roles");
 	if (info.project.name === "phone") await page.getByRole("radio", { name: "スタッフ" }).click();
 	await page
-		.getByRole("checkbox", { name: /^スタッフ: メニュー/ })
+		.getByRole("checkbox", { name: "スタッフ: 料理とコースの変更" })
 		.first()
 		.click();
 	// 固定の見出しと保存の帯に隠れた行は小さく測られるので、全部の行が見える高さで検査する

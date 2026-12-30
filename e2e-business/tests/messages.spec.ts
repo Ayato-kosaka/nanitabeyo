@@ -115,12 +115,12 @@ test("予約の登録: 登録の前に、通知の送信の有無と宛先を表
 
 test("見本の台帳: 通知の結果・来店前の確認の回答・再送信を確認できる", async ({ page }, info) => {
 	await page.goto(`${DEMO}/ledger/list`);
-	await expect(page.getByText("確認済み", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-	await expect(page.getByText("回答なし", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+	await expect(page.getByText("来店前の確認: 確認済み").filter({ visible: true }).first()).toBeVisible();
+	await expect(page.getByText("来店前の確認: 回答なし").filter({ visible: true }).first()).toBeVisible();
 	await inspect(page, info.project.name, "demo-ledger-list");
 
 	await page.goto(`${DEMO}/inbox`);
-	const failed = page.getByRole("listitem").filter({ hasText: "連絡が未達" }).first();
+	const failed = page.getByRole("listitem").filter({ hasText: "通知の未達" }).first();
 	await expect(failed).toContainText("電話で連絡するか、宛先を修正して再送信してください。");
 	await inspect(page, info.project.name, "demo-inbox");
 	await failed.getByRole("link", { name: "予約を開く" }).click();
@@ -129,6 +129,7 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await inspect(page, info.project.name, "demo-reservation-messages");
 	await section.getByRole("button", { name: "宛先を修正して再送信する" }).click();
 	const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
+	await dialog.getByRole("radio", { name: "SMS" }).click();
 	await dialog.getByLabel("携帯電話番号").fill("090-0000-0009");
 	await dialog.getByRole("button", { name: "再送信する" }).click();
 	await expect(page.getByText("通知を記録しました（お試しのため、実際には送信されません）")).toBeVisible();
@@ -136,7 +137,7 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await expect(page.getByTestId("reservation-messages").getByRole("listitem").first()).toContainText("お試し");
 	// 再送信した項目は、受付管理で対応済みになる
 	await page.getByRole("link", { name: /受付/ }).first().click();
-	await expect(page.getByRole("listitem").filter({ hasText: "連絡が未達" })).toHaveCount(0);
+	await expect(page.getByRole("listitem").filter({ hasText: "通知の未達" })).toHaveCount(0);
 
 	await page.goto(`${DEMO}/settings/messages?by=sms`);
 	await expect(page.getByText(/^\d+字・SMS \d通/)).toBeVisible();

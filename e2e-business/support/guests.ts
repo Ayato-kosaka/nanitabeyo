@@ -162,7 +162,10 @@ const VISITS: readonly GuestVisit[] = [
 	visitOf(5),
 ];
 
-const rows = Object.values(ledgerOf("many").reservations).filter((row) => row.startMs > NOW && row.guestName);
+// 店の時計（19:10）より後の予約。来店の時刻を過ぎた予約には、通知を再送信できない
+const rows = Object.values(ledgerOf("many").reservations).filter(
+	(row) => row.startMs > Date.parse(`${TODAY}T19:15:00+09:00`) && row.guestName,
+);
 const toInbox = (row: Reservation): InboxReservation => ({
 	...row,
 	tables: ["A1"],
