@@ -49,6 +49,10 @@ class Superseded extends Error {}
  * 【設計】1 通は差分ではなく «その時点の姿»。台帳のいまの姿と比べて、足りない操作だけを当てる。
  * 同じ通知が 2 回来ても・順番が入れ替わっても・途中で落ちて送り直しても、最後の姿は同じになる。
  * 店が直した項目は、サイトの側で変わったときだけ上書きする（電話で聞いた内容を消さない）。
+ *
+ * #2359 «サイトの側で変わったか» は、前に台帳へ入れた姿と比べて決める。そのため、
+ * - 台帳への書き込みと «反映済み» の記録は、同じトランザクションで確定する
+ * - 同じ予約の «届いた» と «書き込み» の確定は、1 つずつ行う。次の通知が届いた後に、前の姿は確定しない
  */
 @Injectable()
 export class ChannelInboundService implements OnModuleInit {
@@ -92,6 +96,7 @@ export class ChannelInboundService implements OnModuleInit {
   ): Promise<ChannelReceipt> {
     const connectionId = connection.id;
     const row = await this.transaction.run(async (tx) => {
+      await lockBooking(tx, connectionId, booking);
       const [inserted] = await tx.inbound_events.createManyAndReturn({
         data: [
           {
@@ -131,17 +136,21 @@ export class ChannelInboundService implements OnModuleInit {
     }
     const connection = row.channel_connections;
     const receipt = await this.apply(connection, row);
-    await db.inbound_events.update({
-      where: { id },
-      data: {
-        status: receipt.result,
-        error: receipt.reason,
-        processed_at: new Date(),
-      },
-      select: { id: true },
-    });
+    await this.record(db, id, receipt);
     await this.links.noteSuccess(connection);
     return receipt;
+  }
+
+  /** 結果を残す。台帳と一緒に «反映済み» と記録したものは、変えない */
+  private async record(
+    db: Tx,
+    id: string,
+    { result, reason }: ChannelReceipt,
+  ): Promise<void> {
+    await db.inbound_events.updateMany({
+      where: { id, status: 'received' },
+      data: { status: result, error: reason, processed_at: new Date() },
+    });
   }
 
   private async apply(
@@ -158,19 +167,18 @@ export class ChannelInboundService implements OnModuleInit {
     const { timezone, day_end_hour: dayEndHour } = await this.clockOf(storeId);
     const serviceDateOf = (ms: number) =>
       toServiceTime(new Date(ms), timezone, dayEndHour).serviceDate;
-    let done = '';
     for (let index = 0; index < MAX_STEPS; index++) {
       if (await this.isOld(this.transaction.db, row)) return OLDER;
       const step = await this.nextStep(connection, row, next, mapped);
       if ('result' in step) return step;
-      const key = contentHash(step);
-      // 店の側の事実を残すと台帳が決めた（来店の後に届いた取り消し）。食い違いは台帳が受信箱に出している
-      if (key === done) return { result: 'processed', reason: null };
+      // 取り消しを戻した後には、内容の変更が残っていることがある
+      const isLast =
+        step.type !== 'reservation.action' || step.action !== 'restore';
       let result;
       try {
         result = await this.writer.write({
           storeId,
-          mutationId: uuidFrom(row.id, key),
+          mutationId: uuidFrom(row.id, contentHash(step)),
           serviceDate: serviceDateOf(next.startMs),
           command: step,
           channel: 'media',
@@ -180,7 +188,9 @@ export class ChannelInboundService implements OnModuleInit {
             name: next.media ?? adapter.name,
           },
           alongside: async (tx) => {
+            await lockBooking(tx, connection.id, next);
             if (await this.isOld(tx, row)) throw new Superseded();
+            if (isLast) await this.record(tx, row.id, PROCESSED);
           },
         });
       } catch (error) {
@@ -192,7 +202,8 @@ export class ChannelInboundService implements OnModuleInit {
         await this.report(connection, next, 'channel_rejected', result.code);
         return { result: 'failed', reason: 'rejected_by_ledger' };
       }
-      if (!isRace) done = key;
+      // 台帳がそのまま入れなかったとき（来店の後に届いた取り消し）も、食い違いは台帳が受信箱に出している
+      if (isLast && !isRace) return PROCESSED;
     }
     throw new Error('CHANNEL_NOT_SETTLED');
   }
@@ -238,7 +249,7 @@ export class ChannelInboundService implements OnModuleInit {
     const { id, status } = target;
     if (next.status === 'cancelled') {
       return status === 'cancelled'
-        ? { result: 'processed', reason: null }
+        ? PROCESSED
         : {
             type: 'reservation.action',
             id,
@@ -258,9 +269,7 @@ export class ChannelInboundService implements OnModuleInit {
       wish,
       target,
     );
-    return changes
-      ? { type: 'reservation.update', id, changes }
-      : { result: 'processed', reason: null };
+    return changes ? { type: 'reservation.update', id, changes } : PROCESSED;
   }
 
   /** もっと新しい姿が、もう届いているか */
@@ -370,7 +379,16 @@ export class ChannelInboundService implements OnModuleInit {
   }
 }
 
+const PROCESSED: ChannelReceipt = { result: 'processed', reason: null };
 const OLDER: ChannelReceipt = { result: 'ignored', reason: 'older_revision' };
+
+/** ⚠️ 店の行（lockStore）より後に取る。これを持ったまま店の行を待つと、台帳の書き込みと互いに待ち続ける */
+const lockBooking = (
+  tx: Tx,
+  connectionId: string,
+  { externalId }: ChannelBooking,
+) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`channel:${connectionId}:${externalId}`}, 0))`;
 
 /** サイトの 1 通を、台帳の言葉に直したもの */
 type Wish = ReturnType<typeof wishOf>;

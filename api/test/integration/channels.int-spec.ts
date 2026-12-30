@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type {
   ChannelEvents,
   ChannelMappings,
@@ -293,6 +294,79 @@ describe('サイトから届いた予約', () => {
     expect(await reservations()).toHaveLength(1);
     expect(await overview()).toMatchObject({ waitingInbound: 0 });
   });
+
+  // #2359 2 名 → 1 名 → 2 名。1 名の通知を台帳に入れている間に、最後の通知が届く
+  describe('同じ予約の変更が続けて届く', () => {
+    type Write = LedgerWriter['write'];
+    let id: string;
+    let inbound: ChannelInboundService;
+    beforeEach(async () => {
+      id = await connectionId();
+      inbound = api.get(ChannelInboundService);
+      await inbound.receive(id, wire({ version: 1, adults: 2 }));
+    });
+    afterEach(() => jest.restoreAllMocks());
+    /** 次の 1 回の書き込みだけを差し替える */
+    const onNextWrite = (replace: (write: Write) => Write) => {
+      const writer = api.get(LedgerWriter);
+      const write = writer.write.bind(writer);
+      jest.spyOn(writer, 'write').mockImplementationOnce(replace(write));
+    };
+    const results = async () =>
+      [...(await events())]
+        .sort((a, b) => a.revision - b.revision)
+        .map(({ result }) => result);
+
+    it('書き込みが確定した直後に届いても、最後の姿になる', async () => {
+      onNextWrite((write) => async (input) => {
+        const result = await write(input);
+        await inbound.receive(id, wire({ version: 3, adults: 2 }));
+        return result;
+      });
+      await inbound.receive(id, wire({ version: 2, adults: 1 }));
+      expect(await reservations()).toMatchObject([{ partySize: 2 }]);
+      expect(await results()).toEqual(['processed', 'processed', 'processed']);
+    });
+
+    it('新しい通知が無いと確かめた後、確定する前に届いても、最後の姿になる', async () => {
+      let last: Promise<unknown> | undefined;
+      onNextWrite(
+        (write) => (input) =>
+          write({
+            ...input,
+            alongside: async (tx, written) => {
+              await input.alongside?.(tx, written);
+              let isDone = false;
+              last = inbound
+                .receive(id, wire({ version: 3, adults: 2 }))
+                .finally(() => (isDone = true));
+              while (!isDone && !(await isLockAwaited())) await sleep(10);
+            },
+          }),
+      );
+      await inbound.receive(id, wire({ version: 2, adults: 1 }));
+      await last;
+      expect(await reservations()).toMatchObject([{ partySize: 2 }]);
+      expect(await results()).toEqual(['processed', 'processed', 'processed']);
+    });
+
+    it('取り消しを戻した所で落ちても、控えから残りの変更が入る', async () => {
+      await inbound.receive(id, wire({ version: 2, state: 'CANCEL' }));
+      onNextWrite((write) => async (input) => {
+        await write(input);
+        throw new Error('crash');
+      });
+      await expect(
+        inbound.receive(id, wire({ version: 3, adults: 3 })),
+      ).rejects.toThrow('crash');
+      expect(await reservations()).toMatchObject([
+        { status: 'confirmed', partySize: 2 },
+      ]);
+      await settle();
+      expect(await reservations()).toMatchObject([{ partySize: 3 }]);
+      expect(await results()).toEqual(['processed', 'processed', 'processed']);
+    });
+  });
 });
 
 describe('サイトへ送る', () => {
@@ -501,6 +575,13 @@ describe('つなぐ・対応表・権限', () => {
   });
 });
 
+/** 同じ予約の順番を待っている処理があるか */
+const isLockAwaited = async (): Promise<boolean> => {
+  const [row] = await api.db.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database
+      WHERE d.datname = current_database() AND l.locktype = 'advisory' AND NOT l.granted) AS found`;
+  return row.found;
+};
 const nextDay = (date: string) =>
   new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 const wire = (extra: {
