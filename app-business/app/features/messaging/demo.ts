@@ -13,14 +13,10 @@ import type {
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
 import {
 	chooseChannel,
-	defaultText,
 	maskRecipient,
-	MESSAGE_CHANNELS,
 	messageLanguageOf,
 	messageVars,
 	renderMessage,
-	smsSize,
-	type MessageChannel,
 	type MessageKind,
 } from "@shared/domain/messaging";
 import { ApiError } from "../../lib/api";
@@ -34,7 +30,7 @@ import { failedMessageOf } from "./resendable";
  */
 const MINUTE = 60_000;
 const REMIND_HOURS = 24;
-/** 実際の確認ページと同じ長さの見本。SMS の文字数と通数の計算に使う */
+/** 実際の確認ページと同じ長さの見本 */
 const samplePage = () => `${location.origin}/m/${"x".repeat(16)}`;
 
 type Memory = {
@@ -59,24 +55,15 @@ function memoryOf(storeId: string): Memory {
 
 /** 通知をサイトや取り込み元が行う予約と、店頭で受け付けたお客様には送信しない（API の isOurGuest と同じ区分） */
 const isOurGuest = (row: Reservation) => !["site_controller", "walk_in", "import"].includes(row.source);
-const contactOf = (row: Reservation) => ({ email: row.guestEmail, phoneE164: row.guestPhoneE164 });
 
-type Plan = { kind: MessageKind; atMs: number; channel?: MessageChannel };
+type Plan = { kind: MessageKind; atMs: number };
 
-function recordOf(
-	request: DemoRequest,
-	state: LedgerState,
-	row: Reservation,
-	{ kind, atMs, channel }: Plan,
-): MessageRecord {
-	const target = chooseChannel(contactOf(row), channel);
+function recordOf(request: DemoRequest, state: LedgerState, row: Reservation, { kind, atMs }: Plan): MessageRecord {
+	const target = chooseChannel({ email: row.guestEmail });
 	const language = messageLanguageOf(row.guestLanguage);
-	const by = target?.channel ?? "sms";
-	const custom = memoryOf(request.store.id).templates.find(
-		(one) => one.kind === kind && one.channel === by && one.language === language,
-	);
+	const custom = memoryOf(request.store.id).templates.find((one) => one.kind === kind && one.language === language);
 	const text = renderMessage(
-		{ kind, channel: by, language },
+		{ kind, language },
 		messageVars(
 			{
 				guestName: row.guestName,
@@ -91,24 +78,23 @@ function recordOf(
 				url: samplePage(),
 			},
 			language,
-			by,
 		),
-		custom ?? defaultText(kind, by, language),
+		custom,
 	);
 	return {
 		id: `${row.id}:${kind}`,
 		kind,
-		channel: by,
+		channel: "email",
 		language,
-		recipient: target && maskRecipient(target.channel, target.to),
+		recipient: target && maskRecipient(target.to),
 		status: target ? "delivered" : "skipped",
 		error: target ? null : "no_contact",
-		subject: text.subject,
-		body: text.body,
+		// 送信しなかった通知に、送信した文は無い
+		subject: target && text.subject,
+		body: target && text.body,
 		createdMs: atMs,
 		sentMs: target && atMs,
 		resultMs: target && atMs + MINUTE,
-		segments: target?.channel === "sms" ? smsSize(text.body).segments : null,
 		isPractice: false,
 		reservation: {
 			id: row.id,
@@ -163,14 +149,7 @@ async function send(request: DemoRequest, input: SendMessageInput): Promise<Mess
 		({ confirmed: "confirmed", requested: "requested", cancelled: "cancelled" } as const)[before.status as "confirmed"];
 	if (!kind || before.startMs <= request.nowMs) throw invalid("MESSAGE_NOT_SENDABLE");
 	const { email, phoneE164 } = input.contact ?? {};
-	const next = chooseChannel(
-		{
-			email: email === undefined ? before.guestEmail : email,
-			phoneE164: phoneE164 === undefined ? before.guestPhoneE164 : phoneE164,
-		},
-		input.channel,
-	);
-	if (!next || (input.channel && next.channel !== input.channel)) throw invalid("MESSAGE_NO_CONTACT");
+	if (!chooseChannel({ email: email === undefined ? before.guestEmail : email })) throw invalid("MESSAGE_NO_CONTACT");
 	if (input.contact) {
 		await server.actAsOther(
 			{
@@ -187,11 +166,7 @@ async function send(request: DemoRequest, input: SendMessageInput): Promise<Mess
 	const state = (await server.dayOf(before.id))!;
 	if (!memory.requestIds.has(input.requestId)) {
 		memory.requestIds.add(input.requestId);
-		const record = recordOf(request, state, state.reservations[before.id]!, {
-			kind,
-			atMs: request.nowMs,
-			channel: input.channel,
-		});
+		const record = recordOf(request, state, state.reservations[before.id]!, { kind, atMs: request.nowMs });
 		memory.sent.unshift({ ...record, id: input.requestId, status: "sent", resultMs: null, isPractice: true });
 	}
 	return listOf(request, state, before.id);
@@ -214,7 +189,6 @@ function settingsOf({ store }: DemoRequest): MessageSettings {
 		templates,
 		store: { name: store.name, phone: null, address: null },
 		isPractice: true,
-		practiceChannels: MESSAGE_CHANNELS,
 		sampleUrl: samplePage(),
 	};
 }

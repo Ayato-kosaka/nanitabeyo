@@ -49,7 +49,7 @@ export class AlertSettingsService {
       }),
     ]);
     return {
-      isPractice: this.sender.practiceChannels.includes('email'),
+      isPractice: this.sender.isPractice,
       rules: STORE_ALERT_EVENTS.map((event) => {
         const rule = ruleOf(event);
         return {

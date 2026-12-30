@@ -152,7 +152,7 @@ export const confirmCodeInput = z.object({
 
 // ==== 本人確認 ====
 
-export const VERIFICATION_METHODS = ["phone_call", "sms", "website", "document"] as const;
+export const VERIFICATION_METHODS = ["phone_call", "website", "document"] as const;
 export type VerificationMethod = (typeof VERIFICATION_METHODS)[number];
 export type VerificationRequest = {
 	id: string;
@@ -172,11 +172,11 @@ export type VerificationRequest = {
 export type VerificationState = {
 	status: "unverified" | "pending" | "verified" | "rejected";
 	verifiedAt: string | null;
-	/** 使える確かめ方。使えないものは理由つき */
+	/** 使える確かめ方。この店舗で使えないものは理由つき。送信サービスの設定が無く、動作しないものは入らない */
 	methods: readonly {
 		method: VerificationMethod;
 		isAvailable: boolean;
-		reason: "no_restaurant" | "no_phone" | "not_mobile" | "is_mobile" | "no_website" | "limit_reached" | null;
+		reason: "no_restaurant" | "no_phone" | "is_mobile" | "no_website" | "limit_reached" | null;
 		/** かける番号の下 4 桁だけ */
 		phoneTail: string | null;
 		websiteUrl: string | null;
@@ -184,7 +184,7 @@ export type VerificationState = {
 	}[];
 	/** いま進んでいるもの */
 	current: VerificationRequest | null;
-	/** 今日あと何回電話・SMS を頼めるか */
+	/** 今日あと何回電話を頼めるか */
 	codeRequestsLeft: number;
 	/** 別の事業者が先に確かめ済みで、運営が見ているとき */
 	dispute: OwnershipDispute | null;
@@ -199,7 +199,7 @@ export type OwnershipDispute = {
 	/** この件のあとに、この店舗が最後に書類を提出した日時 */
 	documentSentAt: string | null;
 };
-export const startVerificationInput = z.object({ method: z.enum(["phone_call", "sms", "website"]) });
+export const startVerificationInput = z.object({ method: z.enum(["phone_call", "website"]) });
 
 // ==== 基本の情報（店ページ） ====
 
@@ -750,7 +750,7 @@ export type VerificationReview = {
 	rejectCode: string | null;
 	store: ReviewStore;
 	hasDocument: boolean;
-	/** お試しの電話・SMS で番号が合ったもの。本当の店の人かは、ここで確かめる */
+	/** お試しの電話で番号が合ったもの。本当の店の人かは、ここで確かめる */
 	isCodePassed: boolean;
 	websiteUrl: string | null;
 	/** この店の前の申請の数 */

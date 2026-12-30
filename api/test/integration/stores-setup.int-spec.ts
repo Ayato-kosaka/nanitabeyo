@@ -15,6 +15,7 @@ import type {
   VerificationState,
 } from '@shared/contracts/stores';
 import { env } from '../../src/core/config/env';
+import { ContactGateway } from '../../src/v1/business/stores/contact-gateway';
 import { DocumentFiles } from '../../src/v1/business/stores/document-files';
 import { VerificationService } from '../../src/v1/business/stores/verification.service';
 import { startTestApi, type Caller, type TestApi } from './support/api';
@@ -26,9 +27,13 @@ import {
 } from './support/store';
 
 let api: TestApi;
+/** 電話による本人確認を提供できる環境か。既定では、発信する送信サービスの設定が無い */
+const setCallReady = (isReady: boolean) =>
+  Object.assign(api.get(ContactGateway), { isReady });
 beforeAll(async () => {
   api = await startTestApi();
 });
+beforeEach(() => setCallReady(true));
 afterAll(() => api?.close());
 
 type Person = TestUser & { call: Caller };
@@ -404,6 +409,72 @@ describe('本人確認', () => {
       method: 'phone_call',
     });
     expect(reply.code).toBe('VERIFICATION_METHOD_UNAVAILABLE');
+  });
+
+  it.each([
+    ['固定電話', () => `+813${phoneSeed++}`],
+    ['携帯電話', () => `+8190${phoneSeed++}`],
+  ])(
+    '#2267 発信の設定が無い環境では、電話の方法を出さない。店舗の電話が%sでも、書類で完了できる',
+    async (_, phone) => {
+      setCallReady(false);
+      const { restaurantId } = await createRestaurantWithPhone(phone());
+      const store = await openStore(restaurantId);
+      const read = async () =>
+        (
+          await store.person.call<VerificationState>(
+            'get',
+            store.path('/verification'),
+          )
+        ).data;
+      expect(await read()).toMatchObject({
+        methods: [
+          { method: 'website', isAvailable: false, reason: 'no_website' },
+          { method: 'document', isAvailable: true, reason: null },
+        ],
+      });
+      const start = (method: string) =>
+        store.person.call('post', store.path('/verification'), { method });
+      expect((await start('phone_call')).code).toBe(
+        'VERIFICATION_METHOD_UNAVAILABLE',
+      );
+      expect((await start('sms')).status).toBe(400);
+
+      const sent = await sendDocument(store);
+      expect(sent.data.current).toMatchObject({
+        method: 'document',
+        status: 'in_review',
+      });
+      const operator = await createOperator('support');
+      await operator.call(
+        'post',
+        `/v1/admin/verifications/${sent.data.current!.id}/decision`,
+        { decision: 'approve' },
+      );
+      expect((await read()).status).toBe('verified');
+    },
+  );
+
+  it('#2267 過去の方法でコードの入力を待っていた申請は、期限切れとして返す', async () => {
+    const { restaurantId } = await createRestaurantWithPhone();
+    const store = await openStore(restaurantId);
+    await api.db.store_verifications.create({
+      data: {
+        store_id: store.storeId,
+        method: 'sms',
+        code_hash: 'x',
+        code_expires_at: new Date(Date.now() - 60_000),
+        requested_by: store.person.userId,
+      },
+    });
+    const { data } = await store.person.call<VerificationState>(
+      'get',
+      store.path('/verification'),
+    );
+    expect(data.current).toMatchObject({ status: 'expired', mockCode: null });
+    expect((await sendDocument(store)).data.current).toMatchObject({
+      method: 'document',
+    });
   });
 
   it('同じ店を 2 社が確かめたら、先の店はそのまま。運営が移すと前の店のネット受付が止まる', async () => {

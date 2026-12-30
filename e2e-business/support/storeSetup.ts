@@ -275,8 +275,7 @@ const verificationOf = (kind: SetupKind): VerificationState => ({
 	status: kind === "full" ? "verified" : "unverified",
 	verifiedAt: kind === "full" ? ago(10) : null,
 	methods: [
-		{ method: "phone_call", isAvailable: true, reason: null, phoneTail: "0021", websiteUrl: null, isMock: true },
-		{ method: "sms", isAvailable: false, reason: "not_mobile", phoneTail: "0021", websiteUrl: null, isMock: true },
+		// 電話による本人確認は、発信の設定が無い環境では API が返さない
 		{ method: "website", isAvailable: true, reason: null, phoneTail: null, websiteUrl: URL_LONG, isMock: false },
 		{ method: "document", isAvailable: true, reason: null, phoneTail: null, websiteUrl: null, isMock: false },
 	],

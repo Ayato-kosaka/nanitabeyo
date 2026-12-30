@@ -1,13 +1,11 @@
 import type { MessageList, MessageSettings, SendMessageInput } from "@shared/contracts/messaging";
 import { isEmailLike } from "@shared/domain/guestBooking";
 import type { LedgerState, Reservation } from "@shared/domain/ledger/types";
-import { chooseChannel, isTextable, MESSAGE_CHANNELS, type MessageChannel } from "@shared/domain/messaging";
 import { useState } from "react";
 import { useT } from "../../lib/i18n";
-import { formatPhone, toE164 } from "../../lib/phone";
 import { useStore } from "../../lib/store";
 import { useLedger, useLedgerDay, useToday } from "../../offline";
-import { Button, ChipGroup, Dialog, ErrorState, Field, FormStack, Input, showToast, SkeletonRows } from "../../ui";
+import { Button, Dialog, ErrorState, Field, FormStack, Input, showToast, SkeletonRows } from "../../ui";
 import { useRead, useSend } from "../guests/request";
 import { useLedgerActions } from "../ledger/useLedgerActions";
 import { deliveryMessages, messageErrorMessages } from "./messages";
@@ -48,8 +46,10 @@ export function ResendDialog({
 	);
 }
 
+/** まだお客様に送信していない（1 通も無いか、メールアドレスの登録が無かった） */
+const isFirst = (previous: PreviousMessage | null) => previous === null || previous.error === "no_contact";
 const titleOf = (t: (key: "fix" | "resend" | "send") => string, previous: PreviousMessage | null) =>
-	t(previous === null ? "send" : isNotDelivered(previous) ? "fix" : "resend");
+	t(isFirst(previous) ? "send" : isNotDelivered(previous!) ? "fix" : "resend");
 
 function ResendForm({
 	state,
@@ -72,34 +72,24 @@ function ResendForm({
 	const settings = useRead<MessageSettings>("messages", "/messages/templates");
 	// 顧客と結び付いた予約では、顧客の情報の連絡先も更新する
 	const canEdit = can("guest:read_contact") && (row.guestId === null || can("guest:write"));
-	const saved = { email: row.guestEmail, phoneE164: row.guestPhoneE164 };
 	const [draft, setDraft] = useState(() => ({
-		channel: previous?.channel ?? chooseChannel(saved)?.channel ?? "email",
-		email: saved.email ?? "",
-		sms: saved.phoneE164 ? formatPhone(saved.phoneE164) : "",
-		// 同じ内容の二度押しは 1 通。宛先か送信方法を修正したら、別の送信として扱う
+		email: row.guestEmail ?? "",
+		// 同じ内容の二度押しは 1 通。宛先を修正したら、別の送信として扱う
 		requestId: crypto.randomUUID() as string,
 	}));
 	const [isTried, setIsTried] = useState(false);
-	const change = (next: Partial<Record<"email" | "sms", string>> & { channel?: MessageChannel }) =>
-		setDraft({ ...draft, ...next, requestId: crypto.randomUUID() });
-	const { channel } = draft;
 	const email = draft.email.trim().toLowerCase();
-	const phoneE164 = toE164(draft.sms);
-	const problem =
-		channel === "email" ? (isEmailLike(email) ? null : t("badEmail")) : isTextable(phoneE164) ? null : t("badPhone");
-	const isPractice = settings.data?.practiceChannels.includes(channel) ?? false;
+	const problem = isEmailLike(email) ? null : t("badEmail");
+	const isPractice = settings.data?.isPractice ?? false;
 
 	const submit = async () => {
 		setIsTried(true);
 		if (canEdit && problem) return;
-		const isChanged = channel === "email" ? email !== saved.email?.toLowerCase() : phoneE164 !== saved.phoneE164;
 		const input: SendMessageInput = {
 			reservationId: row.id,
 			requestId: draft.requestId,
 			...resendKindOf(row.status === "confirmed" ? previous?.kind : null),
-			...(canEdit && { channel }),
-			...(canEdit && isChanged && { contact: channel === "email" ? { email } : { phoneE164 } }),
+			...(canEdit && email !== row.guestEmail?.toLowerCase() && { contact: { email } }),
 		};
 		const sent = await send<MessageList>("POST", "/messages/send", input);
 		if (!sent.ok) return;
@@ -122,7 +112,7 @@ function ResendForm({
 			title={titleOf(t, previous)}
 			footer={
 				<Button variant="primary" isBusy={isBusy} onClick={() => void submit()}>
-					{t(previous ? "resend" : "send")}
+					{t(isFirst(previous) ? "send" : "resend")}
 				</Button>
 			}>
 			<form
@@ -145,32 +135,20 @@ function ResendForm({
 						)}
 					</div>
 					{canEdit ? (
-						<>
-							<div className="flex flex-col gap-1.5">
-								<p className="text-body font-semibold">{t("channel")}</p>
-								<ChipGroup
-									label={t("channel")}
-									value={channel}
-									onChange={(next) => change({ channel: next })}
-									options={MESSAGE_CHANNELS.map((value) => ({ value, label: t(value) }))}
-								/>
-							</div>
-							<Field
-								key={channel}
-								label={t(`${channel}To`)}
-								hint={t(row.guestId ? "willSaveGuest" : "willSave")}
-								error={isTried ? problem : null}>
-								<Input
-									type={channel === "email" ? "email" : "tel"}
-									inputMode={channel === "email" ? "email" : "tel"}
-									autoComplete="off"
-									autoCapitalize="none"
-									maxLength={channel === "email" ? 254 : 20}
-									value={draft[channel]}
-									onChange={(event) => change({ [channel]: event.target.value })}
-								/>
-							</Field>
-						</>
+						<Field
+							label={t("emailTo")}
+							hint={t(row.guestId ? "willSaveGuest" : "willSave")}
+							error={isTried ? problem : null}>
+							<Input
+								type="email"
+								inputMode="email"
+								autoComplete="off"
+								autoCapitalize="none"
+								maxLength={254}
+								value={draft.email}
+								onChange={(event) => setDraft({ email: event.target.value, requestId: crypto.randomUUID() })}
+							/>
+						</Field>
 					) : (
 						<p className="text-body text-ink-2">{t("noEdit")}</p>
 					)}

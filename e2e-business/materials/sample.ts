@@ -530,7 +530,6 @@ function toSample(value: unknown): unknown {
 		// 通知の送信の設定が済んでいる状態
 		if (row.isPractice === true) patch.isPractice = false;
 		if (row.isMock === true) patch.isMock = false;
-		if (Array.isArray(row.practiceChannels)) patch.practiceChannels = [];
 		if (row.delivery === "practice") patch.delivery = "sent";
 		// 個人情報の削除の依頼は、顧客情報の確認の説明に関係しない
 		if (row.eraseRequest) patch.eraseRequest = null;

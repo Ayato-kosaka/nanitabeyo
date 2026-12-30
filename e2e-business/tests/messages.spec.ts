@@ -15,15 +15,15 @@ async function inspect(page: Page, project: string, shot: string) {
 	await expectTidy(page);
 	await expectAccessible(page);
 }
-/** 来店前の予約を、来店の早い順に。氏名と電話番号のあるものだけ */
-const upcoming = (store: FakeStore): Reservation[] =>
+/** 来店前の予約を、来店の早い順に。氏名と電話番号のあるものだけ。`source` が "store_page" の予約にはメールアドレスがある */
+const upcoming = (store: FakeStore, source: Reservation["source"]): Reservation[] =>
 	Object.values(store.state.reservations)
 		.filter(
 			(row) =>
 				row.status === "confirmed" &&
 				row.guestName &&
 				row.guestPhoneE164 &&
-				row.source === "phone" &&
+				row.source === source &&
 				row.startMs > store.nowMs() + 10 * 60_000,
 		)
 		.sort((a, b) => a.startMs - b.startMs);
@@ -34,16 +34,10 @@ const openDetail = (page: Page, store: FakeStore, row: Reservation) =>
 
 test("予約の詳細: 通知の種類・日時・結果を表示し、未達なら宛先を修正して再送信できる", async ({ page }, info) => {
 	const store = await openStore(page);
-	const row = upcoming(store)[0]!;
+	const row = upcoming(store, "store_page")[0]!;
 	store.messages.records = [
-		record(3, row, {
-			kind: "reminder",
-			channel: "sms",
-			recipient: "+81********00",
-			status: "failed",
-			error: "unreachable",
-		}),
-		record(30, row, { kind: "confirmed", channel: "sms", recipient: "+81********00", status: "delivered" }),
+		record(3, row, { kind: "reminder", status: "bounced", error: "address_unknown" }),
+		record(30, row, { kind: "confirmed", status: "delivered" }),
 	];
 	await openDetail(page, store, row);
 	const section = sectionOf(page);
@@ -59,7 +53,7 @@ test("予約の詳細: 通知の種類・日時・結果を表示し、未達な
 
 	await section.getByRole("button", { name: "宛先を修正して再送信する" }).click();
 	const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
-	await dialog.getByLabel("携帯電話番号").fill("090-0000-0009");
+	await dialog.getByLabel("メールアドレス").fill("hanako.new@example.com");
 	await inspect(page, info.project.name, "reservation-resend");
 	await dialog.getByRole("button", { name: "再送信する" }).click();
 	await expect(dialog).toHaveCount(0);
@@ -68,8 +62,7 @@ test("予約の詳細: 通知の種類・日時・結果を表示し、未達な
 			reservationId: row.id,
 			requestId: expect.any(String),
 			kind: "reminder",
-			channel: "sms",
-			contact: { phoneE164: "+819000000009" },
+			contact: { email: "hanako.new@example.com" },
 		},
 	]);
 	// 再送信の記録が先頭に加わり、未達の案内は消える
@@ -78,9 +71,49 @@ test("予約の詳細: 通知の種類・日時・結果を表示し、未達な
 	await expect(section.getByRole("button", { name: "電話する" })).toHaveCount(0);
 });
 
+test("メールアドレスが無いお客様: 通知を送信せず、予約の詳細に電話での連絡を案内する", async ({ page }, info) => {
+	const store = await openStore(page);
+	const row = upcoming(store, "phone")[0]!;
+	expect(row.guestEmail).toBeNull();
+	const unsent = {
+		status: "skipped",
+		error: "no_contact",
+		recipient: null,
+		subject: null,
+		body: null,
+		sentMs: null,
+	} as const;
+	store.messages.records = [
+		record(3, row, { ...unsent, kind: "reminder" }),
+		record(30, row, { ...unsent, kind: "confirmed" }),
+	];
+	await openDetail(page, store, row);
+	const section = sectionOf(page);
+	await expect(section).toContainText("メールアドレスの登録がありません。お電話でご連絡ください。");
+	await expect(section.getByRole("button", { name: "電話する" })).toBeVisible();
+	await expect(section).not.toContainText("未達");
+	await expect(section).toContainText("回答なし");
+	const items = page.getByTestId("reservation-messages").getByRole("listitem");
+	await expect(items).toHaveCount(2);
+	await expect(items.first()).toContainText("未送信");
+	await inspect(page, info.project.name, "reservation-messages-no-email");
+	expect(store.messages.sent).toEqual([]);
+
+	// メールアドレスを確認できた場合は、登録して送信できる
+	await section.getByRole("button", { name: "通知を送信する" }).click();
+	const dialog = page.getByRole("dialog", { name: "通知を送信する" });
+	await dialog.getByRole("button", { name: "送信する" }).click();
+	await expect(dialog.getByText("メールアドレスの形式が正しくありません")).toBeVisible();
+	expect(store.messages.sent).toEqual([]);
+	await dialog.getByLabel("メールアドレス").fill("hanako@example.com");
+	await dialog.getByRole("button", { name: "送信する" }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(section).not.toContainText("お電話でご連絡ください");
+});
+
 test("来店前の確認: 詳細と予約の一覧に、確認済み・回答なしを表示する", async ({ page }, info) => {
 	const store = await openStore(page);
-	const [answered, waiting] = upcoming(store) as [Reservation, Reservation];
+	const [answered, waiting] = upcoming(store, "store_page") as [Reservation, Reservation];
 	const repliedMs = Date.parse(`${TODAY}T10:00:00+09:00`);
 	store.state = {
 		...store.state,
@@ -101,15 +134,14 @@ test("来店前の確認: 詳細と予約の一覧に、確認済み・回答な
 	await expect(sectionOf(page)).toContainText(/来店前の確認\s*回答なし/);
 });
 
-test("予約の登録: 登録の前に、通知の送信の有無と宛先を表示する", async ({ page }, info) => {
+test("予約の登録: 登録の前に、通知を送信しないことと、電話での連絡が必要なことを表示する", async ({ page }, info) => {
 	const store = await openStore(page);
 	await page.goto(`${store.root}/reservations/new?date=2026-12-26`);
 	const notice = page.getByTestId("booking-notice");
-	await expect(notice).toHaveText("お客様への通知: 送信しません（電話番号が未入力）");
-	await page.getByLabel("電話番号").fill("03-0000-0000");
-	await expect(notice).toHaveText("お客様への通知: 送信しません（国内の携帯電話番号ではないため）");
+	const text = "お客様への通知: 送信しません。メールアドレスの登録がないため、お電話でご連絡ください。";
+	await expect(notice).toHaveText(text);
 	await page.getByLabel("電話番号").fill("090-0000-0009");
-	await expect(notice).toContainText("お客様への通知: 090-0000-0009 への SMS を記録します");
+	await expect(notice).toHaveText(text);
 	await inspect(page, info.project.name, "reservation-new-notice");
 });
 
@@ -126,15 +158,13 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await failed.getByRole("link", { name: "予約を開く" }).click();
 	const section = sectionOf(page);
 	await expect(section).toContainText("「来店前の確認」の通知がお客様に未達です");
-	// 未達の理由は、送信方法と合うものを表示する
 	const sent = page.getByTestId("reservation-messages").getByRole("listitem").first();
 	await expect(sent).toContainText(/メール .*@example\.com/);
 	await expect(sent).toContainText("宛先が見つかりません");
 	await inspect(page, info.project.name, "demo-reservation-messages");
 	await section.getByRole("button", { name: "宛先を修正して再送信する" }).click();
 	const dialog = page.getByRole("dialog", { name: "宛先を修正して再送信する" });
-	await dialog.getByRole("radio", { name: "SMS" }).click();
-	await dialog.getByLabel("携帯電話番号").fill("090-0000-0009");
+	await dialog.getByLabel("メールアドレス").fill("hanako.new@example.com");
 	await dialog.getByRole("button", { name: "再送信する" }).click();
 	await expect(page.getByText("通知を記録しました（お試しのため、実際には送信されません）")).toBeVisible();
 	await expect(section).not.toContainText("お客様に未達です");
@@ -143,11 +173,10 @@ test("見本の台帳: 通知の結果・来店前の確認の回答・再送信
 	await page.getByRole("link", { name: /受付/ }).first().click();
 	await expect(page.getByRole("listitem").filter({ hasText: "通知の未達" })).toHaveCount(0);
 
-	await page.goto(`${DEMO}/settings/messages?by=sms`);
-	await expect(page.getByText(/^\d+字・SMS \d通/)).toBeVisible();
-	await page.getByLabel("テスト送信の宛先").fill("090-0000-0009");
+	await page.goto(`${DEMO}/settings/messages`);
+	await page.getByLabel("テスト送信の宛先").fill("hanako@example.com");
 	await page.getByRole("button", { name: "テスト送信する" }).first().click();
-	await expect(page.getByText("+819000000009への送信を記録しました")).toBeVisible();
+	await expect(page.getByText("hanako@example.comへの送信を記録しました")).toBeVisible();
 	await inspect(page, info.project.name, "demo-messages");
 	await page.getByRole("link", { name: "送信履歴" }).click();
 	await expect(page.getByRole("button", { name: /^来店前の確認/ }).first()).toBeVisible();

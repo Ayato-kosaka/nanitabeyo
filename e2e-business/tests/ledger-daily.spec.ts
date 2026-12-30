@@ -36,6 +36,9 @@ test("満席のときは順番待ちに登録し、呼び出してから卓へ�
 	await expect(row).toContainText("1番");
 	await row.getByRole("button", { name: "呼び出す" }).click();
 	await expect(row).toContainText("呼び出し済み");
+	// メールアドレスの登録が無いお客様には通知を送信しないため、電話での連絡を案内する
+	await expect(row).toContainText("メールアドレスの登録がありません。お電話でご連絡ください。");
+	await expect(row.getByRole("button", { name: "電話する" })).toBeVisible();
 	await row.getByRole("button", { name: "着席する" }).click();
 	await page
 		.getByRole("dialog", { name: /1番 見本 四郎 様の着席の登録/ })

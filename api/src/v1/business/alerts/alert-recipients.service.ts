@@ -184,7 +184,7 @@ export class AlertRecipientsService {
         'お心当たりがない場合は、このメールを破棄してください。通知は送信されません。',
       ].join('\n\n'),
     });
-    return this.sender.isPracticeTo('email', email) ? code : null;
+    return this.sender.isPracticeTo(email) ? code : null;
   }
 
   async confirm(store: StoreContext, id: string, code: string): Promise<void> {

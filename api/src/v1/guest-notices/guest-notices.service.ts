@@ -91,7 +91,7 @@ export class GuestNoticesService implements OnModuleInit {
       : await this.ofReservation(payload);
     if (!notice) return;
     const { userId, facts, targetId } = notice;
-    // 匿名の利用者には行が無い。端末の登録も «お知らせ» も使えないので、メールと SMS だけになる
+    // 匿名の利用者には行が無い。端末の登録も «お知らせ» も使えないので、メールだけになる
     const user = await this.transaction.db.users.findUnique({
       where: { id: userId },
       select: { preferred_locale: true, deleted_at: true },

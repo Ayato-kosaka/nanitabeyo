@@ -29,7 +29,7 @@ export const manageMessages = defineMessages(
 		request: "お店へのご要望",
 
 		keepTitle: "予約の確認ページ",
-		keepLink: "メールや SMS の通知を受信できない場合も、この URL から予約の確認・変更・キャンセルができます。",
+		keepLink: "メールの通知を受信できない場合も、この URL から予約の確認・変更・キャンセルができます。",
 		copyLink: "コピーする",
 		copied: "コピーしました",
 		copyFailed: "コピーできませんでした。選択した URL をコピーしてください",
@@ -119,8 +119,7 @@ export const manageMessages = defineMessages(
 		request: "Requests",
 
 		keepTitle: "Your booking page",
-		keepLink:
-			"Even if you don't receive an email or text message, you can view, change or cancel your booking at this address.",
+		keepLink: "Even if you don't receive an email, you can view, change or cancel your booking at this address.",
 		copyLink: "Copy",
 		copied: "Copied",
 		copyFailed: "Couldn't copy. Please copy the selected address",
@@ -211,7 +210,7 @@ export const manageMessages = defineMessages(
 			request: "給餐廳的需求",
 
 			keepTitle: "訂位確認頁面",
-			keepLink: "即使未收到電子郵件或簡訊通知，也可透過此網址查看、變更或取消訂位。",
+			keepLink: "即使未收到電子郵件通知，也可透過此網址查看、變更或取消訂位。",
 			copyLink: "複製",
 			copied: "已複製",
 			copyFailed: "無法複製，請自行複製已選取的網址",
@@ -301,7 +300,7 @@ export const manageMessages = defineMessages(
 			request: "给餐厅的要求",
 
 			keepTitle: "预订确认页面",
-			keepLink: "即使未收到电子邮件或短信通知，也可通过此网址查看、更改或取消预订。",
+			keepLink: "即使未收到电子邮件通知，也可通过此网址查看、更改或取消预订。",
 			copyLink: "复制",
 			copied: "已复制",
 			copyFailed: "无法复制，请自行复制已选中的网址",
@@ -391,7 +390,7 @@ export const manageMessages = defineMessages(
 			request: "매장에 전할 말",
 
 			keepTitle: "예약 확인 페이지",
-			keepLink: "이메일이나 문자 알림을 받지 못한 경우에도 이 주소에서 예약을 확인·변경·취소할 수 있습니다.",
+			keepLink: "이메일 알림을 받지 못한 경우에도 이 주소에서 예약을 확인·변경·취소할 수 있습니다.",
 			copyLink: "복사",
 			copied: "복사했습니다",
 			copyFailed: "복사하지 못했습니다. 선택된 주소를 직접 복사해 주세요",

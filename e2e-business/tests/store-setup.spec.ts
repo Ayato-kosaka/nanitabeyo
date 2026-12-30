@@ -20,7 +20,7 @@ const SCREENS: readonly { name: string; path: string; see: Partial<Record<State,
 	{
 		name: "shop-verify",
 		path: `${store}/verify`,
-		see: { full: "本人確認は完了しています", bare: "電話を受ける", ...REST },
+		see: { full: "本人確認は完了しています", bare: "営業許可証などの書類を提出する", ...REST },
 	},
 	{ name: "settings", path: `${store}/settings`, see: { full: "受付人数・受付締切・滞在時間・確定方法" } },
 	{ name: "reception", path: `${store}/settings/reception`, see: { full: "予約の確定", bare: "予約の確定", ...REST } },

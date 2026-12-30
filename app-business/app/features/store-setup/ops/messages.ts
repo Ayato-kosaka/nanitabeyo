@@ -25,6 +25,7 @@ export const opsMessages = defineMessages({
 	restaurant: "店舗ページ",
 	noRestaurant: "未作成（新しい店舗の申請）",
 	method: "確認方法",
+	methodPast: "現在は提供していない方法",
 	previous: "過去の申請",
 	times: "{n}回",
 	openDocument: "書類を開く",

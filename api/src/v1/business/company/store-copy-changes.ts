@@ -193,8 +193,7 @@ const LANGUAGES: Readonly<Record<string, string>> = {
   ko: '韓国語',
   zh: '中国語',
 };
-const keyOf = (row: TemplateRow) =>
-  `${row.kind}:${row.channel}:${row.language}`;
+const keyOf = (row: TemplateRow) => `${row.kind}:${row.language}`;
 
 export function messageChanges(
   source: Messages,
@@ -218,7 +217,7 @@ export function messageChanges(
         next?.is_enabled === current?.is_enabled;
       return {
         part: 'messages',
-        label: `${KINDS[row.kind] ?? row.kind}（${row.channel === 'sms' ? 'SMS' : 'メール'}・${LANGUAGES[row.language] ?? row.language}）`,
+        label: `${KINDS[row.kind] ?? row.kind}（メール・${LANGUAGES[row.language] ?? row.language}）`,
         kind: isSame ? 'same' : 'replace',
         before: text(current),
         after: text(next),

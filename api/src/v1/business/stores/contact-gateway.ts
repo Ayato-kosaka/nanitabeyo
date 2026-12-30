@@ -1,19 +1,20 @@
 import { Injectable } from '@nestjs/common';
 
 /**
- * #2194 店へ番号を届ける、ただ 1 つの差し替え箇所（自動音声の電話・SMS）。
+ * #2194 店舗の電話に自動音声で確認コードを伝える、ただ 1 つの差し替え箇所。
  *
- * 【設計】電話と SMS の送り先がまだ決まっていないので、送らずに `isMock` と答える。
- * 画面は «お試し» と番号を出して先へ進めるが、番号が合っても «本当にその店の電話に出た» 証拠には
- * ならない。だから本番では、模擬のうちは運営が確かめる（`VerificationService.confirmCode`）。
- * 送り先が決まったら、このクラスの中だけを替えて `isMock` を false にする。
+ * #2267 【設計】発信する送信サービスの設定が無いため、`isReady` を false とし、電話による本人確認を画面と API の
+ * 両方に出さない。選んでも電話がかからず、店舗が確認を完了できないためである。
+ * 送信サービスを設定するときは、このクラスの中だけを替えて `isReady` を true、`isMock` を false にする。
+ * `isMock` の間は、コードを画面に表示して手順を確認できる。ただし、店舗の電話に出た証拠にはならないため、
+ * 本番では運営が確認する（`VerificationService.confirmCode`）。
  */
 @Injectable()
 export class ContactGateway {
+  /** 電話による本人確認を提供できる */
+  readonly isReady: boolean = false;
   readonly isMock: boolean = true;
 
   /** 店の電話に自動でかけ、6 桁を 2 回読み上げる */
   async callCode(_phone: string, _code: string): Promise<void> {}
-
-  async textCode(_phone: string, _code: string): Promise<void> {}
 }

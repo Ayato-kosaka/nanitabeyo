@@ -36,8 +36,9 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 		if (state.serviceDate < addDays(today, -7)) continue;
 		for (const r of Object.values(state.reservations)) {
 			if (!isBookedOnWeb(r) || r.serviceDate !== state.serviceDate) continue;
-			const channel = r.guestEmail ? "email" : r.guestPhoneE164 ? "sms" : null;
-			if (!channel) continue;
+			// メールアドレスの登録が無いお客様には、自動の通知を送信しない
+			if (!r.guestEmail) continue;
+			const email = r.guestEmail;
 			const send = (kind: MessageKind, sentMs: number) => {
 				if (sentMs > nowMs) return;
 				const language = (["ja", "en"].includes(r.guestLanguage) ? r.guestLanguage : "en") as MessageLanguage;
@@ -56,7 +57,7 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 					},
 					language,
 				);
-				const { subject, body } = renderMessage({ kind, channel, language }, vars);
+				const { subject, body } = renderMessage({ kind, language }, vars);
 				const id = seedId(`message:${kind}:${r.id}`);
 				const isLost = kind === "changed";
 				messages.push({
@@ -64,9 +65,9 @@ export async function writeMessages(tx: Tx, shop: Shop, { nowMs, today, days, ph
 					store_id: shop.storeId,
 					reservation_id: r.id,
 					kind,
-					channel,
+					channel: "email",
 					language,
-					recipient_masked: maskRecipient(channel, (channel === "email" ? r.guestEmail : r.guestPhoneE164)!),
+					recipient_masked: maskRecipient(email),
 					subject,
 					body,
 					dedupe_key: `seed:${id}`,

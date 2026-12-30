@@ -7,7 +7,7 @@ import { toServiceTime } from "./serviceDate";
  * 【設計】
  * - API（プッシュ）と app-expo（一覧）が同じ文を出すため、locales/*.json ではなくここに置く
  * - お名前・電話番号・ご要望を入れない。端末のロック画面に出て、配信の会社も通る
- * - 言語はアプリの画面の 8 言語。メールと SMS の文（messaging/）は店が書き換えられるので分けてある
+ * - 言語はアプリの画面の 8 言語。メールの文（messaging/）は店が書き換えられるので分けてある
  */
 export const NOTICE_LANGUAGES = ["ja", "en", "es", "fr", "ko", "zh", "hi", "ar"] as const;
 export type NoticeLanguage = (typeof NOTICE_LANGUAGES)[number];

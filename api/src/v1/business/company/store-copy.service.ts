@@ -8,6 +8,7 @@ import type {
   storeCopyPreviewInput,
 } from '@shared/contracts/company';
 import type { StoreHours, StoreReception } from '@shared/contracts/stores';
+import type { MessageChannel } from '@shared/domain/messaging';
 import type { z } from 'zod';
 import {
   type ActorContext,
@@ -42,6 +43,9 @@ type Snapshot = {
   menus: { id: string; name: string; updated_at: Date }[];
 };
 const MAX_NAME = 100;
+
+/** 送信に使う文だけを写す。過去に登録された、ほかの経路の文は、写さず、消さない */
+const MESSAGE_CHANNEL: MessageChannel = 'email';
 
 /**
  * #2194 同じ会社の別の店舗へ、設定・コース・料理をコピーする。
@@ -189,7 +193,7 @@ export class StoreCopyService {
     await this.transaction.run(async (tx) => {
       const { templates, settings } = await readMessages(tx, from.storeId);
       await tx.message_templates.deleteMany({
-        where: { store_id: to.storeId },
+        where: { store_id: to.storeId, channel: MESSAGE_CHANNEL },
       });
       await tx.message_templates.createMany({
         data: templates.map((row) => ({ ...row, store_id: to.storeId })),
@@ -470,8 +474,8 @@ const mapped = (ids: readonly string[], names: Map<string, string>) =>
 async function readMessages(tx: Tx, storeId: string) {
   const [templates, settings] = await Promise.all([
     tx.message_templates.findMany({
-      where: { store_id: storeId },
-      orderBy: [{ kind: 'asc' }, { channel: 'asc' }, { language: 'asc' }],
+      where: { store_id: storeId, channel: MESSAGE_CHANNEL },
+      orderBy: [{ kind: 'asc' }, { language: 'asc' }],
       select: {
         kind: true,
         channel: true,

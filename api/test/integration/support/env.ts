@@ -47,10 +47,6 @@ const FIXED: Readonly<Record<string, string>> = {
   RESEND_API_KEY: '',
   MESSAGE_EMAIL_FROM: '',
   RESEND_WEBHOOK_SECRET: '',
-  SMS_VONAGE_APPLICATION_ID: '',
-  SMS_VONAGE_PRIVATE_KEY_BASE64: '',
-  SMS_VONAGE_FROM: '',
-  SMS_VONAGE_SIGNATURE_SECRET: '',
   MESSAGE_ALLOWED_RECIPIENTS: '',
   GUEST_LINK_BASE_URL: '',
   // 外へは 1 つも出さない。使われたら必ず失敗する値にしておく

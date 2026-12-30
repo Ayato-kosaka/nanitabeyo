@@ -17,6 +17,7 @@ import {
   chooseChannel,
   defaultText,
   maskRecipient,
+  type MessageChannel,
   type MessageKind,
   messageVars,
   renderMessage,
@@ -48,6 +49,7 @@ import { toSummary } from './message-record';
 import { MessageSender, sendForScreen } from './message-sender';
 
 const HOUR = 3_600_000;
+const CHANNEL: MessageChannel = 'email';
 /** 1 店舗が 1 日にテスト送信できる数。店舗名の差出人で、任意の宛先へ大量に送信されることを防ぐ */
 const MAX_TESTS_PER_DAY = 30;
 const TEST_SENT = 'message_template.test_sent';
@@ -70,8 +72,9 @@ export class MessagesService {
     const { db } = this.transaction;
     const [templates, settings, store] = await Promise.all([
       db.message_templates.findMany({
-        where: { store_id: storeId, body: { not: null } },
-        orderBy: [{ kind: 'asc' }, { channel: 'asc' }, { language: 'asc' }],
+        // 過去に登録された、ほかの経路の文は返さない
+        where: { store_id: storeId, channel: CHANNEL, body: { not: null } },
+        orderBy: [{ kind: 'asc' }, { language: 'asc' }],
       }),
       db.store_settings.findUniqueOrThrow({
         where: { store_id: storeId },
@@ -96,7 +99,6 @@ export class MessagesService {
       replyToEmail: settings.reply_to_email,
       store: { name: store.name, phone: store.phone, address: store.address },
       isPractice: this.sender.isPractice,
-      practiceChannels: this.sender.practiceChannels,
       sampleUrl: hasLinkBase() ? sampleLink() : null,
     };
   }
@@ -105,14 +107,13 @@ export class MessagesService {
   async saveTemplate(
     store: StoreContext,
     key: TemplateKey,
-    { subject, body }: SaveTemplateInput,
+    text: SaveTemplateInput,
   ): Promise<void> {
-    const text = { subject: key.channel === 'email' ? subject : null, body };
-    const problems = checkText(key.kind, key.channel, text);
+    const problems = checkText(key.kind, text);
     if (problems.length > 0) {
       throw unprocessable('MESSAGE_TEXT_INVALID', undefined, { problems });
     }
-    const standard = defaultText(key.kind, key.channel, key.language);
+    const standard = defaultText(key.kind, key.language);
     if (standard.subject === text.subject && standard.body === text.body) {
       return this.resetTemplate(store, key);
     }
@@ -167,27 +168,22 @@ export class MessagesService {
    * 見本の予約の内容で 1 通送信する。
    *
    * 【設計】宛先を指定できるため、店舗名を使った迷惑な送信に悪用されないよう、1 日の回数を DB で数え、だれが
-   * どの経路で送信したかを操作の履歴に残す。メールは、件名でテスト送信であることが分かるようにする
-   * （SMS は、通数が実際の通知と変わらないよう、文を加えない）
+   * どの文を送信したかを操作の履歴に残す。件名で、テスト送信であることが分かるようにする
    */
   async sendTest(
     store: StoreContext,
     to: string,
-    input: TestMessageInput,
+    { kind, language, subject, body }: TestMessageInput,
   ): Promise<TestMessageResult> {
-    const { kind, channel, language } = input;
-    const custom = {
-      subject: channel === 'email' ? input.subject : null,
-      body: input.body,
-    };
-    const problems = checkText(kind, channel, custom);
+    const custom = { subject, body };
+    const problems = checkText(kind, custom);
     if (problems.length > 0) {
       throw unprocessable('MESSAGE_TEXT_INVALID', undefined, { problems });
     }
     const info = await this.composer.readStore(store.storeId);
     const startMs = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR;
     const text = renderMessage(
-      { kind, channel, language },
+      { kind, language },
       messageVars(
         {
           guestName: null,
@@ -203,31 +199,27 @@ export class MessagesService {
           deadlineMs: startMs - HOUR,
         },
         language,
-        channel,
       ),
       custom,
     );
     const id = randomUUID();
-    await this.countTest(store, { id, channel, language, kind, to });
+    await this.countTest(store, { id, channel: CHANNEL, language, kind, to });
     await sendForScreen(this.sender, {
       id,
       storeId: store.storeId,
-      channel,
+      channel: CHANNEL,
       to,
       fromName: info.name,
       replyTo: info.replyTo,
       subject: text.subject && `【テスト送信】${text.subject}`,
       body: text.body,
     });
-    return { to, isPractice: this.sender.isPracticeTo(channel, to) };
+    return { to, isPractice: this.sender.isPracticeTo(to) };
   }
 
   private async countTest(
     store: StoreContext,
-    test: Pick<TestMessageInput, 'channel' | 'language' | 'kind'> & {
-      id: string;
-      to: string;
-    },
+    test: TemplateKey & { id: string; to: string },
   ): Promise<void> {
     await this.transaction.run(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('message-test:' || ${store.storeId}, 0))`;
@@ -244,7 +236,7 @@ export class MessagesService {
       const { to, ...detail } = test;
       await this.record(tx, store, TEST_SENT, {
         ...detail,
-        to: maskRecipient(test.channel, to),
+        to: maskRecipient(to),
       });
     });
   }
@@ -287,7 +279,6 @@ export class MessagesService {
           language: row.language as MessageRecord['language'],
           subject: row.subject,
           body: canReadContact ? row.body : null,
-          segments: row.segments,
           reservation: target
             ? {
                 id: target.id,
@@ -333,7 +324,7 @@ export class MessagesService {
     if (isQueued) this.dispatcher.kick();
   }
 
-  /** 送信する種類・宛先・経路を決める。送信できない場合は理由を返す */
+  /** 送信する種類と宛先を決める。送信できない場合は理由を返す */
   private planOf(
     { storeId }: StoreContext,
     row: Contents | null,
@@ -347,19 +338,11 @@ export class MessagesService {
         ? canRemind && 'reminder'
         : stateKindOf(row, null);
     if (!kind || isPast) throw unprocessable('MESSAGE_NOT_SENDABLE');
-    const contact = {
-      email: row.guest_email,
-      phoneE164: row.guest_phone_e164,
-    };
-    const target = chooseChannel(contact, input.channel);
-    // 指定した経路の宛先が無い場合に、別の経路へ送信しない
-    if (!target || (input.channel && target.channel !== input.channel)) {
-      throw unprocessable('MESSAGE_NO_CONTACT');
-    }
+    const contact = { email: row.guest_email };
+    if (!chooseChannel(contact)) throw unprocessable('MESSAGE_NO_CONTACT');
     return {
       kind,
       contact,
-      channel: input.channel,
       language: row.guest_language,
       dedupeKey: `manual:${input.requestId}:${digestOf(row)}`,
     } as const;

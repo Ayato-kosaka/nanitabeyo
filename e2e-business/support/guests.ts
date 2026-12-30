@@ -77,7 +77,7 @@ const CARDS: readonly GuestCard[] = [
 const detailOf = (kind: GuestKind): GuestDetail => ({
 	...(kind === "many" ? REGULAR : card(1, { name: "鈴木 花", autoTags: ["first"] })),
 	lockNo: 1,
-	contact: { phoneLast4: "4001", emailMasked: kind === "many" ? "y***@example.com" : null, isTextable: true },
+	contact: { phoneLast4: "4001", emailMasked: kind === "many" ? "y***@example.com" : null },
 	birthday: kind === "many" ? "1984-01-08" : null,
 	preferences: kind === "many" ? "窓側の席。日本酒は辛口。最初のお茶は冷たいもの" : null,
 	note: kind === "many" ? "お会計は席で。領収書はいつも必要。\nお子さま用の椅子を 1 つ用意する" : null,

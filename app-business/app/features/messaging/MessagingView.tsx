@@ -40,9 +40,11 @@ export function MessagingView() {
 			}>
 			{settings ? (
 				<>
-					{settings.practiceChannels.length > 0 && (
+					{settings.isPractice && (
 						<div className="pb-5">
-							<PracticeNotice settings={settings} />
+							<Notice tone="warn" title={t("practiceTitle")}>
+								<p>{t("practiceBody")}</p>
+							</Notice>
 						</div>
 					)}
 					{tab === "texts" ? (
@@ -61,23 +63,5 @@ export function MessagingView() {
 				<SkeletonRows />
 			)}
 		</Page>
-	);
-}
-
-/** 実際には送信しない経路を知らせる。片方だけのときは、その経路の名前を書く */
-function PracticeNotice({ settings: { isPractice, practiceChannels } }: { settings: MessageSettings }) {
-	const t = useT(messagingMessages);
-	const [only] = practiceChannels;
-	if (isPractice || !only) {
-		return (
-			<Notice tone="warn" title={t("practiceTitle")}>
-				<p>{t("practiceBody")}</p>
-			</Notice>
-		);
-	}
-	return (
-		<Notice tone="warn" title={t("practiceOneTitle", { channel: t(only) })}>
-			<p>{t("practiceOneBody", { channel: t(only) })}</p>
-		</Notice>
 	);
 }

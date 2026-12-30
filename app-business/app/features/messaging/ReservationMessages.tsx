@@ -9,20 +9,15 @@ import { useToday } from "../../offline";
 import { Button, DemoBadge, ErrorState, Facts, Notice, Section, SkeletonRows } from "../../ui";
 import { useRead } from "../guests/request";
 import { deliveryMessages, messageKindMessages } from "./messages";
-import { isNotDelivered, MessageResult } from "./MessageStatus";
-import { isResendable, isSendable, nextStepOf } from "./resendable";
+import { channelKeyOf, isNotDelivered, MessageResult } from "./MessageStatus";
+import { isResendable, isSendable, isWithoutEmail, nextStepOf, NONE_OF } from "./resendable";
 import { ResendDialog } from "./ResendDialog";
 
 /** 送信から数分以内に結果が届く。画面を開いたまま待てるように読み直す */
 const REFETCH_MS = 30_000;
 const SHOWN = 4;
-/** 通知をサイトや取り込み元が行う入口（API の isOurGuest と同じ区分） */
-const NONE_OF: Partial<Record<Reservation["source"], "noneMedia" | "noneImport">> = {
-	site_controller: "noneMedia",
-	import: "noneImport",
-};
 
-/** 予約 1 件の通知。最後の 1 通が未達なら、必要な対応を先に表示する */
+/** 予約 1 件の通知。メールアドレスの登録が無い予約と、最後の 1 通が未達の予約では、必要な対応を先に表示する */
 export function ReservationMessages({ row, nowMs }: { row: Reservation; nowMs: number }) {
 	const t = useT(deliveryMessages);
 	const kind = useT(messageKindMessages);
@@ -35,8 +30,11 @@ export function ReservationMessages({ row, nowMs }: { row: Reservation; nowMs: n
 	});
 	const items = query.data?.items ?? [];
 	const [last] = items;
-	const canSend = can("reservation:write") && isSendable(row, nowMs);
-	const failed = last && isNotDelivered(last) ? last : null;
+	const canReadContact = can("guest:read_contact");
+	const isCallNeeded = query.data !== undefined && isWithoutEmail(row, last ?? null, canReadContact);
+	// メールアドレスが無い予約に送信できるのは、メールアドレスを登録できる人だけ
+	const canSend = can("reservation:write") && isSendable(row, nowMs) && (!isCallNeeded || canReadContact);
+	const failed = last && !isCallNeeded && isNotDelivered(last) ? last : null;
 	const canFix = canSend && (!failed || isResendable(failed.kind));
 	// 店頭で受け付けたお客様には、送信するものが無い
 	if (row.source === "walk_in" && items.length === 0) return null;
@@ -46,8 +44,13 @@ export function ReservationMessages({ row, nowMs }: { row: Reservation; nowMs: n
 			aside={
 				query.data &&
 				!failed &&
-				canFix && <Button onClick={() => setIsSending(true)}>{t(last ? "resend" : "send")}</Button>
+				canFix && <Button onClick={() => setIsSending(true)}>{t(last && !isCallNeeded ? "resend" : "send")}</Button>
 			}>
+			{isCallNeeded && row.startMs > nowMs && (
+				<Notice action={row.guestPhoneE164 && <CallButton phone={row.guestPhoneE164} />}>
+					<p>{t(canReadContact && !row.guestPhoneE164 ? "noEmailNoPhone" : "noEmail")}</p>
+				</Notice>
+			)}
 			{failed && row.startMs > nowMs && (
 				<FailedNotice
 					what={kind(failed.kind)}
@@ -94,7 +97,8 @@ function Confirmation({ row, reminder }: { row: Reservation; reminder: MessageRe
 			? t("confirmedAt", { at: at(row.guestConfirmedMs) })
 			: !reminder
 				? t("notSentYet")
-				: t(isNotDelivered(reminder) ? "unansweredFailed" : "unanswered");
+				: // メールアドレスの登録が無い場合は、送信していないため、未達とは表示しない
+					t(isNotDelivered(reminder) && reminder.error !== "no_contact" ? "unansweredFailed" : "unanswered");
 	return <Facts items={[{ label: t("confirmation"), value: <span className="font-bold">{value}</span> }]} />;
 }
 
@@ -106,16 +110,21 @@ function FailedNotice({ what, phone, onFix }: { what: string; phone: string | nu
 			title={t("failedTitle", { what })}
 			action={
 				<div className="flex flex-wrap gap-2">
-					{phone && (
-						<Button icon={<Phone aria-hidden className="size-5" />} onClick={() => location.assign(`tel:${phone}`)}>
-							{t("call")}
-						</Button>
-					)}
+					{phone && <CallButton phone={phone} />}
 					{onFix && <Button onClick={onFix}>{t("fix")}</Button>}
 				</div>
 			}>
 			<p>{t(nextStepOf(Boolean(phone), onFix !== null))}</p>
 		</Notice>
+	);
+}
+
+function CallButton({ phone }: { phone: string }) {
+	const t = useT(deliveryMessages);
+	return (
+		<Button icon={<Phone aria-hidden className="size-5" />} onClick={() => location.assign(`tel:${phone}`)}>
+			{t("call")}
+		</Button>
 	);
 }
 
@@ -130,7 +139,7 @@ function Item({ item }: { item: MessageRecord }) {
 				<span className="text-note text-ink-3">{at(item.sentMs ?? item.createdMs)}</span>
 			</div>
 			<p className="text-note text-ink-2 [overflow-wrap:anywhere]">
-				{t(item.channel)} {item.recipient ?? t("noRecipient")}
+				{t(channelKeyOf(item))} {item.recipient ?? t("noRecipient")}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<MessageResult message={item} />

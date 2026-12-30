@@ -8,20 +8,17 @@ export const verifyMessages = defineMessages(
 		verifiedBody: "{date}に確認しました。店舗ページの公開とネット予約が利用できます。",
 		waitNote: "確認を待つ間も、ほかの設定を進められます。",
 		choose: "確認方法を選択してください",
-		// 電話・SMS
+		// 電話
 		callTo: "末尾 {tail} の番号に電話します",
-		textTo: "末尾 {tail} の番号に送信します",
 		callStart: "確認の電話を受ける",
-		textStart: "SMS を送信する",
 		left: "本日はあと{n}回",
-		codeTitleCall: "電話でお伝えした6桁の確認コードを入力してください",
-		codeTitleText: "SMS で送信した6桁の確認コードを入力してください",
+		codeTitle: "電話でお伝えした6桁の確認コードを入力してください",
 		code: "6桁の確認コード",
 		codeUntil: "{time} まで有効・あと{n}回入力できます",
 		confirm: "確認する",
 		resend: "確認コードを再発行する",
 		codeExpired: "この確認コードは無効になりました。再発行するか、ほかの方法を選択してください。",
-		mockTitle: "テスト: 実際の電話や SMS は送信されません",
+		mockTitle: "テスト: 実際の電話は発信されません",
 		mockBody: "確認コードは {code} です。入力すると次へ進みます。",
 		otherMethods: "ほかの方法を選択する",
 		wrongCode: "確認コードが正しくありません",
@@ -58,7 +55,8 @@ export const verifyMessages = defineMessages(
 		disputeSent: "{date}に書類を受け付けました。運営が確認し、結果をこの画面に表示します。",
 		disputeKept: "登録者の変更は認められませんでした。追加の書類がある場合は、下から提出してください。",
 		newPending: "「{name}」を新しい店舗として登録する申請を、運営が確認しています",
-		newPendingBody: "確認が完了すると、店舗のページが作成されます。書類を先に提出していただくと、確認の期間を短縮できます。",
+		newPendingBody:
+			"確認が完了すると、店舗のページが作成されます。書類を先に提出していただくと、確認の期間を短縮できます。",
 		newRejected: "新しい店舗の申請は承認されませんでした",
 		noRestaurant: "練習用の店舗のため、本人確認は不要です。",
 	},
@@ -68,8 +66,7 @@ type Reason = NonNullable<VerificationState["methods"][number]["reason"]>;
 export const methodReasonMessages = defineMessages<Reason>({
 	no_restaurant: "新しい店舗の申請が承認されると利用できます",
 	no_phone: "登録されている店舗の電話番号がありません",
-	not_mobile: "店舗の電話が固定電話のため利用できません",
-	is_mobile: "店舗の電話が携帯電話のため、SMS をご利用ください",
+	is_mobile: "店舗の電話が携帯電話のため利用できません",
 	no_website: "登録されている公式サイトがありません",
 	limit_reached: "本日の上限に達しました。翌日以降に利用できます",
 });

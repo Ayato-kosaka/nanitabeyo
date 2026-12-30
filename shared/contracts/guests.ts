@@ -89,7 +89,7 @@ export type GuestMatch = GuestCard & {
 };
 export type GuestLookup = { items: readonly GuestMatch[] };
 
-export type MaskedContact = { phoneLast4: string | null; emailMasked: string | null; isTextable: boolean };
+export type MaskedContact = { phoneLast4: string | null; emailMasked: string | null };
 export type GuestDuplicate = GuestCard & { reason: "phone" | "email" | "name" };
 
 /**

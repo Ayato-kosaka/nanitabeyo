@@ -87,7 +87,7 @@ function readPhone(reader: RowReader, options: PhoneOptions, remarks: string[]):
 		}
 		for (const phone of parsed.phones) if (!found.some(({ e164 }) => e164 === phone.e164)) found.push(phone);
 	}
-	// SMS の届く番号を主にする。同じ種類なら、元のファイルで先に書いてある方
+	// 携帯電話の番号を主にする。同じ種類なら、元のファイルで先に書いてある方
 	found.sort((a, b) => Number(b.isMobile) - Number(a.isMobile));
 	if (found.length > 1) {
 		const others = found.slice(1).map(({ e164 }) => e164.replace(/^\+81/, "0"));

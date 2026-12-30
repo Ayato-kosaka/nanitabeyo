@@ -105,7 +105,7 @@ function peopleOf({ state, today, nowMs }: DemoRequest): Person[] {
 			isVip: false,
 			isBlocked: false,
 			lockNo: 0,
-			contact: { phoneLast4: row.guestPhoneE164?.slice(-4) ?? null, emailMasked: null, isTextable: true },
+			contact: { phoneLast4: row.guestPhoneE164?.slice(-4) ?? null, emailMasked: null },
 			birthday: null,
 			preferences,
 			note,

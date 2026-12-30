@@ -155,25 +155,41 @@ describe('予約の動きを客に知らせる', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('客の言語で届き、店が直した文を使う。メールが無ければ携帯へ', async () => {
-    const saved = await store.manager.call<MessageSettings>(
+  it('客の言語で届き、店が直した文を使う。過去に登録された、ほかの経路の文は使わない', async () => {
+    const text = { body: 'Text {日時}! {確認ページ}' };
+    const old = { kind: 'confirmed', channel: 'sms', language: 'en' };
+    await api.db.message_templates.create({
+      data: { store_id: store.storeId, ...old, ...text },
+    });
+    const refused = await store.manager.call(
       'put',
       store.path('/messages/templates/confirmed/sms/en'),
-      { body: 'See you {日時}! {確認ページ}' },
+      text,
     );
-    expect(saved.data.templates).toMatchObject([{ kind: 'confirmed' }]);
+    expect(refused.status).toBe(400);
+    const saved = await store.manager.call<MessageSettings>(
+      'put',
+      store.path('/messages/templates/confirmed/email/en'),
+      { subject: 'See you soon', body: 'See you {日時}! {確認ページ}' },
+    );
+    expect(saved.data.templates).toMatchObject([
+      { kind: 'confirmed', channel: 'email', language: 'en' },
+    ]);
     await book({
       details: {
         guestName: 'Sam',
+        guestEmail: 'sam@example.com',
         guestPhoneE164: '+819011112222',
         guestLanguage: 'en-US',
       },
     });
     await settle();
     expect(mails()).toMatchObject([
-      { channel: 'sms', to: '+819011112222', subject: null },
+      { channel: 'email', to: 'sam@example.com', subject: 'See you soon' },
     ]);
-    expect(mails()[0].body).toMatch(/^See you \w{3} \d+ 18:00! https?:/);
+    expect(mails()[0].body).toMatch(
+      /^See you \w{3}, \w{3} \d+, 18:00! https?:/,
+    );
   });
 
   it('届かないときは送り直し、だめなら受信箱で «電話してください» と知らせる', async () => {
@@ -244,12 +260,12 @@ describe('予約の動きを客に知らせる', () => {
     expect(await notices(arrived.id)).toEqual([]);
   });
 
-  it('空いた席を知らせる。固定電話だけの客は受信箱へ', async () => {
-    const [mobile, landline] = [randomUUID(), randomUUID()];
-    for (const [id, guestPhoneE164] of [
-      [mobile, '+819011113333'],
-      [landline, '+81300000000'],
-    ]) {
+  it('空いた席を知らせる。メールアドレスの登録が無い客は受信箱へ', async () => {
+    const [withEmail, byPhone] = [randomUUID(), randomUUID()];
+    for (const [id, guestEmail] of [
+      [withEmail, 'waiting@example.com'],
+      [byPhone, undefined],
+    ] as const) {
       await submit({
         type: 'waitlist.add',
         entry: {
@@ -257,7 +273,8 @@ describe('予約の動きを客に知らせる', () => {
           kind: 'cancellation',
           partySize: 2,
           guestName: '待つ人',
-          guestPhoneE164,
+          guestPhoneE164: '+819011113333',
+          guestEmail,
           desiredFromMs: store.at(18),
           desiredToMs: store.at(20),
         },
@@ -266,14 +283,14 @@ describe('予約の動きを客に知らせる', () => {
     }
     await settle();
     expect(mails()).toHaveLength(1);
-    expect(mails()[0].body).toContain(`/m/${guestLinkCode('w', mobile)}`);
+    expect(mails()[0].body).toContain(`/m/${guestLinkCode('w', withEmail)}`);
     const inbox = Object.values((await store.readLedger()).inbox);
     expect(inbox).toContainEqual(
       expect.objectContaining({
         kind: 'delivery_failed',
         payload: expect.objectContaining({
           reason: 'no_contact',
-          waitlistIds: [landline],
+          waitlistIds: [byPhone],
         }),
       }),
     );
@@ -444,7 +461,7 @@ describe('文の編集と、送った記録', () => {
         { code: 'missing', placeholder: 'url' },
       ],
     });
-    const standard = defaultText('confirmed', 'email', 'ja');
+    const standard = defaultText('confirmed', 'ja');
     const changed = await put('confirmed/email/ja', {
       ...standard,
       subject: 'お待ちしています',
@@ -456,7 +473,7 @@ describe('文の編集と、送った記録', () => {
   });
 
   it('文を直せるのは店長から。自分のメールへ見本を送れる', async () => {
-    const standard = defaultText('reminder', 'email', 'ja');
+    const standard = defaultText('reminder', 'ja');
     const refused = await put('reminder/email/ja', standard, store.staff.call);
     expect(refused.status).toBe(403);
     const test = await store.manager.call(

@@ -169,7 +169,7 @@ export async function redirectCall(
 }
 
 /** API の認証に使う JWT。有効なのは 1 分間 */
-export function accessTokenOf({
+function accessTokenOf({
   applicationId,
   privateKeyPem,
 }: VonageAccount): string {

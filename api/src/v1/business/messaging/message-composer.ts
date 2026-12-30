@@ -34,7 +34,7 @@ export type MessageStore = {
   timeZone: string;
   replyTo: string | null;
 };
-export type Contact = { email: string | null; phoneE164: string | null };
+export type Contact = { email: string | null };
 /** 送る中身。店の名前や時刻は «送るとき» の値を使う（積んだ後に直した内容が届くように） */
 export type MessageSubject = {
   store: MessageStore;
@@ -113,7 +113,7 @@ export class MessageComposer {
     const startMs = row.start_at.getTime();
     return {
       store,
-      contact: { email: row.guest_email, phoneE164: row.guest_phone_e164 },
+      contact: { email: row.guest_email },
       language: messageLanguageOf(row.guest_language),
       token,
       status: row.status,
@@ -178,7 +178,7 @@ export class MessageComposer {
     const startMs = row.desired_from?.getTime() ?? null;
     return {
       store,
-      contact: { email: row.guest_email, phoneE164: row.guest_phone_e164 },
+      contact: { email: row.guest_email },
       language: messageLanguageOf(row.guest_language),
       token,
       status: row.status,
@@ -199,7 +199,6 @@ export class MessageComposer {
   async render(
     subject: MessageSubject,
     kind: MessageKind,
-    channel: MessageChannel,
   ): Promise<MessageText> {
     const { language, facts, store } = subject;
     const custom = await this.transaction.db.message_templates.findUnique({
@@ -207,21 +206,21 @@ export class MessageComposer {
         store_id_kind_channel_language: {
           store_id: store.storeId,
           kind,
-          channel,
+          channel: 'email' satisfies MessageChannel,
           language,
         },
       },
       select: { subject: true, body: true },
     });
     return renderMessage(
-      { kind, channel, language },
-      messageVars(facts, language, channel),
+      { kind, language },
+      messageVars(facts, language),
       custom && { subject: custom.subject, body: custom.body ?? undefined },
     );
   }
 
   /**
-   * 通知の URL に使う値を返す。SMS を 1 通に収めるため、メールも含めて短い形にそろえる。
+   * 通知の URL に使う、短い形の値を返す。
    * 電話で受けた予約には、確認ページを開く値がまだ無いため、ここで登録する
    */
   private async ensureToken(

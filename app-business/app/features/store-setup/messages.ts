@@ -9,7 +9,8 @@ export const failures: Partial<Record<ApiErrorCode, string>> = {
 	NOT_READY_TO_PUBLISH: "現在は公開できません。未完了の項目を先に設定してください。",
 	RESERVATIONS_AFFECTED: "確認している間に、この日の予約が増えました。再度確認してください。",
 	VERIFICATION_CODE_WRONG: "確認コードが正しくありません。再度確認してください。",
-	VERIFICATION_CODE_EXPIRED: "確認コードの有効期限が切れたか、入力誤りが5回に達しました。新しい確認コードを発行してください。",
+	VERIFICATION_CODE_EXPIRED:
+		"確認コードの有効期限が切れたか、入力誤りが5回に達しました。新しい確認コードを発行してください。",
 	VERIFICATION_METHOD_UNAVAILABLE: "この確認方法は現在利用できません。ほかの方法を選択してください。",
 	VERIFICATION_NOT_PENDING: "この申請は、すでにほかの担当者が対応しました。一覧を更新しました。",
 	WEBSITE_MARK_NOT_FOUND: "公式サイトに確認用コードが見つかりませんでした。",
@@ -65,11 +66,10 @@ export const sourceMessages = defineMessages<ValueSource>({
 export const methodMessages = defineMessages<VerificationMethod>(
 	{
 		phone_call: "店舗の電話に、自動音声で確認コードを通知する",
-		sms: "店舗の携帯電話に、確認コードを SMS で送信する",
 		website: "店舗の公式サイトに確認用コードを設置する",
 		document: "営業許可証などの書類を提出する",
 	},
-	{ phone_call: "Automated call to the store", sms: "Text the store's mobile" },
+	{ phone_call: "Automated call to the store" },
 );
 export const rejectMessages = defineMessages<RejectCode>({
 	unreadable: "書類の文字を読み取れませんでした。明るい場所で、全体が入るように再度撮影してください。",

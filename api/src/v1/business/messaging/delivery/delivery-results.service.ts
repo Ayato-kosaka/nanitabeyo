@@ -82,17 +82,8 @@ export class DeliveryResultsService {
     const at = new Date(report.atMs);
     await tx.$executeRaw`
       UPDATE booking.messages SET provider_id = COALESCE(provider_id, ${report.providerId}),
-        sent_at = COALESCE(sent_at, ${report.status === 'failed' ? null : at}::timestamptz),
-        segments = COALESCE(${report.segments ?? null}::int, segments),
-        cost_milli = COALESCE(${report.cost?.milli ?? null}::bigint, cost_milli),
-        cost_currency = COALESCE(${report.cost?.currency ?? null}, cost_currency)
+        sent_at = COALESCE(sent_at, ${report.status === 'failed' ? null : at}::timestamptz)
       WHERE id = ${row.id}::uuid`;
-    if (report.segments && row.segments && report.segments !== row.segments) {
-      // 当社の計算が、送信サービスの数え方と一致していない
-      this.logger.error(
-        `MESSAGE_SEGMENTS_MISMATCH ${row.id} counted=${row.segments} actual=${report.segments}`,
-      );
-    }
     const { count } = await tx.messages.updateMany({
       where: { id: row.id, status: { in: [...BEFORE[report.status]] } },
       data: {

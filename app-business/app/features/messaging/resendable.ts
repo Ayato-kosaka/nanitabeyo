@@ -20,9 +20,27 @@ const SENDABLE: readonly Reservation["status"][] = ["requested", "confirmed", "c
 export const isSendable = (row: Pick<Reservation, "status" | "startMs">, nowMs: number) =>
 	row.startMs > nowMs && SENDABLE.includes(row.status);
 
+/** 通知をサイトや取り込み元が行う入口（API の isOurGuest と同じ区分） */
+export const NONE_OF: Partial<Record<Reservation["source"], "noneMedia" | "noneImport">> = {
+	site_controller: "noneMedia",
+	import: "noneImport",
+};
+/**
+ * #2267 メールアドレスの登録が無く、通知を送信できない予約か。店舗が電話で連絡する。
+ * 連絡先を閲覧する権限が無い人には、登録の有無が分からないため、送信の記録で判断する
+ */
+export const isWithoutEmail = (
+	row: Pick<Reservation, "source" | "guestEmail">,
+	last: Pick<MessageSummary, "error"> | null,
+	canReadContact: boolean,
+): boolean =>
+	row.source !== "walk_in" &&
+	!NONE_OF[row.source] &&
+	(canReadContact ? row.guestEmail === null : last?.error === "no_contact");
+
 /** 直前の通知。まだ 1 通も無ければ null */
 export type PreviousMessage = Pick<MessageSummary, "kind" | "status" | "error"> &
-	Partial<Pick<MessageSummary, "channel" | "recipient">>;
+	Partial<Pick<MessageSummary, "recipient">>;
 /** 受付箱の「未達」の項目から、未達になった通知を読む */
 export const failedMessageOf = (payload: Readonly<Record<string, unknown>>): PreviousMessage => ({
 	kind: payload.messageKind as MessageKind,

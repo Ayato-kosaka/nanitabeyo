@@ -13,7 +13,7 @@ import { foldWidth, isBlankWord, MAX_VALUE_LENGTH } from "./text";
 export type ParsedPhone = {
 	/** `+819000001234`。DB の phone_e164 と同じ形 */
 	e164: string;
-	/** SMS が届く番号か。2 つあるときは、こちらを主な番号にする */
+	/** 携帯電話の番号か。2 つあるときは、こちらを主な番号にする */
 	isMobile: boolean;
 };
 
@@ -41,7 +41,7 @@ const NEEDS_ELEVEN = /^0[5-9]0/;
 function fromNational(digits: string, fixes: NoteCode[]): One {
 	if (/^(\d)\1+$/.test(digits) || /^0\d{1,2}0{8}$/.test(digits)) return { issue: "phone_placeholder" };
 	if (digits.length === 11 && MOBILE_OR_IP.test(digits)) {
-		// 0800 は通話料無料の番号で、SMS は届かない
+		// 0800 は通話料無料の番号で、携帯電話ではない
 		return { phone: { e164: `+81${digits.slice(1)}`, isMobile: isJapaneseMobile(digits) }, fixes };
 	}
 	if (digits.length === 10 && FIXED.test(digits) && !NEEDS_ELEVEN.test(digits))
@@ -154,7 +154,7 @@ export function parsePhones(raw: string, options: PhoneOptions = {}): PhoneResul
 	const fixes = new Set<NoteCode>();
 	const lettersFixed = fixLetters(text);
 	if (lettersFixed !== text) fixes.add("phone_letter_fixed");
-	// FAX の番号へは電話も SMS も届かない。客の番号にはせず、メモに残す
+	// FAX の番号へは電話が通じない。客の番号にはせず、メモに残す
 	text = lettersFixed.replace(PHONE_AND_FAX, "/");
 	for (const pattern of [FAX_BEFORE_NUMBER, FAX_AFTER_NUMBER])
 		text = text.replace(pattern, (_, number: string) => {

@@ -17,22 +17,8 @@ export type ProviderReply = {
   body: Record<string, unknown> | null;
   retryAfterSeconds: number | null;
 };
-/** 応答が無かった。isSent は、依頼が相手に渡った可能性があること */
-export class NoReply extends Error {
-  constructor(readonly isSent: boolean) {
-    super('NO_REPLY');
-  }
-}
-
-/** 接続できなかったことが確実な失敗。これ以外の通信の失敗は、相手が受け付けた後のことがある */
-const NOT_CONNECTED: readonly unknown[] = [
-  'ECONNREFUSED',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'UND_ERR_CONNECT_TIMEOUT',
-];
+/** 応答が無かった。依頼が相手に渡った可能性がある */
+export class NoReply extends Error {}
 
 export async function postJson(
   url: string,
@@ -50,10 +36,9 @@ export async function postJson(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     text = await response.text();
-  } catch (error) {
-    // 例外の文に URL 以外の情報が入ることがあるため、種類だけを使う
-    const code = (error as { cause?: { code?: unknown } }).cause?.code;
-    throw new NoReply(!NOT_CONNECTED.includes(code));
+  } catch {
+    // 例外の文に URL 以外の情報が入ることがあるため、元の例外を引き継がない
+    throw new NoReply('NO_REPLY');
   }
   return {
     status: response.status,

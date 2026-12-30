@@ -359,13 +359,13 @@ const guestMessages: Flow = {
 	open: async ({ page }) => {
 		const store = await openStore(page, { ledger: sampleLedger() });
 		const row = Object.values(store.state.reservations)
-			.filter((one) => one.status === "confirmed" && one.guestName && one.guestPhoneE164 && one.source === "phone")
+			.filter((one) => one.status === "confirmed" && one.guestName && one.guestPhoneE164 && one.guestEmail)
 			.filter((one) => one.startMs > store.nowMs() + 10 * 60_000)
 			.sort((a, b) => a.startMs - b.startMs)[0]!;
-		const sms = { channel: "sms", recipient: maskRecipient("sms", row.guestPhoneE164!) } as const;
+		const recipient = maskRecipient(row.guestEmail!);
 		store.messages.records = [
-			record(3, row, { ...sms, kind: "reminder", status: "failed", error: "unreachable" }),
-			record(30, row, { ...sms, kind: "confirmed", status: "delivered" }),
+			record(3, row, { recipient, kind: "reminder", status: "bounced", error: "address_unknown" }),
+			record(30, row, { recipient, kind: "confirmed", status: "delivered" }),
 		];
 		await page.goto(`${store.root}/ledger/list?date=${TODAY}`);
 		const item = page.locator(`[data-row="${row.id}"]`);
@@ -393,11 +393,11 @@ const guestMessages: Flow = {
 			await scene.still("到達と未達を、通知ごとに確認できる。", section);
 			scene.say("未達の場合は、宛先を修正して再送信します");
 			await scene.tap(resend, { wait: dialog });
-			const phone = dialog.getByLabel("携帯電話番号");
+			const email = dialog.getByLabel("メールアドレス");
 			await scene.zoom(dialog);
-			// 登録済みの番号が入力されているため、削除してから入力する
-			await phone.fill("");
-			await scene.type(phone, "090-0000-0009");
+			// 登録済みのメールアドレスが入力されているため、削除してから入力する
+			await email.fill("");
+			await scene.type(email, "hanako.new@example.com");
 			await scene.tap(button(dialog, "再送信する"), {
 				wait: page.getByTestId("reservation-messages").getByRole("listitem").nth(2),
 			});

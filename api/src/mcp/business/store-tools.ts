@@ -887,7 +887,7 @@ export class StoreTools {
         name: 'create_store_reservation',
         title: '予約の登録',
         description:
-          '予約を台帳に登録し、登録の結果を時間帯の図とともに返す。登録すると、連絡先のあるお客様へ予約確定の通知が送られる。request_id を指定しない場合、10 分以内の同じ内容の登録は再送とみなし、1 件目の予約を返す（already_registered が true になる）。',
+          '予約を台帳に登録し、登録の結果を時間帯の図とともに返す。登録すると、メールアドレスの登録があるお客様へ予約確定の通知が送られる。request_id を指定しない場合、10 分以内の同じ内容の登録は再送とみなし、1 件目の予約を返す（already_registered が true になる）。',
         effect: 'write',
         isIdempotent: false,
         hasTimeline: true,
@@ -1059,7 +1059,7 @@ export class StoreTools {
         name: 'update_store_reservation',
         title: '予約の変更',
         description:
-          '予約の日時・人数・滞在時間・コース・席の種類・卓・お客様の情報・メモのうち、指定した項目だけを変更する。日時や人数を変更すると、連絡先のあるお客様へ通知が送られる。閲覧の権限がない項目（hidden_fields）は変更できない。',
+          '予約の日時・人数・滞在時間・コース・席の種類・卓・お客様の情報・メモのうち、指定した項目だけを変更する。日時や人数を変更すると、メールアドレスの登録があるお客様へ通知が送られる。閲覧の権限がない項目（hidden_fields）は変更できない。',
         effect: 'write',
         hasTimeline: true,
         input: z4.strictObject({
@@ -1362,7 +1362,7 @@ export class StoreTools {
         name: 'cancel_store_reservation',
         title: '予約のキャンセル',
         description:
-          'preview_store_cancellation で提示した内容で、予約をキャンセル・無断キャンセル・お断りにする。連絡先のあるお客様へ通知が送られ、キャンセル料の設定がある予約では請求の対象になる。',
+          'preview_store_cancellation で提示した内容で、予約をキャンセル・無断キャンセル・お断りにする。メールアドレスの登録があるお客様へ通知が送られ、キャンセル料の設定がある予約では請求の対象になる。',
         effect: 'destroy',
         hasTimeline: true,
         input: z4.strictObject({

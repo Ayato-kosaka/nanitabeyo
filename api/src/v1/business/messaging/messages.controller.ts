@@ -190,10 +190,8 @@ export class PracticeMessagesController {
   read(
     @ZodQuery(practiceQuery) { storeId }: z.output<typeof practiceQuery>,
   ): readonly PracticeMessage[] {
-    // すべての経路が実際の送信になった環境では、参照するものが無い
-    const isUsed =
-      this.sender.practiceChannels.length > 0 ||
-      env.API_NODE_ENV !== 'production';
+    // 実際に送信する本番の環境では、参照するものが無い
+    const isUsed = this.sender.isPractice || env.API_NODE_ENV !== 'production';
     if (!isUsed) throw notFound('NOT_FOUND');
     return this.practice.read(storeId ?? null);
   }

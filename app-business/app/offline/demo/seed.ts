@@ -3,7 +3,6 @@ import type { LedgerCommand } from "@shared/domain/ledger/commands";
 import { decide } from "@shared/domain/ledger/decide";
 import { reservationsOfDay, tableIdsOf } from "@shared/domain/ledger/select";
 import type { InboxItem, LedgerActor, LedgerState } from "@shared/domain/ledger/types";
-import { chooseChannel } from "@shared/domain/messaging/contact";
 import { toInstant, toServiceTime } from "@shared/domain/serviceDate";
 
 /**
@@ -81,7 +80,9 @@ function withReplies(state: LedgerState): LedgerState {
 			row.status === "confirmed" &&
 			row.startMs > start &&
 			row.createdMs < row.startMs - 24 * HOUR &&
-			!["site_controller", "walk_in", "import"].includes(row.source),
+			!["site_controller", "walk_in", "import"].includes(row.source) &&
+			// 来店前の確認は、メールアドレスの登録がある予約にだけ送信する
+			row.guestEmail !== null,
 	);
 	const reservations = { ...state.reservations };
 	for (const [index, row] of reminded.entries()) {
@@ -91,8 +92,6 @@ function withReplies(state: LedgerState): LedgerState {
 	}
 	const failed = reminded[1];
 	if (!failed) return { ...state, reservations };
-	// 「圏外」は SMS だけの理由。メールで送信した予約では、メールの不達の理由にする
-	const sentBy = chooseChannel({ email: failed.guestEmail, phoneE164: failed.guestPhoneE164 })?.channel;
 	const item: InboxItem = {
 		id: `demo-message:${failed.id}`,
 		kind: "delivery_failed",
@@ -100,7 +99,7 @@ function withReplies(state: LedgerState): LedgerState {
 		payload: {
 			code: "call_guest",
 			messageKind: "reminder",
-			reason: sentBy === "email" ? "address_unknown" : "unreachable",
+			reason: "address_unknown",
 		},
 		status: "open",
 		handledBy: null,

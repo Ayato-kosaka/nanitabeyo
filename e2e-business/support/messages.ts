@@ -25,7 +25,6 @@ export const SETTINGS: MessageSettings = {
 	replyToEmail: null,
 	store: SENDER,
 	isPractice: true,
-	practiceChannels: ["email", "sms"],
 	sampleUrl: "https://example.com/m/m00000000000",
 };
 
@@ -54,14 +53,13 @@ export const record = (
 		id: id(700 + n),
 		channel: "email",
 		language: "ja",
-		recipient: maskRecipient("email", "hanako@example.com"),
+		recipient: maskRecipient("hanako@example.com"),
 		status: "sent",
 		error: null,
-		...renderMessage({ kind: input.kind, channel: "email", language: "ja" }, vars),
+		...renderMessage({ kind: input.kind, language: "ja" }, vars),
 		createdMs: NOW - n * 3_600_000,
 		sentMs: NOW - n * 3_600_000,
 		resultMs: null,
-		segments: null,
 		isPractice: true,
 		reservation: {
 			id: row.id,
@@ -128,17 +126,14 @@ export class FakeMessages {
 		}
 		const row = this.ledger.state.reservations[reservationId];
 		if (row) {
-			const channel = input.channel ?? "email";
-			const to = channel === "email" ? row.guestEmail : row.guestPhoneE164;
 			// 台帳の現在の時刻で記録する。固定の時刻にすると、台帳より過去に送信した表示になる
 			const nowMs = this.ledger.nowMs();
 			this.records = [
 				record(0, row, {
 					id: input.requestId,
 					kind: input.kind ?? "confirmed",
-					channel,
-					recipient: to && maskRecipient(channel, to),
-					isPractice: this.settings.practiceChannels.includes(channel),
+					recipient: row.guestEmail && maskRecipient(row.guestEmail),
+					isPractice: this.settings.isPractice,
 					createdMs: nowMs,
 					sentMs: nowMs,
 				}),

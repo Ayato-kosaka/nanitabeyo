@@ -1,14 +1,12 @@
-import { defaultText, shortSms } from "./defaults";
+import { defaultText } from "./defaults";
 import {
 	PLACEHOLDERS,
-	type MessageChannel,
 	type MessageKind,
 	type MessageLanguage,
 	type MessageText,
 	type MessageVars,
 	type Placeholder,
 } from "./types";
-import { withoutScheme, withoutWeekday } from "./vars";
 
 /**
  * #2194 文に値を差し込む・店が直した文を確かめる。画面の見本と、実際に送る文が同じ関数を通る
@@ -51,19 +49,16 @@ export type TextProblem =
 
 export const MAX_SUBJECT = 200;
 export const MAX_BODY = 4000;
-/** SMS を長くすると、分かれて届いて順番が入れ替わる（費用も通数ぶん掛かる） */
-export const MAX_SMS = 400;
 
 /** 店が直した文を保存してよいか。画面と API の両方がこれで見る */
-export function checkText(kind: MessageKind, channel: MessageChannel, text: MessageText): TextProblem[] {
+export function checkText(kind: MessageKind, text: MessageText): TextProblem[] {
 	const problems: TextProblem[] = [];
 	const subject = text.subject?.trim() ?? "";
 	const body = text.body.trim();
-	if (channel === "email" && subject === "") problems.push({ code: "empty", field: "subject" });
+	if (subject === "") problems.push({ code: "empty", field: "subject" });
 	if (body === "") problems.push({ code: "empty", field: "body" });
 	if (subject.length > MAX_SUBJECT) problems.push({ code: "too_long", field: "subject", max: MAX_SUBJECT });
-	const max = channel === "sms" ? MAX_SMS : MAX_BODY;
-	if (body.length > max) problems.push({ code: "too_long", field: "body", max });
+	if (body.length > MAX_BODY) problems.push({ code: "too_long", field: "body", max: MAX_BODY });
 	const used = new Set<Placeholder>();
 	const allowed = placeholdersFor(kind);
 	for (const [, name] of `${subject}\n${body}`.matchAll(TOKEN)) {
@@ -96,69 +91,17 @@ function fill(template: string, vars: MessageVars): string {
 	);
 }
 
-/**
- * 日本語の既定の SMS を 1 通に収める。長い店舗名では、曜日 → 言い回し → URL の https:// の順に省く。
- *
- * 【設計】店舗名・日時・人数・確認ページは省かない。URL は、開ける端末が限られないよう、ほかを省いても収まらないときだけ
- * 短くし、その分だけ文を元に戻す。どれを省いても収まらない長さの店舗名では、省かずに既定の文を 2 通で送信する
- * （省いても費用が変わらないため）。通数は smsSize が、実際に送信する文から数える
- */
-function fitSms(kind: MessageKind, standard: string, vars: MessageVars): string {
-	const texts = [vars, withoutScheme(vars)].flatMap((values) => [
-		fill(standard, values),
-		fill(standard, withoutWeekday(values)),
-		fill(shortSms(kind), withoutWeekday(values)),
-	]);
-	return texts.find((text) => smsSize(text).segments <= 1) ?? texts[0]!;
-}
-
 /** @param custom 店が直した文。無ければ既定の文 */
 export function renderMessage(
-	input: { kind: MessageKind; channel: MessageChannel; language: MessageLanguage },
+	input: { kind: MessageKind; language: MessageLanguage },
 	vars: MessageVars,
 	custom?: Partial<MessageText> | null,
 ): MessageText {
-	const base = defaultText(input.kind, input.channel, input.language);
+	const base = defaultText(input.kind, input.language);
 	const subject = custom?.subject?.trim() || base.subject;
-	const body = custom?.body?.trim() || base.body;
-	// 既定の文と同じ文は «直していない» と数える（API の保存と同じ）。店舗が直した文は、長くてもそのまま送信する
-	const isFitted = input.channel === "sms" && input.language === "ja" && body === base.body;
 	return {
 		// 件名に改行が入ると、メールの見出しが壊れる
-		subject: input.channel === "email" && subject ? fill(subject, vars).replace(/\s+/g, " ") : null,
-		body: isFitted ? fitSms(input.kind, body, vars) : fill(body, vars),
+		subject: subject ? fill(subject, vars).replace(/\s+/g, " ") : null,
+		body: fill(custom?.body?.trim() || base.body, vars),
 	};
-}
-
-/**
- * 半角の英数字と一部の記号（GSM 03.38）。この文字だけの SMS は 1 通 160 字、
- * 日本語など、ほかの文字が 1 字でも入った SMS は、全体が 1 通 70 字になる
- */
-const GSM = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
-const GSM_DOUBLE = /[\^{}\\[~\]|€]/g;
-
-export type SmsSize = {
-	/** 文字数。改行は 1 字、絵文字は 2 字以上、英数字だけの SMS の {}[]~|\^€ は 2 字 */
-	length: number;
-	/** 送信される通数。費用は通数に応じて発生する */
-	segments: number;
-	/** いまの通数に収まる文字数の上限。超えると 1 通増える */
-	limit: number;
-	/** 1 通に収まる文字数の上限（70 字、英数字だけなら 160 字） */
-	single: number;
-};
-
-/**
- * SMS の文字数と通数。
- *
- * 【設計】#2267 送信サービスの数え方と一致させる。1 通に収まる SMS は 70 字（英数字だけなら 160 字）、
- * 収まらない SMS は、連結の情報に 6 バイトを使うため 1 通あたり 67 字（同 153 字）で区切られる。
- * 送信後に届く実際の通数は booking.messages.segments に記録し、差があればログに残す。
- */
-export function smsSize(text: string): SmsSize {
-	const isGsm = GSM.test(text);
-	const length = isGsm ? text.length + (text.match(GSM_DOUBLE)?.length ?? 0) : text.length;
-	const [single, multi] = isGsm ? [160, 153] : [70, 67];
-	const segments = length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi);
-	return { length, segments, limit: segments <= 1 ? single : segments * multi, single };
 }

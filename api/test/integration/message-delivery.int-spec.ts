@@ -2,7 +2,6 @@ import {
   CUT,
   emailResult,
   messageIdOf,
-  smsResult,
   startProvider,
 } from './support/delivery';
 import { randomUUID } from 'node:crypto';
@@ -11,7 +10,7 @@ import type {
   ReservationList,
 } from '@shared/contracts/booking';
 import type { MessageList, MessageSettings } from '@shared/contracts/messaging';
-import { defaultText, smsSize } from '@shared/domain/messaging';
+import { defaultText } from '@shared/domain/messaging';
 import { addDays } from '@shared/domain/serviceDate';
 import { guestLinkCode } from '../../src/core/business/secrets';
 import { OutboxDispatcher } from '../../src/core/ledger';
@@ -27,21 +26,20 @@ let api: TestApi;
 let store: TestStore;
 let provider: Awaited<ReturnType<typeof startProvider>>;
 let config: { -readonly [K in keyof DeliveryConfig]: DeliveryConfig[K] };
-let accounts: Pick<DeliveryConfig, 'email' | 'sms'>;
+let account: DeliveryConfig['email'];
 beforeAll(async () => {
   api = await startTestApi();
   provider = await startProvider();
   config = api.get(DeliveryConfig);
   config.email!.origin = provider.origin;
-  config.sms!.vonage.origin = provider.origin;
-  accounts = { email: config.email, sms: config.sms };
+  account = config.email;
 });
 afterAll(async () => {
   await api?.close();
   await provider?.close();
 });
 beforeEach(async () => {
-  Object.assign(config, accounts);
+  config.email = account;
   provider.reset();
   store = await createTestStore(api, { tables: 6 });
 });
@@ -71,7 +69,11 @@ const byEmail = {
   guestEmail: 'hanako@example.com',
   guestPhoneE164: '+819000000000',
 };
-const bySms = { guestName: '見本 太郎', guestPhoneE164: '+819011112222' };
+const byAnotherEmail = {
+  guestName: '見本 太郎',
+  guestEmail: 'taro@example.com',
+};
+const byPhone = { guestName: '見本 次郎', guestPhoneE164: '+819011112222' };
 const book = async (
   details: Record<string, string> = byEmail,
   extra: Parameters<TestStore['newReservation']>[0] = {},
@@ -101,7 +103,6 @@ describe('送信', () => {
     });
     const { id } = await book();
     await settle();
-    expect(provider.texts).toHaveLength(0);
     expect(provider.emails).toHaveLength(1);
     const [sent] = provider.emails;
     expect(sent.headers.authorization).toBe('Bearer local-resend-key');
@@ -113,71 +114,45 @@ describe('送信', () => {
     const url = `https://nb.example/m/${guestLinkCode('m', id)}`;
     expect(sent.body.text).toContain(url);
     expect(await history()).toMatchObject([
-      { status: 'sent', isPractice: false, segments: null, resultMs: null },
+      { status: 'sent', channel: 'email', isPractice: false, resultMs: null },
     ]);
   });
 
-  it('SMS: 既定の文面は 1 通に収まり、記録の通数と一致する', async () => {
-    const { id } = await book(bySms);
+  it('#2267 メールアドレスの登録が無いお客様には送信せず、連絡先が無いことを記録する', async () => {
+    const { id } = await book(byPhone);
     await settle();
-    expect(provider.emails).toHaveLength(0);
-    const [sent] = provider.texts;
-    expect(sent.body).toMatchObject({
-      from: 'NANITABEYO',
-      to: '819011112222',
-      channel: 'sms',
-      message_type: 'text',
-      webhook_url: 'http://localhost/v1/webhooks/messages/vonage',
-    });
-    expect(sent.body.text).toContain(`/m/${guestLinkCode('m', id)}`);
-    expect(smsSize(sent.body.text).segments).toBe(1);
+    expect(provider.emails).toEqual([]);
     expect(await history()).toMatchObject([
-      { channel: 'sms', status: 'sent', segments: 1 },
+      {
+        kind: 'confirmed',
+        status: 'skipped',
+        error: 'no_contact',
+        recipient: null,
+        sentMs: null,
+      },
+    ]);
+    const refused = await resend({ reservationId: id });
+    expect(refused.code).toBe('MESSAGE_NO_CONTACT');
+    // メールアドレスを登録すると、送信できる
+    const contact = { email: 'jiro@example.com' };
+    expect((await resend({ reservationId: id, contact })).status).toBe(200);
+    await settle();
+    expect(provider.emails.map((sent) => sent.body.to)).toEqual([
+      ['jiro@example.com'],
     ]);
   });
 
   it('許可していない宛先には送信せず、お試しとして記録する', async () => {
     await book({ guestName: '見本', guestEmail: 'someone@other.example' });
-    await book(
-      { guestName: '見本', guestPhoneE164: '+819099999999' },
-      { startMs: store.at(20) },
-    );
     await settle();
-    expect([provider.emails, provider.texts]).toEqual([[], []]);
-    expect(api.get(PracticeSender).read(store.storeId)).toHaveLength(2);
-    expect((await history()).map((row) => row.isPractice)).toEqual([
-      true,
-      true,
-    ]);
-  });
-
-  it('SMS だけが有効な環境では、メールアドレスがあっても SMS で送信する', async () => {
-    config.email = null;
+    expect(provider.emails).toEqual([]);
+    expect(api.get(PracticeSender).read(store.storeId)).toHaveLength(1);
+    expect(await history()).toMatchObject([{ isPractice: true }]);
     const settings = await store.manager.call<MessageSettings>(
       'get',
       store.path('/messages/templates'),
     );
-    expect(settings.data).toMatchObject({
-      isPractice: false,
-      practiceChannels: ['email'],
-    });
-    await book();
-    await settle();
-    expect(provider.texts).toHaveLength(1);
-    expect(provider.emails).toHaveLength(0);
-  });
-
-  it('メールだけが有効な環境では、SMS はお試しの記録になる', async () => {
-    config.sms = null;
-    await book();
-    await book(bySms, { startMs: store.at(20) });
-    await settle();
-    expect(provider.emails).toHaveLength(1);
-    expect(provider.texts).toHaveLength(0);
-    expect((await history()).map((row) => row.isPractice).sort()).toEqual([
-      false,
-      true,
-    ]);
+    expect(settings.data.isPractice).toBe(false);
   });
 });
 
@@ -186,6 +161,13 @@ describe('失敗と二重送信の防止', () => {
     api.db.$queryRaw<{ seconds: number; error: string }[]>`
       SELECT extract(epoch FROM next_attempt_at - now())::int AS seconds, last_error AS error
       FROM booking.outbox WHERE store_id = ${store.storeId}::uuid AND topic = 'message.send' AND status = 'pending'`;
+  /** 送信は、通知を記録した直後に別の処理として始まる */
+  const firstFailure = async () => {
+    for (;;) {
+      const [row] = await pending();
+      if (row?.error) return row;
+    }
+  };
 
   it('メール: 応答が途切れたら同じ番号で依頼し直す（送信サービスが 2 回目を無視する）', async () => {
     provider.answer = async (_, count) => (count === 1 ? CUT : undefined);
@@ -203,31 +185,25 @@ describe('失敗と二重送信の防止', () => {
       count === 1
         ? { status: 429, body: {}, headers: { 'retry-after': '120' } }
         : undefined;
-    await book(bySms);
+    await book();
     await step();
-    let row: Awaited<ReturnType<typeof pending>>[number] | undefined;
-    // 送信は、通知を記録した直後に別の処理として始まる
-    while (!row?.error) [row] = await pending();
-    expect(row.error).toBe('SMS_PROVIDER_BUSY');
+    const row = await firstFailure();
+    expect(row.error).toBe('EMAIL_PROVIDER_BUSY');
     expect(row.seconds).toBeGreaterThan(110);
     expect(row.seconds).toBeLessThanOrEqual(120);
     await settle();
-    expect(provider.texts).toHaveLength(2);
+    expect(provider.emails).toHaveLength(2);
     expect(await history()).toMatchObject([{ status: 'sent' }]);
   });
 
   it('宛先の誤りでは再送信せず、電話での連絡が必要な案件にする', async () => {
     provider.answer = async () => ({
       status: 422,
-      body: {
-        type: 'https://developer.vonage.com/api-errors/messages#1170',
-        title: 'Invalid parameters',
-        invalid_parameters: [{ name: 'to', reason: 'invalid' }],
-      },
+      body: { name: 'validation_error', message: 'Invalid `to` field.' },
     });
-    const { id } = await book(bySms);
+    const { id } = await book();
     await settle();
-    expect(provider.texts).toHaveLength(1);
+    expect(provider.emails).toHaveLength(1);
     expect(await history()).toMatchObject([
       { status: 'failed', error: 'address_invalid' },
     ]);
@@ -239,48 +215,42 @@ describe('失敗と二重送信の防止', () => {
     ]);
   });
 
-  it('SMS: 結果の分からない依頼は 2 度送信しない。後から到達が分かれば案件を閉じる', async () => {
+  it('送信サービスが 2 回目を無視する期間を過ぎた依頼は、もう一度送信しない。後から到達が分かれば案件を閉じる', async () => {
     provider.answer = async () => CUT;
-    await book(bySms);
-    await settle();
-    expect(provider.texts).toHaveLength(1);
+    await book();
+    await step();
+    await firstFailure();
     expect(await history()).toMatchObject([{ status: 'queued' }]);
-    // 結果の通知を待つ 10 分が過ぎた
     await api.db
-      .$executeRaw`UPDATE booking.messages SET sending_at = now() - interval '11 minutes' WHERE store_id = ${store.storeId}::uuid`;
+      .$executeRaw`UPDATE booking.messages SET sending_at = now() - interval '24 hours' WHERE store_id = ${store.storeId}::uuid`;
     await settle();
-    expect(provider.texts).toHaveLength(1);
+    expect(provider.emails).toHaveLength(1);
     expect(await history()).toMatchObject([
       { status: 'failed', error: 'result_unknown' },
     ]);
     expect(await cases()).toMatchObject([{ status: 'open' }]);
-    await smsResult(api, provider.texts[0], 'delivered');
+    await emailResult(api, provider.emails[0], 'email.delivered');
     expect(await history()).toMatchObject([
       { status: 'delivered', error: null },
     ]);
     expect(await cases()).toMatchObject([{ status: 'done' }]);
   });
 
-  it('SMS: 送信サービスのエラーでは、受け付けられていないので送信し直す', async () => {
+  it('送信サービスのエラーでは、時間を置いて送信し直す', async () => {
     provider.answer = async (_, count) =>
-      count === 1
-        ? { status: 500, body: { title: 'Internal error' } }
-        : undefined;
-    await book(bySms);
+      count === 1 ? { status: 500, body: {} } : undefined;
+    await book();
     await settle();
-    expect(provider.texts).toHaveLength(2);
+    expect(provider.emails).toHaveLength(2);
     expect(await history()).toMatchObject([{ status: 'sent' }]);
   });
 });
 
 describe('到達結果の受信', () => {
-  const sendOne = async (details: Record<string, string> = byEmail) => {
-    const { id } = await book(details);
+  const sendOne = async () => {
+    await book();
     await settle();
-    return {
-      id,
-      sent: (details === byEmail ? provider.emails : provider.texts)[0],
-    };
+    return { sent: provider.emails[0] };
   };
 
   it('署名の無い・異なる通知は受け付けない', async () => {
@@ -288,7 +258,7 @@ describe('到達結果の受信', () => {
     const secret = `whsec_${Buffer.from('another-secret-value').toString('base64')}`;
     const forged = await emailResult(api, sent, 'email.bounced', { secret });
     expect(forged.status).toBe(401);
-    const bare = await api.caller()('post', '/v1/webhooks/messages/vonage', {});
+    const bare = await api.caller()('post', '/v1/webhooks/messages/resend', {});
     expect(bare.status).toBe(401);
     expect(await history()).toMatchObject([{ status: 'sent' }]);
     config.email = null;
@@ -320,45 +290,32 @@ describe('到達結果の受信', () => {
 
   it('送信の完了の記録より先に届いた結果を、上書きしない', async () => {
     provider.answer = async (sent) => {
-      await smsResult(api, sent, 'delivered');
+      await emailResult(api, sent, 'email.delivered');
       return undefined;
     };
-    await sendOne(bySms);
+    await sendOne();
     const [row] = await history();
     expect(row).toMatchObject({ status: 'delivered' });
     expect(row.sentMs).not.toBeNull();
-    expect(provider.texts).toHaveLength(1);
+    expect(provider.emails).toHaveLength(1);
   });
 
   it('未知の番号・別の店舗・別の送信の結果は、どの通知にも反映しない', async () => {
-    const { sent } = await sendOne(bySms);
+    const { sent } = await sendOne();
     const other = await createTestStore(api);
-    const [messageId] = sent.body.client_ref.split('.');
-    for (const extra of [
-      { client_ref: `${randomUUID()}.${store.storeId}` },
-      { client_ref: `${messageId}.${other.storeId}` },
-      { client_ref: 'broken' },
-      { client_ref: undefined },
-      { message_uuid: 'another-message' },
+    const [message_id, store_id] = [messageIdOf(sent), store.storeId];
+    for (const data of [
+      { tags: { message_id: randomUUID(), store_id } },
+      { tags: { message_id, store_id: other.storeId } },
+      { tags: { message_id: 'broken', store_id } },
+      { tags: undefined },
+      { email_id: 'another-message' },
     ]) {
-      const reply = await smsResult(api, sent, 'undeliverable', extra);
+      const reply = await emailResult(api, sent, 'email.bounced', { data });
       expect(reply.status).toBe(200);
     }
     expect(await history()).toMatchObject([{ status: 'sent' }]);
     expect(await cases()).toEqual([]);
-  });
-
-  it('SMS の実際の通数と費用を記録する', async () => {
-    const { sent } = await sendOne(bySms);
-    await smsResult(api, sent, 'delivered', {
-      sms: { count_total: '1' },
-      usage: { currency: 'EUR', price: '0.0123' },
-    });
-    const row = await api.db.messages.findFirstOrThrow({
-      where: { store_id: store.storeId },
-    });
-    expect(row).toMatchObject({ segments: 1, cost_currency: 'EUR' });
-    expect(Number(row.cost_milli)).toBe(12);
   });
 });
 
@@ -386,7 +343,7 @@ describe('不達の扱い', () => {
     const at = (hour: number) => store.at(hour, 0, soon);
     const ids: string[] = [];
     for (const hour of [18, 20]) {
-      ids.push((await book(bySms, { startMs: at(hour) }, soon)).id);
+      ids.push((await book(byEmail, { startMs: at(hour) }, soon)).id);
     }
     await settle();
     provider.reset();
@@ -398,29 +355,24 @@ describe('不達の扱い', () => {
       .$executeRaw`UPDATE booking.reservations SET confirmed_at = now() - interval '30 days' WHERE store_id = ${store.storeId}::uuid`;
     await api.get(RemindersService).sweep();
     await settle();
-    expect(provider.texts).toHaveLength(2);
+    expect(provider.emails).toHaveLength(2);
     await submit(
       { type: 'reservation.action', id: ids[1], action: 'cancel' },
       soon,
     );
-    for (const sent of [...provider.texts]) {
-      await smsResult(api, sent, 'undeliverable', {
-        error: {
-          type: 'https://developer.vonage.com/api-errors/messages#1190',
-          title: '1190',
-        },
-      });
+    for (const sent of [...provider.emails]) {
+      await emailResult(api, sent, 'email.bounced');
     }
     expect(await cases()).toMatchObject([
       { reservationId: ids[0], payload: { messageKind: 'reminder' } },
     ]);
     // 同じ種類の通知を、修正した宛先へ送信し直せる
-    const contact = { phoneE164: '+819011113333' };
+    const contact = { email: 'again@example.com' };
     const again = { reservationId: ids[0], kind: 'reminder', contact };
     expect((await resend(again)).status).toBe(200);
     await settle();
-    expect(provider.texts.map((sent) => sent.body.to)).toContain(
-      '819011113333',
+    expect(provider.emails.map((sent) => sent.body.to[0])).toContain(
+      'again@example.com',
     );
   });
 
@@ -454,22 +406,11 @@ describe('不達の扱い', () => {
     expect(after.guest_phone_e164).toBe('+819000000000');
   });
 
-  it('経路を指定して再送信できる。宛先の無い経路・権限の無い人の修正は断り、連絡先を変えない', async () => {
+  it('宛先を削除しての再送信・権限の無い人の修正は断り、連絡先を変えない', async () => {
     const { id } = await book();
     await settle();
-    expect((await resend({ reservationId: id, channel: 'sms' })).status).toBe(
-      200,
-    );
-    await settle();
-    expect(provider.texts.map((sent) => sent.body.to)).toEqual([
-      '819000000000',
-    ]);
-    const contact = { phoneE164: null };
-    const noTarget = await resend({
-      reservationId: id,
-      channel: 'sms',
-      contact,
-    });
+    const contact = { email: null };
+    const noTarget = await resend({ reservationId: id, contact });
     expect(noTarget.code).toBe('MESSAGE_NO_CONTACT');
     const viewer = await resend(
       { reservationId: id, contact: { email: 'x@example.com' } },
@@ -553,22 +494,14 @@ describe('テスト送信', () => {
 
   it('指定した宛先へ送信し、結果で «実際に送信したか» が分かる', async () => {
     const email = await test({
-      ...defaultText('confirmed', 'email', 'ja'),
+      ...defaultText('confirmed', 'ja'),
       to: 'owner@example.com',
     });
     expect(email.data).toEqual({ to: 'owner@example.com', isPractice: false });
-    expect(provider.emails[0].body.subject).toMatch(/^【テスト送信】/);
-    const sms = await test({
-      channel: 'sms',
-      body: defaultText('confirmed', 'sms', 'ja').body,
-      to: '+819011113333',
-    });
-    expect(sms.data).toEqual({ to: '+819011113333', isPractice: false });
-    expect(smsSize(provider.texts[0].body.text).segments).toBe(1);
+    const [sent] = provider.emails;
+    expect(sent.body.subject).toMatch(/^【テスト送信】/);
     // お客様への通知の記録には含めない。結果の通知が届いても、何も起きない
-    expect((await smsResult(api, provider.texts[0], 'delivered')).status).toBe(
-      200,
-    );
+    expect((await emailResult(api, sent, 'email.delivered')).status).toBe(200);
     expect(await history()).toEqual([]);
     const logs = await api.db.audit_logs.findMany({
       where: {
@@ -576,22 +509,20 @@ describe('テスト送信', () => {
         action: 'message_template.test_sent',
       },
     });
-    expect(logs).toHaveLength(2);
+    expect(logs).toHaveLength(1);
     const details = JSON.stringify(logs.map(({ detail }) => detail));
     expect(details).toContain('o***@example.com');
     expect(details).not.toContain('owner@example.com');
   });
 
   it('宛先の誤り・受け付けられない宛先・1 日の上限を、理由つきで断る', async () => {
-    const { body } = defaultText('confirmed', 'sms', 'ja');
-    const sms = { channel: 'sms', body };
-    expect((await test(sms)).status).toBe(400);
-    expect((await test({ ...sms, to: '+81312345678' })).status).toBe(400);
+    const text = defaultText('confirmed', 'ja');
+    expect((await test({ ...text, to: '+81312345678' })).status).toBe(400);
     provider.answer = async () => ({
       status: 422,
-      body: { title: '1050', type: 'https://x.example/#1050' },
+      body: { name: 'validation_error', message: 'Invalid `to` field.' },
     });
-    const refused = await test({ ...sms, to: '+819011113333' });
+    const refused = await test({ ...text, to: 'x@example.com' });
     expect([refused.status, refused.code]).toEqual([422, 'MESSAGE_REFUSED']);
     provider.reset();
     await api.db.audit_logs.createMany({
@@ -603,9 +534,9 @@ describe('テスト送信', () => {
         target_type: 'message_template',
       })),
     });
-    const limited = await test({ ...sms, to: '+819011113333' });
+    const limited = await test({ ...text, to: 'x@example.com' });
     expect(limited.code).toBe('MESSAGE_TEST_LIMIT_REACHED');
-    expect(provider.texts).toEqual([]);
+    expect(provider.emails).toEqual([]);
   });
 });
 
@@ -613,12 +544,13 @@ describe('予約の詳細と一覧', () => {
   it('通知の種類・日時・結果と、来店前の確認への回答を返す', async () => {
     const soon = addDays(DATE, -5);
     const at = (hour: number) => store.at(hour, 0, soon);
-    const [answered, silent] = [
-      await book(bySms, { startMs: at(18) }, soon),
+    const [answered, byPhoneOnly, silent] = [
+      await book(byAnotherEmail, { startMs: at(18) }, soon),
+      await book(byPhone, { startMs: at(19) }, soon),
       await book(byEmail, { startMs: at(20) }, soon),
     ];
     // まだ確認を送信していない予約。回答が無くても «未回答» ではない
-    await book(bySms, {});
+    await book(byAnotherEmail, {});
     await settle();
     await api.db.store_settings.update({
       where: { store_id: store.storeId },
@@ -628,7 +560,10 @@ describe('予約の詳細と一覧', () => {
       .$executeRaw`UPDATE booking.reservations SET confirmed_at = now() - interval '30 days' WHERE store_id = ${store.storeId}::uuid`;
     await api.get(RemindersService).sweep();
     await settle();
-    await emailResult(api, provider.emails.at(-1)!, 'email.delivered');
+    const last = provider.emails.filter(
+      (sent) => sent.body.to[0] === byEmail.guestEmail,
+    );
+    await emailResult(api, last.at(-1)!, 'email.delivered');
     const key = guestLinkCode('m', answered.id);
     const confirmed = await api.caller()(
       'post',
@@ -648,11 +583,16 @@ describe('予約の詳細と一覧', () => {
       );
       return data.items;
     };
-    expect(await list()).toHaveLength(3);
+    expect(await list()).toHaveLength(4);
     expect(await list('confirmed')).toMatchObject([
       { id: answered.id, guestConfirmedMs: expect.any(Number) },
     ]);
     expect(await list('unanswered')).toMatchObject([
+      // メールアドレスの登録が無い予約。店舗が電話で確認する
+      {
+        id: byPhoneOnly.id,
+        reminder: { status: 'skipped', error: 'no_contact' },
+      },
       {
         id: silent.id,
         guestConfirmedMs: null,
@@ -683,6 +623,6 @@ describe('予約の詳細と一覧', () => {
       },
       soon,
     );
-    expect(await list('unanswered')).toEqual([]);
+    expect(await list('unanswered')).toMatchObject([{ id: byPhoneOnly.id }]);
   });
 });

@@ -12,12 +12,10 @@ import {
   notFound,
   unauthenticated,
 } from '../../../../core/business';
-import { isSignedByVonage } from '../../voice/phone/vonage';
 import { DeliveryConfig } from './delivery-config';
 import type { DeliveryReport } from './delivery-report';
 import { DeliveryResultsService } from './delivery-results.service';
 import { isSignedByResend, reportOfResend } from './resend';
-import { reportOfVonage } from './vonage-sms';
 
 type Received = { received: true };
 
@@ -50,23 +48,6 @@ export class DeliveryWebhooksController {
       throw unauthenticated('UNAUTHENTICATED');
     }
     return this.receive(reportOfResend(body));
-  }
-
-  @Post('vonage')
-  @HttpCode(200)
-  receiveSms(
-    @Req() { rawBody, body }: RawBodyRequest<Request>,
-    @Headers('authorization') authorization?: string,
-  ): Promise<Received> {
-    if (!this.config.sms) throw notFound('NOT_FOUND');
-    const { signatureSecret } = this.config.sms;
-    if (
-      !rawBody ||
-      !isSignedByVonage(authorization, rawBody, signatureSecret)
-    ) {
-      throw unauthenticated('UNAUTHENTICATED');
-    }
-    return this.receive(reportOfVonage(body));
   }
 
   private async receive(report: DeliveryReport | null): Promise<Received> {

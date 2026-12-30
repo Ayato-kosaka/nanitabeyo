@@ -926,7 +926,7 @@ function contactOf(input: ContactFields): Contact {
 }
 
 function tokenOf(text: string): string {
-  // メール・SMS の URL は短い形（12 字）。通常の英単語と区別するため、/m/ の後か、単独の場合だけを対象にする
+  // メールの URL は短い形（12 字）。通常の英単語と区別するため、/m/ の後か、単独の場合だけを対象にする
   const token =
     /nbm_[A-Za-z0-9_-]{43}/.exec(text)?.[0] ??
     /\/m\/([A-Za-z0-9]+)/.exec(text)?.[1] ??

@@ -16,6 +16,9 @@ const TONE: Record<MessageStatus, BadgeTone> = {
 export const NOT_DELIVERED: readonly MessageStatus[] = ["bounced", "failed", "skipped"];
 export const isNotDelivered = ({ status }: Pick<MessageSummary, "status">) => NOT_DELIVERED.includes(status);
 
+/** 宛先の種類の名前。電話番号宛ては、過去の送信の記録だけにある */
+export const channelKeyOf = ({ channel }: Pick<MessageSummary, "channel">) => (channel === "email" ? "email" : "phone");
+
 /** 通知の結果と、送信できなかった理由 */
 export function MessageResult({ message }: { message: Pick<MessageSummary, "status" | "error"> }) {
 	const status = useT(messageStatusMessages);

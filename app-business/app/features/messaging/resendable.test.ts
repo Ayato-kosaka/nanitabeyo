@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSendable, nextStepOf, resendKindOf } from "./resendable";
+import { isSendable, isWithoutEmail, nextStepOf, resendKindOf } from "./resendable";
 
 describe("通知の再送信", () => {
 	const nowMs = Date.parse("2026-12-24T18:00:00+09:00");
@@ -17,6 +17,18 @@ describe("通知の再送信", () => {
 		expect(nextStepOf(true, false)).toBe("failedCall");
 		expect(nextStepOf(false, true)).toBe("failedFix");
 		expect(nextStepOf(false, false)).toBe("failedNone");
+	});
+	it("#2267 メールアドレスの登録が無い予約では、電話での連絡を案内する。サイト・取り込み・店頭の予約は対象にしない", () => {
+		const phone = { source: "phone", guestEmail: null } as const;
+		expect(isWithoutEmail(phone, null, true)).toBe(true);
+		expect(isWithoutEmail({ ...phone, guestEmail: "a@example.com" }, null, true)).toBe(false);
+		for (const source of ["site_controller", "import", "walk_in"] as const) {
+			expect(isWithoutEmail({ ...phone, source }, null, true)).toBe(false);
+		}
+		// 連絡先を閲覧する権限が無い人には、メールアドレスが常に空で届く。送信の記録で判断する
+		expect(isWithoutEmail(phone, null, false)).toBe(false);
+		expect(isWithoutEmail(phone, { error: "address_unknown" }, false)).toBe(false);
+		expect(isWithoutEmail(phone, { error: "no_contact" }, false)).toBe(true);
 	});
 	it("種類を指定するのは、予約の状態から決まらない来店前の確認だけ", () => {
 		expect(resendKindOf("reminder")).toEqual({ kind: "reminder" });
