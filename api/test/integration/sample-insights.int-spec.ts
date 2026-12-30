@@ -60,6 +60,11 @@ beforeAll(async () => {
   );
   await api.get(BusinessTransaction).run(
     async (tx) => {
+      // 試験の店舗に登録済みの卓・席種は、見本の台帳の名前と重なるため、先に削除する
+      const where = { store_id: store.storeId };
+      await tx.tables.deleteMany({ where });
+      await tx.seat_types.deleteMany({ where });
+      await tx.areas.deleteMany({ where });
       await api.get(PracticeStore).write(tx, store.storeId, days, DEMO_STAFF);
       await writeInsights(
         tx,
