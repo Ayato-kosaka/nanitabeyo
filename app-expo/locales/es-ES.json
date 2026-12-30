@@ -1698,10 +1698,6 @@
 		"reviewBody": "Puedes publicar fotos de los platos o una reseña."
 	},
 	"Rewards": {
-		"prLabel": "Patrocinado",
-		"prHint": "Explica esta etiqueta",
-		"prBody": "Es posible que el autor reciba una recompensa del presupuesto publicitario de {{store}}, o que haya recibido productos gratis o un descuento. Esto no afecta a los resultados de búsqueda ni a su orden.",
-		"prBodyUnknown": "Es posible que el autor reciba una recompensa del restaurante, o que haya recibido productos gratis o un descuento. Esto no afecta a los resultados de búsqueda ni a su orden.",
 		"title": "Campañas y recompensas",
 		"failed": "No se ha podido cargar. Inténtalo de nuevo más tarde.",
 		"guest": "Inicia sesión para ver las campañas y tus recompensas",

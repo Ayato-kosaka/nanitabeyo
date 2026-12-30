@@ -1,14 +1,12 @@
 /**
- * #2197 報酬の画面と、投稿に付く «PR» の表示で約束することを固定する。
+ * #2197 報酬の画面で約束することを固定する。
  *
  * - 年齢・居住地・条件への同意の 3 つがそろうまで、登録できない
  * - 登録も報酬も無い人には、未払い報酬の額を見せない
- * - «PR» は、対価を受けた投稿にだけ表示し、選択すると理由を説明する
  */
 import type { MyRewards } from "@shared/contracts/ads";
 import { act } from "react";
 import TestRenderer, { type ReactTestInstance } from "react-test-renderer";
-import { PrBadge, PrButton } from "@/components/PrBadge";
 import { RewardsView } from "@/features/rewards/components/RewardsView";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
@@ -107,22 +105,5 @@ describe("報酬の画面", () => {
 		const root = open(rewardsOf({ money: "off", account: "incomplete" }));
 		expect(has(root, "rewards-register")).toBe(false);
 		expect(has(root, "rewards-unpaid")).toBe(true);
-	});
-});
-
-describe("PR の表示", () => {
-	it("対価を受けた投稿にだけ付き、選択すると店舗の名前つきで説明する", () => {
-		expect(has(render(<PrBadge sponsorship={null} />), "pr-badge")).toBe(false);
-		expect(has(render(<PrButton sponsorship={undefined} />), "pr-button")).toBe(false);
-		expect(has(render(<PrBadge sponsorship={{ sponsorName: null }} />), "pr-badge")).toBe(true);
-		const root = render(<PrButton sponsorship={{ sponsorName: "見本酒場" }} />);
-		expect(has(root, "pr-note")).toBe(false);
-		act(() =>
-			root
-				.findAllByProps({ testID: "pr-button" })
-				.find((node) => node.props.onPress)!
-				.props.onPress(),
-		);
-		expect(textsOf(root)).toContain("見本酒場");
 	});
 });

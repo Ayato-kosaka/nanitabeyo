@@ -1698,10 +1698,6 @@
 		"reviewBody": "Vous pouvez publier des photos de vos plats ou un avis."
 	},
 	"Rewards": {
-		"prLabel": "Sponsorisé",
-		"prHint": "Explique cette mention",
-		"prBody": "L’auteur peut être rémunéré sur le budget publicitaire de {{store}}, ou avoir reçu des produits gratuits ou une remise. Cela n’influence ni les résultats de recherche ni leur ordre.",
-		"prBodyUnknown": "L’auteur peut être rémunéré par le restaurant, ou avoir reçu des produits gratuits ou une remise. Cela n’influence ni les résultats de recherche ni leur ordre.",
 		"title": "Campagnes et récompenses",
 		"failed": "Chargement impossible. Veuillez réessayer plus tard.",
 		"guest": "Connectez-vous pour voir les campagnes et vos récompenses",
